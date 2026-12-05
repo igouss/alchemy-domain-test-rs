@@ -1,8 +1,6 @@
 //! Concurrent work, real calls, scheduled commands and defects.
 
 use alchemy_domain_test::*;
-use serde::{Deserialize, Serialize};
-use serde_json::json;
 use std::cell::RefCell;
 use std::future::Future;
 use std::pin::Pin;
@@ -13,14 +11,14 @@ use std::time::Duration;
 
 // A trial that two policies react to at once, both writing one registry.
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum TrialEvent {
     TrialStarted { email: String },
     TrialConverted,
     TrialExpired,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub enum TrialState {
     #[default]
     None,
@@ -49,20 +47,20 @@ impl Aggregate for Trial {
     }
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct StartTrial {
     pub id: String,
     pub email: String,
 }
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct ConvertTrial {
     pub id: String,
 }
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct ExpireTrial {
     pub id: String,
 }
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct NotRunning;
 
 impl Command for StartTrial {
@@ -139,7 +137,7 @@ impl Handles<ExpireTrial> for Trial {
     fn reply(_: &TrialState, _: &ExpireTrial) {}
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum RegistryEvent {
     Recorded { trial: String },
     Admitted { trial: String },
@@ -159,7 +157,7 @@ impl Aggregate for Registry {
     }
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Write {
     pub event: RegistryEvent,
 }
@@ -241,15 +239,15 @@ impl Policy for Expiry {
     }
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct SendEmail {
     pub to: String,
 }
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Sent {
     pub id: String,
 }
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Bounced;
 impl Operation for SendEmail {
     const SYSTEM: &'static str = "Mailer";
@@ -391,7 +389,7 @@ fn groups_nest() {
         .expect_err("r2 is not before r1");
     assert!(
         failed.message.contains(
-            "expected any(in(Recorded { trial: \"2\" }, Recorded { trial: \"1\" }), in(Admitted"
+            "expected any_order(in_order(Recorded { trial: \"2\" }, Recorded { trial: \"1\" }), in_order("
         ),
         "{failed}"
     );
@@ -462,7 +460,7 @@ fn verify_finds_the_sequence_that_breaks_a_rule() {
             ".clock(\"2026-01-15T00:00:00.000Z\")",
         ]
     );
-    assert!(not.message.starts_with("Trial.AConvertedTrialNeverExpires (transition) is broken: Trial/t-1 went from \"Converted\" to \"Expired\""), "{not}");
+    assert!(not.message.starts_with("Trial.AConvertedTrialNeverExpires (transition) is broken: Trial/t-1 went from Converted to Expired"), "{not}");
     assert_eq!(not.report.rules[0].standing, Standing::Broken);
 }
 
@@ -540,11 +538,11 @@ fn a_real_call_is_recorded_and_asserted() {
         .scenario()
         .when(start("t-1"))
         .then(&Trial::at("t-1"), [trial_started("t-1")])
-        .call::<SendEmail>(json!({ "to": "t-1@example.com" }))
+        .call(|email: &SendEmail| email.to == "t-1@example.com")
         .returned::<SendEmail>(Sent { id: "m-15".into() })
         .when(start("bounce"))
         .then(&Trial::at("bounce"), [trial_started("bounce")])
-        .call::<SendEmail>(json!({}))
+        .call::<SendEmail>(|_| true)
         .failed::<SendEmail>(Bounced)
         .check();
     assert_eq!(*outbox.borrow(), ["t-1@example.com"]);
@@ -557,18 +555,23 @@ fn a_real_call_is_recorded_and_asserted() {
         .expect_err("the call is not asserted");
     assert_eq!(
         failed.reason,
-        "real external system calls no step asserts (use call, then returned or failed): [\"Mailer.send({\\\"to\\\":\\\"t-2@example.com\\\"})\"]"
+        "real external system calls no step asserts (use call, then returned or failed): [Mailer.send(SendEmail { to: \"t-2@example.com\" })]"
     );
 
     let failed = story
         .scenario()
         .when(start("t-3"))
         .then(&Trial::at("t-3"), [trial_started("t-3")])
-        .call::<SendEmail>(json!({}))
+        .call::<SendEmail>(|_| true)
         .returned::<SendEmail>(Sent { id: "m-0".into() })
         .outcome()
         .expect_err("another id");
-    assert!(failed.reason.contains("expected {\"_tag\":\"Success\",\"value\":{\"id\":\"m-0\"}}\n  actual   {\"_tag\":\"Success\",\"value\":{\"id\":\"m-15\"}}"), "{failed}");
+    assert!(
+        failed
+            .reason
+            .contains("expected Ok(Sent { id: \"m-0\" })\n  actual   Ok(Sent { id: \"m-15\" })"),
+        "{failed}"
+    );
 }
 
 #[test]
@@ -620,7 +623,7 @@ fn a_saga_that_dies_must_be_asserted() {
         story
             .scenario()
             .start::<Onboard>("o-1", "sam@example.com".to_string())
-            .call::<SendEmail>(json!({ "to": "sam@example.com" }))
+            .call(|email: &SendEmail| email.to == "sam@example.com")
             .die::<SendEmail>("socket closed")
     };
     let failed = died().outcome().expect_err("the death is not asserted");
@@ -634,7 +637,7 @@ fn a_saga_that_dies_must_be_asserted() {
         .scenario()
         .start::<Onboard>("o-2", "sam@example.com".to_string())
         .saga::<Onboard>("o-2", SagaStatus::Running)
-        .call::<SendEmail>(json!({}))
+        .call::<SendEmail>(|_| true)
         .succeed::<SendEmail>(Sent { id: "m-1".into() })
         .saga::<Onboard>("o-2", SagaStatus::Completed("m-1".to_string()))
         .check();

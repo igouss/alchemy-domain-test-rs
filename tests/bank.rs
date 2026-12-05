@@ -1,7 +1,6 @@
 mod support;
 
 use alchemy_domain_test::*;
-use serde_json::json;
 use std::time::Duration;
 use support::*;
 
@@ -51,7 +50,7 @@ fn withdraws_within_the_balance_and_refuses_beyond_it() {
             requested: 100,
         })
         .then_nothing(&a1)
-        .state(&a1, json!({ "balance": 70 }))
+        .state_is(&a1, |account| account.balance == 70)
         .state_is(&a1, |account| !account.flagged)
         .check();
 }
@@ -86,7 +85,7 @@ fn a_view_folds_the_events_it_is_given() {
         .given(&a1, [deposited(100, 100)])
         .when(deposit("a-1", 50))
         .then(&a1, [deposited(50, 150)])
-        .view::<AccountSummary>("a-1", json!({ "balance": 150 }))
+        .view_is::<AccountSummary>("a-1", |summary| summary.balance == 150)
         .view_is::<AccountSummary>("a-1", |summary| summary.movements == 2)
         .view_none::<AccountSummary>("a-2")
         .check();
@@ -100,10 +99,10 @@ fn a_risky_withdrawal_flags_the_account() {
         .given(&a1, [deposited(5000, 5000)])
         .when(withdraw("a-1", 2000))
         .then(&a1, [withdrawn(2000, 3000)])
-        .call::<Score>(json!({ "account_id": "a-1" }))
+        .call(|score: &Score| score.account_id == "a-1")
         .succeed::<Score>(Scored { risk: 95 })
         .then(&a1, [AccountEvent::AccountFlagged { risk: 95 }])
-        .state(&a1, json!({ "flagged": true }))
+        .state_is(&a1, |account| account.flagged)
         .check();
 }
 
@@ -115,7 +114,7 @@ fn a_scoring_outage_flags_nothing() {
         .given(&a1, [deposited(5000, 5000)])
         .when(withdraw("a-1", 2000))
         .then(&a1, [withdrawn(2000, 3000)])
-        .call::<Score>(json!({ "amount": 2000 }))
+        .call(|score: &Score| score.amount == 2000)
         .fail::<Score>(ScoringUnavailable)
         .then_nothing(&a1)
         .check();
@@ -132,8 +131,8 @@ fn calls_are_named_when_several_wait() {
         .when(withdraw("a-2", 1000))
         .then(&a1, [withdrawn(1000, 4000)])
         .then(&a2, [withdrawn(1000, 4000)])
-        .call_as::<Score>("first", json!({ "account_id": "a-1" }))
-        .call_as::<Score>("second", json!({ "account_id": "a-2" }))
+        .call_as("first", |score: &Score| score.account_id == "a-1")
+        .call_as("second", |score: &Score| score.account_id == "a-2")
         .succeed_as::<Score>("second", Scored { risk: 99 })
         .succeed_as::<Score>("first", Scored { risk: 1 })
         .then(&a2, [AccountEvent::AccountFlagged { risk: 99 }])
@@ -230,7 +229,7 @@ fn a_large_transfer_waits_for_approval() {
         .saga::<ExecuteTransfer>("t-1", SagaStatus::Running)
         .signal::<ExecuteTransfer, Approval>("t-1", true)
         // The withdrawal is large, so the fraud policy scores it while the saga goes on.
-        .call::<Score>(json!({ "account_id": "a-1", "amount": 6000 }))
+        .call(|score: &Score| score.account_id == "a-1" && score.amount == 6000)
         .succeed::<Score>(Scored { risk: 3 })
         .then(&a1, [withdrawn(6000, 3000)])
         .then(&a2, [deposited(6000, 6000)])

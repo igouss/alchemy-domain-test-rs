@@ -1,11 +1,10 @@
 //! Time as a story sees it: epoch milliseconds on a clock the story moves.
 
-use serde::{Deserialize, Serialize};
 use std::fmt;
 use std::time::Duration;
 
 /// A moment, in milliseconds since the Unix epoch.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Timestamp(pub i64);
 
 fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
@@ -132,6 +131,13 @@ impl Timestamp {
             rest / 1000 % 60,
             rest % 1000
         )
+    }
+}
+
+/// As the time it is, so a message that holds one reads in a failure.
+impl fmt::Debug for Timestamp {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.to_iso())
     }
 }
 
