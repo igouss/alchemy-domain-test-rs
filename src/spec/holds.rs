@@ -13,7 +13,7 @@ impl<Last> Spec<Last> {
     /// that asks queries through a [`Probe`] and says why not with `Err`.
     /// A query it asks that dies fails the step, whatever the check says.
     /// The same check is a driver verification's
-    /// [`invariant`](crate::verify::DriverVerify::invariant), whose
+    /// [`invariant`](crate::verify::Verify::invariant), whose
     /// counterexample ends with this step:
     ///
     /// ```

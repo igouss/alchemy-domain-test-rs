@@ -1,12 +1,13 @@
 //! What a driver verification did: each property it looked for, how far it
 //! holds, and the shortest sequence found that breaks it, as a spec.
 
+use crate::driver::Driver;
 use crate::dynamic::Name;
 use crate::spec::Spec;
 use std::fmt;
 
-use super::super::NotVerified;
-use super::search::Tally;
+use super::super::search::{Bounds, Found, Tally};
+use super::runs::DriverRuns;
 
 /// What a driver verification looks for.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -97,17 +98,6 @@ pub struct Answered {
     pub reference: String,
 }
 
-/// How a breach was found.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Found {
-    /// By running every sequence of up to its length: none shorter breaks it.
-    Searched,
-    /// By a random walk (`walk`, from 0: seeded with the seed plus it),
-    /// broken after `commands` commands, then shrunk until no single
-    /// command of it can be left out.
-    Walk { walk: usize, commands: usize },
-}
-
 /// What a driver verification did. It holds each breach's spec, whose
 /// values are shared, so it stays on the thread it ran on.
 #[derive(Clone, Debug)]
@@ -170,66 +160,56 @@ impl fmt::Display for DriverReport {
     }
 }
 
-/// What a search did, to conclude from.
-pub(super) struct Concluded<'a> {
-    pub(super) properties: &'a [Property],
-    pub(super) tally: Tally,
-    pub(super) undone: Vec<String>,
-    pub(super) walk_length: usize,
-    pub(super) seed: u64,
+impl DriverReport {
+    /// What a search did: each property, with the breach kept for it.
+    pub(super) fn new<D: Driver, R: Driver>(
+        properties: &[Property],
+        mut tally: Tally<DriverRuns<'_, D, R>>,
+        bounds: &Bounds,
+    ) -> DriverReport {
+        let properties = (properties.iter().enumerate())
+            .map(|(index, property)| {
+                let looked = tally.looked.get(&index).copied().unwrap_or(0);
+                let breach = tally.kept.remove(&index).map(|(finding, found)| Breach {
+                    detail: finding.detail,
+                    answered: finding.shown.answered,
+                    commands: finding.length,
+                    found,
+                    spec: Spec::of(finding.shown.spec),
+                });
+                let held = match (&breach, looked) {
+                    (Some(_), _) => Held::Broken,
+                    (None, 0) => Held::Unseen,
+                    (None, _) => Held::Checked,
+                };
+                PropertyReport {
+                    property: property.clone(),
+                    held,
+                    looked,
+                    breach,
+                }
+            })
+            .collect();
+        DriverReport {
+            properties,
+            sequences: tally.sequences,
+            searched: tally.searched,
+            walks: tally.walks,
+            walk_length: bounds.walk_length,
+            seed: bounds.seed,
+            shrinks: tally.shrinks,
+        }
+    }
 }
 
-/// The report, or how the system is not verified: each property a
-/// sequence breaks, with its spec, and what of the check was left undone.
-pub(super) fn conclude(
-    concluded: Concluded<'_>,
-) -> Result<DriverReport, NotVerified<DriverReport>> {
-    let Concluded {
-        properties,
-        tally,
-        undone,
-        walk_length,
-        seed,
-    } = concluded;
-    let mut message: Vec<String> = Vec::new();
-    let reports: Vec<PropertyReport> = (properties.iter())
-        .zip(tally.kept)
-        .zip(tally.looked)
-        .map(|((property, kept), looked)| {
-            let breach = kept.map(|(finding, found)| Breach {
-                detail: finding.detail,
-                answered: finding.answered,
-                commands: finding.commands,
-                found,
-                spec: Spec::of(finding.spec),
-            });
-            if let Some(breach) = &breach {
-                message.extend(breached(property, breach));
-            }
-            let held = match (&breach, looked) {
-                (Some(_), _) => Held::Broken,
-                (None, 0) => Held::Unseen,
-                (None, _) => Held::Checked,
-            };
-            PropertyReport {
-                property: property.clone(),
-                held,
-                looked,
-                breach,
-            }
-        })
-        .collect();
-    message.extend(undone);
-    let report = DriverReport {
-        properties: reports,
-        sequences: tally.sequences,
-        searched: tally.searched,
-        walks: tally.walks,
-        walk_length,
-        seed,
-        shrinks: tally.shrinks,
-    };
-    NotVerified::unless(message, report)
+/// How the system is not verified, one line each: each property a sequence
+/// breaks, with its spec, then what of the check was left undone.
+pub(super) fn failures(report: &DriverReport, undone: Vec<String>) -> Vec<String> {
+    (report.properties.iter())
+        .filter_map(|property| Some(breached(&property.property, property.breach.as_ref()?)))
+        .flatten()
+        .chain(undone)
+        .collect()
 }
 
 /// A property broken, and the spec that breaks it, as a failure says it.

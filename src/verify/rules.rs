@@ -6,7 +6,9 @@ use crate::story::START;
 use std::any::TypeId;
 
 use super::prover::{Gap, Proof, Proven, Row, RuleProof, Unproved};
+use super::run::{Looked, ModelRuns};
 use super::search::Tally;
+use super::trace::steps;
 use super::{Rule, RuleId, RuleKind, Standing, Verify};
 
 impl Verify {
@@ -15,7 +17,7 @@ impl Verify {
     /// rule it breaks is broken there, with a story.
     pub(super) fn proofs(&mut self, undone: &mut Vec<String>) -> Vec<Proof> {
         let mut proofs: Vec<Proof> = Vec::new();
-        for prover in &self.provers {
+        for prover in &self.of.provers {
             let Proven {
                 proof,
                 counterexamples,
@@ -45,11 +47,12 @@ impl Verify {
     }
 
     /// Every rule of the model, and how far the sequences run and the proofs show it to hold.
-    pub(super) fn rules(&self, tally: &Tally, proofs: &[Proof]) -> Vec<Rule> {
-        let model = &self.config.model.0;
+    pub(super) fn rules(&self, tally: &Tally<ModelRuns<'_>>, proofs: &[Proof]) -> Vec<Rule> {
+        let model = &self.of.config.model.0;
         let mut rules: Vec<Rule> = Vec::new();
+        let looked = |at: Looked| tally.looked.get(&at).copied().unwrap_or(0);
         let standing = |id: &RuleId, seen: usize| {
-            if tally.broken.contains_key(id) {
+            if tally.kept.contains_key(id) {
                 Standing::Broken
             } else if seen == 0 {
                 Standing::Unseen
@@ -57,7 +60,7 @@ impl Verify {
                 Standing::Checked
             }
         };
-        let story = |id: &RuleId| tally.broken.get(id).map(|found| found.story.clone());
+        let story = |id: &RuleId| tally.kept.get(id).map(|(broken, _)| steps(&broken.shown));
         for aggregate in &model.aggregates {
             let proof = proofs
                 .iter()
@@ -73,7 +76,7 @@ impl Verify {
                         .map(|rule| (&rule.name, &rule.id, RuleKind::Transition)),
                 );
             for (rule, id, kind) in kinds {
-                let seen = tally.seen.get(id).copied().unwrap_or(0);
+                let seen = looked(Looked::Held(id.clone()));
                 let searched = standing(id, seen);
                 let unproved = self.unproved(aggregate, proof, rule);
                 let (standing, unproved) = match (searched, unproved) {
@@ -93,7 +96,7 @@ impl Verify {
         }
         for decision in &model.decisions {
             for rule in &decision.transitions {
-                let seen = tally.seen.get(&rule.id).copied().unwrap_or(0);
+                let seen = looked(Looked::Held(rule.id.clone()));
                 rules.push(Rule {
                     id: rule.id.clone(),
                     kind: RuleKind::DecisionTransition,
@@ -111,7 +114,7 @@ impl Verify {
         ] {
             for rule in model.rules(kind) {
                 let id = rule.id.clone();
-                let seen = tally.seen.get(&id).copied().unwrap_or(0);
+                let seen = looked(Looked::Held(id.clone()));
                 rules.push(Rule {
                     standing: standing(&id, seen),
                     story: story(&id),
@@ -125,7 +128,7 @@ impl Verify {
         }
         for rule in model.rules(RuleKind::Sometimes) {
             let id = rule.id.clone();
-            let seen = tally.reached.get(&id).copied().unwrap_or(0);
+            let seen = looked(Looked::Reached(id.clone()));
             rules.push(Rule {
                 standing: if seen > 0 {
                     Standing::Reached
@@ -182,7 +185,7 @@ impl Verify {
     /// model that reads the aggregate, or a service `Verify` provides that
     /// the proof takes as absent. Commands are matched by their type.
     fn uncovered(&self, aggregate: &AggregateSpec, proof: &Proof, rule: &RuleProof) -> Option<Gap> {
-        let model = &self.config.model.0;
+        let model = &self.of.config.model.0;
         let left_out = |command: &&CommandSpec| {
             let covers = |id: TypeId| command.ty == Some(id);
             !proof.commands.iter().any(|proved| covers(proved.id))
@@ -209,8 +212,7 @@ impl Verify {
                 })
             })
             .or_else(|| {
-                self.provided
-                    .iter()
+                (self.of.provided.iter())
                     .find(|provided| !proof.contexts.iter().any(|varied| varied.id == provided.id))
                     .map(|provided| Gap::Service {
                         service: provided.name,

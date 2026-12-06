@@ -44,17 +44,19 @@ mod run;
 mod search;
 #[cfg(test)]
 mod tests;
+mod trace;
 
 pub use driver::{
-    Answered, Breach, DriverReport, DriverVerify, Found, Held, NoReference, Property,
-    PropertyReport, Reference,
+    Answered, Breach, DriverReport, Held, NoReference, OfDriver, Property, PropertyReport,
+    Reference,
 };
 pub use lock::LockMode;
 pub use report::{NotVerified, Report, Rule, RuleKind, Standing, Stopped};
 pub use rule_id::RuleId;
+pub use search::Found;
 
 use prover::{ContextType, Meaning, Prover};
-use search::Bounds;
+use search::{Bounds, Verifiable};
 
 /// A command callers can send: one letter of the sequences `Verify` runs.
 /// Two are the same when they send the same command (of the same type, and
@@ -124,7 +126,10 @@ pub enum Deaths {
 /// An answer a stubbed operation may give, and the step that gives it.
 type Answer = (Rc<str>, Exit<Val, Val>);
 
-/// Verifies the rules of a story's model.
+/// Verifies a model's rules ([`Verify::new`]), or a system behind a
+/// driver ([`Verify::driver`]): it runs every sequence of up to `depth`
+/// commands, by increasing length, then seeded random walks, and looks for
+/// one that breaks what it must keep.
 ///
 /// ```
 /// # use alchemy_domain_test::prelude::*;
@@ -147,9 +152,16 @@ type Answer = (Rc<str>, Exit<Val, Val>);
 ///     .check();
 /// ```
 #[must_use = "nothing is verified until it is run: end it with .check()"]
-pub struct Verify {
-    config: Rc<Config>,
+#[derive(Debug)]
+pub struct Verify<Of = OfModel> {
     actions: Vec<Action>,
+    bounds: Bounds,
+    of: Of,
+}
+
+/// What a verification of a model's rules is given besides its commands.
+pub struct OfModel {
+    config: Rc<Config>,
     answers: HashMap<OperationKey, Vec<Answer>>,
     services: Services,
     /// The type of each service provided: a proof must vary each one.
@@ -159,12 +171,81 @@ pub struct Verify {
     require_proved: Vec<RuleId>,
     lock: Option<PathBuf>,
     lock_mode: Option<LockMode>,
-    bounds: Bounds,
 }
 
-impl fmt::Debug for Verify {
+impl fmt::Debug for OfModel {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Verify").finish_non_exhaustive()
+        f.debug_struct("OfModel").finish_non_exhaustive()
+    }
+}
+
+impl<Of> Verify<Of> {
+    /// The commands callers can send: a sequence is made of these. A command
+    /// sent `at` a time ([`Action::at`]) moves the clock there first (on a
+    /// driver's system and its reference), unless the sequence's clock is
+    /// there or past it already: it only moves forward. A driver that cannot
+    /// set its clock dies there.
+    pub fn commands(mut self, actions: impl IntoIterator<Item = Action>) -> Self {
+        self.actions.extend(actions);
+        self
+    }
+
+    /// The most commands in a sequence that is run with every other. Default 2.
+    pub fn depth(mut self, depth: usize) -> Self {
+        self.bounds.depth = depth;
+        self
+    }
+
+    /// The most sequences of up to `depth` commands to run before
+    /// stopping. Default 100000. Walks, and the runs that shrink what a
+    /// walk found, are not counted against it.
+    pub fn budget(mut self, budget: usize) -> Self {
+        self.bounds.budget = budget;
+        self
+    }
+
+    /// Longer sequences to run after every short one, each a walk of
+    /// commands picked at random (and of a model's answers and orders).
+    /// Default: 200 of 12 commands. `walks(0, _)` runs none.
+    pub fn walks(mut self, count: usize, length: usize) -> Self {
+        self.bounds.walks = count;
+        self.bounds.walk_length = length;
+        self
+    }
+
+    /// The seed of the walks: the same seed picks the same walks.
+    pub fn seed(mut self, seed: u64) -> Self {
+        self.bounds.seed = seed;
+        self
+    }
+}
+
+impl<Of: Verifiable> Verify<Of> {
+    /// Verify, awaiting whatever the story's adapters, or the drivers, await.
+    ///
+    /// # Errors
+    /// What a sequence breaks, or what of the check was not done.
+    pub async fn run_async(self) -> Result<Of::Report, NotVerified<Of::Report>> {
+        Of::verify(self).await
+    }
+
+    /// Verify on this thread: the report, or how it is not verified.
+    ///
+    /// # Errors
+    /// As [`run_async`](Self::run_async).
+    pub fn run(self) -> Result<Of::Report, NotVerified<Of::Report>> {
+        block_on(self.run_async())
+    }
+
+    /// Verify on this thread, and panic with the report if it is not verified.
+    ///
+    /// # Panics
+    /// When it is not verified.
+    #[track_caller]
+    pub fn check(self) {
+        if let Err(not) = self.run() {
+            panic!("\n{not}\n");
+        }
     }
 }
 
@@ -172,24 +253,20 @@ impl Verify {
     /// Verify the model a story runs, with the story's stubs and adapters.
     pub fn new(story: &Story) -> Verify {
         Verify {
-            config: story.config.clone(),
             actions: Vec::new(),
-            answers: HashMap::new(),
-            services: Services::default(),
-            provided: Vec::new(),
-            provers: Vec::new(),
-            deaths: Deaths::Shown,
-            require_proved: Vec::new(),
-            lock: None,
-            lock_mode: None,
             bounds: Bounds::default(),
+            of: OfModel {
+                config: story.config.clone(),
+                answers: HashMap::new(),
+                services: Services::default(),
+                provided: Vec::new(),
+                provers: Vec::new(),
+                deaths: Deaths::Shown,
+                require_proved: Vec::new(),
+                lock: None,
+                lock_mode: None,
+            },
         }
-    }
-
-    /// The commands callers can send: a sequence is made of these.
-    pub fn commands(mut self, actions: impl IntoIterator<Item = Action>) -> Self {
-        self.actions.extend(actions);
-        self
     }
 
     /// Every answer a stubbed operation may give: each call to it is tried with each.
@@ -198,7 +275,7 @@ impl Verify {
         answers: impl IntoIterator<Item = Result<O::Output, O::Error>>,
     ) -> Self {
         let name = short_type_name::<O>();
-        let list = self.answers.entry(OperationKey::of::<O>()).or_default();
+        let list = self.of.answers.entry(OperationKey::of::<O>()).or_default();
         for answer in answers {
             list.push(match answer {
                 Ok(value) => (
@@ -216,8 +293,8 @@ impl Verify {
 
     /// A service every command is sent with, as a story's `provide`.
     pub fn provide<T: 'static>(mut self, service: T) -> Self {
-        self.services = self.services.with(service);
-        self.provided.push(ContextType::of::<T>());
+        self.of.services = self.of.services.with(service);
+        self.of.provided.push(ContextType::of::<T>());
         self
     }
 
@@ -225,14 +302,14 @@ impl Verify {
     /// command is `Proved`, and still searched. A prover is a
     /// `Prove::<A>` of the `alchemy-domain-prove` crate. Call it once per aggregate.
     pub fn prove(mut self, prover: impl Prover + 'static) -> Self {
-        self.provers.push(Box::new(prover));
+        self.of.provers.push(Box::new(prover));
         self
     }
 
     /// What a command a prover finds dying does to the verification:
     /// [`Deaths::Shown`] (the default, as upstream) or [`Deaths::Fail`].
     pub fn deaths(mut self, deaths: Deaths) -> Self {
-        self.deaths = deaths;
+        self.of.deaths = deaths;
         self
     }
 
@@ -240,7 +317,7 @@ impl Verify {
     /// (`RuleId::new("Account", "NeverOverdrawn")`): one that is only
     /// checked fails the verification.
     pub fn require_proved(mut self, rules: impl IntoIterator<Item = RuleId>) -> Self {
-        self.require_proved.extend(rules);
+        self.of.require_proved.extend(rules);
         self
     }
 
@@ -249,58 +326,13 @@ impl Verify {
     /// relative path is from where `cargo test` runs: the crate's directory.
     /// The mode is [`LockMode::from_env`] unless [`lock_mode`](Self::lock_mode) says otherwise.
     pub fn lock(mut self, file: impl Into<PathBuf>) -> Self {
-        self.lock = Some(file.into());
+        self.of.lock = Some(file.into());
         self
     }
 
     /// How [`lock`](Self::lock) treats its file, in place of the environment's say.
     pub fn lock_mode(mut self, mode: LockMode) -> Self {
-        self.lock_mode = Some(mode);
+        self.of.lock_mode = Some(mode);
         self
-    }
-
-    /// The most commands in a sequence that is run with every other. Default 2.
-    pub fn depth(mut self, depth: usize) -> Self {
-        self.bounds.depth = depth;
-        self
-    }
-
-    /// The most sequences to run before stopping. Default 100000.
-    pub fn budget(mut self, budget: usize) -> Self {
-        self.bounds.budget = budget;
-        self
-    }
-
-    /// Longer sequences to run after every short one, each a walk of commands,
-    /// answers and orders picked at random. Default: 200 of 12 commands. `walks(0, _)` runs none.
-    pub fn walks(mut self, count: usize, length: usize) -> Self {
-        self.bounds.walks = count;
-        self.bounds.walk_length = length;
-        self
-    }
-
-    /// The seed of the walks: the same seed picks the same walks.
-    pub fn seed(mut self, seed: u64) -> Self {
-        self.bounds.seed = seed;
-        self
-    }
-
-    /// Verify on this thread: the report, or how the model is not verified.
-    ///
-    /// # Errors
-    /// The rule a sequence breaks, or what of the check was not done.
-    pub fn run(self) -> Result<Report, NotVerified> {
-        block_on(self.run_async())
-    }
-
-    /// Verify on this thread, and panic with the report if the model is not verified.
-    ///
-    /// # Panics
-    /// When the model is not verified.
-    #[track_caller]
-    pub fn check(self) {
-        if let Err(not) = self.run() {
-            panic!("\n{not}\n");
-        }
     }
 }

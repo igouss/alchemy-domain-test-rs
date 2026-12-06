@@ -9,30 +9,16 @@ use crate::spec::step::SpecStep;
 use crate::time::Timestamp;
 use std::ops::ControlFlow;
 
-use super::super::prover::panic_message;
-use super::super::run::unwinding;
+use super::super::search::{Done, Finding, FindingOf, Picker, Runs};
 use super::counterexample::{Did, Side, asked, said, same, sent, spec_of, unasserted};
 use super::report::Answered;
-use super::search::{Finding, Search};
+use super::runs::{DriverRuns, Shown};
 use super::{Claim, Probed};
-
-/// What a sequence did so far, kept outside its run: a panic in a
-/// driver's code leaves it to report.
-pub(super) struct Done {
-    trace: Vec<Did>,
-    /// How many commands it sent.
-    commands: usize,
-    /// What it is doing, while it does it.
-    doing: Option<Doing>,
-    findings: Vec<Finding>,
-    /// Each invariant this sequence broke: it is not checked again.
-    broken: Vec<bool>,
-}
 
 /// What a sequence is doing, kept while a driver runs it: what a panic in
 /// the driver's code reports. It is said only when it panics.
 #[derive(Clone, Copy)]
-enum Doing {
+pub(super) enum Doing {
     /// Starting a session on a side.
     Starting(Side),
     /// Setting a side's clock.
@@ -55,45 +41,46 @@ struct Sessions<S, T> {
     clock: Option<Timestamp>,
 }
 
-impl<D: Driver, R: Driver> Search<'_, D, R> {
-    /// Run the commands `picks` names, in order: what they break, or why
-    /// they could not run (a session that did not start). A panic in a
-    /// driver's code ends the sequence: a death of the side it panicked on.
-    pub(super) async fn sequence(
+impl<D: Driver, R: Driver> Runs for DriverRuns<'_, D, R> {
+    /// A property, by its place.
+    type Property = usize;
+    type Shown = Shown;
+    type Looked = usize;
+    type Did = Did;
+    type Doing = Doing;
+    /// A session that did not start, said.
+    type Stop = String;
+    const SHRINKS: bool = true;
+
+    /// Run the commands picked, in order, each picked before the first runs.
+    async fn run(
         &self,
-        picks: &[usize],
-        looked: &mut [usize],
-    ) -> Result<Vec<Finding>, String> {
-        let mut done = Done {
-            trace: Vec::new(),
-            commands: 0,
-            doing: None,
-            findings: Vec::new(),
-            broken: vec![false; self.settings.invariants.len()],
-        };
-        let ran = unwinding(self.steps(picks, looked, &mut done)).await;
-        match ran {
-            Ok(ran) => ran.map(|()| done.findings),
-            Err(payload) => {
-                let why = panic_message(&*payload);
-                let (side, what, ending) = self.panicked(done.doing.take());
-                let (property, whose) = match side {
-                    Side::System => (self.never_dies(), ""),
-                    Side::Reference => (self.reference_never_dies(), "the reference: "),
-                };
-                let detail = format!("{whose}{what} panicked: {why}");
-                self.found(&mut done, property, side, detail, ending);
-                Ok(done.findings)
-            }
-        }
+        length: usize,
+        picks: &mut dyn Picker,
+        done: &mut Done<Self>,
+    ) -> Result<(), String> {
+        let among = self.actions.len();
+        let picks: Vec<usize> = (0..length).map(|_| picks.pick(among)).collect();
+        self.steps(&picks, done).await
     }
 
-    async fn steps(
-        &self,
-        picks: &[usize],
-        looked: &mut [usize],
-        done: &mut Done,
-    ) -> Result<(), String> {
+    /// A panic in a driver's code ends the sequence: a death of the side it
+    /// panicked on.
+    fn died(&self, done: &mut Done<Self>, why: String) -> Result<(), String> {
+        let (side, what, ending) = self.panicked(done.doing.take());
+        let (property, whose) = match side {
+            Side::System => (self.never_dies(), ""),
+            Side::Reference => (self.reference_never_dies(), "the reference: "),
+        };
+        let detail = format!("{whose}{what} panicked: {why}");
+        self.found(done, property, side, detail, ending);
+        Ok(())
+    }
+}
+
+impl<D: Driver, R: Driver> DriverRuns<'_, D, R> {
+    /// Start fresh sessions, then send the commands `picks` names, in order.
+    async fn steps(&self, picks: &[usize], done: &mut Done<Self>) -> Result<(), String> {
         done.doing = Some(Doing::Starting(Side::System));
         let system = (self.system.start().await)
             .map_err(|defect| format!("the system could not start a session: {defect}"))?;
@@ -113,28 +100,22 @@ impl<D: Driver, R: Driver> Search<'_, D, R> {
             reference,
             clock: None,
         };
-        if self.checked(&mut sessions, looked, done).await.is_break() {
+        if self.checked(&mut sessions, done).await.is_break() {
             return Ok(());
         }
         for &pick in picks {
-            if let Some(at) = self.settings.actions[pick].at
+            if let Some(at) = self.actions[pick].at
                 && sessions.clock.is_none_or(|clock| at > clock)
             {
                 sessions.clock = Some(at);
-                if self
-                    .clocked(&mut sessions, at, looked, done)
-                    .await
-                    .is_break()
-                    || self.checked(&mut sessions, looked, done).await.is_break()
+                if self.clocked(&mut sessions, at, done).await.is_break()
+                    || self.checked(&mut sessions, done).await.is_break()
                 {
                     return Ok(());
                 }
             }
-            if self
-                .sent(&mut sessions, pick, looked, done)
-                .await
-                .is_break()
-                || self.checked(&mut sessions, looked, done).await.is_break()
+            if self.sent(&mut sessions, pick, done).await.is_break()
+                || self.checked(&mut sessions, done).await.is_break()
             {
                 return Ok(());
             }
@@ -147,12 +128,11 @@ impl<D: Driver, R: Driver> Search<'_, D, R> {
         &self,
         sessions: &mut Sessions<D::Session, R::Session>,
         at: Timestamp,
-        looked: &mut [usize],
-        done: &mut Done,
+        done: &mut Done<Self>,
     ) -> ControlFlow<()> {
         let step = || clock_step(at);
         done.doing = Some(Doing::Clock(Side::System, at));
-        looked[self.never_dies()] += 1;
+        done.look(self.never_dies());
         if let Err(defect) = self.system.set_clock(&mut sessions.system, at).await {
             let detail = format!("the clock could not be set to {at}: {defect}");
             self.found(done, self.never_dies(), Side::System, detail, step());
@@ -162,7 +142,7 @@ impl<D: Driver, R: Driver> Search<'_, D, R> {
             (sessions.live, self.reference, sessions.reference.as_mut())
         {
             done.doing = Some(Doing::Clock(Side::Reference, at));
-            looked[self.reference_never_dies()] += 1;
+            done.look(self.reference_never_dies());
             if let Err(defect) = reference.set_clock(session, at).await {
                 let detail = format!("the reference's clock could not be set to {at}: {defect}");
                 let property = self.reference_never_dies();
@@ -181,10 +161,9 @@ impl<D: Driver, R: Driver> Search<'_, D, R> {
         &self,
         sessions: &mut Sessions<D::Session, R::Session>,
         pick: usize,
-        looked: &mut [usize],
-        done: &mut Done,
+        done: &mut Done<Self>,
     ) -> ControlFlow<()> {
-        let action = &self.settings.actions[pick];
+        let action = &self.actions[pick];
         let command = &action.sending.key;
         let value = &action.sending.command;
         let what = || format!("{value:?}");
@@ -194,17 +173,16 @@ impl<D: Driver, R: Driver> Search<'_, D, R> {
         let system = (self.system)
             .send(&mut sessions.system, command, value, services)
             .await;
-        looked[self.never_dies()] += 1;
+        done.look(self.never_dies());
         let reference = match (sessions.live, self.reference, sessions.reference.as_mut()) {
             (true, Some(reference), Some(session)) => {
                 done.doing = Some(Doing::Sending(Side::Reference, pick));
-                looked[self.reference_never_dies()] += 1;
+                done.look(self.reference_never_dies());
                 Some(reference.send(session, command, value, services).await)
             }
             _ => None,
         };
         done.doing = None;
-        let commands = done.commands + 1;
         let mut go = ControlFlow::Continue(());
         if let Exit::Die(defect) = &system {
             let detail = format!("{} died: {defect}", what());
@@ -218,7 +196,7 @@ impl<D: Driver, R: Driver> Search<'_, D, R> {
             go = ControlFlow::Break(());
         }
         if let (ControlFlow::Continue(()), Some(answer)) = (go, &reference) {
-            looked[self.conforms()] += 1;
+            done.look(self.conforms());
             if !same(&system, answer) {
                 let asked = what();
                 let detail = format!("they answer {asked} differently");
@@ -230,6 +208,7 @@ impl<D: Driver, R: Driver> Search<'_, D, R> {
                 let ending = sent(command, value, answer);
                 let property = self.conforms();
                 self.found(done, property, Side::Reference, detail, ending)
+                    .shown
                     .answered = Some(answered);
                 sessions.live = false;
             }
@@ -240,7 +219,6 @@ impl<D: Driver, R: Driver> Search<'_, D, R> {
             system,
             reference,
         });
-        done.commands = commands;
         go
     }
 
@@ -249,16 +227,15 @@ impl<D: Driver, R: Driver> Search<'_, D, R> {
     async fn checked(
         &self,
         sessions: &mut Sessions<D::Session, R::Session>,
-        looked: &mut [usize],
-        done: &mut Done,
+        done: &mut Done<Self>,
     ) -> ControlFlow<()> {
-        for (index, claim) in self.settings.invariants.iter().enumerate() {
-            if done.broken[index] {
+        for (index, claim) in self.invariants.iter().enumerate() {
+            if (done.findings.iter()).any(|finding| finding.property == index) {
                 continue;
             }
             let holds = || holds_step(claim);
             done.doing = Some(Doing::Checking(index));
-            looked[self.never_dies()] += 1;
+            done.look(self.never_dies());
             let session = InSession {
                 driver: self.system,
                 session: &mut sessions.system,
@@ -267,12 +244,11 @@ impl<D: Driver, R: Driver> Search<'_, D, R> {
             let checked = held(&claim.check, session).await;
             done.doing = None;
             if checked.is_ok() {
-                looked[index] += 1;
+                done.look(index);
             }
             match checked {
                 Ok(Ok(())) => {}
                 Ok(Err(why)) => {
-                    done.broken[index] = true;
                     self.found(done, index, Side::System, why, holds());
                 }
                 Err(defect) => {
@@ -283,15 +259,14 @@ impl<D: Driver, R: Driver> Search<'_, D, R> {
                 }
             }
         }
-        self.probed(sessions, looked, done).await
+        self.probed(sessions, done).await
     }
 
     /// Ask both sides every probe query, while they are compared.
     async fn probed(
         &self,
         sessions: &mut Sessions<D::Session, R::Session>,
-        looked: &mut [usize],
-        done: &mut Done,
+        done: &mut Done<Self>,
     ) -> ControlFlow<()> {
         let (true, Some(reference), Some(session)) =
             (sessions.live, self.reference, sessions.reference.as_mut())
@@ -312,12 +287,12 @@ impl<D: Driver, R: Driver> Search<'_, D, R> {
                     services,
                 )
                 .await;
-            looked[self.never_dies()] += 1;
+            done.look(self.never_dies());
             done.doing = Some(Doing::Probing(Side::Reference, index));
             let answer = (reference)
                 .query(session, &probe.query, &probe.input, &page, services)
                 .await;
-            looked[self.reference_never_dies()] += 1;
+            done.look(self.reference_never_dies());
             done.doing = None;
             let mut go = ControlFlow::Continue(());
             if let Exit::Die(defect) = &system {
@@ -336,7 +311,7 @@ impl<D: Driver, R: Driver> Search<'_, D, R> {
             if go.is_break() {
                 return go;
             }
-            looked[self.conforms()] += 1;
+            done.look(self.conforms());
             if !same(&system, &answer) {
                 let question = what();
                 let detail = format!("they answer {question} differently");
@@ -348,6 +323,7 @@ impl<D: Driver, R: Driver> Search<'_, D, R> {
                 let ending = asked(probe, &answer);
                 let property = self.conforms();
                 self.found(done, property, Side::Reference, detail, ending)
+                    .shown
                     .answered = Some(answered);
                 sessions.live = false;
                 break;
@@ -366,13 +342,13 @@ impl<D: Driver, R: Driver> Search<'_, D, R> {
                 (side, format!("setting the clock to {at}"), clock_step(at))
             }
             Some(Doing::Sending(side, pick)) => {
-                let action = &self.settings.actions[pick];
+                let action = &self.actions[pick];
                 let value = &action.sending.command;
                 let step = when_step(&action.sending.key, value);
                 (side, format!("{value:?}"), step)
             }
             Some(Doing::Checking(index)) => {
-                let claim = &self.settings.invariants[index];
+                let claim = &self.invariants[index];
                 (
                     Side::System,
                     format!("checking {}", claim.name),
@@ -393,23 +369,28 @@ impl<D: Driver, R: Driver> Search<'_, D, R> {
     /// `ending` sends, if it does.
     fn found<'d>(
         &self,
-        done: &'d mut Done,
+        done: &'d mut Done<Self>,
         property: usize,
         side: Side,
         detail: String,
         ending: Vec<SpecStep>,
-    ) -> &'d mut Finding {
+    ) -> &'d mut FindingOf<Self> {
         let sends = ending
             .iter()
             .any(|step| matches!(step, SpecStep::When { .. }));
-        let commands = done.commands + usize::from(sends);
-        let spec = spec_of(&self.settings.provided, &done.trace, side, ending);
+        let done_sends = (done.trace.iter())
+            .filter(|did| matches!(did, Did::Sent { .. }))
+            .count();
+        let commands = done_sends + usize::from(sends);
+        let spec = spec_of(self.provided, &done.trace, side, ending);
         done.findings.push(Finding {
             property,
-            commands,
+            length: commands,
             detail,
-            answered: None,
-            spec,
+            shown: Shown {
+                spec,
+                answered: None,
+            },
         });
         let last = done.findings.len() - 1;
         &mut done.findings[last]

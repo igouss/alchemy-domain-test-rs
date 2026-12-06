@@ -2,7 +2,9 @@ use std::fmt;
 
 use super::RuleId;
 use super::prover::{Proof, Unproved};
-use super::search::Found;
+use super::run::ModelRuns;
+use super::search::{FindingOf, Found};
+use super::trace::steps;
 use std::collections::HashMap;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -195,31 +197,14 @@ impl<R: fmt::Display> NotVerified<R> {
     }
 }
 
-/// The report, or how the model is not verified: each rule a sequence
+/// How the model is not verified, one line each: each rule a sequence
 /// breaks, what every model keeps that one broke, the rules no sequence
 /// looked at, and what of the check was left undone.
-pub(super) struct Concluded<'a> {
-    pub rules: Vec<Rule>,
-    pub sequences: usize,
-    pub broken: &'a HashMap<RuleId, Found>,
-    pub stopped: Option<Stopped>,
-    pub undone: Vec<String>,
-    pub proofs: Vec<Proof>,
-    pub relocked: Vec<String>,
-    pub unread: Vec<String>,
-}
-
-pub(super) fn conclude(concluded: Concluded<'_>) -> Result<Report, NotVerified> {
-    let Concluded {
-        rules,
-        sequences,
-        broken,
-        stopped,
-        undone,
-        proofs,
-        relocked,
-        unread,
-    } = concluded;
+pub(super) fn failures(
+    report: &Report,
+    kept: &HashMap<RuleId, (FindingOf<ModelRuns<'_>>, Found)>,
+    undone: Vec<String>,
+) -> Vec<String> {
     let mut message: Vec<String> = Vec::new();
     let mut found = |title: String, story: &[String]| {
         message.push(title);
@@ -227,21 +212,21 @@ pub(super) fn conclude(concluded: Concluded<'_>) -> Result<Report, NotVerified> 
         message.push("    story.scenario()".to_string());
         message.extend(story.iter().map(|line| format!("        {line}")));
     };
-    for rule in &rules {
-        if let Some(broken) = broken.get(&rule.id) {
+    for rule in &report.rules {
+        if let Some((broken, _)) = kept.get(&rule.id) {
             found(
                 format!("{} ({}) is broken: {}", rule.id, rule.kind, broken.detail),
-                &broken.story,
+                &steps(&broken.shown),
             );
         }
     }
-    if let Some(stopped) = &stopped {
+    if let Some(stopped) = &report.stopped {
         found(
             format!("{} is broken: {}", stopped.property, stopped.detail),
             &stopped.story,
         );
     } else if undone.is_empty() {
-        for rule in &rules {
+        for rule in &report.rules {
             match rule.standing {
                 Standing::Unreached => message.push(format!(
                     "{} (sometimes) is never reached: no sequence run gets there",
@@ -261,13 +246,5 @@ pub(super) fn conclude(concluded: Concluded<'_>) -> Result<Report, NotVerified> 
         }
     }
     message.extend(undone);
-    let report = Report {
-        rules,
-        sequences,
-        stopped,
-        proofs,
-        relocked,
-        unread,
-    };
-    NotVerified::unless(message, report)
+    message
 }

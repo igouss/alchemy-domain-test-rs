@@ -1,16 +1,23 @@
-use super::{RuleId, Stopped};
-use crate::dynamic::{Name, Val};
+//! The search both verifications run: every sequence of up to `depth`
+//! commands, by increasing length, then seeded random walks, each sequence
+//! run by a front end that says what it broke. The shortest sequence found
+//! that breaks each property is kept.
+
 use crate::runtime::{Access, Ready, Scheduler, Unit};
-use crate::spec::render;
-use crate::story::Sending;
-use crate::time::Timestamp;
-use std::cell::Cell;
+use std::any::Any;
 use std::collections::HashMap;
-use std::rc::Rc;
+use std::future::{Future, poll_fn};
+use std::hash::Hash;
+use std::panic::{self, AssertUnwindSafe};
+use std::task::Poll;
+
+use super::prover::panic_message;
+use super::{NotVerified, Verify};
 
 /// How far a search goes: every sequence of up to `depth` commands, as
 /// many as `budget` allows, then `walks` random walks of `walk_length`
 /// commands each, picked from `seed`.
+#[derive(Debug)]
 pub(super) struct Bounds {
     pub(super) depth: usize,
     pub(super) budget: usize,
@@ -31,108 +38,280 @@ impl Default for Bounds {
     }
 }
 
-impl Stopped {
-    /// What every model keeps, broken by the sequence that did `trace`.
-    pub(super) fn new(property: &'static str, detail: impl Into<String>, trace: &[Did]) -> Stopped {
-        Stopped {
-            property,
-            detail: detail.into(),
-            story: steps(trace),
-        }
-    }
+/// What a [`Verify`] verifies: a model's rules, or a system behind a driver.
+pub trait Verifiable: Sized {
+    type Report;
+    /// Verify it: the report, or how it is not verified.
+    fn verify(
+        verify: Verify<Self>,
+    ) -> impl Future<Output = Result<Self::Report, NotVerified<Self::Report>>>;
 }
 
-/// The shortest sequence found that breaks a rule.
-pub(super) struct Found {
-    /// What was wrong when it broke.
+/// What a verification given no commands leaves undone.
+pub(super) const NO_COMMANDS: &str =
+    "no commands were given: name the commands callers can send with .commands([act(...)])";
+
+/// What runs one sequence for the search, and says what it broke.
+pub(super) trait Runs {
+    /// What a sequence breaks.
+    type Property: Clone + Eq + Hash;
+    /// How a finding shows the sequence that breaks its property.
+    type Shown;
+    /// What a sequence looks at: a report says how many times each was.
+    type Looked: Eq + Hash;
+    /// What a sequence did, step by step: what a finding shows.
+    type Did;
+    /// What a sequence is doing while it does it: what a panic reports.
+    type Doing;
+    /// What ends the search where it is.
+    type Stop;
+    /// Whether every pick is a command, so that a walk's sequence with some
+    /// of them left out is still one: what a walk finds is then shrunk.
+    const SHRINKS: bool;
+
+    /// Run a sequence of `length` commands, each picked by `picks`, as is
+    /// every answer and order it needs, keeping in `done` what it breaks.
+    async fn run(
+        &self,
+        length: usize,
+        picks: &mut dyn Picker,
+        done: &mut Done<Self>,
+    ) -> Result<(), Self::Stop>;
+
+    /// The code the sequence ran panicked with `defect`, after what `done` says.
+    fn died(&self, done: &mut Done<Self>, defect: String) -> Result<(), Self::Stop>;
+}
+
+/// A property a sequence broke: what was wrong, and the sequence.
+pub(super) struct Finding<P, S> {
+    pub(super) property: P,
+    /// How long the sequence is: a shorter one replaces it. In commands,
+    /// for a search that shrinks.
+    pub(super) length: usize,
     pub(super) detail: String,
-    /// The sequence, as the steps of a story.
-    pub(super) story: Vec<String>,
-    /// How many things the sequence did: a shorter one replaces it.
-    length: usize,
+    pub(super) shown: S,
 }
 
-/// The steps of a story that do what a sequence did.
-fn steps(trace: &[Did]) -> Vec<String> {
-    trace.iter().flat_map(Did::as_steps).collect()
+pub(super) type FindingOf<R> = Finding<<R as Runs>::Property, <R as Runs>::Shown>;
+
+/// What a sequence did so far, kept outside its run: a panic in the code
+/// it runs leaves it to report.
+pub(super) struct Done<R: Runs + ?Sized> {
+    pub(super) trace: Vec<R::Did>,
+    pub(super) doing: Option<R::Doing>,
+    pub(super) findings: Vec<FindingOf<R>>,
+    /// How many times it looked at each.
+    looked: HashMap<R::Looked, usize>,
 }
 
-/// What a sequence did so far, kept outside its run: a panic in the
-/// model's code leaves it to report.
-#[derive(Default)]
-pub(super) struct Done {
-    pub(super) trace: Vec<Did>,
-    /// The command being sent, while one is.
-    pub(super) sending: Option<Sending>,
+impl<R: Runs + ?Sized> Done<R> {
+    pub(super) fn look(&mut self, at: R::Looked) {
+        self.look_times(at, 1);
+    }
+
+    pub(super) fn look_times(&mut self, at: R::Looked, times: usize) {
+        *self.looked.entry(at).or_default() += times;
+    }
 }
 
-/// What a sequence did, kept as it was done: only a sequence that breaks a rule is printed.
-pub(super) enum Did {
-    /// A command, and the rejection it was refused with, if it was.
-    Sent(Sending, Option<Val>),
-    /// A call's operation and arguments, and the answer it was given, as a step.
-    Answered(Name, Val, Rc<str>),
-    Clock(i64),
-    /// The model's code panicked: while the command was being sent, if one was.
-    Died {
-        sending: Option<Sending>,
-        defect: String,
-    },
+/// How a breach was found.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Found {
+    /// By running every sequence of up to its length: none shorter breaks it.
+    Searched,
+    /// By a random walk (`walk`, from 0: seeded with the seed plus it),
+    /// broken after `commands` commands, then shrunk until no single
+    /// command of it can be left out.
+    Walk { walk: usize, commands: usize },
 }
 
-impl Did {
-    /// The steps of a story that do the same.
-    pub(super) fn as_steps(&self) -> Vec<String> {
-        match self {
-            Did::Sent(command, None) => vec![format!(".when({command:?})")],
-            Did::Sent(command, Some(rejection)) => {
-                vec![format!(".when({command:?})  // rejected: {rejection:?}")]
-            }
-            Did::Answered(operation, args, answer) => vec![
-                format!(".call::<{operation}>(|op| *op == {args:?})"),
-                answer.to_string(),
-            ],
-            Did::Clock(at) => vec![render::clock_step(Timestamp::from_millis(*at))],
-            Did::Died { sending, defect } => {
-                // A message of several lines stays a comment on each.
-                let mut lines = defect.lines();
-                let first = lines.next().unwrap_or_default();
-                let died = match sending {
-                    Some(command) => format!(".when({command:?})  // dies: {first}"),
-                    None => format!("// dies: {first}"),
-                };
-                std::iter::once(died)
-                    .chain(lines.map(|line| format!("//   {line}")))
-                    .collect()
-            }
+/// Why a search stopped before it was done.
+pub(super) enum Halt<S> {
+    /// The budget ran out: this says so.
+    Budget(String),
+    Stopped(S),
+}
+
+/// What a search did so far.
+pub(super) struct Tally<R: Runs> {
+    /// How many times each was looked at.
+    pub(super) looked: HashMap<R::Looked, usize>,
+    /// The shortest finding kept for each property, and how it was found.
+    pub(super) kept: HashMap<R::Property, (FindingOf<R>, Found)>,
+    /// Sequences of up to `depth` commands run, and walks.
+    pub(super) sequences: usize,
+    /// The longest length every sequence of which was run.
+    pub(super) searched: usize,
+    pub(super) walks: usize,
+    /// Sequences run to shrink what a walk found.
+    pub(super) shrinks: usize,
+}
+
+impl<R: Runs> Default for Tally<R> {
+    fn default() -> Tally<R> {
+        Tally {
+            looked: HashMap::new(),
+            kept: HashMap::new(),
+            sequences: 0,
+            searched: 0,
+            walks: 0,
+            shrinks: 0,
         }
     }
 }
 
-pub(super) trait Picker {
+impl<R: Runs> Tally<R> {
+    /// Every sequence of up to `depth` commands, then the walks. A finding
+    /// does not end the search: the walks look for what no short sequence
+    /// breaks, and for shorter sequences.
+    pub(super) async fn search(&mut self, runs: &R, bounds: &Bounds) -> Result<(), Halt<R::Stop>> {
+        for length in 1..=bounds.depth {
+            let mut picks = Exhaustive::default();
+            loop {
+                if self.sequences >= bounds.budget {
+                    return Err(Halt::Budget(format!(
+                        "the budget of {} sequences ran out before every sequence of {} commands was run",
+                        bounds.budget, bounds.depth
+                    )));
+                }
+                self.sequences += 1;
+                let (found, ran) = self.sequence(runs, length, &mut picks).await;
+                for finding in found {
+                    self.keep(finding, Found::Searched);
+                }
+                ran.map_err(Halt::Stopped)?;
+                if !picks.advance() {
+                    break;
+                }
+            }
+            self.searched = length;
+        }
+        for walk in 0..bounds.walks {
+            let mut picks = Random::new(bounds.seed.wrapping_add(walk as u64));
+            self.sequences += 1;
+            self.walks += 1;
+            let (found, ran) = self.sequence(runs, bounds.walk_length, &mut picks).await;
+            for finding in found {
+                let commands = finding.length;
+                let finding = if R::SHRINKS && self.improves(&finding) {
+                    let picked = &picks.picked[..commands];
+                    self.shrink(runs, picked, finding).await?
+                } else {
+                    finding
+                };
+                self.keep(finding, Found::Walk { walk, commands });
+            }
+            ran.map_err(Halt::Stopped)?;
+        }
+        Ok(())
+    }
+
+    /// Run one sequence, catching a panic in the code it runs: what it
+    /// broke, and whether the search goes on.
+    async fn sequence(
+        &mut self,
+        runs: &R,
+        length: usize,
+        picks: &mut dyn Picker,
+    ) -> (Vec<FindingOf<R>>, Result<(), R::Stop>) {
+        let mut done = Done {
+            trace: Vec::new(),
+            doing: None,
+            findings: Vec::new(),
+            looked: HashMap::new(),
+        };
+        let ran = unwinding(runs.run(length, picks, &mut done)).await;
+        let ran = ran.unwrap_or_else(|payload| runs.died(&mut done, panic_message(&*payload)));
+        for (at, times) in done.looked {
+            *self.looked.entry(at).or_default() += times;
+        }
+        (done.findings, ran)
+    }
+
+    /// Whether shrinking `finding` may give a shorter one than is kept:
+    /// every sequence up to `searched` commands was run, so one found by
+    /// them, or one command longer, is a shortest one.
+    fn improves(&self, finding: &FindingOf<R>) -> bool {
+        (self.kept.get(&finding.property)).is_none_or(|(kept, _)| kept.length > self.searched + 1)
+    }
+
+    /// Leave out what of `picks` the finding does not need: halves, then
+    /// quarters, ... then one command at a time, keeping each cut after which
+    /// the property still breaks, until no single command can go.
+    async fn shrink(
+        &mut self,
+        runs: &R,
+        picks: &[usize],
+        found: FindingOf<R>,
+    ) -> Result<FindingOf<R>, Halt<R::Stop>> {
+        let property = found.property.clone();
+        let mut best = (picks.to_vec(), found);
+        let mut chunk = (best.0.len() / 2).max(1);
+        loop {
+            let mut start = 0;
+            let mut cut = false;
+            while start < best.0.len() {
+                let end = (start + chunk).min(best.0.len());
+                let candidate: Vec<usize> = [&best.0[..start], &best.0[end..]].concat();
+                self.shrinks += 1;
+                let mut replay = Exhaustive::replaying(&candidate);
+                let (found, ran) = self.sequence(runs, candidate.len(), &mut replay).await;
+                ran.map_err(Halt::Stopped)?;
+                match found
+                    .into_iter()
+                    .find(|finding| finding.property == property)
+                {
+                    Some(finding) => {
+                        best = (candidate[..finding.length].to_vec(), finding);
+                        cut = true;
+                    }
+                    None => start += chunk,
+                }
+            }
+            if chunk > 1 {
+                chunk /= 2;
+            } else if !cut {
+                return Ok(best.1);
+            }
+        }
+    }
+
+    /// Keep a finding unless one as short is kept for its property: by
+    /// increasing length, the first found is a shortest one.
+    fn keep(&mut self, finding: FindingOf<R>, found: Found) {
+        let shorter =
+            (self.kept.get(&finding.property)).is_none_or(|(kept, _)| finding.length < kept.length);
+        if shorter {
+            self.kept.insert(finding.property.clone(), (finding, found));
+        }
+    }
+}
+
+/// What picks each step of a sequence: its command, the answer each call
+/// is given, and, as its scheduler, the order of what is ready.
+pub(super) trait Picker: Scheduler {
     fn pick(&mut self, among: usize) -> usize;
 }
 
-/// Every pick in turn, depth first: each run replays the picks before the last one that has more to try.
+/// Every pick in turn, depth first: each run replays the picks before the
+/// last one that has more to try. What is ready runs in order.
 #[derive(Default)]
-pub(super) struct Exhaustive {
-    pub(super) path: Vec<(usize, usize)>,
-    pub(super) depth: usize,
-}
-
-impl Picker for Exhaustive {
-    fn pick(&mut self, among: usize) -> usize {
-        if self.depth == self.path.len() {
-            self.path.push((among, 0));
-        }
-        self.depth += 1;
-        self.path[self.depth - 1].1.min(among - 1)
-    }
+struct Exhaustive {
+    path: Vec<(usize, usize)>,
+    depth: usize,
 }
 
 impl Exhaustive {
+    /// The picks given, then the first of each.
+    fn replaying(picks: &[usize]) -> Exhaustive {
+        Exhaustive {
+            path: picks.iter().map(|&pick| (pick + 1, pick)).collect(),
+            depth: 0,
+        }
+    }
+
     /// Move to the next run; `false` when every one was tried.
-    pub(super) fn advance(&mut self) -> bool {
+    fn advance(&mut self) -> bool {
         self.path.truncate(self.depth);
         self.depth = 0;
         while let Some((among, chosen)) = self.path.pop() {
@@ -145,29 +324,56 @@ impl Exhaustive {
     }
 }
 
-#[derive(Clone)]
-pub(super) struct Random(Rc<Cell<u64>>);
+impl Picker for Exhaustive {
+    fn pick(&mut self, among: usize) -> usize {
+        if self.depth == self.path.len() {
+            self.path.push((among, 0));
+        }
+        self.depth += 1;
+        self.path[self.depth - 1].1.min(among - 1)
+    }
+}
+
+impl Scheduler for Exhaustive {
+    fn choose(&mut self, _: &[Ready]) -> usize {
+        0
+    }
+    fn ran(&mut self, _: &Unit, _: Access) {}
+}
+
+/// Every pick and order at random, from a seed: the same seed picks the same.
+struct Random {
+    state: u64,
+    /// Each pick so far, in order.
+    picked: Vec<usize>,
+}
 
 impl Random {
-    pub(super) fn new(seed: u64) -> Random {
-        Random(Rc::new(Cell::new(
-            seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1,
-        )))
+    fn new(seed: u64) -> Random {
+        Random {
+            state: seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1,
+            picked: Vec::new(),
+        }
     }
-    pub(super) fn below(&self, among: usize) -> usize {
-        let mut x = self.0.get();
+
+    fn below(&mut self, among: usize) -> usize {
+        let mut x = self.state;
         x ^= x << 13;
         x ^= x >> 7;
         x ^= x << 17;
-        self.0.set(x);
+        self.state = x;
         (x.wrapping_mul(0x2545_F491_4F6C_DD1D) >> 33) as usize % among.max(1)
     }
 }
+
 impl Picker for Random {
     fn pick(&mut self, among: usize) -> usize {
-        self.below(among)
+        let pick = self.below(among);
+        self.picked.push(pick);
+        pick
     }
 }
+
 impl Scheduler for Random {
     fn choose(&mut self, ready: &[Ready]) -> usize {
         self.below(ready.len())
@@ -175,33 +381,22 @@ impl Scheduler for Random {
     fn ran(&mut self, _: &Unit, _: Access) {}
 }
 
-#[derive(Default)]
-pub(super) struct Tally {
-    pub(super) seen: HashMap<RuleId, usize>,
-    pub(super) reached: HashMap<RuleId, usize>,
-    /// Each rule a sequence broke, with the shortest sequence found that does.
-    pub(super) broken: HashMap<RuleId, Found>,
-    pub(super) sequences: usize,
-}
-
-impl Tally {
-    /// The sequence that did `trace` breaks `rule`: kept unless a sequence
-    /// that did no more already breaks it, as upstream keeps the shortest
-    /// story of each rule.
-    pub(super) fn broke(&mut self, rule: &RuleId, detail: impl FnOnce() -> String, trace: &[Did]) {
-        if self
-            .broken
-            .get(rule)
-            .is_none_or(|found| trace.len() < found.length)
-        {
-            self.broken.insert(
-                rule.clone(),
-                Found {
-                    detail: detail(),
-                    story: steps(trace),
-                    length: trace.len(),
-                },
-            );
-        }
+/// Poll `run`, catching a panic: the payload it panicked with. What `run`
+/// left behind when it panicked is dropped inside the catch too (a runtime's
+/// releases run as it is dropped), so a second panic there is caught as well.
+async fn unwinding<T>(run: impl Future<Output = T>) -> Result<T, Box<dyn Any + Send>> {
+    let mut run = Box::pin(run);
+    // Unwind safe: a sequence that panics is over, and what it ran on is dropped here.
+    let ran = poll_fn(
+        |cx| match panic::catch_unwind(AssertUnwindSafe(|| run.as_mut().poll(cx))) {
+            Ok(Poll::Ready(done)) => Poll::Ready(Ok(done)),
+            Ok(Poll::Pending) => Poll::Pending,
+            Err(payload) => Poll::Ready(Err(payload)),
+        },
+    )
+    .await;
+    if ran.is_err() {
+        let _ = panic::catch_unwind(AssertUnwindSafe(move || drop(run)));
     }
+    ran
 }

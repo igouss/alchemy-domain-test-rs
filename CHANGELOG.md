@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- `Verify` is generic over what it verifies: `Verify::new(&story)` is a `Verify<OfModel>` (the default, so
+  `Verify` alone still names it) and `Verify::driver(&driver)` a `Verify<OfDriver<'_, D>>`, which replaces
+  `DriverVerify`. `commands`, `depth`, `budget`, `walks`, `seed`, `run_async`, `run` and `check` are one set of
+  methods for both, and both run the same search: the same sequences, counts, seeds and reports as before.
+  `OfModel` and `OfDriver` are exported from `verify`; `verify::Found` is unchanged.
+
 - Licensed under Apache-2.0, with the license text in `LICENSE` (shipped in both published crates).
 - Minimum supported Rust version: 1.90 for `alchemy-domain-test` and `alchemy-domain-derive`. The example
   bank domain and the prover's tests need 1.91 (`Duration::from_hours`).
