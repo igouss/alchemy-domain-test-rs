@@ -69,6 +69,7 @@ pub enum LedgerEvent {
     Moved { balance: Int },
 }
 
+#[derive(Debug)]
 pub struct Ledger;
 
 impl Aggregate for Ledger {

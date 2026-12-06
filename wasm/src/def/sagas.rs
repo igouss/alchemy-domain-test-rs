@@ -1,6 +1,5 @@
 //! The sagas.
 
-use super::unique;
 use crate::js::{self, get};
 use alchemy_domain_test::dynamic::Name;
 use js_sys::Function;
@@ -24,9 +23,5 @@ pub(super) fn read_sagas(def: &JsValue) -> Result<Vec<SagaDef>, JsValue> {
             observes_runs: js::flag(&get(&s, "observesRuns"), &format!("{saga}.observesRuns"))?,
         });
     }
-    unique(
-        &sagas.iter().map(|s| s.name.clone()).collect::<Vec<_>>(),
-        "sagas",
-    )?;
     Ok(sagas)
 }

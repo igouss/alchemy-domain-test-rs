@@ -4,11 +4,13 @@ use crate::dynamic::{
 };
 use crate::model::World;
 use crate::time::Timestamp;
+use std::collections::HashMap;
 use std::rc::Rc;
+use std::time::Duration;
 
 use super::{
-    Body, Cause, Delivery, DeliveryId, Inner, Instance, Ready, Recorded, Resource, Rules, RunKey,
-    RunStatus, Scheduled, Serial, SignalKey, Start, Task, TaskKey, TaskSpan, TaskState, Unit,
+    Body, Cause, Delivery, DeliveryId, Inner, Instance, Provenance, Recorded, Resource, Rules,
+    RunKey, RunStatus, Scheduled, Serial, SignalKey, Start, Task, TaskKey, TaskSpan, TaskState,
     Violation,
 };
 
@@ -20,12 +22,13 @@ impl Inner {
 
     /// The next position in a projection key's input log.
     pub(crate) fn next_position(&mut self, projection: usize, key: &str) -> u64 {
-        let next = self
-            .positions
-            .entry((projection, key.to_string()))
-            .or_insert(0);
-        *next += 1;
-        *next
+        let positions = &mut self.positions[projection];
+        if let Some(last) = positions.get_mut(key) {
+            *last += 1;
+            return *last;
+        }
+        positions.insert(key.to_string(), 1);
+        1
     }
 
     /// The instance whose stream is `stream`, if it recorded anything.
@@ -129,8 +132,8 @@ impl Inner {
         }
     }
 
-    /// Record events on an instance: fold them into its state and the views,
-    /// and (unless they are history) queue the policies that react to them.
+    /// Record events on an instance as history a story is given: fold them
+    /// into its state, the views and the projections.
     ///
     /// # Errors
     /// The first event its aggregate does not store (one it does not
@@ -141,10 +144,9 @@ impl Inner {
         id: &str,
         events: Vec<Val>,
         cause: &Rc<Cause>,
-        history: bool,
     ) -> Result<(), Unstorable> {
         self.model.aggregates[aggregate].stores(&events)?;
-        self.record(aggregate, id, events, cause, history, None);
+        self.record(aggregate, id, events, cause, Provenance::Given);
         Ok(())
     }
 
@@ -170,17 +172,16 @@ impl Inner {
         at
     }
 
-    /// [`commit`](Self::commit), for a compaction's roll-up too: one that
-    /// replaces the events up to `rollup`, as history. The events are ones
-    /// the aggregate stores: its caller checked them all first.
+    /// Record events on an instance: fold them into its state, then deliver
+    /// them. The events are ones the aggregate stores: its caller checked
+    /// them all first.
     pub(super) fn record(
         &mut self,
         aggregate: usize,
         id: &str,
         events: Vec<Val>,
         cause: &Rc<Cause>,
-        history: bool,
-        rollup: Option<u64>,
+        provenance: Provenance,
     ) {
         let model = self.model.clone();
         let spec = &model.aggregates[aggregate];
@@ -214,13 +215,12 @@ impl Inner {
             self.commits.push((at, seq));
             deliveries.push(Delivery {
                 id: Rc::new(DeliveryId::committed(instance.stream.clone(), seq)),
-                rollup,
+                provenance,
                 source: instance.source.clone(),
                 stream: instance.stream.clone(),
                 seq,
                 at: now,
                 cause: cause.clone(),
-                history,
                 event,
                 state: self.unit.clone(),
             });
@@ -230,7 +230,7 @@ impl Inner {
         if held {
             self.hold_rules(spec, at, before.as_ref());
         }
-        self.access.write(Resource::Stream(stream));
+        self.polling.access.write(Resource::Stream(stream));
     }
 
     /// Queue a task, running in `span` if it runs in one.
@@ -247,46 +247,41 @@ impl Inner {
         if let Some(span) = &span {
             span.hold();
         }
-        self.tasks.push(Task {
+        self.tasks.insert(
             id,
-            label: base.clone(),
-            base,
-            serial,
-            ticket,
-            state: TaskState::Ready,
-            key,
-            turn: 0,
-            wake_at: None,
-            signal: None,
-            span,
-            body: Body::Start(start),
-        });
+            Task {
+                label: base.clone(),
+                base,
+                serial,
+                ticket,
+                state: TaskState::Ready,
+                key,
+                turn: 0,
+                span,
+                body: Body::Start(start),
+            },
+        );
         id
     }
 
     /// Let a task that waits for the story run again.
     pub fn wake(&mut self, id: u64) {
         let ticket = self.next();
-        if let Some(task) = self.tasks.iter_mut().find(|task| task.id == id) {
+        if let Some(task) = self.tasks.get_mut(&id) {
             task.state = TaskState::Ready;
             task.ticket = ticket;
-            task.wake_at = None;
-            task.signal = None;
         }
     }
 
     /// Complete a signal a saga run waits for (or will).
     pub fn signal(&mut self, signal: SignalKey, value: Val) {
-        self.access.write(Resource::Signal(signal.clone()));
-        let waiting: Vec<u64> = self
-            .tasks
-            .iter()
-            .filter(|task| {
-                task.state == TaskState::Parked
-                    && task.signal.as_ref() == Some(&signal.signal)
+        self.polling.access.write(Resource::Signal(signal.clone()));
+        let waiting: Vec<u64> = (self.tasks.iter())
+            .filter(|(_, task)| {
+                matches!(&task.state, TaskState::Parked { signal: Some(waited), .. } if *waited == signal.signal)
                     && matches!(&task.key, TaskKey::Saga(run) if *run == signal.run)
             })
-            .map(|task| task.id)
+            .map(|(id, _)| *id)
             .collect();
         self.signals.insert(signal, value);
         for id in waiting {
@@ -298,16 +293,18 @@ impl Inner {
     /// marked, and woken where it waits, to stop there; one not started, or
     /// ended, is left as it is.
     pub(crate) fn interrupt(&mut self, run: &RunKey) {
-        self.access.write(Resource::Run(run.clone()));
+        self.polling.access.write(Resource::Run(run.clone()));
         if !matches!(self.sagas.get(run), Some(RunStatus::Running))
             || !self.interrupts.insert(run.clone())
         {
             return;
         }
         let waiting: Vec<u64> = (self.tasks.iter())
-            .filter(|task| matches!(&task.key, TaskKey::Saga(of) if of == run))
-            .filter(|task| matches!(task.state, TaskState::Parked | TaskState::External))
-            .map(|task| task.id)
+            .filter(|(_, task)| matches!(&task.key, TaskKey::Saga(of) if of == run))
+            .filter(|(_, task)| {
+                matches!(task.state, TaskState::Parked { .. } | TaskState::External)
+            })
+            .map(|(id, _)| *id)
             .collect();
         for id in waiting {
             self.wake(id);
@@ -319,54 +316,44 @@ impl Inner {
     /// engine interrupts it as it exits (InMemoryWorkflows.ts), and only a
     /// death or a rejection outranks that (Workflows.ts `statusOf`).
     pub(crate) fn end_run(&mut self, run: &RunKey, status: RunStatus) {
-        self.access.write(Resource::Run(run.clone()));
+        self.polling.access.write(Resource::Run(run.clone()));
         let interrupted = self.interrupts.remove(run);
         let status = match status {
             RunStatus::Ended(Ok(_)) if interrupted => RunStatus::Interrupted,
             status => status,
         };
         self.sagas.insert(run.clone(), status);
-        let mut waiting = Vec::new();
-        self.run_waiters.retain(|(waited, task)| {
-            let ends = waited == run;
-            if ends {
-                waiting.push(*task);
-            }
-            !ends
-        });
+        let waiting: Vec<u64> = (self.run_waiters)
+            .extract_if(.., |(waited, _)| waited == run)
+            .map(|(_, task)| task)
+            .collect();
         for id in waiting {
-            if self
-                .tasks
-                .iter()
-                .any(|task| task.id == id && task.state == TaskState::Parked)
+            if (self.tasks.get(&id))
+                .is_some_and(|task| matches!(task.state, TaskState::Parked { .. }))
             {
                 self.wake(id);
             }
         }
     }
 
+    /// Move the clock forward by `by`, held at its last millisecond rather than past it.
+    pub fn advance(&mut self, by: Duration) {
+        self.now = Timestamp::from_millis(self.now).saturating_add(by).millis();
+    }
+
     /// The earliest moment a scheduled command or a sleeping task is due, if any.
     pub fn next_due(&self) -> Option<i64> {
-        let sleeping = self
-            .tasks
-            .iter()
-            .filter(|task| task.state == TaskState::Parked)
-            .filter_map(|task| task.wake_at);
+        let sleeping = self.tasks.values().filter_map(|task| match task.state {
+            TaskState::Parked { wake_at, .. } => wake_at,
+            _ => None,
+        });
         self.scheduled.iter().map(|s| s.at).chain(sleeping).min()
     }
 
     /// Queue the scheduled commands that are due, and wake the tasks whose wait is over.
     pub(super) fn fire_due(&mut self) {
         let now = self.now;
-        let mut due: Vec<Scheduled> = Vec::new();
-        let mut at = 0;
-        while at < self.scheduled.len() {
-            if self.scheduled[at].at <= now {
-                due.push(self.scheduled.remove(at));
-            } else {
-                at += 1;
-            }
-        }
+        let mut due: Vec<Scheduled> = self.scheduled.extract_if(.., |s| s.at <= now).collect();
         due.sort_by_key(|s| (s.at, s.order));
         for s in due {
             let key = TaskKey::Scheduled {
@@ -376,13 +363,13 @@ impl Inner {
             let label = format!("scheduled {} as {}", s.name, s.armed.id);
             self.spawn(label, None, key, None, s.start);
         }
-        let mut awake: Vec<(i64, u64)> = self
-            .tasks
-            .iter()
-            .filter(|task| {
-                task.state == TaskState::Parked && task.wake_at.is_some_and(|at| at <= now)
+        let mut awake: Vec<(i64, u64)> = (self.tasks.iter())
+            .filter_map(|(id, task)| match task.state {
+                TaskState::Parked {
+                    wake_at: Some(at), ..
+                } if at <= now => Some((at, *id)),
+                _ => None,
             })
-            .map(|task| (task.wake_at.unwrap_or(0), task.id))
             .collect();
         awake.sort_unstable();
         for (_, id) in awake {
@@ -390,32 +377,28 @@ impl Inner {
         }
     }
 
-    /// The units that can run now, in the order they were queued.
-    pub(super) fn ready(&self) -> Vec<(u64, Ready)> {
-        let mut ready: Vec<&Task> = self
-            .tasks
-            .iter()
-            .filter(|task| task.state == TaskState::Ready)
-            .filter(|task| match &task.serial {
-                Some(key) => !self
-                    .tasks
-                    .iter()
-                    .any(|other| other.id < task.id && other.serial.as_ref() == Some(key)),
-                None => true,
-            })
+    /// The first task queued whose state is one of these.
+    pub(super) fn first(&self, state: impl Fn(&TaskState) -> bool) -> Option<u64> {
+        let (id, _) = self.tasks.iter().find(|(_, task)| state(&task.state))?;
+        Some(*id)
+    }
+
+    /// The tasks whose units can run now, by id, in the order they were queued.
+    pub(super) fn ready(&self) -> Vec<(u64, &Task)> {
+        // A serial key's tasks run one at a time: the first made runs first.
+        let mut first: HashMap<&Serial, u64> = HashMap::new();
+        for (id, task) in &self.tasks {
+            if let Some(key) = &task.serial {
+                first.entry(key).or_insert(*id);
+            }
+        }
+        let mut ready: Vec<(u64, &Task)> = (self.tasks.iter())
+            .filter(|(_, task)| matches!(task.state, TaskState::Ready))
+            .filter(|(id, task)| (task.serial.as_ref()).is_none_or(|key| first[key] == **id))
+            .map(|(id, task)| (*id, task))
             .collect();
-        ready.sort_by_key(|task| task.ticket);
+        ready.sort_by_key(|(_, task)| task.ticket);
         ready
-            .into_iter()
-            .map(|task| {
-                let unit = Unit {
-                    task: task.key.clone(),
-                    turn: task.turn,
-                };
-                let label = task.label.clone();
-                (task.id, Ready { unit, label })
-            })
-            .collect()
     }
 
     pub fn world(&self) -> World<'_> {
@@ -430,7 +413,7 @@ impl Inner {
     /// When no task is: [`Effects`](crate::effects::Effects) kept after the handler they were handed
     /// to, and waited on outside the model's run (see `Effects`).
     pub(super) fn running(&self) -> u64 {
-        match self.current {
+        match self.polling.task {
             Some(task) => task,
             None => panic!(
                 "Effects were used outside the policy or saga run the model handed them to: they act only inside it"

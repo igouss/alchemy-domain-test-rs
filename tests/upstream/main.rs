@@ -45,6 +45,7 @@ pub enum ChoreEvent {
 }
 
 /// A chore: started, nudged, then dropped.
+#[derive(Debug)]
 pub struct Chore;
 
 impl Aggregate for Chore {
@@ -144,7 +145,7 @@ impl Handles<Drop> for Chore {
 }
 
 /// Whenever a chore starts, nudge it in an hour.
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct Reminder;
 
 impl Policy for Reminder {
@@ -168,7 +169,7 @@ impl Reacts<Chore> for Reminder {
 }
 
 /// Whenever a chore is nudged, drop it a day later.
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct GiveUp;
 
 impl Policy for GiveUp {

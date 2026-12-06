@@ -77,7 +77,7 @@ fn a_dialect_writes_the_report() {
 }
 
 #[test]
-fn a_report_never_prints_a_redacted_value_but_compares_it() {
+fn a_story_never_prints_a_redacted_field_but_compares_it() {
     let a1 = Account::at("a-1");
     let open = || OpenAccount {
         account_id: "a-1".into(),

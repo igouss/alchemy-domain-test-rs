@@ -1,11 +1,10 @@
 /** The model's rewrites and compactions, for the binding. */
 import * as Cause from "effect/Cause";
-import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 // Pure helpers of upstream's kernel: how an effect is run at once.
 import { runInstantly } from "../../../node_modules/@alchemy.run/domain/lib/internal.js";
-import type { Built } from "../layer.ts";
+import { implementationOf, type Built } from "../layer.ts";
 import { notPorted } from "../notPorted.ts";
 import type { Session } from "../session.ts";
 import { codecOf, decodeEnvelope, encodeInstance } from "../values.ts";
@@ -43,8 +42,7 @@ export const revisions = (session: Session) => {
       rollup: (stateJson: unknown, ctx: any) =>
         compaction.definition.rollup(decodeState(aggregate, stateJson), { id: ctx.id, version: ctx.version }).map(encodeInstance),
       archive: (batch: any, run: Built) => {
-        const implementation = Context.getOrUndefined(run.implementations, compaction) as { handle: (batch: unknown) => Effect.Effect<void> } | undefined;
-        if (implementation === undefined) throw new Error("the story's layer does not implement the compaction " + compaction.compactionName);
+        const implementation = implementationOf<{ handle: (batch: unknown) => Effect.Effect<void> }>(run, compaction, "compaction " + compaction.compactionName);
         const events = batch.events.map((e: any) => ({
           event: decodeEvent(e.event),
           envelope: decodeEnvelope(e.envelope),

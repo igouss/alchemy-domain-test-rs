@@ -2,18 +2,17 @@
 //! walks, each on a runtime of its own, keeping the shortest sequence found
 //! that breaks each rule. A property every model keeps, broken, stops it.
 
-use crate::runtime::{
-    InOrder, Rules, Scheduler, Shared, Unbuilt, Wiring, new_runtime, refusal, settle,
-};
+use crate::host::BuildError;
+use crate::runtime::{InOrder, Rules, Scheduler, Shared, Wiring, new_runtime, refusal, settle};
 use crate::story::{Outcome, START};
 use crate::telemetry::Instruments;
 use std::any::Any;
-use std::cell::RefCell;
 use std::future::{Future, poll_fn};
 use std::panic::{self, AssertUnwindSafe};
 use std::rc::Rc;
 use std::task::Poll;
 
+use super::prover::panic_message;
 use super::report::{Concluded, conclude};
 use super::rules::required;
 use super::search::{Did, Done, Exhaustive, Picker, Random, Tally};
@@ -33,16 +32,17 @@ impl Verify {
         }
         let proofs = self.proofs(&mut undone);
         undone.extend(self.unrunnable());
+        let wiring = self.wiring();
         if undone.is_empty() {
-            'short: for length in 1..=self.depth {
+            'short: for length in 1..=self.bounds.depth {
                 let mut picks = Exhaustive::default();
                 loop {
-                    if tally.sequences >= self.budget {
-                        undone.push(format!("the budget of {} sequences ran out before every sequence of {} commands was run", self.budget, self.depth));
+                    if tally.sequences >= self.bounds.budget {
+                        undone.push(format!("the budget of {} sequences ran out before every sequence of {} commands was run", self.bounds.budget, self.bounds.depth));
                         break 'short;
                     }
                     if let Err(found) = self
-                        .sequence(length, &mut picks, &RefCell::new(InOrder), &mut tally)
+                        .sequence(&wiring, length, &mut picks, &mut InOrder, &mut tally)
                         .await
                     {
                         stopped = Some(found);
@@ -56,13 +56,14 @@ impl Verify {
             // A broken rule does not end the search: the walks look for the
             // rules no short sequence breaks, and for shorter stories.
             if stopped.is_none() && undone.is_empty() {
-                for walk in 0..self.walks {
-                    let random = Random::new(self.seed.wrapping_add(walk as u64));
+                for walk in 0..self.bounds.walks {
+                    let random = Random::new(self.bounds.seed.wrapping_add(walk as u64));
                     if let Err(found) = self
                         .sequence(
-                            self.walk_length,
+                            &wiring,
+                            self.bounds.walk_length,
                             &mut random.clone(),
-                            &RefCell::new(random),
+                            &mut { random },
                             &mut tally,
                         )
                         .await
@@ -120,13 +121,23 @@ impl Verify {
         })
     }
 
+    /// How every sequence's runtime is wired: as the story is, but every
+    /// commit is held to its aggregate's rules, whatever the story enforces,
+    /// and a verification records no telemetry.
+    fn wiring(&self) -> Rc<Wiring> {
+        let mut wiring = Wiring::clone(&self.config.wiring);
+        wiring.rules = Rules::Held;
+        wiring.instruments = Instruments::default();
+        Rc::new(wiring)
+    }
+
     /// Run the model until it waits for nothing but the clock: settle it, and
     /// answer each call it makes to a stubbed operation.
     async fn quiesce(
         &self,
         rt: &Shared,
         picks: &mut dyn Picker,
-        scheduler: &RefCell<dyn Scheduler + '_>,
+        scheduler: &mut dyn Scheduler,
         trace: &mut Vec<Did>,
     ) -> Result<(), Stopped> {
         for _ in 0..1000 {
@@ -201,7 +212,7 @@ impl Verify {
             &[RuleKind::ModelInvariant, RuleKind::Relation]
         };
         for rule in kinds.iter().flat_map(|kind| model.rules(*kind)) {
-            let id = model.rule_id(rule);
+            let id = &rule.id;
             *tally.seen.entry(id.clone()).or_default() += 1;
             if !(rule.holds)(&world) {
                 let detail = if at_rest {
@@ -209,12 +220,12 @@ impl Verify {
                 } else {
                     "it does not hold with nothing left to react"
                 };
-                tally.broke(&id, || detail.to_string(), trace);
+                tally.broke(id, || detail.to_string(), trace);
             }
         }
         for rule in model.rules(RuleKind::Sometimes) {
             if (rule.holds)(&world) {
-                *tally.reached.entry(model.rule_id(rule)).or_default() += 1;
+                *tally.reached.entry(rule.id.clone()).or_default() += 1;
             }
         }
         Ok(())
@@ -225,16 +236,18 @@ impl Verify {
     /// [`DIES`], with the command being sent when it died, if one was.
     async fn sequence(
         &self,
+        wiring: &Rc<Wiring>,
         length: usize,
         picks: &mut dyn Picker,
-        scheduler: &RefCell<dyn Scheduler + '_>,
+        scheduler: &mut dyn Scheduler,
         tally: &mut Tally,
     ) -> Result<(), Stopped> {
         tally.sequences += 1;
         let mut done = Done::default();
-        let ran = unwinding(self.run_sequence(length, picks, scheduler, tally, &mut done)).await;
+        let ran =
+            unwinding(self.run_sequence(wiring, length, picks, scheduler, tally, &mut done)).await;
         ran.unwrap_or_else(|payload| {
-            let defect = message(&*payload);
+            let defect = panic_message(&*payload);
             done.trace.push(Did::Died {
                 sending: done.sending,
                 defect: defect.clone(),
@@ -248,7 +261,7 @@ impl Verify {
     fn unrunnable(&self) -> Vec<String> {
         let model = &self.config.model.0;
         let refused = match refusal(model) {
-            Err(Unbuilt::Refused(refused)) => Some(refused.to_string()),
+            Err(BuildError::Refused(refused)) => Some(refused.to_string()),
             _ => None,
         };
         let undecided = self.actions.iter().filter_map(|action| {
@@ -260,27 +273,18 @@ impl Verify {
         refused.into_iter().chain(undecided).collect()
     }
 
-    /// Run a sequence on a new runtime, which ends with it.
+    /// Run a sequence on a new runtime wired as `wiring` says, which ends with it.
     async fn run_sequence(
         &self,
+        wiring: &Rc<Wiring>,
         length: usize,
         picks: &mut dyn Picker,
-        scheduler: &RefCell<dyn Scheduler + '_>,
+        scheduler: &mut dyn Scheduler,
         tally: &mut Tally,
         done: &mut Done,
     ) -> Result<(), Stopped> {
-        let rt = new_runtime(
-            self.config.model.0.clone(),
-            // Every commit is held to its aggregate's rules, whatever the story enforces.
-            Rc::new(Wiring {
-                rules: Rules::Held,
-                ..self.config.wiring.clone()
-            }),
-            // A verification records no telemetry.
-            Instruments::default(),
-            START,
-        )
-        .map_err(|unbuilt| Stopped::new("the model settles", unbuilt.to_string(), &[]))?;
+        let rt = new_runtime(self.config.model.0.clone(), wiring.clone(), START)
+            .map_err(|error| Stopped::new("the model settles", error.to_string(), &[]))?;
         let result = self.steps(&rt, length, picks, scheduler, tally, done).await;
         let inner = rt.borrow();
         for (rule, seen) in &inner.seen {
@@ -295,7 +299,7 @@ impl Verify {
         rt: &Shared,
         length: usize,
         picks: &mut dyn Picker,
-        scheduler: &RefCell<dyn Scheduler + '_>,
+        scheduler: &mut dyn Scheduler,
         tally: &mut Tally,
         done: &mut Done,
     ) -> Result<(), Stopped> {
@@ -310,7 +314,9 @@ impl Verify {
                     .await?;
             }
             *in_flight = Some(sending.clone());
-            let sent = sending.send(rt, &format!("verify:{}", n + 1), &self.services);
+            let sent = (sending.send(rt, &format!("verify:{}", n + 1), &self.services))
+                .map_err(|undecided| undecided.to_string())
+                .and_then(|sent| sent.map_err(|reused| reused.to_string()));
             *in_flight = None;
             match sent {
                 Ok(Outcome::Accepted(_)) => trace.push(Did::Sent(sending.clone(), None)),
@@ -327,7 +333,7 @@ impl Verify {
                     } else {
                         "every command is defined"
                     };
-                    return Err(Stopped::new(rule, detail.to_string(), trace));
+                    return Err(Stopped::new(rule, detail, trace));
                 }
             }
             let settled = self.quiesce(rt, picks, scheduler, trace).await;
@@ -335,7 +341,6 @@ impl Verify {
             self.inspect(rt, trace, tally, false)?;
             settled?;
         }
-        // Let every scheduled command and every wait run out.
         for _ in 0..1000 {
             let Some(due) = rt.borrow().next_due() else {
                 break;
@@ -366,7 +371,7 @@ impl Verify {
         rt: &Shared,
         at: i64,
         picks: &mut dyn Picker,
-        scheduler: &RefCell<dyn Scheduler + '_>,
+        scheduler: &mut dyn Scheduler,
         tally: &mut Tally,
         trace: &mut Vec<Did>,
     ) -> Result<(), Stopped> {
@@ -404,15 +409,4 @@ pub(super) async fn unwinding<T>(run: impl Future<Output = T>) -> Result<T, Box<
         let _ = panic::catch_unwind(AssertUnwindSafe(move || drop(run)));
     }
     ran
-}
-
-/// What a panic says: its message, when it is one.
-pub(super) fn message(payload: &(dyn Any + Send)) -> String {
-    if let Some(message) = payload.downcast_ref::<&str>() {
-        (*message).to_string()
-    } else if let Some(message) = payload.downcast_ref::<String>() {
-        message.clone()
-    } else {
-        "a panic with a payload that is not a string".to_string()
-    }
 }

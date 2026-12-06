@@ -2,13 +2,10 @@
 //! of aggregates and of other views, and can emit events of its own, which
 //! other views fold and policies react to.
 
-pub(crate) mod lower;
-
-use crate::aggregate::{Aggregate, Ref};
-use crate::dynamic::{Name, Origin};
-use crate::message::Message;
-use crate::model::ViewSources;
-use crate::time::Timestamp;
+use crate::aggregate::{Aggregate, Envelope, Ref};
+use crate::dynamic::{DeliveryVal, Fault, FoldVal, Name, Origin, Val, ViewSourceSpec, ViewSpec};
+use crate::message::{Message, typed};
+use crate::runtime::EmissionVal;
 use std::any::TypeId;
 use std::fmt;
 use std::marker::PhantomData;
@@ -80,6 +77,7 @@ impl<A: Aggregate> Source for A {
 /// The events a view emits, as a source of other views and of policies:
 /// `impl Folds<Emitted<Orders>> for Revenue`, listed with
 /// `sources.from::<Emitted<Orders>>()`.
+#[derive(Debug)]
 pub struct Emitted<V>(PhantomData<fn() -> V>);
 
 impl<V: View> Emitted<V> {
@@ -143,6 +141,7 @@ impl From<&str> for To {
 }
 
 /// One event, as a view folds it into one key.
+#[derive(Debug)]
 pub struct Fold<'a, S: Source> {
     /// The view key being folded.
     pub key: &'a str,
@@ -153,15 +152,9 @@ pub struct Fold<'a, S: Source> {
     pub event: &'a S::Event,
     /// The source's state after the event: the upstream view's, or `()`.
     pub state: &'a S::State,
-    /// The event's number on its stream (or its view key), from 1.
-    pub seq: u64,
-    /// When the event was recorded.
-    pub at: Timestamp,
-    /// The id of the command that recorded it (or that the view key
-    /// emitting it folded).
-    pub command_id: &'a str,
-    /// The flow it belongs to: see [`Envelope::correlation_id`](crate::aggregate::Envelope::correlation_id).
-    pub correlation_id: &'a str,
+    /// Where it was recorded: on the instance, or the view key that emitted
+    /// it (whose command is the one it folded).
+    pub envelope: Envelope<'a>,
 }
 
 /// How a view folds one source's events, and what it emits for them.
@@ -211,4 +204,99 @@ impl<V: View> PartialEq for Emission<V> {
     fn eq(&self, other: &Self) -> bool {
         self.event == other.event && self.state == other.state
     }
+}
+
+/// A delivered event of `S` and the source's state after it, as `S`'s types.
+pub(crate) fn parts<'v, S: Source>(
+    event: &'v Val,
+    state: &'v Val,
+) -> Result<(&'v S::Event, &'v S::State), Fault> {
+    Ok((typed(event, "an event")?, typed(state, "a source's state")?))
+}
+
+/// The fold of `S` the runtime's `folding` is, of the event from `source`.
+fn fold_of<'a, S: Source>(folding: &FoldVal<'a>, source: &'a Ref<S>) -> Result<Fold<'a, S>, Fault> {
+    let (event, state) = parts::<S>(folding.event, folding.state)?;
+    Ok(Fold {
+        key: folding.key,
+        route: folding.route,
+        source,
+        event,
+        state,
+        envelope: folding.envelope,
+    })
+}
+
+/// How a view `V` folds its source `S`, lowered into the source's spec.
+fn view_source<V: Folds<S>, S: Source>() -> ViewSourceSpec {
+    let spec = ViewSourceSpec::new(S::origin())
+        .keys(|delivered: &DeliveryVal<'_>| {
+            let (event, state) = parts::<S>(delivered.event, delivered.state)?;
+            Ok(V::keys(&Ref::new(delivered.source.key()), event, state))
+        })
+        .fold(|state: &mut Val, folding: &FoldVal<'_>| {
+            let source = Ref::new(folding.source.key());
+            let fold = fold_of::<S>(folding, &source)?;
+            let state = state
+                .make_mut::<V::State>()
+                .ok_or_else(|| Fault::new(format!("a key of {} holds another state", V::NAME)))?;
+            *state = V::fold(std::mem::take(state), &fold);
+            Ok(())
+        })
+        .emit(|folding: &FoldVal<'_>, before: &Val, after: &Val| {
+            let source = Ref::new(folding.source.key());
+            let fold = fold_of::<S>(folding, &source)?;
+            let before = typed::<V::State>(before, "a view's state")?;
+            let after = typed::<V::State>(after, "a view's state")?;
+            Ok(V::emit(&fold, before, after)
+                .into_iter()
+                .map(Val::new)
+                .collect())
+        });
+    ViewSourceSpec {
+        ty: Some(S::block_type()),
+        ..spec
+    }
+}
+
+/// The sources a view folds, as its [`View::sources`] lists them.
+#[derive(Debug)]
+pub struct ViewSources<V: View> {
+    sources: Vec<ViewSourceSpec>,
+    view: PhantomData<fn() -> V>,
+}
+
+impl<V: View> ViewSources<V> {
+    /// A source it folds: an aggregate, or a view's emitted events.
+    pub fn from<S: Source>(&mut self) -> &mut Self
+    where
+        V: Folds<S>,
+    {
+        self.sources.push(view_source::<V, S>());
+        self
+    }
+}
+
+/// A view, lowered. A source listed twice is the model's problem, as
+/// hosting finds it in any view.
+pub(crate) fn view_spec<V: View>() -> ViewSpec {
+    let mut sources = ViewSources {
+        sources: Vec::new(),
+        view: PhantomData,
+    };
+    V::sources(&mut sources);
+    ViewSpec {
+        ty: Some(TypeId::of::<V>()),
+        sources: sources.sources,
+        ..ViewSpec::new(Name::of_static(V::NAME)).initial(Val::new(V::State::default()))
+    }
+}
+
+/// One emission of a key of `V`, as `V`'s types: none when it is not
+/// (only the model's view of `V`'s name emits under it, of its types).
+pub(crate) fn emission<V: View>(emitted: &EmissionVal) -> Option<Emission<V>> {
+    Some(Emission {
+        event: emitted.event.downcast_ref::<V::Event>()?.clone(),
+        state: emitted.state.downcast_ref::<V::State>()?.clone(),
+    })
 }

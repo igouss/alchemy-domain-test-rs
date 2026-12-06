@@ -6,7 +6,8 @@ use crate::dynamic::{Advance, ClockAt, Val};
 use crate::message::Exit;
 use crate::model::Services;
 use crate::story::{
-    Dialect, Outcome, QueryAnswer, Replies, StepFailed, StoryFailure, step_reports, summarize,
+    Dialect, Outcome, QueryAnswer, Replies, StepFailed, StoryFailure, failing, step_reports,
+    summarize,
 };
 
 use super::probe::{InSession, ProbeCheck, held};
@@ -54,18 +55,8 @@ impl<D: Driver> SpecRun<'_, D> {
     async fn steps(&mut self, steps: &[SpecStep]) -> Result<(), StepFailed> {
         for (index, step) in steps.iter().enumerate() {
             let at = index + 1;
-            if !matches!(step, SpecStep::Rejected { .. })
-                && let Some(unasserted) = self.replies.unasserted(self.dialect)
-            {
-                return Err(unasserted);
-            }
-            let kind = step.kind();
-            let fail = move |message: String| StepFailed {
-                step: at,
-                message: format!("{kind}: {message}"),
-                ..Default::default()
-            };
-            self.step(at, step, &fail).await?;
+            (self.replies).before_step(self.dialect, matches!(step, SpecStep::Rejected { .. }))?;
+            self.step(at, step, &failing(at, step.kind())).await?;
         }
         match self.replies.unasserted(self.dialect) {
             Some(unasserted) => Err(unasserted),
@@ -192,10 +183,7 @@ impl<D: Driver> SpecRun<'_, D> {
         at: &ClockAt,
         fail: &dyn Fn(String) -> StepFailed,
     ) -> Result<(), StepFailed> {
-        let at = match at {
-            ClockAt::At(at) => *at,
-            ClockAt::Invalid(text) => return Err(fail(format!("{text} is not a time"))),
-        };
+        let at = at.time().map_err(fail)?;
         (self.driver)
             .set_clock(&mut self.session, at)
             .await
@@ -207,16 +195,7 @@ impl<D: Driver> SpecRun<'_, D> {
         by: &Advance,
         fail: &dyn Fn(String) -> StepFailed,
     ) -> Result<(), StepFailed> {
-        let by = match by {
-            Advance::By(by) => *by,
-            Advance::Back(_) => {
-                return Err(fail(format!(
-                    "the clock only moves forward, not by {}",
-                    by.describe()
-                )));
-            }
-            Advance::Invalid(text) => return Err(fail(format!("{text} is not a duration"))),
-        };
+        let by = by.forward().map_err(fail)?;
         (self.driver)
             .advance(&mut self.session, by)
             .await

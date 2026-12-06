@@ -2,13 +2,13 @@
 //! declared.
 
 use crate::aggregate::Aggregate;
-use crate::aggregate::lower::aggregate_spec;
+use crate::aggregate::aggregate_spec;
 use crate::decision::{Decision, decision_spec};
 use crate::dynamic::ModelSpec;
 use crate::message::Exit;
 use crate::policy::Policy;
-use crate::policy::lower::policy_spec;
-use crate::projection::lower::projection_spec;
+use crate::policy::policy_spec;
+use crate::projection::projection_spec;
 use crate::projection::{Projection, Stream, stream_spec};
 use crate::query::{
     Answers, AnswersPages, Ask, Page, PageRequest, PagedQuery, Query, Take, paged_query_by_spec,
@@ -17,12 +17,13 @@ use crate::query::{
 use crate::rewrite::{Compaction, Rewrite, compaction_spec, rewrite_spec};
 use crate::saga::{Saga, saga_spec};
 use crate::view::View;
-use crate::view::lower::view_spec;
+use crate::view::view_spec;
 
 use super::{DefinitionError, DefinitionProblem, Model, Over, Resources, World};
 
 /// A model being declared. `build` checks the declaration.
 #[must_use = "a model is declared for nothing until it is built: end it with .build()"]
+#[derive(Debug)]
 pub struct ModelBuilder {
     /// The declaration so far, each typed block lowered into its spec.
     spec: ModelSpec,
@@ -44,8 +45,7 @@ impl ModelBuilder {
     /// A view over the sources it lists: aggregates' events, or other views'
     /// emitted events.
     pub fn view<V: View>(self) -> Self {
-        let (view, problems) = view_spec::<V>();
-        self.refusing(problems).lower(|spec| spec.view(view))
+        self.lower(|spec| spec.view(view_spec::<V>()))
     }
 
     /// A policy over the sources it lists, which each run of the model (each
@@ -58,8 +58,7 @@ impl ModelBuilder {
     /// A policy each run builds afresh with `make`, over that run's
     /// [`Resources`]: `policy_with(|r| Deadlines { held: r.shared() })`.
     pub fn policy_with<P: Policy>(self, make: impl Fn(&mut Resources) -> P + 'static) -> Self {
-        let (policy, problems) = policy_spec(make);
-        self.refusing(problems).lower(|spec| spec.policy(policy))
+        self.lower(|spec| spec.policy(policy_spec(make)))
     }
 
     /// A projection over the sources it lists, which each run of the model

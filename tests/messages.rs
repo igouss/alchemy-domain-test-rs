@@ -24,8 +24,14 @@ enum AccountEvent {
     r#Renamed,
 }
 
+/// An enum with no variant is a message too.
 #[derive(Clone, Debug, PartialEq, Message)]
 enum Nothing {}
+
+const _: () = {
+    const fn message<M: Message>() {}
+    message::<Nothing>();
+};
 
 #[test]
 fn a_struct_is_tagged_with_its_name() {
@@ -40,7 +46,6 @@ fn an_enum_is_tagged_with_its_variant() {
     assert_eq!(AccountEvent::Deposited { amount: 5 }.tag(), "Deposited");
     assert_eq!(AccountEvent::Moved(1, 2).tag(), "Moved");
     assert_eq!(AccountEvent::r#Renamed.tag(), "Renamed");
-    let _: Option<Nothing> = None;
 }
 
 #[test]

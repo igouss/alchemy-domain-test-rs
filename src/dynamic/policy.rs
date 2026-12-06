@@ -1,9 +1,9 @@
 //! Policies: "whenever this happens, do that", run after an event commits.
 
-use super::{Fault, Name, Origin, StreamRef, Tags, Val};
+use super::{DeliveryVal, Fault, Name, Origin, StreamRef, Tags, Val};
+use crate::aggregate::EnvelopeBuf;
 use crate::resources::Resources;
 use crate::runtime::Effects;
-use crate::time::Timestamp;
 use crate::view::To;
 use std::any::TypeId;
 use std::future::Future;
@@ -23,15 +23,22 @@ pub struct TriggerVal {
     pub event: Val,
     /// The source's state after the event: the view's, or `()` for an aggregate.
     pub state: Val,
-    /// The event's number on its stream, from 1.
-    pub seq: u64,
-    /// When it was recorded.
-    pub at: Timestamp,
-    /// The id of the command that recorded it (or that the view key
-    /// emitting it folded).
-    pub command_id: String,
-    /// The flow it belongs to: see [`Envelope::correlation_id`](crate::aggregate::Envelope::correlation_id).
-    pub correlation_id: String,
+    /// Where it was recorded: on the instance, or the view key that emitted
+    /// it (whose command is the one it folded).
+    pub envelope: EnvelopeBuf,
+}
+
+impl TriggerVal {
+    /// The event as it was delivered to the policy's source, before it was keyed.
+    #[must_use]
+    pub fn delivered(&self) -> DeliveryVal<'_> {
+        DeliveryVal {
+            source: &self.source,
+            event: &self.event,
+            state: &self.state,
+            envelope: self.envelope.envelope(),
+        }
+    }
 }
 
 /// A reaction running: it acts through its [`Effects`].
@@ -55,6 +62,14 @@ pub struct PolicySourceSpec {
     pub(crate) on: Tags,
     pub(crate) reacts: ReactsTo,
     pub(crate) keys: TriggerKeys,
+}
+
+impl std::fmt::Debug for PolicySourceSpec {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PolicySourceSpec")
+            .field("origin", &self.origin)
+            .finish_non_exhaustive()
+    }
 }
 
 impl PolicySourceSpec {
@@ -109,6 +124,15 @@ pub struct PolicySpec {
     pub(crate) name: Name,
     pub(crate) sources: Vec<PolicySourceSpec>,
     pub(crate) build: BuildPolicy,
+}
+
+impl std::fmt::Debug for PolicySpec {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PolicySpec")
+            .field("name", &self.name)
+            .field("sources", &self.sources)
+            .finish_non_exhaustive()
+    }
 }
 
 impl PolicySpec {

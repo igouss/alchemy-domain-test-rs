@@ -133,13 +133,20 @@ pub struct Fx {
     pub(super) host: Option<SpanContext>,
 }
 
-fn text(value: &JsValue, what: &str) -> Result<String, JsValue> {
-    js::string(value, what)
+impl std::fmt::Debug for Fx {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Fx")
+            .field("span", &self.span)
+            .field("host", &self.host)
+            .finish_non_exhaustive()
+    }
 }
 
 impl Fx {
-    fn request(&self, effect: Result<Effect, JsValue>) -> Promise {
-        let effect = match effect {
+    /// Queue the effect `effect` reads from the method's arguments: a
+    /// promise of its outcome, or rejected with what was wrong with them.
+    fn request(&self, effect: impl FnOnce() -> Result<Effect, JsValue>) -> Promise {
+        let effect = match effect() {
             Ok(effect) => effect,
             Err(error) => return Promise::reject(&error),
         };
@@ -193,86 +200,82 @@ impl Fx {
     /// caller's to send it under (as a host's `send` takes it): sent again under it, it answers
     /// its first receipt; another command under it fails `{_tag: "CommandIdReused", commandId}`.
     pub fn send(&self, command: &JsValue, services: &JsValue, options: &JsValue) -> Promise {
-        self.request((|| {
+        self.request(|| {
             let command_id = js::get(options, "commandId");
             Ok(Effect::Send {
                 command: JsVal::from_js(command)?,
                 services: shapes::services(services, "the services given with a command")?,
-                command_id: if command_id.is_undefined() {
-                    None
-                } else {
-                    Some(text(&command_id, "fx.send's commandId")?)
-                },
+                command_id: js::optional_string(&command_id, "fx.send's commandId")?,
             })
-        })())
+        })
     }
 
     /// Call an external operation: `{ok: true, value}` or `{ok: false, error}`.
     pub fn call(&self, system: &JsValue, operation: &JsValue, args: &JsValue) -> Promise {
-        self.request((|| {
+        self.request(|| {
             Ok(Effect::Call {
-                system: text(system, "fx.call's system")?,
-                operation: text(operation, "fx.call's operation")?,
+                system: js::string(system, "fx.call's system")?,
+                operation: js::string(operation, "fx.call's operation")?,
                 args: JsVal::from_js(args)?,
             })
-        })())
+        })
     }
 
     /// Send a command later: `when` is `{at: millis}` or `{after: millis}`,
     /// with an optional `commandId`; resolves with `{commandId, at}`.
     /// Scheduling under an id the instance has replaces that command.
     pub fn schedule(&self, command: &JsValue, when: &JsValue, services: &JsValue) -> Promise {
-        self.request((|| {
+        self.request(|| {
             Ok(Effect::Scheduling(Scheduling::Schedule {
                 command: JsVal::from_js(command)?,
                 services: shapes::services(services, "the services given with a command")?,
                 due: shapes::due(when, "fx.schedule")?,
             }))
-        })())
+        })
     }
 
     /// Cancel a scheduled command by its id: `{ok: true}`, or `{ok: false,
     /// error: {_tag, aggregate, id, commandId}}` with `_tag` `AlreadyExecuted`,
     /// `AlreadyCancelled` or `NotScheduled`.
     pub fn unschedule(&self, aggregate: &JsValue, id: &JsValue, command_id: &JsValue) -> Promise {
-        self.request((|| {
+        self.request(|| {
             Ok(Effect::Scheduling(Scheduling::Unschedule {
-                aggregate: text(aggregate, "fx.unschedule's aggregate")?,
+                aggregate: js::string(aggregate, "fx.unschedule's aggregate")?,
                 id: js::key(id, "fx.unschedule's id")?,
-                command_id: text(command_id, "fx.unschedule's commandId")?,
+                command_id: js::string(command_id, "fx.unschedule's commandId")?,
             }))
-        })())
+        })
     }
 
     /// An aggregate instance's state now.
     pub fn state(&self, aggregate: &JsValue, id: &JsValue) -> Promise {
-        self.request((|| {
+        self.request(|| {
             Ok(Effect::State {
-                aggregate: text(aggregate, "fx.state's aggregate")?,
+                aggregate: js::string(aggregate, "fx.state's aggregate")?,
                 id: js::key(id, "fx.state's id")?,
             })
-        })())
+        })
     }
 
     /// A view key's state now, or `undefined` when no event reached it.
     pub fn view(&self, view: &JsValue, key: &JsValue) -> Promise {
-        self.request((|| {
+        self.request(|| {
             Ok(Effect::View {
-                view: text(view, "fx.view's view")?,
+                view: js::string(view, "fx.view's view")?,
                 key: js::key(key, "fx.view's key")?,
             })
-        })())
+        })
     }
 
     /// Start a saga run; nothing when a run with this key was started already.
     pub fn start(&self, saga: &JsValue, key: &JsValue, input: &JsValue) -> Promise {
-        self.request((|| {
+        self.request(|| {
             Ok(Effect::Saga(SagaEffect::Start {
-                saga: text(saga, "fx.start's saga")?,
+                saga: js::string(saga, "fx.start's saga")?,
                 key: js::key(key, "fx.start's key")?,
                 input: JsVal::from_js(input)?,
             }))
-        })())
+        })
     }
 
     /// Complete a signal a saga run waits for (or will): `undefined`.
@@ -283,56 +286,56 @@ impl Fx {
         signal: &JsValue,
         value: &JsValue,
     ) -> Promise {
-        self.request((|| {
+        self.request(|| {
             Ok(Effect::Saga(SagaEffect::Signal {
-                saga: text(saga, "fx.signal's saga")?,
+                saga: js::string(saga, "fx.signal's saga")?,
                 key: js::key(key, "fx.signal's key")?,
-                signal: text(signal, "fx.signal's signal")?,
+                signal: js::string(signal, "fx.signal's signal")?,
                 value: JsVal::from_js(value)?,
             }))
-        })())
+        })
     }
 
     /// Where a saga run is: `{_tag: "NotStarted" | "Running" | "Interrupted"}`,
     /// `{_tag: "Completed", result}`, `{_tag: "Rejected", rejection}` or
     /// `{_tag: "Died", defect}`.
     pub fn status(&self, saga: &JsValue, key: &JsValue) -> Promise {
-        self.request((|| {
+        self.request(|| {
             Ok(Effect::Saga(SagaEffect::Status {
-                saga: text(saga, "fx.status's saga")?,
+                saga: js::string(saga, "fx.status's saga")?,
                 key: js::key(key, "fx.status's key")?,
             }))
-        })())
+        })
     }
 
     /// Stop a saga run where it waits (upstream's `run.interrupt`): `undefined`.
     /// A run not started, or already ended, is left as it is.
     pub fn interrupt(&self, saga: &JsValue, key: &JsValue) -> Promise {
-        self.request((|| {
+        self.request(|| {
             Ok(Effect::Saga(SagaEffect::Interrupt {
-                saga: text(saga, "fx.interrupt's saga")?,
+                saga: js::string(saga, "fx.interrupt's saga")?,
                 key: js::key(key, "fx.interrupt's key")?,
             }))
-        })())
+        })
     }
 
     /// End the task interrupted (upstream's `Effect.interrupt`): a saga run
     /// ends `{_tag: "Interrupted"}`, a policy's reaction fails. The promise
     /// never settles.
     pub fn interrupted(&self) -> Promise {
-        self.request(Ok(Effect::Interrupted))
+        self.request(|| Ok(Effect::Interrupted))
     }
 
     /// Wait for a saga run to end: `{ok: true, value}` or `{ok: false, error}`.
     /// A run that dies ends the waiting task with its defect; one interrupted
     /// rejects with `INTERRUPTED`.
     pub fn result(&self, saga: &JsValue, key: &JsValue) -> Promise {
-        self.request((|| {
+        self.request(|| {
             Ok(Effect::Saga(SagaEffect::Result {
-                saga: text(saga, "fx.result's saga")?,
+                saga: js::string(saga, "fx.result's saga")?,
                 key: js::key(key, "fx.result's key")?,
             }))
-        })())
+        })
     }
 
     /// Run one of the model's rewrites on an instance, with its input
@@ -351,34 +354,34 @@ impl Fx {
         input: &JsValue,
         options: &JsValue,
     ) -> Promise {
-        self.request((|| {
+        self.request(|| {
             Ok(Effect::Revision(Revision::Rewrite {
-                aggregate: text(aggregate, "fx.rewrite's aggregate")?,
+                aggregate: js::string(aggregate, "fx.rewrite's aggregate")?,
                 id: js::key(id, "fx.rewrite's id")?,
-                rewrite: text(rewrite, "fx.rewrite's rewrite")?,
+                rewrite: js::string(rewrite, "fx.rewrite's rewrite")?,
                 input: JsVal::from_js(input)?,
                 options: shapes::rewrite_options(options, "fx.rewrite")?,
             }))
-        })())
+        })
     }
 
     /// Compact an instance with one of the model's compactions:
     /// `{ok: true, value: {stream, version, compacted}}`, or `{ok: false,
     /// error: {_tag: "CompactionLossy", aggregate, id, compaction}}`.
     pub fn compact(&self, aggregate: &JsValue, id: &JsValue, compaction: &JsValue) -> Promise {
-        self.request((|| {
+        self.request(|| {
             Ok(Effect::Revision(Revision::Compact {
-                aggregate: text(aggregate, "fx.compact's aggregate")?,
+                aggregate: js::string(aggregate, "fx.compact's aggregate")?,
                 id: js::key(id, "fx.compact's id")?,
-                compaction: text(compaction, "fx.compact's compaction")?,
+                compaction: js::string(compaction, "fx.compact's compaction")?,
             }))
-        })())
+        })
     }
 
     /// Shred a subject's key in the story's vault: nothing sealed for them
     /// opens afterwards. Resolves with nothing.
     pub fn shred(&self, subject: &JsValue) -> Promise {
-        self.request(text(subject, "fx.shred's subject").map(Effect::Shred))
+        self.request(|| js::string(subject, "fx.shred's subject").map(Effect::Shred))
     }
 
     /// Open a sealed value (`{subject, box}`): `{ok: true, value: {value}}`
@@ -386,53 +389,55 @@ impl Fx {
     /// is shredded, or `{ok: false, error: {_tag: "VaultError", subject,
     /// reason}}` for a box the story's vault did not seal.
     pub fn open(&self, sealed: &JsValue) -> Promise {
-        self.request(JsVal::from_js(sealed).map(Effect::Open))
+        self.request(|| JsVal::from_js(sealed).map(Effect::Open))
     }
 
     /// Seal a value for a subject, as the story's vault seals what a command
     /// carries: the sealed value, `{subject, box}`.
     pub fn seal(&self, subject: &JsValue, value: &JsValue) -> Promise {
-        self.request((|| {
+        self.request(|| {
             Ok(Effect::Seal {
-                subject: text(subject, "fx.seal's subject")?,
+                subject: js::string(subject, "fx.seal's subject")?,
                 value: JsVal::from_js(value)?,
             })
-        })())
+        })
     }
 
     /// Seal every value in `value` still plain (`{subject, box: "plain.<json>"}`),
     /// as the runtime seals what a command carries as it arrives (upstream's
     /// `vault.settle`): the value with each sealed, or as it is when none is.
     pub fn settle(&self, value: &JsValue) -> Promise {
-        self.request(JsVal::from_js(value).map(Effect::Settle))
+        self.request(|| JsVal::from_js(value).map(Effect::Settle))
     }
 
     /// Wait until this many milliseconds have passed on the story's clock.
     pub fn sleep(&self, ms: &JsValue) -> Promise {
-        self.request(js::millis(ms, "fx.sleep's duration").map(Effect::Sleep))
+        self.request(|| js::millis(ms, "fx.sleep's duration").map(Effect::Sleep))
     }
 
     /// In a saga: wait for a signal, however long it takes; resolves with its value.
     pub fn wait(&self, signal: &JsValue) -> Promise {
-        self.request(text(signal, "fx.wait's signal").map(|signal| Effect::Wait {
-            signal,
-            timeout: None,
-        }))
+        self.request(|| {
+            js::string(signal, "fx.wait's signal").map(|signal| Effect::Wait {
+                signal,
+                timeout: None,
+            })
+        })
     }
 
     /// In a saga: wait for a signal at most `ms`: `{ok: true, value}`, or `{ok: false}` once the time is up.
     #[wasm_bindgen(js_name = waitFor)]
     pub fn wait_for(&self, signal: &JsValue, ms: &JsValue) -> Promise {
-        self.request((|| {
+        self.request(|| {
             Ok(Effect::Wait {
-                signal: text(signal, "fx.waitFor's signal")?,
+                signal: js::string(signal, "fx.waitFor's signal")?,
                 timeout: Some(js::millis(ms, "fx.waitFor's timeout")?),
             })
-        })())
+        })
     }
 
     /// The time on the story's clock, in epoch milliseconds.
     pub fn now(&self) -> Promise {
-        self.request(Ok(Effect::Now))
+        self.request(|| Ok(Effect::Now))
     }
 }

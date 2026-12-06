@@ -1,16 +1,15 @@
 [package]
 name = "bank-domain"
-version = "0.1.0"
-edition = "2024"
 description = "The example domain of alchemy-domain-test: a small bank (accounts, transfers, risk, a ledger), the model its tests tell stories about and prove."
-license = "Apache-2.0"
+version.workspace = true
+edition.workspace = true
+# `Duration::from_hours`; the library itself needs only the workspace's.
+rust-version = "1.91"
+license.workspace = true
 publish = false
 
 [dependencies]
 alchemy-domain-test = { path = "../.." }
 
-[lints.rust]
-unsafe_code = "forbid"
-
-[lints.clippy]
-pedantic = { level = "warn", priority = -1 }
+[lints]
+workspace = true

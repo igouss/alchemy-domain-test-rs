@@ -11,6 +11,7 @@ pub enum ProbeEvent {
     ProbeAnswered { answer: String },
 }
 
+#[derive(Debug)]
 pub struct Probe;
 impl Aggregate for Probe {
     const NAME: &'static str = "Probe";
@@ -75,6 +76,7 @@ impl Operation for Ask {
 }
 
 /// What a probe run waits for.
+#[derive(Debug)]
 pub struct Poke;
 impl Signal for Poke {
     const NAME: &'static str = "poke";
@@ -82,7 +84,7 @@ impl Signal for Poke {
 }
 
 /// Asks the remote system, then waits to be poked: what it was poked with is its result.
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct ProbeRun;
 impl Saga for ProbeRun {
     const NAME: &'static str = "ProbeRun";
@@ -97,7 +99,7 @@ impl Saga for ProbeRun {
 }
 
 /// Starts a run per probe, and pokes it when the probe says so.
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct StartProbeRun;
 impl Policy for StartProbeRun {
     const NAME: &'static str = "StartProbeRun";
@@ -130,7 +132,7 @@ impl Reacts<Probe> for StartProbeRun {
 }
 
 /// Waits for the run's result, and records it on the probe.
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct AwaitProbeRun;
 impl Policy for AwaitProbeRun {
     const NAME: &'static str = "AwaitProbeRun";
@@ -360,6 +362,7 @@ fn a_policy_that_starts_a_saga_the_model_lacks_dies() {
 }
 
 /// A saga of another type that shares `ProbeRun`'s name: not the model's.
+#[derive(Debug)]
 pub struct Impostor;
 impl Saga for Impostor {
     const NAME: &'static str = "ProbeRun";

@@ -1,15 +1,16 @@
 //! Sending commands through a host (upstream's `client.send`), to an
 //! aggregate's instance or a decision: its receipt, or why not.
 
-use crate::aggregate::{Command, CommandIdReused, Receipt, receipt};
-use crate::dynamic::{Fault, Key, Val};
+use crate::aggregate::{Command, Receipt, receipt};
+use crate::dynamic::{Key, Val};
 use crate::message::Defect;
 use crate::runtime::{Decided, SendMeta, Undecided, send};
+use std::convert::Infallible;
 
 use super::{Caller, Host, SendError};
 
 /// How a command is sent: under an id of its caller's, and by whom.
-#[derive(Clone, Default)]
+#[derive(Debug, Clone, Default)]
 pub struct SendOptions {
     /// The id it is sent under (upstream's `commandId`). Sent again under
     /// it, it answers its first receipt, with its events as they are now; a
@@ -63,7 +64,7 @@ impl Host {
     ) -> Result<Receipt<C::Reply>, SendError<C::Rejection>> {
         let decided = self
             .send_keyed(&Key::of::<C>(), C::NAME, Val::new(command), options)
-            .map_err(Unsent::into_error)?;
+            .map_err(|error| error.map_rejected(|never| match never {}))?;
         match receipt::<C>(decided) {
             Ok(Ok(receipt)) => Ok(receipt),
             Ok(Err(rejection)) => Err(SendError::Rejected(rejection)),
@@ -79,8 +80,8 @@ impl Host {
         name: &str,
         command: Val,
         options: SendOptions,
-    ) -> Result<Decided, Unsent> {
-        self.halted().map_err(Unsent::Faulted)?;
+    ) -> Result<Decided, SendError<Infallible>> {
+        self.halted().map_err(SendError::Faulted)?;
         let SendOptions { command_id, caller } = options;
         let command_id = command_id.unwrap_or_else(|| self.next_id());
         // Every send is told apart by what it sends under its id, a derived
@@ -88,30 +89,11 @@ impl Host {
         // command, is refused rather than answered the first receipt.
         let meta = SendMeta::new(&command_id, None, self.parent_of(&caller)).named(&command);
         let services = self.services_of(&caller);
-        send(self.shared(), key, name, command, meta, &services).map_err(
-            |undecided| match undecided {
-                Undecided::Reused(reused) => Unsent::Reused(reused),
-                Undecided::Faulted(fault) => Unsent::Faulted(fault),
-                defect => Unsent::Defect(Defect::new(defect.to_string())),
-            },
-        )
-    }
-}
-
-/// Why a command was not decided: a [`SendError`] but its rejection.
-pub(crate) enum Unsent {
-    Reused(CommandIdReused),
-    Defect(Defect),
-    Faulted(Fault),
-}
-
-impl Unsent {
-    /// As a send of a command whose rejections are `R`s fails.
-    pub(super) fn into_error<R>(self) -> SendError<R> {
-        match self {
-            Unsent::Reused(reused) => SendError::CommandIdReused(reused),
-            Unsent::Defect(defect) => SendError::Defect(defect),
-            Unsent::Faulted(fault) => SendError::Faulted(fault),
+        match send(&self.rt, key, name, command, meta, &services) {
+            Ok(sent) => sent.map_err(SendError::CommandIdReused),
+            Err(Undecided::Faulted(fault)) => Err(SendError::Faulted(fault)),
+            Err(Undecided::NotInModel(why)) => Err(SendError::NotInModel(why)),
+            Err(defect) => Err(SendError::Defect(Defect::new(defect.to_string()))),
         }
     }
 }

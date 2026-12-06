@@ -27,6 +27,7 @@ pub struct Balance {
     pub balance: i64,
 }
 
+#[derive(Debug)]
 pub struct Purse;
 
 impl Aggregate for Purse {
@@ -115,6 +116,7 @@ impl Command for MoveMoney {
     type Reply = ();
 }
 
+#[derive(Debug)]
 pub struct Move;
 
 impl Decision for Move {
@@ -145,6 +147,7 @@ pub enum OrderEvent {
     OrderPlaced { purse: String, price: i64 },
 }
 
+#[derive(Debug)]
 pub struct Order;
 
 impl Aggregate for Order {
@@ -182,7 +185,7 @@ impl Handles<PlaceOrder> for Order {
 }
 
 /// Whenever an order is placed, spend its price from its purse.
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct Billing;
 
 impl Policy for Billing {

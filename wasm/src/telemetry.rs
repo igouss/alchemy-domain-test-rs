@@ -18,10 +18,11 @@ use std::rc::Rc;
 use wasm_bindgen::JsValue;
 
 /// The first error a telemetry function threw (or the first answer it gave
-/// that is not a span's context): the run rejects with it when its poll
-/// ends (a host fails every later operation that runs the model with it),
-/// and nothing is forwarded after it.
-#[derive(Clone, Default)]
+/// that is not a span's context, or the first integer it would be given that
+/// is past a JS number's): the run rejects with it when its poll ends (a host
+/// fails every later operation that runs the model with it), and nothing is
+/// forwarded after it.
+#[derive(Debug, Clone, Default)]
 pub struct Failed(Rc<RefCell<Option<JsValue>>>);
 
 impl Failed {
@@ -42,20 +43,22 @@ impl Failed {
         self.0.borrow().clone()
     }
 
-    /// Call a telemetry function, unless one failed already: its answer,
-    /// or `None` once anything failed.
-    fn call(&self, what: &str, function: &Function, args: &[JsValue]) -> Option<JsValue> {
+    /// Call a telemetry function with `args`, unless one failed already: its
+    /// answer, or `None` once anything failed.
+    fn call(
+        &self,
+        what: &str,
+        function: &Function,
+        args: impl FnOnce() -> Result<Array, JsValue>,
+    ) -> Option<JsValue> {
         if self.is_set() {
             return None;
         }
-        let args: Array = args.iter().collect();
-        match function.apply(&JsValue::UNDEFINED, &args) {
-            Ok(answer) => Some(answer),
-            Err(error) => {
-                self.set(callback_error(&format!("{what} threw"), &error));
-                None
-            }
-        }
+        let answer = args().and_then(|args| {
+            (function.apply(&JsValue::UNDEFINED, &args))
+                .map_err(|error| callback_error(&format!("{what} threw"), &error))
+        });
+        answer.map_err(|error| self.set(error)).ok()
     }
 }
 
@@ -191,10 +194,10 @@ fn kind(kind: SpanKind) -> &'static str {
 
 /// An attribute's value as OpenTelemetry's are in JavaScript: an integer is a
 /// number, a list of strings an array.
-fn value(value: &AttributeValue) -> JsValue {
-    match value {
+fn value(value: &AttributeValue) -> Result<JsValue, JsValue> {
+    Ok(match value {
         AttributeValue::String(text) => text.as_str().into(),
-        AttributeValue::Int(n) => js::int(*n),
+        AttributeValue::Int(n) => js::int(*n)?,
         AttributeValue::Float(n) => JsValue::from_f64(*n),
         AttributeValue::Bool(b) => JsValue::from_bool(*b),
         AttributeValue::Strings(texts) => texts
@@ -202,16 +205,16 @@ fn value(value: &AttributeValue) -> JsValue {
             .map(|text| JsValue::from_str(text))
             .collect::<Array>()
             .into(),
-    }
+    })
 }
 
 /// Attributes as an object, by key, in the order they were set.
-fn attributes(attributes: &Attributes) -> JsValue {
+fn attributes(attributes: &Attributes) -> Result<JsValue, JsValue> {
     let object = Object::new();
     for (key, attribute) in attributes {
-        let _ = Reflect::set(&object, &key.as_str().into(), &value(attribute));
+        let _ = Reflect::set(&object, &key.as_str().into(), &value(attribute)?);
     }
-    object.into()
+    Ok(object.into())
 }
 
 fn metric_attributes(attributes: &MetricAttributes) -> JsValue {
@@ -220,10 +223,6 @@ fn metric_attributes(attributes: &MetricAttributes) -> JsValue {
         let _ = Reflect::set(&object, &key.as_str().into(), &text.as_str().into());
     }
     object.into()
-}
-
-fn at(at: Timestamp) -> JsValue {
-    js::int(at.millis())
 }
 
 /// How a span ended: `{_tag: "Success"}`, `{_tag: "Failure", error}`,
@@ -258,63 +257,62 @@ impl Tracer for JsTracer {
     /// the future's outcome. A span started meanwhile is not recorded (`None`),
     /// so the handlers this poll runs are given none.
     fn start(&self, span: SpanStart) -> Option<SpanContext> {
-        let links: Array = span
-            .links
-            .iter()
-            .map(|link| {
-                js::object(&[
-                    ("context", context_js(Some(&link.context))),
-                    ("attributes", attributes(&link.attributes)),
-                ])
-            })
-            .collect();
-        let started = js::object(&[
-            ("name", span.name.to_string().into()),
-            ("kind", kind(span.kind).into()),
-            ("parent", context_js(span.parent.as_ref())),
-            ("links", links.into()),
-            ("attributes", attributes(&span.attributes)),
-            ("at", at(span.at)),
-        ]);
+        let started = || {
+            let links = (span.links.iter())
+                .map(|link| {
+                    Ok(js::object(&[
+                        ("context", context_js(Some(&link.context))),
+                        ("attributes", attributes(&link.attributes)?),
+                    ]))
+                })
+                .collect::<Result<Array, JsValue>>()?;
+            Ok(Array::of1(&js::object(&[
+                ("name", span.name.to_string().into()),
+                ("kind", kind(span.kind).into()),
+                ("parent", context_js(span.parent.as_ref())),
+                ("links", links.into()),
+                ("attributes", attributes(&span.attributes)?),
+                ("at", js::int(span.at.millis())?),
+            ])))
+        };
         let answer = self
             .failed
-            .call("the tracer's start", &self.start, &[started])?;
+            .call("the tracer's start", &self.start, started)?;
         context_of(&answer)
             .map_err(|error| self.failed.set(error))
             .ok()
     }
 
     fn attribute(&self, span: &SpanContext, key: AttributeKey, attribute: AttributeValue) {
-        self.failed.call(
-            "the tracer's attribute",
-            &self.attribute,
-            &[
-                context_js(Some(span)),
-                key.as_str().into(),
-                value(&attribute),
-            ],
-        );
+        self.failed
+            .call("the tracer's attribute", &self.attribute, || {
+                Ok(Array::of3(
+                    &context_js(Some(span)),
+                    &key.as_str().into(),
+                    &value(&attribute)?,
+                ))
+            });
     }
 
     fn event(&self, span: &SpanContext, name: &str, when: Timestamp, event: Attributes) {
-        self.failed.call(
-            "the tracer's event",
-            &self.event,
-            &[
-                context_js(Some(span)),
-                name.into(),
-                at(when),
-                attributes(&event),
-            ],
-        );
+        self.failed.call("the tracer's event", &self.event, || {
+            Ok(Array::of4(
+                &context_js(Some(span)),
+                &name.into(),
+                &js::int(when.millis())?,
+                &attributes(&event)?,
+            ))
+        });
     }
 
     fn end(&self, span: &SpanContext, when: Timestamp, ended: SpanExit) {
-        self.failed.call(
-            "the tracer's end",
-            &self.end,
-            &[context_js(Some(span)), at(when), exit(&ended)],
-        );
+        self.failed.call("the tracer's end", &self.end, || {
+            Ok(Array::of3(
+                &context_js(Some(span)),
+                &js::int(when.millis())?,
+                &exit(&ended),
+            ))
+        });
     }
 }
 
@@ -328,26 +326,22 @@ struct JsMeter {
 
 impl Meter for JsMeter {
     fn add(&self, counter: Counter, by: u64, attributes: MetricAttributes) {
-        self.failed.call(
-            "the meter's add",
-            &self.add,
-            &[
-                counter.name().into(),
-                js::uint(by),
-                metric_attributes(&attributes),
-            ],
-        );
+        self.failed.call("the meter's add", &self.add, || {
+            Ok(Array::of3(
+                &counter.name().into(),
+                &js::int(by)?,
+                &metric_attributes(&attributes),
+            ))
+        });
     }
 
-    fn record(&self, histogram: Histogram, observed: f64, attributes: MetricAttributes) {
-        self.failed.call(
-            "the meter's record",
-            &self.record,
-            &[
-                histogram.name().into(),
-                JsValue::from_f64(observed),
-                metric_attributes(&attributes),
-            ],
-        );
+    fn record(&self, histogram: Histogram, observed: u64, attributes: MetricAttributes) {
+        self.failed.call("the meter's record", &self.record, || {
+            Ok(Array::of3(
+                &histogram.name().into(),
+                &js::int(observed)?,
+                &metric_attributes(&attributes),
+            ))
+        });
     }
 }

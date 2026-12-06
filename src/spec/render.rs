@@ -9,6 +9,7 @@ use crate::driver::QueryRef;
 use crate::dynamic::{Advance, ClockAt, Key, ServiceKey, Val};
 use crate::query::PageOptions;
 use crate::story::{Check, Dialect};
+use crate::time::Timestamp;
 use std::fmt::Debug;
 
 use super::step::{Expecting, QueryStep, SpecStep};
@@ -50,7 +51,7 @@ fn line(step: &SpecStep, dialect: &dyn Dialect) -> String {
             ServiceKey::Named(_) => format!(".provide({service:?}, {})", dialect.show(&**shown)),
         },
         SpecStep::Clock { at } => match at {
-            ClockAt::At(at) => format!(".clock(Timestamp::parse({:?}).unwrap())", at.to_iso()),
+            ClockAt::At(at) => clock_step(*at),
             ClockAt::Invalid(text) => format!(".clock(ClockAt::Invalid({text:?}.to_string()))"),
         },
         SpecStep::Advance { by } => match by {
@@ -60,6 +61,13 @@ fn line(step: &SpecStep, dialect: &dyn Dialect) -> String {
         },
         SpecStep::Holds { name, .. } => format!(".holds({:?}, /* the check */)", name.as_str()),
     }
+}
+
+/// A step that sets the clock to `at`, as a spec or a story is written:
+/// shared with a verification's counterexample, and a prover's.
+#[must_use]
+pub fn clock_step(at: Timestamp) -> String {
+    format!(".clock(Timestamp::parse({:?}).unwrap())", at.to_iso())
 }
 
 /// A query step: a typed spec's method on the query's type, or a dynamic

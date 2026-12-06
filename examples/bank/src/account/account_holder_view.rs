@@ -18,6 +18,7 @@ pub enum HolderEvent {
 
 /// Each account's holder and balance, emitting every movement: what the
 /// `HolderCards` projection reads, with the holder as it stands.
+#[derive(Debug)]
 pub struct AccountHolder;
 
 impl View for AccountHolder {

@@ -24,22 +24,25 @@ pub fn decide_across(
     cx: &Cx<'_>,
 ) -> Result<Result<Vec<Answered>, JsVal>, Fault> {
     let decision_def = &def.decisions[decision];
-    let what = format!("{}.decide", decision_def.name);
+    let what = || format!("{}.decide", decision_def.name);
     let streams: Vec<String> = read
         .iter()
         .map(|(aggregate, id, _, _)| format!("{}/{id}", def.aggregates[*aggregate].name))
         .collect();
-    let reads = by_name(decision_def, command, |at| {
-        let (_, id, state, version) = &read[at];
-        js::object(&[
-            ("id", id.as_str().into()),
-            ("stream", streams[at].as_str().into()),
-            ("state", state.to_js()),
-            ("version", js::uint(*version)),
-        ])
-    });
+    let reads = (read.iter().zip(&streams))
+        .map(|((_, id, state, version), stream)| {
+            Ok(js::object(&[
+                ("id", id.as_str().into()),
+                ("stream", stream.as_str().into()),
+                ("state", state.to_js()),
+                ("version", js::int(*version)?),
+            ]))
+        })
+        .collect::<Result<Vec<_>, JsValue>>()
+        .map_err(js::fault)?;
+    let reads = by_name(decision_def, command, |at| reads[at].clone());
     let context = js::object(&[
-        ("now", js::int(cx.now().millis())),
+        ("now", js::int(cx.now().millis()).map_err(js::fault)?),
         ("commandId", cx.command_id().as_str().into()),
         ("services", services(def, |key| cx.service(key))),
         ("span", telemetry::context_js(cx.span())),
@@ -52,15 +55,16 @@ pub fn decide_across(
             &command.payload.to_js(),
             &context,
         )
-        .map_err(|error| threw(&format!("{what} threw"), &error))?;
+        .map_err(|error| threw(&format!("{} threw", what()), &error))?;
     if !Array::is_array(&decided) {
         if decided.is_undefined() || decided.is_null() {
             return Err(js::fault(invalid(format!(
-                "{what} answered with {}: answer with an array of recorded events, or a rejection",
+                "{} answered with {}: answer with an array of recorded events, or a rejection",
+                what(),
                 js::describe(&decided)
             ))));
         }
-        return snapshot(&decided, &what).map(Err);
+        return snapshot(&decided, what).map(Err);
     }
     let mut answered = Vec::new();
     for item in Array::from(&decided).iter() {
@@ -71,7 +75,7 @@ pub fn decide_across(
                 .as_ref()
                 .and_then(|stream| streams.iter().position(|s| s == stream))
             {
-                Some(at) => Answered::On(at, snapshot(&event, &what)?),
+                Some(at) => Answered::On(at, snapshot(&event, what)?),
                 // Not recorded on an instance it read: the library refuses it
                 // (upstream's UnreadRecord), named as upstream names it,
                 // `String(item._tag ?? item)`, of the event.
@@ -135,14 +139,14 @@ pub fn decision_reply(
     events: &[JsVal],
 ) -> Result<JsVal, Fault> {
     let decision_def = &def.decisions[decision];
-    let what = format!("{}.reply", decision_def.name);
+    let what = || format!("{}.reply", decision_def.name);
     let Some(reply) = &decision_def.reply else {
         return Ok(JsVal::undefined());
     };
     let states = by_name(decision_def, command, |at| states[at].to_js());
     let events: Array = events.iter().map(JsVal::to_js).collect();
     match reply.call2(&JsValue::UNDEFINED, &states, &events) {
-        Ok(value) => snapshot(&value, &what),
-        Err(error) => Err(threw(&format!("{what} threw"), &error)),
+        Ok(value) => snapshot(&value, what),
+        Err(error) => Err(threw(&format!("{} threw", what()), &error)),
     }
 }

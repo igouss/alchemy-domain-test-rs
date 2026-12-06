@@ -5,7 +5,7 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 // Pure helpers of upstream's kernel: how an effect is run at once, and the id a ref names.
 import { runInstantly, targetId } from "../../../node_modules/@alchemy.run/domain/lib/internal.js";
-import type { Built } from "../layer.ts";
+import { implementationOf, type Built } from "../layer.ts";
 import { notPorted } from "../notPorted.ts";
 import type { Session } from "../session.ts";
 import { codecOf, decodeEnvelope, encodeInstance, type EnvelopeJson } from "../values.ts";
@@ -17,13 +17,14 @@ export const consumers = (session: Session) => {
   const refOfKey = (key: any, id: string) => (typeof key?.ref === "function" ? key.ref(id) : id);
   const sourceRef = (src: any) =>
     src.aggregate !== undefined ? model.aggByName.get(src.aggregate).ref(src.id) : refOfKey(model.viewByName.get(src.view).definition.key, src.id);
-  const sourceName = (src: any) => src.aggregate ?? src.view;
   // A view's state travels with its events; an aggregate's does not.
   const sourceState = (src: any, json: unknown) => {
     if (src.view === undefined) return undefined;
     const state = model.viewByName.get(src.view).definition.state;
     return json === null || json === undefined || !state ? json : codecOf(state).decode(json);
   };
+  /** The names of the blocks a consumer is fed by (`from`: one, or several). */
+  const sourceNames = (from: any) => [from].flat().map((source: any) => (source.kind === "View" ? source.viewName : source.aggregateName));
   /** Upstream's handler map (a function, or by tag or source, then by route), with each function wrapped. */
   const wrapHandlers = (handlers: any, wrap: (f: any) => any): any =>
     handlers === undefined
@@ -59,7 +60,7 @@ export const consumers = (session: Session) => {
     };
     return {
       name: view.viewName,
-      from: def.from.map((s: any) => (s.kind === "View" ? s.viewName : s.aggregateName)),
+      from: sourceNames(def.from),
       ...(stateful ? { initial: codecOf(def.state).encode(def.initial) } : {}),
       ...(def.events ? { events: def.events.map((e: any) => e.tag) } : {}),
       keyOf: wrapHandlers(def.keyOf, keyedBy),
@@ -75,47 +76,38 @@ export const consumers = (session: Session) => {
       }),
     };
   });
-  const policyDefs: Array<any> = [];
-  for (const policy of model.policies) {
-    {
-      const def = policy.definition;
-      policyDefs.push({
-        name: policy.policyName,
-        from: [def.from].flat().map((source: any) => (source.kind === "View" ? source.viewName : source.aggregateName)),
-        on: def.on.map((e: any) => e.tag),
-        // Upstream's keyRoute (Kernel.ts), as the binding runs it for views and projections:
-        // by event tag, then by source name; without an entry, the source instance.
-        keyOf: wrapHandlers(def.keyOf, keyedBy),
-        react: async (t: any, fx: any, run: Built) => {
-          const handler = Context.getOrUndefined(run.implementations, policy) as ((trigger: unknown) => Effect.Effect<void>) | undefined;
-          if (handler === undefined) throw new Error("the story's layer does not implement the policy " + policy.policyName);
-          time.now = Math.max(time.now, t.envelope.at);
-          const ref = sourceRef(t);
-          const event = decodeEvent(t.event);
-          const envelope = decodeEnvelope(t.envelope);
-          const state = sourceState(t, t.state);
-          const key = def.key !== undefined ? refOfKey(def.key, t.key) : ref;
-          // In the policy span the runtime runs the reaction in: what the handler annotates lands there.
-          const exit = await runEffect(telemetry.inSpan(fx.span)(handler({ key, route: t.route ?? undefined, source: ref, event, envelope, state })), fx, run);
-          // Interrupted where it waited for a saga run that was: the reaction ends interrupted.
-          if (Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause)) return fx.interrupted();
-          if (Exit.isFailure(exit)) throw Cause.squash(exit.cause);
-        },
-      });
-    }
-  }
+  const policyDefs = model.policies.map((policy: any) => {
+    const def = policy.definition;
+    return {
+      name: policy.policyName,
+      from: sourceNames(def.from),
+      on: def.on.map((e: any) => e.tag),
+      // Upstream's keyRoute (Kernel.ts), as the binding runs it for views and projections:
+      // by event tag, then by source name; without an entry, the source instance.
+      keyOf: wrapHandlers(def.keyOf, keyedBy),
+      react: async (t: any, fx: any, run: Built) => {
+        const handler = implementationOf<(trigger: unknown) => Effect.Effect<void>>(run, policy, "policy " + policy.policyName);
+        time.now = Math.max(time.now, t.envelope.at);
+        const ref = sourceRef(t);
+        const event = decodeEvent(t.event);
+        const envelope = decodeEnvelope(t.envelope);
+        const state = sourceState(t, t.state);
+        const key = def.key !== undefined ? refOfKey(def.key, t.key) : ref;
+        // In the policy span the runtime runs the reaction in: what the handler annotates lands there.
+        const exit = await runEffect(telemetry.inSpan(fx.span)(handler({ key, route: t.route ?? undefined, source: ref, event, envelope, state })), fx, run);
+        // Interrupted where it waited for a saga run that was: the reaction ends interrupted.
+        if (Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause)) return fx.interrupted();
+        if (Exit.isFailure(exit)) throw Cause.squash(exit.cause);
+      },
+    };
+  });
   // Projections: the runtime hands each one input; its handler runs at once (an
   // asynchronous one is not ported) and answers what it wrote to streams (appends and rewrites).
   const projectionDefs = model.projections.map((projection: any) => {
     const def = projection.definition;
     const name = projection.projectionName;
-    const implementation = (run: Built) => {
-      const found = Context.getOrUndefined(run.implementations, projection) as
-        | { handle: (batch: ReadonlyArray<unknown>) => Effect.Effect<void>; rewrite: ((batch: ReadonlyArray<unknown>) => Effect.Effect<void>) | undefined }
-        | undefined;
-      if (found === undefined) throw new Error("the story's layer does not implement the projection " + name);
-      return found;
-    };
+    type Handler = (batch: ReadonlyArray<unknown>) => Effect.Effect<void>;
+    const implementation = (run: Built) => implementationOf<{ handle: Handler; rewrite: Handler | undefined }>(run, projection, "projection " + name);
     // One input to a handler, with a sink for what it writes to streams.
     const handOver = (handler: (batch: ReadonlyArray<unknown>) => Effect.Effect<void>, input: object, what: string, run: Built) => {
       const sink = { entries: [] as Array<unknown>, closed: false };
@@ -131,7 +123,7 @@ export const consumers = (session: Session) => {
     };
     return {
       name,
-      from: def.from.map((s: any) => (s.kind === "View" ? s.viewName : s.aggregateName)),
+      from: sourceNames(def.from),
       on: def.on.map((e: any) => e.tag),
       writes: (def.writes ?? []).map((s: any) => s.streamName),
       keyOf: wrapHandlers(def.keyOf, keyedBy),

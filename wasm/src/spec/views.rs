@@ -34,14 +34,8 @@ fn folding<'a>(source: SourceDef, folding: &'a FoldVal<'a>) -> Result<Folding<'a
         route: folding.route,
         event: js_of(folding.event, "an event")?,
         state: source_state(source, folding.state)?,
-        at: folding.at.millis(),
-        envelope: callbacks::delivered_envelope(
-            folding.source,
-            folding.seq,
-            folding.at,
-            folding.command_id,
-            folding.correlation_id,
-        ),
+        at: folding.envelope.at().millis(),
+        envelope: callbacks::envelope_of(&folding.envelope)?,
     })
 }
 

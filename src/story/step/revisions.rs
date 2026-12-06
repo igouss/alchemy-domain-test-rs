@@ -5,6 +5,7 @@ use crate::runtime::Inner;
 /// A story whose next step, a rewrite or a compaction, is done quietly:
 /// see [`Scenario::quietly`](crate::story::Scenario::quietly).
 #[must_use = "a story goes on only with the rewrite or compaction it does quietly"]
+#[derive(Debug)]
 pub struct Quietly<S>(pub(in crate::story) S);
 
 /// What a `Revise` step runs on its instance.

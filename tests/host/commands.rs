@@ -5,7 +5,7 @@
 
 use alchemy_domain_test::host::{Caller, Host, SendError, SendOptions};
 use alchemy_domain_test::prelude::*;
-use bank_domain::{Balance, CurrentActor, WithdrawMoney, WithdrawRejection, bank};
+use bank_domain::{Balance, CurrentActor, WithdrawMoney, bank};
 
 use super::customers::{Account, DeleteAccount, ForgetOwner};
 use super::{Bank, deposit, note, open, opened};
@@ -57,7 +57,10 @@ fn an_id_the_host_derived_is_refused_to_another_command() {
     let error = host
         .send_with(deposit("a-1", 5), SendOptions::id("host:1"))
         .unwrap_err();
-    assert!(matches!(error, SendError::CommandIdReused(_)), "{error:?}");
+    assert_eq!(
+        error.to_string(),
+        "CommandIdReused: the command id host:1 was sent before with another command"
+    );
     assert_eq!(host.state(&Account::at("a-1")).balance, 100);
 }
 
@@ -145,10 +148,10 @@ fn a_caller_provides_its_services_over_the_hosts() {
         .unwrap();
     sams_account(&host);
     // Kim, as every call is by default, may not withdraw from Sam's account.
-    assert!(matches!(
-        host.send(withdraw(10)),
-        Err(SendError::Rejected(WithdrawRejection::NotOwner))
-    ));
+    assert_eq!(
+        host.send(withdraw(10)).unwrap_err().to_string(),
+        "rejected with NotOwner"
+    );
     let sam = Caller::new().provide(CurrentActor::Customer("sam".into()));
     let receipt = host
         .send_with(withdraw(10), SendOptions::default().by(sam))
@@ -161,7 +164,10 @@ fn a_rejected_command_is_not_kept_under_its_id() {
     let host = Host::builder(bank()).build().unwrap();
     sams_account(&host);
     let refused = host.send_with(withdraw(500), SendOptions::id("w-1"));
-    assert!(matches!(refused, Err(SendError::Rejected(_))));
+    assert_eq!(
+        refused.unwrap_err().to_string(),
+        "rejected with InsufficientFunds { balance: 100, requested: 500 }"
+    );
     // Decided again: it is accepted now that it fits.
     let accepted = host
         .send_with(withdraw(50), SendOptions::id("w-1"))

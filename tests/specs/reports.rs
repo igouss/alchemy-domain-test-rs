@@ -1,7 +1,6 @@
 //! How a failed spec reads: a story's report, step by step, with no
 //! events section; and how a spec writes itself back as its steps.
 
-use super::todos::AddTodo;
 use super::{at, balance, crud_bank, customer, deposit, of, open, withdraw};
 use alchemy_domain_test::dynamic::{Check, DynSpec, Val};
 use alchemy_domain_test::prelude::*;
@@ -9,6 +8,7 @@ use alchemy_domain_test::query::PageOptions;
 use alchemy_domain_test::story::{StepStatus, StoryFailure};
 use bank_domain::*;
 use std::time::Duration;
+use todo_service::AddTodo;
 
 fn failure(spec: &Spec<impl Sized>) -> StoryFailure {
     spec.outcome_on(&crud_bank()).expect_err("the spec fails")
@@ -156,7 +156,7 @@ impl Query for TaxId {
 }
 
 #[test]
-fn a_report_never_prints_a_redacted_value_but_compares_it() {
+fn a_spec_never_prints_a_redacted_answer_but_compares_it() {
     let app = DriverBuilder::new(|| ())
         .query::<TaxId>(|(), (), _| Exit::Success(Redacted::new("123-45-6789".to_string())))
         .build()
@@ -192,7 +192,7 @@ fn a_handler_that_dies() {
         .build()
         .expect("one handler");
     let failed = Spec::new()
-        .when(super::todos::add("t-1", "milk"))
+        .when(super::add("t-1", "milk"))
         .outcome_on(&app)
         .expect_err("it died");
     assert_eq!(

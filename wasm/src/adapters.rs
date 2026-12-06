@@ -5,9 +5,8 @@
 use crate::def::ModelDef;
 use crate::js::{self, get, invalid};
 use crate::task;
-use alchemy_domain_test::dynamic::{Fault, Name, OperationRef, Val};
+use alchemy_domain_test::dynamic::{Fault, Name, OperationAdapter, OperationRef, Val};
 use alchemy_domain_test::message::Exit;
-use alchemy_domain_test::telemetry::SpanContext;
 use js_sys::{Function, Object};
 use std::future::Future;
 use std::pin::Pin;
@@ -27,12 +26,19 @@ pub struct Adapting {
 }
 
 impl Adapting {
-    /// The call, for the runtime: the arguments, and the span of the task
-    /// making the call when the adapter observes its calls.
-    pub fn call(&self) -> impl Fn(Val, Option<SpanContext>) -> Called + 'static {
+    /// The adapter, for the runtime: given the arguments, and the span of
+    /// the task making the call when the adapter observes its calls.
+    pub fn adapter(&self) -> OperationAdapter {
         let call = self.call.clone();
         let operation = Name::from(self.operation.full_name());
-        move |args, span| Box::pin(task::adapt(call.clone(), operation.clone(), args, span))
+        let call = move |args, span| -> Called {
+            Box::pin(task::adapt(call.clone(), operation.clone(), args, span))
+        };
+        if self.observes_calls {
+            OperationAdapter::observing(call)
+        } else {
+            OperationAdapter::new(move |args| call(args, None))
+        }
     }
 }
 

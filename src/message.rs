@@ -273,35 +273,11 @@ pub(crate) fn typed<'v, T: 'static>(value: &'v Val, what: &str) -> Result<&'v T,
 /// operation that never fails.
 pub use std::convert::Infallible as Never;
 
-/// The last segment of a type's path, without its generics: how a report
-/// names a Rust type that declares no name of its own (an operation's type
-/// in a suggested `.succeed::<Score>(..)`, a provided service, a shared
-/// resource). For display only: what identifies the type is its `TypeId`
-/// (`OperationKey`, `ServiceKey`, `ContextType::id`), never this text,
-/// which reads `std::any::type_name` (a diagnostic whose exact form std
-/// does not promise).
+/// The last segment of a type's path, without its generics, for a report to name it by.
 pub(crate) fn short_type_name<T: ?Sized>() -> &'static str {
     let full = std::any::type_name::<T>();
     let head = full.split('<').next().unwrap_or(full);
     head.rsplit("::").next().unwrap_or(head)
-}
-
-pub(crate) fn clip(text: &str, max: usize) -> String {
-    if text.chars().count() > max {
-        let mut out: String = text.chars().take(max - 1).collect();
-        out.push('…');
-        out
-    } else {
-        text.to_string()
-    }
-}
-
-pub(crate) fn summarize_all(items: &[String], none: &str) -> String {
-    if items.is_empty() {
-        none.to_string()
-    } else {
-        clip(&items.join(", "), 80)
-    }
 }
 
 /// What a task, a call or a handler died with: a defect, said in words
@@ -384,6 +360,8 @@ impl fmt::Display for Defect {
     }
 }
 
+impl std::error::Error for Defect {}
+
 /// As its words are written in Rust: `"socket closed"`.
 impl fmt::Debug for Defect {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -400,6 +378,33 @@ pub enum Exit<T, E> {
     Success(T),
     Failure(E),
     Die(Defect),
+}
+
+impl<T, E> Exit<T, E> {
+    /// The same ending, with its output mapped (as `Result::map`).
+    pub fn map<U>(self, f: impl FnOnce(T) -> U) -> Exit<U, E> {
+        match self {
+            Exit::Success(value) => Exit::Success(f(value)),
+            Exit::Failure(error) => Exit::Failure(error),
+            Exit::Die(defect) => Exit::Die(defect),
+        }
+    }
+
+    /// The same ending, with its error mapped (as `Result::map_err`).
+    pub fn map_err<F>(self, f: impl FnOnce(E) -> F) -> Exit<T, F> {
+        match self {
+            Exit::Success(value) => Exit::Success(value),
+            Exit::Failure(error) => Exit::Failure(f(error)),
+            Exit::Die(defect) => Exit::Die(defect),
+        }
+    }
+}
+
+impl<T: Message, E: Message> Exit<T, E> {
+    /// The same ending, its output and error as the runtime holds them.
+    pub fn erased(self) -> Exit<Val, Val> {
+        self.map(Val::new).map_err(Val::new)
+    }
 }
 
 impl<T, E> From<Result<T, E>> for Exit<T, E> {

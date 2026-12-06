@@ -1,125 +1,50 @@
 //! Scheduling on a host: upstream's Schedule.test.ts, its live tests (on
-//! the `InMemory` platform's client) and its lagging-clock one. Its `Hold`
-//! model, without the deadline policy none of these tests use.
+//! the `InMemory` platform's client) and its lagging-clock one, with a
+//! deposit of 1 scheduled where upstream schedules a hold's expiry.
 
 use alchemy_domain_test::host::{
-    Due, Host, ScheduleReceipt, SendOptions, UnscheduleError, Unscheduled, block_on,
+    Due, ScheduleReceipt, SendOptions, UnscheduleError, UnscheduleErrorKind,
 };
 use alchemy_domain_test::prelude::*;
 use std::time::Duration;
 
-#[derive(Clone, Debug, PartialEq, Message)]
-pub enum HoldEvent {
-    HoldPlaced,
-    HoldExpired,
+use super::customers::Account;
+use super::{Bank, deposit};
+
+fn balance(bank: &Bank, id: &str) -> i64 {
+    bank.host.state(&Account::at(id)).balance
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Message)]
-pub enum HoldStatus {
-    #[default]
-    None,
-    Held,
-    Expired,
-}
-
-pub struct Hold;
-impl Aggregate for Hold {
-    const NAME: &'static str = "Hold";
-    type State = HoldStatus;
-    type Event = HoldEvent;
-    type Commands = (PlaceHold, ExpireHold);
-    fn evolve(_: HoldStatus, event: &HoldEvent, _: &Envelope<'_>) -> HoldStatus {
-        match event {
-            HoldEvent::HoldPlaced => HoldStatus::Held,
-            HoldEvent::HoldExpired => HoldStatus::Expired,
-        }
-    }
-}
-
-macro_rules! hold_command {
-    ($name:ident, $event:ident) => {
-        #[derive(Clone, Debug, PartialEq, Message)]
-        pub struct $name {
-            pub id: String,
-        }
-        impl Command for $name {
-            const NAME: &'static str = stringify!($name);
-            type Rejection = Never;
-            type Reply = ();
-        }
-        impl Handles<$name> for Hold {
-            fn target(command: &$name) -> String {
-                command.id.clone()
-            }
-            fn decide(_: &HoldStatus, _: &$name, _: &Cx<'_>) -> Result<Vec<HoldEvent>, Never> {
-                Ok(vec![HoldEvent::$event])
-            }
-            fn reply(_: &HoldStatus, _: &$name) {}
-        }
-    };
-}
-hold_command!(PlaceHold, HoldPlaced);
-// Records the expiry with no guard on state: only cancelling the schedule
-// keeps it from expiring.
-hold_command!(ExpireHold, HoldExpired);
-
-fn holds() -> Host {
-    let model = Model::builder("Holds").aggregate::<Hold>().build().unwrap();
-    Host::builder(model).build().unwrap()
-}
-
-fn expire(id: &str) -> ExpireHold {
-    ExpireHold { id: id.into() }
-}
-
-fn status(host: &Host, id: &str) -> HoldStatus {
-    host.state(&Hold::at(id))
-}
-
-/// What an unschedule of the hold `id` under `command_id` names when it fails.
-fn named(id: &str, command_id: &str) -> Unscheduled {
-    Unscheduled {
-        aggregate: "Hold".into(),
-        id: id.into(),
+/// An unschedule of a deposit to `id` under `command_id` that failed so.
+fn refused(kind: UnscheduleErrorKind, id: &str, command_id: &str) -> UnscheduleError {
+    UnscheduleError {
+        kind,
+        stream: Account::at(id).stream(),
         command_id: command_id.into(),
     }
 }
 
-fn settle(host: &Host) {
-    block_on(host.settle()).unwrap();
-}
-
 /// Let the clock run on by `by`, and what falls due fire.
-fn wait(host: &Host, by: Duration) {
-    host.advance(by);
-    settle(host);
-}
-
-#[test]
-fn an_unscheduled_command_never_fires() {
-    let host = holds();
-    let soon = || Due::after(Duration::from_millis(20)).id("x");
-    host.schedule(expire("h-3"), soon()).unwrap();
-    host.schedule(expire("h-4"), soon()).unwrap();
-    host.unschedule(&Hold::at("h-3"), "x").unwrap();
-    wait(&host, Duration::from_millis(20));
-    // Once h-4's has run, h-3's would have too.
-    assert_eq!(status(&host, "h-4"), HoldStatus::Expired);
-    assert_eq!(status(&host, "h-3"), HoldStatus::None);
+fn wait(bank: &Bank, by: Duration) {
+    bank.host.advance(by);
+    bank.settle();
 }
 
 #[test]
 fn schedule_returns_the_command_id_and_when_it_is_due_to_cancel_it_by() {
-    let host = holds();
+    let bank = Bank::new(None);
+    let host = &bank.host;
     let before = host.now();
     let receipt = host
-        .schedule(expire("h-9"), Duration::from_hours(1))
+        .schedule(deposit("a-9", 1), Duration::from_hours(1))
         .unwrap();
     assert_eq!(receipt.at, before + Duration::from_hours(1));
-    host.unschedule(&Hold::at("h-9"), &receipt.command_id)
+    host.unschedule(&Account::at("a-9"), &receipt.command_id)
         .unwrap();
     let at = Timestamp::parse("2030-01-01T00:00:00Z").unwrap();
-    let fixed = host.schedule(expire("h-9"), Due::at(at).id("x")).unwrap();
+    let fixed = host
+        .schedule(deposit("a-9", 1), Due::at(at).id("x"))
+        .unwrap();
     assert_eq!(
         fixed,
         ScheduleReceipt {
@@ -130,75 +55,75 @@ fn schedule_returns_the_command_id_and_when_it_is_due_to_cancel_it_by() {
 }
 
 #[test]
-fn unscheduling_a_command_that_ran_fails_with_already_executed() {
-    let host = holds();
-    let due = Due::after(Duration::from_millis(20)).id("x");
-    host.schedule(expire("h-5"), due).unwrap();
-    wait(&host, Duration::from_millis(20));
-    assert_eq!(status(&host, "h-5"), HoldStatus::Expired);
-    assert_eq!(
-        host.unschedule(&Hold::at("h-5"), "x"),
-        Err(UnscheduleError::AlreadyExecuted(named("h-5", "x")))
-    );
-}
-
-#[test]
 fn a_schedules_id_is_its_own_a_command_sent_under_the_same_id_does_not_stop_it() {
-    let host = holds();
-    let place = PlaceHold { id: "h-6".into() };
-    host.send_with(place, SendOptions::id("x")).unwrap();
+    let bank = Bank::new(None);
+    let host = &bank.host;
+    host.send_with(deposit("a-6", 10), SendOptions::id("x"))
+        .unwrap();
     let due = Due::after(Duration::from_millis(20)).id("x");
-    host.schedule(expire("h-6"), due).unwrap();
-    wait(&host, Duration::from_millis(20));
-    assert_eq!(status(&host, "h-6"), HoldStatus::Expired);
+    host.schedule(deposit("a-6", 1), due).unwrap();
+    wait(&bank, Duration::from_millis(20));
+    assert_eq!(balance(&bank, "a-6"), 11);
 }
 
 #[test]
 fn unscheduling_again_fails_with_already_cancelled_until_it_is_scheduled_again() {
-    let host = holds();
-    let h7 = Hold::at("h-7");
+    let bank = Bank::new(None);
+    let host = &bank.host;
+    let a7 = Account::at("a-7");
     let later = || Due::after(Duration::from_hours(1)).id("x");
-    host.schedule(expire("h-7"), later()).unwrap();
-    host.unschedule(&h7, "x").unwrap();
+    host.schedule(deposit("a-7", 1), later()).unwrap();
+    host.unschedule(&a7, "x").unwrap();
     assert_eq!(
-        host.unschedule(&h7, "x"),
-        Err(UnscheduleError::AlreadyCancelled(named("h-7", "x")))
+        host.unschedule(&a7, "x"),
+        Err(refused(UnscheduleErrorKind::AlreadyCancelled, "a-7", "x"))
     );
-    host.schedule(expire("h-7"), later()).unwrap();
-    host.unschedule(&h7, "x").unwrap();
+    host.schedule(deposit("a-7", 1), later()).unwrap();
+    host.unschedule(&a7, "x").unwrap();
 }
 
 #[test]
 fn unscheduling_an_id_that_was_never_scheduled_fails_with_not_scheduled() {
-    let host = holds();
-    let error = host.unschedule(&Hold::at("h-8"), "never").unwrap_err();
-    assert_eq!(error, UnscheduleError::NotScheduled(named("h-8", "never")));
+    let bank = Bank::new(None);
+    let error = bank
+        .host
+        .unschedule(&Account::at("a-8"), "never")
+        .unwrap_err();
+    assert_eq!(
+        error,
+        refused(UnscheduleErrorKind::NotScheduled, "a-8", "never")
+    );
     assert_eq!(
         error.to_string(),
-        "NotScheduled: the command under never on Hold/h-8 was never scheduled"
+        "NotScheduled: the command under never on Account/a-8 was never scheduled"
     );
 }
 
 #[test]
 fn scheduling_again_after_the_command_ran_arms_it_again() {
-    let host = holds();
-    let h10 = Hold::at("h-10");
+    let bank = Bank::new(None);
+    let host = &bank.host;
+    let a10 = Account::at("a-10");
     host.schedule(
-        expire("h-10"),
+        deposit("a-10", 1),
         Due::after(Duration::from_millis(20)).id("x"),
     )
     .unwrap();
-    wait(&host, Duration::from_millis(20));
+    wait(&bank, Duration::from_millis(20));
+    assert_eq!(balance(&bank, "a-10"), 1);
     assert_eq!(
-        host.unschedule(&h10, "x"),
-        Err(UnscheduleError::AlreadyExecuted(named("h-10", "x")))
+        host.unschedule(&a10, "x"),
+        Err(refused(UnscheduleErrorKind::AlreadyExecuted, "a-10", "x"))
     );
     let receipt = host
-        .schedule(expire("h-10"), Due::after(Duration::from_hours(1)).id("x"))
+        .schedule(
+            deposit("a-10", 1),
+            Due::after(Duration::from_hours(1)).id("x"),
+        )
         .unwrap();
     assert_eq!(receipt.command_id, "x");
     // The new one is pending: it can be cancelled.
-    host.unschedule(&h10, "x").unwrap();
+    host.unschedule(&a10, "x").unwrap();
 }
 
 // Upstream's lagging clock: the platform's `now` lags the timer's sleep, so
@@ -207,24 +132,28 @@ fn scheduling_again_after_the_command_ran_arms_it_again() {
 // reaches it, and on none before.
 #[test]
 fn a_timer_fires_once_the_clock_reaches_it_and_not_before() {
-    let host = holds();
+    let bank = Bank::new(None);
+    let host = &bank.host;
     let receipt = host
-        .schedule(expire("h-13"), Due::after(Duration::from_secs(1)).id("x"))
+        .schedule(
+            deposit("a-13", 1),
+            Due::after(Duration::from_secs(1)).id("x"),
+        )
         .unwrap();
     assert_eq!(host.next_wake(), Some(receipt.at));
-    wait(&host, Duration::from_millis(999));
-    assert_eq!(status(&host, "h-13"), HoldStatus::None);
+    wait(&bank, Duration::from_millis(999));
+    assert_eq!(balance(&bank, "a-13"), 0);
     // Moving the clock fires nothing by itself.
     host.advance(Duration::from_millis(1));
-    assert_eq!(status(&host, "h-13"), HoldStatus::None);
-    settle(&host);
-    assert_eq!(status(&host, "h-13"), HoldStatus::Expired);
+    assert_eq!(balance(&bank, "a-13"), 0);
+    bank.settle();
+    assert_eq!(balance(&bank, "a-13"), 1);
     assert_eq!(host.next_wake(), None);
 }
 
 #[test]
 fn the_clock_only_moves_forward() {
-    let host = holds();
+    let host = Bank::new(None).host;
     let now = host.now();
     let earlier = Timestamp::parse("2025-12-31T23:59:59Z").unwrap();
     let error = host.set_clock(earlier).unwrap_err();

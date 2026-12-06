@@ -148,48 +148,53 @@ impl ModelDef {
                     })
             })
         });
-        let rewrites = self.rewrites.iter().filter_map(|rewrite| {
-            self.aggregate_of(
-                &rewrite.aggregate,
-                &Key::of_spec(&rewrite.aggregate, rewrite.aggregate_ty),
+        let rewrites = (self.rewrites.iter()).map(|spec| {
+            (
+                &spec.listing,
+                OnAggregate::Rewrite(spec.listing.name.clone()),
             )
-            .err()
-            .map(|why| DefinitionProblem::Unhosted {
-                by: OnAggregate::Rewrite(rewrite.name.clone()),
-                why,
-            })
         });
-        let compactions = self.compactions.iter().filter_map(|compaction| {
-            self.aggregate_of(
-                &compaction.aggregate,
-                &Key::of_spec(&compaction.aggregate, compaction.aggregate_ty),
+        let compactions = (self.compactions.iter()).map(|spec| {
+            (
+                &spec.listing,
+                OnAggregate::Compaction(spec.listing.name.clone()),
             )
-            .err()
-            .map(|why| DefinitionProblem::Unhosted {
-                by: OnAggregate::Compaction(compaction.name.clone()),
-                why,
-            })
+        });
+        let listed = rewrites.chain(compactions).filter_map(|(listing, by)| {
+            let why = (self.aggregate_of(&listing.aggregate, &listing.aggregate_key())).err()?;
+            Some(DefinitionProblem::Unhosted { by, why })
         });
         let relations = self.rules.iter().flat_map(|rule| {
             rule.over.iter().filter_map(|(aggregate, ty)| {
                 self.aggregate_of(aggregate, &Key::of_spec(aggregate, *ty))
                     .err()
                     .map(|why| DefinitionProblem::Unhosted {
-                        by: OnAggregate::Relation(rule.name.clone()),
+                        by: OnAggregate::Relation(rule.id.rule().clone()),
                         why,
                     })
             })
         });
-        (decisions
-            .chain(rewrites)
-            .chain(compactions)
-            .chain(relations))
-        .collect()
+        decisions.chain(listed).chain(relations).collect()
+    }
+
+    /// Each of `consumer`'s sources (by origin and type) that is not one of
+    /// the model's, as the problem it is.
+    pub(super) fn missing_sources<'a>(
+        &'a self,
+        consumer: &'a Consumer,
+        sources: impl Iterator<Item = (&'a Origin, Option<TypeId>)> + 'a,
+    ) -> impl Iterator<Item = DefinitionProblem> + 'a {
+        sources.filter_map(|(origin, ty)| {
+            Some(DefinitionProblem::MissingSource {
+                consumer: consumer.clone(),
+                missing: self.missing(origin, ty)?,
+            })
+        })
     }
 
     /// Why a source is not one of the model's, if it is not: none of that
     /// name, or one of another type than the type it was lowered from.
-    pub(super) fn missing(&self, origin: &Origin, ty: Option<TypeId>) -> Option<MissingSource> {
+    fn missing(&self, origin: &Origin, ty: Option<TypeId>) -> Option<MissingSource> {
         match origin {
             Origin::Aggregate(name) => match self.aggregate(name) {
                 None => Some(MissingSource::NoAggregate(name.clone())),

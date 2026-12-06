@@ -318,8 +318,7 @@ fn a_view_lists_each_source_once_and_is_registered_once() {
         .view::<AccountSummary>()
         .view::<AccountSummary>()
         .build()
-        .err()
-        .expect("not well defined");
+        .expect_err("not well defined");
     assert_eq!(
         error.problems,
         [

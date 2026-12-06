@@ -53,6 +53,8 @@ const Ledger = defineModel({
 
 const increment = (id, by) => ({ _tag: "Increment", id, by });
 
+const invalid = (message) => (error) => error.code === "INVALID" && error.message === message;
+
 export const run = async () => {
   await check("a host: a send's receipt, a resend under its id answers it, another command under it is CommandIdReused", async () => {
     const host = createHost(Counters, { adapters: approving(false) });
@@ -75,7 +77,7 @@ export const run = async () => {
     assert.equal(host.version("Counter", "c-1"), 1);
     assert.deepEqual(host.state("Counter", "c-1"), { total: 3, capped: false });
     host.close();
-    assert.throws(() => host.state("Counter", "c-1"), (error) => error.code === "INVALID" && error.message === "the host is closed");
+    assert.throws(() => host.state("Counter", "c-1"), invalid("the host is closed"));
   });
 
   await check("a host's policy reacts as it settles, through its adapter, and not before", async () => {
@@ -227,9 +229,31 @@ export const run = async () => {
     untraced.send(increment("c-1", 1));
     assert.deepEqual([quiet.named("Domain.decide Counter.Increment").length, quiet.named("Domain.view Totals").length], [1, 0]);
     untraced.close();
-    assert.throws(
-      () => createHost(Counters, { telemetry: { views: "no" } }),
-      (error) => error.code === "INVALID" && error.message === "options.telemetry.views: true or false",
-    );
+    assert.throws(() => createHost(Counters, { telemetry: { views: "no" } }), invalid("options.telemetry.views: true or false"));
+  });
+
+  await check("a host takes a JS number as an integer only where it is one exactly: up to the largest safe integer, and no fraction of a count, NaN, Infinity or negative duration", async () => {
+    const host = createHost(Ledger, { adapters: approving(false) });
+    host.send(increment("c-1", 4));
+    const { value: receipt } = host.rewrite("Counter", "c-1", "Halve", { _tag: "Halve" }, { rewriteId: "halve-1" });
+    assert.throws(() => host.rewritten({ ...receipt, changed: 1.5 }), invalid("the receipt's changed must be a whole number, not 1.5"));
+    assert.throws(() => host.rewritten({ ...receipt, changed: 2 ** 53 }), invalid("the receipt's changed is out of range: 9007199254740992"));
+    assert.throws(() => host.advance(-1), invalid("advance's duration must not be negative, not -1"));
+    assert.throws(() => host.advance(NaN), invalid("advance's duration must be a finite number, not NaN"));
+    assert.throws(() => host.advance(Infinity), invalid("advance's duration must be a finite number, not Infinity"));
+    assert.throws(() => host.setClock(2 ** 53), invalid("setClock's time is out of range: 9007199254740992"));
+    assert.deepEqual(host.setClock(Number.MAX_SAFE_INTEGER), { ok: true });
+    assert.equal(host.now(), Number.MAX_SAFE_INTEGER);
+    host.close();
+  });
+
+  await check("a host's clock moved past the largest safe integer is INVALID to read, not a rounded number", async () => {
+    const host = createHost(Counters, {});
+    host.setClock(Number.MAX_SAFE_INTEGER);
+    host.advance(1);
+    const past = "9007199254740992 is out of range: a JS number holds every integer only up to ±9007199254740991";
+    assert.throws(() => host.now(), invalid(past));
+    assert.throws(() => host.setClock(0), invalid(past));
+    host.close();
   });
 };

@@ -1,7 +1,7 @@
 //! The steps about commands: `given` history, `when`, `then`, `rejected` and `replied`.
 
 use crate::dynamic::{StreamRef, Val};
-use crate::runtime::{Inner, Undecided, targets};
+use crate::runtime::{Inner, targets};
 use crate::story::{
     ExpectedEvents, Outcome, Sending, Sent, StepFailed, StreamId, Term, shown_events, summarize_all,
 };
@@ -18,12 +18,10 @@ impl StoryRun<'_, '_> {
         fail: impl Fail,
     ) -> Result<(), StepFailed> {
         self.touch(stream.stream.clone());
-        let aggregate = self
-            .config
-            .model
-            .0
-            .aggregate_of(stream.aggregate(), &stream.key)
-            .map_err(|why| fail(why.to_string()))?;
+        let aggregate = self.known(
+            |model| model.aggregate_of(stream.aggregate(), &stream.key),
+            fail,
+        )?;
         let length = commit(&mut self.rt.borrow_mut(), aggregate).map_err(fail)?;
         self.cursors.insert(stream.stream.clone(), length);
         self.settle().await
@@ -35,13 +33,8 @@ impl StoryRun<'_, '_> {
         command_id: Option<&str>,
         fail: impl Fail,
     ) -> Result<(), StepFailed> {
-        let targets = targets(
-            &self.config.model.0,
-            &command.key,
-            &command.name,
-            &command.command,
-        )
-        .map_err(|why| fail(why.to_string()))?;
+        let targets = targets(self.model(), &command.key, &command.name, &command.command)
+            .map_err(|why| fail(why.to_string()))?;
         for stream in &targets {
             self.touch(stream.clone());
         }
@@ -63,10 +56,10 @@ impl StoryRun<'_, '_> {
         // Upstream's client fails a send under a reused id with
         // `CommandIdReused`, and the story takes it as the command's rejection.
         let outcome = match command.send(self.rt, &command_id, &services) {
-            Ok(outcome) => outcome,
-            Err(Undecided::Reused(reused)) => Outcome::Rejected(
+            Ok(Ok(outcome)) => outcome,
+            Ok(Err(reused)) => Outcome::Rejected(
                 (self.dialect().reused(&reused))
-                    .map_err(|fault| fail(format!("a host callback failed: {fault}")))?,
+                    .map_err(|fault| fail(fault.halting().to_string()))?,
             ),
             Err(why) => return Err(fail(why.to_string())),
         };
@@ -83,11 +76,10 @@ impl StoryRun<'_, '_> {
         let dialect = self.dialect();
         let name = stream.stream.clone();
         self.touch(name.clone());
-        self.config
-            .model
-            .0
-            .aggregate_of(stream.aggregate(), &stream.key)
-            .map_err(|why| fail(why.to_string()))?;
+        self.known(
+            |model| model.aggregate_of(stream.aggregate(), &stream.key),
+            fail,
+        )?;
         let rt = self.rt;
         let inner = rt.borrow();
         let data = inner.stream(&name);

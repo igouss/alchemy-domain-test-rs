@@ -163,20 +163,37 @@ pub struct Stopped {
     pub story: Vec<String>,
 }
 
-/// A rule is broken, or part of the check was not done.
+/// A rule (or a driver's property) is broken, or part of the check was not
+/// done: what is wrong, then the report.
 #[derive(Clone, Debug)]
-pub struct NotVerified {
+pub struct NotVerified<R = Report> {
     pub message: String,
     /// Boxed: a report is large, and most verifications pass.
-    pub report: Box<Report>,
+    pub report: Box<R>,
 }
 
-impl fmt::Display for NotVerified {
+impl<R> fmt::Display for NotVerified<R> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.message)
     }
 }
-impl std::error::Error for NotVerified {}
+impl<R: fmt::Debug> std::error::Error for NotVerified<R> {}
+
+impl<R: fmt::Display> NotVerified<R> {
+    /// The report, when nothing is wrong; or what is, one line each,
+    /// followed by the report.
+    pub(super) fn unless(mut message: Vec<String>, report: R) -> Result<R, NotVerified<R>> {
+        if message.is_empty() {
+            return Ok(report);
+        }
+        message.push(String::new());
+        message.push(report.to_string());
+        Err(NotVerified {
+            message: message.join("\n"),
+            report: Box::new(report),
+        })
+    }
+}
 
 /// The report, or how the model is not verified: each rule a sequence
 /// breaks, what every model keeps that one broke, the rules no sequence
@@ -252,14 +269,5 @@ pub(super) fn conclude(concluded: Concluded<'_>) -> Result<Report, NotVerified> 
         relocked,
         unread,
     };
-    if message.is_empty() {
-        Ok(report)
-    } else {
-        message.push(String::new());
-        message.push(report.to_string());
-        Err(NotVerified {
-            message: message.join("\n"),
-            report: Box::new(report),
-        })
-    }
+    NotVerified::unless(message, report)
 }

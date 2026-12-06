@@ -2,7 +2,7 @@
 //! decisions" test, on its `Transfers` model (decision-model.ts's accounts
 //! and transfer, and a rewrite that hides who a transfer came from).
 
-use alchemy_domain_test::host::{Host, SendError, SendOptions};
+use alchemy_domain_test::host::{Host, SendOptions};
 use alchemy_domain_test::prelude::*;
 
 #[derive(Clone, Debug, PartialEq, Message)]
@@ -183,10 +183,10 @@ fn a_decision_sent_again_after_a_rewrite_answers_with_its_events_as_they_are_now
 fn a_decision_is_not_kept_when_rejected_and_answers_its_first_receipt_under_its_id() {
     let host = transfers();
     let refused = host.send_with(transfer(30), SendOptions::id("t-1"));
-    assert!(matches!(
-        refused,
-        Err(SendError::Rejected(InsufficientFunds { balance: 0 }))
-    ));
+    assert_eq!(
+        refused.unwrap_err().to_string(),
+        "rejected with InsufficientFunds { balance: 0 }"
+    );
     host.send(Deposit {
         account: "a".into(),
         amount: 100,

@@ -8,20 +8,20 @@
 
 mod command;
 pub(crate) mod list;
-pub(crate) mod lower;
 
 pub use command::{Command, CommandIdReused, Commit, Handles, Receipt, Refused};
 pub(crate) use command::{command_specs, receipt};
 pub use list::{CommandList, EachCommand};
 
-use crate::dynamic::{ServiceKey, StreamRef};
-use crate::message::Message;
+use crate::dynamic::{AggregateSpec, Fault, Key, Name, ServiceKey, StreamRef, Val};
+use crate::message::{Message, typed};
 use crate::model::Services;
+use crate::runtime::Inner;
 use crate::symbolic::{Int, Str};
 use crate::telemetry::{self, ActiveSpan, AttributeValue, SpanContext};
 use crate::time::Timestamp;
 use crate::view::Source;
-use std::any::Any;
+use std::any::{Any, TypeId};
 use std::fmt;
 use std::marker::PhantomData;
 
@@ -67,7 +67,7 @@ pub trait Aggregate: Sized + 'static {
 
 /// What a committed event carries besides itself: upstream's `Envelope`
 /// (Aggregate.ts).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Envelope<'a> {
     /// The instance that committed it.
     pub id: &'a str,
@@ -116,7 +116,48 @@ impl<'a> Envelope<'a> {
     }
 }
 
+/// An [`Envelope`] that owns what it says: for what outlives the event's
+/// delivery, as a policy's trigger does.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EnvelopeBuf {
+    id: String,
+    stream: String,
+    seq: u64,
+    at: Timestamp,
+    command_id: String,
+    correlation_id: String,
+}
+
+impl EnvelopeBuf {
+    /// The envelope it holds.
+    #[must_use]
+    pub fn envelope(&self) -> Envelope<'_> {
+        Envelope::new(
+            &self.id,
+            &self.stream,
+            self.seq,
+            self.at,
+            &self.command_id,
+            &self.correlation_id,
+        )
+    }
+}
+
+impl From<&Envelope<'_>> for EnvelopeBuf {
+    fn from(envelope: &Envelope<'_>) -> EnvelopeBuf {
+        EnvelopeBuf {
+            id: envelope.id.to_string(),
+            stream: envelope.stream.to_string(),
+            seq: envelope.seq,
+            at: envelope.at,
+            command_id: envelope.command_id.to_string(),
+            correlation_id: envelope.correlation_id.to_string(),
+        }
+    }
+}
+
 /// A rule every state of an aggregate keeps.
+#[derive(Debug)]
 pub struct Invariant<S> {
     pub name: &'static str,
     pub holds: fn(&S) -> bool,
@@ -129,6 +170,7 @@ impl<S> Invariant<S> {
 }
 
 /// A rule every command keeps, from the state before it to the state after.
+#[derive(Debug)]
 pub struct Transition<S> {
     pub name: &'static str,
     pub holds: fn(&S, &S) -> bool,
@@ -193,6 +235,16 @@ pub struct Cx<'a> {
     services: &'a Services,
     /// The decide span, when the run records one.
     span: Option<&'a ActiveSpan>,
+}
+
+impl fmt::Debug for Cx<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Cx")
+            .field("now", &self.now)
+            .field("command_id", &self.command_id)
+            .field("version", &self.version)
+            .finish_non_exhaustive()
+    }
 }
 
 impl<'a> Cx<'a> {
@@ -289,4 +341,59 @@ impl<'a> Cx<'a> {
     pub fn services(&self) -> impl Iterator<Item = (&'a ServiceKey, &'a dyn Any)> {
         self.services.services()
     }
+}
+
+/// An aggregate, lowered: its initial state, its fold, its rules and the
+/// commands it decides.
+pub(crate) fn aggregate_spec<A: Aggregate>() -> AggregateSpec {
+    let mut spec = AggregateSpec::new(
+        Name::of_static(A::NAME),
+        Val::new(A::State::default()),
+        |state: &mut Val, event: &Val, envelope: &Envelope<'_>| {
+            let event = typed::<A::Event>(event, "an event")?;
+            let state = state.make_mut::<A::State>().ok_or_else(|| {
+                Fault::new(format!("an instance of {} holds another state", A::NAME))
+            })?;
+            *state = A::evolve(std::mem::take(state), event, envelope);
+            Ok(())
+        },
+    );
+    for rule in A::invariants() {
+        let holds = rule.holds;
+        spec = spec.invariant(Name::of_static(rule.name), move |state: &Val| {
+            Ok(holds(typed::<A::State>(state, "a state")?))
+        });
+    }
+    for rule in A::transitions() {
+        let holds = rule.holds;
+        spec = spec.transition(
+            Name::of_static(rule.name),
+            move |before: &Val, after: &Val| {
+                Ok(holds(
+                    typed::<A::State>(before, "a state")?,
+                    typed::<A::State>(after, "a state")?,
+                ))
+            },
+        );
+    }
+    AggregateSpec {
+        ty: Some(TypeId::of::<A>()),
+        commands: command_specs::<A>(),
+        ..spec
+    }
+}
+
+/// One instance's state, as `A`'s: the initial state when it recorded
+/// nothing, or when the model's aggregate of `A`'s name is not `A`.
+pub(crate) fn state_of<A: Aggregate>(inner: &Inner, instance: &Ref<A>) -> A::State {
+    inner
+        .model
+        .aggregate_of(A::NAME, &Key::of::<A>())
+        .ok()
+        .and_then(|aggregate| {
+            inner
+                .instance(aggregate, instance.id())
+                .and_then(|found| found.state.downcast_ref::<A::State>().cloned())
+        })
+        .unwrap_or_default()
 }

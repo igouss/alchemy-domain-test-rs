@@ -30,7 +30,8 @@ pub(super) async fn pause(rt: &Shared, note: Note) {
             let mut inner = rt.borrow_mut();
             // Only the task being polled waits.
             inner.running();
-            inner.note = Some(match inner.note.take() {
+            let said = &mut inner.polling.note;
+            *said = Some(match said.take() {
                 Some(said) => said.merge(note),
                 None => note,
             });
@@ -80,6 +81,14 @@ pub struct Effects {
     pub(super) run: Option<Rc<RunKey>>,
     /// The span and the flow it acts in.
     pub(super) within: Within,
+}
+
+impl std::fmt::Debug for Effects {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Effects")
+            .field("id_base", &self.id_base)
+            .finish_non_exhaustive()
+    }
 }
 
 /// The span a policy's reaction or a saga run acts in (when a tracer
@@ -216,7 +225,10 @@ impl Effects {
             pause(&self.rt, Note::Yielded(format!("shred {subject}"))).await;
         }
         let mut inner = self.rt.borrow_mut();
-        inner.access.write(Resource::Subject(subject.to_string()));
+        inner
+            .polling
+            .access
+            .write(Resource::Subject(subject.to_string()));
         inner.vault.shred(subject);
     }
 
@@ -226,6 +238,7 @@ impl Effects {
     pub fn open<T: Clone>(&self, sealed: &Sealed<T>) -> Option<T> {
         let mut inner = self.rt.borrow_mut();
         inner
+            .polling
             .access
             .read(Resource::Subject(sealed.subject().to_string()));
         inner.vault.open(sealed)
@@ -305,7 +318,7 @@ impl Effects {
     /// stream, a view key, a stream key): what a read of a state, a view or a
     /// stream key goes through.
     pub(crate) fn reading(&self, resource: Resource) -> std::cell::Ref<'_, Inner> {
-        self.rt.borrow_mut().access.read(resource);
+        self.rt.borrow_mut().polling.access.read(resource);
         self.rt.borrow()
     }
 }

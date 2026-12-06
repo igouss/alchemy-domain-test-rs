@@ -25,18 +25,15 @@ pub struct Folding<'a> {
 }
 
 /// What a view's handlers get beside the state and the event, upstream's fold context.
-fn context(def: &ModelDef, folding: &Folding<'_>) -> JsValue {
-    js::object(&[
-        ("key", folding.key.into()),
-        (
-            "route",
-            folding.route.map_or(JsValue::UNDEFINED, JsValue::from),
-        ),
-        ("source", source_of(def, folding.source, folding.id)),
-        ("state", folding.state.map_or(JsValue::NULL, JsVal::to_js)),
-        ("envelope", folding.envelope.clone()),
-        ("at", js::int(folding.at)),
-    ])
+fn context(def: &ModelDef, folding: &Folding<'_>) -> Result<JsValue, Fault> {
+    Ok(js::fold_context(
+        folding.key,
+        &folding.route.map_or(JsValue::UNDEFINED, JsValue::from),
+        &source_of(def, folding.source, folding.id),
+        &folding.state.map_or(JsValue::NULL, JsVal::to_js),
+        &folding.envelope,
+        &js::int(folding.at).map_err(js::fault)?,
+    ))
 }
 
 /// The keys a view's `keyOf` sends an event to; `state` is a view source's state after it.
@@ -65,17 +62,19 @@ pub fn view_fold(
     else {
         return Ok(state.clone());
     };
-    let what = format!(
-        "{}.evolve({})",
-        def_view.name,
-        tag.unwrap_or("an untagged event")
-    );
-    let args: Array = [state.to_js(), folding.event.to_js(), context(def, folding)]
+    let what = || {
+        format!(
+            "{}.evolve({})",
+            def_view.name,
+            tag.unwrap_or("an untagged event")
+        )
+    };
+    let args: Array = [state.to_js(), folding.event.to_js(), context(def, folding)?]
         .iter()
         .collect();
     match Reflect::apply(&evolve, &JsValue::UNDEFINED, &args) {
-        Err(error) => Err(threw(&format!("{what} threw"), &error)),
-        Ok(next) => snapshot(&next, &what),
+        Err(error) => Err(threw(&format!("{} threw", what()), &error)),
+        Ok(next) => snapshot(&next, what),
     }
 }
 
@@ -116,11 +115,13 @@ pub fn view_emit(
             Vec::new()
         });
     };
-    let what = format!(
-        "{}.emit({})",
-        def_view.name,
-        tag.unwrap_or("an untagged event")
-    );
+    let what = || {
+        format!(
+            "{}.emit({})",
+            def_view.name,
+            tag.unwrap_or("an untagged event")
+        )
+    };
     let stateful = |state: &JsVal| {
         if def_view.initial.is_some() {
             state.to_js()
@@ -128,12 +129,12 @@ pub fn view_emit(
             JsValue::NULL
         }
     };
-    let cx = context(def, folding);
+    let cx = context(def, folding)?;
     let _ = Reflect::set(&cx, &"before".into(), &stateful(before));
     let _ = Reflect::set(&cx, &"after".into(), &stateful(after));
     let args: Array = [folding.event.to_js(), cx].iter().collect();
     let answer = Reflect::apply(&emit, &JsValue::UNDEFINED, &args)
-        .map_err(|error| threw(&format!("{what} threw"), &error))?;
+        .map_err(|error| threw(&format!("{} threw", what()), &error))?;
     let answers: Vec<JsValue> = if Array::is_array(&answer) {
         Array::from(&answer).iter().collect()
     } else {
@@ -142,6 +143,6 @@ pub fn view_emit(
     answers
         .iter()
         .filter(|out| !(out.is_undefined() || out.is_null()))
-        .map(|out| snapshot(out, &what))
+        .map(|out| snapshot(out, what))
         .collect()
 }

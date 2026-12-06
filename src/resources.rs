@@ -22,6 +22,12 @@ pub struct Resources {
     releases: RefCell<Vec<Release>>,
 }
 
+impl std::fmt::Debug for Resources {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Resources").finish_non_exhaustive()
+    }
+}
+
 impl Resources {
     /// The run's `T`, made with `Default` when the run first asks for it.
     pub fn shared<T: Default + 'static>(&mut self) -> Rc<T> {

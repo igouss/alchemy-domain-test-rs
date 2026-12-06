@@ -7,16 +7,17 @@
 //! Ported from upstream's Projection.ts and Stream.ts, run as InMemory.ts
 //! runs them in a story: a projection is a read, which orders nothing.
 
-pub(crate) mod lower;
-
 use crate::aggregate::{Envelope, Ref};
-use crate::dynamic::{EntryVal, Name, StreamSpec, Val};
-use crate::message::Defect;
-use crate::message::Message;
-use crate::model::ProjectionSources;
+use crate::definition::DefinitionProblem;
+use crate::dynamic::{
+    DeliveryVal, EntryVal, Fault, InputVal, Name, ProjectionHandler, ProjectionSourceSpec,
+    ProjectionSpec, Rewriter, RewrittenVal, StreamSpec, Val,
+};
+use crate::message::{Defect, Message, typed};
+use crate::resources::Resources;
 use crate::runtime::DeliveryId;
 use crate::time::Timestamp;
-use crate::view::{Source, To};
+use crate::view::{Source, To, parts};
 use std::any::TypeId;
 use std::collections::BTreeMap;
 use std::fmt;
@@ -32,7 +33,7 @@ use std::rc::Rc;
 /// be idempotent (an upsert keyed by the envelope's stream and `seq` is). A
 /// story hands each input over exactly once. Each run of the model (each order
 /// a story explores) builds its own projection with the model's factory, so a
-/// store taken from the run's [`Resources`](crate::model::Resources) is that run's.
+/// store taken from the run's [`Resources`] is that run's.
 ///
 /// History (a story's `given`) reaches projections, as it reaches views.
 pub trait Projection: Sized + 'static {
@@ -90,6 +91,7 @@ pub trait Rewrites<S: Source>: Projects<S> {
 
 /// One input a projection was given earlier, whose history has since been
 /// rewritten: what it was, and what it is now (upstream's `Projection.Rewritten`).
+#[derive(Debug)]
 pub struct Rewritten<'a, S: Source> {
     /// The key the input was routed to.
     pub key: &'a str,
@@ -115,6 +117,7 @@ pub struct Rewritten<'a, S: Source> {
 
 /// One input a projection handles: an event, the key it was routed to, and
 /// where it came from (upstream's `Projection.Input`).
+#[derive(Debug)]
 pub struct Input<'a, S: Source> {
     /// The key the input was routed to.
     pub key: &'a str,
@@ -220,6 +223,12 @@ pub struct StreamWrites {
     pub(crate) pending: Vec<Write>,
 }
 
+impl fmt::Debug for StreamWrites {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("StreamWrites").finish_non_exhaustive()
+    }
+}
+
 impl StreamWrites {
     /// Append an entry to a stream, for the input being handled. In a
     /// `rewrite` handler it comes after every entry the key has, appended
@@ -288,4 +297,203 @@ pub(crate) fn entries_of<St: Stream>(log: &[EntryVal]) -> Vec<Entry<St>> {
             })
         })
         .collect()
+}
+
+/// How a projection of type `P` handles the inputs of one of its sources,
+/// and follows the source's rewrites if it does.
+struct ProjectOn<P> {
+    project: ProjectFn<P>,
+    rewrite: Option<RewriteFn<P>>,
+}
+
+/// How a projection of type `P` handles one input of a source.
+type ProjectFn<P> = fn(&P, &InputVal<'_>, &mut StreamWrites) -> Result<(), Defect>;
+
+/// How a projection of type `P` follows one rewritten input of a source.
+type RewriteFn<P> = fn(&P, &RewrittenVal<'_>, &mut StreamWrites) -> Result<(), Defect>;
+
+/// A projection as one run holds it: its instance (and the store it owns),
+/// and how it handles each source it lists.
+struct BoundProjection<P> {
+    projection: P,
+    on: Rc<[ProjectOn<P>]>,
+}
+
+impl<P: Projection> ProjectionHandler for BoundProjection<P> {
+    fn project(
+        &self,
+        source: usize,
+        input: &InputVal<'_>,
+        writes: &mut StreamWrites,
+    ) -> Result<Result<(), Defect>, Fault> {
+        Ok((self.on[source].project)(&self.projection, input, writes))
+    }
+
+    fn rewriter(&self, source: usize) -> Option<Rewriter<'_>> {
+        let rewrite = self.on[source].rewrite?;
+        Some(Box::new(move |input, writes| {
+            Ok(rewrite(&self.projection, input, writes))
+        }))
+    }
+}
+
+/// Hand a projection one input of `S`.
+fn project_on<P: Projects<S>, S: Source>(
+    projection: &P,
+    input: &InputVal<'_>,
+    writes: &mut StreamWrites,
+) -> Result<(), Defect> {
+    let (event, state) =
+        parts::<S>(input.event, input.state).map_err(|fault| Defect::new(fault.to_string()))?;
+    let source = Ref::new(input.source.key());
+    let input = Input {
+        key: input.key,
+        route: input.route,
+        source: &source,
+        event,
+        state,
+        envelope: input.envelope,
+        position: input.position,
+    };
+    projection.project(&input, writes)
+}
+
+/// Hand a projection's `rewrite` handler one input of `S` a rewrite changed.
+fn rewrite_on<P: Rewrites<S>, S: Source>(
+    projection: &P,
+    input: &RewrittenVal<'_>,
+    writes: &mut StreamWrites,
+) -> Result<(), Defect> {
+    let taken = || -> Result<_, Fault> {
+        Ok((
+            input
+                .before
+                .map(|event| typed::<S::Event>(event, "an event"))
+                .transpose()?,
+            input
+                .after
+                .map(|event| typed::<S::Event>(event, "an event"))
+                .transpose()?,
+            input
+                .state
+                .map(|state| typed::<S::State>(state, "a source's state"))
+                .transpose()?,
+        ))
+    };
+    let (before, after, state) = taken().map_err(|fault| Defect::new(fault.to_string()))?;
+    let source = Ref::new(input.source.key());
+    let input = Rewritten {
+        key: input.key,
+        route: input.route,
+        source: &source,
+        envelope: input.envelope,
+        before,
+        after,
+        state,
+        position: input.position,
+    };
+    projection.rewrite(&input, writes)
+}
+
+/// The sources a projection consumes and the streams it writes, as its
+/// [`Projection::sources`] lists them.
+pub struct ProjectionSources<P: Projection> {
+    name: Name,
+    sources: Vec<ProjectionSourceSpec>,
+    on: Vec<ProjectOn<P>>,
+    writes: Vec<StreamSpec>,
+    problems: Vec<DefinitionProblem>,
+}
+
+impl<P: Projection> std::fmt::Debug for ProjectionSources<P> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ProjectionSources")
+            .field("name", &self.name)
+            .field("sources", &self.sources)
+            .field("problems", &self.problems)
+            .finish_non_exhaustive()
+    }
+}
+
+impl<P: Projection> ProjectionSources<P> {
+    /// A source it consumes: an aggregate, or a view's emitted events.
+    pub fn from<S: Source>(&mut self) -> &mut Self
+    where
+        P: Projects<S>,
+    {
+        let spec = ProjectionSourceSpec::new(S::origin())
+            .consumes(|event: &Val| Ok(<P as Projects<S>>::consumes(typed(event, "an event")?)))
+            .keys(|delivered: &DeliveryVal<'_>| {
+                let (event, state) = parts::<S>(delivered.event, delivered.state)?;
+                let source = Ref::new(delivered.source.key());
+                Ok(<P as Projects<S>>::keys(&source, event, state))
+            });
+        self.sources.push(ProjectionSourceSpec {
+            ty: Some(S::block_type()),
+            ..spec
+        });
+        self.on.push(ProjectOn {
+            project: project_on::<P, S>,
+            rewrite: None,
+        });
+        self
+    }
+
+    /// A source it consumes whose rewrites it follows (upstream's `rewrite`
+    /// handler): list it with `from` first. A projection given events a
+    /// rewrite changes needs this, or the rewrite fails the story.
+    pub fn rewrites<S: Source>(&mut self) -> &mut Self
+    where
+        P: Rewrites<S>,
+    {
+        let origin = S::origin();
+        let Some(at) = self.sources.iter().position(|s| s.origin == origin) else {
+            self.problems.push(DefinitionProblem::FollowsUnconsumed {
+                projection: self.name.clone(),
+                origin,
+            });
+            return self;
+        };
+        self.on[at].rewrite = Some(rewrite_on::<P, S>);
+        self
+    }
+
+    /// A stream it writes. Each stream has exactly one writer.
+    pub fn writes<St: Stream>(&mut self) -> &mut Self {
+        let stream = stream_spec::<St>();
+        if !self.writes.contains(&stream) {
+            self.writes.push(stream);
+        }
+        self
+    }
+}
+
+/// A projection each run builds afresh with `make`, lowered: its spec, and
+/// the problems in the list of its sources.
+pub(crate) fn projection_spec<P: Projection>(
+    make: impl Fn(&mut Resources) -> P + 'static,
+) -> (ProjectionSpec, Vec<DefinitionProblem>) {
+    let name = Name::of_static(P::NAME);
+    let mut sources = ProjectionSources {
+        name: name.clone(),
+        sources: Vec::new(),
+        on: Vec::new(),
+        writes: Vec::new(),
+        problems: Vec::new(),
+    };
+    P::sources(&mut sources);
+    let on: Rc<[ProjectOn<P>]> = sources.on.into();
+    let projection = ProjectionSpec {
+        ty: Some(TypeId::of::<P>()),
+        sources: sources.sources,
+        writes: sources.writes,
+        ..ProjectionSpec::new(name, move |resources| {
+            let handler: Rc<dyn ProjectionHandler> = Rc::new(BoundProjection {
+                projection: make(resources),
+                on: on.clone(),
+            });
+            Ok(handler)
+        })
+    };
+    (projection, sources.problems)
 }

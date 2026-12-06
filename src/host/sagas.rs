@@ -1,6 +1,7 @@
 //! Saga runs through a host (upstream's saga client): start one (once per
 //! key), read where it is, wait for its result, and signal it.
 
+use crate::definition::NotInModel;
 use crate::dynamic::{Key, Name, Val};
 use crate::message::Defect;
 use crate::runtime::{RunKey, RunStatus, SignalKey, Starting, start};
@@ -24,8 +25,8 @@ impl Host {
     /// a saga twice runs it once). It runs as the host settles.
     ///
     /// # Errors
-    /// A defect: the model runs no saga `S`.
-    pub fn start<S: Saga>(&self, key: &str, input: S::Input) -> Result<SagaExecution, Defect> {
+    /// The model runs no saga `S`.
+    pub fn start<S: Saga>(&self, key: &str, input: S::Input) -> Result<SagaExecution, NotInModel> {
         self.start_with::<S>(key, input, &Caller::default())
     }
 
@@ -39,20 +40,20 @@ impl Host {
         key: &str,
         input: S::Input,
         caller: &Caller,
-    ) -> Result<SagaExecution, Defect> {
+    ) -> Result<SagaExecution, NotInModel> {
         self.start_keyed(S::NAME, &Key::of::<S>(), key, Val::new(input), caller)
     }
 
     /// Where the run of `S` under a key is.
     ///
     /// # Errors
-    /// A defect: the model runs no saga `S`.
+    /// The model runs no saga `S`.
     pub fn status<S: Saga>(
         &self,
         key: &str,
-    ) -> Result<SagaStatus<S::Output, S::Rejection>, Defect> {
+    ) -> Result<SagaStatus<S::Output, S::Rejection>, NotInModel> {
         let run = self.run_of(S::NAME, &Key::of::<S>(), key)?;
-        Ok(saga_status::<S>(self.shared().borrow().sagas.get(&run)))
+        Ok(saga_status::<S>(self.rt.borrow().sagas.get(&run)))
     }
 
     /// Wait for the run of `S` under a key to end, started or not yet: its
@@ -60,8 +61,8 @@ impl Host {
     /// [`settle`](Self::settle) has run it to its end.
     ///
     /// # Errors
-    /// Its rejection, its death, its interruption, or a defect: the model
-    /// runs no saga `S`.
+    /// Its rejection, its death, its interruption, or the model runs no
+    /// saga `S`.
     pub async fn result<S: Saga>(&self, key: &str) -> Result<S::Output, SagaError<S::Rejection>> {
         let ended = self.ended(S::NAME, &Key::of::<S>(), key).await?;
         match saga_ended::<S>(&ended) {
@@ -75,8 +76,8 @@ impl Host {
     /// will. The run goes on as the host settles.
     ///
     /// # Errors
-    /// A defect: the model runs no saga `S`.
-    pub fn signal<S: Saga, G: Signal>(&self, key: &str, value: G::Value) -> Result<(), Defect> {
+    /// The model runs no saga `S`.
+    pub fn signal<S: Saga, G: Signal>(&self, key: &str, value: G::Value) -> Result<(), NotInModel> {
         self.signal_keyed(
             S::NAME,
             &Key::of::<S>(),
@@ -92,24 +93,27 @@ impl Host {
     /// ended, is left as it is.
     ///
     /// # Errors
-    /// A defect: the model runs no saga `S`.
-    pub fn interrupt<S: Saga>(&self, key: &str) -> Result<(), Defect> {
+    /// The model runs no saga `S`.
+    pub fn interrupt<S: Saga>(&self, key: &str) -> Result<(), NotInModel> {
         self.interrupt_keyed(S::NAME, &Key::of::<S>(), key)
     }
 
     /// Interrupt a run of the saga `saga`, as the model knows it by `by`.
-    pub(super) fn interrupt_keyed(&self, saga: &str, by: &Key, key: &str) -> Result<(), Defect> {
+    pub(super) fn interrupt_keyed(
+        &self,
+        saga: &str,
+        by: &Key,
+        key: &str,
+    ) -> Result<(), NotInModel> {
         let run = self.run_of(saga, by, key)?;
-        self.shared().borrow_mut().interrupt(&run);
+        self.rt.borrow_mut().interrupt(&run);
         Ok(())
     }
 
     /// The run of the saga `saga`, as the model knows it by `by`, under `key`.
-    pub(super) fn run_of(&self, saga: &str, by: &Key, key: &str) -> Result<RunKey, Defect> {
-        let model = self.shared().borrow().model.clone();
-        let at = model
-            .saga_of(saga, by)
-            .map_err(|why| Defect::new(why.to_string()))?;
+    pub(super) fn run_of(&self, saga: &str, by: &Key, key: &str) -> Result<RunKey, NotInModel> {
+        let model = self.rt.borrow().model.clone();
+        let at = model.saga_of(saga, by)?;
         Ok(RunKey::new(model.sagas[at].name.clone(), key))
     }
 
@@ -121,7 +125,7 @@ impl Host {
         key: &str,
         input: Val,
         caller: &Caller,
-    ) -> Result<SagaExecution, Defect> {
+    ) -> Result<SagaExecution, NotInModel> {
         let run = self.run_of(saga, by, key)?;
         let starting = Starting {
             saga: &run.saga,
@@ -132,7 +136,7 @@ impl Host {
             correlation: None,
             parent: self.parent_of(caller),
         };
-        start(self.shared(), starting);
+        start(&self.rt, starting);
         Ok(SagaExecution {
             saga: run.saga,
             key: run.key,
@@ -147,13 +151,13 @@ impl Host {
         key: &str,
         signal: &Name,
         value: Val,
-    ) -> Result<(), Defect> {
+    ) -> Result<(), NotInModel> {
         let run = self.run_of(saga, by, key)?;
         let signal = SignalKey {
             run,
             signal: signal.clone(),
         };
-        self.shared().borrow_mut().signal(signal, value);
+        self.rt.borrow_mut().signal(signal, value);
         Ok(())
     }
 
@@ -164,8 +168,8 @@ impl Host {
         by: &Key,
         key: &str,
     ) -> Result<Result<Val, Val>, SagaError<R>> {
-        let run = self.run_of(saga, by, key).map_err(SagaError::Defect)?;
-        poll_fn(|cx| match self.shared().borrow().sagas.get(&run) {
+        let run = self.run_of(saga, by, key).map_err(SagaError::NotInModel)?;
+        poll_fn(|cx| match self.rt.borrow().sagas.get(&run) {
             Some(RunStatus::Ended(ended)) => Poll::Ready(Ok(ended.clone())),
             Some(RunStatus::Died(defect)) => Poll::Ready(Err(SagaError::Died(defect.clone()))),
             Some(RunStatus::Interrupted) => Poll::Ready(Err(SagaError::Interrupted)),

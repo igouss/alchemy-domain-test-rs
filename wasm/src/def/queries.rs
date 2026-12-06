@@ -1,6 +1,5 @@
 //! The queries.
 
-use super::unique;
 use crate::js::{self, get, invalid};
 use alchemy_domain_test::dynamic::{Name, Wait};
 use js_sys::Function;
@@ -49,18 +48,7 @@ pub(super) fn read_queries(def: &JsValue) -> Result<Vec<QueryDef>, JsValue> {
     for q in js::list(&get(def, "queries"), "queries")? {
         let query = Name::from(js::string(&get(&q, "name"), "a query's name")?);
         let what = |field: &str| format!("{query}.{field}");
-        let paged = get(&q, "paged");
-        let paged = if paged.is_undefined() {
-            false
-        } else {
-            paged.as_bool().ok_or_else(|| {
-                invalid(format!(
-                    "{} must be a boolean, not {}",
-                    what("paged"),
-                    js::describe(&paged)
-                ))
-            })?
-        };
+        let paged = js::flag(&get(&q, "paged"), &what("paged"))?;
         let take = js::optional_function(&get(&q, "take"), &what("take"))?;
         if take.is_some() && !paged {
             return Err(invalid(format!(
@@ -81,9 +69,5 @@ pub(super) fn read_queries(def: &JsValue) -> Result<Vec<QueryDef>, JsValue> {
             waits_for,
         });
     }
-    unique(
-        &queries.iter().map(|q| q.name.clone()).collect::<Vec<_>>(),
-        "queries",
-    )?;
     Ok(queries)
 }

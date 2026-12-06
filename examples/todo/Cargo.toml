@@ -1,16 +1,14 @@
 [package]
 name = "todo-service"
-version = "0.1.0"
-edition = "2024"
 description = "The third example of alchemy-domain-test: a todo list kept in a table, not event-sourced, behind a driver its specs and verifications run against."
-license = "Apache-2.0"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
 publish = false
 
 [dependencies]
 alchemy-domain-test = { path = "../.." }
 
-[lints.rust]
-unsafe_code = "forbid"
-
-[lints.clippy]
-pedantic = { level = "warn", priority = -1 }
+[lints]
+workspace = true

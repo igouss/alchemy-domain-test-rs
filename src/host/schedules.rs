@@ -96,8 +96,9 @@ impl Host {
             parent: self.parent_of(caller),
             services: &self.services_of(caller),
         };
-        schedule(self.shared(), scheduling).map_err(|why| match why {
+        schedule(&self.rt, scheduling).map_err(|why| match why {
             Unschedulable::Undecided(Undecided::Faulted(fault)) => ScheduleError::Faulted(fault),
+            Unschedulable::Undecided(Undecided::NotInModel(why)) => ScheduleError::NotInModel(why),
             defect => ScheduleError::Defect(Defect::new(defect.to_string())),
         })
     }
@@ -109,6 +110,6 @@ impl Host {
         id: &str,
         caller: &Caller,
     ) -> Result<(), UnscheduleError> {
-        unschedule(self.shared(), stream, id, self.parent_of(caller))
+        unschedule(&self.rt, stream, id, self.parent_of(caller))
     }
 }

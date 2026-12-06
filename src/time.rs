@@ -93,6 +93,15 @@ impl Timestamp {
         }
     }
 
+    /// The time from `earlier` to this one on the runtime's clock, which is
+    /// always known: none when `earlier` is the later, as with std's
+    /// `Instant::duration_since`.
+    pub(crate) fn duration_since(self, earlier: Timestamp) -> Duration {
+        Duration::from_millis(
+            u64::try_from(self.millis().saturating_sub(earlier.millis())).unwrap_or(0),
+        )
+    }
+
     /// The time `by` later on the runtime's clock, which is always known:
     /// held at the last millisecond rather than past it.
     pub(crate) fn saturating_add(self, by: Duration) -> Timestamp {
@@ -101,44 +110,44 @@ impl Timestamp {
 
     /// Parse an RFC 3339 time (`2026-01-02T09:00:00Z`, with optional seconds,
     /// fraction and offset) or a date (`2026-01-02`, midnight UTC).
-    #[expect(
-        clippy::many_single_char_names,
-        reason = "y, m, d, h and s are the names of a date's parts"
-    )]
     pub fn parse(text: &str) -> Option<Timestamp> {
-        let s = text.trim().as_bytes();
-        let (y, m, d) = (digits(s, 0, 4)?, digits(s, 5, 2)?, digits(s, 8, 2)?);
-        if s.get(4) != Some(&b'-')
-            || s.get(7) != Some(&b'-')
-            || !(1..=12).contains(&m)
-            || !(1..=31).contains(&d)
+        let bytes = text.trim().as_bytes();
+        let (year, month, day) = (
+            digits(bytes, 0, 4)?,
+            digits(bytes, 5, 2)?,
+            digits(bytes, 8, 2)?,
+        );
+        if bytes.get(4) != Some(&b'-')
+            || bytes.get(7) != Some(&b'-')
+            || !(1..=12).contains(&month)
+            || !(1..=31).contains(&day)
         {
             return None;
         }
-        let mut millis = days_from_civil(y, m, d) * 86_400_000;
-        if s.len() == 10 {
+        let mut millis = days_from_civil(year, month, day) * 86_400_000;
+        if bytes.len() == 10 {
             return Some(Timestamp::from_millis(millis));
         }
-        if !matches!(s.get(10), Some(b'T' | b't' | b' ')) {
+        if !matches!(bytes.get(10), Some(b'T' | b't' | b' ')) {
             return None;
         }
-        let (h, min) = (digits(s, 11, 2)?, digits(s, 14, 2)?);
-        if s.get(13) != Some(&b':') || h > 23 || min > 59 {
+        let (hour, minute) = (digits(bytes, 11, 2)?, digits(bytes, 14, 2)?);
+        if bytes.get(13) != Some(&b':') || hour > 23 || minute > 59 {
             return None;
         }
-        millis += h * 3_600_000 + min * 60_000;
+        millis += hour * 3_600_000 + minute * 60_000;
         let mut at = 16;
-        if s.get(at) == Some(&b':') {
-            let sec = digits(s, at + 1, 2)?;
-            if sec > 60 {
+        if bytes.get(at) == Some(&b':') {
+            let second = digits(bytes, at + 1, 2)?;
+            if second > 60 {
                 return None;
             }
-            millis += sec * 1000;
+            millis += second * 1000;
             at += 3;
-            if s.get(at) == Some(&b'.') {
+            if bytes.get(at) == Some(&b'.') {
                 at += 1;
                 let start = at;
-                while s.get(at).is_some_and(u8::is_ascii_digit) {
+                while bytes.get(at).is_some_and(u8::is_ascii_digit) {
                     at += 1;
                 }
                 if at == start {
@@ -147,18 +156,20 @@ impl Timestamp {
                 let mut frac = 0i64;
                 for i in 0..3 {
                     frac = frac * 10
-                        + s.get(start + i)
+                        + bytes
+                            .get(start + i)
                             .filter(|_| start + i < at)
                             .map_or(0, |b| i64::from(b - b'0'));
                 }
                 millis += frac;
             }
         }
-        match s.get(at) {
+        match bytes.get(at) {
             None => Some(Timestamp::from_millis(millis)),
-            Some(b'Z' | b'z') if at + 1 == s.len() => Some(Timestamp::from_millis(millis)),
-            Some(sign @ (b'+' | b'-')) if at + 6 == s.len() && s[at + 3] == b':' => {
-                let offset = digits(s, at + 1, 2)? * 3_600_000 + digits(s, at + 4, 2)? * 60_000;
+            Some(b'Z' | b'z') if at + 1 == bytes.len() => Some(Timestamp::from_millis(millis)),
+            Some(sign @ (b'+' | b'-')) if at + 6 == bytes.len() && bytes[at + 3] == b':' => {
+                let offset =
+                    digits(bytes, at + 1, 2)? * 3_600_000 + digits(bytes, at + 4, 2)? * 60_000;
                 Some(Timestamp::from_millis(if *sign == b'+' {
                     millis - offset
                 } else {
@@ -273,7 +284,7 @@ impl Add<Duration> for Timestamp {
     #[track_caller]
     fn add(self, by: Duration) -> Timestamp {
         let Ok(by) = i64::try_from(by.as_millis()) else {
-            panic!("attempt to add with overflow")
+            panic!("a Timestamp plus {by:?} overflows")
         };
         Timestamp(self.0 + by)
     }
@@ -287,7 +298,7 @@ impl Sub<Duration> for Timestamp {
     #[track_caller]
     fn sub(self, by: Duration) -> Timestamp {
         let Ok(by) = i64::try_from(by.as_millis()) else {
-            panic!("attempt to subtract with overflow")
+            panic!("a Timestamp minus {by:?} overflows")
         };
         Timestamp(self.0 - by)
     }
@@ -397,14 +408,26 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "attempt to subtract with overflow")]
+    #[should_panic(expected = "Int subtraction overflowed")]
     fn a_time_before_the_first_millisecond_panics_in_release_too() {
         let _ = Timestamp::from_millis(i64::MIN) - Duration::from_millis(1);
     }
 
     #[test]
-    #[should_panic(expected = "attempt to add with overflow")]
+    #[should_panic(expected = "Int addition overflowed")]
     fn a_time_past_the_last_millisecond_panics_in_release_too() {
         let _ = Timestamp::from_millis(i64::MAX) + Duration::from_millis(1);
+    }
+
+    #[test]
+    #[should_panic(expected = "a Timestamp minus 18446744073709551615.999999999s overflows")]
+    fn subtracting_more_milliseconds_than_an_i64_holds_panics() {
+        let _ = Timestamp::from_millis(0) - Duration::MAX;
+    }
+
+    #[test]
+    #[should_panic(expected = "a Timestamp plus 18446744073709551615.999999999s overflows")]
+    fn adding_more_milliseconds_than_an_i64_holds_panics() {
+        let _ = Timestamp::from_millis(0) + Duration::MAX;
     }
 }

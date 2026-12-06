@@ -1,12 +1,11 @@
 //! The decisions, the aggregates each reads, and the instances a command involves.
 
 use super::aggregates::optional_tags;
-use super::{AggregateDef, ModelDef, unique};
+use super::{AggregateDef, ModelDef};
 use crate::js::{self, get, invalid};
 use crate::value::JsVal;
 use alchemy_domain_test::dynamic::Name;
 use js_sys::Function;
-use std::collections::HashMap;
 use wasm_bindgen::{JsCast, JsValue};
 
 /// A decision: the command it decides (its name), the aggregates it reads by
@@ -66,20 +65,11 @@ impl ModelDef {
 pub(super) fn read_decisions(
     def: &JsValue,
     aggregates: &[AggregateDef],
-    commands: &HashMap<String, (usize, Name)>,
 ) -> Result<Vec<DecisionDef>, JsValue> {
     let mut decisions = Vec::new();
     for d in js::list(&get(def, "decisions"), "decisions")? {
         let decision = Name::from(js::string(&get(&d, "name"), "a decision's name")?);
         let what = |field: &str| format!("{decision}.{field}");
-        if let Some((other, _)) = commands.get(decision.as_str()) {
-            return Err(invalid(format!(
-                "the decision {decision} decides a command the aggregate {} takes",
-                aggregates
-                    .get(*other)
-                    .map_or("?", |a: &AggregateDef| a.name.as_str())
-            )));
-        }
         let read_defs = get(&d, "reads");
         let mut reads = Vec::new();
         if !read_defs.is_object() {
@@ -108,9 +98,5 @@ pub(super) fn read_decisions(
             rejects: optional_tags(&d, "rejects", &decision)?,
         });
     }
-    unique(
-        &decisions.iter().map(|d| d.name.clone()).collect::<Vec<_>>(),
-        "decisions",
-    )?;
     Ok(decisions)
 }

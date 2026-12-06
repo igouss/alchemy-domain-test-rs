@@ -3,9 +3,10 @@
 
 use crate::aggregate::{Commit, Envelope};
 use crate::dynamic::{Fault, StreamRef, Val};
+use crate::host::BuildError;
 use crate::model::ModelDef;
 use crate::projection::{EntryLog, EntryMeta};
-use crate::telemetry::{Instruments, SpanContext};
+use crate::telemetry::SpanContext;
 use crate::time::Timestamp;
 use crate::vault::Vault;
 use crate::verify::RuleId;
@@ -16,7 +17,7 @@ use std::rc::Rc;
 use super::{
     Access, Armed, Call, Death, Delivery, EmittedLog, Failure, Handlers, Logged, Note, Ran,
     RanRewrite, RewriteRecord, RunKey, RunStatus, RunTelemetry, ScheduleKey, Scheduled, Shared,
-    SignalKey, Task, Unbuilt, Views, Waiting, Wiring,
+    SignalKey, Task, Views, Waiting, Wiring,
 };
 
 /// One aggregate instance: its events and state.
@@ -28,6 +29,9 @@ pub(crate) struct Instance {
     /// Its stream as reports and envelopes name it, `Aggregate/id`.
     pub stream: Rc<str>,
     pub state: Val,
+    /// The events it holds, in the order of their `seq`: each one recorded
+    /// is pushed with the next number, and a rewrite or a compaction only
+    /// changes or removes some, in place.
     pub events: Vec<Recorded>,
     /// The number of the last event it recorded: the next one's is one more.
     pub version: u64,
@@ -67,6 +71,19 @@ impl Instance {
     /// Its id.
     pub fn id(&self) -> &str {
         self.source.key()
+    }
+
+    /// The events it holds numbered after `from` and up to `to` (`from <= to`).
+    pub fn between(&self, from: u64, to: u64) -> &[Recorded] {
+        let start = self.events.partition_point(|recorded| recorded.seq <= from);
+        let end = self.events.partition_point(|recorded| recorded.seq <= to);
+        &self.events[start..end]
+    }
+
+    /// The event it holds numbered `seq`, if it still holds it.
+    pub fn recorded(&self, seq: u64) -> Option<&Recorded> {
+        let at = (self.events).binary_search_by_key(&seq, |recorded| recorded.seq);
+        at.ok().map(|at| &self.events[at])
     }
 }
 
@@ -161,14 +178,16 @@ pub(crate) struct Inner {
     pub rewrites: HashMap<RanRewrite, RewriteRecord>,
     /// Every event committed to the views and projections, in order (a
     /// rewrite changes it, a compaction only adds to it): what a rewrite
-    /// replays to rebuild them.
+    /// replays to rebuild them. Kept only when the model lists a rewrite
+    /// ([`ModelDef::keeps_journal`]).
     pub journal: Vec<Delivery>,
-    /// Every input each projection was given, in order.
+    /// Every input each projection was given, in order: kept as the journal is.
     pub inputs: Vec<Logged>,
     pub views: Views,
     /// The first `seq` of an aggregate's stream each view key folded, by the
     /// view (its place in the model), the key and the stream: a roll-up of
-    /// events it holds is skipped.
+    /// events it holds is skipped. Kept only when the model lists a
+    /// compaction ([`ModelDef::keeps_folds`]).
     pub folded: HashMap<(usize, String, StreamRef), u64>,
     pub emitted: EmittedLog,
     /// The story's vault: which subjects' keys are shredded.
@@ -177,17 +196,12 @@ pub(crate) struct Inner {
     pub entries: EntryLog,
     pub entry_meta: EntryMeta,
     /// How many inputs each projection key was given: the last one's
-    /// position, by the projection's place in the model and the key.
-    pub positions: HashMap<(usize, String), u64>,
-    pub tasks: Vec<Task>,
+    /// position, by the projection's place in the model, then the key.
+    pub positions: Vec<HashMap<String, u64>>,
+    /// Every task, by its id: the order they were queued in.
+    pub tasks: BTreeMap<u64, Task>,
     pub(super) counter: u64,
-    pub(super) note: Option<Note>,
-    /// A real call of the task being polled is still in flight.
-    pub(crate) external: bool,
-    /// The task being polled.
-    pub(super) current: Option<u64>,
-    /// What the unit being polled read and wrote.
-    pub(crate) access: Access,
+    pub(crate) polling: Polling,
     pub calls: Vec<Call<Waiting>>,
     pub observed: Vec<Call<Ran>>,
     pub scheduled: Vec<Scheduled>,
@@ -213,6 +227,18 @@ pub(crate) struct Inner {
     pub unit: Val,
     /// What the run records its spans and metrics with.
     pub telemetry: Rc<RunTelemetry>,
+}
+
+/// What the task being polled said and did in its poll. Between polls it
+/// names no task, and what is read and written then is no unit's.
+#[derive(Default)]
+pub(crate) struct Polling {
+    pub task: Option<u64>,
+    pub note: Option<Note>,
+    /// A real call of the task is still in flight.
+    pub external: bool,
+    /// What the unit read and wrote.
+    pub access: Access,
 }
 
 /// The one owner of a run's runtime. A task holds the runtime it runs in
@@ -246,9 +272,9 @@ impl Drop for Runtime {
     }
 }
 
-/// A fresh runtime for one run of the model, holding each commit to its
-/// aggregate's rules as `wiring` says, and recording its telemetry with
-/// `instruments`.
+/// A fresh runtime for one run of the model, set up as `wiring` says: how
+/// its calls are answered, the rules it holds each commit to, and what
+/// records its telemetry.
 ///
 /// # Errors
 /// The fault of a factory of the model's handlers, or the model refused as
@@ -256,11 +282,12 @@ impl Drop for Runtime {
 pub(crate) fn new_runtime(
     model: Rc<ModelDef>,
     wiring: Rc<Wiring>,
-    instruments: Instruments,
     now: i64,
-) -> Result<Runtime, Unbuilt> {
+) -> Result<Runtime, BuildError> {
+    let telemetry = RunTelemetry::new(wiring.instruments.clone());
     let handlers = Rc::new(Handlers::build(&model)?);
     let index = model.aggregates.iter().map(|_| HashMap::new()).collect();
+    let positions = model.projections.iter().map(|_| HashMap::new()).collect();
     Ok(Runtime(Rc::new(RefCell::new(Inner {
         model,
         wiring,
@@ -278,13 +305,10 @@ pub(crate) fn new_runtime(
         vault: Vault::default(),
         entries: BTreeMap::new(),
         entry_meta: BTreeMap::new(),
-        positions: HashMap::new(),
-        tasks: Vec::new(),
+        positions,
+        tasks: BTreeMap::new(),
         counter: 0,
-        note: None,
-        external: false,
-        current: None,
-        access: Access::default(),
+        polling: Polling::default(),
         calls: Vec::new(),
         observed: Vec::new(),
         scheduled: Vec::new(),
@@ -300,6 +324,6 @@ pub(crate) fn new_runtime(
         handlers,
         fault: None,
         unit: Val::unit(),
-        telemetry: RunTelemetry::new(instruments),
+        telemetry,
     }))))
 }

@@ -17,9 +17,23 @@ mod proof;
 mod unproved;
 mod verdict;
 
+pub use crate::spec::render::clock_step;
+
 use super::Action;
 use crate::message::short_type_name;
-use std::any::TypeId;
+use std::any::{Any, TypeId};
+
+/// What a panic says, as a [`Death`] reports it: its message, when it is one.
+#[must_use]
+pub fn panic_message(payload: &(dyn Any + Send)) -> String {
+    if let Some(message) = payload.downcast_ref::<&str>() {
+        (*message).to_string()
+    } else if let Some(message) = payload.downcast_ref::<String>() {
+        message.clone()
+    } else {
+        "a panic with a payload that is not a string".to_string()
+    }
+}
 
 /// Proves the rules of one aggregate, for [`Verify::prove`](crate::verify::Verify::prove).
 pub trait Prover {
@@ -44,6 +58,7 @@ pub trait Prover {
 
 /// What a prover gives [`Verify`](crate::verify::Verify): the proof, and the
 /// commands its counterexamples send.
+#[derive(Debug)]
 pub struct Proven {
     pub proof: Proof,
     /// The command of each counterexample the real code confirmed, at the

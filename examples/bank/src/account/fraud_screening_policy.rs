@@ -2,7 +2,7 @@ use super::{Account, AccountEvent, FlagAccount, Score};
 use alchemy_domain_test::prelude::*;
 
 /// Whenever a large withdrawal happens, score it, and flag the account when it looks risky.
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct FraudScreening;
 
 impl Policy for FraudScreening {

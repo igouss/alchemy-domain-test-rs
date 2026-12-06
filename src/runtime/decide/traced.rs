@@ -10,7 +10,7 @@ use crate::telemetry::{
 };
 use crate::time::Timestamp;
 
-use super::{At, Decided, SendMeta, Undecided};
+use super::{At, Decided, Parent, SendMeta, Sent, Undecided};
 
 /// What decides the command, as its spans name it; and what its metrics
 /// count it under: the aggregate (or decision) and the command.
@@ -48,7 +48,7 @@ pub(super) fn send_started(model: &ModelDef, at: &At, meta: &SendMeta, now: i64)
     SpanStart {
         name: SpanName::Send(decider),
         kind: SpanKind::Client,
-        parent: meta.trace.clone(),
+        parent: meta.parent.context().cloned(),
         links: Vec::new(),
         attributes,
         at: Timestamp::from_millis(now),
@@ -73,25 +73,25 @@ fn meta_attributes(meta: &SendMeta) -> Attributes {
 pub(super) fn send_ended(
     telemetry: &RunTelemetry,
     span: Option<&ActiveSpan>,
-    decided: &Result<Decided, Undecided>,
+    sent: &Result<Sent, Undecided>,
     now: i64,
 ) {
-    match (span, decided) {
-        (Some(span), Ok(decided)) => span.set(DomainAttribute::Outcome, outcome(decided)),
+    match (span, sent) {
+        (Some(span), Ok(Ok(decided))) => span.set(DomainAttribute::Outcome, outcome(decided)),
         // Not applied, and answered so: an outcome, as upstream's span records it.
-        (Some(span), Err(Undecided::Reused(_))) => span.set(DomainAttribute::Outcome, "reused"),
+        (Some(span), Ok(Err(_))) => span.set(DomainAttribute::Outcome, "reused"),
         _ => {}
     }
-    telemetry.end(span, Timestamp::from_millis(now), || match decided {
-        Err(Undecided::Reused(_)) => SpanExit::Success,
-        decided => exit(decided),
+    telemetry.end(span, Timestamp::from_millis(now), || match sent {
+        Ok(_) => SpanExit::Success,
+        Err(undecided) => SpanExit::Defect(undecided.to_string()),
     });
 }
 
 fn outcome(decided: &Decided) -> &str {
     match decided {
-        Decided::Accepted { .. } => "accepted",
-        Decided::Rejected(rejection) => rejection.tag(),
+        Ok(_) => "accepted",
+        Err(rejection) => rejection.tag(),
     }
 }
 
@@ -124,15 +124,16 @@ pub(super) fn decide_started(model: &ModelDef, at: &At, meta: &SendMeta, now: i6
         ],
     };
     attributes.extend(meta_attributes(meta));
-    let (parent, links) = match (&meta.trace, meta.link) {
-        (Some(trace), true) => (
+    let (parent, links) = match &meta.parent {
+        Parent::None => (None, Vec::new()),
+        Parent::Continue(trace) => (Some(trace.clone()), Vec::new()),
+        Parent::Link(trace) => (
             None,
             vec![Link {
                 context: trace.clone(),
                 attributes: Attributes::new(),
             }],
         ),
-        (trace, _) => (trace.clone(), Vec::new()),
     };
     SpanStart {
         name: SpanName::Decide(decider),
@@ -200,7 +201,7 @@ pub(super) fn decided(
     started: i64,
     now: i64,
 ) {
-    if let (Some(span), Ok(Decided::Rejected(rejection))) = (span, decided) {
+    if let (Some(span), Ok(Err(rejection))) = (span, decided) {
         span.set(DomainAttribute::Outcome, rejection.tag());
     }
     let ended = Timestamp::from_millis(now);

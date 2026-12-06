@@ -1,6 +1,6 @@
 //! The aggregates, and the commands each takes.
 
-use super::{Callback, unique};
+use super::Callback;
 use crate::js::{self, get, invalid};
 use crate::value::JsVal;
 use alchemy_domain_test::dynamic::Name;
@@ -22,12 +22,7 @@ pub(super) fn optional_tags(
     field: &str,
     what: &str,
 ) -> Result<Option<Vec<String>>, JsValue> {
-    let tags = get(value, field);
-    if tags.is_undefined() {
-        Ok(None)
-    } else {
-        js::strings(&tags, &format!("{what}.{field}")).map(Some)
-    }
+    js::optional_strings(&get(value, field), &format!("{what}.{field}"))
 }
 
 /// A command as `commands` lists it: its name, or `{name, events?, rejects?}`.
@@ -87,14 +82,10 @@ pub(super) fn read_aggregates(def: &JsValue) -> Result<Aggregates, JsValue> {
         for listed in js::list(&get(a, "commands"), &what("commands"))? {
             let command = command_def(&listed, &what("commands"))?;
             let name = command.name.clone();
-            if let Some((other, _)) = commands.insert(name.to_string(), (index, name.clone())) {
-                return Err(invalid(format!(
-                    "two aggregates take the command {name}: {} and {aggregate}",
-                    aggregates
-                        .get(other)
-                        .map_or(&aggregate, |other: &AggregateDef| &other.name)
-                )));
-            }
+            // A command two aggregates take is the model's `TwoDeciders`.
+            commands
+                .entry(name.to_string())
+                .or_insert((index, name.clone()));
             decides.push(command);
         }
         let decide = Callback::read(&get(a, "decide"), &what("decide"))?;
@@ -131,8 +122,6 @@ pub(super) fn read_aggregates(def: &JsValue) -> Result<Aggregates, JsValue> {
             events: optional_tags(a, "events", &aggregate)?,
         });
     }
-    let names: Vec<Name> = aggregates.iter().map(|a| a.name.clone()).collect();
-    unique(&names, "aggregates")?;
     Ok(Aggregates {
         aggregates,
         commands,

@@ -6,6 +6,7 @@ use crate::sealed;
 use alchemy_domain_test::dynamic::{Fault, Name, Val};
 use alchemy_domain_test::message::{Defect, Message};
 use alchemy_domain_test::vault::Seal;
+use std::cell::OnceCell;
 use std::fmt;
 use std::rc::Rc;
 use wasm_bindgen::JsValue;
@@ -23,50 +24,66 @@ use wasm_bindgen::JsValue;
 pub struct JsVal {
     /// The JSON text; empty for `undefined`.
     json: Rc<str>,
-    shown: Rc<str>,
-    brief: Rc<str>,
+    /// How it is shown, made from the JSON the first time a report asks.
+    shown: Rc<Shown>,
     tag: Option<Rc<str>>,
-    /// The subject of the first sealed value in it still plain (upstream's
-    /// `findPlain`), found as it is snapshot.
-    plain: Option<Rc<str>>,
+    /// Its sealed values still plain, found as it is snapshot.
+    plain: Option<Plain>,
+}
+
+/// What a value holds still plain: the subject of the first sealed value in
+/// it that is (upstream's `findPlain`), and the value's JSON once the
+/// runtime seals each (upstream's `settle`).
+#[derive(Clone)]
+struct Plain {
+    subject: Rc<str>,
+    sealed: Rc<str>,
+}
+
+/// A value's two shown forms, upstream's `show` and `brief`.
+#[derive(Default)]
+struct Shown {
+    show: OnceCell<String>,
+    brief: OnceCell<String>,
 }
 
 impl JsVal {
+    /// A value kept as this JSON text, which holds no sealed value still plain.
+    fn kept(json: Rc<str>, tag: Option<Rc<str>>) -> JsVal {
+        JsVal {
+            json,
+            shown: Rc::default(),
+            tag,
+            plain: None,
+        }
+    }
+
     /// Snapshot a value.
     ///
     /// # Errors
     /// When the value is not JSON data (a `BigInt`, a cycle, a function).
     pub fn from_js(value: &JsValue) -> Result<JsVal, JsValue> {
         let parts = js::snapshot(value)?;
-        let text = |at: u32| parts.get(at).as_string().unwrap_or_default();
-        let json = text(0);
+        let json = parts.get(0).as_string().unwrap_or_default();
+        let plain = match sealed::find_plain(&json) {
+            Some(subject) => Some(Plain {
+                subject: subject.into(),
+                sealed: sealed::seal_all(&json)?.into(),
+            }),
+            None => None,
+        };
         Ok(JsVal {
-            plain: sealed::find_plain(&json).map(Into::into),
-            json: json.into(),
-            shown: text(1).into(),
-            brief: text(2).into(),
-            tag: parts.get(3).as_string().map(Into::into),
+            plain,
+            ..JsVal::kept(json.into(), parts.get(1).as_string().map(Into::into))
         })
     }
 
     pub fn undefined() -> JsVal {
-        JsVal {
-            json: "".into(),
-            shown: "undefined".into(),
-            brief: "undefined".into(),
-            tag: None,
-            plain: None,
-        }
+        JsVal::kept("".into(), None)
     }
 
     pub fn null() -> JsVal {
-        JsVal {
-            json: "null".into(),
-            shown: "null".into(),
-            brief: "null".into(),
-            tag: None,
-            plain: None,
-        }
+        JsVal::kept("null".into(), None)
     }
 
     /// A fresh copy of the value.
@@ -91,13 +108,13 @@ impl Message for JsVal {
     fn tag(&self) -> &str {
         self.tag.as_deref().unwrap_or("undefined")
     }
-    fn seal(&mut self, seal: &mut Seal) {
-        if self.plain.is_some() {
-            *self = sealed::seal_all(self, seal);
+    fn seal(&mut self, _: &mut Seal) {
+        if let Some(plain) = self.plain.take() {
+            *self = JsVal::kept(plain.sealed, self.tag.clone());
         }
     }
     fn unsealed(&self) -> Option<&str> {
-        self.plain.as_deref()
+        self.plain.as_ref().map(|plain| &*plain.subject)
     }
 }
 
@@ -109,11 +126,11 @@ impl PartialEq for JsVal {
 
 impl fmt::Debug for JsVal {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        if f.alternate() {
-            f.write_str(&self.brief)
+        f.write_str(if f.alternate() {
+            self.shown.brief.get_or_init(|| js::briefly(&self.json))
         } else {
-            f.write_str(&self.shown)
-        }
+            self.shown.show.get_or_init(|| js::shown(&self.json))
+        })
     }
 }
 

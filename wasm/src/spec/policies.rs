@@ -1,7 +1,7 @@
 //! A policy's spec: its sources, and the task its handler runs as.
 
-use super::source_state;
-use crate::callbacks::{self, Keyed};
+use super::keyed;
+use crate::callbacks;
 use crate::def::ModelDef;
 use crate::run_handle::RunHandle;
 use crate::task;
@@ -40,20 +40,7 @@ pub(super) fn policy(def: &Rc<ModelDef>, p: usize) -> PolicySpec {
         let keys = {
             let def = def.clone();
             move |trigger: &TriggerVal| {
-                let keyed = Keyed {
-                    source,
-                    id: trigger.source.key(),
-                    event: js_of(&trigger.event, "an event")?,
-                    state: source_state(source, &trigger.state)?,
-                    envelope: callbacks::delivered_envelope(
-                        &trigger.source,
-                        trigger.seq,
-                        trigger.at,
-                        &trigger.command_id,
-                        &trigger.correlation_id,
-                    ),
-                };
-                callbacks::policy_keys(&def, p, &keyed)
+                callbacks::policy_keys(&def, p, &keyed(source, &trigger.delivered())?)
             }
         };
         let mut source = PolicySourceSpec::new(def.origin(source))

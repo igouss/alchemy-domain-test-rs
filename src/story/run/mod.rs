@@ -9,12 +9,12 @@ mod revisions;
 mod sagas;
 
 use crate::dynamic::{Name, ServiceKey, StreamRef};
-use crate::model::Services;
+use crate::model::{ModelDef, NotInModel, Services};
 use crate::runtime::{Inner, RunKey, Scheduler, Shared};
 use crate::story::{
-    Config, Dialect, Provider, Replies, Step, StepFailed, settle, shown, summarize, summarize_all,
+    Config, Dialect, Fail, Provider, Replies, Step, StepFailed, failing, settle, shown, summarize,
+    summarize_all,
 };
-use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::fmt::Debug;
 
@@ -23,7 +23,7 @@ pub(super) async fn run_steps(
     rt: &Shared,
     config: &Config,
     steps: &[Step],
-    scheduler: &RefCell<dyn Scheduler + '_>,
+    scheduler: &mut dyn Scheduler,
     touched: &mut Vec<StreamRef>,
 ) -> Result<(), StepFailed> {
     let mut run = StoryRun {
@@ -52,7 +52,7 @@ struct StoryRun<'a, 's> {
     rt: &'a Shared,
     config: &'a Config,
     steps: &'a [Step],
-    scheduler: &'a RefCell<dyn Scheduler + 's>,
+    scheduler: &'a mut (dyn Scheduler + 's),
     /// The streams the story touched, for the report's "events so far".
     touched: &'a mut Vec<StreamRef>,
     /// The step running, from 1.
@@ -78,11 +78,7 @@ impl<'a> StoryRun<'a, '_> {
             let commits = self.rt.borrow().commits.len();
             self.committed_at.resize(commits, index);
         }
-        if !matches!(s, Step::Rejected { .. })
-            && let Some(unasserted) = self.replies.unasserted(self.dialect())
-        {
-            return Err(unasserted);
-        }
+        (self.replies).before_step(self.dialect(), matches!(s, Step::Rejected { .. }))?;
         let fail = failing(self.step, s.kind());
         match s {
             Step::Clock { at } => self.clock(index, at, fail).await,
@@ -143,6 +139,20 @@ impl<'a> StoryRun<'a, '_> {
         }
     }
 
+    /// The model the story runs.
+    fn model(&self) -> &'a ModelDef {
+        &self.config.model.0
+    }
+
+    /// What `find` finds in the model, or the step fails saying why it is not there.
+    fn known<T>(
+        &self,
+        find: impl FnOnce(&'a ModelDef) -> Result<T, NotInModel>,
+        fail: impl Fail,
+    ) -> Result<T, StepFailed> {
+        find(self.model()).map_err(|why| fail(why.to_string()))
+    }
+
     fn dialect(&self) -> &'a dyn Dialect {
         &*self.config.dialect
     }
@@ -158,7 +168,7 @@ impl<'a> StoryRun<'a, '_> {
     }
 
     /// Let everything the step set off run.
-    async fn settle(&self) -> Result<(), StepFailed> {
+    async fn settle(&mut self) -> Result<(), StepFailed> {
         settle(self.rt, self.scheduler, self.step).await
     }
 
@@ -240,17 +250,5 @@ impl<'a> StoryRun<'a, '_> {
             ));
         }
         loose
-    }
-}
-
-/// How a step fails: its number, and its kind before the message.
-trait Fail: Fn(String) -> StepFailed + Copy {}
-impl<F: Fn(String) -> StepFailed + Copy> Fail for F {}
-
-fn failing(step: usize, kind: &'static str) -> impl Fail {
-    move |message| StepFailed {
-        step,
-        message: format!("{kind}: {message}"),
-        ..Default::default()
     }
 }

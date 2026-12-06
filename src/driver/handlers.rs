@@ -2,7 +2,7 @@
 //! builds it: each command and query it answers by its handler, erased.
 
 use crate::dynamic::{Key, Name, Val};
-use crate::message::{Defect, Exit, Message};
+use crate::message::{Defect, Exit};
 use crate::model::Services;
 use crate::query::PageOptions;
 use crate::time::Timestamp;
@@ -43,6 +43,12 @@ pub struct HandlerDriver<S> {
     pub(super) queries: HashMap<Key, (Name, AnswerQuery<S>)>,
     pub(super) clock: Option<SetClock<S>>,
     pub(super) advance: Option<Advance<S>>,
+}
+
+impl<S> std::fmt::Debug for HandlerDriver<S> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("HandlerDriver").finish_non_exhaustive()
+    }
 }
 
 impl<S> Clone for HandlerDriver<S> {
@@ -127,13 +133,4 @@ impl<S: 'static> Driver for HandlerDriver<S> {
 /// An operation that dies at once with a defect said so.
 fn died<'a>(message: String) -> DriverFuture<'a, Exit<Val, Val>> {
     Box::pin(ready(Exit::Die(Defect::new(message))))
-}
-
-/// A typed handler's exit, as the driver's caller holds it.
-pub(super) fn erased<T: Message, E: Message>(exit: Exit<T, E>) -> Exit<Val, Val> {
-    match exit {
-        Exit::Success(value) => Exit::Success(Val::new(value)),
-        Exit::Failure(error) => Exit::Failure(Val::new(error)),
-        Exit::Die(defect) => Exit::Die(defect),
-    }
 }

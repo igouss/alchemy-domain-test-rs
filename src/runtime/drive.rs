@@ -1,12 +1,12 @@
 use crate::time::Timestamp;
-use std::cell::RefCell;
 use std::future::poll_fn;
 use std::task::{Context, Poll};
 
 use super::{
-    Access, Body, Death, Ended, Failure, Halted, Inner, Note, Ready, RunStatus, RuntimeFailure,
+    Access, Body, Death, Ended, Failure, Inner, Note, Polling, Ready, RunStatus, RuntimeFailure,
     Shared, TaskKey, TaskState, Unit,
 };
+use crate::host::SettleError;
 use crate::message::Defect;
 
 /// Picks which ready unit runs next, and learns what each one read and
@@ -15,7 +15,7 @@ pub(crate) trait Scheduler {
     /// Called only when more than one is ready: the index of the one to run.
     fn choose(&mut self, ready: &[Ready]) -> usize;
     /// A unit ran, or ran on after it waited: what it read and wrote this time.
-    fn ran(&mut self, unit: &Ready, access: Access);
+    fn ran(&mut self, unit: &Unit, access: Access);
 }
 
 /// Runs the first ready unit, in the order they were queued.
@@ -24,46 +24,33 @@ impl Scheduler for InOrder {
     fn choose(&mut self, _: &[Ready]) -> usize {
         0
     }
-    fn ran(&mut self, _: &Ready, _: Access) {}
+    fn ran(&mut self, _: &Unit, _: Access) {}
 }
 
-/// Run one task until it ends, yields its turn, or waits: the unit it ran,
-/// and what it read and wrote.
-pub(super) fn run_unit(rt: &Shared, id: u64, cx: &mut Context<'_>) -> (Ready, Access) {
-    // The task leaves the queue for its poll and goes back to its place
-    // after it, unless it ended: its future reaches the runtime as it runs,
-    // so the runtime is not borrowed across the poll. Nothing that runs
-    // during a poll looks for the task polled (the wakes it can reach wake
-    // only parked tasks), and nothing but this removes a task, so its place
-    // is still its place.
-    let (at, mut task, now) = {
+/// Run the task `id` until it ends, yields its turn, or waits, and tell the
+/// scheduler what its unit read and wrote: the state it is left in, unless
+/// it ended. Its future reaches the runtime as it runs, so it is out of the
+/// queue for its poll.
+fn run_unit(
+    rt: &Shared,
+    id: u64,
+    scheduler: &mut dyn Scheduler,
+    cx: &mut Context<'_>,
+) -> Option<TaskState> {
+    let (mut task, now) = {
         let mut inner = rt.borrow_mut();
-        inner.note = None;
-        inner.external = false;
-        inner.current = Some(id);
-        inner.access = Access::default();
-        let at = inner
-            .tasks
-            .iter()
-            .position(|task| task.id == id)
-            .expect("drive runs a task it read from the queue, with no poll in between");
-        (
-            at,
-            inner.tasks.remove(at),
-            Timestamp::from_millis(inner.now),
-        )
+        let task = inner.tasks.remove(&id)?;
+        inner.polling = Polling {
+            task: Some(id),
+            ..Polling::default()
+        };
+        (task, Timestamp::from_millis(inner.now))
     };
     // Its span starts as it first runs, before its future is made in it.
     if let Some(span) = &task.span {
         span.open(now);
     }
-    let ran = Ready {
-        unit: Unit {
-            task: task.key.clone(),
-            turn: task.turn,
-        },
-        label: task.label.clone(),
-    };
+    let ran = task.unit();
     let mut fut = match task.body {
         Body::Start(start) => start(rt),
         Body::Started(fut) => fut,
@@ -72,11 +59,15 @@ pub(super) fn run_unit(rt: &Shared, id: u64, cx: &mut Context<'_>) -> (Ready, Ac
     let mut dropped = None;
     let mut released = None;
     let mut died = None;
+    let mut left = None;
     let access = {
         let mut inner = rt.borrow_mut();
-        inner.current = None;
-        let note = inner.note.take();
-        let external = std::mem::take(&mut inner.external);
+        let Polling {
+            note,
+            external,
+            access,
+            ..
+        } = std::mem::take(&mut inner.polling);
         let goes_on = match (poll, note) {
             (Poll::Ready(()), _) => false,
             (Poll::Pending, Some(Note::Yielded(what))) => {
@@ -99,10 +90,8 @@ pub(super) fn run_unit(rt: &Shared, id: u64, cx: &mut Context<'_>) -> (Ready, Ac
                 task.state = if external {
                     TaskState::External
                 } else {
-                    TaskState::Parked
+                    TaskState::Parked { wake_at, signal }
                 };
-                task.wake_at = wake_at;
-                task.signal = signal;
                 true
             }
             (Poll::Pending, Some(Note::Died(defect))) => {
@@ -122,7 +111,8 @@ pub(super) fn run_unit(rt: &Shared, id: u64, cx: &mut Context<'_>) -> (Ready, Ac
         };
         if goes_on {
             task.body = Body::Started(fut);
-            inner.tasks.insert(at, task);
+            left = Some(task.state.clone());
+            inner.tasks.insert(id, task);
         } else {
             dropped = Some(fut);
             released = task.span.take().map(|span| {
@@ -130,7 +120,7 @@ pub(super) fn run_unit(rt: &Shared, id: u64, cx: &mut Context<'_>) -> (Ready, Ac
                 (span, ended, Timestamp::from_millis(inner.now))
             });
         }
-        std::mem::take(&mut inner.access)
+        access
     };
     // Dropped outside the borrow: a future may reach the runtime as it goes.
     drop(dropped);
@@ -138,7 +128,8 @@ pub(super) fn run_unit(rt: &Shared, id: u64, cx: &mut Context<'_>) -> (Ready, Ac
     if let Some((span, ended, now)) = released {
         span.release(now, ended);
     }
-    (ran, access)
+    scheduler.ran(&ran, access);
+    left
 }
 
 impl Inner {
@@ -181,77 +172,57 @@ impl Inner {
 /// fails on it (see [`settle`]), a host keeps it for its embedder to read.
 pub(crate) fn drive(
     rt: &Shared,
-    scheduler: &RefCell<dyn Scheduler + '_>,
+    scheduler: &mut dyn Scheduler,
     cx: &mut Context<'_>,
-) -> Poll<Result<(), Halted>> {
+) -> Poll<Result<(), SettleError>> {
     for _ in 0..10_000 {
-        // A host callback's fault halts the run where it stands.
         if let Some(fault) = &rt.borrow().fault {
-            return Poll::Ready(Err(Halted::Faulted(fault.clone())));
+            return Poll::Ready(Err(SettleError::Faulted(fault.clone())));
         }
         // A task in the middle of its turn finishes it before anything else
         // runs, however long its host takes to get there.
-        let busy = rt
-            .borrow()
-            .tasks
-            .iter()
-            .find(|task| task.state == TaskState::Busy)
-            .map(|task| task.id);
+        let busy = rt.borrow().first(|state| matches!(state, TaskState::Busy));
         if let Some(id) = busy {
-            let (ran, access) = run_unit(rt, id, cx);
-            scheduler.borrow_mut().ran(&ran, access);
-            let still = rt
-                .borrow()
-                .tasks
-                .iter()
-                .any(|task| task.id == id && task.state == TaskState::Busy);
-            if still {
+            if matches!(run_unit(rt, id, scheduler, cx), Some(TaskState::Busy)) {
                 return Poll::Pending;
             }
             continue;
         }
-        let ready = {
+        let next = {
             let mut inner = rt.borrow_mut();
             inner.fire_due();
-            inner.ready()
+            let ready = inner.ready();
+            match ready.as_slice() {
+                [] => None,
+                [(id, _)] => Some(*id),
+                _ => {
+                    let choices: Vec<Ready> = ready.iter().map(|(_, task)| task.ready()).collect();
+                    let choice = scheduler.choose(&choices);
+                    Some(ready[choice.min(ready.len() - 1)].0)
+                }
+            }
         };
-        if ready.is_empty() {
-            // Real calls take real time: wait for them instead of spinning.
-            let waiting: Vec<u64> = rt
-                .borrow()
-                .tasks
-                .iter()
-                .filter(|task| task.state == TaskState::External)
-                .map(|task| task.id)
-                .collect();
-            if waiting.is_empty() {
-                return Poll::Ready(Ok(()));
-            }
-            let mut progressed = false;
-            for id in waiting {
-                let (ran, access) = run_unit(rt, id, cx);
-                scheduler.borrow_mut().ran(&ran, access);
-                progressed |= !rt
-                    .borrow()
-                    .tasks
-                    .iter()
-                    .any(|task| task.id == id && task.state == TaskState::External);
-            }
-            if !progressed {
-                return Poll::Pending;
-            }
+        if let Some(id) = next {
+            run_unit(rt, id, scheduler, cx);
             continue;
         }
-        let units: Vec<Ready> = ready.iter().map(|(_, ready)| ready.clone()).collect();
-        let choice = if ready.len() > 1 {
-            scheduler.borrow_mut().choose(&units).min(ready.len() - 1)
-        } else {
-            0
-        };
-        let (ran, access) = run_unit(rt, ready[choice].0, cx);
-        scheduler.borrow_mut().ran(&ran, access);
+        // Real calls take real time: wait for them instead of spinning.
+        let waiting: Vec<u64> = (rt.borrow().tasks.iter())
+            .filter(|(_, task)| matches!(task.state, TaskState::External))
+            .map(|(id, _)| *id)
+            .collect();
+        if waiting.is_empty() {
+            return Poll::Ready(Ok(()));
+        }
+        let mut progressed = false;
+        for id in waiting {
+            progressed |= !matches!(run_unit(rt, id, scheduler, cx), Some(TaskState::External));
+        }
+        if !progressed {
+            return Poll::Pending;
+        }
     }
-    Poll::Ready(Err(Halted::DidNotSettle))
+    Poll::Ready(Err(SettleError::DidNotSettle))
 }
 
 /// Run the model until it settles, as a story's step and `Verify` do:
@@ -262,14 +233,9 @@ pub(crate) fn drive(
 /// A host callback's fault, a failure, or a model that never settles.
 pub(crate) async fn settle(
     rt: &Shared,
-    scheduler: &RefCell<dyn Scheduler + '_>,
+    scheduler: &mut dyn Scheduler,
 ) -> Result<(), RuntimeFailure> {
-    poll_fn(|cx| drive(rt, scheduler, cx))
-        .await
-        .map_err(|halted| match halted {
-            Halted::Faulted(fault) => RuntimeFailure::Faulted(fault),
-            Halted::DidNotSettle => RuntimeFailure::DidNotSettle,
-        })?;
+    (poll_fn(|cx| drive(rt, scheduler, cx)).await).map_err(RuntimeFailure::Halted)?;
     match rt.borrow().failures.first() {
         Some(failure) => Err(RuntimeFailure::Failed(failure.clone())),
         None => Ok(()),

@@ -14,7 +14,7 @@ impl JsHost {
     /// A saga the model runs, by its name, and a run's key.
     fn run_of(&self, saga: &JsValue, key: &JsValue, what: &str) -> Result<(Name, String), JsValue> {
         let saga = js::string(saga, &format!("{what}'s saga"))?;
-        let saga = self.def.sagas[self.def.saga(&saga)?].name.clone();
+        let saga = self.def.saga(&saga)?.name.clone();
         Ok((saga, js::key(key, &format!("{what}'s key"))?))
     }
 }
@@ -79,6 +79,7 @@ impl JsHost {
                 Ok(output) => Ok(ok(js(&output)?)),
                 Err(SagaError::Rejected(rejection)) => Ok(failed(js(&rejection)?)),
                 Err(died @ SagaError::Died(_)) => Err(js::defect(died)),
+                Err(SagaError::NotInModel(why)) => Err(js::defect(why)),
                 Err(SagaError::Defect(defect)) => Err(js::defect(defect)),
                 Err(interrupted @ SagaError::Interrupted) => Err(js::interrupted(interrupted)),
             }

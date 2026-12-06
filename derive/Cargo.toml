@@ -1,15 +1,17 @@
 [package]
 name = "alchemy-domain-derive"
-version = "0.1.0"
-edition = "2024"
 description = "#[derive(Message)] and #[derive(Symbolic)] for alchemy-domain-test: no dependencies, the tokens are read by hand."
-license = "Apache-2.0"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+documentation = "https://docs.rs/alchemy-domain-derive"
+keywords = ["ddd", "event-sourcing", "derive", "testing"]
+categories = ["development-tools::testing", "development-tools::procedural-macro-helpers"]
+include = ["/src/**", "/Cargo.toml", "/LICENSE"]
 
 [lib]
 proc-macro = true
 
-[lints.rust]
-unsafe_code = "forbid"
-
-[lints.clippy]
-pedantic = { level = "warn", priority = -1 }
+[lints]
+workspace = true

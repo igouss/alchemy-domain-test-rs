@@ -15,6 +15,7 @@ pub struct Movements {
 pub const LARGE: Int = Int::new(1000);
 
 /// Counts each account's large deposits and withdrawals, and emits each one.
+#[derive(Debug)]
 pub struct LargeMovements;
 
 impl View for LargeMovements {

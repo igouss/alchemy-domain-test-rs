@@ -1,6 +1,6 @@
 //! Scheduled commands by id: upstream's Schedule.test.ts, in Rust.
 
-use alchemy_domain_test::effects::{self, Due, UnscheduleError};
+use alchemy_domain_test::effects::{Due, UnscheduleError, UnscheduleErrorKind};
 use alchemy_domain_test::prelude::*;
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -23,6 +23,7 @@ pub enum HoldStatus {
     Expired,
 }
 
+#[derive(Debug)]
 pub struct Hold;
 impl Aggregate for Hold {
     const NAME: &'static str = "Hold";
@@ -70,19 +71,20 @@ fn expiry_of(id: &str) -> String {
     format!("expire:{id}")
 }
 
-/// What an unschedule of a hold's expiry names when it fails.
-fn expiry(id: &str) -> effects::Unscheduled {
-    effects::Unscheduled {
-        aggregate: "Hold".into(),
-        id: id.into(),
+/// An unschedule of a hold's expiry that failed so.
+fn expiry(kind: UnscheduleErrorKind, id: &str) -> UnscheduleError {
+    UnscheduleError {
+        kind,
+        stream: Hold::at(id).stream(),
         command_id: expiry_of(id),
     }
 }
 
 /// What each `unschedule` answered, in a run's `Resources`.
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct Unscheduled(RefCell<Vec<Result<(), UnscheduleError>>>);
 
+#[derive(Debug)]
 pub struct HoldDeadline(Rc<Unscheduled>);
 impl Policy for HoldDeadline {
     const NAME: &'static str = "HoldDeadline";
@@ -189,7 +191,7 @@ fn a_release_after_the_command_fired_is_still_recorded_and_unscheduling_says_it_
         .when(ReleaseHold { id: "h-1".into() })
         .then(&h1, [HoldEvent::HoldReleased])
         .resource::<Unscheduled>(|unscheduled| {
-            *unscheduled.0.borrow() == [Err(UnscheduleError::AlreadyExecuted(expiry("h-1")))]
+            *unscheduled.0.borrow() == [Err(expiry(UnscheduleErrorKind::AlreadyExecuted, "h-1"))]
         })
         .check();
 }
@@ -216,9 +218,9 @@ fn unscheduling_twice_or_what_was_never_scheduled_fails() {
         .resource::<Unscheduled>(|unscheduled| {
             *unscheduled.0.borrow()
                 == [
-                    Err(UnscheduleError::NotScheduled(expiry("h-1"))),
+                    Err(expiry(UnscheduleErrorKind::NotScheduled, "h-1")),
                     Ok(()),
-                    Err(UnscheduleError::AlreadyCancelled(expiry("h-1"))),
+                    Err(expiry(UnscheduleErrorKind::AlreadyCancelled, "h-1")),
                 ]
         })
         .check();
@@ -244,6 +246,7 @@ pub enum TicketStatus {
     Stalled,
 }
 
+#[derive(Debug)]
 pub struct Ticket;
 impl Aggregate for Ticket {
     const NAME: &'static str = "Ticket";
@@ -296,7 +299,7 @@ ticket_command!(MarkStalled, |s| if *s == TicketStatus::Open {
 });
 
 /// Arms the stall timer under `stall:<id>`.
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct StallTimer;
 impl Policy for StallTimer {
     const NAME: &'static str = "StallTimer";
@@ -378,7 +381,7 @@ fn a_pending_timer_is_replaced_not_doubled() {
 }
 
 /// Without an id, each schedule is its own: two never replace each other.
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct TwoReminders;
 impl Policy for TwoReminders {
     const NAME: &'static str = "TwoReminders";

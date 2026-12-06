@@ -13,9 +13,7 @@ use std::future::ready;
 use std::rc::Rc;
 use std::time::Duration;
 
-use super::handlers::{
-    Advance, AnswerQuery, HandleCommand, HandlerDriver, SetClock, Start, erased,
-};
+use super::handlers::{Advance, AnswerQuery, HandleCommand, HandlerDriver, SetClock, Start};
 use super::{CommandRef, DriverError, DriverFuture, DriverProblem, QueryRef};
 
 /// A driver being declared, whose sessions are `S`s: a handler per command
@@ -28,6 +26,7 @@ use super::{CommandRef, DriverError, DriverFuture, DriverProblem, QueryRef};
 ///
 /// See [the module](super) for an example.
 #[must_use = "a driver is declared for nothing until it is built: end it with .build()"]
+#[derive(Debug)]
 pub struct DriverBuilder<S> {
     driver: HandlerDriver<S>,
     problems: Vec<DriverProblem>,
@@ -72,7 +71,7 @@ impl<S: 'static> DriverBuilder<S> {
             CommandRef::of::<C>(),
             command_handler(move |session, value, services| {
                 Box::pin(ready(match command_of::<C>(value) {
-                    Ok(command) => erased(handle(session, command, services)),
+                    Ok(command) => handle(session, command, services).erased(),
                     Err(defect) => Exit::Die(defect),
                 }))
             }),
@@ -92,7 +91,7 @@ impl<S: 'static> DriverBuilder<S> {
                 let command = command_of::<C>(value);
                 Box::pin(async move {
                     match command {
-                        Ok(command) => erased(handle(session, command, services).await),
+                        Ok(command) => handle(session, command, services).await.erased(),
                         Err(defect) => Exit::Die(defect),
                     }
                 })
@@ -109,7 +108,7 @@ impl<S: 'static> DriverBuilder<S> {
             QueryRef::of::<Q>(),
             query_handler(move |session, input, _, services| {
                 Box::pin(ready(match input_of::<Q>(input) {
-                    Ok(input) => erased(answer(session, input, services)),
+                    Ok(input) => answer(session, input, services).erased(),
                     Err(defect) => Exit::Die(defect),
                 }))
             }),
@@ -129,7 +128,7 @@ impl<S: 'static> DriverBuilder<S> {
                 let input = input_of::<Q>(input);
                 Box::pin(async move {
                     match input {
-                        Ok(input) => erased(answer(session, input, services).await),
+                        Ok(input) => answer(session, input, services).await.erased(),
                         Err(defect) => Exit::Die(defect),
                     }
                 })
@@ -152,7 +151,7 @@ impl<S: 'static> DriverBuilder<S> {
             query_handler(move |session, input, page, services| {
                 let request = clamped(take, page);
                 Box::pin(ready(match input_of::<Q>(input) {
-                    Ok(input) => erased(answer(session, input, &request, services)),
+                    Ok(input) => answer(session, input, &request, services).erased(),
                     Err(defect) => Exit::Die(defect),
                 }))
             }),
@@ -176,7 +175,7 @@ impl<S: 'static> DriverBuilder<S> {
                 let input = input_of::<Q>(input);
                 Box::pin(async move {
                     match input {
-                        Ok(input) => erased(answer(session, input, &request, services).await),
+                        Ok(input) => answer(session, input, &request, services).await.erased(),
                         Err(defect) => Exit::Die(defect),
                     }
                 })

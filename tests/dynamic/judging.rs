@@ -11,8 +11,9 @@ use alchemy_domain_test::dynamic::{
     AggregateSpec, DecisionSpec, DynEffects, DynScenario, Halt, ModelSpec, Name, Origin,
     PolicyHandler, PolicySourceSpec, PolicySpec, ReadsVal, Val,
 };
+use alchemy_domain_test::effects::Effects;
 use alchemy_domain_test::host::{DynHost, Host, SendOptions};
-use alchemy_domain_test::story::{Story, StoryFailure};
+use alchemy_domain_test::story::Story;
 use std::rc::Rc;
 
 /// `Counter`, declaring `Added` and `Loud`: `Add` declares `Added` and
@@ -41,14 +42,6 @@ fn model(more: impl FnOnce(ModelSpec) -> ModelSpec) -> alchemy_domain_test::mode
         .expect("the model is well defined")
 }
 
-/// A story of `model(more)` that fails.
-fn failure_of(more: impl FnOnce(ModelSpec) -> ModelSpec, scenario: DynScenario) -> StoryFailure {
-    match scenario.outcome(&Story::new(model(more))) {
-        Err(Halt::Failed(failure)) => failure,
-        other => panic!("expected the story to fail, got {other:?}"),
-    }
-}
-
 #[test]
 fn what_a_command_declares_is_decided() {
     DynScenario::new()
@@ -58,83 +51,6 @@ fn what_a_command_declares_is_decided() {
         .rejected(msg("NotPositive", "c-1", 0))
         .outcome(&Story::new(model(|model| model)))
         .unwrap_or_else(|halt| panic!("{halt:?}"));
-}
-
-#[test]
-fn an_event_the_command_does_not_declare_fails_its_step_and_commits_nothing() {
-    // `Counter` declares `Loud`; `Shout` does not.
-    let failed = failure_of(
-        |model| model,
-        DynScenario::new().when(msg("Shout", "c-1", 1)),
-    );
-    assert_eq!(
-        failed.reason(),
-        "When: DefinitionError: Counter.decide.Shout returned 'Loud', which Shout does not declare in events"
-    );
-    assert_eq!(touched(&failed), [("Counter/c-1", vec![])]);
-}
-
-#[test]
-fn a_rejection_the_command_does_not_declare_fails_its_step() {
-    let failed = failure_of(
-        |model| model,
-        DynScenario::new().when(msg("Grumble", "c-1", 0)),
-    );
-    assert_eq!(
-        failed.reason(),
-        "When: DefinitionError: Counter.decide.Grumble returned 'NotPositive', which Grumble does not declare in rejects"
-    );
-}
-
-#[test]
-fn the_command_is_judged_before_its_aggregate() {
-    // Neither `Shout` nor `Counter` declares `Whisper`: the command's
-    // declaration is judged first, as upstream's Kernel judges before it commits.
-    let failed = failure_of(
-        |model| {
-            model.aggregate(
-                AggregateSpec::new(
-                    "Quiet",
-                    msg("Count", "", 0),
-                    |_: &mut Val, _: &Val, _: &_| Ok(()),
-                )
-                .events(["Hushed"])
-                .command(recording("Whisper", "Whispered").events(["Hushed"])),
-            )
-        },
-        DynScenario::new().when(msg("Whisper", "q-1", 1)),
-    );
-    assert_eq!(
-        failed.reason(),
-        "When: DefinitionError: Quiet.decide.Whisper returned 'Whispered', which Whisper does not declare in events"
-    );
-}
-
-#[test]
-fn a_policy_whose_command_answers_an_undeclared_event_dies() {
-    let shouting: PolicyHandler = Rc::new(|_, cx: alchemy_domain_test::effects::Effects, _| {
-        Box::pin(async move {
-            drop(cx.send_val(msg("Shout", "c-1", 1)).await);
-        })
-    });
-    let failed = failure_of(
-        |model| {
-            model.policy(
-                PolicySpec::new("Shouting", move |_| Ok(shouting.clone())).source(
-                    PolicySourceSpec::new(Origin::Aggregate(Name::from("Counter")))
-                        .reacts(|event: &Val| Ok(event.tag() == "Added")),
-                ),
-            )
-        },
-        DynScenario::new()
-            .when(msg("Add", "c-1", 1))
-            .then(&counter(), [msg("Added", "c-1", 1)]),
-    );
-    assert_eq!(
-        failed.reason(),
-        "a policy or projection failed: policy Shouting ← Added (Counter/c-1#1) died: DefinitionError: Counter.decide.Shout returned 'Loud', which Shout does not declare in events"
-    );
-    assert_eq!(touched(&failed), [("Counter/c-1", vec!["Added"])]);
 }
 
 #[test]
@@ -172,60 +88,135 @@ fn moving(answer: impl Fn(&ReadsVal) + 'static) -> DecisionSpec {
     .rejects(["NotPositive"])
 }
 
-/// A story that sends `Move` to `moving(answer)`, which fails.
-fn move_failure(answer: impl Fn(&ReadsVal) + 'static, n: i64) -> StoryFailure {
-    failure_of(
-        |model| model.decision(moving(answer)),
-        DynScenario::new().when(msg("Move", "", n)),
+/// `Move`, of `moving(answer)`, in the model.
+fn move_answering(answer: impl Fn(&ReadsVal) + 'static) -> Box<dyn FnOnce(ModelSpec) -> ModelSpec> {
+    Box::new(|model| model.decision(moving(answer)))
+}
+
+/// A policy `Shouting` that sends `Shout` after each `Added`.
+fn shouting(model: ModelSpec) -> ModelSpec {
+    let shouting: PolicyHandler = Rc::new(|_, cx: Effects, _| {
+        Box::pin(async move {
+            drop(cx.send_val(msg("Shout", "c-1", 1)).await);
+        })
+    });
+    model.policy(
+        PolicySpec::new("Shouting", move |_| Ok(shouting.clone())).source(
+            PolicySourceSpec::new(Origin::Aggregate(Name::from("Counter")))
+                .reacts(|event: &Val| Ok(event.tag() == "Added")),
+        ),
     )
 }
 
-#[test]
-fn a_decision_that_records_an_event_its_command_does_not_declare_commits_nothing() {
-    let failed = move_failure(
-        |recording| {
-            recording.record(0, msg("Added", "c-1", 1)).unwrap();
-            recording.record(0, msg("Loud", "c-1", 2)).unwrap();
-        },
-        1,
-    );
-    assert_eq!(
-        failed.reason(),
-        "When: DefinitionError: Move.decide.Move returned 'Loud', which Move does not declare in events"
-    );
-    assert_eq!(touched(&failed), [("Counter/c-1", vec![])]);
+/// An aggregate `Quiet` declaring `Hushed`, whose `Whisper` records
+/// `Whispered` and declares `Hushed`.
+fn quiet(model: ModelSpec) -> ModelSpec {
+    model.aggregate(
+        AggregateSpec::new(
+            "Quiet",
+            msg("Count", "", 0),
+            |_: &mut Val, _: &Val, _: &_| Ok(()),
+        )
+        .events(["Hushed"])
+        .command(recording("Whisper", "Whispered").events(["Hushed"])),
+    )
 }
 
-#[test]
-fn a_decision_that_refuses_with_a_rejection_its_command_does_not_declare_fails() {
-    let failed = move_failure(|_| {}, 11);
-    assert_eq!(
-        failed.reason(),
-        "When: DefinitionError: Move.decide.Move returned 'TooLarge', which Move does not declare in rejects"
-    );
-}
+/// What answers an undeclared decision, the model it answers in (`more` of
+/// `declaring`), what runs on it, the reason it fails with, and the events
+/// each stream it touched holds after.
+type Row = (
+    &'static str,
+    Box<dyn FnOnce(ModelSpec) -> ModelSpec>,
+    DynScenario,
+    String,
+    Vec<(&'static str, Vec<&'static str>)>,
+);
 
 #[test]
-fn what_a_decision_answers_is_judged_in_the_order_it_answers_it() {
-    let unread = "When: DefinitionError: Move returned Added, which is not an event recorded with a read instance's `record`";
-    let undeclared = "When: DefinitionError: Move.decide.Move returned 'Loud', which Move does not declare in events";
-    // An event it did not record on an instance it read, then one it does not declare.
-    let stray_first = move_failure(
-        |recording| {
-            recording.stray("Added");
-            recording.record(0, msg("Loud", "c-1", 2)).unwrap();
-        },
-        1,
-    );
-    assert_eq!(stray_first.reason(), unread);
-    // The other way round.
-    let undeclared_first = move_failure(
-        |recording| {
-            recording.record(0, msg("Loud", "c-1", 2)).unwrap();
-            recording.stray("Added");
-        },
-        1,
-    );
-    assert_eq!(undeclared_first.reason(), undeclared);
-    assert_eq!(touched(&undeclared_first), [("Counter/c-1", vec![])]);
+fn an_undeclared_decision_fails_what_sent_the_command_and_commits_nothing() {
+    let shout = "DefinitionError: Counter.decide.Shout returned 'Loud', which Shout does not declare in events";
+    let move_loud = "When: DefinitionError: Move.decide.Move returned 'Loud', which Move does not declare in events";
+    let when = |command, id, n| DynScenario::new().when(msg(command, id, n));
+    let rows: Vec<Row> = vec![
+        (
+            // `Counter` declares `Loud`; `Shout` does not.
+            "an event of a command",
+            Box::new(|model| model),
+            when("Shout", "c-1", 1),
+            format!("When: {shout}"),
+            vec![("Counter/c-1", vec![])],
+        ),
+        (
+            "a rejection of a command",
+            Box::new(|model| model),
+            when("Grumble", "c-1", 0),
+            "When: DefinitionError: Counter.decide.Grumble returned 'NotPositive', which Grumble does not declare in rejects".to_string(),
+            vec![("Counter/c-1", vec![])],
+        ),
+        (
+            // Neither `Whisper` nor `Quiet` declares `Whispered`: the command's
+            // declaration is judged first, as upstream's Kernel judges before it commits.
+            "a command, before its aggregate",
+            Box::new(quiet),
+            when("Whisper", "q-1", 1),
+            "When: DefinitionError: Quiet.decide.Whisper returned 'Whispered', which Whisper does not declare in events".to_string(),
+            vec![("Quiet/q-1", vec![])],
+        ),
+        (
+            "a policy's command",
+            Box::new(shouting),
+            when("Add", "c-1", 1).then(&counter(), [msg("Added", "c-1", 1)]),
+            format!(
+                "a policy or projection failed: policy Shouting ← Added (Counter/c-1#1) died: {shout}"
+            ),
+            vec![("Counter/c-1", vec!["Added"])],
+        ),
+        (
+            "an event of a decision",
+            move_answering(|recording| {
+                recording.record(0, msg("Added", "c-1", 1)).unwrap();
+                recording.record(0, msg("Loud", "c-1", 2)).unwrap();
+            }),
+            when("Move", "", 1),
+            move_loud.to_string(),
+            vec![("Counter/c-1", vec![])],
+        ),
+        (
+            "a rejection of a decision",
+            move_answering(|_| {}),
+            when("Move", "", 11),
+            "When: DefinitionError: Move.decide.Move returned 'TooLarge', which Move does not declare in rejects".to_string(),
+            vec![("Counter/c-1", vec![])],
+        ),
+        (
+            // What a decision answers is judged in the order it answers it.
+            "an unread event, then an undeclared one",
+            move_answering(|recording| {
+                recording.stray("Added");
+                recording.record(0, msg("Loud", "c-1", 2)).unwrap();
+            }),
+            when("Move", "", 1),
+            "When: DefinitionError: Move returned Added, which is not an event recorded with a read instance's `record`".to_string(),
+            vec![("Counter/c-1", vec![])],
+        ),
+        (
+            "an undeclared event, then an unread one",
+            move_answering(|recording| {
+                recording.record(0, msg("Loud", "c-1", 2)).unwrap();
+                recording.stray("Added");
+            }),
+            when("Move", "", 1),
+            move_loud.to_string(),
+            vec![("Counter/c-1", vec![])],
+        ),
+    ];
+    for (answers, more, scenario, reason, streams) in rows {
+        let failed = match scenario.outcome(&Story::new(model(more))) {
+            Err(Halt::Failed(failure)) => failure,
+            other => panic!("{answers}: expected the story to fail, got {other:?}"),
+        };
+        assert_eq!(failed.reason(), reason, "{answers}");
+        assert_eq!(touched(&failed), streams, "{answers}");
+    }
 }

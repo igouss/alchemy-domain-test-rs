@@ -5,7 +5,7 @@ use alchemy_domain_test::projection::{Input, Rewrites, Rewritten, StreamWrites};
 /// Appends a new card to an account's `AccountCard` stream whenever its
 /// balance moves: one entry per movement, numbered by the input's position
 /// in the key's input log (a restated card by the rewrite's row of it).
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct AccountCards;
 
 impl Projection for AccountCards {

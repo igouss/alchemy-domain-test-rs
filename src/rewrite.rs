@@ -14,7 +14,6 @@ use crate::dynamic::{
 use crate::message::Defect;
 use crate::message::{Message, typed};
 use crate::resources::Resources;
-use std::any::TypeId;
 use std::fmt;
 use std::rc::Rc;
 
@@ -163,6 +162,7 @@ pub trait Compaction: 'static {
 }
 
 /// The events a compaction is about to remove, oldest first.
+#[derive(Debug)]
 pub struct Batch<'a, A: Aggregate> {
     /// The instance being compacted.
     pub id: &'a str,
@@ -245,8 +245,7 @@ pub(crate) fn rewrite_spec<R: Rewrite>() -> RewriteSpec {
         })
         .deletes(|input: &Val| input.downcast_ref::<R>().is_some_and(Rewrite::deletes));
     RewriteSpec {
-        aggregate_ty: Some(TypeId::of::<R::Aggregate>()),
-        ty: Some(TypeId::of::<R>()),
+        listing: spec.listing.typed::<R, R::Aggregate>(),
         ..spec
     }
 }
@@ -271,7 +270,7 @@ impl<C: Compaction> CompactionHandler for BoundCompaction<C> {
             .iter()
             .map(|(event, envelope)| {
                 typed::<<C::Aggregate as Aggregate>::Event>(event, "an event")
-                    .map(|event| (event, envelope.clone()))
+                    .map(|event| (event, *envelope))
             })
             .collect::<Result<_, _>>()
             .map_err(|fault| fault.to_string())?;
@@ -300,8 +299,7 @@ pub(crate) fn compaction_spec<C: Compaction>(
         },
     );
     CompactionSpec {
-        aggregate_ty: Some(TypeId::of::<C::Aggregate>()),
-        ty: Some(TypeId::of::<C>()),
+        listing: spec.listing.typed::<C, C::Aggregate>(),
         ..spec
     }
 }

@@ -27,13 +27,7 @@ impl DynScenario {
             }),
             commit: Rc::new(move |inner, aggregate| {
                 inner
-                    .commit(
-                        aggregate,
-                        &id,
-                        events.clone(),
-                        &Cause::untraced("given"),
-                        true,
-                    )
+                    .commit(aggregate, &id, events.clone(), &Cause::untraced("given"))
                     .map_err(|unstorable| unstorable.to_string())?;
                 Ok(inner
                     .instance(aggregate, &id)

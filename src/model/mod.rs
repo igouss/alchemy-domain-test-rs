@@ -20,10 +20,10 @@ pub use crate::definition::{
     BlockKind, Consumer, Decider, DefinitionError, DefinitionProblem, MissingSource, NotInModel,
     OnAggregate,
 };
-pub use crate::policy::lower::PolicySources;
-pub use crate::projection::lower::ProjectionSources;
+pub use crate::policy::PolicySources;
+pub use crate::projection::ProjectionSources;
 pub use crate::resources::Resources;
-pub use crate::view::lower::ViewSources;
+pub use crate::view::ViewSources;
 pub use builder::ModelBuilder;
 pub use relation::{Instance, Over, Related};
 pub use world::World;
@@ -33,7 +33,7 @@ mod relation;
 mod world;
 
 use crate::dynamic::{
-    AggregateSpec, CompactionSpec, DecisionSpec, Key, Name, OperationSpec, PolicySpec,
+    AggregateSpec, CompactionSpec, DecisionSpec, Key, Name, OperationSpec, Origin, PolicySpec,
     ProjectionSpec, QuerySpec, RewriteSpec, SagaSpec, ServiceKey, StreamSpec, ViewSpec,
 };
 use crate::verify::{RuleId, RuleKind};
@@ -78,12 +78,26 @@ pub(crate) struct ModelDef {
     /// one's type declares it.
     pub operations: Vec<OperationSpec>,
     pub rules: Vec<ModelRule>,
+    /// Who consumes each origin's events: indexed once the model is built
+    /// ([`index_consumers`](Self::index_consumers)).
+    consumers: HashMap<Origin, Consumers>,
+}
+
+/// Who consumes one origin's events: each view, projection and policy that
+/// has it as a source, by the consumer's place in the model and the
+/// source's place in it, in the order the model declares them.
+#[derive(Default)]
+pub(crate) struct Consumers {
+    pub views: Vec<(usize, usize)>,
+    pub projections: Vec<(usize, usize)>,
+    pub policies: Vec<(usize, usize)>,
 }
 
 /// A rule that holds across the model: an invariant, a relation, an
 /// `eventually` or a `sometimes`.
 pub(crate) struct ModelRule {
-    pub name: Name,
+    /// As reports name it: `Bank.ATransferCompletes`.
+    pub id: RuleId,
     pub kind: RuleKind,
     pub holds: WorldRule,
     /// For a relation: the aggregates it is about, by name and type, which
@@ -109,7 +123,42 @@ impl ModelDef {
             compactions: Vec::new(),
             operations: Vec::new(),
             rules: Vec::new(),
+            consumers: HashMap::new(),
         }
+    }
+
+    /// Index who consumes each origin's events, once everything is hosted.
+    pub fn index_consumers(&mut self) {
+        let mut consumers: HashMap<Origin, Consumers> = HashMap::new();
+        for (v, view) in self.views.iter().enumerate() {
+            for (s, source) in view.sources.iter().enumerate() {
+                let of = consumers.entry(source.origin.clone()).or_default();
+                of.views.push((v, s));
+            }
+        }
+        for (p, projection) in self.projections.iter().enumerate() {
+            for (s, source) in projection.sources.iter().enumerate() {
+                let of = consumers.entry(source.origin.clone()).or_default();
+                of.projections.push((p, s));
+            }
+        }
+        for (p, policy) in self.policies.iter().enumerate() {
+            for (s, source) in policy.sources.iter().enumerate() {
+                let of = consumers.entry(source.origin.clone()).or_default();
+                of.policies.push((p, s));
+            }
+        }
+        self.consumers = consumers;
+    }
+
+    /// Who consumes the events of `origin`.
+    pub fn consumers(&self, origin: &Origin) -> &Consumers {
+        const NONE: &Consumers = &Consumers {
+            views: Vec::new(),
+            projections: Vec::new(),
+            policies: Vec::new(),
+        };
+        self.consumers.get(origin).unwrap_or(NONE)
     }
 
     pub fn aggregate(&self, name: &str) -> Option<&AggregateSpec> {
@@ -122,9 +171,19 @@ impl ModelDef {
     pub fn view(&self, name: &str) -> Option<&ViewSpec> {
         self.views.iter().find(|v| v.name == name)
     }
-    /// One of the model's rules, as reports name it: `Bank.ATransferCompletes`.
-    pub fn rule_id(&self, rule: &ModelRule) -> RuleId {
-        RuleId::new(Name::new(&self.name), rule.name.clone())
+    /// Whether a run keeps what a rewrite replays: every delivery to the
+    /// views and projections, and every input each projection was given.
+    /// Only a rewrite the model lists runs, so a model that lists none
+    /// never reads them.
+    pub fn keeps_journal(&self) -> bool {
+        !self.rewrites.is_empty()
+    }
+
+    /// Whether a run keeps the first event each view key folded from each
+    /// aggregate stream: only a compaction's roll-up reads it, and only a
+    /// compaction the model lists runs.
+    pub fn keeps_folds(&self) -> bool {
+        !self.compactions.is_empty()
     }
 
     /// The model's rules of one kind, in the order they were declared.
@@ -132,38 +191,83 @@ impl ModelDef {
         self.rules.iter().filter(move |rule| rule.kind == kind)
     }
 
-    /// The model's aggregate of this name and type, or why there is none:
-    /// a type of the same name that is not the model's is not in it.
-    pub fn aggregate_of(&self, name: &str, key: &Key) -> Result<usize, NotInModel> {
-        match self.aggregate_index(name) {
-            None => Err(self.absent(BlockKind::Aggregate, name)),
-            Some(at) if !key.finds(&self.aggregates[at].name, self.aggregates[at].ty) => {
-                Err(self.other_type(BlockKind::Aggregate, name))
-            }
-            Some(at) => Ok(at),
+    /// The place among `blocks` (the model's of one kind, each with its name
+    /// and the Rust type it was lowered from) of the one of this name that
+    /// `key` finds, or why there is none: a type of the same name that is
+    /// not the model's is not in it.
+    fn find<T>(
+        &self,
+        kind: BlockKind,
+        blocks: &[T],
+        named: fn(&T) -> (&Name, Option<TypeId>),
+        name: &str,
+        key: &Key,
+    ) -> Result<usize, NotInModel> {
+        let at = (blocks.iter())
+            .position(|block| *named(block).0 == name)
+            .ok_or_else(|| self.absent(kind, name))?;
+        let (found, ty) = named(&blocks[at]);
+        if key.finds(found, ty) {
+            Ok(at)
+        } else {
+            Err(self.other_type(kind, name))
         }
+    }
+
+    /// The place of the model's aggregate of this name and type, or why there is none.
+    pub fn aggregate_of(&self, name: &str, key: &Key) -> Result<usize, NotInModel> {
+        self.find(
+            BlockKind::Aggregate,
+            &self.aggregates,
+            |spec| (&spec.name, spec.ty),
+            name,
+            key,
+        )
     }
 
     /// The model's view of this name and type, or why there is none.
     pub fn view_of(&self, name: &str, key: &Key) -> Result<&ViewSpec, NotInModel> {
-        match self.view(name) {
-            None => Err(self.absent(BlockKind::View, name)),
-            Some(def) if !key.finds(&def.name, def.ty) => {
-                Err(self.other_type(BlockKind::View, name))
-            }
-            Some(def) => Ok(def),
-        }
+        let at = self.find(
+            BlockKind::View,
+            &self.views,
+            |spec| (&spec.name, spec.ty),
+            name,
+            key,
+        )?;
+        Ok(&self.views[at])
     }
 
     /// The place of the model's saga of this name and type, or why there is none.
     pub fn saga_of(&self, name: &str, key: &Key) -> Result<usize, NotInModel> {
-        match self.sagas.iter().position(|saga| saga.name == name) {
-            None => Err(self.absent(BlockKind::Saga, name)),
-            Some(at) if !key.finds(&self.sagas[at].name, self.sagas[at].ty) => {
-                Err(self.other_type(BlockKind::Saga, name))
-            }
-            Some(at) => Ok(at),
-        }
+        self.find(
+            BlockKind::Saga,
+            &self.sagas,
+            |spec| (&spec.name, spec.ty),
+            name,
+            key,
+        )
+    }
+
+    /// The place of the model's query of this name and type, or why there is none.
+    pub fn query_of(&self, name: &str, key: &Key) -> Result<usize, NotInModel> {
+        self.find(
+            BlockKind::Query,
+            &self.queries,
+            |spec| (&spec.name, spec.ty),
+            name,
+            key,
+        )
+    }
+
+    /// The place of the model's stream of this name and type, or why there is none.
+    pub fn stream_of(&self, name: &str, key: &Key) -> Result<usize, NotInModel> {
+        self.find(
+            BlockKind::Stream,
+            &self.streams,
+            |spec| (&spec.name, spec.ty),
+            name,
+            key,
+        )
     }
 
     /// What decides a command (named `name`), or why nothing does.
@@ -197,7 +301,7 @@ impl ModelDef {
 }
 
 /// The services provided to commands, each by its key: a typed one by its type.
-#[derive(Clone, Default)]
+#[derive(Debug, Clone, Default)]
 pub struct Services(Rc<HashMap<ServiceKey, Rc<dyn Any>>>);
 
 impl Services {
@@ -243,6 +347,12 @@ impl Services {
 /// A model, built and checked. Cheap to clone.
 #[derive(Clone)]
 pub struct Model(pub(crate) Rc<ModelDef>);
+
+impl std::fmt::Debug for Model {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("Model").finish_non_exhaustive()
+    }
+}
 
 impl Model {
     /// Start declaring a model.

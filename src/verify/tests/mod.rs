@@ -8,9 +8,8 @@ mod driver;
 mod dynamic;
 mod prover;
 
-#[test]
-fn a_report_crosses_threads() {
-    fn shared<T: Send + Sync>() {}
+const _: () = {
+    const fn shared<T: Send + Sync>() {}
     shared::<Report>();
     shared::<NotVerified>();
-}
+};

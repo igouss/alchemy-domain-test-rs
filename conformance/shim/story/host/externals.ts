@@ -10,7 +10,7 @@ import { ExternalSystemSchemaError } from "../../../node_modules/@alchemy.run/do
 import { fxCall } from "../fx.ts";
 import type { Session } from "../session.ts";
 import type { SpanContextJson } from "../telemetry.ts";
-import { codecOf, encodeInstance, normalize } from "../values.ts";
+import { codecOf, encodeError, normalize, successCodec, type Codec } from "../values.ts";
 
 /**
  * The clients of the model's external systems, added to the story's services, and the adapters
@@ -49,9 +49,9 @@ export const hostExternals = (session: Session) => {
       systemClient(name, ops, (op, _args, answer) => {
         const spec = system.ops[op];
         // A value the operation's schema rejects is upstream's client's defect (ExternalSystem.ts makeCheck).
-        const checked = (part: "success" | "error", schema: any, json: unknown) =>
+        const checked = (part: "success" | "error", codec: () => Codec, json: unknown) =>
           Effect.try({
-            try: () => codecOf(schema).decode(json),
+            try: () => codec().decode(json),
             catch: (e: any) =>
               new ExternalSystemSchemaError({
                 system: name,
@@ -61,11 +61,10 @@ export const hostExternals = (session: Session) => {
               } as any),
           }).pipe(Effect.orDie);
         if (answer.ok) {
-          const schema = spec.success === undefined ? Schema.Void : "ast" in spec.success ? spec.success : Schema.Struct(spec.success);
-          return checked("success", schema, answer.value ?? null);
+          return checked("success", () => successCodec(spec), answer.value ?? null);
         }
         const errorSchema = spec.error === undefined ? Schema.Never : Array.isArray(spec.error) ? Schema.Union(spec.error) : spec.error;
-        return Effect.flatMap(checked("error", errorSchema, answer.error), Effect.fail);
+        return Effect.flatMap(checked("error", () => codecOf(errorSchema), answer.error), Effect.fail);
       }),
     );
   }
@@ -107,14 +106,7 @@ export const hostExternals = (session: Session) => {
             const list = realExits.get(callKey(name, op, args)) ?? [];
             list.push(exit);
             realExits.set(callKey(name, op, args), list);
-            const e: any = error.value;
-            let json: unknown;
-            try {
-              json = e !== null && typeof e === "object" && "_tag" in e ? encodeInstance(e) : normalize(e);
-            } catch {
-              json = normalize(e);
-            }
-            return { ok: false, error: json };
+            return { ok: false, error: encodeError(error.value) };
           },
         },
       ]),

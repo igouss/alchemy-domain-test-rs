@@ -38,7 +38,7 @@ impl Effects {
     /// Where the run of the saga `saga` under `key` is, having read it.
     pub(crate) fn run_status(&self, run: &RunKey) -> Option<RunStatus> {
         let mut inner = self.rt.borrow_mut();
-        inner.access.read(Resource::Run(run.clone()));
+        inner.polling.access.read(Resource::Run(run.clone()));
         inner.sagas.get(run).cloned()
     }
 
@@ -62,7 +62,7 @@ impl Effects {
             return Ok(());
         };
         let mut inner = self.rt.borrow_mut();
-        inner.access.read(Resource::Run((**run).clone()));
+        inner.polling.access.read(Resource::Run((**run).clone()));
         if inner.interrupts.contains(&**run) {
             Err(Interrupted)
         } else {
@@ -169,7 +169,7 @@ impl Effects {
         loop {
             let found = {
                 let mut inner = self.rt.borrow_mut();
-                inner.access.read(Resource::Signal(key.clone()));
+                inner.polling.access.read(Resource::Signal(key.clone()));
                 inner.signals.get(&key).cloned()
             };
             if found.is_some() {

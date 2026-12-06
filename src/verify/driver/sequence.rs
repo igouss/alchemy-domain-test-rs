@@ -2,7 +2,7 @@
 //! reference: what it breaks, each with the spec that does it again.
 
 use crate::driver::{CommandRef, Driver};
-use crate::dynamic::ClockAt;
+use crate::dynamic::{ClockAt, Val};
 use crate::message::Exit;
 use crate::spec::probe::{InSession, held};
 use crate::spec::step::SpecStep;
@@ -10,10 +10,12 @@ use crate::time::Timestamp;
 use std::ops::ControlFlow;
 
 use super::super::Action;
-use super::super::run::{message, unwinding};
+use super::super::prover::panic_message;
+use super::super::run::unwinding;
 use super::counterexample::{Did, Side, asked, said, same, sent, spec_of, unasserted};
 use super::report::Answered;
 use super::search::{Finding, Search};
+use super::{Claim, Probed};
 
 /// What a sequence did so far, kept outside its run: a panic in a
 /// driver's code leaves it to report.
@@ -21,12 +23,27 @@ pub(super) struct Done {
     trace: Vec<Did>,
     /// How many commands it sent.
     commands: usize,
-    /// What it is doing, while it does it: on which side, said how, and
-    /// the steps that do it again.
-    doing: Option<(Side, String, Vec<SpecStep>)>,
+    /// What it is doing, while it does it.
+    doing: Option<Doing>,
     findings: Vec<Finding>,
     /// Each invariant this sequence broke: it is not checked again.
     broken: Vec<bool>,
+}
+
+/// What a sequence is doing, kept while a driver runs it: what a panic in
+/// the driver's code reports. It is said only when it panics.
+#[derive(Clone, Copy)]
+enum Doing {
+    /// Starting a session on a side.
+    Starting(Side),
+    /// Setting a side's clock.
+    Clock(Side, Timestamp),
+    /// Sending a side the action at this index.
+    Sending(Side, usize),
+    /// Checking the system against the invariant at this index.
+    Checking(usize),
+    /// Asking a side the probe at this index.
+    Probing(Side, usize),
 }
 
 /// The sessions a sequence runs in.
@@ -59,12 +76,8 @@ impl<D: Driver, R: Driver> Search<'_, D, R> {
         match ran {
             Ok(ran) => ran.map(|()| done.findings),
             Err(payload) => {
-                let why = message(&*payload);
-                let (side, what, ending) = done.doing.take().unwrap_or((
-                    Side::System,
-                    "the sequence".to_string(),
-                    Vec::new(),
-                ));
+                let why = panic_message(&*payload);
+                let (side, what, ending) = self.panicked(done.doing.take());
                 let (property, whose) = match side {
                     Side::System => (self.never_dies(), ""),
                     Side::Reference => (self.reference_never_dies(), "the reference: "),
@@ -82,12 +95,12 @@ impl<D: Driver, R: Driver> Search<'_, D, R> {
         looked: &mut [usize],
         done: &mut Done,
     ) -> Result<(), String> {
-        done.doing = Some((Side::System, "starting a session".into(), Vec::new()));
+        done.doing = Some(Doing::Starting(Side::System));
         let system = (self.system.start().await)
             .map_err(|defect| format!("the system could not start a session: {defect}"))?;
         let reference = match self.reference {
             Some(reference) => {
-                done.doing = Some((Side::Reference, "starting a session".into(), Vec::new()));
+                done.doing = Some(Doing::Starting(Side::Reference));
                 Some((reference.start().await).map_err(|defect| {
                     format!("the reference could not start a session: {defect}")
                 })?)
@@ -105,8 +118,7 @@ impl<D: Driver, R: Driver> Search<'_, D, R> {
             return Ok(());
         }
         for &pick in picks {
-            let action = &self.settings.actions[pick];
-            if let Some(at) = action.at
+            if let Some(at) = self.settings.actions[pick].at
                 && sessions.clock.is_none_or(|clock| at > clock)
             {
                 sessions.clock = Some(at);
@@ -120,7 +132,7 @@ impl<D: Driver, R: Driver> Search<'_, D, R> {
                 }
             }
             if self
-                .sent(&mut sessions, action, looked, done)
+                .sent(&mut sessions, pick, looked, done)
                 .await
                 .is_break()
                 || self.checked(&mut sessions, looked, done).await.is_break()
@@ -139,13 +151,8 @@ impl<D: Driver, R: Driver> Search<'_, D, R> {
         looked: &mut [usize],
         done: &mut Done,
     ) -> ControlFlow<()> {
-        let step = || {
-            vec![SpecStep::Clock {
-                at: ClockAt::At(at),
-            }]
-        };
-        let what = format!("setting the clock to {at}");
-        done.doing = Some((Side::System, what.clone(), step()));
+        let step = || clock_step(at);
+        done.doing = Some(Doing::Clock(Side::System, at));
         looked[self.never_dies()] += 1;
         if let Err(defect) = self.system.set_clock(&mut sessions.system, at).await {
             let detail = format!("the clock could not be set to {at}: {defect}");
@@ -155,7 +162,7 @@ impl<D: Driver, R: Driver> Search<'_, D, R> {
         if let (true, Some(reference), Some(session)) =
             (sessions.live, self.reference, sessions.reference.as_mut())
         {
-            done.doing = Some((Side::Reference, what, step()));
+            done.doing = Some(Doing::Clock(Side::Reference, at));
             looked[self.reference_never_dies()] += 1;
             if let Err(defect) = reference.set_clock(session, at).await {
                 let detail = format!("the reference's clock could not be set to {at}: {defect}");
@@ -169,27 +176,21 @@ impl<D: Driver, R: Driver> Search<'_, D, R> {
         ControlFlow::Continue(())
     }
 
-    /// Send a command to both sides, and compare their answers.
+    /// Send both sides the command of the action at `pick`, and compare
+    /// their answers.
     async fn sent(
         &self,
         sessions: &mut Sessions<D::Session, R::Session>,
-        action: &Action,
+        pick: usize,
         looked: &mut [usize],
         done: &mut Done,
     ) -> ControlFlow<()> {
-        let command = CommandRef {
-            key: action.sending.key.clone(),
-            name: action.sending.name.clone(),
-        };
+        let action = &self.settings.actions[pick];
+        let command = command_of(action);
         let value = &action.sending.command;
-        let what = format!("{value:?}");
-        let when = || {
-            vec![SpecStep::When {
-                command: command.clone(),
-                value: value.clone(),
-            }]
-        };
-        done.doing = Some((Side::System, what.clone(), when()));
+        let what = || format!("{value:?}");
+        let when = || when_step(&command, value);
+        done.doing = Some(Doing::Sending(Side::System, pick));
         let services = &self.services;
         let system = (self.system)
             .send(&mut sessions.system, &command, value, services)
@@ -197,7 +198,7 @@ impl<D: Driver, R: Driver> Search<'_, D, R> {
         looked[self.never_dies()] += 1;
         let reference = match (sessions.live, self.reference, sessions.reference.as_mut()) {
             (true, Some(reference), Some(session)) => {
-                done.doing = Some((Side::Reference, what.clone(), when()));
+                done.doing = Some(Doing::Sending(Side::Reference, pick));
                 looked[self.reference_never_dies()] += 1;
                 Some(reference.send(session, &command, value, services).await)
             }
@@ -207,12 +208,12 @@ impl<D: Driver, R: Driver> Search<'_, D, R> {
         let commands = done.commands + 1;
         let mut go = ControlFlow::Continue(());
         if let Exit::Die(defect) = &system {
-            let detail = format!("{what} died: {defect}");
+            let detail = format!("{} died: {defect}", what());
             self.found(done, self.never_dies(), Side::System, detail, when());
             go = ControlFlow::Break(());
         }
         if let Some(Exit::Die(defect)) = &reference {
-            let detail = format!("the reference died on {what}: {defect}");
+            let detail = format!("the reference died on {}: {defect}", what());
             let property = self.reference_never_dies();
             self.found(done, property, Side::Reference, detail, when());
             go = ControlFlow::Break(());
@@ -220,12 +221,13 @@ impl<D: Driver, R: Driver> Search<'_, D, R> {
         if let (ControlFlow::Continue(()), Some(answer)) = (go, &reference) {
             looked[self.conforms()] += 1;
             if !same(&system, answer) {
+                let asked = what();
+                let detail = format!("they answer {asked} differently");
                 let answered = Answered {
-                    asked: what.clone(),
+                    asked,
                     system: said(&system, "replied"),
                     reference: said(answer, "replied"),
                 };
-                let detail = format!("they answer {what} differently");
                 let ending = sent(&command, value, answer);
                 let property = self.conforms();
                 self.found(done, property, Side::Reference, detail, ending)
@@ -255,13 +257,8 @@ impl<D: Driver, R: Driver> Search<'_, D, R> {
             if done.broken[index] {
                 continue;
             }
-            let holds = || {
-                vec![SpecStep::Holds {
-                    name: claim.name.clone(),
-                    check: claim.check.clone(),
-                }]
-            };
-            done.doing = Some((Side::System, format!("checking {}", claim.name), holds()));
+            let holds = || holds_step(claim);
+            done.doing = Some(Doing::Checking(index));
             looked[self.never_dies()] += 1;
             let session = InSession {
                 driver: self.system,
@@ -302,11 +299,11 @@ impl<D: Driver, R: Driver> Search<'_, D, R> {
         else {
             return ControlFlow::Continue(());
         };
-        for probe in self.probes {
-            let what = format!("{}({:?})", probe.query.name(), probe.input);
+        for (index, probe) in self.probes.iter().enumerate() {
+            let what = || probe_said(probe);
             let page = probe.page.clone().unwrap_or_default();
             let services = &self.services;
-            done.doing = Some((Side::System, what.clone(), unasserted(probe)));
+            done.doing = Some(Doing::Probing(Side::System, index));
             let system = (self.system)
                 .query(
                     &mut sessions.system,
@@ -317,7 +314,7 @@ impl<D: Driver, R: Driver> Search<'_, D, R> {
                 )
                 .await;
             looked[self.never_dies()] += 1;
-            done.doing = Some((Side::Reference, what.clone(), unasserted(probe)));
+            done.doing = Some(Doing::Probing(Side::Reference, index));
             let answer = (reference)
                 .query(session, &probe.query, &probe.input, &page, services)
                 .await;
@@ -325,13 +322,13 @@ impl<D: Driver, R: Driver> Search<'_, D, R> {
             done.doing = None;
             let mut go = ControlFlow::Continue(());
             if let Exit::Die(defect) = &system {
-                let detail = format!("{what} died: {defect}");
+                let detail = format!("{} died: {defect}", what());
                 let ending = asked(probe, &answer);
                 self.found(done, self.never_dies(), Side::System, detail, ending);
                 go = ControlFlow::Break(());
             }
             if let Exit::Die(defect) = &answer {
-                let detail = format!("the reference died on {what}: {defect}");
+                let detail = format!("the reference died on {}: {defect}", what());
                 let ending = asked(probe, &system);
                 let property = self.reference_never_dies();
                 self.found(done, property, Side::Reference, detail, ending);
@@ -342,12 +339,13 @@ impl<D: Driver, R: Driver> Search<'_, D, R> {
             }
             looked[self.conforms()] += 1;
             if !same(&system, &answer) {
+                let question = what();
+                let detail = format!("they answer {question} differently");
                 let answered = Answered {
-                    asked: what.clone(),
+                    asked: question,
                     system: said(&system, "answered"),
                     reference: said(&answer, "answered"),
                 };
-                let detail = format!("they answer {what} differently");
                 let ending = asked(probe, &answer);
                 let property = self.conforms();
                 self.found(done, property, Side::Reference, detail, ending)
@@ -357,6 +355,36 @@ impl<D: Driver, R: Driver> Search<'_, D, R> {
             }
         }
         ControlFlow::Continue(())
+    }
+
+    /// What a panic while `doing` reports: on which side, said how, and
+    /// the steps that do it again.
+    fn panicked(&self, doing: Option<Doing>) -> (Side, String, Vec<SpecStep>) {
+        match doing {
+            None => (Side::System, "the sequence".to_string(), Vec::new()),
+            Some(Doing::Starting(side)) => (side, "starting a session".to_string(), Vec::new()),
+            Some(Doing::Clock(side, at)) => {
+                (side, format!("setting the clock to {at}"), clock_step(at))
+            }
+            Some(Doing::Sending(side, pick)) => {
+                let action = &self.settings.actions[pick];
+                let value = &action.sending.command;
+                let step = when_step(&command_of(action), value);
+                (side, format!("{value:?}"), step)
+            }
+            Some(Doing::Checking(index)) => {
+                let claim = &self.settings.invariants[index];
+                (
+                    Side::System,
+                    format!("checking {}", claim.name),
+                    holds_step(claim),
+                )
+            }
+            Some(Doing::Probing(side, index)) => {
+                let probe = &self.probes[index];
+                (side, probe_said(probe), unasserted(probe))
+            }
+        }
     }
 
     /// Keep what this sequence broke: the spec that provides what was
@@ -387,4 +415,40 @@ impl<D: Driver, R: Driver> Search<'_, D, R> {
         let last = done.findings.len() - 1;
         &mut done.findings[last]
     }
+}
+
+/// The step that sets the clock to `at`.
+fn clock_step(at: Timestamp) -> Vec<SpecStep> {
+    vec![SpecStep::Clock {
+        at: ClockAt::At(at),
+    }]
+}
+
+/// The command an action sends.
+fn command_of(action: &Action) -> CommandRef {
+    CommandRef {
+        key: action.sending.key.clone(),
+        name: action.sending.name.clone(),
+    }
+}
+
+/// The step that sends `value` as `command`.
+fn when_step(command: &CommandRef, value: &Val) -> Vec<SpecStep> {
+    vec![SpecStep::When {
+        command: command.clone(),
+        value: value.clone(),
+    }]
+}
+
+/// The step that checks an invariant.
+fn holds_step(claim: &Claim) -> Vec<SpecStep> {
+    vec![SpecStep::Holds {
+        name: claim.name.clone(),
+        check: claim.check.clone(),
+    }]
+}
+
+/// A probe, as a report says it.
+fn probe_said(probe: &Probed) -> String {
+    format!("{}({:?})", probe.query.name(), probe.input)
 }

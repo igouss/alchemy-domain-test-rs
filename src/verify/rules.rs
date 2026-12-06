@@ -110,7 +110,7 @@ impl Verify {
             RuleKind::Eventually,
         ] {
             for rule in model.rules(kind) {
-                let id = model.rule_id(rule);
+                let id = rule.id.clone();
                 let seen = tally.seen.get(&id).copied().unwrap_or(0);
                 rules.push(Rule {
                     standing: standing(&id, seen),
@@ -124,7 +124,7 @@ impl Verify {
             }
         }
         for rule in model.rules(RuleKind::Sometimes) {
-            let id = model.rule_id(rule);
+            let id = rule.id.clone();
             let seen = tally.reached.get(&id).copied().unwrap_or(0);
             rules.push(Rule {
                 standing: if seen > 0 {

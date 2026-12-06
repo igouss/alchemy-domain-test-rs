@@ -2,10 +2,8 @@
 
 use crate::aggregate::CommandIdReused;
 use crate::dynamic::{Key, StreamRef, Val};
-use crate::runtime::{
-    Decided, Due, ScheduleReceipt, Scheduling, Undecided, UnscheduleError, schedule, send,
-    unschedule,
-};
+use crate::effects::{Due, ScheduleReceipt, UnscheduleError};
+use crate::runtime::{Decided, Scheduling, schedule, send, unschedule};
 
 use super::{Effects, die};
 
@@ -17,7 +15,8 @@ impl Effects {
         self.step(|| name.to_string()).await;
         let meta = self.meta(&self.next_id());
         match send(&self.rt, key, name, command, meta, &self.services) {
-            Ok(decided) => decided,
+            Ok(Ok(decided)) => decided,
+            Ok(Err(reused)) => die(&self.rt, reused.to_string()).await,
             Err(problem) => die(&self.rt, problem.to_string()).await,
         }
     }
@@ -40,8 +39,7 @@ impl Effects {
         self.step(|| name.to_string()).await;
         let meta = self.meta(command_id).named(&command);
         match send(&self.rt, key, name, command, meta, &self.services) {
-            Ok(decided) => Ok(decided),
-            Err(Undecided::Reused(reused)) => Err(reused),
+            Ok(sent) => sent,
             Err(problem) => die(&self.rt, problem.to_string()).await,
         }
     }

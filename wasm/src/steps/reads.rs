@@ -14,7 +14,7 @@ pub(super) fn view(
     sc: DynScenario,
     step: &JsValue,
 ) -> Result<DynScenario, JsValue> {
-    let view = def.views[def.view(&text(step, "view")?)?].name.clone();
+    let view = def.view(&text(step, "view")?)?.name.clone();
     let key = js::key(&get(step, "key"), "key")?;
     Ok(if get(step, "none").is_truthy() {
         sc.view_none(view, &key)
@@ -29,7 +29,7 @@ pub(super) fn emitted(
     sc: DynScenario,
     step: &JsValue,
 ) -> Result<DynScenario, JsValue> {
-    let view = def.views[def.view(&text(step, "view")?)?].name.clone();
+    let view = def.view(&text(step, "view")?)?.name.clone();
     let key = js::key(&get(step, "key"), "key")?;
     Ok(if has(step, "check") {
         let check = js::function(&get(step, "check"), "check")?;
@@ -65,9 +65,7 @@ pub(super) fn streamed(
     step: &JsValue,
 ) -> Result<DynScenario, JsValue> {
     // Upstream compares the next entries with equality, not partially.
-    let stream = def.streams[def.stream(&text(step, "stream")?)?]
-        .name
-        .clone();
+    let stream = def.stream(&text(step, "stream")?)?.name.clone();
     let key = js::key(&get(step, "key"), "key")?;
     let events = js::list(&get(step, "events"), "events")?
         .iter()
@@ -89,7 +87,7 @@ pub(super) fn query(
     sc: DynScenario,
     step: &JsValue,
 ) -> Result<DynScenario, JsValue> {
-    let query = &def.queries[def.query(&text(step, "query")?)?];
+    let query = def.query(&text(step, "query")?)?;
     let name = query.name.clone();
     let input = Val::new(value(step, "input")?);
     let page = shapes::page(&get(step, "page"), "page")?;

@@ -11,7 +11,7 @@ use crate::vault::Unsealed;
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
-use super::{Delivery, by_key};
+use super::{Delivery, Provenance, by_key};
 
 /// Every key of every view, by the view's name.
 pub(crate) type Views = BTreeMap<(Name, String), Val>;
@@ -60,36 +60,34 @@ impl Inner {
         mode: FoldMode,
     ) -> Vec<Delivery> {
         let mut out = Vec::new();
-        // An event it does not fold passes it by.
         if !source.on.holds(delivery.event.tag()) {
             return out;
         }
         let Some(targets) = self.answered((source.keys)(&delivery.delivered())) else {
             return out;
         };
-        let from_aggregate = matches!(delivery.source.origin(), Origin::Aggregate(_));
+        let keeps_folds =
+            self.model.keeps_folds() && matches!(delivery.source.origin(), Origin::Aggregate(_));
         for (key, routes) in by_key(targets) {
-            let folded = (at, key.clone(), delivery.source.clone());
-            if let Some(through) = delivery.rollup
-                && self
-                    .folded
-                    .get(&folded)
-                    .is_some_and(|first| *first <= through)
-            {
-                continue;
-            }
-            if from_aggregate {
+            if keeps_folds {
+                let folded = (at, key.clone(), delivery.source.clone());
+                if let Provenance::Rollup { replaces } = delivery.provenance
+                    && (self.folded.get(&folded)).is_some_and(|first| *first <= replaces)
+                {
+                    continue;
+                }
                 let first = self.folded.entry(folded).or_insert(delivery.seq);
                 *first = (*first).min(delivery.seq);
             }
-            self.access.write(Resource::Stream(StreamRef::view(
+            self.polling.access.write(Resource::Stream(StreamRef::view(
                 view.name.clone(),
                 key.clone(),
             )));
             // A live fold of what happens now is traced (upstream's `observe`):
             // neither history nor a rewrite's replay is.
-            let traced =
-                mode == FoldMode::Live && !delivery.history && self.telemetry.traces_views();
+            let traced = mode == FoldMode::Live
+                && !delivery.provenance.is_history()
+                && self.telemetry.traces_views();
             let span = if traced {
                 self.telemetry
                     .start(|| view_span(view, &key, delivery, self.now))
@@ -151,10 +149,7 @@ impl Inner {
                 source: &delivery.source,
                 event: &delivery.event,
                 state: &delivery.state,
-                seq: delivery.seq,
-                at: delivery.at,
-                command_id: &delivery.cause.command_id,
-                correlation_id: &delivery.cause.correlation_id,
+                envelope: delivery.envelope(),
             };
             let slot = self
                 .views
@@ -164,14 +159,14 @@ impl Inner {
             let changed = (source.fold)(slot, &folding);
             let after = slot.clone();
             if let Err(fault) = changed {
-                let defect = format!("a host callback failed: {fault}");
+                let defect = fault.halting().to_string();
                 self.fault(fault);
                 return Err(defect);
             }
             let events = match (source.emit)(&folding, &before, &after) {
                 Ok(events) => events,
                 Err(fault) => {
-                    let defect = format!("a host callback failed: {fault}");
+                    let defect = fault.halting().to_string();
                     self.fault(fault);
                     return Err(defect);
                 }
@@ -210,13 +205,12 @@ impl Inner {
                 let source = StreamRef::view(view.name.clone(), key);
                 out.push(Delivery {
                     id: Rc::new(delivery.id.emitted(&view.name, key, emitted)),
-                    rollup: None,
+                    provenance: delivery.provenance.emitted(),
                     stream: source.to_string().into(),
                     source,
                     seq,
                     at: delivery.at,
                     cause: delivery.cause.clone(),
-                    history: delivery.history,
                     event,
                     state: after.clone(),
                 });

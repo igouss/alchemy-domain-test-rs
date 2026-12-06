@@ -20,7 +20,7 @@ mod turn;
 pub use calls::adapt;
 pub use fx::Fx;
 
-use crate::callbacks::{delivered_envelope, source_of};
+use crate::callbacks::{envelope_of, source_of};
 use crate::def::{ModelDef, SourceDef};
 use crate::js::{self, get};
 use crate::run_handle::RunHandle;
@@ -29,7 +29,7 @@ use crate::shapes::{self, js, ok, settled};
 use crate::telemetry;
 use crate::value::{JsVal, js_of};
 use alchemy_domain_test::aggregate::Refused;
-use alchemy_domain_test::dynamic::{DynEffects, Name, RunCause, StreamRef, TriggerVal, Val};
+use alchemy_domain_test::dynamic::{DynEffects, Name, RunCause, TriggerVal, Val};
 use alchemy_domain_test::effects::Effects;
 use commands::{providing, schedule};
 use fx::Effect;
@@ -74,20 +74,16 @@ async fn perform(def: &ModelDef, cx: &Effects, effect: Effect) -> Result<JsValue
         }
         Effect::Scheduling(effect) => schedule(def, cx, effect).await?,
         Effect::State { aggregate, id } => {
-            let at = def.aggregate(&aggregate)?;
-            let stream = StreamRef::aggregate(def.aggregates[at].name.clone(), id);
+            let stream = def.instance(&aggregate, id)?;
             let state = cx
                 .state_of(&stream)
                 .ok_or_else(|| def.missing("aggregate", &aggregate))?;
             js(&state)?
         }
-        Effect::View { view, key } => {
-            let at = def.view(&view)?;
-            match cx.view_of(&def.views[at].name, &key) {
-                Some(state) => js(&state)?,
-                None => JsValue::UNDEFINED,
-            }
-        }
+        Effect::View { view, key } => match cx.view_of(&def.view(&view)?.name, &key) {
+            Some(state) => js(&state)?,
+            None => JsValue::UNDEFINED,
+        },
         Effect::Saga(effect) => saga_effect(def, cx, effect).await?,
         Effect::Revision(effect) => revise(def, cx, effect).await?,
         Effect::Sleep(ms) => {
@@ -108,7 +104,7 @@ async fn perform(def: &ModelDef, cx: &Effects, effect: Effect) -> Result<JsValue
             }
         }
         Effect::Interrupted => cx.interrupted().await,
-        Effect::Now => js::int(cx.now().millis()),
+        Effect::Now => js::int(cx.now().millis())?,
         Effect::Shred(subject) => {
             cx.shred(&subject).await;
             JsValue::UNDEFINED
@@ -141,7 +137,10 @@ pub async fn react(
             Err(fault) => return cx.defect(fault.to_string()).await,
         },
     };
-    // `{aggregate, id}` or `{view, id}`, with the rest of the trigger.
+    let envelope = match envelope_of(&trigger.envelope.envelope()) {
+        Ok(envelope) => envelope,
+        Err(fault) => return cx.defect(fault.to_string()).await,
+    };
     let trigger_js = source_of(&def, source, trigger.source.key());
     for (key, value) in [
         ("key", JsValue::from(trigger.key.as_str())),
@@ -154,16 +153,7 @@ pub async fn react(
         ),
         ("event", event),
         ("state", state),
-        (
-            "envelope",
-            delivered_envelope(
-                &trigger.source,
-                trigger.seq,
-                trigger.at,
-                &trigger.command_id,
-                &trigger.correlation_id,
-            ),
-        ),
+        ("envelope", envelope),
     ] {
         let _ = js_sys::Reflect::set(&trigger_js, &key.into(), &value);
     }

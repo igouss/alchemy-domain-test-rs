@@ -2,8 +2,7 @@
 //! answers of a stubbed one, and how a real one ended.
 
 use crate::dynamic::Val;
-use crate::message::Defect;
-use crate::runtime::Answer;
+use crate::message::{Defect, Exit};
 use crate::saga::Operation;
 use crate::story::{Ending, Op};
 use std::rc::Rc;
@@ -32,37 +31,37 @@ impl<Last> Scenario<Last> {
         self.expect_call(Some(tag), matches)
     }
 
-    fn answer<O: Operation>(self, tag: Option<&str>, answer: Answer) -> Self {
+    fn answer<O: Operation>(self, tag: Option<&str>, answer: Exit<Val, Val>) -> Self {
         self.then_do(|steps| steps.answer_on(Op::of::<O>(tag), answer))
     }
 
     /// Answer the only waiting call to a stubbed operation.
     pub fn succeed<O: Operation>(self, value: O::Output) -> Self {
-        self.answer::<O>(None, Answer::Success(Val::new(value)))
+        self.answer::<O>(None, Exit::Success(Val::new(value)))
     }
 
     /// Answer the call a `call_as` step named.
     pub fn succeed_as<O: Operation>(self, tag: &str, value: O::Output) -> Self {
-        self.answer::<O>(Some(tag), Answer::Success(Val::new(value)))
+        self.answer::<O>(Some(tag), Exit::Success(Val::new(value)))
     }
 
     /// Fail a waiting call with the operation's declared error, as when the vendor refuses.
     pub fn fail<O: Operation>(self, error: O::Error) -> Self {
-        self.answer::<O>(None, Answer::Failure(Val::new(error)))
+        self.answer::<O>(None, Exit::Failure(Val::new(error)))
     }
 
     pub fn fail_as<O: Operation>(self, tag: &str, error: O::Error) -> Self {
-        self.answer::<O>(Some(tag), Answer::Failure(Val::new(error)))
+        self.answer::<O>(Some(tag), Exit::Failure(Val::new(error)))
     }
 
     /// Fail a waiting call with a defect, as when the transport breaks: the
     /// policy or saga run that made it dies.
     pub fn die<O: Operation>(self, defect: &str) -> Self {
-        self.answer::<O>(None, Answer::Die(Defect::new(defect)))
+        self.answer::<O>(None, Exit::Die(Defect::new(defect)))
     }
 
     pub fn die_as<O: Operation>(self, tag: &str, defect: &str) -> Self {
-        self.answer::<O>(Some(tag), Answer::Die(Defect::new(defect)))
+        self.answer::<O>(Some(tag), Exit::Die(Defect::new(defect)))
     }
 
     fn ended<O: Operation>(self, tag: Option<&str>, expected: Ending) -> Self {

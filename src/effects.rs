@@ -8,9 +8,9 @@
 //! type, and goes through the runtime's own, which knows them by name and value.
 
 pub use crate::concurrent::{all, join, race};
-pub use crate::runtime::{Due, Effects, ScheduleReceipt, UnscheduleError, Unscheduled};
+pub use crate::runtime::Effects;
 
-use crate::aggregate::lower::state_of;
+use crate::aggregate::state_of;
 use crate::aggregate::{Aggregate, Ref};
 use crate::aggregate::{Command, Receipt, Refused, receipt};
 use crate::dynamic::{Key, Name, StreamRef, Val};
@@ -22,7 +22,9 @@ use crate::rewrite::{
 };
 use crate::runtime::{Resource, die};
 use crate::saga::{Operation, Run, Saga, Signal, operation_ref};
+use crate::time::Timestamp;
 use crate::view::View;
+use std::fmt;
 use std::time::Duration;
 
 impl Effects {
@@ -97,9 +99,9 @@ impl Effects {
     /// (the one its receipt has). Once this succeeds the command never runs.
     ///
     /// # Errors
-    /// [`UnscheduleError::AlreadyExecuted`] when the command ran first,
-    /// [`UnscheduleError::AlreadyCancelled`] when it was cancelled before, and
-    /// [`UnscheduleError::NotScheduled`] when nothing was scheduled under that id.
+    /// [`UnscheduleErrorKind::AlreadyExecuted`] when the command ran first,
+    /// [`UnscheduleErrorKind::AlreadyCancelled`] when it was cancelled before, and
+    /// [`UnscheduleErrorKind::NotScheduled`] when nothing was scheduled under that id.
     pub fn unschedule<A: Aggregate>(
         &self,
         instance: &Ref<A>,
@@ -268,3 +270,118 @@ impl Effects {
         self.signalled::<S>(Some(deadline)).await
     }
 }
+
+/// When a scheduled command is due, and optionally the id it is scheduled
+/// under. A `Timestamp` or a `Duration` converts.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Due {
+    pub(crate) when: When,
+    pub(crate) id: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum When {
+    At(Timestamp),
+    After(Duration),
+}
+
+impl Due {
+    /// When the clock reaches `at`.
+    #[must_use]
+    pub fn at(at: Timestamp) -> Due {
+        Due {
+            when: When::At(at),
+            id: None,
+        }
+    }
+    /// Once `after` has passed on the clock.
+    #[must_use]
+    pub fn after(after: Duration) -> Due {
+        Due {
+            when: When::After(after),
+            id: None,
+        }
+    }
+    /// Under this id on its instance, to replace or unschedule it by: `stall:t-1`.
+    #[must_use]
+    pub fn id(self, id: impl Into<String>) -> Due {
+        Due {
+            id: Some(id.into()),
+            ..self
+        }
+    }
+}
+
+impl From<Timestamp> for Due {
+    fn from(at: Timestamp) -> Due {
+        Due::at(at)
+    }
+}
+
+impl From<Duration> for Due {
+    fn from(after: Duration) -> Due {
+        Due::after(after)
+    }
+}
+
+/// What scheduling a command returns: the id to unschedule it by, and when
+/// it is due (upstream's `ScheduleReceipt`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ScheduleReceipt {
+    /// The id given in [`Due::id`], or the one derived for the command.
+    pub command_id: String,
+    pub at: Timestamp,
+}
+
+/// Why unscheduling a command cancelled nothing, and what it named: the
+/// instance's stream and the id the command was scheduled under.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UnscheduleError {
+    pub kind: UnscheduleErrorKind,
+    pub stream: StreamRef,
+    pub command_id: String,
+}
+
+/// Why unscheduling cancelled nothing (upstream's `AlreadyExecuted`,
+/// `AlreadyCancelled` and `NotScheduled`, Aggregate.ts).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UnscheduleErrorKind {
+    /// The command scheduled under the id ran first: a deadline that fired
+    /// before it was cancelled.
+    AlreadyExecuted,
+    /// It was cancelled before.
+    AlreadyCancelled,
+    /// Nothing was ever scheduled under the id on the instance.
+    NotScheduled,
+}
+
+impl UnscheduleErrorKind {
+    /// Upstream's tag: `AlreadyExecuted`, `AlreadyCancelled` or `NotScheduled`.
+    #[must_use]
+    pub fn tag(self) -> &'static str {
+        match self {
+            UnscheduleErrorKind::AlreadyExecuted => "AlreadyExecuted",
+            UnscheduleErrorKind::AlreadyCancelled => "AlreadyCancelled",
+            UnscheduleErrorKind::NotScheduled => "NotScheduled",
+        }
+    }
+}
+
+impl fmt::Display for UnscheduleError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let what = match self.kind {
+            UnscheduleErrorKind::AlreadyExecuted => "already ran",
+            UnscheduleErrorKind::AlreadyCancelled => "was already cancelled",
+            UnscheduleErrorKind::NotScheduled => "was never scheduled",
+        };
+        write!(
+            f,
+            "{}: the command under {} on {} {what}",
+            self.kind.tag(),
+            self.command_id,
+            self.stream
+        )
+    }
+}
+
+impl std::error::Error for UnscheduleError {}

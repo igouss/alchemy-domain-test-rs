@@ -9,27 +9,12 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
-import * as Schema from "effect/Schema";
 // Pure helpers of upstream's kernel: how an effect is run at once, and the id a ref names.
 import { runInstantly, targetId } from "../../node_modules/@alchemy.run/domain/lib/internal.js";
-import type { Model } from "./model.ts";
 import { notPorted } from "./notPorted.ts";
 import type { Outcome } from "./run.ts";
 import type { Session } from "./session.ts";
-import { codecOf, encodeInstance, encodeSagaInput, isOrder, normalize, OrderTypeId, partial, passValue, queryInputCodec } from "./values.ts";
-
-/** The not-ported features a story's steps use, before anything runs. */
-export const stepFeaturesOf = (model: Model, steps: ReadonlyArray<any>): Array<string> => {
-  const out = new Set<string>();
-  const stepNames: Record<string, string> = {
-    Probe: "Story.probe",
-    Loose: "Story.loose",
-  };
-  for (const s of steps) {
-    if (stepNames[s._tag]) out.add(stepNames[s._tag]!);
-  }
-  return [...out];
-};
+import { codecOf, encodeError, encodeInstance, encodeSagaInput, isOrder, normalize, OrderTypeId, partial, passValue, queryInputCodec, sagaResultCodec, successCodec } from "./values.ts";
 
 /** The steps as the binding reads them, or the not-ported feature one of them uses. */
 export const translateSteps = (session: Session, steps: ReadonlyArray<any>): Array<unknown> | Outcome => {
@@ -140,11 +125,10 @@ export const translateSteps = (session: Session, steps: ReadonlyArray<any>): Arr
         const spec = system?.ops?.[s.op.op];
         let out: unknown;
         if (Exit.isSuccess(exit)) {
-          const schema = spec ? (spec.success === undefined ? Schema.Void : "ast" in spec.success ? spec.success : Schema.Struct(spec.success)) : undefined;
           let value: unknown = normalize(exit.value);
-          if (schema) {
+          if (spec) {
             try {
-              value = codecOf(schema).encode(exit.value);
+              value = successCodec(spec).encode(exit.value);
             } catch {
               // As it is: the runtime compares nothing of it.
             }
@@ -152,16 +136,8 @@ export const translateSteps = (session: Session, steps: ReadonlyArray<any>): Arr
           out = { _tag: "Success", value };
         } else {
           const error = Cause.findErrorOption(exit.cause);
-          if (Option.isSome(error)) {
-            const e: any = error.value;
-            let json: unknown;
-            try {
-              json = e !== null && typeof e === "object" && "_tag" in e ? encodeInstance(e) : normalize(e);
-            } catch {
-              json = normalize(e);
-            }
-            out = { _tag: "Failure", error: json };
-          } else out = { _tag: "Die", defect: Cause.squash(exit.cause) };
+          if (Option.isSome(error)) out = { _tag: "Failure", error: encodeError(error.value) };
+          else out = { _tag: "Die", defect: Cause.squash(exit.cause) };
         }
         translated.push({ _tag: "Answer", ...opOf(s), exit: out });
         break;
@@ -171,15 +147,7 @@ export const translateSteps = (session: Session, steps: ReadonlyArray<any>): Arr
         let expected: unknown;
         if (e._tag === "Died") expected = { _tag: "Died" };
         else if (e._tag === "Success") expected = { _tag: "Success", value: normalize(e.value) };
-        else {
-          let json: unknown;
-          try {
-            json = e.error !== null && typeof e.error === "object" && "_tag" in e.error ? encodeInstance(e.error) : normalize(e.error);
-          } catch {
-            json = normalize(e.error);
-          }
-          expected = { _tag: "Failure", error: json };
-        }
+        else expected = { _tag: "Failure", error: encodeError(e.error) };
         translated.push({ _tag: "Returned", ...opOf(s), expected });
         break;
       }
@@ -233,8 +201,8 @@ export const translateSteps = (session: Session, steps: ReadonlyArray<any>): Arr
         const e = s.expected;
         let expected: any;
         if (e._tag === "Completed") {
-          const schema = s.saga.definition.result ? Schema.Struct(s.saga.definition.result) : undefined;
-          expected = { _tag: "Completed", result: schema ? codecOf(schema).encode(e.result) : normalize(e.result) };
+          const codec = sagaResultCodec(s.saga);
+          expected = { _tag: "Completed", result: codec ? codec.encode(e.result) : normalize(e.result) };
         } else if (e._tag === "Rejected") expected = { _tag: "Rejected", rejection: encodeInstance(e.rejection) };
         else if (e._tag === "Died" && "defect" in e) expected = { _tag: "Died", defect: String(e.defect) };
         else expected = { _tag: e._tag };

@@ -31,7 +31,7 @@ fn verify_runs_a_decisions_command_like_any_other() {
         .expect("the transfer's rule is in the report");
     assert_eq!(conserved.kind, RuleKind::DecisionTransition);
     assert_eq!(conserved.standing, Standing::Checked);
-    assert!(conserved.seen > 0);
+    assert_eq!(conserved.seen, 827);
     assert!(matches!(conserved.unproved, Some(Unproved::Decision)));
 }
 

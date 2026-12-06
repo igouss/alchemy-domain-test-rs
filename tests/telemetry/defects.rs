@@ -3,14 +3,7 @@
 
 use super::*;
 use alchemy_domain_test::host::{Host, block_on};
-use alchemy_domain_test::telemetry::{Counter, SpanStatus};
-
-fn exit(span: &RecordedSpan) -> &SpanExit {
-    match &span.status {
-        SpanStatus::Ended { exit, .. } => exit,
-        SpanStatus::Open => panic!("{} is still open", span.name),
-    }
-}
+use alchemy_domain_test::telemetry::Counter;
 
 #[test]
 fn a_failed_call_ends_its_span_as_a_failure_and_counts_failed() {
@@ -27,7 +20,10 @@ fn a_failed_call_ends_its_span_as_a_failure_and_counts_failed() {
         .check();
 
     let score = one(&recorder, "Domain.external FraudCheck.score");
-    assert!(matches!(exit(&score), SpanExit::Failure(_)), "{score:?}");
+    assert_eq!(
+        exit(&score),
+        &SpanExit::Failure("ScoringUnavailable".into())
+    );
     let failed = [
         (DomainAttribute::System, "FraudCheck"),
         (DomainAttribute::Operation, "score"),
@@ -62,9 +58,11 @@ fn a_run_that_dies_ends_as_a_defect_and_counts_it() {
     let dial = one(&recorder, "Domain.external Remote.dial");
     assert_eq!(parent(&dial), Some(&run.context));
     for span in [&run, &dial] {
-        assert!(
-            matches!(exit(span), SpanExit::Defect(defect) if defect.contains("the line dropped")),
-            "{span:?}"
+        assert_eq!(
+            exit(span),
+            &SpanExit::Defect("the line dropped".into()),
+            "{}",
+            span.name
         );
     }
     // Upstream counts a run by its failure's tag, and `ok` when it has none:

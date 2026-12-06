@@ -15,11 +15,10 @@ impl StoryRun<'_, '_> {
     ) -> Result<(), StepFailed> {
         let name = stream.stream.clone();
         self.touch(name.clone());
-        self.config
-            .model
-            .0
-            .aggregate_of(stream.aggregate(), &stream.key)
-            .map_err(|why| fail(why.to_string()))?;
+        self.known(
+            |model| model.aggregate_of(stream.aggregate(), &stream.key),
+            fail,
+        )?;
         // The last event a `then` has seen: those after it are still new afterwards.
         let seen = {
             let inner = self.rt.borrow();

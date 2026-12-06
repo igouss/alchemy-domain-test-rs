@@ -73,8 +73,8 @@
 //!         Value::Deposit { amount, .. } => Ok(Ok(vec![Val::new(Value::Deposited { amount: *amount })])),
 //!         other => Err(Fault::new(format!("{other:?} is not a Deposit"))),
 //!     },
-//!     // Its reply, from the state after it.
-//!     |state: &Val, _: &Val| Ok(state.clone()),
+//!     // Its reply, from the state after it and its events.
+//!     |state: &Val, _: &[Val], _: &Val| Ok(state.clone()),
 //! );
 //! let bank = ModelSpec::new("Bank")
 //!     .aggregate(
@@ -153,19 +153,23 @@ pub use policy::{
 };
 pub use projection::{
     BuildProjection, Consumes, EntryVal, InputVal, ProjectionHandler, ProjectionSourceSpec,
-    ProjectionSpec, RewrittenVal, StreamSpec,
+    ProjectionSpec, Rewriter, RewrittenVal, StreamSpec,
 };
 pub(crate) use query::BuiltQuery;
 pub use query::{
     AnswerPage, BuildPagedQuery, BuildQuery, PageVal, PagedQueryHandler, QueryHandler, QuerySpec,
     Wait,
 };
+pub(crate) use rewrite::Listing;
 pub use rewrite::{
     BatchVal, BuildCompaction, CompactionHandler, CompactionSpec, Deletes, RewriteEvent,
     RewriteSpec,
 };
 pub(crate) use saga::OperationKey;
-pub use saga::{BuildSaga, OperationRef, OperationSpec, RunCause, SagaHandler, SagaRun, SagaSpec};
+pub use saga::{
+    BuildSaga, OperationAdapter, OperationRef, OperationSpec, RunCause, SagaHandler, SagaRun,
+    SagaSpec,
+};
 pub use stream::{Origin, StreamRef};
 pub use time::{Advance, ClockAt};
 pub use val::Val;

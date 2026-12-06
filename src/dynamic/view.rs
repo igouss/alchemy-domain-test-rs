@@ -3,7 +3,7 @@
 
 use super::declared::Tags;
 use super::{Fault, Name, Origin, StreamRef, Val};
-use crate::time::Timestamp;
+use crate::aggregate::Envelope;
 use crate::view::To;
 use std::any::TypeId;
 use std::rc::Rc;
@@ -16,15 +16,9 @@ pub struct DeliveryVal<'a> {
     pub event: &'a Val,
     /// The source's state after it: the view's, or `()` for an aggregate.
     pub state: &'a Val,
-    /// Its number on its stream, from 1.
-    pub seq: u64,
-    /// When it was recorded.
-    pub at: Timestamp,
-    /// The id of the command that recorded it (or that the view key
-    /// emitting it folded).
-    pub command_id: &'a str,
-    /// The flow it belongs to: see [`Envelope::correlation_id`](crate::aggregate::Envelope::correlation_id).
-    pub correlation_id: &'a str,
+    /// Where it was recorded: on the instance, or the view key that emitted
+    /// it (whose command is the one it folded).
+    pub envelope: Envelope<'a>,
 }
 
 /// One event, as a view folds it into one key.
@@ -39,15 +33,9 @@ pub struct FoldVal<'a> {
     pub event: &'a Val,
     /// The source's state after the event: the view's, or `()` for an aggregate.
     pub state: &'a Val,
-    /// Its number on its stream, from 1.
-    pub seq: u64,
-    /// When it was recorded.
-    pub at: Timestamp,
-    /// The id of the command that recorded it (or that the view key
-    /// emitting it folded).
-    pub command_id: &'a str,
-    /// The flow it belongs to: see [`Envelope::correlation_id`](crate::aggregate::Envelope::correlation_id).
-    pub correlation_id: &'a str,
+    /// Where it was recorded: on the instance, or the view key that emitted
+    /// it (whose command is the one it folded).
+    pub envelope: Envelope<'a>,
 }
 
 /// The keys (and routes) an event goes to.
@@ -75,6 +63,14 @@ pub struct ViewSourceSpec {
     pub(crate) keys: KeysOf,
     pub(crate) fold: FoldInto,
     pub(crate) emit: Emit,
+}
+
+impl std::fmt::Debug for ViewSourceSpec {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ViewSourceSpec")
+            .field("origin", &self.origin)
+            .finish_non_exhaustive()
+    }
 }
 
 impl ViewSourceSpec {
@@ -135,7 +131,7 @@ impl ViewSourceSpec {
 
 /// A view: its name, the state of a key nothing reached yet, the events it
 /// may emit, and how it folds each source.
-#[derive(Clone)]
+#[derive(Debug, Clone)]
 pub struct ViewSpec {
     pub(crate) name: Name,
     /// The Rust type it was lowered from.

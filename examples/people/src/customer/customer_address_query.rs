@@ -9,7 +9,7 @@ pub struct OfCustomer {
 
 /// A customer's address, opened where it is served: `None` when none was
 /// set, and once the customer's key is shredded.
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct CustomerAddress;
 
 impl Query for CustomerAddress {

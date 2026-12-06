@@ -12,46 +12,49 @@ import { DefinitionError, ForeignAppend } from "../../../node_modules/@alchemy.r
 import { fxCall } from "../fx.ts";
 import { dieNP } from "../notPorted.ts";
 import type { Session } from "../session.ts";
-import { codecOf, encodeInstance } from "../values.ts";
+import { codecOf, decodeRejection, encodeInstance } from "../values.ts";
 
 /**
- * Sending a command through the runtime, from a policy or a saga: under the caller's `commandId`
- * when it names one (sent again under it, the runtime answers its first receipt), and why it was
- * refused: upstream's `CommandIdReused` for an id sent before with another command, else the
- * command's own rejection.
+ * Sending a command of the class `cls` through the runtime, from a policy or a saga: under the
+ * caller's `commandId` when it names one (sent again under it, the runtime answers its first
+ * receipt). It answers the receipt and the decoded reply, or fails with why it was refused:
+ * upstream's `CommandIdReused` for an id sent before with another command, else the command's
+ * own rejection.
  */
 const sender = (session: Session) => {
-  const { carried, encodeCommand, decodeRejection } = session;
-  const sent = (command: any, sendOptions?: { readonly commandId?: string }) =>
+  const { carried, encodeCommand } = session;
+  return (cls: any, command: any, sendOptions?: { readonly commandId?: string }) =>
     Effect.gen(function* () {
-      const encoded = yield* Effect.try({ try: () => encodeCommand(command), catch: (e) => e }).pipe(Effect.orDie);
+      const encoded = yield* Effect.sync(() => encodeCommand(command));
       const services = yield* carried;
       const options = sendOptions?.commandId === undefined ? {} : { commandId: sendOptions.commandId };
-      return yield* fxCall((fx) => fx.send(encoded, services, options));
+      const answer = yield* fxCall((fx) => fx.send(encoded, services, options));
+      if (!answer.ok) {
+        const error = answer.error;
+        return yield* Effect.fail(
+          error?._tag === "CommandIdReused" ? new Domain.CommandIdReused({ commandId: error.commandId }) : decodeRejection(cls.rejects, error),
+        );
+      }
+      const reply = cls.reply && answer.value !== undefined && answer.value !== null ? codecOf(cls.reply).decode(answer.value) : undefined;
+      return { answer, reply };
     });
-  const refusal = (cls: any, error: any) =>
-    error?._tag === "CommandIdReused" ? new Domain.CommandIdReused({ commandId: error.commandId }) : decodeRejection(cls, error);
-  return { sent, refusal };
 };
 
 /** Each aggregate's client: send, schedule, unschedule, get, rewrite and compact through the runtime. */
 export const hostAggregates = (session: Session) => {
   const { model, carried, encodeCommand, decodeState, decodeEvent } = session;
-  const { sent, refusal } = sender(session);
+  const send = sender(session);
   for (const aggregate of model.aggregates) {
     const name = aggregate.aggregateName;
     const client = {
       send: (command: any, sendOptions?: any) =>
         Effect.gen(function* () {
-          const answer = yield* sent(command, sendOptions);
-          const cls = model.commandClass.get(command._tag)!.cls;
-          if (!answer.ok) return yield* Effect.fail(refusal(cls, answer.error));
-          const reply = cls.reply && answer.value !== undefined && answer.value !== null ? codecOf(cls.reply).decode(answer.value) : undefined;
+          const { answer, reply } = yield* send(model.commandClass.get(command._tag)?.cls, command, sendOptions);
           return { stream: answer.stream, version: answer.version, events: answer.events.map(decodeEvent), reply, commits: answer.commits };
         }),
       schedule: (command: any, scheduleOptions: any) =>
         Effect.gen(function* () {
-          const encoded = yield* Effect.try({ try: () => encodeCommand(command), catch: (e) => e }).pipe(Effect.orDie);
+          const encoded = yield* Effect.sync(() => encodeCommand(command));
           const due =
             scheduleOptions.at !== undefined
               ? { at: DateTime.toEpochMillis(scheduleOptions.at) }
@@ -77,7 +80,7 @@ export const hostAggregates = (session: Session) => {
           : Effect.map(fxCall((fx) => fx.state(name, targetId(target))), (json) => decodeState(aggregate, json)),
       rewrite: (target: unknown, rewrite: any, rewriteOptions?: any) =>
         Effect.gen(function* () {
-          const input = yield* Effect.try({ try: () => encodeInstance(rewrite), catch: (e) => e }).pipe(Effect.orDie);
+          const input = yield* Effect.sync(() => encodeInstance(rewrite));
           // Upstream's Rewrite.Options: run again under a rewriteId it has seen, the runtime answers the first receipt.
           const options = rewriteOptions?.rewriteId === undefined ? {} : { rewriteId: rewriteOptions.rewriteId };
           const answer: any = yield* fxCall((fx) => fx.rewrite(name, targetId(target), rewrite._tag, input, options));
@@ -139,24 +142,23 @@ export const hostViews = (session: Session) => {
 export const hostStreams = (session: Session) => {
   const { model, inputSinks } = session;
   for (const stream of model.streams) {
+    // What a write to the stream adds to the sink of the input it names, or upstream's defect.
+    const writing = (origin: unknown, write: (entries: Array<unknown>) => void) =>
+      Effect.suspend(() => {
+        const sink = typeof origin === "object" && origin !== null ? inputSinks.get(origin) : undefined;
+        if (sink === undefined || sink.closed) return Effect.die(new DefinitionError({ reason: new ForeignAppend({ stream: stream.streamName }) }));
+        write(sink.entries);
+        return Effect.void;
+      });
     const no = (what: string) => (..._args: Array<unknown>) => dieNP("reading a stream outside a story step (" + stream.streamName + "." + what + ")");
     session.hostContext = Context.add(session.hostContext, stream, {
       append: (origin: unknown, ...events: ReadonlyArray<any>) =>
-        Effect.suspend(() => {
-          const sink = typeof origin === "object" && origin !== null ? inputSinks.get(origin) : undefined;
-          if (sink === undefined || sink.closed) return Effect.die(new DefinitionError({ reason: new ForeignAppend({ stream: stream.streamName }) }));
-          for (const event of events) sink.entries.push({ stream: stream.streamName, event: encodeInstance(event) });
-          return Effect.void;
+        writing(origin, (entries) => {
+          for (const event of events) entries.push({ stream: stream.streamName, event: encodeInstance(event) });
         }),
       // The events that take the place of those appended for the input (Platform.ts
       // reviseEntries, in the runtime).
-      rewrite: (origin: unknown, ...events: ReadonlyArray<any>) =>
-        Effect.suspend(() => {
-          const sink = typeof origin === "object" && origin !== null ? inputSinks.get(origin) : undefined;
-          if (sink === undefined || sink.closed) return Effect.die(new DefinitionError({ reason: new ForeignAppend({ stream: stream.streamName }) }));
-          sink.entries.push({ stream: stream.streamName, events: events.map(encodeInstance) });
-          return Effect.void;
-        }),
+      rewrite: (origin: unknown, ...events: ReadonlyArray<any>) => writing(origin, (entries) => void entries.push({ stream: stream.streamName, events: events.map(encodeInstance) })),
       peek: no("peek"),
       watch: no("watch"),
       events: no("events"),
@@ -178,15 +180,12 @@ export const hostProgress = (session: Session) => {
 /** Each decision's client: `send` goes through the runtime like any command. */
 export const hostDecisions = (session: Session) => {
   const { model, decodeEvent } = session;
-  const { sent, refusal } = sender(session);
+  const send = sender(session);
   for (const decision of model.decisions) {
     session.hostContext = Context.add(session.hostContext, decision, {
       send: (command: any, sendOptions?: any) =>
         Effect.gen(function* () {
-          const answer = yield* sent(command, sendOptions);
-          const cls = decision.command;
-          if (!answer.ok) return yield* Effect.fail(refusal(cls, answer.error));
-          const reply = cls.reply && answer.value !== undefined && answer.value !== null ? codecOf(cls.reply).decode(answer.value) : undefined;
+          const { answer, reply } = yield* send(decision.command, command, sendOptions);
           return { commits: answer.commits, events: answer.events.map(decodeEvent), reply };
         }),
     });

@@ -11,7 +11,7 @@ fn shown(problems: &[DefinitionProblem]) -> Vec<String> {
 }
 
 #[test]
-fn names_and_duplicates_read_as_before() {
+fn name_and_duplicate_problems_name_the_clash() {
     assert_eq!(
         shown(&[
             DefinitionProblem::Unnamed,
@@ -63,7 +63,7 @@ fn names_and_duplicates_read_as_before() {
 }
 
 #[test]
-fn sources_read_as_before() {
+fn source_problems_name_the_consumer_and_its_source() {
     assert_eq!(
         shown(&[
             DefinitionProblem::SourceTwice {
@@ -109,7 +109,7 @@ fn sources_read_as_before() {
 }
 
 #[test]
-fn streams_read_as_before() {
+fn stream_problems_name_the_projection_and_the_stream() {
     assert_eq!(
         shown(&[
             DefinitionProblem::ForeignStream {
@@ -135,7 +135,7 @@ fn streams_read_as_before() {
 }
 
 #[test]
-fn what_is_not_in_the_model_reads_as_before() {
+fn what_is_not_in_the_model_names_what_the_model_lacks() {
     let absent = NotInModel::Absent {
         model: "Registrations".into(),
         kind: BlockKind::Aggregate,

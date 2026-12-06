@@ -95,7 +95,7 @@ struct Outage {
 }
 
 #[test]
-fn a_died_run_keeps_the_value_it_died_with() {
+fn a_died_run_keeps_the_typed_value_it_died_with() {
     let model = Model::builder("Probes").saga::<Probe>().build().unwrap();
     let host = Host::builder(model)
         .adapter_exit::<Score, _, _>(|_| async {

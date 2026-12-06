@@ -64,7 +64,7 @@ pub trait Dialect: 'static {
 }
 
 /// How a real call ended, for [`Dialect::ended`].
-#[derive(Clone, Copy)]
+#[derive(Debug, Clone, Copy)]
 pub enum Ended<'a> {
     Returned(&'a dyn Debug),
     Failed(&'a dyn Debug),
@@ -94,5 +94,6 @@ pub enum Term {
 }
 
 /// The Rust dialect, a story's own: every default of [`Dialect`].
+#[derive(Debug)]
 pub struct RustDialect;
 impl Dialect for RustDialect {}

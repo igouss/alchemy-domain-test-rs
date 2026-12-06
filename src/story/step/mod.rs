@@ -8,10 +8,11 @@ mod revisions;
 
 use crate::aggregate::{Aggregate, Ref};
 use crate::dynamic::{Advance, ClockAt, Key, Name, ServiceKey, StreamRef, StreamSpec, Val};
-use crate::message::clip;
+use crate::message::Exit;
 use crate::model::Services;
 use crate::query::PageOptions;
-use crate::runtime::{Answer, RunStatus, Shared};
+use crate::query::Query;
+use crate::runtime::{RunStatus, Shared};
 use crate::saga::Saga;
 use crate::view::View;
 use std::any::Any;
@@ -37,11 +38,27 @@ pub(crate) fn summarize(dialect: &dyn Dialect, value: &dyn Debug) -> String {
 
 /// Values on one line of a report, or `none` when there are none.
 pub(super) fn summarize_all(dialect: &dyn Dialect, values: &[&dyn Debug], none: &str) -> String {
-    if values.is_empty() {
+    let briefs: Vec<String> = values.iter().map(|value| dialect.brief(*value)).collect();
+    one_line(&briefs, none)
+}
+
+/// Items on one line of a report, or `none` when there are none.
+fn one_line(items: &[String], none: &str) -> String {
+    if items.is_empty() {
         none.to_string()
     } else {
-        let briefs: Vec<String> = values.iter().map(|value| dialect.brief(*value)).collect();
-        clip(&briefs.join(", "), 80)
+        clip(&items.join(", "), 80)
+    }
+}
+
+/// Text cut to `max` characters, the last one an ellipsis.
+pub(super) fn clip(text: &str, max: usize) -> String {
+    if text.chars().count() > max {
+        let mut out: String = text.chars().take(max - 1).collect();
+        out.push('…');
+        out
+    } else {
+        text.to_string()
     }
 }
 
@@ -59,6 +76,12 @@ impl Named {
         Named {
             name: Name::of_static(V::NAME),
             key: Key::of::<V>(),
+        }
+    }
+    pub(super) fn query<Q: Query>() -> Named {
+        Named {
+            name: Name::of_static(Q::NAME),
+            key: Key::of::<Q>(),
         }
     }
     pub(super) fn saga<S: Saga>() -> Named {
@@ -193,7 +216,7 @@ pub(super) enum Step {
     },
     Answer {
         op: Op,
-        answer: Answer,
+        answer: Exit<Val, Val>,
     },
     Returned {
         op: Op,
@@ -333,9 +356,9 @@ impl Step {
                 "{} → {}",
                 op.call_name(),
                 match answer {
-                    Answer::Success(value) => brief(value),
-                    Answer::Failure(error) => format!("fail {}", brief(error)),
-                    Answer::Die(_) => "die".to_string(),
+                    Exit::Success(value) => brief(value),
+                    Exit::Failure(error) => format!("fail {}", brief(error)),
+                    Exit::Die(_) => "die".to_string(),
                 }
             ),
             Step::Returned { op, expected } => format!(

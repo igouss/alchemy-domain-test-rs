@@ -33,6 +33,7 @@ pub struct AccountState {
     pub flagged: bool,
 }
 
+#[derive(Debug)]
 pub struct Account;
 
 impl Aggregate for Account {

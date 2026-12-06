@@ -37,6 +37,12 @@ pub struct DynSpec {
     dialect: Rc<dyn Dialect>,
 }
 
+impl fmt::Debug for DynSpec {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("DynSpec").finish_non_exhaustive()
+    }
+}
+
 impl Default for DynSpec {
     fn default() -> DynSpec {
         DynSpec {

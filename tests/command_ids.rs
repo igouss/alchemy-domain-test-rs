@@ -18,6 +18,7 @@ pub enum CounterEvent {
     },
 }
 
+#[derive(Debug)]
 pub struct Counter;
 impl Aggregate for Counter {
     const NAME: &'static str = "Counter";
@@ -59,7 +60,7 @@ impl Handles<Add> for Counter {
 /// On each addition to `c-1`, adds ten times as much to `c-2`, always
 /// under the id `echo`; when that id is taken by another command, adds 0 to
 /// `reused` instead.
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct Echo;
 impl Policy for Echo {
     const NAME: &'static str = "Echo";

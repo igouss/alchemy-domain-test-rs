@@ -7,7 +7,7 @@ use crate::run_handle::RunHandle;
 use crate::value::js_of;
 use alchemy_domain_test::dynamic::{
     DeliveryVal, Fault, InputVal, ProjectionHandler, ProjectionSourceSpec, ProjectionSpec,
-    RewrittenVal, StreamSpec, Val,
+    Rewriter, RewrittenVal, StreamSpec, Val,
 };
 use alchemy_domain_test::message::Defect;
 use alchemy_domain_test::model::Resources;
@@ -44,8 +44,8 @@ pub(super) fn projection(def: &Rc<ModelDef>, p: usize) -> ProjectionSpec {
         }
         spec = spec.source(spec_of);
     }
-    for &stream in &projection.writes {
-        spec = spec.writes(StreamSpec::new(def.streams[stream].name.clone()));
+    for stream in &projection.writes {
+        spec = spec.writes(StreamSpec::new(stream.clone()));
     }
     spec
 }
@@ -60,24 +60,18 @@ struct JsProjection {
     rewrite: Option<Function>,
 }
 
-impl JsProjection {
-    fn stream(&self, at: usize) -> StreamSpec {
-        StreamSpec::new(self.def.streams[at].name.clone())
-    }
-
-    /// What a handler wrote, for the runtime to apply in order.
-    fn write(&self, written: Vec<Written>, writes: &mut StreamWrites) {
-        for write in written {
-            match write {
-                Written::Append(stream, event) => {
-                    writes.append_to(&self.stream(stream), Val::new(event));
-                }
-                Written::Replace(stream, events) => {
-                    writes.replace_in(
-                        &self.stream(stream),
-                        events.into_iter().map(Val::new).collect(),
-                    );
-                }
+/// What a handler wrote, for the runtime to apply in order.
+fn write(written: Vec<Written>, writes: &mut StreamWrites) {
+    for write in written {
+        match write {
+            Written::Append(stream, event) => {
+                writes.append_to(&StreamSpec::new(stream), Val::new(event));
+            }
+            Written::Replace(stream, events) => {
+                writes.replace_in(
+                    &StreamSpec::new(stream),
+                    events.into_iter().map(Val::new).collect(),
+                );
             }
         }
     }
@@ -103,27 +97,15 @@ impl ProjectionHandler for JsProjection {
         };
         Ok(
             callbacks::project(&self.def, self.index, &self.run, &projecting)?
-                .map(|written| self.write(written, writes)),
+                .map(|written| write(written, writes)),
         )
     }
 
-    fn follows(&self, _: usize) -> bool {
-        self.rewrite.is_some()
-    }
-
-    fn rewrite(
-        &self,
-        source: usize,
-        input: &RewrittenVal<'_>,
-        writes: &mut StreamWrites,
-    ) -> Result<Result<(), Defect>, Fault> {
-        let rewrite = self.rewrite.as_ref().ok_or_else(|| {
-            Fault::new(format!(
-                "{} was handed a rewrite, and this run does not follow rewrites",
-                self.def.projections[self.index].name
-            ))
-        })?;
-        self.follow(rewrite, source, input, writes)
+    fn rewriter(&self, source: usize) -> Option<Rewriter<'_>> {
+        let rewrite = self.rewrite.as_ref()?;
+        Some(Box::new(move |input, writes| {
+            self.follow(rewrite, source, input, writes)
+        }))
     }
 }
 
@@ -159,7 +141,7 @@ impl JsProjection {
         };
         Ok(
             callbacks::project_rewrite(&self.def, self.index, rewrite, &self.run, &revised)?
-                .map(|written| self.write(written, writes)),
+                .map(|written| write(written, writes)),
         )
     }
 }

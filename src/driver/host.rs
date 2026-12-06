@@ -1,11 +1,10 @@
 //! An event-sourced model as a driver: each session a fresh [`Host`].
 
-use crate::dynamic::{Fault, Val};
-use crate::host::{Caller, Host, HostBuilder, QueryError, SendOptions, Unsent};
+use crate::dynamic::Val;
+use crate::host::{Caller, Host, HostBuilder, QueryError, SendError, SendOptions};
 use crate::message::{Defect, Exit};
 use crate::model::{Model, Services};
 use crate::query::PageOptions;
-use crate::runtime::Decided;
 use crate::time::Timestamp;
 use std::future::ready;
 use std::rc::Rc;
@@ -52,6 +51,12 @@ pub struct HostDriver {
     make: Rc<dyn Fn() -> HostBuilder>,
 }
 
+impl std::fmt::Debug for HostDriver {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("HostDriver").finish_non_exhaustive()
+    }
+}
+
 impl HostDriver {
     /// A driver of `model`, each session a host built as
     /// [`Host::builder`] builds it: no adapter, so a call to an external
@@ -95,11 +100,13 @@ impl Driver for HostDriver {
                 caller: caller_of(services),
             };
             let exit = match host.send_keyed(&command.key, &command.name, value.clone(), options) {
-                Ok(Decided::Accepted { reply, .. }) => Exit::Success(reply),
-                Ok(Decided::Rejected(rejection)) => Exit::Failure(rejection),
-                Err(Unsent::Reused(reused)) => Exit::Failure(Val::new(reused)),
-                Err(Unsent::Defect(defect)) => return Exit::Die(defect),
-                Err(Unsent::Faulted(fault)) => return Exit::Die(faulted(&fault)),
+                Ok(Ok(receipt)) => Exit::Success(receipt.reply),
+                Ok(Err(rejection)) => Exit::Failure(rejection),
+                Err(SendError::CommandIdReused(reused)) => Exit::Failure(Val::new(reused)),
+                Err(SendError::NotInModel(why)) => return Exit::Die(Defect::new(why.to_string())),
+                Err(SendError::Defect(defect)) => return Exit::Die(defect),
+                Err(SendError::Faulted(fault)) => return Exit::Die(fault.defect()),
+                Err(SendError::Rejected(never)) => match never {},
             };
             match settle(host, kept).await {
                 Ok(()) => exit,
@@ -120,8 +127,9 @@ impl Driver for HostDriver {
         Box::pin(ready(match asked {
             Ok(answer) => Exit::Success(answer),
             Err(QueryError::Rejected(rejection)) => Exit::Failure(rejection),
+            Err(QueryError::NotInModel(why)) => Exit::Die(Defect::new(why.to_string())),
             Err(QueryError::Defect(defect)) => Exit::Die(defect),
-            Err(QueryError::Faulted(fault)) => Exit::Die(faulted(&fault)),
+            Err(QueryError::Faulted(fault)) => Exit::Die(fault.defect()),
         }))
     }
 
@@ -157,11 +165,6 @@ fn caller_of(services: &Services) -> Caller {
         services: services.clone(),
         parent: None,
     }
-}
-
-/// A host callback's fault, as a defect of the step.
-fn faulted(fault: &Fault) -> Defect {
-    Defect::new(format!("a host callback failed: {fault}"))
 }
 
 /// How many failures and saga deaths the host kept before a step.

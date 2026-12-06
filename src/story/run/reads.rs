@@ -2,9 +2,9 @@
 //! `query`, `streamed` and `resource`.
 
 use crate::dynamic::{Key, StreamSpec, Val};
-use crate::message::clip;
 use crate::query::PageOptions;
-use crate::runtime::{Asking, ask, query_at};
+use crate::runtime::{Asking, ask};
+use crate::story::step::clip;
 use crate::story::{
     Check, CheckEmitted, CheckEntries, CheckResources, Named, QueryAnswer, QueryExpect, StepFailed,
     StreamId,
@@ -21,16 +21,14 @@ impl StoryRun<'_, '_> {
     ) -> Result<(), StepFailed> {
         let name = stream.stream.clone();
         self.touch(name.clone());
-        let aggregate = self
-            .config
-            .model
-            .0
-            .aggregate_of(stream.aggregate(), &stream.key)
-            .map_err(|why| fail(why.to_string()))?;
+        let aggregate = self.known(
+            |model| model.aggregate_of(stream.aggregate(), &stream.key),
+            fail,
+        )?;
         let inner = self.rt.borrow();
         let state = inner
             .stream(&name)
-            .map_or(&self.config.model.0.aggregates[aggregate].initial, |data| {
+            .map_or(&self.model().aggregates[aggregate].initial, |data| {
                 &data.state
             });
         check.verify(self.dialect(), &name.to_string(), state, fail)
@@ -45,11 +43,7 @@ impl StoryRun<'_, '_> {
     ) -> Result<(), StepFailed> {
         let dialect = self.dialect();
         let label = format!("{view}({key})");
-        self.config
-            .model
-            .0
-            .view_of(&view.name, &view.key)
-            .map_err(|why| fail(why.to_string()))?;
+        self.known(|model| model.view_of(&view.name, &view.key), fail)?;
         let inner = self.rt.borrow();
         match (
             check,
@@ -77,11 +71,7 @@ impl StoryRun<'_, '_> {
         fail: impl Fail,
     ) -> Result<(), StepFailed> {
         let label = format!("{view}({key})");
-        self.config
-            .model
-            .0
-            .view_of(&view.name, &view.key)
-            .map_err(|why| fail(why.to_string()))?;
+        self.known(|model| model.view_of(&view.name, &view.key), fail)?;
         let inner = self.rt.borrow();
         let log = inner
             .emitted
@@ -107,9 +97,8 @@ impl StoryRun<'_, '_> {
         expect: &QueryExpect,
         fail: impl Fail,
     ) -> Result<(), StepFailed> {
-        let Some(at) = query_at(&self.config.model.0, key) else {
-            return Err(fail(format!("{query} is not in the model's `queries`")));
-        };
+        let at = (self.model().query_of(query, key))
+            .map_err(|_| fail(format!("{query} is not in the model's `queries`")))?;
         let parent = self.rt.borrow().telemetry.story_span().cloned();
         let asked = ask(
             self.rt,
@@ -121,7 +110,7 @@ impl StoryRun<'_, '_> {
                 parent,
             },
         );
-        let answer = asked.map_err(|fault| fail(format!("a host callback failed: {fault}")))?;
+        let answer = asked.map_err(|fault| fail(fault.halting().to_string()))?;
         let dialect = self.dialect();
         let asked = QueryAnswer {
             query,
@@ -139,7 +128,7 @@ impl StoryRun<'_, '_> {
         check: &CheckEntries,
         fail: impl Fail,
     ) -> Result<(), StepFailed> {
-        let model = &self.config.model.0;
+        let model = self.model();
         if !model.streams.contains(&stream) {
             let why = if model.streams.iter().any(|known| known.name == stream.name) {
                 "has a stream of that name of another type"

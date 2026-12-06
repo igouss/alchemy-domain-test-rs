@@ -16,7 +16,6 @@ use super::{Halt, Step, Story, explore};
 
 pub(crate) use reads::{answered, checked, rows_of};
 pub(super) use revisions::RewriteStep;
-pub(crate) use sagas::saga_status_val;
 
 /// The steps of a story, each naming the model's blocks by name and its
 /// values as [`Val`](crate::dynamic::Val)s: the story a model defined at run time is specified by.
@@ -39,6 +38,12 @@ pub(crate) use sagas::saga_status_val;
 #[derive(Clone, Default)]
 pub struct DynScenario {
     pub(super) steps: Vec<Step>,
+}
+
+impl std::fmt::Debug for DynScenario {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DynScenario").finish_non_exhaustive()
+    }
 }
 
 impl DynScenario {

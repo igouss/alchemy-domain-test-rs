@@ -168,21 +168,28 @@ fn records_only_what_a_handler_annotates_on_the_engines_span() {
 
     // Nothing from a payload is recorded unless a handler annotates it.
     let flag = one(&recorder, "Domain.decide Account.FlagAccount");
-    assert!(
-        flag.attributes
-            .iter()
-            .all(|(key, _)| matches!(key, AttributeKey::Domain(_)))
+    let keys: Vec<AttributeKey> = flag.attributes.iter().map(|(key, _)| key.clone()).collect();
+    assert_eq!(
+        keys,
+        [
+            DomainAttribute::Aggregate,
+            DomainAttribute::Command,
+            DomainAttribute::Id,
+            DomainAttribute::Stream,
+            DomainAttribute::CommandId,
+            DomainAttribute::CorrelationId,
+            DomainAttribute::Outcome,
+            DomainAttribute::Events,
+            DomainAttribute::Version,
+        ]
+        .map(AttributeKey::Domain)
     );
     let shown: Vec<String> = recorder
         .spans()
         .iter()
         .flat_map(|span| span.attributes.iter().map(|(_, value)| value.to_string()))
         .collect();
-    assert!(
-        shown
-            .iter()
-            .all(|value| !value.contains("tax-sam") && !value.contains("sam"))
-    );
+    assert!(shown.iter().all(|value| !value.contains("sam")));
 }
 
 #[test]
@@ -213,16 +220,9 @@ fn a_rejection_is_an_outcome_not_an_error() {
         send.attribute(DomainAttribute::Outcome),
         Some(&"InsufficientFunds".into())
     );
-    // Both end as a success.
     all_ended_well(&recorder);
     for span in [&withdrawal, &send] {
-        assert!(matches!(
-            &span.status,
-            SpanStatus::Ended {
-                exit: SpanExit::Success,
-                ..
-            }
-        ));
+        assert_eq!(exit(span), &SpanExit::Success, "{}", span.name);
     }
 }
 
@@ -241,11 +241,13 @@ fn a_given_step_sends_and_decides_nothing() {
         .iter()
         .map(|span| span.name.to_string())
         .collect();
-    assert!(
-        names
-            .iter()
-            .all(|name| name.starts_with("Domain.projection ")),
-        "{names:?}"
+    assert_eq!(
+        names,
+        [
+            "Domain.projection Ledger",
+            "Domain.projection AccountCards",
+            "Domain.projection HolderCards",
+        ]
     );
     for span in recorder.spans() {
         assert_eq!((parent(&span), linked(&span).len()), (None, 0));
@@ -254,11 +256,23 @@ fn a_given_step_sends_and_decides_nothing() {
             Some("given")
         );
     }
-    assert!(
-        recorder
-            .counters()
-            .iter()
-            .all(|(counter, _, _)| *counter == Counter::Runs)
+    let ran = |consumer: &str| {
+        let attributes = [
+            (DomainAttribute::Kind, "projection"),
+            (DomainAttribute::Consumer, consumer),
+            (DomainAttribute::Outcome, "ok"),
+        ];
+        (
+            Counter::Runs,
+            attributes
+                .map(|(key, value)| (key, value.to_string()))
+                .to_vec(),
+            1,
+        )
+    };
+    assert_eq!(
+        recorder.counters(),
+        ["Ledger", "AccountCards", "HolderCards"].map(ran)
     );
     all_ended_well(&recorder);
 }
@@ -304,6 +318,6 @@ fn counts_commands_by_outcome() {
     ];
     assert_eq!(
         recorder.histogram(Histogram::CommandDuration, &timed),
-        [0.0, 0.0]
+        [0, 0]
     );
 }

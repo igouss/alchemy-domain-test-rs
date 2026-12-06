@@ -9,6 +9,7 @@ pub enum RepeatEvent {
 /// A view over a view, with no state of its own: from the second large
 /// movement of an account on, it emits how many there were, read from
 /// `LargeMovements`' state.
+#[derive(Debug)]
 pub struct RepeatedMovements;
 
 impl View for RepeatedMovements {

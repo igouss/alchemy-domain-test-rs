@@ -2,8 +2,7 @@
 //! the answers of a stubbed one, and how a real one ended.
 
 use crate::dynamic::{OperationRef, Val};
-use crate::message::Defect;
-use crate::runtime::Answer;
+use crate::message::{Defect, Exit};
 use crate::story::{Ending, Op, Step};
 use std::rc::Rc;
 
@@ -37,39 +36,39 @@ impl DynScenario {
         self.call_on(op(operation, Some(tag)), Rc::new(matches))
     }
 
-    pub(in crate::story) fn answer_on(self, op: Op, answer: Answer) -> Self {
+    pub(in crate::story) fn answer_on(self, op: Op, answer: Exit<Val, Val>) -> Self {
         self.step(Step::Answer { op, answer })
     }
 
     /// Answer the only waiting call to a stubbed operation with its output.
     pub fn succeed(self, operation: &OperationRef, value: Val) -> Self {
-        self.answer_on(op(operation, None), Answer::Success(value))
+        self.answer_on(op(operation, None), Exit::Success(value))
     }
 
     /// Answer the call a `call_as` step named with its output.
     pub fn succeed_as(self, tag: &str, operation: &OperationRef, value: Val) -> Self {
-        self.answer_on(op(operation, Some(tag)), Answer::Success(value))
+        self.answer_on(op(operation, Some(tag)), Exit::Success(value))
     }
 
     /// Fail a waiting call with the operation's error, as when the vendor refuses.
     pub fn fail(self, operation: &OperationRef, error: Val) -> Self {
-        self.answer_on(op(operation, None), Answer::Failure(error))
+        self.answer_on(op(operation, None), Exit::Failure(error))
     }
 
     /// Fail the call a `call_as` step named with the operation's error.
     pub fn fail_as(self, tag: &str, operation: &OperationRef, error: Val) -> Self {
-        self.answer_on(op(operation, Some(tag)), Answer::Failure(error))
+        self.answer_on(op(operation, Some(tag)), Exit::Failure(error))
     }
 
     /// Fail a waiting call with a defect, as when the transport breaks: the
     /// policy or saga run that made it dies.
     pub fn die(self, operation: &OperationRef, defect: impl Into<Defect>) -> Self {
-        self.answer_on(op(operation, None), Answer::Die(defect.into()))
+        self.answer_on(op(operation, None), Exit::Die(defect.into()))
     }
 
     /// Fail the call a `call_as` step named with a defect.
     pub fn die_as(self, tag: &str, operation: &OperationRef, defect: impl Into<Defect>) -> Self {
-        self.answer_on(op(operation, Some(tag)), Answer::Die(defect.into()))
+        self.answer_on(op(operation, Some(tag)), Exit::Die(defect.into()))
     }
 
     pub(in crate::story) fn ended_on(self, op: Op, expected: Ending) -> Self {

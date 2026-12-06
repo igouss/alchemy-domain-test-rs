@@ -64,7 +64,7 @@ pub(crate) mod dyn_spec;
 mod holds;
 pub(crate) mod probe;
 mod reads;
-mod render;
+pub(crate) mod render;
 mod run;
 pub(crate) mod step;
 
@@ -92,6 +92,7 @@ use dyn_spec::DynSpec;
 /// A `when` no step asserts passes when the command is accepted; one
 /// rejected fails the spec, unless the next step is its `rejected`.
 #[must_use = "a spec does nothing until it is run: end it with .check_on(&driver)"]
+#[derive(Debug)]
 pub struct Spec<Last = ()> {
     steps: DynSpec,
     last: PhantomData<Last>,

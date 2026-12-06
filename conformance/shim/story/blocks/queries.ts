@@ -6,7 +6,7 @@ import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
 // Pure helpers of upstream's kernel: how an effect is run at once.
 import { runInstantly } from "../../../node_modules/@alchemy.run/domain/lib/internal.js";
-import type { Built } from "../layer.ts";
+import { implementationOf, type Built } from "../layer.ts";
 import { notPorted } from "../notPorted.ts";
 import type { Session } from "../session.ts";
 import { codecOf, encodeInstance, queryInputCodec } from "../values.ts";
@@ -28,8 +28,7 @@ export const queries = (session: Session) => {
       // implementation, read from the Layer each run builds.
       ...(def.paged ? { paged: true, take: (run: Built) => (Context.getOrUndefined(run.implementations, query) as any)?.options?.take } : {}),
       handle: (inputJson: unknown, page: any, cx: any, run: Built) => {
-        const implementation = Context.getOrUndefined(run.implementations, query) as { handle: (input: unknown, page: unknown) => Effect.Effect<unknown, unknown> } | undefined;
-        if (implementation === undefined) throw new Error("the story's layer does not implement the query " + name);
+        const implementation = implementationOf<{ handle: (input: unknown, page: unknown) => Effect.Effect<unknown, unknown> }>(run, query, "query " + name);
         time.now = Math.max(time.now, cx.now ?? time.now);
         const input = queryInputCodec(query).decode(inputJson);
         session.queryReading = { views: cx.views, states: cx.states, open: cx.open };

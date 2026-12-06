@@ -18,6 +18,7 @@ pub struct NotYourAccount {
 
 /// One account's movements, for its owner, a page at a time: the handler
 /// checks who asks, then reads the ledger the `Ledger` projection writes.
+#[derive(Debug)]
 pub struct AccountMovements {
     pub store: Rc<LedgerStore>,
 }
@@ -30,8 +31,6 @@ impl Query for AccountMovements {
 }
 
 impl AnswersPages for AccountMovements {
-    type Row = LedgerRow;
-
     fn take(&self) -> Take {
         Take { default: 2, max: 3 }
     }

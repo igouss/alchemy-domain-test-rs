@@ -9,6 +9,7 @@ pub enum AccountEvent {
     Deposited { note: String },
 }
 
+#[derive(Debug)]
 pub struct Account;
 
 impl Aggregate for Account {
@@ -45,7 +46,7 @@ impl Handles<Deposit> for Account {
 
 /// Mirrors each deposit to a-1 on `mirror`, noting the trigger's command
 /// and flow.
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct Mirror;
 
 impl Policy for Mirror {
@@ -77,6 +78,7 @@ pub struct LastFolded {
     pub correlation_id: String,
 }
 
+#[derive(Debug)]
 pub struct Folded;
 
 impl View for Folded {
@@ -91,8 +93,8 @@ impl View for Folded {
 impl Folds<Account> for Folded {
     fn fold(_: LastFolded, fold: &Fold<'_, Account>) -> LastFolded {
         LastFolded {
-            command_id: fold.command_id.into(),
-            correlation_id: fold.correlation_id.into(),
+            command_id: fold.envelope.command_id.into(),
+            correlation_id: fold.envelope.correlation_id.into(),
         }
     }
 }
@@ -146,8 +148,12 @@ fn history_is_a_flow_of_its_own() {
     story()
         .scenario()
         .given(&Account::at("a-2"), [deposited("before")])
-        .view_is::<Folded>("a-2", |folded| {
-            folded.command_id == folded.correlation_id && !folded.command_id.is_empty()
-        })
+        .view::<Folded>(
+            "a-2",
+            LastFolded {
+                command_id: "given".into(),
+                correlation_id: "given".into(),
+            },
+        )
         .check();
 }

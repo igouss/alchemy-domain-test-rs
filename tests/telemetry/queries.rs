@@ -70,7 +70,7 @@ fn a_story_run_in_a_span_continues_it_in_what_its_steps_start() {
 }
 
 #[test]
-fn a_handler_scopes_a_cross_key_result_to_what_the_caller_may_see() {
+fn a_query_span_records_only_what_its_handler_annotates() {
     let (story, recorder) = traced();
     deposits(&story)
         .provide(CurrentActor::Customer("sam".into()))
@@ -131,11 +131,8 @@ fn counts_queries_by_outcome() {
     );
     // A refusal has no page.
     assert_eq!(span.attribute(DomainAttribute::QueryRows), None);
-    assert!(matches!(
-        &span.status,
-        alchemy_domain_test::telemetry::SpanStatus::Ended {
-            exit: SpanExit::Failure(_),
-            ..
-        }
-    ));
+    assert_eq!(
+        exit(&span),
+        &SpanExit::Failure("NotYourAccount { account: \"sam-1\" }".into())
+    );
 }

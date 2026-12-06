@@ -107,6 +107,7 @@ pub trait Meter {
     /// Add to a counter (by one, for every counter the runtime keeps).
     fn add(&self, counter: Counter, value: u64, attributes: MetricAttributes);
 
-    /// Record an observation of a histogram.
-    fn record(&self, histogram: Histogram, value: f64, attributes: MetricAttributes);
+    /// Record an observation of a histogram: every one the runtime keeps
+    /// observes a whole number (of milliseconds, or of inputs).
+    fn record(&self, histogram: Histogram, value: u64, attributes: MetricAttributes);
 }

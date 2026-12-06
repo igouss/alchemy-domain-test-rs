@@ -5,6 +5,7 @@ use crate::dynamic::Name;
 use crate::spec::Spec;
 use std::fmt;
 
+use super::super::NotVerified;
 use super::search::Tally;
 
 /// What a driver verification looks for.
@@ -169,21 +170,6 @@ impl fmt::Display for DriverReport {
     }
 }
 
-/// A property is broken, or part of the check was not done.
-#[derive(Clone, Debug)]
-pub struct DriverNotVerified {
-    pub message: String,
-    pub report: Box<DriverReport>,
-}
-
-impl fmt::Display for DriverNotVerified {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.message)
-    }
-}
-
-impl std::error::Error for DriverNotVerified {}
-
 /// What a search did, to conclude from.
 pub(super) struct Concluded<'a> {
     pub(super) properties: &'a [Property],
@@ -195,7 +181,9 @@ pub(super) struct Concluded<'a> {
 
 /// The report, or how the system is not verified: each property a
 /// sequence breaks, with its spec, and what of the check was left undone.
-pub(super) fn conclude(concluded: Concluded<'_>) -> Result<DriverReport, DriverNotVerified> {
+pub(super) fn conclude(
+    concluded: Concluded<'_>,
+) -> Result<DriverReport, NotVerified<DriverReport>> {
     let Concluded {
         properties,
         tally,
@@ -241,16 +229,7 @@ pub(super) fn conclude(concluded: Concluded<'_>) -> Result<DriverReport, DriverN
         seed,
         shrinks: tally.shrinks,
     };
-    if message.is_empty() {
-        Ok(report)
-    } else {
-        message.push(String::new());
-        message.push(report.to_string());
-        Err(DriverNotVerified {
-            message: message.join("\n"),
-            report: Box::new(report),
-        })
-    }
+    NotVerified::unless(message, report)
 }
 
 /// A property broken, and the spec that breaks it, as a failure says it.

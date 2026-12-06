@@ -146,6 +146,55 @@ impl fmt::Display for SpanName {
     }
 }
 
+impl SpanName {
+    /// The span name a text reads, as its `Display` writes it
+    /// (`Domain.decide Wallet.Debit`): `None` for a text no span is named.
+    #[must_use]
+    pub fn parse(text: &str) -> Option<SpanName> {
+        let (kind, rest) = text.strip_prefix("Domain.")?.split_once(' ')?;
+        let one = || Name::new(rest);
+        let two = || {
+            rest.split_once('.')
+                .map(|(first, second)| (Name::new(first), Name::new(second)))
+        };
+        let decider = || match two() {
+            Some((aggregate, command)) => Decider::Aggregate { aggregate, command },
+            None => Decider::Decision(one()),
+        };
+        Some(match kind {
+            "send" => SpanName::Send(decider()),
+            "decide" => SpanName::Decide(decider()),
+            "schedule" => {
+                let (aggregate, command) = two()?;
+                SpanName::Schedule { aggregate, command }
+            }
+            "unschedule" => SpanName::Unschedule { aggregate: one() },
+            "policy" => SpanName::Policy(one()),
+            "view" => SpanName::View(one()),
+            "projection" => SpanName::Projection(one()),
+            "saga" => SpanName::Saga(one()),
+            "external" => {
+                let (system, operation) = two()?;
+                SpanName::External { system, operation }
+            }
+            "query" => SpanName::Query(one()),
+            "rewrite" => {
+                let (aggregate, rewrite) = two()?;
+                SpanName::Rewrite { aggregate, rewrite }
+            }
+            "compact" => {
+                let (aggregate, compaction) = two()?;
+                SpanName::Compact {
+                    aggregate,
+                    compaction,
+                }
+            }
+            "compaction" => SpanName::Compaction(one()),
+            _ => return None,
+        })
+    }
+}
+
 /// A link from a span to another one it does not continue: what a
 /// scheduled command's decide, a saga run and a projection batch carry.
 #[derive(Clone, Debug, PartialEq)]
@@ -182,4 +231,62 @@ pub enum SpanExit {
     /// It never ended: the run was dropped (the story ended or failed) while it
     /// still waited, or the race it was in was lost.
     Interrupted,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Decider, SpanName};
+    use crate::dynamic::Name;
+
+    #[test]
+    fn every_span_name_parses_back_from_its_display() {
+        let n = Name::new;
+        let names = [
+            SpanName::Send(Decider::Aggregate {
+                aggregate: n("Wallet"),
+                command: n("Debit"),
+            }),
+            SpanName::Send(Decider::Decision(n("Transfer"))),
+            SpanName::Decide(Decider::Aggregate {
+                aggregate: n("Wallet"),
+                command: n("Debit"),
+            }),
+            SpanName::Decide(Decider::Decision(n("Transfer"))),
+            SpanName::Schedule {
+                aggregate: n("Wallet"),
+                command: n("Expire"),
+            },
+            SpanName::Unschedule {
+                aggregate: n("Wallet"),
+            },
+            SpanName::Policy(n("Audit")),
+            SpanName::View(n("Balance")),
+            SpanName::Projection(n("Ledger")),
+            SpanName::Saga(n("Payout")),
+            SpanName::External {
+                system: n("Scorer"),
+                operation: n("score"),
+            },
+            SpanName::Query(n("Statement")),
+            SpanName::Rewrite {
+                aggregate: n("Wallet"),
+                rewrite: n("Rename"),
+            },
+            SpanName::Compact {
+                aggregate: n("Wallet"),
+                compaction: n("BringForward"),
+            },
+            SpanName::Compaction(n("BringForward")),
+        ];
+        for name in names {
+            assert_eq!(SpanName::parse(&name.to_string()), Some(name));
+        }
+        for text in [
+            "Domain.sent Wallet.Debit",
+            "Domain.schedule Wallet",
+            "Wallet.Debit",
+        ] {
+            assert_eq!(SpanName::parse(text), None, "{text}");
+        }
+    }
 }

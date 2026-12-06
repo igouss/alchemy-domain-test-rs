@@ -30,8 +30,7 @@ use crate::def::{ModelDef, SourceDef};
 use crate::js::{self, callback_error};
 use crate::value::JsVal;
 use alchemy_domain_test::aggregate::Envelope;
-use alchemy_domain_test::dynamic::{Fault, ServiceKey, StreamRef};
-use alchemy_domain_test::time::Timestamp;
+use alchemy_domain_test::dynamic::{Fault, ServiceKey};
 use js_sys::{Object, Reflect};
 use std::any::Any;
 use wasm_bindgen::JsValue;
@@ -41,10 +40,11 @@ fn threw(what: &str, error: &JsValue) -> Fault {
     js::fault(callback_error(what, error))
 }
 
-fn snapshot(value: &JsValue, what: &str) -> Result<JsVal, Fault> {
+/// A value a callback answered, kept; `what` names the callback, for an error.
+fn snapshot(value: &JsValue, what: impl FnOnce() -> String) -> Result<JsVal, Fault> {
     JsVal::from_js(value).map_err(|error| {
         threw(
-            &format!("{what} answered with a value that is not JSON data"),
+            &format!("{} answered with a value that is not JSON data", what()),
             &error,
         )
     })
@@ -54,7 +54,7 @@ fn snapshot(value: &JsValue, what: &str) -> Result<JsVal, Fault> {
 /// model's stories and handlers first named them.
 fn services<'a>(def: &ModelDef, service: impl Fn(&ServiceKey) -> Option<&'a dyn Any>) -> JsValue {
     let found = Object::new();
-    for key in def.services() {
+    for key in def.services().iter() {
         let value = service(&ServiceKey::Named(key.clone()))
             .and_then(|value| value.downcast_ref::<JsVal>());
         if let Some(value) = value {
@@ -77,33 +77,16 @@ pub fn source_of(def: &ModelDef, source: SourceDef, id: &str) -> JsValue {
 }
 
 /// An event's envelope as upstream's: `{id, stream, seq, at, commandId, correlationId}`.
-fn envelope_of(envelope: &Envelope<'_>) -> JsValue {
-    js::object(&[
-        ("id", envelope.id.into()),
-        ("stream", envelope.stream.into()),
-        ("seq", js::uint(envelope.seq)),
-        ("at", js::int(envelope.at().millis())),
-        ("commandId", envelope.command_id.into()),
-        ("correlationId", envelope.correlation_id.into()),
-    ])
-}
-
-/// The envelope of an event delivered from `source` (an instance, or a view
-/// key that emitted it), as `envelope_of` has it.
-pub fn delivered_envelope(
-    source: &StreamRef,
-    seq: u64,
-    at: Timestamp,
-    command_id: &str,
-    correlation_id: &str,
-) -> JsValue {
-    let stream = source.to_string();
-    envelope_of(&Envelope::new(
-        source.key(),
-        &stream,
-        seq,
-        at,
-        command_id,
-        correlation_id,
+///
+/// # Errors
+/// `INVALID`, as the fault: a `seq` or `at` past a JS number's integers.
+pub fn envelope_of(envelope: &Envelope<'_>) -> Result<JsValue, Fault> {
+    Ok(js::envelope(
+        envelope.id,
+        envelope.stream,
+        &js::int(envelope.seq).map_err(js::fault)?,
+        &js::int(envelope.at().millis()).map_err(js::fault)?,
+        envelope.command_id,
+        envelope.correlation_id,
     ))
 }

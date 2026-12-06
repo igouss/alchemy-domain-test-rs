@@ -25,6 +25,14 @@ pub struct Probe<'a> {
     died: Option<Defect>,
 }
 
+impl fmt::Debug for Probe<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Probe")
+            .field("died", &self.died)
+            .finish_non_exhaustive()
+    }
+}
+
 impl<'a> Probe<'a> {
     pub(crate) fn new(asks: &'a mut dyn Asks) -> Probe<'a> {
         Probe { asks, died: None }
@@ -124,6 +132,8 @@ impl<Q: Query> fmt::Debug for Unanswered<Q> {
         }
     }
 }
+
+impl<Q: Query> std::error::Error for Unanswered<Q> {}
 
 /// What a check returns when a query it asked was not answered: the
 /// message says which, and how.

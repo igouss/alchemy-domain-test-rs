@@ -10,19 +10,12 @@ use alchemy_domain_test::dynamic::{
     Halt, ModelSpec, Name, Origin, PolicyHandler, PolicySourceSpec, PolicySpec, RewriteSpec, Val,
     ViewSourceSpec, ViewSpec,
 };
+use alchemy_domain_test::effects::Effects;
 use alchemy_domain_test::message::Defect;
-use alchemy_domain_test::story::StoryFailure;
 use alchemy_domain_test::vault::Sealed;
 use std::rc::Rc;
 
 const NEVER_SEALED: &str = "Unsealed: Wrote holds a value for d-1 that was never sealed: seal it with the Vault, or send it in a command";
-
-fn diary_failure(more: impl FnOnce(ModelSpec) -> ModelSpec, scenario: DynScenario) -> StoryFailure {
-    match scenario.outcome(&diaries(more)) {
-        Err(Halt::Failed(failure)) => failure,
-        other => panic!("expected the story to fail, got {other:?}"),
-    }
-}
 
 #[test]
 fn a_command_built_at_run_time_is_sealed_as_it_arrives() {
@@ -36,114 +29,48 @@ fn a_command_built_at_run_time_is_sealed_as_it_arrives() {
         .unwrap_or_else(|halt| panic!("{halt:?}"));
 }
 
-#[test]
-fn a_command_whose_event_holds_a_plain_value_fails_its_step() {
-    let failed = diary_failure(
-        |model| model,
-        DynScenario::new().when(Val::new(Diary::Leak {
-            id: "d-1".to_string(),
-        })),
-    );
-    assert_eq!(failed.reason(), format!("When: {NEVER_SEALED}"));
-    assert_eq!(touched(&failed), [("Diary/d-1", vec![])]);
+fn leak() -> Val {
+    Val::new(Diary::Leak {
+        id: "d-1".to_string(),
+    })
 }
 
-#[test]
-fn history_that_holds_a_plain_value_fails_the_given_at_run_time() {
-    let failed = diary_failure(
-        |model| model,
-        DynScenario::new().given(&diary(), [wrote(sealed_note()), wrote(plain_note())]),
-    );
-    assert_eq!(failed.reason(), format!("Given: {NEVER_SEALED}"));
-    assert_eq!(touched(&failed), [("Diary/d-1", vec![])]);
-}
-
-#[test]
-fn a_policy_whose_command_records_a_plain_value_dies() {
-    let leaking: PolicyHandler = Rc::new(|_, cx: alchemy_domain_test::effects::Effects, _| {
+/// A policy that sends `Leak` for every diary event.
+fn leaking(model: ModelSpec) -> ModelSpec {
+    let leaking: PolicyHandler = Rc::new(|_, cx: Effects, _| {
         Box::pin(async move {
-            let leak = Val::new(Diary::Leak {
-                id: "d-1".to_string(),
-            });
-            drop(cx.send_val(leak).await);
+            drop(cx.send_val(leak()).await);
         })
     });
-    let failed = diary_failure(
-        |model| {
-            model.policy(
-                PolicySpec::new("Leaking", move |_| Ok(leaking.clone())).source(
-                    PolicySourceSpec::new(Origin::Aggregate(Name::from("Diary"))),
-                ),
-            )
-        },
-        DynScenario::new()
-            .when(Val::new(Diary::Write {
-                id: "d-1".to_string(),
-                note: None,
-            }))
-            .then(
-                &diary(),
-                [Val::new(Diary::Wrote {
-                    id: "d-1".to_string(),
-                    note: None,
-                })],
-            ),
-    );
-    assert_eq!(
-        failed.reason(),
-        format!(
-            "a policy or projection failed: policy Leaking ← Wrote (Diary/d-1#1) died: {NEVER_SEALED}"
-        )
-    );
-}
-
-#[test]
-fn a_decision_whose_event_holds_a_plain_value_commits_nothing() {
-    // It reads two diaries, and records a sealed note on the first and a
-    // plain one on the second: neither commits.
-    let both = DecisionSpec::new(
-        "Both",
-        "Both",
-        |_: &Val| {
-            Ok(vec![
-                (Name::from("Diary"), "d-0".to_string()),
-                (Name::from("Diary"), "d-1".to_string()),
-            ])
-        },
-        |recording, _: &Val, _: &_| {
-            recording.record(0, wrote(sealed_note()))?;
-            recording.record(1, wrote(plain_note()))?;
-            Ok(Ok(()))
-        },
-        |_: &[_], _: &[Val], _: &Val| Ok(Val::unit()),
+    model.policy(
+        PolicySpec::new("Leaking", move |_| Ok(leaking.clone())).source(PolicySourceSpec::new(
+            Origin::Aggregate(Name::from("Diary")),
+        )),
     )
-    .reads_aggregate("Diary");
-    let failed = diary_failure(
-        |model| model.decision(both),
-        DynScenario::new().when(msg("Both", "", 0)),
-    );
-    assert_eq!(failed.reason(), format!("When: {NEVER_SEALED}"));
-    assert_eq!(
-        touched(&failed),
-        [("Diary/d-0", vec![]), ("Diary/d-1", vec![])]
-    );
 }
 
-#[test]
-fn a_rewrite_that_stores_a_plain_value_changes_nothing() {
-    let failed = diary_failure(
-        |model| {
-            model.rewrite(
-                RewriteSpec::new("Expose", "Diary")
-                    .event(|_: &Val, _: &Val, _: &_| Ok(Ok(Some(wrote(plain_note()))))),
-            )
-        },
-        DynScenario::new()
-            .given(&diary(), [wrote(sealed_note())])
-            .rewrite(&diary(), "Expose", Val::unit()),
-    );
-    assert_eq!(failed.reason(), format!("Rewrite: {NEVER_SEALED}"));
-    assert_eq!(touched(&failed), [("Diary/d-1", vec!["Wrote"])]);
+/// A decision that reads two diaries, and records a sealed note on the
+/// first and a plain one on the second.
+fn both(model: ModelSpec) -> ModelSpec {
+    model.decision(
+        DecisionSpec::new(
+            "Both",
+            "Both",
+            |_: &Val| {
+                Ok(vec![
+                    (Name::from("Diary"), "d-0".to_string()),
+                    (Name::from("Diary"), "d-1".to_string()),
+                ])
+            },
+            |recording, _: &Val, _: &_| {
+                recording.record(0, wrote(sealed_note()))?;
+                recording.record(1, wrote(plain_note()))?;
+                Ok(Ok(()))
+            },
+            |_: &[_], _: &[Val], _: &Val| Ok(Val::unit()),
+        )
+        .reads_aggregate("Diary"),
+    )
 }
 
 /// Rolls a diary up into one note, still plain.
@@ -158,80 +85,146 @@ impl CompactionHandler for PlainRollup {
     }
 }
 
-#[test]
-fn a_roll_up_that_holds_a_plain_value_compacts_nothing() {
-    let failed = diary_failure(
-        |model| {
-            model.compaction(CompactionSpec::new("Squash", "Diary", |_| {
-                Ok(Rc::new(PlainRollup))
-            }))
-        },
-        DynScenario::new()
-            .given(&diary(), [wrote(sealed_note())])
-            .compact(&diary(), "Squash"),
-    );
-    assert_eq!(failed.reason(), format!("Compact: {NEVER_SEALED}"));
-    assert_eq!(touched(&failed), [("Diary/d-1", vec!["Wrote"])]);
-}
-
-#[test]
-fn a_view_that_emits_a_plain_value_fails() {
-    let failed = diary_failure(
-        |model| {
-            model.view(
-                ViewSpec::new("Echo").events(["Wrote"]).source(
-                    ViewSourceSpec::new(Origin::Aggregate(Name::from("Diary")))
-                        .emit(|_, _: &Val, _: &Val| Ok(vec![wrote(plain_note())])),
-                ),
-            )
-        },
-        DynScenario::new().given(&diary(), [wrote(sealed_note())]),
-    );
-    assert_eq!(
-        failed.reason(),
-        format!("a policy or projection failed: {NEVER_SEALED}")
-    );
-}
-
 /// `Diary` with a `Copier` that appends `appends` and replaces with
 /// `replaces`, following `Reword`.
 fn copying(
     appends: Sealed<String>,
     replaces: Sealed<String>,
-) -> impl FnOnce(ModelSpec) -> ModelSpec {
-    copying_with(move || Copier {
+) -> Box<dyn FnOnce(ModelSpec) -> ModelSpec> {
+    Box::new(copying_with(move || Copier {
         appends: appends.clone(),
         replaces: replaces.clone(),
         follows: true,
-    })
+    }))
 }
 
-#[test]
-fn a_projection_that_appends_a_plain_value_dies() {
-    let failed = diary_failure(
-        copying(plain_note(), sealed_note()),
-        DynScenario::new().given(&diary(), [wrote(sealed_note())]),
-    );
-    assert_eq!(
-        failed.reason(),
-        format!(
-            "a policy or projection failed: projection Copier ← Wrote (Diary/d-1#1) died: {NEVER_SEALED}"
-        )
-    );
+/// A rewrite `Expose` that stores each event as a plain note.
+fn exposing(model: ModelSpec) -> ModelSpec {
+    model.rewrite(
+        RewriteSpec::new("Expose", "Diary")
+            .event(|_: &Val, _: &Val, _: &_| Ok(Ok(Some(wrote(plain_note()))))),
+    )
 }
 
+/// A compaction `Squash` that rolls a diary up with `PlainRollup`.
+fn squashing(model: ModelSpec) -> ModelSpec {
+    model.compaction(CompactionSpec::new("Squash", "Diary", |_| {
+        Ok(Rc::new(PlainRollup))
+    }))
+}
+
+/// A view `Echo` that emits a plain note for every diary event.
+fn echoing(model: ModelSpec) -> ModelSpec {
+    model.view(
+        ViewSpec::new("Echo").events(["Wrote"]).source(
+            ViewSourceSpec::new(Origin::Aggregate(Name::from("Diary")))
+                .emit(|_, _: &Val, _: &Val| Ok(vec![wrote(plain_note())])),
+        ),
+    )
+}
+
+/// What holds a plain value, the model that stores it, what runs on it,
+/// what its failure's reason says before `NEVER_SEALED`, and the events
+/// each stream it touched holds after.
+type Row = (
+    &'static str,
+    Box<dyn FnOnce(ModelSpec) -> ModelSpec>,
+    DynScenario,
+    &'static str,
+    Vec<(&'static str, Vec<&'static str>)>,
+);
+
 #[test]
-fn a_projection_that_replaces_an_entry_with_a_plain_value_dies() {
-    let failed = diary_failure(
-        copying(sealed_note(), plain_note()),
-        DynScenario::new()
-            .given(&diary(), [wrote(sealed_note())])
-            .rewrite(&diary(), "Reword", Val::unit()),
-    );
-    assert_eq!(
-        failed.reason(),
-        format!(
-            "a policy or projection failed: projection Copier ← rewritten Wrote (Diary/d-1#1) died: {NEVER_SEALED}"
-        )
-    );
+fn a_plain_value_anywhere_but_a_command_is_never_stored() {
+    let given = || DynScenario::new().given(&diary(), [wrote(sealed_note())]);
+    let id = || "d-1".to_string();
+    let written = DynScenario::new()
+        .when(Val::new(Diary::Write {
+            id: id(),
+            note: None,
+        }))
+        .then(
+            &diary(),
+            [Val::new(Diary::Wrote {
+                id: id(),
+                note: None,
+            })],
+        );
+    let rows: Vec<Row> = vec![
+        (
+            "a command's event",
+            Box::new(|model| model),
+            DynScenario::new().when(leak()),
+            "When",
+            vec![("Diary/d-1", vec![])],
+        ),
+        (
+            "history",
+            Box::new(|model| model),
+            DynScenario::new().given(&diary(), [wrote(sealed_note()), wrote(plain_note())]),
+            "Given",
+            vec![("Diary/d-1", vec![])],
+        ),
+        (
+            "the event of a policy's command",
+            Box::new(leaking),
+            written,
+            "a policy or projection failed: policy Leaking ← Wrote (Diary/d-1#1) died",
+            vec![("Diary/d-1", vec!["Wrote"])],
+        ),
+        (
+            "a decision's second event",
+            Box::new(both),
+            DynScenario::new().when(msg("Both", "", 0)),
+            "When",
+            vec![("Diary/d-0", vec![]), ("Diary/d-1", vec![])],
+        ),
+        (
+            "a rewritten event",
+            Box::new(exposing),
+            given().rewrite(&diary(), "Expose", Val::unit()),
+            "Rewrite",
+            vec![("Diary/d-1", vec!["Wrote"])],
+        ),
+        (
+            "a roll-up",
+            Box::new(squashing),
+            given().compact(&diary(), "Squash"),
+            "Compact",
+            vec![("Diary/d-1", vec!["Wrote"])],
+        ),
+        (
+            "a view's emission",
+            Box::new(echoing),
+            given(),
+            "a policy or projection failed",
+            vec![("Diary/d-1", vec!["Wrote"])],
+        ),
+        (
+            "a projection's appended entry",
+            copying(plain_note(), sealed_note()),
+            given(),
+            "a policy or projection failed: projection Copier ← Wrote (Diary/d-1#1) died",
+            vec![("Diary/d-1", vec!["Wrote"])],
+        ),
+        (
+            "a projection's replaced entry",
+            copying(sealed_note(), plain_note()),
+            given().rewrite(&diary(), "Reword", Val::unit()),
+            "a policy or projection failed: projection Copier ← rewritten Wrote (Diary/d-1#1) died",
+            vec![("Diary/d-1", vec!["Wrote"])],
+        ),
+    ];
+    for (holds, more, scenario, before, streams) in rows {
+        let failed = match scenario.outcome(&diaries(more)) {
+            Err(Halt::Failed(failure)) => failure,
+            other => panic!("{holds}: expected the story to fail, got {other:?}"),
+        };
+        assert_eq!(
+            failed.reason(),
+            format!("{before}: {NEVER_SEALED}"),
+            "{holds}"
+        );
+        assert_eq!(touched(&failed), streams, "{holds}");
+    }
 }

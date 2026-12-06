@@ -1,7 +1,7 @@
 //! What a host's operations fail with: each a typed result.
 
 use crate::aggregate::CommandIdReused;
-use crate::definition::DefinitionError;
+use crate::definition::{DefinitionError, NotInModel};
 use crate::dynamic::{Fault, StreamRef};
 use crate::message::Defect;
 use crate::rewrite::{CompactionLossy, InvariantBroken};
@@ -24,11 +24,6 @@ impl fmt::Display for Failure {
 
 impl std::error::Error for Failure {}
 
-/// How a fault reads: the run it halted is halted by it.
-fn faulted(f: &mut fmt::Formatter<'_>, fault: &Fault) -> fmt::Result {
-    write!(f, "a host callback failed: {fault}")
-}
-
 /// Why a host could not be built: the model's handlers as they were built.
 #[derive(Clone, Debug)]
 pub enum BuildError {
@@ -40,19 +35,16 @@ pub enum BuildError {
     Refused(DefinitionError),
 }
 
-impl From<runtime::Unbuilt> for BuildError {
-    fn from(unbuilt: runtime::Unbuilt) -> BuildError {
-        match unbuilt {
-            runtime::Unbuilt::Faulted(fault) => BuildError::Faulted(fault),
-            runtime::Unbuilt::Refused(error) => BuildError::Refused(error),
-        }
+impl From<Fault> for BuildError {
+    fn from(fault: Fault) -> BuildError {
+        BuildError::Faulted(fault)
     }
 }
 
 impl fmt::Display for BuildError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            BuildError::Faulted(fault) => faulted(f, fault),
+            BuildError::Faulted(fault) => fault.halting().fmt(f),
             BuildError::Refused(error) => error.fmt(f),
         }
     }
@@ -68,11 +60,26 @@ pub enum SendError<R> {
     /// Its caller named an id another command was accepted under: it was
     /// not applied (upstream's `CommandIdReused`).
     CommandIdReused(CommandIdReused),
-    /// A defect: nothing in the model decides it, or it recorded an event
-    /// its aggregate does not store (upstream's `DefinitionError`, a die).
+    /// Nothing in the model decides it (upstream's `DefinitionError`, a die).
+    NotInModel(NotInModel),
+    /// A defect: it recorded an event its aggregate does not store, or one
+    /// that breaks an invariant the host enforces.
     Defect(Defect),
     /// A host callback's fault, which halted the host.
     Faulted(Fault),
+}
+
+impl<R> SendError<R> {
+    /// The same error, its rejection mapped by `f`.
+    pub fn map_rejected<S>(self, f: impl FnOnce(R) -> S) -> SendError<S> {
+        match self {
+            SendError::Rejected(rejection) => SendError::Rejected(f(rejection)),
+            SendError::CommandIdReused(reused) => SendError::CommandIdReused(reused),
+            SendError::NotInModel(why) => SendError::NotInModel(why),
+            SendError::Defect(defect) => SendError::Defect(defect),
+            SendError::Faulted(fault) => SendError::Faulted(fault),
+        }
+    }
 }
 
 impl<R: fmt::Debug> fmt::Display for SendError<R> {
@@ -80,8 +87,9 @@ impl<R: fmt::Debug> fmt::Display for SendError<R> {
         match self {
             SendError::Rejected(rejection) => write!(f, "rejected with {rejection:?}"),
             SendError::CommandIdReused(reused) => reused.fmt(f),
+            SendError::NotInModel(why) => why.fmt(f),
             SendError::Defect(defect) => defect.fmt(f),
-            SendError::Faulted(fault) => faulted(f, fault),
+            SendError::Faulted(fault) => fault.halting().fmt(f),
         }
     }
 }
@@ -93,7 +101,9 @@ impl<R: fmt::Debug> std::error::Error for SendError<R> {}
 pub enum QueryError<R> {
     /// It refused the caller.
     Rejected(R),
-    /// A defect: the model has no such query, or its handler died.
+    /// The model has no such query.
+    NotInModel(NotInModel),
+    /// A defect: its handler died, or answered a value of another type.
     Defect(Defect),
     /// A host callback's fault, which halted the host.
     Faulted(Fault),
@@ -103,8 +113,9 @@ impl<R: fmt::Debug> fmt::Display for QueryError<R> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             QueryError::Rejected(rejection) => write!(f, "rejected with {rejection:?}"),
+            QueryError::NotInModel(why) => why.fmt(f),
             QueryError::Defect(defect) => defect.fmt(f),
-            QueryError::Faulted(fault) => faulted(f, fault),
+            QueryError::Faulted(fault) => fault.halting().fmt(f),
         }
     }
 }
@@ -114,8 +125,10 @@ impl<R: fmt::Debug> std::error::Error for QueryError<R> {}
 /// Why a command could not be scheduled.
 #[derive(Clone, Debug)]
 pub enum ScheduleError {
+    /// Nothing in the model decides it.
+    NotInModel(NotInModel),
     /// A defect: a decision decides it (only an aggregate's command is
-    /// scheduled), or nothing in the model does.
+    /// scheduled).
     Defect(Defect),
     /// A host callback's fault, which halted the host.
     Faulted(Fault),
@@ -124,8 +137,9 @@ pub enum ScheduleError {
 impl fmt::Display for ScheduleError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            ScheduleError::NotInModel(why) => why.fmt(f),
             ScheduleError::Defect(defect) => defect.fmt(f),
-            ScheduleError::Faulted(fault) => faulted(f, fault),
+            ScheduleError::Faulted(fault) => fault.halting().fmt(f),
         }
     }
 }
@@ -149,7 +163,7 @@ impl fmt::Display for RewriteError {
         match self {
             RewriteError::InvariantBroken(broken) => broken.fmt(f),
             RewriteError::Defect(defect) => defect.fmt(f),
-            RewriteError::Faulted(fault) => faulted(f, fault),
+            RewriteError::Faulted(fault) => fault.halting().fmt(f),
         }
     }
 }
@@ -173,7 +187,7 @@ impl fmt::Display for CompactError {
         match self {
             CompactError::Lossy(lossy) => lossy.fmt(f),
             CompactError::Defect(defect) => defect.fmt(f),
-            CompactError::Faulted(fault) => faulted(f, fault),
+            CompactError::Faulted(fault) => fault.halting().fmt(f),
         }
     }
 }
@@ -189,8 +203,9 @@ pub enum SagaError<R> {
     Died(Defect),
     /// The run was interrupted.
     Interrupted,
-    /// A defect of the asking: the model runs no such saga, or the run
-    /// ended with a value of another type.
+    /// The model runs no such saga.
+    NotInModel(NotInModel),
+    /// A defect of the asking: the run ended with a value of another type.
     Defect(Defect),
 }
 
@@ -200,6 +215,7 @@ impl<R: fmt::Debug> fmt::Display for SagaError<R> {
             SagaError::Rejected(rejection) => write!(f, "rejected with {rejection:?}"),
             SagaError::Died(defect) => write!(f, "the run died: {defect}"),
             SagaError::Interrupted => f.write_str("the run was interrupted"),
+            SagaError::NotInModel(why) => why.fmt(f),
             SagaError::Defect(defect) => defect.fmt(f),
         }
     }
@@ -222,7 +238,7 @@ pub enum SettleError {
 impl fmt::Display for SettleError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            SettleError::Faulted(fault) => faulted(f, fault),
+            SettleError::Faulted(fault) => fault.halting().fmt(f),
             SettleError::DidNotSettle => {
                 f.write_str("the domain did not settle (a policy or a saga is looping?)")
             }
@@ -234,15 +250,6 @@ impl fmt::Display for SettleError {
 }
 
 impl std::error::Error for SettleError {}
-
-impl From<runtime::Halted> for SettleError {
-    fn from(halted: runtime::Halted) -> SettleError {
-        match halted {
-            runtime::Halted::Faulted(fault) => SettleError::Faulted(fault),
-            runtime::Halted::DidNotSettle => SettleError::DidNotSettle,
-        }
-    }
-}
 
 /// The clock was set earlier than it is: it only moves forward.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

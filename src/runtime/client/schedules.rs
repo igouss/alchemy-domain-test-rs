@@ -4,16 +4,16 @@
 //! host's embedder does.
 
 use crate::dynamic::{AggregateSpec, Key, Name, StreamRef, Val};
+use crate::effects::{Due, ScheduleReceipt, UnscheduleError, UnscheduleErrorKind, When};
 use crate::model::{DecidedBy, Services};
 use crate::runtime::{
-    Armed, Inner, Resource, ScheduleKey, Scheduled, SendMeta, Shared, Start, Undecided, decide,
-    die, targets,
+    Armed, Inner, Parent, Resource, ScheduleKey, Scheduled, SendMeta, Shared, Start, Undecided,
+    decide, die, targets,
 };
 use crate::telemetry::{DomainAttribute, SpanContext, SpanExit, SpanKind, SpanName, SpanStart};
 use crate::time::Timestamp;
 use crate::vault::Seal;
 use std::fmt;
-use std::time::Duration;
 
 /// A command to schedule, and who schedules it.
 pub(crate) struct Scheduling<'a> {
@@ -109,7 +109,10 @@ pub(crate) fn schedule(
         )
     });
     let mut inner = rt.borrow_mut();
-    inner.access.write(Resource::Schedule(armed.clone()));
+    inner
+        .polling
+        .access
+        .write(Resource::Schedule(armed.clone()));
     // The same arming again (a policy or a step that ran again): left as it is.
     if let Some(same) = inner
         .armed
@@ -124,8 +127,7 @@ pub(crate) fn schedule(
     let meta = SendMeta {
         command_id: command_id.clone(),
         correlation_id,
-        trace: span.as_ref().map(|span| span.context().clone()),
-        link: true,
+        parent: (span.as_ref()).map_or(Parent::None, |span| Parent::Link(span.context().clone())),
         fingerprint: None,
     };
     let shown = format!("{name} ({})", armed.stream);
@@ -191,7 +193,7 @@ impl Firing {
                 } = self;
                 let current = {
                     let mut inner = rt.borrow_mut();
-                    inner.access.write(Resource::Schedule(slot.clone()));
+                    inner.polling.access.write(Resource::Schedule(slot.clone()));
                     (inner.armed.get(&slot))
                         .is_some_and(|armed| armed.command_id == command_id && !armed.cancelled)
                 };
@@ -201,8 +203,10 @@ impl Firing {
                 // Accepted, its instance keeps its receipt: what `unschedule`
                 // reads as executed. A scheduled command that is refused has
                 // nothing left to do.
-                if let Err(problem) = decide(&rt, &key, &name, command, &meta, &services) {
-                    die::<()>(&rt, problem.to_string()).await;
+                match decide(&rt, &key, &name, command, &meta, &services) {
+                    Ok(Ok(_)) => {}
+                    Ok(Err(reused)) => die(&rt, reused.to_string()).await,
+                    Err(problem) => die(&rt, problem.to_string()).await,
                 }
             })
         })
@@ -275,7 +279,7 @@ pub(crate) fn unschedule(
     let cancelled = rt.borrow_mut().cancel(&key);
     telemetry.end(span.as_ref(), now, || match &cancelled {
         Ok(()) => SpanExit::Success,
-        Err(error) => SpanExit::Failure(error.tag().to_string()),
+        Err(error) => SpanExit::Failure(error.kind.tag().to_string()),
     });
     cancelled
 }
@@ -283,24 +287,24 @@ pub(crate) fn unschedule(
 impl Inner {
     /// Cancel the command scheduled in a slot, unless it ran or was cancelled.
     fn cancel(&mut self, key: &ScheduleKey) -> Result<(), UnscheduleError> {
-        self.access.write(Resource::Schedule(key.clone()));
-        let fields = || Unscheduled {
-            aggregate: key.stream.name().to_string(),
-            id: key.stream.key().to_string(),
+        self.polling.access.write(Resource::Schedule(key.clone()));
+        let refused = |kind| UnscheduleError {
+            kind,
+            stream: key.stream.clone(),
             command_id: key.id.clone(),
         };
         let Some(armed) = self.armed.get(key) else {
-            return Err(UnscheduleError::NotScheduled(fields()));
+            return Err(refused(UnscheduleErrorKind::NotScheduled));
         };
         // It ran: its instance accepted the command it fired as.
         let executed = self
             .stream(&key.stream)
             .is_some_and(|instance| instance.receipts.contains_key(&armed.command_id));
         if executed {
-            return Err(UnscheduleError::AlreadyExecuted(fields()));
+            return Err(refused(UnscheduleErrorKind::AlreadyExecuted));
         }
         if armed.cancelled {
-            return Err(UnscheduleError::AlreadyCancelled(fields()));
+            return Err(refused(UnscheduleErrorKind::AlreadyCancelled));
         }
         if let Some(armed) = self.armed.get_mut(key) {
             armed.cancelled = true;
@@ -309,131 +313,3 @@ impl Inner {
         Ok(())
     }
 }
-
-/// When a scheduled command is due, and optionally the id it is scheduled
-/// under. A `Timestamp` or a `Duration` converts.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Due {
-    when: When,
-    id: Option<String>,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-enum When {
-    At(Timestamp),
-    After(Duration),
-}
-
-impl Due {
-    /// When the clock reaches `at`.
-    #[must_use]
-    pub fn at(at: Timestamp) -> Due {
-        Due {
-            when: When::At(at),
-            id: None,
-        }
-    }
-    /// Once `after` has passed on the clock.
-    #[must_use]
-    pub fn after(after: Duration) -> Due {
-        Due {
-            when: When::After(after),
-            id: None,
-        }
-    }
-    /// Under this id on its instance, to replace or unschedule it by: `stall:t-1`.
-    #[must_use]
-    pub fn id(self, id: impl Into<String>) -> Due {
-        Due {
-            id: Some(id.into()),
-            ..self
-        }
-    }
-}
-
-impl From<Timestamp> for Due {
-    fn from(at: Timestamp) -> Due {
-        Due::at(at)
-    }
-}
-
-impl From<Duration> for Due {
-    fn from(after: Duration) -> Due {
-        Due::after(after)
-    }
-}
-
-/// What scheduling a command returns: the id to unschedule it by, and when
-/// it is due (upstream's `ScheduleReceipt`).
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ScheduleReceipt {
-    /// The id given in [`Due::id`], or the one derived for the command.
-    pub command_id: String,
-    pub at: Timestamp,
-}
-
-/// What an [`UnscheduleError`] names: the instance (its aggregate and id) and
-/// the id the command was scheduled under.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Unscheduled {
-    pub aggregate: String,
-    pub id: String,
-    pub command_id: String,
-}
-
-/// Why unscheduling a command cancelled nothing (upstream's
-/// `AlreadyExecuted`, `AlreadyCancelled` and `NotScheduled`, Aggregate.ts).
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum UnscheduleError {
-    /// The command scheduled under the id ran first: a deadline that fired
-    /// before it was cancelled.
-    AlreadyExecuted(Unscheduled),
-    /// It was cancelled before.
-    AlreadyCancelled(Unscheduled),
-    /// Nothing was ever scheduled under the id on the instance.
-    NotScheduled(Unscheduled),
-}
-
-impl UnscheduleError {
-    /// Upstream's tag: `AlreadyExecuted`, `AlreadyCancelled` or `NotScheduled`.
-    #[must_use]
-    pub fn tag(&self) -> &'static str {
-        match self {
-            UnscheduleError::AlreadyExecuted(_) => "AlreadyExecuted",
-            UnscheduleError::AlreadyCancelled(_) => "AlreadyCancelled",
-            UnscheduleError::NotScheduled(_) => "NotScheduled",
-        }
-    }
-
-    /// The instance and the id it names.
-    #[must_use]
-    pub fn unscheduled(&self) -> &Unscheduled {
-        match self {
-            UnscheduleError::AlreadyExecuted(unscheduled)
-            | UnscheduleError::AlreadyCancelled(unscheduled)
-            | UnscheduleError::NotScheduled(unscheduled) => unscheduled,
-        }
-    }
-}
-
-impl fmt::Display for UnscheduleError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let Unscheduled {
-            aggregate,
-            id,
-            command_id,
-        } = self.unscheduled();
-        let what = match self {
-            UnscheduleError::AlreadyExecuted(_) => "already ran",
-            UnscheduleError::AlreadyCancelled(_) => "was already cancelled",
-            UnscheduleError::NotScheduled(_) => "was never scheduled",
-        };
-        write!(
-            f,
-            "{}: the command under {command_id} on {aggregate}/{id} {what}",
-            self.tag()
-        )
-    }
-}
-
-impl std::error::Error for UnscheduleError {}

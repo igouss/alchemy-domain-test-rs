@@ -39,7 +39,6 @@ fn the_account_is_broken_by_the_command_its_proof_found() {
         .prove(Prove::<Account>::new().context::<CurrentActor>())
         .run()
         .expect_err("a negative deposit overdraws");
-    eprintln!("{not}");
     assert_eq!(
         rule_standing(&not.report, &RuleId::new("Account", "NeverOverdrawn")),
         Standing::Broken
@@ -61,7 +60,7 @@ fn the_account_is_broken_by_the_command_its_proof_found() {
     // A death is shown, and does not fail the verification by itself.
     assert!(
         not.message
-            .contains("! Account.DepositMoney dies: attempt to add with overflow"),
+            .contains("! Account.DepositMoney dies: Int addition overflowed"),
         "{not}"
     );
 }

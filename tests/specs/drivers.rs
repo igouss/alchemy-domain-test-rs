@@ -1,13 +1,10 @@
 //! A driver declared from typed handlers, sync or async; what it does with
-//! what it has no handler for; and the problems of its declaration.
+//! what it has no handler for; and the problems of its declaration. The
+//! system with no events is the todo service (`examples/todo`).
 
-use super::at;
-use super::todos::{
-    AddRejection, AddTodo, CompleteTodo, NoSuchTodo, Todo, TodoById, Todos, add, async_todo_app,
-    todo, todo_app,
-};
+use super::{add, at};
 use alchemy_domain_test::driver::{
-    CommandRef, Driver, DriverError, DriverFuture, DriverProblem, QueryRef,
+    CommandRef, Driver, DriverError, DriverFuture, DriverProblem, HandlerDriver, QueryRef,
 };
 use alchemy_domain_test::dynamic::{DynSpec, Name, Val};
 use alchemy_domain_test::host::block_on;
@@ -16,6 +13,55 @@ use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::query::{Page, PageOptions, Take};
 use std::future::ready;
 use std::time::Duration;
+use todo_service::{
+    AddRejection, AddTodo, CompleteTodo, NoSuchTodo, TAKE, Todo, TodoApp, TodoById, TodoTable,
+    Todos, add_todo, complete_todo, todo_by_id, todo_service, todos,
+};
+
+fn todo(id: &str, title: &str, done: bool, added: &str) -> Todo {
+    Todo {
+        id: id.into(),
+        title: title.into(),
+        done,
+        added: at(added),
+    }
+}
+
+/// The todo service, each handler awaiting I/O first, as one over a
+/// database would; its sessions made by an async start.
+fn async_todo_service() -> HandlerDriver<TodoApp<TodoTable>> {
+    DriverBuilder::new_async(async || {
+        ready(()).await;
+        Ok(TodoApp::default())
+    })
+    .command_async::<AddTodo>(async |app, add, _| {
+        ready(()).await;
+        add_todo(app, add)
+    })
+    .command_async::<CompleteTodo>(async |app, complete, _| {
+        ready(()).await;
+        complete_todo(app, &complete)
+    })
+    .query_async::<TodoById>(async |app, id, _| {
+        ready(()).await;
+        todo_by_id(app, &id)
+    })
+    .paged_query_async::<Todos>(TAKE, async |app, (), page, _| {
+        ready(()).await;
+        todos(app, page)
+    })
+    .clock_async(async |app, at| {
+        ready(()).await;
+        app.set_clock(at)
+    })
+    .advance_async(async |app, by: Duration| {
+        ready(()).await;
+        app.now = app.now + by;
+        Ok(())
+    })
+    .build()
+    .expect("one handler each")
+}
 
 /// What any todo list does, whatever keeps its todos.
 fn a_todo_is_added_completed_and_listed() -> Spec {
@@ -60,14 +106,14 @@ fn a_todo_is_added_completed_and_listed() -> Spec {
 
 #[test]
 fn typed_handlers_drive_a_system_with_no_events() {
-    a_todo_is_added_completed_and_listed().check_on(&todo_app());
+    a_todo_is_added_completed_and_listed().check_on(&todo_service());
 }
 
 #[test]
 fn async_handlers_drive_the_same_system_the_same_way() {
-    a_todo_is_added_completed_and_listed().check_on(&async_todo_app());
+    a_todo_is_added_completed_and_listed().check_on(&async_todo_service());
     // Run on any executor, as a driver doing real I/O is.
-    block_on(a_todo_is_added_completed_and_listed().run_on(&async_todo_app()))
+    block_on(a_todo_is_added_completed_and_listed().run_on(&async_todo_service()))
         .expect("the spec holds");
 }
 
@@ -77,7 +123,7 @@ fn each_run_starts_a_fresh_session() {
         Spec::new()
             .when(add("t-1", "milk"))
             .replied(todo("t-1", "milk", false, "2026-01-01"));
-    let app = todo_app();
+    let app = todo_service();
     spec.check_on(&app);
     // Run again, the todo is not there yet: it is not rejected as added.
     spec.check_on(&app);
@@ -85,7 +131,7 @@ fn each_run_starts_a_fresh_session() {
 
 #[test]
 fn a_command_or_a_query_with_no_handler_dies_naming_it() {
-    let app = DriverBuilder::new(super::todos::TodoStore::default)
+    let app = DriverBuilder::new(TodoApp::<TodoTable>::default)
         .build()
         .expect("nothing to clash");
     let failed = Spec::new()
@@ -108,7 +154,7 @@ fn a_command_or_a_query_with_no_handler_dies_naming_it() {
 
 #[test]
 fn a_value_of_another_type_dies() {
-    let app = todo_app();
+    let app = todo_service();
     let services = Services::default();
     let mut session = block_on(app.start()).expect("a session");
     let sent = block_on(app.send(
@@ -133,7 +179,7 @@ fn a_value_of_another_type_dies() {
 
 #[test]
 fn handling_a_command_or_a_query_twice_is_a_problem_of_the_declaration() {
-    let Err(error) = DriverBuilder::new(super::todos::TodoStore::default)
+    let Err(error) = DriverBuilder::new(TodoApp::<TodoTable>::default)
         .command::<AddTodo>(|_, _, _| Exit::Failure(AddRejection::EmptyTitle))
         .command_async::<AddTodo>(async |_, _, _| Exit::Failure(AddRejection::EmptyTitle))
         .query::<TodoById>(|_, id, _| Exit::Failure(NoSuchTodo { id }))
@@ -182,7 +228,7 @@ fn handling_a_command_or_a_query_twice_is_a_problem_of_the_declaration() {
 
 #[test]
 fn a_driver_with_no_clock_fails_a_clock_step() {
-    let app = DriverBuilder::new(super::todos::TodoStore::default)
+    let app = DriverBuilder::new(TodoApp::<TodoTable>::default)
         .build()
         .expect("nothing to clash");
     let failed = Spec::new()
@@ -205,7 +251,7 @@ fn a_driver_with_no_clock_fails_a_clock_step() {
 
 #[test]
 fn a_session_that_cannot_start_fails_before_any_step() {
-    let app = DriverBuilder::new_async(async || -> Result<super::todos::TodoStore, Defect> {
+    let app = DriverBuilder::new_async(async || -> Result<TodoApp<TodoTable>, Defect> {
         Err(Defect::new("the database is down"))
     })
     .build()
@@ -342,7 +388,7 @@ fn a_dynamic_spec_runs_on_a_host_of_a_model_defined_at_run_time() {
                 Err(Val::new("not positive".to_string()))
             })
         },
-        |state: &Val, _: &Val| Ok(state.clone()),
+        |state: &Val, _: &[Val], _: &Val| Ok(state.clone()),
     ));
     let model = ModelSpec::new("Counters")
         .aggregate(counter)

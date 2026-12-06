@@ -8,11 +8,7 @@ use crate::telemetry::SpanContext;
 pub(crate) struct SendMeta {
     pub command_id: String,
     pub correlation_id: String,
-    /// The span it was sent in, when a tracer recorded it.
-    pub trace: Option<SpanContext>,
-    /// Its decide links to `trace` rather than continuing it: a scheduled
-    /// command, decided long after it was scheduled.
-    pub link: bool,
+    pub parent: Parent,
     /// What tells the command apart from another sent under its id
     /// ([`Val::fingerprint`]), when its caller named the id: an accepted
     /// command's receipt keeps it, and one sent again under the id that
@@ -31,8 +27,7 @@ impl SendMeta {
         SendMeta {
             command_id: command_id.to_string(),
             correlation_id: correlation_id.unwrap_or(command_id).to_string(),
-            trace,
-            link: false,
+            parent: trace.map_or(Parent::None, Parent::Continue),
             fingerprint: None,
         }
     }
@@ -44,6 +39,26 @@ impl SendMeta {
         SendMeta {
             fingerprint: Some(command.fingerprint()),
             ..self
+        }
+    }
+}
+
+/// The span a command was sent in, when a tracer recorded it, and how its
+/// decide relates to it.
+pub(crate) enum Parent {
+    None,
+    /// Its decide continues it.
+    Continue(SpanContext),
+    /// Its decide links to it: a scheduled command, decided long after it
+    /// was scheduled.
+    Link(SpanContext),
+}
+
+impl Parent {
+    pub fn context(&self) -> Option<&SpanContext> {
+        match self {
+            Parent::None => None,
+            Parent::Continue(context) | Parent::Link(context) => Some(context),
         }
     }
 }

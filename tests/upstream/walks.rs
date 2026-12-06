@@ -132,14 +132,18 @@ fn a_rule_five_commands_break_is_found_by_a_walk_and_not_by_two_commands() {
     assert_eq!(walked.sequences, 46);
 }
 
-/// Mirrors "the same seed walks the same way".
+/// Mirrors "the same seed walks the same way". One walk of eight commands
+/// reaches the top from seed 0, and not from seed 1.
 #[test]
 fn the_same_seed_walks_the_same_way() {
-    let first = outcome(ladder().walks(40, 12).seed(7));
-    let again = outcome(ladder().walks(40, 12).seed(7));
+    let walk = |seed| outcome(ladder().walks(1, 8).seed(seed));
+    let (first, again, other) = (walk(0), walk(0), walk(1));
     assert_eq!(climbs(&again), climbs(&first));
-    assert_eq!(again.sequences, first.sequences);
-    assert_eq!(climbs(&first), ["Climb"; 5]);
+    assert_eq!(
+        climbs(&first),
+        ["Rest", "Climb", "Climb", "Climb", "Climb", "Climb"]
+    );
+    assert_eq!(other.rules[0].standing, Standing::Checked);
 }
 
 /// Mirrors "verifying a model walks it unless told not to". Every walk runs

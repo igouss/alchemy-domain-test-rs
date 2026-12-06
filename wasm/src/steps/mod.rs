@@ -44,12 +44,7 @@ pub fn configure(defined: &Defined, options: &JsValue) -> Result<Story, JsValue>
         }
     }
     for adapting in adapters::read(def, options, &stubbed)? {
-        let call = adapting.call();
-        story = if adapting.observes_calls {
-            story.adapt_operation_observing(&adapting.operation, call)
-        } else {
-            story.adapt_operation(&adapting.operation, move |args: Val| call(args, None))
-        };
+        story = story.adapt_operation(&adapting.operation, adapting.adapter());
     }
     Ok(story)
 }
@@ -122,13 +117,8 @@ fn check(step: &JsValue) -> Result<Check, JsValue> {
 }
 
 /// An aggregate instance a step names: `aggregate` and `id`.
-fn instance(def: &ModelDef, step: &JsValue) -> Result<(usize, StreamRef), JsValue> {
-    let at = def.aggregate(&text(step, "aggregate")?)?;
-    let id = js::key(&get(step, "id"), "id")?;
-    Ok((
-        at,
-        StreamRef::aggregate(def.aggregates[at].name.clone(), id),
-    ))
+fn instance(def: &ModelDef, step: &JsValue) -> Result<StreamRef, JsValue> {
+    def.instance(&text(step, "aggregate")?, js::key(&get(step, "id"), "id")?)
 }
 
 fn apply(
@@ -149,10 +139,7 @@ fn apply(
         "Shred" => sc.shred(text(step, "subject")?),
         "Rejected" => sc.rejected(Val::new(value(step, "rejection")?)),
         "Replied" => sc.replied(Val::new(value(step, "reply")?)),
-        "State" => {
-            let (_, stream) = instance(def, step)?;
-            sc.state(&stream, check(step)?)
-        }
+        "State" => sc.state(&instance(def, step)?, check(step)?),
         "View" => view(def, sc, step)?,
         "Emitted" => emitted(def, sc, step)?,
         "Streamed" => streamed(def, sc, step)?,
@@ -169,13 +156,4 @@ fn apply(
         "" => return Err(invalid("a step is an object with a _tag")),
         other => return Err(invalid(format!("there is no step {other}"))),
     })
-}
-
-fn optional_text(step: &JsValue, key: &str) -> Result<Option<String>, JsValue> {
-    let found = get(step, key);
-    if found.is_undefined() {
-        Ok(None)
-    } else {
-        js::string(&found, key).map(Some)
-    }
 }

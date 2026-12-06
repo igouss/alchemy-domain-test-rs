@@ -3,6 +3,7 @@
 use crate::def::Defined;
 use crate::driven::Driven;
 use crate::js;
+use crate::shapes;
 use crate::steps;
 use crate::telemetry::Telemetry;
 use alchemy_domain_test::dynamic::Halt;
@@ -61,7 +62,7 @@ fn strings(items: &[String]) -> JsValue {
 /// `{ok: true}`, or `{ok: false, failure}` with the library's `StoryFailure`.
 pub fn outcome(result: Result<(), StoryFailure>) -> JsValue {
     let failure = match result {
-        Ok(()) => return js::object(&[("ok", true.into())]),
+        Ok(()) => return shapes::done(),
         Err(failure) => failure,
     };
     let steps: Array = failure

@@ -18,6 +18,7 @@ pub enum StatementState {
 
 /// An account's statement: asked for, then sent the next day, unless the
 /// request is cancelled first.
+#[derive(Debug)]
 pub struct Statement;
 
 impl Aggregate for Statement {

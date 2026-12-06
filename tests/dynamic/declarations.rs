@@ -8,10 +8,11 @@ use alchemy_domain_test::dynamic::{
     DynScenario, Fault, Halt, ModelSpec, Name, Origin, PolicyHandler, PolicySourceSpec, PolicySpec,
     RewriteSpec, SagaHandler, SagaSpec, Val, ViewSourceSpec, ViewSpec,
 };
+use alchemy_domain_test::effects::Effects;
 use alchemy_domain_test::message::Defect;
 use alchemy_domain_test::model::{Consumer, DefinitionProblem};
 use alchemy_domain_test::rewrite::RewriteOptions;
-use alchemy_domain_test::story::{Story, StoryFailure};
+use alchemy_domain_test::story::Story;
 use std::rc::Rc;
 
 #[test]
@@ -29,46 +30,13 @@ fn a_view_spec_folds_each_source_once() {
                 .source(counter_source()),
         )
         .build()
-        .err()
-        .expect("not well defined");
+        .expect_err("not well defined");
     assert_eq!(
         error.problems,
         [DefinitionProblem::SourceTwice {
             consumer: Consumer::View("Echoes".into()),
             origin: Origin::Aggregate("Counter".into()),
         }]
-    );
-}
-
-#[test]
-fn an_undeclared_emission_is_a_definition_error() {
-    // The view declares only `Quiet`, and emits `Loud` for every event.
-    let model = ModelSpec::new("Noisy")
-        .aggregate(
-            AggregateSpec::new(
-                "Counter",
-                msg("Count", "", 0),
-                |_: &mut Val, _: &Val, _: &_| Ok(()),
-            )
-            .command(recording("Add", "Added")),
-        )
-        .view(
-            ViewSpec::new("Undeclared").events(["Quiet"]).source(
-                ViewSourceSpec::new(Origin::Aggregate(Name::from("Counter")))
-                    .emit(|_, _: &Val, _: &Val| Ok(vec![msg("Loud", "", 0)])),
-            ),
-        )
-        .build()
-        .expect("the model is well defined");
-    let outcome = DynScenario::new()
-        .given(&counter(), [msg("Added", "c-1", 5)])
-        .outcome(&Story::new(model));
-    let Err(Halt::Failed(failed)) = outcome else {
-        panic!("expected the story to fail, got {outcome:?}");
-    };
-    assert_eq!(
-        failed.reason(),
-        "a policy or projection failed: DefinitionError: Undeclared emitted 'Loud', which it does not declare in events"
     );
 }
 
@@ -84,94 +52,74 @@ fn declaring() -> AggregateSpec {
     .command(recording("Shout", "Loud"))
 }
 
-/// A story of a model of `declaring` and `more`, that fails.
-fn failure_of(more: impl FnOnce(ModelSpec) -> ModelSpec, scenario: DynScenario) -> StoryFailure {
-    let model = more(ModelSpec::new("Loud").aggregate(declaring()))
-        .build()
-        .expect("the model is well defined");
-    match scenario.outcome(&Story::new(model)) {
-        Err(Halt::Failed(failure)) => failure,
-        other => panic!("expected the story to fail, got {other:?}"),
+/// A rewrite of `Counter` that turns each event into a `Loud`.
+fn louder() -> RewriteSpec {
+    RewriteSpec::new("Louder", "Counter")
+        .event(|_: &Val, event: &Val, _: &_| Ok(Ok(Some(msg("Loud", "c-1", of(event).n)))))
+}
+
+/// Rolls an instance up into one `Loud`, which `Counter` does not declare.
+struct LoudRollup;
+
+impl CompactionHandler for LoudRollup {
+    fn rollup(&self, _: &Val, id: &str, version: u64) -> Result<Vec<Val>, Fault> {
+        assert_eq!((id, version), ("c-1", 1));
+        Ok(vec![msg("Loud", "c-1", 1)])
+    }
+    fn archive(&self, _: &BatchVal<'_>) -> Result<(), Defect> {
+        panic!("a roll-up of undeclared events archives nothing")
     }
 }
 
-#[test]
-fn a_command_that_records_an_event_its_aggregate_does_not_declare_fails_its_step() {
-    let failed = failure_of(
-        |model| model,
-        DynScenario::new().when(msg("Shout", "c-1", 1)),
-    );
-    assert_eq!(
-        failed.reason(),
-        "When: DefinitionError: Counter does not declare event 'Loud'"
-    );
-    assert_eq!(touched(&failed), [("Counter/c-1", vec![])]);
-}
-
-#[test]
-fn history_the_aggregate_does_not_declare_fails_the_given() {
-    let failed = failure_of(
-        |model| model,
-        DynScenario::new().given(&counter(), [msg("Added", "c-1", 1), msg("Loud", "c-1", 2)]),
-    );
-    assert_eq!(
-        failed.reason(),
-        "Given: DefinitionError: Counter does not declare event 'Loud'"
-    );
-    assert_eq!(touched(&failed), [("Counter/c-1", vec![])]);
-}
-
-#[test]
-fn a_policy_whose_command_records_an_undeclared_event_dies() {
-    let shouting: PolicyHandler = Rc::new(|_, cx: alchemy_domain_test::effects::Effects, _| {
+/// A policy `Shouting` that sends `Shout` after each `Added`.
+fn shouting(model: ModelSpec) -> ModelSpec {
+    let shouting: PolicyHandler = Rc::new(|_, cx: Effects, _| {
         Box::pin(async move {
             drop(cx.send_val(msg("Shout", "c-1", 1)).await);
         })
     });
-    let failed = failure_of(
-        |model| {
-            model.policy(
-                PolicySpec::new("Shouting", move |_| Ok(shouting.clone())).source(
-                    PolicySourceSpec::new(Origin::Aggregate(Name::from("Counter")))
-                        .reacts(|event: &Val| Ok(event.tag() == "Added")),
-                ),
-            )
-        },
-        DynScenario::new()
-            .when(msg("Add", "c-1", 1))
-            .then(&counter(), [msg("Added", "c-1", 1)]),
-    );
-    assert_eq!(
-        failed.reason(),
-        "a policy or projection failed: policy Shouting ← Added (Counter/c-1#1) died: DefinitionError: Counter does not declare event 'Loud'"
-    );
-    assert_eq!(touched(&failed), [("Counter/c-1", vec!["Added"])]);
+    model.policy(
+        PolicySpec::new("Shouting", move |_| Ok(shouting.clone())).source(
+            PolicySourceSpec::new(Origin::Aggregate(Name::from("Counter")))
+                .reacts(|event: &Val| Ok(event.tag() == "Added")),
+        ),
+    )
 }
 
-#[test]
-fn a_saga_whose_command_records_an_undeclared_event_dies() {
-    let shouting: SagaHandler = Rc::new(
-        |cx: alchemy_domain_test::effects::Effects, _: String, _: Val| {
-            Box::pin(async move {
-                drop(cx.send_val(msg("Shout", "c-1", 1)).await);
-                Ok(msg("Done", "", 0))
-            })
-        },
-    );
-    let failed = failure_of(
-        |model| model.saga(SagaSpec::new("Shouter", move |_| Ok(shouting.clone()))),
-        DynScenario::new().start("Shouter", "s-1", msg("Start", "", 0)),
-    );
-    assert_eq!(
-        failed.reason(),
-        "saga Shouter run s-1 died with DefinitionError: Counter does not declare event 'Loud', which no step asserts"
-    );
+/// A saga `Shouter` whose run sends `Shout`.
+fn shouter(model: ModelSpec) -> ModelSpec {
+    let saga: SagaHandler = Rc::new(|cx: Effects, _: String, _: Val| {
+        Box::pin(async move {
+            drop(cx.send_val(msg("Shout", "c-1", 1)).await);
+            Ok(msg("Done", "", 0))
+        })
+    });
+    model.saga(SagaSpec::new("Shouter", move |_| Ok(saga.clone())))
 }
 
-#[test]
-fn a_decision_commits_every_event_or_none() {
-    // It reads `Counter` then `Tally`, and records one event on each: the
-    // first is declared, the second is not, so neither commits.
+/// A policy `Rewriting` that runs `louder` on `Counter/c-1` after each event.
+fn rewriting(model: ModelSpec) -> ModelSpec {
+    let rewriting: PolicyHandler = Rc::new(|_, cx: Effects, _| {
+        Box::pin(async move {
+            let louder = Name::from("Louder");
+            let input = msg("Input", "", 0);
+            drop(
+                cx.rewrite_on(&counter(), &louder, input, RewriteOptions::default())
+                    .await,
+            );
+        })
+    });
+    model.rewrite(louder()).policy(
+        PolicySpec::new("Rewriting", move |_| Ok(rewriting.clone())).source(PolicySourceSpec::new(
+            Origin::Aggregate(Name::from("Counter")),
+        )),
+    )
+}
+
+/// An aggregate `Tally` declaring `Counted`, and a decision `Both` that
+/// reads `Counter` then `Tally` and records one event on each: the first
+/// declared, the second not.
+fn tallying(model: ModelSpec) -> ModelSpec {
     let tally = AggregateSpec::new(
         "Tally",
         msg("Count", "", 0),
@@ -196,107 +144,127 @@ fn a_decision_commits_every_event_or_none() {
     )
     .reads_aggregate("Counter")
     .reads_aggregate("Tally");
-    let failed = failure_of(
-        |model| model.aggregate(tally).decision(both),
-        DynScenario::new().when(msg("Both", "", 0)),
-    );
-    assert_eq!(
-        failed.reason(),
-        "When: DefinitionError: Tally does not declare event 'Loud'"
-    );
-    assert_eq!(
-        touched(&failed),
-        [("Counter/c-1", vec![]), ("Tally/t-1", vec![])]
-    );
+    model.aggregate(tally).decision(both)
 }
 
-#[test]
-fn a_rewrite_that_stores_an_undeclared_event_changes_nothing() {
-    let failed =
-        failure_of(
-            |model| {
-                model.rewrite(RewriteSpec::new("Louder", "Counter").event(
-                    |_: &Val, event: &Val, _: &_| Ok(Ok(Some(msg("Loud", "c-1", of(event).n)))),
-                ))
-            },
-            DynScenario::new()
-                .given(&counter(), [msg("Added", "c-1", 1)])
-                .rewrite(&counter(), "Louder", msg("Input", "", 0)),
-        );
-    assert_eq!(
-        failed.reason(),
-        "Rewrite: DefinitionError: Counter does not declare event 'Loud'"
-    );
-    assert_eq!(touched(&failed), [("Counter/c-1", vec!["Added"])]);
+/// A compaction `Squash` that rolls `Counter` up with `LoudRollup`.
+fn squashing(model: ModelSpec) -> ModelSpec {
+    model.compaction(CompactionSpec::new("Squash", "Counter", |_| {
+        Ok(Rc::new(LoudRollup))
+    }))
 }
 
+/// A view `Undeclared` that declares only `Quiet`, and emits `Loud` for every event.
+fn undeclared_view(model: ModelSpec) -> ModelSpec {
+    model.view(
+        ViewSpec::new("Undeclared").events(["Quiet"]).source(
+            ViewSourceSpec::new(Origin::Aggregate(Name::from("Counter")))
+                .emit(|_, _: &Val, _: &Val| Ok(vec![msg("Loud", "", 0)])),
+        ),
+    )
+}
+
+/// What records an undeclared event, the model it records it in (`more`
+/// of `declaring`), what runs on it, the reason it fails with, and the
+/// events each stream it touched holds after.
+type Row = (
+    &'static str,
+    fn(ModelSpec) -> ModelSpec,
+    DynScenario,
+    String,
+    Vec<(&'static str, Vec<&'static str>)>,
+);
+
 #[test]
-fn a_policy_whose_rewrite_stores_an_undeclared_event_dies() {
-    let rewriting: PolicyHandler = Rc::new(|_, cx: alchemy_domain_test::effects::Effects, _| {
-        Box::pin(async move {
-            let rewritten = cx
-                .rewrite_on(
-                    &counter(),
-                    &Name::from("Louder"),
-                    msg("Input", "", 0),
-                    RewriteOptions::default(),
-                )
-                .await;
-            drop(rewritten);
-        })
-    });
-    let failed = failure_of(
-        |model| {
-            model
-                .rewrite(RewriteSpec::new("Louder", "Counter").event(
-                    |_: &Val, event: &Val, _: &_| Ok(Ok(Some(msg("Loud", "c-1", of(event).n)))),
-                ))
-                .policy(
-                    PolicySpec::new("Rewriting", move |_| Ok(rewriting.clone())).source(
-                        PolicySourceSpec::new(Origin::Aggregate(Name::from("Counter"))),
-                    ),
-                )
-        },
+fn an_undeclared_event_fails_what_recorded_it_and_commits_nothing() {
+    let loud = "DefinitionError: Counter does not declare event 'Loud'";
+    let added = || {
         DynScenario::new()
             .when(msg("Add", "c-1", 1))
-            .then(&counter(), [msg("Added", "c-1", 1)]),
-    );
-    assert_eq!(
-        failed.reason(),
-        "a policy or projection failed: policy Rewriting ← Added (Counter/c-1#1) died: DefinitionError: Counter does not declare event 'Loud'"
-    );
-}
-
-/// Rolls an instance up into one `Loud`, which `Counter` does not declare.
-struct LoudRollup;
-
-impl CompactionHandler for LoudRollup {
-    fn rollup(&self, _: &Val, id: &str, version: u64) -> Result<Vec<Val>, Fault> {
-        assert_eq!((id, version), ("c-1", 1));
-        Ok(vec![msg("Loud", "c-1", 1)])
+            .then(&counter(), [msg("Added", "c-1", 1)])
+    };
+    let given = || DynScenario::new().given(&counter(), [msg("Added", "c-1", 1)]);
+    let died = |policy| {
+        format!(
+            "a policy or projection failed: policy {policy} ← Added (Counter/c-1#1) died: {loud}"
+        )
+    };
+    let rows: Vec<Row> = vec![
+        (
+            "a command",
+            |model| model,
+            DynScenario::new().when(msg("Shout", "c-1", 1)),
+            format!("When: {loud}"),
+            vec![("Counter/c-1", vec![])],
+        ),
+        (
+            "history",
+            |model| model,
+            DynScenario::new().given(&counter(), [msg("Added", "c-1", 1), msg("Loud", "c-1", 2)]),
+            format!("Given: {loud}"),
+            vec![("Counter/c-1", vec![])],
+        ),
+        (
+            "a policy's command",
+            shouting,
+            added(),
+            died("Shouting"),
+            vec![("Counter/c-1", vec!["Added"])],
+        ),
+        (
+            "a saga's command",
+            shouter,
+            DynScenario::new().start("Shouter", "s-1", msg("Start", "", 0)),
+            format!("saga Shouter run s-1 died with {loud}, which no step asserts"),
+            vec![],
+        ),
+        (
+            "a decision",
+            tallying,
+            DynScenario::new().when(msg("Both", "", 0)),
+            "When: DefinitionError: Tally does not declare event 'Loud'".to_string(),
+            vec![("Counter/c-1", vec![]), ("Tally/t-1", vec![])],
+        ),
+        (
+            "a rewrite",
+            |model| model.rewrite(louder()),
+            given().rewrite(&counter(), "Louder", msg("Input", "", 0)),
+            format!("Rewrite: {loud}"),
+            vec![("Counter/c-1", vec!["Added"])],
+        ),
+        (
+            "a policy's rewrite",
+            rewriting,
+            added(),
+            died("Rewriting"),
+            vec![("Counter/c-1", vec!["Added"])],
+        ),
+        (
+            "a roll-up",
+            squashing,
+            given().compact(&counter(), "Squash"),
+            format!("Compact: {loud}"),
+            vec![("Counter/c-1", vec!["Added"])],
+        ),
+        (
+            "a view's emission",
+            undeclared_view,
+            given(),
+            "a policy or projection failed: DefinitionError: Undeclared emitted 'Loud', which it does not declare in events".to_string(),
+            vec![("Counter/c-1", vec!["Added"])],
+        ),
+    ];
+    for (records, more, scenario, reason, streams) in rows {
+        let model = more(ModelSpec::new("Loud").aggregate(declaring()))
+            .build()
+            .expect("the model is well defined");
+        let failed = match scenario.outcome(&Story::new(model)) {
+            Err(Halt::Failed(failure)) => failure,
+            other => panic!("{records}: expected the story to fail, got {other:?}"),
+        };
+        assert_eq!(failed.reason(), reason, "{records}");
+        assert_eq!(touched(&failed), streams, "{records}");
     }
-    fn archive(&self, _: &BatchVal<'_>) -> Result<(), Defect> {
-        panic!("a roll-up of undeclared events archives nothing")
-    }
-}
-
-#[test]
-fn a_roll_up_of_undeclared_events_compacts_nothing() {
-    let failed = failure_of(
-        |model| {
-            model.compaction(CompactionSpec::new("Squash", "Counter", |_| {
-                Ok(Rc::new(LoudRollup))
-            }))
-        },
-        DynScenario::new()
-            .given(&counter(), [msg("Added", "c-1", 1)])
-            .compact(&counter(), "Squash"),
-    );
-    assert_eq!(
-        failed.reason(),
-        "Compact: DefinitionError: Counter does not declare event 'Loud'"
-    );
-    assert_eq!(touched(&failed), [("Counter/c-1", vec!["Added"])]);
 }
 
 #[test]

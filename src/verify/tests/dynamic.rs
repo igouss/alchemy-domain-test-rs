@@ -20,7 +20,7 @@ fn throwing() -> Story {
             "Bump",
             |_| Ok("c-1".to_string()),
             |_, command, _| Ok(Ok(vec![command.clone()])),
-            |state, _| Ok(state.clone()),
+            |state, _, _| Ok(state.clone()),
         ));
     let model = ModelSpec::new("Throwing")
         .aggregate(counter)
@@ -75,7 +75,7 @@ fn a_command_that_records_an_undeclared_event_is_not_defined() {
             "Bump",
             |_| Ok("c-1".to_string()),
             |_, command, _| Ok(Ok(vec![command.clone()])),
-            |state, _| Ok(state.clone()),
+            |state, _, _| Ok(state.clone()),
         ));
     let model = ModelSpec::new("Undeclared")
         .aggregate(counter)
@@ -110,7 +110,7 @@ fn a_decide_that_faults_ends_the_story_with_the_command_it_was_deciding() {
             "Bump",
             |_| Ok("c-1".to_string()),
             |_, _, _| Err(Fault::new("decide threw")),
-            |state, _| Ok(state.clone()),
+            |state, _, _| Ok(state.clone()),
         ));
     let model = ModelSpec::new("Faulting")
         .aggregate(counter)
@@ -153,7 +153,7 @@ fn parities() -> AggregateSpec {
         "Bump",
         move |command| Ok(format!("c-{}", bump(command)?)),
         |_, command, _| Ok(Ok(vec![command.clone()])),
-        |state, _| Ok(state.clone()),
+        |state, _, _| Ok(state.clone()),
     ))
 }
 

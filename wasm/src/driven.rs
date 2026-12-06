@@ -48,6 +48,14 @@ pub struct Driven {
     telemetry: Failed,
 }
 
+impl std::fmt::Debug for Driven {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Driven")
+            .field("id", &self.id)
+            .finish_non_exhaustive()
+    }
+}
+
 impl Drop for Driven {
     fn drop(&mut self) {
         WAKERS.with(|wakers| wakers.borrow_mut().remove(&self.id));

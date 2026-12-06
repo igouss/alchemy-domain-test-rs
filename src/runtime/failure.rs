@@ -1,7 +1,8 @@
 //! How a run of the model fails: a policy's or a projection's delivery that
 //! failed, and why a run stopped short of settling.
 
-use crate::dynamic::{Fault, Name};
+use crate::dynamic::Name;
+use crate::host::SettleError;
 use crate::message::Defect;
 use crate::vault::Unsealed;
 use std::fmt;
@@ -48,35 +49,21 @@ impl fmt::Display for Failure {
     }
 }
 
-/// Why a run stopped short of idle.
-#[derive(Clone, Debug)]
-pub(crate) enum Halted {
-    /// A host callback's fault halted it.
-    Faulted(Fault),
-    /// It kept running: a policy or a saga loops.
-    DidNotSettle,
-}
-
 /// Why a run of the model did not settle.
 #[derive(Clone, Debug)]
 pub(crate) enum RuntimeFailure {
-    /// A host callback's fault halted it.
-    Faulted(Fault),
+    /// It stopped short of idle.
+    Halted(SettleError),
     /// A policy or a projection failed: the first failure.
     Failed(Failure),
-    /// It kept running: a policy or a saga loops.
-    DidNotSettle,
 }
 
 impl fmt::Display for RuntimeFailure {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            RuntimeFailure::Faulted(fault) => write!(f, "a host callback failed: {fault}"),
+            RuntimeFailure::Halted(halted) => halted.fmt(f),
             RuntimeFailure::Failed(failure) => {
                 write!(f, "a policy or projection failed: {failure}")
-            }
-            RuntimeFailure::DidNotSettle => {
-                f.write_str("the domain did not settle (a policy or a saga is looping?)")
             }
         }
     }
@@ -86,9 +73,10 @@ impl fmt::Display for RuntimeFailure {
 mod tests {
     use super::{Failure, RuntimeFailure};
     use crate::dynamic::Fault;
+    use crate::host::SettleError;
 
     #[test]
-    fn failures_read_as_before() {
+    fn each_runtime_failure_names_what_failed() {
         let died = Failure::Died {
             task: "policy Review ← Opened (Account/a#1)".into(),
             defect: "the store is down".into(),
@@ -106,8 +94,9 @@ mod tests {
                     stream: "AccountCard".into(),
                 })
                 .to_string(),
-                RuntimeFailure::Faulted(Fault::new("decide threw")).to_string(),
-                RuntimeFailure::DidNotSettle.to_string(),
+                RuntimeFailure::Halted(SettleError::Faulted(Fault::new("decide threw")))
+                    .to_string(),
+                RuntimeFailure::Halted(SettleError::DidNotSettle).to_string(),
             ],
             [
                 "a policy or projection failed: policy Review ← Opened (Account/a#1) died: the store is down",

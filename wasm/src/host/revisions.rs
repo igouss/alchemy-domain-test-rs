@@ -1,10 +1,10 @@
 //! Rewrites and compactions through a host.
 
 use super::JsHost;
-use crate::js::{self, get, invalid};
+use crate::js::{self, get};
 use crate::shapes::{self, failed, ok};
 use crate::value::JsVal;
-use alchemy_domain_test::dynamic::Val;
+use alchemy_domain_test::dynamic::{Name, Val};
 use alchemy_domain_test::host::{CompactError, DynHost, NotRewritten, RewriteError};
 use alchemy_domain_test::rewrite::RewriteReceipt;
 use js_sys::Array;
@@ -21,8 +21,8 @@ impl JsHost {
     /// receipt; without one the host derives one), `parentSpan`.
     ///
     /// # Errors
-    /// `INVALID`, `DEFECT` (a replacement the aggregate does not store), a
-    /// callback's error.
+    /// `INVALID`, `DEFECT` (a rewrite the model does not list for the
+    /// aggregate, or a replacement it does not store), a callback's error.
     pub fn rewrite(
         &self,
         aggregate: &JsValue,
@@ -32,21 +32,13 @@ impl JsHost {
         options: &JsValue,
     ) -> Result<JsValue, JsValue> {
         self.running(|host| {
-            let (at, stream) = self.instance(aggregate, id, "rewrite")?;
-            let rewrite = &self.def.rewrites[self
-                .def
-                .rewrite(&js::string(rewrite, "rewrite's rewrite")?)?];
-            if rewrite.aggregate != at {
-                return Err(invalid(format!(
-                    "{} does not rewrite {}",
-                    rewrite.name, self.def.aggregates[at].name
-                )));
-            }
+            let stream = self.instance(aggregate, id, "rewrite")?;
+            let rewrite = Name::from(js::string(rewrite, "rewrite's rewrite")?);
             let rewrite_options = shapes::rewrite_options(options, "rewrite")?;
             let input = Val::new(JsVal::from_js(input)?);
             let caller = self.caller(options, "rewrite")?;
-            match host.rewrite_on(&stream, &rewrite.name, input, rewrite_options, &caller) {
-                Ok(receipt) => Ok(ok(shapes::rewrite_receipt(&receipt))),
+            match host.rewrite_on(&stream, &rewrite, input, rewrite_options, &caller) {
+                Ok(receipt) => shapes::rewrite_receipt(&receipt).map(ok),
                 Err(RewriteError::InvariantBroken(broken)) => {
                     Ok(failed(shapes::invariant_broken(&broken)))
                 }
@@ -66,7 +58,7 @@ impl JsHost {
     /// `INVALID`: not a receipt `rewrite` answered.
     pub fn rewritten(&self, receipt: &JsValue) -> Result<JsValue, JsValue> {
         let host = self.host()?;
-        let (_, stream) = self.instance(
+        let stream = self.instance(
             &get(receipt, "aggregate"),
             &get(receipt, "id"),
             "the receipt",
@@ -77,7 +69,7 @@ impl JsHost {
             changed: js::count(&get(receipt, "changed"), "the receipt's changed")?,
         };
         Ok(match host.rewritten(&receipt) {
-            Ok(()) => js::object(&[("ok", true.into())]),
+            Ok(()) => shapes::done(),
             Err(NotRewritten::NeverRan { stream, rewrite_id }) => failed(js::object(&[
                 ("_tag", "NeverRan".into()),
                 ("stream", stream.to_string().into()),
@@ -108,8 +100,9 @@ impl JsHost {
     /// `options`: `parentSpan`.
     ///
     /// # Errors
-    /// `INVALID`, `DEFECT` (its roll-up is not the aggregate's to store, or
-    /// its `archive` threw), a callback's error.
+    /// `INVALID`, `DEFECT` (a compaction the model does not list for the
+    /// aggregate, a roll-up that is not the aggregate's to store, or an
+    /// `archive` that threw), a callback's error.
     pub fn compact(
         &self,
         aggregate: &JsValue,
@@ -118,19 +111,11 @@ impl JsHost {
         options: &JsValue,
     ) -> Result<JsValue, JsValue> {
         self.running(|host| {
-            let (at, stream) = self.instance(aggregate, id, "compact")?;
-            let compaction = &self.def.compactions[self
-                .def
-                .compaction(&js::string(compaction, "compact's compaction")?)?];
-            if compaction.aggregate != at {
-                return Err(invalid(format!(
-                    "{} does not compact {}",
-                    compaction.name, self.def.aggregates[at].name
-                )));
-            }
+            let stream = self.instance(aggregate, id, "compact")?;
+            let compaction = Name::from(js::string(compaction, "compact's compaction")?);
             let caller = self.caller(options, "compact")?;
-            match host.compact_on(&stream, &compaction.name, &caller) {
-                Ok(receipt) => Ok(ok(shapes::compact_receipt(&receipt))),
+            match host.compact_on(&stream, &compaction, &caller) {
+                Ok(receipt) => shapes::compact_receipt(&receipt).map(ok),
                 Err(CompactError::Lossy(lossy)) => Ok(failed(shapes::compaction_lossy(&lossy))),
                 Err(CompactError::Defect(defect)) => Err(js::defect(defect)),
                 Err(CompactError::Faulted(fault)) => Err(js::error_of(&fault)),

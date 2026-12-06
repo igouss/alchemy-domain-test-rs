@@ -4,16 +4,14 @@
 
 use crate::aggregate::{Receipt, Refused};
 use crate::dynamic::EntryVal;
+use crate::effects::{Due, ScheduleReceipt, UnscheduleError};
 use crate::message::Defect;
 use crate::rewrite::{
     CompactReceipt, CompactionLossy, InvariantBroken, RewriteOptions, RewriteReceipt,
 };
-use crate::runtime::{
-    Decided, Due, Effects, Resource, RunKey, ScheduleReceipt, SignalKey, UnscheduleError, die,
-    hold_turn, interrupt,
-};
+use crate::runtime::{Effects, Resource, RunKey, SignalKey, die, hold_turn, interrupt};
+use crate::saga::saga_status_val;
 use crate::saga::{Interrupted, SagaStatus};
-use crate::story::saga_status_val;
 use crate::telemetry::SpanContext;
 use std::any::Any;
 use std::future::Future;
@@ -207,10 +205,8 @@ impl DynEffects for Effects {
 
     async fn send_val(&self, command: Val) -> Result<Receipt<Val>, Val> {
         let name = Name::new(command.tag());
-        receipt_val(
-            self.send_keyed(&Key::Named(name.clone()), &name, command)
-                .await,
-        )
+        self.send_keyed(&Key::Named(name.clone()), &name, command)
+            .await
     }
 
     async fn send_val_as(
@@ -223,7 +219,7 @@ impl DynEffects for Effects {
             .send_keyed_as(&Key::Named(name.clone()), &name, command, command_id)
             .await
             .map_err(Refused::CommandIdReused)?;
-        receipt_val(decided).map_err(Refused::Rejected)
+        decided.map_err(Refused::Rejected)
     }
 
     async fn schedule_val(&self, command: Val, due: Due) -> ScheduleReceipt {
@@ -379,21 +375,5 @@ impl DynEffects for Effects {
 
     async fn interrupted<T>(&self) -> T {
         interrupt(&self.runtime()).await
-    }
-}
-
-/// A command's receipt from how it was decided, or its rejection.
-fn receipt_val(decided: Decided) -> Result<Receipt<Val>, Val> {
-    match decided {
-        Decided::Accepted {
-            reply,
-            commits,
-            events,
-        } => Ok(Receipt {
-            reply,
-            commits,
-            events,
-        }),
-        Decided::Rejected(rejection) => Err(rejection),
     }
 }

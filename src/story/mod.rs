@@ -11,9 +11,9 @@
 use crate::dynamic::OperationKey;
 use crate::message::Exit;
 use crate::model::Model;
-use crate::runtime::{Adapter, Rules, Wiring};
-use crate::saga::{Operation, adapter_of};
-use crate::telemetry::{Instruments, Meter, SpanContext, Tracer};
+use crate::runtime::Wiring;
+use crate::saga::{Operation, exit_adapter, result_adapter};
+use crate::telemetry::{Meter, SpanContext, Tracer};
 use std::future::Future;
 use std::marker::PhantomData;
 use std::rc::Rc;
@@ -30,8 +30,6 @@ mod explore;
 mod replies;
 mod run;
 mod scenario;
-#[cfg(test)]
-mod tests;
 
 pub use expected::{Expected, any_order, in_order};
 pub use report::{StepReport, StepStatus, StoryFailure};
@@ -43,14 +41,13 @@ pub use step::{Quietly, Sent};
 // the parts marked `pub(crate)`.
 pub(crate) use dialect::{Dialect, RustDialect};
 use dialect::{Ended, Term};
-pub(crate) use dyn_scenario::saga_status_val;
 use dyn_scenario::{DynScenario, RewriteStep};
 pub(crate) use dyn_scenario::{answered, checked, rows_of};
 use expected::ExpectedEvents;
 use explore::{explore, settle};
 pub(crate) use replies::{QueryAnswer, Replies};
+pub(crate) use report::{Fail, StepFailed, failing, step_reports};
 use report::{Failure, Halt, report};
-pub(crate) use report::{StepFailed, step_reports};
 use run::run_steps;
 pub(crate) use scenario::{holds, matching};
 pub(crate) use step::{Check, QueryExpect, Shown, summarize};
@@ -69,10 +66,8 @@ const MAX_ORDERS: usize = 256;
 #[derive(Clone)]
 pub(crate) struct Config {
     pub model: Model,
-    pub wiring: Wiring,
+    pub wiring: Rc<Wiring>,
     pub dialect: Rc<dyn Dialect>,
-    /// What each run records its telemetry with: nothing, by default.
-    pub instruments: Instruments,
 }
 
 /// A story runner for a model: which external operations the stories answer
@@ -108,28 +103,35 @@ pub struct Story {
     pub(crate) config: Rc<Config>,
 }
 
+impl std::fmt::Debug for Story {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Story").finish_non_exhaustive()
+    }
+}
+
 impl Story {
     #[must_use]
     pub fn new(model: Model) -> Story {
         Story {
             config: Rc::new(Config {
                 model,
-                wiring: Wiring::default(),
+                wiring: Rc::default(),
                 dialect: Rc::new(RustDialect),
-                instruments: Instruments::default(),
             }),
         }
+    }
+
+    /// This story, set up further as `set` says.
+    pub(crate) fn wired(mut self, set: impl FnOnce(&mut Wiring)) -> Story {
+        set(Rc::make_mut(&mut Rc::make_mut(&mut self.config).wiring));
+        self
     }
 
     /// Fake an external operation: each call to it waits until the story
     /// answers it with `succeed`, `fail` or `die`.
     #[must_use]
-    pub fn stub<O: Operation>(mut self) -> Story {
-        Rc::make_mut(&mut self.config)
-            .wiring
-            .stubbed
-            .insert(OperationKey::of::<O>());
-        self
+    pub fn stub<O: Operation>(self) -> Story {
+        self.wired(|wiring| wiring.stub(OperationKey::of::<O>()))
     }
 
     /// Run an external operation for real, through this adapter. The story
@@ -141,47 +143,34 @@ impl Story {
         F: Fn(O) -> Fut + 'static,
         Fut: Future<Output = Result<O::Output, O::Error>> + 'static,
     {
-        let adapter = Rc::new(adapter);
-        self.adapter_exit::<O, _, _>(move |operation| {
-            let call = adapter(operation);
-            async move { Exit::from(call.await) }
-        })
+        self.wired(|wiring| wiring.adapt(OperationKey::of::<O>(), result_adapter(adapter)))
     }
 
     /// Like [`adapter`](Self::adapter), for an adapter that can also die
     /// (`Exit::Die`), as a call whose transport breaks does: the policy or
     /// saga run that made the call dies with the defect. Assert it with `died`.
     #[must_use]
-    pub fn adapter_exit<O, F, Fut>(mut self, adapter: F) -> Story
+    pub fn adapter_exit<O, F, Fut>(self, adapter: F) -> Story
     where
         O: Operation,
         F: Fn(O) -> Fut + 'static,
         Fut: Future<Output = Exit<O::Output, O::Error>> + 'static,
     {
-        Rc::make_mut(&mut self.config).wiring.adapters.insert(
-            OperationKey::of::<O>(),
-            Adapter {
-                call: adapter_of(adapter),
-                observes_calls: false,
-            },
-        );
-        self
+        self.wired(|wiring| wiring.adapt(OperationKey::of::<O>(), exit_adapter(adapter)))
     }
 
     /// Record each run's spans with this tracer: see [`telemetry`](crate::telemetry).
     /// A story records none unless it is given one.
     #[must_use]
-    pub fn tracer(mut self, tracer: impl Tracer + 'static) -> Story {
-        Rc::make_mut(&mut self.config).instruments.tracer = Some(Rc::new(tracer));
-        self
+    pub fn tracer(self, tracer: impl Tracer + 'static) -> Story {
+        self.wired(|wiring| wiring.tracer(tracer))
     }
 
     /// Record each run's metrics with this meter: see [`telemetry`](crate::telemetry).
     /// A story records none unless it is given one.
     #[must_use]
-    pub fn meter(mut self, meter: impl Meter + 'static) -> Story {
-        Rc::make_mut(&mut self.config).instruments.meter = Some(Rc::new(meter));
-        self
+    pub fn meter(self, meter: impl Meter + 'static) -> Story {
+        self.wired(|wiring| wiring.meter(meter))
     }
 
     /// Run in this span, which the tracer recorded (upstream's story run
@@ -190,9 +179,8 @@ impl Story {
     /// continues it, rather than starting a trace of its own. Without a
     /// tracer it changes nothing.
     #[must_use]
-    pub fn continuing(mut self, span: SpanContext) -> Story {
-        Rc::make_mut(&mut self.config).instruments.continuing = Some(span);
-        self
+    pub fn continuing(self, span: SpanContext) -> Story {
+        self.wired(|wiring| wiring.continuing(span))
     }
 
     /// Record each run's spans and metrics with one recorder, a
@@ -217,9 +205,8 @@ impl Story {
     /// Without it, as upstream's stories, a story calls an invariant only
     /// when a rewrite refolds an instance.
     #[must_use]
-    pub fn enforce_invariants(mut self) -> Story {
-        Rc::make_mut(&mut self.config).wiring.rules = Rules::Enforced;
-        self
+    pub fn enforce_invariants(self) -> Story {
+        self.wired(Wiring::enforce_invariants)
     }
 
     /// Start a story: add its steps, then `check` it.

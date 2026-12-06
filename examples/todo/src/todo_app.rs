@@ -2,6 +2,7 @@ use crate::todos::TodoStore;
 use alchemy_domain_test::prelude::*;
 
 /// The service as one session runs it: its store, and the clock it reads.
+#[derive(Debug)]
 pub struct TodoApp<T> {
     pub store: T,
     pub now: Timestamp,

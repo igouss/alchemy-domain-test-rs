@@ -16,7 +16,6 @@ fn prove_account() -> Proof {
 #[test]
 fn the_account_is_proved_as_far_as_it_holds() {
     let report = prove_account();
-    eprintln!("{report}");
 
     // A withdrawal never overdraws: proved for every state and input.
     assert!(
@@ -63,7 +62,7 @@ fn the_account_is_proved_as_far_as_it_holds() {
         .dies
         .as_ref()
         .expect("withdraw dies");
-    assert_eq!(death.defect, "attempt to subtract with overflow");
+    assert_eq!(death.defect, "Int subtraction overflowed");
     assert!(
         death.counterexample.command.contains("amount: -"),
         "{death:?}"
@@ -75,7 +74,7 @@ fn the_account_is_proved_as_far_as_it_holds() {
         .dies
         .as_ref()
         .expect("deposit dies");
-    assert_eq!(death.defect, "attempt to add with overflow");
+    assert_eq!(death.defect, "Int addition overflowed");
 
     // Every command records an event from some state.
     for command in [
@@ -155,16 +154,18 @@ fn the_same_code_runs_concretely() {
         &Cx::new(Timestamp::from_millis(0), "cmd-1", &bob),
     );
     assert_eq!(refused, Err(WithdrawRejection::NotOwner));
-    let after = Account::evolve(state, &withdrawn.unwrap()[0], &envelope());
-    assert_eq!(after.balance, 70);
     assert_eq!(
-        format!("{after:?}"),
-        r#"AccountState { owner: Some("ann"), balance: 70, flagged: false }"#
+        Account::evolve(state, &withdrawn.unwrap()[0], &envelope()),
+        AccountState {
+            owner: Some("ann".into()),
+            balance: 70.into(),
+            flagged: false,
+        }
     );
 }
 
 #[test]
-#[should_panic(expected = "attempt to subtract with overflow")]
+#[should_panic(expected = "Int subtraction overflowed")]
 fn concrete_overflow_panics_as_it_does_in_a_proof() {
     let state = AccountState {
         owner: None,

@@ -2,13 +2,11 @@
 //! `{subject, box}` (Vault.ts): its box is `plain.<json>` until a command
 //! carries it in, and `clear.<json>` once the story's vault (`VaultTest`)
 //! has sealed it. The library's [`Sealed`] holds which it is, and its
-//! [`Seal`] and its vault seal and open it; this reads and writes the box.
+//! [`Seal`](alchemy_domain_test::vault::Seal) and its vault seal and open it; this reads and writes the box.
 
 use crate::js;
-use crate::value::JsVal;
-use alchemy_domain_test::message::Message;
-use alchemy_domain_test::vault::{Seal, Sealed};
-use js_sys::{Array, Object, Reflect};
+use alchemy_domain_test::vault::Sealed;
+use js_sys::{Array, JSON, Object, Reflect};
 use wasm_bindgen::{JsCast, JsValue};
 
 const PLAIN: &str = "plain.";
@@ -47,40 +45,31 @@ fn plain_in(value: &JsValue) -> Option<String> {
         .find_map(|inner| plain_in(&inner))
 }
 
-/// A value with each value in it still waiting to be sealed sealed, as
-/// `seal` seals it (upstream's `settle`): the value itself when none is.
-pub fn seal_all(value: &JsVal, seal: &mut Seal) -> JsVal {
-    let revived = value.to_js();
-    if !seal_in(&revived, seal) {
-        return value.clone();
-    }
-    // `revived` is `JSON.parse`'s output with a box's string replaced: no
-    // function, symbol, BigInt or cycle, so `JSON.stringify` (the snapshot)
-    // takes it back. Only a global `toJSON` someone set on `Object.prototype`
-    // could make it throw, and that breaks every snapshot the binding takes.
-    JsVal::from_js(&revived).expect("JSON data with a string replaced is JSON data")
+/// A value's JSON with each value in it still waiting to be sealed sealed,
+/// as the story's vault seals it (upstream's `settle`): its box clear.
+///
+/// # Errors
+/// What `JSON.stringify` throws as it writes the value back.
+pub fn seal_all(json: &str) -> Result<String, JsValue> {
+    let revived = js::revive(json);
+    seal_in(&revived)?;
+    Ok(JSON::stringify(&revived)?.into())
 }
 
-/// Seal what waits to be sealed in a value, in place: whether anything was.
-fn seal_in(value: &JsValue, seal: &mut Seal) -> bool {
-    if let Some((subject, boxed)) = as_sealed(value) {
-        let Some(plain) = boxed.strip_prefix(PLAIN) else {
-            return false;
-        };
-        let mut sealed = Sealed::plain(subject, plain.to_string());
-        sealed.seal(seal);
-        let _ = Reflect::set(value, &"box".into(), &box_of(&sealed, plain).into());
-        return true;
+/// Seal what waits to be sealed in a value, in place.
+fn seal_in(value: &JsValue) -> Result<(), JsValue> {
+    if let Some((_, boxed)) = as_sealed(value) {
+        if let Some(plain) = boxed.strip_prefix(PLAIN) {
+            Reflect::set(value, &"box".into(), &format!("{CLEAR}{plain}").into())?;
+        }
+        return Ok(());
     }
     let Some(object) = value.dyn_ref::<Object>() else {
-        return false;
+        return Ok(());
     };
-    let mut changed = false;
-    for key in Object::keys(object) {
-        let inner = Reflect::get(value, &key).unwrap_or(JsValue::UNDEFINED);
-        changed |= seal_in(&inner, seal);
-    }
-    changed
+    Object::values(object)
+        .iter()
+        .try_for_each(|inner| seal_in(&inner))
 }
 
 /// The box of a sealed value that holds `json`.

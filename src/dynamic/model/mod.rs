@@ -12,7 +12,7 @@ use super::{
 };
 use crate::definition::DefinitionProblem;
 use crate::model::{ModelRule, Related, World};
-use crate::verify::RuleKind;
+use crate::verify::{RuleId, RuleKind};
 use std::any::TypeId;
 use std::rc::Rc;
 
@@ -41,6 +41,14 @@ enum Block {
 pub struct ModelSpec {
     name: String,
     blocks: Vec<Block>,
+}
+
+impl std::fmt::Debug for ModelSpec {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ModelSpec")
+            .field("name", &self.name)
+            .finish_non_exhaustive()
+    }
 }
 
 impl ModelSpec {
@@ -124,8 +132,9 @@ impl ModelSpec {
         name: &str,
         holds: impl Fn(&World<'_>) -> bool + 'static,
     ) -> Self {
+        let id = RuleId::new(Name::new(&self.name), Name::new(name));
         self.declare(Block::Rule(ModelRule {
-            name: Name::new(name),
+            id,
             kind,
             holds: Rc::new(holds),
             over: Vec::new(),
@@ -160,8 +169,9 @@ impl ModelSpec {
         holds: impl Fn(&[Related<'_>]) -> bool + 'static,
     ) -> Self {
         let aggregates = over.clone();
+        let id = RuleId::new(Name::new(&self.name), Name::new(name));
         self.declare(Block::Rule(ModelRule {
-            name: Name::new(name),
+            id,
             kind: RuleKind::Relation,
             holds: Rc::new(move |world| world.every_choice(&aggregates, &holds)),
             over,

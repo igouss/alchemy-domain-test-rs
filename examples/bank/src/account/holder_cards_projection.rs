@@ -6,7 +6,7 @@ use alchemy_domain_test::projection::{Input, Rewrites, Rewritten, StreamWrites};
 /// `AccountHolder` reads it then. A rewrite that changes what the holder
 /// read (a name forgotten) appends the card again as it now reads, or
 /// removes it once there is no name to show.
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct HolderCards;
 
 impl Projection for HolderCards {

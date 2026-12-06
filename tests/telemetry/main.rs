@@ -86,6 +86,14 @@ fn text(span: &RecordedSpan, key: DomainAttribute) -> Option<String> {
     }
 }
 
+/// How a span ended, or the test fails saying it is still open.
+fn exit(span: &RecordedSpan) -> &SpanExit {
+    match &span.status {
+        SpanStatus::Ended { exit, .. } => exit,
+        SpanStatus::Open => panic!("{} is still open", span.name),
+    }
+}
+
 /// Every span the recorder holds ended, and none was interrupted.
 fn all_ended_well(recorder: &Recorder) {
     for span in recorder.spans() {

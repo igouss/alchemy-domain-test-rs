@@ -2,7 +2,7 @@
 //! the flow of what started it; what its steps send keeps that flow.
 
 use super::*;
-use alchemy_domain_test::telemetry::{Counter, SpanKind, SpanStatus};
+use alchemy_domain_test::telemetry::{Counter, SpanKind};
 
 fn transfer(amount: i64) -> RequestTransfer {
     RequestTransfer {
@@ -134,10 +134,7 @@ fn a_refused_run_counts_its_rejection() {
         .check();
 
     let run = one(&recorder, "Domain.saga ExecuteTransfer");
-    assert!(matches!(
-        &run.status,
-        SpanStatus::Ended { exit: SpanExit::Failure(refused), .. } if refused.contains("NotApproved")
-    ));
+    assert_eq!(exit(&run), &SpanExit::Failure("NotApproved".into()));
     let refused = [
         (DomainAttribute::Kind, "saga"),
         (DomainAttribute::Consumer, "ExecuteTransfer"),
@@ -159,13 +156,7 @@ fn a_run_still_waiting_when_the_story_ends_ends_interrupted() {
 
     // Every span ends: the run waiting for its approval, as interrupted.
     let run = one(&recorder, "Domain.saga ExecuteTransfer");
-    assert!(matches!(
-        &run.status,
-        SpanStatus::Ended {
-            exit: SpanExit::Interrupted,
-            ..
-        }
-    ));
+    assert_eq!(exit(&run), &SpanExit::Interrupted);
     for span in recorder.spans() {
         assert!(span.ended(), "{} is still open", span.name);
     }

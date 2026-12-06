@@ -2,9 +2,9 @@
 //! or a host's embedder does: the run's own handler answers, in a span of
 //! its own, and is counted by outcome.
 
-use crate::dynamic::{BuiltQuery, Fault, Key, Name, Val};
+use crate::dynamic::{BuiltQuery, Fault, Name, Val};
 use crate::message::Exit;
-use crate::model::{ModelDef, Services, World};
+use crate::model::{Services, World};
 use crate::query::{Ask, PageOptions, PageRequest};
 use crate::runtime::{RunTelemetry, Shared};
 use crate::telemetry::{
@@ -24,14 +24,6 @@ pub(crate) struct Asking<'a> {
     pub services: &'a Services,
     /// The span it is asked in, when a tracer recorded it.
     pub parent: Option<SpanContext>,
-}
-
-/// The place of the model's query that `key` finds, if it has one.
-pub(crate) fn query_at(model: &ModelDef, key: &Key) -> Option<usize> {
-    model
-        .queries
-        .iter()
-        .position(|def| key.finds(&def.name, def.ty))
 }
 
 /// Ask the run's own query its input: its answer (a page of a paged
@@ -111,7 +103,7 @@ fn answered(
         Ok(Exit::Success(_)) => SpanExit::Success,
         Ok(Exit::Failure(rejection)) => SpanExit::Failure(format!("{rejection:?}")),
         Ok(Exit::Die(defect)) => SpanExit::Defect(defect.to_string()),
-        Err(fault) => SpanExit::Defect(format!("a host callback failed: {fault}")),
+        Err(fault) => SpanExit::Defect(fault.halting().to_string()),
     });
     telemetry.count(Counter::Queries, || {
         vec![

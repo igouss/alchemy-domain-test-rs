@@ -4,15 +4,15 @@
 //! rewrite or a compaction by its name, and answers with [`Val`]s.
 
 use crate::aggregate::Receipt;
-use crate::definition::BlockKind;
-use crate::dynamic::{EntryVal, Fault, Key, Name, OperationRef, ServiceKey, StreamRef, Val};
-use crate::message::{Defect, Exit};
+use crate::definition::NotInModel;
+use crate::dynamic::{
+    EntryVal, Key, Name, OperationAdapter, OperationRef, ServiceKey, StreamRef, Val,
+};
 use crate::query::PageOptions;
 use crate::rewrite::{CompactReceipt, RewriteOptions, RewriteReceipt};
-use crate::runtime::{Adapter, Decided};
 use crate::saga::SagaStatus;
-use crate::story::{Sending, saga_status_val};
-use crate::telemetry::SpanContext;
+use crate::saga::saga_status_val;
+use crate::story::Sending;
 use std::any::Any;
 use std::future::Future;
 use std::rc::Rc;
@@ -34,22 +34,10 @@ mod sealed {
 /// A [`HostBuilder`] for a model defined at run time: it adapts an
 /// operation by its [`OperationRef`], and provides a service by its name.
 pub trait DynHostBuilder: sealed::Sealed + Sized {
-    /// Run an external operation through this adapter: how the call ends,
-    /// or the fault of the adapter, which halts the host.
+    /// Run an external operation through this adapter (see
+    /// [`OperationAdapter`]): a fault of the adapter halts the host.
     #[must_use]
-    fn adapt_operation<F, Fut>(self, operation: &OperationRef, adapter: F) -> HostBuilder
-    where
-        F: Fn(Val) -> Fut + 'static,
-        Fut: Future<Output = Result<Exit<Val, Val>, Fault>> + 'static;
-
-    /// Run an external operation through an adapter that observes its own
-    /// calls (records each call's span and count itself): it is given the
-    /// call's arguments and the span of the task making the call.
-    #[must_use]
-    fn adapt_operation_observing<F, Fut>(self, operation: &OperationRef, adapter: F) -> HostBuilder
-    where
-        F: Fn(Val, Option<SpanContext>) -> Fut + 'static,
-        Fut: Future<Output = Result<Exit<Val, Val>, Fault>> + 'static;
+    fn adapt_operation(self, operation: &OperationRef, adapter: OperationAdapter) -> HostBuilder;
 
     /// Provide a service by its name to every call, replacing one of that name.
     #[must_use]
@@ -57,34 +45,8 @@ pub trait DynHostBuilder: sealed::Sealed + Sized {
 }
 
 impl DynHostBuilder for HostBuilder {
-    fn adapt_operation<F, Fut>(mut self, operation: &OperationRef, adapter: F) -> HostBuilder
-    where
-        F: Fn(Val) -> Fut + 'static,
-        Fut: Future<Output = Result<Exit<Val, Val>, Fault>> + 'static,
-    {
-        let adapter = Adapter {
-            call: Rc::new(move |args, _| Box::pin(adapter(args))),
-            observes_calls: false,
-        };
-        self.wiring.adapters.insert(operation.key.clone(), adapter);
-        self
-    }
-
-    fn adapt_operation_observing<F, Fut>(
-        mut self,
-        operation: &OperationRef,
-        adapter: F,
-    ) -> HostBuilder
-    where
-        F: Fn(Val, Option<SpanContext>) -> Fut + 'static,
-        Fut: Future<Output = Result<Exit<Val, Val>, Fault>> + 'static,
-    {
-        let adapter = Adapter {
-            call: Rc::new(move |args, span| Box::pin(adapter(args, span))),
-            observes_calls: true,
-        };
-        self.wiring.adapters.insert(operation.key.clone(), adapter);
-        self
+    fn adapt_operation(self, operation: &OperationRef, adapter: OperationAdapter) -> HostBuilder {
+        self.wired(|wiring| wiring.adapt(operation.key.clone(), adapter))
     }
 
     fn provide_named(mut self, service: impl Into<Name>, value: impl Any) -> HostBuilder {
@@ -129,32 +91,32 @@ pub trait DynHost: sealed::Sealed {
     /// An aggregate instance's state now: its initial state when it recorded nothing.
     ///
     /// # Errors
-    /// A defect: the model has no aggregate of the stream's name.
-    fn state_on(&self, stream: &StreamRef) -> Result<Val, Defect>;
+    /// The model has no aggregate of the stream's name.
+    fn state_on(&self, stream: &StreamRef) -> Result<Val, NotInModel>;
 
     /// The number of an instance's last event: 0 when it recorded nothing.
     ///
     /// # Errors
     /// As [`state_on`](Self::state_on).
-    fn version_on(&self, stream: &StreamRef) -> Result<u64, Defect>;
+    fn version_on(&self, stream: &StreamRef) -> Result<u64, NotInModel>;
 
     /// The events an instance holds, each with its number.
     ///
     /// # Errors
     /// As [`state_on`](Self::state_on).
-    fn events_on(&self, stream: &StreamRef) -> Result<Vec<StoredEvent<Val>>, Defect>;
+    fn events_on(&self, stream: &StreamRef) -> Result<Vec<StoredEvent<Val>>, NotInModel>;
 
     /// One key of a view now, if any event reached it.
     ///
     /// # Errors
-    /// A defect: the model has no such view.
-    fn view_on(&self, view: &Name, key: &str) -> Result<Option<Val>, Defect>;
+    /// The model has no such view.
+    fn view_on(&self, view: &Name, key: &str) -> Result<Option<Val>, NotInModel>;
 
     /// Every entry appended to a stream key so far, in order.
     ///
     /// # Errors
-    /// A defect: the model has no such stream.
-    fn entries_on(&self, stream: &Name, key: &str) -> Result<Vec<EntryVal>, Defect>;
+    /// The model has no such stream.
+    fn entries_on(&self, stream: &Name, key: &str) -> Result<Vec<EntryVal>, NotInModel>;
 
     /// Ask a query its input, as a caller, for a page of a paged one.
     ///
@@ -197,26 +159,26 @@ pub trait DynHost: sealed::Sealed {
     /// Start a run of a saga under a key, unless one runs there already.
     ///
     /// # Errors
-    /// A defect: the model runs no such saga.
+    /// The model runs no such saga.
     fn start_on(
         &self,
         saga: &Name,
         key: &str,
         input: Val,
         caller: &Caller,
-    ) -> Result<SagaExecution, Defect>;
+    ) -> Result<SagaExecution, NotInModel>;
 
     /// Where the run of a saga under a key is.
     ///
     /// # Errors
     /// As [`start_on`](Self::start_on).
-    fn status_on(&self, saga: &Name, key: &str) -> Result<SagaStatus<Val, Val>, Defect>;
+    fn status_on(&self, saga: &Name, key: &str) -> Result<SagaStatus<Val, Val>, NotInModel>;
 
     /// Interrupt the run of a saga under a key: see [`Host::interrupt`].
     ///
     /// # Errors
     /// As [`start_on`](Self::start_on).
-    fn interrupt_on(&self, saga: &Name, key: &str) -> Result<(), Defect>;
+    fn interrupt_on(&self, saga: &Name, key: &str) -> Result<(), NotInModel>;
 
     /// Wait for the run of a saga under a key to end: see [`Host::result`].
     fn result_on(
@@ -229,27 +191,21 @@ pub trait DynHost: sealed::Sealed {
     ///
     /// # Errors
     /// As [`start_on`](Self::start_on).
-    fn signal_on(&self, saga: &Name, key: &str, signal: &Name, value: Val) -> Result<(), Defect>;
+    fn signal_on(
+        &self,
+        saga: &Name,
+        key: &str,
+        signal: &Name,
+        value: Val,
+    ) -> Result<(), NotInModel>;
 }
 
 impl DynHost for Host {
     fn send_val(&self, command: Val, options: SendOptions) -> Result<Receipt<Val>, SendError<Val>> {
         let sending = Sending::named(command);
-        let decided = self
-            .send_keyed(&sending.key, &sending.name, sending.command, options)
-            .map_err(super::commands::Unsent::into_error)?;
-        match decided {
-            Decided::Accepted {
-                reply,
-                commits,
-                events,
-            } => Ok(Receipt {
-                reply,
-                commits,
-                events,
-            }),
-            Decided::Rejected(rejection) => Err(SendError::Rejected(rejection)),
-        }
+        self.send_keyed(&sending.key, &sending.name, sending.command, options)
+            .map_err(|error| error.map_rejected(|never| match never {}))?
+            .map_err(SendError::Rejected)
     }
 
     fn schedule_val(
@@ -271,35 +227,30 @@ impl DynHost for Host {
         self.unschedule_at(stream, id, caller)
     }
 
-    fn state_on(&self, stream: &StreamRef) -> Result<Val, Defect> {
+    fn state_on(&self, stream: &StreamRef) -> Result<Val, NotInModel> {
         let aggregate = self.aggregate_on(stream)?;
-        Ok(self.shared().borrow().state(aggregate, stream.key()))
+        Ok(self.rt.borrow().state(aggregate, stream.key()))
     }
 
-    fn version_on(&self, stream: &StreamRef) -> Result<u64, Defect> {
+    fn version_on(&self, stream: &StreamRef) -> Result<u64, NotInModel> {
         self.aggregate_on(stream)?;
         Ok(self.version_at(stream))
     }
 
-    fn events_on(&self, stream: &StreamRef) -> Result<Vec<StoredEvent<Val>>, Defect> {
+    fn events_on(&self, stream: &StreamRef) -> Result<Vec<StoredEvent<Val>>, NotInModel> {
         self.aggregate_on(stream)?;
         Ok(self.stored_at(stream))
     }
 
-    fn view_on(&self, view: &Name, key: &str) -> Result<Option<Val>, Defect> {
-        let inner = self.shared().borrow();
-        (inner.model.view_of(view, &Key::Named(view.clone())))
-            .map_err(|why| Defect::new(why.to_string()))?;
+    fn view_on(&self, view: &Name, key: &str) -> Result<Option<Val>, NotInModel> {
+        let inner = self.rt.borrow();
+        inner.model.view_of(view, &Key::Named(view.clone()))?;
         Ok(inner.views.get(&(view.clone(), key.to_string())).cloned())
     }
 
-    fn entries_on(&self, stream: &Name, key: &str) -> Result<Vec<EntryVal>, Defect> {
-        let inner = self.shared().borrow();
-        let by = Key::Named(stream.clone());
-        if !(inner.model.streams.iter()).any(|spec| by.finds(&spec.name, spec.ty)) {
-            let absent = inner.model.absent(BlockKind::Stream, stream);
-            return Err(Defect::new(absent.to_string()));
-        }
+    fn entries_on(&self, stream: &Name, key: &str) -> Result<Vec<EntryVal>, NotInModel> {
+        let inner = self.rt.borrow();
+        inner.model.stream_of(stream, &Key::Named(stream.clone()))?;
         Ok((inner.entries.get(&(stream.clone(), key.to_string())))
             .cloned()
             .unwrap_or_default())
@@ -354,13 +305,13 @@ impl DynHost for Host {
         key: &str,
         input: Val,
         caller: &Caller,
-    ) -> Result<SagaExecution, Defect> {
+    ) -> Result<SagaExecution, NotInModel> {
         self.start_keyed(saga, &Key::Named(saga.clone()), key, input, caller)
     }
 
-    fn status_on(&self, saga: &Name, key: &str) -> Result<SagaStatus<Val, Val>, Defect> {
+    fn status_on(&self, saga: &Name, key: &str) -> Result<SagaStatus<Val, Val>, NotInModel> {
         let run = self.run_of(saga, &Key::Named(saga.clone()), key)?;
-        Ok(saga_status_val(self.shared().borrow().sagas.get(&run)))
+        Ok(saga_status_val(self.rt.borrow().sagas.get(&run)))
     }
 
     async fn result_on(&self, saga: &Name, key: &str) -> Result<Val, SagaError<Val>> {
@@ -370,23 +321,27 @@ impl DynHost for Host {
         }
     }
 
-    fn signal_on(&self, saga: &Name, key: &str, signal: &Name, value: Val) -> Result<(), Defect> {
+    fn signal_on(
+        &self,
+        saga: &Name,
+        key: &str,
+        signal: &Name,
+        value: Val,
+    ) -> Result<(), NotInModel> {
         self.signal_keyed(saga, &Key::Named(saga.clone()), key, signal, value)
     }
 
-    fn interrupt_on(&self, saga: &Name, key: &str) -> Result<(), Defect> {
+    fn interrupt_on(&self, saga: &Name, key: &str) -> Result<(), NotInModel> {
         self.interrupt_keyed(saga, &Key::Named(saga.clone()), key)
     }
 }
 
 impl Host {
     /// The place of the model's aggregate the stream is an instance of.
-    fn aggregate_on(&self, stream: &StreamRef) -> Result<usize, Defect> {
+    fn aggregate_on(&self, stream: &StreamRef) -> Result<usize, NotInModel> {
         let name = stream.origin().name();
-        let model = self.shared().borrow().model.clone();
-        model
-            .aggregate_of(name, &Key::Named(name.clone()))
-            .map_err(|why| Defect::new(why.to_string()))
+        let model = self.rt.borrow().model.clone();
+        model.aggregate_of(name, &Key::Named(name.clone()))
     }
 }
 

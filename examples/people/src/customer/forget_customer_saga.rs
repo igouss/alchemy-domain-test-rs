@@ -2,7 +2,7 @@ use alchemy_domain_test::prelude::*;
 
 /// Forgets a customer: shreds their key, so nothing sealed for them opens
 /// again, in the model or in any copy of its events.
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct ForgetCustomer;
 
 impl Saga for ForgetCustomer {

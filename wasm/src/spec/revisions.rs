@@ -14,10 +14,7 @@ use std::rc::Rc;
 
 pub(super) fn rewrite(def: &Rc<ModelDef>, r: usize) -> RewriteSpec {
     let rewrite = &def.rewrites[r];
-    let mut spec = RewriteSpec::new(
-        rewrite.name.clone(),
-        def.aggregates[rewrite.aggregate].name.clone(),
-    );
+    let mut spec = RewriteSpec::new(rewrite.name.clone(), rewrite.aggregate.clone());
     if rewrite.delete {
         spec = spec.deletes(|_: &Val| true);
     }
@@ -55,11 +52,7 @@ pub(super) fn compaction(def: &Rc<ModelDef>, c: usize) -> CompactionSpec {
             }) as Rc<dyn CompactionHandler>)
         }
     };
-    CompactionSpec::new(
-        compaction.name.clone(),
-        def.aggregates[compaction.aggregate].name.clone(),
-        build,
-    )
+    CompactionSpec::new(compaction.name.clone(), compaction.aggregate.clone(), build)
 }
 
 /// One run's compaction: its callbacks, with what `build` made for the run.

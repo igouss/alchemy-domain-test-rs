@@ -1,8 +1,7 @@
 use crate::dynamic::StreamRef;
-use crate::runtime::{self, Access, Ready, Scheduler, Shared, Unbuilt, Unit, new_runtime};
-use std::cell::RefCell;
+use crate::host::BuildError;
+use crate::runtime::{self, Access, Ready, Scheduler, Shared, Unit, new_runtime};
 use std::collections::HashMap;
-use std::rc::Rc;
 
 use super::{
     Config, Failure, Halt, MAX_ORDERS, START, Step, StepFailed, StepReport, StepStatus,
@@ -59,11 +58,8 @@ impl Scheduler for Explorer {
         index
     }
 
-    fn ran(&mut self, ran: &Ready, access: Access) {
-        self.accessed
-            .entry(ran.unit.clone())
-            .or_default()
-            .join(access);
+    fn ran(&mut self, ran: &Unit, access: Access) {
+        self.accessed.entry(ran.clone()).or_default().join(access);
     }
 }
 
@@ -77,17 +73,17 @@ pub(super) async fn explore(config: &Config, steps: &[Step]) -> Result<(), Halt>
     let mut path: Vec<Choice> = Vec::new();
     let mut order = 1;
     loop {
-        let explorer = RefCell::new(Explorer {
+        let mut explorer = Explorer {
             path,
             depth: 0,
             accessed: HashMap::new(),
-        });
-        let result = run_once(config, steps, &explorer).await;
+        };
+        let result = run_once(config, steps, &mut explorer).await;
         let Explorer {
             path: ran,
             depth,
             accessed,
-        } = explorer.into_inner();
+        } = explorer;
         path = ran;
         path.truncate(depth);
         if let Err(halt) = result {
@@ -168,7 +164,7 @@ pub(super) async fn explore(config: &Config, steps: &[Step]) -> Result<(), Halt>
 
 pub(super) async fn settle(
     rt: &Shared,
-    scheduler: &RefCell<dyn Scheduler + '_>,
+    scheduler: &mut dyn Scheduler,
     step: usize,
 ) -> Result<(), StepFailed> {
     runtime::settle(rt, scheduler)
@@ -183,19 +179,15 @@ pub(super) async fn settle(
 pub(super) async fn run_once(
     config: &Config,
     steps: &[Step],
-    scheduler: &RefCell<dyn Scheduler + '_>,
+    scheduler: &mut dyn Scheduler,
 ) -> Result<(), Halt> {
-    let rt = new_runtime(
-        config.model.0.clone(),
-        Rc::new(config.wiring.clone()),
-        config.instruments.clone(),
-        START,
-    )
-    .map_err(|unbuilt| match unbuilt {
-        Unbuilt::Faulted(fault) => Halt::Faulted(fault),
-        Unbuilt::Refused(error) => Halt::Refused(error),
-    })?;
-    // The aggregates the story touched, for the report's "events so far".
+    let rt =
+        new_runtime(config.model.0.clone(), config.wiring.clone(), START).map_err(|error| {
+            match error {
+                BuildError::Faulted(fault) => Halt::Faulted(fault),
+                BuildError::Refused(error) => Halt::Refused(error),
+            }
+        })?;
     let mut touched: Vec<StreamRef> = Vec::new();
     let result = run_steps(&rt, config, steps, scheduler, &mut touched).await;
     // The run has ended: what its handlers hold is released, and a fault

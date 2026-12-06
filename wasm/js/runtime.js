@@ -58,20 +58,36 @@ const brief = (value, depth = 0) => {
   return tag && body ? `${tag} ${body}` : (tag ?? body);
 };
 
-/**
- * A value as the runtime keeps it: its JSON (`""` for `undefined`), how a
- * failure shows it (upstream's `show`: JSON, redacted), how a step list
- * shows it (upstream's `brief`), and its `_tag`.
- */
+/** A value as the runtime keeps it: its JSON (`""` for `undefined`), and its `_tag`. */
 export function snapshot(value) {
-  if (value === undefined) return ["", "undefined", "undefined", undefined];
+  if (value === undefined) return ["", undefined];
   const json = JSON.stringify(value);
   if (json === undefined) {
     throw makeError("INVALID", `${describe(value)} is not JSON data (a function or a symbol)`);
   }
   const plain = JSON.parse(json);
   const tag = plain !== null && typeof plain === "object" && !Array.isArray(plain) && typeof plain._tag === "string" ? plain._tag : undefined;
-  return [json, JSON.stringify(redact(plain)), brief(plain), tag];
+  return [json, tag];
+}
+
+/** How a failure shows a value the runtime keeps, by its JSON: upstream's `show` (JSON, redacted). */
+export function shown(json) {
+  return json === "" ? "undefined" : JSON.stringify(redact(JSON.parse(json)));
+}
+
+/** How a step list shows a value the runtime keeps, by its JSON: upstream's `brief`. */
+export function briefly(json) {
+  return brief(revive(json));
+}
+
+/** What a view's handlers get beside the state and the event (upstream's fold context), made in one call. */
+export function foldContext(key, route, source, state, envelope, at) {
+  return { key, route, source, state, envelope, at };
+}
+
+/** An event's envelope as upstream's, made in one call. */
+export function envelope(id, stream, seq, at, commandId, correlationId) {
+  return { id, stream, seq, at, commandId, correlationId };
 }
 
 /** A fresh copy of a value the runtime keeps, for a callback to read. */

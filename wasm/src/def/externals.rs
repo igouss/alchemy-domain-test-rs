@@ -46,12 +46,6 @@ pub(super) fn read_operations(def: &JsValue) -> Result<Vec<OperationDef>, JsValu
             return Err(invalid(format!("two external systems are named {system}")));
         }
         for op in js::strings(&get(&x, "operations"), &format!("{system}.operations"))? {
-            if operations
-                .iter()
-                .any(|known| known.system == system && known.name == op.as_str())
-            {
-                return Err(invalid(format!("{system} has two operations named {op}")));
-            }
             operations.push(OperationDef {
                 system: system.clone(),
                 name: Name::from(op),

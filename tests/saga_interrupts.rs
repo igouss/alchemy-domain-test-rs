@@ -16,6 +16,7 @@ pub enum DoorEvent {
 }
 
 /// A door: opening it starts a run that waits; stopping it interrupts the run.
+#[derive(Debug)]
 pub struct Door;
 impl Aggregate for Door {
     const NAME: &'static str = "Door";
@@ -64,6 +65,7 @@ impl Handles<Stop> for Door {
 }
 
 /// What a run waits for.
+#[derive(Debug)]
 pub struct Go;
 impl Signal for Go {
     const NAME: &'static str = "go";
@@ -71,7 +73,7 @@ impl Signal for Go {
 }
 
 /// Waits to be told to go: what it was told is its output.
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct Waiting;
 impl Saga for Waiting {
     const NAME: &'static str = "Waiting";
@@ -96,7 +98,7 @@ impl Operation for Check {
 }
 
 /// Asks the gate, then waits to be told to go.
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct Asking;
 impl Saga for Asking {
     const NAME: &'static str = "Asking";
@@ -110,7 +112,7 @@ impl Saga for Asking {
 }
 
 /// Starts a `Waiting` run, and waits for its result.
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct Outer;
 impl Saga for Outer {
     const NAME: &'static str = "Outer";
@@ -123,6 +125,7 @@ impl Saga for Outer {
 }
 
 /// Starts a run of `S` when a door opens, and interrupts it when it stops.
+#[derive(Debug)]
 pub struct Steering<S>(std::marker::PhantomData<S>);
 impl<S> Default for Steering<S> {
     fn default() -> Self {
@@ -149,7 +152,7 @@ impl<S: Saga<Input = ()>> Reacts<Door> for Steering<S> {
 }
 
 /// Waits for the `Waiting` run of an opened door.
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct Awaiting;
 impl Policy for Awaiting {
     const NAME: &'static str = "Awaiting";

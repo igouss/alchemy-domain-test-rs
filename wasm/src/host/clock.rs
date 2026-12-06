@@ -14,9 +14,9 @@ impl JsHost {
     /// The time on its clock, in epoch milliseconds.
     ///
     /// # Errors
-    /// `INVALID`: the host is closed.
+    /// `INVALID`: the host is closed, or the time is past a JS number's integers.
     pub fn now(&self) -> Result<JsValue, JsValue> {
-        Ok(js::int(self.host()?.now().millis()))
+        js::int(self.host()?.now().millis())
     }
 
     /// Set the clock (epoch millis, or an RFC 3339 string): `{ok: true}`, or
@@ -30,11 +30,11 @@ impl JsHost {
         let host = self.host()?;
         let at = shapes::time(at, "setClock's time")?;
         Ok(match host.set_clock(at) {
-            Ok(()) => js::object(&[("ok", true.into())]),
+            Ok(()) => shapes::done(),
             Err(moved_back) => failed(js::object(&[
                 ("_tag", "ClockMovedBack".into()),
-                ("now", js::int(moved_back.now.millis())),
-                ("at", js::int(moved_back.at.millis())),
+                ("now", js::int(moved_back.now.millis())?),
+                ("at", js::int(moved_back.at.millis())?),
             ])),
         })
     }
@@ -55,10 +55,10 @@ impl JsHost {
     /// when nothing waits on the clock.
     ///
     /// # Errors
-    /// `INVALID`: the host is closed.
+    /// `INVALID`: the host is closed, or the time is past a JS number's integers.
     #[wasm_bindgen(js_name = nextWake)]
     pub fn next_wake(&self) -> Result<JsValue, JsValue> {
-        Ok((self.host()?.next_wake()).map_or(JsValue::UNDEFINED, |at| js::int(at.millis())))
+        (self.host()?.next_wake()).map_or(Ok(JsValue::UNDEFINED), |at| js::int(at.millis()))
     }
 
     /// Run the model until it is idle: fire what is due on the clock, then
@@ -115,13 +115,13 @@ impl JsHost {
     /// # Errors
     /// `INVALID`: the host is closed.
     pub fn commits(&self) -> Result<Array, JsValue> {
-        Ok((self.host()?.commits().iter())
+        (self.host()?.commits().iter())
             .map(|commit| {
-                js::object(&[
+                Ok(js::object(&[
                     ("stream", commit.stream.to_string().into()),
-                    ("seq", js::uint(commit.seq)),
-                ])
+                    ("seq", js::int(commit.seq)?),
+                ]))
             })
-            .collect())
+            .collect()
     }
 }

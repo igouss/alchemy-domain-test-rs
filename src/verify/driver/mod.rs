@@ -5,9 +5,7 @@ mod report;
 mod search;
 mod sequence;
 
-pub use report::{
-    Answered, Breach, DriverNotVerified, DriverReport, Found, Held, Property, PropertyReport,
-};
+pub use report::{Answered, Breach, DriverReport, Found, Held, Property, PropertyReport};
 
 use crate::driver::{Driver, QueryRef};
 use crate::dynamic::{Name, ServiceKey, Val};
@@ -18,7 +16,8 @@ use crate::spec::dyn_spec::DynSpec;
 use crate::spec::probe::{Probe, ProbeCheck, probe_check};
 use std::fmt::Debug;
 
-use super::{Action, Verify};
+use super::search::Bounds;
+use super::{Action, NotVerified, Verify};
 use search::Search;
 
 impl Verify {
@@ -32,11 +31,7 @@ impl Verify {
                 actions: Vec::new(),
                 provided: DynSpec::new(),
                 invariants: Vec::new(),
-                depth: 2,
-                budget: 100_000,
-                walks: 200,
-                walk_length: 12,
-                seed: 1,
+                bounds: Bounds::default(),
             },
         }
     }
@@ -112,6 +107,12 @@ pub struct DriverVerify<'a, D, Reference = NoReference> {
     settings: Settings,
 }
 
+impl<D, Reference> std::fmt::Debug for DriverVerify<'_, D, Reference> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DriverVerify").finish_non_exhaustive()
+    }
+}
+
 /// A driver verification with no reference: its invariants, and that the
 /// system never dies.
 #[derive(Clone, Copy, Debug, Default)]
@@ -124,17 +125,19 @@ pub struct Reference<'a, R> {
     probes: Vec<Probed>,
 }
 
+impl<R> std::fmt::Debug for Reference<'_, R> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Reference").finish_non_exhaustive()
+    }
+}
+
 /// What a verification is given, whatever it compares the system with.
 pub(crate) struct Settings {
     actions: Vec<Action>,
     /// The services provided, as the steps that provide them.
     provided: DynSpec,
     invariants: Vec<Claim>,
-    depth: usize,
-    budget: usize,
-    walks: usize,
-    walk_length: usize,
-    seed: u64,
+    bounds: Bounds,
 }
 
 /// An invariant, by its name.
@@ -195,7 +198,7 @@ impl<D: Driver, Ref> DriverVerify<'_, D, Ref> {
 
     /// The most commands in a sequence that is run with every other. Default 2.
     pub fn depth(mut self, depth: usize) -> Self {
-        self.settings.depth = depth;
+        self.settings.bounds.depth = depth;
         self
     }
 
@@ -203,21 +206,21 @@ impl<D: Driver, Ref> DriverVerify<'_, D, Ref> {
     /// stopping. Default 100000. Walks, and the runs that shrink what a
     /// walk found, are not counted against it.
     pub fn budget(mut self, budget: usize) -> Self {
-        self.settings.budget = budget;
+        self.settings.bounds.budget = budget;
         self
     }
 
     /// Longer sequences to run after every short one, each of commands
     /// picked at random. Default: 200 of 12 commands. `walks(0, _)` runs none.
     pub fn walks(mut self, count: usize, length: usize) -> Self {
-        self.settings.walks = count;
-        self.settings.walk_length = length;
+        self.settings.bounds.walks = count;
+        self.settings.bounds.walk_length = length;
         self
     }
 
     /// The seed of the walks: the same seed picks the same walks.
     pub fn seed(mut self, seed: u64) -> Self {
-        self.settings.seed = seed;
+        self.settings.bounds.seed = seed;
         self
     }
 }
@@ -243,7 +246,7 @@ impl<'a, D: Driver> DriverVerify<'a, D, NoReference> {
     ///
     /// # Errors
     /// Each property a sequence breaks, or what of the check was not done.
-    pub async fn run_async(self) -> Result<DriverReport, DriverNotVerified> {
+    pub async fn run_async(self) -> Result<DriverReport, NotVerified<DriverReport>> {
         Search::<D, D>::new(self.system, None, &[], &self.settings)
             .run()
             .await
@@ -253,7 +256,7 @@ impl<'a, D: Driver> DriverVerify<'a, D, NoReference> {
     ///
     /// # Errors
     /// As [`run_async`](Self::run_async).
-    pub fn run(self) -> Result<DriverReport, DriverNotVerified> {
+    pub fn run(self) -> Result<DriverReport, NotVerified<DriverReport>> {
         block_on(self.run_async())
     }
 
@@ -296,7 +299,7 @@ impl<'a, D: Driver, R: Driver> DriverVerify<'a, D, Reference<'a, R>> {
     ///
     /// # Errors
     /// Each property a sequence breaks, or what of the check was not done.
-    pub async fn run_async(self) -> Result<DriverReport, DriverNotVerified> {
+    pub async fn run_async(self) -> Result<DriverReport, NotVerified<DriverReport>> {
         let reference = &self.reference;
         Search::new(
             self.system,
@@ -312,7 +315,7 @@ impl<'a, D: Driver, R: Driver> DriverVerify<'a, D, Reference<'a, R>> {
     ///
     /// # Errors
     /// As [`run_async`](Self::run_async).
-    pub fn run(self) -> Result<DriverReport, DriverNotVerified> {
+    pub fn run(self) -> Result<DriverReport, NotVerified<DriverReport>> {
         block_on(self.run_async())
     }
 

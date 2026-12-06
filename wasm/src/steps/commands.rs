@@ -33,7 +33,7 @@ pub(super) fn given(
     sc: DynScenario,
     step: &JsValue,
 ) -> Result<DynScenario, JsValue> {
-    let (_, stream) = instance(def, step)?;
+    let stream = instance(def, step)?;
     let events = js::list(&get(step, "events"), "events")?
         .iter()
         .map(|event| JsVal::from_js(event).map(Val::new))
@@ -48,12 +48,12 @@ pub(super) fn when(
     step: &JsValue,
 ) -> Result<DynScenario, JsValue> {
     let command = Val::new(def.command(&value(step, "command")?)?);
-    let command_id = get(step, "commandId");
-    Ok(if command_id.is_undefined() {
-        sc.when(command)
-    } else {
-        sc.when_as(&js::string(&command_id, "When's commandId")?, command)
-    })
+    Ok(
+        match js::optional_string(&get(step, "commandId"), "When's commandId")? {
+            Some(command_id) => sc.when_as(&command_id, command),
+            None => sc.when(command),
+        },
+    )
 }
 
 /// A `Then` step: the events the last command recorded on an instance.
@@ -62,7 +62,7 @@ pub(super) fn then(
     sc: DynScenario,
     step: &JsValue,
 ) -> Result<DynScenario, JsValue> {
-    let (_, stream) = instance(def, step)?;
+    let stream = instance(def, step)?;
     let events = js::list(&get(step, "events"), "events")?
         .iter()
         .map(expected)

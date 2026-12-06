@@ -43,7 +43,7 @@ fn a_transition_is_proved_for_the_commands_that_keep_it_and_broken_by_the_one_th
     let count = proof.command("Count").expect("the proof decides Count");
     assert_eq!(
         count.dies.as_ref().map(|death| death.defect.as_str()),
-        Some("attempt to add with overflow")
+        Some("Int addition overflowed")
     );
     assert!(!proof.proved());
 }
@@ -74,11 +74,11 @@ fn the_search_finds_the_shortest_sequence_that_breaks_a_transition() {
             "",
             "  ✓ Counter.NotNegative (invariant): proved, looked at 21 times",
             "  ✗ Counter.NeverGoesDown (transition): broken, looked at 21 times",
-            "  ! Counter.Count dies: attempt to add with overflow, on Count { id: \"\", by: 3479878695385726976 } from CounterState { count: 7786728566154084353 }, a state the rules allow",
+            "  ! Counter.Count dies: Int addition overflowed, on Count { id: \"\", by: 3479878695385726976 } from CounterState { count: 7786728566154084353 }, a state the rules allow",
             "      story.scenario()",
             "          .clock(Timestamp::parse(\"1995-08-06T19:06:13.890Z\").unwrap())",
             "          // from CounterState { count: 7786728566154084353 }, a state the rules allow",
-            "          .when(Count { id: \"\", by: 3479878695385726976 })  // dies: attempt to add with overflow",
+            "          .when(Count { id: \"\", by: 3479878695385726976 })  // dies: Int addition overflowed",
             "  12 sequences run",
         ]
         .join("\n")

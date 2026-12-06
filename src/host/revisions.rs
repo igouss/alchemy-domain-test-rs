@@ -83,7 +83,7 @@ impl Host {
     /// # Errors
     /// Why it does not.
     pub fn rewritten(&self, receipt: &RewriteReceipt) -> Result<(), NotRewritten> {
-        let rewritten = self.shared().borrow_mut().rewritten(receipt);
+        let rewritten = self.rt.borrow_mut().rewritten(receipt);
         rewritten.map_err(|untaken| match untaken {
             Untaken::NeverRan => NotRewritten::NeverRan {
                 stream: receipt.stream.clone(),
@@ -146,7 +146,7 @@ impl Host {
             rewrite_id: &rewrite_id,
         };
         let parent = self.parent_of(caller);
-        let rewritten = self.shared().borrow_mut().rewrite(&run, parent.as_ref());
+        let rewritten = self.rt.borrow_mut().rewrite(&run, parent.as_ref());
         rewritten.map_err(|failure| match failure {
             RewriteFailure::Refused(broken) => RewriteError::InvariantBroken(broken),
             RewriteFailure::Faulted(fault) => RewriteError::Faulted(fault),
@@ -169,10 +169,10 @@ impl Host {
             key,
             id,
         } = *compacting;
-        let compacted =
-            self.shared()
-                .borrow_mut()
-                .compact(aggregate, name, key, id, parent.as_ref());
+        let compacted = self
+            .rt
+            .borrow_mut()
+            .compact(aggregate, name, key, id, parent.as_ref());
         compacted.map_err(|failure| match failure {
             RewriteFailure::Refused(lossy) => CompactError::Lossy(lossy),
             RewriteFailure::Faulted(fault) => CompactError::Faulted(fault),

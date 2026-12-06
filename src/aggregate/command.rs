@@ -80,9 +80,20 @@ impl<R> Receipt<R> {
 /// A command sent under an id of its caller's that an earlier, different
 /// command was sent under (upstream's `CommandIdReused`): the id names
 /// the command first sent with it, so this one is not applied.
-#[derive(Clone, Debug, PartialEq, Eq, crate::message::Message)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CommandIdReused {
     pub command_id: String,
+}
+
+/// Written out rather than derived: the derives are an optional feature.
+impl crate::message::Message for CommandIdReused {
+    fn tag(&self) -> &'static str {
+        "CommandIdReused"
+    }
+    fn seal(&mut self, _: &mut crate::vault::Seal) {}
+    fn unsealed(&self) -> Option<&str> {
+        None
+    }
 }
 
 impl std::fmt::Display for CommandIdReused {
@@ -105,6 +116,17 @@ pub enum Refused<R> {
     Rejected(R),
     CommandIdReused(CommandIdReused),
 }
+
+impl<R: std::fmt::Debug> std::fmt::Display for Refused<R> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Refused::Rejected(rejection) => write!(f, "rejected with {rejection:?}"),
+            Refused::CommandIdReused(reused) => reused.fmt(f),
+        }
+    }
+}
+
+impl<R: std::fmt::Debug> std::error::Error for Refused<R> {}
 
 /// One stream a command was decided on, and its version after it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -144,7 +166,7 @@ fn command_spec<A: Handles<C>, C: Command>() -> CommandSpec {
                 },
             )
         },
-        |state: &Val, command: &Val| {
+        |state: &Val, _: &[Val], command: &Val| {
             let state = typed::<A::State>(state, "a state")?;
             Ok(Val::new(A::reply(state, typed::<C>(command, "a command")?)))
         },
@@ -160,18 +182,16 @@ fn command_spec<A: Handles<C>, C: Command>() -> CommandSpec {
 pub(crate) fn receipt<C: Command>(
     decided: Decided,
 ) -> Result<Result<Receipt<C::Reply>, C::Rejection>, String> {
-    let taken = |fault: Fault| format!("a host callback failed: {fault}");
+    let taken = |fault: Fault| fault.halting().to_string();
     Ok(match decided {
-        Decided::Accepted {
-            reply,
-            commits,
-            events,
-        } => Ok(Receipt {
-            reply: typed::<C::Reply>(&reply, "a reply").map_err(taken)?.clone(),
-            commits,
-            events,
+        Ok(receipt) => Ok(Receipt {
+            reply: typed::<C::Reply>(&receipt.reply, "a reply")
+                .map_err(taken)?
+                .clone(),
+            commits: receipt.commits,
+            events: receipt.events,
         }),
-        Decided::Rejected(rejection) => Err(typed::<C::Rejection>(&rejection, "a rejection")
+        Err(rejection) => Err(typed::<C::Rejection>(&rejection, "a rejection")
             .map_err(taken)?
             .clone()),
     })

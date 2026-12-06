@@ -1,6 +1,6 @@
 //! The whole model at one moment, as a model's rule reads it.
 
-use crate::aggregate::lower::state_of;
+use crate::aggregate::state_of;
 use crate::aggregate::{Aggregate, Ref};
 use crate::dynamic::{Key, Name, Val};
 use crate::model::Related;
@@ -9,13 +9,19 @@ use crate::runtime::{Inner, RunKey};
 use crate::saga::{Saga, SagaStatus, saga_status};
 use crate::time::Timestamp;
 use crate::vault::Vault;
-use crate::view::lower::emission;
+use crate::view::emission;
 use crate::view::{Emission, View};
 use std::any::TypeId;
 
 /// The whole model at one moment, as a model's rule reads it.
 pub struct World<'a> {
     pub(crate) inner: &'a Inner,
+}
+
+impl std::fmt::Debug for World<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("World").finish_non_exhaustive()
+    }
 }
 
 impl<'a> World<'a> {

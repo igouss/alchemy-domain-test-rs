@@ -1,7 +1,7 @@
 //! Delivery to projections: each input in order per key, and what a
 //! rewrite changed handed to their `rewrite` handlers.
 
-use crate::dynamic::{EntryVal, InputVal, Name, ProjectionSourceSpec, RewrittenVal, Val};
+use crate::dynamic::{EntryVal, InputVal, Name, ProjectionSourceSpec, Rewriter, RewrittenVal, Val};
 use crate::message::Defect;
 use crate::model::ModelDef;
 use crate::projection::{StreamWrites, Write};
@@ -40,12 +40,12 @@ pub(crate) struct Revision {
     pub after: Option<Delivery>,
 }
 
-/// One route of a revision: whether the key was given the event on it
-/// before, and whether it is now.
-pub(crate) struct RouteChange {
-    pub route: Option<Name>,
-    pub had: bool,
-    pub has: bool,
+/// One route of a revision: the key was given the event on it before and
+/// is now, only before, or only now.
+pub(crate) enum RouteChange {
+    Kept(Option<Name>),
+    Removed(Option<Name>),
+    Added(Option<Name>),
 }
 
 impl Inner {
@@ -167,7 +167,7 @@ impl Inner {
         self.telemetry
             .observe(Histogram::Lag, millis_between(delivery.at, now), consumer);
         self.telemetry
-            .observe(Histogram::ProjectionBatchSize, 1.0, || {
+            .observe(Histogram::ProjectionBatchSize, 1, || {
                 vec![(DomainAttribute::Consumer, projection.to_string())]
             });
         let outcome = if handled.is_ok() { "ok" } else { "failed" };
@@ -198,14 +198,16 @@ impl Inner {
         let source_id = delivery.source.key();
         let position = self.next_position(p, key);
         for route in routes {
-            self.inputs.push(Logged {
-                projection: p,
-                source: s,
-                key: key.to_string(),
-                route: route.clone(),
-                position,
-                delivery: delivery.clone(),
-            });
+            if model.keeps_journal() {
+                self.inputs.push(Logged {
+                    projection: p,
+                    source: s,
+                    key: key.to_string(),
+                    route: route.clone(),
+                    position,
+                    delivery: delivery.clone(),
+                });
+            }
             let input = InputVal {
                 key,
                 route: route.as_deref(),
@@ -219,7 +221,7 @@ impl Inner {
             let outcome = match handler.project(s, &input, &mut writes) {
                 Ok(outcome) => outcome,
                 Err(fault) => {
-                    let defect = Defect::new(format!("a host callback failed: {fault}"));
+                    let defect = fault.defect();
                     self.fault(fault);
                     return Err(defect);
                 }
@@ -246,17 +248,20 @@ impl Inner {
         Ok(())
     }
 
-    /// Hand a projection's `rewrite` handler a row a rewrite added to a key's
-    /// input log, an input per route, and apply what it writes on the key. A
-    /// batch of its own, traced as one, linked to the span that committed the
-    /// event. (The run's handlers were refused if one a rewrite reaches does
-    /// not follow it.)
+    /// Hand a projection's `rewrite` handler, when it follows the source, a
+    /// row a rewrite added to a key's input log, an input per route, and
+    /// apply what it writes on the key. A batch of its own, traced as one,
+    /// linked to the span that committed the event.
     pub(in crate::runtime) fn follow(&mut self, p: usize, s: usize, revision: &Revision) {
+        let handler = self.handlers.projections[p].clone();
+        let Some(rewrite) = handler.rewriter(s) else {
+            return;
+        };
         let given = revision.after.as_ref().unwrap_or(&revision.before);
         let model = self.model.clone();
         let projection = &model.projections[p].name;
         let span = self.batch_started(projection, &revision.key, given);
-        let followed = self.follow_routes(p, s, revision, given);
+        let followed = self.follow_routes(p, &rewrite, revision, given);
         self.batch_ended(projection, span.as_ref(), given, followed);
     }
 
@@ -266,31 +271,35 @@ impl Inner {
     fn follow_routes(
         &mut self,
         p: usize,
-        s: usize,
+        rewrite: &Rewriter<'_>,
         revision: &Revision,
         given: &Delivery,
     ) -> Result<(), Defect> {
-        let handler = self.handlers.projections[p].clone();
+        let was = Some(&revision.before.event);
+        let now = revision.after.as_ref().map(|delivery| &delivery.event);
         for change in &revision.routes {
+            let (route, before, after) = match change {
+                RouteChange::Kept(route) => (route.as_deref(), was, now),
+                RouteChange::Removed(route) => (route.as_deref(), was, None),
+                RouteChange::Added(route) => (route.as_deref(), None, now),
+            };
             let input = RewrittenVal {
                 key: &revision.key,
-                route: change.route.as_deref(),
+                route,
                 source: &given.source,
                 envelope: given.envelope(),
-                before: change.had.then_some(&revision.before.event),
-                after: (revision.after.as_ref())
-                    .filter(|_| change.has)
-                    .map(|delivery| &delivery.event),
+                before,
+                after,
                 state: revision.after.as_ref().map(|delivery| &delivery.state),
                 position: revision.position,
             };
             let mut writes = StreamWrites::default();
-            match handler.rewrite(s, &input, &mut writes) {
+            match rewrite(&input, &mut writes) {
                 Ok(outcome) => {
-                    self.follow_written(p, revision, change, given, outcome, writes)?;
+                    self.follow_written(p, revision, route, given, outcome, writes)?;
                 }
                 Err(fault) => {
-                    let defect = Defect::new(format!("a host callback failed: {fault}"));
+                    let defect = fault.defect();
                     self.fault(fault);
                     return Err(defect);
                 }
@@ -305,7 +314,7 @@ impl Inner {
         &mut self,
         p: usize,
         revision: &Revision,
-        change: &RouteChange,
+        route: Option<&str>,
         given: &Delivery,
         outcome: Result<(), Defect>,
         writes: StreamWrites,
@@ -316,7 +325,7 @@ impl Inner {
             format!(
                 "projection {}{} ← rewritten {} ({}#{})",
                 projection.name,
-                keyed(&revision.key, change.route.as_deref(), given.source.key()),
+                keyed(&revision.key, route, given.source.key()),
                 given.event.tag(),
                 given.stream,
                 given.seq
@@ -382,7 +391,7 @@ impl Inner {
                     self.replace_entries(&stream, key, &given.id, events, given.at);
                 }
             }
-            self.access.write(Resource::Entries {
+            self.polling.access.write(Resource::Entries {
                 stream,
                 key: key.to_string(),
             });

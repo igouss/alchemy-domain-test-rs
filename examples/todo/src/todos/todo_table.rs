@@ -2,7 +2,7 @@ use super::{Counts, Todo, TodoStore};
 use std::collections::BTreeMap;
 
 /// The todos in a map by id, as a table holds rows: counted when asked.
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct TodoTable {
     rows: BTreeMap<String, Todo>,
 }

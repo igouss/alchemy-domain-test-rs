@@ -1,6 +1,6 @@
 //! The policies.
 
-use super::{Handlers, SourceDef, Sources, tags, unique};
+use super::{Handlers, SourceDef, Sources};
 use crate::js::{self, get};
 use alchemy_domain_test::dynamic::Name;
 use js_sys::Function;
@@ -33,15 +33,11 @@ pub(super) fn read_policies(def: &JsValue, sources: &Sources) -> Result<Vec<Poli
         policies.push(PolicyDef {
             name: policy.clone(),
             from,
-            on: tags(&get(&p, "on"), &what("on"))?,
+            on: js::optional_strings(&get(&p, "on"), &what("on"))?,
             reacts_to: js::optional_function(&get(&p, "reactsTo"), &what("reactsTo"))?,
             key_of: Handlers::read(&get(&p, "keyOf"), &what("keyOf"))?,
             react: js::function(&get(&p, "react"), &what("react"))?,
         });
     }
-    unique(
-        &policies.iter().map(|p| p.name.clone()).collect::<Vec<_>>(),
-        "policies",
-    )?;
     Ok(policies)
 }

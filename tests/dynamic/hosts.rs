@@ -1,10 +1,12 @@
 //! The dynamic counterpart of a host (`DynHost`): a model defined at run
 //! time run outside a story, as a binding drives it, by name with `Val`s.
 
-use alchemy_domain_test::dynamic::{DynEffects, Name, RewriteSpec, SagaHandler, SagaSpec, Val};
+use alchemy_domain_test::dynamic::{
+    DynEffects, Name, OperationAdapter, RewriteSpec, SagaHandler, SagaSpec, Val,
+};
 use alchemy_domain_test::host::{
     Caller, Due, DynHost, DynHostBuilder, Host, QueryError, SendOptions, UnscheduleError,
-    Unscheduled, block_on,
+    UnscheduleErrorKind, block_on,
 };
 use alchemy_domain_test::message::{Defect, Exit};
 use alchemy_domain_test::query::PageOptions;
@@ -21,9 +23,10 @@ fn host() -> Host {
         |_: &Val, event: &Val, _: &_| Ok(Ok((event.tag() != "Noted").then(|| event.clone()))),
     ));
     Host::builder(model.build().expect("the model is well defined"))
-        .adapt_operation(&score(), |_| async {
-            Ok(Exit::Success(msg("Scored", "", 7)))
-        })
+        .adapt_operation(
+            &score(),
+            OperationAdapter::new(|_| async { Ok(Exit::Success(msg("Scored", "", 7))) }),
+        )
         .build()
         .unwrap()
 }
@@ -115,11 +118,11 @@ fn a_command_scheduled_by_value_fires_when_due_unless_cancelled() {
     assert_eq!(n(&host.state_on(&counter()).unwrap()), 9);
     assert_eq!(
         host.unschedule_on(&counter(), "fires", &Caller::new()),
-        Err(UnscheduleError::AlreadyExecuted(Unscheduled {
-            aggregate: "Counter".into(),
-            id: "c-1".into(),
+        Err(UnscheduleError {
+            kind: UnscheduleErrorKind::AlreadyExecuted,
+            stream: counter(),
             command_id: "fires".into(),
-        }))
+        })
     );
 }
 
@@ -130,10 +133,7 @@ fn a_saga_by_name_waits_for_its_signal_and_its_result_is_read() {
     host.start_on(&waiter, "w-1", msg("Input", "", 0), &Caller::new())
         .unwrap();
     settle(&host);
-    assert!(matches!(
-        host.status_on(&waiter, "w-1").unwrap(),
-        SagaStatus::Running
-    ));
+    assert_eq!(host.status_on(&waiter, "w-1").unwrap(), SagaStatus::Running);
     host.signal_on(&waiter, "w-1", &Name::from("Go"), msg("Go", "", 5))
         .unwrap();
     settle(&host);
@@ -152,10 +152,10 @@ fn a_name_the_model_does_not_have_is_a_defect() {
         &PageOptions::default(),
         &Caller::new(),
     );
-    let Err(QueryError::Defect(defect)) = query else {
-        panic!("expected a defect, got {query:?}");
+    let Err(QueryError::NotInModel(why)) = query else {
+        panic!("expected the query not in the model, got {query:?}");
     };
-    assert_eq!(defect.to_string(), "the model Counter has no query Nowhere");
+    assert_eq!(why.to_string(), "the model Counter has no query Nowhere");
     let saga = host.status_on(&Name::from("Nowhere"), "w-1").unwrap_err();
     assert_eq!(saga.to_string(), "the model Counter has no saga Nowhere");
 }
@@ -173,7 +173,7 @@ fn failing() -> SagaHandler {
 }
 
 #[test]
-fn a_died_run_keeps_the_value_it_died_with() {
+fn a_died_run_keeps_the_val_it_died_with() {
     let host = Host::builder(
         model()
             .saga(SagaSpec::new("Failing", |_| Ok(failing())))

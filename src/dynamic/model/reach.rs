@@ -47,7 +47,7 @@ impl ModelDef {
     /// it reaches it through: `(projection, source)`, in the model's order.
     pub(crate) fn reach(&self, rewrite: usize) -> Vec<(usize, usize)> {
         let spec = &self.rewrites[rewrite];
-        let aggregate = Origin::Aggregate(spec.aggregate.clone());
+        let aggregate = Origin::Aggregate(spec.listing.aggregate.clone());
         // A rewrite that may delete the instance changes every event of it;
         // one with no `event` changes none.
         let changed = if spec.deletes.is_some() {

@@ -67,10 +67,16 @@ fn a_host_callback_that_faults_halts_the_run() {
     let halted = DynScenario::new()
         .when(msg("Boom", "c-1", 1))
         .outcome(&story());
-    match halted {
-        Err(Halt::Faulted(fault)) => assert_eq!(fault.message(), "decide threw"),
-        other => panic!("expected the run to halt with a fault, got {other:?}"),
-    }
+    let Err(Halt::Faulted(fault)) = halted else {
+        panic!("expected the run to halt with a fault, got {halted:?}");
+    };
+    assert_eq!(fault.message(), "decide threw");
+    assert_eq!(
+        fault
+            .payload()
+            .and_then(|payload| payload.downcast_ref::<&str>()),
+        Some(&"the host's error")
+    );
 }
 
 #[test]
@@ -112,7 +118,7 @@ fn a_call_to_an_operation_the_model_does_not_declare_dies() {
 }
 
 #[test]
-fn the_clock_moves_only_to_a_time() {
+fn a_clock_step_at_what_is_not_a_time_fails() {
     let failed = failure(DynScenario::new().clock(ClockAt::parse("next tuesday")));
     assert_eq!(failed.reason(), "Clock: next tuesday is not a time");
 }

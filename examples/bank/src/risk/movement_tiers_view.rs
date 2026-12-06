@@ -3,6 +3,7 @@ use alchemy_domain_test::prelude::*;
 
 /// How many accounts made their first, second, ... large movement: a view
 /// over `LargeMovements` keyed by that view's state, not by the account.
+#[derive(Debug)]
 pub struct MovementTiers;
 
 impl View for MovementTiers {

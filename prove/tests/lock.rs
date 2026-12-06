@@ -2,11 +2,6 @@
 //! or more, passes; one that allows a state the locked rule refused fails,
 //! unless it is relocked on purpose.
 
-#![expect(
-    clippy::nonminimal_bool,
-    reason = "`rewritten` says the same as `locked` on purpose, the long way round"
-)]
-
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::verify::{LockMode, NotVerified, Report};
 use std::path::PathBuf;
@@ -91,9 +86,12 @@ gauge!(
 gauge!(
     rewritten,
     "NonNegative",
-    |s| !(s.level < 0),
+    |s| s.level > -1,
     "NeverDown",
-    |b, a| !(a.level < b.level)
+    |b, a| {
+        let fell = a.level < b.level;
+        !fell
+    }
 );
 gauge!(
     stronger,
@@ -123,44 +121,121 @@ fn lock_file(name: &str) -> PathBuf {
     file
 }
 
+fn read(file: &PathBuf) -> String {
+    std::fs::read_to_string(file).unwrap()
+}
+
 fn passes(result: Result<Report, NotVerified>) -> Report {
     result.unwrap_or_else(|not| panic!("{not}"))
+}
+
+/// The text with each level the solver picks for a counterexample read as
+/// `_`, and those levels, in order.
+fn picked(text: &str) -> (String, Vec<i64>) {
+    let mut parts = text.split("level: ");
+    let mut shown = parts.next().unwrap_or_default().to_string();
+    let mut levels = Vec::new();
+    for part in parts {
+        let end = part.find(' ').unwrap_or(part.len());
+        levels.push(part[..end].parse().expect("a level"));
+        shown.push_str("level: _");
+        shown.push_str(&part[end..]);
+    }
+    (shown, levels)
+}
+
+const HEADER: &str =
+    "# The rules Verify holds these models to. A rule taken out or made to say less fails it.
+# Change one on purpose: run the test once with UPDATE_VERIFY_LOCK=1, and commit this file.
+# An aggregate's rule is kept as what it means: solver formulas, one per shape of the state.
+version 1
+
+model Gauges
+";
+
+/// The hint a lock check that fails gives.
+const RELOCK: &str = "to change a rule on purpose, run the test once with UPDATE_VERIFY_LOCK=1: it locks each rule as it is written, and says which";
+
+/// The gauge's report, its rules proved.
+const PROVED: &str = "  ✓ Gauge.NonNegative (invariant): proved, looked at 9 times
+  ✓ Gauge.NeverDown (transition): proved, looked at 9 times
+  4 sequences run";
+
+/// `locked`'s rules, as its lock file keeps them.
+fn locked_rules() -> String {
+    format!(
+        "{HEADER}rule Gauge.NeverDown transition
+  shape -
+  var int after.level
+  var int before.level
+  holds (and (bvsle before.level after.level))
+end
+rule Gauge.NonNegative invariant
+  shape -
+  var int state.level
+  holds (and (bvsle #x0000000000000000 state.level))
+end
+"
+    )
 }
 
 #[test]
 fn a_new_lock_keeps_each_rule_as_what_it_means() {
     let file = lock_file("new");
     passes(locked::verify(&file, LockMode::Check).run());
-    let text = std::fs::read_to_string(&file).unwrap();
-    assert!(text.contains("model Gauges"), "{text}");
-    assert!(text.contains("rule Gauge.NonNegative invariant"), "{text}");
-    assert!(text.contains("rule Gauge.NeverDown transition"), "{text}");
-    assert!(text.contains("var int state.level"), "{text}");
-    assert!(text.contains("var int before.level"), "{text}");
-    // Unchanged: it passes, and the file stays as it is.
+    assert_eq!(read(&file), locked_rules());
     passes(locked::verify(&file, LockMode::Check).run());
-    assert_eq!(std::fs::read_to_string(&file).unwrap(), text);
+    assert_eq!(read(&file), locked_rules());
 }
 
 #[test]
 fn a_rewrite_that_means_the_same_or_more_passes() {
     let file = lock_file("same");
     passes(locked::verify(&file, LockMode::Check).run());
-    let before = std::fs::read_to_string(&file).unwrap();
+    // Another formula, the same meaning: it passes, and is kept as it reads now.
     passes(rewritten::verify(&file, LockMode::Check).run());
-    passes(stronger::verify(&file, LockMode::Check).run());
+    assert_eq!(
+        read(&file),
+        locked_rules()
+            .replace(
+                "(bvsle before.level after.level)",
+                "(not (bvslt after.level before.level))"
+            )
+            .replace(
+                "(bvsle #x0000000000000000 state.level)",
+                "(bvslt #xffffffffffffffff state.level)"
+            )
+    );
     // A rule that says more is kept as it is now.
-    let after = std::fs::read_to_string(&file).unwrap();
-    assert_ne!(before, after);
+    passes(stronger::verify(&file, LockMode::Check).run());
+    assert_eq!(
+        read(&file),
+        locked_rules().replace("#x0000000000000000", "#x000000000000000a")
+    );
     let not = locked::verify(&file, LockMode::Check)
         .run()
         .expect_err("back to >= 0 from >= 10 says less");
-    assert!(
-        not.message.contains(
-            "Gauge.NonNegative says less than the rule locked in same.lock: GaugeState { level:"
-        ),
-        "{not}"
+    let (shown, levels) = picked(&not.message);
+    assert_eq!(
+        shown,
+        [
+            "Gauge.NonNegative says less than the rule locked in same.lock: GaugeState { level: _ } passes it now, and the locked rule refuses it",
+            RELOCK,
+            "",
+            PROVED,
+        ]
+        .join("\n")
     );
+    assert!(
+        matches!(levels[..], [level] if (0..10).contains(&level)),
+        "{levels:?}"
+    );
+}
+
+/// What `weaker` lets through and `locked` refuses, as `picked` reads it:
+/// a step down by one, and a level from -5 to -1.
+fn let_through(levels: &[i64]) -> bool {
+    matches!(levels, [before, after, level] if *after == before - 1 && (-5..0).contains(level))
 }
 
 #[test]
@@ -170,33 +245,24 @@ fn a_weaker_rule_fails_with_a_state_it_lets_through() {
     let not = weaker::verify(&file, LockMode::Check)
         .run()
         .expect_err("a weaker rule fails");
-    let message = &not.message;
-    assert!(
-        message.contains(
-            "Gauge.NonNegative says less than the rule locked in weaker.lock: GaugeState { level: -"
-        ),
-        "{message}"
+    let (shown, levels) = picked(&not.message);
+    assert_eq!(
+        shown,
+        [
+            "Gauge.NeverDown says less than the rule locked in weaker.lock: GaugeState { level: _ } → GaugeState { level: _ } passes it now, and the locked rule refuses it",
+            "Gauge.NonNegative says less than the rule locked in weaker.lock: GaugeState { level: _ } passes it now, and the locked rule refuses it",
+            RELOCK,
+            "",
+            PROVED,
+        ]
+        .join("\n")
     );
-    assert!(
-        message.contains("passes it now, and the locked rule refuses it"),
-        "{message}"
-    );
-    assert!(
-        message.contains(
-            "Gauge.NeverDown says less than the rule locked in weaker.lock: GaugeState { level:"
-        ),
-        "{message}"
-    );
-    assert!(message.contains(" → GaugeState { level:"), "{message}");
-    assert!(
-        message.contains("run the test once with UPDATE_VERIFY_LOCK=1"),
-        "{message}"
-    );
-    // The file still holds the rule as it was locked.
-    let not = weaker::verify(&file, LockMode::Check)
+    assert!(let_through(&levels), "{levels:?}");
+    assert_eq!(read(&file), locked_rules());
+    let again = weaker::verify(&file, LockMode::Check)
         .run()
         .expect_err("still weaker");
-    assert!(not.message.contains("says less"), "{not}");
+    assert_eq!(picked(&again.message).0, shown);
 }
 
 #[test]
@@ -204,19 +270,20 @@ fn update_relocks_on_purpose() {
     let file = lock_file("update");
     passes(locked::verify(&file, LockMode::Check).run());
     let report = passes(weaker::verify(&file, LockMode::Update).run());
-    assert!(
-        report
-            .relocked
-            .iter()
-            .any(|line| line.starts_with("Gauge.NonNegative says less")),
-        "{report}"
+    let (shown, levels) = picked(&report.to_string());
+    assert_eq!(
+        shown,
+        [
+            "  ✓ Gauge.NonNegative (invariant): proved, looked at 9 times",
+            "  ✓ Gauge.NeverDown (transition): proved, looked at 9 times",
+            "  Relocked with UPDATE_VERIFY_LOCK=1",
+            "    ! Gauge.NeverDown says less than the rule locked in update.lock: GaugeState { level: _ } → GaugeState { level: _ } passes it now, and the locked rule refuses it",
+            "    ! Gauge.NonNegative says less than the rule locked in update.lock: GaugeState { level: _ } passes it now, and the locked rule refuses it",
+            "  4 sequences run",
+        ]
+        .join("\n")
     );
-    assert!(
-        report
-            .to_string()
-            .contains("Relocked with UPDATE_VERIFY_LOCK=1"),
-        "{report}"
-    );
+    assert!(let_through(&levels), "{levels:?}");
     passes(weaker::verify(&file, LockMode::Check).run());
 }
 
@@ -231,7 +298,7 @@ fn a_rule_taken_out_fails() {
         not.message,
         [
             "Gauge.NonNegative is locked in renamed.lock, and is no longer a rule of Gauges",
-            "to change a rule on purpose, run the test once with UPDATE_VERIFY_LOCK=1: it locks each rule as it is written, and says which",
+            RELOCK,
             "",
             "  ✓ Gauge.AtLeastZero (invariant): proved, looked at 9 times",
             "  ✓ Gauge.NeverDown (transition): proved, looked at 9 times",
@@ -253,9 +320,7 @@ fn under_ci_nothing_is_written_and_a_rule_not_locked_fails() {
             "Gauge.NeverDown is not in ci.lock: run the test outside CI, and commit the file it writes",
             "Gauge.NonNegative is not in ci.lock: run the test outside CI, and commit the file it writes",
             "",
-            "  ✓ Gauge.NonNegative (invariant): proved, looked at 9 times",
-            "  ✓ Gauge.NeverDown (transition): proved, looked at 9 times",
-            "  4 sequences run",
+            PROVED,
         ]
         .join("\n")
     );
@@ -272,7 +337,7 @@ fn a_file_that_is_not_a_lock_file_fails() {
     assert_eq!(
         not.message,
         format!(
-            "{} is not a lock file: line 1: \"this is not a lock file\" is not a line of a lock file\n\n  ✓ Gauge.NonNegative (invariant): proved, looked at 9 times\n  ✓ Gauge.NeverDown (transition): proved, looked at 9 times\n  4 sequences run",
+            "{} is not a lock file: line 1: \"this is not a lock file\" is not a line of a lock file\n\n{PROVED}",
             file.display()
         )
     );
@@ -282,32 +347,24 @@ fn a_file_that_is_not_a_lock_file_fails() {
 #[test]
 fn a_rule_no_prover_reads_is_kept_by_name() {
     let file = lock_file("names");
-    let model = || {
-        Model::builder("Gauges")
-            .aggregate::<locked::Gauge>()
-            .build()
-            .unwrap()
-    };
     let verify = |file: &PathBuf| {
-        Verify::new(&Story::new(model()))
+        let model = Model::builder("Gauges").aggregate::<locked::Gauge>();
+        Verify::new(&Story::new(model.build().unwrap()))
             .commands([act(locked::Set { to: 50.into() })])
             .walks(2, 3)
             .lock(file)
             .lock_mode(LockMode::Check)
     };
     passes(verify(&file).run());
-    let text = std::fs::read_to_string(&file).unwrap();
-    assert!(
-        text.contains("rule Gauge.NonNegative invariant\nend"),
-        "{text}"
+    assert_eq!(
+        read(&file),
+        format!(
+            "{HEADER}rule Gauge.NeverDown transition\nend\nrule Gauge.NonNegative invariant\nend\n"
+        )
     );
     // With a prover, the rule gains its meaning.
     passes(locked::verify(&file, LockMode::Check).run());
-    assert!(
-        std::fs::read_to_string(&file)
-            .unwrap()
-            .contains("var int state.level")
-    );
+    assert_eq!(read(&file), locked_rules());
     // Without one again, it cannot be compared, and says so.
     let not = verify(&file).run().expect_err("no prover reads it");
     assert_eq!(
@@ -315,7 +372,7 @@ fn a_rule_no_prover_reads_is_kept_by_name() {
         [
             "Gauge.NeverDown is locked in names.lock with what it means, and no prover reads it now: give Verify the aggregate's prover to compare it",
             "Gauge.NonNegative is locked in names.lock with what it means, and no prover reads it now: give Verify the aggregate's prover to compare it",
-            "to change a rule on purpose, run the test once with UPDATE_VERIFY_LOCK=1: it locks each rule as it is written, and says which",
+            RELOCK,
             "",
             "  ✓ Gauge.NonNegative (invariant): checked, looked at 9 times",
             "  ✓ Gauge.NeverDown (transition): checked, looked at 9 times",

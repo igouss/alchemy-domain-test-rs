@@ -2,9 +2,8 @@
 
 use super::fx::Scheduling;
 use crate::def::ModelDef;
-use crate::js;
 use crate::shapes::{self, Provided};
-use alchemy_domain_test::dynamic::{DynEffects, ServiceKey, StreamRef, Val};
+use alchemy_domain_test::dynamic::{DynEffects, ServiceKey, Val};
 use alchemy_domain_test::effects::Effects;
 use std::rc::Rc;
 use wasm_bindgen::prelude::*;
@@ -33,20 +32,14 @@ pub(super) async fn schedule(
             let command = def.command(&command)?;
             let cx = providing(def, cx, services);
             // A decision's command cannot be scheduled: the runtime dies.
-            let receipt = cx.schedule_val(Val::new(command), due).await;
-            js::object(&[
-                ("commandId", receipt.command_id.into()),
-                ("at", js::int(receipt.at.millis())),
-            ])
+            shapes::schedule_receipt(cx.schedule_val(Val::new(command), due).await)?
         }
         Scheduling::Unschedule {
             aggregate,
             id,
             command_id,
         } => {
-            let at = def.aggregate(&aggregate)?;
-            let name = &def.aggregates[at].name;
-            let stream = StreamRef::aggregate(name.clone(), id.clone());
+            let stream = def.instance(&aggregate, id)?;
             shapes::unscheduled(cx.unschedule_on(&stream, &command_id))
         }
     })

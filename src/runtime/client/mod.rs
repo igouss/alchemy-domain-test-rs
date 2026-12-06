@@ -7,7 +7,6 @@ mod queries;
 mod sagas;
 mod schedules;
 
-pub(crate) use queries::{Asking, ask, query_at};
+pub(crate) use queries::{Asking, ask};
 pub(crate) use sagas::{Starting, start};
-pub use schedules::{Due, ScheduleReceipt, UnscheduleError, Unscheduled};
 pub(crate) use schedules::{Scheduling, Unschedulable, schedule, unschedule};

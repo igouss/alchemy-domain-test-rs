@@ -7,6 +7,7 @@ pub enum CardEvent {
 
 /// Every version of an account's card, in order: its latest entry is the card
 /// now. Written by the `AccountCards` projection.
+#[derive(Debug)]
 pub struct AccountCard;
 
 impl Stream for AccountCard {

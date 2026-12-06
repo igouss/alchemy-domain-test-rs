@@ -1,16 +1,25 @@
 [package]
 name = "alchemy-domain-test"
-version = "0.1.0"
-edition = "2024"
 description = "Given/when/then stories and rule verification for event-sourced domain models (a Rust port of the testing framework of @alchemy.run/domain), and executable specifications of any system, event-sourced or not, behind a driver."
-license = "Apache-2.0"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+readme = "README.md"
+documentation = "https://docs.rs/alchemy-domain-test"
+keywords = ["ddd", "event-sourcing", "cqrs", "bdd", "testing"]
+categories = ["development-tools::testing"]
+include = ["/src/**", "/Cargo.toml", "/README.md", "/LICENSE", "/CHANGELOG.md"]
+
+[package.metadata.docs.rs]
+all-features = true
 
 [dependencies]
 # `#[derive(Message)]` and `#[derive(Symbolic)]`: a proc-macro crate with no dependencies of its own.
-alchemy-domain-derive = { path = "derive", optional = true }
+alchemy-domain-derive = { version = "0.1.0", path = "derive", optional = true }
 
 [dev-dependencies]
-alchemy-domain-derive = { path = "derive" }
+alchemy-domain-derive = { version = "0.1.0", path = "derive" }
 # The example domain the integration tests in tests/ run. Each depends on this crate: a dev-dependency cycle, which
 # integration tests link against the one library; no unit test in src/ uses them.
 bank-domain = { path = "examples/bank" }
@@ -22,11 +31,21 @@ todo-service = { path = "examples/todo" }
 default = ["derive"]
 derive = ["dep:alchemy-domain-derive"]
 
+[lints]
+workspace = true
+
 [workspace]
 members = ["wasm", "prove", "derive", "examples/bank", "examples/people", "examples/todo"]
 
-[lints.rust]
-unsafe_code = "forbid"
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.90"
+license = "Apache-2.0"
 
-[lints.clippy]
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_debug_implementations = "warn"
+
+[workspace.lints.clippy]
 pedantic = { level = "warn", priority = -1 }

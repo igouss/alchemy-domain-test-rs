@@ -1,9 +1,11 @@
 [package]
 name = "alchemy-domain-prove"
-version = "0.1.0"
-edition = "2024"
 description = "Proves aggregate rules by running the real decide/evolve/invariant code symbolically, with z3: a prover for alchemy-domain-test's Verify."
-license = "Apache-2.0"
+version.workspace = true
+edition.workspace = true
+# Its tests' `Duration::from_hours` consts; the library itself needs only the workspace's.
+rust-version = "1.91"
+license.workspace = true
 publish = false
 
 [dependencies]
@@ -15,8 +17,5 @@ z3 = { version = "=0.25.0", features = ["gh-release"] }
 # The example domain: the bank's Account is proved as its stories run it.
 bank-domain = { path = "../examples/bank" }
 
-[lints.rust]
-unsafe_code = "forbid"
-
-[lints.clippy]
-pedantic = { level = "warn", priority = -1 }
+[lints]
+workspace = true

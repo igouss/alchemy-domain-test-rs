@@ -1,7 +1,6 @@
-use super::{Counts, Todo, TodoStore};
-use std::collections::BTreeMap;
+use super::{Counts, Todo, TodoStore, TodoTable};
 
-/// The todos in a map by id, with their counts kept in columns of their
+/// The todos in a [`TodoTable`], with their counts kept in columns of their
 /// own, as a table that a dashboard reads often would keep them: each
 /// write moves the counts, so reading them counts nothing.
 ///
@@ -9,30 +8,30 @@ use std::collections::BTreeMap;
 /// so writing a todo that is already done (completing it again) moves one
 /// more from open to done: the counts drift from the rows, and `open`
 /// goes below zero.
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct CountedTodoTable {
-    rows: BTreeMap<String, Todo>,
+    rows: TodoTable,
     open: i64,
     done: i64,
 }
 
 impl TodoStore for CountedTodoTable {
     fn get(&self, id: &str) -> Option<Todo> {
-        self.rows.get(id).cloned()
+        self.rows.get(id)
     }
 
     fn put(&mut self, todo: Todo) {
         if todo.done {
             self.open -= 1;
             self.done += 1;
-        } else if !self.rows.contains_key(&todo.id) {
+        } else if self.rows.get(&todo.id).is_none() {
             self.open += 1;
         }
-        self.rows.insert(todo.id.clone(), todo);
+        self.rows.put(todo);
     }
 
     fn delete(&mut self, id: &str) -> Option<Todo> {
-        let removed = self.rows.remove(id)?;
+        let removed = self.rows.delete(id)?;
         if removed.done {
             self.done -= 1;
         } else {
@@ -42,10 +41,7 @@ impl TodoStore for CountedTodoTable {
     }
 
     fn after(&self, after: Option<&str>, take: usize) -> (Vec<Todo>, bool) {
-        let mut rows =
-            (self.rows.values()).filter(|todo| after.is_none_or(|after| todo.id.as_str() > after));
-        let page: Vec<Todo> = rows.by_ref().take(take).cloned().collect();
-        (page, rows.next().is_some())
+        self.rows.after(after, take)
     }
 
     fn counts(&self) -> Counts {

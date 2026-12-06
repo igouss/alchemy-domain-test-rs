@@ -3,6 +3,7 @@ use alchemy_domain_test::prelude::*;
 
 /// How to reach a customer. Everything it records is sealed under the
 /// customer's key, so shredding that key is all it takes to forget it.
+#[derive(Debug)]
 pub struct ContactDetails;
 
 #[derive(Clone, Debug, Default, PartialEq, Message)]

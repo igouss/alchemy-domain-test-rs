@@ -30,6 +30,7 @@ pub enum TrialState {
     Expired,
 }
 
+#[derive(Debug)]
 pub struct Trial;
 
 impl Aggregate for Trial {
@@ -154,7 +155,7 @@ fn started(event: &TrialEvent) -> bool {
 }
 
 /// Whenever a trial starts, it expires in 14 days unless it converts.
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct Expiry;
 
 impl Policy for Expiry {
@@ -228,7 +229,7 @@ fn trials() -> Model {
 
 // A saga that dies.
 
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct Onboard;
 
 impl Saga for Onboard {

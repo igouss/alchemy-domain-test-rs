@@ -84,19 +84,13 @@ impl Int {
 fn arith(a: Int, b: Int, op: Arith) -> Int {
     if let (Repr::Concrete(x), Repr::Concrete(y)) = (a.0, b.0) {
         let (value, message) = match op {
-            Arith::Add => (x.checked_add(y), "attempt to add with overflow"),
-            Arith::Sub => (x.checked_sub(y), "attempt to subtract with overflow"),
-            Arith::Mul => (x.checked_mul(y), "attempt to multiply with overflow"),
-            Arith::Div if y == 0 => (None, "attempt to divide by zero"),
-            Arith::Div => (x.checked_div(y), "attempt to divide with overflow"),
-            Arith::Rem if y == 0 => (
-                None,
-                "attempt to calculate the remainder with a divisor of zero",
-            ),
-            Arith::Rem => (
-                x.checked_rem(y),
-                "attempt to calculate the remainder with overflow",
-            ),
+            Arith::Add => (x.checked_add(y), "Int addition overflowed"),
+            Arith::Sub => (x.checked_sub(y), "Int subtraction overflowed"),
+            Arith::Mul => (x.checked_mul(y), "Int multiplication overflowed"),
+            Arith::Div if y == 0 => (None, "Int division by zero"),
+            Arith::Div => (x.checked_div(y), "Int division overflowed"),
+            Arith::Rem if y == 0 => (None, "Int remainder by zero"),
+            Arith::Rem => (x.checked_rem(y), "Int remainder overflowed"),
         };
         return match value {
             Some(value) => Int::new(value),
@@ -191,61 +185,68 @@ impl PartialEq<Int> for i64 {
     }
 }
 
+/// The `lt`, `le`, `gt` and `ge` of a `PartialOrd<$rhs>`: each a comparison
+/// the backend records where it is made.
+macro_rules! comparisons {
+    ($rhs:ty) => {
+        #[track_caller]
+        fn lt(&self, other: &$rhs) -> bool {
+            compare(
+                Int::from(*self),
+                Int::from(*other),
+                Compare::Lt,
+                Location::caller(),
+            )
+        }
+        #[track_caller]
+        fn le(&self, other: &$rhs) -> bool {
+            compare(
+                Int::from(*self),
+                Int::from(*other),
+                Compare::Le,
+                Location::caller(),
+            )
+        }
+        #[track_caller]
+        fn gt(&self, other: &$rhs) -> bool {
+            compare(
+                Int::from(*other),
+                Int::from(*self),
+                Compare::Lt,
+                Location::caller(),
+            )
+        }
+        #[track_caller]
+        fn ge(&self, other: &$rhs) -> bool {
+            compare(
+                Int::from(*other),
+                Int::from(*self),
+                Compare::Le,
+                Location::caller(),
+            )
+        }
+    };
+}
+
+impl PartialOrd for Int {
+    #[track_caller]
+    fn partial_cmp(&self, other: &Int) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+    comparisons!(Int);
+}
+
 macro_rules! ordering {
-    ($(#[$attr:meta])* $lhs:ty, $rhs:ty) => {
-        $(#[$attr])*
+    ($lhs:ty, $rhs:ty) => {
         impl PartialOrd<$rhs> for $lhs {
             #[track_caller]
             fn partial_cmp(&self, other: &$rhs) -> Option<Ordering> {
                 Some(Int::from(*self).cmp(&Int::from(*other)))
             }
-            #[track_caller]
-            fn lt(&self, other: &$rhs) -> bool {
-                compare(
-                    Int::from(*self),
-                    Int::from(*other),
-                    Compare::Lt,
-                    Location::caller(),
-                )
-            }
-            #[track_caller]
-            fn le(&self, other: &$rhs) -> bool {
-                compare(
-                    Int::from(*self),
-                    Int::from(*other),
-                    Compare::Le,
-                    Location::caller(),
-                )
-            }
-            #[track_caller]
-            fn gt(&self, other: &$rhs) -> bool {
-                compare(
-                    Int::from(*other),
-                    Int::from(*self),
-                    Compare::Lt,
-                    Location::caller(),
-                )
-            }
-            #[track_caller]
-            fn ge(&self, other: &$rhs) -> bool {
-                compare(
-                    Int::from(*other),
-                    Int::from(*self),
-                    Compare::Le,
-                    Location::caller(),
-                )
-            }
+            comparisons!($rhs);
         }
     };
 }
-ordering!(
-    #[expect(
-        clippy::non_canonical_partial_ord_impl,
-        reason = "the same body as Int's comparisons with i64, which this macro writes for all three"
-    )]
-    Int,
-    Int
-);
 ordering!(Int, i64);
 ordering!(i64, Int);
 
@@ -313,7 +314,7 @@ impl Neg for Int {
         match self.0 {
             Repr::Concrete(value) => match value.checked_neg() {
                 Some(value) => Int::new(value),
-                None => panic!("attempt to negate with overflow"),
+                None => panic!("Int negation overflowed"),
             },
             Repr::Symbolic(_) => backend::needed().neg(self, Location::caller()),
         }
@@ -364,7 +365,7 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "attempt to add with overflow")]
+    #[should_panic(expected = "Int addition overflowed")]
     fn overflow_panics_in_release_too() {
         let _ = Int::MAX + 1;
     }

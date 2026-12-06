@@ -7,6 +7,7 @@ pub struct Summary {
     pub movements: u32,
 }
 
+#[derive(Debug)]
 pub struct AccountSummary;
 
 impl View for AccountSummary {

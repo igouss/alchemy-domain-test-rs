@@ -146,7 +146,6 @@ fn what_cannot_be_followed_is_reported() {
             ..Limits::default()
         })
         .run();
-    eprintln!("{report}");
     // Every command the nested list holds is proved, in the order listed.
     let commands: Vec<&str> = report.commands.iter().map(|c| c.command).collect();
     assert_eq!(commands, ["Bucket", "Peek", "Label", "Drain", "Flaky"]);
@@ -183,8 +182,11 @@ fn what_cannot_be_followed_is_reported() {
         reason,
         "a path takes more than 40 decisions (a loop over a symbolic bound?)"
     );
-    assert!(matches!(
-        report.verdict("NonNegative", "Flaky").unwrap(),
-        Verdict::Misread(_)
-    ));
+    let Verdict::Misread(reason) = report.verdict("NonNegative", "Flaky").unwrap() else {
+        panic!("{report}")
+    };
+    assert_eq!(
+        reason,
+        "decision 5 was Branch at prove/tests/rules/not_followed.rs:127 the first time, and Branch at prove/tests/rules/not_followed.rs:132 when run again"
+    );
 }

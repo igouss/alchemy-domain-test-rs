@@ -6,10 +6,9 @@ use crate::model::Services;
 use crate::spec::dyn_spec::DynSpec;
 use crate::spec::step::SpecStep;
 
+use super::super::NotVerified;
 use super::super::search::Random;
-use super::report::{
-    Answered, Concluded, DriverNotVerified, DriverReport, Found, Property, conclude,
-};
+use super::report::{Answered, Concluded, DriverReport, Found, Property, conclude};
 use super::{Probed, Settings};
 
 /// A verification as it runs: the system, its reference if it has one,
@@ -95,7 +94,7 @@ impl<'s, D: Driver, R: Driver> Search<'s, D, R> {
     }
 
     /// Search, and conclude: the report, or how the system is not verified.
-    pub(super) async fn run(&self) -> Result<DriverReport, DriverNotVerified> {
+    pub(super) async fn run(&self) -> Result<DriverReport, NotVerified<DriverReport>> {
         let mut tally = Tally {
             looked: vec![0; self.properties.len()],
             kept: self.properties.iter().map(|_| None).collect(),
@@ -117,8 +116,8 @@ impl<'s, D: Driver, R: Driver> Search<'s, D, R> {
             properties: &self.properties,
             tally,
             undone,
-            walk_length: self.settings.walk_length,
-            seed: self.settings.seed,
+            walk_length: self.settings.bounds.walk_length,
+            seed: self.settings.bounds.seed,
         })
     }
 
@@ -127,13 +126,13 @@ impl<'s, D: Driver, R: Driver> Search<'s, D, R> {
     async fn search(&self, tally: &mut Tally) -> Result<(), String> {
         let settings = self.settings;
         let among = settings.actions.len();
-        for length in 1..=settings.depth {
+        for length in 1..=settings.bounds.depth {
             let mut picks = vec![0; length];
             loop {
-                if tally.sequences >= settings.budget {
+                if tally.sequences >= settings.bounds.budget {
                     return Err(format!(
                         "the budget of {} sequences ran out before every sequence of {} commands was run",
-                        settings.budget, settings.depth
+                        settings.bounds.budget, settings.bounds.depth
                     ));
                 }
                 tally.sequences += 1;
@@ -146,9 +145,9 @@ impl<'s, D: Driver, R: Driver> Search<'s, D, R> {
             }
             tally.searched = length;
         }
-        for walk in 0..settings.walks {
-            let random = Random::new(settings.seed.wrapping_add(walk as u64));
-            let picks: Vec<usize> = (0..settings.walk_length)
+        for walk in 0..settings.bounds.walks {
+            let random = Random::new(settings.bounds.seed.wrapping_add(walk as u64));
+            let picks: Vec<usize> = (0..settings.bounds.walk_length)
                 .map(|_| random.below(among))
                 .collect();
             tally.sequences += 1;

@@ -5,7 +5,8 @@ use crate::explore::{self, Finished};
 use alchemy_domain_test::aggregate::{Aggregate, Command, Handles};
 use alchemy_domain_test::model::Services;
 use alchemy_domain_test::symbolic::Symbolic;
-use alchemy_domain_test::verify::prover::{ContextValue, Counterexample, Death};
+use alchemy_domain_test::time::Timestamp;
+use alchemy_domain_test::verify::prover::{ContextValue, Counterexample, Death, clock_step};
 use alchemy_domain_test::verify::{Action, act};
 use std::fmt::{self, Write as _};
 
@@ -49,7 +50,7 @@ impl Confirmed {
 /// history runs at that time too: a story's clock only moves forward. `then`
 /// is the events it records, or `None` where it dies.
 fn steps<A: Aggregate>(
-    now: &str,
+    now: Timestamp,
     state: &str,
     command: &dyn fmt::Debug,
     target: &str,
@@ -57,7 +58,7 @@ fn steps<A: Aggregate>(
     then: Option<&[A::Event]>,
 ) -> Vec<String> {
     let mut steps = vec![
-        format!(".clock(Timestamp::parse({now:?}).unwrap())"),
+        clock_step(now),
         format!("// from {state}, a state the rules allow"),
     ];
     steps.extend(
@@ -140,7 +141,7 @@ where
                 counterexample.events = format!("{events:?}");
                 counterexample.after = format!("{after:?}");
                 counterexample.steps = steps::<A>(
-                    &counterexample.now,
+                    now,
                     &counterexample.state,
                     &command,
                     &target,
@@ -170,7 +171,7 @@ where
         Err(payload) => {
             let defect = explore::message(&*payload);
             let mut steps = steps::<A>(
-                &counterexample.now,
+                now,
                 &counterexample.state,
                 &command,
                 &target,

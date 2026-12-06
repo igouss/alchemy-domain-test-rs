@@ -75,6 +75,19 @@ impl Replies {
         })
     }
 
+    /// Before a step: the rejection no step asserted, as the failure it is,
+    /// unless the step is a `rejected` one, which asserts it.
+    pub(crate) fn before_step(
+        &self,
+        dialect: &dyn Dialect,
+        rejected: bool,
+    ) -> Result<(), StepFailed> {
+        if rejected {
+            return Ok(());
+        }
+        self.unasserted(dialect).map_or(Ok(()), Err)
+    }
+
     /// A `rejected` step: the last command or query was rejected with exactly `rejection`.
     pub(crate) fn rejected(
         &mut self,

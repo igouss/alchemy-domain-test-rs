@@ -11,6 +11,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 /// Starts everything: each policy reacts to `Went`.
+#[derive(Debug)]
 pub struct Start;
 #[derive(Clone, Debug, PartialEq, Message)]
 pub enum StartEvent {
@@ -41,6 +42,7 @@ impl Handles<Go> for Start {
 }
 
 /// A door: closing it shuts out knocks.
+#[derive(Debug)]
 pub struct Door;
 #[derive(Clone, Debug, PartialEq, Message)]
 pub enum DoorEvent {
@@ -96,6 +98,7 @@ impl Handles<Knock> for Door {
 }
 
 /// Logs: what policies note down.
+#[derive(Debug)]
 pub struct Log;
 #[derive(Clone, Debug, PartialEq, Message)]
 pub enum LogEvent {
@@ -131,7 +134,7 @@ impl Handles<Note> for Log {
 /// A policy on `Went` that does `$body` with its `Effects`.
 macro_rules! on_went {
     ($name:ident, |$cx:ident| $body:expr) => {
-        #[derive(Default)]
+        #[derive(Debug, Default)]
         pub struct $name;
         impl Policy for $name {
             const NAME: &'static str = stringify!($name);
@@ -188,6 +191,7 @@ on_went!(ShredP, |cx| {
 });
 
 /// What a saga run waits for.
+#[derive(Debug)]
 pub struct Ping;
 impl Signal for Ping {
     const NAME: &'static str = "Ping";
@@ -195,7 +199,7 @@ impl Signal for Ping {
 }
 
 /// Waits for a ping, and notes it.
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct Listen;
 impl Saga for Listen {
     const NAME: &'static str = "Listen";
@@ -222,7 +226,7 @@ on_went!(PingB, |cx| {
 });
 
 /// Schedules two notes on one log, alike but for their text, due together.
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct Remind;
 impl Policy for Remind {
     const NAME: &'static str = "Remind";

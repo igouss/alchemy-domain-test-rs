@@ -30,6 +30,12 @@ pub struct Scenario<Last = ()> {
     pub(super) last: PhantomData<Last>,
 }
 
+impl std::fmt::Debug for Scenario {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Scenario").finish_non_exhaustive()
+    }
+}
+
 impl<Last> Scenario<Last> {
     /// The same story with steps added, typed for what its last step is.
     fn then_do<Next>(self, add: impl FnOnce(DynScenario) -> DynScenario) -> Scenario<Next> {

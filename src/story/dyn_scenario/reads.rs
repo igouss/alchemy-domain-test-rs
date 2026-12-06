@@ -1,7 +1,7 @@
 //! A dynamic story's steps that read what the model holds: `state`,
 //! `view`, `emitted`, `streamed`, `query` and `resource`.
 
-use crate::dynamic::{EmissionVal, EntryVal, Key, Name, StreamRef, StreamSpec, Val};
+use crate::dynamic::{EmissionVal, EntryVal, Name, StreamRef, StreamSpec, Val};
 use crate::message::{Message, short_type_name};
 use crate::query::{Page, PageOptions};
 use crate::story::{
@@ -186,16 +186,15 @@ impl DynScenario {
 
     pub(in crate::story) fn ask(
         self,
-        query: Name,
-        key: Key,
+        query: Named,
         input: Val,
         page: PageOptions,
         shown: Option<Shown>,
         expect: QueryExpect,
     ) -> Self {
         self.step(Step::Query {
-            query,
-            key,
+            query: query.name,
+            key: query.key,
             input,
             page,
             shown,
@@ -212,9 +211,9 @@ impl DynScenario {
         page: PageOptions,
         check: Check,
     ) -> Self {
-        let query = query.into();
         let (shown, expect) = answered(check);
-        self.ask(query.clone(), Key::Named(query), input, page, shown, expect)
+        let query = Named::of_name(query.into());
+        self.ask(query, input, page, shown, expect)
     }
 
     /// Ask a paged query for a page: its rows pass these checks, in order,
@@ -227,18 +226,9 @@ impl DynScenario {
         page: PageOptions,
         rows: impl IntoIterator<Item = Check>,
     ) -> Self {
-        let query = query.into();
-        let (shown, expect) = rows_of(
-            |answer: &Val| {
-                answer
-                    .downcast_ref::<Page<Row>>()
-                    .map(|page| page.entries.iter().cloned().map(Val::new).collect())
-            },
-            rows.into_iter().collect(),
-        );
+        let (shown, expect) = rows_of::<Row>(rows.into_iter().collect());
         self.ask(
-            query.clone(),
-            Key::Named(query),
+            Named::of_name(query.into()),
             input,
             page,
             Some(shown),
@@ -254,10 +244,8 @@ impl DynScenario {
         page: PageOptions,
         check: impl Fn(&Val) -> Result<(), String> + 'static,
     ) -> Self {
-        let query = query.into();
         self.ask(
-            query.clone(),
-            Key::Named(query),
+            Named::of_name(query.into()),
             input,
             page,
             None,
@@ -268,10 +256,8 @@ impl DynScenario {
     /// Ask a query, and it refuses the caller: assert with what in a
     /// `rejected` step next, or the story fails.
     pub fn query_rejected(self, query: impl Into<Name>, input: Val, page: PageOptions) -> Self {
-        let query = query.into();
         self.ask(
-            query.clone(),
-            Key::Named(query),
+            Named::of_name(query.into()),
             input,
             page,
             None,
@@ -310,16 +296,15 @@ pub(crate) fn answered(check: Check) -> (Option<Shown>, QueryExpect) {
     (shown, expect)
 }
 
-/// What a `query_rows` step expects of a page: its rows (as `rows` reads
-/// them from the answer) pass `checks` in order, and no more.
-pub(crate) fn rows_of(
-    rows: impl Fn(&Val) -> Option<Vec<Val>> + 'static,
-    checks: Vec<Check>,
-) -> (Shown, QueryExpect) {
+/// What a `query_rows` step expects of a [`Page`] of `Row`s: its rows
+/// pass `checks` in order, and no more.
+pub(crate) fn rows_of<Row: Message>(checks: Vec<Check>) -> (Shown, QueryExpect) {
     let checks = Rc::new(checks);
     let shown = checks.clone();
     let expect = QueryExpect::Answer(Rc::new(move |dialect, actual, label, fail| {
-        let rows = rows(actual).ok_or_else(|| fail(format!("{label} answered another type")))?;
+        let rows: Vec<Val> = (actual.downcast_ref::<Page<Row>>())
+            .map(|page| page.entries.iter().cloned().map(Val::new).collect())
+            .ok_or_else(|| fail(format!("{label} answered another type")))?;
         if checks.len() == rows.len()
             && checks
                 .iter()

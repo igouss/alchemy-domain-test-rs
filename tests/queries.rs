@@ -162,8 +162,6 @@ impl Query for LargeMovementsOf {
 }
 
 impl AnswersPages for LargeMovementsOf {
-    type Row = LedgerRow;
-
     fn take(&self) -> Take {
         self.take
     }
@@ -199,8 +197,6 @@ impl Query for Owners {
 }
 
 impl AnswersPages for Owners {
-    type Row = Str;
-
     fn take(&self) -> Take {
         Take { default: 1, max: 1 }
     }

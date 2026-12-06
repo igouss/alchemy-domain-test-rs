@@ -5,9 +5,9 @@
 
 use super::{counter, model, msg, of, scoring, touched};
 use alchemy_domain_test::dynamic::{
-    DynScenario, Fault, Halt, InputVal, ModelSpec, Name, Origin, PolicySourceSpec, PolicySpec,
-    ProjectionHandler, ProjectionSourceSpec, ProjectionSpec, QuerySpec, RewriteSpec, RewrittenVal,
-    Val, ViewSourceSpec, ViewSpec, Wait,
+    Check, DynScenario, Fault, Halt, InputVal, ModelSpec, Name, Origin, PolicySourceSpec,
+    PolicySpec, ProjectionHandler, ProjectionSourceSpec, ProjectionSpec, QuerySpec, RewriteSpec,
+    Rewriter, Val, ViewSourceSpec, ViewSpec, Wait,
 };
 use alchemy_domain_test::message::{Defect, Exit};
 use alchemy_domain_test::model::{Consumer, DefinitionProblem};
@@ -17,7 +17,7 @@ use std::rc::Rc;
 
 /// The problems `model` is refused for.
 fn problems(model: ModelSpec) -> Vec<DefinitionProblem> {
-    model.build().err().expect("not well defined").problems
+    model.build().expect_err("not well defined").problems
 }
 
 fn counters() -> Origin {
@@ -88,16 +88,8 @@ impl ProjectionHandler for Unfollowing {
     ) -> Result<Result<(), Defect>, Fault> {
         Ok(Ok(()))
     }
-    fn follows(&self, _: usize) -> bool {
-        false
-    }
-    fn rewrite(
-        &self,
-        _: usize,
-        _: &RewrittenVal<'_>,
-        _: &mut StreamWrites,
-    ) -> Result<Result<(), Defect>, Fault> {
-        Err(Fault::new("Unfollowing follows no rewrite"))
+    fn rewriter(&self, _: usize) -> Option<Rewriter<'_>> {
+        None
     }
 }
 
@@ -159,6 +151,7 @@ fn a_rewrite_with_no_event_handler_reaches_nothing() {
     DynScenario::new()
         .given(&counter(), [msg("Added", "c-1", 1)])
         .rewrite(&counter(), "Nothing", msg("Nothing", "", 0))
+        .state(&counter(), Check::equals(msg("Count", "", 1)))
         .outcome(&Story::new(
             model.build().expect("the model is well defined"),
         ))

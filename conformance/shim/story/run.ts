@@ -27,7 +27,6 @@ export type Outcome =
 /** One story: define the model, translate the steps, run; each run builds its own handlers. */
 export const runOnWasm = (domain: any, options: any, model: Model, steps: ReadonlyArray<any>, outer: Context.Context<never>): Effect.Effect<Outcome, never, Scope.Scope> =>
   Effect.gen(function* () {
-    if (options.host !== undefined) return { kind: "not-ported", feature: "Story.make's host (processes hosted beside the model)", ranWasm: false };
     const wasm = yield* Effect.promise(loadWasm);
     const storyHits: Array<string> = [];
     hits.current = storyHits;
@@ -80,8 +79,10 @@ export const runOnWasm = (domain: any, options: any, model: Model, steps: Readon
       if (error?.code === "PANIC") forgetWasm();
       return { kind: "error", error, ranWasm: false };
     }
+    // A `host` goes on as it is: the binding says what it does not port.
+    const runOptions = { stub: [...session.stubbed.keys()], adapters, ...session.telemetry.options, ...(options.host === undefined ? {} : { host: options.host }) };
     const result = yield* Effect.promise(() =>
-      wasm.runStory(defined, { stub: [...session.stubbed.keys()], adapters, ...session.telemetry.options }, translated).then(
+      wasm.runStory(defined, runOptions, translated).then(
         (r: any) => ({ ok: true as const, r }),
         (e: any) => ({ ok: false as const, e }),
       ),

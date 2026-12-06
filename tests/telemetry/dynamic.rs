@@ -38,7 +38,7 @@ pub(super) fn accounts_with(more: impl FnOnce(ModelSpec) -> ModelSpec) -> Model 
             }
             other => Err(Fault::new(format!("{other:?} is not a Deposit"))),
         },
-        |state: &Val, _: &Val| Ok(state.clone()),
+        |state: &Val, _: &[Val], _: &Val| Ok(state.clone()),
     );
     let model = ModelSpec::new("Accounts").aggregate(
         AggregateSpec::new(

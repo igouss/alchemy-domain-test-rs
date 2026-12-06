@@ -29,10 +29,7 @@ impl Inner {
             source: delivery.source.clone(),
             event: delivery.event.clone(),
             state: delivery.state.clone(),
-            seq: delivery.seq,
-            at: delivery.at,
-            command_id: delivery.cause.command_id.clone(),
-            correlation_id: delivery.cause.correlation_id.clone(),
+            envelope: (&delivery.envelope()).into(),
         };
         let Some(targets) = self.answered((source.keys)(&trigger)) else {
             return;

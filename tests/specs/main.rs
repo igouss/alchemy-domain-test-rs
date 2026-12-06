@@ -5,7 +5,6 @@
 mod both;
 mod drivers;
 mod reports;
-mod todos;
 
 use alchemy_domain_test::driver::HandlerDriver;
 use alchemy_domain_test::host::Host;
@@ -202,4 +201,11 @@ fn customer(name: &str) -> CurrentActor {
 
 fn at(text: &str) -> Timestamp {
     Timestamp::parse(text).expect("a time")
+}
+
+fn add(id: &str, title: &str) -> todo_service::AddTodo {
+    todo_service::AddTodo {
+        id: id.into(),
+        title: title.into(),
+    }
 }

@@ -54,13 +54,13 @@ fn a_projection_batch_links_to_the_commits_it_handles() {
         (DomainAttribute::Consumer, "Ledger"),
     ];
     // The given's batch and the deposit's, each of one input, at once.
-    assert_eq!(recorder.histogram(Histogram::Lag, &ledger), [0.0, 0.0]);
+    assert_eq!(recorder.histogram(Histogram::Lag, &ledger), [0, 0]);
     assert_eq!(
         recorder.histogram(
             Histogram::ProjectionBatchSize,
             &[(DomainAttribute::Consumer, "Ledger")]
         ),
-        [1.0, 1.0]
+        [1, 1]
     );
     let ran = [ledger[0], ledger[1], (DomainAttribute::Outcome, "ok")];
     assert_eq!(recorder.counter(Counter::Runs, &ran), 2);

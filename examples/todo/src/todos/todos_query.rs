@@ -4,6 +4,7 @@ use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::query::{Page, PageRequest, Take};
 
 /// Every todo, by id, a page at a time.
+#[derive(Debug)]
 pub struct Todos;
 
 impl Query for Todos {

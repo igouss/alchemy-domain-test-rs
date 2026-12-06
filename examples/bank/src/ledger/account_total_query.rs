@@ -10,6 +10,7 @@ pub struct Total {
 }
 
 /// One account's total, from the ledger: a query with a single result.
+#[derive(Debug)]
 pub struct AccountTotal {
     pub store: Rc<LedgerStore>,
 }

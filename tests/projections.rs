@@ -335,7 +335,7 @@ impl Projection for Nowhere {
 }
 
 #[test]
-fn refuses_a_second_writer_for_one_stream() {
+fn refuses_a_model_whose_projections_and_streams_are_not_well_defined() {
     let error = Model::builder("Broken")
         .aggregate::<Account>()
         .projection::<AccountCards>()
@@ -419,8 +419,7 @@ fn a_projection_writes_the_type_the_model_lists_under_a_streams_name() {
         .projection::<Forger>()
         .stream::<AccountCard>()
         .build()
-        .err()
-        .expect("the projection writes another type");
+        .expect_err("the projection writes another type");
     assert_eq!(
         error.problems,
         vec![DefinitionProblem::ForeignStream {

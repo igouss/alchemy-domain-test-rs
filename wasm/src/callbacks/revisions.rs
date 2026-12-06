@@ -23,18 +23,18 @@ pub fn rewrite_event(
 ) -> Result<Result<Option<JsVal>, Defect>, Fault> {
     let name = &def.rewrites[rewrite].name;
     let tag = event.tag().unwrap_or("an untagged event");
-    let what = format!("{name}.events({tag})");
-    let args: Array = [event.to_js(), input.to_js(), envelope_of(envelope)]
+    let what = || format!("{name}.events({tag})");
+    let args: Array = [event.to_js(), input.to_js(), envelope_of(envelope)?]
         .into_iter()
         .collect();
     match Reflect::apply(events, &JsValue::UNDEFINED, &args) {
-        Err(error) => Err(threw(&format!("{what} threw"), &error)),
+        Err(error) => Err(threw(&format!("{} threw", what()), &error)),
         Ok(next) if next.is_null() => Ok(Ok(None)),
         // Upstream's `InvalidRewrite`: keeping an event is returning it.
         Ok(next) if next.is_undefined() => Ok(Err(Defect::new(format!(
             "DefinitionError: {name} returned nothing for {tag}: return the event to keep it, another event to replace it, or null to remove it"
         )))),
-        Ok(next) => snapshot(&next, &what).map(|next| Ok(Some(next))),
+        Ok(next) => snapshot(&next, what).map(|next| Ok(Some(next))),
     }
 }
 
@@ -48,7 +48,8 @@ pub fn rollup(
 ) -> Result<Vec<JsVal>, Fault> {
     let compaction = &def.compactions[compaction];
     let what = format!("{}.rollup", compaction.name);
-    let context = js::object(&[("id", id.into()), ("version", js::uint(version))]);
+    let version = js::int(version).map_err(js::fault)?;
+    let context = js::object(&[("id", id.into()), ("version", version)]);
     let answer = compaction
         .rollup
         .call2(&JsValue::UNDEFINED, &state.to_js(), &context)
@@ -56,7 +57,7 @@ pub fn rollup(
     js::list(&answer, &what)
         .map_err(js::fault)?
         .iter()
-        .map(|event| snapshot(event, &what))
+        .map(|event| snapshot(event, || what.clone()))
         .collect()
 }
 
@@ -73,15 +74,15 @@ pub fn archive(
     let Some(archive) = &def.compactions[compaction].archive else {
         return Ok(());
     };
-    let events: Array = events
-        .iter()
+    let events = (events.iter())
         .map(|(event, envelope)| {
-            js::object(&[
+            Ok(js::object(&[
                 ("event", event.to_js()),
-                ("envelope", envelope_of(envelope)),
-            ])
+                ("envelope", envelope_of(envelope)?),
+            ]))
         })
-        .collect();
+        .collect::<Result<Array, Fault>>()
+        .map_err(|fault| Defect::new(fault.message()))?;
     let batch = js::object(&[
         ("id", id.into()),
         ("stream", stream.into()),

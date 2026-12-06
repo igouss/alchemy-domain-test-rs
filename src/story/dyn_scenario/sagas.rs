@@ -3,24 +3,12 @@
 use crate::dynamic::{Name, Val};
 use crate::model::Services;
 use crate::runtime::{RunStatus, Shared, Starting, start};
-use crate::saga::{SagaExpected, SagaStatus};
+use crate::saga::{SagaExpected, saga_status_val};
 use crate::story::{Named, Step};
 use std::fmt::Debug;
 use std::rc::Rc;
 
 use super::DynScenario;
-
-/// Where a saga run is, as a step compares it: its output or rejection erased.
-pub(crate) fn saga_status_val(run: Option<&RunStatus>) -> SagaStatus<Val, Val> {
-    match run {
-        None => SagaStatus::NotStarted,
-        Some(RunStatus::Running) => SagaStatus::Running,
-        Some(RunStatus::Ended(Ok(output))) => SagaStatus::Completed(output.clone()),
-        Some(RunStatus::Ended(Err(rejection))) => SagaStatus::Rejected(rejection.clone()),
-        Some(RunStatus::Interrupted) => SagaStatus::Interrupted,
-        Some(RunStatus::Died(defect)) => SagaStatus::Died(defect.clone()),
-    }
-}
 
 impl DynScenario {
     /// Start a saga run from outside the model (a policy starts the ones the
@@ -79,7 +67,7 @@ impl DynScenario {
         })
     }
 
-    /// Check where a saga run is: a [`SagaStatus`], or [`SagaExpected::Died`]
+    /// Check where a saga run is: a [`SagaStatus`](crate::saga::SagaStatus), or [`SagaExpected::Died`]
     /// for a death with any defect. A run that dies fails the story unless a
     /// step asserts its death.
     pub fn saga(

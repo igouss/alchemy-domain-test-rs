@@ -10,7 +10,7 @@ import { CurrentFx } from "./fx.ts";
 import type { Built } from "./layer.ts";
 import type { Model } from "./model.ts";
 import { makeTelemetry, RegisterSpan } from "./telemetry.ts";
-import { codecOf, passValue, tagOfRejection, takeValue, type Handles } from "./values.ts";
+import { codecOf, passValue, takeValue, type Handles } from "./values.ts";
 import type { Wasm } from "./wasm.ts";
 
 /** What a query's handler reads while it runs: the model as the binding hands it over. */
@@ -37,8 +37,6 @@ export const makeSession = (wasm: Wasm, domain: any, options: any, model: Model,
     /** The appends of the input each projection handler is handling, by the input it was handed. */
     inputSinks: new WeakMap<object, { entries: Array<unknown>; closed: boolean }>(),
     provideTags,
-    // The events each aggregate's last decide recorded, for its reply.
-    lastDecided: new Map<string, ReadonlyArray<any>>(),
     // The runtime's spans and metrics, forwarded to the story fiber's tracer and upstream's metrics.
     telemetry: makeTelemetry(outer),
   };
@@ -69,10 +67,6 @@ export const makeSession = (wasm: Wasm, domain: any, options: any, model: Model,
     return codecOf(entry.cls).encode(command);
   };
   const decodeState = (aggregate: any, json: unknown) => codecOf(aggregate.definition.state).decode(json);
-  const decodeRejection = (cls: any, json: any) => {
-    const r = cls.rejects.find((r: any) => (r.identifier ?? r.tag ?? r._tag ?? r.ast?.annotations?.identifier) === json?._tag || tagOfRejection(r) === json?._tag);
-    return r ? codecOf(r).decode(json) : json;
-  };
   const decodeEvent = (json: any) => codecOf(model.eventClass.get(json._tag)).decode(json);
   const servicesOf = (services: Record<string, unknown> | undefined) => {
     let context = Context.empty() as Context.Context<unknown>;
@@ -85,7 +79,7 @@ export const makeSession = (wasm: Wasm, domain: any, options: any, model: Model,
     }
     return context;
   };
-  return Object.assign(session, { runEffect, carried, encodeCommand, decodeState, decodeRejection, decodeEvent, servicesOf });
+  return Object.assign(session, { runEffect, carried, encodeCommand, decodeState, decodeEvent, servicesOf });
 };
 
 export type Session = ReturnType<typeof makeSession>;

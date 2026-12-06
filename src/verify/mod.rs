@@ -23,9 +23,9 @@
 
 use crate::aggregate::Command;
 use crate::dynamic::{OperationKey, Val};
-use crate::message::short_type_name;
+use crate::message::{Exit, short_type_name};
 use crate::model::Services;
-use crate::runtime::{Answer, block_on};
+use crate::runtime::block_on;
 use crate::saga::Operation;
 use crate::story::{Config, Sending, Story};
 use crate::time::Timestamp;
@@ -46,14 +46,15 @@ mod search;
 mod tests;
 
 pub use driver::{
-    Answered, Breach, DriverNotVerified, DriverReport, DriverVerify, Found, Held, NoReference,
-    Property, PropertyReport, Reference,
+    Answered, Breach, DriverReport, DriverVerify, Found, Held, NoReference, Property,
+    PropertyReport, Reference,
 };
 pub use lock::LockMode;
 pub use report::{NotVerified, Report, Rule, RuleKind, Standing, Stopped};
 pub use rule_id::RuleId;
 
 use prover::{ContextType, Meaning, Prover};
+use search::Bounds;
 
 /// A command callers can send: one letter of the sequences `Verify` runs.
 /// Two are the same when they send the same command (of the same type, and
@@ -120,6 +121,9 @@ pub enum Deaths {
     Fail,
 }
 
+/// An answer a stubbed operation may give, and the step that gives it.
+type Answer = (Rc<str>, Exit<Val, Val>);
+
 /// Verifies the rules of a story's model.
 ///
 /// ```
@@ -146,7 +150,7 @@ pub enum Deaths {
 pub struct Verify {
     config: Rc<Config>,
     actions: Vec<Action>,
-    answers: HashMap<OperationKey, Vec<(Rc<str>, Answer)>>,
+    answers: HashMap<OperationKey, Vec<Answer>>,
     services: Services,
     /// The type of each service provided: a proof must vary each one.
     provided: Vec<ContextType>,
@@ -155,11 +159,13 @@ pub struct Verify {
     require_proved: Vec<RuleId>,
     lock: Option<PathBuf>,
     lock_mode: Option<LockMode>,
-    depth: usize,
-    budget: usize,
-    walks: usize,
-    walk_length: usize,
-    seed: u64,
+    bounds: Bounds,
+}
+
+impl fmt::Debug for Verify {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Verify").finish_non_exhaustive()
+    }
 }
 
 impl Verify {
@@ -176,11 +182,7 @@ impl Verify {
             require_proved: Vec::new(),
             lock: None,
             lock_mode: None,
-            depth: 2,
-            budget: 100_000,
-            walks: 200,
-            walk_length: 12,
-            seed: 1,
+            bounds: Bounds::default(),
         }
     }
 
@@ -201,11 +203,11 @@ impl Verify {
             list.push(match answer {
                 Ok(value) => (
                     format!(".succeed::<{name}>({value:?})").into(),
-                    Answer::Success(Val::new(value)),
+                    Exit::Success(Val::new(value)),
                 ),
                 Err(error) => (
                     format!(".fail::<{name}>({error:?})").into(),
-                    Answer::Failure(Val::new(error)),
+                    Exit::Failure(Val::new(error)),
                 ),
             });
         }
@@ -259,27 +261,27 @@ impl Verify {
 
     /// The most commands in a sequence that is run with every other. Default 2.
     pub fn depth(mut self, depth: usize) -> Self {
-        self.depth = depth;
+        self.bounds.depth = depth;
         self
     }
 
     /// The most sequences to run before stopping. Default 100000.
     pub fn budget(mut self, budget: usize) -> Self {
-        self.budget = budget;
+        self.bounds.budget = budget;
         self
     }
 
     /// Longer sequences to run after every short one, each a walk of commands,
     /// answers and orders picked at random. Default: 200 of 12 commands. `walks(0, _)` runs none.
     pub fn walks(mut self, count: usize, length: usize) -> Self {
-        self.walks = count;
-        self.walk_length = length;
+        self.bounds.walks = count;
+        self.bounds.walk_length = length;
         self
     }
 
     /// The seed of the walks: the same seed picks the same walks.
     pub fn seed(mut self, seed: u64) -> Self {
-        self.seed = seed;
+        self.bounds.seed = seed;
         self
     }
 

@@ -3,10 +3,16 @@
 use super::{text, value};
 use crate::def::ModelDef;
 use crate::js::{self, get, has, not_ported};
-use alchemy_domain_test::dynamic::{DynScenario, Val};
+use alchemy_domain_test::dynamic::{DynScenario, Name, Val};
 use alchemy_domain_test::message::Defect;
 use alchemy_domain_test::saga::{SagaExpected, SagaStatus};
 use wasm_bindgen::JsValue;
+
+/// The saga run a step names: `saga` and `key`.
+fn saga_run(def: &ModelDef, step: &JsValue) -> Result<(Name, String), JsValue> {
+    let saga = def.saga(&text(step, "saga")?)?.name.clone();
+    Ok((saga, js::key(&get(step, "key"), "key")?))
+}
 
 /// A `Start` step: a saga run started under a key.
 pub(super) fn start(
@@ -14,8 +20,7 @@ pub(super) fn start(
     sc: DynScenario,
     step: &JsValue,
 ) -> Result<DynScenario, JsValue> {
-    let saga = def.sagas[def.saga(&text(step, "saga")?)?].name.clone();
-    let key = js::key(&get(step, "key"), "key")?;
+    let (saga, key) = saga_run(def, step)?;
     let input = value(step, "input")?;
     Ok(sc.start(saga, &key, Val::new(input)))
 }
@@ -26,8 +31,7 @@ pub(super) fn signal(
     sc: DynScenario,
     step: &JsValue,
 ) -> Result<DynScenario, JsValue> {
-    let saga = def.sagas[def.saga(&text(step, "saga")?)?].name.clone();
-    let key = js::key(&get(step, "key"), "key")?;
+    let (saga, key) = saga_run(def, step)?;
     let signal = text(step, "signal")?;
     let given = value(step, "value")?;
     Ok(sc.signal(saga, &key, signal, Val::new(given)))
@@ -39,8 +43,7 @@ pub(super) fn saga(
     sc: DynScenario,
     step: &JsValue,
 ) -> Result<DynScenario, JsValue> {
-    let saga = def.sagas[def.saga(&text(step, "saga")?)?].name.clone();
-    let key = js::key(&get(step, "key"), "key")?;
+    let (saga, key) = saga_run(def, step)?;
     let expected = get(step, "expected");
     let expected_value = |key: &str| value(&expected, key).map(Val::new);
     let status = match js::string(&get(&expected, "_tag"), "expected._tag")?.as_str() {

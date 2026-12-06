@@ -38,6 +38,14 @@ pub struct DecisionRuleSpec {
     pub(crate) holds: HoldsStep,
 }
 
+impl std::fmt::Debug for DecisionRuleSpec {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DecisionRuleSpec")
+            .field("id", &self.id)
+            .finish_non_exhaustive()
+    }
+}
+
 /// One instance a decision read: its stream, and its state and version as
 /// they were read (in a reply, as they are after the events).
 #[derive(Clone, Debug)]
@@ -83,6 +91,7 @@ pub(crate) enum Recorded {
 /// What a decision decides over: every instance it read, one per read, and
 /// what it records on them. It can record only on a read: an instance it
 /// did not read has no place here.
+#[derive(Debug)]
 pub struct ReadsVal {
     pub(crate) reads: Vec<SlotVal>,
     pub(crate) log: Log,
@@ -144,6 +153,16 @@ pub struct DecisionSpec {
     pub(crate) declares: Declares,
     /// What every step it takes keeps.
     pub(crate) transitions: Vec<DecisionRuleSpec>,
+}
+
+impl std::fmt::Debug for DecisionSpec {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DecisionSpec")
+            .field("name", &self.name)
+            .field("command", &self.command)
+            .field("aggregates", &self.aggregates)
+            .finish_non_exhaustive()
+    }
 }
 
 impl DecisionSpec {

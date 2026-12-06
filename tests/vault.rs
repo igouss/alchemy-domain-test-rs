@@ -223,6 +223,7 @@ pub enum NotebookEvent {
 }
 
 /// A notebook records what is written in it, as it is.
+#[derive(Debug)]
 pub struct Notebook;
 impl Aggregate for Notebook {
     const NAME: &'static str = "Notebook";

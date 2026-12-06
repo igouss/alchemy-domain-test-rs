@@ -38,6 +38,7 @@ impl StreamSpec {
 
 /// One input a projection handles: an event, the key it was routed to, and
 /// where it came from.
+#[derive(Debug)]
 pub struct InputVal<'a> {
     /// The key it was routed to.
     pub key: &'a str,
@@ -57,6 +58,7 @@ pub struct InputVal<'a> {
 /// One input a projection was given earlier, whose history a rewrite has
 /// since changed: what it was, and what it is now. A row of its key's input
 /// log the rewrite added, an input per route the key had or has.
+#[derive(Debug)]
 pub struct RewrittenVal<'a> {
     /// The key it was routed to.
     pub key: &'a str,
@@ -78,8 +80,7 @@ pub struct RewrittenVal<'a> {
 }
 
 /// A projection as one run holds it: it handles each input of its source
-/// at an index, and follows each rewritten one of a source whose rewrites
-/// this run's handler follows.
+/// at an index, and follows the rewritten ones of each source it follows.
 pub trait ProjectionHandler {
     /// Handle one input of the source at `source`: `Ok(Err(defect))` fails
     /// the story.
@@ -93,27 +94,18 @@ pub trait ProjectionHandler {
         writes: &mut StreamWrites,
     ) -> Result<Result<(), Defect>, Fault>;
 
-    /// Whether this run's handler follows the rewrites of the source at
-    /// `source` (upstream's implementation has a `rewrite` handler). Asked
-    /// as the run builds its handlers: a projection a rewrite of the model
-    /// reaches through a source it does not follow refuses the run
-    /// (upstream's `MissingRewriteHandler`), so `rewrite` is only handed
-    /// the inputs of sources it follows.
-    fn follows(&self, source: usize) -> bool;
-
-    /// Follow one input of the source at `source` that a rewrite changed:
-    /// `Ok(Err(defect))` fails the story; `Err(fault)` is the host's
-    /// fault, which halts the run.
-    ///
-    /// # Errors
-    /// The host's fault, which halts the run.
-    fn rewrite(
-        &self,
-        source: usize,
-        input: &RewrittenVal<'_>,
-        writes: &mut StreamWrites,
-    ) -> Result<Result<(), Defect>, Fault>;
+    /// How this run's handler follows the rewrites of the source at
+    /// `source` (upstream's `rewrite` handler), or `None` when it does not.
+    /// A projection a rewrite of the model reaches through a source it does
+    /// not follow refuses the run as it builds its handlers (upstream's
+    /// `MissingRewriteHandler`).
+    fn rewriter(&self, source: usize) -> Option<Rewriter<'_>>;
 }
+
+/// Follows one input a rewrite changed: `Ok(Err(defect))` fails the story;
+/// `Err(fault)` is the host's fault, which halts the run.
+pub type Rewriter<'a> =
+    Box<dyn Fn(&RewrittenVal<'_>, &mut StreamWrites) -> Result<Result<(), Defect>, Fault> + 'a>;
 
 /// Builds a projection's handler for one run, over the run's resources.
 pub type BuildProjection = Rc<dyn Fn(&mut Resources) -> Result<Rc<dyn ProjectionHandler>, Fault>>;
@@ -130,6 +122,14 @@ pub struct ProjectionSourceSpec {
     pub(crate) on: Tags,
     pub(crate) consumes: Consumes,
     pub(crate) keys: KeysOf,
+}
+
+impl std::fmt::Debug for ProjectionSourceSpec {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ProjectionSourceSpec")
+            .field("origin", &self.origin)
+            .finish_non_exhaustive()
+    }
 }
 
 impl ProjectionSourceSpec {
@@ -186,6 +186,15 @@ pub struct ProjectionSpec {
     pub(crate) sources: Vec<ProjectionSourceSpec>,
     pub(crate) writes: Vec<StreamSpec>,
     pub(crate) build: BuildProjection,
+}
+
+impl std::fmt::Debug for ProjectionSpec {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ProjectionSpec")
+            .field("name", &self.name)
+            .field("sources", &self.sources)
+            .finish_non_exhaustive()
+    }
 }
 
 impl ProjectionSpec {

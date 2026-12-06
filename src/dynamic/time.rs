@@ -23,6 +23,14 @@ impl ClockAt {
         Timestamp::parse(text).map_or_else(|| ClockAt::Invalid(text.to_string()), ClockAt::At)
     }
 
+    /// The time it moves the clock to, or why it is none: `soon is not a time`.
+    pub(crate) fn time(&self) -> Result<Timestamp, String> {
+        match self {
+            ClockAt::At(at) => Ok(*at),
+            ClockAt::Invalid(text) => Err(format!("{text} is not a time")),
+        }
+    }
+
     /// The step, on one line: the time in ISO 8601, or what was given.
     pub(crate) fn describe(&self) -> String {
         match self {
@@ -57,6 +65,19 @@ impl Advance {
             Advance::Back(by)
         } else {
             Advance::By(by)
+        }
+    }
+
+    /// How far it moves the clock forward, or why it cannot: the clock
+    /// only moves forward, by a duration.
+    pub(crate) fn forward(&self) -> Result<Duration, String> {
+        match self {
+            Advance::By(by) => Ok(*by),
+            Advance::Back(_) => Err(format!(
+                "the clock only moves forward, not by {}",
+                self.describe()
+            )),
+            Advance::Invalid(text) => Err(format!("{text} is not a duration")),
         }
     }
 

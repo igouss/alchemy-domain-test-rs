@@ -61,6 +61,30 @@ pub struct Prove<A: Aggregate> {
     limits: Limits,
 }
 
+impl<A: Aggregate> fmt::Debug for Prove<A> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Prove")
+            .field(
+                "commands",
+                &self
+                    .commands
+                    .iter()
+                    .map(|entry| entry.name)
+                    .collect::<Vec<_>>(),
+            )
+            .field(
+                "contexts",
+                &self
+                    .contexts
+                    .iter()
+                    .map(|context| context.of)
+                    .collect::<Vec<_>>(),
+            )
+            .field("limits", &self.limits)
+            .finish()
+    }
+}
+
 /// A command the aggregate lists: its name, and its obligations.
 struct Entry<A: Aggregate> {
     name: &'static str,

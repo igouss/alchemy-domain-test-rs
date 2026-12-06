@@ -81,14 +81,18 @@ fn command(def: &Rc<ModelDef>, a: usize, name: &str) -> CommandSpec {
     };
     let reply = {
         let def = def.clone();
-        move |state: &Val, command: &Val| {
+        move |state: &Val, events: &[Val], command: &Val| {
             let command = command_of(command)?;
+            let events = (events.iter())
+                .map(|event| js_of(event, "an event").cloned())
+                .collect::<Result<Vec<_>, Fault>>()?;
             callbacks::reply(
                 &def,
                 a,
                 js_of(state, "a state")?,
                 &command.name,
                 &command.payload,
+                &events,
             )
             .map(Val::new)
         }

@@ -5,8 +5,6 @@ use alchemy_domain_prove::Prove;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::verify::prover::Verdict;
 
-// ---------------------------------------------------------------- accepted, transitions
-
 #[derive(Clone, Debug, Default, PartialEq, Symbolic, Message)]
 pub struct Counter {
     pub value: Int,
@@ -102,21 +100,14 @@ impl Handles<Repair> for Count {
 }
 
 #[test]
-fn accepted_and_transitions() {
+fn an_increment_is_proved_a_reset_breaks_a_transition_and_a_repair_is_never_accepted() {
     let report = Prove::<Count>::new().run();
-    eprintln!("{report}");
-    assert!(
-        report
-            .verdict("NonNegative", "Increment")
-            .unwrap()
-            .is_proved()
-    );
-    assert!(
-        report
-            .verdict("NeverDecreases", "Increment")
-            .unwrap()
-            .is_proved()
-    );
+    for rule in ["NonNegative", "NeverDecreases"] {
+        assert!(
+            report.verdict(rule, "Increment").unwrap().is_proved(),
+            "{rule}"
+        );
+    }
     assert!(
         report.command("Increment").unwrap().dies.is_none(),
         "the cap keeps the sum in range"
@@ -124,12 +115,10 @@ fn accepted_and_transitions() {
     let Verdict::Violated(c) = report.verdict("NeverDecreases", "Reset").unwrap() else {
         panic!("Reset decreases")
     };
-    assert!(c.after.contains("value: 0"), "{c:?}");
+    assert_eq!(c.after, "Counter { value: 0 }", "{c:?}");
     assert_eq!(report.command("Reset").unwrap().accepted, Some(true));
     assert_eq!(report.command("Repair").unwrap().accepted, Some(false));
 }
-
-// ---------------------------------------------------------------- Vec, helpers, closures
 
 #[derive(Clone, Debug, PartialEq, Symbolic, Message)]
 pub struct Line {
@@ -214,19 +203,14 @@ impl Handles<AddLine> for Cart {
 #[test]
 fn a_rule_over_a_vec_is_bounded() {
     let report = Prove::<Cart>::new().vec_bound(2).run();
-    eprintln!("{report}");
-    assert!(matches!(
-        report.verdict("WithinLimit", "AddLine").unwrap(),
-        Verdict::Bounded(_)
-    ));
-    assert!(matches!(
-        report.verdict("PositiveLines", "AddLine").unwrap(),
-        Verdict::Bounded(_)
-    ));
+    for rule in ["WithinLimit", "PositiveLines"] {
+        let Verdict::Bounded(reason) = report.verdict(rule, "AddLine").unwrap() else {
+            panic!("{report}")
+        };
+        assert_eq!(reason, "no list of up to 2 items breaks it", "{rule}");
+    }
     assert!(report.command("AddLine").unwrap().dies.is_none());
 }
-
-// ---------------------------------------------------------------- match on an enum state
 
 #[derive(Clone, Debug, Default, PartialEq, Symbolic, Message)]
 pub enum Order {
@@ -319,8 +303,7 @@ impl Handles<Ship> for Orders {
 }
 
 #[test]
-fn a_match_on_an_enum_state() {
+fn a_match_on_an_enum_state_is_proved() {
     let report = Prove::<Orders>::new().run();
-    eprintln!("{report}");
     assert!(report.proved(), "{report}");
 }

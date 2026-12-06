@@ -90,7 +90,7 @@ impl RunTelemetry {
     pub fn observe(
         &self,
         histogram: Histogram,
-        value: f64,
+        value: u64,
         attributes: impl FnOnce() -> MetricAttributes,
     ) {
         if let Some(meter) = &self.instruments.meter {
@@ -114,13 +114,9 @@ impl RunTelemetry {
     }
 }
 
-/// Milliseconds between two times, as a histogram observes them.
-#[expect(
-    clippy::cast_precision_loss,
-    reason = "a histogram observes f64; a lag of more than 2^53 ms (285,000 years) loses precision"
-)]
-pub(crate) fn millis_between(from: Timestamp, to: Timestamp) -> f64 {
-    (to.millis() - from.millis()) as f64
+/// The whole milliseconds from `from` to `to`, as a histogram observes them.
+pub(crate) fn millis_between(from: Timestamp, to: Timestamp) -> u64 {
+    u64::try_from(to.duration_since(from).as_millis()).unwrap_or(u64::MAX)
 }
 
 /// How a task ended, for the span it ran in.

@@ -3,7 +3,7 @@
 
 use crate::dynamic::{Name, OperationRef, Val};
 use crate::message::{Defect, Exit};
-use crate::runtime::{Adapter, Answer, Call, Note, Ran, RunTelemetry, Runner, Shared, Waiting};
+use crate::runtime::{Call, Note, Ran, RunTelemetry, Shared, Waiting, Wired};
 use crate::saga::Interrupted;
 use crate::telemetry::{
     ActiveSpan, Counter, DomainAttribute, SpanContext, SpanExit, SpanKind, SpanName, SpanStart,
@@ -16,21 +16,11 @@ use std::task::Poll;
 
 use super::{Effects, die, pause};
 
-/// How a story answers calls to an operation.
-enum Wired {
-    /// The story answers each one.
-    Stubbed,
-    /// Each one runs through this adapter.
-    Adapted(Adapter),
-    /// Neither: a call dies.
-    Unwired,
-}
-
 /// Withdraws a stubbed call its caller stopped waiting for (a branch that lost
 /// a [`race`](crate::effects::race)): no step can answer it any more.
 struct Withdraw<'a> {
     rt: &'a Shared,
-    slot: Rc<RefCell<Option<Answer>>>,
+    slot: Rc<RefCell<Option<Exit<Val, Val>>>>,
 }
 
 impl Drop for Withdraw<'_> {
@@ -148,20 +138,10 @@ impl Effects {
         operation: OperationRef,
         args: Val,
     ) -> Result<Result<Val, Val>, Interrupted> {
-        let wired = {
-            let inner = self.rt.borrow();
-            if inner.wiring.stubbed.contains(&operation.key) {
-                Wired::Stubbed
-            } else {
-                match inner.wiring.adapters.get(&operation.key) {
-                    Some(adapter) => Wired::Adapted(adapter.clone()),
-                    None => Wired::Unwired,
-                }
-            }
-        };
+        let wired = self.rt.borrow().wiring.wired(&operation.key).cloned();
         // An adapter that observes its calls records their spans itself, in
         // the caller's span; every other call has a span of its own.
-        let observed = matches!(&wired, Wired::Adapted(adapter) if adapter.observes_calls);
+        let observed = matches!(&wired, Some(Wired::Adapted(adapter)) if adapter.observes_calls);
         let span = (!observed).then(|| CallSpan::start(self, &operation));
         let within = match &span {
             Some(span) => span.context(),
@@ -179,23 +159,20 @@ impl Effects {
         }
     }
 
-    /// How a call ended: an adapter's runs in the span `within`.
+    /// How a call ended: an adapter's runs in the span `within`; one to
+    /// an operation nothing answers dies.
     async fn calling(
         &self,
         operation: OperationRef,
         args: Val,
-        wired: Wired,
+        wired: Option<Wired>,
         within: Option<SpanContext>,
     ) -> Result<Exit<Val, Val>, Interrupted> {
         let adapter = match wired {
-            Wired::Stubbed => return self.answered(operation, args).await,
-            Wired::Adapted(adapter) => adapter,
-            Wired::Unwired => {
-                let runner = self.rt.borrow().wiring.runner;
-                let missing = match runner {
-                    Runner::Story => "the story neither stubs it nor has an adapter for it",
-                    Runner::Host => "the host has no adapter for it",
-                };
+            Some(Wired::Stubbed) => return self.answered(operation, args).await,
+            Some(Wired::Adapted(adapter)) => adapter,
+            None => {
+                let missing = self.rt.borrow().wiring.runner.unanswered();
                 return Ok(Exit::Die(Defect::new(format!(
                     "{} is called, and {missing}",
                     operation.full_name()
@@ -217,7 +194,7 @@ impl Effects {
                 if let Err(interrupted) = self.interruption() {
                     return Poll::Ready(Err(interrupted));
                 }
-                self.rt.borrow_mut().external = true;
+                self.rt.borrow_mut().polling.external = true;
             }
             polled.map(Ok)
         })
@@ -226,15 +203,10 @@ impl Effects {
             Ok(exit) => exit,
             Err(fault) => {
                 // The host's adapter failed: the run halts with its fault.
-                let defect = format!("a host callback failed: {fault}");
+                let defect = fault.defect();
                 self.rt.borrow_mut().fault(fault);
-                return Ok(Exit::Die(Defect::new(defect)));
+                return Ok(Exit::Die(defect));
             }
-        };
-        let ended = match &exit {
-            Exit::Success(value) => Answer::Success(value.clone()),
-            Exit::Failure(error) => Answer::Failure(error.clone()),
-            Exit::Die(defect) => Answer::Die(defect.clone()),
         };
         if let Some(call) = self
             .rt
@@ -243,7 +215,7 @@ impl Effects {
             .iter_mut()
             .find(|call| call.how.id == id)
         {
-            call.how.exit = Some(ended);
+            call.how.exit = Some(exit.clone());
         }
         Ok(exit)
     }
@@ -271,22 +243,15 @@ impl Effects {
         };
         loop {
             let answer = slot.borrow_mut().take();
-            match answer {
-                Some(Answer::Success(value)) => return Ok(Exit::Success(value)),
-                Some(Answer::Failure(error)) => return Ok(Exit::Failure(error)),
-                Some(Answer::Die(defect)) => return Ok(Exit::Die(defect)),
-                None => {
-                    self.interruption()?;
-                    pause(
-                        &self.rt,
-                        Note::Parked {
-                            wake_at: None,
-                            signal: None,
-                        },
-                    )
-                    .await;
-                }
+            if let Some(answer) = answer {
+                return Ok(answer);
             }
+            self.interruption()?;
+            let parked = Note::Parked {
+                wake_at: None,
+                signal: None,
+            };
+            pause(&self.rt, parked).await;
         }
     }
 }

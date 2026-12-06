@@ -16,7 +16,7 @@ mod engine;
 mod terms;
 
 use alchemy_domain_test::symbolic::backend;
-use alchemy_domain_test::verify::prover::Site;
+use alchemy_domain_test::verify::prover::{Site, panic_message};
 use std::any::Any;
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
@@ -83,6 +83,8 @@ pub struct Unsupported {
     pub at: Option<Site>,
 }
 
+impl std::error::Error for Unsupported {}
+
 impl fmt::Display for Unsupported {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match &self.at {
@@ -136,6 +138,28 @@ struct Run {
     limits: Limits,
     bounded: bool,
     unknown: Option<String>,
+}
+
+impl Run {
+    /// A fresh run, with nothing made or decided yet, that replays `prefix`.
+    fn new(mode: Mode, prefix: Vec<Step>, limits: Limits) -> Run {
+        Run {
+            id: next_id(),
+            mode,
+            bvs: Vec::new(),
+            strs: Vec::new(),
+            ints: Vec::new(),
+            names: Vec::new(),
+            used: HashSet::new(),
+            path: Vec::new(),
+            prefix,
+            taken: Vec::new(),
+            forks: Vec::new(),
+            limits,
+            bounded: false,
+            unknown: None,
+        }
+    }
 }
 
 thread_local! {
@@ -255,26 +279,12 @@ impl Finished {
     /// Build values from a model of this path: the same `fresh` code that
     /// built the symbolic inputs, now reading the model.
     pub(crate) fn build<T>(&self, model: Model, f: impl FnOnce() -> T) -> T {
-        let run = Run {
-            id: next_id(),
-            mode: Mode::Model {
-                model,
-                choices: self.choices.clone(),
-                next: 0,
-            },
-            bvs: Vec::new(),
-            strs: Vec::new(),
-            ints: Vec::new(),
-            names: Vec::new(),
-            used: HashSet::new(),
-            path: Vec::new(),
-            prefix: Vec::new(),
-            taken: Vec::new(),
-            forks: Vec::new(),
-            limits: Limits::default(),
-            bounded: false,
-            unknown: None,
+        let mode = Mode::Model {
+            model,
+            choices: self.choices.clone(),
+            next: 0,
         };
+        let run = Run::new(mode, Vec::new(), Limits::default());
         let _engine = backend::install(Rc::new(Engine));
         let previous = RUN.with(|cell| cell.replace(Some(run)));
         let built = quietly(f);
@@ -327,24 +337,10 @@ pub(crate) fn explore<R>(
         solver
             .set_params(&params)
             .expect("the solver takes a timeout");
-        let run = Run {
-            id: next_id(),
-            mode: Mode::Symbolic {
-                solver: solver.clone(),
-            },
-            bvs: Vec::new(),
-            strs: Vec::new(),
-            ints: Vec::new(),
-            names: Vec::new(),
-            used: HashSet::new(),
-            path: Vec::new(),
-            prefix,
-            taken: Vec::new(),
-            forks: Vec::new(),
-            limits,
-            bounded: false,
-            unknown: None,
+        let mode = Mode::Symbolic {
+            solver: solver.clone(),
         };
+        let run = Run::new(mode, prefix, limits);
         RUN.with(|cell| *cell.borrow_mut() = Some(run));
         let result = quietly(&body);
         let run = RUN
@@ -437,15 +433,9 @@ pub(crate) fn is_control(payload: &(dyn Any + Send)) -> bool {
     payload.is::<Abort>() || payload.is::<Unsupported>()
 }
 
-/// A panic's message.
+/// A panic's message: an unsupported operation's, or the library's reading of it.
 pub(crate) fn message(payload: &(dyn Any + Send)) -> String {
-    if let Some(s) = payload.downcast_ref::<&str>() {
-        (*s).to_string()
-    } else if let Some(s) = payload.downcast_ref::<String>() {
-        s.clone()
-    } else if let Some(u) = payload.downcast_ref::<Unsupported>() {
-        u.to_string()
-    } else {
-        "a panic with a payload that is not a string".into()
-    }
+    payload
+        .downcast_ref::<Unsupported>()
+        .map_or_else(|| panic_message(payload), Unsupported::to_string)
 }

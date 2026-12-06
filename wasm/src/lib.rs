@@ -67,6 +67,14 @@ pub struct JsModel {
     defined: def::Defined,
 }
 
+impl std::fmt::Debug for JsModel {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("JsModel")
+            .field("name", &self.defined.def.name)
+            .finish_non_exhaustive()
+    }
+}
+
 #[wasm_bindgen(js_class = Model)]
 impl JsModel {
     #[must_use]

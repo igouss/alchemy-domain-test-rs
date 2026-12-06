@@ -39,15 +39,9 @@ pub fn take(def: &ModelDef, query: usize, run: &RunHandle) -> Result<Take, Fault
         if value.is_undefined() {
             return Ok(fallback);
         }
-        let n = js::number(&value, &format!("{what}'s {field}"))
-            .map_err(js::fault)?
-            .floor();
-        #[expect(
-            clippy::cast_possible_truncation,
-            clippy::cast_sign_loss,
-            reason = "a whole number clamped into u32's range first"
-        )]
-        Ok(n.clamp(1.0, f64::from(u32::MAX)) as u32)
+        let what = format!("{what}'s {field}");
+        let n = js::number(&value, &what).map_err(js::fault)?;
+        js::page_size(n, &what).map_err(js::fault)
     };
     Ok(Take {
         default: size("default", Take::DEFAULT.default)?,
@@ -65,7 +59,6 @@ pub fn ask(
     ask: &Ask<'_>,
 ) -> Result<Exit<JsVal, JsVal>, Fault> {
     let query_def = &def.queries[query];
-    let what = format!("{}.handle", query_def.name);
     let page = page.map_or(JsValue::UNDEFINED, |page| {
         js::object(&[
             (
@@ -77,7 +70,7 @@ pub fn ask(
             ("take", JsValue::from(page.take)),
         ])
     });
-    let cx = ask_context(def, ask);
+    let cx = ask_context(def, ask)?;
     let args = Array::of4(&input.to_js(), &page, &cx, run.value());
     let answer = match query_def.handle.apply(&JsValue::UNDEFINED, &args) {
         Ok(answer) => answer,
@@ -86,7 +79,10 @@ pub fn ask(
     match crate::task::result_of(&answer) {
         Ok(Ok(value)) => Ok(Exit::Success(value)),
         Ok(Err(rejection)) => Ok(Exit::Failure(rejection)),
-        Err(problem) => Err(js::fault(invalid(format!("{what} answered {problem}")))),
+        Err(problem) => Err(js::fault(invalid(format!(
+            "{}.handle answered {problem}",
+            query_def.name
+        )))),
     }
 }
 
@@ -118,7 +114,7 @@ pub fn page_of(def: &ModelDef, query: usize, answer: &JsVal) -> Result<Page<JsVa
 /// view key's and aggregate instance's state as the model stands, by name,
 /// `open(sealed)` to open a sealed value with the story's vault (as `fx.open`),
 /// and the query span's context (`undefined` when nothing records spans).
-fn ask_context(def: &ModelDef, ask: &Ask<'_>) -> JsValue {
+fn ask_context(def: &ModelDef, ask: &Ask<'_>) -> Result<JsValue, Fault> {
     let set = |object: &Object, key: &str, value: &JsValue| {
         let _ = Reflect::set(object, &key.into(), value);
     };
@@ -132,20 +128,19 @@ fn ask_context(def: &ModelDef, ask: &Ask<'_>) -> JsValue {
         let ids = states_by_key(ask.world().aggregate_states(&aggregate.name));
         set(&states, &aggregate.name, &ids);
     }
-    // The story's vault as the query reads it: a handler opens what it serves.
     let vault = ask.world().vault().clone();
     let open =
         Closure::<dyn Fn(JsValue) -> Result<JsValue, JsValue>>::new(move |value: JsValue| {
             sealed::open(|sealed| vault.open(sealed), &value)
         });
-    js::object(&[
-        ("now", js::int(ask.now().millis())),
+    Ok(js::object(&[
+        ("now", js::int(ask.now().millis()).map_err(js::fault)?),
         ("services", services(def, |key| ask.service(key))),
         ("views", views.into()),
         ("states", states.into()),
         ("open", open.into_js_value()),
         ("span", telemetry::context_js(ask.span())),
-    ])
+    ]))
 }
 
 /// States by key (a view's keys, or an aggregate's instances), as an object.

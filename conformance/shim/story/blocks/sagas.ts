@@ -5,14 +5,13 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
-import * as Schema from "effect/Schema";
 import { DurableClock, Workflow, WorkflowEngine } from "effect/workflow";
 import { fxAwait, runInstances } from "../fx.ts";
 import type { Built } from "../layer.ts";
 import { notPorted } from "../notPorted.ts";
 import type { Session } from "../session.ts";
 import type { SpanContextJson } from "../telemetry.ts";
-import { codecOf, encodeInstance } from "../values.ts";
+import { encodeInstance, sagaInputCodec, sagaResultCodec } from "../values.ts";
 
 /** The hidden payload field upstream's saga run reads its cause from (Saga.ts `CAUSE`). */
 const CAUSE = "__cause";
@@ -40,7 +39,7 @@ export const sagas = (session: Session) => {
     run: async (key: string, input: unknown, fx: any, run: Built, cause: RunCause) => {
       const execute = run.registered.get(saga.workflow._tag);
       if (execute === undefined) throw new Error("the story's layer does not implement the saga " + saga.sagaName);
-      const decoded = codecOf(Schema.Struct(saga.definition.input ?? {})).decode(input ?? {}) as object;
+      const decoded = sagaInputCodec(saga).decode(input ?? {}) as object;
       const instance = WorkflowEngine.WorkflowInstance.initial(saga.workflow, key);
       runInstances.set(fx, instance);
       const exit = await runEffect(
@@ -59,7 +58,7 @@ export const sagas = (session: Session) => {
       if (result._tag !== "Complete") notPorted("a saga run that suspends outside the runtime's waits");
       const done = result.exit as Exit.Exit<unknown, unknown>;
       if (Exit.isSuccess(done)) {
-        const value = saga.definition.result ? codecOf(Schema.Struct(saga.definition.result)).encode(done.value) : undefined;
+        const value = sagaResultCodec(saga)?.encode(done.value);
         return { ok: true, value };
       }
       // A defect wins over a failure, as in upstream's engine: a run that rejected and whose

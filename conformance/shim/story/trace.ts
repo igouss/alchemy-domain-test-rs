@@ -27,8 +27,6 @@ export interface TraceRecord {
   readonly ranWasm: boolean;
   /** The model's blocks the port lacks: a model with any is refused, and its stories die "not ported". */
   readonly removed: ReadonlyArray<string>;
-  /** Not-ported features the story's own steps use, read from the steps before running. */
-  readonly stepFeatures: ReadonlyArray<string>;
   readonly detail?: string;
   /** Every not-ported feature the run met (any order, any callback), first first. */
   readonly hits?: ReadonlyArray<string>;

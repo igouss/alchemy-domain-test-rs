@@ -38,10 +38,10 @@ mod revisions;
 mod sagas;
 mod schedules;
 
-pub use crate::runtime::{Due, ScheduleReceipt, UnscheduleError, Unscheduled};
+pub use crate::effects::{Due, ScheduleReceipt, UnscheduleError, UnscheduleErrorKind};
+pub use crate::runtime::block_on;
 pub use clock::{Committed, SagaDeath};
 pub use commands::SendOptions;
-pub(crate) use commands::Unsent;
 pub use dyn_host::{DynHost, DynHostBuilder};
 pub use error::{
     BuildError, ClockMovedBack, CompactError, Failure, NotRewritten, QueryError, RewriteError,
@@ -50,13 +50,13 @@ pub use error::{
 pub use reads::StoredEvent;
 pub use sagas::SagaExecution;
 
-use crate::dynamic::Fault;
+use crate::dynamic::{Fault, OperationKey};
 use crate::message::Exit;
 use crate::model::{Model, Services};
-use crate::runtime::{Adapter, Rules, Runner, Runtime, Shared, Wiring, new_runtime};
-use crate::saga::{Operation, adapter_of};
+use crate::runtime::{Runtime, Wiring, new_runtime};
+use crate::saga::{Operation, exit_adapter, result_adapter};
 use crate::story::START;
-use crate::telemetry::{Instruments, Meter, SpanContext, Tracer};
+use crate::telemetry::{Meter, SpanContext, Tracer};
 use crate::time::Timestamp;
 use std::cell::{Cell, RefCell};
 use std::future::Future;
@@ -86,19 +86,32 @@ pub struct Host {
     waiting: RefCell<Vec<Waker>>,
 }
 
+impl std::fmt::Debug for Host {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Host").finish_non_exhaustive()
+    }
+}
+
 /// What a [`Host`] is built with: see [`Host::builder`].
 pub struct HostBuilder {
     model: Model,
     wiring: Wiring,
-    instruments: Instruments,
     services: Services,
     start: Timestamp,
+}
+
+impl std::fmt::Debug for HostBuilder {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("HostBuilder")
+            .field("start", &self.start)
+            .finish_non_exhaustive()
+    }
 }
 
 /// Who calls a host: the services the call provides, over the host's own,
 /// and the span it is made in, which its own span continues (by default the
 /// one the host runs in, if any).
-#[derive(Clone, Default)]
+#[derive(Debug, Clone, Default)]
 pub struct Caller {
     pub(crate) services: Services,
     pub(crate) parent: Option<SpanContext>,
@@ -135,19 +148,10 @@ impl Host {
     pub fn builder(model: Model) -> HostBuilder {
         HostBuilder {
             model,
-            wiring: Wiring {
-                runner: Runner::Host,
-                ..Wiring::default()
-            },
-            instruments: Instruments::default(),
+            wiring: Wiring::hosted(),
             services: Services::default(),
             start: Timestamp::from_millis(START),
         }
-    }
-
-    /// The runtime it runs on.
-    fn shared(&self) -> &Shared {
-        &self.rt
     }
 
     /// The next id the host derives for a command or a rewrite its caller
@@ -203,6 +207,12 @@ impl Host {
 }
 
 impl HostBuilder {
+    /// This builder, set up further as `set` says.
+    pub(crate) fn wired(mut self, set: impl FnOnce(&mut Wiring)) -> HostBuilder {
+        set(&mut self.wiring);
+        self
+    }
+
     /// Run an external operation through this adapter: each call the
     /// model's policies and sagas make runs it. A call to an operation with
     /// no adapter dies with a defect: a host answers nothing itself, as a
@@ -214,45 +224,32 @@ impl HostBuilder {
         F: Fn(O) -> Fut + 'static,
         Fut: Future<Output = Result<O::Output, O::Error>> + 'static,
     {
-        let adapter = Rc::new(adapter);
-        self.adapter_exit::<O, _, _>(move |operation| {
-            let call = adapter(operation);
-            async move { Exit::from(call.await) }
-        })
+        self.wired(|wiring| wiring.adapt(OperationKey::of::<O>(), result_adapter(adapter)))
     }
 
     /// Like [`adapter`](Self::adapter), for an adapter that can also die
     /// (`Exit::Die`): the policy or saga run that made the call dies with
     /// the defect.
     #[must_use]
-    pub fn adapter_exit<O, F, Fut>(mut self, adapter: F) -> HostBuilder
+    pub fn adapter_exit<O, F, Fut>(self, adapter: F) -> HostBuilder
     where
         O: Operation,
         F: Fn(O) -> Fut + 'static,
         Fut: Future<Output = Exit<O::Output, O::Error>> + 'static,
     {
-        let adapter = Adapter {
-            call: adapter_of(adapter),
-            observes_calls: false,
-        };
-        self.wiring
-            .adapters
-            .insert(crate::dynamic::OperationKey::of::<O>(), adapter);
-        self
+        self.wired(|wiring| wiring.adapt(OperationKey::of::<O>(), exit_adapter(adapter)))
     }
 
     /// Record its spans with this tracer: see [`telemetry`](crate::telemetry).
     #[must_use]
-    pub fn tracer(mut self, tracer: impl Tracer + 'static) -> HostBuilder {
-        self.instruments.tracer = Some(Rc::new(tracer));
-        self
+    pub fn tracer(self, tracer: impl Tracer + 'static) -> HostBuilder {
+        self.wired(|wiring| wiring.tracer(tracer))
     }
 
     /// Record its metrics with this meter.
     #[must_use]
-    pub fn meter(mut self, meter: impl Meter + 'static) -> HostBuilder {
-        self.instruments.meter = Some(Rc::new(meter));
-        self
+    pub fn meter(self, meter: impl Meter + 'static) -> HostBuilder {
+        self.wired(|wiring| wiring.meter(meter))
     }
 
     /// Record its spans and metrics with one recorder, a
@@ -266,17 +263,15 @@ impl HostBuilder {
     /// busiest span: yes, unless said otherwise (upstream's `telemetry: {
     /// views }` as a model is hosted, Telemetry.ts). A story always does.
     #[must_use]
-    pub fn trace_views(mut self, traced: bool) -> HostBuilder {
-        self.instruments.untraced_views = !traced;
-        self
+    pub fn trace_views(self, traced: bool) -> HostBuilder {
+        self.wired(|wiring| wiring.instruments.untraced_views = !traced)
     }
 
     /// Run in this span, which the tracer recorded: each span a call starts
     /// continues it, unless its [`Caller`] names another.
     #[must_use]
-    pub fn continuing(mut self, span: SpanContext) -> HostBuilder {
-        self.instruments.continuing = Some(span);
-        self
+    pub fn continuing(self, span: SpanContext) -> HostBuilder {
+        self.wired(|wiring| wiring.continuing(span))
     }
 
     /// Provide a service to every call (the current tenant, say), replacing
@@ -307,9 +302,8 @@ impl HostBuilder {
     /// Without it, as upstream's runtime, a host calls an invariant only
     /// when a rewrite refolds an instance.
     #[must_use]
-    pub fn enforce_invariants(mut self) -> HostBuilder {
-        self.wiring.rules = Rules::Enforced;
-        self
+    pub fn enforce_invariants(self) -> HostBuilder {
+        self.wired(Wiring::enforce_invariants)
     }
 
     /// The host, with each of the model's handlers built.
@@ -321,7 +315,6 @@ impl HostBuilder {
         let rt = new_runtime(
             self.model.0.clone(),
             Rc::new(self.wiring),
-            self.instruments,
             self.start.millis(),
         )?;
         Ok(Host {
@@ -332,11 +325,4 @@ impl HostBuilder {
             waiting: RefCell::new(Vec::new()),
         })
     }
-}
-
-/// Run a future to its end on this thread, sleeping while it waits: for an
-/// embedder with no executor of its own, to await [`Host::settle`] or a
-/// saga's result.
-pub fn block_on<F: Future>(future: F) -> F::Output {
-    crate::runtime::block_on(future)
 }

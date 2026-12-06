@@ -16,7 +16,7 @@ use alchemy_domain_test::dynamic::{
     AggregateSpec, CommandSpec, DynEffects, DynScenario, DynStory, Fault, Halt, InputVal,
     ModelSpec, Name, OperationRef, OperationSpec, Origin, PolicyHandler, PolicySourceSpec,
     PolicySpec, ProjectionHandler, ProjectionSourceSpec, ProjectionSpec, QueryHandler, QuerySpec,
-    RewriteSpec, RewrittenVal, SagaHandler, SagaSpec, StreamRef, StreamSpec, Val, ViewSourceSpec,
+    RewriteSpec, Rewriter, SagaHandler, SagaSpec, StreamRef, StreamSpec, Val, ViewSourceSpec,
     ViewSpec,
 };
 use alchemy_domain_test::message::{Defect, Exit, Message};
@@ -82,7 +82,7 @@ fn recording(command: &'static str, event: &'static str) -> CommandSpec {
             }
             Ok(Ok(vec![msg(event, command.id, command.n)]))
         },
-        |state: &Val, _: &Val| Ok(msg("Count", "", of(state).n)),
+        |state: &Val, _: &[Val], _: &Val| Ok(msg("Count", "", of(state).n)),
     )
 }
 
@@ -160,8 +160,10 @@ fn model() -> ModelSpec {
             .command(CommandSpec::new(
                 "Boom",
                 |command: &Val| Ok(of(command).id.to_string()),
-                |_: &Val, _: &Val, _: &_| Err(Fault::new("decide threw")),
-                |state: &Val, _: &Val| Ok(state.clone()),
+                |_: &Val, _: &Val, _: &_| {
+                    Err(Fault::new("decide threw").with_payload(Rc::new("the host's error")))
+                },
+                |state: &Val, _: &[Val], _: &Val| Ok(state.clone()),
             )),
         )
         .view(ViewSpec::new("Totals").initial(msg("Total", "", 0)).source(
@@ -267,13 +269,13 @@ fn diaries(more: impl FnOnce(ModelSpec) -> ModelSpec) -> Story {
                 })])),
                 _ => Err(Fault::new("not a Write")),
             },
-            |_: &Val, _: &Val| Ok(Val::unit()),
+            |_: &Val, _: &[Val], _: &Val| Ok(Val::unit()),
         ))
         .command(CommandSpec::new(
             "Leak",
             id,
             |_: &Val, _: &Val, _: &_| Ok(Ok(vec![wrote(plain_note())])),
-            |_: &Val, _: &Val| Ok(Val::unit()),
+            |_: &Val, _: &[Val], _: &Val| Ok(Val::unit()),
         ));
     let model = more(ModelSpec::new("Diaries").aggregate(diary))
         .build()
@@ -299,20 +301,16 @@ impl ProjectionHandler for Copier {
         appends.append_to(&StreamSpec::new("Notes"), wrote(self.appends.clone()));
         Ok(Ok(()))
     }
-    fn follows(&self, _: usize) -> bool {
-        self.follows
-    }
-    fn rewrite(
-        &self,
-        _: usize,
-        _: &RewrittenVal<'_>,
-        replaces: &mut StreamWrites,
-    ) -> Result<Result<(), Defect>, Fault> {
-        replaces.replace_in(
-            &StreamSpec::new("Notes"),
-            vec![wrote(self.replaces.clone())],
-        );
-        Ok(Ok(()))
+    fn rewriter(&self, _: usize) -> Option<Rewriter<'_>> {
+        self.follows.then(|| -> Rewriter<'_> {
+            Box::new(|_, replaces| {
+                replaces.replace_in(
+                    &StreamSpec::new("Notes"),
+                    vec![wrote(self.replaces.clone())],
+                );
+                Ok(Ok(()))
+            })
+        })
     }
 }
 

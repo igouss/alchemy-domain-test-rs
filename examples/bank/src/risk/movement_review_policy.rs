@@ -4,7 +4,7 @@ use alchemy_domain_test::prelude::*;
 
 /// Whenever an account makes its third large movement, flag it: a policy on
 /// a view's emitted events, reading the view's state from the trigger.
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct MovementReview;
 
 pub const REVIEW_AT: u32 = 3;

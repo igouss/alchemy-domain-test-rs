@@ -1,6 +1,6 @@
 //! The views.
 
-use super::{Handlers, SourceDef, Sources, unique};
+use super::{Handlers, SourceDef, Sources};
 use crate::js::{self, get, invalid};
 use crate::value::JsVal;
 use alchemy_domain_test::dynamic::Name;
@@ -69,7 +69,6 @@ pub(super) fn read_views(
             }
         }
         let initial = get(v, "initial");
-        let events = get(v, "events");
         views.push(ViewDef {
             name: Name::new(view),
             initial: if initial.is_undefined() {
@@ -81,16 +80,8 @@ pub(super) fn read_views(
             key_of,
             evolve,
             emit,
-            events: if events.is_undefined() {
-                None
-            } else {
-                Some(js::strings(&events, &what("events"))?)
-            },
+            events: js::optional_strings(&get(v, "events"), &what("events"))?,
         });
     }
-    unique(
-        &views.iter().map(|v| v.name.clone()).collect::<Vec<_>>(),
-        "views",
-    )?;
     Ok(views)
 }

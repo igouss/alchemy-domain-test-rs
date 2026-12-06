@@ -150,21 +150,16 @@ fn changed(was: &Routed, now: &Routed) -> bool {
 fn revised(key: String, position: u64, was: Routed, now: Option<Routed>) -> Revision {
     let is: &[Option<Name>] = now.as_ref().map_or(&[], |now| &now.routes);
     let mut routes: Vec<RouteChange> = (was.routes.iter())
-        .map(|route| RouteChange {
-            route: route.clone(),
-            had: true,
-            has: is.contains(route),
+        .map(|route| {
+            if is.contains(route) {
+                RouteChange::Kept(route.clone())
+            } else {
+                RouteChange::Removed(route.clone())
+            }
         })
         .collect();
-    for route in is {
-        if !was.routes.contains(route) {
-            routes.push(RouteChange {
-                route: route.clone(),
-                had: false,
-                has: true,
-            });
-        }
-    }
+    let added = is.iter().filter(|route| !was.routes.contains(route));
+    routes.extend(added.map(|route| RouteChange::Added(route.clone())));
     Revision {
         key,
         position,

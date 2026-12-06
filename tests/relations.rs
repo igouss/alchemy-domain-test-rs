@@ -18,6 +18,7 @@ pub struct Claimed {
 }
 
 /// A name, and who claimed it.
+#[derive(Debug)]
 pub struct Handle;
 
 impl Aggregate for Handle {
@@ -108,8 +109,7 @@ fn a_relation_over_an_aggregate_the_model_lacks_is_refused() {
     let refused = Model::builder("Handles")
         .relation::<(Handle,)>("Owned", |(handle,)| !handle.id().is_empty())
         .build()
-        .err()
-        .expect("the model has no Handle");
+        .expect_err("the model has no Handle");
     assert_eq!(
         refused.problems,
         [DefinitionProblem::Unhosted {

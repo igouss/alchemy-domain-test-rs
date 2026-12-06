@@ -3,8 +3,8 @@
 use crate::aggregate::Envelope;
 use crate::dynamic::{BatchVal, CompactionHandler, Fault, Key, Name, StreamRef, Val};
 use crate::message::Defect;
-use crate::rewrite::{Block, CompactReceipt, CompactionLossy, Unlisted};
-use crate::runtime::{Cause, Failure, Inner, Resource};
+use crate::rewrite::{Block, CompactReceipt, CompactionLossy};
+use crate::runtime::{Cause, Failure, Inner, Provenance, Resource};
 use crate::telemetry::{
     ActiveSpan, DomainAttribute, SpanContext, SpanExit, SpanKind, SpanName, SpanStart,
 };
@@ -69,18 +69,19 @@ impl Inner {
         let of = &model.aggregates[aggregate].name;
         let due =
             (model.compactions.iter().zip(&self.handlers.compact_after)).find(|(spec, after)| {
-                spec.aggregate == *of && after.is_some_and(|after| since > after)
+                spec.listing.aggregate == *of && after.is_some_and(|after| since > after)
             });
         let Some((spec, _)) = due else {
             return;
         };
-        let key = Key::of_spec(&spec.name, spec.ty);
-        match self.compact_on(of, &spec.name, &key, id, span) {
+        let name = &spec.listing.name;
+        let key = Key::of_spec(name, spec.listing.ty);
+        match self.compact_on(of, name, &key, id, span) {
             // A roll-up that would lose state: upstream logs a warning, and the
             // instance keeps its events. A fault: the run halts with it already.
             Ok(_) | Err(RewriteFailure::Refused(_) | RewriteFailure::Faulted(_)) => {}
             Err(failure) => self.failures.push(Failure::Died {
-                task: format!("compaction {} of {of}/{id}", spec.name),
+                task: format!("compaction {name} of {of}/{id}"),
                 defect: Defect::new(failure.to_string()),
             }),
         }
@@ -96,28 +97,9 @@ impl Inner {
         span: Option<&ActiveSpan>,
     ) -> Result<CompactReceipt, RewriteFailure<CompactionLossy>> {
         let model = self.model.clone();
-        let unlisted = || {
-            RewriteFailure::Unlisted(Unlisted {
-                model: model.name.clone(),
-                block: Block::Compaction,
-                name: name.to_string(),
-                aggregate: aggregate.to_string(),
-            })
-        };
-        let Some(listed) = model.compactions.iter().position(|listed| {
-            listed.name == name
-                && listed.aggregate == aggregate
-                && key.finds(&listed.name, listed.ty)
-        }) else {
-            return Err(unlisted());
-        };
-        let spec = &model.compactions[listed];
-        let Ok(a) = model.aggregate_of(
-            &spec.aggregate,
-            &Key::of_spec(&spec.aggregate, spec.aggregate_ty),
-        ) else {
-            return Err(unlisted());
-        };
+        let listings = model.compactions.iter().map(|spec| &spec.listing);
+        let (listed, a) = self.listed(Block::Compaction, listings, name, aggregate, key)?;
+        let spec = &model.compactions[listed].listing;
         let aggregate_spec = &model.aggregates[a];
         let handler = self.handlers.compactions[listed].clone();
         let stream = StreamRef::aggregate(aggregate_spec.name.clone(), id);
@@ -175,19 +157,13 @@ impl Inner {
         self.archive(&handler, &spec.name, at, span, now)
             .map_err(|defect| RewriteFailure::Archive(spec.name.clone(), defect))?;
         // The roll-up is history, its own flow, in no span (upstream's `commitRollup`).
-        self.record(
-            a,
-            id,
-            events,
-            &Cause::untraced(&command_id),
-            true,
-            Some(before),
-        );
+        let rollup = Provenance::Rollup { replaces: before };
+        self.record(a, id, events, &Cause::untraced(&command_id), rollup);
         let instance = &mut self.streams[at];
         instance.events.retain(|recorded| recorded.seq > before);
         instance.compacted = instance.version;
         let version = instance.version;
-        self.access.write(Resource::Stream(stream.clone()));
+        self.polling.access.write(Resource::Stream(stream.clone()));
         Ok(CompactReceipt {
             stream,
             version,

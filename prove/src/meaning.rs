@@ -255,7 +255,7 @@ fn weaker(
         if let Some((name, _)) = old
             .names
             .iter()
-            .find(|(name, sort)| !finished.names.contains(&((*name).clone(), **sort)))
+            .find(|(name, sort)| !finished.names.iter().any(|(n, s)| n == *name && s == *sort))
         {
             unknown.get_or_insert(format!(
                 "the locked rule reads {name}, which the state does not have now"

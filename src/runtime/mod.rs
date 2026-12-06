@@ -2,11 +2,9 @@
 //! policies and sagas as tasks it runs one unit at a time, in an order the
 //! story picks.
 
-use crate::dynamic::{Fault, Name, OperationKey, OperationRef, StreamRef, Val};
+use crate::dynamic::{Name, OperationRef, StreamRef, Val};
 use crate::message::{Defect, Exit};
-use crate::telemetry::SpanContext;
 use std::cell::RefCell;
-use std::collections::{HashMap, HashSet};
 use std::fmt::Debug;
 use std::future::Future;
 use std::pin::Pin;
@@ -26,71 +24,32 @@ mod inner;
 mod keys;
 mod rewrite;
 mod telemetry;
+mod wiring;
 
 pub(crate) use access::{Access, Resource};
 pub(crate) use client::{
-    Asking, Scheduling, Starting, Unschedulable, ask, query_at, schedule, start, unschedule,
+    Asking, Scheduling, Starting, Unschedulable, ask, schedule, start, unschedule,
 };
-pub use client::{Due, ScheduleReceipt, UnscheduleError, Unscheduled};
-pub(crate) use decide::{Decided, SendMeta, Undecided, decide, send, targets};
+pub(crate) use decide::{Decided, Parent, SendMeta, Undecided, decide, send, targets};
 pub use deliver::EmissionVal;
-pub(crate) use deliver::{Delivery, DeliveryId, EmittedLog, Logged, Revision, RouteChange, Views};
+pub(crate) use deliver::{
+    Delivery, DeliveryId, EmittedLog, Logged, Provenance, Revision, RouteChange, Views,
+};
 pub(crate) use drive::*;
 pub use effects::*;
-pub(crate) use failure::{Failure, Halted, RuntimeFailure};
-pub(crate) use handlers::{Handlers, Unbuilt, refusal};
+pub(crate) use failure::{Failure, RuntimeFailure};
+pub(crate) use handlers::{Handlers, refusal};
 pub(crate) use host::{
-    Cause, Inner, Instance, Recorded, Rules, Runtime, StoredDecision, StoredReceipt, Violation,
-    new_runtime,
+    Cause, Inner, Instance, Polling, Recorded, Rules, Runtime, StoredDecision, StoredReceipt,
+    Violation, new_runtime,
 };
 pub(crate) use keys::{RunKey, ScheduleKey, SignalKey};
 pub(crate) use rewrite::{RanRewrite, RewriteFailure, RewriteRecord, RewriteRun, Untaken};
 pub(crate) use telemetry::{Ended, Run, RunTelemetry, TaskSpan, millis_between};
+pub(crate) use wiring::{Wired, Wiring};
 
 pub(crate) type Shared = Rc<RefCell<Inner>>;
 pub(crate) type LocalFut = Pin<Box<dyn Future<Output = ()>>>;
-/// How a story runs an operation for real: given a call's arguments and the
-/// span the call runs in (when a tracer records one), how the call ends, or
-/// the fault of the host's adapter (which halts the run).
-pub(crate) type DynAdapter = Rc<
-    dyn Fn(
-        Val,
-        Option<SpanContext>,
-    ) -> Pin<Box<dyn Future<Output = Result<Exit<Val, Val>, Fault>>>>,
->;
-
-/// A story's adapter of an operation.
-#[derive(Clone)]
-pub(crate) struct Adapter {
-    pub call: DynAdapter,
-    /// It records each call's span and count itself (upstream's
-    /// `observeOps`): the runtime records neither, and runs it in the
-    /// caller's span rather than a call span of its own.
-    pub observes_calls: bool,
-}
-
-/// How a run is set up around its model: which external operations a story
-/// answers itself, and the adapters of the others, each by the key the
-/// operation is called by; who runs it; and the rules it holds its commits to.
-#[derive(Clone, Default)]
-pub(crate) struct Wiring {
-    pub stubbed: HashSet<OperationKey>,
-    pub adapters: HashMap<OperationKey, Adapter>,
-    /// Who runs the model, as a call nothing answers says.
-    pub runner: Runner,
-    /// Whether each commit is held to its aggregate's rules: `Verify` holds
-    /// every one, a story or a host none unless told to enforce invariants.
-    pub rules: Rules,
-}
-
-/// Who runs a model: a story (or `Verify`), or a host's embedder.
-#[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
-pub(crate) enum Runner {
-    #[default]
-    Story,
-    Host,
-}
-
 /// What a task said as its poll returned `Pending`. Nothing said: it waits on the outside world.
 /// When several branches of one task (see [`crate::all`](crate::effects::all)) pause in one poll, their notes merge:
 /// see [`Note::merge`].
@@ -144,10 +103,14 @@ impl Note {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone)]
 pub(crate) enum TaskState {
     Ready,
-    Parked,
+    /// It waits for the story: an answer, a signal, or the clock.
+    Parked {
+        wake_at: Option<i64>,
+        signal: Option<Name>,
+    },
     External,
     /// In the middle of its turn, waiting for its host: see [`Note::Busy`].
     Busy,
@@ -190,14 +153,13 @@ pub(crate) struct Ready {
 }
 
 /// A policy's key: its triggers for one key run one at a time, in order.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub(crate) struct Serial {
     pub policy: Name,
     pub key: String,
 }
 
 pub(crate) struct Task {
-    pub id: u64,
     pub base: String,
     pub label: String,
     pub serial: Option<Serial>,
@@ -205,15 +167,29 @@ pub(crate) struct Task {
     pub state: TaskState,
     pub key: TaskKey,
     pub turn: u32,
-    pub wake_at: Option<i64>,
-    pub signal: Option<Name>,
     /// The span it runs in (a policy's reaction, a saga run), when the run
     /// records telemetry: it starts as the task first runs, and the task
     /// lets go of it as it ends.
     pub span: Option<Rc<TaskSpan>>,
-    /// What it runs. A task being polled is out of the queue (`run_unit`
-    /// takes it out for the poll, and puts it back unless it ended).
     body: Body,
+}
+
+impl Task {
+    /// The unit it runs next.
+    pub fn unit(&self) -> Unit {
+        Unit {
+            task: self.key.clone(),
+            turn: self.turn,
+        }
+    }
+
+    /// Its next unit, as a scheduler chooses among it and a report shows it.
+    pub fn ready(&self) -> Ready {
+        Ready {
+            unit: self.unit(),
+            label: self.label.clone(),
+        }
+    }
 }
 
 /// The future a task makes at its first poll, on the runtime that polls it.
@@ -225,13 +201,6 @@ enum Body {
     Start(Start),
     /// Polled, and not done.
     Started(LocalFut),
-}
-
-#[derive(Clone)]
-pub(crate) enum Answer {
-    Success(Val),
-    Failure(Val),
-    Die(Defect),
 }
 
 /// A call to an external operation, and how far a story got with it.
@@ -265,7 +234,7 @@ impl<T> Call<T> {
 
 /// A call to a stubbed operation waits for the story's answer.
 pub(crate) struct Waiting {
-    pub slot: Rc<RefCell<Option<Answer>>>,
+    pub slot: Rc<RefCell<Option<Exit<Val, Val>>>>,
     pub task: u64,
 }
 
@@ -273,7 +242,7 @@ pub(crate) struct Waiting {
 pub(crate) struct Ran {
     id: u64,
     /// How the call ended, once it has.
-    pub exit: Option<Answer>,
+    pub exit: Option<Exit<Val, Val>>,
 }
 
 pub(crate) struct Scheduled {
@@ -314,8 +283,10 @@ pub(crate) struct Death {
     pub defect: Defect,
 }
 
-/// Run a future to its end on this thread, sleeping while it waits.
-pub(crate) fn block_on<F: Future>(future: F) -> F::Output {
+/// Run a future to its end on this thread, sleeping while it waits: for an
+/// embedder with no executor of its own, to await
+/// [`Host::settle`](crate::host::Host::settle) or a saga's result.
+pub fn block_on<F: Future>(future: F) -> F::Output {
     use std::sync::Arc;
     use std::task::{Wake, Waker};
     struct Unpark(std::thread::Thread);

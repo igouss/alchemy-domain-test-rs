@@ -1,16 +1,17 @@
 //! What the steps about commands hold: the command a `when` sends, and how
 //! a `given` commits its events.
 
-use crate::aggregate::Command;
+use crate::aggregate::{Command, CommandIdReused};
 use crate::dynamic::{Key, Name, StreamRef, Val};
-use crate::message::clip;
 use crate::model::Services;
-use crate::runtime::{Decided, Inner, SendMeta, Shared, Undecided, send};
+use crate::runtime::{Inner, SendMeta, Shared, Undecided, send};
 use crate::story::{Dialect, ExpectedEvents};
+
+use super::clip;
 use std::fmt::Debug;
 
 /// The command a `when` is about to send, as [`Scenario::provide_with`](crate::story::Scenario::provide_with) sees it.
-#[derive(Clone, Copy)]
+#[derive(Debug, Clone, Copy)]
 pub struct Sent<'a> {
     /// The command's name: its type's, or a dynamic command's tag.
     pub command: &'a str,
@@ -67,7 +68,7 @@ impl Sending {
         rt: &Shared,
         command_id: &str,
         services: &Services,
-    ) -> Result<Outcome, Undecided> {
+    ) -> Result<Result<Outcome, CommandIdReused>, Undecided> {
         // A story's command starts a flow, named after it, and a trace
         // (or continues the span the story runs in).
         let story_span = rt.borrow().telemetry.story_span().cloned();
@@ -79,10 +80,10 @@ impl Sending {
             SendMeta::new(command_id, None, story_span).named(&self.command),
             services,
         )?;
-        Ok(match decided {
-            Decided::Accepted { reply, .. } => Outcome::Accepted(reply),
-            Decided::Rejected(rejection) => Outcome::Rejected(rejection),
-        })
+        Ok(decided.map(|decided| match decided {
+            Ok(receipt) => Outcome::Accepted(receipt.reply),
+            Err(rejection) => Outcome::Rejected(rejection),
+        }))
     }
 }
 

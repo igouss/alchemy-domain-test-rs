@@ -45,6 +45,7 @@ pub enum CounterEvent {
 /// still does what it says it never does: `Clear` takes the count down.
 /// (Upstream's `CountsWhatItWasAsked` reads the command and
 /// `OnlyAnAdminClears` the sender: a transition here reads the states only.)
+#[derive(Debug)]
 pub struct Counter;
 
 impl Aggregate for Counter {

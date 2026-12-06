@@ -1,11 +1,35 @@
 use super::{RuleId, Stopped};
 use crate::dynamic::{Name, Val};
-use crate::runtime::{Access, Ready, Scheduler};
+use crate::runtime::{Access, Ready, Scheduler, Unit};
+use crate::spec::render;
 use crate::story::Sending;
 use crate::time::Timestamp;
-use std::cell::RefCell;
+use std::cell::Cell;
 use std::collections::HashMap;
 use std::rc::Rc;
+
+/// How far a search goes: every sequence of up to `depth` commands, as
+/// many as `budget` allows, then `walks` random walks of `walk_length`
+/// commands each, picked from `seed`.
+pub(super) struct Bounds {
+    pub(super) depth: usize,
+    pub(super) budget: usize,
+    pub(super) walks: usize,
+    pub(super) walk_length: usize,
+    pub(super) seed: u64,
+}
+
+impl Default for Bounds {
+    fn default() -> Bounds {
+        Bounds {
+            depth: 2,
+            budget: 100_000,
+            walks: 200,
+            walk_length: 12,
+            seed: 1,
+        }
+    }
+}
 
 impl Stopped {
     /// What every model keeps, broken by the sequence that did `trace`.
@@ -68,10 +92,7 @@ impl Did {
                 format!(".call::<{operation}>(|op| *op == {args:?})"),
                 answer.to_string(),
             ],
-            Did::Clock(at) => vec![format!(
-                ".clock(Timestamp::parse({:?}).unwrap())",
-                Timestamp::from_millis(*at).to_iso()
-            )],
+            Did::Clock(at) => vec![render::clock_step(Timestamp::from_millis(*at))],
             Did::Died { sending, defect } => {
                 // A message of several lines stays a comment on each.
                 let mut lines = defect.lines();
@@ -125,19 +146,20 @@ impl Exhaustive {
 }
 
 #[derive(Clone)]
-pub(super) struct Random(Rc<RefCell<u64>>);
+pub(super) struct Random(Rc<Cell<u64>>);
 
 impl Random {
     pub(super) fn new(seed: u64) -> Random {
-        Random(Rc::new(RefCell::new(
+        Random(Rc::new(Cell::new(
             seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1,
         )))
     }
     pub(super) fn below(&self, among: usize) -> usize {
-        let mut x = self.0.borrow_mut();
-        *x ^= *x << 13;
-        *x ^= *x >> 7;
-        *x ^= *x << 17;
+        let mut x = self.0.get();
+        x ^= x << 13;
+        x ^= x >> 7;
+        x ^= x << 17;
+        self.0.set(x);
         (x.wrapping_mul(0x2545_F491_4F6C_DD1D) >> 33) as usize % among.max(1)
     }
 }
@@ -150,7 +172,7 @@ impl Scheduler for Random {
     fn choose(&mut self, ready: &[Ready]) -> usize {
         self.below(ready.len())
     }
-    fn ran(&mut self, _: &Ready, _: Access) {}
+    fn ran(&mut self, _: &Unit, _: Access) {}
 }
 
 #[derive(Default)]

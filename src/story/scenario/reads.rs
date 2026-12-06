@@ -2,13 +2,13 @@
 //! `emitted`, `streamed`, `query` and `resource`.
 
 use crate::aggregate::{Aggregate, Ref};
-use crate::dynamic::{Key, Name, Val};
+use crate::dynamic::Val;
 use crate::message::Matches;
 use crate::projection::{Stream, stream_spec};
 use crate::query::{AnswersPages, Page, PageOptions, Query};
 use crate::runtime::EmissionVal;
 use crate::story::{Check, Checking, Named, QueryExpect, Shown, StreamId, answered, rows_of};
-use crate::view::lower::emission;
+use crate::view::emission;
 use crate::view::{Emission, View};
 use std::marker::PhantomData;
 use std::rc::Rc;
@@ -17,6 +17,7 @@ use super::Scenario;
 
 /// The type of a [`Scenario`] (or a [`Spec`](crate::spec::Spec)) whose last
 /// step asked a query `Q`: `rejected` takes only what that query refuses with.
+#[derive(Debug)]
 pub struct Asked<Q>(PhantomData<Q>);
 
 impl<Q: Query> Scenario<Asked<Q>> {
@@ -121,16 +122,7 @@ impl<Last> Scenario<Last> {
         shown: Option<Shown>,
         expect: QueryExpect,
     ) -> Scenario<Asked<Q>> {
-        self.then_do(|steps| {
-            steps.ask(
-                Name::of_static(Q::NAME),
-                Key::of::<Q>(),
-                Val::new(input),
-                page,
-                shown,
-                expect,
-            )
-        })
+        self.then_do(|steps| steps.ask(Named::query::<Q>(), Val::new(input), page, shown, expect))
     }
 
     /// Ask a query (as the services provided so far, who is asking among them),
@@ -181,14 +173,7 @@ impl<Last> Scenario<Last> {
         page: PageOptions,
         rows: impl IntoIterator<Item = impl Matches<Q::Row>>,
     ) -> Scenario<Asked<Q>> {
-        let (shown, expect) = rows_of(
-            |answer: &Val| {
-                answer
-                    .downcast_ref::<Page<Q::Row>>()
-                    .map(|page| page.entries.iter().cloned().map(Val::new).collect())
-            },
-            rows.into_iter().map(matching).collect(),
-        );
+        let (shown, expect) = rows_of::<Q::Row>(rows.into_iter().map(matching).collect());
         self.ask::<Q>(input, page, Some(shown), expect)
     }
 

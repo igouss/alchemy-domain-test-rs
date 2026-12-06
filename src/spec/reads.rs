@@ -86,14 +86,7 @@ impl<Last> Spec<Last> {
         rows: impl IntoIterator<Item = impl Matches<Q::Row>>,
     ) -> Spec {
         let checks: Vec<_> = rows.into_iter().map(matching).collect();
-        let (shown, expect) = rows_of(
-            |answer: &Val| {
-                answer
-                    .downcast_ref::<Page<Q::Row>>()
-                    .map(|page| page.entries.iter().cloned().map(Val::new).collect())
-            },
-            checks.clone(),
-        );
+        let (shown, expect) = rows_of::<Q::Row>(checks.clone());
         let row = short_type_name::<Q::Row>();
         let rows = Expecting::Rows { row, checks };
         self.ask::<Q, ()>(input, Some(page), rows, (Some(shown), expect))

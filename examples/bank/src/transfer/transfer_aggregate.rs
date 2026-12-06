@@ -17,6 +17,7 @@ pub enum TransferState {
     Failed,
 }
 
+#[derive(Debug)]
 pub struct Transfer;
 
 impl Aggregate for Transfer {

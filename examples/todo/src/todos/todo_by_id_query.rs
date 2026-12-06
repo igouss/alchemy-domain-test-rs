@@ -3,6 +3,7 @@ use crate::TodoApp;
 use alchemy_domain_test::prelude::*;
 
 /// One todo, by its id.
+#[derive(Debug)]
 pub struct TodoById;
 
 impl Query for TodoById {

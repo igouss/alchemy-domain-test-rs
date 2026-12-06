@@ -1,6 +1,6 @@
+use super::step::clip;
 use crate::definition::DefinitionError;
 use crate::dynamic::{Fault, StreamRef};
-use crate::message::clip;
 use crate::runtime::Inner;
 use std::fmt;
 use std::fmt::Debug;
@@ -107,7 +107,7 @@ impl std::error::Error for StoryFailure {}
 impl StoryFailure {
     /// A story whose run a host callback's fault halted.
     fn faulted(fault: &Fault) -> StoryFailure {
-        StoryFailure::of_run(format!("a host callback failed: {fault}"))
+        StoryFailure::of_run(fault.halting().to_string())
     }
 
     /// A story whose model a run refused as it built its handlers.
@@ -141,6 +141,19 @@ pub enum Halt {
     /// model's Layer so, and its story dies with the `DefinitionError`).
     Refused(DefinitionError),
 }
+
+/// As the story's failure reads: a fault says which host callback failed.
+impl fmt::Display for Halt {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Halt::Failed(failure) => fmt::Display::fmt(failure, f),
+            Halt::Faulted(fault) => fmt::Display::fmt(&fault.halting(), f),
+            Halt::Refused(error) => fmt::Display::fmt(error, f),
+        }
+    }
+}
+
+impl std::error::Error for Halt {}
 
 impl Halt {
     /// The story's failure, as a typed story reports it: a fault, which no
@@ -192,6 +205,19 @@ impl StepFailed {
     pub(crate) fn labelled(mut self, label: impl Into<String>) -> Self {
         self.label = Some(label.into());
         self
+    }
+}
+
+/// How a step fails: its number, and its kind before the message.
+pub(crate) trait Fail: Fn(String) -> StepFailed + Copy {}
+impl<F: Fn(String) -> StepFailed + Copy> Fail for F {}
+
+/// How step `step`, a step of this kind, fails.
+pub(crate) fn failing(step: usize, kind: &'static str) -> impl Fail {
+    move |message| StepFailed {
+        step,
+        message: format!("{kind}: {message}"),
+        ..Default::default()
     }
 }
 

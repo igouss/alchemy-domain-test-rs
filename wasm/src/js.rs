@@ -2,7 +2,7 @@
 
 use crate::driven::Driven;
 use alchemy_domain_test::dynamic::Fault;
-use js_sys::{Array, Function, Object, Promise, Reflect};
+use js_sys::{Array, BigInt, Function, Number, Object, Promise, Reflect};
 use std::rc::Rc;
 use wasm_bindgen::prelude::*;
 
@@ -16,6 +16,25 @@ extern "C" {
     #[wasm_bindgen(catch)]
     pub fn snapshot(value: &JsValue) -> Result<Array, JsValue>;
     pub fn revive(json: &str) -> JsValue;
+    pub fn shown(json: &str) -> String;
+    pub fn briefly(json: &str) -> String;
+    #[wasm_bindgen(js_name = foldContext)]
+    pub fn fold_context(
+        key: &str,
+        route: &JsValue,
+        source: &JsValue,
+        state: &JsValue,
+        envelope: &JsValue,
+        at: &JsValue,
+    ) -> JsValue;
+    pub fn envelope(
+        id: &str,
+        stream: &str,
+        seq: &JsValue,
+        at: &JsValue,
+        command_id: &str,
+        correlation_id: &str,
+    ) -> JsValue;
     #[wasm_bindgen(js_name = partialMatch)]
     pub fn partial_match(expected: &str, actual: &str) -> bool;
     pub fn watch(value: &JsValue, callback: &JsValue);
@@ -144,6 +163,24 @@ pub fn optional_function(value: &JsValue, what: &str) -> Result<Option<Function>
     }
 }
 
+/// A string, or `None` when it is not given.
+pub fn optional_string(value: &JsValue, what: &str) -> Result<Option<String>, JsValue> {
+    if value.is_undefined() {
+        Ok(None)
+    } else {
+        string(value, what).map(Some)
+    }
+}
+
+/// A list of strings, or `None` when it is not given (`strings` reads that as `[]`).
+pub fn optional_strings(value: &JsValue, what: &str) -> Result<Option<Vec<String>>, JsValue> {
+    if value.is_undefined() {
+        Ok(None)
+    } else {
+        strings(value, what).map(Some)
+    }
+}
+
 /// A boolean option: `false` when it is not given.
 pub fn flag(value: &JsValue, what: &str) -> Result<bool, JsValue> {
     if value.is_undefined() {
@@ -169,12 +206,7 @@ pub fn millis(value: &JsValue, what: &str) -> Result<u64, JsValue> {
     if ms < 0.0 {
         return Err(invalid(format!("{what} must not be negative, not {ms}")));
     }
-    #[expect(
-        clippy::cast_possible_truncation,
-        clippy::cast_sign_loss,
-        reason = "rounded and not negative: `as` saturates past u64's largest"
-    )]
-    Ok(ms.round() as u64)
+    whole(ms.round(), what)
 }
 
 /// A count: a whole number, not negative.
@@ -183,39 +215,56 @@ pub fn count(value: &JsValue, what: &str) -> Result<u64, JsValue> {
     if n < 0.0 || n.fract() != 0.0 {
         return Err(invalid(format!("{what} must be a whole number, not {n}")));
     }
-    #[expect(
-        clippy::cast_possible_truncation,
-        clippy::cast_sign_loss,
-        reason = "whole and not negative: `as` saturates past u64's largest"
-    )]
-    Ok(n as u64)
+    whole(n, what)
 }
 
-/// A JS number as the nearest integer: `as` saturates past i64's bounds.
-#[expect(
-    clippy::cast_possible_truncation,
-    reason = "rounded first: `as` saturates what lies past i64's bounds"
-)]
-pub fn nearest(n: f64) -> i64 {
-    n.round() as i64
+/// A finite JS number as the nearest integer.
+///
+/// # Errors
+/// `INVALID`: not a finite number, or one past i64's bounds.
+pub fn nearest(value: &JsValue, what: &str) -> Result<i64, JsValue> {
+    whole(number(value, what)?.round(), what)
 }
 
-/// An integer as a JS number, a double: past 2^53 it rounds, as it does in JavaScript.
-#[expect(
-    clippy::cast_precision_loss,
-    reason = "a JS number is a double: integers past 2^53 round, as in JavaScript"
-)]
-pub fn int(n: i64) -> JsValue {
-    JsValue::from_f64(n as f64)
+/// A page size as upstream reads one: rounded down and at least 1 (the
+/// query then holds it to its own largest).
+///
+/// # Errors
+/// `INVALID`: `NaN`.
+pub fn page_size(n: f64, what: &str) -> Result<u32, JsValue> {
+    whole(n.floor().clamp(1.0, f64::from(u32::MAX)), what)
 }
 
-/// An unsigned integer as a JS number, a double: past 2^53 it rounds, as it does in JavaScript.
-#[expect(
-    clippy::cast_precision_loss,
-    reason = "a JS number is a double: integers past 2^53 round, as in JavaScript"
-)]
-pub fn uint(n: u64) -> JsValue {
-    JsValue::from_f64(n as f64)
+/// A JS number that is a safe integer (within ±(2^53 − 1), where every
+/// integer is exact) as a `T`.
+///
+/// # Errors
+/// `INVALID`: a fraction, an infinity, NaN, a number past those bounds, or
+/// one `T` does not hold.
+pub fn whole<T: TryFrom<i64>>(n: f64, what: &str) -> Result<T, JsValue> {
+    let number = JsValue::from_f64(n);
+    Number::is_safe_integer(&number)
+        .then(|| BigInt::new(&number).ok())
+        .flatten()
+        .and_then(|int| i64::try_from(int).ok())
+        .and_then(|int| T::try_from(int).ok())
+        .ok_or_else(|| invalid(format!("{what} is out of range: {n}")))
+}
+
+/// An integer as a JS number, exactly.
+///
+/// # Errors
+/// `INVALID`: past ±(2^53 − 1), where a JS number no longer holds every integer.
+pub fn int<T: Copy + std::fmt::Display>(n: T) -> Result<JsValue, JsValue>
+where
+    Number: TryFrom<T>,
+{
+    Number::try_from(n).map(JsValue::from).map_err(|_| {
+        invalid(format!(
+            "{n} is out of range: a JS number holds every integer only up to ±{}",
+            Number::MAX_SAFE_INTEGER
+        ))
+    })
 }
 
 /// A key or an id: a string, or a number written as one.

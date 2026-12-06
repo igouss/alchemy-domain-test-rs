@@ -58,6 +58,14 @@ pub struct PagedQueryHandler {
     pub answer: AnswerPage,
 }
 
+impl std::fmt::Debug for PagedQueryHandler {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PagedQueryHandler")
+            .field("take", &self.take)
+            .finish_non_exhaustive()
+    }
+}
+
 /// How each run builds a query: one that answers one result, or a paged one.
 #[derive(Clone)]
 pub(crate) enum QueryBuild {
@@ -101,6 +109,14 @@ pub struct QuerySpec {
     /// What it waits for, each with the Rust type it was declared by.
     pub(crate) waits: Vec<(Wait, Option<TypeId>)>,
     pub(crate) build: QueryBuild,
+}
+
+impl std::fmt::Debug for QuerySpec {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("QuerySpec")
+            .field("name", &self.name)
+            .finish_non_exhaustive()
+    }
 }
 
 impl QuerySpec {

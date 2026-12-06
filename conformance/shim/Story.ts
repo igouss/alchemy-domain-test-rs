@@ -30,7 +30,6 @@ import { overlaps } from "./story/fx.ts";
 import { analyse, type Model } from "./story/model.ts";
 import { dieNP, lastHits, NotPortedMark, notPortedIn } from "./story/notPorted.ts";
 import { runOnWasm } from "./story/run.ts";
-import { stepFeaturesOf } from "./story/steps.ts";
 import { currentTest, trace, wasmRuns, type TraceRecord } from "./story/trace.ts";
 
 export * from "@upstream/domain/Story";
@@ -50,9 +49,8 @@ const make = (domain: any, ...[options = {}]: ReadonlyArray<any>) => {
       overlaps.count = 0;
       lastHits.current = [];
       let removed: ReadonlyArray<string> = [];
-      let stepFeatures: ReadonlyArray<string> = [];
       const record = (outcome: TraceRecord["outcome"], ranWasm: boolean, detail?: string, order?: ReadonlyArray<string>) =>
-        trace({ file, test, outcome, ranWasm, removed, stepFeatures, ...(detail === undefined ? {} : { detail }), ...(order === undefined ? {} : { order }) });
+        trace({ file, test, outcome, ranWasm, removed, ...(detail === undefined ? {} : { detail }), ...(order === undefined ? {} : { order }) });
       const dieNotPorted = (feature: string, ranWasm = false) => {
         const text = feature.startsWith(NotPortedMark) ? feature.slice(NotPortedMark.length) : feature;
         record("not-ported", ranWasm, text);
@@ -65,7 +63,6 @@ const make = (domain: any, ...[options = {}]: ReadonlyArray<any>) => {
       }
       const model = analysed;
       removed = model.removed.map((r) => r.name + " [" + r.why + "]");
-      stepFeatures = stepFeaturesOf(model, steps);
       if (model.removed.length > 0) {
         return dieNotPorted("the model has blocks the port lacks: " + model.removed.map((r) => r.why + " (" + r.name + ")").join("; "));
       }

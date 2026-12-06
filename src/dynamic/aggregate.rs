@@ -19,8 +19,8 @@ pub type HoldsAcross = Rc<dyn Fn(&Val, &Val) -> Result<bool, Fault>>;
 pub type Target = Rc<dyn Fn(&Val) -> Result<String, Fault>>;
 /// The events a command records on the state, or its rejection.
 pub type Decide = Rc<dyn Fn(&Val, &Val, &Cx<'_>) -> Result<Result<Vec<Val>, Val>, Fault>>;
-/// A command's reply, from the state after its events.
-pub type Reply = Rc<dyn Fn(&Val, &Val) -> Result<Val, Fault>>;
+/// A command's reply, from the state after its events and the events it recorded.
+pub type Reply = Rc<dyn Fn(&Val, &[Val], &Val) -> Result<Val, Fault>>;
 
 /// A rule every state of an aggregate keeps: an invariant.
 #[derive(Clone)]
@@ -31,6 +31,15 @@ pub struct RuleSpec {
     pub(crate) holds: Holds,
 }
 
+impl fmt::Debug for RuleSpec {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("RuleSpec")
+            .field("name", &self.name)
+            .field("id", &self.id)
+            .finish_non_exhaustive()
+    }
+}
+
 /// A rule every command keeps, from the state before it to the state after.
 #[derive(Clone)]
 pub struct TransitionSpec {
@@ -38,6 +47,15 @@ pub struct TransitionSpec {
     /// `Aggregate.Rule`, as reports name it.
     pub(crate) id: RuleId,
     pub(crate) holds: HoldsAcross,
+}
+
+impl fmt::Debug for TransitionSpec {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("TransitionSpec")
+            .field("name", &self.name)
+            .field("id", &self.id)
+            .finish_non_exhaustive()
+    }
 }
 
 /// An aggregate: its name, the state of an instance that recorded nothing,
@@ -55,6 +73,15 @@ pub struct AggregateSpec {
     /// The events it may record (a typed aggregate's event type declares them).
     pub(crate) events: Tags,
     pub(crate) commands: Vec<CommandSpec>,
+}
+
+impl fmt::Debug for AggregateSpec {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("AggregateSpec")
+            .field("name", &self.name)
+            .field("commands", &self.commands)
+            .finish_non_exhaustive()
+    }
 }
 
 impl AggregateSpec {
@@ -231,15 +258,24 @@ pub struct CommandSpec {
     pub(crate) declares: Declares,
 }
 
+impl fmt::Debug for CommandSpec {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("CommandSpec")
+            .field("name", &self.name)
+            .finish_non_exhaustive()
+    }
+}
+
 impl CommandSpec {
     /// A command named `name`: `target` gives the id of its instance,
     /// `decide` the events it records on the instance's state (or its
-    /// rejection), and `reply` its reply from the state after them.
+    /// rejection), and `reply` its reply from the state after them and the
+    /// events (in the order recorded).
     pub fn new(
         name: impl Into<Name>,
         target: impl Fn(&Val) -> Result<String, Fault> + 'static,
         decide: impl Fn(&Val, &Val, &Cx<'_>) -> Result<Result<Vec<Val>, Val>, Fault> + 'static,
-        reply: impl Fn(&Val, &Val) -> Result<Val, Fault> + 'static,
+        reply: impl Fn(&Val, &[Val], &Val) -> Result<Val, Fault> + 'static,
     ) -> CommandSpec {
         CommandSpec {
             name: name.into(),

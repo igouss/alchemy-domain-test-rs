@@ -7,7 +7,7 @@ mod compact;
 mod revise;
 
 use crate::aggregate::Envelope;
-use crate::dynamic::{AggregateSpec, Fault, Key, Name, StreamRef, Unstorable, Val};
+use crate::dynamic::{AggregateSpec, Fault, Key, Listing, Name, StreamRef, Unstorable, Val};
 use crate::message::Defect;
 use crate::rewrite::{Block, InvariantBroken, RewriteReceipt, Unlisted};
 use crate::telemetry::{DomainAttribute, SpanContext, SpanExit, SpanKind, SpanName, SpanStart};
@@ -41,7 +41,7 @@ impl<E: std::fmt::Display> std::fmt::Display for RewriteFailure<E> {
             RewriteFailure::Archive(name, defect) => write!(f, "{name} failed: {defect}"),
             RewriteFailure::Unstorable(unstorable) => unstorable.fmt(f),
             RewriteFailure::Died(defect) => defect.fmt(f),
-            RewriteFailure::Faulted(fault) => write!(f, "a host callback failed: {fault}"),
+            RewriteFailure::Faulted(fault) => fault.halting().fmt(f),
         }
     }
 }
@@ -141,35 +141,36 @@ impl Inner {
         rewritten
     }
 
-    /// Where the model lists a run's rewrite: the rewrite's place among the
-    /// model's rewrites and its aggregate's among its aggregates.
-    fn listed<E>(&self, run: &RewriteRun<'_>) -> Result<(usize, usize), RewriteFailure<E>> {
+    /// Where the model lists a rewrite or a compaction (a `block`, one of
+    /// `listings`) of this name and key for the aggregate `aggregate`: its place
+    /// among `listings`, and its aggregate's among the model's aggregates.
+    pub(super) fn listed<'a, E>(
+        &self,
+        block: Block,
+        listings: impl Iterator<Item = &'a Listing>,
+        name: &str,
+        aggregate: &str,
+        key: &Key,
+    ) -> Result<(usize, usize), RewriteFailure<E>> {
         let unlisted = || {
             RewriteFailure::Unlisted(Unlisted {
                 model: self.model.name.clone(),
-                block: Block::Rewrite,
-                name: run.name.to_string(),
-                aggregate: run.aggregate.to_string(),
+                block,
+                name: name.to_string(),
+                aggregate: aggregate.to_string(),
             })
         };
-        let listed = self
-            .model
-            .rewrites
-            .iter()
-            .position(|listed| {
-                listed.name == run.name
-                    && listed.aggregate == run.aggregate
-                    && run.key.finds(&listed.name, listed.ty)
+        let (listed, listing) = (listings.enumerate())
+            .find(|(_, listing)| {
+                listing.name == name
+                    && listing.aggregate == aggregate
+                    && key.finds(&listing.name, listing.ty)
             })
             .ok_or_else(unlisted)?;
-        let spec = &self.model.rewrites[listed];
-        let a = self
+        let a = (self
             .model
-            .aggregate_of(
-                &spec.aggregate,
-                &Key::of_spec(&spec.aggregate, spec.aggregate_ty),
-            )
-            .map_err(|_| unlisted())?;
+            .aggregate_of(&listing.aggregate, &listing.aggregate_key()))
+        .map_err(|_| unlisted())?;
         Ok((listed, a))
     }
 
@@ -186,7 +187,9 @@ impl Inner {
             rewrite_id,
             ..
         } = run;
-        let (listed, a) = self.listed(run)?;
+        let listings = self.model.rewrites.iter().map(|spec| &spec.listing);
+        let (listed, a) =
+            self.listed(Block::Rewrite, listings, run.name, run.aggregate, run.key)?;
         let model = self.model.clone();
         let spec = &model.rewrites[listed];
         let aggregate_spec = &model.aggregates[a];
@@ -277,7 +280,7 @@ impl Inner {
         }
         self.apply_copies(copies);
         self.rebuild();
-        self.access.write(Resource::Stream(stream.clone()));
+        self.polling.access.write(Resource::Stream(stream.clone()));
         Ok(self.ran(ran, receipt(changed), failed_before))
     }
 
@@ -309,7 +312,9 @@ impl Inner {
     /// # Errors
     /// Why it does not, naming the failures.
     pub(crate) fn rewritten(&mut self, receipt: &RewriteReceipt) -> Result<(), Untaken> {
-        self.access.read(Resource::Stream(receipt.stream.clone()));
+        self.polling
+            .access
+            .read(Resource::Stream(receipt.stream.clone()));
         let ran = RanRewrite {
             stream: receipt.stream.clone(),
             rewrite_id: receipt.rewrite_id.clone(),

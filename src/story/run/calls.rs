@@ -2,14 +2,14 @@
 //! `returned`.
 
 use crate::dynamic::Val;
-use crate::runtime::Answer;
+use crate::message::Exit;
 use crate::story::{Ended, Ending, Op, StepFailed, named};
 
 use super::{Fail, StoryRun};
 
 impl StoryRun<'_, '_> {
     fn stubbed(&self, op: &Op) -> bool {
-        self.config.wiring.stubbed.contains(&op.operation.key)
+        self.config.wiring.stubs(&op.operation.key)
     }
 
     pub(super) fn call(
@@ -49,9 +49,9 @@ impl StoryRun<'_, '_> {
     }
 
     pub(super) async fn answer(
-        &self,
+        &mut self,
         op: &Op,
-        answer: &Answer,
+        answer: &Exit<Val, Val>,
         fail: impl Fail,
     ) -> Result<(), StepFailed> {
         if !self.stubbed(op) {
@@ -112,10 +112,10 @@ impl StoryRun<'_, '_> {
 }
 
 /// How a call ended, as a dialect writes it.
-fn ended(answer: &Answer) -> Ended<'_> {
+fn ended(answer: &Exit<Val, Val>) -> Ended<'_> {
     match answer {
-        Answer::Success(value) => Ended::Returned(value),
-        Answer::Failure(error) => Ended::Failed(error),
-        Answer::Die(_) => Ended::Died,
+        Exit::Success(value) => Ended::Returned(value),
+        Exit::Failure(error) => Ended::Failed(error),
+        Exit::Die(_) => Ended::Died,
     }
 }

@@ -4,12 +4,13 @@
 //! [`SagaStatus`]. An [`Operation`] is one operation of an external system,
 //! which policies and sagas call.
 
-use crate::dynamic::{Fault, Name, OperationKey, OperationRef, SagaHandler, SagaSpec, Val};
+use crate::dynamic::{
+    Fault, Name, OperationAdapter, OperationKey, OperationRef, SagaHandler, SagaSpec, Val,
+};
 use crate::effects::Effects;
 use crate::message::{Defect, Exit, Message, short_type_name, typed};
 use crate::resources::Resources;
-use crate::runtime::{DynAdapter, RunKey, RunStatus, SignalKey, die};
-use crate::telemetry::SpanContext;
+use crate::runtime::{RunKey, RunStatus, SignalKey, die};
 use std::any::TypeId;
 use std::fmt;
 use std::future::Future;
@@ -140,29 +141,38 @@ pub(crate) fn operation_ref<O: Operation>() -> OperationRef {
     }
 }
 
-/// A story's adapter of `O`, lowered: it is given the arguments of a call
-/// to `O`, and ends with a value of `O::Output` or `O::Error`.
-pub(crate) fn adapter_of<O, F, Fut>(adapter: F) -> DynAdapter
+/// An adapter of `O`, lowered: it is given the arguments of a call to
+/// `O`, and ends with a value of `O::Output` or `O::Error`, or dies.
+pub(crate) fn exit_adapter<O, F, Fut>(adapter: F) -> OperationAdapter
 where
     O: Operation,
     F: Fn(O) -> Fut + 'static,
     Fut: Future<Output = Exit<O::Output, O::Error>> + 'static,
 {
-    Rc::new(move |args: Val, _: Option<SpanContext>| {
+    OperationAdapter::new(move |args: Val| {
         let call = args.downcast_ref::<O>().cloned().map(&adapter);
-        Box::pin(async move {
+        async move {
             let Some(call) = call else {
                 let shown = short_type_name::<O>();
                 return Ok(Exit::Die(Defect::new(format!(
                     "{shown} was called with arguments of another type"
                 ))));
             };
-            Ok(match call.await {
-                Exit::Success(output) => Exit::Success(Val::new(output)),
-                Exit::Failure(error) => Exit::Failure(Val::new(error)),
-                Exit::Die(defect) => Exit::Die(defect),
-            })
-        })
+            Ok(call.await.erased())
+        }
+    })
+}
+
+/// An adapter of `O` that never dies, lowered: see [`exit_adapter`].
+pub(crate) fn result_adapter<O, F, Fut>(adapter: F) -> OperationAdapter
+where
+    O: Operation,
+    F: Fn(O) -> Fut + 'static,
+    Fut: Future<Output = Result<O::Output, O::Error>> + 'static,
+{
+    exit_adapter::<O, _, _>(move |operation| {
+        let call = adapter(operation);
+        async move { Exit::from(call.await) }
     })
 }
 
@@ -256,10 +266,25 @@ impl<S: Saga> Run<S> {
 /// Where a run of `S`, the model's saga of its name, is, from what the
 /// runtime keeps of it.
 pub(crate) fn saga_status<S: Saga>(run: Option<&RunStatus>) -> SagaStatus<S::Output, S::Rejection> {
+    status_of(run, saga_ended::<S>)
+}
+
+/// Where a saga run is, from what the runtime keeps of it: its output or
+/// rejection as the runtime holds them.
+pub(crate) fn saga_status_val(run: Option<&RunStatus>) -> SagaStatus<Val, Val> {
+    status_of(run, |ended| Ok(ended.clone()))
+}
+
+/// Where a saga run is, its output or rejection read back with `ended`: a
+/// value it cannot read is the run's defect.
+fn status_of<O, R>(
+    run: Option<&RunStatus>,
+    ended: impl FnOnce(&Result<Val, Val>) -> Result<Result<O, R>, Fault>,
+) -> SagaStatus<O, R> {
     match run {
         None => SagaStatus::NotStarted,
         Some(RunStatus::Running) => SagaStatus::Running,
-        Some(RunStatus::Ended(ended)) => match saga_ended::<S>(ended) {
+        Some(RunStatus::Ended(result)) => match ended(result) {
             Ok(Ok(output)) => SagaStatus::Completed(output),
             Ok(Err(rejection)) => SagaStatus::Rejected(rejection),
             Err(fault) => SagaStatus::Died(Defect::new(fault.to_string())),

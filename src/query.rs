@@ -51,7 +51,7 @@ pub trait Query: Sized + 'static {
 }
 
 /// What a query waits for, as its [`Query::waits_for`] lists it.
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct Waits(Vec<(Wait, Option<TypeId>)>);
 
 impl Waits {
@@ -107,10 +107,7 @@ pub trait Answers: Query {
 /// The handler of a query that answers a page of rows at a time (upstream's
 /// `paged: true`): its `Output` is a [`Page`] of its `Row`s, and its
 /// handler is given the page asked for.
-pub trait AnswersPages: Query<Output = Page<Self::Row>> {
-    /// One row of a page.
-    type Row: Message;
-
+pub trait AnswersPages: PagedQuery {
     /// Its page sizes, an option of its implementation as upstream's
     /// `toLayer(build, { take })` is: read once from the value each run
     /// builds. Upstream's defaults, [`Take::DEFAULT`], unless it says.
@@ -239,6 +236,14 @@ pub struct Ask<'a> {
     pub(crate) span: Option<&'a ActiveSpan>,
 }
 
+impl fmt::Debug for Ask<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Ask")
+            .field("now", &self.now)
+            .finish_non_exhaustive()
+    }
+}
+
 impl<'a> Ask<'a> {
     /// The model as it stands: aggregates' states, views, streams.
     #[must_use]
@@ -336,7 +341,7 @@ where
         let answer = build(resources);
         let handler: QueryHandler = Rc::new(move |input: &Val, ask: &Ask<'_>| {
             Ok(match input_of::<Q>(input) {
-                Ok(input) => answer_of(answer(input, ask)),
+                Ok(input) => answer(input, ask).erased(),
                 Err(defect) => Exit::Die(defect),
             })
         });
@@ -402,15 +407,6 @@ fn input_of<Q: Query>(input: &Val) -> Result<&Q::Input, Defect> {
     input
         .downcast_ref::<Q::Input>()
         .ok_or_else(|| Defect::new(format!("{} was asked with another input type", Q::NAME)))
-}
-
-/// A query's answer, as the runtime holds it.
-fn answer_of<O: Message, R: Message>(exit: Exit<O, R>) -> Exit<Val, Val> {
-    match exit {
-        Exit::Success(output) => Exit::Success(Val::new(output)),
-        Exit::Failure(rejection) => Exit::Failure(Val::new(rejection)),
-        Exit::Die(defect) => Exit::Die(defect),
-    }
 }
 
 impl<Row: crate::message::Message> crate::message::Message for Page<Row> {

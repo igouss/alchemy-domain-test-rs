@@ -44,6 +44,7 @@ pub enum Gadget {
     },
 }
 
+#[derive(Debug)]
 pub struct Gadgets;
 impl Aggregate for Gadgets {
     const NAME: &'static str = "Gadgets";
@@ -144,7 +145,6 @@ impl Handles<TurnOn> for Gadgets {
 #[test]
 fn the_derive_builds_every_shape_and_keeps_a_range() {
     let proof = Prove::<Gadgets>::new().run();
-    eprintln!("{proof}");
     assert!(
         proof.verdict("Levels", "Wrap").unwrap().is_proved(),
         "{proof}"
@@ -157,8 +157,8 @@ fn the_derive_builds_every_shape_and_keeps_a_range() {
         panic!("{proof}")
     };
     assert!(c.after.starts_with("Wrapped(Wrapped(0, "), "{c:?}");
-    // Each variant of the state was built: 4 shapes, the `On` one with a pair.
-    assert!(proof.command("TurnOn").unwrap().paths >= 4, "{proof}");
+    // Each of the 4 shapes of the state was built, and each branch of `decide` taken on it.
+    assert_eq!(proof.command("TurnOn").unwrap().paths, 24, "{proof}");
 }
 
 #[test]

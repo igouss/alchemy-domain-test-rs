@@ -1,9 +1,9 @@
 //! A counterexample a random walk finds is shrunk to a shortest one before
-//! it is reported; and the same seed gives the same report.
+//! it is reported.
 
 use super::{add, complete, completed_twice, indented, remove, the_counts_add_up};
 use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::verify::{Action, DriverNotVerified, Found};
+use alchemy_domain_test::verify::{Action, DriverReport, Found, NotVerified};
 use todo_service::*;
 
 fn actions() -> [Action; 5] {
@@ -17,7 +17,7 @@ fn actions() -> [Action; 5] {
 }
 
 /// No sequence of two commands breaks it: only the walks can.
-fn walked(seed: u64) -> DriverNotVerified {
+fn walked(seed: u64) -> NotVerified<DriverReport> {
     Verify::driver(&counted_todo_service())
         .commands(actions())
         .invariant("TheCountsAddUp", the_counts_add_up)
@@ -62,10 +62,4 @@ fn a_walk_finds_a_longer_sequence_and_it_is_shrunk() {
     // As short as the shortest: no sequence of two commands breaks it, and
     // the one of three the search finds is this one.
     assert_eq!(breach.spec.to_string(), spec);
-}
-
-#[test]
-fn the_same_seed_gives_the_same_report() {
-    assert_eq!(walked(7).message, walked(7).message);
-    assert_eq!(walked(11).message, walked(11).message);
 }

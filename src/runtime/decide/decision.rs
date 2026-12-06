@@ -1,12 +1,12 @@
 //! A command at its decision, over the instances it reads.
 
-use crate::aggregate::{Commit, Cx};
+use crate::aggregate::{Commit, Cx, Receipt};
 use crate::definition::BlockKind;
 use crate::dynamic::{
     DecisionSpec, Key, ReadsVal, Recorded, SlotVal, StepVal, StreamRef, UnreadRecord, Val,
 };
 use crate::model::ModelDef;
-use crate::runtime::{Inner, Resource, Rules, StoredDecision};
+use crate::runtime::{Inner, Provenance, Resource, Rules, StoredDecision};
 use crate::vault::Unsealed;
 use std::rc::Rc;
 
@@ -44,7 +44,7 @@ fn read_all(
             why,
         })?;
         let stream = StreamRef::aggregate(aggregate.clone(), id.clone());
-        inner.access.read(Resource::Stream(stream.clone()));
+        inner.polling.access.read(Resource::Stream(stream.clone()));
         let place = instances
             .iter()
             .position(|(other, known)| *other == a && known == id)
@@ -187,7 +187,7 @@ impl Deciding<'_> {
         let read = held.then(|| reads.clone());
         let log = match self.decided(decision, reads)? {
             Ok(log) => log,
-            Err(rejection) => return Ok(Decided::Rejected(rejection)),
+            Err(rejection) => return Ok(Err(rejection)),
         };
         let events: Vec<Val> = log.iter().map(|(_, event)| event.clone()).collect();
         let tags = traced::tags(self.span, &rt.borrow().telemetry, &events);
@@ -206,7 +206,6 @@ impl Deciding<'_> {
             .collect();
         let mut order: Vec<usize> = (0..instances.len()).collect();
         order.sort_by_cached_key(|at| streams[*at].to_string());
-        // Each instance's version before it commits.
         let before: Vec<u64> = {
             let inner = rt.borrow();
             (instances.iter())
@@ -222,7 +221,7 @@ impl Deciding<'_> {
                     let events = std::mem::take(&mut recorded[at]);
                     let recorded = !events.is_empty();
                     if recorded {
-                        inner.record(*aggregate, id, events, self.cause, false, None);
+                        inner.record(*aggregate, id, events, self.cause, Provenance::Decided);
                     }
                     let commit = Commit {
                         stream: streams[at].clone(),
@@ -265,10 +264,10 @@ impl Deciding<'_> {
                 reply: reply.clone(),
             },
         );
-        Ok(Decided::Accepted {
+        Ok(Ok(Receipt {
             reply,
             commits,
             events,
-        })
+        }))
     }
 }

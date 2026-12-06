@@ -8,9 +8,9 @@ mod meta;
 mod traced;
 
 use invariants::BreaksInvariant;
-pub(crate) use meta::SendMeta;
+pub(crate) use meta::{Parent, SendMeta};
 
-use crate::aggregate::{CommandIdReused, Commit};
+use crate::aggregate::{CommandIdReused, Commit, Receipt};
 use crate::definition::NotInModel;
 use crate::dynamic::{
     Fault, Key, Name, StreamRef, UndeclaredDecision, UndeclaredEvent, UnreadRecord, Unstorable, Val,
@@ -24,18 +24,13 @@ use std::rc::Rc;
 
 use super::{Cause, Inner, Shared};
 
-/// How a command ended at its decider.
-pub(crate) enum Decided {
-    /// Its reply, the streams it was decided on, and the events it
-    /// recorded, in order.
-    Accepted {
-        reply: Val,
-        commits: Vec<Commit>,
-        events: Vec<Val>,
-    },
-    /// Its rejection.
-    Rejected(Val),
-}
+/// How a command ended at its decider: its receipt (its reply, the streams
+/// it was decided on, and the events it recorded, in order), or its rejection.
+pub(crate) type Decided = Result<Receipt<Val>, Val>;
+
+/// How a command sent ended: decided, or not applied, its caller having
+/// named an id another command was accepted under.
+pub(crate) type Sent = Result<Decided, CommandIdReused>;
 
 /// Why a command could not be decided at all: a defect of what sent it.
 #[derive(Clone, Debug)]
@@ -59,9 +54,6 @@ pub(crate) enum Undecided {
     Unstorable(Unstorable),
     /// A host callback's fault, which halts the run.
     Faulted(Fault),
-    /// It was not applied: its caller named an id another command was
-    /// accepted under (only a caller that names the id meets it).
-    Reused(CommandIdReused),
     /// The run enforces invariants, and its events would leave an instance
     /// breaking one: nothing is recorded.
     Breaks(Box<BreaksInvariant>),
@@ -128,8 +120,7 @@ impl fmt::Display for Undecided {
             Undecided::Undeclared(undeclared) => undeclared.fmt(f),
             Undecided::Unread(unread) => unread.fmt(f),
             Undecided::Unstorable(unstorable) => unstorable.fmt(f),
-            Undecided::Faulted(fault) => write!(f, "a host callback failed: {fault}"),
-            Undecided::Reused(reused) => reused.fmt(f),
+            Undecided::Faulted(fault) => fault.halting().fmt(f),
             Undecided::Breaks(breaks) => breaks.fmt(f),
         }
     }
@@ -139,19 +130,18 @@ impl Inner {
     /// How the command's decider answered when it was sent before under
     /// its id (upstream's `sendResultOf` and `decisionReceiptOf`): its
     /// first receipt, with its events as they are now (a rewrite since
-    /// changed them, or removed some); or `Reused` when its caller named
-    /// the id and it is another command than the one first sent under it.
-    /// `None`: it was never accepted under the id (a rejection is decided
-    /// again).
+    /// changed them, or removed some). `None`: it was never accepted under
+    /// the id (a rejection is decided again).
     ///
-    /// `Undecided::Reused` is not a defect of the caller's code but its
-    /// answer: the caller named the id, and handles it.
+    /// # Errors
+    /// Its caller named the id, and it is another command than the one
+    /// first sent under it.
     fn sent_before(
         &mut self,
         model: &ModelDef,
         at: &At,
         meta: &SendMeta,
-    ) -> Option<Result<Decided, Undecided>> {
+    ) -> Result<Option<Decided>, CommandIdReused> {
         let id = &meta.command_id;
         match at {
             At::Aggregate {
@@ -163,59 +153,57 @@ impl Inner {
                     model.aggregates[*aggregate].name.clone(),
                     instance.as_str(),
                 );
-                self.access.read(super::Resource::Stream(stream.clone()));
-                let found = self.instance(*aggregate, instance)?;
-                let stored = found.receipts.get(id)?;
+                self.polling
+                    .access
+                    .read(super::Resource::Stream(stream.clone()));
+                let Some(found) = self.instance(*aggregate, instance) else {
+                    return Ok(None);
+                };
+                let Some(stored) = found.receipts.get(id) else {
+                    return Ok(None);
+                };
                 if let (Some(first), Some(again)) = (&stored.fingerprint, &meta.fingerprint)
                     && first != again
                 {
-                    return Some(Err(Undecided::Reused(CommandIdReused {
+                    return Err(CommandIdReused {
                         command_id: id.clone(),
-                    })));
+                    });
                 }
                 let from = stored.version - stored.count;
-                let events = found
-                    .events
-                    .iter()
-                    .filter(|recorded| recorded.seq > from && recorded.seq <= stored.version)
+                let events = (found.between(from, stored.version).iter())
                     .map(|recorded| recorded.event.clone())
                     .collect();
-                Some(Ok(Decided::Accepted {
+                Ok(Some(Ok(Receipt {
                     reply: stored.reply.clone(),
                     commits: vec![Commit {
                         stream,
                         version: stored.version,
                     }],
                     events,
-                }))
+                })))
             }
-            At::Decision { decision, .. } => {
-                let key = (*decision, id.clone());
-                let read: Vec<StreamRef> = (self.decided.get(&key)?.commits.iter())
-                    .map(|commit| commit.stream.clone())
-                    .collect();
-                for stream in read {
-                    self.access.read(super::Resource::Stream(stream));
-                }
-                let stored = self.decided.get(&key)?;
-                let events = stored
-                    .at
-                    .iter()
-                    .filter_map(|(place, seq)| {
-                        self.streams[*place]
-                            .events
-                            .iter()
-                            .find(|recorded| recorded.seq == *seq)
-                            .map(|recorded| recorded.event.clone())
-                    })
-                    .collect();
-                Some(Ok(Decided::Accepted {
-                    reply: stored.reply.clone(),
-                    commits: stored.commits.clone(),
-                    events,
-                }))
-            }
+            At::Decision { decision, .. } => Ok(self.decided_before(*decision, id)),
         }
+    }
+
+    /// How a decision answered when the command was sent before under `id`.
+    fn decided_before(&mut self, decision: usize, id: &str) -> Option<Decided> {
+        let key = (decision, id.to_string());
+        let read: Vec<StreamRef> = (self.decided.get(&key)?.commits.iter())
+            .map(|commit| commit.stream.clone())
+            .collect();
+        for stream in read {
+            self.polling.access.read(super::Resource::Stream(stream));
+        }
+        let stored = self.decided.get(&key)?;
+        let events = (stored.at.iter())
+            .filter_map(|&(place, seq)| Some(self.streams[place].recorded(seq)?.event.clone()))
+            .collect();
+        Some(Ok(Receipt {
+            reply: stored.reply.clone(),
+            commits: stored.commits.clone(),
+            events,
+        }))
     }
 
     /// What a host callback answered, or its fault, which halts the run.
@@ -307,21 +295,20 @@ pub(crate) fn send(
     mut command: Val,
     meta: SendMeta,
     services: &Services,
-) -> Result<Decided, Undecided> {
+) -> Result<Sent, Undecided> {
     let model = rt.borrow().model.clone();
     let at = resolve(rt, &model, key, name, &mut command)?;
     let telemetry = rt.borrow().telemetry.clone();
     let span = telemetry.start(|| traced::send_started(&model, &at, &meta, rt.borrow().now));
     let meta = SendMeta {
-        trace: span
+        parent: span
             .as_ref()
-            .map(|span| span.context().clone())
-            .or(meta.trace),
+            .map_or(meta.parent, |span| Parent::Continue(span.context().clone())),
         ..meta
     };
-    let decided = decide_at(rt, &model, &at, &command, &meta, services);
-    traced::send_ended(&telemetry, span.as_ref(), &decided, rt.borrow().now);
-    decided
+    let sent = decide_at(rt, &model, &at, &command, &meta, services);
+    traced::send_ended(&telemetry, span.as_ref(), &sent, rt.borrow().now);
+    sent
 }
 
 /// Decide a command and record what it decided: why it could not be decided
@@ -338,7 +325,7 @@ pub(crate) fn decide(
     mut command: Val,
     meta: &SendMeta,
     services: &Services,
-) -> Result<Decided, Undecided> {
+) -> Result<Sent, Undecided> {
     let model = rt.borrow().model.clone();
     let at = resolve(rt, &model, key, name, &mut command)?;
     decide_at(rt, &model, &at, &command, meta, services)
@@ -352,10 +339,11 @@ fn decide_at(
     command: &Val,
     meta: &SendMeta,
     services: &Services,
-) -> Result<Decided, Undecided> {
+) -> Result<Sent, Undecided> {
     // Sent before under its id: its decider answers as it did, and decides nothing.
-    if let Some(sent) = rt.borrow_mut().sent_before(model, at, meta) {
-        return sent;
+    let before = rt.borrow_mut().sent_before(model, at, meta);
+    if let Some(sent) = before.transpose() {
+        return Ok(sent);
     }
     let telemetry = rt.borrow().telemetry.clone();
     let started = rt.borrow().now;
@@ -391,7 +379,7 @@ fn decide_at(
         started,
         rt.borrow().now,
     );
-    decided
+    decided.map(Ok)
 }
 
 /// A command being decided: where, what, and the span it is decided in.

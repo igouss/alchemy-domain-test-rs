@@ -19,6 +19,7 @@ pub enum TransferRefused {
 }
 
 /// A manager's word on a large transfer.
+#[derive(Debug)]
 pub struct Approval;
 impl Signal for Approval {
     const NAME: &'static str = "Approval";
@@ -26,7 +27,7 @@ impl Signal for Approval {
 }
 
 /// Move money: debit, credit, and refund when the credit fails. Large transfers wait a day for approval.
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct ExecuteTransfer;
 
 impl Saga for ExecuteTransfer {

@@ -2,7 +2,7 @@ use super::{Account, AccountEvent, AccountState};
 use alchemy_domain_test::prelude::*;
 
 /// Replaces an account's history with one event that carries its state.
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct BringForward;
 
 impl Compaction for BringForward {

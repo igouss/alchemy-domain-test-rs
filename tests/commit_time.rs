@@ -18,6 +18,7 @@ pub struct WalletState {
     pub seen: Vec<String>,
 }
 
+#[derive(Debug)]
 pub struct Wallet;
 impl Aggregate for Wallet {
     const NAME: &'static str = "Wallet";

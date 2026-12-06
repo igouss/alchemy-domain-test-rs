@@ -36,6 +36,14 @@ pub struct JsHost {
     telemetry: Failed,
 }
 
+impl std::fmt::Debug for JsHost {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("JsHost")
+            .field("model", &self.def.name)
+            .finish_non_exhaustive()
+    }
+}
+
 /// Whether the host traces each view's fold: `options.telemetry.views`
 /// (upstream's `telemetry: { views }` as a model is hosted), `true` unless
 /// it says `false`.
@@ -63,12 +71,7 @@ pub fn create(defined: &Defined, options: &JsValue) -> Result<JsHost, JsValue> {
     }
     let mut builder = Host::builder(defined.model.clone());
     for adapting in adapters::read(def, options, &vec![false; def.operations.len()])? {
-        let call = adapting.call();
-        builder = if adapting.observes_calls {
-            builder.adapt_operation_observing(&adapting.operation, call)
-        } else {
-            builder.adapt_operation(&adapting.operation, move |args| call(args, None))
-        };
+        builder = builder.adapt_operation(&adapting.operation, adapting.adapter());
     }
     for (key, value) in shapes::services(&get(options, "services"), "options.services")? {
         builder = builder.provide_named(def.service(&key), value);
@@ -152,21 +155,17 @@ impl JsHost {
         Ok(caller)
     }
 
-    /// An aggregate instance a call names: the aggregate's place, and its stream.
+    /// An aggregate instance a call names: its stream.
     fn instance(
         &self,
         aggregate: &JsValue,
         id: &JsValue,
         what: &str,
-    ) -> Result<(usize, StreamRef), JsValue> {
-        let at = self
-            .def
-            .aggregate(&js::string(aggregate, &format!("{what}'s aggregate"))?)?;
-        let id = js::key(id, &format!("{what}'s id"))?;
-        Ok((
-            at,
-            StreamRef::aggregate(self.def.aggregates[at].name.clone(), id),
-        ))
+    ) -> Result<StreamRef, JsValue> {
+        self.def.instance(
+            &js::string(aggregate, &format!("{what}'s aggregate"))?,
+            js::key(id, &format!("{what}'s id"))?,
+        )
     }
 }
 

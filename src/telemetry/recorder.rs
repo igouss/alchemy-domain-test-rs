@@ -44,15 +44,15 @@ use std::rc::Rc;
 /// Its ids count up from 1, rendered in hex at OpenTelemetry's widths (32
 /// digits for a trace, 16 for a span), so a test that runs the same story
 /// twice sees the same ids.
-#[derive(Clone, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct Recorder(Rc<RefCell<Recording>>);
 
-#[derive(Default)]
+#[derive(Debug, Default)]
 struct Recording {
     spans: Vec<RecordedSpan>,
     traces: u64,
     counters: Vec<(Counter, MetricAttributes, u64)>,
-    histograms: Vec<(Histogram, MetricAttributes, f64)>,
+    histograms: Vec<(Histogram, MetricAttributes, u64)>,
 }
 
 /// A span as a [`Recorder`] holds it.
@@ -145,11 +145,14 @@ impl Recorder {
     /// in the order they started.
     #[must_use]
     pub fn named(&self, name: &str) -> Vec<RecordedSpan> {
+        let Some(name) = SpanName::parse(name) else {
+            return Vec::new();
+        };
         self.0
             .borrow()
             .spans
             .iter()
-            .filter(|span| span.name.to_string() == name)
+            .filter(|span| span.name == name)
             .cloned()
             .collect()
     }
@@ -207,7 +210,7 @@ impl Recorder {
         &self,
         histogram: Histogram,
         attributes: &[(DomainAttribute, &str)],
-    ) -> Vec<f64> {
+    ) -> Vec<u64> {
         self.0
             .borrow()
             .histograms
@@ -226,7 +229,7 @@ impl Recorder {
 
     /// Every histogram observation, in order.
     #[must_use]
-    pub fn histograms(&self) -> Vec<(Histogram, MetricAttributes, f64)> {
+    pub fn histograms(&self) -> Vec<(Histogram, MetricAttributes, u64)> {
         self.0.borrow().histograms.clone()
     }
 
@@ -319,7 +322,7 @@ impl Meter for Recorder {
             .push((counter, attributes, value));
     }
 
-    fn record(&self, histogram: Histogram, value: f64, attributes: MetricAttributes) {
+    fn record(&self, histogram: Histogram, value: u64, attributes: MetricAttributes) {
         self.0
             .borrow_mut()
             .histograms

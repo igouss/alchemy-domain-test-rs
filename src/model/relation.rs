@@ -18,6 +18,7 @@ pub struct Related<'a> {
 }
 
 /// One instance a typed relation is given: which one, and its state.
+#[derive(Debug)]
 pub struct Instance<'a, A: Aggregate> {
     /// Which instance: `A::at(id)`.
     pub at: Ref<A>,

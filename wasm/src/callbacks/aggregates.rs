@@ -20,20 +20,23 @@ pub fn evolve(
     envelope: &Envelope<'_>,
 ) -> Result<JsVal, Fault> {
     let def = &def.aggregates[aggregate];
-    let what = format!(
-        "{}.evolve({})",
-        def.name,
-        event.tag().unwrap_or("an untagged event")
-    );
+    let what = || {
+        format!(
+            "{}.evolve({})",
+            def.name,
+            event.tag().unwrap_or("an untagged event")
+        )
+    };
     match def.evolve.call(
         event.tag(),
-        &[state.to_js(), event.to_js(), envelope_of(envelope)],
+        &[state.to_js(), event.to_js(), envelope_of(envelope)?],
     ) {
         None => Err(js::fault(invalid(format!(
-            "{what}: no function evolves this event"
+            "{}: no function evolves this event",
+            what()
         )))),
-        Some(Err(error)) => Err(threw(&format!("{what} threw"), &error)),
-        Some(Ok(next)) => snapshot(&next, &what),
+        Some(Err(error)) => Err(threw(&format!("{} threw", what()), &error)),
+        Some(Ok(next)) => snapshot(&next, what),
     }
 }
 
@@ -48,19 +51,16 @@ pub fn decide(
     payload: &JsVal,
     cx: &Cx<'_>,
 ) -> Result<Result<Vec<JsVal>, JsVal>, Fault> {
+    let version = (cx.version()).map_or(Ok(JsValue::UNDEFINED), |version| js::int(version.get()));
     let context = js::object(&[
-        ("now", js::int(cx.now().millis())),
+        ("now", js::int(cx.now().millis()).map_err(js::fault)?),
         ("commandId", cx.command_id().as_str().into()),
-        (
-            "version",
-            cx.version()
-                .map_or(JsValue::UNDEFINED, |version| js::int(version.get())),
-        ),
+        ("version", version.map_err(js::fault)?),
         ("services", services(def, |key| cx.service(key))),
         ("span", telemetry::context_js(cx.span())),
     ]);
     let def = &def.aggregates[aggregate];
-    let what = format!("{}.decide({command})", def.name);
+    let what = || format!("{}.decide({command})", def.name);
     let decided = match def
         .decide
         .call(Some(command), &[state.to_js(), payload.to_js(), context])
@@ -72,23 +72,24 @@ pub fn decide(
                 def.name
             ))));
         }
-        Some(Err(error)) => return Err(threw(&format!("{what} threw"), &error)),
+        Some(Err(error)) => return Err(threw(&format!("{} threw", what()), &error)),
         Some(Ok(decided)) => decided,
     };
     if Array::is_array(&decided) {
         return Array::from(&decided)
             .iter()
-            .map(|event| snapshot(&event, &what))
+            .map(|event| snapshot(&event, what))
             .collect::<Result<_, _>>()
             .map(Ok);
     }
     if decided.is_undefined() || decided.is_null() {
         return Err(js::fault(invalid(format!(
-            "{what} answered with {}: answer with an array of events, or a rejection",
+            "{} answered with {}: answer with an array of events, or a rejection",
+            what(),
             js::describe(&decided)
         ))));
     }
-    snapshot(&decided, &what).map(Err)
+    snapshot(&decided, what).map(Err)
 }
 
 /// An aggregate's invariant at `rule` on a state: whether it holds.
@@ -106,22 +107,29 @@ pub fn invariant(
         .map_err(|error| threw(&format!("{}.invariants.{name} threw", def.name), &error))
 }
 
-/// An aggregate's `reply(state, command)`: `undefined` without one for the command.
+/// An aggregate's `reply(state, command, events)`: the state after the
+/// command's events, and the events in the order recorded; `undefined`
+/// without one for the command.
 pub fn reply(
     def: &ModelDef,
     aggregate: usize,
     state: &JsVal,
     command: &str,
     payload: &JsVal,
+    events: &[JsVal],
 ) -> Result<JsVal, Fault> {
     let def = &def.aggregates[aggregate];
-    let what = format!("{}.reply({command})", def.name);
+    let what = || format!("{}.reply({command})", def.name);
     let Some(reply) = &def.reply else {
         return Ok(JsVal::undefined());
     };
-    match reply.call(Some(command), &[state.to_js(), payload.to_js()]) {
+    let events: Array = events.iter().map(JsVal::to_js).collect();
+    match reply.call(
+        Some(command),
+        &[state.to_js(), payload.to_js(), events.into()],
+    ) {
         None => Ok(JsVal::undefined()),
-        Some(Err(error)) => Err(threw(&format!("{what} threw"), &error)),
-        Some(Ok(value)) => snapshot(&value, &what),
+        Some(Err(error)) => Err(threw(&format!("{} threw", what()), &error)),
+        Some(Ok(value)) => snapshot(&value, what),
     }
 }

@@ -40,7 +40,7 @@ pub(crate) fn start(rt: &Shared, starting: Starting<'_>) {
         return;
     };
     let run = RunKey::new(inner.model.sagas[at].name.clone(), key);
-    inner.access.write(Resource::Run(run.clone()));
+    inner.polling.access.write(Resource::Run(run.clone()));
     if inner.sagas.contains_key(&run) {
         return;
     }

@@ -5,8 +5,7 @@
 use crate::dynamic::{Name, StreamRef};
 use crate::message::Defect;
 use crate::runtime::{InOrder, drive};
-use crate::time::{Timestamp, millis};
-use std::cell::RefCell;
+use crate::time::Timestamp;
 use std::future::poll_fn;
 use std::task::Poll;
 use std::time::Duration;
@@ -33,7 +32,7 @@ impl Host {
     /// The time on its clock.
     #[must_use]
     pub fn now(&self) -> Timestamp {
-        Timestamp::from_millis(self.shared().borrow().now)
+        Timestamp::from_millis(self.rt.borrow().now)
     }
 
     /// Set the clock. Nothing falls due until the host settles.
@@ -41,7 +40,7 @@ impl Host {
     /// # Errors
     /// `at` is earlier than now: the clock only moves forward.
     pub fn set_clock(&self, at: Timestamp) -> Result<(), ClockMovedBack> {
-        let mut inner = self.shared().borrow_mut();
+        let mut inner = self.rt.borrow_mut();
         let now = Timestamp::from_millis(inner.now);
         if at < now {
             return Err(ClockMovedBack { now, at });
@@ -52,18 +51,14 @@ impl Host {
 
     /// Move the clock forward. Nothing falls due until the host settles.
     pub fn advance(&self, by: Duration) {
-        let mut inner = self.shared().borrow_mut();
-        inner.now = inner.now.saturating_add(millis(by));
+        self.rt.borrow_mut().advance(by);
     }
 
     /// When the next thing falls due: the earliest scheduled command, a
     /// saga's sleep, or a wait's timeout. `None`: nothing waits on the clock.
     #[must_use]
     pub fn next_wake(&self) -> Option<Timestamp> {
-        self.shared()
-            .borrow()
-            .next_due()
-            .map(Timestamp::from_millis)
+        self.rt.borrow().next_due().map(Timestamp::from_millis)
     }
 
     /// Run the model until it is idle (upstream's `drain`): fire what is
@@ -79,14 +74,14 @@ impl Host {
     /// (a policy or a saga loops); or it was asked for from inside itself
     /// (an adapter's call settling the host).
     pub async fn settle(&self) -> Result<(), SettleError> {
-        let scheduler = RefCell::new(InOrder);
+        let mut scheduler = InOrder;
         let settled = poll_fn(|cx| {
             if self.driving.replace(true) {
                 return Poll::Ready(Err(SettleError::Reentered));
             }
-            let polled = drive(self.shared(), &scheduler, cx);
+            let polled = drive(&self.rt, &mut scheduler, cx);
             self.driving.set(false);
-            polled.map_err(SettleError::from)
+            polled
         })
         .await;
         // A run may have ended: what waits on one looks again.
@@ -100,14 +95,14 @@ impl Host {
     /// commit that failed.
     #[must_use]
     pub fn failures(&self) -> Vec<Failure> {
-        let inner = self.shared().borrow();
+        let inner = self.rt.borrow();
         inner.failures.iter().cloned().map(Failure).collect()
     }
 
     /// Every saga run that died so far, oldest first.
     #[must_use]
     pub fn deaths(&self) -> Vec<SagaDeath> {
-        let inner = self.shared().borrow();
+        let inner = self.rt.borrow();
         (inner.deaths.iter())
             .map(|death| SagaDeath {
                 saga: death.run.saga.clone(),
@@ -120,7 +115,7 @@ impl Host {
     /// Every event committed so far, in the order they were.
     #[must_use]
     pub fn commits(&self) -> Vec<Committed> {
-        let inner = self.shared().borrow();
+        let inner = self.rt.borrow();
         (inner.commits.iter())
             .map(|&(place, seq)| Committed {
                 stream: inner.streams[place].source.clone(),

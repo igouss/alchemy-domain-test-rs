@@ -7,6 +7,7 @@ pub enum HolderCardEvent {
 
 /// The card a holder is shown: who holds the account, and its balance.
 /// Written by the `HolderCards` projection.
+#[derive(Debug)]
 pub struct HolderCard;
 
 impl Stream for HolderCard {

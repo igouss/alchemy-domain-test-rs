@@ -27,6 +27,13 @@ export interface Built {
   readonly scope: Scope.Closeable;
 }
 
+/** What the run's Layer implements `block` with; a Layer that does not fails the run, naming `what` it lacks. */
+export const implementationOf = <A>(run: Built, block: any, what: string): A => {
+  const found = Context.getOrUndefined(run.implementations, block) as A | undefined;
+  if (found === undefined) throw new Error("the story's layer does not implement the " + what);
+  return found;
+};
+
 /** `build` and `release` for the binding: one build of the story's Layer per run. */
 export const storyLayer = (session: Session) => {
   const { options, outer } = session;

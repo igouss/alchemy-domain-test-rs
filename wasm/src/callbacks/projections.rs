@@ -8,7 +8,7 @@ use crate::js;
 use crate::run_handle::RunHandle;
 use crate::value::JsVal;
 use alchemy_domain_test::aggregate::Envelope;
-use alchemy_domain_test::dynamic::Fault;
+use alchemy_domain_test::dynamic::{Fault, Name};
 use alchemy_domain_test::message::Defect;
 use alchemy_domain_test::view::To;
 use js_sys::Function;
@@ -74,8 +74,8 @@ pub fn project(
         ("source", source_of(def, input.source, input.id)),
         ("event", input.event.to_js()),
         ("state", input.state.map_or(JsValue::NULL, JsVal::to_js)),
-        ("envelope", envelope_of(input.envelope)),
-        ("position", js::uint(input.position)),
+        ("envelope", envelope_of(input.envelope)?),
+        ("position", js::int(input.position).map_err(js::fault)?),
     ]);
     let answer = match projection_def
         .project
@@ -93,8 +93,8 @@ pub fn project(
 /// the place of those appended for it (`Stream.rewrite`). Either handler
 /// may answer either, as upstream's may call either.
 pub enum Written {
-    Append(usize, JsVal),
-    Replace(usize, Vec<JsVal>),
+    Append(Name, JsVal),
+    Replace(Name, Vec<JsVal>),
 }
 
 /// What a handler answered: a list of writes, or nothing.
@@ -105,15 +105,18 @@ fn written(def: &ModelDef, answer: &JsValue, what: &str) -> Result<Vec<Written>,
     let mut writes = Vec::new();
     for entry in js::list(answer, what).map_err(js::fault)? {
         let stream = js::string(&js::get(&entry, "stream"), &format!("{what}'s stream"))
-            .and_then(|stream| def.stream(&stream))
+            .and_then(|stream| def.stream(&stream).map(|known| known.name.clone()))
             .map_err(js::fault)?;
         let events = js::get(&entry, "events");
         writes.push(if events.is_undefined() {
-            Written::Append(stream, snapshot(&js::get(&entry, "event"), what)?)
+            Written::Append(
+                stream,
+                snapshot(&js::get(&entry, "event"), || what.to_string())?,
+            )
         } else {
             let events = js::list(&events, &format!("{what}'s events")).map_err(js::fault)?;
             let taken = (events.iter())
-                .map(|event| snapshot(event, what))
+                .map(|event| snapshot(event, || what.to_string()))
                 .collect::<Result<Vec<_>, _>>()?;
             Written::Replace(stream, taken)
         });
@@ -182,8 +185,8 @@ pub fn project_rewrite(
             input.after.map_or(JsValue::UNDEFINED, JsVal::to_js),
         ),
         ("state", input.state.map_or(JsValue::NULL, JsVal::to_js)),
-        ("envelope", envelope_of(input.envelope)),
-        ("position", js::uint(input.position)),
+        ("envelope", envelope_of(input.envelope)?),
+        ("position", js::int(input.position).map_err(js::fault)?),
     ]);
     let answer = match rewrite.call2(&JsValue::UNDEFINED, &given, run.value()) {
         Ok(answer) => answer,

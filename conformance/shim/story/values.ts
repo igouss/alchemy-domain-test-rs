@@ -2,6 +2,8 @@
 import * as DateTime from "effect/DateTime";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
+// Pure helpers of upstream's kernel: a rejection class's tag.
+import { rejectionTag } from "../../node_modules/@alchemy.run/domain/lib/internal.js";
 
 /** An event's envelope as the binding hands it over (`at` in epoch ms). */
 export type EnvelopeJson = { readonly id: string; readonly stream: string; readonly seq: number; readonly at: number; readonly commandId: string; readonly correlationId: string };
@@ -28,12 +30,12 @@ export const normalize = (value: unknown, redact = false): unknown => {
   return value;
 };
 /** Upstream's partial match (Story.ts). */
-export const partial = (expected: unknown, actual: unknown): boolean => {
-  const e = normalize(expected);
-  const a = normalize(actual);
+export const partial = (expected: unknown, actual: unknown): boolean => matches(normalize(expected), normalize(actual));
+/** `partial` on normalized values: normalizing a part of one changes nothing. */
+const matches = (e: unknown, a: unknown): boolean => {
   if (e !== null && typeof e === "object" && !Array.isArray(e)) {
     if (a === null || typeof a !== "object") return false;
-    return Object.keys(e).every((k) => partial((e as any)[k], (a as any)[k]));
+    return Object.keys(e).every((k) => matches((e as any)[k], (a as any)[k]));
   }
   return JSON.stringify(e) === JSON.stringify(a);
 };
@@ -43,7 +45,6 @@ export interface Codec {
   readonly decode: (json: unknown) => unknown;
 }
 const codecCache = new WeakMap<object, Codec>();
-/** A schema's JSON codec, as the kernel stores values (Kernel.ts jsonCodec). */
 /**
  * Redacted values cross to the runtime marked where they are, `{"~redacted": json}`:
  * the runtime compares them by value and prints them as `<redacted>`, as upstream's
@@ -71,6 +72,7 @@ const unmarkRedacted = (json: unknown): unknown => {
   }
   return json;
 };
+/** A schema's JSON codec, as the kernel stores values (Kernel.ts jsonCodec). */
 export const codecOf = (schema: any): Codec => {
   let codec = codecCache.get(schema);
   if (!codec) {
@@ -82,19 +84,40 @@ export const codecOf = (schema: any): Codec => {
   }
   return codec;
 };
+const structCodecs = new WeakMap<object, Codec>();
+const noFields = {};
+/** The codec of a struct of these fields, made once per fields record. */
+export const structCodec = (fields: object = noFields): Codec => {
+  let codec = structCodecs.get(fields);
+  if (!codec) {
+    codec = codecOf(Schema.Struct(fields as Schema.Struct.Fields));
+    structCodecs.set(fields, codec);
+  }
+  return codec;
+};
+/** The codec of what an external operation succeeds with: a schema, a struct's fields, or nothing. */
+export const successCodec = (spec: any): Codec =>
+  spec.success === undefined ? codecOf(Schema.Void) : "ast" in spec.success ? codecOf(spec.success) : structCodec(spec.success);
+
 /** Upstream's encodeInstance (Story.ts): an event, rejection or command by its own class. */
 export const encodeInstance = (value: any): unknown => codecOf(value.constructor).encode(value);
+/** An error as it crosses: a tagged one by its own class, anything else (or one its class cannot encode) normalized. */
+export const encodeError = (e: any): unknown => {
+  try {
+    return e !== null && typeof e === "object" && "_tag" in e ? encodeInstance(e) : normalize(e);
+  } catch {
+    return normalize(e);
+  }
+};
 
 export const OrderTypeId = Symbol.for("alchemy/Domain/Story.Order");
 export const isOrder = (value: unknown): value is { readonly items: ReadonlyArray<unknown> } =>
   value !== null && typeof value === "object" && OrderTypeId in value;
 
-export const tagOfRejection = (r: any): string | undefined => {
-  try {
-    return new r({} as never)._tag;
-  } catch {
-    return undefined;
-  }
+/** A rejection as the runtime answered it, decoded by the class among `rejects` of its tag; as it is without one. */
+export const decodeRejection = (rejects: ReadonlyArray<any>, json: any): unknown => {
+  const cls = rejects.find((r) => rejectionTag(r) === json?._tag);
+  return cls ? codecOf(cls).decode(json) : json;
 };
 
 /** The service a Provide step names, by key; values that do not survive JSON go by handle. */
@@ -126,5 +149,8 @@ export const takeValue = (handles: Handles, value: any): unknown =>
   value !== null && typeof value === "object" && typeof value[HandleMark] === "string" ? handles.values.get(value[HandleMark]) : value;
 
 /** A query's input, as its `input` fields' schema encodes it. */
-export const queryInputCodec = (query: any) => codecOf(Schema.Struct(query.definition.input ?? {}));
-export const encodeSagaInput = (saga: any, input: unknown) => codecOf(Schema.Struct(saga.definition.input ?? {})).encode(input ?? {});
+export const queryInputCodec = (query: any) => structCodec(query.definition.input);
+/** A saga's input, and its result (none without `result` fields), as their fields' schemas encode them. */
+export const sagaInputCodec = (saga: any) => structCodec(saga.definition.input);
+export const sagaResultCodec = (saga: any): Codec | undefined => (saga.definition.result ? structCodec(saga.definition.result) : undefined);
+export const encodeSagaInput = (saga: any, input: unknown) => sagaInputCodec(saga).encode(input ?? {});

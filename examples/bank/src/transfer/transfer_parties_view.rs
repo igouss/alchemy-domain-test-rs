@@ -16,6 +16,7 @@ pub struct PartyTotals {
 /// What each account was asked to pay out and to receive: a requested
 /// transfer reaches its sender's key through the `sender` route, and its
 /// receiver's through the `receiver` route.
+#[derive(Debug)]
 pub struct TransferParties;
 
 impl View for TransferParties {

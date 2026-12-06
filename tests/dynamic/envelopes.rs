@@ -53,11 +53,15 @@ fn mirrored() -> alchemy_domain_test::model::Model {
             let command = of_note(command)?;
             Ok(Ok(vec![note("Written", &command.account, &command.text)]))
         },
-        |_: &Val, _: &Val| Ok(note("Ok", "", "")),
+        |_: &Val, _: &[Val], _: &Val| Ok(note("Ok", "", "")),
     );
     let mirror: PolicyHandler = Rc::new(|_, cx, trigger: TriggerVal| {
         Box::pin(async move {
-            let copy = note("Write", &trigger.key, &trigger.command_id);
+            let copy = note(
+                "Write",
+                &trigger.key,
+                trigger.envelope.envelope().command_id,
+            );
             drop(cx.send_val(copy).await);
         })
     });
@@ -75,7 +79,10 @@ fn mirrored() -> alchemy_domain_test::model::Model {
             PolicySpec::new("Mirror", move |_| Ok(mirror.clone())).source(
                 PolicySourceSpec::new(account()).keys(|trigger: &TriggerVal| {
                     Ok(if trigger.source.key() == "a-1" {
-                        vec![To::key(format!("copy-of-{}", trigger.correlation_id))]
+                        vec![To::key(format!(
+                            "copy-of-{}",
+                            trigger.envelope.envelope().correlation_id
+                        ))]
                     } else {
                         Vec::new()
                     })
@@ -88,10 +95,10 @@ fn mirrored() -> alchemy_domain_test::model::Model {
                 .source(
                     ViewSourceSpec::new(account())
                         .keys(|delivered: &DeliveryVal<'_>| {
-                            Ok(vec![To::key(delivered.correlation_id)])
+                            Ok(vec![To::key(delivered.envelope.correlation_id)])
                         })
                         .fold(|state: &mut Val, folding: &FoldVal<'_>| {
-                            *state = note("Folded", folding.key, folding.command_id);
+                            *state = note("Folded", folding.key, folding.envelope.command_id);
                             Ok(())
                         }),
                 ),

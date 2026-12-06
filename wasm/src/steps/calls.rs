@@ -1,6 +1,6 @@
 //! Steps about calls to external operations: `Call`, `Answer` and `Returned`.
 
-use super::{optional_text, predicate, text, value};
+use super::{predicate, text, value};
 use crate::def::ModelDef;
 use crate::js::{self, get, has, invalid};
 use crate::value::{JsVal, Thrown};
@@ -15,7 +15,7 @@ pub(super) fn call(
 ) -> Result<DynScenario, JsValue> {
     let at = def.operation(&text(step, "system")?, &text(step, "operation")?)?;
     let operation = def.operations[at].reference();
-    let call_tag = optional_text(step, "tag")?;
+    let call_tag = js::optional_string(&get(step, "tag"), "tag")?;
     let accepts: Box<dyn Fn(&Val) -> bool> = if has(step, "check") {
         Box::new(predicate(js::function(&get(step, "check"), "check")?))
     } else if has(step, "args") {
@@ -42,7 +42,7 @@ pub(super) fn answer(
 ) -> Result<DynScenario, JsValue> {
     let at = def.operation(&text(step, "system")?, &text(step, "operation")?)?;
     let operation = def.operations[at].reference();
-    let call_tag = optional_text(step, "tag")?;
+    let call_tag = js::optional_string(&get(step, "tag"), "tag")?;
     let exit = get(step, "exit");
     let kind = js::string(&get(&exit, "_tag"), "exit._tag")?;
     let exit_value = |key: &str| value(&exit, key).map(Val::new);
@@ -69,7 +69,7 @@ pub(super) fn returned(
 ) -> Result<DynScenario, JsValue> {
     let at = def.operation(&text(step, "system")?, &text(step, "operation")?)?;
     let operation = def.operations[at].reference();
-    let call_tag = optional_text(step, "tag")?;
+    let call_tag = js::optional_string(&get(step, "tag"), "tag")?;
     let expected = get(step, "expected");
     let kind = js::string(&get(&expected, "_tag"), "expected._tag")?;
     let expected_value = |key: &str| value(&expected, key).map(Val::new);

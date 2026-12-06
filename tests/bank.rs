@@ -1,5 +1,4 @@
 use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::verify::{RuleId, Standing};
 use bank_domain::*;
 use std::time::Duration;
 
@@ -327,18 +326,15 @@ fn the_bank_keeps_its_rules() {
         .walks(50, 10)
         .run()
         .expect("no sequence breaks a rule");
-    assert!(
-        report
-            .rules
-            .iter()
-            .any(|rule| rule.id == RuleId::new("Account", "NeverOverdrawn")
-                && rule.standing == Standing::Checked)
-    );
-    assert!(
-        report
-            .rules
-            .iter()
-            .any(|rule| rule.id == RuleId::new("Bank", "ATransferCompletes")
-                && rule.standing == Standing::Reached)
+    assert_eq!(
+        report.to_string(),
+        [
+            "  ✓ Account.NeverOverdrawn (invariant): checked, looked at 295 times",
+            "  ✓ Account.AFlaggedAccountStaysFlagged (transition): checked, looked at 295 times",
+            "  ✓ Bank.EveryTransferEnds (eventually): checked, looked at 308 times",
+            "  ✓ Bank.ATransferCompletes (sometimes): reached, looked at 118 times",
+            "  308 sequences run",
+        ]
+        .join("\n")
     );
 }

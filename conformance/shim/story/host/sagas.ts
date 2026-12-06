@@ -7,7 +7,6 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
-import * as Schema from "effect/Schema";
 import { Workflow, WorkflowEngine } from "effect/workflow";
 // Pure helpers of upstream's kernel: the id a ref names.
 import { targetId } from "../../../node_modules/@alchemy.run/domain/lib/internal.js";
@@ -15,7 +14,7 @@ import { fxCall } from "../fx.ts";
 import type { Built } from "../layer.ts";
 import { dieNP } from "../notPorted.ts";
 import type { Session } from "../session.ts";
-import { codecOf, encodeSagaInput, tagOfRejection } from "../values.ts";
+import { codecOf, decodeRejection, encodeSagaInput, sagaResultCodec } from "../values.ts";
 
 /** One run's workflow engine: the runtime performs its waits (sleeps, signals). */
 export const workflowEngine = (registered: Built["registered"]) => {
@@ -56,12 +55,8 @@ export const workflowEngine = (registered: Built["registered"]) => {
 // A run's handle (upstream's Saga.Run) over the runtime's: fx.status, fx.result and fx.signal.
 const sagaRun = (saga: any, key: unknown): any => {
   const id = targetId(key);
-  const resultSchema = saga.definition.result ? Schema.Struct(saga.definition.result) : undefined;
-  const decodeResult = (json: unknown) => (resultSchema ? codecOf(resultSchema).decode(json) : undefined);
-  const decodeSagaRejection = (json: any) => {
-    const cls = (saga.definition.rejects ?? []).find((r: any) => tagOfRejection(r) === json?._tag || (r.identifier ?? r.tag ?? r._tag) === json?._tag);
-    return cls ? codecOf(cls).decode(json) : json;
-  };
+  const decodeResult = (json: unknown) => sagaResultCodec(saga)?.decode(json);
+  const decodeSagaRejection = (json: unknown) => decodeRejection(saga.definition.rejects ?? [], json);
   const status = Effect.map(fxCall((fx) => fx.status(saga.sagaName, id)), (s: any) => {
     if (s._tag === "Completed") return { _tag: "Completed", result: decodeResult(s.result) };
     if (s._tag === "Rejected") return { _tag: "Rejected", rejection: decodeSagaRejection(s.rejection) };
@@ -84,7 +79,7 @@ export const hostSagas = (session: Session) => {
     session.hostContext = Context.add(session.hostContext, saga, {
       start: (key: unknown, input: unknown) =>
         Effect.gen(function* () {
-          const encoded = yield* Effect.try({ try: () => encodeSagaInput(saga, input), catch: (e) => e }).pipe(Effect.orDie);
+          const encoded = yield* Effect.sync(() => encodeSagaInput(saga, input));
           yield* fxCall((fx) => fx.start(saga.sagaName, targetId(key), encoded));
           return sagaRun(saga, key);
         }),

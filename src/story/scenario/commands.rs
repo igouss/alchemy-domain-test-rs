@@ -11,6 +11,7 @@ use super::Scenario;
 /// The type of a [`Scenario`] (or a [`Spec`](crate::spec::Spec)) whose last
 /// `when` sent a `C`: `rejected` and `replied` take only what that
 /// command declares.
+#[derive(Debug)]
 pub struct After<C>(PhantomData<C>);
 
 impl<C: Command> Scenario<After<C>> {

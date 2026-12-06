@@ -27,7 +27,7 @@ pub use views::ViewDef;
 use crate::js::{self, get, invalid, not_ported};
 use crate::spec;
 use aggregates::{Aggregates, read_aggregates};
-use alchemy_domain_test::dynamic::{Name, Origin};
+use alchemy_domain_test::dynamic::{Name, Origin, StreamRef};
 use decisions::read_decisions;
 use externals::read_operations;
 use js_sys::Function;
@@ -88,15 +88,6 @@ fn present(value: &JsValue) -> bool {
     true
 }
 
-fn unique(names: &[Name], kind: &str) -> Result<(), JsValue> {
-    for (at, name) in names.iter().enumerate() {
-        if names[..at].contains(name) {
-            return Err(invalid(format!("two {kind} are named {name}")));
-        }
-    }
-    Ok(())
-}
-
 impl ModelDef {
     /// Read a model's definition. See the README for its shape. Each kind of
     /// block is read and checked in turn, in the order of this function.
@@ -124,13 +115,13 @@ impl ModelDef {
         let views = read_views(&view_defs, &sources)?;
         let policies = read_policies(def, &sources)?;
         let streams = read_streams(def)?;
-        let projections = read_projections(def, &sources, &streams)?;
-        let decisions = read_decisions(def, &aggregates, &commands)?;
+        let projections = read_projections(def, &sources)?;
+        let decisions = read_decisions(def, &aggregates)?;
         let queries = read_queries(def)?;
         let sagas = read_sagas(def)?;
         let operations = read_operations(def)?;
-        let rewrites = read_rewrites(def, &sources)?;
-        let compactions = read_compactions(def, &sources)?;
+        let rewrites = read_rewrites(def)?;
+        let compactions = read_compactions(def)?;
         let build = js::optional_function(&get(def, "build"), "build")?;
         let release = js::optional_function(&get(def, "release"), "release")?;
         if release.is_some() && build.is_none() {
@@ -163,11 +154,27 @@ impl ModelDef {
         invalid(format!("the model {} has no {kind} {name}", self.name))
     }
 
-    pub fn aggregate(&self, name: &str) -> Result<usize, JsValue> {
-        self.aggregates
-            .iter()
-            .position(|a| a.name == name)
-            .ok_or_else(|| self.missing("aggregate", name))
+    /// The block of a kind under a name, among `items`.
+    fn find<'a, T>(
+        &self,
+        items: &'a [T],
+        name_of: fn(&T) -> &Name,
+        kind: &str,
+        name: &str,
+    ) -> Result<&'a T, JsValue> {
+        (items.iter())
+            .find(|item| *name_of(item) == name)
+            .ok_or_else(|| self.missing(kind, name))
+    }
+
+    pub fn aggregate(&self, name: &str) -> Result<&AggregateDef, JsValue> {
+        self.find(&self.aggregates, |a| &a.name, "aggregate", name)
+    }
+
+    /// An instance of one of the model's aggregates: its stream.
+    pub fn instance(&self, aggregate: &str, id: String) -> Result<StreamRef, JsValue> {
+        let name = self.aggregate(aggregate)?.name.clone();
+        Ok(StreamRef::aggregate(name, id))
     }
 
     /// A source's name: its aggregate's or its view's.
@@ -186,46 +193,20 @@ impl ModelDef {
         }
     }
 
-    pub fn view(&self, name: &str) -> Result<usize, JsValue> {
-        self.views
-            .iter()
-            .position(|v| v.name == name)
-            .ok_or_else(|| self.missing("view", name))
+    pub fn view(&self, name: &str) -> Result<&ViewDef, JsValue> {
+        self.find(&self.views, |v| &v.name, "view", name)
     }
 
-    pub fn query(&self, name: &str) -> Result<usize, JsValue> {
-        self.queries
-            .iter()
-            .position(|q| q.name == name)
-            .ok_or_else(|| self.missing("query", name))
+    pub fn query(&self, name: &str) -> Result<&QueryDef, JsValue> {
+        self.find(&self.queries, |q| &q.name, "query", name)
     }
 
-    pub fn stream(&self, name: &str) -> Result<usize, JsValue> {
-        self.streams
-            .iter()
-            .position(|s| s.name == name)
-            .ok_or_else(|| self.missing("stream", name))
+    pub fn stream(&self, name: &str) -> Result<&StreamDef, JsValue> {
+        self.find(&self.streams, |s| &s.name, "stream", name)
     }
 
-    pub fn rewrite(&self, name: &str) -> Result<usize, JsValue> {
-        self.rewrites
-            .iter()
-            .position(|r| r.name == name)
-            .ok_or_else(|| self.missing("rewrite", name))
-    }
-
-    pub fn compaction(&self, name: &str) -> Result<usize, JsValue> {
-        self.compactions
-            .iter()
-            .position(|c| c.name == name)
-            .ok_or_else(|| self.missing("compaction", name))
-    }
-
-    pub fn saga(&self, name: &str) -> Result<usize, JsValue> {
-        self.sagas
-            .iter()
-            .position(|s| s.name == name)
-            .ok_or_else(|| self.missing("saga", name))
+    pub fn saga(&self, name: &str) -> Result<&SagaDef, JsValue> {
+        self.find(&self.sagas, |s| &s.name, "saga", name)
     }
 
     /// A service, by its key: named, as the services a callback is given
@@ -241,8 +222,8 @@ impl ModelDef {
     }
 
     /// Every service key named so far, in the order first named.
-    pub fn services(&self) -> Vec<Name> {
-        self.services.borrow().clone()
+    pub fn services(&self) -> std::cell::Ref<'_, [Name]> {
+        std::cell::Ref::map(self.services.borrow(), Vec::as_slice)
     }
 }
 
@@ -253,13 +234,10 @@ struct Sources {
 }
 
 impl Sources {
-    fn aggregate_at(&self, name: &str) -> Option<usize> {
-        self.aggregates.iter().position(|known| *known == name)
-    }
-
     /// The aggregate or the view of this name.
     fn at(&self, name: &str) -> Option<SourceDef> {
-        self.aggregate_at(name)
+        (self.aggregates.iter())
+            .position(|known| *known == name)
             .map(SourceDef::Aggregate)
             .or_else(|| {
                 self.views
@@ -286,25 +264,6 @@ impl Sources {
                 })
             })
             .collect()
-    }
-
-    /// The aggregate a rewrite or a compaction is of.
-    fn aggregate(&self, value: &JsValue, what: &str) -> Result<usize, JsValue> {
-        let aggregate = js::string(value, what)?;
-        self.aggregate_at(&aggregate).ok_or_else(|| {
-            invalid(format!(
-                "{what} is {aggregate}, which is not an aggregate of the model"
-            ))
-        })
-    }
-}
-
-/// The event tags a block takes (`on`); all of them when `None`.
-fn tags(value: &JsValue, what: &str) -> Result<Option<Vec<String>>, JsValue> {
-    if value.is_undefined() {
-        Ok(None)
-    } else {
-        js::strings(value, what).map(Some)
     }
 }
 

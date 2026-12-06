@@ -6,8 +6,8 @@
 use super::dynamic::{Value, accounts_with};
 use super::*;
 use alchemy_domain_test::dynamic::{
-    DynEffects, DynScenario, DynStory, Name, OperationRef, OperationSpec, Origin, PolicyHandler,
-    PolicySourceSpec, PolicySpec, RunCause, SagaHandler, SagaSpec, StreamRef, Val,
+    DynEffects, DynScenario, DynStory, Name, OperationAdapter, OperationRef, OperationSpec, Origin,
+    PolicyHandler, PolicySourceSpec, PolicySpec, RunCause, SagaHandler, SagaSpec, StreamRef, Val,
 };
 use alchemy_domain_test::message::Exit;
 use alchemy_domain_test::saga::SagaStatus;
@@ -136,7 +136,7 @@ fn an_adapter_that_observes_its_calls_runs_in_the_callers_span() {
     let recorder = Recorder::new();
     let story = Story::new(model)
         .telemetry(recorder.clone())
-        .adapt_operation_observing(&score, adapter);
+        .adapt_operation(&score, OperationAdapter::observing(adapter));
     DynScenario::new()
         .when(deposit("a-1", 5))
         .then(&StreamRef::aggregate("Account", "a-1"), [deposited(5)])

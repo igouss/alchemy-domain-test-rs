@@ -72,8 +72,6 @@ pub fn model(def: &Rc<ModelDef>) -> ModelSpec {
     spec
 }
 
-/// The state of a source after an event, as a handler is given it: a
-/// view's, or none for an aggregate (whose deliveries carry no state).
 /// What a `keyOf` is given for an event delivered from `source`.
 fn keyed<'a>(source: SourceDef, delivered: &DeliveryVal<'a>) -> Result<Keyed<'a>, Fault> {
     Ok(Keyed {
@@ -81,16 +79,12 @@ fn keyed<'a>(source: SourceDef, delivered: &DeliveryVal<'a>) -> Result<Keyed<'a>
         id: delivered.source.key(),
         event: js_of(delivered.event, "an event")?,
         state: source_state(source, delivered.state)?,
-        envelope: callbacks::delivered_envelope(
-            delivered.source,
-            delivered.seq,
-            delivered.at,
-            delivered.command_id,
-            delivered.correlation_id,
-        ),
+        envelope: callbacks::envelope_of(&delivered.envelope)?,
     })
 }
 
+/// The state of a source after an event, as a handler is given it: a
+/// view's, or none for an aggregate (whose deliveries carry no state).
 fn source_state(source: SourceDef, state: &Val) -> Result<Option<&JsVal>, Fault> {
     match source {
         SourceDef::Aggregate(_) => Ok(None),

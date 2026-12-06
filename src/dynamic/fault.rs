@@ -1,5 +1,6 @@
 //! A host's callback that failed.
 
+use crate::message::Defect;
 use std::any::Any;
 use std::fmt;
 use std::rc::Rc;
@@ -44,6 +45,25 @@ impl Fault {
     #[must_use]
     pub fn payload(&self) -> Option<&Rc<dyn Any>> {
         self.payload.as_ref()
+    }
+
+    /// How it reads where it halts a run: `a host callback failed: decide threw`.
+    pub(crate) fn halting(&self) -> Halting<'_> {
+        Halting(self)
+    }
+
+    /// The defect of the step or task it halted, which says so.
+    pub(crate) fn defect(&self) -> Defect {
+        Defect::new(self.halting().to_string())
+    }
+}
+
+/// A fault, as it reads where it halts a run: see [`Fault::halting`].
+pub(crate) struct Halting<'a>(&'a Fault);
+
+impl fmt::Display for Halting<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "a host callback failed: {}", self.0)
     }
 }
 

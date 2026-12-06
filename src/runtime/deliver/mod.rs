@@ -8,7 +8,7 @@ mod views;
 
 use super::{Cause, Inner};
 use crate::aggregate::Envelope;
-use crate::dynamic::{DeliveryVal, Fault, Name, StreamRef, Val};
+use crate::dynamic::{DeliveryVal, Fault, Name, ProjectionSourceSpec, StreamRef, Val};
 use crate::model::ModelDef;
 use crate::telemetry::{Attributes, DomainAttribute};
 use crate::time::Timestamp;
@@ -25,9 +25,7 @@ pub(crate) use views::{EmittedLog, FoldMode, Views};
 pub(crate) struct Delivery {
     /// Names the event wherever it is replayed.
     pub id: Rc<DeliveryId>,
-    /// For a compaction's roll-up: the last `seq` it replaces. A view key
-    /// that folded any of those never folds it.
-    pub rollup: Option<u64>,
+    pub provenance: Provenance,
     /// The instance (or the view key) it came from.
     pub source: StreamRef,
     /// The source's stream, `Aggregate/id` or `View/key`, as labels and envelopes show it.
@@ -37,10 +35,6 @@ pub(crate) struct Delivery {
     /// What recorded the event (or the one a view emitted it for): the
     /// command, its flow, and the span it was decided in.
     pub cause: Rc<Cause>,
-    /// History (a `given` step's events, a compaction's roll-up, and what
-    /// views emit for them): it reaches views and projections, never
-    /// policies, and a view's fold of it is not traced (upstream's `history`).
-    pub history: bool,
     pub event: Val,
     /// The source's state after the event: the view's, or `()` for an aggregate.
     pub state: Val,
@@ -52,10 +46,7 @@ impl Delivery {
             source: &self.source,
             event: &self.event,
             state: &self.state,
-            seq: self.seq,
-            at: self.at,
-            command_id: &self.cause.command_id,
-            correlation_id: &self.cause.correlation_id,
+            envelope: self.envelope(),
         }
     }
 
@@ -85,6 +76,34 @@ impl Delivery {
             &self.cause.command_id,
             &self.cause.correlation_id,
         )
+    }
+}
+
+/// What recorded a delivered event. All but `Decided` is history (upstream's
+/// `history`): it reaches views and projections, never policies, and a
+/// view's fold of it is not traced.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Provenance {
+    /// A command.
+    Decided,
+    /// A `given` step, or a view emitting for history.
+    Given,
+    /// A compaction's roll-up of the events up to `replaces`: a view key
+    /// that folded any of those never folds it.
+    Rollup { replaces: u64 },
+}
+
+impl Provenance {
+    pub fn is_history(self) -> bool {
+        self != Provenance::Decided
+    }
+
+    /// What a view emits for an event of this provenance.
+    pub fn emitted(self) -> Provenance {
+        match self {
+            Provenance::Rollup { .. } => Provenance::Given,
+            other => other,
+        }
     }
 }
 
@@ -147,6 +166,16 @@ pub(crate) fn keyed(key: &str, route: Option<&str>, source_id: &str) -> String {
     }
 }
 
+/// Each source of the model's projections that consumes a delivery's
+/// source: the projection's place, the source's place in it, and the source.
+fn projection_sources<'a>(
+    model: &'a ModelDef,
+    delivery: &'a Delivery,
+) -> impl Iterator<Item = (usize, usize, &'a ProjectionSourceSpec)> {
+    let consumers = model.consumers(delivery.source.origin());
+    (consumers.projections.iter()).map(|&(p, s)| (p, s, &model.projections[p].sources[s]))
+}
+
 impl Inner {
     /// Note a host callback's fault: the first one halts the run at its next
     /// check point, and the callback's answer is taken as nothing.
@@ -167,53 +196,46 @@ impl Inner {
     /// joins the end of the queue. History reaches views and projections,
     /// never policies. Views and projections are reads: they run here, as the
     /// event commits, and order nothing.
-    pub(super) fn deliver(&mut self, mut queue: Vec<Delivery>) {
+    pub(super) fn deliver(&mut self, queue: Vec<Delivery>) {
         let model = self.model.clone();
-        self.journal.extend(queue.iter().cloned());
+        if model.keeps_journal() {
+            self.journal.extend(queue.iter().cloned());
+        }
+        self.cascade(&model, queue, FoldMode::Live, |inner, delivery| {
+            for (p, s, _) in projection_sources(&model, delivery) {
+                inner.project(&model, p, s, delivery);
+            }
+            if delivery.provenance.is_history() {
+                return;
+            }
+            for &(p, s) in &model.consumers(delivery.source.origin()).policies {
+                inner.react(&model, p, s, delivery);
+            }
+        });
+    }
+
+    /// Hand each delivery of `queue` to the views of its source, folding in
+    /// `mode`, then to `then` (its other consumers); what the views emit
+    /// joins the end of the queue.
+    fn cascade(
+        &mut self,
+        model: &ModelDef,
+        mut queue: Vec<Delivery>,
+        mode: FoldMode,
+        mut then: impl FnMut(&mut Self, &Delivery),
+    ) {
         let mut next = 0;
         while next < queue.len() {
-            let emitted = self.consume(&model, &queue[next]);
+            let delivery = &queue[next];
+            let mut emitted = Vec::new();
+            for &(v, s) in &model.consumers(delivery.source.origin()).views {
+                let view = &model.views[v];
+                emitted.extend(self.fold(v, view, &view.sources[s], delivery, mode));
+            }
+            then(self, delivery);
             queue.extend(emitted);
             next += 1;
         }
-    }
-
-    /// Hand one delivery to every consumer of its source: what its views emitted.
-    fn consume(&mut self, model: &ModelDef, delivery: &Delivery) -> Vec<Delivery> {
-        let origin = delivery.source.origin();
-        let mut emitted = Vec::new();
-        for (v, view) in model.views.iter().enumerate() {
-            for source in view
-                .sources
-                .iter()
-                .filter(|source| source.origin == *origin)
-            {
-                emitted.extend(self.fold(v, view, source, delivery, FoldMode::Live));
-            }
-        }
-        for (p, projection) in model.projections.iter().enumerate() {
-            for (s, _) in projection
-                .sources
-                .iter()
-                .enumerate()
-                .filter(|(_, source)| source.origin == *origin)
-            {
-                self.project(model, p, s, delivery);
-            }
-        }
-        if !delivery.history {
-            for (p, policy) in model.policies.iter().enumerate() {
-                for (s, _) in policy
-                    .sources
-                    .iter()
-                    .enumerate()
-                    .filter(|(_, source)| source.origin == *origin)
-                {
-                    self.react(model, p, s, delivery);
-                }
-            }
-        }
-        emitted
     }
 
     /// Rebuild every view by replaying the journal: each projection input
@@ -226,35 +248,16 @@ impl Inner {
         self.folded.clear();
         let mut candidates = Vec::new();
         for committed in &journal {
-            let mut queue = vec![committed.clone()];
-            let mut next = 0;
-            while next < queue.len() {
-                let delivery = queue[next].clone();
-                let origin = delivery.source.origin();
-                for (v, view) in model.views.iter().enumerate() {
-                    for source in view
-                        .sources
-                        .iter()
-                        .filter(|source| source.origin == *origin)
-                    {
-                        let emitted = self.fold(v, view, source, &delivery, FoldMode::Replay);
-                        queue.extend(emitted);
-                    }
-                }
-                for (p, projection) in model.projections.iter().enumerate() {
-                    for (s, source) in projection.sources.iter().enumerate() {
-                        if source.origin != *origin {
-                            continue;
-                        }
-                        for (key, routes) in self.routes(source, &delivery) {
-                            for route in routes {
-                                candidates.push((p, s, key.clone(), route, delivery.clone()));
-                            }
+            let queue = vec![committed.clone()];
+            self.cascade(&model, queue, FoldMode::Replay, |inner, delivery| {
+                for (p, s, source) in projection_sources(&model, delivery) {
+                    for (key, routes) in inner.routes(source, delivery) {
+                        for route in routes {
+                            candidates.push((p, s, key.clone(), route, delivery.clone()));
                         }
                     }
                 }
-                next += 1;
-            }
+            });
         }
         self.journal = journal;
         candidates

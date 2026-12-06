@@ -8,7 +8,7 @@ use crate::js::{self, get, invalid};
 use crate::value::{JsVal, Thrown, js_of};
 use alchemy_domain_test::aggregate::{CommandIdReused, Commit, Receipt};
 use alchemy_domain_test::dynamic::{Fault, Val};
-use alchemy_domain_test::effects::{Due, UnscheduleError};
+use alchemy_domain_test::effects::{Due, ScheduleReceipt, UnscheduleError};
 use alchemy_domain_test::message::Defect;
 use alchemy_domain_test::query::{Page, PageOptions};
 use alchemy_domain_test::rewrite::{
@@ -23,6 +23,11 @@ use wasm_bindgen::{JsCast, JsValue};
 /// `{ok: true, value}`.
 pub fn ok(value: JsValue) -> JsValue {
     js::object(&[("ok", true.into()), ("value", value)])
+}
+
+/// `{ok: true}`: done, with nothing to answer.
+pub fn done() -> JsValue {
+    js::object(&[("ok", true.into())])
 }
 
 /// `{ok: false, error}`.
@@ -72,10 +77,10 @@ pub fn receipt(sent: Result<Receipt<Val>, Val>) -> Result<JsValue, JsValue> {
         Err(rejection) => return Ok(failed(js(&rejection)?)),
     };
     let commit = |commit: &Commit| {
-        js::object(&[
+        Ok(js::object(&[
             ("stream", commit.stream.to_string().into()),
-            ("version", js::uint(commit.version)),
-        ])
+            ("version", js::int(commit.version)?),
+        ]))
     };
     let first = receipt.commits.first();
     let events = (receipt.events.iter())
@@ -90,11 +95,14 @@ pub fn receipt(sent: Result<Receipt<Val>, Val>) -> Result<JsValue, JsValue> {
                 .map_or_else(String::new, |c| c.stream.to_string())
                 .into(),
         ),
-        ("version", js::uint(first.map_or(0, |c| c.version))),
+        ("version", js::int(first.map_or(0, |c| c.version))?),
         ("events", events.into()),
         (
             "commits",
-            receipt.commits.iter().map(commit).collect::<Array>().into(),
+            (receipt.commits.iter())
+                .map(commit)
+                .collect::<Result<Array, JsValue>>()?
+                .into(),
         ),
     ]))
 }
@@ -104,28 +112,39 @@ pub fn receipt(sent: Result<Receipt<Val>, Val>) -> Result<JsValue, JsValue> {
 /// `AlreadyCancelled` or `NotScheduled`).
 pub fn unscheduled(result: Result<(), UnscheduleError>) -> JsValue {
     match result {
-        Ok(()) => js::object(&[("ok", true.into())]),
-        Err(error) => {
-            let unscheduled = error.unscheduled();
-            failed(js::object(&[
-                ("_tag", error.tag().into()),
-                ("aggregate", unscheduled.aggregate.as_str().into()),
-                ("id", unscheduled.id.as_str().into()),
-                ("commandId", unscheduled.command_id.as_str().into()),
-            ]))
-        }
+        Ok(()) => done(),
+        Err(error) => failed(js::object(&[
+            ("_tag", error.kind.tag().into()),
+            ("aggregate", error.stream.name().into()),
+            ("id", error.stream.key().into()),
+            ("commandId", error.command_id.into()),
+        ])),
     }
 }
 
+/// A scheduled command's receipt: `{commandId, at}`.
+///
+/// # Errors
+/// As [`js::int`].
+pub fn schedule_receipt(receipt: ScheduleReceipt) -> Result<JsValue, JsValue> {
+    Ok(js::object(&[
+        ("commandId", receipt.command_id.into()),
+        ("at", js::int(receipt.at.millis())?),
+    ]))
+}
+
 /// A rewrite's receipt: `{stream, aggregate, id, rewriteId, changed}`.
-pub fn rewrite_receipt(receipt: &RewriteReceipt) -> JsValue {
-    js::object(&[
+///
+/// # Errors
+/// As [`js::int`].
+pub fn rewrite_receipt(receipt: &RewriteReceipt) -> Result<JsValue, JsValue> {
+    Ok(js::object(&[
         ("stream", receipt.stream.to_string().into()),
         ("aggregate", receipt.stream.origin().name().as_str().into()),
         ("id", receipt.stream.key().into()),
         ("rewriteId", receipt.rewrite_id.as_str().into()),
-        ("changed", js::uint(receipt.changed)),
-    ])
+        ("changed", js::int(receipt.changed)?),
+    ]))
 }
 
 /// `{_tag: "InvariantBroken", aggregate, id, rewrite, invariant}`.
@@ -140,12 +159,15 @@ pub fn invariant_broken(broken: &InvariantBroken) -> JsValue {
 }
 
 /// A compaction's receipt: `{stream, version, compacted}`.
-pub fn compact_receipt(receipt: &CompactReceipt) -> JsValue {
-    js::object(&[
+///
+/// # Errors
+/// As [`js::int`].
+pub fn compact_receipt(receipt: &CompactReceipt) -> Result<JsValue, JsValue> {
+    Ok(js::object(&[
         ("stream", receipt.stream.to_string().into()),
-        ("version", js::uint(receipt.version)),
-        ("compacted", js::uint(receipt.compacted)),
-    ])
+        ("version", js::int(receipt.version)?),
+        ("compacted", js::int(receipt.compacted)?),
+    ]))
 }
 
 /// `{_tag: "CompactionLossy", aggregate, id, compaction}`.
@@ -232,12 +254,7 @@ pub fn page(page: &JsValue, what: &str) -> Result<PageOptions, JsValue> {
             )));
         };
         if !take.is_nan() {
-            #[expect(
-                clippy::cast_possible_truncation,
-                reason = "rounded down first: `as` takes an infinity, or what lies past i64's bounds, to i64's bound"
-            )]
-            let take = take.floor() as i64;
-            options = options.take(take);
+            options = options.take(js::page_size(take, &format!("{what}.take"))?.into());
         }
     }
     Ok(options)
@@ -276,13 +293,11 @@ pub fn services(services: &JsValue, what: &str) -> Result<Provided, JsValue> {
 /// # Errors
 /// `INVALID`: a `rewriteId` that is not a string.
 pub fn rewrite_options(options: &JsValue, what: &str) -> Result<RewriteOptions, JsValue> {
-    let rewrite_id = get(options, "rewriteId");
     Ok(RewriteOptions {
-        rewrite_id: if rewrite_id.is_undefined() {
-            None
-        } else {
-            Some(js::string(&rewrite_id, &format!("{what}'s rewriteId"))?)
-        },
+        rewrite_id: js::optional_string(
+            &get(options, "rewriteId"),
+            &format!("{what}'s rewriteId"),
+        )?,
     })
 }
 
@@ -295,10 +310,10 @@ pub fn due(when: &JsValue, what: &str) -> Result<Due, JsValue> {
     let at = get(when, "at");
     let after = get(when, "after");
     let due = match (at.is_undefined(), after.is_undefined()) {
-        (false, true) => Due::at(Timestamp::from_millis(js::nearest(js::number(
+        (false, true) => Due::at(Timestamp::from_millis(js::nearest(
             &at,
             &format!("{what}'s at"),
-        )?))),
+        )?)),
         (true, false) => Due::after(Duration::from_millis(js::millis(
             &after,
             &format!("{what}'s after"),
@@ -309,11 +324,10 @@ pub fn due(when: &JsValue, what: &str) -> Result<Due, JsValue> {
             )));
         }
     };
-    let id = get(when, "commandId");
-    Ok(if id.is_undefined() {
-        due
-    } else {
-        due.id(js::string(&id, &format!("{what}'s commandId"))?)
+    let id = js::optional_string(&get(when, "commandId"), &format!("{what}'s commandId"))?;
+    Ok(match id {
+        Some(id) => due.id(id),
+        None => due,
     })
 }
 
@@ -326,5 +340,5 @@ pub fn time(at: &JsValue, what: &str) -> Result<Timestamp, JsValue> {
         return Timestamp::parse(&text)
             .ok_or_else(|| invalid(format!("{what} is not an RFC 3339 time: {text}")));
     }
-    Ok(Timestamp::from_millis(js::nearest(js::number(at, what)?)))
+    Ok(Timestamp::from_millis(js::nearest(at, what)?))
 }

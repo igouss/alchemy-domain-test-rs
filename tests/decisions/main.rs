@@ -25,6 +25,7 @@ pub struct Balance {
     pub balance: i64,
 }
 
+#[derive(Debug)]
 pub struct Account;
 
 impl Aggregate for Account {
@@ -90,6 +91,7 @@ impl Command for TransferMoney {
 }
 
 /// Takes from one account what it gives the other.
+#[derive(Debug)]
 pub struct Transfer;
 
 impl Decision for Transfer {
@@ -147,6 +149,7 @@ pub enum CustomerEvent {
 }
 
 /// An aggregate that only folds: a decision records on it.
+#[derive(Debug)]
 pub struct Customer;
 
 impl Aggregate for Customer {
@@ -177,6 +180,7 @@ pub enum ClaimEvent {
     UsernameClaimed { customer: String },
 }
 
+#[derive(Debug)]
 pub struct UsernameClaim;
 
 impl Aggregate for UsernameClaim {
@@ -212,6 +216,7 @@ impl Command for RegisterCustomer {
 }
 
 /// Registers a customer and claims their username, or neither.
+#[derive(Debug)]
 pub struct Registration;
 
 impl Decision for Registration {
@@ -247,6 +252,7 @@ impl Decision for Registration {
 // ------------------------------------------------------------ a decide that reads who sends
 
 /// Who is sending: provided by the caller.
+#[derive(Debug)]
 pub struct CurrentActor {
     pub account: String,
 }
@@ -267,6 +273,7 @@ impl Command for RefundMoney {
     type Reply = ();
 }
 
+#[derive(Debug)]
 pub struct Refund;
 
 impl Decision for Refund {
@@ -322,6 +329,7 @@ impl Command for PayOut {
 }
 
 /// Pays as many accounts as the command names.
+#[derive(Debug)]
 pub struct Payout;
 
 impl Decision for Payout {
@@ -369,6 +377,7 @@ pub struct Transfers {
 }
 
 /// Folds what decisions record, like any other event.
+#[derive(Debug)]
 pub struct BalanceView;
 
 impl View for BalanceView {

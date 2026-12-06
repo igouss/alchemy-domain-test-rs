@@ -3,7 +3,7 @@
 use crate::callbacks;
 use crate::def::ModelDef;
 use crate::run_handle::RunHandle;
-use crate::value::{JsVal, js_of};
+use crate::value::js_of;
 use alchemy_domain_test::dynamic::{
     AnswerPage, PageVal, PagedQueryHandler, QueryHandler, QuerySpec, Val,
 };
@@ -29,7 +29,7 @@ fn handled(def: &Rc<ModelDef>, q: usize) -> QuerySpec {
             let def = def.clone();
             let handler: QueryHandler = Rc::new(move |input: &Val, ask: &Ask<'_>| {
                 let input = js_of(input, "a query's input")?;
-                Ok(answered(callbacks::ask(&def, q, &run, input, None, ask)?))
+                Ok(callbacks::ask(&def, q, &run, input, None, ask)?.erased())
             });
             Ok(handler)
         });
@@ -52,13 +52,4 @@ fn handled(def: &Rc<ModelDef>, q: usize) -> QuerySpec {
         });
         Ok(PagedQueryHandler { take, answer })
     })
-}
-
-/// A query's answer, as the runtime holds it.
-fn answered(exit: Exit<JsVal, JsVal>) -> Exit<Val, Val> {
-    match exit {
-        Exit::Success(answer) => Exit::Success(Val::new(answer)),
-        Exit::Failure(rejection) => Exit::Failure(Val::new(rejection)),
-        Exit::Die(defect) => Exit::Die(defect),
-    }
 }

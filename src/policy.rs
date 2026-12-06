@@ -2,16 +2,19 @@
 //! sources (a [`PolicySources`]) and [`Reacts`] to each one's events, given
 //! a [`Trigger`] each time, acting through its [`Effects`].
 
-pub(crate) mod lower;
-
 use crate::aggregate::Ref;
-use crate::dynamic::Name;
+use crate::dynamic::{
+    Fault, Name, PolicyHandler, PolicySourceSpec, PolicySpec, Reaction, TriggerVal, Val,
+};
 use crate::effects::Effects;
-use crate::model::PolicySources;
+use crate::message::typed;
+use crate::resources::Resources;
+use crate::runtime::die;
 use crate::time::Timestamp;
-use crate::view::{Source, To};
+use crate::view::{Source, To, parts};
 use std::fmt;
 use std::future::Future;
+use std::rc::Rc;
 
 /// What a policy is given for each event it reacts to.
 pub struct Trigger<S: Source> {
@@ -108,4 +111,81 @@ pub trait Reacts<S: Source>: Policy {
     }
 
     fn react(&self, cx: Effects, trigger: Trigger<S>) -> impl Future<Output = ()>;
+}
+
+/// A trigger of `S`, from the one the runtime hands a policy.
+fn trigger_of<S: Source>(trigger: &TriggerVal) -> Result<Trigger<S>, Fault> {
+    let (event, state) = parts::<S>(&trigger.event, &trigger.state)?;
+    let envelope = trigger.envelope.envelope();
+    Ok(Trigger {
+        key: trigger.key.clone(),
+        route: trigger.route.clone(),
+        source: Ref::new(trigger.source.key()),
+        event: event.clone(),
+        state: state.clone(),
+        seq: envelope.seq,
+        at: envelope.at(),
+        command_id: envelope.command_id.to_string(),
+        correlation_id: envelope.correlation_id.to_string(),
+    })
+}
+
+/// How a policy of type `P` reacts to a trigger of one of its sources.
+type ReactOn<P> = fn(&Rc<P>, Effects, TriggerVal) -> Reaction;
+
+/// How a policy reacts to a trigger of `S`.
+fn react_on<P: Reacts<S>, S: Source>(policy: &Rc<P>, cx: Effects, trigger: TriggerVal) -> Reaction {
+    let policy = policy.clone();
+    Box::pin(async move {
+        match trigger_of::<S>(&trigger) {
+            Ok(trigger) => Reacts::<S>::react(&*policy, cx, trigger).await,
+            Err(fault) => die(&cx.runtime(), fault.to_string()).await,
+        }
+    })
+}
+
+/// The sources a policy reacts to, as its [`Policy::sources`] lists them.
+#[derive(Debug)]
+pub struct PolicySources<P: Policy> {
+    sources: Vec<PolicySourceSpec>,
+    on: Vec<ReactOn<P>>,
+}
+
+impl<P: Policy> PolicySources<P> {
+    /// A source it reacts to: an aggregate, or a view's emitted events.
+    pub fn from<S: Source>(&mut self) -> &mut Self
+    where
+        P: Reacts<S>,
+    {
+        let spec = PolicySourceSpec::new(S::origin())
+            .reacts(|event: &Val| Ok(<P as Reacts<S>>::reacts_to(typed(event, "an event")?)))
+            .keys(|trigger: &TriggerVal| Ok(<P as Reacts<S>>::keys(&trigger_of::<S>(trigger)?)));
+        self.sources.push(PolicySourceSpec {
+            ty: Some(S::block_type()),
+            ..spec
+        });
+        self.on.push(react_on::<P, S>);
+        self
+    }
+}
+
+/// A policy each run builds afresh with `make`, lowered. A source listed
+/// twice is the model's problem, as hosting finds it in any policy.
+pub(crate) fn policy_spec<P: Policy>(make: impl Fn(&mut Resources) -> P + 'static) -> PolicySpec {
+    let mut sources = PolicySources {
+        sources: Vec::new(),
+        on: Vec::new(),
+    };
+    P::sources(&mut sources);
+    let on: Rc<[ReactOn<P>]> = sources.on.into();
+    PolicySpec {
+        sources: sources.sources,
+        ..PolicySpec::new(Name::of_static(P::NAME), move |resources| {
+            let policy = Rc::new(make(resources));
+            let on = on.clone();
+            let handler: PolicyHandler =
+                Rc::new(move |source, cx, trigger| (on[source])(&policy, cx, trigger));
+            Ok(handler)
+        })
+    }
 }

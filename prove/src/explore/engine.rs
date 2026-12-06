@@ -73,7 +73,7 @@ impl Backend for Engine {
                     x.bvadd_no_overflow(&y, true).not(),
                     x.bvadd_no_underflow(&y).not(),
                 ]),
-                "attempt to add with overflow",
+                "Int addition overflowed",
                 at,
             ),
             Arith::Sub => guard(
@@ -81,7 +81,7 @@ impl Backend for Engine {
                     x.bvsub_no_overflow(&y).not(),
                     x.bvsub_no_underflow(&y, true).not(),
                 ]),
-                "attempt to subtract with overflow",
+                "Int subtraction overflowed",
                 at,
             ),
             Arith::Mul => guard(
@@ -89,29 +89,25 @@ impl Backend for Engine {
                     x.bvmul_no_overflow(&y, true).not(),
                     x.bvmul_no_underflow(&y).not(),
                 ]),
-                "attempt to multiply with overflow",
+                "Int multiplication overflowed",
                 at,
             ),
             Arith::Div => {
-                guard(&y.eq(&zero), "attempt to divide by zero", at);
+                guard(&y.eq(&zero), "Int division by zero", at);
                 guard(
                     &x.bvsdiv_no_overflow(&y).not(),
-                    "attempt to divide with overflow",
+                    "Int division overflowed",
                     at,
                 );
             }
             Arith::Rem => {
-                guard(
-                    &y.eq(&zero),
-                    "attempt to calculate the remainder with a divisor of zero",
-                    at,
-                );
+                guard(&y.eq(&zero), "Int remainder by zero", at);
                 guard(
                     &Bool::and(&[
                         x.eq(BV::from_i64(i64::MIN, WIDTH)),
                         y.eq(BV::from_i64(-1, WIDTH)),
                     ]),
-                    "attempt to calculate the remainder with overflow",
+                    "Int remainder overflowed",
                     at,
                 );
             }
@@ -128,11 +124,7 @@ impl Backend for Engine {
 
     fn neg(&self, a: Int, at: &'static Location<'static>) -> Int {
         let x = bv(a, at);
-        guard(
-            &x.bvneg_no_overflow().not(),
-            "attempt to negate with overflow",
-            at,
-        );
+        guard(&x.bvneg_no_overflow().not(), "Int negation overflowed", at);
         Int::from_handle(push_bv(x.bvneg()))
     }
 

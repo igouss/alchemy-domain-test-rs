@@ -2,7 +2,7 @@ use super::{ExecuteTransfer, Transfer, TransferEvent, TransferInput};
 use alchemy_domain_test::prelude::*;
 
 /// Whenever a transfer is requested, execute it.
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct TransferExecution;
 
 impl Policy for TransferExecution {

@@ -1,6 +1,6 @@
 //! The projections, and the streams they write.
 
-use super::{Handlers, SourceDef, Sources, tags, unique};
+use super::{Handlers, SourceDef, Sources};
 use crate::js::{self, get, invalid};
 use alchemy_domain_test::dynamic::Name;
 use js_sys::Function;
@@ -16,8 +16,8 @@ pub struct ProjectionDef {
     /// As a view's `keyOf`: by event tag or source name, a function or
     /// routes; the source's id without an entry.
     pub key_of: Option<Handlers>,
-    /// The streams it writes, by their place in the model's.
-    pub writes: Vec<usize>,
+    /// The streams it writes.
+    pub writes: Vec<Name>,
     /// `(input)` to the entries it appends for that input, `[{stream, event}]`.
     pub project: Function,
     /// `(rewritten)` to the entries that take the place of those it appended
@@ -40,10 +40,6 @@ pub(super) fn read_streams(def: &JsValue) -> Result<Vec<StreamDef>, JsValue> {
             name: Name::from(js::string(&get(&s, "name"), "a stream's name")?),
         });
     }
-    unique(
-        &streams.iter().map(|s| s.name.clone()).collect::<Vec<_>>(),
-        "streams",
-    )?;
     Ok(streams)
 }
 
@@ -51,7 +47,6 @@ pub(super) fn read_streams(def: &JsValue) -> Result<Vec<StreamDef>, JsValue> {
 pub(super) fn read_projections(
     def: &JsValue,
     sources: &Sources,
-    streams: &[StreamDef],
 ) -> Result<Vec<ProjectionDef>, JsValue> {
     let mut projections = Vec::new();
     for p in js::list(&get(def, "projections"), "projections")? {
@@ -62,25 +57,10 @@ pub(super) fn read_projections(
             &what("from"),
             &format!("the projection {projection} consumes"),
         )?;
-        let writes = get(&p, "writes");
-        let writes = if writes.is_undefined() {
-            Vec::new()
-        } else {
-            js::strings(&writes, &what("writes"))?
-        };
-        let writes = writes
-            .iter()
-            .map(|stream| {
-                streams
-                    .iter()
-                    .position(|known| known.name == stream.as_str())
-                    .ok_or_else(|| {
-                        invalid(format!(
-                            "the projection {projection} writes {stream}, which is not a stream of the model"
-                        ))
-                    })
-            })
-            .collect::<Result<Vec<_>, _>>()?;
+        let writes = js::strings(&get(&p, "writes"), &what("writes"))?
+            .into_iter()
+            .map(Name::from)
+            .collect();
         let rewrite = js::optional_function(&get(&p, "rewrite"), &what("rewrite"))?;
         let follows_rewrites =
             js::optional_function(&get(&p, "followsRewrites"), &what("followsRewrites"))?;
@@ -93,7 +73,7 @@ pub(super) fn read_projections(
         projections.push(ProjectionDef {
             name: projection.clone(),
             from,
-            on: tags(&get(&p, "on"), &what("on"))?,
+            on: js::optional_strings(&get(&p, "on"), &what("on"))?,
             key_of: Handlers::read(&get(&p, "keyOf"), &what("keyOf"))?,
             writes,
             project: js::function(&get(&p, "project"), &what("project"))?,
@@ -101,12 +81,5 @@ pub(super) fn read_projections(
             follows_rewrites,
         });
     }
-    unique(
-        &projections
-            .iter()
-            .map(|p| p.name.clone())
-            .collect::<Vec<_>>(),
-        "projections",
-    )?;
     Ok(projections)
 }

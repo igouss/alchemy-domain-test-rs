@@ -4,7 +4,7 @@
 use crate::driver::QueryRef;
 use crate::dynamic::{Name, Val};
 use crate::message::{Message, short_type_name};
-use crate::query::{Page, PageOptions};
+use crate::query::PageOptions;
 use crate::story::{Check, QueryExpect, answered, checked, rows_of};
 use std::rc::Rc;
 
@@ -37,7 +37,7 @@ impl DynSpec {
     }
 
     /// Ask a paged query for a page: its rows pass these checks, in order,
-    /// and there are no more. The query answers a [`Page`] of `Row`s:
+    /// and there are no more. The query answers a [`Page`](crate::query::Page) of `Row`s:
     /// each check is given a row as a [`Val`].
     pub fn query_rows<Row: Message>(
         self,
@@ -47,14 +47,7 @@ impl DynSpec {
         rows: impl IntoIterator<Item = Check>,
     ) -> Self {
         let checks: Vec<Check> = rows.into_iter().collect();
-        let (shown, expect) = rows_of(
-            |answer: &Val| {
-                answer
-                    .downcast_ref::<Page<Row>>()
-                    .map(|page| page.entries.iter().cloned().map(Val::new).collect())
-            },
-            checks.clone(),
-        );
+        let (shown, expect) = rows_of::<Row>(checks.clone());
         self.asking(QueryStep {
             query: QueryRef::named(query),
             input,

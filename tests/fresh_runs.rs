@@ -9,6 +9,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 /// A desk that opens once.
+#[derive(Debug)]
 pub struct Desk;
 #[derive(Clone, Debug, PartialEq, Message)]
 pub enum DeskEvent {
@@ -47,6 +48,7 @@ impl Handles<Open> for Desk {
 }
 
 /// One book every desk notes its opening in.
+#[derive(Debug)]
 pub struct Book;
 #[derive(Clone, Debug, PartialEq, Message)]
 pub enum BookEvent {
@@ -85,7 +87,7 @@ impl Handles<Note> for Book {
 /// explores both orders.
 macro_rules! noter {
     ($name:ident) => {
-        #[derive(Default)]
+        #[derive(Debug, Default)]
         pub struct $name;
         impl Policy for $name {
             const NAME: &'static str = stringify!($name);
@@ -108,10 +110,11 @@ noter!(First);
 noter!(Second);
 
 /// What the book's projection writes: each note's stream and number, once.
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct Rows(RefCell<Vec<String>>);
 
 /// Writes each note into its store, and refuses an input it already holds.
+#[derive(Debug)]
 pub struct Notes {
     pub rows: Rc<Rows>,
 }
@@ -134,6 +137,7 @@ impl Projects<Book> for Notes {
 }
 
 /// How many notes the store holds.
+#[derive(Debug)]
 pub struct NoteCount {
     pub rows: Rc<Rows>,
 }
@@ -194,8 +198,8 @@ fn each_order_a_story_explores_writes_a_store_of_its_own() {
             *rows.0.borrow() == ["Book/all#1".to_string(), "Book/all#2".to_string()]
         })
         .check();
-    // At least once for each of the two orders.
-    assert!(builds.get() >= 2, "built {} times", builds.get());
+    // Once for each of the two orders.
+    assert_eq!(builds.get(), 2);
 }
 
 thread_local! {
@@ -205,6 +209,7 @@ thread_local! {
 
 /// Notes how many openings it saw, in a field of its own: a policy that
 /// keeps state, built with `Default`.
+#[derive(Debug)]
 pub struct Counting {
     seen: Cell<u32>,
 }
@@ -253,14 +258,11 @@ fn a_policy_registered_by_type_is_built_afresh_for_each_run_and_never_to_declare
             )
     };
     scenario().check();
-    let first = COUNTING_BUILT.with(Cell::get);
-    assert!(
-        first >= 2,
-        "one story built {first} policies for its orders"
-    );
+    // One for each of its two orders.
+    assert_eq!(COUNTING_BUILT.with(Cell::get), 2);
     // Another story of the same model builds its own again.
     scenario().check();
-    assert_eq!(COUNTING_BUILT.with(Cell::get), 2 * first);
+    assert_eq!(COUNTING_BUILT.with(Cell::get), 4);
 }
 
 #[test]
@@ -297,6 +299,7 @@ fn a_resource_that_fails_its_check_fails_the_step() {
 }
 
 /// A value a run holds while it lives: it counts itself out when dropped.
+#[derive(Debug)]
 pub struct Lease(Rc<Cell<i64>>);
 impl Drop for Lease {
     fn drop(&mut self) {
@@ -305,6 +308,7 @@ impl Drop for Lease {
 }
 
 /// No step sends it: a saga waiting for it waits past the end of every story.
+#[derive(Debug)]
 pub struct Unsent;
 impl Signal for Unsent {
     const NAME: &'static str = "Unsent";
@@ -312,6 +316,7 @@ impl Signal for Unsent {
 }
 
 /// Holds its run's lease (only for its drop), and waits for a signal no step sends.
+#[derive(Debug)]
 pub struct Waits {
     _lease: Rc<Lease>,
 }
@@ -327,7 +332,7 @@ impl Saga for Waits {
 }
 
 /// Starts a waiting run for each desk that opens.
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct StartWaiting;
 impl Policy for StartWaiting {
     const NAME: &'static str = "StartWaiting";

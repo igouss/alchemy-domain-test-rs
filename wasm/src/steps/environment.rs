@@ -17,7 +17,7 @@ pub(super) fn clock(sc: DynScenario, step: &JsValue) -> Result<DynScenario, JsVa
     Ok(if let Some(text) = at.as_string() {
         sc.clock(ClockAt::parse(&text))
     } else {
-        let millis = js::nearest(js::number(&at, "at")?);
+        let millis = js::nearest(&at, "at")?;
         sc.clock(ClockAt::At(Timestamp::from_millis(millis)))
     })
 }
@@ -25,9 +25,9 @@ pub(super) fn clock(sc: DynScenario, step: &JsValue) -> Result<DynScenario, JsVa
 /// An `Advance` step: milliseconds, back when negative; anything else is not a duration.
 pub(super) fn advance(sc: DynScenario, step: &JsValue) -> DynScenario {
     let by = get(step, "by");
-    match by.as_f64().filter(|ms| ms.is_finite()) {
-        Some(ms) => sc.advance(Advance::millis(js::nearest(ms))),
-        None => sc.advance(Advance::Invalid(js::describe(&by))),
+    match js::nearest(&by, "by") {
+        Ok(ms) => sc.advance(Advance::millis(ms)),
+        Err(_) => sc.advance(Advance::Invalid(js::describe(&by))),
     }
 }
 

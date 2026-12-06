@@ -116,6 +116,7 @@ impl<T: fmt::Debug> fmt::Debug for Sealed<T> {
 /// What seals the values a command carries to be sealed, as the command
 /// arrives: the runtime hands one to [`Message::seal`](crate::message::Message::seal),
 /// and nothing else can make one.
+#[derive(Debug)]
 pub struct Seal(Held);
 
 impl Seal {

@@ -446,7 +446,13 @@ mod tests {
         );
         let text = render(&models);
         assert_eq!(parse(&text).unwrap(), models);
-        assert!(parse("model Bank\nrule A.B invariant\n  x\n").is_err());
-        assert!(parse("nonsense").is_err());
+        assert_eq!(
+            parse("model Bank\nrule A.B invariant\n  x\n"),
+            Err("the last rule has no `end`".into())
+        );
+        assert_eq!(
+            parse("nonsense"),
+            Err("line 1: \"nonsense\" is not a line of a lock file".into())
+        );
     }
 }

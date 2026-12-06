@@ -42,7 +42,7 @@ fn tallies() -> Model {
             let n = number::<Bump>(command, |bump| bump.n)?;
             Ok(Ok(vec![Val::new(Bumped { n })]))
         },
-        |state, _| Ok(state.clone()),
+        |state, _, _| Ok(state.clone()),
     ));
     ModelSpec::new("Tallies")
         .aggregate(tally)

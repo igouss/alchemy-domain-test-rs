@@ -13,19 +13,14 @@ use std::pin::Pin;
 use std::task::Poll;
 
 /// Wait for every future, polled together: their outputs, in the order given.
+/// In a policy's `react` or a saga, `all(parties.iter().map(|id| cx.call(..)))`
+/// makes every call at once.
 ///
 /// ```
 /// # use alchemy_domain_test::effects::all;
-/// # use alchemy_domain_test::prelude::*;
-/// # use bank_domain::{Score, Scored, ScoringUnavailable};
-/// // In a policy's `react` or a saga: score every party of a transfer at once.
-/// async fn score_all(
-///     cx: &Effects,
-///     parties: &[Str],
-///     amount: Int,
-/// ) -> Vec<Result<Scored, ScoringUnavailable>> {
-///     all(parties.iter().map(|id| cx.call(Score { account_id: id.clone(), amount }))).await
-/// }
+/// # use alchemy_domain_test::host::block_on;
+/// let doubled = block_on(all([1, 2, 3].map(|n| async move { n * 2 })));
+/// assert_eq!(doubled, [2, 4, 6]);
 /// ```
 pub async fn all<F: Future>(futures: impl IntoIterator<Item = F>) -> Vec<F::Output> {
     let mut running: Vec<Option<Pin<Box<F>>>> =

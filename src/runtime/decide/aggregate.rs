@@ -1,8 +1,8 @@
 //! A command at its aggregate's instance.
 
-use crate::aggregate::{Commit, Cx};
+use crate::aggregate::{Commit, Cx, Receipt};
 use crate::dynamic::{Fault, StreamRef};
-use crate::runtime::{Resource, StoredReceipt};
+use crate::runtime::{Provenance, Resource, StoredReceipt};
 
 use super::invariants::Change;
 use super::{Decided, Deciding, Undecided, traced};
@@ -23,7 +23,7 @@ impl Deciding<'_> {
         let (state, before) = {
             let mut inner = rt.borrow_mut();
             // Decided on, accepted or not: a read. What it commits is a write.
-            inner.access.read(Resource::Stream(stream.clone()));
+            inner.polling.access.read(Resource::Stream(stream.clone()));
             (inner.state(aggregate, id), inner.version(aggregate, id))
         };
         let before = rt.borrow_mut().host(i64::try_from(before).map_err(|_| {
@@ -41,7 +41,7 @@ impl Deciding<'_> {
             Ok(events) => events,
             Err(rejection) => {
                 declares.rejection(&spec.name, &decider.name, &rejection)?;
-                return Ok(Decided::Rejected(rejection));
+                return Ok(Err(rejection));
             }
         };
         for event in &events {
@@ -62,7 +62,13 @@ impl Deciding<'_> {
         let count = events.len() as u64;
         let (after, version) = {
             let mut inner = rt.borrow_mut();
-            inner.record(aggregate, id, events.clone(), self.cause, false, None);
+            inner.record(
+                aggregate,
+                id,
+                events.clone(),
+                self.cause,
+                Provenance::Decided,
+            );
             (inner.state(aggregate, id), inner.version(aggregate, id))
         };
         traced::committed(
@@ -75,7 +81,7 @@ impl Deciding<'_> {
         );
         let reply = rt
             .borrow_mut()
-            .host((decider.reply)(&after, self.command))?;
+            .host((decider.reply)(&after, &events, self.command))?;
         // Kept by the id it was sent under: sent again, it answers this.
         let mut inner = rt.borrow_mut();
         if let Some(place) = inner.stream_at(&stream) {
@@ -90,10 +96,10 @@ impl Deciding<'_> {
             );
         }
         inner.compact_when_due(aggregate, id, self.span);
-        Ok(Decided::Accepted {
+        Ok(Ok(Receipt {
             reply,
             commits: vec![Commit { stream, version }],
             events,
-        })
+        }))
     }
 }

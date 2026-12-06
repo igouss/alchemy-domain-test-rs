@@ -8,33 +8,25 @@ use super::{Fail, StoryRun};
 
 impl StoryRun<'_, '_> {
     pub(super) async fn start(
-        &self,
+        &mut self,
         saga: &Named,
         start: &StartSaga,
         fail: impl Fail,
     ) -> Result<(), StepFailed> {
-        self.config
-            .model
-            .0
-            .saga_of(&saga.name, &saga.key)
-            .map_err(|why| fail(why.to_string()))?;
+        self.known(|model| model.saga_of(&saga.name, &saga.key), fail)?;
         start(self.rt, &self.provided);
         self.settle().await
     }
 
     pub(super) async fn signal(
-        &self,
+        &mut self,
         saga: &Named,
         key: &str,
         signal: &Name,
         value: &Val,
         fail: impl Fail,
     ) -> Result<(), StepFailed> {
-        self.config
-            .model
-            .0
-            .saga_of(&saga.name, &saga.key)
-            .map_err(|why| fail(why.to_string()))?;
+        self.known(|model| model.saga_of(&saga.name, &saga.key), fail)?;
         let signal = SignalKey {
             run: RunKey::new(saga.name.clone(), key),
             signal: signal.clone(),
@@ -50,11 +42,7 @@ impl StoryRun<'_, '_> {
         check: &SagaCheck,
         fail: impl Fail,
     ) -> Result<(), StepFailed> {
-        self.config
-            .model
-            .0
-            .saga_of(&saga.name, &saga.key)
-            .map_err(|why| fail(why.to_string()))?;
+        self.known(|model| model.saga_of(&saga.name, &saga.key), fail)?;
         let run = RunKey::new(saga.name.clone(), key);
         let inner = self.rt.borrow();
         let actual = inner.sagas.get(&run);

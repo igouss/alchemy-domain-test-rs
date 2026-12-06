@@ -32,7 +32,16 @@ const encodeDecided = (value: any): unknown =>
   value !== null && typeof value === "object" && Schema.isSchema(value.constructor) ? encodeInstance(value) : value;
 
 export const deciders = (session: Session) => {
-  const { model, time, lastDecided, servicesOf, decodeState, decodeEvent, telemetry } = session;
+  const { model, time, servicesOf, decodeState, decodeEvent, telemetry } = session;
+  /** What a decide answered, settled: an Effect is run at once (in the decide span, under the caller's services). */
+  const runDecide = (decision: any, now: DateTime.Utc, cx: DecideCx) => {
+    if (!Effect.isEffect(decision)) return decision;
+    const exit = runInstantly(telemetry.inSpan(cx.span)(decidedAt(decision, now)).pipe(Effect.provideContext(servicesOf(cx.services))));
+    if (exit === undefined) notPorted("a decide that waits on something asynchronous");
+    const settled = settle(exit!);
+    if (settled._tag === "Failed") throw Cause.squash(settled.cause);
+    return settled.decision;
+  };
   const aggregateDefs = model.aggregates.map((aggregate: any) => {
     const def = aggregate.definition;
     const name = aggregate.aggregateName;
@@ -56,16 +65,8 @@ export const deciders = (session: Session) => {
         const ctx = { id, now, stream: name + "/" + String(id), commandId: cx.commandId, version: cx.version };
         const handler = def.decide[json._tag];
         if (!handler) throw new Error("UnhandledCommand " + name + "." + json._tag);
-        let decision = handler(state, command, ctx);
-        if (Effect.isEffect(decision)) {
-          const exit = runInstantly(telemetry.inSpan(cx.span)(decidedAt(decision, now)).pipe(Effect.provideContext(servicesOf(cx.services))));
-          if (exit === undefined) notPorted("a decide that waits on something asynchronous");
-          const settled = settle(exit!);
-          if (settled._tag === "Failed") throw Cause.squash(settled.cause);
-          decision = settled.decision;
-        }
+        const decision = runDecide(handler(state, command, ctx), now, cx);
         if (!Array.isArray(decision)) return encodeDecided(decision);
-        lastDecided.set(name, decision);
         return decision.map(encodeDecided);
       },
       evolve: (stateJson: unknown, json: any, env: any) => {
@@ -80,11 +81,11 @@ export const deciders = (session: Session) => {
       invariants: Object.fromEntries(
         Object.entries(def.invariants ?? {}).map(([rule, holds]: [string, any]) => [rule, (stateJson: unknown) => holds(decodeState(aggregate, stateJson))]),
       ),
-      reply: (stateJson: unknown, json: any) => {
+      reply: (stateJson: unknown, json: any, events: ReadonlyArray<unknown>) => {
         const cls = model.commandClass.get(json._tag)!.cls;
         const fn = def.reply?.[json._tag];
         if (!fn || !cls.reply) return undefined;
-        return codecOf(cls.reply).encode(fn(decodeState(aggregate, stateJson), lastDecided.get(name) ?? []));
+        return codecOf(cls.reply).encode(fn(decodeState(aggregate, stateJson), events.map(decodeEvent)));
       },
     };
   });
@@ -113,14 +114,7 @@ export const deciders = (session: Session) => {
         const now = DateTime.makeUnsafe(cx.now);
         const seen = each(reads, (read, r) => ({ id: r.id, stream: r.stream, state: decodeRead(read, r.state), version: r.version, record: (event: unknown) => recorded(r.stream, event) }));
         const ctx = { now, commandId: cx.commandId };
-        let decision = def.decide(seen, command, ctx);
-        if (Effect.isEffect(decision)) {
-          const exit = runInstantly(telemetry.inSpan(cx.span)(decidedAt(decision, now)).pipe(Effect.provideContext(servicesOf(cx.services))));
-          if (exit === undefined) notPorted("a decide that waits on something asynchronous");
-          const settled = settle(exit!);
-          if (settled._tag === "Failed") throw Cause.squash(settled.cause);
-          decision = settled.decision;
-        }
+        const decision = runDecide(def.decide(seen, command, ctx), now, cx);
         if (!Array.isArray(decision)) return encodeDecided(decision);
         // Each item names the instance it is recorded on, or none (an event not recorded with a read's `record`).
         return (decision as ReadonlyArray<any>).map((item) =>

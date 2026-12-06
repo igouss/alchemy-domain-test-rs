@@ -3,6 +3,7 @@ use crate::TodoApp;
 use alchemy_domain_test::prelude::*;
 
 /// How many todos are open, and how many done.
+#[derive(Debug)]
 pub struct TodoCounts;
 
 impl Query for TodoCounts {

@@ -2,7 +2,8 @@
 //! expects the call to have ended.
 
 use crate::dynamic::{OperationRef, Val};
-use crate::runtime::{Answer, Call};
+use crate::message::Exit;
+use crate::runtime::Call;
 use crate::saga::{Operation, operation_ref};
 use crate::story::{Dialect, Term};
 
@@ -17,12 +18,12 @@ pub(in crate::story) enum Ending {
 
 impl Ending {
     /// Whether a call that ended with `actual` ended so.
-    pub(in crate::story) fn matches(&self, actual: &Answer) -> bool {
+    pub(in crate::story) fn matches(&self, actual: &Exit<Val, Val>) -> bool {
         match (self, actual) {
-            (Ending::Returned(e), Answer::Success(a)) | (Ending::Failed(e), Answer::Failure(a)) => {
+            (Ending::Returned(e), Exit::Success(a)) | (Ending::Failed(e), Exit::Failure(a)) => {
                 e == a
             }
-            (Ending::Died, Answer::Die(_)) => true,
+            (Ending::Died, Exit::Die(_)) => true,
             _ => false,
         }
     }
@@ -101,7 +102,7 @@ impl Op {
                     .collect();
                 return Err(format!(
                     "no {kind} call is named \"{tag}\"; named: {}",
-                    crate::message::summarize_all(&tags, "none")
+                    super::one_line(&tags, "none")
                 ));
             };
             let call = &calls[at];

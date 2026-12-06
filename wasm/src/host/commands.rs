@@ -22,13 +22,8 @@ impl JsHost {
     pub fn send(&self, command: &JsValue, options: &JsValue) -> Result<JsValue, JsValue> {
         self.running(|host| {
             let command = self.def.command(&JsVal::from_js(command)?)?;
-            let command_id = get(options, "commandId");
             let options = SendOptions {
-                command_id: if command_id.is_undefined() {
-                    None
-                } else {
-                    Some(js::string(&command_id, "send's commandId")?)
-                },
+                command_id: js::optional_string(&get(options, "commandId"), "send's commandId")?,
                 caller: self.caller(options, "send")?,
             };
             match host.send_val(Val::new(command), options) {
@@ -37,6 +32,7 @@ impl JsHost {
                 Err(SendError::CommandIdReused(reused)) => {
                     Ok(shapes::failed(shapes::reused(reused)))
                 }
+                Err(SendError::NotInModel(why)) => Err(js::defect(why)),
                 Err(SendError::Defect(defect)) => Err(js::defect(defect)),
                 Err(SendError::Faulted(fault)) => Err(js::error_of(&fault)),
             }
@@ -57,10 +53,8 @@ impl JsHost {
             let due = shapes::due(options, "schedule")?;
             let caller = self.caller(options, "schedule")?;
             match host.schedule_val(Val::new(command), due, &caller) {
-                Ok(receipt) => Ok(js::object(&[
-                    ("commandId", receipt.command_id.into()),
-                    ("at", js::int(receipt.at.millis())),
-                ])),
+                Ok(receipt) => shapes::schedule_receipt(receipt),
+                Err(ScheduleError::NotInModel(why)) => Err(js::defect(why)),
                 Err(ScheduleError::Defect(defect)) => Err(js::defect(defect)),
                 Err(ScheduleError::Faulted(fault)) => Err(js::error_of(&fault)),
             }
@@ -82,7 +76,7 @@ impl JsHost {
         options: &JsValue,
     ) -> Result<JsValue, JsValue> {
         self.running(|host| {
-            let (_, stream) = self.instance(aggregate, id, "unschedule")?;
+            let stream = self.instance(aggregate, id, "unschedule")?;
             let command_id = js::string(command_id, "unschedule's commandId")?;
             let caller = self.caller(options, "unschedule")?;
             Ok(shapes::unscheduled(host.unschedule_on(

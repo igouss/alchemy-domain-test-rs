@@ -56,8 +56,8 @@ pub trait Backend {
     fn vec_bound(&self) -> usize;
     /// Leave this path out: an assumption is false on it.
     fn prune(&self) -> !;
-    /// `a op b`, with at least one symbolic operand. Panics with Rust's own
-    /// message on the side where it overflows or divides by zero.
+    /// `a op b`, with at least one symbolic operand. Panics with a concrete
+    /// [`Int`]'s message on the side where it overflows or divides by zero.
     fn arith(&self, op: Arith, a: Int, b: Int, at: &'static Location<'static>) -> Int;
     fn neg(&self, a: Int, at: &'static Location<'static>) -> Int;
     /// Which side of the comparison this path takes.
@@ -88,6 +88,12 @@ pub fn install(backend: Rc<dyn Backend>) -> Installed {
 /// Puts back the backend that was installed before.
 pub struct Installed {
     previous: Option<Rc<dyn Backend>>,
+}
+
+impl std::fmt::Debug for Installed {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Installed").finish_non_exhaustive()
+    }
 }
 
 impl Drop for Installed {

@@ -65,6 +65,7 @@ pub trait Decision: 'static {
 }
 
 /// A rule every step of a decision keeps: see [`Decision::transitions`].
+#[derive(Debug)]
 pub struct DecisionTransition<D: Decision> {
     pub name: &'static str,
     pub holds: fn(&DecisionStep<'_, D>) -> bool,
@@ -79,6 +80,7 @@ impl<D: Decision> DecisionTransition<D> {
 /// One step a decision took (upstream's decision `Transition`): each
 /// instance as it read it and as it is after the events, the command, and
 /// the events in the order it recorded them.
+#[derive(Debug)]
 pub struct DecisionStep<'a, D: Decision> {
     before: &'a D::Reads,
     after: &'a D::Reads,
@@ -163,7 +165,7 @@ mod reading {
 
     /// The aggregates a decision reads, as its [`Reads`](crate::decision::Reads) type lists them.
     /// `pub` for the signatures of [`Slots`](super::sealed::Slots), in a private module.
-    #[derive(Default)]
+    #[derive(Debug, Default)]
     pub struct AggregateList(pub(super) Vec<(&'static str, TypeId)>);
 
     impl AggregateList {
@@ -197,6 +199,15 @@ mod reading {
         log: Log,
         /// Why a slot could not be read as its aggregate's.
         fault: Option<Fault>,
+    }
+
+    impl std::fmt::Debug for Reader<'_> {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            f.debug_struct("Reader")
+                .field("names", &self.names)
+                .field("fault", &self.fault)
+                .finish_non_exhaustive()
+        }
     }
 
     impl<'a> Reader<'a> {

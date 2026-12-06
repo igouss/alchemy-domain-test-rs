@@ -3,7 +3,7 @@
 
 use crate::definition::{BlockKind, Consumer, DefinitionError, DefinitionProblem};
 use crate::dynamic::{
-    AggregateSpec, CompactionSpec, DecisionSpec, Key, Name, OperationSpec, PolicySpec,
+    AggregateSpec, CompactionSpec, DecisionSpec, Key, Name, OperationSpec, Origin, PolicySpec,
     ProjectionSpec, QuerySpec, RewriteSpec, SagaSpec, StreamSpec, ViewSpec,
 };
 use crate::model::{DecidedBy, Decider, Decides, Model, ModelDef, ModelRule};
@@ -60,11 +60,11 @@ impl Hosting {
                 name: name.clone(),
             });
         }
-        if self.def.aggregate(&name).is_some() {
-            self.problems.push(DefinitionProblem::Duplicate {
-                kind: BlockKind::Aggregate,
-                name,
-            });
+        if self.taken(
+            BlockKind::Aggregate,
+            &name,
+            self.def.aggregate(&name).is_some(),
+        ) {
             return;
         }
         for (i, rule) in spec.invariants.iter().enumerate() {
@@ -112,6 +112,31 @@ impl Hosting {
         }
     }
 
+    /// Whether a block's name is `taken` by another of its kind: a problem.
+    fn taken(&mut self, kind: BlockKind, name: &Name, taken: bool) -> bool {
+        if taken {
+            self.problems.push(DefinitionProblem::Duplicate {
+                kind,
+                name: name.clone(),
+            });
+        }
+        taken
+    }
+
+    /// A consumer consumes each source once.
+    fn sources<'a>(&mut self, consumer: &Consumer, origins: impl Iterator<Item = &'a Origin>) {
+        let mut seen: Vec<&Origin> = Vec::new();
+        for origin in origins {
+            if seen.contains(&origin) {
+                self.problems.push(DefinitionProblem::SourceTwice {
+                    consumer: consumer.clone(),
+                    origin: origin.clone(),
+                });
+            }
+            seen.push(origin);
+        }
+    }
+
     /// One decider per command.
     fn decides(&mut self, key: Key, name: &Name, decider: Decider, by: DecidedBy) {
         if let Some(first) = self.def.commands.get(&key) {
@@ -129,11 +154,11 @@ impl Hosting {
     /// source once.
     fn host_view(&mut self, spec: ViewSpec) {
         let name = &spec.name;
-        if self.def.views.iter().any(|v| v.name == *name) {
-            self.problems.push(DefinitionProblem::Duplicate {
-                kind: BlockKind::View,
-                name: name.clone(),
-            });
+        if self.taken(
+            BlockKind::View,
+            name,
+            self.def.views.iter().any(|v| v.name == *name),
+        ) {
             return;
         }
         if name.is_empty() || name.contains('/') {
@@ -142,17 +167,8 @@ impl Hosting {
                 name: name.clone(),
             });
         }
-        for (i, source) in spec.sources.iter().enumerate() {
-            if spec.sources[..i]
-                .iter()
-                .any(|other| other.origin == source.origin)
-            {
-                self.problems.push(DefinitionProblem::SourceTwice {
-                    consumer: Consumer::View(name.clone()),
-                    origin: source.origin.clone(),
-                });
-            }
-        }
+        let origins = spec.sources.iter().map(|source| &source.origin);
+        self.sources(&Consumer::View(name.clone()), origins);
         self.def.views.push(spec);
     }
 
@@ -160,28 +176,18 @@ impl Hosting {
     /// and to one at least.
     fn host_policy(&mut self, spec: PolicySpec) {
         let name = &spec.name;
-        if self.def.policies.iter().any(|p| p.name == *name) {
-            self.problems.push(DefinitionProblem::Duplicate {
-                kind: BlockKind::Policy,
-                name: name.clone(),
-            });
+        if self.taken(
+            BlockKind::Policy,
+            name,
+            self.def.policies.iter().any(|p| p.name == *name),
+        ) {
             return;
         }
-        for (i, source) in spec.sources.iter().enumerate() {
-            if spec.sources[..i]
-                .iter()
-                .any(|other| other.origin == source.origin)
-            {
-                self.problems.push(DefinitionProblem::SourceTwice {
-                    consumer: Consumer::Policy(name.clone()),
-                    origin: source.origin.clone(),
-                });
-            }
-        }
+        let consumer = Consumer::Policy(name.clone());
+        self.sources(&consumer, spec.sources.iter().map(|source| &source.origin));
         if spec.sources.is_empty() {
-            self.problems.push(DefinitionProblem::NoSources {
-                consumer: Consumer::Policy(name.clone()),
-            });
+            self.problems
+                .push(DefinitionProblem::NoSources { consumer });
         }
         self.def.policies.push(spec);
     }
@@ -190,39 +196,29 @@ impl Hosting {
     /// once, and one at least.
     fn host_projection(&mut self, spec: ProjectionSpec) {
         let name = &spec.name;
-        if self.def.projections.iter().any(|p| p.name == *name) {
-            self.problems.push(DefinitionProblem::Duplicate {
-                kind: BlockKind::Projection,
-                name: name.clone(),
-            });
+        if self.taken(
+            BlockKind::Projection,
+            name,
+            self.def.projections.iter().any(|p| p.name == *name),
+        ) {
             return;
         }
-        for (i, source) in spec.sources.iter().enumerate() {
-            if spec.sources[..i]
-                .iter()
-                .any(|other| other.origin == source.origin)
-            {
-                self.problems.push(DefinitionProblem::SourceTwice {
-                    consumer: Consumer::Projection(name.clone()),
-                    origin: source.origin.clone(),
-                });
-            }
-        }
+        let consumer = Consumer::Projection(name.clone());
+        self.sources(&consumer, spec.sources.iter().map(|source| &source.origin));
         if spec.sources.is_empty() {
-            self.problems.push(DefinitionProblem::NoSources {
-                consumer: Consumer::Projection(name.clone()),
-            });
+            self.problems
+                .push(DefinitionProblem::NoSources { consumer });
         }
         self.def.projections.push(spec);
     }
 
     /// Host a stream: its name is its own.
     fn host_stream(&mut self, spec: StreamSpec) {
-        if self.def.streams.iter().any(|known| known.name == spec.name) {
-            self.problems.push(DefinitionProblem::Duplicate {
-                kind: BlockKind::Stream,
-                name: spec.name,
-            });
+        if self.taken(
+            BlockKind::Stream,
+            &spec.name,
+            self.def.streams.iter().any(|known| known.name == spec.name),
+        ) {
             return;
         }
         self.def.streams.push(spec);
@@ -230,11 +226,11 @@ impl Hosting {
 
     /// Host a query: its name is its own.
     fn host_query(&mut self, spec: QuerySpec) {
-        if self.def.queries.iter().any(|q| q.name == spec.name) {
-            self.problems.push(DefinitionProblem::Duplicate {
-                kind: BlockKind::Query,
-                name: spec.name,
-            });
+        if self.taken(
+            BlockKind::Query,
+            &spec.name,
+            self.def.queries.iter().any(|q| q.name == spec.name),
+        ) {
             return;
         }
         self.def.queries.push(spec);
@@ -242,27 +238,22 @@ impl Hosting {
 
     /// Host a rule of the model's: its name is its own.
     fn host_rule(&mut self, rule: ModelRule) {
-        if self.def.rules.iter().any(|other| other.name == rule.name) {
-            self.problems.push(DefinitionProblem::Duplicate {
-                kind: BlockKind::ModelRule,
-                name: rule.name.clone(),
-            });
-        }
+        let name = rule.id.rule();
+        let taken = self.def.rules.iter().any(|other| other.id.rule() == name);
+        self.taken(BlockKind::ModelRule, name, taken);
         self.def.rules.push(rule);
     }
 
     /// Host a decision: its command has no other decider.
     fn host_decision(&mut self, spec: DecisionSpec) {
-        if self
-            .def
-            .decisions
-            .iter()
-            .any(|other| other.name == spec.name)
-        {
-            self.problems.push(DefinitionProblem::Duplicate {
-                kind: BlockKind::Decision,
-                name: spec.name,
-            });
+        if self.taken(
+            BlockKind::Decision,
+            &spec.name,
+            self.def
+                .decisions
+                .iter()
+                .any(|other| other.name == spec.name),
+        ) {
             return;
         }
         let key = Key::of_spec(&spec.command, spec.command_ty);
@@ -274,16 +265,9 @@ impl Hosting {
 
     /// List a rewrite: its name is its own.
     fn host_rewrite(&mut self, spec: RewriteSpec) {
-        if self
-            .def
-            .rewrites
-            .iter()
-            .any(|other| other.name == spec.name)
-        {
-            self.problems.push(DefinitionProblem::Duplicate {
-                kind: BlockKind::Rewrite,
-                name: spec.name,
-            });
+        let name = spec.name();
+        let taken = self.def.rewrites.iter().any(|other| other.name() == name);
+        if self.taken(BlockKind::Rewrite, name, taken) {
             return;
         }
         self.def.rewrites.push(spec);
@@ -291,16 +275,13 @@ impl Hosting {
 
     /// List a compaction: its name is its own.
     fn host_compaction(&mut self, spec: CompactionSpec) {
-        if self
+        let name = spec.name();
+        let taken = self
             .def
             .compactions
             .iter()
-            .any(|other| other.name == spec.name)
-        {
-            self.problems.push(DefinitionProblem::Duplicate {
-                kind: BlockKind::Compaction,
-                name: spec.name,
-            });
+            .any(|other| other.name() == name);
+        if self.taken(BlockKind::Compaction, name, taken) {
             return;
         }
         self.def.compactions.push(spec);
@@ -308,11 +289,11 @@ impl Hosting {
 
     /// Host a saga: its name is its own.
     fn host_saga(&mut self, spec: SagaSpec) {
-        if self.def.sagas.iter().any(|s| s.name == spec.name) {
-            self.problems.push(DefinitionProblem::Duplicate {
-                kind: BlockKind::Saga,
-                name: spec.name,
-            });
+        if self.taken(
+            BlockKind::Saga,
+            &spec.name,
+            self.def.sagas.iter().any(|s| s.name == spec.name),
+        ) {
             return;
         }
         self.def.sagas.push(spec);
@@ -336,35 +317,29 @@ impl Hosting {
             self.problems.push(DefinitionProblem::Unnamed);
         }
         for view in &self.def.views {
-            for source in &view.sources {
-                if let Some(missing) = self.def.missing(&source.origin, source.ty) {
-                    self.problems.push(DefinitionProblem::MissingSource {
-                        consumer: Consumer::View(view.name.clone()),
-                        missing,
-                    });
-                }
-            }
+            let sources = view
+                .sources
+                .iter()
+                .map(|source| (&source.origin, source.ty));
+            let consumer = Consumer::View(view.name.clone());
+            self.problems
+                .extend(self.def.missing_sources(&consumer, sources));
         }
         for policy in &self.def.policies {
-            for source in &policy.sources {
-                if let Some(missing) = self.def.missing(&source.origin, source.ty) {
-                    self.problems.push(DefinitionProblem::MissingSource {
-                        consumer: Consumer::Policy(policy.name.clone()),
-                        missing,
-                    });
-                }
-            }
+            let sources = policy
+                .sources
+                .iter()
+                .map(|source| (&source.origin, source.ty));
+            let consumer = Consumer::Policy(policy.name.clone());
+            self.problems
+                .extend(self.def.missing_sources(&consumer, sources));
         }
         let mut writers: Vec<(&Name, &Name)> = Vec::new();
         for projection in &self.def.projections {
-            for source in &projection.sources {
-                if let Some(missing) = self.def.missing(&source.origin, source.ty) {
-                    self.problems.push(DefinitionProblem::MissingSource {
-                        consumer: Consumer::Projection(projection.name.clone()),
-                        missing,
-                    });
-                }
-            }
+            let sources = (projection.sources.iter()).map(|source| (&source.origin, source.ty));
+            let consumer = Consumer::Projection(projection.name.clone());
+            self.problems
+                .extend(self.def.missing_sources(&consumer, sources));
             for written in &projection.writes {
                 let stream = &written.name;
                 if self.def.streams.iter().any(|known| known.name == *stream)
@@ -403,6 +378,7 @@ impl Hosting {
             self.problems.push(DefinitionProblem::ViewCycle(cycle));
         }
         if self.problems.is_empty() {
+            self.def.index_consumers();
             Ok(Model(Rc::new(self.def)))
         } else {
             Err(DefinitionError {
