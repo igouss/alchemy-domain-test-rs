@@ -1,12 +1,14 @@
-use crate::domain::{Aggregate, Ref, Services};
-use crate::domain::{Transition, Trigger};
-use crate::model::{FoldFn, PolicyRun, World};
+use crate::aggregate::Envelope;
+use crate::dynamic::{
+    AggregateSpec, DecisionSpec, Origin, SlotVal, StepVal, StreamRef, Unstorable, Val,
+};
+use crate::model::World;
 use crate::time::Timestamp;
-use crate::value::{Opaque, tag_of};
 use std::rc::Rc;
 
 use super::{
-    AnyStream, Effects, Inner, LocalFut, Scheduled, Shared, Stream, Task, TaskKind, TaskState,
+    Body, Cause, Delivery, DeliveryId, Inner, Instance, Ready, Recorded, Resource, Rules, RunKey,
+    RunStatus, Scheduled, Serial, SignalKey, Start, Task, TaskKey, TaskSpan, TaskState, Unit,
     Violation,
 };
 
@@ -16,165 +18,235 @@ impl Inner {
         self.counter
     }
 
-    pub(super) fn shared(&self) -> Shared {
-        self.me
-            .upgrade()
-            .expect("the runtime is alive while it runs")
+    /// The next position in a projection key's input log.
+    pub(crate) fn next_position(&mut self, projection: usize, key: &str) -> u64 {
+        let next = self
+            .positions
+            .entry((projection, key.to_string()))
+            .or_insert(0);
+        *next += 1;
+        *next
     }
 
-    pub(super) fn touch(&mut self, what: String) {
-        if !self.touched.contains(&what) {
-            self.touched.push(what);
+    /// The instance whose stream is `stream`, if it recorded anything.
+    pub fn stream(&self, stream: &StreamRef) -> Option<&Instance> {
+        self.stream_at(stream).map(|at| &self.streams[at])
+    }
+
+    /// The place in `streams` of the instance whose stream is `stream`: a
+    /// view key's stream is no instance's.
+    pub fn stream_at(&self, stream: &StreamRef) -> Option<usize> {
+        let Origin::Aggregate(aggregate) = stream.origin() else {
+            return None;
+        };
+        self.index[self.model.aggregate_index(aggregate)?]
+            .get(stream.key())
+            .copied()
+    }
+
+    /// An instance of the model's aggregate at `aggregate`, if it recorded anything.
+    pub fn instance(&self, aggregate: usize, id: &str) -> Option<&Instance> {
+        self.index[aggregate].get(id).map(|at| &self.streams[*at])
+    }
+
+    /// An instance's state: the initial state when it recorded nothing.
+    pub fn state(&self, aggregate: usize, id: &str) -> Val {
+        self.instance(aggregate, id).map_or_else(
+            || self.model.aggregates[aggregate].initial.clone(),
+            |instance| instance.state.clone(),
+        )
+    }
+
+    /// An instance's version: how many events it ever recorded.
+    pub fn version(&self, aggregate: usize, id: &str) -> u64 {
+        self.instance(aggregate, id)
+            .map_or(0, |instance| instance.version)
+    }
+
+    /// Hold a stream's state, after a commit, against its aggregate's rules:
+    /// `before` is its state before, kept when the aggregate has transitions.
+    fn hold_rules(&mut self, spec: &AggregateSpec, at: usize, before: Option<&Val>) {
+        let after = self.streams[at].state.clone();
+        let name = self.streams[at].stream.clone();
+        let mut holds = Vec::new();
+        for rule in &spec.invariants {
+            holds.push(((rule.holds)(&after), &rule.id, None));
         }
-    }
-
-    pub fn stream(&self, name: &str) -> Option<&dyn AnyStream> {
-        self.index.get(name).map(|at| &*self.streams[*at])
-    }
-
-    pub fn stream_at(&self, name: &str) -> Option<usize> {
-        self.index.get(name).copied()
-    }
-
-    pub(super) fn typed<A: Aggregate>(&self, id: &str) -> Option<&Stream<A>> {
-        self.stream(&format!("{}/{id}", A::NAME))?
-            .as_any()
-            .downcast_ref()
-    }
-
-    pub fn state_of<A: Aggregate>(&self, id: &str) -> A::State {
-        self.typed::<A>(id)
-            .map_or_else(A::State::default, |stream| stream.state.clone())
-    }
-
-    pub(super) fn typed_mut<A: Aggregate>(&mut self, at: usize) -> &mut Stream<A> {
-        self.streams[at]
-            .as_any_mut()
-            .downcast_mut()
-            .unwrap_or_else(|| panic!("two aggregates are named {}", A::NAME))
-    }
-
-    /// Hold a stream's state, after a commit, against its aggregate's rules.
-    pub(super) fn hold_rules<A: Aggregate>(
-        &mut self,
-        at: usize,
-        before: Option<&A::State>,
-        transitions: &[Transition<A::State>],
-    ) {
-        let invariants = A::invariants();
-        let name = format!("{}/{}", A::NAME, self.streams[at].id());
-        let after = self.typed_mut::<A>(at).state.clone();
-        let mut check = |rule: &str, holds: bool, detail: &dyn Fn() -> String| {
-            let rule = format!("{}.{rule}", A::NAME);
-            if !holds {
+        if let Some(before) = before {
+            for rule in &spec.transitions {
+                holds.push(((rule.holds)(before, &after), &rule.id, Some(before)));
+            }
+        }
+        for (held, rule, before) in holds {
+            let held = match held {
+                Ok(held) => held,
+                Err(fault) => return self.fault(fault),
+            };
+            if !held {
+                let detail = match before {
+                    Some(before) => format!("{name} went from {before:?} to {after:?}"),
+                    None => format!("{name} is {after:?}"),
+                };
                 self.violations.push(Violation {
                     rule: rule.clone(),
-                    detail: detail(),
+                    detail,
                 });
             }
-            *self.seen.entry(rule).or_default() += 1;
-        };
-        for rule in &invariants {
-            check(rule.name, (rule.holds)(&after), &|| {
-                format!("{name} is {after:?}")
-            });
-        }
-        for rule in transitions {
-            let before = before.expect("kept for the transitions");
-            check(rule.name, (rule.holds)(before, &after), &|| {
-                format!("{name} went from {before:?} to {after:?}")
-            });
+            *self.seen.entry(rule.clone()).or_default() += 1;
         }
     }
 
-    /// Record events on a stream: fold them into its state and the views, and
-    /// (unless they are history) queue the policies that react to them.
-    pub fn commit<A: Aggregate>(
+    /// Hold a step a decision took against its rules (its `transitions`),
+    /// when the run holds commits to rules (`Verify`), as upstream's search
+    /// does: only a step that recorded an event.
+    pub(crate) fn hold_step(&mut self, decision: &DecisionSpec, step: &StepVal<'_>) {
+        if self.wiring.rules != Rules::Held || step.events.is_empty() {
+            return;
+        }
+        for rule in &decision.transitions {
+            match (rule.holds)(step) {
+                Err(fault) => return self.fault(fault),
+                Ok(true) => {}
+                Ok(false) => {
+                    let states = |reads: &[SlotVal]| {
+                        let each: Vec<String> = (reads.iter())
+                            .map(|read| format!("{} {:?}", read.stream(), read.state()))
+                            .collect();
+                        each.join(", ")
+                    };
+                    self.violations.push(Violation {
+                        rule: rule.id.clone(),
+                        detail: format!(
+                            "{:?} went from {} to {}",
+                            step.command,
+                            states(step.before),
+                            states(step.after)
+                        ),
+                    });
+                }
+            }
+            *self.seen.entry(rule.id.clone()).or_default() += 1;
+        }
+    }
+
+    /// Record events on an instance: fold them into its state and the views,
+    /// and (unless they are history) queue the policies that react to them.
+    ///
+    /// # Errors
+    /// The first event its aggregate does not store (one it does not
+    /// declare, or one that holds a value still plain): then none is recorded.
+    pub fn commit(
         &mut self,
+        aggregate: usize,
         id: &str,
-        events: Vec<A::Event>,
-        command_id: &str,
-        deliver: bool,
+        events: Vec<Val>,
+        cause: &Rc<Cause>,
+        history: bool,
+    ) -> Result<(), Unstorable> {
+        self.model.aggregates[aggregate].stores(&events)?;
+        self.record(aggregate, id, events, cause, history, None);
+        Ok(())
+    }
+
+    /// The index of an instance's stream, made empty if it has none yet.
+    pub(super) fn instance_at(&mut self, aggregate: usize, id: &str) -> usize {
+        if let Some(at) = self.index[aggregate].get(id) {
+            return *at;
+        }
+        let spec = &self.model.aggregates[aggregate];
+        let source = StreamRef::aggregate(spec.name.clone(), id);
+        self.streams.push(Instance {
+            aggregate,
+            stream: source.to_string().into(),
+            source,
+            state: spec.initial.clone(),
+            events: Vec::new(),
+            version: 0,
+            compacted: 0,
+            receipts: std::collections::HashMap::new(),
+        });
+        let at = self.streams.len() - 1;
+        self.index[aggregate].insert(id.to_string(), at);
+        at
+    }
+
+    /// [`commit`](Self::commit), for a compaction's roll-up too: one that
+    /// replaces the events up to `rollup`, as history. The events are ones
+    /// the aggregate stores: its caller checked them all first.
+    pub(super) fn record(
+        &mut self,
+        aggregate: usize,
+        id: &str,
+        events: Vec<Val>,
+        cause: &Rc<Cause>,
+        history: bool,
+        rollup: Option<u64>,
     ) {
         let model = self.model.clone();
-        let source = Ref::<A>::new(id);
-        let name = source.stream();
-        let at = if let Some(at) = self.index.get(&name) {
-            *at
-        } else {
-            self.streams.push(Box::new(Stream::<A> {
-                id: id.to_string(),
-                state: A::State::default(),
-                events: Vec::new(),
-                command_ids: Vec::new(),
-            }));
-            self.index.insert(name.clone(), self.streams.len() - 1);
-            self.streams.len() - 1
-        };
-        let transitions = A::transitions();
-        let before = (!transitions.is_empty()).then(|| self.typed_mut::<A>(at).state.clone());
+        let spec = &model.aggregates[aggregate];
+        let at = self.instance_at(aggregate, id);
+        let held = self.wiring.rules == Rules::Held;
+        let before = (held && !spec.transitions.is_empty()).then(|| self.streams[at].state.clone());
+        let now = Timestamp::from_millis(self.now);
+        let mut deliveries = Vec::new();
         for event in events {
-            let seq = {
-                let stream = self.typed_mut::<A>(at);
-                stream.state = A::evolve(std::mem::take(&mut stream.state), &event);
-                stream.events.len() as u64 + 1
-            };
-            for view in &model.views {
-                let Some(fold) = view.sources.get(A::NAME) else {
-                    continue;
-                };
-                let fold = fold
-                    .downcast_ref::<FoldFn<A>>()
-                    .unwrap_or_else(|| panic!("two aggregates are named {}", A::NAME));
-                fold(&mut self.views, &source, &event);
-                self.touch(format!("view {}", view.name));
+            let instance = &mut self.streams[at];
+            let seq = instance.version + 1;
+            let envelope = Envelope::new(
+                id,
+                &instance.stream,
+                seq,
+                now,
+                &cause.command_id,
+                &cause.correlation_id,
+            );
+            if let Err(fault) = (spec.evolve)(&mut instance.state, &event, &envelope) {
+                self.fault(fault);
+                break;
             }
-            for policy in &model.policies {
-                if !deliver || policy.source != A::NAME {
-                    continue;
-                }
-                let run = policy
-                    .run
-                    .downcast_ref::<PolicyRun<A>>()
-                    .unwrap_or_else(|| panic!("two aggregates are named {}", A::NAME));
-                if !(run.reacts)(&event) {
-                    continue;
-                }
-                let base = format!("policy {} ← {} ({name}#{seq})", policy.name, tag_of(&event));
-                let cx = Effects::new(self.shared(), Services::default(), &base, None);
-                let react = run.react.clone();
-                let trigger = Trigger {
-                    source: source.clone(),
-                    event: event.clone(),
-                    seq,
-                    at: Timestamp(self.now),
-                };
-                self.spawn(
-                    base,
-                    Some(format!("{}|{name}", policy.name)),
-                    TaskKind::Policy,
-                    Box::new(move || react(cx, trigger)),
-                );
-            }
-            let stream = self.typed_mut::<A>(at);
-            stream.events.push(event);
-            stream.command_ids.push(command_id.to_string());
-            let recorded = stream.events.len() - 1;
-            self.commits.push((at, recorded));
+            instance.events.push(Recorded {
+                event: event.clone(),
+                seq,
+                cause: cause.clone(),
+                at: now,
+            });
+            instance.version = seq;
+            self.commits.push((at, seq));
+            deliveries.push(Delivery {
+                id: Rc::new(DeliveryId::committed(instance.stream.clone(), seq)),
+                rollup,
+                source: instance.source.clone(),
+                stream: instance.stream.clone(),
+                seq,
+                at: now,
+                cause: cause.clone(),
+                history,
+                event,
+                state: self.unit.clone(),
+            });
         }
-        self.hold_rules::<A>(at, before.as_ref(), &transitions);
-        self.touch(name);
+        let stream = self.streams[at].source.clone();
+        self.deliver(deliveries);
+        if held {
+            self.hold_rules(spec, at, before.as_ref());
+        }
+        self.access.write(Resource::Stream(stream));
     }
 
+    /// Queue a task, running in `span` if it runs in one.
     pub fn spawn(
         &mut self,
         base: String,
-        serial: Option<String>,
-        kind: TaskKind,
-        start: Box<dyn FnOnce() -> LocalFut>,
+        serial: Option<Serial>,
+        key: TaskKey,
+        span: Option<Rc<TaskSpan>>,
+        start: Start,
     ) -> u64 {
         let id = self.next();
         let ticket = self.next();
+        if let Some(span) = &span {
+            span.hold();
+        }
         self.tasks.push(Task {
             id,
             label: base.clone(),
@@ -182,12 +254,12 @@ impl Inner {
             serial,
             ticket,
             state: TaskState::Ready,
-            kind,
-            unit: 0,
+            key,
+            turn: 0,
             wake_at: None,
             signal: None,
-            fut: None,
-            start: Some(start),
+            span,
+            body: Body::Start(start),
         });
         id
     }
@@ -204,23 +276,72 @@ impl Inner {
     }
 
     /// Complete a signal a saga run waits for (or will).
-    pub fn signal(&mut self, saga: &str, key: &str, signal: &str, value: Rc<dyn Opaque>) {
-        self.signals.insert(
-            (saga.to_string(), key.to_string(), signal.to_string()),
-            value,
-        );
+    pub fn signal(&mut self, signal: SignalKey, value: Val) {
+        self.access.write(Resource::Signal(signal.clone()));
         let waiting: Vec<u64> = self
             .tasks
             .iter()
             .filter(|task| {
                 task.state == TaskState::Parked
-                    && task.signal.as_deref() == Some(signal)
-                    && matches!(&task.kind, TaskKind::Saga { name, key: k } if name == saga && k == key)
+                    && task.signal.as_ref() == Some(&signal.signal)
+                    && matches!(&task.key, TaskKey::Saga(run) if *run == signal.run)
             })
+            .map(|task| task.id)
+            .collect();
+        self.signals.insert(signal, value);
+        for id in waiting {
+            self.wake(id);
+        }
+    }
+
+    /// Interrupt a saga run (upstream's engine `interrupt`): one running is
+    /// marked, and woken where it waits, to stop there; one not started, or
+    /// ended, is left as it is.
+    pub(crate) fn interrupt(&mut self, run: &RunKey) {
+        self.access.write(Resource::Run(run.clone()));
+        if !matches!(self.sagas.get(run), Some(RunStatus::Running))
+            || !self.interrupts.insert(run.clone())
+        {
+            return;
+        }
+        let waiting: Vec<u64> = (self.tasks.iter())
+            .filter(|task| matches!(&task.key, TaskKey::Saga(of) if of == run))
+            .filter(|task| matches!(task.state, TaskState::Parked | TaskState::External))
             .map(|task| task.id)
             .collect();
         for id in waiting {
             self.wake(id);
+        }
+    }
+
+    /// Record how a saga run ended, and wake the tasks waiting for it. An
+    /// interrupted run that ends with its output ends interrupted: upstream's
+    /// engine interrupts it as it exits (InMemoryWorkflows.ts), and only a
+    /// death or a rejection outranks that (Workflows.ts `statusOf`).
+    pub(crate) fn end_run(&mut self, run: &RunKey, status: RunStatus) {
+        self.access.write(Resource::Run(run.clone()));
+        let interrupted = self.interrupts.remove(run);
+        let status = match status {
+            RunStatus::Ended(Ok(_)) if interrupted => RunStatus::Interrupted,
+            status => status,
+        };
+        self.sagas.insert(run.clone(), status);
+        let mut waiting = Vec::new();
+        self.run_waiters.retain(|(waited, task)| {
+            let ends = waited == run;
+            if ends {
+                waiting.push(*task);
+            }
+            !ends
+        });
+        for id in waiting {
+            if self
+                .tasks
+                .iter()
+                .any(|task| task.id == id && task.state == TaskState::Parked)
+            {
+                self.wake(id);
+            }
         }
     }
 
@@ -248,12 +369,12 @@ impl Inner {
         }
         due.sort_by_key(|s| (s.at, s.order));
         for s in due {
-            self.spawn(
-                format!("scheduled {}", s.name),
-                None,
-                TaskKind::Scheduled,
-                s.start,
-            );
+            let key = TaskKey::Scheduled {
+                stream: s.armed.stream,
+                command_id: s.command_id,
+            };
+            let label = format!("scheduled {} as {}", s.name, s.armed.id);
+            self.spawn(label, None, key, None, s.start);
         }
         let mut awake: Vec<(i64, u64)> = self
             .tasks
@@ -269,8 +390,8 @@ impl Inner {
         }
     }
 
-    /// The tasks that can run now, in the order they were queued.
-    pub(super) fn ready(&self) -> Vec<(u64, String)> {
+    /// The units that can run now, in the order they were queued.
+    pub(super) fn ready(&self) -> Vec<(u64, Ready)> {
         let mut ready: Vec<&Task> = self
             .tasks
             .iter()
@@ -286,7 +407,14 @@ impl Inner {
         ready.sort_by_key(|task| task.ticket);
         ready
             .into_iter()
-            .map(|task| (task.id, task.label.clone()))
+            .map(|task| {
+                let unit = Unit {
+                    task: task.key.clone(),
+                    turn: task.turn,
+                };
+                let label = task.label.clone();
+                (task.id, Ready { unit, label })
+            })
             .collect()
     }
 
@@ -296,9 +424,17 @@ impl Inner {
 }
 
 impl Inner {
-    /// The task being polled. A future of [`Effects`] is only ever polled by the runtime.
+    /// The task being polled.
+    ///
+    /// # Panics
+    /// When no task is: [`Effects`](crate::effects::Effects) kept after the handler they were handed
+    /// to, and waited on outside the model's run (see `Effects`).
     pub(super) fn running(&self) -> u64 {
-        self.current
-            .expect("Effects are used from a policy or a saga the model runs")
+        match self.current {
+            Some(task) => task,
+            None => panic!(
+                "Effects were used outside the policy or saga run the model handed them to: they act only inside it"
+            ),
+        }
     }
 }

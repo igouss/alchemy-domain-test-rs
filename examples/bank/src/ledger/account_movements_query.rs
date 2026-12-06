@@ -1,0 +1,59 @@
+use super::{LedgerRow, LedgerStore};
+use crate::{Account, CurrentActor};
+use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::query::{Page, PageRequest, Take};
+use std::rc::Rc;
+
+/// Which account a ledger query is about.
+#[derive(Clone, Debug, PartialEq, Message)]
+pub struct ForAccount {
+    pub account: Str,
+}
+
+/// The caller does not own the account it asks about.
+#[derive(Clone, Debug, PartialEq, Message)]
+pub struct NotYourAccount {
+    pub account: Str,
+}
+
+/// One account's movements, for its owner, a page at a time: the handler
+/// checks who asks, then reads the ledger the `Ledger` projection writes.
+pub struct AccountMovements {
+    pub store: Rc<LedgerStore>,
+}
+
+impl Query for AccountMovements {
+    const NAME: &'static str = "AccountMovements";
+    type Input = ForAccount;
+    type Output = Page<LedgerRow>;
+    type Rejection = NotYourAccount;
+}
+
+impl AnswersPages for AccountMovements {
+    type Row = LedgerRow;
+
+    fn take(&self) -> Take {
+        Take { default: 2, max: 3 }
+    }
+
+    fn answer_page(
+        &self,
+        input: &ForAccount,
+        page: &PageRequest,
+        ask: &Ask<'_>,
+    ) -> Exit<Page<LedgerRow>, NotYourAccount> {
+        // What a trace of the query shows: the page size asked for, never
+        // which account, nor its rows.
+        ask.annotate("query.take", page.take);
+        let owner = ask.world().state(&Account::at(&input.account)).owner;
+        if let (Some(CurrentActor::Customer(caller)), Some(owner)) =
+            (ask.get::<CurrentActor>(), owner)
+            && *caller != owner
+        {
+            return Exit::Failure(NotYourAccount {
+                account: input.account.clone(),
+            });
+        }
+        Exit::Success(self.store.page(|row| row.account == input.account, page))
+    }
+}

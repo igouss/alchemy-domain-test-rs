@@ -1,0 +1,101 @@
+//! The todo service against the event-sourced todo list: every command
+//! sent to both, every clock move made on both, and the probe queries
+//! asked of both, their answers held to be the same.
+
+use super::todo_model::todo_model;
+use super::{add, at, complete, completed_twice, indented, remove};
+use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::query::PageOptions;
+use alchemy_domain_test::verify::{Action, Answered, Found};
+use todo_service::*;
+
+/// The commands, the todo added on the first of February.
+fn actions() -> [Action; 3] {
+    [
+        act(add("t-1", "milk")).at(at("2026-02-01T00:00:00Z")),
+        act(complete("t-1")),
+        act(remove("t-1")),
+    ]
+}
+
+#[test]
+fn the_shortest_divergence_from_the_model_is_a_spec_of_what_the_model_answers() {
+    let model = HostDriver::new(todo_model());
+    let not = Verify::driver(&counted_todo_service())
+        .commands(actions())
+        .depth(3)
+        .walks(0, 0)
+        .conforms_to(&model)
+        .probe::<TodoCounts>(())
+        .run()
+        .expect_err("the store miscounts a second completion");
+    let spec = completed_twice(
+        "2026-02-01T00:00:00.000Z",
+        ".query::<TodoCounts>((), Counts { open: 0, done: 1 })",
+    );
+    assert_eq!(
+        not.message,
+        [
+            "the system answers as its reference does is broken: they answer TodoCounts(()) differently",
+            "    the system    answered Counts { open: -1, done: 2 }",
+            "    the reference answered Counts { open: 0, done: 1 }",
+            "  The shortest sequence found that breaks it (3 commands: every shorter sequence was run), as a spec, asserting what the reference answers:",
+            &indented(&spec),
+            "",
+            "  ✓ the system never dies: checked, looked at 293 times",
+            "  ✗ the system answers as its reference does: broken, looked at 268 times",
+            "  ✓ the reference never dies: checked, looked at 293 times",
+            "  39 sequences run: every sequence of up to 3 commands, and no walks",
+        ]
+        .join("\n")
+    );
+    let breach = (not.report.properties[1].breach.as_ref()).expect("a divergence");
+    assert_eq!((breach.commands, breach.found), (3, Found::Searched));
+    assert_eq!(
+        breach.answered,
+        Some(Answered {
+            asked: "TodoCounts(())".into(),
+            system: "answered Counts { open: -1, done: 2 }".into(),
+            reference: "answered Counts { open: 0, done: 1 }".into(),
+        })
+    );
+
+    // The spec holds of the model, and of the service that counts when
+    // asked; the store that miscounts fails it where it diverged.
+    breach.spec.check_on(&model);
+    breach.spec.check_on(&todo_service());
+    let failed = (breach.spec)
+        .outcome_on(&counted_todo_service())
+        .expect_err("it miscounts");
+    assert_eq!(failed.step(), 8);
+    assert_eq!(
+        failed.reason(),
+        "Query: TodoCounts(())\n  expected Counts { open: 0, done: 1 }\n  actual   Counts { open: -1, done: 2 }"
+    );
+}
+
+#[test]
+fn the_service_conforms_to_the_model() {
+    let model = HostDriver::new(todo_model());
+    let report = Verify::driver(&todo_service())
+        .commands(actions())
+        .commands([act(add("t-2", "eggs")), act(add("t-3", ""))])
+        .depth(3)
+        .walks(20, 8)
+        .conforms_to(&model)
+        .probe::<TodoCounts>(())
+        .probe::<TodoById>("t-1".into())
+        .probe_page::<Todos>((), PageOptions::new().take(3))
+        .run()
+        .unwrap_or_else(|not| panic!("{not}"));
+    assert_eq!(
+        report.to_string(),
+        [
+            "  ✓ the system never dies: checked, looked at 3237 times",
+            "  ✓ the system answers as its reference does: checked, looked at 3149 times",
+            "  ✓ the reference never dies: checked, looked at 3237 times",
+            "  175 sequences run: every sequence of up to 3 commands, and 20 walks of 8 commands (seed 1)",
+        ]
+        .join("\n")
+    );
+}

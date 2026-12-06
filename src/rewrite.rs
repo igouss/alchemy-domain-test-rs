@@ -1,0 +1,307 @@
+//! Rewrites and compactions: changes to the events an aggregate instance has
+//! already recorded. A rewrite keeps, replaces or removes stored events (to
+//! remove personal data, or correct what should never have been stored); a
+//! compaction replaces an instance's history with a roll-up of its state.
+//!
+//! Ported from upstream's Rewrite.ts and Compaction.ts, run as InMemory.ts
+//! runs them: a rewrite refolds the instance and rebuilds every view and
+//! projection built from it, a compaction tells them nothing but its roll-up.
+
+use crate::aggregate::{Aggregate, Envelope};
+use crate::dynamic::{
+    BatchVal, CompactionHandler, CompactionSpec, Fault, Name, RewriteSpec, StreamRef, Val,
+};
+use crate::message::Defect;
+use crate::message::{Message, typed};
+use crate::resources::Resources;
+use std::any::TypeId;
+use std::fmt;
+use std::rc::Rc;
+
+/// A change to the events an aggregate instance has already recorded: the
+/// value is the rewrite's input (whose data to remove, say). Each stored
+/// event is kept, replaced by another of the aggregate's events, or removed.
+///
+/// Running it changes the instance's stored events and state, then every
+/// view and projection built from them: views are rebuilt, and a projection
+/// is handed each input that changed ([`Rewrites`](crate::projection::Rewrites)).
+/// Sequence numbers never change: a removed event leaves a gap. Policies and
+/// sagas are not told, since what they did has already happened. A rewrite
+/// that would leave the state breaking one of the aggregate's invariants is
+/// refused, and nothing changes.
+///
+/// List it in the model (`.rewrite::<ForgetOwner>()`), then run it with a
+/// story's `rewrite` step or [`Effects::rewrite`](crate::effects::Effects::rewrite).
+pub trait Rewrite: Message {
+    const NAME: &'static str;
+    /// The aggregate whose instances it rewrites.
+    type Aggregate: Aggregate;
+
+    /// What it does with one stored event, given the event's envelope:
+    /// `Some` of the same event keeps it, `Some` of another replaces it, and
+    /// `None` removes it. Every event is kept unless said otherwise. Pure:
+    /// a rewrite that runs twice changes nothing the second time.
+    fn event(
+        &self,
+        event: &<Self::Aggregate as Aggregate>::Event,
+        _envelope: &Envelope<'_>,
+    ) -> Option<<Self::Aggregate as Aggregate>::Event> {
+        Some(event.clone())
+    }
+
+    /// Whether it removes the instance: every event, its state, and the
+    /// commands scheduled on it. Its id is never reused for another history:
+    /// a command sent to it afterwards starts from the initial state, at the
+    /// version it had. A delete breaks no invariant, and `event` is not asked.
+    fn deletes(&self) -> bool {
+        false
+    }
+}
+
+/// How a rewrite runs (upstream's `Rewrite.Options`): one options value for
+/// a host's embedder, a story's `rewrite_with` step and a policy's or a
+/// saga's `rewrite_with`.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct RewriteOptions {
+    /// Names the run on its instance. A run with an id the instance has
+    /// already seen changes nothing and returns the first receipt. `None`:
+    /// the caller's own (a story step's `story:<step>`, a policy's or a
+    /// saga step's next id, a host's next derived one).
+    pub rewrite_id: Option<String>,
+}
+
+impl RewriteOptions {
+    /// Run under this id on its instance.
+    #[must_use]
+    pub fn id(rewrite_id: impl Into<String>) -> RewriteOptions {
+        RewriteOptions {
+            rewrite_id: Some(rewrite_id.into()),
+        }
+    }
+}
+
+/// What accepting a rewrite returns. The instance, and every view and
+/// projection built from it, are rewritten by then.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RewriteReceipt {
+    /// The stream that was rewritten: `Account/a-1`.
+    pub stream: StreamRef,
+    /// Names this run on its instance. A run with an id the instance has
+    /// already seen changes nothing and returns the original receipt.
+    pub rewrite_id: String,
+    /// How many stored events it replaced or removed.
+    pub changed: u64,
+}
+
+/// The state a rewrite would leave breaks one of the aggregate's invariants,
+/// so nothing was changed (upstream's `InvariantBroken`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct InvariantBroken {
+    pub aggregate: String,
+    pub id: String,
+    pub rewrite: String,
+    pub invariant: String,
+}
+
+impl fmt::Display for InvariantBroken {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "{} would leave {}/{} breaking its invariant '{}'",
+            self.rewrite, self.aggregate, self.id, self.invariant
+        )
+    }
+}
+
+impl std::error::Error for InvariantBroken {}
+
+/// Replaces an instance's history with a few events that carry its state,
+/// so its log stops growing. The events it replaces are handed to
+/// [`archive`](Self::archive), then removed.
+///
+/// Views and projections keep what they already built: a compaction tells
+/// them nothing but the roll-up events, which they receive like any other
+/// (and policies never do). A view key that already folded the events the
+/// roll-up replaces never folds the roll-up. Register it with the model
+/// (`.compaction::<BringForward>()` for a `Default` one, or
+/// `.compaction_with(|r| ..)` for one that keeps its events in a run's
+/// store): each run archives through a value of its own.
+pub trait Compaction: 'static {
+    const NAME: &'static str;
+    /// The aggregate whose instances it compacts.
+    type Aggregate: Aggregate;
+
+    /// The events that stand in for an instance's whole history, from its
+    /// current state, its id and its version. Folding them from the initial
+    /// state must give that state back: a compaction that would lose
+    /// anything is refused with [`CompactionLossy`].
+    fn rollup(
+        &self,
+        state: &<Self::Aggregate as Aggregate>::State,
+        id: &str,
+        version: u64,
+    ) -> Vec<<Self::Aggregate as Aggregate>::Event>;
+
+    /// Keep the events the roll-up replaces, before they are removed:
+    /// anywhere, or nowhere (the default). Upstream runs it at least once
+    /// per run of events, so make its writes idempotent.
+    ///
+    /// # Errors
+    /// A defect: the events stay, and the caller dies with it.
+    fn archive(&self, _batch: &Batch<'_, Self::Aggregate>) -> Result<(), Defect> {
+        Ok(())
+    }
+
+    /// Compact an instance by itself once it holds more than this many
+    /// events since it last compacted (upstream's `after: { events }`, an
+    /// option of the compaction's implementation). Each instance checks after
+    /// its own commits, so one that never commits again keeps its events.
+    /// `None` (the default): it compacts only when asked to.
+    fn after_events(&self) -> Option<u64> {
+        None
+    }
+}
+
+/// The events a compaction is about to remove, oldest first.
+pub struct Batch<'a, A: Aggregate> {
+    /// The instance being compacted.
+    pub id: &'a str,
+    /// Its stream: `Account/a-1`.
+    pub stream: &'a str,
+    pub events: Vec<(&'a A::Event, Envelope<'a>)>,
+}
+
+/// What accepting a compaction returns: the roll-up is committed, and the
+/// events behind it are archived and removed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CompactReceipt {
+    /// The stream that was compacted: `Account/a-1`.
+    pub stream: StreamRef,
+    /// The stream's version after the roll-up.
+    pub version: u64,
+    /// How many events the roll-up replaced.
+    pub compacted: u64,
+}
+
+/// Folding the roll-up from the initial state did not give the instance's
+/// state back, so nothing was compacted (upstream's `CompactionLossy`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CompactionLossy {
+    pub aggregate: String,
+    pub id: String,
+    pub compaction: String,
+}
+
+impl fmt::Display for CompactionLossy {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "{} would change the state of {}/{}: folding its roll-up from initial does not give the state back",
+            self.compaction, self.aggregate, self.id
+        )
+    }
+}
+
+impl std::error::Error for CompactionLossy {}
+
+/// Which kind of block a model does not list.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Block {
+    Rewrite,
+    Compaction,
+}
+
+/// A rewrite or a compaction run on a model that does not list it: a defect
+/// (upstream's `DefinitionError`), so the run dies or the story fails.
+#[derive(Clone, Debug)]
+pub(crate) struct Unlisted {
+    pub model: String,
+    pub block: Block,
+    pub name: String,
+    pub aggregate: String,
+}
+
+impl fmt::Display for Unlisted {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let block = match self.block {
+            Block::Rewrite => "rewrite",
+            Block::Compaction => "compaction",
+        };
+        write!(
+            f,
+            "DefinitionError: the model {} does not list the {block} {} of {}",
+            self.model, self.name, self.aggregate
+        )
+    }
+}
+
+/// A rewrite of type `R`, lowered: `R`'s value is its input.
+pub(crate) fn rewrite_spec<R: Rewrite>() -> RewriteSpec {
+    let spec = RewriteSpec::new(Name::of_static(R::NAME), <R::Aggregate as Aggregate>::NAME)
+        .event(|input: &Val, event: &Val, envelope: &Envelope<'_>| {
+            let input = typed::<R>(input, "a rewrite")?;
+            let event = typed::<<R::Aggregate as Aggregate>::Event>(event, "an event")?;
+            Ok(Ok(input.event(event, envelope).map(Val::new)))
+        })
+        .deletes(|input: &Val| input.downcast_ref::<R>().is_some_and(Rewrite::deletes));
+    RewriteSpec {
+        aggregate_ty: Some(TypeId::of::<R::Aggregate>()),
+        ty: Some(TypeId::of::<R>()),
+        ..spec
+    }
+}
+
+/// A compaction as one run holds it: the value of `C` its factory built.
+struct BoundCompaction<C>(C);
+
+impl<C: Compaction> CompactionHandler for BoundCompaction<C> {
+    fn rollup(&self, state: &Val, id: &str, version: u64) -> Result<Vec<Val>, Fault> {
+        let state = typed::<<C::Aggregate as Aggregate>::State>(state, "a state")?;
+        Ok(self
+            .0
+            .rollup(state, id, version)
+            .into_iter()
+            .map(Val::new)
+            .collect())
+    }
+
+    fn archive(&self, batch: &BatchVal<'_>) -> Result<(), Defect> {
+        let events = batch
+            .events
+            .iter()
+            .map(|(event, envelope)| {
+                typed::<<C::Aggregate as Aggregate>::Event>(event, "an event")
+                    .map(|event| (event, envelope.clone()))
+            })
+            .collect::<Result<_, _>>()
+            .map_err(|fault| fault.to_string())?;
+        self.0.archive(&Batch {
+            id: batch.id,
+            stream: batch.stream,
+            events,
+        })
+    }
+
+    fn after_events(&self) -> Option<u64> {
+        self.0.after_events()
+    }
+}
+
+/// A compaction of type `C`, lowered: each run builds its value with `make`.
+pub(crate) fn compaction_spec<C: Compaction>(
+    make: impl Fn(&mut Resources) -> C + 'static,
+) -> CompactionSpec {
+    let spec = CompactionSpec::new(
+        Name::of_static(C::NAME),
+        <C::Aggregate as Aggregate>::NAME,
+        move |resources| {
+            let handler: Rc<dyn CompactionHandler> = Rc::new(BoundCompaction(make(resources)));
+            Ok(handler)
+        },
+    );
+    CompactionSpec {
+        aggregate_ty: Some(TypeId::of::<C::Aggregate>()),
+        ty: Some(TypeId::of::<C>()),
+        ..spec
+    }
+}

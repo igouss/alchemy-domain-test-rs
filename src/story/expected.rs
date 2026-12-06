@@ -1,7 +1,9 @@
-use crate::domain::Aggregate;
-use crate::runtime::{AnyStream, Stream};
+use crate::dynamic::Val;
+use crate::runtime::Instance;
 use std::collections::HashSet;
 use std::fmt::Debug;
+
+use super::{Dialect, Term};
 
 /// What `then` takes: an event, or a group of events built by [`any_order`] or [`in_order`].
 #[derive(Clone, Debug)]
@@ -9,6 +11,21 @@ pub enum Expected<E> {
     Event(E),
     AnyOrder(Vec<Expected<E>>),
     InOrder(Vec<Expected<E>>),
+}
+
+impl<E> Expected<E> {
+    /// The same events and groups, each event as `lower` makes it.
+    pub(crate) fn map<U>(self, lower: &impl Fn(E) -> U) -> Expected<U> {
+        match self {
+            Expected::Event(event) => Expected::Event(lower(event)),
+            Expected::AnyOrder(items) => {
+                Expected::AnyOrder(items.into_iter().map(|item| item.map(lower)).collect())
+            }
+            Expected::InOrder(items) => {
+                Expected::InOrder(items.into_iter().map(|item| item.map(lower)).collect())
+            }
+        }
+    }
 }
 
 impl<E> From<E> for Expected<E> {
@@ -91,12 +108,12 @@ pub(super) fn leaves_of<E>(items: &[Expected<E>]) -> Vec<Leaf<'_, E>> {
 /// predecessors already matched. Backtracks over equal leaves.
 pub(super) fn matches_order<E: PartialEq>(
     leaves: &[Leaf<'_, E>],
-    actual: &[E],
+    actual: &[&E],
     ordered: bool,
 ) -> bool {
     fn go<E: PartialEq>(
         leaves: &[Leaf<'_, E>],
-        actual: &[E],
+        actual: &[&E],
         used: &mut Vec<bool>,
         dead: &mut HashSet<Vec<bool>>,
         ordered: bool,
@@ -108,7 +125,7 @@ pub(super) fn matches_order<E: PartialEq>(
             return false;
         }
         for i in 0..leaves.len() {
-            if used[i] || leaves[i].event != next {
+            if used[i] || leaves[i].event != *next {
                 continue;
             }
             if ordered && !leaves[i].after.iter().all(|j| used[*j]) {
@@ -133,47 +150,75 @@ pub(super) fn matches_order<E: PartialEq>(
         )
 }
 
-/// Expected events and groups on one line: `Opened, any_order(Recorded, Admitted)`.
-pub(super) fn show_expected<E: Debug>(items: &[Expected<E>]) -> String {
+/// Expected events and groups for a failure message: `[Opened, any_order(Recorded, Admitted)]`.
+pub(super) fn show_expected<E: Debug>(dialect: &dyn Dialect, items: &[Expected<E>]) -> String {
+    dialect.list(&show_items(dialect, items))
+}
+
+/// Each item as the dialect shows it; a group is its term around its items.
+fn show_items<E: Debug>(dialect: &dyn Dialect, items: &[Expected<E>]) -> Vec<String> {
     items
         .iter()
         .map(|item| match item {
-            Expected::Event(event) => format!("{event:?}"),
-            Expected::AnyOrder(items) => format!("any_order({})", show_expected(items)),
-            Expected::InOrder(items) => format!("in_order({})", show_expected(items)),
+            Expected::Event(event) => dialect.show(event),
+            Expected::AnyOrder(items) => dialect.group(Term::AnyOrder, &show_items(dialect, items)),
+            Expected::InOrder(items) => dialect.group(Term::InOrder, &show_items(dialect, items)),
+        })
+        .collect()
+}
+
+/// Expected events and groups on one line of the step list: `Opened, any_order(Recorded, Admitted)`.
+pub(super) fn brief_expected<E: Debug>(dialect: &dyn Dialect, items: &[Expected<E>]) -> String {
+    items
+        .iter()
+        .map(|item| match item {
+            Expected::Event(event) => dialect.brief(event),
+            Expected::AnyOrder(items) => format!(
+                "{}({})",
+                dialect.term(Term::AnyOrderBrief),
+                brief_expected(dialect, items)
+            ),
+            Expected::InOrder(items) => format!(
+                "{}({})",
+                dialect.term(Term::InOrderBrief),
+                brief_expected(dialect, items)
+            ),
         })
         .collect::<Vec<_>>()
         .join(", ")
 }
 
-/// What a `then` expects of a stream, for the runner that does not know its aggregate.
-pub(super) trait ExpectedEvents {
+/// What a `then` expects of a stream: events as the model keeps them,
+/// each equal to the one it stands for.
+pub(super) struct ExpectedEvents(pub(super) Vec<Expected<Val>>);
+
+impl ExpectedEvents {
     /// Nothing is expected, not even an empty group.
-    fn is_nothing(&self) -> bool;
-    /// How many events are expected.
-    fn count(&self) -> usize;
-    fn show(&self) -> String;
-    /// Whether the stream's next events, from the one at `from`, are the expected ones.
-    fn matches(&self, stream: Option<&dyn AnyStream>, from: usize, ordered: bool) -> bool;
-}
-
-pub(super) struct Then<A: Aggregate>(pub(super) Vec<Expected<A::Event>>);
-
-impl<A: Aggregate> ExpectedEvents for Then<A> {
-    fn is_nothing(&self) -> bool {
+    pub(super) fn is_nothing(&self) -> bool {
         self.0.is_empty()
     }
-    fn count(&self) -> usize {
+    /// How many events are expected.
+    pub(super) fn count(&self) -> usize {
         leaves_of(&self.0).len()
     }
-    fn show(&self) -> String {
-        show_expected(&self.0)
+    /// The expected events, for a failure message.
+    pub(super) fn show(&self, dialect: &dyn Dialect) -> String {
+        show_expected(dialect, &self.0)
     }
-    fn matches(&self, stream: Option<&dyn AnyStream>, from: usize, ordered: bool) -> bool {
+    /// The expected events, on one line of the step list.
+    pub(super) fn brief(&self, dialect: &dyn Dialect) -> String {
+        brief_expected(dialect, &self.0)
+    }
+    /// Whether the stream's next events, from the one at `from`, are the expected ones.
+    pub(super) fn matches(&self, stream: Option<&Instance>, from: usize, ordered: bool) -> bool {
         let leaves = leaves_of(&self.0);
-        let events: &[A::Event] = stream
-            .and_then(|stream| stream.as_any().downcast_ref::<Stream<A>>())
-            .map_or(&[], |stream| &stream.events);
+        let events: Vec<&Val> = stream.map_or_else(Vec::new, |stream| {
+            stream
+                .events
+                .iter()
+                .map(|recorded| &recorded.event)
+                .collect()
+        });
         let rest = &events[from.min(events.len())..];
         matches_order(&leaves, &rest[..leaves.len().min(rest.len())], ordered)
     }

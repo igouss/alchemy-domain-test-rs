@@ -1,0 +1,222 @@
+//! What a prover says of an aggregate: each command, each rule against
+//! each command, and how a proof prints.
+
+use super::{ContextType, Counterexample, Death, Verdict};
+use crate::verify::RuleKind;
+use std::any::TypeId;
+use std::fmt;
+use std::time::Duration;
+
+/// What the prover says of one command.
+#[derive(Clone, Debug)]
+pub struct CommandProof {
+    pub command: &'static str,
+    /// The command's type: what `Verify` matches the commands the model's
+    /// aggregate lists against. A command of a model defined at run time
+    /// has none, and no proof covers it.
+    pub id: TypeId,
+    pub paths: usize,
+    /// Whether some state the invariants allow lets the command record an
+    /// event. `None` when the prover could not tell.
+    pub accepted: Option<bool>,
+    /// Inputs on which the handler (or `evolve`) dies, confirmed concretely.
+    pub dies: Option<Death>,
+    pub not_translated: Option<String>,
+    pub incomplete: Option<String>,
+    pub elapsed: Duration,
+}
+
+/// One rule against one command.
+#[derive(Clone, Debug)]
+pub struct Row {
+    pub command: &'static str,
+    /// The command's type, as [`CommandProof::id`].
+    pub id: TypeId,
+    pub paths: usize,
+    pub verdict: Verdict,
+    pub elapsed: Duration,
+}
+
+/// One rule against every command.
+#[derive(Clone, Debug)]
+pub struct RuleProof {
+    pub name: &'static str,
+    /// `Invariant` or `Transition`.
+    pub kind: RuleKind,
+    /// For an invariant: whether it holds on the initial state.
+    pub initial: Option<bool>,
+    pub commands: Vec<Row>,
+}
+
+impl RuleProof {
+    /// Proved against every command, and holding initially.
+    #[must_use]
+    pub fn proved(&self) -> bool {
+        self.initial != Some(false) && self.commands.iter().all(|row| row.verdict.is_proved())
+    }
+}
+
+/// Whether the state stays one its type allows (`Symbolic::allowed`: each
+/// field in its range): each proof starts from such a state, so the proofs
+/// follow one another only when the initial state is one and every command
+/// leaves one. Upstream's `schema` of each command.
+#[derive(Clone, Debug)]
+pub struct Fits {
+    pub initial: bool,
+    pub commands: Vec<Row>,
+}
+
+impl Fits {
+    /// The initial state allowed, and every command proved to leave one.
+    #[must_use]
+    pub fn kept(&self) -> bool {
+        self.initial && self.commands.iter().all(|row| row.verdict.is_proved())
+    }
+}
+
+/// What a prover says of one aggregate.
+#[derive(Clone, Debug)]
+pub struct Proof {
+    pub aggregate: &'static str,
+    /// Every command the aggregate lists, in the order listed.
+    pub commands: Vec<CommandProof>,
+    /// Whether the state stays one its type allows.
+    pub fits: Fits,
+    pub rules: Vec<RuleProof>,
+    /// The request contexts the proof varies.
+    pub contexts: Vec<ContextType>,
+    /// What the proof takes for granted.
+    pub assumptions: Vec<String>,
+    pub elapsed: Duration,
+}
+
+impl Proof {
+    /// The verdict of a rule of the aggregate (by its own name:
+    /// `NeverOverdrawn`) against a command, if the proof has both.
+    #[must_use]
+    pub fn verdict(&self, rule: &str, command: &str) -> Option<&Verdict> {
+        self.rule(rule)?
+            .commands
+            .iter()
+            .find(|row| row.command == command)
+            .map(|row| &row.verdict)
+    }
+
+    /// What the proof says of a rule of the aggregate, by its own name, if it has it.
+    #[must_use]
+    pub fn rule(&self, rule: &str) -> Option<&RuleProof> {
+        self.rules.iter().find(|r| r.name == rule)
+    }
+
+    /// What the proof says of a command, by its name, if it has it.
+    #[must_use]
+    pub fn command(&self, command: &str) -> Option<&CommandProof> {
+        self.commands.iter().find(|c| c.command == command)
+    }
+
+    /// Every rule proved and holding initially, every command accepted
+    /// somewhere and never dying, and the state kept one its type allows:
+    /// upstream's `Prove.proved`.
+    #[must_use]
+    pub fn proved(&self) -> bool {
+        self.commands
+            .iter()
+            .all(|c| c.accepted != Some(false) && c.dies.is_none())
+            && self.fits.kept()
+            && self.rules.iter().all(RuleProof::proved)
+    }
+}
+
+fn counterexample(f: &mut fmt::Formatter<'_>, c: &Counterexample, indent: &str) -> fmt::Result {
+    writeln!(f, "{indent}state:   {}", c.state)?;
+    writeln!(f, "{indent}command: {}", c.command)?;
+    for context in &c.context {
+        writeln!(f, "{indent}context: {context}")?;
+    }
+    writeln!(f, "{indent}now:     {}", c.now)?;
+    writeln!(
+        f,
+        "{indent}sent as: {} at version {}",
+        c.command_id, c.version
+    )?;
+    if !c.events.is_empty() {
+        writeln!(f, "{indent}events:  {}", c.events)?;
+        writeln!(f, "{indent}after:   {}", c.after)?;
+    }
+    Ok(())
+}
+
+impl fmt::Display for Proof {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        writeln!(f, "{} ({:.2?})", self.aggregate, self.elapsed)?;
+        for c in &self.commands {
+            let accepted = match c.accepted {
+                Some(true) => "accepted",
+                Some(false) => {
+                    "NEVER accepted: no state the invariants allow lets it record an event"
+                }
+                None => "accepted: not decided",
+            };
+            let mark = if c.dies.is_some() || c.accepted == Some(false) {
+                "✗"
+            } else if c.accepted.is_none() || c.not_translated.is_some() {
+                "?"
+            } else {
+                "✓"
+            };
+            writeln!(
+                f,
+                "  {mark} {}: {} paths, {accepted} ({:.2?})",
+                c.command, c.paths, c.elapsed
+            )?;
+            if let Some(death) = &c.dies {
+                writeln!(f, "    dies: {}", death.defect)?;
+                counterexample(f, &death.counterexample, "      ")?;
+            }
+            if let Some(reason) = &c.not_translated {
+                writeln!(f, "    not supported: {reason}")?;
+            }
+            if let Some(reason) = &c.incomplete {
+                writeln!(f, "    incomplete: {reason}")?;
+            }
+        }
+        writeln!(f, "  the state stays one its type allows")?;
+        if !self.fits.initial {
+            writeln!(f, "    ✗ the initial state is not one")?;
+        }
+        rows(f, &self.fits.commands)?;
+        for rule in &self.rules {
+            writeln!(f, "  {} {}", rule.kind, rule.name)?;
+            if rule.initial == Some(false) {
+                writeln!(f, "    ✗ the initial state breaks it")?;
+            }
+            rows(f, &rule.commands)?;
+        }
+        Ok(())
+    }
+}
+
+/// Each command's verdict, and the counterexample or reason of one not proved.
+fn rows(f: &mut fmt::Formatter<'_>, rows: &[Row]) -> fmt::Result {
+    for row in rows {
+        let mark = if row.verdict.is_proved() {
+            "✓"
+        } else {
+            "✗"
+        };
+        writeln!(
+            f,
+            "    {mark} {}: {} ({} paths, {:.2?})",
+            row.command,
+            row.verdict.label(),
+            row.paths,
+            row.elapsed
+        )?;
+        match &row.verdict {
+            Verdict::Violated(c) => counterexample(f, c, "        ")?,
+            Verdict::Proved => {}
+            other => writeln!(f, "        {}", other.reason())?,
+        }
+    }
+    Ok(())
+}

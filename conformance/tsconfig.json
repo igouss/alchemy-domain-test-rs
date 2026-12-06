@@ -1,0 +1,37 @@
+{
+  "//": "Used by vite (vitest.config.ts `tsconfig`) to transform every test file, the upstream ones included, so that their own tsconfig project references (into packages that are not checked out) are never followed. Transform-relevant options mirror upstream's tsconfig.base.json. `paths` is for tsc only: under vitest the seam plugin (vitest.config.ts, enforce: \"pre\") resolves @upstream/domain/Story before any tsconfig paths could, to the same package file. Type-checking the shim (npx tsc --noEmit -p conformance) needs wasm/pkg built: it reads the binding's declarations.",
+  "compilerOptions": {
+    "target": "ESNext",
+    "lib": [
+      "ESNext",
+      "DOM"
+    ],
+    "module": "Preserve",
+    "moduleResolution": "Bundler",
+    "moduleDetection": "force",
+    "jsx": "react-jsx",
+    "allowJs": true,
+    "resolveJsonModule": true,
+    "esModuleInterop": true,
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true,
+    "strict": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "paths": {
+      "@upstream/domain/Story": [
+        "./node_modules/@alchemy.run/domain/lib/Story"
+      ]
+    },
+    "types": [
+      "node"
+    ]
+  },
+  "include": [
+    "vitest.config.ts",
+    "shim/**/*.ts",
+    "stand-ins/**/*.ts",
+    "setup/**/*.ts",
+    "seam/**/*.ts"
+  ]
+}

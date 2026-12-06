@@ -1,36 +1,40 @@
-mod support;
-
-use alchemy_domain_test::*;
+use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::verify::{RuleId, Standing};
+use bank_domain::*;
 use std::time::Duration;
-use support::*;
+
+fn story() -> Story {
+    Story::new(bank()).stub::<Score>()
+}
 
 fn opened(owner: &str) -> AccountEvent {
     AccountEvent::AccountOpened {
-        owner: owner.to_string(),
+        owner: owner.into(),
+        tax_id: Redacted::new(format!("tax-{owner}").into()),
     }
 }
 fn deposited(amount: i64, balance_after: i64) -> AccountEvent {
     AccountEvent::MoneyDeposited {
-        amount,
-        balance_after,
+        amount: amount.into(),
+        balance_after: balance_after.into(),
     }
 }
 fn withdrawn(amount: i64, balance_after: i64) -> AccountEvent {
     AccountEvent::MoneyWithdrawn {
-        amount,
-        balance_after,
+        amount: amount.into(),
+        balance_after: balance_after.into(),
     }
 }
 fn withdraw(account: &str, amount: i64) -> WithdrawMoney {
     WithdrawMoney {
-        account_id: account.to_string(),
-        amount,
+        account_id: account.into(),
+        amount: amount.into(),
     }
 }
 fn deposit(account: &str, amount: i64) -> DepositMoney {
     DepositMoney {
-        account_id: account.to_string(),
-        amount,
+        account_id: account.into(),
+        amount: amount.into(),
     }
 }
 
@@ -43,11 +47,11 @@ fn withdraws_within_the_balance_and_refuses_beyond_it() {
         .provide(CurrentActor::Customer("sam".into()))
         .when(withdraw("a-1", 30))
         .then(&a1, [withdrawn(30, 70)])
-        .replied(Balance { balance: 70 })
+        .replied(Balance { balance: 70.into() })
         .when(withdraw("a-1", 100))
         .rejected(WithdrawRejection::InsufficientFunds {
-            balance: 70,
-            requested: 100,
+            balance: 70.into(),
+            requested: 100.into(),
         })
         .then_nothing(&a1)
         .state_is(&a1, |account| account.balance == 70)
@@ -65,7 +69,7 @@ fn only_the_owner_may_withdraw() {
         .when(withdraw("a-1", 10))
         .rejected(WithdrawRejection::NotOwner)
         .provide_with(|sent| {
-            Ok(CurrentActor::Customer(if sent.id == "a-1" {
+            Ok(CurrentActor::Customer(if sent.targets[0].key() == "a-1" {
                 "sam".into()
             } else {
                 "nobody".into()
@@ -100,8 +104,8 @@ fn a_risky_withdrawal_flags_the_account() {
         .when(withdraw("a-1", 2000))
         .then(&a1, [withdrawn(2000, 3000)])
         .call(|score: &Score| score.account_id == "a-1")
-        .succeed::<Score>(Scored { risk: 95 })
-        .then(&a1, [AccountEvent::AccountFlagged { risk: 95 }])
+        .succeed::<Score>(Scored { risk: 95.into() })
+        .then(&a1, [AccountEvent::AccountFlagged { risk: 95.into() }])
         .state_is(&a1, |account| account.flagged)
         .check();
 }
@@ -133,9 +137,9 @@ fn calls_are_named_when_several_wait() {
         .then(&a2, [withdrawn(1000, 4000)])
         .call_as("first", |score: &Score| score.account_id == "a-1")
         .call_as("second", |score: &Score| score.account_id == "a-2")
-        .succeed_as::<Score>("second", Scored { risk: 99 })
-        .succeed_as::<Score>("first", Scored { risk: 1 })
-        .then(&a2, [AccountEvent::AccountFlagged { risk: 99 }])
+        .succeed_as::<Score>("second", Scored { risk: 99.into() })
+        .succeed_as::<Score>("first", Scored { risk: 1.into() })
+        .then(&a2, [AccountEvent::AccountFlagged { risk: 99.into() }])
         .then_nothing(&a1)
         .check();
 }
@@ -150,7 +154,7 @@ fn a_transfer_moves_money_between_two_accounts() {
             transfer_id: "t-1".into(),
             from: "a-1".into(),
             to: "a-2".into(),
-            amount: 200,
+            amount: 200.into(),
         })
         .then(&a1, [withdrawn(200, 300)])
         .then(&a2, [deposited(200, 200)])
@@ -160,7 +164,7 @@ fn a_transfer_moves_money_between_two_accounts() {
                 TransferEvent::TransferRequested {
                     from: "a-1".into(),
                     to: "a-2".into(),
-                    amount: 200,
+                    amount: 200.into(),
                 },
                 TransferEvent::TransferCompleted,
             ],
@@ -176,12 +180,12 @@ fn a_transfer_the_destination_refuses_is_refunded() {
     story()
         .scenario()
         .given(&a1, [deposited(500, 500)])
-        .given(&a2, [AccountEvent::AccountFlagged { risk: 90 }])
+        .given(&a2, [AccountEvent::AccountFlagged { risk: 90.into() }])
         .when(RequestTransfer {
             transfer_id: "t-1".into(),
             from: "a-1".into(),
             to: "a-2".into(),
-            amount: 200,
+            amount: 200.into(),
         })
         // The compensation ran: the money went out and came back.
         .then(&a1, [withdrawn(200, 300), deposited(200, 500)])
@@ -192,7 +196,7 @@ fn a_transfer_the_destination_refuses_is_refunded() {
                 TransferEvent::TransferRequested {
                     from: "a-1".into(),
                     to: "a-2".into(),
-                    amount: 200,
+                    amount: 200.into(),
                 },
                 TransferEvent::TransferFailed {
                     reason: "destination refused".into(),
@@ -216,21 +220,21 @@ fn a_large_transfer_waits_for_approval() {
             transfer_id: "t-1".into(),
             from: "a-1".into(),
             to: "a-2".into(),
-            amount: 6000,
+            amount: 6000.into(),
         })
         .then(
             &t1,
             [TransferEvent::TransferRequested {
                 from: "a-1".into(),
                 to: "a-2".into(),
-                amount: 6000,
+                amount: 6000.into(),
             }],
         )
         .saga::<ExecuteTransfer>("t-1", SagaStatus::Running)
         .signal::<ExecuteTransfer, Approval>("t-1", true)
         // The withdrawal is large, so the fraud policy scores it while the saga goes on.
         .call(|score: &Score| score.account_id == "a-1" && score.amount == 6000)
-        .succeed::<Score>(Scored { risk: 3 })
+        .succeed::<Score>(Scored { risk: 3.into() })
         .then(&a1, [withdrawn(6000, 3000)])
         .then(&a2, [deposited(6000, 6000)])
         .then(&t1, [TransferEvent::TransferCompleted])
@@ -248,19 +252,19 @@ fn a_large_transfer_nobody_approves_times_out() {
             transfer_id: "t-1".into(),
             from: "a-1".into(),
             to: "a-2".into(),
-            amount: 6000,
+            amount: 6000.into(),
         })
         .then(
             &t1,
             [TransferEvent::TransferRequested {
                 from: "a-1".into(),
                 to: "a-2".into(),
-                amount: 6000,
+                amount: 6000.into(),
             }],
         )
         .advance(Duration::from_secs(3600))
         .saga::<ExecuteTransfer>("t-1", SagaStatus::Running)
-        .clock("2026-01-02T00:00:00Z")
+        .clock(Timestamp::parse("2026-01-02T00:00:00Z").expect("a time"))
         .then(
             &t1,
             [TransferEvent::TransferFailed {
@@ -283,7 +287,7 @@ fn a_saga_is_started_from_outside_the_model() {
             TransferInput {
                 from: "a-1".into(),
                 to: "a-2".into(),
-                amount: 20,
+                amount: 20.into(),
             },
         )
         .then(&a1, [withdrawn(20, 30)])
@@ -305,28 +309,36 @@ fn the_bank_keeps_its_rules() {
                 transfer_id: "t-1".into(),
                 from: "a-1".into(),
                 to: "a-2".into(),
-                amount: 300,
+                amount: 300.into(),
             }),
             act(RequestTransfer {
                 transfer_id: "t-2".into(),
                 from: "a-1".into(),
                 to: "a-2".into(),
-                amount: 6000,
+                amount: 6000.into(),
             }),
         ])
         .answers::<Score>([
-            Ok(Scored { risk: 5 }),
-            Ok(Scored { risk: 99 }),
+            Ok(Scored { risk: 5.into() }),
+            Ok(Scored { risk: 99.into() }),
             Err(ScoringUnavailable),
         ])
         .depth(3)
         .walks(50, 10)
         .run()
         .expect("no sequence breaks a rule");
-    assert!(report.rules.iter().any(|rule| rule.name == "Account.NeverOverdrawn" && rule.standing == Standing::Checked));
     assert!(
-        report.rules.iter().any(
-            |rule| rule.name == "Bank.ATransferCompletes" && rule.standing == Standing::Reached
-        )
+        report
+            .rules
+            .iter()
+            .any(|rule| rule.id == RuleId::new("Account", "NeverOverdrawn")
+                && rule.standing == Standing::Checked)
+    );
+    assert!(
+        report
+            .rules
+            .iter()
+            .any(|rule| rule.id == RuleId::new("Bank", "ATransferCompletes")
+                && rule.standing == Standing::Reached)
     );
 }

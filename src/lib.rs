@@ -1,30 +1,84 @@
 //! Given / when / then stories and rule verification for event-sourced domain
-//! models: a Rust port of the testing framework of `@alchemy.run/domain`.
+//! models: a Rust port of the testing framework of `@alchemy.run/domain`;
+//! and executable specifications of any system, event-sourced or not.
 //!
-//! Declare a model from [`Aggregate`]s, [`Command`]s, [`View`]s, [`Policy`]s
-//! and [`Saga`]s, then specify its behaviour with a [`Story`] and state what
-//! must always hold as rules that [`Verify`] searches for a way to break.
+//! Declare a [`Model`](model::Model) from aggregates, views, policies,
+//! projections, streams, queries, decisions, rewrites and sagas, then specify
+//! its behaviour with a [`Story`](story::Story) and state what must always
+//! hold as rules that [`Verify`](verify::Verify) searches for a way to break.
+//!
+//! A system that is not event-sourced (a CRUD service over SQL, a hexagonal
+//! app, an HTTP API) is specified with a [`Spec`](spec::Spec): given / when /
+//! then over only what its clients do and observe, run against a
+//! [`Driver`](driver::Driver) of it. Any model is a driver as it is
+//! ([`HostDriver`](driver::HostDriver)), so one spec holds of both.
+//! [`Verify::driver`](verify::Verify::driver) searches a driver for the
+//! shortest sequence of commands that breaks an invariant of it, or that it
+//! answers otherwise than a reference does. Specs, drivers and their
+//! verification are an extension: upstream has none of them.
+//!
+//! Each public item has one home, a module named for its concept:
+//!
+//! | Module | What it holds |
+//! |---|---|
+//! | [`aggregate`] | aggregates and the commands they decide: `Aggregate`, `Handles`, `Command`, `Cx`, `Envelope`, rules |
+//! | [`decision`] | commands decided against several instances at once: `Decision`, `Reads`, `Slot` |
+//! | [`view`] | read models keyed by what they are about: `View`, `Folds`, `Emitted` |
+//! | [`policy`] | "whenever this happens, do that": `Policy`, `Reacts`, `Trigger` |
+//! | [`saga`] | processes with steps and waits, and external systems: `Saga`, `Run`, `Signal`, `Operation` |
+//! | [`effects`] | what policies and sagas do: `Effects`, schedules, `all` / `join` / `race` |
+//! | [`projection`] | projections and the streams they write: `Projection`, `Projects`, `Stream` |
+//! | [`query`] | questions answered from a projection's store: `Query`, `Answers`, `AnswersPages`, `PagedQuery` |
+//! | [`rewrite`] | rewrites and compactions of recorded events |
+//! | [`model`] | the model and its declaration: `Model`, `ModelBuilder`, `World`, `Resources`, `Services`, definition errors |
+//! | [`message`] | the values blocks exchange (`Message`, `Matches`, `Redacted`, `Never`) and how a handler ends (`Exit`, `Defect`) |
+//! | [`vault`] | sealed values and the story's vault |
+//! | [`time`] | `Timestamp` |
+//! | [`story`] | given / when / then stories: `Story`, `Scenario`, `StoryFailure` |
+//! | [`spec`] | implementation-agnostic given / when / then, for any system behind a driver: `Spec`, `Probe` |
+//! | [`driver`] | a system under test behind a black-box boundary: `Driver`, `DriverBuilder`, `HostDriver`, `CommandRef`, `QueryRef` |
+//! | [`host`] | a model run outside a story, driven by its embedder: `Host`, `DynHost` |
+//! | [`telemetry`] | the spans and metrics a story records: `Tracer`, `Meter`, `Recorder` |
+//! | [`verify`] | rule verification: `Verify`, `act`, `Report`; a driver's: `Verify::driver`, `DriverReport` |
+//! | [`verify::prover`] | the interface a prover implements for `Verify`: `Prover`, `Proof`, `Verdict` |
+//! | [`symbolic`] | values a proof reasons about: `Int`, `Str`, `Symbolic`; [`symbolic::backend`] for a prover |
+//! | [`dynamic`] | the erased layer the runtime works on, models defined at run time, and erased specs (`DynSpec`) |
+//!
+//! [`prelude`] re-exports what a domain crate and its stories and
+//! verifications use routinely: `use alchemy_domain_test::prelude::*;`.
+//! Everything else is imported from its module.
+//!
+//! The derives `#[derive(Message)]` and `#[derive(Symbolic)]` (feature
+//! `derive`, on by default) live beside their traits, [`message::Message`]
+//! and [`symbolic::Symbolic`]: one `use` brings both.
 
-#![allow(clippy::type_complexity, clippy::result_large_err)]
+// The derives name this crate `::alchemy_domain_test`, as a domain crate does.
+extern crate self as alchemy_domain_test;
 
-mod domain;
-mod model;
+pub mod aggregate;
+pub mod decision;
+pub mod driver;
+pub mod dynamic;
+pub mod effects;
+pub mod host;
+pub mod message;
+pub mod model;
+pub mod policy;
+pub mod prelude;
+pub mod projection;
+pub mod query;
+pub mod rewrite;
+pub mod saga;
+pub mod spec;
+pub mod story;
+pub mod symbolic;
+pub mod telemetry;
+pub mod time;
+pub mod vault;
+pub mod verify;
+pub mod view;
+
+mod concurrent;
+mod definition;
+mod resources;
 mod runtime;
-mod story;
-mod time;
-mod value;
-mod verify;
-
-pub use domain::{
-    Aggregate, Command, Cx, Folds, Handles, Invariant, Operation, Policy, Receipt, Ref, Saga,
-    SagaStatus, Services, Signal, Transition, Trigger, View,
-};
-pub use model::{DefinitionError, Model, ModelBuilder, World};
-pub use runtime::Effects;
-pub use story::{
-    After, Expected, Scenario, Sent, StepReport, StepStatus, Story, StoryFailure, any_order,
-    in_order,
-};
-pub use time::{ClockAt, Timestamp};
-pub use value::{Message, Never};
-pub use verify::{Action, NotVerified, Report, Rule, RuleKind, Standing, Verify, act};

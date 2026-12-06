@@ -1,0 +1,174 @@
+//! The rewrites and the compactions.
+
+use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::rewrite::Batch;
+use std::rc::Rc;
+
+use super::{Account, AccountEvent, AccountState, Customer, Tables};
+
+/// Removes a customer's name from an account they opened, and every note on it.
+#[derive(Clone, Debug, PartialEq, Message)]
+pub struct ForgetOwner {
+    pub customer_id: String,
+}
+
+impl Rewrite for ForgetOwner {
+    const NAME: &'static str = "ForgetOwner";
+    type Aggregate = Account;
+    fn event(&self, event: &AccountEvent, _: &Envelope<'_>) -> Option<AccountEvent> {
+        match event {
+            AccountEvent::Opened { customer_id, .. } if *customer_id == self.customer_id => {
+                Some(AccountEvent::Opened {
+                    customer_id: customer_id.clone(),
+                    owner: String::new(),
+                })
+            }
+            AccountEvent::Noted { .. } => None,
+            other => Some(other.clone()),
+        }
+    }
+}
+
+/// The same, for an account that has compacted: its roll-up holds the name
+/// and counts the notes.
+#[derive(Clone, Debug, PartialEq, Message)]
+pub struct ForgetOwnerForGood;
+
+impl Rewrite for ForgetOwnerForGood {
+    const NAME: &'static str = "ForgetOwnerForGood";
+    type Aggregate = Account;
+    fn event(&self, event: &AccountEvent, _: &Envelope<'_>) -> Option<AccountEvent> {
+        match event {
+            AccountEvent::Opened { customer_id, .. } => Some(AccountEvent::Opened {
+                customer_id: customer_id.clone(),
+                owner: String::new(),
+            }),
+            AccountEvent::Noted { .. } => None,
+            AccountEvent::BroughtForward { state } => Some(AccountEvent::BroughtForward {
+                state: AccountState {
+                    owner: String::new(),
+                    notes: 0,
+                    ..state.clone()
+                },
+            }),
+            deposited @ AccountEvent::Deposited { .. } => Some(deposited.clone()),
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Message)]
+pub struct DeleteCustomer;
+
+impl Rewrite for DeleteCustomer {
+    const NAME: &'static str = "DeleteCustomer";
+    type Aggregate = Customer;
+    fn deletes(&self) -> bool {
+        true
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Message)]
+pub struct DeleteAccount;
+
+impl Rewrite for DeleteAccount {
+    const NAME: &'static str = "DeleteAccount";
+    type Aggregate = Account;
+    fn deletes(&self) -> bool {
+        true
+    }
+}
+
+/// Moves an account to another customer, as if it had always been theirs.
+#[derive(Clone, Debug, PartialEq, Message)]
+pub struct Reassign {
+    pub to: String,
+}
+
+impl Rewrite for Reassign {
+    const NAME: &'static str = "Reassign";
+    type Aggregate = Account;
+    fn event(&self, event: &AccountEvent, _: &Envelope<'_>) -> Option<AccountEvent> {
+        Some(match event {
+            AccountEvent::Opened { owner, .. } => AccountEvent::Opened {
+                customer_id: self.to.clone(),
+                owner: owner.clone(),
+            },
+            AccountEvent::BroughtForward { state } => AccountEvent::BroughtForward {
+                state: AccountState {
+                    customer_id: self.to.clone(),
+                    ..state.clone()
+                },
+            },
+            other => other.clone(),
+        })
+    }
+}
+
+/// Breaks the account's invariant: nothing may change.
+#[derive(Clone, Debug, PartialEq, Message)]
+pub struct Overdraw;
+
+impl Rewrite for Overdraw {
+    const NAME: &'static str = "Overdraw";
+    type Aggregate = Account;
+    fn event(&self, event: &AccountEvent, _: &Envelope<'_>) -> Option<AccountEvent> {
+        Some(match event {
+            AccountEvent::Deposited { amount, .. } => AccountEvent::Deposited {
+                amount: *amount,
+                balance: -1,
+            },
+            other => other.clone(),
+        })
+    }
+}
+
+// ------------------------------------------------------------ compactions
+
+/// Records the seqs of the events a compaction archives.
+fn archive(tables: &Tables, batch: &Batch<'_, Account>) {
+    let seqs = (batch.events.iter())
+        .map(|(_, envelope)| envelope.seq)
+        .collect();
+    (tables.archived.borrow_mut()).push((batch.stream.to_string(), seqs));
+}
+
+/// Rolls an account up into one event that carries its state.
+pub struct BringForward {
+    pub tables: Rc<Tables>,
+    /// Compact by itself past this many events.
+    pub after: Option<u64>,
+}
+
+impl Compaction for BringForward {
+    const NAME: &'static str = "BringForward";
+    type Aggregate = Account;
+    fn rollup(&self, account: &AccountState, _: &str, _: u64) -> Vec<AccountEvent> {
+        vec![AccountEvent::BroughtForward {
+            state: account.clone(),
+        }]
+    }
+    fn archive(&self, batch: &Batch<'_, Account>) -> Result<(), Defect> {
+        archive(&self.tables, batch);
+        Ok(())
+    }
+    fn after_events(&self) -> Option<u64> {
+        self.after
+    }
+}
+
+/// Loses the account: nothing may change.
+pub struct Forget {
+    pub tables: Rc<Tables>,
+}
+
+impl Compaction for Forget {
+    const NAME: &'static str = "Forget";
+    type Aggregate = Account;
+    fn rollup(&self, _: &AccountState, _: &str, _: u64) -> Vec<AccountEvent> {
+        Vec::new()
+    }
+    fn archive(&self, batch: &Batch<'_, Account>) -> Result<(), Defect> {
+        archive(&self.tables, batch);
+        Ok(())
+    }
+}

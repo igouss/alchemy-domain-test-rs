@@ -1,0 +1,27 @@
+[package]
+name = "alchemy-domain-test-wasm"
+version = "0.1.0"
+edition = "2024"
+description = "The Story runtime of alchemy-domain-test, compiled to WebAssembly for JavaScript models."
+license = "Apache-2.0"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[features]
+# Exports `testPanic`, which panics: build.sh builds it into wasm/pkg-test
+# for smoke.mjs's check of the panic hook. wasm/pkg, the package, lacks it.
+test-panic = []
+
+[dependencies]
+alchemy-domain-test = { path = ".." }
+# Pinned to the wasm-bindgen CLI that generates the JS glue: the two must match exactly.
+wasm-bindgen = "=0.2.130"
+js-sys = "0.3"
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }

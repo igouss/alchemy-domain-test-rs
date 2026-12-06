@@ -1,0 +1,30 @@
+{
+  "name": "alchemy-domain-conformance",
+  "private": true,
+  "type": "module",
+  "description": "Runs upstream @alchemy.run/domain Story tests against upstream or the wasm-compiled Rust port.",
+  "scripts": {
+    "test": "vitest run",
+    "test:upstream": "IMPL=upstream vitest run",
+    "test:wasm": "IMPL=wasm vitest run",
+    "report": "node scripts/report.mjs",
+    "build:wasm": "../wasm/build.sh",
+    "report:wasm": "npm run build:wasm && IMPL=wasm node scripts/report.mjs",
+    "upstream:tag": "node scripts/materialize-tag.mjs"
+  },
+  "dependencies": {
+    "@alchemy.run/domain": "2.0.0-beta.88",
+    "@alchemy.run/effect-cluster": "2.0.0-beta.88",
+    "@alchemy.run/test": "2.0.0-beta.88",
+    "@effect/platform-node": "4.2.0",
+    "@effect/vitest": "4.2.0",
+    "alchemy": "2.0.0-beta.88",
+    "effect": "4.2.0",
+    "foldkit": "0.170.0",
+    "vitest": "5.0.4"
+  },
+  "overrides": {
+    "effect": "4.2.0",
+    "@effect/platform-browser": "4.2.0"
+  }
+}

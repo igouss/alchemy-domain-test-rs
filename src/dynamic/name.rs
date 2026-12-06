@@ -1,0 +1,155 @@
+//! Names of a model's blocks: an aggregate, a view, a route, a signal.
+
+use std::borrow::Borrow;
+use std::cmp::Ordering;
+use std::fmt;
+use std::hash::{Hash, Hasher};
+use std::ops::Deref;
+use std::sync::Arc;
+
+/// A name, cheap to clone: a typed block's name is its `&'static str` (no
+/// allocation), a name made at run time is shared. Two names are equal when
+/// their text is, however each is held. A name crosses threads, as a report
+/// that names a rule does.
+#[derive(Clone)]
+pub struct Name(Repr);
+
+#[derive(Clone)]
+enum Repr {
+    Static(&'static str),
+    Shared(Arc<str>),
+}
+
+impl Name {
+    /// A name known when the program is written.
+    #[must_use]
+    pub const fn of_static(name: &'static str) -> Name {
+        Name(Repr::Static(name))
+    }
+
+    /// A name made at run time.
+    #[must_use]
+    pub fn new(name: &str) -> Name {
+        Name(Repr::Shared(name.into()))
+    }
+
+    /// Its text.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match &self.0 {
+            Repr::Static(name) => name,
+            Repr::Shared(name) => name,
+        }
+    }
+}
+
+impl Default for Name {
+    fn default() -> Name {
+        Name::of_static("")
+    }
+}
+
+impl Deref for Name {
+    type Target = str;
+    fn deref(&self) -> &str {
+        self.as_str()
+    }
+}
+
+impl AsRef<str> for Name {
+    fn as_ref(&self) -> &str {
+        self.as_str()
+    }
+}
+
+impl Borrow<str> for Name {
+    fn borrow(&self) -> &str {
+        self.as_str()
+    }
+}
+
+impl PartialEq for Name {
+    fn eq(&self, other: &Name) -> bool {
+        self.as_str() == other.as_str()
+    }
+}
+
+impl Eq for Name {}
+
+impl PartialEq<str> for Name {
+    fn eq(&self, other: &str) -> bool {
+        self.as_str() == other
+    }
+}
+
+impl PartialEq<&str> for Name {
+    fn eq(&self, other: &&str) -> bool {
+        self.as_str() == *other
+    }
+}
+
+impl PartialOrd for Name {
+    fn partial_cmp(&self, other: &Name) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Ord for Name {
+    fn cmp(&self, other: &Name) -> Ordering {
+        self.as_str().cmp(other.as_str())
+    }
+}
+
+impl Hash for Name {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        self.as_str().hash(state);
+    }
+}
+
+impl fmt::Display for Name {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(self.as_str(), f)
+    }
+}
+
+impl fmt::Debug for Name {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Debug::fmt(self.as_str(), f)
+    }
+}
+
+impl From<&'static str> for Name {
+    fn from(name: &'static str) -> Name {
+        Name::of_static(name)
+    }
+}
+
+impl From<String> for Name {
+    fn from(name: String) -> Name {
+        Name(Repr::Shared(name.into()))
+    }
+}
+
+impl From<Name> for String {
+    fn from(name: Name) -> String {
+        name.as_str().to_string()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Name;
+    use std::collections::HashMap;
+
+    #[test]
+    fn names_are_their_text_however_held() {
+        let typed = Name::of_static("Account");
+        let made = Name::new("Account");
+        assert_eq!(typed, made);
+        assert_eq!(typed, "Account");
+        let mut by_name = HashMap::new();
+        by_name.insert(made, 1);
+        assert_eq!(by_name.get("Account"), Some(&1));
+        assert_eq!(format!("{typed} {typed:?}"), "Account \"Account\"");
+    }
+}

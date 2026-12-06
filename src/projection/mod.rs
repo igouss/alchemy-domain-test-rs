@@ -1,0 +1,291 @@
+//! Projections and streams: what a model hands outside itself. A projection
+//! consumes events into a store it owns (a table, an index, a [`Stream`]),
+//! one input at a time, in order per key, and never sends commands: replaying
+//! it must never act on the world again. A stream is a keyed, append-only log
+//! a projection writes and clients read.
+//!
+//! Ported from upstream's Projection.ts and Stream.ts, run as InMemory.ts
+//! runs them in a story: a projection is a read, which orders nothing.
+
+pub(crate) mod lower;
+
+use crate::aggregate::{Envelope, Ref};
+use crate::dynamic::{EntryVal, Name, StreamSpec, Val};
+use crate::message::Defect;
+use crate::message::Message;
+use crate::model::ProjectionSources;
+use crate::runtime::DeliveryId;
+use crate::time::Timestamp;
+use crate::view::{Source, To};
+use std::any::TypeId;
+use std::collections::BTreeMap;
+use std::fmt;
+use std::rc::Rc;
+
+/// Consumes events into a store it owns: a database, a search index, or a
+/// [`Stream`]. It holds its store (as a policy holds its ports), lists its
+/// sources and the streams it writes in [`sources`](Self::sources), and
+/// implements [`Projects`] for each source.
+///
+/// Inputs are routed to keys and handled one at a time, in order per key.
+/// Upstream runs a projection at least once per input, so its writes should
+/// be idempotent (an upsert keyed by the envelope's stream and `seq` is). A
+/// story hands each input over exactly once. Each run of the model (each order
+/// a story explores) builds its own projection with the model's factory, so a
+/// store taken from the run's [`Resources`](crate::model::Resources) is that run's.
+///
+/// History (a story's `given`) reaches projections, as it reaches views.
+pub trait Projection: Sized + 'static {
+    const NAME: &'static str;
+
+    /// The sources it consumes, each one it implements [`Projects`] for, and
+    /// the streams it writes: `sources.from::<Wallet>().writes::<WalletCard>()`.
+    /// Read once, as the model is declared: what a projection consumes is a
+    /// fact of its type, not of a value.
+    fn sources(sources: &mut ProjectionSources<Self>);
+}
+
+/// How a projection consumes one source's events.
+pub trait Projects<S: Source>: Projection {
+    /// The events it consumes (upstream's `on`): every one, unless said otherwise.
+    fn consumes(_event: &S::Event) -> bool {
+        true
+    }
+
+    /// The keys (and routes) an input goes to, given the source's state after
+    /// the event (a view's, or `()` for an aggregate): the source's id, unless
+    /// said otherwise. Routes to one key share the key's position.
+    fn keys(source: &Ref<S>, _event: &S::Event, _state: &S::State) -> Vec<To> {
+        vec![To::key(source.id())]
+    }
+
+    /// Handle one input: write it to the store, append to the streams the
+    /// projection writes (`writes.append::<WalletCard>(..)`), or replace
+    /// what it appended for the input (`writes.replace::<WalletCard>(..)`).
+    ///
+    /// # Errors
+    /// A defect: the story fails with `a policy or projection failed`.
+    fn project(&self, input: &Input<'_, S>, writes: &mut StreamWrites) -> Result<(), Defect>;
+}
+
+/// How a projection follows a rewrite of one source's events: upstream's
+/// `rewrite` handler. A projection given events that a rewrite in the model
+/// changes needs one, listed with `sources.from::<S>().rewrites::<S>()`: a
+/// rewrite that changes an input it was given fails the story without it.
+pub trait Rewrites<S: Source>: Projects<S> {
+    /// Follow one input the projection was given earlier, which a rewrite
+    /// has since changed (its event, the state of the view it came from, or
+    /// its routes to this key) or removed: overwrite a row, remove it, adjust
+    /// a total, or keep it. Replace what was appended to a stream for the
+    /// input with `writes.replace::<WalletCard>(..)` (no events removes them),
+    /// or append more for it with `writes.append::<WalletCard>(..)`. Each is a
+    /// new row of the key's input log, an input per route the key had or has.
+    /// (An event a rewrite newly gives this key is an ordinary input, for
+    /// `project`, as upstream's InMemory.ts `reviseIntake` takes it.)
+    ///
+    /// # Errors
+    /// A defect: the story fails with `a policy or projection failed`.
+    fn rewrite(&self, input: &Rewritten<'_, S>, writes: &mut StreamWrites) -> Result<(), Defect>;
+}
+
+/// One input a projection was given earlier, whose history has since been
+/// rewritten: what it was, and what it is now (upstream's `Projection.Rewritten`).
+pub struct Rewritten<'a, S: Source> {
+    /// The key the input was routed to.
+    pub key: &'a str,
+    /// The route named in `keys` it took, if any.
+    pub route: Option<&'a str>,
+    /// The aggregate instance (or the view key) the event came from.
+    pub source: &'a Ref<S>,
+    /// Where the event was recorded, as the projection was given it.
+    pub envelope: Envelope<'a>,
+    /// The event as the projection was given it; `None` when the key was not
+    /// given it on this route before: the rewrite moved it to this route.
+    pub before: Option<&'a S::Event>,
+    /// The event as it is now; `None` when the key is no longer given it on
+    /// this route.
+    pub after: Option<&'a S::Event>,
+    /// The source's state after the event as it is now: the view's, or `()`.
+    /// `None` when the event is gone.
+    pub state: Option<&'a S::State>,
+    /// The row's place in its key's input log, from 1: after every input the
+    /// key was given before the rewrite (routes share it).
+    pub position: u64,
+}
+
+/// One input a projection handles: an event, the key it was routed to, and
+/// where it came from (upstream's `Projection.Input`).
+pub struct Input<'a, S: Source> {
+    /// The key the input was routed to.
+    pub key: &'a str,
+    /// The route named in `keys` that brought it here, if any.
+    pub route: Option<&'a str>,
+    /// The aggregate instance (or the view key) the event came from.
+    pub source: &'a Ref<S>,
+    pub event: &'a S::Event,
+    /// The source's state after the event: the view's, or `()` for an aggregate.
+    pub state: &'a S::State,
+    /// Where the event was recorded: the source's stream (`View/key` for a
+    /// view's event), its number there, the commit time and the command id.
+    pub envelope: Envelope<'a>,
+    /// The input's place in its key's input log, from 1.
+    pub position: u64,
+}
+
+/// A keyed, append-only log: one ordered list of entries per key. A
+/// projection writes it (the one that lists it in its `writes`), and it is
+/// read by its key: its latest entry is its current value.
+pub trait Stream: 'static {
+    const NAME: &'static str;
+    /// The events its entries may be.
+    type Event: Message;
+}
+
+/// One entry of a stream key: the event appended, and where it sits.
+pub struct Entry<St: Stream> {
+    pub event: St::Event,
+    /// Its number on the key, from 1.
+    pub seq: u64,
+    /// When the input it was appended for was recorded.
+    pub at: Timestamp,
+}
+
+impl<St: Stream> Clone for Entry<St> {
+    fn clone(&self) -> Self {
+        Entry {
+            event: self.event.clone(),
+            seq: self.seq,
+            at: self.at,
+        }
+    }
+}
+impl<St: Stream> fmt::Debug for Entry<St> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Entry")
+            .field("event", &self.event)
+            .field("seq", &self.seq)
+            .field("at", &self.at)
+            .finish()
+    }
+}
+impl<St: Stream> PartialEq for Entry<St> {
+    fn eq(&self, other: &Self) -> bool {
+        self.event == other.event && self.seq == other.seq && self.at == other.at
+    }
+}
+
+/// A typed stream as a model lists it: its name, and its type. A model
+/// lists one type per name, and the runtime writes a stream only for a
+/// projection that lists that type in its `writes`.
+pub(crate) fn stream_spec<St: Stream>() -> StreamSpec {
+    StreamSpec {
+        name: Name::of_static(St::NAME),
+        ty: Some(TypeId::of::<St>()),
+    }
+}
+
+/// Every key of every stream.
+pub(crate) type EntryLog = BTreeMap<(Name, String), Vec<EntryVal>>;
+
+/// What the runtime keeps of each stream key besides its entries: the last
+/// `seq` given out, and the input each entry was appended for.
+#[derive(Default)]
+pub(crate) struct KeyMeta {
+    pub top: u64,
+    pub from: Vec<Rc<DeliveryId>>,
+}
+
+/// A [`KeyMeta`] per stream key.
+pub(crate) type EntryMeta = BTreeMap<(Name, String), KeyMeta>;
+
+/// One write to a stream, until the runtime applies it to the input's key.
+pub(crate) enum Write {
+    /// An entry appended for the input.
+    Append { stream: StreamSpec, event: Val },
+    /// The events that take the place of the entries appended for the input.
+    Replace {
+        stream: StreamSpec,
+        events: Vec<Val>,
+    },
+}
+
+/// What a projection's handler writes to the streams it lists in its
+/// `writes`, on the key of the input it handles (upstream's `Stream.append`
+/// and `Stream.rewrite`, Stream.ts): either handler may do either, as
+/// upstream's may. The runtime applies them in order once the handler is
+/// done; a write to a stream the projection does not list in its `writes`
+/// fails the story.
+#[derive(Default)]
+pub struct StreamWrites {
+    pub(crate) pending: Vec<Write>,
+}
+
+impl StreamWrites {
+    /// Append an entry to a stream, for the input being handled. In a
+    /// `rewrite` handler it comes after every entry the key has, appended
+    /// for the input rewritten.
+    pub fn append<St: Stream>(&mut self, event: St::Event) -> &mut Self {
+        self.append_to(&stream_spec::<St>(), Val::new(event))
+    }
+
+    /// [`append`](Self::append), to a stream as a model defined at run time names it.
+    pub fn append_to(&mut self, stream: &StreamSpec, event: Val) -> &mut Self {
+        self.pending.push(Write::Append {
+            stream: stream.clone(),
+            event,
+        });
+        self
+    }
+
+    /// Replace what was appended to a stream for the input being handled
+    /// (upstream's `Stream.rewrite`; `reviseEntries`, Platform.ts): each
+    /// entry takes the next of `events` and keeps its `seq`, an entry with no
+    /// event left is removed, and an event with no entry left is appended. No
+    /// events removes every entry appended for the input. In a `rewrite`
+    /// handler, for the input rewritten; in a `project` handler, for the
+    /// input being handled: what it appended before, routes included.
+    pub fn replace<St: Stream>(
+        &mut self,
+        events: impl IntoIterator<Item = St::Event>,
+    ) -> &mut Self {
+        self.replace_in(
+            &stream_spec::<St>(),
+            events.into_iter().map(Val::new).collect(),
+        )
+    }
+
+    /// [`replace`](Self::replace), on a stream as a model defined at run time names it.
+    pub fn replace_in(&mut self, stream: &StreamSpec, events: Vec<Val>) -> &mut Self {
+        self.pending.push(Write::Replace {
+            stream: stream.clone(),
+            events,
+        });
+        self
+    }
+
+    /// How many writes are waiting to be applied.
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.pending.len()
+    }
+
+    /// Nothing is waiting to be applied.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.pending.is_empty()
+    }
+}
+
+/// A stream key's entries, as `St`'s: only the model's stream of `St`'s
+/// name, of `St`'s type, is written under it.
+pub(crate) fn entries_of<St: Stream>(log: &[EntryVal]) -> Vec<Entry<St>> {
+    log.iter()
+        .filter_map(|entry| {
+            Some(Entry {
+                event: entry.event.downcast_ref::<St::Event>()?.clone(),
+                seq: entry.seq,
+                at: entry.at,
+            })
+        })
+        .collect()
+}

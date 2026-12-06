@@ -1,0 +1,189 @@
+//! Views: read models keyed by what they are about, folding the events of
+//! aggregates and of other views, and emitting events of their own.
+
+use super::declared::Tags;
+use super::{Fault, Name, Origin, StreamRef, Val};
+use crate::time::Timestamp;
+use crate::view::To;
+use std::any::TypeId;
+use std::rc::Rc;
+
+/// One event on its way to a consumer of its source, before it is keyed.
+#[derive(Clone, Copy, Debug)]
+pub struct DeliveryVal<'a> {
+    /// The instance (or the view key) it came from.
+    pub source: &'a StreamRef,
+    pub event: &'a Val,
+    /// The source's state after it: the view's, or `()` for an aggregate.
+    pub state: &'a Val,
+    /// Its number on its stream, from 1.
+    pub seq: u64,
+    /// When it was recorded.
+    pub at: Timestamp,
+    /// The id of the command that recorded it (or that the view key
+    /// emitting it folded).
+    pub command_id: &'a str,
+    /// The flow it belongs to: see [`Envelope::correlation_id`](crate::aggregate::Envelope::correlation_id).
+    pub correlation_id: &'a str,
+}
+
+/// One event, as a view folds it into one key.
+#[derive(Clone, Copy, Debug)]
+pub struct FoldVal<'a> {
+    /// The view key being folded.
+    pub key: &'a str,
+    /// The route it reached the key through, if named.
+    pub route: Option<&'a str>,
+    /// The instance (or the view key) the event came from.
+    pub source: &'a StreamRef,
+    pub event: &'a Val,
+    /// The source's state after the event: the view's, or `()` for an aggregate.
+    pub state: &'a Val,
+    /// Its number on its stream, from 1.
+    pub seq: u64,
+    /// When it was recorded.
+    pub at: Timestamp,
+    /// The id of the command that recorded it (or that the view key
+    /// emitting it folded).
+    pub command_id: &'a str,
+    /// The flow it belongs to: see [`Envelope::correlation_id`](crate::aggregate::Envelope::correlation_id).
+    pub correlation_id: &'a str,
+}
+
+/// The keys (and routes) an event goes to.
+pub type KeysOf = Rc<dyn Fn(&DeliveryVal<'_>) -> Result<Vec<To>, Fault>>;
+/// Fold one event into a key's state, in place.
+pub type FoldInto = Rc<dyn Fn(&mut Val, &FoldVal<'_>) -> Result<(), Fault>>;
+/// The events a view emits for one it folded, given the key's state before and after.
+pub type Emit = Rc<dyn Fn(&FoldVal<'_>, &Val, &Val) -> Result<Vec<Val>, Fault>>;
+
+/// Each event to its source's id: what a consumer does unless it says otherwise.
+pub(crate) fn by_source_id() -> KeysOf {
+    Rc::new(|delivered: &DeliveryVal<'_>| Ok(vec![To::key(delivered.source.key())]))
+}
+
+/// How a view folds one source's events: the keys each goes to, the fold,
+/// and what it emits.
+#[derive(Clone)]
+pub struct ViewSourceSpec {
+    pub(crate) origin: Origin,
+    /// The Rust type of the source it was lowered from: the model's source of
+    /// that name must be of it.
+    pub(crate) ty: Option<TypeId>,
+    /// The events it folds, by tag.
+    pub(crate) on: Tags,
+    pub(crate) keys: KeysOf,
+    pub(crate) fold: FoldInto,
+    pub(crate) emit: Emit,
+}
+
+impl ViewSourceSpec {
+    /// A source it folds: each event goes to the source's id, changes
+    /// nothing and emits nothing, unless said otherwise.
+    #[must_use]
+    pub fn new(origin: Origin) -> ViewSourceSpec {
+        ViewSourceSpec {
+            origin,
+            ty: None,
+            on: Tags::Any,
+            keys: by_source_id(),
+            fold: Rc::new(|_: &mut Val, _: &FoldVal<'_>| Ok(())),
+            emit: Rc::new(|_: &FoldVal<'_>, _: &Val, _: &Val| Ok(Vec::new())),
+        }
+    }
+
+    /// The events it folds, by tag (upstream's `consumes`: a handler for
+    /// the tag, or the tag among the view's `events`); the others pass it
+    /// by. Without it, every event: a rewrite of the source's events
+    /// reaches the view whatever they are.
+    #[must_use]
+    pub fn on<N: Into<Name>>(mut self, tags: impl IntoIterator<Item = N>) -> ViewSourceSpec {
+        self.on = Tags::of(tags);
+        self
+    }
+
+    /// The keys (and routes) each event goes to.
+    #[must_use]
+    pub fn keys(
+        mut self,
+        keys: impl Fn(&DeliveryVal<'_>) -> Result<Vec<To>, Fault> + 'static,
+    ) -> ViewSourceSpec {
+        self.keys = Rc::new(keys);
+        self
+    }
+
+    /// How an event changes a key's state.
+    #[must_use]
+    pub fn fold(
+        mut self,
+        fold: impl Fn(&mut Val, &FoldVal<'_>) -> Result<(), Fault> + 'static,
+    ) -> ViewSourceSpec {
+        self.fold = Rc::new(fold);
+        self
+    }
+
+    /// What the view emits for an event, given the key's state before and after it.
+    #[must_use]
+    pub fn emit(
+        mut self,
+        emit: impl Fn(&FoldVal<'_>, &Val, &Val) -> Result<Vec<Val>, Fault> + 'static,
+    ) -> ViewSourceSpec {
+        self.emit = Rc::new(emit);
+        self
+    }
+}
+
+/// A view: its name, the state of a key nothing reached yet, the events it
+/// may emit, and how it folds each source.
+#[derive(Clone)]
+pub struct ViewSpec {
+    pub(crate) name: Name,
+    /// The Rust type it was lowered from.
+    pub(crate) ty: Option<TypeId>,
+    /// The state of a new key; `None`: it keeps none (each key's state is `()`).
+    pub(crate) initial: Option<Val>,
+    /// The events it may emit.
+    pub(crate) declares: Tags,
+    pub(crate) sources: Vec<ViewSourceSpec>,
+}
+
+impl ViewSpec {
+    /// A view named `name` that keeps no state and emits anything.
+    pub fn new(name: impl Into<Name>) -> ViewSpec {
+        ViewSpec {
+            name: name.into(),
+            ty: None,
+            initial: None,
+            declares: Tags::Any,
+            sources: Vec::new(),
+        }
+    }
+
+    /// The state of a key no event reached yet.
+    #[must_use]
+    pub fn initial(mut self, initial: Val) -> ViewSpec {
+        self.initial = Some(initial);
+        self
+    }
+
+    /// The events it may emit, by tag: emitting another fails the story with
+    /// a `DefinitionError`, and is not emitted.
+    #[must_use]
+    pub fn events<N: Into<Name>>(mut self, tags: impl IntoIterator<Item = N>) -> ViewSpec {
+        self.declares = Tags::of(tags);
+        self
+    }
+
+    /// A source it folds.
+    #[must_use]
+    pub fn source(mut self, source: ViewSourceSpec) -> ViewSpec {
+        self.sources.push(source);
+        self
+    }
+
+    /// Its name.
+    #[must_use]
+    pub fn name(&self) -> &Name {
+        &self.name
+    }
+}

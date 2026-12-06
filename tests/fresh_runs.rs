@@ -1,0 +1,385 @@
+//! Each run of a model (each order a story explores, each sequence `Verify`
+//! runs) gets its own handlers and stores, as upstream builds its Layer per
+//! order (Story.ts): nothing one run writes is seen by another.
+
+use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::projection::{Input, StreamWrites};
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
+use std::time::Duration;
+
+/// A desk that opens once.
+pub struct Desk;
+#[derive(Clone, Debug, PartialEq, Message)]
+pub enum DeskEvent {
+    Opened,
+}
+impl Aggregate for Desk {
+    const NAME: &'static str = "Desk";
+    type State = bool;
+    type Event = DeskEvent;
+    type Commands = Open;
+    fn evolve(_: bool, _: &DeskEvent, _: &Envelope<'_>) -> bool {
+        true
+    }
+    fn invariants() -> Vec<Invariant<bool>> {
+        vec![Invariant::new("Opens", |_| true)]
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Message)]
+pub struct Open {
+    pub id: String,
+}
+impl Command for Open {
+    const NAME: &'static str = "Open";
+    type Rejection = Never;
+    type Reply = ();
+}
+impl Handles<Open> for Desk {
+    fn target(command: &Open) -> String {
+        command.id.clone()
+    }
+    fn decide(_: &bool, _: &Open, _: &Cx<'_>) -> Result<Vec<DeskEvent>, Never> {
+        Ok(vec![DeskEvent::Opened])
+    }
+    fn reply(_: &bool, _: &Open) {}
+}
+
+/// One book every desk notes its opening in.
+pub struct Book;
+#[derive(Clone, Debug, PartialEq, Message)]
+pub enum BookEvent {
+    Noted { by: String },
+}
+impl Aggregate for Book {
+    const NAME: &'static str = "Book";
+    type State = ();
+    type Event = BookEvent;
+    type Commands = Note;
+    fn evolve((): (), _: &BookEvent, _: &Envelope<'_>) {}
+}
+
+#[derive(Clone, Debug, PartialEq, Message)]
+pub struct Note {
+    pub by: String,
+}
+impl Command for Note {
+    const NAME: &'static str = "Note";
+    type Rejection = Never;
+    type Reply = ();
+}
+impl Handles<Note> for Book {
+    fn target(_: &Note) -> String {
+        "all".to_string()
+    }
+    fn decide((): &(), note: &Note, _: &Cx<'_>) -> Result<Vec<BookEvent>, Never> {
+        Ok(vec![BookEvent::Noted {
+            by: note.by.clone(),
+        }])
+    }
+    fn reply((): &(), _: &Note) {}
+}
+
+/// Two policies note each opening: two writers to one stream, so a story
+/// explores both orders.
+macro_rules! noter {
+    ($name:ident) => {
+        #[derive(Default)]
+        pub struct $name;
+        impl Policy for $name {
+            const NAME: &'static str = stringify!($name);
+            fn sources(sources: &mut PolicySources<Self>) {
+                sources.from::<Desk>();
+            }
+        }
+        impl Reacts<Desk> for $name {
+            async fn react(&self, cx: Effects, _: Trigger<Desk>) {
+                let _ = cx
+                    .send(Note {
+                        by: stringify!($name).to_string(),
+                    })
+                    .await;
+            }
+        }
+    };
+}
+noter!(First);
+noter!(Second);
+
+/// What the book's projection writes: each note's stream and number, once.
+#[derive(Default)]
+pub struct Rows(RefCell<Vec<String>>);
+
+/// Writes each note into its store, and refuses an input it already holds.
+pub struct Notes {
+    pub rows: Rc<Rows>,
+}
+impl Projection for Notes {
+    const NAME: &'static str = "Notes";
+    fn sources(sources: &mut ProjectionSources<Self>) {
+        sources.from::<Book>();
+    }
+}
+impl Projects<Book> for Notes {
+    fn project(&self, input: &Input<'_, Book>, _: &mut StreamWrites) -> Result<(), Defect> {
+        let row = format!("{}#{}", input.envelope.stream, input.envelope.seq);
+        let mut rows = self.rows.0.borrow_mut();
+        if rows.contains(&row) {
+            return Err(Defect::new(format!("{row} is already written")));
+        }
+        rows.push(row);
+        Ok(())
+    }
+}
+
+/// How many notes the store holds.
+pub struct NoteCount {
+    pub rows: Rc<Rows>,
+}
+impl Query for NoteCount {
+    const NAME: &'static str = "NoteCount";
+    type Input = ();
+    type Output = usize;
+    type Rejection = Never;
+}
+impl Answers for NoteCount {
+    fn answer(&self, (): &(), _: &Ask<'_>) -> Exit<usize, Never> {
+        Exit::Success(self.rows.0.borrow().len())
+    }
+}
+
+/// The desks, counting how often the model builds its projection.
+fn story(builds: &Rc<Cell<usize>>) -> Story {
+    let built = builds.clone();
+    Story::new(
+        Model::builder("Desks")
+            .aggregate::<Desk>()
+            .aggregate::<Book>()
+            .policy::<First>()
+            .policy::<Second>()
+            .projection_with(move |resources| {
+                built.set(built.get() + 1);
+                Notes {
+                    rows: resources.shared(),
+                }
+            })
+            .query_with(|resources| NoteCount {
+                rows: resources.shared(),
+            })
+            .build()
+            .unwrap(),
+    )
+}
+
+fn noted(by: &str) -> BookEvent {
+    BookEvent::Noted { by: by.into() }
+}
+
+#[test]
+fn each_order_a_story_explores_writes_a_store_of_its_own() {
+    let builds = Rc::default();
+    let story = story(&builds);
+    assert_eq!(builds.get(), 0, "declaring the projection built none");
+    story
+        .scenario()
+        .when(Open { id: "d-1".into() })
+        .then(&Desk::at("d-1"), [DeskEvent::Opened])
+        .then(
+            &Book::at("all"),
+            [any_order([noted("First"), noted("Second")])],
+        )
+        .query::<NoteCount>((), 2)
+        .resource::<Rows>(|rows| {
+            *rows.0.borrow() == ["Book/all#1".to_string(), "Book/all#2".to_string()]
+        })
+        .check();
+    // At least once for each of the two orders.
+    assert!(builds.get() >= 2, "built {} times", builds.get());
+}
+
+thread_local! {
+    /// How many `Counting` policies were built on this thread.
+    static COUNTING_BUILT: Cell<usize> = const { Cell::new(0) };
+}
+
+/// Notes how many openings it saw, in a field of its own: a policy that
+/// keeps state, built with `Default`.
+pub struct Counting {
+    seen: Cell<u32>,
+}
+impl Default for Counting {
+    fn default() -> Self {
+        COUNTING_BUILT.with(|built| built.set(built.get() + 1));
+        Counting { seen: Cell::new(0) }
+    }
+}
+impl Policy for Counting {
+    const NAME: &'static str = "Counting";
+    fn sources(sources: &mut PolicySources<Self>) {
+        sources.from::<Desk>();
+    }
+}
+impl Reacts<Desk> for Counting {
+    async fn react(&self, cx: Effects, _: Trigger<Desk>) {
+        self.seen.set(self.seen.get() + 1);
+        let by = format!("Counting, opening {}", self.seen.get());
+        let _ = cx.send(Note { by }).await;
+    }
+}
+
+#[test]
+fn a_policy_registered_by_type_is_built_afresh_for_each_run_and_never_to_declare_it() {
+    let story = Story::new(
+        Model::builder("Counted")
+            .aggregate::<Desk>()
+            .aggregate::<Book>()
+            .policy::<First>()
+            .policy::<Counting>()
+            .build()
+            .unwrap(),
+    );
+    assert_eq!(COUNTING_BUILT.with(Cell::get), 0, "declaring it built one");
+    // Two writers to the book: the story runs both orders, and in each the
+    // policy has seen exactly one opening, the run's own.
+    let scenario = || {
+        story
+            .scenario()
+            .when(Open { id: "d-1".into() })
+            .then(&Desk::at("d-1"), [DeskEvent::Opened])
+            .then(
+                &Book::at("all"),
+                [any_order([noted("First"), noted("Counting, opening 1")])],
+            )
+    };
+    scenario().check();
+    let first = COUNTING_BUILT.with(Cell::get);
+    assert!(
+        first >= 2,
+        "one story built {first} policies for its orders"
+    );
+    // Another story of the same model builds its own again.
+    scenario().check();
+    assert_eq!(COUNTING_BUILT.with(Cell::get), 2 * first);
+}
+
+#[test]
+fn each_sequence_verify_runs_writes_a_store_of_its_own() {
+    Verify::new(&story(&Rc::default()))
+        .commands([act(Open { id: "d-1".into() })])
+        .walks(4, 2)
+        .run()
+        .expect("no sequence sees another's rows");
+}
+
+#[test]
+fn a_resource_no_handler_shares_fails_the_step() {
+    let failure = story(&Rc::default())
+        .scenario()
+        .resource::<String>(|_| true)
+        .outcome()
+        .expect_err("no handler takes a String");
+    assert_eq!(
+        failure.reason(),
+        "Resource: no handler of the model shares a String"
+    );
+}
+
+#[test]
+fn a_resource_that_fails_its_check_fails_the_step() {
+    let failure = story(&Rc::default())
+        .scenario()
+        .when(Open { id: "d-1".into() })
+        .resource::<Rows>(|rows| rows.0.borrow().is_empty())
+        .outcome()
+        .expect_err("the notes are written");
+    assert_eq!(failure.reason(), "Resource: Rows does not pass the check");
+}
+
+/// A value a run holds while it lives: it counts itself out when dropped.
+pub struct Lease(Rc<Cell<i64>>);
+impl Drop for Lease {
+    fn drop(&mut self) {
+        self.0.set(self.0.get() - 1);
+    }
+}
+
+/// No step sends it: a saga waiting for it waits past the end of every story.
+pub struct Unsent;
+impl Signal for Unsent {
+    const NAME: &'static str = "Unsent";
+    type Value = ();
+}
+
+/// Holds its run's lease (only for its drop), and waits for a signal no step sends.
+pub struct Waits {
+    _lease: Rc<Lease>,
+}
+impl Saga for Waits {
+    const NAME: &'static str = "Waits";
+    type Input = ();
+    type Output = ();
+    type Rejection = Never;
+    async fn run(&self, cx: Effects, _: String, (): ()) -> Result<(), Never> {
+        cx.wait_for::<Unsent>(Duration::from_hours(24)).await;
+        Ok(())
+    }
+}
+
+/// Starts a waiting run for each desk that opens.
+#[derive(Default)]
+pub struct StartWaiting;
+impl Policy for StartWaiting {
+    const NAME: &'static str = "StartWaiting";
+    fn sources(sources: &mut PolicySources<Self>) {
+        sources.from::<Desk>();
+    }
+}
+impl Reacts<Desk> for StartWaiting {
+    async fn react(&self, cx: Effects, trigger: Trigger<Desk>) {
+        cx.start::<Waits>(trigger.source.id(), ()).await;
+    }
+}
+
+/// A model whose runs each hold a lease counted in `live`.
+fn waiting(live: &Rc<Cell<i64>>) -> Story {
+    let live = live.clone();
+    Story::new(
+        Model::builder("Waiting")
+            .aggregate::<Desk>()
+            .policy::<StartWaiting>()
+            .saga_with(move |resources| {
+                let live = live.clone();
+                Waits {
+                    _lease: resources.shared_with(|| {
+                        live.set(live.get() + 1);
+                        Lease(live)
+                    }),
+                }
+            })
+            .build()
+            .unwrap(),
+    )
+}
+
+#[test]
+fn a_run_that_ends_with_a_saga_still_waiting_lets_go_of_what_it_built() {
+    let live = Rc::new(Cell::new(0));
+    waiting(&live)
+        .scenario()
+        .when(Open { id: "d-1".into() })
+        .then(&Desk::at("d-1"), [DeskEvent::Opened])
+        .saga::<Waits>("d-1", SagaStatus::Running)
+        .check();
+    assert_eq!(live.get(), 0, "the run's resources are dropped with it");
+    Verify::new(&waiting(&live))
+        .commands([act(Open { id: "d-1".into() })])
+        .walks(4, 2)
+        .run()
+        .expect("nothing to break");
+    assert_eq!(
+        live.get(),
+        0,
+        "each sequence's resources are dropped with it"
+    );
+}

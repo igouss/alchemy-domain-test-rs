@@ -1,0 +1,178 @@
+//! Commands: a request to change something, decided by the aggregate that
+//! lists it among its [`Commands`](super::Aggregate::Commands), or by a
+//! [`Decision`](crate::decision::Decision) the model hosts. The model keeps one
+//! decider per command type, and the runtime sends a command to it.
+
+use super::list::{CommandList, EachCommand};
+use super::{Aggregate, Cx};
+use crate::dynamic::{CommandSpec, Fault, StreamRef, Val};
+use crate::message::{Message, typed};
+use crate::runtime::Decided;
+use std::any::TypeId;
+
+/// A request to change something. The model sends it to the one block that
+/// decides it: the aggregate that lists it in its
+/// [`Commands`](crate::aggregate::Aggregate::Commands), or the decision whose command it is.
+///
+/// Every value it carries to be sealed ([`Sealed::plain`](crate::vault::Sealed::plain)),
+/// in whichever field, is sealed as it arrives (and as it is scheduled),
+/// before it is decided or stored: the runtime hands it to
+/// [`Message::seal`], which `#[derive(Message)]` writes.
+pub trait Command: Message {
+    /// The command's name, as reports, proofs and the model's problems name
+    /// it: upstream's command tag (`DepositMoney`). Upstream declares each
+    /// command's tag; a Rust type's name is not one.
+    const NAME: &'static str;
+    /// Every way the command is refused: an enum, or [`Never`](crate::message::Never).
+    type Rejection: Message;
+    /// What the sender gets back: `()` for nothing.
+    type Reply: Message;
+}
+
+/// An aggregate's decision of one command. The aggregate lists the command
+/// in its [`Commands`](crate::aggregate::Aggregate::Commands) for the model to send it here.
+pub trait Handles<C: Command>: Aggregate {
+    /// The id of the instance the command is for: upstream's `targetOf`.
+    fn target(command: &C) -> String;
+
+    /// The events to record, or a rejection. Pure: it reads the state, the
+    /// command, the clock and what the command's middleware provided.
+    ///
+    /// # Errors
+    /// The rejection the command is refused with.
+    fn decide(
+        state: &Self::State,
+        command: &C,
+        cx: &Cx<'_>,
+    ) -> Result<Vec<Self::Event>, C::Rejection>;
+
+    /// The reply, from the state after the events.
+    fn reply(state: &Self::State, command: &C) -> C::Reply;
+}
+
+/// What an accepted command returns: upstream's receipt.
+#[derive(Clone, Debug)]
+pub struct Receipt<R> {
+    pub reply: R,
+    /// Each stream the command was decided on, with how many events it holds
+    /// now: its instance's, or each instance its decision read (in the order
+    /// the decision committed them), whether or not it recorded there.
+    pub commits: Vec<Commit>,
+    /// The events it committed, in the order they were recorded: none for
+    /// an accepted command that records nothing. A command sent again under
+    /// its id answers them as they are now: a rewrite since changed them, or
+    /// removed some. A decision's are those of every instance it recorded
+    /// on; [`events_of`](Self::events_of) gives one aggregate's, typed.
+    pub events: Vec<Val>,
+}
+
+impl<R> Receipt<R> {
+    /// The events it committed that are `A`'s, in order.
+    #[must_use]
+    pub fn events_of<A: Aggregate>(&self) -> Vec<A::Event> {
+        self.events
+            .iter()
+            .filter_map(|event| event.downcast_ref::<A::Event>().cloned())
+            .collect()
+    }
+}
+
+/// A command sent under an id of its caller's that an earlier, different
+/// command was sent under (upstream's `CommandIdReused`): the id names
+/// the command first sent with it, so this one is not applied.
+#[derive(Clone, Debug, PartialEq, Eq, crate::message::Message)]
+pub struct CommandIdReused {
+    pub command_id: String,
+}
+
+impl std::fmt::Display for CommandIdReused {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "CommandIdReused: the command id {} was sent before with another command",
+            self.command_id
+        )
+    }
+}
+
+impl std::error::Error for CommandIdReused {}
+
+/// Why a command sent under an id of its caller's was not accepted: its
+/// rejection, or the id was sent before with another command (upstream's
+/// `send` with a `commandId` fails with either).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Refused<R> {
+    Rejected(R),
+    CommandIdReused(CommandIdReused),
+}
+
+/// One stream a command was decided on, and its version after it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Commit {
+    pub stream: StreamRef,
+    /// How many events the stream ever recorded, its own included.
+    pub version: u64,
+}
+
+/// Each command `A` lists, lowered, in the order listed.
+pub(crate) fn command_specs<A: Aggregate>() -> Vec<CommandSpec> {
+    struct Lowering(Vec<CommandSpec>);
+    impl<A: Aggregate> EachCommand<A> for Lowering {
+        fn command<C: Command>(&mut self)
+        where
+            A: Handles<C>,
+        {
+            self.0.push(command_spec::<A, C>());
+        }
+    }
+    let mut lowering = Lowering(Vec::new());
+    A::Commands::each(&mut lowering);
+    lowering.0
+}
+
+/// `A`'s decision of `C`, lowered.
+fn command_spec<A: Handles<C>, C: Command>() -> CommandSpec {
+    let spec = CommandSpec::new(
+        C::NAME,
+        |command: &Val| Ok(A::target(typed::<C>(command, "a command")?)),
+        |state: &Val, command: &Val, cx: &Cx<'_>| {
+            let state = typed::<A::State>(state, "a state")?;
+            Ok(
+                match A::decide(state, typed::<C>(command, "a command")?, cx) {
+                    Ok(events) => Ok(events.into_iter().map(Val::new).collect()),
+                    Err(rejection) => Err(Val::new(rejection)),
+                },
+            )
+        },
+        |state: &Val, command: &Val| {
+            let state = typed::<A::State>(state, "a state")?;
+            Ok(Val::new(A::reply(state, typed::<C>(command, "a command")?)))
+        },
+    );
+    CommandSpec {
+        ty: Some(TypeId::of::<C>()),
+        ..spec
+    }
+}
+
+/// What `C` was decided as, as `C`'s: its receipt, or its rejection; or
+/// why a host's reply or rejection is not of `C`'s types.
+pub(crate) fn receipt<C: Command>(
+    decided: Decided,
+) -> Result<Result<Receipt<C::Reply>, C::Rejection>, String> {
+    let taken = |fault: Fault| format!("a host callback failed: {fault}");
+    Ok(match decided {
+        Decided::Accepted {
+            reply,
+            commits,
+            events,
+        } => Ok(Receipt {
+            reply: typed::<C::Reply>(&reply, "a reply").map_err(taken)?.clone(),
+            commits,
+            events,
+        }),
+        Decided::Rejected(rejection) => Err(typed::<C::Rejection>(&rejection, "a rejection")
+            .map_err(taken)?
+            .clone()),
+    })
+}

@@ -1,0 +1,19 @@
+//! A todo list kept in a table: a service that is not event-sourced (no
+//! aggregate, no event, no projection), declared by its commands and
+//! queries with `alchemy-domain-test`'s traits, and run behind a
+//! [`Driver`](alchemy_domain_test::driver::Driver) its specs and
+//! verifications run against. Laid out as the bank is.
+//!
+//! The service keeps its todos behind a [`TodoStore`]: a [`TodoTable`],
+//! which counts what it holds when asked, or a [`CountedTodoTable`],
+//! which keeps the counts in columns of their own and gets them wrong (see
+//! there): the implementation a verification catches.
+
+pub mod todos;
+
+mod todo_app;
+mod todo_driver;
+
+pub use todo_app::*;
+pub use todo_driver::*;
+pub use todos::*;

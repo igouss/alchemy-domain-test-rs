@@ -1,0 +1,171 @@
+//! Stories of the `Counter` model: its commands, saga, view, query and
+//! stubbed operation, a host callback that faults, and the clock.
+
+use super::{counter, failure, msg, of, recording, score, story};
+use alchemy_domain_test::dynamic::{
+    Advance, AggregateSpec, Check, ClockAt, DynEffects, DynScenario, Halt, ModelSpec, Name,
+    OperationRef, Origin, PolicyHandler, PolicySourceSpec, PolicySpec, Val,
+};
+use alchemy_domain_test::query::PageOptions;
+use alchemy_domain_test::saga::SagaStatus;
+use alchemy_domain_test::story::Story;
+use std::rc::Rc;
+
+#[test]
+fn a_model_defined_at_run_time_runs_its_story() {
+    DynScenario::new()
+        .when(msg("Add", "c-1", 2))
+        .then(&counter(), [msg("Added", "c-1", 2)])
+        .replied(msg("Count", "", 2))
+        .call(&score(), |args| of(args).n == 2)
+        .succeed(&score(), msg("Scored", "", 7))
+        .then(&counter(), [msg("Noted", "c-1", 7)])
+        .state(&counter(), Check::equals(msg("Count", "", 9)))
+        .view("Totals", "c-1", Check::equals(msg("Total", "", 9)))
+        .query(
+            "CountOf",
+            msg("Ask", "c-1", 0),
+            PageOptions::new(),
+            Check::matching("a count of 9", |count| of(count).n == 9),
+        )
+        .when(msg("Add", "c-1", 0))
+        .rejected(msg("NotPositive", "c-1", 0))
+        .outcome(&story())
+        .unwrap_or_else(|halt| panic!("{halt:?}"));
+}
+
+#[test]
+fn a_saga_of_a_model_defined_at_run_time_waits_for_its_signal() {
+    DynScenario::new()
+        .start("Waiter", "w-1", msg("Start", "", 0))
+        .saga("Waiter", "w-1", SagaStatus::Running)
+        .signal("Waiter", "w-1", "Go", msg("Go", "", 3))
+        .saga("Waiter", "w-1", SagaStatus::Completed(msg("Done", "", 3)))
+        .outcome(&story())
+        .unwrap_or_else(|halt| panic!("{halt:?}"));
+}
+
+#[test]
+fn a_failing_check_shows_what_it_expected() {
+    let failed = failure(
+        DynScenario::new()
+            .when(msg("Add", "c-1", 2))
+            .then(&counter(), [msg("Added", "c-1", 2)])
+            .call(&score(), |_| true)
+            .succeed(&score(), msg("Scored", "", 1))
+            .then(&counter(), [msg("Noted", "c-1", 1)])
+            .state(&counter(), Check::equals(msg("Count", "", 5))),
+    );
+    assert_eq!(
+        failed.reason(),
+        "State: Counter/c-1\n  expected Count(5)\n  actual   Count(3)"
+    );
+}
+
+#[test]
+fn a_host_callback_that_faults_halts_the_run() {
+    let halted = DynScenario::new()
+        .when(msg("Boom", "c-1", 1))
+        .outcome(&story());
+    match halted {
+        Err(Halt::Faulted(fault)) => assert_eq!(fault.message(), "decide threw"),
+        other => panic!("expected the run to halt with a fault, got {other:?}"),
+    }
+}
+
+#[test]
+fn a_call_to_an_operation_the_model_does_not_declare_dies() {
+    let undeclared = OperationRef::new("Other", "op");
+    let handler: PolicyHandler = Rc::new(move |_, cx: alchemy_domain_test::effects::Effects, _| {
+        let undeclared = undeclared.clone();
+        Box::pin(async move {
+            drop(cx.call_op(&undeclared, msg("Ask", "", 0)).await);
+        })
+    });
+    let model = ModelSpec::new("Calls")
+        .aggregate(
+            AggregateSpec::new(
+                "Counter",
+                msg("Count", "", 0),
+                |_: &mut Val, _: &Val, _: &_| Ok(()),
+            )
+            .command(recording("Add", "Added")),
+        )
+        .policy(
+            PolicySpec::new("Calling", move |_| Ok(handler.clone())).source(PolicySourceSpec::new(
+                Origin::Aggregate(Name::from("Counter")),
+            )),
+        )
+        .build()
+        .expect("the model is well defined");
+    let outcome = DynScenario::new()
+        .when(msg("Add", "c-1", 1))
+        .then(&counter(), [msg("Added", "c-1", 1)])
+        .outcome(&Story::new(model));
+    let Err(Halt::Failed(failed)) = outcome else {
+        panic!("expected the story to fail, got {outcome:?}");
+    };
+    assert_eq!(
+        failed.reason(),
+        "a policy or projection failed: policy Calling ← Added (Counter/c-1#1) died: the model Calls has no external operation Other.op"
+    );
+}
+
+#[test]
+fn the_clock_moves_only_to_a_time() {
+    let failed = failure(DynScenario::new().clock(ClockAt::parse("next tuesday")));
+    assert_eq!(failed.reason(), "Clock: next tuesday is not a time");
+}
+
+#[test]
+fn the_clock_only_moves_forward_by_a_duration() {
+    let failed = failure(DynScenario::new().advance(Advance::millis(-3_600_000)));
+    assert_eq!(
+        failed.reason(),
+        "Advance: the clock only moves forward, not by -1h"
+    );
+    assert_eq!(
+        failed.message(),
+        [
+            "Advance: the clock only moves forward, not by -1h",
+            "",
+            "  ✗ 1 Advance    -1h",
+            "  events so far",
+            "    nothing",
+        ]
+        .join("\n")
+    );
+    let failed = failure(DynScenario::new().advance(Advance::Invalid("Infinity".into())));
+    assert_eq!(failed.reason(), "Advance: Infinity is not a duration");
+    assert_eq!(
+        failed.message(),
+        [
+            "Advance: Infinity is not a duration",
+            "",
+            "  ✗ 1 Advance    Infinity",
+            "  events so far",
+            "    nothing",
+        ]
+        .join("\n")
+    );
+}
+
+#[test]
+fn replied_after_a_query_asserts_nothing_it_could_see() {
+    // A typed story cannot write this (`replied` follows only a `when`); a
+    // story built at run time can, and its step fails.
+    let failed = failure(
+        DynScenario::new()
+            .query(
+                "CountOf",
+                msg("Ask", "c-1", 0),
+                PageOptions::new(),
+                Check::equals(msg("Count", "c-1", 0)),
+            )
+            .replied(msg("Count", "", 0)),
+    );
+    assert_eq!(
+        failed.reason(),
+        "Replied: the last step asked a query; replied asserts a command's reply"
+    );
+}

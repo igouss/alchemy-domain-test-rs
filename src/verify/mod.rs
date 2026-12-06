@@ -4,54 +4,157 @@
 //!
 //! A story checks one example. A rule says what is always true: an
 //! aggregate's `invariants` and `transitions`, and a model's `invariant`,
-//! `eventually` and `sometimes`. A failure prints the shortest sequence found
-//! that breaks the rule, as the steps of a story.
+//! `relation`, `eventually` and `sometimes`. The search looks for every rule:
+//! a failure prints each rule broken with the shortest sequence found that
+//! breaks it, as the steps of a story: each value in its `Debug` form, which
+//! a story may need written as Rust (`.into()` on a string, say).
 //!
-//! Unlike the TypeScript original, nothing is proved symbolically: a rule
-//! that passes is `Checked` in the sequences run, never `Proved`.
+//! An aggregate's invariants and transitions are `Proved` when a prover
+//! given with [`Verify::prove`] proves them for every command, from every
+//! state the invariants allow, and every command leaves a state its type
+//! allows; the others are `Checked` in the sequences run. Without a prover
+//! nothing is proved.
+//!
+//! The model's code panicking in a sequence (an overflow, say) breaks "the
+//! model's code never dies", with that sequence as the story. The search
+//! catches the panic around the one sequence, on a runtime of its own, and
+//! stops; under `panic = "abort"` there is nothing to catch, and the panic
+//! aborts the process, as it does a story.
 
-use crate::domain::{Command, Operation, Services};
-use crate::runtime::{Answer, InOrder, Scheduler, Shared, block_on, drive, new_runtime};
-use crate::story::{AnyCommand, Config, Outcome, START, Story};
-use crate::value::short_type_name;
-use std::any::TypeId;
-use std::cell::RefCell;
+use crate::aggregate::Command;
+use crate::dynamic::{OperationKey, Val};
+use crate::message::short_type_name;
+use crate::model::Services;
+use crate::runtime::{Answer, block_on};
+use crate::saga::Operation;
+use crate::story::{Config, Sending, Story};
+use crate::time::Timestamp;
 use std::collections::HashMap;
-use std::future::poll_fn;
+use std::fmt;
+use std::path::PathBuf;
 use std::rc::Rc;
 
+mod driver;
+mod lock;
+pub mod prover;
 mod report;
+mod rule_id;
+mod rules;
+mod run;
 mod search;
+#[cfg(test)]
+mod tests;
 
-pub use report::*;
-use search::{Broken, Did, Exhaustive, Picker, Random, Tally};
+pub use driver::{
+    Answered, Breach, DriverNotVerified, DriverReport, DriverVerify, Found, Held, NoReference,
+    Property, PropertyReport, Reference,
+};
+pub use lock::LockMode;
+pub use report::{NotVerified, Report, Rule, RuleKind, Standing, Stopped};
+pub use rule_id::RuleId;
+
+use prover::{ContextType, Meaning, Prover};
 
 /// A command callers can send: one letter of the sequences `Verify` runs.
+/// Two are the same when they send the same command (of the same type, and
+/// equal) at the same time, or both on the search's clock.
 #[derive(Clone)]
-pub struct Action(Rc<dyn AnyCommand>);
+pub struct Action {
+    sending: Sending,
+    /// When to send it: `None` on the search's clock as it is.
+    at: Option<Timestamp>,
+}
 
 /// A command callers can send, for [`Verify::commands`].
 pub fn act<C: Command>(command: C) -> Action {
-    Action(Rc::new(command))
+    Action {
+        sending: Sending::of(command),
+        at: None,
+    }
+}
+
+impl Action {
+    /// Send it at `at`: the search moves its clock there first (a
+    /// `.clock(..)` step in the story), and lets what falls due by then run.
+    /// A time the search's clock is already past is not gone back to: the
+    /// command is sent at the clock's time. A prover's counterexample is sent
+    /// at the time it broke the rule.
+    #[must_use]
+    pub fn at(self, at: Timestamp) -> Action {
+        Action {
+            at: Some(at),
+            ..self
+        }
+    }
+}
+
+impl fmt::Debug for Action {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Debug::fmt(&self.sending, f)?;
+        match &self.at {
+            Some(at) => write!(f, " at {at}"),
+            None => Ok(()),
+        }
+    }
+}
+
+impl PartialEq for Action {
+    fn eq(&self, other: &Action) -> bool {
+        self.sending.command == other.sending.command && self.at == other.at
+    }
+}
+
+/// What a command that dies does to a verification: one a prover finds
+/// dying (an overflow, say) from a state the invariants allow, on inputs the
+/// real code confirms. A death a sequence the search runs reaches fails the
+/// verification whatever this says: the model's code never dies is broken.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Deaths {
+    /// Shown in the report, with its counterexample as story steps, and not
+    /// failing the verification by itself: upstream's `Verify`, which takes
+    /// a handler that dies as keeping every rule.
+    #[default]
+    Shown,
+    /// Each fails the verification, as it fails a proof
+    /// ([`Proof::proved`](prover::Proof::proved)) and upstream's `Prove`.
+    Fail,
 }
 
 /// Verifies the rules of a story's model.
 ///
-/// ```ignore
+/// ```
+/// # use alchemy_domain_test::prelude::*;
+/// # use bank_domain::*;
+/// let story = Story::new(bank()).stub::<Score>();
+///
 /// Verify::new(&story)
 ///     .commands([
-///         act(DepositMoney { account_id: "a-1".into(), amount: 50 }),
-///         act(WithdrawMoney { account_id: "a-1".into(), amount: 80 }),
+///         act(DepositMoney { account_id: "a-1".into(), amount: 5000.into() }),
+///         // A withdrawal of 1000 or more is scored (FraudScreening): the answers.
+///         act(WithdrawMoney { account_id: "a-1".into(), amount: 2000.into() }),
+///         act(RequestTransfer {
+///             transfer_id: "t-1".into(),
+///             from: "a-1".into(),
+///             to: "a-2".into(),
+///             amount: 30.into(),
+///         }),
 ///     ])
-///     .answers::<Score>([Ok(Scored { risk: 10 }), Ok(Scored { risk: 95 })])
+///     .answers::<Score>([Ok(Scored { risk: 10.into() }), Ok(Scored { risk: 95.into() })])
 ///     .check();
 /// ```
 #[must_use = "nothing is verified until it is run: end it with .check()"]
 pub struct Verify {
     config: Rc<Config>,
     actions: Vec<Action>,
-    answers: HashMap<TypeId, Vec<(Rc<str>, Answer)>>,
+    answers: HashMap<OperationKey, Vec<(Rc<str>, Answer)>>,
     services: Services,
+    /// The type of each service provided: a proof must vary each one.
+    provided: Vec<ContextType>,
+    provers: Vec<Box<dyn Prover>>,
+    deaths: Deaths,
+    require_proved: Vec<RuleId>,
+    lock: Option<PathBuf>,
+    lock_mode: Option<LockMode>,
     depth: usize,
     budget: usize,
     walks: usize,
@@ -67,6 +170,12 @@ impl Verify {
             actions: Vec::new(),
             answers: HashMap::new(),
             services: Services::default(),
+            provided: Vec::new(),
+            provers: Vec::new(),
+            deaths: Deaths::Shown,
+            require_proved: Vec::new(),
+            lock: None,
+            lock_mode: None,
             depth: 2,
             budget: 100_000,
             walks: 200,
@@ -87,16 +196,16 @@ impl Verify {
         answers: impl IntoIterator<Item = Result<O::Output, O::Error>>,
     ) -> Self {
         let name = short_type_name::<O>();
-        let list = self.answers.entry(TypeId::of::<O>()).or_default();
+        let list = self.answers.entry(OperationKey::of::<O>()).or_default();
         for answer in answers {
             list.push(match answer {
                 Ok(value) => (
                     format!(".succeed::<{name}>({value:?})").into(),
-                    Answer::Success(Rc::new(value)),
+                    Answer::Success(Val::new(value)),
                 ),
                 Err(error) => (
                     format!(".fail::<{name}>({error:?})").into(),
-                    Answer::Failure(Rc::new(error)),
+                    Answer::Failure(Val::new(error)),
                 ),
             });
         }
@@ -106,6 +215,45 @@ impl Verify {
     /// A service every command is sent with, as a story's `provide`.
     pub fn provide<T: 'static>(mut self, service: T) -> Self {
         self.services = self.services.with(service);
+        self.provided.push(ContextType::of::<T>());
+        self
+    }
+
+    /// Prove an aggregate's rules: one that the prover proves for every
+    /// command is `Proved`, and still searched. A prover is a
+    /// `Prove::<A>` of the `alchemy-domain-prove` crate. Call it once per aggregate.
+    pub fn prove(mut self, prover: impl Prover + 'static) -> Self {
+        self.provers.push(Box::new(prover));
+        self
+    }
+
+    /// What a command a prover finds dying does to the verification:
+    /// [`Deaths::Shown`] (the default, as upstream) or [`Deaths::Fail`].
+    pub fn deaths(mut self, deaths: Deaths) -> Self {
+        self.deaths = deaths;
+        self
+    }
+
+    /// The rules that have to be proved
+    /// (`RuleId::new("Account", "NeverOverdrawn")`): one that is only
+    /// checked fails the verification.
+    pub fn require_proved(mut self, rules: impl IntoIterator<Item = RuleId>) -> Self {
+        self.require_proved.extend(rules);
+        self
+    }
+
+    /// A file that keeps each rule as it is, so that none is taken out or made
+    /// to say less without the verification failing: see [`LockMode`]. A
+    /// relative path is from where `cargo test` runs: the crate's directory.
+    /// The mode is [`LockMode::from_env`] unless [`lock_mode`](Self::lock_mode) says otherwise.
+    pub fn lock(mut self, file: impl Into<PathBuf>) -> Self {
+        self.lock = Some(file.into());
+        self
+    }
+
+    /// How [`lock`](Self::lock) treats its file, in place of the environment's say.
+    pub fn lock_mode(mut self, mode: LockMode) -> Self {
+        self.lock_mode = Some(mode);
         self
     }
 
@@ -152,292 +300,5 @@ impl Verify {
         if let Err(not) = self.run() {
             panic!("\n{not}\n");
         }
-    }
-
-    /// Verify, awaiting whatever the story's adapters await.
-    ///
-    /// # Errors
-    /// The rule a sequence breaks, or what of the check was not done.
-    pub async fn run_async(self) -> Result<Report, NotVerified> {
-        let mut tally = Tally::default();
-        let mut broken: Option<Broken> = None;
-        let mut undone: Vec<String> = Vec::new();
-        if self.actions.is_empty() {
-            undone.push("no commands were given: name the commands callers can send with .commands([act(...)])".to_string());
-        }
-        for action in &self.actions {
-            if let Some(problem) = action.0.undefined(&self.config.model.0) {
-                undone.push(problem);
-            }
-        }
-        if undone.is_empty() {
-            'short: for length in 1..=self.depth {
-                let mut picks = Exhaustive::default();
-                loop {
-                    if tally.sequences >= self.budget {
-                        undone.push(format!("the budget of {} sequences ran out before every sequence of {} commands was run", self.budget, self.depth));
-                        break 'short;
-                    }
-                    if let Err(found) = self
-                        .sequence(length, &mut picks, &RefCell::new(InOrder), &mut tally)
-                        .await
-                    {
-                        broken = Some(found);
-                        break 'short;
-                    }
-                    if !picks.advance() {
-                        break;
-                    }
-                }
-            }
-            if broken.is_none() && undone.is_empty() {
-                for walk in 0..self.walks {
-                    let random = Random::new(self.seed.wrapping_add(walk as u64));
-                    if let Err(found) = self
-                        .sequence(
-                            self.walk_length,
-                            &mut random.clone(),
-                            &RefCell::new(random),
-                            &mut tally,
-                        )
-                        .await
-                    {
-                        broken = Some(found);
-                        break;
-                    }
-                }
-            }
-        }
-
-        let rules = self.rules(&tally, broken.as_ref());
-        conclude(rules, tally.sequences, broken.as_ref(), undone)
-    }
-
-    /// Every rule of the model, and how far the sequences run show it to hold.
-    fn rules(&self, tally: &Tally, broken: Option<&Broken>) -> Vec<Rule> {
-        let model = &self.config.model.0;
-        let mut rules: Vec<Rule> = Vec::new();
-        let standing = |name: &str, seen: usize| match broken {
-            Some(found) if found.rule == name => Standing::Broken,
-            _ if seen == 0 => Standing::Unseen,
-            _ => Standing::Checked,
-        };
-        for aggregate in &model.aggregates {
-            let kinds = aggregate
-                .invariants
-                .iter()
-                .map(|rule| (rule, RuleKind::Invariant))
-                .chain(
-                    aggregate
-                        .transitions
-                        .iter()
-                        .map(|rule| (rule, RuleKind::Transition)),
-                );
-            for (rule, kind) in kinds {
-                let name = format!("{}.{rule}", aggregate.name);
-                let seen = tally.seen.get(&name).copied().unwrap_or(0);
-                rules.push(Rule {
-                    standing: standing(&name, seen),
-                    name,
-                    kind,
-                    seen,
-                });
-            }
-        }
-        for kind in [RuleKind::ModelInvariant, RuleKind::Eventually] {
-            for rule in model.rules(kind) {
-                let name = format!("{}.{}", model.name, rule.name);
-                let seen = tally.seen.get(&name).copied().unwrap_or(0);
-                rules.push(Rule {
-                    standing: standing(&name, seen),
-                    name,
-                    kind,
-                    seen,
-                });
-            }
-        }
-        for rule in model.rules(RuleKind::Sometimes) {
-            let name = format!("{}.{}", model.name, rule.name);
-            let seen = tally.reached.get(&name).copied().unwrap_or(0);
-            rules.push(Rule {
-                standing: if seen > 0 {
-                    Standing::Reached
-                } else {
-                    Standing::Unreached
-                },
-                name,
-                kind: RuleKind::Sometimes,
-                seen,
-            });
-        }
-        rules
-    }
-
-    /// Run the model until it waits for nothing but the clock: settle it, and
-    /// answer each call it makes to a stubbed operation.
-    async fn quiesce(
-        &self,
-        rt: &Shared,
-        picks: &mut dyn Picker,
-        scheduler: &RefCell<dyn Scheduler + '_>,
-        trace: &mut Vec<Did>,
-    ) -> Result<(), Broken> {
-        for _ in 0..1000 {
-            if let Err(detail) = poll_fn(|cx| drive(rt, scheduler, cx)).await {
-                return Err(Broken::new("the model settles", detail, trace));
-            }
-            let mut inner = rt.borrow_mut();
-            if inner.calls.is_empty() {
-                return Ok(());
-            }
-            let call = inner.calls.remove(0);
-            let Some(answers) = self
-                .answers
-                .get(&call.operation)
-                .filter(|answers| !answers.is_empty())
-            else {
-                return Err(Broken::new(
-                    "every call is answered",
-                    format!(
-                        "{}.{} is stubbed and called, and Verify was given no answers for it: add .answers::<Op>([...])",
-                        call.system, call.op
-                    ),
-                    trace,
-                ));
-            };
-            let (label, answer) = &answers[picks.pick(answers.len())];
-            trace.push(Did::Answered(call.name, call.args.clone(), label.clone()));
-            *call.how.slot.borrow_mut() = Some(answer.clone());
-            inner.wake(call.how.task);
-        }
-        Err(Broken::new(
-            "the model settles",
-            "it keeps calling external systems",
-            trace,
-        ))
-    }
-
-    /// Hold the model, settled, against its rules.
-    fn inspect(
-        &self,
-        rt: &Shared,
-        trace: &[Did],
-        tally: &mut Tally,
-        at_rest: bool,
-    ) -> Result<(), Broken> {
-        let inner = rt.borrow();
-        let model = &self.config.model.0;
-        let broken = |rule: String, detail: String| Broken::new(rule, detail, trace);
-        if let Some(violation) = inner.violations.first() {
-            return Err(broken(violation.rule.clone(), violation.detail.clone()));
-        }
-        if let Some(death) = inner.deaths.first() {
-            return Err(broken(
-                "no saga dies".to_string(),
-                format!(
-                    "saga {} run {} died with {}",
-                    death.saga, death.key, death.defect
-                ),
-            ));
-        }
-        let world = inner.world();
-        let kind = if at_rest {
-            RuleKind::Eventually
-        } else {
-            RuleKind::ModelInvariant
-        };
-        for rule in model.rules(kind) {
-            let name = format!("{}.{}", model.name, rule.name);
-            *tally.seen.entry(name.clone()).or_default() += 1;
-            if !(rule.holds)(&world) {
-                let detail = if at_rest {
-                    "it does not hold once everything has run"
-                } else {
-                    "it does not hold with nothing left to react"
-                };
-                return Err(broken(name, detail.to_string()));
-            }
-        }
-        for rule in model.rules(RuleKind::Sometimes) {
-            if (rule.holds)(&world) {
-                *tally
-                    .reached
-                    .entry(format!("{}.{}", model.name, rule.name))
-                    .or_default() += 1;
-            }
-        }
-        Ok(())
-    }
-
-    async fn sequence(
-        &self,
-        length: usize,
-        picks: &mut dyn Picker,
-        scheduler: &RefCell<dyn Scheduler + '_>,
-        tally: &mut Tally,
-    ) -> Result<(), Broken> {
-        tally.sequences += 1;
-        let rt = new_runtime(
-            self.config.model.0.clone(),
-            Rc::new(self.config.wiring.clone()),
-            START,
-        );
-        let mut trace: Vec<Did> = Vec::new();
-        let result = self
-            .steps(&rt, length, picks, scheduler, tally, &mut trace)
-            .await;
-        for (rule, seen) in &rt.borrow().seen {
-            *tally.seen.entry(rule.clone()).or_default() += seen;
-        }
-        result
-    }
-
-    async fn steps(
-        &self,
-        rt: &Shared,
-        length: usize,
-        picks: &mut dyn Picker,
-        scheduler: &RefCell<dyn Scheduler + '_>,
-        tally: &mut Tally,
-        trace: &mut Vec<Did>,
-    ) -> Result<(), Broken> {
-        for n in 0..length {
-            let Action(command) = &self.actions[picks.pick(self.actions.len())];
-            match command.send(rt, &format!("verify:{}", n + 1), &self.services) {
-                Ok(Outcome::Accepted(_)) => trace.push(Did::Sent(command.clone(), None)),
-                Ok(Outcome::Rejected(rejection)) => {
-                    trace.push(Did::Sent(command.clone(), Some(rejection)));
-                }
-                Err(detail) => {
-                    return Err(Broken::new("every command is defined", detail, trace));
-                }
-            }
-            let settled = self.quiesce(rt, picks, scheduler, trace).await;
-            // A rule a commit broke is the finding, whatever else went wrong after it.
-            self.inspect(rt, trace, tally, false)?;
-            settled?;
-        }
-        // Let every scheduled command and every wait run out.
-        for _ in 0..1000 {
-            let Some(due) = rt.borrow().next_due() else {
-                break;
-            };
-            {
-                let mut inner = rt.borrow_mut();
-                inner.now = inner.now.max(due);
-                trace.push(Did::Clock(inner.now));
-            }
-            let settled = self.quiesce(rt, picks, scheduler, trace).await;
-            self.inspect(rt, trace, tally, false)?;
-            settled?;
-        }
-        if rt.borrow().next_due().is_some() {
-            return Err(Broken::new(
-                "the model comes to rest",
-                "it still schedules work after 1000 moves of the clock",
-                trace,
-            ));
-        }
-        self.inspect(rt, trace, tally, true)
     }
 }

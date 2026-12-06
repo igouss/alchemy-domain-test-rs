@@ -1,0 +1,158 @@
+//! Queries: a question a client asks across keys, answered from a store.
+
+use super::{Fault, Name, Val};
+use crate::message::Exit;
+use crate::message::Message;
+use crate::query::{Ask, Page, PageRequest, Take};
+use crate::resources::Resources;
+use std::any::TypeId;
+use std::rc::Rc;
+
+/// A query that answers one result, as one run holds it: answer an input.
+pub type QueryHandler = Rc<dyn Fn(&Val, &Ask<'_>) -> Result<Exit<Val, Val>, Fault>>;
+/// Answer a paged query's input with the page asked for: what a
+/// [`PagedQueryHandler`] calls.
+pub type AnswerPage = Rc<dyn Fn(&Val, &PageRequest, &Ask<'_>) -> Result<Exit<PageVal, Val>, Fault>>;
+
+/// A page a paged query answered, as the runtime holds it: a
+/// [`Page`](crate::query::Page) of rows, and how many rows it holds (its
+/// span's `domain.query.rows`).
+#[derive(Clone, Debug)]
+pub struct PageVal {
+    page: Val,
+    rows: usize,
+}
+
+impl PageVal {
+    #[must_use]
+    pub fn new<Row: Message>(page: Page<Row>) -> PageVal {
+        PageVal {
+            rows: page.entries.len(),
+            page: Val::new(page),
+        }
+    }
+
+    /// The page, as a value.
+    #[must_use]
+    pub fn page(&self) -> &Val {
+        &self.page
+    }
+
+    /// How many rows it holds.
+    #[must_use]
+    pub fn rows(&self) -> usize {
+        self.rows
+    }
+}
+/// Builds a query's handler for one run, over the run's resources.
+pub type BuildQuery = Rc<dyn Fn(&mut Resources) -> Result<QueryHandler, Fault>>;
+/// Builds a paged query for one run, over the run's resources.
+pub type BuildPagedQuery = Rc<dyn Fn(&mut Resources) -> Result<PagedQueryHandler, Fault>>;
+
+/// A paged query as one run built it: its page sizes (upstream's `take`,
+/// an option of the implementation each run builds) and its handler.
+#[derive(Clone)]
+pub struct PagedQueryHandler {
+    /// The page sizes a story's page options are clamped to.
+    pub take: Take,
+    pub answer: AnswerPage,
+}
+
+/// How each run builds a query: one that answers one result, or a paged one.
+#[derive(Clone)]
+pub(crate) enum QueryBuild {
+    Single(BuildQuery),
+    Paged(BuildPagedQuery),
+}
+
+/// A query as one run built it.
+#[derive(Clone)]
+pub(crate) enum BuiltQuery {
+    Single(QueryHandler),
+    Paged(PagedQueryHandler),
+}
+
+/// A read a query waits for (upstream's `waitsFor`): one of the model's
+/// projections, views or streams, by name.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Wait {
+    Projection(Name),
+    View(Name),
+    Stream(Name),
+}
+
+impl Wait {
+    /// The name of what it waits for.
+    #[must_use]
+    pub fn name(&self) -> &Name {
+        match self {
+            Wait::Projection(name) | Wait::View(name) | Wait::Stream(name) => name,
+        }
+    }
+}
+
+/// A query: its name, the reads it waits for, and how each run builds its
+/// handler.
+#[derive(Clone)]
+pub struct QuerySpec {
+    pub(crate) name: Name,
+    /// The Rust type it was lowered from.
+    pub(crate) ty: Option<TypeId>,
+    /// What it waits for, each with the Rust type it was declared by.
+    pub(crate) waits: Vec<(Wait, Option<TypeId>)>,
+    pub(crate) build: QueryBuild,
+}
+
+impl QuerySpec {
+    /// A query named `name` that answers one result.
+    pub fn single(
+        name: impl Into<Name>,
+        build: impl Fn(&mut Resources) -> Result<QueryHandler, Fault> + 'static,
+    ) -> QuerySpec {
+        QuerySpec {
+            name: name.into(),
+            ty: None,
+            waits: Vec::new(),
+            build: QueryBuild::Single(Rc::new(build)),
+        }
+    }
+
+    /// A query named `name` that answers pages of rows: each run builds its
+    /// handler with its page sizes, and the handler is given the page asked
+    /// for, with `take` clamped to them.
+    pub fn paged(
+        name: impl Into<Name>,
+        build: impl Fn(&mut Resources) -> Result<PagedQueryHandler, Fault> + 'static,
+    ) -> QuerySpec {
+        QuerySpec {
+            name: name.into(),
+            ty: None,
+            waits: Vec::new(),
+            build: QueryBuild::Paged(Rc::new(build)),
+        }
+    }
+
+    /// It waits for `read` before it answers (upstream's `waitsFor`): the
+    /// model must hold it, or it is refused. On this runtime every read is
+    /// caught up as soon as a command returns, so nothing waits: the
+    /// declaration is checked, and changes no answer.
+    #[must_use]
+    pub fn waits_for(mut self, read: Wait) -> QuerySpec {
+        self.waits.push((read, None));
+        self
+    }
+
+    /// Its name.
+    #[must_use]
+    pub fn name(&self) -> &Name {
+        &self.name
+    }
+
+    /// Build its handler for one run.
+    pub(crate) fn build(&self, resources: &mut Resources) -> Result<BuiltQuery, Fault> {
+        match &self.build {
+            QueryBuild::Single(build) => build(resources).map(BuiltQuery::Single),
+            QueryBuild::Paged(build) => build(resources).map(BuiltQuery::Paged),
+        }
+    }
+}

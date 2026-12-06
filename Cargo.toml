@@ -2,8 +2,28 @@
 name = "alchemy-domain-test"
 version = "0.1.0"
 edition = "2024"
-description = "Given/when/then stories and rule verification for event-sourced domain models: a Rust port of the testing framework of @alchemy.run/domain."
+description = "Given/when/then stories and rule verification for event-sourced domain models (a Rust port of the testing framework of @alchemy.run/domain), and executable specifications of any system, event-sourced or not, behind a driver."
 license = "Apache-2.0"
+
+[dependencies]
+# `#[derive(Message)]` and `#[derive(Symbolic)]`: a proc-macro crate with no dependencies of its own.
+alchemy-domain-derive = { path = "derive", optional = true }
+
+[dev-dependencies]
+alchemy-domain-derive = { path = "derive" }
+# The example domain the integration tests in tests/ run. Each depends on this crate: a dev-dependency cycle, which
+# integration tests link against the one library; no unit test in src/ uses them.
+bank-domain = { path = "examples/bank" }
+people-domain = { path = "examples/people" }
+# A service that is not event-sourced, behind a driver: what tests/todo runs its specs and verifications against.
+todo-service = { path = "examples/todo" }
+
+[features]
+default = ["derive"]
+derive = ["dep:alchemy-domain-derive"]
+
+[workspace]
+members = ["wasm", "prove", "derive", "examples/bank", "examples/people", "examples/todo"]
 
 [lints.rust]
 unsafe_code = "forbid"

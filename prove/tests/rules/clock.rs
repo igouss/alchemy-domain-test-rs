@@ -1,0 +1,491 @@
+//! Code that reads the clock (`cx.now()`, `envelope.at()`) is proved for
+//! every time; a rule broken at some times only is violated at a time its
+//! printed story reproduces, and `Verify` sends the counterexample there.
+
+use super::Tally;
+use alchemy_domain_prove::Prove;
+use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::story::Scenario;
+use alchemy_domain_test::verify::prover::Unproved;
+use alchemy_domain_test::verify::prover::Verdict;
+use alchemy_domain_test::verify::{RuleId, Standing};
+
+/// 2026-01-01T00:00:00Z.
+const NEW_YEAR: Timestamp = Timestamp::from_millis(1_767_225_600_000);
+
+/// A tally stamped by the clock.
+pub struct Stamped;
+
+impl Aggregate for Stamped {
+    const NAME: &'static str = "Stamped";
+    type State = Tally;
+    type Event = Int;
+    type Commands = Stamp;
+    fn evolve(_: Tally, seen: &Int, _: &Envelope<'_>) -> Tally {
+        Tally { seen: *seen }
+    }
+    fn invariants() -> Vec<Invariant<Tally>> {
+        vec![Invariant::new("NonNegative", |t| t.seen >= 0)]
+    }
+}
+
+/// Records one once the year has turned, and nothing before.
+#[derive(Clone, Debug, PartialEq, Symbolic, Message)]
+pub struct Stamp {
+    pub amount: Int,
+}
+
+command!(Stamp, Never);
+
+impl Handles<Stamp> for Stamped {
+    fn target(_: &Stamp) -> String {
+        "one".to_string()
+    }
+    fn decide(_: &Tally, _: &Stamp, cx: &Cx<'_>) -> Result<Vec<Int>, Never> {
+        Ok(vec![Int::new(i64::from(cx.now() >= NEW_YEAR))])
+    }
+    fn reply(_: &Tally, _: &Stamp) {}
+}
+
+/// Keeps what it records only once the year has turned.
+pub struct Dated;
+
+impl Aggregate for Dated {
+    const NAME: &'static str = "Dated";
+    type State = Tally;
+    type Event = Int;
+    type Commands = (Note, Millis);
+    fn evolve(state: Tally, seen: &Int, envelope: &Envelope<'_>) -> Tally {
+        if envelope.at() >= NEW_YEAR {
+            Tally { seen: *seen }
+        } else {
+            state
+        }
+    }
+    fn invariants() -> Vec<Invariant<Tally>> {
+        vec![Invariant::new("NonNegative", |t| t.seen >= 0)]
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Symbolic, Message)]
+pub struct Note {
+    pub amount: Int,
+}
+
+command!(Note, Never);
+
+impl Handles<Note> for Dated {
+    fn target(_: &Note) -> String {
+        "one".to_string()
+    }
+    fn decide(_: &Tally, command: &Note, _: &Cx<'_>) -> Result<Vec<Int>, Never> {
+        Ok(if command.amount >= 0 {
+            vec![command.amount]
+        } else {
+            Vec::new()
+        })
+    }
+    fn reply(_: &Tally, _: &Note) {}
+}
+
+/// Reads the clock out as an `i64`.
+#[derive(Clone, Debug, PartialEq, Symbolic, Message)]
+pub struct Millis;
+
+command!(Millis, Never);
+
+impl Handles<Millis> for Dated {
+    fn target(_: &Millis) -> String {
+        "one".to_string()
+    }
+    fn decide(_: &Tally, _: &Millis, cx: &Cx<'_>) -> Result<Vec<Int>, Never> {
+        Ok(vec![Int::new(cx.now().millis() % 2)])
+    }
+    fn reply(_: &Tally, _: &Millis) {}
+}
+
+#[test]
+fn a_rule_over_code_that_reads_the_clock_is_proved_for_every_time() {
+    let decide = Prove::<Stamped>::new().run();
+    assert!(
+        decide.verdict("NonNegative", "Stamp").unwrap().is_proved(),
+        "a decide that reads cx.now() is proved for every time\n{decide}"
+    );
+    assert_eq!(decide.command("Stamp").unwrap().accepted, Some(true));
+    let evolve = Prove::<Dated>::new().run();
+    assert!(
+        evolve.verdict("NonNegative", "Note").unwrap().is_proved(),
+        "an evolve that reads envelope.at() is proved for every time\n{evolve}"
+    );
+    assert!(
+        evolve
+            .assumptions
+            .iter()
+            .any(|assumption| assumption.starts_with("the clock reads any time")),
+        "{evolve}"
+    );
+}
+
+#[test]
+fn the_clock_read_out_as_milliseconds_is_not_followed() {
+    let proof = Prove::<Dated>::new().run();
+    let Verdict::NotTranslated { at, reason } = proof.verdict("NonNegative", "Millis").unwrap()
+    else {
+        panic!("Timestamp::millis on the clock is not followed\n{proof}")
+    };
+    assert_eq!(reason, "a symbolic Timestamp read as milliseconds");
+    assert!(
+        at.as_ref()
+            .is_some_and(|site| site.file.ends_with("clock.rs")),
+        "{proof}"
+    );
+}
+
+/// An offer accepted by its deadline: `Accept` checks the clock against the
+/// deadline the command carries, and `evolve` keeps the commit time.
+#[derive(Clone, Debug, Default, PartialEq, Symbolic, Message)]
+pub struct Offer {
+    pub accepted: Option<Timestamp>,
+    pub deadline: Option<Timestamp>,
+}
+
+#[derive(Clone, Debug, PartialEq, Message)]
+pub enum OfferEvent {
+    Accepted { deadline: Timestamp },
+}
+
+pub struct Offers;
+
+impl Aggregate for Offers {
+    const NAME: &'static str = "Offers";
+    type State = Offer;
+    type Event = OfferEvent;
+    type Commands = (Accept, AcceptLate);
+    fn evolve(_: Offer, event: &OfferEvent, envelope: &Envelope<'_>) -> Offer {
+        let OfferEvent::Accepted { deadline } = event;
+        Offer {
+            accepted: Some(envelope.at()),
+            deadline: Some(*deadline),
+        }
+    }
+    fn invariants() -> Vec<Invariant<Offer>> {
+        vec![Invariant::new("AcceptedInTime", |offer| {
+            match (offer.accepted, offer.deadline) {
+                (Some(at), Some(by)) => at <= by,
+                _ => true,
+            }
+        })]
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Symbolic, Message)]
+pub struct Accept {
+    pub deadline: Timestamp,
+}
+
+command!(Accept, &'static str);
+
+impl Handles<Accept> for Offers {
+    fn target(_: &Accept) -> String {
+        "one".to_string()
+    }
+    fn decide(_: &Offer, command: &Accept, cx: &Cx<'_>) -> Result<Vec<OfferEvent>, &'static str> {
+        if cx.now() > command.deadline {
+            return Err("too late");
+        }
+        Ok(vec![OfferEvent::Accepted {
+            deadline: command.deadline,
+        }])
+    }
+    fn reply(_: &Offer, _: &Accept) {}
+}
+
+/// Accepts whenever it is sent: past the deadline too.
+#[derive(Clone, Debug, PartialEq, Symbolic, Message)]
+pub struct AcceptLate {
+    pub deadline: Timestamp,
+}
+
+command!(AcceptLate, Never);
+
+impl Handles<AcceptLate> for Offers {
+    fn target(_: &AcceptLate) -> String {
+        "one".to_string()
+    }
+    fn decide(_: &Offer, command: &AcceptLate, _: &Cx<'_>) -> Result<Vec<OfferEvent>, Never> {
+        Ok(vec![OfferEvent::Accepted {
+            deadline: command.deadline,
+        }])
+    }
+    fn reply(_: &Offer, _: &AcceptLate) {}
+}
+
+#[test]
+fn a_decide_that_compares_the_clock_with_a_deadline_is_proved_for_every_time() {
+    let proof = Prove::<Offers>::new().run();
+    assert!(
+        proof
+            .verdict("AcceptedInTime", "Accept")
+            .unwrap()
+            .is_proved(),
+        "{proof}"
+    );
+    assert_eq!(
+        proof.command("Accept").unwrap().accepted,
+        Some(true),
+        "{proof}"
+    );
+    // Without the check, the clock past the deadline breaks it.
+    let Verdict::Violated(found) = proof.verdict("AcceptedInTime", "AcceptLate").unwrap() else {
+        panic!("accepting past the deadline breaks the rule\n{proof}")
+    };
+    let now = Timestamp::parse(&found.now).expect("the clock as a time");
+    let deadline = found
+        .command
+        .strip_prefix("AcceptLate { deadline: ")
+        .and_then(|rest| rest.strip_suffix(" }"))
+        .and_then(Timestamp::parse);
+    assert!(deadline.is_some_and(|by| now > by), "{proof}");
+}
+
+#[test]
+fn an_evolve_that_stores_the_commit_time_is_proved() {
+    // `Offers::evolve` stores `envelope.at()`; the rule reads it back
+    // against the deadline `decide` compared the clock with.
+    let proof = Prove::<Offers>::new().run();
+    assert!(
+        proof
+            .verdict("AcceptedInTime", "Accept")
+            .unwrap()
+            .is_proved(),
+        "{proof}"
+    );
+    let Verdict::Violated(found) = proof.verdict("AcceptedInTime", "AcceptLate").unwrap() else {
+        panic!("{proof}")
+    };
+    assert!(
+        found
+            .after
+            .contains(&format!("accepted: Some({})", found.now)),
+        "the state after holds the commit time, the clock's\n{proof}"
+    );
+}
+
+/// Records a negative amount before the year turns, and a positive one after:
+/// the rule is broken at some times only.
+pub struct Seasons;
+
+impl Aggregate for Seasons {
+    const NAME: &'static str = "Seasons";
+    type State = Tally;
+    type Event = Int;
+    type Commands = Early;
+    fn evolve(_: Tally, seen: &Int, _: &Envelope<'_>) -> Tally {
+        Tally { seen: *seen }
+    }
+    fn invariants() -> Vec<Invariant<Tally>> {
+        vec![Invariant::new("NonNegative", |t| t.seen >= 0)]
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Symbolic, Message)]
+pub struct Early;
+
+command!(Early, Never);
+
+impl Handles<Early> for Seasons {
+    fn target(_: &Early) -> String {
+        "one".to_string()
+    }
+    fn decide(_: &Tally, _: &Early, cx: &Cx<'_>) -> Result<Vec<Int>, Never> {
+        Ok(vec![if cx.now() < NEW_YEAR {
+            Int::new(-1)
+        } else {
+            Int::new(1)
+        }])
+    }
+    fn reply(_: &Tally, _: &Early) {}
+}
+
+#[test]
+fn a_rule_broken_at_some_times_only_is_violated_at_a_time_the_printed_story_reproduces() {
+    let proof = Prove::<Seasons>::new().run();
+    let Verdict::Violated(found) = proof.verdict("NonNegative", "Early").unwrap() else {
+        panic!("before the year turns, Early records a negative tally\n{proof}")
+    };
+    let now = Timestamp::parse(&found.now).expect("the clock as a time");
+    assert!(now < NEW_YEAR, "{proof}");
+    assert_eq!(
+        found.steps.first().map(String::as_str),
+        Some(format!(".clock(Timestamp::parse({:?}).unwrap())", found.now).as_str()),
+        "{proof}"
+    );
+    assert_eq!(
+        found.steps.last().map(String::as_str),
+        Some(".then(&Seasons::at(\"one\"), [-1])"),
+        "{proof}"
+    );
+    // The printed steps, with a history that reaches a state put where the
+    // comment says: the clock line makes Early record what the proof found.
+    let story = Story::new(
+        Model::builder("Seasons")
+            .aggregate::<Seasons>()
+            .build()
+            .unwrap(),
+    );
+    let printed = |scenario: Scenario| {
+        scenario
+            .given(&Seasons::at("one"), [Int::new(3)])
+            .when(Early)
+            .then(&Seasons::at("one"), [Int::new(-1)])
+    };
+    printed(story.scenario().clock(now)).check();
+    // On the story's own clock, 2026-01-01, the year has turned already.
+    let failure = printed(story.scenario())
+        .outcome()
+        .expect_err("on 2026-01-01 Early records 1");
+    let failure = failure.to_string();
+    assert!(
+        failure.starts_with("Then: on Seasons/one\n  expected [-1]\n  actual   [1]"),
+        "{failure}"
+    );
+}
+
+#[test]
+fn verify_leaves_a_rule_broken_at_some_times_only_unproved_with_the_clock_it_breaks_at() {
+    // The proof's counterexample is before the year turns, and the search
+    // starts after it (2026-01-01) with a clock that only moves forward: it
+    // sends Early on its own clock, Early records 1, and the rule is only
+    // checked. The proof's counterexample says when it breaks.
+    let story = Story::new(
+        Model::builder("Seasons")
+            .aggregate::<Seasons>()
+            .build()
+            .unwrap(),
+    );
+    let not = Verify::new(&story)
+        .commands([act(Early)])
+        .prove(Prove::<Seasons>::new())
+        .require_proved([RuleId::new("Seasons", "NonNegative")])
+        .run()
+        .expect_err("NonNegative is only checked");
+    let rule = not
+        .report
+        .rules
+        .iter()
+        .find(|rule| rule.id == RuleId::new("Seasons", "NonNegative"))
+        .unwrap_or_else(|| panic!("{not}"));
+    assert_eq!(rule.standing, Standing::Checked, "{not}");
+    let Some(Unproved::Verdict {
+        command: "Early",
+        verdict: Verdict::Violated(found),
+    }) = &rule.unproved
+    else {
+        panic!("{not}")
+    };
+    assert!(
+        Timestamp::parse(&found.now).is_some_and(|now| now < NEW_YEAR),
+        "{not}"
+    );
+    assert!(
+        not.message.contains(&format!(
+            ".clock(Timestamp::parse({:?}).unwrap())",
+            found.now
+        )),
+        "{}",
+        not.message
+    );
+}
+
+/// 2030-01-01T00:00:00Z: later than the search starts (2026-01-01).
+const LATER: Timestamp = Timestamp::from_millis(1_893_456_000_000);
+
+/// Records a negative tally from 2030 on, and a positive one before: the rule
+/// is broken at some times only, each after the search starts.
+pub struct Futures;
+
+impl Aggregate for Futures {
+    const NAME: &'static str = "Futures";
+    type State = Tally;
+    type Event = Int;
+    type Commands = Late;
+    fn evolve(_: Tally, seen: &Int, _: &Envelope<'_>) -> Tally {
+        Tally { seen: *seen }
+    }
+    fn invariants() -> Vec<Invariant<Tally>> {
+        vec![Invariant::new("NonNegative", |t| t.seen >= 0)]
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Symbolic, Message)]
+pub struct Late;
+
+command!(Late, Never);
+
+impl Handles<Late> for Futures {
+    fn target(_: &Late) -> String {
+        "one".to_string()
+    }
+    fn decide(_: &Tally, _: &Late, cx: &Cx<'_>) -> Result<Vec<Int>, Never> {
+        Ok(vec![if cx.now() >= LATER {
+            Int::new(-1)
+        } else {
+            Int::new(1)
+        }])
+    }
+    fn reply(_: &Tally, _: &Late) {}
+}
+
+#[test]
+fn verify_sends_a_counterexample_at_its_time_and_breaks_a_rule_broken_at_later_times_only() {
+    // On the search's own clock (2026) Late records 1. The proof's
+    // counterexample is at a time from 2030 on: the search moves its clock
+    // there before it sends Late, and the rule is broken, with a story.
+    let story = Story::new(
+        Model::builder("Futures")
+            .aggregate::<Futures>()
+            .build()
+            .unwrap(),
+    );
+    let not = Verify::new(&story)
+        .commands([act(Late)])
+        .prove(Prove::<Futures>::new())
+        .run()
+        .expect_err("Late breaks NonNegative from 2030 on");
+    let rule = not
+        .report
+        .rules
+        .iter()
+        .find(|rule| rule.id == RuleId::new("Futures", "NonNegative"))
+        .unwrap_or_else(|| panic!("{not}"));
+    assert_eq!(rule.standing, Standing::Broken, "{not}");
+    assert!(
+        not.message
+            .contains("Futures.NonNegative (invariant) is broken"),
+        "{not}"
+    );
+    // The story moves the clock to the counterexample's time, then sends Late.
+    let story_of = rule.story.as_ref().unwrap_or_else(|| panic!("{not}"));
+    let at = story_of
+        .iter()
+        .position(|step| step.starts_with(".clock("))
+        .unwrap_or_else(|| panic!("the story moves the clock\n{not}"));
+    assert_eq!(
+        story_of.get(at + 1).map(String::as_str),
+        Some(".when(Late)"),
+        "{not}"
+    );
+    let now = story_of[at]
+        .strip_prefix(".clock(Timestamp::parse(\"")
+        .and_then(|rest| rest.strip_suffix("\").unwrap())"))
+        .and_then(Timestamp::parse)
+        .unwrap_or_else(|| panic!("{}", story_of[at]));
+    assert!(now >= LATER, "{not}");
+    // The printed story runs as it says: at that time Late records -1.
+    story
+        .scenario()
+        .clock(now)
+        .when(Late)
+        .then(&Futures::at("one"), [Int::new(-1)])
+        .check();
+}

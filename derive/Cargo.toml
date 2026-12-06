@@ -1,0 +1,15 @@
+[package]
+name = "alchemy-domain-derive"
+version = "0.1.0"
+edition = "2024"
+description = "#[derive(Message)] and #[derive(Symbolic)] for alchemy-domain-test: no dependencies, the tokens are read by hand."
+license = "Apache-2.0"
+
+[lib]
+proc-macro = true
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }

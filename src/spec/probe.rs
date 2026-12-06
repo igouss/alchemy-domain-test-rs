@@ -1,0 +1,201 @@
+//! What a check reads a system through: its queries, asked in the session
+//! a spec or a verification runs, typed by each query's own types.
+
+use crate::driver::{Driver, DriverFuture, QueryRef};
+use crate::dynamic::Val;
+use crate::message::{Defect, Exit, Message, short_type_name};
+use crate::model::Services;
+use crate::query::{Page, PageOptions, PagedQuery, Query};
+use std::fmt;
+use std::rc::Rc;
+
+/// Asks a system's queries, typed, in the session a spec's [`holds`](super::Spec::holds)
+/// step or a driver verification's invariant runs in, with the services
+/// provided so far. A check reads the system only through it, so one
+/// check holds of every driver of the system.
+///
+/// A query that dies (the driver has no handler for it, its handler
+/// died, it answered a value of another type) is a death of the system,
+/// whatever the check makes of the [`Unanswered::Died`] it is handed:
+/// the step fails, and a verification breaks "the system never dies".
+///
+/// A probe only asks: what it asks must not change the system.
+pub struct Probe<'a> {
+    asks: &'a mut dyn Asks,
+    died: Option<Defect>,
+}
+
+impl<'a> Probe<'a> {
+    pub(crate) fn new(asks: &'a mut dyn Asks) -> Probe<'a> {
+        Probe { asks, died: None }
+    }
+
+    /// The first defect a query it asked died with, if one did.
+    pub(crate) fn died(self) -> Option<Defect> {
+        self.died
+    }
+
+    /// Ask the query `Q`: its answer, or how it was not answered. A paged
+    /// query answers its first page, at its default size.
+    ///
+    /// # Errors
+    /// The query refused the caller with its rejection, or died.
+    pub async fn query<Q: Query>(&mut self, input: Q::Input) -> Result<Q::Output, Unanswered<Q>> {
+        self.asking::<Q, Q::Output>(input, PageOptions::new()).await
+    }
+
+    /// Ask the paged query `Q` for one page: the driver clamps its `take`
+    /// to the query's page sizes.
+    ///
+    /// # Errors
+    /// The query refused the caller with its rejection, or died.
+    pub async fn query_page<Q: PagedQuery>(
+        &mut self,
+        input: Q::Input,
+        page: PageOptions,
+    ) -> Result<Page<Q::Row>, Unanswered<Q>> {
+        self.asking::<Q, Page<Q::Row>>(input, page).await
+    }
+
+    async fn asking<Q: Query, T: Message>(
+        &mut self,
+        input: Q::Input,
+        page: PageOptions,
+    ) -> Result<T, Unanswered<Q>> {
+        let input = Val::new(input);
+        let asked = self.asks.ask(&QueryRef::of::<Q>(), &input, &page).await;
+        match asked {
+            Exit::Success(answer) => match answer.downcast_ref::<T>() {
+                Some(answer) => Ok(answer.clone()),
+                None => self.dies(Defect::new(format!(
+                    "{} answered a {}, not a {}",
+                    Q::NAME,
+                    answer.tag(),
+                    short_type_name::<T>()
+                ))),
+            },
+            Exit::Failure(rejection) => match rejection.downcast_ref::<Q::Rejection>() {
+                Some(rejection) => Err(Unanswered::Rejected(rejection.clone())),
+                None => self.dies(Defect::new(format!(
+                    "{} was rejected with a {}, not a {}",
+                    Q::NAME,
+                    rejection.tag(),
+                    short_type_name::<Q::Rejection>()
+                ))),
+            },
+            Exit::Die(defect) => self.dies(defect),
+        }
+    }
+
+    fn dies<T, Q: Query>(&mut self, defect: Defect) -> Result<T, Unanswered<Q>> {
+        if self.died.is_none() {
+            self.died = Some(defect.clone());
+        }
+        Err(Unanswered::Died(defect))
+    }
+}
+
+/// How a query a [`Probe`] asked was not answered. `?` turns it into the
+/// check's `Err`, which says so.
+pub enum Unanswered<Q: Query> {
+    /// It refused the caller, with its rejection.
+    Rejected(Q::Rejection),
+    /// It died: the system did, whatever the check makes of it.
+    Died(Defect),
+}
+
+/// `TodoById was rejected with NoSuchTodo { id: "t-9" }`, or `TodoById died: ...`.
+impl<Q: Query> fmt::Display for Unanswered<Q> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Unanswered::Rejected(rejection) => {
+                write!(f, "{} was rejected with {rejection:?}", Q::NAME)
+            }
+            Unanswered::Died(defect) => write!(f, "{} died: {defect}", Q::NAME),
+        }
+    }
+}
+
+impl<Q: Query> fmt::Debug for Unanswered<Q> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Unanswered::Rejected(rejection) => f.debug_tuple("Rejected").field(rejection).finish(),
+            Unanswered::Died(defect) => f.debug_tuple("Died").field(defect).finish(),
+        }
+    }
+}
+
+/// What a check returns when a query it asked was not answered: the
+/// message says which, and how.
+impl<Q: Query> From<Unanswered<Q>> for String {
+    fn from(unanswered: Unanswered<Q>) -> String {
+        unanswered.to_string()
+    }
+}
+
+/// A check of what a system holds, through a probe: `Err` says why not.
+pub(crate) type ProbeCheck =
+    Rc<dyn for<'p, 'q> Fn(&'p mut Probe<'q>) -> DriverFuture<'p, Result<(), String>>>;
+
+/// An `async` check, erased.
+pub(crate) fn probe_check(
+    check: impl AsyncFn(&mut Probe<'_>) -> Result<(), String> + 'static,
+) -> ProbeCheck {
+    let check = Rc::new(check);
+    checking(move |probe| {
+        let check = check.clone();
+        Box::pin(async move { check(probe).await })
+    })
+}
+
+// The erased check, its closure's lifetimes tied as the type says.
+fn checking<F>(check: F) -> ProbeCheck
+where
+    F: for<'p, 'q> Fn(&'p mut Probe<'q>) -> DriverFuture<'p, Result<(), String>> + 'static,
+{
+    Rc::new(check)
+}
+
+/// What a probe asks through: a driver's queries, in one of its sessions.
+pub(crate) trait Asks {
+    fn ask<'b>(
+        &'b mut self,
+        query: &'b QueryRef,
+        input: &'b Val,
+        page: &'b PageOptions,
+    ) -> DriverFuture<'b, Exit<Val, Val>>;
+}
+
+/// A driver's session, and the services its queries are asked with.
+pub(crate) struct InSession<'s, D: Driver> {
+    pub(crate) driver: &'s D,
+    pub(crate) session: &'s mut D::Session,
+    pub(crate) services: &'s Services,
+}
+
+impl<D: Driver> Asks for InSession<'_, D> {
+    fn ask<'b>(
+        &'b mut self,
+        query: &'b QueryRef,
+        input: &'b Val,
+        page: &'b PageOptions,
+    ) -> DriverFuture<'b, Exit<Val, Val>> {
+        self.driver
+            .query(self.session, query, input, page, self.services)
+    }
+}
+
+/// Run a check in a session: `Ok` when it holds, or why not; the defect
+/// a query it asked died with comes first, whatever the check said.
+pub(crate) async fn held<D: Driver>(
+    check: &ProbeCheck,
+    session: InSession<'_, D>,
+) -> Result<Result<(), String>, Defect> {
+    let mut asks = session;
+    let mut probe = Probe::new(&mut asks);
+    let holds = check(&mut probe).await;
+    match probe.died() {
+        Some(defect) => Err(defect),
+        None => Ok(holds),
+    }
+}

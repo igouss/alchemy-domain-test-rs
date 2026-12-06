@@ -1,0 +1,182 @@
+//! A value of a type only the code that made it knows: an event, a command,
+//! a state, a reply.
+
+use crate::message::Message;
+use crate::vault::Seal;
+use std::any::{Any, TypeId};
+use std::fmt;
+use std::rc::Rc;
+
+/// What every message is to the dynamic layer: printed, compared, tagged and
+/// handed back to the code that knows its type.
+trait Erased: Any + fmt::Debug {
+    /// Of the same type, and equal.
+    fn eq_dyn(&self, other: &dyn Erased) -> bool;
+    fn tag(&self) -> &str;
+    fn as_any(&self) -> &dyn Any;
+    fn as_any_mut(&mut self) -> &mut dyn Any;
+    /// A copy of its own.
+    fn clone_rc(&self) -> Rc<dyn Erased>;
+    /// A copy of its own with every value still plain sealed ([`Message::seal`]).
+    fn sealed(&self, seal: &mut Seal) -> Rc<dyn Erased>;
+    /// [`Message::unsealed`].
+    fn unsealed(&self) -> Option<&str>;
+}
+
+impl<T: Message> Erased for T {
+    fn eq_dyn(&self, other: &dyn Erased) -> bool {
+        other.as_any().downcast_ref::<T>() == Some(self)
+    }
+    fn tag(&self) -> &str {
+        Message::tag(self)
+    }
+    fn as_any(&self) -> &dyn Any {
+        self
+    }
+    fn as_any_mut(&mut self) -> &mut dyn Any {
+        self
+    }
+    fn clone_rc(&self) -> Rc<dyn Erased> {
+        Rc::new(self.clone())
+    }
+    fn sealed(&self, seal: &mut Seal) -> Rc<dyn Erased> {
+        let mut sealed = self.clone();
+        Message::seal(&mut sealed, seal);
+        Rc::new(sealed)
+    }
+    fn unsealed(&self) -> Option<&str> {
+        Message::unsealed(self)
+    }
+}
+
+/// A [`Message`] of any type: an event, a command, a rejection, a reply, a
+/// state. Cheap to clone (it is shared); equal to another of the same type
+/// that is `==`; printed as the message is (`{:?}` and `{:#?}` alike);
+/// named by its [`tag`](Self::tag).
+#[derive(Clone)]
+pub struct Val(Rc<dyn Erased>);
+
+impl Val {
+    /// The value, erased.
+    #[must_use]
+    pub fn new<T: Message>(value: T) -> Val {
+        Val(Rc::new(value))
+    }
+
+    /// `()`: the state of a block that keeps none.
+    #[must_use]
+    pub fn unit() -> Val {
+        Val::new(())
+    }
+
+    /// The value, when it is a `T`.
+    #[must_use]
+    pub fn downcast_ref<T: 'static>(&self) -> Option<&T> {
+        self.0.as_any().downcast_ref()
+    }
+
+    /// Whether it is a `T`.
+    #[must_use]
+    pub fn is<T: 'static>(&self) -> bool {
+        self.0.as_any().is::<T>()
+    }
+
+    /// Its message's tag ([`Message::tag`]): its variant's name, or its type's.
+    #[must_use]
+    pub fn tag(&self) -> &str {
+        self.0.tag()
+    }
+
+    /// The subject of the first value it holds that is still plain, if any
+    /// ([`Message::unsealed`]).
+    pub(crate) fn unsealed(&self) -> Option<&str> {
+        self.0.unsealed()
+    }
+
+    /// Seal every value it holds that is still plain ([`Message::seal`],
+    /// upstream's `settle`): on a copy of its own, made only when one is.
+    pub(crate) fn seal(&mut self, seal: &mut Seal) {
+        if self.unsealed().is_some() {
+            self.0 = self.0.sealed(seal);
+        }
+    }
+
+    /// What tells a command apart from another sent under the same id of its
+    /// caller's (upstream's fingerprint, Model.ts): the command, each value it
+    /// carries sealed counted by its subject alone.
+    pub(crate) fn fingerprint(&self) -> Val {
+        Val(self.0.sealed(&mut Seal::counting()))
+    }
+
+    /// The type of the value.
+    #[must_use]
+    pub fn type_id(&self) -> TypeId {
+        self.0.as_any().type_id()
+    }
+
+    /// The value to change, when it is a `T`: in place when nothing else
+    /// shares it, else on a copy of its own (made once).
+    pub fn make_mut<T: Message>(&mut self) -> Option<&mut T> {
+        if !self.is::<T>() {
+            return None;
+        }
+        if Rc::get_mut(&mut self.0).is_none() {
+            self.0 = self.0.clone_rc();
+        }
+        Rc::get_mut(&mut self.0).and_then(|value| value.as_any_mut().downcast_mut())
+    }
+}
+
+impl PartialEq for Val {
+    fn eq(&self, other: &Val) -> bool {
+        self.0.eq_dyn(&*other.0)
+    }
+}
+
+impl fmt::Debug for Val {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Debug::fmt(&*self.0, f)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Val;
+
+    #[derive(Clone, Debug, PartialEq, alchemy_domain_derive::Message)]
+    enum Happened {
+        Opened,
+        Deposited { amount: i64 },
+    }
+
+    #[test]
+    fn values_compare_by_type_and_value() {
+        let five = Val::new(Happened::Deposited { amount: 5 });
+        assert_eq!(five, Val::new(Happened::Deposited { amount: 5 }));
+        assert_ne!(five, Val::new(Happened::Opened));
+        assert_ne!(five, Val::new(5_i64));
+        assert_eq!(five.tag(), "Deposited");
+        assert_eq!(format!("{five:?}"), "Deposited { amount: 5 }");
+        assert_eq!(
+            format!("{five:#?}"),
+            format!("{:#?}", Happened::Deposited { amount: 5 })
+        );
+    }
+
+    #[test]
+    fn a_value_changes_in_place_unless_shared() {
+        let mut state = Val::new(1_i64);
+        let at = state.make_mut::<i64>().map(std::ptr::from_mut);
+        if let Some(n) = state.make_mut::<i64>() {
+            *n += 1;
+        }
+        assert_eq!(state.make_mut::<i64>().map(std::ptr::from_mut), at);
+        let before = state.clone();
+        if let Some(n) = state.make_mut::<i64>() {
+            *n += 1;
+        }
+        assert_eq!(before, Val::new(2_i64));
+        assert_eq!(state, Val::new(3_i64));
+        assert!(state.make_mut::<String>().is_none());
+    }
+}
