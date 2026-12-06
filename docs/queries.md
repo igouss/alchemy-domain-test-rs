@@ -1,0 +1,55 @@
+Up: [README.md](../README.md)
+
+## Queries
+
+A query answers a question across keys from a store a projection writes. Like a command, it declares its
+input, what it answers and what it refuses with (`Query`, upstream's declaration); its handler checks who
+asks (a service the story provided), then reads, scoped to what the caller may see. The handler is `Answers`,
+which answers one result, or `AnswersPages`, which answers a `Page` of rows at a time:
+
+```rust
+use alchemy_domain_test::query::{Page, PageRequest, Take};
+
+impl Query for AccountMovements {
+    const NAME: &'static str = "AccountMovements";
+    type Input = ForAccount;
+    type Output = Page<LedgerRow>;
+    type Rejection = NotYourAccount;
+}
+
+impl AnswersPages for AccountMovements {
+    fn take(&self) -> Take {
+        Take { default: 2, max: 3 }   // omit for upstream's 50 and 500
+    }
+
+    fn answer_page(&self, input: &ForAccount, page: &PageRequest, ask: &Ask<'_>) -> Exit<Page<LedgerRow>, NotYourAccount> {
+        let owner = ask.world().state(&Account::at(&input.account)).owner;
+        if let (Some(CurrentActor::Customer(caller)), Some(owner)) = (ask.get::<CurrentActor>(), owner)
+            && *caller != owner
+        {
+            return Exit::Failure(NotYourAccount { account: input.account.clone() });
+        }
+        Exit::Success(self.store.page(|row| row.account == input.account, page))
+    }
+}
+
+Model::builder("Bank").paged_query_with(|r| AccountMovements { store: r.shared() })
+```
+
+A query that answers one result implements `Answers` instead (`fn answer(&self, input, ask) -> Exit<Output, Rejection>`)
+and registers with `query` / `query_with`.
+
+- `Ask` reads the model as it stands (`ask.world()`: aggregates, views, streams), the provided services and
+  the clock. A paged query gets the page asked for, `take` clamped between 1 and its `max` (its `default`
+  when the caller does not say), and answers `Page { entries, cursor }` (`cursor: None` on the last page).
+- Page sizes are an option of the implementation, as upstream's `toLayer(build, { take })`: `take` is read
+  once from the value each run builds, so a factory may choose them. Upstream declares `paged`; here the
+  handler trait decides it: `AnswersPages` fixes `Query::Output` to `Page<Row>`, so the two cannot disagree.
+- `Exit::Failure` refuses the caller: a `query_rejected` step expects it, and a later `rejected` asserts it;
+  unasserted, the story fails `the query X was rejected with R, which no step asserts`. `Exit::Die` is a
+  defect: the story fails `X died: ..`.
+- In a story, views and projections run as events commit, so a query always reads its own writes: upstream's
+  `waitsFor` and `atLeast` have nothing to wait for. `waitsFor` is still declared (`Query::waits_for`, with
+  `waits.projection::<Ledger>()`, `.view::<V>()`, `.stream::<S>()`), and the model refuses a wait for what it does
+  not hold (`Total waits for Ledger, which is not in the Domain`); `atLeast` is not part of the trait.
+

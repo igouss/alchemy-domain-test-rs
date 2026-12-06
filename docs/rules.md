@@ -1,0 +1,172 @@
+Up: [README.md](../README.md)
+
+## Rules
+
+A story checks one example. A rule says what is always true, and `Verify` looks for a sequence that breaks it:
+an aggregate's `invariants()` and `transitions()`, and a model's `.invariant(..)`, `.relation::<(A, B)>(..)`,
+`.eventually(..)` and `.sometimes(..)`.
+`Verify` holds the state after every commit to the aggregate's rules; a story does not (as upstream's, it checks an
+invariant only when a rewrite refolds an instance), unless it enforces invariants (see "Enforcing invariants").
+
+```rust
+Verify::new(&story)
+    .commands([act(DepositMoney { .. }), act(WithdrawMoney { .. })])
+    .answers::<Score>([Ok(Scored { risk: 5.into() }), Ok(Scored { risk: 99.into() }), Err(ScoringUnavailable)])
+    .check();
+```
+
+It runs every sequence of up to `depth` commands (default 2) with every answer given for each stubbed call, then
+seeded random walks with random orders of concurrent work, letting the clock run out after each. It looks for
+every rule, and stops at none: a failure prints each rule broken with the shortest sequence found that breaks it
+(`Rule::story`), as the steps of a story, the start of a regression test. What ends the search early (a saga that
+dies, the model's code that panics) is `Report::stopped`, with its own story. Values in those steps are
+their `Debug` forms, which are not always Rust: write a `String` or `Str` field's `"a-1"` as `"a-1".into()` (an
+`Int` field's `5` as `5.into()`), and a `Timestamp` field's bare `2026-01-01T00:00:00.000Z` as
+`Timestamp::parse("2026-01-01T00:00:00.000Z").unwrap()`. The `.clock(..)` steps are written as Rust already.
+(A report holds each value as its `Debug` text, since it is `Send + Sync` and spans every aggregate's types; the
+value itself is what `Verify` sends.)
+`act(c).at(t)` sends a command at a time: the search moves its clock to `t` first (a `.clock(..)` step), unless
+it is past `t` already.
+
+A relation (upstream's `Domain.Relation`) is a rule about one instance of each aggregate it names, true of every
+choice of them, no two the same: `.relation::<(Member, Seat)>("ASeatedMemberHoldsTheirSeat", |(member, seat)| ..)`,
+each an `Instance` with its `id()` and `state` (an aggregate named twice is two instances of it). A model
+defined at run time names the aggregates (`ModelSpec::relation(name, ["Member", "Seat"], ..)`). `Verify` checks
+it whenever the model has settled (nothing is left to react), as a model's `.invariant(..)`; its report kind is `relation`, and it is never proved (see "What is
+not ported"). A relation over an aggregate the model lacks is refused when the model is built.
+
+### Enforcing invariants
+
+By default a story and a host never call an aggregate's invariants on a commit, as upstream's runtime does not
+(the conformance rig depends on it): a `decide` that forgets a check commits a state its invariants forbid, and
+only `Verify` finds it. `Story::enforce_invariants()` and `HostBuilder::enforce_invariants()` hold every
+command to them as it commits: the events it would record are folded onto each instance they change, and when
+the state they would leave breaks one of its aggregate's invariants, nothing of the command commits and it is a
+defect.
+
+```rust
+let failed = Story::new(purses())
+    .enforce_invariants()
+    .scenario()
+    .given(&purse, [PurseEvent::Filled { amount: 10 }])
+    .when(Spend { purse: "p-1".into(), amount: 30 })   // its decide does not check the balance
+    .outcome()
+    .unwrap_err();
+assert_eq!(failed.reason(), "When: Spend would leave Purse/p-1 breaking its invariant 'NeverNegative'");
+
+let host = Host::builder(purses()).enforce_invariants().build()?;
+let Err(SendError::Defect(defect)) = host.send(Spend { purse: "p-1".into(), amount: 30 }) else { .. };
+```
+
+Every command is held to them, whoever sends it: a story's `when` fails, a host's `send` answers
+`SendError::Defect`, and a policy's reaction, a saga run or a scheduled command that sent it dies with the defect
+(which fails a story unless a step asserts it). A decision is held to the invariants of every instance it records
+on, and commits on none of them when one would break. An instance a command records nothing on is not checked.
+Not held to them: the history a `given` places (a story may build an illegal state on purpose; the next command
+that changes the instance must leave it legal), rewrites, which keep their own check (`InvariantBroken`), and
+compactions. `Verify` holds every commit to every rule itself, with the option or without it. A model defined at
+run time is held to the invariants its `AggregateSpec::invariant`s declare, and the option is the same
+`Story`'s and `HostBuilder`'s. With it, an aggregate's `evolve` runs twice for each command that records on an
+aggregate with invariants: once to fold the state its events would leave, and again as they commit.
+(tests/enforced_invariants)
+
+### Proving an aggregate's rules
+
+A search checks the sequences it runs. A proof covers every state the invariants allow and every input. Domain
+types that are to be proved hold `Int` and `Str` in place of `i64` and `String`. These are this crate's own
+values: concrete in stories and production, and symbolic only while a prover runs the real `decide`, `evolve` and
+rules. The prover is the `alchemy-domain-prove` crate, which needs z3. The state, the commands and the request
+contexts implement `Symbolic`, with `#[derive(Symbolic)]` (feature `derive`). The example bank derives it on its
+aggregates' states and commands and on its request context, and `prove/tests/` proves its `Account`:
+
+```rust
+use alchemy_domain_prove::Prove;
+use alchemy_domain_test::verify::RuleId;
+
+#[derive(Clone, Debug, Default, PartialEq, Message, Symbolic)]
+pub struct AccountState { pub owner: Option<Str>, pub balance: Int, pub flagged: bool }
+
+#[derive(Clone, Debug, PartialEq, Message, Symbolic)]
+pub struct FlagAccount { pub account_id: Str, #[symbolic(range = 0..=255)] pub risk: Int }   // a narrow integer
+
+Verify::new(&story)
+    .commands([act(DepositMoney { .. }), act(WithdrawMoney { .. })])
+    .prove(Prove::<Account>::new()                          // every command
+        .context::<CurrentActor>())                         // Account lists; a context absent, or any value
+    .require_proved([RuleId::new("Account", "NeverOverdrawn")])   // reads Account.NeverOverdrawn
+    .lock("verify.lock")
+    .check();
+```
+
+A proof decides every command the aggregate lists in its `type Commands`, as upstream's proves the commands an
+aggregate declares: `Prove::<A>::new()` compiles only when each of them is `Symbolic`, so none can be left out.
+
+Each proof starts from a state its type allows (`Symbolic::allowed`: each `range` field in its range, each
+`default` field at its default, each `Timestamp` in years 0000 to 9999), so it follows from the one before only
+where every command leaves such a state. The prover proves that of each command too ("the state stays one its
+type allows", `Proof::fits`), as upstream's proves each command keeps the state's schema. While a command may
+leave one, or the initial state is not one, no rule of the aggregate is proved (`Unproved::Leaves`,
+`Unproved::StartsOutside`): "not proved: proved only from a state its type allows, which Lower leaves: ..".
+
+A `Timestamp` holds an `Int` of milliseconds, so time is symbolic too. In a proof the clock (`cx.now()`, and
+each event's `envelope.at()`) is one fresh time per command, any from 1970 to 2100, as upstream's prover takes
+it, and a time a state or command holds is any time `Timestamp::parse` reads (years 0000 to 9999). Compare times,
+and add `Duration`s to them or subtract them; `millis()`, `to_iso()` and formatting read a known time only, and a proof reports
+them as not followed. A counterexample shows the time it ran at, and its story steps start with that
+`.clock(..)`.
+
+- A rule the prover proves against every command, and that holds on the initial state, is `Standing::Proved`
+  when every command also leaves a state its type allows and the initial state is one (above). It
+  is still searched. Otherwise it stands as the search leaves it, `Checked` or `Broken`, and `Rule::unproved`
+  says why: the command and the verdict (`Violated` with the state, `NotTranslated` with the domain's line when
+  it is known, `Bounded`, `Unknown`, `Misread`, `Unconfirmed`).
+- A rule broken only from a state no sequence reaches is reported as upstream reports it: "not proved: C breaks
+  it from S, a state the rules allow ... If none can, say so in an invariant". The counterexample follows as
+  story steps, the counterexample's `.clock(..)` first (their values are `Debug` forms, as above). Each command a
+  proof breaks a rule with is added to the commands the search sends, at the counterexample's time
+  (`act(c).at(now)`): the search moves its clock there first, a `.clock(..)` step of the story. From a state a
+  sequence reaches, the failure is then an ordinary broken rule with its story. The search's clock starts at
+  2026-01-01 and only moves forward, so a counterexample at an earlier time is sent at the search's time: a rule
+  broken only at such times stays not proved, with that wording and the counterexample's `.clock(..)`, even
+  from a state a sequence reaches.
+- A rule is not proved when the proof does not cover the model as `Verify` ran it. The report says which gap
+  (`Gap`):
+  - a command the aggregate lists that the proof leaves out: it has no `CommandProof` of it, or no `Row` of it in
+    the rule (`Gap::Command`, "Withdraw is a command of Ledger that the proof does not cover: its prover left it
+    out"). Commands are matched by type (`CommandProof::id`, `Row::id`), not by name. `Prove::<A>` decides every
+    command `A::Commands` lists, so only a `Prover` of your own can leave one out; a command of a model defined
+    at run time has no type, and no proof covers it. The model sends a command the aggregate does not list to
+    nothing (`nothing in the model Bank decides C`).
+  - a decision of the model that reads the aggregate, and so may record on it (proving decisions is not
+    ported: see "What is not ported")
+  - a service given with `.provide` that the proof does not vary with `.context::<T>()`
+- `require_proved([..])` fails the verification for each named rule that is only checked, not looked at, or
+  missing. A command that no state the invariants allow lets record an event (`accepted == Some(false)`) fails
+  it too.
+- A command a proof finds dying (overflowing, say) from a state the invariants allow, on inputs the real code
+  confirms, is shown with its counterexample as story steps (`! Account.DepositMoney dies: ..`). By default
+  (`Deaths::Shown`) that alone does not fail the verification, as upstream's `Verify` takes a handler that dies
+  as keeping every rule. `.deaths(Deaths::Fail)` makes each fail it, as a death fails `Proof::proved` and
+  upstream's `Prove`. A death a sequence the search runs reaches is another thing, and always fails the
+  verification, whichever the setting (upstream's `Verify` finds the real code failing on a sequence, and is not
+  verified): a panic of the model's code (an overflow, a `panic!`, a rule that panics) ends that sequence, and
+  "the model's code never dies" is broken, with the panic's message and the shortest sequence found as the story,
+  ending in `.when(C)  // dies: <message>` when it died deciding `C`, or in a `// dies: <message>` line when it
+  died after (a policy, a saga, a view, a rule). The search catches the panic (`catch_unwind` around the one
+  sequence, whose runtime is its own and dropped with it) and stops there, so the panic hook prints the panic's
+  message and line once, into the test's captured output: it is not quieted. Under `panic = "abort"` there is
+  nothing to catch: the panic aborts the test process with its message, as it does a story.
+- `lock(file)` keeps each rule in a file:
+  - An aggregate's invariant or transition is kept as what it means: solver formulas, one per shape of the state.
+  - A rule changed so that the rules now allow a state the locked one refused fails, with that state.
+  - A rewrite that says as much or more is kept.
+  - A rule taken out fails.
+  - A model's rule, or one no prover reads, is kept by name. So is a rule the prover cannot read (a symbolic
+    value formatted, say), and the report lists it under "Locked by name only".
+  - `UPDATE_VERIFY_LOCK=1` locks every rule as it is and reports what was let go. Under `CI` nothing is written,
+    and a rule the file lacks fails. `lock_mode(LockMode::..)` overrides the environment.
+- Without `prove`, `Verify` behaves as it does without a prover: every rule is at best `Checked`.
+
+What a proof assumes, what it cannot do, and how it compares with upstream's is in
+[`prove/README.md`](../prove/README.md).
+

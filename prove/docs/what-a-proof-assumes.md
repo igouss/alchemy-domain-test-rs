@@ -1,0 +1,21 @@
+Up: [prove/README.md](../README.md)
+
+## What a proof assumes (`Proof::assumptions`)
+
+- **The clock is any time from 1970 to 2100, one per command.** `decide`'s `cx.now()` and every event's
+  `envelope.at()` are that one time. It is not ordered after the times the state holds: a state the invariants
+  allow may hold a later time, as upstream's may. A rule that needs the clock past such a time is violated.
+- **Times are years 0000 to 9999.** A `Timestamp` in a command or context is any time `Timestamp::parse`
+  reads. One in a state is too, and each command is proved to keep it so ("the state stays one its type
+  allows"): a command that moves it past year 9999 is reported, and no rule is proved while one may.
+- **The command is sent under any id, to the instance at any version.** `decide`'s `cx.command_id()` is any
+  string and its `cx.version()` any version from 0, as upstream's prover has them; a counterexample says which
+  (`sent as:`).
+- **The envelope is fixed, but for its time.** Each event's envelope is `Aggregate/proof` with its number on the
+  stream from 1 and command id `proof`, committed at the clock's time: `evolve` does not see the id `decide`
+  saw.
+- **Contexts.** A request context is absent or any value of its type, for each `.context::<T>()`. One not
+  declared is absent. Inside `Verify`, a `provide`d service that is not declared keeps the rule unproved.
+- **Commands.** The commands are the ones the aggregate lists in `type Commands`: every one the model sends
+  to it.
+

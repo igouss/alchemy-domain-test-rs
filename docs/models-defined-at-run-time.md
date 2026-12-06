@@ -1,0 +1,132 @@
+Up: [README.md](../README.md)
+
+## Models defined at run time
+
+`alchemy_domain_test::dynamic` is the supported way to define a model while the program runs: from another
+language's blocks (the wasm binding hosts JavaScript models with it, see [`wasm/README.md`](../wasm/README.md)), from
+a configuration, or from a generator. It is part of the crate, not behind a feature, because it is not a second
+engine: the runtime, the story runner and `Verify` run on it, and every typed block above lowers into its spec
+(`Aggregate` into an `AggregateSpec`, a view into a `ViewSpec`, ...; `ModelBuilder` wraps a `ModelSpec`). A
+model built here is checked by the same `build`, and its stories run and fail with the same texts.
+
+Values are `Val`s (any `Message`, erased), blocks are named by `Name`s, instances are `StreamRef`s, and a host
+callback returns `Result<_, Fault>`: a `Fault` halts the run (`Halt::Faulted`), where a typed model could only
+panic. A story is a `DynScenario` of the same steps, named by name:
+
+```rust
+use alchemy_domain_test::dynamic::{
+    AggregateSpec, Check, CommandSpec, DynScenario, Fault, ModelSpec, StreamRef, Val,
+};
+use alchemy_domain_test::message::Message;
+use alchemy_domain_test::story::Story;
+
+/// The values the host hands over. A binding wraps its language's values;
+/// here one enum stands in for them, tagged by its variant.
+#[derive(Clone, Debug, PartialEq, Message)]
+enum Value {
+    Deposit { account: String, amount: i64 },
+    Deposited { amount: i64 },
+    Balance { balance: i64 },
+    TooLarge,
+}
+
+fn value(val: &Val) -> Result<&Value, Fault> {
+    val.downcast_ref::<Value>().ok_or_else(|| Fault::new("not a Value"))
+}
+
+let deposit = CommandSpec::new(
+    "Deposit",
+    // The instance it is for.
+    |command: &Val| match value(command)? {
+        Value::Deposit { account, .. } => Ok(account.clone()),
+        other => Err(Fault::new(format!("{other:?} is not a Deposit"))),
+    },
+    // Its events, or its rejection.
+    |_: &Val, command: &Val, _: &_| match value(command)? {
+        Value::Deposit { amount, .. } if *amount > 10_000 => Ok(Err(Val::new(Value::TooLarge))),
+        Value::Deposit { amount, .. } => Ok(Ok(vec![Val::new(Value::Deposited { amount: *amount })])),
+        other => Err(Fault::new(format!("{other:?} is not a Deposit"))),
+    },
+    // Its reply, from the state after it and its events.
+    |state: &Val, _: &[Val], _: &Val| Ok(state.clone()),
+);
+let bank = ModelSpec::new("Bank")
+    .aggregate(
+        AggregateSpec::new(
+            "Account",
+            Val::new(Value::Balance { balance: 0 }),
+            |state: &mut Val, event: &Val, _: &_| {
+                let Value::Deposited { amount } = value(event)? else {
+                    return Err(Fault::new("not an event of Account"));
+                };
+                let amount = *amount;
+                match state.make_mut::<Value>() {
+                    Some(Value::Balance { balance }) => *balance += amount,
+                    _ => return Err(Fault::new("not the state of Account")),
+                }
+                Ok(())
+            },
+        )
+        .events(["Deposited"])
+        .command(deposit),
+    )
+    .build()
+    .expect("the bank is well defined");
+
+let account = StreamRef::aggregate("Account", "a-1");
+let deposit = |amount| Val::new(Value::Deposit { account: "a-1".into(), amount });
+DynScenario::new()
+    .when(deposit(100))
+    .then(&account, [Val::new(Value::Deposited { amount: 100 })])
+    .replied(Val::new(Value::Balance { balance: 100 }))
+    .when(deposit(20_000))
+    .rejected(Val::new(Value::TooLarge))
+    .state(&account, Check::equals(Val::new(Value::Balance { balance: 100 })))
+    .outcome(&Story::new(bank))
+    .expect("the story passes");
+```
+
+(The same example is a doctest of `src/dynamic/mod.rs`, so it compiles.)
+
+- Policies, sagas, queries, projections and compactions are given as factories (`PolicySpec::new(name, |r| ..)`),
+  built afresh per run as typed ones are (a saga that traces and counts its own runs says so with
+  `SagaSpec::observes_runs`; see "Telemetry"). A policy or a saga acts through `Effects` with `DynEffects`
+  (`send_val`, `send_val_as`, `call_op`, `wait_signal`, `hold`, `defect`): the typed methods' erased forms, with `in_span` and
+  `run_cause` for a host that traces its handlers itself (see "Telemetry").
+- `DynStory` adds what only a host needs: `stub_operation` and `adapt_operation` by `OperationRef` (an
+  `OperationAdapter`: `OperationAdapter::new(adapter)`, or `OperationAdapter::observing(adapter)` for one that
+  traces its own calls, see "Telemetry"), and
+  `dialect`, which changes how a report writes values and names steps (a `Dialect` gives `show`, `brief`, `list`,
+  `group`, `ended` and `term`s, and `reused`, the language's form of a reused command id's `CommandIdReused`, which a
+  `rejected` step compares; the default is `RustDialect`).
+- Time moves by `ClockAt` and `Advance`, which also carry what a host could not parse (`ClockAt::Invalid`,
+  `Advance::Back`, `Advance::Invalid`): such a step fails as upstream's does. A typed story's `clock(Timestamp)` and
+  `advance(Duration)` cannot be wrong that way.
+- A view declares the tags it may emit with `ViewSpec::events`, an aggregate those it may record with
+  `AggregateSpec::events`. A view's other emission fails the story (`a policy or projection failed: DefinitionError:
+  V emitted 'X', which it does not declare in events`). An aggregate's other event is a `DefinitionError: A does not
+  declare event 'X'` of whatever recorded it, and nothing it recorded with it commits: the step (`When`, `Given`,
+  `Rewrite` for a replacement, `Compact` for a roll-up) fails with it, and a policy or saga dies with it. A decision
+  checks every instance's events before any commits. Upstream's story does not fail the step: the defect escapes
+  it, and the whole story dies with the `DefinitionError` (no failure report); see `conformance/RESULTS.md`.
+- A command declares what it decides, as upstream's command lists `events` and `rejects`: `CommandSpec::events` and
+  `CommandSpec::rejects` (by tag), and `DecisionSpec::events` and `rejects` for a decision's command. `decide`
+  answering another is judged before anything commits, and before the aggregate's own `events`: a `DefinitionError:
+  Counter.decide.Add returned 'X', which Add does not declare in events` (`... in rejects`) of whatever sent the
+  command, reported as an undeclared event is. A decision's answer that is not an event recorded on an instance it
+  read is `ReadsVal::stray`, upstream's `UnreadRecord` (``DefinitionError: Transfer returned Sent, which is not an
+  event recorded with a read instance's `record` ``), judged in its place among what it recorded. A typed command
+  cannot answer what it does not declare: its rejections are its `Rejection` type, and its events its aggregate's
+  `Event` type (one enum per aggregate, so the subset upstream's `events` names per command is not expressed).
+- What a block takes, by tag: `ViewSourceSpec::on` (a view's handlers by tag), `ProjectionSourceSpec::on` and
+  `PolicySourceSpec::on` (upstream's `on`); an event of another tag never reaches it, and a policy's or
+  projection's tag that none of its sources emits refuses the model (upstream's `NoEmitter`: `Policy P: none of S
+  emits 'E'`; an aggregate emits its `events`, a view its `events`, either anything when it declares none).
+  `RewriteSpec::changes` lists the tags a rewrite's `event` is given (upstream's rewrite `events`, a handler per
+  tag); it keeps the others, and reaches a projection only through what it takes of them (a rewrite that deletes
+  reaches every consumer of its aggregate). `ProjectionHandler::rewriter` gives, per run and source, how the
+  handler follows rewrites, or `None`; a reached one that does not refuses the model as the run builds its handlers
+  (`Halt::Refused` for a story). A rewrite's `event` may answer a defect (upstream's `InvalidRewrite`, a
+  handler that returned nothing): the rewrite fails and nothing changes. `QuerySpec::waits_for(Wait)` declares
+  what a query waits for, checked against the model.
+

@@ -1,0 +1,95 @@
+Up: [README.md](../README.md)
+
+## Stories
+
+A story is given/when/then over the real model, in memory. Policies, sagas and views run for real.
+It fails on any event, rejection, external call or saga defect it does not account for, so a passing story
+has accounted for every outcome.
+
+```rust
+#[test]
+fn deposits_and_replies_with_the_balance() {
+    let account = Account::at("a-1");
+    Story::new(bank())
+        .scenario()
+        .given(&account, [AccountEvent::MoneyDeposited { amount: 50.into(), balance_after: 50.into() }])
+        .when(DepositMoney { account_id: "a-1".into(), amount: 100.into() })
+        .then(&account, [AccountEvent::MoneyDeposited { amount: 100.into(), balance_after: 150.into() }])
+        .replied(Balance { balance: 150.into() })
+        .when(DepositMoney { account_id: "a-1".into(), amount: 20_000.into() })
+        .rejected(DepositRejection::TooLarge { max: 10_000.into() })
+        .check();
+}
+```
+
+`evolve` gets each event's `Envelope`: its instance, stream, number on the stream, commit time (`at()`),
+command id and correlation id (the flow it belongs to: see "Telemetry"), as upstream's does, for state kept by commit time (a daily limit, say). In a proof the commit time
+and `decide`'s `cx.now()` are one time per command, any time, so code that reads the clock is proved for every
+time (see "Proving an aggregate's rules").
+
+`decide` gets a `Cx` besides the state and the command (upstream's `DecideContext`): the clock (`cx.now()`), the
+id the command was sent under (`cx.command_id()`, which its events' envelopes carry too), for an aggregate's
+command its instance's version before it (`cx.version()`: a decision reads each instance's from its slot), what
+was provided (`cx.get::<T>()`) and the decide span (`cx.annotate`). In a proof the id and the version are any.
+
+`rejected` and `replied` type-check against the last `when`: they take only that command's `Rejection` and `Reply`.
+
+| Step | What it does |
+| --- | --- |
+| `given(ref, events)` | Records history. It reaches views, never policies. |
+| `when(command)` / `when_as(id, command)` | Sends a command (under `story:<step>`, or the id given), then runs every policy and saga until the model settles. Sent again under its id, a command is answered its first receipt and decided no more, so nothing it caused runs again; another command under the id is not applied, and is rejected as upstream's `CommandIdReused` (assert it with `reused(id)`). |
+| `then(ref, events)` / `then_nothing(ref)` | The next events committed on that stream. Every committed event needs one. |
+| `any_order([..])` / `in_order([..])` | Group events inside a `then` when the model does not order them. They nest. |
+| `rejected(r)` / `replied(v)` | The last command's rejection or reply. An unasserted rejection fails the story. |
+| `state(ref, expected)` / `state_is(ref, fn)` | An aggregate's state: the whole state, a pattern (`Matches`), or a predicate. |
+| `view::<V>(key, expected)` / `view_is` / `view_none` | A view key's state, the same way. |
+| `emitted::<V, _>(key, events)` / `emitted_nothing` / `emitted_is` | The events a view key emitted, in order (each a value or a pattern), or a predicate over its `Emission`s. |
+| `streamed::<St, _>(key, entries)` / `streamed_nothing::<St>(key)` | The next entries appended to a stream key since the last `streamed` on it (each a value or a pattern); later ones stay new. |
+| `query::<Q>(input, expected)` / `query_is` / `query_rejected` | Ask a query as the services provided so far: its answer matches (a value or a pattern), passes a check, or it refuses the caller (assert with `rejected` next; unasserted, the story fails). A paged query answers its first page at its default size. |
+| `query_page::<Q>(input, page, expected)` / `query_rows` / `query_page_is` / `query_page_rejected` | The same for one page of an `AnswersPages` query (`PageOptions::new().after(cursor).take(n)`); `query_rows` expects the page's rows. A query that answers one result has no pages: these do not compile for it. |
+| `provide(service)` / `provide_with(fn)` | Stands in for middleware: `decide` reads it with `cx.get::<T>()`. |
+| `clock(Timestamp)` / `advance(Duration)` | Moves time forward: scheduled commands and saga waits that are due fire. A time before the clock's fails the step. |
+| `call(\|op: &Op\| ..)`, `succeed` / `fail` / `die` | Check the arguments of a call to a stubbed operation, then answer it. `*_as("tag", ..)` when several wait. |
+| `returned::<Op>(v)` / `failed::<Op>(e)` / `died::<Op>()` | How a real call (through `Story::adapter` or `adapter_exit`) ended. |
+| `rewrite(ref, r)` / `rewrite_with(ref, r, options)` / `compact::<C>(ref)`, `quietly()` | Rewrite or compact an instance (see "Rewrites and compactions"); `quietly().rewrite(..)` hides the step from the `then`s after it. |
+| `start::<S>`, `signal::<S, G>`, `saga::<S>(key, expected)` | Start a saga, complete a signal it waits on, check where a run is: a `SagaStatus` (`Died(defect)` must read the same), or `SagaExpected::Died` for any defect. |
+
+A story runs **every order of concurrent work that can matter**: when several units of work (a policy's reaction
+to one event, sends and all; a saga's step, which ends at each command it sends; a scheduled command firing) are
+ready at once and **conflict**, it replays once per order, and every run must pass. Two units conflict when one
+writes what the other reads or writes. A unit writes the streams it commits to, the view keys and stream keys
+those commits reach, what it rewrites or compacts, a saga run it starts or ends, a schedule it arms, cancels
+or fires, a signal it completes and a subject's key it shreds; it reads the instance each command it sends is
+decided on (accepted or refused) and each instance a decision reads, what it asks `Effects` for (`state`,
+`view`, `entries`, a run's `status` or `result`), a signal its run waits for and a subject's key it opens with.
+Units that do not conflict commute, and one order covers them. This is more than upstream explores, which counts
+only the streams a unit committed to: here a command refused in one order and accepted in another, a unit that
+reads what another writes, a shred racing an open and a signal racing the run that waits for it are tried both
+ways (tests/conflicts.rs). A failure in another order says which unit
+ran before which. Units are known by where they came from (the policy, the event and the key; the saga run; the
+scheduled command's id), so two alike in a report are still told apart.
+
+A pattern stands in for an expected value where only some fields matter: implement `Matches<T>` for it, and its
+`Debug` form is what a failure shows as expected. Every `Message` matches what equals it.
+
+A field wrapped in `Redacted<T>` is compared by value but printed as `<redacted>`, in every report.
+
+A failure prints the whole story:
+
+```text
+Then: on Account/a-1
+  expected [MoneyWithdrawn { amount: 30, balance_after: 60 }]
+  actual   [MoneyWithdrawn { amount: 30, balance_after: 70 }]
+
+  ✓ 1 Given      Account/a-1: MoneyDeposited { amount: 100, balance_after: 100 }
+  ✓ 2 When       WithdrawMoney { account_id: "a-1", amount: 30 }
+  ✗ 3 Then       Account/a-1: expected MoneyWithdrawn { amount: 30, balance_after: 60 }
+                              got      MoneyWithdrawn { amount: 30, balance_after: 70 }
+  events so far
+    Account/a-1: MoneyDeposited → MoneyWithdrawn
+```
+
+A report writes values with `{:?}` and names steps by this crate's names. A model defined at run time can
+change that with `DynStory::dialect` (see "Models defined at run time"); the wasm binding uses it to write as
+upstream does.
+
