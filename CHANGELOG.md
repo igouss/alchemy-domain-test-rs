@@ -43,3 +43,7 @@
 - `ViewSources`, `PolicySources` and `ProjectionSources` are also reachable where they are defined, at
   `view::`, `policy::` and `projection::` (beside the `model::` re-exports).
 - `SendError::map_rejected` maps a send error's rejection. `BuildError` implements `From<Fault>`.
+- Documentation: the README's sections are files under `docs/` (one per section, listed in the README's
+  "Guide"), and the published crate ships `docs/`. The prover's, the wasm binding's and the conformance
+  rig's READMEs and `conformance/RESULTS.md` are split the same way, into `prove/docs/`, `wasm/docs/` and
+  `conformance/docs/`.

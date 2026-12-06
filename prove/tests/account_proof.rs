@@ -120,7 +120,7 @@ fn envelope() -> Envelope<'static> {
     )
 }
 
-/// The same code, run concretely: the story of the library's README.
+/// The same code, run concretely: the story of docs/stories.md.
 #[test]
 fn the_same_code_runs_concretely() {
     let ann = Services::default().with(CurrentActor::Customer("ann".into()));

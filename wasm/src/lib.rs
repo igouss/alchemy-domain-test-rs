@@ -107,7 +107,7 @@ pub fn run_story(model: &JsModel, options: &JsValue, steps: &JsValue) -> js_sys:
 }
 
 /// Build a host of a model: the model run outside a story, driven by its
-/// caller. See the README for its options and methods.
+/// caller. See wasm/docs/the-api/create-host.md for its options and methods.
 ///
 /// # Errors
 /// An `Error` with a `code`: `INVALID`, `CALLBACK` or `PANIC`.

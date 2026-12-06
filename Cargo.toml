@@ -9,7 +9,7 @@ readme = "README.md"
 documentation = "https://docs.rs/alchemy-domain-test"
 keywords = ["ddd", "event-sourcing", "cqrs", "bdd", "testing"]
 categories = ["development-tools::testing"]
-include = ["/src/**", "/Cargo.toml", "/README.md", "/LICENSE", "/CHANGELOG.md"]
+include = ["/src/**", "/Cargo.toml", "/README.md", "/docs/**", "/LICENSE", "/CHANGELOG.md"]
 
 [package.metadata.docs.rs]
 all-features = true

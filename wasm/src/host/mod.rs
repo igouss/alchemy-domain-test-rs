@@ -23,8 +23,9 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use wasm_bindgen::prelude::*;
 
-/// A model running outside a story: see the README. Every method takes
-/// `&self`, so an adapter or a handler may call the host while it settles.
+/// A model running outside a story: see wasm/docs/the-api/create-host.md.
+/// Every method takes `&self`, so an adapter or a handler may call the host
+/// while it settles.
 #[wasm_bindgen(js_name = Host)]
 pub struct JsHost {
     def: Rc<ModelDef>,
@@ -57,7 +58,7 @@ fn traces_views(options: &JsValue) -> Result<bool, JsValue> {
         .ok_or_else(|| invalid("options.telemetry.views: true or false"))
 }
 
-/// Build a host of a model: see `createHost` in the README.
+/// Build a host of a model: see wasm/docs/the-api/create-host.md.
 ///
 /// # Errors
 /// `INVALID` for options of the wrong shape (or `stub`: a host answers no

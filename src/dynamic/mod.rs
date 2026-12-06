@@ -36,8 +36,8 @@
 //!   [`AnswerPage`]; and a
 //!   future for what is running: [`Reaction`], [`SagaRun`].
 //!
-//! A model built here, and a story of it (the README's "Models defined at
-//! run time" shows the same):
+//! A model built here, and a story of it (docs/models-defined-at-run-time.md
+//! shows the same):
 //!
 //! ```
 //! use alchemy_domain_test::dynamic::{

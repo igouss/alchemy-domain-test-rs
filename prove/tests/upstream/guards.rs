@@ -1,7 +1,7 @@
 //! Mirrors the tests of `test/Guards.test.ts` about what a proof and a
 //! search cover: a pass has to mean the whole check was done. Its other
 //! tests are about reading TypeScript source, and have no counterpart (see
-//! the README's table).
+//! prove/docs/upstreams-verify-tests-classified.md).
 
 use super::{commands, rule};
 use alchemy_domain_prove::Prove;

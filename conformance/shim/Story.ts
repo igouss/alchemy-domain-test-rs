@@ -12,7 +12,7 @@
  * service implementations of story/host/, backed by the wasm Fx object), the Schemas
  * (to encode and decode values that cross into the runtime), and a few pure helpers
  * of @alchemy.run/domain/internal that say how a decision's result is read
- * (decidedAt, settle, rejectionTag, runInstantly, targetId). See README.md, "How the shim works".
+ * (decidedAt, settle, rejectionTag, runInstantly, targetId). See conformance/docs/how-the-shim-works.md.
  *
  * This file is the entry (the module the tests import) and Story.make; the rest is in story/:
  * run.ts runs one story, session.ts holds what its parts share, host/ the services the model's

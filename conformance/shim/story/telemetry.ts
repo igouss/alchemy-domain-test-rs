@@ -2,7 +2,7 @@
  * The runtime's telemetry, forwarded to Effect's: every span the Rust runtime starts becomes a span
  * of the story fiber's tracer, and every metric update an update of upstream's metric of that name
  * (Domain.Telemetry). The shim only forwards: names, kinds, parents, links, attributes, events,
- * outcomes, metric names and attributes all come from the runtime (wasm/README.md, "Telemetry").
+ * outcomes, metric names and attributes all come from the runtime (wasm/docs/the-api/telemetry.md).
  */
 import * as Domain from "@alchemy.run/domain";
 import * as Context from "effect/Context";
@@ -16,7 +16,7 @@ import * as Tracer from "effect/Tracer";
 /** A span as the binding names it: the context the tracer minted for it. */
 export type SpanContextJson = { readonly traceId: string; readonly spanId: string; readonly sampled: boolean };
 type Attributes = Record<string, unknown>;
-/** A span as the runtime starts it (wasm/README.md, "Telemetry"). */
+/** A span as the runtime starts it (wasm/docs/the-api/telemetry.md). */
 type SpanStart = {
   readonly name: string;
   readonly kind: Tracer.SpanKind;

@@ -1,7 +1,7 @@
 //! A small bank: the example domain of `alchemy-domain-test`, the model its
 //! tests tell stories about and its prover proves. It is laid out by the
-//! conventions in the README: one block per file, one folder per subdomain,
-//! the model and the request context at the crate root.
+//! conventions in docs/conventions.md: one block per file, one folder per
+//! subdomain, the model and the request context at the crate root.
 
 pub mod account;
 pub mod ledger;

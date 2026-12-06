@@ -122,7 +122,7 @@ pub(super) struct Request {
 }
 
 /// What a policy or saga handler acts through. Every method returns a promise;
-/// see the README for what each resolves with.
+/// see wasm/docs/the-api/fx.md for what each resolves with.
 #[wasm_bindgen]
 pub struct Fx {
     pub(super) mailbox: Rc<RefCell<Mailbox>>,

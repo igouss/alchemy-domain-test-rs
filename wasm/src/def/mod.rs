@@ -89,8 +89,9 @@ fn present(value: &JsValue) -> bool {
 }
 
 impl ModelDef {
-    /// Read a model's definition. See the README for its shape. Each kind of
-    /// block is read and checked in turn, in the order of this function.
+    /// Read a model's definition. See wasm/docs/the-api/define-model.md for
+    /// its shape. Each kind of block is read and checked in turn, in the order
+    /// of this function.
     pub fn read(def: &JsValue) -> Result<ModelDef, JsValue> {
         let name = js::string(&get(def, "name"), "the model's name")?;
         for (key, feature) in UNPORTED_BLOCKS {
