@@ -4,9 +4,9 @@
 
 use super::{counter, msg, of, recording, touched};
 use alchemy_domain_test::dynamic::{
-    AggregateSpec, BatchVal, CompactionHandler, CompactionSpec, DecisionSpec, DynEffects,
-    DynScenario, Fault, Halt, ModelSpec, Name, Origin, PolicyHandler, PolicySourceSpec, PolicySpec,
-    RewriteSpec, SagaHandler, SagaSpec, Val, ViewSourceSpec, ViewSpec,
+    AggregateSpec, BatchVal, CompactionHandler, CompactionSpec, DecisionSpec, DynScenario, Fault,
+    Halt, ModelSpec, Name, Origin, PolicyHandler, PolicySourceSpec, PolicySpec, RewriteSpec,
+    SagaHandler, SagaSpec, Val, ViewSourceSpec, ViewSpec,
 };
 use alchemy_domain_test::effects::Effects;
 use alchemy_domain_test::message::Defect;
@@ -104,7 +104,7 @@ fn rewriting(model: ModelSpec) -> ModelSpec {
             let louder = Name::from("Louder");
             let input = msg("Input", "", 0);
             drop(
-                cx.rewrite_on(&counter(), &louder, input, RewriteOptions::default())
+                cx.rewrite_on(&counter(), &louder, &input, RewriteOptions::default())
                     .await,
             );
         })

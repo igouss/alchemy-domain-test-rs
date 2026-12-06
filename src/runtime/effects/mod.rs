@@ -98,7 +98,7 @@ impl std::fmt::Debug for Effects {
 pub(crate) struct Within {
     pub span: Option<ActiveSpan>,
     /// A span the host opened inside `span` around what it asks for now
-    /// (`DynEffects::in_span`): what is started from here continues it instead.
+    /// ([`Effects::in_span`]): what is started from here continues it instead.
     pub host: Option<SpanContext>,
     /// In a saga run: the span that started it, which the run's span links to.
     pub cause: Option<SpanContext>,
@@ -146,16 +146,25 @@ impl Effects {
         self.within.host.as_ref().or_else(|| self.span())
     }
 
-    /// These effects, acting in a span the host opened inside the one they
-    /// run in: see `DynEffects::in_span`.
-    pub(crate) fn hosted_in(&self, span: SpanContext) -> Effects {
+    /// These effects, acting in a span the host opened inside the one the
+    /// policy's reaction or the saga run runs in (a host language's own
+    /// span around a send, say): what they send, schedule, unschedule, call,
+    /// rewrite or compact is that span's child, and a saga run they start
+    /// links to it. The tracer the story records with minted `span`; the
+    /// runtime only passes it on. Annotations still go to the runtime's span.
+    #[must_use]
+    pub fn in_span(&self, span: SpanContext) -> Effects {
         let mut effects = self.clone();
         effects.within.host = Some(span);
         effects
     }
 
-    /// In a saga run: what started it.
-    pub(crate) fn run_cause(&self) -> Option<RunCause> {
+    /// In a saga run's handler: what started the run (its flow, and the span
+    /// it was started in), for a handler that observes its runs
+    /// ([`SagaSpec::observes_runs`](crate::dynamic::SagaSpec::observes_runs))
+    /// to trace it with. `None` outside a saga run.
+    #[must_use]
+    pub fn run_cause(&self) -> Option<RunCause> {
         self.run.as_ref()?;
         Some(RunCause {
             correlation_id: self.within.correlation.as_deref()?.to_string(),
@@ -261,25 +270,22 @@ impl Effects {
         value
     }
 
-    /// Run the model's rewrite `name` of `aggregate`, as the model knows it
-    /// by `key`, on the instance `id`, with its input and options: see the
-    /// typed `rewrite_with`.
+    /// Run the model's rewrite `key` of `aggregate` on the instance `id`,
+    /// with its input and options: see the typed `rewrite_with`.
     pub(crate) async fn rewrite_val(
         &self,
         aggregate: &str,
-        name: &str,
         key: &Key,
         id: &str,
         input: &Val,
         options: RewriteOptions,
     ) -> Result<RewriteReceipt, InvariantBroken> {
         // It writes the instance's stream: in a saga, a step of its own.
-        self.step(|| format!("rewrite {name}")).await;
+        self.step(|| format!("rewrite {key}")).await;
         // The caller's, or this task's next (upstream's `commandIdFor`).
         let rewrite_id = options.rewrite_id.unwrap_or_else(|| self.next_id());
         let run = RewriteRun {
             aggregate,
-            name,
             key,
             id,
             input,
@@ -293,20 +299,19 @@ impl Effects {
         }
     }
 
-    /// Compact the instance `id` with the model's compaction `name` of
-    /// `aggregate`, as the model knows it by `key`: see the typed `compact`.
+    /// Compact the instance `id` with the model's compaction `key` of
+    /// `aggregate`: see the typed `compact`.
     pub(crate) async fn compact_val(
         &self,
         aggregate: &str,
-        name: &str,
         key: &Key,
         id: &str,
     ) -> Result<CompactReceipt, CompactionLossy> {
-        self.step(|| format!("compact {name}")).await;
+        self.step(|| format!("compact {key}")).await;
         let outcome = self
             .rt
             .borrow_mut()
-            .compact(aggregate, name, key, id, self.parent());
+            .compact(aggregate, key, id, self.parent());
         match outcome {
             Ok(receipt) => Ok(receipt),
             Err(RewriteFailure::Refused(lossy)) => Err(lossy),

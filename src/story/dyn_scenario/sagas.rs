@@ -1,10 +1,10 @@
 //! A dynamic story's steps about sagas: `start`, `signal` and `saga`.
 
-use crate::dynamic::{Name, Val};
+use crate::dynamic::{Key, Name, Val};
 use crate::model::Services;
 use crate::runtime::{RunStatus, Shared, Starting, start};
 use crate::saga::{SagaExpected, saga_status_val};
-use crate::story::{Named, Step};
+use crate::story::Step;
 use std::fmt::Debug;
 use std::rc::Rc;
 
@@ -14,10 +14,10 @@ impl DynScenario {
     /// Start a saga run from outside the model (a policy starts the ones the
     /// model's events cause).
     pub fn start(self, saga: impl Into<Name>, key: &str, input: Val) -> Self {
-        self.start_on(Named::of_name(saga.into()), key, input)
+        self.start_on(Key::named(saga), key, input)
     }
 
-    pub(in crate::story) fn start_on(self, saga: Named, key: &str, input: Val) -> Self {
+    pub(in crate::story) fn start_on(self, saga: Key, key: &str, input: Val) -> Self {
         let run = key.to_string();
         let name = saga.name.clone();
         self.step(Step::Start {
@@ -49,12 +49,12 @@ impl DynScenario {
         signal: impl Into<Name>,
         value: Val,
     ) -> Self {
-        self.signal_on(Named::of_name(saga.into()), key, signal.into(), value)
+        self.signal_on(Key::named(saga), key, signal.into(), value)
     }
 
     pub(in crate::story) fn signal_on(
         self,
-        saga: Named,
+        saga: Key,
         key: &str,
         signal: Name,
         value: Val,
@@ -76,12 +76,12 @@ impl DynScenario {
         key: &str,
         expected: impl Into<SagaExpected<Val, Val>>,
     ) -> Self {
-        self.saga_on(Named::of_name(saga.into()), key, expected.into())
+        self.saga_on(Key::named(saga), key, expected.into())
     }
 
     pub(in crate::story) fn saga_on(
         self,
-        saga: Named,
+        saga: Key,
         key: &str,
         expected: SagaExpected<Val, Val>,
     ) -> Self {
@@ -100,7 +100,7 @@ impl DynScenario {
     /// it) when it is not where `expected` says.
     pub(in crate::story) fn saga_check<O: Debug, R: Debug>(
         self,
-        saga: Named,
+        saga: Key,
         key: &str,
         expected: &SagaExpected<O, R>,
         check: impl Fn(Option<&RunStatus>) -> Result<(), String> + 'static,

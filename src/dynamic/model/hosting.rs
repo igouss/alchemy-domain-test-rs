@@ -91,24 +91,13 @@ impl Hosting {
             }
         }
         let aggregate = self.def.aggregates.len();
-        let commands: Vec<(Key, Name)> = spec
-            .commands
-            .iter()
-            .map(|command| {
-                (
-                    Key::of_spec(&command.name, command.ty),
-                    command.name.clone(),
-                )
-            })
+        let commands: Vec<Key> = (spec.commands.iter())
+            .map(|command| Key::of_spec(&command.name, command.ty))
             .collect();
         self.def.aggregates.push(spec);
-        for (command, (key, command_name)) in commands.into_iter().enumerate() {
-            self.decides(
-                key,
-                &command_name,
-                Decider::Aggregate(name.clone()),
-                DecidedBy::Aggregate { aggregate, command },
-            );
+        for (command, key) in commands.into_iter().enumerate() {
+            let by = DecidedBy::Aggregate { aggregate, command };
+            self.decides(key, Decider::Aggregate(name.clone()), by);
         }
     }
 
@@ -138,10 +127,10 @@ impl Hosting {
     }
 
     /// One decider per command.
-    fn decides(&mut self, key: Key, name: &Name, decider: Decider, by: DecidedBy) {
+    fn decides(&mut self, key: Key, decider: Decider, by: DecidedBy) {
         if let Some(first) = self.def.commands.get(&key) {
             self.problems.push(DefinitionProblem::TwoDeciders {
-                command: name.clone(),
+                command: key.name.clone(),
                 first: first.decider.clone(),
                 second: decider,
             });
@@ -257,10 +246,10 @@ impl Hosting {
             return;
         }
         let key = Key::of_spec(&spec.command, spec.command_ty);
-        let (command, decider) = (spec.command.clone(), Decider::Decision(spec.name.clone()));
+        let decider = Decider::Decision(spec.name.clone());
         self.def.decisions.push(spec);
         let by = DecidedBy::Decision(self.def.decisions.len() - 1);
-        self.decides(key, &command, decider, by);
+        self.decides(key, decider, by);
     }
 
     /// List a rewrite: its name is its own.

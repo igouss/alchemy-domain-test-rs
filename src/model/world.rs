@@ -27,7 +27,7 @@ impl std::fmt::Debug for World<'_> {
 impl<'a> World<'a> {
     /// Every instance of an aggregate that recorded something, in the order each first did.
     pub fn instances<A: Aggregate>(&self) -> impl Iterator<Item = (Ref<A>, &'a A::State)> + 'a {
-        let aggregate = self.inner.model.aggregate_of(A::NAME, &Key::of::<A>()).ok();
+        let aggregate = self.inner.model.aggregate_of(&Key::of::<A>(A::NAME)).ok();
         self.inner
             .streams
             .iter()
@@ -93,7 +93,7 @@ impl<'a> World<'a> {
     /// Where a saga run is: `NotStarted` for a saga that is not the model's.
     #[must_use]
     pub fn saga<S: Saga>(&self, key: &str) -> SagaStatus<S::Output, S::Rejection> {
-        if self.inner.model.saga_of(S::NAME, &Key::of::<S>()).is_err() {
+        if self.inner.model.saga_of(&Key::of::<S>(S::NAME)).is_err() {
             return SagaStatus::NotStarted;
         }
         saga_status::<S>(self.inner.sagas.get(&RunKey::new(S::NAME, key)))
@@ -132,11 +132,7 @@ impl<'a> World<'a> {
         let lists: Vec<Vec<usize>> = over
             .iter()
             .map(|(name, ty)| {
-                let aggregate = self
-                    .inner
-                    .model
-                    .aggregate_of(name, &Key::of_spec(name, *ty))
-                    .ok();
+                let aggregate = self.inner.model.aggregate_of(&Key::of_spec(name, *ty)).ok();
                 (self.inner.streams.iter().enumerate())
                     .filter(|(_, instance)| Some(instance.aggregate) == aggregate)
                     .map(|(at, _)| at)

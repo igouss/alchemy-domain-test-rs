@@ -107,12 +107,11 @@ impl<'a> StoryRun<'a, '_> {
             } => self.emitted(view, key, &**check, fail),
             Step::Query {
                 query,
-                key,
                 input,
                 expect,
                 page,
                 ..
-            } => self.query(query, key, input, page, expect, fail),
+            } => self.query(query, input, page, expect, fail),
             Step::Streamed {
                 stream, key, check, ..
             } => self.streamed(stream.clone(), key, &**check, fail),

@@ -63,7 +63,7 @@ impl Host {
         options: SendOptions,
     ) -> Result<Receipt<C::Reply>, SendError<C::Rejection>> {
         let decided = self
-            .send_keyed(&Key::of::<C>(), C::NAME, Val::new(command), options)
+            .send_keyed(&Key::of::<C>(C::NAME), Val::new(command), options)
             .map_err(|error| error.map_rejected(|never| match never {}))?;
         match receipt::<C>(decided) {
             Ok(Ok(receipt)) => Ok(receipt),
@@ -72,12 +72,11 @@ impl Host {
         }
     }
 
-    /// Send the command `name`, as the model knows it by `key`: how it was
-    /// decided, or why it was not.
+    /// Send the command the model knows by `key`: how it was decided, or
+    /// why it was not.
     pub(crate) fn send_keyed(
         &self,
         key: &Key,
-        name: &str,
         command: Val,
         options: SendOptions,
     ) -> Result<Decided, SendError<Infallible>> {
@@ -89,7 +88,7 @@ impl Host {
         // command, is refused rather than answered the first receipt.
         let meta = SendMeta::new(&command_id, None, self.parent_of(&caller)).named(&command);
         let services = self.services_of(&caller);
-        match send(&self.rt, key, name, command, meta, &services) {
+        match send(&self.rt, key, command, meta, &services) {
             Ok(sent) => sent.map_err(SendError::CommandIdReused),
             Err(Undecided::Faulted(fault)) => Err(SendError::Faulted(fault)),
             Err(Undecided::NotInModel(why)) => Err(SendError::NotInModel(why)),

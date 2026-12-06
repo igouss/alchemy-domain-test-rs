@@ -14,8 +14,8 @@ use std::rc::Rc;
 use super::{RewriteFailure, failed};
 
 impl Inner {
-    /// Compact one instance with the compaction named `name` (found by
-    /// `key`) of the aggregate `aggregate`: commit the roll-up, archive what it
+    /// Compact one instance with the compaction `key` of the aggregate
+    /// `aggregate`: commit the roll-up, archive what it
     /// replaces and remove it. Nothing to compact (no events, or none since
     /// the last compaction) compacts nothing.
     ///
@@ -23,7 +23,6 @@ impl Inner {
     pub(crate) fn compact(
         &mut self,
         aggregate: &str,
-        name: &str,
         key: &Key,
         id: &str,
         parent: Option<&SpanContext>,
@@ -32,7 +31,7 @@ impl Inner {
         let span = telemetry.start(|| SpanStart {
             name: SpanName::Compact {
                 aggregate: Name::new(aggregate),
-                compaction: Name::new(name),
+                compaction: key.name.clone(),
             },
             kind: SpanKind::Client,
             parent: parent.cloned(),
@@ -43,7 +42,7 @@ impl Inner {
             ],
             at: Timestamp::from_millis(self.now),
         });
-        let compacted = self.compact_on(aggregate, name, key, id, span.as_ref());
+        let compacted = self.compact_on(aggregate, key, id, span.as_ref());
         let now = Timestamp::from_millis(self.now);
         telemetry.end(span.as_ref(), now, || failed(compacted.as_ref().err()));
         compacted
@@ -74,14 +73,13 @@ impl Inner {
         let Some((spec, _)) = due else {
             return;
         };
-        let name = &spec.listing.name;
-        let key = Key::of_spec(name, spec.listing.ty);
-        match self.compact_on(of, name, &key, id, span) {
+        let key = Key::of_spec(&spec.listing.name, spec.listing.ty);
+        match self.compact_on(of, &key, id, span) {
             // A roll-up that would lose state: upstream logs a warning, and the
             // instance keeps its events. A fault: the run halts with it already.
             Ok(_) | Err(RewriteFailure::Refused(_) | RewriteFailure::Faulted(_)) => {}
             Err(failure) => self.failures.push(Failure::Died {
-                task: format!("compaction {name} of {of}/{id}"),
+                task: format!("compaction {key} of {of}/{id}"),
                 defect: Defect::new(failure.to_string()),
             }),
         }
@@ -91,14 +89,13 @@ impl Inner {
     fn compact_on(
         &mut self,
         aggregate: &str,
-        name: &str,
         key: &Key,
         id: &str,
         span: Option<&ActiveSpan>,
     ) -> Result<CompactReceipt, RewriteFailure<CompactionLossy>> {
         let model = self.model.clone();
         let listings = model.compactions.iter().map(|spec| &spec.listing);
-        let (listed, a) = self.listed(Block::Compaction, listings, name, aggregate, key)?;
+        let (listed, a) = self.listed(Block::Compaction, listings, aggregate, key)?;
         let spec = &model.compactions[listed].listing;
         let aggregate_spec = &model.aggregates[a];
         let handler = self.handlers.compactions[listed].clone();
@@ -121,7 +118,7 @@ impl Inner {
             });
         }
         let state = instance.state.clone();
-        let command_id = format!("compact:{name}:{before}");
+        let command_id = format!("compact:{key}:{before}");
         let now = Timestamp::from_millis(self.now);
         let events = match handler.rollup(&state, id, before) {
             Ok(events) => events,
@@ -148,7 +145,7 @@ impl Inner {
                 return Err(RewriteFailure::Refused(CompactionLossy {
                     aggregate: aggregate.to_string(),
                     id: id.to_string(),
-                    compaction: name.to_string(),
+                    compaction: key.name.to_string(),
                 }));
             }
             Err(fault) => return Err(self.faulted(fault)),

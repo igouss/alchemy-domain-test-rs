@@ -42,7 +42,6 @@ pub use crate::effects::{Due, ScheduleReceipt, UnscheduleError, UnscheduleErrorK
 pub use crate::runtime::block_on;
 pub use clock::{Committed, SagaDeath};
 pub use commands::SendOptions;
-pub use dyn_host::{DynHost, DynHostBuilder};
 pub use error::{
     BuildError, ClockMovedBack, CompactError, Failure, NotRewritten, QueryError, RewriteError,
     SagaError, ScheduleError, SendError, SettleError,

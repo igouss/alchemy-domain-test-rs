@@ -1,32 +1,32 @@
 //! The steps about sagas: `start`, `signal` and `saga`.
 
-use crate::dynamic::{Name, Val};
+use crate::dynamic::{Key, Name, Val};
 use crate::runtime::{RunKey, RunStatus, SignalKey};
-use crate::story::{Named, SagaCheck, StartSaga, StepFailed};
+use crate::story::{SagaCheck, StartSaga, StepFailed};
 
 use super::{Fail, StoryRun};
 
 impl StoryRun<'_, '_> {
     pub(super) async fn start(
         &mut self,
-        saga: &Named,
+        saga: &Key,
         start: &StartSaga,
         fail: impl Fail,
     ) -> Result<(), StepFailed> {
-        self.known(|model| model.saga_of(&saga.name, &saga.key), fail)?;
+        self.known(|model| model.saga_of(saga), fail)?;
         start(self.rt, &self.provided);
         self.settle().await
     }
 
     pub(super) async fn signal(
         &mut self,
-        saga: &Named,
+        saga: &Key,
         key: &str,
         signal: &Name,
         value: &Val,
         fail: impl Fail,
     ) -> Result<(), StepFailed> {
-        self.known(|model| model.saga_of(&saga.name, &saga.key), fail)?;
+        self.known(|model| model.saga_of(saga), fail)?;
         let signal = SignalKey {
             run: RunKey::new(saga.name.clone(), key),
             signal: signal.clone(),
@@ -37,12 +37,12 @@ impl StoryRun<'_, '_> {
 
     pub(super) fn saga(
         &mut self,
-        saga: &Named,
+        saga: &Key,
         key: &str,
         check: &SagaCheck,
         fail: impl Fail,
     ) -> Result<(), StepFailed> {
-        self.known(|model| model.saga_of(&saga.name, &saga.key), fail)?;
+        self.known(|model| model.saga_of(saga), fail)?;
         let run = RunKey::new(saga.name.clone(), key);
         let inner = self.rt.borrow();
         let actual = inner.sagas.get(&run);

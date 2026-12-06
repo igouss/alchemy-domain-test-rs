@@ -1,8 +1,7 @@
 //! A dynamic spec's query steps: a query named by its name, asked for a
 //! page when it is paged, and what its answer is held against.
 
-use crate::driver::QueryRef;
-use crate::dynamic::{Name, Val};
+use crate::dynamic::{Key, Name, Val};
 use crate::message::{Message, short_type_name};
 use crate::query::PageOptions;
 use crate::story::{Check, QueryExpect, answered, checked, rows_of};
@@ -27,7 +26,7 @@ impl DynSpec {
     ) -> Self {
         let (shown, expect) = answered(check.clone());
         self.asking(QueryStep {
-            query: QueryRef::named(query),
+            query: Key::named(query),
             input,
             page: Some(page),
             expecting: Expecting::Answer(check),
@@ -49,7 +48,7 @@ impl DynSpec {
         let checks: Vec<Check> = rows.into_iter().collect();
         let (shown, expect) = rows_of::<Row>(checks.clone());
         self.asking(QueryStep {
-            query: QueryRef::named(query),
+            query: Key::named(query),
             input,
             page: Some(page),
             expecting: Expecting::Rows {
@@ -70,7 +69,7 @@ impl DynSpec {
         check: impl Fn(&Val) -> Result<(), String> + 'static,
     ) -> Self {
         self.asking(QueryStep {
-            query: QueryRef::named(query),
+            query: Key::named(query),
             input,
             page: Some(page),
             expecting: Expecting::Holds,
@@ -83,7 +82,7 @@ impl DynSpec {
     /// `rejected` step next, or the spec fails.
     pub fn query_rejected(self, query: impl Into<Name>, input: Val, page: PageOptions) -> Self {
         self.asking(QueryStep {
-            query: QueryRef::named(query),
+            query: Key::named(query),
             input,
             page: Some(page),
             expecting: Expecting::Rejection,

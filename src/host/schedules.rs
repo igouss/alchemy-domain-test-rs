@@ -39,8 +39,7 @@ impl Host {
         caller: &Caller,
     ) -> Result<ScheduleReceipt, ScheduleError> {
         self.schedule_keyed(
-            &Key::of::<C>(),
-            C::NAME,
+            &Key::of::<C>(C::NAME),
             Val::new(command),
             due.into(),
             caller,
@@ -72,14 +71,12 @@ impl Host {
         id: &str,
         caller: &Caller,
     ) -> Result<(), UnscheduleError> {
-        self.unschedule_at(&instance.stream(), id, caller)
+        self.unschedule_on(&instance.stream(), id, caller)
     }
 
-    /// Schedule the command `name`, as the model knows it by `key`.
     pub(super) fn schedule_keyed(
         &self,
         key: &Key,
-        name: &str,
         command: Val,
         due: Due,
         caller: &Caller,
@@ -88,7 +85,6 @@ impl Host {
         let command_id = self.next_id();
         let scheduling = Scheduling {
             key,
-            name,
             command,
             due,
             correlation_id: command_id.clone(),
@@ -103,8 +99,12 @@ impl Host {
         })
     }
 
-    /// Cancel what is scheduled under `id` on the instance on `stream`.
-    pub(super) fn unschedule_at(
+    /// Cancel a pending scheduled command on an instance, by a caller: see
+    /// [`unschedule_with`](Self::unschedule_with).
+    ///
+    /// # Errors
+    /// Why there was nothing to cancel.
+    pub fn unschedule_on(
         &self,
         stream: &StreamRef,
         id: &str,

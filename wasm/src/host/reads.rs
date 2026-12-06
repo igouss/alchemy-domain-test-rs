@@ -6,7 +6,7 @@ use crate::js;
 use crate::shapes::{self, failed, js, ok};
 use crate::value::JsVal;
 use alchemy_domain_test::dynamic::Val;
-use alchemy_domain_test::host::{DynHost, QueryError};
+use alchemy_domain_test::host::QueryError;
 use js_sys::Array;
 use wasm_bindgen::prelude::*;
 

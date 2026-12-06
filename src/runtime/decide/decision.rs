@@ -33,7 +33,7 @@ fn read_all(
             .iter()
             .find(|(listed, _)| listed == aggregate);
         let found = match listed {
-            Some((name, ty)) => model.aggregate_of(aggregate, &Key::of_spec(name, *ty)),
+            Some((name, ty)) => model.aggregate_of(&Key::of_spec(name, *ty)),
             None => model
                 .aggregate_index(aggregate)
                 .ok_or_else(|| model.absent(BlockKind::Aggregate, aggregate)),

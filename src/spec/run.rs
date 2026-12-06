@@ -1,8 +1,8 @@
 //! A spec's steps as they run against a driver, in one session: each
 //! step's outcome held as a story's is, by the parts a story's run uses.
 
-use crate::driver::{CommandRef, Driver};
-use crate::dynamic::{Advance, ClockAt, Val};
+use crate::driver::Driver;
+use crate::dynamic::{Advance, ClockAt, Key, Val};
 use crate::message::Exit;
 use crate::model::Services;
 use crate::story::{
@@ -89,7 +89,7 @@ impl<D: Driver> SpecRun<'_, D> {
 
     async fn setup(
         &mut self,
-        command: &CommandRef,
+        command: &Key,
         value: &Val,
         fail: &dyn Fn(String) -> StepFailed,
     ) -> Result<(), StepFailed> {
@@ -117,7 +117,7 @@ impl<D: Driver> SpecRun<'_, D> {
     async fn when(
         &mut self,
         at: usize,
-        command: &CommandRef,
+        command: &Key,
         value: &Val,
         fail: &dyn Fn(String) -> StepFailed,
     ) -> Result<(), StepFailed> {

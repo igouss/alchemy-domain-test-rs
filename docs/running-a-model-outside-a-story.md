@@ -60,10 +60,10 @@ host.close()?;                                                              // r
 - **Stubs.** A host has no story to answer a stub: each external operation the model calls needs an adapter,
   and a call to one without dies with a defect.
 - **Rewrites** are as in "Rewrites and compactions", with `rewritten(receipt)` for upstream's `client.rewritten`.
-- **Run-time models.** `DynHost` (`send_val`, `schedule_val`, `unschedule_on`, `state_on`, `version_on`,
-  `events_on`, `view_on`, `entries_on`, `query_on`, `rewrite_on`, `compact_on`, `start_on`, `status_on`,
-  `result_on`, `signal_on`) and `DynHostBuilder` (`adapt_operation`, `provide_named`) are the same host by name and `Val` for a model defined at run time: a name the model lacks is
-  a `Defect`. The wasm binding's `createHost` is this host for a JavaScript model (see
+- **Run-time models.** `Host`'s by-name methods (`send_val`, `schedule_val`, `unschedule_on`, `state_on`,
+  `version_on`, `events_on`, `view_on`, `entries_on`, `query_on`, `rewrite_on`, `compact_on`, `start_on`,
+  `status_on`, `result_on`, `signal_on`, `interrupt_on`) and `HostBuilder`'s (`adapt_operation`, `provide_named`)
+  are the same host by name and `Val` for a model defined at run time: a name the model lacks is `NotInModel`. The wasm binding's `createHost` is this host for a JavaScript model (see
   [`wasm/README.md`](../wasm/README.md)).
 - **What is not ported.** The Durable Objects platform; InMemory's real-clock mode (its timers fire on the
   wall clock; a host's fire when its embedder settles after moving the clock); reads with `atLeast` and

@@ -35,7 +35,7 @@ Two members are not requests: `fx.span`, the context of the span the reaction or
 (`undefined` without a tracer), and `fx.within(span)`, an `Fx` whose requests are made inside a span the
 handler opened in that one (its context, minted by the story's tracer): what they send, schedule, call,
 rewrite or compact is that span's child, and a saga run they start links to it (the library's
-`DynEffects::in_span`). See "Telemetry".
+`Effects::in_span`). See "Telemetry".
 
 A request the model cannot serve (an unknown aggregate, a command no aggregate takes) rejects its promise
 with `code: "INVALID"` (`"CALLBACK"` when the aggregate's `keyOf` throws); the handler may catch it, or

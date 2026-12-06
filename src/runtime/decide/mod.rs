@@ -220,10 +220,9 @@ impl Inner {
 pub(crate) fn targets(
     model: &ModelDef,
     key: &Key,
-    name: &str,
     command: &Val,
 ) -> Result<Vec<StreamRef>, Undecided> {
-    match model.command(key, name)? {
+    match model.command(key)? {
         DecidedBy::Aggregate {
             aggregate,
             command: at,
@@ -254,14 +253,8 @@ enum At {
 
 /// Find what decides a command, sealing every value it carries still plain
 /// as it arrives, before anything reads it (upstream's `settle`).
-fn resolve(
-    rt: &Shared,
-    model: &ModelDef,
-    key: &Key,
-    name: &str,
-    command: &mut Val,
-) -> Result<At, Undecided> {
-    let by = model.command(key, name)?;
+fn resolve(rt: &Shared, model: &ModelDef, key: &Key, command: &mut Val) -> Result<At, Undecided> {
+    let by = model.command(key)?;
     command.seal(&mut Seal::new());
     Ok(match by {
         DecidedBy::Aggregate {
@@ -278,7 +271,7 @@ fn resolve(
         }
         DecidedBy::Decision(decision) => At::Decision {
             decision,
-            command: Name::new(name),
+            command: key.name.clone(),
         },
     })
 }
@@ -291,13 +284,12 @@ fn resolve(
 pub(crate) fn send(
     rt: &Shared,
     key: &Key,
-    name: &str,
     mut command: Val,
     meta: SendMeta,
     services: &Services,
 ) -> Result<Sent, Undecided> {
     let model = rt.borrow().model.clone();
-    let at = resolve(rt, &model, key, name, &mut command)?;
+    let at = resolve(rt, &model, key, &mut command)?;
     let telemetry = rt.borrow().telemetry.clone();
     let span = telemetry.start(|| traced::send_started(&model, &at, &meta, rt.borrow().now));
     let meta = SendMeta {
@@ -321,13 +313,12 @@ pub(crate) fn send(
 pub(crate) fn decide(
     rt: &Shared,
     key: &Key,
-    name: &str,
     mut command: Val,
     meta: &SendMeta,
     services: &Services,
 ) -> Result<Sent, Undecided> {
     let model = rt.borrow().model.clone();
-    let at = resolve(rt, &model, key, name, &mut command)?;
+    let at = resolve(rt, &model, key, &mut command)?;
     decide_at(rt, &model, &at, &command, meta, services)
 }
 

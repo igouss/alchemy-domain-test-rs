@@ -1,8 +1,8 @@
 //! A model run outside a story, through a [`Host`]: upstream's `InMemory`
 //! platform driven by its tests (Schedule.test.ts's live tests, Saga.test.ts,
 //! Rewrite.test.ts's "in memory" ones, its decisions one and its refusal of
-//! handlers that do not follow a rewrite). The dynamic
-//! counterpart, `DynHost`, is tried in `tests/dynamic/hosts.rs`. The fixture the
+//! handlers that do not follow a rewrite). Its by-name
+//! methods are tried in `tests/dynamic/hosts.rs`. The fixture the
 //! topics share is here; a model only one topic uses is in that topic's file.
 
 mod commands;

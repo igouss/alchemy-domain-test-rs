@@ -43,8 +43,8 @@ handlers: the handle lives in the run's `Resources`, its policies, projections, 
 compactions take it from there, and the run hands it to `release` when it ends (`Resources::on_release`). A
 `build` or `release` that throws halts the run with a `CALLBACK` error.
 
-A story's steps become a `DynScenario` (`wasm/src/steps/`, a file per family of steps), run on a `Story` configured through
-`DynStory`: its stubs, its adapters and the `Upstream` dialect. Policies and sagas act through `DynEffects`.
+A story's steps become a `DynScenario` (`wasm/src/steps/`, a file per family of steps), run on a `Story` configured with
+its stubs, its adapters and the `Upstream` dialect. Policies and sagas act through `Effects` by name.
 The binding uses none of the library's typed traits: only the public `dynamic` API, which any host can use.
 
 ### 2. The value wrapper: JSON, compared as JSON, shown as upstream shows it
@@ -62,7 +62,7 @@ A Rust policy is a future that pauses at each effect: `cx.send` yields its turn 
 the driver picks which ready task runs next; the explorer replays every order that can matter. A
 JavaScript handler cannot be polled: it is a promise chain that asks for effects. In `wasm/src/task/`
 (`turn.rs`), a JavaScript policy or saga is a Rust future that starts the handler with an `Fx`, then loops: take every
-request from its queue, perform them together through the library's `DynEffects` (each a future polled once
+request from its queue, perform them together through the library's `Effects` by name (each a future polled once
 per poll of the task, inside it, so the runtime sees what it touches and which task runs, and their
 pauses merge as the library's `all` does), settle the promises of those that ended, repeat; and when the
 handler's promise settles, end (or die).
@@ -72,7 +72,7 @@ returns. Left to the library as it was, the task would return `Pending` with no 
 as "waiting on the outside world" (`TaskState::External`), and it would run the other ready tasks first:
 another task would run in the middle of this one's turn, and how many microtasks or timers the handler
 waits for would decide the order. So the library got `Note::Busy`: a task that is in the middle of its
-turn and waits for its host says so (`DynEffects::hold`), becomes `TaskState::Busy`, and `drive` polls a busy
+turn and waits for its host says so (`Effects::hold`), becomes `TaskState::Busy`, and `drive` polls a busy
 task before anything else and returns `Pending` (the story waits) while it stays busy, without asking the
 scheduler anything. The task wakes the story when its handler asks for the next effect or ends. So a
 JavaScript task's turns end exactly where a Rust task's would, at its effects, and the orders explored do

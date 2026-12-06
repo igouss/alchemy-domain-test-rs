@@ -1,6 +1,6 @@
 //! An event-sourced model as a driver: each session a fresh [`Host`].
 
-use crate::dynamic::Val;
+use crate::dynamic::{Key, Val};
 use crate::host::{Caller, Host, HostBuilder, QueryError, SendError, SendOptions};
 use crate::message::{Defect, Exit};
 use crate::model::{Model, Services};
@@ -10,7 +10,7 @@ use std::future::ready;
 use std::rc::Rc;
 use std::time::Duration;
 
-use super::{CommandRef, Driver, DriverFuture, QueryRef};
+use super::{Driver, DriverFuture};
 
 /// A [`Model`] as a [`Driver`]: any event-sourced model is a system a
 /// [`Spec`](crate::spec::Spec) runs against, as it is.
@@ -89,7 +89,7 @@ impl Driver for HostDriver {
     fn send<'a>(
         &'a self,
         host: &'a mut Host,
-        command: &'a CommandRef,
+        command: &'a Key,
         value: &'a Val,
         services: &'a Services,
     ) -> DriverFuture<'a, Exit<Val, Val>> {
@@ -99,7 +99,7 @@ impl Driver for HostDriver {
                 command_id: None,
                 caller: caller_of(services),
             };
-            let exit = match host.send_keyed(&command.key, &command.name, value.clone(), options) {
+            let exit = match host.send_keyed(command, value.clone(), options) {
                 Ok(Ok(receipt)) => Exit::Success(receipt.reply),
                 Ok(Err(rejection)) => Exit::Failure(rejection),
                 Err(SendError::CommandIdReused(reused)) => Exit::Failure(Val::new(reused)),
@@ -118,12 +118,12 @@ impl Driver for HostDriver {
     fn query<'a>(
         &'a self,
         host: &'a mut Host,
-        query: &'a QueryRef,
+        query: &'a Key,
         input: &'a Val,
         page: &'a PageOptions,
         services: &'a Services,
     ) -> DriverFuture<'a, Exit<Val, Val>> {
-        let asked = host.ask_keyed(&query.key, &query.name, input, page, &caller_of(services));
+        let asked = host.ask_keyed(query, input, page, &caller_of(services));
         Box::pin(ready(match asked {
             Ok(answer) => Exit::Success(answer),
             Err(QueryError::Rejected(rejection)) => Exit::Failure(rejection),

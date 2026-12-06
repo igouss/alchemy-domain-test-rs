@@ -8,11 +8,11 @@
 
 use super::{counter, msg, recording, touched};
 use alchemy_domain_test::dynamic::{
-    AggregateSpec, DecisionSpec, DynEffects, DynScenario, Halt, ModelSpec, Name, Origin,
-    PolicyHandler, PolicySourceSpec, PolicySpec, ReadsVal, Val,
+    AggregateSpec, DecisionSpec, DynScenario, Halt, ModelSpec, Name, Origin, PolicyHandler,
+    PolicySourceSpec, PolicySpec, ReadsVal, Val,
 };
 use alchemy_domain_test::effects::Effects;
-use alchemy_domain_test::host::{DynHost, Host, SendOptions};
+use alchemy_domain_test::host::{Host, SendOptions};
 use alchemy_domain_test::story::Story;
 use std::rc::Rc;
 

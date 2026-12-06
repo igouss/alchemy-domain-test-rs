@@ -19,7 +19,7 @@ use crate::def::{Defined, ModelDef};
 use crate::dialect::Upstream;
 use crate::js::{self, get, has, invalid, not_ported};
 use crate::value::JsVal;
-use alchemy_domain_test::dynamic::{Check, DynScenario, DynStory, StreamRef, Val};
+use alchemy_domain_test::dynamic::{Check, DynScenario, StreamRef, Val};
 use alchemy_domain_test::story::Story;
 use js_sys::{Function, Reflect};
 use wasm_bindgen::JsValue;

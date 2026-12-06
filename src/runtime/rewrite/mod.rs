@@ -68,12 +68,11 @@ pub(crate) enum Untaken {
     Failed(Vec<Failure>),
 }
 
-/// A rewrite run on one instance: the rewrite (its name, and the key the
-/// model finds it by), the instance (its aggregate and id), the input it is
-/// given, and the id the run goes by (a second run under it changes nothing).
+/// A rewrite run on one instance: the rewrite, the instance (its aggregate
+/// and id), the input it is given, and the id the run goes by (a second run
+/// under it changes nothing).
 pub(crate) struct RewriteRun<'a> {
     pub aggregate: &'a str,
-    pub name: &'a str,
     pub key: &'a Key,
     pub id: &'a str,
     pub input: &'a Val,
@@ -114,7 +113,7 @@ impl Inner {
     ) -> Result<RewriteReceipt, RewriteFailure<InvariantBroken>> {
         let &RewriteRun {
             aggregate,
-            name,
+            key,
             id,
             rewrite_id,
             ..
@@ -123,7 +122,7 @@ impl Inner {
         let span = telemetry.start(|| SpanStart {
             name: SpanName::Rewrite {
                 aggregate: Name::new(aggregate),
-                rewrite: Name::new(name),
+                rewrite: key.name.clone(),
             },
             kind: SpanKind::Client,
             parent: parent.cloned(),
@@ -141,14 +140,13 @@ impl Inner {
         rewritten
     }
 
-    /// Where the model lists a rewrite or a compaction (a `block`, one of
-    /// `listings`) of this name and key for the aggregate `aggregate`: its place
-    /// among `listings`, and its aggregate's among the model's aggregates.
+    /// Where the model lists the rewrite or compaction `key` (a `block`,
+    /// one of `listings`) for the aggregate `aggregate`: its place among
+    /// `listings`, and its aggregate's among the model's aggregates.
     pub(super) fn listed<'a, E>(
         &self,
         block: Block,
         listings: impl Iterator<Item = &'a Listing>,
-        name: &str,
         aggregate: &str,
         key: &Key,
     ) -> Result<(usize, usize), RewriteFailure<E>> {
@@ -156,21 +154,16 @@ impl Inner {
             RewriteFailure::Unlisted(Unlisted {
                 model: self.model.name.clone(),
                 block,
-                name: name.to_string(),
+                name: key.name.to_string(),
                 aggregate: aggregate.to_string(),
             })
         };
         let (listed, listing) = (listings.enumerate())
             .find(|(_, listing)| {
-                listing.name == name
-                    && listing.aggregate == aggregate
-                    && key.finds(&listing.name, listing.ty)
+                listing.name == key.name && listing.aggregate == aggregate && listing.ty == key.ty
             })
             .ok_or_else(unlisted)?;
-        let a = (self
-            .model
-            .aggregate_of(&listing.aggregate, &listing.aggregate_key()))
-        .map_err(|_| unlisted())?;
+        let a = (self.model.aggregate_of(&listing.aggregate_key())).map_err(|_| unlisted())?;
         Ok((listed, a))
     }
 
@@ -181,15 +174,13 @@ impl Inner {
     ) -> Result<RewriteReceipt, RewriteFailure<InvariantBroken>> {
         let &RewriteRun {
             aggregate,
-            name,
+            key,
             id,
             input,
             rewrite_id,
-            ..
         } = run;
         let listings = self.model.rewrites.iter().map(|spec| &spec.listing);
-        let (listed, a) =
-            self.listed(Block::Rewrite, listings, run.name, run.aggregate, run.key)?;
+        let (listed, a) = self.listed(Block::Rewrite, listings, aggregate, key)?;
         let model = self.model.clone();
         let spec = &model.rewrites[listed];
         let aggregate_spec = &model.aggregates[a];
@@ -260,7 +251,7 @@ impl Inner {
                         return Err(RewriteFailure::Refused(InvariantBroken {
                             aggregate: aggregate.to_string(),
                             id: id.to_string(),
-                            rewrite: name.to_string(),
+                            rewrite: key.name.to_string(),
                             invariant: invariant.name.to_string(),
                         }));
                     }

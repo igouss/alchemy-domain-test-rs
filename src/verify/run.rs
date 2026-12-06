@@ -57,13 +57,14 @@ impl Verify {
             // rules no short sequence breaks, and for shorter stories.
             if stopped.is_none() && undone.is_empty() {
                 for walk in 0..self.bounds.walks {
-                    let random = Random::new(self.bounds.seed.wrapping_add(walk as u64));
+                    let mut picks = Random::new(self.bounds.seed.wrapping_add(walk as u64));
+                    let mut scheduler = picks.clone();
                     if let Err(found) = self
                         .sequence(
                             &wiring,
                             self.bounds.walk_length,
-                            &mut random.clone(),
-                            &mut { random },
+                            &mut picks,
+                            &mut scheduler,
                             &mut tally,
                         )
                         .await
@@ -266,7 +267,7 @@ impl Verify {
         };
         let undecided = self.actions.iter().filter_map(|action| {
             model
-                .command(&action.sending.key, &action.sending.name)
+                .command(&action.sending.key)
                 .err()
                 .map(|problem| problem.to_string())
         });

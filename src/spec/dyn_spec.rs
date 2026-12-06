@@ -2,8 +2,8 @@
 //! into, what a spec of a system defined at run time is written with, and
 //! what a verification can build from the commands it generated.
 
-use crate::driver::{CommandRef, Driver};
-use crate::dynamic::{Advance, ClockAt, Name, ServiceKey, Val};
+use crate::driver::Driver;
+use crate::dynamic::{Advance, ClockAt, Key, Name, ServiceKey, Val};
 use crate::runtime::block_on;
 use crate::story::{Dialect, RustDialect, StoryFailure};
 use std::fmt::{self, Debug};
@@ -22,8 +22,7 @@ use super::step::SpecStep;
 /// A command is named by its tag ([`Message::tag`](crate::message::Message::tag)),
 /// a query and a service by their names, as a
 /// [`DynScenario`](crate::dynamic::DynScenario) names them: a driver finds
-/// only what it handles by that name ([`CommandRef::named`],
-/// [`QueryRef::named`](crate::driver::QueryRef::named)). `rejected` and
+/// only what it handles by that name ([`Key::named`]). `rejected` and
 /// `replied` are checked against what the last `when` (or query)
 /// answered, whatever it was: a dynamic spec has no types to check them
 /// against before it runs.
@@ -73,7 +72,7 @@ impl DynSpec {
     /// Set the system up: send a command, which must be accepted (its reply
     /// is not asserted). A rejection or a defect fails the spec here.
     pub fn setup(self, command: Val) -> Self {
-        let named = CommandRef::named(command.tag().to_string());
+        let named = Key::named(command.tag().to_string());
         self.step(SpecStep::Setup {
             command: named,
             value: command,
@@ -83,7 +82,7 @@ impl DynSpec {
     /// Send a command, whose outcome the next steps assert: a rejection
     /// must be asserted by the next step, or the spec fails.
     pub fn when(self, command: Val) -> Self {
-        let named = CommandRef::named(command.tag().to_string());
+        let named = Key::named(command.tag().to_string());
         self.step(SpecStep::When {
             command: named,
             value: command,

@@ -90,6 +90,6 @@ Then: on Account/a-1
 ```
 
 A report writes values with `{:?}` and names steps by this crate's names. A model defined at run time can
-change that with `DynStory::dialect` (see "Models defined at run time"); the wasm binding uses it to write as
+change that with `Story::dialect` (see "Models defined at run time"); the wasm binding uses it to write as
 upstream does.
 

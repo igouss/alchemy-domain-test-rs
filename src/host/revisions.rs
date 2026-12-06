@@ -9,22 +9,20 @@ use crate::runtime::{RewriteFailure, RewriteRun, Untaken};
 
 use super::{Caller, CompactError, Failure, Host, NotRewritten, RewriteError};
 
-/// A rewrite to run on one instance: the rewrite (its name, and the key the
-/// model finds it by), the instance (its aggregate and id), and its input.
+/// A rewrite to run on one instance: the rewrite, the instance (its
+/// aggregate and id), and its input.
 pub(super) struct Rewriting<'a> {
     pub aggregate: &'a str,
-    pub name: &'a str,
     pub key: &'a Key,
     pub id: &'a str,
     pub input: &'a Val,
 }
 
-/// A compaction to run on one instance: the compaction (its name, and the
-/// key the model finds it by) and the instance (its aggregate and id).
+/// A compaction to run on one instance: the compaction and the instance
+/// (its aggregate and id).
 #[derive(Clone, Copy)]
 pub(super) struct Compacting<'a> {
     pub aggregate: &'a str,
-    pub name: &'a str,
     pub key: &'a Key,
     pub id: &'a str,
 }
@@ -65,8 +63,7 @@ impl Host {
     ) -> Result<RewriteReceipt, RewriteError> {
         let rewriting = Rewriting {
             aggregate: <R::Aggregate as Aggregate>::NAME,
-            name: R::NAME,
-            key: &Key::of::<R>(),
+            key: &Key::of::<R>(R::NAME),
             id: instance.id(),
             input: &Val::new(rewrite),
         };
@@ -121,8 +118,7 @@ impl Host {
     ) -> Result<CompactReceipt, CompactError> {
         let compacting = Compacting {
             aggregate: <C::Aggregate as Aggregate>::NAME,
-            name: C::NAME,
-            key: &Key::of::<C>(),
+            key: &Key::of::<C>(C::NAME),
             id: instance.id(),
         };
         self.compact_keyed(&compacting, caller)
@@ -139,7 +135,6 @@ impl Host {
         let rewrite_id = options.rewrite_id.unwrap_or_else(|| self.next_id());
         let run = RewriteRun {
             aggregate: rewriting.aggregate,
-            name: rewriting.name,
             key: rewriting.key,
             id: rewriting.id,
             input: rewriting.input,
@@ -163,16 +158,11 @@ impl Host {
     ) -> Result<CompactReceipt, CompactError> {
         self.halted().map_err(CompactError::Faulted)?;
         let parent = self.parent_of(caller);
-        let Compacting {
-            aggregate,
-            name,
-            key,
-            id,
-        } = *compacting;
+        let Compacting { aggregate, key, id } = *compacting;
         let compacted = self
             .rt
             .borrow_mut()
-            .compact(aggregate, name, key, id, parent.as_ref());
+            .compact(aggregate, key, id, parent.as_ref());
         compacted.map_err(|failure| match failure {
             RewriteFailure::Refused(lossy) => CompactError::Lossy(lossy),
             RewriteFailure::Faulted(fault) => CompactError::Faulted(fault),

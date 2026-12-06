@@ -11,7 +11,7 @@
 //! answers to its queries.
 //!
 //! The trait is erased: commands and queries cross it as
-//! [`Val`]s named by a [`CommandRef`] or a [`QueryRef`],
+//! [`Val`]s named by a [`Key`],
 //! and each operation is a future, so a driver can do real I/O. Most
 //! drivers are written with a [`DriverBuilder`], whose handlers take and
 //! return the command's and the query's own types:
@@ -62,15 +62,13 @@ mod builder;
 mod error;
 mod handlers;
 mod host;
-mod refs;
 
 pub use builder::DriverBuilder;
 pub use error::{DriverError, DriverProblem};
 pub use handlers::HandlerDriver;
 pub use host::HostDriver;
-pub use refs::{CommandRef, QueryRef};
 
-use crate::dynamic::Val;
+use crate::dynamic::{Key, Val};
 use crate::message::{Defect, Exit};
 use crate::model::Services;
 use crate::query::PageOptions;
@@ -111,7 +109,7 @@ pub trait Driver {
     fn send<'a>(
         &'a self,
         session: &'a mut Self::Session,
-        command: &'a CommandRef,
+        command: &'a Key,
         value: &'a Val,
         services: &'a Services,
     ) -> DriverFuture<'a, Exit<Val, Val>>;
@@ -125,7 +123,7 @@ pub trait Driver {
     fn query<'a>(
         &'a self,
         session: &'a mut Self::Session,
-        query: &'a QueryRef,
+        query: &'a Key,
         input: &'a Val,
         page: &'a PageOptions,
         services: &'a Services,

@@ -55,10 +55,10 @@ impl SagaSpec {
     /// wraps every implementation in `observeRun`: it records each run's
     /// span (`Domain.saga`) and its count in `domain.runs` itself, so the
     /// runtime records neither. The handler is told what started the run
-    /// instead ([`DynEffects::run_cause`](super::DynEffects::run_cause)), to
-    /// link its span to and to keep the flow; what the run sends, calls and
-    /// starts continues the span the host names with
-    /// [`DynEffects::in_span`](super::DynEffects::in_span).
+    /// instead ([`Effects::run_cause`](crate::effects::Effects::run_cause)),
+    /// to link its span to and to keep the flow; what the run sends, calls
+    /// and starts continues the span the host names with
+    /// [`Effects::in_span`](crate::effects::Effects::in_span).
     #[must_use]
     pub fn observes_runs(mut self) -> SagaSpec {
         self.observes_runs = true;

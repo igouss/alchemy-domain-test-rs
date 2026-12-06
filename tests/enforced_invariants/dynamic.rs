@@ -4,7 +4,7 @@
 use alchemy_domain_test::dynamic::{
     AggregateSpec, CommandSpec, DynScenario, Fault, Halt, ModelSpec, StreamRef, Val,
 };
-use alchemy_domain_test::host::{DynHost, Host, SendError, SendOptions};
+use alchemy_domain_test::host::{Host, SendError, SendOptions};
 use alchemy_domain_test::prelude::*;
 
 /// A number a `Bump` adds to a tally, and the `Bumped` it records.

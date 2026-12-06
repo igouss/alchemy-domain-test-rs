@@ -9,10 +9,9 @@ use std::time::Duration;
 use super::{Effects, die, interrupt, pause};
 
 impl Effects {
-    /// End the task with a defect unless the model has the saga `name`, as
-    /// it knows it by `key`.
-    pub(crate) async fn known_saga(&self, name: &str, key: &Key) {
-        let unknown = self.rt.borrow().model.saga_of(name, key).err();
+    /// End the task with a defect unless the model has the saga `key`.
+    pub(crate) async fn known_saga(&self, key: &Key) {
+        let unknown = self.rt.borrow().model.saga_of(key).err();
         if let Some(why) = unknown {
             die::<()>(&self.rt, why.to_string()).await;
         }
@@ -121,7 +120,7 @@ impl Effects {
     /// Wait until this much time has passed on the clock. In a saga run that
     /// is interrupted, the run ends there.
     pub async fn sleep(&self, duration: Duration) {
-        let slept = self.slept(duration).await;
+        let slept = self.sleep_for(duration).await;
         self.uninterrupted(slept).await;
     }
 
@@ -129,7 +128,7 @@ impl Effects {
     ///
     /// # Errors
     /// `Interrupted`: the saga run it waits in is interrupted first.
-    pub(crate) async fn slept(&self, duration: Duration) -> Result<(), Interrupted> {
+    pub async fn sleep_for(&self, duration: Duration) -> Result<(), Interrupted> {
         let deadline = self.now().saturating_add(duration).millis();
         while self.rt.borrow().now < deadline {
             self.interruption()?;

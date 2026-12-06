@@ -24,7 +24,7 @@ pub fn todo_driver<T: TodoStore + 'static>() -> HandlerDriver<TodoApp<T>> {
 ```
 
 - **Drivers.** A `Driver` starts a fresh, isolated session per run (`start`), sends a command (`send`), asks a
-  query (`query`, for a page when it is paged) and may set or move the clock; each operation is a future, so a
+  query (`query`, for a page when it is paged), each named by a `dynamic::Key`, and may set or move the clock; each operation is a future, so a
   driver can do real I/O, and ends as an `Exit` (`Die` for a defect: no handler, a broken transport). A
   `DriverBuilder` declares one from typed handlers, sync (`command`, `query`, `paged_query`, `clock`,
   `advance`) or `async` (`command_async`, ..., `new_async` for a session that does I/O to start). Any model is a

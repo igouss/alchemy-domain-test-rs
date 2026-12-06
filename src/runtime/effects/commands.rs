@@ -8,13 +8,13 @@ use crate::runtime::{Decided, Scheduling, schedule, send, unschedule};
 use super::{Effects, die};
 
 impl Effects {
-    /// Send the command `name`, as the model knows it by `key`, to what
-    /// decides it, under an id derived for it: in a saga, a step of its own.
-    /// One nothing decides ends the task with a defect.
-    pub(crate) async fn send_keyed(&self, key: &Key, name: &str, command: Val) -> Decided {
-        self.step(|| name.to_string()).await;
+    /// Send the command the model knows by `key` to what decides it, under
+    /// an id derived for it: in a saga, a step of its own. One nothing
+    /// decides ends the task with a defect.
+    pub(crate) async fn send_keyed(&self, key: &Key, command: Val) -> Decided {
+        self.step(|| key.to_string()).await;
         let meta = self.meta(&self.next_id());
-        match send(&self.rt, key, name, command, meta, &self.services) {
+        match send(&self.rt, key, command, meta, &self.services) {
             Ok(Ok(decided)) => decided,
             Ok(Err(reused)) => die(&self.rt, reused.to_string()).await,
             Err(problem) => die(&self.rt, problem.to_string()).await,
@@ -32,31 +32,28 @@ impl Effects {
     pub(crate) async fn send_keyed_as(
         &self,
         key: &Key,
-        name: &str,
         command: Val,
         command_id: &str,
     ) -> Result<Decided, CommandIdReused> {
-        self.step(|| name.to_string()).await;
+        self.step(|| key.to_string()).await;
         let meta = self.meta(command_id).named(&command);
-        match send(&self.rt, key, name, command, meta, &self.services) {
+        match send(&self.rt, key, command, meta, &self.services) {
             Ok(sent) => sent,
             Err(problem) => die(&self.rt, problem.to_string()).await,
         }
     }
 
-    /// Schedule the command `name`, as the model knows it by `key`: see the
-    /// typed `schedule`. Only an aggregate's command is scheduled.
+    /// Schedule the command the model knows by `key`: see the typed
+    /// `schedule`. Only an aggregate's command is scheduled.
     pub(crate) async fn schedule_keyed(
         &self,
         key: &Key,
-        name: &str,
         command: Val,
         due: Due,
     ) -> ScheduleReceipt {
         let command_id = self.next_id();
         let scheduling = Scheduling {
             key,
-            name,
             command,
             due,
             correlation_id: self.correlation(&command_id).to_string(),
@@ -70,13 +67,12 @@ impl Effects {
         }
     }
 
-    /// Cancel a pending scheduled command on an instance's stream by the id
-    /// it was scheduled under: see the typed `unschedule`.
-    pub(crate) fn unschedule_at(
-        &self,
-        stream: &StreamRef,
-        id: &str,
-    ) -> Result<(), UnscheduleError> {
+    /// Cancel a pending scheduled command on an aggregate instance by the
+    /// id it was scheduled under (see [`Effects::unschedule`]).
+    ///
+    /// # Errors
+    /// Why there was nothing to cancel.
+    pub fn unschedule_on(&self, stream: &StreamRef, id: &str) -> Result<(), UnscheduleError> {
         unschedule(&self.rt, stream, id, self.parent().cloned())
     }
 }

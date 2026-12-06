@@ -90,10 +90,10 @@ DynScenario::new()
 
 - Policies, sagas, queries, projections and compactions are given as factories (`PolicySpec::new(name, |r| ..)`),
   built afresh per run as typed ones are (a saga that traces and counts its own runs says so with
-  `SagaSpec::observes_runs`; see "Telemetry"). A policy or a saga acts through `Effects` with `DynEffects`
+  `SagaSpec::observes_runs`; see "Telemetry"). A policy or a saga acts through `Effects`' by-name methods
   (`send_val`, `send_val_as`, `call_op`, `wait_signal`, `hold`, `defect`): the typed methods' erased forms, with `in_span` and
   `run_cause` for a host that traces its handlers itself (see "Telemetry").
-- `DynStory` adds what only a host needs: `stub_operation` and `adapt_operation` by `OperationRef` (an
+- `Story` has what only a host needs: `stub_operation` and `adapt_operation` by `OperationRef` (an
   `OperationAdapter`: `OperationAdapter::new(adapter)`, or `OperationAdapter::observing(adapter)` for one that
   traces its own calls, see "Telemetry"), and
   `dialect`, which changes how a report writes values and names steps (a `Dialect` gives `show`, `brief`, `list`,

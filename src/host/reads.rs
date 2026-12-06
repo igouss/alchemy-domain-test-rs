@@ -93,7 +93,7 @@ impl Host {
         page: &PageOptions,
         caller: &Caller,
     ) -> Result<Q::Output, QueryError<Q::Rejection>> {
-        let asked = self.ask_keyed(&Key::of::<Q>(), Q::NAME, &Val::new(input), page, caller);
+        let asked = self.ask_keyed(&Key::of::<Q>(Q::NAME), &Val::new(input), page, caller);
         let typed_as = |value: &Val, what| {
             typed::<Q::Output>(value, what)
                 .cloned()
@@ -115,18 +115,16 @@ impl Host {
         }
     }
 
-    /// Ask the query `name`, as the model knows it by `key`, its input.
     pub(crate) fn ask_keyed(
         &self,
         key: &Key,
-        name: &str,
         input: &Val,
         page: &PageOptions,
         caller: &Caller,
     ) -> Result<Val, QueryError<Val>> {
         self.halted().map_err(QueryError::Faulted)?;
         let model = self.rt.borrow().model.clone();
-        let query = model.query_of(name, key).map_err(QueryError::NotInModel)?;
+        let query = model.query_of(key).map_err(QueryError::NotInModel)?;
         let asking = Asking {
             query,
             input,

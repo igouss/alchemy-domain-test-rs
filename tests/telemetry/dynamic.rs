@@ -1,10 +1,10 @@
-//! A model defined at run time records the same spans: its `DynStory` is a
+//! A model defined at run time records the same spans: its story is a
 //! `Story`, given a recorder the same way.
 
 use super::*;
 use alchemy_domain_test::dynamic::{
-    AggregateSpec, CommandSpec, DynEffects, DynScenario, Fault, ModelSpec, Name, Origin,
-    PolicyHandler, PolicySourceSpec, PolicySpec, StreamRef, Val,
+    AggregateSpec, CommandSpec, DynScenario, Fault, ModelSpec, Name, Origin, PolicyHandler,
+    PolicySourceSpec, PolicySpec, StreamRef, Val,
 };
 use alchemy_domain_test::telemetry::{SpanId, TraceId};
 use std::rc::Rc;

@@ -1,5 +1,5 @@
 //! A model run outside a story, driven from JavaScript: `createHost` and the
-//! `Host` class over the library's `Host` (through `DynHost`), built from
+//! `Host` class over the library's `Host` (its by-name methods), built from
 //! the same model `runStory` runs, with the same adapters and telemetry. Its
 //! operations are the library host's, by name, with JavaScript values; one
 //! file per family of them, as the library's `src/host` has.
@@ -17,7 +17,7 @@ use crate::js::{self, get, has, invalid};
 use crate::shapes;
 use crate::telemetry::{self, Failed, Telemetry};
 use alchemy_domain_test::dynamic::StreamRef;
-use alchemy_domain_test::host::{BuildError, Caller, DynHostBuilder, Host};
+use alchemy_domain_test::host::{BuildError, Caller, Host};
 use js_sys::Promise;
 use std::cell::RefCell;
 use std::rc::Rc;

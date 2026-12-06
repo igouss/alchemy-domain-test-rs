@@ -6,7 +6,6 @@ use super::perform;
 use crate::def::ModelDef;
 use crate::js;
 use crate::value::Thrown;
-use alchemy_domain_test::dynamic::DynEffects;
 use alchemy_domain_test::effects::Effects;
 use js_sys::Function;
 use std::cell::RefCell;

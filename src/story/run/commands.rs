@@ -18,10 +18,7 @@ impl StoryRun<'_, '_> {
         fail: impl Fail,
     ) -> Result<(), StepFailed> {
         self.touch(stream.stream.clone());
-        let aggregate = self.known(
-            |model| model.aggregate_of(stream.aggregate(), &stream.key),
-            fail,
-        )?;
+        let aggregate = self.known(|model| model.aggregate_of(&stream.key), fail)?;
         let length = commit(&mut self.rt.borrow_mut(), aggregate).map_err(fail)?;
         self.cursors.insert(stream.stream.clone(), length);
         self.settle().await
@@ -33,14 +30,14 @@ impl StoryRun<'_, '_> {
         command_id: Option<&str>,
         fail: impl Fail,
     ) -> Result<(), StepFailed> {
-        let targets = targets(self.model(), &command.key, &command.name, &command.command)
+        let targets = targets(self.model(), &command.key, &command.command)
             .map_err(|why| fail(why.to_string()))?;
         for stream in &targets {
             self.touch(stream.clone());
         }
         let mut services = self.provided.clone();
         let sent = Sent {
-            command: &command.name,
+            command: &command.key.name,
             targets: &targets,
             payload: &command.command,
         };
@@ -76,10 +73,7 @@ impl StoryRun<'_, '_> {
         let dialect = self.dialect();
         let name = stream.stream.clone();
         self.touch(name.clone());
-        self.known(
-            |model| model.aggregate_of(stream.aggregate(), &stream.key),
-            fail,
-        )?;
+        self.known(|model| model.aggregate_of(&stream.key), fail)?;
         let rt = self.rt;
         let inner = rt.borrow();
         let data = inner.stream(&name);

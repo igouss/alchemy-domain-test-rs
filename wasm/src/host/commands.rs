@@ -5,7 +5,7 @@ use crate::js::{self, get};
 use crate::shapes;
 use crate::value::JsVal;
 use alchemy_domain_test::dynamic::Val;
-use alchemy_domain_test::host::{DynHost, ScheduleError, SendError, SendOptions};
+use alchemy_domain_test::host::{ScheduleError, SendError, SendOptions};
 use wasm_bindgen::prelude::*;
 
 #[wasm_bindgen(js_class = Host)]

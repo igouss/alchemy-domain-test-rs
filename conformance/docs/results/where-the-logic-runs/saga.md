@@ -5,7 +5,7 @@ Up: [conformance/docs/results/where-the-logic-runs.md](../where-the-logic-runs.m
 | logic | runs in | where |
 | --- | --- | --- |
 | the workflow and its activities | shim (JS, upstream code) (upstream's workflow on the shim's `WorkflowEngine`) | shim/story/blocks/sagas.ts `sagaDefs`, session.ts `runEffect`; host/sagas.ts `workflowEngine` |
-| each effect it asks for (send, call, sleep, wait, start) | binding (Rust) through `DynEffects` | wasm/src/task/ |
+| each effect it asks for (send, call, sleep, wait, start) | binding (Rust) through `Effects` by name | wasm/src/task/ |
 | starting once per key, `status`, `result`, the `Saga` step | library (Rust) | src/runtime/effects/sagas.rs; src/story/run/sagas.rs |
 | sleeps (`DurableClock`) and waits with a timeout, on the story's clock | library (Rust) | src/runtime/effects/sagas.rs |
 | `run.interrupt`: marking the run, waking it where it waits, each wait answering `Interrupted`, `Interrupted` status (a death, then a rejection, outranks it), a waiter of its result interrupted with it | library (Rust) | src/runtime/inner.rs `interrupt`, `end_run`; src/runtime/effects/sagas.rs, calls.rs; src/runtime/drive.rs |

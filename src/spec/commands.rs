@@ -3,8 +3,7 @@
 //! `advance`), each lowered into its [`DynSpec`](crate::dynamic::DynSpec)'s.
 
 use crate::aggregate::Command;
-use crate::driver::CommandRef;
-use crate::dynamic::{Advance, ClockAt, Name, ServiceKey, Val};
+use crate::dynamic::{Advance, ClockAt, Key, Name, ServiceKey, Val};
 use crate::message::short_type_name;
 use crate::story::After;
 use crate::time::Timestamp;
@@ -32,7 +31,7 @@ impl<Last> Spec<Last> {
     pub fn setup<C: Command>(self, command: C) -> Spec {
         self.then_do(|steps| {
             steps.step(SpecStep::Setup {
-                command: CommandRef::of::<C>(),
+                command: Key::command::<C>(),
                 value: Val::new(command),
             })
         })
@@ -44,7 +43,7 @@ impl<Last> Spec<Last> {
     pub fn when<C: Command>(self, command: C) -> Spec<After<C>> {
         self.then_do(|steps| {
             steps.step(SpecStep::When {
-                command: CommandRef::of::<C>(),
+                command: Key::command::<C>(),
                 value: Val::new(command),
             })
         })

@@ -1,15 +1,14 @@
 //! One sequence of commands, run on fresh sessions of the system and its
 //! reference: what it breaks, each with the spec that does it again.
 
-use crate::driver::{CommandRef, Driver};
-use crate::dynamic::{ClockAt, Val};
+use crate::driver::Driver;
+use crate::dynamic::{ClockAt, Key, Val};
 use crate::message::Exit;
 use crate::spec::probe::{InSession, held};
 use crate::spec::step::SpecStep;
 use crate::time::Timestamp;
 use std::ops::ControlFlow;
 
-use super::super::Action;
 use super::super::prover::panic_message;
 use super::super::run::unwinding;
 use super::counterexample::{Did, Side, asked, said, same, sent, spec_of, unasserted};
@@ -186,21 +185,21 @@ impl<D: Driver, R: Driver> Search<'_, D, R> {
         done: &mut Done,
     ) -> ControlFlow<()> {
         let action = &self.settings.actions[pick];
-        let command = command_of(action);
+        let command = &action.sending.key;
         let value = &action.sending.command;
         let what = || format!("{value:?}");
-        let when = || when_step(&command, value);
+        let when = || when_step(command, value);
         done.doing = Some(Doing::Sending(Side::System, pick));
         let services = &self.services;
         let system = (self.system)
-            .send(&mut sessions.system, &command, value, services)
+            .send(&mut sessions.system, command, value, services)
             .await;
         looked[self.never_dies()] += 1;
         let reference = match (sessions.live, self.reference, sessions.reference.as_mut()) {
             (true, Some(reference), Some(session)) => {
                 done.doing = Some(Doing::Sending(Side::Reference, pick));
                 looked[self.reference_never_dies()] += 1;
-                Some(reference.send(session, &command, value, services).await)
+                Some(reference.send(session, command, value, services).await)
             }
             _ => None,
         };
@@ -228,7 +227,7 @@ impl<D: Driver, R: Driver> Search<'_, D, R> {
                     system: said(&system, "replied"),
                     reference: said(answer, "replied"),
                 };
-                let ending = sent(&command, value, answer);
+                let ending = sent(command, value, answer);
                 let property = self.conforms();
                 self.found(done, property, Side::Reference, detail, ending)
                     .answered = Some(answered);
@@ -236,7 +235,7 @@ impl<D: Driver, R: Driver> Search<'_, D, R> {
             }
         }
         done.trace.push(Did::Sent {
-            command,
+            command: command.clone(),
             value: value.clone(),
             system,
             reference,
@@ -369,7 +368,7 @@ impl<D: Driver, R: Driver> Search<'_, D, R> {
             Some(Doing::Sending(side, pick)) => {
                 let action = &self.settings.actions[pick];
                 let value = &action.sending.command;
-                let step = when_step(&command_of(action), value);
+                let step = when_step(&action.sending.key, value);
                 (side, format!("{value:?}"), step)
             }
             Some(Doing::Checking(index)) => {
@@ -424,16 +423,8 @@ fn clock_step(at: Timestamp) -> Vec<SpecStep> {
     }]
 }
 
-/// The command an action sends.
-fn command_of(action: &Action) -> CommandRef {
-    CommandRef {
-        key: action.sending.key.clone(),
-        name: action.sending.name.clone(),
-    }
-}
-
 /// The step that sends `value` as `command`.
-fn when_step(command: &CommandRef, value: &Val) -> Vec<SpecStep> {
+fn when_step(command: &Key, value: &Val) -> Vec<SpecStep> {
     vec![SpecStep::When {
         command: command.clone(),
         value: value.clone(),

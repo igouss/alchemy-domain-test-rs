@@ -17,9 +17,7 @@ use std::fmt;
 
 /// A command to schedule, and who schedules it.
 pub(crate) struct Scheduling<'a> {
-    /// The command's name, and what the model knows it by.
     pub key: &'a Key,
-    pub name: &'a str,
     pub command: Val,
     pub due: Due,
     /// The id the command is sent with when it fires, derived as a send's
@@ -65,7 +63,6 @@ pub(crate) fn schedule(
 ) -> Result<ScheduleReceipt, Unschedulable> {
     let Scheduling {
         key,
-        name,
         mut command,
         due,
         command_id,
@@ -74,14 +71,14 @@ pub(crate) fn schedule(
         services,
     } = scheduling;
     let model = rt.borrow().model.clone();
-    let (aggregate, decides) = match model.command(key, name) {
+    let (aggregate, decides) = match model.command(key) {
         Ok(DecidedBy::Aggregate { aggregate, command }) => (aggregate, command),
         Ok(DecidedBy::Decision(at)) => {
             return Err(Unschedulable::Decision(model.decisions[at].name.clone()));
         }
         Err(problem) => return Err(Unschedulable::Undecided(problem.into())),
     };
-    let stream = targets(&model, key, name, &command)
+    let stream = targets(&model, key, &command)
         .map_err(Unschedulable::Undecided)?
         .swap_remove(0);
     // Stored sealed, as upstream stores a scheduled command.
@@ -130,7 +127,7 @@ pub(crate) fn schedule(
         parent: (span.as_ref()).map_or(Parent::None, |span| Parent::Link(span.context().clone())),
         fingerprint: None,
     };
-    let shown = format!("{name} ({})", armed.stream);
+    let shown = format!("{key} ({})", armed.stream);
     inner.scheduled.retain(|s| s.armed != armed);
     inner.armed.insert(
         armed.clone(),
@@ -145,7 +142,6 @@ pub(crate) fn schedule(
         slot: armed.clone(),
         command_id: command_id.clone(),
         key: key.clone(),
-        name: name.to_string(),
         command,
         meta,
         services: services.clone(),
@@ -169,7 +165,6 @@ struct Firing {
     slot: ScheduleKey,
     command_id: String,
     key: Key,
-    name: String,
     command: Val,
     meta: SendMeta,
     services: Services,
@@ -186,7 +181,6 @@ impl Firing {
                     slot,
                     command_id,
                     key,
-                    name,
                     command,
                     meta,
                     services,
@@ -203,7 +197,7 @@ impl Firing {
                 // Accepted, its instance keeps its receipt: what `unschedule`
                 // reads as executed. A scheduled command that is refused has
                 // nothing left to do.
-                match decide(&rt, &key, &name, command, &meta, &services) {
+                match decide(&rt, &key, command, &meta, &services) {
                     Ok(Ok(_)) => {}
                     Ok(Err(reused)) => die(&rt, reused.to_string()).await,
                     Err(problem) => die(&rt, problem.to_string()).await,

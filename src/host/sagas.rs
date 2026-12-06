@@ -41,7 +41,7 @@ impl Host {
         input: S::Input,
         caller: &Caller,
     ) -> Result<SagaExecution, NotInModel> {
-        self.start_keyed(S::NAME, &Key::of::<S>(), key, Val::new(input), caller)
+        self.start_keyed(&Key::of::<S>(S::NAME), key, Val::new(input), caller)
     }
 
     /// Where the run of `S` under a key is.
@@ -52,7 +52,7 @@ impl Host {
         &self,
         key: &str,
     ) -> Result<SagaStatus<S::Output, S::Rejection>, NotInModel> {
-        let run = self.run_of(S::NAME, &Key::of::<S>(), key)?;
+        let run = self.run_of(&Key::of::<S>(S::NAME), key)?;
         Ok(saga_status::<S>(self.rt.borrow().sagas.get(&run)))
     }
 
@@ -64,7 +64,7 @@ impl Host {
     /// Its rejection, its death, its interruption, or the model runs no
     /// saga `S`.
     pub async fn result<S: Saga>(&self, key: &str) -> Result<S::Output, SagaError<S::Rejection>> {
-        let ended = self.ended(S::NAME, &Key::of::<S>(), key).await?;
+        let ended = self.ended(&Key::of::<S>(S::NAME), key).await?;
         match saga_ended::<S>(&ended) {
             Ok(Ok(output)) => Ok(output),
             Ok(Err(rejection)) => Err(SagaError::Rejected(rejection)),
@@ -79,8 +79,7 @@ impl Host {
     /// The model runs no saga `S`.
     pub fn signal<S: Saga, G: Signal>(&self, key: &str, value: G::Value) -> Result<(), NotInModel> {
         self.signal_keyed(
-            S::NAME,
-            &Key::of::<S>(),
+            &Key::of::<S>(S::NAME),
             key,
             &Name::of_static(G::NAME),
             Val::new(value),
@@ -95,38 +94,29 @@ impl Host {
     /// # Errors
     /// The model runs no saga `S`.
     pub fn interrupt<S: Saga>(&self, key: &str) -> Result<(), NotInModel> {
-        self.interrupt_keyed(S::NAME, &Key::of::<S>(), key)
+        self.interrupt_keyed(&Key::of::<S>(S::NAME), key)
     }
 
-    /// Interrupt a run of the saga `saga`, as the model knows it by `by`.
-    pub(super) fn interrupt_keyed(
-        &self,
-        saga: &str,
-        by: &Key,
-        key: &str,
-    ) -> Result<(), NotInModel> {
-        let run = self.run_of(saga, by, key)?;
+    pub(super) fn interrupt_keyed(&self, saga: &Key, key: &str) -> Result<(), NotInModel> {
+        let run = self.run_of(saga, key)?;
         self.rt.borrow_mut().interrupt(&run);
         Ok(())
     }
 
-    /// The run of the saga `saga`, as the model knows it by `by`, under `key`.
-    pub(super) fn run_of(&self, saga: &str, by: &Key, key: &str) -> Result<RunKey, NotInModel> {
+    pub(super) fn run_of(&self, saga: &Key, key: &str) -> Result<RunKey, NotInModel> {
         let model = self.rt.borrow().model.clone();
-        let at = model.saga_of(saga, by)?;
+        let at = model.saga_of(saga)?;
         Ok(RunKey::new(model.sagas[at].name.clone(), key))
     }
 
-    /// Start a run of the saga `saga`, as the model knows it by `by`.
     pub(super) fn start_keyed(
         &self,
-        saga: &str,
-        by: &Key,
+        saga: &Key,
         key: &str,
         input: Val,
         caller: &Caller,
     ) -> Result<SagaExecution, NotInModel> {
-        let run = self.run_of(saga, by, key)?;
+        let run = self.run_of(saga, key)?;
         let starting = Starting {
             saga: &run.saga,
             key: run.key.clone(),
@@ -146,13 +136,12 @@ impl Host {
     /// Complete the signal `signal` of a run of the saga `saga`.
     pub(super) fn signal_keyed(
         &self,
-        saga: &str,
-        by: &Key,
+        saga: &Key,
         key: &str,
         signal: &Name,
         value: Val,
     ) -> Result<(), NotInModel> {
-        let run = self.run_of(saga, by, key)?;
+        let run = self.run_of(saga, key)?;
         let signal = SignalKey {
             run,
             signal: signal.clone(),
@@ -164,11 +153,10 @@ impl Host {
     /// Wait for a run of the saga `saga` to end: how it ended.
     pub(super) async fn ended<R>(
         &self,
-        saga: &str,
-        by: &Key,
+        saga: &Key,
         key: &str,
     ) -> Result<Result<Val, Val>, SagaError<R>> {
-        let run = self.run_of(saga, by, key).map_err(SagaError::NotInModel)?;
+        let run = self.run_of(saga, key).map_err(SagaError::NotInModel)?;
         poll_fn(|cx| match self.rt.borrow().sagas.get(&run) {
             Some(RunStatus::Ended(ended)) => Poll::Ready(Ok(ended.clone())),
             Some(RunStatus::Died(defect)) => Poll::Ready(Err(SagaError::Died(defect.clone()))),

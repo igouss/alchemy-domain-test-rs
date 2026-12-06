@@ -1,8 +1,7 @@
 //! What a sequence did, kept as it was done, and the spec that does it
 //! again: a counterexample to paste and run.
 
-use crate::driver::CommandRef;
-use crate::dynamic::{ClockAt, Val};
+use crate::dynamic::{ClockAt, Key, Val};
 use crate::message::Exit;
 use crate::spec::dyn_spec::DynSpec;
 use crate::spec::step::{Expecting, QueryStep, SpecStep};
@@ -19,7 +18,7 @@ pub(super) enum Did {
     /// A command sent, and what the system answered, and the reference
     /// while it was compared with.
     Sent {
-        command: CommandRef,
+        command: Key,
         value: Val,
         system: Exit<Val, Val>,
         reference: Option<Exit<Val, Val>>,
@@ -67,7 +66,7 @@ pub(super) fn spec_of(
 
 /// A command sent, and what it answered: `.when(c).replied(r)`,
 /// `.when(c).rejected(r)`, or `.when(c)` for one that dies.
-pub(super) fn sent(command: &CommandRef, value: &Val, answer: &Exit<Val, Val>) -> Vec<SpecStep> {
+pub(super) fn sent(command: &Key, value: &Val, answer: &Exit<Val, Val>) -> Vec<SpecStep> {
     let when = SpecStep::When {
         command: command.clone(),
         value: value.clone(),

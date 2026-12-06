@@ -2,7 +2,7 @@
 //! system answers, by its handler, and how a session is made.
 
 use crate::aggregate::Command;
-use crate::dynamic::Val;
+use crate::dynamic::{Key, Val};
 use crate::message::{Defect, Exit, Message};
 use crate::model::Services;
 use crate::query::{PageOptions, PageRequest, PagedQuery, Query, Take};
@@ -14,7 +14,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use super::handlers::{Advance, AnswerQuery, HandleCommand, HandlerDriver, SetClock, Start};
-use super::{CommandRef, DriverError, DriverFuture, DriverProblem, QueryRef};
+use super::{DriverError, DriverFuture, DriverProblem};
 
 /// A driver being declared, whose sessions are `S`s: a handler per command
 /// and per query, and how the clock is set, if it is. `build` checks the
@@ -68,7 +68,7 @@ impl<S: 'static> DriverBuilder<S> {
         handle: impl Fn(&mut S, C, &Services) -> Exit<C::Reply, C::Rejection> + 'static,
     ) -> DriverBuilder<S> {
         self.handling(
-            CommandRef::of::<C>(),
+            Key::command::<C>(),
             command_handler(move |session, value, services| {
                 Box::pin(ready(match command_of::<C>(value) {
                     Ok(command) => handle(session, command, services).erased(),
@@ -85,7 +85,7 @@ impl<S: 'static> DriverBuilder<S> {
     ) -> DriverBuilder<S> {
         let handle = Rc::new(handle);
         self.handling(
-            CommandRef::of::<C>(),
+            Key::command::<C>(),
             command_handler(move |session, value, services| {
                 let handle = handle.clone();
                 let command = command_of::<C>(value);
@@ -105,7 +105,7 @@ impl<S: 'static> DriverBuilder<S> {
         answer: impl Fn(&mut S, Q::Input, &Services) -> Exit<Q::Output, Q::Rejection> + 'static,
     ) -> DriverBuilder<S> {
         self.answering(
-            QueryRef::of::<Q>(),
+            Key::query::<Q>(),
             query_handler(move |session, input, _, services| {
                 Box::pin(ready(match input_of::<Q>(input) {
                     Ok(input) => answer(session, input, services).erased(),
@@ -122,7 +122,7 @@ impl<S: 'static> DriverBuilder<S> {
     ) -> DriverBuilder<S> {
         let answer = Rc::new(answer);
         self.answering(
-            QueryRef::of::<Q>(),
+            Key::query::<Q>(),
             query_handler(move |session, input, _, services| {
                 let answer = answer.clone();
                 let input = input_of::<Q>(input);
@@ -147,7 +147,7 @@ impl<S: 'static> DriverBuilder<S> {
         + 'static,
     ) -> DriverBuilder<S> {
         self.answering(
-            QueryRef::of::<Q>(),
+            Key::query::<Q>(),
             query_handler(move |session, input, page, services| {
                 let request = clamped(take, page);
                 Box::pin(ready(match input_of::<Q>(input) {
@@ -168,7 +168,7 @@ impl<S: 'static> DriverBuilder<S> {
     ) -> DriverBuilder<S> {
         let answer = Rc::new(answer);
         self.answering(
-            QueryRef::of::<Q>(),
+            Key::query::<Q>(),
             query_handler(move |session, input, page, services| {
                 let answer = answer.clone();
                 let request = clamped(take, page);
@@ -245,25 +245,25 @@ impl<S: 'static> DriverBuilder<S> {
         }
     }
 
-    fn handling(mut self, command: CommandRef, handle: HandleCommand<S>) -> DriverBuilder<S> {
-        match self.driver.commands.entry(command.key) {
-            Entry::Occupied(_) => self.problems.push(DriverProblem::TwoCommandHandlers {
-                command: command.name,
+    fn handling(mut self, command: Key, handle: HandleCommand<S>) -> DriverBuilder<S> {
+        match self.driver.commands.entry(command) {
+            Entry::Occupied(taken) => self.problems.push(DriverProblem::TwoCommandHandlers {
+                command: taken.key().name.clone(),
             }),
             Entry::Vacant(vacant) => {
-                vacant.insert((command.name, handle));
+                vacant.insert(handle);
             }
         }
         self
     }
 
-    fn answering(mut self, query: QueryRef, answer: AnswerQuery<S>) -> DriverBuilder<S> {
-        match self.driver.queries.entry(query.key) {
-            Entry::Occupied(_) => self
-                .problems
-                .push(DriverProblem::TwoQueryHandlers { query: query.name }),
+    fn answering(mut self, query: Key, answer: AnswerQuery<S>) -> DriverBuilder<S> {
+        match self.driver.queries.entry(query) {
+            Entry::Occupied(taken) => self.problems.push(DriverProblem::TwoQueryHandlers {
+                query: taken.key().name.clone(),
+            }),
             Entry::Vacant(vacant) => {
-                vacant.insert((query.name, answer));
+                vacant.insert(answer);
             }
         }
         self

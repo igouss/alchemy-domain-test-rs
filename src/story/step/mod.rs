@@ -11,10 +11,7 @@ use crate::dynamic::{Advance, ClockAt, Key, Name, ServiceKey, StreamRef, StreamS
 use crate::message::Exit;
 use crate::model::Services;
 use crate::query::PageOptions;
-use crate::query::Query;
 use crate::runtime::{RunStatus, Shared};
-use crate::saga::Saga;
-use crate::view::View;
 use std::any::Any;
 use std::fmt::Debug;
 use std::rc::Rc;
@@ -62,55 +59,10 @@ pub(super) fn clip(text: &str, max: usize) -> String {
     }
 }
 
-/// A view or a saga as a step names it: by its name, and by its type, which
-/// must be the model's of that name.
-#[derive(Clone)]
-pub(super) struct Named {
-    pub(super) name: Name,
-    /// What the model knows it by.
-    pub(super) key: Key,
-}
-
-impl Named {
-    pub(super) fn view<V: View>() -> Named {
-        Named {
-            name: Name::of_static(V::NAME),
-            key: Key::of::<V>(),
-        }
-    }
-    pub(super) fn query<Q: Query>() -> Named {
-        Named {
-            name: Name::of_static(Q::NAME),
-            key: Key::of::<Q>(),
-        }
-    }
-    pub(super) fn saga<S: Saga>() -> Named {
-        Named {
-            name: Name::of_static(S::NAME),
-            key: Key::of::<S>(),
-        }
-    }
-    /// A block of a model defined at run time, by its name.
-    pub(super) fn of_name(name: Name) -> Named {
-        Named {
-            key: Key::Named(name.clone()),
-            name,
-        }
-    }
-}
-
-impl std::fmt::Display for Named {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(&self.name)
-    }
-}
-
+/// An aggregate instance as a step names it: its stream, and its aggregate.
 #[derive(Clone)]
 pub(super) struct StreamId {
-    /// The instance's stream.
     pub(super) stream: StreamRef,
-    /// What the model knows the aggregate by: the model's aggregate of the
-    /// name must be it.
     pub(super) key: Key,
 }
 
@@ -118,14 +70,14 @@ impl StreamId {
     pub(super) fn of<A: Aggregate>(instance: &Ref<A>) -> StreamId {
         StreamId {
             stream: instance.stream(),
-            key: Key::of::<A>(),
+            key: Key::of::<A>(A::NAME),
         }
     }
     /// An instance of an aggregate of a model defined at run time: the
     /// stream's name names the aggregate.
     pub(super) fn named(stream: &StreamRef) -> StreamId {
         StreamId {
-            key: Key::Named(stream.origin().name().clone()),
+            key: Key::named(stream.origin().name().clone()),
             stream: stream.clone(),
         }
     }
@@ -177,12 +129,12 @@ pub(super) enum Step {
         check: Check,
     },
     View {
-        view: Named,
+        view: Key,
         key: String,
         check: Option<Check>,
     },
     Emitted {
-        view: Named,
+        view: Key,
         key: String,
         /// The expected events, on one line; none for a check.
         shown: Option<Shown>,
@@ -200,9 +152,7 @@ pub(super) enum Step {
         check: Rc<CheckEntries>,
     },
     Query {
-        query: Name,
-        /// What the model knows the query by.
-        key: Key,
+        query: Key,
         input: Val,
         page: PageOptions,
         /// What it expects, on one line (`: rows`), or nothing for a check or a rejection.
@@ -233,18 +183,18 @@ pub(super) enum Step {
         subject: String,
     },
     Start {
-        saga: Named,
+        saga: Key,
         key: String,
         start: Rc<StartSaga>,
     },
     Signal {
-        saga: Named,
+        saga: Key,
         key: String,
         signal: Name,
         value: Val,
     },
     Saga {
-        saga: Named,
+        saga: Key,
         key: String,
         /// The expected status, without what it holds.
         status: &'static str,

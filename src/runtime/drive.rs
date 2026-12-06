@@ -244,7 +244,6 @@ pub(crate) async fn settle(
 
 #[cfg(test)]
 mod tests {
-    use crate::dynamic::DynEffects;
     use crate::prelude::*;
     use std::cell::RefCell;
     use std::future::poll_fn;
@@ -338,7 +337,7 @@ mod tests {
                     Poll::Ready(())
                 })
                 .await;
-                DynEffects::hold(cx).await;
+                cx.hold().await;
             }
         }
     }

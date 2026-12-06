@@ -1,8 +1,7 @@
 //! A typed spec's query steps: `query`, `query_is`, `query_rejected`, and
 //! their paged forms, named and meaning as a story's do.
 
-use crate::driver::QueryRef;
-use crate::dynamic::Val;
+use crate::dynamic::{Key, Val};
 use crate::message::{Matches, short_type_name};
 use crate::query::{Page, PageOptions, PagedQuery, Query};
 use crate::story::{Asked, QueryExpect, Shown, answered, holds, matching, rows_of};
@@ -27,7 +26,7 @@ impl<Last> Spec<Last> {
     ) -> Spec<Next> {
         self.then_do(|steps| {
             steps.asking(QueryStep {
-                query: QueryRef::of::<Q>(),
+                query: Key::query::<Q>(),
                 input: Val::new(input),
                 page,
                 expecting,

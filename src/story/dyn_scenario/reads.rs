@@ -1,11 +1,11 @@
 //! A dynamic story's steps that read what the model holds: `state`,
 //! `view`, `emitted`, `streamed`, `query` and `resource`.
 
-use crate::dynamic::{EmissionVal, EntryVal, Name, StreamRef, StreamSpec, Val};
+use crate::dynamic::{EmissionVal, EntryVal, Key, Name, StreamRef, StreamSpec, Val};
 use crate::message::{Message, short_type_name};
 use crate::query::{Page, PageOptions};
 use crate::story::{
-    Check, Checking, Dialect, Named, QueryExpect, Shown, Step, StepFailed, StreamId, summarize_all,
+    Check, Checking, Dialect, QueryExpect, Shown, Step, StepFailed, StreamId, summarize_all,
 };
 use std::fmt::Debug;
 use std::rc::Rc;
@@ -39,15 +39,15 @@ impl DynScenario {
 
     /// A view key's state passes `check`.
     pub fn view(self, view: impl Into<Name>, key: &str, check: Check) -> Self {
-        self.view_on(Named::of_name(view.into()), key, Some(check))
+        self.view_on(Key::named(view), key, Some(check))
     }
 
     /// No event has reached this view key.
     pub fn view_none(self, view: impl Into<Name>, key: &str) -> Self {
-        self.view_on(Named::of_name(view.into()), key, None)
+        self.view_on(Key::named(view), key, None)
     }
 
-    pub(in crate::story) fn view_on(self, view: Named, key: &str, check: Option<Check>) -> Self {
+    pub(in crate::story) fn view_on(self, view: Key, key: &str, check: Option<Check>) -> Self {
         self.step(Step::View {
             view,
             key: key.to_string(),
@@ -63,14 +63,10 @@ impl DynScenario {
         key: &str,
         expected: impl IntoIterator<Item = Check>,
     ) -> Self {
-        self.emitted_on(
-            Named::of_name(view.into()),
-            key,
-            expected.into_iter().collect(),
-        )
+        self.emitted_on(Key::named(view), key, expected.into_iter().collect())
     }
 
-    pub(in crate::story) fn emitted_on(self, view: Named, key: &str, expected: Vec<Check>) -> Self {
+    pub(in crate::story) fn emitted_on(self, view: Key, key: &str, expected: Vec<Check>) -> Self {
         let expected = Rc::new(expected);
         let shown = expected.clone();
         self.step(Step::Emitted {
@@ -100,12 +96,12 @@ impl DynScenario {
         key: &str,
         holds: impl Fn(&[EmissionVal]) -> bool + 'static,
     ) -> Self {
-        self.emitted_is_on(Named::of_name(view.into()), key, holds)
+        self.emitted_is_on(Key::named(view), key, holds)
     }
 
     pub(in crate::story) fn emitted_is_on(
         self,
-        view: Named,
+        view: Key,
         key: &str,
         holds: impl Fn(&[EmissionVal]) -> bool + 'static,
     ) -> Self {
@@ -186,15 +182,14 @@ impl DynScenario {
 
     pub(in crate::story) fn ask(
         self,
-        query: Named,
+        query: Key,
         input: Val,
         page: PageOptions,
         shown: Option<Shown>,
         expect: QueryExpect,
     ) -> Self {
         self.step(Step::Query {
-            query: query.name,
-            key: query.key,
+            query,
             input,
             page,
             shown,
@@ -212,7 +207,7 @@ impl DynScenario {
         check: Check,
     ) -> Self {
         let (shown, expect) = answered(check);
-        let query = Named::of_name(query.into());
+        let query = Key::named(query);
         self.ask(query, input, page, shown, expect)
     }
 
@@ -227,13 +222,7 @@ impl DynScenario {
         rows: impl IntoIterator<Item = Check>,
     ) -> Self {
         let (shown, expect) = rows_of::<Row>(rows.into_iter().collect());
-        self.ask(
-            Named::of_name(query.into()),
-            input,
-            page,
-            Some(shown),
-            expect,
-        )
+        self.ask(Key::named(query), input, page, Some(shown), expect)
     }
 
     /// Ask a query, and its answer passes `check`: `Err` says why not.
@@ -244,25 +233,13 @@ impl DynScenario {
         page: PageOptions,
         check: impl Fn(&Val) -> Result<(), String> + 'static,
     ) -> Self {
-        self.ask(
-            Named::of_name(query.into()),
-            input,
-            page,
-            None,
-            checked(check),
-        )
+        self.ask(Key::named(query), input, page, None, checked(check))
     }
 
     /// Ask a query, and it refuses the caller: assert with what in a
     /// `rejected` step next, or the story fails.
     pub fn query_rejected(self, query: impl Into<Name>, input: Val, page: PageOptions) -> Self {
-        self.ask(
-            Named::of_name(query.into()),
-            input,
-            page,
-            None,
-            QueryExpect::Rejection,
-        )
+        self.ask(Key::named(query), input, page, None, QueryExpect::Rejection)
     }
 
     /// The value of type `T` the run's handlers share (the store a

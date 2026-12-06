@@ -1,7 +1,6 @@
 //! A spec's steps, as a [`DynSpec`](crate::dynamic::DynSpec) records them:
 //! only what a client of the system does and observes.
 
-use crate::driver::{CommandRef, QueryRef};
 use crate::dynamic::{Advance, ClockAt, Key, Name, ServiceKey, Val};
 use crate::query::PageOptions;
 use crate::story::{Check, Dialect, QueryExpect, Shown, summarize};
@@ -16,12 +15,12 @@ use std::rc::Rc;
 pub(crate) enum SpecStep {
     /// A command sent to set the system up: it must be accepted.
     Setup {
-        command: CommandRef,
+        command: Key,
         value: Val,
     },
     /// A command whose outcome the steps after it assert.
     When {
-        command: CommandRef,
+        command: Key,
         value: Val,
     },
     Replied {
@@ -53,7 +52,7 @@ pub(crate) enum SpecStep {
 
 /// A query a step asks, and what it expects of the answer.
 pub(crate) struct QueryStep {
-    pub(crate) query: QueryRef,
+    pub(crate) query: Key,
     pub(crate) input: Val,
     /// The page the step asks for. `None`: a typed spec's `query`,
     /// `query_is` or `query_rejected`, which ask a paged query its first
@@ -125,9 +124,9 @@ impl SpecStep {
     pub(crate) fn is_typed(&self) -> bool {
         match self {
             SpecStep::Setup { command, .. } | SpecStep::When { command, .. } => {
-                matches!(command.key, Key::Type(_))
+                command.ty.is_some()
             }
-            SpecStep::Query(step) => matches!(step.query.key, Key::Type(_)),
+            SpecStep::Query(step) => step.query.ty.is_some(),
             SpecStep::Provide { key, .. } => matches!(key, ServiceKey::Type(_)),
             SpecStep::Replied { .. }
             | SpecStep::Rejected { .. }

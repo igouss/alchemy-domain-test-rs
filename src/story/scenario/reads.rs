@@ -2,12 +2,12 @@
 //! `emitted`, `streamed`, `query` and `resource`.
 
 use crate::aggregate::{Aggregate, Ref};
-use crate::dynamic::Val;
+use crate::dynamic::{Key, Val};
 use crate::message::Matches;
 use crate::projection::{Stream, stream_spec};
 use crate::query::{AnswersPages, Page, PageOptions, Query};
 use crate::runtime::EmissionVal;
-use crate::story::{Check, Checking, Named, QueryExpect, Shown, StreamId, answered, rows_of};
+use crate::story::{Check, Checking, QueryExpect, Shown, StreamId, answered, rows_of};
 use crate::view::emission;
 use crate::view::{Emission, View};
 use std::marker::PhantomData;
@@ -46,12 +46,12 @@ impl<Last> Scenario<Last> {
     /// A view key's state matches `expected`: equals it, or matches it as a
     /// pattern does (see [`Matches`]).
     pub fn view<V: View>(self, key: &str, expected: impl Matches<V::State>) -> Self {
-        self.then_do(|steps| steps.view_on(Named::view::<V>(), key, Some(matching(expected))))
+        self.then_do(|steps| steps.view_on(Key::of::<V>(V::NAME), key, Some(matching(expected))))
     }
 
     /// A view key's state passes `holds`.
     pub fn view_is<V: View>(self, key: &str, holds: impl Fn(&V::State) -> bool + 'static) -> Self {
-        self.then_do(|steps| steps.view_on(Named::view::<V>(), key, Some(holds_for(holds))))
+        self.then_do(|steps| steps.view_on(Key::of::<V>(V::NAME), key, Some(holds_for(holds))))
     }
 
     /// The value of type `T` the run's handlers share (the store a
@@ -64,7 +64,7 @@ impl<Last> Scenario<Last> {
 
     /// No event has reached this view key.
     pub fn view_none<V: View>(self, key: &str) -> Self {
-        self.then_do(|steps| steps.view_on(Named::view::<V>(), key, None))
+        self.then_do(|steps| steps.view_on(Key::of::<V>(V::NAME), key, None))
     }
 
     /// Every event a view key has emitted, in order: each matches the
@@ -76,7 +76,7 @@ impl<Last> Scenario<Last> {
         I::Item: Matches<V::Event>,
     {
         let expected = expected.into_iter().map(matching).collect();
-        self.then_do(|steps| steps.emitted_on(Named::view::<V>(), key, expected))
+        self.then_do(|steps| steps.emitted_on(Key::of::<V>(V::NAME), key, expected))
     }
 
     /// The view key has emitted nothing.
@@ -91,7 +91,7 @@ impl<Last> Scenario<Last> {
         holds: impl Fn(&[Emission<V>]) -> bool + 'static,
     ) -> Self {
         self.then_do(|steps| {
-            steps.emitted_is_on(Named::view::<V>(), key, move |log| {
+            steps.emitted_is_on(Key::of::<V>(V::NAME), key, move |log| {
                 holds(&emissions::<V>(log))
             })
         })
@@ -122,7 +122,7 @@ impl<Last> Scenario<Last> {
         shown: Option<Shown>,
         expect: QueryExpect,
     ) -> Scenario<Asked<Q>> {
-        self.then_do(|steps| steps.ask(Named::query::<Q>(), Val::new(input), page, shown, expect))
+        self.then_do(|steps| steps.ask(Key::query::<Q>(), Val::new(input), page, shown, expect))
     }
 
     /// Ask a query (as the services provided so far, who is asking among them),

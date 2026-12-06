@@ -26,7 +26,7 @@ The two right-hand columns come from a heuristic read of each test body:
 ### Which of them use upstream's InMemory, and what the port's host covers
 
 The port now has a host (the library's `Host`, `src/host/`, and the binding's `createHost` over its
-`DynHost`, `wasm/README.md`), but the rig does not route these tests to it, so **the number of tests that
+by-name methods, `wasm/README.md`), but the rig does not route these tests to it, so **the number of tests that
 run on the Rust runtime is unchanged: 153**. The rig's only seam is the alias of
 `@alchemy.run/domain/Story`; these tests never call `Story.make`. Routing them would mean aliasing
 `@alchemy.run/domain/InMemory` as well, which moves every test that uses InMemory at once (no per-test or

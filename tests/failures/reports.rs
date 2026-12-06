@@ -2,7 +2,7 @@
 //! value.
 
 use super::{deposited, failure, story, withdraw};
-use alchemy_domain_test::dynamic::{Dialect, DynStory, RustDialect, Term};
+use alchemy_domain_test::dynamic::{Dialect, RustDialect, Term};
 use alchemy_domain_test::prelude::*;
 use bank_domain::*;
 

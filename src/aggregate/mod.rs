@@ -388,7 +388,7 @@ pub(crate) fn aggregate_spec<A: Aggregate>() -> AggregateSpec {
 pub(crate) fn state_of<A: Aggregate>(inner: &Inner, instance: &Ref<A>) -> A::State {
     inner
         .model
-        .aggregate_of(A::NAME, &Key::of::<A>())
+        .aggregate_of(&Key::of::<A>(A::NAME))
         .ok()
         .and_then(|aggregate| {
             inner

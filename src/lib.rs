@@ -36,8 +36,8 @@
 //! | [`time`] | `Timestamp` |
 //! | [`story`] | given / when / then stories: `Story`, `Scenario`, `StoryFailure` |
 //! | [`spec`] | implementation-agnostic given / when / then, for any system behind a driver: `Spec`, `Probe` |
-//! | [`driver`] | a system under test behind a black-box boundary: `Driver`, `DriverBuilder`, `HostDriver`, `CommandRef`, `QueryRef` |
-//! | [`host`] | a model run outside a story, driven by its embedder: `Host`, `DynHost` |
+//! | [`driver`] | a system under test behind a black-box boundary: `Driver`, `DriverBuilder`, `HostDriver` |
+//! | [`host`] | a model run outside a story, driven by its embedder: `Host` |
 //! | [`telemetry`] | the spans and metrics a story records: `Tracer`, `Meter`, `Recorder` |
 //! | [`verify`] | rule verification: `Verify`, `act`, `Report`; a driver's: `Verify::driver`, `DriverReport` |
 //! | [`verify::prover`] | the interface a prover implements for `Verify`: `Prover`, `Proof`, `Verdict` |

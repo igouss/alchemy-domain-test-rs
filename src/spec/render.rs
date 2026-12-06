@@ -5,7 +5,6 @@
 //! a redacted one is never printed, and a check the spec's code holds is
 //! a comment.
 
-use crate::driver::QueryRef;
 use crate::dynamic::{Advance, ClockAt, Key, ServiceKey, Val};
 use crate::query::PageOptions;
 use crate::story::{Check, Dialect};
@@ -74,7 +73,7 @@ pub fn clock_step(at: Timestamp) -> String {
 /// spec's on its name, which always names a page.
 fn asked(step: &QueryStep, dialect: &dyn Dialect) -> String {
     let input = dialect.show(&step.input);
-    let typed = matches!(step.query.key, Key::Type(_));
+    let typed = step.query.ty.is_some();
     let page = match (&step.page, typed) {
         (Some(page), _) => Some(page.clone()),
         (None, true) => None,
@@ -127,7 +126,7 @@ fn asked(step: &QueryStep, dialect: &dyn Dialect) -> String {
 }
 
 /// `.method::<Query>(args)` for a typed query, `.method("Query", args)` for a named one.
-fn call(query: &QueryRef, typed: bool, method: &str, args: &[String]) -> String {
+fn call(query: &Key, typed: bool, method: &str, args: &[String]) -> String {
     if typed {
         format!(".{method}::<{}>({})", query.name(), args.join(", "))
     } else {

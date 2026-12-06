@@ -29,11 +29,10 @@ pub(crate) enum Outcome {
     Rejected(Val),
 }
 
-/// A command as a step or an action sends it: its name, what the model
-/// knows it by, and its value. Its `Debug` form is the value's.
+/// A command as a step or an action sends it: what the model knows it by,
+/// and its value. Its `Debug` form is the value's.
 #[derive(Clone)]
 pub(crate) struct Sending {
-    pub name: Name,
     pub key: Key,
     pub command: Val,
 }
@@ -42,8 +41,7 @@ impl Sending {
     /// A command of type `C`.
     pub(crate) fn of<C: Command>(command: C) -> Sending {
         Sending {
-            name: Name::of_static(C::NAME),
-            key: Key::of::<C>(),
+            key: Key::of::<C>(C::NAME),
             command: Val::new(command),
         }
     }
@@ -51,10 +49,8 @@ impl Sending {
     /// A command of a model defined at run time: its tag names it, as
     /// upstream names a command by its `_tag`.
     pub(crate) fn named(command: Val) -> Sending {
-        let name = Name::new(command.tag());
         Sending {
-            key: Key::Named(name.clone()),
-            name,
+            key: Key::named(Name::new(command.tag())),
             command,
         }
     }
@@ -75,7 +71,6 @@ impl Sending {
         let decided = send(
             rt,
             &self.key,
-            &self.name,
             self.command.clone(),
             SendMeta::new(command_id, None, story_span).named(&self.command),
             services,

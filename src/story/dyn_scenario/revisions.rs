@@ -9,12 +9,10 @@ use std::rc::Rc;
 
 use super::DynScenario;
 
-/// A `rewrite` step: its instance, the rewrite (its name and the key the
-/// model finds it by), its input and options, and whether the `then`s
-/// after it see it.
+/// A `rewrite` step: its instance, the rewrite, its input and options, and
+/// whether the `then`s after it see it.
 pub(in crate::story) struct RewriteStep {
     pub stream: StreamId,
-    pub rewrite: Name,
     pub key: Key,
     pub input: Val,
     pub options: RewriteOptions,
@@ -40,11 +38,9 @@ impl DynScenario {
         input: Val,
         options: RewriteOptions,
     ) -> Self {
-        let rewrite = rewrite.into();
         self.rewrite_on(RewriteStep {
             stream: StreamId::named(stream),
-            key: Key::Named(rewrite.clone()),
-            rewrite,
+            key: Key::named(rewrite),
             input,
             options,
             quietly: false,
@@ -54,7 +50,6 @@ impl DynScenario {
     pub(in crate::story) fn rewrite_on(self, step: RewriteStep) -> Self {
         let RewriteStep {
             stream,
-            rewrite,
             key,
             input,
             options,
@@ -70,7 +65,6 @@ impl DynScenario {
             run: Rc::new(move |inner, step_id| {
                 let run = RewriteRun {
                     aggregate: &aggregate,
-                    name: &rewrite,
                     key: &key,
                     id: &id,
                     input: &input,
@@ -90,33 +84,21 @@ impl DynScenario {
     /// `compaction` (upstream's `Story.compact`). The story fails when the
     /// roll-up would lose state. A `then` after it sees the roll-up's events.
     pub fn compact(self, stream: &StreamRef, compaction: impl Into<Name>) -> Self {
-        let compaction = compaction.into();
-        self.compact_on(
-            StreamId::named(stream),
-            compaction.clone(),
-            Key::Named(compaction),
-            false,
-        )
+        self.compact_on(StreamId::named(stream), Key::named(compaction), false)
     }
 
-    pub(in crate::story) fn compact_on(
-        self,
-        stream: StreamId,
-        compaction: Name,
-        key: Key,
-        quietly: bool,
-    ) -> Self {
+    pub(in crate::story) fn compact_on(self, stream: StreamId, key: Key, quietly: bool) -> Self {
         let id = stream.stream.key().to_string();
         let aggregate = stream.aggregate().clone();
-        let shown = compaction.clone();
+        let shown = key.to_string();
         self.step(Step::Revise {
             kind: Revising::Compact,
             stream,
-            shown: Rc::new(move |_| shown.to_string()),
+            shown: Rc::new(move |_| shown.clone()),
             run: Rc::new(move |inner, _| {
                 let story_span = inner.telemetry.story_span().cloned();
                 inner
-                    .compact(&aggregate, &compaction, &key, &id, story_span.as_ref())
+                    .compact(&aggregate, &key, &id, story_span.as_ref())
                     .map(drop)
                     .map_err(|failure| failure.to_string())
             }),
@@ -146,11 +128,9 @@ impl Quietly<DynScenario> {
         input: Val,
         options: RewriteOptions,
     ) -> DynScenario {
-        let rewrite = rewrite.into();
         self.0.rewrite_on(RewriteStep {
             stream: StreamId::named(stream),
-            key: Key::Named(rewrite.clone()),
-            rewrite,
+            key: Key::named(rewrite),
             input,
             options,
             quietly: true,
@@ -159,12 +139,7 @@ impl Quietly<DynScenario> {
 
     /// [`DynScenario::compact`], quietly.
     pub fn compact(self, stream: &StreamRef, compaction: impl Into<Name>) -> DynScenario {
-        let compaction = compaction.into();
-        self.0.compact_on(
-            StreamId::named(stream),
-            compaction.clone(),
-            Key::Named(compaction),
-            true,
-        )
+        self.0
+            .compact_on(StreamId::named(stream), Key::named(compaction), true)
     }
 }

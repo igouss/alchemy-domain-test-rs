@@ -3,7 +3,7 @@
 use super::fx::Scheduling;
 use crate::def::ModelDef;
 use crate::shapes::{self, Provided};
-use alchemy_domain_test::dynamic::{DynEffects, ServiceKey, Val};
+use alchemy_domain_test::dynamic::{ServiceKey, Val};
 use alchemy_domain_test::effects::Effects;
 use std::rc::Rc;
 use wasm_bindgen::prelude::*;

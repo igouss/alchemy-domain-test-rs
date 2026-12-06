@@ -6,7 +6,7 @@ A story records the spans and metrics upstream's engine records (Telemetry.ts, w
 Model.ts, Saga.ts, ExternalSystem.ts and Query.ts) when it is given somewhere to put them: a `Tracer` and a
 `Meter` (`alchemy_domain_test::telemetry`), with `Story::tracer`, `Story::meter`, or both at once with
 `Story::telemetry`. Without them it records nothing and builds no attribute. A model defined at run time is
-given them the same way: its `DynStory` is a `Story`. `Verify` never records any.
+given them the same way: its story is a `Story`. `Verify` never records any.
 
 `Recorder` is both, in memory, for a test to read back: every span in the order it started (name, context,
 parent, kind, attributes in the order first set, events, links, and whether it is open or how it ended), lookups by
@@ -56,7 +56,7 @@ assert_eq!(decide.attribute(DomainAttribute::Outcome), Some(&"TooLarge".into()))
   policy or a saga, `Ask::annotate` in a query, and reads its context with `span()`. Nothing from a payload is
   recorded otherwise. A value is read only when a tracer records it, so a proof's symbolic values never are.
 - A handler in another language that opens a span of its own inside the one it runs in (upstream's
-  `Effect.withSpan` around a client's `send`) acts through `DynEffects::in_span(context)`: what it sends,
+  `Effect.withSpan` around a client's `send`) acts through `Effects::in_span(context)`: what it sends,
   schedules, unschedules, calls, rewrites or compacts there is that span's child, and a saga run it starts links
   to it. Its tracer minted the context; the runtime only passes it on (tests/telemetry/dynamic.rs).
 - A story runs in a span with `Story::continuing(context)`, as upstream's runs inside the test's current span:
@@ -67,9 +67,9 @@ assert_eq!(decide.attribute(DomainAttribute::Outcome), Some(&"TooLarge".into()))
   wraps every implementation in `observeOps`). A host that runs such implementations says so in the dynamic layer,
   and the runtime then records neither the span nor the metric, and hands the implementation what it traces with:
   - `SagaSpec::observes_runs()`: no `Domain.saga` span and no `domain.runs` for the saga. Its run's handler reads
-    what started it with `DynEffects::run_cause()`: the flow (`correlation_id`) and the span to link to (`trace`).
-    What the run sends inside the span its handler opens goes through `DynEffects::in_span`.
-  - `DynStory::adapt_operation(operation, OperationAdapter::observing(adapter))`: no `Domain.external` span and no
+    what started it with `Effects::run_cause()`: the flow (`correlation_id`) and the span to link to (`trace`).
+    What the run sends inside the span its handler opens goes through `Effects::in_span`.
+  - `Story::adapt_operation(operation, OperationAdapter::observing(adapter))`: no `Domain.external` span and no
     `domain.external.calls` for its calls. The adapter is given each call's arguments and the span of the task
     making the call, which its own span continues. A stubbed call is still recorded by the runtime: the story
     answers it, and no implementation runs.

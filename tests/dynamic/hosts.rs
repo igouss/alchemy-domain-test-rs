@@ -1,14 +1,15 @@
-//! The dynamic counterpart of a host (`DynHost`): a model defined at run
-//! time run outside a story, as a binding drives it, by name with `Val`s.
+//! A host by name: a model defined at run time run outside a story, as a
+//! binding drives it, by name with `Val`s.
 
 use alchemy_domain_test::dynamic::{
-    DynEffects, Name, OperationAdapter, RewriteSpec, SagaHandler, SagaSpec, Val,
+    Name, OperationAdapter, RewriteSpec, SagaHandler, SagaSpec, Val,
 };
 use alchemy_domain_test::host::{
-    Caller, Due, DynHost, DynHostBuilder, Host, QueryError, SendOptions, UnscheduleError,
-    UnscheduleErrorKind, block_on,
+    Caller, Due, Host, QueryError, SagaError, ScheduleError, SendError, SendOptions,
+    UnscheduleError, UnscheduleErrorKind, block_on,
 };
 use alchemy_domain_test::message::{Defect, Exit};
+use alchemy_domain_test::model::NotInModel;
 use alchemy_domain_test::query::PageOptions;
 use alchemy_domain_test::rewrite::RewriteOptions;
 use alchemy_domain_test::saga::{Interrupted, SagaStatus};
@@ -85,7 +86,7 @@ fn a_rewrite_by_name_runs_once_per_id_and_leaves_gaps() {
         host.rewrite_on(
             &counter(),
             &Name::from("Unnote"),
-            msg("Input", "", 0),
+            &msg("Input", "", 0),
             RewriteOptions::id("unnote"),
             &Caller::new(),
         )
@@ -142,12 +143,13 @@ fn a_saga_by_name_waits_for_its_signal_and_its_result_is_read() {
 }
 
 #[test]
-fn a_name_the_model_does_not_have_is_a_defect() {
+fn a_name_the_model_does_not_have_is_not_in_it() {
     let host = host();
-    let view = host.view_on(&Name::from("Nowhere"), "c-1").unwrap_err();
+    let nowhere = Name::from("Nowhere");
+    let view = host.view_on(&nowhere, "c-1").unwrap_err();
     assert_eq!(view.to_string(), "the model Counter has no view Nowhere");
     let query = host.query_on(
-        &Name::from("Nowhere"),
+        &nowhere,
         &msg("Input", "", 0),
         &PageOptions::default(),
         &Caller::new(),
@@ -156,8 +158,26 @@ fn a_name_the_model_does_not_have_is_a_defect() {
         panic!("expected the query not in the model, got {query:?}");
     };
     assert_eq!(why.to_string(), "the model Counter has no query Nowhere");
-    let saga = host.status_on(&Name::from("Nowhere"), "w-1").unwrap_err();
+    let saga = host.status_on(&nowhere, "w-1").unwrap_err();
     assert_eq!(saga.to_string(), "the model Counter has no saga Nowhere");
+    let result = block_on(host.result_on(&nowhere, "w-1"));
+    let Err(SagaError::NotInModel(why @ NotInModel::Absent { .. })) = result else {
+        panic!("expected the saga not in the model, got {result:?}");
+    };
+    assert_eq!(why.to_string(), "the model Counter has no saga Nowhere");
+    let undecided = "nothing in the model Counter decides Nowhere: list it in its aggregate's \
+                     commands, or host the decision of it";
+    let sent = host.send_val(msg("Nowhere", "c-1", 1), SendOptions::default());
+    let Err(SendError::NotInModel(why @ NotInModel::Undecided { .. })) = sent else {
+        panic!("expected the command not in the model, got {sent:?}");
+    };
+    assert_eq!(why.to_string(), undecided);
+    let due = Due::after(Duration::from_secs(60));
+    let scheduled = host.schedule_val(msg("Nowhere", "c-1", 1), due, &Caller::new());
+    let Err(ScheduleError::NotInModel(why @ NotInModel::Undecided { .. })) = scheduled else {
+        panic!("expected the command not in the model, got {scheduled:?}");
+    };
+    assert_eq!(why.to_string(), undecided);
 }
 
 /// A run that dies with an outage: a value, said as "503".

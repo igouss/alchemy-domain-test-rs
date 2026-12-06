@@ -21,7 +21,7 @@ use std::rc::Rc;
 // The dynamic layer's face of stories: `crate::dynamic` exports these.
 pub(crate) mod dialect;
 pub(crate) mod dyn_scenario;
-pub(crate) mod dyn_story;
+mod dyn_story;
 pub(crate) mod report;
 pub(crate) mod step;
 
@@ -52,7 +52,7 @@ use run::run_steps;
 pub(crate) use scenario::{holds, matching};
 pub(crate) use step::{Check, QueryExpect, Shown, summarize};
 use step::{
-    CheckEmitted, CheckEntries, CheckResources, Checking, Ending, Named, Op, Provider, Revising,
+    CheckEmitted, CheckEntries, CheckResources, Checking, Ending, Op, Provider, Revising,
     SagaCheck, StartSaga, Step, StreamId, named, shown, shown_events, summarize_all,
 };
 pub(crate) use step::{Outcome, Sending};

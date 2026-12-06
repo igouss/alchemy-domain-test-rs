@@ -5,7 +5,7 @@
 use super::fx::Revision;
 use crate::def::ModelDef;
 use crate::shapes::{self, failed, ok};
-use alchemy_domain_test::dynamic::{DynEffects, Name, Val};
+use alchemy_domain_test::dynamic::{Name, Val};
 use alchemy_domain_test::effects::Effects;
 use wasm_bindgen::prelude::*;
 
@@ -25,7 +25,7 @@ pub(super) async fn revise(
         } => {
             let stream = def.instance(&aggregate, id)?;
             let done = cx
-                .rewrite_on(&stream, &Name::from(rewrite), Val::new(input), options)
+                .rewrite_on(&stream, &Name::from(rewrite), &Val::new(input), options)
                 .await;
             match done {
                 Ok(receipt) => ok(shapes::rewrite_receipt(&receipt)?),

@@ -6,7 +6,7 @@ use crate::query::PageOptions;
 use crate::runtime::{Asking, ask};
 use crate::story::step::clip;
 use crate::story::{
-    Check, CheckEmitted, CheckEntries, CheckResources, Named, QueryAnswer, QueryExpect, StepFailed,
+    Check, CheckEmitted, CheckEntries, CheckResources, QueryAnswer, QueryExpect, StepFailed,
     StreamId,
 };
 
@@ -21,10 +21,7 @@ impl StoryRun<'_, '_> {
     ) -> Result<(), StepFailed> {
         let name = stream.stream.clone();
         self.touch(name.clone());
-        let aggregate = self.known(
-            |model| model.aggregate_of(stream.aggregate(), &stream.key),
-            fail,
-        )?;
+        let aggregate = self.known(|model| model.aggregate_of(&stream.key), fail)?;
         let inner = self.rt.borrow();
         let state = inner
             .stream(&name)
@@ -36,14 +33,14 @@ impl StoryRun<'_, '_> {
 
     pub(super) fn view(
         &self,
-        view: &Named,
+        view: &Key,
         key: &str,
         check: Option<&Check>,
         fail: impl Fail,
     ) -> Result<(), StepFailed> {
         let dialect = self.dialect();
         let label = format!("{view}({key})");
-        self.known(|model| model.view_of(&view.name, &view.key), fail)?;
+        self.known(|model| model.view_of(view), fail)?;
         let inner = self.rt.borrow();
         match (
             check,
@@ -65,13 +62,13 @@ impl StoryRun<'_, '_> {
 
     pub(super) fn emitted(
         &self,
-        view: &Named,
+        view: &Key,
         key: &str,
         check: &CheckEmitted,
         fail: impl Fail,
     ) -> Result<(), StepFailed> {
         let label = format!("{view}({key})");
-        self.known(|model| model.view_of(&view.name, &view.key), fail)?;
+        self.known(|model| model.view_of(view), fail)?;
         let inner = self.rt.borrow();
         let log = inner
             .emitted
@@ -90,14 +87,13 @@ impl StoryRun<'_, '_> {
     /// Ask the run's own query its input.
     pub(super) fn query(
         &mut self,
-        query: &str,
-        key: &Key,
+        query: &Key,
         input: &Val,
         page: &PageOptions,
         expect: &QueryExpect,
         fail: impl Fail,
     ) -> Result<(), StepFailed> {
-        let at = (self.model().query_of(query, key))
+        let at = (self.model().query_of(query))
             .map_err(|_| fail(format!("{query} is not in the model's `queries`")))?;
         let parent = self.rt.borrow().telemetry.story_span().cloned();
         let asked = ask(
@@ -113,7 +109,7 @@ impl StoryRun<'_, '_> {
         let answer = asked.map_err(|fault| fail(fault.halting().to_string()))?;
         let dialect = self.dialect();
         let asked = QueryAnswer {
-            query,
+            query: &query.name,
             input,
             answer,
             expect,

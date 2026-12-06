@@ -2,8 +2,8 @@ Up: [wasm/docs/the-api.md](../the-api.md)
 
 ### `createHost(model, options)`: a model outside a story
 
-A `Host` is the library's `Host` (the root README, "Running a model outside a story"), through its
-`DynHost`: the model `defineModel` built, run on the same runtime and the same operations a story's steps
+A `Host` is the library's `Host` (the root README, "Running a model outside a story"), by its by-name
+methods: the model `defineModel` built, run on the same runtime and the same operations a story's steps
 use, driven by its caller (a server, a REPL, a test that is not a story). Upstream's `InMemory` platform
 with its `Control`, minus its real-clock mode: the host's clock moves only when its caller moves it.
 

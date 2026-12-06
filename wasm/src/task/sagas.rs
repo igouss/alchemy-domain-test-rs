@@ -5,7 +5,7 @@ use super::fx::SagaEffect;
 use crate::def::ModelDef;
 use crate::js;
 use crate::shapes::{self, settled};
-use alchemy_domain_test::dynamic::{DynEffects, Name, Val};
+use alchemy_domain_test::dynamic::{Name, Val};
 use alchemy_domain_test::effects::Effects;
 use wasm_bindgen::prelude::*;
 

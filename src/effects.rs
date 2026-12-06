@@ -41,7 +41,7 @@ impl Effects {
     /// The rejection the command was refused with.
     pub async fn send<C: Command>(&self, command: C) -> Result<Receipt<C::Reply>, C::Rejection> {
         let decided = self
-            .send_keyed(&Key::of::<C>(), C::NAME, Val::new(command))
+            .send_keyed(&Key::of::<C>(C::NAME), Val::new(command))
             .await;
         match receipt::<C>(decided) {
             Ok(outcome) => outcome,
@@ -63,8 +63,7 @@ impl Effects {
     ) -> Result<Receipt<C::Reply>, Refused<C::Rejection>> {
         let decided = self
             .send_keyed_as(
-                &Key::of::<C>(),
-                C::NAME,
+                &Key::of::<C>(C::NAME),
                 Val::new(command),
                 &command_id.into(),
             )
@@ -91,7 +90,7 @@ impl Effects {
     /// A command scheduled this way should never be refused: nobody waits to
     /// handle the rejection when it fires (it is dropped).
     pub async fn schedule<C: Command>(&self, command: C, due: impl Into<Due>) -> ScheduleReceipt {
-        self.schedule_keyed(&Key::of::<C>(), C::NAME, Val::new(command), due.into())
+        self.schedule_keyed(&Key::of::<C>(C::NAME), Val::new(command), due.into())
             .await
     }
 
@@ -107,7 +106,7 @@ impl Effects {
         instance: &Ref<A>,
         id: &str,
     ) -> Result<(), UnscheduleError> {
-        self.unschedule_at(&instance.stream(), id)
+        self.unschedule_on(&instance.stream(), id)
     }
 
     /// Run a rewrite on one instance (upstream's `client.rewrite`). It
@@ -142,8 +141,7 @@ impl Effects {
     ) -> Result<RewriteReceipt, InvariantBroken> {
         self.rewrite_val(
             <R::Aggregate as Aggregate>::NAME,
-            R::NAME,
-            &Key::of::<R>(),
+            &Key::of::<R>(R::NAME),
             instance.id(),
             &Val::new(rewrite),
             options,
@@ -164,8 +162,7 @@ impl Effects {
     ) -> Result<CompactReceipt, CompactionLossy> {
         self.compact_val(
             <C::Aggregate as Aggregate>::NAME,
-            C::NAME,
-            &Key::of::<C>(),
+            &Key::of::<C>(C::NAME),
             instance.id(),
         )
         .await
@@ -218,7 +215,7 @@ impl Effects {
     /// Start a saga run, or get the run already started with this key. A
     /// saga the model does not run ends the task with a defect.
     pub async fn start<S: Saga>(&self, key: impl Into<String>, input: S::Input) -> Run<S> {
-        self.known_saga(S::NAME, &Key::of::<S>()).await;
+        self.known_saga(&Key::of::<S>(S::NAME)).await;
         self.launch::<S>(key.into(), input)
     }
 
@@ -232,7 +229,7 @@ impl Effects {
     /// The run of a saga with this key, started or not: upstream's `get`. A
     /// saga the model does not run ends the task with a defect.
     pub async fn saga<S: Saga>(&self, key: impl Into<String>) -> Run<S> {
-        self.known_saga(S::NAME, &Key::of::<S>()).await;
+        self.known_saga(&Key::of::<S>(S::NAME)).await;
         Run::new(self.clone(), key.into())
     }
 

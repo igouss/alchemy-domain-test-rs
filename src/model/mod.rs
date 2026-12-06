@@ -3,8 +3,10 @@
 //! [`Model`] is declared with a [`ModelBuilder`] (from [`Model::builder`]),
 //! which checks the declaration as it builds: each problem it finds is a
 //! [`DefinitionProblem`] of the [`DefinitionError`] it refuses with. A
-//! view, a policy and a projection list their sources in a [`ViewSources`],
-//! a [`PolicySources`] and a [`ProjectionSources`] as they are declared.
+//! view, a policy and a projection list their sources in a
+//! [`ViewSources`](crate::view::ViewSources), a
+//! [`PolicySources`](crate::policy::PolicySources) and a
+//! [`ProjectionSources`](crate::projection::ProjectionSources) as they are declared.
 //! Each run of the model builds
 //! its handlers afresh over one [`Resources`]; [`Services`] are what a
 //! command's middleware (or a story) provides; a model's rules read the
@@ -20,10 +22,7 @@ pub use crate::definition::{
     BlockKind, Consumer, Decider, DefinitionError, DefinitionProblem, MissingSource, NotInModel,
     OnAggregate,
 };
-pub use crate::policy::PolicySources;
-pub use crate::projection::ProjectionSources;
 pub use crate::resources::Resources;
-pub use crate::view::ViewSources;
 pub use builder::ModelBuilder;
 pub use relation::{Instance, Over, Related};
 pub use world::World;
@@ -192,92 +191,64 @@ impl ModelDef {
     }
 
     /// The place among `blocks` (the model's of one kind, each with its name
-    /// and the Rust type it was lowered from) of the one of this name that
-    /// `key` finds, or why there is none: a type of the same name that is
-    /// not the model's is not in it.
+    /// and the Rust type it was lowered from) of the one `key` finds, or why
+    /// there is none: a type of the same name that is not the model's is not in it.
     fn find<T>(
         &self,
         kind: BlockKind,
         blocks: &[T],
         named: fn(&T) -> (&Name, Option<TypeId>),
-        name: &str,
         key: &Key,
     ) -> Result<usize, NotInModel> {
         let at = (blocks.iter())
-            .position(|block| *named(block).0 == name)
-            .ok_or_else(|| self.absent(kind, name))?;
-        let (found, ty) = named(&blocks[at]);
-        if key.finds(found, ty) {
+            .position(|block| *named(block).0 == key.name)
+            .ok_or_else(|| self.absent(kind, &key.name))?;
+        if named(&blocks[at]).1 == key.ty {
             Ok(at)
         } else {
-            Err(self.other_type(kind, name))
+            Err(self.other_type(kind, &key.name))
         }
     }
 
-    /// The place of the model's aggregate of this name and type, or why there is none.
-    pub fn aggregate_of(&self, name: &str, key: &Key) -> Result<usize, NotInModel> {
+    /// The place of the model's aggregate `key` finds, or why there is none.
+    pub fn aggregate_of(&self, key: &Key) -> Result<usize, NotInModel> {
         self.find(
             BlockKind::Aggregate,
             &self.aggregates,
-            |spec| (&spec.name, spec.ty),
-            name,
+            |a| (&a.name, a.ty),
             key,
         )
     }
 
-    /// The model's view of this name and type, or why there is none.
-    pub fn view_of(&self, name: &str, key: &Key) -> Result<&ViewSpec, NotInModel> {
-        let at = self.find(
-            BlockKind::View,
-            &self.views,
-            |spec| (&spec.name, spec.ty),
-            name,
-            key,
-        )?;
+    /// The model's view `key` finds, or why there is none.
+    pub fn view_of(&self, key: &Key) -> Result<&ViewSpec, NotInModel> {
+        let at = self.find(BlockKind::View, &self.views, |v| (&v.name, v.ty), key)?;
         Ok(&self.views[at])
     }
 
-    /// The place of the model's saga of this name and type, or why there is none.
-    pub fn saga_of(&self, name: &str, key: &Key) -> Result<usize, NotInModel> {
-        self.find(
-            BlockKind::Saga,
-            &self.sagas,
-            |spec| (&spec.name, spec.ty),
-            name,
-            key,
-        )
+    /// The place of the model's saga `key` finds, or why there is none.
+    pub fn saga_of(&self, key: &Key) -> Result<usize, NotInModel> {
+        self.find(BlockKind::Saga, &self.sagas, |s| (&s.name, s.ty), key)
     }
 
-    /// The place of the model's query of this name and type, or why there is none.
-    pub fn query_of(&self, name: &str, key: &Key) -> Result<usize, NotInModel> {
-        self.find(
-            BlockKind::Query,
-            &self.queries,
-            |spec| (&spec.name, spec.ty),
-            name,
-            key,
-        )
+    /// The place of the model's query `key` finds, or why there is none.
+    pub fn query_of(&self, key: &Key) -> Result<usize, NotInModel> {
+        self.find(BlockKind::Query, &self.queries, |q| (&q.name, q.ty), key)
     }
 
-    /// The place of the model's stream of this name and type, or why there is none.
-    pub fn stream_of(&self, name: &str, key: &Key) -> Result<usize, NotInModel> {
-        self.find(
-            BlockKind::Stream,
-            &self.streams,
-            |spec| (&spec.name, spec.ty),
-            name,
-            key,
-        )
+    /// The place of the model's stream `key` finds, or why there is none.
+    pub fn stream_of(&self, key: &Key) -> Result<usize, NotInModel> {
+        self.find(BlockKind::Stream, &self.streams, |s| (&s.name, s.ty), key)
     }
 
-    /// What decides a command (named `name`), or why nothing does.
-    pub fn command(&self, key: &Key, name: &str) -> Result<DecidedBy, NotInModel> {
+    /// What decides a command, or why nothing does.
+    pub fn command(&self, key: &Key) -> Result<DecidedBy, NotInModel> {
         self.commands
             .get(key)
             .map(|decides| decides.by)
             .ok_or_else(|| NotInModel::Undecided {
                 model: self.name.clone(),
-                command: Name::new(name),
+                command: key.name.clone(),
             })
     }
 

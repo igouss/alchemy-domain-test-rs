@@ -140,7 +140,7 @@ impl ModelDef {
     pub(super) fn unhosted(&self) -> Vec<DefinitionProblem> {
         let decisions = self.decisions.iter().flat_map(|decision| {
             decision.aggregates.iter().filter_map(|(aggregate, ty)| {
-                self.aggregate_of(aggregate, &Key::of_spec(aggregate, *ty))
+                self.aggregate_of(&Key::of_spec(aggregate, *ty))
                     .err()
                     .map(|why| DefinitionProblem::Unhosted {
                         by: OnAggregate::Decision(decision.name.clone()),
@@ -161,12 +161,12 @@ impl ModelDef {
             )
         });
         let listed = rewrites.chain(compactions).filter_map(|(listing, by)| {
-            let why = (self.aggregate_of(&listing.aggregate, &listing.aggregate_key())).err()?;
+            let why = (self.aggregate_of(&listing.aggregate_key())).err()?;
             Some(DefinitionProblem::Unhosted { by, why })
         });
         let relations = self.rules.iter().flat_map(|rule| {
             rule.over.iter().filter_map(|(aggregate, ty)| {
-                self.aggregate_of(aggregate, &Key::of_spec(aggregate, *ty))
+                self.aggregate_of(&Key::of_spec(aggregate, *ty))
                     .err()
                     .map(|why| DefinitionProblem::Unhosted {
                         by: OnAggregate::Relation(rule.id.rule().clone()),

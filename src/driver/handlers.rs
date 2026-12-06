@@ -1,7 +1,7 @@
 //! A driver of handlers, as a [`DriverBuilder`](super::DriverBuilder)
 //! builds it: each command and query it answers by its handler, erased.
 
-use crate::dynamic::{Key, Name, Val};
+use crate::dynamic::{Key, Val};
 use crate::message::{Defect, Exit};
 use crate::model::Services;
 use crate::query::PageOptions;
@@ -11,7 +11,7 @@ use std::future::ready;
 use std::rc::Rc;
 use std::time::Duration;
 
-use super::{CommandRef, Driver, DriverFuture, QueryRef};
+use super::{Driver, DriverFuture};
 
 /// Starts a session.
 pub(super) type Start<S> = Rc<dyn Fn() -> DriverFuture<'static, Result<S, Defect>>>;
@@ -39,8 +39,8 @@ pub(super) type Advance<S> =
 /// command or a query it has no handler for dies, naming it. Cheap to clone.
 pub struct HandlerDriver<S> {
     pub(super) start: Start<S>,
-    pub(super) commands: HashMap<Key, (Name, HandleCommand<S>)>,
-    pub(super) queries: HashMap<Key, (Name, AnswerQuery<S>)>,
+    pub(super) commands: HashMap<Key, HandleCommand<S>>,
+    pub(super) queries: HashMap<Key, AnswerQuery<S>>,
     pub(super) clock: Option<SetClock<S>>,
     pub(super) advance: Option<Advance<S>>,
 }
@@ -73,15 +73,14 @@ impl<S: 'static> Driver for HandlerDriver<S> {
     fn send<'a>(
         &'a self,
         session: &'a mut S,
-        command: &'a CommandRef,
+        command: &'a Key,
         value: &'a Val,
         services: &'a Services,
     ) -> DriverFuture<'a, Exit<Val, Val>> {
-        match self.commands.get(&command.key) {
-            Some((_, handle)) => handle(session, value, services),
+        match self.commands.get(command) {
+            Some(handle) => handle(session, value, services),
             None => died(format!(
-                "the driver has no handler for the command {}",
-                command.name
+                "the driver has no handler for the command {command}"
             )),
         }
     }
@@ -89,17 +88,14 @@ impl<S: 'static> Driver for HandlerDriver<S> {
     fn query<'a>(
         &'a self,
         session: &'a mut S,
-        query: &'a QueryRef,
+        query: &'a Key,
         input: &'a Val,
         page: &'a PageOptions,
         services: &'a Services,
     ) -> DriverFuture<'a, Exit<Val, Val>> {
-        match self.queries.get(&query.key) {
-            Some((_, answer)) => answer(session, input, page, services),
-            None => died(format!(
-                "the driver has no handler for the query {}",
-                query.name
-            )),
+        match self.queries.get(query) {
+            Some(answer) => answer(session, input, page, services),
+            None => died(format!("the driver has no handler for the query {query}")),
         }
     }
 

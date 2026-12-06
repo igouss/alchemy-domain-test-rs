@@ -7,8 +7,8 @@ mod sequence;
 
 pub use report::{Answered, Breach, DriverReport, Found, Held, Property, PropertyReport};
 
-use crate::driver::{Driver, QueryRef};
-use crate::dynamic::{Name, ServiceKey, Val};
+use crate::driver::Driver;
+use crate::dynamic::{Key, Name, ServiceKey, Val};
 use crate::message::short_type_name;
 use crate::query::{PageOptions, PagedQuery, Query};
 use crate::runtime::block_on;
@@ -149,7 +149,7 @@ pub(crate) struct Claim {
 /// A query asked of the system and its reference, to compare their answers.
 #[derive(Clone)]
 pub(crate) struct Probed {
-    query: QueryRef,
+    query: Key,
     input: Val,
     /// The page asked for: `None` for a query's first page at its default size.
     page: Option<PageOptions>,
@@ -278,7 +278,7 @@ impl<'a, D: Driver, R: Driver> DriverVerify<'a, D, Reference<'a, R>> {
     /// answers its first page, at its default size.
     pub fn probe<Q: Query>(mut self, input: Q::Input) -> Self {
         self.reference.probes.push(Probed {
-            query: QueryRef::of::<Q>(),
+            query: Key::query::<Q>(),
             input: Val::new(input),
             page: None,
         });
@@ -288,7 +288,7 @@ impl<'a, D: Driver, R: Driver> DriverVerify<'a, D, Reference<'a, R>> {
     /// Ask the paged query `Q` of both for one page, as [`probe`](Self::probe) does.
     pub fn probe_page<Q: PagedQuery>(mut self, input: Q::Input, page: PageOptions) -> Self {
         self.reference.probes.push(Probed {
-            query: QueryRef::of::<Q>(),
+            query: Key::query::<Q>(),
             input: Val::new(input),
             page: Some(page),
         });

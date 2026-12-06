@@ -4,9 +4,9 @@
 
 use super::{add, at};
 use alchemy_domain_test::driver::{
-    CommandRef, Driver, DriverError, DriverFuture, DriverProblem, HandlerDriver, QueryRef,
+    Driver, DriverError, DriverFuture, DriverProblem, HandlerDriver,
 };
-use alchemy_domain_test::dynamic::{DynSpec, Name, Val};
+use alchemy_domain_test::dynamic::{DynSpec, Key, Name, Val};
 use alchemy_domain_test::host::block_on;
 use alchemy_domain_test::model::Services;
 use alchemy_domain_test::prelude::*;
@@ -159,14 +159,14 @@ fn a_value_of_another_type_dies() {
     let mut session = block_on(app.start()).expect("a session");
     let sent = block_on(app.send(
         &mut session,
-        &CommandRef::of::<AddTodo>(),
+        &Key::command::<AddTodo>(),
         &Val::new(5_i64),
         &services,
     ));
     assert_eq!(sent, Exit::Die(Defect::new("AddTodo was sent a i64")));
     let asked = block_on(app.query(
         &mut session,
-        &QueryRef::of::<TodoById>(),
+        &Key::query::<TodoById>(),
         &Val::new(5_i64),
         &PageOptions::new(),
         &services,
@@ -282,7 +282,7 @@ impl Driver for Echo {
     fn send<'a>(
         &'a self,
         sent: &'a mut Vec<Val>,
-        command: &'a CommandRef,
+        command: &'a Key,
         value: &'a Val,
         _: &'a Services,
     ) -> DriverFuture<'a, Exit<Val, Val>> {
@@ -296,7 +296,7 @@ impl Driver for Echo {
     fn query<'a>(
         &'a self,
         sent: &'a mut Vec<Val>,
-        query: &'a QueryRef,
+        query: &'a Key,
         _: &'a Val,
         _: &'a PageOptions,
         _: &'a Services,

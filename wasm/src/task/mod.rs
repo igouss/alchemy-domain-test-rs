@@ -3,10 +3,10 @@
 //! A JavaScript handler is given an `Fx`. Each effect it asks for (send a
 //! command, call an operation, read a state, sleep, ...) returns a promise and
 //! queues a request; the Rust task performs the requests one at a time,
-//! through the library's `DynEffects`, inside its own poll, and settles the
+//! through the library's `Effects` by name, inside its own poll, and settles the
 //! promises. While the handler is between requests (its promise chain has not
 //! run yet), the task tells the runtime it is still in the middle of its turn
-//! (`DynEffects::hold`): nothing else runs until it asks for its next effect
+//! (`Effects::hold`): nothing else runs until it asks for its next effect
 //! or ends. So a task's turns end where a Rust task's would, at its effects, and
 //! how long JavaScript takes to get there cannot change the orders explored.
 
@@ -29,7 +29,7 @@ use crate::shapes::{self, js, ok, settled};
 use crate::telemetry;
 use crate::value::{JsVal, js_of};
 use alchemy_domain_test::aggregate::Refused;
-use alchemy_domain_test::dynamic::{DynEffects, Name, RunCause, TriggerVal, Val};
+use alchemy_domain_test::dynamic::{Name, RunCause, TriggerVal, Val};
 use alchemy_domain_test::effects::Effects;
 use commands::{providing, schedule};
 use fx::Effect;

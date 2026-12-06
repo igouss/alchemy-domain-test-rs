@@ -1,8 +1,8 @@
 //! What a check reads a system through: its queries, asked in the session
 //! a spec or a verification runs, typed by each query's own types.
 
-use crate::driver::{Driver, DriverFuture, QueryRef};
-use crate::dynamic::Val;
+use crate::driver::{Driver, DriverFuture};
+use crate::dynamic::{Key, Val};
 use crate::message::{Defect, Exit, Message, short_type_name};
 use crate::model::Services;
 use crate::query::{Page, PageOptions, PagedQuery, Query};
@@ -71,7 +71,7 @@ impl<'a> Probe<'a> {
         page: PageOptions,
     ) -> Result<T, Unanswered<Q>> {
         let input = Val::new(input);
-        let asked = self.asks.ask(&QueryRef::of::<Q>(), &input, &page).await;
+        let asked = self.asks.ask(&Key::query::<Q>(), &input, &page).await;
         match asked {
             Exit::Success(answer) => match answer.downcast_ref::<T>() {
                 Some(answer) => Ok(answer.clone()),
@@ -170,7 +170,7 @@ where
 pub(crate) trait Asks {
     fn ask<'b>(
         &'b mut self,
-        query: &'b QueryRef,
+        query: &'b Key,
         input: &'b Val,
         page: &'b PageOptions,
     ) -> DriverFuture<'b, Exit<Val, Val>>;
@@ -186,7 +186,7 @@ pub(crate) struct InSession<'s, D: Driver> {
 impl<D: Driver> Asks for InSession<'_, D> {
     fn ask<'b>(
         &'b mut self,
-        query: &'b QueryRef,
+        query: &'b Key,
         input: &'b Val,
         page: &'b PageOptions,
     ) -> DriverFuture<'b, Exit<Val, Val>> {

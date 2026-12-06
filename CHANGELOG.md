@@ -38,10 +38,16 @@
   it replaces `follows` and `rewrite`.
 - Host errors carry the typed problem: `SendError`, `QueryError`, `ScheduleError` and `SagaError` have a
   `NotInModel` variant for a command, query or saga the model does not have (was a `Defect` with the same text),
-  and `Host::start`/`status`/`signal`/`interrupt` and `DynHost`'s reads and saga methods fail with
+  and `Host::start`/`status`/`signal`/`interrupt` and the host's by-name reads and saga methods fail with
   `NotInModel` instead of `Defect`.
-- `ViewSources`, `PolicySources` and `ProjectionSources` are also reachable where they are defined, at
-  `view::`, `policy::` and `projection::` (beside the `model::` re-exports).
+- `ViewSources`, `PolicySources` and `ProjectionSources` live where they are defined, at `view::`,
+  `policy::` and `projection::` (and in the prelude); `model::` no longer re-exports them.
+- `dynamic::Key` names a block: `Key::command::<C>()`, `Key::query::<Q>()` or `Key::named(name)`, with
+  `name()` and `is::<T>()`. It replaces `driver::CommandRef` and `driver::QueryRef`: a `Driver` is sent a
+  command and asked a query by a `&Key`.
+- The sealed traits `DynHost`, `DynHostBuilder`, `DynEffects` and `DynStory` are gone: their methods are
+  inherent methods of `Host`, `HostBuilder`, `Effects` and `Story`, under the same names, so no import is
+  needed. `Host::rewrite_on` and `Effects::rewrite_on` take the rewrite's input by reference.
 - `SendError::map_rejected` maps a send error's rejection. `BuildError` implements `From<Fault>`.
 - Documentation: the README's sections are files under `docs/` (one per section, listed in the README's
   "Guide"), and the published crate ships `docs/`. The prover's, the wasm binding's and the conformance

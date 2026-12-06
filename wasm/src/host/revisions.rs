@@ -5,7 +5,7 @@ use crate::js::{self, get};
 use crate::shapes::{self, failed, ok};
 use crate::value::JsVal;
 use alchemy_domain_test::dynamic::{Name, Val};
-use alchemy_domain_test::host::{CompactError, DynHost, NotRewritten, RewriteError};
+use alchemy_domain_test::host::{CompactError, NotRewritten, RewriteError};
 use alchemy_domain_test::rewrite::RewriteReceipt;
 use js_sys::Array;
 use wasm_bindgen::prelude::*;
@@ -37,7 +37,7 @@ impl JsHost {
             let rewrite_options = shapes::rewrite_options(options, "rewrite")?;
             let input = Val::new(JsVal::from_js(input)?);
             let caller = self.caller(options, "rewrite")?;
-            match host.rewrite_on(&stream, &rewrite, input, rewrite_options, &caller) {
+            match host.rewrite_on(&stream, &rewrite, &input, rewrite_options, &caller) {
                 Ok(receipt) => shapes::rewrite_receipt(&receipt).map(ok),
                 Err(RewriteError::InvariantBroken(broken)) => {
                     Ok(failed(shapes::invariant_broken(&broken)))

@@ -2,7 +2,7 @@
 //! loud or [`quietly`](Scenario::quietly).
 
 use crate::aggregate::Ref;
-use crate::dynamic::{Key, Name, Val};
+use crate::dynamic::{Key, Val};
 use crate::rewrite::{Compaction, Rewrite, RewriteOptions};
 use crate::story::{DynScenario, Quietly, RewriteStep, StreamId};
 
@@ -17,8 +17,7 @@ fn rewrite_step<R: Rewrite>(
 ) -> impl FnOnce(DynScenario) -> DynScenario {
     let step = RewriteStep {
         stream: StreamId::of(instance),
-        rewrite: Name::of_static(R::NAME),
-        key: Key::of::<R>(),
+        key: Key::of::<R>(R::NAME),
         input: Val::new(rewrite),
         options,
         quietly,
@@ -32,7 +31,7 @@ fn compact_step<C: Compaction>(
     quietly: bool,
 ) -> impl FnOnce(DynScenario) -> DynScenario {
     let stream = StreamId::of(instance);
-    move |steps| steps.compact_on(stream, Name::of_static(C::NAME), Key::of::<C>(), quietly)
+    move |steps| steps.compact_on(stream, Key::of::<C>(C::NAME), quietly)
 }
 
 impl<Last> Scenario<Last> {

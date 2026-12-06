@@ -20,16 +20,19 @@
 //!   [`Fold`](crate::view::Fold), [`TriggerVal`], [`EntryVal`],
 //!   [`EmissionVal`], [`SlotVal`], [`ReadsVal`], [`RewrittenVal`],
 //!   [`BatchVal`], [`DeliveryVal`].
-//! - `Dyn*`: the by-name face of a typed type: [`DynScenario`] of a
-//!   [`Scenario`](crate::story::Scenario), [`DynStory`] of a
-//!   [`Story`](crate::story::Story), [`DynEffects`] of
-//!   [`Effects`](crate::effects::Effects).
+//! - `Dyn*`: the by-name face of a typed builder: [`DynScenario`] of a
+//!   [`Scenario`](crate::story::Scenario), [`DynSpec`] of a
+//!   [`Spec`](crate::spec::Spec). [`Story`](crate::story::Story),
+//!   [`Effects`](crate::effects::Effects) and [`Host`](crate::host::Host)
+//!   take names in methods of their own (`stub_operation`, `send_val`,
+//!   `state_on`, ...).
 //! - `*Handler` and `Build*`: what one run holds of a block
 //!   ([`PolicyHandler`], [`ProjectionHandler`], [`SagaHandler`],
 //!   [`QueryHandler`], [`CompactionHandler`]), and the factory its spec
 //!   keeps to build one per run ([`BuildPolicy`], [`BuildProjection`], ...).
 //! - `*Ref`: a name for one thing: [`StreamRef`] an instance's stream,
-//!   [`OperationRef`] an external operation.
+//!   [`OperationRef`] an external operation. A `*Key` names a block or a
+//!   service by its Rust type or its name: [`Key`], [`ServiceKey`].
 //! - A callback is named for its job, as the typed method it lowers is:
 //!   [`Decide`], [`Evolve`], [`Holds`], [`Reply`], [`KeysOf`],
 //!   [`FoldInto`], [`Emit`], [`ReactsTo`], [`Consumes`], [`Deletes`],
@@ -141,10 +144,8 @@ pub use decision::{
 };
 pub(crate) use decision::{Log, Recorded};
 pub(crate) use declared::{Tags, UndeclaredDecision, UnreadRecord};
-pub use effects::DynEffects;
 pub use fault::Fault;
-pub(crate) use key::Key;
-pub use key::ServiceKey;
+pub use key::{Key, ServiceKey};
 pub use model::ModelSpec;
 pub use name::Name;
 pub use policy::{
@@ -179,6 +180,5 @@ pub use crate::runtime::EmissionVal;
 pub use crate::spec::dyn_spec::DynSpec;
 pub use crate::story::dialect::{Dialect, Ended, RustDialect, Term};
 pub use crate::story::dyn_scenario::DynScenario;
-pub use crate::story::dyn_story::DynStory;
 pub use crate::story::report::Halt;
 pub use crate::story::step::Check;

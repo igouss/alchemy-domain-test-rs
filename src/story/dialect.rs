@@ -7,7 +7,7 @@ use std::fmt::Debug;
 /// that a story compares (a command id reused). Every method has a default,
 /// the Rust one: values as `{:?}`, steps by this crate's names. A binding that runs stories written in
 /// another language gives its own, so a report reads as that language's
-/// framework writes it: see [`DynStory::dialect`](crate::dynamic::DynStory::dialect).
+/// framework writes it: see [`Story::dialect`](crate::story::Story::dialect).
 pub trait Dialect: 'static {
     /// A value on the `expected` and `actual` lines of a failure.
     fn show(&self, value: &dyn Debug) -> String {
