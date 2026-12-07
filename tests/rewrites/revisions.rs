@@ -41,9 +41,7 @@ impl Projection for Holders {
 }
 
 impl Projects<Account> for Holders {
-    fn consumes(event: &AccountEvent) -> bool {
-        matches!(event, AccountEvent::AccountOpened { .. })
-    }
+    const ON: Variants<AccountEvent> = variants![AccountEvent::AccountOpened];
 
     fn keys(source: &Ref<Account>, event: &AccountEvent, (): &()) -> Vec<To> {
         match event {

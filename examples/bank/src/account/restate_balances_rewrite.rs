@@ -11,6 +11,8 @@ pub struct RestateBalances {
 impl Rewrite for RestateBalances {
     const NAME: &'static str = "RestateBalances";
     type Aggregate = Account;
+    const CHANGES: Variants<AccountEvent> =
+        variants![AccountEvent::MoneyDeposited, AccountEvent::MoneyWithdrawn];
 
     fn event(&self, event: &AccountEvent, _: &Envelope<'_>) -> Option<AccountEvent> {
         Some(match event {

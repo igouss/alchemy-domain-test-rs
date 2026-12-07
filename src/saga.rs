@@ -57,8 +57,8 @@ pub enum SagaStatus<O, R> {
 /// What a wait in a saga run answers once the run is interrupted (upstream's
 /// interruption, where a run is stopped where it waits): a typed saga's wait
 /// ends the run there, and a model defined at run time is told, to stop
-/// where it waits and undo what it did (upstream's compensations) before it
-/// ends interrupted.
+/// where it waits before it ends interrupted. Either way the run's
+/// compensations ([`Effects::compensate`]) run before it ends.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Interrupted;
 

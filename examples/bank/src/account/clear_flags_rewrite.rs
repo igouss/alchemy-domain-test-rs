@@ -9,6 +9,7 @@ pub struct ClearFlags;
 impl Rewrite for ClearFlags {
     const NAME: &'static str = "ClearFlags";
     type Aggregate = Account;
+    const CHANGES: Variants<AccountEvent> = variants![AccountEvent::AccountFlagged];
 
     fn event(&self, event: &AccountEvent, _: &Envelope<'_>) -> Option<AccountEvent> {
         match event {

@@ -11,6 +11,10 @@ pub struct ForgetOwner {
 impl Rewrite for ForgetOwner {
     const NAME: &'static str = "ForgetOwner";
     type Aggregate = Account;
+    const CHANGES: Variants<AccountEvent> = variants![
+        AccountEvent::AccountOpened,
+        AccountEvent::BalanceBroughtForward
+    ];
 
     fn event(&self, event: &AccountEvent, _: &Envelope<'_>) -> Option<AccountEvent> {
         match event {

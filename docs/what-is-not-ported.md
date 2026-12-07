@@ -16,7 +16,6 @@ Up: [README.md](../README.md)
   - the schema fit and the conformance of what the explorer read
 
   Those rules are checked.
-- **Fault injection** in `Verify` (events delivered twice, saga steps run twice).
 - **Blocks**: Apis, and hosting on a platform (Durable Objects, a deployed server). A model runs outside a story
   in memory: see "Running a model outside a story".
 - Of the vault: the live vault (`VaultLive`, AES-256-GCM, key stores and key wraps), since a story always runs
@@ -41,12 +40,6 @@ Up: [README.md](../README.md)
   typed view's routes are values its `key_of` answers, not handler maps), and `UnhandledCommand` when the command
   is sent (a typed aggregate decides each command it lists by its `Decides` impl); a `decide` the binding cannot
   call faults the run, as one that throws does, where upstream's dies.
-- Of rewrites' reach: a typed rewrite names no tags (its `event` is given every event, as a typed view or
-  projection takes every event of its source), so it reaches every projection built from its aggregate, and a
-  typed projection that does not follow it refuses the model even where upstream, whose rewrite names the tags
-  it changes and whose projection the tags it takes, would build. A `Rewrites` impl that changes nothing
-  follows it. A model defined at run time names both (`RewriteSpec::changes`, `ProjectionSourceSpec::on`), and
-  reaches as upstream does.
 - Of stories: the steps `Probe` and `Loose`, internal to upstream's `Verify` (Verify/internal/Histories.ts replays
   a found history with them: `Probe` reads the model mid-story, `Loose` lets a later command be rejected with no
   step saying so); the port's `Verify` checks its runs itself and replays nothing through a story. `Story.make`'s
@@ -87,3 +80,46 @@ Up: [README.md](../README.md)
   where upstream's reads only a failure's tag and counts `ok`; a policy's or saga's run interrupted when the story
   ends is not counted. No exporter: a `Tracer` and a `Meter` are where an OpenTelemetry SDK plugs in.
 
+### Out of scope
+
+Besides what is above, these of upstream's `Verify` and explorer are left out, each for its reason:
+
+- **Command values a solver picks** (Explore.ts): upstream's explorer reads the TypeScript of `decide` and
+  `evolve` and asks a solver for the command values that take a sequence down each path. Here the search sends
+  the values `Verify::commands` lists, and every value is the prover's: a proof decides each command over every
+  input, and a command it breaks a rule with joins the search. Picking values by path takes a reader of Rust's
+  `decide`, a second prover beside `alchemy-domain-prove`.
+- **`allow.skipped`**: upstream's explorer leaves out a policy it cannot follow until it is allowed by name; the
+  port's search runs every policy, so none is left out.
+- **Disagreements between the explorer and the code** ("a model that does not do what the explorer read is not
+  verified"): upstream checks its TypeScript reader against the code it read. The port's search runs the code,
+  and what the prover does not follow is `NotTranslated` at the line.
+
+### Planned
+
+What upstream has, checked at its HEAD, that would make a DDD test better and is not ported yet, ranked by
+gain per risk. Each is a feature to build, not a shortcut in what is ported. The prover's are in
+[prove/docs/short-of-upstreams-prover.md](../prove/docs/short-of-upstreams-prover.md).
+
+1. **Coverage in `Verify`'s report** (upstream's `outcomes`, `reached`, `endings`, `failures`, `idle`,
+   `unstarted` and `dead`; Explore.ts, Explore/internal/ModelSearch.ts): each event or rejection a command can
+   produce, each saga ending and each state variant, with the shortest sequence that reaches it, or "not
+   reached"; the commands no sequence gets accepted. Design: count them as the search runs, and list them in
+   `Report`. M.
+2. **Fault injection** in `Verify` (upstream's `faults: { redeliver, reorder, rerun }`, each on by default;
+   Explore.ts, Faults.test.ts), which checks that policies and sagas are idempotent. `reorder`: the exhaustive
+   search tries one other order of two units that conflict (a story already tries every order); S-M.
+   `redeliver`: a policy's delivery that called an external system or had a command refused is queued once more,
+   its commands under the same ids, and the calls it repeats are reported; M. `rerun`: one saga step runs again,
+   as if the run stopped before its result was kept; M.
+3. **Counterexamples as runnable code** (Explore/internal/Script.ts): a model's counterexample prints its
+   `when`s with `Debug` values and its rejections as comments, so pasted into a story it fails on the events it
+   does not assert. Design: record what each step committed and print `.then` and `.rejected` steps, and print
+   values as Rust that compiles (a derive beside `Message`). M.
+4. **Rewrites and compactions inside `Verify`'s sequences** (upstream's `histories` and `allow.lossy`, Verify.ts,
+   Verify/internal/Histories.ts, Histories.test.ts): each rewrite and compaction applied at each point of each
+   sequence, checking that the invariants still hold and that views rebuilt after a compaction read as the
+   events do. Design: `Verify::rewrites([..])` given as `commands` are, `histories(n)` and `allow_lossy([..])`,
+   each change `Checked` at best. L.
+5. **`allow.truncated`**: a search whose budget runs out fails here (`the budget of N sequences ran out`);
+   upstream lets it pass when allowed. Design: `Verify::allow_truncated()`. S.

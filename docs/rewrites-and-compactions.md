@@ -4,12 +4,15 @@ Up: [README.md](../README.md)
 
 A rewrite changes the events an instance has already recorded: to remove personal data, or to correct what
 should never have been stored. Its value is its input; `event` keeps (`Some` of the same event), replaces
-(`Some` of another) or removes (`None`) each stored event, given its envelope:
+(`Some` of another) or removes (`None`) each stored event of the variants it `CHANGES` (every one, unless said
+otherwise), given its envelope; it keeps the others:
 
 ```rust
 impl Rewrite for ForgetOwner {
     const NAME: &'static str = "ForgetOwner";
     type Aggregate = Account;
+    const CHANGES: Variants<AccountEvent> =              // upstream's `events`: the variants it may change
+        variants![AccountEvent::AccountOpened, AccountEvent::BalanceBroughtForward];
     fn event(&self, event: &AccountEvent, _: &Envelope<'_>) -> Option<AccountEvent> {
         match event {
             AccountEvent::AccountOpened { owner, tax_id } if *owner == self.owner => {
@@ -31,7 +34,7 @@ impl Compaction for BringForward {
 
 Model::builder("Bank")
     .rewrite::<ForgetOwner>()
-    .rewrite::<DeleteAccount>()                  // fn deletes(&self) -> bool { true }
+    .rewrite::<DeleteAccount>()                  // const DELETES: bool = true;
     .compaction::<BringForward>()                    // BringForward: Default, or compaction_with(|r| ..): `archive` keeps what it replaces
 
 story().scenario()
@@ -45,7 +48,7 @@ story().scenario()
 - A rewrite refolds the instance's state from its kept events. Sequence numbers never change: a removed event
   leaves a gap, and the next commit continues from the version. If the state breaks one of the aggregate's
   `invariants()`, nothing changes and it is refused with `InvariantBroken` (the story fails `Rewrite: X would
-  leave Account/a-1 breaking its invariant 'NeverOverdrawn'`). A delete (`deletes()`) removes every event, the
+  leave Account/a-1 breaking its invariant 'NeverOverdrawn'`). A delete (`DELETES`) removes every event, the
   state and the commands scheduled on the instance, and keeps the version; it breaks no invariant.
 - Then every view is rebuilt from the events as they are now, including the copies of events a compaction
   removed. Each projection is handed every input that changed (`Rewrites<S>`, listed with `.rewrites::<S>()`
@@ -60,9 +63,9 @@ story().scenario()
   `writes.append::<St>(event)` appends after every entry the key has, as upstream admits it (InMemory.ts
   `admitStreamWrite`: the row is after the key's last). Policies and sagas are not told: what they did has
   happened.
-- A rewrite reaches each projection that consumes its aggregate, or a view built from it (upstream's
-  `rewriteReach`): a typed rewrite's `event` is given every event, so every one may change (a model defined at
-  run time narrows it by tag: see "Models defined at run time"). Each run of the model
+- A rewrite reaches each projection given a variant it `CHANGES` (a projection's `ON`), from its aggregate or from
+  a view built from it, whose state rides on every event the view emits, so a view reached reaches whatever it
+  feeds (upstream's `rewriteReach`). A delete changes every variant. Each run of the model
   builds its handlers first, and a projection a rewrite reaches that does not follow it (no `Rewrites<S>` for that
   source) refuses the model then, with every such pair (upstream's `MissingRewriteHandler`, as its Layer is
   built): a story fails with that `DefinitionError` before its first step, and `HostBuilder::build` answers

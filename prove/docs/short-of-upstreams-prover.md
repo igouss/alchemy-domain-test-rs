@@ -14,3 +14,20 @@ Up: [prove/README.md](../README.md)
   `NotTranslated` at the line.
 - **Decisions** (above): not ported.
 
+### Planned
+
+Ranked by gain per risk; each is a feature to build, as decisions are (above).
+
+1. **Transitions over the step** (upstream's `{ before, after, command }` and its request contexts;
+   Transitions.test.ts `CountsWhatItWasAsked`, `OnlyAnAdminClears`): a `Transition` is `fn(&S, &S) -> bool`.
+   Design: a transition over the step (before, command, contexts, after), given the command and contexts the
+   prover already makes, with its meaning in lock files. M, public API change.
+2. **Symbolic durations and `DateTime.distance`** (Prove/internal/Library.ts, Time.test.ts): a `Timestamp` moves
+   by a concrete `Duration` only, and two cannot be subtracted. Design: a span of symbolic milliseconds,
+   `Timestamp - Timestamp`, `Timestamp ± span`, and its arithmetic and comparisons. M.
+3. **Suggested invariants** (Suggest.ts): above. M.
+4. **Proving rewrites and compactions** (Prove.ts `rewriteReport`, `compactionReport`): fold the events and the
+   rewritten ones symbolically, and compare. M-L; after rewrites run in `Verify`'s sequences
+   ([docs/what-is-not-ported.md](../../docs/what-is-not-ported.md)).
+5. **Relations and model invariants** (Relations.ts, Induction.ts): above. L.
+6. **Decisions** (Prove.ts `decision`): [decisions-not-ported.md](decisions-not-ported.md). L.

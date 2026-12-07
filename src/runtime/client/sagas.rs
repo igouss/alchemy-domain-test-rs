@@ -4,8 +4,8 @@
 use crate::dynamic::Val;
 use crate::model::Services;
 use crate::runtime::{
-    Consumer, Effects, Resource, RunKey, RunStatus, RunTelemetry, Setup, Shared, TaskKey, TaskSpan,
-    Within,
+    ActiveRun, Consumer, Effects, Resource, RunKey, RunStatus, RunTelemetry, Setup, Shared,
+    TaskKey, TaskSpan, Within,
 };
 use crate::telemetry::{DomainAttribute, Link, SpanContext, SpanKind, SpanName, SpanStart};
 use std::rc::Rc;
@@ -77,13 +77,11 @@ pub(crate) fn start(rt: &Shared, starting: Starting<'_>) {
                 cause: parent,
                 correlation: Some(correlation),
             };
+            let key = run.key.clone();
+            let run = Rc::new(ActiveRun::new(run));
             let cx = Effects::new(rt.clone(), services, &id_base, Some(run.clone()), within);
-            let rt = rt.clone();
-            let running = handler(cx, run.key.clone(), input);
-            Box::pin(async move {
-                let ended = running.await;
-                rt.state_mut().end_run(&run, RunStatus::Ended(ended));
-            })
+            let body = handler(cx.clone(), key, input);
+            Box::pin(async move { run.conclude(&cx, body).await })
         }),
     );
 }

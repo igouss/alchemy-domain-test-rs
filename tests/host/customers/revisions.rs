@@ -15,6 +15,7 @@ pub struct ForgetOwner {
 impl Rewrite for ForgetOwner {
     const NAME: &'static str = "ForgetOwner";
     type Aggregate = Account;
+    const CHANGES: Variants<AccountEvent> = variants![AccountEvent::Opened, AccountEvent::Noted];
     fn event(&self, event: &AccountEvent, _: &Envelope<'_>) -> Option<AccountEvent> {
         match event {
             AccountEvent::Opened { customer_id, .. } if *customer_id == self.customer_id => {
@@ -37,6 +38,11 @@ pub struct ForgetOwnerForGood;
 impl Rewrite for ForgetOwnerForGood {
     const NAME: &'static str = "ForgetOwnerForGood";
     type Aggregate = Account;
+    const CHANGES: Variants<AccountEvent> = variants![
+        AccountEvent::Opened,
+        AccountEvent::Noted,
+        AccountEvent::BroughtForward,
+    ];
     fn event(&self, event: &AccountEvent, _: &Envelope<'_>) -> Option<AccountEvent> {
         match event {
             AccountEvent::Opened { customer_id, .. } => Some(AccountEvent::Opened {
@@ -62,9 +68,7 @@ pub struct DeleteCustomer;
 impl Rewrite for DeleteCustomer {
     const NAME: &'static str = "DeleteCustomer";
     type Aggregate = Customer;
-    fn deletes(&self) -> bool {
-        true
-    }
+    const DELETES: bool = true;
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
@@ -73,9 +77,7 @@ pub struct DeleteAccount;
 impl Rewrite for DeleteAccount {
     const NAME: &'static str = "DeleteAccount";
     type Aggregate = Account;
-    fn deletes(&self) -> bool {
-        true
-    }
+    const DELETES: bool = true;
 }
 
 /// Moves an account to another customer, as if it had always been theirs.
@@ -87,6 +89,8 @@ pub struct Reassign {
 impl Rewrite for Reassign {
     const NAME: &'static str = "Reassign";
     type Aggregate = Account;
+    const CHANGES: Variants<AccountEvent> =
+        variants![AccountEvent::Opened, AccountEvent::BroughtForward];
     fn event(&self, event: &AccountEvent, _: &Envelope<'_>) -> Option<AccountEvent> {
         Some(match event {
             AccountEvent::Opened { owner, .. } => AccountEvent::Opened {
@@ -111,6 +115,7 @@ pub struct Overdraw;
 impl Rewrite for Overdraw {
     const NAME: &'static str = "Overdraw";
     type Aggregate = Account;
+    const CHANGES: Variants<AccountEvent> = variants![AccountEvent::Deposited];
     fn event(&self, event: &AccountEvent, _: &Envelope<'_>) -> Option<AccountEvent> {
         Some(match event {
             AccountEvent::Deposited { amount, .. } => AccountEvent::Deposited {

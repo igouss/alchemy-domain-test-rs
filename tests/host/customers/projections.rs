@@ -89,9 +89,7 @@ impl Projection for Owners {
 }
 
 impl Projects<Emitted<Summary>> for Owners {
-    fn consumes(event: &AccountEvent) -> bool {
-        matches!(event, AccountEvent::Opened { .. })
-    }
+    const ON: Variants<AccountEvent> = variants![AccountEvent::Opened];
 
     fn project(
         &self,
@@ -164,12 +162,7 @@ fn card(summary: &AccountSummary) -> CardEvent {
 }
 
 impl Projects<Emitted<Summary>> for Cards {
-    fn consumes(event: &AccountEvent) -> bool {
-        matches!(
-            event,
-            AccountEvent::Opened { .. } | AccountEvent::Deposited { .. }
-        )
-    }
+    const ON: Variants<AccountEvent> = variants![AccountEvent::Opened, AccountEvent::Deposited];
 
     fn project(
         &self,

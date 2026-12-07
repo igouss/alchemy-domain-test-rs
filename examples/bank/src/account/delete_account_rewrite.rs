@@ -11,7 +11,5 @@ impl Rewrite for DeleteAccount {
     const NAME: &'static str = "DeleteAccount";
     type Aggregate = Account;
 
-    fn deletes(&self) -> bool {
-        true
-    }
+    const DELETES: bool = true;
 }

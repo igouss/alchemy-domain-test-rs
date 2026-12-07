@@ -1,12 +1,112 @@
 //! Saga runs: starting one, where it is and how it ended, its signals,
-//! and its sleeps and waits on the story's clock.
+//! its sleeps and waits on the story's clock, and its compensations.
 
-use crate::dynamic::{Key, Name, Val};
-use crate::runtime::{Note, Resource, RunKey, RunStatus, SignalKey, Starting, start};
+use crate::dynamic::{Key, Name, SagaRun, Val};
+use crate::message::Defect;
+use crate::runtime::{LocalFut, Note, Resource, RunKey, RunStatus, SignalKey, Starting, start};
 use crate::saga::Interrupted;
+use std::cell::{Cell, RefCell};
+use std::future::{Future, poll_fn};
+use std::pin::Pin;
+use std::task::Poll;
 use std::time::Duration;
 
 use super::{Effects, die, interrupt, pause};
+
+/// The saga run effects act in: which run, and the compensations of the
+/// steps it has done, in the order they were registered.
+pub(crate) struct ActiveRun {
+    pub(crate) key: RunKey,
+    compensations: RefCell<Vec<Compensation>>,
+    /// Its compensations are running: no wait of theirs is interrupted.
+    compensating: Cell<bool>,
+}
+
+/// Undoes a step of a saga run, with the run's effects.
+type Compensation = Box<dyn FnOnce(Effects) -> LocalFut>;
+
+impl ActiveRun {
+    pub(crate) fn new(key: RunKey) -> ActiveRun {
+        ActiveRun {
+            key,
+            compensations: RefCell::new(Vec::new()),
+            compensating: Cell::new(false),
+        }
+    }
+
+    /// Run its body, acting through `cx`, to its end, then end the run:
+    /// with its output or rejection, its death or its interruption, after
+    /// its compensations when it does not complete. Every compensation runs
+    /// (one registered while they run too), as upstream closes a scope with
+    /// every finalizer: the body's defect ends the run, else the first a
+    /// compensation dies with, else an interruption, else the body's end.
+    pub(crate) async fn conclude(&self, cx: &Effects, body: SagaRun) {
+        let end = cut_short(cx, body, || !self.compensations.borrow().is_empty()).await;
+        let mut undone = Ok(());
+        if !self.compensations.borrow().is_empty()
+            && (!matches!(end, Ok(Ok(_))) || cx.interruption().is_err())
+        {
+            self.compensating.set(true);
+            loop {
+                let next = self.compensations.borrow_mut().pop();
+                let Some(undo) = next else { break };
+                match (cut_short(cx, undo(cx.clone()), || true).await, &undone) {
+                    (Err(Cut::Died(defect)), Ok(()) | Err(Cut::Interrupted)) => {
+                        undone = Err(Cut::Died(defect));
+                    }
+                    (Err(Cut::Interrupted), Ok(())) => undone = Err(Cut::Interrupted),
+                    _ => {}
+                }
+            }
+        }
+        match (end, undone) {
+            (Err(Cut::Died(defect)), _) | (_, Err(Cut::Died(defect))) => die(&cx.rt, defect).await,
+            (Err(Cut::Interrupted), _) | (_, Err(Cut::Interrupted)) => interrupt(&cx.rt).await,
+            (Ok(ended), Ok(())) => {
+                (cx.rt.state_mut()).end_run(&self.key, RunStatus::Ended(ended));
+            }
+        }
+    }
+}
+
+/// How a saga run's body or one of its compensations was cut short.
+enum Cut {
+    Died(Defect),
+    Interrupted,
+}
+
+/// Poll `fut` until it ends. While `intercepts`, a death or an
+/// interruption ends it there instead of ending the task, and what it waited
+/// on goes with it, as when the runtime ends a task.
+async fn cut_short<F: Future + Unpin>(
+    cx: &Effects,
+    mut fut: F,
+    intercepts: impl Fn() -> bool,
+) -> Result<F::Output, Cut> {
+    poll_fn(move |context| {
+        if let Poll::Ready(ended) = Pin::new(&mut fut).poll(context) {
+            return Poll::Ready(Ok(ended));
+        }
+        if !intercepts() {
+            return Poll::Pending;
+        }
+        let mut inner = cx.rt.state_mut();
+        let cut = match inner.polling.note.take() {
+            Some(Note::Died(defect)) => Cut::Died(defect),
+            Some(Note::Interrupted) => Cut::Interrupted,
+            note => {
+                inner.polling.note = note;
+                return Poll::Pending;
+            }
+        };
+        let task = inner.running();
+        inner.calls.retain(|call| call.how.task != task);
+        inner.run_waiters.retain(|(_, waiting)| *waiting != task);
+        inner.polling.external = false;
+        Poll::Ready(Err(cut))
+    })
+    .await
+}
 
 impl Effects {
     /// End the task with a defect unless the model has the saga `key`.
@@ -60,9 +160,12 @@ impl Effects {
         let Some(run) = &self.run else {
             return Ok(());
         };
+        if run.compensating.get() {
+            return Ok(());
+        }
         let mut inner = self.rt.state_mut();
-        inner.polling.access.read(Resource::Run((**run).clone()));
-        if inner.interrupts.contains(&**run) {
+        inner.polling.access.read(Resource::Run(run.key.clone()));
+        if inner.interrupts.contains(&run.key) {
             Err(Interrupted)
         } else {
             Ok(())
@@ -163,7 +266,7 @@ impl Effects {
             .await;
         };
         let key = SignalKey {
-            run: (*run).clone(),
+            run: run.key.clone(),
             signal: signal.clone(),
         };
         loop {
@@ -188,5 +291,25 @@ impl Effects {
             )
             .await;
         }
+    }
+
+    /// In a saga run: undo a step it has done, should the run not complete
+    /// (upstream's `withCompensation`). Register it once the step is done.
+    /// When the run is rejected, dies or is interrupted, its compensations
+    /// run last-first, each handed the run's effects, and then the run ends
+    /// as it would have: no wait of theirs is interrupted, every one runs,
+    /// and one that dies ends the run died with its defect, unless the run
+    /// died of its own. A run that completes runs none.
+    /// Outside a saga run, the task ends with a defect.
+    pub async fn compensate<F, Fut>(&self, undo: F)
+    where
+        F: FnOnce(Effects) -> Fut + 'static,
+        Fut: Future<Output = ()> + 'static,
+    {
+        let Some(run) = &self.run else {
+            return die(&self.rt, "a compensation is registered outside a saga run").await;
+        };
+        let undo: Compensation = Box::new(move |cx| Box::pin(undo(cx)));
+        run.compensations.borrow_mut().push(undo);
     }
 }

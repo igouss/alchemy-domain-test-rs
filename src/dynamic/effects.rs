@@ -76,9 +76,9 @@ impl Effects {
     ///
     /// Like every wait of a saga run here, it answers `Err(Interrupted)`
     /// once the run is interrupted ([`interrupt_saga`](Self::interrupt_saga)),
-    /// and the handler stops where it waits: it undoes what it did, as
-    /// upstream's compensations do, and ends with
-    /// [`interrupted`](Self::interrupted).
+    /// and the handler stops where it waits, and ends with
+    /// [`interrupted`](Self::interrupted); its compensations
+    /// ([`compensate`](Self::compensate)) run then.
     ///
     /// # Errors
     /// The run was interrupted.

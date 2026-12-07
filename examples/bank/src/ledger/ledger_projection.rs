@@ -53,12 +53,8 @@ impl Rewrites<Account> for Ledger {
 }
 
 impl Projects<Account> for Ledger {
-    fn consumes(event: &AccountEvent) -> bool {
-        matches!(
-            event,
-            AccountEvent::MoneyDeposited { .. } | AccountEvent::MoneyWithdrawn { .. }
-        )
-    }
+    const ON: Variants<AccountEvent> =
+        variants![AccountEvent::MoneyDeposited, AccountEvent::MoneyWithdrawn];
 
     fn project(&self, input: &Input<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
         let id = format!("{}:{}", input.envelope.stream, input.envelope.seq);
@@ -76,9 +72,7 @@ impl Projects<Account> for Ledger {
 }
 
 impl Projects<Transfer> for Ledger {
-    fn consumes(event: &TransferEvent) -> bool {
-        matches!(event, TransferEvent::TransferRequested { .. })
-    }
+    const ON: Variants<TransferEvent> = variants![TransferEvent::TransferRequested];
 
     fn keys(_: &Ref<Transfer>, event: &TransferEvent, (): &()) -> Vec<To> {
         match event {

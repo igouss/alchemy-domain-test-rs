@@ -124,7 +124,8 @@ DynScenario::new()
   emits 'E'`; an aggregate emits its `events`, a view its `events`, either anything when it declares none).
   `RewriteSpec::changes` lists the tags a rewrite's `event` is given (upstream's rewrite `events`, a handler per
   tag); it keeps the others, and reaches a projection only through what it takes of them (a rewrite that deletes
-  reaches every consumer of its aggregate). `ProjectionHandler::rewriter` gives, per run and source, how the
+  reaches every consumer of its aggregate); a typed rewrite's `CHANGES` and a typed projection's `ON` lower to
+  them. `ProjectionHandler::rewriter` gives, per run and source, how the
   handler follows rewrites, or `None`; a reached one that does not refuses the model as the run builds its handlers
   (`Halt::Refused` for a story). A rewrite's `event` may answer a defect (upstream's `InvalidRewrite`, a
   handler that returned nothing): the rewrite fails and nothing changes. `QuerySpec::waits_for(Wait)` declares

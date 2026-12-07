@@ -13,7 +13,7 @@ use crate::dynamic::{
     DeliveryVal, EntryVal, Fault, InputVal, Name, ProjectionHandler, ProjectionSourceSpec,
     ProjectionSpec, Rewriter, RewrittenVal, StreamSpec, Val,
 };
-use crate::message::{Defect, Message, typed};
+use crate::message::{Defect, Message, Variants, typed};
 use crate::resources::Resources;
 use crate::runtime::DeliveryId;
 use crate::time::Timestamp;
@@ -48,10 +48,11 @@ pub trait Projection: Sized + 'static {
 
 /// How a projection consumes one source's events.
 pub trait Projects<S: Source>: Projection {
-    /// The events it consumes (upstream's `on`): every one, unless said otherwise.
-    fn consumes(_event: &S::Event) -> bool {
-        true
-    }
+    /// The variants of the source's events it consumes (upstream's `on`):
+    /// every one, unless said otherwise:
+    /// `const ON: Variants<AccountEvent> = variants![AccountEvent::Opened];`.
+    /// A rewrite reaches it only through these.
+    const ON: Variants<S::Event> = Variants::ALL;
 
     /// The keys (and routes) an input goes to, given the source's state after
     /// the event (a view's, or `()` for an aggregate): the source's id, unless
@@ -421,13 +422,15 @@ impl<P: Projection> ProjectionSources<P> {
     where
         P: Projects<S>,
     {
-        let spec = ProjectionSourceSpec::new(S::origin())
-            .consumes(|event: &Val| Ok(<P as Projects<S>>::consumes(typed(event, "an event")?)))
-            .keys(|delivered: &DeliveryVal<'_>| {
+        let mut spec =
+            ProjectionSourceSpec::new(S::origin()).keys(|delivered: &DeliveryVal<'_>| {
                 let (event, state) = parts::<S>(delivered.event, delivered.state)?;
                 let source = Ref::new(delivered.source.key());
                 Ok(<P as Projects<S>>::keys(&source, event, state))
             });
+        if let Some(tags) = <P as Projects<S>>::ON.tags() {
+            spec = spec.on(tags.iter().copied());
+        }
         self.sources.push(ProjectionSourceSpec {
             ty: Some(S::block_type()),
             ..spec

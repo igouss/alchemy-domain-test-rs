@@ -31,7 +31,7 @@
 //! | [`query`] | questions answered from a projection's store: `Query`, `Answers`, `AnswersPages`, `PagedQuery` |
 //! | [`rewrite`] | rewrites and compactions of recorded events |
 //! | [`model`] | the model and its declaration: `Model`, `ModelBuilder`, `World`, `Resources`, `Services`, definition errors |
-//! | [`message`] | the values blocks exchange (`Message`, `Matches`, `Redacted`, `Never`) and how a handler ends (`Exit`, `Defect`) |
+//! | [`message`] | the values blocks exchange (`Message`, `Matches`, `Redacted`, `Never`), some variants of an event type (`Variants`, [`variants!`]), and how a handler ends (`Exit`, `Defect`) |
 //! | [`vault`] | sealed values and the story's vault |
 //! | [`time`] | `Timestamp` |
 //! | [`story`] | given / when / then stories: `Story`, `Scenario`, `StoryFailure` |

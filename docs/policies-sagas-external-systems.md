@@ -55,12 +55,32 @@ signal, a sleep, a call or another run's result stops there, and one between wai
 it). A run that has not started, or has ended, is left as it is. What waits for an interrupted run's result is
 interrupted with it: a saga run ends interrupted too, and a policy's reaction fails the story (`policy P ← E (S#n)
 was interrupted`), as upstream's interrupted reaction is one of its failures. A typed saga is stopped at its
-`.await` and dropped, as a Rust future is cancelled: it has no compensations to run (upstream's
-`withCompensation` is an Effect finalizer, and a Rust saga undoes what it did in its own code, as on a
-rejection). A model defined at run time is told instead (see "Models defined at run time"), so it can undo what
-it did before it ends. Among how a run ends, a death outranks a rejection, which outranks an interruption
+`.await` and dropped, as a Rust future is cancelled; a model defined at run time is told instead (see "Models
+defined at run time"), so it can stop where it waits. Among how a run ends, a death outranks a rejection, which outranks an interruption
 (upstream's `statusOf`): an interrupted run that still returns its output ends interrupted. `Host::interrupt::<S>(key)`
 does the same from outside.
+
+`cx.compensate(undo).await` undoes a step a saga run has done, should the run not complete (upstream's
+`withCompensation`, Saga.ts): register it once the step is done.
+
+```rust
+cx.send(WithdrawMoney { account_id: from.clone(), amount }).await.map_err(|_| TransferRefused::SourceShort)?;
+cx.compensate(move |cx| async move {
+    let _ = cx.send(DepositMoney { account_id: from, amount }).await;   // put the money back
+})
+.await;
+cx.send(DepositMoney { account_id: to, amount }).await.map_err(|_| TransferRefused::DestinationRefused)?;
+```
+
+When the run is rejected, dies or is interrupted, its compensations run last-first, each handed the run's
+`Effects` (without the services a `with` gave the body), on the run's own task; then the run ends as it would
+have. As upstream's are finalizers, no wait in a compensation is interrupted, and every one runs, even after one
+dies (and one registered while they run). A run that died keeps its own defect; otherwise one whose compensation
+dies ends `Died` with the first such defect, which a story must assert (`saga Unwind run t-1 died with compensation failed, which no
+step asserts`). A run that completes runs none; one interrupted as it returns its output ends interrupted, and runs
+them. Outside a saga run, `compensate` ends the task with a defect (`a compensation is registered outside a saga
+run`). A run defined at run time registers them the same way; one written in JavaScript undoes what it did itself
+when its wait rejects with `INTERRUPTED`.
 
 A policy lists its sources (aggregates, or views' emitted events) and implements `Reacts<S>` for each, as a view
 implements `Folds<S>`. It runs in order per key: its source instance, unless `keys` says otherwise (upstream's

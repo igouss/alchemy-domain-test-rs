@@ -19,7 +19,7 @@ impl Projection for Ledger {
 }
 
 impl Projects<Transfer> for Ledger {
-    fn consumes(event: &TransferEvent) -> bool { .. }                  // upstream's `on`
+    const ON: Variants<TransferEvent> = variants![TransferEvent::TransferRequested];   // upstream's `on`
     fn keys(_: &Ref<Transfer>, event: &TransferEvent, (): &()) -> Vec<To> {
         match event {
             TransferEvent::TransferRequested { from, to, .. } => {
@@ -40,6 +40,9 @@ Model::builder("Bank")
     .stream::<AccountCard>()                     // impl Stream for AccountCard { type Event = CardEvent; }
 ```
 
+- `ON` names the variants of the source's events it consumes (every one, unless said otherwise); `variants!`
+  checks that each is a variant of the event type. A rewrite reaches the projection only through them (see
+  "Rewrites and compactions").
 - An `Input` carries the key and route it was routed to, the source, the event, the source's state (a view's,
   or `()`), the event's `Envelope` (for a view's event: `View/key`, its emission's number, and the command
   that caused it) and its `position` in the key's input log (routes to one key share it).

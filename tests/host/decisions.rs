@@ -114,6 +114,7 @@ pub struct HideSender;
 impl Rewrite for HideSender {
     const NAME: &'static str = "HideSender";
     type Aggregate = Account;
+    const CHANGES: Variants<AccountEvent> = variants![AccountEvent::TransferReceived];
     fn event(&self, event: &AccountEvent, _: &Envelope<'_>) -> Option<AccountEvent> {
         Some(match event {
             AccountEvent::TransferReceived { amount, .. } => AccountEvent::TransferReceived {

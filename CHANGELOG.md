@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- Typed rewrites name the variants they change, and typed projections the variants they consume, as upstream's
+  rewrite `events` and projection `on` do: `Rewrite::CHANGES` and `Projects::ON`, each a `Variants<E>`
+  (every variant by default) named with `variants![AccountEvent::Opened, AccountEvent::Noted]`, which checks
+  that each is a variant of the type (`Variants` and `variants!` are in the prelude). A rewrite's `event` is
+  given only the events it changes, and it reaches a projection only through a variant the projection
+  consumes, directly or through a view: a projection it does not reach need not follow it, where every typed
+  projection of the aggregate had to. `Projects::consumes` is removed (`ON` replaces it), and so are the
+  dynamic layer's `ProjectionSourceSpec::consumes` and `Consumes`, which only it used. `Rewrite::deletes()` is
+  now `const DELETES: bool`, as upstream's `delete: true` is a fact of the rewrite, not of its input.
+- Saga compensations (upstream's `withCompensation`): `cx.compensate(|cx| async move { .. }).await` registers the
+  undo of a step a saga run has done. When the run is rejected, dies or is interrupted (including one
+  interrupted as it returns its output), its compensations run last-first on the run's own task, with no wait
+  of theirs interrupted, then the run ends as it would have; every one runs, and a compensation that dies
+  ends the run `Died` with its defect, unless the run died of its own. Outside a saga run it ends the task with a defect. The bank example's transfer saga refunds the
+  debit through one.
+
 - `Dialect::show` and `Dialect::brief` are given the model's `&Val` (and `Ended` carries `&Val`s) instead of a
   `&dyn Debug`, so a dialect can tell the values it writes apart by type. What a report shows that is not one of
   the model's values (a typed story's pattern, a service a spec provides, a check the code holds) is written as

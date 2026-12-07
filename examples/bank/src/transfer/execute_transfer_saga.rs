@@ -26,7 +26,8 @@ impl Signal for Approval {
     type Value = bool;
 }
 
-/// Move money: debit, credit, and refund when the credit fails. Large transfers wait a day for approval.
+/// Move money: debit, credit, and refund the debit when the run does not
+/// complete. Large transfers wait a day for approval.
 #[derive(Debug, Default)]
 pub struct ExecuteTransfer;
 
@@ -64,6 +65,17 @@ impl Saga for ExecuteTransfer {
             let _ = cx.send(settle(Some("source short"))).await;
             return Err(TransferRefused::SourceShort);
         }
+        let (from, amount) = (input.from.clone(), input.amount);
+        cx.compensate(move |cx| async move {
+            let _ = cx
+                .with(CurrentActor::System)
+                .send(DepositMoney {
+                    account_id: from,
+                    amount,
+                })
+                .await;
+        })
+        .await;
         if cx
             .send(DepositMoney {
                 account_id: input.to.clone(),
@@ -72,13 +84,6 @@ impl Saga for ExecuteTransfer {
             .await
             .is_err()
         {
-            // The compensation: put the money back.
-            let _ = cx
-                .send(DepositMoney {
-                    account_id: input.from.clone(),
-                    amount: input.amount,
-                })
-                .await;
             let _ = cx.send(settle(Some("destination refused"))).await;
             return Err(TransferRefused::DestinationRefused);
         }

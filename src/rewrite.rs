@@ -11,19 +11,21 @@ use crate::aggregate::{Aggregate, Envelope};
 use crate::dynamic::{
     BatchVal, CompactionHandler, CompactionSpec, Fault, Name, RewriteSpec, StreamRef, Val,
 };
-use crate::message::Defect;
-use crate::message::{Message, typed};
+use crate::message::{Defect, Message, Variants, typed};
 use crate::resources::Resources;
 use std::fmt;
 use std::rc::Rc;
 
 /// A change to the events an aggregate instance has already recorded: the
 /// value is the rewrite's input (whose data to remove, say). Each stored
-/// event is kept, replaced by another of the aggregate's events, or removed.
+/// event of the variants it [changes](Self::CHANGES) is kept, replaced by
+/// another of the aggregate's events, or removed.
 ///
 /// Running it changes the instance's stored events and state, then every
 /// view and projection built from them: views are rebuilt, and a projection
 /// is handed each input that changed ([`Rewrites`](crate::projection::Rewrites)).
+/// A projection given none of the variants it changes, directly or through
+/// a view, is not reached, and need not follow it.
 /// Sequence numbers never change: a removed event leaves a gap. Policies and
 /// sagas are not told, since what they did has already happened. A rewrite
 /// that would leave the state breaking one of the aggregate's invariants is
@@ -36,24 +38,30 @@ pub trait Rewrite: Message {
     /// The aggregate whose instances it rewrites.
     type Aggregate: Aggregate;
 
-    /// What it does with one stored event, given the event's envelope:
-    /// `Some` of the same event keeps it, `Some` of another replaces it, and
-    /// `None` removes it. Every event is kept unless said otherwise. Pure:
-    /// a rewrite that runs twice changes nothing the second time.
+    /// The variants of the aggregate's events it may change (upstream's
+    /// rewrite `events`, a handler per event): `event` is given only those,
+    /// and the others are kept. Every variant, unless said otherwise:
+    /// `const CHANGES: Variants<AccountEvent> = variants![AccountEvent::Opened];`.
+    const CHANGES: Variants<<Self::Aggregate as Aggregate>::Event> = Variants::ALL;
+
+    /// Whether it removes the instance (upstream's `delete: true`): every
+    /// event, its state, and the commands scheduled on it. Its id is never
+    /// reused for another history: a command sent to it afterwards starts
+    /// from the initial state, at the version it had. A delete breaks no
+    /// invariant, and `event` is not asked.
+    const DELETES: bool = false;
+
+    /// What it does with one stored event of the variants it changes, given
+    /// the event's envelope: `Some` of the same event keeps it, `Some` of
+    /// another replaces it, and `None` removes it. Every event is kept
+    /// unless said otherwise. Pure: a rewrite that runs twice changes nothing
+    /// the second time.
     fn event(
         &self,
         event: &<Self::Aggregate as Aggregate>::Event,
         _envelope: &Envelope<'_>,
     ) -> Option<<Self::Aggregate as Aggregate>::Event> {
         Some(event.clone())
-    }
-
-    /// Whether it removes the instance: every event, its state, and the
-    /// commands scheduled on it. Its id is never reused for another history:
-    /// a command sent to it afterwards starts from the initial state, at the
-    /// version it had. A delete breaks no invariant, and `event` is not asked.
-    fn deletes(&self) -> bool {
-        false
     }
 }
 
@@ -237,13 +245,18 @@ impl fmt::Display for Unlisted {
 
 /// A rewrite of type `R`, lowered: `R`'s value is its input.
 pub(crate) fn rewrite_spec<R: Rewrite>() -> RewriteSpec {
-    let spec = RewriteSpec::new(Name::of_static(R::NAME), <R::Aggregate as Aggregate>::NAME)
+    let mut spec = RewriteSpec::new(Name::of_static(R::NAME), <R::Aggregate as Aggregate>::NAME)
         .event(|input: &Val, event: &Val, envelope: &Envelope<'_>| {
             let input = typed::<R>(input, "a rewrite")?;
             let event = typed::<<R::Aggregate as Aggregate>::Event>(event, "an event")?;
             Ok(Ok(input.event(event, envelope).map(Val::new)))
-        })
-        .deletes(|input: &Val| input.downcast_ref::<R>().is_some_and(Rewrite::deletes));
+        });
+    if let Some(tags) = R::CHANGES.tags() {
+        spec = spec.changes(tags.iter().copied());
+    }
+    if R::DELETES {
+        spec = spec.deletes(|_: &Val| true);
+    }
     RewriteSpec {
         listing: spec.listing.typed::<R, R::Aggregate>(),
         ..spec

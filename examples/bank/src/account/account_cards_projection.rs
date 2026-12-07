@@ -43,12 +43,8 @@ impl Rewrites<Account> for AccountCards {
 }
 
 impl Projects<Account> for AccountCards {
-    fn consumes(event: &AccountEvent) -> bool {
-        matches!(
-            event,
-            AccountEvent::MoneyDeposited { .. } | AccountEvent::MoneyWithdrawn { .. }
-        )
-    }
+    const ON: Variants<AccountEvent> =
+        variants![AccountEvent::MoneyDeposited, AccountEvent::MoneyWithdrawn];
 
     fn project(
         &self,

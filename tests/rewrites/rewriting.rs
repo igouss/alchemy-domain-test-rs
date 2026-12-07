@@ -220,36 +220,87 @@ impl Projection for Deposits {
 }
 
 impl Projects<Account> for Deposits {
+    const ON: Variants<AccountEvent> = variants![AccountEvent::MoneyDeposited];
+
     fn project(&self, _: &Input<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
         Ok(())
     }
 }
 
-// Rewrite.test.ts, "fails to build when a projection a rewrite reaches has
-// no rewrite handler": what a rewrite reaches is what it may change, every
-// event of its aggregate for a rewrite of this port's (its `event` is
-// given each one), so the model is refused as a run builds its handlers,
-// whatever the story runs.
-#[test]
-fn a_projection_a_rewrite_reaches_without_a_rewrite_handler_refuses_the_story() {
-    let model = Model::builder("Accounts")
+/// Every deposit and every flag, with no rewrite handler.
+#[derive(Default)]
+struct Movements;
+
+impl Projection for Movements {
+    const NAME: &'static str = "Movements";
+    fn sources(sources: &mut ProjectionSources<Self>) {
+        sources.from::<Account>();
+    }
+}
+
+impl Projects<Account> for Movements {
+    const ON: Variants<AccountEvent> =
+        variants![AccountEvent::MoneyDeposited, AccountEvent::AccountFlagged];
+
+    fn project(&self, _: &Input<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
+        Ok(())
+    }
+}
+
+/// A model of accounts, their rewrites, and `P`.
+fn accounts_with<P: Projection + Default>() -> Model {
+    Model::builder("Accounts")
         .aggregate::<Account>()
-        .projection::<Deposits>()
+        .projection::<P>()
         .rewrite::<ClearFlags>()
         .rewrite::<ForgetOwner>()
         .build()
-        .expect("a model");
+        .expect("a model")
+}
+
+// Rewrite.test.ts, "fails to build when a projection a rewrite reaches has
+// no rewrite handler": a rewrite reaches a projection given a variant it
+// changes, so the model is refused as a run builds its handlers, whatever
+// the story runs, and names only the rewrites that reach it.
+#[test]
+fn a_projection_a_rewrite_reaches_without_a_rewrite_handler_refuses_the_story() {
     let sam = Account::at("sam-1");
-    let failed = Story::new(model)
+    let failed = Story::new(accounts_with::<Movements>())
         .scenario()
         .given(&sam, [opened("kim")])
         .outcome()
-        .expect_err("the projection cannot follow the rewrites");
+        .expect_err("the projection cannot follow the rewrite");
     assert_eq!(failed.step(), 0);
     assert_eq!(
         failed.reason(),
-        "the model Accounts is not well defined:\n  - ClearFlags changes events Deposits is given, and Deposits has no rewrite handler: implement Rewrites for it and list its source with `rewrites` (a rewrite that does nothing is still written down)\n  - ForgetOwner changes events Deposits is given, and Deposits has no rewrite handler: implement Rewrites for it and list its source with `rewrites` (a rewrite that does nothing is still written down)"
+        "the model Accounts is not well defined:\n  - ClearFlags changes events Movements is given, and Movements has no rewrite handler: implement Rewrites for it and list its source with `rewrites` (a rewrite that does nothing is still written down)"
     );
+}
+
+#[test]
+fn a_projection_given_none_of_the_variants_a_rewrite_changes_need_not_follow_it() {
+    let sam = Account::at("sam-1");
+    Story::new(accounts_with::<Deposits>())
+        .scenario()
+        .given(
+            &sam,
+            [
+                opened("sam"),
+                deposited(100, 100),
+                AccountEvent::AccountFlagged { risk: 1.into() },
+            ],
+        )
+        .rewrite(
+            &sam,
+            ForgetOwner {
+                owner: "sam".into(),
+            },
+        )
+        .rewrite(&sam, ClearFlags)
+        .state_is(&sam, |account| {
+            account.owner == Some(Str::default()) && !account.flagged
+        })
+        .check();
 }
 
 /// Follows a rewrite into a stream it does not write.

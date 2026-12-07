@@ -5,6 +5,8 @@ mod calls;
 mod commands;
 mod sagas;
 
+pub(crate) use sagas::ActiveRun;
+
 use crate::dynamic::{Key, RunCause, Val};
 use crate::message::{Defect, Message};
 use crate::model::{ModelDef, Services};
@@ -18,7 +20,7 @@ use std::future::poll_fn;
 use std::rc::Rc;
 use std::task::Poll;
 
-use super::{Inner, Note, Resource, RewriteFailure, RewriteRun, RunKey, SendMeta, Shared};
+use super::{Inner, Note, Resource, RewriteFailure, RewriteRun, SendMeta, Shared};
 use crate::telemetry::{self, ActiveSpan, AttributeValue, SpanContext};
 
 /// Return `Pending` once, saying why; merged with what other branches of the
@@ -78,7 +80,7 @@ pub struct Effects {
     pub(super) id_base: Rc<str>,
     pub(super) sent: Rc<Cell<u32>>,
     /// The saga run it belongs to, if any.
-    pub(super) run: Option<Rc<RunKey>>,
+    pub(super) run: Option<Rc<ActiveRun>>,
     /// The span and the flow it acts in.
     pub(super) within: Within,
 }
@@ -112,7 +114,7 @@ impl Effects {
         rt: Shared,
         services: Services,
         id_base: &str,
-        run: Option<RunKey>,
+        run: Option<Rc<ActiveRun>>,
         within: Within,
     ) -> Self {
         Effects {
@@ -120,7 +122,7 @@ impl Effects {
             services,
             id_base: id_base.into(),
             sent: Rc::new(Cell::new(0)),
-            run: run.map(Rc::new),
+            run,
             within,
         }
     }

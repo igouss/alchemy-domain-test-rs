@@ -35,8 +35,8 @@
 //!   service by its Rust type or its name: [`Key`], [`ServiceKey`].
 //! - A callback is named for its job, as the typed method it lowers is:
 //!   [`Decide`], [`Evolve`], [`Holds`], [`Reply`], [`KeysOf`],
-//!   [`FoldInto`], [`Emit`], [`ReactsTo`], [`Consumes`], [`Deletes`],
-//!   [`AnswerPage`]; and a
+//!   [`FoldInto`], [`Emit`], [`ReactsTo`], [`Deletes`], [`AnswerPage`];
+//!   and a
 //!   future for what is running: [`Reaction`], [`SagaRun`].
 //!
 //! A model built here, and a story of it (docs/models-defined-at-run-time.md
@@ -153,8 +153,8 @@ pub use policy::{
     TriggerVal,
 };
 pub use projection::{
-    BuildProjection, Consumes, EntryVal, InputVal, ProjectionHandler, ProjectionSourceSpec,
-    ProjectionSpec, Rewriter, RewrittenVal, StreamSpec,
+    BuildProjection, EntryVal, InputVal, ProjectionHandler, ProjectionSourceSpec, ProjectionSpec,
+    Rewriter, RewrittenVal, StreamSpec,
 };
 pub(crate) use query::BuiltQuery;
 pub use query::{

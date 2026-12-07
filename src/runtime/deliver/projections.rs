@@ -60,10 +60,6 @@ impl Inner {
         if !source.on.holds(delivery.event.tag()) {
             return Vec::new();
         }
-        match self.answered((source.consumes)(&delivery.event)) {
-            Some(true) => {}
-            Some(false) | None => return Vec::new(),
-        }
         self.answered((source.keys)(&delivery.delivered()))
             .map_or_else(Vec::new, by_key)
     }

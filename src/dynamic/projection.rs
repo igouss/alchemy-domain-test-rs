@@ -109,8 +109,6 @@ pub type Rewriter<'a> =
 
 /// Builds a projection's handler for one run, over the run's resources.
 pub type BuildProjection = Rc<dyn Fn(&mut Resources) -> Result<Rc<dyn ProjectionHandler>, Fault>>;
-/// Whether a consumer consumes an event.
-pub type Consumes = Rc<dyn Fn(&Val) -> Result<bool, Fault>>;
 
 /// One source a projection consumes: which events, and the keys each goes to.
 #[derive(Clone)]
@@ -118,9 +116,8 @@ pub struct ProjectionSourceSpec {
     pub(crate) origin: Origin,
     /// The Rust type of the source it was lowered from.
     pub(crate) ty: Option<TypeId>,
-    /// The events it consumes, by tag; `consumes` may pass over some of them.
+    /// The events it consumes, by tag.
     pub(crate) on: Tags,
-    pub(crate) consumes: Consumes,
     pub(crate) keys: KeysOf,
 }
 
@@ -141,27 +138,16 @@ impl ProjectionSourceSpec {
             origin,
             ty: None,
             on: Tags::Any,
-            consumes: Rc::new(|_: &Val| Ok(true)),
             keys: by_source_id(),
         }
     }
 
     /// The events it consumes, by tag (upstream's projection `on`). Without
-    /// it, every event `consumes` takes: a rewrite of the source's events
-    /// reaches the projection whatever they are.
+    /// it, every event: a rewrite of the source's events reaches the
+    /// projection whatever they are.
     #[must_use]
     pub fn on<N: Into<Name>>(mut self, tags: impl IntoIterator<Item = N>) -> ProjectionSourceSpec {
         self.on = Tags::of(tags);
-        self
-    }
-
-    /// Which of the events it consumes it takes.
-    #[must_use]
-    pub fn consumes(
-        mut self,
-        consumes: impl Fn(&Val) -> Result<bool, Fault> + 'static,
-    ) -> ProjectionSourceSpec {
-        self.consumes = Rc::new(consumes);
         self
     }
 
