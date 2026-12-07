@@ -7,6 +7,58 @@
 //! controls stamps commands and fires scheduled ones. A story fails on any
 //! committed event, rejection, external call or saga defect it does not
 //! account for, in any order its concurrent policies and saga steps can run.
+//!
+//! [`#[story]`](macro@story) lets a story write its values' literals bare
+//! (`amount: 100` for an `Int`), as the types their places declare.
+
+/// `#[story]`: inside the item it is on, a literal written where its place
+/// declares its type is written as that type, so a story writes
+/// `DepositMoney { account_id: "a-1", amount: 100 }` where a `Str` and an
+/// `Int` are expected. Feature `derive` (on by default).
+///
+/// A place declares its type in a struct literal's field (a struct's or an
+/// enum variant's) and in an argument of a tuple struct's or a tuple
+/// variant's constructor (`Some("sam")`, `CurrentActor::Customer("sam")`);
+/// and inside one, in each element of an array, a tuple, a `vec![..]`, a
+/// parenthesised value or a reference. An unsuffixed integer, float or
+/// string literal there, with its minus, becomes that type through
+/// [`IntLiteral`], [`FloatLiteral`] or [`StrLiteral`], and an error about
+/// it points at the literal. Everything else is left as written: function and
+/// method arguments (`Account::at("a-1")`), suffixed literals (`5_u8`),
+/// patterns, const contexts, and macros other than `std`'s `vec!` and
+/// `assert!` families, whose arguments are code like any other.
+///
+/// It only rewrites: a test is `#[test] #[story]`. It goes on a fn, an impl
+/// or an inline module, and in a doc test on its `main`:
+///
+/// ```
+/// # use alchemy_domain_test::prelude::*;
+/// # use bank_domain::*;
+/// #[story]
+/// fn main() {
+///     Story::new(bank())
+///         .scenario()
+///         .when(DepositMoney { account_id: "a-1", amount: 100 })
+///         .then(&Account::at("a-1"), [AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }])
+///         .replied(Balance { balance: 100 })
+///         .check();
+/// }
+/// ```
+///
+/// A literal in a pattern stays the literal it is, which an `Int` does not
+/// match: compare instead (`deposit.amount == 100`).
+///
+/// ```compile_fail,E0308
+/// # use alchemy_domain_test::prelude::*;
+/// # use bank_domain::DepositMoney;
+/// #[story]
+/// fn main() {
+///     let deposit = DepositMoney { account_id: "a-1", amount: 100 };
+///     if let DepositMoney { amount: 100, .. } = deposit {}
+/// }
+/// ```
+#[cfg(feature = "derive")]
+pub use alchemy_domain_derive::story;
 
 use crate::dynamic::OperationKey;
 use crate::message::Exit;
@@ -27,12 +79,14 @@ pub(crate) mod step;
 
 mod expected;
 mod explore;
+mod literal;
 mod replies;
 mod run;
 mod scenario;
 mod script;
 
 pub use expected::{Expected, any_order, in_order};
+pub use literal::{FloatLiteral, IntLiteral, StrLiteral};
 pub use report::{StepKind, StepReport, StepStatus, StoryFailure};
 pub use scenario::{After, Asked, Scenario};
 pub use script::ScriptStep;

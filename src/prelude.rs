@@ -3,8 +3,9 @@
 //!
 //! The traits a model's blocks implement (with the derives of [`Message`]
 //! and [`Symbolic`]), the values their handlers are handed, and what a test
-//! starts from: [`Model`], [`Story`], [`Verify`]; and for a system specified
-//! as a black box, event-sourced or not: [`Spec`], and the [`Driver`] it runs
+//! starts from: [`Model`], [`Story`] (and [`#[story]`](macro@story)),
+//! [`Verify`]; and for a system specified as a black box, event-sourced or
+//! not: [`Spec`], and the [`Driver`] it runs
 //! against ([`DriverBuilder`], [`HostDriver`]). Names generic enough to
 //! clash with a domain's own (`Input`, `Entry`, `Page`, `Batch`, `Run`,
 //! `Row`, `Report`, `Rule`) stay in their modules, as does everything a
@@ -22,6 +23,8 @@ pub use crate::query::{Answers, AnswersPages, Ask, Query, Waits};
 pub use crate::rewrite::{Compaction, Rewrite};
 pub use crate::saga::{Operation, Saga, SagaStatus, Signal};
 pub use crate::spec::Spec;
+#[cfg(feature = "derive")]
+pub use crate::story::story;
 pub use crate::story::{Story, any_order, in_order};
 pub use crate::symbolic::{Int, Str, Symbolic};
 pub use crate::time::Timestamp;

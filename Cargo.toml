@@ -15,7 +15,7 @@ include = ["/src/**", "/Cargo.toml", "/README.md", "/docs/**", "/LICENSE", "/CHA
 all-features = true
 
 [dependencies]
-# `#[derive(Message)]` and `#[derive(Symbolic)]`: a proc-macro crate with no dependencies of its own.
+# `#[derive(Message)]`, `#[derive(Symbolic)]` and `#[story]`.
 alchemy-domain-derive = { version = "0.1.0", path = "derive", optional = true }
 
 [dev-dependencies]

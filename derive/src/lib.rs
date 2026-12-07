@@ -1,4 +1,4 @@
-//! Derives for `alchemy-domain-test`:
+//! Derives and the `#[story]` attribute for `alchemy-domain-test`:
 //!
 //! - `#[derive(Message)]`: a message's tag, its struct's name or its enum's
 //!   variant, which stories and reports name it by (and for an enum,
@@ -10,10 +10,13 @@
 //!   an enum each variant explored with fresh fields; and `allowed`, whether
 //!   a value is one `fresh` makes: each field in its range, at its default,
 //!   and allowed by its own type.
+//! - `#[story]`: a literal written where its place declares its type (a
+//!   struct literal's field, a constructor's argument) is written as that
+//!   type: documented as `alchemy_domain_test::story::story`.
 //!
-//! The tokens are read by hand, so the derive has no dependencies. It reads
-//! what a domain type is: a struct (named, tuple or unit) or an enum, with
-//! generics and a `where` clause. A field takes
+//! The derives read the tokens by hand. They read what a domain type is: a
+//! struct (named, tuple or unit) or an enum, with generics and a `where`
+//! clause. A field takes
 //! `#[symbolic(range = 0..=255)]` (an `Int` kept in a range: a narrow
 //! integer) or `#[symbolic(default)]` (always `Default::default()`, for a
 //! field a proof does not vary, and which a state a command leaves keeps
@@ -21,6 +24,7 @@
 
 mod message;
 mod read;
+mod story;
 mod symbolic;
 
 use proc_macro::TokenStream;
@@ -56,6 +60,13 @@ pub fn derive_symbolic(input: TokenStream) -> TokenStream {
 #[proc_macro_derive(Message)]
 pub fn derive_message(input: TokenStream) -> TokenStream {
     emit(read_item(input, "Message").map(|item| message(&item)))
+}
+
+/// Writes each literal of a story where its place declares its type as
+/// that type: see `alchemy_domain_test::story::story`.
+#[proc_macro_attribute]
+pub fn story(args: TokenStream, item: TokenStream) -> TokenStream {
+    story::story(args.into(), item.into()).into()
 }
 
 fn emit(code: Result<String, String>) -> TokenStream {

@@ -1,6 +1,6 @@
 [package]
 name = "alchemy-domain-derive"
-description = "#[derive(Message)] and #[derive(Symbolic)] for alchemy-domain-test: no dependencies, the tokens are read by hand."
+description = "#[derive(Message)], #[derive(Symbolic)] and #[story] for alchemy-domain-test."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,6 +12,11 @@ include = ["/src/**", "/Cargo.toml", "/LICENSE"]
 
 [lib]
 proc-macro = true
+
+[dependencies]
+proc-macro2 = "1.0.107"
+quote = "1.0.47"
+syn = { version = "3.0.10", default-features = false, features = ["full", "parsing", "printing", "proc-macro", "visit-mut"] }
 
 [lints]
 workspace = true

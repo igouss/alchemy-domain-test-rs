@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- `#[story]` (feature `derive`, in the prelude): inside the fn, impl or inline module it is on, a story writes its
+  values' literals bare, as upstream's do: `DepositMoney { account_id: "a-1", amount: 100 }` where a `Str` and an
+  `Int` are expected. A literal in a struct literal's field or a tuple struct's or tuple variant's constructor
+  (`Some("sam")`), or in an array, tuple, reference or `vec![..]` there, becomes the type its place declares
+  through `story::IntLiteral`, `StrLiteral` or `FloatLiteral` (`Int` from any `i64`, `Str`, `String`, `&str`,
+  `Box`/`Rc`/`Arc<str>` and `Cow<str>` from a string, the primitives from themselves, `Redacted<T>` as its `T`);
+  function and method arguments, patterns, const contexts and suffixed literals are left as written. It only
+  rewrites: a test is `#[test] #[story]`. The derive crate depends on syn 3 for it.
 - A verification's counterexamples are data: `story::ScriptStep` (a clock move, the state a prover's
   counterexample starts from, a `provide`, a `when` and what came of it, a call and its answer, a `then`, a
   death), each printing itself as the story's code, as before. `Rule::story`, `Stopped::story` and the prover's

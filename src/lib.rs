@@ -34,7 +34,7 @@
 //! | [`message`] | the values blocks exchange (`Message`, `Matches`, `Redacted`, `Never`), some variants of an event type (`Variants`, [`variants!`], and the `VariantTags` it checks them against), and how a handler ends (`Exit`, `Defect`) |
 //! | [`vault`] | sealed values and the story's vault |
 //! | [`time`] | `Timestamp` |
-//! | [`story`] | given / when / then stories: `Story`, `Scenario`, `StoryFailure` |
+//! | [`story`] | given / when / then stories: `Story`, `Scenario`, `StoryFailure`; `#[story]` and the literals it writes (`IntLiteral`, `StrLiteral`, `FloatLiteral`) |
 //! | [`spec`] | implementation-agnostic given / when / then, for any system behind a driver: `Spec`, `Probe` |
 //! | [`driver`] | a system under test behind a black-box boundary: `Driver`, `DriverBuilder`, `HostDriver` |
 //! | [`host`] | a model run outside a story, driven by its embedder: `Host` |
@@ -50,9 +50,11 @@
 //!
 //! The derives `#[derive(Message)]` and `#[derive(Symbolic)]` (feature
 //! `derive`, on by default) live beside their traits, [`message::Message`]
-//! and [`symbolic::Symbolic`]: one `use` brings both.
+//! and [`symbolic::Symbolic`]: one `use` brings both. The attribute
+//! [`#[story]`](macro@story::story) (feature `derive` too) lives beside the
+//! literal traits it writes.
 
-// The derives name this crate `::alchemy_domain_test`, as a domain crate does.
+// The derives and `#[story]` name this crate `::alchemy_domain_test`, as a domain crate does.
 extern crate self as alchemy_domain_test;
 
 pub mod aggregate;
