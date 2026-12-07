@@ -63,6 +63,7 @@ fn a_story_run_in_a_span_continues_it_in_what_its_steps_start() {
     all_ended_well(&recorder);
 }
 
+/// Upstream: Query.test.ts "a handler scopes a cross-key result to what the caller may see" (its span)
 #[test]
 #[story]
 fn a_query_span_records_only_what_its_handler_annotates() {
@@ -90,6 +91,7 @@ fn a_query_span_records_only_what_its_handler_annotates() {
     all_ended_well(&recorder);
 }
 
+/// Upstream: Query.test.ts "counts queries by outcome"
 #[test]
 #[story]
 fn counts_queries_by_outcome() {

@@ -1,4 +1,5 @@
-//! Scheduled commands by id: upstream's Schedule.test.ts, in Rust.
+//! Scheduled commands by id: upstream's Schedule.test.ts stories, and what
+//! a policy's `unschedule` answers.
 
 use alchemy_domain_test::effects::{Due, UnscheduleError, UnscheduleErrorKind};
 use alchemy_domain_test::prelude::*;
@@ -122,6 +123,7 @@ fn holds() -> InMemory {
     )
 }
 
+/// Upstream: Schedule.test.ts "a scheduled command fires when it is due"
 #[test]
 #[story]
 fn a_scheduled_command_fires_when_it_is_due() {
@@ -135,6 +137,7 @@ fn a_scheduled_command_fires_when_it_is_due() {
         .check_on(&holds());
 }
 
+/// Upstream: Schedule.test.ts "an unscheduled command never fires"
 #[test]
 #[story]
 fn an_unscheduled_command_never_fires() {
@@ -151,6 +154,7 @@ fn an_unscheduled_command_never_fires() {
         .check_on(&holds());
 }
 
+/// Upstream: Schedule.test.ts "unscheduling cancels only that instance's command"
 #[test]
 #[story]
 fn unscheduling_cancels_only_that_instance_s_command() {
@@ -168,9 +172,10 @@ fn unscheduling_cancels_only_that_instance_s_command() {
         .check_on(&holds());
 }
 
+/// Upstream: Schedule.test.ts "a release after the command fired is still recorded"
 #[test]
 #[story]
-fn a_release_after_the_command_fired_is_still_recorded_and_unscheduling_says_it_ran() {
+fn a_release_after_the_command_fired_is_still_recorded() {
     let h1 = Hold::at("h-1");
     Story::new()
         .clock("2026-01-01T00:00:00Z")
@@ -318,6 +323,7 @@ fn tickets() -> InMemory {
     )
 }
 
+/// Upstream: Schedule.test.ts "a timer that fired as a no-op fires again once armed again"
 #[test]
 #[story]
 fn a_timer_that_fired_as_a_no_op_fires_again_once_armed_again() {
@@ -336,6 +342,7 @@ fn a_timer_that_fired_as_a_no_op_fires_again_once_armed_again() {
         .check_on(&tickets());
 }
 
+/// Upstream: Schedule.test.ts "a pending timer is replaced, not doubled"
 #[test]
 #[story]
 fn a_pending_timer_is_replaced_not_doubled() {

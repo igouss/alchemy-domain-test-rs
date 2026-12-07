@@ -70,6 +70,11 @@ Up: [README.md](../README.md)
   telemetry (`domain.batch`, `domain.correlation_ids`): the conformance shim hands a Layer with `batch` (the
   cloudflare example's `Ledger`, `size: 100`, which writes a batch in one round-trip) one input at a time, and
   its stories pass. And `caughtUp`.
+- Of sagas: a step that runs again (`Activity.retry`). A typed run is one `async fn` and no step of it runs again,
+  so nothing replays the commands a step sent or the commands it scheduled under the ids they had, as
+  upstream's workflow engines (its own in memory and Effect Cluster's) replay a retried step.
+- Of views: a client's live reads, `watch` (a key's state as it changes) and `list` (a page of the events it
+  emitted): a `Host` reads a key's state now (`Host::view`), and a story checks a key's state and what it emitted.
 - Of streams: reads through an Api (`peek`, `watch`, `events`, `list` and their `validate`), and a key type a
   writer must share (keys are strings here).
 - Of telemetry: the spans of what is not ported (an Api's reads and the trace a live read carries to the server,

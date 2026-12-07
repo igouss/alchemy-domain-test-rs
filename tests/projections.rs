@@ -1,7 +1,7 @@
-//! Projections and streams: upstream's Projection.test.ts and Key.test.ts
-//! stories. A projection consumes events into a store it owns, routed to keys,
-//! one input at a time; history reaches it; a stream is a keyed log a
-//! projection appends to, once per input, and `streamed` reads it.
+//! Projections and streams: upstream's Projection.test.ts stories. A
+//! projection consumes events into a store it owns, routed to keys, one input
+//! at a time; history reaches it; a stream is a keyed log a projection appends
+//! to, once per input, and `streamed` reads it.
 
 use alchemy_domain_test::dynamic::Origin;
 use alchemy_domain_test::model::{BlockKind, Consumer, DefinitionProblem, MissingSource};
@@ -20,6 +20,7 @@ fn opened(owner: &str) -> AccountEvent {
     }
 }
 
+/// Upstream: Projection.test.ts "routes inputs to keys and writes a store you own"
 #[test]
 #[story]
 fn routes_inputs_to_keys_and_writes_a_store_you_own() {
@@ -58,6 +59,7 @@ fn routes_inputs_to_keys_and_writes_a_store_you_own() {
         .check_on(&InMemory::new(bank()).stub::<Score>());
 }
 
+/// Upstream: Projection.test.ts "history reaches projections"
 #[test]
 #[story]
 fn history_reaches_projections() {
@@ -78,6 +80,7 @@ fn history_reaches_projections() {
         .check_on(&InMemory::new(bank()));
 }
 
+/// Upstream: Projection.test.ts "appends to a stream, once per input"
 #[test]
 #[story]
 fn appends_to_a_stream_once_per_input() {
@@ -96,6 +99,24 @@ fn appends_to_a_stream_once_per_input() {
         .then(&kim, [AccountEvent::MoneyDeposited { amount: 1, balance_after: 1 }])
         .streamed_nothing(AccountCard, "sam-1")
         .streamed(AccountCard, "kim-1", [CardEvent::BalanceChanged { balance: 1, movements: 1 }])
+        .check_on(&in_memory());
+}
+
+/// Upstream: cloudflare-domain Bank.story.test.ts "the `AccountCards` projection appends a card on every balance change"
+#[test]
+#[story]
+fn the_account_cards_projection_appends_a_card_on_every_balance_change() {
+    let a1 = Account::at("a-1");
+    Story::new()
+        .given(
+            &a1,
+            [opened("sam"), AccountEvent::MoneyDeposited { amount: 10_000, balance_after: 10_000 }],
+        )
+        .streamed(AccountCard, "a-1", [CardEvent::BalanceChanged { balance: 10_000, movements: 1 }])
+        .provide(CurrentActor::Customer("sam"))
+        .when(WithdrawMoney { account_id: "a-1", amount: 250 })
+        .then(&a1, [AccountEvent::MoneyWithdrawn { amount: 250, balance_after: 9_750 }])
+        .streamed(AccountCard, "a-1", [CardEvent::BalanceChanged { balance: 9_750, movements: 2 }])
         .check_on(&in_memory());
 }
 

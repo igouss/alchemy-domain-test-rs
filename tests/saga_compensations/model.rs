@@ -2,6 +2,7 @@
 //! and interrupts a saga run per transfer.
 
 use alchemy_domain_test::prelude::*;
+use std::time::Duration;
 
 #[derive(Clone, Debug, Default, PartialEq, Message)]
 pub struct WalletState {
@@ -127,7 +128,7 @@ impl Handles<Refund> for Wallet {
 
 #[derive(Clone, Debug, PartialEq, Message)]
 pub enum TransferEvent {
-    Requested { from: String, to: String, amount: i64 },
+    Requested { from: String, to: String, amount: i64, approval: bool },
     Cancelled,
 }
 
@@ -148,6 +149,7 @@ pub struct RequestTransfer {
     pub from: String,
     pub to: String,
     pub amount: i64,
+    pub approval: bool,
 }
 impl Command for RequestTransfer {
     const NAME: &'static str = "RequestTransfer";
@@ -163,6 +165,7 @@ impl Handles<RequestTransfer> for Transfer {
             from: cmd.from.clone(),
             to: cmd.to.clone(),
             amount: cmd.amount,
+            approval: cmd.approval,
         }])
     }
     fn reply((): &(), _: &RequestTransfer) {}
@@ -192,27 +195,50 @@ pub struct Move {
     pub from: String,
     pub to: String,
     pub amount: i64,
+    pub approval: bool,
+}
+
+/// Who approved a transfer that waited for approval.
+#[derive(Clone, Debug, PartialEq, Message)]
+pub struct Moved {
+    pub approved_by: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
 pub enum MoveRefused {
     Insufficient { balance: i64 },
     DestinationClosed,
+    NotApproved,
 }
 
-/// Debits, then credits; a credit the destination refuses undoes the debit.
+/// What a transfer that needs approval waits for: who approved it.
+#[derive(Debug)]
+pub struct Approval;
+impl Signal for Approval {
+    const NAME: &'static str = "approval";
+    type Value = String;
+}
+
+/// Waits for approval when the transfer needs it, for a day at most; then
+/// debits and credits, and a credit the destination refuses undoes the debit.
 #[derive(Clone, Copy, Debug)]
 pub struct MoveMoney;
 impl Saga for MoveMoney {
     const NAME: &'static str = "MoveMoney";
     type Input = Move;
-    type Output = ();
+    type Output = Moved;
     type Rejection = MoveRefused;
 }
 
 impl Executes<MoveMoney> for MoveMoney {
-    async fn run(&self, cx: Effects, key: String, input: Move) -> Result<(), MoveRefused> {
-        let Move { from, to, amount } = input;
+    async fn run(&self, cx: Effects, key: String, input: Move) -> Result<Moved, MoveRefused> {
+        let Move { from, to, amount, approval } = input;
+        let approved_by = if approval {
+            let approver = cx.wait_for(Approval, Duration::from_hours(24)).await;
+            Some(approver.ok_or(MoveRefused::NotApproved)?)
+        } else {
+            None
+        };
         cx.send(Debit { id: from.clone(), transfer: key.clone(), amount })
             .await
             .map_err(|Insufficient { balance }| MoveRefused::Insufficient { balance })?;
@@ -224,7 +250,7 @@ impl Executes<MoveMoney> for MoveMoney {
         cx.send(Credit { id: to, transfer: key, amount })
             .await
             .map_err(|NotOpen| MoveRefused::DestinationClosed)?;
-        Ok(())
+        Ok(Moved { approved_by })
     }
 }
 
@@ -242,8 +268,8 @@ impl<S: Saga<Input = Move> + Copy> Reacts<Transfer> for Transfers<S> {
     async fn react(&self, cx: Effects, trigger: Trigger<Transfer>) {
         let id = trigger.source.id();
         match trigger.event {
-            TransferEvent::Requested { from, to, amount } => {
-                drop(cx.start(self.0, id, Move { from, to, amount }).await);
+            TransferEvent::Requested { from, to, amount, approval } => {
+                drop(cx.start(self.0, id, Move { from, to, amount, approval }).await);
             }
             TransferEvent::Cancelled => cx.saga(self.0, id).await.interrupt(),
         }
@@ -276,12 +302,22 @@ pub fn t1() -> Ref<Transfer> {
 
 #[story]
 pub fn request(amount: i64) -> RequestTransfer {
-    RequestTransfer { id: "t-1", from: "alice", to: "bob", amount }
+    RequestTransfer { id: "t-1", from: "alice", to: "bob", amount, approval: false }
+}
+
+#[story]
+pub fn request_with_approval(amount: i64) -> RequestTransfer {
+    RequestTransfer { id: "t-1", from: "alice", to: "bob", amount, approval: true }
 }
 
 #[story]
 pub fn requested(amount: i64) -> TransferEvent {
-    TransferEvent::Requested { from: "alice", to: "bob", amount }
+    TransferEvent::Requested { from: "alice", to: "bob", amount, approval: false }
+}
+
+#[story]
+pub fn requested_with_approval(amount: i64) -> TransferEvent {
+    TransferEvent::Requested { from: "alice", to: "bob", amount, approval: true }
 }
 
 #[story]

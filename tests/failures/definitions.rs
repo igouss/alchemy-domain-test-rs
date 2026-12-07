@@ -78,7 +78,7 @@ fn a_declaration_lists_every_problem() {
                 .policy(|_| FraudScreening),
             "the model Broken is not well defined:\n  - two aggregates are named Transfer\n  - the view AccountSummary folds Account, which is not an aggregate of the model\n  - the policy FraudScreening reacts to Account, which is not an aggregate of the model",
         ),
-        // Query.test.ts, "refuses a query that reads from a projection the model doesn't host".
+        // Upstream: Query.test.ts "refuses a query that reads from a projection the model doesn't host"
         (
             Model::builder("QueryLonely")
                 .aggregate(Account)
@@ -86,13 +86,13 @@ fn a_declaration_lists_every_problem() {
                 .query(Totals, |_| Totals),
             "the model QueryLonely is not well defined:\n  - Totals waits for AccountCards, which is not in the Domain",
         ),
-        // Query.test.ts, "refuses a model with a query named like one of its commands".
+        // Upstream: Query.test.ts "refuses a model with a query named like one of its commands"
         (
             Model::builder("QueryTwice").aggregate(Account).query(Deposit, |_| Deposit),
             "the model QueryTwice is not well defined:\n  - Two entities are named 'DepositMoney'",
         ),
-        // Query.test.ts, "refuses a model with every query problem at once", but the paged
-        // query with no `success`, which cannot be declared (a paged query's row type is fixed).
+        // Upstream: Query.test.ts "refuses a model with every query problem at once", but the
+        // paged query with no `success`, which cannot be declared (a paged query's row type is fixed).
         (
             Model::builder("QueryBroken")
                 .aggregate(Account)
@@ -103,7 +103,7 @@ fn a_declaration_lists_every_problem() {
                 .query(Totals, |_| Totals),
             "the model QueryBroken is not well defined:\n  - two queries are named Totals\n  - Two entities are named 'AccountSummary'\n  - Totals waits for AccountCards, which is not in the Domain\n  - Unheld waits for LargeMovements, which is not in the Domain",
         ),
-        // Projection.test.ts, "refuses a second writer for one stream".
+        // Upstream: Projection.test.ts "refuses a second writer for one stream"
         (
             Model::builder("TwoWriters")
                 .aggregate(Account)

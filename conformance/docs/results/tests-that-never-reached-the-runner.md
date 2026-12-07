@@ -79,8 +79,9 @@ and why the others cannot run on the Rust runtime.
   `unscheduling_again_fails_with_already_cancelled_until_it_is_scheduled_again`,
   `unscheduling_an_id_that_was_never_scheduled_fails_with_not_scheduled`, and
   `scheduling_again_after_the_command_ran_arms_it_again`, which mirrors "unscheduling a command that ran
-  fails with AlreadyExecuted" too; "an unscheduled command never fires" on a host of a model defined at
-  run time, tests/dynamic/hosts.rs `a_command_scheduled_by_value_fires_when_due_unless_cancelled`, on the
+  fails with AlreadyExecuted" too; "an unscheduled command never fires" in
+  `an_unscheduled_command_never_fires_on_the_host_s_clock`, and on a host of a model defined at
+  run time, tests/dynamic/hosts.rs `a_command_scheduled_by_value_fires_when_due_unless_cancelled`, both on the
   host's clock: upstream's waits 20 ms of real time). Cannot run: the two "a step that runs again ..."
   (an activity that fails its first attempt and is retried, so its step runs twice: the port has no
   activities and never runs a saga step again), and "a timer that wakes before it is due sleeps again and

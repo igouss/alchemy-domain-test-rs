@@ -1,6 +1,7 @@
 //! Rewrites and compactions: upstream's Rewrite.test.ts and Books.test.ts.
 //! The helpers the topics share are here.
 
+mod books;
 mod compacting;
 mod revisions;
 mod rewriting;

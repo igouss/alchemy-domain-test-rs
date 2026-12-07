@@ -1,56 +1,15 @@
-//! Compensations (upstream's `withCompensation`, Saga.ts; Saga.test.ts): a
-//! saga run that is rejected, dies or is interrupted undoes the steps it
-//! did, last-first, then ends as it would have; a compensation that dies
-//! ends the run died, after the others have run.
+//! Sagas (upstream's Saga.test.ts) and their compensations (upstream's
+//! `withCompensation`, Saga.ts): a saga run that is rejected, dies or is
+//! interrupted undoes the steps it did, last-first, then ends as it would
+//! have; a compensation that dies ends the run died, after the others have run.
 
+mod checks;
 mod model;
+mod transfers;
 
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::saga::SagaExpected;
 use model::*;
-
-#[test]
-#[story]
-fn a_run_that_completes_undoes_nothing() {
-    Story::new()
-        .given(&alice(), [WalletEvent::Opened { balance: 100 }])
-        .given(&bob(), [WalletEvent::Opened { balance: 0 }])
-        .when(request(40))
-        .then(&t1(), [requested(40)])
-        .then(&alice(), [debited(40)])
-        .then(&bob(), [credited(40)])
-        .saga(MoveMoney, "t-1", SagaStatus::Completed(()))
-        .check_on(&transfers(MoveMoney));
-}
-
-// Saga.test.ts, "a failed step undoes the steps before it".
-#[test]
-#[story]
-fn a_failed_step_undoes_the_steps_before_it() {
-    Story::new()
-        .given(&alice(), [WalletEvent::Opened { balance: 100 }])
-        .given(&bob(), [WalletEvent::Opened { balance: 0 }, WalletEvent::Closed])
-        .when(request(40))
-        .then(&t1(), [requested(40)])
-        .then(&alice(), [debited(40), refunded(40)])
-        .then_nothing(&bob())
-        .saga(MoveMoney, "t-1", SagaStatus::Rejected(MoveRefused::DestinationClosed))
-        .check_on(&transfers(MoveMoney));
-}
-
-// Saga.test.ts, "a refused first step rejects the saga".
-#[test]
-#[story]
-fn a_refused_first_step_rejects_the_run_with_nothing_to_undo() {
-    Story::new()
-        .given(&alice(), [WalletEvent::Opened { balance: 10 }])
-        .given(&bob(), [WalletEvent::Opened { balance: 0 }])
-        .when(request(40))
-        .then(&t1(), [requested(40)])
-        .then_nothing(&alice())
-        .saga(MoveMoney, "t-1", SagaStatus::Rejected(MoveRefused::Insufficient { balance: 10 }))
-        .check_on(&transfers(MoveMoney));
-}
 
 #[derive(Clone, Debug, PartialEq, Message)]
 pub struct Refused;
@@ -72,10 +31,10 @@ impl Executes<Unwind> for Unwind {
     }
 }
 
-// Saga.test.ts, "a saga whose compensation dies reads as Died".
+/// Upstream: Saga.test.ts "a saga whose compensation dies reads as Died"
 #[test]
 #[story]
-fn a_run_whose_compensation_dies_reads_as_died() {
+fn a_saga_whose_compensation_dies_reads_as_died() {
     let unwound = || Story::new().when(request(40)).then(&t1(), [requested(40)]);
     unwound().saga(Unwind, "t-1", SagaExpected::Died).check_on(&transfers(Unwind));
     unwound()
@@ -83,24 +42,16 @@ fn a_run_whose_compensation_dies_reads_as_died() {
         .check_on(&transfers(Unwind));
 }
 
-// Saga.test.ts, "a saga whose compensation dies is reported as a death".
+/// Upstream: Saga.test.ts "a saga whose compensation dies is reported as a death"
 #[test]
 #[story]
-fn a_run_whose_compensation_dies_is_reported_as_a_death() {
+fn a_saga_whose_compensation_dies_is_reported_as_a_death() {
     let failed =
         Story::new().when(request(40)).outcome_on(&transfers(Unwind)).expect_err("the run died");
     assert_eq!(
         failed.reason(),
         "saga Unwind run t-1 died with compensation failed, which no step asserts"
     );
-}
-
-/// What a run waits for before it credits.
-#[derive(Debug)]
-pub struct Approval;
-impl Signal for Approval {
-    const NAME: &'static str = "approval";
-    type Value = bool;
 }
 
 /// Who is told a debit was undone.

@@ -1,6 +1,7 @@
 //! Scheduling on a host: upstream's Schedule.test.ts, its live tests (on
 //! the `InMemory` platform's client) and its lagging-clock one, with a
-//! deposit of 1 scheduled where upstream schedules a hold's expiry.
+//! deposit of 1 scheduled where upstream schedules a hold's expiry, and the
+//! host's clock moved where upstream waits on the real one.
 
 use alchemy_domain_test::host::{
     Due, ScheduleReceipt, SendOptions, UnscheduleError, UnscheduleErrorKind,
@@ -26,6 +27,22 @@ fn wait(bank: &Bank, by: Duration) {
     bank.settle();
 }
 
+/// Upstream: Schedule.test.ts "an unscheduled command never fires on the real clock"
+#[test]
+#[story]
+fn an_unscheduled_command_never_fires_on_the_host_s_clock() {
+    let bank = Bank::new(None);
+    let host = &bank.host;
+    let soon = || Due::after(Duration::from_millis(20)).id("x");
+    host.schedule(Deposit { id: "a-3", amount: 1 }, soon()).unwrap();
+    host.schedule(Deposit { id: "a-4", amount: 1 }, soon()).unwrap();
+    host.unschedule(&Account::at("a-3"), "x").unwrap();
+    wait(&bank, Duration::from_millis(20));
+    assert_eq!(balance(&bank, "a-4"), 1);
+    assert_eq!(balance(&bank, "a-3"), 0);
+}
+
+/// Upstream: Schedule.test.ts "schedule returns the command id and when it is due, to cancel it by"
 #[test]
 #[story]
 fn schedule_returns_the_command_id_and_when_it_is_due_to_cancel_it_by() {
@@ -40,6 +57,7 @@ fn schedule_returns_the_command_id_and_when_it_is_due_to_cancel_it_by() {
     assert_eq!(fixed, ScheduleReceipt { command_id: "x", at });
 }
 
+/// Upstream: Schedule.test.ts "a schedule's id is its own: a command sent under the same id doesn't stop it"
 #[test]
 #[story]
 fn a_schedules_id_is_its_own_a_command_sent_under_the_same_id_does_not_stop_it() {
@@ -52,6 +70,7 @@ fn a_schedules_id_is_its_own_a_command_sent_under_the_same_id_does_not_stop_it()
     assert_eq!(balance(&bank, "a-6"), 11);
 }
 
+/// Upstream: Schedule.test.ts "unscheduling again fails with `AlreadyCancelled`, until it is scheduled again"
 #[test]
 #[story]
 fn unscheduling_again_fails_with_already_cancelled_until_it_is_scheduled_again() {
@@ -69,6 +88,7 @@ fn unscheduling_again_fails_with_already_cancelled_until_it_is_scheduled_again()
     host.unschedule(&a7, "x").unwrap();
 }
 
+/// Upstream: Schedule.test.ts "unscheduling an id that was never scheduled fails with `NotScheduled`"
 #[test]
 fn unscheduling_an_id_that_was_never_scheduled_fails_with_not_scheduled() {
     let bank = Bank::new(None);
@@ -80,6 +100,8 @@ fn unscheduling_an_id_that_was_never_scheduled_fails_with_not_scheduled() {
     );
 }
 
+/// Upstream: Schedule.test.ts "unscheduling a command that ran fails with `AlreadyExecuted`"
+/// Upstream: Schedule.test.ts "scheduling again after the command ran arms it again"
 #[test]
 #[story]
 fn scheduling_again_after_the_command_ran_arms_it_again() {
@@ -102,10 +124,10 @@ fn scheduling_again_after_the_command_ran_arms_it_again() {
     host.unschedule(&a10, "x").unwrap();
 }
 
-// Upstream's lagging clock: the platform's `now` lags the timer's sleep, so
-// the sleep can end before the command is due. A host has one clock, which
-// its embedder moves: a command fires on the settle after the clock
-// reaches it, and on none before.
+/// Upstream: Schedule.test.ts "a timer that wakes before it is due sleeps again and fires"
+///
+/// Differs: a host has one clock, which its embedder moves (see "Running a
+/// model outside a story"), so a timer never wakes before it is due.
 #[test]
 #[story]
 fn a_timer_fires_once_the_clock_reaches_it_and_not_before() {
