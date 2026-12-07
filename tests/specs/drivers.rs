@@ -383,9 +383,9 @@ fn a_dynamic_spec_runs_on_a_host_of_a_model_defined_at_run_time() {
         |_: &Val| Ok("c-1".to_string()),
         move |_: &Val, command: &Val, _: &_| {
             Ok(if added(command)? > 0 {
-                Ok(vec![command.clone()])
+                Exit::Success(vec![command.clone()])
             } else {
-                Err(Val::new("not positive".to_string()))
+                Exit::Failure(Val::new("not positive".to_string()))
             })
         },
         |state: &Val, _: &[Val], _: &Val| Ok(state.clone()),

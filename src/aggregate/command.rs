@@ -6,7 +6,7 @@
 use super::list::{CommandList, EachCommand};
 use super::{Aggregate, Cx};
 use crate::dynamic::{CommandSpec, Fault, StreamRef, Val};
-use crate::message::{Message, typed};
+use crate::message::{Exit, Message, typed};
 use crate::runtime::Decided;
 use std::any::TypeId;
 
@@ -161,8 +161,8 @@ fn command_spec<A: Handles<C>, C: Command>() -> CommandSpec {
             let state = typed::<A::State>(state, "a state")?;
             Ok(
                 match A::decide(state, typed::<C>(command, "a command")?, cx) {
-                    Ok(events) => Ok(events.into_iter().map(Val::new).collect()),
-                    Err(rejection) => Err(Val::new(rejection)),
+                    Ok(events) => Exit::Success(events.into_iter().map(Val::new).collect()),
+                    Err(rejection) => Exit::Failure(Val::new(rejection)),
                 },
             )
         },

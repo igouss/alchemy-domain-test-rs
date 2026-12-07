@@ -6,6 +6,7 @@ use alchemy_domain_test::dynamic::{
     Advance, AggregateSpec, Check, ClockAt, CommandSpec, DynScenario, Fault, Halt, ModelSpec, Name,
     OperationRef, Origin, PolicyHandler, PolicySourceSpec, PolicySpec, Val,
 };
+use alchemy_domain_test::message::{Defect, Exit};
 use alchemy_domain_test::query::PageOptions;
 use alchemy_domain_test::saga::SagaStatus;
 use alchemy_domain_test::story::Story;
@@ -91,7 +92,7 @@ fn a_command_whose_target_faults_halts_the_run_before_it_is_sent() {
             .command(CommandSpec::new(
                 "Add",
                 |_: &Val| Err(Fault::new("target threw")),
-                |_: &Val, _: &Val, _: &_| Ok(Ok(Vec::new())),
+                |_: &Val, _: &Val, _: &_| Ok(Exit::Success(Vec::new())),
                 |state: &Val, _: &[Val], _: &Val| Ok(state.clone()),
             )),
         )
@@ -104,6 +105,42 @@ fn a_command_whose_target_faults_halts_the_run_before_it_is_sent() {
         panic!("expected the run to halt with a fault, got {halted:?}");
     };
     assert_eq!(fault.message(), "target threw");
+}
+
+// Kernel.ts dies with `UnhandledCommand` when no handler decides the command.
+#[test]
+fn a_command_whose_decide_dies_fails_its_step_and_records_nothing() {
+    let model = ModelSpec::new("Unhandled")
+        .aggregate(
+            AggregateSpec::new(
+                "Counter",
+                msg("Count", "", 0),
+                |_: &mut Val, _: &Val, _: &_| Ok(()),
+            )
+            .command(CommandSpec::new(
+                "Add",
+                |_: &Val| Ok("c-1".to_string()),
+                |_: &Val, _: &Val, _: &_| {
+                    Ok(Exit::Die(Defect::new(
+                        "DefinitionError: Counter does not handle 'Add'",
+                    )))
+                },
+                |state: &Val, _: &[Val], _: &Val| Ok(state.clone()),
+            )),
+        )
+        .build()
+        .expect("the model is well defined");
+    let outcome = DynScenario::new()
+        .when(msg("Add", "c-1", 1))
+        .outcome(&Story::new(model));
+    let Err(Halt::Failed(failed)) = outcome else {
+        panic!("expected the story to fail, got {outcome:?}");
+    };
+    assert_eq!(
+        failed.reason(),
+        "When: DefinitionError: Counter does not handle 'Add'"
+    );
+    assert!(failed.events().iter().all(|(_, tags)| tags.is_empty()));
 }
 
 #[test]

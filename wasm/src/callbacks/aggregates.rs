@@ -7,6 +7,7 @@ use crate::telemetry;
 use crate::value::JsVal;
 use alchemy_domain_test::aggregate::{Cx, Envelope};
 use alchemy_domain_test::dynamic::Fault;
+use alchemy_domain_test::message::{Defect, Exit};
 use js_sys::Array;
 use wasm_bindgen::JsValue;
 
@@ -65,7 +66,7 @@ pub fn decide(
     command: &str,
     payload: &JsVal,
     cx: &Cx<'_>,
-) -> Result<Result<Vec<JsVal>, JsVal>, Fault> {
+) -> Result<Exit<Vec<JsVal>, JsVal>, Fault> {
     let version = (cx.version()).map_or(Ok(JsValue::UNDEFINED), |version| js::int(version.get()));
     let context = js::object(&[
         ("now", js::int(cx.now().millis()).map_err(js::fault)?),
@@ -80,9 +81,8 @@ pub fn decide(
         .decide
         .call(Some(command), &[state.to_js(), payload.to_js(), context])
     {
-        // Upstream dies with `UnhandledCommand`; a callback that cannot run faults here.
         None => {
-            return Err(js::fault(invalid(format!(
+            return Ok(Exit::Die(Defect::new(format!(
                 "DefinitionError: {} does not handle '{command}'",
                 def.name
             ))));
@@ -95,7 +95,7 @@ pub fn decide(
             .iter()
             .map(|event| snapshot(&event, what))
             .collect::<Result<_, _>>()
-            .map(Ok);
+            .map(Exit::Success);
     }
     if decided.is_undefined() || decided.is_null() {
         return Err(js::fault(invalid(format!(
@@ -104,7 +104,7 @@ pub fn decide(
             js::describe(&decided)
         ))));
     }
-    snapshot(&decided, what).map(Err)
+    snapshot(&decided, what).map(Exit::Failure)
 }
 
 /// An aggregate's invariant at `rule` on a state: whether it holds.

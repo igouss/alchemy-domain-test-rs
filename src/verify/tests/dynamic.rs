@@ -19,7 +19,7 @@ fn throwing() -> Story {
         .command(CommandSpec::new(
             "Bump",
             |_| Ok("c-1".to_string()),
-            |_, command, _| Ok(Ok(vec![command.clone()])),
+            |_, command, _| Ok(Exit::Success(vec![command.clone()])),
             |state, _, _| Ok(state.clone()),
         ));
     let model = ModelSpec::new("Throwing")
@@ -74,7 +74,7 @@ fn a_command_that_records_an_undeclared_event_is_not_defined() {
         .command(CommandSpec::new(
             "Bump",
             |_| Ok("c-1".to_string()),
-            |_, command, _| Ok(Ok(vec![command.clone()])),
+            |_, command, _| Ok(Exit::Success(vec![command.clone()])),
             |state, _, _| Ok(state.clone()),
         ));
     let model = ModelSpec::new("Undeclared")
@@ -152,7 +152,7 @@ fn parities() -> AggregateSpec {
     .command(CommandSpec::new(
         "Bump",
         move |command| Ok(format!("c-{}", bump(command)?)),
-        |_, command, _| Ok(Ok(vec![command.clone()])),
+        |_, command, _| Ok(Exit::Success(vec![command.clone()])),
         |state, _, _| Ok(state.clone()),
     ))
 }

@@ -15,6 +15,7 @@ use crate::definition::NotInModel;
 use crate::dynamic::{
     Fault, Key, Name, StreamRef, UndeclaredDecision, UndeclaredEvent, UnreadRecord, Unstorable, Val,
 };
+use crate::message::Defect;
 use crate::model::Services;
 use crate::model::{DecidedBy, ModelDef};
 use crate::time::Timestamp;
@@ -52,6 +53,9 @@ pub(crate) enum Undecided {
     /// It recorded an event its aggregate does not store (one it does not
     /// declare, or one that holds a value still plain): nothing is recorded.
     Unstorable(Unstorable),
+    /// Its decider died (upstream's `UnhandledCommand`, say): nothing is
+    /// recorded.
+    Died(Defect),
     /// A host callback's fault, which halts the run.
     Faulted(Fault),
     /// The run enforces invariants, and its events would leave an instance
@@ -120,6 +124,7 @@ impl fmt::Display for Undecided {
             Undecided::Undeclared(undeclared) => undeclared.fmt(f),
             Undecided::Unread(unread) => unread.fmt(f),
             Undecided::Unstorable(unstorable) => unstorable.fmt(f),
+            Undecided::Died(defect) => defect.fmt(f),
             Undecided::Faulted(fault) => fault.halting().fmt(f),
             Undecided::Breaks(breaks) => breaks.fmt(f),
         }

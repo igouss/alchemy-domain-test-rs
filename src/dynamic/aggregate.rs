@@ -3,6 +3,7 @@
 use super::declared::{Declares, Tags};
 use super::{Fault, Name, Val};
 use crate::aggregate::{Cx, Envelope};
+use crate::message::Exit;
 use crate::vault::Unsealed;
 use crate::verify::RuleId;
 use std::any::TypeId;
@@ -17,8 +18,9 @@ pub type Holds = Rc<dyn Fn(&Val) -> Result<bool, Fault>>;
 pub type HoldsAcross = Rc<dyn Fn(&Val, &Val) -> Result<bool, Fault>>;
 /// The id of the instance a command is for.
 pub type Target = Rc<dyn Fn(&Val) -> Result<String, Fault>>;
-/// The events a command records on the state, or its rejection.
-pub type Decide = Rc<dyn Fn(&Val, &Val, &Cx<'_>) -> Result<Result<Vec<Val>, Val>, Fault>>;
+/// The events a command records on the state, its rejection, or its death:
+/// a defect of what sent the command (upstream's `UnhandledCommand`, say).
+pub type Decide = Rc<dyn Fn(&Val, &Val, &Cx<'_>) -> Result<Exit<Vec<Val>, Val>, Fault>>;
 /// A command's reply, from the state after its events and the events it recorded.
 pub type Reply = Rc<dyn Fn(&Val, &[Val], &Val) -> Result<Val, Fault>>;
 
@@ -269,12 +271,13 @@ impl fmt::Debug for CommandSpec {
 impl CommandSpec {
     /// A command named `name`: `target` gives the id of its instance,
     /// `decide` the events it records on the instance's state (or its
-    /// rejection), and `reply` its reply from the state after them and the
+    /// rejection, or its death: the command dies, and nothing it decided
+    /// commits), and `reply` its reply from the state after them and the
     /// events (in the order recorded).
     pub fn new(
         name: impl Into<Name>,
         target: impl Fn(&Val) -> Result<String, Fault> + 'static,
-        decide: impl Fn(&Val, &Val, &Cx<'_>) -> Result<Result<Vec<Val>, Val>, Fault> + 'static,
+        decide: impl Fn(&Val, &Val, &Cx<'_>) -> Result<Exit<Vec<Val>, Val>, Fault> + 'static,
         reply: impl Fn(&Val, &[Val], &Val) -> Result<Val, Fault> + 'static,
     ) -> CommandSpec {
         CommandSpec {

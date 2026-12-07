@@ -46,7 +46,7 @@
 //! use alchemy_domain_test::dynamic::{
 //!     AggregateSpec, Check, CommandSpec, DynScenario, Fault, ModelSpec, StreamRef, Val,
 //! };
-//! use alchemy_domain_test::message::Message;
+//! use alchemy_domain_test::message::{Exit, Message};
 //! use alchemy_domain_test::story::Story;
 //!
 //! /// The values the host hands over. A binding wraps its language's values;
@@ -72,8 +72,8 @@
 //!     },
 //!     // Its events, or its rejection.
 //!     |_: &Val, command: &Val, _: &_| match value(command)? {
-//!         Value::Deposit { amount, .. } if *amount > 10_000 => Ok(Err(Val::new(Value::TooLarge))),
-//!         Value::Deposit { amount, .. } => Ok(Ok(vec![Val::new(Value::Deposited { amount: *amount })])),
+//!         Value::Deposit { amount, .. } if *amount > 10_000 => Ok(Exit::Failure(Val::new(Value::TooLarge))),
+//!         Value::Deposit { amount, .. } => Ok(Exit::Success(vec![Val::new(Value::Deposited { amount: *amount })])),
 //!         other => Err(Fault::new(format!("{other:?} is not a Deposit"))),
 //!     },
 //!     // Its reply, from the state after it and its events.

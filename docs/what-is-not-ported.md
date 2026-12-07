@@ -38,8 +38,8 @@ Up: [README.md](../README.md)
   `UndeclaredEvent`, `UndeclaredEmit`, `UnlistedRewrite`, `InvalidRewrite`, `ForeignAppend`). Two are about a
   JavaScript definition's shape, and the binding has them: `UnmatchedRoute` as `defineModel` reads the view (a
   typed view's routes are values its `key_of` answers, not handler maps), and `UnhandledCommand` when the command
-  is sent (a typed aggregate decides each command it lists by its `Decides` impl); a `decide` the binding cannot
-  call faults the run, as one that throws does, where upstream's dies.
+  is sent (a typed aggregate decides each command it lists by its `Decides` impl): the command dies with it, as
+  upstream's does (Kernel.ts), through `Exit::Die` from a `CommandSpec`'s `decide`.
 - Of stories: the steps `Probe` and `Loose`, internal to upstream's `Verify` (Verify/internal/Histories.ts replays
   a found history with them: `Probe` reads the model mid-story, `Loose` lets a later command be rejected with no
   step saying so); the port's `Verify` checks its runs itself and replays nothing through a story. `Story.make`'s

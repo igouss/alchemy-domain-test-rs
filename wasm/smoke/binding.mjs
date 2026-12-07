@@ -127,14 +127,12 @@ export const run = async () => {
 
   await check("what upstream refuses in a definition fails with upstream's text", async () => {
     const [counter] = counters.aggregates;
-    // A decide with no function for a command is upstream's UnhandledCommand when the command is sent.
+    // A decide with no function for a command dies with upstream's UnhandledCommand when the command is sent.
     const { Remind, ...deciding } = counter.decide;
-    await assert.rejects(
-      runStory(defineModel({ ...counters, aggregates: [{ ...counter, decide: deciding }] }), { stub: ["Approval"] }, [
-        { _tag: "When", command: { _tag: "Remind", id: "c-1" } },
-      ]),
-      (error) => error.code === "INVALID" && error.message === "DefinitionError: Counter does not handle 'Remind'",
-    );
+    const unhandled = await runStory(defineModel({ ...counters, aggregates: [{ ...counter, decide: deciding }] }), { stub: ["Approval"] }, [
+      { _tag: "When", command: { _tag: "Remind", id: "c-1" } },
+    ]);
+    assert.equal(unhandled.failure.reason, "When: DefinitionError: Counter does not handle 'Remind'");
     const [totals] = counters.views;
     const routed = { ...totals, keyOf: { Incremented: { mine: (event) => event.id } }, evolve: { Incremented: { theirs: (state) => state } } };
     assert.throws(

@@ -51,7 +51,11 @@ fn mirrored() -> alchemy_domain_test::model::Model {
         |command: &Val| Ok(of_note(command)?.account.clone()),
         |_: &Val, command: &Val, _: &_| {
             let command = of_note(command)?;
-            Ok(Ok(vec![note("Written", &command.account, &command.text)]))
+            Ok(Exit::Success(vec![note(
+                "Written",
+                &command.account,
+                &command.text,
+            )]))
         },
         |_: &Val, _: &[Val], _: &Val| Ok(note("Ok", "", "")),
     );

@@ -77,9 +77,9 @@ fn recording(command: &'static str, event: &'static str) -> CommandSpec {
         move |_: &Val, command: &Val, _: &_| {
             let command = of(command);
             if command.n <= 0 {
-                return Ok(Err(msg("NotPositive", command.id, command.n)));
+                return Ok(Exit::Failure(msg("NotPositive", command.id, command.n)));
             }
-            Ok(Ok(vec![msg(event, command.id, command.n)]))
+            Ok(Exit::Success(vec![msg(event, command.id, command.n)]))
         },
         |state: &Val, _: &[Val], _: &Val| Ok(msg("Count", "", of(state).n)),
     )
@@ -262,7 +262,7 @@ fn diaries(more: impl FnOnce(ModelSpec) -> ModelSpec) -> Story {
             "Write",
             id,
             |_: &Val, command: &Val, _: &_| match diary_of(command)? {
-                Diary::Write { id, note } => Ok(Ok(vec![Val::new(Diary::Wrote {
+                Diary::Write { id, note } => Ok(Exit::Success(vec![Val::new(Diary::Wrote {
                     id: id.clone(),
                     note: note.clone(),
                 })])),
@@ -273,7 +273,7 @@ fn diaries(more: impl FnOnce(ModelSpec) -> ModelSpec) -> Story {
         .command(CommandSpec::new(
             "Leak",
             id,
-            |_: &Val, _: &Val, _: &_| Ok(Ok(vec![wrote(plain_note())])),
+            |_: &Val, _: &Val, _: &_| Ok(Exit::Success(vec![wrote(plain_note())])),
             |_: &Val, _: &[Val], _: &Val| Ok(Val::unit()),
         ));
     let model = more(ModelSpec::new("Diaries").aggregate(diary))

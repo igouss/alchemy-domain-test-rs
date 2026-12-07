@@ -17,6 +17,11 @@
   of theirs interrupted, then the run ends as it would have; every one runs, and a compensation that dies
   ends the run `Died` with its defect, unless the run died of its own. Outside a saga run it ends the task with a defect. The bank example's transfer saga refunds the
   debit through one.
+- A command can die in its decide, as upstream's `UnhandledCommand` does (Kernel.ts, Aggregate.ts, Model.ts): the
+  dynamic layer's `Decide` (`CommandSpec::new`'s `decide`) answers `Result<Exit<Vec<Val>, Val>, Fault>`, where it
+  answered `Result<Result<Vec<Val>, Val>, Fault>`, and an `Exit::Die` fails what sent the command with the defect
+  and commits nothing. The wasm binding's command with no `decide` function now dies so (a story's step fails
+  with `When: DefinitionError: Counter does not handle 'Remind'`) where it faulted the run `INVALID`.
 
 - `Dialect::show` and `Dialect::brief` are given the model's `&Val` (and `Ended` carries `&Val`s) instead of a
   `&dyn Debug`, so a dialect can tell the values it writes apart by type. What a report shows that is not one of

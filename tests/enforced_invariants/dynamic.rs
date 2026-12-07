@@ -40,7 +40,7 @@ fn tallies() -> Model {
         |_| Ok("t-1".to_string()),
         |_, command, _| {
             let n = number::<Bump>(command, |bump| bump.n)?;
-            Ok(Ok(vec![Val::new(Bumped { n })]))
+            Ok(Exit::Success(vec![Val::new(Bumped { n })]))
         },
         |state, _, _| Ok(state.clone()),
     ));

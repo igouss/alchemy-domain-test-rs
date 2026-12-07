@@ -33,9 +33,9 @@ pub(super) fn accounts_with(more: impl FnOnce(ModelSpec) -> ModelSpec) -> Model 
             other => Err(Fault::new(format!("{other:?} is not a Deposit"))),
         },
         |_: &Val, command: &Val, _: &_| match value(command)? {
-            Value::Deposit { amount, .. } => {
-                Ok(Ok(vec![Val::new(Value::Deposited { amount: *amount })]))
-            }
+            Value::Deposit { amount, .. } => Ok(Exit::Success(vec![Val::new(Value::Deposited {
+                amount: *amount,
+            })])),
             other => Err(Fault::new(format!("{other:?} is not a Deposit"))),
         },
         |state: &Val, _: &[Val], _: &Val| Ok(state.clone()),

@@ -17,7 +17,7 @@ panic. A story is a `DynScenario` of the same steps, named by name:
 use alchemy_domain_test::dynamic::{
     AggregateSpec, Check, CommandSpec, DynScenario, Fault, ModelSpec, StreamRef, Val,
 };
-use alchemy_domain_test::message::Message;
+use alchemy_domain_test::message::{Exit, Message};
 use alchemy_domain_test::story::Story;
 
 /// The values the host hands over. A binding wraps its language's values;
@@ -43,8 +43,8 @@ let deposit = CommandSpec::new(
     },
     // Its events, or its rejection.
     |_: &Val, command: &Val, _: &_| match value(command)? {
-        Value::Deposit { amount, .. } if *amount > 10_000 => Ok(Err(Val::new(Value::TooLarge))),
-        Value::Deposit { amount, .. } => Ok(Ok(vec![Val::new(Value::Deposited { amount: *amount })])),
+        Value::Deposit { amount, .. } if *amount > 10_000 => Ok(Exit::Failure(Val::new(Value::TooLarge))),
+        Value::Deposit { amount, .. } => Ok(Exit::Success(vec![Val::new(Value::Deposited { amount: *amount })])),
         other => Err(Fault::new(format!("{other:?} is not a Deposit"))),
     },
     // Its reply, from the state after it and its events.
@@ -118,6 +118,9 @@ DynScenario::new()
   event recorded with a read instance's `record` ``), judged in its place among what it recorded. A typed command
   cannot answer what it does not declare: its rejections are its `Rejection` type, and its events its aggregate's
   `Event` type (one enum per aggregate, so the subset upstream's `events` names per command is not expressed).
+- A `CommandSpec`'s `decide` answers an `Exit`: its events (`Exit::Success`), its rejection (`Exit::Failure`), or its
+  death (`Exit::Die`), a defect of whatever sent the command, as upstream's `UnhandledCommand` dies (Kernel.ts): the
+  step fails with it, a policy or saga dies with it, and nothing commits. A `Fault` still halts the run.
 - What a block takes, by tag: `ViewSourceSpec::on` (a view's handlers by tag), `ProjectionSourceSpec::on` and
   `PolicySourceSpec::on` (upstream's `on`); an event of another tag never reaches it, and a policy's or
   projection's tag that none of its sources emits refuses the model (upstream's `NoEmitter`: `Policy P: none of S

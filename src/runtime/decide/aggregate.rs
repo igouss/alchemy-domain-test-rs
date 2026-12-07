@@ -2,6 +2,7 @@
 
 use crate::aggregate::{Commit, Cx, Receipt};
 use crate::dynamic::{Fault, StreamRef};
+use crate::message::Exit;
 use crate::runtime::{Provenance, Resource, StoredReceipt};
 
 use super::invariants::Change;
@@ -42,11 +43,12 @@ impl Deciding<'_> {
         // (upstream's `judge`): the command dies with the first it does not.
         let declares = &decider.declares;
         let events = match rt.state_mut().host(answer)? {
-            Ok(events) => events,
-            Err(rejection) => {
+            Exit::Success(events) => events,
+            Exit::Failure(rejection) => {
                 declares.rejection(&spec.name, &decider.name, &rejection)?;
                 return Ok(Err(rejection));
             }
+            Exit::Die(defect) => return Err(Undecided::Died(defect)),
         };
         for event in &events {
             declares.event(&spec.name, &decider.name, event)?;
