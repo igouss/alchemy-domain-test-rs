@@ -60,6 +60,7 @@ fn an_id_the_host_derived_is_refused_to_another_command() {
     assert_eq!(host.state(&Account::at("a-1")).balance, 100);
 }
 
+/// Upstream: Rewrite.test.ts "a command sent again after a rewrite answers with its events as they are now"
 #[test]
 #[story]
 fn a_command_sent_again_after_a_rewrite_answers_with_its_events_as_they_are_now() {

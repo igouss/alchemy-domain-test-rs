@@ -22,6 +22,10 @@ Up: [README.md](../README.md)
   on the test vault. `VaultMissing` (a command carries a plain value and the model has no vault) cannot arise:
   a story always has its vault. (`Unsealed` is ported: see "Sealed values and the vault".)
 - Of rewrites: a story's rewrite step does not call `rewritten`: a failure taking the rewrite fails the step first.
+  And a consumer behind the history a rewrite or a compaction changes (Rewrite.test.ts's "a consumer behind" and
+  "a key still reading its history", on upstream's manual `InMemory`, which outlives the models deployed on it): a
+  view folds each event as it commits, and a story's or a host's store is its own, never handed to another model,
+  so no view key is ever behind its instances when a rewrite or a compaction runs.
 - Of upstream's definition checks (DefinitionError.ts), those with nothing to check here: of schemas and JSON
   forms (`InvalidInitial`, `InitialNotJson`, `NoJsonForm`, `PagedWithoutSuccess`, `MissingInitial`: a state, a
   row or an event is a Rust type or a JSON value, never a Schema; a view without `initial` keeps no state), of key

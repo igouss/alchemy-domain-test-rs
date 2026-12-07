@@ -23,6 +23,7 @@ fn risky_withdrawal(story: &InMemory) {
         .check_on(story);
 }
 
+/// Upstream: Telemetry.test.ts "a command's whole flow is one trace, with one correlation id"
 #[test]
 fn a_commands_whole_flow_is_one_trace_with_one_correlation_id() {
     let (story, recorder) = traced();
@@ -121,6 +122,7 @@ fn a_decide_span_carries_upstreams_attributes_and_an_event_per_event() {
     );
 }
 
+/// Upstream: Telemetry.test.ts "records only what a handler annotates on the engine's span"
 #[test]
 #[story]
 fn records_only_what_a_handler_annotates_on_the_engines_span() {
@@ -154,14 +156,37 @@ fn records_only_what_a_handler_annotates_on_the_engines_span() {
         ]
         .map(AttributeKey::Domain)
     );
-    let shown: Vec<String> = recorder
-        .spans()
-        .iter()
-        .flat_map(|span| span.attributes.iter().map(|(_, value)| value.to_string()))
-        .collect();
-    assert!(shown.iter().all(|value| !value.contains("sam")));
+    assert!(values(&recorder.spans()).iter().all(|value| !value.contains("sam")));
+
+    // Nor what a command and its event carry redacted.
+    let (story, recorder) = traced();
+    Story::new()
+        .when(OpenAccount { account_id: "a-2", owner: "kim", tax_id: "tax-kim" })
+        .then(&Account::at("a-2"), [opened("kim")])
+        .check_on(&story);
+    let open = one(&recorder, "Domain.decide Account.OpenAccount");
+    assert_eq!(open.events[0].attributes, vec![(DomainAttribute::Seq.into(), 1_i64.into())]);
+    let decided = values(std::slice::from_ref(&open));
+    assert!(decided.iter().all(|value| !value.contains("kim")), "{decided:?}");
+    let everywhere = values(&recorder.spans());
+    assert!(everywhere.iter().all(|value| !value.contains("tax-kim")), "{everywhere:?}");
 }
 
+/// Every attribute value of the spans and their events.
+fn values(spans: &[RecordedSpan]) -> Vec<String> {
+    (spans.iter())
+        .flat_map(|span| {
+            let events = span.events.iter().flat_map(|event| event.attributes.iter());
+            span.attributes
+                .iter()
+                .chain(events)
+                .map(|(_, value)| value.to_string())
+                .collect::<Vec<_>>()
+        })
+        .collect()
+}
+
+/// Upstream: Telemetry.test.ts "a rejection is an outcome, not an error"
 #[test]
 #[story]
 fn a_rejection_is_an_outcome_not_an_error() {
@@ -225,6 +250,7 @@ fn a_given_step_sends_and_decides_nothing() {
     all_ended_well(&recorder);
 }
 
+/// Upstream: Telemetry.test.ts "counts commands by outcome"
 #[test]
 #[story]
 fn counts_commands_by_outcome() {

@@ -13,6 +13,7 @@ fn requested(amount: i64) -> TransferEvent {
     TransferEvent::TransferRequested { from: "a-1", to: "a-2", amount: amount.into() }
 }
 
+/// Upstream: Telemetry.test.ts "a saga run starts its own trace, linked to the policy that started it"
 #[test]
 #[story]
 fn a_saga_run_starts_its_own_trace_linked_to_the_policy_that_started_it() {

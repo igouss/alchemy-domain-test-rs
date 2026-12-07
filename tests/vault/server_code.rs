@@ -1,0 +1,107 @@
+//! Sealing, opening and shredding in server code (upstream's `vault.seal`,
+//! `vault.open`, `vault.shred` and `settle`), and how a sealed value shows.
+
+use alchemy_domain_test::prelude::*;
+
+/// What a note sealed in server code opens to: as sealed, once its
+/// subject's key is shredded, and sealed again after that.
+#[derive(Clone, Debug, PartialEq, Message)]
+pub struct Opened {
+    pub sealed: Option<String>,
+    pub shredded: Option<String>,
+    pub sealed_again: Option<String>,
+}
+
+/// Seals a note for its subject in server code, opens it, shreds the
+/// subject's key, and seals the note again.
+struct SealNote;
+
+impl Saga for SealNote {
+    const NAME: &'static str = "SealNote";
+    type Input = String;
+    type Output = Opened;
+    type Rejection = Never;
+}
+
+impl Executes<SealNote> for SealNote {
+    async fn run(&self, cx: Effects, subject: String, note: String) -> Result<Opened, Never> {
+        let sealed = cx.seal(&subject, note.clone());
+        let before = cx.open(&sealed);
+        cx.shred(&subject).await;
+        let again = cx.seal(&subject, note);
+        Ok(Opened { sealed: before, shredded: cx.open(&sealed), sealed_again: cx.open(&again) })
+    }
+}
+
+/// Upstream: Vault.test.ts "a value sealed in server code opens, and not under another subject or a later key"
+// Under the story's vault, upstream's `VaultTest`, a subject sealed for again
+// stays shredded (docs/sealed-values-and-the-vault.md).
+#[test]
+#[story]
+fn a_value_sealed_in_server_code_opens_until_its_key_is_shredded() {
+    let model = Model::builder("Notes").saga(SealNote, |_| SealNote).build().expect("a model");
+    let opened = Opened { sealed: Some("a note"), shredded: None, sealed_again: None };
+    Story::new()
+        .start(SealNote, "c-1", "a note".to_string())
+        .saga(SealNote, "c-1", SagaStatus::Completed(opened))
+        .check_on(&InMemory::new(model));
+}
+
+/// Settles a plain note and one already sealed, in server code, then
+/// shreds their subject: the settled note no longer opens, as a plain one
+/// would.
+struct SettleNotes;
+
+impl Saga for SettleNotes {
+    const NAME: &'static str = "SettleNotes";
+    type Input = String;
+    type Output = (Vec<Sealed<String>>, Option<String>);
+    type Rejection = Never;
+}
+
+impl Executes<SettleNotes> for SettleNotes {
+    async fn run(
+        &self,
+        cx: Effects,
+        subject: String,
+        note: String,
+    ) -> Result<(Vec<Sealed<String>>, Option<String>), Never> {
+        let kept = Sealed::in_test(&subject, "kept".to_string());
+        let settled = cx.settle(vec![Sealed::plain(&subject, note), kept]);
+        cx.shred(&subject).await;
+        let opened = cx.open(&settled[0]);
+        Ok((settled, opened))
+    }
+}
+
+// Upstream's `settle` (Vault.ts, Model.ts): what the runtime does to a
+// command as it arrives, to any value.
+#[test]
+#[story]
+fn settling_seals_each_plain_value_and_keeps_a_sealed_one() {
+    let model =
+        Model::builder("Notes").saga(SettleNotes, |_| SettleNotes).build().expect("a model");
+    let sealed = |value: &str| Sealed::in_test("c-1", value.to_string());
+    Story::new()
+        .start(SettleNotes, "c-1", "a note".to_string())
+        .saga(
+            SettleNotes,
+            "c-1",
+            SagaStatus::Completed((vec![sealed("a note"), sealed("kept")], None)),
+        )
+        .check_on(&InMemory::new(model));
+}
+
+#[test]
+fn a_sealed_value_shows_its_subject_and_how_it_is_held() {
+    assert_eq!(
+        format!("{:?}", Sealed::plain("c-1", "Sam")),
+        r#"Sealed { subject: "c-1", plain: "Sam" }"#
+    );
+    assert_eq!(
+        format!("{:?}", Sealed::in_test("c-1", "Sam")),
+        r#"Sealed { subject: "c-1", clear: "Sam" }"#
+    );
+    assert!(Sealed::plain("c-1", 1).is_plain());
+    assert_ne!(Sealed::plain("c-1", 1), Sealed::in_test("c-1", 1));
+}

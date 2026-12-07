@@ -24,9 +24,9 @@ impl Projects<Customer> for DirectoryWithout {
     }
 }
 
-// Rewrite.test.ts, "fails to build when a projection a rewrite reaches has
-// no rewrite handler": the model is sound, its handlers are not, so the
-// host is refused as it builds them.
+/// Upstream: Rewrite.test.ts "fails to build when a projection a rewrite reaches has no rewrite handler"
+// The model is sound, its handlers are not, so the host is refused as it
+// builds them.
 #[test]
 fn refuses_to_build_when_a_projection_a_rewrite_reaches_has_no_rewrite_handler() {
     let tables = Rc::new(Tables::default());

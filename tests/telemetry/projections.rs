@@ -31,6 +31,7 @@ fn ledger_batch(recorder: &Recorder) -> RecordedSpan {
     batches.remove(0)
 }
 
+/// Upstream: Telemetry.test.ts "a projection batch links to the commits it handles"
 #[test]
 #[story]
 fn a_projection_batch_links_to_the_commits_it_handles() {
@@ -66,6 +67,7 @@ fn a_projection_batch_links_to_the_commits_it_handles() {
     all_ended_well(&recorder);
 }
 
+/// Upstream: Telemetry.test.ts "a single-flow batch keeps its correlation id and lists it"
 #[test]
 #[story]
 fn a_single_flow_batch_keeps_its_correlation_id_and_lists_it() {

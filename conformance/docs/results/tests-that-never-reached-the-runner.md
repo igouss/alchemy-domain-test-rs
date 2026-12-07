@@ -107,13 +107,17 @@ and why the others cannot run on the Rust runtime.
   reads your own write with caughtUp" (projection batching: batch size and `waitMillis`), the 3 waits
   (`waitsFor` through the projection, `caughtUp` over views, `caughtUp` on the story platform), and "serves
   a stream through an Api" (transport, and reading a stream by `list`, `read` and `tail`).
-- **Vault.test.ts (17): 7 use InMemory; no host mirror.** The 4 of "in memory" go through the model's
-  Api (`clientInProcess`) with upstream's live vault (`VaultLive` over `MemoryKeyStore`), and "keys in the
-  in-memory host, under a root key" keeps the keys in InMemory (`HostKeyStore`): the port has neither Apis
-  nor a live vault or key store, only the test vault (whose sealing and shredding have story tests,
-  tests/vault.rs). "a model with no Vault stores nothing ..." cannot be expressed (the port's runtime always
-  has its vault); "a plain value that reaches an event outside a command is never stored" goes through
-  `import`, not ported (the port's `Unsealed` has native tests). The other 10: Durable Objects (4), key
+- **Vault.test.ts (17): 7 use InMemory; 1 has a host mirror** ("a scheduled command is stored sealed",
+  tests/vault/sealing.rs `a_scheduled_command_is_stored_sealed`, on the test vault). The 4 of "in memory" go
+  through the model's Api (`clientInProcess`) with upstream's live vault (`VaultLive` over `MemoryKeyStore`),
+  and "keys in the in-memory host, under a root key" keeps the keys in InMemory (`HostKeyStore`): the port has
+  neither Apis nor a live vault or key store, only the test vault. Three of the 4 are told as stories on the
+  test vault (tests/vault/sealing.rs: `a_sealed_command_sent_again_with_the_same_id_and_input_answers_its_first_receipt`,
+  `shredding_a_subjects_key_leaves_every_copy_unreadable_and_changes_no_event`, and the first, sealed before
+  anything is stored, by the "in a story" one's port). "a model with no Vault stores nothing ..." cannot be
+  expressed (the port's runtime always has its vault); "a plain value that reaches an event outside a command
+  is never stored" goes through `import`, not ported, and is told with a `given`
+  (`a_plain_value_that_reaches_an_event_outside_a_command_is_never_stored`). The other 10: Durable Objects (4), key
   stores other than InMemory's (5, 2 of them over Durable Objects), and a value sealed in server code (1,
   under `VaultLive`).
 - **DecisionApi.test.ts (3), Key.test.ts (2), Story.test.ts (3): 3, 2 and 2 use InMemory; none can run.**
@@ -126,8 +130,8 @@ and why the others cannot run on the Rust runtime.
   live read carries the caller's span" checks the WebSocket Api client's request.
 - **seam.test.ts (3):** checks of the switch itself.
 
-So 27 of the 65 have a mirror that passes on the port's host (`cargo test`, tests/host/): Rewrite 16, Schedule 7,
-Saga 1, Query 2, Projection 1; and one more in part (Query's every problem at once); none of them runs in the rig.
+So 28 of the 65 have a mirror that passes on the port's host (`cargo test`, tests/host/ and tests/vault/): Rewrite 16,
+Schedule 7, Saga 1, Query 2, Projection 1, Vault 1; and one more in part (Query's every problem at once); none of them runs in the rig.
 
 **What the rig switch would need.** Aliasing `@alchemy.run/domain/InMemory` to a module over `createHost`
 would have to be upstream's `Platform`, for all 65 at once. That contract runs the other way round from
@@ -144,7 +148,7 @@ kits `aggregate.handle`, `deliver`, `revise`, `rewrite`, `recall`, `deletes`, `b
 plan). Beyond the stores, the switch needs upstream's WorkflowEngine (activities retried, steps replayed),
 key stores (`platform.keys` for `HostKeyStore`, behind `VaultLive`), projection batching (batch size and
 `waitMillis`), consumers that start behind their history (backfill), `import`, and the Api and `watch`
-transports. None of these is ported, so the switch is blocked: at best the 27 mirrored tests could pass on the
-port's host, and the other 38 would fail (among them the one mirrored in part: the port has no
-`PagedWithoutSuccess` to report).
+transports. None of these is ported, so the switch is blocked: at best 27 of the 28 mirrored tests could pass on
+the port's host (the Vault one reads through the model's Api), and the other 38 would fail (among them that one,
+and the one mirrored in part: the port has no `PagedWithoutSuccess` to report).
 

@@ -7,9 +7,10 @@ use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::projection::{Input, Rewrites, Rewritten, StreamWrites};
 use bank_domain::*;
 
+/// Upstream: Rewrite.test.ts "a rewrite and a compaction are steps"
 #[test]
 #[story]
-fn a_rewrite_changes_the_events_the_state_and_every_view() {
+fn a_rewrite_and_a_compaction_are_steps() {
     let sam = Account::at("sam-1");
     Story::new()
         .given(
@@ -26,6 +27,16 @@ fn a_rewrite_changes_the_events_the_state_and_every_view() {
         // What `given` recorded stays seen: a `then` sees only what commits later.
         .when(DepositMoney { account_id: "sam-1", amount: 5 })
         .then(&sam, [AccountEvent::MoneyDeposited { amount: 5, balance_after: 105 }])
+        .compact(&sam, BringForward)
+        .then(
+            &sam,
+            [AccountEvent::BalanceBroughtForward {
+                owner: Some(Str::default()),
+                balance: 105,
+                flagged: false,
+            }],
+        )
+        .state_is(&sam, |account| account.balance == 105)
         .check_on(&in_memory());
 }
 
@@ -162,9 +173,10 @@ fn a_removed_event_leaves_a_gap_and_the_instance_keeps_its_version() {
         .check_on(&InMemory::new(bank()).stub::<Score>());
 }
 
+/// Upstream: Rewrite.test.ts "a rewrite that breaks an invariant fails the story"
 #[test]
 #[story]
-fn a_rewrite_that_breaks_an_invariant_fails_the_story_and_changes_nothing() {
+fn a_rewrite_that_breaks_an_invariant_fails_the_story() {
     let sam = Account::at("sam-1");
     let failed = Story::new()
         .given(
@@ -273,10 +285,9 @@ fn accounts_with<P: Projection + Default>() -> Model {
         .expect("a model")
 }
 
-// Rewrite.test.ts, "fails to build when a projection a rewrite reaches has
-// no rewrite handler": a rewrite reaches a projection given a variant it
-// changes, so the model is refused as a run builds its handlers, whatever
-// the story runs, and names only the rewrites that reach it.
+// A rewrite reaches a projection given a variant it changes: the model is
+// refused as a run builds its handlers, whatever the story runs, naming only
+// the rewrites that reach it.
 #[test]
 #[story]
 fn a_projection_a_rewrite_reaches_without_a_rewrite_handler_refuses_the_story() {

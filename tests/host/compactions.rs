@@ -21,6 +21,7 @@ fn archived(bank: &Bank) -> Vec<(String, Vec<u64>)> {
     bank.tables.archived.borrow().clone()
 }
 
+/// Upstream: Rewrite.test.ts "a compaction replaces the history with its roll-up and hands over what it removes"
 #[test]
 #[story]
 fn a_compaction_replaces_the_history_with_its_roll_up_and_hands_over_what_it_removes() {
@@ -51,6 +52,7 @@ fn a_compaction_replaces_the_history_with_its_roll_up_and_hands_over_what_it_rem
     host.compact(&a1, BringForward).unwrap();
 }
 
+/// Upstream: Rewrite.test.ts "a view fed by many instances keeps what it built when one of them compacts"
 #[test]
 #[story]
 fn a_view_fed_by_many_instances_keeps_what_it_built_when_one_of_them_compacts() {
@@ -69,6 +71,7 @@ fn a_view_fed_by_many_instances_keeps_what_it_built_when_one_of_them_compacts() 
     );
 }
 
+/// Upstream: Rewrite.test.ts "a rewrite after a compaction reaches the events a view kept"
 #[test]
 #[story]
 fn a_rewrite_after_a_compaction_reaches_the_events_a_view_kept() {
@@ -100,6 +103,7 @@ fn a_rewrite_after_a_compaction_reaches_the_events_a_view_kept() {
     assert_eq!(dashboard.balances, BTreeMap::from([("a-1".to_string(), 100)]));
 }
 
+/// Upstream: Rewrite.test.ts "a rewrite after a compaction that moves an event takes the kept copy from one key, and the roll-up reaches the other"
 #[test]
 #[story]
 fn a_rewrite_after_a_compaction_that_moves_an_event_takes_the_kept_copy_from_one_key_and_the_roll_up_reaches_the_other()
@@ -117,6 +121,7 @@ fn a_rewrite_after_a_compaction_that_moves_an_event_takes_the_kept_copy_from_one
     assert_eq!(c2.owners, owners(&[("a-1", "Sam")]));
 }
 
+/// Upstream: Rewrite.test.ts "deleting an instance that has compacted empties the views built from it"
 #[test]
 #[story]
 fn deleting_an_instance_that_has_compacted_empties_the_views_built_from_it() {
@@ -141,6 +146,7 @@ fn deleting_an_instance_that_has_compacted_empties_the_views_built_from_it() {
     assert_eq!(dashboard.balances, BTreeMap::from([("a-2".to_string(), 50)]));
 }
 
+/// Upstream: Rewrite.test.ts "an instance compacts by itself once it holds more events than its Layer allows"
 #[test]
 #[story]
 fn an_instance_compacts_by_itself_once_it_holds_more_events_than_its_compaction_allows() {

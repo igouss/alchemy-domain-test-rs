@@ -13,6 +13,7 @@ fn requested() -> Story<WhiteBox, After<RequestStatement>> {
         .then(&Statement::at("a-1"), [StatementEvent::StatementRequested])
 }
 
+/// Upstream: Telemetry.test.ts "a scheduled command links to its cause instead of continuing its trace"
 #[test]
 fn a_scheduled_command_links_to_its_cause_instead_of_continuing_its_trace() {
     let (story, recorder) = traced();

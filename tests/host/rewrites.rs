@@ -39,6 +39,7 @@ fn forget_sam() -> ForgetOwner {
     ForgetOwner { customer_id: "c-1" }
 }
 
+/// Upstream: Rewrite.test.ts "a rewrite changes the events, the state, every view and every projection"
 #[test]
 #[story]
 fn a_rewrite_changes_the_events_the_state_every_view_and_every_projection() {
@@ -91,6 +92,7 @@ fn a_rewrite_changes_the_events_the_state_every_view_and_every_projection() {
     );
 }
 
+/// Upstream: Rewrite.test.ts "a rewrite runs once per id, and changes nothing the second time"
 #[test]
 fn a_rewrite_runs_once_per_id_and_changes_nothing_the_second_time() {
     let bank = Bank::seeded();
@@ -121,6 +123,7 @@ fn rewritten_names_a_run_that_never_ran() {
     );
 }
 
+/// Upstream: Rewrite.test.ts "a rewrite that breaks an invariant changes nothing"
 #[test]
 #[story]
 fn a_rewrite_that_breaks_an_invariant_changes_nothing() {
@@ -146,6 +149,7 @@ fn a_rewrite_that_breaks_an_invariant_changes_nothing() {
     host.send(Deposit { id: "a-1", amount: 1 }).unwrap();
 }
 
+/// Upstream: Rewrite.test.ts "deleting an instance removes it from every view and projection"
 #[test]
 #[story]
 fn deleting_an_instance_removes_it_from_every_view_and_projection() {
@@ -179,6 +183,7 @@ fn deleting_an_instance_removes_it_from_every_view_and_projection() {
     assert_eq!(next.commits[0].version, 2);
 }
 
+/// Upstream: Rewrite.test.ts "a rewrite that moves an event to another key takes it from one and gives it to the other"
 #[test]
 #[story]
 fn a_rewrite_that_moves_an_event_to_another_key_takes_it_from_one_and_gives_it_to_the_other() {
@@ -214,6 +219,7 @@ fn a_rewrite_that_moves_an_event_to_another_key_takes_it_from_one_and_gives_it_t
     assert_eq!(host.view(Dashboard, "c-1"), Some(dashboard("Sam", &[], &[])));
 }
 
+/// Upstream: Rewrite.test.ts "deleting an instance empties the views and projections built from it alone"
 #[test]
 fn deleting_an_instance_empties_the_views_and_projections_built_from_it_alone() {
     let bank = Bank::seeded();
@@ -229,6 +235,7 @@ fn deleting_an_instance_empties_the_views_and_projections_built_from_it_alone() 
     assert_eq!(cards(&bank, "a-1"), Vec::new());
 }
 
+/// Upstream: Rewrite.test.ts "a rewrite of one instance folds a key fed by hundreds of them again"
 #[test]
 #[story]
 fn a_rewrite_of_one_instance_folds_a_key_fed_by_hundreds_of_them_again() {
