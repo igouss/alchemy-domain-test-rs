@@ -7,7 +7,7 @@ use super::{counter, model, msg, of, scoring, touched};
 use alchemy_domain_test::dynamic::{
     Check, DynScenario, Fault, Halt, InputVal, ModelSpec, Name, Origin, PolicySourceSpec,
     PolicySpec, ProjectionHandler, ProjectionSourceSpec, ProjectionSpec, QuerySpec, RewriteSpec,
-    Rewriter, Val, ViewSourceSpec, ViewSpec, Wait,
+    Rewriter, StreamRef, Val, ViewSourceSpec, ViewSpec, Wait,
 };
 use alchemy_domain_test::message::{Defect, Exit};
 use alchemy_domain_test::model::{Consumer, DefinitionProblem};
@@ -206,5 +206,8 @@ fn a_rewrite_whose_handler_dies_changes_nothing() {
         panic!("the story fails: {failed:?}");
     };
     assert_eq!(failed.reason(), "Rewrite: Blank returned nothing");
-    assert_eq!(touched(&failed), [("Counter/c-1", vec!["Added"])]);
+    assert_eq!(
+        touched(&failed),
+        [(StreamRef::aggregate("Counter", "c-1"), vec!["Added"])]
+    );
 }

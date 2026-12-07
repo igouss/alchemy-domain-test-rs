@@ -12,6 +12,7 @@ mod transitions;
 mod verify;
 
 use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::story::ScriptStep;
 use alchemy_domain_test::verify::{Action, Report, Rule, RuleId};
 
 fn rule<'a>(report: &'a Report, id: &RuleId) -> &'a Rule {
@@ -23,8 +24,8 @@ fn rule<'a>(report: &'a Report, id: &RuleId) -> &'a Rule {
 /// The commands of a rule's story, by name.
 fn commands(rule: &Rule) -> Vec<&str> {
     (rule.story.iter().flatten())
-        .filter_map(|step| step.strip_prefix(".when(")?.split_once([' ', ')']))
-        .map(|(name, _)| name)
+        .filter_map(ScriptStep::command)
+        .filter_map(|command| command.split([' ', '(']).next())
         .collect()
 }
 

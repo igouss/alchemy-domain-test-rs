@@ -3,15 +3,17 @@
 
 use crate::dynamic::{Name, Val};
 use crate::runtime::Moment;
-use crate::spec::render;
-use crate::story::Sending;
-use std::rc::Rc;
+use crate::story::{ScriptStep, Sending};
 
-use super::Stopped;
+use super::{ModelProperty, Stopped};
 
 impl Stopped {
     /// What every model keeps, broken by the sequence that did `trace`.
-    pub(super) fn new(property: &'static str, detail: impl Into<String>, trace: &[Did]) -> Stopped {
+    pub(super) fn new(
+        property: ModelProperty,
+        detail: impl Into<String>,
+        trace: &[Did],
+    ) -> Stopped {
         Stopped {
             property,
             detail: detail.into(),
@@ -21,7 +23,7 @@ impl Stopped {
 }
 
 /// The steps of a story that do what a sequence did.
-pub(super) fn steps(trace: &[Did]) -> Vec<String> {
+pub(super) fn steps(trace: &[Did]) -> Vec<ScriptStep> {
     trace.iter().flat_map(Did::as_steps).collect()
 }
 
@@ -30,8 +32,12 @@ pub(super) fn steps(trace: &[Did]) -> Vec<String> {
 pub(super) enum Did {
     /// A command, and the rejection it was refused with, if it was.
     Sent(Sending, Option<Val>),
-    /// A call's operation and arguments, and the answer it was given, as a step.
-    Answered(Name, Val, Rc<str>),
+    /// A call to a stubbed operation, and the answer it was given.
+    Answered {
+        operation: Name,
+        args: Val,
+        answer: Result<Val, Val>,
+    },
     Clock(Moment),
     /// The model's code panicked: while the command was being sent, if one was.
     Died {
@@ -42,28 +48,36 @@ pub(super) enum Did {
 
 impl Did {
     /// The steps of a story that do the same.
-    fn as_steps(&self) -> Vec<String> {
+    fn as_steps(&self) -> Vec<ScriptStep> {
+        let shown = |value: &dyn std::fmt::Debug| format!("{value:?}");
         match self {
-            Did::Sent(command, None) => vec![format!(".when({command:?})")],
-            Did::Sent(command, Some(rejection)) => {
-                vec![format!(".when({command:?})  // rejected: {rejection:?}")]
-            }
-            Did::Answered(operation, args, answer) => vec![
-                format!(".call::<{operation}>(|op| *op == {args:?})"),
-                answer.to_string(),
+            Did::Sent(command, None) => vec![ScriptStep::When(shown(command))],
+            Did::Sent(command, Some(rejection)) => vec![ScriptStep::Rejected {
+                command: shown(command),
+                rejection: shown(rejection),
+            }],
+            Did::Answered {
+                operation,
+                args,
+                answer,
+            } => vec![
+                ScriptStep::Call {
+                    operation: operation.to_string(),
+                    args: shown(args),
+                },
+                ScriptStep::Answer {
+                    operation: operation.to_string(),
+                    answer: answer
+                        .as_ref()
+                        .map(|value| shown(value))
+                        .map_err(|error| shown(error)),
+                },
             ],
-            Did::Clock(at) => vec![render::clock_step((*at).into())],
-            Did::Died { sending, defect } => {
-                let mut lines = defect.lines();
-                let first = lines.next().unwrap_or_default();
-                let died = match sending {
-                    Some(command) => format!(".when({command:?})  // dies: {first}"),
-                    None => format!("// dies: {first}"),
-                };
-                std::iter::once(died)
-                    .chain(lines.map(|line| format!("//   {line}")))
-                    .collect()
-            }
+            Did::Clock(at) => vec![ScriptStep::Clock((*at).into())],
+            Did::Died { sending, defect } => vec![ScriptStep::Died {
+                command: sending.as_ref().map(|command| shown(command)),
+                defect: defect.clone(),
+            }],
         }
     }
 }

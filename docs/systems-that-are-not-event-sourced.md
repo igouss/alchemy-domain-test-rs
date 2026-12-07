@@ -35,7 +35,8 @@ pub fn todo_driver<T: TodoStore + 'static>() -> HandlerDriver<TodoApp<T>> {
   fails it, as a story's does), `provide(service)`, `clock(t)` / `advance(d)`, the query steps a story has
   (`query`, `query_is`, `query_rejected`, `query_page`, `query_rows`, `query_page_is`, `query_page_rejected`),
   and `holds(name, check)`: an `async` check that reads the system through a `Probe`
-  (`probe.query::<Q>(input).await?`, `probe.query_page::<Q>(input, page)`), and fails the step with its `Err`. A
+  (`probe.query::<Q>(input).await?`, `probe.query_page::<Q>(input, page)`), and fails the step with the `Violation`
+  it returns (`?` makes one of a query not answered, `.into()` one of a message). A
   spec is a value: write it once in a function and run it on every driver (`check_on(&driver)`, `outcome_on`,
   or `run_on(..).await` on your executor). It fails as a story does, step by step, with no events section
   (`tests/todo/specs.rs`: the same specs hold of the service and of an event-sourced todo list):
@@ -69,7 +70,7 @@ Query: TodoCounts(())
   that differs, or on a reference that dies.
 
 ```rust
-async fn the_counts_add_up(probe: &mut Probe<'_>) -> Result<(), String> {
+async fn the_counts_add_up(probe: &mut Probe<'_>) -> Result<(), Violation> {
     let counts = probe.query::<TodoCounts>(()).await?;  // and the todos, a page at a time: tests/todo/main.rs
     ..
 }

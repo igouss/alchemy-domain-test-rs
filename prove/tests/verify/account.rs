@@ -4,6 +4,7 @@
 use super::{rule, rule_standing};
 use alchemy_domain_prove::Prove;
 use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::story::ScriptStep;
 use alchemy_domain_test::verify::{RuleId, Standing};
 use bank_domain::{Account, CurrentActor, DepositMoney, FlagAccount, OpenAccount, WithdrawMoney};
 
@@ -54,7 +55,8 @@ fn the_account_is_broken_by_the_command_its_proof_found() {
     let overdrawn = rule(&not.report, &RuleId::new("Account", "NeverOverdrawn"));
     assert!(
         (overdrawn.story.iter().flatten())
-            .any(|step| step.starts_with(".when(DepositMoney") && step.contains("amount: -")),
+            .filter_map(ScriptStep::command)
+            .any(|command| command.starts_with("DepositMoney") && command.contains("amount: -")),
         "{not}"
     );
     // A death is shown, and does not fail the verification by itself.

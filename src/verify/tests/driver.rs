@@ -4,7 +4,7 @@
 
 use crate::driver::HandlerDriver;
 use crate::prelude::*;
-use crate::spec::Probe;
+use crate::spec::{Probe, Violation};
 use crate::verify::{Answered, Found};
 
 /// Adds to the total: a bump down dies, and a bump of nothing panics.
@@ -166,7 +166,7 @@ fn a_budget_that_runs_out_leaves_the_search_undone() {
 
 #[test]
 fn an_invariant_whose_query_dies_is_a_death() {
-    async fn missing(probe: &mut Probe<'_>) -> Result<(), String> {
+    async fn missing(probe: &mut Probe<'_>) -> Result<(), Violation> {
         probe.query::<Missing>(()).await?;
         Ok(())
     }
@@ -312,9 +312,11 @@ fn sams() -> HandlerDriver<()> {
 
 #[test]
 fn what_is_provided_reaches_every_command_query_and_check_and_starts_each_spec() {
-    async fn sam_calls(probe: &mut Probe<'_>) -> Result<(), String> {
+    async fn sam_calls(probe: &mut Probe<'_>) -> Result<(), Violation> {
         let who = probe.query::<Who>(()).await?;
-        (who == "sam").then_some(()).ok_or(format!("{who} calls"))
+        (who == "sam")
+            .then_some(())
+            .ok_or_else(|| Violation::new(format!("{who} calls")))
     }
     let reference = sams();
     Verify::driver(&greeter())

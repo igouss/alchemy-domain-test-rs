@@ -7,8 +7,8 @@ use super::{
 };
 use alchemy_domain_test::dynamic::{
     BatchVal, CompactionHandler, CompactionSpec, DecisionSpec, DynScenario, Fault, Halt, ModelSpec,
-    Name, Origin, PolicyHandler, PolicySourceSpec, PolicySpec, RewriteSpec, Val, ViewSourceSpec,
-    ViewSpec,
+    Name, Origin, PolicyHandler, PolicySourceSpec, PolicySpec, RewriteSpec, StreamRef, Val,
+    ViewSourceSpec, ViewSpec,
 };
 use alchemy_domain_test::effects::Effects;
 use alchemy_domain_test::message::Defect;
@@ -131,7 +131,7 @@ type Row = (
     Box<dyn FnOnce(ModelSpec) -> ModelSpec>,
     DynScenario,
     &'static str,
-    Vec<(&'static str, Vec<&'static str>)>,
+    Vec<(StreamRef, Vec<&'static str>)>,
 );
 
 #[test]
@@ -156,63 +156,66 @@ fn a_plain_value_anywhere_but_a_command_is_never_stored() {
             Box::new(|model| model),
             DynScenario::new().when(leak()),
             "When",
-            vec![("Diary/d-1", vec![])],
+            vec![(StreamRef::aggregate("Diary", "d-1"), vec![])],
         ),
         (
             "history",
             Box::new(|model| model),
             DynScenario::new().given(&diary(), [wrote(sealed_note()), wrote(plain_note())]),
             "Given",
-            vec![("Diary/d-1", vec![])],
+            vec![(StreamRef::aggregate("Diary", "d-1"), vec![])],
         ),
         (
             "the event of a policy's command",
             Box::new(leaking),
             written,
             "a policy or projection failed: policy Leaking ← Wrote (Diary/d-1#1) died",
-            vec![("Diary/d-1", vec!["Wrote"])],
+            vec![(StreamRef::aggregate("Diary", "d-1"), vec!["Wrote"])],
         ),
         (
             "a decision's second event",
             Box::new(both),
             DynScenario::new().when(msg("Both", "", 0)),
             "When",
-            vec![("Diary/d-0", vec![]), ("Diary/d-1", vec![])],
+            vec![
+                (StreamRef::aggregate("Diary", "d-0"), vec![]),
+                (StreamRef::aggregate("Diary", "d-1"), vec![]),
+            ],
         ),
         (
             "a rewritten event",
             Box::new(exposing),
             given().rewrite(&diary(), "Expose", Val::unit()),
             "Rewrite",
-            vec![("Diary/d-1", vec!["Wrote"])],
+            vec![(StreamRef::aggregate("Diary", "d-1"), vec!["Wrote"])],
         ),
         (
             "a roll-up",
             Box::new(squashing),
             given().compact(&diary(), "Squash"),
             "Compact",
-            vec![("Diary/d-1", vec!["Wrote"])],
+            vec![(StreamRef::aggregate("Diary", "d-1"), vec!["Wrote"])],
         ),
         (
             "a view's emission",
             Box::new(echoing),
             given(),
             "a policy or projection failed",
-            vec![("Diary/d-1", vec!["Wrote"])],
+            vec![(StreamRef::aggregate("Diary", "d-1"), vec!["Wrote"])],
         ),
         (
             "a projection's appended entry",
             copying(plain_note(), sealed_note()),
             given(),
             "a policy or projection failed: projection Copier ← Wrote (Diary/d-1#1) died",
-            vec![("Diary/d-1", vec!["Wrote"])],
+            vec![(StreamRef::aggregate("Diary", "d-1"), vec!["Wrote"])],
         ),
         (
             "a projection's replaced entry",
             copying(sealed_note(), plain_note()),
             given().rewrite(&diary(), "Reword", Val::unit()),
             "a policy or projection failed: projection Copier ← rewritten Wrote (Diary/d-1#1) died",
-            vec![("Diary/d-1", vec!["Wrote"])],
+            vec![(StreamRef::aggregate("Diary", "d-1"), vec!["Wrote"])],
         ),
     ];
     for (holds, more, scenario, before, streams) in rows {

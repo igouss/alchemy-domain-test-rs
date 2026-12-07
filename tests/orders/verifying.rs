@@ -6,6 +6,7 @@ use super::{
     trials,
 };
 use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::story::ScriptStep;
 use alchemy_domain_test::verify::Standing;
 
 #[test]
@@ -29,9 +30,9 @@ fn verify_finds_the_sequence_that_breaks_a_rule() {
             .as_ref()
             .expect("the rule is broken"),
         &[
-            ".when(StartTrial { id: \"t-1\", email: \"t-1@example.com\" })",
-            ".when(ConvertTrial { id: \"t-1\" })",
-            ".clock(Timestamp::parse(\"2026-01-15T00:00:00.000Z\").unwrap())",
+            ScriptStep::When("StartTrial { id: \"t-1\", email: \"t-1@example.com\" }".into()),
+            ScriptStep::When("ConvertTrial { id: \"t-1\" }".into()),
+            ScriptStep::Clock(Timestamp::parse("2026-01-15T00:00:00.000Z").expect("a time")),
         ]
     );
     assert_eq!(

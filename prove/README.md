@@ -15,7 +15,7 @@ PROVE_TRACE=1 …                                         # every decision and s
 
 | crate | holds | depends on |
 | --- | --- | --- |
-| `alchemy-domain-test` | `symbolic`: `Int`, `Str`, `Symbolic`, `choose`, `assume`, the `backend` seam; `verify`: `Verify` with `require_proved` and `lock`, and `verify::prover`: `Prover`, the proof reports, and how a report writes what a run did (`panic_message`, `clock_step`) | nothing (feature `derive`: the derive crate) |
+| `alchemy-domain-test` | `symbolic`: `Int`, `Str`, `Symbolic`, `choose`, `assume`, the `backend` seam; `verify`: `Verify` with `require_proved` and `lock`, and `verify::prover`: `Prover`, the proof reports, and how a report writes what a run did (`panic_message`; a counterexample's story steps are `story::ScriptStep`s) | nothing (feature `derive`: the derive crate) |
 | `alchemy-domain-derive` | `#[derive(Symbolic)]`, tokens read by hand | nothing |
 | `alchemy-domain-prove` | the explorer, the z3 backend, `Prove<A>` (a `Prover`), `Limits`, `Unsupported`, rule meanings for locks. It re-exports nothing of the library's: a proof's types are imported from `alchemy_domain_test::verify::prover`, the values from its prelude or `symbolic` | the library, `z3 =0.25.0` (`gh-release`) |
 

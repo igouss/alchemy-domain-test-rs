@@ -30,10 +30,12 @@ mod explore;
 mod replies;
 mod run;
 mod scenario;
+mod script;
 
 pub use expected::{Expected, any_order, in_order};
-pub use report::{StepReport, StepStatus, StoryFailure};
+pub use report::{StepKind, StepReport, StepStatus, StoryFailure};
 pub use scenario::{After, Asked, Scenario};
+pub use script::ScriptStep;
 pub use step::{Quietly, Sent};
 
 // What the runner's parts share, each from the part that defines it.
@@ -47,9 +49,10 @@ use expected::ExpectedEvents;
 use explore::{explore, settle};
 pub(crate) use replies::{QueryAnswer, Replies};
 pub(crate) use report::{Fail, StepFailed, failing, step_reports};
-use report::{Failure, Halt, report};
+use report::{Halt, report, story_reports};
 use run::run_steps;
 pub(crate) use scenario::{holds, matching};
+pub(crate) use script::scenario_lines;
 pub(crate) use step::{Check, QueryExpect, Shown, summarize};
 use step::{
     CheckEmitted, CheckEntries, CheckResources, Checking, Ending, Expectation, Op, Provider,

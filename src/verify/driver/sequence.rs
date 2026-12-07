@@ -2,7 +2,7 @@
 //! reference: what it breaks, each with the spec that does it again.
 
 use crate::driver::Driver;
-use crate::dynamic::{ClockAt, Key, Val};
+use crate::dynamic::{Key, Val};
 use crate::message::Exit;
 use crate::spec::probe::{InSession, held};
 use crate::spec::step::SpecStep;
@@ -130,7 +130,7 @@ impl<D: Driver, R: Driver> DriverRuns<'_, D, R> {
         at: Timestamp,
         done: &mut Done<Self>,
     ) -> ControlFlow<()> {
-        let step = || clock_step(at);
+        let step = || vec![SpecStep::Clock { at: at.into() }];
         done.doing = Some(Doing::Clock(Side::System, at));
         done.look(self.never_dies());
         if let Err(defect) = self.system.set_clock(&mut sessions.system, at).await {
@@ -249,7 +249,7 @@ impl<D: Driver, R: Driver> DriverRuns<'_, D, R> {
             match checked {
                 Ok(Ok(())) => {}
                 Ok(Err(why)) => {
-                    self.found(done, index, Side::System, why, holds());
+                    self.found(done, index, Side::System, why.to_string(), holds());
                 }
                 Err(defect) => {
                     let detail = format!("{} asked a query that died: {defect}", claim.name);
@@ -338,9 +338,11 @@ impl<D: Driver, R: Driver> DriverRuns<'_, D, R> {
         match doing {
             None => (Side::System, "the sequence".to_string(), Vec::new()),
             Some(Doing::Starting(side)) => (side, "starting a session".to_string(), Vec::new()),
-            Some(Doing::Clock(side, at)) => {
-                (side, format!("setting the clock to {at}"), clock_step(at))
-            }
+            Some(Doing::Clock(side, at)) => (
+                side,
+                format!("setting the clock to {at}"),
+                vec![SpecStep::Clock { at: at.into() }],
+            ),
             Some(Doing::Sending(side, pick)) => {
                 let action = &self.actions[pick];
                 let value = &action.sending.command;
@@ -395,13 +397,6 @@ impl<D: Driver, R: Driver> DriverRuns<'_, D, R> {
         let last = done.findings.len() - 1;
         &mut done.findings[last]
     }
-}
-
-/// The step that sets the clock to `at`.
-fn clock_step(at: Timestamp) -> Vec<SpecStep> {
-    vec![SpecStep::Clock {
-        at: ClockAt::At(at),
-    }]
 }
 
 /// The step that sends `value` as `command`.

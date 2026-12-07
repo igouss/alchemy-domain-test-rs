@@ -4,8 +4,8 @@ use crate::runtime::{self, Access, Ready, Runtime, Scheduler, Unit, new_runtime}
 use std::collections::HashMap;
 
 use super::{
-    Config, Failure, Halt, MAX_ORDERS, START, Step, StepFailed, StepReport, StepStatus,
-    StoryFailure, report, run_steps,
+    Config, Halt, MAX_ORDERS, START, Step, StepFailed, StoryFailure, report, run_steps,
+    story_reports,
 };
 
 /// A choice the runtime asked for: the units that were ready, and the one that ran.
@@ -98,17 +98,7 @@ pub(super) async fn explore(config: &Config, steps: &[Step]) -> Result<(), Halt>
             if swaps.is_empty() {
                 return Err(Halt::Failed(failure));
             }
-            let head = format!("in another order of concurrent work: {}", swaps.join("; "));
-            let mut failure = failure;
-            let failed = &mut *failure.0;
-            failed.message = format!(
-                "{}\n  {head}{}",
-                failed.reason,
-                &failed.message[failed.reason.len()..]
-            );
-            failed.reason = format!("{}\n  {head}", failed.reason);
-            failed.order = swaps;
-            return Err(Halt::Failed(failure));
+            return Err(Halt::Failed(failure.in_order(swaps)));
         }
         // A unit let wait behind one it conflicts with is tried first there.
         let conflicts = |a: &Unit, b: &Unit| {
@@ -132,26 +122,16 @@ pub(super) async fn explore(config: &Config, steps: &[Step]) -> Result<(), Halt>
             return Ok(());
         };
         if order >= MAX_ORDERS {
-            let reason = format!(
-                "the story has more than {MAX_ORDERS} orders of concurrent work that commit to the same streams; split it into smaller stories"
-            );
-            return Err(Halt::Failed(StoryFailure(Box::new(Failure {
+            let failed = StepFailed {
                 step: steps.len(),
-                message: reason.clone(),
-                reason,
-                steps: steps
-                    .iter()
-                    .enumerate()
-                    .map(|(index, step)| StepReport {
-                        step: index + 1,
-                        kind: step.kind(),
-                        status: StepStatus::Passed,
-                        summary: step.describe(&*config.dialect),
-                    })
-                    .collect(),
-                events: Vec::new(),
-                order: Vec::new(),
-            }))));
+                message: format!(
+                    "the story has more than {MAX_ORDERS} orders of concurrent work that commit to the same streams; split it into smaller stories"
+                ),
+                at_end: true,
+                ..StepFailed::default()
+            };
+            let reports = story_reports(&failed, steps, &*config.dialect);
+            return Err(Halt::Failed(StoryFailure::of_steps(failed, reports)));
         }
         order += 1;
         path.truncate(last + 1);

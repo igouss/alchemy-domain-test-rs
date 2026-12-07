@@ -195,7 +195,7 @@ fn the_clock_only_moves_forward_by_a_duration() {
         "Advance: the clock only moves forward, not by -1h"
     );
     assert_eq!(
-        failed.message(),
+        failed.to_string(),
         [
             "Advance: the clock only moves forward, not by -1h",
             "",
@@ -208,7 +208,7 @@ fn the_clock_only_moves_forward_by_a_duration() {
     let failed = failure(DynScenario::new().advance(Advance::Invalid("Infinity".into())));
     assert_eq!(failed.reason(), "Advance: Infinity is not a duration");
     assert_eq!(
-        failed.message(),
+        failed.to_string(),
         [
             "Advance: Infinity is not a duration",
             "",

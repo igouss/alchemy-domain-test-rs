@@ -3,6 +3,7 @@
 
 use super::prover::{Add, Count, dying, stub, verify};
 use crate::prelude::*;
+use crate::story::ScriptStep;
 use crate::verify::prover::{Counterexample, Death, Verdict};
 use crate::verify::*;
 
@@ -19,9 +20,12 @@ fn overflow() -> Death {
             events: String::new(),
             after: String::new(),
             steps: vec![
-                ".clock(Timestamp::parse(\"2026-01-01T00:00:00.000Z\").unwrap())".into(),
-                "// from Counter { value: 9223372036854775807 }, a state the rules allow".into(),
-                ".when(Add(1))  // dies: attempt to add with overflow".into(),
+                ScriptStep::Clock(Timestamp::parse("2026-01-01T00:00:00.000Z").expect("a time")),
+                ScriptStep::FromState("Counter { value: 9223372036854775807 }".into()),
+                ScriptStep::Died {
+                    command: Some("Add(1)".into()),
+                    defect: "attempt to add with overflow".into(),
+                },
             ],
         },
         defect: "attempt to add with overflow".into(),
@@ -109,11 +113,15 @@ fn a_death_a_sequence_reaches_fails_the_verification_with_the_shortest_story_to_
             .stopped
             .as_ref()
             .expect("the death stops the search");
+        assert_eq!(stopped.property, ModelProperty::NeverDies, "{not}");
         assert_eq!(
             stopped.story,
             [
-                ".when(Add(1))",
-                ".when(Add(9223372036854775807))  // dies: attempt to add with overflow",
+                ScriptStep::When("Add(1)".into()),
+                ScriptStep::Died {
+                    command: Some("Add(9223372036854775807)".into()),
+                    defect: "attempt to add with overflow".into(),
+                },
             ],
             "{not}"
         );
@@ -152,7 +160,6 @@ fn a_death_after_a_command_is_sent_ends_the_story_after_it() {
         ]
         .join("\n")
     );
-    // Each line of the message stays a comment.
     let stopped = not
         .report
         .stopped
@@ -161,9 +168,11 @@ fn a_death_after_a_command_is_sent_ends_the_story_after_it() {
     assert_eq!(
         stopped.story,
         [
-            ".when(Add(1))",
-            "// dies: the rule panics",
-            "//   in two lines"
+            ScriptStep::When("Add(1)".into()),
+            ScriptStep::Died {
+                command: None,
+                defect: "the rule panics\nin two lines".into(),
+            },
         ],
         "{not}"
     );

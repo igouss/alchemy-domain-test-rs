@@ -12,7 +12,7 @@ use crate::dynamic::{Key, Name, ServiceKey, Val};
 use crate::message::short_type_name;
 use crate::query::{PageOptions, PagedQuery, Query};
 use crate::spec::dyn_spec::DynSpec;
-use crate::spec::probe::{Probe, ProbeCheck, probe_check};
+use crate::spec::probe::{Probe, ProbeCheck, Violation, probe_check};
 use std::fmt::Debug;
 
 use super::search::{Bounds, Verifiable};
@@ -80,11 +80,14 @@ impl Verify {
 ///
 /// ```
 /// # use alchemy_domain_test::prelude::*;
-/// # use alchemy_domain_test::spec::Probe;
+/// # use alchemy_domain_test::spec::{Probe, Violation};
 /// # use bank_domain::*;
-/// async fn the_total_is_never_negative(probe: &mut Probe<'_>) -> Result<(), String> {
+/// async fn the_total_is_never_negative(probe: &mut Probe<'_>) -> Result<(), Violation> {
 ///     let total = probe.query::<AccountTotal>(ForAccount { account: "a-1".into() }).await?;
-///     (total.total >= 0).then_some(()).ok_or(format!("the total is {:?}", total.total))
+///     if total.total < 0 {
+///         return Err(Violation::new(format!("the total is {:?}", total.total)));
+///     }
+///     Ok(())
 /// }
 ///
 /// Verify::driver(&HostDriver::new(bank()))
@@ -161,14 +164,14 @@ impl<D: Driver, Ref> Verify<OfDriver<'_, D, Ref>> {
 
     /// What the system must hold, named: an `async` closure (or `async fn`)
     /// that asks the system's queries through a [`Probe`] and says why not
-    /// with `Err`. It is checked on every fresh session and after every
+    /// with a [`Violation`]. It is checked on every fresh session and after every
     /// command, so it must only ask. The same check is a spec's
     /// [`holds`](crate::spec::Spec::holds) step, which its counterexample
     /// ends with.
     pub fn invariant(
         mut self,
         name: &str,
-        check: impl AsyncFn(&mut Probe<'_>) -> Result<(), String> + 'static,
+        check: impl AsyncFn(&mut Probe<'_>) -> Result<(), Violation> + 'static,
     ) -> Self {
         self.of.invariants.push(Claim {
             name: Name::new(name),

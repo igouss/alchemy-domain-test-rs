@@ -4,6 +4,7 @@
 //! seed.
 
 use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::story::ScriptStep;
 use alchemy_domain_test::verify::{Report, RuleId, Standing};
 
 #[derive(Clone, Debug, Default, PartialEq, Message)]
@@ -106,8 +107,8 @@ fn climbs(report: &Report) -> Vec<&str> {
         .find(|rule| rule.id == top())
         .expect("the ladder's rule is in the report");
     (rule.story.iter().flatten())
-        .filter_map(|step| step.strip_prefix(".when(")?.split_once(' '))
-        .map(|(name, _)| name)
+        .filter_map(ScriptStep::command)
+        .filter_map(|command| command.split([' ', '(']).next())
         .collect()
 }
 

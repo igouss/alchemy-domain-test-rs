@@ -199,12 +199,12 @@ fn failure(scenario: DynScenario) -> StoryFailure {
     }
 }
 
-/// What a story touched, as its report lists it.
-fn touched(failed: &StoryFailure) -> Vec<(&str, Vec<&str>)> {
+/// What a story touched: each stream, and the tags of its events.
+fn touched(failed: &StoryFailure) -> Vec<(StreamRef, Vec<&str>)> {
     failed
         .events()
         .iter()
-        .map(|(stream, tags)| (stream.as_str(), tags.iter().map(String::as_str).collect()))
+        .map(|(stream, tags)| (stream.clone(), tags.iter().map(String::as_str).collect()))
         .collect()
 }
 

@@ -23,7 +23,7 @@ fn a_wrong_reply() {
             .replied(balance(999)),
     );
     assert_eq!(
-        failed.message(),
+        failed.to_string(),
         [
             "Replied: expected Balance { balance: 999 }, got Balance { balance: 100 }",
             "",
@@ -43,7 +43,7 @@ fn a_wrong_reply() {
             .collect::<Vec<_>>(),
         [StepStatus::Passed, StepStatus::Passed, StepStatus::Failed]
     );
-    assert_eq!(failed.events(), Vec::<(String, Vec<String>)>::new());
+    assert_eq!(failed.events(), []);
 }
 
 #[test]
@@ -58,7 +58,7 @@ fn a_rejection_no_step_asserts() {
         ),
     );
     assert_eq!(
-        failed.message(),
+        failed.to_string(),
         [
             "the command was rejected with InsufficientFunds, which no step asserts",
             "",
@@ -103,7 +103,7 @@ fn a_setup_rejected() {
             .replied(balance(1)),
     );
     assert_eq!(
-        failed.message(),
+        failed.to_string(),
         [
             "Setup: OpenAccount was rejected with AlreadyOpen",
             "",
@@ -131,7 +131,7 @@ fn a_query_answering_otherwise() {
             ),
     );
     assert_eq!(
-        failed.message(),
+        failed.to_string(),
         [
             "Query: AccountTotal(ForAccount { account: \"a-1\" })",
             "  expected Total { total: 50, movements: 1 }",
@@ -167,7 +167,7 @@ fn a_spec_never_prints_a_redacted_answer_but_compares_it() {
     let spec = Spec::new().query::<TaxId>((), Redacted::new("987-65-4321".to_string()));
     let failed = spec.outcome_on(&app).expect_err("another tax id");
     assert_eq!(
-        failed.message(),
+        failed.to_string(),
         [
             "Query: TaxId(())",
             "  expected <redacted>",
@@ -196,7 +196,7 @@ fn a_handler_that_dies() {
         .outcome_on(&app)
         .expect_err("it died");
     assert_eq!(
-        failed.message(),
+        failed.to_string(),
         [
             "When: AddTodo died: the database is gone",
             "",
@@ -214,7 +214,7 @@ fn a_clock_on_a_driver_without_one() {
         .outcome_on(&crud_bank())
         .expect_err("no clock");
     assert_eq!(
-        failed.message(),
+        failed.to_string(),
         [
             "Clock: the driver has no handler that sets the clock",
             "",

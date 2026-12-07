@@ -104,7 +104,7 @@ impl<'a> Probe<'a> {
 }
 
 /// How a query a [`Probe`] asked was not answered. `?` turns it into the
-/// check's `Err`, which says so.
+/// check's [`Violation`], which says so.
 pub enum Unanswered<Q: Query> {
     /// It refused the caller, with its rejection.
     Rejected(Q::Rejection),
@@ -135,21 +135,54 @@ impl<Q: Query> fmt::Debug for Unanswered<Q> {
 
 impl<Q: Query> std::error::Error for Unanswered<Q> {}
 
-/// What a check returns when a query it asked was not answered: the
-/// message says which, and how.
-impl<Q: Query> From<Unanswered<Q>> for String {
-    fn from(unanswered: Unanswered<Q>) -> String {
-        unanswered.to_string()
+/// Why a check of what a system holds does not hold: what a spec's
+/// [`holds`](super::Spec::holds) step, or a driver verification's
+/// [`invariant`](crate::verify::Verify::invariant), fails with. `?` makes one
+/// of a query the check asked that was not answered; `.into()` one of a message.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Violation(String);
+
+impl Violation {
+    /// A violation that says `why`.
+    pub fn new(why: impl Into<String>) -> Violation {
+        Violation(why.into())
     }
 }
 
-/// A check of what a system holds, through a probe: `Err` says why not.
+impl fmt::Display for Violation {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for Violation {}
+
+/// `TodoById was rejected with NoSuchTodo { id: "t-9" }`, or `TodoById died: ...`.
+impl<Q: Query> From<Unanswered<Q>> for Violation {
+    fn from(unanswered: Unanswered<Q>) -> Violation {
+        Violation(unanswered.to_string())
+    }
+}
+
+impl From<String> for Violation {
+    fn from(why: String) -> Violation {
+        Violation(why)
+    }
+}
+
+impl From<&str> for Violation {
+    fn from(why: &str) -> Violation {
+        Violation(why.to_string())
+    }
+}
+
+/// A check of what a system holds, through a probe.
 pub(crate) type ProbeCheck =
-    Rc<dyn for<'p, 'q> Fn(&'p mut Probe<'q>) -> DriverFuture<'p, Result<(), String>>>;
+    Rc<dyn for<'p, 'q> Fn(&'p mut Probe<'q>) -> DriverFuture<'p, Result<(), Violation>>>;
 
 /// An `async` check, erased.
 pub(crate) fn probe_check(
-    check: impl AsyncFn(&mut Probe<'_>) -> Result<(), String> + 'static,
+    check: impl AsyncFn(&mut Probe<'_>) -> Result<(), Violation> + 'static,
 ) -> ProbeCheck {
     let check = Rc::new(check);
     checking(move |probe| {
@@ -161,7 +194,7 @@ pub(crate) fn probe_check(
 // The erased check, its closure's lifetimes tied as the type says.
 fn checking<F>(check: F) -> ProbeCheck
 where
-    F: for<'p, 'q> Fn(&'p mut Probe<'q>) -> DriverFuture<'p, Result<(), String>> + 'static,
+    F: for<'p, 'q> Fn(&'p mut Probe<'q>) -> DriverFuture<'p, Result<(), Violation>> + 'static,
 {
     Rc::new(check)
 }
@@ -200,7 +233,7 @@ impl<D: Driver> Asks for InSession<'_, D> {
 pub(crate) async fn held<D: Driver>(
     check: &ProbeCheck,
     session: InSession<'_, D>,
-) -> Result<Result<(), String>, Defect> {
+) -> Result<Result<(), Violation>, Defect> {
     let mut asks = session;
     let mut probe = Probe::new(&mut asks);
     let holds = check(&mut probe).await;

@@ -285,7 +285,7 @@ fn a_unit_that_reads_what_another_writes_runs_first_in_another_order() {
         "Then: on Log/l\n  expected [Noted(\"closed: true\")]\n  actual   [Noted(\"closed: false\")]\n  in another order of concurrent work: policy PeekDoor ← Went (Start/s#1) ran before policy CloseDoor ← Went (Start/s#1)"
     );
     assert_eq!(
-        failure.message(),
+        failure.to_string(),
         [
             "Then: on Log/l",
             "  expected [Noted(\"closed: true\")]",
@@ -414,7 +414,7 @@ fn a_signal_and_the_run_waiting_for_it_run_both_ways() {
         "Then: on Log/l\n  expected [Noted(\"b\")]\n  actual   [Noted(\"a\")]\n  in another order of concurrent work: saga Listen/k ran before policy PingB ← Went (Start/s#1)"
     );
     assert_eq!(
-        failure.message(),
+        failure.to_string(),
         [
             "Then: on Log/l",
             "  expected [Noted(\"b\")]",

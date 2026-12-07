@@ -9,7 +9,7 @@
 use super::{counter, msg, recording, touched};
 use alchemy_domain_test::dynamic::{
     AggregateSpec, DecisionSpec, DynScenario, Halt, ModelSpec, Name, Origin, PolicyHandler,
-    PolicySourceSpec, PolicySpec, ReadsVal, Val,
+    PolicySourceSpec, PolicySpec, ReadsVal, StreamRef, Val,
 };
 use alchemy_domain_test::effects::Effects;
 use alchemy_domain_test::host::{Host, SendOptions};
@@ -130,7 +130,7 @@ type Row = (
     Box<dyn FnOnce(ModelSpec) -> ModelSpec>,
     DynScenario,
     String,
-    Vec<(&'static str, Vec<&'static str>)>,
+    Vec<(StreamRef, Vec<&'static str>)>,
 );
 
 #[test]
@@ -145,14 +145,14 @@ fn an_undeclared_decision_fails_what_sent_the_command_and_commits_nothing() {
             Box::new(|model| model),
             when("Shout", "c-1", 1),
             format!("When: {shout}"),
-            vec![("Counter/c-1", vec![])],
+            vec![(StreamRef::aggregate("Counter", "c-1"), vec![])],
         ),
         (
             "a rejection of a command",
             Box::new(|model| model),
             when("Grumble", "c-1", 0),
             "When: DefinitionError: Counter.decide.Grumble returned 'NotPositive', which Grumble does not declare in rejects".to_string(),
-            vec![("Counter/c-1", vec![])],
+            vec![(StreamRef::aggregate("Counter", "c-1"), vec![])],
         ),
         (
             // Neither `Whisper` nor `Quiet` declares `Whispered`: the command's
@@ -161,7 +161,7 @@ fn an_undeclared_decision_fails_what_sent_the_command_and_commits_nothing() {
             Box::new(quiet),
             when("Whisper", "q-1", 1),
             "When: DefinitionError: Quiet.decide.Whisper returned 'Whispered', which Whisper does not declare in events".to_string(),
-            vec![("Quiet/q-1", vec![])],
+            vec![(StreamRef::aggregate("Quiet", "q-1"), vec![])],
         ),
         (
             "a policy's command",
@@ -170,7 +170,7 @@ fn an_undeclared_decision_fails_what_sent_the_command_and_commits_nothing() {
             format!(
                 "a policy or projection failed: policy Shouting ← Added (Counter/c-1#1) died: {shout}"
             ),
-            vec![("Counter/c-1", vec!["Added"])],
+            vec![(StreamRef::aggregate("Counter", "c-1"), vec!["Added"])],
         ),
         (
             "an event of a decision",
@@ -180,14 +180,14 @@ fn an_undeclared_decision_fails_what_sent_the_command_and_commits_nothing() {
             }),
             when("Move", "", 1),
             move_loud.to_string(),
-            vec![("Counter/c-1", vec![])],
+            vec![(StreamRef::aggregate("Counter", "c-1"), vec![])],
         ),
         (
             "a rejection of a decision",
             move_answering(|_| {}),
             when("Move", "", 11),
             "When: DefinitionError: Move.decide.Move returned 'TooLarge', which Move does not declare in rejects".to_string(),
-            vec![("Counter/c-1", vec![])],
+            vec![(StreamRef::aggregate("Counter", "c-1"), vec![])],
         ),
         (
             // What a decision answers is judged in the order it answers it.
@@ -198,7 +198,7 @@ fn an_undeclared_decision_fails_what_sent_the_command_and_commits_nothing() {
             }),
             when("Move", "", 1),
             "When: DefinitionError: Move returned Added, which is not an event recorded with a read instance's `record`".to_string(),
-            vec![("Counter/c-1", vec![])],
+            vec![(StreamRef::aggregate("Counter", "c-1"), vec![])],
         ),
         (
             "an undeclared event, then an unread one",
@@ -208,7 +208,7 @@ fn an_undeclared_decision_fails_what_sent_the_command_and_commits_nothing() {
             }),
             when("Move", "", 1),
             move_loud.to_string(),
-            vec![("Counter/c-1", vec![])],
+            vec![(StreamRef::aggregate("Counter", "c-1"), vec![])],
         ),
     ];
     for (answers, more, scenario, reason, streams) in rows {

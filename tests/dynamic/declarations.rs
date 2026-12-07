@@ -6,7 +6,7 @@ use super::{counter, msg, of, recording, touched};
 use alchemy_domain_test::dynamic::{
     AggregateSpec, BatchVal, CompactionHandler, CompactionSpec, DecisionSpec, DynScenario, Fault,
     Halt, ModelSpec, Name, Origin, PolicyHandler, PolicySourceSpec, PolicySpec, RewriteSpec,
-    SagaHandler, SagaSpec, Val, ViewSourceSpec, ViewSpec,
+    SagaHandler, SagaSpec, StreamRef, Val, ViewSourceSpec, ViewSpec,
 };
 use alchemy_domain_test::effects::Effects;
 use alchemy_domain_test::message::Defect;
@@ -172,7 +172,7 @@ type Row = (
     fn(ModelSpec) -> ModelSpec,
     DynScenario,
     String,
-    Vec<(&'static str, Vec<&'static str>)>,
+    Vec<(StreamRef, Vec<&'static str>)>,
 );
 
 #[test]
@@ -195,21 +195,21 @@ fn an_undeclared_event_fails_what_recorded_it_and_commits_nothing() {
             |model| model,
             DynScenario::new().when(msg("Shout", "c-1", 1)),
             format!("When: {loud}"),
-            vec![("Counter/c-1", vec![])],
+            vec![(StreamRef::aggregate("Counter", "c-1"), vec![])],
         ),
         (
             "history",
             |model| model,
             DynScenario::new().given(&counter(), [msg("Added", "c-1", 1), msg("Loud", "c-1", 2)]),
             format!("Given: {loud}"),
-            vec![("Counter/c-1", vec![])],
+            vec![(StreamRef::aggregate("Counter", "c-1"), vec![])],
         ),
         (
             "a policy's command",
             shouting,
             added(),
             died("Shouting"),
-            vec![("Counter/c-1", vec!["Added"])],
+            vec![(StreamRef::aggregate("Counter", "c-1"), vec!["Added"])],
         ),
         (
             "a saga's command",
@@ -223,35 +223,35 @@ fn an_undeclared_event_fails_what_recorded_it_and_commits_nothing() {
             tallying,
             DynScenario::new().when(msg("Both", "", 0)),
             "When: DefinitionError: Tally does not declare event 'Loud'".to_string(),
-            vec![("Counter/c-1", vec![]), ("Tally/t-1", vec![])],
+            vec![(StreamRef::aggregate("Counter", "c-1"), vec![]), (StreamRef::aggregate("Tally", "t-1"), vec![])],
         ),
         (
             "a rewrite",
             |model| model.rewrite(louder()),
             given().rewrite(&counter(), "Louder", msg("Input", "", 0)),
             format!("Rewrite: {loud}"),
-            vec![("Counter/c-1", vec!["Added"])],
+            vec![(StreamRef::aggregate("Counter", "c-1"), vec!["Added"])],
         ),
         (
             "a policy's rewrite",
             rewriting,
             added(),
             died("Rewriting"),
-            vec![("Counter/c-1", vec!["Added"])],
+            vec![(StreamRef::aggregate("Counter", "c-1"), vec!["Added"])],
         ),
         (
             "a roll-up",
             squashing,
             given().compact(&counter(), "Squash"),
             format!("Compact: {loud}"),
-            vec![("Counter/c-1", vec!["Added"])],
+            vec![(StreamRef::aggregate("Counter", "c-1"), vec!["Added"])],
         ),
         (
             "a view's emission",
             undeclared_view,
             given(),
             "a policy or projection failed: DefinitionError: Undeclared emitted 'Loud', which it does not declare in events".to_string(),
-            vec![("Counter/c-1", vec!["Added"])],
+            vec![(StreamRef::aggregate("Counter", "c-1"), vec!["Added"])],
         ),
     ];
     for (records, more, scenario, reason, streams) in rows {

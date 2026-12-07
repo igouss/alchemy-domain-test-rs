@@ -15,7 +15,7 @@ use crate::runtime::{RunStatus, Shared};
 use std::any::Any;
 use std::rc::Rc;
 
-use super::{Dialect, ExpectedEvents};
+use super::{Dialect, ExpectedEvents, StepKind};
 
 pub(super) use calls::{Ending, Op, named, shown};
 pub use commands::Sent;
@@ -237,33 +237,33 @@ pub(super) enum Step {
 }
 
 impl Step {
-    pub(super) fn kind(&self) -> &'static str {
+    pub(super) fn kind(&self) -> StepKind {
         match self {
-            Step::Given { .. } => "Given",
-            Step::When { .. } => "When",
-            Step::Then { .. } => "Then",
-            Step::Rejected { .. } => "Rejected",
-            Step::Replied { .. } => "Replied",
-            Step::State { .. } => "State",
-            Step::View { .. } => "View",
-            Step::Emitted { .. } => "Emitted",
-            Step::Streamed { .. } => "Streamed",
-            Step::Query { .. } => "Query",
-            Step::Call { .. } => "Call",
-            Step::Answer { .. } => "Answer",
-            Step::Returned { .. } => "Returned",
-            Step::Clock { .. } => "Clock",
-            Step::Advance { .. } => "Advance",
-            Step::Shred { .. } => "Shred",
-            Step::Start { .. } => "Start",
-            Step::Signal { .. } => "Signal",
-            Step::Saga { .. } => "Saga",
+            Step::Given { .. } => StepKind::Given,
+            Step::When { .. } => StepKind::When,
+            Step::Then { .. } => StepKind::Then,
+            Step::Rejected { .. } => StepKind::Rejected,
+            Step::Replied { .. } => StepKind::Replied,
+            Step::State { .. } => StepKind::State,
+            Step::View { .. } => StepKind::View,
+            Step::Emitted { .. } => StepKind::Emitted,
+            Step::Streamed { .. } => StepKind::Streamed,
+            Step::Query { .. } => StepKind::Query,
+            Step::Call { .. } => StepKind::Call,
+            Step::Answer { .. } => StepKind::Answer,
+            Step::Returned { .. } => StepKind::Returned,
+            Step::Clock { .. } => StepKind::Clock,
+            Step::Advance { .. } => StepKind::Advance,
+            Step::Shred { .. } => StepKind::Shred,
+            Step::Start { .. } => StepKind::Start,
+            Step::Signal { .. } => StepKind::Signal,
+            Step::Saga { .. } => StepKind::Saga,
             Step::Revise { kind, .. } => match kind {
-                Revising::Rewrite => "Rewrite",
-                Revising::Compact => "Compact",
+                Revising::Rewrite => StepKind::Rewrite,
+                Revising::Compact => StepKind::Compact,
             },
-            Step::Provide { .. } | Step::ProvideWith { .. } => "Provide",
-            Step::Resource { .. } => "Resource",
+            Step::Provide { .. } | Step::ProvideWith { .. } => StepKind::Provide,
+            Step::Resource { .. } => StepKind::Resource,
         }
     }
 

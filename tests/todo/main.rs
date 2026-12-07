@@ -11,7 +11,7 @@ mod walks;
 
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::query::PageOptions;
-use alchemy_domain_test::spec::Probe;
+use alchemy_domain_test::spec::{Probe, Violation};
 use todo_service::*;
 
 fn add(id: &str, title: &str) -> AddTodo {
@@ -80,7 +80,7 @@ fn indented(spec: &str) -> String {
 }
 
 /// The counts are those of the todos listed: as many open, as many done.
-async fn the_counts_add_up(probe: &mut Probe<'_>) -> Result<(), String> {
+async fn the_counts_add_up(probe: &mut Probe<'_>) -> Result<(), Violation> {
     let mut listed: Vec<Todo> = Vec::new();
     let mut page = PageOptions::new().take(3);
     loop {
@@ -100,8 +100,8 @@ async fn the_counts_add_up(probe: &mut Probe<'_>) -> Result<(), String> {
     if counts == listed {
         Ok(())
     } else {
-        Err(format!(
+        Err(Violation::new(format!(
             "TodoCounts answers {counts:?}, the todos listed are {listed:?}"
-        ))
+        )))
     }
 }

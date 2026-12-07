@@ -23,7 +23,6 @@
 
 use crate::aggregate::Command;
 use crate::dynamic::{OperationKey, Val};
-use crate::message::{Exit, short_type_name};
 use crate::model::Services;
 use crate::runtime::block_on;
 use crate::saga::Operation;
@@ -51,7 +50,7 @@ pub use driver::{
     Reference,
 };
 pub use lock::LockMode;
-pub use report::{NotVerified, Report, Rule, RuleKind, Standing, Stopped};
+pub use report::{ModelProperty, NotVerified, Report, Rule, RuleKind, Standing, Stopped};
 pub use rule_id::RuleId;
 pub use search::Found;
 
@@ -123,9 +122,6 @@ pub enum Deaths {
     Fail,
 }
 
-/// An answer a stubbed operation may give, and the step that gives it.
-type Answer = (Rc<str>, Exit<Val, Val>);
-
 /// Verifies a model's rules ([`Verify::new`]), or a system behind a
 /// driver ([`Verify::driver`]): it runs every sequence of up to `depth`
 /// commands, by increasing length, then seeded random walks, and looks for
@@ -162,7 +158,8 @@ pub struct Verify<Of = OfModel> {
 /// What a verification of a model's rules is given besides its commands.
 pub struct OfModel {
     config: Rc<Config>,
-    answers: HashMap<OperationKey, Vec<Answer>>,
+    /// Every answer each stubbed operation may give: its output, or its error.
+    answers: HashMap<OperationKey, Vec<Result<Val, Val>>>,
     services: Services,
     /// The type of each service provided: a proof must vary each one.
     provided: Vec<ContextType>,
@@ -274,20 +271,12 @@ impl Verify {
         mut self,
         answers: impl IntoIterator<Item = Result<O::Output, O::Error>>,
     ) -> Self {
-        let name = short_type_name::<O>();
         let list = self.of.answers.entry(OperationKey::of::<O>()).or_default();
-        for answer in answers {
-            list.push(match answer {
-                Ok(value) => (
-                    format!(".succeed::<{name}>({value:?})").into(),
-                    Exit::Success(Val::new(value)),
-                ),
-                Err(error) => (
-                    format!(".fail::<{name}>({error:?})").into(),
-                    Exit::Failure(Val::new(error)),
-                ),
-            });
-        }
+        list.extend(
+            answers
+                .into_iter()
+                .map(|answer| answer.map(Val::new).map_err(Val::new)),
+        );
         self
     }
 

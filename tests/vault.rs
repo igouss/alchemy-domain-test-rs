@@ -4,6 +4,7 @@
 //! (upstream's `Unsealed`); a query opens it where it is served; shredding the
 //! subject's key leaves every copy unreadable and changes no stored event.
 
+use alchemy_domain_test::dynamic::StreamRef;
 use alchemy_domain_test::prelude::*;
 use people_domain::*;
 use std::collections::BTreeMap;
@@ -342,7 +343,10 @@ fn an_event_that_holds_a_value_made_plain_outside_a_command_is_never_stored() {
         failure.reason(),
         format!("When: Unsealed: Written {NEVER_SEALED}")
     );
-    assert_eq!(failure.events(), [("Notebook/n-1".to_string(), Vec::new())]);
+    assert_eq!(
+        failure.events(),
+        [(StreamRef::aggregate("Notebook", "n-1"), Vec::new())]
+    );
 }
 
 #[test]

@@ -1,6 +1,7 @@
 //! What a prover says of a rule against a command, and the inputs it
 //! says it on: a verdict, and a counterexample the real code confirmed.
 
+use crate::story::ScriptStep;
 use std::fmt;
 
 /// A request context as a counterexample has it.
@@ -43,7 +44,7 @@ pub struct Counterexample {
     /// The same, as the steps of a story, from that state: `Debug` forms,
     /// which a story may need written as Rust (`.into()` on a string, a
     /// `Timestamp` field's time in `Timestamp::parse(..)`).
-    pub steps: Vec<String>,
+    pub steps: Vec<ScriptStep>,
 }
 
 /// Inputs on which a command's handler (or `evolve`) dies: the real one, run concretely.

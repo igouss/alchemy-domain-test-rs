@@ -5,12 +5,12 @@ use crate::dynamic::Name;
 
 use super::Spec;
 use super::dyn_spec::DynSpec;
-use super::probe::{Probe, probe_check};
+use super::probe::{Probe, Violation, probe_check};
 use super::step::SpecStep;
 
 impl<Last> Spec<Last> {
     /// The system holds `check` now: an `async` closure (or `async fn`)
-    /// that asks queries through a [`Probe`] and says why not with `Err`.
+    /// that asks queries through a [`Probe`] and says why not with a [`Violation`].
     /// A query it asks that dies fails the step, whatever the check says.
     /// The same check is a driver verification's
     /// [`invariant`](crate::verify::Verify::invariant), whose
@@ -18,13 +18,13 @@ impl<Last> Spec<Last> {
     ///
     /// ```
     /// # use alchemy_domain_test::prelude::*;
-    /// # use alchemy_domain_test::spec::Probe;
+    /// # use alchemy_domain_test::spec::{Probe, Violation};
     /// # use alchemy_domain_test::host::Host;
     /// # use bank_domain::*;
-    /// async fn a_total_is_never_negative(probe: &mut Probe<'_>) -> Result<(), String> {
+    /// async fn a_total_is_never_negative(probe: &mut Probe<'_>) -> Result<(), Violation> {
     ///     let total = probe.query::<AccountTotal>(ForAccount { account: "a-1".into() }).await?;
     ///     if total.total < 0 {
-    ///         return Err(format!("the total is {:?}", total.total));
+    ///         return Err(format!("the total is {:?}", total.total).into());
     ///     }
     ///     Ok(())
     /// }
@@ -37,7 +37,7 @@ impl<Last> Spec<Last> {
     pub fn holds(
         self,
         name: &str,
-        check: impl AsyncFn(&mut Probe<'_>) -> Result<(), String> + 'static,
+        check: impl AsyncFn(&mut Probe<'_>) -> Result<(), Violation> + 'static,
     ) -> Spec {
         self.then_do(|steps| steps.holds(name, check))
     }
@@ -48,7 +48,7 @@ impl DynSpec {
     pub fn holds(
         self,
         name: &str,
-        check: impl AsyncFn(&mut Probe<'_>) -> Result<(), String> + 'static,
+        check: impl AsyncFn(&mut Probe<'_>) -> Result<(), Violation> + 'static,
     ) -> Self {
         self.step(SpecStep::Holds {
             name: Name::new(name),

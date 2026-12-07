@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- A verification's counterexamples are data: `story::ScriptStep` (a clock move, the state a prover's
+  counterexample starts from, a `provide`, a `when` and what came of it, a call and its answer, a `then`, a
+  death), each printing itself as the story's code, as before. `Rule::story`, `Stopped::story` and the prover's
+  `Counterexample::steps` hold them where they held `String`s (`ScriptStep::command` reads the command a step
+  sends), and `Stopped::property` is a `ModelProperty` (`Settles`, `ComesToRest`, `DefinesEveryCommand`,
+  `AnswersEveryCall`, `NoSagaDies`, `NeverDies`) where it was a `&'static str`. `verify::prover::clock_step` is
+  removed. A prover's counterexample that dies with a message of several lines prints each further line as a
+  comment, as `Verify`'s own deaths do, where it printed them on the `.when` line.
+- `StoryFailure` keeps the parts of a failure and writes them as its `Display`: `message()` is removed (use
+  `to_string()`), `reason()` returns a `String`, `events()` names each stream by its `StreamRef` where it gave
+  its `Account/a-1` text, and `StepReport::kind` is a `StepKind` (its `as_str()` and `Display` give the name
+  printed before). A story with more orders of concurrent work than it checks now fails as other failures at its
+  end do, listing its steps (each passed) and `✗ end` under its reason, where it printed the reason alone.
+- A `holds` step's check and a driver verification's `invariant` return `Result<(), spec::Violation>` where they
+  returned `Result<(), String>`: `?` makes a `Violation` of a query the check asked that was not answered
+  (`Unanswered`), and `.into()` or `Violation::new` one of a message. `Unanswered` no longer converts into a
+  `String`.
 - Typed rewrites name the variants they change, and typed projections the variants they consume, as upstream's
   rewrite `events` and projection `on` do: `Rewrite::CHANGES` and `Projects::ON`, each a `Variants<E>`
   (every variant by default) named with `variants![AccountEvent::Opened, AccountEvent::Noted]` (any path to a

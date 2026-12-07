@@ -2,8 +2,9 @@
 //! `any_order` and `in_order`, which nest, and fails in the order that does
 //! not hold.
 
-use super::{Trial, TrialEvent, start, started, trial_started};
+use super::{StartTrial, Trial, TrialEvent, start, started, trial_started};
 use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::story::{After, Scenario, StepStatus};
 
 #[derive(Clone, Debug, PartialEq, Message)]
 pub enum RegistryEvent {
@@ -166,6 +167,49 @@ fn an_ordered_then_fails_in_the_order_it_does_not_hold() {
 }
 
 #[test]
+fn a_story_with_more_orders_than_it_checks_fails_at_its_end() {
+    // Each start sets off two writes to the registry, in either order: nine
+    // starts have 512 orders.
+    fn registered<Last>(story: Scenario<Last>, n: usize) -> Scenario<After<StartTrial>> {
+        let id = format!("t-{n}");
+        story
+            .when(start(&id))
+            .then(&Trial::at(&id), [trial_started(&id)])
+            .then(
+                &Registry::at("all"),
+                [any_order([
+                    RegistryEvent::Recorded { trial: id.clone() },
+                    RegistryEvent::Admitted { trial: id.clone() },
+                ])],
+            )
+    }
+    let failed = (1..9)
+        .fold(registered(writers().scenario(), 0), registered)
+        .outcome()
+        .expect_err("more than 256 orders");
+    assert_eq!(
+        failed.reason(),
+        "the story has more than 256 orders of concurrent work that commit to the same streams; split it into smaller stories"
+    );
+    assert_eq!((failed.step(), failed.steps().len()), (27, 27));
+    assert!(
+        (failed.steps().iter()).all(|step| step.status == StepStatus::Passed),
+        "{failed}"
+    );
+    let shown = failed.to_string();
+    let lines: Vec<&str> = shown.lines().collect();
+    assert_eq!(
+        (lines[1], lines[2], lines[lines.len() - 1]),
+        (
+            "",
+            "  ✓  1 When       StartTrial { id: \"t-0\", email: \"t-0@example.com\" }",
+            "  ✗    end"
+        ),
+        "{shown}"
+    );
+}
+
+#[test]
 fn groups_nest() {
     let all = Registry::at("all");
     let (r, a) = (
@@ -203,7 +247,7 @@ fn groups_nest() {
         .outcome()
         .expect_err("r2 is not before r1");
     assert_eq!(
-        failed.message(),
+        failed.to_string(),
         [
             "Then: on Registry/all",
             "  expected [any_order(in_order(Recorded { trial: \"2\" }, Recorded { trial: \"1\" }), in_order(Admitted { trial: \"2\" }, Admitted { trial: \"1\" })), Recorded { trial: \"3\" }]",

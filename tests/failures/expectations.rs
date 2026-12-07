@@ -27,7 +27,7 @@ fn the_wrong_events_show_expected_and_got() {
         "Then: on Account/a-1\n  expected [MoneyWithdrawn { amount: 30, balance_after: 60 }]\n  actual   [MoneyWithdrawn { amount: 30, balance_after: 70 }]"
     );
     assert_eq!(
-        failed.message(),
+        failed.to_string(),
         [
             "Then: on Account/a-1",
             "  expected [MoneyWithdrawn { amount: 30, balance_after: 60 }]",

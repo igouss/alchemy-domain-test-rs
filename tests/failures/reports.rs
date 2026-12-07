@@ -59,7 +59,7 @@ fn a_dialect_writes_the_report() {
         "Then: on Account/a-1\n  expected [anyOrder(<MoneyWithdrawn { amount: 30, balance_after: 60 }>)]\n  actual   [<MoneyWithdrawn { amount: 30, balance_after: 70 }>]"
     );
     assert_eq!(
-        failed.message(),
+        failed.to_string(),
         [
             "Then: on Account/a-1",
             "  expected [anyOrder(<MoneyWithdrawn { amount: 30, balance_after: 60 }>)]",

@@ -4,9 +4,10 @@
 use crate::explore::{self, Finished};
 use alchemy_domain_test::aggregate::{Aggregate, Command, Handles};
 use alchemy_domain_test::model::Services;
+use alchemy_domain_test::story::ScriptStep;
 use alchemy_domain_test::symbolic::Symbolic;
 use alchemy_domain_test::time::Timestamp;
-use alchemy_domain_test::verify::prover::{ContextValue, Counterexample, Death, clock_step};
+use alchemy_domain_test::verify::prover::{ContextValue, Counterexample, Death};
 use alchemy_domain_test::verify::{Action, act};
 use std::fmt::{self, Write as _};
 
@@ -45,36 +46,41 @@ impl Confirmed {
 
 /// The steps of a story that send the command from the state at its time:
 /// what a counterexample shows, to be made a story of once a history
-/// reaches the state. Values are their `Debug` forms, which a story may need
-/// written as Rust (`.into()` on a string, say). The clock goes first, so the
-/// history runs at that time too: a story's clock only moves forward. `then`
-/// is the events it records, or `None` where it dies.
+/// reaches the state. The clock goes first, so the history runs at that
+/// time too: a story's clock only moves forward. `then` is the events it
+/// records, or the defect it dies with.
 fn steps<A: Aggregate>(
     now: Timestamp,
     state: &str,
     command: &dyn fmt::Debug,
     target: &str,
     context: &[ContextValue],
-    then: Option<&[A::Event]>,
-) -> Vec<String> {
+    then: Result<&[A::Event], &str>,
+) -> Vec<ScriptStep> {
     let mut steps = vec![
-        clock_step(now),
-        format!("// from {state}, a state the rules allow"),
+        ScriptStep::Clock(now),
+        ScriptStep::FromState(state.to_string()),
     ];
     steps.extend(
         context
             .iter()
-            .filter_map(|context| context.value.as_ref())
-            .map(|value| format!(".provide({value})")),
+            .filter_map(|context| context.value.clone())
+            .map(ScriptStep::Provide),
     );
-    steps.push(format!(".when({command:?})"));
-    if let Some(events) = then {
-        let events: Vec<String> = events.iter().map(|event| format!("{event:?}")).collect();
-        steps.push(format!(
-            ".then(&{}::at({target:?}), [{}])",
-            A::NAME,
-            events.join(", ")
-        ));
+    let command = format!("{command:?}");
+    match then {
+        Ok(events) => steps.extend([
+            ScriptStep::When(command),
+            ScriptStep::Then {
+                aggregate: A::NAME,
+                target: target.to_string(),
+                events: events.iter().map(|event| format!("{event:?}")).collect(),
+            },
+        ]),
+        Err(defect) => steps.push(ScriptStep::Died {
+            command: Some(command),
+            defect: defect.to_string(),
+        }),
     }
     steps
 }
@@ -146,7 +152,7 @@ where
                     &command,
                     &target,
                     &counterexample.context,
-                    Some(&events),
+                    Ok(&events),
                 );
                 match explore::quietly(|| rule.holds(&state, &after)) {
                     Ok(true) => Ran::Kept,
@@ -170,18 +176,14 @@ where
         Ok(Ran::Refused) => Confirmed::Refused,
         Err(payload) => {
             let defect = explore::message(&*payload);
-            let mut steps = steps::<A>(
+            counterexample.steps = steps::<A>(
                 now,
                 &counterexample.state,
                 &command,
                 &target,
                 &counterexample.context,
-                None,
+                Err(&defect),
             );
-            if let Some(last) = steps.last_mut() {
-                let _ = write!(last, "  // dies: {defect}");
-            }
-            counterexample.steps = steps;
             Confirmed::Died(Death {
                 counterexample,
                 defect,

@@ -3,7 +3,7 @@
 
 use crate::dynamic::{Advance, ClockAt, Key, Name, ServiceKey, Val};
 use crate::query::PageOptions;
-use crate::story::{Check, Dialect, QueryExpect, Shown, summarize};
+use crate::story::{Check, Dialect, QueryExpect, Shown, StepKind, summarize};
 
 use super::probe::ProbeCheck;
 use std::any::Any;
@@ -82,17 +82,17 @@ pub(crate) enum Expecting {
 
 impl SpecStep {
     /// The step's kind, as the report names it.
-    pub(crate) fn kind(&self) -> &'static str {
+    pub(crate) fn kind(&self) -> StepKind {
         match self {
-            SpecStep::Setup { .. } => "Setup",
-            SpecStep::When { .. } => "When",
-            SpecStep::Replied { .. } => "Replied",
-            SpecStep::Rejected { .. } => "Rejected",
-            SpecStep::Query(_) => "Query",
-            SpecStep::Provide { .. } => "Provide",
-            SpecStep::Clock { .. } => "Clock",
-            SpecStep::Advance { .. } => "Advance",
-            SpecStep::Holds { .. } => "Holds",
+            SpecStep::Setup { .. } => StepKind::Setup,
+            SpecStep::When { .. } => StepKind::When,
+            SpecStep::Replied { .. } => StepKind::Replied,
+            SpecStep::Rejected { .. } => StepKind::Rejected,
+            SpecStep::Query(_) => StepKind::Query,
+            SpecStep::Provide { .. } => StepKind::Provide,
+            SpecStep::Clock { .. } => StepKind::Clock,
+            SpecStep::Advance { .. } => StepKind::Advance,
+            SpecStep::Holds { .. } => StepKind::Holds,
         }
     }
 

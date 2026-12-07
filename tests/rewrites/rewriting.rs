@@ -173,7 +173,7 @@ fn a_rewrite_that_breaks_an_invariant_fails_the_story_and_changes_nothing() {
         "Rewrite: RestateBalances would leave Account/sam-1 breaking its invariant 'NeverOverdrawn'"
     );
     assert_eq!(
-        failed.message(),
+        failed.to_string(),
         [
             "Rewrite: RestateBalances would leave Account/sam-1 breaking its invariant 'NeverOverdrawn'",
             "",

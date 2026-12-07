@@ -17,8 +17,6 @@ mod proof;
 mod unproved;
 mod verdict;
 
-pub use crate::spec::render::clock_step;
-
 use super::Action;
 use crate::message::short_type_name;
 use std::any::{Any, TypeId};

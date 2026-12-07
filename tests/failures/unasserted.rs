@@ -22,9 +22,9 @@ fn an_event_no_step_asserts_fails_the_story() {
         "committed events no step asserts (assert them with then): Account/a-1: MoneyWithdrawn { amount: 30, balance_after: 70 } (from step 2)"
     );
     assert_eq!(
-        failed.message(),
+        failed.to_string(),
         [
-            failed.reason(),
+            failed.reason().as_str(),
             "",
             "  ✓ 1 Given      Account/a-1: MoneyDeposited { amount: 100, balance_after: 100 }",
             "  ✓ 2 When       WithdrawMoney { account_id: \"a-1\", amount: 30 }",
@@ -47,7 +47,7 @@ fn a_rejection_no_step_asserts_fails_the_story() {
         "the command was rejected with InsufficientFunds, which no step asserts"
     );
     assert_eq!(
-        failed.message(),
+        failed.to_string(),
         [
             "the command was rejected with InsufficientFunds, which no step asserts",
             "",

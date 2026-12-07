@@ -71,7 +71,7 @@ pub fn outcome(result: Result<(), StoryFailure>) -> JsValue {
         .map(|step| {
             js::object(&[
                 ("step", JsValue::from(step.step)),
-                ("kind", step.kind.into()),
+                ("kind", step.kind.as_str().into()),
                 ("status", status(step.status).into()),
                 ("summary", step.summary.as_str().into()),
             ])
@@ -79,7 +79,7 @@ pub fn outcome(result: Result<(), StoryFailure>) -> JsValue {
         .collect();
     let events = Object::new();
     for (stream, tags) in failure.events() {
-        let _ = Reflect::set(&events, &stream.as_str().into(), &strings(tags));
+        let _ = Reflect::set(&events, &stream.to_string().into(), &strings(tags));
     }
     js::object(&[
         ("ok", false.into()),
@@ -88,7 +88,7 @@ pub fn outcome(result: Result<(), StoryFailure>) -> JsValue {
             js::object(&[
                 ("step", JsValue::from(failure.step())),
                 ("reason", failure.reason().into()),
-                ("message", failure.message().into()),
+                ("message", failure.to_string().into()),
                 ("steps", steps.into()),
                 ("events", events.into()),
                 ("order", strings(failure.order())),

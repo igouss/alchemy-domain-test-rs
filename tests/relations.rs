@@ -5,6 +5,7 @@
 
 use alchemy_domain_test::model::{BlockKind, DefinitionProblem, Instance, NotInModel, OnAggregate};
 use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::story::ScriptStep;
 use alchemy_domain_test::verify::{RuleKind, Standing};
 
 #[derive(Clone, Debug, Default, PartialEq, Message)]
@@ -98,8 +99,8 @@ fn an_aggregate_named_twice_is_two_instances_of_it() {
             .as_ref()
             .expect("the relation is broken"),
         &[
-            ".when(Claim { handle: \"ann\", owner: \"a\" })",
-            ".when(Claim { handle: \"bob\", owner: \"a\" })",
+            ScriptStep::When("Claim { handle: \"ann\", owner: \"a\" }".into()),
+            ScriptStep::When("Claim { handle: \"bob\", owner: \"a\" }".into()),
         ]
     );
 }

@@ -18,12 +18,13 @@ Verify::new(&story)
 It runs every sequence of up to `depth` commands (default 2) with every answer given for each stubbed call, then
 seeded random walks with random orders of concurrent work, letting the clock run out after each. It looks for
 every rule, and stops at none: a failure prints each rule broken with the shortest sequence found that breaks it
-(`Rule::story`), as the steps of a story, the start of a regression test. What ends the search early (a saga that
-dies, the model's code that panics) is `Report::stopped`, with its own story. Values in those steps are
+(`Rule::story`), as the steps of a story, the start of a regression test: each step a `story::ScriptStep`, which
+prints itself as the story's code. What ends the search early (a saga that dies, the model's code that panics)
+is `Report::stopped`: the `ModelProperty` broken, and its own story. Values in those steps are
 their `Debug` forms, which are not always Rust: write a `String` or `Str` field's `"a-1"` as `"a-1".into()` (an
 `Int` field's `5` as `5.into()`), and a `Timestamp` field's bare `2026-01-01T00:00:00.000Z` as
 `Timestamp::parse("2026-01-01T00:00:00.000Z").unwrap()`. The `.clock(..)` steps are written as Rust already.
-(A report holds each value as its `Debug` text, since it is `Send + Sync` and spans every aggregate's types; the
+(A report holds each command, event, state and answer as its `Debug` text, since it is `Send + Sync` and spans every aggregate's types; the
 value itself is what `Verify` sends.)
 `act(c).at(t)` sends a command at a time: the search moves its clock to `t` first (a `.clock(..)` step), unless
 it is past `t` already.

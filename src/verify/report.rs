@@ -1,3 +1,4 @@
+use crate::story::{ScriptStep, scenario_lines};
 use std::fmt;
 
 use super::RuleId;
@@ -70,7 +71,7 @@ pub struct Rule {
     pub seen: usize,
     /// For a rule a sequence breaks: the shortest sequence found that
     /// does, as the steps of a story.
-    pub story: Option<Vec<String>>,
+    pub story: Option<Vec<ScriptStep>>,
     /// For an aggregate's rule that is not proved: why. A proof starts from
     /// any state the rules allow, so it can fail on states no sequence reaches.
     pub unproved: Option<Unproved>,
@@ -125,9 +126,8 @@ impl fmt::Display for Report {
                         proof.aggregate, command.command, death.defect, c.command, c.state
                     )?;
                     if !c.steps.is_empty() {
-                        writeln!(f, "      story.scenario()")?;
-                        for step in &c.steps {
-                            writeln!(f, "          {step}")?;
+                        for line in scenario_lines(&c.steps, "      ") {
+                            writeln!(f, "{line}")?;
                         }
                     }
                 }
@@ -157,12 +157,43 @@ impl fmt::Display for Report {
 /// and its code never die. The search stops at the first.
 #[derive(Clone, Debug)]
 pub struct Stopped {
-    /// What is kept: "the model settles".
-    pub property: &'static str,
+    pub property: ModelProperty,
     /// What went wrong.
     pub detail: String,
     /// The sequence that breaks it, as the steps of a story.
-    pub story: Vec<String>,
+    pub story: Vec<ScriptStep>,
+}
+
+/// What every model keeps, whatever its rules say.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ModelProperty {
+    /// What each command sets off runs to an end: no reaction, call or
+    /// host callback goes on for ever or fails the run.
+    Settles,
+    /// It stops scheduling work: the clock does not have to move for ever.
+    ComesToRest,
+    /// Each command sent is one the model decides.
+    DefinesEveryCommand,
+    /// Each call to a stubbed operation has an answer to try.
+    AnswersEveryCall,
+    /// No saga run ends in a defect.
+    NoSagaDies,
+    /// The model's code never panics.
+    NeverDies,
+}
+
+/// `the model settles`, `the model's code never dies`, ...
+impl fmt::Display for ModelProperty {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            ModelProperty::Settles => "the model settles",
+            ModelProperty::ComesToRest => "the model comes to rest",
+            ModelProperty::DefinesEveryCommand => "every command is defined",
+            ModelProperty::AnswersEveryCall => "every call is answered",
+            ModelProperty::NoSagaDies => "no saga dies",
+            ModelProperty::NeverDies => "the model's code never dies",
+        })
+    }
 }
 
 /// A rule (or a driver's property) is broken, or part of the check was not
@@ -206,11 +237,10 @@ pub(super) fn failures(
     undone: Vec<String>,
 ) -> Vec<String> {
     let mut message: Vec<String> = Vec::new();
-    let mut found = |title: String, story: &[String]| {
+    let mut found = |title: String, story: &[ScriptStep]| {
         message.push(title);
         message.push("  The sequence that breaks it, as a story:".to_string());
-        message.push("    story.scenario()".to_string());
-        message.extend(story.iter().map(|line| format!("        {line}")));
+        message.extend(scenario_lines(story, "    "));
     };
     for rule in &report.rules {
         if let Some((broken, _)) = kept.get(&rule.id) {

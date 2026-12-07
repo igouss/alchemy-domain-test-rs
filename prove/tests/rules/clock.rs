@@ -5,7 +5,7 @@
 use super::Tally;
 use alchemy_domain_prove::Prove;
 use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::story::Scenario;
+use alchemy_domain_test::story::{Scenario, ScriptStep};
 use alchemy_domain_test::verify::prover::Unproved;
 use alchemy_domain_test::verify::prover::Verdict;
 use alchemy_domain_test::verify::{RuleId, Standing};
@@ -316,12 +316,15 @@ fn a_rule_broken_at_some_times_only_is_violated_at_a_time_the_printed_story_repr
     let now = Timestamp::parse(&found.now).expect("the clock as a time");
     assert!(now < NEW_YEAR, "{proof}");
     assert_eq!(
-        found.steps.first().map(String::as_str),
-        Some(format!(".clock(Timestamp::parse({:?}).unwrap())", found.now).as_str()),
+        found.steps.first().map(ToString::to_string),
+        Some(format!(
+            ".clock(Timestamp::parse({:?}).unwrap())",
+            found.now
+        )),
         "{proof}"
     );
     assert_eq!(
-        found.steps.last().map(String::as_str),
+        found.steps.last().map(ToString::to_string).as_deref(),
         Some(".then(&Seasons::at(\"one\"), [-1])"),
         "{proof}"
     );
@@ -466,20 +469,17 @@ fn verify_sends_a_counterexample_at_its_time_and_breaks_a_rule_broken_at_later_t
     );
     // The story moves the clock to the counterexample's time, then sends Late.
     let story_of = rule.story.as_ref().unwrap_or_else(|| panic!("{not}"));
-    let at = story_of
-        .iter()
-        .position(|step| step.starts_with(".clock("))
+    let (at, now) = (story_of.iter().enumerate())
+        .find_map(|(at, step)| match step {
+            ScriptStep::Clock(now) => Some((at, *now)),
+            _ => None,
+        })
         .unwrap_or_else(|| panic!("the story moves the clock\n{not}"));
     assert_eq!(
-        story_of.get(at + 1).map(String::as_str),
-        Some(".when(Late)"),
+        story_of.get(at + 1),
+        Some(&ScriptStep::When("Late".into())),
         "{not}"
     );
-    let now = story_of[at]
-        .strip_prefix(".clock(Timestamp::parse(\"")
-        .and_then(|rest| rest.strip_suffix("\").unwrap())"))
-        .and_then(Timestamp::parse)
-        .unwrap_or_else(|| panic!("{}", story_of[at]));
     assert!(now >= LATER, "{not}");
     // The printed story runs as it says: at that time Late records -1.
     story

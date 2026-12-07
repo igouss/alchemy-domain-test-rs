@@ -13,7 +13,8 @@ use super::rules::required;
 use super::search::{Done, Finding, Halt, NO_COMMANDS, Picker, Runs, Tally, Verifiable};
 use super::trace::Did;
 use super::{
-    Action, Deaths, LockMode, NotVerified, OfModel, Report, RuleId, RuleKind, Stopped, Verify, lock,
+    Action, Deaths, LockMode, ModelProperty, NotVerified, OfModel, Report, RuleId, RuleKind,
+    Stopped, Verify, lock,
 };
 
 impl Verifiable for OfModel {
@@ -149,7 +150,7 @@ impl Runs for ModelRuns<'_> {
         done: &mut Done<Self>,
     ) -> Result<(), Stopped> {
         let rt = new_runtime(self.of.config.model.0.clone(), self.wiring.clone(), START)
-            .map_err(|error| Stopped::new("the model settles", error.to_string(), &[]))?;
+            .map_err(|error| Stopped::new(ModelProperty::Settles, error.to_string(), &[]))?;
         let result = self.steps(&rt, length, picks, done).await;
         for (rule, seen) in &rt.state().seen {
             done.look_times(Looked::Held(rule.clone()), *seen);
@@ -158,13 +159,15 @@ impl Runs for ModelRuns<'_> {
     }
 
     /// A panic in the model's code (an overflow, say) ends the sequence: it
-    /// breaks [`DIES`], with the command being sent when it died, if one was.
+    /// breaks [`ModelProperty::NeverDies`], as upstream's `Verify` finds the
+    /// real code failing on a sequence, with the command being sent when it
+    /// died, if one was.
     fn died(&self, done: &mut Done<Self>, defect: String) -> Result<(), Stopped> {
         done.trace.push(Did::Died {
             sending: done.doing.take(),
             defect: defect.clone(),
         });
-        Err(Stopped::new(DIES, defect, &done.trace))
+        Err(Stopped::new(ModelProperty::NeverDies, defect, &done.trace))
     }
 }
 
@@ -191,7 +194,11 @@ impl ModelRuns<'_> {
     ) -> Result<(), Stopped> {
         for _ in 0..1000 {
             if let Err(detail) = settle(rt, picks).await {
-                return Err(Stopped::new("the model settles", detail.to_string(), trace));
+                return Err(Stopped::new(
+                    ModelProperty::Settles,
+                    detail.to_string(),
+                    trace,
+                ));
             }
             let mut inner = rt.state_mut();
             if inner.calls.is_empty() {
@@ -203,7 +210,7 @@ impl ModelRuns<'_> {
                 .filter(|answers| !answers.is_empty())
             else {
                 return Err(Stopped::new(
-                    "every call is answered",
+                    ModelProperty::AnswersEveryCall,
                     format!(
                         "{} is stubbed and called, and Verify was given no answers for it: add .answers::<Op>([...])",
                         call.operation.full_name()
@@ -211,17 +218,17 @@ impl ModelRuns<'_> {
                     trace,
                 ));
             };
-            let (label, answer) = &answers[picks.pick(answers.len())];
-            trace.push(Did::Answered(
-                call.operation.shown.clone(),
-                call.args.clone(),
-                label.clone(),
-            ));
-            *call.how.slot.borrow_mut() = Some(answer.clone());
+            let answer = &answers[picks.pick(answers.len())];
+            trace.push(Did::Answered {
+                operation: call.operation.shown.clone(),
+                args: call.args.clone(),
+                answer: answer.clone(),
+            });
+            *call.how.slot.borrow_mut() = Some(answer.clone().into());
             inner.wake(call.how.task);
         }
         Err(Stopped::new(
-            "the model settles",
+            ModelProperty::Settles,
             "it keeps calling external systems",
             trace,
         ))
@@ -238,7 +245,7 @@ impl ModelRuns<'_> {
         let inner = rt.state();
         if let Some(death) = inner.deaths.first() {
             return Err(Stopped::new(
-                "no saga dies",
+                ModelProperty::NoSagaDies,
                 format!(
                     "saga {} run {} died with {}",
                     death.run.saga, death.run.key, death.defect
@@ -300,9 +307,9 @@ impl ModelRuns<'_> {
                     // the run: the model did not settle, whatever the command was.
                     done.trace.push(Did::Sent(sending.clone(), None));
                     let rule = if rt.state().fault.is_some() {
-                        "the model settles"
+                        ModelProperty::Settles
                     } else {
-                        "every command is defined"
+                        ModelProperty::DefinesEveryCommand
                     };
                     return Err(Stopped::new(rule, detail, &done.trace));
                 }
@@ -327,7 +334,7 @@ impl ModelRuns<'_> {
         }
         if rt.state().next_due().is_some() {
             return Err(Stopped::new(
-                "the model comes to rest",
+                ModelProperty::ComesToRest,
                 "it still schedules work after 1000 moves of the clock",
                 &done.trace,
             ));
@@ -354,7 +361,3 @@ impl ModelRuns<'_> {
         settled
     }
 }
-
-/// What a sequence breaks when the model's code panics in it: upstream's
-/// `Verify` finds the real code failing on a sequence, and is not verified.
-const DIES: &str = "the model's code never dies";

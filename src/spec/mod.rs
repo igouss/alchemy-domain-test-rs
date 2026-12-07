@@ -68,7 +68,7 @@ pub(crate) mod render;
 mod run;
 pub(crate) mod step;
 
-pub use probe::{Probe, Unanswered};
+pub use probe::{Probe, Unanswered, Violation};
 
 use crate::driver::Driver;
 use crate::runtime::block_on;
