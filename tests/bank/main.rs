@@ -1,11 +1,14 @@
-//! The example bank's stories: upstream's two Bank.story.test.ts files
-//! (cluster-domain and cloudflare-domain), each marked with its source, and
-//! the rules the bank keeps.
+//! The example bank: upstream's Bank stories (cluster-domain and cloudflare-domain) and the rules
+//! it keeps; views, projections and queries on it; and blocks keyed by an org (Key.test.ts).
 
 mod accounts;
 mod customers;
 mod fraud;
+pub mod keys;
+pub mod projections;
+pub mod queries;
 mod transfers;
+pub mod views;
 
 use alchemy_domain_test::prelude::*;
 use bank_domain::*;
@@ -21,6 +24,15 @@ fn opened(customer_id: &str) -> AccountEvent {
         customer_id: customer_id.into(),
         owner: "sam".into(),
         tax_id: Redacted::new("tax-sam".into()),
+    }
+}
+
+/// The account a customer opened in their own name: their id is their name.
+fn opened_by(owner: &str) -> AccountEvent {
+    AccountEvent::AccountOpened {
+        customer_id: owner.into(),
+        owner: owner.into(),
+        tax_id: Redacted::new(format!("tax-{owner}").into()),
     }
 }
 

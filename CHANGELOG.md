@@ -11,7 +11,8 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
 - **A domain kernel**: aggregates (`Aggregate`, `Handles<C>`, invariants and transitions), decisions across
   instances, views, policies, sagas (with compensations, signals, interrupts and schedules), projections and
   streams, queries (single and paged), external operations, rewrites and compactions, sealed values and a test
-  vault, and request context provided as services. A block is named by its value (`.aggregate(Account)`,
+  vault (`Sealed::plain` and `Sealed::in_test` take anything that converts into the sealed type:
+  `Sealed::plain("c-1", "1 Main St")` for a `Sealed<Str>`), and request context provided as services. A block is named by its value (`.aggregate(Account)`,
   `.saga(ExecuteTransfer, make)`); `build` returns every definition problem at once in a `DefinitionError`.
 - **Stories**: `Story::new()` given/when/then steps, run at the end on a driver (`check_on`, `outcome_on`,
   `run_on`). On the model in memory (`InMemory`) a story runs every order of concurrent work that can matter and fails on

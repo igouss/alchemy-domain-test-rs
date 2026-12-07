@@ -1,3 +1,6 @@
+//! Fraud review (upstream's Bank.story.test.ts): a large withdrawal, or split ones over the daily
+//! threshold, is scored by an external call; a high risk freezes the account, an outage nothing.
+
 use super::{in_memory, opened};
 use alchemy_domain_test::prelude::*;
 use bank_domain::*;

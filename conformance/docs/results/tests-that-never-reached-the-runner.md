@@ -45,25 +45,25 @@ model on it, 1 keeps its vault's keys in it. The other 32 run on Durable Objects
 other key stores (Vault 6, 2 of them over Durable Objects), are Schema or WebSocket checks (Query 1, Story 1, Telemetry 1), or are the
 seam's (3).
 
-Per file, of the tests that never reached the shim: how many use InMemory, which a test (in `tests/host/`
+Per file, of the tests that never reached the shim: how many use InMemory, which a test (in `tests/platform/host/`
 unless named otherwise) now runs on the port, on its host unless said otherwise (read against upstream's body: same scenario, same assertions in substance),
 and why the others cannot run on the Rust runtime.
 
 - **Rewrite.test.ts (36): 20 use InMemory; 16 have host mirrors.** The 14 tests of "Domain rewrites, in
-  memory" (tests/host/rewrites.rs: `a_rewrite_changes_the_events_the_state_every_view_and_every_projection`,
+  memory" (tests/platform/host/rewrites.rs: `a_rewrite_changes_the_events_the_state_every_view_and_every_projection`,
   `a_rewrite_runs_once_per_id_and_changes_nothing_the_second_time`,
   `a_rewrite_that_breaks_an_invariant_changes_nothing`, `deleting_an_instance_removes_it_from_every_view_and_projection`,
   `a_rewrite_that_moves_an_event_to_another_key_takes_it_from_one_and_gives_it_to_the_other`,
   `deleting_an_instance_empties_the_views_and_projections_built_from_it_alone`,
-  `a_rewrite_of_one_instance_folds_a_key_fed_by_hundreds_of_them_again`; tests/host/commands.rs:
-  `a_command_sent_again_after_a_rewrite_answers_with_its_events_as_they_are_now`; tests/host/compactions.rs:
+  `a_rewrite_of_one_instance_folds_a_key_fed_by_hundreds_of_them_again`; tests/platform/host/commands.rs:
+  `a_command_sent_again_after_a_rewrite_answers_with_its_events_as_they_are_now`; tests/platform/host/compactions.rs:
   `a_compaction_replaces_the_history_with_its_roll_up_and_hands_over_what_it_removes`,
   `a_view_fed_by_many_instances_keeps_what_it_built_when_one_of_them_compacts`,
   `a_rewrite_after_a_compaction_reaches_the_events_a_view_kept`,
   `a_rewrite_after_a_compaction_that_moves_an_event_takes_the_kept_copy_from_one_key_and_the_roll_up_reaches_the_other`,
   `deleting_an_instance_that_has_compacted_empties_the_views_built_from_it`,
   `an_instance_compacts_by_itself_once_it_holds_more_events_than_its_compaction_allows`) and "Domain rewrites
-  and decisions, in memory" (tests/host/decisions.rs
+  and decisions, in memory" (tests/platform/host/decisions.rs
   `a_decision_sent_again_after_a_rewrite_answers_with_its_events_as_they_are_now`). Cannot run on the port:
   the 16 on Durable Objects (the 15 of the two "Durable Objects" describes, and "data stored before them",
   which migrates rows of the Durable Objects sim disk; that platform is not ported); the 4 with a consumer
@@ -71,9 +71,9 @@ and why the others cannot run on the Rust runtime.
   still reading its history": each stalls a view or a backfill mid-history, and the port's views and
   projections take every commit and every rewrite as it happens, so none is ever behind). "the model" (a
   projection a rewrite reaches without a rewrite handler refuses the model as its handlers are built) has a host
-  mirror: tests/host/refusals.rs `refuses_to_build_when_a_projection_a_rewrite_reaches_has_no_rewrite_handler`
+  mirror: tests/platform/host/refusals.rs `refuses_to_build_when_a_projection_a_rewrite_reaches_has_no_rewrite_handler`
   (16 host mirrors).
-- **Schedule.test.ts (10): 10 use InMemory; 7 have host mirrors** (tests/host/schedules.rs:
+- **Schedule.test.ts (10): 10 use InMemory; 7 have host mirrors** (tests/platform/host/schedules.rs:
   `schedule_returns_the_command_id_and_when_it_is_due_to_cancel_it_by`,
   `a_schedules_id_is_its_own_a_command_sent_under_the_same_id_does_not_stop_it`,
   `unscheduling_again_fails_with_already_cancelled_until_it_is_scheduled_again`,
@@ -81,7 +81,7 @@ and why the others cannot run on the Rust runtime.
   `scheduling_again_after_the_command_ran_arms_it_again`, which mirrors "unscheduling a command that ran
   fails with AlreadyExecuted" too; "an unscheduled command never fires" in
   `an_unscheduled_command_never_fires_on_the_host_s_clock`, and on a host of a model defined at
-  run time, tests/dynamic/hosts.rs `a_command_scheduled_by_value_fires_when_due_unless_cancelled`, both on the
+  run time, tests/platform/dynamic/hosts.rs `a_command_scheduled_by_value_fires_when_due_unless_cancelled`, both on the
   host's clock: upstream's waits 20 ms of real time). Cannot run: the two "a step that runs again ..."
   (an activity that fails its first attempt and is retried, so its step runs twice: the port has no
   activities and never runs a saga step again), and "a timer that wakes before it is due sleeps again and
@@ -89,11 +89,11 @@ and why the others cannot run on the Rust runtime.
   by the platform's must sleep again; a host has one clock, which only its caller moves, so that cannot
   happen; `a_timer_fires_once_the_clock_reaches_it_and_not_before` checks the one-clock edge, not this).
 - **Saga.test.ts (3): 3 use InMemory; 1 has a host mirror** ("starting a saga twice runs it once, and its
-  client reads the result": tests/host/sagas.rs `starting_a_saga_twice_runs_it_once_and_its_client_reads_the_result`).
+  client reads the result": tests/platform/host/sagas.rs `starting_a_saga_twice_runs_it_once_and_its_client_reads_the_result`).
   Cannot run: the two "a step that runs again" (upstream's workflow engines replaying a step, on InMemory
   and on Effect Cluster).
 - **Query.test.ts (12): 11 use InMemory; 2 have mirrors, and 1 a mirror in part**, refused by the model's
-  `build` before any host is (tests/failures/definitions.rs `a_declaration_lists_every_problem`, its rows
+  `build` before any host is (tests/stories/failures/definitions.rs `a_declaration_lists_every_problem`, its rows
   QueryLonely and QueryTwice; in part, its row QueryBroken, which has four of upstream's five problems: a
   paged query with no `success` cannot be declared, a paged query's row type being fixed). Cannot run: the 4 consistency
   tests ("waits for every receipt it is given", "waits for a view in waitsFor", "judges a caller on the state
@@ -102,17 +102,17 @@ and why the others cannot run on the Rust runtime.
   Foldkit (transport). The twelfth, "a query that reads projections declares ConsistencyTimeout on the wire",
   is a Schema check.
 - **Projection.test.ts (6): 6 use InMemory; 1 has a mirror** ("refuses a second writer for one stream",
-  refused by the model's `build`: tests/failures/definitions.rs `a_declaration_lists_every_problem`, its
+  refused by the model's `build`: tests/stories/failures/definitions.rs `a_declaration_lists_every_problem`, its
   row TwoWriters). Cannot run: "batches a key's inputs and
   reads your own write with caughtUp" (projection batching: batch size and `waitMillis`), the 3 waits
   (`waitsFor` through the projection, `caughtUp` over views, `caughtUp` on the story platform), and "serves
   a stream through an Api" (transport, and reading a stream by `list`, `read` and `tail`).
 - **Vault.test.ts (17): 7 use InMemory; 1 has a host mirror** ("a scheduled command is stored sealed",
-  tests/vault/sealing.rs `a_scheduled_command_is_stored_sealed`, on the test vault). The 4 of "in memory" go
+  tests/history/vault/sealing.rs `a_scheduled_command_is_stored_sealed`, on the test vault). The 4 of "in memory" go
   through the model's Api (`clientInProcess`) with upstream's live vault (`VaultLive` over `MemoryKeyStore`),
   and "keys in the in-memory host, under a root key" keeps the keys in InMemory (`HostKeyStore`): the port has
   neither Apis nor a live vault or key store, only the test vault. Three of the 4 are told as stories on the
-  test vault (tests/vault/sealing.rs: `a_sealed_command_sent_again_with_the_same_id_and_input_answers_its_first_receipt`,
+  test vault (tests/history/vault/sealing.rs: `a_sealed_command_sent_again_with_the_same_id_and_input_answers_its_first_receipt`,
   `shredding_a_subjects_key_leaves_every_copy_unreadable_and_changes_no_event`, and the first, sealed before
   anything is stored, by the "in a story" one's port). "a model with no Vault stores nothing ..." cannot be
   expressed (the port's runtime always has its vault); "a plain value that reaches an event outside a command
@@ -130,7 +130,7 @@ and why the others cannot run on the Rust runtime.
   live read carries the caller's span" checks the WebSocket Api client's request.
 - **seam.test.ts (3):** checks of the switch itself.
 
-So 28 of the 65 have a mirror that passes on the port's host (`cargo test`, tests/host/ and tests/vault/): Rewrite 16,
+So 28 of the 65 have a mirror that passes on the port's host (`cargo test`, tests/platform/host/ and tests/history/vault/): Rewrite 16,
 Schedule 7, Saga 1, Query 2, Projection 1, Vault 1; and one more in part (Query's every problem at once); none of them runs in the rig.
 
 **What the rig switch would need.** Aliasing `@alchemy.run/domain/InMemory` to a module over `createHost`

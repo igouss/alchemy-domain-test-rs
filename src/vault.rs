@@ -59,15 +59,19 @@ enum Held {
 
 impl<T> Sealed<T> {
     /// A value to be sealed for `subject`: plain until a command carries it
-    /// into the model, which seals it before anything is stored.
-    pub fn plain(subject: impl Into<String>, value: T) -> Self {
-        Sealed { subject: subject.into(), held: Held::Plain, value }
+    /// into the model, which seals it before anything is stored. The value
+    /// is anything that converts into `T`, so a story writes
+    /// `Sealed::plain("c-1", "1 Main St")` for a `Sealed<Str>`; where nothing
+    /// says what `T` is, name it: `Sealed::<i64>::plain("c-1", 1)`.
+    pub fn plain(subject: impl Into<String>, value: impl Into<T>) -> Self {
+        Sealed { subject: subject.into(), held: Held::Plain, value: value.into() }
     }
 
     /// The value as a story's vault seals it for `subject`, for a story to
-    /// expect (upstream's `sealedInTest`).
-    pub fn in_test(subject: impl Into<String>, value: T) -> Self {
-        Sealed { subject: subject.into(), held: Held::Clear, value }
+    /// expect (upstream's `sealedInTest`). The value converts as
+    /// [`plain`](Self::plain)'s does.
+    pub fn in_test(subject: impl Into<String>, value: impl Into<T>) -> Self {
+        Sealed { subject: subject.into(), held: Held::Clear, value: value.into() }
     }
 
     /// Whose key it is sealed under, such as a customer's id.

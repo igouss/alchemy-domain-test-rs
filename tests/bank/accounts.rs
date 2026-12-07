@@ -1,3 +1,6 @@
+//! Accounts (upstream's Bank.story.test.ts): opened once by their customer, deposits, withdrawals,
+//! overdrafts, the daily limit, freezing, and a settlement on a closed account refunded.
+
 use super::{in_memory, opened};
 use alchemy_domain_test::prelude::*;
 use bank_domain::*;
@@ -65,6 +68,7 @@ fn deposits_and_withdrawals_reply_with_the_new_balance() {
 }
 
 /// Upstream: cluster-domain Bank.story.test.ts "an overdraft is rejected with the balance"
+/// Upstream: cloudflare-domain Bank.story.test.ts "overdraft is rejected with evidence"
 #[test]
 #[story]
 fn an_overdraft_is_rejected_with_the_balance() {
@@ -102,21 +106,6 @@ fn withdraw_replies_with_the_new_balance_and_updates_projections() {
                 StatementLine { kind: LineKind::Withdrawal, amount: 30, balance: 70 },
             ],
         )
-        .check_on(&in_memory());
-}
-
-/// Upstream: cloudflare-domain Bank.story.test.ts "overdraft is rejected with evidence"
-#[test]
-#[story]
-fn overdraft_is_rejected_with_evidence() {
-    Story::new()
-        .given(
-            &Account::at("a-1"),
-            [opened("c-1"), AccountEvent::MoneyDeposited { amount: 50, balance_after: 50 }],
-        )
-        .provide(CurrentActor::Customer("c-1"))
-        .when(WithdrawMoney { account_id: "a-1", amount: 80 })
-        .rejected(WithdrawRejection::InsufficientFunds { balance: 50, requested: 80 })
         .check_on(&in_memory());
 }
 

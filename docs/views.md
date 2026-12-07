@@ -25,7 +25,7 @@ Model::builder("Bank")
     .aggregate(Account)
     .view(LargeMovements)
     .view(RepeatedMovements) // sources.from::<Emitted<LargeMovements>>()
-    .policy(|_| MovementReview) // yours: impl Reacts<Emitted<LargeMovements>> (tests/views.rs has one)
+    .policy(|_| MovementReview) // yours: impl Reacts<Emitted<LargeMovements>> (tests/bank/views.rs has one)
 ```
 
 - `keys` sends an event to keys other than its source's id (it gets the source's state too, so a view over a

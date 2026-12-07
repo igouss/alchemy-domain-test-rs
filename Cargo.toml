@@ -24,7 +24,7 @@ alchemy-domain-derive = { version = "0.1.0", path = "derive" }
 # integration tests link against the one library; no unit test in src/ uses them.
 bank-domain = { path = "examples/bank" }
 people-domain = { path = "examples/people" }
-# A service that is not event-sourced, driven through its own ports: what tests/todo runs its stories and verifications on.
+# A service that is not event-sourced, driven through its own ports: what tests/verification/todo runs its stories and verifications on.
 todo-service = { path = "examples/todo" }
 
 [features]

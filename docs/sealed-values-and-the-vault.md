@@ -21,7 +21,7 @@ impl Command for SetAddress {
 }
 
 // A client sends the value plain, with the subject whose key seals it.
-SetAddress { customer_id: "c-1", address: Sealed::plain("c-1", Str::new("1 Main St")) };
+SetAddress { customer_id: "c-1", address: Sealed::plain("c-1", "1 Main St") };
 
 // A query opens it where it serves it: `None` once the key is shredded.
 ask.open(&address)
@@ -30,7 +30,7 @@ ask.open(&address)
 cx.shred("c-1").await;
 Story::new()
     .when(set_address)
-    .then(&contact, [ContactEvent::AddressSet { address: Sealed::in_test("c-1", Str::new("1 Main St")) }])
+    .then(&contact, [ContactEvent::AddressSet { address: Sealed::in_test("c-1", "1 Main St") }])
     .shred("c-1")
     .query(CustomerAddress, OfCustomer { customer_id: "c-1" }, None)
     .check_on(&InMemory::new(people()));

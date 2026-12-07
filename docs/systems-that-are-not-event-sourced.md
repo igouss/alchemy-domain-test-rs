@@ -73,7 +73,7 @@ error[E0277]: `AppDriver<TodoApp>` cannot run a story that looks inside the mode
 
   A story is a value: write it once in a function and run it on every driver (`check_on(&driver)`,
   `outcome_on`, or `run_on(..).await` on your executor). On a driver it fails step by step, with no events
-  section (`tests/todo/specs.rs`: the same stories hold of the service and of an event-sourced todo list); in
+  section (`tests/verification/todo/specs.rs`: the same stories hold of the service and of an event-sourced todo list); in
   memory, it asserts no committed event and no real external call, which no client sees:
 
 ```text
@@ -107,7 +107,7 @@ Query: TodoCounts(())
 
 ```rust
 async fn the_counts_add_up(probe: &mut Probe<'_>) -> Result<(), Violation> {
-    let counts = probe.query(TodoCounts, ()).await?;  // and the todos, a page at a time: tests/todo/main.rs
+    let counts = probe.query(TodoCounts, ()).await?;  // and the todos, a page at a time: tests/verification/todo/mod.rs
     ..
 }
 
@@ -167,6 +167,6 @@ the system answers as its reference does is broken: they answer TodoCounts(()) d
 - **A model as the reference.** A reference model in a test crate decides the service's commands as any
   aggregate does (`impl Handles<AddTodo> for TodoItem`), and answers the service's queries with a handler of
   its own, as any model does (`impl Answers<TodoById> for TodoItems`, registered with
-  `.query(TodoById, |_| TodoItems)`: `tests/todo/todo_model.rs` answers `TodoById`, `Todos` and `TodoCounts`
+  `.query(TodoById, |_| TodoItems)`: `tests/verification/todo/todo_model.rs` answers `TodoById`, `Todos` and `TodoCounts`
   from its aggregates' states). A breach's story pastes into a `#[story]` and runs (see "Stories").
 

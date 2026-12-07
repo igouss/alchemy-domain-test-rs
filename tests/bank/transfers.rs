@@ -1,3 +1,6 @@
+//! Transfers (upstream's Bank.story.test.ts): money moves only from the sender's own account, is
+//! refunded when the destination can't take it, and a large transfer waits for an agent's approval.
+
 use super::{in_memory, opened};
 use alchemy_domain_test::prelude::*;
 use bank_domain::*;

@@ -6,7 +6,7 @@ A decision decides one command against several aggregate instances at once: it r
 command names, decides against all their states together, and records events on them. Every event commits,
 or none does. It keeps no state of its own: each instance folds what is recorded on it with its own `evolve`,
 so views, projections, policies and each aggregate's rules see those events like any other. The model of
-`tests/decisions/`, whose accounts move money with a decision (the example bank moves it with a saga):
+`tests/verification/decisions/`, whose accounts move money with a decision (the example bank moves it with a saga):
 
 ```rust
 impl Command for TransferMoney {

@@ -106,7 +106,7 @@ decided on (accepted or refused) and each instance a decision reads, what it ask
 Units that do not conflict commute, and one order covers them. This is more than upstream explores, which counts
 only the streams a unit committed to: here a command refused in one order and accepted in another, a unit that
 reads what another writes, a shred racing an open and a signal racing the run that waits for it are tried both
-ways (tests/conflicts.rs). A failure in another order says which unit
+ways (tests/runs/conflicts.rs). A failure in another order says which unit
 ran before which. Units are known by where they came from (the policy, the event and the key; the saga run; the
 scheduled command's id), so two alike in a report are still told apart.
 

@@ -1,0 +1,195 @@
+//! One story, two banks: a CRUD service over tables and the event-sourced model in memory both
+//! hold what a client does and sees.
+
+use super::{crud_bank, model_bank, open};
+use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::query::{Page, PageOptions};
+use bank_domain::*;
+
+#[story]
+fn row(seq: u32, amount: u32) -> LedgerRow {
+    LedgerRow {
+        id: format!("Account/a-1:{seq}"),
+        account: "a-1",
+        kind: MovementKind::Deposit,
+        amount: Cents::new(amount),
+    }
+}
+
+#[story]
+fn deposits_add_up_to_the_balance() -> Story {
+    Story::new()
+        .provide(CurrentActor::Customer("sam"))
+        .when(open("a-1", "sam"))
+        .when(DepositMoney { account_id: "a-1", amount: 100 })
+        .replied(Balance { balance: 100 })
+        .when(DepositMoney { account_id: "a-1", amount: 50 })
+        .replied(Balance { balance: 150 })
+        .when(DepositMoney { account_id: "a-1", amount: 20_000 })
+        .rejected(DepositRejection::TooLarge { max: 10_000 })
+        .query(AccountTotal, ForAccount { account: "a-1" }, Total { total: 150, movements: 2 })
+}
+
+#[story]
+fn only_the_owner_withdraws_and_never_beyond_the_balance() -> Story {
+    Story::new()
+        .provide(CurrentActor::Customer("sam"))
+        .when(open("a-1", "sam"))
+        .when(DepositMoney { account_id: "a-1", amount: 2000 })
+        .when(WithdrawMoney { account_id: "a-1", amount: 1500 })
+        .replied(Balance { balance: 500 })
+        .when(WithdrawMoney { account_id: "a-1", amount: 600 })
+        .rejected(WithdrawRejection::InsufficientFunds { balance: 500, requested: 600 })
+        .provide(CurrentActor::Customer("kim"))
+        .when(WithdrawMoney { account_id: "a-1", amount: 1 })
+        .rejected(WithdrawRejection::NotOwner)
+}
+
+#[story]
+fn the_owner_pages_through_the_movements() -> Story {
+    Story::new()
+        .provide(CurrentActor::Customer("sam"))
+        .when(open("a-1", "sam"))
+        .when(DepositMoney { account_id: "a-1", amount: 10 })
+        .when(DepositMoney { account_id: "a-1", amount: 20 })
+        .when(DepositMoney { account_id: "a-1", amount: 30 })
+        // Two a page by default.
+        .query_rows(
+            AccountMovements,
+            ForAccount { account: "a-1" },
+            PageOptions::new(),
+            [row(2, 10), row(3, 20)],
+        )
+        .query_page(
+            AccountMovements,
+            ForAccount { account: "a-1" },
+            PageOptions::new().after("Account/a-1:3"),
+            Page { entries: vec![row(4, 30)], cursor: None },
+        )
+        // Three at most.
+        .query_page_is(
+            AccountMovements,
+            ForAccount { account: "a-1" },
+            PageOptions::new().take(10),
+            |page| {
+                (page.entries.len() == 3)
+                    .then_some(())
+                    .ok_or_else(|| format!("{} rows", page.entries.len()))
+            },
+        )
+        .provide(CurrentActor::Customer("kim"))
+        .query_rejected(AccountMovements, ForAccount { account: "a-1" })
+        .rejected(NotYourAccount { account: "a-1" })
+}
+
+#[test]
+fn the_crud_bank_holds_every_story() {
+    let bank = crud_bank();
+    deposits_add_up_to_the_balance().check_on(&bank);
+    only_the_owner_withdraws_and_never_beyond_the_balance().check_on(&bank);
+    the_owner_pages_through_the_movements().check_on(&bank);
+}
+
+#[test]
+fn the_event_sourced_bank_holds_the_same_stories() {
+    let bank = model_bank();
+    deposits_add_up_to_the_balance().check_on(&bank);
+    only_the_owner_withdraws_and_never_beyond_the_balance().check_on(&bank);
+    the_owner_pages_through_the_movements().check_on(&bank);
+}
+
+#[test]
+#[story]
+fn the_model_in_memory_moves_its_clock_only_forward() {
+    Story::new()
+        .clock("2026-02-01")
+        .advance(std::time::Duration::from_secs(60))
+        .provide(CurrentActor::Customer("sam"))
+        .when(open("a-1", "sam"))
+        .when(DepositMoney { account_id: "a-1", amount: 1 })
+        .replied(Balance { balance: 1 })
+        .check_on(&model_bank());
+    let failed = Story::new()
+        .clock("2026-02-01")
+        .clock("2026-01-15")
+        .outcome_on(&model_bank())
+        .expect_err("the clock moved back");
+    assert_eq!(
+        failed.reason(),
+        "Clock: the clock cannot move back, from 2026-02-01T00:00:00.000Z to 2026-01-15T00:00:00.000Z"
+    );
+}
+
+#[test]
+#[story]
+fn what_a_command_sets_off_failing_fails_its_step() {
+    // No adapter of the fraud check: the policy a day's large outflow sets off dies calling it.
+    let bank = InMemory::new(bank());
+    let account = Account::at("a-1");
+    let history = [
+        AccountEvent::AccountOpened { customer_id: "sam", owner: "sam", tax_id: "tax-sam" },
+        AccountEvent::MoneyDeposited { amount: 90_000, balance_after: 90_000 },
+    ];
+    Story::new()
+        .given(&account, history.clone())
+        .when(WithdrawMoney { account_id: "a-1", amount: 1500 })
+        .replied(Balance { balance: 88_500 })
+        .then(&account, [AccountEvent::MoneyWithdrawn { amount: 1500, balance_after: 88_500 }])
+        .check_on(&bank);
+    let failed = Story::new()
+        .given(&account, history)
+        .when(WithdrawMoney { account_id: "a-1", amount: 60_000 })
+        .replied(Balance { balance: 30_000 })
+        .outcome_on(&bank)
+        .expect_err("the policy died");
+    assert_eq!(failed.step(), 2);
+    assert_eq!(
+        failed.reason(),
+        "a policy or projection failed: policy FraudReview ← DailyOutflowExceeded (DailyOutflow/a-1#1) died: FraudCheck.score is called, and the story neither stubs it nor has an adapter for it"
+    );
+}
+
+#[test]
+#[story]
+fn what_a_command_sets_off_failing_kills_the_model_taken_a_command_at_a_time() {
+    // As a driver a verification sends one command at a time, the model in
+    // memory settles after each, and says what it set off that failed: a
+    // settlement on an account not open is refunded, with no adapter of payments.
+    let not = Verify::driver(&InMemory::new(bank()))
+        .provide(CurrentActor::Customer("sam"))
+        .commands([
+            act(open("a-1", "sam")),
+            act(RecordSettlement { account_id: "a-1", settlement_id: "st-1", amount: 500 }),
+        ])
+        .walks(0, 0)
+        .run()
+        .expect_err("the policy died");
+    assert_eq!(
+        not.message,
+        [
+            "the system never dies is broken: RecordSettlement { account_id: \"a-1\", settlement_id: \"st-1\", amount: 500 } died: what it set off failed: policy SettlementRefund ← SettlementOnClosedAccount (Account/a-1#1) died: Payments.refund is called, and the host has no adapter for it",
+            "  The shortest sequence found that breaks it (1 command: every shorter sequence was run), as a story:",
+            "    Story::new()",
+            "        .provide(Customer(\"sam\"))",
+            "        .when(RecordSettlement { account_id: \"a-1\", settlement_id: \"st-1\", amount: 500 })",
+            "",
+            "  ✗ the system never dies: broken, looked at 8 times",
+            "  6 sequences run: every sequence of up to 2 commands, and no walks",
+        ]
+        .join("\n")
+    );
+}
+
+#[test]
+#[story]
+fn the_model_in_memory_starts_each_run_afresh() {
+    let bank = model_bank();
+    let story = Story::new()
+        .provide(CurrentActor::Customer("sam"))
+        .when(open("a-1", "sam"))
+        .replied(())
+        .when(WithdrawMoney { account_id: "a-1", amount: 1 })
+        .rejected(WithdrawRejection::InsufficientFunds { balance: 0, requested: 1 });
+    story.check_on(&bank);
+    story.check_on(&bank);
+}

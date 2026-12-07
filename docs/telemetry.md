@@ -60,10 +60,10 @@ assert_eq!(decide.attribute(DomainAttribute::Outcome), Some(&"TooLarge"));
 - A handler in another language that opens a span of its own inside the one it runs in (upstream's
   `Effect.withSpan` around a client's `send`) acts through `Effects::in_span(context)`: what it sends,
   schedules, unschedules, calls, rewrites or compacts there is that span's child, and a saga run it starts links
-  to it. Its tracer minted the context; the runtime only passes it on (tests/telemetry/dynamic.rs).
+  to it. Its tracer minted the context; the runtime only passes it on (tests/platform/telemetry/dynamic.rs).
 - A story runs in a span with `InMemory::continuing(context)`, as upstream's runs inside the test's current span:
   what its steps start (a command's send, a query, a rewrite, a compaction) continues it, and a saga run a step
-  starts links to it. Without it each starts a trace of its own (tests/telemetry/queries.rs, dynamic.rs).
+  starts links to it. Without it each starts a trace of its own (tests/platform/telemetry/queries.rs, dynamic.rs).
 - **A block that observes itself.** Upstream's Layers trace two blocks inside their implementations: a saga's run
   (`Saga.toLayer` wraps every handler in `observeRun`) and an external system's operations (`ExternalSystem.toLayer`
   wraps every implementation in `observeOps`). A host that runs such implementations says so in the dynamic layer,
@@ -76,7 +76,7 @@ assert_eq!(decide.attribute(DomainAttribute::Outcome), Some(&"TooLarge"));
     making the call, which its own span continues. A stubbed call is still recorded by the runtime: the story
     answers it, and no implementation runs.
 
-  Typed sagas and adapters record as before; nothing is switched off (tests/telemetry/observing.rs).
+  Typed sagas and adapters record as before; nothing is switched off (tests/platform/telemetry/observing.rs).
 - A tracer that does not record a span answers `None` from `Tracer::start`: the runtime then has no span there,
   as with no tracer (nothing annotates or ends it, and what it would have parented starts a trace of its own).
 - Metrics, by upstream's names and attributes: `domain.commands` (aggregate, command, outcome),
@@ -87,5 +87,5 @@ assert_eq!(decide.attribute(DomainAttribute::Outcome), Some(&"TooLarge"));
   `domain.queries` (query, outcome) and `domain.external.calls` (system, operation, outcome).
 - **Every run is recorded.** A story runs once per order of its concurrent work that can matter (see "Stories"),
   and each run records its own traces: a `Recorder` holds them all. A story with one order runs once, as
-  upstream's does (tests/telemetry/runs.rs).
+  upstream's does (tests/platform/telemetry/runs.rs).
 

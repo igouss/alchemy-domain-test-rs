@@ -1,3 +1,6 @@
+//! Customers (upstream's Bank.story.test.ts): registering claims a username and opens a main
+//! account, erasing removes the name from everything built from it, agents reassign accounts.
+
 use super::{in_memory, opened};
 use alchemy_domain_test::prelude::*;
 use bank_domain::*;
@@ -67,7 +70,7 @@ fn erasing_a_customer_removes_their_name_from_everything_built_from_it() {
     let main = Account::at("c-1-main");
     let contact = ContactDetails::at("c-1");
     let sams = UsernameClaim::at("sam");
-    let sealed = Sealed::in_test("c-1", Str::new("1 Main St"));
+    let sealed = Sealed::in_test("c-1", "1 Main St");
     Story::new()
         .provide(CurrentActor::Customer("c-1"))
         .when(register("c-1", "sam", "sam"))
@@ -83,10 +86,7 @@ fn erasing_a_customer_removes_their_name_from_everything_built_from_it() {
             }],
         )
         // The address is sealed under the customer's key as the command arrives.
-        .when(SetAddress {
-            customer_id: "c-1",
-            address: Sealed::plain("c-1", Str::new("1 Main St")),
-        })
+        .when(SetAddress { customer_id: "c-1", address: Sealed::plain("c-1", "1 Main St") })
         .then(&contact, [ContactEvent::AddressSet { address: sealed.clone() }])
         .query(
             CustomerAddress,

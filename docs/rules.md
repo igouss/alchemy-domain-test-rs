@@ -71,7 +71,7 @@ compactions. `Verify` holds every commit to every rule itself, with the option o
 run time is held to the invariants its `AggregateSpec::invariant`s declare, and the option is the same
 `Story`'s and `HostBuilder`'s. With it, an aggregate's `evolve` runs twice for each command that records on an
 aggregate with invariants: once to fold the state its events would leave, and again as they commit.
-(tests/enforced_invariants)
+(tests/verification/enforced_invariants)
 
 ### Proving an aggregate's rules
 
