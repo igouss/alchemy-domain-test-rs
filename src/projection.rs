@@ -429,7 +429,7 @@ impl<P: Projection> ProjectionSources<P> {
                 Ok(<P as Projects<S>>::keys(&source, event, state))
             });
         if let Some(tags) = <P as Projects<S>>::ON.tags() {
-            spec = spec.on(tags.iter().copied());
+            spec = spec.on(tags);
         }
         self.sources.push(ProjectionSourceSpec {
             ty: Some(S::block_type()),

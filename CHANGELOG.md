@@ -4,10 +4,13 @@
 
 - Typed rewrites name the variants they change, and typed projections the variants they consume, as upstream's
   rewrite `events` and projection `on` do: `Rewrite::CHANGES` and `Projects::ON`, each a `Variants<E>`
-  (every variant by default) named with `variants![AccountEvent::Opened, AccountEvent::Noted]`, which checks
-  that each is a variant of the type (`Variants` and `variants!` are in the prelude). A rewrite's `event` is
-  given only the events it changes, and it reaches a projection only through a variant the projection
-  consumes, directly or through a view: a projection it does not reach need not follow it, where every typed
+  (every variant by default) named with `variants![AccountEvent::Opened, AccountEvent::Noted]` (any path to a
+  variant: `crate::events::AccountEvent::Opened`), which checks as it compiles that each is a variant of one enum
+  and one of the tags it lists as its `message::VariantTags`. `#[derive(Message)]` implements `VariantTags` on
+  an enum and reads its `tag` from it, so a variant named cannot carry another tag; an enum whose `Message` is
+  written by hand cannot be named by `variants!` unless it implements `VariantTags` too (`Variants` and
+  `variants!` are in the prelude). A rewrite's `event` is given only the events it changes, and it reaches a
+  projection only through a variant the projection consumes, directly or through a view: a projection it does not reach need not follow it, where every typed
   projection of the aggregate had to. `Projects::consumes` is removed (`ON` replaces it), and so are the
   dynamic layer's `ProjectionSourceSpec::consumes` and `Consumes`, which only it used. `Rewrite::deletes()` is
   now `const DELETES: bool`, as upstream's `delete: true` is a fact of the rewrite, not of its input.

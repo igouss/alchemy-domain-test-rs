@@ -36,7 +36,7 @@ pub(crate) fn symbolic(item: &Item) -> String {
     };
     format!(
         "{} {{ fn fresh(name: &str) -> Self {{ {body} }} {} }}",
-        item.header(SYMBOLIC),
+        item.header(SYMBOLIC, SYMBOLIC),
         allowed(&item.shape)
     )
 }

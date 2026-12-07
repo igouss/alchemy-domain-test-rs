@@ -10,7 +10,8 @@ Up: [README.md](../README.md)
   "Models defined at run time").
 - Messages (events, commands, states, rejections, replies, inputs and outputs) derive
   `Clone, Debug, PartialEq, Message`: a story compares them with `==`, prints them with `{:?}`, and names them
-  by their tag, which `#[derive(Message)]` makes an enum's variant or a struct's name. The standard library's
+  by their tag, which `#[derive(Message)]` makes an enum's variant (listed as its `VariantTags`, which
+  `variants!` checks the variants it names against) or a struct's name. The standard library's
   types are messages too, tagged by their type (`String`, `Vec`, `BTreeMap`, `()`) or variant (`Some`, `Ok`).
   Every field of a derived message is a message, so the runtime finds the sealed values it holds.
 - Where the TypeScript original matches a state or a call's arguments field by field, pass a pattern (`Matches`)

@@ -4,14 +4,18 @@
 //! whose `Die` holds a [`Defect`].
 
 /// `#[derive(Message)]`: a struct is tagged with its name, an enum with its
-/// variant's. Feature `derive` (on by default).
+/// variant's, which it lists as its [`VariantTags`]. Feature `derive` (on
+/// by default).
 #[cfg(feature = "derive")]
 pub use alchemy_domain_derive::Message;
+
+mod variants;
+
+pub use variants::{VariantTags, Variants};
 
 use crate::dynamic::{Fault, Val};
 use crate::vault::Seal;
 use std::fmt::{self, Debug};
-use std::marker::PhantomData;
 
 /// Anything a model records, sends or answers with: an event, a command, a
 /// rejection, a reply, a state.
@@ -40,75 +44,6 @@ pub trait Message: Clone + Debug + PartialEq + 'static {
     /// (upstream's `findPlain`): the runtime stores no event that holds one.
     /// A message asks each of its fields, in order.
     fn unsealed(&self) -> Option<&str>;
-}
-
-/// Some of an event type's variants, by the tag each gives its events: the
-/// events a projection consumes from a source ([`Projects::ON`](crate::projection::Projects::ON)),
-/// or the ones a rewrite changes ([`Rewrite::CHANGES`](crate::rewrite::Rewrite::CHANGES)).
-/// Upstream's `on` and a rewrite's `events`, which name its event classes.
-/// Name them with [`variants!`](crate::variants), which checks that each is a
-/// variant of the type: `variants![AccountEvent::Opened, AccountEvent::Noted]`.
-/// It holds each variant's name, which is the tag the derived
-/// [`Message`](derive@crate::message::Message) gives its events.
-pub struct Variants<E> {
-    /// `None`: every variant.
-    tags: Option<&'static [&'static str]>,
-    event: PhantomData<fn(&E)>,
-}
-
-impl<E> Variants<E> {
-    /// Every variant.
-    pub const ALL: Variants<E> = Variants {
-        tags: None,
-        event: PhantomData,
-    };
-
-    /// The variants whose events are tagged `tags`, as [`variants!`](crate::variants)
-    /// names them.
-    #[must_use]
-    pub const fn of(tags: &'static [&'static str]) -> Variants<E> {
-        Variants {
-            tags: Some(tags),
-            event: PhantomData,
-        }
-    }
-
-    /// The tags of the variants it holds; `None` when it holds every one.
-    #[must_use]
-    pub const fn tags(&self) -> Option<&'static [&'static str]> {
-        self.tags
-    }
-}
-
-impl<E> Clone for Variants<E> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<E> Copy for Variants<E> {}
-
-impl<E> Debug for Variants<E> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self.tags {
-            None => f.write_str("Variants::ALL"),
-            Some(tags) => f.debug_tuple("Variants").field(&tags).finish(),
-        }
-    }
-}
-
-/// Some variants of an event enum, each named by its path, as a
-/// [`Variants`] of the enum: `variants![AccountEvent::Opened, AccountEvent::Noted]`.
-/// Each must be a variant of the first one's enum, or it does not compile.
-#[macro_export]
-macro_rules! variants {
-    ($event:ident :: $variant:ident $(, $events:ident :: $variants:ident)* $(,)?) => {{
-        let _: fn(&$event) -> bool =
-            |event| ::core::matches!(event, $event::$variant { .. } $(| $events::$variants { .. })*);
-        $crate::message::Variants::<$event>::of(&[
-            ::core::stringify!($variant) $(, ::core::stringify!($variants))*
-        ])
-    }};
 }
 
 /// Messages of the standard library's types, tagged by the type (`String`,

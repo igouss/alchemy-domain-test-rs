@@ -41,7 +41,9 @@ Model::builder("Bank")
 ```
 
 - `ON` names the variants of the source's events it consumes (every one, unless said otherwise); `variants!`
-  checks that each is a variant of the event type. A rewrite reaches the projection only through them (see
+  takes each by its path (`AccountEvent::Opened`, `crate::events::AccountEvent::Opened`) and checks, as it
+  compiles, that each is a variant of one event enum whose `#[derive(Message)]` tags it with that variant's
+  name (its `VariantTags`): a hand-written `tag` cannot drift from the variants named. A rewrite reaches the projection only through them (see
   "Rewrites and compactions").
 - An `Input` carries the key and route it was routed to, the source, the event, the source's state (a view's,
   or `()`), the event's `Envelope` (for a view's event: `View/key`, its emission's number, and the command

@@ -35,7 +35,7 @@ pub(crate) struct Item {
     impl_params: Vec<String>,
     /// The type's arguments.
     args: Vec<String>,
-    /// Each type parameter, to bound by the derived trait.
+    /// Each type parameter, to bound in the derived impl.
     type_params: Vec<String>,
     /// What its own `where` clause says, without `where`.
     where_clause: String,
@@ -49,8 +49,8 @@ pub(crate) enum Shape {
 
 impl Item {
     /// `impl<..> {trait_path} for Name<..> where ..`, every type parameter
-    /// bound by the trait.
-    pub(crate) fn header(&self, trait_path: &str) -> String {
+    /// bound by `bound`.
+    pub(crate) fn header(&self, trait_path: &str, bound: &str) -> String {
         let mut wheres: Vec<String> = Vec::new();
         let existing = self.where_clause.trim().trim_end_matches(',');
         if !existing.is_empty() {
@@ -59,7 +59,7 @@ impl Item {
         wheres.extend(
             self.type_params
                 .iter()
-                .map(|param| format!("{param}: {trait_path}")),
+                .map(|param| format!("{param}: {bound}")),
         );
         let where_text = if wheres.is_empty() {
             String::new()

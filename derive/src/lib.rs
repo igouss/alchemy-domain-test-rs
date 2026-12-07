@@ -1,7 +1,9 @@
 //! Derives for `alchemy-domain-test`:
 //!
 //! - `#[derive(Message)]`: a message's tag, its struct's name or its enum's
-//!   variant, which stories and reports name it by; and its visit of every
+//!   variant, which stories and reports name it by (and for an enum,
+//!   `VariantTags`: each variant's tag, which `variants!` checks the
+//!   variants it names against); and its visit of every
 //!   field (each a `Message` too) for the sealed values it holds, which the
 //!   runtime seals in a command and refuses to store plain in an event.
 //! - `#[derive(Symbolic)]`: a fresh value of a struct is each field fresh, of
@@ -34,6 +36,7 @@ const SYMBOLIC: &str = "::alchemy_domain_test::symbolic::Symbolic";
 const ASSUME: &str = "::alchemy_domain_test::symbolic::assume";
 const CHOOSE: &str = "::alchemy_domain_test::symbolic::choose";
 const SEAL: &str = "::alchemy_domain_test::vault::Seal";
+const VARIANT_TAGS: &str = "::alchemy_domain_test::message::VariantTags";
 
 /// Implements `Symbolic`: see the crate's documentation.
 ///
@@ -44,8 +47,9 @@ pub fn derive_symbolic(input: TokenStream) -> TokenStream {
     emit(read_item(input, "Symbolic").map(|item| symbolic(&item)))
 }
 
-/// Implements `Message`: a struct's tag is its name, an enum's the variant's;
-/// `seal` and `unsealed` visit every field, in order.
+/// Implements `Message`: a struct's tag is its name, an enum's the variant's,
+/// read from the `VariantTags` it implements on an enum; `seal` and
+/// `unsealed` visit every field, in order.
 ///
 /// # Panics
 /// Never: what it writes is Rust, or a `compile_error!` saying what it could not read.

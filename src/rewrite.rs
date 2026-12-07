@@ -252,7 +252,7 @@ pub(crate) fn rewrite_spec<R: Rewrite>() -> RewriteSpec {
             Ok(Ok(input.event(event, envelope).map(Val::new)))
         });
     if let Some(tags) = R::CHANGES.tags() {
-        spec = spec.changes(tags.iter().copied());
+        spec = spec.changes(tags);
     }
     if R::DELETES {
         spec = spec.deletes(|_: &Val| true);

@@ -2,33 +2,48 @@
 //! the sealed values it holds.
 
 use crate::read::{Body, Item, Shape, unraw};
-use crate::{MESSAGE, SEAL};
+use crate::{MESSAGE, SEAL, VARIANT_TAGS};
 use std::fmt::Write as _;
 
-/// `Message`: the tag is the struct's name, or the variant's.
+/// `Message`: the tag is the struct's name, or the variant's; and for an
+/// enum, `VariantTags`, whose `TAGS` the tag is read from.
 pub(crate) fn message(item: &Item) -> String {
-    let tag = match &item.shape {
-        Shape::Struct(_) => format!("{:?}", unraw(&item.name)),
-        Shape::Enum(variants) if variants.is_empty() => "match *self {}".to_string(),
+    let (tag, variant_tags) = match &item.shape {
+        Shape::Struct(_) => (format!("{:?}", unraw(&item.name)), String::new()),
         Shape::Enum(variants) => {
             let arms: Vec<String> = variants
                 .iter()
-                .map(|v| {
+                .enumerate()
+                .map(|(at, v)| {
                     let pattern = match v.body {
                         Body::Named(_) => format!("Self::{} {{ .. }}", v.name),
                         Body::Tuple(_) => format!("Self::{}(..)", v.name),
                         Body::Unit => format!("Self::{}", v.name),
                     };
-                    format!("{pattern} => {:?},", unraw(&v.name))
+                    format!("{pattern} => <Self as {VARIANT_TAGS}>::TAGS[{at}],")
                 })
                 .collect();
-            format!("match self {{ {} }}", arms.join(" "))
+            let tags: Vec<String> = variants
+                .iter()
+                .map(|v| format!("{:?}", unraw(&v.name)))
+                .collect();
+            let tag = if variants.is_empty() {
+                "match *self {}".to_string()
+            } else {
+                format!("match self {{ {} }}", arms.join(" "))
+            };
+            let variant_tags = format!(
+                "{} {{ const TAGS: &'static [&'static str] = &[{}]; }}",
+                item.header(VARIANT_TAGS, MESSAGE),
+                tags.join(", ")
+            );
+            (tag, variant_tags)
         }
     };
     let (seal, unsealed) = visits(&item.shape);
     format!(
-        "{} {{ fn tag(&self) -> &str {{ {tag} }} {seal} {unsealed} }}",
-        item.header(MESSAGE)
+        "{} {{ fn tag(&self) -> &str {{ {tag} }} {seal} {unsealed} }} {variant_tags}",
+        item.header(MESSAGE, MESSAGE)
     )
 }
 

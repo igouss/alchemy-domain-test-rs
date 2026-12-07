@@ -1,7 +1,8 @@
 //! A message's tag, as `#[derive(Message)]` writes it: what reports name it
 //! by; and its visit of every field for a sealed value still plain.
 
-use alchemy_domain_test::message::{Message, Never, Redacted};
+use alchemy_domain_test::message::{Message, Never, Redacted, VariantTags, Variants};
+use alchemy_domain_test::variants;
 use alchemy_domain_test::vault::Sealed;
 use std::collections::BTreeMap;
 
@@ -22,6 +23,12 @@ enum AccountEvent {
     Deposited { amount: i64 },
     Moved(i64, i64),
     r#Renamed,
+}
+
+#[derive(Clone, Debug, PartialEq, Message)]
+enum Either<L, R> {
+    Left(L),
+    Right(R),
 }
 
 /// An enum with no variant is a message too.
@@ -46,6 +53,45 @@ fn an_enum_is_tagged_with_its_variant() {
     assert_eq!(AccountEvent::Deposited { amount: 5 }.tag(), "Deposited");
     assert_eq!(AccountEvent::Moved(1, 2).tag(), "Moved");
     assert_eq!(AccountEvent::r#Renamed.tag(), "Renamed");
+}
+
+#[test]
+fn an_enum_lists_the_tag_of_each_variant() {
+    assert_eq!(
+        AccountEvent::TAGS,
+        ["Opened", "Deposited", "Moved", "Renamed"]
+    );
+    assert_eq!(Nothing::TAGS, [] as [&str; 0]);
+    assert_eq!(<Either<i64, String>>::TAGS, ["Left", "Right"]);
+}
+
+#[test]
+fn variants_named_by_any_path_hold_the_tags_their_events_carry() {
+    const SOME: Variants<AccountEvent> = variants![
+        AccountEvent::Deposited,
+        crate::AccountEvent::Moved,
+        self::AccountEvent::r#Renamed,
+    ];
+    let tags: Vec<&str> = SOME.tags().into_iter().flatten().collect();
+    let events = [
+        AccountEvent::Deposited { amount: 5 },
+        AccountEvent::Moved(1, 2),
+        AccountEvent::r#Renamed,
+    ];
+    assert_eq!(tags, events.iter().map(Message::tag).collect::<Vec<_>>());
+    assert!(Variants::<AccountEvent>::ALL.tags().is_none());
+}
+
+#[test]
+fn a_generic_enum_is_tagged_and_named_as_any_other() {
+    const RIGHT: Variants<Either<i64, String>> = variants![Either::Right];
+    let event: Either<i64, String> = Either::Right("paid".into());
+    assert_eq!(Either::<i64, String>::Left(1).tag(), "Left");
+    assert_eq!(event.tag(), "Right");
+    assert_eq!(
+        RIGHT.tags().into_iter().flatten().collect::<Vec<_>>(),
+        [event.tag()]
+    );
 }
 
 #[test]
