@@ -1,23 +1,19 @@
-//! A run's state: the instances and their events, and the runtime that owns
-//! it for one run.
+//! A run's state: the instances and their events, what its tasks wait
+//! for, and what it kept.
 
 use crate::aggregate::{Commit, Envelope};
 use crate::dynamic::{Fault, StreamRef, Val};
-use crate::host::BuildError;
-use crate::model::ModelDef;
 use crate::projection::{EntryLog, EntryMeta};
 use crate::telemetry::SpanContext;
-use crate::time::Timestamp;
 use crate::vault::Vault;
 use crate::verify::RuleId;
-use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::rc::Rc;
 
 use super::{
-    Access, Armed, Call, Death, Delivery, EmittedLog, Failure, Handlers, Logged, Note, Ran,
-    RanRewrite, RewriteRecord, RunKey, RunStatus, RunTelemetry, ScheduleKey, Scheduled, Shared,
-    SignalKey, Task, Views, Waiting, Wiring,
+    Access, Armed, Call, Death, Delivery, EmittedLog, Failure, Logged, Moment, Note, Ran,
+    RanRewrite, RewriteRecord, RunKey, RunStatus, ScheduleKey, Scheduled, SignalKey, Task, Views,
+    Waiting,
 };
 
 /// One aggregate instance: its events and state.
@@ -97,7 +93,7 @@ pub(crate) struct Recorded {
     /// What recorded it.
     pub cause: Rc<Cause>,
     /// When it was committed.
-    pub at: Timestamp,
+    pub at: Moment,
 }
 
 impl Recorded {
@@ -107,7 +103,7 @@ impl Recorded {
             id,
             stream,
             self.seq,
-            self.at,
+            self.at.into(),
             &self.cause.command_id,
             &self.cause.correlation_id,
         )
@@ -162,10 +158,9 @@ pub(crate) struct Violation {
     pub detail: String,
 }
 
+/// A run's state: everything in it that changes as it runs.
 pub(crate) struct Inner {
-    pub model: Rc<ModelDef>,
-    pub wiring: Rc<Wiring>,
-    pub now: i64,
+    pub now: Moment,
     pub streams: Vec<Instance>,
     /// Each instance's place in `streams`, by its aggregate's place in the model and its id.
     pub(super) index: Vec<HashMap<String, usize>>,
@@ -219,14 +214,8 @@ pub(crate) struct Inner {
     pub violations: Vec<Violation>,
     /// How many times each of the aggregates' rules was looked at.
     pub seen: HashMap<RuleId, usize>,
-    /// This run's handlers, built from the model's factories.
-    pub handlers: Rc<Handlers>,
     /// The first fault of a host callback: the run halts at its next check point.
     pub fault: Option<Fault>,
-    /// `()`, the state an aggregate's event carries to its consumers.
-    pub unit: Val,
-    /// What the run records its spans and metrics with.
-    pub telemetry: Rc<RunTelemetry>,
 }
 
 /// What the task being polled said and did in its poll. Between polls it
@@ -239,91 +228,4 @@ pub(crate) struct Polling {
     pub external: bool,
     /// What the unit read and wrote.
     pub access: Access,
-}
-
-/// The one owner of a run's runtime. A task holds the runtime it runs in
-/// (through its `Effects`), so a run that ends with tasks still waiting (a
-/// saga parked on a signal, a call no step answered) would keep itself alive.
-/// Dropping the owner ends the run: it drops what is left of its tasks and
-/// schedules, and with them the runtime, its handlers and their resources.
-pub(crate) struct Runtime(Shared);
-
-impl std::ops::Deref for Runtime {
-    type Target = Shared;
-    fn deref(&self) -> &Shared {
-        &self.0
-    }
-}
-
-impl Drop for Runtime {
-    fn drop(&mut self) {
-        let left = {
-            let mut inner = self.0.borrow_mut();
-            // What is still open ends with the run, as interrupted: a task's
-            // span dropped with it below is ended already.
-            inner.telemetry.close(Timestamp::from_millis(inner.now));
-            (
-                std::mem::take(&mut inner.tasks),
-                std::mem::take(&mut inner.scheduled),
-            )
-        };
-        // Dropped outside the borrow: a task's future may reach the runtime as it goes.
-        drop(left);
-    }
-}
-
-/// A fresh runtime for one run of the model, set up as `wiring` says: how
-/// its calls are answered, the rules it holds each commit to, and what
-/// records its telemetry.
-///
-/// # Errors
-/// The fault of a factory of the model's handlers, or the model refused as
-/// they were built.
-pub(crate) fn new_runtime(
-    model: Rc<ModelDef>,
-    wiring: Rc<Wiring>,
-    now: i64,
-) -> Result<Runtime, BuildError> {
-    let telemetry = RunTelemetry::new(wiring.instruments.clone());
-    let handlers = Rc::new(Handlers::build(&model)?);
-    let index = model.aggregates.iter().map(|_| HashMap::new()).collect();
-    let positions = model.projections.iter().map(|_| HashMap::new()).collect();
-    Ok(Runtime(Rc::new(RefCell::new(Inner {
-        model,
-        wiring,
-        now,
-        streams: Vec::new(),
-        index,
-        commits: Vec::new(),
-        decided: HashMap::new(),
-        rewrites: HashMap::new(),
-        journal: Vec::new(),
-        inputs: Vec::new(),
-        views: BTreeMap::new(),
-        folded: HashMap::new(),
-        emitted: BTreeMap::new(),
-        vault: Vault::default(),
-        entries: BTreeMap::new(),
-        entry_meta: BTreeMap::new(),
-        positions,
-        tasks: BTreeMap::new(),
-        counter: 0,
-        polling: Polling::default(),
-        calls: Vec::new(),
-        observed: Vec::new(),
-        scheduled: Vec::new(),
-        armed: HashMap::new(),
-        sagas: BTreeMap::new(),
-        signals: HashMap::new(),
-        run_waiters: Vec::new(),
-        interrupts: BTreeSet::new(),
-        deaths: Vec::new(),
-        failures: Vec::new(),
-        violations: Vec::new(),
-        seen: HashMap::new(),
-        handlers,
-        fault: None,
-        unit: Val::unit(),
-        telemetry,
-    }))))
 }

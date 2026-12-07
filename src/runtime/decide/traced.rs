@@ -3,7 +3,7 @@
 
 use crate::dynamic::{Name, StreamRef, Val};
 use crate::model::ModelDef;
-use crate::runtime::{RunTelemetry, millis_between};
+use crate::runtime::{Moment, RunTelemetry, millis_between};
 use crate::telemetry::{
     ActiveSpan, Attributes, Counter, Decider, DomainAttribute, Histogram, Link, SpanExit, SpanKind,
     SpanName, SpanStart,
@@ -35,7 +35,7 @@ fn decider(model: &ModelDef, at: &At) -> (Decider, Name, Name) {
 }
 
 /// How a command's send span starts: a client's, in the span it was sent from.
-pub(super) fn send_started(model: &ModelDef, at: &At, meta: &SendMeta, now: i64) -> SpanStart {
+pub(super) fn send_started(model: &ModelDef, at: &At, meta: &SendMeta, now: Moment) -> SpanStart {
     let (decider, name, _) = decider(model, at);
     let mut attributes: Attributes = match at {
         At::Aggregate { id, .. } => vec![
@@ -51,7 +51,7 @@ pub(super) fn send_started(model: &ModelDef, at: &At, meta: &SendMeta, now: i64)
         parent: meta.parent.context().cloned(),
         links: Vec::new(),
         attributes,
-        at: Timestamp::from_millis(now),
+        at: now.into(),
     }
 }
 
@@ -74,7 +74,7 @@ pub(super) fn send_ended(
     telemetry: &RunTelemetry,
     span: Option<&ActiveSpan>,
     sent: &Result<Sent, Undecided>,
-    now: i64,
+    now: Moment,
 ) {
     match (span, sent) {
         (Some(span), Ok(Ok(decided))) => span.set(DomainAttribute::Outcome, outcome(decided)),
@@ -82,7 +82,7 @@ pub(super) fn send_ended(
         (Some(span), Ok(Err(_))) => span.set(DomainAttribute::Outcome, "reused"),
         _ => {}
     }
-    telemetry.end(span, Timestamp::from_millis(now), || match sent {
+    telemetry.end(span, now, || match sent {
         Ok(_) => SpanExit::Success,
         Err(undecided) => SpanExit::Defect(undecided.to_string()),
     });
@@ -104,7 +104,7 @@ fn exit(decided: &Result<Decided, Undecided>) -> SpanExit {
 
 /// How a command's decide span starts: a server's, continuing the span it
 /// was sent in, or linked to it when it was scheduled.
-pub(super) fn decide_started(model: &ModelDef, at: &At, meta: &SendMeta, now: i64) -> SpanStart {
+pub(super) fn decide_started(model: &ModelDef, at: &At, meta: &SendMeta, now: Moment) -> SpanStart {
     let (decider, name, command) = decider(model, at);
     let mut attributes: Attributes = match at {
         At::Aggregate { id, .. } => vec![
@@ -141,7 +141,7 @@ pub(super) fn decide_started(model: &ModelDef, at: &At, meta: &SendMeta, now: i6
         parent,
         links,
         attributes,
-        at: Timestamp::from_millis(now),
+        at: now.into(),
     }
 }
 
@@ -198,14 +198,13 @@ pub(super) fn decided(
     at: &At,
     span: Option<&ActiveSpan>,
     decided: &Result<Decided, Undecided>,
-    started: i64,
-    now: i64,
+    started: Moment,
+    now: Moment,
 ) {
     if let (Some(span), Ok(Err(rejection))) = (span, decided) {
         span.set(DomainAttribute::Outcome, rejection.tag());
     }
-    let ended = Timestamp::from_millis(now);
-    telemetry.end(span, ended, || exit(decided));
+    telemetry.end(span, now, || exit(decided));
     let (true, Ok(decided)) = (telemetry.records(), decided) else {
         return;
     };
@@ -221,6 +220,6 @@ pub(super) fn decided(
         attributes.push((DomainAttribute::Outcome, outcome(decided).to_string()));
         attributes
     });
-    let duration = millis_between(Timestamp::from_millis(started), ended);
+    let duration = millis_between(started, now);
     telemetry.observe(Histogram::CommandDuration, duration, of);
 }

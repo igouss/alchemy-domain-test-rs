@@ -3,7 +3,7 @@
 //! that breaks each rule. A property every model keeps, broken, stops it.
 
 use crate::host::BuildError;
-use crate::runtime::{Rules, Shared, Wiring, new_runtime, refusal, settle};
+use crate::runtime::{Moment, Rules, Runtime, Shared, Wiring, new_runtime, refusal, settle};
 use crate::story::{Outcome, START, Sending};
 use crate::telemetry::Instruments;
 use std::rc::Rc;
@@ -151,7 +151,7 @@ impl Runs for ModelRuns<'_> {
         let rt = new_runtime(self.of.config.model.0.clone(), self.wiring.clone(), START)
             .map_err(|error| Stopped::new("the model settles", error.to_string(), &[]))?;
         let result = self.steps(&rt, length, picks, done).await;
-        for (rule, seen) in &rt.borrow().seen {
+        for (rule, seen) in &rt.state().seen {
             done.look_times(Looked::Held(rule.clone()), *seen);
         }
         result
@@ -185,7 +185,7 @@ impl ModelRuns<'_> {
     /// answer each call it makes to a stubbed operation.
     async fn quiesce(
         &self,
-        rt: &Shared,
+        rt: &Runtime,
         picks: &mut dyn Picker,
         trace: &mut Vec<Did>,
     ) -> Result<(), Stopped> {
@@ -193,7 +193,7 @@ impl ModelRuns<'_> {
             if let Err(detail) = settle(rt, picks).await {
                 return Err(Stopped::new("the model settles", detail.to_string(), trace));
             }
-            let mut inner = rt.borrow_mut();
+            let mut inner = rt.state_mut();
             if inner.calls.is_empty() {
                 return Ok(());
             }
@@ -231,11 +231,11 @@ impl ModelRuns<'_> {
     /// kept with the sequence so far, and the sequence goes on. A saga that
     /// died stops the search.
     fn inspect(&self, rt: &Shared, done: &mut Done<Self>, at_rest: bool) -> Result<(), Stopped> {
-        let violations = std::mem::take(&mut rt.borrow_mut().violations);
+        let violations = std::mem::take(&mut rt.state_mut().violations);
         for violation in violations {
             done.broke(&violation.rule, violation.detail);
         }
-        let inner = rt.borrow();
+        let inner = rt.state();
         if let Some(death) = inner.deaths.first() {
             return Err(Stopped::new(
                 "no saga dies",
@@ -247,7 +247,7 @@ impl ModelRuns<'_> {
             ));
         }
         let model = &self.of.config.model.0;
-        let world = inner.world();
+        let world = inner.world(model);
         let kinds: &[RuleKind] = if at_rest {
             &[RuleKind::Eventually]
         } else {
@@ -274,7 +274,7 @@ impl ModelRuns<'_> {
 
     async fn steps(
         &self,
-        rt: &Shared,
+        rt: &Runtime,
         length: usize,
         picks: &mut dyn Picker,
         done: &mut Done<Self>,
@@ -282,7 +282,7 @@ impl ModelRuns<'_> {
         for n in 0..length {
             let Action { sending, at } = &self.actions[picks.pick(self.actions.len())];
             if let Some(at) = at {
-                self.clock(rt, at.millis(), picks, done).await?;
+                self.clock(rt, Moment::of(*at), picks, done).await?;
             }
             done.doing = Some(sending.clone());
             let sent = (sending.send(rt, &format!("verify:{}", n + 1), &self.of.services))
@@ -299,7 +299,7 @@ impl ModelRuns<'_> {
                     // again, it fails the same way. A host callback's fault halts
                     // the run: the model did not settle, whatever the command was.
                     done.trace.push(Did::Sent(sending.clone(), None));
-                    let rule = if rt.borrow().fault.is_some() {
+                    let rule = if rt.state().fault.is_some() {
                         "the model settles"
                     } else {
                         "every command is defined"
@@ -313,11 +313,11 @@ impl ModelRuns<'_> {
             settled?;
         }
         for _ in 0..1000 {
-            let Some(due) = rt.borrow().next_due() else {
+            let Some(due) = rt.state().next_due() else {
                 break;
             };
             {
-                let mut inner = rt.borrow_mut();
+                let mut inner = rt.state_mut();
                 inner.now = inner.now.max(due);
                 done.trace.push(Did::Clock(inner.now));
             }
@@ -325,7 +325,7 @@ impl ModelRuns<'_> {
             self.inspect(rt, done, false)?;
             settled?;
         }
-        if rt.borrow().next_due().is_some() {
+        if rt.state().next_due().is_some() {
             return Err(Stopped::new(
                 "the model comes to rest",
                 "it still schedules work after 1000 moves of the clock",
@@ -339,15 +339,15 @@ impl ModelRuns<'_> {
     /// what falls due by then run. A time it is already past stays behind it.
     async fn clock(
         &self,
-        rt: &Shared,
-        at: i64,
+        rt: &Runtime,
+        at: Moment,
         picks: &mut dyn Picker,
         done: &mut Done<Self>,
     ) -> Result<(), Stopped> {
-        if at <= rt.borrow().now {
+        if at <= rt.now() {
             return Ok(());
         }
-        rt.borrow_mut().now = at;
+        rt.state_mut().now = at;
         done.trace.push(Did::Clock(at));
         let settled = self.quiesce(rt, picks, &mut done.trace).await;
         self.inspect(rt, done, false)?;

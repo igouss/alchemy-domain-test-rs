@@ -51,8 +51,8 @@ pub use sagas::SagaExecution;
 
 use crate::dynamic::{Fault, OperationKey};
 use crate::message::Exit;
-use crate::model::{Model, Services};
-use crate::runtime::{Runtime, Wiring, new_runtime};
+use crate::model::{Model, ModelDef, Services};
+use crate::runtime::{Moment, Runtime, Wiring, new_runtime};
 use crate::saga::{Operation, exit_adapter, result_adapter};
 use crate::story::START;
 use crate::telemetry::{Meter, SpanContext, Tracer};
@@ -149,7 +149,7 @@ impl Host {
             model,
             wiring: Wiring::hosted(),
             services: Services::default(),
-            start: Timestamp::from_millis(START),
+            start: START.into(),
         }
     }
 
@@ -169,7 +169,7 @@ impl Host {
 
     /// The span a call is made in: the caller's, or the one the host runs in.
     fn parent_of(&self, caller: &Caller) -> Option<SpanContext> {
-        let telemetry = self.rt.borrow().telemetry.clone();
+        let telemetry = &self.rt.setup.telemetry;
         if !telemetry.traces() {
             return None;
         }
@@ -179,9 +179,14 @@ impl Host {
             .or_else(|| telemetry.story_span().cloned())
     }
 
+    /// The model it runs.
+    fn model(&self) -> &ModelDef {
+        &self.rt.setup.model
+    }
+
     /// The fault that halted it, if one did.
     fn halted(&self) -> Result<(), Fault> {
-        match &self.rt.borrow().fault {
+        match &self.rt.state().fault {
             Some(fault) => Err(fault.clone()),
             None => Ok(()),
         }
@@ -193,8 +198,7 @@ impl Host {
     /// # Errors
     /// The first fault of a release; every release runs regardless.
     pub fn close(self) -> Result<(), Fault> {
-        let handlers = self.rt.borrow().handlers.clone();
-        handlers.resources.release()
+        self.rt.setup.handlers.resources.release()
     }
 
     /// Wake what waits for a saga run to end, to look again.
@@ -314,7 +318,7 @@ impl HostBuilder {
         let rt = new_runtime(
             self.model.0.clone(),
             Rc::new(self.wiring),
-            self.start.millis(),
+            Moment::of(self.start),
         )?;
         Ok(Host {
             rt,

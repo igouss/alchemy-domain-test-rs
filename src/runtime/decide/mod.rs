@@ -22,7 +22,7 @@ use crate::vault::{Seal, Unsealed};
 use std::fmt;
 use std::rc::Rc;
 
-use super::{Cause, Inner, Shared};
+use super::{Cause, Inner, Setup, Shared};
 
 /// How a command ended at its decider: its receipt (its reply, the streams
 /// it was decided on, and the events it recorded, in order), or its rejection.
@@ -262,7 +262,7 @@ fn resolve(rt: &Shared, model: &ModelDef, key: &Key, command: &mut Val) -> Resul
             command: at,
         } => {
             let target = &model.aggregates[aggregate].commands[at].target;
-            let id = rt.borrow_mut().host(target(command))?;
+            let id = rt.state_mut().host(target(command))?;
             At::Aggregate {
                 aggregate,
                 command: at,
@@ -288,18 +288,19 @@ pub(crate) fn send(
     meta: SendMeta,
     services: &Services,
 ) -> Result<Sent, Undecided> {
-    let model = rt.borrow().model.clone();
-    let at = resolve(rt, &model, key, &mut command)?;
-    let telemetry = rt.borrow().telemetry.clone();
-    let span = telemetry.start(|| traced::send_started(&model, &at, &meta, rt.borrow().now));
+    let Setup {
+        model, telemetry, ..
+    } = &rt.setup;
+    let at = resolve(rt, model, key, &mut command)?;
+    let span = telemetry.start(|| traced::send_started(model, &at, &meta, rt.now()));
     let meta = SendMeta {
         parent: span
             .as_ref()
             .map_or(meta.parent, |span| Parent::Continue(span.context().clone())),
         ..meta
     };
-    let sent = decide_at(rt, &model, &at, &command, &meta, services);
-    traced::send_ended(&telemetry, span.as_ref(), &sent, rt.borrow().now);
+    let sent = decide_at(rt, model, &at, &command, &meta, services);
+    traced::send_ended(telemetry, span.as_ref(), &sent, rt.now());
     sent
 }
 
@@ -317,9 +318,9 @@ pub(crate) fn decide(
     meta: &SendMeta,
     services: &Services,
 ) -> Result<Sent, Undecided> {
-    let model = rt.borrow().model.clone();
-    let at = resolve(rt, &model, key, &mut command)?;
-    decide_at(rt, &model, &at, &command, meta, services)
+    let model = &rt.setup.model;
+    let at = resolve(rt, model, key, &mut command)?;
+    decide_at(rt, model, &at, &command, meta, services)
 }
 
 /// Decide a command at what decides it, in its decide span, and record its metrics.
@@ -332,12 +333,12 @@ fn decide_at(
     services: &Services,
 ) -> Result<Sent, Undecided> {
     // Sent before under its id: its decider answers as it did, and decides nothing.
-    let before = rt.borrow_mut().sent_before(model, at, meta);
+    let before = rt.state_mut().sent_before(model, at, meta);
     if let Some(sent) = before.transpose() {
         return Ok(sent);
     }
-    let telemetry = rt.borrow().telemetry.clone();
-    let started = rt.borrow().now;
+    let telemetry = &rt.setup.telemetry;
+    let started = rt.now();
     let span = telemetry.start(|| traced::decide_started(model, at, meta, started));
     let cause = Rc::new(Cause {
         command_id: meta.command_id.clone(),
@@ -362,13 +363,13 @@ fn decide_at(
         At::Decision { decision, .. } => deciding.on_decision(*decision),
     };
     traced::decided(
-        &telemetry,
+        telemetry,
         model,
         at,
         span.as_ref(),
         &decided,
         started,
-        rt.borrow().now,
+        rt.now(),
     );
     decided.map(Ok)
 }
@@ -389,6 +390,6 @@ struct Deciding<'a> {
 impl Deciding<'_> {
     /// The time on the run's clock.
     fn now(&self) -> Timestamp {
-        Timestamp::from_millis(self.rt.borrow().now)
+        self.rt.now().into()
     }
 }

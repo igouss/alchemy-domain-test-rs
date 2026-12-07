@@ -1,11 +1,12 @@
 //! Delivery to projections: each input in order per key, and what a
 //! rewrite changed handed to their `rewrite` handlers.
 
-use crate::dynamic::{EntryVal, InputVal, Name, ProjectionSourceSpec, Rewriter, RewrittenVal, Val};
+use crate::dynamic::{
+    EntryVal, InputVal, Name, ProjectionSourceSpec, ProjectionSpec, Rewriter, RewrittenVal, Val,
+};
 use crate::message::Defect;
-use crate::model::ModelDef;
 use crate::projection::{StreamWrites, Write};
-use crate::runtime::{Failure, Inner, Resource, millis_between};
+use crate::runtime::{Failure, Inner, Resource, RunTelemetry, Setup, millis_between};
 use crate::telemetry::{
     ActiveSpan, Counter, DomainAttribute, Histogram, Link, SpanExit, SpanKind, SpanName, SpanStart,
 };
@@ -72,10 +73,10 @@ impl Inner {
     /// as it arrives. What it appends goes to the input's key, once it is
     /// handled. Each input is logged, for a rewrite to say what it changed.
     /// Each key's inputs are one batch, traced as upstream traces one.
-    pub(super) fn project(&mut self, model: &ModelDef, p: usize, s: usize, delivery: &Delivery) {
-        let projection = &model.projections[p];
+    pub(super) fn project(&mut self, setup: &Setup, p: usize, s: usize, delivery: &Delivery) {
+        let projection = &setup.model.projections[p];
         for (key, routes) in self.routes(&projection.sources[s], delivery) {
-            if !self.hand_over(p, s, delivery, &key, routes) {
+            if !self.hand_over(setup, p, s, delivery, &key, routes) {
                 return;
             }
         }
@@ -85,18 +86,18 @@ impl Inner {
     /// was handled (the run failed if not).
     pub(in crate::runtime) fn hand_over(
         &mut self,
+        setup: &Setup,
         p: usize,
         s: usize,
         delivery: &Delivery,
         key: &str,
         routes: Vec<Option<Name>>,
     ) -> bool {
-        let model = self.model.clone();
-        let name = &model.projections[p].name;
-        let span = self.batch_started(name, key, delivery);
-        let handled = self.project_key(&model, p, s, delivery, key, routes);
+        let name = &setup.model.projections[p].name;
+        let span = self.batch_started(&setup.telemetry, name, key, delivery);
+        let handled = self.project_key(setup, p, s, delivery, key, routes);
         let ok = handled.is_ok();
-        self.batch_ended(name, span.as_ref(), delivery, handled);
+        self.batch_ended(&setup.telemetry, name, span.as_ref(), delivery, handled);
         ok
     }
 
@@ -105,11 +106,12 @@ impl Inner {
     /// own, linked to the span that committed what it handles.
     fn batch_started(
         &self,
+        telemetry: &RunTelemetry,
         projection: &Name,
         key: &str,
         delivery: &Delivery,
     ) -> Option<ActiveSpan> {
-        self.telemetry.start(|| {
+        telemetry.start(|| {
             let cause = &delivery.cause;
             let correlation = cause.correlation_id.as_str();
             let links = cause
@@ -143,7 +145,7 @@ impl Inner {
                         vec![correlation.to_string()].into(),
                     ),
                 ],
-                at: Timestamp::from_millis(self.now),
+                at: self.now.into(),
             }
         })
     }
@@ -152,31 +154,30 @@ impl Inner {
     /// lag of its input, its size, and how the run went.
     fn batch_ended(
         &self,
+        telemetry: &RunTelemetry,
         projection: &Name,
         span: Option<&ActiveSpan>,
         delivery: &Delivery,
         handled: Result<(), Defect>,
     ) {
-        let now = Timestamp::from_millis(self.now);
+        let now = self.now;
         let consumer = || {
             vec![
                 (DomainAttribute::Kind, "projection".to_string()),
                 (DomainAttribute::Consumer, projection.to_string()),
             ]
         };
-        self.telemetry
-            .observe(Histogram::Lag, millis_between(delivery.at, now), consumer);
-        self.telemetry
-            .observe(Histogram::ProjectionBatchSize, 1, || {
-                vec![(DomainAttribute::Consumer, projection.to_string())]
-            });
+        telemetry.observe(Histogram::Lag, millis_between(delivery.at, now), consumer);
+        telemetry.observe(Histogram::ProjectionBatchSize, 1, || {
+            vec![(DomainAttribute::Consumer, projection.to_string())]
+        });
         let outcome = if handled.is_ok() { "ok" } else { "failed" };
-        self.telemetry.count(Counter::Runs, || {
+        telemetry.count(Counter::Runs, || {
             let mut attributes = consumer();
             attributes.push((DomainAttribute::Outcome, outcome.to_string()));
             attributes
         });
-        self.telemetry.end(span, now, || match handled {
+        telemetry.end(span, now, || match handled {
             Ok(()) => SpanExit::Success,
             Err(defect) => SpanExit::Defect(defect.to_string()),
         });
@@ -186,15 +187,16 @@ impl Inner {
     /// the defect the projection died with, if it did (the run failed with it).
     fn project_key(
         &mut self,
-        model: &ModelDef,
+        setup: &Setup,
         p: usize,
         s: usize,
         delivery: &Delivery,
         key: &str,
         routes: Vec<Option<Name>>,
     ) -> Result<(), Defect> {
+        let model = &setup.model;
         let projection = &model.projections[p];
-        let handler = self.handlers.projections[p].clone();
+        let handler = &setup.handlers.projections[p];
         let source_id = delivery.source.key();
         let position = self.next_position(p, key);
         for route in routes {
@@ -243,7 +245,7 @@ impl Inner {
                 });
                 return Err(defect);
             }
-            self.apply_writes(p, key, delivery, writes, &label)?;
+            self.apply_writes(projection, key, delivery, writes, &label)?;
         }
         Ok(())
     }
@@ -252,17 +254,22 @@ impl Inner {
     /// row a rewrite added to a key's input log, an input per route, and
     /// apply what it writes on the key. A batch of its own, traced as one,
     /// linked to the span that committed the event.
-    pub(in crate::runtime) fn follow(&mut self, p: usize, s: usize, revision: &Revision) {
-        let handler = self.handlers.projections[p].clone();
-        let Some(rewrite) = handler.rewriter(s) else {
+    pub(in crate::runtime) fn follow(
+        &mut self,
+        setup: &Setup,
+        p: usize,
+        s: usize,
+        revision: &Revision,
+    ) {
+        let Some(rewrite) = setup.handlers.projections[p].rewriter(s) else {
             return;
         };
         let given = revision.after.as_ref().unwrap_or(&revision.before);
-        let model = self.model.clone();
-        let projection = &model.projections[p].name;
-        let span = self.batch_started(projection, &revision.key, given);
-        let followed = self.follow_routes(p, &rewrite, revision, given);
-        self.batch_ended(projection, span.as_ref(), given, followed);
+        let projection = &setup.model.projections[p];
+        let telemetry = &setup.telemetry;
+        let span = self.batch_started(telemetry, &projection.name, &revision.key, given);
+        let followed = self.follow_routes(projection, &rewrite, revision, given);
+        self.batch_ended(telemetry, &projection.name, span.as_ref(), given, followed);
     }
 
     /// Hand the `rewrite` handler each route's input of a revision: the
@@ -270,7 +277,7 @@ impl Inner {
     /// not), and the source's state now, unless the event is gone.
     fn follow_routes(
         &mut self,
-        p: usize,
+        projection: &ProjectionSpec,
         rewrite: &Rewriter<'_>,
         revision: &Revision,
         given: &Delivery,
@@ -296,7 +303,7 @@ impl Inner {
             let mut writes = StreamWrites::default();
             match rewrite(&input, &mut writes) {
                 Ok(outcome) => {
-                    self.follow_written(p, revision, route, given, outcome, writes)?;
+                    self.follow_written(projection, revision, route, given, outcome, writes)?;
                 }
                 Err(fault) => {
                     let defect = fault.defect();
@@ -312,15 +319,13 @@ impl Inner {
     /// or fail the run with its defect (and say it).
     fn follow_written(
         &mut self,
-        p: usize,
+        projection: &ProjectionSpec,
         revision: &Revision,
         route: Option<&str>,
         given: &Delivery,
         outcome: Result<(), Defect>,
         writes: StreamWrites,
     ) -> Result<(), Defect> {
-        let model = self.model.clone();
-        let projection = &model.projections[p];
         let label = || {
             format!(
                 "projection {}{} ← rewritten {} ({}#{})",
@@ -338,7 +343,7 @@ impl Inner {
             });
             return Err(defect);
         }
-        self.apply_writes(p, &revision.key, given, writes, &label)
+        self.apply_writes(projection, &revision.key, given, writes, &label)
     }
 
     /// Apply what a projection's handler wrote for the input `given` on
@@ -351,14 +356,12 @@ impl Inner {
     /// (`UnsealedAppend`); what it wrote before stays.
     fn apply_writes(
         &mut self,
-        p: usize,
+        projection: &ProjectionSpec,
         key: &str,
         given: &Delivery,
         writes: StreamWrites,
         label: &dyn Fn() -> String,
     ) -> Result<(), Defect> {
-        let model = self.model.clone();
-        let projection = &model.projections[p];
         for write in writes.pending {
             let (stream, events) = match &write {
                 Write::Append { stream, event } => (stream, std::slice::from_ref(event)),
@@ -385,10 +388,10 @@ impl Inner {
             let stream = stream.name.clone();
             match write {
                 Write::Append { event, .. } => {
-                    self.append_entry(&stream, key, &given.id, event, given.at);
+                    self.append_entry(&stream, key, &given.id, event, given.at.into());
                 }
                 Write::Replace { events, .. } => {
-                    self.replace_entries(&stream, key, &given.id, events, given.at);
+                    self.replace_entries(&stream, key, &given.id, events, given.at.into());
                 }
             }
             self.polling.access.write(Resource::Entries {

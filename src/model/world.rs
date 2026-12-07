@@ -3,7 +3,7 @@
 use crate::aggregate::state_of;
 use crate::aggregate::{Aggregate, Ref};
 use crate::dynamic::{Key, Name, Val};
-use crate::model::Related;
+use crate::model::{ModelDef, Related};
 use crate::projection::{Entry, Stream, entries_of};
 use crate::runtime::{Inner, RunKey};
 use crate::saga::{Saga, SagaStatus, saga_status};
@@ -15,6 +15,7 @@ use std::any::TypeId;
 
 /// The whole model at one moment, as a model's rule reads it.
 pub struct World<'a> {
+    pub(crate) model: &'a ModelDef,
     pub(crate) inner: &'a Inner,
 }
 
@@ -27,7 +28,7 @@ impl std::fmt::Debug for World<'_> {
 impl<'a> World<'a> {
     /// Every instance of an aggregate that recorded something, in the order each first did.
     pub fn instances<A: Aggregate>(&self) -> impl Iterator<Item = (Ref<A>, &'a A::State)> + 'a {
-        let aggregate = self.inner.model.aggregate_of(&Key::of::<A>(A::NAME)).ok();
+        let aggregate = self.model.aggregate_of(&Key::of::<A>(A::NAME)).ok();
         self.inner
             .streams
             .iter()
@@ -49,7 +50,7 @@ impl<'a> World<'a> {
     /// One instance's state: the initial state when it recorded nothing.
     #[must_use]
     pub fn state<A: Aggregate>(&self, instance: &Ref<A>) -> A::State {
-        state_of(self.inner, instance)
+        state_of(self.model, self.inner, instance)
     }
 
     /// One key of a view, if any event reached it.
@@ -93,7 +94,7 @@ impl<'a> World<'a> {
     /// Where a saga run is: `NotStarted` for a saga that is not the model's.
     #[must_use]
     pub fn saga<S: Saga>(&self, key: &str) -> SagaStatus<S::Output, S::Rejection> {
-        if self.inner.model.saga_of(&Key::of::<S>(S::NAME)).is_err() {
+        if self.model.saga_of(&Key::of::<S>(S::NAME)).is_err() {
             return SagaStatus::NotStarted;
         }
         saga_status::<S>(self.inner.sagas.get(&RunKey::new(S::NAME, key)))
@@ -102,7 +103,7 @@ impl<'a> World<'a> {
     /// The time on the model's clock.
     #[must_use]
     pub fn now(&self) -> Timestamp {
-        Timestamp::from_millis(self.inner.now)
+        self.inner.now.into()
     }
 
     /// Every instance of the aggregate `aggregate` that recorded something,
@@ -112,7 +113,7 @@ impl<'a> World<'a> {
         &self,
         aggregate: &str,
     ) -> impl Iterator<Item = (&'a str, &'a Val)> + 'a {
-        let at = self.inner.model.aggregate_index(aggregate);
+        let at = self.model.aggregate_index(aggregate);
         self.inner
             .streams
             .iter()
@@ -132,7 +133,7 @@ impl<'a> World<'a> {
         let lists: Vec<Vec<usize>> = over
             .iter()
             .map(|(name, ty)| {
-                let aggregate = self.inner.model.aggregate_of(&Key::of_spec(name, *ty)).ok();
+                let aggregate = self.model.aggregate_of(&Key::of_spec(name, *ty)).ok();
                 (self.inner.streams.iter().enumerate())
                     .filter(|(_, instance)| Some(instance.aggregate) == aggregate)
                     .map(|(at, _)| at)

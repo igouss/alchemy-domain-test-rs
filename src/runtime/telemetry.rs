@@ -11,7 +11,7 @@ use crate::telemetry::{
 use crate::time::Timestamp;
 use std::cell::{Cell, RefCell};
 
-use super::{Inner, RunStatus, TaskKey};
+use super::{Inner, Moment, RunStatus, TaskKey};
 use std::rc::Rc;
 
 /// What a run records its telemetry with. Without a tracer it starts no span
@@ -64,7 +64,7 @@ impl RunTelemetry {
     }
 
     /// End a span, if it is still open: each span ends once.
-    pub fn end(&self, span: Option<&ActiveSpan>, at: Timestamp, exit: impl FnOnce() -> SpanExit) {
+    pub fn end(&self, span: Option<&ActiveSpan>, at: Moment, exit: impl FnOnce() -> SpanExit) {
         let Some(span) = span else {
             return;
         };
@@ -75,7 +75,7 @@ impl RunTelemetry {
             .position(|open| open.context() == span.context());
         if let Some(at_open) = at_open {
             self.open.borrow_mut().remove(at_open);
-            span.end(at, exit());
+            span.end(at.into(), exit());
         }
     }
 
@@ -100,11 +100,11 @@ impl RunTelemetry {
 
     /// The run is dropped: every span still open ends as interrupted, and
     /// nothing is recorded after.
-    pub fn close(&self, at: Timestamp) {
+    pub fn close(&self, at: Moment) {
         self.closed.set(true);
         let open = std::mem::take(&mut *self.open.borrow_mut());
         for span in open {
-            span.end(at, SpanExit::Interrupted);
+            span.end(at.into(), SpanExit::Interrupted);
         }
     }
 
@@ -115,7 +115,7 @@ impl RunTelemetry {
 }
 
 /// The whole milliseconds from `from` to `to`, as a histogram observes them.
-pub(crate) fn millis_between(from: Timestamp, to: Timestamp) -> u64 {
+pub(crate) fn millis_between(from: Moment, to: Moment) -> u64 {
     u64::try_from(to.duration_since(from).as_millis()).unwrap_or(u64::MAX)
 }
 
@@ -145,11 +145,11 @@ impl Inner {
 }
 
 /// What a task span stands for, for the metrics it records as it ends.
-pub(crate) enum Run {
+pub(crate) enum Consumer {
     /// A policy's reaction to an event committed at `committed`.
     Policy {
         policy: Name,
-        committed: Timestamp,
+        committed: Moment,
     },
     Saga {
         saga: Name,
@@ -166,7 +166,7 @@ type Describe = Box<dyn FnOnce(Timestamp) -> SpanStart>;
 /// records the run's metrics (upstream's `domain.runs` and `domain.lag`).
 pub(crate) struct TaskSpan {
     telemetry: Rc<RunTelemetry>,
-    run: Run,
+    consumer: Consumer,
     describe: RefCell<Option<Describe>>,
     active: RefCell<Option<ActiveSpan>>,
     /// Its tasks that have not ended.
@@ -179,13 +179,13 @@ impl TaskSpan {
     /// it starts, at the time its first task first runs.
     pub fn new(
         telemetry: &Rc<RunTelemetry>,
-        run: Run,
+        consumer: Consumer,
         describe: impl FnOnce(Timestamp) -> SpanStart + 'static,
     ) -> Option<Rc<TaskSpan>> {
         telemetry.records().then(|| {
             Rc::new(TaskSpan {
                 telemetry: telemetry.clone(),
-                run,
+                consumer,
                 describe: RefCell::new(Some(Box::new(describe))),
                 active: RefCell::default(),
                 tasks: Cell::new(0),
@@ -200,9 +200,9 @@ impl TaskSpan {
     }
 
     /// A task of it runs for the first time: it starts, unless another has.
-    pub fn open(&self, now: Timestamp) {
+    pub fn open(&self, now: Moment) {
         if let Some(describe) = self.describe.borrow_mut().take() {
-            *self.active.borrow_mut() = self.telemetry.start(|| describe(now));
+            *self.active.borrow_mut() = self.telemetry.start(|| describe(now.into()));
         }
     }
 
@@ -212,7 +212,7 @@ impl TaskSpan {
     }
 
     /// A task of it ended: the last one ends the span and records the run.
-    pub fn release(&self, now: Timestamp, ended: Ended) {
+    pub fn release(&self, now: Moment, ended: Ended) {
         {
             let mut worst = self.worst.borrow_mut();
             match (&*worst, &ended) {
@@ -236,8 +236,8 @@ impl TaskSpan {
                 Ended::Interrupted => SpanExit::Interrupted,
                 Ended::Died(defect) => SpanExit::Defect(defect.to_string()),
             });
-        let (kind, consumer, outcome) = match &self.run {
-            Run::Policy { policy, committed } => {
+        let (kind, consumer, outcome) = match &self.consumer {
+            Consumer::Policy { policy, committed } => {
                 self.telemetry
                     .observe(Histogram::Lag, millis_between(*committed, now), || {
                         vec![
@@ -251,7 +251,7 @@ impl TaskSpan {
                 };
                 ("policy", policy, outcome.to_string())
             }
-            Run::Saga { saga } => {
+            Consumer::Saga { saga } => {
                 // Upstream reads a failure's tag only, so its died run would
                 // count `ok`; a defect is counted as one, as a query's is.
                 let outcome = match worst {

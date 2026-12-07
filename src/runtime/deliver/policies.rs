@@ -1,8 +1,10 @@
 //! Delivery to policies: a reaction per key the trigger goes to.
 
 use crate::dynamic::{Name, TriggerVal};
-use crate::model::{ModelDef, Services};
-use crate::runtime::{Effects, Inner, Run, Serial, Shared, TaskKey, TaskSpan, Within};
+use crate::model::Services;
+use crate::runtime::{
+    Consumer, Effects, Inner, RunTelemetry, Serial, Setup, Shared, TaskKey, TaskSpan, Within,
+};
 use crate::telemetry::{DomainAttribute, SpanKind, SpanName, SpanStart};
 use crate::view::To;
 use std::rc::Rc;
@@ -13,8 +15,8 @@ impl Inner {
     /// Queue a policy's reaction to one delivery of one of its sources: a
     /// task per key and route it goes to, none when it does not react. The
     /// routes to one key share one span (upstream's one per delivery and key).
-    pub(super) fn react(&mut self, model: &ModelDef, p: usize, s: usize, delivery: &Delivery) {
-        let policy = &model.policies[p];
+    pub(super) fn react(&mut self, setup: &Setup, p: usize, s: usize, delivery: &Delivery) {
+        let policy = &setup.model.policies[p];
         let source = &policy.sources[s];
         if !source.on.holds(delivery.event.tag()) {
             return;
@@ -36,13 +38,12 @@ impl Inner {
         };
         // The source's id, unless the policy keys its triggers otherwise.
         let source_id = delivery.source.key();
-        // The routes to one key share its span.
         let mut spans: Vec<(String, Option<Rc<TaskSpan>>)> = Vec::new();
         for To { key, route } in targets {
             let span = if let Some((_, span)) = spans.iter().find(|(spanned, _)| *spanned == key) {
                 span.clone()
             } else {
-                let span = self.reaction_span(&policy.name, &key, delivery);
+                let span = reaction_span(&setup.telemetry, &policy.name, &key, delivery);
                 spans.push((key.clone(), span.clone()));
                 span
             };
@@ -54,7 +55,6 @@ impl Inner {
                 delivery.stream,
                 delivery.seq
             );
-            // Triggers for one key run in order, one at a time.
             let serial = Serial {
                 policy: policy.name.clone(),
                 key: key.clone(),
@@ -65,7 +65,7 @@ impl Inner {
                 route: route.clone(),
                 delivery: delivery.id.clone(),
             };
-            let handler = self.handlers.policies[p].clone();
+            let handler = setup.handlers.policies[p].clone();
             let id_base = base.clone();
             let trigger = TriggerVal {
                 key,
@@ -93,34 +93,39 @@ impl Inner {
             );
         }
     }
+}
 
-    /// The span of a policy's reaction to one delivery for one key
-    /// (upstream's `policyKit.run`, Kernel.ts): it continues the commit's trace.
-    fn reaction_span(&self, policy: &Name, key: &str, delivery: &Delivery) -> Option<Rc<TaskSpan>> {
-        if !self.telemetry.records() {
-            return None;
-        }
-        let run = Run::Policy {
-            policy: policy.clone(),
-            committed: delivery.at,
-        };
-        let name = policy.clone();
-        let key = key.to_string();
-        let delivery = delivery.clone();
-        TaskSpan::new(&self.telemetry, run, move |at| {
-            let mut attributes = vec![
-                (DomainAttribute::Policy.into(), name.as_str().into()),
-                (DomainAttribute::Key.into(), key.into()),
-            ];
-            attributes.extend(delivery.attributes());
-            SpanStart {
-                name: SpanName::Policy(name),
-                kind: SpanKind::Consumer,
-                parent: delivery.cause.trace.clone(),
-                links: Vec::new(),
-                attributes,
-                at,
-            }
-        })
+/// The span of a policy's reaction to one delivery for one key (upstream's
+/// `policyKit.run`, Kernel.ts): it continues the commit's trace.
+fn reaction_span(
+    telemetry: &Rc<RunTelemetry>,
+    policy: &Name,
+    key: &str,
+    delivery: &Delivery,
+) -> Option<Rc<TaskSpan>> {
+    if !telemetry.records() {
+        return None;
     }
+    let consumer = Consumer::Policy {
+        policy: policy.clone(),
+        committed: delivery.at,
+    };
+    let name = policy.clone();
+    let key = key.to_string();
+    let delivery = delivery.clone();
+    TaskSpan::new(telemetry, consumer, move |at| {
+        let mut attributes = vec![
+            (DomainAttribute::Policy.into(), name.as_str().into()),
+            (DomainAttribute::Key.into(), key.into()),
+        ];
+        attributes.extend(delivery.attributes());
+        SpanStart {
+            name: SpanName::Policy(name),
+            kind: SpanKind::Consumer,
+            parent: delivery.cause.trace.clone(),
+            links: Vec::new(),
+            attributes,
+            at,
+        }
+    })
 }

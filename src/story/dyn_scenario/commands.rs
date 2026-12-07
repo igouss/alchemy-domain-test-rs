@@ -2,7 +2,7 @@
 //! `rejected` and `replied`.
 
 use crate::dynamic::{StreamRef, Val};
-use crate::runtime::Cause;
+use crate::runtime::{Cause, Run};
 use crate::story::{Expected, ExpectedEvents, Sending, Step, StreamId, summarize_all};
 use std::fmt::Debug;
 use std::rc::Rc;
@@ -25,9 +25,10 @@ impl DynScenario {
                 let events: Vec<&dyn Debug> = shown.iter().map(|e| e as &dyn Debug).collect();
                 summarize_all(dialect, &events, "nothing new")
             }),
-            commit: Rc::new(move |inner, aggregate| {
-                inner
-                    .commit(aggregate, &id, events.clone(), &Cause::untraced("given"))
+            commit: Rc::new(move |run: &Run, aggregate| {
+                let mut inner = run.state_mut();
+                let given = Cause::untraced("given");
+                (inner.commit(&run.setup, aggregate, &id, events.clone(), &given))
                     .map_err(|unstorable| unstorable.to_string())?;
                 Ok(inner
                     .instance(aggregate, &id)

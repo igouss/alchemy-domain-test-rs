@@ -25,7 +25,7 @@ impl DynScenario {
             key: key.to_string(),
             start: Rc::new(move |rt: &Shared, services: &Services| {
                 // Its own flow; it links to the span the story runs in, if any.
-                let parent = rt.borrow().telemetry.story_span().cloned();
+                let parent = rt.setup.telemetry.story_span().cloned();
                 start(
                     rt,
                     Starting {

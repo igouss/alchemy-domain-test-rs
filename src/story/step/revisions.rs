@@ -1,6 +1,6 @@
 //! What the steps that revise recorded events hold.
 
-use crate::runtime::Inner;
+use crate::runtime::Run;
 
 /// A story whose next step, a rewrite or a compaction, is done quietly:
 /// see [`Scenario::quietly`](crate::story::Scenario::quietly).
@@ -18,4 +18,4 @@ pub(in crate::story) enum Revising {
 /// Runs a rewrite or a compaction, given the step's own id (a rewrite runs
 /// under it unless its options name one): why it changed nothing, when it
 /// did not.
-pub(in crate::story) type Revise = dyn Fn(&mut Inner, &str) -> Result<(), String>;
+pub(in crate::story) type Revise = dyn Fn(&Run, &str) -> Result<(), String>;

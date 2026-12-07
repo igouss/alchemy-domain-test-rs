@@ -4,7 +4,7 @@
 use crate::aggregate::{Command, CommandIdReused};
 use crate::dynamic::{Key, Name, StreamRef, Val};
 use crate::model::Services;
-use crate::runtime::{Inner, SendMeta, Shared, Undecided, send};
+use crate::runtime::{Run, SendMeta, Shared, Undecided, send};
 use crate::story::{Dialect, ExpectedEvents};
 
 use super::clip;
@@ -67,7 +67,7 @@ impl Sending {
     ) -> Result<Result<Outcome, CommandIdReused>, Undecided> {
         // A story's command starts a flow, named after it, and a trace
         // (or continues the span the story runs in).
-        let story_span = rt.borrow().telemetry.story_span().cloned();
+        let story_span = rt.setup.telemetry.story_span().cloned();
         let decided = send(
             rt,
             &self.key,
@@ -90,7 +90,7 @@ impl Debug for Sending {
 
 /// Commits a `given` step's events on the instance of the model's aggregate
 /// at the place given: how many events it holds after, or why it committed none.
-pub(in crate::story) type CommitGiven = dyn Fn(&mut Inner, usize) -> Result<usize, String>;
+pub(in crate::story) type CommitGiven = dyn Fn(&Run, usize) -> Result<usize, String>;
 
 /// The events a `then` expects, on one line of a report.
 pub(in crate::story) fn shown_events(dialect: &dyn Dialect, events: &ExpectedEvents) -> String {

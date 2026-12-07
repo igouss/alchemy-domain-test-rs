@@ -81,7 +81,7 @@ impl Host {
     /// The model has no aggregate of the stream's name.
     pub fn state_on(&self, stream: &StreamRef) -> Result<Val, NotInModel> {
         let aggregate = self.aggregate_on(stream)?;
-        Ok(self.rt.borrow().state(aggregate, stream.key()))
+        Ok(self.rt.state().state(self.model(), aggregate, stream.key()))
     }
 
     /// The number of an instance's last event: 0 when it recorded nothing.
@@ -107,8 +107,8 @@ impl Host {
     /// # Errors
     /// The model has no such view.
     pub fn view_on(&self, view: &Name, key: &str) -> Result<Option<Val>, NotInModel> {
-        let inner = self.rt.borrow();
-        inner.model.view_of(&Key::named(view.clone()))?;
+        self.model().view_of(&Key::named(view.clone()))?;
+        let inner = self.rt.state();
         Ok(inner.views.get(&(view.clone(), key.to_string())).cloned())
     }
 
@@ -117,8 +117,8 @@ impl Host {
     /// # Errors
     /// The model has no such stream.
     pub fn entries_on(&self, stream: &Name, key: &str) -> Result<Vec<EntryVal>, NotInModel> {
-        let inner = self.rt.borrow();
-        inner.model.stream_of(&Key::named(stream.clone()))?;
+        self.model().stream_of(&Key::named(stream.clone()))?;
+        let inner = self.rt.state();
         Ok((inner.entries.get(&(stream.clone(), key.to_string())))
             .cloned()
             .unwrap_or_default())
@@ -199,7 +199,7 @@ impl Host {
     /// As [`start_on`](Self::start_on).
     pub fn status_on(&self, saga: &Name, key: &str) -> Result<SagaStatus<Val, Val>, NotInModel> {
         let run = self.run_of(&Key::named(saga.clone()), key)?;
-        Ok(saga_status_val(self.rt.borrow().sagas.get(&run)))
+        Ok(saga_status_val(self.rt.state().sagas.get(&run)))
     }
 
     /// Wait for the run of a saga under a key to end: see [`Host::result`].
@@ -237,8 +237,7 @@ impl Host {
 
     /// The place of the model's aggregate the stream is an instance of.
     fn aggregate_on(&self, stream: &StreamRef) -> Result<usize, NotInModel> {
-        let model = self.rt.borrow().model.clone();
-        model.aggregate_of(&Key::named(stream.origin().name().clone()))
+        (self.model()).aggregate_of(&Key::named(stream.origin().name().clone()))
     }
 }
 

@@ -139,7 +139,7 @@ fn react_on<P: Reacts<S>, S: Source>(policy: &Rc<P>, cx: Effects, trigger: Trigg
     Box::pin(async move {
         match trigger_of::<S>(&trigger) {
             Ok(trigger) => Reacts::<S>::react(&*policy, cx, trigger).await,
-            Err(fault) => die(&cx.runtime(), fault.to_string()).await,
+            Err(fault) => die(cx.runtime(), fault.to_string()).await,
         }
     })
 }

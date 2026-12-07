@@ -1,6 +1,7 @@
 use super::step::clip;
 use crate::definition::DefinitionError;
 use crate::dynamic::{Fault, StreamRef};
+use crate::model::ModelDef;
 use crate::runtime::Inner;
 use std::fmt;
 use std::fmt::Debug;
@@ -249,6 +250,7 @@ pub(crate) fn step_reports(
 pub(super) fn report(
     failure: StepFailed,
     steps: &[Step],
+    model: &ModelDef,
     inner: &Inner,
     touched: &[StreamRef],
     dialect: &dyn Dialect,
@@ -258,7 +260,7 @@ pub(super) fn report(
         .map(|name| {
             (
                 name.to_string(),
-                inner.stream(name).map_or_else(Vec::new, |data| {
+                inner.stream(model, name).map_or_else(Vec::new, |data| {
                     data.events
                         .iter()
                         .map(|recorded| recorded.event.tag().to_string())

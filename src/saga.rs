@@ -253,7 +253,7 @@ impl<S: Saga> Run<S> {
         let ended = self.cx.run_ended(&self.run()).await;
         match saga_ended::<S>(&self.cx.uninterrupted(ended).await) {
             Ok(ended) => ended,
-            Err(fault) => die(&self.cx.runtime(), fault.to_string()).await,
+            Err(fault) => die(self.cx.runtime(), fault.to_string()).await,
         }
     }
 
@@ -316,7 +316,7 @@ pub(crate) fn saga_spec<S: Saga>(make: impl Fn(&mut Resources) -> S + 'static) -
             Box::pin(async move {
                 let Some(input) = input.downcast_ref::<S::Input>().cloned() else {
                     let why = format!("{} was started with another input type", S::NAME);
-                    return die(&cx.runtime(), why).await;
+                    return die(cx.runtime(), why).await;
                 };
                 saga.run(cx, key, input)
                     .await

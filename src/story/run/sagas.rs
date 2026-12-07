@@ -31,7 +31,7 @@ impl StoryRun<'_, '_> {
             run: RunKey::new(saga.name.clone(), key),
             signal: signal.clone(),
         };
-        self.rt.borrow_mut().signal(signal, value.clone());
+        self.rt.state_mut().signal(signal, value.clone());
         self.settle().await
     }
 
@@ -44,7 +44,7 @@ impl StoryRun<'_, '_> {
     ) -> Result<(), StepFailed> {
         self.known(|model| model.saga_of(saga), fail)?;
         let run = RunKey::new(saga.name.clone(), key);
-        let inner = self.rt.borrow();
+        let inner = self.rt.state();
         let actual = inner.sagas.get(&run);
         if let Err((expected, actual)) = check(actual) {
             return Err(fail(format!(

@@ -3,6 +3,7 @@
 
 use crate::dynamic::{Advance, ClockAt, Name, ServiceKey};
 use crate::host::ClockMovedBack;
+use crate::runtime::Moment;
 use crate::story::{Provider, Step, StepFailed};
 use crate::time::Timestamp;
 use std::any::Any;
@@ -22,13 +23,14 @@ impl StoryRun<'_, '_> {
         let started = self.steps[..index]
             .iter()
             .any(|earlier| !matches!(earlier, Step::Provide { .. } | Step::ProvideWith { .. }));
-        let now = Timestamp::from_millis(self.rt.borrow().now);
-        if started && at < now {
+        let moved = Moment::of(at);
+        if started && moved < self.rt.now() {
+            let now: Timestamp = self.rt.now().into();
             let moved_back = ClockMovedBack { now, at };
             return Err(fail(moved_back.to_string())
                 .compared(format!("{} or later", now.to_iso()), at.to_iso()));
         }
-        self.rt.borrow_mut().now = at.millis();
+        self.rt.state_mut().now = moved;
         // Scheduled commands that are now due fire, and their policies run.
         self.settle().await
     }
@@ -39,12 +41,12 @@ impl StoryRun<'_, '_> {
         fail: impl Fail,
     ) -> Result<(), StepFailed> {
         let by = by.forward().map_err(fail)?;
-        self.rt.borrow_mut().advance(by);
+        self.rt.state_mut().advance(by);
         self.settle().await
     }
 
     pub(super) async fn shred(&mut self, subject: &str) -> Result<(), StepFailed> {
-        self.rt.borrow_mut().vault.shred(subject);
+        self.rt.state_mut().vault.shred(subject);
         self.settle().await
     }
 

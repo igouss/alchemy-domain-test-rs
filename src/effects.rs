@@ -45,7 +45,7 @@ impl Effects {
             .await;
         match receipt::<C>(decided) {
             Ok(outcome) => outcome,
-            Err(problem) => die(&self.runtime(), problem).await,
+            Err(problem) => die(self.runtime(), problem).await,
         }
     }
 
@@ -71,7 +71,7 @@ impl Effects {
             .map_err(Refused::CommandIdReused)?;
         match receipt::<C>(decided) {
             Ok(outcome) => outcome.map_err(Refused::Rejected),
-            Err(problem) => die(&self.runtime(), problem).await,
+            Err(problem) => die(self.runtime(), problem).await,
         }
     }
 
@@ -171,14 +171,15 @@ impl Effects {
     /// An aggregate instance's state now.
     #[must_use]
     pub fn state<A: Aggregate>(&self, instance: &Ref<A>) -> A::State {
-        state_of(&self.reading(Resource::Stream(instance.stream())), instance)
+        let inner = self.reading(Resource::Stream(instance.stream()));
+        state_of(self.model(), &inner, instance)
     }
 
     /// One key of a view now, if any event reached it.
     #[must_use]
     pub fn view<V: View>(&self, key: &str) -> Option<V::State> {
         let inner = self.reading(Resource::Stream(StreamRef::view(V::NAME, key)));
-        inner.world().view::<V>(key).cloned()
+        inner.world(self.model()).view::<V>(key).cloned()
     }
 
     /// Every entry appended to a stream key so far, in order: its latest is
@@ -189,7 +190,7 @@ impl Effects {
             stream: Name::of_static(St::NAME),
             key: key.to_string(),
         });
-        inner.world().entries::<St>(key)
+        inner.world(self.model()).entries::<St>(key)
     }
 
     /// Call an external system. A story answers the call when the operation
@@ -208,7 +209,7 @@ impl Effects {
         };
         match ended {
             Ok(ended) => ended,
-            Err(fault) => die(&self.runtime(), fault.to_string()).await,
+            Err(fault) => die(self.runtime(), fault.to_string()).await,
         }
     }
 
@@ -233,9 +234,9 @@ impl Effects {
         Run::new(self.clone(), key.into())
     }
 
-    /// In a saga: wait for a signal, until `deadline` if given.
-    async fn signalled<S: Signal>(&self, deadline: Option<i64>) -> Option<S::Value> {
-        let waited = self.await_signal(&Name::of_static(S::NAME), deadline).await;
+    /// In a saga: wait for a signal, for `timeout` if given.
+    async fn signalled<S: Signal>(&self, timeout: Option<Duration>) -> Option<S::Value> {
+        let waited = self.await_signal(&Name::of_static(S::NAME), timeout).await;
         let value = self.uninterrupted(waited).await?;
         if let Some(value) = value.downcast_ref::<S::Value>() {
             return Some(value.clone());
@@ -244,7 +245,7 @@ impl Effects {
             "the signal {} was given {value:?}, which is not a value of its type",
             S::NAME
         );
-        die(&self.runtime(), why).await
+        die(self.runtime(), why).await
     }
 
     /// In a saga: wait for a signal, however long it takes.
@@ -253,7 +254,7 @@ impl Effects {
             Some(value) => value,
             None => {
                 die(
-                    &self.runtime(),
+                    self.runtime(),
                     "a wait without a deadline ended".to_string(),
                 )
                 .await
@@ -263,8 +264,7 @@ impl Effects {
 
     /// In a saga: wait for a signal, or `None` once `timeout` has passed on the clock.
     pub async fn wait_for<S: Signal>(&self, timeout: Duration) -> Option<S::Value> {
-        let deadline = self.now().saturating_add(timeout).millis();
-        self.signalled::<S>(Some(deadline)).await
+        self.signalled::<S>(Some(timeout)).await
     }
 }
 

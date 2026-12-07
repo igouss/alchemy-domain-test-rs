@@ -1,6 +1,6 @@
 use crate::dynamic::StreamRef;
 use crate::host::BuildError;
-use crate::runtime::{self, Access, Ready, Scheduler, Shared, Unit, new_runtime};
+use crate::runtime::{self, Access, Ready, Runtime, Scheduler, Unit, new_runtime};
 use std::collections::HashMap;
 
 use super::{
@@ -163,7 +163,7 @@ pub(super) async fn explore(config: &Config, steps: &[Step]) -> Result<(), Halt>
 }
 
 pub(super) async fn settle(
-    rt: &Shared,
+    rt: &Runtime,
     scheduler: &mut dyn Scheduler,
     step: usize,
 ) -> Result<(), StepFailed> {
@@ -192,19 +192,19 @@ pub(super) async fn run_once(
     let result = run_steps(&rt, config, steps, scheduler, &mut touched).await;
     // The run has ended: what its handlers hold is released, and a fault
     // doing it halts the run as any host callback's does.
-    let handlers = rt.borrow().handlers.clone();
-    if let Err(fault) = handlers.resources.release() {
-        rt.borrow_mut().fault(fault);
+    if let Err(fault) = rt.setup.handlers.resources.release() {
+        rt.state_mut().fault(fault);
     }
     // A fault halted the run where it stood: it, not the step it stopped, is the outcome.
-    if let Some(fault) = rt.borrow_mut().fault.take() {
+    if let Some(fault) = rt.state_mut().fault.take() {
         return Err(Halt::Faulted(fault));
     }
     result.map_err(|failure| {
         Halt::Failed(report(
             failure,
             steps,
-            &rt.borrow(),
+            &rt.setup.model,
+            &rt.state(),
             &touched,
             &*config.dialect,
         ))

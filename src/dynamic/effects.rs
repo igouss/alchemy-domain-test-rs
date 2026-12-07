@@ -87,21 +87,16 @@ impl Effects {
         operation: &OperationRef,
         args: Val,
     ) -> Result<Result<Val, Val>, Interrupted> {
-        let undeclared = {
-            let inner = self.runtime();
-            let inner = inner.borrow();
-            let declared = matches!(operation.key, OperationKey::Type(_))
-                || inner.model.operations.iter().any(|spec| spec.is(operation));
-            (!declared).then(|| {
-                format!(
-                    "the model {} has no external operation {}",
-                    inner.model.name,
-                    operation.full_name()
-                )
-            })
-        };
-        if let Some(problem) = undeclared {
-            return die(&self.runtime(), problem).await;
+        let model = self.model();
+        let declared = matches!(operation.key, OperationKey::Type(_))
+            || model.operations.iter().any(|spec| spec.is(operation));
+        if !declared {
+            let problem = format!(
+                "the model {} has no external operation {}",
+                model.name,
+                operation.full_name()
+            );
+            return die(self.runtime(), problem).await;
         }
         self.call_ref(operation.clone(), args).await
     }
@@ -112,8 +107,8 @@ impl Effects {
     pub fn state_of(&self, stream: &StreamRef) -> Option<Val> {
         let inner = self.reading(Resource::Stream(stream.clone()));
         let key = Key::named(stream.origin().name().clone());
-        let aggregate = inner.model.aggregate_of(&key).ok()?;
-        Some(inner.state(aggregate, stream.key()))
+        let aggregate = self.model().aggregate_of(&key).ok()?;
+        Some(inner.state(self.model(), aggregate, stream.key()))
     }
 
     /// One key of a view now, if any event reached it.
@@ -219,7 +214,7 @@ impl Effects {
             return Ok(value);
         }
         let defect = "a wait without a deadline ended".to_string();
-        die(&self.runtime(), defect).await
+        die(self.runtime(), defect).await
     }
 
     /// In a saga: wait for a signal, or `None` once `timeout` has passed on the clock.
@@ -231,8 +226,7 @@ impl Effects {
         signal: &Name,
         timeout: Duration,
     ) -> Result<Option<Val>, Interrupted> {
-        let deadline = self.now().saturating_add(timeout).millis();
-        self.await_signal(signal, Some(deadline)).await
+        self.await_signal(signal, Some(timeout)).await
     }
 
     /// Hold the task's turn while its host works: the future is pending
@@ -241,13 +235,13 @@ impl Effects {
     /// A policy or saga whose body runs in another language's event loop
     /// holds its turn while that loop runs.
     pub async fn hold(&self) {
-        hold_turn(&self.runtime()).await;
+        hold_turn(self.runtime()).await;
     }
 
     /// End the task with a defect, as a call that dies does: the future
     /// never completes, so it answers any type.
     pub async fn defect<T>(&self, defect: impl Into<Defect>) -> T {
-        die(&self.runtime(), defect).await
+        die(self.runtime(), defect).await
     }
 
     /// End the task interrupted (upstream's `Effect.interrupt`): a saga run
@@ -255,6 +249,6 @@ impl Effects {
     /// one waiting for a run that was interrupted does. The future never
     /// completes, so it answers any type.
     pub async fn interrupted<T>(&self) -> T {
-        interrupt(&self.runtime()).await
+        interrupt(self.runtime()).await
     }
 }

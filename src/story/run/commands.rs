@@ -1,7 +1,7 @@
 //! The steps about commands: `given` history, `when`, `then`, `rejected` and `replied`.
 
 use crate::dynamic::{StreamRef, Val};
-use crate::runtime::{Inner, targets};
+use crate::runtime::{Inner, Run, targets};
 use crate::story::{
     ExpectedEvents, Outcome, Sending, Sent, StepFailed, StreamId, Term, shown_events, summarize_all,
 };
@@ -14,12 +14,12 @@ impl StoryRun<'_, '_> {
     pub(super) async fn given(
         &mut self,
         stream: &StreamId,
-        commit: &dyn Fn(&mut Inner, usize) -> Result<usize, String>,
+        commit: &dyn Fn(&Run, usize) -> Result<usize, String>,
         fail: impl Fail,
     ) -> Result<(), StepFailed> {
         self.touch(stream.stream.clone());
         let aggregate = self.known(|model| model.aggregate_of(&stream.key), fail)?;
-        let length = commit(&mut self.rt.borrow_mut(), aggregate).map_err(fail)?;
+        let length = commit(self.rt, aggregate).map_err(fail)?;
         self.cursors.insert(stream.stream.clone(), length);
         self.settle().await
     }
@@ -75,8 +75,8 @@ impl StoryRun<'_, '_> {
         self.touch(name.clone());
         self.known(|model| model.aggregate_of(&stream.key), fail)?;
         let rt = self.rt;
-        let inner = rt.borrow();
-        let data = inner.stream(&name);
+        let inner = rt.state();
+        let data = inner.stream(self.model(), &name);
         let length = data.map_or(0, |data| data.events.len());
         let from = self.cursors.get(&name).copied().unwrap_or(0).min(length);
         let count = expected.count();
@@ -131,11 +131,11 @@ impl StoryRun<'_, '_> {
         from: usize,
         to: usize,
     ) -> String {
-        let data = inner.stream(name);
+        let data = inner.stream(self.model(), name);
         let writers: HashSet<&str> = (from..to)
             .filter_map(|at| Some(data?.events[at].cause.command_id.as_str()))
             .collect();
-        let at = inner.stream_at(name);
+        let at = inner.stream_at(self.model(), name);
         let written_in: HashSet<usize> = (from..to)
             .map(|event| {
                 let seq = data.map(|data| data.events[event].seq);

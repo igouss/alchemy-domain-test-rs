@@ -2,9 +2,9 @@
 //! story that do it again.
 
 use crate::dynamic::{Name, Val};
+use crate::runtime::Moment;
 use crate::spec::render;
 use crate::story::Sending;
-use crate::time::Timestamp;
 use std::rc::Rc;
 
 use super::Stopped;
@@ -32,7 +32,7 @@ pub(super) enum Did {
     Sent(Sending, Option<Val>),
     /// A call's operation and arguments, and the answer it was given, as a step.
     Answered(Name, Val, Rc<str>),
-    Clock(i64),
+    Clock(Moment),
     /// The model's code panicked: while the command was being sent, if one was.
     Died {
         sending: Option<Sending>,
@@ -52,7 +52,7 @@ impl Did {
                 format!(".call::<{operation}>(|op| *op == {args:?})"),
                 answer.to_string(),
             ],
-            Did::Clock(at) => vec![render::clock_step(Timestamp::from_millis(*at))],
+            Did::Clock(at) => vec![render::clock_step((*at).into())],
             Did::Died { sending, defect } => {
                 let mut lines = defect.lines();
                 let first = lines.next().unwrap_or_default();

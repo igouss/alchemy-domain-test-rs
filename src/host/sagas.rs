@@ -53,7 +53,7 @@ impl Host {
         key: &str,
     ) -> Result<SagaStatus<S::Output, S::Rejection>, NotInModel> {
         let run = self.run_of(&Key::of::<S>(S::NAME), key)?;
-        Ok(saga_status::<S>(self.rt.borrow().sagas.get(&run)))
+        Ok(saga_status::<S>(self.rt.state().sagas.get(&run)))
     }
 
     /// Wait for the run of `S` under a key to end, started or not yet: its
@@ -99,12 +99,12 @@ impl Host {
 
     pub(super) fn interrupt_keyed(&self, saga: &Key, key: &str) -> Result<(), NotInModel> {
         let run = self.run_of(saga, key)?;
-        self.rt.borrow_mut().interrupt(&run);
+        self.rt.state_mut().interrupt(&run);
         Ok(())
     }
 
     pub(super) fn run_of(&self, saga: &Key, key: &str) -> Result<RunKey, NotInModel> {
-        let model = self.rt.borrow().model.clone();
+        let model = self.model();
         let at = model.saga_of(saga)?;
         Ok(RunKey::new(model.sagas[at].name.clone(), key))
     }
@@ -146,7 +146,7 @@ impl Host {
             run,
             signal: signal.clone(),
         };
-        self.rt.borrow_mut().signal(signal, value);
+        self.rt.state_mut().signal(signal, value);
         Ok(())
     }
 
@@ -157,7 +157,7 @@ impl Host {
         key: &str,
     ) -> Result<Result<Val, Val>, SagaError<R>> {
         let run = self.run_of(saga, key).map_err(SagaError::NotInModel)?;
-        poll_fn(|cx| match self.rt.borrow().sagas.get(&run) {
+        poll_fn(|cx| match self.rt.state().sagas.get(&run) {
             Some(RunStatus::Ended(ended)) => Poll::Ready(Ok(ended.clone())),
             Some(RunStatus::Died(defect)) => Poll::Ready(Err(SagaError::Died(defect.clone()))),
             Some(RunStatus::Interrupted) => Poll::Ready(Err(SagaError::Interrupted)),

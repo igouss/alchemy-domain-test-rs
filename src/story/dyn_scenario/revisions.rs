@@ -3,7 +3,7 @@
 
 use crate::dynamic::{Key, Name, StreamRef, Val};
 use crate::rewrite::RewriteOptions;
-use crate::runtime::RewriteRun;
+use crate::runtime::{RewriteRun, Run};
 use crate::story::{Quietly, Revising, Step, StreamId, summarize};
 use std::rc::Rc;
 
@@ -62,17 +62,17 @@ impl DynScenario {
             kind: Revising::Rewrite,
             stream,
             shown: Rc::new(move |dialect| summarize(dialect, &shown)),
-            run: Rc::new(move |inner, step_id| {
-                let run = RewriteRun {
+            run: Rc::new(move |run: &Run, step_id| {
+                let rewriting = RewriteRun {
                     aggregate: &aggregate,
                     key: &key,
                     id: &id,
                     input: &input,
                     rewrite_id: options.rewrite_id.as_deref().unwrap_or(step_id),
                 };
-                let story_span = inner.telemetry.story_span().cloned();
-                inner
-                    .rewrite(&run, story_span.as_ref())
+                let story_span = run.setup.telemetry.story_span();
+                (run.state_mut())
+                    .rewrite(&run.setup, &rewriting, story_span)
                     .map(drop)
                     .map_err(|failure| failure.to_string())
             }),
@@ -95,10 +95,10 @@ impl DynScenario {
             kind: Revising::Compact,
             stream,
             shown: Rc::new(move |_| shown.clone()),
-            run: Rc::new(move |inner, _| {
-                let story_span = inner.telemetry.story_span().cloned();
-                inner
-                    .compact(&aggregate, &key, &id, story_span.as_ref())
+            run: Rc::new(move |run: &Run, _| {
+                let story_span = run.setup.telemetry.story_span();
+                (run.state_mut())
+                    .compact(&run.setup, &aggregate, &key, &id, story_span)
                     .map(drop)
                     .map_err(|failure| failure.to_string())
             }),

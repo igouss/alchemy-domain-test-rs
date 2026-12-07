@@ -7,7 +7,7 @@ mod sagas;
 
 use crate::dynamic::{Key, RunCause, Val};
 use crate::message::{Defect, Message};
-use crate::model::Services;
+use crate::model::{ModelDef, Services};
 use crate::rewrite::{
     CompactReceipt, CompactionLossy, InvariantBroken, RewriteOptions, RewriteReceipt,
 };
@@ -27,7 +27,7 @@ pub(super) async fn pause(rt: &Shared, note: Note) {
     let mut note = Some(note);
     poll_fn(|_| match note.take() {
         Some(note) => {
-            let mut inner = rt.borrow_mut();
+            let mut inner = rt.state_mut();
             // Only the task being polled waits.
             inner.running();
             let said = &mut inner.polling.note;
@@ -189,14 +189,19 @@ impl Effects {
         )
     }
 
-    pub(crate) fn runtime(&self) -> Shared {
-        self.rt.clone()
+    pub(crate) fn runtime(&self) -> &Shared {
+        &self.rt
+    }
+
+    /// The model the run runs.
+    pub(crate) fn model(&self) -> &ModelDef {
+        &self.rt.setup.model
     }
 
     /// The time on the model's clock.
     #[must_use]
     pub fn now(&self) -> Timestamp {
-        Timestamp::from_millis(self.rt.borrow().now)
+        self.rt.now().into()
     }
 
     /// The services the commands sent through these effects are given.
@@ -229,11 +234,8 @@ impl Effects {
     /// Shred a subject's key in the story's vault (upstream's `vault.shred`):
     /// nothing sealed for them opens afterwards, and no stored event changes.
     pub async fn shred(&self, subject: &str) {
-        // In a saga, a step of its own that a story can order among the others.
-        if self.run.is_some() {
-            pause(&self.rt, Note::Yielded(format!("shred {subject}"))).await;
-        }
-        let mut inner = self.rt.borrow_mut();
+        self.step(|| format!("shred {subject}")).await;
+        let mut inner = self.rt.state_mut();
         inner
             .polling
             .access
@@ -245,7 +247,7 @@ impl Effects {
     /// its subject's key is shredded.
     #[must_use]
     pub fn open<T: Clone>(&self, sealed: &Sealed<T>) -> Option<T> {
-        let mut inner = self.rt.borrow_mut();
+        let mut inner = self.rt.state_mut();
         inner
             .polling
             .access
@@ -291,7 +293,7 @@ impl Effects {
             input,
             rewrite_id: &rewrite_id,
         };
-        let outcome = self.rt.borrow_mut().rewrite(&run, self.parent());
+        let outcome = (self.rt.state_mut()).rewrite(&self.rt.setup, &run, self.parent());
         match outcome {
             Ok(receipt) => Ok(receipt),
             Err(RewriteFailure::Refused(broken)) => Err(broken),
@@ -308,10 +310,8 @@ impl Effects {
         id: &str,
     ) -> Result<CompactReceipt, CompactionLossy> {
         self.step(|| format!("compact {key}")).await;
-        let outcome = self
-            .rt
-            .borrow_mut()
-            .compact(aggregate, key, id, self.parent());
+        let outcome =
+            (self.rt.state_mut()).compact(&self.rt.setup, aggregate, key, id, self.parent());
         match outcome {
             Ok(receipt) => Ok(receipt),
             Err(RewriteFailure::Refused(lossy)) => Err(lossy),
@@ -323,7 +323,7 @@ impl Effects {
     /// stream, a view key, a stream key): what a read of a state, a view or a
     /// stream key goes through.
     pub(crate) fn reading(&self, resource: Resource) -> std::cell::Ref<'_, Inner> {
-        self.rt.borrow_mut().polling.access.read(resource);
-        self.rt.borrow()
+        self.rt.state_mut().polling.access.read(resource);
+        self.rt.state()
     }
 }

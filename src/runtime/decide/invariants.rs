@@ -57,7 +57,7 @@ impl Deciding<'_> {
     /// The first invariant broken, in the order of `changes`, or a host
     /// callback's fault (of an `evolve` or an invariant), which halts the run.
     pub(super) fn enforce(&self, command: &Name, changes: &[Change<'_>]) -> Result<(), Undecided> {
-        if self.rt.borrow().wiring.rules != Rules::Enforced {
+        if self.rt.setup.wiring.rules != Rules::Enforced {
             return Ok(());
         }
         for change in changes {
@@ -66,10 +66,10 @@ impl Deciding<'_> {
                 continue;
             }
             let folded = self.would_leave(change);
-            let state = self.rt.borrow_mut().host(folded)?;
+            let state = self.rt.state_mut().host(folded)?;
             for invariant in &spec.invariants {
                 let holds = (invariant.holds)(&state);
-                if !self.rt.borrow_mut().host(holds)? {
+                if !self.rt.state_mut().host(holds)? {
                     return Err(BreaksInvariant {
                         command: command.clone(),
                         stream: StreamRef::aggregate(spec.name.clone(), change.id),
@@ -87,7 +87,7 @@ impl Deciding<'_> {
     fn would_leave(&self, change: &Change<'_>) -> Result<Val, Fault> {
         let spec = &self.model.aggregates[change.aggregate];
         let (mut state, version, stream): (Val, u64, Rc<str>) = {
-            let inner = self.rt.borrow();
+            let inner = self.rt.state();
             let stream = inner.instance(change.aggregate, change.id).map_or_else(
                 || {
                     StreamRef::aggregate(spec.name.clone(), change.id)
@@ -97,7 +97,7 @@ impl Deciding<'_> {
                 |instance| instance.stream.clone(),
             );
             (
-                inner.state(change.aggregate, change.id),
+                inner.state(self.model, change.aggregate, change.id),
                 inner.version(change.aggregate, change.id),
                 stream,
             )

@@ -13,6 +13,7 @@ use std::task::{Context, Poll};
 
 mod access;
 mod client;
+mod clock;
 mod decide;
 mod deliver;
 mod drive;
@@ -23,6 +24,7 @@ mod host;
 mod inner;
 mod keys;
 mod rewrite;
+mod run;
 mod telemetry;
 mod wiring;
 
@@ -30,6 +32,7 @@ pub(crate) use access::{Access, Resource};
 pub(crate) use client::{
     Asking, Scheduling, Starting, Unschedulable, ask, schedule, start, unschedule,
 };
+pub(crate) use clock::Moment;
 pub(crate) use decide::{Decided, Parent, SendMeta, Undecided, decide, send, targets};
 pub use deliver::EmissionVal;
 pub(crate) use deliver::{
@@ -40,15 +43,15 @@ pub use effects::*;
 pub(crate) use failure::{Failure, RuntimeFailure};
 pub(crate) use handlers::{Handlers, refusal};
 pub(crate) use host::{
-    Cause, Inner, Instance, Polling, Recorded, Rules, Runtime, StoredDecision, StoredReceipt,
-    Violation, new_runtime,
+    Cause, Inner, Instance, Polling, Recorded, Rules, StoredDecision, StoredReceipt, Violation,
 };
 pub(crate) use keys::{RunKey, ScheduleKey, SignalKey};
 pub(crate) use rewrite::{RanRewrite, RewriteFailure, RewriteRecord, RewriteRun, Untaken};
-pub(crate) use telemetry::{Ended, Run, RunTelemetry, TaskSpan, millis_between};
+pub(crate) use run::{Run, Runtime, Setup, new_runtime};
+pub(crate) use telemetry::{Consumer, Ended, RunTelemetry, TaskSpan, millis_between};
 pub(crate) use wiring::{Wired, Wiring};
 
-pub(crate) type Shared = Rc<RefCell<Inner>>;
+pub(crate) type Shared = Rc<Run>;
 pub(crate) type LocalFut = Pin<Box<dyn Future<Output = ()>>>;
 /// What a task said as its poll returned `Pending`. Nothing said: it waits on the outside world.
 /// When several branches of one task (see [`crate::all`](crate::effects::all)) pause in one poll, their notes merge:
@@ -62,7 +65,7 @@ pub(crate) enum Note {
     Busy,
     /// It waits for the story: an answer, a signal, or the clock.
     Parked {
-        wake_at: Option<i64>,
+        wake_at: Option<Moment>,
         signal: Option<Name>,
     },
     /// It ends interrupted: a saga run interrupted where it waits, or a task
@@ -108,7 +111,7 @@ pub(crate) enum TaskState {
     Ready,
     /// It waits for the story: an answer, a signal, or the clock.
     Parked {
-        wake_at: Option<i64>,
+        wake_at: Option<Moment>,
         signal: Option<Name>,
     },
     External,
@@ -171,7 +174,8 @@ pub(crate) struct Task {
     /// records telemetry: it starts as the task first runs, and the task
     /// lets go of it as it ends.
     pub span: Option<Rc<TaskSpan>>,
-    body: Body,
+    /// What makes its future, until it first runs: then the runtime holds that.
+    start: Option<Start>,
 }
 
 impl Task {
@@ -194,14 +198,6 @@ impl Task {
 
 /// The future a task makes at its first poll, on the runtime that polls it.
 pub(crate) type Start = Box<dyn FnOnce(&Shared) -> LocalFut>;
-
-/// What a task runs.
-enum Body {
-    /// Never polled: its future is made when it first is.
-    Start(Start),
-    /// Polled, and not done.
-    Started(LocalFut),
-}
 
 /// A call to an external operation, and how far a story got with it.
 pub(crate) struct Call<T> {
@@ -246,7 +242,7 @@ pub(crate) struct Ran {
 }
 
 pub(crate) struct Scheduled {
-    pub at: i64,
+    pub at: Moment,
     pub name: String,
     /// The instance's stream and the id the command is scheduled under.
     pub armed: ScheduleKey,
@@ -263,7 +259,7 @@ pub(crate) struct Armed {
     /// The id the command is sent with when it fires: derived, as a send's is.
     pub command_id: String,
     /// When it is due.
-    pub at: crate::time::Timestamp,
+    pub at: Moment,
     pub cancelled: bool,
 }
 

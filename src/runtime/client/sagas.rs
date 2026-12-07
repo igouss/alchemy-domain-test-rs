@@ -4,7 +4,8 @@
 use crate::dynamic::Val;
 use crate::model::Services;
 use crate::runtime::{
-    Effects, Resource, Run, RunKey, RunStatus, RunTelemetry, Shared, TaskKey, TaskSpan, Within,
+    Consumer, Effects, Resource, RunKey, RunStatus, RunTelemetry, Setup, Shared, TaskKey, TaskSpan,
+    Within,
 };
 use crate::telemetry::{DomainAttribute, Link, SpanContext, SpanKind, SpanName, SpanStart};
 use std::rc::Rc;
@@ -35,11 +36,17 @@ pub(crate) fn start(rt: &Shared, starting: Starting<'_>) {
         correlation,
         parent,
     } = starting;
-    let mut inner = rt.borrow_mut();
-    let Some(at) = inner.model.sagas.iter().position(|def| def.name == saga) else {
+    let Setup {
+        model,
+        handlers,
+        telemetry,
+        ..
+    } = &rt.setup;
+    let mut inner = rt.state_mut();
+    let Some(at) = model.sagas.iter().position(|def| def.name == saga) else {
         return;
     };
-    let run = RunKey::new(inner.model.sagas[at].name.clone(), key);
+    let run = RunKey::new(model.sagas[at].name.clone(), key);
     inner.polling.access.write(Resource::Run(run.clone()));
     if inner.sagas.contains_key(&run) {
         return;
@@ -50,14 +57,14 @@ pub(crate) fn start(rt: &Shared, starting: Starting<'_>) {
     // (upstream's `cause?.correlationId ?? executionId`).
     let correlation = correlation.unwrap_or_else(|| run.key.as_str().into());
     // A handler that observes its runs records their spans itself.
-    let span = if inner.model.sagas[at].observes_runs {
+    let span = if model.sagas[at].observes_runs {
         None
     } else {
-        run_span(&inner.telemetry, &run, &correlation, parent.clone())
+        run_span(telemetry, &run, &correlation, parent.clone())
     };
     let services = services.clone();
     let id_base = base.clone();
-    let handler = inner.handlers.sagas[at].clone();
+    let handler = handlers.sagas[at].clone();
     inner.spawn(
         base,
         None,
@@ -75,7 +82,7 @@ pub(crate) fn start(rt: &Shared, starting: Starting<'_>) {
             let running = handler(cx, run.key.clone(), input);
             Box::pin(async move {
                 let ended = running.await;
-                rt.borrow_mut().end_run(&run, RunStatus::Ended(ended));
+                rt.state_mut().end_run(&run, RunStatus::Ended(ended));
             })
         }),
     );
@@ -95,8 +102,10 @@ fn run_span(
     let saga = run.saga.clone();
     let key = run.key.clone();
     let correlation = correlation.clone();
-    TaskSpan::new(telemetry, Run::Saga { saga: saga.clone() }, move |at| {
-        SpanStart {
+    TaskSpan::new(
+        telemetry,
+        Consumer::Saga { saga: saga.clone() },
+        move |at| SpanStart {
             name: SpanName::Saga(saga.clone()),
             kind: SpanKind::Consumer,
             parent: None,
@@ -113,6 +122,6 @@ fn run_span(
                 (DomainAttribute::CorrelationId.into(), (*correlation).into()),
             ],
             at,
-        }
-    })
+        },
+    )
 }

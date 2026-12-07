@@ -17,16 +17,20 @@ impl Deciding<'_> {
         id: &str,
     ) -> Result<Decided, Undecided> {
         let rt = self.rt;
+        let setup = &rt.setup;
         let spec = &self.model.aggregates[aggregate];
         let decider = &spec.commands[at];
         let stream = StreamRef::aggregate(spec.name.clone(), id);
         let (state, before) = {
-            let mut inner = rt.borrow_mut();
+            let mut inner = rt.state_mut();
             // Decided on, accepted or not: a read. What it commits is a write.
             inner.polling.access.read(Resource::Stream(stream.clone()));
-            (inner.state(aggregate, id), inner.version(aggregate, id))
+            (
+                inner.state(self.model, aggregate, id),
+                inner.version(aggregate, id),
+            )
         };
-        let before = rt.borrow_mut().host(i64::try_from(before).map_err(|_| {
+        let before = rt.state_mut().host(i64::try_from(before).map_err(|_| {
             Fault::new(format!("{stream} holds more events than a version counts"))
         }))?;
         let cx = Cx::traced(self.now(), &self.cause.command_id, self.services, self.span)
@@ -37,7 +41,7 @@ impl Deciding<'_> {
         // Judged against what the command declares, before anything commits
         // (upstream's `judge`): the command dies with the first it does not.
         let declares = &decider.declares;
-        let events = match rt.borrow_mut().host(answer)? {
+        let events = match rt.state_mut().host(answer)? {
             Ok(events) => events,
             Err(rejection) => {
                 declares.rejection(&spec.name, &decider.name, &rejection)?;
@@ -58,33 +62,37 @@ impl Deciding<'_> {
                 events: &events,
             }],
         )?;
-        let tags = traced::tags(self.span, &rt.borrow().telemetry, &events);
+        let tags = traced::tags(self.span, &setup.telemetry, &events);
         let count = events.len() as u64;
         let (after, version) = {
-            let mut inner = rt.borrow_mut();
+            let mut inner = rt.state_mut();
             inner.record(
+                setup,
                 aggregate,
                 id,
                 events.clone(),
                 self.cause,
                 Provenance::Decided,
             );
-            (inner.state(aggregate, id), inner.version(aggregate, id))
+            (
+                inner.state(self.model, aggregate, id),
+                inner.version(aggregate, id),
+            )
         };
         traced::committed(
             self.span,
-            &rt.borrow().telemetry,
+            &setup.telemetry,
             &spec.name,
             &tags,
             Some(version),
             self.now(),
         );
         let reply = rt
-            .borrow_mut()
+            .state_mut()
             .host((decider.reply)(&after, &events, self.command))?;
         // Kept by the id it was sent under: sent again, it answers this.
-        let mut inner = rt.borrow_mut();
-        if let Some(place) = inner.stream_at(&stream) {
+        let mut inner = rt.state_mut();
+        if let Some(place) = inner.stream_at(self.model, &stream) {
             inner.streams[place].receipts.insert(
                 self.cause.command_id.clone(),
                 StoredReceipt {
@@ -95,7 +103,7 @@ impl Deciding<'_> {
                 },
             );
         }
-        inner.compact_when_due(aggregate, id, self.span);
+        inner.compact_when_due(setup, aggregate, id, self.span);
         Ok(Ok(Receipt {
             reply,
             commits: vec![Commit { stream, version }],

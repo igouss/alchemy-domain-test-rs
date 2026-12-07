@@ -3,12 +3,11 @@
 
 use crate::dynamic::{Name, OperationRef, Val};
 use crate::message::{Defect, Exit};
-use crate::runtime::{Call, Note, Ran, RunTelemetry, Shared, Waiting, Wired};
+use crate::runtime::{Call, Note, Ran, Shared, Waiting, Wired};
 use crate::saga::Interrupted;
 use crate::telemetry::{
     ActiveSpan, Counter, DomainAttribute, SpanContext, SpanExit, SpanKind, SpanName, SpanStart,
 };
-use crate::time::Timestamp;
 use std::cell::RefCell;
 use std::future::poll_fn;
 use std::rc::Rc;
@@ -28,11 +27,7 @@ impl Drop for Withdraw<'_> {
         if self.slot.borrow().is_some() {
             return;
         }
-        if let Ok(mut inner) = self.rt.try_borrow_mut() {
-            inner
-                .calls
-                .retain(|call| !Rc::ptr_eq(&call.how.slot, &self.slot));
-        }
+        (self.rt.state_mut().calls).retain(|call| !Rc::ptr_eq(&call.how.slot, &self.slot));
     }
 }
 
@@ -41,7 +36,6 @@ impl Drop for Withdraw<'_> {
 /// when its caller stops waiting for it.
 struct CallSpan<'a> {
     rt: &'a Shared,
-    telemetry: Rc<RunTelemetry>,
     system: Name,
     operation: Name,
     span: Option<ActiveSpan>,
@@ -50,8 +44,7 @@ struct CallSpan<'a> {
 
 impl<'a> CallSpan<'a> {
     fn start(effects: &'a Effects, operation: &OperationRef) -> CallSpan<'a> {
-        let telemetry = effects.rt.borrow().telemetry.clone();
-        let span = telemetry.start(|| SpanStart {
+        let span = effects.rt.setup.telemetry.start(|| SpanStart {
             name: SpanName::External {
                 system: operation.system.clone(),
                 operation: operation.name.clone(),
@@ -73,7 +66,6 @@ impl<'a> CallSpan<'a> {
         });
         CallSpan {
             rt: &effects.rt,
-            telemetry,
             system: operation.system.clone(),
             operation: operation.name.clone(),
             span,
@@ -98,13 +90,13 @@ impl<'a> CallSpan<'a> {
     }
 
     fn finish(&self, ok: bool, exit: impl FnOnce() -> SpanExit) {
+        let telemetry = &self.rt.setup.telemetry;
         // A run being dropped ended the span already; its calls still count.
-        if !self.telemetry.closed() {
-            let now = Timestamp::from_millis(self.rt.borrow().now);
-            self.telemetry.end(self.span.as_ref(), now, exit);
+        if !telemetry.closed() {
+            telemetry.end(self.span.as_ref(), self.rt.now(), exit);
         }
         let outcome = if ok { "ok" } else { "failed" };
-        self.telemetry.count(Counter::ExternalCalls, || {
+        telemetry.count(Counter::ExternalCalls, || {
             vec![
                 (DomainAttribute::System, self.system.to_string()),
                 (DomainAttribute::Operation, self.operation.to_string()),
@@ -115,8 +107,7 @@ impl<'a> CallSpan<'a> {
 }
 
 /// A call its caller stopped waiting for: dropped with its task, or with a
-/// branch that lost a race. The runtime is never borrowed while a task's
-/// future is dropped (`run_unit` and the runtime's drop see to it).
+/// branch that lost a race.
 impl Drop for CallSpan<'_> {
     fn drop(&mut self) {
         if !self.ended {
@@ -138,10 +129,10 @@ impl Effects {
         operation: OperationRef,
         args: Val,
     ) -> Result<Result<Val, Val>, Interrupted> {
-        let wired = self.rt.borrow().wiring.wired(&operation.key).cloned();
+        let wired = self.rt.setup.wiring.wired(&operation.key);
         // An adapter that observes its calls records their spans itself, in
         // the caller's span; every other call has a span of its own.
-        let observed = matches!(&wired, Some(Wired::Adapted(adapter)) if adapter.observes_calls);
+        let observed = matches!(wired, Some(Wired::Adapted(adapter)) if adapter.observes_calls);
         let span = (!observed).then(|| CallSpan::start(self, &operation));
         let within = match &span {
             Some(span) => span.context(),
@@ -165,14 +156,14 @@ impl Effects {
         &self,
         operation: OperationRef,
         args: Val,
-        wired: Option<Wired>,
+        wired: Option<&Wired>,
         within: Option<SpanContext>,
     ) -> Result<Exit<Val, Val>, Interrupted> {
         let adapter = match wired {
             Some(Wired::Stubbed) => return self.answered(operation, args).await,
             Some(Wired::Adapted(adapter)) => adapter,
             None => {
-                let missing = self.rt.borrow().wiring.runner.unanswered();
+                let missing = self.rt.setup.wiring.runner.unanswered();
                 return Ok(Exit::Die(Defect::new(format!(
                     "{} is called, and {missing}",
                     operation.full_name()
@@ -180,7 +171,7 @@ impl Effects {
             }
         };
         let id = {
-            let mut inner = self.rt.borrow_mut();
+            let mut inner = self.rt.state_mut();
             let id = inner.next();
             inner
                 .observed
@@ -194,7 +185,7 @@ impl Effects {
                 if let Err(interrupted) = self.interruption() {
                     return Poll::Ready(Err(interrupted));
                 }
-                self.rt.borrow_mut().polling.external = true;
+                self.rt.state_mut().polling.external = true;
             }
             polled.map(Ok)
         })
@@ -204,13 +195,13 @@ impl Effects {
             Err(fault) => {
                 // The host's adapter failed: the run halts with its fault.
                 let defect = fault.defect();
-                self.rt.borrow_mut().fault(fault);
+                self.rt.state_mut().fault(fault);
                 return Ok(Exit::Die(defect));
             }
         };
         if let Some(call) = self
             .rt
-            .borrow_mut()
+            .state_mut()
             .observed
             .iter_mut()
             .find(|call| call.how.id == id)
@@ -229,7 +220,7 @@ impl Effects {
     ) -> Result<Exit<Val, Val>, Interrupted> {
         let slot = Rc::new(RefCell::new(None));
         {
-            let mut inner = self.rt.borrow_mut();
+            let mut inner = self.rt.state_mut();
             let task = inner.running();
             let waiting = Waiting {
                 slot: slot.clone(),

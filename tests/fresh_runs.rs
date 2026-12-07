@@ -2,6 +2,7 @@
 //! runs) gets its own handlers and stores, as upstream builds its Layer per
 //! order (Story.ts): nothing one run writes is seen by another.
 
+use alchemy_domain_test::host::{Host, block_on};
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::projection::{Input, StreamWrites};
 use std::cell::{Cell, RefCell};
@@ -386,5 +387,68 @@ fn a_run_that_ends_with_a_saga_still_waiting_lets_go_of_what_it_built() {
         live.get(),
         0,
         "each sequence's resources are dropped with it"
+    );
+}
+
+/// Holds a lease of its own while it waits for a signal no one sends: only
+/// its run's future holds that one.
+#[derive(Debug)]
+pub struct HoldsWhileWaiting {
+    waiting: Rc<Cell<i64>>,
+    _lease: Rc<Lease>,
+}
+impl Saga for HoldsWhileWaiting {
+    const NAME: &'static str = "HoldsWhileWaiting";
+    type Input = ();
+    type Output = ();
+    type Rejection = Never;
+    async fn run(&self, cx: Effects, _: String, (): ()) -> Result<(), Never> {
+        self.waiting.set(self.waiting.get() + 1);
+        let _held = Lease(self.waiting.clone());
+        cx.wait::<Unsent>().await;
+        Ok(())
+    }
+}
+
+/// A model whose run holds a lease counted in `built`, and whose saga runs
+/// each hold one counted in `waiting`.
+fn holding(waiting: &Rc<Cell<i64>>, built: &Rc<Cell<i64>>) -> Model {
+    let (waiting, built) = (waiting.clone(), built.clone());
+    Model::builder("Holding")
+        .aggregate::<Desk>()
+        .saga_with(move |resources| {
+            let built = built.clone();
+            HoldsWhileWaiting {
+                waiting: waiting.clone(),
+                _lease: resources.shared_with(|| {
+                    built.set(built.get() + 1);
+                    Lease(built)
+                }),
+            }
+        })
+        .build()
+        .unwrap()
+}
+
+#[test]
+fn a_host_dropped_with_a_saga_still_waiting_lets_go_of_what_its_run_held() {
+    let (waiting, built) = (Rc::new(Cell::new(0)), Rc::new(Cell::new(0)));
+    let host = Host::builder(holding(&waiting, &built)).build().unwrap();
+    host.start::<HoldsWhileWaiting>("h-1", ()).unwrap();
+    block_on(host.settle()).unwrap();
+    assert_eq!(
+        host.status::<HoldsWhileWaiting>("h-1").unwrap(),
+        SagaStatus::Running
+    );
+    assert_eq!(
+        (waiting.get(), built.get()),
+        (1, 1),
+        "the run waits, holding both"
+    );
+    drop(host);
+    assert_eq!(
+        (waiting.get(), built.get()),
+        (0, 0),
+        "the waiting run's future and the run's resources are dropped with the host"
     );
 }

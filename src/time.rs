@@ -93,21 +93,6 @@ impl Timestamp {
         }
     }
 
-    /// The time from `earlier` to this one on the runtime's clock, which is
-    /// always known: none when `earlier` is the later, as with std's
-    /// `Instant::duration_since`.
-    pub(crate) fn duration_since(self, earlier: Timestamp) -> Duration {
-        Duration::from_millis(
-            u64::try_from(self.millis().saturating_sub(earlier.millis())).unwrap_or(0),
-        )
-    }
-
-    /// The time `by` later on the runtime's clock, which is always known:
-    /// held at the last millisecond rather than past it.
-    pub(crate) fn saturating_add(self, by: Duration) -> Timestamp {
-        Timestamp::from_millis(self.millis().saturating_add(millis(by)))
-    }
-
     /// Parse an RFC 3339 time (`2026-01-02T09:00:00Z`, with optional seconds,
     /// fraction and offset) or a date (`2026-01-02`, midnight UTC).
     pub fn parse(text: &str) -> Option<Timestamp> {

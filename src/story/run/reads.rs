@@ -22,9 +22,9 @@ impl StoryRun<'_, '_> {
         let name = stream.stream.clone();
         self.touch(name.clone());
         let aggregate = self.known(|model| model.aggregate_of(&stream.key), fail)?;
-        let inner = self.rt.borrow();
+        let inner = self.rt.state();
         let state = inner
-            .stream(&name)
+            .stream(self.model(), &name)
             .map_or(&self.model().aggregates[aggregate].initial, |data| {
                 &data.state
             });
@@ -41,7 +41,7 @@ impl StoryRun<'_, '_> {
         let dialect = self.dialect();
         let label = format!("{view}({key})");
         self.known(|model| model.view_of(view), fail)?;
-        let inner = self.rt.borrow();
+        let inner = self.rt.state();
         match (
             check,
             inner.views.get(&(view.name.clone(), key.to_string())),
@@ -69,7 +69,7 @@ impl StoryRun<'_, '_> {
     ) -> Result<(), StepFailed> {
         let label = format!("{view}({key})");
         self.known(|model| model.view_of(view), fail)?;
-        let inner = self.rt.borrow();
+        let inner = self.rt.state();
         let log = inner
             .emitted
             .get(&(view.name.clone(), key.to_string()))
@@ -95,7 +95,7 @@ impl StoryRun<'_, '_> {
     ) -> Result<(), StepFailed> {
         let at = (self.model().query_of(query))
             .map_err(|_| fail(format!("{query} is not in the model's `queries`")))?;
-        let parent = self.rt.borrow().telemetry.story_span().cloned();
+        let parent = self.rt.setup.telemetry.story_span().cloned();
         let asked = ask(
             self.rt,
             Asking {
@@ -136,7 +136,7 @@ impl StoryRun<'_, '_> {
         let place = (stream.name, key.to_string());
         let from = self.stream_cursors.get(&place).copied().unwrap_or(0);
         let next = {
-            let inner = self.rt.borrow();
+            let inner = self.rt.state();
             let log = inner.entries.get(&place).map_or(&[][..], Vec::as_slice);
             let shown = format!("{}/{key}", place.0);
             check(self.dialect(), log, from, &shown).map_err(fail)?
@@ -150,6 +150,6 @@ impl StoryRun<'_, '_> {
         check: &CheckResources,
         fail: impl Fail,
     ) -> Result<(), StepFailed> {
-        check(&self.rt.borrow().handlers.resources).map_err(fail)
+        check(&self.rt.setup.handlers.resources).map_err(fail)
     }
 }

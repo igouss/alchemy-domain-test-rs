@@ -20,7 +20,7 @@ impl StoryRun<'_, '_> {
     ) -> Result<(), StepFailed> {
         let dialect = self.dialect();
         let name = op.name();
-        let mut inner = self.rt.borrow_mut();
+        let mut inner = self.rt.state_mut();
         let inner = &mut *inner;
         if let Some(tag) = &op.tag {
             if named(&inner.observed, tag) {
@@ -61,7 +61,7 @@ impl StoryRun<'_, '_> {
             )));
         }
         {
-            let mut inner = self.rt.borrow_mut();
+            let mut inner = self.rt.state_mut();
             let at = op
                 .find(self.dialect(), &inner.calls, "pending", "answer")
                 .map_err(fail)?;
@@ -85,7 +85,7 @@ impl StoryRun<'_, '_> {
                 op.name()
             )));
         }
-        let mut inner = self.rt.borrow_mut();
+        let mut inner = self.rt.state_mut();
         let at = op
             .find(dialect, &inner.observed, "unasserted", "assert")
             .map_err(fail)?;

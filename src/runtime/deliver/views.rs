@@ -2,11 +2,10 @@
 //! in turn.
 
 use crate::dynamic::{FoldVal, Name, Origin, StreamRef, Val, ViewSourceSpec, ViewSpec};
-use crate::runtime::{Failure, Inner, Resource};
+use crate::runtime::{Failure, Inner, Moment, Resource, Setup};
 use crate::telemetry::{
     Attributes, Counter, DomainAttribute, SpanExit, SpanKind, SpanName, SpanStart,
 };
-use crate::time::Timestamp;
 use crate::vault::Unsealed;
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -53,6 +52,7 @@ impl Inner {
     /// never folds the roll-up (InMemory.ts). The deliveries of what it emitted.
     pub(super) fn fold(
         &mut self,
+        setup: &Setup,
         at: usize,
         view: &ViewSpec,
         source: &ViewSourceSpec,
@@ -67,7 +67,7 @@ impl Inner {
             return out;
         };
         let keeps_folds =
-            self.model.keeps_folds() && matches!(delivery.source.origin(), Origin::Aggregate(_));
+            setup.model.keeps_folds() && matches!(delivery.source.origin(), Origin::Aggregate(_));
         for (key, routes) in by_key(targets) {
             if keeps_folds {
                 let folded = (at, key.clone(), delivery.source.clone());
@@ -87,9 +87,10 @@ impl Inner {
             // neither history nor a rewrite's replay is.
             let traced = mode == FoldMode::Live
                 && !delivery.provenance.is_history()
-                && self.telemetry.traces_views();
+                && setup.telemetry.traces_views();
             let span = if traced {
-                self.telemetry
+                setup
+                    .telemetry
                     .start(|| view_span(view, &key, delivery, self.now))
             } else {
                 None
@@ -102,12 +103,11 @@ impl Inner {
                 routes,
                 mode,
             };
-            let result = self.fold_key(fold, &mut out);
+            let result = self.fold_key(&setup.unit, fold, &mut out);
             if traced {
-                let now = Timestamp::from_millis(self.now);
                 let died = result.err();
                 if died.is_none() {
-                    self.telemetry.count(Counter::Runs, || {
+                    setup.telemetry.count(Counter::Runs, || {
                         vec![
                             (DomainAttribute::Kind, "view".to_string()),
                             (DomainAttribute::Consumer, view.name.to_string()),
@@ -115,7 +115,7 @@ impl Inner {
                         ]
                     });
                 }
-                self.telemetry.end(span.as_ref(), now, || match died {
+                setup.telemetry.end(span.as_ref(), self.now, || match died {
                     None => SpanExit::Success,
                     Some(defect) => SpanExit::Defect(defect),
                 });
@@ -131,7 +131,12 @@ impl Inner {
     /// emits in `out`: the defect it died with, if it did (an emission it
     /// does not declare or that holds a value still plain, or a host
     /// callback's fault).
-    fn fold_key(&mut self, fold: KeyFold<'_>, out: &mut Vec<Delivery>) -> Result<(), String> {
+    fn fold_key(
+        &mut self,
+        unit: &Val,
+        fold: KeyFold<'_>,
+        out: &mut Vec<Delivery>,
+    ) -> Result<(), String> {
         let KeyFold {
             view,
             source,
@@ -154,7 +159,7 @@ impl Inner {
             let slot = self
                 .views
                 .entry((view.name.clone(), key.to_string()))
-                .or_insert_with(|| view.initial.clone().unwrap_or_else(|| self.unit.clone()));
+                .or_insert_with(|| view.initial.clone().unwrap_or_else(|| unit.clone()));
             let before = slot.clone();
             let changed = (source.fold)(slot, &folding);
             let after = slot.clone();
@@ -222,7 +227,7 @@ impl Inner {
 
 /// How a view's fold of one delivery for one key starts (upstream's
 /// `observe`, Kernel.ts): the commit's child, with the delivery's attributes.
-fn view_span(view: &ViewSpec, key: &str, delivery: &Delivery, now: i64) -> SpanStart {
+fn view_span(view: &ViewSpec, key: &str, delivery: &Delivery, now: Moment) -> SpanStart {
     let mut attributes: Attributes = vec![
         (DomainAttribute::View.into(), view.name.as_str().into()),
         (DomainAttribute::Key.into(), key.into()),
@@ -235,6 +240,6 @@ fn view_span(view: &ViewSpec, key: &str, delivery: &Delivery, now: i64) -> SpanS
         parent: delivery.cause.trace.clone(),
         links: Vec::new(),
         attributes,
-        at: Timestamp::from_millis(now),
+        at: now.into(),
     }
 }

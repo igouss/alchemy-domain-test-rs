@@ -2,16 +2,15 @@ use crate::aggregate::Envelope;
 use crate::dynamic::{
     AggregateSpec, DecisionSpec, Origin, SlotVal, StepVal, StreamRef, Unstorable, Val,
 };
-use crate::model::World;
-use crate::time::Timestamp;
+use crate::model::{ModelDef, World};
 use std::collections::HashMap;
 use std::rc::Rc;
 use std::time::Duration;
 
 use super::{
-    Body, Cause, Delivery, DeliveryId, Inner, Instance, Provenance, Recorded, Resource, Rules,
-    RunKey, RunStatus, Scheduled, Serial, SignalKey, Start, Task, TaskKey, TaskSpan, TaskState,
-    Violation,
+    Cause, Delivery, DeliveryId, Inner, Instance, Moment, Provenance, Recorded, Resource, Rules,
+    RunKey, RunStatus, Scheduled, Serial, Setup, SignalKey, Start, Task, TaskKey, TaskSpan,
+    TaskState, Violation,
 };
 
 impl Inner {
@@ -32,17 +31,17 @@ impl Inner {
     }
 
     /// The instance whose stream is `stream`, if it recorded anything.
-    pub fn stream(&self, stream: &StreamRef) -> Option<&Instance> {
-        self.stream_at(stream).map(|at| &self.streams[at])
+    pub fn stream(&self, model: &ModelDef, stream: &StreamRef) -> Option<&Instance> {
+        self.stream_at(model, stream).map(|at| &self.streams[at])
     }
 
     /// The place in `streams` of the instance whose stream is `stream`: a
     /// view key's stream is no instance's.
-    pub fn stream_at(&self, stream: &StreamRef) -> Option<usize> {
+    pub fn stream_at(&self, model: &ModelDef, stream: &StreamRef) -> Option<usize> {
         let Origin::Aggregate(aggregate) = stream.origin() else {
             return None;
         };
-        self.index[self.model.aggregate_index(aggregate)?]
+        self.index[model.aggregate_index(aggregate)?]
             .get(stream.key())
             .copied()
     }
@@ -53,9 +52,9 @@ impl Inner {
     }
 
     /// An instance's state: the initial state when it recorded nothing.
-    pub fn state(&self, aggregate: usize, id: &str) -> Val {
+    pub fn state(&self, model: &ModelDef, aggregate: usize, id: &str) -> Val {
         self.instance(aggregate, id).map_or_else(
-            || self.model.aggregates[aggregate].initial.clone(),
+            || model.aggregates[aggregate].initial.clone(),
             |instance| instance.state.clone(),
         )
     }
@@ -102,8 +101,8 @@ impl Inner {
     /// Hold a step a decision took against its rules (its `transitions`),
     /// when the run holds commits to rules (`Verify`), as upstream's search
     /// does: only a step that recorded an event.
-    pub(crate) fn hold_step(&mut self, decision: &DecisionSpec, step: &StepVal<'_>) {
-        if self.wiring.rules != Rules::Held || step.events.is_empty() {
+    pub(crate) fn hold_step(&mut self, rules: Rules, decision: &DecisionSpec, step: &StepVal<'_>) {
+        if rules != Rules::Held || step.events.is_empty() {
             return;
         }
         for rule in &decision.transitions {
@@ -140,22 +139,23 @@ impl Inner {
     /// declare, or one that holds a value still plain): then none is recorded.
     pub fn commit(
         &mut self,
+        setup: &Setup,
         aggregate: usize,
         id: &str,
         events: Vec<Val>,
         cause: &Rc<Cause>,
     ) -> Result<(), Unstorable> {
-        self.model.aggregates[aggregate].stores(&events)?;
-        self.record(aggregate, id, events, cause, Provenance::Given);
+        setup.model.aggregates[aggregate].stores(&events)?;
+        self.record(setup, aggregate, id, events, cause, Provenance::Given);
         Ok(())
     }
 
     /// The index of an instance's stream, made empty if it has none yet.
-    pub(super) fn instance_at(&mut self, aggregate: usize, id: &str) -> usize {
+    pub(super) fn instance_at(&mut self, model: &ModelDef, aggregate: usize, id: &str) -> usize {
         if let Some(at) = self.index[aggregate].get(id) {
             return *at;
         }
-        let spec = &self.model.aggregates[aggregate];
+        let spec = &model.aggregates[aggregate];
         let source = StreamRef::aggregate(spec.name.clone(), id);
         self.streams.push(Instance {
             aggregate,
@@ -177,18 +177,18 @@ impl Inner {
     /// them all first.
     pub(super) fn record(
         &mut self,
+        setup: &Setup,
         aggregate: usize,
         id: &str,
         events: Vec<Val>,
         cause: &Rc<Cause>,
         provenance: Provenance,
     ) {
-        let model = self.model.clone();
-        let spec = &model.aggregates[aggregate];
-        let at = self.instance_at(aggregate, id);
-        let held = self.wiring.rules == Rules::Held;
+        let spec = &setup.model.aggregates[aggregate];
+        let at = self.instance_at(&setup.model, aggregate, id);
+        let held = setup.wiring.rules == Rules::Held;
         let before = (held && !spec.transitions.is_empty()).then(|| self.streams[at].state.clone());
-        let now = Timestamp::from_millis(self.now);
+        let now = self.now;
         let mut deliveries = Vec::new();
         for event in events {
             let instance = &mut self.streams[at];
@@ -197,7 +197,7 @@ impl Inner {
                 id,
                 &instance.stream,
                 seq,
-                now,
+                now.into(),
                 &cause.command_id,
                 &cause.correlation_id,
             );
@@ -222,11 +222,11 @@ impl Inner {
                 at: now,
                 cause: cause.clone(),
                 event,
-                state: self.unit.clone(),
+                state: setup.unit.clone(),
             });
         }
         let stream = self.streams[at].source.clone();
-        self.deliver(deliveries);
+        self.deliver(setup, deliveries);
         if held {
             self.hold_rules(spec, at, before.as_ref());
         }
@@ -258,7 +258,7 @@ impl Inner {
                 key,
                 turn: 0,
                 span,
-                body: Body::Start(start),
+                start: Some(start),
             },
         );
         id
@@ -338,11 +338,11 @@ impl Inner {
 
     /// Move the clock forward by `by`, held at its last millisecond rather than past it.
     pub fn advance(&mut self, by: Duration) {
-        self.now = Timestamp::from_millis(self.now).saturating_add(by).millis();
+        self.now = self.now.saturating_add(by);
     }
 
     /// The earliest moment a scheduled command or a sleeping task is due, if any.
-    pub fn next_due(&self) -> Option<i64> {
+    pub fn next_due(&self) -> Option<Moment> {
         let sleeping = self.tasks.values().filter_map(|task| match task.state {
             TaskState::Parked { wake_at, .. } => wake_at,
             _ => None,
@@ -363,7 +363,7 @@ impl Inner {
             let label = format!("scheduled {} as {}", s.name, s.armed.id);
             self.spawn(label, None, key, None, s.start);
         }
-        let mut awake: Vec<(i64, u64)> = (self.tasks.iter())
+        let mut awake: Vec<(Moment, u64)> = (self.tasks.iter())
             .filter_map(|(id, task)| match task.state {
                 TaskState::Parked {
                     wake_at: Some(at), ..
@@ -401,8 +401,8 @@ impl Inner {
         ready
     }
 
-    pub fn world(&self) -> World<'_> {
-        World { inner: self }
+    pub fn world<'a>(&'a self, model: &'a ModelDef) -> World<'a> {
+        World { model, inner: self }
     }
 }
 

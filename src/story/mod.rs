@@ -11,7 +11,7 @@
 use crate::dynamic::OperationKey;
 use crate::message::Exit;
 use crate::model::Model;
-use crate::runtime::Wiring;
+use crate::runtime::{Moment, Wiring};
 use crate::saga::{Operation, exit_adapter, result_adapter};
 use crate::telemetry::{Meter, SpanContext, Tracer};
 use std::future::Future;
@@ -57,8 +57,8 @@ use step::{
 };
 pub(crate) use step::{Outcome, Sending};
 
-/// The time a story starts at.
-pub(crate) const START: i64 = 1_767_225_600_000; // 2026-01-01T00:00:00Z
+/// The time a story starts at: 2026-01-01T00:00:00Z.
+pub(crate) const START: Moment = Moment::from_millis(1_767_225_600_000);
 
 /// A story with more orders of concurrent work than this fails, rather than check only some.
 const MAX_ORDERS: usize = 256;

@@ -6,12 +6,11 @@ mod policies;
 mod projections;
 mod views;
 
-use super::{Cause, Inner};
+use super::{Cause, Inner, Moment, Setup};
 use crate::aggregate::Envelope;
 use crate::dynamic::{DeliveryVal, Fault, Name, ProjectionSourceSpec, StreamRef, Val};
 use crate::model::ModelDef;
 use crate::telemetry::{Attributes, DomainAttribute};
-use crate::time::Timestamp;
 use crate::view::To;
 use std::rc::Rc;
 
@@ -31,7 +30,7 @@ pub(crate) struct Delivery {
     /// The source's stream, `Aggregate/id` or `View/key`, as labels and envelopes show it.
     pub stream: Rc<str>,
     pub seq: u64,
-    pub at: Timestamp,
+    pub at: Moment,
     /// What recorded the event (or the one a view emitted it for): the
     /// command, its flow, and the span it was decided in.
     pub cause: Rc<Cause>,
@@ -72,7 +71,7 @@ impl Delivery {
             self.source.key(),
             &self.stream,
             self.seq,
-            self.at,
+            self.at.into(),
             &self.cause.command_id,
             &self.cause.correlation_id,
         )
@@ -196,20 +195,20 @@ impl Inner {
     /// joins the end of the queue. History reaches views and projections,
     /// never policies. Views and projections are reads: they run here, as the
     /// event commits, and order nothing.
-    pub(super) fn deliver(&mut self, queue: Vec<Delivery>) {
-        let model = self.model.clone();
+    pub(super) fn deliver(&mut self, setup: &Setup, queue: Vec<Delivery>) {
+        let model = &setup.model;
         if model.keeps_journal() {
             self.journal.extend(queue.iter().cloned());
         }
-        self.cascade(&model, queue, FoldMode::Live, |inner, delivery| {
-            for (p, s, _) in projection_sources(&model, delivery) {
-                inner.project(&model, p, s, delivery);
+        self.cascade(setup, queue, FoldMode::Live, |inner, delivery| {
+            for (p, s, _) in projection_sources(model, delivery) {
+                inner.project(setup, p, s, delivery);
             }
             if delivery.provenance.is_history() {
                 return;
             }
             for &(p, s) in &model.consumers(delivery.source.origin()).policies {
-                inner.react(&model, p, s, delivery);
+                inner.react(setup, p, s, delivery);
             }
         });
     }
@@ -219,7 +218,7 @@ impl Inner {
     /// joins the end of the queue.
     fn cascade(
         &mut self,
-        model: &ModelDef,
+        setup: &Setup,
         mut queue: Vec<Delivery>,
         mode: FoldMode,
         mut then: impl FnMut(&mut Self, &Delivery),
@@ -228,9 +227,9 @@ impl Inner {
         while next < queue.len() {
             let delivery = &queue[next];
             let mut emitted = Vec::new();
-            for &(v, s) in &model.consumers(delivery.source.origin()).views {
-                let view = &model.views[v];
-                emitted.extend(self.fold(v, view, &view.sources[s], delivery, mode));
+            for &(v, s) in &setup.model.consumers(delivery.source.origin()).views {
+                let view = &setup.model.views[v];
+                emitted.extend(self.fold(setup, v, view, &view.sources[s], delivery, mode));
             }
             then(self, delivery);
             queue.extend(emitted);
@@ -240,8 +239,10 @@ impl Inner {
 
     /// Rebuild every view by replaying the journal: each projection input
     /// the replay would hand over, as (projection, source, key, route, delivery).
-    pub(super) fn replay(&mut self) -> Vec<(usize, usize, String, Option<Name>, Delivery)> {
-        let model = self.model.clone();
+    pub(super) fn replay(
+        &mut self,
+        setup: &Setup,
+    ) -> Vec<(usize, usize, String, Option<Name>, Delivery)> {
         let journal = std::mem::take(&mut self.journal);
         self.views.clear();
         self.emitted.clear();
@@ -249,8 +250,8 @@ impl Inner {
         let mut candidates = Vec::new();
         for committed in &journal {
             let queue = vec![committed.clone()];
-            self.cascade(&model, queue, FoldMode::Replay, |inner, delivery| {
-                for (p, s, source) in projection_sources(&model, delivery) {
+            self.cascade(setup, queue, FoldMode::Replay, |inner, delivery| {
+                for (p, s, source) in projection_sources(&setup.model, delivery) {
                     for (key, routes) in inner.routes(source, delivery) {
                         for route in routes {
                             candidates.push((p, s, key.clone(), route, delivery.clone()));

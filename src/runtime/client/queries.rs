@@ -4,14 +4,13 @@
 
 use crate::dynamic::{BuiltQuery, Fault, Name, Val};
 use crate::message::Exit;
-use crate::model::{Services, World};
+use crate::model::Services;
 use crate::query::{Ask, PageOptions, PageRequest};
-use crate::runtime::{RunTelemetry, Shared};
+use crate::runtime::{Moment, RunTelemetry, Setup, Shared};
 use crate::telemetry::{
     self, ActiveSpan, Counter, DomainAttribute, SpanContext, SpanExit, SpanKind, SpanName,
     SpanStart,
 };
-use crate::time::Timestamp;
 
 /// A query to ask, and who asks it.
 pub(crate) struct Asking<'a> {
@@ -39,26 +38,30 @@ pub(crate) fn ask(rt: &Shared, asking: Asking<'_>) -> Result<Exit<Val, Val>, Fau
         services,
         parent,
     } = asking;
-    let name = rt.borrow().model.queries[query].name.clone();
-    let telemetry = rt.borrow().telemetry.clone();
+    let Setup {
+        model,
+        handlers,
+        telemetry,
+        ..
+    } = &rt.setup;
+    let name = &model.queries[query].name;
     let span = telemetry.start(|| SpanStart {
         name: SpanName::Query(name.clone()),
         kind: SpanKind::Internal,
         parent,
         links: Vec::new(),
         attributes: vec![(DomainAttribute::Query.into(), name.as_str().into())],
-        at: Timestamp::from_millis(rt.borrow().now),
+        at: rt.now().into(),
     });
     let answer = {
-        let inner = rt.borrow();
-        let handler = inner.handlers.queries[query].clone();
+        let inner = rt.state();
         let ask = Ask {
-            world: World { inner: &inner },
+            world: inner.world(model),
             services,
-            now: Timestamp::from_millis(inner.now),
+            now: inner.now.into(),
             span: span.as_ref(),
         };
-        match handler {
+        match &handlers.queries[query] {
             // A query that answers one result reads no page options, as
             // upstream's host reads none for a query that is not paged.
             BuiltQuery::Single(handle) => handle(input, &ask),
@@ -79,10 +82,9 @@ pub(crate) fn ask(rt: &Shared, asking: Asking<'_>) -> Result<Exit<Val, Val>, Fau
             }
         }
     };
-    let now = Timestamp::from_millis(rt.borrow().now);
-    answered(&telemetry, span.as_ref(), &name, &answer, now);
+    answered(telemetry, span.as_ref(), name, &answer, rt.now());
     // The host's query failed: the run halts with its fault.
-    answer.inspect_err(|fault| rt.borrow_mut().fault(fault.clone()))
+    answer.inspect_err(|fault| rt.state_mut().fault(fault.clone()))
 }
 
 /// A query answered: its span says how, and ends; it is counted by outcome.
@@ -91,7 +93,7 @@ fn answered(
     span: Option<&ActiveSpan>,
     query: &Name,
     answer: &Result<Exit<Val, Val>, Fault>,
-    now: Timestamp,
+    now: Moment,
 ) {
     let outcome = match answer {
         Ok(Exit::Success(_)) => "ok",

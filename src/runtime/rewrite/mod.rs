@@ -11,9 +11,9 @@ use crate::dynamic::{AggregateSpec, Fault, Key, Listing, Name, StreamRef, Unstor
 use crate::message::Defect;
 use crate::rewrite::{Block, InvariantBroken, RewriteReceipt, Unlisted};
 use crate::telemetry::{DomainAttribute, SpanContext, SpanExit, SpanKind, SpanName, SpanStart};
-use crate::time::Timestamp;
 
-use super::{Failure, Inner, Instance, Recorded, Resource};
+use super::{Failure, Inner, Instance, Recorded, Resource, Setup};
+use crate::model::ModelDef;
 
 /// Why a rewrite or a compaction changed nothing: refused (the caller is
 /// told why), or a defect.
@@ -108,6 +108,7 @@ impl Inner {
     /// (upstream's `Domain.rewrite`, Model.ts), in `parent`.
     pub(crate) fn rewrite(
         &mut self,
+        setup: &Setup,
         run: &RewriteRun<'_>,
         parent: Option<&SpanContext>,
     ) -> Result<RewriteReceipt, RewriteFailure<InvariantBroken>> {
@@ -118,7 +119,7 @@ impl Inner {
             rewrite_id,
             ..
         } = run;
-        let telemetry = self.telemetry.clone();
+        let telemetry = &setup.telemetry;
         let span = telemetry.start(|| SpanStart {
             name: SpanName::Rewrite {
                 aggregate: Name::new(aggregate),
@@ -132,44 +133,20 @@ impl Inner {
                 (DomainAttribute::Id.into(), id.into()),
                 (DomainAttribute::RewriteId.into(), rewrite_id.into()),
             ],
-            at: Timestamp::from_millis(self.now),
+            at: self.now.into(),
         });
-        let rewritten = self.rewrite_on(run);
-        let now = Timestamp::from_millis(self.now);
-        telemetry.end(span.as_ref(), now, || failed(rewritten.as_ref().err()));
+        let rewritten = self.rewrite_on(setup, run);
+        telemetry.end(span.as_ref(), self.now, || failed(rewritten.as_ref().err()));
         rewritten
     }
 
     /// Where the model lists the rewrite or compaction `key` (a `block`,
     /// one of `listings`) for the aggregate `aggregate`: its place among
     /// `listings`, and its aggregate's among the model's aggregates.
-    pub(super) fn listed<'a, E>(
-        &self,
-        block: Block,
-        listings: impl Iterator<Item = &'a Listing>,
-        aggregate: &str,
-        key: &Key,
-    ) -> Result<(usize, usize), RewriteFailure<E>> {
-        let unlisted = || {
-            RewriteFailure::Unlisted(Unlisted {
-                model: self.model.name.clone(),
-                block,
-                name: key.name.to_string(),
-                aggregate: aggregate.to_string(),
-            })
-        };
-        let (listed, listing) = (listings.enumerate())
-            .find(|(_, listing)| {
-                listing.name == key.name && listing.aggregate == aggregate && listing.ty == key.ty
-            })
-            .ok_or_else(unlisted)?;
-        let a = (self.model.aggregate_of(&listing.aggregate_key())).map_err(|_| unlisted())?;
-        Ok((listed, a))
-    }
-
     /// Run a rewrite: see [`rewrite`](Self::rewrite).
     fn rewrite_on(
         &mut self,
+        setup: &Setup,
         run: &RewriteRun<'_>,
     ) -> Result<RewriteReceipt, RewriteFailure<InvariantBroken>> {
         let &RewriteRun {
@@ -179,9 +156,9 @@ impl Inner {
             input,
             rewrite_id,
         } = run;
-        let listings = self.model.rewrites.iter().map(|spec| &spec.listing);
-        let (listed, a) = self.listed(Block::Rewrite, listings, aggregate, key)?;
-        let model = self.model.clone();
+        let model = &setup.model;
+        let listings = model.rewrites.iter().map(|spec| &spec.listing);
+        let (listed, a) = listed(model, Block::Rewrite, listings, aggregate, key)?;
         let spec = &model.rewrites[listed];
         let aggregate_spec = &model.aggregates[a];
         let stream = StreamRef::aggregate(aggregate_spec.name.clone(), id);
@@ -208,7 +185,6 @@ impl Inner {
             if deletes {
                 return Ok(None);
             }
-            // An event it does not change, it keeps.
             let Some(change) = spec
                 .event
                 .as_ref()
@@ -270,7 +246,7 @@ impl Inner {
                 .retain(|scheduled| scheduled.armed.stream != stream);
         }
         self.apply_copies(copies);
-        self.rebuild();
+        self.rebuild(setup);
         self.polling.access.write(Resource::Stream(stream.clone()));
         Ok(self.ran(ran, receipt(changed), failed_before))
     }
@@ -334,7 +310,7 @@ impl Inner {
                 delivery.source.key(),
                 &delivery.stream,
                 delivery.seq,
-                delivery.at,
+                delivery.at.into(),
                 &delivery.cause.command_id,
                 &delivery.cause.correlation_id,
             );
@@ -361,10 +337,37 @@ impl Inner {
 
     /// Rebuild every view by replaying the journal, then hand each projection
     /// the inputs that changed: upstream's revisions, all at once.
-    fn rebuild(&mut self) {
-        let candidates = self.replay();
-        self.revise(candidates);
+    fn rebuild(&mut self, setup: &Setup) {
+        let candidates = self.replay(setup);
+        self.revise(setup, candidates);
     }
+}
+
+/// Where the model lists the rewrite or compaction `key` (a `block`, one of
+/// `listings`) for the aggregate `aggregate`: its place among `listings`,
+/// and its aggregate's among the model's aggregates.
+pub(super) fn listed<'a, E>(
+    model: &ModelDef,
+    block: Block,
+    listings: impl Iterator<Item = &'a Listing>,
+    aggregate: &str,
+    key: &Key,
+) -> Result<(usize, usize), RewriteFailure<E>> {
+    let unlisted = || {
+        RewriteFailure::Unlisted(Unlisted {
+            model: model.name.clone(),
+            block,
+            name: key.name.to_string(),
+            aggregate: aggregate.to_string(),
+        })
+    };
+    let (listed, listing) = (listings.enumerate())
+        .find(|(_, listing)| {
+            listing.name == key.name && listing.aggregate == aggregate && listing.ty == key.ty
+        })
+        .ok_or_else(unlisted)?;
+    let a = (model.aggregate_of(&listing.aggregate_key())).map_err(|_| unlisted())?;
+    Ok((listed, a))
 }
 
 /// How a rewrite's or a compaction's span ends: refused, it failed with

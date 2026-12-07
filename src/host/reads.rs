@@ -25,7 +25,7 @@ impl Host {
     /// recorded nothing (or the model has no aggregate `A`).
     #[must_use]
     pub fn state<A: Aggregate>(&self, instance: &Ref<A>) -> A::State {
-        state_of(&self.rt.borrow(), instance)
+        state_of(self.model(), &self.rt.state(), instance)
     }
 
     /// The number of an instance's last event: 0 when it recorded nothing.
@@ -50,14 +50,14 @@ impl Host {
     /// One key of a view now, if any event reached it.
     #[must_use]
     pub fn view<V: View>(&self, key: &str) -> Option<V::State> {
-        self.rt.borrow().world().view::<V>(key).cloned()
+        self.rt.state().world(self.model()).view::<V>(key).cloned()
     }
 
     /// Every entry appended to a stream key so far, in order: its latest is
     /// the key's current value.
     #[must_use]
     pub fn entries<St: Stream>(&self, key: &str) -> Vec<Entry<St>> {
-        self.rt.borrow().world().entries::<St>(key)
+        self.rt.state().world(self.model()).entries::<St>(key)
     }
 
     /// Ask a query its input (upstream's `Domain.query`): its answer. A
@@ -123,8 +123,7 @@ impl Host {
         caller: &Caller,
     ) -> Result<Val, QueryError<Val>> {
         self.halted().map_err(QueryError::Faulted)?;
-        let model = self.rt.borrow().model.clone();
-        let query = model.query_of(key).map_err(QueryError::NotInModel)?;
+        let query = (self.model().query_of(key)).map_err(QueryError::NotInModel)?;
         let asking = Asking {
             query,
             input,
@@ -142,14 +141,14 @@ impl Host {
 
     /// The version of the instance on `stream`: 0 when it recorded nothing.
     pub(super) fn version_at(&self, stream: &StreamRef) -> u64 {
-        let inner = self.rt.borrow();
-        inner.stream(stream).map_or(0, |instance| instance.version)
+        let inner = self.rt.state();
+        (inner.stream(self.model(), stream)).map_or(0, |instance| instance.version)
     }
 
     /// The events the instance on `stream` holds, each with its number.
     pub(super) fn stored_at(&self, stream: &StreamRef) -> Vec<StoredEvent<Val>> {
-        let inner = self.rt.borrow();
-        inner.stream(stream).map_or_else(Vec::new, |instance| {
+        let inner = self.rt.state();
+        (inner.stream(self.model(), stream)).map_or_else(Vec::new, |instance| {
             (instance.events.iter())
                 .map(|recorded| StoredEvent {
                     seq: recorded.seq,

@@ -2,6 +2,7 @@
 //! search checked or broke, and what is required to be proved.
 
 use crate::dynamic::{AggregateSpec, CommandSpec};
+use crate::runtime::Moment;
 use crate::story::START;
 use std::any::TypeId;
 
@@ -34,7 +35,7 @@ impl Verify {
             for mut action in counterexamples {
                 // The search's clock starts at START and only moves forward:
                 // a time before it is one it never sends at.
-                if action.at.is_some_and(|at| at.millis() < START) {
+                if action.at.is_some_and(|at| Moment::of(at) < START) {
                     action.at = None;
                 }
                 if !self.actions.is_empty() && !self.actions.contains(&action) {

@@ -10,7 +10,7 @@ mod sagas;
 
 use crate::dynamic::{Name, ServiceKey, StreamRef};
 use crate::model::{ModelDef, NotInModel, Services};
-use crate::runtime::{Inner, RunKey, Scheduler, Shared};
+use crate::runtime::{Inner, RunKey, Runtime, Scheduler};
 use crate::story::{
     Config, Dialect, Fail, Provider, Replies, Step, StepFailed, failing, settle, shown, summarize,
     summarize_all,
@@ -20,7 +20,7 @@ use std::fmt::Debug;
 
 /// Run a story's steps, then check what none of them accounted for.
 pub(super) async fn run_steps(
-    rt: &Shared,
+    rt: &Runtime,
     config: &Config,
     steps: &[Step],
     scheduler: &mut dyn Scheduler,
@@ -49,7 +49,7 @@ pub(super) async fn run_steps(
 
 /// What the steps of one run share.
 struct StoryRun<'a, 's> {
-    rt: &'a Shared,
+    rt: &'a Runtime,
     config: &'a Config,
     steps: &'a [Step],
     scheduler: &'a mut (dyn Scheduler + 's),
@@ -75,7 +75,7 @@ impl<'a> StoryRun<'a, '_> {
     async fn step(&mut self, index: usize, s: &'a Step) -> Result<(), StepFailed> {
         self.step = index + 1;
         {
-            let commits = self.rt.borrow().commits.len();
+            let commits = self.rt.state().commits.len();
             self.committed_at.resize(commits, index);
         }
         (self.replies).before_step(self.dialect(), matches!(s, Step::Rejected { .. }))?;
@@ -178,7 +178,7 @@ impl<'a> StoryRun<'a, '_> {
         }
         let dialect = self.dialect();
         let rt = self.rt;
-        let inner = rt.borrow();
+        let inner = rt.state();
         let at_end = |message: String| StepFailed {
             step: self.steps.len(),
             at_end: true,

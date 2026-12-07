@@ -15,7 +15,7 @@ pub use list::{CommandList, EachCommand};
 
 use crate::dynamic::{AggregateSpec, Fault, Key, Name, ServiceKey, StreamRef, Val};
 use crate::message::{Message, typed};
-use crate::model::Services;
+use crate::model::{ModelDef, Services};
 use crate::runtime::Inner;
 use crate::symbolic::{Int, Str};
 use crate::telemetry::{self, ActiveSpan, AttributeValue, SpanContext};
@@ -385,9 +385,12 @@ pub(crate) fn aggregate_spec<A: Aggregate>() -> AggregateSpec {
 
 /// One instance's state, as `A`'s: the initial state when it recorded
 /// nothing, or when the model's aggregate of `A`'s name is not `A`.
-pub(crate) fn state_of<A: Aggregate>(inner: &Inner, instance: &Ref<A>) -> A::State {
-    inner
-        .model
+pub(crate) fn state_of<A: Aggregate>(
+    model: &ModelDef,
+    inner: &Inner,
+    instance: &Ref<A>,
+) -> A::State {
+    model
         .aggregate_of(&Key::of::<A>(A::NAME))
         .ok()
         .and_then(|aggregate| {

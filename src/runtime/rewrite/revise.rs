@@ -6,7 +6,7 @@
 //! an event newly given to a key goes to `project`, an ordinary input, late.
 
 use crate::dynamic::Name;
-use crate::runtime::{Delivery, DeliveryId, Inner, Logged, Revision, RouteChange};
+use crate::runtime::{Delivery, DeliveryId, Inner, Logged, Revision, RouteChange, Setup};
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -47,7 +47,7 @@ impl Inner {
     /// Compare what each projection was given with what a replay would give
     /// it, and hand each key what changed, in the order the key was given it
     /// (an event newly given to a key after the rest).
-    pub(super) fn revise(&mut self, candidates: Vec<Candidate>) {
+    pub(super) fn revise(&mut self, setup: &Setup, candidates: Vec<Candidate>) {
         let old = std::mem::take(&mut self.inputs);
         let mut given: HashMap<Given, Was> = HashMap::new();
         for (at, logged) in old.iter().enumerate() {
@@ -108,10 +108,10 @@ impl Inner {
             match follow {
                 Follow::Rewrite(was, now) => {
                     let position = self.next_position(p, &key);
-                    self.follow(p, s, &revised(key, position, was, now));
+                    self.follow(setup, p, s, &revised(key, position, was, now));
                 }
                 Follow::Project(routes, delivery) => {
-                    self.hand_over(p, s, &delivery, &key, routes);
+                    self.hand_over(setup, p, s, &delivery, &key, routes);
                 }
             }
         }

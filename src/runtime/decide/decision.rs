@@ -55,7 +55,7 @@ fn read_all(
         of_read.push(place);
         reads.push(SlotVal {
             stream,
-            state: inner.state(a, id),
+            state: inner.state(model, a, id),
             version: inner.version(a, id),
         });
     }
@@ -116,7 +116,7 @@ impl Deciding<'_> {
         // The instances' states are folded in place as they commit.
         let ReadsVal { reads, log } = recording;
         drop(reads);
-        if let Err(rejection) = self.rt.borrow_mut().host(decided)? {
+        if let Err(rejection) = self.rt.state_mut().host(decided)? {
             (decision.declares).rejection(&decision.name, &decision.command, &rejection)?;
             return Ok(Err(rejection));
         }
@@ -166,7 +166,8 @@ impl Deciding<'_> {
                 command: self.command,
                 events,
             };
-            self.rt.borrow_mut().hold_step(decision, &step);
+            let rules = self.rt.setup.wiring.rules;
+            self.rt.state_mut().hold_step(rules, decision, &step);
         }
     }
 
@@ -175,22 +176,23 @@ impl Deciding<'_> {
     /// order of their streams' names, and so does this.
     pub(super) fn on_decision(&self, at: usize) -> Result<Decided, Undecided> {
         let (rt, model, command) = (self.rt, self.model, self.command);
+        let setup = &rt.setup;
         let decision = &model.decisions[at];
-        let names = rt.borrow_mut().host((decision.reads)(command))?;
+        let names = rt.state_mut().host((decision.reads)(command))?;
         let ReadAll {
             reads,
             instances,
             of_read,
-        } = read_all(&mut rt.borrow_mut(), model, at, &names)?;
+        } = read_all(&mut rt.state_mut(), model, at, &names)?;
         // What its rules compare the instances after with, when a run holds it to them.
-        let held = rt.borrow().wiring.rules == Rules::Held && !decision.transitions.is_empty();
+        let held = setup.wiring.rules == Rules::Held && !decision.transitions.is_empty();
         let read = held.then(|| reads.clone());
         let log = match self.decided(decision, reads)? {
             Ok(log) => log,
             Err(rejection) => return Ok(Err(rejection)),
         };
         let events: Vec<Val> = log.iter().map(|(_, event)| event.clone()).collect();
-        let tags = traced::tags(self.span, &rt.borrow().telemetry, &events);
+        let tags = traced::tags(self.span, &setup.telemetry, &events);
         let mut recorded: Vec<Vec<Val>> = instances.iter().map(|_| Vec::new()).collect();
         // Each event's instance, and its place among that instance's events, in the order recorded.
         let mut placed: Vec<(usize, u64)> = Vec::new();
@@ -207,13 +209,13 @@ impl Deciding<'_> {
         let mut order: Vec<usize> = (0..instances.len()).collect();
         order.sort_by_cached_key(|at| streams[*at].to_string());
         let before: Vec<u64> = {
-            let inner = rt.borrow();
+            let inner = rt.state();
             (instances.iter())
                 .map(|(aggregate, id)| inner.version(*aggregate, id))
                 .collect()
         };
         let commits: Vec<Commit> = {
-            let mut inner = rt.borrow_mut();
+            let mut inner = rt.state_mut();
             order
                 .into_iter()
                 .map(|at| {
@@ -221,14 +223,15 @@ impl Deciding<'_> {
                     let events = std::mem::take(&mut recorded[at]);
                     let recorded = !events.is_empty();
                     if recorded {
-                        inner.record(*aggregate, id, events, self.cause, Provenance::Decided);
+                        let decided = Provenance::Decided;
+                        inner.record(setup, *aggregate, id, events, self.cause, decided);
                     }
                     let commit = Commit {
                         stream: streams[at].clone(),
                         version: inner.version(*aggregate, id),
                     };
                     if recorded {
-                        inner.compact_when_due(*aggregate, id, self.span);
+                        inner.compact_when_due(setup, *aggregate, id, self.span);
                     }
                     commit
                 })
@@ -236,21 +239,21 @@ impl Deciding<'_> {
         };
         traced::committed(
             self.span,
-            &rt.borrow().telemetry,
+            &setup.telemetry,
             &decision.name,
             &tags,
             None,
             self.now(),
         );
-        let after = read_all(&mut rt.borrow_mut(), model, at, &names)?.reads;
+        let after = read_all(&mut rt.state_mut(), model, at, &names)?.reads;
         self.held(decision, read.as_deref(), &after, &events);
         let reply = rt
-            .borrow_mut()
+            .state_mut()
             .host((decision.reply)(&after, &events, command))?;
         // Kept by the id it was sent under: sent again, it answers this.
-        let mut inner = rt.borrow_mut();
+        let mut inner = rt.state_mut();
         let stream_at: Vec<Option<usize>> = (streams.iter())
-            .map(|stream| inner.stream_at(stream))
+            .map(|stream| inner.stream_at(model, stream))
             .collect();
         let at_events = placed
             .into_iter()
