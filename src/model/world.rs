@@ -39,6 +39,22 @@ impl<'a> World<'a> {
             })
     }
 
+    /// Every event the instances of an aggregate hold, each with its
+    /// instance: the instances in the order each first recorded something,
+    /// and each one's events in order (upstream's `events` of each instance
+    /// a model's rule reads). A rewrite's changes are in it, and what it
+    /// removed is not; a compaction's roll-up stands for what it replaced.
+    pub fn events<A: Aggregate>(&self, _: A) -> impl Iterator<Item = (Ref<A>, &'a A::Event)> + 'a {
+        let aggregate = self.model.aggregate_of(&Key::of::<A>(A::NAME)).ok();
+        (self.inner.streams.iter())
+            .filter(move |instance| Some(instance.aggregate) == aggregate)
+            .flat_map(|instance| {
+                (instance.events.iter()).filter_map(|recorded| {
+                    Some((Ref::new(instance.id()), recorded.event.downcast_ref::<A::Event>()?))
+                })
+            })
+    }
+
     /// The story's vault: which subjects' keys are shredded.
     #[must_use]
     pub fn vault(&self) -> &'a Vault {

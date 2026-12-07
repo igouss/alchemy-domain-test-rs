@@ -1,4 +1,5 @@
 use super::{Transfer, TransferEvent};
+use crate::Cents;
 use crate::CurrentActor;
 use crate::account::{Account, AccountEvent};
 use alchemy_domain_test::prelude::*;
@@ -9,7 +10,7 @@ use alchemy_domain_test::prelude::*;
 pub struct Progress {
     pub from: Option<Str>,
     pub to: Option<Str>,
-    pub amount: Option<Int>,
+    pub amount: Option<Cents>,
     pub requested_by: Option<CurrentActor>,
     pub awaiting_approval: bool,
     pub legs: Legs,

@@ -39,15 +39,15 @@ fn a_query_answers_from_what_the_projections_wrote() {
 fn a_paged_query_answers_a_page_at_a_time() {
     let host = sams_ledger();
     let first = (host.query_page(AccountMovements, sams(), &PageOptions::new())).unwrap();
-    let amounts = |page: &Page<LedgerRow>| -> Vec<Int> {
+    let amounts = |page: &Page<LedgerRow>| -> Vec<Cents> {
         page.entries.iter().map(|row| row.amount).collect()
     };
     // Its default page size is 2.
-    assert_eq!(amounts(&first), [Int::from(10), Int::from(20)]);
+    assert_eq!(amounts(&first), [Cents::new(10), Cents::new(20)]);
     let cursor = first.cursor.clone().expect("a next page");
     let next = PageOptions::new().after(cursor).take(5);
     let last = host.query_page(AccountMovements, sams(), &next).unwrap();
-    assert_eq!(amounts(&last), [Int::from(30)]);
+    assert_eq!(amounts(&last), [Cents::new(30)]);
     assert_eq!(last.cursor, None);
 }
 

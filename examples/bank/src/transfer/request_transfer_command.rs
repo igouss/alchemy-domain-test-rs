@@ -1,4 +1,5 @@
 use super::{Transfer, TransferEvent, TransferState};
+use crate::Cents;
 use crate::CurrentActor;
 use alchemy_domain_test::prelude::*;
 
@@ -13,7 +14,7 @@ pub struct RequestTransfer {
     pub transfer_id: Str,
     pub from: Str,
     pub to: Str,
-    pub amount: Int,
+    pub amount: Cents,
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]

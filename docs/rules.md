@@ -35,6 +35,11 @@ defined at run time names the aggregates (`ModelSpec::relation(name, ["Member", 
 it whenever the model has settled (nothing is left to react), as a model's `.invariant(..)`; its report kind is `relation`, and it is never proved (see "What is
 not ported"). A relation over an aggregate the model lacks is refused when the model is built.
 
+A model's rule reads the model through a `World`: each aggregate's instances with their states
+(`instances(Account)`), every event they hold (`events(Account)`, upstream's `events` of each instance, as the
+bank's `TransfersLoseNoMoney` sums them), each view's keys and what they emitted, each stream's entries, saga runs,
+the vault and the clock.
+
 ### Enforcing invariants
 
 By default a story and a host never call an aggregate's invariants on a commit, as upstream's runtime does not

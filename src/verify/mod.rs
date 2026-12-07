@@ -132,6 +132,12 @@ pub enum Deaths {
 ///     Verify::new(&bank)
 ///         .provide(CurrentActor::Customer("sam"))
 ///         .commands([
+///             act(RegisterCustomer {
+///                 customer_id: "sam",
+///                 name: "sam",
+///                 username: "sam",
+///                 tax_id: "tax-sam",
+///             }),
 ///             act(OpenAccount { account_id: "a-1", owner: "sam", tax_id: "tax-sam" }),
 ///             act(OpenAccount { account_id: "a-2", owner: "sam", tax_id: "tax-sam" }),
 ///             act(RecordSettlement { account_id: "a-1", settlement_id: "st-1", amount: 90_000 }),

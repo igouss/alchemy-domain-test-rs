@@ -1,4 +1,5 @@
 use super::{LedgerRow, LedgerStore, MovementKind};
+use crate::Cents;
 use crate::account::{Account, AccountEvent};
 use crate::transfer::{Transfer, TransferEvent};
 use alchemy_domain_test::prelude::*;
@@ -22,7 +23,7 @@ impl Projection for Ledger {
 }
 
 impl Ledger {
-    fn record(&self, input_id: String, account: &str, kind: MovementKind, amount: Int) {
+    fn record(&self, input_id: String, account: &str, kind: MovementKind, amount: Cents) {
         self.store.upsert(LedgerRow { id: input_id, account: account.into(), kind, amount });
     }
 }

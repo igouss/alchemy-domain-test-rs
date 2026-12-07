@@ -1,10 +1,11 @@
-use super::{Account, AccountCard, AccountEvent, CardEvent};
+use super::{AccountCard, AccountEvent, AccountSummary, CardEvent, Summary};
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::projection::{Input, Rewrites, Rewritten, StreamWrites};
 
-/// Appends a new card to an account's `AccountCard` stream whenever its
-/// balance moves: one entry per movement, numbered by the input's position
-/// in the key's input log (a restated card by the rewrite's row of it).
+/// Appends a new card whenever an account's summary changes: each input
+/// arrives with the summary's state after it. A rewrite that changed what
+/// the summary read appends the card again as the summary now reads, or
+/// removes it once there is no owner to show.
 #[derive(Debug)]
 pub struct AccountCards;
 
@@ -12,31 +13,25 @@ impl Projection for AccountCards {
     const NAME: &'static str = "AccountCards";
 
     fn sources(sources: &mut ProjectionSources<Self>) {
-        sources.from::<Account>().rewrites::<Account>().writes::<AccountCard>();
+        sources
+            .from::<Emitted<AccountSummary>>()
+            .rewrites::<Emitted<AccountSummary>>()
+            .writes::<AccountCard>();
     }
 }
 
-fn card(event: &AccountEvent, position: u64) -> Option<CardEvent> {
-    let balance = event.balance_after()?;
-    Some(CardEvent::BalanceChanged {
-        balance,
-        movements: u32::try_from(position).unwrap_or(u32::MAX),
+fn card(summary: &Summary) -> Option<CardEvent> {
+    let customer_id = summary.customer_id.clone()?;
+    let owner = summary.owner.clone().filter(|owner| !owner.as_str().is_empty())?;
+    Some(CardEvent::CardChanged {
+        customer_id,
+        owner,
+        balance: summary.balance,
+        frozen: summary.frozen,
     })
 }
 
-impl Rewrites<Account> for AccountCards {
-    /// The card as the movement now reads, or none for a movement that is gone.
-    fn rewrite(
-        &self,
-        input: &Rewritten<'_, Account>,
-        entries: &mut StreamWrites,
-    ) -> Result<(), Defect> {
-        entries.replace(AccountCard, input.after.and_then(|event| card(event, input.position)));
-        Ok(())
-    }
-}
-
-impl Projects<Account> for AccountCards {
+impl Projects<Emitted<AccountSummary>> for AccountCards {
     const ON: Variants<AccountEvent> = variants![
         AccountEvent::MoneyDeposited,
         AccountEvent::MoneyWithdrawn,
@@ -44,16 +39,28 @@ impl Projects<Account> for AccountCards {
         AccountEvent::TransferCredited,
         AccountEvent::TransferRefunded,
         AccountEvent::SettlementReceived,
+        AccountEvent::AccountFrozen,
     ];
 
     fn project(
         &self,
-        input: &Input<'_, Account>,
+        input: &Input<'_, Emitted<AccountSummary>>,
         appends: &mut StreamWrites,
     ) -> Result<(), Defect> {
-        if let Some(card) = card(input.event, input.position) {
+        if let Some(card) = card(input.state) {
             appends.append(AccountCard, card);
         }
+        Ok(())
+    }
+}
+
+impl Rewrites<Emitted<AccountSummary>> for AccountCards {
+    fn rewrite(
+        &self,
+        input: &Rewritten<'_, Emitted<AccountSummary>>,
+        entries: &mut StreamWrites,
+    ) -> Result<(), Defect> {
+        entries.replace(AccountCard, input.state.and_then(card));
         Ok(())
     }
 }

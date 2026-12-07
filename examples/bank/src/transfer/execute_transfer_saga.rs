@@ -1,4 +1,5 @@
 use super::{CompleteTransfer, FailTransfer};
+use crate::Cents;
 use crate::CurrentActor;
 use crate::account::{CreditTransfer, DebitRejection, DebitTransfer, RefundTransfer};
 use alchemy_domain_test::prelude::*;
@@ -7,7 +8,7 @@ use alchemy_domain_test::prelude::*;
 pub struct TransferInput {
     pub from: Str,
     pub to: Str,
-    pub amount: Int,
+    pub amount: Cents,
     pub requested_by: CurrentActor,
     pub needs_approval: bool,
 }

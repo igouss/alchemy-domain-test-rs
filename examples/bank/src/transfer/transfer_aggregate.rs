@@ -1,4 +1,5 @@
 use super::{ApproveTransfer, CompleteTransfer, ExpireTransfer, FailTransfer, RequestTransfer};
+use crate::Cents;
 use crate::CurrentActor;
 use alchemy_domain_test::prelude::*;
 
@@ -7,7 +8,7 @@ pub enum TransferEvent {
     TransferRequested {
         from: Str,
         to: Str,
-        amount: Int,
+        amount: Cents,
         requested_by: CurrentActor,
         /// At or above [`APPROVAL_THRESHOLD`](super::APPROVAL_THRESHOLD): it waits for `ApproveTransfer`.
         needs_approval: bool,
@@ -15,7 +16,7 @@ pub enum TransferEvent {
     TransferApproved {
         from: Str,
         to: Str,
-        amount: Int,
+        amount: Cents,
         requested_by: CurrentActor,
         approved_by: CurrentActor,
     },
@@ -30,7 +31,7 @@ pub enum TransferEvent {
 pub struct Details {
     pub from: Str,
     pub to: Str,
-    pub amount: Int,
+    pub amount: Cents,
     pub requested_by: CurrentActor,
 }
 

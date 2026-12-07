@@ -30,7 +30,7 @@ impl Answers<AccountTotal> for LedgerTotals {
     fn answer(&self, input: &ForAccount, _: &Ask<'_>) -> Exit<Total, Never> {
         let rows = self.store.for_account(&input.account);
         Exit::Success(Total {
-            total: rows.iter().map(|row| row.amount).sum(),
+            total: rows.iter().map(|row| row.amount.get()).sum(),
             movements: rows.len(),
         })
     }

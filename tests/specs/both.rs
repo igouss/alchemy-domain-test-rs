@@ -8,12 +8,12 @@ use alchemy_domain_test::query::{Page, PageOptions};
 use bank_domain::*;
 
 #[story]
-fn row(seq: u32, amount: i64) -> LedgerRow {
+fn row(seq: u32, amount: u32) -> LedgerRow {
     LedgerRow {
         id: format!("Account/a-1:{seq}"),
         account: "a-1",
         kind: MovementKind::Deposit,
-        amount: amount.into(),
+        amount: Cents::new(amount),
     }
 }
 

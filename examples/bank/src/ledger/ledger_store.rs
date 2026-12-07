@@ -1,3 +1,4 @@
+use crate::Cents;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::query::{Page, PageRequest};
 use std::cell::RefCell;
@@ -10,7 +11,7 @@ pub struct LedgerRow {
     pub id: String,
     pub account: Str,
     pub kind: MovementKind,
-    pub amount: Int,
+    pub amount: Cents,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Message)]

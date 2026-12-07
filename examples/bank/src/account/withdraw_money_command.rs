@@ -1,4 +1,5 @@
 use super::{Account, AccountEvent, AccountState, Balance, Refusal};
+use crate::Cents;
 use crate::CurrentActor;
 use alchemy_domain_test::prelude::*;
 
@@ -9,7 +10,7 @@ pub const DAILY_LIMIT: Int = Int::new(100_000);
 #[derive(Clone, Debug, PartialEq, Message, Symbolic)]
 pub struct WithdrawMoney {
     pub account_id: Str,
-    pub amount: Int,
+    pub amount: Cents,
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
@@ -17,7 +18,7 @@ pub enum WithdrawRejection {
     NotOpen,
     NotOwner,
     Frozen { reason: Str },
-    InsufficientFunds { balance: Int, requested: Int },
+    InsufficientFunds { balance: Int, requested: Cents },
     DailyLimitExceeded { remaining: Int },
 }
 
@@ -47,7 +48,7 @@ impl Handles<WithdrawMoney> for Account {
     ) -> Result<Vec<AccountEvent>, WithdrawRejection> {
         // What a trace of the withdrawal shows: the amount asked for and the
         // balance it was decided on. Read only when a story records it.
-        cx.annotate("account.amount", command.amount);
+        cx.annotate("account.amount", command.amount.get());
         let open = state.open_for(&CurrentActor::of(cx))?;
         cx.annotate("account.balance", open.balance);
         if let Some(reason) = &open.frozen {

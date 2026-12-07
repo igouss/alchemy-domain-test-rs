@@ -1,0 +1,27 @@
+mod address;
+mod contact_details_aggregate;
+mod customer_address_query;
+mod customer_aggregate;
+mod customer_dashboard_view;
+mod delete_customer_rewrite;
+mod erase_customer_saga;
+mod main_account_provisioning_policy;
+mod register_customer_command;
+mod registration_decision;
+mod release_username_rewrite;
+mod set_address_command;
+mod username_claim_aggregate;
+
+pub use address::*;
+pub use contact_details_aggregate::*;
+pub use customer_address_query::*;
+pub use customer_aggregate::*;
+pub use customer_dashboard_view::*;
+pub use delete_customer_rewrite::*;
+pub use erase_customer_saga::*;
+pub use main_account_provisioning_policy::*;
+pub use register_customer_command::*;
+pub use registration_decision::*;
+pub use release_username_rewrite::*;
+pub use set_address_command::*;
+pub use username_claim_aggregate::*;

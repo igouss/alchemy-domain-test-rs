@@ -107,6 +107,7 @@ fn a_declaration_lists_every_problem() {
         (
             Model::builder("TwoWriters")
                 .aggregate(Account)
+                .view(AccountSummary)
                 .projection(|_| AccountCards)
                 .projection(|_| AlsoCards)
                 .stream(AccountCard),

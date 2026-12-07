@@ -1,4 +1,5 @@
 use super::{Account, AccountEvent, AccountState};
+use crate::Cents;
 use alchemy_domain_test::prelude::*;
 
 /// Pay a debited transfer back. It reports a fact that already happened, so
@@ -7,7 +8,7 @@ use alchemy_domain_test::prelude::*;
 pub struct RefundTransfer {
     pub account_id: Str,
     pub transfer_id: Str,
-    pub amount: Int,
+    pub amount: Cents,
 }
 
 impl Command for RefundTransfer {

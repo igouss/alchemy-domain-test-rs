@@ -42,7 +42,7 @@ impl Folds<Account> for DailyOutflow {
         };
         let at = fold.envelope.at().to_iso();
         let day = Str::from(&at[..10]);
-        let before = if outflow.day == day { outflow.total } else { Int::new(0) };
+        let before = if outflow.day == day { outflow.total } else { Int::default() };
         Outflow { day, total: before + *amount }
     }
 

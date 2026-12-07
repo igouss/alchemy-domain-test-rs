@@ -1,8 +1,8 @@
 use super::{
-    CloseAccount, CreditTransfer, DAILY_LIMIT, DebitTransfer, DepositMoney, FreezeAccount,
-    OpenAccount, RecordSettlement, RefundTransfer, WithdrawMoney,
+    ChangeOwner, CloseAccount, CreditTransfer, DAILY_LIMIT, DebitTransfer, DepositMoney,
+    FreezeAccount, OpenAccount, RecordSettlement, RefundTransfer, WithdrawMoney,
 };
-use crate::CurrentActor;
+use crate::{Cents, CurrentActor};
 use alchemy_domain_test::prelude::*;
 
 #[derive(Clone, Debug, PartialEq, Message)]
@@ -12,12 +12,18 @@ pub enum AccountEvent {
         owner: Str,
         tax_id: Redacted<Str>,
     },
+    /// An agent reassigned the account to another customer.
+    OwnerChanged {
+        previous: Str,
+        customer_id: Str,
+        by: CurrentActor,
+    },
     MoneyDeposited {
-        amount: Int,
+        amount: Cents,
         balance_after: Int,
     },
     MoneyWithdrawn {
-        amount: Int,
+        amount: Cents,
         balance_after: Int,
     },
     AccountFrozen {
@@ -27,33 +33,33 @@ pub enum AccountEvent {
     AccountClosed,
     TransferDebited {
         transfer_id: Str,
-        amount: Int,
+        amount: Cents,
         balance_after: Int,
     },
     TransferCredited {
         transfer_id: Str,
-        amount: Int,
+        amount: Cents,
         balance_after: Int,
     },
     TransferRefunded {
         transfer_id: Str,
-        amount: Int,
+        amount: Cents,
         balance_after: Int,
     },
     /// A refund reached an account that is no longer open.
     RefundStranded {
         transfer_id: Str,
-        amount: Int,
+        amount: Cents,
     },
     SettlementReceived {
         settlement_id: Str,
-        amount: Int,
+        amount: Cents,
         balance_after: Int,
     },
     /// Money settled on an account that is no longer open: `SettlementRefund` returns it.
     SettlementOnClosedAccount {
         settlement_id: Str,
-        amount: Int,
+        amount: Cents,
     },
     /// The roll-up of an account's history (`BringForward`): its whole state.
     BalanceBroughtForward {
@@ -120,8 +126,8 @@ pub enum Refusal {
 }
 
 impl AccountState {
-    /// The open account, if `actor` may act on it: a customer on their own
-    /// account only, anyone else on any.
+    /// The open account, if `actor` may act on it (upstream's `mustOwn`): a
+    /// customer on their own account only, anyone else on any.
     ///
     /// # Errors
     /// The account is not open, or a customer does not own it.
@@ -167,6 +173,9 @@ impl Open {
                 self.today = Today { day: at.start_of_day(), withdrawn };
             }
             AccountEvent::AccountFrozen { reason, .. } => self.frozen = Some(reason.clone()),
+            AccountEvent::OwnerChanged { customer_id, .. } => {
+                self.customer_id = customer_id.clone();
+            }
             _ => {}
         }
     }
@@ -179,10 +188,10 @@ impl Aggregate for Account {
     const NAME: &'static str = "Account";
     type State = AccountState;
     type Event = AccountEvent;
-    /// What a customer does, what a transfer does, and what a payment
-    /// processor reports.
+    /// What a customer or an agent does, what a transfer does, and what a
+    /// payment processor reports.
     type Commands = (
-        (OpenAccount, DepositMoney, WithdrawMoney, FreezeAccount, CloseAccount),
+        (OpenAccount, ChangeOwner, DepositMoney, WithdrawMoney, FreezeAccount, CloseAccount),
         (DebitTransfer, CreditTransfer, RefundTransfer),
         RecordSettlement,
     );

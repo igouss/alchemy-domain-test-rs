@@ -78,12 +78,12 @@ fn an_account_brought_forward_overdrawn_refuses_a_withdrawal() {
 #[story]
 fn variables_stand_beside_literals() {
     let a1 = Account::at("a-1");
-    let amount = Int::new(30);
+    let amount = Cents::new(30);
     Story::new()
         .given(&a1, [opened(), AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }])
         .when(WithdrawMoney { account_id: "a-1", amount })
-        .then(&a1, [AccountEvent::MoneyWithdrawn { amount, balance_after: amount + 40 }])
-        .replied(Balance { balance: amount + 40 })
+        .then(&a1, [AccountEvent::MoneyWithdrawn { amount, balance_after: amount.get() + 40 }])
+        .replied(Balance { balance: amount.get() + 40 })
         .check_on(&InMemory::new(bank()));
 }
 
@@ -146,7 +146,7 @@ fn a_host_answers_as_assert_eq_expects() {
     let host = Host::builder(bank()).provide(CurrentActor::Customer("sam")).build().unwrap();
     host.send(OpenAccount { account_id: "a-1", owner: "sam", tax_id: "tax-sam" }).unwrap();
     for amount in [10, 20, 30] {
-        host.send(DepositMoney { account_id: "a-1", amount: Int::new(amount) }).unwrap();
+        host.send(DepositMoney { account_id: "a-1", amount: Cents::new(amount) }).unwrap();
     }
     block_on(host.settle()).unwrap();
     assert_eq!(

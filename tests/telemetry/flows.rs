@@ -11,10 +11,13 @@ use alchemy_domain_test::telemetry::{
 #[story]
 fn risky_withdrawal(story: &InMemory) {
     let a1 = Account::at("a-1");
+    // The customer's id is not their name: a key is recorded, and no name is.
+    let opened =
+        AccountEvent::AccountOpened { customer_id: "c-1", owner: "sam", tax_id: "tax-sam" };
     Story::new()
         .given(
             &a1,
-            [opened("sam"), AccountEvent::MoneyDeposited { amount: 90_000, balance_after: 90_000 }],
+            [opened, AccountEvent::MoneyDeposited { amount: 90_000, balance_after: 90_000 }],
         )
         .when(WithdrawMoney { account_id: "a-1", amount: 60_000 })
         .then(&a1, [AccountEvent::MoneyWithdrawn { amount: 60_000, balance_after: 30_000 }])
@@ -163,7 +166,9 @@ fn records_only_what_a_handler_annotates_on_the_engines_span() {
         ]
         .map(AttributeKey::Domain)
     );
-    assert!(values(&recorder.spans()).iter().all(|value| !value.contains("sam")));
+    let leaked: Vec<String> =
+        values(&recorder.spans()).into_iter().filter(|value| value.contains("sam")).collect();
+    assert!(leaked.is_empty(), "{leaked:?}");
 
     // Nor what a command and its event carry redacted.
     let (story, recorder) = traced();
@@ -238,8 +243,8 @@ fn a_given_step_sends_and_decides_nothing() {
         names,
         [
             "Domain.projection Ledger",
+            "Domain.projection BalanceCards",
             "Domain.projection AccountCards",
-            "Domain.projection HolderCards",
         ]
     );
     for span in recorder.spans() {
@@ -254,7 +259,7 @@ fn a_given_step_sends_and_decides_nothing() {
         ];
         (Counter::Runs, attributes.map(|(key, value)| (key, value.to_string())).to_vec(), 1)
     };
-    assert_eq!(recorder.counters(), ["Ledger", "AccountCards", "HolderCards"].map(ran));
+    assert_eq!(recorder.counters(), ["Ledger", "BalanceCards", "AccountCards"].map(ran));
     all_ended_well(&recorder);
 }
 

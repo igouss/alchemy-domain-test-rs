@@ -20,8 +20,8 @@ fn opened() -> AccountEvent {
 }
 
 #[story]
-fn withdraw(amount: i64) -> WithdrawMoney {
-    WithdrawMoney { account_id: "a-1", amount: amount.into() }
+fn withdraw(amount: u32) -> WithdrawMoney {
+    WithdrawMoney { account_id: "a-1", amount: Cents::new(amount) }
 }
 
 fn failure<R>(story: &Story<R, impl Sized>) -> StoryFailure

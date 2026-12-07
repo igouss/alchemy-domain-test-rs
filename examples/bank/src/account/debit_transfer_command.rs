@@ -1,4 +1,5 @@
 use super::{Account, AccountEvent, AccountState, Refusal};
+use crate::Cents;
 use crate::CurrentActor;
 use alchemy_domain_test::prelude::*;
 
@@ -9,7 +10,7 @@ use alchemy_domain_test::prelude::*;
 pub struct DebitTransfer {
     pub account_id: Str,
     pub transfer_id: Str,
-    pub amount: Int,
+    pub amount: Cents,
     pub requested_by: CurrentActor,
 }
 
@@ -18,7 +19,7 @@ pub enum DebitRejection {
     NotOpen,
     NotOwner,
     Frozen { reason: Str },
-    InsufficientFunds { balance: Int, requested: Int },
+    InsufficientFunds { balance: Int, requested: Cents },
 }
 
 impl From<Refusal> for DebitRejection {

@@ -1,7 +1,12 @@
 use crate::account::{
-    Account, AccountActivity, AccountCard, AccountCards, AccountHolder, AccountSummary,
-    BringForward, ClearFreezes, DeleteAccount, ForgetOwner, HolderCard, HolderCards,
-    RestateBalances, Statement,
+    Account, AccountActivity, AccountCard, AccountCards, AccountEvent, AccountHolder, AccountState,
+    AccountSummary, BalanceCard, BalanceCards, BringForward, ClearFreezes, DeleteAccount,
+    ForgetOwner, RestateBalances, Statement,
+};
+use crate::customer::{
+    AddressBook, ClaimState, ContactDetails, Customer, CustomerAddress, CustomerDashboard,
+    CustomerState, DeleteCustomer, EraseCustomer, MainAccountProvisioning, Registration,
+    ReleaseUsername, UsernameClaim,
 };
 use crate::fraud::{DailyOutflow, FraudReview};
 use crate::ledger::{AccountMovements, AccountTotal, Ledger, LedgerMovements, LedgerTotals};
@@ -26,6 +31,10 @@ pub fn bank() -> Model {
         .aggregate(Account)
         .aggregate(Transfer)
         .aggregate(StatementMailing)
+        .aggregate(Customer)
+        .aggregate(UsernameClaim)
+        .aggregate(ContactDetails)
+        .decision(Registration)
         .view(AccountSummary)
         .view(AccountActivity)
         .view(DailyOutflow)
@@ -37,24 +46,45 @@ pub fn bank() -> Model {
         .view(MovementTiers)
         .view(TransferParties)
         .view(AccountHolder)
+        .view(CustomerDashboard)
         .projection(|resources| Ledger { store: resources.shared() })
+        .projection(|_| BalanceCards)
         .projection(|_| AccountCards)
-        .projection(|_| HolderCards)
+        .stream(BalanceCard)
         .stream(AccountCard)
-        .stream(HolderCard)
         .rewrite::<ForgetOwner>()
         .rewrite::<ClearFreezes>()
         .rewrite::<RestateBalances>()
         .rewrite::<DeleteAccount>()
+        .rewrite::<ReleaseUsername>()
+        .rewrite::<DeleteCustomer>()
         .compaction(BringForward, |_| BringForward)
         .paged_query(AccountMovements, |resources| LedgerMovements { store: resources.shared() })
         .query(AccountTotal, |resources| LedgerTotals { store: resources.shared() })
+        .query(CustomerAddress, |_| AddressBook)
+        .policy(|_| MainAccountProvisioning)
         .policy(|_| FraudReview)
         .policy(|_| SettlementRefund)
         .policy(|_| TransferExecution)
         .policy(|_| TransferApprovalDeadline)
         .policy(|_| StatementDelivery)
         .saga(ExecuteTransfer, |_| ExecuteTransfer)
+        .saga(EraseCustomer, |_| EraseCustomer)
+        // Every cent a transfer takes out of an account is paid into another,
+        // paid back, or recorded as stranded.
+        .invariant("TransfersLoseNoMoney", |bank| {
+            let (mut taken, mut given) = (Int::default(), Int::default());
+            for (_, event) in bank.events(Account) {
+                match event {
+                    AccountEvent::TransferDebited { amount, .. } => taken += *amount,
+                    AccountEvent::TransferCredited { amount, .. }
+                    | AccountEvent::TransferRefunded { amount, .. }
+                    | AccountEvent::RefundStranded { amount, .. } => given += *amount,
+                    _ => {}
+                }
+            }
+            taken == given
+        })
         .invariant("NoTransferLeftPending", |bank| {
             bank.instances(Transfer).all(|(_, state)| !matches!(state, TransferState::Pending(_)))
         })
@@ -63,8 +93,32 @@ pub fn bank() -> Model {
                 matches!(state, TransferState::Completed | TransferState::Failed { .. })
             })
         })
-        .sometimes("ATransferCompletes", |bank| {
-            bank.instances(Transfer).any(|(_, state)| *state == TransferState::Completed)
+        .relation(
+            "AClaimedNameBelongsToItsCustomer",
+            (Customer, UsernameClaim),
+            |(customer, claim)| match claim.state {
+                ClaimState::Claimed { customer_id } if customer_id == customer.id() => {
+                    matches!(customer.state, CustomerState::Registered { username, .. }
+                        if username == claim.id())
+                }
+                _ => true,
+            },
+        )
+        .relation(
+            "ARegisteredCustomerHoldsTheirName",
+            (Customer, UsernameClaim),
+            |(customer, claim)| match customer.state {
+                CustomerState::Registered { username, .. } if username == claim.id() => {
+                    matches!(claim.state, ClaimState::Claimed { customer_id }
+                        if customer_id == customer.id())
+                }
+                _ => true,
+            },
+        )
+        // The bank can be used: a customer can end up with money in an account.
+        .sometimes("AnAccountHoldsMoney", |bank| {
+            bank.instances(Account)
+                .any(|(_, state)| matches!(state, AccountState::Open(open) if open.balance > 0))
         })
         .build()
         .expect("the bank is well defined")

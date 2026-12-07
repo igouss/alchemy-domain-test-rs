@@ -1,10 +1,11 @@
 use super::{Transfer, TransferEvent};
+use crate::Cents;
 use alchemy_domain_test::prelude::*;
 
 #[derive(Clone, Debug, PartialEq, Message)]
 pub enum PartyEvent {
-    PaysOut { amount: Int },
-    PaidIn { amount: Int },
+    PaysOut { amount: Cents },
+    PaidIn { amount: Cents },
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Message)]

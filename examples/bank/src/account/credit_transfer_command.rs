@@ -1,4 +1,5 @@
 use super::{Account, AccountEvent, AccountState};
+use crate::Cents;
 use alchemy_domain_test::prelude::*;
 
 /// Pay a transfer's amount into the destination account.
@@ -6,7 +7,7 @@ use alchemy_domain_test::prelude::*;
 pub struct CreditTransfer {
     pub account_id: Str,
     pub transfer_id: Str,
-    pub amount: Int,
+    pub amount: Cents,
 }
 
 /// The account is not open.

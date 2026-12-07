@@ -3,6 +3,7 @@
 //! the rules the bank keeps.
 
 mod accounts;
+mod customers;
 mod fraud;
 mod transfers;
 
@@ -23,12 +24,19 @@ fn opened(customer_id: &str) -> AccountEvent {
     }
 }
 
+/// Upstream: cloudflare-domain Bank.verify.test.ts "the bank keeps its promises", as a customer
 #[test]
 #[story]
 fn the_bank_keeps_its_rules() {
     let report = Verify::new(&in_memory())
         .provide(CurrentActor::Customer("c-1"))
         .commands([
+            act(RegisterCustomer {
+                customer_id: "c-1",
+                name: "sam",
+                username: "sam",
+                tax_id: "tax-sam",
+            }),
             act(OpenAccount { account_id: "a-1", owner: "sam", tax_id: "tax-sam" }),
             act(OpenAccount { account_id: "a-2", owner: "sam", tax_id: "tax-sam" }),
             act(DepositMoney { account_id: "a-1", amount: 700 }),
@@ -44,14 +52,78 @@ fn the_bank_keeps_its_rules() {
     assert_eq!(
         report.to_string(),
         [
-            "  ✓ Account.NeverOverdrawn (invariant): checked, looked at 424 times",
-            "  ✓ Account.WithinDailyLimit (invariant): checked, looked at 424 times",
-            "  ✓ Account.AClosedAccountStaysClosed (transition): checked, looked at 424 times",
-            "  ✓ Account.AFrozenAccountStaysFrozen (transition): checked, looked at 424 times",
-            "  ✓ Bank.NoTransferLeftPending (model invariant): checked, looked at 1817 times",
-            "  ✓ Bank.EveryTransferEnds (eventually): checked, looked at 449 times",
-            "  ✓ Bank.ATransferCompletes (sometimes): reached, looked at 6 times",
-            "  449 sequences run",
+            "  ✓ Account.NeverOverdrawn (invariant): checked, looked at 725 times",
+            "  ✓ Account.WithinDailyLimit (invariant): checked, looked at 725 times",
+            "  ✓ Account.AClosedAccountStaysClosed (transition): checked, looked at 725 times",
+            "  ✓ Account.AFrozenAccountStaysFrozen (transition): checked, looked at 725 times",
+            "  ✓ UsernameClaim.AClaimedNameStaysWithItsHolder (transition): checked, looked at 221 times",
+            "  ✓ RegisterCustomer.TheNameGoesToWhoRegistered (transition): checked, looked at 221 times",
+            "      not proved: a decision's rules are only checked (the decision prover is not ported)",
+            "  ✓ RegisterCustomer.OnlyAFreeNameIsClaimed (transition): checked, looked at 221 times",
+            "      not proved: a decision's rules are only checked (the decision prover is not ported)",
+            "  ✓ Bank.TransfersLoseNoMoney (model invariant): checked, looked at 2395 times",
+            "  ✓ Bank.NoTransferLeftPending (model invariant): checked, looked at 2395 times",
+            "  ✓ Bank.AClaimedNameBelongsToItsCustomer (relation): checked, looked at 2395 times",
+            "      not proved: a relation is only checked (the relation prover is not ported)",
+            "  ✓ Bank.ARegisteredCustomerHoldsTheirName (relation): checked, looked at 2395 times",
+            "      not proved: a relation is only checked (the relation prover is not ported)",
+            "  ✓ Bank.EveryTransferEnds (eventually): checked, looked at 634 times",
+            "  ✓ Bank.AnAccountHoldsMoney (sometimes): reached, looked at 151 times",
+            "  634 sequences run",
+        ]
+        .join("\n")
+    );
+}
+
+/// Upstream: cloudflare-domain Bank.verify.test.ts "the bank keeps its promises", as a support
+/// agent: what only an agent does, and registrations no customer session can send for another.
+#[test]
+#[story]
+fn the_bank_keeps_its_rules_when_an_agent_acts() {
+    let report = Verify::new(&in_memory())
+        .provide(CurrentActor::Agent("support-7"))
+        .commands([
+            act(RegisterCustomer {
+                customer_id: "c-1",
+                name: "sam",
+                username: "sam",
+                tax_id: "tax-sam",
+            }),
+            act(RegisterCustomer {
+                customer_id: "c-2",
+                name: "alex",
+                username: "sam",
+                tax_id: "tax-alex",
+            }),
+            act(DepositMoney { account_id: "c-1-main", amount: 700 }),
+            act(ChangeOwner { account_id: "c-1-main", customer_id: "c-2" }),
+            act(FreezeAccount { account_id: "c-1-main", reason: "kyc" }),
+        ])
+        .depth(3)
+        .walks(20, 8)
+        .run()
+        .expect("no sequence breaks a rule");
+    assert_eq!(
+        report.to_string(),
+        [
+            "  ✓ Account.NeverOverdrawn (invariant): checked, looked at 213 times",
+            "  ✓ Account.WithinDailyLimit (invariant): checked, looked at 213 times",
+            "  ✓ Account.AClosedAccountStaysClosed (transition): checked, looked at 213 times",
+            "  ✓ Account.AFrozenAccountStaysFrozen (transition): checked, looked at 213 times",
+            "  ✓ UsernameClaim.AClaimedNameStaysWithItsHolder (transition): checked, looked at 135 times",
+            "  ✓ RegisterCustomer.TheNameGoesToWhoRegistered (transition): checked, looked at 135 times",
+            "      not proved: a decision's rules are only checked (the decision prover is not ported)",
+            "  ✓ RegisterCustomer.OnlyAFreeNameIsClaimed (transition): checked, looked at 135 times",
+            "      not proved: a decision's rules are only checked (the decision prover is not ported)",
+            "  ✓ Bank.TransfersLoseNoMoney (model invariant): checked, looked at 590 times",
+            "  ✓ Bank.NoTransferLeftPending (model invariant): checked, looked at 590 times",
+            "  ✓ Bank.AClaimedNameBelongsToItsCustomer (relation): checked, looked at 590 times",
+            "      not proved: a relation is only checked (the relation prover is not ported)",
+            "  ✓ Bank.ARegisteredCustomerHoldsTheirName (relation): checked, looked at 590 times",
+            "      not proved: a relation is only checked (the relation prover is not ported)",
+            "  ✓ Bank.EveryTransferEnds (eventually): checked, looked at 175 times",
+            "  ✓ Bank.AnAccountHoldsMoney (sometimes): reached, looked at 64 times",
+            "  175 sequences run",
         ]
         .join("\n")
     );

@@ -17,11 +17,11 @@ fn opened(owner: &str) -> AccountEvent {
 }
 
 /// A transfer from one account to another, as its customer requested it.
-fn requested(from: &str, to: &str, amount: i64) -> TransferEvent {
+fn requested(from: &str, to: &str, amount: u32) -> TransferEvent {
     TransferEvent::TransferRequested {
         from: from.into(),
         to: to.into(),
-        amount: Int::new(amount),
+        amount: Cents::new(amount),
         requested_by: CurrentActor::Customer(from.into()),
         needs_approval: false,
     }

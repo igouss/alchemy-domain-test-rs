@@ -1,10 +1,11 @@
+use crate::Cents;
 use alchemy_domain_test::prelude::*;
 
 /// The external payment processor: pay a settlement back.
 #[derive(Clone, Debug, PartialEq, Message)]
 pub struct Refund {
     pub settlement_id: Str,
-    pub amount: Int,
+    pub amount: Cents,
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]

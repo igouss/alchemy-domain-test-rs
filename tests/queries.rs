@@ -27,21 +27,21 @@ fn sam() -> ForAccount {
     ForAccount { account: "sam-1" }
 }
 #[story]
-fn row(seq: u32, amount: i64) -> LedgerRow {
+fn row(seq: u32, amount: u32) -> LedgerRow {
     LedgerRow {
         id: format!("Account/sam-1:{seq}"),
         account: "sam-1",
         kind: MovementKind::Deposit,
-        amount: amount.into(),
+        amount: Cents::new(amount),
     }
 }
 
 /// A ledger row's amount, as a pattern.
 #[derive(Debug)]
-struct Amount(i64);
+struct Amount(u32);
 impl Matches<LedgerRow> for Amount {
     fn matches(&self, row: &LedgerRow) -> bool {
-        row.amount == self.0
+        row.amount == Cents::new(self.0)
     }
 }
 
@@ -53,11 +53,11 @@ fn opened_account() -> Story<WhiteBox> {
 
 /// Sam's account, opened, with these deposits (at least one).
 #[story]
-fn deposits(amounts: &[i64]) -> Story<WhiteBox, After<DepositMoney>> {
+fn deposits(amounts: &[u32]) -> Story<WhiteBox, After<DepositMoney>> {
     let account = Account::at("sam-1");
-    let mut amounts = amounts.iter().map(|&amount| Int::new(amount));
+    let mut amounts = amounts.iter().map(|&amount| Cents::new(amount));
     let first = amounts.next().expect("a deposit");
-    let mut balance = first;
+    let mut balance = first.get();
     let mut story = opened_account()
         .when(DepositMoney { account_id: "sam-1", amount: first })
         .then(&account, [AccountEvent::MoneyDeposited { amount: first, balance_after: balance }]);
@@ -133,7 +133,7 @@ struct LargeMovementsOf;
 
 impl Query for LargeMovementsOf {
     const NAME: &'static str = "LargeMovementsOf";
-    type Input = i64;
+    type Input = Cents;
     type Output = Page<LedgerRow>;
     type Rejection = Never;
 }
@@ -151,7 +151,7 @@ impl AnswersPages<LargeMovementsOf> for LargeLedgerRows {
 
     fn answer_page(
         &self,
-        min: &i64,
+        min: &Cents,
         page: &PageRequest,
         ask: &Ask<'_>,
     ) -> Exit<Page<LedgerRow>, Never> {
@@ -244,7 +244,7 @@ fn a_handler_scopes_a_cross_key_result_to_what_the_caller_may_see() {
             [opened("kim"), AccountEvent::MoneyDeposited { amount: 700, balance_after: 700 }],
         )
         .provide(CurrentActor::Customer("sam"))
-        .query_rows(LargeMovementsOf, 100, PageOptions::new(), [row(2, 500)])
+        .query_rows(LargeMovementsOf, Cents::new(100), PageOptions::new(), [row(2, 500)])
         .check_on(&ledgers(Take::DEFAULT));
 }
 
@@ -260,13 +260,13 @@ fn a_paged_query_takes_its_page_sizes_from_the_value_each_run_builds() {
     Story::new()
         .given(&sam, history.clone())
         .provide(CurrentActor::Customer("sam"))
-        .query_rows(LargeMovementsOf, 1, PageOptions::new(), [row(2, 500)])
-        .query_rows(LargeMovementsOf, 1, PageOptions::new().take(5), [row(2, 500)])
+        .query_rows(LargeMovementsOf, Cents::new(1), PageOptions::new(), [row(2, 500)])
+        .query_rows(LargeMovementsOf, Cents::new(1), PageOptions::new().take(5), [row(2, 500)])
         .check_on(&ledgers(Take { default: 1, max: 1 }));
     Story::new()
         .given(&sam, history)
         .provide(CurrentActor::Customer("sam"))
-        .query_rows(LargeMovementsOf, 1, PageOptions::new(), [row(2, 500), row(3, 5)])
+        .query_rows(LargeMovementsOf, Cents::new(1), PageOptions::new(), [row(2, 500), row(3, 5)])
         .check_on(&ledgers(Take { default: 2, max: 2 }));
 }
 
@@ -317,8 +317,6 @@ fn the_ledger_projection_records_each_movement_its_owner_reads_them_a_page_at_a_
 }
 
 /// Upstream: cloudflare-domain Bank.story.test.ts "the ledger is as private as the account: agents read it, other customers can't"
-///
-/// The bank's `CurrentActor::System` stands in for upstream's support agent.
 #[test]
 #[story]
 fn the_ledger_is_as_private_as_the_account_agents_read_it_other_customers_cant() {
@@ -327,7 +325,7 @@ fn the_ledger_is_as_private_as_the_account_agents_read_it_other_customers_cant()
             &Account::at("a-1"),
             [opened("sam"), AccountEvent::MoneyDeposited { amount: 10_000, balance_after: 10_000 }],
         )
-        .provide(CurrentActor::System("support-7"))
+        .provide(CurrentActor::Agent("support-7"))
         .query_rows(
             AccountMovements,
             ForAccount { account: "a-1" },

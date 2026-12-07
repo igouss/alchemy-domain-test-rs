@@ -2,7 +2,7 @@ use super::{Transfer, TransferEvent, TransferState};
 use crate::CurrentActor;
 use alchemy_domain_test::prelude::*;
 
-/// The bank approves a large transfer before its approval window closes.
+/// A support agent approves a large transfer before its approval window closes.
 #[derive(Clone, Debug, PartialEq, Message, Symbolic)]
 pub struct ApproveTransfer {
     pub transfer_id: Str,
@@ -10,7 +10,7 @@ pub struct ApproveTransfer {
 
 #[derive(Clone, Debug, PartialEq, Message)]
 pub enum ApproveRejection {
-    /// Only the bank approves a transfer: a customer may not.
+    /// Only a support agent approves a transfer.
     NotPermitted,
     /// The transfer is not waiting for approval: it never needed it, or it expired.
     NotAwaitingApproval,
@@ -32,7 +32,7 @@ impl Handles<ApproveTransfer> for Transfer {
         cx: &Cx<'_>,
     ) -> Result<Vec<TransferEvent>, ApproveRejection> {
         let approved_by = CurrentActor::of(cx);
-        if matches!(approved_by, CurrentActor::Customer(_)) {
+        if !matches!(approved_by, CurrentActor::Agent(_)) {
             return Err(ApproveRejection::NotPermitted);
         }
         let TransferState::AwaitingApproval(details) = state else {

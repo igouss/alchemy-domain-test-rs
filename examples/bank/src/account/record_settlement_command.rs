@@ -1,4 +1,5 @@
 use super::{Account, AccountEvent, AccountState};
+use crate::Cents;
 use alchemy_domain_test::prelude::*;
 
 /// Money a payment processor settled on an account. It reports a fact that
@@ -8,7 +9,7 @@ use alchemy_domain_test::prelude::*;
 pub struct RecordSettlement {
     pub account_id: Str,
     pub settlement_id: Str,
-    pub amount: Int,
+    pub amount: Cents,
 }
 
 impl Command for RecordSettlement {

@@ -4,6 +4,7 @@
 //! subdomain, the model and the request context at the crate root.
 
 pub mod account;
+pub mod customer;
 pub mod fraud;
 pub mod ledger;
 pub mod risk;
@@ -13,12 +14,15 @@ pub mod transfer;
 
 mod bank_model;
 mod current_actor_context;
+mod money;
 
 pub use account::*;
 pub use bank_model::*;
 pub use current_actor_context::*;
+pub use customer::*;
 pub use fraud::*;
 pub use ledger::*;
+pub use money::*;
 pub use risk::*;
 pub use settlement::*;
 pub use statement::*;

@@ -6,17 +6,18 @@ use alchemy_domain_test::story::WhiteBox;
 use alchemy_domain_test::telemetry::{Counter, SpanKind};
 
 #[story]
-fn transfer(amount: i64) -> RequestTransfer {
-    RequestTransfer { transfer_id: "t-1", from: "a-1", to: "a-2", amount: amount.into() }
+fn transfer(amount: u32) -> RequestTransfer {
+    RequestTransfer { transfer_id: "t-1", from: "a-1", to: "a-2", amount: Cents::new(amount) }
 }
 /// A transfer the bank's own code requested: one over the approval
 /// threshold waits for an approval.
 #[story]
-fn requested(amount: i64) -> TransferEvent {
+fn requested(amount: u32) -> TransferEvent {
+    let amount = Cents::new(amount);
     TransferEvent::TransferRequested {
         from: "a-1",
         to: "a-2",
-        amount: amount.into(),
+        amount,
         requested_by: CurrentActor::System("bank"),
         needs_approval: amount > APPROVAL_THRESHOLD,
     }
@@ -24,15 +25,12 @@ fn requested(amount: i64) -> TransferEvent {
 
 /// Sam's account with a balance, and kim's, empty.
 #[story]
-fn accounts(balance: i64) -> Story<WhiteBox> {
-    let balance = Int::new(balance);
+fn accounts(balance: u32) -> Story<WhiteBox> {
+    let amount = Cents::new(balance);
     Story::new()
         .given(
             &Account::at("a-1"),
-            [
-                opened("sam"),
-                AccountEvent::MoneyDeposited { amount: balance, balance_after: balance },
-            ],
+            [opened("sam"), AccountEvent::MoneyDeposited { amount, balance_after: amount.get() }],
         )
         .given(&Account::at("a-2"), [opened("kim")])
 }

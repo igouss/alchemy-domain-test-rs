@@ -95,7 +95,7 @@ pub(crate) struct Consumers {
 /// A rule that holds across the model: an invariant, a relation, an
 /// `eventually` or a `sometimes`.
 pub(crate) struct ModelRule {
-    /// As reports name it: `Bank.ATransferCompletes`.
+    /// As reports name it: `Bank.AnAccountHoldsMoney`.
     pub id: RuleId,
     pub kind: RuleKind,
     pub holds: WorldRule,

@@ -71,6 +71,12 @@ fn a_verification_records_nothing() {
     Verify::new(&story)
         .provide(CurrentActor::Customer("sam"))
         .commands([
+            act(RegisterCustomer {
+                customer_id: "sam",
+                name: "sam",
+                username: "sam",
+                tax_id: "tax-sam",
+            }),
             act(OpenAccount { account_id: "a-1", owner: "sam", tax_id: "tax-sam" }),
             act(OpenAccount { account_id: "a-2", owner: "sam", tax_id: "tax-sam" }),
             // Settled before the account opens, it is refunded.

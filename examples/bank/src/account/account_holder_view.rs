@@ -1,7 +1,7 @@
 use super::{Account, AccountEvent, AccountState};
 use alchemy_domain_test::prelude::*;
 
-/// Who holds an account and what it holds, as the holder's card shows it.
+/// Who holds an account and what it holds.
 #[derive(Clone, Debug, Default, PartialEq, Message)]
 pub struct Holder {
     pub owner: Option<Str>,
@@ -10,21 +10,15 @@ pub struct Holder {
     pub folded: u32,
 }
 
-/// What `AccountHolder` emits for each movement, with the holder after it.
-#[derive(Clone, Debug, PartialEq, Message)]
-pub enum HolderEvent {
-    BalanceMoved { balance: Int },
-}
-
-/// Each account's holder and balance, emitting every movement: what the
-/// `HolderCards` projection reads, with the holder as it stands.
+/// Each account's holder and balance, as of every event it folded, a
+/// roll-up included.
 #[derive(Debug)]
 pub struct AccountHolder;
 
 impl View for AccountHolder {
     const NAME: &'static str = "AccountHolder";
     type State = Holder;
-    type Event = HolderEvent;
+    type Event = Never;
     fn sources(sources: &mut ViewSources<Self>) {
         sources.from::<Account>();
     }
@@ -48,12 +42,5 @@ impl Folds<Account> for AccountHolder {
         }
         holder.folded += 1;
         holder
-    }
-
-    fn emit(fold: &Fold<'_, Account>, _: &Holder, after: &Holder) -> Vec<HolderEvent> {
-        match fold.event.balance_after() {
-            Some(_) => vec![HolderEvent::BalanceMoved { balance: after.balance }],
-            None => Vec::new(),
-        }
     }
 }

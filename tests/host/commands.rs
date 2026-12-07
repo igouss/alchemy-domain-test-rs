@@ -5,7 +5,7 @@
 
 use alchemy_domain_test::host::{Caller, Host, SendError, SendOptions};
 use alchemy_domain_test::prelude::*;
-use bank_domain::{Balance, CurrentActor, WithdrawMoney, bank};
+use bank_domain::{Balance, Cents, CurrentActor, WithdrawMoney, bank};
 
 use super::customers::{Account, DeleteAccount, ForgetOwner};
 use super::{AccountEvent, Bank, Deposit, Note, Open};
@@ -123,8 +123,8 @@ fn sams_account(host: &alchemy_domain_test::host::Host) {
 }
 
 #[story]
-fn withdraw(amount: i64) -> WithdrawMoney {
-    WithdrawMoney { account_id: "a-1", amount: amount.into() }
+fn withdraw(amount: u32) -> WithdrawMoney {
+    WithdrawMoney { account_id: "a-1", amount: Cents::new(amount) }
 }
 
 #[test]

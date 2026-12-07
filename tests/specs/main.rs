@@ -35,7 +35,7 @@ struct CrudBank {
 
 impl CrudBank {
     /// Record a movement on an account, as its next version.
-    fn moved(&mut self, account: &Str, kind: MovementKind, amount: Int, balance: Int) {
+    fn moved(&mut self, account: &Str, kind: MovementKind, amount: Cents, balance: Int) {
         let row = self.accounts.entry(account.to_string()).or_default();
         row.balance = balance;
         row.version += 1;
@@ -106,8 +106,8 @@ impl Sends<DepositMoney> for CrudBank {
         let refused = self.account(&deposit.account_id).open_for(services);
         ready(if let Err(refusal) = refused {
             Exit::Failure(refusal.into())
-        } else if deposit.amount > 10_000 {
-            Exit::Failure(DepositRejection::TooLarge { max: Int::new(10_000) })
+        } else if deposit.amount > Cents::new(10_000) {
+            Exit::Failure(DepositRejection::TooLarge { max: Cents::new(10_000) })
         } else {
             let balance = self.account(&deposit.account_id).balance + deposit.amount;
             self.moved(&deposit.account_id, MovementKind::Deposit, deposit.amount, balance);
@@ -148,7 +148,7 @@ impl Asks<AccountTotal> for CrudBank {
         let rows: Vec<&LedgerRow> =
             (self.ledger.values()).filter(|row| row.account == input.account).collect();
         ready(Exit::Success(Total {
-            total: rows.iter().map(|row| row.amount).sum(),
+            total: rows.iter().map(|row| row.amount.get()).sum(),
             movements: rows.len(),
         }))
     }

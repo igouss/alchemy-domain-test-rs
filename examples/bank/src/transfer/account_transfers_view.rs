@@ -1,4 +1,5 @@
 use super::{Transfer, TransferEvent};
+use crate::Cents;
 use alchemy_domain_test::prelude::*;
 
 /// Which way a transfer moved money, seen from one account.
@@ -12,7 +13,7 @@ pub enum Direction {
 #[derive(Clone, Debug, PartialEq, Message)]
 pub struct TransferMoved {
     pub transfer_id: Str,
-    pub amount: Int,
+    pub amount: Cents,
     pub direction: Direction,
 }
 

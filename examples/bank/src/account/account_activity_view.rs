@@ -19,6 +19,7 @@ impl Folds<Account> for AccountActivity {
         match fold.event {
             AccountEvent::AccountFrozen { .. }
             | AccountEvent::AccountClosed
+            | AccountEvent::OwnerChanged { .. }
             | AccountEvent::RefundStranded { .. }
             | AccountEvent::SettlementOnClosedAccount { .. } => vec![fold.event.clone()],
             _ => vec![],

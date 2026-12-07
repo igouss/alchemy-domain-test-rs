@@ -38,7 +38,7 @@ async fn both<A: Future, B: Future>(a: A, b: B) -> (A::Output, B::Output) {
 /// The bank, with Alice's account holding `balance` and Bob's empty, each
 /// opened by its owner.
 #[story]
-fn accounts(balance: i64) -> Host {
+fn accounts(balance: u32) -> Host {
     let host = Host::builder(bank())
         .adapter::<Score, _, _>(|_| async { Ok(Scored { risk: 0.0 }) })
         .build()
@@ -52,19 +52,19 @@ fn accounts(balance: i64) -> Host {
         let by_owner = Caller::new().provide(CurrentActor::Customer(id.into()));
         host.send_with(open, SendOptions::default().by(by_owner)).unwrap();
     }
-    host.send(DepositMoney { account_id: "alice", amount: balance.into() }).unwrap();
+    host.send(DepositMoney { account_id: "alice", amount: Cents::new(balance) }).unwrap();
     host
 }
 
 /// Alice's transfer to Bob, waiting for an approval over the threshold.
 #[story]
-fn input(amount: i64) -> TransferInput {
+fn input(amount: u32) -> TransferInput {
     TransferInput {
         from: "alice",
         to: "bob",
-        amount: amount.into(),
+        amount: Cents::new(amount),
         requested_by: CurrentActor::Customer("alice"),
-        needs_approval: amount > APPROVAL_THRESHOLD,
+        needs_approval: Cents::new(amount) > APPROVAL_THRESHOLD,
     }
 }
 
@@ -96,7 +96,7 @@ fn a_run_waits_for_its_signal_and_its_rejection_is_its_result() {
     host.signal(ExecuteTransfer, "t-1", Approval, ApprovalOutcome::Approved).unwrap();
     block_on(host.settle()).unwrap();
     let short =
-        DebitRejection::InsufficientFunds { balance: 10_000.into(), requested: 20_000.into() };
+        DebitRejection::InsufficientFunds { balance: 10_000.into(), requested: Cents::new(20_000) };
     assert_eq!(
         block_on(host.result(ExecuteTransfer, "t-1")),
         Err(SagaError::Rejected(TransferRefused::Debit(short)))

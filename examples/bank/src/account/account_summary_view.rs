@@ -12,13 +12,16 @@ pub struct Summary {
     pub closed: bool,
 }
 
+/// The current balance and status of one account. It emits every event it
+/// applies, each with the summary after it: what `AccountCards` and
+/// `CustomerDashboard` read.
 #[derive(Debug)]
 pub struct AccountSummary;
 
 impl View for AccountSummary {
     const NAME: &'static str = "AccountSummary";
     type State = Summary;
-    type Event = Never;
+    type Event = AccountEvent;
     fn sources(sources: &mut ViewSources<Self>) {
         sources.from::<Account>();
     }
@@ -35,10 +38,25 @@ impl Folds<Account> for AccountSummary {
                 summary.customer_id = Some(customer_id.clone());
                 summary.owner = Some(owner.clone());
             }
+            AccountEvent::OwnerChanged { customer_id, .. } => {
+                summary.customer_id = Some(customer_id.clone());
+            }
             AccountEvent::AccountFrozen { .. } => summary.frozen = true,
             AccountEvent::AccountClosed => summary.closed = true,
             _ => {}
         }
         summary
+    }
+
+    fn emit(fold: &Fold<'_, Account>, _: &Summary, _: &Summary) -> Vec<AccountEvent> {
+        let applied = fold.event.balance_after().is_some()
+            || matches!(
+                fold.event,
+                AccountEvent::AccountOpened { .. }
+                    | AccountEvent::OwnerChanged { .. }
+                    | AccountEvent::AccountFrozen { .. }
+                    | AccountEvent::AccountClosed
+            );
+        if applied { vec![fold.event.clone()] } else { Vec::new() }
     }
 }

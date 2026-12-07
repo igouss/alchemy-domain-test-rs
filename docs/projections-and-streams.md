@@ -36,7 +36,7 @@ impl Projects<Transfer> for Ledger {
 
 Model::builder("Bank")
     .projection(|r| Ledger { store: r.shared() })   // each run its own Rc<LedgerStore>
-    .projection(|_| AccountCards)                    // sources.from::<Account>().writes::<AccountCard>()
+    .projection(|_| AccountCards)                    // sources.from::<Emitted<AccountSummary>>().writes::<AccountCard>()
     .stream(AccountCard)                     // impl Stream for AccountCard { type Event = CardEvent; }
 ```
 

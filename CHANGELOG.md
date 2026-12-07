@@ -41,6 +41,8 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
 - **Models defined at run time**: the `dynamic` layer (`ModelSpec`, `Val`, `DynStory`) that the typed API is
   built on, and that the wasm binding (not published) uses to run upstream's own JavaScript tests against this
   runtime; `conformance/RESULTS.md` lists the results.
+- **Model rules** read the model through `World`: each aggregate's instances and their states, every event they
+  hold (`World::events`), views and what they emitted, streams' entries, saga runs, the vault and the clock.
 - **A model outside a story**: `Host` sends commands, runs policies and sagas, schedules, reads views and
   queries, and rewrites and compacts, in memory.
 - **Telemetry**: the spans and metrics upstream records, through `Tracer` and `Meter`, with an in-memory
@@ -56,8 +58,9 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
   checks about them are not ported. Keys are strings.
 - Not ported: Apis, CLIs, MCP tools, AI blocks, hosting on a platform (Durable Objects, a deployed server),
   `TwoPhase`, the live vault, projection `Options` (`version`, `batch`), query `atLeast` and middleware,
-  stream reads through an Api, and the prover of decisions, relations, rewrites and compactions (those are
-  checked, not proved). See "What is not ported".
+  stream reads through an Api, who reads a view, transitions that read the command or request context, and the
+  prover of decisions, relations, rewrites and compactions (those are checked, not proved). See "What is not
+  ported".
 - `Verify` sends the command values it is given rather than values a solver picks from the code, and runs
   every policy (no `allow.skipped`); a search whose budget runs out fails.
 - Beyond upstream: drivers, `App`, black-box stories on any driver, `holds` and `Probe`, and

@@ -88,85 +88,69 @@ The library implements `Symbolic` for:
 What a report looks like (`tests/account_proof.rs`, on the example bank's `Account`):
 
 ```text
-Account (5.21s)
-  ✓ OpenAccount: 26 paths, accepted (51.57ms)
-  ✗ DepositMoney: 40 paths, accepted (69.40ms)
+Account (7.40s)
+  ✓ OpenAccount: 30 paths, accepted (60.17ms)
+  ✓ ChangeOwner: 30 paths, accepted (35.26ms)
+  ✗ DepositMoney: 72 paths, accepted (133.25ms)
     dies: Int addition overflowed
-      state:   Open(Open { customer_id: "", owner: "", balance: 9223372036854771713, frozen: None, today: Today { day: "1081-07-11T11:06:36.416Z", withdrawn: -9223372036854675807 } })
-      command: DepositMoney { account_id: "", amount: 8192 }
+      state:   Open(Open { customer_id: "", owner: "", balance: 9223372036854772992, frozen: None, today: Today { day: "1080-05-30T18:28:09.344Z", withdrawn: -9223372036854675807 } })
+      command: DepositMoney { account_id: "", amount: 4773 }
       context: CurrentActor absent
-      now:     1979-04-07T14:27:20.706Z
+      now:     1970-06-07T19:50:16.833Z
       sent as: "" at version 0
-  ✗ WithdrawMoney: 49 paths, accepted (405.97ms)
+  ✓ WithdrawMoney: 56 paths, accepted (434.25ms)
+  ✓ FreezeAccount: 32 paths, accepted (43.27ms)
+  ✓ CloseAccount: 40 paths, accepted (58.86ms)
+  ✓ DebitTransfer: 98 paths, accepted (181.41ms)
+  ✗ CreditTransfer: 46 paths, accepted (80.96ms)
     dies: Int addition overflowed
-      state:   Open(Open { customer_id: "", owner: "", balance: 16, frozen: None, today: Today { day: "1970-01-01T00:00:00.000Z", withdrawn: -9223372036854758800 } })
-      command: WithdrawMoney { account_id: "", amount: -9223372036854775679 }
-      context: CurrentActor absent
-      now:     1970-01-01T07:00:33.408Z
-      sent as: "" at version 6
-  ✓ FreezeAccount: 28 paths, accepted (36.21ms)
-  ✓ CloseAccount: 34 paths, accepted (45.59ms)
-  ✗ DebitTransfer: 60 paths, accepted (104.74ms)
-    dies: Int subtraction overflowed
       …
   …
   the state stays one its type allows
-    ✓ OpenAccount: proved (26 paths, 58.45ms)
-    ✓ DepositMoney: proved (40 paths, 78.91ms)
-    ✓ WithdrawMoney: proved (49 paths, 433.54ms)
-    ✓ FreezeAccount: proved (28 paths, 40.57ms)
-    ✓ CloseAccount: proved (34 paths, 45.45ms)
+    ✓ OpenAccount: proved (30 paths, 76.27ms)
+    ✓ ChangeOwner: proved (30 paths, 38.86ms)
+    ✓ DepositMoney: proved (72 paths, 163.01ms)
     …
   invariant NeverOverdrawn
-    ✓ OpenAccount: proved (26 paths, 46.57ms)
-    ✗ DepositMoney: violated (8 paths, 18.15ms)
-        state:   Open(Open { customer_id: "", owner: "", balance: 5, frozen: None, today: Today { day: "1969-12-31T23:59:59.973Z", withdrawn: 37 } })
-        command: DepositMoney { account_id: "", amount: -26 }
-        context: CurrentActor absent
-        now:     1970-01-01T00:00:00.038Z
-        sent as: "" at version 37
-        events:  [MoneyDeposited { amount: -26, balance_after: -21 }]
-        after:   Open(Open { customer_id: "", owner: "", balance: -21, frozen: None, today: Today { day: "1969-12-31T23:59:59.973Z", withdrawn: 37 } })
-    ✓ WithdrawMoney: proved (49 paths, 405.36ms)
-    ✓ FreezeAccount: proved (28 paths, 39.29ms)
-    ✓ CloseAccount: proved (34 paths, 45.43ms)
-    ✓ DebitTransfer: proved (60 paths, 150.26ms)
-    …
+    ✓ OpenAccount: proved (30 paths, 57.41ms)
+    ✓ ChangeOwner: proved (30 paths, 38.32ms)
+    ✓ DepositMoney: proved (72 paths, 159.60ms)
+    ✓ WithdrawMoney: proved (56 paths, 454.92ms)
+    ✓ FreezeAccount: proved (32 paths, 46.58ms)
+    ✓ CloseAccount: proved (40 paths, 57.11ms)
+    ✓ DebitTransfer: proved (98 paths, 222.47ms)
+    ✓ CreditTransfer: proved (46 paths, 85.95ms)
+    ✓ RefundTransfer: proved (46 paths, 88.21ms)
+    ✓ RecordSettlement: proved (46 paths, 94.61ms)
   invariant WithinDailyLimit
     …
   transition AClosedAccountStaysClosed
-    ✓ OpenAccount: proved (26 paths, 49.18ms)
+    ✓ OpenAccount: proved (30 paths, 56.01ms)
     …
   transition AFrozenAccountStaysFrozen
-    …
 ```
 
-The same aggregate in `Verify` (`tests/verify/account.rs`):
+An amount is the bank's `Cents`, at least 0 and at most a `u32` (`#[symbolic(range = 0..=4_294_967_295)]`), so
+money coming in cannot overdraw an account and money going out cannot overflow; a balance near the largest `i64`
+still overflows `balance + amount`, a death the proof finds and shows.
 
-- `AClosedAccountStaysClosed` and `AFrozenAccountStaysFrozen` are `Proved`.
-- The deposit the proof found is sent by the search to the account its solver named, the empty id, which the
-  test opens first; it breaks `NeverOverdrawn` there. A story shows it:
+The same aggregate in `Verify` (`tests/verify/account.rs`): every rule is `Proved`, and the deaths the proof
+found are shown with their stories, without failing it by themselves. A rule a proof breaks from a state the
+search reaches is broken by the command the proof found (`Overdrafts` in the same file):
 
 ```text
-Account.NeverOverdrawn (invariant) is broken: Account/ is Open(Open { customer_id: "ann", owner: "ann", balance: -26, frozen: None, today: Today { day: "2026-01-01T00:00:00.000Z", withdrawn: 0 } })
-  The sequence that breaks it, as a story:
-    Story::new()
-        .provide(Customer("ann"))
-        .when(OpenAccount { account_id: "", owner: "ann", tax_id: <redacted> })
-        .when(DepositMoney { account_id: "", amount: -26 })
-
-  ✗ Account.NeverOverdrawn (invariant): broken, looked at 88 times
-  ✓ Account.WithinDailyLimit (invariant): proved, looked at 88 times
-  ✓ Account.AClosedAccountStaysClosed (transition): proved, looked at 88 times
-  ✓ Account.AFrozenAccountStaysFrozen (transition): proved, looked at 88 times
-  ! Account.DepositMoney dies: Int addition overflowed, on DepositMoney { account_id: "", amount: 8192 } from Open(Open { customer_id: "", owner: "", balance: 9223372036854771713, frozen: None, today: Today { day: "1081-07-11T11:06:36.416Z", withdrawn: -9223372036854675807 } }), a state the rules allow
+  ✓ Account.NeverOverdrawn (invariant): proved, looked at 22 times
+  ✓ Account.WithinDailyLimit (invariant): proved, looked at 22 times
+  ✓ Account.AClosedAccountStaysClosed (transition): proved, looked at 22 times
+  ✓ Account.AFrozenAccountStaysFrozen (transition): proved, looked at 22 times
+  ! Account.DepositMoney dies: Int addition overflowed, on DepositMoney { account_id: "", amount: 4773 } from Open(Open { customer_id: "", owner: "", balance: 9223372036854772992, frozen: None, today: Today { day: "1080-05-30T18:28:09.344Z", withdrawn: -9223372036854675807 } }), a state the rules allow
       Story::new()
-          .clock("1979-04-07T14:27:20.706Z")
-          // from Open(Open { customer_id: "", owner: "", balance: 9223372036854771713, frozen: None, today: Today { day: "1081-07-11T11:06:36.416Z", withdrawn: -9223372036854675807 } }), a state the rules allow
-          .when(DepositMoney { account_id: "", amount: 8192 })  // dies: Int addition overflowed
-  ! Account.WithdrawMoney dies: Int addition overflowed, on WithdrawMoney { account_id: "", amount: -9223372036854775679 } from Open(Open { customer_id: "", owner: "", balance: 16, frozen: None, today: Today { day: "1970-01-01T00:00:00.000Z", withdrawn: -9223372036854758800 } }), a state the rules allow
-      …
-  95 sequences run
+          .clock("1970-06-07T19:50:16.833Z")
+          // from Open(Open { customer_id: "", owner: "", balance: 9223372036854772992, frozen: None, today: Today { day: "1080-05-30T18:28:09.344Z", withdrawn: -9223372036854675807 } }), a state the rules allow
+          .when(DepositMoney { account_id: "", amount: 4773 })  // dies: Int addition overflowed
+  ! Account.CreditTransfer dies: Int addition overflowed, …
+  …
+  25 sequences run
 ```
 
 A rule broken only from a state no sequence reaches is `Checked`, with upstream's wording, and the counterexample

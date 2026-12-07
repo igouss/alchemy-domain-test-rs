@@ -22,7 +22,7 @@ struct Redrafted;
 impl Projection for Redrafted {
     const NAME: &'static str = "Redrafted";
     fn sources(sources: &mut ProjectionSources<Self>) {
-        sources.from::<Account>().rewrites::<Account>().writes::<AccountCard>();
+        sources.from::<Account>().rewrites::<Account>().writes::<BalanceCard>();
     }
 }
 
@@ -30,8 +30,8 @@ impl Projects<Account> for Redrafted {
     fn project(&self, input: &Input<'_, Account>, writes: &mut StreamWrites) -> Result<(), Defect> {
         if let Some(balance) = balance_of(input.event) {
             writes
-                .append(AccountCard, CardEvent::BalanceChanged { balance, movements: 0 })
-                .replace(AccountCard, [CardEvent::BalanceChanged { balance, movements: 1 }]);
+                .append(BalanceCard, BalanceCardEvent::BalanceChanged { balance, movements: 0 })
+                .replace(BalanceCard, [BalanceCardEvent::BalanceChanged { balance, movements: 1 }]);
         }
         Ok(())
     }
@@ -45,8 +45,8 @@ impl Rewrites<Account> for Redrafted {
     ) -> Result<(), Defect> {
         if let Some(balance) = input.after.and_then(balance_of) {
             writes
-                .replace(AccountCard, [CardEvent::BalanceChanged { balance, movements: 2 }])
-                .append(AccountCard, CardEvent::BalanceChanged { balance, movements: 3 });
+                .replace(BalanceCard, [BalanceCardEvent::BalanceChanged { balance, movements: 2 }])
+                .append(BalanceCard, BalanceCardEvent::BalanceChanged { balance, movements: 3 });
         }
         Ok(())
     }
@@ -56,7 +56,7 @@ fn model() -> Model {
     Model::builder("Accounts")
         .aggregate(Account)
         .projection(|_| Redrafted)
-        .stream(AccountCard)
+        .stream(BalanceCard)
         .rewrite::<RestateBalances>()
         .build()
         .expect("a model")
@@ -79,11 +79,11 @@ fn a_write_handler_replaces_what_it_appended_for_its_input() {
             ],
         )
         .streamed(
-            AccountCard,
+            BalanceCard,
             "sam-1",
             [
-                CardEvent::BalanceChanged { balance: 100, movements: 1 },
-                CardEvent::BalanceChanged { balance: 150, movements: 1 },
+                BalanceCardEvent::BalanceChanged { balance: 100, movements: 1 },
+                BalanceCardEvent::BalanceChanged { balance: 150, movements: 1 },
             ],
         )
         .check_on(&InMemory::new(model()));
@@ -106,20 +106,20 @@ fn a_rewrite_handler_appends_after_every_entry() {
             ],
         )
         .streamed(
-            AccountCard,
+            BalanceCard,
             "sam-1",
             [
-                CardEvent::BalanceChanged { balance: 100, movements: 1 },
-                CardEvent::BalanceChanged { balance: 150, movements: 1 },
+                BalanceCardEvent::BalanceChanged { balance: 100, movements: 1 },
+                BalanceCardEvent::BalanceChanged { balance: 150, movements: 1 },
             ],
         )
         .rewrite(&sam, RestateBalances { balance_after: 7 })
         .streamed(
-            AccountCard,
+            BalanceCard,
             "sam-1",
             [
-                CardEvent::BalanceChanged { balance: 7, movements: 3 },
-                CardEvent::BalanceChanged { balance: 7, movements: 3 },
+                BalanceCardEvent::BalanceChanged { balance: 7, movements: 3 },
+                BalanceCardEvent::BalanceChanged { balance: 7, movements: 3 },
             ],
         )
         .check_on(&InMemory::new(model()));
@@ -134,13 +134,13 @@ fn a_rewrite_handler_appends_after_every_entry() {
         )
         .rewrite(&sam, RestateBalances { balance_after: 7 })
         .streamed(
-            AccountCard,
+            BalanceCard,
             "sam-1",
             [
-                CardEvent::BalanceChanged { balance: 7, movements: 2 },
-                CardEvent::BalanceChanged { balance: 7, movements: 2 },
-                CardEvent::BalanceChanged { balance: 7, movements: 3 },
-                CardEvent::BalanceChanged { balance: 7, movements: 3 },
+                BalanceCardEvent::BalanceChanged { balance: 7, movements: 2 },
+                BalanceCardEvent::BalanceChanged { balance: 7, movements: 2 },
+                BalanceCardEvent::BalanceChanged { balance: 7, movements: 3 },
+                BalanceCardEvent::BalanceChanged { balance: 7, movements: 3 },
             ],
         )
         .check_on(&InMemory::new(model()));

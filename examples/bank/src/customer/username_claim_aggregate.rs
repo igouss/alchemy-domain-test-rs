@@ -1,0 +1,42 @@
+use alchemy_domain_test::prelude::*;
+
+#[derive(Clone, Debug, Default, PartialEq, Message)]
+pub enum ClaimState {
+    #[default]
+    Free,
+    Claimed {
+        customer_id: Str,
+    },
+}
+
+#[derive(Clone, Debug, PartialEq, Message)]
+pub enum ClaimEvent {
+    UsernameClaimed { customer_id: Str },
+}
+
+/// One username, and who holds it. Uniqueness spans every customer, so it
+/// has an aggregate of its own, keyed by the username: every registration
+/// that asks for a name reads this one instance.
+#[derive(Debug)]
+pub struct UsernameClaim;
+
+impl Aggregate for UsernameClaim {
+    const NAME: &'static str = "UsernameClaim";
+    type State = ClaimState;
+    type Event = ClaimEvent;
+    type Commands = ();
+
+    fn evolve(_: ClaimState, event: &ClaimEvent, _: &Envelope<'_>) -> ClaimState {
+        let ClaimEvent::UsernameClaimed { customer_id } = event;
+        ClaimState::Claimed { customer_id: customer_id.clone() }
+    }
+
+    fn transitions() -> Vec<Transition<ClaimState>> {
+        vec![Transition::new("AClaimedNameStaysWithItsHolder", |before, after| match before {
+            ClaimState::Free => true,
+            ClaimState::Claimed { customer_id } => {
+                matches!(after, ClaimState::Claimed { customer_id: holder } if holder == customer_id)
+            }
+        })]
+    }
+}

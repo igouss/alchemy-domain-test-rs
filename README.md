@@ -16,8 +16,8 @@ use alchemy_domain_test::prelude::*;
 #[derive(Clone, Debug, PartialEq, Message)]
 pub enum AccountEvent {
     AccountOpened { customer_id: Str, owner: Str, tax_id: Redacted<Str> },
-    MoneyDeposited { amount: Int, balance_after: Int },
-    MoneyWithdrawn { amount: Int, balance_after: Int },
+    MoneyDeposited { amount: Cents, balance_after: Int },
+    MoneyWithdrawn { amount: Cents, balance_after: Int },
     ..
 }
 
@@ -46,9 +46,9 @@ impl Aggregate for Account {
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Symbolic)]
-pub struct DepositMoney { pub account_id: Str, pub amount: Int }
+pub struct DepositMoney { pub account_id: Str, pub amount: Cents }
 #[derive(Clone, Debug, PartialEq, Message)]
-pub enum DepositRejection { NotOpen, NotOwner, TooLarge { max: Int } }
+pub enum DepositRejection { NotOpen, NotOwner, TooLarge { max: Cents } }
 #[derive(Clone, Debug, PartialEq, Message)]
 pub struct Balance { pub balance: Int }
 
@@ -62,8 +62,9 @@ impl Handles<DepositMoney> for Account {
     fn target(command: &DepositMoney) -> String { command.account_id.to_string() }   // the instance it is for
     fn decide(state: &AccountState, command: &DepositMoney, cx: &Cx<'_>) -> Result<Vec<AccountEvent>, DepositRejection> {
         let open = state.open_for(&CurrentActor::of(cx))?;   // open, and the caller's own unless staff: NotOpen, NotOwner
-        if command.amount > 10_000 {
-            return Err(DepositRejection::TooLarge { max: Int::new(10_000) });
+        let max = Cents::new(10_000);
+        if command.amount > max {
+            return Err(DepositRejection::TooLarge { max });
         }
         Ok(vec![AccountEvent::MoneyDeposited { amount: command.amount, balance_after: open.balance + command.amount }])
     }
@@ -80,9 +81,10 @@ pub fn bank() -> Model {
 }
 ```
 
-Amounts and ids are `Int` and `Str`, this crate's values: they hold an `i64` and a string in a story, print as
-those do, and are symbolic while a prover runs the same code (see "Proving an aggregate's rules"). A domain
-that is never proved can hold `i64` and `String` as well.
+Balances and ids are `Int` and `Str`, this crate's values: they hold an `i64` and a string in a story, print as
+those do, and are symbolic while a prover runs the same code (see "Proving an aggregate's rules"). An amount is
+the bank's own `Cents`, an `Int` made from a `u32` (`#[symbolic(range = 0..=4_294_967_295)]`), so no command
+carries a negative one and a proof assumes none. A domain that is never proved can hold `i64` and `String` as well.
 
 `use alchemy_domain_test::prelude::*;` brings what a domain crate and its tests use routinely: the traits
 the blocks implement (with the `Message` and `Symbolic` derives), the values handlers are handed, and

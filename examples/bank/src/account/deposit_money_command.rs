@@ -1,4 +1,5 @@
 use super::{Account, AccountEvent, AccountState, Balance, Refusal};
+use crate::Cents;
 use crate::CurrentActor;
 use alchemy_domain_test::prelude::*;
 
@@ -6,14 +7,14 @@ use alchemy_domain_test::prelude::*;
 #[derive(Clone, Debug, PartialEq, Message, Symbolic)]
 pub struct DepositMoney {
     pub account_id: Str,
-    pub amount: Int,
+    pub amount: Cents,
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
 pub enum DepositRejection {
     NotOpen,
     NotOwner,
-    TooLarge { max: Int },
+    TooLarge { max: Cents },
 }
 
 impl From<Refusal> for DepositRejection {
@@ -41,8 +42,9 @@ impl Handles<DepositMoney> for Account {
         cx: &Cx<'_>,
     ) -> Result<Vec<AccountEvent>, DepositRejection> {
         let open = state.open_for(&CurrentActor::of(cx))?;
-        if command.amount > 10_000 {
-            return Err(DepositRejection::TooLarge { max: Int::new(10_000) });
+        let max = Cents::new(10_000);
+        if command.amount > max {
+            return Err(DepositRejection::TooLarge { max });
         }
         Ok(vec![AccountEvent::MoneyDeposited {
             amount: command.amount,

@@ -1,10 +1,11 @@
+use crate::Cents;
 use crate::account::{Account, AccountEvent};
 use alchemy_domain_test::prelude::*;
 
 /// A movement of money worth a second look, as `LargeMovements` emits it.
 #[derive(Clone, Debug, PartialEq, Message)]
 pub enum MovementEvent {
-    LargeMovement { amount: Int },
+    LargeMovement { amount: Cents },
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Message)]
@@ -27,7 +28,7 @@ impl View for LargeMovements {
     }
 }
 
-fn large(event: &AccountEvent) -> Option<Int> {
+fn large(event: &AccountEvent) -> Option<Cents> {
     match event {
         AccountEvent::MoneyDeposited { amount, .. }
         | AccountEvent::MoneyWithdrawn { amount, .. }

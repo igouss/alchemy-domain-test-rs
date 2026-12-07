@@ -1,4 +1,5 @@
 use super::{Account, AccountEvent};
+use crate::Cents;
 use alchemy_domain_test::prelude::*;
 
 /// What moved money on a statement line.
@@ -15,7 +16,7 @@ pub enum LineKind {
 #[derive(Clone, Debug, PartialEq, Message)]
 pub struct StatementLine {
     pub kind: LineKind,
-    pub amount: Int,
+    pub amount: Cents,
     pub balance: Int,
 }
 

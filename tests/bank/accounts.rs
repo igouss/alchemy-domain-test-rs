@@ -211,11 +211,11 @@ fn freezing_twice_records_nothing() {
                 opened("c-1"),
                 AccountEvent::AccountFrozen {
                     reason: "kyc",
-                    by: CurrentActor::System("support-7"),
+                    by: CurrentActor::Agent("support-7"),
                 },
             ],
         )
-        .provide(CurrentActor::System("support-7"))
+        .provide(CurrentActor::Agent("support-7"))
         .when(FreezeAccount { account_id: "a-1", reason: "again" })
         .then_nothing(&a1)
         .state_is(&a1, |account| {

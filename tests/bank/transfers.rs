@@ -2,11 +2,11 @@ use super::{in_memory, opened};
 use alchemy_domain_test::prelude::*;
 use bank_domain::*;
 
-fn requested(amount: i64, requested_by: CurrentActor, needs_approval: bool) -> TransferEvent {
+fn requested(amount: u32, requested_by: CurrentActor, needs_approval: bool) -> TransferEvent {
     TransferEvent::TransferRequested {
         from: "a-1".into(),
         to: "a-2".into(),
-        amount: Int::new(amount),
+        amount: Cents::new(amount),
         requested_by,
         needs_approval,
     }
@@ -51,7 +51,7 @@ fn a_transfer_debits_the_source_credits_the_destination_and_completes() {
 fn a_transfer_completes_the_process_manager_drives_both_accounts() {
     let (a1, a2, t1) = (Account::at("a-1"), Account::at("a-2"), Transfer::at("t-1"));
     let moved =
-        |direction| TransferMoved { transfer_id: "t-1".into(), amount: Int::new(40), direction };
+        |direction| TransferMoved { transfer_id: "t-1".into(), amount: Cents::new(40), direction };
     Story::new()
         .given(
             &a1,
@@ -186,7 +186,7 @@ fn a_large_transfer_waits_for_a_support_agents_approval() {
         .then(&t1, [requested(20_000, CurrentActor::Customer("c-1"), true)])
         .then_nothing(&a1)
         .view_is(TransferStatus, "t-1", |progress| progress.status() == Status::AwaitingApproval)
-        .provide(CurrentActor::System("support-7"))
+        .provide(CurrentActor::Agent("support-7"))
         .when(ApproveTransfer { transfer_id: "t-1" })
         .then(
             &t1,
@@ -196,7 +196,7 @@ fn a_large_transfer_waits_for_a_support_agents_approval() {
                     to: "a-2",
                     amount: 20_000,
                     requested_by: CurrentActor::Customer("c-1"),
-                    approved_by: CurrentActor::System("support-7"),
+                    approved_by: CurrentActor::Agent("support-7"),
                 },
                 TransferEvent::TransferCompleted,
             ],
@@ -243,7 +243,7 @@ fn an_unapproved_transfer_expires_when_its_approval_window_closes() {
         .clock("2026-01-02T09:00:00Z")
         .then(&t1, [TransferEvent::TransferFailed { reason: "not approved in time" }])
         // Approval and expiry race on the Transfer; expiry won, so approval is too late.
-        .provide(CurrentActor::System("support-7"))
+        .provide(CurrentActor::Agent("support-7"))
         .when(ApproveTransfer { transfer_id: "t-1" })
         .rejected(ApproveRejection::NotAwaitingApproval)
         .then_nothing(&a1)
@@ -277,7 +277,7 @@ fn a_transfer_to_a_closed_account_is_compensated() {
         )
         .then(&t1, [TransferEvent::TransferFailed { reason: "destination account not open" }])
         .view_is(TransferStatus, "t-1", |progress| {
-            progress.amount == Some(Int::new(40))
+            progress.amount == Some(Cents::new(40))
                 && progress.legs.debited
                 && !progress.legs.credited
                 && progress.legs.refunded

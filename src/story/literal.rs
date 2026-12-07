@@ -18,11 +18,11 @@ use std::sync::Arc;
 ///
 /// ```
 /// # use alchemy_domain_test::prelude::*;
-/// # use bank_domain::DepositMoney;
+/// # use bank_domain::AccountEvent;
 /// #[story]
 /// fn main() {
-///     let deposit = DepositMoney { account_id: "a-1", amount: 9_000_000_000 };
-///     assert_eq!(deposit.amount, 9_000_000_000);
+///     let deposited = AccountEvent::MoneyDeposited { amount: 5, balance_after: 9_000_000_000 };
+///     assert_eq!(deposited.balance_after(), Some(Int::new(9_000_000_000)));
 /// }
 /// ```
 ///
@@ -30,10 +30,23 @@ use std::sync::Arc;
 ///
 /// ```compile_fail
 /// # use alchemy_domain_test::prelude::*;
+/// # use bank_domain::AccountEvent;
+/// #[story]
+/// fn main() {
+///     let deposited =
+///         AccountEvent::MoneyDeposited { amount: 5, balance_after: 99_999_999_999_999_999_999 };
+/// }
+/// ```
+///
+/// A domain's own type says what it takes: the bank's `Cents` is a `u32`,
+/// so a negative amount is not one.
+///
+/// ```compile_fail
+/// # use alchemy_domain_test::prelude::*;
 /// # use bank_domain::DepositMoney;
 /// #[story]
 /// fn main() {
-///     let deposit = DepositMoney { account_id: "a-1", amount: 99_999_999_999_999_999_999 };
+///     let deposit = DepositMoney { account_id: "a-1", amount: -5 };
 /// }
 /// ```
 #[diagnostic::on_unimplemented(

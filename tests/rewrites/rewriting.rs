@@ -60,15 +60,15 @@ fn an_event_no_then_saw_before_a_rewrite_step_is_still_new_after_it() {
 #[story]
 fn a_projection_follows_a_rewrite_of_what_its_view_read() {
     let sam = Account::at("sam-1");
-    // The holder's card carried the name: the deposit itself is unchanged,
-    // but what the holder view read when the card was appended is not.
+    // The card carried the name: the deposit itself is unchanged, but what
+    // the summary read when the card was appended is not.
     Story::new()
         .given(
             &sam,
             [opened("sam"), AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }],
         )
         .rewrite(&sam, forget_sam())
-        .streamed_nothing(HolderCard, "sam-1")
+        .streamed_nothing(AccountCard, "sam-1")
         .check_on(&in_memory());
     Story::new()
         .given(
@@ -76,9 +76,14 @@ fn a_projection_follows_a_rewrite_of_what_its_view_read() {
             [opened("sam"), AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }],
         )
         .streamed(
-            HolderCard,
+            AccountCard,
             "sam-1",
-            [HolderCardEvent::CardChanged { owner: "sam", balance: 100 }],
+            [CardEvent::CardChanged {
+                customer_id: "sam",
+                owner: "sam",
+                balance: 100,
+                frozen: false,
+            }],
         )
         .check_on(&in_memory());
 }
@@ -101,18 +106,22 @@ fn a_projection_replaces_the_entries_it_appended_and_they_keep_their_seq() {
         )
         .rewrite(&sam, RestateBalances { balance_after: 7 })
         .streamed(
-            AccountCard,
+            BalanceCard,
             "sam-1",
             [
-                CardEvent::BalanceChanged { balance: 7, movements: 3 },
-                CardEvent::BalanceChanged { balance: 7, movements: 4 },
+                BalanceCardEvent::BalanceChanged { balance: 7, movements: 3 },
+                BalanceCardEvent::BalanceChanged { balance: 7, movements: 4 },
             ],
         )
         .state_is(&sam, |account| account.balance() == 7)
         .view_is(AccountSummary, "sam-1", |summary| summary.balance == 7 && summary.movements == 2)
         .when(DepositMoney { account_id: "sam-1", amount: 1 })
         .then(&sam, [AccountEvent::MoneyDeposited { amount: 1, balance_after: 8 }])
-        .streamed(AccountCard, "sam-1", [CardEvent::BalanceChanged { balance: 8, movements: 5 }])
+        .streamed(
+            BalanceCard,
+            "sam-1",
+            [BalanceCardEvent::BalanceChanged { balance: 8, movements: 5 }],
+        )
         .resource::<LedgerStore>(|ledger| {
             ledger.rows()
                 == vec![
@@ -324,10 +333,7 @@ fn a_projection_given_none_of_the_variants_a_rewrite_changes_need_not_follow_it(
             [
                 opened("sam"),
                 AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 },
-                AccountEvent::AccountFrozen {
-                    reason: "kyc",
-                    by: CurrentActor::System("support-7"),
-                },
+                AccountEvent::AccountFrozen { reason: "kyc", by: CurrentActor::Agent("support-7") },
             ],
         )
         .rewrite(&sam, ForgetOwner { customer_id: "sam" })
@@ -370,6 +376,7 @@ impl Rewrites<Account> for Misfiled {
 fn a_rewrite_handler_replaces_only_in_a_stream_it_writes() {
     let model = Model::builder("Accounts")
         .aggregate(Account)
+        .view(AccountSummary)
         .projection(|_| Misfiled)
         .projection(|_| AccountCards)
         .stream(AccountCard)
@@ -382,10 +389,7 @@ fn a_rewrite_handler_replaces_only_in_a_stream_it_writes() {
             &sam,
             [
                 opened("sam"),
-                AccountEvent::AccountFrozen {
-                    reason: "kyc",
-                    by: CurrentActor::System("support-7"),
-                },
+                AccountEvent::AccountFrozen { reason: "kyc", by: CurrentActor::Agent("support-7") },
             ],
         )
         .rewrite(&sam, ClearFreezes)

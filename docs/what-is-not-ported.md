@@ -48,6 +48,13 @@ Up: [README.md](../README.md)
   a found history with them: `Probe` reads the model mid-story, `Loose` lets a later command be rejected with no
   step saying so); the port's `Verify` checks its runs itself and replays nothing through a story. `Story.make`'s
   `host` (an AI process hosted beside the model): AI blocks are not ported.
+- Of rules: a transition that reads the step's command or request context (upstream's `({ before, command,
+  after })`, and one that reads `CurrentActor`): a `Transition` is `fn(&S, &S) -> bool`, so the bank's
+  `MoneyLeavesOnlyByWithdrawalOrTransfer`, `OnlyAnAgentChangesTheOwner` and
+  `ContactDetails.AnAddressIsSealedForItsCustomer` are not ported ([prove/docs/upstreams-verify-tests-classified.md](../prove/docs/upstreams-verify-tests-classified.md)
+  says what porting it takes). And a model's rule over what a projection was given (upstream's `bank.Ledger`,
+  the bank's `LedgerIsGivenEveryDeposit`): a `World` holds instances and their events, views, what they emitted
+  and streams, not a projection's inputs.
 - Of a model's relations (`Domain.Relation`), their proof (Relations.ts, `Verify.model`). A relation is
   ported as a rule `Verify` checks, as upstream's search does (ModelSearch.ts `everywhere` checks it over every
   choice of distinct instances), and stands `Checked` at best (`Unproved::Relation`). Of the options a model is hosted with
@@ -79,6 +86,11 @@ Up: [README.md](../README.md)
   upstream's workflow engines (its own in memory and Effect Cluster's) replay a retried step.
 - Of views: a client's live reads, `watch` (a key's state as it changes) and `list` (a page of the events it
   emitted): a `Host` reads a key's state now (`Host::view`), and a story checks a key's state and what it emitted.
+  Nor who reads: upstream's `validate` judges each read through an Api by its caller (the bank's `mustOwn` on
+  `AccountSummary`, agents only on `AccountActivity`, a customer's own `CustomerDashboard`), and a read here
+  has no caller to judge (`Host::view`, `Effects::view`, a story's view steps), so a view says nothing of who
+  may read it. A query does: its handler reads who asks (`Ask::get`), as the bank's `CustomerAddress` and
+  `AccountMovements` do.
 - Of streams: reads through an Api (`peek`, `watch`, `events`, `list` and their `validate`), and a key type a
   writer must share (keys are strings here).
 - Of telemetry: the spans of what is not ported (an Api's reads and the trace a live read carries to the server,

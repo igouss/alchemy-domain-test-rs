@@ -5,7 +5,7 @@ use std::fmt;
 
 /// A rule, by what owns it (an aggregate, or the model for one of the
 /// model's rules) and its own name: `Account.NeverOverdrawn`, or
-/// `Bank.ATransferCompletes`.
+/// `Bank.AnAccountHoldsMoney`.
 #[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct RuleId {
     owner: Name,

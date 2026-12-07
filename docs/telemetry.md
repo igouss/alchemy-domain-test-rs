@@ -52,8 +52,11 @@ assert_eq!(decide.attribute(DomainAttribute::Outcome), Some(&"TooLarge"));
   its own and links to its cause: a scheduled command's decide (with no send: upstream's timer commits it on the
   server), a saga run, a projection batch.
 - A handler annotates the span it runs in with `cx.annotate(key, value)` in `decide`, `Effects::annotate` in a
-  policy or a saga, `Ask::annotate` in a query, and reads its context with `span()`. Nothing from a payload is
-  recorded otherwise. A value is read only when a tracer records it, so a proof's symbolic values never are.
+  policy or a saga, `Ask::annotate` in a query, and reads its context with `span()`. Nothing else from a payload is
+  recorded, but how a span ends: a saga run's rejection, a refused call's error and a query's rejection end their
+  span as a failure with the value printed (`Failure("Debit(InsufficientFunds { balance: 100, requested: 600 })")`),
+  as upstream's span keeps the `Exit` it ends with. A value is read only when a tracer records it, so a proof's
+  symbolic values never are.
 - A handler in another language that opens a span of its own inside the one it runs in (upstream's
   `Effect.withSpan` around a client's `send`) acts through `Effects::in_span(context)`: what it sends,
   schedules, unschedules, calls, rewrites or compacts there is that span's child, and a saga run it starts links
