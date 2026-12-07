@@ -41,7 +41,13 @@ use super::{Driver, DriverFuture};
 ///     let account = Account::at("a-1");
 ///
 ///     Story::new()
-///         .given(&account, [AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }])
+///         .given(
+///             &account,
+///             [
+///                 AccountEvent::AccountOpened { customer_id: "sam", owner: "sam", tax_id: "tax-sam" },
+///                 AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 },
+///             ],
+///         )
 ///         .when(WithdrawMoney { account_id: "a-1", amount: 30 })
 ///         .then(&account, [AccountEvent::MoneyWithdrawn { amount: 30, balance_after: 70 }])
 ///         .replied(Balance { balance: 70 })

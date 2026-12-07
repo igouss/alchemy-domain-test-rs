@@ -3,33 +3,31 @@ Up: [README.md](../README.md)
 ## Policies, sagas, external systems
 
 ```rust
-impl Policy for FraudScreening {
-    const NAME: &'static str = "FraudScreening";
+impl Policy for SettlementRefund {
+    const NAME: &'static str = "SettlementRefund";
     fn sources(sources: &mut PolicySources<Self>) {
         sources.from::<Account>();
     }
 }
 
-impl Reacts<Account> for FraudScreening {
+impl Reacts<Account> for SettlementRefund {
     fn reacts_to(event: &AccountEvent) -> bool {
-        matches!(event, AccountEvent::MoneyWithdrawn { amount, .. } if *amount >= 1000)
+        matches!(event, AccountEvent::SettlementOnClosedAccount { .. })
     }
 
     async fn react(&self, cx: Effects, trigger: Trigger<Account>) {
-        let AccountEvent::MoneyWithdrawn { amount, .. } = trigger.event else {
-            return;
-        };
-        let account_id = Str::from(trigger.source.id());
-        if let Ok(scored) = cx.call(Score { account_id: account_id.clone(), amount }).await
-            && scored.risk > 80
-        {
-            let _ = cx.send(FlagAccount { account_id, risk: scored.risk }).await;
+        if let AccountEvent::SettlementOnClosedAccount { settlement_id, amount } = trigger.event {
+            let Ok(_) = cx.call(Refund { settlement_id, amount }).await;   // Payments.refund
         }
     }
 }
 ```
 
-A policy is registered by a factory that gets the run's `Resources`, `.policy(|_| FraudScreening)`, or
+The bank's `FraudReview` reacts to a view's emitted events instead (`sources.from::<Emitted<DailyOutflow>>()`),
+calls `FraudCheck.score`, and sends `FreezeAccount` as the system: `cx.with(CurrentActor::System(..))` provides a
+service to what it sends, over the story's.
+
+A policy is registered by a factory that gets the run's `Resources`, `.policy(|_| SettlementRefund)`, or
 `.policy(|r| Notifier { outbox: r.shared() })` for one that holds something: each run builds its own (see
 "Projections and streams"), and declaring it builds none. A projection registers the same way. A saga, a query
 and a compaction are named elsewhere (by a story's steps, by `Effects`, by a host), so each is declared apart
@@ -70,12 +68,15 @@ does the same from outside.
 `withCompensation`, Saga.ts): register it once the step is done.
 
 ```rust
-cx.send(WithdrawMoney { account_id: from.clone(), amount }).await.map_err(|_| TransferRefused::SourceShort)?;
+cx.send(DebitTransfer { account_id: from.clone(), transfer_id: transfer_id.clone(), amount, requested_by })
+    .await
+    .map_err(TransferRefused::Debit)?;
+let refund = RefundTransfer { account_id: from, transfer_id: transfer_id.clone(), amount };
 cx.compensate(move |cx| async move {
-    let _ = cx.send(DepositMoney { account_id: from, amount }).await;   // put the money back
+    let Ok(_) = cx.send(refund).await;   // put the money back
 })
 .await;
-cx.send(DepositMoney { account_id: to, amount }).await.map_err(|_| TransferRefused::DestinationRefused)?;
+cx.send(CreditTransfer { account_id: to, transfer_id, amount }).await.map_err(|_| TransferRefused::DestinationClosed)?;
 ```
 
 When the run is rejected, dies or is interrupted, its compensations run last-first, each handed the run's

@@ -43,6 +43,7 @@
 /// #[story]
 /// fn main() {
 ///      Story::new()
+///          .given(&Account::at("a-1"), [AccountEvent::AccountOpened { customer_id: "sam", owner: "sam", tax_id: "tax-sam" }])
 ///          .when(DepositMoney { account_id: "a-1", amount: 100 })
 ///          .then(&Account::at("a-1"), [AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }])
 ///          .replied(Balance { balance: 100 })
@@ -237,6 +238,8 @@ pub(crate) async fn run_in_memory(
 /// #[story]
 /// fn a_deposit_is_added_to_the_balance() -> Story {
 ///     Story::new()
+///         .provide(CurrentActor::Customer("sam"))
+///         .when(OpenAccount { account_id: "a-1", owner: "sam", tax_id: "tax-sam" })
 ///         .when(DepositMoney { account_id: "a-1", amount: 100 })
 ///         .when(DepositMoney { account_id: "a-1", amount: 50 })
 ///         .replied(Balance { balance: 150 })
@@ -250,6 +253,8 @@ pub(crate) async fn run_in_memory(
 ///
 /// ```text
 /// Story::new()
+///     .provide(Customer("sam"))
+///     .when(OpenAccount { account_id: "a-1", owner: "sam", tax_id: <redacted> })
 ///     .when(DepositMoney { account_id: "a-1", amount: 100 })
 ///     .when(DepositMoney { account_id: "a-1", amount: 50 })
 ///     .replied(Balance { balance: 150 })
@@ -318,6 +323,7 @@ impl<R, L> Story<R, L> {
     /// fn main() {
     ///     Story::new()
     ///         .with(as_sam)
+    ///         .when(OpenAccount { account_id: "a-1", owner: "sam", tax_id: "tax-sam" })
     ///         .when(DepositMoney { account_id: "a-1", amount: 100 })
     ///         .replied(Balance { balance: 100 })
     ///         .check_on(&InMemory::new(bank()));

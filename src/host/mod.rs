@@ -19,14 +19,16 @@
 //! #[story]
 //! fn main() {
 //!     let host = Host::builder(bank())
-//!         .adapter::<Score, _, _>(|_| async { Ok(Scored { risk: 0 }) })
+//!         .provide(CurrentActor::Customer("sam"))
+//!         .adapter::<Score, _, _>(|_| async { Ok(Scored { risk: 0.0 }) })
 //!         .build()
 //!         .unwrap();
+//!     host.send(OpenAccount { account_id: "a-1", owner: "sam", tax_id: "tax-sam" }).unwrap();
 //!     let receipt = host.send(DepositMoney { account_id: "a-1", amount: 100 }).unwrap();
 //!     assert_eq!(receipt.reply, Balance { balance: 100 });
 //!     // The policies the deposit triggers run as the host settles.
 //!     block_on(host.settle()).unwrap();
-//!     assert_eq!(host.version(&Account::at("a-1")), 1);
+//!     assert_eq!(host.version(&Account::at("a-1")), 2);
 //! }
 //! ```
 

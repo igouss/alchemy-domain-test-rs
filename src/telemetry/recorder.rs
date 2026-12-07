@@ -24,6 +24,7 @@ use std::rc::Rc;
 /// fn main() {
 ///     let recorder = Recorder::new();
 ///     Story::new()
+///         .given(&Account::at("a-1"), [AccountEvent::AccountOpened { customer_id: "sam", owner: "sam", tax_id: "tax-sam" }])
 ///         .when(DepositMoney { account_id: "a-1", amount: 20_000 })
 ///         .rejected(DepositRejection::TooLarge { max: 10_000 })
 ///         .check_on(&InMemory::new(bank()).telemetry(recorder.clone()));

@@ -9,7 +9,7 @@ through the same operations its steps use (a send, a schedule, a rewrite are one
 ```rust
 let host = Host::builder(bank())
     .adapter::<Score, _, _>(|score| async move { fraud_api(score).await })   // each external operation
-    .provide(CurrentActor::System)                                          // what every call is given
+    .provide(CurrentActor::System("bank"))                                  // what every call is given
     .tracer(tracer)                                                         // or meter, telemetry, continuing
     .trace_views(false)                                                     // upstream's telemetry { views }: no fold spans
     .start(Timestamp::parse("2026-01-01T00:00:00Z").unwrap())               // the clock's start (this, by default)

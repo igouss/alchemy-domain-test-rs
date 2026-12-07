@@ -4,6 +4,7 @@
 use crate::dynamic::{Name, StreamRef, Val};
 use crate::runtime::{Inner, Moment};
 use crate::story::{ScriptStep, Sending};
+use std::collections::HashMap;
 
 use super::{ModelProperty, Stopped};
 
@@ -31,32 +32,38 @@ pub(super) fn length(trace: &[Did]) -> usize {
     trace.iter().filter(|did| !matches!(did, Did::Provided(_) | Did::Committed { .. })).count()
 }
 
-/// Keep in `trace` the events committed since those it holds, each stream's together.
+/// Keep in `trace` the events committed since those it holds, as a story's
+/// `then` reads them: each stream's events past the last one the trace holds,
+/// together, the streams in the order they committed them. An event a
+/// rewrite removed before it was kept is not there to keep.
 pub(super) fn record_commits(inner: &Inner, trace: &mut Vec<Did>) {
-    let kept: usize = (trace.iter())
-        .map(|did| match did {
-            Did::Committed { events, .. } => events.len(),
-            _ => 0,
-        })
-        .sum();
-    let mut committed: Vec<(usize, Vec<Val>)> = Vec::new();
-    for &(at, seq) in inner.commits.iter().skip(kept) {
-        let events = &inner.streams[at].events;
-        let Ok(found) = events.binary_search_by_key(&seq, |recorded| recorded.seq) else {
-            continue;
-        };
-        let event = events[found].event.clone();
-        match committed.iter_mut().find(|(on, _)| *on == at) {
-            Some((_, events)) => events.push(event),
-            None => committed.push((at, vec![event])),
+    let mut kept: HashMap<StreamRef, u64> = HashMap::new();
+    for did in trace.iter() {
+        if let Did::Committed { stream, last, .. } = did {
+            kept.insert(stream.clone(), *last);
         }
     }
-    trace.extend(
-        committed.into_iter().map(|(at, events)| Did::Committed {
-            stream: inner.streams[at].source.clone(),
-            events,
-        }),
-    );
+    let past = |at: usize| kept.get(&inner.streams[at].source).copied().unwrap_or(0);
+    let mut streams: Vec<usize> = Vec::new();
+    for &(at, seq) in &inner.commits {
+        if seq > past(at) && !streams.contains(&at) {
+            streams.push(at);
+        }
+    }
+    let committed: Vec<Did> = (streams.into_iter())
+        .filter_map(|at| {
+            let instance = &inner.streams[at];
+            let new: Vec<_> =
+                (instance.events.iter()).filter(|recorded| recorded.seq > past(at)).collect();
+            let last = new.last()?.seq;
+            Some(Did::Committed {
+                stream: instance.source.clone(),
+                events: new.into_iter().map(|recorded| recorded.event.clone()).collect(),
+                last,
+            })
+        })
+        .collect();
+    trace.extend(committed);
 }
 
 /// What a sequence did, kept as it was done: only a sequence that breaks a rule is printed.
@@ -78,10 +85,12 @@ pub(super) enum Did {
         sending: Option<Sending>,
         defect: String,
     },
-    /// Events committed on one stream since the step before, in order.
+    /// Events committed on one stream since the step before, in order, and
+    /// the number of the last of them there.
     Committed {
         stream: StreamRef,
         events: Vec<Val>,
+        last: u64,
     },
 }
 
@@ -107,7 +116,7 @@ impl Did {
                 command: sending.as_ref().map(|command| shown(command)),
                 defect: defect.clone(),
             }],
-            Did::Committed { stream, events } if inside => vec![ScriptStep::Then {
+            Did::Committed { stream, events, .. } if inside => vec![ScriptStep::Then {
                 aggregate: stream.name().to_string(),
                 target: stream.key().to_string(),
                 events: events.iter().map(|event| shown(event)).collect(),

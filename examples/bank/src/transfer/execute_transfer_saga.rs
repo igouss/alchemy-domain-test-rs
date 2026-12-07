@@ -1,33 +1,64 @@
-use super::SettleTransfer;
+use super::{CompleteTransfer, FailTransfer};
 use crate::CurrentActor;
-use crate::account::{DepositMoney, WithdrawMoney};
+use crate::account::{CreditTransfer, DebitRejection, DebitTransfer, RefundTransfer};
 use alchemy_domain_test::prelude::*;
-use std::time::Duration;
 
 #[derive(Clone, Debug, PartialEq, Message)]
 pub struct TransferInput {
     pub from: Str,
     pub to: Str,
     pub amount: Int,
+    pub requested_by: CurrentActor,
+    pub needs_approval: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
 pub enum TransferRefused {
-    SourceShort,
-    DestinationRefused,
-    NotApproved,
+    /// The source account refused the debit.
+    Debit(DebitRejection),
+    /// The destination account is not open, so the money cannot arrive.
+    DestinationClosed,
 }
 
-/// A manager's word on a large transfer.
+impl TransferRefused {
+    /// Why the transfer failed, in the words the Transfer records.
+    #[must_use]
+    pub fn reason(&self) -> Str {
+        match self {
+            TransferRefused::Debit(DebitRejection::NotOpen) => "source account not open".into(),
+            TransferRefused::Debit(DebitRejection::NotOwner) => "not your account".into(),
+            TransferRefused::Debit(DebitRejection::Frozen { reason }) => {
+                format!("source frozen: {reason}").into()
+            }
+            TransferRefused::Debit(DebitRejection::InsufficientFunds { .. }) => {
+                "insufficient funds".into()
+            }
+            TransferRefused::DestinationClosed => "destination account not open".into(),
+        }
+    }
+}
+
+/// How a large transfer's wait for approval ended: approved, or its window
+/// closed first.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Message)]
+pub enum ApprovalOutcome {
+    Approved,
+    Expired,
+}
+
+/// What a large transfer's run waits for: `TransferExecution` passes on
+/// what the Transfer decided.
 #[derive(Debug)]
 pub struct Approval;
+
 impl Signal for Approval {
     const NAME: &'static str = "Approval";
-    type Value = bool;
+    type Value = ApprovalOutcome;
 }
 
-/// Move money: debit, credit, and refund the debit when the run does not
-/// complete. Large transfers wait a day for approval.
+/// Move money for whoever requested it: wait for the Transfer to decide a
+/// large one, debit the source, credit the destination, and refund the
+/// debit when the credit fails. The outcome is recorded on the Transfer.
 #[derive(Debug)]
 pub struct ExecuteTransfer;
 
@@ -45,40 +76,42 @@ impl Executes<ExecuteTransfer> for ExecuteTransfer {
         key: String,
         input: TransferInput,
     ) -> Result<(), TransferRefused> {
-        let cx = cx.with(CurrentActor::System);
-        let settle = |failure: Option<&str>| SettleTransfer {
-            transfer_id: key.as_str().into(),
-            failure: failure.map(Str::new),
+        if input.needs_approval && cx.wait(Approval).await == ApprovalOutcome::Expired {
+            return Ok(());
+        }
+        let transfer_id = Str::from(key.as_str());
+        let moved = move_money(&cx, &transfer_id, input).await;
+        let Ok(_) = match &moved {
+            Ok(()) => cx.send(CompleteTransfer { transfer_id }).await,
+            Err(refused) => cx.send(FailTransfer { transfer_id, reason: refused.reason() }).await,
         };
-        if input.amount >= 5000
-            && cx.wait_for(Approval, Duration::from_hours(24)).await != Some(true)
-        {
-            let _ = cx.send(settle(Some("not approved"))).await;
-            return Err(TransferRefused::NotApproved);
-        }
-        if cx
-            .send(WithdrawMoney { account_id: input.from.clone(), amount: input.amount })
-            .await
-            .is_err()
-        {
-            let _ = cx.send(settle(Some("source short"))).await;
-            return Err(TransferRefused::SourceShort);
-        }
-        let (from, amount) = (input.from.clone(), input.amount);
-        cx.compensate(move |cx| async move {
-            let _ =
-                cx.with(CurrentActor::System).send(DepositMoney { account_id: from, amount }).await;
-        })
-        .await;
-        if cx
-            .send(DepositMoney { account_id: input.to.clone(), amount: input.amount })
-            .await
-            .is_err()
-        {
-            let _ = cx.send(settle(Some("destination refused"))).await;
-            return Err(TransferRefused::DestinationRefused);
-        }
-        let _ = cx.send(settle(None)).await;
-        Ok(())
+        moved
     }
+}
+
+/// Debit first: when the credit fails, the debit is refunded, so money is never made.
+async fn move_money(
+    cx: &Effects,
+    transfer_id: &Str,
+    input: TransferInput,
+) -> Result<(), TransferRefused> {
+    let TransferInput { from, to, amount, requested_by, .. } = input;
+    let transfer_id = transfer_id.clone();
+    cx.send(DebitTransfer {
+        account_id: from.clone(),
+        transfer_id: transfer_id.clone(),
+        amount,
+        requested_by,
+    })
+    .await
+    .map_err(TransferRefused::Debit)?;
+    let refund = RefundTransfer { account_id: from, transfer_id: transfer_id.clone(), amount };
+    cx.compensate(move |cx| async move {
+        let Ok(_) = cx.send(refund).await;
+    })
+    .await;
+    cx.send(CreditTransfer { account_id: to, transfer_id, amount })
+        .await
+        .map_err(|_| TransferRefused::DestinationClosed)?;
+    Ok(())
 }

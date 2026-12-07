@@ -17,14 +17,11 @@ impl Projection for AccountCards {
 }
 
 fn card(event: &AccountEvent, position: u64) -> Option<CardEvent> {
-    match event {
-        AccountEvent::MoneyDeposited { balance_after, .. }
-        | AccountEvent::MoneyWithdrawn { balance_after, .. } => Some(CardEvent::BalanceChanged {
-            balance: *balance_after,
-            movements: u32::try_from(position).unwrap_or(u32::MAX),
-        }),
-        _ => None,
-    }
+    let balance = event.balance_after()?;
+    Some(CardEvent::BalanceChanged {
+        balance,
+        movements: u32::try_from(position).unwrap_or(u32::MAX),
+    })
 }
 
 impl Rewrites<Account> for AccountCards {
@@ -40,8 +37,14 @@ impl Rewrites<Account> for AccountCards {
 }
 
 impl Projects<Account> for AccountCards {
-    const ON: Variants<AccountEvent> =
-        variants![AccountEvent::MoneyDeposited, AccountEvent::MoneyWithdrawn];
+    const ON: Variants<AccountEvent> = variants![
+        AccountEvent::MoneyDeposited,
+        AccountEvent::MoneyWithdrawn,
+        AccountEvent::TransferDebited,
+        AccountEvent::TransferCredited,
+        AccountEvent::TransferRefunded,
+        AccountEvent::SettlementReceived,
+    ];
 
     fn project(
         &self,

@@ -1,4 +1,4 @@
-use super::{SendStatement, Statement, StatementEvent};
+use super::{SendStatement, StatementEvent, StatementMailing};
 use alchemy_domain_test::effects::Due;
 use alchemy_domain_test::prelude::*;
 use std::time::Duration;
@@ -15,16 +15,16 @@ impl Policy for StatementDelivery {
     const NAME: &'static str = "StatementDelivery";
 
     fn sources(sources: &mut PolicySources<Self>) {
-        sources.from::<Statement>();
+        sources.from::<StatementMailing>();
     }
 }
 
-impl Reacts<Statement> for StatementDelivery {
+impl Reacts<StatementMailing> for StatementDelivery {
     fn reacts_to(event: &StatementEvent) -> bool {
         matches!(event, StatementEvent::StatementRequested | StatementEvent::StatementCancelled)
     }
 
-    async fn react(&self, cx: Effects, trigger: Trigger<Statement>) {
+    async fn react(&self, cx: Effects, trigger: Trigger<StatementMailing>) {
         match trigger.event {
             StatementEvent::StatementRequested => {
                 let send = SendStatement { account_id: trigger.source.id().into() };

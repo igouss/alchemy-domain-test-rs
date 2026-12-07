@@ -113,12 +113,13 @@ fn a_deleted_instance_forgets_the_commands_it_accepted() {
     assert_eq!(host.state(&sam).balance, 100);
 }
 
-/// The bank's accounts: Sam's, with 100 in it.
+/// The bank's accounts: Sam's, with 100 in it, opened and filled by Sam.
 #[story]
 fn sams_account(host: &alchemy_domain_test::host::Host) {
-    host.send(bank_domain::OpenAccount { account_id: "a-1", owner: "sam", tax_id: "tax-sam" })
-        .unwrap();
-    host.send(bank_domain::DepositMoney { account_id: "a-1", amount: 100 }).unwrap();
+    let by_sam = || SendOptions::default().by(Caller::new().provide(CurrentActor::Customer("sam")));
+    let open = bank_domain::OpenAccount { account_id: "a-1", owner: "sam", tax_id: "tax-sam" };
+    host.send_with(open, by_sam()).unwrap();
+    host.send_with(bank_domain::DepositMoney { account_id: "a-1", amount: 100 }, by_sam()).unwrap();
 }
 
 #[story]

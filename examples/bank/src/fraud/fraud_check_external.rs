@@ -1,5 +1,6 @@
 use alchemy_domain_test::prelude::*;
 
+/// The external fraud-scoring system: how risky an amount out of an account looks.
 #[derive(Clone, Debug, PartialEq, Message)]
 pub struct Score {
     pub account_id: Str,
@@ -8,7 +9,8 @@ pub struct Score {
 
 #[derive(Clone, Debug, PartialEq, Message)]
 pub struct Scored {
-    pub risk: Int,
+    /// From 0 (safe) to 1.
+    pub risk: f64,
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]

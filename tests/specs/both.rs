@@ -20,6 +20,7 @@ fn row(seq: u32, amount: i64) -> LedgerRow {
 #[story]
 fn deposits_add_up_to_the_balance() -> Story {
     Story::new()
+        .provide(CurrentActor::Customer("sam"))
         .when(open("a-1", "sam"))
         .when(DepositMoney { account_id: "a-1", amount: 100 })
         .replied(Balance { balance: 100 })
@@ -33,9 +34,9 @@ fn deposits_add_up_to_the_balance() -> Story {
 #[story]
 fn only_the_owner_withdraws_and_never_beyond_the_balance() -> Story {
     Story::new()
+        .provide(CurrentActor::Customer("sam"))
         .when(open("a-1", "sam"))
         .when(DepositMoney { account_id: "a-1", amount: 2000 })
-        .provide(CurrentActor::Customer("sam"))
         .when(WithdrawMoney { account_id: "a-1", amount: 1500 })
         .replied(Balance { balance: 500 })
         .when(WithdrawMoney { account_id: "a-1", amount: 600 })
@@ -48,11 +49,11 @@ fn only_the_owner_withdraws_and_never_beyond_the_balance() -> Story {
 #[story]
 fn the_owner_pages_through_the_movements() -> Story {
     Story::new()
+        .provide(CurrentActor::Customer("sam"))
         .when(open("a-1", "sam"))
         .when(DepositMoney { account_id: "a-1", amount: 10 })
         .when(DepositMoney { account_id: "a-1", amount: 20 })
         .when(DepositMoney { account_id: "a-1", amount: 30 })
-        .provide(CurrentActor::Customer("sam"))
         // Two a page by default.
         .query_rows(
             AccountMovements,
@@ -104,6 +105,8 @@ fn the_model_in_memory_moves_its_clock_only_forward() {
     Story::new()
         .clock("2026-02-01")
         .advance(std::time::Duration::from_secs(60))
+        .provide(CurrentActor::Customer("sam"))
+        .when(open("a-1", "sam"))
         .when(DepositMoney { account_id: "a-1", amount: 1 })
         .replied(Balance { balance: 1 })
         .check_on(&model_bank());
@@ -121,22 +124,29 @@ fn the_model_in_memory_moves_its_clock_only_forward() {
 #[test]
 #[story]
 fn what_a_command_sets_off_failing_fails_its_step() {
-    // No adapter of the fraud check: the policy a large withdrawal sets off dies calling it.
+    // No adapter of the fraud check: the policy a day's large outflow sets off dies calling it.
     let bank = InMemory::new(bank());
+    let account = Account::at("a-1");
+    let history = [
+        AccountEvent::AccountOpened { customer_id: "sam", owner: "sam", tax_id: "tax-sam" },
+        AccountEvent::MoneyDeposited { amount: 90_000, balance_after: 90_000 },
+    ];
     Story::new()
-        .when(DepositMoney { account_id: "a-1", amount: 2000 })
-        .replied(Balance { balance: 2000 })
+        .given(&account, history.clone())
+        .when(WithdrawMoney { account_id: "a-1", amount: 1500 })
+        .replied(Balance { balance: 88_500 })
+        .then(&account, [AccountEvent::MoneyWithdrawn { amount: 1500, balance_after: 88_500 }])
         .check_on(&bank);
     let failed = Story::new()
-        .when(DepositMoney { account_id: "a-1", amount: 2000 })
-        .when(WithdrawMoney { account_id: "a-1", amount: 1500 })
-        .replied(Balance { balance: 500 })
+        .given(&account, history)
+        .when(WithdrawMoney { account_id: "a-1", amount: 60_000 })
+        .replied(Balance { balance: 30_000 })
         .outcome_on(&bank)
         .expect_err("the policy died");
     assert_eq!(failed.step(), 2);
     assert_eq!(
         failed.reason(),
-        "a policy or projection failed: policy FraudScreening ← MoneyWithdrawn (Account/a-1#2) died: FraudCheck.score is called, and the story neither stubs it nor has an adapter for it"
+        "a policy or projection failed: policy FraudReview ← DailyOutflowExceeded (DailyOutflow/a-1#1) died: FraudCheck.score is called, and the story neither stubs it nor has an adapter for it"
     );
 }
 
@@ -144,11 +154,13 @@ fn what_a_command_sets_off_failing_fails_its_step() {
 #[story]
 fn what_a_command_sets_off_failing_kills_the_model_taken_a_command_at_a_time() {
     // As a driver a verification sends one command at a time, the model in
-    // memory settles after each, and says what it set off that failed.
+    // memory settles after each, and says what it set off that failed: a
+    // settlement on an account not open is refunded, with no adapter of payments.
     let not = Verify::driver(&InMemory::new(bank()))
+        .provide(CurrentActor::Customer("sam"))
         .commands([
-            act(DepositMoney { account_id: "a-1", amount: 2000 }),
-            act(WithdrawMoney { account_id: "a-1", amount: 1500 }),
+            act(open("a-1", "sam")),
+            act(RecordSettlement { account_id: "a-1", settlement_id: "st-1", amount: 500 }),
         ])
         .walks(0, 0)
         .run()
@@ -156,14 +168,13 @@ fn what_a_command_sets_off_failing_kills_the_model_taken_a_command_at_a_time() {
     assert_eq!(
         not.message,
         [
-            "the system never dies is broken: WithdrawMoney { account_id: \"a-1\", amount: 1500 } died: what it set off failed: policy FraudScreening ← MoneyWithdrawn (Account/a-1#2) died: FraudCheck.score is called, and the host has no adapter for it",
-            "  The shortest sequence found that breaks it (2 commands: every shorter sequence was run), as a story:",
+            "the system never dies is broken: RecordSettlement { account_id: \"a-1\", settlement_id: \"st-1\", amount: 500 } died: what it set off failed: policy SettlementRefund ← SettlementOnClosedAccount (Account/a-1#1) died: Payments.refund is called, and the host has no adapter for it",
+            "  The shortest sequence found that breaks it (1 command: every shorter sequence was run), as a story:",
             "    Story::new()",
-            "        .when(DepositMoney { account_id: \"a-1\", amount: 2000 })",
-            "        .replied(Balance { balance: 2000 })",
-            "        .when(WithdrawMoney { account_id: \"a-1\", amount: 1500 })",
+            "        .provide(Customer(\"sam\"))",
+            "        .when(RecordSettlement { account_id: \"a-1\", settlement_id: \"st-1\", amount: 500 })",
             "",
-            "  ✗ the system never dies: broken, looked at 10 times",
+            "  ✗ the system never dies: broken, looked at 8 times",
             "  6 sequences run: every sequence of up to 2 commands, and no walks",
         ]
         .join("\n")

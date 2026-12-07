@@ -1,5 +1,5 @@
 use super::{LedgerRow, LedgerStore};
-use crate::{Account, CurrentActor};
+use crate::{Account, AccountState, CurrentActor};
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::query::{Page, PageRequest, Take};
 use std::rc::Rc;
@@ -48,10 +48,9 @@ impl AnswersPages<AccountMovements> for LedgerMovements {
         // What a trace of the query shows: the page size asked for, never
         // which account, nor its rows.
         ask.annotate("query.take", page.take);
-        let owner = ask.world().state(&Account::at(&input.account)).owner;
-        if let (Some(CurrentActor::Customer(caller)), Some(owner)) =
-            (ask.get::<CurrentActor>(), owner)
-            && *caller != owner
+        if let (Some(CurrentActor::Customer(caller)), AccountState::Open(open)) =
+            (ask.get::<CurrentActor>(), ask.world().state(&Account::at(&input.account)))
+            && *caller != open.customer_id
         {
             return Exit::Failure(NotYourAccount { account: input.account.clone() });
         }

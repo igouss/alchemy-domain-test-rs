@@ -6,7 +6,8 @@ use alchemy_domain_test::model::Services;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::verify::prover::{Proof, Verdict};
 use bank_domain::{
-    Account, AccountEvent, AccountState, CurrentActor, WithdrawMoney, WithdrawRejection,
+    Account, AccountEvent, AccountState, CurrentActor, Open, Today, WithdrawMoney,
+    WithdrawRejection,
 };
 
 fn prove_account() -> Proof {
@@ -17,10 +18,12 @@ fn prove_account() -> Proof {
 fn the_account_is_proved_as_far_as_it_holds() {
     let report = prove_account();
 
-    // A withdrawal never overdraws: proved for every state and input.
-    assert!(report.verdict("NeverOverdrawn", "WithdrawMoney").unwrap().is_proved());
-    assert!(report.verdict("NeverOverdrawn", "OpenAccount").unwrap().is_proved());
-    assert!(report.verdict("NeverOverdrawn", "FlagAccount").unwrap().is_proved());
+    // Money leaves only past the balance check: proved for every state and input.
+    for command in
+        ["WithdrawMoney", "DebitTransfer", "OpenAccount", "FreezeAccount", "CloseAccount"]
+    {
+        assert!(report.verdict("NeverOverdrawn", command).unwrap().is_proved(), "{command}");
+    }
 
     // A deposit accepts a negative amount: violated, and confirmed concretely.
     let Verdict::Violated(counterexample) =
@@ -33,29 +36,57 @@ fn the_account_is_proved_as_far_as_it_holds() {
     };
     assert!(counterexample.events.contains("MoneyDeposited"), "{counterexample:?}");
     assert!(counterexample.after.contains("balance: -"), "{counterexample:?}");
+    // So does every credit the account cannot refuse.
+    for command in ["CreditTransfer", "RefundTransfer", "RecordSettlement"] {
+        let verdict = report.verdict("NeverOverdrawn", command).unwrap();
+        assert!(matches!(verdict, Verdict::Violated(_)), "{command}: {verdict:?}");
+    }
 
-    // A withdrawal of an amount near i64::MIN overflows `balance - amount`.
+    // A withdrawal of an amount near i64::MIN overflows the day's
+    // `withdrawn + amount`, and a debit's `balance - amount`.
     let death = report.command("WithdrawMoney").unwrap().dies.as_ref().expect("withdraw dies");
+    assert_eq!(death.defect, "Int addition overflowed");
+    assert!(death.counterexample.command.contains("amount: -"), "{death:?}");
+    let death = report.command("DebitTransfer").unwrap().dies.as_ref().expect("debit dies");
     assert_eq!(death.defect, "Int subtraction overflowed");
     assert!(death.counterexample.command.contains("amount: -"), "{death:?}");
     // A deposit near i64::MAX overflows `balance + amount`.
     let death = report.command("DepositMoney").unwrap().dies.as_ref().expect("deposit dies");
     assert_eq!(death.defect, "Int addition overflowed");
 
-    // Every command records an event from some state.
-    for command in ["OpenAccount", "DepositMoney", "WithdrawMoney", "FlagAccount"] {
+    // Every command records an event from some state; the day's limit
+    // holds whatever it does, and a closed or frozen account stays so.
+    for command in [
+        "OpenAccount",
+        "DepositMoney",
+        "WithdrawMoney",
+        "FreezeAccount",
+        "CloseAccount",
+        "DebitTransfer",
+        "CreditTransfer",
+        "RefundTransfer",
+        "RecordSettlement",
+    ] {
         assert_eq!(report.command(command).unwrap().accepted, Some(true), "{command}");
-    }
-
-    // A flagged account stays flagged, whatever the command.
-    for command in ["OpenAccount", "DepositMoney", "WithdrawMoney", "FlagAccount"] {
-        assert!(
-            report.verdict("AFlaggedAccountStaysFlagged", command).unwrap().is_proved(),
-            "{command}"
-        );
+        assert!(report.verdict("WithinDailyLimit", command).unwrap().is_proved(), "{command}");
+        for rule in ["AClosedAccountStaysClosed", "AFrozenAccountStaysFrozen"] {
+            assert!(report.verdict(rule, command).unwrap().is_proved(), "{rule}: {command}");
+        }
     }
     assert_eq!(report.rule("NeverOverdrawn").unwrap().initial, Some(true));
     assert!(!report.proved());
+}
+
+/// Ann's open account, holding `balance`, with `withdrawn` taken out on the epoch's day.
+#[story]
+fn anns(balance: i64, withdrawn: i64) -> AccountState {
+    AccountState::Open(Open {
+        customer_id: "ann",
+        owner: "ann",
+        balance: balance.into(),
+        frozen: None,
+        today: Today { day: Timestamp::from_millis(0), withdrawn: withdrawn.into() },
+    })
 }
 
 fn envelope() -> Envelope<'static> {
@@ -68,7 +99,7 @@ fn envelope() -> Envelope<'static> {
 fn the_same_code_runs_concretely() {
     let ann = Services::default().with(CurrentActor::Customer("ann"));
     let bob = Services::default().with(CurrentActor::Customer("bob"));
-    let state = AccountState { owner: Some("ann"), balance: 100, flagged: false };
+    let state = anns(100, 0);
     let withdrawn = Account::decide(
         &state,
         &WithdrawMoney { account_id: "a-1", amount: 30 },
@@ -81,17 +112,15 @@ fn the_same_code_runs_concretely() {
         &Cx::new(Timestamp::from_millis(0), "cmd-1", &bob),
     );
     assert_eq!(refused, Err(WithdrawRejection::NotOwner));
-    assert_eq!(
-        Account::evolve(state, &withdrawn.unwrap()[0], &envelope()),
-        AccountState { owner: Some("ann"), balance: 70, flagged: false }
-    );
+    assert_eq!(Account::evolve(state, &withdrawn.unwrap()[0], &envelope()), anns(70, 30));
 }
 
 #[test]
-#[should_panic(expected = "Int subtraction overflowed")]
+#[should_panic(expected = "Int addition overflowed")]
 #[story]
 fn concrete_overflow_panics_as_it_does_in_a_proof() {
-    let state = AccountState { owner: None, balance: 1, flagged: false };
+    // The proof's withdrawal that dies: the day's `withdrawn + amount` overflows.
+    let state = anns(1, -1);
     let _ = Account::decide(
         &state,
         &WithdrawMoney { account_id: "a", amount: Int::new(i64::MIN) },

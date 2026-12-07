@@ -1,7 +1,8 @@
-use super::{ExecuteTransfer, Transfer, TransferEvent, TransferInput};
+use super::{Approval, ApprovalOutcome, ExecuteTransfer, Transfer, TransferEvent, TransferInput};
 use alchemy_domain_test::prelude::*;
 
-/// Whenever a transfer is requested, execute it.
+/// Starts an `ExecuteTransfer` run for every requested transfer, and passes
+/// on what the Transfer decides about a large one: approved, or expired.
 #[derive(Debug)]
 pub struct TransferExecution;
 
@@ -15,13 +16,25 @@ impl Policy for TransferExecution {
 
 impl Reacts<Transfer> for TransferExecution {
     fn reacts_to(event: &TransferEvent) -> bool {
-        matches!(event, TransferEvent::TransferRequested { .. })
+        !matches!(event, TransferEvent::TransferCompleted)
     }
 
     async fn react(&self, cx: Effects, trigger: Trigger<Transfer>) {
-        if let TransferEvent::TransferRequested { from, to, amount } = trigger.event {
-            cx.start(ExecuteTransfer, trigger.source.id(), TransferInput { from, to, amount })
-                .await;
+        let key = trigger.source.id();
+        match trigger.event {
+            TransferEvent::TransferRequested { from, to, amount, requested_by, needs_approval } => {
+                let input = TransferInput { from, to, amount, requested_by, needs_approval };
+                cx.start(ExecuteTransfer, key, input).await;
+            }
+            TransferEvent::TransferApproved { .. } => {
+                cx.saga(ExecuteTransfer, key).await.signal(Approval, ApprovalOutcome::Approved);
+            }
+            // A transfer that expired waiting for approval; a run that
+            // already ended ignores it.
+            TransferEvent::TransferFailed { .. } => {
+                cx.saga(ExecuteTransfer, key).await.signal(Approval, ApprovalOutcome::Expired);
+            }
+            TransferEvent::TransferCompleted => {}
         }
     }
 }

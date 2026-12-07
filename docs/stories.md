@@ -12,7 +12,10 @@ has accounted for every outcome.
 fn deposits_and_replies_with_the_balance() {
     let account = Account::at("a-1");
     Story::new()
-        .given(&account, [AccountEvent::MoneyDeposited { amount: 50, balance_after: 50 }])
+        .given(&account, [
+            AccountEvent::AccountOpened { customer_id: "sam", owner: "sam", tax_id: "tax-sam" },
+            AccountEvent::MoneyDeposited { amount: 50, balance_after: 50 },
+        ])
         .when(DepositMoney { account_id: "a-1", amount: 100 })
         .then(&account, [AccountEvent::MoneyDeposited { amount: 100, balance_after: 150 }])
         .replied(Balance { balance: 150 })
@@ -119,12 +122,12 @@ Then: on Account/a-1
   expected [MoneyWithdrawn { amount: 30, balance_after: 60 }]
   actual   [MoneyWithdrawn { amount: 30, balance_after: 70 }]
 
-  ✓ 1 Given      Account/a-1: MoneyDeposited { amount: 100, balance_after: 100 }
+  ✓ 1 Given      Account/a-1: AccountOpened { customer_id: "sam", owner: "sam", tax_id: <redacted> }, MoneyDe…
   ✓ 2 When       WithdrawMoney { account_id: "a-1", amount: 30 }
   ✗ 3 Then       Account/a-1: expected MoneyWithdrawn { amount: 30, balance_after: 60 }
                               got      MoneyWithdrawn { amount: 30, balance_after: 70 }
   events so far
-    Account/a-1: MoneyDeposited → MoneyWithdrawn
+    Account/a-1: AccountOpened → MoneyDeposited → MoneyWithdrawn
 ```
 
 A report writes values with `{:?}` and names steps by this crate's names. A model defined at run time can

@@ -1,6 +1,8 @@
 use super::{Account, AccountEvent, AccountState};
+use crate::CurrentActor;
 use alchemy_domain_test::prelude::*;
 
+/// Open an account for the customer who sends it. The client picks its id.
 #[derive(Clone, Debug, PartialEq, Message, Symbolic)]
 pub struct OpenAccount {
     pub account_id: Str,
@@ -10,11 +12,16 @@ pub struct OpenAccount {
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub struct AlreadyOpen;
+pub enum OpenRejection {
+    /// The account id is taken.
+    AlreadyOpen,
+    /// Only a customer opens an account, for themselves.
+    NotACustomer,
+}
 
 impl Command for OpenAccount {
     const NAME: &'static str = "OpenAccount";
-    type Rejection = AlreadyOpen;
+    type Rejection = OpenRejection;
     type Reply = ();
 }
 
@@ -25,15 +32,19 @@ impl Handles<OpenAccount> for Account {
     fn decide(
         state: &AccountState,
         command: &OpenAccount,
-        _: &Cx<'_>,
-    ) -> Result<Vec<AccountEvent>, AlreadyOpen> {
-        match state.owner {
-            Some(_) => Err(AlreadyOpen),
-            None => Ok(vec![AccountEvent::AccountOpened {
-                owner: command.owner.clone(),
-                tax_id: command.tax_id.clone(),
-            }]),
+        cx: &Cx<'_>,
+    ) -> Result<Vec<AccountEvent>, OpenRejection> {
+        if !matches!(state, AccountState::Unopened) {
+            return Err(OpenRejection::AlreadyOpen);
         }
+        let CurrentActor::Customer(customer_id) = CurrentActor::of(cx) else {
+            return Err(OpenRejection::NotACustomer);
+        };
+        Ok(vec![AccountEvent::AccountOpened {
+            customer_id,
+            owner: command.owner.clone(),
+            tax_id: command.tax_id.clone(),
+        }])
     }
     fn reply(_: &AccountState, _: &OpenAccount) {}
 }

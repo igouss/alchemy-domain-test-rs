@@ -5,9 +5,10 @@ use alchemy_domain_test::host::{Host, SagaError, block_on};
 use alchemy_domain_test::prelude::*;
 use bank_domain::*;
 
-/// The bank, its fraud check dying on every call.
+/// The bank, Sam's customer calling it, its fraud check dying on every call.
 fn broken_fraud_check() -> Host {
     Host::builder(bank())
+        .provide(CurrentActor::Customer("sam".into()))
         .adapter_exit::<Score, _, _>(|_| async {
             Exit::Die(Defect::new("the fraud check is down"))
         })
@@ -20,17 +21,20 @@ fn broken_fraud_check() -> Host {
 fn a_policy_whose_call_dies_is_one_of_the_failures_and_the_command_stands() {
     let host = broken_fraud_check();
     host.send(OpenAccount { account_id: "a-1", owner: "sam", tax_id: "tax-sam" }).unwrap();
-    host.send(DepositMoney { account_id: "a-1", amount: 5000 }).unwrap();
-    // A large withdrawal: the fraud screening calls the check.
-    host.send(WithdrawMoney { account_id: "a-1", amount: 2000 }).unwrap();
+    host.send(RecordSettlement { account_id: "a-1", settlement_id: "st-1", amount: 90_000 })
+        .unwrap();
+    // A withdrawal over the day's review threshold: the fraud review calls the check.
+    host.send(WithdrawMoney { account_id: "a-1", amount: 60_000 }).unwrap();
     assert_eq!(host.failures().len(), 0);
     block_on(host.settle()).unwrap();
     let failures: Vec<String> = host.failures().iter().map(ToString::to_string).collect();
     assert_eq!(
         failures,
-        ["policy FraudScreening ← MoneyWithdrawn (Account/a-1#3) died: the fraud check is down"]
+        [
+            "policy FraudReview ← DailyOutflowExceeded (DailyOutflow/a-1#1) died: the fraud check is down"
+        ]
     );
-    assert_eq!(host.state(&Account::at("a-1")).balance, Int::from(3000));
+    assert_eq!(host.state(&Account::at("a-1")).balance(), Int::from(30_000));
 }
 
 /// Asks the fraud check once, and dies when it does.
@@ -99,11 +103,15 @@ fn a_died_run_keeps_the_typed_value_it_died_with() {
 #[test]
 #[story]
 fn every_commit_is_read_in_order() {
-    let host = Host::builder(bank()).build().unwrap();
+    let host = Host::builder(bank()).provide(CurrentActor::Customer("sam")).build().unwrap();
+    host.send(OpenAccount { account_id: "a-1", owner: "sam", tax_id: "tax-sam" }).unwrap();
     host.send(DepositMoney { account_id: "a-1", amount: 10 }).unwrap();
     host.send(DepositMoney { account_id: "a-1", amount: 20 }).unwrap();
     let commits: Vec<(String, u64)> = (host.commits().into_iter())
         .map(|commit| (commit.stream.to_string(), commit.seq))
         .collect();
-    assert_eq!(commits, [("Account/a-1".into(), 1), ("Account/a-1".into(), 2)]);
+    assert_eq!(
+        commits,
+        [("Account/a-1".into(), 1), ("Account/a-1".into(), 2), ("Account/a-1".into(), 3)]
+    );
 }

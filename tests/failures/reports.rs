@@ -1,7 +1,7 @@
 //! How a report writes what failed: in a dialect, and never a redacted
 //! value.
 
-use super::{failure, in_memory, withdraw};
+use super::{failure, in_memory, opened, withdraw};
 use alchemy_domain_test::dynamic::{Dialect, RustDialect, Term, Val};
 use alchemy_domain_test::prelude::*;
 use bank_domain::*;
@@ -40,7 +40,10 @@ fn a_dialect_writes_the_report() {
     let failed = failure(
         &Story::new()
             .dialect(Angled)
-            .given(&a1, [AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }])
+            .given(
+                &a1,
+                [opened(), AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }],
+            )
             .when(withdraw(30))
             .then(
                 &a1,
@@ -58,12 +61,12 @@ fn a_dialect_writes_the_report() {
             "  expected [anyOrder(<MoneyWithdrawn { amount: 30, balance_after: 60 }>)]",
             "  actual   [<MoneyWithdrawn { amount: 30, balance_after: 70 }>]",
             "",
-            "  ✓ 1 Given      Account/a-1: MoneyDeposited",
+            "  ✓ 1 Given      Account/a-1: AccountOpened, MoneyDeposited",
             "  ✓ 2 When       WithdrawMoney",
             "  ✗ 3 Then       Account/a-1: expected any(MoneyWithdrawn)",
             "                              got      MoneyWithdrawn",
             "  events so far",
-            "    Account/a-1: MoneyDeposited → MoneyWithdrawn",
+            "    Account/a-1: AccountOpened → MoneyDeposited → MoneyWithdrawn",
         ]
         .join("\n")
     );
@@ -75,18 +78,25 @@ fn a_dialect_writes_the_report() {
 fn a_report_never_prints_a_redacted_value() {
     let a1 = Account::at("a-1");
     let open = || OpenAccount { account_id: "a-1", owner: "sam", tax_id: "123-45-6789" };
+    let opened = |tax_id| AccountEvent::AccountOpened {
+        customer_id: "sam".into(),
+        owner: "sam".into(),
+        tax_id: Redacted::new(Str::from(tax_id)),
+    };
     Story::new()
+        .provide(CurrentActor::Customer("sam"))
         .when(open())
-        .then(&a1, [AccountEvent::AccountOpened { owner: "sam", tax_id: "123-45-6789" }])
+        .then(&a1, [opened("123-45-6789")])
         .check_on(&in_memory());
     let failed = failure(
         &Story::new()
+            .provide(CurrentActor::Customer("sam"))
             .when(open())
-            .then(&a1, [AccountEvent::AccountOpened { owner: "sam", tax_id: "987-65-4321" }]),
+            .then(&a1, [opened("987-65-4321")]),
     );
     assert_eq!(
         failed.reason(),
-        "Then: on Account/a-1\n  expected [AccountOpened { owner: \"sam\", tax_id: <redacted> }]\n  actual   [AccountOpened { owner: \"sam\", tax_id: <redacted> }]"
+        "Then: on Account/a-1\n  expected [AccountOpened { customer_id: \"sam\", owner: \"sam\", tax_id: <redacted> }]\n  actual   [AccountOpened { customer_id: \"sam\", owner: \"sam\", tax_id: <redacted> }]"
     );
     let printed = failed.to_string();
     assert!(!printed.contains("123-45") && !printed.contains("987-65"), "{printed}");

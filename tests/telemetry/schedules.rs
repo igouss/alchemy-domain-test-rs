@@ -10,7 +10,7 @@ use std::time::Duration;
 fn requested() -> Story<WhiteBox, After<RequestStatement>> {
     Story::new()
         .when(RequestStatement { account_id: "a-1" })
-        .then(&Statement::at("a-1"), [StatementEvent::StatementRequested])
+        .then(&StatementMailing::at("a-1"), [StatementEvent::StatementRequested])
 }
 
 /// Upstream: Telemetry.test.ts "a scheduled command links to its cause instead of continuing its trace"
@@ -19,21 +19,21 @@ fn a_scheduled_command_links_to_its_cause_instead_of_continuing_its_trace() {
     let (story, recorder) = traced();
     requested()
         .advance(Duration::from_hours(24))
-        .then(&Statement::at("a-1"), [StatementEvent::StatementSent])
+        .then(&StatementMailing::at("a-1"), [StatementEvent::StatementSent])
         .check_on(&story);
 
-    let request = one(&recorder, "Domain.decide Statement.RequestStatement");
+    let request = one(&recorder, "Domain.decide StatementMailing.RequestStatement");
     let policy = one(&recorder, "Domain.policy StatementDelivery");
-    let scheduled = one(&recorder, "Domain.schedule Statement.SendStatement");
-    let sent = one(&recorder, "Domain.decide Statement.SendStatement");
+    let scheduled = one(&recorder, "Domain.schedule StatementMailing.SendStatement");
+    let sent = one(&recorder, "Domain.decide StatementMailing.SendStatement");
 
     assert_eq!(parent(&policy), Some(&request.context));
     assert_eq!((scheduled.kind, parent(&scheduled)), (SpanKind::Client, Some(&policy.context)));
-    let command_id = "policy StatementDelivery ← StatementRequested (Statement/a-1#1):1";
+    let command_id = "policy StatementDelivery ← StatementRequested (StatementMailing/a-1#1):1";
     assert_eq!(
         scheduled.attributes,
         vec![
-            (DomainAttribute::Aggregate.into(), "Statement".into()),
+            (DomainAttribute::Aggregate.into(), "StatementMailing".into()),
             (DomainAttribute::CommandId.into(), command_id.into()),
             (DomainAttribute::CorrelationId.into(), "story:1".into()),
         ]
@@ -55,13 +55,13 @@ fn a_scheduled_command_falls_due_with_no_send() {
     let (story, recorder) = traced();
     requested()
         .advance(Duration::from_hours(24))
-        .then(&Statement::at("a-1"), [StatementEvent::StatementSent])
+        .then(&StatementMailing::at("a-1"), [StatementEvent::StatementSent])
         .check_on(&story);
 
     // Upstream's timer commits it on the server: there is no client to send it.
-    assert_eq!(recorder.named("Domain.send Statement.SendStatement"), Vec::new());
+    assert_eq!(recorder.named("Domain.send StatementMailing.SendStatement"), Vec::new());
     let sent = [
-        (DomainAttribute::Aggregate, "Statement"),
+        (DomainAttribute::Aggregate, "StatementMailing"),
         (DomainAttribute::Command, "SendStatement"),
         (DomainAttribute::Outcome, "accepted"),
     ];
@@ -74,13 +74,13 @@ fn an_unschedule_is_the_policys_child() {
     let (story, recorder) = traced();
     requested()
         .when(CancelStatement { account_id: "a-1" })
-        .then(&Statement::at("a-1"), [StatementEvent::StatementCancelled])
+        .then(&StatementMailing::at("a-1"), [StatementEvent::StatementCancelled])
         .advance(Duration::from_hours(24))
-        .then_nothing(&Statement::at("a-1"))
+        .then_nothing(&StatementMailing::at("a-1"))
         .check_on(&story);
 
-    let cancel = one(&recorder, "Domain.decide Statement.CancelStatement");
-    let unscheduled = one(&recorder, "Domain.unschedule Statement");
+    let cancel = one(&recorder, "Domain.decide StatementMailing.CancelStatement");
+    let unscheduled = one(&recorder, "Domain.unschedule StatementMailing");
     let policy = recorder
         .named("Domain.policy StatementDelivery")
         .into_iter()
@@ -90,11 +90,11 @@ fn an_unschedule_is_the_policys_child() {
     assert_eq!(
         unscheduled.attributes,
         vec![
-            (DomainAttribute::Aggregate.into(), "Statement".into()),
+            (DomainAttribute::Aggregate.into(), "StatementMailing".into()),
             (DomainAttribute::Id.into(), "a-1".into()),
             (DomainAttribute::CommandId.into(), "delivery".into()),
         ]
     );
-    assert_eq!(recorder.named("Domain.decide Statement.SendStatement"), Vec::new());
+    assert_eq!(recorder.named("Domain.decide StatementMailing.SendStatement"), Vec::new());
     all_ended_well(&recorder);
 }

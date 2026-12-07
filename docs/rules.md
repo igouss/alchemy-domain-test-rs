@@ -11,7 +11,7 @@ invariant only when a rewrite refolds an instance), unless it enforces invariant
 ```rust
 Verify::new(&InMemory::new(bank()))
     .commands([act(DepositMoney { .. }), act(WithdrawMoney { .. })])
-    .answers::<Score>([Ok(Scored { risk: 5 }), Ok(Scored { risk: 99 }), Err(ScoringUnavailable)])
+    .answers::<Score>([Ok(Scored { risk: 0.05 }), Ok(Scored { risk: 0.99 }), Err(ScoringUnavailable)])
     .check();
 ```
 
@@ -82,10 +82,10 @@ use alchemy_domain_prove::Prove;
 use alchemy_domain_test::verify::RuleId;
 
 #[derive(Clone, Debug, Default, PartialEq, Message, Symbolic)]
-pub struct AccountState { pub owner: Option<Str>, pub balance: Int, pub flagged: bool }
+pub enum AccountState { #[default] Unopened, Open(Open), Closed }          // every variant is explored
 
 #[derive(Clone, Debug, PartialEq, Message, Symbolic)]
-pub struct FlagAccount { pub account_id: Str, #[symbolic(range = 0..=255)] pub risk: Int }   // a narrow integer
+pub struct Turn { pub id: Str, #[symbolic(range = 1..=5)] pub level: Int }   // a narrow integer (prove/tests/rules/ranges.rs)
 
 Verify::new(&InMemory::new(bank()))
     .commands([act(DepositMoney { .. }), act(WithdrawMoney { .. })])

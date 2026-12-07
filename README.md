@@ -15,39 +15,40 @@ use alchemy_domain_test::prelude::*;
 
 #[derive(Clone, Debug, PartialEq, Message)]
 pub enum AccountEvent {
-    AccountOpened { owner: Str, tax_id: Redacted<Str> },
+    AccountOpened { customer_id: Str, owner: Str, tax_id: Redacted<Str> },
     MoneyDeposited { amount: Int, balance_after: Int },
     MoneyWithdrawn { amount: Int, balance_after: Int },
     ..
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Message, Symbolic)]
-pub struct AccountState { pub owner: Option<Str>, pub balance: Int, pub flagged: bool }
+pub enum AccountState { #[default] Unopened, Open(Open), Closed }
+#[derive(Clone, Debug, PartialEq, Message, Symbolic)]
+pub struct Open { pub customer_id: Str, pub owner: Str, pub balance: Int, pub frozen: Option<Str>, pub today: Today }
 
 pub struct Account;
 impl Aggregate for Account {
     const NAME: &'static str = "Account";
     type State = AccountState;
     type Event = AccountEvent;
-    type Commands = (OpenAccount, DepositMoney, WithdrawMoney, FlagAccount);   // what it decides: one command, (A, B, ..) up to six (nest for more), or ()
-    fn evolve(mut state: AccountState, event: &AccountEvent, _: &Envelope<'_>) -> AccountState {
-        match event {
-            AccountEvent::AccountOpened { owner, .. } => state.owner = Some(owner.clone()),
-            AccountEvent::MoneyDeposited { balance_after, .. }
-            | AccountEvent::MoneyWithdrawn { balance_after, .. } => state.balance = *balance_after,
-            ..
+    type Commands = (OpenAccount, DepositMoney, WithdrawMoney, FreezeAccount, CloseAccount);   // what it decides: one command, (A, B, ..) up to six (nest for more), or ()
+    fn evolve(state: AccountState, event: &AccountEvent, envelope: &Envelope<'_>) -> AccountState {
+        match (state, event) {
+            (_, AccountEvent::AccountOpened { customer_id, owner, .. }) => AccountState::Open(Open { .. }),
+            (_, AccountEvent::AccountClosed) => AccountState::Closed,
+            (AccountState::Open(mut open), event) => { open.apply(event, envelope.at()); AccountState::Open(open) }
+            (state, _) => state,
         }
-        state
     }
     fn invariants() -> Vec<Invariant<AccountState>> {
-        vec![Invariant::new("NeverOverdrawn", |account| account.balance >= 0)]
+        vec![Invariant::new("NeverOverdrawn", |account| account.balance() >= 0), ..]
     }
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Symbolic)]
 pub struct DepositMoney { pub account_id: Str, pub amount: Int }
 #[derive(Clone, Debug, PartialEq, Message)]
-pub enum DepositRejection { TooLarge { max: Int }, AccountFrozen }
+pub enum DepositRejection { NotOpen, NotOwner, TooLarge { max: Int } }
 #[derive(Clone, Debug, PartialEq, Message)]
 pub struct Balance { pub balance: Int }
 
@@ -59,16 +60,14 @@ impl Command for DepositMoney {
 
 impl Handles<DepositMoney> for Account {
     fn target(command: &DepositMoney) -> String { command.account_id.to_string() }   // the instance it is for
-    fn decide(state: &AccountState, command: &DepositMoney, _: &Cx<'_>) -> Result<Vec<AccountEvent>, DepositRejection> {
+    fn decide(state: &AccountState, command: &DepositMoney, cx: &Cx<'_>) -> Result<Vec<AccountEvent>, DepositRejection> {
+        let open = state.open_for(&CurrentActor::of(cx))?;   // open, and the caller's own unless staff: NotOpen, NotOwner
         if command.amount > 10_000 {
             return Err(DepositRejection::TooLarge { max: Int::new(10_000) });
         }
-        if state.flagged {
-            return Err(DepositRejection::AccountFrozen);
-        }
-        Ok(vec![AccountEvent::MoneyDeposited { amount: command.amount, balance_after: state.balance + command.amount }])
+        Ok(vec![AccountEvent::MoneyDeposited { amount: command.amount, balance_after: open.balance + command.amount }])
     }
-    fn reply(state: &AccountState, _: &DepositMoney) -> Balance { Balance { balance: state.balance } }
+    fn reply(state: &AccountState, _: &DepositMoney) -> Balance { Balance { balance: state.balance() } }
 }
 
 pub fn bank() -> Model {

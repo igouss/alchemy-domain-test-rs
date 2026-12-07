@@ -6,7 +6,7 @@ does not read source. Domain code is ordinary Rust over `alchemy_domain_test::sy
 or production these hold concrete values. In a proof they hold z3 terms.
 
 ```text
-cargo test -j4 -p alchemy-domain-prove                  # every test below; about 17 s, 9 s of it the Cart test
+cargo test -j4 -p alchemy-domain-prove                  # every test below; about 25 s, 9 s of it the Cart test
 cargo test -j4 -p alchemy-domain-prove -- --nocapture   # the same, printing every proof
 PROVE_TRACE=1 …                                         # every decision and solver question, on stderr
 ```
@@ -45,16 +45,16 @@ is a workspace member, so `cargo … --workspace` builds z3. A plain `cargo test
 
 ```rust
 #[derive(Clone, Debug, Default, PartialEq, Symbolic)]
-pub struct AccountState { pub owner: Option<Str>, pub balance: Int, pub flagged: bool }
+pub enum AccountState { #[default] Unopened, Open(Open), Closed }   // every variant is explored
 
 #[derive(Clone, Debug, PartialEq, Symbolic)]
-pub struct FlagAccount {
-    pub account_id: Str,
-    #[symbolic(range = 0..=255)]          // a narrow integer: a u8 upstream
-    pub risk: Int,
+pub struct Turn {                         // tests/rules/ranges.rs
+    pub id: Str,
+    #[symbolic(range = 1..=5)]            // a narrow integer
+    pub level: Int,
 }
 
-// type Commands = (OpenAccount, DepositMoney, WithdrawMoney, FlagAccount); in `impl Aggregate for Account`
+// type Commands = ((OpenAccount, DepositMoney, ..), (DebitTransfer, ..), RecordSettlement); in `impl Aggregate for Account`
 let proof: Proof = Prove::new(Account)  // every command Account lists, each `Symbolic`
     .context::<CurrentActor>()             // cx.get::<CurrentActor>(): absent, or any value
     .run();
@@ -88,63 +88,85 @@ The library implements `Symbolic` for:
 What a report looks like (`tests/account_proof.rs`, on the example bank's `Account`):
 
 ```text
-Account (881.56ms)
-  ✓ OpenAccount: 22 paths, accepted (29.42ms)
-  ✗ DepositMoney: 40 paths, accepted (67.59ms)
+Account (5.21s)
+  ✓ OpenAccount: 26 paths, accepted (51.57ms)
+  ✗ DepositMoney: 40 paths, accepted (69.40ms)
     dies: Int addition overflowed
-      state:   AccountState { owner: None, balance: 9223372036854767616, flagged: false }
-      command: DepositMoney { account_id: "", amount: 8193 }
+      state:   Open(Open { customer_id: "", owner: "", balance: 9223372036854771713, frozen: None, today: Today { day: "1081-07-11T11:06:36.416Z", withdrawn: -9223372036854675807 } })
+      command: DepositMoney { account_id: "", amount: 8192 }
       context: CurrentActor absent
-      now:     1997-08-28T17:19:39.010Z
+      now:     1979-04-07T14:27:20.706Z
       sent as: "" at version 0
-  ✗ WithdrawMoney: 44 paths, accepted (93.29ms)
+  ✗ WithdrawMoney: 49 paths, accepted (405.97ms)
+    dies: Int addition overflowed
+      state:   Open(Open { customer_id: "", owner: "", balance: 16, frozen: None, today: Today { day: "1970-01-01T00:00:00.000Z", withdrawn: -9223372036854758800 } })
+      command: WithdrawMoney { account_id: "", amount: -9223372036854775679 }
+      context: CurrentActor absent
+      now:     1970-01-01T07:00:33.408Z
+      sent as: "" at version 6
+  ✓ FreezeAccount: 28 paths, accepted (36.21ms)
+  ✓ CloseAccount: 34 paths, accepted (45.59ms)
+  ✗ DebitTransfer: 60 paths, accepted (104.74ms)
     dies: Int subtraction overflowed
       …
-  ✓ FlagAccount: 30 paths, accepted (35.38ms)
+  …
   the state stays one its type allows
-    ✓ OpenAccount: proved (22 paths, 24.46ms)
-    ✓ DepositMoney: proved (40 paths, 62.62ms)
-    ✓ WithdrawMoney: proved (44 paths, 82.17ms)
-    ✓ FlagAccount: proved (30 paths, 34.74ms)
+    ✓ OpenAccount: proved (26 paths, 58.45ms)
+    ✓ DepositMoney: proved (40 paths, 78.91ms)
+    ✓ WithdrawMoney: proved (49 paths, 433.54ms)
+    ✓ FreezeAccount: proved (28 paths, 40.57ms)
+    ✓ CloseAccount: proved (34 paths, 45.45ms)
+    …
   invariant NeverOverdrawn
-    ✓ OpenAccount: proved (22 paths, 26.68ms)
-    ✗ DepositMoney: violated (4 paths, 10.76ms)
-        state:   AccountState { owner: None, balance: 5, flagged: false }
+    ✓ OpenAccount: proved (26 paths, 46.57ms)
+    ✗ DepositMoney: violated (8 paths, 18.15ms)
+        state:   Open(Open { customer_id: "", owner: "", balance: 5, frozen: None, today: Today { day: "1969-12-31T23:59:59.973Z", withdrawn: 37 } })
         command: DepositMoney { account_id: "", amount: -26 }
         context: CurrentActor absent
         now:     1970-01-01T00:00:00.038Z
         sent as: "" at version 37
         events:  [MoneyDeposited { amount: -26, balance_after: -21 }]
-        after:   AccountState { owner: None, balance: -21, flagged: false }
-    ✓ WithdrawMoney: proved (44 paths, 170.96ms)
-    ✓ FlagAccount: proved (30 paths, 39.87ms)
-  transition AFlaggedAccountStaysFlagged
-    ✓ OpenAccount: proved (22 paths, 24.41ms)
+        after:   Open(Open { customer_id: "", owner: "", balance: -21, frozen: None, today: Today { day: "1969-12-31T23:59:59.973Z", withdrawn: 37 } })
+    ✓ WithdrawMoney: proved (49 paths, 405.36ms)
+    ✓ FreezeAccount: proved (28 paths, 39.29ms)
+    ✓ CloseAccount: proved (34 paths, 45.43ms)
+    ✓ DebitTransfer: proved (60 paths, 150.26ms)
+    …
+  invariant WithinDailyLimit
+    …
+  transition AClosedAccountStaysClosed
+    ✓ OpenAccount: proved (26 paths, 49.18ms)
+    …
+  transition AFrozenAccountStaysFrozen
     …
 ```
 
 The same aggregate in `Verify` (`tests/verify/account.rs`):
 
-- `AFlaggedAccountStaysFlagged` is `Proved`.
-- The deposit the proof found is sent by the search, and breaks `NeverOverdrawn` from a new account. A story shows
-  it:
+- `AClosedAccountStaysClosed` and `AFrozenAccountStaysFrozen` are `Proved`.
+- The deposit the proof found is sent by the search to the account its solver named, the empty id, which the
+  test opens first; it breaks `NeverOverdrawn` there. A story shows it:
 
 ```text
-Account.NeverOverdrawn (invariant) is broken: Account/ is AccountState { owner: None, balance: -26, flagged: false }
+Account.NeverOverdrawn (invariant) is broken: Account/ is Open(Open { customer_id: "ann", owner: "ann", balance: -26, frozen: None, today: Today { day: "2026-01-01T00:00:00.000Z", withdrawn: 0 } })
   The sequence that breaks it, as a story:
     Story::new()
+        .provide(Customer("ann"))
+        .when(OpenAccount { account_id: "", owner: "ann", tax_id: <redacted> })
         .when(DepositMoney { account_id: "", amount: -26 })
 
-  ✗ Account.NeverOverdrawn (invariant): broken, looked at 65 times
-  ✓ Account.AFlaggedAccountStaysFlagged (transition): proved, looked at 65 times
-  ! Account.DepositMoney dies: Int addition overflowed, on DepositMoney { account_id: "", amount: 8193 } from AccountState { owner: None, balance: 9223372036854767616, flagged: false }, a state the rules allow
+  ✗ Account.NeverOverdrawn (invariant): broken, looked at 88 times
+  ✓ Account.WithinDailyLimit (invariant): proved, looked at 88 times
+  ✓ Account.AClosedAccountStaysClosed (transition): proved, looked at 88 times
+  ✓ Account.AFrozenAccountStaysFrozen (transition): proved, looked at 88 times
+  ! Account.DepositMoney dies: Int addition overflowed, on DepositMoney { account_id: "", amount: 8192 } from Open(Open { customer_id: "", owner: "", balance: 9223372036854771713, frozen: None, today: Today { day: "1081-07-11T11:06:36.416Z", withdrawn: -9223372036854675807 } }), a state the rules allow
       Story::new()
-          .clock("1997-08-28T17:19:39.010Z")
-          // from AccountState { owner: None, balance: 9223372036854767616, flagged: false }, a state the rules allow
-          .when(DepositMoney { account_id: "", amount: 8193 })  // dies: Int addition overflowed
-  ! Account.WithdrawMoney dies: Int subtraction overflowed, on WithdrawMoney { account_id: "", amount: -2305843009213693968 } from AccountState { owner: None, balance: 6917529027641082115, flagged: false }, a state the rules allow
+          .clock("1979-04-07T14:27:20.706Z")
+          // from Open(Open { customer_id: "", owner: "", balance: 9223372036854771713, frozen: None, today: Today { day: "1081-07-11T11:06:36.416Z", withdrawn: -9223372036854675807 } }), a state the rules allow
+          .when(DepositMoney { account_id: "", amount: 8192 })  // dies: Int addition overflowed
+  ! Account.WithdrawMoney dies: Int addition overflowed, on WithdrawMoney { account_id: "", amount: -9223372036854775679 } from Open(Open { customer_id: "", owner: "", balance: 16, frozen: None, today: Today { day: "1970-01-01T00:00:00.000Z", withdrawn: -9223372036854758800 } }), a state the rules allow
       …
-  35 sequences run
+  95 sequences run
 ```
 
 A rule broken only from a state no sequence reaches is `Checked`, with upstream's wording, and the counterexample

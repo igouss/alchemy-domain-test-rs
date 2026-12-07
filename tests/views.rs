@@ -7,6 +7,26 @@ fn in_memory() -> InMemory {
     InMemory::new(bank()).stub::<Score>()
 }
 
+/// The account a customer opened, in their name: each customer's id is their name.
+fn opened(owner: &str) -> AccountEvent {
+    AccountEvent::AccountOpened {
+        customer_id: owner.into(),
+        owner: owner.into(),
+        tax_id: Redacted::new(format!("tax-{owner}").into()),
+    }
+}
+
+/// A transfer from one account to another, as its customer requested it.
+fn requested(from: &str, to: &str, amount: i64) -> TransferEvent {
+    TransferEvent::TransferRequested {
+        from: from.into(),
+        to: to.into(),
+        amount: Int::new(amount),
+        requested_by: CurrentActor::Customer(from.into()),
+        needs_approval: false,
+    }
+}
+
 #[test]
 #[story]
 fn a_view_emits_events_with_its_state() {
@@ -15,6 +35,7 @@ fn a_view_emits_events_with_its_state() {
         .given(
             &a1,
             [
+                opened("sam"),
                 AccountEvent::MoneyDeposited { amount: 5000, balance_after: 5000 },
                 AccountEvent::MoneyDeposited { amount: 10, balance_after: 5010 },
             ],
@@ -42,7 +63,10 @@ fn a_view_emits_events_with_its_state() {
 fn a_stateless_view_folds_another_views_events_and_state() {
     let a1 = Account::at("a-1");
     Story::new()
-        .given(&a1, [AccountEvent::MoneyDeposited { amount: 5000, balance_after: 5000 }])
+        .given(
+            &a1,
+            [opened("sam"), AccountEvent::MoneyDeposited { amount: 5000, balance_after: 5000 }],
+        )
         .emitted_nothing(RepeatedMovements, "a-1")
         .when(DepositMoney { account_id: "a-1", amount: 1000 })
         .then(&a1, [AccountEvent::MoneyDeposited { amount: 1000, balance_after: 6000 }])
@@ -51,14 +75,50 @@ fn a_stateless_view_folds_another_views_events_and_state() {
         .check_on(&in_memory());
 }
 
+/// Whenever an account makes its third large movement, freeze it: a policy
+/// on a view's emitted events, reading the view's state from the trigger.
+struct MovementReview;
+
+impl Policy for MovementReview {
+    const NAME: &'static str = "MovementReview";
+
+    fn sources(sources: &mut PolicySources<Self>) {
+        sources.from::<Emitted<LargeMovements>>();
+    }
+}
+
+impl Reacts<Emitted<LargeMovements>> for MovementReview {
+    fn reacts_to(event: &MovementEvent) -> bool {
+        matches!(event, MovementEvent::LargeMovement { .. })
+    }
+
+    async fn react(&self, cx: Effects, trigger: Trigger<Emitted<LargeMovements>>) {
+        if trigger.state.large == 3 {
+            let cx = cx.with(CurrentActor::System("MovementReview".into()));
+            let freeze = FreezeAccount {
+                account_id: trigger.source.id().into(),
+                reason: "three large movements".into(),
+            };
+            let _ = cx.send(freeze).await;
+        }
+    }
+}
+
 #[test]
 #[story]
 fn a_policy_reacts_to_a_views_events_with_its_state() {
+    let model = Model::builder("Review")
+        .aggregate(Account)
+        .view(LargeMovements)
+        .policy(|_| MovementReview)
+        .build()
+        .expect("a model");
     let a1 = Account::at("a-1");
     Story::new()
         .given(
             &a1,
             [
+                opened("sam"),
                 AccountEvent::MoneyDeposited { amount: 1000, balance_after: 1000 },
                 AccountEvent::MoneyDeposited { amount: 1000, balance_after: 2000 },
             ],
@@ -68,11 +128,14 @@ fn a_policy_reacts_to_a_views_events_with_its_state() {
             &a1,
             [
                 AccountEvent::MoneyDeposited { amount: 1000, balance_after: 3000 },
-                AccountEvent::AccountFlagged { risk: 60 },
+                AccountEvent::AccountFrozen {
+                    reason: "three large movements",
+                    by: CurrentActor::System("MovementReview"),
+                },
             ],
         )
-        .state_is(&a1, |account| account.flagged)
-        .check_on(&in_memory());
+        .state_is(&a1, |account| account.as_open().is_some_and(|open| open.frozen.is_some()))
+        .check_on(&InMemory::new(model));
 }
 
 #[test]
@@ -105,13 +168,13 @@ fn a_view_keys_events_by_its_sources_state() {
 fn routes_share_one_key_space() {
     let (t1, t2) = (Transfer::at("t-1"), Transfer::at("t-2"));
     Story::new()
-        .given(&t1, [TransferEvent::TransferRequested { from: "a-1", to: "a-2", amount: 300 }])
+        .given(&t1, [requested("a-1", "a-2", 300)])
         .view(TransferParties, "a-1", PartyTotals { out: 300, r#in: 0 })
         .view(TransferParties, "a-2", PartyTotals { out: 0, r#in: 300 })
         .emitted(TransferParties, "a-1", [PartyEvent::PaysOut { amount: 300 }])
         .emitted(TransferParties, "a-2", [PartyEvent::PaidIn { amount: 300 }])
         // Both routes reach one key: one after another, in the order given.
-        .given(&t2, [TransferEvent::TransferRequested { from: "a-1", to: "a-1", amount: 50 }])
+        .given(&t2, [requested("a-1", "a-1", 50)])
         .view(TransferParties, "a-1", PartyTotals { out: 350, r#in: 50 })
         .emitted_is(TransferParties, "a-1", |entries| {
             entries.iter().map(|e| e.state.clone()).eq([
@@ -128,7 +191,10 @@ fn routes_share_one_key_space() {
 fn the_wrong_emitted_events_show_expected_and_actual() {
     let a1 = Account::at("a-1");
     let failure = Story::new()
-        .given(&a1, [AccountEvent::MoneyDeposited { amount: 5000, balance_after: 5000 }])
+        .given(
+            &a1,
+            [opened("sam"), AccountEvent::MoneyDeposited { amount: 5000, balance_after: 5000 }],
+        )
         .emitted(LargeMovements, "a-1", [MovementEvent::LargeMovement { amount: 4000 }])
         .outcome_on(&in_memory())
         .unwrap_err();
@@ -197,16 +263,16 @@ struct Activity {
 }
 
 /// A view over two sources, both listed on its type.
-struct AccountActivity;
-impl View for AccountActivity {
-    const NAME: &'static str = "AccountActivity";
+struct MoneyFlows;
+impl View for MoneyFlows {
+    const NAME: &'static str = "MoneyFlows";
     type State = Activity;
     type Event = Never;
     fn sources(sources: &mut ViewSources<Self>) {
         sources.from::<Account>().from::<Transfer>();
     }
 }
-impl Folds<Account> for AccountActivity {
+impl Folds<Account> for MoneyFlows {
     fn fold(mut state: Activity, fold: &Fold<'_, Account>) -> Activity {
         if let AccountEvent::MoneyDeposited { amount, .. } = fold.event {
             state.deposited += *amount;
@@ -214,7 +280,7 @@ impl Folds<Account> for AccountActivity {
         state
     }
 }
-impl Folds<Transfer> for AccountActivity {
+impl Folds<Transfer> for MoneyFlows {
     fn keys(_: &Ref<Transfer>, event: &TransferEvent, (): &()) -> Vec<To> {
         match event {
             TransferEvent::TransferRequested { from, .. } => vec![To::key(from)],
@@ -235,16 +301,16 @@ fn a_view_folds_every_source_its_type_lists_into_one_key_space() {
     let model = Model::builder("Activity")
         .aggregate(Account)
         .aggregate(Transfer)
-        .view(AccountActivity)
+        .view(MoneyFlows)
         .build()
         .expect("a model");
     let (a1, t1) = (Account::at("a-1"), Transfer::at("t-1"));
     Story::new()
         .given(&a1, [AccountEvent::MoneyDeposited { amount: 500, balance_after: 500 }])
-        .view(AccountActivity, "a-1", Activity { deposited: 500, sent: 0 })
-        .given(&t1, [TransferEvent::TransferRequested { from: "a-1", to: "a-2", amount: 200 }])
-        .view(AccountActivity, "a-1", Activity { deposited: 500, sent: 200 })
-        .view_none(AccountActivity, "a-2")
+        .view(MoneyFlows, "a-1", Activity { deposited: 500, sent: 0 })
+        .given(&t1, [requested("a-1", "a-2", 200)])
+        .view(MoneyFlows, "a-1", Activity { deposited: 500, sent: 200 })
+        .view_none(MoneyFlows, "a-2")
         .check_on(&InMemory::new(model));
 }
 

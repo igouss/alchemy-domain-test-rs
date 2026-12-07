@@ -134,14 +134,18 @@ fn a_host_may_leave_out_the_view_folds() {
     let folds = |traced: bool| {
         let recorder = Recorder::new();
         let host = Host::builder(bank())
+            .provide(CurrentActor::Customer("sam".into()))
             .telemetry(recorder.clone())
             .trace_views(traced)
             .build()
             .expect("a host");
+        let open = OpenAccount { account_id: "a-1", owner: "sam", tax_id: "tax-sam" };
+        host.send(open).expect("an account");
         host.send(DepositMoney { account_id: "a-1", amount: 5 }).expect("a deposit");
         let decided = recorder.named("Domain.decide Account.DepositMoney").len();
         (decided, recorder.named("Domain.view AccountSummary").len())
     };
-    assert_eq!(folds(true), (1, 1));
+    // The view folds the opening and the deposit.
+    assert_eq!(folds(true), (1, 2));
     assert_eq!(folds(false), (1, 0));
 }

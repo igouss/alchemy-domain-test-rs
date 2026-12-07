@@ -1,4 +1,4 @@
-use super::{Statement, StatementEvent, StatementState};
+use super::{StatementEvent, StatementMailing, StatementState};
 use alchemy_domain_test::prelude::*;
 
 #[derive(Clone, Debug, PartialEq, Message, Symbolic)]
@@ -12,7 +12,7 @@ impl Command for SendStatement {
     type Reply = ();
 }
 
-impl Handles<SendStatement> for Statement {
+impl Handles<SendStatement> for StatementMailing {
     fn target(command: &SendStatement) -> String {
         command.account_id.to_string()
     }

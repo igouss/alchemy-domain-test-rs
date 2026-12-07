@@ -1,12 +1,16 @@
 use crate::account::{
-    Account, AccountCard, AccountCards, AccountHolder, AccountSummary, BringForward, ClearFlags,
-    DeleteAccount, ForgetOwner, FraudScreening, HolderCard, HolderCards, RestateBalances,
+    Account, AccountActivity, AccountCard, AccountCards, AccountHolder, AccountSummary,
+    BringForward, ClearFreezes, DeleteAccount, ForgetOwner, HolderCard, HolderCards,
+    RestateBalances, Statement,
 };
+use crate::fraud::{DailyOutflow, FraudReview};
 use crate::ledger::{AccountMovements, AccountTotal, Ledger, LedgerMovements, LedgerTotals};
-use crate::risk::{LargeMovements, MovementReview, MovementTiers, RepeatedMovements};
-use crate::statement::{Statement, StatementDelivery};
+use crate::risk::{LargeMovements, MovementTiers, RepeatedMovements};
+use crate::settlement::SettlementRefund;
+use crate::statement::{StatementDelivery, StatementMailing};
 use crate::transfer::{
-    ExecuteTransfer, Transfer, TransferExecution, TransferParties, TransferState,
+    AccountTransfers, ExecuteTransfer, Transfer, TransferApprovalDeadline, TransferExecution,
+    TransferParties, TransferState, TransferStatus,
 };
 use alchemy_domain_test::prelude::*;
 
@@ -21,8 +25,13 @@ pub fn bank() -> Model {
     Model::builder("Bank")
         .aggregate(Account)
         .aggregate(Transfer)
-        .aggregate(Statement)
+        .aggregate(StatementMailing)
         .view(AccountSummary)
+        .view(AccountActivity)
+        .view(DailyOutflow)
+        .view(TransferStatus)
+        .view(Statement)
+        .view(AccountTransfers)
         .view(LargeMovements)
         .view(RepeatedMovements)
         .view(MovementTiers)
@@ -34,19 +43,25 @@ pub fn bank() -> Model {
         .stream(AccountCard)
         .stream(HolderCard)
         .rewrite::<ForgetOwner>()
-        .rewrite::<ClearFlags>()
+        .rewrite::<ClearFreezes>()
         .rewrite::<RestateBalances>()
         .rewrite::<DeleteAccount>()
         .compaction(BringForward, |_| BringForward)
         .paged_query(AccountMovements, |resources| LedgerMovements { store: resources.shared() })
         .query(AccountTotal, |resources| LedgerTotals { store: resources.shared() })
-        .policy(|_| FraudScreening)
-        .policy(|_| MovementReview)
+        .policy(|_| FraudReview)
+        .policy(|_| SettlementRefund)
         .policy(|_| TransferExecution)
+        .policy(|_| TransferApprovalDeadline)
         .policy(|_| StatementDelivery)
         .saga(ExecuteTransfer, |_| ExecuteTransfer)
+        .invariant("NoTransferLeftPending", |bank| {
+            bank.instances(Transfer).all(|(_, state)| !matches!(state, TransferState::Pending(_)))
+        })
         .eventually("EveryTransferEnds", |bank| {
-            bank.instances(Transfer).all(|(_, state)| *state != TransferState::Pending)
+            (bank.instances(Transfer)).all(|(_, state)| {
+                matches!(state, TransferState::Completed | TransferState::Failed { .. })
+            })
         })
         .sometimes("ATransferCompletes", |bank| {
             bank.instances(Transfer).any(|(_, state)| *state == TransferState::Completed)

@@ -18,12 +18,21 @@ fn a_story_with_one_order_runs_once() {
     let (story, recorder) = traced();
     let a1 = Account::at("a-1");
     Story::new()
-        .given(&a1, [AccountEvent::MoneyDeposited { amount: 5000, balance_after: 5000 }])
-        .when(WithdrawMoney { account_id: "a-1", amount: 2000 })
-        .then(&a1, [AccountEvent::MoneyWithdrawn { amount: 2000, balance_after: 3000 }])
+        .given(
+            &a1,
+            [opened("sam"), AccountEvent::MoneyDeposited { amount: 90_000, balance_after: 90_000 }],
+        )
+        .when(WithdrawMoney { account_id: "a-1", amount: 60_000 })
+        .then(&a1, [AccountEvent::MoneyWithdrawn { amount: 60_000, balance_after: 30_000 }])
         .call(|score: &Score| score.account_id == "a-1")
-        .succeed::<Score>(Scored { risk: 95 })
-        .then(&a1, [AccountEvent::AccountFlagged { risk: 95 }])
+        .succeed::<Score>(Scored { risk: 0.95 })
+        .then(
+            &a1,
+            [AccountEvent::AccountFrozen {
+                reason: "fraud risk 0.95",
+                by: CurrentActor::System("FraudReview"),
+            }],
+        )
         .check_on(&story);
     assert_eq!(runs(&recorder, "Domain.send Account.WithdrawMoney"), 1);
 }
@@ -57,17 +66,23 @@ fn every_run_of_a_story_is_recorded_in_traces_of_its_own() {
 #[test]
 #[story]
 fn a_verification_records_nothing() {
-    let (story, recorder) = traced();
+    let recorder = Recorder::new();
+    let story = InMemory::new(bank()).stub::<Score>().stub::<Refund>().telemetry(recorder.clone());
     Verify::new(&story)
+        .provide(CurrentActor::Customer("sam"))
         .commands([
-            act(DepositMoney { account_id: "a-1", amount: 700 }),
-            act(WithdrawMoney { account_id: "a-1", amount: 400 }),
-            act(WithdrawMoney { account_id: "a-1", amount: 1500 }),
+            act(OpenAccount { account_id: "a-1", owner: "sam", tax_id: "tax-sam" }),
+            act(OpenAccount { account_id: "a-2", owner: "sam", tax_id: "tax-sam" }),
+            // Settled before the account opens, it is refunded.
+            act(RecordSettlement { account_id: "a-1", settlement_id: "st-1", amount: 90_000 }),
+            // Past the day's review threshold, it is scored.
+            act(WithdrawMoney { account_id: "a-1", amount: 60_000 }),
             act(RequestTransfer { transfer_id: "t-1", from: "a-1", to: "a-2", amount: 300 }),
         ])
-        .answers::<Score>([Ok(Scored { risk: 99 })])
-        .depth(3)
-        .walks(10, 3)
+        .answers::<Score>([Ok(Scored { risk: 0.99 })])
+        .answers::<Refund>([Ok(Refunded { refund_id: "re-1" })])
+        .depth(4)
+        .walks(10, 5)
         .run()
         .expect("no sequence breaks a rule");
     assert_eq!(recorder.spans(), Vec::new());
@@ -76,7 +91,7 @@ fn a_verification_records_nothing() {
 }
 
 // Two reactions to one event that write one instance, in either order: what
-// the bank has none of (its two flags of one account are order-dependent).
+// the bank has none of.
 
 /// Starts both reactions.
 struct Start;

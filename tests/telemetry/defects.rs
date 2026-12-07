@@ -11,10 +11,13 @@ fn a_failed_call_ends_its_span_as_a_failure_and_counts_failed() {
     let (story, recorder) = traced();
     let a1 = Account::at("a-1");
     Story::new()
-        .given(&a1, [AccountEvent::MoneyDeposited { amount: 5000, balance_after: 5000 }])
-        .when(WithdrawMoney { account_id: "a-1", amount: 2000 })
-        .then(&a1, [AccountEvent::MoneyWithdrawn { amount: 2000, balance_after: 3000 }])
-        .call(|score: &Score| score.amount == 2000)
+        .given(
+            &a1,
+            [opened("sam"), AccountEvent::MoneyDeposited { amount: 90_000, balance_after: 90_000 }],
+        )
+        .when(WithdrawMoney { account_id: "a-1", amount: 60_000 })
+        .then(&a1, [AccountEvent::MoneyWithdrawn { amount: 60_000, balance_after: 30_000 }])
+        .call(|score: &Score| score.amount == 60_000)
         .fail::<Score>(ScoringUnavailable)
         .then_nothing(&a1)
         .check_on(&story);
@@ -28,11 +31,11 @@ fn a_failed_call_ends_its_span_as_a_failure_and_counts_failed() {
     ];
     assert_eq!(recorder.counter(Counter::ExternalCalls, &failed), 1);
     // The policy handled it: its run is fine.
-    let policy = one(&recorder, "Domain.policy FraudScreening");
+    let policy = one(&recorder, "Domain.policy FraudReview");
     assert_eq!(exit(&policy), &SpanExit::Success);
     let ran = [
         (DomainAttribute::Kind, "policy"),
-        (DomainAttribute::Consumer, "FraudScreening"),
+        (DomainAttribute::Consumer, "FraudReview"),
         (DomainAttribute::Outcome, "ok"),
     ];
     assert_eq!(recorder.counter(Counter::Runs, &ran), 1);

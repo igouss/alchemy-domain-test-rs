@@ -2,7 +2,7 @@
 //! a rejection of a command that was accepted, a reply, a whole state, a
 //! view key that exists or does not.
 
-use super::failure;
+use super::{failure, opened};
 use alchemy_domain_test::prelude::*;
 use bank_domain::*;
 
@@ -12,13 +12,15 @@ fn the_wrong_rejection_reply_and_state_fail() {
     let a1 = Account::at("a-1");
     let failed = failure(
         &Story::new()
+            .given(&a1, [opened()])
             .when(DepositMoney { account_id: "a-1", amount: 5 })
-            .rejected(DepositRejection::AccountFrozen),
+            .rejected(DepositRejection::NotOwner),
     );
     assert_eq!(failed.reason(), "Rejected: expected a rejection, the command was accepted");
 
     let failed = failure(
         &Story::new()
+            .given(&a1, [opened()])
             .when(DepositMoney { account_id: "a-1", amount: 5 })
             .replied(Balance { balance: 6 })
             .then(&a1, [AccountEvent::MoneyDeposited { amount: 5, balance_after: 5 }]),
@@ -30,22 +32,31 @@ fn the_wrong_rejection_reply_and_state_fail() {
 
     let failed = failure(
         &Story::new()
-            .given(&a1, [AccountEvent::MoneyDeposited { amount: 5, balance_after: 5 }])
-            .state(&a1, AccountState { balance: 6, ..AccountState::default() }),
+            .given(&a1, [opened(), AccountEvent::MoneyDeposited { amount: 5, balance_after: 5 }])
+            .state(
+                &a1,
+                AccountState::Open(Open {
+                    customer_id: "sam",
+                    owner: "sam",
+                    balance: 6,
+                    frozen: None,
+                    today: Today { day: "2026-01-01T00:00:00Z", withdrawn: 0 },
+                }),
+            ),
     );
     assert_eq!(
         failed.reason(),
-        "State: Account/a-1\n  expected AccountState { owner: None, balance: 6, flagged: false }\n  actual   AccountState { owner: None, balance: 5, flagged: false }"
+        "State: Account/a-1\n  expected Open(Open { customer_id: \"sam\", owner: \"sam\", balance: 6, frozen: None, today: Today { day: \"2026-01-01T00:00:00.000Z\", withdrawn: 0 } })\n  actual   Open(Open { customer_id: \"sam\", owner: \"sam\", balance: 5, frozen: None, today: Today { day: \"2026-01-01T00:00:00.000Z\", withdrawn: 0 } })"
     );
 
     let failed = failure(
         &Story::new()
-            .given(&a1, [AccountEvent::MoneyDeposited { amount: 5, balance_after: 5 }])
+            .given(&a1, [opened(), AccountEvent::MoneyDeposited { amount: 5, balance_after: 5 }])
             .view_none(AccountSummary, "a-1"),
     );
     assert_eq!(
         failed.reason(),
-        "View: expected AccountSummary(a-1) to not exist, got Summary { balance: 5, movements: 1 }"
+        "View: expected AccountSummary(a-1) to not exist, got Summary { customer_id: Some(\"sam\"), owner: Some(\"sam\"), balance: 5, movements: 1, frozen: false, closed: false }"
     );
 
     let failed =

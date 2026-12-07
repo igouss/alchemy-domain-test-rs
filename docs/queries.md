@@ -31,9 +31,9 @@ impl AnswersPages<AccountMovements> for LedgerMovements {
     }
 
     fn answer_page(&self, input: &ForAccount, page: &PageRequest, ask: &Ask<'_>) -> Exit<Page<LedgerRow>, NotYourAccount> {
-        let owner = ask.world().state(&Account::at(&input.account)).owner;
-        if let (Some(CurrentActor::Customer(caller)), Some(owner)) = (ask.get::<CurrentActor>(), owner)
-            && *caller != owner
+        if let (Some(CurrentActor::Customer(caller)), AccountState::Open(open)) =
+            (ask.get::<CurrentActor>(), ask.world().state(&Account::at(&input.account)))
+            && *caller != open.customer_id
         {
             return Exit::Failure(NotYourAccount { account: input.account.clone() });
         }

@@ -1,6 +1,8 @@
-use super::{Account, AccountEvent, AccountState, Balance};
+use super::{Account, AccountEvent, AccountState, Balance, Refusal};
+use crate::CurrentActor;
 use alchemy_domain_test::prelude::*;
 
+/// Pay money into an account.
 #[derive(Clone, Debug, PartialEq, Message, Symbolic)]
 pub struct DepositMoney {
     pub account_id: Str,
@@ -9,8 +11,18 @@ pub struct DepositMoney {
 
 #[derive(Clone, Debug, PartialEq, Message)]
 pub enum DepositRejection {
+    NotOpen,
+    NotOwner,
     TooLarge { max: Int },
-    AccountFrozen,
+}
+
+impl From<Refusal> for DepositRejection {
+    fn from(refusal: Refusal) -> DepositRejection {
+        match refusal {
+            Refusal::NotOpen => DepositRejection::NotOpen,
+            Refusal::NotOwner => DepositRejection::NotOwner,
+        }
+    }
 }
 
 impl Command for DepositMoney {
@@ -26,20 +38,18 @@ impl Handles<DepositMoney> for Account {
     fn decide(
         state: &AccountState,
         command: &DepositMoney,
-        _: &Cx<'_>,
+        cx: &Cx<'_>,
     ) -> Result<Vec<AccountEvent>, DepositRejection> {
+        let open = state.open_for(&CurrentActor::of(cx))?;
         if command.amount > 10_000 {
             return Err(DepositRejection::TooLarge { max: Int::new(10_000) });
         }
-        if state.flagged {
-            return Err(DepositRejection::AccountFrozen);
-        }
         Ok(vec![AccountEvent::MoneyDeposited {
             amount: command.amount,
-            balance_after: state.balance + command.amount,
+            balance_after: open.balance + command.amount,
         }])
     }
     fn reply(state: &AccountState, _: &DepositMoney) -> Balance {
-        Balance { balance: state.balance }
+        Balance { balance: state.balance() }
     }
 }

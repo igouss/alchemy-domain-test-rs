@@ -4,5 +4,15 @@ use alchemy_domain_test::prelude::*;
 #[derive(Clone, Debug, PartialEq, Message, Symbolic)]
 pub enum CurrentActor {
     Customer(Str),
-    System,
+    /// The bank acting on its own account, under a name (`FraudReview`).
+    System(Str),
+}
+
+impl CurrentActor {
+    /// Who sends the command `cx` decides: the actor provided with it, or,
+    /// with none, the bank's own code.
+    #[must_use]
+    pub fn of(cx: &Cx<'_>) -> CurrentActor {
+        cx.get::<CurrentActor>().cloned().unwrap_or_else(|| CurrentActor::System("bank".into()))
+    }
 }

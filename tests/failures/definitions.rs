@@ -75,8 +75,8 @@ fn a_declaration_lists_every_problem() {
                 .aggregate(Transfer)
                 .aggregate(Transfer)
                 .view(AccountSummary)
-                .policy(|_| FraudScreening),
-            "the model Broken is not well defined:\n  - two aggregates are named Transfer\n  - the view AccountSummary folds Account, which is not an aggregate of the model\n  - the policy FraudScreening reacts to Account, which is not an aggregate of the model",
+                .policy(|_| SettlementRefund),
+            "the model Broken is not well defined:\n  - two aggregates are named Transfer\n  - the view AccountSummary folds Account, which is not an aggregate of the model\n  - the policy SettlementRefund reacts to Account, which is not an aggregate of the model",
         ),
         // Upstream: Query.test.ts "refuses a query that reads from a projection the model doesn't host"
         (

@@ -1,0 +1,41 @@
+use super::{Account, AccountEvent, AccountState};
+use alchemy_domain_test::prelude::*;
+
+/// Pay a debited transfer back. It reports a fact that already happened, so
+/// it never rejects: an account no longer open records the refund stranded.
+#[derive(Clone, Debug, PartialEq, Message, Symbolic)]
+pub struct RefundTransfer {
+    pub account_id: Str,
+    pub transfer_id: Str,
+    pub amount: Int,
+}
+
+impl Command for RefundTransfer {
+    const NAME: &'static str = "RefundTransfer";
+    type Rejection = Never;
+    type Reply = ();
+}
+
+impl Handles<RefundTransfer> for Account {
+    fn target(command: &RefundTransfer) -> String {
+        command.account_id.to_string()
+    }
+    fn decide(
+        state: &AccountState,
+        command: &RefundTransfer,
+        _: &Cx<'_>,
+    ) -> Result<Vec<AccountEvent>, Never> {
+        let (transfer_id, amount) = (command.transfer_id.clone(), command.amount);
+        Ok(vec![match state {
+            AccountState::Open(open) => AccountEvent::TransferRefunded {
+                transfer_id,
+                amount,
+                balance_after: open.balance + amount,
+            },
+            AccountState::Unopened | AccountState::Closed => {
+                AccountEvent::RefundStranded { transfer_id, amount }
+            }
+        }])
+    }
+    fn reply(_: &AccountState, _: &RefundTransfer) {}
+}

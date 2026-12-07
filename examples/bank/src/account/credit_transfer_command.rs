@@ -1,0 +1,41 @@
+use super::{Account, AccountEvent, AccountState};
+use alchemy_domain_test::prelude::*;
+
+/// Pay a transfer's amount into the destination account.
+#[derive(Clone, Debug, PartialEq, Message, Symbolic)]
+pub struct CreditTransfer {
+    pub account_id: Str,
+    pub transfer_id: Str,
+    pub amount: Int,
+}
+
+/// The account is not open.
+#[derive(Clone, Debug, PartialEq, Message)]
+pub struct NotOpen;
+
+impl Command for CreditTransfer {
+    const NAME: &'static str = "CreditTransfer";
+    type Rejection = NotOpen;
+    type Reply = ();
+}
+
+impl Handles<CreditTransfer> for Account {
+    fn target(command: &CreditTransfer) -> String {
+        command.account_id.to_string()
+    }
+    fn decide(
+        state: &AccountState,
+        command: &CreditTransfer,
+        _: &Cx<'_>,
+    ) -> Result<Vec<AccountEvent>, NotOpen> {
+        let AccountState::Open(open) = state else {
+            return Err(NotOpen);
+        };
+        Ok(vec![AccountEvent::TransferCredited {
+            transfer_id: command.transfer_id.clone(),
+            amount: command.amount,
+            balance_after: open.balance + command.amount,
+        }])
+    }
+    fn reply(_: &AccountState, _: &CreditTransfer) {}
+}

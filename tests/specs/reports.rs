@@ -7,7 +7,7 @@ use alchemy_domain_test::dynamic::{Check, DynStory, Val};
 use alchemy_domain_test::model::Services;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::query::PageOptions;
-use alchemy_domain_test::story::{BlackBox, StepStatus, StoryFailure};
+use alchemy_domain_test::story::{After, BlackBox, StepStatus, StoryFailure};
 use bank_domain::*;
 use std::future::ready;
 use std::time::Duration;
@@ -17,12 +17,17 @@ fn failure(story: &Story<BlackBox, impl Sized>) -> StoryFailure {
     story.outcome_on(&crud_bank()).expect_err("the story fails")
 }
 
+/// Sam, opening an account.
+#[story]
+fn sams_account() -> Story<BlackBox, After<OpenAccount>> {
+    Story::new().provide(CurrentActor::Customer("sam")).when(open("a-1", "sam"))
+}
+
 #[test]
 #[story]
 fn a_wrong_reply() {
     let failed = failure(
-        &Story::new()
-            .when(open("a-1", "sam"))
+        &sams_account()
             .when(DepositMoney { account_id: "a-1", amount: 100 })
             .replied(Balance { balance: 999 }),
     );
@@ -31,17 +36,18 @@ fn a_wrong_reply() {
         [
             "Replied: expected Balance { balance: 999 }, got Balance { balance: 100 }",
             "",
-            "  ✓ 1 When       OpenAccount { account_id: \"a-1\", owner: \"sam\", tax_id: <redacted> }",
-            "  ✓ 2 When       DepositMoney { account_id: \"a-1\", amount: 100 }",
-            "  ✗ 3 Replied    expected Balance { balance: 999 }",
+            "  ✓ 1 Provide    CurrentActor",
+            "  ✓ 2 When       OpenAccount { account_id: \"a-1\", owner: \"sam\", tax_id: <redacted> }",
+            "  ✓ 3 When       DepositMoney { account_id: \"a-1\", amount: 100 }",
+            "  ✗ 4 Replied    expected Balance { balance: 999 }",
             "                 got      Balance { balance: 100 }",
         ]
         .join("\n")
     );
-    assert_eq!(failed.step(), 3);
+    assert_eq!(failed.step(), 4);
     assert_eq!(
         failed.steps().iter().map(|step| step.status).collect::<Vec<_>>(),
-        [StepStatus::Passed, StepStatus::Passed, StepStatus::Failed]
+        [StepStatus::Passed, StepStatus::Passed, StepStatus::Passed, StepStatus::Failed]
     );
     assert_eq!(failed.events(), []);
 }
@@ -50,7 +56,7 @@ fn a_wrong_reply() {
 #[story]
 fn a_rejection_no_step_asserts() {
     let failed =
-        failure(&Story::new().when(WithdrawMoney { account_id: "a-1", amount: 50 }).query(
+        failure(&sams_account().when(WithdrawMoney { account_id: "a-1", amount: 50 }).query(
             AccountTotal,
             ForAccount { account: "a-1" },
             Total { total: 0, movements: 0 },
@@ -60,18 +66,20 @@ fn a_rejection_no_step_asserts() {
         [
             "the command was rejected with InsufficientFunds, which no step asserts",
             "",
-            "  ✗ 1 When       WithdrawMoney { account_id: \"a-1\", amount: 50 }",
+            "  ✓ 1 Provide    CurrentActor",
+            "  ✓ 2 When       OpenAccount { account_id: \"a-1\", owner: \"sam\", tax_id: <redacted> }",
+            "  ✗ 3 When       WithdrawMoney { account_id: \"a-1\", amount: 50 }",
             "                 rejected InsufficientFunds { balance: 0, requested: 50 }",
-            "    2 Query      AccountTotal ForAccount { account: \"a-1\" }: Total { total: 0, movements: 0 }",
+            "    4 Query      AccountTotal ForAccount { account: \"a-1\" }: Total { total: 0, movements: 0 }",
         ]
         .join("\n")
     );
     // As the last step too.
-    let failed = failure(&Story::new().when(WithdrawMoney { account_id: "a-1", amount: 50 }));
-    assert_eq!(failed.step(), 1);
+    let failed = failure(&sams_account().when(WithdrawMoney { account_id: "a-1", amount: 50 }));
+    assert_eq!(failed.step(), 3);
     // And a rejection the step expects that is another.
     let failed = failure(
-        &Story::new()
+        &sams_account()
             .when(WithdrawMoney { account_id: "a-1", amount: 50 })
             .rejected(WithdrawRejection::NotOwner),
     );
@@ -81,9 +89,9 @@ fn a_rejection_no_step_asserts() {
     );
     // A command accepted where a rejection is expected.
     let failed = failure(
-        &Story::new()
+        &sams_account()
             .when(DepositMoney { account_id: "a-1", amount: 50 })
-            .rejected(DepositRejection::AccountFrozen),
+            .rejected(DepositRejection::NotOwner),
     );
     assert_eq!(failed.reason(), "Rejected: expected a rejection, the command was accepted");
 }
@@ -92,8 +100,7 @@ fn a_rejection_no_step_asserts() {
 #[story]
 fn a_rejection_no_step_asserts_before_the_next_command() {
     let failed = failure(
-        &Story::new()
-            .when(open("a-1", "sam"))
+        &sams_account()
             .when(open("a-1", "kim"))
             .when(DepositMoney { account_id: "a-1", amount: 1 })
             .replied(Balance { balance: 1 }),
@@ -103,11 +110,12 @@ fn a_rejection_no_step_asserts_before_the_next_command() {
         [
             "the command was rejected with AlreadyOpen, which no step asserts",
             "",
-            "  ✓ 1 When       OpenAccount { account_id: \"a-1\", owner: \"sam\", tax_id: <redacted> }",
-            "  ✗ 2 When       OpenAccount { account_id: \"a-1\", owner: \"kim\", tax_id: <redacted> }",
+            "  ✓ 1 Provide    CurrentActor",
+            "  ✓ 2 When       OpenAccount { account_id: \"a-1\", owner: \"sam\", tax_id: <redacted> }",
+            "  ✗ 3 When       OpenAccount { account_id: \"a-1\", owner: \"kim\", tax_id: <redacted> }",
             "                 rejected AlreadyOpen",
-            "    3 When       DepositMoney { account_id: \"a-1\", amount: 1 }",
-            "    4 Replied    Balance { balance: 1 }",
+            "    4 When       DepositMoney { account_id: \"a-1\", amount: 1 }",
+            "    5 Replied    Balance { balance: 1 }",
         ]
         .join("\n")
     );
@@ -117,7 +125,7 @@ fn a_rejection_no_step_asserts_before_the_next_command() {
 #[story]
 fn a_query_answering_otherwise() {
     let failed =
-        failure(&Story::new().when(DepositMoney { account_id: "a-1", amount: 100 }).query(
+        failure(&sams_account().when(DepositMoney { account_id: "a-1", amount: 100 }).query(
             AccountTotal,
             ForAccount { account: "a-1" },
             Total { total: 50, movements: 1 },
@@ -129,8 +137,10 @@ fn a_query_answering_otherwise() {
             "  expected Total { total: 50, movements: 1 }",
             "  actual   Total { total: 100, movements: 1 }",
             "",
-            "  ✓ 1 When       DepositMoney { account_id: \"a-1\", amount: 100 }",
-            "  ✗ 2 Query      AccountTotal(ForAccount { account: \"a-1\" }): expected Total { total: 50, movements: 1 }",
+            "  ✓ 1 Provide    CurrentActor",
+            "  ✓ 2 When       OpenAccount { account_id: \"a-1\", owner: \"sam\", tax_id: <redacted> }",
+            "  ✓ 3 When       DepositMoney { account_id: \"a-1\", amount: 100 }",
+            "  ✗ 4 Query      AccountTotal(ForAccount { account: \"a-1\" }): expected Total { total: 50, movements: 1 }",
             "                                                              got      Total { total: 100, movements: 1 }",
         ]
         .join("\n")
@@ -372,7 +382,7 @@ fn a_story_written_back_pastes_and_fails_the_same_way() {
         );
     assert_eq!(pasted.to_string(), written.to_string());
     let model = InMemory::new(bank());
-    let failed = written.outcome_on(&model).expect_err("a deposit is a movement");
-    assert_eq!(failed.step(), 6);
+    let failed = written.outcome_on(&model).expect_err("no account is open");
+    assert_eq!(failed.step(), 4);
     assert_eq!(pasted.outcome_on(&model).expect_err("the same").to_string(), failed.to_string());
 }

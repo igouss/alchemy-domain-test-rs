@@ -10,11 +10,7 @@ impl Compaction for BringForward {
     type Aggregate = Account;
 
     fn rollup(account: &AccountState, _: &str, _: u64) -> Vec<AccountEvent> {
-        vec![AccountEvent::BalanceBroughtForward {
-            owner: account.owner.clone(),
-            balance: account.balance,
-            flagged: account.flagged,
-        }]
+        vec![AccountEvent::BalanceBroughtForward { account: account.clone() }]
     }
 }
 

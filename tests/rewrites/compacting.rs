@@ -22,12 +22,16 @@ fn a_compaction_rolls_the_history_up_and_views_keep_what_they_built() {
         .then(
             &sam,
             [AccountEvent::BalanceBroughtForward {
-                owner: Some("sam"),
-                balance: 70,
-                flagged: false,
+                account: AccountState::Open(Open {
+                    customer_id: "sam",
+                    owner: "sam",
+                    balance: 70,
+                    frozen: None,
+                    today: Today { day: "2026-01-01T00:00:00Z", withdrawn: 30 },
+                }),
             }],
         )
-        .state_is(&sam, |account| account.balance == 70)
+        .state_is(&sam, |account| account.balance() == 70)
         // The key folded the events the roll-up replaces: it never folds the roll-up.
         .view(AccountHolder, "sam-1", Holder { owner: Some("sam"), balance: 70, folded: 3 })
         .when(DepositMoney { account_id: "sam-1", amount: 5 })
@@ -49,9 +53,13 @@ fn a_rewrite_after_a_compaction_reaches_what_the_views_kept() {
         .then(
             &sam,
             [AccountEvent::BalanceBroughtForward {
-                owner: Some(Str::default()),
-                balance: 100,
-                flagged: false,
+                account: AccountState::Open(Open {
+                    customer_id: "sam",
+                    owner: "",
+                    balance: 100,
+                    frozen: None,
+                    today: Today { day: "2026-01-01T00:00:00Z", withdrawn: 0 },
+                }),
             }],
         )
         // Rebuilt from the events the compaction removed, as the key folded them.

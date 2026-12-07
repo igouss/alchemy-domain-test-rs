@@ -28,8 +28,10 @@ fn traced() -> (InMemory, Recorder) {
     (model, recorder)
 }
 
+/// The account a customer opened, in their name: each customer's id is their name.
 fn opened(owner: &str) -> AccountEvent {
     AccountEvent::AccountOpened {
+        customer_id: owner.into(),
         owner: owner.into(),
         tax_id: Redacted::new(format!("tax-{owner}").into()),
     }

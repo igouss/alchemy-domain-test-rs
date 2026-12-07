@@ -164,7 +164,8 @@ pub(crate) struct Inner {
     pub streams: Vec<Instance>,
     /// Each instance's place in `streams`, by its aggregate's place in the model and its id.
     pub(super) index: Vec<HashMap<String, usize>>,
-    /// Every committed event, in order: its stream and its number there.
+    /// Every committed event, in order: its stream and its number there. A
+    /// rewrite may have removed the event since; its entry stays.
     pub commits: Vec<(usize, u64)>,
     /// Each command a decision accepted, by the decision's place in the
     /// model and the id the command was sent under.

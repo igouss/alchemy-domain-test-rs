@@ -1,4 +1,4 @@
-use super::{Account, AccountEvent};
+use super::{Account, AccountEvent, AccountState};
 use alchemy_domain_test::prelude::*;
 
 /// Who holds an account and what it holds, as the holder's card shows it.
@@ -32,26 +32,28 @@ impl View for AccountHolder {
 
 impl Folds<Account> for AccountHolder {
     fn fold(mut holder: Holder, fold: &Fold<'_, Account>) -> Holder {
+        if let Some(balance) = fold.event.balance_after() {
+            holder.balance = balance;
+        }
         match fold.event {
             AccountEvent::AccountOpened { owner, .. } => holder.owner = Some(owner.clone()),
-            AccountEvent::MoneyDeposited { balance_after, .. }
-            | AccountEvent::MoneyWithdrawn { balance_after, .. } => holder.balance = *balance_after,
-            AccountEvent::BalanceBroughtForward { owner, balance, .. } => {
-                holder.owner.clone_from(owner);
-                holder.balance = *balance;
+            AccountEvent::BalanceBroughtForward { account } => {
+                holder.owner = match account {
+                    AccountState::Open(open) => Some(open.owner.clone()),
+                    AccountState::Unopened | AccountState::Closed => None,
+                };
+                holder.balance = account.balance();
             }
-            AccountEvent::AccountFlagged { .. } => {}
+            _ => {}
         }
         holder.folded += 1;
         holder
     }
 
     fn emit(fold: &Fold<'_, Account>, _: &Holder, after: &Holder) -> Vec<HolderEvent> {
-        match fold.event {
-            AccountEvent::MoneyDeposited { .. } | AccountEvent::MoneyWithdrawn { .. } => {
-                vec![HolderEvent::BalanceMoved { balance: after.balance }]
-            }
-            _ => Vec::new(),
+        match fold.event.balance_after() {
+            Some(_) => vec![HolderEvent::BalanceMoved { balance: after.balance }],
+            None => Vec::new(),
         }
     }
 }

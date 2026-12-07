@@ -45,6 +45,7 @@ impl<E> From<E> for Expected<E> {
 /// fn main() {
 ///     let a1 = Account::at("a-1");
 ///     Story::new()
+///         .given(&a1, [AccountEvent::AccountOpened { customer_id: "sam", owner: "sam", tax_id: "tax-sam" }])
 ///         .when(DepositMoney { account_id: "a-1", amount: 100 })
 ///         .when(DepositMoney { account_id: "a-1", amount: 50 })
 ///         .then(

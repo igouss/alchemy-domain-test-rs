@@ -1,6 +1,13 @@
 use super::{Transfer, TransferEvent, TransferState};
+use crate::CurrentActor;
 use alchemy_domain_test::prelude::*;
 
+/// Transfers of at least this much wait for an agent's approval.
+pub const APPROVAL_THRESHOLD: Int = Int::new(10_000);
+
+/// Ask to move money between two accounts; `ExecuteTransfer` carries it
+/// out for whoever asked, once approved if it is large. The client picks
+/// the transfer id, so a retry is idempotent.
 #[derive(Clone, Debug, PartialEq, Message, Symbolic)]
 pub struct RequestTransfer {
     pub transfer_id: Str,
@@ -10,11 +17,14 @@ pub struct RequestTransfer {
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub struct AlreadyRequested;
+pub enum RequestRejection {
+    AlreadyRequested,
+    SameAccount,
+}
 
 impl Command for RequestTransfer {
     const NAME: &'static str = "RequestTransfer";
-    type Rejection = AlreadyRequested;
+    type Rejection = RequestRejection;
     type Reply = ();
 }
 
@@ -25,16 +35,21 @@ impl Handles<RequestTransfer> for Transfer {
     fn decide(
         state: &TransferState,
         command: &RequestTransfer,
-        _: &Cx<'_>,
-    ) -> Result<Vec<TransferEvent>, AlreadyRequested> {
-        match state {
-            TransferState::New => Ok(vec![TransferEvent::TransferRequested {
-                from: command.from.clone(),
-                to: command.to.clone(),
-                amount: command.amount,
-            }]),
-            _ => Err(AlreadyRequested),
+        cx: &Cx<'_>,
+    ) -> Result<Vec<TransferEvent>, RequestRejection> {
+        if !matches!(state, TransferState::New) {
+            return Err(RequestRejection::AlreadyRequested);
         }
+        if command.from == command.to {
+            return Err(RequestRejection::SameAccount);
+        }
+        Ok(vec![TransferEvent::TransferRequested {
+            from: command.from.clone(),
+            to: command.to.clone(),
+            amount: command.amount,
+            requested_by: CurrentActor::of(cx),
+            needs_approval: command.amount >= APPROVAL_THRESHOLD,
+        }])
     }
     fn reply(_: &TransferState, _: &RequestTransfer) {}
 }

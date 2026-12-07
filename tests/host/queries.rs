@@ -6,10 +6,10 @@ use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::query::{Page, PageOptions};
 use bank_domain::*;
 
-/// The bank, with Sam's account and three deposits on it, settled.
+/// The bank Sam calls, with Sam's account and three deposits on it, settled.
 #[story]
 fn sams_ledger() -> Host {
-    let host = Host::builder(bank()).build().unwrap();
+    let host = Host::builder(bank()).provide(CurrentActor::Customer("sam")).build().unwrap();
     host.send(OpenAccount { account_id: "a-1", owner: "sam", tax_id: "tax-sam" }).unwrap();
     host.send(DepositMoney { account_id: "a-1", amount: 10 }).unwrap();
     host.send(DepositMoney { account_id: "a-1", amount: 20 }).unwrap();

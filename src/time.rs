@@ -153,6 +153,14 @@ impl Timestamp {
         }
     }
 
+    /// Midnight UTC of its day: the first moment of the day it falls on. In
+    /// a proof, of a symbolic time, a symbol too.
+    #[must_use]
+    pub fn start_of_day(self) -> Timestamp {
+        let into_day = self.0 % DAY;
+        Timestamp(if into_day < 0 { self.0 - into_day - DAY } else { self.0 - into_day })
+    }
+
     /// The time in ISO 8601, UTC, to the millisecond.
     ///
     /// # Panics
@@ -358,6 +366,16 @@ mod tests {
         assert_eq!(Timestamp::parse("2024-02-29").unwrap().to_iso(), "2024-02-29T00:00:00.000Z");
         assert_eq!(Timestamp::parse("tomorrow"), None);
         assert_eq!(format_duration(Duration::from_hours(25)), "1d 1h");
+    }
+
+    #[test]
+    fn a_day_starts_at_midnight_utc_before_the_epoch_too() {
+        let day = |text: &str| Timestamp::parse(text).unwrap().start_of_day().to_iso();
+        assert_eq!(day("2026-10-09T09:00:00Z"), "2026-10-09T00:00:00.000Z");
+        assert_eq!(day("2026-10-09T00:00:00Z"), "2026-10-09T00:00:00.000Z");
+        assert_eq!(day("2026-10-09T23:59:59.999Z"), "2026-10-09T00:00:00.000Z");
+        assert_eq!(day("1969-12-31T23:59:59.999Z"), "1969-12-31T00:00:00.000Z");
+        assert_eq!(day("0000-01-01T12:00:00Z"), "0000-01-01T00:00:00.000Z");
     }
 
     #[test]

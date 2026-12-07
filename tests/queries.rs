@@ -14,8 +14,10 @@ fn in_memory() -> InMemory {
     InMemory::new(bank()).stub::<Score>()
 }
 
+/// The account a customer opened, in their name: each customer's id is their name.
 fn opened(owner: &str) -> AccountEvent {
     AccountEvent::AccountOpened {
+        customer_id: owner.into(),
         owner: owner.into(),
         tax_id: Redacted::new(format!("tax-{owner}").into()),
     }
@@ -159,7 +161,8 @@ impl AnswersPages<LargeMovementsOf> for LargeLedgerRows {
         };
         let world = ask.world();
         let owns = |row: &LedgerRow| {
-            world.state(&Account::at(&row.account)).owner.as_ref() == Some(&caller)
+            let account = world.state(&Account::at(&row.account));
+            account.as_open().is_some_and(|open| open.customer_id == caller)
         };
         Exit::Success(self.store.page(|row| row.amount >= *min && owns(row), page))
     }
@@ -187,7 +190,8 @@ impl AnswersPages<Owners> for Owners {
         _: &PageRequest,
         ask: &Ask<'_>,
     ) -> Exit<Page<Str>, Never> {
-        let owner = ask.world().state(&Account::at(&input.account)).owner;
+        let account = ask.world().state(&Account::at(&input.account));
+        let owner = account.as_open().map(|open| open.owner.clone());
         Exit::Success(Page { entries: owner.into_iter().collect(), cursor: None })
     }
 }
@@ -277,8 +281,8 @@ fn the_ledger_projection_records_each_movement_its_owner_reads_them_a_page_at_a_
             [opened("sam"), AccountEvent::MoneyDeposited { amount: 10_000, balance_after: 10_000 }],
         )
         .provide(CurrentActor::Customer("sam"))
-        .when(WithdrawMoney { account_id: "a-1", amount: 250 })
-        .then(&a1, [AccountEvent::MoneyWithdrawn { amount: 250, balance_after: 9_750 }])
+        .when(WithdrawMoney { account_id: "a-1", amount: 2_500 })
+        .then(&a1, [AccountEvent::MoneyWithdrawn { amount: 2_500, balance_after: 7_500 }])
         .query_rows(
             AccountMovements,
             ForAccount { account: "a-1" },
@@ -294,7 +298,7 @@ fn the_ledger_projection_records_each_movement_its_owner_reads_them_a_page_at_a_
                     id: "Account/a-1:3",
                     account: "a-1",
                     kind: MovementKind::Withdrawal,
-                    amount: 250,
+                    amount: 2_500,
                 },
             ],
         )
@@ -314,7 +318,7 @@ fn the_ledger_projection_records_each_movement_its_owner_reads_them_a_page_at_a_
 
 /// Upstream: cloudflare-domain Bank.story.test.ts "the ledger is as private as the account: agents read it, other customers can't"
 ///
-/// The bank's `CurrentActor::System` stands in for a support agent.
+/// The bank's `CurrentActor::System` stands in for upstream's support agent.
 #[test]
 #[story]
 fn the_ledger_is_as_private_as_the_account_agents_read_it_other_customers_cant() {
@@ -323,7 +327,7 @@ fn the_ledger_is_as_private_as_the_account_agents_read_it_other_customers_cant()
             &Account::at("a-1"),
             [opened("sam"), AccountEvent::MoneyDeposited { amount: 10_000, balance_after: 10_000 }],
         )
-        .provide(CurrentActor::System)
+        .provide(CurrentActor::System("support-7"))
         .query_rows(
             AccountMovements,
             ForAccount { account: "a-1" },

@@ -127,16 +127,21 @@ pub enum Deaths {
 /// # use bank_domain::*;
 /// #[story]
 /// fn main() {
-///     let bank = InMemory::new(bank()).stub::<Score>();
+///     let bank = InMemory::new(bank()).stub::<Score>().stub::<Refund>();
 ///
 ///     Verify::new(&bank)
+///         .provide(CurrentActor::Customer("sam"))
 ///         .commands([
-///             act(DepositMoney { account_id: "a-1", amount: 5000 }),
-///             // A withdrawal of 1000 or more is scored (FraudScreening): the answers.
-///             act(WithdrawMoney { account_id: "a-1", amount: 2000 }),
+///             act(OpenAccount { account_id: "a-1", owner: "sam", tax_id: "tax-sam" }),
+///             act(OpenAccount { account_id: "a-2", owner: "sam", tax_id: "tax-sam" }),
+///             act(RecordSettlement { account_id: "a-1", settlement_id: "st-1", amount: 90_000 }),
+///             // A day's withdrawals of 50,000 or more are scored (FraudReview): the answers.
+///             act(WithdrawMoney { account_id: "a-1", amount: 60_000 }),
 ///             act(RequestTransfer { transfer_id: "t-1", from: "a-1", to: "a-2", amount: 30 }),
 ///         ])
-///         .answers::<Score>([Ok(Scored { risk: 10 }), Ok(Scored { risk: 95 })])
+///         .answers::<Score>([Ok(Scored { risk: 0.1 }), Ok(Scored { risk: 0.95 })])
+///         // A settlement before the account opens is refunded.
+///         .answers::<Refund>([Ok(Refunded { refund_id: "re-1" })])
 ///         .check();
 /// }
 /// ```

@@ -14,7 +14,7 @@ fn a_rewrite_is_a_client_span_naming_its_run() {
             &sam,
             [opened("sam"), AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }],
         )
-        .rewrite(&sam, ForgetOwner { owner: "sam" })
+        .rewrite(&sam, ForgetOwner { customer_id: "sam" })
         .check_on(&story);
 
     let rewrite = one(&recorder, "Domain.rewrite Account.ForgetOwner");
@@ -48,9 +48,13 @@ fn a_compaction_archives_in_a_span_of_its_own_and_commits_history() {
         .then(
             &sam,
             [AccountEvent::BalanceBroughtForward {
-                owner: Some("sam"),
-                balance: 70,
-                flagged: false,
+                account: AccountState::Open(Open {
+                    customer_id: "sam",
+                    owner: "sam",
+                    balance: 70,
+                    frozen: None,
+                    today: Today { day: "2026-01-01T00:00:00Z", withdrawn: 30 },
+                }),
             }],
         )
         .check_on(&story);

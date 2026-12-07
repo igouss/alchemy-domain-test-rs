@@ -67,7 +67,7 @@ impl Handles<Open> for Door {
         command.door.clone()
     }
     fn decide(_: &bool, _: &Open, cx: &Cx<'_>) -> Result<Vec<DoorEvent>, NotTheSystem> {
-        if cx.get::<CurrentActor>() == Some(&CurrentActor::System) {
+        if let Some(CurrentActor::System(_)) = cx.get::<CurrentActor>() {
             Ok(vec![DoorEvent::Opened])
         } else {
             Err(NotTheSystem)
@@ -96,7 +96,8 @@ impl Reacts<Door> for Butler {
     }
 
     async fn react(&self, cx: Effects, trigger: Trigger<Door>) {
-        let cx = if self.as_the_system { cx.with(CurrentActor::System) } else { cx };
+        let cx =
+            if self.as_the_system { cx.with(CurrentActor::System("Butler".into())) } else { cx };
         let open = Open { door: trigger.source.id().to_string() };
         let _ = cx.send(open).await;
     }

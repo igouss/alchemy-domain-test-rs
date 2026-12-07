@@ -2,15 +2,39 @@
 //! the flow of what started it; what its steps send keeps that flow.
 
 use super::*;
+use alchemy_domain_test::story::WhiteBox;
 use alchemy_domain_test::telemetry::{Counter, SpanKind};
 
 #[story]
 fn transfer(amount: i64) -> RequestTransfer {
     RequestTransfer { transfer_id: "t-1", from: "a-1", to: "a-2", amount: amount.into() }
 }
+/// A transfer the bank's own code requested: one over the approval
+/// threshold waits for an approval.
 #[story]
 fn requested(amount: i64) -> TransferEvent {
-    TransferEvent::TransferRequested { from: "a-1", to: "a-2", amount: amount.into() }
+    TransferEvent::TransferRequested {
+        from: "a-1",
+        to: "a-2",
+        amount: amount.into(),
+        requested_by: CurrentActor::System("bank"),
+        needs_approval: amount > APPROVAL_THRESHOLD,
+    }
+}
+
+/// Sam's account with a balance, and kim's, empty.
+#[story]
+fn accounts(balance: i64) -> Story<WhiteBox> {
+    let balance = Int::new(balance);
+    Story::new()
+        .given(
+            &Account::at("a-1"),
+            [
+                opened("sam"),
+                AccountEvent::MoneyDeposited { amount: balance, balance_after: balance },
+            ],
+        )
+        .given(&Account::at("a-2"), [opened("kim")])
 }
 
 /// Upstream: Telemetry.test.ts "a saga run starts its own trace, linked to the policy that started it"
@@ -18,19 +42,19 @@ fn requested(amount: i64) -> TransferEvent {
 #[story]
 fn a_saga_run_starts_its_own_trace_linked_to_the_policy_that_started_it() {
     let (story, recorder) = traced();
-    Story::new()
-        .given(
-            &Account::at("a-1"),
-            [opened("sam"), AccountEvent::MoneyDeposited { amount: 500, balance_after: 500 }],
-        )
+    accounts(500)
         .when(transfer(200))
         .then(
             &Account::at("a-1"),
-            [AccountEvent::MoneyWithdrawn { amount: 200, balance_after: 300 }],
+            [AccountEvent::TransferDebited { transfer_id: "t-1", amount: 200, balance_after: 300 }],
         )
         .then(
             &Account::at("a-2"),
-            [AccountEvent::MoneyDeposited { amount: 200, balance_after: 200 }],
+            [AccountEvent::TransferCredited {
+                transfer_id: "t-1",
+                amount: 200,
+                balance_after: 200,
+            }],
         )
         .then(&Transfer::at("t-1"), [requested(200), TransferEvent::TransferCompleted])
         .saga(ExecuteTransfer, "t-1", SagaStatus::Completed(()))
@@ -49,21 +73,21 @@ fn a_saga_run_starts_its_own_trace_linked_to_the_policy_that_started_it() {
         vec![
             (DomainAttribute::Saga.into(), "ExecuteTransfer".into()),
             (DomainAttribute::Key.into(), "t-1".into()),
-            (DomainAttribute::CorrelationId.into(), "story:2".into()),
+            (DomainAttribute::CorrelationId.into(), "story:3".into()),
         ]
     );
     // The commands its steps send continue its trace and keep the flow.
     for name in [
-        "Domain.send Account.WithdrawMoney",
-        "Domain.send Account.DepositMoney",
-        "Domain.send Transfer.SettleTransfer",
+        "Domain.send Account.DebitTransfer",
+        "Domain.send Account.CreditTransfer",
+        "Domain.send Transfer.CompleteTransfer",
     ] {
         let send = one(&recorder, name);
         assert_eq!(parent(&send), Some(&run.context), "{name}");
-        assert_eq!(text(&send, DomainAttribute::CorrelationId).as_deref(), Some("story:2"));
+        assert_eq!(text(&send, DomainAttribute::CorrelationId).as_deref(), Some("story:3"));
     }
-    let settle = one(&recorder, "Domain.decide Transfer.SettleTransfer");
-    assert_eq!(text(&settle, DomainAttribute::CorrelationId).as_deref(), Some("story:2"));
+    let complete = one(&recorder, "Domain.decide Transfer.CompleteTransfer");
+    assert_eq!(text(&complete, DomainAttribute::CorrelationId).as_deref(), Some("story:3"));
     let completed = [
         (DomainAttribute::Kind, "saga"),
         (DomainAttribute::Consumer, "ExecuteTransfer"),
@@ -77,14 +101,23 @@ fn a_saga_run_starts_its_own_trace_linked_to_the_policy_that_started_it() {
 #[story]
 fn a_saga_run_a_story_starts_is_its_own_flow() {
     let (story, recorder) = traced();
-    Story::new()
-        .given(
+    let input = TransferInput {
+        from: "a-1",
+        to: "a-2",
+        amount: 20,
+        requested_by: CurrentActor::Customer("sam"),
+        needs_approval: false,
+    };
+    accounts(50)
+        .start(ExecuteTransfer, "t-9", input)
+        .then(
             &Account::at("a-1"),
-            [AccountEvent::MoneyDeposited { amount: 50, balance_after: 50 }],
+            [AccountEvent::TransferDebited { transfer_id: "t-9", amount: 20, balance_after: 30 }],
         )
-        .start(ExecuteTransfer, "t-9", TransferInput { from: "a-1", to: "a-2", amount: 20 })
-        .then(&Account::at("a-1"), [AccountEvent::MoneyWithdrawn { amount: 20, balance_after: 30 }])
-        .then(&Account::at("a-2"), [AccountEvent::MoneyDeposited { amount: 20, balance_after: 20 }])
+        .then(
+            &Account::at("a-2"),
+            [AccountEvent::TransferCredited { transfer_id: "t-9", amount: 20, balance_after: 20 }],
+        )
         .then_nothing(&Transfer::at("t-9"))
         .saga(ExecuteTransfer, "t-9", SagaStatus::Completed(()))
         .check_on(&story);
@@ -94,8 +127,8 @@ fn a_saga_run_a_story_starts_is_its_own_flow() {
     let run = one(&recorder, "Domain.saga ExecuteTransfer");
     assert_eq!((parent(&run), linked(&run).len()), (None, 0));
     assert_eq!(text(&run, DomainAttribute::CorrelationId).as_deref(), Some("t-9"));
-    let withdrawal = one(&recorder, "Domain.decide Account.WithdrawMoney");
-    assert_eq!(text(&withdrawal, DomainAttribute::CorrelationId).as_deref(), Some("t-9"));
+    let debit = one(&recorder, "Domain.decide Account.DebitTransfer");
+    assert_eq!(text(&debit, DomainAttribute::CorrelationId).as_deref(), Some("t-9"));
     all_ended_well(&recorder);
 }
 
@@ -103,24 +136,25 @@ fn a_saga_run_a_story_starts_is_its_own_flow() {
 #[story]
 fn a_refused_run_counts_its_rejection() {
     let (story, recorder) = traced();
-    Story::new()
-        .given(
-            &Account::at("a-1"),
-            [AccountEvent::MoneyDeposited { amount: 9000, balance_after: 9000 }],
+    let short = DebitRejection::InsufficientFunds { balance: 100, requested: 600 };
+    accounts(100)
+        .when(transfer(600))
+        .then(
+            &Transfer::at("t-1"),
+            [requested(600), TransferEvent::TransferFailed { reason: "insufficient funds" }],
         )
-        .when(transfer(6000))
-        .then(&Transfer::at("t-1"), [requested(6000)])
-        .clock("2026-01-02T00:00:00Z")
-        .then(&Transfer::at("t-1"), [TransferEvent::TransferFailed { reason: "not approved" }])
-        .saga(ExecuteTransfer, "t-1", SagaStatus::Rejected(TransferRefused::NotApproved))
+        .saga(ExecuteTransfer, "t-1", SagaStatus::Rejected(TransferRefused::Debit(short)))
         .check_on(&story);
 
     let run = one(&recorder, "Domain.saga ExecuteTransfer");
-    assert_eq!(exit(&run), &SpanExit::Failure("NotApproved"));
+    assert_eq!(
+        exit(&run),
+        &SpanExit::Failure("Debit(InsufficientFunds { balance: 100, requested: 600 })")
+    );
     let refused = [
         (DomainAttribute::Kind, "saga"),
         (DomainAttribute::Consumer, "ExecuteTransfer"),
-        (DomainAttribute::Outcome, "NotApproved"),
+        (DomainAttribute::Outcome, "Debit"),
     ];
     assert_eq!(recorder.counter(Counter::Runs, &refused), 1);
 }
@@ -129,13 +163,9 @@ fn a_refused_run_counts_its_rejection() {
 #[story]
 fn a_run_still_waiting_when_the_story_ends_ends_interrupted() {
     let (story, recorder) = traced();
-    Story::new()
-        .given(
-            &Account::at("a-1"),
-            [AccountEvent::MoneyDeposited { amount: 9000, balance_after: 9000 }],
-        )
-        .when(transfer(6000))
-        .then(&Transfer::at("t-1"), [requested(6000)])
+    accounts(30_000)
+        .when(transfer(20_000))
+        .then(&Transfer::at("t-1"), [requested(20_000)])
         .saga(ExecuteTransfer, "t-1", SagaStatus::Running)
         .check_on(&story);
 

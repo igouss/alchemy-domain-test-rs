@@ -27,6 +27,8 @@ impl<R, L> Story<R, L> {
     /// #[story]
     /// fn main() {
     ///     Story::new()
+    ///         .provide(CurrentActor::Customer("sam"))
+    ///         .when(OpenAccount { account_id: "a-1", owner: "sam", tax_id: "tax-sam" })
     ///         .when(DepositMoney { account_id: "a-1", amount: 100 })
     ///         .holds("ATotalIsNeverNegative", a_total_is_never_negative)
     ///         .check_on(&InMemory::new(bank()));

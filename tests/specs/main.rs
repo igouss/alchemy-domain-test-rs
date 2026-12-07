@@ -17,7 +17,9 @@ use std::future::ready;
 /// An account as a CRUD bank's table row holds it: no history, only now.
 #[derive(Clone, Debug, Default)]
 struct AccountRow {
-    owner: Option<Str>,
+    /// Who opened it: none until it is open.
+    customer_id: Option<Str>,
+    owner: Str,
     balance: Int,
     /// How many changes the row has had, as a version column counts them.
     version: u64,
@@ -46,6 +48,20 @@ impl CrudBank {
     }
 }
 
+impl AccountRow {
+    /// Whether the caller may act on the account: as the bank's, any open
+    /// account; as a customer, only their own.
+    fn open_for(&self, services: &Services) -> Result<(), Refusal> {
+        match (&self.customer_id, services.get::<CurrentActor>()) {
+            (None, _) => Err(Refusal::NotOpen),
+            (Some(owner), Some(CurrentActor::Customer(caller))) if caller != owner => {
+                Err(Refusal::NotOwner)
+            }
+            (Some(_), _) => Ok(()),
+        }
+    }
+}
+
 /// The CRUD bank, behind the bank's own commands and queries.
 fn crud_bank() -> AppDriver<CrudBank> {
     AppDriver::default()
@@ -65,15 +81,18 @@ impl Sends<OpenAccount> for CrudBank {
     fn send(
         &mut self,
         open: OpenAccount,
-        _: &Services,
-    ) -> impl Future<Output = Exit<(), AlreadyOpen>> {
+        services: &Services,
+    ) -> impl Future<Output = Exit<(), OpenRejection>> {
         let row = self.accounts.entry(open.account_id.to_string()).or_default();
-        ready(if row.owner.is_some() {
-            Exit::Failure(AlreadyOpen)
-        } else {
-            row.owner = Some(open.owner);
-            row.version += 1;
-            Exit::Success(())
+        ready(match services.get::<CurrentActor>() {
+            _ if row.customer_id.is_some() => Exit::Failure(OpenRejection::AlreadyOpen),
+            Some(CurrentActor::Customer(customer)) => {
+                row.customer_id = Some(customer.clone());
+                row.owner = open.owner;
+                row.version += 1;
+                Exit::Success(())
+            }
+            _ => Exit::Failure(OpenRejection::NotACustomer),
         })
     }
 }
@@ -82,9 +101,12 @@ impl Sends<DepositMoney> for CrudBank {
     fn send(
         &mut self,
         deposit: DepositMoney,
-        _: &Services,
+        services: &Services,
     ) -> impl Future<Output = Exit<Balance, DepositRejection>> {
-        ready(if deposit.amount > 10_000 {
+        let refused = self.account(&deposit.account_id).open_for(services);
+        ready(if let Err(refusal) = refused {
+            Exit::Failure(refusal.into())
+        } else if deposit.amount > 10_000 {
             Exit::Failure(DepositRejection::TooLarge { max: Int::new(10_000) })
         } else {
             let balance = self.account(&deposit.account_id).balance + deposit.amount;
@@ -101,27 +123,18 @@ impl Sends<WithdrawMoney> for CrudBank {
         services: &Services,
     ) -> impl Future<Output = Exit<Balance, WithdrawRejection>> {
         let account = self.account(&withdraw.account_id);
-        ready(
-            if let Some(CurrentActor::Customer(customer)) = services.get::<CurrentActor>()
-                && account.owner.as_ref() != Some(customer)
-            {
-                Exit::Failure(WithdrawRejection::NotOwner)
-            } else if withdraw.amount > account.balance {
-                Exit::Failure(WithdrawRejection::InsufficientFunds {
-                    balance: account.balance,
-                    requested: withdraw.amount,
-                })
-            } else {
-                let balance = account.balance - withdraw.amount;
-                self.moved(
-                    &withdraw.account_id,
-                    MovementKind::Withdrawal,
-                    withdraw.amount,
-                    balance,
-                );
-                Exit::Success(Balance { balance })
-            },
-        )
+        ready(if let Err(refusal) = account.open_for(services) {
+            Exit::Failure(refusal.into())
+        } else if withdraw.amount > account.balance {
+            Exit::Failure(WithdrawRejection::InsufficientFunds {
+                balance: account.balance,
+                requested: withdraw.amount,
+            })
+        } else {
+            let balance = account.balance - withdraw.amount;
+            self.moved(&withdraw.account_id, MovementKind::Withdrawal, withdraw.amount, balance);
+            Exit::Success(Balance { balance })
+        })
     }
 }
 
@@ -151,7 +164,7 @@ impl Asks<AccountMovements> for CrudBank {
         page: &PageOptions,
         services: &Services,
     ) -> impl Future<Output = Exit<Page<LedgerRow>, NotYourAccount>> {
-        let owner = self.account(&input.account).owner;
+        let owner = self.account(&input.account).customer_id;
         ready(
             if let (Some(CurrentActor::Customer(caller)), Some(owner)) =
                 (services.get::<CurrentActor>(), owner)
@@ -186,7 +199,7 @@ fn page_of(
 /// The event-sourced bank in memory, its fraud checks scoring every withdrawal as safe.
 #[story]
 fn model_bank() -> InMemory {
-    InMemory::new(bank()).adapter::<Score, _, _>(|_| async { Ok(Scored { risk: 0 }) })
+    InMemory::new(bank()).adapter::<Score, _, _>(|_| async { Ok(Scored { risk: 0.0 }) })
 }
 
 fn open(account: &str, owner: &str) -> OpenAccount {

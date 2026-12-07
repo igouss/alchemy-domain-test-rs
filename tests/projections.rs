@@ -13,8 +13,10 @@ fn in_memory() -> InMemory {
     InMemory::new(bank()).stub::<Score>()
 }
 
+/// The account a customer opened, in their name: each customer's id is their name.
 fn opened(owner: &str) -> AccountEvent {
     AccountEvent::AccountOpened {
+        customer_id: owner.into(),
         owner: owner.into(),
         tax_id: Redacted::new(format!("tax-{owner}").into()),
     }
@@ -31,7 +33,13 @@ fn routes_inputs_to_keys_and_writes_a_store_you_own() {
         .then(&sam, [AccountEvent::MoneyDeposited { amount: 50, balance_after: 50 }])
         .given(
             &Transfer::at("t-1"),
-            [TransferEvent::TransferRequested { from: "sam-1", to: "kim-1", amount: 20 }],
+            [TransferEvent::TransferRequested {
+                from: "sam-1",
+                to: "kim-1",
+                amount: 20,
+                requested_by: CurrentActor::Customer("sam"),
+                needs_approval: false,
+            }],
         )
         .resource::<LedgerStore>(|ledger| {
             ledger.rows()
@@ -114,9 +122,9 @@ fn the_account_cards_projection_appends_a_card_on_every_balance_change() {
         )
         .streamed(AccountCard, "a-1", [CardEvent::BalanceChanged { balance: 10_000, movements: 1 }])
         .provide(CurrentActor::Customer("sam"))
-        .when(WithdrawMoney { account_id: "a-1", amount: 250 })
-        .then(&a1, [AccountEvent::MoneyWithdrawn { amount: 250, balance_after: 9_750 }])
-        .streamed(AccountCard, "a-1", [CardEvent::BalanceChanged { balance: 9_750, movements: 2 }])
+        .when(WithdrawMoney { account_id: "a-1", amount: 2_500 })
+        .then(&a1, [AccountEvent::MoneyWithdrawn { amount: 2_500, balance_after: 7_500 }])
+        .streamed(AccountCard, "a-1", [CardEvent::BalanceChanged { balance: 7_500, movements: 2 }])
         .check_on(&in_memory());
 }
 
@@ -150,8 +158,8 @@ fn a_rule_reads_a_stream() {
             bank.instances(Account).all(|(account, state)| {
                 let cards = bank.entries(AccountCard, account.id());
                 cards.last().map(|entry| &entry.event)
-                    == (state.balance > 0).then_some(&CardEvent::BalanceChanged {
-                        balance: state.balance,
+                    == (state.balance() > 0).then_some(&CardEvent::BalanceChanged {
+                        balance: state.balance(),
                         movements: u32::try_from(cards.len()).unwrap_or(u32::MAX),
                     })
             })

@@ -18,7 +18,7 @@ fn a_rewrite_and_a_compaction_are_steps() {
             [opened("sam"), AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }],
         )
         .rewrite(&sam, forget_sam())
-        .state_is(&sam, |account| account.owner == Some(""))
+        .state_is(&sam, |account| account.as_open().is_some_and(|open| open.owner == ""))
         .view(
             AccountHolder,
             "sam-1",
@@ -31,12 +31,16 @@ fn a_rewrite_and_a_compaction_are_steps() {
         .then(
             &sam,
             [AccountEvent::BalanceBroughtForward {
-                owner: Some(Str::default()),
-                balance: 105,
-                flagged: false,
+                account: AccountState::Open(Open {
+                    customer_id: "sam",
+                    owner: "",
+                    balance: 105,
+                    frozen: None,
+                    today: Today { day: "2026-01-01T00:00:00Z", withdrawn: 0 },
+                }),
             }],
         )
-        .state_is(&sam, |account| account.balance == 105)
+        .state_is(&sam, |account| account.balance() == 105)
         .check_on(&in_memory());
 }
 
@@ -104,8 +108,8 @@ fn a_projection_replaces_the_entries_it_appended_and_they_keep_their_seq() {
                 CardEvent::BalanceChanged { balance: 7, movements: 4 },
             ],
         )
-        .state_is(&sam, |account| account.balance == 7)
-        .view(AccountSummary, "sam-1", Summary { balance: 7, movements: 2 })
+        .state_is(&sam, |account| account.balance() == 7)
+        .view_is(AccountSummary, "sam-1", |summary| summary.balance == 7 && summary.movements == 2)
         .when(DepositMoney { account_id: "sam-1", amount: 1 })
         .then(&sam, [AccountEvent::MoneyDeposited { amount: 1, balance_after: 8 }])
         .streamed(AccountCard, "sam-1", [CardEvent::BalanceChanged { balance: 8, movements: 5 }])
@@ -144,12 +148,17 @@ fn a_removed_event_leaves_a_gap_and_the_instance_keeps_its_version() {
             &sam,
             [
                 opened("sam"),
-                AccountEvent::AccountFlagged { risk: 90 },
+                AccountEvent::AccountFrozen {
+                    reason: "fraud risk 0.9",
+                    by: CurrentActor::System("FraudReview"),
+                },
                 AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 },
             ],
         )
-        .rewrite(&sam, ClearFlags)
-        .state_is(&sam, |account| !account.flagged && account.balance == 100)
+        .rewrite(&sam, ClearFreezes)
+        .state_is(&sam, |account| {
+            account.as_open().is_some_and(|open| open.frozen.is_none() && open.balance == 100)
+        })
         .when(DepositMoney { account_id: "sam-1", amount: 5 })
         .then(&sam, [AccountEvent::MoneyDeposited { amount: 5, balance_after: 105 }])
         // Sequence numbers never change: the deposit after the rewrite is the fourth event.
@@ -196,7 +205,7 @@ fn a_rewrite_that_breaks_an_invariant_fails_the_story() {
         [
             "Rewrite: RestateBalances would leave Account/sam-1 breaking its invariant 'NeverOverdrawn'",
             "",
-            "  ✓ 1 Given      Account/sam-1: AccountOpened { owner: \"sam\", tax_id: <redacted> }, MoneyDeposited { amount: 10…",
+            "  ✓ 1 Given      Account/sam-1: AccountOpened { customer_id: \"sam\", owner: \"sam\", tax_id: <redacted> }, MoneyDe…",
             "  ✗ 2 Rewrite    Account/sam-1: RestateBalances { balance_after: -1 }",
             "  events so far",
             "    Account/sam-1: AccountOpened → MoneyDeposited",
@@ -221,12 +230,14 @@ fn deleting_an_account_removes_it_from_every_view_and_projection() {
         .streamed_nothing(AccountCard, "sam-1")
         // Its id is never reused for another history: it starts from nothing,
         // at the version it had.
+        .provide(CurrentActor::Customer("sam"))
+        .when(OpenAccount { account_id: "sam-1", owner: "sam", tax_id: "tax-sam" })
         .when(DepositMoney { account_id: "sam-1", amount: 5 })
-        .then(&sam, [AccountEvent::MoneyDeposited { amount: 5, balance_after: 5 }])
+        .then(&sam, [opened("sam"), AccountEvent::MoneyDeposited { amount: 5, balance_after: 5 }])
         .resource::<LedgerStore>(|ledger| {
             ledger.rows()
                 == vec![LedgerRow {
-                    id: "Account/sam-1:3",
+                    id: "Account/sam-1:4",
                     account: "sam-1",
                     kind: MovementKind::Deposit,
                     amount: 5,
@@ -254,7 +265,7 @@ impl Projects<Account> for Deposits {
     }
 }
 
-/// Every deposit and every flag, with no rewrite handler.
+/// Every deposit and every freeze, with no rewrite handler.
 #[derive(Default)]
 struct Movements;
 
@@ -267,7 +278,7 @@ impl Projection for Movements {
 
 impl Projects<Account> for Movements {
     const ON: Variants<AccountEvent> =
-        variants![AccountEvent::MoneyDeposited, AccountEvent::AccountFlagged];
+        variants![AccountEvent::MoneyDeposited, AccountEvent::AccountFrozen];
 
     fn project(&self, _: &Input<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
         Ok(())
@@ -279,7 +290,7 @@ fn accounts_with<P: Projection + Default>() -> Model {
     Model::builder("Accounts")
         .aggregate(Account)
         .projection(|_| P::default())
-        .rewrite::<ClearFlags>()
+        .rewrite::<ClearFreezes>()
         .rewrite::<ForgetOwner>()
         .build()
         .expect("a model")
@@ -299,7 +310,7 @@ fn a_projection_a_rewrite_reaches_without_a_rewrite_handler_refuses_the_story() 
     assert_eq!(failed.step(), 0);
     assert_eq!(
         failed.reason(),
-        "the model Accounts is not well defined:\n  - ClearFlags changes events Movements is given, and Movements has no rewrite handler: implement Rewrites for it and list its source with `rewrites` (a rewrite that does nothing is still written down)"
+        "the model Accounts is not well defined:\n  - ClearFreezes changes events Movements is given, and Movements has no rewrite handler: implement Rewrites for it and list its source with `rewrites` (a rewrite that does nothing is still written down)"
     );
 }
 
@@ -313,12 +324,17 @@ fn a_projection_given_none_of_the_variants_a_rewrite_changes_need_not_follow_it(
             [
                 opened("sam"),
                 AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 },
-                AccountEvent::AccountFlagged { risk: 1 },
+                AccountEvent::AccountFrozen {
+                    reason: "kyc",
+                    by: CurrentActor::System("support-7"),
+                },
             ],
         )
-        .rewrite(&sam, ForgetOwner { owner: "sam" })
-        .rewrite(&sam, ClearFlags)
-        .state_is(&sam, |account| account.owner == Some(Str::default()) && !account.flagged)
+        .rewrite(&sam, ForgetOwner { customer_id: "sam" })
+        .rewrite(&sam, ClearFreezes)
+        .state_is(&sam, |account| {
+            account.as_open().is_some_and(|open| open.owner == "" && open.frozen.is_none())
+        })
         .check_on(&InMemory::new(accounts_with::<Deposits>()));
 }
 
@@ -357,18 +373,27 @@ fn a_rewrite_handler_replaces_only_in_a_stream_it_writes() {
         .projection(|_| Misfiled)
         .projection(|_| AccountCards)
         .stream(AccountCard)
-        .rewrite::<ClearFlags>()
+        .rewrite::<ClearFreezes>()
         .build()
         .expect("a model");
     let sam = Account::at("sam-1");
     let failed = Story::new()
-        .given(&sam, [opened("sam"), AccountEvent::AccountFlagged { risk: 1 }])
-        .rewrite(&sam, ClearFlags)
+        .given(
+            &sam,
+            [
+                opened("sam"),
+                AccountEvent::AccountFrozen {
+                    reason: "kyc",
+                    by: CurrentActor::System("support-7"),
+                },
+            ],
+        )
+        .rewrite(&sam, ClearFreezes)
         .outcome_on(&InMemory::new(model))
         .expect_err("the projection does not write the stream");
     assert_eq!(
         failed.reason(),
-        "a policy or projection failed: projection Misfiled ← rewritten AccountFlagged (Account/sam-1#2) died: Only the projection that lists AccountCard in `writes` may append to it, with the input it is handling"
+        "a policy or projection failed: projection Misfiled ← rewritten AccountFrozen (Account/sam-1#2) died: Only the projection that lists AccountCard in `writes` may append to it, with the input it is handling"
     );
 }
 
@@ -388,7 +413,7 @@ fn a_rewrite_the_model_does_not_list_fails_the_story() {
     );
 }
 
-/// Forgets an owner on each account they opened, from a saga's steps.
+/// Forgets a customer's name on each account they opened, from a saga's steps.
 struct Erase;
 
 impl Saga for Erase {
@@ -400,11 +425,19 @@ impl Saga for Erase {
 }
 
 impl Executes<Erase> for Erase {
-    async fn run(&self, cx: Effects, owner: String, accounts: Vec<String>) -> Result<u64, Never> {
+    async fn run(
+        &self,
+        cx: Effects,
+        customer_id: String,
+        accounts: Vec<String>,
+    ) -> Result<u64, Never> {
         let mut changed = 0;
         for account in accounts {
             let receipt = cx
-                .rewrite(&Account::at(account), ForgetOwner { owner: owner.as_str().into() })
+                .rewrite(
+                    &Account::at(account),
+                    ForgetOwner { customer_id: customer_id.as_str().into() },
+                )
                 .await
                 .expect("forgetting a name breaks no invariant");
             changed += receipt.changed;
@@ -429,6 +462,6 @@ fn a_saga_rewrites_and_every_view_has_followed_when_the_step_returns() {
         .given(&a2, [opened("sam"), AccountEvent::MoneyDeposited { amount: 5, balance_after: 5 }])
         .start(Erase, "sam", vec!["a-1".to_string(), "a-2".to_string()])
         .saga(Erase, "sam", SagaStatus::Completed(2))
-        .view_is(AccountHolder, "a-2", |holder| holder.owner == Some(""))
+        .view_is(AccountHolder, "a-2", |holder| holder.owner == Some(Str::default()))
         .check_on(&InMemory::new(model));
 }

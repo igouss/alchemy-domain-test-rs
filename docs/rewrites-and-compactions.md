@@ -15,8 +15,8 @@ impl Rewrite for ForgetOwner {
         variants![AccountEvent::AccountOpened, AccountEvent::BalanceBroughtForward];
     fn event(&self, event: &AccountEvent, _: &Envelope<'_>) -> Option<AccountEvent> {
         match event {
-            AccountEvent::AccountOpened { owner, tax_id } if *owner == self.owner => {
-                Some(AccountEvent::AccountOpened { owner: Str::default(), tax_id: tax_id.clone() })
+            AccountEvent::AccountOpened { customer_id, tax_id, .. } if *customer_id == self.customer_id => {
+                Some(AccountEvent::AccountOpened { customer_id: customer_id.clone(), owner: Str::default(), tax_id: tax_id.clone() })
             }
             ..                                           // the owner a roll-up carries, the same way
             other => Some(other.clone()),
@@ -28,7 +28,7 @@ impl Compaction for BringForward {
     const NAME: &'static str = "BringForward";
     type Aggregate = Account;
     fn rollup(account: &AccountState, _id: &str, _version: u64) -> Vec<AccountEvent> {
-        vec![AccountEvent::BalanceBroughtForward { owner: account.owner.clone(), balance: account.balance, flagged: account.flagged }]
+        vec![AccountEvent::BalanceBroughtForward { account: account.clone() }]   // the whole state
     }
 }
 
@@ -41,7 +41,7 @@ Model::builder("Bank")
 
 Story::new()
     .given(&sam, [opened("sam"), AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }])
-    .rewrite(&sam, ForgetOwner { owner: "sam" })
+    .rewrite(&sam, ForgetOwner { customer_id: "sam" })
     .view(AccountHolder, "sam-1", Holder { owner: Some(Str::default()), .. })
     .compact(&sam, BringForward)
     .then(&sam, [AccountEvent::BalanceBroughtForward { .. }])
