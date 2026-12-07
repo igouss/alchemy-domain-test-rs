@@ -37,8 +37,10 @@ handler opened in that one (its context, minted by the story's tracer): what the
 rewrite or compact is that span's child, and a saga run they start links to it (the library's
 `Effects::in_span`). See "Telemetry".
 
-A request the model cannot serve (an unknown aggregate, a command no aggregate takes) rejects its promise
-with `code: "INVALID"` (`"CALLBACK"` when the aggregate's `keyOf` throws); the handler may catch it, or
-let it end the task as a defect. A rewrite or a compaction the model does not list for the instance's
-aggregate is the runtime's defect: the task dies with upstream's `DefinitionError`.
+A request of the wrong shape or naming what the model does not have (an unknown aggregate, a command without
+a string `_tag`) rejects its promise with `code: "INVALID"`; the handler may catch it, or let it end the
+task as a defect. A command nothing in the model decides, and a rewrite or a compaction the model does not
+list for the instance's aggregate, are the runtime's defect: the task dies (`nothing in the model M decides
+C: ...`, upstream's `DefinitionError`). A `keyOf` that throws halts the run, as any callback the runtime
+calls does.
 

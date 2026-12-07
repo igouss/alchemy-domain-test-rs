@@ -1,15 +1,15 @@
 //! The policies.
 
-use super::{Handlers, SourceDef, Sources};
+use super::{Handlers, Sources};
 use crate::js::{self, get};
-use alchemy_domain_test::dynamic::Name;
+use alchemy_domain_test::dynamic::{Name, Origin};
 use js_sys::Function;
 use wasm_bindgen::JsValue;
 
 pub struct PolicyDef {
     pub name: Name,
     /// Its sources: one key space across them, when it is keyed.
-    pub from: Vec<SourceDef>,
+    pub from: Vec<Origin>,
     /// The tags of the events it reacts to; every event when `None`.
     pub on: Option<Vec<String>>,
     pub reacts_to: Option<Function>,
@@ -25,14 +25,9 @@ pub(super) fn read_policies(def: &JsValue, sources: &Sources) -> Result<Vec<Poli
     for p in js::list(&get(def, "policies"), "policies")? {
         let policy = Name::from(js::string(&get(&p, "name"), "a policy's name")?);
         let what = |field: &str| format!("{policy}.{field}");
-        let from = sources.list(
-            &get(&p, "from"),
-            &what("from"),
-            &format!("the policy {policy} reacts to"),
-        )?;
         policies.push(PolicyDef {
             name: policy.clone(),
-            from,
+            from: sources.list(&get(&p, "from"), &what("from"))?,
             on: js::optional_strings(&get(&p, "on"), &what("on"))?,
             reacts_to: js::optional_function(&get(&p, "reactsTo"), &what("reactsTo"))?,
             key_of: Handlers::read(&get(&p, "keyOf"), &what("keyOf"))?,

@@ -80,7 +80,7 @@ pub(crate) fn schedule(
         }
         Err(problem) => return Err(Unschedulable::Undecided(problem.into())),
     };
-    let stream = targets(model, key, &command)
+    let stream = targets(rt, key, &command)
         .map_err(Unschedulable::Undecided)?
         .swap_remove(0);
     // Stored sealed, as upstream stores a scheduled command.

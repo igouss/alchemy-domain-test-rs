@@ -21,7 +21,7 @@ impl JsHost {
     /// a callback's error.
     pub fn send(&self, command: &JsValue, options: &JsValue) -> Result<JsValue, JsValue> {
         self.running(|host| {
-            let command = self.def.command(&JsVal::from_js(command)?)?;
+            let command = JsVal::command(command)?;
             let options = SendOptions {
                 command_id: js::optional_string(&get(options, "commandId"), "send's commandId")?,
                 caller: self.caller(options, "send")?,
@@ -49,7 +49,7 @@ impl JsHost {
     /// `INVALID`, `DEFECT` (a decision decides it), a callback's error.
     pub fn schedule(&self, command: &JsValue, options: &JsValue) -> Result<JsValue, JsValue> {
         self.running(|host| {
-            let command = self.def.command(&JsVal::from_js(command)?)?;
+            let command = JsVal::command(command)?;
             let due = shapes::due(options, "schedule")?;
             let caller = self.caller(options, "schedule")?;
             match host.schedule_val(Val::new(command), due, &caller) {

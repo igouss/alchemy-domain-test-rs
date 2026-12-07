@@ -223,7 +223,7 @@ impl<T> Call<T> {
     }
 
     /// `System.op(args)`, with the arguments as a dialect shows them.
-    pub fn shown(&self, show: &dyn Fn(&dyn Debug) -> String) -> String {
+    pub fn shown(&self, show: &dyn Fn(&Val) -> String) -> String {
         format!("{}({})", self.operation.full_name(), show(&self.args))
     }
 }

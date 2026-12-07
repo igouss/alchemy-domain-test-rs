@@ -125,6 +125,10 @@ export const run = async () => {
     await host.settle();
     assert.deepEqual(host.unschedule("Counter", "c-1", "r-2"), named("AlreadyExecuted", "r-2"));
     assert.throws(() => host.schedule({ _tag: "Remind", id: "c-1" }, {}), (error) => error.code === "INVALID");
+    assert.throws(
+      () => host.send({ _tag: "Nope", id: "c-1" }, {}),
+      (error) => error.code === "DEFECT" && error.message === "nothing in the model Counters decides Nope: list it in its aggregate's commands, or host the decision of it",
+    );
     host.close();
   });
 

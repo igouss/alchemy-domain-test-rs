@@ -1,10 +1,10 @@
 //! Upstream's `keyRoute`: the keys (and routes) a `keyOf` sends an event to.
 
 use super::source_of;
-use crate::def::{Handlers, ModelDef, SourceDef};
+use crate::def::Handlers;
 use crate::js::{self, callback_error};
 use crate::value::JsVal;
-use alchemy_domain_test::dynamic::{Fault, Name};
+use alchemy_domain_test::dynamic::{Fault, Name, StreamRef};
 use alchemy_domain_test::view::To;
 use js_sys::{Array, Function, Object, Reflect};
 use wasm_bindgen::{JsCast, JsValue};
@@ -35,11 +35,10 @@ fn targets(answer: &JsValue, route: Option<&Name>, what: &str) -> Result<Vec<To>
     }])
 }
 
-/// One event a `keyOf` keys: where it came from, the source's state after
-/// it (a view's, none for an aggregate), and its envelope.
+/// One event a `keyOf` keys: the stream it came from, the source's state
+/// after it (a view's, none for an aggregate), and its envelope.
 pub struct Keyed<'a> {
-    pub source: SourceDef,
-    pub id: &'a str,
+    pub source: &'a StreamRef,
     pub event: &'a JsVal,
     pub state: Option<&'a JsVal>,
     /// As `delivered_envelope` makes it.
@@ -47,10 +46,10 @@ pub struct Keyed<'a> {
 }
 
 /// The arguments of a `keyOf`: `(event, source, state, envelope)`.
-fn key_args(def: &ModelDef, keyed: &Keyed<'_>) -> Array {
+fn key_args(keyed: &Keyed<'_>) -> Array {
     [
         keyed.event.to_js(),
-        source_of(def, keyed.source, keyed.id),
+        source_of(keyed.source),
         keyed.state.map_or(JsValue::NULL, JsVal::to_js),
         keyed.envelope.clone(),
     ]
@@ -62,23 +61,22 @@ fn key_args(def: &ModelDef, keyed: &Keyed<'_>) -> Array {
 /// name; a function names keys, an object of routes one per route; without
 /// an entry, the key is the source's id.
 pub(super) fn routed_keys(
-    def: &ModelDef,
     block: &str,
     key_of: Option<&Handlers>,
     keyed: &Keyed<'_>,
 ) -> Result<Vec<To>, Fault> {
-    let name = def.source_name(keyed.source);
+    let name = keyed.source.origin().name();
     let tag = keyed.event.tag();
     let what = format!("{block}.keyOf({})", tag.unwrap_or("an untagged event"));
     let entry = key_of.map_or(JsValue::UNDEFINED, |h| h.routes(tag, name));
     let call = |function: &Function, route: Option<&Name>| {
-        Reflect::apply(function, &JsValue::UNDEFINED, &key_args(def, keyed))
+        Reflect::apply(function, &JsValue::UNDEFINED, &key_args(keyed))
             .map_err(|error| callback_error(&format!("{what} threw"), &error))
             .and_then(|answer| targets(&answer, route, &what))
     };
     let found = if entry.is_undefined() || entry.is_null() {
         // The identity route: the key is the source's id.
-        Ok(vec![To::key(keyed.id)])
+        Ok(vec![To::key(keyed.source.key())])
     } else if let Some(function) = entry.dyn_ref::<Function>() {
         call(function, None)
     } else {

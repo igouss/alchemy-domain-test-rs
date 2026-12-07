@@ -4,14 +4,12 @@ use crate::js;
 use crate::shapes;
 use crate::value::JsVal;
 use alchemy_domain_test::aggregate::CommandIdReused;
-use alchemy_domain_test::dynamic::{Dialect, Ended, Fault, RustDialect, Term, Val};
-use std::fmt::Debug;
+use alchemy_domain_test::dynamic::{Dialect, Ended, Fault, Term, Val};
 
-/// Upstream's report dialect. The binding's values (`JsVal`, and the
-/// `JsCommand` that carries one) write upstream's `show` as `{:?}` and its
-/// `brief` as `{:#?}`; this dialect picks the one each place of a report
-/// wants, and names the steps as upstream's `Story` does. A reused command
-/// id is upstream's `CommandIdReused`, as a host's `send` answers it.
+/// Upstream's report dialect: values as upstream's `show` (JSON) on a
+/// failure's `expected` and `actual` lines and as its `brief` on one line,
+/// and steps named as upstream's `Story` names them. A reused command id is
+/// upstream's `CommandIdReused`, as a host's `send` answers it.
 pub struct Upstream;
 
 impl Dialect for Upstream {
@@ -21,12 +19,18 @@ impl Dialect for Upstream {
             .map_err(js::fault)
     }
 
-    fn show(&self, value: &dyn Debug) -> String {
-        format!("{value:?}")
+    fn show(&self, value: &Val) -> String {
+        match value.downcast_ref::<JsVal>() {
+            Some(value) => value.show().to_string(),
+            None => format!("{value:?}"),
+        }
     }
 
-    fn brief(&self, value: &dyn Debug) -> String {
-        format!("{value:#?}")
+    fn brief(&self, value: &Val) -> String {
+        match value.downcast_ref::<JsVal>() {
+            Some(value) => value.brief().to_string(),
+            None => format!("{value:?}"),
+        }
     }
 
     fn list(&self, shown: &[String]) -> String {
@@ -59,8 +63,6 @@ impl Dialect for Upstream {
             Term::Groups => "anyOrder/inOrder",
             Term::ThenNothing => "then(ref)",
             Term::CallAs => "call(\"<tag>\", ...)",
-            // A term this binding does not know yet: the crate's own.
-            other => RustDialect.term(other),
         }
     }
 }

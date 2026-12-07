@@ -8,7 +8,7 @@ mod reads;
 mod revisions;
 mod sagas;
 
-use crate::dynamic::{Name, ServiceKey, StreamRef};
+use crate::dynamic::{Name, ServiceKey, StreamRef, Val};
 use crate::model::{ModelDef, NotInModel, Services};
 use crate::runtime::{Inner, RunKey, Runtime, Scheduler};
 use crate::story::{
@@ -16,7 +16,6 @@ use crate::story::{
     summarize_all,
 };
 use std::collections::{HashMap, HashSet};
-use std::fmt::Debug;
 
 /// Run a story's steps, then check what none of them accounted for.
 pub(super) async fn run_steps(
@@ -156,7 +155,7 @@ impl<'a> StoryRun<'a, '_> {
         &*self.config.dialect
     }
 
-    fn brief(&self, value: &dyn Debug) -> String {
+    fn brief(&self, value: &Val) -> String {
         summarize(self.dialect(), value)
     }
 
@@ -233,10 +232,7 @@ impl<'a> StoryRun<'a, '_> {
                 continue;
             }
             self.touch(name.clone());
-            let rest: Vec<&dyn Debug> = stream.events[from..]
-                .iter()
-                .map(|recorded| &recorded.event as &dyn Debug)
-                .collect();
+            let rest = stream.events[from..].iter().map(|recorded| &recorded.event);
             let first = inner
                 .commits
                 .iter()
@@ -244,7 +240,7 @@ impl<'a> StoryRun<'a, '_> {
                 .and_then(|c| self.committed_at.get(c));
             loose.push(format!(
                 "{name}: {}{}",
-                summarize_all(dialect, &rest, "nothing new"),
+                summarize_all(dialect, rest, "nothing new"),
                 first.map_or(String::new(), |step| format!(" (from step {step})"))
             ));
         }

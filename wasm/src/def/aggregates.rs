@@ -5,7 +5,6 @@ use crate::js::{self, get, invalid};
 use crate::value::JsVal;
 use alchemy_domain_test::dynamic::Name;
 use js_sys::{Function, Object};
-use std::collections::HashMap;
 use wasm_bindgen::{JsCast, JsValue};
 
 /// A command an aggregate decides: its name, and what it declares it
@@ -63,35 +62,20 @@ pub struct AggregateDef {
     pub events: Option<Vec<String>>,
 }
 
-/// A model's aggregates, and which of them takes each command.
-pub(super) struct Aggregates {
-    pub(super) aggregates: Vec<AggregateDef>,
-    /// Each command's aggregate, by the command's name.
-    pub(super) commands: HashMap<String, (usize, Name)>,
-}
-
 /// The aggregates, and the commands each takes.
-pub(super) fn read_aggregates(def: &JsValue) -> Result<Aggregates, JsValue> {
-    let aggregate_defs = js::list(&get(def, "aggregates"), "aggregates")?;
+pub(super) fn read_aggregates(def: &JsValue) -> Result<Vec<AggregateDef>, JsValue> {
     let mut aggregates = Vec::new();
-    let mut commands = HashMap::new();
-    for (index, a) in aggregate_defs.iter().enumerate() {
-        let aggregate = Name::from(js::string(&get(a, "name"), "an aggregate's name")?);
+    for a in js::list(&get(def, "aggregates"), "aggregates")? {
+        let aggregate = Name::from(js::string(&get(&a, "name"), "an aggregate's name")?);
         let what = |field: &str| format!("{aggregate}.{field}");
         let mut decides = Vec::new();
-        for listed in js::list(&get(a, "commands"), &what("commands"))? {
-            let command = command_def(&listed, &what("commands"))?;
-            let name = command.name.clone();
-            // A command two aggregates take is the model's `TwoDeciders`.
-            commands
-                .entry(name.to_string())
-                .or_insert((index, name.clone()));
-            decides.push(command);
+        for listed in js::list(&get(&a, "commands"), &what("commands"))? {
+            decides.push(command_def(&listed, &what("commands"))?);
         }
-        let decide = Callback::read(&get(a, "decide"), &what("decide"))?;
-        let reply = get(a, "reply");
+        let decide = Callback::read(&get(&a, "decide"), &what("decide"))?;
+        let reply = get(&a, "reply");
         let mut invariants = Vec::new();
-        let rules = get(a, "invariants");
+        let rules = get(&a, "invariants");
         if !rules.is_undefined() {
             if !rules.is_object() {
                 return Err(invalid(format!(
@@ -109,21 +93,18 @@ pub(super) fn read_aggregates(def: &JsValue) -> Result<Aggregates, JsValue> {
         aggregates.push(AggregateDef {
             name: aggregate.clone(),
             commands: decides,
-            initial: JsVal::from_js(&get(a, "initial"))?,
-            key_of: js::function(&get(a, "keyOf"), &what("keyOf"))?,
+            initial: JsVal::from_js(&get(&a, "initial"))?,
+            key_of: js::function(&get(&a, "keyOf"), &what("keyOf"))?,
             decide,
-            evolve: Callback::read(&get(a, "evolve"), &what("evolve"))?,
+            evolve: Callback::read(&get(&a, "evolve"), &what("evolve"))?,
             reply: if reply.is_undefined() {
                 None
             } else {
                 Some(Callback::read(&reply, &what("reply"))?)
             },
             invariants,
-            events: optional_tags(a, "events", &aggregate)?,
+            events: optional_tags(&a, "events", &aggregate)?,
         });
     }
-    Ok(Aggregates {
-        aggregates,
-        commands,
-    })
+    Ok(aggregates)
 }

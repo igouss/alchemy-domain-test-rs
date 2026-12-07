@@ -88,7 +88,7 @@ export const run = async () => {
     assert.equal(failure.reason, "a policy or projection failed: policy Boom ← Incremented (Counter/c-1#1) died: Error: boom");
   });
 
-  await check("a decide that throws rejects the run with the error", async () => {
+  await check("a decide or a keyOf that throws rejects the run with the error", async () => {
     const model = defineModel({
       ...counters,
       aggregates: [{ ...counters.aggregates[0], decide: () => { throw new Error("no"); } }],
@@ -96,6 +96,21 @@ export const run = async () => {
     await assert.rejects(
       runStory(model, {}, [{ _tag: "When", command: { _tag: "Increment", id: "c-1", by: 1 } }]),
       (error) => error.code === "CALLBACK" && error.message === "Counter.decide(Increment) threw: Error: no",
+    );
+    const keyless = defineModel({
+      ...counters,
+      aggregates: [{ ...counters.aggregates[0], keyOf: () => { throw new Error("no key"); } }],
+    });
+    await assert.rejects(
+      runStory(keyless, {}, [{ _tag: "When", command: { _tag: "Increment", id: "c-1", by: 1 } }]),
+      (error) => error.code === "CALLBACK" && error.message === "Counter.keyOf(Increment) threw: Error: no key",
+    );
+    // A command nothing decides fails its step; one without a string _tag is not a command.
+    const { failure } = await story({ _tag: "When", command: { _tag: "Nope", id: "c-1" } });
+    assert.equal(failure.reason, "When: nothing in the model Counters decides Nope: list it in its aggregate's commands, or host the decision of it");
+    await assert.rejects(
+      story({ _tag: "When", command: { id: "c-1" } }),
+      (error) => error.code === "INVALID" && error.message === 'step 1 (When): a command must be an object with a string _tag, not {"id":"c-1"}',
     );
   });
 

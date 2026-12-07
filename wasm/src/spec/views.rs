@@ -2,9 +2,11 @@
 
 use super::{keyed, source_state};
 use crate::callbacks::{self, Folding};
-use crate::def::{ModelDef, SourceDef};
+use crate::def::ModelDef;
 use crate::value::{JsVal, js_of};
-use alchemy_domain_test::dynamic::{DeliveryVal, Fault, FoldVal, Val, ViewSourceSpec, ViewSpec};
+use alchemy_domain_test::dynamic::{
+    DeliveryVal, Fault, FoldVal, Origin, Val, ViewSourceSpec, ViewSpec,
+};
 use std::rc::Rc;
 
 /// A view's spec: one source spec per source it folds. A view that folds no
@@ -19,40 +21,35 @@ pub(super) fn view(def: &Rc<ModelDef>, v: usize) -> Option<ViewSpec> {
     if let Some(tags) = &view.events {
         spec = spec.events(tags.clone());
     }
-    for &source in &view.from {
+    for source in &view.from {
         spec = spec.source(view_source(def, v, source));
     }
     Some(spec)
 }
 
 /// One event of a view's source, as its callbacks see it.
-fn folding<'a>(source: SourceDef, folding: &'a FoldVal<'a>) -> Result<Folding<'a>, Fault> {
+fn folding<'a>(folding: &'a FoldVal<'a>) -> Result<Folding<'a>, Fault> {
     Ok(Folding {
-        source,
-        id: folding.source.key(),
+        source: folding.source,
         key: folding.key,
         route: folding.route,
         event: js_of(folding.event, "an event")?,
-        state: source_state(source, folding.state)?,
+        state: source_state(folding.source, folding.state)?,
         at: folding.envelope.at().millis(),
         envelope: callbacks::envelope_of(&folding.envelope)?,
     })
 }
 
-fn view_source(def: &Rc<ModelDef>, v: usize, source: SourceDef) -> ViewSourceSpec {
+fn view_source(def: &Rc<ModelDef>, v: usize, source: &Origin) -> ViewSourceSpec {
     let keys = {
         let def = def.clone();
-        move |delivered: &DeliveryVal<'_>| callbacks::view_keys(&def, v, &keyed(source, delivered)?)
+        move |delivered: &DeliveryVal<'_>| callbacks::view_keys(&def, v, &keyed(delivered)?)
     };
     let fold = {
         let def = def.clone();
         move |state: &mut Val, folded: &FoldVal<'_>| {
-            let next = callbacks::view_fold(
-                &def,
-                v,
-                &folding(source, folded)?,
-                js_of(state, "a view's state")?,
-            )?;
+            let next =
+                callbacks::view_fold(&def, v, &folding(folded)?, js_of(state, "a view's state")?)?;
             *state = Val::new(next);
             Ok(())
         }
@@ -63,19 +60,19 @@ fn view_source(def: &Rc<ModelDef>, v: usize, source: SourceDef) -> ViewSourceSpe
             let emitted = callbacks::view_emit(
                 &def,
                 v,
-                &folding(source, folded)?,
+                &folding(folded)?,
                 js_of(before, "a view's state")?,
                 js_of(after, "a view's state")?,
             )?;
             Ok(emitted.into_iter().map(Val::new).collect())
         }
     };
-    let spec = ViewSourceSpec::new(def.origin(source))
+    let spec = ViewSourceSpec::new(source.clone())
         .keys(keys)
         .fold(fold)
         .emit(emit);
     // A view folds only the events it has a handler for, or declares.
-    match def.views[v].on(def.source_name(source)) {
+    match def.views[v].on(source.name()) {
         Some(on) => spec.on(on),
         None => spec,
     }

@@ -15,7 +15,7 @@ mod queries;
 mod revisions;
 mod views;
 
-pub use aggregates::{decide, evolve, invariant, reply};
+pub use aggregates::{decide, evolve, invariant, reply, target};
 pub use decisions::{Answered, Deciding, decide_across, decision_reply};
 pub use keys::Keyed;
 pub use policies::{policy_keys, reacting};
@@ -26,11 +26,11 @@ pub use queries::{ask, page_of, take};
 pub use revisions::{archive, rewrite_event, rollup};
 pub use views::{Folding, view_emit, view_fold, view_keys};
 
-use crate::def::{ModelDef, SourceDef};
+use crate::def::ModelDef;
 use crate::js::{self, callback_error};
 use crate::value::JsVal;
 use alchemy_domain_test::aggregate::Envelope;
-use alchemy_domain_test::dynamic::{Fault, ServiceKey};
+use alchemy_domain_test::dynamic::{Fault, Origin, ServiceKey, StreamRef};
 use js_sys::{Object, Reflect};
 use std::any::Any;
 use wasm_bindgen::JsValue;
@@ -65,14 +65,14 @@ fn services<'a>(def: &ModelDef, service: impl Fn(&ServiceKey) -> Option<&'a dyn 
 }
 
 /// Where an event comes from, as a handler sees it: `{aggregate, id}` or `{view, id}`.
-pub fn source_of(def: &ModelDef, source: SourceDef, id: &str) -> JsValue {
-    let kind = match source {
-        SourceDef::Aggregate(_) => "aggregate",
-        SourceDef::View(_) => "view",
+pub fn source_of(source: &StreamRef) -> JsValue {
+    let kind = match source.origin() {
+        Origin::Aggregate(_) => "aggregate",
+        Origin::View(_) => "view",
     };
     js::object(&[
-        (kind, def.source_name(source).as_str().into()),
-        ("id", id.into()),
+        (kind, source.origin().name().as_str().into()),
+        ("id", source.key().into()),
     ])
 }
 

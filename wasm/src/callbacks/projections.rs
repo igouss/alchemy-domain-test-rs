@@ -3,12 +3,12 @@
 
 use super::keys::{Keyed, routed_keys};
 use super::{envelope_of, snapshot, source_of, threw};
-use crate::def::{ModelDef, SourceDef};
+use crate::def::ModelDef;
 use crate::js;
 use crate::run_handle::RunHandle;
 use crate::value::JsVal;
 use alchemy_domain_test::aggregate::Envelope;
-use alchemy_domain_test::dynamic::{Fault, Name};
+use alchemy_domain_test::dynamic::{Fault, Name, StreamRef};
 use alchemy_domain_test::message::Defect;
 use alchemy_domain_test::view::To;
 use js_sys::Function;
@@ -16,8 +16,7 @@ use wasm_bindgen::JsValue;
 
 /// One input as a projection's handler gets it.
 pub struct Projecting<'a> {
-    pub source: SourceDef,
-    pub id: &'a str,
+    pub source: &'a StreamRef,
     pub key: &'a str,
     pub route: Option<&'a str>,
     pub event: &'a JsVal,
@@ -30,8 +29,7 @@ pub struct Projecting<'a> {
 /// the event as the projection was given it (none: moved to this route), and
 /// as it is now (none: no longer given on this route).
 pub struct Revised<'a> {
-    pub source: SourceDef,
-    pub id: &'a str,
+    pub source: &'a StreamRef,
     pub key: &'a str,
     pub route: Option<&'a str>,
     pub before: Option<&'a JsVal>,
@@ -48,7 +46,7 @@ pub fn projection_keys(
     keyed: &Keyed<'_>,
 ) -> Result<Vec<To>, Fault> {
     let projection = &def.projections[projection];
-    routed_keys(def, &projection.name, projection.key_of.as_ref(), keyed)
+    routed_keys(&projection.name, projection.key_of.as_ref(), keyed)
 }
 
 /// A projection's handler on one input: what it writes to its streams, in
@@ -71,7 +69,7 @@ pub fn project(
             "route",
             input.route.map_or(JsValue::UNDEFINED, JsValue::from),
         ),
-        ("source", source_of(def, input.source, input.id)),
+        ("source", source_of(input.source)),
         ("event", input.event.to_js()),
         ("state", input.state.map_or(JsValue::NULL, JsVal::to_js)),
         ("envelope", envelope_of(input.envelope)?),
@@ -175,7 +173,7 @@ pub fn project_rewrite(
             "route",
             input.route.map_or(JsValue::UNDEFINED, JsValue::from),
         ),
-        ("source", source_of(def, input.source, input.id)),
+        ("source", source_of(input.source)),
         (
             "before",
             input.before.map_or(JsValue::UNDEFINED, JsVal::to_js),

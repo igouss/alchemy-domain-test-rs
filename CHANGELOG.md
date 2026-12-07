@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+- `Dialect::show` and `Dialect::brief` are given the model's `&Val` (and `Ended` carries `&Val`s) instead of a
+  `&dyn Debug`, so a dialect can tell the values it writes apart by type. What a report shows that is not one of
+  the model's values (a typed story's pattern, a service a spec provides, a check the code holds) is written as
+  its `Debug`, not through the dialect. `Check::matching` takes the pattern it shows as a `Val`. `Term` is no
+  longer `#[non_exhaustive]`: a dialect names every term.
+- A command's `target` (or a decision's `reads`) that faults halts the run, as any host callback's fault does,
+  also where a story's `when` or a schedule resolves the command before sending it (it failed the step).
+- wasm binding: the runtime routes every command by its `_tag` and calls `keyOf` as it routes it; the binding no
+  longer resolves commands, sources or a decision's reads itself.
+  - A `keyOf` that throws halts the run (`runStory` rejects `CALLBACK`) or the host, as any callback the runtime
+    calls does. It was thrown as the story was read or the command sent, and `fx.send` could catch it.
+  - A command nothing in the model decides fails its `When` step (`When: nothing in the model M decides C:
+    ...`), is a `DEFECT` from a host's `send` or `schedule`, and ends the task of an `fx.send` or `fx.schedule`
+    with that defect. It was `INVALID` (`the model M has no command C`).
+  - A source the model does not have, and a decision's read of an aggregate it does not have, are the library's
+    `DefinitionError` problems, listed with the model's others: `the policy P reacts to S, which is not an
+    aggregate of the model` (was `..., which is not an aggregate or a view of the model`), and `the decision D
+    reads: the model M has no aggregate A` (was `the decision D reads A, which is not an aggregate of the model`).
+  - A decision's `keyOf` is called again as its `decide` and `reply` are, as upstream's Kernel calls it.
+
 - `Verify` is generic over what it verifies: `Verify::new(&story)` is a `Verify<OfModel>` (the default, so
   `Verify` alone still names it) and `Verify::driver(&driver)` a `Verify<OfDriver<'_, D>>`, which replaces
   `DriverVerify`. `commands`, `depth`, `budget`, `walks`, `seed`, `run_async`, `run` and `check` are one set of

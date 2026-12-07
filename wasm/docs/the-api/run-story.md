@@ -13,7 +13,7 @@ neither dies when called, as the library says. `options.host` rejects `NOT_PORTE
 | Step | Fields |
 | --- | --- |
 | `Given` | `aggregate, id, events` |
-| `When` | `command`, and `commandId` (optional): the id it is sent under, else `story:<step>`. Sent again under it, a command answers its first receipt and runs nothing again; another command under it is rejected `{_tag: "CommandIdReused", commandId}`, which a `Rejected` step asserts |
+| `When` | `command`, and `commandId` (optional): the id it is sent under, else `story:<step>`. Sent again under it, a command answers its first receipt and runs nothing again; another command under it is rejected `{_tag: "CommandIdReused", commandId}`, which a `Rejected` step asserts. A command nothing in the model decides fails the step (`When: nothing in the model M decides C: ...`) |
 | `Then` | `aggregate, id, events`: events and `anyOrder`/`inOrder` groups; `[]`: nothing new |
 | `Rejected` | `rejection` |
 | `Replied` | `reply` |

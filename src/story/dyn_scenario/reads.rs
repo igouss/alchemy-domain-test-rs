@@ -5,25 +5,22 @@ use crate::dynamic::{EmissionVal, EntryVal, Key, Name, StreamRef, StreamSpec, Va
 use crate::message::{Message, short_type_name};
 use crate::query::{Page, PageOptions};
 use crate::story::{
-    Check, Checking, Dialect, QueryExpect, Shown, Step, StepFailed, StreamId, summarize_all,
+    Check, Checking, Dialect, QueryExpect, Shown, Step, StepFailed, StreamId, one_line,
+    summarize_all,
 };
-use std::fmt::Debug;
 use std::rc::Rc;
 
 use super::DynScenario;
 
 /// What checks expect, on one line of a report, or `none` when there are none.
 fn briefs(dialect: &dyn Dialect, checks: &[Check], none: &str) -> String {
-    let expected: Vec<&dyn Debug> = checks.iter().map(Check::shown).collect();
-    summarize_all(dialect, &expected, none)
+    let expected: Vec<String> = checks.iter().map(|check| check.brief(dialect)).collect();
+    one_line(&expected, none)
 }
 
 /// What checks expect, as a list on an `expected` line.
 fn listed(dialect: &dyn Dialect, checks: &[Check]) -> String {
-    let shown: Vec<String> = checks
-        .iter()
-        .map(|check| dialect.show(check.shown()))
-        .collect();
+    let shown: Vec<String> = checks.iter().map(|check| check.show(dialect)).collect();
     dialect.list(&shown)
 }
 
@@ -291,7 +288,6 @@ pub(crate) fn rows_of<Row: Message>(checks: Vec<Check>) -> (Shown, QueryExpect) 
             return Ok(());
         }
         let got: Vec<String> = rows.iter().map(|row| dialect.show(row)).collect();
-        let actual: Vec<&dyn Debug> = rows.iter().map(|row| row as &dyn Debug).collect();
         Err(fail(format!(
             "{label}\n  expected {}\n  actual   {}",
             listed(dialect, &checks),
@@ -299,7 +295,7 @@ pub(crate) fn rows_of<Row: Message>(checks: Vec<Check>) -> (Shown, QueryExpect) 
         ))
         .compared(
             briefs(dialect, &checks, "no rows"),
-            summarize_all(dialect, &actual, "no rows"),
+            summarize_all(dialect, &rows, "no rows"),
         )
         .labelled(label))
     }));

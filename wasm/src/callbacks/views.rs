@@ -2,18 +2,17 @@
 
 use super::keys::{Keyed, routed_keys};
 use super::{snapshot, source_of, threw};
-use crate::def::{ModelDef, SourceDef};
+use crate::def::ModelDef;
 use crate::js;
 use crate::value::JsVal;
-use alchemy_domain_test::dynamic::Fault;
+use alchemy_domain_test::dynamic::{Fault, StreamRef};
 use alchemy_domain_test::view::To;
 use js_sys::{Array, Reflect};
 use wasm_bindgen::JsValue;
 
-/// One event as a view folds it into one key: where it came from, and the key and route.
+/// One event as a view folds it into one key: the stream it came from, and the key and route.
 pub struct Folding<'a> {
-    pub source: SourceDef,
-    pub id: &'a str,
+    pub source: &'a StreamRef,
     pub key: &'a str,
     pub route: Option<&'a str>,
     pub event: &'a JsVal,
@@ -25,11 +24,11 @@ pub struct Folding<'a> {
 }
 
 /// What a view's handlers get beside the state and the event, upstream's fold context.
-fn context(def: &ModelDef, folding: &Folding<'_>) -> Result<JsValue, Fault> {
+fn context(folding: &Folding<'_>) -> Result<JsValue, Fault> {
     Ok(js::fold_context(
         folding.key,
         &folding.route.map_or(JsValue::UNDEFINED, JsValue::from),
-        &source_of(def, folding.source, folding.id),
+        &source_of(folding.source),
         &folding.state.map_or(JsValue::NULL, JsVal::to_js),
         &folding.envelope,
         &js::int(folding.at).map_err(js::fault)?,
@@ -39,7 +38,7 @@ fn context(def: &ModelDef, folding: &Folding<'_>) -> Result<JsValue, Fault> {
 /// The keys a view's `keyOf` sends an event to; `state` is a view source's state after it.
 pub fn view_keys(def: &ModelDef, view: usize, keyed: &Keyed<'_>) -> Result<Vec<To>, Fault> {
     let view_def = &def.views[view];
-    routed_keys(def, &view_def.name, view_def.key_of.as_ref(), keyed)
+    routed_keys(&view_def.name, view_def.key_of.as_ref(), keyed)
 }
 
 /// A view's `evolve` for one event: the key's state after it.
@@ -49,7 +48,7 @@ pub fn view_fold(
     folding: &Folding<'_>,
     state: &JsVal,
 ) -> Result<JsVal, Fault> {
-    let name = def.source_name(folding.source);
+    let name = folding.source.origin().name();
     let def_view = &def.views[view];
     let tag = folding.event.tag();
     if def_view.initial.is_none() {
@@ -69,7 +68,7 @@ pub fn view_fold(
             tag.unwrap_or("an untagged event")
         )
     };
-    let args: Array = [state.to_js(), folding.event.to_js(), context(def, folding)?]
+    let args: Array = [state.to_js(), folding.event.to_js(), context(folding)?]
         .iter()
         .collect();
     match Reflect::apply(&evolve, &JsValue::UNDEFINED, &args) {
@@ -88,7 +87,7 @@ pub fn view_emit(
     before: &JsVal,
     after: &JsVal,
 ) -> Result<Vec<JsVal>, Fault> {
-    let name = def.source_name(folding.source);
+    let name = folding.source.origin().name();
     let def_view = &def.views[view];
     let tag = folding.event.tag();
     let evolved = def_view.initial.is_some()
@@ -129,7 +128,7 @@ pub fn view_emit(
             JsValue::NULL
         }
     };
-    let cx = context(def, folding)?;
+    let cx = context(folding)?;
     let _ = Reflect::set(&cx, &"before".into(), &stateful(before));
     let _ = Reflect::set(&cx, &"after".into(), &stateful(after));
     let args: Array = [folding.event.to_js(), cx].iter().collect();

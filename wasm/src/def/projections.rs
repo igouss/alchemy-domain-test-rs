@@ -1,8 +1,8 @@
 //! The projections, and the streams they write.
 
-use super::{Handlers, SourceDef, Sources};
+use super::{Handlers, Sources};
 use crate::js::{self, get, invalid};
-use alchemy_domain_test::dynamic::Name;
+use alchemy_domain_test::dynamic::{Name, Origin};
 use js_sys::Function;
 use wasm_bindgen::JsValue;
 
@@ -10,7 +10,7 @@ use wasm_bindgen::JsValue;
 /// the streams it writes, and its handler.
 pub struct ProjectionDef {
     pub name: Name,
-    pub from: Vec<SourceDef>,
+    pub from: Vec<Origin>,
     /// The tags of the events it consumes; every event when `None`.
     pub on: Option<Vec<String>>,
     /// As a view's `keyOf`: by event tag or source name, a function or
@@ -52,11 +52,7 @@ pub(super) fn read_projections(
     for p in js::list(&get(def, "projections"), "projections")? {
         let projection = Name::from(js::string(&get(&p, "name"), "a projection's name")?);
         let what = |field: &str| format!("{projection}.{field}");
-        let from = sources.list(
-            &get(&p, "from"),
-            &what("from"),
-            &format!("the projection {projection} consumes"),
-        )?;
+        let from = sources.list(&get(&p, "from"), &what("from"))?;
         let writes = js::strings(&get(&p, "writes"), &what("writes"))?
             .into_iter()
             .map(Name::from)

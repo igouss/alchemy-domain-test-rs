@@ -4,7 +4,7 @@ use super::{text, value};
 use crate::def::ModelDef;
 use crate::js::{self, get, has};
 use crate::task;
-use crate::value::{JsCommand, JsVal};
+use crate::value::JsVal;
 use alchemy_domain_test::dynamic::{Advance, ClockAt, DynScenario};
 use alchemy_domain_test::story::Sent;
 use alchemy_domain_test::time::Timestamp;
@@ -50,8 +50,8 @@ pub(super) fn provide_step(
 fn provide(make: &Function, sent: &Sent<'_>) -> Result<JsVal, String> {
     let command = sent
         .value()
-        .downcast_ref::<JsCommand>()
-        .map_or(JsValue::UNDEFINED, |command| command.payload.to_js());
+        .downcast_ref::<JsVal>()
+        .map_or(JsValue::UNDEFINED, JsVal::to_js);
     // Every instance the command names, as upstream's `instancesOf`.
     let refs: js_sys::Array = sent
         .targets

@@ -1,7 +1,6 @@
 //! A model's definition, read from JavaScript.
 
 mod aggregates;
-mod commands;
 mod decisions;
 mod externals;
 mod handlers;
@@ -13,8 +12,7 @@ mod sagas;
 mod views;
 
 pub use aggregates::AggregateDef;
-pub use commands::Route;
-pub use decisions::{DecisionDef, DecisionKeys};
+pub use decisions::DecisionDef;
 pub use externals::OperationDef;
 pub use handlers::{Callback, Handlers};
 pub use policies::PolicyDef;
@@ -26,7 +24,7 @@ pub use views::ViewDef;
 
 use crate::js::{self, get, invalid, not_ported};
 use crate::spec;
-use aggregates::{Aggregates, read_aggregates};
+use aggregates::read_aggregates;
 use alchemy_domain_test::dynamic::{Name, Origin, StreamRef};
 use decisions::read_decisions;
 use externals::read_operations;
@@ -37,17 +35,9 @@ use queries::read_queries;
 use revisions::{read_compactions, read_rewrites};
 use sagas::read_sagas;
 use std::cell::RefCell;
-use std::collections::HashMap;
 use std::rc::Rc;
 use views::read_views;
 use wasm_bindgen::JsValue;
-
-/// What a view folds, a policy reacts to, or a projection consumes.
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub enum SourceDef {
-    Aggregate(usize),
-    View(usize),
-}
 
 pub struct ModelDef {
     pub name: String,
@@ -68,8 +58,6 @@ pub struct ModelDef {
     pub build: Option<Function>,
     /// `release(built)`: called once a run ends with what `build` made for it.
     pub release: Option<Function>,
-    /// Each command's aggregate, by the command's name.
-    pub commands: HashMap<String, (usize, Name)>,
     /// Every service key named so far, in the order first named: a callback
     /// is given the services provided to it in this order.
     services: RefCell<Vec<Name>>,
@@ -101,13 +89,9 @@ impl ModelDef {
                 )));
             }
         }
-        let Aggregates {
-            aggregates,
-            commands,
-        } = read_aggregates(def)?;
+        let aggregates = read_aggregates(def)?;
         let view_defs = js::list(&get(def, "views"), "views")?;
         let sources = Sources {
-            aggregates: aggregates.iter().map(|a| a.name.clone()).collect(),
             views: view_defs
                 .iter()
                 .map(|v| js::string(&get(v, "name"), "a view's name"))
@@ -117,7 +101,7 @@ impl ModelDef {
         let policies = read_policies(def, &sources)?;
         let streams = read_streams(def)?;
         let projections = read_projections(def, &sources)?;
-        let decisions = read_decisions(def, &aggregates)?;
+        let decisions = read_decisions(def)?;
         let queries = read_queries(def)?;
         let sagas = read_sagas(def)?;
         let operations = read_operations(def)?;
@@ -145,7 +129,6 @@ impl ModelDef {
             compactions,
             build,
             release,
-            commands,
             services: RefCell::new(Vec::new()),
         })
     }
@@ -176,22 +159,6 @@ impl ModelDef {
     pub fn instance(&self, aggregate: &str, id: String) -> Result<StreamRef, JsValue> {
         let name = self.aggregate(aggregate)?.name.clone();
         Ok(StreamRef::aggregate(name, id))
-    }
-
-    /// A source's name: its aggregate's or its view's.
-    pub fn source_name(&self, source: SourceDef) -> &Name {
-        match source {
-            SourceDef::Aggregate(a) => &self.aggregates[a].name,
-            SourceDef::View(v) => &self.views[v].name,
-        }
-    }
-
-    /// Where a source's events come from, as the runtime names it.
-    pub fn origin(&self, source: SourceDef) -> Origin {
-        match source {
-            SourceDef::Aggregate(a) => Origin::Aggregate(self.aggregates[a].name.clone()),
-            SourceDef::View(v) => Origin::View(self.views[v].name.clone()),
-        }
     }
 
     pub fn view(&self, name: &str) -> Result<&ViewDef, JsValue> {
@@ -228,43 +195,30 @@ impl ModelDef {
     }
 }
 
-/// The model's aggregates and views by name: what its blocks name as their sources.
+/// The model's views by name: a source a block names is the view of that
+/// name, or else the aggregate of it, which the library's definition checks
+/// find when the model has none.
 struct Sources {
-    aggregates: Vec<Name>,
     views: Vec<String>,
 }
 
 impl Sources {
-    /// The aggregate or the view of this name.
-    fn at(&self, name: &str) -> Option<SourceDef> {
-        (self.aggregates.iter())
-            .position(|known| *known == name)
-            .map(SourceDef::Aggregate)
-            .or_else(|| {
-                self.views
-                    .iter()
-                    .position(|known| known == name)
-                    .map(SourceDef::View)
-            })
+    /// Where the events of the source of this name come from.
+    fn origin(&self, name: String) -> Origin {
+        if self.views.contains(&name) {
+            Origin::View(Name::from(name))
+        } else {
+            Origin::Aggregate(Name::from(name))
+        }
     }
 
     /// A block's sources: one name, or a list of them.
-    fn list(&self, value: &JsValue, what: &str, block: &str) -> Result<Vec<SourceDef>, JsValue> {
-        let names = if let Some(name) = value.as_string() {
-            vec![name]
-        } else {
-            js::strings(value, what)?
+    fn list(&self, value: &JsValue, what: &str) -> Result<Vec<Origin>, JsValue> {
+        let names = match value.as_string() {
+            Some(name) => vec![name],
+            None => js::strings(value, what)?,
         };
-        names
-            .iter()
-            .map(|source| {
-                self.at(source).ok_or_else(|| {
-                    invalid(format!(
-                        "{block} {source}, which is not an aggregate or a view of the model"
-                    ))
-                })
-            })
-            .collect()
+        Ok(names.into_iter().map(|name| self.origin(name)).collect())
     }
 }
 

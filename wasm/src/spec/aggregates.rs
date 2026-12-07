@@ -1,10 +1,10 @@
 //! An aggregate's spec, with a command spec per command it takes.
 
 use crate::callbacks;
-use crate::def::{ModelDef, Route};
-use crate::value::{JsCommand, command_of, js_of};
+use crate::def::ModelDef;
+use crate::value::js_of;
 use alchemy_domain_test::aggregate::{Cx, Envelope};
-use alchemy_domain_test::dynamic::{AggregateSpec, CommandSpec, Fault, Val};
+use alchemy_domain_test::dynamic::{AggregateSpec, CommandSpec, Fault, Name, Val};
 use std::rc::Rc;
 
 pub(super) fn aggregate(def: &Rc<ModelDef>, a: usize) -> AggregateSpec {
@@ -50,28 +50,22 @@ pub(super) fn aggregate(def: &Rc<ModelDef>, a: usize) -> AggregateSpec {
     spec
 }
 
-/// The instance a command of an aggregate is for, as its `keyOf` said.
-fn target(command: &JsCommand) -> Result<String, Fault> {
-    match &command.route {
-        Route::Aggregate(id) => Ok(id.clone()),
-        Route::Decision(..) => Err(Fault::new(format!(
-            "the command {} is a decision's, not an aggregate's",
-            command.name
-        ))),
-    }
-}
-
-fn command(def: &Rc<ModelDef>, a: usize, name: &str) -> CommandSpec {
+fn command(def: &Rc<ModelDef>, a: usize, name: &Name) -> CommandSpec {
+    let target = {
+        let def = def.clone();
+        let name = name.clone();
+        move |command: &Val| callbacks::target(&def, a, &name, js_of(command, "a command")?)
+    };
     let decide = {
         let def = def.clone();
+        let name = name.clone();
         move |state: &Val, command: &Val, cx: &Cx<'_>| {
-            let command = command_of(command)?;
             let decided = callbacks::decide(
                 &def,
                 a,
                 js_of(state, "a state")?,
-                &command.name,
-                &command.payload,
+                &name,
+                js_of(command, "a command")?,
                 cx,
             )?;
             Ok(decided
@@ -81,8 +75,8 @@ fn command(def: &Rc<ModelDef>, a: usize, name: &str) -> CommandSpec {
     };
     let reply = {
         let def = def.clone();
+        let name = name.clone();
         move |state: &Val, events: &[Val], command: &Val| {
-            let command = command_of(command)?;
             let events = (events.iter())
                 .map(|event| js_of(event, "an event").cloned())
                 .collect::<Result<Vec<_>, Fault>>()?;
@@ -90,17 +84,12 @@ fn command(def: &Rc<ModelDef>, a: usize, name: &str) -> CommandSpec {
                 &def,
                 a,
                 js_of(state, "a state")?,
-                &command.name,
-                &command.payload,
+                &name,
+                js_of(command, "a command")?,
                 &events,
             )
             .map(Val::new)
         }
     };
-    CommandSpec::new(
-        name.to_string(),
-        |command: &Val| target(command_of(command)?),
-        decide,
-        reply,
-    )
+    CommandSpec::new(name.clone(), target, decide, reply)
 }

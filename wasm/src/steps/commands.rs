@@ -1,6 +1,6 @@
 //! Steps about commands: `Given` history, `When` and `Then`.
 
-use super::{instance, value};
+use super::instance;
 use crate::def::ModelDef;
 use crate::js::{self, get, invalid};
 use crate::value::JsVal;
@@ -42,12 +42,8 @@ pub(super) fn given(
 }
 
 /// A `When` step: a command sent, under its `commandId` when the step names one.
-pub(super) fn when(
-    def: &ModelDef,
-    sc: DynScenario,
-    step: &JsValue,
-) -> Result<DynScenario, JsValue> {
-    let command = Val::new(def.command(&value(step, "command")?)?);
+pub(super) fn when(sc: DynScenario, step: &JsValue) -> Result<DynScenario, JsValue> {
+    let command = Val::new(JsVal::command(&get(step, "command"))?);
     Ok(
         match js::optional_string(&get(step, "commandId"), "When's commandId")? {
             Some(command_id) => sc.when_as(&command_id, command),

@@ -203,7 +203,7 @@ impl Fx {
         self.request(|| {
             let command_id = js::get(options, "commandId");
             Ok(Effect::Send {
-                command: JsVal::from_js(command)?,
+                command: JsVal::command(command)?,
                 services: shapes::services(services, "the services given with a command")?,
                 command_id: js::optional_string(&command_id, "fx.send's commandId")?,
             })
@@ -227,7 +227,7 @@ impl Fx {
     pub fn schedule(&self, command: &JsValue, when: &JsValue, services: &JsValue) -> Promise {
         self.request(|| {
             Ok(Effect::Scheduling(Scheduling::Schedule {
-                command: JsVal::from_js(command)?,
+                command: JsVal::command(command)?,
                 services: shapes::services(services, "the services given with a command")?,
                 due: shapes::due(when, "fx.schedule")?,
             }))

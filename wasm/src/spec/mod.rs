@@ -23,9 +23,11 @@ use sagas::saga;
 use views::view;
 
 use crate::callbacks::{self, Keyed};
-use crate::def::{ModelDef, SourceDef};
+use crate::def::ModelDef;
 use crate::value::{JsVal, js_of};
-use alchemy_domain_test::dynamic::{DeliveryVal, Fault, ModelSpec, OperationSpec, StreamSpec, Val};
+use alchemy_domain_test::dynamic::{
+    DeliveryVal, Fault, ModelSpec, OperationSpec, Origin, StreamRef, StreamSpec, Val,
+};
 use std::rc::Rc;
 
 /// The model a definition describes.
@@ -72,22 +74,21 @@ pub fn model(def: &Rc<ModelDef>) -> ModelSpec {
     spec
 }
 
-/// What a `keyOf` is given for an event delivered from `source`.
-fn keyed<'a>(source: SourceDef, delivered: &DeliveryVal<'a>) -> Result<Keyed<'a>, Fault> {
+/// What a `keyOf` is given for an event delivered.
+fn keyed<'a>(delivered: &DeliveryVal<'a>) -> Result<Keyed<'a>, Fault> {
     Ok(Keyed {
-        source,
-        id: delivered.source.key(),
+        source: delivered.source,
         event: js_of(delivered.event, "an event")?,
-        state: source_state(source, delivered.state)?,
+        state: source_state(delivered.source, delivered.state)?,
         envelope: callbacks::envelope_of(&delivered.envelope)?,
     })
 }
 
 /// The state of a source after an event, as a handler is given it: a
 /// view's, or none for an aggregate (whose deliveries carry no state).
-fn source_state(source: SourceDef, state: &Val) -> Result<Option<&JsVal>, Fault> {
-    match source {
-        SourceDef::Aggregate(_) => Ok(None),
-        SourceDef::View(_) => js_of(state, "a view's state").map(Some),
+fn source_state<'a>(source: &StreamRef, state: &'a Val) -> Result<Option<&'a JsVal>, Fault> {
+    match source.origin() {
+        Origin::Aggregate(_) => Ok(None),
+        Origin::View(_) => js_of(state, "a view's state").map(Some),
     }
 }

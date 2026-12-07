@@ -99,10 +99,12 @@ aggregate and a view, a stream named like either, a query named like any of them
 model does not hold (`Q waits for R, which is not in the Domain`, upstream's `UnknownWait`), and a policy or
 projection whose `on` names an event none of its sources emits (`Policy P: none of S emits 'E'`, upstream's
 `NoEmitter`: an aggregate emits its `events` (anything without them), a view its `events`, or without them what it
-takes from its sources). The binding itself checks only a definition's shape, and what it must resolve to read
-it (a view's, policy's or projection's sources, a decision's reads); the rest is the library's, so two blocks of a
-kind named alike (`two views are named V`), a command two blocks decide, a stream a projection writes that the
-model lacks, and a rewrite or compaction of an aggregate the model lacks are among its problems too. Nothing
+takes from its sources). The binding itself checks only a definition's shape; the rest is the library's, so two
+blocks of a kind named alike (`two views are named V`), a command two blocks decide, a source a view, policy or
+projection names that the model lacks (a name is the view's of that name, or else an aggregate's: `the policy P
+reacts to S, which is not an aggregate of the model`), a decision's read of an aggregate the model lacks (`the
+decision D reads: the model M has no aggregate A`), a stream a projection writes that the model lacks, and a
+rewrite or compaction of an aggregate the model lacks are among its problems too. Nothing
 waits: every read is caught up as soon as a command returns, so `waitsFor` is checked and changes no answer. A view's `evolve` or `emit` routes that its `keyOf` does not name are refused too,
 as `defineModel` reads them (`Totals.evolve.Incremented.theirs has no matching route in keyOf.Incremented`,
 upstream's `UnmatchedRoute`).

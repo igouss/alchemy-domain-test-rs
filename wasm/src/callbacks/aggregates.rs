@@ -10,6 +10,21 @@ use alchemy_domain_test::dynamic::Fault;
 use js_sys::Array;
 use wasm_bindgen::JsValue;
 
+/// An aggregate's `keyOf(command)`: the id of the instance the command is for.
+pub fn target(
+    def: &ModelDef,
+    aggregate: usize,
+    command: &str,
+    payload: &JsVal,
+) -> Result<String, Fault> {
+    let def = &def.aggregates[aggregate];
+    let what = format!("{}.keyOf({command})", def.name);
+    let id = (def.key_of)
+        .call1(&JsValue::UNDEFINED, &payload.to_js())
+        .map_err(|error| threw(&format!("{what} threw"), &error))?;
+    js::key(&id, &what).map_err(js::fault)
+}
+
 /// An aggregate's `evolve(state, event, envelope)`, the envelope as
 /// `{id, stream, seq, at, commandId, correlationId}` (`at` in epoch milliseconds).
 pub fn evolve(

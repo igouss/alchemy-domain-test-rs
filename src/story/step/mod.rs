@@ -13,7 +13,6 @@ use crate::model::Services;
 use crate::query::PageOptions;
 use crate::runtime::{RunStatus, Shared};
 use std::any::Any;
-use std::fmt::Debug;
 use std::rc::Rc;
 
 use super::{Dialect, ExpectedEvents};
@@ -24,23 +23,30 @@ pub(super) use commands::{CommitGiven, shown_events};
 pub(crate) use commands::{Outcome, Sending};
 pub use reads::Check;
 pub(crate) use reads::QueryExpect;
-pub(super) use reads::{CheckEmitted, CheckEntries, CheckResources, Checking};
+pub(super) use reads::{CheckEmitted, CheckEntries, CheckResources, Checking, Expectation};
 pub use revisions::Quietly;
 pub(super) use revisions::{Revise, Revising};
 
 /// A value on one line of a report, as the dialect writes it.
-pub(crate) fn summarize(dialect: &dyn Dialect, value: &dyn Debug) -> String {
+pub(crate) fn summarize(dialect: &dyn Dialect, value: &Val) -> String {
     clip(&dialect.brief(value), 80)
 }
 
 /// Values on one line of a report, or `none` when there are none.
-pub(super) fn summarize_all(dialect: &dyn Dialect, values: &[&dyn Debug], none: &str) -> String {
-    let briefs: Vec<String> = values.iter().map(|value| dialect.brief(*value)).collect();
+pub(super) fn summarize_all<'v>(
+    dialect: &dyn Dialect,
+    values: impl IntoIterator<Item = &'v Val>,
+    none: &str,
+) -> String {
+    let briefs: Vec<String> = values
+        .into_iter()
+        .map(|value| dialect.brief(value))
+        .collect();
     one_line(&briefs, none)
 }
 
 /// Items on one line of a report, or `none` when there are none.
-fn one_line(items: &[String], none: &str) -> String {
+pub(in crate::story) fn one_line(items: &[String], none: &str) -> String {
     if items.is_empty() {
         none.to_string()
     } else {
@@ -263,13 +269,13 @@ impl Step {
 
     /// A one-line summary of the step, before it runs.
     pub(super) fn describe(&self, dialect: &dyn Dialect) -> String {
-        let brief = |value: &dyn Debug| summarize(dialect, value);
+        let brief = |value: &Val| summarize(dialect, value);
         let checked = |check: &Check| check.described(dialect);
         match self {
             Step::Given { stream, shown, .. } | Step::Revise { stream, shown, .. } => {
                 format!("{}: {}", stream.stream, shown(dialect))
             }
-            Step::When { command, .. } => brief(command),
+            Step::When { command, .. } => brief(&command.command),
             Step::Then { stream, events } => {
                 format!("{}: {}", stream.stream, shown_events(dialect, events))
             }

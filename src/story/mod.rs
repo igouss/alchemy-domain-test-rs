@@ -52,8 +52,9 @@ use run::run_steps;
 pub(crate) use scenario::{holds, matching};
 pub(crate) use step::{Check, QueryExpect, Shown, summarize};
 use step::{
-    CheckEmitted, CheckEntries, CheckResources, Checking, Ending, Op, Provider, Revising,
-    SagaCheck, StartSaga, Step, StreamId, named, shown, shown_events, summarize_all,
+    CheckEmitted, CheckEntries, CheckResources, Checking, Ending, Expectation, Op, Provider,
+    Revising, SagaCheck, StartSaga, Step, StreamId, named, one_line, shown, shown_events,
+    summarize_all,
 };
 pub(crate) use step::{Outcome, Sending};
 

@@ -1,21 +1,23 @@
 use crate::aggregate::CommandIdReused;
 use crate::dynamic::{Fault, Val};
-use std::fmt::Debug;
 
-/// How a story's report writes the values it shows and names the steps it
-/// suggests, and how the language writes the one value the library makes
-/// that a story compares (a command id reused). Every method has a default,
-/// the Rust one: values as `{:?}`, steps by this crate's names. A binding that runs stories written in
-/// another language gives its own, so a report reads as that language's
-/// framework writes it: see [`Story::dialect`](crate::story::Story::dialect).
+/// How a story's report writes the model's values it shows and names the
+/// steps it suggests, and how the language writes the one value the library
+/// makes that a story compares (a command id reused). Every method has a
+/// default, the Rust one: values as `{:?}`, steps by this crate's names. A
+/// binding that runs stories written in another language gives its own, so
+/// a report reads as that language's framework writes it: see
+/// [`Story::dialect`](crate::story::Story::dialect). What a report shows
+/// that is not one of the model's values (a Rust pattern a check matches,
+/// a service a spec provides) is written as its `Debug`.
 pub trait Dialect: 'static {
     /// A value on the `expected` and `actual` lines of a failure.
-    fn show(&self, value: &dyn Debug) -> String {
+    fn show(&self, value: &Val) -> String {
         format!("{value:?}")
     }
 
     /// A value on one line of the step list, or in a one-line summary.
-    fn brief(&self, value: &dyn Debug) -> String {
+    fn brief(&self, value: &Val) -> String {
         format!("{value:?}")
     }
 
@@ -66,14 +68,13 @@ pub trait Dialect: 'static {
 /// How a real call ended, for [`Dialect::ended`].
 #[derive(Debug, Clone, Copy)]
 pub enum Ended<'a> {
-    Returned(&'a dyn Debug),
-    Failed(&'a dyn Debug),
+    Returned(&'a Val),
+    Failed(&'a Val),
     Died,
 }
 
 /// The things a report names, for [`Dialect::term`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[non_exhaustive]
 pub enum Term {
     /// A group of events in any order, on an `expected` line.
     AnyOrder,

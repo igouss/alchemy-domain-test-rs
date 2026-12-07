@@ -2,11 +2,11 @@
 
 use super::{services, snapshot, threw};
 use crate::def::{DecisionDef, ModelDef};
-use crate::js::{self, invalid};
+use crate::js::{self, get, invalid};
 use crate::telemetry;
 use crate::value::JsVal;
 use alchemy_domain_test::aggregate::Cx;
-use alchemy_domain_test::dynamic::Fault;
+use alchemy_domain_test::dynamic::{Fault, Name};
 use js_sys::{Array, Object, Reflect};
 use wasm_bindgen::JsValue;
 
@@ -20,14 +20,14 @@ pub fn decide_across(
     def: &ModelDef,
     decision: usize,
     command: &Deciding<'_>,
-    read: &[(usize, String, JsVal, u64)],
+    read: &[(Name, String, JsVal, u64)],
     cx: &Cx<'_>,
 ) -> Result<Result<Vec<Answered>, JsVal>, Fault> {
     let decision_def = &def.decisions[decision];
     let what = || format!("{}.decide", decision_def.name);
     let streams: Vec<String> = read
         .iter()
-        .map(|(aggregate, id, _, _)| format!("{}/{id}", def.aggregates[*aggregate].name))
+        .map(|(aggregate, id, _, _)| format!("{aggregate}/{id}"))
         .collect();
     let reads = (read.iter().zip(&streams))
         .map(|((_, id, state, version), stream)| {
@@ -101,10 +101,42 @@ pub enum Answered {
 /// The command a decision decides, as its callbacks see it.
 pub struct Deciding<'a> {
     pub payload: &'a JsVal,
-    /// `(read, id)` per instance, in order.
-    pub keys: &'a [(usize, String)],
+    /// `(read, id)` for each id its `keyOf` gives, in the order `reads` names them.
+    pub keys: Vec<(usize, String)>,
     /// Per read: whether `keyOf` gave it an array of ids.
-    pub many: &'a [bool],
+    many: Vec<bool>,
+}
+
+impl<'a> Deciding<'a> {
+    /// A decision's command, with the instances its `keyOf` names.
+    pub fn of(def: &ModelDef, decision: usize, payload: &'a JsVal) -> Result<Deciding<'a>, Fault> {
+        let def = &def.decisions[decision];
+        let what = format!("{}.keyOf", def.name);
+        let keys = def
+            .key_of
+            .call1(&JsValue::UNDEFINED, &payload.to_js())
+            .map_err(|error| threw(&format!("{what} threw"), &error))?;
+        let key =
+            |id: &JsValue, name: &str| js::key(id, &format!("{what}.{name}")).map_err(js::fault);
+        let mut found = Vec::new();
+        let mut many = Vec::new();
+        for (read, (name, _)) in def.reads.iter().enumerate() {
+            let ids = get(&keys, name);
+            many.push(Array::is_array(&ids));
+            if Array::is_array(&ids) {
+                for id in Array::from(&ids).iter() {
+                    found.push((read, key(&id, name)?));
+                }
+            } else {
+                found.push((read, key(&ids, name)?));
+            }
+        }
+        Ok(Deciding {
+            payload,
+            keys: found,
+            many,
+        })
+    }
 }
 
 /// An object with, under each name the decision reads by, `value(at)` for the

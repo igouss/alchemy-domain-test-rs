@@ -54,8 +54,8 @@ have, an option of the wrong shape, an integer past ±(2^53 − 1) given or to b
 it returned is pending); `DEFECT`, upstream's die (nothing in the model decides a command, a rewrite or a
 compaction the model does not list for the aggregate, a decision's command scheduled, an event its aggregate does not declare, a query's handler that died, a saga run that
 died, a model that did not settle: a policy or saga that loops); `CALLBACK` (a callback threw; `INVALID` when
-it answered what it may not): one the runtime called (all but the `keyOf` a `send` or a `schedule`
-calls as it reads its command) halts the host, and every later call that runs the model throws it;
+it answered what it may not): one the runtime called (a command's `keyOf` too) halts the host, and every
+later call that runs the model throws it;
 `PANIC`. A telemetry function that throws
 fails the call that reached it (what the call did stands) and every later call that runs the model or
 records telemetry, with its error; reads go on.

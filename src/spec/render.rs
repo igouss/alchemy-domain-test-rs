@@ -9,7 +9,6 @@ use crate::dynamic::{Advance, ClockAt, Key, ServiceKey, Val};
 use crate::query::PageOptions;
 use crate::story::{Check, Dialect};
 use crate::time::Timestamp;
-use std::fmt::Debug;
 
 use super::step::{Expecting, QueryStep, SpecStep};
 
@@ -46,8 +45,8 @@ fn line(step: &SpecStep, dialect: &dyn Dialect) -> String {
             shown,
             ..
         } => match key {
-            ServiceKey::Type(_) => format!(".provide({})", dialect.show(&**shown)),
-            ServiceKey::Named(_) => format!(".provide({service:?}, {})", dialect.show(&**shown)),
+            ServiceKey::Type(_) => format!(".provide({shown:?})"),
+            ServiceKey::Named(_) => format!(".provide({service:?}, {shown:?})"),
         },
         SpecStep::Clock { at } => match at {
             ClockAt::At(at) => clock_step(*at),
@@ -139,13 +138,12 @@ fn call(query: &Key, typed: bool, method: &str, args: &[String]) -> String {
 /// What a check expects: its value or pattern (a typed spec's), wrapped
 /// in a `Check` for a dynamic spec; a check the code holds is a comment.
 fn expected(check: &Check, typed: bool, dialect: &dyn Dialect) -> String {
-    let shown: &dyn Debug = check.shown();
     if !check.shows_expected() {
         "/* a check */".to_string()
     } else if typed {
-        dialect.show(shown)
+        check.show(dialect)
     } else {
-        format!("Check::equals({})", dialect.show(shown))
+        format!("Check::equals({})", check.show(dialect))
     }
 }
 

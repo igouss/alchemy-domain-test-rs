@@ -31,14 +31,14 @@ pub(super) fn projection(def: &Rc<ModelDef>, p: usize) -> ProjectionSpec {
         }
     };
     let mut spec = ProjectionSpec::new(projection.name.clone(), build);
-    for &source in &projection.from {
+    for source in &projection.from {
         let keys = {
             let def = def.clone();
             move |delivered: &DeliveryVal<'_>| {
-                callbacks::projection_keys(&def, p, &keyed(source, delivered)?)
+                callbacks::projection_keys(&def, p, &keyed(delivered)?)
             }
         };
-        let mut spec_of = ProjectionSourceSpec::new(def.origin(source)).keys(keys);
+        let mut spec_of = ProjectionSourceSpec::new(source.clone()).keys(keys);
         if let Some(on) = &projection.on {
             spec_of = spec_of.on(on.clone());
         }
@@ -80,18 +80,16 @@ fn write(written: Vec<Written>, writes: &mut StreamWrites) {
 impl ProjectionHandler for JsProjection {
     fn project(
         &self,
-        source: usize,
+        _: usize,
         input: &InputVal<'_>,
         writes: &mut StreamWrites,
     ) -> Result<Result<(), Defect>, Fault> {
-        let source = self.def.projections[self.index].from[source];
         let projecting = Projecting {
-            source,
-            id: input.source.key(),
+            source: input.source,
             key: input.key,
             route: input.route,
             event: js_of(input.event, "an event")?,
-            state: source_state(source, input.state)?,
+            state: source_state(input.source, input.state)?,
             envelope: &input.envelope,
             position: input.position,
         };
@@ -101,10 +99,10 @@ impl ProjectionHandler for JsProjection {
         )
     }
 
-    fn rewriter(&self, source: usize) -> Option<Rewriter<'_>> {
+    fn rewriter(&self, _: usize) -> Option<Rewriter<'_>> {
         let rewrite = self.rewrite.as_ref()?;
         Some(Box::new(move |input, writes| {
-            self.follow(rewrite, source, input, writes)
+            self.follow(rewrite, input, writes)
         }))
     }
 }
@@ -114,14 +112,11 @@ impl JsProjection {
     fn follow(
         &self,
         rewrite: &Function,
-        source: usize,
         input: &RewrittenVal<'_>,
         writes: &mut StreamWrites,
     ) -> Result<Result<(), Defect>, Fault> {
-        let source = self.def.projections[self.index].from[source];
         let revised = Revised {
-            source,
-            id: input.source.key(),
+            source: input.source,
             key: input.key,
             route: input.route,
             before: input
@@ -133,7 +128,7 @@ impl JsProjection {
                 .map(|event| js_of(event, "an event"))
                 .transpose()?,
             state: match input.state {
-                Some(state) => source_state(source, state)?,
+                Some(state) => source_state(input.source, state)?,
                 None => None,
             },
             envelope: &input.envelope,

@@ -151,12 +151,12 @@ pub(super) fn matches_order<E: PartialEq>(
 }
 
 /// Expected events and groups for a failure message: `[Opened, any_order(Recorded, Admitted)]`.
-pub(super) fn show_expected<E: Debug>(dialect: &dyn Dialect, items: &[Expected<E>]) -> String {
+pub(super) fn show_expected(dialect: &dyn Dialect, items: &[Expected<Val>]) -> String {
     dialect.list(&show_items(dialect, items))
 }
 
 /// Each item as the dialect shows it; a group is its term around its items.
-fn show_items<E: Debug>(dialect: &dyn Dialect, items: &[Expected<E>]) -> Vec<String> {
+fn show_items(dialect: &dyn Dialect, items: &[Expected<Val>]) -> Vec<String> {
     items
         .iter()
         .map(|item| match item {
@@ -168,7 +168,7 @@ fn show_items<E: Debug>(dialect: &dyn Dialect, items: &[Expected<E>]) -> Vec<Str
 }
 
 /// Expected events and groups on one line of the step list: `Opened, any_order(Recorded, Admitted)`.
-pub(super) fn brief_expected<E: Debug>(dialect: &dyn Dialect, items: &[Expected<E>]) -> String {
+pub(super) fn brief_expected(dialect: &dyn Dialect, items: &[Expected<Val>]) -> String {
     items
         .iter()
         .map(|item| match item {

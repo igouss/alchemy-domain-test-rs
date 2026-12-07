@@ -155,7 +155,7 @@ export const run = async () => {
     assert.deepEqual(stray.failure.events, { "Account/a": ["Deposited"], "Account/b": [] });
     assert.throws(
       () => defineModel({ name: "Unhosted", aggregates: [account], decisions: [{ name: "X", reads: { a: "Ghost" }, keyOf: () => ({}), decide: () => [] }] }),
-      /the decision X reads Ghost, which is not an aggregate of the model/,
+      /the decision X reads: the model Unhosted has no aggregate Ghost/,
     );
     // A policy sends a decision's command; a provided service sees the command it is made for.
     const answers = [];

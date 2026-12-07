@@ -26,11 +26,13 @@ source it reads, and closures that call the block's JavaScript callbacks (`wasm/
 declares. A view without `initial` keeps `null` as each key's state; a view that folds no source is not
 declared (nothing reaches it).
 
-Every event, state, rejection, reply and answer the binding gives the runtime is a `JsVal`. A command is a
-`JsCommand`: its name (its `_tag`), its payload, and where it goes, which its aggregate's or decision's
-`keyOf` says as it is sent (so a `keyOf` that throws rejects the step or the `fx.send`). Its tag is its
-name: the runtime finds the aggregate command or the decision that decides it by name. It is written and
-compared as its payload.
+Every event, state, command, rejection, reply and answer the binding gives the runtime is a `JsVal`. A
+command's `_tag` names it: the runtime finds the aggregate command or the decision that decides it by its
+tag, and calls the `target` of the aggregate's `CommandSpec` (the aggregate's `keyOf`) or the `reads` of
+the `DecisionSpec` (the decision's `keyOf`, which its `decide` and `reply` call again for the names it
+reads by, as upstream's Kernel does) as it routes the command. A source a view, policy or projection
+names is the view of that name, or else the aggregate of it; the library's definition checks refuse one
+the model does not have, and a decision's read of an aggregate it does not have.
 
 A callback that throws, or answers what it may not, returns a `Fault` whose payload is the binding's coded
 error (`CALLBACK` or `INVALID`) and whose message is that error's description: the runtime keeps the first
@@ -51,8 +53,9 @@ The binding uses none of the library's typed traits: only the public `dynamic` A
 
 `JsVal` (`wasm/src/value.rs`) is the type of every event, command payload, rejection, reply and answer. It
 keeps the JSON text and the `_tag`, and its two shown forms once a report first asks for them: `Clone` is cheap, `PartialEq` compares the JSON
-text (upstream's `show(a) === show(b)`). `{:?}` writes upstream's `show` (redacted JSON) and `{:#?}` upstream's
-`brief` (computed in `js/runtime.js`); its `Message::tag` is the `_tag`; the `Upstream` dialect picks the form each place of a report wants. Upstream compares a state or a view key partially and a call's
+text (upstream's `show(a) === show(b)`). `JsVal::show` writes upstream's `show` (redacted JSON, also its `Debug`)
+and `JsVal::brief` upstream's `brief` (computed in `js/runtime.js`); its `Message::tag` is the `_tag`. The
+library hands the `Upstream` dialect each value a report shows, as a `Val`, and the dialect writes the form each place wants. Upstream compares a state or a view key partially and a call's
 arguments partially: `PartialEq` stays exact and symmetric, and the partial match (upstream's algorithm,
 in `js/runtime.js`) is a `Check::matching` (or the `call` step's predicate) the steps hand to the library.
 

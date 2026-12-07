@@ -2,7 +2,7 @@
 //! value.
 
 use super::{deposited, failure, story, withdraw};
-use alchemy_domain_test::dynamic::{Dialect, RustDialect, Term};
+use alchemy_domain_test::dynamic::{Dialect, RustDialect, Term, Val};
 use alchemy_domain_test::prelude::*;
 use bank_domain::*;
 
@@ -10,10 +10,10 @@ use bank_domain::*;
 struct Angled;
 
 impl Dialect for Angled {
-    fn show(&self, value: &dyn std::fmt::Debug) -> String {
+    fn show(&self, value: &Val) -> String {
         format!("<{value:?}>")
     }
-    fn brief(&self, value: &dyn std::fmt::Debug) -> String {
+    fn brief(&self, value: &Val) -> String {
         self::tag(value)
     }
     fn list(&self, shown: &[String]) -> String {
@@ -29,7 +29,7 @@ impl Dialect for Angled {
     }
 }
 
-fn tag(value: &dyn std::fmt::Debug) -> String {
+fn tag(value: &Val) -> String {
     format!("{value:?}")
         .split(' ')
         .next()

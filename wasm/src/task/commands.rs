@@ -29,9 +29,7 @@ pub(super) async fn schedule(
             services,
             due,
         } => {
-            let command = def.command(&command)?;
             let cx = providing(def, cx, services);
-            // A decision's command cannot be scheduled: the runtime dies.
             shapes::schedule_receipt(cx.schedule_val(Val::new(command), due).await)?
         }
         Scheduling::Unschedule {

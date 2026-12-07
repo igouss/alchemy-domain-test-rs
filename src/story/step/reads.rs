@@ -8,7 +8,7 @@ use crate::story::{Dialect, StepFailed};
 use std::fmt::Debug;
 use std::rc::Rc;
 
-use super::summarize;
+use super::{clip, summarize};
 
 /// What a step expects of a value (a state, a view key's state, a query's
 /// answer, an emitted event, a row): a value it equals, a pattern it
@@ -26,11 +26,38 @@ impl std::fmt::Debug for Check {
 pub(in crate::story) enum Checking {
     /// A value or a pattern, which the report shows.
     Matches {
-        expected: Rc<dyn Debug>,
+        expected: Expectation,
         matches: Rc<dyn Fn(&Val) -> bool>,
     },
     Holds(Rc<dyn Fn(&Val) -> bool>),
 }
+
+/// What a check that matches shows it expects: one of the model's values,
+/// as the dialect writes it, or a typed story's Rust pattern, as its `Debug`.
+#[derive(Clone)]
+pub(in crate::story) enum Expectation {
+    Value(Val),
+    Pattern(Rc<dyn Debug>),
+}
+
+impl Expectation {
+    fn show(&self, dialect: &dyn Dialect) -> String {
+        match self {
+            Expectation::Value(value) => dialect.show(value),
+            Expectation::Pattern(pattern) => format!("{pattern:?}"),
+        }
+    }
+
+    fn brief(&self, dialect: &dyn Dialect) -> String {
+        match self {
+            Expectation::Value(value) => dialect.brief(value),
+            Expectation::Pattern(pattern) => format!("{pattern:?}"),
+        }
+    }
+}
+
+/// How a check that the code holds shows in a list of expected values.
+const PASSES_CHECK: &str = "a value that passes the check";
 
 impl Check {
     /// The value equals `expected`: of its type, and `==`.
@@ -38,19 +65,17 @@ impl Check {
     pub fn equals(expected: Val) -> Check {
         let shown = expected.clone();
         Check(Checking::Matches {
-            expected: Rc::new(shown),
+            expected: Expectation::Value(shown),
             matches: Rc::new(move |actual: &Val| *actual == expected),
         })
     }
 
-    /// The value passes `matches`, a pattern the report shows as `shown`.
+    /// The value passes `matches`, a pattern the report shows as the
+    /// dialect writes `shown`.
     #[must_use]
-    pub fn matching(
-        shown: impl Debug + 'static,
-        matches: impl Fn(&Val) -> bool + 'static,
-    ) -> Check {
+    pub fn matching(shown: Val, matches: impl Fn(&Val) -> bool + 'static) -> Check {
         Check(Checking::Matches {
-            expected: Rc::new(shown),
+            expected: Expectation::Value(shown),
             matches: Rc::new(matches),
         })
     }
@@ -77,24 +102,34 @@ impl Check {
     /// What it expects, on one line of a report.
     pub(crate) fn expected(&self, dialect: &dyn Dialect) -> String {
         match &self.0 {
-            Checking::Matches { expected, .. } => summarize(dialect, &**expected),
+            Checking::Matches { expected, .. } => clip(&expected.brief(dialect), 80),
             Checking::Holds(_) => "a state that passes the check".to_string(),
         }
     }
 
-    /// What it expects, as a list of expected values shows it: the value or
-    /// the pattern, or that it passes a check.
-    pub(crate) fn shown(&self) -> &dyn Debug {
+    /// What it expects, as a list of expected values on an `expected` line
+    /// shows it: the value or the pattern, or that it passes a check.
+    pub(crate) fn show(&self, dialect: &dyn Dialect) -> String {
         match &self.0 {
-            Checking::Matches { expected, .. } => &**expected,
-            Checking::Holds(_) => &PassesCheck,
+            Checking::Matches { expected, .. } => expected.show(dialect),
+            Checking::Holds(_) => PASSES_CHECK.to_string(),
+        }
+    }
+
+    /// What it expects, as a list of expected values on one line shows it.
+    pub(crate) fn brief(&self, dialect: &dyn Dialect) -> String {
+        match &self.0 {
+            Checking::Matches { expected, .. } => expected.brief(dialect),
+            Checking::Holds(_) => PASSES_CHECK.to_string(),
         }
     }
 
     /// What it expects, on the step's line: `: value`, or nothing for a check.
     pub(crate) fn described(&self, dialect: &dyn Dialect) -> String {
         match &self.0 {
-            Checking::Matches { expected, .. } => format!(": {}", summarize(dialect, &**expected)),
+            Checking::Matches { expected, .. } => {
+                format!(": {}", clip(&expected.brief(dialect), 80))
+            }
             Checking::Holds(_) => String::new(),
         }
     }
@@ -113,7 +148,7 @@ impl Check {
             }
             Checking::Matches { expected, .. } => format!(
                 "{label}\n  expected {}\n  actual   {}",
-                dialect.show(&**expected),
+                expected.show(dialect),
                 dialect.show(actual)
             ),
             Checking::Holds(_) => format!(
@@ -124,15 +159,6 @@ impl Check {
         Err(fail(message)
             .compared(self.expected(dialect), summarize(dialect, actual))
             .labelled(label))
-    }
-}
-
-/// A check's place in a list of expected values.
-struct PassesCheck;
-
-impl Debug for PassesCheck {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("a value that passes the check")
     }
 }
 

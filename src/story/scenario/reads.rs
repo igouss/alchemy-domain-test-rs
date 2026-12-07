@@ -7,7 +7,7 @@ use crate::message::Matches;
 use crate::projection::{Stream, stream_spec};
 use crate::query::{AnswersPages, Page, PageOptions, Query};
 use crate::runtime::EmissionVal;
-use crate::story::{Check, Checking, QueryExpect, Shown, StreamId, answered, rows_of};
+use crate::story::{Check, Checking, Expectation, QueryExpect, Shown, StreamId, answered, rows_of};
 use crate::view::emission;
 use crate::view::{Emission, View};
 use std::marker::PhantomData;
@@ -208,7 +208,7 @@ fn emissions<V: View>(log: &[EmissionVal]) -> Vec<Emission<V>> {
 pub(crate) fn matching<T: 'static>(expected: impl Matches<T>) -> Check {
     let expected = Rc::new(expected);
     Check(Checking::Matches {
-        expected: expected.clone(),
+        expected: Expectation::Pattern(expected.clone()),
         matches: Rc::new(move |actual: &Val| {
             actual
                 .downcast_ref::<T>()

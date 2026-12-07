@@ -1,16 +1,16 @@
 //! The views.
 
-use super::{Handlers, SourceDef, Sources};
+use super::{Handlers, Sources};
 use crate::js::{self, get, invalid};
 use crate::value::JsVal;
-use alchemy_domain_test::dynamic::Name;
+use alchemy_domain_test::dynamic::{Name, Origin};
 use wasm_bindgen::JsValue;
 
 pub struct ViewDef {
     pub name: Name,
     /// `None` for a view without state: it only emits events.
     pub initial: Option<JsVal>,
-    pub from: Vec<SourceDef>,
+    pub from: Vec<Origin>,
     pub key_of: Option<Handlers>,
     pub evolve: Option<Handlers>,
     pub emit: Option<Handlers>,
@@ -41,17 +41,10 @@ pub(super) fn read_views(
     let mut views = Vec::new();
     for (v, view) in view_defs.iter().zip(&sources.views) {
         let what = |field: &str| format!("{view}.{field}");
-        let mut from = Vec::new();
-        for source in js::strings(&get(v, "from"), &what("from"))? {
-            match sources.at(&source) {
-                Some(at) => from.push(at),
-                None => {
-                    return Err(invalid(format!(
-                        "the view {view} folds {source}, which is not an aggregate or a view of the model"
-                    )));
-                }
-            }
-        }
+        let from = js::strings(&get(v, "from"), &what("from"))?
+            .into_iter()
+            .map(|source| sources.origin(source))
+            .collect();
         let key_of = Handlers::read(&get(v, "keyOf"), &what("keyOf"))?;
         let evolve = Handlers::read(&get(v, "evolve"), &what("evolve"))?;
         let emit = Handlers::read(&get(v, "emit"), &what("emit"))?;

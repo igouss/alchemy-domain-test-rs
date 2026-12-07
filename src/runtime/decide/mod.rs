@@ -216,25 +216,26 @@ impl Inner {
 /// reads, in the order it names them (upstream's `instancesOf`).
 ///
 /// # Errors
-/// Nothing in the model decides it, or a host callback's fault.
-pub(crate) fn targets(
-    model: &ModelDef,
-    key: &Key,
-    command: &Val,
-) -> Result<Vec<StreamRef>, Undecided> {
+/// Nothing in the model decides it, or a host callback's fault, which
+/// halts the run.
+pub(crate) fn targets(rt: &Shared, key: &Key, command: &Val) -> Result<Vec<StreamRef>, Undecided> {
+    let model = &rt.setup.model;
     match model.command(key)? {
         DecidedBy::Aggregate {
             aggregate,
             command: at,
         } => {
             let spec = &model.aggregates[aggregate];
-            let id = (spec.commands[at].target)(command)?;
+            let id = (spec.commands[at].target)(command);
+            let id = rt.state_mut().host(id)?;
             Ok(vec![StreamRef::aggregate(spec.name.clone(), id)])
         }
-        DecidedBy::Decision(at) => Ok((model.decisions[at].reads)(command)?
-            .into_iter()
-            .map(|(aggregate, id)| StreamRef::aggregate(aggregate, id))
-            .collect()),
+        DecidedBy::Decision(at) => {
+            let reads = (model.decisions[at].reads)(command);
+            Ok((rt.state_mut().host(reads)?.into_iter())
+                .map(|(aggregate, id)| StreamRef::aggregate(aggregate, id))
+                .collect())
+        }
     }
 }
 

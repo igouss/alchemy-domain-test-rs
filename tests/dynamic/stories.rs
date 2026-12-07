@@ -3,8 +3,8 @@
 
 use super::{counter, failure, msg, of, recording, score, story};
 use alchemy_domain_test::dynamic::{
-    Advance, AggregateSpec, Check, ClockAt, DynScenario, Halt, ModelSpec, Name, OperationRef,
-    Origin, PolicyHandler, PolicySourceSpec, PolicySpec, Val,
+    Advance, AggregateSpec, Check, ClockAt, CommandSpec, DynScenario, Fault, Halt, ModelSpec, Name,
+    OperationRef, Origin, PolicyHandler, PolicySourceSpec, PolicySpec, Val,
 };
 use alchemy_domain_test::query::PageOptions;
 use alchemy_domain_test::saga::SagaStatus;
@@ -26,7 +26,7 @@ fn a_model_defined_at_run_time_runs_its_story() {
             "CountOf",
             msg("Ask", "c-1", 0),
             PageOptions::new(),
-            Check::matching("a count of 9", |count| of(count).n == 9),
+            Check::matching(Val::new("a count of 9"), |count| of(count).n == 9),
         )
         .when(msg("Add", "c-1", 0))
         .rejected(msg("NotPositive", "c-1", 0))
@@ -77,6 +77,33 @@ fn a_host_callback_that_faults_halts_the_run() {
             .and_then(|payload| payload.downcast_ref::<&str>()),
         Some(&"the host's error")
     );
+}
+
+#[test]
+fn a_command_whose_target_faults_halts_the_run_before_it_is_sent() {
+    let model = ModelSpec::new("Lost")
+        .aggregate(
+            AggregateSpec::new(
+                "Counter",
+                msg("Count", "", 0),
+                |_: &mut Val, _: &Val, _: &_| Ok(()),
+            )
+            .command(CommandSpec::new(
+                "Add",
+                |_: &Val| Err(Fault::new("target threw")),
+                |_: &Val, _: &Val, _: &_| Ok(Ok(Vec::new())),
+                |state: &Val, _: &[Val], _: &Val| Ok(state.clone()),
+            )),
+        )
+        .build()
+        .expect("the model is well defined");
+    let halted = DynScenario::new()
+        .when(msg("Add", "c-1", 1))
+        .outcome(&Story::new(model));
+    let Err(Halt::Faulted(fault)) = halted else {
+        panic!("expected the run to halt with a fault, got {halted:?}");
+    };
+    assert_eq!(fault.message(), "target threw");
 }
 
 #[test]

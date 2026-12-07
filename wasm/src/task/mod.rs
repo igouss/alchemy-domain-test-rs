@@ -21,7 +21,7 @@ pub use calls::adapt;
 pub use fx::Fx;
 
 use crate::callbacks::{envelope_of, source_of};
-use crate::def::{ModelDef, SourceDef};
+use crate::def::ModelDef;
 use crate::js::{self, get};
 use crate::run_handle::RunHandle;
 use crate::sealed;
@@ -29,7 +29,7 @@ use crate::shapes::{self, js, ok, settled};
 use crate::telemetry;
 use crate::value::{JsVal, js_of};
 use alchemy_domain_test::aggregate::Refused;
-use alchemy_domain_test::dynamic::{Name, RunCause, TriggerVal, Val};
+use alchemy_domain_test::dynamic::{Name, Origin, RunCause, TriggerVal, Val};
 use alchemy_domain_test::effects::Effects;
 use commands::{providing, schedule};
 use fx::Effect;
@@ -48,7 +48,7 @@ async fn perform(def: &ModelDef, cx: &Effects, effect: Effect) -> Result<JsValue
             services,
             command_id,
         } => {
-            let command = Val::new(def.command(&command)?);
+            let command = Val::new(command);
             let cx = providing(def, cx, services);
             match command_id {
                 None => shapes::receipt(cx.send_val(command).await)?,
@@ -117,22 +117,21 @@ async fn perform(def: &ModelDef, cx: &Effects, effect: Effect) -> Result<JsValue
     })
 }
 
-/// A policy's reaction to one event of its source `source`.
+/// A policy's reaction to one event of one of its sources.
 pub async fn react(
     def: Rc<ModelDef>,
     index: usize,
     run: Rc<RunHandle>,
     cx: Effects,
-    source: SourceDef,
     trigger: TriggerVal,
 ) {
     let event = match js_of(&trigger.event, "an event") {
         Ok(event) => event.to_js(),
         Err(fault) => return cx.defect(fault.to_string()).await,
     };
-    let state = match source {
-        SourceDef::Aggregate(_) => JsValue::NULL,
-        SourceDef::View(_) => match js_of(&trigger.state, "a view's state") {
+    let state = match trigger.source.origin() {
+        Origin::Aggregate(_) => JsValue::NULL,
+        Origin::View(_) => match js_of(&trigger.state, "a view's state") {
             Ok(state) => state.to_js(),
             Err(fault) => return cx.defect(fault.to_string()).await,
         },
@@ -141,7 +140,7 @@ pub async fn react(
         Ok(envelope) => envelope,
         Err(fault) => return cx.defect(fault.to_string()).await,
     };
-    let trigger_js = source_of(&def, source, trigger.source.key());
+    let trigger_js = source_of(&trigger.source);
     for (key, value) in [
         ("key", JsValue::from(trigger.key.as_str())),
         (

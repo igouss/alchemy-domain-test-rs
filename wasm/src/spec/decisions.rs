@@ -1,45 +1,29 @@
 //! A decision's spec.
 
 use crate::callbacks::{self, Answered, Deciding};
-use crate::def::{DecisionKeys, ModelDef, Route};
-use crate::value::{JsCommand, command_of, js_of};
+use crate::def::ModelDef;
+use crate::value::js_of;
 use alchemy_domain_test::aggregate::Cx;
 use alchemy_domain_test::dynamic::{DecisionSpec, Fault, ReadsVal, SlotVal, Val};
 use std::rc::Rc;
 
-/// The command a decision decides, as its callbacks see it.
-fn deciding(command: &JsCommand) -> Result<Deciding<'_>, Fault> {
-    match &command.route {
-        Route::Decision(DecisionKeys { ids, many }) => Ok(Deciding {
-            payload: &command.payload,
-            keys: ids,
-            many,
-        }),
-        Route::Aggregate(..) => Err(Fault::new(format!(
-            "the command {} is an aggregate's, not a decision's",
-            command.name
-        ))),
-    }
-}
-
 pub(super) fn decision(def: &Rc<ModelDef>, d: usize) -> DecisionSpec {
     let decision = &def.decisions[d];
-    // Each instance the command involves, by its aggregate and id.
     let reads = {
         let def = def.clone();
         move |command: &Val| {
             let reads = &def.decisions[d].reads;
-            Ok(deciding(command_of(command)?)?
+            Ok(Deciding::of(&def, d, js_of(command, "a command")?)?
                 .keys
-                .iter()
-                .map(|(read, id)| (def.aggregates[reads[*read].1].name.clone(), id.clone()))
+                .into_iter()
+                .map(|(read, id)| (reads[read].1.clone(), id))
                 .collect())
         }
     };
     let decide = {
         let def = def.clone();
         move |recording: &mut ReadsVal, command: &Val, cx: &Cx<'_>| {
-            let command = deciding(command_of(command)?)?;
+            let command = Deciding::of(&def, d, js_of(command, "a command")?)?;
             let reads = &def.decisions[d].reads;
             let read = command
                 .keys
@@ -47,7 +31,7 @@ pub(super) fn decision(def: &Rc<ModelDef>, d: usize) -> DecisionSpec {
                 .zip(recording.reads())
                 .map(|((at, id), read)| {
                     Ok((
-                        reads[*at].1,
+                        reads[*at].1.clone(),
                         id.clone(),
                         js_of(read.state(), "a state")?.clone(),
                         read.version(),
@@ -71,7 +55,7 @@ pub(super) fn decision(def: &Rc<ModelDef>, d: usize) -> DecisionSpec {
     let reply = {
         let def = def.clone();
         move |after: &[SlotVal], events: &[Val], command: &Val| {
-            let command = deciding(command_of(command)?)?;
+            let command = Deciding::of(&def, d, js_of(command, "a command")?)?;
             let states = after
                 .iter()
                 .map(|read| js_of(read.state(), "a state").cloned())
@@ -91,7 +75,7 @@ pub(super) fn decision(def: &Rc<ModelDef>, d: usize) -> DecisionSpec {
         reply,
     );
     for (_, aggregate) in &decision.reads {
-        spec = spec.reads_aggregate(def.aggregates[*aggregate].name.clone());
+        spec = spec.reads_aggregate(aggregate.clone());
     }
     if let Some(events) = &decision.events {
         spec = spec.events(events.clone());

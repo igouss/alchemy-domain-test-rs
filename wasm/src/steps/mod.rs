@@ -93,7 +93,7 @@ fn predicate(check: Function) -> impl Fn(&Val) -> bool + 'static {
 /// pattern as it was given.
 fn partial(expected: JsVal) -> Check {
     let pattern = expected.clone();
-    Check::matching(expected, move |actual: &Val| {
+    Check::matching(Val::new(expected), move |actual: &Val| {
         actual
             .downcast_ref::<JsVal>()
             .is_some_and(|actual| js::partial_match(pattern.json(), actual.json()))
@@ -132,7 +132,7 @@ fn apply(
     }
     Ok(match tag {
         "Given" => given(def, sc, step)?,
-        "When" => when(def, sc, step)?,
+        "When" => when(sc, step)?,
         "Then" => then(def, sc, step)?,
         "Rewrite" => rewrite(def, sc, step)?,
         "Compact" => compact(def, sc, step)?,

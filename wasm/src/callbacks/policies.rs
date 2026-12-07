@@ -12,7 +12,7 @@ use wasm_bindgen::JsValue;
 /// view's do. `state` is a view source's state after the event.
 pub fn policy_keys(def: &ModelDef, policy: usize, keyed: &Keyed<'_>) -> Result<Vec<To>, Fault> {
     let policy = &def.policies[policy];
-    routed_keys(def, &policy.name, policy.key_of.as_ref(), keyed)
+    routed_keys(&policy.name, policy.key_of.as_ref(), keyed)
 }
 
 /// Whether a policy reacts to an event: its tag is in `on`, and `reactsTo` holds.

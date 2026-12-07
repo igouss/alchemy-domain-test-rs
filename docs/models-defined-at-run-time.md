@@ -96,7 +96,7 @@ DynScenario::new()
 - `Story` has what only a host needs: `stub_operation` and `adapt_operation` by `OperationRef` (an
   `OperationAdapter`: `OperationAdapter::new(adapter)`, or `OperationAdapter::observing(adapter)` for one that
   traces its own calls, see "Telemetry"), and
-  `dialect`, which changes how a report writes values and names steps (a `Dialect` gives `show`, `brief`, `list`,
+  `dialect`, which changes how a report writes the model's values and names steps (a `Dialect` gives `show` and `brief` of a `Val`, `list`,
   `group`, `ended` and `term`s, and `reused`, the language's form of a reused command id's `CommandIdReused`, which a
   `rejected` step compares; the default is `RustDialect`).
 - Time moves by `ClockAt` and `Advance`, which also carry what a host could not parse (`ClockAt::Invalid`,

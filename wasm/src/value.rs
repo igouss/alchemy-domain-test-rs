@@ -1,9 +1,8 @@
 //! Values as the runtime keeps them: JSON, compared as JSON, shown tag first.
 
-use crate::def::Route;
 use crate::js;
 use crate::sealed;
-use alchemy_domain_test::dynamic::{Fault, Name, Val};
+use alchemy_domain_test::dynamic::{Fault, Val};
 use alchemy_domain_test::message::{Defect, Message};
 use alchemy_domain_test::vault::Seal;
 use std::cell::OnceCell;
@@ -13,13 +12,9 @@ use wasm_bindgen::JsValue;
 
 /// A JavaScript value, kept as its JSON text. Two values are equal when their
 /// JSON is, as upstream compares values (`show(a) === show(b)`). Callbacks get
-/// a fresh copy each time, so they cannot change a kept value.
-///
-/// `Debug` writes it as upstream's reports do: `{:?}` as JSON (upstream's
-/// `show`), `{:#?}` in brief (`Incremented { by: 3 }`, upstream's `brief`),
-/// which is also how the runtime reads its tag. A redacted part
-/// (`{"~redacted": value}`) is written `<redacted>` either way, and compared
-/// by its value.
+/// a fresh copy each time, so they cannot change a kept value. A redacted
+/// part (`{"~redacted": value}`) is shown `<redacted>`, and compared by its
+/// value.
 #[derive(Clone)]
 pub struct JsVal {
     /// The JSON text; empty for `undefined`.
@@ -78,6 +73,21 @@ impl JsVal {
         })
     }
 
+    /// Snapshot a command: a value with a string `_tag`, which names it.
+    ///
+    /// # Errors
+    /// `INVALID`: the value is not JSON data, or has no string `_tag`.
+    pub fn command(value: &JsValue) -> Result<JsVal, JsValue> {
+        let command = JsVal::from_js(value)?;
+        if command.tag.is_none() {
+            return Err(js::invalid(format!(
+                "a command must be an object with a string _tag, not {}",
+                command.show()
+            )));
+        }
+        Ok(command)
+    }
+
     pub fn undefined() -> JsVal {
         JsVal::kept("".into(), None)
     }
@@ -98,6 +108,16 @@ impl JsVal {
     /// The value's `_tag`, when it is an object that has a string one.
     pub fn tag(&self) -> Option<&str> {
         self.tag.as_deref()
+    }
+
+    /// The value as upstream's `show` writes it: JSON.
+    pub fn show(&self) -> &str {
+        self.shown.show.get_or_init(|| js::shown(&self.json))
+    }
+
+    /// The value as upstream's `brief` writes it: `Incremented { by: 3 }`.
+    pub fn brief(&self) -> &str {
+        self.shown.brief.get_or_init(|| js::briefly(&self.json))
     }
 }
 
@@ -124,49 +144,10 @@ impl PartialEq for JsVal {
     }
 }
 
+/// As upstream's `show` writes it.
 impl fmt::Debug for JsVal {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(if f.alternate() {
-            self.shown.brief.get_or_init(|| js::briefly(&self.json))
-        } else {
-            self.shown.show.get_or_init(|| js::shown(&self.json))
-        })
-    }
-}
-
-/// A command as the binding sends it: its name (its `_tag`), the value
-/// JavaScript gave, and where it goes, which its `keyOf` said as it was
-/// sent. It is written and compared as the value.
-#[derive(Clone)]
-pub struct JsCommand {
-    pub name: Name,
-    pub payload: JsVal,
-    pub route: Route,
-}
-
-/// A command's tag is its name: what decides it is found by it. What it
-/// carries is its payload.
-impl Message for JsCommand {
-    fn tag(&self) -> &str {
-        &self.name
-    }
-    fn seal(&mut self, seal: &mut Seal) {
-        self.payload.seal(seal);
-    }
-    fn unsealed(&self) -> Option<&str> {
-        self.payload.unsealed()
-    }
-}
-
-impl PartialEq for JsCommand {
-    fn eq(&self, other: &Self) -> bool {
-        self.payload == other.payload
-    }
-}
-
-impl fmt::Debug for JsCommand {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.payload.fmt(f)
+        f.write_str(self.show())
     }
 }
 
@@ -179,16 +160,6 @@ pub fn js_of<'a>(value: &'a Val, what: &str) -> Result<&'a JsVal, Fault> {
     value
         .downcast_ref::<JsVal>()
         .ok_or_else(|| Fault::new(format!("{what} is not a JavaScript value: {value:?}")))
-}
-
-/// A command the runtime hands back, as the binding sent it.
-///
-/// # Errors
-/// The value is not a `JsCommand`.
-pub fn command_of(value: &Val) -> Result<&JsCommand, Fault> {
-    value
-        .downcast_ref::<JsCommand>()
-        .ok_or_else(|| Fault::new(format!("a command is not a JavaScript command: {value:?}")))
 }
 
 /// What JavaScript code died with, as it threw it (upstream's defect): the

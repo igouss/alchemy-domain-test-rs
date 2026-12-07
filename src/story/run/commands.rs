@@ -6,7 +6,6 @@ use crate::story::{
     ExpectedEvents, Outcome, Sending, Sent, StepFailed, StreamId, Term, shown_events, summarize_all,
 };
 use std::collections::HashSet;
-use std::fmt::Debug;
 
 use super::{Fail, StoryRun};
 
@@ -30,7 +29,7 @@ impl StoryRun<'_, '_> {
         command_id: Option<&str>,
         fail: impl Fail,
     ) -> Result<(), StepFailed> {
-        let targets = targets(self.model(), &command.key, &command.command)
+        let targets = targets(self.rt, &command.key, &command.command)
             .map_err(|why| fail(why.to_string()))?;
         for stream in &targets {
             self.touch(stream.clone());
@@ -91,8 +90,8 @@ impl StoryRun<'_, '_> {
             self.cursors.insert(name, from + count);
             return Ok(());
         }
-        let events: Vec<&dyn Debug> = (from..length)
-            .filter_map(|at| Some(&data?.events[at].event as &dyn Debug))
+        let events: Vec<&Val> = (from..length)
+            .filter_map(|at| Some(&data?.events[at].event))
             .collect();
         let failed = |message: String| {
             StepFailed {
@@ -102,11 +101,11 @@ impl StoryRun<'_, '_> {
             }
             .compared(
                 shown_events(dialect, expected),
-                summarize_all(dialect, &events, "nothing new"),
+                summarize_all(dialect, events.iter().copied(), "nothing new"),
             )
             .labelled(name.to_string())
         };
-        let shown: Vec<String> = events.iter().map(|event| dialect.show(*event)).collect();
+        let shown: Vec<String> = events.iter().map(|event| dialect.show(event)).collect();
         let got = dialect.list(&shown);
         if count == 0 {
             return Err(failed(format!(
