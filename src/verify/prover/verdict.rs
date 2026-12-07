@@ -41,9 +41,8 @@ pub struct Counterexample {
     /// Empty where the code died before recording.
     pub events: String,
     pub after: String,
-    /// The same, as the steps of a story, from that state: `Debug` forms,
-    /// which a `#[story]` reads as written, but for a `Timestamp` field's
-    /// time, written `Timestamp::parse(..)`.
+    /// The same, as the steps of a story, from that state, which paste into
+    /// a `#[story]` (see [`ScriptStep`]).
     pub steps: Vec<ScriptStep>,
 }
 

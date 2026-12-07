@@ -200,25 +200,25 @@ fn groups_nest() {
     story()
         .then(
             &all,
-            [
+            (
                 any_order([
                     in_order([recorded("1"), recorded("2")]),
                     in_order([admitted("2"), admitted("1")]),
                 ]),
-                recorded("3").into(),
-            ],
+                recorded("3"),
+            ),
         )
         .check_on(&writers());
     let failed = story()
         .then(
             &all,
-            [
+            (
                 any_order([
                     in_order([recorded("2"), recorded("1")]),
                     in_order([admitted("2"), admitted("1")]),
                 ]),
-                recorded("3").into(),
-            ],
+                recorded("3"),
+            ),
         )
         .outcome_on(&writers())
         .expect_err("r2 is not before r1");

@@ -1,12 +1,14 @@
-//! A story as data: the steps a verification prints for a counterexample,
-//! for a user to paste into a test and run. Values are their `Debug` forms,
-//! which a `#[story]` reads as written where their places declare their types.
+//! A story as data: the steps a verification prints for a counterexample.
 
 use crate::time::Timestamp;
 use std::fmt;
 
 /// One step of a story a verification prints, rendered by its `Display`
-/// as the story's code is written: `.when(Deposit { amount: 5 })`.
+/// as the story's code is written: `.when(Deposit { amount: 5 })`. The lines
+/// paste into a `#[test] #[story]` fn, which runs them once a driver is
+/// added: values are their `Debug` forms, which a `#[story]` reads as
+/// written (a time is its quoted text), and what only code can say (the
+/// state a history has to reach, a death) is a comment.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ScriptStep {
     /// `.clock("2026-01-01T00:00:00.000Z")`
@@ -17,7 +19,7 @@ pub enum ScriptStep {
     Provide(String),
     /// `.when(command)`
     When(String),
-    /// `.when(command)`, with the rejection it was refused with as a comment.
+    /// `.when(command)` and `.rejected(rejection)`: the command and the rejection it was refused with.
     Rejected { command: String, rejection: String },
     /// The model's code died, while `command` was sent if one was: each
     /// line of the defect is a comment.
@@ -27,7 +29,7 @@ pub enum ScriptStep {
     /// `.succeed::<Operation>(value)` for `Ok`, `.fail::<Operation>(error)` for `Err`.
     Answer { operation: String, answer: Result<String, String> },
     /// `.then(&Aggregate::at("id"), [events])`
-    Then { aggregate: &'static str, target: String, events: Vec<String> },
+    Then { aggregate: String, target: String, events: Vec<String> },
 }
 
 impl ScriptStep {
@@ -46,14 +48,12 @@ impl ScriptStep {
 impl fmt::Display for ScriptStep {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            ScriptStep::Clock(at) => {
-                write!(f, ".clock({:?})", at.to_iso())
-            }
+            ScriptStep::Clock(at) => write!(f, ".clock({at:?})"),
             ScriptStep::FromState(state) => write!(f, "// from {state}, a state the rules allow"),
             ScriptStep::Provide(value) => write!(f, ".provide({value})"),
             ScriptStep::When(command) => write!(f, ".when({command})"),
             ScriptStep::Rejected { command, rejection } => {
-                write!(f, ".when({command})  // rejected: {rejection}")
+                write!(f, ".when({command})\n.rejected({rejection})")
             }
             ScriptStep::Died { command, defect } => {
                 let mut lines = defect.lines();
@@ -113,7 +113,7 @@ mod tests {
             },
             ScriptStep::Answer { operation: "Score".into(), answer: Err("Unavailable".into()) },
             ScriptStep::Then {
-                aggregate: "Counter",
+                aggregate: "Counter".into(),
                 target: "c-1".into(),
                 events: vec!["Added(1)".into(), "Added(2)".into()],
             },
@@ -131,7 +131,8 @@ mod tests {
                 "      // from Counter { value: 1 }, a state the rules allow",
                 "      .provide(CurrentActor(\"sam\"))",
                 "      .when(Add(1))",
-                "      .when(Add(2))  // rejected: TooMany",
+                "      .when(Add(2))",
+                "      .rejected(TooMany)",
                 "      .call::<Score>(|op| *op == Score { total: 5 })",
                 "      .succeed::<Score>(Scored { risk: 9 })",
                 "      .fail::<Score>(Unavailable)",

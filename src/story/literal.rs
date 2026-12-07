@@ -5,6 +5,7 @@ use crate::dynamic::Name;
 use crate::message::{Defect, Redacted};
 use crate::symbolic::{Int, Str};
 use crate::telemetry::AttributeValue;
+use crate::time::Timestamp;
 use std::borrow::Cow;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -60,8 +61,9 @@ pub trait FloatLiteral {
 }
 
 /// A type a string literal in a `#[story]` can be written as: [`Str`],
-/// `String`, `&str` and the other owners of a `str`, a [`Defect`] (its
-/// message), a block's [`Name`] and a recorded span's [`AttributeValue`].
+/// `String`, `&str` and the other owners of a `str`, a [`Timestamp`] (its
+/// RFC 3339 text, as its `Debug` prints it), a [`Defect`] (its message), a
+/// block's [`Name`] and a recorded span's [`AttributeValue`].
 ///
 /// ```
 /// # use alchemy_domain_test::prelude::*;
@@ -90,6 +92,40 @@ pub trait FloatLiteral {
 )]
 pub trait StrLiteral {
     fn from_literal(value: &'static str) -> Self;
+}
+
+/// A type an array literal in a `#[story]` can be written as: an array, and
+/// a `Vec`, which `Debug` prints as one. Its elements are values of their
+/// own places, each written as its type.
+///
+/// ```
+/// # use alchemy_domain_test::prelude::*;
+/// # use alchemy_domain_test::query::Page;
+/// #[story]
+/// fn main() {
+///     let page: Page<String> = Page { entries: ["a-1", "a-2"], cursor: Some("a-2") };
+///     assert_eq!(page.entries, vec!["a-1".to_string(), "a-2".to_string()]);
+/// }
+/// ```
+#[diagnostic::on_unimplemented(
+    message = "an array literal cannot be a `{Self}`",
+    label = "a `{Self}` is expected here",
+    note = "in a #[story], an array literal is written as the type its place expects, when that type implements `ArrayLiteral`: arrays and `Vec` do"
+)]
+pub trait ArrayLiteral<T, const N: usize> {
+    fn from_literal(items: [T; N]) -> Self;
+}
+
+impl<T, const N: usize> ArrayLiteral<T, N> for [T; N] {
+    fn from_literal(items: [T; N]) -> [T; N] {
+        items
+    }
+}
+
+impl<T, const N: usize> ArrayLiteral<T, N> for Vec<T> {
+    fn from_literal(items: [T; N]) -> Vec<T> {
+        items.into()
+    }
 }
 
 impl IntLiteral for Int {
@@ -147,6 +183,22 @@ macro_rules! owners {
     )*};
 }
 owners!(String, Box<str>, Rc<str>, Arc<str>, Cow<'static, str>);
+
+/// A time, as [`Timestamp::parse`] reads it: `"2026-01-02T09:00:00Z"`, or a date.
+///
+/// # Panics
+/// On text that is not a time, at the literal, naming it.
+impl StrLiteral for Timestamp {
+    #[track_caller]
+    fn from_literal(value: &'static str) -> Timestamp {
+        let Some(at) = Timestamp::parse(value) else {
+            panic!(
+                "{value:?} is not a time: write it in RFC 3339, \"2026-01-02T09:00:00Z\", or as a date, \"2026-01-02\""
+            )
+        };
+        at
+    }
+}
 
 impl StrLiteral for Defect {
     fn from_literal(value: &'static str) -> Defect {

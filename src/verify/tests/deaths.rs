@@ -22,7 +22,7 @@ fn overflow() -> Death {
             events: String::new(),
             after: String::new(),
             steps: vec![
-                ScriptStep::Clock(Timestamp::parse("2026-01-01T00:00:00.000Z").expect("a time")),
+                ScriptStep::Clock("2026-01-01T00:00:00.000Z"),
                 ScriptStep::FromState("Counter { value: 9223372036854775807 }"),
                 ScriptStep::Died {
                     command: Some("Add(1)"),

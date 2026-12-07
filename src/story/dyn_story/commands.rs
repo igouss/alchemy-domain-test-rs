@@ -3,7 +3,9 @@
 
 use crate::dynamic::{StreamRef, Val};
 use crate::runtime::{Cause, Run};
-use crate::story::{Expected, ExpectedEvents, Sending, Step, StreamId, summarize_all};
+use crate::story::{
+    Expected, ExpectedEvents, IntoExpected, Sending, Step, StreamId, summarize_all,
+};
 use std::rc::Rc;
 
 use super::DynStory;
@@ -57,12 +59,8 @@ impl DynStory {
     /// the last `then` or `given` on it. Events listed one after another
     /// must commit in that order; wrap events whose order the model does not
     /// define in [`any_order`](crate::story::any_order).
-    pub fn then<I>(self, stream: &StreamRef, events: I) -> Self
-    where
-        I: IntoIterator,
-        I::Item: Into<Expected<Val>>,
-    {
-        self.then_on(StreamId::named(stream), events.into_iter().map(Into::into).collect())
+    pub fn then(self, stream: &StreamRef, events: impl IntoExpected<Val>) -> Self {
+        self.then_on(StreamId::named(stream), events.into_expected())
     }
 
     pub(in crate::story) fn then_on(self, stream: StreamId, events: Vec<Expected<Val>>) -> Self {

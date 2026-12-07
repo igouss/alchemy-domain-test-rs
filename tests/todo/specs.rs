@@ -2,7 +2,7 @@
 //! list; and how one reads when it fails, against the store that miscounts.
 
 use super::todo_model::todo_model;
-use super::{START, at, the_counts_add_up};
+use super::{START, the_counts_add_up};
 use alchemy_domain_test::driver::AppDriver;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::query::{Page, PageOptions};
@@ -14,18 +14,18 @@ fn a_todo_is_added_at_the_time_and_completed() -> Story {
     Story::new()
         .clock("2026-03-01T09:00:00Z")
         .when(AddTodo { id: "t-1", title: "milk" })
-        .replied(Todo { id: "t-1", title: "milk", done: false, added: at("2026-03-01T09:00:00Z") })
+        .replied(Todo { id: "t-1", title: "milk", done: false, added: "2026-03-01T09:00:00Z" })
         .when(AddTodo { id: "t-1", title: "again" })
         .rejected(AddRejection::AlreadyAdded)
         .when(AddTodo { id: "t-2", title: "" })
         .rejected(AddRejection::EmptyTitle)
         .advance(Duration::from_secs(60))
         .when(CompleteTodo { id: "t-1" })
-        .replied(Todo { id: "t-1", title: "milk", done: true, added: at("2026-03-01T09:00:00Z") })
+        .replied(Todo { id: "t-1", title: "milk", done: true, added: "2026-03-01T09:00:00Z" })
         .query(
             TodoById,
             "t-1",
-            Todo { id: "t-1", title: "milk", done: true, added: at("2026-03-01T09:00:00Z") },
+            Todo { id: "t-1", title: "milk", done: true, added: "2026-03-01T09:00:00Z" },
         )
         .query_rejected(TodoById, "t-9")
         .rejected(NoSuchTodo { id: "t-9" })
@@ -132,9 +132,9 @@ fn the_store_that_miscounts_fails_one_and_says_where() {
             "  ✓ 1 When       AddTodo { id: \"t-1\", title: \"milk\" }",
             "  ✓ 2 When       AddTodo { id: \"t-2\", title: \"eggs\" }",
             "  ✓ 3 When       CompleteTodo { id: \"t-1\" }",
-            "  ✓ 4 Replied    Todo { id: \"t-1\", title: \"milk\", done: true, added: 2026-01-01T00:00:00.000Z }",
+            "  ✓ 4 Replied    Todo { id: \"t-1\", title: \"milk\", done: true, added: \"2026-01-01T00:00:00.000Z\" }",
             "  ✓ 5 When       CompleteTodo { id: \"t-1\" }",
-            "  ✓ 6 Replied    Todo { id: \"t-1\", title: \"milk\", done: true, added: 2026-01-01T00:00:00.000Z }",
+            "  ✓ 6 Replied    Todo { id: \"t-1\", title: \"milk\", done: true, added: \"2026-01-01T00:00:00.000Z\" }",
             "  ✗ 7 Query      TodoCounts(()): expected Counts { open: 1, done: 1 }",
             "                                 got      Counts { open: 0, done: 2 }",
             "    8 Holds      TheCountsAddUp",

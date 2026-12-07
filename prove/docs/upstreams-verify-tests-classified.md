@@ -46,7 +46,7 @@ doc comment, the upstream test it mirrors. Upstream's explorer picks each comman
 Counts: Verify 4 a, 2 b. Transitions 2 a (one with a part c). Eventually 2 a. Guards 2 a (one with a part c), 6 b. Walks 3 a. Time
 3 a (one with a part c), 1 b. Relation 4 a (three with a part c), 1 b.
 
-Other gaps the mirrors found, none a fault in what is ported: a `Timestamp` stops at year 9999, as `Timestamp::parse` does, so an aggregate that moves a stored time forward without bound (a lease only granted and renewed) is never proved here, where upstream's `DateTime` has no last year; porting takes a symbolic time wider than `parse` reads, with counterexample steps written as `Timestamp::from_millis(..)` past it. Upstream's explorer picks command inputs itself
+Other gaps the mirrors found, none a fault in what is ported: a `Timestamp` stops at year 9999, as `Timestamp::parse` does, so an aggregate that moves a stored time forward without bound (a lease only granted and renewed) is never proved here, where upstream's `DateTime` has no last year; porting takes a symbolic time wider than `parse` reads (a time past it already prints as `Timestamp::from_millis(..)`). Upstream's explorer picks command inputs itself
 (`Verify.aggregate(Counter)` needs no commands), where `Verify` is given them; `Explore.check`'s `outcomes`
 (the story to each event a command can record) and its walks summary (seed, count, longest) are not reported.
 

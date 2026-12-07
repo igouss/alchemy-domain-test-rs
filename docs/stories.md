@@ -27,12 +27,31 @@ fn deposits_and_replies_with_the_balance() {
 Under `#[story]` a story writes its literals bare, as upstream's do. A literal in a struct literal's field or
 in a constructor's argument (`Some("sam")`, `CurrentActor::Customer("sam")`), or in an array, tuple or `vec![..]`
 there, becomes the type that place declares, through `IntLiteral`, `StrLiteral` or `FloatLiteral`: an `Int` takes
-any `i64`, a `Str`, a `String` or a `Redacted<Str>` a string, an integer type an integer, and so do a `Defect`
-(its message, as in `SagaStatus::Died("the line dropped")`), a block's `Name` and a recorded span's
-`AttributeValue`. Function and method arguments (`Account::at("a-1")`), patterns, consts and suffixed literals (`5_u8`) are left as written, and a literal
+any `i64`, a `Str`, a `String` or a `Redacted<Str>` a string, an integer type an integer, a `Timestamp` its
+RFC 3339 text or a date (`"2026-01-02T09:00:00Z"`, as its `Debug` prints it; text that is no time panics at the
+literal, naming it), and so do a `Defect` (its message, as in `SagaStatus::Died("the line dropped")`), a block's
+`Name` and a recorded span's `AttributeValue`. An array there is written as the collection its place declares,
+through `ArrayLiteral`: an array, or a `Vec` (`Page { entries: [..], cursor: None }`), as `Debug` prints one; an
+array behind a `&` or in a `vec![..]` stays one. Function and method arguments (`Account::at("a-1")`), patterns, consts and suffixed literals (`5_u8`) are left as written, and a literal
 its place cannot take is an error on the literal (``a string literal cannot be a `Int` ``). `#[story]` only
 rewrites, so a test is `#[test] #[story]`; it also goes on a helper, an impl, an inline module or a doc test's `main`.
 Every story in this guide is written so; its snippets leave out the attributed fn around their steps.
+
+### A printed story pastes and runs
+
+A story `Verify` prints (over a model or a driver), the story of a prover's counterexample, and a story's own
+`Display` (a `Story` or a `DynStory` written back as its steps) are story code: pasted into a `#[test] #[story]`
+fn with the driver added (`.check_on(&model)`, and a `let` for a stream's `Ref` if you like), they compile and
+run. Each value is its `Debug` text, which `#[story]` reads as written; a dynamic story's is a `Val::new(..)` of
+it. What only code can say is a comment: the state a prover's counterexample starts from (`// from ..`, which a
+history has to reach), a death (`// dies: ..`), a check a step's code holds (`/* a check */`), and, in a
+story's `Display`, a step that looks inside the model. The text cannot carry two things. `Debug` writes an enum's
+variant without its enum, so the pasted story needs the variants in scope (`use AccountEvent::*`). And
+`#[story]` reads a literal in a field or a constructor's argument, not one that is a whole method argument, so an
+event, reply or answer that prints as a bare literal of one of this crate's types (an `Int` event's `[-1]`) is
+written as that type (`[Int::new(-1)]`). A redacted value prints `<redacted>`, never its value. A story `Verify`
+prints of a model defined at run time is written as a typed one; its commands are `Val`s, so it is rewritten as a
+`DynStory` (`.when(Val::new(..))`) to run. What `Verify` provides (`.provide(..)`) starts the story it prints.
 
 `evolve` gets each event's `Envelope`: its instance, stream, number on the stream, commit time (`at()`),
 command id and correlation id (the flow it belongs to: see "Telemetry"), as upstream's does, for state kept by commit time (a daily limit, say). In a proof the commit time
@@ -57,7 +76,7 @@ query's input, a saga's input and a signal's value are anything that converts in
 | `given(ref, events)` | Records history. It reaches views, never policies. |
 | `when(command)` / `when_as(id, command)` | Sends a command (under `story:<step>`, or the id given), then runs every policy and saga until the model settles. Sent again under its id, a command is answered its first receipt and decided no more, so nothing it caused runs again; another command under the id is not applied, and is rejected as upstream's `CommandIdReused` (assert it with `reused(id)`). |
 | `then(ref, events)` / `then_nothing(ref)` | The next events committed on that stream. Every committed event needs one. |
-| `any_order([..])` / `in_order([..])` | Group events inside a `then` when the model does not order them. They nest. |
+| `any_order([..])` / `in_order([..])` | Group events inside a `then` when the model does not order them. They nest. Beside other events, list them in a tuple, as upstream's `then(ref, [anyOrder(..), new Recorded()])`: `then(&all, (any_order([..]), Recorded { .. }))`. |
 | `rejected(r)` / `replied(v)` | The last command's rejection or reply. An unasserted rejection fails the story. |
 | `state(ref, expected)` / `state_is(ref, fn)` | An aggregate's state: the whole state, a pattern (`Matches`), or a predicate. |
 | `view(V, key, expected)` / `view_is` / `view_none(V, key)` | A view key's state, the same way. |

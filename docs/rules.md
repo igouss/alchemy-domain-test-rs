@@ -20,10 +20,9 @@ seeded random walks with random orders of concurrent work, letting the clock run
 every rule, and stops at none: a failure prints each rule broken with the shortest sequence found that breaks it
 (`Rule::story`), as the steps of a story, the start of a regression test: each step a `story::ScriptStep`, which
 prints itself as the story's code. What ends the search early (a saga that dies, the model's code that panics)
-is `Report::stopped`: the `ModelProperty` broken, and its own story. Values in those steps are
-their `Debug` forms, which a `#[story]` reads as written where a `String`, `Str` or `Int` field holds `"a-1"` or
-`5` (see "Stories"); a `Timestamp` field's bare `2026-01-01T00:00:00.000Z` is not Rust: write it
-`Timestamp::parse("2026-01-01T00:00:00.000Z").unwrap()`. The `.clock(..)` steps are written as Rust already.
+is `Report::stopped`: the `ModelProperty` broken, and its own story. The story pastes into a `#[test] #[story]`
+fn and runs once the driver is added (see "Stories"): a command refused is followed by its `.rejected(..)`, and
+a story that answers a call asserts each event committed (`.then(..)`), as a story that looks inside the model must.
 (A report holds each command, event, state and answer as its `Debug` text, since it is `Send + Sync` and spans every aggregate's types; the
 value itself is what `Verify` sends.)
 `act(c).at(t)` sends a command at a time: the search moves its clock to `t` first (a `.clock(..)` step), unless

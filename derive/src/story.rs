@@ -129,11 +129,17 @@ fn edit_vec(mac: &mut Macro, edit: impl FnOnce(&mut Expr)) {
     }
 }
 
-/// Rewrite a value its place types: a literal, a negated one, or each
-/// element of an array, a tuple, a `vec![..]`, a parenthesised value or a
-/// reference.
+/// Rewrite a value its place types: a literal, a negated one, an array (as
+/// the collection its place declares, its elements each a value), or each
+/// element of a tuple, a `vec![..]`, a parenthesised value or a reference.
 fn value(expr: &mut Expr) {
     match expr {
+        Expr::Array(array) => {
+            array.elems.iter_mut().for_each(value);
+            let span = array.bracket_token.span.join();
+            *expr = parse_quote_spanned!(span=> ::alchemy_domain_test::story::ArrayLiteral::from_literal(#array));
+        }
+        Expr::Reference(reference) => elements(&mut reference.expr),
         Expr::Lit(lit) => {
             if let Some(converted) = converted(&lit.lit, None) {
                 *expr = converted;
@@ -146,14 +152,21 @@ fn value(expr: &mut Expr) {
                 *expr = converted;
             }
         }
-        Expr::Array(array) => array.elems.iter_mut().for_each(value),
         Expr::Tuple(tuple) => tuple.elems.iter_mut().for_each(value),
         Expr::Repeat(repeat) => value(&mut repeat.expr),
         Expr::Paren(paren) => value(&mut paren.expr),
         Expr::Group(group) => value(&mut group.expr),
-        Expr::Reference(reference) => value(&mut reference.expr),
-        Expr::Macro(mac) if named(&mac.mac, &["vec"]) => edit_vec(&mut mac.mac, value),
+        Expr::Macro(mac) if named(&mac.mac, &["vec"]) => edit_vec(&mut mac.mac, elements),
         _ => {}
+    }
+}
+
+/// Rewrite the elements of an array that stays one (behind a reference, or
+/// in a `vec![..]`), or any other value as [`value`] does.
+fn elements(expr: &mut Expr) {
+    match expr {
+        Expr::Array(array) => array.elems.iter_mut().for_each(value),
+        _ => value(expr),
     }
 }
 

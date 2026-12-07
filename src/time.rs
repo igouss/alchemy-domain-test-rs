@@ -177,10 +177,19 @@ fn iso(millis: i64) -> String {
     )
 }
 
-/// As the time it is, so a message that holds one reads in a failure.
+/// As a story writes it: its ISO 8601 text, quoted, which a
+/// [`#[story]`](macro@crate::story::story) reads as the time (see
+/// [`StrLiteral`](crate::story::StrLiteral)), so a value that holds one
+/// prints as the code that makes it. A time outside the years
+/// [`parse`](Timestamp::parse) reads is `Timestamp::from_millis(..)`.
 impl fmt::Debug for Timestamp {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&iso(self.formatted()))
+        let millis = self.formatted();
+        if (FIRST..=LAST).contains(&millis) {
+            write!(f, "{:?}", iso(millis))
+        } else {
+            write!(f, "Timestamp::from_millis({millis})")
+        }
     }
 }
 
@@ -325,6 +334,7 @@ impl crate::message::Message for Timestamp {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::story::StrLiteral;
 
     #[test]
     fn a_time_is_allowed_from_year_0000_to_9999() {
@@ -348,6 +358,24 @@ mod tests {
         assert_eq!(Timestamp::parse("2024-02-29").unwrap().to_iso(), "2024-02-29T00:00:00.000Z");
         assert_eq!(Timestamp::parse("tomorrow"), None);
         assert_eq!(format_duration(Duration::from_hours(25)), "1d 1h");
+    }
+
+    #[test]
+    fn a_time_prints_as_a_story_writes_it() {
+        let t = Timestamp::parse("2026-01-01T00:00:00Z").unwrap();
+        assert_eq!(format!("{t:?}"), "\"2026-01-01T00:00:00.000Z\"");
+        assert_eq!(format!("{t}"), "2026-01-01T00:00:00.000Z");
+        assert_eq!(<Timestamp as StrLiteral>::from_literal("2026-01-01T00:00:00.000Z"), t);
+        let past = Timestamp::from_millis(LAST + 1);
+        assert_eq!(format!("{past:?}"), format!("Timestamp::from_millis({})", LAST + 1));
+    }
+
+    #[test]
+    #[should_panic(
+        expected = "\"tomorrow\" is not a time: write it in RFC 3339, \"2026-01-02T09:00:00Z\", or as a date, \"2026-01-02\""
+    )]
+    fn a_literal_that_is_not_a_time_panics_naming_it() {
+        let _ = <Timestamp as StrLiteral>::from_literal("tomorrow");
     }
 
     #[test]

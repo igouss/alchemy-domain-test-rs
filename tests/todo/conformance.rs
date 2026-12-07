@@ -75,6 +75,23 @@ fn the_shortest_divergence_from_the_model_is_a_story_of_what_the_model_answers()
         failed.reason(),
         "Query: TodoCounts(())\n  expected Counts { open: 0, done: 1 }\n  actual   Counts { open: -1, done: 2 }"
     );
+
+    // Every line of the story printed, pasted: it reads as the same story,
+    // holds of the model, and fails the store that miscounts the same way.
+    let pasted = Story::new()
+        .clock("2026-02-01T00:00:00.000Z")
+        .when(AddTodo { id: "t-1", title: "milk" })
+        .replied(Todo { id: "t-1", title: "milk", done: false, added: "2026-02-01T00:00:00.000Z" })
+        .when(CompleteTodo { id: "t-1" })
+        .replied(Todo { id: "t-1", title: "milk", done: true, added: "2026-02-01T00:00:00.000Z" })
+        .when(CompleteTodo { id: "t-1" })
+        .replied(Todo { id: "t-1", title: "milk", done: true, added: "2026-02-01T00:00:00.000Z" })
+        .query(TodoCounts, (), Counts { open: 0, done: 1 });
+    assert_eq!(pasted.to_string(), story);
+    pasted.check_on(&model);
+    let again = (pasted.outcome_on(&AppDriver::<TodoApp>::new(Storage::CountedTable)))
+        .expect_err("it miscounts");
+    assert_eq!(again.to_string(), failed.to_string());
 }
 
 #[test]

@@ -66,7 +66,7 @@ fn steps<A: Aggregate>(
         Ok(events) => steps.extend([
             ScriptStep::When(command),
             ScriptStep::Then {
-                aggregate: A::NAME,
+                aggregate: A::NAME.to_string(),
                 target: target.to_string(),
                 events: events.iter().map(|event| format!("{event:?}")).collect(),
             },

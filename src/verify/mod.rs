@@ -6,9 +6,8 @@
 //! aggregate's `invariants` and `transitions`, and a model's `invariant`,
 //! `relation`, `eventually` and `sometimes`. The search looks for every rule:
 //! a failure prints each rule broken with the shortest sequence found that
-//! breaks it, as the steps of a story: each value in its `Debug` form, which
-//! a [`#[story]`](macro@crate::story::story) reads as written where its
-//! place declares its type (a `Timestamp`'s time excepted).
+//! breaks it, as the steps of a story, which paste into a
+//! [`#[story]`](macro@crate::story::story) and run (see [`ScriptStep`](crate::story::ScriptStep)).
 //!
 //! An aggregate's invariants and transitions are `Proved` when a prover
 //! given with [`Verify::prove`] proves them for every command, from every
@@ -157,6 +156,9 @@ pub struct OfModel {
     services: Services,
     /// The type of each service provided: a proof must vary each one.
     provided: Vec<ContextType>,
+    /// Each service provided, as its `Debug` shows it: a story of a
+    /// sequence provides it first.
+    shown_services: Vec<String>,
     provers: Vec<Box<dyn Prover>>,
     deaths: Deaths,
     require_proved: Vec<RuleId>,
@@ -251,6 +253,7 @@ impl Verify {
                 answers: HashMap::new(),
                 services: Services::default(),
                 provided: Vec::new(),
+                shown_services: Vec::new(),
                 provers: Vec::new(),
                 deaths: Deaths::Shown,
                 require_proved: Vec::new(),
@@ -270,8 +273,10 @@ impl Verify {
         self
     }
 
-    /// A service every command is sent with, as a story's `provide`.
-    pub fn provide<T: 'static>(mut self, service: T) -> Self {
+    /// A service every command is sent with, as a story's `provide`: the
+    /// story of a sequence provides it first.
+    pub fn provide<T: fmt::Debug + 'static>(mut self, service: T) -> Self {
+        self.of.shown_services.push(format!("{service:?}"));
         self.of.services = self.of.services.with(service);
         self.of.provided.push(ContextType::of::<T>());
         self

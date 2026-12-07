@@ -32,15 +32,15 @@ fn completed_twice(added: &str, ending: &str) -> String {
         format!("Story::new(){clock}"),
         "    .when(AddTodo { id: \"t-1\", title: \"milk\" })".to_string(),
         format!(
-            "    .replied(Todo {{ id: \"t-1\", title: \"milk\", done: false, added: {added} }})"
+            "    .replied(Todo {{ id: \"t-1\", title: \"milk\", done: false, added: {added:?} }})"
         ),
         "    .when(CompleteTodo { id: \"t-1\" })".to_string(),
         format!(
-            "    .replied(Todo {{ id: \"t-1\", title: \"milk\", done: true, added: {added} }})"
+            "    .replied(Todo {{ id: \"t-1\", title: \"milk\", done: true, added: {added:?} }})"
         ),
         "    .when(CompleteTodo { id: \"t-1\" })".to_string(),
         format!(
-            "    .replied(Todo {{ id: \"t-1\", title: \"milk\", done: true, added: {added} }})"
+            "    .replied(Todo {{ id: \"t-1\", title: \"milk\", done: true, added: {added:?} }})"
         ),
         format!("    {ending}"),
     ]

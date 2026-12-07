@@ -34,25 +34,76 @@ impl<E> From<E> for Expected<E> {
     }
 }
 
+/// What `then`, [`any_order`] and [`in_order`] take: events and groups, in
+/// an array or a `Vec` when they are of one type, or in a tuple when they
+/// are not, as upstream writes `then(ref, [anyOrder(...), new Recorded()])`:
+///
+/// ```
+/// # use alchemy_domain_test::prelude::*;
+/// # use bank_domain::*;
+/// #[story]
+/// fn main() {
+///     let a1 = Account::at("a-1");
+///     Story::new()
+///         .when(DepositMoney { account_id: "a-1", amount: 100 })
+///         .when(DepositMoney { account_id: "a-1", amount: 50 })
+///         .then(
+///             &a1,
+///             (
+///                 any_order([AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }]),
+///                 AccountEvent::MoneyDeposited { amount: 50, balance_after: 150 },
+///             ),
+///         )
+///         .check_on(&InMemory::new(bank()));
+/// }
+/// ```
+pub trait IntoExpected<E> {
+    /// The events and groups, in order.
+    fn into_expected(self) -> Vec<Expected<E>>;
+}
+
+impl<E, T: Into<Expected<E>>, const N: usize> IntoExpected<E> for [T; N] {
+    fn into_expected(self) -> Vec<Expected<E>> {
+        self.into_iter().map(Into::into).collect()
+    }
+}
+
+impl<E, T: Into<Expected<E>>> IntoExpected<E> for Vec<T> {
+    fn into_expected(self) -> Vec<Expected<E>> {
+        self.into_iter().map(Into::into).collect()
+    }
+}
+
+macro_rules! tuples {
+    ($($item:ident $at:tt)+) => {
+        impl<T, $($item: Into<Expected<T>>),+> IntoExpected<T> for ($($item,)+) {
+            fn into_expected(self) -> Vec<Expected<T>> {
+                vec![$(self.$at.into()),+]
+            }
+        }
+    };
+}
+
+tuples!(A 0);
+tuples!(A 0 B 1);
+tuples!(A 0 B 1 C 2);
+tuples!(A 0 B 1 C 2 D 3);
+tuples!(A 0 B 1 C 2 D 3 E 4);
+tuples!(A 0 B 1 C 2 D 3 E 4 F 5);
+tuples!(A 0 B 1 C 2 D 3 E 4 F 5 G 6);
+tuples!(A 0 B 1 C 2 D 3 E 4 F 5 G 6 H 7);
+
 /// These events commit in any order: the same events, with the same payloads
 /// and as many of each, consumed once each. A group inside it keeps its own
 /// order, and its events may interleave with the others.
-pub fn any_order<E, I>(items: I) -> Expected<E>
-where
-    I: IntoIterator,
-    I::Item: Into<Expected<E>>,
-{
-    Expected::AnyOrder(items.into_iter().map(Into::into).collect())
+pub fn any_order<E>(items: impl IntoExpected<E>) -> Expected<E> {
+    Expected::AnyOrder(items.into_expected())
 }
 
 /// These events commit in this order. Inside [`any_order`], the others may
 /// commit between them; `then` is already in order at the top.
-pub fn in_order<E, I>(items: I) -> Expected<E>
-where
-    I: IntoIterator,
-    I::Item: Into<Expected<E>>,
-{
-    Expected::InOrder(items.into_iter().map(Into::into).collect())
+pub fn in_order<E>(items: impl IntoExpected<E>) -> Expected<E> {
+    Expected::InOrder(items.into_expected())
 }
 
 /// One expected event, and the indexes of the events that must commit before it.

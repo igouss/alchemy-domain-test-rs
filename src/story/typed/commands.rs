@@ -3,7 +3,7 @@
 
 use crate::aggregate::{Aggregate, Command, CommandIdReused, Ref};
 use crate::dynamic::Val;
-use crate::story::{Expected, Sending, Sent, Story, StreamId, WhiteBox};
+use crate::story::{IntoExpected, Sending, Sent, Story, StreamId, WhiteBox};
 use std::marker::PhantomData;
 
 /// The type of a [`Story`] whose last `when` sent a `C`: `rejected` and
@@ -69,14 +69,15 @@ impl<R, L> Story<R, L> {
 
     /// The next events committed on a stream, since the last `then` or
     /// `given` on it. Events listed one after another must commit in that
-    /// order; wrap events whose order the model does not define in [`any_order`](crate::story::any_order).
-    pub fn then<A, I>(self, instance: &Ref<A>, events: I) -> Story<WhiteBox, L>
-    where
-        A: Aggregate,
-        I: IntoIterator,
-        I::Item: Into<Expected<A::Event>>,
-    {
-        let events = events.into_iter().map(|expected| expected.into().map(&Val::new)).collect();
+    /// order; wrap events whose order the model does not define in [`any_order`](crate::story::any_order),
+    /// and list them beside other events in a tuple (see [`IntoExpected`]).
+    pub fn then<A: Aggregate>(
+        self,
+        instance: &Ref<A>,
+        events: impl IntoExpected<A::Event>,
+    ) -> Story<WhiteBox, L> {
+        let events =
+            events.into_expected().into_iter().map(|expected| expected.map(&Val::new)).collect();
         self.then_do(|steps| steps.then_on(StreamId::of(instance), events))
     }
 

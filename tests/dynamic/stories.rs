@@ -12,6 +12,7 @@ use alchemy_domain_test::query::PageOptions;
 use alchemy_domain_test::saga::SagaStatus;
 use alchemy_domain_test::story::story;
 use std::rc::Rc;
+use std::time::Duration;
 
 #[test]
 fn a_model_defined_at_run_time_runs_its_story() {
@@ -200,6 +201,17 @@ fn the_clock_only_moves_forward_by_a_duration() {
         ]
         .join("\n")
     );
+    // A dynamic story writes both as it is written: pasted, it fails the same way.
+    let back =
+        DynStory::new().advance(Advance::millis(-3_600_000)).advance(Advance::Invalid("Infinity"));
+    assert_eq!(
+        back.to_string(),
+        "DynStory::new()\n    .advance(Advance::Back(Duration::from_secs(3600)))\n    .advance(Advance::Invalid(\"Infinity\"))"
+    );
+    let pasted = DynStory::new()
+        .advance(Advance::Back(Duration::from_secs(3600)))
+        .advance(Advance::Invalid("Infinity"));
+    assert_eq!(failure(&pasted).to_string(), failure(&back).to_string());
 }
 
 #[test]

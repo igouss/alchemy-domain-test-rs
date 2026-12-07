@@ -90,8 +90,8 @@ mod script;
 mod session;
 mod typed;
 
-pub use expected::{Expected, any_order, in_order};
-pub use literal::{FloatLiteral, IntLiteral, StrLiteral};
+pub use expected::{Expected, IntoExpected, any_order, in_order};
+pub use literal::{ArrayLiteral, FloatLiteral, IntLiteral, StrLiteral};
 pub use probe::{Probe, Unanswered, Violation};
 pub use report::{StepKind, StepReport, StepStatus, StoryFailure};
 pub use script::ScriptStep;

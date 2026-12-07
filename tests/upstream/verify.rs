@@ -287,6 +287,7 @@ fn shop() -> InMemory {
 #[test]
 #[story]
 fn a_broken_rule_fails_with_the_sequence_as_a_story() {
+    use OrderEvent::{Held, Placed};
     let not = Verify::new(&shop())
         .commands([act(Place { id: "A", total: 50 }), act(Place { id: "A", total: 100 })])
         .answers::<Score>([Ok(Scored { risk: 10 }), Ok(Scored { risk: 90 }), Err(RiskUnavailable)])
@@ -314,12 +315,14 @@ fn a_broken_rule_fails_with_the_sequence_as_a_story() {
             "        .when(Place { id: \"A\", total: 100 })",
             "        .call::<Score>(|op| *op == Score { order_id: \"A\", total: 100 })",
             "        .succeed::<Score>(Scored { risk: 10 })",
+            "        .then(&Order::at(\"A\"), [Placed { total: 100 }])",
             "Shop.NoOrderIsHeld (model invariant) is broken: it does not hold with nothing left to react",
             "  The sequence that breaks it, as a story:",
             "    Story::new()",
             "        .when(Place { id: \"A\", total: 100 })",
             "        .call::<Score>(|op| *op == Score { order_id: \"A\", total: 100 })",
             "        .succeed::<Score>(Scored { risk: 90 })",
+            "        .then(&Order::at(\"A\"), [Placed { total: 100 }, Held])",
             "",
             "  ✓ Shop.OnlyBigOrdersAreHeld (model invariant): checked, looked at 2404 times",
             "  ✓ Shop.SpendIsTheTotal (model invariant): checked, looked at 2404 times",
@@ -329,4 +332,12 @@ fn a_broken_rule_fails_with_the_sequence_as_a_story() {
         ]
         .join("\n")
     );
+    // The story of NoOrderIsHeld, pasted (its five lines): Risk scores the
+    // order high, and the order is held.
+    Story::new()
+        .when(Place { id: "A", total: 100 })
+        .call::<Score>(|op| *op == Score { order_id: "A", total: 100 })
+        .succeed::<Score>(Scored { risk: 90 })
+        .then(&Order::at("A"), [Placed { total: 100 }, Held])
+        .check_on(&shop());
 }

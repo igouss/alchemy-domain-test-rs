@@ -112,10 +112,10 @@ gain per risk. Each is a feature to build, not a shortcut in what is ported. The
    `redeliver`: a policy's delivery that called an external system or had a command refused is queued once more,
    its commands under the same ids, and the calls it repeats are reported; M. `rerun`: one saga step runs again,
    as if the run stopped before its result was kept; M.
-3. **Counterexamples as runnable code** (Explore/internal/Script.ts): a model's counterexample prints its
-   `when`s with `Debug` values and its rejections as comments, so pasted into a story it fails on the events it
-   does not assert. Design: record what each step committed and print `.then` and `.rejected` steps, and print
-   values as Rust that compiles (a derive beside `Message`). M.
+3. **Counterexamples as runnable code** (Explore/internal/Script.ts): a printed story pastes into a `#[story]`
+   and runs, but its values are their `Debug` text, so an enum's variants need to be in scope and a value that is
+   a whole argument (an `Int` event) is written as its type (see "Stories"). Design: print values as Rust that
+   compiles, through a derive beside `Message`. M.
 4. **Rewrites and compactions inside `Verify`'s sequences** (upstream's `histories` and `allow.lossy`, Verify.ts,
    Verify/internal/Histories.ts, Histories.test.ts): each rewrite and compaction applied at each point of each
    sequence, checking that the invariants still hold and that views rebuilt after a compaction read as the

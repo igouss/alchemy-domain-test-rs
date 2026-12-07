@@ -11,7 +11,7 @@ use std::rc::Rc;
 use super::report::failures;
 use super::rules::required;
 use super::search::{Done, Finding, Halt, NO_COMMANDS, Picker, Runs, Tally, Verifiable};
-use super::trace::Did;
+use super::trace::{Did, length, record_commits};
 use super::{
     Action, Deaths, LockMode, ModelProperty, NotVerified, OfModel, Report, RuleId, RuleKind,
     Stopped, Verify, lock,
@@ -139,6 +139,7 @@ impl Runs for ModelRuns<'_> {
     ) -> Result<(), Stopped> {
         let rt = new_runtime(self.of.config.model.0.clone(), self.wiring.clone(), START)
             .map_err(|error| Stopped::new(ModelProperty::Settles, error.to_string(), &[]))?;
+        done.trace.extend(self.of.shown_services.iter().cloned().map(Did::Provided));
         let result = self.steps(&rt, length, picks, done).await;
         for (rule, seen) in &rt.state().seen {
             done.look_times(Looked::Held(rule.clone()), *seen);
@@ -161,7 +162,7 @@ impl Done<ModelRuns<'_>> {
     fn broke(&mut self, rule: &RuleId, detail: impl Into<String>) {
         self.findings.push(Finding {
             property: rule.clone(),
-            length: self.trace.len(),
+            length: length(&self.trace),
             detail: detail.into(),
             shown: self.trace.clone(),
         });
@@ -288,6 +289,7 @@ impl ModelRuns<'_> {
                 }
             }
             let settled = self.quiesce(rt, picks, &mut done.trace).await;
+            record_commits(&rt.state(), &mut done.trace);
             // A rule a commit broke is kept, whatever else went wrong after it.
             self.inspect(rt, done, false)?;
             settled?;
@@ -302,6 +304,7 @@ impl ModelRuns<'_> {
                 done.trace.push(Did::Clock(inner.now));
             }
             let settled = self.quiesce(rt, picks, &mut done.trace).await;
+            record_commits(&rt.state(), &mut done.trace);
             self.inspect(rt, done, false)?;
             settled?;
         }
@@ -330,6 +333,7 @@ impl ModelRuns<'_> {
         rt.state_mut().now = at;
         done.trace.push(Did::Clock(at));
         let settled = self.quiesce(rt, picks, &mut done.trace).await;
+        record_commits(&rt.state(), &mut done.trace);
         self.inspect(rt, done, false)?;
         settled
     }

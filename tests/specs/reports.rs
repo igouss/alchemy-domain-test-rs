@@ -278,12 +278,12 @@ fn a_story_writes_itself_back_as_its_steps() {
             "Story::new()",
             "    .provide(Customer(\"sam\"))",
             "    .clock(\"2026-03-01T00:00:00.000Z\")",
-            "    .advance(Duration::from_millis(90000))",
+            "    .advance(Duration::from_secs(90))",
             "    .when(OpenAccount { account_id: \"a-1\", owner: \"sam\", tax_id: <redacted> })",
             "    .when(WithdrawMoney { account_id: \"a-1\", amount: 5 })",
             "    .rejected(InsufficientFunds { balance: 0, requested: 5 })",
             "    .query(AccountTotal, ForAccount { account: \"a-1\" }, Total { total: 0, movements: 0 })",
-            "    .query_rows(AccountMovements, ForAccount { account: \"a-1\" }, PageOptions::new().after(\"x\").take(2), [])",
+            "    .query_rows(AccountMovements, ForAccount { account: \"a-1\" }, PageOptions::new().after(\"x\").take(2), [] as [LedgerRow; 0])",
             "    .query_is(AccountTotal, ForAccount { account: \"a-1\" }, /* a check */)",
             "    .query_page_rejected(AccountMovements, ForAccount { account: \"a-2\" }, PageOptions::new())",
             "    .rejected(NotYourAccount { account: \"a-2\" })",
@@ -310,10 +310,69 @@ fn a_story_writes_itself_back_as_its_steps() {
         [
             "DynStory::black_box()",
             "    .provide(\"actor\", \"sam\")",
-            "    .when(DepositMoney { account_id: \"a-1\", amount: 1 })",
-            "    .query(\"Total\", ForAccount { account: \"a-1\" }, PageOptions::new(), Check::equals(1))",
-            "    .query_rows::<LedgerRow>(\"Movements\", ForAccount { account: \"a-1\" }, PageOptions::new().take(1), [/* a check */])",
+            "    .when(Val::new(DepositMoney { account_id: \"a-1\", amount: 1 }))",
+            "    .query(\"Total\", Val::new(ForAccount { account: \"a-1\" }), PageOptions::new(), Check::equals(Val::new(1)))",
+            "    .query_rows::<LedgerRow>(\"Movements\", Val::new(ForAccount { account: \"a-1\" }), PageOptions::new().take(1), [/* a check */])",
         ]
         .join("\n")
     );
+    // Its first four lines, pasted, are the dynamic story they print.
+    let pasted = DynStory::black_box()
+        .provide("actor", "sam")
+        .when(Val::new(DepositMoney { account_id: "a-1", amount: 1 }))
+        .query(
+            "Total",
+            Val::new(ForAccount { account: "a-1" }),
+            PageOptions::new(),
+            Check::equals(Val::new(1)),
+        );
+    assert!(dynamic.to_string().starts_with(&pasted.to_string()), "{pasted}");
+}
+
+#[test]
+#[story]
+fn a_story_written_back_pastes_and_fails_the_same_way() {
+    use CurrentActor::Customer;
+    let written = Story::new()
+        .with(|story| story.provide(CurrentActor::Customer("sam")).clock("2026-03-01"))
+        .advance(Duration::from_secs(90))
+        .when_as("deposit-1", DepositMoney { account_id: "a-1", amount: 100 })
+        .replied(Balance { balance: 100 })
+        .query_rows(
+            AccountMovements,
+            ForAccount { account: "a-1" },
+            PageOptions::new().take(2),
+            [] as [LedgerRow; 0],
+        );
+    assert_eq!(
+        written.to_string(),
+        [
+            "Story::new()",
+            "    .provide(Customer(\"sam\"))",
+            "    .clock(\"2026-03-01T00:00:00.000Z\")",
+            "    .advance(Duration::from_secs(90))",
+            "    .when_as(\"deposit-1\", DepositMoney { account_id: \"a-1\", amount: 100 })",
+            "    .replied(Balance { balance: 100 })",
+            "    .query_rows(AccountMovements, ForAccount { account: \"a-1\" }, PageOptions::new().take(2), [] as [LedgerRow; 0])",
+        ]
+        .join("\n")
+    );
+    // Every line, pasted: the same story, which fails the same way.
+    let pasted = Story::new()
+        .provide(Customer("sam"))
+        .clock("2026-03-01T00:00:00.000Z")
+        .advance(Duration::from_secs(90))
+        .when_as("deposit-1", DepositMoney { account_id: "a-1", amount: 100 })
+        .replied(Balance { balance: 100 })
+        .query_rows(
+            AccountMovements,
+            ForAccount { account: "a-1" },
+            PageOptions::new().take(2),
+            [] as [LedgerRow; 0],
+        );
+    assert_eq!(pasted.to_string(), written.to_string());
+    let model = InMemory::new(bank());
+    let failed = written.outcome_on(&model).expect_err("a deposit is a movement");
+    assert_eq!(failed.step(), 6);
+    assert_eq!(pasted.outcome_on(&model).expect_err("the same").to_string(), failed.to_string());
 }

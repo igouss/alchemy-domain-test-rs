@@ -17,16 +17,19 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
   `run_on`). On the model in memory (`InMemory`) a story runs every order of concurrent work that can matter and fails on
   any event, rejection, external call or saga defect it does not account for; a failure prints the story with
   each step marked. Steps name blocks by value as upstream's do, and `rejected`/`replied` type-check against
-  the last `when`.
+  the last `when`. A `then` lists events and `any_order`/`in_order` groups together in a tuple, as upstream's
+  `then(ref, [anyOrder(..), new Recorded()])`: `then(&all, (any_order([..]), Recorded { .. }))`.
 - **`#[story]`**: inside the item it is on, a literal in a struct literal's field or a constructor's argument is
   written as the type that place declares (`DepositMoney { account_id: "a-1", amount: 100 }` for a `Str` and an
-  `Int`), through `IntLiteral`, `StrLiteral` and `FloatLiteral` (also implemented by `Defect`, `Name` and
-  `AttributeValue`). It only rewrites: a test is `#[test] #[story]`. Every story in the crate's tests, doc
+  `Int`), through `IntLiteral`, `StrLiteral` and `FloatLiteral` (also implemented by `Timestamp`, as its RFC
+  3339 text, which its `Debug` prints quoted, and by `Defect`, `Name` and `AttributeValue`); an array there is
+  written as the collection its place declares (an array or a `Vec`), through `ArrayLiteral`. It only rewrites: a test is `#[test] #[story]`. Every story in the crate's tests, doc
   examples and guide is written this way.
 - **`Verify`**: rule verification over every sequence of the commands given, up to a depth or a budget, or by
   seeded walks: invariants, transitions, relations, "every command is defined", "every call is answered", "no
   saga dies", "the model settles", "comes to rest" and "never dies". A broken rule is reported with the
-  shortest sequence found, printed as a story. A rule a prover proves stands `Proved`; a lock file keeps each
+  shortest sequence found, printed as a story that pastes into a `#[test] #[story]` fn and runs, starting with what
+  `Verify::provide` gave (a service is `Debug`). A rule a prover proves stands `Proved`; a lock file keeps each
   rule as what it means, so a rewrite that weakens one fails.
 - **A prover** (`alchemy-domain-prove`, not published): symbolic execution of an aggregate's `decide` and
   `evolve` over `Int` and `Str` with z3, proving its invariants and transitions for every input.

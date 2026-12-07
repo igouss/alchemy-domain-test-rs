@@ -211,10 +211,48 @@ fn a_decide_that_compares_the_clock_with_a_deadline_is_proved_for_every_time() {
     let now = Timestamp::parse(&found.now).expect("the clock as a time");
     let deadline = found
         .command
-        .strip_prefix("AcceptLate { deadline: ")
-        .and_then(|rest| rest.strip_suffix(" }"))
+        .strip_prefix("AcceptLate { deadline: \"")
+        .and_then(|rest| rest.strip_suffix("\" }"))
         .and_then(Timestamp::parse);
     assert!(deadline.is_some_and(|by| now > by), "{proof}");
+}
+
+/// The counterexample's steps, as the prover prints them, pasted into a
+/// story: its values hold times, which read as written.
+#[test]
+#[story]
+fn a_counterexample_whose_values_hold_a_time_pastes_into_a_story() {
+    use OfferEvent::Accepted;
+    let proof = Prove::new(Offers).run();
+    let Verdict::Violated(found) = proof.verdict("AcceptedInTime", "AcceptLate").unwrap() else {
+        panic!("{proof}")
+    };
+    let printed: Vec<String> = found.steps.iter().map(ToString::to_string).collect();
+    assert_eq!(
+        printed,
+        [
+            ".clock(\"1970-01-01T00:00:00.039Z\")",
+            "// from Offer { accepted: None, deadline: None }, a state the rules allow",
+            ".when(AcceptLate { deadline: \"1969-12-31T23:59:59.974Z\" })",
+            ".then(&Offers::at(\"one\"), [Accepted { deadline: \"1969-12-31T23:59:59.974Z\" }])",
+        ],
+        "{proof}"
+    );
+    // Those four lines, pasted. The state they start from is a fresh
+    // offer's: on the model, AcceptLate records what the proof found, and
+    // held to its invariants, the model refuses it.
+    let pasted = Story::new()
+        .clock("1970-01-01T00:00:00.039Z")
+        // from Offer { accepted: None, deadline: None }, a state the rules allow
+        .when(AcceptLate { deadline: "1969-12-31T23:59:59.974Z" })
+        .then(&Offers::at("one"), [Accepted { deadline: "1969-12-31T23:59:59.974Z" }]);
+    let model = || InMemory::new(Model::builder("Offers").aggregate(Offers).build().unwrap());
+    pasted.check_on(&model());
+    let failed = pasted.outcome_on(&model().enforce_invariants()).expect_err("it breaks the rule");
+    assert_eq!(
+        failed.reason(),
+        "When: AcceptLate would leave Offers/one breaking its invariant 'AcceptedInTime'"
+    );
 }
 
 #[test]
@@ -227,7 +265,7 @@ fn an_evolve_that_stores_the_commit_time_is_proved() {
         panic!("{proof}")
     };
     assert!(
-        found.after.contains(&format!("accepted: Some({})", found.now)),
+        found.after.contains(&format!("accepted: Some({:?})", found.now)),
         "the state after holds the commit time, the clock's\n{proof}"
     );
 }
