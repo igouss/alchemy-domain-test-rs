@@ -97,7 +97,7 @@ answer in any order; a branch that dies kills the task; a stubbed call a lost `r
 lost `race` was waiting on is dropped unfinished: it stays recorded with no end, so the story fails on it as
 unasserted, and `returned` says it has not ended. A task waits on one signal at a time.
 
-An adapter (`Story::adapter`) returns a `Result`; `Story::adapter_exit` returns an `Exit`, whose `Die(defect)`
+An adapter (`InMemory::adapter`) returns a `Result`; `InMemory::adapter_exit` returns an `Exit`, whose `Die(defect)`
 kills the policy or saga run that made the call, as a defect in a real system would. A `Defect` is said in words
 (upstream's `String(defect)`, which is how two compare) and may carry the value it died with
 (`Defect::with_value(message, value)`, read back with `defect.value::<T>()`; `Defect::with_val` and `val()` at

@@ -31,11 +31,10 @@ fn a_decisions_command_cannot_be_scheduled() {
         .policy::<Later>()
         .build()
         .unwrap();
-    let failed = Story::new(model)
-        .scenario()
+    let failed = Story::new()
         .when(Deposit { account: "a".into(), amount: 1 })
         .then(&Account::at("a"), [deposited(1)])
-        .outcome()
+        .outcome_on(&InMemory::new(model))
         .expect_err("the policy dies");
     assert_eq!(
         failed.reason(),
@@ -44,11 +43,10 @@ fn a_decisions_command_cannot_be_scheduled() {
     // Nor can a command nothing in the model decides.
     let model =
         Model::builder("Undecided").aggregate::<Account>().policy::<Later>().build().unwrap();
-    let failed = Story::new(model)
-        .scenario()
+    let failed = Story::new()
         .when(Deposit { account: "a".into(), amount: 1 })
         .then(&Account::at("a"), [deposited(1)])
-        .outcome()
+        .outcome_on(&InMemory::new(model))
         .expect_err("the policy dies");
     assert_eq!(
         failed.reason(),

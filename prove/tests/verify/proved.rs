@@ -126,8 +126,9 @@ impl Reacts<Ledger> for Fee {
 
 #[test]
 fn a_command_only_a_policy_sends_is_proved_against_as_its_aggregate_lists_it() {
-    let story =
-        Story::new(Model::builder("Bank").aggregate::<Ledger>().policy::<Fee>().build().unwrap());
+    let story = InMemory::new(
+        Model::builder("Bank").aggregate::<Ledger>().policy::<Fee>().build().unwrap(),
+    );
     let report = Verify::new(&story)
         .commands([act(Deposit { amount: 50.into() })])
         .prove(Prove::<Ledger>::new())

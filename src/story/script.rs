@@ -79,9 +79,9 @@ impl fmt::Display for ScriptStep {
     }
 }
 
-/// The story that takes `steps`, one line each: `story.scenario()` at
+/// The story that takes `steps`, one line each: `Story::new()` at
 /// `indent`, and each step's lines four spaces further in.
-pub(crate) fn scenario_lines<'a>(
+pub(crate) fn story_lines<'a>(
     steps: &'a [ScriptStep],
     indent: &'a str,
 ) -> impl Iterator<Item = String> + 'a {
@@ -89,12 +89,12 @@ pub(crate) fn scenario_lines<'a>(
         let shown = step.to_string();
         shown.lines().map(|line| format!("{indent}    {line}")).collect::<Vec<_>>()
     });
-    std::iter::once(format!("{indent}story.scenario()")).chain(lines)
+    std::iter::once(format!("{indent}Story::new()")).chain(lines)
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{ScriptStep, scenario_lines};
+    use super::{ScriptStep, story_lines};
     use crate::time::Timestamp;
 
     #[test]
@@ -124,9 +124,9 @@ mod tests {
             ScriptStep::Died { command: None, defect: "a rule panics".into() },
         ];
         assert_eq!(
-            scenario_lines(&steps, "  ").collect::<Vec<_>>(),
+            story_lines(&steps, "  ").collect::<Vec<_>>(),
             [
-                "  story.scenario()",
+                "  Story::new()",
                 "      .clock(Timestamp::parse(\"2026-01-01T00:00:00.000Z\").unwrap())",
                 "      // from Counter { value: 1 }, a state the rules allow",
                 "      .provide(CurrentActor(\"sam\"))",

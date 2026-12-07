@@ -1,9 +1,9 @@
 //! What a driver verification did: each property it looked for, how far it
-//! holds, and the shortest sequence found that breaks it, as a spec.
+//! holds, and the shortest sequence found that breaks it, as a story.
 
 use crate::driver::Driver;
 use crate::dynamic::Name;
-use crate::spec::Spec;
+use crate::story::Story;
 use std::fmt;
 
 use super::super::search::{Bounds, Found, Tally};
@@ -68,12 +68,12 @@ pub struct Breach {
     /// How many commands it sends.
     pub commands: usize,
     pub found: Found,
-    /// The sequence as a spec, to paste or run: it provides what the
+    /// The sequence as a story, to paste or run: it provides what the
     /// verification provided, sends each command and asserts what the
     /// system answered (for a divergence, what the reference answered),
     /// and ends with the step that fails against the system: the
     /// invariant's `holds`, the command or query that died or diverged.
-    pub spec: Spec,
+    pub story: Story,
 }
 
 impl fmt::Debug for Breach {
@@ -83,7 +83,7 @@ impl fmt::Debug for Breach {
             .field("answered", &self.answered)
             .field("commands", &self.commands)
             .field("found", &self.found)
-            .field("spec", &format_args!("{}", self.spec))
+            .field("story", &format_args!("{}", self.story))
             .finish()
     }
 }
@@ -98,7 +98,7 @@ pub struct Answered {
     pub reference: String,
 }
 
-/// What a driver verification did. It holds each breach's spec, whose
+/// What a driver verification did. It holds each breach's story, whose
 /// values are shared, so it stays on the thread it ran on.
 #[derive(Clone, Debug)]
 pub struct DriverReport {
@@ -171,7 +171,7 @@ impl DriverReport {
                     answered: finding.shown.answered,
                     commands: finding.length,
                     found,
-                    spec: Spec::of(finding.shown.spec),
+                    story: Story::of(finding.shown.story),
                 });
                 let held = match (&breach, looked) {
                     (Some(_), _) => Held::Broken,
@@ -194,7 +194,7 @@ impl DriverReport {
 }
 
 /// How the system is not verified, one line each: each property a sequence
-/// breaks, with its spec, then what of the check was left undone.
+/// breaks, with its story, then what of the check was left undone.
 pub(super) fn failures(report: &DriverReport, undone: Vec<String>) -> Vec<String> {
     (report.properties.iter())
         .filter_map(|property| Some(breached(&property.property, property.breach.as_ref()?)))
@@ -203,7 +203,7 @@ pub(super) fn failures(report: &DriverReport, undone: Vec<String>) -> Vec<String
         .collect()
 }
 
-/// A property broken, and the spec that breaks it, as a failure says it.
+/// A property broken, and the story that breaks it, as a failure says it.
 fn breached(property: &Property, breach: &Breach) -> Vec<String> {
     let mut lines = vec![format!("{property} is broken: {}", breach.detail)];
     if let Some(answered) = &breach.answered {
@@ -222,10 +222,10 @@ fn breached(property: &Property, breach: &Breach) -> Vec<String> {
         _ => "",
     };
     lines.push(format!(
-        "  The shortest sequence found that breaks it ({}: {how}), as a spec{whose}:",
+        "  The shortest sequence found that breaks it ({}: {how}), as a story{whose}:",
         many(breach.commands, "command")
     ));
-    lines.extend(breach.spec.to_string().lines().map(|line| format!("    {line}")));
+    lines.extend(breach.story.to_string().lines().map(|line| format!("    {line}")));
     lines
 }
 

@@ -1,72 +1,125 @@
-//! A driver declared from typed handlers, sync or async; what it does with
-//! what it has no handler for; and the problems of its declaration. The
-//! system with no events is the todo service (`examples/todo`).
+//! An application driven through its own ports ([`App`]): its commands
+//! and queries, sync or async; what it does with what it does not list; a
+//! clock it does not control; a session that cannot start. The system with
+//! no events is the todo service (`examples/todo`).
 
 use super::{add, at};
-use alchemy_domain_test::driver::{
-    Driver, DriverError, DriverFuture, DriverProblem, HandlerDriver,
-};
-use alchemy_domain_test::dynamic::{DynSpec, Key, Name, Val};
+use alchemy_domain_test::driver::{App, AppDriver, Asks, Driver, DriverFuture, Sends};
+use alchemy_domain_test::dynamic::{DynStory, Key, Val};
 use alchemy_domain_test::host::block_on;
 use alchemy_domain_test::model::Services;
 use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::query::{Page, PageOptions, Take};
+use alchemy_domain_test::query::{Page, PageOptions};
 use std::future::ready;
 use std::time::Duration;
 use todo_service::{
-    AddRejection, AddTodo, CompleteTodo, NoSuchTodo, TAKE, Todo, TodoApp, TodoById, TodoTable,
-    Todos, add_todo, complete_todo, todo_by_id, todo_service, todos,
+    AddRejection, AddTodo, CompleteTodo, NoSuchTodo, Todo, TodoApp, TodoById, TodoTable, Todos,
+    todo_service,
 };
 
 fn todo(id: &str, title: &str, done: bool, added: &str) -> Todo {
     Todo { id: id.into(), title: title.into(), done, added: at(added) }
 }
 
-/// The todo service, each handler awaiting I/O first, as one over a
-/// database would; its sessions made by an async start.
-fn async_todo_service() -> HandlerDriver<TodoApp<TodoTable>> {
-    DriverBuilder::new_async(async || {
+/// The todo service, each of its operations awaiting I/O first, as one over
+/// a database would, then doing what the service does.
+struct AwaitingTodos(TodoApp<TodoTable>);
+
+impl App for AwaitingTodos {
+    type Commands = (AddTodo, CompleteTodo);
+    type Queries = (TodoById, Todos);
+
+    async fn start() -> Result<AwaitingTodos, Defect> {
         ready(()).await;
-        Ok(TodoApp::default())
-    })
-    .command_async::<AddTodo>(async |app, add, _| {
+        Ok(AwaitingTodos(TodoApp::start().await?))
+    }
+
+    async fn set_clock(&mut self, at: Timestamp) -> Result<(), Defect> {
         ready(()).await;
-        add_todo(app, add)
-    })
-    .command_async::<CompleteTodo>(async |app, complete, _| {
+        self.0.set_clock(at).await
+    }
+
+    async fn advance(&mut self, by: Duration) -> Result<(), Defect> {
         ready(()).await;
-        complete_todo(app, &complete)
-    })
-    .query_async::<TodoById>(async |app, id, _| {
+        self.0.advance(by).await
+    }
+}
+
+impl Sends<AddTodo> for AwaitingTodos {
+    async fn send(&mut self, add: AddTodo, services: &Services) -> Exit<Todo, AddRejection> {
         ready(()).await;
-        todo_by_id(app, &id)
-    })
-    .paged_query_async::<Todos>(TAKE, async |app, (), page, _| {
+        self.0.send(add, services).await
+    }
+}
+
+impl Sends<CompleteTodo> for AwaitingTodos {
+    async fn send(
+        &mut self,
+        complete: CompleteTodo,
+        services: &Services,
+    ) -> Exit<Todo, NoSuchTodo> {
         ready(()).await;
-        todos(app, page)
-    })
-    .clock_async(async |app, at| {
+        self.0.send(complete, services).await
+    }
+}
+
+impl Asks<TodoById> for AwaitingTodos {
+    async fn ask(
+        &mut self,
+        id: String,
+        page: &PageOptions,
+        services: &Services,
+    ) -> Exit<Todo, NoSuchTodo> {
         ready(()).await;
-        app.set_clock(at)
-    })
-    .advance_async(async |app, by: Duration| {
+        Asks::<TodoById>::ask(&mut self.0, id, page, services).await
+    }
+}
+
+impl Asks<Todos> for AwaitingTodos {
+    async fn ask(
+        &mut self,
+        (): (),
+        page: &PageOptions,
+        services: &Services,
+    ) -> Exit<Page<Todo>, Never> {
         ready(()).await;
-        app.now = app.now + by;
-        Ok(())
-    })
-    .build()
-    .expect("one handler each")
+        Asks::<Todos>::ask(&mut self.0, (), page, services).await
+    }
+}
+
+/// An app that lists nothing, and does not control its clock.
+struct Bare;
+
+impl App for Bare {
+    type Commands = ();
+    type Queries = ();
+
+    fn start() -> impl Future<Output = Result<Bare, Defect>> {
+        ready(Ok(Bare))
+    }
+}
+
+/// An app whose store cannot be reached.
+struct Down;
+
+impl App for Down {
+    type Commands = ();
+    type Queries = ();
+
+    fn start() -> impl Future<Output = Result<Down, Defect>> {
+        ready(Err(Defect::new("the database is down")))
+    }
 }
 
 /// What any todo list does, whatever keeps its todos.
-fn a_todo_is_added_completed_and_listed() -> Spec {
-    Spec::new()
+fn a_todo_is_added_completed_and_listed() -> Story {
+    Story::new()
         .clock(at("2026-03-01T09:00:00Z"))
         .when(add("t-1", "milk"))
         .replied(todo("t-1", "milk", false, "2026-03-01T09:00:00Z"))
         .advance(Duration::from_secs(3600))
-        .setup(add("t-2", "eggs"))
-        .setup(add("t-3", "bread"))
+        .when(add("t-2", "eggs"))
+        .when(add("t-3", "bread"))
         .when(add("t-1", "again"))
         .rejected(AddRejection::AlreadyAdded)
         .when(CompleteTodo { id: "t-1".into() })
@@ -97,43 +150,43 @@ fn a_todo_is_added_completed_and_listed() -> Spec {
 }
 
 #[test]
-fn typed_handlers_drive_a_system_with_no_events() {
+fn an_app_drives_a_system_with_no_events() {
     a_todo_is_added_completed_and_listed().check_on(&todo_service());
 }
 
 #[test]
-fn async_handlers_drive_the_same_system_the_same_way() {
-    a_todo_is_added_completed_and_listed().check_on(&async_todo_service());
+fn an_app_that_awaits_drives_the_same_system_the_same_way() {
+    let app = AppDriver::<AwaitingTodos>::new();
+    a_todo_is_added_completed_and_listed().check_on(&app);
     // Run on any executor, as a driver doing real I/O is.
-    block_on(a_todo_is_added_completed_and_listed().run_on(&async_todo_service()))
-        .expect("the spec holds");
+    block_on(a_todo_is_added_completed_and_listed().run_on(&app)).expect("the story holds");
 }
 
 #[test]
 fn each_run_starts_a_fresh_session() {
-    let spec =
-        Spec::new().when(add("t-1", "milk")).replied(todo("t-1", "milk", false, "2026-01-01"));
+    let story =
+        Story::new().when(add("t-1", "milk")).replied(todo("t-1", "milk", false, "2026-01-01"));
     let app = todo_service();
-    spec.check_on(&app);
+    story.check_on(&app);
     // Run again, the todo is not there yet: it is not rejected as added.
-    spec.check_on(&app);
+    story.check_on(&app);
 }
 
 #[test]
-fn a_command_or_a_query_with_no_handler_dies_naming_it() {
-    let app = DriverBuilder::new(TodoApp::<TodoTable>::default).build().expect("nothing to clash");
-    let failed = Spec::new().when(add("t-1", "milk")).outcome_on(&app).expect_err("no handler");
+fn a_command_or_a_query_the_app_does_not_list_dies_naming_it() {
+    let app = AppDriver::<Bare>::new();
+    let failed = Story::new().when(add("t-1", "milk")).outcome_on(&app).expect_err("not listed");
     assert_eq!(
         failed.reason(),
-        "When: AddTodo died: the driver has no handler for the command AddTodo"
+        "When: AddTodo died: the app does not list the command AddTodo in its Commands"
     );
-    let failed = Spec::new()
+    let failed = Story::new()
         .query::<TodoById>("t-1".into(), todo("t-1", "milk", false, "2026-01-01"))
         .outcome_on(&app)
-        .expect_err("no handler");
+        .expect_err("not listed");
     assert_eq!(
         failed.reason(),
-        "Query: TodoById died: the driver has no handler for the query TodoById"
+        "Query: TodoById died: the app does not list the query TodoById in its Queries"
     );
 }
 
@@ -156,65 +209,22 @@ fn a_value_of_another_type_dies() {
 }
 
 #[test]
-fn handling_a_command_or_a_query_twice_is_a_problem_of_the_declaration() {
-    let Err(error) = DriverBuilder::new(TodoApp::<TodoTable>::default)
-        .command::<AddTodo>(|_, _, _| Exit::Failure(AddRejection::EmptyTitle))
-        .command_async::<AddTodo>(async |_, _, _| Exit::Failure(AddRejection::EmptyTitle))
-        .query::<TodoById>(|_, id, _| Exit::Failure(NoSuchTodo { id }))
-        .query::<TodoById>(|_, id, _| Exit::Failure(NoSuchTodo { id }))
-        .paged_query::<Todos>(Take::DEFAULT, |_, (), _, _| {
-            Exit::Success(Page { entries: Vec::<Todo>::new(), cursor: None })
-        })
-        .clock(|_, _| Ok(()))
-        .clock(|_, _| Ok(()))
-        .advance(|_, _| Ok(()))
-        .advance_async(async |_, _| Ok(()))
-        .build()
-    else {
-        panic!("the driver is refused");
-    };
-    assert_eq!(
-        error,
-        DriverError {
-            problems: vec![
-                DriverProblem::TwoCommandHandlers { command: Name::from("AddTodo") },
-                DriverProblem::TwoQueryHandlers { query: Name::from("TodoById") },
-                DriverProblem::TwoClocks,
-                DriverProblem::TwoAdvances,
-            ]
-        }
-    );
-    assert_eq!(
-        error.to_string(),
-        [
-            "the driver is not well defined:",
-            "  - two handlers handle the command AddTodo",
-            "  - two handlers answer the query TodoById",
-            "  - two handlers set the clock",
-            "  - two handlers move the clock forward",
-        ]
-        .join("\n")
-    );
-}
-
-#[test]
-fn a_driver_with_no_clock_fails_a_clock_step() {
-    let app = DriverBuilder::new(TodoApp::<TodoTable>::default).build().expect("nothing to clash");
-    let failed = Spec::new().clock(at("2026-03-01")).outcome_on(&app).expect_err("no clock");
-    assert_eq!(failed.reason(), "Clock: the driver has no handler that sets the clock");
+fn an_app_that_does_not_control_its_clock_fails_a_clock_step() {
+    let app = AppDriver::<Bare>::new();
+    let failed = Story::new().clock(at("2026-03-01")).outcome_on(&app).expect_err("no clock");
+    assert_eq!(failed.reason(), "Clock: the driver does not control its clock: it cannot set it");
     let failed =
-        Spec::new().advance(Duration::from_secs(60)).outcome_on(&app).expect_err("no clock");
-    assert_eq!(failed.reason(), "Advance: the driver has no handler that moves the clock forward");
+        Story::new().advance(Duration::from_secs(60)).outcome_on(&app).expect_err("no clock");
+    assert_eq!(
+        failed.reason(),
+        "Advance: the driver does not control its clock: it cannot move it"
+    );
 }
 
 #[test]
 fn a_session_that_cannot_start_fails_before_any_step() {
-    let app = DriverBuilder::new_async(async || -> Result<TodoApp<TodoTable>, Defect> {
-        Err(Defect::new("the database is down"))
-    })
-    .build()
-    .expect("nothing to clash");
-    let failed = Spec::new().when(add("t-1", "milk")).outcome_on(&app).expect_err("no session");
+    let app = AppDriver::<Down>::new();
+    let failed = Story::new().when(add("t-1", "milk")).outcome_on(&app).expect_err("no session");
     assert_eq!(failed.reason(), "the driver could not start a session: the database is down");
     assert_eq!((failed.step(), failed.steps().len()), (0, 0));
 }
@@ -267,9 +277,9 @@ struct Ping;
 struct Pong;
 
 #[test]
-fn a_dynamic_spec_names_what_it_sends_and_asks() {
+fn a_dynamic_story_names_what_it_sends_and_asks() {
     use alchemy_domain_test::dynamic::Check;
-    DynSpec::new()
+    DynStory::black_box()
         .when(Val::new(Ping))
         .replied(Val::new(Ping))
         .when(Val::new(Pong))
@@ -280,10 +290,10 @@ fn a_dynamic_spec_names_what_it_sends_and_asks() {
 
 #[test]
 fn a_hand_written_driver_controls_no_clock_unless_it_says() {
-    let failed = Spec::new().clock(at("2026-03-01")).outcome_on(&Echo).expect_err("no clock");
+    let failed = Story::new().clock(at("2026-03-01")).outcome_on(&Echo).expect_err("no clock");
     assert_eq!(failed.reason(), "Clock: the driver does not control its clock: it cannot set it");
     let failed =
-        Spec::new().advance(Duration::from_secs(1)).outcome_on(&Echo).expect_err("no clock");
+        Story::new().advance(Duration::from_secs(1)).outcome_on(&Echo).expect_err("no clock");
     assert_eq!(
         failed.reason(),
         "Advance: the driver does not control its clock: it cannot move it"
@@ -297,7 +307,7 @@ struct Add {
 }
 
 #[test]
-fn a_dynamic_spec_runs_on_a_host_of_a_model_defined_at_run_time() {
+fn a_dynamic_story_runs_on_a_model_defined_at_run_time_in_memory() {
     use alchemy_domain_test::dynamic::{AggregateSpec, CommandSpec, Fault, ModelSpec};
     let added = |value: &Val| {
         value.downcast_ref::<Add>().map(|add| add.n).ok_or_else(|| Fault::new("not an Add"))
@@ -326,11 +336,11 @@ fn a_dynamic_spec_runs_on_a_host_of_a_model_defined_at_run_time() {
     ));
     let model =
         ModelSpec::new("Counters").aggregate(counter).build().expect("a model of specs builds");
-    DynSpec::new()
-        .setup(Val::new(Add { n: 2 }))
+    DynStory::black_box()
+        .when(Val::new(Add { n: 2 }))
         .when(Val::new(Add { n: 3 }))
         .replied(Val::new(5_i64))
         .when(Val::new(Add { n: 0 }))
         .rejected(Val::new("not positive".to_string()))
-        .check_on(&HostDriver::new(model));
+        .check_on(&InMemory::new(model));
 }

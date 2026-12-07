@@ -6,9 +6,9 @@ use crate::runtime::{Cause, Run};
 use crate::story::{Expected, ExpectedEvents, Sending, Step, StreamId, summarize_all};
 use std::rc::Rc;
 
-use super::DynScenario;
+use super::DynStory;
 
-impl DynScenario {
+impl DynStory {
     /// History: events already committed on an aggregate instance's stream.
     /// They reach views, but never trigger policies.
     pub fn given(self, stream: &StreamRef, events: impl IntoIterator<Item = Val>) -> Self {

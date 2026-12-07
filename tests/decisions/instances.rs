@@ -4,7 +4,7 @@
 
 use super::{
     Account, AccountEvent, Balance, CurrentActor, Deposit, InsufficientFunds, PaidOut, PayOut,
-    Transfer, TransferMoney, deposited, received, sent, story,
+    Transfer, TransferMoney, deposited, in_memory, received, sent,
 };
 use alchemy_domain_test::aggregate::Commit;
 use alchemy_domain_test::prelude::*;
@@ -91,13 +91,12 @@ fn two_slots_of_one_instance_are_one_instance() {
     // Both slots read the same account: what each records commits on it, in
     // the order recorded, and the reply sees both.
     let a = Account::at("a");
-    story()
-        .scenario()
+    Story::new()
         .given(&a, [deposited(100)])
         .when(TransferMoney { from: "a".into(), to: "a".into(), amount: 30 })
         .replied(Balance { balance: 100 })
         .then(&a, [sent("a", 30), received("a", 30)])
-        .check();
+        .check_on(&in_memory());
 }
 
 #[test]
@@ -113,8 +112,7 @@ fn a_receipt_names_every_instance_read_in_the_order_they_commit() {
         .policy_with(move |_| Forward(forwarded.clone()))
         .build()
         .unwrap();
-    Story::new(model)
-        .scenario()
+    Story::new()
         .when(Deposit { account: "z".into(), amount: 50 })
         .then(&Account::at("z"), [deposited(50), sent("a", 10)])
         .then(&Account::at("a"), [received("z", 10)])
@@ -122,7 +120,7 @@ fn a_receipt_names_every_instance_read_in_the_order_they_commit() {
         .when(Deposit { account: "a".into(), amount: 5 })
         .then(&Account::at("a"), [deposited(5), sent("a", 10), received("a", 10)])
         .then(&Account::at("b"), [received("a", 1)])
-        .check();
+        .check_on(&InMemory::new(model));
     assert_eq!(
         *receipts.0.borrow(),
         [
@@ -141,8 +139,7 @@ fn a_receipt_names_every_instance_read_in_the_order_they_commit() {
 fn a_service_made_for_a_decisions_command_sees_every_instance_it_names() {
     let seen = Rc::new(RefCell::new(Vec::new()));
     let log = seen.clone();
-    story()
-        .scenario()
+    Story::new()
         .given(&Account::at("a"), [deposited(100)])
         .provide_with(move |sent| {
             log.borrow_mut().push((
@@ -158,7 +155,7 @@ fn a_service_made_for_a_decisions_command_sees_every_instance_it_names() {
         .then(&Account::at("c"), [received("a", 1), received("a", 1)])
         .when(Deposit { account: "b".into(), amount: 1 })
         .then(&Account::at("b"), [deposited(1)])
-        .check();
+        .check_on(&in_memory());
     // In the order the decision names them, as upstream's `instancesOf`.
     assert_eq!(
         *seen.borrow(),

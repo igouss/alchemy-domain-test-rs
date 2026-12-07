@@ -69,8 +69,8 @@ impl Handles<Withdraw> for Wallet {
     fn reply(_: &WalletState, _: &Withdraw) {}
 }
 
-fn wallets() -> Story {
-    Story::new(Model::builder("Wallets").aggregate::<Wallet>().build().unwrap())
+fn wallets() -> InMemory {
+    InMemory::new(Model::builder("Wallets").aggregate::<Wallet>().build().unwrap())
 }
 
 fn withdraw(amount: i64) -> Withdraw {
@@ -80,8 +80,7 @@ fn withdraw(amount: i64) -> Withdraw {
 #[test]
 fn evolve_keeps_state_by_the_commit_time() {
     let w1 = Wallet::at("w-1");
-    wallets()
-        .scenario()
+    Story::new()
         .clock(Timestamp::parse("2026-01-01T23:00:00Z").unwrap())
         .given(&w1, [WalletEvent::Withdrawn { amount: 60 }])
         .when(withdraw(50))
@@ -97,5 +96,5 @@ fn evolve_keeps_state_by_the_commit_time() {
                 && state.seen[1].starts_with("Wallet/w-1#2 by ")
                 && state.seen[0] != state.seen[1]
         })
-        .check();
+        .check_on(&wallets());
 }

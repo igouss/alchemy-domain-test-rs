@@ -10,15 +10,14 @@ has accounted for every outcome.
 #[test]
 fn deposits_and_replies_with_the_balance() {
     let account = Account::at("a-1");
-    Story::new(bank())
-        .scenario()
+    Story::new()
         .given(&account, [AccountEvent::MoneyDeposited { amount: 50.into(), balance_after: 50.into() }])
         .when(DepositMoney { account_id: "a-1".into(), amount: 100.into() })
         .then(&account, [AccountEvent::MoneyDeposited { amount: 100.into(), balance_after: 150.into() }])
         .replied(Balance { balance: 150.into() })
         .when(DepositMoney { account_id: "a-1".into(), amount: 20_000.into() })
         .rejected(DepositRejection::TooLarge { max: 10_000.into() })
-        .check();
+        .check_on(&InMemory::new(bank()));
 }
 ```
 
@@ -37,15 +36,14 @@ rewrites, so a test is `#[test] #[story]`; it also goes on a helper, an impl, an
 #[story]
 fn deposits_and_replies_with_the_balance() {
     let account = Account::at("a-1");
-    Story::new(bank())
-        .scenario()
+    Story::new()
         .given(&account, [AccountEvent::MoneyDeposited { amount: 50, balance_after: 50 }])
         .when(DepositMoney { account_id: "a-1", amount: 100 })
         .then(&account, [AccountEvent::MoneyDeposited { amount: 100, balance_after: 150 }])
         .replied(Balance { balance: 150 })
         .when(DepositMoney { account_id: "a-1", amount: 20_000 })
         .rejected(DepositRejection::TooLarge { max: 10_000 })
-        .check();
+        .check_on(&InMemory::new(bank()));
 }
 ```
 
@@ -77,7 +75,7 @@ was provided (`cx.get::<T>()`) and the decide span (`cx.annotate`). In a proof t
 | `provide(service)` / `provide_with(fn)` | Stands in for middleware: `decide` reads it with `cx.get::<T>()`. |
 | `clock(Timestamp)` / `advance(Duration)` | Moves time forward: scheduled commands and saga waits that are due fire. A time before the clock's fails the step. |
 | `call(\|op: &Op\| ..)`, `succeed` / `fail` / `die` | Check the arguments of a call to a stubbed operation, then answer it. `*_as("tag", ..)` when several wait. |
-| `returned::<Op>(v)` / `failed::<Op>(e)` / `died::<Op>()` | How a real call (through `Story::adapter` or `adapter_exit`) ended. |
+| `returned::<Op>(v)` / `failed::<Op>(e)` / `died::<Op>()` | How a real call (through `InMemory::adapter` or `adapter_exit`) ended. |
 | `rewrite(ref, r)` / `rewrite_with(ref, r, options)` / `compact::<C>(ref)`, `quietly()` | Rewrite or compact an instance (see "Rewrites and compactions"); `quietly().rewrite(..)` hides the step from the `then`s after it. |
 | `start::<S>`, `signal::<S, G>`, `saga::<S>(key, expected)` | Start a saga, complete a signal it waits on, check where a run is: a `SagaStatus` (`Died(defect)` must read the same), or `SagaExpected::Died` for any defect. |
 

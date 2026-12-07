@@ -19,7 +19,7 @@ pub struct StepReport {
     pub summary: String,
 }
 
-/// What a step of a story or a spec does: `Given`, `When`, `Then`, ...
+/// What a step of a story does: `Given`, `When`, `Then`, ...
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StepKind {
     Given,
@@ -45,7 +45,6 @@ pub enum StepKind {
     Compact,
     Provide,
     Resource,
-    Setup,
     Holds,
 }
 
@@ -77,7 +76,6 @@ impl StepKind {
             StepKind::Compact => "Compact",
             StepKind::Provide => "Provide",
             StepKind::Resource => "Resource",
-            StepKind::Setup => "Setup",
             StepKind::Holds => "Holds",
         }
     }
@@ -117,7 +115,7 @@ struct Failure {
 enum Shown {
     /// Nothing: the run stopped at no step.
     Reason,
-    /// The step list: a spec's, whose system is a black box.
+    /// The step list: a story's run on a driver, whose system is a black box.
     Steps,
     /// The step list, and the tags of the events each touched stream committed so far.
     StepsAndEvents(Vec<(StreamRef, Vec<String>)>),
@@ -202,7 +200,7 @@ impl StoryFailure {
         StoryFailure::of_run(error.to_string())
     }
 
-    /// A story (or a spec) that stopped for `message`, at no step.
+    /// A story that stopped for `message`, at no step.
     pub(crate) fn of_run(message: String) -> StoryFailure {
         StoryFailure::failed(
             StepFailed { message, ..StepFailed::default() },
@@ -365,8 +363,8 @@ pub(super) fn story_reports(
 }
 
 impl StoryFailure {
-    /// A failed step of a run with no events to show (a spec's, whose
-    /// system is a black box): it ends with the step list alone.
+    /// A failed step of a run with no events to show (a run on a driver,
+    /// whose system is a black box): it ends with the step list alone.
     pub(crate) fn of_steps(failure: StepFailed, steps: Vec<StepReport>) -> StoryFailure {
         StoryFailure::failed(failure, steps, Shown::Steps)
     }

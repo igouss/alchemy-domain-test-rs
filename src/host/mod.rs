@@ -145,7 +145,7 @@ impl Host {
     pub fn builder(model: Model) -> HostBuilder {
         HostBuilder {
             model,
-            wiring: Wiring::hosted(),
+            wiring: Wiring::default().hosted(),
             services: Services::default(),
             start: START.into(),
         }

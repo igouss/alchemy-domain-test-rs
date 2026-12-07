@@ -1,4 +1,4 @@
-//! The todo service's specs, their values written with bare literals.
+//! The todo service's stories, their values written with bare literals.
 
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::query::{Page, PageOptions};
@@ -7,7 +7,7 @@ use todo_service::*;
 #[test]
 #[story]
 fn a_todo_is_added_once_and_counted() {
-    Spec::new()
+    Story::new()
         .when(AddTodo { id: "t-1", title: "milk" })
         .replied(Todo { id: "t-1", title: "milk", done: false, added: START })
         .when(AddTodo { id: "t-1", title: "again" })
@@ -21,10 +21,10 @@ fn a_todo_is_added_once_and_counted() {
 #[test]
 #[story]
 fn todos_are_listed_a_page_at_a_time() {
-    Spec::new()
-        .setup(AddTodo { id: "t-3", title: "bread" })
-        .setup(AddTodo { id: "t-1", title: "milk" })
-        .setup(AddTodo { id: "t-2", title: "eggs" })
+    Story::new()
+        .when(AddTodo { id: "t-3", title: "bread" })
+        .when(AddTodo { id: "t-1", title: "milk" })
+        .when(AddTodo { id: "t-2", title: "eggs" })
         .query_page::<Todos>(
             (),
             PageOptions::new(),

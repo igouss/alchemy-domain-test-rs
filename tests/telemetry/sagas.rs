@@ -19,15 +19,14 @@ fn requested(amount: i64) -> TransferEvent {
 #[test]
 fn a_saga_run_starts_its_own_trace_linked_to_the_policy_that_started_it() {
     let (story, recorder) = traced();
-    story
-        .scenario()
+    Story::new()
         .given(&Account::at("a-1"), [opened("sam"), deposited(500, 500)])
         .when(transfer(200))
         .then(&Account::at("a-1"), [withdrawn(200, 300)])
         .then(&Account::at("a-2"), [deposited(200, 200)])
         .then(&Transfer::at("t-1"), [requested(200), TransferEvent::TransferCompleted])
         .saga::<ExecuteTransfer>("t-1", SagaStatus::Completed(()))
-        .check();
+        .check_on(&story);
 
     let request = one(&recorder, "Domain.decide Transfer.RequestTransfer");
     let policy = one(&recorder, "Domain.policy TransferExecution");
@@ -69,8 +68,7 @@ fn a_saga_run_starts_its_own_trace_linked_to_the_policy_that_started_it() {
 #[test]
 fn a_saga_run_a_story_starts_is_its_own_flow() {
     let (story, recorder) = traced();
-    story
-        .scenario()
+    Story::new()
         .given(&Account::at("a-1"), [deposited(50, 50)])
         .start::<ExecuteTransfer>(
             "t-9",
@@ -80,7 +78,7 @@ fn a_saga_run_a_story_starts_is_its_own_flow() {
         .then(&Account::at("a-2"), [deposited(20, 20)])
         .then_nothing(&Transfer::at("t-9"))
         .saga::<ExecuteTransfer>("t-9", SagaStatus::Completed(()))
-        .check();
+        .check_on(&story);
 
     // Started from outside the model: nothing to link to, and the flow is
     // named after the run's key (upstream's `cause?.correlationId ?? executionId`).
@@ -95,8 +93,7 @@ fn a_saga_run_a_story_starts_is_its_own_flow() {
 #[test]
 fn a_refused_run_counts_its_rejection() {
     let (story, recorder) = traced();
-    story
-        .scenario()
+    Story::new()
         .given(&Account::at("a-1"), [deposited(9000, 9000)])
         .when(transfer(6000))
         .then(&Transfer::at("t-1"), [requested(6000)])
@@ -106,7 +103,7 @@ fn a_refused_run_counts_its_rejection() {
             [TransferEvent::TransferFailed { reason: "not approved".into() }],
         )
         .saga::<ExecuteTransfer>("t-1", SagaStatus::Rejected(TransferRefused::NotApproved))
-        .check();
+        .check_on(&story);
 
     let run = one(&recorder, "Domain.saga ExecuteTransfer");
     assert_eq!(exit(&run), &SpanExit::Failure("NotApproved".into()));
@@ -121,13 +118,12 @@ fn a_refused_run_counts_its_rejection() {
 #[test]
 fn a_run_still_waiting_when_the_story_ends_ends_interrupted() {
     let (story, recorder) = traced();
-    story
-        .scenario()
+    Story::new()
         .given(&Account::at("a-1"), [deposited(9000, 9000)])
         .when(transfer(6000))
         .then(&Transfer::at("t-1"), [requested(6000)])
         .saga::<ExecuteTransfer>("t-1", SagaStatus::Running)
-        .check();
+        .check_on(&story);
 
     // Every span ends: the run waiting for its approval, as interrupted.
     let run = one(&recorder, "Domain.saga ExecuteTransfer");

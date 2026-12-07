@@ -1,6 +1,6 @@
 [package]
 name = "todo-service"
-description = "The third example of alchemy-domain-test: a todo list kept in a table, not event-sourced, behind a driver its specs and verifications run against."
+description = "The third example of alchemy-domain-test: a todo list kept in a table, not event-sourced, driven through its own ports, which its stories and verifications run on."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

@@ -3,6 +3,7 @@
 //! recorded the event and the flow it belongs to.
 
 use super::*;
+use alchemy_domain_test::driver::InMemory;
 use alchemy_domain_test::dynamic::{Check, DeliveryVal, FoldVal, TriggerVal};
 use alchemy_domain_test::view::To;
 
@@ -91,7 +92,7 @@ fn mirrored() -> alchemy_domain_test::model::Model {
 #[test]
 fn a_trigger_a_delivery_and_a_fold_carry_their_events_command_and_flow() {
     let policy_sent = "policy Mirror [copy-of-story:1] ← Written (Account/a-1#1):1";
-    DynScenario::new()
+    DynStory::new()
         .when(note("Write", "a-1", "hello"))
         .then(&StreamRef::aggregate("Account", "a-1"), [note("Written", "a-1", "hello")])
         // The policy was told the story command's id, and keyed by its flow.
@@ -102,6 +103,6 @@ fn a_trigger_a_delivery_and_a_fold_carry_their_events_command_and_flow() {
         // Both writes are one flow: the view keyed them together, and folded
         // the policy's write last, with its own command id.
         .view("Flows", "story:1", Check::equals(note("Folded", "story:1", policy_sent)))
-        .outcome(&Story::new(mirrored()))
+        .outcome_on(&InMemory::new(mirrored()))
         .expect("the story passes");
 }

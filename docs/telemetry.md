@@ -4,8 +4,8 @@ Up: [README.md](../README.md)
 
 A story records the spans and metrics upstream's engine records (Telemetry.ts, with the spans of Kernel.ts,
 Model.ts, Saga.ts, ExternalSystem.ts and Query.ts) when it is given somewhere to put them: a `Tracer` and a
-`Meter` (`alchemy_domain_test::telemetry`), with `Story::tracer`, `Story::meter`, or both at once with
-`Story::telemetry`. Without them it records nothing and builds no attribute. A model defined at run time is
+`Meter` (`alchemy_domain_test::telemetry`), with `InMemory::tracer`, `InMemory::meter`, or both at once with
+`InMemory::telemetry`. Without them it records nothing and builds no attribute. A model defined at run time is
 given them the same way: its story is a `Story`. `Verify` never records any.
 
 `Recorder` is both, in memory, for a test to read back: every span in the order it started (name, context,
@@ -15,12 +15,10 @@ and histogram observations. Its ids count up, as hex at OpenTelemetry's widths (
 
 ```rust
 let recorder = Recorder::new();
-Story::new(bank())
-    .telemetry(recorder.clone())
-    .scenario()
+Story::new()
     .when(DepositMoney { account_id: "a-1".into(), amount: 20_000.into() })
     .rejected(DepositRejection::TooLarge { max: 10_000.into() })
-    .check();
+    .check_on(&InMemory::new(bank()).telemetry(recorder.clone()));
 
 let decide = recorder.one("Domain.decide Account.DepositMoney").unwrap();
 assert_eq!(decide.attribute(DomainAttribute::Outcome), Some(&"TooLarge".into()));
@@ -59,7 +57,7 @@ assert_eq!(decide.attribute(DomainAttribute::Outcome), Some(&"TooLarge".into()))
   `Effect.withSpan` around a client's `send`) acts through `Effects::in_span(context)`: what it sends,
   schedules, unschedules, calls, rewrites or compacts there is that span's child, and a saga run it starts links
   to it. Its tracer minted the context; the runtime only passes it on (tests/telemetry/dynamic.rs).
-- A story runs in a span with `Story::continuing(context)`, as upstream's runs inside the test's current span:
+- A story runs in a span with `InMemory::continuing(context)`, as upstream's runs inside the test's current span:
   what its steps start (a command's send, a query, a rewrite, a compaction) continues it, and a saga run a step
   starts links to it. Without it each starts a trace of its own (tests/telemetry/queries.rs, dynamic.rs).
 - **A block that observes itself.** Upstream's Layers trace two blocks inside their implementations: a saga's run
@@ -69,7 +67,7 @@ assert_eq!(decide.attribute(DomainAttribute::Outcome), Some(&"TooLarge".into()))
   - `SagaSpec::observes_runs()`: no `Domain.saga` span and no `domain.runs` for the saga. Its run's handler reads
     what started it with `Effects::run_cause()`: the flow (`correlation_id`) and the span to link to (`trace`).
     What the run sends inside the span its handler opens goes through `Effects::in_span`.
-  - `Story::adapt_operation(operation, OperationAdapter::observing(adapter))`: no `Domain.external` span and no
+  - `InMemory::adapt_operation(operation, OperationAdapter::observing(adapter))`: no `Domain.external` span and no
     `domain.external.calls` for its calls. The adapter is given each call's arguments and the span of the task
     making the call, which its own span continues. A stubbed call is still recorded by the runtime: the story
     answers it, and no implementation runs.

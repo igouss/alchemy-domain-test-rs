@@ -52,7 +52,7 @@ const ASSUMPTIONS: [&str; 4] = [
 /// assert!(proof.verdict("NeverOverdrawn", "WithdrawMoney").unwrap().is_proved());
 /// // ... but a deposit of a negative amount does.
 /// assert!(!proof.verdict("NeverOverdrawn", "DepositMoney").unwrap().is_proved());
-/// // Or, in a verification: Verify::new(&story).prove(Prove::<Account>::new()...)
+/// // Or, in a verification: Verify::new(&InMemory::new(bank())).prove(Prove::<Account>::new()...)
 /// ```
 #[must_use = "nothing is proved until it is run"]
 pub struct Prove<A: Aggregate> {

@@ -5,44 +5,44 @@ use crate::def::ModelDef;
 use crate::js::{self, get, has};
 use crate::task;
 use crate::value::JsVal;
-use alchemy_domain_test::dynamic::{Advance, ClockAt, DynScenario};
+use alchemy_domain_test::dynamic::{Advance, ClockAt, DynStory};
 use alchemy_domain_test::story::Sent;
 use alchemy_domain_test::time::Timestamp;
 use js_sys::Function;
 use wasm_bindgen::JsValue;
 
 /// A `Clock` step: an ISO time or epoch milliseconds.
-pub(super) fn clock(sc: DynScenario, step: &JsValue) -> Result<DynScenario, JsValue> {
+pub(super) fn clock(story: DynStory, step: &JsValue) -> Result<DynStory, JsValue> {
     let at = get(step, "at");
     Ok(if let Some(text) = at.as_string() {
-        sc.clock(ClockAt::parse(&text))
+        story.clock(ClockAt::parse(&text))
     } else {
         let millis = js::nearest(&at, "at")?;
-        sc.clock(ClockAt::At(Timestamp::from_millis(millis)))
+        story.clock(ClockAt::At(Timestamp::from_millis(millis)))
     })
 }
 
 /// An `Advance` step: milliseconds, back when negative; anything else is not a duration.
-pub(super) fn advance(sc: DynScenario, step: &JsValue) -> DynScenario {
+pub(super) fn advance(story: DynStory, step: &JsValue) -> DynStory {
     let by = get(step, "by");
     match js::nearest(&by, "by") {
-        Ok(ms) => sc.advance(Advance::millis(ms)),
-        Err(_) => sc.advance(Advance::Invalid(js::describe(&by))),
+        Ok(ms) => story.advance(Advance::millis(ms)),
+        Err(_) => story.advance(Advance::Invalid(js::describe(&by))),
     }
 }
 
 /// A `Provide` step: a service's value, or a function that makes it per command.
 pub(super) fn provide_step(
     def: &ModelDef,
-    sc: DynScenario,
+    story: DynStory,
     step: &JsValue,
-) -> Result<DynScenario, JsValue> {
+) -> Result<DynStory, JsValue> {
     let service = def.service(&text(step, "key")?);
     Ok(if has(step, "make") {
         let make = js::function(&get(step, "make"), "make")?;
-        sc.provide_with(service, move |sent| provide(&make, sent))
+        story.provide_with(service, move |sent| provide(&make, sent))
     } else {
-        sc.provide(service, value(step, "value")?)
+        story.provide(service, value(step, "value")?)
     })
 }
 

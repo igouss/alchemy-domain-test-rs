@@ -6,11 +6,11 @@ mod reports;
 mod unasserted;
 
 use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::story::{Scenario, StoryFailure};
+use alchemy_domain_test::story::{Runs, StoryFailure};
 use bank_domain::*;
 
-fn story() -> Story {
-    Story::new(bank()).stub::<Score>()
+fn in_memory() -> InMemory {
+    InMemory::new(bank()).stub::<Score>()
 }
 
 fn deposited(amount: i64, balance_after: i64) -> AccountEvent {
@@ -25,6 +25,9 @@ fn at(text: &str) -> Timestamp {
     Timestamp::parse(text).expect("a time")
 }
 
-fn failure(scenario: Scenario<impl Sized>) -> StoryFailure {
-    scenario.outcome().expect_err("the story fails")
+fn failure<R>(story: &Story<R, impl Sized>) -> StoryFailure
+where
+    InMemory: Runs<R>,
+{
+    story.outcome_on(&in_memory()).expect_err("the story fails")
 }

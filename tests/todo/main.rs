@@ -1,5 +1,5 @@
 //! The todo service, which is not event-sourced, behind a driver: the
-//! same specs hold of it and of the event-sourced todo list; a spec fails
+//! same stories hold of it and of the event-sourced todo list; a story fails
 //! on its store that miscounts, and a verification finds the shortest
 //! sequence that shows it, through an invariant and against the model.
 
@@ -11,7 +11,7 @@ mod walks;
 
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::query::PageOptions;
-use alchemy_domain_test::spec::{Probe, Violation};
+use alchemy_domain_test::story::{Probe, Violation};
 use todo_service::*;
 
 fn add(id: &str, title: &str) -> AddTodo {
@@ -35,7 +35,7 @@ fn todo(id: &str, title: &str, done: bool, added: Timestamp) -> Todo {
     Todo { id: id.into(), title: title.into(), done, added }
 }
 
-/// The spec a verification of the store that miscounts reports: a todo
+/// The story a verification of the store that miscounts reports: a todo
 /// added at `added` (with the clock moved there first, if it is not when
 /// the clock starts), completed twice, then `ending`.
 fn completed_twice(added: &str, ending: &str) -> String {
@@ -45,7 +45,7 @@ fn completed_twice(added: &str, ending: &str) -> String {
         format!("\n    .clock(Timestamp::parse({added:?}).unwrap())")
     };
     [
-        format!("Spec::new(){clock}"),
+        format!("Story::new(){clock}"),
         "    .when(AddTodo { id: \"t-1\", title: \"milk\" })".to_string(),
         format!(
             "    .replied(Todo {{ id: \"t-1\", title: \"milk\", done: false, added: {added} }})"
@@ -63,9 +63,9 @@ fn completed_twice(added: &str, ending: &str) -> String {
     .join("\n")
 }
 
-/// The lines of a spec, as a failure indents them.
-fn indented(spec: &str) -> String {
-    spec.lines().map(|line| format!("    {line}")).collect::<Vec<_>>().join("\n")
+/// The lines of a story, as a failure indents them.
+fn indented(story: &str) -> String {
+    story.lines().map(|line| format!("    {line}")).collect::<Vec<_>>().join("\n")
 }
 
 /// The counts are those of the todos listed: as many open, as many done.

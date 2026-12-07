@@ -4,15 +4,15 @@
 //! rewrite reaches that does not follow it; and a rewrite whose handler dies.
 
 use super::{counter, model, msg, of, scoring, touched};
+use alchemy_domain_test::driver::InMemory;
 use alchemy_domain_test::dynamic::{
-    Check, DynScenario, Fault, Halt, InputVal, ModelSpec, Name, Origin, PolicySourceSpec,
-    PolicySpec, ProjectionHandler, ProjectionSourceSpec, ProjectionSpec, QuerySpec, RewriteSpec,
-    Rewriter, StreamRef, Val, ViewSourceSpec, ViewSpec, Wait,
+    Check, DynStory, Fault, Halt, InputVal, ModelSpec, Name, Origin, PolicySourceSpec, PolicySpec,
+    ProjectionHandler, ProjectionSourceSpec, ProjectionSpec, QuerySpec, RewriteSpec, Rewriter,
+    StreamRef, Val, ViewSourceSpec, ViewSpec, Wait,
 };
 use alchemy_domain_test::message::{Defect, Exit};
 use alchemy_domain_test::model::{Consumer, DefinitionProblem};
 use alchemy_domain_test::projection::StreamWrites;
-use alchemy_domain_test::story::Story;
 use std::rc::Rc;
 
 /// The problems `model` is refused for.
@@ -82,7 +82,7 @@ impl ProjectionHandler for Unfollowing {
 
 /// The counter, a projection of its `Added` events that follows no rewrite,
 /// and a rewrite that changes `changes`.
-fn reaching(changes: &'static str) -> Story {
+fn reaching(changes: &'static str) -> InMemory {
     let model = model()
         .projection(
             ProjectionSpec::new("Adds", |_| Ok(Rc::new(Unfollowing)))
@@ -94,20 +94,21 @@ fn reaching(changes: &'static str) -> Story {
                 Ok(Ok(Some(msg(tag, "c-1", of(event).n * 2))))
             },
         ));
-    Story::new(model.build().expect("the model is well defined"))
+    InMemory::new(model.build().expect("the model is well defined"))
 }
 
 #[test]
 fn a_rewrite_reaches_a_projection_by_the_tags_it_changes_and_the_projection_takes() {
-    let doubled = || {
-        DynScenario::new()
-            .given(&counter(), [msg("Added", "c-1", 1), msg("Noted", "c-1", 2)])
-            .rewrite(&counter(), "Double", msg("Double", "", 0))
-    };
+    let doubled =
+        || {
+            DynStory::new()
+                .given(&counter(), [msg("Added", "c-1", 1), msg("Noted", "c-1", 2)])
+                .rewrite(&counter(), "Double", msg("Double", "", 0))
+        };
     // It changes only `Noted`, which `Adds` does not take.
-    doubled().outcome(&reaching("Noted")).unwrap_or_else(|halt| panic!("{halt:?}"));
+    doubled().outcome_on(&reaching("Noted")).unwrap_or_else(|halt| panic!("{halt:?}"));
     // It changes `Added`, which `Adds` takes: the run's handlers refuse the model.
-    let Err(Halt::Refused(refused)) = doubled().outcome(&reaching("Added")) else {
+    let Err(Halt::Refused(refused)) = doubled().outcome_on(&reaching("Added")) else {
         panic!("Adds does not follow Double");
     };
     assert_eq!(
@@ -127,11 +128,11 @@ fn a_rewrite_with_no_event_handler_reaches_nothing() {
                 .source(ProjectionSourceSpec::new(counters()).on(["Added"])),
         )
         .rewrite(RewriteSpec::new("Nothing", "Counter"));
-    DynScenario::new()
+    DynStory::new()
         .given(&counter(), [msg("Added", "c-1", 1)])
         .rewrite(&counter(), "Nothing", msg("Nothing", "", 0))
         .state(&counter(), Check::equals(msg("Count", "", 1)))
-        .outcome(&Story::new(model.build().expect("the model is well defined")))
+        .outcome_on(&InMemory::new(model.build().expect("the model is well defined")))
         .unwrap_or_else(|halt| panic!("{halt:?}"));
 }
 
@@ -149,9 +150,9 @@ fn a_rewrite_reaches_a_projection_through_a_view_that_passes_on_what_it_takes() 
                 .changes(["Added"])
                 .event(|_: &Val, event: &Val, _: &_| Ok(Ok(Some(event.clone())))),
         );
-    let Err(Halt::Refused(refused)) = DynScenario::new()
+    let Err(Halt::Refused(refused)) = DynStory::new()
         .given(&counter(), [msg("Added", "c-1", 1)])
-        .outcome(&Story::new(model.build().expect("the model is well defined")))
+        .outcome_on(&InMemory::new(model.build().expect("the model is well defined")))
     else {
         panic!("Passed does not follow Double");
     };
@@ -170,10 +171,10 @@ fn a_rewrite_whose_handler_dies_changes_nothing() {
         RewriteSpec::new("Blank", "Counter")
             .event(|_: &Val, _: &Val, _: &_| Ok(Err(Defect::new("Blank returned nothing")))),
     );
-    let failed = DynScenario::new()
+    let failed = DynStory::new()
         .given(&counter(), [msg("Added", "c-1", 1)])
         .rewrite(&counter(), "Blank", msg("Blank", "", 0))
-        .outcome(&Story::new(model.build().expect("the model is well defined")))
+        .outcome_on(&InMemory::new(model.build().expect("the model is well defined")))
         .expect_err("the rewrite dies");
     let Halt::Failed(failed) = failed else {
         panic!("the story fails: {failed:?}");

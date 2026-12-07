@@ -28,12 +28,12 @@ ask.open(&address)
 
 // A saga forgets a customer; a story does the same with a step.
 cx.shred("c-1").await;
-Story::new(people()).scenario()
+Story::new()
     .when(set_address)
     .then(&contact, [ContactEvent::AddressSet { address: Sealed::in_test("c-1", "1 Main St".into()) }])
     .shred("c-1")
     .query::<CustomerAddress>(of("c-1"), None)
-    .check();
+    .check_on(&InMemory::new(people()));
 ```
 
 - **Sealing.** The runtime seals every command as it arrives (`when`, a policy's or saga's `send`) and as it is

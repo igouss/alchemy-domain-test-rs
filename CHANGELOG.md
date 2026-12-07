@@ -2,6 +2,34 @@
 
 ## Unreleased
 
+- One story, run on any driver. `Story` (module `story`, in the prelude) replaces `Scenario` and `spec::Spec`:
+  `Story::new()` holds only steps, and the system is given once, at the end: `check_on(&driver)`,
+  `outcome_on(&driver)` or `run_on(&driver).await`. The model runs in memory as a driver, configured where
+  `Story` was: `InMemory::new(bank()).stub::<Score>()` (module `driver`, in the prelude; `stub`, `adapter`,
+  `adapter_exit`, `stub_operation`, `adapt_operation`, `tracer`, `meter`, `telemetry`, `continuing`,
+  `enforce_invariants`), so `Story::new(model).scenario()...check()` is now
+  `Story::new()...check_on(&InMemory::new(model))`, and `Verify::new` takes the `&InMemory`. A story of what a
+  client does and sees (`when`, `replied`, `rejected`, the queries, `provide`, `clock`, `advance`, `holds`) is
+  a `Story<BlackBox, _>` and runs on every driver; a step that looks inside the model (`given`, `then`, a state,
+  view, call, saga, rewrite, `when_as`, `provide_with`, `shred`, `reused`) makes it a `Story<WhiteBox, _>`,
+  which only `InMemory` runs: `check_on` of any other driver does not compile (`Runs<WhiteBox>` is not
+  implemented, and the error says why). A spec's `setup(c)` is `when(c)`: a rejection no step asserts fails the
+  story, as it fails a story in memory (`Setup: OpenAccount was rejected with AlreadyOpen` is now `the command
+  was rejected with AlreadyOpen, which no step asserts`, and the steps print as `When`). A story in memory runs
+  as before on the model; one of only client steps asserts no committed event and no real external call, which
+  no client sees. `holds` runs in memory too. `Breach::spec` is `Breach::story`, and a verification prints its
+  sequence "as a story" headed `Story::new()` (it printed `story.scenario()`, and "as a spec" for a driver).
+- `DynStory` (module `dynamic`) replaces `DynScenario` and `DynSpec`: `DynStory::new()` is a model's story
+  (strict, as a `DynScenario` was), `DynStory::black_box()` one of what a client sees (as a `DynSpec` was), run
+  with `run_on`, `outcome_on` or `check_on`, which fail with `Halt`.
+- An application under test implements `driver::App` (`type Commands` and `type Queries` as tuples, `start`,
+  and `set_clock` and `advance` if it controls its clock), and `driver::Sends<C>` for each command and
+  `driver::Asks<Q>` for each query, as an aggregate implements `Handles`; each returns a future, an `async fn`
+  for one that awaits I/O. `AppDriver<A>` runs it. They replace `DriverBuilder`, `HandlerDriver` and their
+  handler closures; `HostDriver` is `InMemory`. A command or query the app does not list dies (`the app does not
+  list the command C in its Commands`), and a clock step on an app that does not control its clock fails (`the
+  driver does not control its clock: it cannot set it`). The todo service (`examples/todo`) is the worked example.
+
 - `#[story]` (feature `derive`, in the prelude): inside the fn, impl or inline module it is on, a story writes its
   values' literals bare, as upstream's do: `DepositMoney { account_id: "a-1", amount: 100 }` where a `Str` and an
   `Int` are expected. A literal in a struct literal's field or a tuple struct's or tuple variant's constructor
@@ -23,7 +51,7 @@
   its `Account/a-1` text, and `StepReport::kind` is a `StepKind` (its `as_str()` and `Display` give the name
   printed before). A story with more orders of concurrent work than it checks now fails as other failures at its
   end do, listing its steps (each passed) and `✗ end` under its reason, where it printed the reason alone.
-- A `holds` step's check and a driver verification's `invariant` return `Result<(), spec::Violation>` where they
+- A `holds` step's check and a driver verification's `invariant` return `Result<(), story::Violation>` where they
   returned `Result<(), String>`: `?` makes a `Violation` of a query the check asked that was not answered
   (`Unanswered`), and `.into()` or `Violation::new` one of a message. `Unanswered` no longer converts into a
   `String`.
@@ -53,7 +81,7 @@
 
 - `Dialect::show` and `Dialect::brief` are given the model's `&Val` (and `Ended` carries `&Val`s) instead of a
   `&dyn Debug`, so a dialect can tell the values it writes apart by type. What a report shows that is not one of
-  the model's values (a typed story's pattern, a service a spec provides, a check the code holds) is written as
+  the model's values (a typed story's pattern, a service a story provides, a check the code holds) is written as
   its `Debug`, not through the dialect. `Check::matching` takes the pattern it shows as a `Val`. `Term` is no
   longer `#[non_exhaustive]`: a dialect names every term.
 - A command's `target` (or a decision's `reads`) that faults halts the run, as any host callback's fault does,

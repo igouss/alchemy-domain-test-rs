@@ -1,16 +1,15 @@
 //! One sequence of commands, run on fresh sessions of the system and its
-//! reference: what it breaks, each with the spec that does it again.
+//! reference: what it breaks, each with the story that does it again.
 
 use crate::driver::Driver;
 use crate::dynamic::{Key, Val};
 use crate::message::Exit;
-use crate::spec::probe::{InSession, held};
-use crate::spec::step::SpecStep;
+use crate::story::{InSession, Sending, Step, held};
 use crate::time::Timestamp;
 use std::ops::ControlFlow;
 
 use super::super::search::{Done, Finding, FindingOf, Picker, Runs};
-use super::counterexample::{Did, Side, asked, said, same, sent, spec_of, unasserted};
+use super::counterexample::{Did, Side, asked, said, same, sent, story_of, unasserted};
 use super::report::Answered;
 use super::runs::{DriverRuns, Shown};
 use super::{Claim, Probed};
@@ -125,7 +124,7 @@ impl<D: Driver, R: Driver> DriverRuns<'_, D, R> {
         at: Timestamp,
         done: &mut Done<Self>,
     ) -> ControlFlow<()> {
-        let step = || vec![SpecStep::Clock { at: at.into() }];
+        let step = || vec![Step::Clock { at: at.into() }];
         done.doing = Some(Doing::Clock(Side::System, at));
         done.look(self.never_dies());
         if let Err(defect) = self.system.set_clock(&mut sessions.system, at).await {
@@ -228,12 +227,12 @@ impl<D: Driver, R: Driver> DriverRuns<'_, D, R> {
             let holds = || holds_step(claim);
             done.doing = Some(Doing::Checking(index));
             done.look(self.never_dies());
-            let session = InSession {
+            let mut session = InSession {
                 driver: self.system,
                 session: &mut sessions.system,
                 services: &self.services,
             };
-            let checked = held(&claim.check, session).await;
+            let checked = held(&claim.check, &mut session).await;
             done.doing = None;
             if checked.is_ok() {
                 done.look(index);
@@ -318,15 +317,13 @@ impl<D: Driver, R: Driver> DriverRuns<'_, D, R> {
 
     /// What a panic while `doing` reports: on which side, said how, and
     /// the steps that do it again.
-    fn panicked(&self, doing: Option<Doing>) -> (Side, String, Vec<SpecStep>) {
+    fn panicked(&self, doing: Option<Doing>) -> (Side, String, Vec<Step>) {
         match doing {
             None => (Side::System, "the sequence".to_string(), Vec::new()),
             Some(Doing::Starting(side)) => (side, "starting a session".to_string(), Vec::new()),
-            Some(Doing::Clock(side, at)) => (
-                side,
-                format!("setting the clock to {at}"),
-                vec![SpecStep::Clock { at: at.into() }],
-            ),
+            Some(Doing::Clock(side, at)) => {
+                (side, format!("setting the clock to {at}"), vec![Step::Clock { at: at.into() }])
+            }
             Some(Doing::Sending(side, pick)) => {
                 let action = &self.actions[pick];
                 let value = &action.sending.command;
@@ -344,10 +341,10 @@ impl<D: Driver, R: Driver> DriverRuns<'_, D, R> {
         }
     }
 
-    /// Keep what this sequence broke: the spec that provides what was
+    /// Keep what this sequence broke: the story that provides what was
     /// provided, does what it did so far, asserting `side`'s answers, and
     /// ends with `ending`.
-    /// It counts the commands the spec sends: those done, and the one
+    /// It counts the commands the story sends: those done, and the one
     /// `ending` sends, if it does.
     fn found<'d>(
         &self,
@@ -355,17 +352,17 @@ impl<D: Driver, R: Driver> DriverRuns<'_, D, R> {
         property: usize,
         side: Side,
         detail: String,
-        ending: Vec<SpecStep>,
+        ending: Vec<Step>,
     ) -> &'d mut FindingOf<Self> {
-        let sends = ending.iter().any(|step| matches!(step, SpecStep::When { .. }));
+        let sends = ending.iter().any(|step| matches!(step, Step::When { .. }));
         let done_sends = (done.trace.iter()).filter(|did| matches!(did, Did::Sent { .. })).count();
         let commands = done_sends + usize::from(sends);
-        let spec = spec_of(self.provided, &done.trace, side, ending);
+        let story = story_of(self.provided, &done.trace, side, ending);
         done.findings.push(Finding {
             property,
             length: commands,
             detail,
-            shown: Shown { spec, answered: None },
+            shown: Shown { story, answered: None },
         });
         let last = done.findings.len() - 1;
         &mut done.findings[last]
@@ -373,13 +370,16 @@ impl<D: Driver, R: Driver> DriverRuns<'_, D, R> {
 }
 
 /// The step that sends `value` as `command`.
-fn when_step(command: &Key, value: &Val) -> Vec<SpecStep> {
-    vec![SpecStep::When { command: command.clone(), value: value.clone() }]
+fn when_step(command: &Key, value: &Val) -> Vec<Step> {
+    vec![Step::When {
+        command: Sending { key: command.clone(), command: value.clone() },
+        command_id: None,
+    }]
 }
 
 /// The step that checks an invariant.
-fn holds_step(claim: &Claim) -> Vec<SpecStep> {
-    vec![SpecStep::Holds { name: claim.name.clone(), check: claim.check.clone() }]
+fn holds_step(claim: &Claim) -> Vec<Step> {
+    vec![Step::Holds { name: claim.name.clone(), check: claim.check.clone() }]
 }
 
 /// A probe, as a report says it.

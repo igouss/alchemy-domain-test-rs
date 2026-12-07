@@ -145,7 +145,7 @@ pub(crate) enum Rules {
     Unheld,
     /// A story or a host told to enforce invariants: a command whose events
     /// would leave an instance breaking one of its aggregate's invariants is
-    /// not committed, and dies (`Story::enforce_invariants`,
+    /// not committed, and dies (`InMemory::enforce_invariants`,
     /// `HostBuilder::enforce_invariants`). History a story is given, rewrites
     /// and compactions are not held to them here.
     Enforced,

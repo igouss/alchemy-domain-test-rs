@@ -4,7 +4,7 @@
 use crate::time::{Timestamp, format_duration};
 use std::time::Duration;
 
-/// Where a [`clock`](super::DynScenario::clock) step moves the clock: a time,
+/// Where a [`clock`](super::DynStory::clock) step moves the clock: a time,
 /// or text that is not one, which fails the step saying so. A typed story
 /// moves the clock to a [`Timestamp`]; a story read from another language
 /// gives whatever it was given.
@@ -46,7 +46,7 @@ impl From<Timestamp> for ClockAt {
     }
 }
 
-/// How far an [`advance`](super::DynScenario::advance) step moves the clock:
+/// How far an [`advance`](super::DynStory::advance) step moves the clock:
 /// forward by a duration, or what it cannot move by (back, or something that
 /// is not a duration), which fails the step.
 #[derive(Clone, Debug, PartialEq, Eq)]

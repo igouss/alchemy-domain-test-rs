@@ -8,11 +8,10 @@ use alchemy_domain_test::telemetry::SpanKind;
 fn a_rewrite_is_a_client_span_naming_its_run() {
     let (story, recorder) = traced();
     let sam = Account::at("sam-1");
-    story
-        .scenario()
+    Story::new()
         .given(&sam, [opened("sam"), deposited(100, 100)])
         .rewrite(&sam, ForgetOwner { owner: "sam".into() })
-        .check();
+        .check_on(&story);
 
     let rewrite = one(&recorder, "Domain.rewrite Account.ForgetOwner");
     assert_eq!((rewrite.kind, parent(&rewrite)), (SpanKind::Client, None));
@@ -31,8 +30,7 @@ fn a_rewrite_is_a_client_span_naming_its_run() {
 fn a_compaction_archives_in_a_span_of_its_own_and_commits_history() {
     let (story, recorder) = traced();
     let sam = Account::at("sam-1");
-    story
-        .scenario()
+    Story::new()
         .given(&sam, [opened("sam"), deposited(100, 100), withdrawn(30, 70)])
         .compact::<BringForward>(&sam)
         .then(
@@ -43,7 +41,7 @@ fn a_compaction_archives_in_a_span_of_its_own_and_commits_history() {
                 flagged: false,
             }],
         )
-        .check();
+        .check_on(&story);
 
     let compact = one(&recorder, "Domain.compact Account.BringForward");
     assert_eq!((compact.kind, parent(&compact)), (SpanKind::Client, None));

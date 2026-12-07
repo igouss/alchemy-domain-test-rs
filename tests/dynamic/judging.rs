@@ -7,13 +7,13 @@
 //! `UnreadRecord`, in its place among what it recorded.
 
 use super::{counter, msg, recording, touched};
+use alchemy_domain_test::driver::InMemory;
 use alchemy_domain_test::dynamic::{
-    AggregateSpec, DecisionSpec, DynScenario, Halt, ModelSpec, Name, Origin, PolicyHandler,
+    AggregateSpec, DecisionSpec, DynStory, Halt, ModelSpec, Name, Origin, PolicyHandler,
     PolicySourceSpec, PolicySpec, ReadsVal, StreamRef, Val,
 };
 use alchemy_domain_test::effects::Effects;
 use alchemy_domain_test::host::{Host, SendOptions};
-use alchemy_domain_test::story::Story;
 use std::rc::Rc;
 
 /// `Counter`, declaring `Added` and `Loud`: `Add` declares `Added` and
@@ -36,12 +36,12 @@ fn model(more: impl FnOnce(ModelSpec) -> ModelSpec) -> alchemy_domain_test::mode
 
 #[test]
 fn what_a_command_declares_is_decided() {
-    DynScenario::new()
+    DynStory::new()
         .when(msg("Add", "c-1", 2))
         .then(&counter(), [msg("Added", "c-1", 2)])
         .when(msg("Add", "c-1", 0))
         .rejected(msg("NotPositive", "c-1", 0))
-        .outcome(&Story::new(model(|model| model)))
+        .outcome_on(&InMemory::new(model(|model| model)))
         .unwrap_or_else(|halt| panic!("{halt:?}"));
 }
 
@@ -116,7 +116,7 @@ fn quiet(model: ModelSpec) -> ModelSpec {
 type Row = (
     &'static str,
     Box<dyn FnOnce(ModelSpec) -> ModelSpec>,
-    DynScenario,
+    DynStory,
     String,
     Vec<(StreamRef, Vec<&'static str>)>,
 );
@@ -125,7 +125,7 @@ type Row = (
 fn an_undeclared_decision_fails_what_sent_the_command_and_commits_nothing() {
     let shout = "DefinitionError: Counter.decide.Shout returned 'Loud', which Shout does not declare in events";
     let move_loud = "When: DefinitionError: Move.decide.Move returned 'Loud', which Move does not declare in events";
-    let when = |command, id, n| DynScenario::new().when(msg(command, id, n));
+    let when = |command, id, n| DynStory::new().when(msg(command, id, n));
     let rows: Vec<Row> = vec![
         (
             // `Counter` declares `Loud`; `Shout` does not.
@@ -200,7 +200,7 @@ fn an_undeclared_decision_fails_what_sent_the_command_and_commits_nothing() {
         ),
     ];
     for (answers, more, scenario, reason, streams) in rows {
-        let failed = match scenario.outcome(&Story::new(model(more))) {
+        let failed = match scenario.outcome_on(&InMemory::new(model(more))) {
             Err(Halt::Failed(failure)) => failure,
             other => panic!("{answers}: expected the story to fail, got {other:?}"),
         };

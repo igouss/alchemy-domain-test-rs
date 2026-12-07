@@ -11,8 +11,7 @@ use crate::driver::Driver;
 use crate::dynamic::{Key, Name, ServiceKey, Val};
 use crate::message::short_type_name;
 use crate::query::{PageOptions, PagedQuery, Query};
-use crate::spec::dyn_spec::DynSpec;
-use crate::spec::probe::{Probe, ProbeCheck, Violation, probe_check};
+use crate::story::{DynStory, Probe, ProbeCheck, Violation, probe_check};
 use std::fmt::Debug;
 
 use super::search::{Bounds, Verifiable};
@@ -28,7 +27,7 @@ impl Verify {
             of: OfDriver {
                 system: driver,
                 reference: NoReference,
-                provided: DynSpec::new(),
+                provided: DynStory::black_box(),
                 invariants: Vec::new(),
             },
         }
@@ -72,15 +71,15 @@ impl Verify {
 /// verification whatever it says, as it does here.
 ///
 /// Each property broken is reported with the shortest sequence found that
-/// breaks it, as a [`Spec`](crate::spec::Spec) to paste and run
-/// ([`Breach::spec`]): each command with what the system replied, and
-/// the step that fails: the invariant's [`holds`](crate::spec::Spec::holds),
+/// breaks it, as a [`Story`](crate::story::Story) to paste and run
+/// ([`Breach::story`]): each command with what the system replied, and
+/// the step that fails: the invariant's [`holds`](crate::story::Story::holds),
 /// or the command that died. For a divergence, it says what the reference
 /// answered: it passes against the reference and fails against the system.
 ///
 /// ```
 /// # use alchemy_domain_test::prelude::*;
-/// # use alchemy_domain_test::spec::{Probe, Violation};
+/// # use alchemy_domain_test::story::{Probe, Violation};
 /// # use bank_domain::*;
 /// async fn the_total_is_never_negative(probe: &mut Probe<'_>) -> Result<(), Violation> {
 ///     let total = probe.query::<AccountTotal>(ForAccount { account: "a-1".into() }).await?;
@@ -90,7 +89,7 @@ impl Verify {
 ///     Ok(())
 /// }
 ///
-/// Verify::driver(&HostDriver::new(bank()))
+/// Verify::driver(&InMemory::new(bank()))
 ///     .commands([
 ///         act(DepositMoney { account_id: "a-1".into(), amount: 50.into() }),
 ///         act(WithdrawMoney { account_id: "a-1".into(), amount: 30.into() }),
@@ -106,7 +105,7 @@ pub struct OfDriver<'a, D, Reference = NoReference> {
     system: &'a D,
     reference: Reference,
     /// The services provided, as the steps that provide them.
-    provided: DynSpec,
+    provided: DynStory,
     invariants: Vec<Claim>,
 }
 
@@ -151,7 +150,7 @@ pub(crate) struct Probed {
 
 impl<D: Driver, Ref> Verify<OfDriver<'_, D, Ref>> {
     /// A service every command and query is sent with (who is calling), as
-    /// a spec's `provide`: each counterexample provides it first.
+    /// a story's `provide`: each counterexample provides it first.
     pub fn provide<T: Debug + 'static>(mut self, service: T) -> Self {
         let provided = std::mem::take(&mut self.of.provided);
         self.of.provided = provided.provide_on(
@@ -165,8 +164,8 @@ impl<D: Driver, Ref> Verify<OfDriver<'_, D, Ref>> {
     /// What the system must hold, named: an `async` closure (or `async fn`)
     /// that asks the system's queries through a [`Probe`] and says why not
     /// with a [`Violation`]. It is checked on every fresh session and after every
-    /// command, so it must only ask. The same check is a spec's
-    /// [`holds`](crate::spec::Spec::holds) step, which its counterexample
+    /// command, so it must only ask. The same check is a story's
+    /// [`holds`](crate::story::Story::holds) step, which its counterexample
     /// ends with.
     pub fn invariant(
         mut self,
@@ -180,7 +179,8 @@ impl<D: Driver, Ref> Verify<OfDriver<'_, D, Ref>> {
 
 impl<'a, D: Driver> Verify<OfDriver<'a, D>> {
     /// Compare the system with a reference: another driver of the same
-    /// system (a [`HostDriver`](crate::driver::HostDriver) of the model it
+    /// system (the model it is meant to behave as, in memory: an
+    /// [`InMemory`](crate::driver::InMemory)
     /// is meant to behave as, say). Every command goes to both, and so does
     /// every clock move; they must answer it the same, as they must each
     /// query given with [`probe`](Verify::probe).

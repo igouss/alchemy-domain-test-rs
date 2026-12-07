@@ -37,7 +37,7 @@ Model::builder("Bank")
     .rewrite::<DeleteAccount>()                  // const DELETES: bool = true;
     .compaction::<BringForward>()                    // BringForward: Default, or compaction_with(|r| ..): `archive` keeps what it replaces
 
-story().scenario()
+Story::new()
     .given(&sam, [opened("sam"), deposited(100, 100)])
     .rewrite(&sam, ForgetOwner { owner: "sam".into() })
     .view::<AccountHolder>("sam-1", Holder { owner: Some(Str::default()), .. })

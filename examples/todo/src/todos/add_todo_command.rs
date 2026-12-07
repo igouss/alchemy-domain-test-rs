@@ -1,6 +1,9 @@
 use super::{Todo, TodoStore};
 use crate::TodoApp;
+use alchemy_domain_test::driver::Sends;
+use alchemy_domain_test::model::Services;
 use alchemy_domain_test::prelude::*;
+use std::future::ready;
 
 /// Add a todo, under an id of the caller's.
 #[derive(Clone, Debug, PartialEq, Message)]
@@ -21,15 +24,21 @@ impl Command for AddTodo {
     type Reply = Todo;
 }
 
-/// Add it, open, at the service's time: the todo added.
-pub fn add_todo<T: TodoStore>(app: &mut TodoApp<T>, add: AddTodo) -> Exit<Todo, AddRejection> {
-    if add.title.is_empty() {
-        return Exit::Failure(AddRejection::EmptyTitle);
+impl<T: TodoStore + 'static> Sends<AddTodo> for TodoApp<T> {
+    /// Add it, open, at the service's time: the todo added.
+    fn send(
+        &mut self,
+        add: AddTodo,
+        _: &Services,
+    ) -> impl Future<Output = Exit<Todo, AddRejection>> {
+        ready(if add.title.is_empty() {
+            Exit::Failure(AddRejection::EmptyTitle)
+        } else if self.store.get(&add.id).is_some() {
+            Exit::Failure(AddRejection::AlreadyAdded)
+        } else {
+            let todo = Todo { id: add.id, title: add.title, done: false, added: self.now };
+            self.store.put(todo.clone());
+            Exit::Success(todo)
+        })
     }
-    if app.store.get(&add.id).is_some() {
-        return Exit::Failure(AddRejection::AlreadyAdded);
-    }
-    let todo = Todo { id: add.id, title: add.title, done: false, added: app.now };
-    app.store.put(todo.clone());
-    Exit::Success(todo)
 }

@@ -1,7 +1,7 @@
 //! A compaction rolls an instance's history up, and a view key that folded
 //! what it replaces keeps it; a roll-up that would lose state is refused.
 
-use super::{deposit, deposited, forget_sam, opened, story};
+use super::{deposit, deposited, forget_sam, in_memory, opened};
 use alchemy_domain_test::prelude::*;
 use bank_domain::*;
 
@@ -12,8 +12,7 @@ fn withdrawn(amount: i64, balance_after: i64) -> AccountEvent {
 #[test]
 fn a_compaction_rolls_the_history_up_and_views_keep_what_they_built() {
     let sam = Account::at("sam-1");
-    story()
-        .scenario()
+    Story::new()
         .given(&sam, [opened("sam"), deposited(100, 100), withdrawn(30, 70)])
         .compact::<BringForward>(&sam)
         .then(
@@ -32,14 +31,13 @@ fn a_compaction_rolls_the_history_up_and_views_keep_what_they_built() {
         )
         .when(deposit("sam-1", 5))
         .then(&sam, [deposited(5, 75)])
-        .check();
+        .check_on(&in_memory());
 }
 
 #[test]
 fn a_rewrite_after_a_compaction_reaches_what_the_views_kept() {
     let sam = Account::at("sam-1");
-    story()
-        .scenario()
+    Story::new()
         .given(&sam, [opened("sam"), deposited(100, 100)])
         .compact::<BringForward>(&sam)
         .rewrite(&sam, forget_sam())
@@ -56,7 +54,7 @@ fn a_rewrite_after_a_compaction_reaches_what_the_views_kept() {
             "sam-1",
             Holder { owner: Some(Str::default()), balance: 100.into(), folded: 2 },
         )
-        .check();
+        .check_on(&in_memory());
 }
 
 /// Loses the account's state: nothing may change.
@@ -79,11 +77,10 @@ fn a_compaction_that_would_lose_state_fails_the_story() {
         .build()
         .expect("a model");
     let sam = Account::at("sam-1");
-    let failed = Story::new(model)
-        .scenario()
+    let failed = Story::new()
         .given(&sam, [opened("sam"), deposited(100, 100)])
         .compact::<Forget>(&sam)
-        .outcome()
+        .outcome_on(&InMemory::new(model))
         .expect_err("the compaction is refused");
     assert_eq!(
         failed.reason(),
@@ -123,14 +120,13 @@ fn rewriting_or_compacting_an_instance_that_recorded_nothing_leaves_no_trace() {
         .build()
         .expect("a model");
     let (sam, nobody) = (Account::at("sam-1"), Account::at("nobody-1"));
-    Story::new(model)
-        .scenario()
+    Story::new()
         .given(&sam, [opened("sam")])
         .rewrite(&nobody, forget_sam())
         .compact::<BringForward>(&nobody)
         .then_nothing(&nobody)
         .query::<KnownAccounts>((), vec!["sam-1".to_string()])
-        .check();
+        .check_on(&InMemory::new(model));
 }
 
 #[test]
@@ -162,11 +158,10 @@ fn a_policy_compacts_a_closed_period_and_its_view_keeps_what_it_built() {
         .build()
         .expect("a model");
     let sam = Account::at("sam-1");
-    Story::new(model)
-        .scenario()
+    Story::new()
         .given(&sam, [opened("sam"), deposited(100, 100)])
         .when(FlagAccount { account_id: "sam-1".into(), risk: 90.into() })
         .state_is(&sam, |account| account.flagged && account.balance == 100)
         .view::<AccountSummary>("sam-1", Summary { balance: 100.into(), movements: 1 })
-        .check();
+        .check_on(&InMemory::new(model));
 }

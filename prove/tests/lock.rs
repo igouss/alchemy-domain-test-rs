@@ -62,7 +62,7 @@ macro_rules! gauge {
                 mode: alchemy_domain_test::verify::LockMode,
             ) -> Verify {
                 let model = Model::builder("Gauges").aggregate::<Gauge>().build().unwrap();
-                Verify::new(&Story::new(model))
+                Verify::new(&InMemory::new(model))
                     .commands([act(Set { to: 50.into() })])
                     .walks(2, 3)
                     .prove(Prove::<Gauge>::new())
@@ -297,7 +297,7 @@ fn a_rule_no_prover_reads_is_kept_by_name() {
     let file = lock_file("names");
     let verify = |file: &PathBuf| {
         let model = Model::builder("Gauges").aggregate::<locked::Gauge>();
-        Verify::new(&Story::new(model.build().unwrap()))
+        Verify::new(&InMemory::new(model.build().unwrap()))
             .commands([act(locked::Set { to: 50.into() })])
             .walks(2, 3)
             .lock(file)

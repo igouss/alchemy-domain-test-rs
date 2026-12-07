@@ -11,9 +11,9 @@ use alchemy_domain_test::verify::Standing;
 
 #[test]
 fn verify_finds_the_sequence_that_breaks_a_rule() {
-    let story = Story::new(trials());
+    let model = InMemory::new(trials());
     let verify = || {
-        Verify::new(&story)
+        Verify::new(&model)
             .commands([act(start("t-1")), act(ConvertTrial { id: "t-1".into() })])
             .walks(20, 6)
     };
@@ -37,7 +37,7 @@ fn verify_finds_the_sequence_that_breaks_a_rule() {
         [
             "Trial.AConvertedTrialNeverExpires (transition) is broken: Trial/t-1 went from Converted to Expired",
             "  The sequence that breaks it, as a story:",
-            "    story.scenario()",
+            "    Story::new()",
             "        .when(StartTrial { id: \"t-1\", email: \"t-1@example.com\" })",
             "        .when(ConvertTrial { id: \"t-1\" })",
             "        .clock(Timestamp::parse(\"2026-01-15T00:00:00.000Z\").unwrap())",
@@ -54,21 +54,20 @@ fn verify_finds_the_sequence_that_breaks_a_rule() {
     // commands' `String` fields need `.into()`, as printed commands always have.
     let t1 = Trial::at("t-1");
     EXPIRY_IGNORES_CONVERSION.with(|flag| flag.set(true));
-    let replayed = story
-        .scenario()
+    let replayed = Story::new()
         .when(StartTrial { id: "t-1".into(), email: "t-1@example.com".into() })
         .when(ConvertTrial { id: "t-1".into() })
         .clock(Timestamp::parse("2026-01-15T00:00:00.000Z").unwrap())
         .then(&t1, [trial_started("t-1"), TrialEvent::TrialConverted, TrialEvent::TrialExpired])
-        .outcome();
+        .outcome_on(&model);
     EXPIRY_IGNORES_CONVERSION.with(|flag| flag.set(false));
     replayed.expect("the pasted steps replay the break");
 }
 
 #[test]
 fn verify_says_what_it_did_not_look_at() {
-    let story = Story::new(trials());
-    let not = Verify::new(&story).run().expect_err("no commands");
+    let model = InMemory::new(trials());
+    let not = Verify::new(&model).run().expect_err("no commands");
     assert_eq!(
         not.message,
         [
@@ -79,7 +78,7 @@ fn verify_says_what_it_did_not_look_at() {
         ]
         .join("\n")
     );
-    let not = Verify::new(&story)
+    let not = Verify::new(&model)
         .commands([act(ConvertTrial { id: "t-1".into() })])
         .run()
         .expect_err("nothing commits");

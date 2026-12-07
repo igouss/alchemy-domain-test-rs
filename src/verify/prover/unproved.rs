@@ -1,7 +1,7 @@
 //! Why a rule no sequence breaks is not proved, as a report says it.
 
 use super::Verdict;
-use crate::story::scenario_lines;
+use crate::story::story_lines;
 use std::fmt;
 
 /// Why a rule no sequence breaks is not proved.
@@ -101,7 +101,7 @@ impl Unproved {
                     ];
                     if !c.steps.is_empty() {
                         lines.push(format!("{indent}From that state, as a story:"));
-                        lines.extend(scenario_lines(&c.steps, &format!("{indent}  ")));
+                        lines.extend(story_lines(&c.steps, &format!("{indent}  ")));
                     }
                     lines
                 }

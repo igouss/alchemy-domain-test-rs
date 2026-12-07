@@ -113,8 +113,8 @@ impl Handles<Clear> for Counter {
     fn reply(_: &CounterState, _: &Clear) {}
 }
 
-fn counters() -> Story {
-    Story::new(
+fn counters() -> InMemory {
+    InMemory::new(
         Model::builder("Counters")
             .aggregate::<Counter>()
             .build()

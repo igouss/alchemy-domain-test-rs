@@ -60,7 +60,7 @@ let proof: Proof = Prove::<Account>::new()  // every command Account lists, each
     .run();
 
 // or, as upstream's Verify does it:
-Verify::new(&story).commands([..]).prove(Prove::<Account>::new()..).require_proved([RuleId::new("Account", "NeverOverdrawn")]).lock("verify.lock").check();
+Verify::new(&InMemory::new(bank())).commands([..]).prove(Prove::<Account>::new()..).require_proved([RuleId::new("Account", "NeverOverdrawn")]).lock("verify.lock").check();
 ```
 
 `#[derive(Symbolic)]` covers the following, and the `#[symbolic(..)]` field attributes add to it:
@@ -132,13 +132,13 @@ The same aggregate in `Verify` (`tests/verify/account.rs`):
 ```text
 Account.NeverOverdrawn (invariant) is broken: Account/ is AccountState { owner: None, balance: -26, flagged: false }
   The sequence that breaks it, as a story:
-    story.scenario()
+    Story::new()
         .when(DepositMoney { account_id: "", amount: -26 })
 
   ✗ Account.NeverOverdrawn (invariant): broken, looked at 65 times
   ✓ Account.AFlaggedAccountStaysFlagged (transition): proved, looked at 65 times
   ! Account.DepositMoney dies: Int addition overflowed, on DepositMoney { account_id: "", amount: 8193 } from AccountState { owner: None, balance: 9223372036854767616, flagged: false }, a state the rules allow
-      story.scenario()
+      Story::new()
           .clock(Timestamp::parse("1997-08-28T17:19:39.010Z").unwrap())
           // from AccountState { owner: None, balance: 9223372036854767616, flagged: false }, a state the rules allow
           .when(DepositMoney { account_id: "", amount: 8193 })  // dies: Int addition overflowed
@@ -157,7 +157,7 @@ Dial.InRange is required to be proved, and is only checked
       not proved: Double breaks it from DialState { level: 541 }, a state the rules allow
       No sequence that was run reaches that state. If none can, say so in an invariant, and this one is proved.
       From that state, as a story:
-        story.scenario()
+        Story::new()
             .clock(Timestamp::parse("1970-01-01T00:00:01.810Z").unwrap())
             // from DialState { level: 541 }, a state the rules allow
             .when(Double)

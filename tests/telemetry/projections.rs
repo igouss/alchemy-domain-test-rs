@@ -8,12 +8,11 @@ use alchemy_domain_test::telemetry::{Counter, Histogram, Link, SpanKind};
 /// A deposit on Sam's opened account: a view folds it, the ledger projects it.
 fn deposited_story() -> Recorder {
     let (story, recorder) = traced();
-    story
-        .scenario()
+    Story::new()
         .given(&Account::at("a-1"), [opened("sam"), deposited(10, 10)])
         .when(deposit("a-1", 30))
         .then(&Account::at("a-1"), [deposited(30, 40)])
-        .check();
+        .check_on(&story);
     recorder
 }
 

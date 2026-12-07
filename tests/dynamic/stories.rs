@@ -1,20 +1,20 @@
 //! Stories of the `Counter` model: its commands, saga, view, query and
 //! stubbed operation, a host callback that faults, and the clock.
 
-use super::{counter, failure, msg, of, recording, score, story};
+use super::{counter, failure, in_memory, msg, of, recording, score};
+use alchemy_domain_test::driver::InMemory;
 use alchemy_domain_test::dynamic::{
-    Advance, AggregateSpec, Check, ClockAt, CommandSpec, DynScenario, Fault, Halt, ModelSpec, Name,
+    Advance, AggregateSpec, Check, ClockAt, CommandSpec, DynStory, Fault, Halt, ModelSpec, Name,
     OperationRef, Origin, PolicyHandler, PolicySourceSpec, PolicySpec, Val,
 };
 use alchemy_domain_test::message::{Defect, Exit};
 use alchemy_domain_test::query::PageOptions;
 use alchemy_domain_test::saga::SagaStatus;
-use alchemy_domain_test::story::Story;
 use std::rc::Rc;
 
 #[test]
 fn a_model_defined_at_run_time_runs_its_story() {
-    DynScenario::new()
+    DynStory::new()
         .when(msg("Add", "c-1", 2))
         .then(&counter(), [msg("Added", "c-1", 2)])
         .replied(msg("Count", "", 2))
@@ -31,25 +31,25 @@ fn a_model_defined_at_run_time_runs_its_story() {
         )
         .when(msg("Add", "c-1", 0))
         .rejected(msg("NotPositive", "c-1", 0))
-        .outcome(&story())
+        .outcome_on(&in_memory())
         .unwrap_or_else(|halt| panic!("{halt:?}"));
 }
 
 #[test]
 fn a_saga_of_a_model_defined_at_run_time_waits_for_its_signal() {
-    DynScenario::new()
+    DynStory::new()
         .start("Waiter", "w-1", msg("Start", "", 0))
         .saga("Waiter", "w-1", SagaStatus::Running)
         .signal("Waiter", "w-1", "Go", msg("Go", "", 3))
         .saga("Waiter", "w-1", SagaStatus::Completed(msg("Done", "", 3)))
-        .outcome(&story())
+        .outcome_on(&in_memory())
         .unwrap_or_else(|halt| panic!("{halt:?}"));
 }
 
 #[test]
 fn a_failing_check_shows_what_it_expected() {
     let failed = failure(
-        DynScenario::new()
+        &DynStory::new()
             .when(msg("Add", "c-1", 2))
             .then(&counter(), [msg("Added", "c-1", 2)])
             .call(&score(), |_| true)
@@ -62,7 +62,7 @@ fn a_failing_check_shows_what_it_expected() {
 
 #[test]
 fn a_host_callback_that_faults_halts_the_run() {
-    let halted = DynScenario::new().when(msg("Boom", "c-1", 1)).outcome(&story());
+    let halted = DynStory::new().when(msg("Boom", "c-1", 1)).outcome_on(&in_memory());
     let Err(Halt::Faulted(fault)) = halted else {
         panic!("expected the run to halt with a fault, got {halted:?}");
     };
@@ -91,7 +91,7 @@ fn a_command_whose_target_faults_halts_the_run_before_it_is_sent() {
         )
         .build()
         .expect("the model is well defined");
-    let halted = DynScenario::new().when(msg("Add", "c-1", 1)).outcome(&Story::new(model));
+    let halted = DynStory::new().when(msg("Add", "c-1", 1)).outcome_on(&InMemory::new(model));
     let Err(Halt::Faulted(fault)) = halted else {
         panic!("expected the run to halt with a fault, got {halted:?}");
     };
@@ -119,7 +119,7 @@ fn a_command_whose_decide_dies_fails_its_step_and_records_nothing() {
         )
         .build()
         .expect("the model is well defined");
-    let outcome = DynScenario::new().when(msg("Add", "c-1", 1)).outcome(&Story::new(model));
+    let outcome = DynStory::new().when(msg("Add", "c-1", 1)).outcome_on(&InMemory::new(model));
     let Err(Halt::Failed(failed)) = outcome else {
         panic!("expected the story to fail, got {outcome:?}");
     };
@@ -151,10 +151,10 @@ fn a_call_to_an_operation_the_model_does_not_declare_dies() {
         )
         .build()
         .expect("the model is well defined");
-    let outcome = DynScenario::new()
+    let outcome = DynStory::new()
         .when(msg("Add", "c-1", 1))
         .then(&counter(), [msg("Added", "c-1", 1)])
-        .outcome(&Story::new(model));
+        .outcome_on(&InMemory::new(model));
     let Err(Halt::Failed(failed)) = outcome else {
         panic!("expected the story to fail, got {outcome:?}");
     };
@@ -166,13 +166,13 @@ fn a_call_to_an_operation_the_model_does_not_declare_dies() {
 
 #[test]
 fn a_clock_step_at_what_is_not_a_time_fails() {
-    let failed = failure(DynScenario::new().clock(ClockAt::parse("next tuesday")));
+    let failed = failure(&DynStory::new().clock(ClockAt::parse("next tuesday")));
     assert_eq!(failed.reason(), "Clock: next tuesday is not a time");
 }
 
 #[test]
 fn the_clock_only_moves_forward_by_a_duration() {
-    let failed = failure(DynScenario::new().advance(Advance::millis(-3_600_000)));
+    let failed = failure(&DynStory::new().advance(Advance::millis(-3_600_000)));
     assert_eq!(failed.reason(), "Advance: the clock only moves forward, not by -1h");
     assert_eq!(
         failed.to_string(),
@@ -185,7 +185,7 @@ fn the_clock_only_moves_forward_by_a_duration() {
         ]
         .join("\n")
     );
-    let failed = failure(DynScenario::new().advance(Advance::Invalid("Infinity".into())));
+    let failed = failure(&DynStory::new().advance(Advance::Invalid("Infinity".into())));
     assert_eq!(failed.reason(), "Advance: Infinity is not a duration");
     assert_eq!(
         failed.to_string(),
@@ -205,7 +205,7 @@ fn replied_after_a_query_asserts_nothing_it_could_see() {
     // A typed story cannot write this (`replied` follows only a `when`); a
     // story built at run time can, and its step fails.
     let failed = failure(
-        DynScenario::new()
+        &DynStory::new()
             .query(
                 "CountOf",
                 msg("Ask", "c-1", 0),

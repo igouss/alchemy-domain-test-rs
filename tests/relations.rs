@@ -67,21 +67,21 @@ fn claim(handle: &str, owner: &str) -> alchemy_domain_test::verify::Action {
 
 #[test]
 fn an_aggregate_named_twice_is_two_instances_of_it() {
-    let story = Story::new(
+    let model = InMemory::new(
         Model::builder("Handles")
             .aggregate::<Handle>()
             .relation::<(Handle, Handle)>("NobodyHoldsTwo", one_each)
             .build()
             .expect("the handles are well defined"),
     );
-    let report = Verify::new(&story)
+    let report = Verify::new(&model)
         .commands([claim("ann", "a"), claim("bob", "b")])
         .walks(0, 0)
         .run()
         .expect("each holds one handle");
     assert_eq!(report.rules[0].kind, RuleKind::Relation);
     assert_eq!(report.rules[0].standing, Standing::Checked);
-    let not = Verify::new(&story)
+    let not = Verify::new(&model)
         .commands([claim("ann", "a"), claim("bob", "a")])
         .walks(0, 0)
         .run()

@@ -1,7 +1,7 @@
 //! The todo list, event-sourced: each todo an aggregate, its commands those
 //! of the todo service, and the service's queries answered from the
 //! todos' states. The reference the service is verified against, and a
-//! second implementation every spec of the service holds of.
+//! second implementation every story of the service holds of.
 
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::query::{Ask, Page, PageRequest};

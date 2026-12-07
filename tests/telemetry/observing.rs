@@ -6,7 +6,7 @@
 use super::dynamic::{Value, accounts_with};
 use super::*;
 use alchemy_domain_test::dynamic::{
-    DynScenario, Name, OperationAdapter, OperationRef, OperationSpec, Origin, PolicyHandler,
+    DynStory, Name, OperationAdapter, OperationRef, OperationSpec, Origin, PolicyHandler,
     PolicySourceSpec, PolicySpec, RunCause, SagaHandler, SagaSpec, StreamRef, Val,
 };
 use alchemy_domain_test::message::Exit;
@@ -60,14 +60,14 @@ fn a_saga_that_observes_its_runs_is_told_its_cause_and_the_runtime_records_no_ru
     };
     let recorder = Recorder::new();
     let test = context("test-trace", "test-span");
-    let story = Story::new(accounts_with(|model| model.saga(echo)))
+    let in_memory = InMemory::new(accounts_with(|model| model.saga(echo)))
         .telemetry(recorder.clone())
         .continuing(test.clone());
-    DynScenario::new()
+    DynStory::new()
         .start("Echo", "run-1", balance())
         .then(&StreamRef::aggregate("Account", "a-1"), [deposited(7)])
         .saga("Echo", "run-1", SagaStatus::Completed(balance()))
-        .outcome(&story)
+        .outcome_on(&in_memory)
         .expect("the story passes");
 
     // Its flow is named after its key, and it was started in the test's span;
@@ -113,15 +113,15 @@ fn an_adapter_that_observes_its_calls_runs_in_the_callers_span() {
         }
     };
     let recorder = Recorder::new();
-    let story = Story::new(model)
+    let in_memory = InMemory::new(model)
         .telemetry(recorder.clone())
         .adapt_operation(&score, OperationAdapter::observing(adapter));
-    DynScenario::new()
+    DynStory::new()
         .when(deposit("a-1", 5))
         .then(&StreamRef::aggregate("Account", "a-1"), [deposited(5)])
         .call(&score, |_| true)
         .returned(&score, balance())
-        .outcome(&story)
+        .outcome_on(&in_memory)
         .expect("the story passes");
 
     // The adapter ran in the policy's span, and the runtime recorded no

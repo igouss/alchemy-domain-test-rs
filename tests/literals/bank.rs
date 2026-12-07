@@ -8,24 +8,21 @@ use bank_domain::*;
 #[story]
 fn deposits_and_replies_with_the_balance() {
     let account = Account::at("a-1");
-    Story::new(bank())
-        .scenario()
+    Story::new()
         .given(&account, [AccountEvent::MoneyDeposited { amount: 50, balance_after: 50 }])
         .when(DepositMoney { account_id: "a-1", amount: 100 })
         .then(&account, [AccountEvent::MoneyDeposited { amount: 100, balance_after: 150 }])
         .replied(Balance { balance: 150 })
         .when(DepositMoney { account_id: "a-1", amount: 20_000 })
         .rejected(DepositRejection::TooLarge { max: 10_000 })
-        .check();
+        .check_on(&InMemory::new(bank()));
 }
 
 #[test]
 #[story]
 fn the_owner_withdraws_within_the_balance() {
     let a1 = Account::at("a-1");
-    Story::new(bank())
-        .stub::<Score>()
-        .scenario()
+    Story::new()
         .given(
             &a1,
             [
@@ -40,15 +37,14 @@ fn the_owner_withdraws_within_the_balance() {
         .when(WithdrawMoney { account_id: "a-1", amount: 100 })
         .rejected(WithdrawRejection::InsufficientFunds { balance: 70, requested: 100 })
         .state(&a1, AccountState { owner: Some("sam"), balance: 70, ..AccountState::default() })
-        .check();
+        .check_on(&InMemory::new(bank()).stub::<Score>());
 }
 
 #[test]
 #[story]
 fn an_account_brought_forward_overdrawn_refuses_a_withdrawal() {
     let a1 = Account::at("a-1");
-    Story::new(bank())
-        .scenario()
+    Story::new()
         .given(
             &a1,
             [AccountEvent::BalanceBroughtForward { owner: None, balance: -20, flagged: false }],
@@ -58,7 +54,7 @@ fn an_account_brought_forward_overdrawn_refuses_a_withdrawal() {
         .when(DepositMoney { account_id: "a-1", amount: 50 })
         .then(&a1, [AccountEvent::MoneyDeposited { amount: 50, balance_after: 30 }])
         .replied(Balance { balance: 30 })
-        .check();
+        .check_on(&InMemory::new(bank()));
 }
 
 #[test]
@@ -66,22 +62,19 @@ fn an_account_brought_forward_overdrawn_refuses_a_withdrawal() {
 fn variables_stand_beside_literals() {
     let a1 = Account::at("a-1");
     let amount = Int::new(30);
-    Story::new(bank())
-        .scenario()
+    Story::new()
         .given(&a1, [AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }])
         .when(WithdrawMoney { account_id: "a-1", amount })
         .then(&a1, [AccountEvent::MoneyWithdrawn { amount, balance_after: amount + 40 }])
         .replied(Balance { balance: amount + 40 })
-        .check();
+        .check_on(&InMemory::new(bank()));
 }
 
 #[test]
 #[story]
 fn a_transfer_moves_money_between_two_accounts() {
     let (a1, a2, t1) = (Account::at("a-1"), Account::at("a-2"), Transfer::at("t-1"));
-    Story::new(bank())
-        .stub::<Score>()
-        .scenario()
+    Story::new()
         .given(&a1, [AccountEvent::MoneyDeposited { amount: 500, balance_after: 500 }])
         .when(RequestTransfer { transfer_id: "t-1", from: "a-1", to: "a-2", amount: 200 })
         .then(&a1, [AccountEvent::MoneyWithdrawn { amount: 200, balance_after: 300 }])
@@ -94,22 +87,21 @@ fn a_transfer_moves_money_between_two_accounts() {
             ],
         )
         .saga::<ExecuteTransfer>("t-1", SagaStatus::Completed(()))
-        .check();
+        .check_on(&InMemory::new(bank()).stub::<Score>());
 }
 
 #[test]
 #[story]
 fn the_ledger_totals_the_movements() {
     let a1 = Account::at("a-1");
-    Story::new(bank())
-        .scenario()
+    Story::new()
         .when(DepositMoney { account_id: "a-1", amount: 100 })
         .then(&a1, [AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }])
         .when(DepositMoney { account_id: "a-1", amount: 50 })
         .then(&a1, [AccountEvent::MoneyDeposited { amount: 50, balance_after: 150 }])
         .replied(Balance { balance: 150 })
         .query::<AccountTotal>(ForAccount { account: "a-1" }, Total { total: 150, movements: 2 })
-        .check();
+        .check_on(&InMemory::new(bank()));
 }
 
 #[test]

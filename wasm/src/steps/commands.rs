@@ -4,7 +4,7 @@ use super::instance;
 use crate::def::ModelDef;
 use crate::js::{self, get, invalid};
 use crate::value::JsVal;
-use alchemy_domain_test::dynamic::{DynScenario, Val};
+use alchemy_domain_test::dynamic::{DynStory, Val};
 use alchemy_domain_test::story::Expected;
 use wasm_bindgen::JsValue;
 
@@ -28,38 +28,30 @@ fn expected(item: &JsValue) -> Result<Expected<Val>, JsValue> {
 }
 
 /// A `Given` step: events already recorded on an instance.
-pub(super) fn given(
-    def: &ModelDef,
-    sc: DynScenario,
-    step: &JsValue,
-) -> Result<DynScenario, JsValue> {
+pub(super) fn given(def: &ModelDef, story: DynStory, step: &JsValue) -> Result<DynStory, JsValue> {
     let stream = instance(def, step)?;
     let events = js::list(&get(step, "events"), "events")?
         .iter()
         .map(|event| JsVal::from_js(event).map(Val::new))
         .collect::<Result<Vec<_>, _>>()?;
-    Ok(sc.given(&stream, events))
+    Ok(story.given(&stream, events))
 }
 
 /// A `When` step: a command sent, under its `commandId` when the step names one.
-pub(super) fn when(sc: DynScenario, step: &JsValue) -> Result<DynScenario, JsValue> {
+pub(super) fn when(story: DynStory, step: &JsValue) -> Result<DynStory, JsValue> {
     let command = Val::new(JsVal::command(&get(step, "command"))?);
     Ok(match js::optional_string(&get(step, "commandId"), "When's commandId")? {
-        Some(command_id) => sc.when_as(&command_id, command),
-        None => sc.when(command),
+        Some(command_id) => story.when_as(&command_id, command),
+        None => story.when(command),
     })
 }
 
 /// A `Then` step: the events the last command recorded on an instance.
-pub(super) fn then(
-    def: &ModelDef,
-    sc: DynScenario,
-    step: &JsValue,
-) -> Result<DynScenario, JsValue> {
+pub(super) fn then(def: &ModelDef, story: DynStory, step: &JsValue) -> Result<DynStory, JsValue> {
     let stream = instance(def, step)?;
     let events = js::list(&get(step, "events"), "events")?
         .iter()
         .map(expected)
         .collect::<Result<Vec<_>, _>>()?;
-    Ok(if events.is_empty() { sc.then_nothing(&stream) } else { sc.then(&stream, events) })
+    Ok(if events.is_empty() { story.then_nothing(&stream) } else { story.then(&stream, events) })
 }

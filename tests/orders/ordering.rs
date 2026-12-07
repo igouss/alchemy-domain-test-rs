@@ -4,7 +4,7 @@
 
 use super::{StartTrial, Trial, TrialEvent, start, started, trial_started};
 use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::story::{After, Scenario, StepStatus};
+use alchemy_domain_test::story::{After, StepStatus, WhiteBox};
 
 #[derive(Clone, Debug, PartialEq, Message)]
 pub enum RegistryEvent {
@@ -93,8 +93,8 @@ impl Reacts<Trial> for Admission {
     }
 }
 
-fn writers() -> Story {
-    Story::new(
+fn writers() -> InMemory {
+    InMemory::new(
         Model::builder("Writers")
             .aggregate::<Trial>()
             .aggregate::<Registry>()
@@ -108,8 +108,7 @@ fn writers() -> Story {
 #[test]
 fn events_two_policies_write_have_no_order() {
     let (t1, all) = (Trial::at("t-1"), Registry::at("all"));
-    writers()
-        .scenario()
+    Story::new()
         .when(start("t-1"))
         .then(&t1, [trial_started("t-1")])
         .then(
@@ -119,14 +118,13 @@ fn events_two_policies_write_have_no_order() {
                 RegistryEvent::Admitted { trial: "t-1".into() },
             ])],
         )
-        .check();
+        .check_on(&writers());
 }
 
 #[test]
 fn an_ordered_then_fails_in_the_order_it_does_not_hold() {
     let (t1, all) = (Trial::at("t-1"), Registry::at("all"));
-    let failed = writers()
-        .scenario()
+    let failed = Story::new()
         .when(start("t-1"))
         .then(&t1, [trial_started("t-1")])
         .then(
@@ -136,7 +134,7 @@ fn an_ordered_then_fails_in_the_order_it_does_not_hold() {
                 RegistryEvent::Admitted { trial: "t-1".into() },
             ],
         )
-        .outcome()
+        .outcome_on(&writers())
         .expect_err("one order breaks it");
     assert_eq!(
         failed.order(),
@@ -154,7 +152,7 @@ fn an_ordered_then_fails_in_the_order_it_does_not_hold() {
 fn a_story_with_more_orders_than_it_checks_fails_at_its_end() {
     // Each start sets off two writes to the registry, in either order: nine
     // starts have 512 orders.
-    fn registered<Last>(story: Scenario<Last>, n: usize) -> Scenario<After<StartTrial>> {
+    fn registered<R, L>(story: Story<R, L>, n: usize) -> Story<WhiteBox, After<StartTrial>> {
         let id = format!("t-{n}");
         story.when(start(&id)).then(&Trial::at(&id), [trial_started(&id)]).then(
             &Registry::at("all"),
@@ -165,8 +163,8 @@ fn a_story_with_more_orders_than_it_checks_fails_at_its_end() {
         )
     }
     let failed = (1..9)
-        .fold(registered(writers().scenario(), 0), registered)
-        .outcome()
+        .fold(registered(Story::new(), 0), registered)
+        .outcome_on(&writers())
         .expect_err("more than 256 orders");
     assert_eq!(
         failed.reason(),
@@ -196,27 +194,26 @@ fn groups_nest() {
     );
     let history = [r("1"), a("2"), r("2"), a("1"), r("3")];
     let story = || {
-        writers()
-            .scenario()
+        Story::new()
             .when(Write { event: r("1") })
             .when(Write { event: a("2") })
             .when(Write { event: r("2") })
             .when(Write { event: a("1") })
             .when(Write { event: r("3") })
     };
-    story().then(&all, history.clone()).check();
+    story().then(&all, history.clone()).check_on(&writers());
     story()
         .then(
             &all,
             [any_order([in_order([r("1"), r("2")]), in_order([a("2"), a("1")])]), r("3").into()],
         )
-        .check();
+        .check_on(&writers());
     let failed = story()
         .then(
             &all,
             [any_order([in_order([r("2"), r("1")]), in_order([a("2"), a("1")])]), r("3").into()],
         )
-        .outcome()
+        .outcome_on(&writers())
         .expect_err("r2 is not before r1");
     assert_eq!(
         failed.to_string(),
@@ -237,7 +234,8 @@ fn groups_nest() {
         ]
         .join("\n")
     );
-    let failed = story().then(&all, [r("1"), a("2")]).outcome().expect_err("three more events");
+    let failed =
+        story().then(&all, [r("1"), a("2")]).outcome_on(&writers()).expect_err("three more events");
     assert_eq!(
         failed.reason(),
         "committed events no step asserts (assert them with then): Registry/all: Recorded { trial: \"2\" }, Admitted { trial: \"1\" }, Recorded { trial: \"3\" } (from step 3)"

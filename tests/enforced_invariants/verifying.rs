@@ -5,7 +5,7 @@ use super::{purses, spend};
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::verify::{RuleId, Standing};
 
-fn standing(story: &Story) -> Standing {
+fn standing(story: &InMemory) -> Standing {
     let not = Verify::new(story)
         .commands([act(spend("p-1", 5))])
         .run()
@@ -19,6 +19,6 @@ fn standing(story: &Story) -> Standing {
 
 #[test]
 fn verify_finds_the_break_whether_the_story_enforces_invariants_or_not() {
-    assert_eq!(standing(&Story::new(purses())), Standing::Broken);
-    assert_eq!(standing(&Story::new(purses()).enforce_invariants()), Standing::Broken);
+    assert_eq!(standing(&InMemory::new(purses())), Standing::Broken);
+    assert_eq!(standing(&InMemory::new(purses()).enforce_invariants()), Standing::Broken);
 }

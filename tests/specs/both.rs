@@ -1,9 +1,8 @@
-//! One spec, two banks: a CRUD service over tables, and the event-sourced
-//! model run by a host. Each spec says only what a client observes, so
+//! One story, two banks: a CRUD service over tables, and the event-sourced
+//! model in memory. Each story says only what a client does and sees, so
 //! both hold it.
 
 use super::{at, balance, crud_bank, customer, deposit, model_bank, of, open, withdraw};
-use alchemy_domain_test::host::Host;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::query::{Page, PageOptions};
 use bank_domain::*;
@@ -17,9 +16,9 @@ fn row(seq: u32, amount: i64) -> LedgerRow {
     }
 }
 
-fn deposits_add_up_to_the_balance() -> Spec {
-    Spec::new()
-        .setup(open("a-1", "sam"))
+fn deposits_add_up_to_the_balance() -> Story {
+    Story::new()
+        .when(open("a-1", "sam"))
         .when(deposit("a-1", 100))
         .replied(balance(100))
         .when(deposit("a-1", 50))
@@ -29,10 +28,10 @@ fn deposits_add_up_to_the_balance() -> Spec {
         .query::<AccountTotal>(of("a-1"), Total { total: 150.into(), movements: 2 })
 }
 
-fn only_the_owner_withdraws_and_never_beyond_the_balance() -> Spec {
-    Spec::new()
-        .setup(open("a-1", "sam"))
-        .setup(deposit("a-1", 2000))
+fn only_the_owner_withdraws_and_never_beyond_the_balance() -> Story {
+    Story::new()
+        .when(open("a-1", "sam"))
+        .when(deposit("a-1", 2000))
         .provide(customer("sam"))
         .when(withdraw("a-1", 1500))
         .replied(balance(500))
@@ -46,12 +45,12 @@ fn only_the_owner_withdraws_and_never_beyond_the_balance() -> Spec {
         .rejected(WithdrawRejection::NotOwner)
 }
 
-fn the_owner_pages_through_the_movements() -> Spec {
-    Spec::new()
-        .setup(open("a-1", "sam"))
-        .setup(deposit("a-1", 10))
-        .setup(deposit("a-1", 20))
-        .setup(deposit("a-1", 30))
+fn the_owner_pages_through_the_movements() -> Story {
+    Story::new()
+        .when(open("a-1", "sam"))
+        .when(deposit("a-1", 10))
+        .when(deposit("a-1", 20))
+        .when(deposit("a-1", 30))
         .provide(customer("sam"))
         // Two a page by default.
         .query_rows::<AccountMovements>(of("a-1"), PageOptions::new(), [row(2, 10), row(3, 20)])
@@ -72,7 +71,7 @@ fn the_owner_pages_through_the_movements() -> Spec {
 }
 
 #[test]
-fn the_crud_bank_holds_every_spec() {
+fn the_crud_bank_holds_every_story() {
     let bank = crud_bank();
     deposits_add_up_to_the_balance().check_on(&bank);
     only_the_owner_withdraws_and_never_beyond_the_balance().check_on(&bank);
@@ -80,7 +79,7 @@ fn the_crud_bank_holds_every_spec() {
 }
 
 #[test]
-fn the_event_sourced_bank_holds_the_same_specs() {
+fn the_event_sourced_bank_holds_the_same_stories() {
     let bank = model_bank();
     deposits_add_up_to_the_balance().check_on(&bank);
     only_the_owner_withdraws_and_never_beyond_the_balance().check_on(&bank);
@@ -88,14 +87,14 @@ fn the_event_sourced_bank_holds_the_same_specs() {
 }
 
 #[test]
-fn a_host_driver_moves_the_model_clock_only_forward() {
-    Spec::new()
+fn the_model_in_memory_moves_its_clock_only_forward() {
+    Story::new()
         .clock(at("2026-02-01"))
         .advance(std::time::Duration::from_secs(60))
         .when(deposit("a-1", 1))
         .replied(balance(1))
         .check_on(&model_bank());
-    let failed = Spec::new()
+    let failed = Story::new()
         .clock(at("2026-02-01"))
         .clock(at("2026-01-15"))
         .outcome_on(&model_bank())
@@ -109,10 +108,10 @@ fn a_host_driver_moves_the_model_clock_only_forward() {
 #[test]
 fn what_a_command_sets_off_failing_fails_its_step() {
     // No adapter of the fraud check: the policy a large withdrawal sets off dies calling it.
-    let bank = HostDriver::new(bank());
-    Spec::new().when(deposit("a-1", 2000)).replied(balance(2000)).check_on(&bank);
-    let failed = Spec::new()
-        .setup(deposit("a-1", 2000))
+    let bank = InMemory::new(bank());
+    Story::new().when(deposit("a-1", 2000)).replied(balance(2000)).check_on(&bank);
+    let failed = Story::new()
+        .when(deposit("a-1", 2000))
         .when(withdraw("a-1", 1500))
         .replied(balance(500))
         .outcome_on(&bank)
@@ -120,21 +119,45 @@ fn what_a_command_sets_off_failing_fails_its_step() {
     assert_eq!(failed.step(), 2);
     assert_eq!(
         failed.reason(),
-        "When: WithdrawMoney died: what it set off failed: policy FraudScreening ← MoneyWithdrawn (Account/a-1#2) died: FraudCheck.score is called, and the host has no adapter for it"
+        "a policy or projection failed: policy FraudScreening ← MoneyWithdrawn (Account/a-1#2) died: FraudCheck.score is called, and the story neither stubs it nor has an adapter for it"
     );
 }
 
 #[test]
-fn a_host_driver_starts_each_run_on_a_fresh_host() {
-    let bank = HostDriver::with(|| {
-        Host::builder(bank())
-            .provide(customer("sam"))
-            .adapter::<Score, _, _>(|_| async { Ok(Scored { risk: 0.into() }) })
-    });
-    let spec =
-        Spec::new().when(open("a-1", "sam")).replied(()).when(withdraw("a-1", 1)).rejected(
-            WithdrawRejection::InsufficientFunds { balance: 0.into(), requested: 1.into() },
-        );
-    spec.check_on(&bank);
-    spec.check_on(&bank);
+fn what_a_command_sets_off_failing_kills_the_model_taken_a_command_at_a_time() {
+    // As a driver a verification sends one command at a time, the model in
+    // memory settles after each, and says what it set off that failed.
+    let not = Verify::driver(&InMemory::new(bank()))
+        .commands([act(deposit("a-1", 2000)), act(withdraw("a-1", 1500))])
+        .walks(0, 0)
+        .run()
+        .expect_err("the policy died");
+    assert_eq!(
+        not.message,
+        [
+            "the system never dies is broken: WithdrawMoney { account_id: \"a-1\", amount: 1500 } died: what it set off failed: policy FraudScreening ← MoneyWithdrawn (Account/a-1#2) died: FraudCheck.score is called, and the host has no adapter for it",
+            "  The shortest sequence found that breaks it (2 commands: every shorter sequence was run), as a story:",
+            "    Story::new()",
+            "        .when(DepositMoney { account_id: \"a-1\", amount: 2000 })",
+            "        .replied(Balance { balance: 2000 })",
+            "        .when(WithdrawMoney { account_id: \"a-1\", amount: 1500 })",
+            "",
+            "  ✗ the system never dies: broken, looked at 10 times",
+            "  6 sequences run: every sequence of up to 2 commands, and no walks",
+        ]
+        .join("\n")
+    );
+}
+
+#[test]
+fn the_model_in_memory_starts_each_run_afresh() {
+    let bank = model_bank();
+    let story = Story::new()
+        .provide(customer("sam"))
+        .when(open("a-1", "sam"))
+        .replied(())
+        .when(withdraw("a-1", 1))
+        .rejected(WithdrawRejection::InsufficientFunds { balance: 0.into(), requested: 1.into() });
+    story.check_on(&bank);
+    story.check_on(&bank);
 }

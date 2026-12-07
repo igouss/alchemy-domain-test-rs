@@ -89,7 +89,7 @@ fn ladder() -> Verify {
         })
         .build()
         .expect("the ladder is well defined");
-    Verify::new(&Story::new(model))
+    Verify::new(&InMemory::new(model))
         .commands([act(Climb { id: "c-1".into() }), act(Rest { id: "c-1".into() })])
 }
 
@@ -147,7 +147,7 @@ fn verifying_a_model_walks_it_unless_told_not_to() {
         [
             "Ladder.NobodyReachesTheTop (model invariant) is broken: it does not hold with nothing left to react",
             "  The sequence that breaks it, as a story:",
-            "    story.scenario()",
+            "    Story::new()",
             "        .when(Climb { id: \"c-1\" })",
             "        .when(Climb { id: \"c-1\" })",
             "        .when(Climb { id: \"c-1\" })",

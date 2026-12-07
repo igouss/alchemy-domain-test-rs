@@ -2,11 +2,11 @@
 //! engine records them (Telemetry.ts, and its spans in Kernel.ts, Model.ts,
 //! Saga.ts, ExternalSystem.ts and Query.ts).
 //!
-//! A story records nothing unless it is given a [`Tracer`] or a [`Meter`]
-//! ([`Story::tracer`](crate::story::Story::tracer),
-//! [`Story::meter`](crate::story::Story::meter), or both at once with
-//! [`Story::telemetry`](crate::story::Story::telemetry)); without them it
-//! builds no span and no attribute. `Verify` never records any.
+//! A story records nothing unless the model it runs on is given a [`Tracer`]
+//! or a [`Meter`] ([`InMemory::tracer`](crate::driver::InMemory::tracer),
+//! [`InMemory::meter`](crate::driver::InMemory::meter), or both at once with
+//! [`InMemory::telemetry`](crate::driver::InMemory::telemetry)); without
+//! them it builds no span and no attribute. `Verify` never records any.
 //!
 //! - Each command sent is a [`SpanName::Send`] (client), whose child the
 //!   [`SpanName::Decide`] (server) decides and commits it; each event it

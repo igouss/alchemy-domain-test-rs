@@ -20,9 +20,9 @@
 //!   [`Fold`](crate::view::Fold), [`TriggerVal`], [`EntryVal`],
 //!   [`EmissionVal`], [`SlotVal`], [`ReadsVal`], [`RewrittenVal`],
 //!   [`BatchVal`], [`DeliveryVal`].
-//! - `Dyn*`: the by-name face of a typed builder: [`DynScenario`] of a
-//!   [`Scenario`](crate::story::Scenario), [`DynSpec`] of a
-//!   [`Spec`](crate::spec::Spec). [`Story`](crate::story::Story),
+//! - `Dyn*`: the by-name face of a typed builder: [`DynStory`] of a
+//!   [`Story`](crate::story::Story).
+//!   [`InMemory`](crate::driver::InMemory),
 //!   [`Effects`](crate::effects::Effects) and [`Host`](crate::host::Host)
 //!   take names in methods of their own (`stub_operation`, `send_val`,
 //!   `state_on`, ...).
@@ -44,10 +44,10 @@
 //!
 //! ```
 //! use alchemy_domain_test::dynamic::{
-//!     AggregateSpec, Check, CommandSpec, DynScenario, Fault, ModelSpec, StreamRef, Val,
+//!     AggregateSpec, Check, CommandSpec, DynStory, Fault, ModelSpec, StreamRef, Val,
 //! };
+//! use alchemy_domain_test::driver::InMemory;
 //! use alchemy_domain_test::message::{Exit, Message};
-//! use alchemy_domain_test::story::Story;
 //!
 //! /// The values the host hands over. A binding wraps its language's values;
 //! /// here one enum stands in for them, tagged by its variant.
@@ -104,14 +104,14 @@
 //!
 //! let account = StreamRef::aggregate("Account", "a-1");
 //! let deposit = |amount| Val::new(Value::Deposit { account: "a-1".into(), amount });
-//! DynScenario::new()
+//! DynStory::new()
 //!     .when(deposit(100))
 //!     .then(&account, [Val::new(Value::Deposited { amount: 100 })])
 //!     .replied(Val::new(Value::Balance { balance: 100 }))
 //!     .when(deposit(20_000))
 //!     .rejected(Val::new(Value::TooLarge))
 //!     .state(&account, Check::equals(Val::new(Value::Balance { balance: 100 })))
-//!     .outcome(&Story::new(bank))
+//!     .outcome_on(&InMemory::new(bank))
 //!     .expect("the story passes");
 //! ```
 
@@ -177,8 +177,7 @@ pub use val::Val;
 pub use view::{DeliveryVal, Emit, FoldInto, FoldVal, KeysOf, ViewSourceSpec, ViewSpec};
 
 pub use crate::runtime::EmissionVal;
-pub use crate::spec::dyn_spec::DynSpec;
 pub use crate::story::dialect::{Dialect, Ended, RustDialect, Term};
-pub use crate::story::dyn_scenario::DynScenario;
+pub use crate::story::dyn_story::DynStory;
 pub use crate::story::report::Halt;
 pub use crate::story::step::Check;

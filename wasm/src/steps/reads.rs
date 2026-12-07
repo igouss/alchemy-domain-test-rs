@@ -5,35 +5,31 @@ use crate::def::ModelDef;
 use crate::js::{self, get, has, invalid};
 use crate::shapes;
 use crate::value::JsVal;
-use alchemy_domain_test::dynamic::{Check, DynScenario, EmissionVal, Val};
+use alchemy_domain_test::dynamic::{Check, DynStory, EmissionVal, Val};
 use wasm_bindgen::JsValue;
 
 /// A `View` step: a view key's state, or that it has none.
-pub(super) fn view(
-    def: &ModelDef,
-    sc: DynScenario,
-    step: &JsValue,
-) -> Result<DynScenario, JsValue> {
+pub(super) fn view(def: &ModelDef, story: DynStory, step: &JsValue) -> Result<DynStory, JsValue> {
     let view = def.view(&text(step, "view")?)?.name.clone();
     let key = js::key(&get(step, "key"), "key")?;
     Ok(if get(step, "none").is_truthy() {
-        sc.view_none(view, &key)
+        story.view_none(view, &key)
     } else {
-        sc.view(view, &key, check(step)?)
+        story.view(view, &key, check(step)?)
     })
 }
 
 /// An `Emitted` step: the events a view key emitted, or a check of them.
 pub(super) fn emitted(
     def: &ModelDef,
-    sc: DynScenario,
+    story: DynStory,
     step: &JsValue,
-) -> Result<DynScenario, JsValue> {
+) -> Result<DynStory, JsValue> {
     let view = def.view(&text(step, "view")?)?.name.clone();
     let key = js::key(&get(step, "key"), "key")?;
     Ok(if has(step, "check") {
         let check = js::function(&get(step, "check"), "check")?;
-        sc.emitted_is(view, &key, move |entries: &[EmissionVal]| {
+        story.emitted_is(view, &key, move |entries: &[EmissionVal]| {
             let entry = |entry: &EmissionVal| {
                 let event = entry.event.downcast_ref::<JsVal>()?;
                 let state = entry.state.downcast_ref::<JsVal>()?;
@@ -49,16 +45,16 @@ pub(super) fn emitted(
             .iter()
             .map(|event| JsVal::from_js(event).map(partial))
             .collect::<Result<Vec<_>, _>>()?;
-        sc.emitted(view, &key, events)
+        story.emitted(view, &key, events)
     })
 }
 
 /// A `Streamed` step: the next entries of a stream key.
 pub(super) fn streamed(
     def: &ModelDef,
-    sc: DynScenario,
+    story: DynStory,
     step: &JsValue,
-) -> Result<DynScenario, JsValue> {
+) -> Result<DynStory, JsValue> {
     // Upstream compares the next entries with equality, not partially.
     let stream = def.stream(&text(step, "stream")?)?.name.clone();
     let key = js::key(&get(step, "key"), "key")?;
@@ -67,9 +63,9 @@ pub(super) fn streamed(
         .map(|event| JsVal::from_js(event).map(|event| Check::equals(Val::new(event))))
         .collect::<Result<Vec<_>, _>>()?;
     Ok(if events.is_empty() {
-        sc.streamed_nothing(stream, &key)
+        story.streamed_nothing(stream, &key)
     } else {
-        sc.streamed(stream, &key, events)
+        story.streamed(stream, &key, events)
     })
 }
 
@@ -77,11 +73,7 @@ pub(super) fn streamed(
 /// matched partially), `partial` (a result, matched partially), `check` (a
 /// function of the result: a throw fails the step with what it threw), or
 /// none of them: the query refuses the caller.
-pub(super) fn query(
-    def: &ModelDef,
-    sc: DynScenario,
-    step: &JsValue,
-) -> Result<DynScenario, JsValue> {
+pub(super) fn query(def: &ModelDef, story: DynStory, step: &JsValue) -> Result<DynStory, JsValue> {
     let query = def.query(&text(step, "query")?)?;
     let name = query.name.clone();
     let input = Val::new(value(step, "input")?);
@@ -97,19 +89,19 @@ pub(super) fn query(
             .iter()
             .map(|row| JsVal::from_js(row).map(partial))
             .collect::<Result<Vec<_>, _>>()?;
-        sc.query_rows::<JsVal>(name, input, page, rows)
+        story.query_rows::<JsVal>(name, input, page, rows)
     } else if has(step, "partial") {
         let expected = partial(value(step, "partial")?);
         if paged {
             return Err(invalid(format!("partial: {name} is a paged query; give its rows")));
         }
-        sc.query(name, input, page, expected)
+        story.query(name, input, page, expected)
     } else if let Some(check) = check {
-        sc.query_is(name, input, page, move |answer: &Val| {
+        story.query_is(name, input, page, move |answer: &Val| {
             let given = shapes::answer(answer, paged).map_err(|fault| fault.to_string())?;
             check.call1(&JsValue::UNDEFINED, &given).map(drop).map_err(|error| js::describe(&error))
         })
     } else {
-        sc.query_rejected(name, input, page)
+        story.query_rejected(name, input, page)
     })
 }

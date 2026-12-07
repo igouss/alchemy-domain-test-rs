@@ -9,15 +9,14 @@ use alchemy_domain_test::telemetry::Counter;
 fn a_failed_call_ends_its_span_as_a_failure_and_counts_failed() {
     let (story, recorder) = traced();
     let a1 = Account::at("a-1");
-    story
-        .scenario()
+    Story::new()
         .given(&a1, [deposited(5000, 5000)])
         .when(withdraw("a-1", 2000))
         .then(&a1, [withdrawn(2000, 3000)])
         .call(|score: &Score| score.amount == 2000)
         .fail::<Score>(ScoringUnavailable)
         .then_nothing(&a1)
-        .check();
+        .check_on(&story);
 
     let score = one(&recorder, "Domain.external FraudCheck.score");
     assert_eq!(exit(&score), &SpanExit::Failure("ScoringUnavailable".into()));
@@ -41,15 +40,12 @@ fn a_failed_call_ends_its_span_as_a_failure_and_counts_failed() {
 #[test]
 fn a_run_that_dies_ends_as_a_defect_and_counts_it() {
     let recorder = Recorder::new();
-    Story::new(lines())
-        .stub::<Dial>()
-        .telemetry(recorder.clone())
-        .scenario()
+    Story::new()
         .start::<Calling>("c-1", ())
         .call(|dial: &Dial| dial.id == "c-1")
         .die::<Dial>("the line dropped")
         .saga::<Calling>("c-1", SagaStatus::Died("the line dropped".into()))
-        .check();
+        .check_on(&InMemory::new(lines()).stub::<Dial>().telemetry(recorder.clone()));
 
     let run = one(&recorder, "Domain.saga Calling");
     let dial = one(&recorder, "Domain.external Remote.dial");

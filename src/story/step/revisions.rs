@@ -3,14 +3,14 @@
 use crate::runtime::Run;
 
 /// A story whose next step, a rewrite or a compaction, is done quietly:
-/// see [`Scenario::quietly`](crate::story::Scenario::quietly).
+/// see [`Story::quietly`](crate::story::Story::quietly).
 #[must_use = "a story goes on only with the rewrite or compaction it does quietly"]
 #[derive(Debug)]
 pub struct Quietly<S>(pub(in crate::story) S);
 
 /// What a `Revise` step runs on its instance.
 #[derive(Clone, Copy)]
-pub(in crate::story) enum Revising {
+pub(crate) enum Revising {
     Rewrite,
     Compact,
 }

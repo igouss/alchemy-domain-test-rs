@@ -69,21 +69,20 @@ impl Rewrites<Account> for Holders {
     }
 }
 
-fn story() -> Story {
+fn in_memory() -> InMemory {
     let model = Model::builder("Accounts")
         .aggregate::<Account>()
         .projection_with(|resources| Holders { handed: resources.shared() })
         .rewrite::<ForgetOwner>()
         .build()
         .expect("a model");
-    Story::new(model)
+    InMemory::new(model)
 }
 
 #[test]
 fn a_changed_input_is_a_new_row_of_its_key_whose_routes_share_its_position() {
     let sam = Account::at("sam");
-    story()
-        .scenario()
+    Story::new()
         .given(&sam, [opened("sam")])
         .rewrite(&sam, forget_sam())
         .resource::<Handed>(|handed| {
@@ -95,16 +94,15 @@ fn a_changed_input_is_a_new_row_of_its_key_whose_routes_share_its_position() {
                     "rewrite holder @2 had/-",
                 ]
         })
-        .check();
+        .check_on(&in_memory());
 }
 
 #[test]
 fn an_event_newly_given_to_a_key_is_an_ordinary_input_there() {
     let sam = Account::at("sam");
-    story()
-        .scenario()
+    Story::new()
         .given(&sam, [opened("sam")])
         .rewrite(&sam, forget_sam())
         .resource::<Handed>(|handed| handed.of("") == ["project holder @1"])
-        .check();
+        .check_on(&in_memory());
 }

@@ -254,7 +254,7 @@ fn orders(shop: &World<'_>) -> impl Iterator<Item = (String, OrderState)> {
 
 /// A shop that reviews its big orders. Two of its rules are true and two are
 /// not: a big order can be placed, and a risky one is held.
-fn shop() -> Story {
+fn shop() -> InMemory {
     let model = Model::builder("Shop")
         .aggregate::<Order>()
         .view::<Spend>()
@@ -281,7 +281,7 @@ fn shop() -> Story {
         })
         .build()
         .expect("the shop is well defined");
-    Story::new(model).stub::<Score>()
+    InMemory::new(model).stub::<Score>()
 }
 
 /// Mirrors "a broken rule fails with the sequence as a story to paste into
@@ -315,13 +315,13 @@ fn a_broken_rule_fails_with_the_sequence_as_a_story() {
         [
             "Shop.NoOrderIsBig (model invariant) is broken: it does not hold with nothing left to react",
             "  The sequence that breaks it, as a story:",
-            "    story.scenario()",
+            "    Story::new()",
             "        .when(Place { id: \"A\", total: 100 })",
             "        .call::<Score>(|op| *op == Score { order_id: \"A\", total: 100 })",
             "        .succeed::<Score>(Scored { risk: 10 })",
             "Shop.NoOrderIsHeld (model invariant) is broken: it does not hold with nothing left to react",
             "  The sequence that breaks it, as a story:",
-            "    story.scenario()",
+            "    Story::new()",
             "        .when(Place { id: \"A\", total: 100 })",
             "        .call::<Score>(|op| *op == Score { order_id: \"A\", total: 100 })",
             "        .succeed::<Score>(Scored { risk: 90 })",

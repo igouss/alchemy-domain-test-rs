@@ -4,18 +4,20 @@
 //!
 //! Declare a [`Model`](model::Model) from aggregates, views, policies,
 //! projections, streams, queries, decisions, rewrites and sagas, then specify
-//! its behaviour with a [`Story`](story::Story) and state what must always
-//! hold as rules that [`Verify`](verify::Verify) searches for a way to break.
+//! its behaviour with a [`Story`](story::Story), run on the model in memory
+//! ([`InMemory`](driver::InMemory)), and state what must always hold as
+//! rules that [`Verify`](verify::Verify) searches for a way to break.
 //!
 //! A system that is not event-sourced (a CRUD service over SQL, a hexagonal
-//! app, an HTTP API) is specified with a [`Spec`](spec::Spec): given / when /
-//! then over only what its clients do and observe, run against a
-//! [`Driver`](driver::Driver) of it. Any model is a driver as it is
-//! ([`HostDriver`](driver::HostDriver)), so one spec holds of both.
-//! [`Verify::driver`](verify::Verify::driver) searches a driver for the
-//! shortest sequence of commands that breaks an invariant of it, or that it
-//! answers otherwise than a reference does. Specs, drivers and their
-//! verification are an extension: upstream has none of them.
+//! app, an HTTP API) is specified by the same stories, told of only what
+//! its clients do and observe, run on a [`Driver`](driver::Driver) of it:
+//! an [`App`](driver::App) behind its own ports, say. A story of what a
+//! client sees runs on the model in memory and on the app alike, so one
+//! story holds of both; one that looks inside the model runs only in memory,
+//! and says so when it compiles. [`Verify::driver`](verify::Verify::driver)
+//! searches a driver for the shortest sequence of commands that breaks an
+//! invariant of it, or that it answers otherwise than a reference does.
+//! Drivers and their verification are an extension: upstream has none of them.
 //!
 //! Each public item has one home, a module named for its concept:
 //!
@@ -34,15 +36,14 @@
 //! | [`message`] | the values blocks exchange (`Message`, `Matches`, `Redacted`, `Never`), some variants of an event type (`Variants`, [`variants!`], and the `VariantTags` it checks them against), and how a handler ends (`Exit`, `Defect`) |
 //! | [`vault`] | sealed values and the story's vault |
 //! | [`time`] | `Timestamp` |
-//! | [`story`] | given / when / then stories: `Story`, `Scenario`, `StoryFailure`; `#[story]` and the literals it writes (`IntLiteral`, `StrLiteral`, `FloatLiteral`) |
-//! | [`spec`] | implementation-agnostic given / when / then, for any system behind a driver: `Spec`, `Probe` |
-//! | [`driver`] | a system under test behind a black-box boundary: `Driver`, `DriverBuilder`, `HostDriver` |
+//! | [`story`] | given / when / then stories, on any driver: `Story`, `StoryFailure`, `Probe`; `#[story]` and the literals it writes (`IntLiteral`, `StrLiteral`, `FloatLiteral`) |
+//! | [`driver`] | a system under test, which a story runs on: `Driver`, `InMemory`, `App`, `AppDriver` |
 //! | [`host`] | a model run outside a story, driven by its embedder: `Host` |
 //! | [`telemetry`] | the spans and metrics a story records: `Tracer`, `Meter`, `Recorder` |
 //! | [`verify`] | rule verification: `Verify`, `act`, `Report`; a driver's: `Verify::driver`, `DriverReport` |
 //! | [`verify::prover`] | the interface a prover implements for `Verify`: `Prover`, `Proof`, `Verdict` |
 //! | [`symbolic`] | values a proof reasons about: `Int`, `Str`, `Symbolic`; [`symbolic::backend`] for a prover |
-//! | [`dynamic`] | the erased layer the runtime works on, models defined at run time, and erased specs (`DynSpec`) |
+//! | [`dynamic`] | the erased layer the runtime works on, models defined at run time, and erased stories (`DynStory`) |
 //!
 //! [`prelude`] re-exports what a domain crate and its stories and
 //! verifications use routinely: `use alchemy_domain_test::prelude::*;`.
@@ -71,7 +72,6 @@ pub mod projection;
 pub mod query;
 pub mod rewrite;
 pub mod saga;
-pub mod spec;
 pub mod story;
 pub mod symbolic;
 pub mod telemetry;

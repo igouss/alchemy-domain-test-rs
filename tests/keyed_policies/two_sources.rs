@@ -176,8 +176,7 @@ fn a_keyed_policy_runs_per_route_over_two_sources() {
         .policy::<LargeMovements>()
         .build()
         .unwrap();
-    Story::new(model)
-        .scenario()
+    Story::new()
         .when(Deposit { wallet: "sam-1".into(), amount: 150 })
         .then(&Wallet::at("sam-1"), [WalletEvent::Deposited { amount: 150 }])
         .then(&Review::at("sam-1"), [flagged("Deposited")])
@@ -188,7 +187,7 @@ fn a_keyed_policy_runs_per_route_over_two_sources() {
         )
         .then(&Review::at("sam-1"), [flagged("Sent:out")])
         .then(&Review::at("kim-1"), [flagged("Sent:in")])
-        .check();
+        .check_on(&InMemory::new(model));
 }
 
 /// Lists one source twice, and one the model lacks.

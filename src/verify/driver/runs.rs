@@ -3,8 +3,7 @@
 
 use crate::driver::Driver;
 use crate::model::Services;
-use crate::spec::dyn_spec::DynSpec;
-use crate::spec::step::SpecStep;
+use crate::story::{DynStory, Step};
 
 use super::super::search::{Bounds, Halt, NO_COMMANDS, Tally};
 use super::super::{Action, NotVerified};
@@ -39,7 +38,7 @@ pub(super) struct DriverRuns<'s, D, R> {
     pub(super) reference: Option<&'s R>,
     pub(super) probes: &'s [Probed],
     pub(super) actions: &'s [Action],
-    pub(super) provided: &'s DynSpec,
+    pub(super) provided: &'s DynStory,
     pub(super) invariants: &'s [Claim],
     /// The services provided, given to every command and query.
     pub(super) services: Services,
@@ -49,10 +48,10 @@ pub(super) struct DriverRuns<'s, D, R> {
     properties: Vec<Property>,
 }
 
-/// How a finding shows its sequence: the spec that breaks the property
+/// How a finding shows its sequence: the story that breaks the property
 /// again, and for a divergence, what each side answered.
 pub(super) struct Shown {
-    pub(super) spec: DynSpec,
+    pub(super) story: DynStory,
     pub(super) answered: Option<Answered>,
 }
 
@@ -61,12 +60,12 @@ impl<'s, D: Driver, R: Driver> DriverRuns<'s, D, R> {
         system: &'s D,
         compared: Option<&'s Reference<'s, R>>,
         actions: &'s [Action],
-        provided: &'s DynSpec,
+        provided: &'s DynStory,
         invariants: &'s [Claim],
     ) -> DriverRuns<'s, D, R> {
         let mut services = Services::default();
         for step in &provided.steps {
-            if let SpecStep::Provide { key, value, .. } = step {
+            if let Step::Provide { key, value, .. } = step {
                 services.insert(key.clone(), value.clone());
             }
         }

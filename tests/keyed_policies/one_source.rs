@@ -2,7 +2,7 @@
 //! triggers for one key run in order, whatever instance they come from.
 
 use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::story::Scenario;
+use alchemy_domain_test::story::{After, WhiteBox};
 
 #[derive(Clone, Debug, PartialEq, Message)]
 pub enum BookingEvent {
@@ -111,8 +111,8 @@ impl Reacts<Booking> for NoteBookings {
     }
 }
 
-fn story() -> Story {
-    Story::new(
+fn in_memory() -> InMemory {
+    InMemory::new(
         Model::builder("Bookings")
             .aggregate::<Booking>()
             .aggregate::<Feed>()
@@ -133,13 +133,12 @@ fn noted(booking: &str, route: &str) -> FeedEvent {
 #[test]
 fn a_policy_runs_under_the_keys_and_routes_it_names() {
     let (b1, acme, sam) = (Booking::at("b-1"), Feed::at("acme"), Feed::at("sam"));
-    story()
-        .scenario()
+    Story::new()
         .when(book("b-1", "acme", Some("sam")))
         .then(&b1, [BookingEvent::Booked { org: "acme".into(), guest: Some("sam".into()) }])
         .then(&acme, [noted("b-1", "org")])
         .then(&sam, [noted("b-1", "guest")])
-        .check();
+        .check_on(&in_memory());
 }
 
 /// Books two bookings for one org at once (one turn, two sends).
@@ -211,7 +210,9 @@ impl Reacts<Booking> for NoteBookingsByInstance {
     }
 }
 
-fn fanned(keyed: bool) -> Scenario<impl Sized> {
+/// The bookings, their feed keyed by the org or by the instance, and the
+/// story of two bookings fanned out to it.
+fn fanned(keyed: bool) -> (InMemory, Story<WhiteBox, After<BookTwo>>) {
     let model =
         Model::builder("Bookings").aggregate::<Booking>().aggregate::<Feed>().policy::<FanOut>();
     let model = if keyed {
@@ -221,8 +222,7 @@ fn fanned(keyed: bool) -> Scenario<impl Sized> {
     };
     let acme = Feed::at("acme");
     let booked = BookingEvent::Booked { org: "acme".into(), guest: None };
-    Story::new(model.build().unwrap())
-        .scenario()
+    let story = Story::new()
         .when(BookTwo { org: "acme".into() })
         .then(&Booking::at("b-1"), [booked.clone()])
         .then(&Booking::at("b-2"), [booked])
@@ -233,16 +233,19 @@ fn fanned(keyed: bool) -> Scenario<impl Sized> {
                 noted("b-1", "org"),
                 noted("b-2", "org"),
             ],
-        )
+        );
+    (InMemory::new(model.build().unwrap()), story)
 }
 
 #[test]
 fn triggers_for_one_key_run_in_order_whatever_instance_they_come_from() {
     // Two bookings on two instances for one org: keyed by the org, their
     // reactions run in turn, so the feed has them in the order they were booked.
-    fanned(true).check();
+    let (bookings, story) = fanned(true);
+    story.check_on(&bookings);
     // Keyed by instance, the reactions write the feed in either order.
-    let failed = fanned(false).outcome().expect_err("another order is explored");
+    let (bookings, story) = fanned(false);
+    let failed = story.outcome_on(&bookings).expect_err("another order is explored");
     assert_eq!(
         failed.reason(),
         "Then: on Feed/acme\n  expected [Noted { booking: \"two\", route: None }, Noted { booking: \"b-1\", route: Some(\"org\") }, Noted { booking: \"b-2\", route: Some(\"org\") }]\n  actual   [Noted { booking: \"two\", route: None }, Noted { booking: \"b-2\", route: Some(\"org\") }, Noted { booking: \"b-1\", route: Some(\"org\") }]\n  The same events, in another order. 3 different commands wrote them in step 1; if the model does not order them, wrap them in any_order(...)\n  in another order of concurrent work: policy NoteBookings ← Booked (Booking/b-2#1) ran before policy NoteBookings ← Booked (Booking/b-1#1)"

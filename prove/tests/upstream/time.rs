@@ -200,8 +200,7 @@ fn a_decision_reads_the_clock_as_the_time_it_is_made_at() {
 #[test]
 fn a_command_reads_the_clock_as_the_time_it_is_handled_at() {
     let lease = Lease::at("l-1");
-    Story::new(Model::builder("Leases").aggregate::<Lease>().build().unwrap())
-        .scenario()
+    Story::new()
         // The lease is still running today, and has run out at the time of the commands.
         .given(&lease, [LeaseEvent::Granted { until: at("2100-01-01T00:00:00Z") }])
         .clock(at("2200-01-01T00:00:00Z"))
@@ -209,5 +208,5 @@ fn a_command_reads_the_clock_as_the_time_it_is_handled_at() {
         .rejected(Lapsed)
         .when(Trim { id: "l-1".into() })
         .state(&lease, LeaseState { until: at("2100-01-01T00:00:00Z") })
-        .check();
+        .check_on(&InMemory::new(Model::builder("Leases").aggregate::<Lease>().build().unwrap()));
 }

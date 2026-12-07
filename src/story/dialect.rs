@@ -9,7 +9,7 @@ use crate::dynamic::{Fault, Val};
 /// a report reads as that language's framework writes it: see
 /// [`Story::dialect`](crate::story::Story::dialect). What a report shows
 /// that is not one of the model's values (a Rust pattern a check matches,
-/// a service a spec provides) is written as its `Debug`.
+/// a service a story provides) is written as its `Debug`.
 pub trait Dialect: 'static {
     /// A value on the `expected` and `actual` lines of a failure.
     fn show(&self, value: &Val) -> String {

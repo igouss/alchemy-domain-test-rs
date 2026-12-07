@@ -1,4 +1,4 @@
-//! A story's steps, as a scenario records them: one [`Step`] per step, and
+//! A story's steps, as a story records them: one [`Step`] per step, and
 //! what the steps of each family hold, in a file per family.
 
 mod calls;
@@ -10,20 +10,20 @@ use crate::aggregate::{Aggregate, Ref};
 use crate::dynamic::{Advance, ClockAt, Key, Name, ServiceKey, StreamRef, StreamSpec, Val};
 use crate::message::Exit;
 use crate::model::Services;
-use crate::query::PageOptions;
 use crate::runtime::{RunStatus, Shared};
 use std::any::Any;
+use std::fmt::Debug;
 use std::rc::Rc;
 
-use super::{Dialect, ExpectedEvents, StepKind};
+use super::{Dialect, ExpectedEvents, ProbeCheck, StepKind};
 
 pub(super) use calls::{Ending, Op, named, shown};
 pub use commands::Sent;
 pub(super) use commands::{CommitGiven, shown_events};
 pub(crate) use commands::{Outcome, Sending};
 pub use reads::Check;
-pub(crate) use reads::QueryExpect;
 pub(super) use reads::{CheckEmitted, CheckEntries, CheckResources, Checking, Expectation};
+pub(crate) use reads::{Expecting, QueryExpect, QueryStep};
 pub use revisions::Quietly;
 pub(super) use revisions::{Revise, Revising};
 
@@ -33,7 +33,7 @@ pub(crate) fn summarize(dialect: &dyn Dialect, value: &Val) -> String {
 }
 
 /// Values on one line of a report, or `none` when there are none.
-pub(super) fn summarize_all<'v>(
+pub(in crate::story) fn summarize_all<'v>(
     dialect: &dyn Dialect,
     values: impl IntoIterator<Item = &'v Val>,
     none: &str,
@@ -48,7 +48,7 @@ pub(in crate::story) fn one_line(items: &[String], none: &str) -> String {
 }
 
 /// Text cut to `max` characters, the last one an ellipsis.
-pub(super) fn clip(text: &str, max: usize) -> String {
+pub(in crate::story) fn clip(text: &str, max: usize) -> String {
     if text.chars().count() > max {
         let mut out: String = text.chars().take(max - 1).collect();
         out.push('…');
@@ -60,7 +60,7 @@ pub(super) fn clip(text: &str, max: usize) -> String {
 
 /// An aggregate instance as a step names it: its stream, and its aggregate.
 #[derive(Clone)]
-pub(super) struct StreamId {
+pub(crate) struct StreamId {
     pub(super) stream: StreamRef,
     pub(super) key: Key,
 }
@@ -92,7 +92,7 @@ pub(super) type Provider = Rc<dyn Fn(&Sent<'_>) -> Result<Rc<dyn Any>, String>>;
 pub(super) type StartSaga = dyn Fn(&Shared, &Services);
 
 #[derive(Clone)]
-pub(super) enum Step {
+pub(crate) enum Step {
     Given {
         stream: StreamId,
         /// The events, on one line.
@@ -144,14 +144,7 @@ pub(super) enum Step {
         /// step's cursor, against the step: the new cursor, or why it does not pass.
         check: Rc<CheckEntries>,
     },
-    Query {
-        query: Key,
-        input: Val,
-        page: PageOptions,
-        /// What it expects, on one line (`: rows`), or nothing for a check or a rejection.
-        shown: Option<Shown>,
-        expect: QueryExpect,
-    },
+    Query(Rc<QueryStep>),
     Call {
         op: Op,
         /// Whether these are the arguments the step expects.
@@ -209,6 +202,13 @@ pub(super) enum Step {
         service: Name,
         key: ServiceKey,
         value: Rc<dyn Any>,
+        /// The value, as the story is written.
+        shown: Rc<dyn Debug>,
+    },
+    /// A check of what the system holds, named, that reads it through a probe.
+    Holds {
+        name: Name,
+        check: ProbeCheck,
     },
     /// A value the run's handlers share (a store), held against a check.
     Resource {
@@ -224,7 +224,7 @@ pub(super) enum Step {
 }
 
 impl Step {
-    pub(super) fn kind(&self) -> StepKind {
+    pub(crate) fn kind(&self) -> StepKind {
         match self {
             Step::Given { .. } => StepKind::Given,
             Step::When { .. } => StepKind::When,
@@ -251,11 +251,28 @@ impl Step {
             },
             Step::Provide { .. } | Step::ProvideWith { .. } => StepKind::Provide,
             Step::Resource { .. } => StepKind::Resource,
+            Step::Holds { .. } => StepKind::Holds,
         }
     }
 
+    /// Whether it looks inside the model (its history, events, states,
+    /// views, calls, sagas, command ids): a step only the model in memory runs.
+    pub(crate) fn looks_inside(&self) -> bool {
+        !matches!(
+            self,
+            Step::When { command_id: None, .. }
+                | Step::Rejected { .. }
+                | Step::Replied { .. }
+                | Step::Query(_)
+                | Step::Clock { .. }
+                | Step::Advance { .. }
+                | Step::Provide { .. }
+                | Step::Holds { .. }
+        )
+    }
+
     /// A one-line summary of the step, before it runs.
-    pub(super) fn describe(&self, dialect: &dyn Dialect) -> String {
+    pub(crate) fn describe(&self, dialect: &dyn Dialect) -> String {
         let brief = |value: &Val| summarize(dialect, value);
         let checked = |check: &Check| check.described(dialect);
         match self {
@@ -279,10 +296,13 @@ impl Step {
             Step::Streamed { stream, key, shown, .. } => {
                 format!("{}/{key}: {}", stream.name, shown(dialect))
             }
-            Step::Query { query, input, shown, .. } => format!(
-                "{query} {}{}",
-                brief(input),
-                shown.as_ref().map_or_else(String::new, |shown| format!(": {}", shown(dialect)))
+            Step::Query(step) => format!(
+                "{} {}{}",
+                step.query,
+                brief(&step.input),
+                step.shown
+                    .as_ref()
+                    .map_or_else(String::new, |shown| format!(": {}", shown(dialect)))
             ),
             Step::Call { op, .. } => op.call_name(),
             Step::Answer { op, answer } => format!(
@@ -314,6 +334,7 @@ impl Step {
             Step::Provide { service, .. } => service.to_string(),
             Step::Resource { resource, .. } => resource.to_string(),
             Step::ProvideWith { service, .. } => format!("{service} = (computed at each when)"),
+            Step::Holds { name, .. } => name.to_string(),
         }
     }
 }

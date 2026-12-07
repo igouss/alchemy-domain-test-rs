@@ -2,8 +2,8 @@ use alchemy_domain_test::prelude::*;
 use bank_domain::*;
 use std::time::Duration;
 
-fn story() -> Story {
-    Story::new(bank()).stub::<Score>()
+fn in_memory() -> InMemory {
+    InMemory::new(bank()).stub::<Score>()
 }
 
 fn opened(owner: &str) -> AccountEvent {
@@ -28,8 +28,7 @@ fn deposit(account: &str, amount: i64) -> DepositMoney {
 #[test]
 fn withdraws_within_the_balance_and_refuses_beyond_it() {
     let a1 = Account::at("a-1");
-    story()
-        .scenario()
+    Story::new()
         .given(&a1, [opened("sam"), deposited(100, 100)])
         .provide(CurrentActor::Customer("sam".into()))
         .when(withdraw("a-1", 30))
@@ -43,14 +42,13 @@ fn withdraws_within_the_balance_and_refuses_beyond_it() {
         .then_nothing(&a1)
         .state_is(&a1, |account| account.balance == 70)
         .state_is(&a1, |account| !account.flagged)
-        .check();
+        .check_on(&in_memory());
 }
 
 #[test]
 fn only_the_owner_may_withdraw() {
     let a1 = Account::at("a-1");
-    story()
-        .scenario()
+    Story::new()
         .given(&a1, [opened("sam"), deposited(100, 100)])
         .provide(CurrentActor::Customer("alex".into()))
         .when(withdraw("a-1", 10))
@@ -64,14 +62,13 @@ fn only_the_owner_may_withdraw() {
         })
         .when(withdraw("a-1", 10))
         .then(&a1, [withdrawn(10, 90)])
-        .check();
+        .check_on(&in_memory());
 }
 
 #[test]
 fn a_view_folds_the_events_it_is_given() {
     let a1 = Account::at("a-1");
-    story()
-        .scenario()
+    Story::new()
         .view_none::<AccountSummary>("a-1")
         .given(&a1, [deposited(100, 100)])
         .when(deposit("a-1", 50))
@@ -79,14 +76,13 @@ fn a_view_folds_the_events_it_is_given() {
         .view_is::<AccountSummary>("a-1", |summary| summary.balance == 150)
         .view_is::<AccountSummary>("a-1", |summary| summary.movements == 2)
         .view_none::<AccountSummary>("a-2")
-        .check();
+        .check_on(&in_memory());
 }
 
 #[test]
 fn a_risky_withdrawal_flags_the_account() {
     let a1 = Account::at("a-1");
-    story()
-        .scenario()
+    Story::new()
         .given(&a1, [deposited(5000, 5000)])
         .when(withdraw("a-1", 2000))
         .then(&a1, [withdrawn(2000, 3000)])
@@ -94,28 +90,26 @@ fn a_risky_withdrawal_flags_the_account() {
         .succeed::<Score>(Scored { risk: 95.into() })
         .then(&a1, [AccountEvent::AccountFlagged { risk: 95.into() }])
         .state_is(&a1, |account| account.flagged)
-        .check();
+        .check_on(&in_memory());
 }
 
 #[test]
 fn a_scoring_outage_flags_nothing() {
     let a1 = Account::at("a-1");
-    story()
-        .scenario()
+    Story::new()
         .given(&a1, [deposited(5000, 5000)])
         .when(withdraw("a-1", 2000))
         .then(&a1, [withdrawn(2000, 3000)])
         .call(|score: &Score| score.amount == 2000)
         .fail::<Score>(ScoringUnavailable)
         .then_nothing(&a1)
-        .check();
+        .check_on(&in_memory());
 }
 
 #[test]
 fn calls_are_named_when_several_wait() {
     let (a1, a2) = (Account::at("a-1"), Account::at("a-2"));
-    story()
-        .scenario()
+    Story::new()
         .given(&a1, [deposited(5000, 5000)])
         .given(&a2, [deposited(5000, 5000)])
         .when(withdraw("a-1", 1000))
@@ -128,14 +122,13 @@ fn calls_are_named_when_several_wait() {
         .succeed_as::<Score>("first", Scored { risk: 1.into() })
         .then(&a2, [AccountEvent::AccountFlagged { risk: 99.into() }])
         .then_nothing(&a1)
-        .check();
+        .check_on(&in_memory());
 }
 
 #[test]
 fn a_transfer_moves_money_between_two_accounts() {
     let (a1, a2, t1) = (Account::at("a-1"), Account::at("a-2"), Transfer::at("t-1"));
-    story()
-        .scenario()
+    Story::new()
         .given(&a1, [opened("sam"), deposited(500, 500)])
         .when(RequestTransfer {
             transfer_id: "t-1".into(),
@@ -158,14 +151,13 @@ fn a_transfer_moves_money_between_two_accounts() {
         )
         .saga::<ExecuteTransfer>("t-1", SagaStatus::Completed(()))
         .saga::<ExecuteTransfer>("t-2", SagaStatus::NotStarted)
-        .check();
+        .check_on(&in_memory());
 }
 
 #[test]
 fn a_transfer_the_destination_refuses_is_refunded() {
     let (a1, a2, t1) = (Account::at("a-1"), Account::at("a-2"), Transfer::at("t-1"));
-    story()
-        .scenario()
+    Story::new()
         .given(&a1, [deposited(500, 500)])
         .given(&a2, [AccountEvent::AccountFlagged { risk: 90.into() }])
         .when(RequestTransfer {
@@ -189,14 +181,13 @@ fn a_transfer_the_destination_refuses_is_refunded() {
             ],
         )
         .saga::<ExecuteTransfer>("t-1", SagaStatus::Rejected(TransferRefused::DestinationRefused))
-        .check();
+        .check_on(&in_memory());
 }
 
 #[test]
 fn a_large_transfer_waits_for_approval() {
     let (a1, a2, t1) = (Account::at("a-1"), Account::at("a-2"), Transfer::at("t-1"));
-    story()
-        .scenario()
+    Story::new()
         .given(&a1, [deposited(9000, 9000)])
         .when(RequestTransfer {
             transfer_id: "t-1".into(),
@@ -221,14 +212,13 @@ fn a_large_transfer_waits_for_approval() {
         .then(&a2, [deposited(6000, 6000)])
         .then(&t1, [TransferEvent::TransferCompleted])
         .saga::<ExecuteTransfer>("t-1", SagaStatus::Completed(()))
-        .check();
+        .check_on(&in_memory());
 }
 
 #[test]
 fn a_large_transfer_nobody_approves_times_out() {
     let (a1, t1) = (Account::at("a-1"), Transfer::at("t-1"));
-    story()
-        .scenario()
+    Story::new()
         .given(&a1, [deposited(9000, 9000)])
         .when(RequestTransfer {
             transfer_id: "t-1".into(),
@@ -250,14 +240,13 @@ fn a_large_transfer_nobody_approves_times_out() {
         .then(&t1, [TransferEvent::TransferFailed { reason: "not approved".into() }])
         .then_nothing(&a1)
         .saga::<ExecuteTransfer>("t-1", SagaStatus::Rejected(TransferRefused::NotApproved))
-        .check();
+        .check_on(&in_memory());
 }
 
 #[test]
 fn a_saga_is_started_from_outside_the_model() {
     let (a1, a2) = (Account::at("a-1"), Account::at("a-2"));
-    story()
-        .scenario()
+    Story::new()
         .given(&a1, [deposited(50, 50)])
         .start::<ExecuteTransfer>(
             "t-9",
@@ -267,12 +256,12 @@ fn a_saga_is_started_from_outside_the_model() {
         .then(&a2, [deposited(20, 20)])
         .then_nothing(&Transfer::at("t-9"))
         .saga::<ExecuteTransfer>("t-9", SagaStatus::Completed(()))
-        .check();
+        .check_on(&in_memory());
 }
 
 #[test]
 fn the_bank_keeps_its_rules() {
-    let report = Verify::new(&story())
+    let report = Verify::new(&in_memory())
         .commands([
             act(deposit("a-1", 700)),
             act(deposit("a-1", 20_000)),

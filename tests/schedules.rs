@@ -112,8 +112,8 @@ impl Reacts<Hold> for HoldDeadline {
     }
 }
 
-fn holds() -> Story {
-    Story::new(
+fn holds() -> InMemory {
+    InMemory::new(
         Model::builder("Holds")
             .aggregate::<Hold>()
             .policy_with(|resources| HoldDeadline(resources.shared()))
@@ -129,21 +129,19 @@ fn at(text: &str) -> Timestamp {
 #[test]
 fn a_scheduled_command_fires_when_it_is_due() {
     let h1 = Hold::at("h-1");
-    holds()
-        .scenario()
+    Story::new()
         .clock(at("2026-01-01T00:00:00Z"))
         .when(PlaceHold { id: "h-1".into() })
         .then(&h1, [HoldEvent::HoldPlaced])
         .clock(at("2026-01-01T01:00:00Z"))
         .then(&h1, [HoldEvent::HoldExpired])
-        .check();
+        .check_on(&holds());
 }
 
 #[test]
 fn an_unscheduled_command_never_fires() {
     let h1 = Hold::at("h-1");
-    holds()
-        .scenario()
+    Story::new()
         .clock(at("2026-01-01T00:00:00Z"))
         .when(PlaceHold { id: "h-1".into() })
         .when(ReleaseHold { id: "h-1".into() })
@@ -152,14 +150,13 @@ fn an_unscheduled_command_never_fires() {
         .then_nothing(&h1)
         .state(&h1, HoldStatus::Released)
         .resource::<Unscheduled>(|unscheduled| *unscheduled.0.borrow() == [Ok(())])
-        .check();
+        .check_on(&holds());
 }
 
 #[test]
 fn unscheduling_cancels_only_that_instance_s_command() {
     let (h1, h2) = (Hold::at("h-1"), Hold::at("h-2"));
-    holds()
-        .scenario()
+    Story::new()
         .clock(at("2026-01-01T00:00:00Z"))
         .when(PlaceHold { id: "h-1".into() })
         .when(PlaceHold { id: "h-2".into() })
@@ -169,14 +166,13 @@ fn unscheduling_cancels_only_that_instance_s_command() {
         .clock(at("2026-01-01T01:00:00Z"))
         .then_nothing(&h1)
         .then(&h2, [HoldEvent::HoldExpired])
-        .check();
+        .check_on(&holds());
 }
 
 #[test]
 fn a_release_after_the_command_fired_is_still_recorded_and_unscheduling_says_it_ran() {
     let h1 = Hold::at("h-1");
-    holds()
-        .scenario()
+    Story::new()
         .clock(at("2026-01-01T00:00:00Z"))
         .when(PlaceHold { id: "h-1".into() })
         .clock(at("2026-01-01T01:00:00Z"))
@@ -186,14 +182,13 @@ fn a_release_after_the_command_fired_is_still_recorded_and_unscheduling_says_it_
         .resource::<Unscheduled>(|unscheduled| {
             *unscheduled.0.borrow() == [Err(expiry(UnscheduleErrorKind::AlreadyExecuted, "h-1"))]
         })
-        .check();
+        .check_on(&holds());
 }
 
 #[test]
 fn unscheduling_twice_or_what_was_never_scheduled_fails() {
     let h1 = Hold::at("h-1");
-    holds()
-        .scenario()
+    Story::new()
         // never placed: nothing scheduled
         .when(ReleaseHold { id: "h-1".into() })
         .when(PlaceHold { id: "h-1".into() })
@@ -216,7 +211,7 @@ fn unscheduling_twice_or_what_was_never_scheduled_fails() {
                     Err(expiry(UnscheduleErrorKind::AlreadyCancelled, "h-1")),
                 ]
         })
-        .check();
+        .check_on(&holds());
 }
 
 // A ticket that stalls an hour after it opens or resumes, unless it is paused.
@@ -316,8 +311,8 @@ impl Reacts<Ticket> for StallTimer {
     }
 }
 
-fn tickets() -> Story {
-    Story::new(
+fn tickets() -> InMemory {
+    InMemory::new(
         Model::builder("Tickets").aggregate::<Ticket>().policy::<StallTimer>().build().unwrap(),
     )
 }
@@ -325,8 +320,7 @@ fn tickets() -> Story {
 #[test]
 fn a_timer_that_fired_as_a_no_op_fires_again_once_armed_again() {
     let t1 = Ticket::at("t-1");
-    tickets()
-        .scenario()
+    Story::new()
         .clock(at("2026-01-01T00:00:00Z"))
         .when(OpenTicket { id: "t-1".into() })
         .clock(at("2026-01-01T00:30:00Z"))
@@ -337,14 +331,13 @@ fn a_timer_that_fired_as_a_no_op_fires_again_once_armed_again() {
         .then(&t1, [TicketEvent::TicketResumed])
         .clock(at("2026-01-01T02:00:00Z"))
         .then(&t1, [TicketEvent::TicketStalled])
-        .check();
+        .check_on(&tickets());
 }
 
 #[test]
 fn a_pending_timer_is_replaced_not_doubled() {
     let t1 = Ticket::at("t-1");
-    tickets()
-        .scenario()
+    Story::new()
         .clock(at("2026-01-01T00:00:00Z"))
         .when(OpenTicket { id: "t-1".into() })
         .clock(at("2026-01-01T00:30:00Z"))
@@ -359,7 +352,7 @@ fn a_pending_timer_is_replaced_not_doubled() {
         .then_nothing(&t1)
         .clock(at("2026-01-01T01:30:00Z"))
         .then(&t1, [TicketEvent::TicketStalled])
-        .check();
+        .check_on(&tickets());
 }
 
 /// Without an id, each schedule is its own: two never replace each other.
@@ -391,8 +384,7 @@ fn schedules_without_an_id_never_replace_each_other() {
     let t1 = Ticket::at("t-1");
     let model =
         Model::builder("Reminders").aggregate::<Ticket>().policy::<TwoReminders>().build().unwrap();
-    Story::new(model)
-        .scenario()
+    Story::new()
         .clock(at("2026-01-01T00:00:00Z"))
         .when(OpenTicket { id: "t-1".into() })
         .then(&t1, [TicketEvent::TicketOpened])
@@ -402,5 +394,5 @@ fn schedules_without_an_id_never_replace_each_other() {
         .then(&t1, [TicketEvent::TicketResumed])
         .advance(Duration::from_hours(1))
         .then_nothing(&t1)
-        .check();
+        .check_on(&InMemory::new(model));
 }

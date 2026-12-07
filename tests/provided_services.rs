@@ -102,8 +102,8 @@ impl Reacts<Door> for Butler {
     }
 }
 
-fn house(as_the_system: bool) -> Story {
-    Story::new(
+fn house(as_the_system: bool) -> InMemory {
+    InMemory::new(
         Model::builder("House")
             .aggregate::<Door>()
             .policy_with(move |_| Butler { as_the_system })
@@ -114,20 +114,18 @@ fn house(as_the_system: bool) -> Story {
 
 #[test]
 fn what_a_policy_provides_around_its_send_reaches_decide() {
-    house(true)
-        .scenario()
+    Story::new()
         .provide(CurrentActor::Customer("sam".into()))
         .when(Knock { door: "front".into() })
         .then(&Door::at("front"), [DoorEvent::Knocked, DoorEvent::Opened])
-        .check();
+        .check_on(&house(true));
 }
 
 #[test]
 fn a_policy_that_provides_nothing_sends_under_the_storys_services() {
-    house(false)
-        .scenario()
+    Story::new()
         .provide(CurrentActor::Customer("sam".into()))
         .when(Knock { door: "front".into() })
         .then(&Door::at("front"), [DoorEvent::Knocked])
-        .check();
+        .check_on(&house(false));
 }

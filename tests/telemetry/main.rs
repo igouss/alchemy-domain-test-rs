@@ -22,10 +22,10 @@ use alchemy_domain_test::telemetry::{
 use bank_domain::*;
 
 /// The bank, scoring stubbed, recording into a fresh recorder.
-fn traced() -> (Story, Recorder) {
+fn traced() -> (InMemory, Recorder) {
     let recorder = Recorder::new();
-    let story = Story::new(bank()).stub::<Score>().telemetry(recorder.clone());
-    (story, recorder)
+    let model = InMemory::new(bank()).stub::<Score>().telemetry(recorder.clone());
+    (model, recorder)
 }
 
 fn opened(owner: &str) -> AccountEvent {

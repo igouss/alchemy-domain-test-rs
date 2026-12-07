@@ -31,14 +31,14 @@ fn walked(seed: u64) -> NotVerified<DriverReport> {
 #[test]
 fn a_walk_finds_a_longer_sequence_and_it_is_shrunk() {
     let not = walked(7);
-    let spec =
+    let story =
         completed_twice("2026-01-01T00:00:00.000Z", ".holds(\"TheCountsAddUp\", /* the check */)");
     assert_eq!(
         not.message,
         [
             "TheCountsAddUp (invariant) is broken: TodoCounts answers Counts { open: -1, done: 2 }, the todos listed are Counts { open: 0, done: 1 }",
-            "  The shortest sequence found that breaks it (3 commands: shrunk from the 8 after which walk 1 broke it), as a spec:",
-            &indented(&spec),
+            "  The shortest sequence found that breaks it (3 commands: shrunk from the 8 after which walk 1 broke it), as a story:",
+            &indented(&story),
             "",
             "  ✗ TheCountsAddUp (invariant): broken, looked at 303 times",
             "  ✓ the system never dies: checked, looked at 581 times",
@@ -50,5 +50,5 @@ fn a_walk_finds_a_longer_sequence_and_it_is_shrunk() {
     assert_eq!((breach.commands, breach.found), (3, Found::Walk { walk: 1, commands: 8 }));
     // As short as the shortest: no sequence of two commands breaks it, and
     // the one of three the search finds is this one.
-    assert_eq!(breach.spec.to_string(), spec);
+    assert_eq!(breach.story.to_string(), story);
 }

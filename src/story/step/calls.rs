@@ -10,7 +10,7 @@ use crate::story::{Dialect, Term};
 /// How a `returned`, `failed` or `died` step expects a real call to have
 /// ended: `Died` is any defect (upstream's `{ _tag: "Died" }`).
 #[derive(Clone)]
-pub(in crate::story) enum Ending {
+pub(crate) enum Ending {
     Returned(Val),
     Failed(Val),
     Died,
@@ -30,7 +30,7 @@ impl Ending {
 }
 
 #[derive(Clone)]
-pub(in crate::story) struct Op {
+pub(crate) struct Op {
     pub(in crate::story) operation: OperationRef,
     pub(in crate::story) tag: Option<String>,
 }

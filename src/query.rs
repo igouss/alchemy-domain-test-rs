@@ -115,8 +115,8 @@ pub trait AnswersPages: PagedQuery {
 }
 
 /// A query that answers pages of rows: one whose `Output` is a [`Page`] of
-/// its rows, whatever answers it (an [`AnswersPages`] handler in a model, a
-/// paged handler of a [`DriverBuilder`](crate::driver::DriverBuilder)).
+/// its rows, whatever answers it (an [`AnswersPages`] handler in a model,
+/// an app's [`Asks`](crate::driver::Asks) impl).
 /// Every such query is one: there is nothing to implement.
 pub trait PagedQuery: Query<Output = Page<Self::Row>> {
     /// One row of a page.

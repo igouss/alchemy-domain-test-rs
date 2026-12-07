@@ -97,8 +97,8 @@ impl Folds<Account> for Folded {
     }
 }
 
-fn story() -> Story {
-    Story::new(
+fn in_memory() -> InMemory {
+    InMemory::new(
         Model::builder("Mirrored")
             .aggregate::<Account>()
             .policy::<Mirror>()
@@ -115,8 +115,7 @@ fn deposited(note: &str) -> AccountEvent {
 #[test]
 fn a_trigger_and_a_fold_carry_the_command_and_the_flow_of_their_event() {
     let mirrored = "policy Mirror ← Deposited (Account/a-1#1):1";
-    story()
-        .scenario()
+    Story::new()
         .when(Deposit { id: "a-1".into(), note: "first".into() })
         .then(&Account::at("a-1"), [deposited("first")])
         .then(&Account::at("mirror"), [deposited("story:1 in story:1")])
@@ -129,17 +128,16 @@ fn a_trigger_and_a_fold_carry_the_command_and_the_flow_of_their_event() {
             "mirror",
             LastFolded { command_id: mirrored.into(), correlation_id: "story:1".into() },
         )
-        .check();
+        .check_on(&in_memory());
 }
 
 #[test]
 fn history_is_a_flow_of_its_own() {
-    story()
-        .scenario()
+    Story::new()
         .given(&Account::at("a-2"), [deposited("before")])
         .view::<Folded>(
             "a-2",
             LastFolded { command_id: "given".into(), correlation_id: "given".into() },
         )
-        .check();
+        .check_on(&in_memory());
 }

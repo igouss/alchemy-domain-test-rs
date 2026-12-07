@@ -3,8 +3,8 @@ use alchemy_domain_test::model::{BlockKind, Consumer, DefinitionProblem, Missing
 use alchemy_domain_test::prelude::*;
 use bank_domain::*;
 
-fn story() -> Story {
-    Story::new(bank()).stub::<Score>()
+fn in_memory() -> InMemory {
+    InMemory::new(bank()).stub::<Score>()
 }
 
 fn deposited(amount: i64, balance_after: i64) -> AccountEvent {
@@ -23,8 +23,7 @@ fn requested(from: &str, to: &str, amount: i64) -> TransferEvent {
 #[test]
 fn a_view_emits_events_with_its_state() {
     let a1 = Account::at("a-1");
-    story()
-        .scenario()
+    Story::new()
         .given(&a1, [deposited(5000, 5000), deposited(10, 5010)])
         .when(deposit("a-1", 2000))
         .then(&a1, [deposited(2000, 7010)])
@@ -34,64 +33,59 @@ fn a_view_emits_events_with_its_state() {
         })
         .emitted_nothing::<LargeMovements>("a-2")
         .view::<LargeMovements>("a-1", Movements { large: 2 })
-        .check();
+        .check_on(&in_memory());
 }
 
 #[test]
 fn a_stateless_view_folds_another_views_events_and_state() {
     let a1 = Account::at("a-1");
-    story()
-        .scenario()
+    Story::new()
         .given(&a1, [deposited(5000, 5000)])
         .emitted_nothing::<RepeatedMovements>("a-1")
         .when(deposit("a-1", 1000))
         .then(&a1, [deposited(1000, 6000)])
         .emitted::<RepeatedMovements, _>("a-1", [RepeatEvent::RepeatedLargeMovements { count: 2 }])
         .view::<RepeatedMovements>("a-1", ())
-        .check();
+        .check_on(&in_memory());
 }
 
 #[test]
 fn a_policy_reacts_to_a_views_events_with_its_state() {
     let a1 = Account::at("a-1");
-    story()
-        .scenario()
+    Story::new()
         .given(&a1, [deposited(1000, 1000), deposited(1000, 2000)])
         .when(deposit("a-1", 1000))
         .then(&a1, [deposited(1000, 3000), AccountEvent::AccountFlagged { risk: 60.into() }])
         .state_is(&a1, |account| account.flagged)
-        .check();
+        .check_on(&in_memory());
 }
 
 #[test]
 fn a_view_keys_events_by_its_sources_state() {
     let (a1, a2) = (Account::at("a-1"), Account::at("a-2"));
-    story()
-        .scenario()
+    Story::new()
         .given(&a1, [deposited(1000, 1000), deposited(2000, 3000)])
         .given(&a2, [deposited(1500, 1500), deposited(10, 1510)])
         .view::<MovementTiers>("1", 2)
         .view::<MovementTiers>("2", 1)
         .view_none::<MovementTiers>("3")
-        .check();
+        .check_on(&in_memory());
 }
 
 #[test]
 fn history_reaches_views_but_never_their_policies() {
     let a1 = Account::at("a-1");
-    story()
-        .scenario()
+    Story::new()
         .given(&a1, [deposited(1000, 1000), deposited(1000, 2000), deposited(1000, 3000)])
         .emitted::<LargeMovements, _>("a-1", [large(1000), large(1000), large(1000)])
         .state_is(&a1, |account| !account.flagged)
-        .check();
+        .check_on(&in_memory());
 }
 
 #[test]
 fn routes_share_one_key_space() {
     let (t1, t2) = (Transfer::at("t-1"), Transfer::at("t-2"));
-    story()
-        .scenario()
+    Story::new()
         .given(&t1, [requested("a-1", "a-2", 300)])
         .view::<TransferParties>("a-1", PartyTotals { out: 300.into(), r#in: 0.into() })
         .view::<TransferParties>("a-2", PartyTotals { out: 0.into(), r#in: 300.into() })
@@ -107,17 +101,16 @@ fn routes_share_one_key_space() {
                 PartyTotals { out: 350.into(), r#in: 50.into() },
             ])
         })
-        .check();
+        .check_on(&in_memory());
 }
 
 #[test]
 fn the_wrong_emitted_events_show_expected_and_actual() {
     let a1 = Account::at("a-1");
-    let failure = story()
-        .scenario()
+    let failure = Story::new()
         .given(&a1, [deposited(5000, 5000)])
         .emitted::<LargeMovements, _>("a-1", [large(4000)])
-        .outcome()
+        .outcome_on(&in_memory())
         .unwrap_err();
     assert_eq!(
         failure.reason(),
@@ -224,14 +217,13 @@ fn a_view_folds_every_source_its_type_lists_into_one_key_space() {
         .build()
         .expect("a model");
     let (a1, t1) = (Account::at("a-1"), Transfer::at("t-1"));
-    Story::new(model)
-        .scenario()
+    Story::new()
         .given(&a1, [deposited(500, 500)])
         .view::<AccountActivity>("a-1", Activity { deposited: 500.into(), sent: 0.into() })
         .given(&t1, [requested("a-1", "a-2", 200)])
         .view::<AccountActivity>("a-1", Activity { deposited: 500.into(), sent: 200.into() })
         .view_none::<AccountActivity>("a-2")
-        .check();
+        .check_on(&InMemory::new(model));
 }
 
 /// A view that lists one source twice.

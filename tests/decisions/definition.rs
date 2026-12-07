@@ -26,7 +26,7 @@ impl Decision for DepositTwice {
 #[test]
 fn a_model_without_the_decision_cannot_decide_its_command() {
     let model = Model::builder("Accounts").aggregate::<Account>().build().unwrap();
-    let failure = Story::new(model).scenario().when(transfer(1)).outcome().unwrap_err();
+    let failure = Story::new().when(transfer(1)).outcome_on(&InMemory::new(model)).unwrap_err();
     assert_eq!(
         failure.reason(),
         "When: nothing in the model Accounts decides TransferMoney: list it in its aggregate's commands, or host the decision of it"

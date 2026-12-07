@@ -10,16 +10,14 @@ use alchemy_domain_test::telemetry::{Counter, SpanKind};
 fn a_decision_is_sent_and_decided_under_its_name() {
     let (w1, w2) = (Wallet::at("w-1"), Wallet::at("w-2"));
     let recorder = Recorder::new();
-    Story::new(wallets())
-        .telemetry(recorder.clone())
-        .scenario()
+    Story::new()
         .given(&w1, [WalletEvent::Filled { amount: 100 }])
         .when(pay(30))
         .then(&w1, [WalletEvent::Paid { amount: 30 }])
         .then(&w2, [WalletEvent::Received { amount: 30 }])
         .when(pay(500))
         .rejected(Short { balance: 70 })
-        .check();
+        .check_on(&InMemory::new(wallets()).telemetry(recorder.clone()));
 
     let [send, refused_send] = recorder.named("Domain.send Pay").try_into().expect("two sends");
     let [decide, refused] = recorder.named("Domain.decide Pay").try_into().expect("two decides");

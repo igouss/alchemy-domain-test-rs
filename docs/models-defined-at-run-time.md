@@ -11,11 +11,11 @@ model built here is checked by the same `build`, and its stories run and fail wi
 
 Values are `Val`s (any `Message`, erased), blocks are named by `Name`s, instances are `StreamRef`s, and a host
 callback returns `Result<_, Fault>`: a `Fault` halts the run (`Halt::Faulted`), where a typed model could only
-panic. A story is a `DynScenario` of the same steps, named by name:
+panic. A story is a `DynStory` of the same steps, named by name:
 
 ```rust
 use alchemy_domain_test::dynamic::{
-    AggregateSpec, Check, CommandSpec, DynScenario, Fault, ModelSpec, StreamRef, Val,
+    AggregateSpec, Check, CommandSpec, DynStory, Fault, ModelSpec, StreamRef, Val,
 };
 use alchemy_domain_test::message::{Exit, Message};
 use alchemy_domain_test::story::Story;
@@ -75,14 +75,14 @@ let bank = ModelSpec::new("Bank")
 
 let account = StreamRef::aggregate("Account", "a-1");
 let deposit = |amount| Val::new(Value::Deposit { account: "a-1".into(), amount });
-DynScenario::new()
+DynStory::new()
     .when(deposit(100))
     .then(&account, [Val::new(Value::Deposited { amount: 100 })])
     .replied(Val::new(Value::Balance { balance: 100 }))
     .when(deposit(20_000))
     .rejected(Val::new(Value::TooLarge))
     .state(&account, Check::equals(Val::new(Value::Balance { balance: 100 })))
-    .outcome(&Story::new(bank))
+    .outcome_on(&InMemory::new(bank))
     .expect("the story passes");
 ```
 

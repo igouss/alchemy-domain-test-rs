@@ -3,7 +3,7 @@
 //! instance by its stream, an operation by its [`OperationRef`], and a
 //! view, a stream, a saga, a signal, a rewrite or a compaction by its name,
 //! and answer with [`Val`]s. A name finds only a block declared without a
-//! Rust type, as a [`DynScenario`](super::DynScenario)'s does.
+//! Rust type, as a [`DynStory`](super::DynStory)'s does.
 
 use crate::aggregate::{Receipt, Refused};
 use crate::dynamic::{EntryVal, Key};

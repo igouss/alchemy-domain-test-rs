@@ -61,8 +61,8 @@ fn an_initial_state_out_of_its_range_proves_nothing() {
         "{proof}"
     );
     assert!(!proof.proved());
-    let story = Story::new(Model::builder("Dials").aggregate::<Dial>().build().unwrap());
-    let report = Verify::new(&story)
+    let model = InMemory::new(Model::builder("Dials").aggregate::<Dial>().build().unwrap());
+    let report = Verify::new(&model)
         .commands([act(Turn { id: "d-1".into(), level: 3.into() })])
         .walks(0, 0)
         .prove(Prove::<Dial>::new())

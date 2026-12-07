@@ -8,9 +8,9 @@ use crate::story::Step;
 use std::fmt::Debug;
 use std::rc::Rc;
 
-use super::DynScenario;
+use super::DynStory;
 
-impl DynScenario {
+impl DynStory {
     /// Start a saga run from outside the model (a policy starts the ones the
     /// model's events cause).
     pub fn start(self, saga: impl Into<Name>, key: &str, input: Val) -> Self {

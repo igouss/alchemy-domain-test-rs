@@ -1,5 +1,5 @@
 //! What a check reads a system through: its queries, asked in the session
-//! a spec or a verification runs, typed by each query's own types.
+//! a story or a verification runs, typed by each query's own types.
 
 use crate::driver::{Driver, DriverFuture};
 use crate::dynamic::{Key, Val};
@@ -9,7 +9,7 @@ use crate::query::{Page, PageOptions, PagedQuery, Query};
 use std::fmt;
 use std::rc::Rc;
 
-/// Asks a system's queries, typed, in the session a spec's [`holds`](super::Spec::holds)
+/// Asks a system's queries, typed, in the session a story's [`holds`](super::Story::holds)
 /// step or a driver verification's invariant runs in, with the services
 /// provided so far. A check reads the system only through it, so one
 /// check holds of every driver of the system.
@@ -21,7 +21,7 @@ use std::rc::Rc;
 ///
 /// A probe only asks: what it asks must not change the system.
 pub struct Probe<'a> {
-    asks: &'a mut dyn Asks,
+    session: &'a mut dyn Session,
     died: Option<Defect>,
 }
 
@@ -32,8 +32,8 @@ impl fmt::Debug for Probe<'_> {
 }
 
 impl<'a> Probe<'a> {
-    pub(crate) fn new(asks: &'a mut dyn Asks) -> Probe<'a> {
-        Probe { asks, died: None }
+    pub(crate) fn new(session: &'a mut dyn Session) -> Probe<'a> {
+        Probe { session, died: None }
     }
 
     /// The first defect a query it asked died with, if one did.
@@ -69,7 +69,7 @@ impl<'a> Probe<'a> {
         page: PageOptions,
     ) -> Result<T, Unanswered<Q>> {
         let input = Val::new(input);
-        let asked = self.asks.ask(&Key::query::<Q>(), &input, &page).await;
+        let asked = self.session.ask(&Key::query::<Q>(), &input, &page).await;
         match asked {
             Exit::Success(answer) => match answer.downcast_ref::<T>() {
                 Some(answer) => Ok(answer.clone()),
@@ -133,8 +133,8 @@ impl<Q: Query> fmt::Debug for Unanswered<Q> {
 
 impl<Q: Query> std::error::Error for Unanswered<Q> {}
 
-/// Why a check of what a system holds does not hold: what a spec's
-/// [`holds`](super::Spec::holds) step, or a driver verification's
+/// Why a check of what a system holds does not hold: what a story's
+/// [`holds`](super::Story::holds) step, or a driver verification's
 /// [`invariant`](crate::verify::Verify::invariant), fails with. `?` makes one
 /// of a query the check asked that was not answered; `.into()` one of a message.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -197,8 +197,8 @@ where
     Rc::new(check)
 }
 
-/// What a probe asks through: a driver's queries, in one of its sessions.
-pub(crate) trait Asks {
+/// What a probe asks through: the system's queries, in one of its sessions.
+pub(crate) trait Session {
     fn ask<'b>(
         &'b mut self,
         query: &'b Key,
@@ -214,7 +214,7 @@ pub(crate) struct InSession<'s, D: Driver> {
     pub(crate) services: &'s Services,
 }
 
-impl<D: Driver> Asks for InSession<'_, D> {
+impl<D: Driver> Session for InSession<'_, D> {
     fn ask<'b>(
         &'b mut self,
         query: &'b Key,
@@ -225,14 +225,26 @@ impl<D: Driver> Asks for InSession<'_, D> {
     }
 }
 
+/// A `holds` step's check, run in a session: why the step fails, if it does.
+pub(crate) async fn check_holds(
+    name: &str,
+    check: &ProbeCheck,
+    session: &mut dyn Session,
+) -> Result<(), String> {
+    match held(check, session).await {
+        Ok(Ok(())) => Ok(()),
+        Ok(Err(why)) => Err(format!("{name} does not hold: {why}")),
+        Err(defect) => Err(format!("{name} asked a query that died: {defect}")),
+    }
+}
+
 /// Run a check in a session: `Ok` when it holds, or why not; the defect
 /// a query it asked died with comes first, whatever the check said.
-pub(crate) async fn held<D: Driver>(
+pub(crate) async fn held(
     check: &ProbeCheck,
-    session: InSession<'_, D>,
+    session: &mut dyn Session,
 ) -> Result<Result<(), Violation>, Defect> {
-    let mut asks = session;
-    let mut probe = Probe::new(&mut asks);
+    let mut probe = Probe::new(session);
     let holds = check(&mut probe).await;
     match probe.died() {
         Some(defect) => Err(defect),

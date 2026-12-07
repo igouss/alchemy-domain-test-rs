@@ -1,4 +1,4 @@
-//! The same specs, against the todo service and the event-sourced todo
+//! The same stories, against the todo service and the event-sourced todo
 //! list; and how one reads when it fails, against the store that miscounts.
 
 use super::todo_model::todo_model;
@@ -8,8 +8,8 @@ use alchemy_domain_test::query::{Page, PageOptions};
 use std::time::Duration;
 use todo_service::*;
 
-fn a_todo_is_added_at_the_time_and_completed() -> Spec {
-    Spec::new()
+fn a_todo_is_added_at_the_time_and_completed() -> Story {
+    Story::new()
         .clock(at("2026-03-01T09:00:00Z"))
         .when(add("t-1", "milk"))
         .replied(todo("t-1", "milk", false, at("2026-03-01T09:00:00Z")))
@@ -25,11 +25,11 @@ fn a_todo_is_added_at_the_time_and_completed() -> Spec {
         .rejected(NoSuchTodo { id: "t-9".into() })
 }
 
-fn todos_are_listed_a_page_at_a_time() -> Spec {
-    Spec::new()
-        .setup(add("t-3", "bread"))
-        .setup(add("t-1", "milk"))
-        .setup(add("t-2", "eggs"))
+fn todos_are_listed_a_page_at_a_time() -> Story {
+    Story::new()
+        .when(add("t-3", "bread"))
+        .when(add("t-1", "milk"))
+        .when(add("t-2", "eggs"))
         .query_page::<Todos>(
             (),
             PageOptions::new(),
@@ -50,9 +50,9 @@ fn todos_are_listed_a_page_at_a_time() -> Spec {
         })
 }
 
-fn a_removed_todo_is_gone() -> Spec {
-    Spec::new()
-        .setup(add("t-1", "milk"))
+fn a_removed_todo_is_gone() -> Story {
+    Story::new()
+        .when(add("t-1", "milk"))
         .when(remove("t-1"))
         .replied(())
         .when(remove("t-1"))
@@ -61,10 +61,10 @@ fn a_removed_todo_is_gone() -> Spec {
         .holds("TheCountsAddUp", the_counts_add_up)
 }
 
-fn completing_twice_changes_nothing() -> Spec {
-    Spec::new()
-        .setup(add("t-1", "milk"))
-        .setup(add("t-2", "eggs"))
+fn completing_twice_changes_nothing() -> Story {
+    Story::new()
+        .when(add("t-1", "milk"))
+        .when(add("t-2", "eggs"))
         .when(complete("t-1"))
         .replied(todo("t-1", "milk", true, START))
         .when(complete("t-1"))
@@ -73,7 +73,7 @@ fn completing_twice_changes_nothing() -> Spec {
         .holds("TheCountsAddUp", the_counts_add_up)
 }
 
-fn every_spec() -> [Spec; 4] {
+fn every_story() -> [Story; 4] {
     [
         a_todo_is_added_at_the_time_and_completed(),
         todos_are_listed_a_page_at_a_time(),
@@ -83,18 +83,18 @@ fn every_spec() -> [Spec; 4] {
 }
 
 #[test]
-fn the_todo_service_holds_every_spec() {
+fn the_todo_service_holds_every_story() {
     let service = todo_service();
-    for spec in every_spec() {
-        spec.check_on(&service);
+    for story in every_story() {
+        story.check_on(&service);
     }
 }
 
 #[test]
-fn the_event_sourced_todo_list_holds_the_same_specs() {
-    let model = HostDriver::new(todo_model());
-    for spec in every_spec() {
-        spec.check_on(&model);
+fn the_event_sourced_todo_list_holds_the_same_stories() {
+    let model = InMemory::new(todo_model());
+    for story in every_story() {
+        story.check_on(&model);
     }
 }
 
@@ -114,8 +114,8 @@ fn the_store_that_miscounts_fails_one_and_says_where() {
             "  expected Counts { open: 1, done: 1 }",
             "  actual   Counts { open: 0, done: 2 }",
             "",
-            "  ✓ 1 Setup      AddTodo { id: \"t-1\", title: \"milk\" }",
-            "  ✓ 2 Setup      AddTodo { id: \"t-2\", title: \"eggs\" }",
+            "  ✓ 1 When       AddTodo { id: \"t-1\", title: \"milk\" }",
+            "  ✓ 2 When       AddTodo { id: \"t-2\", title: \"eggs\" }",
             "  ✓ 3 When       CompleteTodo { id: \"t-1\" }",
             "  ✓ 4 Replied    Todo { id: \"t-1\", title: \"milk\", done: true, added: 2026-01-01T00:00:00.000Z }",
             "  ✓ 5 When       CompleteTodo { id: \"t-1\" }",

@@ -3,51 +3,52 @@
 
 use crate::aggregate::{Aggregate, Command, CommandIdReused, Ref};
 use crate::dynamic::Val;
-use crate::story::{Expected, Sending, Sent, StreamId};
+use crate::story::{Expected, Sending, Sent, Story, StreamId, WhiteBox};
 use std::marker::PhantomData;
 
-use super::Scenario;
-
-/// The type of a [`Scenario`] (or a [`Spec`](crate::spec::Spec)) whose last
-/// `when` sent a `C`: `rejected` and `replied` take only what that
-/// command declares.
+/// The type of a [`Story`] whose last `when` sent a `C`: `rejected` and
+/// `replied` take only what that command declares.
 #[derive(Debug)]
 pub struct After<C>(PhantomData<C>);
 
-impl<C: Command> Scenario<After<C>> {
+impl<C: Command, R> Story<R, After<C>> {
     /// The last command was rejected with exactly this rejection.
-    pub fn rejected(self, rejection: C::Rejection) -> Self {
+    pub fn rejected(self, rejection: C::Rejection) -> Story<R> {
         self.then_do(|steps| steps.rejected(Val::new(rejection)))
     }
 
-    /// The last command's reply.
-    pub fn replied(self, reply: C::Reply) -> Self {
+    /// The last command was accepted with exactly this reply.
+    pub fn replied(self, reply: C::Reply) -> Story<R> {
         self.then_do(|steps| steps.replied(Val::new(reply)))
     }
 
     /// The last command was not applied: it was sent under `command_id`,
     /// which another command was sent under before (upstream's
     /// `rejected(new CommandIdReused({ commandId }))`).
-    pub fn reused(self, command_id: impl Into<String>) -> Self {
+    pub fn reused(self, command_id: impl Into<String>) -> Story<WhiteBox> {
         let reused = CommandIdReused { command_id: command_id.into() };
         self.then_do(|steps| steps.rejected(Val::new(reused)))
     }
 }
 
-impl<Last> Scenario<Last> {
+impl<R, L> Story<R, L> {
     /// History: events already committed on a stream. They reach views, but
     /// never trigger policies.
     pub fn given<A: Aggregate>(
         self,
         instance: &Ref<A>,
         events: impl IntoIterator<Item = A::Event>,
-    ) -> Self {
+    ) -> Story<WhiteBox, L> {
         let events = events.into_iter().map(Val::new).collect();
         self.then_do(|steps| steps.given_on(StreamId::of(instance), events))
     }
 
-    /// Send a command, then run every policy and saga until the model settles.
-    pub fn when<C: Command>(self, command: C) -> Scenario<After<C>> {
+    /// Send a command, then let everything it sets off run (in memory,
+    /// every policy and saga until the model settles). Its reply or its
+    /// rejection is for the next steps to assert: one rejected must be
+    /// asserted by the next step, or the story fails; one that dies fails
+    /// the story here.
+    pub fn when<C: Command>(self, command: C) -> Story<R, After<C>> {
         self.then_do(|steps| steps.sending(Sending::of(command), None))
     }
 
@@ -56,12 +57,12 @@ impl<Last> Scenario<Last> {
     /// id for is sent under `story:<step>`). Sent again under it, the
     /// command is answered its first receipt and decided no more, so nothing
     /// it caused runs again; another command under it is not applied:
-    /// assert it with [`reused`](Scenario::reused).
+    /// assert it with [`reused`](Story::reused).
     pub fn when_as<C: Command>(
         self,
         command_id: impl Into<String>,
         command: C,
-    ) -> Scenario<After<C>> {
+    ) -> Story<WhiteBox, After<C>> {
         let command_id = Some(command_id.into());
         self.then_do(|steps| steps.sending(Sending::of(command), command_id))
     }
@@ -69,7 +70,7 @@ impl<Last> Scenario<Last> {
     /// The next events committed on a stream, since the last `then` or
     /// `given` on it. Events listed one after another must commit in that
     /// order; wrap events whose order the model does not define in [`any_order`](crate::story::any_order).
-    pub fn then<A, I>(self, instance: &Ref<A>, events: I) -> Self
+    pub fn then<A, I>(self, instance: &Ref<A>, events: I) -> Story<WhiteBox, L>
     where
         A: Aggregate,
         I: IntoIterator,
@@ -80,7 +81,7 @@ impl<Last> Scenario<Last> {
     }
 
     /// Nothing new was committed on a stream.
-    pub fn then_nothing<A: Aggregate>(self, instance: &Ref<A>) -> Self {
+    pub fn then_nothing<A: Aggregate>(self, instance: &Ref<A>) -> Story<WhiteBox, L> {
         self.then_do(|steps| steps.then_on(StreamId::of(instance), Vec::new()))
     }
 }

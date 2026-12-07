@@ -2,12 +2,12 @@
 //! paged query's page sizes are the handler's, per run.
 
 use super::{Copier, Msg, copying_with, diaries, diary, model, msg, score, sealed_note, wrote};
+use alchemy_domain_test::driver::InMemory;
 use alchemy_domain_test::dynamic::{
-    AnswerPage, Check, DynScenario, Fault, Halt, PageVal, PagedQueryHandler, QuerySpec, Val,
+    AnswerPage, Check, DynStory, Fault, Halt, PageVal, PagedQueryHandler, QuerySpec, Val,
 };
 use alchemy_domain_test::message::Exit;
 use alchemy_domain_test::query::{Ask, Page, PageOptions, PageRequest, Take};
-use alchemy_domain_test::story::Story;
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -21,15 +21,15 @@ fn whether_a_projection_follows_a_rewrite_is_up_to_the_handler_each_run_builds()
         Copier { appends: sealed_note(), replaces: sealed_note(), follows: built.get() == 1 }
     }));
     let reworded = || {
-        DynScenario::new().given(&diary(), [wrote(sealed_note())]).rewrite(
+        DynStory::new().given(&diary(), [wrote(sealed_note())]).rewrite(
             &diary(),
             "Reword",
             Val::unit(),
         )
     };
-    reworded().outcome(&story).unwrap_or_else(|halt| panic!("{halt:?}"));
+    reworded().outcome_on(&story).unwrap_or_else(|halt| panic!("{halt:?}"));
     // The second run's handlers refuse the model as they are built.
-    let Err(Halt::Refused(refused)) = reworded().outcome(&story) else {
+    let Err(Halt::Refused(refused)) = reworded().outcome_on(&story) else {
         panic!("the second run does not follow the rewrite");
     };
     assert_eq!(runs.get(), 2);
@@ -70,13 +70,13 @@ fn a_paged_query_takes_the_page_sizes_each_run_builds_it_with() {
         }))
         .build()
         .expect("the model is well defined");
-    let story = Story::new(model).stub_operation(&score());
+    let in_memory = InMemory::new(model).stub_operation(&score());
     let rows = |to: i64| (1..=to).map(|n| Check::equals(msg("Row", "", n)));
     for default in [1, 2] {
-        DynScenario::new()
+        DynStory::new()
             .query_rows::<Msg>("Numbers", Val::unit(), PageOptions::new(), rows(default))
             .query_rows::<Msg>("Numbers", Val::unit(), PageOptions::new().take(9), rows(3))
-            .outcome(&story)
+            .outcome_on(&in_memory)
             .unwrap_or_else(|halt| panic!("{halt:?}"));
     }
     assert_eq!(runs.get(), 2);

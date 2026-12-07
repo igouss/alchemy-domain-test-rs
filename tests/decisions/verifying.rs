@@ -2,7 +2,7 @@
 //! step a decision takes to its own rules (upstream's decision
 //! `transitions`, which its search checks on each step that records).
 
-use super::{Deposit, TransferMoney, story, transfer};
+use super::{Deposit, TransferMoney, in_memory, transfer};
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::verify::prover::Unproved;
 use alchemy_domain_test::verify::{RuleId, RuleKind, Standing};
@@ -11,7 +11,7 @@ use alchemy_domain_test::verify::{RuleId, RuleKind, Standing};
 fn verify_runs_a_decisions_command_like_any_other() {
     // Each account's rule holds of what decisions record on it, and the
     // transfer's own rule of each transfer.
-    let report = Verify::new(&story())
+    let report = Verify::new(&in_memory())
         .commands([
             act(Deposit { account: "a".into(), amount: 10 }),
             act(transfer(10)),
@@ -91,18 +91,17 @@ impl Decision for Fee {
 fn a_story_holds_no_step_to_a_decisions_rule() {
     // As upstream's: nothing runs a decision's `transitions` as a command arrives.
     let model = Model::builder("Fees").aggregate::<Purse>().decision::<Fee>().build().unwrap();
-    Story::new(model)
-        .scenario()
+    Story::new()
         .when(PayWithFee { from: "a".into(), to: "b".into(), amount: 1 })
         .then(&Purse::at("a"), [PurseEvent::Paid { amount: 2 }])
         .then(&Purse::at("b"), [PurseEvent::Got { amount: 1 }])
-        .check();
+        .check_on(&InMemory::new(model));
 }
 
 #[test]
 fn a_step_that_breaks_a_decisions_rule_is_found_with_its_story() {
     let model = Model::builder("Fees").aggregate::<Purse>().decision::<Fee>().build().unwrap();
-    let failed = Verify::new(&Story::new(model))
+    let failed = Verify::new(&InMemory::new(model))
         .commands([act(PayWithFee { from: "a".into(), to: "b".into(), amount: 1 })])
         .run()
         .expect_err("a fee is not conserved");

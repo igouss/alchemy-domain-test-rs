@@ -176,7 +176,7 @@ pub(super) fn brief_expected(dialect: &dyn Dialect, items: &[Expected<Val>]) -> 
 
 /// What a `then` expects of a stream: events as the model keeps them,
 /// each equal to the one it stands for.
-pub(super) struct ExpectedEvents(pub(super) Vec<Expected<Val>>);
+pub(crate) struct ExpectedEvents(pub(super) Vec<Expected<Val>>);
 
 impl ExpectedEvents {
     /// Nothing is expected, not even an empty group.

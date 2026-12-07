@@ -40,7 +40,7 @@ fn a_command_that_dies_is_shown_and_does_not_fail_the_verification_by_default() 
     let shown = report.to_string();
     assert_eq!(
         shown,
-        "  ✓ Count.NonNegative (invariant): proved, looked at 7 times\n  ! Count.Add dies: attempt to add with overflow, on Add(1) from Counter { value: 9223372036854775807 }, a state the rules allow\n      story.scenario()\n          .clock(Timestamp::parse(\"2026-01-01T00:00:00.000Z\").unwrap())\n          // from Counter { value: 9223372036854775807 }, a state the rules allow\n          .when(Add(1))  // dies: attempt to add with overflow\n  8 sequences run"
+        "  ✓ Count.NonNegative (invariant): proved, looked at 7 times\n  ! Count.Add dies: attempt to add with overflow, on Add(1) from Counter { value: 9223372036854775807 }, a state the rules allow\n      Story::new()\n          .clock(Timestamp::parse(\"2026-01-01T00:00:00.000Z\").unwrap())\n          // from Counter { value: 9223372036854775807 }, a state the rules allow\n          .when(Add(1))  // dies: attempt to add with overflow\n  8 sequences run"
     );
 }
 
@@ -55,7 +55,7 @@ fn a_command_that_dies_fails_the_verification_when_deaths_fail_it() {
             "",
             "  ✓ Count.NonNegative (invariant): proved, looked at 7 times",
             "  ! Count.Add dies: attempt to add with overflow, on Add(1) from Counter { value: 9223372036854775807 }, a state the rules allow",
-            "      story.scenario()",
+            "      Story::new()",
             "          .clock(Timestamp::parse(\"2026-01-01T00:00:00.000Z\").unwrap())",
             "          // from Counter { value: 9223372036854775807 }, a state the rules allow",
             "          .when(Add(1))  // dies: attempt to add with overflow",
@@ -73,10 +73,10 @@ fn a_command_that_dies_fails_the_verification_when_deaths_fail_it() {
 
 #[test]
 fn a_death_a_sequence_reaches_fails_the_verification_with_the_shortest_story_to_it() {
-    let story = Story::new(Model::builder("Counting").aggregate::<Count>().build().unwrap());
+    let in_memory = InMemory::new(Model::builder("Counting").aggregate::<Count>().build().unwrap());
     // Whatever deaths a prover finds do: this one is the real code's, on a sequence run.
     for deaths in [Deaths::Shown, Deaths::Fail] {
-        let not = Verify::new(&story)
+        let not = Verify::new(&in_memory)
             .commands([act(Add(1)), act(Add(i64::MAX))])
             .deaths(deaths)
             .walks(0, 0)
@@ -87,7 +87,7 @@ fn a_death_a_sequence_reaches_fails_the_verification_with_the_shortest_story_to_
             [
                 "the model's code never dies is broken: attempt to add with overflow",
                 "  The sequence that breaks it, as a story:",
-                "    story.scenario()",
+                "    Story::new()",
                 "        .when(Add(1))",
                 "        .when(Add(9223372036854775807))  // dies: attempt to add with overflow",
                 "",
@@ -116,22 +116,25 @@ fn a_death_a_sequence_reaches_fails_the_verification_with_the_shortest_story_to_
 #[test]
 fn a_death_after_a_command_is_sent_ends_the_story_after_it() {
     // The model's own rule panics, after `Add(1)` commits.
-    let story = Story::new(
+    let in_memory = InMemory::new(
         Model::builder("Counting")
             .aggregate::<Count>()
             .invariant("Panics", |_| panic!("the rule panics\nin two lines"))
             .build()
             .unwrap(),
     );
-    let not =
-        Verify::new(&story).commands([act(Add(1))]).walks(0, 0).run().expect_err("the rule panics");
+    let not = Verify::new(&in_memory)
+        .commands([act(Add(1))])
+        .walks(0, 0)
+        .run()
+        .expect_err("the rule panics");
     assert_eq!(
         not.message,
         [
             "the model's code never dies is broken: the rule panics",
             "in two lines",
             "  The sequence that breaks it, as a story:",
-            "    story.scenario()",
+            "    Story::new()",
             "        .when(Add(1))",
             "        // dies: the rule panics",
             "        //   in two lines",

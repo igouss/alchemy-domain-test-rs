@@ -2,13 +2,14 @@
 //! how a query's answer, a view key's emitted events, a stream key's
 //! entries and the run's resources are held against a step.
 
-use crate::dynamic::{EmissionVal, EntryVal, Val};
+use crate::dynamic::{EmissionVal, EntryVal, Key, Val};
+use crate::query::PageOptions;
 use crate::resources::Resources;
 use crate::story::{Dialect, StepFailed};
 use std::fmt::Debug;
 use std::rc::Rc;
 
-use super::{clip, summarize};
+use super::{Shown, clip, summarize};
 
 /// What a step expects of a value (a state, a view key's state, a query's
 /// answer, an emitted event, a row): a value it equals, a pattern it
@@ -156,6 +157,33 @@ impl Check {
             .compared(self.expected(dialect), summarize(dialect, actual))
             .labelled(label))
     }
+}
+
+/// A query a step asks, and what it expects of the answer.
+pub(crate) struct QueryStep {
+    pub(crate) query: Key,
+    pub(crate) input: Val,
+    /// The page the step asks for. `None`: a typed story's `query`,
+    /// `query_is` or `query_rejected`, which ask a paged query its first
+    /// page at its default size.
+    pub(crate) page: Option<PageOptions>,
+    /// What it expects, as the story is written.
+    pub(crate) expecting: Expecting,
+    /// What it expects, on the step's line (`: answer`), or nothing.
+    pub(crate) shown: Option<Shown>,
+    pub(crate) expect: QueryExpect,
+}
+
+/// What a query step expects, as the story is written.
+pub(crate) enum Expecting {
+    /// An answer that passes the check: a value, or a pattern.
+    Answer(Check),
+    /// A page whose rows (of the type named) pass the checks, in order, and no more.
+    Rows { row: &'static str, checks: Vec<Check> },
+    /// An answer that passes a check the story's code holds.
+    Holds,
+    /// A rejection, which a `rejected` step asserts next.
+    Rejection,
 }
 
 /// What a `query` step expects.

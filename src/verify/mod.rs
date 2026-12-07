@@ -22,11 +22,12 @@
 //! aborts the process, as it does a story.
 
 use crate::aggregate::Command;
+use crate::driver::InMemory;
 use crate::dynamic::{OperationKey, Val};
 use crate::model::Services;
 use crate::runtime::block_on;
 use crate::saga::Operation;
-use crate::story::{Config, Sending, Story};
+use crate::story::{Config, Sending};
 use crate::time::Timestamp;
 use std::collections::HashMap;
 use std::fmt;
@@ -124,9 +125,9 @@ pub enum Deaths {
 /// ```
 /// # use alchemy_domain_test::prelude::*;
 /// # use bank_domain::*;
-/// let story = Story::new(bank()).stub::<Score>();
+/// let bank = InMemory::new(bank()).stub::<Score>();
 ///
-/// Verify::new(&story)
+/// Verify::new(&bank)
 ///     .commands([
 ///         act(DepositMoney { account_id: "a-1".into(), amount: 5000.into() }),
 ///         // A withdrawal of 1000 or more is scored (FraudScreening): the answers.
@@ -241,13 +242,13 @@ impl<Of: Verifiable> Verify<Of> {
 }
 
 impl Verify {
-    /// Verify the model a story runs, with the story's stubs and adapters.
-    pub fn new(story: &Story) -> Verify {
+    /// Verify the model the driver runs in memory, with its stubs, adapters and rules.
+    pub fn new(model: &InMemory) -> Verify {
         Verify {
             actions: Vec::new(),
             bounds: Bounds::default(),
             of: OfModel {
-                config: story.config.clone(),
+                config: Rc::new(model.config()),
                 answers: HashMap::new(),
                 services: Services::default(),
                 provided: Vec::new(),

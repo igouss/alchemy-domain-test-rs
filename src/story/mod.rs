@@ -1,12 +1,18 @@
-//! Given / when / then specifications of a model, run against the real model
-//! in memory.
+//! Given / when / then specifications: a [`Story`] says what a system does,
+//! in upstream's vocabulary, and runs on a [`Driver`] of it.
 //!
-//! Policies, sagas and views run for real. Calls to stubbed external
-//! operations wait until the story answers them, calls to the others run
-//! through their adapters while the story records them, and a clock the story
-//! controls stamps commands and fires scheduled ones. A story fails on any
-//! committed event, rejection, external call or saga defect it does not
-//! account for, in any order its concurrent policies and saga steps can run.
+//! A story of what a client does and sees ([`BlackBox`]: `when`,
+//! `replied`, `rejected`, the queries, `provide`, `clock`, `advance`,
+//! `holds`) runs on any driver: the model in memory
+//! ([`InMemory`](crate::driver::InMemory)), and an application behind its
+//! own ports ([`App`](crate::driver::App)), so one story holds of both. A
+//! story that also looks inside the model ([`WhiteBox`]: `given` history,
+//! `then` events, states, views, calls and sagas) runs only in memory, and
+//! says so at compile time.
+//!
+//! In memory, policies, sagas and views run for real, and the story fails
+//! on anything it does not account for, in any order its concurrent policies
+//! and saga steps can run: see [`InMemory`](crate::driver::InMemory).
 //!
 //! [`#[story]`](macro@story) lets a story write its values' literals bare
 //! (`amount: 100` for an `Int`), as the types their places declare.
@@ -36,12 +42,11 @@
 /// # use bank_domain::*;
 /// #[story]
 /// fn main() {
-///     Story::new(bank())
-///         .scenario()
+///     Story::new()
 ///         .when(DepositMoney { account_id: "a-1", amount: 100 })
 ///         .then(&Account::at("a-1"), [AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }])
 ///         .replied(Balance { balance: 100 })
-///         .check();
+///         .check_on(&InMemory::new(bank()));
 /// }
 /// ```
 ///
@@ -60,60 +65,62 @@
 #[cfg(feature = "derive")]
 pub use alchemy_domain_derive::story;
 
-use crate::dynamic::OperationKey;
-use crate::message::Exit;
+use crate::driver::Driver;
+use crate::dynamic::Halt;
 use crate::model::Model;
-use crate::runtime::{Moment, Wiring};
-use crate::saga::{Operation, exit_adapter, result_adapter};
-use crate::telemetry::{Meter, SpanContext, Tracer};
-use std::future::Future;
+use crate::runtime::{Moment, Wiring, block_on};
+use std::fmt;
 use std::marker::PhantomData;
 use std::rc::Rc;
 
 // The dynamic layer's face of stories: `crate::dynamic` exports these.
 pub(crate) mod dialect;
-pub(crate) mod dyn_scenario;
-mod dyn_story;
+pub(crate) mod dyn_story;
 pub(crate) mod report;
 pub(crate) mod step;
 
 mod expected;
 mod explore;
 mod literal;
+mod probe;
+mod render;
 mod replies;
 mod run;
-mod scenario;
 mod script;
+mod session;
+mod typed;
 
 pub use expected::{Expected, any_order, in_order};
 pub use literal::{FloatLiteral, IntLiteral, StrLiteral};
+pub use probe::{Probe, Unanswered, Violation};
 pub use report::{StepKind, StepReport, StepStatus, StoryFailure};
-pub use scenario::{After, Asked, Scenario};
 pub use script::ScriptStep;
 pub use step::{Quietly, Sent};
+pub use typed::{After, Asked};
 
 // What the runner's parts share, each from the part that defines it.
-// A spec (`crate::spec`) reads and fails its steps as a story does, with
-// the parts marked `pub(crate)`.
 pub(crate) use dialect::{Dialect, RustDialect};
 use dialect::{Ended, Term};
-use dyn_scenario::{DynScenario, RewriteStep};
-pub(crate) use dyn_scenario::{answered, checked, rows_of};
+pub(crate) use dyn_story::DynStory;
+use dyn_story::RewriteStep;
+pub(crate) use dyn_story::{answered, checked, rows_of};
 use expected::ExpectedEvents;
 use explore::{explore, settle};
-pub(crate) use replies::{QueryAnswer, Replies};
-pub(crate) use report::{Fail, StepFailed, failing, step_reports};
-use report::{Halt, report, story_reports};
+pub(crate) use probe::{InSession, ProbeCheck, held, probe_check};
+use probe::{Session, check_holds};
+use replies::{QueryAnswer, Replies};
+use report::{Fail, StepFailed, failing, step_reports};
+use report::{report, story_reports};
 use run::run_steps;
-pub(crate) use scenario::{holds, matching};
-pub(crate) use script::scenario_lines;
-pub(crate) use step::{Check, QueryExpect, Shown, summarize};
+pub(crate) use script::story_lines;
+pub(crate) use session::run_session;
+pub(crate) use step::Outcome;
+pub(crate) use step::{Check, Expecting, QueryExpect, QueryStep, Sending, Step};
 use step::{
     CheckEmitted, CheckEntries, CheckResources, Checking, Ending, Expectation, Op, Provider,
-    Revising, SagaCheck, StartSaga, Step, StreamId, named, one_line, shown, shown_events,
-    summarize_all,
+    Revising, SagaCheck, Shown, StartSaga, StreamId, named, one_line, shown, shown_events,
+    summarize, summarize_all,
 };
-pub(crate) use step::{Outcome, Sending};
 
 /// The time a story starts at: 2026-01-01T00:00:00Z.
 pub(crate) const START: Moment = Moment::from_millis(1_767_225_600_000);
@@ -121,150 +128,230 @@ pub(crate) const START: Moment = Moment::from_millis(1_767_225_600_000);
 /// A story with more orders of concurrent work than this fails, rather than check only some.
 const MAX_ORDERS: usize = 256;
 
+/// The reach of a story of what a client of the system does and sees: it
+/// runs on any [`Driver`].
+#[derive(Debug)]
+pub struct BlackBox;
+
+/// The reach of a story that also looks inside the model (history it
+/// places, events, states, views, calls, sagas): it runs only on the model
+/// in memory, [`InMemory`](crate::driver::InMemory).
+#[derive(Debug)]
+pub struct WhiteBox;
+
+/// A driver runs a story of this reach: every driver a [`BlackBox`] one,
+/// only the model in memory a [`WhiteBox`] one. A story that looks inside
+/// the model does not compile on an application's driver:
+///
+/// ```compile_fail,E0277
+/// # use alchemy_domain_test::prelude::*;
+/// # use bank_domain::*;
+/// # use todo_service::todo_service;
+/// let account = Account::at("a-1");
+/// Story::new()
+///     .given(&account, [AccountEvent::MoneyDeposited {
+///         amount: 100.into(),
+///         balance_after: 100.into(),
+///     }])
+///     .check_on(&todo_service());
+/// // error[E0277]: `AppDriver<TodoApp<TodoTable>>` cannot run a story that looks inside the model
+/// ```
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` cannot run a story that looks inside the model",
+    label = "a driver of the system as its clients see it",
+    note = "only `InMemory` runs a story with a step that looks inside the model (given, then, state, view, emitted, streamed, resource, a call, a saga, a rewrite, when_as); one of when, replied, rejected, the queries, provide, clock, advance and holds runs on any driver"
+)]
+pub trait Runs<Reach> {}
+
+impl<D: Driver> Runs<BlackBox> for D {}
+
+/// What a run of a story asserts, at its end, of what it set off.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Reach {
+    /// Only what a client sees: no committed event, no real external call.
+    BlackBox,
+    /// Everything, as upstream's story: every committed event and every real external call.
+    WhiteBox,
+}
+
+/// What one run of a story on the model in memory is set up with.
 #[derive(Clone)]
 pub(crate) struct Config {
     pub model: Model,
     pub wiring: Rc<Wiring>,
     pub dialect: Rc<dyn Dialect>,
+    pub reach: Reach,
 }
 
-/// A story runner for a model: which external operations the stories answer
-/// themselves, and the adapters of the ones that run for real.
+impl Config {
+    /// What a model verification runs with: the model as the driver keeps
+    /// it, with its stubs, adapters and rules.
+    pub(crate) fn of(model: &Model, wiring: &Rc<Wiring>) -> Config {
+        Config {
+            model: model.clone(),
+            wiring: wiring.clone(),
+            dialect: Rc::new(RustDialect),
+            reach: Reach::WhiteBox,
+        }
+    }
+}
+
+/// Run a story on a model in memory, once per order of its concurrent
+/// work that can matter.
+pub(crate) async fn run_in_memory(
+    model: &Model,
+    wiring: &Rc<Wiring>,
+    story: &DynStory,
+) -> Result<(), Halt> {
+    let config = Config {
+        dialect: story.dialect.clone(),
+        reach: story.reach(),
+        ..Config::of(model, wiring)
+    };
+    explore(&config, &story.steps).await
+}
+
+/// A story: its steps, in upstream's vocabulary, run on a driver with
+/// [`check_on`](Self::check_on), [`outcome_on`](Self::outcome_on) or
+/// [`run_on`](Self::run_on), each run in a fresh session of it. Nothing
+/// runs until then, and one story runs on any number of drivers.
+///
+/// `Reach` is [`BlackBox`] until a step looks inside the model, and
+/// [`WhiteBox`] from then on: only [`InMemory`](crate::driver::InMemory)
+/// runs a white-box story. `Last` types what the last step lets the next
+/// assert: after [`when`](Self::when) a command `C` ([`After<C>`]),
+/// `replied` and `rejected` take only what `C` declares; after a
+/// `query_rejected` of `Q` ([`Asked<Q>`]), `rejected` takes only what
+/// `Q` refuses with. An assertion, or a query that asserts its own answer,
+/// leaves `()`; the steps that only look (`then`, `state`, ...) or set
+/// the scene (`clock`, `provide`) keep it, so `.when(c).then(..).replied(r)`
+/// reads as upstream's. A `when` no step asserts passes when the command
+/// is accepted; one rejected fails the story, unless the next step is its
+/// `rejected`.
 ///
 /// ```
 /// # use alchemy_domain_test::prelude::*;
+/// # use alchemy_domain_test::host::Host;
 /// # use bank_domain::*;
-/// let story = Story::new(bank()).stub::<Score>();
-/// let account = Account::at("a-1");
+/// /// What any bank does with a deposit, whatever keeps its accounts.
+/// fn a_deposit_is_added_to_the_balance() -> Story {
+///     Story::new()
+///         .when(DepositMoney { account_id: "a-1".into(), amount: 100.into() })
+///         .when(DepositMoney { account_id: "a-1".into(), amount: 50.into() })
+///         .replied(Balance { balance: 150.into() })
+///         .query::<AccountTotal>(
+///             ForAccount { account: "a-1".into() },
+///             Total { total: 150.into(), movements: 2 },
+///         )
+/// }
 ///
-/// story
-///     .scenario()
-///     .given(&account, [AccountEvent::MoneyDeposited {
-///         amount: 100.into(),
-///         balance_after: 100.into(),
-///     }])
-///     .when(WithdrawMoney { account_id: "a-1".into(), amount: 30.into() })
-///     .then(&account, [AccountEvent::MoneyWithdrawn {
-///         amount: 30.into(),
-///         balance_after: 70.into(),
-///     }])
-///     .replied(Balance { balance: 70.into() })
-///     .when(WithdrawMoney { account_id: "a-1".into(), amount: 100.into() })
-///     .rejected(WithdrawRejection::InsufficientFunds {
-///         balance: 70.into(),
-///         requested: 100.into(),
-///     })
-///     .check();
+/// a_deposit_is_added_to_the_balance().check_on(&InMemory::new(bank()));
 /// ```
-#[derive(Clone)]
-pub struct Story {
-    pub(crate) config: Rc<Config>,
+///
+/// Its `Display` writes it back as its steps:
+///
+/// ```text
+/// Story::new()
+///     .when(DepositMoney { account_id: "a-1", amount: 100 })
+///     .when(DepositMoney { account_id: "a-1", amount: 50 })
+///     .replied(Balance { balance: 150 })
+///     .query::<AccountTotal>(ForAccount { account: "a-1" }, Total { total: 150, movements: 2 })
+/// ```
+///
+/// each value as its `Debug` form (which may need writing as Rust: `.into()`
+/// on a string, say), a [`Redacted`](crate::message::Redacted) value never
+/// printed, a check the story's code holds as a comment, and a step that
+/// looks inside the model as a comment of its line in a report.
+#[must_use = "a story does nothing until it is run: end it with .check_on(&driver)"]
+pub struct Story<Reach = BlackBox, Last = ()> {
+    steps: DynStory,
+    reach: PhantomData<fn() -> (Reach, Last)>,
 }
 
-impl std::fmt::Debug for Story {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl Story {
+    /// A story with no steps yet.
+    pub fn new() -> Story {
+        Story::of(DynStory::black_box())
+    }
+
+    /// A story of these steps, each of which names its blocks by their Rust types.
+    pub(crate) fn of(steps: DynStory) -> Story {
+        Story { steps, reach: PhantomData }
+    }
+}
+
+impl Default for Story {
+    fn default() -> Story {
+        Story::new()
+    }
+}
+
+impl<R, L> Clone for Story<R, L> {
+    fn clone(&self) -> Self {
+        Story { steps: self.steps.clone(), reach: PhantomData }
+    }
+}
+
+impl<R, L> fmt::Debug for Story<R, L> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Story").finish_non_exhaustive()
     }
 }
 
-impl Story {
-    #[must_use]
-    pub fn new(model: Model) -> Story {
-        Story {
-            config: Rc::new(Config { model, wiring: Rc::default(), dialect: Rc::new(RustDialect) }),
+impl<R, L> Story<R, L> {
+    /// The same story with steps added, typed for its reach and for what its last step is.
+    fn then_do<Reach, Last>(self, add: impl FnOnce(DynStory) -> DynStory) -> Story<Reach, Last> {
+        Story { steps: add(self.steps), reach: PhantomData }
+    }
+
+    /// Write its reports and its `Display` in another dialect: how values
+    /// are shown, and what the steps a report suggests are called.
+    pub fn dialect(self, dialect: impl Dialect) -> Story<R, L> {
+        self.then_do(|steps| steps.dialect(dialect))
+    }
+
+    /// Run the story on a driver, in a fresh session of it. Await it on any
+    /// executor when the driver or an adapter does real I/O.
+    ///
+    /// # Errors
+    /// The first expectation that does not hold, with the whole story; or
+    /// the session that could not start.
+    pub async fn run_on<D: Driver + Runs<R>>(&self, driver: &D) -> Result<(), StoryFailure> {
+        driver.run_story(&self.steps).await.map_err(Halt::failure)
+    }
+
+    /// Run the story on a driver on this thread: how it failed, if it did.
+    ///
+    /// # Errors
+    /// As [`run_on`](Self::run_on).
+    pub fn outcome_on<D: Driver + Runs<R>>(&self, driver: &D) -> Result<(), StoryFailure> {
+        block_on(self.run_on(driver))
+    }
+
+    /// Run the story on a driver on this thread, and panic with the report
+    /// if it fails.
+    ///
+    /// # Panics
+    /// When an expectation does not hold.
+    #[track_caller]
+    pub fn check_on<D: Driver + Runs<R>>(&self, driver: &D) {
+        if let Err(failure) = self.outcome_on(driver) {
+            panic!("\n{failure}\n");
         }
     }
+}
 
-    /// This story, set up further as `set` says.
-    pub(crate) fn wired(mut self, set: impl FnOnce(&mut Wiring)) -> Story {
-        set(Rc::make_mut(&mut Rc::make_mut(&mut self.config).wiring));
-        self
+/// Its steps, erased: a story of any type, to keep with others or to run
+/// as a dynamic one.
+impl<R, L> From<Story<R, L>> for DynStory {
+    fn from(story: Story<R, L>) -> DynStory {
+        story.steps
     }
+}
 
-    /// Fake an external operation: each call to it waits until the story
-    /// answers it with `succeed`, `fail` or `die`.
-    #[must_use]
-    pub fn stub<O: Operation>(self) -> Story {
-        self.wired(|wiring| wiring.stub(OperationKey::of::<O>()))
-    }
-
-    /// Run an external operation for real, through this adapter. The story
-    /// records each call, and asserts it with `call`, then `returned` or `failed`.
-    #[must_use]
-    pub fn adapter<O, F, Fut>(self, adapter: F) -> Story
-    where
-        O: Operation,
-        F: Fn(O) -> Fut + 'static,
-        Fut: Future<Output = Result<O::Output, O::Error>> + 'static,
-    {
-        self.wired(|wiring| wiring.adapt(OperationKey::of::<O>(), result_adapter(adapter)))
-    }
-
-    /// Like [`adapter`](Self::adapter), for an adapter that can also die
-    /// (`Exit::Die`), as a call whose transport breaks does: the policy or
-    /// saga run that made the call dies with the defect. Assert it with `died`.
-    #[must_use]
-    pub fn adapter_exit<O, F, Fut>(self, adapter: F) -> Story
-    where
-        O: Operation,
-        F: Fn(O) -> Fut + 'static,
-        Fut: Future<Output = Exit<O::Output, O::Error>> + 'static,
-    {
-        self.wired(|wiring| wiring.adapt(OperationKey::of::<O>(), exit_adapter(adapter)))
-    }
-
-    /// Record each run's spans with this tracer: see [`telemetry`](crate::telemetry).
-    /// A story records none unless it is given one.
-    #[must_use]
-    pub fn tracer(self, tracer: impl Tracer + 'static) -> Story {
-        self.wired(|wiring| wiring.tracer(tracer))
-    }
-
-    /// Record each run's metrics with this meter: see [`telemetry`](crate::telemetry).
-    /// A story records none unless it is given one.
-    #[must_use]
-    pub fn meter(self, meter: impl Meter + 'static) -> Story {
-        self.wired(|wiring| wiring.meter(meter))
-    }
-
-    /// Run in this span, which the tracer recorded (upstream's story run
-    /// inside the test's span): each span a step starts (a command's send, a
-    /// query, a saga run's link to its starter, a rewrite, a compaction)
-    /// continues it, rather than starting a trace of its own. Without a
-    /// tracer it changes nothing.
-    #[must_use]
-    pub fn continuing(self, span: SpanContext) -> Story {
-        self.wired(|wiring| wiring.continuing(span))
-    }
-
-    /// Record each run's spans and metrics with one recorder, a
-    /// [`Recorder`](crate::telemetry::Recorder) say: its tracer and its meter at once.
-    #[must_use]
-    pub fn telemetry<T: Tracer + Meter + Clone + 'static>(self, telemetry: T) -> Story {
-        self.tracer(telemetry.clone()).meter(telemetry)
-    }
-
-    /// Hold every command to its aggregates' invariants as it commits: one
-    /// whose events would leave an instance breaking an invariant records
-    /// nothing, and is a defect (`Spend would leave Purse/p-1 breaking its
-    /// invariant 'NeverNegative'`): the `when` that sent it fails, and
-    /// a policy's reaction, a saga run or a scheduled command that sent it
-    /// dies, which fails the story unless it says so. Every command is,
-    /// whoever sends it: an aggregate's, and a decision's on each instance it
-    /// records on. History a `given` places is not held to them (a story may
-    /// build an illegal state on purpose), and rewrites keep their own check
-    /// (`InvariantBroken`). [`Verify`](crate::verify::Verify) holds every
-    /// commit to every rule itself, with or without it.
-    ///
-    /// Without it, as upstream's stories, a story calls an invariant only
-    /// when a rewrite refolds an instance.
-    #[must_use]
-    pub fn enforce_invariants(self) -> Story {
-        self.wired(Wiring::enforce_invariants)
-    }
-
-    /// Start a story: add its steps, then `check` it.
-    pub fn scenario(&self) -> Scenario {
-        Scenario { config: self.config.clone(), steps: DynScenario::new(), last: PhantomData }
+/// The story, written back as its steps: see [`Story`].
+impl<R, L> fmt::Display for Story<R, L> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(&self.steps, f)
     }
 }

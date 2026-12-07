@@ -12,8 +12,9 @@ mod runs;
 mod sealing;
 mod stories;
 
+use alchemy_domain_test::driver::InMemory;
 use alchemy_domain_test::dynamic::{
-    AggregateSpec, CommandSpec, DynScenario, Fault, Halt, InputVal, ModelSpec, Name, OperationRef,
+    AggregateSpec, CommandSpec, DynStory, Fault, Halt, InputVal, ModelSpec, Name, OperationRef,
     OperationSpec, Origin, PolicyHandler, PolicySourceSpec, PolicySpec, ProjectionHandler,
     ProjectionSourceSpec, ProjectionSpec, QueryHandler, QuerySpec, RewriteSpec, Rewriter,
     SagaHandler, SagaSpec, StreamRef, StreamSpec, Val, ViewSourceSpec, ViewSpec,
@@ -21,7 +22,7 @@ use alchemy_domain_test::dynamic::{
 use alchemy_domain_test::message::{Defect, Exit, Message};
 use alchemy_domain_test::projection::StreamWrites;
 use alchemy_domain_test::query::Ask;
-use alchemy_domain_test::story::{Story, StoryFailure};
+use alchemy_domain_test::story::StoryFailure;
 use alchemy_domain_test::vault::{Seal, Sealed};
 use std::fmt;
 use std::future::poll_fn;
@@ -183,12 +184,12 @@ fn model() -> ModelSpec {
         .query(QuerySpec::single("CountOf", |_| Ok(count_of())))
 }
 
-fn story() -> Story {
-    Story::new(model().build().expect("the model is well defined")).stub_operation(&score())
+fn in_memory() -> InMemory {
+    InMemory::new(model().build().expect("the model is well defined")).stub_operation(&score())
 }
 
-fn failure(scenario: DynScenario) -> StoryFailure {
-    match scenario.outcome(&story()) {
+fn failure(story: &DynStory) -> StoryFailure {
+    match story.outcome_on(&in_memory()) {
         Err(Halt::Failed(failure)) => failure,
         other => panic!("expected the story to fail, got {other:?}"),
     }
@@ -244,7 +245,7 @@ fn sealed_note() -> Sealed<String> {
 
 /// A model of `Diary`, with what `more` adds. Neither command names what it
 /// carries to be sealed: the runtime seals each through its value.
-fn diaries(more: impl FnOnce(ModelSpec) -> ModelSpec) -> Story {
+fn diaries(more: impl FnOnce(ModelSpec) -> ModelSpec) -> InMemory {
     let id = |command: &Val| match diary_of(command)? {
         Diary::Write { id, .. } | Diary::Leak { id } | Diary::Wrote { id, .. } => Ok(id.clone()),
     };
@@ -271,7 +272,7 @@ fn diaries(more: impl FnOnce(ModelSpec) -> ModelSpec) -> Story {
     let model = more(ModelSpec::new("Diaries").aggregate(diary))
         .build()
         .expect("the model is well defined");
-    Story::new(model)
+    InMemory::new(model)
 }
 
 /// Appends a note to the stream `Notes` for each input, and replaces it

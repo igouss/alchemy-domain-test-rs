@@ -1,4 +1,4 @@
-use crate::story::{ScriptStep, scenario_lines};
+use crate::story::{ScriptStep, story_lines};
 use std::fmt;
 
 use super::RuleId;
@@ -126,7 +126,7 @@ impl fmt::Display for Report {
                         proof.aggregate, command.command, death.defect, c.command, c.state
                     )?;
                     if !c.steps.is_empty() {
-                        for line in scenario_lines(&c.steps, "      ") {
+                        for line in story_lines(&c.steps, "      ") {
                             writeln!(f, "{line}")?;
                         }
                     }
@@ -234,7 +234,7 @@ pub(super) fn failures(
     let mut found = |title: String, story: &[ScriptStep]| {
         message.push(title);
         message.push("  The sequence that breaks it, as a story:".to_string());
-        message.extend(scenario_lines(story, "    "));
+        message.extend(story_lines(story, "    "));
     };
     for rule in &report.rules {
         if let Some((broken, _)) = kept.get(&rule.id) {

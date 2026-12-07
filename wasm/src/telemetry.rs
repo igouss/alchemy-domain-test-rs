@@ -5,8 +5,8 @@
 //! span by it.
 
 use crate::js::{self, callback_error, get, invalid};
+use alchemy_domain_test::driver::InMemory;
 use alchemy_domain_test::host::HostBuilder;
-use alchemy_domain_test::story::Story;
 use alchemy_domain_test::telemetry::{
     AttributeKey, AttributeValue, Attributes, Counter, Histogram, Meter, MetricAttributes,
     SpanContext, SpanExit, SpanId, SpanKind, SpanStart, TraceId, Tracer,
@@ -111,19 +111,19 @@ impl Telemetry {
         Ok(Telemetry { tracer, meter, parent, failed })
     }
 
-    /// The story, recording through them: and what a telemetry function
-    /// failed with, which its run rejects with.
-    pub fn story(self, mut story: Story) -> (Story, Failed) {
+    /// The model a story runs on, recording through them: and what a
+    /// telemetry function failed with, which its run rejects with.
+    pub fn in_memory(self, mut model: InMemory) -> (InMemory, Failed) {
         if let Some(tracer) = self.tracer {
-            story = story.tracer(tracer);
+            model = model.tracer(tracer);
         }
         if let Some(parent) = self.parent {
-            story = story.continuing(parent);
+            model = model.continuing(parent);
         }
         if let Some(meter) = self.meter {
-            story = story.meter(meter);
+            model = model.meter(meter);
         }
-        (story, self.failed)
+        (model, self.failed)
     }
 
     /// The host, recording through them: and what a telemetry function

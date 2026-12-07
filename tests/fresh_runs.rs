@@ -149,9 +149,9 @@ impl Answers for NoteCount {
 }
 
 /// The desks, counting how often the model builds its projection.
-fn story(builds: &Rc<Cell<usize>>) -> Story {
+fn in_memory(builds: &Rc<Cell<usize>>) -> InMemory {
     let built = builds.clone();
-    Story::new(
+    InMemory::new(
         Model::builder("Desks")
             .aggregate::<Desk>()
             .aggregate::<Book>()
@@ -174,10 +174,9 @@ fn noted(by: &str) -> BookEvent {
 #[test]
 fn each_order_a_story_explores_writes_a_store_of_its_own() {
     let builds = Rc::default();
-    let story = story(&builds);
+    let story = in_memory(&builds);
     assert_eq!(builds.get(), 0, "declaring the projection built none");
-    story
-        .scenario()
+    Story::new()
         .when(Open { id: "d-1".into() })
         .then(&Desk::at("d-1"), [DeskEvent::Opened])
         .then(&Book::at("all"), [any_order([noted("First"), noted("Second")])])
@@ -185,7 +184,7 @@ fn each_order_a_story_explores_writes_a_store_of_its_own() {
         .resource::<Rows>(|rows| {
             *rows.0.borrow() == ["Book/all#1".to_string(), "Book/all#2".to_string()]
         })
-        .check();
+        .check_on(&story);
     // Once for each of the two orders.
     assert_eq!(builds.get(), 2);
 }
@@ -223,7 +222,7 @@ impl Reacts<Desk> for Counting {
 
 #[test]
 fn a_policy_registered_by_type_is_built_afresh_for_each_run_and_never_to_declare_it() {
-    let story = Story::new(
+    let in_memory = InMemory::new(
         Model::builder("Counted")
             .aggregate::<Desk>()
             .aggregate::<Book>()
@@ -236,23 +235,22 @@ fn a_policy_registered_by_type_is_built_afresh_for_each_run_and_never_to_declare
     // Two writers to the book: the story runs both orders, and in each the
     // policy has seen exactly one opening, the run's own.
     let scenario = || {
-        story
-            .scenario()
+        Story::new()
             .when(Open { id: "d-1".into() })
             .then(&Desk::at("d-1"), [DeskEvent::Opened])
             .then(&Book::at("all"), [any_order([noted("First"), noted("Counting, opening 1")])])
     };
-    scenario().check();
+    scenario().check_on(&in_memory);
     // One for each of its two orders.
     assert_eq!(COUNTING_BUILT.with(Cell::get), 2);
     // Another story of the same model builds its own again.
-    scenario().check();
+    scenario().check_on(&in_memory);
     assert_eq!(COUNTING_BUILT.with(Cell::get), 4);
 }
 
 #[test]
 fn each_sequence_verify_runs_writes_a_store_of_its_own() {
-    Verify::new(&story(&Rc::default()))
+    Verify::new(&in_memory(&Rc::default()))
         .commands([act(Open { id: "d-1".into() })])
         .walks(4, 2)
         .run()
@@ -261,21 +259,19 @@ fn each_sequence_verify_runs_writes_a_store_of_its_own() {
 
 #[test]
 fn a_resource_no_handler_shares_fails_the_step() {
-    let failure = story(&Rc::default())
-        .scenario()
+    let failure = Story::new()
         .resource::<String>(|_| true)
-        .outcome()
+        .outcome_on(&in_memory(&Rc::default()))
         .expect_err("no handler takes a String");
     assert_eq!(failure.reason(), "Resource: no handler of the model shares a String");
 }
 
 #[test]
 fn a_resource_that_fails_its_check_fails_the_step() {
-    let failure = story(&Rc::default())
-        .scenario()
+    let failure = Story::new()
         .when(Open { id: "d-1".into() })
         .resource::<Rows>(|rows| rows.0.borrow().is_empty())
-        .outcome()
+        .outcome_on(&in_memory(&Rc::default()))
         .expect_err("the notes are written");
     assert_eq!(failure.reason(), "Resource: Rows does not pass the check");
 }
@@ -329,9 +325,9 @@ impl Reacts<Desk> for StartWaiting {
 }
 
 /// A model whose runs each hold a lease counted in `live`.
-fn waiting(live: &Rc<Cell<i64>>) -> Story {
+fn waiting(live: &Rc<Cell<i64>>) -> InMemory {
     let live = live.clone();
-    Story::new(
+    InMemory::new(
         Model::builder("Waiting")
             .aggregate::<Desk>()
             .policy::<StartWaiting>()
@@ -352,12 +348,11 @@ fn waiting(live: &Rc<Cell<i64>>) -> Story {
 #[test]
 fn a_run_that_ends_with_a_saga_still_waiting_lets_go_of_what_it_built() {
     let live = Rc::new(Cell::new(0));
-    waiting(&live)
-        .scenario()
+    Story::new()
         .when(Open { id: "d-1".into() })
         .then(&Desk::at("d-1"), [DeskEvent::Opened])
         .saga::<Waits>("d-1", SagaStatus::Running)
-        .check();
+        .check_on(&waiting(&live));
     assert_eq!(live.get(), 0, "the run's resources are dropped with it");
     Verify::new(&waiting(&live))
         .commands([act(Open { id: "d-1".into() })])

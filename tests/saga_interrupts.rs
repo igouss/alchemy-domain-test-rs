@@ -7,7 +7,7 @@ use alchemy_domain_test::host::{Host, SagaError, block_on};
 use alchemy_domain_test::model::ModelBuilder;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::saga::SagaExpected;
-use alchemy_domain_test::story::{After, Scenario};
+use alchemy_domain_test::story::{After, WhiteBox};
 
 #[derive(Clone, Debug, PartialEq, Message)]
 pub enum DoorEvent {
@@ -169,11 +169,11 @@ impl Reacts<Door> for Awaiting {
     }
 }
 
-fn doors<S: Saga<Input = ()> + Default>(model: ModelBuilder) -> Story {
-    Story::new(model.aggregate::<Door>().policy::<Steering<S>>().saga::<S>().build().unwrap())
+fn doors<S: Saga<Input = ()> + Default>(model: ModelBuilder) -> InMemory {
+    InMemory::new(model.aggregate::<Door>().policy::<Steering<S>>().saga::<S>().build().unwrap())
 }
 
-fn waiting() -> Story {
+fn waiting() -> InMemory {
     doors::<Waiting>(Model::builder("Doors"))
 }
 
@@ -182,9 +182,8 @@ fn d1() -> Ref<Door> {
 }
 
 /// A door opened, its run waiting, and the door stopped.
-fn stopped() -> Scenario<After<Stop>> {
-    waiting()
-        .scenario()
+fn stopped() -> Story<WhiteBox, After<Stop>> {
+    Story::new()
         .when(Open { id: "d-1".into() })
         .then(&d1(), [DoorEvent::Opened])
         .saga::<Waiting>("d-1", SagaStatus::Running)
@@ -199,25 +198,23 @@ fn an_interrupted_run_stops_where_it_waits_and_the_story_need_not_assert_it() {
         // A signal after the run ended changes nothing.
         .signal::<Waiting, Go>("d-1", "too late".into())
         .saga::<Waiting>("d-1", SagaStatus::Interrupted)
-        .check();
+        .check_on(&waiting());
     // An interruption is no death: nothing need assert it.
-    stopped().check();
+    stopped().check_on(&waiting());
 }
 
 #[test]
 fn an_interrupted_run_is_not_one_that_died() {
     let failed = stopped()
         .saga::<Waiting>("d-1", SagaExpected::Died)
-        .outcome()
+        .outcome_on(&waiting())
         .expect_err("the run was interrupted, not killed");
     assert_eq!(failed.reason(), "Saga: Waiting\n  expected Died\n  actual   Interrupted");
 }
 
 #[test]
 fn a_run_interrupted_while_its_call_waits_stops_waiting_for_the_answer() {
-    doors::<Asking>(Model::builder("Gates"))
-        .stub::<Check>()
-        .scenario()
+    Story::new()
         .when(Open { id: "d-1".into() })
         .then(&d1(), [DoorEvent::Opened])
         .call(|check: &Check| check.id == "d-1")
@@ -225,7 +222,7 @@ fn a_run_interrupted_while_its_call_waits_stops_waiting_for_the_answer() {
         .then(&d1(), [DoorEvent::Stopped])
         // No step can answer the call now, and the story does not wait for one.
         .saga::<Asking>("d-1", SagaStatus::Interrupted)
-        .check();
+        .check_on(&doors::<Asking>(Model::builder("Gates")).stub::<Check>());
 }
 
 #[test]
@@ -246,13 +243,12 @@ fn story_model() -> Model {
 
 #[test]
 fn a_policy_waiting_for_an_interrupted_run_fails_interrupted() {
-    let failed = doors::<Waiting>(Model::builder("Waiters").policy::<Awaiting>())
-        .scenario()
+    let failed = Story::new()
         .when(Open { id: "d-1".into() })
         .then(&d1(), [DoorEvent::Opened])
         .when(Stop { id: "d-1".into() })
         .then(&d1(), [DoorEvent::Stopped])
-        .outcome()
+        .outcome_on(&doors::<Waiting>(Model::builder("Waiters").policy::<Awaiting>()))
         .expect_err("the waiting policy was interrupted");
     assert_eq!(
         failed.reason(),

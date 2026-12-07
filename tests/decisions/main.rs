@@ -390,8 +390,8 @@ fn bank() -> Model {
         .unwrap()
 }
 
-fn story() -> Story {
-    Story::new(bank())
+fn in_memory() -> InMemory {
+    InMemory::new(bank())
 }
 
 fn deposited(amount: i64) -> AccountEvent {

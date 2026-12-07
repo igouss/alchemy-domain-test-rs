@@ -1,11 +1,11 @@
-//! What a sequence did, kept as it was done, and the spec that does it
+//! What a sequence did, kept as it was done, and the story that does it
 //! again: a counterexample to paste and run.
 
 use crate::dynamic::{ClockAt, Key, Val};
 use crate::message::Exit;
-use crate::spec::dyn_spec::DynSpec;
-use crate::spec::step::{Expecting, QueryStep, SpecStep};
-use crate::story::{Check, QueryExpect, answered, checked};
+use crate::story::{
+    Check, DynStory, Expecting, QueryExpect, QueryStep, Sending, Step, answered, checked,
+};
 use crate::time::Timestamp;
 use std::rc::Rc;
 
@@ -28,18 +28,18 @@ pub(super) enum Side {
     Reference,
 }
 
-/// The spec that provides what was provided, does what `trace` did,
+/// The story that provides what was provided, does what `trace` did,
 /// asserting `side`'s answers, and ends with `ending`.
-pub(super) fn spec_of(
-    provided: &DynSpec,
+pub(super) fn story_of(
+    provided: &DynStory,
     trace: &[Did],
     side: Side,
-    ending: impl IntoIterator<Item = SpecStep>,
-) -> DynSpec {
+    ending: impl IntoIterator<Item = Step>,
+) -> DynStory {
     let steps = trace
         .iter()
         .flat_map(|did| match did {
-            Did::Clock(at) => vec![SpecStep::Clock { at: ClockAt::At(*at) }],
+            Did::Clock(at) => vec![Step::Clock { at: ClockAt::At(*at) }],
             Did::Sent { command, value, system, reference } => {
                 let answer = match (side, reference) {
                     (Side::Reference, Some(reference)) => reference,
@@ -49,25 +49,28 @@ pub(super) fn spec_of(
             }
         })
         .chain(ending);
-    steps.fold(provided.clone(), DynSpec::step)
+    steps.fold(provided.clone(), DynStory::step)
 }
 
 /// A command sent, and what it answered: `.when(c).replied(r)`,
 /// `.when(c).rejected(r)`, or `.when(c)` for one that dies.
-pub(super) fn sent(command: &Key, value: &Val, answer: &Exit<Val, Val>) -> Vec<SpecStep> {
-    let when = SpecStep::When { command: command.clone(), value: value.clone() };
+pub(super) fn sent(command: &Key, value: &Val, answer: &Exit<Val, Val>) -> Vec<Step> {
+    let when = Step::When {
+        command: Sending { key: command.clone(), command: value.clone() },
+        command_id: None,
+    };
     match answer {
-        Exit::Success(reply) => vec![when, SpecStep::Replied { reply: reply.clone() }],
-        Exit::Failure(rejection) => vec![when, SpecStep::Rejected { rejection: rejection.clone() }],
+        Exit::Success(reply) => vec![when, Step::Replied { reply: reply.clone() }],
+        Exit::Failure(rejection) => vec![when, Step::Rejected { rejection: rejection.clone() }],
         Exit::Die(_) => vec![when],
     }
 }
 
 /// A probe query, expecting `answer`: its value, or its rejection. One
 /// that died expects nothing of what it would answer.
-pub(super) fn asked(probe: &Probed, answer: &Exit<Val, Val>) -> Vec<SpecStep> {
+pub(super) fn asked(probe: &Probed, answer: &Exit<Val, Val>) -> Vec<Step> {
     let step = |expecting, (shown, expect)| {
-        SpecStep::Query(Rc::new(QueryStep {
+        Step::Query(Rc::new(QueryStep {
             query: probe.query.clone(),
             input: probe.input.clone(),
             page: probe.page.clone(),
@@ -83,7 +86,7 @@ pub(super) fn asked(probe: &Probed, answer: &Exit<Val, Val>) -> Vec<SpecStep> {
         }
         Exit::Failure(rejection) => vec![
             step(Expecting::Rejection, (None, QueryExpect::Rejection)),
-            SpecStep::Rejected { rejection: rejection.clone() },
+            Step::Rejected { rejection: rejection.clone() },
         ],
         Exit::Die(_) => unasserted(probe),
     }
@@ -91,8 +94,8 @@ pub(super) fn asked(probe: &Probed, answer: &Exit<Val, Val>) -> Vec<SpecStep> {
 
 /// A probe query, expecting nothing of its answer: what is being asked
 /// when the driver panics.
-pub(super) fn unasserted(probe: &Probed) -> Vec<SpecStep> {
-    vec![SpecStep::Query(Rc::new(QueryStep {
+pub(super) fn unasserted(probe: &Probed) -> Vec<Step> {
+    vec![Step::Query(Rc::new(QueryStep {
         query: probe.query.clone(),
         input: probe.input.clone(),
         page: probe.page.clone(),

@@ -7,17 +7,16 @@ use alchemy_domain_test::telemetry::{
 };
 
 /// A withdrawal `FraudScreening` scores (stubbed) as risky, and flags.
-fn risky_withdrawal(story: &Story) {
+fn risky_withdrawal(story: &InMemory) {
     let a1 = Account::at("a-1");
-    story
-        .scenario()
+    Story::new()
         .given(&a1, [opened("sam"), deposited(5000, 5000)])
         .when(withdraw("a-1", 2000))
         .then(&a1, [withdrawn(2000, 3000)])
         .call(|score: &Score| score.account_id == "a-1")
         .succeed::<Score>(Scored { risk: 95.into() })
         .then(&a1, [AccountEvent::AccountFlagged { risk: 95.into() }])
-        .check();
+        .check_on(story);
 }
 
 #[test]
@@ -160,12 +159,11 @@ fn records_only_what_a_handler_annotates_on_the_engines_span() {
 #[test]
 fn a_rejection_is_an_outcome_not_an_error() {
     let (story, recorder) = traced();
-    story
-        .scenario()
+    Story::new()
         .given(&Account::at("a-1"), [deposited(10, 10)])
         .when(withdraw("a-1", 40))
         .rejected(WithdrawRejection::InsufficientFunds { balance: 10.into(), requested: 40.into() })
-        .check();
+        .check_on(&story);
 
     let withdrawal = one(&recorder, "Domain.decide Account.WithdrawMoney");
     assert_eq!(withdrawal.attribute(DomainAttribute::Outcome), Some(&"InsufficientFunds".into()));
@@ -182,7 +180,7 @@ fn a_rejection_is_an_outcome_not_an_error() {
 #[test]
 fn a_given_step_sends_and_decides_nothing() {
     let (story, recorder) = traced();
-    story.scenario().given(&Account::at("a-1"), [opened("sam"), deposited(10, 10)]).check();
+    Story::new().given(&Account::at("a-1"), [opened("sam"), deposited(10, 10)]).check_on(&story);
 
     // History is no command: no send or decide, and no view folds it or policy
     // reacts to it. Projections handle it, each in a trace of its own.
@@ -214,14 +212,13 @@ fn a_given_step_sends_and_decides_nothing() {
 #[test]
 fn counts_commands_by_outcome() {
     let (story, recorder) = traced();
-    story
-        .scenario()
+    Story::new()
         .given(&Account::at("a-1"), [deposited(10, 10)])
         .when(withdraw("a-1", 40))
         .rejected(WithdrawRejection::InsufficientFunds { balance: 10.into(), requested: 40.into() })
         .when(withdraw("a-1", 5))
         .then(&Account::at("a-1"), [withdrawn(5, 5)])
-        .check();
+        .check_on(&story);
 
     let withdrawals = |outcome| {
         recorder.counter(

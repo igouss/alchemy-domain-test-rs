@@ -86,8 +86,8 @@ impl Handles<Lower> for Gap {
     fn reply(_: &GapState, _: &Lower) {}
 }
 
-fn gaps() -> Story {
-    Story::new(Model::builder("Gaps").aggregate::<Gap>().build().unwrap())
+fn gaps() -> InMemory {
+    InMemory::new(Model::builder("Gaps").aggregate::<Gap>().build().unwrap())
 }
 
 /// Mirrors "a command that takes the state out of its schema is not proved".
@@ -203,8 +203,8 @@ fn a_command_that_is_never_accepted_proves_nothing() {
     let go = proof.command("Go").expect("the proof decides Go");
     assert_eq!(go.accepted, Some(false), "{proof}");
     assert!(!proof.proved());
-    let story = Story::new(Model::builder("Denials").aggregate::<Deny>().build().unwrap());
-    let not = Verify::new(&story)
+    let model = InMemory::new(Model::builder("Denials").aggregate::<Deny>().build().unwrap());
+    let not = Verify::new(&model)
         .commands([act(Go { id: "d-1".into() })])
         .walks(0, 0)
         .prove(Prove::<Deny>::new())
@@ -212,7 +212,7 @@ fn a_command_that_is_never_accepted_proves_nothing() {
         .expect_err("Go is never accepted");
     // Without a proof the search fails too, as upstream's explorer does; it
     // says the rule is never looked at, where upstream's lists `Go` as dead.
-    let searched = Verify::new(&story)
+    let searched = Verify::new(&model)
         .commands([act(Go { id: "d-1".into() })])
         .walks(0, 0)
         .run()

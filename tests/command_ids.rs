@@ -80,8 +80,10 @@ impl Reacts<Counter> for Echo {
     }
 }
 
-fn story() -> Story {
-    Story::new(Model::builder("Counters").aggregate::<Counter>().policy::<Echo>().build().unwrap())
+fn in_memory() -> InMemory {
+    InMemory::new(
+        Model::builder("Counters").aggregate::<Counter>().policy::<Echo>().build().unwrap(),
+    )
 }
 
 fn added(by: i64, command_id: &str, version: i64) -> CounterEvent {
@@ -94,19 +96,17 @@ fn add(id: &str, by: i64) -> Add {
 
 #[test]
 fn decide_sees_the_id_a_command_is_sent_under_and_its_instances_version() {
-    story()
-        .scenario()
+    Story::new()
         .when(add("c-3", 1))
         .then(&Counter::at("c-3"), [added(1, "story:1", 0)])
         .when_as("mine", add("c-3", 2))
         .then(&Counter::at("c-3"), [added(2, "mine", 1)])
-        .check();
+        .check_on(&in_memory());
 }
 
 #[test]
 fn a_command_sent_again_under_its_id_is_answered_its_first_receipt_and_decided_no_more() {
-    story()
-        .scenario()
+    Story::new()
         .when_as("first", add("c-1", 1))
         .then(&Counter::at("c-1"), [added(1, "first", 0)])
         .then(&Counter::at("c-2"), [added(10, "echo", 0)])
@@ -115,23 +115,21 @@ fn a_command_sent_again_under_its_id_is_answered_its_first_receipt_and_decided_n
         // Nothing is committed again, so the policy does not run again.
         .then_nothing(&Counter::at("c-1"))
         .then_nothing(&Counter::at("c-2"))
-        .check();
+        .check_on(&in_memory());
 }
 
 #[test]
 fn another_command_under_a_taken_id_is_not_applied_and_is_rejected_as_reused() {
-    story()
-        .scenario()
+    Story::new()
         .when_as("mine", add("c-3", 1))
         .when_as("mine", add("c-3", 5))
         .reused("mine")
         .then(&Counter::at("c-3"), [added(1, "mine", 0)])
-        .check();
-    let failed = story()
-        .scenario()
+        .check_on(&in_memory());
+    let failed = Story::new()
         .when_as("mine", add("c-3", 1))
         .when_as("mine", add("c-3", 5))
-        .outcome()
+        .outcome_on(&in_memory())
         .expect_err("the reuse is a rejection no step asserts");
     assert_eq!(
         failed.reason(),
@@ -141,8 +139,7 @@ fn another_command_under_a_taken_id_is_not_applied_and_is_rejected_as_reused() {
 
 #[test]
 fn a_policy_sends_under_an_id_of_its_own_once_and_learns_when_another_command_took_it() {
-    story()
-        .scenario()
+    Story::new()
         .when(add("c-1", 1))
         .then(&Counter::at("c-1"), [added(1, "story:1", 0)])
         .then(&Counter::at("c-2"), [added(10, "echo", 0)])
@@ -156,5 +153,5 @@ fn a_policy_sends_under_an_id_of_its_own_once_and_learns_when_another_command_to
         .then(&Counter::at("c-1"), [added(2, "story:8", 2)])
         .then_nothing(&Counter::at("c-2"))
         .then(&Counter::at("reused"), [added(0, "policy Echo ← Added (Counter/c-1#3):1", 0)])
-        .check();
+        .check_on(&in_memory());
 }

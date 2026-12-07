@@ -1,5 +1,5 @@
 //! Invariants enforced as a command commits, in a run told to enforce them
-//! (`Story::enforce_invariants`, `HostBuilder::enforce_invariants`): before
+//! (`InMemory::enforce_invariants`, `HostBuilder::enforce_invariants`): before
 //! anything commits, the state a command's events would leave each instance
 //! in is held to its aggregate's invariants, and a command that would break
 //! one records nothing and dies.

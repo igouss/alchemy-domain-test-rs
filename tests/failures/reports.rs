@@ -1,7 +1,7 @@
 //! How a report writes what failed: in a dialect, and never a redacted
 //! value.
 
-use super::{deposited, failure, story, withdraw};
+use super::{deposited, failure, in_memory, withdraw};
 use alchemy_domain_test::dynamic::{Dialect, RustDialect, Term, Val};
 use alchemy_domain_test::prelude::*;
 use bank_domain::*;
@@ -37,18 +37,13 @@ fn tag(value: &Val) -> String {
 fn a_dialect_writes_the_report() {
     let a1 = Account::at("a-1");
     let failed = failure(
-        story()
-            .dialect(Angled)
-            .scenario()
-            .given(&a1, [deposited(100, 100)])
-            .when(withdraw(30))
-            .then(
-                &a1,
-                [any_order([AccountEvent::MoneyWithdrawn {
-                    amount: 30.into(),
-                    balance_after: 60.into(),
-                }])],
-            ),
+        &Story::new().dialect(Angled).given(&a1, [deposited(100, 100)]).when(withdraw(30)).then(
+            &a1,
+            [any_order([AccountEvent::MoneyWithdrawn {
+                amount: 30.into(),
+                balance_after: 60.into(),
+            }])],
+        ),
     );
     assert_eq!(
         failed.reason(),
@@ -80,8 +75,7 @@ fn a_story_never_prints_a_redacted_field_but_compares_it() {
         owner: "sam".into(),
         tax_id: Redacted::new("123-45-6789".into()),
     };
-    story()
-        .scenario()
+    Story::new()
         .when(open())
         .then(
             &a1,
@@ -90,8 +84,8 @@ fn a_story_never_prints_a_redacted_field_but_compares_it() {
                 tax_id: Redacted::new("123-45-6789".into()),
             }],
         )
-        .check();
-    let failed = failure(story().scenario().when(open()).then(
+        .check_on(&in_memory());
+    let failed = failure(&Story::new().when(open()).then(
         &a1,
         [AccountEvent::AccountOpened {
             owner: "sam".into(),

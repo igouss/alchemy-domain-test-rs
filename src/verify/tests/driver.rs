@@ -2,10 +2,13 @@
 //! panic, a session that does not start, a budget, a divergence and a
 //! reference that dies do to it.
 
-use crate::driver::HandlerDriver;
+use crate::driver::{App, AppDriver, Asks, Sends};
+use crate::model::Services;
 use crate::prelude::*;
-use crate::spec::{Probe, Violation};
+use crate::query::PageOptions;
+use crate::story::{Probe, Violation};
 use crate::verify::{Answered, Found};
+use std::future::ready;
 
 /// Adds to the total: a bump down dies, and a bump of nothing panics.
 #[derive(Clone, Debug, PartialEq, alchemy_domain_derive::Message)]
@@ -36,37 +39,96 @@ impl Query for Missing {
     type Rejection = Never;
 }
 
-/// A total that replies with itself after each bump, times `times`.
-fn counter(times: i64) -> HandlerDriver<i64> {
-    DriverBuilder::new(|| 0)
-        .command::<Bump>(move |total, bump, _| {
-            assert!(bump.0 != 0, "a bump of nothing");
-            if bump.0 < 0 {
-                return Exit::Die(Defect::new("a bump down"));
-            }
-            *total += bump.0;
-            Exit::Success(*total * times)
+/// A total that replies with itself after each bump, times `TIMES`.
+struct Counter<const TIMES: i64>(i64);
+
+impl<const TIMES: i64> App for Counter<TIMES> {
+    type Commands = (Bump,);
+    type Queries = (Total,);
+
+    fn start() -> impl Future<Output = Result<Self, Defect>> {
+        ready(Ok(Counter(0)))
+    }
+}
+
+impl<const TIMES: i64> Sends<Bump> for Counter<TIMES> {
+    fn send(&mut self, bump: Bump, _: &Services) -> impl Future<Output = Exit<i64, Never>> {
+        assert!(bump.0 != 0, "a bump of nothing");
+        ready(if bump.0 < 0 {
+            Exit::Die(Defect::new("a bump down"))
+        } else {
+            self.0 += bump.0;
+            Exit::Success(self.0 * TIMES)
         })
-        .query::<Total>(|total, (), _| Exit::Success(*total))
-        .build()
-        .expect("one handler each")
+    }
+}
+
+impl<const TIMES: i64> Asks<Total> for Counter<TIMES> {
+    fn ask(
+        &mut self,
+        (): (),
+        _: &PageOptions,
+        _: &Services,
+    ) -> impl Future<Output = Exit<i64, Never>> {
+        ready(Exit::Success(self.0))
+    }
+}
+
+fn counter<const TIMES: i64>() -> AppDriver<Counter<TIMES>> {
+    AppDriver::new()
 }
 
 /// A total that takes a bump down as any other.
-fn lenient() -> HandlerDriver<i64> {
-    DriverBuilder::new(|| 0)
-        .command::<Bump>(|total, bump, _| {
-            *total += bump.0;
-            Exit::Success(*total)
-        })
-        .query::<Total>(|total, (), _| Exit::Success(*total))
-        .build()
-        .expect("one handler each")
+struct Lenient(i64);
+
+impl App for Lenient {
+    type Commands = (Bump,);
+    type Queries = (Total,);
+
+    fn start() -> impl Future<Output = Result<Lenient, Defect>> {
+        ready(Ok(Lenient(0)))
+    }
+}
+
+impl Sends<Bump> for Lenient {
+    fn send(&mut self, bump: Bump, _: &Services) -> impl Future<Output = Exit<i64, Never>> {
+        self.0 += bump.0;
+        ready(Exit::Success(self.0))
+    }
+}
+
+impl Asks<Total> for Lenient {
+    fn ask(
+        &mut self,
+        (): (),
+        _: &PageOptions,
+        _: &Services,
+    ) -> impl Future<Output = Exit<i64, Never>> {
+        ready(Exit::Success(self.0))
+    }
+}
+
+/// A total whose store cannot be reached.
+struct Down;
+
+impl App for Down {
+    type Commands = (Bump,);
+    type Queries = ();
+
+    fn start() -> impl Future<Output = Result<Down, Defect>> {
+        ready(Err(Defect::new("no database")))
+    }
+}
+
+impl Sends<Bump> for Down {
+    fn send(&mut self, _: Bump, _: &Services) -> impl Future<Output = Exit<i64, Never>> {
+        ready(Exit::Success(0))
+    }
 }
 
 #[test]
 fn with_no_commands_nothing_is_verified() {
-    let not = Verify::driver(&counter(1)).run().expect_err("no commands");
+    let not = Verify::driver(&counter::<1>()).run().expect_err("no commands");
     assert_eq!(
         not.message,
         [
@@ -81,7 +143,7 @@ fn with_no_commands_nothing_is_verified() {
 
 #[test]
 fn a_death_is_reported_with_the_shortest_sequence_to_it() {
-    let not = Verify::driver(&counter(1))
+    let not = Verify::driver(&counter::<1>())
         .commands([act(Bump(1)), act(Bump(-1))])
         .walks(0, 0)
         .run()
@@ -90,8 +152,8 @@ fn a_death_is_reported_with_the_shortest_sequence_to_it() {
         not.message,
         [
             "the system never dies is broken: Bump(-1) died: a bump down",
-            "  The shortest sequence found that breaks it (1 command: every shorter sequence was run), as a spec:",
-            "    Spec::new()",
+            "  The shortest sequence found that breaks it (1 command: every shorter sequence was run), as a story:",
+            "    Story::new()",
             "        .when(Bump(-1))",
             "",
             "  ✗ the system never dies: broken, looked at 8 times",
@@ -103,7 +165,7 @@ fn a_death_is_reported_with_the_shortest_sequence_to_it() {
 
 #[test]
 fn a_panic_in_a_handler_is_a_death() {
-    let not = Verify::driver(&counter(1))
+    let not = Verify::driver(&counter::<1>())
         .commands([act(Bump(2)), act(Bump(0))])
         .walks(0, 0)
         .run()
@@ -112,8 +174,8 @@ fn a_panic_in_a_handler_is_a_death() {
         not.message,
         [
             "the system never dies is broken: Bump(0) panicked: a bump of nothing",
-            "  The shortest sequence found that breaks it (1 command: every shorter sequence was run), as a spec:",
-            "    Spec::new()",
+            "  The shortest sequence found that breaks it (1 command: every shorter sequence was run), as a story:",
+            "    Story::new()",
             "        .when(Bump(0))",
             "",
             "  ✗ the system never dies: broken, looked at 4 times",
@@ -125,11 +187,10 @@ fn a_panic_in_a_handler_is_a_death() {
 
 #[test]
 fn a_session_that_does_not_start_stops_the_search() {
-    let down = DriverBuilder::<i64>::new_async(async || Err(Defect::new("no database")))
-        .command::<Bump>(|_, _, _| Exit::Success(0))
-        .build()
-        .expect("one handler");
-    let not = Verify::driver(&down).commands([act(Bump(1))]).run().expect_err("no session");
+    let not = Verify::driver(&AppDriver::<Down>::new())
+        .commands([act(Bump(1))])
+        .run()
+        .expect_err("no session");
     assert_eq!(
         not.message,
         [
@@ -144,7 +205,7 @@ fn a_session_that_does_not_start_stops_the_search() {
 
 #[test]
 fn a_budget_that_runs_out_leaves_the_search_undone() {
-    let not = Verify::driver(&counter(1))
+    let not = Verify::driver(&counter::<1>())
         .commands([act(Bump(1)), act(Bump(2))])
         .budget(3)
         .run()
@@ -167,7 +228,7 @@ fn an_invariant_whose_query_dies_is_a_death() {
         probe.query::<Missing>(()).await?;
         Ok(())
     }
-    let not = Verify::driver(&counter(1))
+    let not = Verify::driver(&counter::<1>())
         .commands([act(Bump(1))])
         .invariant("AsksWhatIsMissing", missing)
         .run()
@@ -175,9 +236,9 @@ fn an_invariant_whose_query_dies_is_a_death() {
     assert_eq!(
         not.message,
         [
-            "the system never dies is broken: AsksWhatIsMissing asked a query that died: the driver has no handler for the query Missing",
-            "  The shortest sequence found that breaks it (0 commands: on a fresh session), as a spec:",
-            "    Spec::new()",
+            "the system never dies is broken: AsksWhatIsMissing asked a query that died: the app does not list the query Missing in its Queries",
+            "  The shortest sequence found that breaks it (0 commands: on a fresh session), as a story:",
+            "    Story::new()",
             "        .holds(\"AsksWhatIsMissing\", /* the check */)",
             "",
             "  ? AsksWhatIsMissing (invariant): unseen, looked at 0 times",
@@ -190,8 +251,8 @@ fn an_invariant_whose_query_dies_is_a_death() {
 
 #[test]
 fn a_reply_the_reference_does_not_give_is_a_divergence() {
-    let reference = counter(2);
-    let not = Verify::driver(&counter(1))
+    let reference = counter::<2>();
+    let not = Verify::driver(&counter::<1>())
         .commands([act(Bump(1))])
         .walks(0, 0)
         .conforms_to(&reference)
@@ -207,8 +268,8 @@ fn a_reply_the_reference_does_not_give_is_a_divergence() {
             reference: "replied 2".into(),
         })
     );
-    breach.spec.check_on(&reference);
-    let failed = breach.spec.outcome_on(&counter(1)).expect_err("it replies 1");
+    breach.story.check_on(&reference);
+    let failed = breach.story.outcome_on(&counter::<1>()).expect_err("it replies 1");
     assert_eq!(failed.reason(), "Replied: expected 2, got 1");
     assert_eq!(
         not.message,
@@ -216,8 +277,8 @@ fn a_reply_the_reference_does_not_give_is_a_divergence() {
             "the system answers as its reference does is broken: they answer Bump(1) differently",
             "    the system    replied 1",
             "    the reference replied 2",
-            "  The shortest sequence found that breaks it (1 command: every shorter sequence was run), as a spec, asserting what the reference answers:",
-            "    Spec::new()",
+            "  The shortest sequence found that breaks it (1 command: every shorter sequence was run), as a story, asserting what the reference answers:",
+            "    Story::new()",
             "        .when(Bump(1))",
             "        .replied(2)",
             "",
@@ -232,8 +293,8 @@ fn a_reply_the_reference_does_not_give_is_a_divergence() {
 
 #[test]
 fn a_reference_that_dies_is_no_reference() {
-    let reference = counter(1);
-    let not = Verify::driver(&lenient())
+    let reference = counter::<1>();
+    let not = Verify::driver(&AppDriver::<Lenient>::new())
         .commands([act(Bump(-1))])
         .walks(0, 0)
         .conforms_to(&reference)
@@ -244,8 +305,8 @@ fn a_reference_that_dies_is_no_reference() {
         not.message,
         [
             "the reference never dies is broken: the reference died on Bump(-1): a bump down",
-            "  The shortest sequence found that breaks it (1 command: every shorter sequence was run), as a spec:",
-            "    Spec::new()",
+            "  The shortest sequence found that breaks it (1 command: every shorter sequence was run), as a story:",
+            "    Story::new()",
             "        .when(Bump(-1))",
             "",
             "  ✓ the system never dies: checked, looked at 4 times",
@@ -283,29 +344,89 @@ impl Query for Who {
 }
 
 /// Greets its caller by name, and says who calls; refuses one with none.
-fn greeter() -> HandlerDriver<()> {
-    let caller = |services: &crate::model::Services| match services.get::<Caller>() {
+struct Greeter;
+
+/// Who calls, by name.
+fn caller(services: &Services) -> Exit<String, Anonymous> {
+    match services.get::<Caller>() {
         Some(Caller(name)) => Exit::Success((*name).to_string()),
         None => Exit::Failure(Anonymous),
-    };
-    DriverBuilder::new(|| ())
-        .command::<Hello>(move |(), Hello, services| caller(services))
-        .query::<Who>(move |(), (), services| caller(services))
-        .build()
-        .expect("one handler each")
+    }
+}
+
+impl App for Greeter {
+    type Commands = (Hello,);
+    type Queries = (Who,);
+
+    fn start() -> impl Future<Output = Result<Greeter, Defect>> {
+        ready(Ok(Greeter))
+    }
+}
+
+impl Sends<Hello> for Greeter {
+    fn send(
+        &mut self,
+        Hello: Hello,
+        services: &Services,
+    ) -> impl Future<Output = Exit<String, Anonymous>> {
+        ready(caller(services))
+    }
+}
+
+impl Asks<Who> for Greeter {
+    fn ask(
+        &mut self,
+        (): (),
+        _: &PageOptions,
+        services: &Services,
+    ) -> impl Future<Output = Exit<String, Anonymous>> {
+        ready(caller(services))
+    }
+}
+
+fn greeter() -> AppDriver<Greeter> {
+    AppDriver::new()
 }
 
 /// Greets sam, whoever calls.
-fn sams() -> HandlerDriver<()> {
-    DriverBuilder::new(|| ())
-        .command::<Hello>(|(), Hello, _| Exit::Success("sam".to_string()))
-        .query::<Who>(|(), (), _| Exit::Success("sam".to_string()))
-        .build()
-        .expect("one handler each")
+struct Sams;
+
+impl App for Sams {
+    type Commands = (Hello,);
+    type Queries = (Who,);
+
+    fn start() -> impl Future<Output = Result<Sams, Defect>> {
+        ready(Ok(Sams))
+    }
+}
+
+impl Sends<Hello> for Sams {
+    fn send(
+        &mut self,
+        Hello: Hello,
+        _: &Services,
+    ) -> impl Future<Output = Exit<String, Anonymous>> {
+        ready(Exit::Success("sam".to_string()))
+    }
+}
+
+impl Asks<Who> for Sams {
+    fn ask(
+        &mut self,
+        (): (),
+        _: &PageOptions,
+        _: &Services,
+    ) -> impl Future<Output = Exit<String, Anonymous>> {
+        ready(Exit::Success("sam".to_string()))
+    }
+}
+
+fn sams() -> AppDriver<Sams> {
+    AppDriver::new()
 }
 
 #[test]
-fn what_is_provided_reaches_every_command_query_and_check_and_starts_each_spec() {
+fn what_is_provided_reaches_every_command_query_and_check_and_starts_each_story() {
     async fn sam_calls(probe: &mut Probe<'_>) -> Result<(), Violation> {
         let who = probe.query::<Who>(()).await?;
         (who == "sam").then_some(()).ok_or_else(|| Violation::new(format!("{who} calls")))
@@ -328,17 +449,17 @@ fn what_is_provided_reaches_every_command_query_and_check_and_starts_each_spec()
         .expect_err("kim is greeted");
     let breach = (not.report.properties[1].breach.as_ref()).expect("a divergence");
     assert_eq!(
-        breach.spec.to_string(),
+        breach.story.to_string(),
         [
-            "Spec::new()",
+            "Story::new()",
             "    .provide(Caller(\"kim\"))",
             "    .when(Hello)",
             "    .replied(\"sam\")",
         ]
         .join("\n")
     );
-    breach.spec.check_on(&reference);
-    let failed = breach.spec.outcome_on(&greeter()).expect_err("kim is greeted");
+    breach.story.check_on(&reference);
+    let failed = breach.story.outcome_on(&greeter()).expect_err("kim is greeted");
     assert_eq!(failed.reason(), "Replied: expected \"sam\", got \"kim\"");
 
     // With nothing provided, the system refuses who it cannot name.
@@ -350,5 +471,5 @@ fn what_is_provided_reaches_every_command_query_and_check_and_starts_each_spec()
         .expect_err("no one calls");
     let breach = (not.report.properties[0].breach.as_ref()).expect("broken");
     assert_eq!(breach.detail, "Who was rejected with Anonymous");
-    assert_eq!(breach.spec.to_string(), "Spec::new()\n    .holds(\"SamCalls\", /* the check */)");
+    assert_eq!(breach.story.to_string(), "Story::new()\n    .holds(\"SamCalls\", /* the check */)");
 }

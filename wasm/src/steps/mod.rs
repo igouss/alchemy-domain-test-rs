@@ -1,4 +1,4 @@
-//! A story's steps, read from JavaScript into the library's `DynScenario`.
+//! A story's steps, read from JavaScript into the library's `DynStory`.
 
 mod calls;
 mod commands;
@@ -19,41 +19,42 @@ use crate::def::{Defined, ModelDef};
 use crate::dialect::Upstream;
 use crate::js::{self, get, has, invalid, not_ported};
 use crate::value::JsVal;
-use alchemy_domain_test::dynamic::{Check, DynScenario, StreamRef, Val};
-use alchemy_domain_test::story::Story;
+use alchemy_domain_test::driver::InMemory;
+use alchemy_domain_test::dynamic::{Check, DynStory, StreamRef, Val};
 use js_sys::{Function, Reflect};
 use wasm_bindgen::JsValue;
 
 /// The steps of upstream's `Story` the port does not have.
 const UNPORTED_STEPS: [(&str, &str); 2] = [("Probe", "Story.probe"), ("Loose", "Story.loose")];
 
-/// Configure the runner: which systems the story stubs, and the adapters of the others.
-pub fn configure(defined: &Defined, options: &JsValue) -> Result<Story, JsValue> {
+/// The model in memory a story runs on: which systems it stubs, and the
+/// adapters of the others.
+pub fn configure(defined: &Defined, options: &JsValue) -> Result<InMemory, JsValue> {
     let def = &defined.def;
     if has(options, "host") {
         return Err(not_ported("Story.make's host (processes hosted beside the model)"));
     }
-    let mut story = Story::new(defined.model.clone()).dialect(Upstream);
+    let mut model = InMemory::new(defined.model.clone());
     let mut stubbed = vec![false; def.operations.len()];
     for system in js::strings(&get(options, "stub"), "options.stub")? {
         for at in def.operations_of(&system)? {
             stubbed[at] = true;
-            story = story.stub_operation(&def.operations[at].reference());
+            model = model.stub_operation(&def.operations[at].reference());
         }
     }
     for adapting in adapters::read(def, options, &stubbed)? {
-        story = story.adapt_operation(&adapting.operation, adapting.adapter());
+        model = model.adapt_operation(&adapting.operation, adapting.adapter());
     }
-    Ok(story)
+    Ok(model)
 }
 
-/// The steps, as a scenario.
-pub fn build(def: &ModelDef, steps: &JsValue) -> Result<DynScenario, JsValue> {
+/// The steps, as a story told in upstream's dialect.
+pub fn build(def: &ModelDef, steps: &JsValue) -> Result<DynStory, JsValue> {
     let steps = js::array(steps, "the steps")?;
-    let mut scenario = DynScenario::new();
+    let mut story = DynStory::new().dialect(Upstream);
     for (index, step) in steps.iter().enumerate() {
         let tag = get(&step, "_tag").as_string().unwrap_or_default();
-        scenario = apply(def, scenario, &step, &tag).inspect_err(|error| {
+        story = apply(def, story, &step, &tag).inspect_err(|error| {
             if let Some(message) = get(error, "message").as_string() {
                 let _ = Reflect::set(
                     error,
@@ -63,7 +64,7 @@ pub fn build(def: &ModelDef, steps: &JsValue) -> Result<DynScenario, JsValue> {
             }
         })?;
     }
-    Ok(scenario)
+    Ok(story)
 }
 
 fn value(step: &JsValue, key: &str) -> Result<JsVal, JsValue> {
@@ -115,38 +116,33 @@ fn instance(def: &ModelDef, step: &JsValue) -> Result<StreamRef, JsValue> {
     def.instance(&text(step, "aggregate")?, js::key(&get(step, "id"), "id")?)
 }
 
-fn apply(
-    def: &ModelDef,
-    sc: DynScenario,
-    step: &JsValue,
-    tag: &str,
-) -> Result<DynScenario, JsValue> {
+fn apply(def: &ModelDef, story: DynStory, step: &JsValue, tag: &str) -> Result<DynStory, JsValue> {
     if let Some((_, feature)) = UNPORTED_STEPS.iter().find(|(kind, _)| *kind == tag) {
         return Err(not_ported(feature));
     }
     Ok(match tag {
-        "Given" => given(def, sc, step)?,
-        "When" => when(sc, step)?,
-        "Then" => then(def, sc, step)?,
-        "Rewrite" => rewrite(def, sc, step)?,
-        "Compact" => compact(def, sc, step)?,
-        "Shred" => sc.shred(text(step, "subject")?),
-        "Rejected" => sc.rejected(Val::new(value(step, "rejection")?)),
-        "Replied" => sc.replied(Val::new(value(step, "reply")?)),
-        "State" => sc.state(&instance(def, step)?, check(step)?),
-        "View" => view(def, sc, step)?,
-        "Emitted" => emitted(def, sc, step)?,
-        "Streamed" => streamed(def, sc, step)?,
-        "Query" => query(def, sc, step)?,
-        "Call" => call(def, sc, step)?,
-        "Answer" => answer(def, sc, step)?,
-        "Returned" => returned(def, sc, step)?,
-        "Clock" => clock(sc, step)?,
-        "Advance" => advance(sc, step),
-        "Provide" => provide_step(def, sc, step)?,
-        "Start" => start(def, sc, step)?,
-        "Signal" => signal(def, sc, step)?,
-        "Saga" => saga(def, sc, step)?,
+        "Given" => given(def, story, step)?,
+        "When" => when(story, step)?,
+        "Then" => then(def, story, step)?,
+        "Rewrite" => rewrite(def, story, step)?,
+        "Compact" => compact(def, story, step)?,
+        "Shred" => story.shred(text(step, "subject")?),
+        "Rejected" => story.rejected(Val::new(value(step, "rejection")?)),
+        "Replied" => story.replied(Val::new(value(step, "reply")?)),
+        "State" => story.state(&instance(def, step)?, check(step)?),
+        "View" => view(def, story, step)?,
+        "Emitted" => emitted(def, story, step)?,
+        "Streamed" => streamed(def, story, step)?,
+        "Query" => query(def, story, step)?,
+        "Call" => call(def, story, step)?,
+        "Answer" => answer(def, story, step)?,
+        "Returned" => returned(def, story, step)?,
+        "Clock" => clock(story, step)?,
+        "Advance" => advance(story, step),
+        "Provide" => provide_step(def, story, step)?,
+        "Start" => start(def, story, step)?,
+        "Signal" => signal(def, story, step)?,
+        "Saga" => saga(def, story, step)?,
         "" => return Err(invalid("a step is an object with a _tag")),
         other => return Err(invalid(format!("there is no step {other}"))),
     })

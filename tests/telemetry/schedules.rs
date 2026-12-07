@@ -2,14 +2,12 @@
 //! falls due as starts a trace of its own, linked to it, in the same flow.
 
 use super::*;
+use alchemy_domain_test::story::{After, WhiteBox};
 use alchemy_domain_test::telemetry::{Counter, SpanKind};
 use std::time::Duration;
 
-fn requested(
-    story: &Story,
-) -> alchemy_domain_test::story::Scenario<alchemy_domain_test::story::After<RequestStatement>> {
-    story
-        .scenario()
+fn requested() -> Story<WhiteBox, After<RequestStatement>> {
+    Story::new()
         .when(RequestStatement { account_id: "a-1".into() })
         .then(&Statement::at("a-1"), [StatementEvent::StatementRequested])
 }
@@ -17,10 +15,10 @@ fn requested(
 #[test]
 fn a_scheduled_command_links_to_its_cause_instead_of_continuing_its_trace() {
     let (story, recorder) = traced();
-    requested(&story)
+    requested()
         .advance(Duration::from_hours(24))
         .then(&Statement::at("a-1"), [StatementEvent::StatementSent])
-        .check();
+        .check_on(&story);
 
     let request = one(&recorder, "Domain.decide Statement.RequestStatement");
     let policy = one(&recorder, "Domain.policy StatementDelivery");
@@ -53,10 +51,10 @@ fn a_scheduled_command_links_to_its_cause_instead_of_continuing_its_trace() {
 #[test]
 fn a_scheduled_command_falls_due_with_no_send() {
     let (story, recorder) = traced();
-    requested(&story)
+    requested()
         .advance(Duration::from_hours(24))
         .then(&Statement::at("a-1"), [StatementEvent::StatementSent])
-        .check();
+        .check_on(&story);
 
     // Upstream's timer commits it on the server: there is no client to send it.
     assert_eq!(recorder.named("Domain.send Statement.SendStatement"), Vec::new());
@@ -71,12 +69,12 @@ fn a_scheduled_command_falls_due_with_no_send() {
 #[test]
 fn an_unschedule_is_the_policys_child() {
     let (story, recorder) = traced();
-    requested(&story)
+    requested()
         .when(CancelStatement { account_id: "a-1".into() })
         .then(&Statement::at("a-1"), [StatementEvent::StatementCancelled])
         .advance(Duration::from_hours(24))
         .then_nothing(&Statement::at("a-1"))
-        .check();
+        .check_on(&story);
 
     let cancel = one(&recorder, "Domain.decide Statement.CancelStatement");
     let unscheduled = one(&recorder, "Domain.unschedule Statement");

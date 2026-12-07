@@ -3,7 +3,7 @@
 
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::saga::SagaExpected;
-use alchemy_domain_test::story::{After, Scenario};
+use alchemy_domain_test::story::{After, WhiteBox};
 
 #[derive(Clone, Debug, PartialEq, Message)]
 pub enum ProbeEvent {
@@ -151,8 +151,8 @@ impl Reacts<Probe> for AwaitProbeRun {
     }
 }
 
-fn probes() -> Story {
-    Story::new(
+fn probes() -> InMemory {
+    InMemory::new(
         Model::builder("Probes")
             .aggregate::<Probe>()
             .policy::<StartProbeRun>()
@@ -166,21 +166,19 @@ fn probes() -> Story {
 #[test]
 fn a_policy_signals_a_run_before_it_waits() {
     let p1 = Probe::at("p-1");
-    probes()
-        .scenario()
+    Story::new()
         .when(StartProbe { id: "p-1".into(), signal: true })
         .then(&p1, [ProbeEvent::ProbeStarted { signal: true }])
         .call(|ask: &Ask| ask.id == "p-1")
         .succeed::<Ask>(true)
         .saga::<ProbeRun>("p-1", SagaStatus::Completed("from the policy".into()))
-        .check();
+        .check_on(&probes());
 }
 
 #[test]
 fn without_the_policy_s_signal_the_run_waits_for_the_story_s() {
     let p1 = Probe::at("p-1");
-    probes()
-        .scenario()
+    Story::new()
         .when(StartProbe { id: "p-1".into(), signal: false })
         .then(&p1, [ProbeEvent::ProbeStarted { signal: false }])
         .call(|ask: &Ask| ask.id == "p-1")
@@ -188,11 +186,11 @@ fn without_the_policy_s_signal_the_run_waits_for_the_story_s() {
         .saga::<ProbeRun>("p-1", SagaStatus::Running)
         .signal::<ProbeRun, Poke>("p-1", "from the story".into())
         .saga::<ProbeRun>("p-1", SagaStatus::Completed("from the story".into()))
-        .check();
+        .check_on(&probes());
 }
 
-fn awaiting() -> Story {
-    Story::new(
+fn awaiting() -> InMemory {
+    InMemory::new(
         Model::builder("Awaiting")
             .aggregate::<Probe>()
             .policy::<StartProbeRun>()
@@ -205,8 +203,8 @@ fn awaiting() -> Story {
 }
 
 /// The waiting policy is declared first, so it asks for the result before the run starts.
-fn awaiting_first() -> Story {
-    Story::new(
+fn awaiting_first() -> InMemory {
+    InMemory::new(
         Model::builder("Awaiting")
             .aggregate::<Probe>()
             .policy::<AwaitProbeRun>()
@@ -221,22 +219,20 @@ fn awaiting_first() -> Story {
 #[test]
 fn a_policy_waits_for_a_run_that_has_not_started_yet() {
     let p1 = Probe::at("p-1");
-    awaiting_first()
-        .scenario()
+    Story::new()
         .when(StartProbe { id: "p-1".into(), signal: true })
         .then(&p1, [ProbeEvent::ProbeStarted { signal: true }])
         .call(|ask: &Ask| ask.id == "p-1")
         .succeed::<Ask>(true)
         .saga::<ProbeRun>("p-1", SagaStatus::Completed("from the policy".into()))
         .then(&p1, [ProbeEvent::ProbeAnswered { answer: "completed: from the policy".into() }])
-        .check();
+        .check_on(&awaiting_first());
 }
 
 #[test]
 fn a_policy_waits_for_a_run_s_result() {
     let p1 = Probe::at("p-1");
-    awaiting()
-        .scenario()
+    Story::new()
         .when(StartProbe { id: "p-1".into(), signal: false })
         .then(&p1, [ProbeEvent::ProbeStarted { signal: false }])
         .call(|ask: &Ask| ask.id == "p-1")
@@ -245,20 +241,19 @@ fn a_policy_waits_for_a_run_s_result() {
         .signal::<ProbeRun, Poke>("p-1", "too late".into())
         .saga::<ProbeRun>("p-1", SagaStatus::Rejected("too late".into()))
         .then(&p1, [ProbeEvent::ProbeAnswered { answer: "rejected: too late".into() }])
-        .check();
+        .check_on(&awaiting());
 }
 
 #[test]
 fn a_run_that_dies_kills_the_policy_waiting_for_it() {
     let p1 = Probe::at("p-1");
-    let failed = awaiting()
-        .scenario()
+    let failed = Story::new()
         .when(StartProbe { id: "p-1".into(), signal: true })
         .then(&p1, [ProbeEvent::ProbeStarted { signal: true }])
         .call(|ask: &Ask| ask.id == "p-1")
         .die::<Ask>("the line dropped")
         .saga::<ProbeRun>("p-1", SagaExpected::Died)
-        .outcome()
+        .outcome_on(&awaiting())
         .expect_err("the waiting policy died");
     assert_eq!(
         failed.reason(),
@@ -268,10 +263,9 @@ fn a_run_that_dies_kills_the_policy_waiting_for_it() {
 }
 
 /// A run that dies, and nothing waits for it.
-fn dying() -> Scenario<After<StartProbe>> {
+fn dying() -> Story<WhiteBox, After<StartProbe>> {
     let p1 = Probe::at("p-1");
-    probes()
-        .scenario()
+    Story::new()
         .when(StartProbe { id: "p-1".into(), signal: false })
         .then(&p1, [ProbeEvent::ProbeStarted { signal: false }])
         .call(|ask: &Ask| ask.id == "p-1")
@@ -280,15 +274,17 @@ fn dying() -> Scenario<After<StartProbe>> {
 
 #[test]
 fn a_died_run_carries_its_defect() {
-    dying().saga::<ProbeRun>("p-1", SagaStatus::Died("the line dropped".into())).check();
-    dying().saga::<ProbeRun>("p-1", SagaExpected::Died).check();
+    dying()
+        .saga::<ProbeRun>("p-1", SagaStatus::Died("the line dropped".into()))
+        .check_on(&probes());
+    dying().saga::<ProbeRun>("p-1", SagaExpected::Died).check_on(&probes());
 }
 
 #[test]
 fn a_died_run_with_another_defect_fails_the_step() {
     let failed = dying()
         .saga::<ProbeRun>("p-1", SagaStatus::Died("the disk filled".into()))
-        .outcome()
+        .outcome_on(&probes())
         .expect_err("the run died with another defect");
     assert_eq!(
         failed.reason(),
@@ -299,14 +295,13 @@ fn a_died_run_with_another_defect_fails_the_step() {
 #[test]
 fn a_policy_that_starts_a_saga_the_model_lacks_dies() {
     let p1 = Probe::at("p-1");
-    let story = Story::new(
+    let in_memory = InMemory::new(
         Model::builder("Sagaless").aggregate::<Probe>().policy::<StartProbeRun>().build().unwrap(),
     );
-    let failed = story
-        .scenario()
+    let failed = Story::new()
         .when(StartProbe { id: "p-1".into(), signal: false })
         .then(&p1, [ProbeEvent::ProbeStarted { signal: false }])
-        .outcome()
+        .outcome_on(&in_memory)
         .expect_err("the policy dies");
     assert_eq!(
         failed.reason(),
@@ -336,7 +331,7 @@ impl Saga for Impostor {
 fn the_world_reads_a_run_only_as_the_model_s_own_saga() {
     // Before the run starts, while it runs and once it completes, `Impostor`
     // has no run: it is not the model's saga, whatever its name.
-    let story = Story::new(
+    let in_memory = InMemory::new(
         Model::builder("Probes")
             .aggregate::<Probe>()
             .policy::<StartProbeRun>()
@@ -351,7 +346,7 @@ fn the_world_reads_a_run_only_as_the_model_s_own_saga() {
             .unwrap(),
     )
     .stub::<Ask>();
-    Verify::new(&story)
+    Verify::new(&in_memory)
         .commands([act(StartProbe { id: "p-1".into(), signal: true })])
         .answers::<Ask>([Ok(true)])
         // A second start of the same probe: the policy's own assertion fails.

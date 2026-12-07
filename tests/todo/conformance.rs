@@ -19,8 +19,8 @@ fn actions() -> [Action; 3] {
 }
 
 #[test]
-fn the_shortest_divergence_from_the_model_is_a_spec_of_what_the_model_answers() {
-    let model = HostDriver::new(todo_model());
+fn the_shortest_divergence_from_the_model_is_a_story_of_what_the_model_answers() {
+    let model = InMemory::new(todo_model());
     let not = Verify::driver(&counted_todo_service())
         .commands(actions())
         .depth(3)
@@ -29,7 +29,7 @@ fn the_shortest_divergence_from_the_model_is_a_spec_of_what_the_model_answers() 
         .probe::<TodoCounts>(())
         .run()
         .expect_err("the store miscounts a second completion");
-    let spec = completed_twice(
+    let story = completed_twice(
         "2026-02-01T00:00:00.000Z",
         ".query::<TodoCounts>((), Counts { open: 0, done: 1 })",
     );
@@ -39,8 +39,8 @@ fn the_shortest_divergence_from_the_model_is_a_spec_of_what_the_model_answers() 
             "the system answers as its reference does is broken: they answer TodoCounts(()) differently",
             "    the system    answered Counts { open: -1, done: 2 }",
             "    the reference answered Counts { open: 0, done: 1 }",
-            "  The shortest sequence found that breaks it (3 commands: every shorter sequence was run), as a spec, asserting what the reference answers:",
-            &indented(&spec),
+            "  The shortest sequence found that breaks it (3 commands: every shorter sequence was run), as a story, asserting what the reference answers:",
+            &indented(&story),
             "",
             "  ✓ the system never dies: checked, looked at 293 times",
             "  ✗ the system answers as its reference does: broken, looked at 268 times",
@@ -60,11 +60,11 @@ fn the_shortest_divergence_from_the_model_is_a_spec_of_what_the_model_answers() 
         })
     );
 
-    // The spec holds of the model, and of the service that counts when
+    // The story holds of the model, and of the service that counts when
     // asked; the store that miscounts fails it where it diverged.
-    breach.spec.check_on(&model);
-    breach.spec.check_on(&todo_service());
-    let failed = (breach.spec).outcome_on(&counted_todo_service()).expect_err("it miscounts");
+    breach.story.check_on(&model);
+    breach.story.check_on(&todo_service());
+    let failed = (breach.story).outcome_on(&counted_todo_service()).expect_err("it miscounts");
     assert_eq!(failed.step(), 8);
     assert_eq!(
         failed.reason(),
@@ -74,7 +74,7 @@ fn the_shortest_divergence_from_the_model_is_a_spec_of_what_the_model_answers() 
 
 #[test]
 fn the_service_conforms_to_the_model() {
-    let model = HostDriver::new(todo_model());
+    let model = InMemory::new(todo_model());
     let report = Verify::driver(&todo_service())
         .commands(actions())
         .commands([act(add("t-2", "eggs")), act(add("t-3", ""))])

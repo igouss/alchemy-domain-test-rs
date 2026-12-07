@@ -3,7 +3,7 @@
 
 use super::*;
 use alchemy_domain_test::dynamic::{
-    AggregateSpec, CommandSpec, DynScenario, Fault, ModelSpec, Name, Origin, PolicyHandler,
+    AggregateSpec, CommandSpec, DynStory, Fault, ModelSpec, Name, Origin, PolicyHandler,
     PolicySourceSpec, PolicySpec, StreamRef, Val,
 };
 use alchemy_domain_test::telemetry::{SpanId, TraceId};
@@ -74,12 +74,12 @@ fn host_span(policy: &SpanContext) -> SpanContext {
 #[test]
 fn a_model_defined_at_run_time_is_traced_as_a_typed_one() {
     let recorder = Recorder::new();
-    let story = Story::new(accounts()).telemetry(recorder.clone());
-    DynScenario::new()
+    let model = InMemory::new(accounts()).telemetry(recorder.clone());
+    DynStory::new()
         .when(Val::new(Value::Deposit { account: "a-1".into(), amount: 100 }))
         .then(&StreamRef::aggregate("Account", "a-1"), [Val::new(Value::Deposited { amount: 100 })])
         .replied(Val::new(Value::Balance { balance: 100 }))
-        .outcome(&story)
+        .outcome_on(&model)
         .expect("the story passes");
 
     let send = one(&recorder, "Domain.send Account.Deposit");
@@ -110,11 +110,11 @@ fn a_dynamic_story_run_in_a_span_continues_it() {
         span_id: SpanId::new("test-span"),
         sampled: true,
     };
-    let story = Story::new(accounts()).telemetry(recorder.clone()).continuing(test.clone());
-    DynScenario::new()
+    let model = InMemory::new(accounts()).telemetry(recorder.clone()).continuing(test.clone());
+    DynStory::new()
         .when(Val::new(Value::Deposit { account: "a-1".into(), amount: 100 }))
         .then(&StreamRef::aggregate("Account", "a-1"), [Val::new(Value::Deposited { amount: 100 })])
-        .outcome(&story)
+        .outcome_on(&model)
         .expect("the story passes");
 
     let send = one(&recorder, "Domain.send Account.Deposit");
@@ -149,11 +149,11 @@ fn what_a_handler_sends_in_a_span_of_its_own_continues_that_span() {
         )
     });
     let recorder = Recorder::new();
-    DynScenario::new()
+    DynStory::new()
         .when(Val::new(Value::Deposit { account: "a-1".into(), amount: 100 }))
         .then(&StreamRef::aggregate("Account", "a-1"), [Val::new(Value::Deposited { amount: 100 })])
         .then(&StreamRef::aggregate("Account", "a-2"), [Val::new(Value::Deposited { amount: 1 })])
-        .outcome(&Story::new(model).telemetry(recorder.clone()))
+        .outcome_on(&InMemory::new(model).telemetry(recorder.clone()))
         .expect("the story passes");
 
     // The reaction to a-1's deposit; the one to a-2's sends nothing.

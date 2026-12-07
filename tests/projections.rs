@@ -9,8 +9,8 @@ use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::projection::{Input, StreamWrites};
 use bank_domain::*;
 
-fn story() -> Story {
-    Story::new(bank()).stub::<Score>()
+fn in_memory() -> InMemory {
+    InMemory::new(bank()).stub::<Score>()
 }
 
 fn opened(owner: &str) -> AccountEvent {
@@ -35,9 +35,7 @@ fn row(id: &str, account: &str, kind: MovementKind, amount: i64) -> LedgerRow {
 #[test]
 fn routes_inputs_to_keys_and_writes_a_store_you_own() {
     let sam = Account::at("sam-1");
-    Story::new(bank())
-        .stub::<Score>()
-        .scenario()
+    Story::new()
         .given(&sam, [opened("sam")])
         .when(deposit("sam-1", 50))
         .then(&sam, [deposited(50, 50)])
@@ -57,27 +55,25 @@ fn routes_inputs_to_keys_and_writes_a_store_you_own() {
                     row("Transfer/t-1:1:out", "sam-1", MovementKind::TransferOut, 20),
                 ]
         })
-        .check();
+        .check_on(&InMemory::new(bank()).stub::<Score>());
 }
 
 #[test]
 fn history_reaches_projections() {
-    Story::new(bank())
-        .scenario()
+    Story::new()
         .given(&Account::at("sam-1"), [opened("sam"), deposited(5, 5)])
         .resource::<LedgerStore>(|ledger| {
             ledger.for_account(&"sam-1".into())
                 == vec![row("Account/sam-1:2", "sam-1", MovementKind::Deposit, 5)]
         })
-        .check();
+        .check_on(&InMemory::new(bank()));
 }
 
 #[test]
 fn appends_to_a_stream_once_per_input() {
     let sam = Account::at("sam-1");
     let kim = Account::at("kim-1");
-    story()
-        .scenario()
+    Story::new()
         .given(&sam, [opened("sam")])
         .given(&kim, [opened("kim")])
         .when(deposit("sam-1", 50))
@@ -90,19 +86,18 @@ fn appends_to_a_stream_once_per_input() {
         .then(&kim, [deposited(1, 1)])
         .streamed_nothing::<AccountCard>("sam-1")
         .streamed::<AccountCard, _>("kim-1", [card(1, 1)])
-        .check();
+        .check_on(&in_memory());
 }
 
 #[test]
 fn streamed_reads_from_where_the_last_step_left_off() {
     let sam = Account::at("sam-1");
-    story()
-        .scenario()
+    Story::new()
         .given(&sam, [opened("sam"), deposited(5, 5), deposited(5, 10)])
         .streamed::<AccountCard, _>("sam-1", [card(5, 1)])
         .streamed::<AccountCard, _>("sam-1", [card(10, 2)])
         .streamed_nothing::<AccountCard>("sam-1")
-        .check();
+        .check_on(&in_memory());
 }
 
 #[test]
@@ -123,21 +118,19 @@ fn a_rule_reads_a_stream() {
         })
         .build()
         .unwrap();
-    Story::new(model)
-        .scenario()
+    Story::new()
         .given(&Account::at("a-1"), [opened("ann"), deposited(7, 7)])
         .streamed::<AccountCard, _>("a-1", [card(7, 1)])
-        .check();
+        .check_on(&InMemory::new(model));
 }
 
 #[test]
 fn a_stream_step_shows_what_it_expected_and_what_was_appended() {
     let sam = Account::at("sam-1");
-    let failure = story()
-        .scenario()
+    let failure = Story::new()
         .given(&sam, [opened("sam"), deposited(5, 5)])
         .streamed::<AccountCard, _>("sam-1", [card(6, 1)])
-        .outcome()
+        .outcome_on(&in_memory())
         .unwrap_err();
     assert_eq!(failure.step(), 2);
     assert_eq!(
@@ -149,11 +142,10 @@ fn a_stream_step_shows_what_it_expected_and_what_was_appended() {
         "AccountCard/sam-1: BalanceChanged { balance: 6, movements: 1 }"
     );
 
-    let failure = story()
-        .scenario()
+    let failure = Story::new()
         .given(&sam, [opened("sam"), deposited(5, 5)])
         .streamed_nothing::<AccountCard>("sam-1")
-        .outcome()
+        .outcome_on(&in_memory())
         .unwrap_err();
     assert_eq!(
         failure.reason(),
@@ -206,8 +198,7 @@ fn a_projection_over_a_view_gets_its_events_and_state() {
         .build()
         .unwrap();
     let a1 = Account::at("a-1");
-    Story::new(model)
-        .scenario()
+    Story::new()
         .given(&a1, [opened("ann"), deposited(2000, 2000)])
         .when(deposit("a-1", 5000))
         .then(&a1, [deposited(5000, 7000)])
@@ -218,7 +209,7 @@ fn a_projection_over_a_view_gets_its_events_and_state() {
                     ("LargeMovements/a-1".to_string(), 2, "story:2".to_string(), 2),
                 ]
         })
-        .check();
+        .check_on(&InMemory::new(model));
 }
 
 // ---------------------------------------------------------------- failures
@@ -263,19 +254,17 @@ fn a_failing_projection_fails_the_story() {
             .unwrap()
     };
     let a1 = Account::at("a-1");
-    let failure = Story::new(model())
-        .scenario()
+    let failure = Story::new()
         .given(&a1, [opened("ann"), deposited(13, 13)])
-        .outcome()
+        .outcome_on(&InMemory::new(model()))
         .unwrap_err();
     assert_eq!(
         failure.reason(),
         "a policy or projection failed: projection Broken ← MoneyDeposited (Account/a-1#2) died: the store is down"
     );
-    let failure = Story::new(model())
-        .scenario()
+    let failure = Story::new()
         .given(&a1, [opened("ann"), deposited(5, 5)])
-        .outcome()
+        .outcome_on(&InMemory::new(model()))
         .unwrap_err();
     assert_eq!(
         failure.reason(),
@@ -401,10 +390,9 @@ fn a_projection_writes_the_type_the_model_lists_under_a_streams_name() {
 
 #[test]
 fn a_streamed_step_names_a_stream_of_the_model() {
-    let failure = Story::new(Model::builder("Bare").aggregate::<Account>().build().unwrap())
-        .scenario()
+    let failure = Story::new()
         .streamed_nothing::<AccountCard>("a-1")
-        .outcome()
+        .outcome_on(&InMemory::new(Model::builder("Bare").aggregate::<Account>().build().unwrap()))
         .unwrap_err();
     assert_eq!(failure.reason(), "Streamed: AccountCard is not a stream of the model Bare");
 }

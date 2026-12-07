@@ -17,13 +17,13 @@ use wasm_bindgen::prelude::*;
 /// # Errors
 /// The options or the steps are not well formed.
 pub fn start(defined: &Defined, options: &JsValue, steps: &JsValue) -> Result<Driven, JsValue> {
-    let story = steps::configure(defined, options)?;
-    let (story, telemetry) = Telemetry::read(options)?.story(story);
-    let scenario = steps::build(&defined.def, steps);
+    let model = steps::configure(defined, options)?;
+    let (model, telemetry) = Telemetry::read(options)?.in_memory(model);
+    let story = steps::build(&defined.def, steps);
     crate::poisoned()?;
-    let scenario = scenario?;
+    let story = story?;
     let running = async move {
-        match scenario.run(&story).await {
+        match story.run_on(&model).await {
             Ok(()) => Ok(outcome(Ok(()))),
             Err(Halt::Failed(failure)) => Ok(outcome(Err(failure))),
             // A callback failed: the run rejects with its error.

@@ -1,14 +1,19 @@
 //! The steps that read what the model holds: `state`, `view`, `emitted`,
-//! `query`, `streamed` and `resource`.
+//! `query`, `holds`, `streamed` and `resource`.
 
+use crate::driver::DriverFuture;
 use crate::dynamic::{Key, StreamSpec, Val};
+use crate::message::{Defect, Exit};
+use crate::model::Services;
 use crate::query::PageOptions;
-use crate::runtime::{Asking, ask};
+use crate::runtime::{Asking, Runtime, ask};
 use crate::story::step::clip;
 use crate::story::{
-    Check, CheckEmitted, CheckEntries, CheckResources, QueryAnswer, QueryExpect, StepFailed,
-    StreamId,
+    Check, CheckEmitted, CheckEntries, CheckResources, ProbeCheck, QueryAnswer, QueryStep, Session,
+    StepFailed, StreamId, check_holds,
 };
+use crate::telemetry::SpanContext;
+use std::future::ready;
 
 use super::{Fail, StoryRun};
 
@@ -75,23 +80,28 @@ impl StoryRun<'_, '_> {
     }
 
     /// Ask the run's own query its input.
-    pub(super) fn query(
-        &mut self,
-        query: &Key,
-        input: &Val,
-        page: &PageOptions,
-        expect: &QueryExpect,
-        fail: impl Fail,
-    ) -> Result<(), StepFailed> {
+    pub(super) fn query(&mut self, step: &QueryStep, fail: impl Fail) -> Result<(), StepFailed> {
+        let QueryStep { query, input, expect, .. } = step;
+        let page = step.page.clone().unwrap_or_default();
         let at = (self.model().query_of(query))
             .map_err(|_| fail(format!("{query} is not in the model's `queries`")))?;
         let parent = self.rt.setup.telemetry.story_span().cloned();
-        let asked =
-            ask(self.rt, Asking { query: at, input, page, services: &self.provided, parent });
-        let answer = asked.map_err(|fault| fail(fault.halting().to_string()))?;
+        let asking = Asking { query: at, input, page: &page, services: &self.provided, parent };
+        let answer = ask(self.rt, asking).map_err(|fault| fail(fault.halting().to_string()))?;
         let dialect = self.dialect();
         let asked = QueryAnswer { query: &query.name, input, answer, expect };
         self.replies.asked(dialect, self.step, asked, &fail)
+    }
+
+    pub(super) async fn holds(
+        &mut self,
+        name: &str,
+        check: &ProbeCheck,
+        fail: impl Fail,
+    ) -> Result<(), StepFailed> {
+        let parent = self.rt.setup.telemetry.story_span().cloned();
+        let mut session = InRun { rt: self.rt, services: &self.provided, parent };
+        check_holds(name, check, &mut session).await.map_err(fail)
     }
 
     pub(super) fn streamed(
@@ -128,5 +138,38 @@ impl StoryRun<'_, '_> {
         fail: impl Fail,
     ) -> Result<(), StepFailed> {
         check(&self.rt.setup.handlers.resources).map_err(fail)
+    }
+}
+
+/// The model's queries, asked in a story's run as its `query` steps ask
+/// them: what a `holds` step's check reads it through.
+struct InRun<'r> {
+    rt: &'r Runtime,
+    services: &'r Services,
+    parent: Option<SpanContext>,
+}
+
+impl Session for InRun<'_> {
+    /// A query not in the model dies; one whose host callback faults dies
+    /// too, and the fault halts the run.
+    fn ask<'b>(
+        &'b mut self,
+        query: &'b Key,
+        input: &'b Val,
+        page: &'b PageOptions,
+    ) -> DriverFuture<'b, Exit<Val, Val>> {
+        let asked = match self.rt.setup.model.query_of(query) {
+            Err(why) => Exit::Die(Defect::new(why.to_string())),
+            Ok(at) => {
+                let parent = self.parent.clone();
+                let asking = Asking { query: at, input, page, services: self.services, parent };
+                ask(self.rt, asking).unwrap_or_else(|fault| {
+                    let defect = fault.defect();
+                    self.rt.state_mut().fault(fault);
+                    Exit::Die(defect)
+                })
+            }
+        };
+        Box::pin(ready(asked))
     }
 }

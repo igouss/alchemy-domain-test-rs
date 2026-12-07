@@ -5,49 +5,80 @@ Up: [README.md](../README.md)
 Beyond upstream (which has no counterpart of any of this section), a system that is not event-sourced (a CRUD
 service over SQL, a hexagonal app's ports, an HTTP API) is specified and verified through what its clients do
 and observe: its commands, their replies and rejections, and its queries. It declares them with this crate's
-`Command` and `Query` traits, and is run behind a `Driver` (module `driver`). The todo service
-(`examples/todo`, the `todo-service` crate) keeps its todos in a map, and has no aggregate, event or projection:
+`Command` and `Query` traits, and is driven through its own ports as an `App` (module `driver`). The todo
+service (`examples/todo`, the `todo-service` crate) keeps its todos in a map, and has no aggregate, event or
+projection:
 
 ```rust
-pub fn todo_driver<T: TodoStore + 'static>() -> HandlerDriver<TodoApp<T>> {
-    DriverBuilder::new(TodoApp::<T>::default)                          // each session a fresh app
-        .command::<AddTodo>(|app, add, _| add_todo(app, add))           // Exit<Todo, AddRejection>
-        .command::<CompleteTodo>(|app, complete, _| complete_todo(app, &complete))
-        .command::<RemoveTodo>(|app, remove, _| remove_todo(app, &remove))
-        .query::<TodoById>(|app, id, _| todo_by_id(app, &id))
-        .paged_query::<Todos>(TAKE, |app, (), page, _| todos(app, page))
-        .query::<TodoCounts>(|app, (), _| todo_counts(app))
-        .clock(TodoApp::set_clock)                                      // a spec's clock step, and Action::at
-        .build()
-        .expect("each command and query has one handler")
+impl<T: TodoStore + 'static> App for TodoApp<T> {
+    type Commands = (AddTodo, CompleteTodo, RemoveTodo);  // each with its Sends impl
+    type Queries = (TodoById, Todos, TodoCounts);         // each with its Asks impl
+
+    fn start() -> impl Future<Output = Result<TodoApp<T>, Defect>> {  // each run of a story a fresh app
+        ready(Ok(TodoApp { store: T::default(), now: START }))
+    }
+
+    fn set_clock(&mut self, at: Timestamp) -> impl Future<Output = Result<(), Defect>> { .. }  // a clock step, Action::at
+    fn advance(&mut self, by: Duration) -> impl Future<Output = Result<(), Defect>> { .. }
+}
+
+impl<T: TodoStore + 'static> Sends<AddTodo> for TodoApp<T> {
+    fn send(&mut self, add: AddTodo, _: &Services) -> impl Future<Output = Exit<Todo, AddRejection>> {
+        ready(if add.title.is_empty() {
+            Exit::Failure(AddRejection::EmptyTitle)
+        } else ..)
+    }
+}
+
+impl<T: TodoStore + 'static> Asks<Todos> for TodoApp<T> {
+    fn ask(&mut self, (): (), page: &PageOptions, _: &Services) -> impl Future<Output = Exit<Page<Todo>, Never>> {
+        let take = TAKE.clamp(page.take);                  // two a page, three at most
+        ..                                                  // the page, its cursor the last id while more follow
+    }
+}
+
+pub fn todo_service() -> AppDriver<TodoApp<TodoTable>> {
+    AppDriver::new()
 }
 ```
 
-- **Drivers.** A `Driver` starts a fresh, isolated session per run (`start`), sends a command (`send`), asks a
-  query (`query`, for a page when it is paged), each named by a `dynamic::Key`, and may set or move the clock; each operation is a future, so a
-  driver can do real I/O, and ends as an `Exit` (`Die` for a defect: no handler, a broken transport). A
-  `DriverBuilder` declares one from typed handlers, sync (`command`, `query`, `paged_query`, `clock`,
-  `advance`) or `async` (`command_async`, ..., `new_async` for a session that does I/O to start). Any model is a
-  driver as it is: `HostDriver::new(model)` (or `HostDriver::with(|| Host::builder(model).adapter(..))`) runs
-  each session on a fresh `Host`, settling after every command, so one spec holds of both.
-- **Specs.** A `Spec` (module `spec`) is given/when/then over only that: `setup(c)` (must be accepted),
-  `when(c)` with `replied(r)` / `rejected(r)` (typed against the last `when`, and an unasserted rejection
-  fails it, as a story's does), `provide(service)`, `clock(t)` / `advance(d)`, the query steps a story has
-  (`query`, `query_is`, `query_rejected`, `query_page`, `query_rows`, `query_page_is`, `query_page_rejected`),
-  and `holds(name, check)`: an `async` check that reads the system through a `Probe`
-  (`probe.query::<Q>(input).await?`, `probe.query_page::<Q>(input, page)`), and fails the step with the `Violation`
-  it returns (`?` makes one of a query not answered, `.into()` one of a message). A
-  spec is a value: write it once in a function and run it on every driver (`check_on(&driver)`, `outcome_on`,
-  or `run_on(..).await` on your executor). It fails as a story does, step by step, with no events section
-  (`tests/todo/specs.rs`: the same specs hold of the service and of an event-sourced todo list):
+- **Apps and drivers.** An `App` lists the commands it takes and the queries it answers, as tuples, each with
+  its `Sends<C>` or `Asks<Q>` impl (a command listed without one does not compile); its methods return
+  futures, so an app does real I/O where it awaits: an app with I/O writes `async fn`s, and one with nothing to
+  await, as the todo service, returns its answer at once with `std::future::ready`. `start` makes a fresh, isolated one per run (an empty store, a new
+  schema), and fails the story before any step when it cannot. An app that does not control its clock leaves
+  `set_clock` and `advance` out: a story's `clock` or `advance` step fails on it, saying so. `AppDriver<A>`
+  runs it as a `Driver`, the erased seam every story and verification runs on: it starts a session per run
+  (`start`), sends a command (`send`), asks a query (`query`, for a page when it is paged), each named by a
+  `dynamic::Key`, and may set or move the clock; each operation is a future, and ends as an `Exit` (`Die` for
+  a defect: a command the app does not list, a broken transport). Any model is a driver as it is:
+  `InMemory::new(model)` runs it in memory, so one story holds of both.
+- **Stories of what a client sees.** A `Story` of what a client does and sees runs on any driver: `when(c)` with
+  `replied(r)` / `rejected(r)` (typed against the last `when`; a rejection no step asserts fails the story),
+  `provide(service)`, `clock(t)` / `advance(d)`, the query steps (`query`, `query_is`, `query_rejected`,
+  `query_page`, `query_rows`, `query_page_is`, `query_page_rejected`), and `holds(name, check)`: an `async`
+  check that reads the system through a `Probe` (`probe.query::<Q>(input).await?`,
+  `probe.query_page::<Q>(input, page)`), and fails the step with the `Violation` it returns (`?` makes one of a
+  query not answered, `.into()` one of a message). A step that looks inside the model (`given` history, `then`
+  events, states, views, calls, sagas) makes the story one only `InMemory` runs, and `check_on` of an app's
+  driver does not compile:
+
+```text
+error[E0277]: `AppDriver<TodoApp<TodoTable>>` cannot run a story that looks inside the model
+```
+
+  A story is a value: write it once in a function and run it on every driver (`check_on(&driver)`,
+  `outcome_on`, or `run_on(..).await` on your executor). On a driver it fails step by step, with no events
+  section (`tests/todo/specs.rs`: the same stories hold of the service and of an event-sourced todo list); in
+  memory, it asserts no committed event and no real external call, which no client sees:
 
 ```text
 Query: TodoCounts(())
   expected Counts { open: 1, done: 1 }
   actual   Counts { open: 0, done: 2 }
 
-  ✓ 1 Setup      AddTodo { id: "t-1", title: "milk" }
-  ✓ 2 Setup      AddTodo { id: "t-2", title: "eggs" }
+  ✓ 1 When       AddTodo { id: "t-1", title: "milk" }
+  ✓ 2 When       AddTodo { id: "t-2", title: "eggs" }
   ✓ 3 When       CompleteTodo { id: "t-1" }
   ✓ 4 Replied    Todo { id: "t-1", title: "milk", done: true, added: 2026-01-01T00:00:00.000Z }
   ✓ 5 When       CompleteTodo { id: "t-1" }
@@ -57,15 +88,16 @@ Query: TodoCounts(())
     8 Holds      TheCountsAddUp
 ```
 
-  `DynSpec` (module `dynamic`) is its erased face, naming commands and queries by name, for a system defined at
-  run time. Either writes itself back as its steps (`Display`), each value in its `Debug` form.
+  `DynStory` (module `dynamic`) is its erased face, naming commands and queries by name, for a system defined at
+  run time (`DynStory::black_box()` asserts what a client sees, `DynStory::new()` all a model's story does).
+  Either writes itself back as its steps (`Display`), each value in its `Debug` form.
 - **Verifying a driver.** `Verify::driver(&driver)` runs every sequence of up to `depth` of the commands given
   (by increasing length), then seeded random walks, each on a fresh session, and looks for one that breaks an
   `invariant(name, check)` (the same `async` checks `holds` takes, checked on the fresh session and after every
   command and clock move) or "the system never dies" (a command, query or clock move that ends in a defect, or a
   handler that panics: always a failure, whatever `Deaths` says, as a death a model's sequence reaches is).
   `.conforms_to(&reference)` sends every command, and every clock move of `act(c).at(t)`, to a reference driver
-  too (a `HostDriver` of the model the system is meant to behave as), asks both the probe queries given
+  too (the model the system is meant to behave as, `InMemory::new(model)`), asks both the probe queries given
   (`.probe::<Q>(input)`, `.probe_page::<Q>(input, page)`), and fails on the first reply, rejection or answer
   that differs, or on a reference that dies.
 
@@ -85,13 +117,13 @@ Verify::driver(&counted_todo_service())
     .commands(commands)
     .depth(3)
     .walks(0, 0)
-    .conforms_to(&HostDriver::new(todo_model()))
+    .conforms_to(&InMemory::new(todo_model()))
     .probe::<TodoCounts>(())
     .check();
 ```
 
-  Each property broken is reported with the shortest sequence found that breaks it, as a spec to paste
-  (`Breach::spec` is that `Spec`, to run): each command with what the system replied, ending with the step that
+  Each property broken is reported with the shortest sequence found that breaks it, as a story to paste
+  (`Breach::story` is that `Story`, to run): each command with what the system replied, ending with the step that
   fails against it (the invariant's `.holds(..)`, the command that died); for a divergence, with what the
   reference answered, so it passes against the reference and fails against the system (the second, above):
 
@@ -99,8 +131,8 @@ Verify::driver(&counted_todo_service())
 the system answers as its reference does is broken: they answer TodoCounts(()) differently
     the system    answered Counts { open: -1, done: 2 }
     the reference answered Counts { open: 0, done: 1 }
-  The shortest sequence found that breaks it (3 commands: every shorter sequence was run), as a spec, asserting what the reference answers:
-    Spec::new()
+  The shortest sequence found that breaks it (3 commands: every shorter sequence was run), as a story, asserting what the reference answers:
+    Story::new()
         .when(AddTodo { id: "t-1", title: "milk" })
         .replied(Todo { id: "t-1", title: "milk", done: false, added: 2026-01-01T00:00:00.000Z })
         .when(CompleteTodo { id: "t-1" })
@@ -123,7 +155,7 @@ the system answers as its reference does is broken: they answer TodoCounts(()) d
   the longest length run in full, the walks and their seed, and the runs it took to shrink. A sequence ends at a
   death; after a divergence it goes on against the system alone. A budget (`budget`, of sequences of up to
   `depth`) that runs out, a session that does not start, or no commands given fail it as not done.
-  `DriverReport` holds each breach's `Spec`, whose values are shared, so unlike `Report` it is not `Send`.
+  `DriverReport` holds each breach's `Story`, whose values are shared, so unlike `Report` it is not `Send`.
 - **A model as the reference.** A reference model in a test crate decides the service's commands as any
   aggregate does (`impl Handles<AddTodo> for TodoItem`), but cannot implement `Answers` for a query type of
   the service's crate. `ModelBuilder::query_by::<Q>(|input, ask| ..)` and

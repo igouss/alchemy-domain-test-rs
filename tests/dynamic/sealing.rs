@@ -6,7 +6,7 @@ use super::{
     Copier, Diary, copying_with, diaries, diary, msg, plain_note, sealed_note, touched, wrote,
 };
 use alchemy_domain_test::dynamic::{
-    BatchVal, CompactionHandler, CompactionSpec, DecisionSpec, DynScenario, Fault, Halt, ModelSpec,
+    BatchVal, CompactionHandler, CompactionSpec, DecisionSpec, DynStory, Fault, Halt, ModelSpec,
     Name, Origin, PolicyHandler, PolicySourceSpec, PolicySpec, RewriteSpec, StreamRef, Val,
     ViewSourceSpec, ViewSpec,
 };
@@ -19,10 +19,10 @@ const NEVER_SEALED: &str = "Unsealed: Wrote holds a value for d-1 that was never
 
 #[test]
 fn a_command_built_at_run_time_is_sealed_as_it_arrives() {
-    DynScenario::new()
+    DynStory::new()
         .when(Val::new(Diary::Write { id: "d-1".to_string(), note: Some(plain_note()) }))
         .then(&diary(), [wrote(sealed_note())])
-        .outcome(&diaries(|model| model))
+        .outcome_on(&diaries(|model| model))
         .unwrap_or_else(|halt| panic!("{halt:?}"));
 }
 
@@ -121,30 +121,30 @@ fn echoing(model: ModelSpec) -> ModelSpec {
 type Row = (
     &'static str,
     Box<dyn FnOnce(ModelSpec) -> ModelSpec>,
-    DynScenario,
+    DynStory,
     &'static str,
     Vec<(StreamRef, Vec<&'static str>)>,
 );
 
 #[test]
 fn a_plain_value_anywhere_but_a_command_is_never_stored() {
-    let given = || DynScenario::new().given(&diary(), [wrote(sealed_note())]);
+    let given = || DynStory::new().given(&diary(), [wrote(sealed_note())]);
     let id = || "d-1".to_string();
-    let written = DynScenario::new()
+    let written = DynStory::new()
         .when(Val::new(Diary::Write { id: id(), note: None }))
         .then(&diary(), [Val::new(Diary::Wrote { id: id(), note: None })]);
     let rows: Vec<Row> = vec![
         (
             "a command's event",
             Box::new(|model| model),
-            DynScenario::new().when(leak()),
+            DynStory::new().when(leak()),
             "When",
             vec![(StreamRef::aggregate("Diary", "d-1"), vec![])],
         ),
         (
             "history",
             Box::new(|model| model),
-            DynScenario::new().given(&diary(), [wrote(sealed_note()), wrote(plain_note())]),
+            DynStory::new().given(&diary(), [wrote(sealed_note()), wrote(plain_note())]),
             "Given",
             vec![(StreamRef::aggregate("Diary", "d-1"), vec![])],
         ),
@@ -158,7 +158,7 @@ fn a_plain_value_anywhere_but_a_command_is_never_stored() {
         (
             "a decision's second event",
             Box::new(both),
-            DynScenario::new().when(msg("Both", "", 0)),
+            DynStory::new().when(msg("Both", "", 0)),
             "When",
             vec![
                 (StreamRef::aggregate("Diary", "d-0"), vec![]),
@@ -202,7 +202,7 @@ fn a_plain_value_anywhere_but_a_command_is_never_stored() {
         ),
     ];
     for (holds, more, scenario, before, streams) in rows {
-        let failed = match scenario.outcome(&diaries(more)) {
+        let failed = match scenario.outcome_on(&diaries(more)) {
             Err(Halt::Failed(failure)) => failure,
             other => panic!("{holds}: expected the story to fail, got {other:?}"),
         };

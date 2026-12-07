@@ -43,7 +43,7 @@ fn a_sequence_that_ends_without_it_is_found() {
         [
             "Lingering.EveryChoreIsDropped (eventually) is broken: it does not hold once everything has run",
             "  The sequence that breaks it, as a story:",
-            "    story.scenario()",
+            "    Story::new()",
             "        .when(Start { id: \"c-1\" })",
             "        .clock(Timestamp::parse(\"2026-01-01T01:00:00.000Z\").unwrap())",
             "",

@@ -10,8 +10,8 @@ use bank_domain::{Account, CurrentActor, DepositMoney, FlagAccount, OpenAccount,
 
 #[test]
 fn the_account_is_broken_by_the_command_its_proof_found() {
-    let story = Story::new(Model::builder("Bank").aggregate::<Account>().build().unwrap());
-    let not = Verify::new(&story)
+    let model = InMemory::new(Model::builder("Bank").aggregate::<Account>().build().unwrap());
+    let not = Verify::new(&model)
         .commands([
             act(OpenAccount {
                 account_id: "a-1".into(),

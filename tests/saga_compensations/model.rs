@@ -252,8 +252,8 @@ impl<S: Saga<Input = Move>> Reacts<Transfer> for Transfers<S> {
     }
 }
 
-pub fn transfers<S: Saga<Input = Move> + Default>() -> Story {
-    Story::new(
+pub fn transfers<S: Saga<Input = Move> + Default>() -> InMemory {
+    InMemory::new(
         Model::builder("Bank")
             .aggregate::<Wallet>()
             .aggregate::<Transfer>()

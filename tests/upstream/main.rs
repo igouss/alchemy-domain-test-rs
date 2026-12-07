@@ -191,8 +191,8 @@ fn every_chore_is_dropped(chores: &World<'_>) -> bool {
 /// Chores nobody finishes. A started chore is nudged after an hour and
 /// dropped a day after that, so every chore ends dropped: that is true only
 /// in the end, and false at every moment before it.
-fn chores() -> Story {
-    Story::new(
+fn chores() -> InMemory {
+    InMemory::new(
         Model::builder("Chores")
             .aggregate::<Chore>()
             .policy::<Reminder>()
@@ -205,8 +205,8 @@ fn chores() -> Story {
 
 /// The same chores, where nobody gives one up: a started chore is nudged
 /// and stays started.
-fn lingering() -> Story {
-    Story::new(
+fn lingering() -> InMemory {
+    InMemory::new(
         Model::builder("Lingering")
             .aggregate::<Chore>()
             .policy::<Reminder>()

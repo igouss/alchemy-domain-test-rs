@@ -6,14 +6,14 @@ use crate::message::{Defect, Exit};
 use crate::story::{Ending, Op, Step};
 use std::rc::Rc;
 
-use super::DynScenario;
+use super::DynStory;
 
 /// What a `call` step and its answer steps name: a call to `operation`.
 fn op(operation: &OperationRef, tag: Option<&str>) -> Op {
     Op::to(operation.clone(), tag)
 }
 
-impl DynScenario {
+impl DynStory {
     pub(in crate::story) fn call_on(self, op: Op, matches: Rc<dyn Fn(&Val) -> bool>) -> Self {
         self.step(Step::Call { op, matches })
     }

@@ -21,12 +21,10 @@ use std::rc::Rc;
 /// # use alchemy_domain_test::telemetry::{Counter, DomainAttribute, Recorder};
 /// # use bank_domain::*;
 /// let recorder = Recorder::new();
-/// Story::new(bank())
-///     .telemetry(recorder.clone())
-///     .scenario()
+/// Story::new()
 ///     .when(DepositMoney { account_id: "a-1".into(), amount: 20_000.into() })
 ///     .rejected(DepositRejection::TooLarge { max: 10_000.into() })
-///     .check();
+///     .check_on(&InMemory::new(bank()).telemetry(recorder.clone()));
 ///
 /// let decide = recorder.one("Domain.decide Account.DepositMoney").unwrap();
 /// assert_eq!(

@@ -23,14 +23,14 @@ fn an_aggregate_is_proved_and_searched_in_one_call() {
         [
             "Counter.NeverGoesDown (transition) is broken: Counter/c-1 went from CounterState { count: 1 } to CounterState { count: 0 }",
             "  The sequence that breaks it, as a story:",
-            "    story.scenario()",
+            "    Story::new()",
             "        .when(Count { id: \"c-1\", by: 1 })",
             "        .when(Clear { id: \"c-1\" })",
             "",
             "  ✓ Counter.NotNegative (invariant): proved, looked at 2421 times",
             "  ✗ Counter.NeverGoesDown (transition): broken, looked at 2421 times",
             "  ! Counter.Count dies: Int addition overflowed, on Count { id: \"\", by: 3479878695385726976 } from CounterState { count: 7786728566154084353 }, a state the rules allow",
-            "      story.scenario()",
+            "      Story::new()",
             "          .clock(Timestamp::parse(\"1995-08-06T19:06:13.890Z\").unwrap())",
             "          // from CounterState { count: 7786728566154084353 }, a state the rules allow",
             "          .when(Count { id: \"\", by: 3479878695385726976 })  // dies: Int addition overflowed",
@@ -189,8 +189,8 @@ escrow!(
 );
 
 fn escrow<A: Aggregate<Commands = (Pay, Reserve, Capture)>>() -> Verify {
-    let story = Story::new(Model::builder("Escrows").aggregate::<A>().build().unwrap());
-    Verify::new(&story).commands([
+    let model = InMemory::new(Model::builder("Escrows").aggregate::<A>().build().unwrap());
+    Verify::new(&model).commands([
         act(Pay { id: "e-1".into(), amount: 10.into() }),
         act(Reserve { id: "e-1".into(), amount: 5.into() }),
         act(Capture { id: "e-1".into() }),
@@ -220,23 +220,23 @@ fn a_rule_true_and_not_proved_says_which_state_the_proof_started_from() {
             "      not proved: Capture { id: \"\" } breaks it from Hold { balance: 37, reserved: 54 }, a state the rules allow",
             "      No sequence that was run reaches that state. If none can, say so in an invariant, and this one is proved.",
             "      From that state, as a story:",
-            "        story.scenario()",
+            "        Story::new()",
             "            .clock(Timestamp::parse(\"1970-01-01T00:00:00.038Z\").unwrap())",
             "            // from Hold { balance: 37, reserved: 54 }, a state the rules allow",
             "            .when(Capture { id: \"\" })",
             "            .then(&Escrow::at(\"\"), [Captured])",
             "  ! Escrow.Pay dies: Int addition overflowed, on Pay { id: \"\", amount: 7175363414506618880 } from Hold { balance: 2306130084827758593, reserved: 0 }, a state the rules allow",
-            "      story.scenario()",
+            "      Story::new()",
             "          .clock(Timestamp::parse(\"2031-07-24T17:26:00.962Z\").unwrap())",
             "          // from Hold { balance: 2306130084827758593, reserved: 0 }, a state the rules allow",
             "          .when(Pay { id: \"\", amount: 7175363414506618880 })  // dies: Int addition overflowed",
             "  ! Escrow.Reserve dies: Int addition overflowed, on Reserve { id: \"\", amount: 4080261262397669376 } from Hold { balance: 1814, reserved: 5215469670116622337 }, a state the rules allow",
-            "      story.scenario()",
+            "      Story::new()",
             "          .clock(Timestamp::parse(\"1970-01-15T21:47:16.117Z\").unwrap())",
             "          // from Hold { balance: 1814, reserved: 5215469670116622337 }, a state the rules allow",
             "          .when(Reserve { id: \"\", amount: 4080261262397669376 })  // dies: Int addition overflowed",
             "  ! Escrow.Capture dies: Int subtraction overflowed, on Capture { id: \"\" } from Hold { balance: 3221231905, reserved: -9223372034707294210 }, a state the rules allow",
-            "      story.scenario()",
+            "      Story::new()",
             "          .clock(Timestamp::parse(\"1978-01-27T14:08:02.597Z\").unwrap())",
             "          // from Hold { balance: 3221231905, reserved: -9223372034707294210 }, a state the rules allow",
             "          .when(Capture { id: \"\" })  // dies: Int subtraction overflowed",

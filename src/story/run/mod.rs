@@ -12,8 +12,8 @@ use crate::dynamic::{Name, ServiceKey, StreamRef, Val};
 use crate::model::{ModelDef, NotInModel, Services};
 use crate::runtime::{Inner, RunKey, Runtime, Scheduler};
 use crate::story::{
-    Config, Dialect, Fail, Provider, Replies, Step, StepFailed, failing, settle, shown, summarize,
-    summarize_all,
+    Config, Dialect, Fail, Provider, Reach, Replies, Step, StepFailed, failing, settle, shown,
+    summarize, summarize_all,
 };
 use std::collections::{HashMap, HashSet};
 
@@ -101,9 +101,8 @@ impl<'a> StoryRun<'a, '_> {
             Step::State { stream, check } => self.state(stream, check, fail),
             Step::View { view, key, check } => self.view(view, key, check.as_ref(), fail),
             Step::Emitted { view, key, check, .. } => self.emitted(view, key, &**check, fail),
-            Step::Query { query, input, expect, page, .. } => {
-                self.query(query, input, page, expect, fail)
-            }
+            Step::Query(step) => self.query(step, fail),
+            Step::Holds { name, check } => self.holds(name, check, fail).await,
             Step::Streamed { stream, key, check, .. } => {
                 self.streamed(stream.clone(), key, &**check, fail)
             }
@@ -155,7 +154,9 @@ impl<'a> StoryRun<'a, '_> {
         settle(self.rt, self.scheduler, self.step).await
     }
 
-    /// After the last step: what no step accounted for fails the story.
+    /// After the last step: what no step accounted for fails the story. A
+    /// story of what a client sees accounts for no committed event and no
+    /// real external call, which no client sees.
     fn end(mut self) -> Result<(), StepFailed> {
         if let Some(unasserted) = self.replies.unasserted(self.dialect()) {
             return Err(unasserted);
@@ -177,7 +178,8 @@ impl<'a> StoryRun<'a, '_> {
                 death.run.saga, death.run.key, death.defect
             )));
         }
-        if !inner.observed.is_empty() {
+        let inside = self.config.reach == Reach::WhiteBox;
+        if inside && !inner.observed.is_empty() {
             return Err(at_end(format!(
                 "real external system calls no step asserts (use returned, failed or died): {}",
                 shown(dialect, &inner.observed)
@@ -189,7 +191,7 @@ impl<'a> StoryRun<'a, '_> {
                 shown(dialect, &inner.calls)
             )));
         }
-        let loose = self.loose(&inner);
+        let loose = if inside { self.loose(&inner) } else { Vec::new() };
         if loose.is_empty() {
             return Ok(());
         }

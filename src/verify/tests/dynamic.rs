@@ -4,7 +4,7 @@
 //! with the command whose sending did, and a relation is held true of every
 //! choice of its instances.
 
-use crate::dynamic::{AggregateSpec, CommandSpec, DynScenario, Fault, ModelSpec};
+use crate::dynamic::{AggregateSpec, CommandSpec, DynStory, Fault, ModelSpec};
 use crate::prelude::*;
 use crate::verify::*;
 
@@ -13,7 +13,7 @@ struct Bump(i64);
 
 /// A counter built from specs whose invariant throws on every state, as a
 /// host's callback that fails: `Bump` records itself.
-fn throwing() -> Story {
+fn throwing() -> InMemory {
     let counter = AggregateSpec::new("Counter", Val::new(0_i64), |_, _, _| Ok(()))
         .invariant("Throws", |_| Err(Fault::new("invariant threw")))
         .command(CommandSpec::new(
@@ -24,21 +24,21 @@ fn throwing() -> Story {
         ));
     let model =
         ModelSpec::new("Throwing").aggregate(counter).build().expect("a model of specs builds");
-    Story::new(model)
+    InMemory::new(model)
 }
 
 #[test]
 fn verify_holds_every_commit_to_the_rules_and_a_story_does_not() {
-    let story = throwing();
+    let in_memory = throwing();
     // A story never calls the invariant on a commit (upstream's calls it
     // only for a rewrite): it runs to its end.
-    DynScenario::new()
+    DynStory::new()
         .when(Val::new(Bump(1)))
         .then(&crate::dynamic::StreamRef::aggregate("Counter", "c-1"), [Val::new(Bump(1))])
-        .outcome(&story)
+        .outcome_on(&in_memory)
         .unwrap_or_else(|halt| panic!("{halt:?}"));
     // Verify calls it after every commit, and its fault halts the run.
-    let not = Verify::new(&story)
+    let not = Verify::new(&in_memory)
         .commands([Action { sending: Sending::named(Val::new(Bump(1))), at: None }])
         .walks(0, 0)
         .run()
@@ -48,7 +48,7 @@ fn verify_holds_every_commit_to_the_rules_and_a_story_does_not() {
         [
             "the model settles is broken: a host callback failed: invariant threw",
             "  The sequence that breaks it, as a story:",
-            "    story.scenario()",
+            "    Story::new()",
             "        .when(Bump(1))",
             "",
             "  ? Counter.Throws (invariant): unseen, looked at 0 times",
@@ -71,7 +71,7 @@ fn a_command_that_records_an_undeclared_event_is_not_defined() {
         ));
     let model =
         ModelSpec::new("Undeclared").aggregate(counter).build().expect("a model of specs builds");
-    let not = Verify::new(&Story::new(model))
+    let not = Verify::new(&InMemory::new(model))
         .commands([Action { sending: Sending::named(Val::new(Bump(1))), at: None }])
         .walks(0, 0)
         .run()
@@ -81,7 +81,7 @@ fn a_command_that_records_an_undeclared_event_is_not_defined() {
         [
             "every command is defined is broken: DefinitionError: Counter does not declare event 'Bump'",
             "  The sequence that breaks it, as a story:",
-            "    story.scenario()",
+            "    Story::new()",
             "        .when(Bump(1))",
             "",
             "  1 sequences run",
@@ -101,7 +101,7 @@ fn a_decide_that_faults_ends_the_story_with_the_command_it_was_deciding() {
         ));
     let model =
         ModelSpec::new("Faulting").aggregate(counter).build().expect("a model of specs builds");
-    let not = Verify::new(&Story::new(model))
+    let not = Verify::new(&InMemory::new(model))
         .commands([Action { sending: Sending::named(Val::new(Bump(1))), at: None }])
         .walks(0, 0)
         .run()
@@ -111,7 +111,7 @@ fn a_decide_that_faults_ends_the_story_with_the_command_it_was_deciding() {
         [
             "the model settles is broken: a host callback failed: decide threw",
             "  The sequence that breaks it, as a story:",
-            "    story.scenario()",
+            "    Story::new()",
             "        .when(Bump(1))",
             "",
             "  1 sequences run",
@@ -153,15 +153,15 @@ fn a_relation_over_one_aggregate_twice_is_given_two_instances() {
         })
         .build()
         .expect("a model of specs builds");
-    let story = Story::new(model);
-    let report = Verify::new(&story)
+    let in_memory = InMemory::new(model);
+    let report = Verify::new(&in_memory)
         .commands(bumps(&[1, 2]))
         .walks(0, 0)
         .run()
         .expect("an odd and an even counter differ");
     assert_eq!(report.rules[0].kind, RuleKind::Relation);
     assert_eq!(report.rules[0].standing, Standing::Checked);
-    let not = Verify::new(&story)
+    let not = Verify::new(&in_memory)
         .commands(bumps(&[1, 3]))
         .walks(0, 0)
         .run()
@@ -171,7 +171,7 @@ fn a_relation_over_one_aggregate_twice_is_given_two_instances() {
         [
             "Parities.NoTwoAlike (relation) is broken: it does not hold with nothing left to react",
             "  The sequence that breaks it, as a story:",
-            "    story.scenario()",
+            "    Story::new()",
             "        .when(Bump(1))",
             "        .when(Bump(3))",
             "",

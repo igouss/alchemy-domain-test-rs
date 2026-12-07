@@ -2,17 +2,16 @@
 
 use crate::dynamic::{Key, Name, Val};
 use crate::saga::{Saga, SagaExpected, Signal, saga_status};
+use crate::story::{Story, WhiteBox};
 
-use super::Scenario;
-
-impl<Last> Scenario<Last> {
+impl<R, L> Story<R, L> {
     /// Start a saga run from outside the model (a policy starts the ones the model's events cause).
-    pub fn start<S: Saga>(self, key: &str, input: S::Input) -> Self {
+    pub fn start<S: Saga>(self, key: &str, input: S::Input) -> Story<WhiteBox, L> {
         self.then_do(|steps| steps.start_on(Key::of::<S>(S::NAME), key, Val::new(input)))
     }
 
     /// Complete a signal a saga run waits on, then let it run.
-    pub fn signal<S: Saga, G: Signal>(self, key: &str, value: G::Value) -> Self {
+    pub fn signal<S: Saga, G: Signal>(self, key: &str, value: G::Value) -> Story<WhiteBox, L> {
         self.then_do(|steps| {
             steps.signal_on(Key::of::<S>(S::NAME), key, Name::of_static(G::NAME), Val::new(value))
         })
@@ -25,7 +24,7 @@ impl<Last> Scenario<Last> {
         self,
         key: &str,
         expected: impl Into<SagaExpected<S::Output, S::Rejection>>,
-    ) -> Self {
+    ) -> Story<WhiteBox, L> {
         let expected = expected.into();
         let shown = expected.clone();
         self.then_do(|steps| {

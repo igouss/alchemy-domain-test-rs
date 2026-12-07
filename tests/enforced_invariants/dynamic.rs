@@ -2,7 +2,7 @@
 //! enforced as a typed model's are.
 
 use alchemy_domain_test::dynamic::{
-    AggregateSpec, CommandSpec, DynScenario, Fault, Halt, ModelSpec, StreamRef, Val,
+    AggregateSpec, CommandSpec, DynStory, Fault, Halt, ModelSpec, StreamRef, Val,
 };
 use alchemy_domain_test::host::{Host, SendError, SendOptions};
 use alchemy_domain_test::prelude::*;
@@ -49,16 +49,16 @@ fn tally() -> StreamRef {
 #[test]
 fn a_story_of_a_model_defined_at_run_time_enforces_its_invariants() {
     let bumping = || {
-        DynScenario::new()
+        DynStory::new()
             .when(Val::new(Bump { n: 4 }))
             .then(&tally(), [Val::new(Bumped { n: 4 })])
             .when(Val::new(Bump { n: 7 }))
     };
     bumping()
         .then(&tally(), [Val::new(Bumped { n: 7 })])
-        .outcome(&Story::new(tallies()))
+        .outcome_on(&InMemory::new(tallies()))
         .unwrap_or_else(|halt| panic!("{halt:?}"));
-    match bumping().outcome(&Story::new(tallies()).enforce_invariants()) {
+    match bumping().outcome_on(&InMemory::new(tallies()).enforce_invariants()) {
         Err(Halt::Failed(failure)) => assert_eq!(
             failure.reason(),
             "When: Bump would leave Tally/t-1 breaking its invariant 'AtMostTen'"

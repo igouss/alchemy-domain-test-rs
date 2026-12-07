@@ -4,6 +4,7 @@
 use super::*;
 use alchemy_domain_test::message::Matches;
 use alchemy_domain_test::query::PageOptions;
+use alchemy_domain_test::story::{After, WhiteBox};
 use alchemy_domain_test::telemetry::{AttributeKey, Counter, SpanId, SpanKind, SpanName, TraceId};
 
 fn sam() -> ForAccount {
@@ -20,12 +21,9 @@ impl Matches<LedgerRow> for Row {
 }
 
 /// Sam's account, opened, with a deposit of 500 and one of 5.
-fn deposits(
-    story: &Story,
-) -> alchemy_domain_test::story::Scenario<alchemy_domain_test::story::After<DepositMoney>> {
+fn deposits() -> Story<WhiteBox, After<DepositMoney>> {
     let account = Account::at("sam-1");
-    story
-        .scenario()
+    Story::new()
         .given(&account, [opened("sam")])
         .when(deposit("sam-1", 500))
         .then(&account, [deposited(500, 500)])
@@ -41,10 +39,10 @@ fn a_story_run_in_a_span_continues_it_in_what_its_steps_start() {
         span_id: SpanId::new("test-span"),
         sampled: true,
     };
-    deposits(&story.continuing(test.clone()))
+    deposits()
         .provide(CurrentActor::Customer("sam".into()))
         .query_rows::<AccountMovements>(sam(), PageOptions::new().take(1), [Row])
-        .check();
+        .check_on(&story.continuing(test.clone()));
 
     // Each command's send and the query continue the test's span; what
     // they cause continues them.
@@ -65,10 +63,10 @@ fn a_story_run_in_a_span_continues_it_in_what_its_steps_start() {
 #[test]
 fn a_query_span_records_only_what_its_handler_annotates() {
     let (story, recorder) = traced();
-    deposits(&story)
+    deposits()
         .provide(CurrentActor::Customer("sam".into()))
         .query_rows::<AccountMovements>(sam(), PageOptions::new().take(1), [Row])
-        .check();
+        .check_on(&story);
 
     let span = one(&recorder, "Domain.query AccountMovements");
     assert_eq!((span.kind, parent(&span), linked(&span).len()), (SpanKind::Internal, None, 0));
@@ -91,11 +89,11 @@ fn a_query_span_records_only_what_its_handler_annotates() {
 #[test]
 fn counts_queries_by_outcome() {
     let (story, recorder) = traced();
-    deposits(&story)
+    deposits()
         .provide(CurrentActor::Customer("kim".into()))
         .query_rejected::<AccountMovements>(sam())
         .rejected(NotYourAccount { account: "sam-1".into() })
-        .check();
+        .check_on(&story);
 
     let refused = [
         (DomainAttribute::Query, "AccountMovements"),

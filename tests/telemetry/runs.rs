@@ -16,28 +16,25 @@ fn runs(recorder: &Recorder, first: &str) -> usize {
 fn a_story_with_one_order_runs_once() {
     let (story, recorder) = traced();
     let a1 = Account::at("a-1");
-    story
-        .scenario()
+    Story::new()
         .given(&a1, [deposited(5000, 5000)])
         .when(withdraw("a-1", 2000))
         .then(&a1, [withdrawn(2000, 3000)])
         .call(|score: &Score| score.account_id == "a-1")
         .succeed::<Score>(Scored { risk: 95.into() })
         .then(&a1, [AccountEvent::AccountFlagged { risk: 95.into() }])
-        .check();
+        .check_on(&story);
     assert_eq!(runs(&recorder, "Domain.send Account.WithdrawMoney"), 1);
 }
 
 #[test]
 fn every_run_of_a_story_is_recorded_in_traces_of_its_own() {
     let recorder = Recorder::new();
-    Story::new(notes())
-        .telemetry(recorder.clone())
-        .scenario()
+    Story::new()
         .when(Go)
         .then(&Start::at("s"), [StartEvent::Went])
         .then(&Log::at("l"), [any_order([noted("first"), noted("second")])])
-        .check();
+        .check_on(&InMemory::new(notes()).telemetry(recorder.clone()));
 
     // The two reactions write one log: the story runs once per order of them.
     let runs = runs(&recorder, "Domain.send Start.Go");

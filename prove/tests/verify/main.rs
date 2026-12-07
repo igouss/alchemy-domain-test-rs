@@ -126,8 +126,8 @@ impl Handles<Withdraw> for Ledger {
     fn reply(_: &LedgerState, _: &Withdraw) {}
 }
 
-fn ledger() -> Story {
-    Story::new(Model::builder("Bank").aggregate::<Ledger>().build().unwrap())
+fn ledger() -> InMemory {
+    InMemory::new(Model::builder("Bank").aggregate::<Ledger>().build().unwrap())
 }
 
 fn moves() -> Verify {

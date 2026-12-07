@@ -87,7 +87,8 @@ that is never proved can hold `i64` and `String` as well.
 
 `use alchemy_domain_test::prelude::*;` brings what a domain crate and its tests use routinely: the traits
 the blocks implement (with the `Message` and `Symbolic` derives), the values handlers are handed, and
-`Model`, `Story` (with `#[story]`, which writes a story's literals as their places' types) and `Verify`. Everything else has one home, a module named for its concept, and is imported
+`Model`, `Story` (with `#[story]`, which writes a story's literals as their places' types), `InMemory` (the
+model a story runs on) and `Verify`. Everything else has one home, a module named for its concept, and is imported
 from there: `projection::{Input, StreamWrites}`, `query::{Page, PageRequest, Take}`, `story::StoryFailure`,
 `verify::{Report, RuleId, Standing}`, `model::{DefinitionError, DefinitionProblem}`, and so on. The crate's
 documentation lists the modules.

@@ -16,5 +16,5 @@ Up: [README.md](../README.md)
   Every field of a derived message is a message, so the runtime finds the sealed values it holds.
 - Where the TypeScript original matches a state or a call's arguments field by field, pass a pattern (`Matches`)
   or a closure: `state_is(&account, |state| state.balance == 70)`, `call(|score: &Score| score.amount == 2000)`.
-- The runtime is single-threaded and needs no async executor: `check()` runs on the calling thread. Use
-  `scenario.run().await` under your own executor when an adapter needs its reactor.
+- The runtime is single-threaded and needs no async executor: `check_on(&driver)` runs on the calling thread.
+  Use `story.run_on(&driver).await` under your own executor when an adapter needs its reactor.

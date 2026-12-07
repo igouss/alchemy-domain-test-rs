@@ -1,6 +1,7 @@
 //! What the last `when` or query answered, for the steps after it to
-//! assert. A story's run and a spec's keep it alike, so `replied`,
-//! `rejected` and a query's answer read, and fail, the same in both.
+//! assert. A story's run in memory and its run on a driver keep it alike,
+//! so `replied`, `rejected` and a query's answer read, and fail, the same
+//! in both.
 
 use crate::dynamic::Val;
 use crate::message::Exit;
@@ -46,13 +47,6 @@ impl Replies {
             });
         }
         self.last = Some(outcome);
-        self.answered = None;
-    }
-
-    /// A step ran that a `replied` or a `rejected` does not assert (a
-    /// spec's `setup`): the steps after it find nothing sent.
-    pub(crate) fn forget(&mut self) {
-        self.last = None;
         self.answered = None;
     }
 

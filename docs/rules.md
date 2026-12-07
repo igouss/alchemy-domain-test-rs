@@ -9,7 +9,7 @@ an aggregate's `invariants()` and `transitions()`, and a model's `.invariant(..)
 invariant only when a rewrite refolds an instance), unless it enforces invariants (see "Enforcing invariants").
 
 ```rust
-Verify::new(&story)
+Verify::new(&InMemory::new(bank()))
     .commands([act(DepositMoney { .. }), act(WithdrawMoney { .. })])
     .answers::<Score>([Ok(Scored { risk: 5.into() }), Ok(Scored { risk: 99.into() }), Err(ScoringUnavailable)])
     .check();
@@ -40,18 +40,16 @@ not ported"). A relation over an aggregate the model lacks is refused when the m
 
 By default a story and a host never call an aggregate's invariants on a commit, as upstream's runtime does not
 (the conformance rig depends on it): a `decide` that forgets a check commits a state its invariants forbid, and
-only `Verify` finds it. `Story::enforce_invariants()` and `HostBuilder::enforce_invariants()` hold every
+only `Verify` finds it. `InMemory::enforce_invariants()` and `HostBuilder::enforce_invariants()` hold every
 command to them as it commits: the events it would record are folded onto each instance they change, and when
 the state they would leave breaks one of its aggregate's invariants, nothing of the command commits and it is a
 defect.
 
 ```rust
-let failed = Story::new(purses())
-    .enforce_invariants()
-    .scenario()
+let failed = Story::new()
     .given(&purse, [PurseEvent::Filled { amount: 10 }])
     .when(Spend { purse: "p-1".into(), amount: 30 })   // its decide does not check the balance
-    .outcome()
+    .outcome_on(&InMemory::new(purses()).enforce_invariants())
     .unwrap_err();
 assert_eq!(failed.reason(), "When: Spend would leave Purse/p-1 breaking its invariant 'NeverNegative'");
 
@@ -90,7 +88,7 @@ pub struct AccountState { pub owner: Option<Str>, pub balance: Int, pub flagged:
 #[derive(Clone, Debug, PartialEq, Message, Symbolic)]
 pub struct FlagAccount { pub account_id: Str, #[symbolic(range = 0..=255)] pub risk: Int }   // a narrow integer
 
-Verify::new(&story)
+Verify::new(&InMemory::new(bank()))
     .commands([act(DepositMoney { .. }), act(WithdrawMoney { .. })])
     .prove(Prove::<Account>::new()                          // every command
         .context::<CurrentActor>())                         // Account lists; a context absent, or any value

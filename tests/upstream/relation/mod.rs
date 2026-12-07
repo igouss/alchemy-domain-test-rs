@@ -31,7 +31,7 @@ fn commands(rule: &Rule) -> Vec<&str> {
 /// Upstream proves both; here both are checked, and say why they are not proved.
 #[test]
 fn relations_each_sides_decisions_keep_are_checked() {
-    let report = Verify::new(&Story::new(club()))
+    let report = Verify::new(&InMemory::new(club()))
         .commands(joins_and_leaves())
         .walks(20, 12)
         .run()
@@ -64,7 +64,7 @@ fn relations_each_sides_decisions_keep_are_checked() {
 /// the proof fails on": checked, and asking for it to be proved fails.
 #[test]
 fn a_relation_is_checked_and_asking_for_it_to_be_proved_fails() {
-    let verify = || Verify::new(&Story::new(vague())).commands(joins_and_leaves());
+    let verify = || Verify::new(&InMemory::new(vague())).commands(joins_and_leaves());
     let report = verify().walks(20, 12).run().expect("the relation holds");
     let id = RuleId::new("Vague", "ASeatedMembersSeatIsTaken");
     assert_eq!(rule(&report, &id).standing, Standing::Checked);
@@ -87,7 +87,7 @@ fn a_relation_is_checked_and_asking_for_it_to_be_proved_fails() {
 /// break it": a member takes a seat, and the seat is cleared from under them.
 #[test]
 fn a_relation_one_decision_breaks_fails_with_the_commands_that_break_it() {
-    let not = Verify::new(&Story::new(careless()))
+    let not = Verify::new(&InMemory::new(careless()))
         .commands([
             act(JoinClub { member: "m-1".into(), seat: "s-1".into() }),
             act(ClearSeat { seat: "s-1".into() }),
@@ -103,7 +103,7 @@ fn a_relation_one_decision_breaks_fails_with_the_commands_that_break_it() {
         [
             "Careless.AMemberIsInTheirSeat (relation) is broken: it does not hold with nothing left to react",
             "  The sequence that breaks it, as a story:",
-            "    story.scenario()",
+            "    Story::new()",
             "        .when(JoinClub { member: \"m-1\", seat: \"s-1\" })",
             "        .when(ClearSeat { seat: \"s-1\" })",
             "",
@@ -201,7 +201,7 @@ fn an_aggregates_own_command_that_breaks_a_relation_is_found_by_the_search() {
         })
         .build()
         .expect("the park is well defined");
-    let not = Verify::new(&Story::new(park))
+    let not = Verify::new(&InMemory::new(park))
         .commands([
             act(SitDown { member: "m-1".into(), bench: "b-1".into() }),
             act(Vacate { id: "b-1".into() }),

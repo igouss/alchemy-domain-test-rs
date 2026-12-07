@@ -5,7 +5,7 @@
 use super::Tally;
 use alchemy_domain_prove::Prove;
 use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::story::{Scenario, ScriptStep};
+use alchemy_domain_test::story::ScriptStep;
 use alchemy_domain_test::verify::prover::Unproved;
 use alchemy_domain_test::verify::prover::Verdict;
 use alchemy_domain_test::verify::{RuleId, Standing};
@@ -284,16 +284,17 @@ fn a_rule_broken_at_some_times_only_is_violated_at_a_time_the_printed_story_repr
     );
     // The printed steps, with a history that reaches a state put where the
     // comment says: the clock line makes Early record what the proof found.
-    let story = Story::new(Model::builder("Seasons").aggregate::<Seasons>().build().unwrap());
-    let printed = |scenario: Scenario| {
+    let model = InMemory::new(Model::builder("Seasons").aggregate::<Seasons>().build().unwrap());
+    let printed = |scenario: Story| {
         scenario
             .given(&Seasons::at("one"), [Int::new(3)])
             .when(Early)
             .then(&Seasons::at("one"), [Int::new(-1)])
     };
-    printed(story.scenario().clock(now)).check();
+    printed(Story::new().clock(now)).check_on(&model);
     // On the story's own clock, 2026-01-01, the year has turned already.
-    let failure = printed(story.scenario()).outcome().expect_err("on 2026-01-01 Early records 1");
+    let failure =
+        printed(Story::new()).outcome_on(&model).expect_err("on 2026-01-01 Early records 1");
     let failure = failure.to_string();
     assert!(
         failure.starts_with("Then: on Seasons/one\n  expected [-1]\n  actual   [1]"),
@@ -307,8 +308,8 @@ fn verify_leaves_a_rule_broken_at_some_times_only_unproved_with_the_clock_it_bre
     // starts after it (2026-01-01) with a clock that only moves forward: it
     // sends Early on its own clock, Early records 1, and the rule is only
     // checked. The proof's counterexample says when it breaks.
-    let story = Story::new(Model::builder("Seasons").aggregate::<Seasons>().build().unwrap());
-    let not = Verify::new(&story)
+    let model = InMemory::new(Model::builder("Seasons").aggregate::<Seasons>().build().unwrap());
+    let not = Verify::new(&model)
         .commands([act(Early)])
         .prove(Prove::<Seasons>::new())
         .require_proved([RuleId::new("Seasons", "NonNegative")])
@@ -374,8 +375,8 @@ fn verify_sends_a_counterexample_at_its_time_and_breaks_a_rule_broken_at_later_t
     // On the search's own clock (2026) Late records 1. The proof's
     // counterexample is at a time from 2030 on: the search moves its clock
     // there before it sends Late, and the rule is broken, with a story.
-    let story = Story::new(Model::builder("Futures").aggregate::<Futures>().build().unwrap());
-    let not = Verify::new(&story)
+    let model = InMemory::new(Model::builder("Futures").aggregate::<Futures>().build().unwrap());
+    let not = Verify::new(&model)
         .commands([act(Late)])
         .prove(Prove::<Futures>::new())
         .run()
@@ -399,5 +400,5 @@ fn verify_sends_a_counterexample_at_its_time_and_breaks_a_rule_broken_at_later_t
     assert_eq!(story_of.get(at + 1), Some(&ScriptStep::When("Late".into())), "{not}");
     assert!(now >= LATER, "{not}");
     // The printed story runs as it says: at that time Late records -1.
-    story.scenario().clock(now).when(Late).then(&Futures::at("one"), [Int::new(-1)]).check();
+    Story::new().clock(now).when(Late).then(&Futures::at("one"), [Int::new(-1)]).check_on(&model);
 }

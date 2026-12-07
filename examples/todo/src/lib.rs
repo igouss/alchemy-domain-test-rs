@@ -1,8 +1,9 @@
 //! A todo list kept in a table: a service that is not event-sourced (no
 //! aggregate, no event, no projection), declared by its commands and
-//! queries with `alchemy-domain-test`'s traits, and run behind a
-//! [`Driver`](alchemy_domain_test::driver::Driver) its specs and
-//! verifications run against. Laid out as the bank is.
+//! queries with `alchemy-domain-test`'s traits, and driven through its own
+//! ports as an [`App`](alchemy_domain_test::driver::App): the stories and
+//! verifications of it run on its [`AppDriver`](alchemy_domain_test::driver::AppDriver).
+//! Laid out as the bank is.
 //!
 //! The service keeps its todos behind a [`TodoStore`]: a [`TodoTable`],
 //! which counts what it holds when asked, or a [`CountedTodoTable`],

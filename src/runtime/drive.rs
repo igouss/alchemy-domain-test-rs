@@ -368,8 +368,7 @@ mod tests {
             .build()
             .unwrap();
         let seen = runs.clone();
-        Story::new(model)
-            .scenario()
+        Story::new()
             .when(Kick)
             .then(&Source::at("s"), [SourceEvent::Kicked])
             .then(
@@ -380,7 +379,7 @@ mod tests {
                 seen.borrow_mut().push(log.take());
                 true
             })
-            .check();
+            .check_on(&InMemory::new(model));
         runs.take()
     }
 

@@ -3,8 +3,9 @@
 //! does not declare fails what recorded it, and commits nothing.
 
 use super::{counter, msg, of, recording, touched};
+use alchemy_domain_test::driver::InMemory;
 use alchemy_domain_test::dynamic::{
-    AggregateSpec, BatchVal, CompactionHandler, CompactionSpec, DecisionSpec, DynScenario, Fault,
+    AggregateSpec, BatchVal, CompactionHandler, CompactionSpec, DecisionSpec, DynStory, Fault,
     Halt, ModelSpec, Name, Origin, PolicyHandler, PolicySourceSpec, PolicySpec, RewriteSpec,
     SagaHandler, SagaSpec, StreamRef, Val, ViewSourceSpec, ViewSpec,
 };
@@ -12,7 +13,6 @@ use alchemy_domain_test::effects::Effects;
 use alchemy_domain_test::message::Defect;
 use alchemy_domain_test::model::{Consumer, DefinitionProblem};
 use alchemy_domain_test::rewrite::RewriteOptions;
-use alchemy_domain_test::story::Story;
 use std::rc::Rc;
 
 #[test]
@@ -153,7 +153,7 @@ fn undeclared_view(model: ModelSpec) -> ModelSpec {
 type Row = (
     &'static str,
     fn(ModelSpec) -> ModelSpec,
-    DynScenario,
+    DynStory,
     String,
     Vec<(StreamRef, Vec<&'static str>)>,
 );
@@ -162,8 +162,8 @@ type Row = (
 fn an_undeclared_event_fails_what_recorded_it_and_commits_nothing() {
     let loud = "DefinitionError: Counter does not declare event 'Loud'";
     let added =
-        || DynScenario::new().when(msg("Add", "c-1", 1)).then(&counter(), [msg("Added", "c-1", 1)]);
-    let given = || DynScenario::new().given(&counter(), [msg("Added", "c-1", 1)]);
+        || DynStory::new().when(msg("Add", "c-1", 1)).then(&counter(), [msg("Added", "c-1", 1)]);
+    let given = || DynStory::new().given(&counter(), [msg("Added", "c-1", 1)]);
     let died = |policy| {
         format!(
             "a policy or projection failed: policy {policy} ← Added (Counter/c-1#1) died: {loud}"
@@ -173,14 +173,14 @@ fn an_undeclared_event_fails_what_recorded_it_and_commits_nothing() {
         (
             "a command",
             |model| model,
-            DynScenario::new().when(msg("Shout", "c-1", 1)),
+            DynStory::new().when(msg("Shout", "c-1", 1)),
             format!("When: {loud}"),
             vec![(StreamRef::aggregate("Counter", "c-1"), vec![])],
         ),
         (
             "history",
             |model| model,
-            DynScenario::new().given(&counter(), [msg("Added", "c-1", 1), msg("Loud", "c-1", 2)]),
+            DynStory::new().given(&counter(), [msg("Added", "c-1", 1), msg("Loud", "c-1", 2)]),
             format!("Given: {loud}"),
             vec![(StreamRef::aggregate("Counter", "c-1"), vec![])],
         ),
@@ -194,14 +194,14 @@ fn an_undeclared_event_fails_what_recorded_it_and_commits_nothing() {
         (
             "a saga's command",
             shouter,
-            DynScenario::new().start("Shouter", "s-1", msg("Start", "", 0)),
+            DynStory::new().start("Shouter", "s-1", msg("Start", "", 0)),
             format!("saga Shouter run s-1 died with {loud}, which no step asserts"),
             vec![],
         ),
         (
             "a decision",
             tallying,
-            DynScenario::new().when(msg("Both", "", 0)),
+            DynStory::new().when(msg("Both", "", 0)),
             "When: DefinitionError: Tally does not declare event 'Loud'".to_string(),
             vec![(StreamRef::aggregate("Counter", "c-1"), vec![]), (StreamRef::aggregate("Tally", "t-1"), vec![])],
         ),
@@ -238,7 +238,7 @@ fn an_undeclared_event_fails_what_recorded_it_and_commits_nothing() {
         let model = more(ModelSpec::new("Loud").aggregate(declaring()))
             .build()
             .expect("the model is well defined");
-        let failed = match scenario.outcome(&Story::new(model)) {
+        let failed = match scenario.outcome_on(&InMemory::new(model)) {
             Err(Halt::Failed(failure)) => failure,
             other => panic!("{records}: expected the story to fail, got {other:?}"),
         };
@@ -260,9 +260,9 @@ fn a_story_never_calls_an_aggregates_rules_on_a_commit() {
         )
         .build()
         .expect("the model is well defined");
-    DynScenario::new()
+    DynStory::new()
         .when(msg("Add", "c-1", 1))
         .then(&counter(), [msg("Added", "c-1", 1)])
-        .outcome(&Story::new(model))
+        .outcome_on(&InMemory::new(model))
         .unwrap_or_else(|halt| panic!("{halt:?}"));
 }

@@ -2,7 +2,7 @@
 //! lacks, a name that is two types, a source of another type, a query that
 //! waits for what the model does not hold, a stream with two writers.
 
-use super::{failure, story, withdraw};
+use super::{failure, withdraw};
 use alchemy_domain_test::model::{BlockKind, Consumer, DefinitionProblem, MissingSource};
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::projection::{Input, StreamWrites};
@@ -11,9 +11,11 @@ use bank_domain::*;
 #[test]
 fn a_command_of_an_aggregate_the_model_lacks_fails_the_step() {
     let model = Model::builder("Tiny").aggregate::<Transfer>().build().unwrap();
-    let failed = failure(
-        Story::new(model).scenario().when(withdraw(1)).rejected(WithdrawRejection::NotOwner),
-    );
+    let failed = Story::new()
+        .when(withdraw(1))
+        .rejected(WithdrawRejection::NotOwner)
+        .outcome_on(&InMemory::new(model))
+        .expect_err("the story fails");
     assert_eq!(
         failed.reason(),
         "When: nothing in the model Tiny decides WithdrawMoney: list it in its aggregate's commands, or host the decision of it"
@@ -259,11 +261,11 @@ fn a_view_s_source_is_the_model_s_block_of_its_type() {
 
 #[test]
 fn a_command_of_another_type_of_the_model_s_aggregate_name_fails_the_step() {
-    let failed = failure(story().scenario().when(Impersonate).then_nothing(&Impostor::at("a-1")));
+    let failed = failure(&Story::new().when(Impersonate).then_nothing(&Impostor::at("a-1")));
     assert_eq!(
         failed.reason(),
         "When: nothing in the model Bank decides Impersonate: list it in its aggregate's commands, or host the decision of it"
     );
-    let failed = failure(story().scenario().given(&Impostor::at("a-1"), [()]));
+    let failed = failure(&Story::new().given(&Impostor::at("a-1"), [()]));
     assert_eq!(failed.reason(), "Given: the model Bank has an aggregate Account of another type");
 }

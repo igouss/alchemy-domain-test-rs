@@ -3,7 +3,7 @@
 //! [`OperationRef`], and a view, a stream, a query, a saga, a signal, a
 //! rewrite or a compaction by its name, and answers with [`Val`]s. A name
 //! finds only a block declared without a Rust type, as a
-//! [`DynScenario`](crate::dynamic::DynScenario)'s does.
+//! [`DynStory`](crate::dynamic::DynStory)'s does.
 
 use crate::aggregate::Receipt;
 use crate::definition::NotInModel;

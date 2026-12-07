@@ -1,17 +1,18 @@
-//! Specs: implementation-agnostic given / when / then, run against drivers
-//! of systems that are not event-sourced, and against an event-sourced
-//! model through a `HostDriver`; the same spec against both.
+//! Stories of what a client does and sees, run on drivers of systems that
+//! are not event-sourced (apps driven through their own ports), and on an
+//! event-sourced model in memory; the same story on both.
 
 mod both;
 mod drivers;
 mod reports;
 
-use alchemy_domain_test::driver::HandlerDriver;
-use alchemy_domain_test::host::Host;
+use alchemy_domain_test::driver::{App, AppDriver, Asks, Sends};
+use alchemy_domain_test::model::Services;
 use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::query::{Page, PageRequest, Take};
+use alchemy_domain_test::query::{Page, PageOptions, Take};
 use bank_domain::*;
 use std::collections::BTreeMap;
+use std::future::ready;
 
 /// An account as a CRUD bank's table row holds it: no history, only now.
 #[derive(Clone, Debug, Default)]
@@ -46,65 +47,121 @@ impl CrudBank {
 }
 
 /// The CRUD bank, behind the bank's own commands and queries.
-fn crud_bank() -> HandlerDriver<CrudBank> {
-    DriverBuilder::new(CrudBank::default)
-        .command::<OpenAccount>(|bank, open, _| {
-            let row = bank.accounts.entry(open.account_id.to_string()).or_default();
-            if row.owner.is_some() {
-                return Exit::Failure(AlreadyOpen);
-            }
+fn crud_bank() -> AppDriver<CrudBank> {
+    AppDriver::new()
+}
+
+impl App for CrudBank {
+    type Commands = (OpenAccount, DepositMoney, WithdrawMoney);
+    type Queries = (AccountTotal, AccountMovements);
+
+    fn start() -> impl Future<Output = Result<CrudBank, Defect>> {
+        ready(Ok(CrudBank::default()))
+    }
+}
+
+impl Sends<OpenAccount> for CrudBank {
+    fn send(
+        &mut self,
+        open: OpenAccount,
+        _: &Services,
+    ) -> impl Future<Output = Exit<(), AlreadyOpen>> {
+        let row = self.accounts.entry(open.account_id.to_string()).or_default();
+        ready(if row.owner.is_some() {
+            Exit::Failure(AlreadyOpen)
+        } else {
             row.owner = Some(open.owner);
             row.version += 1;
             Exit::Success(())
         })
-        .command::<DepositMoney>(|bank, deposit, _| {
-            if deposit.amount > 10_000 {
-                return Exit::Failure(DepositRejection::TooLarge { max: 10_000.into() });
-            }
-            let balance = bank.account(&deposit.account_id).balance + deposit.amount;
-            bank.moved(&deposit.account_id, MovementKind::Deposit, deposit.amount, balance);
+    }
+}
+
+impl Sends<DepositMoney> for CrudBank {
+    fn send(
+        &mut self,
+        deposit: DepositMoney,
+        _: &Services,
+    ) -> impl Future<Output = Exit<Balance, DepositRejection>> {
+        ready(if deposit.amount > 10_000 {
+            Exit::Failure(DepositRejection::TooLarge { max: 10_000.into() })
+        } else {
+            let balance = self.account(&deposit.account_id).balance + deposit.amount;
+            self.moved(&deposit.account_id, MovementKind::Deposit, deposit.amount, balance);
             Exit::Success(Balance { balance })
         })
-        .command::<WithdrawMoney>(|bank, withdraw, services| {
-            let account = bank.account(&withdraw.account_id);
+    }
+}
+
+impl Sends<WithdrawMoney> for CrudBank {
+    fn send(
+        &mut self,
+        withdraw: WithdrawMoney,
+        services: &Services,
+    ) -> impl Future<Output = Exit<Balance, WithdrawRejection>> {
+        let account = self.account(&withdraw.account_id);
+        ready(
             if let Some(CurrentActor::Customer(customer)) = services.get::<CurrentActor>()
                 && account.owner.as_ref() != Some(customer)
             {
-                return Exit::Failure(WithdrawRejection::NotOwner);
-            }
-            if withdraw.amount > account.balance {
-                return Exit::Failure(WithdrawRejection::InsufficientFunds {
+                Exit::Failure(WithdrawRejection::NotOwner)
+            } else if withdraw.amount > account.balance {
+                Exit::Failure(WithdrawRejection::InsufficientFunds {
                     balance: account.balance,
                     requested: withdraw.amount,
-                });
-            }
-            let balance = account.balance - withdraw.amount;
-            bank.moved(&withdraw.account_id, MovementKind::Withdrawal, withdraw.amount, balance);
-            Exit::Success(Balance { balance })
-        })
-        .query::<AccountTotal>(|bank, input, _| {
-            let rows: Vec<&LedgerRow> =
-                (bank.ledger.values()).filter(|row| row.account == input.account).collect();
-            Exit::Success(Total {
-                total: rows.iter().map(|row| row.amount).sum(),
-                movements: rows.len(),
-            })
-        })
-        .paged_query::<AccountMovements>(
-            Take { default: 2, max: 3 },
-            |bank, input, page, services| {
-                let owner = bank.account(&input.account).owner;
-                if let (Some(CurrentActor::Customer(caller)), Some(owner)) =
-                    (services.get::<CurrentActor>(), owner)
-                    && *caller != owner
-                {
-                    return Exit::Failure(NotYourAccount { account: input.account });
-                }
-                Exit::Success(page_of(&bank.ledger, &input.account, page))
+                })
+            } else {
+                let balance = account.balance - withdraw.amount;
+                self.moved(
+                    &withdraw.account_id,
+                    MovementKind::Withdrawal,
+                    withdraw.amount,
+                    balance,
+                );
+                Exit::Success(Balance { balance })
             },
         )
-        .build()
-        .expect("one handler each")
+    }
+}
+
+impl Asks<AccountTotal> for CrudBank {
+    fn ask(
+        &mut self,
+        input: ForAccount,
+        _: &PageOptions,
+        _: &Services,
+    ) -> impl Future<Output = Exit<Total, Never>> {
+        let rows: Vec<&LedgerRow> =
+            (self.ledger.values()).filter(|row| row.account == input.account).collect();
+        ready(Exit::Success(Total {
+            total: rows.iter().map(|row| row.amount).sum(),
+            movements: rows.len(),
+        }))
+    }
+}
+
+/// Two movements a page, three at most.
+const MOVEMENTS: Take = Take { default: 2, max: 3 };
+
+impl Asks<AccountMovements> for CrudBank {
+    fn ask(
+        &mut self,
+        input: ForAccount,
+        page: &PageOptions,
+        services: &Services,
+    ) -> impl Future<Output = Exit<Page<LedgerRow>, NotYourAccount>> {
+        let owner = self.account(&input.account).owner;
+        ready(
+            if let (Some(CurrentActor::Customer(caller)), Some(owner)) =
+                (services.get::<CurrentActor>(), owner)
+                && *caller != owner
+            {
+                Exit::Failure(NotYourAccount { account: input.account })
+            } else {
+                Exit::Success(page_of(&self.ledger, &input.account, page))
+            },
+        )
+    }
 }
 
 /// A page of an account's ledger rows, by id: keyset paging, the cursor
@@ -112,24 +169,22 @@ fn crud_bank() -> HandlerDriver<CrudBank> {
 fn page_of(
     ledger: &BTreeMap<String, LedgerRow>,
     account: &Str,
-    page: &PageRequest,
+    page: &PageOptions,
 ) -> Page<LedgerRow> {
     let rows: Vec<&LedgerRow> = (ledger.values())
         .filter(|row| {
             row.account == *account && page.after.as_ref().is_none_or(|after| row.id > *after)
         })
         .collect();
-    let take = usize::try_from(page.take).unwrap_or(usize::MAX);
+    let take = usize::try_from(MOVEMENTS.clamp(page.take)).unwrap_or(usize::MAX);
     let entries: Vec<LedgerRow> = rows.iter().take(take).map(|row| (*row).clone()).collect();
     let cursor = (rows.len() > take).then(|| entries.last().map(|row| row.id.clone())).flatten();
     Page { entries, cursor }
 }
 
-/// The event-sourced bank, a fresh host each run, its fraud checks scoring every withdrawal as safe.
-fn model_bank() -> HostDriver {
-    HostDriver::with(|| {
-        Host::builder(bank()).adapter::<Score, _, _>(|_| async { Ok(Scored { risk: 0.into() }) })
-    })
+/// The event-sourced bank in memory, its fraud checks scoring every withdrawal as safe.
+fn model_bank() -> InMemory {
+    InMemory::new(bank()).adapter::<Score, _, _>(|_| async { Ok(Scored { risk: 0.into() }) })
 }
 
 fn open(account: &str, owner: &str) -> OpenAccount {

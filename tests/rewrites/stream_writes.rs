@@ -73,11 +73,10 @@ fn model() -> Model {
 #[test]
 fn a_write_handler_replaces_what_it_appended_for_its_input() {
     let sam = Account::at("sam-1");
-    Story::new(model())
-        .scenario()
+    Story::new()
         .given(&sam, [opened("sam"), deposited(100, 100), deposited(50, 150)])
         .streamed::<AccountCard, _>("sam-1", [card(100, 1), card(150, 1)])
-        .check();
+        .check_on(&InMemory::new(model()));
 }
 
 // Stream.ts `append` in a rewrite handler: the input a rewrite changed is a
@@ -86,17 +85,15 @@ fn a_write_handler_replaces_what_it_appended_for_its_input() {
 #[test]
 fn a_rewrite_handler_appends_after_every_entry() {
     let sam = Account::at("sam-1");
-    Story::new(model())
-        .scenario()
+    Story::new()
         .given(&sam, [opened("sam"), deposited(100, 100), deposited(50, 150)])
         .streamed::<AccountCard, _>("sam-1", [card(100, 1), card(150, 1)])
         .rewrite(&sam, RestateBalances { balance_after: 7.into() })
         .streamed::<AccountCard, _>("sam-1", [card(7, 3), card(7, 3)])
-        .check();
-    Story::new(model())
-        .scenario()
+        .check_on(&InMemory::new(model()));
+    Story::new()
         .given(&sam, [opened("sam"), deposited(100, 100), deposited(50, 150)])
         .rewrite(&sam, RestateBalances { balance_after: 7.into() })
         .streamed::<AccountCard, _>("sam-1", [card(7, 2), card(7, 2), card(7, 3), card(7, 3)])
-        .check();
+        .check_on(&InMemory::new(model()));
 }

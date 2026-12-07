@@ -54,8 +54,8 @@ impl Handles<Repair> for Repairs {
     fn reply(_: &LedgerState, _: &Repair) {}
 }
 
-fn alone<A: Aggregate>() -> Story {
-    Story::new(Model::builder("Bank").aggregate::<A>().build().unwrap())
+fn alone<A: Aggregate>() -> InMemory {
+    InMemory::new(Model::builder("Bank").aggregate::<A>().build().unwrap())
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
@@ -91,10 +91,10 @@ impl Decision for Rebalancing {
 fn a_decision_that_reads_the_aggregate_keeps_a_rule_checked() {
     // No sequence sends its command: a decision the model hosts may record on
     // what it reads, and a decision is not proved.
-    let story = Story::new(
+    let in_memory = InMemory::new(
         Model::builder("Bank").aggregate::<Ledger>().decision::<Rebalancing>().build().unwrap(),
     );
-    let report = Verify::new(&story)
+    let report = Verify::new(&in_memory)
         .commands([act(Deposit { amount: 50.into() }), act(Withdraw { amount: 30.into() })])
         .walks(5, 6)
         .prove(Prove::<Ledger>::new())

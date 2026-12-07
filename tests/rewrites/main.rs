@@ -9,8 +9,8 @@ mod stream_writes;
 use alchemy_domain_test::prelude::*;
 use bank_domain::*;
 
-fn story() -> Story {
-    Story::new(bank()).stub::<Score>()
+fn in_memory() -> InMemory {
+    InMemory::new(bank()).stub::<Score>()
 }
 
 fn opened(owner: &str) -> AccountEvent {

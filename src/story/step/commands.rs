@@ -10,7 +10,7 @@ use crate::story::{Dialect, ExpectedEvents};
 use super::clip;
 use std::fmt::Debug;
 
-/// The command a `when` is about to send, as [`Scenario::provide_with`](crate::story::Scenario::provide_with) sees it.
+/// The command a `when` is about to send, as [`Story::provide_with`](crate::story::Story::provide_with) sees it.
 #[derive(Debug, Clone, Copy)]
 pub struct Sent<'a> {
     /// The command's name: its type's, or a dynamic command's tag.

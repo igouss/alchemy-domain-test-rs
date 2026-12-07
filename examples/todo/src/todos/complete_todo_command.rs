@@ -1,6 +1,9 @@
 use super::{NoSuchTodo, Todo, TodoStore};
 use crate::TodoApp;
+use alchemy_domain_test::driver::Sends;
+use alchemy_domain_test::model::Services;
 use alchemy_domain_test::prelude::*;
+use std::future::ready;
 
 /// Mark a todo done. Completing one that is done changes nothing.
 #[derive(Clone, Debug, PartialEq, Message)]
@@ -14,15 +17,19 @@ impl Command for CompleteTodo {
     type Reply = Todo;
 }
 
-/// Complete it: the todo, done.
-pub fn complete_todo<T: TodoStore>(
-    app: &mut TodoApp<T>,
-    complete: &CompleteTodo,
-) -> Exit<Todo, NoSuchTodo> {
-    let Some(mut todo) = app.store.get(&complete.id) else {
-        return Exit::Failure(NoSuchTodo { id: complete.id.clone() });
-    };
-    todo.done = true;
-    app.store.put(todo.clone());
-    Exit::Success(todo)
+impl<T: TodoStore + 'static> Sends<CompleteTodo> for TodoApp<T> {
+    fn send(
+        &mut self,
+        complete: CompleteTodo,
+        _: &Services,
+    ) -> impl Future<Output = Exit<Todo, NoSuchTodo>> {
+        ready(match self.store.get(&complete.id) {
+            Some(mut todo) => {
+                todo.done = true;
+                self.store.put(todo.clone());
+                Exit::Success(todo)
+            }
+            None => Exit::Failure(NoSuchTodo { id: complete.id }),
+        })
+    }
 }
