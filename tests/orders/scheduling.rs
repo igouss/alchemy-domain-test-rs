@@ -27,7 +27,7 @@ fn a_converted_trial_never_expires() {
         .when(start("t-1"))
         .when(ConvertTrial { id: "t-1".into() })
         .then(&t1, [trial_started("t-1"), TrialEvent::TrialConverted])
-        .clock(Timestamp::parse("2026-03-01T00:00:00Z").expect("a time"))
+        .clock("2026-03-01T00:00:00Z")
         .then_nothing(&t1)
         .check_on(&InMemory::new(trials()));
 }

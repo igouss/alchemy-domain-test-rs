@@ -78,14 +78,14 @@ fn appends_to_a_stream_once_per_input() {
         .given(&kim, [opened("kim")])
         .when(deposit("sam-1", 50))
         .then(&sam, [deposited(50, 50)])
-        .streamed::<AccountCard, _>("sam-1", [card(50, 1)])
+        .streamed(AccountCard, "sam-1", [card(50, 1)])
         .when(deposit("sam-1", 25))
         .then(&sam, [deposited(25, 75)])
-        .streamed::<AccountCard, _>("sam-1", [card(75, 2)])
+        .streamed(AccountCard, "sam-1", [card(75, 2)])
         .when(deposit("kim-1", 1))
         .then(&kim, [deposited(1, 1)])
-        .streamed_nothing::<AccountCard>("sam-1")
-        .streamed::<AccountCard, _>("kim-1", [card(1, 1)])
+        .streamed_nothing(AccountCard, "sam-1")
+        .streamed(AccountCard, "kim-1", [card(1, 1)])
         .check_on(&in_memory());
 }
 
@@ -94,9 +94,9 @@ fn streamed_reads_from_where_the_last_step_left_off() {
     let sam = Account::at("sam-1");
     Story::new()
         .given(&sam, [opened("sam"), deposited(5, 5), deposited(5, 10)])
-        .streamed::<AccountCard, _>("sam-1", [card(5, 1)])
-        .streamed::<AccountCard, _>("sam-1", [card(10, 2)])
-        .streamed_nothing::<AccountCard>("sam-1")
+        .streamed(AccountCard, "sam-1", [card(5, 1)])
+        .streamed(AccountCard, "sam-1", [card(10, 2)])
+        .streamed_nothing(AccountCard, "sam-1")
         .check_on(&in_memory());
 }
 
@@ -120,7 +120,7 @@ fn a_rule_reads_a_stream() {
         .unwrap();
     Story::new()
         .given(&Account::at("a-1"), [opened("ann"), deposited(7, 7)])
-        .streamed::<AccountCard, _>("a-1", [card(7, 1)])
+        .streamed(AccountCard, "a-1", [card(7, 1)])
         .check_on(&InMemory::new(model));
 }
 
@@ -129,7 +129,7 @@ fn a_stream_step_shows_what_it_expected_and_what_was_appended() {
     let sam = Account::at("sam-1");
     let failure = Story::new()
         .given(&sam, [opened("sam"), deposited(5, 5)])
-        .streamed::<AccountCard, _>("sam-1", [card(6, 1)])
+        .streamed(AccountCard, "sam-1", [card(6, 1)])
         .outcome_on(&in_memory())
         .unwrap_err();
     assert_eq!(failure.step(), 2);
@@ -144,7 +144,7 @@ fn a_stream_step_shows_what_it_expected_and_what_was_appended() {
 
     let failure = Story::new()
         .given(&sam, [opened("sam"), deposited(5, 5)])
-        .streamed_nothing::<AccountCard>("sam-1")
+        .streamed_nothing(AccountCard, "sam-1")
         .outcome_on(&in_memory())
         .unwrap_err();
     assert_eq!(
@@ -391,7 +391,7 @@ fn a_projection_writes_the_type_the_model_lists_under_a_streams_name() {
 #[test]
 fn a_streamed_step_names_a_stream_of_the_model() {
     let failure = Story::new()
-        .streamed_nothing::<AccountCard>("a-1")
+        .streamed_nothing(AccountCard, "a-1")
         .outcome_on(&InMemory::new(Model::builder("Bare").aggregate::<Account>().build().unwrap()))
         .unwrap_err();
     assert_eq!(failure.reason(), "Streamed: AccountCard is not a stream of the model Bare");

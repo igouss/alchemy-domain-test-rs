@@ -307,12 +307,11 @@ fn units_that_only_read_the_same_stream_commute() {
 
 #[test]
 fn two_schedules_alike_but_for_their_command_are_each_tried_first() {
-    let at = |text| Timestamp::parse(text).unwrap();
     let scheduled = || {
         Story::new()
             .when(Go)
             .then(&Start::at("s"), [StartEvent::Went])
-            .clock(at("2026-01-01T01:00:00Z"))
+            .clock("2026-01-01T01:00:00Z")
     };
     scheduled()
         .then(&Log::at("l"), [any_order([noted("a"), noted("b")])])
@@ -347,11 +346,11 @@ fn a_shred_and_an_open_of_one_subject_run_both_ways() {
 #[test]
 fn a_signal_and_the_run_waiting_for_it_run_both_ways() {
     let failure = Story::new()
-        .start::<Listen>("k", ())
+        .start(Listen, "k", ())
         .when(Go)
         .then(&Start::at("s"), [StartEvent::Went])
         .then(&Log::at("l"), [noted("b")])
-        .saga::<Listen>("k", SagaStatus::Completed(()))
+        .saga(Listen, "k", SagaStatus::Completed(()))
         .outcome_on(&in_memory(
             Model::builder("Conflicts").policy::<PingA>().policy::<PingB>().saga::<Listen>(),
         ))

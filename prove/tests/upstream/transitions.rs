@@ -66,7 +66,7 @@ fn the_search_finds_the_shortest_sequence_that_breaks_a_transition() {
             "  ✗ Counter.NeverGoesDown (transition): broken, looked at 21 times",
             "  ! Counter.Count dies: Int addition overflowed, on Count { id: \"\", by: 3479878695385726976 } from CounterState { count: 7786728566154084353 }, a state the rules allow",
             "      Story::new()",
-            "          .clock(Timestamp::parse(\"1995-08-06T19:06:13.890Z\").unwrap())",
+            "          .clock(\"1995-08-06T19:06:13.890Z\")",
             "          // from CounterState { count: 7786728566154084353 }, a state the rules allow",
             "          .when(Count { id: \"\", by: 3479878695385726976 })  // dies: Int addition overflowed",
             "  12 sequences run",

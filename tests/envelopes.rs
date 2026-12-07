@@ -119,12 +119,14 @@ fn a_trigger_and_a_fold_carry_the_command_and_the_flow_of_their_event() {
         .when(Deposit { id: "a-1".into(), note: "first".into() })
         .then(&Account::at("a-1"), [deposited("first")])
         .then(&Account::at("mirror"), [deposited("story:1 in story:1")])
-        .view::<Folded>(
+        .view(
+            Folded,
             "a-1",
             LastFolded { command_id: "story:1".into(), correlation_id: "story:1".into() },
         )
         // What the policy sent has an id of its own, in the flow it reacted to.
-        .view::<Folded>(
+        .view(
+            Folded,
             "mirror",
             LastFolded { command_id: mirrored.into(), correlation_id: "story:1".into() },
         )
@@ -135,7 +137,8 @@ fn a_trigger_and_a_fold_carry_the_command_and_the_flow_of_their_event() {
 fn history_is_a_flow_of_its_own() {
     Story::new()
         .given(&Account::at("a-2"), [deposited("before")])
-        .view::<Folded>(
+        .view(
+            Folded,
             "a-2",
             LastFolded { command_id: "given".into(), correlation_id: "given".into() },
         )

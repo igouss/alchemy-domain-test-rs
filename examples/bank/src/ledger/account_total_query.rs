@@ -9,11 +9,9 @@ pub struct Total {
     pub movements: usize,
 }
 
-/// One account's total, from the ledger: a query with a single result.
+/// One account's total: a query with a single result.
 #[derive(Debug)]
-pub struct AccountTotal {
-    pub store: Rc<LedgerStore>,
-}
+pub struct AccountTotal;
 
 impl Query for AccountTotal {
     const NAME: &'static str = "AccountTotal";
@@ -22,7 +20,13 @@ impl Query for AccountTotal {
     type Rejection = Never;
 }
 
-impl Answers for AccountTotal {
+/// Answers [`AccountTotal`] from the ledger the `Ledger` projection writes.
+#[derive(Debug)]
+pub struct LedgerTotals {
+    pub store: Rc<LedgerStore>,
+}
+
+impl Answers<AccountTotal> for LedgerTotals {
     fn answer(&self, input: &ForAccount, _: &Ask<'_>) -> Exit<Total, Never> {
         let rows = self.store.for_account(&input.account);
         Exit::Success(Total {

@@ -136,13 +136,13 @@ fn a_real_call_that_dies_kills_its_run_and_is_asserted() {
         }
     });
     Story::new()
-        .start::<Onboard>("o-1", "down@example.com".to_string())
+        .start(Onboard, "o-1", "down@example.com".to_string())
         .call::<SendEmail>(|_| true)
         .died::<SendEmail>()
-        .saga::<Onboard>("o-1", SagaExpected::Died)
+        .saga(Onboard, "o-1", SagaExpected::Died)
         .check_on(&model);
     let failed = Story::new()
-        .start::<Onboard>("o-1", "up@example.com".to_string())
+        .start(Onboard, "o-1", "up@example.com".to_string())
         .call::<SendEmail>(|_| true)
         .died::<SendEmail>()
         .outcome_on(&model)
@@ -246,17 +246,17 @@ fn reminding() -> InMemory {
 fn the_first_effect_to_end_wins_a_race() {
     let pending = || {
         Story::new()
-            .start::<Remind>("r-1", "sam@example.com".to_string())
+            .start(Remind, "r-1", "sam@example.com".to_string())
             .call(|email: &SendEmail| email.to == "sam@example.com")
     };
     pending()
         .succeed::<SendEmail>(Sent { id: "m-1".into() })
-        .saga::<Remind>("r-1", SagaStatus::Completed("m-1".into()))
+        .saga(Remind, "r-1", SagaStatus::Completed("m-1".into()))
         .check_on(&reminding());
     // The losing call is withdrawn: nothing is left for the story to answer.
     pending()
         .advance(Duration::from_hours(2))
-        .saga::<Remind>("r-1", SagaStatus::Completed("gave up".into()))
+        .saga(Remind, "r-1", SagaStatus::Completed("gave up".into()))
         .check_on(&reminding());
 }
 

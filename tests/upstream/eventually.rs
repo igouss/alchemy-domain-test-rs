@@ -45,7 +45,7 @@ fn a_sequence_that_ends_without_it_is_found() {
             "  The sequence that breaks it, as a story:",
             "    Story::new()",
             "        .when(Start { id: \"c-1\" })",
-            "        .clock(Timestamp::parse(\"2026-01-01T01:00:00.000Z\").unwrap())",
+            "        .clock(\"2026-01-01T01:00:00.000Z\")",
             "",
             "  ✗ Lingering.EveryChoreIsDropped (eventually): broken, looked at 1 times",
             "  1 sequences run",

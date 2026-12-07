@@ -164,7 +164,6 @@ fn times_are_compared_and_moved_and_the_clock_in_decide_is_the_commands_time() {
             "{proof}"
         );
     }
-    // `Trim` takes an hour off a lease still running.
     let Some(Verdict::Violated(found)) = proof.verdict("TheLeaseNeverShortens", "Trim") else {
         panic!("{proof}")
     };
@@ -203,7 +202,7 @@ fn a_command_reads_the_clock_as_the_time_it_is_handled_at() {
     Story::new()
         // The lease is still running today, and has run out at the time of the commands.
         .given(&lease, [LeaseEvent::Granted { until: at("2100-01-01T00:00:00Z") }])
-        .clock(at("2200-01-01T00:00:00Z"))
+        .clock("2200-01-01T00:00:00Z")
         .when(Renew { id: "l-1".into() })
         .rejected(Lapsed)
         .when(Trim { id: "l-1".into() })

@@ -186,7 +186,7 @@ fn stopped() -> Story<WhiteBox, After<Stop>> {
     Story::new()
         .when(Open { id: "d-1".into() })
         .then(&d1(), [DoorEvent::Opened])
-        .saga::<Waiting>("d-1", SagaStatus::Running)
+        .saga(Waiting, "d-1", SagaStatus::Running)
         .when(Stop { id: "d-1".into() })
         .then(&d1(), [DoorEvent::Stopped])
 }
@@ -194,10 +194,10 @@ fn stopped() -> Story<WhiteBox, After<Stop>> {
 #[test]
 fn an_interrupted_run_stops_where_it_waits_and_the_story_need_not_assert_it() {
     stopped()
-        .saga::<Waiting>("d-1", SagaStatus::Interrupted)
+        .saga(Waiting, "d-1", SagaStatus::Interrupted)
         // A signal after the run ended changes nothing.
-        .signal::<Waiting, Go>("d-1", "too late".into())
-        .saga::<Waiting>("d-1", SagaStatus::Interrupted)
+        .signal(Waiting, "d-1", Go, "too late")
+        .saga(Waiting, "d-1", SagaStatus::Interrupted)
         .check_on(&waiting());
     // An interruption is no death: nothing need assert it.
     stopped().check_on(&waiting());
@@ -206,7 +206,7 @@ fn an_interrupted_run_stops_where_it_waits_and_the_story_need_not_assert_it() {
 #[test]
 fn an_interrupted_run_is_not_one_that_died() {
     let failed = stopped()
-        .saga::<Waiting>("d-1", SagaExpected::Died)
+        .saga(Waiting, "d-1", SagaExpected::Died)
         .outcome_on(&waiting())
         .expect_err("the run was interrupted, not killed");
     assert_eq!(failed.reason(), "Saga: Waiting\n  expected Died\n  actual   Interrupted");
@@ -221,7 +221,7 @@ fn a_run_interrupted_while_its_call_waits_stops_waiting_for_the_answer() {
         .when(Stop { id: "d-1".into() })
         .then(&d1(), [DoorEvent::Stopped])
         // No step can answer the call now, and the story does not wait for one.
-        .saga::<Asking>("d-1", SagaStatus::Interrupted)
+        .saga(Asking, "d-1", SagaStatus::Interrupted)
         .check_on(&doors::<Asking>(Model::builder("Gates")).stub::<Check>());
 }
 

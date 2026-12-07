@@ -25,11 +25,11 @@ fn an_address_is_recorded_sealed_and_stops_opening_once_its_key_is_shredded() {
         .provide(CurrentActor::Customer("c-1".into()))
         .when(set_address("c-1", Sealed::plain("c-1", "1 Main St".into())))
         .then(&contact, [ContactEvent::AddressSet { address: sealed.clone() }])
-        .query::<CustomerAddress>(of("c-1"), Some("1 Main St".into()))
+        .query(CustomerAddress, of("c-1"), Some("1 Main St".into()))
         .shred("c-1")
         // The event and the state are what they were. Only the key is gone.
         .state(&contact, Contact { address: Some(sealed) })
-        .query::<CustomerAddress>(of("c-1"), None)
+        .query(CustomerAddress, of("c-1"), None)
         .check_on(&InMemory::new(people()));
 }
 
@@ -66,11 +66,11 @@ fn a_saga_shreds_a_key_and_nothing_sealed_for_the_subject_opens_again() {
     Story::new()
         .given(&ContactDetails::at("c-1"), [set("c-1", "1 Main St")])
         .given(&ContactDetails::at("c-2"), [set("c-2", "2 Side St")])
-        .start::<ForgetCustomer>("c-1", ())
-        .saga::<ForgetCustomer>("c-1", SagaStatus::Completed(()))
-        .query::<CustomerAddress>(of("c-1"), None)
+        .start(ForgetCustomer, "c-1", ())
+        .saga(ForgetCustomer, "c-1", SagaStatus::Completed(()))
+        .query(CustomerAddress, of("c-1"), None)
         // Another subject's key is untouched.
-        .query::<CustomerAddress>(of("c-2"), Some("2 Side St".into()))
+        .query(CustomerAddress, of("c-2"), Some("2 Side St".into()))
         .check_on(&InMemory::new(people()));
 }
 
@@ -101,8 +101,8 @@ impl Saga for SealNote {
 fn a_value_sealed_in_server_code_opens_until_its_key_is_shredded() {
     let model = Model::builder("Notes").saga::<SealNote>().build().expect("a model");
     Story::new()
-        .start::<SealNote>("c-1", "a note".to_string())
-        .saga::<SealNote>("c-1", SagaStatus::Completed((Some("a note".to_string()), None)))
+        .start(SealNote, "c-1", "a note".to_string())
+        .saga(SealNote, "c-1", SagaStatus::Completed((Some("a note".to_string()), None)))
         .check_on(&InMemory::new(model));
 }
 
@@ -134,8 +134,9 @@ fn settling_seals_each_plain_value_and_keeps_a_sealed_one() {
     let model = Model::builder("Notes").saga::<SettleNotes>().build().expect("a model");
     let sealed = |value: &str| Sealed::in_test("c-1", value.to_string());
     Story::new()
-        .start::<SettleNotes>("c-1", "a note".to_string())
-        .saga::<SettleNotes>(
+        .start(SettleNotes, "c-1", "a note".to_string())
+        .saga(
+            SettleNotes,
             "c-1",
             SagaStatus::Completed((vec![sealed("a note"), sealed("kept")], None)),
         )
@@ -323,7 +324,7 @@ fn history_that_holds_a_plain_value_fails_the_given() {
 #[test]
 fn a_saga_whose_command_records_a_plain_value_dies() {
     let failure = Story::new()
-        .start::<Leaker>("n-1", ())
+        .start(Leaker, "n-1", ())
         .outcome_on(&InMemory::new(notebooks()))
         .expect_err("the run dies");
     assert_eq!(

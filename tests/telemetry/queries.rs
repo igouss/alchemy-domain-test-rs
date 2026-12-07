@@ -41,7 +41,7 @@ fn a_story_run_in_a_span_continues_it_in_what_its_steps_start() {
     };
     deposits()
         .provide(CurrentActor::Customer("sam".into()))
-        .query_rows::<AccountMovements>(sam(), PageOptions::new().take(1), [Row])
+        .query_rows(AccountMovements, sam(), PageOptions::new().take(1), [Row])
         .check_on(&story.continuing(test.clone()));
 
     // Each command's send and the query continue the test's span; what
@@ -65,7 +65,7 @@ fn a_query_span_records_only_what_its_handler_annotates() {
     let (story, recorder) = traced();
     deposits()
         .provide(CurrentActor::Customer("sam".into()))
-        .query_rows::<AccountMovements>(sam(), PageOptions::new().take(1), [Row])
+        .query_rows(AccountMovements, sam(), PageOptions::new().take(1), [Row])
         .check_on(&story);
 
     let span = one(&recorder, "Domain.query AccountMovements");
@@ -91,7 +91,7 @@ fn counts_queries_by_outcome() {
     let (story, recorder) = traced();
     deposits()
         .provide(CurrentActor::Customer("kim".into()))
-        .query_rejected::<AccountMovements>(sam())
+        .query_rejected(AccountMovements, sam())
         .rejected(NotYourAccount { account: "sam-1".into() })
         .check_on(&story);
 

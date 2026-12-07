@@ -12,7 +12,7 @@ fn a_saga_that_dies_must_be_asserted() {
     .stub::<SendEmail>();
     let died = || {
         Story::new()
-            .start::<Onboard>("o-1", "sam@example.com".to_string())
+            .start(Onboard, "o-1", "sam@example.com".to_string())
             .call(|email: &SendEmail| email.to == "sam@example.com")
             .die::<SendEmail>("socket closed")
     };
@@ -21,13 +21,13 @@ fn a_saga_that_dies_must_be_asserted() {
         failed.reason(),
         "saga Onboard run o-1 died with socket closed, which no step asserts"
     );
-    died().saga::<Onboard>("o-1", SagaExpected::Died).check_on(&model);
+    died().saga(Onboard, "o-1", SagaExpected::Died).check_on(&model);
 
     Story::new()
-        .start::<Onboard>("o-2", "sam@example.com".to_string())
-        .saga::<Onboard>("o-2", SagaStatus::Running)
+        .start(Onboard, "o-2", "sam@example.com".to_string())
+        .saga(Onboard, "o-2", SagaStatus::Running)
         .call::<SendEmail>(|_| true)
         .succeed::<SendEmail>(Sent { id: "m-1".into() })
-        .saga::<Onboard>("o-2", SagaStatus::Completed("m-1".to_string()))
+        .saga(Onboard, "o-2", SagaStatus::Completed("m-1".to_string()))
         .check_on(&model);
 }

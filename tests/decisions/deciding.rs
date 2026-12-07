@@ -20,7 +20,7 @@ fn a_decisions_command_records_on_each_instance_replies_and_rejects() {
         .then(&a, [sent("b", 30)])
         .then(&b, [received("a", 30)])
         .state(&b, Balance { balance: 30 })
-        .view::<BalanceView>("b", Transfers { balance: 30, transfers: 1 })
+        .view(BalanceView, "b", Transfers { balance: 30, transfers: 1 })
         .when(transfer(500))
         .rejected(InsufficientFunds { balance: 70 })
         .then_nothing(&a)

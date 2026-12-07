@@ -62,7 +62,7 @@ Model::builder("Bank")
   sequence `Verify` runs) builds its policies, projections, queries, sagas and compactions afresh, over one new
   `Resources` per run, as upstream builds a story's Layer per order: no run sees what another wrote. A store
   its projection writes and its queries read is `r.shared::<LedgerStore>()` in each one's factory
-  (`projection_with`, `query_with`, `paged_query_with`, `policy_with`, `saga_with`, `compaction_with`). A handler that shares nothing
+  (`projection_with`, `query(Q, ..)`, `paged_query(Q, ..)`, `policy_with`, `saga_with`, `compaction_with`). A handler that shares nothing
   implements `Default` and registers by type (`.projection::<AccountCards>()`), which builds a new one per run
   the same way. Registering never builds one: `sources` is a function of the type. A story checks the run's store with
   `.resource::<LedgerStore>(|ledger| ..)`, which fails the step when no handler shares one or the check fails.

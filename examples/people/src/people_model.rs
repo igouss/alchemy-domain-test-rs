@@ -1,4 +1,4 @@
-use crate::customer::{ContactDetails, CustomerAddress, ForgetCustomer};
+use crate::customer::{AddressBook, ContactDetails, CustomerAddress, ForgetCustomer};
 use alchemy_domain_test::prelude::*;
 
 /// The bank's customers' contact details: what is sealed under each
@@ -11,7 +11,7 @@ use alchemy_domain_test::prelude::*;
 pub fn people() -> Model {
     Model::builder("People")
         .aggregate::<ContactDetails>()
-        .query::<CustomerAddress>()
+        .query(CustomerAddress, |_| AddressBook)
         .saga::<ForgetCustomer>()
         .build()
         .expect("the people model is well defined")

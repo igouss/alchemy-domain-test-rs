@@ -6,7 +6,7 @@ use crate::aggregate::{Aggregate, Ref};
 use crate::dynamic::{Key, StreamRef, Val};
 use crate::message::{Defect, Exit, typed};
 use crate::projection::{Entry, Stream};
-use crate::query::{AnswersPages, Page, PageOptions, Query};
+use crate::query::{Page, PageOptions, PagedQuery, Query};
 use crate::runtime::{Asking, ask};
 use crate::view::View;
 
@@ -73,7 +73,7 @@ impl Host {
     ///
     /// # Errors
     /// As [`query`](Self::query).
-    pub fn query_page<Q: AnswersPages>(
+    pub fn query_page<Q: PagedQuery>(
         &self,
         input: Q::Input,
         page: &PageOptions,

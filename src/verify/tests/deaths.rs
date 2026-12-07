@@ -40,7 +40,7 @@ fn a_command_that_dies_is_shown_and_does_not_fail_the_verification_by_default() 
     let shown = report.to_string();
     assert_eq!(
         shown,
-        "  ✓ Count.NonNegative (invariant): proved, looked at 7 times\n  ! Count.Add dies: attempt to add with overflow, on Add(1) from Counter { value: 9223372036854775807 }, a state the rules allow\n      Story::new()\n          .clock(Timestamp::parse(\"2026-01-01T00:00:00.000Z\").unwrap())\n          // from Counter { value: 9223372036854775807 }, a state the rules allow\n          .when(Add(1))  // dies: attempt to add with overflow\n  8 sequences run"
+        "  ✓ Count.NonNegative (invariant): proved, looked at 7 times\n  ! Count.Add dies: attempt to add with overflow, on Add(1) from Counter { value: 9223372036854775807 }, a state the rules allow\n      Story::new()\n          .clock(\"2026-01-01T00:00:00.000Z\")\n          // from Counter { value: 9223372036854775807 }, a state the rules allow\n          .when(Add(1))  // dies: attempt to add with overflow\n  8 sequences run"
     );
 }
 
@@ -56,7 +56,7 @@ fn a_command_that_dies_fails_the_verification_when_deaths_fail_it() {
             "  ✓ Count.NonNegative (invariant): proved, looked at 7 times",
             "  ! Count.Add dies: attempt to add with overflow, on Add(1) from Counter { value: 9223372036854775807 }, a state the rules allow",
             "      Story::new()",
-            "          .clock(Timestamp::parse(\"2026-01-01T00:00:00.000Z\").unwrap())",
+            "          .clock(\"2026-01-01T00:00:00.000Z\")",
             "          // from Counter { value: 9223372036854775807 }, a state the rules allow",
             "          .when(Add(1))  // dies: attempt to add with overflow",
             "  8 sequences run",

@@ -53,13 +53,19 @@ impl<R, L> Story<R, L> {
 
     /// A view key's state matches `expected`: equals it, or matches it as a
     /// pattern does (see [`Matches`]).
-    pub fn view<V: View>(self, key: &str, expected: impl Matches<V::State>) -> Story<WhiteBox, L> {
+    pub fn view<V: View>(
+        self,
+        _: V,
+        key: &str,
+        expected: impl Matches<V::State>,
+    ) -> Story<WhiteBox, L> {
         self.then_do(|steps| steps.view_on(Key::of::<V>(V::NAME), key, Some(matching(expected))))
     }
 
     /// A view key's state passes `holds`.
     pub fn view_is<V: View>(
         self,
+        _: V,
         key: &str,
         holds: impl Fn(&V::State) -> bool + 'static,
     ) -> Story<WhiteBox, L> {
@@ -75,13 +81,13 @@ impl<R, L> Story<R, L> {
     }
 
     /// No event has reached this view key.
-    pub fn view_none<V: View>(self, key: &str) -> Story<WhiteBox, L> {
+    pub fn view_none<V: View>(self, _: V, key: &str) -> Story<WhiteBox, L> {
         self.then_do(|steps| steps.view_on(Key::of::<V>(V::NAME), key, None))
     }
 
     /// Every event a view key has emitted, in order: each matches the
     /// expected one at its place (equals it, or matches it as a pattern does).
-    pub fn emitted<V, I>(self, key: &str, expected: I) -> Story<WhiteBox, L>
+    pub fn emitted<V, I>(self, _: V, key: &str, expected: I) -> Story<WhiteBox, L>
     where
         V: View,
         I: IntoIterator,
@@ -92,13 +98,14 @@ impl<R, L> Story<R, L> {
     }
 
     /// The view key has emitted nothing.
-    pub fn emitted_nothing<V: View>(self, key: &str) -> Story<WhiteBox, L> {
-        self.emitted::<V, [V::Event; 0]>(key, [])
+    pub fn emitted_nothing<V: View>(self, view: V, key: &str) -> Story<WhiteBox, L> {
+        self.emitted(view, key, [] as [V::Event; 0])
     }
 
     /// Every event a view key has emitted, each with the key's state after it, passes `holds`.
     pub fn emitted_is<V: View>(
         self,
+        _: V,
         key: &str,
         holds: impl Fn(&[Emission<V>]) -> bool + 'static,
     ) -> Story<WhiteBox, L> {
@@ -110,7 +117,7 @@ impl<R, L> Story<R, L> {
     /// The next entries appended to a stream key, since the last `streamed`
     /// step on it: each matches the expected one at its place (equals it, or
     /// matches it as a pattern does). Entries after them are still new.
-    pub fn streamed<St, I>(self, key: &str, expected: I) -> Story<WhiteBox, L>
+    pub fn streamed<St, I>(self, _: St, key: &str, expected: I) -> Story<WhiteBox, L>
     where
         St: Stream,
         I: IntoIterator,
@@ -121,8 +128,8 @@ impl<R, L> Story<R, L> {
     }
 
     /// Nothing new was appended to a stream key since the last `streamed` step on it.
-    pub fn streamed_nothing<St: Stream>(self, key: &str) -> Story<WhiteBox, L> {
-        self.streamed::<St, [St::Event; 0]>(key, [])
+    pub fn streamed_nothing<St: Stream>(self, stream: St, key: &str) -> Story<WhiteBox, L> {
+        self.streamed(stream, key, [] as [St::Event; 0])
     }
 
     fn ask<Q: Query, Next>(
@@ -148,77 +155,87 @@ impl<R, L> Story<R, L> {
     /// them), and its answer matches `expected`: a value, or a pattern. A
     /// paged query answers its first page, at its default size (as
     /// upstream's `Story.query` without page options).
-    pub fn query<Q: Query>(self, input: Q::Input, expected: impl Matches<Q::Output>) -> Story<R> {
+    pub fn query<Q: Query>(
+        self,
+        _: Q,
+        input: impl Into<Q::Input>,
+        expected: impl Matches<Q::Output>,
+    ) -> Story<R> {
         let check = matching(expected);
         let expect = answered(check.clone());
-        self.ask::<Q, ()>(input, None, Expecting::Answer(check), expect)
+        self.ask::<Q, ()>(input.into(), None, Expecting::Answer(check), expect)
     }
 
     /// Ask a query, and its answer passes `check`: `Err` says why not. A
     /// paged query answers its first page, at its default size.
     pub fn query_is<Q: Query>(
         self,
-        input: Q::Input,
+        _: Q,
+        input: impl Into<Q::Input>,
         check: impl Fn(&Q::Output) -> Result<(), String> + 'static,
     ) -> Story<R> {
         let expect = (None, holds::<Q::Output>(check));
-        self.ask::<Q, ()>(input, None, Expecting::Holds, expect)
+        self.ask::<Q, ()>(input.into(), None, Expecting::Holds, expect)
     }
 
     /// Ask a query, and it refuses the caller: assert with what in a
     /// `rejected` step next, or the story fails.
-    pub fn query_rejected<Q: Query>(self, input: Q::Input) -> Story<R, Asked<Q>> {
+    pub fn query_rejected<Q: Query>(self, _: Q, input: impl Into<Q::Input>) -> Story<R, Asked<Q>> {
         let expect = (None, QueryExpect::Rejection);
-        self.ask::<Q, Asked<Q>>(input, None, Expecting::Rejection, expect)
+        self.ask::<Q, Asked<Q>>(input.into(), None, Expecting::Rejection, expect)
     }
 
     /// Like [`query`](Self::query), asking a paged query for one page: the
     /// driver clamps its `take` to the query's page sizes.
     pub fn query_page<Q: PagedQuery>(
         self,
-        input: Q::Input,
+        _: Q,
+        input: impl Into<Q::Input>,
         page: PageOptions,
         expected: impl Matches<Page<Q::Row>>,
     ) -> Story<R> {
         let check = matching(expected);
         let expect = answered(check.clone());
-        self.ask::<Q, ()>(input, Some(page), Expecting::Answer(check), expect)
+        self.ask::<Q, ()>(input.into(), Some(page), Expecting::Answer(check), expect)
     }
 
     /// Ask a paged query for a page: its rows are these, each a value or a
     /// pattern, in order, and no more.
     pub fn query_rows<Q: PagedQuery>(
         self,
-        input: Q::Input,
+        _: Q,
+        input: impl Into<Q::Input>,
         page: PageOptions,
         rows: impl IntoIterator<Item = impl Matches<Q::Row>>,
     ) -> Story<R> {
         let checks: Vec<_> = rows.into_iter().map(matching).collect();
         let (shown, expect) = rows_of::<Q::Row>(checks.clone());
         let rows = Expecting::Rows { row: short_type_name::<Q::Row>(), checks };
-        self.ask::<Q, ()>(input, Some(page), rows, (Some(shown), expect))
+        self.ask::<Q, ()>(input.into(), Some(page), rows, (Some(shown), expect))
     }
 
     /// Like [`query_is`](Self::query_is), asking a paged query for one page.
     pub fn query_page_is<Q: PagedQuery>(
         self,
-        input: Q::Input,
+        _: Q,
+        input: impl Into<Q::Input>,
         page: PageOptions,
         check: impl Fn(&Page<Q::Row>) -> Result<(), String> + 'static,
     ) -> Story<R> {
         let expect = (None, holds::<Page<Q::Row>>(check));
-        self.ask::<Q, ()>(input, Some(page), Expecting::Holds, expect)
+        self.ask::<Q, ()>(input.into(), Some(page), Expecting::Holds, expect)
     }
 
     /// Like [`query_rejected`](Self::query_rejected), asking a paged query
     /// for one page.
     pub fn query_page_rejected<Q: PagedQuery>(
         self,
-        input: Q::Input,
+        _: Q,
+        input: impl Into<Q::Input>,
         page: PageOptions,
     ) -> Story<R, Asked<Q>> {
         let expect = (None, QueryExpect::Rejection);
-        self.ask::<Q, Asked<Q>>(input, Some(page), Expecting::Rejection, expect)
+        self.ask::<Q, Asked<Q>>(input.into(), Some(page), Expecting::Rejection, expect)
     }
 }
 

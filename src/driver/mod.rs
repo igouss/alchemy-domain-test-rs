@@ -14,7 +14,10 @@
 //! An application implements [`App`], and [`Sends`] for each command it
 //! takes and [`Asks`] for each query it answers, in its own types, as an
 //! aggregate implements [`Handles`](crate::aggregate::Handles) for each of
-//! its commands. [`AppDriver`] runs it:
+//! its commands. [`AppDriver`] runs it, and holds the configuration each
+//! run's app starts from (`AppDriver::new(config)`: a database's address,
+//! a fixture), which [`App::start`] is given; an app that needs none is
+//! configured with `()`:
 //!
 //! ```
 //! use alchemy_domain_test::driver::{App, AppDriver, Asks, Sends};
@@ -47,10 +50,11 @@
 //! struct Todos(BTreeMap<String, String>);
 //!
 //! impl App for Todos {
+//!     type Config = ();
 //!     type Commands = (AddTodo,);
 //!     type Queries = (Titles,);
 //!
-//!     fn start() -> impl Future<Output = Result<Todos, Defect>> {
+//!     fn start((): &()) -> impl Future<Output = Result<Todos, Defect>> {
 //!         ready(Ok(Todos::default()))
 //!     }
 //! }
@@ -75,8 +79,8 @@
 //! Story::new()
 //!     .when(AddTodo { id: "t-1".into(), title: "milk".into() })
 //!     .replied(())
-//!     .query::<Titles>((), vec!["milk".to_string()])
-//!     .check_on(&AppDriver::<Todos>::new());
+//!     .query(Titles, (), vec!["milk".to_string()])
+//!     .check_on(&AppDriver::<Todos>::default());
 //! ```
 //!
 //! The trait itself is erased: commands and queries cross it as [`Val`]s

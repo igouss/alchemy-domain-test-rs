@@ -139,7 +139,7 @@ Account.NeverOverdrawn (invariant) is broken: Account/ is AccountState { owner: 
   ✓ Account.AFlaggedAccountStaysFlagged (transition): proved, looked at 65 times
   ! Account.DepositMoney dies: Int addition overflowed, on DepositMoney { account_id: "", amount: 8193 } from AccountState { owner: None, balance: 9223372036854767616, flagged: false }, a state the rules allow
       Story::new()
-          .clock(Timestamp::parse("1997-08-28T17:19:39.010Z").unwrap())
+          .clock("1997-08-28T17:19:39.010Z")
           // from AccountState { owner: None, balance: 9223372036854767616, flagged: false }, a state the rules allow
           .when(DepositMoney { account_id: "", amount: 8193 })  // dies: Int addition overflowed
   ! Account.WithdrawMoney dies: Int subtraction overflowed, on WithdrawMoney { account_id: "", amount: -2305843009213693968 } from AccountState { owner: None, balance: 6917529027641082115, flagged: false }, a state the rules allow
@@ -158,7 +158,7 @@ Dial.InRange is required to be proved, and is only checked
       No sequence that was run reaches that state. If none can, say so in an invariant, and this one is proved.
       From that state, as a story:
         Story::new()
-            .clock(Timestamp::parse("1970-01-01T00:00:01.810Z").unwrap())
+            .clock("1970-01-01T00:00:01.810Z")
             // from DialState { level: 541 }, a state the rules allow
             .when(Double)
             .then(&Dial::at("one"), [1082])

@@ -4,17 +4,18 @@
 use crate::dynamic::{Advance, ClockAt, Name, ServiceKey};
 use crate::message::short_type_name;
 use crate::story::{Sent, Story, WhiteBox};
-use crate::time::Timestamp;
 use std::fmt::Debug;
 use std::time::Duration;
 
 impl<R, L> Story<R, L> {
-    /// Move the clock to a time: later commands are stamped with it, and
-    /// scheduled commands and saga sleeps that are now due fire. It only
-    /// moves forward: a time before the clock's fails the step, as does a
-    /// driver that does not control its clock.
-    pub fn clock(self, at: Timestamp) -> Story<R, L> {
-        self.then_do(|steps| steps.clock(ClockAt::At(at)))
+    /// Move the clock to a time, a [`Timestamp`](crate::time::Timestamp) or
+    /// its RFC 3339 text (`"2026-01-02T09:00:00Z"`, or a date): later
+    /// commands are stamped with it, and scheduled commands and saga sleeps
+    /// that are now due fire. It only moves forward: a time before the
+    /// clock's fails the step, as do text that is not a time and a driver
+    /// that does not control its clock.
+    pub fn clock(self, at: impl Into<ClockAt>) -> Story<R, L> {
+        self.then_do(|steps| steps.clock(at))
     }
 
     /// Move the clock forward by a duration, and let what falls due by then

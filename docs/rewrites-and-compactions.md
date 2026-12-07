@@ -40,8 +40,8 @@ Model::builder("Bank")
 Story::new()
     .given(&sam, [opened("sam"), deposited(100, 100)])
     .rewrite(&sam, ForgetOwner { owner: "sam".into() })
-    .view::<AccountHolder>("sam-1", Holder { owner: Some(Str::default()), .. })
-    .compact::<BringForward>(&sam)
+    .view(AccountHolder, "sam-1", Holder { owner: Some(Str::default()), .. })
+    .compact(&sam, BringForward)
     .then(&sam, [AccountEvent::BalanceBroughtForward { .. }])
 ```
 

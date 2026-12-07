@@ -5,9 +5,8 @@ use crate::time::{Timestamp, format_duration};
 use std::time::Duration;
 
 /// Where a [`clock`](super::DynStory::clock) step moves the clock: a time,
-/// or text that is not one, which fails the step saying so. A typed story
-/// moves the clock to a [`Timestamp`]; a story read from another language
-/// gives whatever it was given.
+/// or text that is not one, which fails the step saying so. A story gives a
+/// [`Timestamp`] or text, which it reads as [`ClockAt::parse`] does.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ClockAt {
     At(Timestamp),
@@ -43,6 +42,18 @@ impl ClockAt {
 impl From<Timestamp> for ClockAt {
     fn from(at: Timestamp) -> ClockAt {
         ClockAt::At(at)
+    }
+}
+
+impl From<&str> for ClockAt {
+    fn from(text: &str) -> ClockAt {
+        ClockAt::parse(text)
+    }
+}
+
+impl From<String> for ClockAt {
+    fn from(text: String) -> ClockAt {
+        ClockAt::parse(&text)
     }
 }
 

@@ -2,7 +2,7 @@
 //! model in memory. Each story says only what a client does and sees, so
 //! both hold it.
 
-use super::{at, balance, crud_bank, customer, deposit, model_bank, of, open, withdraw};
+use super::{balance, crud_bank, customer, deposit, model_bank, of, open, withdraw};
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::query::{Page, PageOptions};
 use bank_domain::*;
@@ -25,7 +25,7 @@ fn deposits_add_up_to_the_balance() -> Story {
         .replied(balance(150))
         .when(deposit("a-1", 20_000))
         .rejected(DepositRejection::TooLarge { max: 10_000.into() })
-        .query::<AccountTotal>(of("a-1"), Total { total: 150.into(), movements: 2 })
+        .query(AccountTotal, of("a-1"), Total { total: 150.into(), movements: 2 })
 }
 
 fn only_the_owner_withdraws_and_never_beyond_the_balance() -> Story {
@@ -53,20 +53,21 @@ fn the_owner_pages_through_the_movements() -> Story {
         .when(deposit("a-1", 30))
         .provide(customer("sam"))
         // Two a page by default.
-        .query_rows::<AccountMovements>(of("a-1"), PageOptions::new(), [row(2, 10), row(3, 20)])
-        .query_page::<AccountMovements>(
+        .query_rows(AccountMovements, of("a-1"), PageOptions::new(), [row(2, 10), row(3, 20)])
+        .query_page(
+            AccountMovements,
             of("a-1"),
             PageOptions::new().after("Account/a-1:3"),
             Page { entries: vec![row(4, 30)], cursor: None },
         )
         // Three at most.
-        .query_page_is::<AccountMovements>(of("a-1"), PageOptions::new().take(10), |page| {
+        .query_page_is(AccountMovements, of("a-1"), PageOptions::new().take(10), |page| {
             (page.entries.len() == 3)
                 .then_some(())
                 .ok_or_else(|| format!("{} rows", page.entries.len()))
         })
         .provide(customer("kim"))
-        .query_rejected::<AccountMovements>(of("a-1"))
+        .query_rejected(AccountMovements, of("a-1"))
         .rejected(NotYourAccount { account: "a-1".into() })
 }
 
@@ -89,14 +90,14 @@ fn the_event_sourced_bank_holds_the_same_stories() {
 #[test]
 fn the_model_in_memory_moves_its_clock_only_forward() {
     Story::new()
-        .clock(at("2026-02-01"))
+        .clock("2026-02-01")
         .advance(std::time::Duration::from_secs(60))
         .when(deposit("a-1", 1))
         .replied(balance(1))
         .check_on(&model_bank());
     let failed = Story::new()
-        .clock(at("2026-02-01"))
-        .clock(at("2026-01-15"))
+        .clock("2026-02-01")
+        .clock("2026-01-15")
         .outcome_on(&model_bank())
         .expect_err("the clock moved back");
     assert_eq!(

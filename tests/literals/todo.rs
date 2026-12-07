@@ -12,8 +12,8 @@ fn a_todo_is_added_once_and_counted() {
         .replied(Todo { id: "t-1", title: "milk", done: false, added: START })
         .when(AddTodo { id: "t-1", title: "again" })
         .rejected(AddRejection::AlreadyAdded)
-        .query::<TodoCounts>((), Counts { open: 1, done: 0 })
-        .query_rejected::<TodoById>("t-9".to_owned())
+        .query(TodoCounts, (), Counts { open: 1, done: 0 })
+        .query_rejected(TodoById, "t-9".to_owned())
         .rejected(NoSuchTodo { id: "t-9" })
         .check_on(&todo_service());
 }
@@ -25,7 +25,8 @@ fn todos_are_listed_a_page_at_a_time() {
         .when(AddTodo { id: "t-3", title: "bread" })
         .when(AddTodo { id: "t-1", title: "milk" })
         .when(AddTodo { id: "t-2", title: "eggs" })
-        .query_page::<Todos>(
+        .query_page(
+            Todos,
             (),
             PageOptions::new(),
             Page {
@@ -36,7 +37,8 @@ fn todos_are_listed_a_page_at_a_time() {
                 cursor: Some("t-2"),
             },
         )
-        .query_rows::<Todos>(
+        .query_rows(
+            Todos,
             (),
             PageOptions::new().after("t-2"),
             [Todo { id: "t-3", title: "bread", done: false, added: START }],

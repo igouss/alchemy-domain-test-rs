@@ -1,7 +1,7 @@
 //! A step whose expectation does not hold fails, and shows what it expected:
 //! events, a rejection, a reply, a state, a pattern, a clock set back.
 
-use super::{at, deposited, failure, in_memory, withdraw};
+use super::{deposited, failure, in_memory, withdraw};
 use alchemy_domain_test::message::Matches;
 use alchemy_domain_test::prelude::*;
 use bank_domain::*;
@@ -74,22 +74,21 @@ fn the_wrong_rejection_reply_and_state_fail() {
     );
 
     let failed =
-        failure(&Story::new().given(&a1, [deposited(5, 5)]).view_none::<AccountSummary>("a-1"));
+        failure(&Story::new().given(&a1, [deposited(5, 5)]).view_none(AccountSummary, "a-1"));
     assert_eq!(
         failed.reason(),
         "View: expected AccountSummary(a-1) to not exist, got Summary { balance: 5, movements: 1 }"
     );
 
     let failed =
-        failure(&Story::new().view_is::<AccountSummary>("a-1", |summary| summary.balance == 6));
+        failure(&Story::new().view_is(AccountSummary, "a-1", |summary| summary.balance == 6));
     assert_eq!(failed.reason(), "View: AccountSummary(a-1) does not exist");
 }
 
 #[test]
 fn the_clock_only_moves_forward() {
     let a1 = Account::at("a-1");
-    let failed =
-        failure(&Story::new().given(&a1, [deposited(5, 5)]).clock(at("2025-12-31T00:00:00Z")));
+    let failed = failure(&Story::new().given(&a1, [deposited(5, 5)]).clock("2025-12-31T00:00:00Z"));
     assert_eq!(
         failed.reason(),
         "Clock: the clock cannot move back, from 2026-01-01T00:00:00.000Z to 2025-12-31T00:00:00.000Z"
@@ -97,9 +96,28 @@ fn the_clock_only_moves_forward() {
     // Before anything has run, the story may start at any time.
     Story::new()
         .provide(CurrentActor::System)
-        .clock(at("2020-01-01"))
+        .clock("2020-01-01")
         .given(&a1, [deposited(5, 5)])
         .check_on(&in_memory());
+}
+
+#[test]
+fn a_clock_at_text_that_is_not_a_time_fails_the_step() {
+    let story = Story::new()
+        .clock("soon")
+        .when(DepositMoney { account_id: "a-1".into(), amount: 5.into() });
+    let failed = story.outcome_on(&in_memory()).expect_err("soon is no time");
+    assert_eq!(failed.reason(), "Clock: soon is not a time");
+    assert_eq!((failed.step(), failed.steps().len()), (1, 2));
+    assert_eq!(
+        story.to_string(),
+        [
+            "Story::new()",
+            "    .clock(\"soon\")",
+            "    .when(DepositMoney { account_id: \"a-1\", amount: 5 })",
+        ]
+        .join("\n")
+    );
 }
 
 /// A pattern: any balance at least this high.

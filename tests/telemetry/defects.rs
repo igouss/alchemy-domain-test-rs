@@ -41,10 +41,10 @@ fn a_failed_call_ends_its_span_as_a_failure_and_counts_failed() {
 fn a_run_that_dies_ends_as_a_defect_and_counts_it() {
     let recorder = Recorder::new();
     Story::new()
-        .start::<Calling>("c-1", ())
+        .start(Calling, "c-1", ())
         .call(|dial: &Dial| dial.id == "c-1")
         .die::<Dial>("the line dropped")
-        .saga::<Calling>("c-1", SagaStatus::Died("the line dropped".into()))
+        .saga(Calling, "c-1", SagaStatus::Died("the line dropped".into()))
         .check_on(&InMemory::new(lines()).stub::<Dial>().telemetry(recorder.clone()));
 
     let run = one(&recorder, "Domain.saga Calling");

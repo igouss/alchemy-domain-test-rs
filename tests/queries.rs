@@ -75,11 +75,11 @@ fn deposits(amounts: &[i64]) -> Story<WhiteBox, After<DepositMoney>> {
 fn reads_rows_a_projection_wrote_and_refuses_who_the_handler_refuses() {
     deposits(&[10, 20])
         .provide(customer("sam"))
-        .query_rows::<AccountMovements>(sam(), PageOptions::new(), [Amount(10), Amount(20)])
+        .query_rows(AccountMovements, sam(), PageOptions::new(), [Amount(10), Amount(20)])
         .provide(customer("kim"))
-        .query_rejected::<AccountMovements>(sam())
+        .query_rejected(AccountMovements, sam())
         .rejected(NotYourAccount { account: "sam-1".into() })
-        .query_page_rejected::<AccountMovements>(sam(), PageOptions::new().take(1))
+        .query_page_rejected(AccountMovements, sam(), PageOptions::new().take(1))
         .rejected(NotYourAccount { account: "sam-1".into() })
         .check_on(&in_memory());
 }
@@ -89,28 +89,31 @@ fn pages_by_cursor_and_clamps_take_to_the_declared_maximum() {
     deposits(&[1, 2, 3, 4, 5])
         .provide(customer("sam"))
         // The default page size.
-        .query_page::<AccountMovements>(
+        .query_page(
+            AccountMovements,
             sam(),
             PageOptions::new(),
             Page { entries: vec![row(2, 1), row(3, 2)], cursor: Some("Account/sam-1:3".into()) },
         )
-        .query_rows::<AccountMovements>(
+        .query_rows(
+            AccountMovements,
             sam(),
             PageOptions::new().after("Account/sam-1:3"),
             [Amount(3), Amount(4)],
         )
         // Asking for 10 gets at most 3.
-        .query_page_is::<AccountMovements>(sam(), PageOptions::new().take(10), |page| {
+        .query_page_is(AccountMovements, sam(), PageOptions::new().take(10), |page| {
             (page.entries.len() == 3 && page.cursor.as_deref() == Some("Account/sam-1:4"))
                 .then_some(())
                 .ok_or_else(|| format!("{page:?}"))
         })
-        .query_page_is::<AccountMovements>(sam(), PageOptions::new().take(i64::MIN), |page| {
+        .query_page_is(AccountMovements, sam(), PageOptions::new().take(i64::MIN), |page| {
             (page.entries.len() == 1)
                 .then_some(())
                 .ok_or_else(|| format!("{} rows", page.entries.len()))
         })
-        .query_rows::<AccountMovements>(
+        .query_rows(
+            AccountMovements,
             sam(),
             PageOptions::new().after("Account/sam-1:5"),
             [Amount(5)],
@@ -122,11 +125,8 @@ fn pages_by_cursor_and_clamps_take_to_the_declared_maximum() {
 }
 
 /// Movements of at least an amount across every account, scoped to the
-/// caller's own, at the page sizes it was built with.
-struct LargeMovementsOf {
-    store: Rc<LedgerStore>,
-    take: Take,
-}
+/// caller's own.
+struct LargeMovementsOf;
 
 impl Query for LargeMovementsOf {
     const NAME: &'static str = "LargeMovementsOf";
@@ -135,7 +135,13 @@ impl Query for LargeMovementsOf {
     type Rejection = Never;
 }
 
-impl AnswersPages for LargeMovementsOf {
+/// Answers [`LargeMovementsOf`] from the ledger, at the page sizes it was built with.
+struct LargeLedgerRows {
+    store: Rc<LedgerStore>,
+    take: Take,
+}
+
+impl AnswersPages<LargeMovementsOf> for LargeLedgerRows {
     fn take(&self) -> Take {
         self.take
     }
@@ -158,9 +164,8 @@ impl AnswersPages for LargeMovementsOf {
     }
 }
 
-/// Each account's owner, one per page: a paged query with nothing to build,
-/// registered by its type.
-#[derive(Default)]
+/// Each account's owner, one per page: a paged query that holds nothing,
+/// and answers itself.
 struct Owners;
 
 impl Query for Owners {
@@ -170,7 +175,7 @@ impl Query for Owners {
     type Rejection = Never;
 }
 
-impl AnswersPages for Owners {
+impl AnswersPages<Owners> for Owners {
     fn take(&self) -> Take {
         Take { default: 1, max: 1 }
     }
@@ -187,22 +192,28 @@ impl AnswersPages for Owners {
 }
 
 #[test]
-fn a_paged_query_with_nothing_to_build_is_registered_by_type() {
-    let model =
-        Model::builder("Owners").aggregate::<Account>().paged_query::<Owners>().build().unwrap();
+fn a_paged_query_that_holds_nothing_answers_itself() {
+    let model = Model::builder("Owners")
+        .aggregate::<Account>()
+        .paged_query(Owners, |_| Owners)
+        .build()
+        .unwrap();
     Story::new()
         .given(&Account::at("sam-1"), [opened("sam")])
-        .query_rows::<Owners>(sam(), PageOptions::new(), [Str::from("sam")])
+        .query_rows(Owners, sam(), PageOptions::new(), [Str::from("sam")])
         .check_on(&InMemory::new(model));
 }
 
-/// The ledgers, with `LargeMovementsOf` built at these page sizes.
+/// The ledgers, with `LargeMovementsOf` answered at these page sizes.
 fn ledgers(take: Take) -> InMemory {
     let model = Model::builder("Ledgers")
         .aggregate::<Account>()
         .aggregate::<Transfer>()
         .projection_with(|resources| Ledger { store: resources.shared() })
-        .paged_query_with(move |resources| LargeMovementsOf { store: resources.shared(), take })
+        .paged_query(LargeMovementsOf, move |resources| LargeLedgerRows {
+            store: resources.shared(),
+            take,
+        })
         .build()
         .unwrap();
     InMemory::new(model)
@@ -215,7 +226,7 @@ fn a_handler_scopes_a_cross_key_result_to_what_the_caller_may_see() {
         .given(&sam, [opened("sam"), deposited(500, 500), deposited(5, 505)])
         .given(&kim, [opened("kim"), deposited(700, 700)])
         .provide(customer("sam"))
-        .query_rows::<LargeMovementsOf>(100, PageOptions::new(), [row(2, 500)])
+        .query_rows(LargeMovementsOf, 100, PageOptions::new(), [row(2, 500)])
         .check_on(&ledgers(Take::DEFAULT));
 }
 
@@ -226,13 +237,13 @@ fn a_paged_query_takes_its_page_sizes_from_the_value_each_run_builds() {
     Story::new()
         .given(&sam, history.clone())
         .provide(customer("sam"))
-        .query_rows::<LargeMovementsOf>(1, PageOptions::new(), [row(2, 500)])
-        .query_rows::<LargeMovementsOf>(1, PageOptions::new().take(5), [row(2, 500)])
+        .query_rows(LargeMovementsOf, 1, PageOptions::new(), [row(2, 500)])
+        .query_rows(LargeMovementsOf, 1, PageOptions::new().take(5), [row(2, 500)])
         .check_on(&ledgers(Take { default: 1, max: 1 }));
     Story::new()
         .given(&sam, history)
         .provide(customer("sam"))
-        .query_rows::<LargeMovementsOf>(1, PageOptions::new(), [row(2, 500), row(3, 5)])
+        .query_rows(LargeMovementsOf, 1, PageOptions::new(), [row(2, 500), row(3, 5)])
         .check_on(&ledgers(Take { default: 2, max: 2 }));
 }
 
@@ -242,12 +253,12 @@ fn a_paged_query_asked_for_one_answer_answers_its_first_page_at_its_default_size
         Page { entries: vec![row(2, 1), row(3, 2)], cursor: Some("Account/sam-1:3".into()) };
     deposits(&[1, 2, 3])
         .provide(customer("sam"))
-        .query::<AccountMovements>(sam(), first.clone())
-        .query_is::<AccountMovements>(sam(), move |page| {
+        .query(AccountMovements, sam(), first.clone())
+        .query_is(AccountMovements, sam(), move |page| {
             (*page == first).then_some(()).ok_or_else(|| format!("{page:?}"))
         })
         .provide(customer("kim"))
-        .query_rejected::<AccountMovements>(sam())
+        .query_rejected(AccountMovements, sam())
         .rejected(NotYourAccount { account: "sam-1".into() })
         .check_on(&in_memory());
 }
@@ -255,7 +266,7 @@ fn a_paged_query_asked_for_one_answer_answers_its_first_page_at_its_default_size
 #[test]
 fn answers_a_single_result() {
     deposits(&[10, 32])
-        .query::<AccountTotal>(sam(), Total { total: 42.into(), movements: 2 })
+        .query(AccountTotal, sam(), Total { total: 42.into(), movements: 2 })
         .check_on(&in_memory());
 }
 
@@ -263,7 +274,7 @@ fn answers_a_single_result() {
 fn a_story_fails_on_a_query_rejection_no_step_asserts() {
     let failure = opened_account()
         .provide(customer("kim"))
-        .query_rejected::<AccountMovements>(sam())
+        .query_rejected(AccountMovements, sam())
         .outcome_on(&in_memory())
         .unwrap_err();
     assert_eq!(
@@ -277,7 +288,7 @@ fn a_story_fails_on_a_query_rejection_no_step_asserts() {
 fn a_story_shows_the_rows_it_expected_and_the_rows_it_got() {
     let failure = deposits(&[10])
         .provide(customer("sam"))
-        .query_rows::<AccountMovements>(sam(), PageOptions::new(), [Amount(11)])
+        .query_rows(AccountMovements, sam(), PageOptions::new(), [Amount(11)])
         .outcome_on(&in_memory())
         .unwrap_err();
     assert_eq!(failure.step(), 5);
@@ -295,20 +306,18 @@ fn a_story_shows_the_rows_it_expected_and_the_rows_it_got() {
 fn a_query_step_says_how_the_answer_differs_from_what_it_expects() {
     let rejected = opened_account()
         .provide(customer("kim"))
-        .query_rows::<AccountMovements>(sam(), PageOptions::new(), [Amount(1)])
+        .query_rows(AccountMovements, sam(), PageOptions::new(), [Amount(1)])
         .outcome_on(&in_memory())
         .unwrap_err();
     assert_eq!(
         rejected.reason(),
         "Query: AccountMovements was rejected with NotYourAccount { account: \"sam-1\" }"
     );
-    let answered = opened_account()
-        .query_rejected::<AccountTotal>(sam())
-        .outcome_on(&in_memory())
-        .unwrap_err();
+    let answered =
+        opened_account().query_rejected(AccountTotal, sam()).outcome_on(&in_memory()).unwrap_err();
     assert_eq!(answered.reason(), "Query: expected AccountTotal to be rejected, it answered");
     let unknown = Story::new()
-        .query::<AccountTotal>(sam(), Total { total: 0.into(), movements: 0 })
+        .query(AccountTotal, sam(), Total { total: 0.into(), movements: 0 })
         .outcome_on(&InMemory::new(Model::builder("Bare").aggregate::<Account>().build().unwrap()))
         .unwrap_err();
     assert_eq!(unknown.reason(), "Query: AccountTotal is not in the model's `queries`");

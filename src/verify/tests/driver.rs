@@ -39,53 +39,60 @@ impl Query for Missing {
     type Rejection = Never;
 }
 
-/// A total that replies with itself after each bump, times `TIMES`.
-struct Counter<const TIMES: i64>(i64);
+/// A total that replies with itself after each bump, times the factor its
+/// driver is configured with.
+struct Counter {
+    total: i64,
+    times: i64,
+}
 
-impl<const TIMES: i64> App for Counter<TIMES> {
+impl App for Counter {
+    type Config = i64;
     type Commands = (Bump,);
     type Queries = (Total,);
 
-    fn start() -> impl Future<Output = Result<Self, Defect>> {
-        ready(Ok(Counter(0)))
+    fn start(times: &i64) -> impl Future<Output = Result<Counter, Defect>> {
+        ready(Ok(Counter { total: 0, times: *times }))
     }
 }
 
-impl<const TIMES: i64> Sends<Bump> for Counter<TIMES> {
+impl Sends<Bump> for Counter {
     fn send(&mut self, bump: Bump, _: &Services) -> impl Future<Output = Exit<i64, Never>> {
         assert!(bump.0 != 0, "a bump of nothing");
         ready(if bump.0 < 0 {
             Exit::Die(Defect::new("a bump down"))
         } else {
-            self.0 += bump.0;
-            Exit::Success(self.0 * TIMES)
+            self.total += bump.0;
+            Exit::Success(self.total * self.times)
         })
     }
 }
 
-impl<const TIMES: i64> Asks<Total> for Counter<TIMES> {
+impl Asks<Total> for Counter {
     fn ask(
         &mut self,
         (): (),
         _: &PageOptions,
         _: &Services,
     ) -> impl Future<Output = Exit<i64, Never>> {
-        ready(Exit::Success(self.0))
+        ready(Exit::Success(self.total))
     }
 }
 
-fn counter<const TIMES: i64>() -> AppDriver<Counter<TIMES>> {
-    AppDriver::new()
+/// The counter, replying with its total times `times`.
+fn counter(times: i64) -> AppDriver<Counter> {
+    AppDriver::new(times)
 }
 
 /// A total that takes a bump down as any other.
 struct Lenient(i64);
 
 impl App for Lenient {
+    type Config = ();
     type Commands = (Bump,);
     type Queries = (Total,);
 
-    fn start() -> impl Future<Output = Result<Lenient, Defect>> {
+    fn start((): &()) -> impl Future<Output = Result<Lenient, Defect>> {
         ready(Ok(Lenient(0)))
     }
 }
@@ -112,10 +119,11 @@ impl Asks<Total> for Lenient {
 struct Down;
 
 impl App for Down {
+    type Config = ();
     type Commands = (Bump,);
     type Queries = ();
 
-    fn start() -> impl Future<Output = Result<Down, Defect>> {
+    fn start((): &()) -> impl Future<Output = Result<Down, Defect>> {
         ready(Err(Defect::new("no database")))
     }
 }
@@ -128,7 +136,7 @@ impl Sends<Bump> for Down {
 
 #[test]
 fn with_no_commands_nothing_is_verified() {
-    let not = Verify::driver(&counter::<1>()).run().expect_err("no commands");
+    let not = Verify::driver(&counter(1)).run().expect_err("no commands");
     assert_eq!(
         not.message,
         [
@@ -143,7 +151,7 @@ fn with_no_commands_nothing_is_verified() {
 
 #[test]
 fn a_death_is_reported_with_the_shortest_sequence_to_it() {
-    let not = Verify::driver(&counter::<1>())
+    let not = Verify::driver(&counter(1))
         .commands([act(Bump(1)), act(Bump(-1))])
         .walks(0, 0)
         .run()
@@ -165,7 +173,7 @@ fn a_death_is_reported_with_the_shortest_sequence_to_it() {
 
 #[test]
 fn a_panic_in_a_handler_is_a_death() {
-    let not = Verify::driver(&counter::<1>())
+    let not = Verify::driver(&counter(1))
         .commands([act(Bump(2)), act(Bump(0))])
         .walks(0, 0)
         .run()
@@ -187,7 +195,7 @@ fn a_panic_in_a_handler_is_a_death() {
 
 #[test]
 fn a_session_that_does_not_start_stops_the_search() {
-    let not = Verify::driver(&AppDriver::<Down>::new())
+    let not = Verify::driver(&AppDriver::<Down>::default())
         .commands([act(Bump(1))])
         .run()
         .expect_err("no session");
@@ -205,7 +213,7 @@ fn a_session_that_does_not_start_stops_the_search() {
 
 #[test]
 fn a_budget_that_runs_out_leaves_the_search_undone() {
-    let not = Verify::driver(&counter::<1>())
+    let not = Verify::driver(&counter(1))
         .commands([act(Bump(1)), act(Bump(2))])
         .budget(3)
         .run()
@@ -228,7 +236,7 @@ fn an_invariant_whose_query_dies_is_a_death() {
         probe.query::<Missing>(()).await?;
         Ok(())
     }
-    let not = Verify::driver(&counter::<1>())
+    let not = Verify::driver(&counter(1))
         .commands([act(Bump(1))])
         .invariant("AsksWhatIsMissing", missing)
         .run()
@@ -251,8 +259,8 @@ fn an_invariant_whose_query_dies_is_a_death() {
 
 #[test]
 fn a_reply_the_reference_does_not_give_is_a_divergence() {
-    let reference = counter::<2>();
-    let not = Verify::driver(&counter::<1>())
+    let reference = counter(2);
+    let not = Verify::driver(&counter(1))
         .commands([act(Bump(1))])
         .walks(0, 0)
         .conforms_to(&reference)
@@ -269,7 +277,7 @@ fn a_reply_the_reference_does_not_give_is_a_divergence() {
         })
     );
     breach.story.check_on(&reference);
-    let failed = breach.story.outcome_on(&counter::<1>()).expect_err("it replies 1");
+    let failed = breach.story.outcome_on(&counter(1)).expect_err("it replies 1");
     assert_eq!(failed.reason(), "Replied: expected 2, got 1");
     assert_eq!(
         not.message,
@@ -293,8 +301,8 @@ fn a_reply_the_reference_does_not_give_is_a_divergence() {
 
 #[test]
 fn a_reference_that_dies_is_no_reference() {
-    let reference = counter::<1>();
-    let not = Verify::driver(&AppDriver::<Lenient>::new())
+    let reference = counter(1);
+    let not = Verify::driver(&AppDriver::<Lenient>::default())
         .commands([act(Bump(-1))])
         .walks(0, 0)
         .conforms_to(&reference)
@@ -355,10 +363,11 @@ fn caller(services: &Services) -> Exit<String, Anonymous> {
 }
 
 impl App for Greeter {
+    type Config = ();
     type Commands = (Hello,);
     type Queries = (Who,);
 
-    fn start() -> impl Future<Output = Result<Greeter, Defect>> {
+    fn start((): &()) -> impl Future<Output = Result<Greeter, Defect>> {
         ready(Ok(Greeter))
     }
 }
@@ -385,17 +394,18 @@ impl Asks<Who> for Greeter {
 }
 
 fn greeter() -> AppDriver<Greeter> {
-    AppDriver::new()
+    AppDriver::default()
 }
 
 /// Greets sam, whoever calls.
 struct Sams;
 
 impl App for Sams {
+    type Config = ();
     type Commands = (Hello,);
     type Queries = (Who,);
 
-    fn start() -> impl Future<Output = Result<Sams, Defect>> {
+    fn start((): &()) -> impl Future<Output = Result<Sams, Defect>> {
         ready(Ok(Sams))
     }
 }
@@ -422,7 +432,7 @@ impl Asks<Who> for Sams {
 }
 
 fn sams() -> AppDriver<Sams> {
-    AppDriver::new()
+    AppDriver::default()
 }
 
 #[test]

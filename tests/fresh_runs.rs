@@ -133,16 +133,20 @@ impl Projects<Book> for Notes {
 
 /// How many notes the store holds.
 #[derive(Debug)]
-pub struct NoteCount {
-    pub rows: Rc<Rows>,
-}
+pub struct NoteCount;
 impl Query for NoteCount {
     const NAME: &'static str = "NoteCount";
     type Input = ();
     type Output = usize;
     type Rejection = Never;
 }
-impl Answers for NoteCount {
+
+/// Counts the notes in the run's store.
+#[derive(Debug)]
+pub struct CountedNotes {
+    pub rows: Rc<Rows>,
+}
+impl Answers<NoteCount> for CountedNotes {
     fn answer(&self, (): &(), _: &Ask<'_>) -> Exit<usize, Never> {
         Exit::Success(self.rows.0.borrow().len())
     }
@@ -161,7 +165,7 @@ fn in_memory(builds: &Rc<Cell<usize>>) -> InMemory {
                 built.set(built.get() + 1);
                 Notes { rows: resources.shared() }
             })
-            .query_with(|resources| NoteCount { rows: resources.shared() })
+            .query(NoteCount, |resources| CountedNotes { rows: resources.shared() })
             .build()
             .unwrap(),
     )
@@ -180,7 +184,7 @@ fn each_order_a_story_explores_writes_a_store_of_its_own() {
         .when(Open { id: "d-1".into() })
         .then(&Desk::at("d-1"), [DeskEvent::Opened])
         .then(&Book::at("all"), [any_order([noted("First"), noted("Second")])])
-        .query::<NoteCount>((), 2)
+        .query(NoteCount, (), 2)
         .resource::<Rows>(|rows| {
             *rows.0.borrow() == ["Book/all#1".to_string(), "Book/all#2".to_string()]
         })
@@ -293,11 +297,9 @@ impl Signal for Unsent {
     type Value = ();
 }
 
-/// Holds its run's lease (only for its drop), and waits for a signal no step sends.
-#[derive(Debug)]
-pub struct Waits {
-    _lease: Rc<Lease>,
-}
+/// Waits for a signal no step sends.
+#[derive(Debug, Default)]
+pub struct Waits;
 impl Saga for Waits {
     const NAME: &'static str = "Waits";
     type Input = ();
@@ -309,9 +311,13 @@ impl Saga for Waits {
     }
 }
 
-/// Starts a waiting run for each desk that opens.
-#[derive(Debug, Default)]
-pub struct StartWaiting;
+/// Holds its run's lease (only for its drop), and starts a waiting run for
+/// each desk that opens: the waiting run's future holds the run, and the
+/// run holds it.
+#[derive(Debug)]
+pub struct StartWaiting {
+    _lease: Rc<Lease>,
+}
 impl Policy for StartWaiting {
     const NAME: &'static str = "StartWaiting";
     fn sources(sources: &mut PolicySources<Self>) {
@@ -330,16 +336,16 @@ fn waiting(live: &Rc<Cell<i64>>) -> InMemory {
     InMemory::new(
         Model::builder("Waiting")
             .aggregate::<Desk>()
-            .policy::<StartWaiting>()
-            .saga_with(move |resources| {
+            .policy_with(move |resources| {
                 let live = live.clone();
-                Waits {
+                StartWaiting {
                     _lease: resources.shared_with(|| {
                         live.set(live.get() + 1);
                         Lease(live)
                     }),
                 }
             })
+            .saga::<Waits>()
             .build()
             .unwrap(),
     )
@@ -351,7 +357,7 @@ fn a_run_that_ends_with_a_saga_still_waiting_lets_go_of_what_it_built() {
     Story::new()
         .when(Open { id: "d-1".into() })
         .then(&Desk::at("d-1"), [DeskEvent::Opened])
-        .saga::<Waits>("d-1", SagaStatus::Running)
+        .saga(Waits, "d-1", SagaStatus::Running)
         .check_on(&waiting(&live));
     assert_eq!(live.get(), 0, "the run's resources are dropped with it");
     Verify::new(&waiting(&live))

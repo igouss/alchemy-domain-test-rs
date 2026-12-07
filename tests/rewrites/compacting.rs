@@ -14,7 +14,7 @@ fn a_compaction_rolls_the_history_up_and_views_keep_what_they_built() {
     let sam = Account::at("sam-1");
     Story::new()
         .given(&sam, [opened("sam"), deposited(100, 100), withdrawn(30, 70)])
-        .compact::<BringForward>(&sam)
+        .compact(&sam, BringForward)
         .then(
             &sam,
             [AccountEvent::BalanceBroughtForward {
@@ -25,7 +25,8 @@ fn a_compaction_rolls_the_history_up_and_views_keep_what_they_built() {
         )
         .state_is(&sam, |account| account.balance == 70)
         // The key folded the events the roll-up replaces: it never folds the roll-up.
-        .view::<AccountHolder>(
+        .view(
+            AccountHolder,
             "sam-1",
             Holder { owner: Some("sam".into()), balance: 70.into(), folded: 3 },
         )
@@ -39,7 +40,7 @@ fn a_rewrite_after_a_compaction_reaches_what_the_views_kept() {
     let sam = Account::at("sam-1");
     Story::new()
         .given(&sam, [opened("sam"), deposited(100, 100)])
-        .compact::<BringForward>(&sam)
+        .compact(&sam, BringForward)
         .rewrite(&sam, forget_sam())
         .then(
             &sam,
@@ -50,7 +51,8 @@ fn a_rewrite_after_a_compaction_reaches_what_the_views_kept() {
             }],
         )
         // Rebuilt from the events the compaction removed, as the key folded them.
-        .view::<AccountHolder>(
+        .view(
+            AccountHolder,
             "sam-1",
             Holder { owner: Some(Str::default()), balance: 100.into(), folded: 2 },
         )
@@ -79,7 +81,7 @@ fn a_compaction_that_would_lose_state_fails_the_story() {
     let sam = Account::at("sam-1");
     let failed = Story::new()
         .given(&sam, [opened("sam"), deposited(100, 100)])
-        .compact::<Forget>(&sam)
+        .compact(&sam, Forget)
         .outcome_on(&InMemory::new(model))
         .expect_err("the compaction is refused");
     assert_eq!(
@@ -88,8 +90,7 @@ fn a_compaction_that_would_lose_state_fails_the_story() {
     );
 }
 
-/// Every account that recorded something, by id.
-#[derive(Default)]
+/// Every account that recorded something, by id: it answers itself.
 struct KnownAccounts;
 
 impl Query for KnownAccounts {
@@ -99,7 +100,7 @@ impl Query for KnownAccounts {
     type Rejection = Never;
 }
 
-impl Answers for KnownAccounts {
+impl Answers<KnownAccounts> for KnownAccounts {
     fn answer(&self, (): &(), ask: &Ask<'_>) -> Exit<Vec<String>, Never> {
         Exit::Success(
             ask.world()
@@ -116,16 +117,16 @@ fn rewriting_or_compacting_an_instance_that_recorded_nothing_leaves_no_trace() {
         .aggregate::<Account>()
         .rewrite::<ForgetOwner>()
         .compaction::<BringForward>()
-        .query::<KnownAccounts>()
+        .query(KnownAccounts, |_| KnownAccounts)
         .build()
         .expect("a model");
     let (sam, nobody) = (Account::at("sam-1"), Account::at("nobody-1"));
     Story::new()
         .given(&sam, [opened("sam")])
         .rewrite(&nobody, forget_sam())
-        .compact::<BringForward>(&nobody)
+        .compact(&nobody, BringForward)
         .then_nothing(&nobody)
-        .query::<KnownAccounts>((), vec!["sam-1".to_string()])
+        .query(KnownAccounts, (), vec!["sam-1".to_string()])
         .check_on(&InMemory::new(model));
 }
 
@@ -162,6 +163,6 @@ fn a_policy_compacts_a_closed_period_and_its_view_keeps_what_it_built() {
         .given(&sam, [opened("sam"), deposited(100, 100)])
         .when(FlagAccount { account_id: "sam-1".into(), risk: 90.into() })
         .state_is(&sam, |account| account.flagged && account.balance == 100)
-        .view::<AccountSummary>("sam-1", Summary { balance: 100.into(), movements: 1 })
+        .view(AccountSummary, "sam-1", Summary { balance: 100.into(), movements: 1 })
         .check_on(&InMemory::new(model));
 }

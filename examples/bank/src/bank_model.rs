@@ -2,7 +2,7 @@ use crate::account::{
     Account, AccountCard, AccountCards, AccountHolder, AccountSummary, BringForward, ClearFlags,
     DeleteAccount, ForgetOwner, FraudScreening, HolderCard, HolderCards, RestateBalances,
 };
-use crate::ledger::{AccountMovements, AccountTotal, Ledger};
+use crate::ledger::{AccountMovements, AccountTotal, Ledger, LedgerMovements, LedgerTotals};
 use crate::risk::{LargeMovements, MovementReview, MovementTiers, RepeatedMovements};
 use crate::statement::{Statement, StatementDelivery};
 use crate::transfer::{
@@ -38,8 +38,8 @@ pub fn bank() -> Model {
         .rewrite::<RestateBalances>()
         .rewrite::<DeleteAccount>()
         .compaction::<BringForward>()
-        .paged_query_with(|resources| AccountMovements { store: resources.shared() })
-        .query_with(|resources| AccountTotal { store: resources.shared() })
+        .paged_query(AccountMovements, |resources| LedgerMovements { store: resources.shared() })
+        .query(AccountTotal, |resources| LedgerTotals { store: resources.shared() })
         .policy::<FraudScreening>()
         .policy::<MovementReview>()
         .policy::<TransferExecution>()

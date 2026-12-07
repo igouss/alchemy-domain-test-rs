@@ -9,7 +9,7 @@ pub struct OfCustomer {
 
 /// A customer's address, opened where it is served: `None` when none was
 /// set, and once the customer's key is shredded.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct CustomerAddress;
 
 impl Query for CustomerAddress {
@@ -19,7 +19,11 @@ impl Query for CustomerAddress {
     type Rejection = Never;
 }
 
-impl Answers for CustomerAddress {
+/// Answers [`CustomerAddress`] from the customer's contact details.
+#[derive(Debug)]
+pub struct AddressBook;
+
+impl Answers<CustomerAddress> for AddressBook {
     fn answer(&self, input: &OfCustomer, ask: &Ask<'_>) -> Exit<Option<Str>, Never> {
         let contact = ask.world().state(&ContactDetails::at(&input.customer_id));
         Exit::Success(contact.address.and_then(|address| ask.open(&address)))

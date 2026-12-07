@@ -59,6 +59,12 @@ was provided (`cx.get::<T>()`) and the decide span (`cx.annotate`). In a proof t
 
 `rejected` and `replied` type-check against the last `when`: they take only that command's `Rejection` and `Reply`.
 
+A step names a block as upstream's does, by its value: a view, a stream, a query, a saga, a signal and a
+compaction are unit types (`.view(AccountSummary, "a-1", ..)`, `.saga(ExecuteTransfer, "t-1", ..)`). An
+external operation's type is its input, so the steps about calls name it as a type (`.succeed::<Score>(..)`). A
+query's input, a saga's input and a signal's value are anything that converts into them (`.query(TodoById, "t-1",
+..)`).
+
 | Step | What it does |
 | --- | --- |
 | `given(ref, events)` | Records history. It reaches views, never policies. |
@@ -67,17 +73,18 @@ was provided (`cx.get::<T>()`) and the decide span (`cx.annotate`). In a proof t
 | `any_order([..])` / `in_order([..])` | Group events inside a `then` when the model does not order them. They nest. |
 | `rejected(r)` / `replied(v)` | The last command's rejection or reply. An unasserted rejection fails the story. |
 | `state(ref, expected)` / `state_is(ref, fn)` | An aggregate's state: the whole state, a pattern (`Matches`), or a predicate. |
-| `view::<V>(key, expected)` / `view_is` / `view_none` | A view key's state, the same way. |
-| `emitted::<V, _>(key, events)` / `emitted_nothing` / `emitted_is` | The events a view key emitted, in order (each a value or a pattern), or a predicate over its `Emission`s. |
-| `streamed::<St, _>(key, entries)` / `streamed_nothing::<St>(key)` | The next entries appended to a stream key since the last `streamed` on it (each a value or a pattern); later ones stay new. |
-| `query::<Q>(input, expected)` / `query_is` / `query_rejected` | Ask a query as the services provided so far: its answer matches (a value or a pattern), passes a check, or it refuses the caller (assert with `rejected` next; unasserted, the story fails). A paged query answers its first page at its default size. |
-| `query_page::<Q>(input, page, expected)` / `query_rows` / `query_page_is` / `query_page_rejected` | The same for one page of an `AnswersPages` query (`PageOptions::new().after(cursor).take(n)`); `query_rows` expects the page's rows. A query that answers one result has no pages: these do not compile for it. |
+| `view(V, key, expected)` / `view_is` / `view_none(V, key)` | A view key's state, the same way. |
+| `emitted(V, key, events)` / `emitted_nothing` / `emitted_is` | The events a view key emitted, in order (each a value or a pattern), or a predicate over its `Emission`s. |
+| `streamed(St, key, entries)` / `streamed_nothing(St, key)` | The next entries appended to a stream key since the last `streamed` on it (each a value or a pattern); later ones stay new. |
+| `query(Q, input, expected)` / `query_is` / `query_rejected` | Ask a query as the services provided so far: its answer matches (a value or a pattern), passes a check, or it refuses the caller (assert with `rejected` next; unasserted, the story fails). A paged query answers its first page at its default size. |
+| `query_page(Q, input, page, expected)` / `query_rows` / `query_page_is` / `query_page_rejected` | The same for one page of a paged query (`PageOptions::new().after(cursor).take(n)`); `query_rows` expects the page's rows. A query that answers one result has no pages: these do not compile for it. |
 | `provide(service)` / `provide_with(fn)` | Stands in for middleware: `decide` reads it with `cx.get::<T>()`. |
-| `clock(Timestamp)` / `advance(Duration)` | Moves time forward: scheduled commands and saga waits that are due fire. A time before the clock's fails the step. |
+| `clock(at)` / `advance(Duration)` | Moves time forward, to a `Timestamp` or its RFC 3339 text (`"2026-01-02T09:00:00Z"`, or a date): scheduled commands and saga waits that are due fire. A time before the clock's, or text that is no time, fails the step. |
 | `call(\|op: &Op\| ..)`, `succeed` / `fail` / `die` | Check the arguments of a call to a stubbed operation, then answer it. `*_as("tag", ..)` when several wait. |
 | `returned::<Op>(v)` / `failed::<Op>(e)` / `died::<Op>()` | How a real call (through `InMemory::adapter` or `adapter_exit`) ended. |
-| `rewrite(ref, r)` / `rewrite_with(ref, r, options)` / `compact::<C>(ref)`, `quietly()` | Rewrite or compact an instance (see "Rewrites and compactions"); `quietly().rewrite(..)` hides the step from the `then`s after it. |
-| `start::<S>`, `signal::<S, G>`, `saga::<S>(key, expected)` | Start a saga, complete a signal it waits on, check where a run is: a `SagaStatus` (`Died(defect)` must read the same), or `SagaExpected::Died` for any defect. |
+| `rewrite(ref, r)` / `rewrite_with(ref, r, options)` / `compact(ref, C)`, `quietly()` | Rewrite or compact an instance (see "Rewrites and compactions"); `quietly().rewrite(..)` hides the step from the `then`s after it. |
+| `start(S, key, input)`, `signal(S, key, G, value)`, `saga(S, key, expected)` | Start a saga, complete a signal it waits on, check where a run is: a `SagaStatus` (`Died(defect)` must read the same), or `SagaExpected::Died` for any defect. |
+| `with(steps)` | Adds a group of steps, a fn over a story written once for many (upstream's `asSam = Story.provide(CurrentActor, sam)`): `fn as_sam<R, L>(story: Story<R, L>) -> Story<R, L> { story.provide(..) }`, then `.with(as_sam)`. |
 
 A story runs **every order of concurrent work that can matter**: when several units of work (a policy's reaction
 to one event, sends and all; a saga's step, which ends at each command it sends; a scheduled command firing) are

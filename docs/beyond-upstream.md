@@ -12,5 +12,4 @@ Upstream specifies and verifies event-sourced models only. This crate adds, with
 - `Verify::driver`: invariants read through queries, "the system never dies", and conformance to a reference
   driver (`conforms_to`, `probe`), each broken property reported with the shortest sequence found, as a story,
   a walk's shrunk first.
-- `ModelBuilder::query_by` and `paged_query_by`: a model answering a query declared in another crate.
 

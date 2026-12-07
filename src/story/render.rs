@@ -59,7 +59,7 @@ fn line(step: &Step, dialect: &dyn Dialect) -> String {
         },
         Step::Clock { at } => match at {
             ClockAt::At(at) => ScriptStep::Clock(*at).to_string(),
-            ClockAt::Invalid(text) => format!(".clock(ClockAt::Invalid({text:?}.to_string()))"),
+            ClockAt::Invalid(text) => format!(".clock({text:?})"),
         },
         Step::Advance { by } => match by {
             Advance::By(by) => format!(".advance(Duration::from_millis({}))", by.as_millis()),
@@ -71,8 +71,8 @@ fn line(step: &Step, dialect: &dyn Dialect) -> String {
     }
 }
 
-/// A query step: a typed story's method on the query's type, or a dynamic
-/// story's on its name, which always names a page.
+/// A query step: a typed story's, naming the query by its value, or a
+/// dynamic story's, naming it by its name and always a page.
 fn asked(step: &QueryStep, dialect: &dyn Dialect) -> String {
     let input = dialect.show(&step.input);
     let typed = step.query.ty.is_some();
@@ -108,15 +108,11 @@ fn asked(step: &QueryStep, dialect: &dyn Dialect) -> String {
     call(&step.query, typed, &method, &args)
 }
 
-/// `.method::<Query>(args)` for a typed query, `.method("Query", args)` for a named one.
+/// `.method(Query, args)` for a typed query, `.method("Query", args)` for a named one.
 fn call(query: &Key, typed: bool, method: &str, args: &[String]) -> String {
-    if typed {
-        format!(".{method}::<{}>({})", query.name(), args.join(", "))
-    } else {
-        let mut named = vec![format!("{:?}", query.name().as_str())];
-        named.extend_from_slice(args);
-        format!(".{method}({})", named.join(", "))
-    }
+    let query =
+        if typed { query.name().to_string() } else { format!("{:?}", query.name().as_str()) };
+    format!(".{method}({query}, {})", args.join(", "))
 }
 
 /// What a check expects: its value or pattern (a typed story's), wrapped

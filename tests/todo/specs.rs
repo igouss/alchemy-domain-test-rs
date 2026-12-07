@@ -10,7 +10,7 @@ use todo_service::*;
 
 fn a_todo_is_added_at_the_time_and_completed() -> Story {
     Story::new()
-        .clock(at("2026-03-01T09:00:00Z"))
+        .clock("2026-03-01T09:00:00Z")
         .when(add("t-1", "milk"))
         .replied(todo("t-1", "milk", false, at("2026-03-01T09:00:00Z")))
         .when(add("t-1", "again"))
@@ -20,8 +20,8 @@ fn a_todo_is_added_at_the_time_and_completed() -> Story {
         .advance(Duration::from_secs(60))
         .when(complete("t-1"))
         .replied(todo("t-1", "milk", true, at("2026-03-01T09:00:00Z")))
-        .query::<TodoById>("t-1".into(), todo("t-1", "milk", true, at("2026-03-01T09:00:00Z")))
-        .query_rejected::<TodoById>("t-9".into())
+        .query(TodoById, "t-1", todo("t-1", "milk", true, at("2026-03-01T09:00:00Z")))
+        .query_rejected(TodoById, "t-9")
         .rejected(NoSuchTodo { id: "t-9".into() })
 }
 
@@ -30,7 +30,8 @@ fn todos_are_listed_a_page_at_a_time() -> Story {
         .when(add("t-3", "bread"))
         .when(add("t-1", "milk"))
         .when(add("t-2", "eggs"))
-        .query_page::<Todos>(
+        .query_page(
+            Todos,
             (),
             PageOptions::new(),
             Page {
@@ -38,12 +39,13 @@ fn todos_are_listed_a_page_at_a_time() -> Story {
                 cursor: Some("t-2".into()),
             },
         )
-        .query_rows::<Todos>(
+        .query_rows(
+            Todos,
             (),
             PageOptions::new().after("t-2"),
             [todo("t-3", "bread", false, START)],
         )
-        .query_page_is::<Todos>((), PageOptions::new().take(10), |page| {
+        .query_page_is(Todos, (), PageOptions::new().take(10), |page| {
             (page.entries.len() == 3)
                 .then_some(())
                 .ok_or_else(|| format!("{} todos on a page of at most 3", page.entries.len()))
@@ -57,7 +59,7 @@ fn a_removed_todo_is_gone() -> Story {
         .replied(())
         .when(remove("t-1"))
         .rejected(NoSuchTodo { id: "t-1".into() })
-        .query::<TodoCounts>((), Counts { open: 0, done: 0 })
+        .query(TodoCounts, (), Counts { open: 0, done: 0 })
         .holds("TheCountsAddUp", the_counts_add_up)
 }
 
@@ -69,7 +71,7 @@ fn completing_twice_changes_nothing() -> Story {
         .replied(todo("t-1", "milk", true, START))
         .when(complete("t-1"))
         .replied(todo("t-1", "milk", true, START))
-        .query::<TodoCounts>((), Counts { open: 1, done: 1 })
+        .query(TodoCounts, (), Counts { open: 1, done: 1 })
         .holds("TheCountsAddUp", the_counts_add_up)
 }
 

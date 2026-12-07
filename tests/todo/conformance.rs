@@ -31,7 +31,7 @@ fn the_shortest_divergence_from_the_model_is_a_story_of_what_the_model_answers()
         .expect_err("the store miscounts a second completion");
     let story = completed_twice(
         "2026-02-01T00:00:00.000Z",
-        ".query::<TodoCounts>((), Counts { open: 0, done: 1 })",
+        ".query(TodoCounts, (), Counts { open: 0, done: 1 })",
     );
     assert_eq!(
         not.message,

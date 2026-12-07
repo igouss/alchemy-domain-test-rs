@@ -274,7 +274,7 @@ fn a_rule_broken_at_some_times_only_is_violated_at_a_time_the_printed_story_repr
     assert!(now < NEW_YEAR, "{proof}");
     assert_eq!(
         found.steps.first().map(ToString::to_string),
-        Some(format!(".clock(Timestamp::parse({:?}).unwrap())", found.now)),
+        Some(format!(".clock({:?})", found.now)),
         "{proof}"
     );
     assert_eq!(
@@ -328,11 +328,7 @@ fn verify_leaves_a_rule_broken_at_some_times_only_unproved_with_the_clock_it_bre
         panic!("{not}")
     };
     assert!(Timestamp::parse(&found.now).is_some_and(|now| now < NEW_YEAR), "{not}");
-    assert!(
-        not.message.contains(&format!(".clock(Timestamp::parse({:?}).unwrap())", found.now)),
-        "{}",
-        not.message
-    );
+    assert!(not.message.contains(&format!(".clock({:?})", found.now)), "{}", not.message);
 }
 
 /// 2030-01-01T00:00:00Z: later than the search starts (2026-01-01).
@@ -389,7 +385,6 @@ fn verify_sends_a_counterexample_at_its_time_and_breaks_a_rule_broken_at_later_t
         .unwrap_or_else(|| panic!("{not}"));
     assert_eq!(rule.standing, Standing::Broken, "{not}");
     assert!(not.message.contains("Futures.NonNegative (invariant) is broken"), "{not}");
-    // The story moves the clock to the counterexample's time, then sends Late.
     let story_of = rule.story.as_ref().unwrap_or_else(|| panic!("{not}"));
     let (at, now) = (story_of.iter().enumerate())
         .find_map(|(at, step)| match step {

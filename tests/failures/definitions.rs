@@ -22,10 +22,9 @@ fn a_command_of_an_aggregate_the_model_lacks_fails_the_step() {
     );
 }
 
-/// A query named `$name` that answers 0, waiting for what `$listed` lists.
+/// A query named `$name` that answers itself 0, waiting for what `$listed` lists.
 macro_rules! query {
     ($ty:ident, $name:literal $(, |$waits:ident| $listed:expr)?) => {
-        #[derive(Default)]
         struct $ty;
 
         impl Query for $ty {
@@ -38,7 +37,7 @@ macro_rules! query {
             })?
         }
 
-        impl Answers for $ty {
+        impl Answers<$ty> for $ty {
             fn answer(&self, (): &(), _: &Ask<'_>) -> Exit<i64, Never> {
                 Exit::Success(0)
             }
@@ -84,12 +83,12 @@ fn a_declaration_lists_every_problem() {
             Model::builder("QueryLonely")
                 .aggregate::<Account>()
                 .view::<AccountSummary>()
-                .query::<Totals>(),
+                .query(Totals, |_| Totals),
             "the model QueryLonely is not well defined:\n  - Totals waits for AccountCards, which is not in the Domain",
         ),
         // Query.test.ts, "refuses a model with a query named like one of its commands".
         (
-            Model::builder("QueryTwice").aggregate::<Account>().query::<Deposit>(),
+            Model::builder("QueryTwice").aggregate::<Account>().query(Deposit, |_| Deposit),
             "the model QueryTwice is not well defined:\n  - Two entities are named 'DepositMoney'",
         ),
         // Query.test.ts, "refuses a model with every query problem at once", but the paged
@@ -98,10 +97,10 @@ fn a_declaration_lists_every_problem() {
             Model::builder("QueryBroken")
                 .aggregate::<Account>()
                 .view::<AccountSummary>()
-                .query::<Named>()
-                .query::<Totals>()
-                .query::<Unheld>()
-                .query::<Totals>(),
+                .query(Named, |_| Named)
+                .query(Totals, |_| Totals)
+                .query(Unheld, |_| Unheld)
+                .query(Totals, |_| Totals),
             "the model QueryBroken is not well defined:\n  - two queries are named Totals\n  - Two entities are named 'AccountSummary'\n  - Totals waits for AccountCards, which is not in the Domain\n  - Unheld waits for LargeMovements, which is not in the Domain",
         ),
         // Projection.test.ts, "refuses a second writer for one stream".

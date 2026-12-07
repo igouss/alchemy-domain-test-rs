@@ -17,10 +17,11 @@ pub struct TodoApp<T> {
 pub const START: Timestamp = Timestamp::from_millis(1_767_225_600_000);
 
 impl<T: TodoStore + 'static> App for TodoApp<T> {
+    type Config = ();
     type Commands = (AddTodo, CompleteTodo, RemoveTodo);
     type Queries = (TodoById, Todos, TodoCounts);
 
-    fn start() -> impl Future<Output = Result<TodoApp<T>, Defect>> {
+    fn start((): &()) -> impl Future<Output = Result<TodoApp<T>, Defect>> {
         ready(Ok(TodoApp { store: T::default(), now: START }))
     }
 

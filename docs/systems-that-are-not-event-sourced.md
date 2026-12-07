@@ -11,10 +11,11 @@ projection:
 
 ```rust
 impl<T: TodoStore + 'static> App for TodoApp<T> {
+    type Config = ();                                     // what its driver starts each run's app from
     type Commands = (AddTodo, CompleteTodo, RemoveTodo);  // each with its Sends impl
     type Queries = (TodoById, Todos, TodoCounts);         // each with its Asks impl
 
-    fn start() -> impl Future<Output = Result<TodoApp<T>, Defect>> {  // each run of a story a fresh app
+    fn start((): &()) -> impl Future<Output = Result<TodoApp<T>, Defect>> {  // each run of a story a fresh app
         ready(Ok(TodoApp { store: T::default(), now: START }))
     }
 
@@ -38,15 +39,17 @@ impl<T: TodoStore + 'static> Asks<Todos> for TodoApp<T> {
 }
 
 pub fn todo_service() -> AppDriver<TodoApp<TodoTable>> {
-    AppDriver::new()
+    AppDriver::default()                                  // AppDriver::new(config) for an app that has one
 }
 ```
 
 - **Apps and drivers.** An `App` lists the commands it takes and the queries it answers, as tuples, each with
   its `Sends<C>` or `Asks<Q>` impl (a command listed without one does not compile); its methods return
   futures, so an app does real I/O where it awaits: an app with I/O writes `async fn`s, and one with nothing to
-  await, as the todo service, returns its answer at once with `std::future::ready`. `start` makes a fresh, isolated one per run (an empty store, a new
-  schema), and fails the story before any step when it cannot. An app that does not control its clock leaves
+  await, as the todo service, returns its answer at once with `std::future::ready`. `start` makes a fresh,
+  isolated one per run (an empty store, a new schema) from the app's `Config`, which its driver holds
+  (`AppDriver::new(config)`: a database's address, a pool, a fixture; `()` for an app that needs none), and
+  fails the story before any step when it cannot. An app that does not control its clock leaves
   `set_clock` and `advance` out: a story's `clock` or `advance` step fails on it, saying so. `AppDriver<A>`
   runs it as a `Driver`, the erased seam every story and verification runs on: it starts a session per run
   (`start`), sends a command (`send`), asks a query (`query`, for a page when it is paged), each named by a
@@ -55,7 +58,7 @@ pub fn todo_service() -> AppDriver<TodoApp<TodoTable>> {
   `InMemory::new(model)` runs it in memory, so one story holds of both.
 - **Stories of what a client sees.** A `Story` of what a client does and sees runs on any driver: `when(c)` with
   `replied(r)` / `rejected(r)` (typed against the last `when`; a rejection no step asserts fails the story),
-  `provide(service)`, `clock(t)` / `advance(d)`, the query steps (`query`, `query_is`, `query_rejected`,
+  `provide(service)`, `clock(at)` / `advance(d)`, the query steps (`query`, `query_is`, `query_rejected`,
   `query_page`, `query_rows`, `query_page_is`, `query_page_rejected`), and `holds(name, check)`: an `async`
   check that reads the system through a `Probe` (`probe.query::<Q>(input).await?`,
   `probe.query_page::<Q>(input, page)`), and fails the step with the `Violation` it returns (`?` makes one of a
@@ -139,7 +142,7 @@ the system answers as its reference does is broken: they answer TodoCounts(()) d
         .replied(Todo { id: "t-1", title: "milk", done: true, added: 2026-01-01T00:00:00.000Z })
         .when(CompleteTodo { id: "t-1" })
         .replied(Todo { id: "t-1", title: "milk", done: true, added: 2026-01-01T00:00:00.000Z })
-        .query::<TodoCounts>((), Counts { open: 0, done: 1 })
+        .query(TodoCounts, (), Counts { open: 0, done: 1 })
 
   ✓ the system never dies: checked, looked at 243 times
   ✗ the system answers as its reference does: broken, looked at 243 times
@@ -157,10 +160,9 @@ the system answers as its reference does is broken: they answer TodoCounts(()) d
   `depth`) that runs out, a session that does not start, or no commands given fail it as not done.
   `DriverReport` holds each breach's `Story`, whose values are shared, so unlike `Report` it is not `Send`.
 - **A model as the reference.** A reference model in a test crate decides the service's commands as any
-  aggregate does (`impl Handles<AddTodo> for TodoItem`), but cannot implement `Answers` for a query type of
-  the service's crate. `ModelBuilder::query_by::<Q>(|input, ask| ..)` and
-  `paged_query_by::<Q>(take, |input, page, ask| ..)` answer such a query with a closure that reads what `Ask`
-  gives (`tests/todo/todo_model.rs` answers `TodoById`, `Todos` and `TodoCounts` from its aggregates'
-  states). Values print as in a story's report: a `String` field's `"t-1"` is written `"t-1".into()` in Rust,
+  aggregate does (`impl Handles<AddTodo> for TodoItem`), and answers the service's queries with a handler of
+  its own, as any model does (`impl Answers<TodoById> for TodoItems`, registered with
+  `.query(TodoById, |_| TodoItems)`: `tests/todo/todo_model.rs` answers `TodoById`, `Todos` and `TodoCounts`
+  from its aggregates' states). Values print as in a story's report: a `String` field's `"t-1"` is written `"t-1".into()` in Rust,
   and a `Timestamp` field as `Timestamp::parse("..").unwrap()`.
 

@@ -32,7 +32,7 @@ fn a_compaction_archives_in_a_span_of_its_own_and_commits_history() {
     let sam = Account::at("sam-1");
     Story::new()
         .given(&sam, [opened("sam"), deposited(100, 100), withdrawn(30, 70)])
-        .compact::<BringForward>(&sam)
+        .compact(&sam, BringForward)
         .then(
             &sam,
             [AccountEvent::BalanceBroughtForward {

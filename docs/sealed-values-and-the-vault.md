@@ -32,7 +32,7 @@ Story::new()
     .when(set_address)
     .then(&contact, [ContactEvent::AddressSet { address: Sealed::in_test("c-1", "1 Main St".into()) }])
     .shred("c-1")
-    .query::<CustomerAddress>(of("c-1"), None)
+    .query(CustomerAddress, of("c-1"), None)
     .check_on(&InMemory::new(people()));
 ```
 

@@ -25,7 +25,7 @@ fn a_saga_run_starts_its_own_trace_linked_to_the_policy_that_started_it() {
         .then(&Account::at("a-1"), [withdrawn(200, 300)])
         .then(&Account::at("a-2"), [deposited(200, 200)])
         .then(&Transfer::at("t-1"), [requested(200), TransferEvent::TransferCompleted])
-        .saga::<ExecuteTransfer>("t-1", SagaStatus::Completed(()))
+        .saga(ExecuteTransfer, "t-1", SagaStatus::Completed(()))
         .check_on(&story);
 
     let request = one(&recorder, "Domain.decide Transfer.RequestTransfer");
@@ -70,14 +70,15 @@ fn a_saga_run_a_story_starts_is_its_own_flow() {
     let (story, recorder) = traced();
     Story::new()
         .given(&Account::at("a-1"), [deposited(50, 50)])
-        .start::<ExecuteTransfer>(
+        .start(
+            ExecuteTransfer,
             "t-9",
             TransferInput { from: "a-1".into(), to: "a-2".into(), amount: 20.into() },
         )
         .then(&Account::at("a-1"), [withdrawn(20, 30)])
         .then(&Account::at("a-2"), [deposited(20, 20)])
         .then_nothing(&Transfer::at("t-9"))
-        .saga::<ExecuteTransfer>("t-9", SagaStatus::Completed(()))
+        .saga(ExecuteTransfer, "t-9", SagaStatus::Completed(()))
         .check_on(&story);
 
     // Started from outside the model: nothing to link to, and the flow is
@@ -97,12 +98,12 @@ fn a_refused_run_counts_its_rejection() {
         .given(&Account::at("a-1"), [deposited(9000, 9000)])
         .when(transfer(6000))
         .then(&Transfer::at("t-1"), [requested(6000)])
-        .clock(Timestamp::parse("2026-01-02T00:00:00Z").expect("a time"))
+        .clock("2026-01-02T00:00:00Z")
         .then(
             &Transfer::at("t-1"),
             [TransferEvent::TransferFailed { reason: "not approved".into() }],
         )
-        .saga::<ExecuteTransfer>("t-1", SagaStatus::Rejected(TransferRefused::NotApproved))
+        .saga(ExecuteTransfer, "t-1", SagaStatus::Rejected(TransferRefused::NotApproved))
         .check_on(&story);
 
     let run = one(&recorder, "Domain.saga ExecuteTransfer");
@@ -122,7 +123,7 @@ fn a_run_still_waiting_when_the_story_ends_ends_interrupted() {
         .given(&Account::at("a-1"), [deposited(9000, 9000)])
         .when(transfer(6000))
         .then(&Transfer::at("t-1"), [requested(6000)])
-        .saga::<ExecuteTransfer>("t-1", SagaStatus::Running)
+        .saga(ExecuteTransfer, "t-1", SagaStatus::Running)
         .check_on(&story);
 
     // Every span ends: the run waiting for its approval, as interrupted.

@@ -58,7 +58,7 @@ impl<R, L> Story<R, L> {
     /// Compact one instance now (upstream's `Story.compact`) with the
     /// model's compaction `C`, as the run built it. The story fails when the
     /// roll-up would lose state. A `then` after it sees the roll-up's events.
-    pub fn compact<C: Compaction>(self, instance: &Ref<C::Aggregate>) -> Story<WhiteBox, L> {
+    pub fn compact<C: Compaction>(self, instance: &Ref<C::Aggregate>, _: C) -> Story<WhiteBox, L> {
         self.then_do(compact_step::<C>(instance, false))
     }
 
@@ -91,7 +91,7 @@ impl<R, L> Quietly<Story<R, L>> {
     }
 
     /// [`Story::compact`], quietly.
-    pub fn compact<C: Compaction>(self, instance: &Ref<C::Aggregate>) -> Story<WhiteBox, L> {
+    pub fn compact<C: Compaction>(self, instance: &Ref<C::Aggregate>, _: C) -> Story<WhiteBox, L> {
         self.0.then_do(compact_step::<C>(instance, true))
     }
 }

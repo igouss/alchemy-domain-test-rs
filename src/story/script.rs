@@ -9,7 +9,7 @@ use std::fmt;
 /// as the story's code is written: `.when(Deposit { amount: 5 })`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ScriptStep {
-    /// `.clock(Timestamp::parse("2026-01-01T00:00:00.000Z").unwrap())`
+    /// `.clock("2026-01-01T00:00:00.000Z")`
     Clock(Timestamp),
     /// The state the story goes on from, which a history has to reach: a comment.
     FromState(String),
@@ -47,7 +47,7 @@ impl fmt::Display for ScriptStep {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             ScriptStep::Clock(at) => {
-                write!(f, ".clock(Timestamp::parse({:?}).unwrap())", at.to_iso())
+                write!(f, ".clock({:?})", at.to_iso())
             }
             ScriptStep::FromState(state) => write!(f, "// from {state}, a state the rules allow"),
             ScriptStep::Provide(value) => write!(f, ".provide({value})"),
@@ -127,7 +127,7 @@ mod tests {
             story_lines(&steps, "  ").collect::<Vec<_>>(),
             [
                 "  Story::new()",
-                "      .clock(Timestamp::parse(\"2026-01-01T00:00:00.000Z\").unwrap())",
+                "      .clock(\"2026-01-01T00:00:00.000Z\")",
                 "      // from Counter { value: 1 }, a state the rules allow",
                 "      .provide(CurrentActor(\"sam\"))",
                 "      .when(Add(1))",

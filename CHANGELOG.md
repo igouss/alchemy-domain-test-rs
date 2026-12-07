@@ -2,6 +2,35 @@
 
 ## Unreleased
 
+- Steps name blocks as upstream's do, by value: `.view(AccountSummary, "a-1", ..)`, `.view_is`, `.view_none`,
+  `.emitted(V, key, ..)`, `.emitted_nothing`, `.emitted_is`, `.streamed(AccountCard, "sam-1", [..])`,
+  `.streamed_nothing`, `.start(S, key, input)`, `.signal(S, key, G, value)` (upstream's argument order),
+  `.saga(ExecuteTransfer, "t-1", ..)`, `.compact(&instance, BringForward)` (upstream's order, as `rewrite`),
+  and every query step, `.query(AccountTotal, input, expected)` to `.query_page_rejected(Q, input, page)`,
+  where they took the block as a type parameter (`.view::<AccountSummary>("a-1", ..)`). An operation's type is
+  its input, so the steps about calls keep theirs (`.succeed::<Score>(..)`). A query's input, a saga's input
+  and a signal's value take anything that converts into them (`.query(TodoById, "t-1", ..)`). A story writes
+  its query steps back the same way (`.query(AccountTotal, ForAccount { .. }, ..)`, where it wrote
+  `.query::<AccountTotal>(..)`).
+- `.clock(at)` takes a `Timestamp` or its RFC 3339 text (`.clock("2026-01-02T09:00:00Z")`, or a date); text
+  that is no time fails the step (`Clock: soon is not a time`), as the dynamic layer's did. `ClockAt` converts
+  from `&str` and `String`. A verification's counterexample and a story's `Display` write the step as
+  `.clock("2026-01-01T00:00:00.000Z")`, where they wrote `.clock(Timestamp::parse("..").unwrap())` (and
+  `.clock(ClockAt::Invalid(..))` for text that is no time).
+- `Story::with(steps)` adds a group of steps, a fn over a story written once and used by many (upstream's
+  `asSam = Story.provide(CurrentActor, sam)`).
+- A query's declaration is a unit type, apart from its handler, as upstream's declaration is apart from its
+  `toLayer`: `struct AccountTotal;` implements `Query`, and a handler that holds the store implements
+  `Answers<AccountTotal>` (or `AnswersPages<Q>` for a paged query), registered with
+  `.query(AccountTotal, |r| LedgerTotals { store: r.shared() })` or `.paged_query(Q, make)`. One handler may
+  answer several queries, and a handler may be of another crate than its query, so `query_with`,
+  `paged_query_with`, `query_by` and `paged_query_by` are removed, and `query::<Q>()`/`paged_query::<Q>()`
+  take the query and its handler's factory. The bank's handlers are `LedgerTotals` and `LedgerMovements`, the
+  people model's `AddressBook`. `Host::query_page` takes any `PagedQuery`.
+- An app carries its configuration: `App` declares `type Config` and `start(config: &Self::Config)`, and
+  `AppDriver::new(config)` holds what each run's app starts from (a database's address, a pool, a fixture);
+  every run still starts a fresh app. An app that needs nothing has `type Config = ()` and its driver is
+  `AppDriver::default()`.
 - One story, run on any driver. `Story` (module `story`, in the prelude) replaces `Scenario` and `spec::Spec`:
   `Story::new()` holds only steps, and the system is given once, at the end: `check_on(&driver)`,
   `outcome_on(&driver)` or `run_on(&driver).await`. The model runs in memory as a driver, configured where

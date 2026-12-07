@@ -98,7 +98,6 @@ pub use script::ScriptStep;
 pub use step::{Quietly, Sent};
 pub use typed::{After, Asked};
 
-// What the runner's parts share, each from the part that defines it.
 pub(crate) use dialect::{Dialect, RustDialect};
 use dialect::{Ended, Term};
 pub(crate) use dyn_story::DynStory;
@@ -239,7 +238,8 @@ pub(crate) async fn run_in_memory(
 ///         .when(DepositMoney { account_id: "a-1".into(), amount: 100.into() })
 ///         .when(DepositMoney { account_id: "a-1".into(), amount: 50.into() })
 ///         .replied(Balance { balance: 150.into() })
-///         .query::<AccountTotal>(
+///         .query(
+///             AccountTotal,
 ///             ForAccount { account: "a-1".into() },
 ///             Total { total: 150.into(), movements: 2 },
 ///         )
@@ -255,7 +255,7 @@ pub(crate) async fn run_in_memory(
 ///     .when(DepositMoney { account_id: "a-1", amount: 100 })
 ///     .when(DepositMoney { account_id: "a-1", amount: 50 })
 ///     .replied(Balance { balance: 150 })
-///     .query::<AccountTotal>(ForAccount { account: "a-1" }, Total { total: 150, movements: 2 })
+///     .query(AccountTotal, ForAccount { account: "a-1" }, Total { total: 150, movements: 2 })
 /// ```
 ///
 /// each value as its `Debug` form (which may need writing as Rust: `.into()`
@@ -302,6 +302,27 @@ impl<R, L> Story<R, L> {
     /// The same story with steps added, typed for its reach and for what its last step is.
     fn then_do<Reach, Last>(self, add: impl FnOnce(DynStory) -> DynStory) -> Story<Reach, Last> {
         Story { steps: add(self.steps), reach: PhantomData }
+    }
+
+    /// The story with a group of steps added: `steps`, a fn over a story,
+    /// written once and used by many stories (upstream's
+    /// `asSam = Story.provide(CurrentActor, sam)`, spread into their steps).
+    ///
+    /// ```
+    /// # use alchemy_domain_test::prelude::*;
+    /// # use bank_domain::*;
+    /// fn as_sam<R, L>(story: Story<R, L>) -> Story<R, L> {
+    ///     story.provide(CurrentActor::Customer("sam".into()))
+    /// }
+    ///
+    /// Story::new()
+    ///     .with(as_sam)
+    ///     .when(DepositMoney { account_id: "a-1".into(), amount: 100.into() })
+    ///     .replied(Balance { balance: 100.into() })
+    ///     .check_on(&InMemory::new(bank()));
+    /// ```
+    pub fn with<R2, L2>(self, steps: impl FnOnce(Story<R, L>) -> Story<R2, L2>) -> Story<R2, L2> {
+        steps(self)
     }
 
     /// Write its reports and its `Display` in another dialect: how values

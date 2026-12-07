@@ -40,7 +40,7 @@ fn verify_finds_the_sequence_that_breaks_a_rule() {
             "    Story::new()",
             "        .when(StartTrial { id: \"t-1\", email: \"t-1@example.com\" })",
             "        .when(ConvertTrial { id: \"t-1\" })",
-            "        .clock(Timestamp::parse(\"2026-01-15T00:00:00.000Z\").unwrap())",
+            "        .clock(\"2026-01-15T00:00:00.000Z\")",
             "",
             "  ✗ Trial.AConvertedTrialNeverExpires (transition): broken, looked at 106 times",
             "  26 sequences run",
@@ -57,7 +57,7 @@ fn verify_finds_the_sequence_that_breaks_a_rule() {
     let replayed = Story::new()
         .when(StartTrial { id: "t-1".into(), email: "t-1@example.com".into() })
         .when(ConvertTrial { id: "t-1".into() })
-        .clock(Timestamp::parse("2026-01-15T00:00:00.000Z").unwrap())
+        .clock("2026-01-15T00:00:00.000Z")
         .then(&t1, [trial_started("t-1"), TrialEvent::TrialConverted, TrialEvent::TrialExpired])
         .outcome_on(&model);
     EXPIRY_IGNORES_CONVERSION.with(|flag| flag.set(false));

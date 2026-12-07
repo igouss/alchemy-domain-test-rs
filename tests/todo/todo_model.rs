@@ -4,7 +4,7 @@
 //! second implementation every story of the service holds of.
 
 use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::query::{Ask, Page, PageRequest};
+use alchemy_domain_test::query::{Ask, Page, PageRequest, Take};
 use todo_service::*;
 
 /// One todo, by its id: there once it is added, until it is removed.
@@ -130,41 +130,54 @@ fn every_todo(ask: &Ask<'_>) -> Vec<Todo> {
     todos
 }
 
-fn by_id(id: &String, ask: &Ask<'_>) -> Exit<Todo, NoSuchTodo> {
-    let state = ask.world().state(&TodoItem::at(id));
-    if state.there {
-        Exit::Success(state.todo(id))
-    } else {
-        Exit::Failure(NoSuchTodo { id: id.clone() })
+/// Answers the service's queries from the todos' states.
+pub struct TodoItems;
+
+impl Answers<TodoById> for TodoItems {
+    fn answer(&self, id: &String, ask: &Ask<'_>) -> Exit<Todo, NoSuchTodo> {
+        let state = ask.world().state(&TodoItem::at(id));
+        if state.there {
+            Exit::Success(state.todo(id))
+        } else {
+            Exit::Failure(NoSuchTodo { id: id.clone() })
+        }
     }
 }
 
-fn page_of(page: &PageRequest, ask: &Ask<'_>) -> Exit<Page<Todo>, Never> {
-    let take = usize::try_from(page.take).unwrap_or(usize::MAX);
-    let mut after = (every_todo(ask).into_iter())
-        .filter(|todo| page.after.as_ref().is_none_or(|after| todo.id > *after));
-    let entries: Vec<Todo> = after.by_ref().take(take).collect();
-    let cursor =
-        (after.next().is_some()).then(|| entries.last().map(|todo| todo.id.clone())).flatten();
-    Exit::Success(Page { entries, cursor })
+impl AnswersPages<Todos> for TodoItems {
+    fn take(&self) -> Take {
+        TAKE
+    }
+
+    fn answer_page(&self, (): &(), page: &PageRequest, ask: &Ask<'_>) -> Exit<Page<Todo>, Never> {
+        let take = usize::try_from(page.take).unwrap_or(usize::MAX);
+        let mut after = (every_todo(ask).into_iter())
+            .filter(|todo| page.after.as_ref().is_none_or(|after| todo.id > *after));
+        let entries: Vec<Todo> = after.by_ref().take(take).collect();
+        let cursor =
+            (after.next().is_some()).then(|| entries.last().map(|todo| todo.id.clone())).flatten();
+        Exit::Success(Page { entries, cursor })
+    }
 }
 
-fn counts_of(ask: &Ask<'_>) -> Exit<Counts, Never> {
-    let todos = every_todo(ask);
-    let done = todos.iter().filter(|todo| todo.done).count();
-    Exit::Success(Counts {
-        open: i64::try_from(todos.len() - done).unwrap_or(i64::MAX),
-        done: i64::try_from(done).unwrap_or(i64::MAX),
-    })
+impl Answers<TodoCounts> for TodoItems {
+    fn answer(&self, (): &(), ask: &Ask<'_>) -> Exit<Counts, Never> {
+        let todos = every_todo(ask);
+        let done = todos.iter().filter(|todo| todo.done).count();
+        Exit::Success(Counts {
+            open: i64::try_from(todos.len() - done).unwrap_or(i64::MAX),
+            done: i64::try_from(done).unwrap_or(i64::MAX),
+        })
+    }
 }
 
 /// The todo list, event-sourced.
 pub fn todo_model() -> Model {
     Model::builder("Todos")
         .aggregate::<TodoItem>()
-        .query_by::<TodoById>(by_id)
-        .paged_query_by::<Todos>(TAKE, |(), page, ask| page_of(page, ask))
-        .query_by::<TodoCounts>(|(), ask| counts_of(ask))
+        .query(TodoById, |_| TodoItems)
+        .paged_query(Todos, |_| TodoItems)
+        .query(TodoCounts, |_| TodoItems)
         .build()
         .expect("the todo list is well defined")
 }

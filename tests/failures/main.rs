@@ -21,10 +21,6 @@ fn withdraw(amount: i64) -> WithdrawMoney {
     WithdrawMoney { account_id: "a-1".into(), amount: amount.into() }
 }
 
-fn at(text: &str) -> Timestamp {
-    Timestamp::parse(text).expect("a time")
-}
-
 fn failure<R>(story: &Story<R, impl Sized>) -> StoryFailure
 where
     InMemory: Runs<R>,

@@ -16,12 +16,9 @@ pub struct NotYourAccount {
     pub account: Str,
 }
 
-/// One account's movements, for its owner, a page at a time: the handler
-/// checks who asks, then reads the ledger the `Ledger` projection writes.
+/// One account's movements, for its owner, a page at a time.
 #[derive(Debug)]
-pub struct AccountMovements {
-    pub store: Rc<LedgerStore>,
-}
+pub struct AccountMovements;
 
 impl Query for AccountMovements {
     const NAME: &'static str = "AccountMovements";
@@ -30,7 +27,14 @@ impl Query for AccountMovements {
     type Rejection = NotYourAccount;
 }
 
-impl AnswersPages for AccountMovements {
+/// Answers [`AccountMovements`]: checks who asks, then reads the ledger
+/// the `Ledger` projection writes.
+#[derive(Debug)]
+pub struct LedgerMovements {
+    pub store: Rc<LedgerStore>,
+}
+
+impl AnswersPages<AccountMovements> for LedgerMovements {
     fn take(&self) -> Take {
         Take { default: 2, max: 3 }
     }

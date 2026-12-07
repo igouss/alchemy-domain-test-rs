@@ -69,13 +69,13 @@ fn only_the_owner_may_withdraw() {
 fn a_view_folds_the_events_it_is_given() {
     let a1 = Account::at("a-1");
     Story::new()
-        .view_none::<AccountSummary>("a-1")
+        .view_none(AccountSummary, "a-1")
         .given(&a1, [deposited(100, 100)])
         .when(deposit("a-1", 50))
         .then(&a1, [deposited(50, 150)])
-        .view_is::<AccountSummary>("a-1", |summary| summary.balance == 150)
-        .view_is::<AccountSummary>("a-1", |summary| summary.movements == 2)
-        .view_none::<AccountSummary>("a-2")
+        .view_is(AccountSummary, "a-1", |summary| summary.balance == 150)
+        .view_is(AccountSummary, "a-1", |summary| summary.movements == 2)
+        .view_none(AccountSummary, "a-2")
         .check_on(&in_memory());
 }
 
@@ -149,8 +149,8 @@ fn a_transfer_moves_money_between_two_accounts() {
                 TransferEvent::TransferCompleted,
             ],
         )
-        .saga::<ExecuteTransfer>("t-1", SagaStatus::Completed(()))
-        .saga::<ExecuteTransfer>("t-2", SagaStatus::NotStarted)
+        .saga(ExecuteTransfer, "t-1", SagaStatus::Completed(()))
+        .saga(ExecuteTransfer, "t-2", SagaStatus::NotStarted)
         .check_on(&in_memory());
 }
 
@@ -180,7 +180,7 @@ fn a_transfer_the_destination_refuses_is_refunded() {
                 TransferEvent::TransferFailed { reason: "destination refused".into() },
             ],
         )
-        .saga::<ExecuteTransfer>("t-1", SagaStatus::Rejected(TransferRefused::DestinationRefused))
+        .saga(ExecuteTransfer, "t-1", SagaStatus::Rejected(TransferRefused::DestinationRefused))
         .check_on(&in_memory());
 }
 
@@ -203,15 +203,15 @@ fn a_large_transfer_waits_for_approval() {
                 amount: 6000.into(),
             }],
         )
-        .saga::<ExecuteTransfer>("t-1", SagaStatus::Running)
-        .signal::<ExecuteTransfer, Approval>("t-1", true)
+        .saga(ExecuteTransfer, "t-1", SagaStatus::Running)
+        .signal(ExecuteTransfer, "t-1", Approval, true)
         // The withdrawal is large, so the fraud policy scores it while the saga goes on.
         .call(|score: &Score| score.account_id == "a-1" && score.amount == 6000)
         .succeed::<Score>(Scored { risk: 3.into() })
         .then(&a1, [withdrawn(6000, 3000)])
         .then(&a2, [deposited(6000, 6000)])
         .then(&t1, [TransferEvent::TransferCompleted])
-        .saga::<ExecuteTransfer>("t-1", SagaStatus::Completed(()))
+        .saga(ExecuteTransfer, "t-1", SagaStatus::Completed(()))
         .check_on(&in_memory());
 }
 
@@ -235,11 +235,11 @@ fn a_large_transfer_nobody_approves_times_out() {
             }],
         )
         .advance(Duration::from_secs(3600))
-        .saga::<ExecuteTransfer>("t-1", SagaStatus::Running)
-        .clock(Timestamp::parse("2026-01-02T00:00:00Z").expect("a time"))
+        .saga(ExecuteTransfer, "t-1", SagaStatus::Running)
+        .clock("2026-01-02T00:00:00Z")
         .then(&t1, [TransferEvent::TransferFailed { reason: "not approved".into() }])
         .then_nothing(&a1)
-        .saga::<ExecuteTransfer>("t-1", SagaStatus::Rejected(TransferRefused::NotApproved))
+        .saga(ExecuteTransfer, "t-1", SagaStatus::Rejected(TransferRefused::NotApproved))
         .check_on(&in_memory());
 }
 
@@ -248,14 +248,15 @@ fn a_saga_is_started_from_outside_the_model() {
     let (a1, a2) = (Account::at("a-1"), Account::at("a-2"));
     Story::new()
         .given(&a1, [deposited(50, 50)])
-        .start::<ExecuteTransfer>(
+        .start(
+            ExecuteTransfer,
             "t-9",
             TransferInput { from: "a-1".into(), to: "a-2".into(), amount: 20.into() },
         )
         .then(&a1, [withdrawn(20, 30)])
         .then(&a2, [deposited(20, 20)])
         .then_nothing(&Transfer::at("t-9"))
-        .saga::<ExecuteTransfer>("t-9", SagaStatus::Completed(()))
+        .saga(ExecuteTransfer, "t-9", SagaStatus::Completed(()))
         .check_on(&in_memory());
 }
 

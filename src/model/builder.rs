@@ -5,15 +5,11 @@ use crate::aggregate::Aggregate;
 use crate::aggregate::aggregate_spec;
 use crate::decision::{Decision, decision_spec};
 use crate::dynamic::ModelSpec;
-use crate::message::Exit;
 use crate::policy::Policy;
 use crate::policy::policy_spec;
 use crate::projection::projection_spec;
 use crate::projection::{Projection, Stream, stream_spec};
-use crate::query::{
-    Answers, AnswersPages, Ask, Page, PageRequest, PagedQuery, Query, Take, paged_query_by_spec,
-    paged_query_spec, query_by_spec, query_spec,
-};
+use crate::query::{Answers, AnswersPages, PagedQuery, Query, paged_query_spec, query_spec};
 use crate::rewrite::{Compaction, Rewrite, compaction_spec, rewrite_spec};
 use crate::saga::{Saga, saga_spec};
 use crate::view::View;
@@ -109,61 +105,28 @@ impl ModelBuilder {
         self.lower(|spec| spec.compaction(compaction))
     }
 
-    /// A query that answers one result, which each run of the model builds
-    /// afresh as `Q::default()`.
-    pub fn query<Q: Answers + Default>(self) -> Self {
-        self.query_with(|_| Q::default())
-    }
-
-    /// A query that answers one result, which each run builds afresh with
+    /// The query `Q`, answered by the handler each run builds afresh with
     /// `make`, with the store it reads, over that run's [`Resources`]:
-    /// `query_with(|r| AccountTotal { store: r.shared() })`.
-    pub fn query_with<Q: Answers>(self, make: impl Fn(&mut Resources) -> Q + 'static) -> Self {
-        let query = query_spec(make);
+    /// `.query(AccountTotal, |r| LedgerTotals { store: r.shared() })`. The
+    /// handler is any type that [`Answers`] it, of this crate or another.
+    pub fn query<Q: Query, H: Answers<Q>>(
+        self,
+        _: Q,
+        make: impl Fn(&mut Resources) -> H + 'static,
+    ) -> Self {
+        let query = query_spec::<Q, H>(make);
         self.lower(|spec| spec.query(query))
     }
 
-    /// A paged query, which each run of the model builds afresh as
-    /// `Q::default()`.
-    pub fn paged_query<Q: AnswersPages + Default>(self) -> Self {
-        self.paged_query_with(|_| Q::default())
-    }
-
-    /// A paged query each run builds afresh with `make`, with the store it
-    /// reads, over that run's [`Resources`]: a run's page sizes are
-    /// [`take`](AnswersPages::take) of the value it built.
-    pub fn paged_query_with<Q: AnswersPages>(
+    /// The paged query `Q`, answered a page at a time by the handler each
+    /// run builds afresh with `make`: a run's page sizes are
+    /// [`take`](AnswersPages::take) of the handler it built.
+    pub fn paged_query<Q: PagedQuery, H: AnswersPages<Q>>(
         self,
-        make: impl Fn(&mut Resources) -> Q + 'static,
+        _: Q,
+        make: impl Fn(&mut Resources) -> H + 'static,
     ) -> Self {
-        let query = paged_query_spec(make);
-        self.lower(|spec| spec.query(query))
-    }
-
-    /// A query declared in another crate, answered by `answer`: a query of a
-    /// contract the model shares with another implementation of the system
-    /// (a service that is not event-sourced, behind a
-    /// [`Driver`](crate::driver::Driver)), which the model's crate cannot
-    /// implement [`Answers`] for. Its handler is `answer`, in every run: it
-    /// reads what [`Ask`] gives (the model as it stands, who asks, the time)
-    /// and keeps nothing of its own between asks.
-    pub fn query_by<Q: Query>(
-        self,
-        answer: impl Fn(&Q::Input, &Ask<'_>) -> Exit<Q::Output, Q::Rejection> + 'static,
-    ) -> Self {
-        let query = query_by_spec::<Q>(answer);
-        self.lower(|spec| spec.query(query))
-    }
-
-    /// A paged query declared in another crate, answered a page at a time by
-    /// `answer` with these page sizes: see [`query_by`](Self::query_by). The
-    /// handler is given the page asked for, its `take` clamped to them.
-    pub fn paged_query_by<Q: PagedQuery>(
-        self,
-        take: Take,
-        answer: impl Fn(&Q::Input, &PageRequest, &Ask<'_>) -> Exit<Page<Q::Row>, Q::Rejection> + 'static,
-    ) -> Self {
-        let query = paged_query_by_spec::<Q>(take, answer);
+        let query = paged_query_spec::<Q, H>(make);
         self.lower(|spec| spec.query(query))
     }
 

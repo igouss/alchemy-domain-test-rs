@@ -26,7 +26,8 @@ fn a_rewrite_changes_the_events_the_state_and_every_view() {
         .given(&sam, [opened("sam"), deposited(100, 100)])
         .rewrite(&sam, forget_sam())
         .state_is(&sam, |account| account.owner == Some("".into()))
-        .view::<AccountHolder>(
+        .view(
+            AccountHolder,
             "sam-1",
             Holder { owner: Some(Str::default()), balance: 100.into(), folded: 2 },
         )
@@ -55,11 +56,11 @@ fn a_projection_follows_a_rewrite_of_what_its_view_read() {
     Story::new()
         .given(&sam, [opened("sam"), deposited(100, 100)])
         .rewrite(&sam, forget_sam())
-        .streamed_nothing::<HolderCard>("sam-1")
+        .streamed_nothing(HolderCard, "sam-1")
         .check_on(&in_memory());
     Story::new()
         .given(&sam, [opened("sam"), deposited(100, 100)])
-        .streamed::<HolderCard, _>("sam-1", [holder_card("sam", 100)])
+        .streamed(HolderCard, "sam-1", [holder_card("sam", 100)])
         .check_on(&in_memory());
 }
 
@@ -72,12 +73,12 @@ fn a_projection_replaces_the_entries_it_appended_and_they_keep_their_seq() {
     Story::new()
         .given(&sam, [opened("sam"), deposited(100, 100), deposited(50, 150)])
         .rewrite(&sam, RestateBalances { balance_after: 7.into() })
-        .streamed::<AccountCard, _>("sam-1", [card(7, 3), card(7, 4)])
+        .streamed(AccountCard, "sam-1", [card(7, 3), card(7, 4)])
         .state_is(&sam, |account| account.balance == 7)
-        .view::<AccountSummary>("sam-1", Summary { balance: 7.into(), movements: 2 })
+        .view(AccountSummary, "sam-1", Summary { balance: 7.into(), movements: 2 })
         .when(deposit("sam-1", 1))
         .then(&sam, [deposited(1, 8)])
-        .streamed::<AccountCard, _>("sam-1", [card(8, 5)])
+        .streamed(AccountCard, "sam-1", [card(8, 5)])
         .resource::<LedgerStore>(|ledger| {
             ledger.rows()
                 == vec![
@@ -146,9 +147,9 @@ fn deleting_an_account_removes_it_from_every_view_and_projection() {
         .given(&sam, [opened("sam"), deposited(100, 100)])
         .rewrite(&sam, DeleteAccount)
         .state(&sam, AccountState::default())
-        .view_none::<AccountSummary>("sam-1")
-        .view_none::<AccountHolder>("sam-1")
-        .streamed_nothing::<AccountCard>("sam-1")
+        .view_none(AccountSummary, "sam-1")
+        .view_none(AccountHolder, "sam-1")
+        .streamed_nothing(AccountCard, "sam-1")
         // Its id is never reused for another history: it starts from nothing,
         // at the version it had.
         .when(deposit("sam-1", 5))
@@ -343,8 +344,8 @@ fn a_saga_rewrites_and_every_view_has_followed_when_the_step_returns() {
     Story::new()
         .given(&a1, [opened("sam")])
         .given(&a2, [opened("sam"), deposited(5, 5)])
-        .start::<Erase>("sam", vec!["a-1".to_string(), "a-2".to_string()])
-        .saga::<Erase>("sam", SagaStatus::Completed(2))
-        .view_is::<AccountHolder>("a-2", |holder| holder.owner == Some("".into()))
+        .start(Erase, "sam", vec!["a-1".to_string(), "a-2".to_string()])
+        .saga(Erase, "sam", SagaStatus::Completed(2))
+        .view_is(AccountHolder, "a-2", |holder| holder.owner == Some("".into()))
         .check_on(&InMemory::new(model));
 }

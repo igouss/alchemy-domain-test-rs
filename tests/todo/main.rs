@@ -42,7 +42,7 @@ fn completed_twice(added: &str, ending: &str) -> String {
     let clock = if added == "2026-01-01T00:00:00.000Z" {
         String::new()
     } else {
-        format!("\n    .clock(Timestamp::parse({added:?}).unwrap())")
+        format!("\n    .clock({added:?})")
     };
     [
         format!("Story::new(){clock}"),

@@ -67,7 +67,7 @@ every event's `envelope.at()`. It is any time from 1970-01-01 to 2100-01-01, ups
 ordered after the times the state holds. It is made first on the path, so its bounds are two decisions an
 obligation takes once (two paths, left out), not on every path. A rule over code that compares times is proved
 for every time, or violated at a time. The counterexample shows that time (`now`), and its story steps start with
-`.clock(Timestamp::parse("..").unwrap())`: first, so a history put under it runs at that time too, since a
+`.clock("..")`: first, so a history put under it runs at that time too, since a
 story's clock only moves forward. A `Timestamp` in a state, command or context is any time `Timestamp::parse`
 reads (years 0000 to 9999), so one a counterexample prints parses back, and adding a `Duration` to it overflows
 only for a duration of some 290 million years.

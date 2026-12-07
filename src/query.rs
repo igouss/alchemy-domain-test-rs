@@ -23,15 +23,19 @@ use std::rc::Rc;
 
 /// What a query declares: its name, the input it is asked with, what it
 /// answers, and what it refuses a caller with (upstream's `Domain.Query`
-/// declaration). Its handler is either [`Answers`], which answers one
-/// result, or [`AnswersPages`], which answers a [`Page`] of rows at a time:
-/// a type implements this and one of the two, as a projection implements
-/// [`Projection`] and [`Projects`](crate::projection::Projects).
+/// declaration). A query is a unit type, `struct AccountTotal;`: a story
+/// names it by its value, `.query(AccountTotal, input, expected)`.
 ///
-/// A query holds its store (as a projection does), and a story asks it with
-/// the `query` steps. In a story it reads what the model has committed so
-/// far: views and projections run as events commit, so a read is always
-/// caught up (upstream's `waitsFor` and `atLeast` have nothing to wait for:
+/// Its handler is another type, as upstream's `toLayer` is another value:
+/// in a model, one that implements [`Answers`] (one result) or
+/// [`AnswersPages`] (a [`Page`] of rows at a time) for it, registered
+/// with [`ModelBuilder::query`](crate::model::ModelBuilder::query); in an
+/// application, its [`Asks`](crate::driver::Asks) impl. A handler holds the
+/// store it reads, as a projection does, and may answer several queries.
+///
+/// In a story a query reads what the model has committed so far: views and
+/// projections run as events commit, so a read is always caught up
+/// (upstream's `waitsFor` and `atLeast` have nothing to wait for:
 /// [`waits_for`](Self::waits_for) is declared and checked, and changes no answer).
 pub trait Query: Sized + 'static {
     const NAME: &'static str;
@@ -81,20 +85,18 @@ fn typed_query<Q: Query>(spec: QuerySpec) -> QuerySpec {
     QuerySpec { ty: Some(TypeId::of::<Q>()), waits: waits.0, ..spec }
 }
 
-/// The handler of a query that answers one result: a question answered from
-/// a store you own, the table, index or stream a
-/// [`Projection`] writes.
-pub trait Answers: Query {
+/// A model's handler of the query `Q`, which answers one result: from a
+/// store it owns, the table, index or stream a [`Projection`] writes.
+pub trait Answers<Q: Query>: 'static {
     /// Answer one request: refuse the caller with `Exit::Failure`, or read
     /// and answer `Exit::Success`. `Exit::Die` is a defect: the story
     /// fails.
-    fn answer(&self, input: &Self::Input, ask: &Ask<'_>) -> Exit<Self::Output, Self::Rejection>;
+    fn answer(&self, input: &Q::Input, ask: &Ask<'_>) -> Exit<Q::Output, Q::Rejection>;
 }
 
-/// The handler of a query that answers a page of rows at a time (upstream's
-/// `paged: true`): its `Output` is a [`Page`] of its `Row`s, and its
-/// handler is given the page asked for.
-pub trait AnswersPages: PagedQuery {
+/// A model's handler of the paged query `Q` (upstream's `paged: true`),
+/// which answers a [`Page`] of its rows at a time, given the page asked for.
+pub trait AnswersPages<Q: PagedQuery>: 'static {
     /// Its page sizes, an option of its implementation as upstream's
     /// `toLayer(build, { take })` is: read once from the value each run
     /// builds. Upstream's defaults, [`Take::DEFAULT`], unless it says.
@@ -108,10 +110,10 @@ pub trait AnswersPages: PagedQuery {
     /// defect: the story fails.
     fn answer_page(
         &self,
-        input: &Self::Input,
+        input: &Q::Input,
         page: &PageRequest,
         ask: &Ask<'_>,
-    ) -> Exit<Page<Self::Row>, Self::Rejection>;
+    ) -> Exit<Page<Q::Row>, Q::Rejection>;
 }
 
 /// A query that answers pages of rows: one whose `Output` is a [`Page`] of
@@ -289,37 +291,17 @@ impl<Row, M: Matches<Row>> Matches<Page<Row>> for Rows<M> {
     }
 }
 
-/// A query that answers one result, which the model builds per run with
+/// The query `Q`, answered by the handler the model builds per run with
 /// `make`, lowered: it is asked with a value of `Q::Input`, and answers
 /// `Q::Output` or `Q::Rejection`.
-pub(crate) fn query_spec<Q: Answers>(make: impl Fn(&mut Resources) -> Q + 'static) -> QuerySpec {
-    single_spec::<Q, _>(move |resources| {
-        let query = make(resources);
-        move |input: &Q::Input, ask: &Ask<'_>| query.answer(input, ask)
-    })
-}
-
-/// A query declared elsewhere, answered by `answer` in every run, lowered.
-pub(crate) fn query_by_spec<Q: Query>(
-    answer: impl Fn(&Q::Input, &Ask<'_>) -> Exit<Q::Output, Q::Rejection> + 'static,
+pub(crate) fn query_spec<Q: Query, H: Answers<Q>>(
+    make: impl Fn(&mut Resources) -> H + 'static,
 ) -> QuerySpec {
-    let answer = Rc::new(answer);
-    single_spec::<Q, _>(move |_| {
-        let answer = answer.clone();
-        move |input: &Q::Input, ask: &Ask<'_>| answer(input, ask)
-    })
-}
-
-/// A query that answers one result, its handler built per run by `build`.
-fn single_spec<Q: Query, A>(build: impl Fn(&mut Resources) -> A + 'static) -> QuerySpec
-where
-    A: Fn(&Q::Input, &Ask<'_>) -> Exit<Q::Output, Q::Rejection> + 'static,
-{
     let spec = QuerySpec::single(Q::NAME, move |resources| {
-        let answer = build(resources);
+        let handler = make(resources);
         let handler: QueryHandler = Rc::new(move |input: &Val, ask: &Ask<'_>| {
             Ok(match input_of::<Q>(input) {
-                Ok(input) => answer(input, ask).erased(),
+                Ok(input) => handler.answer(input, ask).erased(),
                 Err(defect) => Exit::Die(defect),
             })
         });
@@ -328,46 +310,17 @@ where
     typed_query::<Q>(spec)
 }
 
-/// A paged query, which the model builds per run with `make`, lowered: each
-/// run's page sizes are those of the value it built.
-pub(crate) fn paged_query_spec<Q: AnswersPages>(
-    make: impl Fn(&mut Resources) -> Q + 'static,
+/// The paged query `Q`, answered by the handler the model builds per run
+/// with `make`, lowered: each run's page sizes are those of the handler it built.
+pub(crate) fn paged_query_spec<Q: PagedQuery, H: AnswersPages<Q>>(
+    make: impl Fn(&mut Resources) -> H + 'static,
 ) -> QuerySpec {
-    paged_spec::<Q, _>(move |resources| {
-        let query = make(resources);
-        let take = query.take();
-        let answer = move |input: &Q::Input, page: &PageRequest, ask: &Ask<'_>| {
-            query.answer_page(input, page, ask)
-        };
-        (take, answer)
-    })
-}
-
-/// A paged query declared elsewhere, answered by `answer` in every run with
-/// these page sizes, lowered.
-pub(crate) fn paged_query_by_spec<Q: PagedQuery>(
-    take: Take,
-    answer: impl Fn(&Q::Input, &PageRequest, &Ask<'_>) -> Exit<Page<Q::Row>, Q::Rejection> + 'static,
-) -> QuerySpec {
-    let answer = Rc::new(answer);
-    paged_spec::<Q, _>(move |_| {
-        let answer = answer.clone();
-        let answer =
-            move |input: &Q::Input, page: &PageRequest, ask: &Ask<'_>| answer(input, page, ask);
-        (take, answer)
-    })
-}
-
-/// A paged query, its page sizes and handler built per run by `build`.
-fn paged_spec<Q: PagedQuery, A>(build: impl Fn(&mut Resources) -> (Take, A) + 'static) -> QuerySpec
-where
-    A: Fn(&Q::Input, &PageRequest, &Ask<'_>) -> Exit<Page<Q::Row>, Q::Rejection> + 'static,
-{
     let spec = QuerySpec::paged(Q::NAME, move |resources| {
-        let (take, answer) = build(resources);
+        let handler = make(resources);
+        let take = handler.take();
         let answer: AnswerPage = Rc::new(move |input: &Val, page: &PageRequest, ask: &Ask<'_>| {
             Ok(match input_of::<Q>(input) {
-                Ok(input) => match answer(input, page, ask) {
+                Ok(input) => match handler.answer_page(input, page, ask) {
                     Exit::Success(page) => Exit::Success(PageVal::new(page)),
                     Exit::Failure(rejection) => Exit::Failure(Val::new(rejection)),
                     Exit::Die(defect) => Exit::Die(defect),

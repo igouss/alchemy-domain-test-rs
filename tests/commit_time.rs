@@ -81,7 +81,7 @@ fn withdraw(amount: i64) -> Withdraw {
 fn evolve_keeps_state_by_the_commit_time() {
     let w1 = Wallet::at("w-1");
     Story::new()
-        .clock(Timestamp::parse("2026-01-01T23:00:00Z").unwrap())
+        .clock("2026-01-01T23:00:00Z")
         .given(&w1, [WalletEvent::Withdrawn { amount: 60 }])
         .when(withdraw(50))
         .rejected(WithdrawRejection::DailyLimit { left: 40 })

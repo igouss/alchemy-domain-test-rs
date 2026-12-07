@@ -48,14 +48,15 @@ impl CrudBank {
 
 /// The CRUD bank, behind the bank's own commands and queries.
 fn crud_bank() -> AppDriver<CrudBank> {
-    AppDriver::new()
+    AppDriver::default()
 }
 
 impl App for CrudBank {
+    type Config = ();
     type Commands = (OpenAccount, DepositMoney, WithdrawMoney);
     type Queries = (AccountTotal, AccountMovements);
 
-    fn start() -> impl Future<Output = Result<CrudBank, Defect>> {
+    fn start((): &()) -> impl Future<Output = Result<CrudBank, Defect>> {
         ready(Ok(CrudBank::default()))
     }
 }

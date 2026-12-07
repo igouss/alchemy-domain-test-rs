@@ -1,7 +1,7 @@
 //! How a story that failed on a driver reads: its report, step by step,
 //! with no events section; and how a story writes itself back as its steps.
 
-use super::{at, balance, crud_bank, customer, deposit, of, open, withdraw};
+use super::{balance, crud_bank, customer, deposit, of, open, withdraw};
 use alchemy_domain_test::driver::{App, AppDriver, Asks, Sends};
 use alchemy_domain_test::dynamic::{Check, DynStory, Val};
 use alchemy_domain_test::model::Services;
@@ -44,11 +44,11 @@ fn a_wrong_reply() {
 
 #[test]
 fn a_rejection_no_step_asserts() {
-    let failed = failure(
-        &Story::new()
-            .when(withdraw("a-1", 50))
-            .query::<AccountTotal>(of("a-1"), Total { total: 0.into(), movements: 0 }),
-    );
+    let failed = failure(&Story::new().when(withdraw("a-1", 50)).query(
+        AccountTotal,
+        of("a-1"),
+        Total { total: 0.into(), movements: 0 },
+    ));
     assert_eq!(
         failed.to_string(),
         [
@@ -102,11 +102,11 @@ fn a_rejection_no_step_asserts_before_the_next_command() {
 
 #[test]
 fn a_query_answering_otherwise() {
-    let failed = failure(
-        &Story::new()
-            .when(deposit("a-1", 100))
-            .query::<AccountTotal>(of("a-1"), Total { total: 50.into(), movements: 1 }),
-    );
+    let failed = failure(&Story::new().when(deposit("a-1", 100)).query(
+        AccountTotal,
+        of("a-1"),
+        Total { total: 50.into(), movements: 1 },
+    ));
     assert_eq!(
         failed.to_string(),
         [
@@ -136,10 +136,11 @@ impl Query for TaxId {
 struct TaxOffice;
 
 impl App for TaxOffice {
+    type Config = ();
     type Commands = ();
     type Queries = (TaxId,);
 
-    fn start() -> impl Future<Output = Result<TaxOffice, Defect>> {
+    fn start((): &()) -> impl Future<Output = Result<TaxOffice, Defect>> {
         ready(Ok(TaxOffice))
     }
 }
@@ -159,10 +160,11 @@ impl Asks<TaxId> for TaxOffice {
 struct Gone;
 
 impl App for Gone {
+    type Config = ();
     type Commands = (AddTodo,);
     type Queries = ();
 
-    fn start() -> impl Future<Output = Result<Gone, Defect>> {
+    fn start((): &()) -> impl Future<Output = Result<Gone, Defect>> {
         ready(Ok(Gone))
     }
 }
@@ -175,9 +177,9 @@ impl Sends<AddTodo> for Gone {
 
 #[test]
 fn a_story_never_prints_a_redacted_answer_but_compares_it() {
-    let app = AppDriver::<TaxOffice>::new();
-    Story::new().query::<TaxId>((), Redacted::new("123-45-6789".to_string())).check_on(&app);
-    let story = Story::new().query::<TaxId>((), Redacted::new("987-65-4321".to_string()));
+    let app = AppDriver::<TaxOffice>::default();
+    Story::new().query(TaxId, (), Redacted::new("123-45-6789".to_string())).check_on(&app);
+    let story = Story::new().query(TaxId, (), Redacted::new("987-65-4321".to_string()));
     let failed = story.outcome_on(&app).expect_err("another tax id");
     assert_eq!(
         failed.to_string(),
@@ -197,7 +199,7 @@ fn a_story_never_prints_a_redacted_answer_but_compares_it() {
 
 #[test]
 fn a_command_that_dies() {
-    let app = AppDriver::<Gone>::new();
+    let app = AppDriver::<Gone>::default();
     let failed =
         Story::new().when(super::add("t-1", "milk")).outcome_on(&app).expect_err("it died");
     assert_eq!(
@@ -214,7 +216,7 @@ fn a_command_that_dies() {
 #[test]
 fn a_clock_on_a_driver_without_one() {
     let failed = Story::new()
-        .clock(at("2026-03-01"))
+        .clock("2026-03-01")
         .when(deposit("a-1", 1))
         .outcome_on(&crud_bank())
         .expect_err("no clock");
@@ -234,34 +236,35 @@ fn a_clock_on_a_driver_without_one() {
 fn a_story_writes_itself_back_as_its_steps() {
     let story = Story::new()
         .provide(customer("sam"))
-        .clock(at("2026-03-01"))
+        .clock("2026-03-01")
         .advance(Duration::from_secs(90))
         .when(open("a-1", "sam"))
         .when(withdraw("a-1", 5))
         .rejected(WithdrawRejection::InsufficientFunds { balance: 0.into(), requested: 5.into() })
-        .query::<AccountTotal>(of("a-1"), Total { total: 0.into(), movements: 0 })
-        .query_rows::<AccountMovements>(
+        .query(AccountTotal, of("a-1"), Total { total: 0.into(), movements: 0 })
+        .query_rows(
+            AccountMovements,
             of("a-1"),
             PageOptions::new().after("x").take(2),
             [] as [LedgerRow; 0],
         )
-        .query_is::<AccountTotal>(of("a-1"), |_| Ok(()))
-        .query_page_rejected::<AccountMovements>(of("a-2"), PageOptions::new())
+        .query_is(AccountTotal, of("a-1"), |_| Ok(()))
+        .query_page_rejected(AccountMovements, of("a-2"), PageOptions::new())
         .rejected(NotYourAccount { account: "a-2".into() });
     assert_eq!(
         story.to_string(),
         [
             "Story::new()",
             "    .provide(Customer(\"sam\"))",
-            "    .clock(Timestamp::parse(\"2026-03-01T00:00:00.000Z\").unwrap())",
+            "    .clock(\"2026-03-01T00:00:00.000Z\")",
             "    .advance(Duration::from_millis(90000))",
             "    .when(OpenAccount { account_id: \"a-1\", owner: \"sam\", tax_id: <redacted> })",
             "    .when(WithdrawMoney { account_id: \"a-1\", amount: 5 })",
             "    .rejected(InsufficientFunds { balance: 0, requested: 5 })",
-            "    .query::<AccountTotal>(ForAccount { account: \"a-1\" }, Total { total: 0, movements: 0 })",
-            "    .query_rows::<AccountMovements>(ForAccount { account: \"a-1\" }, PageOptions::new().after(\"x\").take(2), [])",
-            "    .query_is::<AccountTotal>(ForAccount { account: \"a-1\" }, /* a check */)",
-            "    .query_page_rejected::<AccountMovements>(ForAccount { account: \"a-2\" }, PageOptions::new())",
+            "    .query(AccountTotal, ForAccount { account: \"a-1\" }, Total { total: 0, movements: 0 })",
+            "    .query_rows(AccountMovements, ForAccount { account: \"a-1\" }, PageOptions::new().after(\"x\").take(2), [])",
+            "    .query_is(AccountTotal, ForAccount { account: \"a-1\" }, /* a check */)",
+            "    .query_page_rejected(AccountMovements, ForAccount { account: \"a-2\" }, PageOptions::new())",
             "    .rejected(NotYourAccount { account: \"a-2\" })",
         ]
         .join("\n")

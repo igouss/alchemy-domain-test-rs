@@ -171,7 +171,7 @@ fn a_policy_signals_a_run_before_it_waits() {
         .then(&p1, [ProbeEvent::ProbeStarted { signal: true }])
         .call(|ask: &Ask| ask.id == "p-1")
         .succeed::<Ask>(true)
-        .saga::<ProbeRun>("p-1", SagaStatus::Completed("from the policy".into()))
+        .saga(ProbeRun, "p-1", SagaStatus::Completed("from the policy".into()))
         .check_on(&probes());
 }
 
@@ -183,9 +183,9 @@ fn without_the_policy_s_signal_the_run_waits_for_the_story_s() {
         .then(&p1, [ProbeEvent::ProbeStarted { signal: false }])
         .call(|ask: &Ask| ask.id == "p-1")
         .succeed::<Ask>(true)
-        .saga::<ProbeRun>("p-1", SagaStatus::Running)
-        .signal::<ProbeRun, Poke>("p-1", "from the story".into())
-        .saga::<ProbeRun>("p-1", SagaStatus::Completed("from the story".into()))
+        .saga(ProbeRun, "p-1", SagaStatus::Running)
+        .signal(ProbeRun, "p-1", Poke, "from the story")
+        .saga(ProbeRun, "p-1", SagaStatus::Completed("from the story".into()))
         .check_on(&probes());
 }
 
@@ -224,7 +224,7 @@ fn a_policy_waits_for_a_run_that_has_not_started_yet() {
         .then(&p1, [ProbeEvent::ProbeStarted { signal: true }])
         .call(|ask: &Ask| ask.id == "p-1")
         .succeed::<Ask>(true)
-        .saga::<ProbeRun>("p-1", SagaStatus::Completed("from the policy".into()))
+        .saga(ProbeRun, "p-1", SagaStatus::Completed("from the policy".into()))
         .then(&p1, [ProbeEvent::ProbeAnswered { answer: "completed: from the policy".into() }])
         .check_on(&awaiting_first());
 }
@@ -238,8 +238,8 @@ fn a_policy_waits_for_a_run_s_result() {
         .call(|ask: &Ask| ask.id == "p-1")
         .succeed::<Ask>(false)
         .then_nothing(&p1)
-        .signal::<ProbeRun, Poke>("p-1", "too late".into())
-        .saga::<ProbeRun>("p-1", SagaStatus::Rejected("too late".into()))
+        .signal(ProbeRun, "p-1", Poke, "too late")
+        .saga(ProbeRun, "p-1", SagaStatus::Rejected("too late".into()))
         .then(&p1, [ProbeEvent::ProbeAnswered { answer: "rejected: too late".into() }])
         .check_on(&awaiting());
 }
@@ -252,7 +252,7 @@ fn a_run_that_dies_kills_the_policy_waiting_for_it() {
         .then(&p1, [ProbeEvent::ProbeStarted { signal: true }])
         .call(|ask: &Ask| ask.id == "p-1")
         .die::<Ask>("the line dropped")
-        .saga::<ProbeRun>("p-1", SagaExpected::Died)
+        .saga(ProbeRun, "p-1", SagaExpected::Died)
         .outcome_on(&awaiting())
         .expect_err("the waiting policy died");
     assert_eq!(
@@ -274,16 +274,14 @@ fn dying() -> Story<WhiteBox, After<StartProbe>> {
 
 #[test]
 fn a_died_run_carries_its_defect() {
-    dying()
-        .saga::<ProbeRun>("p-1", SagaStatus::Died("the line dropped".into()))
-        .check_on(&probes());
-    dying().saga::<ProbeRun>("p-1", SagaExpected::Died).check_on(&probes());
+    dying().saga(ProbeRun, "p-1", SagaStatus::Died("the line dropped".into())).check_on(&probes());
+    dying().saga(ProbeRun, "p-1", SagaExpected::Died).check_on(&probes());
 }
 
 #[test]
 fn a_died_run_with_another_defect_fails_the_step() {
     let failed = dying()
-        .saga::<ProbeRun>("p-1", SagaStatus::Died("the disk filled".into()))
+        .saga(ProbeRun, "p-1", SagaStatus::Died("the disk filled".into()))
         .outcome_on(&probes())
         .expect_err("the run died with another defect");
     assert_eq!(

@@ -1,7 +1,8 @@
 //! An application driven through its own ports ([`App`]): its commands
-//! and queries, sync or async; what it does with what it does not list; a
-//! clock it does not control; a session that cannot start. The system with
-//! no events is the todo service (`examples/todo`).
+//! and queries, sync or async; the configuration its driver starts it from;
+//! what it does with what it does not list; a clock it does not control; a
+//! session that cannot start. The system with no events is the todo
+//! service (`examples/todo`).
 
 use super::{add, at};
 use alchemy_domain_test::driver::{App, AppDriver, Asks, Driver, DriverFuture, Sends};
@@ -10,11 +11,14 @@ use alchemy_domain_test::host::block_on;
 use alchemy_domain_test::model::Services;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::query::{Page, PageOptions};
+use std::cell::RefCell;
+use std::collections::BTreeMap;
 use std::future::ready;
+use std::rc::Rc;
 use std::time::Duration;
 use todo_service::{
-    AddRejection, AddTodo, CompleteTodo, NoSuchTodo, Todo, TodoApp, TodoById, TodoTable, Todos,
-    todo_service,
+    AddRejection, AddTodo, CompleteTodo, NoSuchTodo, START, Todo, TodoApp, TodoById, TodoTable,
+    Todos, todo_service,
 };
 
 fn todo(id: &str, title: &str, done: bool, added: &str) -> Todo {
@@ -26,12 +30,13 @@ fn todo(id: &str, title: &str, done: bool, added: &str) -> Todo {
 struct AwaitingTodos(TodoApp<TodoTable>);
 
 impl App for AwaitingTodos {
+    type Config = ();
     type Commands = (AddTodo, CompleteTodo);
     type Queries = (TodoById, Todos);
 
-    async fn start() -> Result<AwaitingTodos, Defect> {
+    async fn start((): &()) -> Result<AwaitingTodos, Defect> {
         ready(()).await;
-        Ok(AwaitingTodos(TodoApp::start().await?))
+        Ok(AwaitingTodos(TodoApp::start(&()).await?))
     }
 
     async fn set_clock(&mut self, at: Timestamp) -> Result<(), Defect> {
@@ -91,10 +96,11 @@ impl Asks<Todos> for AwaitingTodos {
 struct Bare;
 
 impl App for Bare {
+    type Config = ();
     type Commands = ();
     type Queries = ();
 
-    fn start() -> impl Future<Output = Result<Bare, Defect>> {
+    fn start((): &()) -> impl Future<Output = Result<Bare, Defect>> {
         ready(Ok(Bare))
     }
 }
@@ -103,18 +109,99 @@ impl App for Bare {
 struct Down;
 
 impl App for Down {
+    type Config = ();
     type Commands = ();
     type Queries = ();
 
-    fn start() -> impl Future<Output = Result<Down, Defect>> {
+    fn start((): &()) -> impl Future<Output = Result<Down, Defect>> {
         ready(Err(Defect::new("the database is down")))
     }
+}
+
+/// A database server: each schema on it a table of todos' titles, by id.
+#[derive(Default)]
+struct Server {
+    schemas: RefCell<Vec<BTreeMap<String, String>>>,
+}
+
+/// A todo list kept in a schema of its own on the server its driver is
+/// configured with.
+struct Hosted {
+    server: Rc<Server>,
+    schema: usize,
+}
+
+impl App for Hosted {
+    type Config = Rc<Server>;
+    type Commands = (AddTodo,);
+    type Queries = (TodoById,);
+
+    /// A new schema on the server, for this run alone.
+    fn start(server: &Rc<Server>) -> impl Future<Output = Result<Hosted, Defect>> {
+        let mut schemas = server.schemas.borrow_mut();
+        schemas.push(BTreeMap::new());
+        ready(Ok(Hosted { server: server.clone(), schema: schemas.len() - 1 }))
+    }
+}
+
+impl Hosted {
+    fn todo(id: String, title: String) -> Todo {
+        Todo { id, title, done: false, added: START }
+    }
+}
+
+impl Sends<AddTodo> for Hosted {
+    fn send(
+        &mut self,
+        add: AddTodo,
+        _: &Services,
+    ) -> impl Future<Output = Exit<Todo, AddRejection>> {
+        let mut schemas = self.server.schemas.borrow_mut();
+        let titles = &mut schemas[self.schema];
+        ready(if titles.contains_key(&add.id) {
+            Exit::Failure(AddRejection::AlreadyAdded)
+        } else {
+            titles.insert(add.id.clone(), add.title.clone());
+            Exit::Success(Hosted::todo(add.id, add.title))
+        })
+    }
+}
+
+impl Asks<TodoById> for Hosted {
+    fn ask(
+        &mut self,
+        id: String,
+        _: &PageOptions,
+        _: &Services,
+    ) -> impl Future<Output = Exit<Todo, NoSuchTodo>> {
+        let title = self.server.schemas.borrow()[self.schema].get(&id).cloned();
+        ready(match title {
+            Some(title) => Exit::Success(Hosted::todo(id, title)),
+            None => Exit::Failure(NoSuchTodo { id }),
+        })
+    }
+}
+
+#[test]
+fn an_app_starts_each_run_from_the_configuration_its_driver_holds() {
+    let server = Rc::new(Server::default());
+    let app = AppDriver::<Hosted>::new(server.clone());
+    let story = Story::new()
+        .when(add("t-1", "milk"))
+        .replied(todo("t-1", "milk", false, "2026-01-01"))
+        .query(TodoById, "t-1", todo("t-1", "milk", false, "2026-01-01"));
+    story.check_on(&app);
+    // Run again, on a schema of its own: the todo is not there yet.
+    story.check_on(&app);
+    let schemas = server.schemas.borrow();
+    let milk = BTreeMap::from([("t-1".to_string(), "milk".to_string())]);
+    assert_eq!(*schemas, [milk.clone(), milk]);
 }
 
 /// What any todo list does, whatever keeps its todos.
 fn a_todo_is_added_completed_and_listed() -> Story {
     Story::new()
-        .clock(at("2026-03-01T09:00:00Z"))
+        .clock("2026-03-01T09:00:00Z")
         .when(add("t-1", "milk"))
         .replied(todo("t-1", "milk", false, "2026-03-01T09:00:00Z"))
         .advance(Duration::from_secs(3600))
@@ -124,11 +211,12 @@ fn a_todo_is_added_completed_and_listed() -> Story {
         .rejected(AddRejection::AlreadyAdded)
         .when(CompleteTodo { id: "t-1".into() })
         .replied(todo("t-1", "milk", true, "2026-03-01T09:00:00Z"))
-        .query::<TodoById>("t-2".into(), todo("t-2", "eggs", false, "2026-03-01T10:00:00Z"))
-        .query_rejected::<TodoById>("t-9".into())
+        .query(TodoById, "t-2", todo("t-2", "eggs", false, "2026-03-01T10:00:00Z"))
+        .query_rejected(TodoById, "t-9")
         .rejected(NoSuchTodo { id: "t-9".into() })
         // Two a page by default, at most three.
-        .query_page::<Todos>(
+        .query_page(
+            Todos,
             (),
             PageOptions::new(),
             Page {
@@ -139,12 +227,12 @@ fn a_todo_is_added_completed_and_listed() -> Story {
                 cursor: Some("t-2".into()),
             },
         )
-        .query_page_is::<Todos>((), PageOptions::new().take(10), |page| {
+        .query_page_is(Todos, (), PageOptions::new().take(10), |page| {
             (page.entries.len() == 3 && page.cursor.is_none())
                 .then_some(())
                 .ok_or_else(|| format!("{} todos", page.entries.len()))
         })
-        .query_is::<TodoById>("t-3".into(), |todo| {
+        .query_is(TodoById, "t-3", |todo| {
             (!todo.done).then_some(()).ok_or_else(|| "done".to_string())
         })
 }
@@ -156,7 +244,7 @@ fn an_app_drives_a_system_with_no_events() {
 
 #[test]
 fn an_app_that_awaits_drives_the_same_system_the_same_way() {
-    let app = AppDriver::<AwaitingTodos>::new();
+    let app = AppDriver::<AwaitingTodos>::default();
     a_todo_is_added_completed_and_listed().check_on(&app);
     // Run on any executor, as a driver doing real I/O is.
     block_on(a_todo_is_added_completed_and_listed().run_on(&app)).expect("the story holds");
@@ -174,14 +262,14 @@ fn each_run_starts_a_fresh_session() {
 
 #[test]
 fn a_command_or_a_query_the_app_does_not_list_dies_naming_it() {
-    let app = AppDriver::<Bare>::new();
+    let app = AppDriver::<Bare>::default();
     let failed = Story::new().when(add("t-1", "milk")).outcome_on(&app).expect_err("not listed");
     assert_eq!(
         failed.reason(),
         "When: AddTodo died: the app does not list the command AddTodo in its Commands"
     );
     let failed = Story::new()
-        .query::<TodoById>("t-1".into(), todo("t-1", "milk", false, "2026-01-01"))
+        .query(TodoById, "t-1", todo("t-1", "milk", false, "2026-01-01"))
         .outcome_on(&app)
         .expect_err("not listed");
     assert_eq!(
@@ -210,8 +298,8 @@ fn a_value_of_another_type_dies() {
 
 #[test]
 fn an_app_that_does_not_control_its_clock_fails_a_clock_step() {
-    let app = AppDriver::<Bare>::new();
-    let failed = Story::new().clock(at("2026-03-01")).outcome_on(&app).expect_err("no clock");
+    let app = AppDriver::<Bare>::default();
+    let failed = Story::new().clock("2026-03-01").outcome_on(&app).expect_err("no clock");
     assert_eq!(failed.reason(), "Clock: the driver does not control its clock: it cannot set it");
     let failed =
         Story::new().advance(Duration::from_secs(60)).outcome_on(&app).expect_err("no clock");
@@ -223,7 +311,7 @@ fn an_app_that_does_not_control_its_clock_fails_a_clock_step() {
 
 #[test]
 fn a_session_that_cannot_start_fails_before_any_step() {
-    let app = AppDriver::<Down>::new();
+    let app = AppDriver::<Down>::default();
     let failed = Story::new().when(add("t-1", "milk")).outcome_on(&app).expect_err("no session");
     assert_eq!(failed.reason(), "the driver could not start a session: the database is down");
     assert_eq!((failed.step(), failed.steps().len()), (0, 0));
@@ -290,7 +378,7 @@ fn a_dynamic_story_names_what_it_sends_and_asks() {
 
 #[test]
 fn a_hand_written_driver_controls_no_clock_unless_it_says() {
-    let failed = Story::new().clock(at("2026-03-01")).outcome_on(&Echo).expect_err("no clock");
+    let failed = Story::new().clock("2026-03-01").outcome_on(&Echo).expect_err("no clock");
     assert_eq!(failed.reason(), "Clock: the driver does not control its clock: it cannot set it");
     let failed =
         Story::new().advance(Duration::from_secs(1)).outcome_on(&Echo).expect_err("no clock");

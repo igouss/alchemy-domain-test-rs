@@ -86,7 +86,7 @@ fn a_transfer_moves_money_between_two_accounts() {
                 TransferEvent::TransferCompleted,
             ],
         )
-        .saga::<ExecuteTransfer>("t-1", SagaStatus::Completed(()))
+        .saga(ExecuteTransfer, "t-1", SagaStatus::Completed(()))
         .check_on(&InMemory::new(bank()).stub::<Score>());
 }
 
@@ -100,7 +100,7 @@ fn the_ledger_totals_the_movements() {
         .when(DepositMoney { account_id: "a-1", amount: 50 })
         .then(&a1, [AccountEvent::MoneyDeposited { amount: 50, balance_after: 150 }])
         .replied(Balance { balance: 150 })
-        .query::<AccountTotal>(ForAccount { account: "a-1" }, Total { total: 150, movements: 2 })
+        .query(AccountTotal, ForAccount { account: "a-1" }, Total { total: 150, movements: 2 })
         .check_on(&InMemory::new(bank()));
 }
 

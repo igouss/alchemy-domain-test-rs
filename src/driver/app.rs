@@ -9,33 +9,35 @@ use crate::query::{PageOptions, Query};
 use crate::time::Timestamp;
 use std::fmt;
 use std::future::{Future, ready};
-use std::marker::PhantomData;
 use std::time::Duration;
 
 use super::{Driver, DriverFuture, NO_ADVANCE, NO_CLOCK};
 
 /// An application under test: one value per run of a story, fresh and
-/// isolated (an empty store, a new schema). It lists the commands it takes
-/// and the queries it answers, each with its [`Sends`] or [`Asks`] impl,
-/// as an aggregate lists its commands; [`AppDriver`] runs it. A command
-/// listed without its impl does not compile.
+/// isolated (an empty store, a new schema), started from the configuration
+/// its [`AppDriver`] holds (a store's address, a fixture). It lists the
+/// commands it takes and the queries it answers, each with its [`Sends`] or
+/// [`Asks`] impl, as an aggregate lists its commands. A command listed
+/// without its impl does not compile.
 ///
 /// Its methods return futures: an app that does I/O writes them as
 /// `async fn`s that await it, and one with nothing to await returns its
 /// answer at once, `fn .. -> impl Future<Output = ..> { ready(..) }`
 /// ([`std::future::ready`]). See [the module](super) for an example.
 pub trait App: Sized + 'static {
+    /// What every run's app is started from: `()` for an app that needs nothing.
+    type Config: 'static;
     /// The commands it takes: a tuple, `(AddTodo, CompleteTodo)`.
     type Commands: Commands<Self>;
     /// The queries it answers: a tuple, `(TodoById, Todos)`.
     type Queries: Queries<Self>;
 
-    /// A fresh app for one run of a story.
+    /// A fresh app for one run of a story, started from `config`.
     ///
     /// # Errors
     /// Why it could not start (a database that cannot be reached): the story
     /// fails with it before any step.
-    fn start() -> impl Future<Output = Result<Self, Defect>>;
+    fn start(config: &Self::Config) -> impl Future<Output = Result<Self, Defect>>;
 
     /// Set the clock it reads to the time given, for a story's `clock` step.
     ///
@@ -200,34 +202,39 @@ listed!(T1, T2, T3, T4, T5, T6, T7, T8, T9, T10);
 listed!(T1, T2, T3, T4, T5, T6, T7, T8, T9, T10, T11);
 listed!(T1, T2, T3, T4, T5, T6, T7, T8, T9, T10, T11, T12);
 
-/// An [`App`] as a [`Driver`]: each session a fresh app, each command and
-/// query sent to its impl. One the app does not list dies, naming it.
-pub struct AppDriver<A>(PhantomData<fn() -> A>);
+/// An [`App`] as a [`Driver`], with the configuration it starts each
+/// run's app from: each session a fresh app, each command and query sent to
+/// its impl. One the app does not list dies, naming it.
+pub struct AppDriver<A: App> {
+    config: A::Config,
+}
 
-impl<A> AppDriver<A> {
+impl<A: App> AppDriver<A> {
+    /// The driver of the app `A`, which starts each run's app from `config`.
     #[must_use]
-    pub fn new() -> AppDriver<A> {
-        AppDriver(PhantomData)
+    pub fn new(config: A::Config) -> AppDriver<A> {
+        AppDriver { config }
     }
 }
 
-impl<A> Default for AppDriver<A> {
+impl<A: App<Config: Default>> Default for AppDriver<A> {
     fn default() -> AppDriver<A> {
-        AppDriver::new()
+        AppDriver::new(A::Config::default())
     }
 }
 
-impl<A> Clone for AppDriver<A> {
+impl<A: App<Config: Clone>> Clone for AppDriver<A> {
     fn clone(&self) -> AppDriver<A> {
-        *self
+        AppDriver::new(self.config.clone())
     }
 }
 
-impl<A> Copy for AppDriver<A> {}
-
-impl<A> fmt::Debug for AppDriver<A> {
+impl<A: App<Config: fmt::Debug>> fmt::Debug for AppDriver<A> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_tuple("AppDriver").field(&std::any::type_name::<A>()).finish()
+        f.debug_struct("AppDriver")
+            .field("app", &std::any::type_name::<A>())
+            .field("config", &self.config)
+            .finish()
     }
 }
 
@@ -235,7 +242,7 @@ impl<A: App> Driver for AppDriver<A> {
     type Session = A;
 
     fn start(&self) -> DriverFuture<'_, Result<A, Defect>> {
-        Box::pin(A::start())
+        Box::pin(A::start(&self.config))
     }
 
     fn send<'a>(

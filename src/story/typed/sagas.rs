@@ -6,14 +6,21 @@ use crate::story::{Story, WhiteBox};
 
 impl<R, L> Story<R, L> {
     /// Start a saga run from outside the model (a policy starts the ones the model's events cause).
-    pub fn start<S: Saga>(self, key: &str, input: S::Input) -> Story<WhiteBox, L> {
-        self.then_do(|steps| steps.start_on(Key::of::<S>(S::NAME), key, Val::new(input)))
+    pub fn start<S: Saga>(self, _: S, key: &str, input: impl Into<S::Input>) -> Story<WhiteBox, L> {
+        self.then_do(|steps| steps.start_on(Key::of::<S>(S::NAME), key, Val::new(input.into())))
     }
 
-    /// Complete a signal a saga run waits on, then let it run.
-    pub fn signal<S: Saga, G: Signal>(self, key: &str, value: G::Value) -> Story<WhiteBox, L> {
+    /// Complete the signal `G` a saga run waits on, with `value`, then let it run.
+    pub fn signal<S: Saga, G: Signal>(
+        self,
+        _: S,
+        key: &str,
+        _: G,
+        value: impl Into<G::Value>,
+    ) -> Story<WhiteBox, L> {
+        let value = Val::new(value.into());
         self.then_do(|steps| {
-            steps.signal_on(Key::of::<S>(S::NAME), key, Name::of_static(G::NAME), Val::new(value))
+            steps.signal_on(Key::of::<S>(S::NAME), key, Name::of_static(G::NAME), value)
         })
     }
 
@@ -22,6 +29,7 @@ impl<R, L> Story<R, L> {
     /// step asserts its death.
     pub fn saga<S: Saga>(
         self,
+        _: S,
         key: &str,
         expected: impl Into<SagaExpected<S::Output, S::Rejection>>,
     ) -> Story<WhiteBox, L> {
