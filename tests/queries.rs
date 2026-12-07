@@ -194,7 +194,7 @@ impl AnswersPages<Owners> for Owners {
 #[test]
 fn a_paged_query_that_holds_nothing_answers_itself() {
     let model = Model::builder("Owners")
-        .aggregate::<Account>()
+        .aggregate(Account)
         .paged_query(Owners, |_| Owners)
         .build()
         .unwrap();
@@ -207,9 +207,9 @@ fn a_paged_query_that_holds_nothing_answers_itself() {
 /// The ledgers, with `LargeMovementsOf` answered at these page sizes.
 fn ledgers(take: Take) -> InMemory {
     let model = Model::builder("Ledgers")
-        .aggregate::<Account>()
-        .aggregate::<Transfer>()
-        .projection_with(|resources| Ledger { store: resources.shared() })
+        .aggregate(Account)
+        .aggregate(Transfer)
+        .projection(|resources| Ledger { store: resources.shared() })
         .paged_query(LargeMovementsOf, move |resources| LargeLedgerRows {
             store: resources.shared(),
             take,
@@ -318,7 +318,7 @@ fn a_query_step_says_how_the_answer_differs_from_what_it_expects() {
     assert_eq!(answered.reason(), "Query: expected AccountTotal to be rejected, it answered");
     let unknown = Story::new()
         .query(AccountTotal, sam(), Total { total: 0.into(), movements: 0 })
-        .outcome_on(&InMemory::new(Model::builder("Bare").aggregate::<Account>().build().unwrap()))
+        .outcome_on(&InMemory::new(Model::builder("Bare").aggregate(Account).build().unwrap()))
         .unwrap_err();
     assert_eq!(unknown.reason(), "Query: AccountTotal is not in the model's `queries`");
 }

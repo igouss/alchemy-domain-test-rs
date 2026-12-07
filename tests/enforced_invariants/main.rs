@@ -172,7 +172,7 @@ impl Handles<PlaceOrder> for Order {
 }
 
 /// Whenever an order is placed, spend its price from its purse.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct Billing;
 
 impl Policy for Billing {
@@ -194,10 +194,10 @@ impl Reacts<Order> for Billing {
 
 fn purses() -> Model {
     Model::builder("Purses")
-        .aggregate::<Purse>()
-        .aggregate::<Order>()
-        .decision::<Move>()
-        .policy::<Billing>()
+        .aggregate(Purse)
+        .aggregate(Order)
+        .decision(Move)
+        .policy(|_| Billing)
         .build()
         .expect("the purses are well defined")
 }

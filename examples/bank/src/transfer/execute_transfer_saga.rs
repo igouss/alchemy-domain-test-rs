@@ -28,7 +28,7 @@ impl Signal for Approval {
 
 /// Move money: debit, credit, and refund the debit when the run does not
 /// complete. Large transfers wait a day for approval.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct ExecuteTransfer;
 
 impl Saga for ExecuteTransfer {
@@ -36,7 +36,9 @@ impl Saga for ExecuteTransfer {
     type Input = TransferInput;
     type Output = ();
     type Rejection = TransferRefused;
+}
 
+impl Executes<ExecuteTransfer> for ExecuteTransfer {
     async fn run(
         &self,
         cx: Effects,
@@ -49,7 +51,7 @@ impl Saga for ExecuteTransfer {
             failure: failure.map(Str::new),
         };
         if input.amount >= 5000
-            && cx.wait_for::<Approval>(Duration::from_hours(24)).await != Some(true)
+            && cx.wait_for(Approval, Duration::from_hours(24)).await != Some(true)
         {
             let _ = cx.send(settle(Some("not approved"))).await;
             return Err(TransferRefused::NotApproved);

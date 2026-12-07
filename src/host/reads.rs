@@ -49,15 +49,15 @@ impl Host {
 
     /// One key of a view now, if any event reached it.
     #[must_use]
-    pub fn view<V: View>(&self, key: &str) -> Option<V::State> {
-        self.rt.state().world(self.model()).view::<V>(key).cloned()
+    pub fn view<V: View>(&self, view: V, key: &str) -> Option<V::State> {
+        self.rt.state().world(self.model()).view(view, key).cloned()
     }
 
     /// Every entry appended to a stream key so far, in order: its latest is
     /// the key's current value.
     #[must_use]
-    pub fn entries<St: Stream>(&self, key: &str) -> Vec<Entry<St>> {
-        self.rt.state().world(self.model()).entries::<St>(key)
+    pub fn entries<St: Stream>(&self, stream: St, key: &str) -> Vec<Entry<St>> {
+        self.rt.state().world(self.model()).entries(stream, key)
     }
 
     /// Ask a query its input (upstream's `Domain.query`): its answer. A
@@ -65,8 +65,12 @@ impl Host {
     ///
     /// # Errors
     /// Its rejection of the caller, or why it did not answer.
-    pub fn query<Q: Query>(&self, input: Q::Input) -> Result<Q::Output, QueryError<Q::Rejection>> {
-        self.query_with::<Q>(input, &PageOptions::new(), &Caller::default())
+    pub fn query<Q: Query>(
+        &self,
+        query: Q,
+        input: Q::Input,
+    ) -> Result<Q::Output, QueryError<Q::Rejection>> {
+        self.query_with(query, input, &PageOptions::new(), &Caller::default())
     }
 
     /// Ask a paged query for one page.
@@ -75,10 +79,11 @@ impl Host {
     /// As [`query`](Self::query).
     pub fn query_page<Q: PagedQuery>(
         &self,
+        query: Q,
         input: Q::Input,
         page: &PageOptions,
     ) -> Result<Page<Q::Row>, QueryError<Q::Rejection>> {
-        self.query_with::<Q>(input, page, &Caller::default())
+        self.query_with(query, input, page, &Caller::default())
     }
 
     /// Ask a query as a caller (who it is, through the services it
@@ -89,6 +94,7 @@ impl Host {
     /// As [`query`](Self::query).
     pub fn query_with<Q: Query>(
         &self,
+        _: Q,
         input: Q::Input,
         page: &PageOptions,
         caller: &Caller,

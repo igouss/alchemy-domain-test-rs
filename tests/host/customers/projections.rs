@@ -131,7 +131,6 @@ impl Stream for Card {
 }
 
 /// Appends an account's card as its summary reads, for each opening and deposit.
-#[derive(Default)]
 pub struct Cards;
 
 impl Projection for Cards {
@@ -153,7 +152,7 @@ impl Projects<Emitted<Summary>> for Cards {
         input: &Input<'_, Emitted<Summary>>,
         appends: &mut StreamWrites,
     ) -> Result<(), Defect> {
-        appends.append::<Card>(card(input.state));
+        appends.append(Card, card(input.state));
         Ok(())
     }
 }
@@ -166,7 +165,7 @@ impl Rewrites<Emitted<Summary>> for Cards {
         entries: &mut StreamWrites,
     ) -> Result<(), Defect> {
         let now = input.after.and(input.state).map(card);
-        entries.replace::<Card>(now);
+        entries.replace(Card, now);
         Ok(())
     }
 }

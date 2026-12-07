@@ -73,7 +73,7 @@ fn a_command_that_dies_fails_the_verification_when_deaths_fail_it() {
 
 #[test]
 fn a_death_a_sequence_reaches_fails_the_verification_with_the_shortest_story_to_it() {
-    let in_memory = InMemory::new(Model::builder("Counting").aggregate::<Count>().build().unwrap());
+    let in_memory = InMemory::new(Model::builder("Counting").aggregate(Count).build().unwrap());
     // Whatever deaths a prover finds do: this one is the real code's, on a sequence run.
     for deaths in [Deaths::Shown, Deaths::Fail] {
         let not = Verify::new(&in_memory)
@@ -118,7 +118,7 @@ fn a_death_after_a_command_is_sent_ends_the_story_after_it() {
     // The model's own rule panics, after `Add(1)` commits.
     let in_memory = InMemory::new(
         Model::builder("Counting")
-            .aggregate::<Count>()
+            .aggregate(Count)
             .invariant("Panics", |_| panic!("the rule panics\nin two lines"))
             .build()
             .unwrap(),

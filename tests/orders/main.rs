@@ -150,7 +150,7 @@ fn started(event: &TrialEvent) -> bool {
 }
 
 /// Whenever a trial starts, it expires in 14 days unless it converts.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct Expiry;
 
 impl Policy for Expiry {
@@ -208,12 +208,12 @@ fn trial_started(id: &str) -> TrialEvent {
 }
 
 fn trials() -> Model {
-    Model::builder("Trials").aggregate::<Trial>().policy::<Expiry>().build().unwrap()
+    Model::builder("Trials").aggregate(Trial).policy(|_| Expiry).build().unwrap()
 }
 
 // A saga that dies.
 
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct Onboard;
 
 impl Saga for Onboard {
@@ -221,6 +221,9 @@ impl Saga for Onboard {
     type Input = String;
     type Output = String;
     type Rejection = Never;
+}
+
+impl Executes<Onboard> for Onboard {
     async fn run(&self, cx: Effects, _key: String, email: String) -> Result<String, Never> {
         let sent = cx.call(SendEmail { to: email }).await;
         Ok(sent.map_or("bounced".to_string(), |sent| sent.id))

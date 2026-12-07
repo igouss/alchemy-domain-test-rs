@@ -201,13 +201,16 @@ pub enum MoveRefused {
 }
 
 /// Debits, then credits; a credit the destination refuses undoes the debit.
-#[derive(Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct MoveMoney;
 impl Saga for MoveMoney {
     const NAME: &'static str = "MoveMoney";
     type Input = Move;
     type Output = ();
     type Rejection = MoveRefused;
+}
+
+impl Executes<MoveMoney> for MoveMoney {
     async fn run(&self, cx: Effects, key: String, input: Move) -> Result<(), MoveRefused> {
         let Move { from, to, amount } = input;
         cx.send(Debit { id: from.clone(), transfer: key.clone(), amount })
@@ -228,37 +231,32 @@ impl Saga for MoveMoney {
 /// Starts a run of `S` for each transfer requested, and interrupts it when
 /// the transfer is cancelled.
 #[derive(Debug)]
-pub struct Transfers<S>(std::marker::PhantomData<S>);
-impl<S> Default for Transfers<S> {
-    fn default() -> Self {
-        Transfers(std::marker::PhantomData)
-    }
-}
-impl<S: Saga<Input = Move>> Policy for Transfers<S> {
+pub struct Transfers<S>(S);
+impl<S: Saga<Input = Move> + Copy> Policy for Transfers<S> {
     const NAME: &'static str = "Transfers";
     fn sources(sources: &mut PolicySources<Self>) {
         sources.from::<Transfer>();
     }
 }
-impl<S: Saga<Input = Move>> Reacts<Transfer> for Transfers<S> {
+impl<S: Saga<Input = Move> + Copy> Reacts<Transfer> for Transfers<S> {
     async fn react(&self, cx: Effects, trigger: Trigger<Transfer>) {
         let id = trigger.source.id();
         match trigger.event {
             TransferEvent::Requested { from, to, amount } => {
-                drop(cx.start::<S>(id, Move { from, to, amount }).await);
+                drop(cx.start(self.0, id, Move { from, to, amount }).await);
             }
-            TransferEvent::Cancelled => cx.saga::<S>(id).await.interrupt(),
+            TransferEvent::Cancelled => cx.saga(self.0, id).await.interrupt(),
         }
     }
 }
 
-pub fn transfers<S: Saga<Input = Move> + Default>() -> InMemory {
+pub fn transfers<S: Saga<Input = Move> + Executes<S> + Copy>(saga: S) -> InMemory {
     InMemory::new(
         Model::builder("Bank")
-            .aggregate::<Wallet>()
-            .aggregate::<Transfer>()
-            .policy::<Transfers<S>>()
-            .saga::<S>()
+            .aggregate(Wallet)
+            .aggregate(Transfer)
+            .policy(move |_| Transfers(saga))
+            .saga(saga, move |_| saga)
             .build()
             .unwrap(),
     )

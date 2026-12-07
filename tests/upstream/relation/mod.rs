@@ -193,10 +193,10 @@ impl Decision for Sit {
 #[test]
 fn an_aggregates_own_command_that_breaks_a_relation_is_found_by_the_search() {
     let park = Model::builder("Park")
-        .aggregate::<Member>()
-        .aggregate::<Bench>()
-        .decision::<Sit>()
-        .relation::<(Member, Bench)>("AMemberIsOnTheirBench", |(member, bench)| {
+        .aggregate(Member)
+        .aggregate(Bench)
+        .decision(Sit)
+        .relation("AMemberIsOnTheirBench", (Member, Bench), |(member, bench)| {
             a_member_is_in_their_seat(member.state, bench.id(), bench.state, member.id())
         })
         .build()

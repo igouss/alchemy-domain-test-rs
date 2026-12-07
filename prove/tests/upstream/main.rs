@@ -115,10 +115,7 @@ impl Handles<Clear> for Counter {
 
 fn counters() -> InMemory {
     InMemory::new(
-        Model::builder("Counters")
-            .aggregate::<Counter>()
-            .build()
-            .expect("the counter is well defined"),
+        Model::builder("Counters").aggregate(Counter).build().expect("the counter is well defined"),
     )
 }
 

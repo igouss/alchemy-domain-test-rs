@@ -121,8 +121,8 @@ impl Rewrite for HideSender {
 
 fn transfers() -> Host {
     let model = Model::builder("Transfers")
-        .aggregate::<Account>()
-        .decision::<Transfer>()
+        .aggregate(Account)
+        .decision(Transfer)
         .rewrite::<HideSender>()
         .build()
         .unwrap();
@@ -140,13 +140,13 @@ fn a_decision_sent_again_after_a_rewrite_answers_with_its_events_as_they_are_now
     let first = host.send_with(transfer(30), SendOptions::id("t-1")).unwrap();
     let sent = AccountEvent::TransferSent { to: "b".into(), amount: 30 };
     let received = |from: &str| AccountEvent::TransferReceived { from: from.into(), amount: 30 };
-    assert_eq!(first.events_of::<Account>(), vec![sent.clone(), received("a")]);
+    assert_eq!(first.events_of(Account), vec![sent.clone(), received("a")]);
 
     host.rewrite(&Account::at("b"), HideSender).unwrap();
 
     let again = host.send_with(transfer(30), SendOptions::id("t-1")).unwrap();
     assert_eq!(again.commits, first.commits);
-    assert_eq!(again.events_of::<Account>(), vec![sent, received("hidden")]);
+    assert_eq!(again.events_of(Account), vec![sent, received("hidden")]);
     assert_eq!(host.state(&Account::at("a")), Balance { balance: 70 });
 }
 

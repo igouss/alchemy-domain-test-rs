@@ -10,9 +10,9 @@ use alchemy_domain_test::prelude::*;
 #[must_use]
 pub fn people() -> Model {
     Model::builder("People")
-        .aggregate::<ContactDetails>()
+        .aggregate(ContactDetails)
         .query(CustomerAddress, |_| AddressBook)
-        .saga::<ForgetCustomer>()
+        .saga(ForgetCustomer, |_| ForgetCustomer)
         .build()
         .expect("the people model is well defined")
 }

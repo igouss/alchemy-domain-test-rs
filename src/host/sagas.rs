@@ -26,8 +26,13 @@ impl Host {
     ///
     /// # Errors
     /// The model runs no saga `S`.
-    pub fn start<S: Saga>(&self, key: &str, input: S::Input) -> Result<SagaExecution, NotInModel> {
-        self.start_with::<S>(key, input, &Caller::default())
+    pub fn start<S: Saga>(
+        &self,
+        saga: S,
+        key: &str,
+        input: S::Input,
+    ) -> Result<SagaExecution, NotInModel> {
+        self.start_with(saga, key, input, &Caller::default())
     }
 
     /// [`start`](Self::start), by a caller: the services its commands are
@@ -37,6 +42,7 @@ impl Host {
     /// As [`start`](Self::start).
     pub fn start_with<S: Saga>(
         &self,
+        _: S,
         key: &str,
         input: S::Input,
         caller: &Caller,
@@ -50,6 +56,7 @@ impl Host {
     /// The model runs no saga `S`.
     pub fn status<S: Saga>(
         &self,
+        _: S,
         key: &str,
     ) -> Result<SagaStatus<S::Output, S::Rejection>, NotInModel> {
         let run = self.run_of(&Key::of::<S>(S::NAME), key)?;
@@ -63,7 +70,11 @@ impl Host {
     /// # Errors
     /// Its rejection, its death, its interruption, or the model runs no
     /// saga `S`.
-    pub async fn result<S: Saga>(&self, key: &str) -> Result<S::Output, SagaError<S::Rejection>> {
+    pub async fn result<S: Saga>(
+        &self,
+        _: S,
+        key: &str,
+    ) -> Result<S::Output, SagaError<S::Rejection>> {
         let ended = self.ended(&Key::of::<S>(S::NAME), key).await?;
         match saga_ended::<S>(&ended) {
             Ok(Ok(output)) => Ok(output),
@@ -77,7 +88,13 @@ impl Host {
     ///
     /// # Errors
     /// The model runs no saga `S`.
-    pub fn signal<S: Saga, G: Signal>(&self, key: &str, value: G::Value) -> Result<(), NotInModel> {
+    pub fn signal<S: Saga, G: Signal>(
+        &self,
+        _: S,
+        key: &str,
+        _: G,
+        value: G::Value,
+    ) -> Result<(), NotInModel> {
         self.signal_keyed(&Key::of::<S>(S::NAME), key, &Name::of_static(G::NAME), Val::new(value))
     }
 
@@ -88,7 +105,7 @@ impl Host {
     ///
     /// # Errors
     /// The model runs no saga `S`.
-    pub fn interrupt<S: Saga>(&self, key: &str) -> Result<(), NotInModel> {
+    pub fn interrupt<S: Saga>(&self, _: S, key: &str) -> Result<(), NotInModel> {
         self.interrupt_keyed(&Key::of::<S>(S::NAME), key)
     }
 

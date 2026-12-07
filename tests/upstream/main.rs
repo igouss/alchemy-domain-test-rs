@@ -143,7 +143,7 @@ impl Handles<Drop> for Chore {
 }
 
 /// Whenever a chore starts, nudge it in an hour.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct Reminder;
 
 impl Policy for Reminder {
@@ -164,7 +164,7 @@ impl Reacts<Chore> for Reminder {
 }
 
 /// Whenever a chore is nudged, drop it a day later.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct GiveUp;
 
 impl Policy for GiveUp {
@@ -185,7 +185,7 @@ impl Reacts<Chore> for GiveUp {
 }
 
 fn every_chore_is_dropped(chores: &World<'_>) -> bool {
-    (chores.instances::<Chore>()).all(|(_, chore)| *chore == ChoreState::Dropped)
+    (chores.instances(Chore)).all(|(_, chore)| *chore == ChoreState::Dropped)
 }
 
 /// Chores nobody finishes. A started chore is nudged after an hour and
@@ -194,9 +194,9 @@ fn every_chore_is_dropped(chores: &World<'_>) -> bool {
 fn chores() -> InMemory {
     InMemory::new(
         Model::builder("Chores")
-            .aggregate::<Chore>()
-            .policy::<Reminder>()
-            .policy::<GiveUp>()
+            .aggregate(Chore)
+            .policy(|_| Reminder)
+            .policy(|_| GiveUp)
             .eventually("EveryChoreIsDropped", every_chore_is_dropped)
             .build()
             .expect("the chores are well defined"),
@@ -208,8 +208,8 @@ fn chores() -> InMemory {
 fn lingering() -> InMemory {
     InMemory::new(
         Model::builder("Lingering")
-            .aggregate::<Chore>()
-            .policy::<Reminder>()
+            .aggregate(Chore)
+            .policy(|_| Reminder)
             .eventually("EveryChoreIsDropped", every_chore_is_dropped)
             .build()
             .expect("the chores are well defined"),

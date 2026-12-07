@@ -217,7 +217,6 @@ impl Operation for Score {
 
 /// Whenever an order is big, score it: hold it when it is risky, park it
 /// when the scorer is down.
-#[derive(Default)]
 pub struct Review;
 
 impl Policy for Review {
@@ -249,16 +248,16 @@ impl Reacts<Emitted<Spend>> for Review {
 }
 
 fn orders(shop: &World<'_>) -> impl Iterator<Item = (String, OrderState)> {
-    (shop.instances::<Order>()).map(|(order, state)| (order.id().to_string(), state.clone()))
+    (shop.instances(Order)).map(|(order, state)| (order.id().to_string(), state.clone()))
 }
 
 /// A shop that reviews its big orders. Two of its rules are true and two are
 /// not: a big order can be placed, and a risky one is held.
 fn shop() -> InMemory {
     let model = Model::builder("Shop")
-        .aggregate::<Order>()
-        .view::<Spend>()
-        .policy::<Review>()
+        .aggregate(Order)
+        .view(Spend)
+        .policy(|_| Review)
         .invariant("OnlyBigOrdersAreHeld", |shop| {
             orders(shop).all(|(_, order)| match order {
                 OrderState::Placed { total, held } => !held || total >= BIG,
@@ -266,16 +265,14 @@ fn shop() -> InMemory {
             })
         })
         .invariant("SpendIsTheTotal", |shop| {
-            (shop.views::<Spend>()).all(|(key, spend)| {
+            (shop.views(Spend)).all(|(key, spend)| {
                 orders(shop).any(|(id, order)| {
                     id == key
                         && matches!(order, OrderState::Placed { total, .. } if total == spend.total)
                 })
             })
         })
-        .invariant("NoOrderIsBig", |shop| {
-            (shop.views::<Spend>()).all(|(_, spend)| spend.total < BIG)
-        })
+        .invariant("NoOrderIsBig", |shop| (shop.views(Spend)).all(|(_, spend)| spend.total < BIG))
         .invariant("NoOrderIsHeld", |shop| {
             orders(shop).all(|(_, order)| !matches!(order, OrderState::Placed { held: true, .. }))
         })

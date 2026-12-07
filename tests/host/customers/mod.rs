@@ -25,7 +25,7 @@ use std::rc::Rc;
 pub fn customers(tables: &Rc<Tables>, after: Option<u64>) -> Model {
     let directory = tables.clone();
     customers_with(tables, after, |model| {
-        model.projection_with(move |_| Directory { tables: directory.clone() })
+        model.projection(move |_| Directory { tables: directory.clone() })
     })
     .build()
     .expect("the customers model")
@@ -39,22 +39,22 @@ pub fn customers_with(
 ) -> ModelBuilder {
     let (owners, bring, forget) = (tables.clone(), tables.clone(), tables.clone());
     let model = Model::builder("Bank")
-        .aggregate::<Customer>()
-        .aggregate::<Account>()
-        .view::<Summary>()
-        .view::<Dashboard>()
-        .view::<Ledger>()
-        .view::<Holders>();
+        .aggregate(Customer)
+        .aggregate(Account)
+        .view(Summary)
+        .view(Dashboard)
+        .view(Ledger)
+        .view(Holders);
     directory(model)
-        .projection_with(move |_| Owners { tables: owners.clone() })
-        .projection::<Cards>()
-        .stream::<Card>()
+        .projection(move |_| Owners { tables: owners.clone() })
+        .projection(|_| Cards)
+        .stream(Card)
         .rewrite::<ForgetOwner>()
         .rewrite::<ForgetOwnerForGood>()
         .rewrite::<DeleteCustomer>()
         .rewrite::<DeleteAccount>()
         .rewrite::<Reassign>()
         .rewrite::<Overdraw>()
-        .compaction_with(move |_| BringForward { tables: bring.clone(), after })
-        .compaction_with(move |_| Forget { tables: forget.clone() })
+        .compaction(BringForward, move |_| Archive { tables: bring.clone(), after })
+        .compaction(Forget, move |_| Archive { tables: forget.clone(), after: None })
 }

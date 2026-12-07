@@ -62,8 +62,8 @@ pub trait Projects<S: Source>: Projection {
     }
 
     /// Handle one input: write it to the store, append to the streams the
-    /// projection writes (`writes.append::<WalletCard>(..)`), or replace
-    /// what it appended for the input (`writes.replace::<WalletCard>(..)`).
+    /// projection writes (`writes.append(WalletCard, ..)`), or replace
+    /// what it appended for the input (`writes.replace(WalletCard, ..)`).
     ///
     /// # Errors
     /// A defect: the story fails with `a policy or projection failed`.
@@ -79,8 +79,8 @@ pub trait Rewrites<S: Source>: Projects<S> {
     /// has since changed (its event, the state of the view it came from, or
     /// its routes to this key) or removed: overwrite a row, remove it, adjust
     /// a total, or keep it. Replace what was appended to a stream for the
-    /// input with `writes.replace::<WalletCard>(..)` (no events removes them),
-    /// or append more for it with `writes.append::<WalletCard>(..)`. Each is a
+    /// input with `writes.replace(WalletCard, ..)` (no events removes them),
+    /// or append more for it with `writes.append(WalletCard, ..)`. Each is a
     /// new row of the key's input log, an input per route the key had or has.
     /// (An event a rewrite newly gives this key is an ordinary input, for
     /// `project`, as upstream's InMemory.ts `reviseIntake` takes it.)
@@ -192,7 +192,6 @@ pub(crate) struct KeyMeta {
     pub from: Vec<Rc<DeliveryId>>,
 }
 
-/// A [`KeyMeta`] per stream key.
 pub(crate) type EntryMeta = BTreeMap<(Name, String), KeyMeta>;
 
 /// One write to a stream, until the runtime applies it to the input's key.
@@ -224,7 +223,7 @@ impl StreamWrites {
     /// Append an entry to a stream, for the input being handled. In a
     /// `rewrite` handler it comes after every entry the key has, appended
     /// for the input rewritten.
-    pub fn append<St: Stream>(&mut self, event: St::Event) -> &mut Self {
+    pub fn append<St: Stream>(&mut self, _: St, event: St::Event) -> &mut Self {
         self.append_to(&stream_spec::<St>(), Val::new(event))
     }
 
@@ -243,6 +242,7 @@ impl StreamWrites {
     /// input being handled: what it appended before, routes included.
     pub fn replace<St: Stream>(
         &mut self,
+        _: St,
         events: impl IntoIterator<Item = St::Event>,
     ) -> &mut Self {
         self.replace_in(&stream_spec::<St>(), events.into_iter().map(Val::new).collect())

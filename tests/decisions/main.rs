@@ -378,14 +378,14 @@ impl Folds<Account> for BalanceView {
 
 fn bank() -> Model {
     Model::builder("DecisionBank")
-        .aggregate::<Account>()
-        .aggregate::<Customer>()
-        .aggregate::<UsernameClaim>()
-        .decision::<Transfer>()
-        .decision::<Registration>()
-        .decision::<Refund>()
-        .decision::<Payout>()
-        .view::<BalanceView>()
+        .aggregate(Account)
+        .aggregate(Customer)
+        .aggregate(UsernameClaim)
+        .decision(Transfer)
+        .decision(Registration)
+        .decision(Refund)
+        .decision(Payout)
+        .view(BalanceView)
         .build()
         .unwrap()
 }

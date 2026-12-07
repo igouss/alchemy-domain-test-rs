@@ -115,8 +115,8 @@ impl Reacts<Hold> for HoldDeadline {
 fn holds() -> InMemory {
     InMemory::new(
         Model::builder("Holds")
-            .aggregate::<Hold>()
-            .policy_with(|resources| HoldDeadline(resources.shared()))
+            .aggregate(Hold)
+            .policy(|resources| HoldDeadline(resources.shared()))
             .build()
             .unwrap(),
     )
@@ -283,7 +283,7 @@ ticket_command!(MarkStalled, |s| if *s == TicketStatus::Open {
 });
 
 /// Arms the stall timer under `stall:<id>`.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct StallTimer;
 impl Policy for StallTimer {
     const NAME: &'static str = "StallTimer";
@@ -309,7 +309,7 @@ impl Reacts<Ticket> for StallTimer {
 
 fn tickets() -> InMemory {
     InMemory::new(
-        Model::builder("Tickets").aggregate::<Ticket>().policy::<StallTimer>().build().unwrap(),
+        Model::builder("Tickets").aggregate(Ticket).policy(|_| StallTimer).build().unwrap(),
     )
 }
 
@@ -352,7 +352,7 @@ fn a_pending_timer_is_replaced_not_doubled() {
 }
 
 /// Without an id, each schedule is its own: two never replace each other.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct TwoReminders;
 impl Policy for TwoReminders {
     const NAME: &'static str = "TwoReminders";
@@ -379,7 +379,7 @@ impl Reacts<Ticket> for TwoReminders {
 fn schedules_without_an_id_never_replace_each_other() {
     let t1 = Ticket::at("t-1");
     let model =
-        Model::builder("Reminders").aggregate::<Ticket>().policy::<TwoReminders>().build().unwrap();
+        Model::builder("Reminders").aggregate(Ticket).policy(|_| TwoReminders).build().unwrap();
     Story::new()
         .clock("2026-01-01T00:00:00Z")
         .when(OpenTicket { id: "t-1".into() })

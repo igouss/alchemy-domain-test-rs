@@ -61,12 +61,12 @@ fn a_command_sent_again_after_a_rewrite_answers_with_its_events_as_they_are_now(
     let host = &bank.host;
     let open = open("a-9", "c-9", "Alex");
     let first = host.send_with(open.clone(), SendOptions::id("open-a-9")).unwrap();
-    assert_eq!(first.events_of::<Account>(), vec![opened("c-9", "Alex")]);
+    assert_eq!(first.events_of(Account), vec![opened("c-9", "Alex")]);
     let forget = ForgetOwner { customer_id: "c-9".into() };
     host.rewrite(&Account::at("a-9"), forget).unwrap();
     let again = host.send_with(open, SendOptions::id("open-a-9")).unwrap();
     assert_eq!(again.commits, first.commits);
-    assert_eq!(again.events_of::<Account>(), vec![opened("c-9", "")]);
+    assert_eq!(again.events_of(Account), vec![opened("c-9", "")]);
 }
 
 #[test]

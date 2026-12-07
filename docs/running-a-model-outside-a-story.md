@@ -20,14 +20,14 @@ let due = host.schedule(ExpireHold { .. }, Due::after(an_hour).id("x"))?;  // Sc
 host.unschedule(&Hold::at("h-1"), "x")?;                                    // UnscheduleError names what it was
 block_on(host.settle())?;                                                   // policies, sagas, due commands run
 host.state(&account); host.version(&account); host.events(&account);        // StoredEvent { seq, event }, with gaps
-host.view::<AccountSummary>("a-1"); host.entries::<AccountCard>("a-1");
-host.query::<AccountTotal>(input)?; host.query_page::<AccountMovements>(input, &PageOptions::new().take(10))?;
+host.view(AccountSummary, "a-1"); host.entries(AccountCard, "a-1");
+host.query(AccountTotal, input)?; host.query_page(AccountMovements, input, &PageOptions::new().take(10))?;
 let rewritten = host.rewrite_with(&account, forget, RewriteOptions::id("forget-1"), &Caller::new())?;
 host.rewritten(&rewritten)?;
-host.compact::<BringForward>(&account)?;
-host.start::<ExecuteTransfer>("t-1", input)?;                               // SagaExecution { saga, key }
-host.signal::<ExecuteTransfer, Approval>("t-1", true)?;
-block_on(host.result::<ExecuteTransfer>("t-1"));                           // waits for the run to end
+host.compact(&account, BringForward)?;
+host.start(ExecuteTransfer, "t-1", input)?;                               // SagaExecution { saga, key }
+host.signal(ExecuteTransfer, "t-1", Approval, true)?;
+block_on(host.result(ExecuteTransfer, "t-1"));                           // waits for the run to end
 host.close()?;                                                              // releases what the handlers hold
 ```
 

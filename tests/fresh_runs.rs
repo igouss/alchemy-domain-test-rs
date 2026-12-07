@@ -157,11 +157,11 @@ fn in_memory(builds: &Rc<Cell<usize>>) -> InMemory {
     let built = builds.clone();
     InMemory::new(
         Model::builder("Desks")
-            .aggregate::<Desk>()
-            .aggregate::<Book>()
-            .policy::<First>()
-            .policy::<Second>()
-            .projection_with(move |resources| {
+            .aggregate(Desk)
+            .aggregate(Book)
+            .policy(|_| First)
+            .policy(|_| Second)
+            .projection(move |resources| {
                 built.set(built.get() + 1);
                 Notes { rows: resources.shared() }
             })
@@ -199,7 +199,7 @@ thread_local! {
 }
 
 /// Notes how many openings it saw, in a field of its own: a policy that
-/// keeps state, built with `Default`.
+/// keeps state.
 #[derive(Debug)]
 pub struct Counting {
     seen: Cell<u32>,
@@ -225,13 +225,13 @@ impl Reacts<Desk> for Counting {
 }
 
 #[test]
-fn a_policy_registered_by_type_is_built_afresh_for_each_run_and_never_to_declare_it() {
+fn a_policy_is_built_afresh_for_each_run_and_never_to_declare_it() {
     let in_memory = InMemory::new(
         Model::builder("Counted")
-            .aggregate::<Desk>()
-            .aggregate::<Book>()
-            .policy::<First>()
-            .policy::<Counting>()
+            .aggregate(Desk)
+            .aggregate(Book)
+            .policy(|_| First)
+            .policy(|_| Counting::default())
             .build()
             .unwrap(),
     );
@@ -298,26 +298,31 @@ impl Signal for Unsent {
 }
 
 /// Waits for a signal no step sends.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct Waits;
 impl Saga for Waits {
     const NAME: &'static str = "Waits";
     type Input = ();
     type Output = ();
     type Rejection = Never;
+}
+
+/// Runs `Waits`, holding its run's lease (only for its drop): the waiting
+/// run's future holds the run, and the run holds it.
+#[derive(Debug)]
+pub struct LeasedWait {
+    _lease: Rc<Lease>,
+}
+impl Executes<Waits> for LeasedWait {
     async fn run(&self, cx: Effects, _: String, (): ()) -> Result<(), Never> {
-        cx.wait_for::<Unsent>(Duration::from_hours(24)).await;
+        cx.wait_for(Unsent, Duration::from_hours(24)).await;
         Ok(())
     }
 }
 
-/// Holds its run's lease (only for its drop), and starts a waiting run for
-/// each desk that opens: the waiting run's future holds the run, and the
-/// run holds it.
+/// Starts a waiting run for each desk that opens.
 #[derive(Debug)]
-pub struct StartWaiting {
-    _lease: Rc<Lease>,
-}
+pub struct StartWaiting;
 impl Policy for StartWaiting {
     const NAME: &'static str = "StartWaiting";
     fn sources(sources: &mut PolicySources<Self>) {
@@ -326,7 +331,7 @@ impl Policy for StartWaiting {
 }
 impl Reacts<Desk> for StartWaiting {
     async fn react(&self, cx: Effects, trigger: Trigger<Desk>) {
-        cx.start::<Waits>(trigger.source.id(), ()).await;
+        cx.start(Waits, trigger.source.id(), ()).await;
     }
 }
 
@@ -335,17 +340,17 @@ fn waiting(live: &Rc<Cell<i64>>) -> InMemory {
     let live = live.clone();
     InMemory::new(
         Model::builder("Waiting")
-            .aggregate::<Desk>()
-            .policy_with(move |resources| {
+            .aggregate(Desk)
+            .policy(|_| StartWaiting)
+            .saga(Waits, move |resources| {
                 let live = live.clone();
-                StartWaiting {
+                LeasedWait {
                     _lease: resources.shared_with(|| {
                         live.set(live.get() + 1);
                         Lease(live)
                     }),
                 }
             })
-            .saga::<Waits>()
             .build()
             .unwrap(),
     )
@@ -371,19 +376,26 @@ fn a_run_that_ends_with_a_saga_still_waiting_lets_go_of_what_it_built() {
 /// Holds a lease of its own while it waits for a signal no one sends: only
 /// its run's future holds that one.
 #[derive(Debug)]
-pub struct HoldsWhileWaiting {
-    waiting: Rc<Cell<i64>>,
-    _lease: Rc<Lease>,
-}
+pub struct HoldsWhileWaiting;
 impl Saga for HoldsWhileWaiting {
     const NAME: &'static str = "HoldsWhileWaiting";
     type Input = ();
     type Output = ();
     type Rejection = Never;
+}
+
+/// Runs `HoldsWhileWaiting`, counting its runs' leases in `waiting`, and
+/// holding its model run's lease.
+#[derive(Debug)]
+pub struct Holder {
+    waiting: Rc<Cell<i64>>,
+    _lease: Rc<Lease>,
+}
+impl Executes<HoldsWhileWaiting> for Holder {
     async fn run(&self, cx: Effects, _: String, (): ()) -> Result<(), Never> {
         self.waiting.set(self.waiting.get() + 1);
         let _held = Lease(self.waiting.clone());
-        cx.wait::<Unsent>().await;
+        cx.wait(Unsent).await;
         Ok(())
     }
 }
@@ -393,10 +405,10 @@ impl Saga for HoldsWhileWaiting {
 fn holding(waiting: &Rc<Cell<i64>>, built: &Rc<Cell<i64>>) -> Model {
     let (waiting, built) = (waiting.clone(), built.clone());
     Model::builder("Holding")
-        .aggregate::<Desk>()
-        .saga_with(move |resources| {
+        .aggregate(Desk)
+        .saga(HoldsWhileWaiting, move |resources| {
             let built = built.clone();
-            HoldsWhileWaiting {
+            Holder {
                 waiting: waiting.clone(),
                 _lease: resources.shared_with(|| {
                     built.set(built.get() + 1);
@@ -412,9 +424,9 @@ fn holding(waiting: &Rc<Cell<i64>>, built: &Rc<Cell<i64>>) -> Model {
 fn a_host_dropped_with_a_saga_still_waiting_lets_go_of_what_its_run_held() {
     let (waiting, built) = (Rc::new(Cell::new(0)), Rc::new(Cell::new(0)));
     let host = Host::builder(holding(&waiting, &built)).build().unwrap();
-    host.start::<HoldsWhileWaiting>("h-1", ()).unwrap();
+    host.start(HoldsWhileWaiting, "h-1", ()).unwrap();
     block_on(host.settle()).unwrap();
-    assert_eq!(host.status::<HoldsWhileWaiting>("h-1").unwrap(), SagaStatus::Running);
+    assert_eq!(host.status(HoldsWhileWaiting, "h-1").unwrap(), SagaStatus::Running);
     assert_eq!((waiting.get(), built.get()), (1, 1), "the run waits, holding both");
     drop(host);
     assert_eq!(

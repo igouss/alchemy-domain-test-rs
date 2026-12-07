@@ -197,14 +197,14 @@ pub(super) fn a_member_is_in_their_seat(
 /// The members of a club and the seats they hold: each side says the same.
 pub(super) fn club() -> Model {
     Model::builder("Club")
-        .aggregate::<Member>()
-        .aggregate::<Seat>()
-        .decision::<Join>()
-        .decision::<Leave>()
-        .relation::<(Member, Seat)>("AMemberIsInTheirSeat", |(member, seat)| {
+        .aggregate(Member)
+        .aggregate(Seat)
+        .decision(Join)
+        .decision(Leave)
+        .relation("AMemberIsInTheirSeat", (Member, Seat), |(member, seat)| {
             a_member_is_in_their_seat(member.state, seat.id(), seat.state, member.id())
         })
-        .relation::<(Member, Seat)>("ATakenSeatHasItsMember", |(member, seat)| match seat.state {
+        .relation("ATakenSeatHasItsMember", (Member, Seat), |(member, seat)| match seat.state {
             SeatState::Taken { member: holder } if holder == member.id() => {
                 matches!(member.state, MemberState::Seated { seat: held } if held == seat.id())
             }
@@ -219,11 +219,11 @@ pub(super) fn club() -> Model {
 /// enough to prove itself.
 pub(super) fn vague() -> Model {
     Model::builder("Vague")
-        .aggregate::<Member>()
-        .aggregate::<Seat>()
-        .decision::<Join>()
-        .decision::<Leave>()
-        .relation::<(Member, Seat)>("ASeatedMembersSeatIsTaken", |(member, seat)| {
+        .aggregate(Member)
+        .aggregate(Seat)
+        .decision(Join)
+        .decision(Leave)
+        .relation("ASeatedMembersSeatIsTaken", (Member, Seat), |(member, seat)| {
             match member.state {
                 MemberState::Seated { seat: held } if held == seat.id() => {
                     matches!(seat.state, SeatState::Taken { .. })
@@ -238,11 +238,11 @@ pub(super) fn vague() -> Model {
 /// A club whose seats can be cleared from under their members.
 pub(super) fn careless() -> Model {
     Model::builder("Careless")
-        .aggregate::<Member>()
-        .aggregate::<Seat>()
-        .decision::<Join>()
-        .decision::<Clear>()
-        .relation::<(Member, Seat)>("AMemberIsInTheirSeat", |(member, seat)| {
+        .aggregate(Member)
+        .aggregate(Seat)
+        .decision(Join)
+        .decision(Clear)
+        .relation("AMemberIsInTheirSeat", (Member, Seat), |(member, seat)| {
             a_member_is_in_their_seat(member.state, seat.id(), seat.state, member.id())
         })
         .build()

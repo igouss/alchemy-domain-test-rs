@@ -2,6 +2,27 @@
 
 ## Unreleased
 
+- One rule names a block: by its value, in every call that names one, as story steps already did. Registering
+  takes it (`.aggregate(Account)`, `.view(V)`, `.stream(St)`, `.decision(D)`, `.relation("Name", (Member, Seat),
+  holds)`), as do `Effects` (`start(S, key, input)`, `saga(S, key)`, `wait(G)`, `wait_for(G, timeout)`,
+  `view(V, key)`, `entries(St, key)`, `compact(&instance, C)`), `Run::signal(G, value)`, `World` (`instances(A)`,
+  `view`, `views`, `emitted`, `entries`, `saga`), `Host` (`start`, `start_with`, `status`, `result`,
+  `signal(S, key, G, value)`, `interrupt`, `view`, `entries`, `query`, `query_page`, `query_with`, `compact`,
+  `compact_with`), `Probe::query`/`query_page`, `Verify::probe`/`probe_page`, `StreamWrites::append`/`replace`,
+  `events_of(A)` and `Prove::new(Account)`. A type stays where a declaration lists what it relates to
+  (`sources.from::<Account>()`, `waits.projection::<Ledger>()`), for a message whose value is its input when a
+  call has none (`.rewrite::<ForgetOwner>()`, `.stub::<Score>()`), and for services. See "Conventions".
+- Sagas and compactions are declared apart from their implementation, as queries are (upstream's `make` and
+  `toLayer`): `Saga` declares name, input, output and rejection, and `Executes<S>` runs it, registered with
+  `.saga(ExecuteTransfer, |r| ..)`; `Compaction` declares the aggregate and `rollup` (no `&self`), and
+  `Compacts<C>` has `archive` and `after_events`, registered with `.compaction(BringForward, |r| ..)`.
+  `saga::<S>()`, `saga_with`, `compaction::<C>()` and `compaction_with` are removed.
+- A policy or projection, which nothing names, is registered by its factory alone, `.policy(|_| P)`,
+  `.projection(|r| Ledger { .. })`: `policy::<P>()`, `policy_with`, `projection::<P>()` and `projection_with` are
+  removed, and none needs `Default`.
+- The todo example's `TodoApp` is no longer generic: its `Config` is a `Storage` (`Table` or `CountedTable`),
+  opened as a `Box<dyn TodoStore>`; drivers are `AppDriver::<TodoApp>::new(Storage::Table)` and the like
+  (`todo_service()` and `counted_todo_service()` are removed).
 - Steps name blocks as upstream's do, by value: `.view(AccountSummary, "a-1", ..)`, `.view_is`, `.view_none`,
   `.emitted(V, key, ..)`, `.emitted_nothing`, `.emitted_is`, `.streamed(AccountCard, "sam-1", [..])`,
   `.streamed_nothing`, `.start(S, key, input)`, `.signal(S, key, G, value)` (upstream's argument order),

@@ -55,12 +55,12 @@ pub struct FlagAccount {
 }
 
 // type Commands = (OpenAccount, DepositMoney, WithdrawMoney, FlagAccount); in `impl Aggregate for Account`
-let proof: Proof = Prove::<Account>::new()  // every command Account lists, each `Symbolic`
+let proof: Proof = Prove::new(Account)  // every command Account lists, each `Symbolic`
     .context::<CurrentActor>()             // cx.get::<CurrentActor>(): absent, or any value
     .run();
 
 // or, as upstream's Verify does it:
-Verify::new(&InMemory::new(bank())).commands([..]).prove(Prove::<Account>::new()..).require_proved([RuleId::new("Account", "NeverOverdrawn")]).lock("verify.lock").check();
+Verify::new(&InMemory::new(bank())).commands([..]).prove(Prove::new(Account)..).require_proved([RuleId::new("Account", "NeverOverdrawn")]).lock("verify.lock").check();
 ```
 
 `#[derive(Symbolic)]` covers the following, and the `#[symbolic(..)]` field attributes add to it:

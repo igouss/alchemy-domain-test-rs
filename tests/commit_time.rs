@@ -70,7 +70,7 @@ impl Handles<Withdraw> for Wallet {
 }
 
 fn wallets() -> InMemory {
-    InMemory::new(Model::builder("Wallets").aggregate::<Wallet>().build().unwrap())
+    InMemory::new(Model::builder("Wallets").aggregate(Wallet).build().unwrap())
 }
 
 fn withdraw(amount: i64) -> Withdraw {

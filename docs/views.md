@@ -4,7 +4,7 @@ Up: [README.md](../README.md)
 
 A view folds events into state per key. It lists its sources on its type, as a policy does: aggregates, or other
 views' emitted events (`Emitted<V>`), so views can be built over views (a cycle is a `DefinitionError`). It
-implements `Folds<S>` for each source it lists, and is registered once, `.view::<LargeMovements>()`.
+implements `Folds<S>` for each source it lists, and is registered once, `.view(LargeMovements)`.
 
 ```rust
 impl View for LargeMovements {
@@ -22,10 +22,10 @@ impl Folds<Account> for LargeMovements {
 }
 
 Model::builder("Bank")
-    .aggregate::<Account>()
-    .view::<LargeMovements>()
-    .view::<RepeatedMovements>() // sources.from::<Emitted<LargeMovements>>()
-    .policy::<MovementReview>() // impl Reacts<Emitted<LargeMovements>>
+    .aggregate(Account)
+    .view(LargeMovements)
+    .view(RepeatedMovements) // sources.from::<Emitted<LargeMovements>>()
+    .policy(|_| MovementReview) // impl Reacts<Emitted<LargeMovements>>
 ```
 
 - `keys` sends an event to keys other than its source's id (it gets the source's state too, so a view over a

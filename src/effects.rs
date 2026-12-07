@@ -143,7 +143,8 @@ impl Effects {
 
     /// Compact one instance now (upstream's `client.compact`) with the
     /// model's compaction `C`: commit its roll-up, archive what it replaces
-    /// and remove it. The run's own `C`, which the model built, runs.
+    /// and remove it. The run's own implementation of `C`, which the model
+    /// built, archives.
     ///
     /// # Errors
     /// [`CompactionLossy`] when folding the roll-up does not give the state
@@ -151,6 +152,7 @@ impl Effects {
     pub async fn compact<C: Compaction>(
         &self,
         instance: &Ref<C::Aggregate>,
+        _: C,
     ) -> Result<CompactReceipt, CompactionLossy> {
         self.compact_val(<C::Aggregate as Aggregate>::NAME, &Key::of::<C>(C::NAME), instance.id())
             .await
@@ -165,18 +167,18 @@ impl Effects {
 
     /// One key of a view now, if any event reached it.
     #[must_use]
-    pub fn view<V: View>(&self, key: &str) -> Option<V::State> {
+    pub fn view<V: View>(&self, view: V, key: &str) -> Option<V::State> {
         let inner = self.reading(Resource::Stream(StreamRef::view(V::NAME, key)));
-        inner.world(self.model()).view::<V>(key).cloned()
+        inner.world(self.model()).view(view, key).cloned()
     }
 
     /// Every entry appended to a stream key so far, in order: its latest is
     /// the key's current value.
     #[must_use]
-    pub fn entries<St: Stream>(&self, key: &str) -> Vec<Entry<St>> {
+    pub fn entries<St: Stream>(&self, stream: St, key: &str) -> Vec<Entry<St>> {
         let inner = self
             .reading(Resource::Entries { stream: Name::of_static(St::NAME), key: key.to_string() });
-        inner.world(self.model()).entries::<St>(key)
+        inner.world(self.model()).entries(stream, key)
     }
 
     /// Call an external system. A story answers the call when the operation
@@ -199,7 +201,7 @@ impl Effects {
 
     /// Start a saga run, or get the run already started with this key. A
     /// saga the model does not run ends the task with a defect.
-    pub async fn start<S: Saga>(&self, key: impl Into<String>, input: S::Input) -> Run<S> {
+    pub async fn start<S: Saga>(&self, _: S, key: impl Into<String>, input: S::Input) -> Run<S> {
         self.known_saga(&Key::of::<S>(S::NAME)).await;
         self.launch::<S>(key.into(), input)
     }
@@ -213,7 +215,7 @@ impl Effects {
 
     /// The run of a saga with this key, started or not: upstream's `get`. A
     /// saga the model does not run ends the task with a defect.
-    pub async fn saga<S: Saga>(&self, key: impl Into<String>) -> Run<S> {
+    pub async fn saga<S: Saga>(&self, _: S, key: impl Into<String>) -> Run<S> {
         self.known_saga(&Key::of::<S>(S::NAME)).await;
         Run::new(self.clone(), key.into())
     }
@@ -230,16 +232,16 @@ impl Effects {
         die(self.runtime(), why).await
     }
 
-    /// In a saga: wait for a signal, however long it takes.
-    pub async fn wait<S: Signal>(&self) -> S::Value {
+    /// In a saga: wait for the signal `S`, however long it takes.
+    pub async fn wait<S: Signal>(&self, _: S) -> S::Value {
         match self.signalled::<S>(None).await {
             Some(value) => value,
             None => die(self.runtime(), "a wait without a deadline ended".to_string()).await,
         }
     }
 
-    /// In a saga: wait for a signal, or `None` once `timeout` has passed on the clock.
-    pub async fn wait_for<S: Signal>(&self, timeout: Duration) -> Option<S::Value> {
+    /// In a saga: wait for the signal `S`, or `None` once `timeout` has passed on the clock.
+    pub async fn wait_for<S: Signal>(&self, _: S, timeout: Duration) -> Option<S::Value> {
         self.signalled::<S>(Some(timeout)).await
     }
 }
@@ -313,7 +315,6 @@ pub enum UnscheduleErrorKind {
     /// The command scheduled under the id ran first: a deadline that fired
     /// before it was cancelled.
     AlreadyExecuted,
-    /// It was cancelled before.
     AlreadyCancelled,
     /// Nothing was ever scheduled under the id on the instance.
     NotScheduled,

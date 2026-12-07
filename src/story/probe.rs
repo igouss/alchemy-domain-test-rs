@@ -46,7 +46,11 @@ impl<'a> Probe<'a> {
     ///
     /// # Errors
     /// The query refused the caller with its rejection, or died.
-    pub async fn query<Q: Query>(&mut self, input: Q::Input) -> Result<Q::Output, Unanswered<Q>> {
+    pub async fn query<Q: Query>(
+        &mut self,
+        _: Q,
+        input: Q::Input,
+    ) -> Result<Q::Output, Unanswered<Q>> {
         self.asking::<Q, Q::Output>(input, PageOptions::new()).await
     }
 
@@ -57,6 +61,7 @@ impl<'a> Probe<'a> {
     /// The query refused the caller with its rejection, or died.
     pub async fn query_page<Q: PagedQuery>(
         &mut self,
+        _: Q,
         input: Q::Input,
         page: PageOptions,
     ) -> Result<Page<Q::Row>, Unanswered<Q>> {
@@ -141,7 +146,6 @@ impl<Q: Query> std::error::Error for Unanswered<Q> {}
 pub struct Violation(String);
 
 impl Violation {
-    /// A violation that says `why`.
     pub fn new(why: impl Into<String>) -> Violation {
         Violation(why.into())
     }

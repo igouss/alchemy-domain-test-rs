@@ -5,7 +5,8 @@
 //! verifications of it run on its [`AppDriver`](alchemy_domain_test::driver::AppDriver).
 //! Laid out as the bank is.
 //!
-//! The service keeps its todos behind a [`TodoStore`]: a [`TodoTable`],
+//! The service keeps its todos behind a [`TodoStore`], of the kind its
+//! configuration, a [`Storage`], chooses as it starts: a [`TodoTable`],
 //! which counts what it holds when asked, or a [`CountedTodoTable`],
 //! which keeps the counts in columns of their own and gets them wrong (see
 //! there): the implementation a verification catches.
@@ -13,8 +14,6 @@
 pub mod todos;
 
 mod todo_app;
-mod todo_driver;
 
 pub use todo_app::*;
-pub use todo_driver::*;
 pub use todos::*;

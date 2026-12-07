@@ -180,29 +180,32 @@ impl Signal for Ping {
 }
 
 /// Waits for a ping, and notes it.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct Listen;
 impl Saga for Listen {
     const NAME: &'static str = "Listen";
     type Input = ();
     type Output = ();
     type Rejection = Never;
+}
+
+impl Executes<Listen> for Listen {
     async fn run(&self, cx: Effects, _: String, (): ()) -> Result<(), Never> {
-        let ping = cx.wait::<Ping>().await;
+        let ping = cx.wait(Ping).await;
         let _ = cx.send(Note { log: "l", text: ping }).await;
         Ok(())
     }
 }
 // Two policies ping one run, each with its own text: neither commits anything.
 on_went!(PingA, |cx| {
-    cx.saga::<Listen>("k").await.signal::<Ping>("a".into());
+    cx.saga(Listen, "k").await.signal(Ping, "a".into());
 });
 on_went!(PingB, |cx| {
-    cx.saga::<Listen>("k").await.signal::<Ping>("b".into());
+    cx.saga(Listen, "k").await.signal(Ping, "b".into());
 });
 
 /// Schedules two notes on one log, alike but for their text, due together.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct Remind;
 impl Policy for Remind {
     const NAME: &'static str = "Remind";
@@ -220,9 +223,7 @@ impl Reacts<Start> for Remind {
 }
 
 fn in_memory(model: ModelBuilder) -> InMemory {
-    InMemory::new(
-        model.aggregate::<Start>().aggregate::<Door>().aggregate::<Log>().build().unwrap(),
-    )
+    InMemory::new(model.aggregate(Start).aggregate(Door).aggregate(Log).build().unwrap())
 }
 
 fn noted(text: &str) -> LogEvent {
@@ -239,7 +240,7 @@ fn a_unit_that_reads_what_another_writes_runs_first_in_another_order() {
         .then(&Door::at("d"), [DoorEvent::Closed])
         .then(&Log::at("l"), [noted("closed: true")])
         .outcome_on(&in_memory(
-            Model::builder("Conflicts").policy::<CloseDoor>().policy::<PeekDoor>(),
+            Model::builder("Conflicts").policy(|_| CloseDoor).policy(|_| PeekDoor),
         ))
         .expect_err("the peek can run before the door closes");
     assert_eq!(
@@ -277,7 +278,7 @@ fn a_command_refused_in_one_order_is_accepted_in_another() {
         .then(&Start::at("s"), [StartEvent::Went])
         .then(&Door::at("d"), [DoorEvent::Closed])
         .outcome_on(&in_memory(
-            Model::builder("Conflicts").policy::<CloseDoor>().policy::<KnockDoor>(),
+            Model::builder("Conflicts").policy(|_| CloseDoor).policy(|_| KnockDoor),
         ))
         .expect_err("the knock can come before the door closes");
     assert_eq!(
@@ -300,7 +301,7 @@ fn units_that_only_read_the_same_stream_commute() {
             true
         })
         .check_on(&in_memory(
-            Model::builder("Conflicts").policy::<PeekDoor>().policy::<PeekAgain>(),
+            Model::builder("Conflicts").policy(|_| PeekDoor).policy(|_| PeekAgain),
         ));
     assert_eq!(orders.get(), 1, "one order covers two readers");
 }
@@ -315,10 +316,10 @@ fn two_schedules_alike_but_for_their_command_are_each_tried_first() {
     };
     scheduled()
         .then(&Log::at("l"), [any_order([noted("a"), noted("b")])])
-        .check_on(&in_memory(Model::builder("Conflicts").policy::<Remind>()));
+        .check_on(&in_memory(Model::builder("Conflicts").policy(|_| Remind)));
     let failure = scheduled()
         .then(&Log::at("l"), [noted("a"), noted("b")])
-        .outcome_on(&in_memory(Model::builder("Conflicts").policy::<Remind>()))
+        .outcome_on(&in_memory(Model::builder("Conflicts").policy(|_| Remind)))
         .expect_err("the second schedule can fire first");
     assert_eq!(failure.order().len(), 1, "{failure}");
     assert_eq!(
@@ -334,7 +335,7 @@ fn a_shred_and_an_open_of_one_subject_run_both_ways() {
         .then(&Start::at("s"), [StartEvent::Went])
         .then(&Log::at("l"), [noted("Some(1)")])
         .outcome_on(&in_memory(
-            Model::builder("Conflicts").policy::<OpenSealed>().policy::<ShredP>(),
+            Model::builder("Conflicts").policy(|_| OpenSealed).policy(|_| ShredP),
         ))
         .expect_err("the key can be shredded before the value opens");
     assert_eq!(
@@ -352,7 +353,10 @@ fn a_signal_and_the_run_waiting_for_it_run_both_ways() {
         .then(&Log::at("l"), [noted("b")])
         .saga(Listen, "k", SagaStatus::Completed(()))
         .outcome_on(&in_memory(
-            Model::builder("Conflicts").policy::<PingA>().policy::<PingB>().saga::<Listen>(),
+            Model::builder("Conflicts")
+                .policy(|_| PingA)
+                .policy(|_| PingB)
+                .saga(Listen, |_| Listen),
         ))
         .expect_err("the run can take the first ping before the second comes");
     // The run, woken by PingA's ping, reads it before PingB pings.

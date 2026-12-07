@@ -103,12 +103,12 @@ fn streamed_reads_from_where_the_last_step_left_off() {
 #[test]
 fn a_rule_reads_a_stream() {
     let model = Model::builder("Cards")
-        .aggregate::<Account>()
-        .projection::<AccountCards>()
-        .stream::<AccountCard>()
+        .aggregate(Account)
+        .projection(|_| AccountCards)
+        .stream(AccountCard)
         .invariant("ACardPerMovement", |bank| {
-            bank.instances::<Account>().all(|(account, state)| {
-                let cards = bank.entries::<AccountCard>(account.id());
+            bank.instances(Account).all(|(account, state)| {
+                let cards = bank.entries(AccountCard, account.id());
                 cards.last().map(|entry| &entry.event)
                     == (state.balance > 0).then_some(&CardEvent::BalanceChanged {
                         balance: state.balance,
@@ -192,9 +192,9 @@ impl Projects<Emitted<LargeMovements>> for LargeMovementLog {
 #[test]
 fn a_projection_over_a_view_gets_its_events_and_state() {
     let model = Model::builder("Watch")
-        .aggregate::<Account>()
-        .view::<LargeMovements>()
-        .projection_with(|resources| LargeMovementLog { rows: resources.shared() })
+        .aggregate(Account)
+        .view(LargeMovements)
+        .projection(|resources| LargeMovementLog { rows: resources.shared() })
         .build()
         .unwrap();
     let a1 = Account::at("a-1");
@@ -214,7 +214,6 @@ fn a_projection_over_a_view_gets_its_events_and_state() {
 
 // ---------------------------------------------------------------- failures
 
-#[derive(Default)]
 struct Broken;
 impl Projection for Broken {
     const NAME: &'static str = "Broken";
@@ -234,7 +233,7 @@ impl Projects<Account> for Broken {
             }
             AccountEvent::MoneyDeposited { .. } => {
                 // A stream it does not list in its writes.
-                appends.append::<AccountCard>(card(0, 0));
+                appends.append(AccountCard, card(0, 0));
                 Ok(())
             }
             _ => Ok(()),
@@ -246,10 +245,10 @@ impl Projects<Account> for Broken {
 fn a_failing_projection_fails_the_story() {
     let model = || {
         Model::builder("Broken")
-            .aggregate::<Account>()
-            .projection::<Broken>()
-            .projection::<AccountCards>()
-            .stream::<AccountCard>()
+            .aggregate(Account)
+            .projection(|_| Broken)
+            .projection(|_| AccountCards)
+            .stream(AccountCard)
             .build()
             .unwrap()
     };
@@ -272,7 +271,6 @@ fn a_failing_projection_fails_the_story() {
     );
 }
 
-#[derive(Default)]
 struct AlsoCards;
 impl Projection for AlsoCards {
     const NAME: &'static str = "AlsoCards";
@@ -291,7 +289,6 @@ impl Projects<Transfer> for AlsoCards {
     }
 }
 
-#[derive(Default)]
 struct Nowhere;
 impl Projection for Nowhere {
     const NAME: &'static str = "Nowhere";
@@ -301,12 +298,12 @@ impl Projection for Nowhere {
 #[test]
 fn refuses_a_model_whose_projections_and_streams_are_not_well_defined() {
     let error = Model::builder("Broken")
-        .aggregate::<Account>()
-        .projection::<AccountCards>()
-        .projection::<AlsoCards>()
-        .projection::<Nowhere>()
-        .stream::<AccountCard>()
-        .stream::<AccountCard>()
+        .aggregate(Account)
+        .projection(|_| AccountCards)
+        .projection(|_| AlsoCards)
+        .projection(|_| Nowhere)
+        .stream(AccountCard)
+        .stream(AccountCard)
         .build()
         .err()
         .unwrap();
@@ -331,8 +328,8 @@ fn refuses_a_model_whose_projections_and_streams_are_not_well_defined() {
         ]
     );
     let error = Model::builder("Unlisted")
-        .aggregate::<Account>()
-        .projection::<AccountCards>()
+        .aggregate(Account)
+        .projection(|_| AccountCards)
         .build()
         .err()
         .unwrap();
@@ -354,7 +351,6 @@ impl Stream for ForgedCard {
 }
 
 /// Writes `ForgedCard`.
-#[derive(Default)]
 struct Forger;
 
 impl Projection for Forger {
@@ -366,7 +362,7 @@ impl Projection for Forger {
 
 impl Projects<Account> for Forger {
     fn project(&self, _: &Input<'_, Account>, appends: &mut StreamWrites) -> Result<(), Defect> {
-        appends.append::<ForgedCard>(card(0, 0));
+        appends.append(ForgedCard, card(0, 0));
         Ok(())
     }
 }
@@ -374,9 +370,9 @@ impl Projects<Account> for Forger {
 #[test]
 fn a_projection_writes_the_type_the_model_lists_under_a_streams_name() {
     let error = Model::builder("Forged")
-        .aggregate::<Account>()
-        .projection::<Forger>()
-        .stream::<AccountCard>()
+        .aggregate(Account)
+        .projection(|_| Forger)
+        .stream(AccountCard)
         .build()
         .expect_err("the projection writes another type");
     assert_eq!(
@@ -392,7 +388,7 @@ fn a_projection_writes_the_type_the_model_lists_under_a_streams_name() {
 fn a_streamed_step_names_a_stream_of_the_model() {
     let failure = Story::new()
         .streamed_nothing(AccountCard, "a-1")
-        .outcome_on(&InMemory::new(Model::builder("Bare").aggregate::<Account>().build().unwrap()))
+        .outcome_on(&InMemory::new(Model::builder("Bare").aggregate(Account).build().unwrap()))
         .unwrap_err();
     assert_eq!(failure.reason(), "Streamed: AccountCard is not a stream of the model Bare");
 }

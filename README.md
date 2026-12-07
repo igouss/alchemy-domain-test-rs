@@ -73,8 +73,8 @@ impl Handles<DepositMoney> for Account {
 
 pub fn bank() -> Model {
     Model::builder("Bank")
-        .aggregate::<Account>()
-        .aggregate::<Transfer>()
+        .aggregate(Account)
+        .aggregate(Transfer)
         ..
         .build()
         .expect("the bank is well defined")

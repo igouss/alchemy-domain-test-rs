@@ -233,7 +233,7 @@ fn a_budget_that_runs_out_leaves_the_search_undone() {
 #[test]
 fn an_invariant_whose_query_dies_is_a_death() {
     async fn missing(probe: &mut Probe<'_>) -> Result<(), Violation> {
-        probe.query::<Missing>(()).await?;
+        probe.query(Missing, ()).await?;
         Ok(())
     }
     let not = Verify::driver(&counter(1))
@@ -306,7 +306,7 @@ fn a_reference_that_dies_is_no_reference() {
         .commands([act(Bump(-1))])
         .walks(0, 0)
         .conforms_to(&reference)
-        .probe::<Total>(())
+        .probe(Total, ())
         .run()
         .expect_err("the reference dies");
     assert_eq!(
@@ -438,7 +438,7 @@ fn sams() -> AppDriver<Sams> {
 #[test]
 fn what_is_provided_reaches_every_command_query_and_check_and_starts_each_story() {
     async fn sam_calls(probe: &mut Probe<'_>) -> Result<(), Violation> {
-        let who = probe.query::<Who>(()).await?;
+        let who = probe.query(Who, ()).await?;
         (who == "sam").then_some(()).ok_or_else(|| Violation::new(format!("{who} calls")))
     }
     let reference = sams();
@@ -447,7 +447,7 @@ fn what_is_provided_reaches_every_command_query_and_check_and_starts_each_story(
         .provide(Caller("sam"))
         .invariant("SamCalls", sam_calls)
         .conforms_to(&reference)
-        .probe::<Who>(())
+        .probe(Who, ())
         .check();
 
     let not = Verify::driver(&greeter())

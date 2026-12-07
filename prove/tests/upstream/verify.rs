@@ -14,7 +14,7 @@ use alchemy_domain_test::verify::{RuleId, Standing};
 fn an_aggregate_is_proved_and_searched_in_one_call() {
     let not = Verify::new(&counters())
         .commands(count_and_clear())
-        .prove(Prove::<super::Counter>::new())
+        .prove(Prove::new(super::Counter))
         .run()
         .expect_err("Clear takes the count down");
     // Counting past the largest `i64` dies, where upstream's integers have no largest.
@@ -188,8 +188,8 @@ escrow!(
     })
 );
 
-fn escrow<A: Aggregate<Commands = (Pay, Reserve, Capture)>>() -> Verify {
-    let model = InMemory::new(Model::builder("Escrows").aggregate::<A>().build().unwrap());
+fn escrow<A: Aggregate<Commands = (Pay, Reserve, Capture)>>(escrow: A) -> Verify {
+    let model = InMemory::new(Model::builder("Escrows").aggregate(escrow).build().unwrap());
     Verify::new(&model).commands([
         act(Pay { id: "e-1".into(), amount: 10.into() }),
         act(Reserve { id: "e-1".into(), amount: 5.into() }),
@@ -201,8 +201,7 @@ fn escrow<A: Aggregate<Commands = (Pay, Reserve, Capture)>>() -> Verify {
 /// started from".
 #[test]
 fn a_rule_true_and_not_proved_says_which_state_the_proof_started_from() {
-    let report =
-        escrow::<Escrow>().prove(Prove::<Escrow>::new()).run().expect("no sequence overdraws");
+    let report = escrow(Escrow).prove(Prove::new(Escrow)).run().expect("no sequence overdraws");
     let overdrawn = rule(&report, &RuleId::new("Escrow", "NeverOverdrawn"));
     assert_eq!(overdrawn.standing, Standing::Checked);
     let Some(Unproved::Verdict { command: "Capture", verdict: Verdict::Violated(found) }) =
@@ -245,8 +244,7 @@ fn a_rule_true_and_not_proved_says_which_state_the_proof_started_from() {
         .join("\n")
     );
     // With the rule that rules that state out written down, both are proved.
-    let covered =
-        escrow::<Covered>().prove(Prove::<Covered>::new()).run().expect("the escrow is covered");
+    let covered = escrow(Covered).prove(Prove::new(Covered)).run().expect("the escrow is covered");
     let standings: Vec<_> =
         (covered.rules.iter()).map(|rule| (rule.id.to_string(), rule.standing)).collect();
     assert_eq!(

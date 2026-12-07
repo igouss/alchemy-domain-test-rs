@@ -71,8 +71,8 @@ impl Rewrites<Account> for Holders {
 
 fn in_memory() -> InMemory {
     let model = Model::builder("Accounts")
-        .aggregate::<Account>()
-        .projection_with(|resources| Holders { handed: resources.shared() })
+        .aggregate(Account)
+        .projection(|resources| Holders { handed: resources.shared() })
         .rewrite::<ForgetOwner>()
         .build()
         .expect("a model");

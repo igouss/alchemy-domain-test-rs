@@ -10,7 +10,7 @@ use bank_domain::{Account, CurrentActor, DepositMoney, FlagAccount, OpenAccount,
 
 #[test]
 fn the_account_is_broken_by_the_command_its_proof_found() {
-    let model = InMemory::new(Model::builder("Bank").aggregate::<Account>().build().unwrap());
+    let model = InMemory::new(Model::builder("Bank").aggregate(Account).build().unwrap());
     let not = Verify::new(&model)
         .commands([
             act(OpenAccount {
@@ -23,7 +23,7 @@ fn the_account_is_broken_by_the_command_its_proof_found() {
             act(FlagAccount { account_id: "a-1".into(), risk: 90.into() }),
         ])
         .walks(5, 6)
-        .prove(Prove::<Account>::new().context::<CurrentActor>())
+        .prove(Prove::new(Account).context::<CurrentActor>())
         .run()
         .expect_err("a negative deposit overdraws");
     assert_eq!(

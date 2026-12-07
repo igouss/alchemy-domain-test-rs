@@ -83,9 +83,9 @@ const TOP: i64 = 5;
 /// every sequence goes through.
 fn ladder() -> Verify {
     let model = Model::builder("Ladder")
-        .aggregate::<Climber>()
+        .aggregate(Climber)
         .invariant("NobodyReachesTheTop", |ladder| {
-            (ladder.instances::<Climber>()).all(|(_, climber)| climber.rung < TOP)
+            (ladder.instances(Climber)).all(|(_, climber)| climber.rung < TOP)
         })
         .build()
         .expect("the ladder is well defined");

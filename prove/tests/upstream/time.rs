@@ -148,7 +148,7 @@ fn until(state: &str) -> Timestamp {
 /// command, which a transition here does not.)
 #[test]
 fn times_are_compared_and_moved_and_the_clock_in_decide_is_the_commands_time() {
-    let proof = Prove::<Lease>::new().run();
+    let proof = Prove::new(Lease).run();
     let fits: Vec<_> =
         (proof.fits.commands.iter()).map(|row| (row.command, row.verdict.label())).collect();
     // A renewal of a lease that runs to the last year a `Timestamp` parses
@@ -207,5 +207,5 @@ fn a_command_reads_the_clock_as_the_time_it_is_handled_at() {
         .rejected(Lapsed)
         .when(Trim { id: "l-1".into() })
         .state(&lease, LeaseState { until: at("2100-01-01T00:00:00Z") })
-        .check_on(&InMemory::new(Model::builder("Leases").aggregate::<Lease>().build().unwrap()));
+        .check_on(&InMemory::new(Model::builder("Leases").aggregate(Lease).build().unwrap()));
 }

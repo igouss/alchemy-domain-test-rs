@@ -6,24 +6,26 @@ Beyond upstream (which has no counterpart of any of this section), a system that
 service over SQL, a hexagonal app's ports, an HTTP API) is specified and verified through what its clients do
 and observe: its commands, their replies and rejections, and its queries. It declares them with this crate's
 `Command` and `Query` traits, and is driven through its own ports as an `App` (module `driver`). The todo
-service (`examples/todo`, the `todo-service` crate) keeps its todos in a map, and has no aggregate, event or
-projection:
+service (`examples/todo`, the `todo-service` crate) keeps its todos in a table, the one its configuration
+chooses as it starts, and has no aggregate, event or projection:
 
 ```rust
-impl<T: TodoStore + 'static> App for TodoApp<T> {
-    type Config = ();                                     // what its driver starts each run's app from
+pub enum Storage { Table, CountedTable }               // which store it opens, chosen as it starts
+
+impl App for TodoApp {
+    type Config = Storage;                                // what its driver starts each run's app from
     type Commands = (AddTodo, CompleteTodo, RemoveTodo);  // each with its Sends impl
     type Queries = (TodoById, Todos, TodoCounts);         // each with its Asks impl
 
-    fn start((): &()) -> impl Future<Output = Result<TodoApp<T>, Defect>> {  // each run of a story a fresh app
-        ready(Ok(TodoApp { store: T::default(), now: START }))
+    fn start(storage: &Storage) -> impl Future<Output = Result<TodoApp, Defect>> {  // each run of a story a fresh app
+        ready(Ok(TodoApp { store: storage.open(), now: START }))  // an empty store of the kind it says
     }
 
     fn set_clock(&mut self, at: Timestamp) -> impl Future<Output = Result<(), Defect>> { .. }  // a clock step, Action::at
     fn advance(&mut self, by: Duration) -> impl Future<Output = Result<(), Defect>> { .. }
 }
 
-impl<T: TodoStore + 'static> Sends<AddTodo> for TodoApp<T> {
+impl Sends<AddTodo> for TodoApp {
     fn send(&mut self, add: AddTodo, _: &Services) -> impl Future<Output = Exit<Todo, AddRejection>> {
         ready(if add.title.is_empty() {
             Exit::Failure(AddRejection::EmptyTitle)
@@ -31,16 +33,15 @@ impl<T: TodoStore + 'static> Sends<AddTodo> for TodoApp<T> {
     }
 }
 
-impl<T: TodoStore + 'static> Asks<Todos> for TodoApp<T> {
+impl Asks<Todos> for TodoApp {
     fn ask(&mut self, (): (), page: &PageOptions, _: &Services) -> impl Future<Output = Exit<Page<Todo>, Never>> {
         let take = TAKE.clamp(page.take);                  // two a page, three at most
         ..                                                  // the page, its cursor the last id while more follow
     }
 }
 
-pub fn todo_service() -> AppDriver<TodoApp<TodoTable>> {
-    AppDriver::default()                                  // AppDriver::new(config) for an app that has one
-}
+let service = AppDriver::<TodoApp>::new(Storage::Table);  // the service as it ships
+let counted = AppDriver::<TodoApp>::new(Storage::CountedTable);  // the store that miscounts
 ```
 
 - **Apps and drivers.** An `App` lists the commands it takes and the queries it answers, as tuples, each with
@@ -60,14 +61,14 @@ pub fn todo_service() -> AppDriver<TodoApp<TodoTable>> {
   `replied(r)` / `rejected(r)` (typed against the last `when`; a rejection no step asserts fails the story),
   `provide(service)`, `clock(at)` / `advance(d)`, the query steps (`query`, `query_is`, `query_rejected`,
   `query_page`, `query_rows`, `query_page_is`, `query_page_rejected`), and `holds(name, check)`: an `async`
-  check that reads the system through a `Probe` (`probe.query::<Q>(input).await?`,
-  `probe.query_page::<Q>(input, page)`), and fails the step with the `Violation` it returns (`?` makes one of a
+  check that reads the system through a `Probe` (`probe.query(Q, input).await?`,
+  `probe.query_page(Q, input, page)`), and fails the step with the `Violation` it returns (`?` makes one of a
   query not answered, `.into()` one of a message). A step that looks inside the model (`given` history, `then`
   events, states, views, calls, sagas) makes the story one only `InMemory` runs, and `check_on` of an app's
   driver does not compile:
 
 ```text
-error[E0277]: `AppDriver<TodoApp<TodoTable>>` cannot run a story that looks inside the model
+error[E0277]: `AppDriver<TodoApp>` cannot run a story that looks inside the model
 ```
 
   A story is a value: write it once in a function and run it on every driver (`check_on(&driver)`,
@@ -101,27 +102,27 @@ Query: TodoCounts(())
   handler that panics: always a failure, whatever `Deaths` says, as a death a model's sequence reaches is).
   `.conforms_to(&reference)` sends every command, and every clock move of `act(c).at(t)`, to a reference driver
   too (the model the system is meant to behave as, `InMemory::new(model)`), asks both the probe queries given
-  (`.probe::<Q>(input)`, `.probe_page::<Q>(input, page)`), and fails on the first reply, rejection or answer
+  (`.probe(Q, input)`, `.probe_page(Q, input, page)`), and fails on the first reply, rejection or answer
   that differs, or on a reference that dies.
 
 ```rust
 async fn the_counts_add_up(probe: &mut Probe<'_>) -> Result<(), Violation> {
-    let counts = probe.query::<TodoCounts>(()).await?;  // and the todos, a page at a time: tests/todo/main.rs
+    let counts = probe.query(TodoCounts, ()).await?;  // and the todos, a page at a time: tests/todo/main.rs
     ..
 }
 
 let commands = [act(add("t-1", "milk")), act(complete("t-1")), act(remove("t-1"))];
-Verify::driver(&counted_todo_service())                  // the store that miscounts a second completion
+Verify::driver(&counted)                                 // the store that miscounts a second completion
     .commands(commands.clone())
     .invariant("TheCountsAddUp", the_counts_add_up)
     .depth(3)
     .check();
-Verify::driver(&counted_todo_service())
+Verify::driver(&counted)
     .commands(commands)
     .depth(3)
     .walks(0, 0)
     .conforms_to(&InMemory::new(todo_model()))
-    .probe::<TodoCounts>(())
+    .probe(TodoCounts, ())
     .check();
 ```
 

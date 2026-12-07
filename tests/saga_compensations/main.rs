@@ -19,7 +19,7 @@ fn a_run_that_completes_undoes_nothing() {
         .then(&alice(), [debited(40)])
         .then(&bob(), [credited(40)])
         .saga(MoveMoney, "t-1", SagaStatus::Completed(()))
-        .check_on(&transfers::<MoveMoney>());
+        .check_on(&transfers(MoveMoney));
 }
 
 // Saga.test.ts, "a failed step undoes the steps before it".
@@ -33,7 +33,7 @@ fn a_failed_step_undoes_the_steps_before_it() {
         .then(&alice(), [debited(40), refunded(40)])
         .then_nothing(&bob())
         .saga(MoveMoney, "t-1", SagaStatus::Rejected(MoveRefused::DestinationClosed))
-        .check_on(&transfers::<MoveMoney>());
+        .check_on(&transfers(MoveMoney));
 }
 
 // Saga.test.ts, "a refused first step rejects the saga".
@@ -46,20 +46,23 @@ fn a_refused_first_step_rejects_the_run_with_nothing_to_undo() {
         .then(&t1(), [requested(40)])
         .then_nothing(&alice())
         .saga(MoveMoney, "t-1", SagaStatus::Rejected(MoveRefused::Insufficient { balance: 10 }))
-        .check_on(&transfers::<MoveMoney>());
+        .check_on(&transfers(MoveMoney));
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
 pub struct Refused;
 
 /// Its one step's compensation dies, and then it is refused.
-#[derive(Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct Unwind;
 impl Saga for Unwind {
     const NAME: &'static str = "Unwind";
     type Input = Move;
     type Output = ();
     type Rejection = Refused;
+}
+
+impl Executes<Unwind> for Unwind {
     async fn run(&self, cx: Effects, _: String, _: Move) -> Result<(), Refused> {
         cx.compensate(|cx| async move { cx.defect("compensation failed").await }).await;
         Err(Refused)
@@ -70,19 +73,17 @@ impl Saga for Unwind {
 #[test]
 fn a_run_whose_compensation_dies_reads_as_died() {
     let unwound = || Story::new().when(request(40)).then(&t1(), [requested(40)]);
-    unwound().saga(Unwind, "t-1", SagaExpected::Died).check_on(&transfers::<Unwind>());
+    unwound().saga(Unwind, "t-1", SagaExpected::Died).check_on(&transfers(Unwind));
     unwound()
         .saga(Unwind, "t-1", SagaStatus::Died("compensation failed".into()))
-        .check_on(&transfers::<Unwind>());
+        .check_on(&transfers(Unwind));
 }
 
 // Saga.test.ts, "a saga whose compensation dies is reported as a death".
 #[test]
 fn a_run_whose_compensation_dies_is_reported_as_a_death() {
-    let failed = Story::new()
-        .when(request(40))
-        .outcome_on(&transfers::<Unwind>())
-        .expect_err("the run died");
+    let failed =
+        Story::new().when(request(40)).outcome_on(&transfers(Unwind)).expect_err("the run died");
     assert_eq!(
         failed.reason(),
         "saga Unwind run t-1 died with compensation failed, which no step asserts"
@@ -111,13 +112,16 @@ impl Operation for Notify {
 
 /// Debits twice, each undone by a refund that tells the owner first, then
 /// waits for approval before it credits.
-#[derive(Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct Hold;
 impl Saga for Hold {
     const NAME: &'static str = "Hold";
     type Input = Move;
     type Output = ();
     type Rejection = Never;
+}
+
+impl Executes<Hold> for Hold {
     async fn run(&self, cx: Effects, key: String, input: Move) -> Result<(), Never> {
         for amount in [input.amount, 1] {
             let debit = Debit { id: input.from.clone(), transfer: key.clone(), amount };
@@ -131,7 +135,7 @@ impl Saga for Hold {
             })
             .await;
         }
-        cx.wait::<Approval>().await;
+        cx.wait(Approval).await;
         let credit = Credit { id: input.to, transfer: key, amount: input.amount };
         let _ = cx.send(credit).await;
         Ok(())
@@ -156,17 +160,20 @@ fn an_interrupted_run_undoes_its_steps_last_first_and_ends_interrupted() {
         .succeed::<Notify>(())
         .then(&alice(), [refunded(40)])
         .saga(Hold, "t-1", SagaStatus::Interrupted)
-        .check_on(&transfers::<Hold>().stub::<Notify>());
+        .check_on(&transfers(Hold).stub::<Notify>());
 }
 
 /// Debits, then asks the bank, whose answer may never come.
-#[derive(Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct Ask;
 impl Saga for Ask {
     const NAME: &'static str = "Ask";
     type Input = Move;
     type Output = ();
     type Rejection = Never;
+}
+
+impl Executes<Ask> for Ask {
     async fn run(&self, cx: Effects, key: String, input: Move) -> Result<(), Never> {
         let debit = Debit { id: input.from.clone(), transfer: key.clone(), amount: input.amount };
         if cx.send(debit).await.is_err() {
@@ -193,11 +200,11 @@ fn a_run_that_dies_undoes_its_steps_and_ends_died_with_its_own_defect() {
         .die::<Notify>("socket closed")
         .then(&alice(), [refunded(40)])
         .saga(Ask, "t-1", SagaStatus::Died("socket closed".into()))
-        .check_on(&transfers::<Ask>().stub::<Notify>());
+        .check_on(&transfers(Ask).stub::<Notify>());
 }
 
 /// Registers a compensation, which only a saga run has.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct Careless;
 impl Policy for Careless {
     const NAME: &'static str = "Careless";
@@ -214,7 +221,7 @@ impl Reacts<Transfer> for Careless {
 #[test]
 fn a_compensation_outside_a_saga_run_is_a_defect() {
     let model =
-        Model::builder("Careless").aggregate::<Transfer>().policy::<Careless>().build().unwrap();
+        Model::builder("Careless").aggregate(Transfer).policy(|_| Careless).build().unwrap();
     let failed = Story::new()
         .when(request(40))
         .outcome_on(&InMemory::new(model))
@@ -226,13 +233,16 @@ fn a_compensation_outside_a_saga_run_is_a_defect() {
 }
 
 /// Debits, then is refused; the compensation registered last dies.
-#[derive(Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct Spill;
 impl Saga for Spill {
     const NAME: &'static str = "Spill";
     type Input = Move;
     type Output = ();
     type Rejection = Refused;
+}
+
+impl Executes<Spill> for Spill {
     async fn run(&self, cx: Effects, key: String, input: Move) -> Result<(), Refused> {
         let Move { from, amount, .. } = input;
         let debit = Debit { id: from.clone(), transfer: key.clone(), amount };
@@ -257,17 +267,20 @@ fn a_compensation_that_dies_does_not_stop_the_ones_registered_before_it() {
         .then(&t1(), [requested(40)])
         .then(&alice(), [debited(40), refunded(40)])
         .saga(Spill, "t-1", SagaStatus::Died("compensation failed".into()))
-        .check_on(&transfers::<Spill>());
+        .check_on(&transfers(Spill));
 }
 
 /// Debits, then asks the bank; undoing the debit dies.
-#[derive(Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct Fumble;
 impl Saga for Fumble {
     const NAME: &'static str = "Fumble";
     type Input = Move;
     type Output = ();
     type Rejection = Never;
+}
+
+impl Executes<Fumble> for Fumble {
     async fn run(&self, cx: Effects, key: String, input: Move) -> Result<(), Never> {
         let debit = Debit { id: input.from, transfer: key, amount: input.amount };
         if cx.send(debit).await.is_err() {
@@ -292,17 +305,20 @@ fn a_run_that_dies_keeps_its_own_defect_over_its_compensations() {
         .call(|notify: &Notify| notify.amount == 40)
         .die::<Notify>("socket closed")
         .saga(Fumble, "t-1", SagaStatus::Died("socket closed".into()))
-        .check_on(&transfers::<Fumble>().stub::<Notify>());
+        .check_on(&transfers(Fumble).stub::<Notify>());
 }
 
 /// Debits, then interrupts its own run as it returns its output.
-#[derive(Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct Quit;
 impl Saga for Quit {
     const NAME: &'static str = "Quit";
     type Input = Move;
     type Output = ();
     type Rejection = Never;
+}
+
+impl Executes<Quit> for Quit {
     async fn run(&self, cx: Effects, key: String, input: Move) -> Result<(), Never> {
         let Move { from, amount, .. } = input;
         let debit = Debit { id: from.clone(), transfer: key.clone(), amount };
@@ -314,7 +330,7 @@ impl Saga for Quit {
             let _ = cx.send(Refund { id: from, transfer, amount }).await;
         })
         .await;
-        cx.saga::<Quit>(key).await.interrupt();
+        cx.saga(Quit, key).await.interrupt();
         Ok(())
     }
 }
@@ -327,17 +343,20 @@ fn a_run_interrupted_as_it_returns_its_output_undoes_its_steps() {
         .then(&t1(), [requested(40)])
         .then(&alice(), [debited(40), refunded(40)])
         .saga(Quit, "t-1", SagaStatus::Interrupted)
-        .check_on(&transfers::<Quit>());
+        .check_on(&transfers(Quit));
 }
 
 /// Debits, then is refused; undoing the debit is registered as it undoes.
-#[derive(Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct Late;
 impl Saga for Late {
     const NAME: &'static str = "Late";
     type Input = Move;
     type Output = ();
     type Rejection = Refused;
+}
+
+impl Executes<Late> for Late {
     async fn run(&self, cx: Effects, key: String, input: Move) -> Result<(), Refused> {
         let Move { from, amount, .. } = input;
         let debit = Debit { id: from.clone(), transfer: key.clone(), amount };
@@ -363,5 +382,5 @@ fn a_compensation_registered_while_compensations_run_runs_too() {
         .then(&t1(), [requested(40)])
         .then(&alice(), [debited(40), refunded(40)])
         .saga(Late, "t-1", SagaStatus::Rejected(Refused))
-        .check_on(&transfers::<Late>());
+        .check_on(&transfers(Late));
 }

@@ -6,7 +6,7 @@ use alchemy_domain_test::projection::{Input, Rewrites, Rewritten, StreamWrites};
 /// `AccountHolder` reads it then. A rewrite that changes what the holder
 /// read (a name forgotten) appends the card again as it now reads, or
 /// removes it once there is no name to show.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct HolderCards;
 
 impl Projection for HolderCards {
@@ -32,7 +32,7 @@ impl Projects<Emitted<AccountHolder>> for HolderCards {
         appends: &mut StreamWrites,
     ) -> Result<(), Defect> {
         if let Some(card) = card(input.state) {
-            appends.append::<HolderCard>(card);
+            appends.append(HolderCard, card);
         }
         Ok(())
     }
@@ -44,7 +44,7 @@ impl Rewrites<Emitted<AccountHolder>> for HolderCards {
         input: &Rewritten<'_, Emitted<AccountHolder>>,
         entries: &mut StreamWrites,
     ) -> Result<(), Defect> {
-        entries.replace::<HolderCard>(input.state.and_then(card));
+        entries.replace(HolderCard, input.state.and_then(card));
         Ok(())
     }
 }

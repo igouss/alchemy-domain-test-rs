@@ -98,8 +98,9 @@ impl Host {
     pub fn compact<C: Compaction>(
         &self,
         instance: &Ref<C::Aggregate>,
+        compaction: C,
     ) -> Result<CompactReceipt, CompactError> {
-        self.compact_with::<C>(instance, &Caller::default())
+        self.compact_with(instance, compaction, &Caller::default())
     }
 
     /// [`compact`](Self::compact), by a caller: the span it is made in.
@@ -109,6 +110,7 @@ impl Host {
     pub fn compact_with<C: Compaction>(
         &self,
         instance: &Ref<C::Aggregate>,
+        _: C,
         caller: &Caller,
     ) -> Result<CompactReceipt, CompactError> {
         let compacting = Compacting {
@@ -145,7 +147,6 @@ impl Host {
         })
     }
 
-    /// Run a compaction.
     pub(super) fn compact_keyed(
         &self,
         compacting: &Compacting<'_>,

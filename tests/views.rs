@@ -142,11 +142,11 @@ impl Folds<Emitted<Ping>> for Pong {}
 #[test]
 fn views_must_fold_views_of_the_model_and_no_cycle() {
     let problems = Model::builder("Loop")
-        .aggregate::<Account>()
-        .view::<Ping>()
-        .view::<Pong>()
-        .view::<RepeatedMovements>()
-        .policy::<MovementReview>()
+        .aggregate(Account)
+        .view(Ping)
+        .view(Pong)
+        .view(RepeatedMovements)
+        .policy(|_| MovementReview)
         .build()
         .err()
         .unwrap()
@@ -211,9 +211,9 @@ impl Folds<Transfer> for AccountActivity {
 #[test]
 fn a_view_folds_every_source_its_type_lists_into_one_key_space() {
     let model = Model::builder("Activity")
-        .aggregate::<Account>()
-        .aggregate::<Transfer>()
-        .view::<AccountActivity>()
+        .aggregate(Account)
+        .aggregate(Transfer)
+        .view(AccountActivity)
         .build()
         .expect("a model");
     let (a1, t1) = (Account::at("a-1"), Transfer::at("t-1"));
@@ -241,10 +241,10 @@ impl Folds<Account> for Echoes {}
 #[test]
 fn a_view_lists_each_source_once_and_is_registered_once() {
     let error = Model::builder("Doubled")
-        .aggregate::<Account>()
-        .view::<Echoes>()
-        .view::<AccountSummary>()
-        .view::<AccountSummary>()
+        .aggregate(Account)
+        .view(Echoes)
+        .view(AccountSummary)
+        .view(AccountSummary)
         .build()
         .expect_err("not well defined");
     assert_eq!(

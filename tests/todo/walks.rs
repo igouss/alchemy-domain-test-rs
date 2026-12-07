@@ -2,6 +2,7 @@
 //! it is reported.
 
 use super::{add, complete, completed_twice, indented, remove, the_counts_add_up};
+use alchemy_domain_test::driver::AppDriver;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::verify::{Action, DriverReport, Found, NotVerified};
 use todo_service::*;
@@ -18,7 +19,7 @@ fn actions() -> [Action; 5] {
 
 /// No sequence of two commands breaks it: only the walks can.
 fn walked(seed: u64) -> NotVerified<DriverReport> {
-    Verify::driver(&counted_todo_service())
+    Verify::driver(&AppDriver::<TodoApp>::new(Storage::CountedTable))
         .commands(actions())
         .invariant("TheCountsAddUp", the_counts_add_up)
         .depth(2)

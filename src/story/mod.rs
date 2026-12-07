@@ -145,15 +145,16 @@ pub struct WhiteBox;
 /// ```compile_fail,E0277
 /// # use alchemy_domain_test::prelude::*;
 /// # use bank_domain::*;
-/// # use todo_service::todo_service;
+/// # use alchemy_domain_test::driver::AppDriver;
+/// # use todo_service::{Storage, TodoApp};
 /// let account = Account::at("a-1");
 /// Story::new()
 ///     .given(&account, [AccountEvent::MoneyDeposited {
 ///         amount: 100.into(),
 ///         balance_after: 100.into(),
 ///     }])
-///     .check_on(&todo_service());
-/// // error[E0277]: `AppDriver<TodoApp<TodoTable>>` cannot run a story that looks inside the model
+///     .check_on(&AppDriver::<TodoApp>::new(Storage::Table));
+/// // error[E0277]: `AppDriver<TodoApp>` cannot run a story that looks inside the model
 /// ```
 #[diagnostic::on_unimplemented(
     message = "`{Self}` cannot run a story that looks inside the model",

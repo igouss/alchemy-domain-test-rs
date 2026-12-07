@@ -3,7 +3,7 @@ Up: [README.md](../README.md)
 ## Rules
 
 A story checks one example. A rule says what is always true, and `Verify` looks for a sequence that breaks it:
-an aggregate's `invariants()` and `transitions()`, and a model's `.invariant(..)`, `.relation::<(A, B)>(..)`,
+an aggregate's `invariants()` and `transitions()`, and a model's `.invariant(..)`, `.relation(name, (A, B), ..)`,
 `.eventually(..)` and `.sometimes(..)`.
 `Verify` holds the state after every commit to the aggregate's rules; a story does not (as upstream's, it checks an
 invariant only when a rewrite refolds an instance), unless it enforces invariants (see "Enforcing invariants").
@@ -30,7 +30,7 @@ value itself is what `Verify` sends.)
 it is past `t` already.
 
 A relation (upstream's `Domain.Relation`) is a rule about one instance of each aggregate it names, true of every
-choice of them, no two the same: `.relation::<(Member, Seat)>("ASeatedMemberHoldsTheirSeat", |(member, seat)| ..)`,
+choice of them, no two the same: `.relation("ASeatedMemberHoldsTheirSeat", (Member, Seat), |(member, seat)| ..)`,
 each an `Instance` with its `id()` and `state` (an aggregate named twice is two instances of it). A model
 defined at run time names the aggregates (`ModelSpec::relation(name, ["Member", "Seat"], ..)`). `Verify` checks
 it whenever the model has settled (nothing is left to react), as a model's `.invariant(..)`; its report kind is `relation`, and it is never proved (see "What is
@@ -90,7 +90,7 @@ pub struct FlagAccount { pub account_id: Str, #[symbolic(range = 0..=255)] pub r
 
 Verify::new(&InMemory::new(bank()))
     .commands([act(DepositMoney { .. }), act(WithdrawMoney { .. })])
-    .prove(Prove::<Account>::new()                          // every command
+    .prove(Prove::new(Account)                          // every command
         .context::<CurrentActor>())                         // Account lists; a context absent, or any value
     .require_proved([RuleId::new("Account", "NeverOverdrawn")])   // reads Account.NeverOverdrawn
     .lock("verify.lock")
@@ -98,7 +98,7 @@ Verify::new(&InMemory::new(bank()))
 ```
 
 A proof decides every command the aggregate lists in its `type Commands`, as upstream's proves the commands an
-aggregate declares: `Prove::<A>::new()` compiles only when each of them is `Symbolic`, so none can be left out.
+aggregate declares: `Prove::new(A)` compiles only when each of them is `Symbolic`, so none can be left out.
 
 Each proof starts from a state its type allows (`Symbolic::allowed`: each `range` field in its range, each
 `default` field at its default, each `Timestamp` in years 0000 to 9999), so it follows from the one before only
@@ -132,7 +132,7 @@ them as not followed. A counterexample shows the time it ran at, and its story s
   (`Gap`):
   - a command the aggregate lists that the proof leaves out: it has no `CommandProof` of it, or no `Row` of it in
     the rule (`Gap::Command`, "Withdraw is a command of Ledger that the proof does not cover: its prover left it
-    out"). Commands are matched by type (`CommandProof::id`, `Row::id`), not by name. `Prove::<A>` decides every
+    out"). Commands are matched by type (`CommandProof::id`, `Row::id`), not by name. `Prove<A>` decides every
     command `A::Commands` lists, so only a `Prover` of your own can leave one out; a command of a model defined
     at run time has no type, and no proof covers it. The model sends a command the aggregate does not list to
     nothing (`nothing in the model Bank decides C`).

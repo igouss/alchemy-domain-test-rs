@@ -1,4 +1,4 @@
-use super::{Todo, TodoStore};
+use super::Todo;
 use crate::TodoApp;
 use alchemy_domain_test::driver::Sends;
 use alchemy_domain_test::model::Services;
@@ -24,7 +24,7 @@ impl Command for AddTodo {
     type Reply = Todo;
 }
 
-impl<T: TodoStore + 'static> Sends<AddTodo> for TodoApp<T> {
+impl Sends<AddTodo> for TodoApp {
     /// Add it, open, at the service's time: the todo added.
     fn send(
         &mut self,

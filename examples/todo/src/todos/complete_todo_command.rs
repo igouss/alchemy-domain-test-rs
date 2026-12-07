@@ -1,4 +1,4 @@
-use super::{NoSuchTodo, Todo, TodoStore};
+use super::{NoSuchTodo, Todo};
 use crate::TodoApp;
 use alchemy_domain_test::driver::Sends;
 use alchemy_domain_test::model::Services;
@@ -17,7 +17,7 @@ impl Command for CompleteTodo {
     type Reply = Todo;
 }
 
-impl<T: TodoStore + 'static> Sends<CompleteTodo> for TodoApp<T> {
+impl Sends<CompleteTodo> for TodoApp {
     fn send(
         &mut self,
         complete: CompleteTodo,

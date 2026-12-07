@@ -69,8 +69,8 @@ fn claim(handle: &str, owner: &str) -> alchemy_domain_test::verify::Action {
 fn an_aggregate_named_twice_is_two_instances_of_it() {
     let model = InMemory::new(
         Model::builder("Handles")
-            .aggregate::<Handle>()
-            .relation::<(Handle, Handle)>("NobodyHoldsTwo", one_each)
+            .aggregate(Handle)
+            .relation("NobodyHoldsTwo", (Handle, Handle), one_each)
             .build()
             .expect("the handles are well defined"),
     );
@@ -98,7 +98,7 @@ fn an_aggregate_named_twice_is_two_instances_of_it() {
 #[test]
 fn a_relation_over_an_aggregate_the_model_lacks_is_refused() {
     let refused = Model::builder("Handles")
-        .relation::<(Handle,)>("Owned", |(handle,)| !handle.id().is_empty())
+        .relation("Owned", (Handle,), |(handle,)| !handle.id().is_empty())
         .build()
         .expect_err("the model has no Handle");
     assert_eq!(

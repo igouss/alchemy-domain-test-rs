@@ -82,7 +82,7 @@ impl Verify {
 /// # use alchemy_domain_test::story::{Probe, Violation};
 /// # use bank_domain::*;
 /// async fn the_total_is_never_negative(probe: &mut Probe<'_>) -> Result<(), Violation> {
-///     let total = probe.query::<AccountTotal>(ForAccount { account: "a-1".into() }).await?;
+///     let total = probe.query(AccountTotal, ForAccount { account: "a-1".into() }).await?;
 ///     if total.total < 0 {
 ///         return Err(Violation::new(format!("the total is {:?}", total.total)));
 ///     }
@@ -206,7 +206,7 @@ impl<'a, D: Driver, R: Driver> Verify<OfDriver<'a, D, Reference<'a, R>>> {
     /// Ask the query `Q` of both, on the fresh sessions and after every
     /// command: their answers (or rejections) must be equal. A paged query
     /// answers its first page, at its default size.
-    pub fn probe<Q: Query>(mut self, input: Q::Input) -> Self {
+    pub fn probe<Q: Query>(mut self, _: Q, input: Q::Input) -> Self {
         self.of.reference.probes.push(Probed {
             query: Key::query::<Q>(),
             input: Val::new(input),
@@ -216,7 +216,7 @@ impl<'a, D: Driver, R: Driver> Verify<OfDriver<'a, D, Reference<'a, R>>> {
     }
 
     /// Ask the paged query `Q` of both for one page, as [`probe`](Self::probe) does.
-    pub fn probe_page<Q: PagedQuery>(mut self, input: Q::Input, page: PageOptions) -> Self {
+    pub fn probe_page<Q: PagedQuery>(mut self, _: Q, input: Q::Input, page: PageOptions) -> Self {
         self.of.reference.probes.push(Probed {
             query: Key::query::<Q>(),
             input: Val::new(input),

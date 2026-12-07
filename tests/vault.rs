@@ -75,7 +75,6 @@ fn a_saga_shreds_a_key_and_nothing_sealed_for_the_subject_opens_again() {
 }
 
 /// Seals a note for its subject in server code, and opens it.
-#[derive(Default)]
 struct SealNote;
 
 impl Saga for SealNote {
@@ -83,7 +82,9 @@ impl Saga for SealNote {
     type Input = String;
     type Output = (Option<String>, Option<String>);
     type Rejection = Never;
+}
 
+impl Executes<SealNote> for SealNote {
     async fn run(
         &self,
         cx: Effects,
@@ -99,7 +100,7 @@ impl Saga for SealNote {
 
 #[test]
 fn a_value_sealed_in_server_code_opens_until_its_key_is_shredded() {
-    let model = Model::builder("Notes").saga::<SealNote>().build().expect("a model");
+    let model = Model::builder("Notes").saga(SealNote, |_| SealNote).build().expect("a model");
     Story::new()
         .start(SealNote, "c-1", "a note".to_string())
         .saga(SealNote, "c-1", SagaStatus::Completed((Some("a note".to_string()), None)))
@@ -109,7 +110,6 @@ fn a_value_sealed_in_server_code_opens_until_its_key_is_shredded() {
 /// Settles a plain note and one already sealed, in server code, then
 /// shreds their subject: the settled note no longer opens, as a plain one
 /// would.
-#[derive(Default)]
 struct SettleNotes;
 
 impl Saga for SettleNotes {
@@ -117,8 +117,15 @@ impl Saga for SettleNotes {
     type Input = String;
     type Output = (Vec<Sealed<String>>, Option<String>);
     type Rejection = Never;
+}
 
-    async fn run(&self, cx: Effects, subject: String, note: String) -> Result<Self::Output, Never> {
+impl Executes<SettleNotes> for SettleNotes {
+    async fn run(
+        &self,
+        cx: Effects,
+        subject: String,
+        note: String,
+    ) -> Result<(Vec<Sealed<String>>, Option<String>), Never> {
         let kept = Sealed::in_test(&subject, "kept".to_string());
         let settled = cx.settle(vec![Sealed::plain(&subject, note), kept]);
         cx.shred(&subject).await;
@@ -131,7 +138,8 @@ impl Saga for SettleNotes {
 // command as it arrives, to any value.
 #[test]
 fn settling_seals_each_plain_value_and_keeps_a_sealed_one() {
-    let model = Model::builder("Notes").saga::<SettleNotes>().build().expect("a model");
+    let model =
+        Model::builder("Notes").saga(SettleNotes, |_| SettleNotes).build().expect("a model");
     let sealed = |value: &str| Sealed::in_test("c-1", value.to_string());
     Story::new()
         .start(SettleNotes, "c-1", "a note".to_string())
@@ -242,13 +250,15 @@ impl Handles<Leak> for Notebook {
 }
 
 /// Sends `Leak` for its key.
-#[derive(Default)]
 struct Leaker;
 impl Saga for Leaker {
     const NAME: &'static str = "Leaker";
     type Input = ();
     type Output = ();
     type Rejection = Never;
+}
+
+impl Executes<Leaker> for Leaker {
     async fn run(&self, cx: Effects, id: String, (): ()) -> Result<(), Never> {
         drop(cx.send(Leak { id }).await);
         Ok(())
@@ -257,8 +267,8 @@ impl Saga for Leaker {
 
 fn notebooks() -> Model {
     Model::builder("Notebooks")
-        .aggregate::<Notebook>()
-        .saga::<Leaker>()
+        .aggregate(Notebook)
+        .saga(Leaker, |_| Leaker)
         .build()
         .expect("the notebooks model is well defined")
 }

@@ -45,14 +45,14 @@ const ASSUMPTIONS: [&str; 4] = [
 /// ```
 /// # use alchemy_domain_prove::Prove;
 /// # use bank_domain::{Account, CurrentActor};
-/// let proof = Prove::<Account>::new()
+/// let proof = Prove::new(Account)
 ///     .context::<CurrentActor>()
 ///     .run();
 /// // No withdrawal overdraws an account, whatever its state and amount ...
 /// assert!(proof.verdict("NeverOverdrawn", "WithdrawMoney").unwrap().is_proved());
 /// // ... but a deposit of a negative amount does.
 /// assert!(!proof.verdict("NeverOverdrawn", "DepositMoney").unwrap().is_proved());
-/// // Or, in a verification: Verify::new(&InMemory::new(bank())).prove(Prove::<Account>::new()...)
+/// // Or, in a verification: Verify::new(&InMemory::new(bank())).prove(Prove::new(Account)...)
 /// ```
 #[must_use = "nothing is proved until it is run"]
 pub struct Prove<A: Aggregate> {
@@ -140,26 +140,16 @@ impl<S: Symbolic> Rule<'_, S> {
     }
 }
 
-impl<A: Aggregate> Default for Prove<A>
-where
-    A::State: Symbolic,
-    A::Commands: SymbolicCommands<A>,
-{
-    fn default() -> Self {
-        let mut commands = Entries(Vec::new());
-        A::Commands::each_symbolic(&mut commands);
-        Prove { commands: commands.0, contexts: Vec::new(), limits: Limits::default() }
-    }
-}
-
 impl<A: Aggregate> Prove<A>
 where
     A::State: Symbolic,
     A::Commands: SymbolicCommands<A>,
 {
-    /// A proof of every command `A` lists.
-    pub fn new() -> Self {
-        Self::default()
+    /// A proof of every command the aggregate lists: `Prove::new(Account)`.
+    pub fn new(_: A) -> Self {
+        let mut commands = Entries(Vec::new());
+        A::Commands::each_symbolic(&mut commands);
+        Prove { commands: commands.0, contexts: Vec::new(), limits: Limits::default() }
     }
 
     /// A request context `decide` may read with `cx.get::<T>()`: each proof

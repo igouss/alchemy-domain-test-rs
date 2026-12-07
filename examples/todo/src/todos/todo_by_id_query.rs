@@ -1,4 +1,4 @@
-use super::{NoSuchTodo, Todo, TodoStore};
+use super::{NoSuchTodo, Todo};
 use crate::TodoApp;
 use alchemy_domain_test::driver::Asks;
 use alchemy_domain_test::model::Services;
@@ -17,7 +17,7 @@ impl Query for TodoById {
     type Rejection = NoSuchTodo;
 }
 
-impl<T: TodoStore + 'static> Asks<TodoById> for TodoApp<T> {
+impl Asks<TodoById> for TodoApp {
     fn ask(
         &mut self,
         id: String,

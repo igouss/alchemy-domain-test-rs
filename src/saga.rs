@@ -17,21 +17,33 @@ use std::future::Future;
 use std::marker::PhantomData;
 use std::rc::Rc;
 
-/// A process with steps and waits, keyed by what it is about. Starting it
-/// again with the same key is the same run.
-pub trait Saga: 'static {
+/// What a saga declares: a process with steps and waits, keyed by what it
+/// is about, its input, its output and how a run is refused (upstream's
+/// `Saga.make`). Starting it again with the same key is the same run. A
+/// saga is a unit type, `struct Transfer;`, named by its value:
+/// `cx.start(Transfer, key, input)`, `.saga(Transfer, key, expected)`.
+///
+/// What a run does is another type, as upstream's `toLayer` is another
+/// value: one that [`Executes`] it, which holds what a run keeps, registered
+/// with [`ModelBuilder::saga`](crate::model::ModelBuilder::saga).
+pub trait Saga: Sized + 'static {
     const NAME: &'static str;
     type Input: Message;
     type Output: Message;
     /// Every way a run is refused: an enum, or [`Never`](crate::message::Never).
     type Rejection: Message;
+}
 
+/// A model's implementation of the saga `S`: what each of its runs does.
+/// Each run of the model builds its own, so what it holds (a store, a
+/// lease) is that run's.
+pub trait Executes<S: Saga>: 'static {
     fn run(
         &self,
         cx: Effects,
         key: String,
-        input: Self::Input,
-    ) -> impl Future<Output = Result<Self::Output, Self::Rejection>>;
+        input: S::Input,
+    ) -> impl Future<Output = Result<S::Output, S::Rejection>>;
 }
 
 /// Something a saga run waits for, completed from outside with a value.
@@ -50,7 +62,6 @@ pub enum SagaStatus<O, R> {
     /// The run was interrupted ([`Run::interrupt`]): it stopped where it
     /// waited.
     Interrupted,
-    /// The run died with this defect.
     Died(Defect),
 }
 
@@ -203,7 +214,6 @@ impl<S: Saga> Run<S> {
         Run { cx, key, saga: PhantomData }
     }
 
-    /// The run's key.
     #[must_use]
     pub fn key(&self) -> &str {
         &self.key
@@ -215,8 +225,8 @@ impl<S: Saga> Run<S> {
         saga_status::<S>(self.cx.run_status(&self.run()).as_ref())
     }
 
-    /// Complete a signal the run waits for, or will: upstream's `run.signal`.
-    pub fn signal<G: Signal>(&self, value: G::Value) {
+    /// Complete the signal `G` the run waits for, or will: upstream's `run.signal`.
+    pub fn signal<G: Signal>(&self, _: G, value: G::Value) {
         let signal = SignalKey { run: self.run(), signal: Name::of_static(G::NAME) };
         self.cx.signal_run(signal, Val::new(value));
     }
@@ -295,9 +305,12 @@ pub(crate) fn saga_ended<S: Saga>(
     })
 }
 
-/// A saga the model builds per run with `make`, lowered: a run is started
-/// with a value of `S::Input`, and ends with `S::Output` or `S::Rejection`.
-pub(crate) fn saga_spec<S: Saga>(make: impl Fn(&mut Resources) -> S + 'static) -> SagaSpec {
+/// The saga `S`, run by the implementation the model builds per run with
+/// `make`, lowered: a run is started with a value of `S::Input`, and ends
+/// with `S::Output` or `S::Rejection`.
+pub(crate) fn saga_spec<S: Saga, H: Executes<S>>(
+    make: impl Fn(&mut Resources) -> H + 'static,
+) -> SagaSpec {
     let spec = SagaSpec::new(S::NAME, move |resources| {
         let saga = Rc::new(make(resources));
         let handler: SagaHandler = Rc::new(move |cx: Effects, key: String, input: Val| {
@@ -307,7 +320,7 @@ pub(crate) fn saga_spec<S: Saga>(make: impl Fn(&mut Resources) -> S + 'static) -
                     let why = format!("{} was started with another input type", S::NAME);
                     return die(cx.runtime(), why).await;
                 };
-                saga.run(cx, key, input).await.map(Val::new).map_err(Val::new)
+                Executes::<S>::run(&*saga, cx, key, input).await.map(Val::new).map_err(Val::new)
             })
         });
         Ok(handler)

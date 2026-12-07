@@ -72,13 +72,13 @@ fn a_run_that_dies_ends_as_a_defect_and_counts_it() {
 #[test]
 fn an_interrupted_run_ends_its_span_interrupted_and_counts_ok() {
     let recorder = Recorder::new();
-    let model = Model::builder("Holds").saga::<Holding>().build().unwrap();
+    let model = Model::builder("Holds").saga(Holding, |_| Holding).build().unwrap();
     let host = Host::builder(model).telemetry(recorder.clone()).build().unwrap();
-    host.start::<Holding>("h-1", ()).unwrap();
+    host.start(Holding, "h-1", ()).unwrap();
     block_on(host.settle()).unwrap();
-    host.interrupt::<Holding>("h-1").unwrap();
+    host.interrupt(Holding, "h-1").unwrap();
     block_on(host.settle()).unwrap();
-    assert_eq!(host.status::<Holding>("h-1"), Ok(SagaStatus::Interrupted));
+    assert_eq!(host.status(Holding, "h-1"), Ok(SagaStatus::Interrupted));
     let run = one(&recorder, "Domain.saga Holding");
     assert_eq!(exit(&run), &SpanExit::Interrupted);
     // Upstream's `outcomeOf` finds no failure in an interruption.
@@ -98,15 +98,17 @@ impl Signal for Release {
 }
 
 /// Waits to be released.
-#[derive(Default)]
 struct Holding;
 impl Saga for Holding {
     const NAME: &'static str = "Holding";
     type Input = ();
     type Output = ();
     type Rejection = Never;
+}
+
+impl Executes<Holding> for Holding {
     async fn run(&self, cx: Effects, _: String, (): ()) -> Result<(), Never> {
-        cx.wait::<Release>().await;
+        cx.wait(Release).await;
         Ok(())
     }
 }
@@ -124,13 +126,15 @@ impl Operation for Dial {
 }
 
 /// Dials, and is done.
-#[derive(Default)]
 struct Calling;
 impl Saga for Calling {
     const NAME: &'static str = "Calling";
     type Input = ();
     type Output = ();
     type Rejection = Never;
+}
+
+impl Executes<Calling> for Calling {
     async fn run(&self, cx: Effects, key: String, (): ()) -> Result<(), Never> {
         let _ = cx.call(Dial { id: key }).await;
         Ok(())
@@ -138,5 +142,5 @@ impl Saga for Calling {
 }
 
 fn lines() -> Model {
-    Model::builder("Lines").saga::<Calling>().build().expect("the lines are well defined")
+    Model::builder("Lines").saga(Calling, |_| Calling).build().expect("the lines are well defined")
 }

@@ -3,6 +3,7 @@
 
 use super::todo_model::todo_model;
 use super::{add, complete, completed_twice, indented, remove, the_counts_add_up};
+use alchemy_domain_test::driver::AppDriver;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::verify::{Action, Found, Held};
 use todo_service::*;
@@ -15,7 +16,7 @@ const HOLDS: &str = ".holds(\"TheCountsAddUp\", /* the check */)";
 
 #[test]
 fn the_shortest_sequence_that_breaks_an_invariant_is_a_story() {
-    let not = Verify::driver(&counted_todo_service())
+    let not = Verify::driver(&AppDriver::<TodoApp>::new(Storage::CountedTable))
         .commands(actions())
         .invariant("TheCountsAddUp", the_counts_add_up)
         .depth(3)
@@ -44,18 +45,20 @@ fn the_shortest_sequence_that_breaks_an_invariant_is_a_story() {
 
     // The story fails against the store that miscounts, at its last step, and
     // holds of the one that counts when asked.
-    let failed = (breach.story).outcome_on(&counted_todo_service()).expect_err("it miscounts");
+    let failed = (breach.story)
+        .outcome_on(&AppDriver::<TodoApp>::new(Storage::CountedTable))
+        .expect_err("it miscounts");
     assert_eq!(failed.step(), 7);
     assert_eq!(
         failed.reason(),
         "Holds: TheCountsAddUp does not hold: TodoCounts answers Counts { open: -1, done: 2 }, the todos listed are Counts { open: 0, done: 1 }"
     );
-    breach.story.check_on(&todo_service());
+    breach.story.check_on(&AppDriver::<TodoApp>::new(Storage::Table));
 }
 
 #[test]
 fn no_sequence_of_two_commands_breaks_it() {
-    let report = Verify::driver(&counted_todo_service())
+    let report = Verify::driver(&AppDriver::<TodoApp>::new(Storage::CountedTable))
         .commands(actions())
         .invariant("TheCountsAddUp", the_counts_add_up)
         .walks(0, 0)
@@ -74,7 +77,7 @@ fn no_sequence_of_two_commands_breaks_it() {
 
 #[test]
 fn the_service_and_the_event_sourced_list_keep_it() {
-    Verify::driver(&todo_service())
+    Verify::driver(&AppDriver::<TodoApp>::new(Storage::Table))
         .commands(actions())
         .invariant("TheCountsAddUp", the_counts_add_up)
         .depth(3)

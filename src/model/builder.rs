@@ -10,8 +10,8 @@ use crate::policy::policy_spec;
 use crate::projection::projection_spec;
 use crate::projection::{Projection, Stream, stream_spec};
 use crate::query::{Answers, AnswersPages, PagedQuery, Query, paged_query_spec, query_spec};
-use crate::rewrite::{Compaction, Rewrite, compaction_spec, rewrite_spec};
-use crate::saga::{Saga, saga_spec};
+use crate::rewrite::{Compaction, Compacts, Rewrite, compaction_spec, rewrite_spec};
+use crate::saga::{Executes, Saga, saga_spec};
 use crate::view::View;
 use crate::view::view_spec;
 
@@ -31,77 +31,63 @@ impl ModelBuilder {
         ModelBuilder { spec: ModelSpec::new(name) }
     }
 
-    /// An aggregate of the model.
-    pub fn aggregate<A: Aggregate>(self) -> Self {
+    /// An aggregate of the model: `.aggregate(Account)`.
+    pub fn aggregate<A: Aggregate>(self, _: A) -> Self {
         self.lower(|spec| spec.aggregate(aggregate_spec::<A>()))
     }
 
     /// A view over the sources it lists: aggregates' events, or other views'
     /// emitted events.
-    pub fn view<V: View>(self) -> Self {
+    pub fn view<V: View>(self, _: V) -> Self {
         self.lower(|spec| spec.view(view_spec::<V>()))
     }
 
     /// A policy over the sources it lists, which each run of the model (each
-    /// order a story explores, each sequence `Verify` runs) builds afresh as
-    /// `P::default()`: no run sees what another's policy holds.
-    pub fn policy<P: Policy + Default>(self) -> Self {
-        self.policy_with(|_| P::default())
-    }
-
-    /// A policy each run builds afresh with `make`, over that run's
-    /// [`Resources`]: `policy_with(|r| Deadlines { held: r.shared() })`.
-    pub fn policy_with<P: Policy>(self, make: impl Fn(&mut Resources) -> P + 'static) -> Self {
+    /// order a story explores, each sequence `Verify` runs) builds afresh
+    /// with `make`, over that run's [`Resources`]: no run sees what
+    /// another's policy holds. `.policy(|_| Forward)`,
+    /// `.policy(|r| Deadlines { held: r.shared() })`.
+    pub fn policy<P: Policy>(self, make: impl Fn(&mut Resources) -> P + 'static) -> Self {
         self.lower(|spec| spec.policy(policy_spec(make)))
     }
 
-    /// A projection over the sources it lists, which each run of the model
-    /// builds afresh as `P::default()`.
-    pub fn projection<P: Projection + Default>(self) -> Self {
-        self.projection_with(|_| P::default())
-    }
-
-    /// A projection each run builds afresh with `make`, with the store it
-    /// owns, over that run's [`Resources`]:
-    /// `projection_with(|r| Ledger { store: r.shared() })`.
-    pub fn projection_with<P: Projection>(
-        self,
-        make: impl Fn(&mut Resources) -> P + 'static,
-    ) -> Self {
+    /// A projection over the sources it lists, which each run builds afresh
+    /// with `make`, with the store it owns, over that run's [`Resources`]:
+    /// `.projection(|r| Ledger { store: r.shared() })`.
+    pub fn projection<P: Projection>(self, make: impl Fn(&mut Resources) -> P + 'static) -> Self {
         let (projection, problems) = projection_spec(make);
         self.refusing(problems).lower(|spec| spec.projection(projection))
     }
 
     /// A stream of the model, which one of its projections writes.
-    pub fn stream<St: Stream>(self) -> Self {
+    pub fn stream<St: Stream>(self, _: St) -> Self {
         self.lower(|spec| spec.stream(stream_spec::<St>()))
     }
 
     /// Host a decision: the commands it decides reach it, and it records on
     /// the model's aggregates.
-    pub fn decision<D: Decision>(self) -> Self {
+    pub fn decision<D: Decision>(self, _: D) -> Self {
         self.lower(|spec| spec.decision(decision_spec::<D>()))
     }
 
     /// A rewrite that may run on the model's aggregates: a story's `rewrite`
     /// step and [`Effects::rewrite`](crate::effects::Effects::rewrite) run only rewrites the model lists.
+    /// Named by its type, `.rewrite::<ForgetOwner>()`: a rewrite's value is
+    /// its input, which a model is not given.
     pub fn rewrite<R: Rewrite>(self) -> Self {
         self.lower(|spec| spec.rewrite(rewrite_spec::<R>()))
     }
 
-    /// A compaction of one of the model's aggregates, which each run of the
-    /// model builds afresh as `C::default()`.
-    pub fn compaction<C: Compaction + Default>(self) -> Self {
-        self.compaction_with(|_| C::default())
-    }
-
-    /// A compaction each run builds afresh with `make`, with where it keeps
-    /// the events it replaces, over that run's [`Resources`].
-    pub fn compaction_with<C: Compaction>(
+    /// The compaction `C` of one of the model's aggregates, implemented by
+    /// what each run builds afresh with `make`, with where it keeps the
+    /// events it replaces, over that run's [`Resources`]:
+    /// `.compaction(BringForward, |r| Archived { store: r.shared() })`.
+    pub fn compaction<C: Compaction, H: Compacts<C>>(
         self,
-        make: impl Fn(&mut Resources) -> C + 'static,
+        _: C,
+        make: impl Fn(&mut Resources) -> H + 'static,
     ) -> Self {
-        let compaction = compaction_spec(make);
+        let compaction = compaction_spec::<C, H>(make);
         self.lower(|spec| spec.compaction(compaction))
     }
 
@@ -130,14 +116,15 @@ impl ModelBuilder {
         self.lower(|spec| spec.query(query))
     }
 
-    /// A saga, which each run of the model builds afresh as `S::default()`.
-    pub fn saga<S: Saga + Default>(self) -> Self {
-        self.saga_with(|_| S::default())
-    }
-
-    /// A saga each run builds afresh with `make`, over that run's [`Resources`].
-    pub fn saga_with<S: Saga>(self, make: impl Fn(&mut Resources) -> S + 'static) -> Self {
-        let saga = saga_spec(make);
+    /// The saga `S`, its runs run by what each run of the model builds
+    /// afresh with `make`, over that run's [`Resources`]:
+    /// `.saga(Transfer, |_| Transfers)`.
+    pub fn saga<S: Saga, H: Executes<S>>(
+        self,
+        _: S,
+        make: impl Fn(&mut Resources) -> H + 'static,
+    ) -> Self {
+        let saga = saga_spec::<S, H>(make);
         self.lower(|spec| spec.saga(saga))
     }
 
@@ -149,12 +136,13 @@ impl ModelBuilder {
     /// A relation: a rule about a few instances, one of each aggregate it is
     /// [`Over`], that holds of every choice of them, no two the same,
     /// whenever nothing is left to react (upstream's `Domain.Relation`):
-    /// `relation::<(Member, Seat)>("AMemberIsInTheirSeat", |(member, seat)| ..)`.
+    /// `.relation("AMemberIsInTheirSeat", (Member, Seat), |(member, seat)| ..)`.
     /// An aggregate named twice, `(Account, Account)`, is two instances of
     /// it. The model has to have each aggregate.
     pub fn relation<O: Over>(
         self,
         name: &str,
+        _: O,
         holds: impl for<'a> Fn(O::Instances<'a>) -> bool + 'static,
     ) -> Self {
         self.lower(|spec| {

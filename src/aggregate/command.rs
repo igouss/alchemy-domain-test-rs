@@ -69,7 +69,7 @@ pub struct Receipt<R> {
 impl<R> Receipt<R> {
     /// The events it committed that are `A`'s, in order.
     #[must_use]
-    pub fn events_of<A: Aggregate>(&self) -> Vec<A::Event> {
+    pub fn events_of<A: Aggregate>(&self, _: A) -> Vec<A::Event> {
         self.events.iter().filter_map(|event| event.downcast_ref::<A::Event>().cloned()).collect()
     }
 }
@@ -82,7 +82,6 @@ pub struct CommandIdReused {
     pub command_id: String,
 }
 
-/// Written out rather than derived: the derives are an optional feature.
 impl crate::message::Message for CommandIdReused {
     fn tag(&self) -> &'static str {
         "CommandIdReused"

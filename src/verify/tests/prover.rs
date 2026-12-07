@@ -126,7 +126,7 @@ impl Prover for Stub {
 }
 
 pub(super) fn verify() -> Verify {
-    let model = InMemory::new(Model::builder("Counting").aggregate::<Count>().build().unwrap());
+    let model = InMemory::new(Model::builder("Counting").aggregate(Count).build().unwrap());
     Verify::new(&model).commands([act(Add(1)), act(Add(-1))]).walks(2, 3)
 }
 
@@ -249,7 +249,7 @@ impl Handles<Take> for Purse {
 
 /// A hand-written prover of `Purse` that proves what it is told to.
 fn purse(commands: &[(&'static str, TypeId)], rows: &[(&'static str, TypeId)]) -> Verify {
-    let model = InMemory::new(Model::builder("Purses").aggregate::<Purse>().build().unwrap());
+    let model = InMemory::new(Model::builder("Purses").aggregate(Purse).build().unwrap());
     Verify::new(&model).commands([act(Add(1)), act(Take(1))]).walks(0, 0).prove(Stub {
         aggregate: "Purse",
         commands: commands.to_vec(),

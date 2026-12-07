@@ -17,7 +17,8 @@
 //! its commands. [`AppDriver`] runs it, and holds the configuration each
 //! run's app starts from (`AppDriver::new(config)`: a database's address,
 //! a fixture), which [`App::start`] is given; an app that needs none is
-//! configured with `()`:
+//! configured with `()`. This one starts every run from a fixture, the
+//! todos it holds before any step:
 //!
 //! ```
 //! use alchemy_domain_test::driver::{App, AppDriver, Asks, Sends};
@@ -46,16 +47,16 @@
 //! }
 //!
 //! /// The app: todos in a map, as a table would hold them.
-//! #[derive(Default)]
 //! struct Todos(BTreeMap<String, String>);
 //!
 //! impl App for Todos {
-//!     type Config = ();
+//!     /// The todos each run starts with, by id.
+//!     type Config = BTreeMap<String, String>;
 //!     type Commands = (AddTodo,);
 //!     type Queries = (Titles,);
 //!
-//!     fn start((): &()) -> impl Future<Output = Result<Todos, Defect>> {
-//!         ready(Ok(Todos::default()))
+//!     fn start(fixture: &BTreeMap<String, String>) -> impl Future<Output = Result<Todos, Defect>> {
+//!         ready(Ok(Todos(fixture.clone())))
 //!     }
 //! }
 //!
@@ -76,11 +77,12 @@
 //!     }
 //! }
 //!
+//! let fixture = BTreeMap::from([("t-0".to_string(), "bread".to_string())]);
 //! Story::new()
 //!     .when(AddTodo { id: "t-1".into(), title: "milk".into() })
 //!     .replied(())
-//!     .query(Titles, (), vec!["milk".to_string()])
-//!     .check_on(&AppDriver::<Todos>::default());
+//!     .query(Titles, (), vec!["bread".to_string(), "milk".to_string()])
+//!     .check_on(&AppDriver::<Todos>::new(fixture));
 //! ```
 //!
 //! The trait itself is erased: commands and queries cross it as [`Val`]s

@@ -14,7 +14,7 @@ always:
   - every service `Verify::provide`s is a `.context::<T>()` of the proof
   - every command the model's aggregate lists has a `CommandProof`, and a `Row` in the rule, of its type
 
-  A shortfall is a `Gap` in `Rule::unproved`. `Prove::<A>` decides every command in `A::Commands`, the list the
+  A shortfall is a `Gap` in `Rule::unproved`. `Prove<A>` decides every command in `A::Commands`, the list the
   model lowers too, so whatever sends a command of `A` (the search, a policy, a saga), the proof decides it, and
   a command is never its gap. A command `A` handles but does not list is decided by nothing in the model.
   `Prover` is a public trait: `Verify` checks a prover of your own against the model's list, by each command's

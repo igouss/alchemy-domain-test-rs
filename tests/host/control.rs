@@ -38,7 +38,6 @@ fn a_policy_whose_call_dies_is_one_of_the_failures_and_the_command_stands() {
 }
 
 /// Asks the fraud check once, and dies when it does.
-#[derive(Default)]
 struct Probe;
 
 impl Saga for Probe {
@@ -46,7 +45,9 @@ impl Saga for Probe {
     type Input = ();
     type Output = Scored;
     type Rejection = ScoringUnavailable;
+}
 
+impl Executes<Probe> for Probe {
     async fn run(&self, cx: Effects, key: String, (): ()) -> Result<Scored, ScoringUnavailable> {
         cx.call(Score { account_id: key.as_str().into(), amount: 1.into() }).await
     }
@@ -54,21 +55,21 @@ impl Saga for Probe {
 
 #[test]
 fn a_saga_run_whose_call_dies_is_one_of_the_deaths() {
-    let model = Model::builder("Probes").saga::<Probe>().build().unwrap();
+    let model = Model::builder("Probes").saga(Probe, |_| Probe).build().unwrap();
     let host = Host::builder(model)
         .adapter_exit::<Score, _, _>(|_| async {
             Exit::Die(Defect::new("the fraud check is down"))
         })
         .build()
         .unwrap();
-    host.start::<Probe>("p-1", ()).unwrap();
+    host.start(Probe, "p-1", ()).unwrap();
     block_on(host.settle()).unwrap();
     let deaths = host.deaths();
     assert_eq!(deaths.len(), 1);
     assert_eq!((deaths[0].saga.as_str(), deaths[0].key.as_str()), ("Probe", "p-1"));
     assert_eq!(deaths[0].defect, Defect::new("the fraud check is down"));
     assert_eq!(
-        block_on(host.result::<Probe>("p-1")),
+        block_on(host.result(Probe, "p-1")),
         Err(SagaError::Died(Defect::new("the fraud check is down")))
     );
 }
@@ -81,16 +82,16 @@ struct Outage {
 
 #[test]
 fn a_died_run_keeps_the_typed_value_it_died_with() {
-    let model = Model::builder("Probes").saga::<Probe>().build().unwrap();
+    let model = Model::builder("Probes").saga(Probe, |_| Probe).build().unwrap();
     let host = Host::builder(model)
         .adapter_exit::<Score, _, _>(|_| async {
             Exit::Die(Defect::with_value("503 from the fraud check", Outage { status: 503 }))
         })
         .build()
         .unwrap();
-    host.start::<Probe>("p-1", ()).unwrap();
+    host.start(Probe, "p-1", ()).unwrap();
     block_on(host.settle()).unwrap();
-    let Err(SagaError::Died(defect)) = block_on(host.result::<Probe>("p-1")) else {
+    let Err(SagaError::Died(defect)) = block_on(host.result(Probe, "p-1")) else {
         panic!("the run died");
     };
     // Compared as upstream compares `String(defect)`, read as the value it is.

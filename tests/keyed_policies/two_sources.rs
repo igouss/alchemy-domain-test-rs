@@ -124,7 +124,6 @@ impl Handles<Flag> for Review {
 
 /// Keyed by wallet: a deposit and both sides of a payment each run in their
 /// wallet's order (upstream's Projection.test.ts `LargeMovements`).
-#[derive(Default)]
 pub struct LargeMovements;
 
 impl Policy for LargeMovements {
@@ -170,10 +169,10 @@ fn flagged(reason: &str) -> ReviewEvent {
 #[test]
 fn a_keyed_policy_runs_per_route_over_two_sources() {
     let model = Model::builder("Wallets")
-        .aggregate::<Wallet>()
-        .aggregate::<Payment>()
-        .aggregate::<Review>()
-        .policy::<LargeMovements>()
+        .aggregate(Wallet)
+        .aggregate(Payment)
+        .aggregate(Review)
+        .policy(|_| LargeMovements)
         .build()
         .unwrap();
     Story::new()
@@ -191,7 +190,6 @@ fn a_keyed_policy_runs_per_route_over_two_sources() {
 }
 
 /// Lists one source twice, and one the model lacks.
-#[derive(Default)]
 pub struct Twice;
 
 impl Policy for Twice {
@@ -209,7 +207,6 @@ impl Reacts<Payment> for Twice {
     async fn react(&self, _: Effects, _: Trigger<Payment>) {}
 }
 
-#[derive(Default)]
 pub struct Deaf;
 
 impl Policy for Deaf {
@@ -220,9 +217,9 @@ impl Policy for Deaf {
 #[test]
 fn a_policy_lists_each_source_once_and_at_least_one() {
     let error = Model::builder("Wallets")
-        .aggregate::<Wallet>()
-        .policy::<Twice>()
-        .policy::<Deaf>()
+        .aggregate(Wallet)
+        .policy(|_| Twice)
+        .policy(|_| Deaf)
         .build()
         .err()
         .unwrap();

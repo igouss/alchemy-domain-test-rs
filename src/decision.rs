@@ -114,7 +114,7 @@ impl<D: Decision> DecisionStep<'_, D> {
 
     /// The events it recorded that are `A`'s, in order.
     #[must_use]
-    pub fn events_of<A: Aggregate>(&self) -> Vec<A::Event> {
+    pub fn events_of<A: Aggregate>(&self, _: A) -> Vec<A::Event> {
         (self.events.iter()).filter_map(|event| event.downcast_ref::<A::Event>().cloned()).collect()
     }
 }
@@ -162,7 +162,6 @@ mod reading {
     use std::marker::PhantomData;
 
     /// The aggregates a decision reads, as its [`Reads`](crate::decision::Reads) type lists them.
-    /// `pub` for the signatures of [`Slots`](super::sealed::Slots), in a private module.
     #[derive(Debug, Default)]
     pub struct AggregateList(pub(super) Vec<(&'static str, TypeId)>);
 
@@ -188,8 +187,7 @@ mod reading {
         Reads(&'a [SlotVal]),
     }
 
-    /// Reads the instances a decision names, one slot at a time. `pub` for the
-    /// signatures of [`Slots`](super::sealed::Slots), in a private module.
+    /// Reads the instances a decision names, one slot at a time.
     pub struct Reader<'a> {
         source: Source<'a>,
         /// Every slot's aggregate and id, in the order read.
@@ -213,7 +211,6 @@ mod reading {
             Reader { source, names: Vec::new(), log, fault: None }
         }
 
-        /// Read one instance of `A`.
         pub(super) fn slot<A: Aggregate>(&mut self, id: impl Into<String>) -> Slot<A> {
             let id = id.into();
             let read = self.names.len();
@@ -270,13 +267,11 @@ pub struct Slot<A: Aggregate> {
 }
 
 impl<A: Aggregate> Slot<A> {
-    /// The instance's id.
     #[must_use]
     pub fn id(&self) -> &str {
         &self.id
     }
 
-    /// The instance.
     #[must_use]
     pub fn instance(&self) -> Ref<A> {
         Ref::new(self.id.clone())

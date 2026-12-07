@@ -16,7 +16,7 @@ impl<R, L> Story<R, L> {
     /// # use alchemy_domain_test::story::{Probe, Violation};
     /// # use bank_domain::*;
     /// async fn a_total_is_never_negative(probe: &mut Probe<'_>) -> Result<(), Violation> {
-    ///     let total = probe.query::<AccountTotal>(ForAccount { account: "a-1".into() }).await?;
+    ///     let total = probe.query(AccountTotal, ForAccount { account: "a-1".into() }).await?;
     ///     if total.total < 0 {
     ///         return Err(format!("the total is {:?}", total.total).into());
     ///     }

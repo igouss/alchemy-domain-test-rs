@@ -361,10 +361,10 @@ mod tests {
     fn run(holds: usize) -> Vec<Vec<String>> {
         let runs: Rc<RefCell<Vec<Vec<String>>>> = Rc::default();
         let model = Model::builder("Hosted")
-            .aggregate::<Source>()
-            .aggregate::<Registry>()
-            .policy_with(move |resources| Slow { holds, log: resources.shared() })
-            .policy_with(|resources| Quick(resources.shared()))
+            .aggregate(Source)
+            .aggregate(Registry)
+            .policy(move |resources| Slow { holds, log: resources.shared() })
+            .policy(|resources| Quick(resources.shared()))
             .build()
             .unwrap();
         let seen = runs.clone();

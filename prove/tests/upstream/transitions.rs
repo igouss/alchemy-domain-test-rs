@@ -14,7 +14,7 @@ use alchemy_domain_test::verify::{RuleId, Standing};
 /// here does not.)
 #[test]
 fn a_transition_is_proved_for_the_commands_that_keep_it_and_broken_by_the_one_that_does_not() {
-    let proof = Prove::<Counter>::new().run();
+    let proof = Prove::new(Counter).run();
     // Every state Clear leaves is one the invariant allows: only the step is wrong.
     for command in ["Count", "Clear"] {
         assert!(proof.verdict("NotNegative", command).is_some_and(Verdict::is_proved), "{proof}");
@@ -44,7 +44,7 @@ fn the_search_finds_the_shortest_sequence_that_breaks_a_transition() {
     let not = Verify::new(&counters())
         .commands(count_and_clear())
         .walks(0, 0)
-        .prove(Prove::<Counter>::new())
+        .prove(Prove::new(Counter))
         .run()
         .expect_err("Clear takes the count down");
     let not_negative = rule(&not.report, &RuleId::new("Counter", "NotNegative"));

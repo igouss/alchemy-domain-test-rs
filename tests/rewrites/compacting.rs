@@ -60,22 +60,23 @@ fn a_rewrite_after_a_compaction_reaches_what_the_views_kept() {
 }
 
 /// Loses the account's state: nothing may change.
-#[derive(Default)]
 struct Forget;
 
 impl Compaction for Forget {
     const NAME: &'static str = "Forget";
     type Aggregate = Account;
-    fn rollup(&self, _: &AccountState, _: &str, _: u64) -> Vec<AccountEvent> {
+    fn rollup(_: &AccountState, _: &str, _: u64) -> Vec<AccountEvent> {
         Vec::new()
     }
 }
 
+impl Compacts<Forget> for Forget {}
+
 #[test]
 fn a_compaction_that_would_lose_state_fails_the_story() {
     let model = Model::builder("Accounts")
-        .aggregate::<Account>()
-        .compaction::<Forget>()
+        .aggregate(Account)
+        .compaction(Forget, |_| Forget)
         .build()
         .expect("a model");
     let sam = Account::at("sam-1");
@@ -103,10 +104,7 @@ impl Query for KnownAccounts {
 impl Answers<KnownAccounts> for KnownAccounts {
     fn answer(&self, (): &(), ask: &Ask<'_>) -> Exit<Vec<String>, Never> {
         Exit::Success(
-            ask.world()
-                .instances::<Account>()
-                .map(|(account, _)| account.id().to_string())
-                .collect(),
+            ask.world().instances(Account).map(|(account, _)| account.id().to_string()).collect(),
         )
     }
 }
@@ -114,9 +112,9 @@ impl Answers<KnownAccounts> for KnownAccounts {
 #[test]
 fn rewriting_or_compacting_an_instance_that_recorded_nothing_leaves_no_trace() {
     let model = Model::builder("Accounts")
-        .aggregate::<Account>()
+        .aggregate(Account)
         .rewrite::<ForgetOwner>()
-        .compaction::<BringForward>()
+        .compaction(BringForward, |_| BringForward)
         .query(KnownAccounts, |_| KnownAccounts)
         .build()
         .expect("a model");
@@ -146,16 +144,16 @@ fn a_policy_compacts_a_closed_period_and_its_view_keeps_what_it_built() {
             matches!(event, AccountEvent::AccountFlagged { .. })
         }
         async fn react(&self, cx: Effects, trigger: Trigger<Account>) {
-            cx.compact::<BringForward>(&trigger.source)
+            cx.compact(&trigger.source, BringForward)
                 .await
                 .expect("the roll-up carries the account");
         }
     }
     let model = Model::builder("Accounts")
-        .aggregate::<Account>()
-        .view::<AccountSummary>()
-        .policy::<Archive>()
-        .compaction::<BringForward>()
+        .aggregate(Account)
+        .view(AccountSummary)
+        .policy(|_| Archive)
+        .compaction(BringForward, |_| BringForward)
         .build()
         .expect("a model");
     let sam = Account::at("sam-1");

@@ -10,7 +10,7 @@ use bank_domain::{
 };
 
 fn prove_account() -> Proof {
-    Prove::<Account>::new().context::<CurrentActor>().run()
+    Prove::new(Account).context::<CurrentActor>().run()
 }
 
 #[test]

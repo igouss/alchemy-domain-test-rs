@@ -8,8 +8,8 @@ that is not event-sourced, `examples/todo` (`todo-service`), with its commands a
 
 - One block per file, named `<noun>_<kind>.rs`: `account_aggregate.rs`, `deposit_money_command.rs`. The kinds are
   `_aggregate`, `_command`, `_decision`, `_view`, `_projection`, `_stream`, `_query`, `_policy`, `_saga`,
-  `_rewrite`, `_compaction`, `_external` and `_model`, plus `_context` and `_rejection`, and `_driver` for the
-  function that runs a system behind a driver (`todo_driver.rs`).
+  `_rewrite`, `_compaction`, `_external` and `_model`, plus `_context` and `_rejection`, and `_app` for an
+  application driven through its ports, with its configuration (`todo_app.rs`).
   The kind is in the file name only: the type is `DepositMoney`, not `DepositMoneyCommand`. Plain values
   (`balance.rs`, `address.rs`) and helpers (`ledger_store.rs`) keep plain names.
 - An aggregate file holds the aggregate, its state, its event enum and its rules. Events are one enum per
@@ -20,6 +20,24 @@ that is not event-sourced, `examples/todo` (`todo-service`), with its commands a
   A saga file holds the saga, its input, its rejection and the signals it waits on.
 - A block's implementation sits in its file (`impl Policy for TransferExecution` in `transfer_execution_policy.rs`),
   unless it touches infrastructure. The adapter of an operation lives in the server crate.
+- A block is named by its value wherever a call names it, so a block is a unit type (`pub struct Account;`):
+  registering it (`.aggregate(Account)`, `.view(AccountSummary)`, `.stream(AccountCard)`,
+  `.decision(TransferMoney)`, `.relation("Name", (Member, Seat), ..)`), a story's steps, `Effects`
+  (`cx.start(ExecuteTransfer, key, input)`, `cx.view(AccountSummary, key)`, `cx.wait(Approval)`), `World`,
+  `Host`, `Probe`, `Verify::probe(TodoCounts, ())`, `writes.append(AccountCard, event)` and `Prove::new(Account)`.
+  Three things are named by type instead: what a block's declaration relates it to, read once from its type
+  (`type Commands = (..)`, `sources.from::<Account>()`, `.writes::<AccountCard>()`,
+  `waits.projection::<Ledger>()`, an app's `Commands` and `Queries`); a message whose value is its input (a
+  command, an operation, a rewrite) where the call is given none (`.rewrite::<ForgetOwner>()`,
+  `.stub::<Score>()`, `.succeed::<Score>(..)`); and services (`cx.get::<CurrentActor>()`,
+  `.resource::<LedgerStore>(..)`).
+- What a block keeps per run (a store, a lease, an outbox) is held by a value each run builds with the factory
+  it was registered with, over the run's `Resources`. A block that something names (a saga, a compaction, a
+  query) is declared apart from that value, as upstream's `make` is apart from its `toLayer`: its
+  implementation is another type (`Executes<S>`, `Compacts<C>`, `Answers<Q>`), registered with the declaration,
+  `.saga(ExecuteTransfer, make)`. A block nothing names by value (a policy, a projection) is its own
+  implementation, registered with its factory alone, `.policy(make)`, `.projection(make)`. A declaration that
+  holds nothing may implement itself: `.saga(ExecuteTransfer, |_| ExecuteTransfer)`.
 - Folders are subdomains (`account/`, `transfer/`). A folder's `mod.rs` only declares its files and re-exports
   them (`pub use deposit_money_command::*;`), so a block is `account::DepositMoney` whatever file it is in.
   The model and the request context (`bank_model.rs`, `current_actor_context.rs`) sit at the crate root, and the

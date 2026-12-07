@@ -56,7 +56,7 @@ impl Handles<Add> for Counter {
 /// On each addition to `c-1`, adds ten times as much to `c-2`, always
 /// under the id `echo`; when that id is taken by another command, adds 0 to
 /// `reused` instead.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct Echo;
 impl Policy for Echo {
     const NAME: &'static str = "Echo";
@@ -81,9 +81,7 @@ impl Reacts<Counter> for Echo {
 }
 
 fn in_memory() -> InMemory {
-    InMemory::new(
-        Model::builder("Counters").aggregate::<Counter>().policy::<Echo>().build().unwrap(),
-    )
+    InMemory::new(Model::builder("Counters").aggregate(Counter).policy(|_| Echo).build().unwrap())
 }
 
 fn added(by: i64, command_id: &str, version: i64) -> CounterEvent {

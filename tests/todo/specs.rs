@@ -3,6 +3,7 @@
 
 use super::todo_model::todo_model;
 use super::{START, add, at, complete, remove, the_counts_add_up, todo};
+use alchemy_domain_test::driver::AppDriver;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::query::{Page, PageOptions};
 use std::time::Duration;
@@ -86,7 +87,7 @@ fn every_story() -> [Story; 4] {
 
 #[test]
 fn the_todo_service_holds_every_story() {
-    let service = todo_service();
+    let service = AppDriver::<TodoApp>::new(Storage::Table);
     for story in every_story() {
         story.check_on(&service);
     }
@@ -102,7 +103,7 @@ fn the_event_sourced_todo_list_holds_the_same_stories() {
 
 #[test]
 fn the_store_that_miscounts_fails_one_and_says_where() {
-    let counted = counted_todo_service();
+    let counted = AppDriver::<TodoApp>::new(Storage::CountedTable);
     a_todo_is_added_at_the_time_and_completed().check_on(&counted);
     todos_are_listed_a_page_at_a_time().check_on(&counted);
     a_removed_todo_is_gone().check_on(&counted);

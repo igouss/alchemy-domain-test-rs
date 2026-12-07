@@ -21,7 +21,6 @@ fn balance_of(event: &AccountEvent) -> Option<Int> {
 /// A card per deposit, written in two goes: a draft, then the card in its
 /// place. A rewrite restates the card in its place and appends a note of it
 /// at the end.
-#[derive(Default)]
 struct Redrafted;
 
 impl Projection for Redrafted {
@@ -34,9 +33,7 @@ impl Projection for Redrafted {
 impl Projects<Account> for Redrafted {
     fn project(&self, input: &Input<'_, Account>, writes: &mut StreamWrites) -> Result<(), Defect> {
         if let Some(balance) = balance_of(input.event) {
-            writes
-                .append::<AccountCard>(card(balance, 0))
-                .replace::<AccountCard>([card(balance, 1)]);
+            writes.append(AccountCard, card(balance, 0)).replace(AccountCard, [card(balance, 1)]);
         }
         Ok(())
     }
@@ -49,9 +46,7 @@ impl Rewrites<Account> for Redrafted {
         writes: &mut StreamWrites,
     ) -> Result<(), Defect> {
         if let Some(balance) = input.after.and_then(balance_of) {
-            writes
-                .replace::<AccountCard>([card(balance, 2)])
-                .append::<AccountCard>(card(balance, 3));
+            writes.replace(AccountCard, [card(balance, 2)]).append(AccountCard, card(balance, 3));
         }
         Ok(())
     }
@@ -59,9 +54,9 @@ impl Rewrites<Account> for Redrafted {
 
 fn model() -> Model {
     Model::builder("Accounts")
-        .aggregate::<Account>()
-        .projection::<Redrafted>()
-        .stream::<AccountCard>()
+        .aggregate(Account)
+        .projection(|_| Redrafted)
+        .stream(AccountCard)
         .rewrite::<RestateBalances>()
         .build()
         .expect("a model")

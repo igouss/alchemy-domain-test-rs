@@ -82,22 +82,25 @@ impl Signal for Poke {
 }
 
 /// Asks the remote system, then waits to be poked: what it was poked with is its result.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct ProbeRun;
 impl Saga for ProbeRun {
     const NAME: &'static str = "ProbeRun";
     type Input = ();
     type Output = String;
     type Rejection = String;
+}
+
+impl Executes<ProbeRun> for ProbeRun {
     async fn run(&self, cx: Effects, key: String, (): ()) -> Result<String, String> {
         let ok = cx.call(Ask { id: key }).await.unwrap_or(false);
-        let poked = cx.wait::<Poke>().await;
+        let poked = cx.wait(Poke).await;
         if ok { Ok(poked) } else { Err(poked) }
     }
 }
 
 /// Starts a run per probe, and pokes it when the probe says so.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct StartProbeRun;
 impl Policy for StartProbeRun {
     const NAME: &'static str = "StartProbeRun";
@@ -115,19 +118,19 @@ impl Reacts<Probe> for StartProbeRun {
     async fn react(&self, cx: Effects, trigger: Trigger<Probe>) {
         if let ProbeEvent::ProbeStarted { signal } = trigger.event {
             let id = trigger.source.id();
-            assert_eq!(cx.saga::<ProbeRun>(id).await.status(), SagaStatus::NotStarted);
-            let run = cx.start::<ProbeRun>(id, ()).await;
+            assert_eq!(cx.saga(ProbeRun, id).await.status(), SagaStatus::NotStarted);
+            let run = cx.start(ProbeRun, id, ()).await;
             assert_eq!(run.status(), SagaStatus::Running);
             assert_eq!(run.key(), id);
             if signal {
-                run.signal::<Poke>("from the policy".to_string());
+                run.signal(Poke, "from the policy".to_string());
             }
         }
     }
 }
 
 /// Waits for the run's result, and records it on the probe.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct AwaitProbeRun;
 impl Policy for AwaitProbeRun {
     const NAME: &'static str = "AwaitProbeRun";
@@ -143,7 +146,7 @@ impl Reacts<Probe> for AwaitProbeRun {
     }
     async fn react(&self, cx: Effects, trigger: Trigger<Probe>) {
         let id = trigger.source.id();
-        let answer = match cx.saga::<ProbeRun>(id).await.result().await {
+        let answer = match cx.saga(ProbeRun, id).await.result().await {
             Ok(output) => format!("completed: {output}"),
             Err(rejection) => format!("rejected: {rejection}"),
         };
@@ -154,9 +157,9 @@ impl Reacts<Probe> for AwaitProbeRun {
 fn probes() -> InMemory {
     InMemory::new(
         Model::builder("Probes")
-            .aggregate::<Probe>()
-            .policy::<StartProbeRun>()
-            .saga::<ProbeRun>()
+            .aggregate(Probe)
+            .policy(|_| StartProbeRun)
+            .saga(ProbeRun, |_| ProbeRun)
             .build()
             .unwrap(),
     )
@@ -192,10 +195,10 @@ fn without_the_policy_s_signal_the_run_waits_for_the_story_s() {
 fn awaiting() -> InMemory {
     InMemory::new(
         Model::builder("Awaiting")
-            .aggregate::<Probe>()
-            .policy::<StartProbeRun>()
-            .policy::<AwaitProbeRun>()
-            .saga::<ProbeRun>()
+            .aggregate(Probe)
+            .policy(|_| StartProbeRun)
+            .policy(|_| AwaitProbeRun)
+            .saga(ProbeRun, |_| ProbeRun)
             .build()
             .unwrap(),
     )
@@ -206,10 +209,10 @@ fn awaiting() -> InMemory {
 fn awaiting_first() -> InMemory {
     InMemory::new(
         Model::builder("Awaiting")
-            .aggregate::<Probe>()
-            .policy::<AwaitProbeRun>()
-            .policy::<StartProbeRun>()
-            .saga::<ProbeRun>()
+            .aggregate(Probe)
+            .policy(|_| AwaitProbeRun)
+            .policy(|_| StartProbeRun)
+            .saga(ProbeRun, |_| ProbeRun)
             .build()
             .unwrap(),
     )
@@ -294,7 +297,7 @@ fn a_died_run_with_another_defect_fails_the_step() {
 fn a_policy_that_starts_a_saga_the_model_lacks_dies() {
     let p1 = Probe::at("p-1");
     let in_memory = InMemory::new(
-        Model::builder("Sagaless").aggregate::<Probe>().policy::<StartProbeRun>().build().unwrap(),
+        Model::builder("Sagaless").aggregate(Probe).policy(|_| StartProbeRun).build().unwrap(),
     );
     let failed = Story::new()
         .when(StartProbe { id: "p-1".into(), signal: false })
@@ -315,6 +318,9 @@ impl Saga for Impostor {
     type Input = ();
     type Output = i64;
     type Rejection = i64;
+}
+
+impl Executes<Impostor> for Impostor {
     fn run(
         &self,
         _: Effects,
@@ -331,14 +337,12 @@ fn the_world_reads_a_run_only_as_the_model_s_own_saga() {
     // has no run: it is not the model's saga, whatever its name.
     let in_memory = InMemory::new(
         Model::builder("Probes")
-            .aggregate::<Probe>()
-            .policy::<StartProbeRun>()
-            .saga::<ProbeRun>()
-            .invariant("NoImpostor", |world| {
-                world.saga::<Impostor>("p-1") == SagaStatus::NotStarted
-            })
+            .aggregate(Probe)
+            .policy(|_| StartProbeRun)
+            .saga(ProbeRun, |_| ProbeRun)
+            .invariant("NoImpostor", |world| world.saga(Impostor, "p-1") == SagaStatus::NotStarted)
             .sometimes("Completes", |world| {
-                world.saga::<ProbeRun>("p-1") == SagaStatus::Completed("from the policy".into())
+                world.saga(ProbeRun, "p-1") == SagaStatus::Completed("from the policy".into())
             })
             .build()
             .unwrap(),

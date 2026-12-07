@@ -14,7 +14,6 @@ use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll, Waker};
 use std::time::Duration;
 
-#[derive(Default)]
 pub struct Welcome;
 
 impl Policy for Welcome {
@@ -68,20 +67,18 @@ fn later<T: Send + 'static>(value: T) -> Later<T> {
 }
 
 fn mailing(outbox: Rc<RefCell<Vec<String>>>) -> InMemory {
-    InMemory::new(
-        Model::builder("Mailing").aggregate::<Trial>().policy::<Welcome>().build().unwrap(),
-    )
-    .adapter(move |email: SendEmail| {
-        let outbox = outbox.clone();
-        async move {
-            if email.to.starts_with("bounce") {
-                return Err(Bounced);
+    InMemory::new(Model::builder("Mailing").aggregate(Trial).policy(|_| Welcome).build().unwrap())
+        .adapter(move |email: SendEmail| {
+            let outbox = outbox.clone();
+            async move {
+                if email.to.starts_with("bounce") {
+                    return Err(Bounced);
+                }
+                let id = later(format!("m-{}", email.to.len())).await;
+                outbox.borrow_mut().push(email.to);
+                Ok(Sent { id })
             }
-            let id = later(format!("m-{}", email.to.len())).await;
-            outbox.borrow_mut().push(email.to);
-            Ok(Sent { id })
-        }
-    })
+        })
 }
 
 #[test]
@@ -126,7 +123,7 @@ fn a_real_call_is_recorded_and_asserted() {
 #[test]
 fn a_real_call_that_dies_kills_its_run_and_is_asserted() {
     let model = InMemory::new(
-        Model::builder("Onboarding").aggregate::<Trial>().saga::<Onboard>().build().unwrap(),
+        Model::builder("Onboarding").aggregate(Trial).saga(Onboard, |_| Onboard).build().unwrap(),
     )
     .adapter_exit(|email: SendEmail| async move {
         if email.to.starts_with("down") {
@@ -156,7 +153,6 @@ fn a_real_call_that_dies_kills_its_run_and_is_asserted() {
 // Effects waited on at once.
 
 /// Welcomes a trial and tells sales, both at once.
-#[derive(Default)]
 pub struct WelcomeAndTell;
 
 impl Policy for WelcomeAndTell {
@@ -181,11 +177,7 @@ impl Reacts<Trial> for WelcomeAndTell {
 
 fn welcoming() -> InMemory {
     InMemory::new(
-        Model::builder("Welcoming")
-            .aggregate::<Trial>()
-            .policy::<WelcomeAndTell>()
-            .build()
-            .unwrap(),
+        Model::builder("Welcoming").aggregate(Trial).policy(|_| WelcomeAndTell).build().unwrap(),
     )
     .stub::<SendEmail>()
 }
@@ -215,7 +207,6 @@ fn a_policy_waits_on_several_calls_at_once() {
 }
 
 /// Sends a reminder, and gives up on it after an hour.
-#[derive(Default)]
 pub struct Remind;
 
 impl Saga for Remind {
@@ -223,6 +214,9 @@ impl Saga for Remind {
     type Input = String;
     type Output = String;
     type Rejection = Never;
+}
+
+impl Executes<Remind> for Remind {
     async fn run(&self, cx: Effects, _key: String, email: String) -> Result<String, Never> {
         let sent: Pin<Box<dyn Future<Output = String>>> = Box::pin(async {
             cx.call(SendEmail { to: email }).await.map_or("bounced".to_string(), |sent| sent.id)
@@ -237,7 +231,7 @@ impl Saga for Remind {
 
 fn reminding() -> InMemory {
     InMemory::new(
-        Model::builder("Reminding").aggregate::<Trial>().saga::<Remind>().build().unwrap(),
+        Model::builder("Reminding").aggregate(Trial).saga(Remind, |_| Remind).build().unwrap(),
     )
     .stub::<SendEmail>()
 }
@@ -273,7 +267,6 @@ impl Operation for CheckSpam {
 }
 
 /// Sends the welcome for real while a stubbed check runs beside it.
-#[derive(Default)]
 pub struct WelcomeAndCheck;
 
 impl Policy for WelcomeAndCheck {
@@ -309,8 +302,8 @@ fn a_real_call_beside_a_stubbed_one_ends_before_the_story_goes_on() {
         .check_on(
             &InMemory::new(
                 Model::builder("Checking")
-                    .aggregate::<Trial>()
-                    .policy::<WelcomeAndCheck>()
+                    .aggregate(Trial)
+                    .policy(|_| WelcomeAndCheck)
                     .build()
                     .unwrap(),
             )
@@ -322,7 +315,7 @@ fn a_real_call_beside_a_stubbed_one_ends_before_the_story_goes_on() {
 #[test]
 fn an_operation_with_no_stub_and_no_adapter_fails_the_policy() {
     let model = InMemory::new(
-        Model::builder("Mailing").aggregate::<Trial>().policy::<Welcome>().build().unwrap(),
+        Model::builder("Mailing").aggregate(Trial).policy(|_| Welcome).build().unwrap(),
     );
     let failed = Story::new()
         .when(start("t-1"))

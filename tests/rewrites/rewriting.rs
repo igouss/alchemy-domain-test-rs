@@ -202,8 +202,8 @@ impl Projects<Account> for Movements {
 /// A model of accounts, their rewrites, and `P`.
 fn accounts_with<P: Projection + Default>() -> Model {
     Model::builder("Accounts")
-        .aggregate::<Account>()
-        .projection::<P>()
+        .aggregate(Account)
+        .projection(|_| P::default())
         .rewrite::<ClearFlags>()
         .rewrite::<ForgetOwner>()
         .build()
@@ -243,7 +243,6 @@ fn a_projection_given_none_of_the_variants_a_rewrite_changes_need_not_follow_it(
 }
 
 /// Follows a rewrite into a stream it does not write.
-#[derive(Default)]
 struct Misfiled;
 
 impl Projection for Misfiled {
@@ -265,7 +264,7 @@ impl Rewrites<Account> for Misfiled {
         _: &Rewritten<'_, Account>,
         entries: &mut StreamWrites,
     ) -> Result<(), Defect> {
-        entries.replace::<AccountCard>([]);
+        entries.replace(AccountCard, []);
         Ok(())
     }
 }
@@ -273,10 +272,10 @@ impl Rewrites<Account> for Misfiled {
 #[test]
 fn a_rewrite_handler_replaces_only_in_a_stream_it_writes() {
     let model = Model::builder("Accounts")
-        .aggregate::<Account>()
-        .projection::<Misfiled>()
-        .projection::<AccountCards>()
-        .stream::<AccountCard>()
+        .aggregate(Account)
+        .projection(|_| Misfiled)
+        .projection(|_| AccountCards)
+        .stream(AccountCard)
         .rewrite::<ClearFlags>()
         .build()
         .expect("a model");
@@ -294,7 +293,7 @@ fn a_rewrite_handler_replaces_only_in_a_stream_it_writes() {
 
 #[test]
 fn a_rewrite_the_model_does_not_list_fails_the_story() {
-    let model = Model::builder("Accounts").aggregate::<Account>().build().expect("a model");
+    let model = Model::builder("Accounts").aggregate(Account).build().expect("a model");
     let sam = Account::at("sam-1");
     let failed = Story::new()
         .given(&sam, [opened("sam")])
@@ -308,7 +307,6 @@ fn a_rewrite_the_model_does_not_list_fails_the_story() {
 }
 
 /// Forgets an owner on each account they opened, from a saga's steps.
-#[derive(Default)]
 struct Erase;
 
 impl Saga for Erase {
@@ -317,7 +315,9 @@ impl Saga for Erase {
     /// How many events it changed.
     type Output = u64;
     type Rejection = Never;
+}
 
+impl Executes<Erase> for Erase {
     async fn run(&self, cx: Effects, owner: String, accounts: Vec<String>) -> Result<u64, Never> {
         let mut changed = 0;
         for account in accounts {
@@ -334,10 +334,10 @@ impl Saga for Erase {
 #[test]
 fn a_saga_rewrites_and_every_view_has_followed_when_the_step_returns() {
     let model = Model::builder("Accounts")
-        .aggregate::<Account>()
-        .view::<AccountHolder>()
+        .aggregate(Account)
+        .view(AccountHolder)
         .rewrite::<ForgetOwner>()
-        .saga::<Erase>()
+        .saga(Erase, |_| Erase)
         .build()
         .expect("a model");
     let (a1, a2) = (Account::at("a-1"), Account::at("a-2"));

@@ -54,8 +54,8 @@ impl Handles<Repair> for Repairs {
     fn reply(_: &LedgerState, _: &Repair) {}
 }
 
-fn alone<A: Aggregate>() -> InMemory {
-    InMemory::new(Model::builder("Bank").aggregate::<A>().build().unwrap())
+fn alone<A: Aggregate>(aggregate: A) -> InMemory {
+    InMemory::new(Model::builder("Bank").aggregate(aggregate).build().unwrap())
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
@@ -92,12 +92,12 @@ fn a_decision_that_reads_the_aggregate_keeps_a_rule_checked() {
     // No sequence sends its command: a decision the model hosts may record on
     // what it reads, and a decision is not proved.
     let in_memory = InMemory::new(
-        Model::builder("Bank").aggregate::<Ledger>().decision::<Rebalancing>().build().unwrap(),
+        Model::builder("Bank").aggregate(Ledger).decision(Rebalancing).build().unwrap(),
     );
     let report = Verify::new(&in_memory)
         .commands([act(Deposit { amount: 50.into() }), act(Withdraw { amount: 30.into() })])
         .walks(5, 6)
-        .prove(Prove::<Ledger>::new())
+        .prove(Prove::new(Ledger))
         .run()
         .unwrap_or_else(|not| panic!("{not}"));
     let rule = rule(&report, &RuleId::new("Ledger", "NonNegative"));
@@ -128,7 +128,7 @@ pub struct Teller {
 fn a_service_the_proof_does_not_vary_keeps_a_rule_checked() {
     let report = moves()
         .provide(Teller { name: "ann".into() })
-        .prove(Prove::<Ledger>::new())
+        .prove(Prove::new(Ledger))
         .run()
         .unwrap_or_else(|not| panic!("{not}"));
     let rule = rule(&report, &RuleId::new("Ledger", "NonNegative"));
@@ -144,7 +144,7 @@ fn a_service_the_proof_does_not_vary_keeps_a_rule_checked() {
     // Declared, it is varied, and the rule is proved.
     let report = moves()
         .provide(Teller { name: "ann".into() })
-        .prove(Prove::<Ledger>::new().context::<Teller>())
+        .prove(Prove::new(Ledger).context::<Teller>())
         .run()
         .unwrap_or_else(|not| panic!("{not}"));
     assert_eq!(rule_standing(&report, &RuleId::new("Ledger", "NonNegative")), Standing::Proved);
@@ -152,10 +152,10 @@ fn a_service_the_proof_does_not_vary_keeps_a_rule_checked() {
 
 #[test]
 fn why_a_rule_is_not_proved_names_the_command() {
-    let report = Verify::new(&alone::<Labels>())
+    let report = Verify::new(&alone(Labels))
         .commands([act(Label { amount: 7.into() })])
         .walks(5, 6)
-        .prove(Prove::<Labels>::new())
+        .prove(Prove::new(Labels))
         .run()
         .unwrap_or_else(|not| panic!("{not}"));
     let rule = rule(&report, &RuleId::new("Labels", "NonNegative"));
@@ -178,10 +178,10 @@ fn why_a_rule_is_not_proved_names_the_command() {
 
 #[test]
 fn a_command_never_accepted_fails_the_verification() {
-    let not = Verify::new(&alone::<Repairs>())
+    let not = Verify::new(&alone(Repairs))
         .commands([act(Repair)])
         .walks(5, 6)
-        .prove(Prove::<Repairs>::new())
+        .prove(Prove::new(Repairs))
         .run()
         .expect_err("Repair is never accepted");
     assert_eq!(

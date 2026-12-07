@@ -5,7 +5,7 @@ use alchemy_domain_test::projection::{Input, Rewrites, Rewritten, StreamWrites};
 /// Appends a new card to an account's `AccountCard` stream whenever its
 /// balance moves: one entry per movement, numbered by the input's position
 /// in the key's input log (a restated card by the rewrite's row of it).
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct AccountCards;
 
 impl Projection for AccountCards {
@@ -34,7 +34,7 @@ impl Rewrites<Account> for AccountCards {
         input: &Rewritten<'_, Account>,
         entries: &mut StreamWrites,
     ) -> Result<(), Defect> {
-        entries.replace::<AccountCard>(input.after.and_then(|event| card(event, input.position)));
+        entries.replace(AccountCard, input.after.and_then(|event| card(event, input.position)));
         Ok(())
     }
 }
@@ -49,7 +49,7 @@ impl Projects<Account> for AccountCards {
         appends: &mut StreamWrites,
     ) -> Result<(), Defect> {
         if let Some(card) = card(input.event, input.position) {
-            appends.append::<AccountCard>(card);
+            appends.append(AccountCard, card);
         }
         Ok(())
     }

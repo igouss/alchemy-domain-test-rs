@@ -10,7 +10,7 @@ use bank_domain::*;
 
 #[test]
 fn a_command_of_an_aggregate_the_model_lacks_fails_the_step() {
-    let model = Model::builder("Tiny").aggregate::<Transfer>().build().unwrap();
+    let model = Model::builder("Tiny").aggregate(Transfer).build().unwrap();
     let failed = Story::new()
         .when(withdraw(1))
         .rejected(WithdrawRejection::NotOwner)
@@ -51,7 +51,6 @@ query!(Deposit, "DepositMoney");
 query!(Named, "AccountSummary");
 
 /// A second writer of the `AccountCard` stream.
-#[derive(Default)]
 struct AlsoCards;
 
 impl Projection for AlsoCards {
@@ -72,31 +71,31 @@ fn a_declaration_lists_every_problem() {
     let refused = [
         (
             Model::builder("Broken")
-                .aggregate::<Transfer>()
-                .aggregate::<Transfer>()
-                .view::<AccountSummary>()
-                .policy::<FraudScreening>(),
+                .aggregate(Transfer)
+                .aggregate(Transfer)
+                .view(AccountSummary)
+                .policy(|_| FraudScreening),
             "the model Broken is not well defined:\n  - two aggregates are named Transfer\n  - the view AccountSummary folds Account, which is not an aggregate of the model\n  - the policy FraudScreening reacts to Account, which is not an aggregate of the model",
         ),
         // Query.test.ts, "refuses a query that reads from a projection the model doesn't host".
         (
             Model::builder("QueryLonely")
-                .aggregate::<Account>()
-                .view::<AccountSummary>()
+                .aggregate(Account)
+                .view(AccountSummary)
                 .query(Totals, |_| Totals),
             "the model QueryLonely is not well defined:\n  - Totals waits for AccountCards, which is not in the Domain",
         ),
         // Query.test.ts, "refuses a model with a query named like one of its commands".
         (
-            Model::builder("QueryTwice").aggregate::<Account>().query(Deposit, |_| Deposit),
+            Model::builder("QueryTwice").aggregate(Account).query(Deposit, |_| Deposit),
             "the model QueryTwice is not well defined:\n  - Two entities are named 'DepositMoney'",
         ),
         // Query.test.ts, "refuses a model with every query problem at once", but the paged
         // query with no `success`, which cannot be declared (a paged query's row type is fixed).
         (
             Model::builder("QueryBroken")
-                .aggregate::<Account>()
-                .view::<AccountSummary>()
+                .aggregate(Account)
+                .view(AccountSummary)
                 .query(Named, |_| Named)
                 .query(Totals, |_| Totals)
                 .query(Unheld, |_| Unheld)
@@ -106,10 +105,10 @@ fn a_declaration_lists_every_problem() {
         // Projection.test.ts, "refuses a second writer for one stream".
         (
             Model::builder("TwoWriters")
-                .aggregate::<Account>()
-                .projection::<AccountCards>()
-                .projection::<AlsoCards>()
-                .stream::<AccountCard>(),
+                .aggregate(Account)
+                .projection(|_| AccountCards)
+                .projection(|_| AlsoCards)
+                .stream(AccountCard),
             "the model TwoWriters is not well defined:\n  - AccountCard has two writers, AccountCards and AlsoCards: a stream key has exactly one",
         ),
     ];
@@ -199,11 +198,11 @@ impl Folds<Account> for Slashed {
 #[test]
 fn a_name_is_one_type_and_one_stream_namespace() {
     let error = Model::builder("Clashing")
-        .aggregate::<Account>()
-        .view::<AccountSummary>()
-        .view::<OtherSummary>()
-        .view::<Shadow>()
-        .view::<Slashed>()
+        .aggregate(Account)
+        .view(AccountSummary)
+        .view(OtherSummary)
+        .view(Shadow)
+        .view(Slashed)
         .build()
         .expect_err("not well defined");
     assert_eq!(
@@ -233,10 +232,10 @@ impl Folds<Account> for OtherLarge {}
 #[test]
 fn a_view_s_source_is_the_model_s_block_of_its_type() {
     let error = Model::builder("Impostors")
-        .aggregate::<Impostor>()
-        .view::<AccountSummary>()
-        .view::<OtherLarge>()
-        .view::<RepeatedMovements>()
+        .aggregate(Impostor)
+        .view(AccountSummary)
+        .view(OtherLarge)
+        .view(RepeatedMovements)
         .build()
         .expect_err("not well defined");
     assert_eq!(

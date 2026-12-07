@@ -53,7 +53,7 @@ impl Handles<Turn> for Dial {
 
 #[test]
 fn an_initial_state_out_of_its_range_proves_nothing() {
-    let proof = Prove::<Dial>::new().run();
+    let proof = Prove::new(Dial).run();
     assert!(!proof.fits.initial, "{proof}");
     assert!(proof.fits.commands[0].verdict.is_proved(), "{proof}");
     assert!(
@@ -61,11 +61,11 @@ fn an_initial_state_out_of_its_range_proves_nothing() {
         "{proof}"
     );
     assert!(!proof.proved());
-    let model = InMemory::new(Model::builder("Dials").aggregate::<Dial>().build().unwrap());
+    let model = InMemory::new(Model::builder("Dials").aggregate(Dial).build().unwrap());
     let report = Verify::new(&model)
         .commands([act(Turn { id: "d-1".into(), level: 3.into() })])
         .walks(0, 0)
-        .prove(Prove::<Dial>::new())
+        .prove(Prove::new(Dial))
         .run()
         .expect("no level is past five");
     let rule = &report.rules[0];

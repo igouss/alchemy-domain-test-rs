@@ -136,7 +136,7 @@ impl Handles<TurnOn> for Gadgets {
 
 #[test]
 fn the_derive_builds_every_shape_and_keeps_a_range() {
-    let proof = Prove::<Gadgets>::new().run();
+    let proof = Prove::new(Gadgets).run();
     assert!(proof.verdict("Levels", "Wrap").unwrap().is_proved(), "{proof}");
     assert!(proof.verdict("Levels", "TurnOn").unwrap().is_proved(), "{proof}");
     let Verdict::Violated(c) = proof.verdict("Levels", "WrapAny").unwrap() else {

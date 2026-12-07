@@ -29,12 +29,18 @@ impl Reacts<Account> for FraudScreening {
 }
 ```
 
-A policy is registered by type, `.policy::<FraudScreening>()`, when it implements `Default` (a unit struct
-derives it), or by a factory that gets the run's `Resources`, `.policy_with(|r| Notifier { outbox: r.shared() })`:
-each run builds its own (see "Projections and streams"), and declaring it builds none. A saga, a projection, a query and a compaction register the same way.
+A policy is registered by a factory that gets the run's `Resources`, `.policy(|_| FraudScreening)`, or
+`.policy(|r| Notifier { outbox: r.shared() })` for one that holds something: each run builds its own (see
+"Projections and streams"), and declaring it builds none. A projection registers the same way. A saga, a query
+and a compaction are named elsewhere (by a story's steps, by `Effects`, by a host), so each is declared apart
+from what runs it, as upstream's `make` is apart from its `toLayer`: the declaration is a unit type,
+`struct ExecuteTransfer;` implementing `Saga` (its name, input, output and rejection), and its implementation
+is any type that `Executes<ExecuteTransfer>`, registered with its factory,
+`.saga(ExecuteTransfer, |r| Transfers { ledger: r.shared() })`, or `.saga(ExecuteTransfer, |_| ExecuteTransfer)`
+for a declaration that runs itself. Queries (`Answers<Q>`) and compactions (`Compacts<C>`) are the same.
 
 `Effects` sends commands, calls operations, starts sagas, schedules commands, reads state and views, and in a
-saga sleeps and waits for signals (`wait_for::<Approval>(timeout)`). See `examples/bank` for a bank with views,
+saga sleeps and waits for signals (`cx.wait_for(Approval, timeout)`). See `examples/bank` for a bank with views,
 policies and a transfer saga with a compensation, and `tests/` for its stories.
 
 `schedule(command, due).await` sends a command later: `due` is a `Timestamp`, a `Duration`, or a `Due` with an id of
@@ -45,8 +51,8 @@ the command, or says why it could not (`AlreadyExecuted`, `AlreadyCancelled`, `N
 aggregate client does. Only an aggregate's command is scheduled: a decision's ends the task with a defect
 (`TransferMoney cannot be scheduled`), as upstream's decision client dies.
 
-`start(key, input).await` returns the saga's `Run`, and `saga::<S>(key).await` gets one started or not (a saga the
-model does not run ends the task with a defect): `status()`, `signal::<G>(value)`
+`cx.start(S, key, input).await` returns the saga's `Run`, and `cx.saga(S, key).await` gets one started or not (a
+saga the model does not run ends the task with a defect): `status()`, `signal(G, value)`
 (the run gets the value when it waits for `G`, or at once if it does), and `result().await`, which waits for the
 run to end (a run that dies takes the waiting task with it), as upstream's `Saga.Run` (Saga.ts) does.
 `interrupt()` stops a run where it waits (upstream's `run.interrupt`, its engine's `interrupt`): a run waiting on a
@@ -57,7 +63,7 @@ interrupted with it: a saga run ends interrupted too, and a policy's reaction fa
 was interrupted`), as upstream's interrupted reaction is one of its failures. A typed saga is stopped at its
 `.await` and dropped, as a Rust future is cancelled; a model defined at run time is told instead (see "Models
 defined at run time"), so it can stop where it waits. Among how a run ends, a death outranks a rejection, which outranks an interruption
-(upstream's `statusOf`): an interrupted run that still returns its output ends interrupted. `Host::interrupt::<S>(key)`
+(upstream's `statusOf`): an interrupted run that still returns its output ends interrupted. `Host::interrupt(S, key)`
 does the same from outside.
 
 `cx.compensate(undo).await` undoes a step a saga run has done, should the run not complete (upstream's

@@ -17,8 +17,7 @@ use std::future::ready;
 use std::rc::Rc;
 use std::time::Duration;
 use todo_service::{
-    AddRejection, AddTodo, CompleteTodo, NoSuchTodo, START, Todo, TodoApp, TodoById, TodoTable,
-    Todos, todo_service,
+    AddRejection, AddTodo, CompleteTodo, NoSuchTodo, START, Storage, Todo, TodoApp, TodoById, Todos,
 };
 
 fn todo(id: &str, title: &str, done: bool, added: &str) -> Todo {
@@ -27,16 +26,16 @@ fn todo(id: &str, title: &str, done: bool, added: &str) -> Todo {
 
 /// The todo service, each of its operations awaiting I/O first, as one over
 /// a database would, then doing what the service does.
-struct AwaitingTodos(TodoApp<TodoTable>);
+struct AwaitingTodos(TodoApp);
 
 impl App for AwaitingTodos {
-    type Config = ();
+    type Config = Storage;
     type Commands = (AddTodo, CompleteTodo);
     type Queries = (TodoById, Todos);
 
-    async fn start((): &()) -> Result<AwaitingTodos, Defect> {
+    async fn start(storage: &Storage) -> Result<AwaitingTodos, Defect> {
         ready(()).await;
-        Ok(AwaitingTodos(TodoApp::start(&()).await?))
+        Ok(AwaitingTodos(TodoApp::start(storage).await?))
     }
 
     async fn set_clock(&mut self, at: Timestamp) -> Result<(), Defect> {
@@ -239,12 +238,12 @@ fn a_todo_is_added_completed_and_listed() -> Story {
 
 #[test]
 fn an_app_drives_a_system_with_no_events() {
-    a_todo_is_added_completed_and_listed().check_on(&todo_service());
+    a_todo_is_added_completed_and_listed().check_on(&AppDriver::<TodoApp>::new(Storage::Table));
 }
 
 #[test]
 fn an_app_that_awaits_drives_the_same_system_the_same_way() {
-    let app = AppDriver::<AwaitingTodos>::default();
+    let app = AppDriver::<AwaitingTodos>::new(Storage::Table);
     a_todo_is_added_completed_and_listed().check_on(&app);
     // Run on any executor, as a driver doing real I/O is.
     block_on(a_todo_is_added_completed_and_listed().run_on(&app)).expect("the story holds");
@@ -254,7 +253,7 @@ fn an_app_that_awaits_drives_the_same_system_the_same_way() {
 fn each_run_starts_a_fresh_session() {
     let story =
         Story::new().when(add("t-1", "milk")).replied(todo("t-1", "milk", false, "2026-01-01"));
-    let app = todo_service();
+    let app = AppDriver::<TodoApp>::new(Storage::Table);
     story.check_on(&app);
     // Run again, the todo is not there yet: it is not rejected as added.
     story.check_on(&app);
@@ -280,7 +279,7 @@ fn a_command_or_a_query_the_app_does_not_list_dies_naming_it() {
 
 #[test]
 fn a_value_of_another_type_dies() {
-    let app = todo_service();
+    let app = AppDriver::<TodoApp>::new(Storage::Table);
     let services = Services::default();
     let mut session = block_on(app.start()).expect("a session");
     let sent =

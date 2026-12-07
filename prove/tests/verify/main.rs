@@ -127,7 +127,7 @@ impl Handles<Withdraw> for Ledger {
 }
 
 fn ledger() -> InMemory {
-    InMemory::new(Model::builder("Bank").aggregate::<Ledger>().build().unwrap())
+    InMemory::new(Model::builder("Bank").aggregate(Ledger).build().unwrap())
 }
 
 fn moves() -> Verify {

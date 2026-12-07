@@ -1,5 +1,3 @@
-//! The whole model at one moment, as a model's rule reads it.
-
 use crate::aggregate::state_of;
 use crate::aggregate::{Aggregate, Ref};
 use crate::dynamic::{Key, Name, Val};
@@ -27,7 +25,10 @@ impl std::fmt::Debug for World<'_> {
 
 impl<'a> World<'a> {
     /// Every instance of an aggregate that recorded something, in the order each first did.
-    pub fn instances<A: Aggregate>(&self) -> impl Iterator<Item = (Ref<A>, &'a A::State)> + 'a {
+    pub fn instances<A: Aggregate>(
+        &self,
+        _: A,
+    ) -> impl Iterator<Item = (Ref<A>, &'a A::State)> + 'a {
         let aggregate = self.model.aggregate_of(&Key::of::<A>(A::NAME)).ok();
         self.inner
             .streams
@@ -52,7 +53,7 @@ impl<'a> World<'a> {
 
     /// One key of a view, if any event reached it.
     #[must_use]
-    pub fn view<V: View>(&self, key: &str) -> Option<&'a V::State> {
+    pub fn view<V: View>(&self, _: V, key: &str) -> Option<&'a V::State> {
         self.inner
             .views
             .get(&(Name::of_static(V::NAME), key.to_string()))
@@ -61,7 +62,7 @@ impl<'a> World<'a> {
 
     /// Every event a view key emitted, in order, each with the key's state after it.
     #[must_use]
-    pub fn emitted<V: View>(&self, key: &str) -> Vec<Emission<V>> {
+    pub fn emitted<V: View>(&self, _: V, key: &str) -> Vec<Emission<V>> {
         self.inner
             .emitted
             .get(&(Name::of_static(V::NAME), key.to_string()))
@@ -69,7 +70,7 @@ impl<'a> World<'a> {
     }
 
     /// Every key of a view, in key order.
-    pub fn views<V: View>(&self) -> impl Iterator<Item = (&'a str, &'a V::State)> + 'a {
+    pub fn views<V: View>(&self, _: V) -> impl Iterator<Item = (&'a str, &'a V::State)> + 'a {
         self.inner
             .views
             .iter()
@@ -79,7 +80,7 @@ impl<'a> World<'a> {
 
     /// Every entry appended to a stream key, in order.
     #[must_use]
-    pub fn entries<St: Stream>(&self, key: &str) -> Vec<Entry<St>> {
+    pub fn entries<St: Stream>(&self, _: St, key: &str) -> Vec<Entry<St>> {
         self.inner
             .entries
             .get(&(Name::of_static(St::NAME), key.to_string()))
@@ -88,7 +89,7 @@ impl<'a> World<'a> {
 
     /// Where a saga run is: `NotStarted` for a saga that is not the model's.
     #[must_use]
-    pub fn saga<S: Saga>(&self, key: &str) -> SagaStatus<S::Output, S::Rejection> {
+    pub fn saga<S: Saga>(&self, _: S, key: &str) -> SagaStatus<S::Output, S::Rejection> {
         if self.model.saga_of(&Key::of::<S>(S::NAME)).is_err() {
             return SagaStatus::NotStarted;
         }

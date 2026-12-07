@@ -1,5 +1,6 @@
 //! The todo service's stories, their values written with bare literals.
 
+use alchemy_domain_test::driver::AppDriver;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::query::{Page, PageOptions};
 use todo_service::*;
@@ -15,7 +16,7 @@ fn a_todo_is_added_once_and_counted() {
         .query(TodoCounts, (), Counts { open: 1, done: 0 })
         .query_rejected(TodoById, "t-9".to_owned())
         .rejected(NoSuchTodo { id: "t-9" })
-        .check_on(&todo_service());
+        .check_on(&AppDriver::<TodoApp>::new(Storage::Table));
 }
 
 #[test]
@@ -43,5 +44,5 @@ fn todos_are_listed_a_page_at_a_time() {
             PageOptions::new().after("t-2"),
             [Todo { id: "t-3", title: "bread", done: false, added: START }],
         )
-        .check_on(&todo_service());
+        .check_on(&AppDriver::<TodoApp>::new(Storage::Table));
 }

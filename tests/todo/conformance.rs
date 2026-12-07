@@ -4,6 +4,7 @@
 
 use super::todo_model::todo_model;
 use super::{add, at, complete, completed_twice, indented, remove};
+use alchemy_domain_test::driver::AppDriver;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::query::PageOptions;
 use alchemy_domain_test::verify::{Action, Answered, Found};
@@ -21,12 +22,12 @@ fn actions() -> [Action; 3] {
 #[test]
 fn the_shortest_divergence_from_the_model_is_a_story_of_what_the_model_answers() {
     let model = InMemory::new(todo_model());
-    let not = Verify::driver(&counted_todo_service())
+    let not = Verify::driver(&AppDriver::<TodoApp>::new(Storage::CountedTable))
         .commands(actions())
         .depth(3)
         .walks(0, 0)
         .conforms_to(&model)
-        .probe::<TodoCounts>(())
+        .probe(TodoCounts, ())
         .run()
         .expect_err("the store miscounts a second completion");
     let story = completed_twice(
@@ -63,8 +64,10 @@ fn the_shortest_divergence_from_the_model_is_a_story_of_what_the_model_answers()
     // The story holds of the model, and of the service that counts when
     // asked; the store that miscounts fails it where it diverged.
     breach.story.check_on(&model);
-    breach.story.check_on(&todo_service());
-    let failed = (breach.story).outcome_on(&counted_todo_service()).expect_err("it miscounts");
+    breach.story.check_on(&AppDriver::<TodoApp>::new(Storage::Table));
+    let failed = (breach.story)
+        .outcome_on(&AppDriver::<TodoApp>::new(Storage::CountedTable))
+        .expect_err("it miscounts");
     assert_eq!(failed.step(), 8);
     assert_eq!(
         failed.reason(),
@@ -75,15 +78,15 @@ fn the_shortest_divergence_from_the_model_is_a_story_of_what_the_model_answers()
 #[test]
 fn the_service_conforms_to_the_model() {
     let model = InMemory::new(todo_model());
-    let report = Verify::driver(&todo_service())
+    let report = Verify::driver(&AppDriver::<TodoApp>::new(Storage::Table))
         .commands(actions())
         .commands([act(add("t-2", "eggs")), act(add("t-3", ""))])
         .depth(3)
         .walks(20, 8)
         .conforms_to(&model)
-        .probe::<TodoCounts>(())
-        .probe::<TodoById>("t-1".into())
-        .probe_page::<Todos>((), PageOptions::new().take(3))
+        .probe(TodoCounts, ())
+        .probe(TodoById, "t-1".into())
+        .probe_page(Todos, (), PageOptions::new().take(3))
         .run()
         .unwrap_or_else(|not| panic!("{not}"));
     assert_eq!(

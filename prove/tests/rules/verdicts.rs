@@ -97,7 +97,7 @@ impl Handles<Repair> for Count {
 
 #[test]
 fn an_increment_is_proved_a_reset_breaks_a_transition_and_a_repair_is_never_accepted() {
-    let report = Prove::<Count>::new().run();
+    let report = Prove::new(Count).run();
     for rule in ["NonNegative", "NeverDecreases"] {
         assert!(report.verdict(rule, "Increment").unwrap().is_proved(), "{rule}");
     }
@@ -189,7 +189,7 @@ impl Handles<AddLine> for Cart {
 
 #[test]
 fn a_rule_over_a_vec_is_bounded() {
-    let report = Prove::<Cart>::new().vec_bound(2).run();
+    let report = Prove::new(Cart).vec_bound(2).run();
     for rule in ["WithinLimit", "PositiveLines"] {
         let Verdict::Bounded(reason) = report.verdict(rule, "AddLine").unwrap() else {
             panic!("{report}")
@@ -288,6 +288,6 @@ impl Handles<Ship> for Orders {
 
 #[test]
 fn a_match_on_an_enum_state_is_proved() {
-    let report = Prove::<Orders>::new().run();
+    let report = Prove::new(Orders).run();
     assert!(report.proved(), "{report}");
 }

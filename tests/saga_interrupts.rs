@@ -73,15 +73,18 @@ impl Signal for Go {
 }
 
 /// Waits to be told to go: what it was told is its output.
-#[derive(Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct Waiting;
 impl Saga for Waiting {
     const NAME: &'static str = "Waiting";
     type Input = ();
     type Output = String;
     type Rejection = Never;
+}
+
+impl Executes<Waiting> for Waiting {
     async fn run(&self, cx: Effects, _: String, (): ()) -> Result<String, Never> {
-        Ok(cx.wait::<Go>().await)
+        Ok(cx.wait(Go).await)
     }
 }
 
@@ -98,61 +101,62 @@ impl Operation for Check {
 }
 
 /// Asks the gate, then waits to be told to go.
-#[derive(Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct Asking;
 impl Saga for Asking {
     const NAME: &'static str = "Asking";
     type Input = ();
     type Output = String;
     type Rejection = Never;
+}
+
+impl Executes<Asking> for Asking {
     async fn run(&self, cx: Effects, key: String, (): ()) -> Result<String, Never> {
         let _ = cx.call(Check { id: key }).await;
-        Ok(cx.wait::<Go>().await)
+        Ok(cx.wait(Go).await)
     }
 }
 
 /// Starts a `Waiting` run, and waits for its result.
-#[derive(Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct Outer;
 impl Saga for Outer {
     const NAME: &'static str = "Outer";
     type Input = ();
     type Output = String;
     type Rejection = Never;
+}
+
+impl Executes<Outer> for Outer {
     async fn run(&self, cx: Effects, key: String, (): ()) -> Result<String, Never> {
-        cx.start::<Waiting>(key, ()).await.result().await
+        cx.start(Waiting, key, ()).await.result().await
     }
 }
 
 /// Starts a run of `S` when a door opens, and interrupts it when it stops.
 #[derive(Debug)]
-pub struct Steering<S>(std::marker::PhantomData<S>);
-impl<S> Default for Steering<S> {
-    fn default() -> Self {
-        Steering(std::marker::PhantomData)
-    }
-}
-impl<S: Saga<Input = ()>> Policy for Steering<S> {
+pub struct Steering<S>(S);
+impl<S: Saga<Input = ()> + Copy> Policy for Steering<S> {
     const NAME: &'static str = "Steering";
     fn sources(sources: &mut PolicySources<Self>) {
         sources.from::<Door>();
     }
 }
-impl<S: Saga<Input = ()>> Reacts<Door> for Steering<S> {
+impl<S: Saga<Input = ()> + Copy> Reacts<Door> for Steering<S> {
     fn reacts_to(_: &DoorEvent) -> bool {
         true
     }
     async fn react(&self, cx: Effects, trigger: Trigger<Door>) {
         let id = trigger.source.id();
         match trigger.event {
-            DoorEvent::Opened => drop(cx.start::<S>(id, ()).await),
-            DoorEvent::Stopped => cx.saga::<S>(id).await.interrupt(),
+            DoorEvent::Opened => drop(cx.start(self.0, id, ()).await),
+            DoorEvent::Stopped => cx.saga(self.0, id).await.interrupt(),
         }
     }
 }
 
 /// Waits for the `Waiting` run of an opened door.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct Awaiting;
 impl Policy for Awaiting {
     const NAME: &'static str = "Awaiting";
@@ -165,16 +169,23 @@ impl Reacts<Door> for Awaiting {
         matches!(event, DoorEvent::Opened)
     }
     async fn react(&self, cx: Effects, trigger: Trigger<Door>) {
-        let _ = cx.saga::<Waiting>(trigger.source.id()).await.result().await;
+        let _ = cx.saga(Waiting, trigger.source.id()).await.result().await;
     }
 }
 
-fn doors<S: Saga<Input = ()> + Default>(model: ModelBuilder) -> InMemory {
-    InMemory::new(model.aggregate::<Door>().policy::<Steering<S>>().saga::<S>().build().unwrap())
+fn doors<S: Saga<Input = ()> + Executes<S> + Copy>(saga: S, model: ModelBuilder) -> InMemory {
+    InMemory::new(
+        model
+            .aggregate(Door)
+            .policy(move |_| Steering(saga))
+            .saga(saga, move |_| saga)
+            .build()
+            .unwrap(),
+    )
 }
 
 fn waiting() -> InMemory {
-    doors::<Waiting>(Model::builder("Doors"))
+    doors(Waiting, Model::builder("Doors"))
 }
 
 fn d1() -> Ref<Door> {
@@ -222,23 +233,23 @@ fn a_run_interrupted_while_its_call_waits_stops_waiting_for_the_answer() {
         .then(&d1(), [DoorEvent::Stopped])
         // No step can answer the call now, and the story does not wait for one.
         .saga(Asking, "d-1", SagaStatus::Interrupted)
-        .check_on(&doors::<Asking>(Model::builder("Gates")).stub::<Check>());
+        .check_on(&doors(Asking, Model::builder("Gates")).stub::<Check>());
 }
 
 #[test]
 fn a_saga_waiting_for_an_interrupted_run_is_interrupted_with_it() {
     let host = Host::builder(story_model()).build().unwrap();
-    host.start::<Outer>("o-1", ()).unwrap();
+    host.start(Outer, "o-1", ()).unwrap();
     block_on(host.settle()).unwrap();
-    host.interrupt::<Waiting>("o-1").unwrap();
+    host.interrupt(Waiting, "o-1").unwrap();
     block_on(host.settle()).unwrap();
-    assert_eq!(host.status::<Waiting>("o-1"), Ok(SagaStatus::Interrupted));
-    assert_eq!(host.status::<Outer>("o-1"), Ok(SagaStatus::Interrupted));
+    assert_eq!(host.status(Waiting, "o-1"), Ok(SagaStatus::Interrupted));
+    assert_eq!(host.status(Outer, "o-1"), Ok(SagaStatus::Interrupted));
     assert_eq!(host.deaths(), []);
 }
 
 fn story_model() -> Model {
-    Model::builder("Nested").saga::<Outer>().saga::<Waiting>().build().unwrap()
+    Model::builder("Nested").saga(Outer, |_| Outer).saga(Waiting, |_| Waiting).build().unwrap()
 }
 
 #[test]
@@ -248,7 +259,7 @@ fn a_policy_waiting_for_an_interrupted_run_fails_interrupted() {
         .then(&d1(), [DoorEvent::Opened])
         .when(Stop { id: "d-1".into() })
         .then(&d1(), [DoorEvent::Stopped])
-        .outcome_on(&doors::<Waiting>(Model::builder("Waiters").policy::<Awaiting>()))
+        .outcome_on(&doors(Waiting, Model::builder("Waiters").policy(|_| Awaiting)))
         .expect_err("the waiting policy was interrupted");
     assert_eq!(
         failed.reason(),
@@ -259,26 +270,26 @@ fn a_policy_waiting_for_an_interrupted_run_fails_interrupted() {
 #[test]
 fn a_host_interrupts_a_run_and_its_result_says_so() {
     let host = Host::builder(story_model()).build().unwrap();
-    host.start::<Waiting>("w-1", ()).unwrap();
+    host.start(Waiting, "w-1", ()).unwrap();
     block_on(host.settle()).unwrap();
-    assert_eq!(host.status::<Waiting>("w-1"), Ok(SagaStatus::Running));
-    host.interrupt::<Waiting>("w-1").unwrap();
+    assert_eq!(host.status(Waiting, "w-1"), Ok(SagaStatus::Running));
+    host.interrupt(Waiting, "w-1").unwrap();
     block_on(host.settle()).unwrap();
-    assert_eq!(host.status::<Waiting>("w-1"), Ok(SagaStatus::Interrupted));
-    assert_eq!(block_on(host.result::<Waiting>("w-1")), Err(SagaError::Interrupted));
+    assert_eq!(host.status(Waiting, "w-1"), Ok(SagaStatus::Interrupted));
+    assert_eq!(block_on(host.result(Waiting, "w-1")), Err(SagaError::Interrupted));
     assert_eq!(host.deaths(), []);
 }
 
 #[test]
 fn interrupting_a_run_not_started_or_ended_leaves_it_as_it_is() {
     let host = Host::builder(story_model()).build().unwrap();
-    host.interrupt::<Waiting>("w-1").unwrap();
+    host.interrupt(Waiting, "w-1").unwrap();
     block_on(host.settle()).unwrap();
-    assert_eq!(host.status::<Waiting>("w-1"), Ok(SagaStatus::NotStarted));
-    host.start::<Waiting>("w-1", ()).unwrap();
-    host.signal::<Waiting, Go>("w-1", "now".into()).unwrap();
+    assert_eq!(host.status(Waiting, "w-1"), Ok(SagaStatus::NotStarted));
+    host.start(Waiting, "w-1", ()).unwrap();
+    host.signal(Waiting, "w-1", Go, "now".into()).unwrap();
     block_on(host.settle()).unwrap();
-    host.interrupt::<Waiting>("w-1").unwrap();
+    host.interrupt(Waiting, "w-1").unwrap();
     block_on(host.settle()).unwrap();
-    assert_eq!(host.status::<Waiting>("w-1"), Ok(SagaStatus::Completed("now".into())));
+    assert_eq!(host.status(Waiting, "w-1"), Ok(SagaStatus::Completed("now".into())));
 }

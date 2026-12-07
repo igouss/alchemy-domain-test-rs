@@ -106,10 +106,10 @@ fn a_receipt_names_every_instance_read_in_the_order_they_commit() {
     let receipts = Receipts::default();
     let forwarded = receipts.clone();
     let model = Model::builder("Forwarding")
-        .aggregate::<Account>()
-        .decision::<Transfer>()
-        .decision::<Voucher>()
-        .policy_with(move |_| Forward(forwarded.clone()))
+        .aggregate(Account)
+        .decision(Transfer)
+        .decision(Voucher)
+        .policy(move |_| Forward(forwarded.clone()))
         .build()
         .unwrap();
     Story::new()

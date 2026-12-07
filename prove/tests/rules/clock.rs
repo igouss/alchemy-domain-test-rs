@@ -98,13 +98,13 @@ impl Handles<Millis> for Dated {
 
 #[test]
 fn a_rule_over_code_that_reads_the_clock_is_proved_for_every_time() {
-    let decide = Prove::<Stamped>::new().run();
+    let decide = Prove::new(Stamped).run();
     assert!(
         decide.verdict("NonNegative", "Stamp").unwrap().is_proved(),
         "a decide that reads cx.now() is proved for every time\n{decide}"
     );
     assert_eq!(decide.command("Stamp").unwrap().accepted, Some(true));
-    let evolve = Prove::<Dated>::new().run();
+    let evolve = Prove::new(Dated).run();
     assert!(
         evolve.verdict("NonNegative", "Note").unwrap().is_proved(),
         "an evolve that reads envelope.at() is proved for every time\n{evolve}"
@@ -120,7 +120,7 @@ fn a_rule_over_code_that_reads_the_clock_is_proved_for_every_time() {
 
 #[test]
 fn the_clock_read_out_as_milliseconds_is_not_followed() {
-    let proof = Prove::<Dated>::new().run();
+    let proof = Prove::new(Dated).run();
     let Verdict::NotTranslated { at, reason } = proof.verdict("NonNegative", "Millis").unwrap()
     else {
         panic!("Timestamp::millis on the clock is not followed\n{proof}")
@@ -201,7 +201,7 @@ impl Handles<AcceptLate> for Offers {
 
 #[test]
 fn a_decide_that_compares_the_clock_with_a_deadline_is_proved_for_every_time() {
-    let proof = Prove::<Offers>::new().run();
+    let proof = Prove::new(Offers).run();
     assert!(proof.verdict("AcceptedInTime", "Accept").unwrap().is_proved(), "{proof}");
     assert_eq!(proof.command("Accept").unwrap().accepted, Some(true), "{proof}");
     // Without the check, the clock past the deadline breaks it.
@@ -221,7 +221,7 @@ fn a_decide_that_compares_the_clock_with_a_deadline_is_proved_for_every_time() {
 fn an_evolve_that_stores_the_commit_time_is_proved() {
     // `Offers::evolve` stores `envelope.at()`; the rule reads it back
     // against the deadline `decide` compared the clock with.
-    let proof = Prove::<Offers>::new().run();
+    let proof = Prove::new(Offers).run();
     assert!(proof.verdict("AcceptedInTime", "Accept").unwrap().is_proved(), "{proof}");
     let Verdict::Violated(found) = proof.verdict("AcceptedInTime", "AcceptLate").unwrap() else {
         panic!("{proof}")
@@ -266,7 +266,7 @@ impl Handles<Early> for Seasons {
 
 #[test]
 fn a_rule_broken_at_some_times_only_is_violated_at_a_time_the_printed_story_reproduces() {
-    let proof = Prove::<Seasons>::new().run();
+    let proof = Prove::new(Seasons).run();
     let Verdict::Violated(found) = proof.verdict("NonNegative", "Early").unwrap() else {
         panic!("before the year turns, Early records a negative tally\n{proof}")
     };
@@ -284,7 +284,7 @@ fn a_rule_broken_at_some_times_only_is_violated_at_a_time_the_printed_story_repr
     );
     // The printed steps, with a history that reaches a state put where the
     // comment says: the clock line makes Early record what the proof found.
-    let model = InMemory::new(Model::builder("Seasons").aggregate::<Seasons>().build().unwrap());
+    let model = InMemory::new(Model::builder("Seasons").aggregate(Seasons).build().unwrap());
     let printed = |scenario: Story| {
         scenario
             .given(&Seasons::at("one"), [Int::new(3)])
@@ -308,10 +308,10 @@ fn verify_leaves_a_rule_broken_at_some_times_only_unproved_with_the_clock_it_bre
     // starts after it (2026-01-01) with a clock that only moves forward: it
     // sends Early on its own clock, Early records 1, and the rule is only
     // checked. The proof's counterexample says when it breaks.
-    let model = InMemory::new(Model::builder("Seasons").aggregate::<Seasons>().build().unwrap());
+    let model = InMemory::new(Model::builder("Seasons").aggregate(Seasons).build().unwrap());
     let not = Verify::new(&model)
         .commands([act(Early)])
-        .prove(Prove::<Seasons>::new())
+        .prove(Prove::new(Seasons))
         .require_proved([RuleId::new("Seasons", "NonNegative")])
         .run()
         .expect_err("NonNegative is only checked");
@@ -371,10 +371,10 @@ fn verify_sends_a_counterexample_at_its_time_and_breaks_a_rule_broken_at_later_t
     // On the search's own clock (2026) Late records 1. The proof's
     // counterexample is at a time from 2030 on: the search moves its clock
     // there before it sends Late, and the rule is broken, with a story.
-    let model = InMemory::new(Model::builder("Futures").aggregate::<Futures>().build().unwrap());
+    let model = InMemory::new(Model::builder("Futures").aggregate(Futures).build().unwrap());
     let not = Verify::new(&model)
         .commands([act(Late)])
-        .prove(Prove::<Futures>::new())
+        .prove(Prove::new(Futures))
         .run()
         .expect_err("Late breaks NonNegative from 2030 on");
     let rule = not

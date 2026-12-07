@@ -44,7 +44,7 @@ impl Handles<Deposit> for Account {
 
 /// Mirrors each deposit to a-1 on `mirror`, noting the trigger's command
 /// and flow.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct Mirror;
 
 impl Policy for Mirror {
@@ -100,9 +100,9 @@ impl Folds<Account> for Folded {
 fn in_memory() -> InMemory {
     InMemory::new(
         Model::builder("Mirrored")
-            .aggregate::<Account>()
-            .policy::<Mirror>()
-            .view::<Folded>()
+            .aggregate(Account)
+            .policy(|_| Mirror)
+            .view(Folded)
             .build()
             .unwrap(),
     )

@@ -61,11 +61,11 @@ macro_rules! gauge {
                 lock: &std::path::Path,
                 mode: alchemy_domain_test::verify::LockMode,
             ) -> Verify {
-                let model = Model::builder("Gauges").aggregate::<Gauge>().build().unwrap();
+                let model = Model::builder("Gauges").aggregate(Gauge).build().unwrap();
                 Verify::new(&InMemory::new(model))
                     .commands([act(Set { to: 50.into() })])
                     .walks(2, 3)
-                    .prove(Prove::<Gauge>::new())
+                    .prove(Prove::new(Gauge))
                     .lock(lock)
                     .lock_mode(mode)
             }
@@ -291,12 +291,11 @@ fn a_file_that_is_not_a_lock_file_fails() {
     );
 }
 
-/// Rules of a model with no prover are kept by name.
 #[test]
 fn a_rule_no_prover_reads_is_kept_by_name() {
     let file = lock_file("names");
     let verify = |file: &PathBuf| {
-        let model = Model::builder("Gauges").aggregate::<locked::Gauge>();
+        let model = Model::builder("Gauges").aggregate(locked::Gauge);
         Verify::new(&InMemory::new(model.build().unwrap()))
             .commands([act(locked::Set { to: 50.into() })])
             .walks(2, 3)

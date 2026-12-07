@@ -1,4 +1,7 @@
-use crate::todos::{AddTodo, CompleteTodo, RemoveTodo, TodoById, TodoCounts, TodoStore, Todos};
+use crate::todos::{
+    AddTodo, CompleteTodo, CountedTodoTable, RemoveTodo, TodoById, TodoCounts, TodoStore,
+    TodoTable, Todos,
+};
 use alchemy_domain_test::driver::App;
 use alchemy_domain_test::prelude::*;
 use std::future::ready;
@@ -8,21 +11,43 @@ use std::time::Duration;
 /// reads. As an [`App`], it lists the commands it takes and the queries it
 /// answers: each has its impl beside it, in [`todos`](crate::todos).
 #[derive(Debug)]
-pub struct TodoApp<T> {
-    pub store: T,
+pub struct TodoApp {
+    pub store: Box<dyn TodoStore>,
     pub now: Timestamp,
 }
 
 /// When the service's clock starts: 2026-01-01T00:00:00Z, as a model's does.
 pub const START: Timestamp = Timestamp::from_millis(1_767_225_600_000);
 
-impl<T: TodoStore + 'static> App for TodoApp<T> {
-    type Config = ();
+/// Which store the service keeps its todos in, chosen as it starts, as a
+/// deployment's setting would choose it: its [`App::Config`], which
+/// `AppDriver::new(Storage::Table)` starts every run's app from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Storage {
+    /// A [`TodoTable`], which counts what it holds when asked: the service as it ships.
+    Table,
+    /// A [`CountedTodoTable`], which keeps its counts in columns, and gets them wrong.
+    CountedTable,
+}
+
+impl Storage {
+    /// An empty store of this kind.
+    #[must_use]
+    pub fn open(self) -> Box<dyn TodoStore> {
+        match self {
+            Storage::Table => Box::new(TodoTable::default()),
+            Storage::CountedTable => Box::new(CountedTodoTable::default()),
+        }
+    }
+}
+
+impl App for TodoApp {
+    type Config = Storage;
     type Commands = (AddTodo, CompleteTodo, RemoveTodo);
     type Queries = (TodoById, Todos, TodoCounts);
 
-    fn start((): &()) -> impl Future<Output = Result<TodoApp<T>, Defect>> {
-        ready(Ok(TodoApp { store: T::default(), now: START }))
+    fn start(storage: &Storage) -> impl Future<Output = Result<TodoApp, Defect>> {
+        ready(Ok(TodoApp { store: storage.open(), now: START }))
     }
 
     fn set_clock(&mut self, at: Timestamp) -> impl Future<Output = Result<(), Defect>> {

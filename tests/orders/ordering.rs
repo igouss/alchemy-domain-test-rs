@@ -49,7 +49,6 @@ impl Handles<Write> for Registry {
     fn reply(_: &Vec<String>, _: &Write) {}
 }
 
-#[derive(Default)]
 pub struct Recording;
 
 impl Policy for Recording {
@@ -71,7 +70,6 @@ impl Reacts<Trial> for Recording {
     }
 }
 
-#[derive(Default)]
 pub struct Admission;
 
 impl Policy for Admission {
@@ -96,10 +94,10 @@ impl Reacts<Trial> for Admission {
 fn writers() -> InMemory {
     InMemory::new(
         Model::builder("Writers")
-            .aggregate::<Trial>()
-            .aggregate::<Registry>()
-            .policy::<Recording>()
-            .policy::<Admission>()
+            .aggregate(Trial)
+            .aggregate(Registry)
+            .policy(|_| Recording)
+            .policy(|_| Admission)
             .build()
             .unwrap(),
     )

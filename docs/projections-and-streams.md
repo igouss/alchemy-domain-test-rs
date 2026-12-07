@@ -35,9 +35,9 @@ impl Projects<Transfer> for Ledger {
 }
 
 Model::builder("Bank")
-    .projection_with(|r| Ledger { store: r.shared() })   // each run its own Rc<LedgerStore>
-    .projection::<AccountCards>()                    // sources.from::<Account>().writes::<AccountCard>()
-    .stream::<AccountCard>()                     // impl Stream for AccountCard { type Event = CardEvent; }
+    .projection(|r| Ledger { store: r.shared() })   // each run its own Rc<LedgerStore>
+    .projection(|_| AccountCards)                    // sources.from::<Account>().writes::<AccountCard>()
+    .stream(AccountCard)                     // impl Stream for AccountCard { type Event = CardEvent; }
 ```
 
 - `ON` names the variants of the source's events it consumes (every one, unless said otherwise); `variants!`
@@ -51,19 +51,19 @@ Model::builder("Bank")
 - Inputs are handled one at a time, in order per key, as the event commits: a projection is a read, like a view
   fold, and orders nothing. History (`given`) reaches projections. An `Err` from `project` is a defect, and the
   story fails with `a policy or projection failed: projection Ledger ← .. died: ..`.
-- A stream is a keyed, append-only log. `writes.append::<AccountCard>(event)` appends to the input's key, and
-  `writes.replace::<AccountCard>(events)` replaces what was appended to it for the input (see "Rewrites and
+- A stream is a keyed, append-only log. `writes.append(AccountCard, event)` appends to the input's key, and
+  `writes.replace(AccountCard, events)` replaces what was appended to it for the input (see "Rewrites and
   compactions"); either handler may do either, applied in the order written, as upstream's `Stream.append` and
   `Stream.rewrite` may be called in either (Model.ts `streamHost`). Only the stream's one writer may write (a
-  stream with two writers is a `DefinitionError`, as is a stream not in the model). Read it with the `streamed` steps, `World::entries::<St>(key)` in a rule, or `Effects::entries`.
+  stream with two writers is a `DefinitionError`, as is a stream not in the model). Read it with the `streamed` steps, `World::entries(St, key)` in a rule, or `Effects::entries`.
 - Upstream runs a projection at least once per input: make its writes idempotent. A story hands each input over
   once.
 - A model holds factories, not handlers. Each run of it (each order of concurrent work a story explores, each
   sequence `Verify` runs) builds its policies, projections, queries, sagas and compactions afresh, over one new
   `Resources` per run, as upstream builds a story's Layer per order: no run sees what another wrote. A store
   its projection writes and its queries read is `r.shared::<LedgerStore>()` in each one's factory
-  (`projection_with`, `query(Q, ..)`, `paged_query(Q, ..)`, `policy_with`, `saga_with`, `compaction_with`). A handler that shares nothing
-  implements `Default` and registers by type (`.projection::<AccountCards>()`), which builds a new one per run
-  the same way. Registering never builds one: `sources` is a function of the type. A story checks the run's store with
+  (`projection(make)`, `policy(make)`, `query(Q, make)`, `paged_query(Q, make)`, `saga(S, make)`,
+  `compaction(C, make)`). A handler that shares nothing ignores them (`.projection(|_| AccountCards)`), and
+  each run builds a new one the same way. Registering never builds one: `sources` is a function of the type. A story checks the run's store with
   `.resource::<LedgerStore>(|ledger| ..)`, which fails the step when no handler shares one or the check fails.
 

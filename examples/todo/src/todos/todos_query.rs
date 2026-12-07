@@ -1,4 +1,4 @@
-use super::{Todo, TodoStore};
+use super::Todo;
 use crate::TodoApp;
 use alchemy_domain_test::driver::Asks;
 use alchemy_domain_test::model::Services;
@@ -20,7 +20,7 @@ impl Query for Todos {
 /// Two todos a page, three at most.
 pub const TAKE: Take = Take { default: 2, max: 3 };
 
-impl<T: TodoStore + 'static> Asks<Todos> for TodoApp<T> {
+impl Asks<Todos> for TodoApp {
     /// The page asked for, its `take` clamped to [`TAKE`]: its cursor is
     /// its last todo's id while more follow.
     fn ask(

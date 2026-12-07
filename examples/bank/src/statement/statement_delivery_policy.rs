@@ -8,7 +8,7 @@ pub const DELIVERY: &str = "delivery";
 
 /// Whenever a statement is asked for, send it the next day (a scheduled
 /// command); whenever the request is cancelled, unschedule it.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct StatementDelivery;
 
 impl Policy for StatementDelivery {

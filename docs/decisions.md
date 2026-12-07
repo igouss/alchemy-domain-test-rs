@@ -36,7 +36,7 @@ impl Decision for Transfer {
     }
 }
 
-Model::builder("Bank").aggregate::<Account>().decision::<Transfer>()
+Model::builder("Bank").aggregate(Account).decision(Transfer)
 ```
 
 - `when`, `fx.send` and `Verify`'s `act` take a decision's command like any other; `then` asserts each
@@ -58,7 +58,7 @@ Model::builder("Bank").aggregate::<Account>().decision::<Transfer>()
 - `transitions()` (upstream's decision `transitions`) are rules about each step it takes, about the instances
   together, which no one aggregate's rule can say. A `DecisionStep` has each instance as the decision read it
   (`before()`) and as it is after its events (`after()`), the command, and the events (`events()`, or
-  `events_of::<A>()`):
+  `events_of(A)`):
 
   ```rust
   fn transitions() -> Vec<DecisionTransition<Self>> {

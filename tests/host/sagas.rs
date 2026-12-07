@@ -64,11 +64,11 @@ fn balance(host: &Host, id: &str) -> Int {
 #[test]
 fn starting_a_saga_twice_runs_it_once_and_its_client_reads_the_result() {
     let host = accounts(100);
-    let first = host.start::<ExecuteTransfer>("t-9", input(40)).unwrap();
-    let second = host.start::<ExecuteTransfer>("t-9", input(40)).unwrap();
+    let first = host.start(ExecuteTransfer, "t-9", input(40)).unwrap();
+    let second = host.start(ExecuteTransfer, "t-9", input(40)).unwrap();
     assert_eq!(second, first);
     // The result waits while the host settles.
-    let (result, settled) = block_on(both(host.result::<ExecuteTransfer>("t-9"), host.settle()));
+    let (result, settled) = block_on(both(host.result(ExecuteTransfer, "t-9"), host.settle()));
     settled.unwrap();
     assert_eq!(result, Ok(()));
     assert_eq!(balance(&host, "alice"), Int::from(60));
@@ -78,13 +78,13 @@ fn starting_a_saga_twice_runs_it_once_and_its_client_reads_the_result() {
 #[test]
 fn a_run_waits_for_its_signal_and_its_rejection_is_its_result() {
     let host = accounts(10_000);
-    host.start::<ExecuteTransfer>("t-1", input(6000)).unwrap();
+    host.start(ExecuteTransfer, "t-1", input(6000)).unwrap();
     block_on(host.settle()).unwrap();
-    assert_eq!(host.status::<ExecuteTransfer>("t-1").unwrap(), SagaStatus::Running);
-    host.signal::<ExecuteTransfer, Approval>("t-1", false).unwrap();
+    assert_eq!(host.status(ExecuteTransfer, "t-1").unwrap(), SagaStatus::Running);
+    host.signal(ExecuteTransfer, "t-1", Approval, false).unwrap();
     block_on(host.settle()).unwrap();
     assert_eq!(
-        block_on(host.result::<ExecuteTransfer>("t-1")),
+        block_on(host.result(ExecuteTransfer, "t-1")),
         Err(SagaError::Rejected(TransferRefused::NotApproved))
     );
     assert_eq!(balance(&host, "alice"), Int::from(10_000));
@@ -93,5 +93,5 @@ fn a_run_waits_for_its_signal_and_its_rejection_is_its_result() {
 #[test]
 fn a_run_that_was_never_started_has_not_started() {
     let host = accounts(0);
-    assert_eq!(host.status::<ExecuteTransfer>("t-0").unwrap(), SagaStatus::NotStarted);
+    assert_eq!(host.status(ExecuteTransfer, "t-0").unwrap(), SagaStatus::NotStarted);
 }

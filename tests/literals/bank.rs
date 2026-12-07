@@ -114,7 +114,7 @@ fn a_host_answers_as_assert_eq_expects() {
     }
     block_on(host.settle()).unwrap();
     assert_eq!(
-        host.query::<AccountTotal>(ForAccount { account: "a-1" }).unwrap(),
+        host.query(AccountTotal, ForAccount { account: "a-1" }).unwrap(),
         Total { total: 60, movements: 3 }
     );
     assert_eq!(

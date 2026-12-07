@@ -27,15 +27,17 @@ impl Rewrite for ForgetOwner {
 impl Compaction for BringForward {
     const NAME: &'static str = "BringForward";
     type Aggregate = Account;
-    fn rollup(&self, account: &AccountState, _id: &str, _version: u64) -> Vec<AccountEvent> {
+    fn rollup(account: &AccountState, _id: &str, _version: u64) -> Vec<AccountEvent> {
         vec![AccountEvent::BalanceBroughtForward { owner: account.owner.clone(), balance: account.balance, flagged: account.flagged }]
     }
 }
 
+impl Compacts<BringForward> for BringForward {}  // archives nowhere; another type's `archive` keeps what it replaces
+
 Model::builder("Bank")
-    .rewrite::<ForgetOwner>()
+    .rewrite::<ForgetOwner>()                    // a rewrite's value is its input: named by type
     .rewrite::<DeleteAccount>()                  // const DELETES: bool = true;
-    .compaction::<BringForward>()                    // BringForward: Default, or compaction_with(|r| ..): `archive` keeps what it replaces
+    .compaction(BringForward, |_| BringForward)  // or |r| Archive { bucket: r.shared() }, built per run
 
 Story::new()
     .given(&sam, [opened("sam"), deposited(100, 100)])
@@ -58,9 +60,9 @@ Story::new()
   the event `before` and `after` (`None` where the key was not given it on that route before, or is no longer),
   the source's state now (`None` for an event that is gone) and the row's position, after every input the key
   was given before. An event a rewrite newly gives a key is an ordinary input there, handed to `project`.
-  `writes.replace::<St>(events)` replaces what the projection appended to a stream for that input (upstream's
+  `writes.replace(St, events)` replaces what the projection appended to a stream for that input (upstream's
   `reviseEntries`, Platform.ts): entries keep their seq, extra ones go, extra events are appended.
-  `writes.append::<St>(event)` appends after every entry the key has, as upstream admits it (InMemory.ts
+  `writes.append(St, event)` appends after every entry the key has, as upstream admits it (InMemory.ts
   `admitStreamWrite`: the row is after the key's last). Policies and sagas are not told: what they did has
   happened.
 - A rewrite reaches each projection given a variant it `CHANGES` (a projection's `ON`), from its aggregate or from
@@ -77,19 +79,22 @@ Story::new()
   A story's `rewrite_with`, `cx.rewrite_with` and a host's `rewrite_with` take it.
 - `quietly()` before a story's `rewrite` or `compact` (upstream's `quietly`): the `then`s after it see nothing of
   it, neither the events it replaced nor the roll-up. It is a story's alone: a host has no `then`s.
-- A compaction's `after_events` (upstream's `after: { events }`, an option of the compaction's implementation):
+- A compaction's `after_events` (upstream's `after: { events }`, an option of its implementation, `Compacts<C>`):
   past that many events since it last compacted, an instance compacts by itself after its own commit. A lossy
   roll-up there changes nothing; a failing `archive` is one of the run's failures (the commit stands).
 - `rewritten(receipt)` (upstream's `client.rewritten`, on a host): upstream waits until every consumer took the
   rewrite. Here the views and projections take it before the rewrite returns, so it answers at once: `Ok`, or
   `NeverRan` (no run under that id on the instance) or `Untaken` (a projection failed taking it, with the
   failures).
-- A compaction commits its roll-up, hands what it replaces to `archive` (an `Err` is a defect), then removes it.
+- A compaction commits its roll-up, hands what it replaces to its implementation's `archive` (an `Err` is a
+  defect), then removes it. The roll-up is the declaration's (`Compaction::rollup`, upstream's `rollup`); where
+  the events go and when an instance compacts by itself are the implementation's (`Compacts<C>`, upstream's
+  `toLayer` and its options), which each run builds with the factory `.compaction(C, make)` was given.
   Folding the roll-up from the initial state and from the current one must give the state back, or it is
   refused with `CompactionLossy`. Views and projections receive the roll-up like any other event, except a
   view key that already folded the events it replaces, which keeps what it built. Policies never receive it.
-- From a policy or a saga: `cx.rewrite(&instance, rewrite).await` and `cx.compact::<C>(&instance).await` (the run's
-  own `C`).
+- From a policy or a saga: `cx.rewrite(&instance, rewrite).await` and `cx.compact(&instance, C).await` (the run's
+  own implementation of `C` archives).
   In a story, a `then` after a `rewrite` or `compact` step sees what commits after it, and what was new
   before it; the roll-up is new.
 

@@ -63,7 +63,7 @@ A step names a block as upstream's does, by its value: a view, a stream, a query
 compaction are unit types (`.view(AccountSummary, "a-1", ..)`, `.saga(ExecuteTransfer, "t-1", ..)`). An
 external operation's type is its input, so the steps about calls name it as a type (`.succeed::<Score>(..)`). A
 query's input, a saga's input and a signal's value are anything that converts into them (`.query(TodoById, "t-1",
-..)`).
+..)`). Every other call that names a block names it the same way (see "Conventions").
 
 | Step | What it does |
 | --- | --- |

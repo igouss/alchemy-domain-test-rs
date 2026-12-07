@@ -132,8 +132,8 @@ impl Decision for Payment {
 
 fn wallets() -> Model {
     Model::builder("Wallets")
-        .aggregate::<Wallet>()
-        .decision::<Payment>()
+        .aggregate(Wallet)
+        .decision(Payment)
         .build()
         .expect("the wallets are well defined")
 }

@@ -122,7 +122,7 @@ impl Handles<RemoveTodo> for TodoItem {
 
 /// Every todo there is, by id.
 fn every_todo(ask: &Ask<'_>) -> Vec<Todo> {
-    let mut todos: Vec<Todo> = (ask.world().instances::<TodoItem>())
+    let mut todos: Vec<Todo> = (ask.world().instances(TodoItem))
         .filter(|(_, state)| state.there)
         .map(|(todo, state)| state.todo(todo.id()))
         .collect();
@@ -174,7 +174,7 @@ impl Answers<TodoCounts> for TodoItems {
 /// The todo list, event-sourced.
 pub fn todo_model() -> Model {
     Model::builder("Todos")
-        .aggregate::<TodoItem>()
+        .aggregate(TodoItem)
         .query(TodoById, |_| TodoItems)
         .paged_query(Todos, |_| TodoItems)
         .query(TodoCounts, |_| TodoItems)

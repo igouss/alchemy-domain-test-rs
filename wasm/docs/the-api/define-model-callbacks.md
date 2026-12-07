@@ -46,6 +46,6 @@ and pure: they run inside the runtime's commit. If one throws, or answers with s
 runtime goes on with a neutral answer (no events, the state unchanged) and the run **rejects** with that
 error (`code: "CALLBACK"` or `"INVALID"`): nothing it did after counts. They must not call `fx`.
 
-`defineModel` checks the definition and builds the Rust model (`Model::builder(..).aggregate::<..>()...build()`,
+`defineModel` checks the definition and builds the Rust model (a `dynamic::ModelSpec`, `ModelSpec::new(..).aggregate(..)...build()`,
 whose own checks apply). It throws `NOT_PORTED` for what the port does not have (see below).
 

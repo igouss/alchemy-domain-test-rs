@@ -7,7 +7,6 @@ use std::time::Duration;
 
 /// Schedules a transfer an hour after every deposit: a decision's command,
 /// which cannot be scheduled.
-#[derive(Default)]
 pub struct Later;
 
 impl Policy for Later {
@@ -26,9 +25,9 @@ impl Reacts<Account> for Later {
 #[test]
 fn a_decisions_command_cannot_be_scheduled() {
     let model = Model::builder("Scheduling")
-        .aggregate::<Account>()
-        .decision::<Transfer>()
-        .policy::<Later>()
+        .aggregate(Account)
+        .decision(Transfer)
+        .policy(|_| Later)
         .build()
         .unwrap();
     let failed = Story::new()
@@ -41,8 +40,7 @@ fn a_decisions_command_cannot_be_scheduled() {
         "a policy or projection failed: policy Later ← Deposited (Account/a#1) died: TransferMoney cannot be scheduled"
     );
     // Nor can a command nothing in the model decides.
-    let model =
-        Model::builder("Undecided").aggregate::<Account>().policy::<Later>().build().unwrap();
+    let model = Model::builder("Undecided").aggregate(Account).policy(|_| Later).build().unwrap();
     let failed = Story::new()
         .when(Deposit { account: "a".into(), amount: 1 })
         .then(&Account::at("a"), [deposited(1)])

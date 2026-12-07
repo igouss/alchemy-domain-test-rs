@@ -105,8 +105,8 @@ impl Reacts<Door> for Butler {
 fn house(as_the_system: bool) -> InMemory {
     InMemory::new(
         Model::builder("House")
-            .aggregate::<Door>()
-            .policy_with(move |_| Butler { as_the_system })
+            .aggregate(Door)
+            .policy(move |_| Butler { as_the_system })
             .build()
             .expect("the house is well defined"),
     )

@@ -73,7 +73,7 @@ async fn the_counts_add_up(probe: &mut Probe<'_>) -> Result<(), Violation> {
     let mut listed: Vec<Todo> = Vec::new();
     let mut page = PageOptions::new().take(3);
     loop {
-        let found = probe.query_page::<Todos>((), page).await?;
+        let found = probe.query_page(Todos, (), page).await?;
         listed.extend(found.entries);
         match found.cursor {
             Some(cursor) => page = PageOptions::new().after(cursor).take(3),
@@ -85,7 +85,7 @@ async fn the_counts_add_up(probe: &mut Probe<'_>) -> Result<(), Violation> {
         open: i64::try_from(listed.len() - done).map_err(|error| error.to_string())?,
         done: i64::try_from(done).map_err(|error| error.to_string())?,
     };
-    let counts = probe.query::<TodoCounts>(()).await?;
+    let counts = probe.query(TodoCounts, ()).await?;
     if counts == listed {
         Ok(())
     } else {

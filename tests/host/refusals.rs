@@ -30,7 +30,7 @@ impl Projects<Customer> for DirectoryWithout {
 #[test]
 fn refuses_to_build_when_a_projection_a_rewrite_reaches_has_no_rewrite_handler() {
     let tables = Rc::new(Tables::default());
-    let model = customers_with(&tables, None, |model| model.projection_with(|_| DirectoryWithout))
+    let model = customers_with(&tables, None, |model| model.projection(|_| DirectoryWithout))
         .build()
         .unwrap();
     let Err(BuildError::Refused(refused)) = Host::builder(model).build() else {

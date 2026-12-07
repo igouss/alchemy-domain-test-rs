@@ -82,7 +82,6 @@ impl Handles<Note> for Feed {
 }
 
 /// Notes each booking on its org's feed, and on its guest's when it has one.
-#[derive(Default)]
 pub struct NoteBookings;
 
 impl Policy for NoteBookings {
@@ -114,9 +113,9 @@ impl Reacts<Booking> for NoteBookings {
 fn in_memory() -> InMemory {
     InMemory::new(
         Model::builder("Bookings")
-            .aggregate::<Booking>()
-            .aggregate::<Feed>()
-            .policy::<NoteBookings>()
+            .aggregate(Booking)
+            .aggregate(Feed)
+            .policy(|_| NoteBookings)
             .build()
             .unwrap(),
     )
@@ -163,7 +162,6 @@ impl Handles<BookTwo> for Feed {
     fn reply((): &(), _: &BookTwo) {}
 }
 
-#[derive(Default)]
 pub struct FanOut;
 
 impl Policy for FanOut {
@@ -186,7 +184,6 @@ impl Reacts<Feed> for FanOut {
 }
 
 /// `NoteBookings` without its keys: in order per booking only.
-#[derive(Default)]
 pub struct NoteBookingsByInstance;
 
 impl Policy for NoteBookingsByInstance {
@@ -213,12 +210,11 @@ impl Reacts<Booking> for NoteBookingsByInstance {
 /// The bookings, their feed keyed by the org or by the instance, and the
 /// story of two bookings fanned out to it.
 fn fanned(keyed: bool) -> (InMemory, Story<WhiteBox, After<BookTwo>>) {
-    let model =
-        Model::builder("Bookings").aggregate::<Booking>().aggregate::<Feed>().policy::<FanOut>();
+    let model = Model::builder("Bookings").aggregate(Booking).aggregate(Feed).policy(|_| FanOut);
     let model = if keyed {
-        model.policy::<NoteBookings>()
+        model.policy(|_| NoteBookings)
     } else {
-        model.policy::<NoteBookingsByInstance>()
+        model.policy(|_| NoteBookingsByInstance)
     };
     let acme = Feed::at("acme");
     let booked = BookingEvent::Booked { org: "acme".into(), guest: None };

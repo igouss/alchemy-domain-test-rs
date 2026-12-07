@@ -164,10 +164,10 @@ impl<const FIRST: bool> Reacts<Start> for Noting<FIRST> {
 
 fn notes() -> Model {
     Model::builder("Notes")
-        .aggregate::<Start>()
-        .aggregate::<Log>()
-        .policy::<Noting<true>>()
-        .policy::<Noting<false>>()
+        .aggregate(Start)
+        .aggregate(Log)
+        .policy(|_| Noting::<true>)
+        .policy(|_| Noting::<false>)
         .build()
         .expect("the notes are well defined")
 }

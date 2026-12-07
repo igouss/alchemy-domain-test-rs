@@ -11,7 +11,7 @@ use alchemy_domain_test::verify::{RuleId, Standing};
 #[test]
 fn a_rule_proved_for_every_command_is_proved() {
     let report = moves()
-        .prove(Prove::<Ledger>::new())
+        .prove(Prove::new(Ledger))
         .require_proved([RuleId::new("Ledger", "NonNegative")])
         .run()
         .unwrap_or_else(|not| panic!("{not}"));
@@ -55,7 +55,7 @@ fn a_listed_command_nothing_sends_is_proved_against() {
     let report = Verify::new(&ledger())
         .commands([act(Deposit { amount: 50.into() })])
         .walks(5, 6)
-        .prove(Prove::<Ledger>::new())
+        .prove(Prove::new(Ledger))
         .run()
         .unwrap_or_else(|not| panic!("{not}"));
     let rule = rule(&report, &RuleId::new("Ledger", "NonNegative"));
@@ -83,13 +83,13 @@ impl Handles<Skim> for Ledger {
 fn a_command_the_aggregate_does_not_list_is_decided_by_nothing() {
     // A proof decides every command its aggregate lists; one it does not
     // list the model does not send either, so no rule is proved without it.
-    let proof = Prove::<Ledger>::new().run();
+    let proof = Prove::new(Ledger).run();
     let commands: Vec<&str> = proof.commands.iter().map(|c| c.command).collect();
     assert_eq!(commands, ["Deposit", "Withdraw"]);
     assert!(proof.proved(), "{proof}");
     let not = moves()
         .commands([act(Skim)])
-        .prove(Prove::<Ledger>::new())
+        .prove(Prove::new(Ledger))
         .run()
         .expect_err("Skim is decided by nothing in the model");
     assert_eq!(
@@ -105,7 +105,6 @@ fn a_command_the_aggregate_does_not_list_is_decided_by_nothing() {
 }
 
 /// Takes one back out of every deposit: `Verify` never sends `Withdraw` itself.
-#[derive(Default)]
 pub struct Fee;
 
 impl Policy for Fee {
@@ -126,12 +125,11 @@ impl Reacts<Ledger> for Fee {
 
 #[test]
 fn a_command_only_a_policy_sends_is_proved_against_as_its_aggregate_lists_it() {
-    let story = InMemory::new(
-        Model::builder("Bank").aggregate::<Ledger>().policy::<Fee>().build().unwrap(),
-    );
+    let story =
+        InMemory::new(Model::builder("Bank").aggregate(Ledger).policy(|_| Fee).build().unwrap());
     let report = Verify::new(&story)
         .commands([act(Deposit { amount: 50.into() })])
-        .prove(Prove::<Ledger>::new())
+        .prove(Prove::new(Ledger))
         .run()
         .unwrap_or_else(|not| panic!("{not}"));
     let rule = rule(&report, &RuleId::new("Ledger", "NonNegative"));

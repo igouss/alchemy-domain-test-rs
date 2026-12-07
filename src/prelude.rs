@@ -19,8 +19,8 @@ pub use crate::model::Model;
 pub use crate::policy::{Policy, PolicySources, Reacts, Trigger};
 pub use crate::projection::{Projection, ProjectionSources, Projects, Stream};
 pub use crate::query::{Answers, AnswersPages, Ask, Query, Waits};
-pub use crate::rewrite::{Compaction, Rewrite};
-pub use crate::saga::{Operation, Saga, SagaStatus, Signal};
+pub use crate::rewrite::{Compaction, Compacts, Rewrite};
+pub use crate::saga::{Executes, Operation, Saga, SagaStatus, Signal};
 #[cfg(feature = "derive")]
 pub use crate::story::story;
 pub use crate::story::{Story, any_order, in_order};

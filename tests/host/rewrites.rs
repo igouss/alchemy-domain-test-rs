@@ -14,7 +14,6 @@ use super::customers::{
 };
 use super::{Bank, deposit, note, open, opened, register};
 
-/// A map of the pairs given.
 fn map<V: Clone>(pairs: &[(&str, V)]) -> BTreeMap<String, V> {
     (pairs.iter()).map(|(k, v)| ((*k).to_string(), v.clone())).collect()
 }
@@ -27,7 +26,7 @@ fn dashboard(name: &str, owners: &[(&str, &str)], balances: &[(&str, i64)]) -> C
 
 /// A key's cards, as `(seq, owner, balance)`.
 fn cards(bank: &Bank, id: &str) -> Vec<(u64, String, i64)> {
-    (bank.host.entries::<Card>(id).into_iter())
+    (bank.host.entries(Card, id).into_iter())
         .map(|entry| {
             let CardEvent::CardChanged { owner, balance } = entry.event;
             (entry.seq, owner, balance)
@@ -58,12 +57,12 @@ fn a_rewrite_changes_the_events_the_state_every_view_and_every_projection() {
         AccountState { customer_id: "c-1".into(), owner: String::new(), balance: 100, notes: 0 }
     );
     assert_eq!(
-        host.view::<Summary>("a-1"),
+        host.view(Summary, "a-1"),
         Some(AccountSummary { customer_id: "c-1".into(), owner: String::new(), balance: 100 })
     );
     // Through the summary, into the view keyed by the customer.
     assert_eq!(
-        host.view::<Dashboard>("c-1"),
+        host.view(Dashboard, "c-1"),
         Some(dashboard("Sam", &[("a-1", "")], &[("a-1", 100)]))
     );
     // Through the summary, into a projection's `rewrite` handler.
@@ -167,7 +166,7 @@ fn deleting_an_instance_removes_it_from_every_view_and_projection() {
     );
     // The dashboard still has the account's part, and no name.
     assert_eq!(
-        host.view::<Dashboard>("c-1"),
+        host.view(Dashboard, "c-1"),
         Some(dashboard("", &[("a-1", "Sam")], &[("a-1", 100)]))
     );
     // Its id is not reused for another history: the next event follows the last.
@@ -185,9 +184,9 @@ fn a_rewrite_that_moves_an_event_to_another_key_takes_it_from_one_and_gives_it_t
     let receipt = host.rewrite(&Account::at("a-1"), Reassign { to: "c-2".into() }).unwrap();
     host.rewritten(&receipt).unwrap();
 
-    assert_eq!(host.view::<Dashboard>("c-1"), Some(dashboard("Sam", &[], &[])));
+    assert_eq!(host.view(Dashboard, "c-1"), Some(dashboard("Sam", &[], &[])));
     assert_eq!(
-        host.view::<Dashboard>("c-2"),
+        host.view(Dashboard, "c-2"),
         Some(dashboard("Kim", &[("a-1", "Sam")], &[("a-1", 100)]))
     );
     assert_eq!(
@@ -203,10 +202,10 @@ fn a_rewrite_that_moves_an_event_to_another_key_takes_it_from_one_and_gives_it_t
     bank.settle();
     assert_eq!(next.commits[0].version, 5);
     assert_eq!(
-        host.view::<Dashboard>("c-2"),
+        host.view(Dashboard, "c-2"),
         Some(dashboard("Kim", &[("a-1", "Sam")], &[("a-1", 101)]))
     );
-    assert_eq!(host.view::<Dashboard>("c-1"), Some(dashboard("Sam", &[], &[])));
+    assert_eq!(host.view(Dashboard, "c-1"), Some(dashboard("Sam", &[], &[])));
 }
 
 #[test]
@@ -218,8 +217,8 @@ fn deleting_an_instance_empties_the_views_and_projections_built_from_it_alone() 
     host.rewritten(&receipt).unwrap();
 
     assert_eq!(bank.tags("a-1"), Vec::<(u64, &str)>::new());
-    assert_eq!(host.view::<Summary>("a-1"), None);
-    assert_eq!(host.view::<Dashboard>("c-1"), Some(dashboard("Sam", &[], &[])));
+    assert_eq!(host.view(Summary, "a-1"), None);
+    assert_eq!(host.view(Dashboard, "c-1"), Some(dashboard("Sam", &[], &[])));
     assert!(!bank.tables.owners.borrow().contains_key("a-1"));
     assert_eq!(cards(&bank, "a-1"), Vec::new());
 }
@@ -228,7 +227,6 @@ fn deleting_an_instance_empties_the_views_and_projections_built_from_it_alone() 
 fn a_rewrite_of_one_instance_folds_a_key_fed_by_hundreds_of_them_again() {
     let bank = Bank::new(None);
     let host = &bank.host;
-    // 250 accounts, three events each.
     for i in 0..250 {
         let id = format!("w-{i}");
         host.send(open(&id, "c-9", &id)).unwrap();
@@ -240,7 +238,7 @@ fn a_rewrite_of_one_instance_folds_a_key_fed_by_hundreds_of_them_again() {
     let receipt = host.rewrite(&Account::at("w-7"), forget).unwrap();
     host.rewritten(&receipt).unwrap();
 
-    let ledger = host.view::<Ledger>("all").unwrap();
+    let ledger = host.view(Ledger, "all").unwrap();
     assert_eq!(ledger.total, 500);
     assert_eq!(ledger.notes, 249);
     assert_eq!(ledger.owners["w-7"], "");
@@ -248,5 +246,5 @@ fn a_rewrite_of_one_instance_folds_a_key_fed_by_hundreds_of_them_again() {
     // The key goes on from there.
     host.send(deposit("w-7", 1)).unwrap();
     bank.settle();
-    assert_eq!(host.view::<Ledger>("all").unwrap().total, 501);
+    assert_eq!(host.view(Ledger, "all").unwrap().total, 501);
 }

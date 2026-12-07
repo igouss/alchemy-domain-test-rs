@@ -117,27 +117,48 @@ impl Rewrite for Overdraw {
 
 // ------------------------------------------------------------ compactions
 
-/// Records the seqs of the events a compaction archives.
-fn archive(tables: &Tables, batch: &Batch<'_, Account>) {
-    let seqs = (batch.events.iter()).map(|(_, envelope)| envelope.seq).collect();
-    (tables.archived.borrow_mut()).push((batch.stream.to_string(), seqs));
-}
-
 /// Rolls an account up into one event that carries its state.
-pub struct BringForward {
-    pub tables: Rc<Tables>,
-    /// Compact by itself past this many events.
-    pub after: Option<u64>,
-}
+#[derive(Debug)]
+pub struct BringForward;
 
 impl Compaction for BringForward {
     const NAME: &'static str = "BringForward";
     type Aggregate = Account;
-    fn rollup(&self, account: &AccountState, _: &str, _: u64) -> Vec<AccountEvent> {
+    fn rollup(account: &AccountState, _: &str, _: u64) -> Vec<AccountEvent> {
         vec![AccountEvent::BroughtForward { state: account.clone() }]
     }
+}
+
+/// Loses the account: nothing may change.
+#[derive(Debug)]
+pub struct Forget;
+
+impl Compaction for Forget {
+    const NAME: &'static str = "Forget";
+    type Aggregate = Account;
+    fn rollup(_: &AccountState, _: &str, _: u64) -> Vec<AccountEvent> {
+        Vec::new()
+    }
+}
+
+/// Keeps what a compaction removes in the tables, and compacts an account by
+/// itself past `after` events, if given.
+pub struct Archive {
+    pub tables: Rc<Tables>,
+    pub after: Option<u64>,
+}
+
+impl Archive {
+    /// Records the seqs of the events a compaction archives.
+    fn keep(&self, batch: &Batch<'_, Account>) {
+        let seqs = (batch.events.iter()).map(|(_, envelope)| envelope.seq).collect();
+        (self.tables.archived.borrow_mut()).push((batch.stream.to_string(), seqs));
+    }
+}
+
+impl Compacts<BringForward> for Archive {
     fn archive(&self, batch: &Batch<'_, Account>) -> Result<(), Defect> {
-        archive(&self.tables, batch);
+        self.keep(batch);
         Ok(())
     }
     fn after_events(&self) -> Option<u64> {
@@ -145,19 +166,12 @@ impl Compaction for BringForward {
     }
 }
 
-/// Loses the account: nothing may change.
-pub struct Forget {
-    pub tables: Rc<Tables>,
-}
-
-impl Compaction for Forget {
-    const NAME: &'static str = "Forget";
-    type Aggregate = Account;
-    fn rollup(&self, _: &AccountState, _: &str, _: u64) -> Vec<AccountEvent> {
-        Vec::new()
-    }
+impl Compacts<Forget> for Archive {
     fn archive(&self, batch: &Batch<'_, Account>) -> Result<(), Defect> {
-        archive(&self.tables, batch);
+        self.keep(batch);
         Ok(())
+    }
+    fn after_events(&self) -> Option<u64> {
+        self.after
     }
 }

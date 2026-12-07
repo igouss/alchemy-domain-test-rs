@@ -14,6 +14,7 @@ use crate::dynamic::{
 use crate::message::{Defect, Message, Variants, typed};
 use crate::resources::Resources;
 use std::fmt;
+use std::marker::PhantomData;
 use std::rc::Rc;
 
 /// A change to the events an aggregate instance has already recorded: the
@@ -31,8 +32,9 @@ use std::rc::Rc;
 /// that would leave the state breaking one of the aggregate's invariants is
 /// refused, and nothing changes.
 ///
-/// List it in the model (`.rewrite::<ForgetOwner>()`), then run it with a
-/// story's `rewrite` step or [`Effects::rewrite`](crate::effects::Effects::rewrite).
+/// List it in the model (`.rewrite::<ForgetOwner>()`: a rewrite's value is
+/// its input, so a call that is given none names it by its type), then run
+/// it with a story's `rewrite` step or [`Effects::rewrite`](crate::effects::Effects::rewrite).
 pub trait Rewrite: Message {
     const NAME: &'static str;
     /// The aggregate whose instances it rewrites.
@@ -120,18 +122,22 @@ impl fmt::Display for InvariantBroken {
 
 impl std::error::Error for InvariantBroken {}
 
-/// Replaces an instance's history with a few events that carry its state,
-/// so its log stops growing. The events it replaces are handed to
-/// [`archive`](Self::archive), then removed.
+/// What a compaction declares: the aggregate it compacts, and the roll-up
+/// that replaces an instance's history with a few events that carry its
+/// state, so its log stops growing (upstream's `Compaction.make`). A
+/// compaction is a unit type, `struct BringForward;`, named by its value:
+/// `.compact(&Account::at("a-1"), BringForward)`.
+///
+/// Where the events it replaces go, and when an instance compacts by
+/// itself, is its implementation, as upstream's `toLayer` is: a type that
+/// [`Compacts`] it, registered with
+/// [`ModelBuilder::compaction`](crate::model::ModelBuilder::compaction).
 ///
 /// Views and projections keep what they already built: a compaction tells
 /// them nothing but the roll-up events, which they receive like any other
 /// (and policies never do). A view key that already folded the events the
-/// roll-up replaces never folds the roll-up. Register it with the model
-/// (`.compaction::<BringForward>()` for a `Default` one, or
-/// `.compaction_with(|r| ..)` for one that keeps its events in a run's
-/// store): each run archives through a value of its own.
-pub trait Compaction: 'static {
+/// roll-up replaces never folds the roll-up.
+pub trait Compaction: Sized + 'static {
     const NAME: &'static str;
     /// The aggregate whose instances it compacts.
     type Aggregate: Aggregate;
@@ -141,19 +147,23 @@ pub trait Compaction: 'static {
     /// state must give that state back: a compaction that would lose
     /// anything is refused with [`CompactionLossy`].
     fn rollup(
-        &self,
         state: &<Self::Aggregate as Aggregate>::State,
         id: &str,
         version: u64,
     ) -> Vec<<Self::Aggregate as Aggregate>::Event>;
+}
 
+/// A model's implementation of the compaction `C`: where the events its
+/// roll-up replaces go, and when an instance compacts by itself. Each run of
+/// the model builds its own, so the store it archives to is that run's.
+pub trait Compacts<C: Compaction>: 'static {
     /// Keep the events the roll-up replaces, before they are removed:
     /// anywhere, or nowhere (the default). Upstream runs it at least once
     /// per run of events, so make its writes idempotent.
     ///
     /// # Errors
     /// A defect: the events stay, and the caller dies with it.
-    fn archive(&self, _batch: &Batch<'_, Self::Aggregate>) -> Result<(), Defect> {
+    fn archive(&self, _batch: &Batch<'_, C::Aggregate>) -> Result<(), Defect> {
         Ok(())
     }
 
@@ -258,13 +268,16 @@ pub(crate) fn rewrite_spec<R: Rewrite>() -> RewriteSpec {
     RewriteSpec { listing: spec.listing.typed::<R, R::Aggregate>(), ..spec }
 }
 
-/// A compaction as one run holds it: the value of `C` its factory built.
-struct BoundCompaction<C>(C);
+/// The compaction `C` as one run holds it: the implementation its factory built.
+struct BoundCompaction<C, H> {
+    implementation: H,
+    compaction: PhantomData<fn() -> C>,
+}
 
-impl<C: Compaction> CompactionHandler for BoundCompaction<C> {
+impl<C: Compaction, H: Compacts<C>> CompactionHandler for BoundCompaction<C, H> {
     fn rollup(&self, state: &Val, id: &str, version: u64) -> Result<Vec<Val>, Fault> {
         let state = typed::<<C::Aggregate as Aggregate>::State>(state, "a state")?;
-        Ok(self.0.rollup(state, id, version).into_iter().map(Val::new).collect())
+        Ok(C::rollup(state, id, version).into_iter().map(Val::new).collect())
     }
 
     fn archive(&self, batch: &BatchVal<'_>) -> Result<(), Defect> {
@@ -277,23 +290,26 @@ impl<C: Compaction> CompactionHandler for BoundCompaction<C> {
             })
             .collect::<Result<_, _>>()
             .map_err(|fault| fault.to_string())?;
-        self.0.archive(&Batch { id: batch.id, stream: batch.stream, events })
+        self.implementation.archive(&Batch { id: batch.id, stream: batch.stream, events })
     }
 
     fn after_events(&self) -> Option<u64> {
-        self.0.after_events()
+        self.implementation.after_events()
     }
 }
 
-/// A compaction of type `C`, lowered: each run builds its value with `make`.
-pub(crate) fn compaction_spec<C: Compaction>(
-    make: impl Fn(&mut Resources) -> C + 'static,
+/// The compaction `C`, lowered: each run builds its implementation with `make`.
+pub(crate) fn compaction_spec<C: Compaction, H: Compacts<C>>(
+    make: impl Fn(&mut Resources) -> H + 'static,
 ) -> CompactionSpec {
     let spec = CompactionSpec::new(
         Name::of_static(C::NAME),
         <C::Aggregate as Aggregate>::NAME,
         move |resources| {
-            let handler: Rc<dyn CompactionHandler> = Rc::new(BoundCompaction(make(resources)));
+            let handler: Rc<dyn CompactionHandler> = Rc::new(BoundCompaction::<C, H> {
+                implementation: make(resources),
+                compaction: PhantomData,
+            });
             Ok(handler)
         },
     );

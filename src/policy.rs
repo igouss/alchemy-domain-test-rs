@@ -83,9 +83,9 @@ impl<S: Source> fmt::Debug for Trigger<S> {
 /// `given`) never reaches it.
 ///
 /// A model registers it with a factory
-/// ([`ModelBuilder::policy_with`](crate::model::ModelBuilder::policy_with), or
-/// [`policy`](crate::model::ModelBuilder::policy) for a `Default` one): each run
-/// of the model reacts with a value of its own.
+/// ([`ModelBuilder::policy`](crate::model::ModelBuilder::policy)): each run of
+/// the model reacts with a value of its own. Nothing names a policy, so its
+/// type is its implementation, and what it holds is a field.
 pub trait Policy: Sized + 'static {
     const NAME: &'static str;
 

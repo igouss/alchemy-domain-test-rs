@@ -1,4 +1,4 @@
-use super::{Counts, TodoStore};
+use super::Counts;
 use crate::TodoApp;
 use alchemy_domain_test::driver::Asks;
 use alchemy_domain_test::model::Services;
@@ -17,7 +17,7 @@ impl Query for TodoCounts {
     type Rejection = Never;
 }
 
-impl<T: TodoStore + 'static> Asks<TodoCounts> for TodoApp<T> {
+impl Asks<TodoCounts> for TodoApp {
     /// The counts, as the store keeps them.
     fn ask(
         &mut self,

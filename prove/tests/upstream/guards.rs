@@ -87,13 +87,13 @@ impl Handles<Lower> for Gap {
 }
 
 fn gaps() -> InMemory {
-    InMemory::new(Model::builder("Gaps").aggregate::<Gap>().build().unwrap())
+    InMemory::new(Model::builder("Gaps").aggregate(Gap).build().unwrap())
 }
 
 /// Mirrors "a command that takes the state out of its schema is not proved".
 #[test]
 fn a_command_that_takes_the_state_out_of_its_range_is_not_proved() {
-    let proof = Prove::<Gap>::new().run();
+    let proof = Prove::new(Gap).run();
     let fits: Vec<_> =
         (proof.fits.commands.iter()).map(|row| (row.command, row.verdict.label())).collect();
     assert_eq!(fits, [("Copy", "proved"), ("Lower", "violated")], "{proof}");
@@ -110,7 +110,7 @@ fn a_command_that_takes_the_state_out_of_its_range_is_not_proved() {
     let not = Verify::new(&gaps())
         .commands([act(Copy { id: "g-1".into() }), act(Lower { id: "g-1".into() })])
         .walks(0, 0)
-        .prove(Prove::<Gap>::new())
+        .prove(Prove::new(Gap))
         .run()
         .expect_err("Lower then Copy makes b negative");
     let broken = rule(&not.report, &RuleId::new("Gap", "BNotNegative"));
@@ -126,7 +126,7 @@ fn a_rule_only_proved_from_a_state_in_range_is_checked() {
     let report = Verify::new(&gaps())
         .commands([act(Copy { id: "g-1".into() })])
         .walks(0, 0)
-        .prove(Prove::<Gap>::new())
+        .prove(Prove::new(Gap))
         .run()
         .expect("Copy alone keeps b at zero");
     let checked = rule(&report, &RuleId::new("Gap", "BNotNegative"));
@@ -199,15 +199,15 @@ impl Handles<Go> for Deny {
 /// Mirrors "a command that is never accepted proves nothing".
 #[test]
 fn a_command_that_is_never_accepted_proves_nothing() {
-    let proof = Prove::<Deny>::new().run();
+    let proof = Prove::new(Deny).run();
     let go = proof.command("Go").expect("the proof decides Go");
     assert_eq!(go.accepted, Some(false), "{proof}");
     assert!(!proof.proved());
-    let model = InMemory::new(Model::builder("Denials").aggregate::<Deny>().build().unwrap());
+    let model = InMemory::new(Model::builder("Denials").aggregate(Deny).build().unwrap());
     let not = Verify::new(&model)
         .commands([act(Go { id: "d-1".into() })])
         .walks(0, 0)
-        .prove(Prove::<Deny>::new())
+        .prove(Prove::new(Deny))
         .run()
         .expect_err("Go is never accepted");
     // Without a proof the search fails too, as upstream's explorer does; it
