@@ -64,9 +64,7 @@ fn the_shortest_divergence_from_the_model_is_a_spec_of_what_the_model_answers() 
     // asked; the store that miscounts fails it where it diverged.
     breach.spec.check_on(&model);
     breach.spec.check_on(&todo_service());
-    let failed = (breach.spec)
-        .outcome_on(&counted_todo_service())
-        .expect_err("it miscounts");
+    let failed = (breach.spec).outcome_on(&counted_todo_service()).expect_err("it miscounts");
     assert_eq!(failed.step(), 8);
     assert_eq!(
         failed.reason(),

@@ -54,10 +54,7 @@ impl Runner {
 impl Wiring {
     /// A host's: it answers no call itself, and says so of one nothing answers.
     pub(crate) fn hosted() -> Wiring {
-        Wiring {
-            runner: Runner::Host,
-            ..Wiring::default()
-        }
+        Wiring { runner: Runner::Host, ..Wiring::default() }
     }
 
     /// How calls to the operation of this key are answered, if they are.

@@ -28,20 +28,8 @@ pub(crate) struct Starting<'a> {
 /// already: whichever start comes first runs, with its input (starting a
 /// saga twice runs it once).
 pub(crate) fn start(rt: &Shared, starting: Starting<'_>) {
-    let Starting {
-        saga,
-        key,
-        input,
-        services,
-        correlation,
-        parent,
-    } = starting;
-    let Setup {
-        model,
-        handlers,
-        telemetry,
-        ..
-    } = &rt.setup;
+    let Starting { saga, key, input, services, correlation, parent } = starting;
+    let Setup { model, handlers, telemetry, .. } = &rt.setup;
     let mut inner = rt.state_mut();
     let Some(at) = model.sagas.iter().position(|def| def.name == saga) else {
         return;
@@ -100,26 +88,16 @@ fn run_span(
     let saga = run.saga.clone();
     let key = run.key.clone();
     let correlation = correlation.clone();
-    TaskSpan::new(
-        telemetry,
-        Consumer::Saga { saga: saga.clone() },
-        move |at| SpanStart {
-            name: SpanName::Saga(saga.clone()),
-            kind: SpanKind::Consumer,
-            parent: None,
-            links: cause
-                .into_iter()
-                .map(|context| Link {
-                    context,
-                    attributes: Vec::new(),
-                })
-                .collect(),
-            attributes: vec![
-                (DomainAttribute::Saga.into(), saga.as_str().into()),
-                (DomainAttribute::Key.into(), key.into()),
-                (DomainAttribute::CorrelationId.into(), (*correlation).into()),
-            ],
-            at,
-        },
-    )
+    TaskSpan::new(telemetry, Consumer::Saga { saga: saga.clone() }, move |at| SpanStart {
+        name: SpanName::Saga(saga.clone()),
+        kind: SpanKind::Consumer,
+        parent: None,
+        links: cause.into_iter().map(|context| Link { context, attributes: Vec::new() }).collect(),
+        attributes: vec![
+            (DomainAttribute::Saga.into(), saga.as_str().into()),
+            (DomainAttribute::Key.into(), key.into()),
+            (DomainAttribute::CorrelationId.into(), (*correlation).into()),
+        ],
+        at,
+    })
 }

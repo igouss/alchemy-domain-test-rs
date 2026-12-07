@@ -23,20 +23,10 @@ impl Reacts<Account> for FraudScreening {
             return;
         };
         let account_id = Str::from(trigger.source.id());
-        if let Ok(scored) = cx
-            .call(Score {
-                account_id: account_id.clone(),
-                amount,
-            })
-            .await
+        if let Ok(scored) = cx.call(Score { account_id: account_id.clone(), amount }).await
             && scored.risk > 80
         {
-            let _ = cx
-                .send(FlagAccount {
-                    account_id,
-                    risk: scored.risk,
-                })
-                .await;
+            let _ = cx.send(FlagAccount { account_id, risk: scored.risk }).await;
         }
     }
 }

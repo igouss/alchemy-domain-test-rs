@@ -46,9 +46,7 @@ impl Handles<Turn> for Dial {
         command.id.to_string()
     }
     fn decide(_: &DialState, command: &Turn, _: &Cx<'_>) -> Result<Vec<Turned>, Never> {
-        Ok(vec![Turned {
-            level: command.level,
-        }])
+        Ok(vec![Turned { level: command.level }])
     }
     fn reply(_: &DialState, _: &Turn) {}
 }
@@ -65,10 +63,7 @@ fn an_initial_state_out_of_its_range_proves_nothing() {
     assert!(!proof.proved());
     let story = Story::new(Model::builder("Dials").aggregate::<Dial>().build().unwrap());
     let report = Verify::new(&story)
-        .commands([act(Turn {
-            id: "d-1".into(),
-            level: 3.into(),
-        })])
+        .commands([act(Turn { id: "d-1".into(), level: 3.into() })])
         .walks(0, 0)
         .prove(Prove::<Dial>::new())
         .run()
@@ -76,10 +71,7 @@ fn an_initial_state_out_of_its_range_proves_nothing() {
     let rule = &report.rules[0];
     assert_eq!(rule.id, RuleId::new("Dial", "AtMostFive"));
     assert_eq!(rule.standing, Standing::Checked);
-    assert!(
-        matches!(rule.unproved, Some(Unproved::StartsOutside)),
-        "{report}"
-    );
+    assert!(matches!(rule.unproved, Some(Unproved::StartsOutside)), "{report}");
     assert_eq!(
         report.to_string(),
         [

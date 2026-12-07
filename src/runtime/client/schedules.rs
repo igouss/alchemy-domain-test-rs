@@ -61,18 +61,9 @@ pub(crate) fn schedule(
     rt: &Shared,
     scheduling: Scheduling<'_>,
 ) -> Result<ScheduleReceipt, Unschedulable> {
-    let Scheduling {
-        key,
-        mut command,
-        due,
-        command_id,
-        correlation_id,
-        parent,
-        services,
-    } = scheduling;
-    let Setup {
-        model, telemetry, ..
-    } = &rt.setup;
+    let Scheduling { key, mut command, due, command_id, correlation_id, parent, services } =
+        scheduling;
+    let Setup { model, telemetry, .. } = &rt.setup;
     let (aggregate, decides) = match model.command(key) {
         Ok(DecidedBy::Aggregate { aggregate, command }) => (aggregate, command),
         Ok(DecidedBy::Decision(at)) => {
@@ -80,9 +71,7 @@ pub(crate) fn schedule(
         }
         Err(problem) => return Err(Unschedulable::Undecided(problem.into())),
     };
-    let stream = targets(rt, key, &command)
-        .map_err(Unschedulable::Undecided)?
-        .swap_remove(0);
+    let stream = targets(rt, key, &command).map_err(Unschedulable::Undecided)?.swap_remove(0);
     // Stored sealed, as upstream stores a scheduled command.
     command.seal(&mut Seal::new());
     let now = rt.now();
@@ -91,10 +80,7 @@ pub(crate) fn schedule(
         When::After(after) => now.saturating_add(after),
     };
     let id = due.id.unwrap_or_else(|| command_id.clone());
-    let armed = ScheduleKey {
-        stream,
-        id: id.clone(),
-    };
+    let armed = ScheduleKey { stream, id: id.clone() };
     let spec = &model.aggregates[aggregate];
     let span = telemetry.start(|| {
         schedule_span(
@@ -107,16 +93,9 @@ pub(crate) fn schedule(
         )
     });
     let mut inner = rt.state_mut();
-    inner
-        .polling
-        .access
-        .write(Resource::Schedule(armed.clone()));
+    inner.polling.access.write(Resource::Schedule(armed.clone()));
     // The same arming again (a policy or a step that ran again): left as it is.
-    if let Some(same) = inner
-        .armed
-        .get(&armed)
-        .filter(|armed| armed.command_id == command_id)
-    {
+    if let Some(same) = inner.armed.get(&armed).filter(|armed| armed.command_id == command_id) {
         let at = same.at.into();
         drop(inner);
         telemetry.end(span.as_ref(), now, || SpanExit::Success);
@@ -130,14 +109,9 @@ pub(crate) fn schedule(
     };
     let shown = format!("{key} ({})", armed.stream);
     inner.scheduled.retain(|s| s.armed != armed);
-    inner.armed.insert(
-        armed.clone(),
-        Armed {
-            command_id: command_id.clone(),
-            at,
-            cancelled: false,
-        },
-    );
+    inner
+        .armed
+        .insert(armed.clone(), Armed { command_id: command_id.clone(), at, cancelled: false });
     let order = inner.next();
     let firing = Firing {
         slot: armed.clone(),
@@ -157,10 +131,7 @@ pub(crate) fn schedule(
     });
     drop(inner);
     telemetry.end(span.as_ref(), now, || SpanExit::Success);
-    Ok(ScheduleReceipt {
-        command_id: id,
-        at: at.into(),
-    })
+    Ok(ScheduleReceipt { command_id: id, at: at.into() })
 }
 
 /// A scheduled command as it fires: the slot it was armed in, the id it is
@@ -181,14 +152,7 @@ impl Firing {
         Box::new(move |rt: &Shared| {
             let rt = rt.clone();
             Box::pin(async move {
-                let Firing {
-                    slot,
-                    command_id,
-                    key,
-                    command,
-                    meta,
-                    services,
-                } = self;
+                let Firing { slot, command_id, key, command, meta, services } = self;
                 let current = {
                     let mut inner = rt.state_mut();
                     inner.polling.access.write(Resource::Schedule(slot.clone()));
@@ -223,18 +187,12 @@ fn schedule_span(
     now: Timestamp,
 ) -> SpanStart {
     SpanStart {
-        name: SpanName::Schedule {
-            aggregate: aggregate.name.clone(),
-            command: command.clone(),
-        },
+        name: SpanName::Schedule { aggregate: aggregate.name.clone(), command: command.clone() },
         kind: SpanKind::Client,
         parent,
         links: Vec::new(),
         attributes: vec![
-            (
-                DomainAttribute::Aggregate.into(),
-                aggregate.name.as_str().into(),
-            ),
+            (DomainAttribute::Aggregate.into(), aggregate.name.as_str().into()),
             (DomainAttribute::CommandId.into(), command_id.into()),
             (DomainAttribute::CorrelationId.into(), correlation.into()),
         ],
@@ -257,9 +215,7 @@ pub(crate) fn unschedule(
     let now = rt.now();
     let telemetry = &rt.setup.telemetry;
     let span = telemetry.start(|| SpanStart {
-        name: SpanName::Unschedule {
-            aggregate: stream.origin().name().clone(),
-        },
+        name: SpanName::Unschedule { aggregate: stream.origin().name().clone() },
         kind: SpanKind::Client,
         parent,
         links: Vec::new(),
@@ -270,10 +226,7 @@ pub(crate) fn unschedule(
         ],
         at: now.into(),
     });
-    let key = ScheduleKey {
-        stream: stream.clone(),
-        id: id.to_string(),
-    };
+    let key = ScheduleKey { stream: stream.clone(), id: id.to_string() };
     let cancelled = rt.state_mut().cancel(&rt.setup.model, &key);
     telemetry.end(span.as_ref(), now, || match &cancelled {
         Ok(()) => SpanExit::Success,
@@ -286,11 +239,8 @@ impl Inner {
     /// Cancel the command scheduled in a slot, unless it ran or was cancelled.
     fn cancel(&mut self, model: &ModelDef, key: &ScheduleKey) -> Result<(), UnscheduleError> {
         self.polling.access.write(Resource::Schedule(key.clone()));
-        let refused = |kind| UnscheduleError {
-            kind,
-            stream: key.stream.clone(),
-            command_id: key.id.clone(),
-        };
+        let refused =
+            |kind| UnscheduleError { kind, stream: key.stream.clone(), command_id: key.id.clone() };
         let Some(armed) = self.armed.get(key) else {
             return Err(refused(UnscheduleErrorKind::NotScheduled));
         };

@@ -88,11 +88,7 @@ impl Handles<Knock> for Door {
         "d".into()
     }
     fn decide(closed: &bool, _: &Knock, _: &Cx<'_>) -> Result<Vec<DoorEvent>, Shut> {
-        if *closed {
-            Err(Shut)
-        } else {
-            Ok(vec![DoorEvent::Knocked])
-        }
+        if *closed { Err(Shut) } else { Ok(vec![DoorEvent::Knocked]) }
     }
     fn reply(_: &bool, _: &Knock) {}
 }
@@ -159,31 +155,16 @@ on_went!(KnockDoor, |cx| {
 // Notes whether the door was closed: it reads the door, and writes a log.
 on_went!(PeekDoor, |cx| {
     let closed = cx.state(&Door::at("d"));
-    let _ = cx
-        .send(Note {
-            log: "l",
-            text: format!("closed: {closed}"),
-        })
-        .await;
+    let _ = cx.send(Note { log: "l", text: format!("closed: {closed}") }).await;
 });
 on_went!(PeekAgain, |cx| {
     let closed = cx.state(&Door::at("d"));
-    let _ = cx
-        .send(Note {
-            log: "m",
-            text: format!("closed: {closed}"),
-        })
-        .await;
+    let _ = cx.send(Note { log: "m", text: format!("closed: {closed}") }).await;
 });
 // Opens a value sealed for "p", and notes what it found.
 on_went!(OpenSealed, |cx| {
     let opened = cx.open(&cx.seal("p", 1));
-    let _ = cx
-        .send(Note {
-            log: "l",
-            text: format!("{opened:?}"),
-        })
-        .await;
+    let _ = cx.send(Note { log: "l", text: format!("{opened:?}") }).await;
 });
 // Shreds "p"'s key: it commits nothing.
 on_went!(ShredP, |cx| {
@@ -208,12 +189,7 @@ impl Saga for Listen {
     type Rejection = Never;
     async fn run(&self, cx: Effects, _: String, (): ()) -> Result<(), Never> {
         let ping = cx.wait::<Ping>().await;
-        let _ = cx
-            .send(Note {
-                log: "l",
-                text: ping,
-            })
-            .await;
+        let _ = cx.send(Note { log: "l", text: ping }).await;
         Ok(())
     }
 }
@@ -237,27 +213,14 @@ impl Policy for Remind {
 impl Reacts<Start> for Remind {
     async fn react(&self, cx: Effects, _: Trigger<Start>) {
         for text in ["a", "b"] {
-            cx.schedule(
-                Note {
-                    log: "l",
-                    text: text.into(),
-                },
-                Due::after(Duration::from_hours(1)),
-            )
-            .await;
+            cx.schedule(Note { log: "l", text: text.into() }, Due::after(Duration::from_hours(1)))
+                .await;
         }
     }
 }
 
 fn story(model: ModelBuilder) -> Story {
-    Story::new(
-        model
-            .aggregate::<Start>()
-            .aggregate::<Door>()
-            .aggregate::<Log>()
-            .build()
-            .unwrap(),
-    )
+    Story::new(model.aggregate::<Start>().aggregate::<Door>().aggregate::<Log>().build().unwrap())
 }
 
 fn noted(text: &str) -> LogEvent {
@@ -268,18 +231,14 @@ fn noted(text: &str) -> LogEvent {
 fn a_unit_that_reads_what_another_writes_runs_first_in_another_order() {
     // PeekDoor writes only the log, CloseDoor only the door: upstream, which
     // counts only what each commits to, runs them in one order.
-    let failure = story(
-        Model::builder("Conflicts")
-            .policy::<CloseDoor>()
-            .policy::<PeekDoor>(),
-    )
-    .scenario()
-    .when(Go)
-    .then(&Start::at("s"), [StartEvent::Went])
-    .then(&Door::at("d"), [DoorEvent::Closed])
-    .then(&Log::at("l"), [noted("closed: true")])
-    .outcome()
-    .expect_err("the peek can run before the door closes");
+    let failure = story(Model::builder("Conflicts").policy::<CloseDoor>().policy::<PeekDoor>())
+        .scenario()
+        .when(Go)
+        .then(&Start::at("s"), [StartEvent::Went])
+        .then(&Door::at("d"), [DoorEvent::Closed])
+        .then(&Log::at("l"), [noted("closed: true")])
+        .outcome()
+        .expect_err("the peek can run before the door closes");
     assert_eq!(
         failure.reason(),
         "Then: on Log/l\n  expected [Noted(\"closed: true\")]\n  actual   [Noted(\"closed: false\")]\n  in another order of concurrent work: policy PeekDoor ← Went (Start/s#1) ran before policy CloseDoor ← Went (Start/s#1)"
@@ -310,17 +269,13 @@ fn a_unit_that_reads_what_another_writes_runs_first_in_another_order() {
 fn a_command_refused_in_one_order_is_accepted_in_another() {
     // The knock, refused once the door is closed, commits nothing: upstream
     // does not try it first. Deciding it reads the door, which the close writes.
-    let failure = story(
-        Model::builder("Conflicts")
-            .policy::<CloseDoor>()
-            .policy::<KnockDoor>(),
-    )
-    .scenario()
-    .when(Go)
-    .then(&Start::at("s"), [StartEvent::Went])
-    .then(&Door::at("d"), [DoorEvent::Closed])
-    .outcome()
-    .expect_err("the knock can come before the door closes");
+    let failure = story(Model::builder("Conflicts").policy::<CloseDoor>().policy::<KnockDoor>())
+        .scenario()
+        .when(Go)
+        .then(&Start::at("s"), [StartEvent::Went])
+        .then(&Door::at("d"), [DoorEvent::Closed])
+        .outcome()
+        .expect_err("the knock can come before the door closes");
     assert_eq!(
         failure.reason(),
         "Then: on Door/d\n  expected [Closed]\n  actual   [Knocked, Closed]\n  in another order of concurrent work: policy KnockDoor ← Went (Start/s#1) ran before policy CloseDoor ← Went (Start/s#1)"
@@ -331,21 +286,17 @@ fn a_command_refused_in_one_order_is_accepted_in_another() {
 fn units_that_only_read_the_same_stream_commute() {
     let orders = Rc::new(Cell::new(0));
     let counted = orders.clone();
-    story(
-        Model::builder("Conflicts")
-            .policy::<PeekDoor>()
-            .policy::<PeekAgain>(),
-    )
-    .scenario()
-    .when(Go)
-    .then(&Start::at("s"), [StartEvent::Went])
-    .then(&Log::at("l"), [noted("closed: false")])
-    .then(&Log::at("m"), [noted("closed: false")])
-    .state_is(&Door::at("d"), move |_| {
-        counted.set(counted.get() + 1);
-        true
-    })
-    .check();
+    story(Model::builder("Conflicts").policy::<PeekDoor>().policy::<PeekAgain>())
+        .scenario()
+        .when(Go)
+        .then(&Start::at("s"), [StartEvent::Went])
+        .then(&Log::at("l"), [noted("closed: false")])
+        .then(&Log::at("m"), [noted("closed: false")])
+        .state_is(&Door::at("d"), move |_| {
+            counted.set(counted.get() + 1);
+            true
+        })
+        .check();
     assert_eq!(orders.get(), 1, "one order covers two readers");
 }
 
@@ -359,9 +310,7 @@ fn two_schedules_alike_but_for_their_command_are_each_tried_first() {
             .then(&Start::at("s"), [StartEvent::Went])
             .clock(at("2026-01-01T01:00:00Z"))
     };
-    scheduled()
-        .then(&Log::at("l"), [any_order([noted("a"), noted("b")])])
-        .check();
+    scheduled().then(&Log::at("l"), [any_order([noted("a"), noted("b")])]).check();
     let failure = scheduled()
         .then(&Log::at("l"), [noted("a"), noted("b")])
         .outcome()
@@ -375,17 +324,13 @@ fn two_schedules_alike_but_for_their_command_are_each_tried_first() {
 
 #[test]
 fn a_shred_and_an_open_of_one_subject_run_both_ways() {
-    let failure = story(
-        Model::builder("Conflicts")
-            .policy::<OpenSealed>()
-            .policy::<ShredP>(),
-    )
-    .scenario()
-    .when(Go)
-    .then(&Start::at("s"), [StartEvent::Went])
-    .then(&Log::at("l"), [noted("Some(1)")])
-    .outcome()
-    .expect_err("the key can be shredded before the value opens");
+    let failure = story(Model::builder("Conflicts").policy::<OpenSealed>().policy::<ShredP>())
+        .scenario()
+        .when(Go)
+        .then(&Start::at("s"), [StartEvent::Went])
+        .then(&Log::at("l"), [noted("Some(1)")])
+        .outcome()
+        .expect_err("the key can be shredded before the value opens");
     assert_eq!(
         failure.reason(),
         "Then: on Log/l\n  expected [Noted(\"Some(1)\")]\n  actual   [Noted(\"None\")]\n  in another order of concurrent work: policy ShredP ← Went (Start/s#1) ran before policy OpenSealed ← Went (Start/s#1)"
@@ -394,20 +339,16 @@ fn a_shred_and_an_open_of_one_subject_run_both_ways() {
 
 #[test]
 fn a_signal_and_the_run_waiting_for_it_run_both_ways() {
-    let failure = story(
-        Model::builder("Conflicts")
-            .policy::<PingA>()
-            .policy::<PingB>()
-            .saga::<Listen>(),
-    )
-    .scenario()
-    .start::<Listen>("k", ())
-    .when(Go)
-    .then(&Start::at("s"), [StartEvent::Went])
-    .then(&Log::at("l"), [noted("b")])
-    .saga::<Listen>("k", SagaStatus::Completed(()))
-    .outcome()
-    .expect_err("the run can take the first ping before the second comes");
+    let failure =
+        story(Model::builder("Conflicts").policy::<PingA>().policy::<PingB>().saga::<Listen>())
+            .scenario()
+            .start::<Listen>("k", ())
+            .when(Go)
+            .then(&Start::at("s"), [StartEvent::Went])
+            .then(&Log::at("l"), [noted("b")])
+            .saga::<Listen>("k", SagaStatus::Completed(()))
+            .outcome()
+            .expect_err("the run can take the first ping before the second comes");
     // The run, woken by PingA's ping, reads it before PingB pings.
     assert_eq!(
         failure.reason(),

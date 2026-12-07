@@ -31,9 +31,7 @@ pub struct SagaSpec {
 
 impl std::fmt::Debug for SagaSpec {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("SagaSpec")
-            .field("name", &self.name)
-            .finish_non_exhaustive()
+        f.debug_struct("SagaSpec").field("name", &self.name).finish_non_exhaustive()
     }
 }
 
@@ -43,12 +41,7 @@ impl SagaSpec {
         name: impl Into<Name>,
         build: impl Fn(&mut Resources) -> Result<SagaHandler, Fault> + 'static,
     ) -> SagaSpec {
-        SagaSpec {
-            name: name.into(),
-            ty: None,
-            build: Rc::new(build),
-            observes_runs: false,
-        }
+        SagaSpec { name: name.into(), ty: None, build: Rc::new(build), observes_runs: false }
     }
 
     /// Its handler observes its own runs, as upstream's `Saga.toLayer`
@@ -154,10 +147,7 @@ pub struct OperationSpec {
 impl OperationSpec {
     /// The operation `name` of the system `system`: `FraudCheck.score`.
     pub fn new(system: impl Into<Name>, name: impl Into<Name>) -> OperationSpec {
-        OperationSpec {
-            system: system.into(),
-            name: name.into(),
-        }
+        OperationSpec { system: system.into(), name: name.into() }
     }
 
     /// The operation, as a call or a story names it.
@@ -207,10 +197,7 @@ impl OperationRef {
     pub fn new(system: impl Into<Name>, name: impl Into<Name>) -> OperationRef {
         let (system, name) = (system.into(), name.into());
         OperationRef {
-            key: OperationKey::Named {
-                system: system.clone(),
-                name: name.clone(),
-            },
+            key: OperationKey::Named { system: system.clone(), name: name.clone() },
             shown: Name::new(&format!("{system}.{name}")),
             system,
             name,

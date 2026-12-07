@@ -20,30 +20,16 @@ fn opened(owner: &str) -> AccountEvent {
     }
 }
 fn deposited(amount: i64, balance_after: i64) -> AccountEvent {
-    AccountEvent::MoneyDeposited {
-        amount: amount.into(),
-        balance_after: balance_after.into(),
-    }
+    AccountEvent::MoneyDeposited { amount: amount.into(), balance_after: balance_after.into() }
 }
 fn deposit(account: &str, amount: i64) -> DepositMoney {
-    DepositMoney {
-        account_id: account.into(),
-        amount: amount.into(),
-    }
+    DepositMoney { account_id: account.into(), amount: amount.into() }
 }
 fn card(balance: i64, movements: u32) -> CardEvent {
-    CardEvent::BalanceChanged {
-        balance: balance.into(),
-        movements,
-    }
+    CardEvent::BalanceChanged { balance: balance.into(), movements }
 }
 fn row(id: &str, account: &str, kind: MovementKind, amount: i64) -> LedgerRow {
-    LedgerRow {
-        id: id.to_string(),
-        account: account.into(),
-        kind,
-        amount: amount.into(),
-    }
+    LedgerRow { id: id.to_string(), account: account.into(), kind, amount: amount.into() }
 }
 
 #[test]
@@ -216,9 +202,7 @@ fn a_projection_over_a_view_gets_its_events_and_state() {
     let model = Model::builder("Watch")
         .aggregate::<Account>()
         .view::<LargeMovements>()
-        .projection_with(|resources| LargeMovementLog {
-            rows: resources.shared(),
-        })
+        .projection_with(|resources| LargeMovementLog { rows: resources.shared() })
         .build()
         .unwrap();
     let a1 = Account::at("a-1");
@@ -231,12 +215,7 @@ fn a_projection_over_a_view_gets_its_events_and_state() {
             *rows.0.borrow()
                 == [
                     ("LargeMovements/a-1".to_string(), 1, "given".to_string(), 1),
-                    (
-                        "LargeMovements/a-1".to_string(),
-                        2,
-                        "story:2".to_string(),
-                        2,
-                    ),
+                    ("LargeMovements/a-1".to_string(), 2, "story:2".to_string(), 2),
                 ]
         })
         .check();
@@ -309,11 +288,7 @@ struct AlsoCards;
 impl Projection for AlsoCards {
     const NAME: &'static str = "AlsoCards";
     fn sources(sources: &mut ProjectionSources<Self>) {
-        sources
-            .from::<Account>()
-            .from::<Account>()
-            .from::<Transfer>()
-            .writes::<AccountCard>();
+        sources.from::<Account>().from::<Account>().from::<Transfer>().writes::<AccountCard>();
     }
 }
 impl Projects<Account> for AlsoCards {
@@ -353,13 +328,8 @@ fn refuses_a_model_whose_projections_and_streams_are_not_well_defined() {
                 consumer: Consumer::Projection("AlsoCards".into()),
                 origin: Origin::Aggregate("Account".into()),
             },
-            DefinitionProblem::NoSources {
-                consumer: Consumer::Projection("Nowhere".into()),
-            },
-            DefinitionProblem::Duplicate {
-                kind: BlockKind::Stream,
-                name: "AccountCard".into(),
-            },
+            DefinitionProblem::NoSources { consumer: Consumer::Projection("Nowhere".into()) },
+            DefinitionProblem::Duplicate { kind: BlockKind::Stream, name: "AccountCard".into() },
             DefinitionProblem::MissingSource {
                 consumer: Consumer::Projection("AlsoCards".into()),
                 missing: MissingSource::NoAggregate("Transfer".into()),
@@ -431,18 +401,10 @@ fn a_projection_writes_the_type_the_model_lists_under_a_streams_name() {
 
 #[test]
 fn a_streamed_step_names_a_stream_of_the_model() {
-    let failure = Story::new(
-        Model::builder("Bare")
-            .aggregate::<Account>()
-            .build()
-            .unwrap(),
-    )
-    .scenario()
-    .streamed_nothing::<AccountCard>("a-1")
-    .outcome()
-    .unwrap_err();
-    assert_eq!(
-        failure.reason(),
-        "Streamed: AccountCard is not a stream of the model Bare"
-    );
+    let failure = Story::new(Model::builder("Bare").aggregate::<Account>().build().unwrap())
+        .scenario()
+        .streamed_nothing::<AccountCard>("a-1")
+        .outcome()
+        .unwrap_err();
+    assert_eq!(failure.reason(), "Streamed: AccountCard is not a stream of the model Bare");
 }

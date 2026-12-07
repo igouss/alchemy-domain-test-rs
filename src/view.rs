@@ -115,17 +115,11 @@ pub struct To {
 impl To {
     /// A key, through no named route.
     pub fn key(key: impl Into<String>) -> To {
-        To {
-            key: key.into(),
-            route: None,
-        }
+        To { key: key.into(), route: None }
     }
     /// A key, through the route named `route`.
     pub fn route(route: impl Into<Name>, key: impl Into<String>) -> To {
-        To {
-            key: key.into(),
-            route: Some(route.into()),
-        }
+        To { key: key.into(), route: Some(route.into()) }
     }
 }
 
@@ -186,18 +180,12 @@ pub struct Emission<V: View> {
 
 impl<V: View> Clone for Emission<V> {
     fn clone(&self) -> Self {
-        Emission {
-            event: self.event.clone(),
-            state: self.state.clone(),
-        }
+        Emission { event: self.event.clone(), state: self.state.clone() }
     }
 }
 impl<V: View> fmt::Debug for Emission<V> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Emission")
-            .field("event", &self.event)
-            .field("state", &self.state)
-            .finish()
+        f.debug_struct("Emission").field("event", &self.event).field("state", &self.state).finish()
     }
 }
 impl<V: View> PartialEq for Emission<V> {
@@ -248,15 +236,9 @@ fn view_source<V: Folds<S>, S: Source>() -> ViewSourceSpec {
             let fold = fold_of::<S>(folding, &source)?;
             let before = typed::<V::State>(before, "a view's state")?;
             let after = typed::<V::State>(after, "a view's state")?;
-            Ok(V::emit(&fold, before, after)
-                .into_iter()
-                .map(Val::new)
-                .collect())
+            Ok(V::emit(&fold, before, after).into_iter().map(Val::new).collect())
         });
-    ViewSourceSpec {
-        ty: Some(S::block_type()),
-        ..spec
-    }
+    ViewSourceSpec { ty: Some(S::block_type()), ..spec }
 }
 
 /// The sources a view folds, as its [`View::sources`] lists them.
@@ -280,10 +262,7 @@ impl<V: View> ViewSources<V> {
 /// A view, lowered. A source listed twice is the model's problem, as
 /// hosting finds it in any view.
 pub(crate) fn view_spec<V: View>() -> ViewSpec {
-    let mut sources = ViewSources {
-        sources: Vec::new(),
-        view: PhantomData,
-    };
+    let mut sources = ViewSources { sources: Vec::new(), view: PhantomData };
     V::sources(&mut sources);
     ViewSpec {
         ty: Some(TypeId::of::<V>()),

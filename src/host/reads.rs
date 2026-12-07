@@ -102,12 +102,10 @@ impl Host {
         match asked {
             Ok(answer) => typed_as(&answer, "an answer"),
             Err(QueryError::Rejected(rejection)) => {
-                Err(
-                    typed::<Q::Rejection>(&rejection, "a rejection").map_or_else(
-                        |fault| QueryError::Defect(Defect::new(fault.to_string())),
-                        |rejection| QueryError::Rejected(rejection.clone()),
-                    ),
-                )
+                Err(typed::<Q::Rejection>(&rejection, "a rejection").map_or_else(
+                    |fault| QueryError::Defect(Defect::new(fault.to_string())),
+                    |rejection| QueryError::Rejected(rejection.clone()),
+                ))
             }
             Err(QueryError::NotInModel(why)) => Err(QueryError::NotInModel(why)),
             Err(QueryError::Defect(defect)) => Err(QueryError::Defect(defect)),
@@ -150,10 +148,7 @@ impl Host {
         let inner = self.rt.state();
         (inner.stream(self.model(), stream)).map_or_else(Vec::new, |instance| {
             (instance.events.iter())
-                .map(|recorded| StoredEvent {
-                    seq: recorded.seq,
-                    event: recorded.event.clone(),
-                })
+                .map(|recorded| StoredEvent { seq: recorded.seq, event: recorded.event.clone() })
                 .collect()
         })
     }

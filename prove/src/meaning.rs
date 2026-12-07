@@ -36,11 +36,7 @@ fn key(choices: &[usize]) -> String {
     if choices.is_empty() {
         "-".to_string()
     } else {
-        choices
-            .iter()
-            .map(ToString::to_string)
-            .collect::<Vec<_>>()
-            .join(".")
+        choices.iter().map(ToString::to_string).collect::<Vec<_>>().join(".")
     }
 }
 
@@ -108,10 +104,7 @@ fn meaning<S: Symbolic>(read: &Read<'_, S>, limits: Limits) -> Meaning {
             true
         },
     );
-    let unread = unread
-        .or(summary.misread)
-        .or(summary.incomplete)
-        .or(summary.unknown);
+    let unread = unread.or(summary.misread).or(summary.incomplete).or(summary.unknown);
     if let Some(reason) = unread {
         return Meaning::Unread(reason);
     }
@@ -151,13 +144,8 @@ fn parse(text: &str) -> Result<BTreeMap<String, Locked>, String> {
             if let Some((key, shape)) = current.take() {
                 shapes.insert(key, shape);
             }
-            current = Some((
-                key.to_string(),
-                Locked {
-                    names: BTreeMap::new(),
-                    holds: String::new(),
-                },
-            ));
+            current =
+                Some((key.to_string(), Locked { names: BTreeMap::new(), holds: String::new() }));
         } else if let Some(rest) = line.strip_prefix("var ") {
             let (sort, name) = rest.split_once(' ').ok_or("a var without a name")?;
             let sort = Sort::from_word(sort).ok_or_else(|| format!("no sort {sort}"))?;
@@ -301,11 +289,7 @@ fn weaker(
     if let Some(state) = found {
         return Comparison::Weaker { state };
     }
-    match unknown
-        .or(summary.misread)
-        .or(summary.incomplete)
-        .or(summary.unknown)
-    {
+    match unknown.or(summary.misread).or(summary.incomplete).or(summary.unknown) {
         Some(reason) => Comparison::Unknown(reason),
         None => Comparison::Kept,
     }

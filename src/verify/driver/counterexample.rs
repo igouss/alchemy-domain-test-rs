@@ -17,12 +17,7 @@ pub(super) enum Did {
     Clock(Timestamp),
     /// A command sent, and what the system answered, and the reference
     /// while it was compared with.
-    Sent {
-        command: Key,
-        value: Val,
-        system: Exit<Val, Val>,
-        reference: Option<Exit<Val, Val>>,
-    },
+    Sent { command: Key, value: Val, system: Exit<Val, Val>, reference: Option<Exit<Val, Val>> },
 }
 
 /// Whose answers a counterexample asserts: the system's (it shows what the
@@ -44,15 +39,8 @@ pub(super) fn spec_of(
     let steps = trace
         .iter()
         .flat_map(|did| match did {
-            Did::Clock(at) => vec![SpecStep::Clock {
-                at: ClockAt::At(*at),
-            }],
-            Did::Sent {
-                command,
-                value,
-                system,
-                reference,
-            } => {
+            Did::Clock(at) => vec![SpecStep::Clock { at: ClockAt::At(*at) }],
+            Did::Sent { command, value, system, reference } => {
                 let answer = match (side, reference) {
                     (Side::Reference, Some(reference)) => reference,
                     _ => system,
@@ -67,23 +55,10 @@ pub(super) fn spec_of(
 /// A command sent, and what it answered: `.when(c).replied(r)`,
 /// `.when(c).rejected(r)`, or `.when(c)` for one that dies.
 pub(super) fn sent(command: &Key, value: &Val, answer: &Exit<Val, Val>) -> Vec<SpecStep> {
-    let when = SpecStep::When {
-        command: command.clone(),
-        value: value.clone(),
-    };
+    let when = SpecStep::When { command: command.clone(), value: value.clone() };
     match answer {
-        Exit::Success(reply) => vec![
-            when,
-            SpecStep::Replied {
-                reply: reply.clone(),
-            },
-        ],
-        Exit::Failure(rejection) => vec![
-            when,
-            SpecStep::Rejected {
-                rejection: rejection.clone(),
-            },
-        ],
+        Exit::Success(reply) => vec![when, SpecStep::Replied { reply: reply.clone() }],
+        Exit::Failure(rejection) => vec![when, SpecStep::Rejected { rejection: rejection.clone() }],
         Exit::Die(_) => vec![when],
     }
 }
@@ -108,9 +83,7 @@ pub(super) fn asked(probe: &Probed, answer: &Exit<Val, Val>) -> Vec<SpecStep> {
         }
         Exit::Failure(rejection) => vec![
             step(Expecting::Rejection, (None, QueryExpect::Rejection)),
-            SpecStep::Rejected {
-                rejection: rejection.clone(),
-            },
+            SpecStep::Rejected { rejection: rejection.clone() },
         ],
         Exit::Die(_) => unasserted(probe),
     }

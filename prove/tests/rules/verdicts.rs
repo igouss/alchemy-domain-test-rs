@@ -30,9 +30,7 @@ impl Aggregate for Count {
         vec![Invariant::new("NonNegative", |c| c.value >= 0)]
     }
     fn transitions() -> Vec<Transition<Counter>> {
-        vec![Transition::new("NeverDecreases", |before, after| {
-            after.value >= before.value
-        })]
+        vec![Transition::new("NeverDecreases", |before, after| after.value >= before.value)]
     }
 }
 
@@ -56,9 +54,7 @@ impl Handles<Increment> for Count {
         if command.by <= 0 || command.by > 1_000 || state.value > 1_000_000 {
             return Err("out of range");
         }
-        Ok(vec![CounterEvent::Set {
-            value: state.value + command.by,
-        }])
+        Ok(vec![CounterEvent::Set { value: state.value + command.by }])
     }
     fn reply(_: &<Count as Aggregate>::State, _: &Increment) {}
 }
@@ -103,15 +99,9 @@ impl Handles<Repair> for Count {
 fn an_increment_is_proved_a_reset_breaks_a_transition_and_a_repair_is_never_accepted() {
     let report = Prove::<Count>::new().run();
     for rule in ["NonNegative", "NeverDecreases"] {
-        assert!(
-            report.verdict(rule, "Increment").unwrap().is_proved(),
-            "{rule}"
-        );
+        assert!(report.verdict(rule, "Increment").unwrap().is_proved(), "{rule}");
     }
-    assert!(
-        report.command("Increment").unwrap().dies.is_none(),
-        "the cap keeps the sum in range"
-    );
+    assert!(report.command("Increment").unwrap().dies.is_none(), "the cap keeps the sum in range");
     let Verdict::Violated(c) = report.verdict("NeverDecreases", "Reset").unwrap() else {
         panic!("Reset decreases")
     };
@@ -188,10 +178,7 @@ impl Handles<AddLine> for Cart {
         if !valid(command.price) || !valid(command.quantity) {
             return Err("invalid line");
         }
-        let line = Line {
-            price: command.price,
-            quantity: command.quantity,
-        };
+        let line = Line { price: command.price, quantity: command.quantity };
         if total(&state.lines) + line.price * line.quantity > LIMIT {
             return Err("over the limit");
         }
@@ -245,13 +232,10 @@ impl Aggregate for Orders {
         }
     }
     fn invariants() -> Vec<Invariant<Order>> {
-        vec![Invariant::new(
-            "PaidOrdersCostSomething",
-            |order| match order {
-                Order::Draft => true,
-                Order::Placed { total } | Order::Shipped { total } => *total > 0,
-            },
-        )]
+        vec![Invariant::new("PaidOrdersCostSomething", |order| match order {
+            Order::Draft => true,
+            Order::Placed { total } | Order::Shipped { total } => *total > 0,
+        })]
     }
     fn transitions() -> Vec<Transition<Order>> {
         vec![Transition::new("ShippedStaysShipped", |before, after| {
@@ -273,9 +257,9 @@ impl Handles<Place> for Orders {
     }
     fn decide(state: &Order, command: &Place, _: &Cx<'_>) -> Result<Vec<OrderEvent>, &'static str> {
         match state {
-            Order::Draft if command.total > 0 => Ok(vec![OrderEvent::Placed {
-                total: command.total,
-            }]),
+            Order::Draft if command.total > 0 => {
+                Ok(vec![OrderEvent::Placed { total: command.total }])
+            }
             Order::Draft => Err("an order costs something"),
             _ => Err("already placed"),
         }

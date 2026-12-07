@@ -24,19 +24,11 @@ pub(super) async fn schedule(
     effect: Scheduling,
 ) -> Result<JsValue, JsValue> {
     Ok(match effect {
-        Scheduling::Schedule {
-            command,
-            services,
-            due,
-        } => {
+        Scheduling::Schedule { command, services, due } => {
             let cx = providing(def, cx, services);
             shapes::schedule_receipt(cx.schedule_val(Val::new(command), due).await)?
         }
-        Scheduling::Unschedule {
-            aggregate,
-            id,
-            command_id,
-        } => {
+        Scheduling::Unschedule { aggregate, id, command_id } => {
             let stream = def.instance(&aggregate, id)?;
             shapes::unscheduled(cx.unschedule_on(&stream, &command_id))
         }

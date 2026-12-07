@@ -67,9 +67,7 @@ pub struct ViewSourceSpec {
 
 impl std::fmt::Debug for ViewSourceSpec {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("ViewSourceSpec")
-            .field("origin", &self.origin)
-            .finish_non_exhaustive()
+        f.debug_struct("ViewSourceSpec").field("origin", &self.origin).finish_non_exhaustive()
     }
 }
 

@@ -77,9 +77,7 @@ impl Handles<Note> for Book {
         "all".to_string()
     }
     fn decide((): &(), note: &Note, _: &Cx<'_>) -> Result<Vec<BookEvent>, Never> {
-        Ok(vec![BookEvent::Noted {
-            by: note.by.clone(),
-        }])
+        Ok(vec![BookEvent::Noted { by: note.by.clone() }])
     }
     fn reply((): &(), _: &Note) {}
 }
@@ -98,11 +96,7 @@ macro_rules! noter {
         }
         impl Reacts<Desk> for $name {
             async fn react(&self, cx: Effects, _: Trigger<Desk>) {
-                let _ = cx
-                    .send(Note {
-                        by: stringify!($name).to_string(),
-                    })
-                    .await;
+                let _ = cx.send(Note { by: stringify!($name).to_string() }).await;
             }
         }
     };
@@ -165,13 +159,9 @@ fn story(builds: &Rc<Cell<usize>>) -> Story {
             .policy::<Second>()
             .projection_with(move |resources| {
                 built.set(built.get() + 1);
-                Notes {
-                    rows: resources.shared(),
-                }
+                Notes { rows: resources.shared() }
             })
-            .query_with(|resources| NoteCount {
-                rows: resources.shared(),
-            })
+            .query_with(|resources| NoteCount { rows: resources.shared() })
             .build()
             .unwrap(),
     )
@@ -190,10 +180,7 @@ fn each_order_a_story_explores_writes_a_store_of_its_own() {
         .scenario()
         .when(Open { id: "d-1".into() })
         .then(&Desk::at("d-1"), [DeskEvent::Opened])
-        .then(
-            &Book::at("all"),
-            [any_order([noted("First"), noted("Second")])],
-        )
+        .then(&Book::at("all"), [any_order([noted("First"), noted("Second")])])
         .query::<NoteCount>((), 2)
         .resource::<Rows>(|rows| {
             *rows.0.borrow() == ["Book/all#1".to_string(), "Book/all#2".to_string()]
@@ -253,10 +240,7 @@ fn a_policy_registered_by_type_is_built_afresh_for_each_run_and_never_to_declare
             .scenario()
             .when(Open { id: "d-1".into() })
             .then(&Desk::at("d-1"), [DeskEvent::Opened])
-            .then(
-                &Book::at("all"),
-                [any_order([noted("First"), noted("Counting, opening 1")])],
-            )
+            .then(&Book::at("all"), [any_order([noted("First"), noted("Counting, opening 1")])])
     };
     scenario().check();
     // One for each of its two orders.
@@ -282,10 +266,7 @@ fn a_resource_no_handler_shares_fails_the_step() {
         .resource::<String>(|_| true)
         .outcome()
         .expect_err("no handler takes a String");
-    assert_eq!(
-        failure.reason(),
-        "Resource: no handler of the model shares a String"
-    );
+    assert_eq!(failure.reason(), "Resource: no handler of the model shares a String");
 }
 
 #[test]
@@ -383,11 +364,7 @@ fn a_run_that_ends_with_a_saga_still_waiting_lets_go_of_what_it_built() {
         .walks(4, 2)
         .run()
         .expect("nothing to break");
-    assert_eq!(
-        live.get(),
-        0,
-        "each sequence's resources are dropped with it"
-    );
+    assert_eq!(live.get(), 0, "each sequence's resources are dropped with it");
 }
 
 /// Holds a lease of its own while it waits for a signal no one sends: only
@@ -436,15 +413,8 @@ fn a_host_dropped_with_a_saga_still_waiting_lets_go_of_what_its_run_held() {
     let host = Host::builder(holding(&waiting, &built)).build().unwrap();
     host.start::<HoldsWhileWaiting>("h-1", ()).unwrap();
     block_on(host.settle()).unwrap();
-    assert_eq!(
-        host.status::<HoldsWhileWaiting>("h-1").unwrap(),
-        SagaStatus::Running
-    );
-    assert_eq!(
-        (waiting.get(), built.get()),
-        (1, 1),
-        "the run waits, holding both"
-    );
+    assert_eq!(host.status::<HoldsWhileWaiting>("h-1").unwrap(), SagaStatus::Running);
+    assert_eq!((waiting.get(), built.get()), (1, 1), "the run waits, holding both");
     drop(host);
     assert_eq!(
         (waiting.get(), built.get()),

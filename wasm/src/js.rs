@@ -122,20 +122,14 @@ pub fn strings(value: &JsValue, what: &str) -> Result<Vec<String>, JsValue> {
     if value.is_undefined() {
         return Ok(Vec::new());
     }
-    array(value, what)?
-        .iter()
-        .map(|item| string(&item, what))
-        .collect()
+    array(value, what)?.iter().map(|item| string(&item, what)).collect()
 }
 
 pub fn array(value: &JsValue, what: &str) -> Result<Array, JsValue> {
     if Array::is_array(value) {
         Ok(value.clone().unchecked_into())
     } else {
-        Err(invalid(format!(
-            "{what} must be an array, not {}",
-            describe(value)
-        )))
+        Err(invalid(format!("{what} must be an array, not {}", describe(value))))
     }
 }
 
@@ -147,38 +141,24 @@ pub fn list(value: &JsValue, what: &str) -> Result<Vec<JsValue>, JsValue> {
 }
 
 pub fn function(value: &JsValue, what: &str) -> Result<Function, JsValue> {
-    value.dyn_ref::<Function>().cloned().ok_or_else(|| {
-        invalid(format!(
-            "{what} must be a function, not {}",
-            describe(value)
-        ))
-    })
+    value
+        .dyn_ref::<Function>()
+        .cloned()
+        .ok_or_else(|| invalid(format!("{what} must be a function, not {}", describe(value))))
 }
 
 pub fn optional_function(value: &JsValue, what: &str) -> Result<Option<Function>, JsValue> {
-    if value.is_undefined() {
-        Ok(None)
-    } else {
-        function(value, what).map(Some)
-    }
+    if value.is_undefined() { Ok(None) } else { function(value, what).map(Some) }
 }
 
 /// A string, or `None` when it is not given.
 pub fn optional_string(value: &JsValue, what: &str) -> Result<Option<String>, JsValue> {
-    if value.is_undefined() {
-        Ok(None)
-    } else {
-        string(value, what).map(Some)
-    }
+    if value.is_undefined() { Ok(None) } else { string(value, what).map(Some) }
 }
 
 /// A list of strings, or `None` when it is not given (`strings` reads that as `[]`).
 pub fn optional_strings(value: &JsValue, what: &str) -> Result<Option<Vec<String>>, JsValue> {
-    if value.is_undefined() {
-        Ok(None)
-    } else {
-        strings(value, what).map(Some)
-    }
+    if value.is_undefined() { Ok(None) } else { strings(value, what).map(Some) }
 }
 
 /// A boolean option: `false` when it is not given.
@@ -192,12 +172,10 @@ pub fn flag(value: &JsValue, what: &str) -> Result<bool, JsValue> {
 }
 
 pub fn number(value: &JsValue, what: &str) -> Result<f64, JsValue> {
-    value.as_f64().filter(|n| n.is_finite()).ok_or_else(|| {
-        invalid(format!(
-            "{what} must be a finite number, not {}",
-            describe(value)
-        ))
-    })
+    value
+        .as_f64()
+        .filter(|n| n.is_finite())
+        .ok_or_else(|| invalid(format!("{what} must be a finite number, not {}", describe(value))))
 }
 
 /// A number of milliseconds that is a duration: finite and not negative.
@@ -275,8 +253,5 @@ pub fn key(value: &JsValue, what: &str) -> Result<String, JsValue> {
     if let Some(n) = value.as_f64() {
         return Ok(describe(&JsValue::from_f64(n)));
     }
-    Err(invalid(format!(
-        "{what} must be a string, not {}",
-        describe(value)
-    )))
+    Err(invalid(format!("{what} must be a string, not {}", describe(value))))
 }

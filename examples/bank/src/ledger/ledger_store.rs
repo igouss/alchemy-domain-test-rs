@@ -56,20 +56,14 @@ impl LedgerStore {
             .collect();
         let take = usize::try_from(page.take).unwrap_or(usize::MAX);
         let entries: Vec<LedgerRow> = rows.iter().take(take).map(|row| (*row).clone()).collect();
-        let cursor = (rows.len() > take)
-            .then(|| entries.last().map(|row| row.id.clone()))
-            .flatten();
+        let cursor =
+            (rows.len() > take).then(|| entries.last().map(|row| row.id.clone())).flatten();
         Page { entries, cursor }
     }
 
     /// One account's rows, by id.
     #[must_use]
     pub fn for_account(&self, account: &Str) -> Vec<LedgerRow> {
-        self.0
-            .borrow()
-            .values()
-            .filter(|row| row.account == *account)
-            .cloned()
-            .collect()
+        self.0.borrow().values().filter(|row| row.account == *account).cloned().collect()
     }
 }

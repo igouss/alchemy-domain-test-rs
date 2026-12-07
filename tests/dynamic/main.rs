@@ -88,41 +88,36 @@ fn recording(command: &'static str, event: &'static str) -> CommandSpec {
 /// After each `Added`, score it with `Scorer.score` (holding its turn
 /// while it does, as a host's policy does), then note the score.
 fn scoring() -> PolicyHandler {
-    Rc::new(
-        |_: usize, cx: alchemy_domain_test::effects::Effects, trigger| {
-            Box::pin(async move {
-                let added = of(&trigger.event).clone();
-                // A host wakes the task once its own work settles: here, at once.
-                poll_fn(|context| {
-                    context.waker().wake_by_ref();
-                    Poll::Ready(())
-                })
-                .await;
-                cx.hold().await;
-                // A policy's call is never interrupted; a refused score notes nothing.
-                let Ok(Ok(scored)) = cx.call_op(&score(), msg("Score", added.id, added.n)).await
-                else {
-                    return;
-                };
-                let noted = msg("Note", added.id, of(&scored).n);
-                drop(cx.send_val(noted).await);
+    Rc::new(|_: usize, cx: alchemy_domain_test::effects::Effects, trigger| {
+        Box::pin(async move {
+            let added = of(&trigger.event).clone();
+            // A host wakes the task once its own work settles: here, at once.
+            poll_fn(|context| {
+                context.waker().wake_by_ref();
+                Poll::Ready(())
             })
-        },
-    )
+            .await;
+            cx.hold().await;
+            // A policy's call is never interrupted; a refused score notes nothing.
+            let Ok(Ok(scored)) = cx.call_op(&score(), msg("Score", added.id, added.n)).await else {
+                return;
+            };
+            let noted = msg("Note", added.id, of(&scored).n);
+            drop(cx.send_val(noted).await);
+        })
+    })
 }
 
 /// Waits for `Go`, and completes with its number.
 fn waiting() -> SagaHandler {
-    Rc::new(
-        |cx: alchemy_domain_test::effects::Effects, _: String, _: Val| {
-            Box::pin(async move {
-                let Ok(go) = cx.wait_signal(&Name::from("Go")).await else {
-                    return cx.interrupted().await;
-                };
-                Ok(msg("Done", "", of(&go).n))
-            })
-        },
-    )
+    Rc::new(|cx: alchemy_domain_test::effects::Effects, _: String, _: Val| {
+        Box::pin(async move {
+            let Ok(go) = cx.wait_signal(&Name::from("Go")).await else {
+                return cx.interrupted().await;
+            };
+            Ok(msg("Done", "", of(&go).n))
+        })
+    })
 }
 
 /// The count of the instance a query names.
@@ -218,7 +213,9 @@ enum Diary {
         note: Option<Sealed<String>>,
     },
     /// Write a note made plain in `decide`, which no command carried.
-    Leak { id: String },
+    Leak {
+        id: String,
+    },
     Wrote {
         id: String,
         note: Option<Sealed<String>>,
@@ -226,9 +223,7 @@ enum Diary {
 }
 
 fn diary_of(value: &Val) -> Result<&Diary, Fault> {
-    value
-        .downcast_ref::<Diary>()
-        .ok_or_else(|| Fault::new("not a Diary"))
+    value.downcast_ref::<Diary>().ok_or_else(|| Fault::new("not a Diary"))
 }
 
 fn diary() -> StreamRef {
@@ -236,10 +231,7 @@ fn diary() -> StreamRef {
 }
 
 fn wrote(note: Sealed<String>) -> Val {
-    Val::new(Diary::Wrote {
-        id: "d-1".to_string(),
-        note: Some(note),
-    })
+    Val::new(Diary::Wrote { id: "d-1".to_string(), note: Some(note) })
 }
 
 fn plain_note() -> Sealed<String> {
@@ -303,10 +295,7 @@ impl ProjectionHandler for Copier {
     fn rewriter(&self, _: usize) -> Option<Rewriter<'_>> {
         self.follows.then(|| -> Rewriter<'_> {
             Box::new(|_, replaces| {
-                replaces.replace_in(
-                    &StreamSpec::new("Notes"),
-                    vec![wrote(self.replaces.clone())],
-                );
+                replaces.replace_in(&StreamSpec::new("Notes"), vec![wrote(self.replaces.clone())]);
                 Ok(Ok(()))
             })
         })
@@ -321,18 +310,11 @@ fn copying_with(copier: impl Fn() -> Copier + 'static) -> impl FnOnce(ModelSpec)
             .stream(StreamSpec::new("Notes"))
             .projection(
                 ProjectionSpec::new("Copier", move |_| Ok(Rc::new(copier())))
-                    .source(ProjectionSourceSpec::new(Origin::Aggregate(Name::from(
-                        "Diary",
-                    ))))
+                    .source(ProjectionSourceSpec::new(Origin::Aggregate(Name::from("Diary"))))
                     .writes(StreamSpec::new("Notes")),
             )
-            .rewrite(
-                RewriteSpec::new("Reword", "Diary").event(|_: &Val, _: &Val, _: &_| {
-                    Ok(Ok(Some(wrote(Sealed::in_test(
-                        "d-1",
-                        "reworded".to_string(),
-                    )))))
-                }),
-            )
+            .rewrite(RewriteSpec::new("Reword", "Diary").event(|_: &Val, _: &Val, _: &_| {
+                Ok(Ok(Some(wrote(Sealed::in_test("d-1", "reworded".to_string())))))
+            }))
     }
 }

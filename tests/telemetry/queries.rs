@@ -7,9 +7,7 @@ use alchemy_domain_test::query::PageOptions;
 use alchemy_domain_test::telemetry::{AttributeKey, Counter, SpanId, SpanKind, SpanName, TraceId};
 
 fn sam() -> ForAccount {
-    ForAccount {
-        account: "sam-1".into(),
-    }
+    ForAccount { account: "sam-1".into() }
 }
 
 /// Any row.
@@ -59,12 +57,7 @@ fn a_story_run_in_a_span_continues_it_in_what_its_steps_start() {
     // A projection batch starts a trace of its own, linked to its inputs.
     for span in recorder.spans() {
         let own_trace = matches!(span.name, SpanName::Projection(_));
-        assert_eq!(
-            span.context.trace_id == test.trace_id,
-            !own_trace,
-            "{}",
-            span.name
-        );
+        assert_eq!(span.context.trace_id == test.trace_id, !own_trace, "{}", span.name);
     }
     all_ended_well(&recorder);
 }
@@ -78,18 +71,9 @@ fn a_query_span_records_only_what_its_handler_annotates() {
         .check();
 
     let span = one(&recorder, "Domain.query AccountMovements");
-    assert_eq!(
-        (span.kind, parent(&span), linked(&span).len()),
-        (SpanKind::Internal, None, 0)
-    );
-    assert_eq!(
-        span.attribute(DomainAttribute::Query),
-        Some(&"AccountMovements".into())
-    );
-    assert_eq!(
-        span.attribute(DomainAttribute::QueryRows),
-        Some(&1_i64.into())
-    );
+    assert_eq!((span.kind, parent(&span), linked(&span).len()), (SpanKind::Internal, None, 0));
+    assert_eq!(span.attribute(DomainAttribute::Query), Some(&"AccountMovements".into()));
+    assert_eq!(span.attribute(DomainAttribute::QueryRows), Some(&1_i64.into()));
     assert_eq!(span.attribute(DomainAttribute::Outcome), Some(&"ok".into()));
     // Only what the handler annotates is recorded: the page size, not the account.
     assert_eq!(span.attribute("query.take"), Some(&1_i64.into()));
@@ -100,11 +84,7 @@ fn a_query_span_records_only_what_its_handler_annotates() {
         .filter(|key| matches!(key, AttributeKey::Annotation(_)))
         .collect();
     assert_eq!(annotated, [&AttributeKey::from("query.take")]);
-    assert!(
-        span.attributes
-            .iter()
-            .all(|(_, value)| !value.to_string().contains("sam"))
-    );
+    assert!(span.attributes.iter().all(|(_, value)| !value.to_string().contains("sam")));
     all_ended_well(&recorder);
 }
 
@@ -114,9 +94,7 @@ fn counts_queries_by_outcome() {
     deposits(&story)
         .provide(CurrentActor::Customer("kim".into()))
         .query_rejected::<AccountMovements>(sam())
-        .rejected(NotYourAccount {
-            account: "sam-1".into(),
-        })
+        .rejected(NotYourAccount { account: "sam-1".into() })
         .check();
 
     let refused = [
@@ -125,14 +103,8 @@ fn counts_queries_by_outcome() {
     ];
     assert_eq!(recorder.counter(Counter::Queries, &refused), 1);
     let span = one(&recorder, "Domain.query AccountMovements");
-    assert_eq!(
-        span.attribute(DomainAttribute::Outcome),
-        Some(&"NotYourAccount".into())
-    );
+    assert_eq!(span.attribute(DomainAttribute::Outcome), Some(&"NotYourAccount".into()));
     // A refusal has no page.
     assert_eq!(span.attribute(DomainAttribute::QueryRows), None);
-    assert_eq!(
-        exit(&span),
-        &SpanExit::Failure("NotYourAccount { account: \"sam-1\" }".into())
-    );
+    assert_eq!(exit(&span), &SpanExit::Failure("NotYourAccount { account: \"sam-1\" }".into()));
 }

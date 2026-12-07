@@ -15,10 +15,7 @@ use alchemy_domain_test::spec::{Probe, Violation};
 use todo_service::*;
 
 fn add(id: &str, title: &str) -> AddTodo {
-    AddTodo {
-        id: id.into(),
-        title: title.into(),
-    }
+    AddTodo { id: id.into(), title: title.into() }
 }
 
 fn complete(id: &str) -> CompleteTodo {
@@ -35,12 +32,7 @@ fn at(text: &str) -> Timestamp {
 
 /// A todo as the service answers it, added at `added`.
 fn todo(id: &str, title: &str, done: bool, added: Timestamp) -> Todo {
-    Todo {
-        id: id.into(),
-        title: title.into(),
-        done,
-        added,
-    }
+    Todo { id: id.into(), title: title.into(), done, added }
 }
 
 /// The spec a verification of the store that miscounts reports: a todo
@@ -73,10 +65,7 @@ fn completed_twice(added: &str, ending: &str) -> String {
 
 /// The lines of a spec, as a failure indents them.
 fn indented(spec: &str) -> String {
-    spec.lines()
-        .map(|line| format!("    {line}"))
-        .collect::<Vec<_>>()
-        .join("\n")
+    spec.lines().map(|line| format!("    {line}")).collect::<Vec<_>>().join("\n")
 }
 
 /// The counts are those of the todos listed: as many open, as many done.

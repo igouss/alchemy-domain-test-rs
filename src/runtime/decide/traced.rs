@@ -16,15 +16,11 @@ use super::{At, Decided, Parent, SendMeta, Sent, Undecided};
 /// count it under: the aggregate (or decision) and the command.
 fn decider(model: &ModelDef, at: &At) -> (Decider, Name, Name) {
     match at {
-        At::Aggregate {
-            aggregate, command, ..
-        } => {
+        At::Aggregate { aggregate, command, .. } => {
             let spec = &model.aggregates[*aggregate];
             let command = spec.commands[*command].name.clone();
-            let decider = Decider::Aggregate {
-                aggregate: spec.name.clone(),
-                command: command.clone(),
-            };
+            let decider =
+                Decider::Aggregate { aggregate: spec.name.clone(), command: command.clone() };
             (decider, spec.name.clone(), command)
         }
         At::Decision { decision, command } => {
@@ -57,14 +53,8 @@ pub(super) fn send_started(model: &ModelDef, at: &At, meta: &SendMeta, now: Mome
 
 fn meta_attributes(meta: &SendMeta) -> Attributes {
     vec![
-        (
-            DomainAttribute::CommandId.into(),
-            meta.command_id.as_str().into(),
-        ),
-        (
-            DomainAttribute::CorrelationId.into(),
-            meta.correlation_id.as_str().into(),
-        ),
+        (DomainAttribute::CommandId.into(), meta.command_id.as_str().into()),
+        (DomainAttribute::CorrelationId.into(), meta.correlation_id.as_str().into()),
     ]
 }
 
@@ -113,9 +103,7 @@ pub(super) fn decide_started(model: &ModelDef, at: &At, meta: &SendMeta, now: Mo
             (DomainAttribute::Id.into(), id.as_str().into()),
             (
                 DomainAttribute::Stream.into(),
-                StreamRef::aggregate(name.clone(), id.as_str())
-                    .to_string()
-                    .into(),
+                StreamRef::aggregate(name.clone(), id.as_str()).to_string().into(),
             ),
         ],
         At::Decision { .. } => vec![
@@ -127,13 +115,9 @@ pub(super) fn decide_started(model: &ModelDef, at: &At, meta: &SendMeta, now: Mo
     let (parent, links) = match &meta.parent {
         Parent::None => (None, Vec::new()),
         Parent::Continue(trace) => (Some(trace.clone()), Vec::new()),
-        Parent::Link(trace) => (
-            None,
-            vec![Link {
-                context: trace.clone(),
-                attributes: Attributes::new(),
-            }],
-        ),
+        Parent::Link(trace) => {
+            (None, vec![Link { context: trace.clone(), attributes: Attributes::new() }])
+        }
     };
     SpanStart {
         name: SpanName::Decide(decider),

@@ -95,11 +95,7 @@ impl Telemetry {
             })
         };
         let parent = get(options, "parentSpan");
-        let parent = if parent.is_undefined() {
-            None
-        } else {
-            Some(context_of(&parent)?)
-        };
+        let parent = if parent.is_undefined() { None } else { Some(context_of(&parent)?) };
         let meter = get(options, "meter");
         let meter = if meter.is_undefined() {
             None
@@ -112,12 +108,7 @@ impl Telemetry {
                 failed: failed.clone(),
             })
         };
-        Ok(Telemetry {
-            tracer,
-            meter,
-            parent,
-            failed,
-        })
+        Ok(Telemetry { tracer, meter, parent, failed })
     }
 
     /// The story, recording through them: and what a telemetry function
@@ -175,11 +166,7 @@ pub fn context_of(answer: &JsValue) -> Result<SpanContext, JsValue> {
             js::describe(&get(answer, "sampled"))
         ))
     })?;
-    Ok(SpanContext {
-        trace_id: TraceId::new(trace_id),
-        span_id: SpanId::new(span_id),
-        sampled,
-    })
+    Ok(SpanContext { trace_id: TraceId::new(trace_id), span_id: SpanId::new(span_id), sampled })
 }
 
 fn kind(kind: SpanKind) -> &'static str {
@@ -200,11 +187,9 @@ fn value(value: &AttributeValue) -> Result<JsValue, JsValue> {
         AttributeValue::Int(n) => js::int(*n)?,
         AttributeValue::Float(n) => JsValue::from_f64(*n),
         AttributeValue::Bool(b) => JsValue::from_bool(*b),
-        AttributeValue::Strings(texts) => texts
-            .iter()
-            .map(|text| JsValue::from_str(text))
-            .collect::<Array>()
-            .into(),
+        AttributeValue::Strings(texts) => {
+            texts.iter().map(|text| JsValue::from_str(text)).collect::<Array>().into()
+        }
     })
 }
 
@@ -233,10 +218,9 @@ fn exit(exit: &SpanExit) -> JsValue {
         SpanExit::Failure(error) => {
             js::object(&[("_tag", "Failure".into()), ("error", error.as_str().into())])
         }
-        SpanExit::Defect(defect) => js::object(&[
-            ("_tag", "Defect".into()),
-            ("defect", defect.as_str().into()),
-        ]),
+        SpanExit::Defect(defect) => {
+            js::object(&[("_tag", "Defect".into()), ("defect", defect.as_str().into())])
+        }
         SpanExit::Interrupted => js::object(&[("_tag", "Interrupted".into())]),
     }
 }
@@ -275,23 +259,14 @@ impl Tracer for JsTracer {
                 ("at", js::int(span.at.millis())?),
             ])))
         };
-        let answer = self
-            .failed
-            .call("the tracer's start", &self.start, started)?;
-        context_of(&answer)
-            .map_err(|error| self.failed.set(error))
-            .ok()
+        let answer = self.failed.call("the tracer's start", &self.start, started)?;
+        context_of(&answer).map_err(|error| self.failed.set(error)).ok()
     }
 
     fn attribute(&self, span: &SpanContext, key: AttributeKey, attribute: AttributeValue) {
-        self.failed
-            .call("the tracer's attribute", &self.attribute, || {
-                Ok(Array::of3(
-                    &context_js(Some(span)),
-                    &key.as_str().into(),
-                    &value(&attribute)?,
-                ))
-            });
+        self.failed.call("the tracer's attribute", &self.attribute, || {
+            Ok(Array::of3(&context_js(Some(span)), &key.as_str().into(), &value(&attribute)?))
+        });
     }
 
     fn event(&self, span: &SpanContext, name: &str, when: Timestamp, event: Attributes) {
@@ -307,11 +282,7 @@ impl Tracer for JsTracer {
 
     fn end(&self, span: &SpanContext, when: Timestamp, ended: SpanExit) {
         self.failed.call("the tracer's end", &self.end, || {
-            Ok(Array::of3(
-                &context_js(Some(span)),
-                &js::int(when.millis())?,
-                &exit(&ended),
-            ))
+            Ok(Array::of3(&context_js(Some(span)), &js::int(when.millis())?, &exit(&ended)))
         });
     }
 }
@@ -327,11 +298,7 @@ struct JsMeter {
 impl Meter for JsMeter {
     fn add(&self, counter: Counter, by: u64, attributes: MetricAttributes) {
         self.failed.call("the meter's add", &self.add, || {
-            Ok(Array::of3(
-                &counter.name().into(),
-                &js::int(by)?,
-                &metric_attributes(&attributes),
-            ))
+            Ok(Array::of3(&counter.name().into(), &js::int(by)?, &metric_attributes(&attributes)))
         });
     }
 

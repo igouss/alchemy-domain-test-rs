@@ -157,8 +157,7 @@ impl<K: Message + Ord, V: Message> Message for std::collections::BTreeMap<K, V> 
             .collect();
     }
     fn unsealed(&self) -> Option<&str> {
-        self.iter()
-            .find_map(|(key, value)| key.unsealed().or_else(|| value.unsealed()))
+        self.iter().find_map(|(key, value)| key.unsealed().or_else(|| value.unsealed()))
     }
 }
 
@@ -266,11 +265,7 @@ impl<T> Debug for Redacted<T> {
 /// is a fault of the host.
 pub(crate) fn typed<'v, T: 'static>(value: &'v Val, what: &str) -> Result<&'v T, Fault> {
     value.downcast_ref::<T>().ok_or_else(|| {
-        Fault::new(format!(
-            "{what} is a {}, not a {}",
-            value.tag(),
-            short_type_name::<T>()
-        ))
+        Fault::new(format!("{what} is a {}, not a {}", value.tag(), short_type_name::<T>()))
     })
 }
 
@@ -298,10 +293,7 @@ pub struct Defect {
 impl Defect {
     /// A defect, said in words.
     pub fn new(message: impl Into<String>) -> Defect {
-        Defect {
-            message: message.into(),
-            value: None,
-        }
+        Defect { message: message.into(), value: None }
     }
 
     /// A defect that is `value`, said in words as `message` (upstream's
@@ -312,10 +304,7 @@ impl Defect {
 
     /// A defect that is `value`, as a model defined at run time holds it.
     pub fn with_val(message: impl Into<String>, value: Val) -> Defect {
-        Defect {
-            message: message.into(),
-            value: Some(value),
-        }
+        Defect { message: message.into(), value: Some(value) }
     }
 
     /// What it says.

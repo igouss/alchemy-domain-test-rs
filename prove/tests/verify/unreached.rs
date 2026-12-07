@@ -24,9 +24,7 @@ impl Aggregate for Dial {
         DialState { level: *level }
     }
     fn invariants() -> Vec<Invariant<DialState>> {
-        vec![Invariant::new("InRange", |d| {
-            d.level >= 0 && d.level <= 1_000
-        })]
+        vec![Invariant::new("InRange", |d| d.level >= 0 && d.level <= 1_000)]
     }
 }
 
@@ -72,21 +70,18 @@ impl Handles<Double> for Dial {
 
 #[test]
 fn a_rule_broken_only_from_unreached_states_is_checked_with_the_counterexample() {
-    let not = Verify::new(&Story::new(
-        Model::builder("Dials").aggregate::<Dial>().build().unwrap(),
-    ))
-    .commands([act(Turn { by: 5.into() }), act(Double)])
-    .walks(5, 6)
-    .prove(Prove::<Dial>::new())
-    .require_proved([RuleId::new("Dial", "InRange")])
-    .run()
-    .expect_err("InRange is only checked");
+    let not =
+        Verify::new(&Story::new(Model::builder("Dials").aggregate::<Dial>().build().unwrap()))
+            .commands([act(Turn { by: 5.into() }), act(Double)])
+            .walks(5, 6)
+            .prove(Prove::<Dial>::new())
+            .require_proved([RuleId::new("Dial", "InRange")])
+            .run()
+            .expect_err("InRange is only checked");
     let rule = rule(&not.report, &RuleId::new("Dial", "InRange"));
     assert_eq!(rule.standing, Standing::Checked);
-    let Some(Unproved::Verdict {
-        command: "Double",
-        verdict: Verdict::Violated(c),
-    }) = &rule.unproved
+    let Some(Unproved::Verdict { command: "Double", verdict: Verdict::Violated(c) }) =
+        &rule.unproved
     else {
         panic!("{not}")
     };
@@ -106,8 +101,5 @@ fn a_rule_broken_only_from_unreached_states_is_checked_with_the_counterexample()
         "{message}"
     );
     assert!(message.contains(".when(Double)"), "{message}");
-    assert!(
-        message.contains(".then(&Dial::at(\"one\"), [1"),
-        "{message}"
-    );
+    assert!(message.contains(".then(&Dial::at(\"one\"), [1"), "{message}");
 }

@@ -117,11 +117,7 @@ impl Story {
     #[must_use]
     pub fn new(model: Model) -> Story {
         Story {
-            config: Rc::new(Config {
-                model,
-                wiring: Rc::default(),
-                dialect: Rc::new(RustDialect),
-            }),
+            config: Rc::new(Config { model, wiring: Rc::default(), dialect: Rc::new(RustDialect) }),
         }
     }
 
@@ -215,10 +211,6 @@ impl Story {
 
     /// Start a story: add its steps, then `check` it.
     pub fn scenario(&self) -> Scenario {
-        Scenario {
-            config: self.config.clone(),
-            steps: DynScenario::new(),
-            last: PhantomData,
-        }
+        Scenario { config: self.config.clone(), steps: DynScenario::new(), last: PhantomData }
     }
 }

@@ -12,10 +12,7 @@ pub(crate) struct RunKey {
 
 impl RunKey {
     pub fn new(saga: impl Into<Name>, key: impl Into<String>) -> RunKey {
-        RunKey {
-            saga: saga.into(),
-            key: key.into(),
-        }
+        RunKey { saga: saga.into(), key: key.into() }
     }
 }
 

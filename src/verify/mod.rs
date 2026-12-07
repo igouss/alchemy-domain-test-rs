@@ -69,10 +69,7 @@ pub struct Action {
 
 /// A command callers can send, for [`Verify::commands`].
 pub fn act<C: Command>(command: C) -> Action {
-    Action {
-        sending: Sending::of(command),
-        at: None,
-    }
+    Action { sending: Sending::of(command), at: None }
 }
 
 impl Action {
@@ -83,10 +80,7 @@ impl Action {
     /// at the time it broke the rule.
     #[must_use]
     pub fn at(self, at: Timestamp) -> Action {
-        Action {
-            at: Some(at),
-            ..self
-        }
+        Action { at: Some(at), ..self }
     }
 }
 
@@ -272,11 +266,7 @@ impl Verify {
         answers: impl IntoIterator<Item = Result<O::Output, O::Error>>,
     ) -> Self {
         let list = self.of.answers.entry(OperationKey::of::<O>()).or_default();
-        list.extend(
-            answers
-                .into_iter()
-                .map(|answer| answer.map(Val::new).map_err(Val::new)),
-        );
+        list.extend(answers.into_iter().map(|answer| answer.map(Val::new).map_err(Val::new)));
         self
     }
 

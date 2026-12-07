@@ -94,14 +94,8 @@ impl Decision for Transfer {
         if cmd.amount > balance {
             return Err(InsufficientFunds { balance });
         }
-        from.record(AccountEvent::TransferSent {
-            to: cmd.to.clone(),
-            amount: cmd.amount,
-        });
-        to.record(AccountEvent::TransferReceived {
-            from: cmd.from.clone(),
-            amount: cmd.amount,
-        });
+        from.record(AccountEvent::TransferSent { to: cmd.to.clone(), amount: cmd.amount });
+        to.record(AccountEvent::TransferReceived { from: cmd.from.clone(), amount: cmd.amount });
         Ok(())
     }
     fn reply(_: &Self::Reads, _: &TransferMoney) {}
@@ -117,10 +111,9 @@ impl Rewrite for HideSender {
     const CHANGES: Variants<AccountEvent> = variants![AccountEvent::TransferReceived];
     fn event(&self, event: &AccountEvent, _: &Envelope<'_>) -> Option<AccountEvent> {
         Some(match event {
-            AccountEvent::TransferReceived { amount, .. } => AccountEvent::TransferReceived {
-                from: "hidden".into(),
-                amount: *amount,
-            },
+            AccountEvent::TransferReceived { amount, .. } => {
+                AccountEvent::TransferReceived { from: "hidden".into(), amount: *amount }
+            }
             other => other.clone(),
         })
     }
@@ -137,42 +130,21 @@ fn transfers() -> Host {
 }
 
 fn transfer(amount: i64) -> TransferMoney {
-    TransferMoney {
-        from: "a".into(),
-        to: "b".into(),
-        amount,
-    }
+    TransferMoney { from: "a".into(), to: "b".into(), amount }
 }
 
 #[test]
 fn a_decision_sent_again_after_a_rewrite_answers_with_its_events_as_they_are_now() {
     let host = transfers();
-    host.send(Deposit {
-        account: "a".into(),
-        amount: 100,
-    })
-    .unwrap();
-    let first = host
-        .send_with(transfer(30), SendOptions::id("t-1"))
-        .unwrap();
-    let sent = AccountEvent::TransferSent {
-        to: "b".into(),
-        amount: 30,
-    };
-    let received = |from: &str| AccountEvent::TransferReceived {
-        from: from.into(),
-        amount: 30,
-    };
-    assert_eq!(
-        first.events_of::<Account>(),
-        vec![sent.clone(), received("a")]
-    );
+    host.send(Deposit { account: "a".into(), amount: 100 }).unwrap();
+    let first = host.send_with(transfer(30), SendOptions::id("t-1")).unwrap();
+    let sent = AccountEvent::TransferSent { to: "b".into(), amount: 30 };
+    let received = |from: &str| AccountEvent::TransferReceived { from: from.into(), amount: 30 };
+    assert_eq!(first.events_of::<Account>(), vec![sent.clone(), received("a")]);
 
     host.rewrite(&Account::at("b"), HideSender).unwrap();
 
-    let again = host
-        .send_with(transfer(30), SendOptions::id("t-1"))
-        .unwrap();
+    let again = host.send_with(transfer(30), SendOptions::id("t-1")).unwrap();
     assert_eq!(again.commits, first.commits);
     assert_eq!(again.events_of::<Account>(), vec![sent, received("hidden")]);
     assert_eq!(host.state(&Account::at("a")), Balance { balance: 70 });
@@ -184,22 +156,11 @@ fn a_decision_sent_again_after_a_rewrite_answers_with_its_events_as_they_are_now
 fn a_decision_is_not_kept_when_rejected_and_answers_its_first_receipt_under_its_id() {
     let host = transfers();
     let refused = host.send_with(transfer(30), SendOptions::id("t-1"));
-    assert_eq!(
-        refused.unwrap_err().to_string(),
-        "rejected with InsufficientFunds { balance: 0 }"
-    );
-    host.send(Deposit {
-        account: "a".into(),
-        amount: 100,
-    })
-    .unwrap();
+    assert_eq!(refused.unwrap_err().to_string(), "rejected with InsufficientFunds { balance: 0 }");
+    host.send(Deposit { account: "a".into(), amount: 100 }).unwrap();
     // Decided again, now that it fits.
-    let first = host
-        .send_with(transfer(30), SendOptions::id("t-1"))
-        .unwrap();
-    let other = host
-        .send_with(transfer(40), SendOptions::id("t-1"))
-        .unwrap();
+    let first = host.send_with(transfer(30), SendOptions::id("t-1")).unwrap();
+    let other = host.send_with(transfer(40), SendOptions::id("t-1")).unwrap();
     assert_eq!(other.commits, first.commits);
     assert_eq!(host.state(&Account::at("a")), Balance { balance: 70 });
 }

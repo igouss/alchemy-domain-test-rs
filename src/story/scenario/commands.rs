@@ -29,9 +29,7 @@ impl<C: Command> Scenario<After<C>> {
     /// which another command was sent under before (upstream's
     /// `rejected(new CommandIdReused({ commandId }))`).
     pub fn reused(self, command_id: impl Into<String>) -> Self {
-        let reused = CommandIdReused {
-            command_id: command_id.into(),
-        };
+        let reused = CommandIdReused { command_id: command_id.into() };
         self.then_do(|steps| steps.rejected(Val::new(reused)))
     }
 }
@@ -77,10 +75,7 @@ impl<Last> Scenario<Last> {
         I: IntoIterator,
         I::Item: Into<Expected<A::Event>>,
     {
-        let events = events
-            .into_iter()
-            .map(|expected| expected.into().map(&Val::new))
-            .collect();
+        let events = events.into_iter().map(|expected| expected.into().map(&Val::new)).collect();
         self.then_do(|steps| steps.then_on(StreamId::of(instance), events))
     }
 

@@ -33,11 +33,9 @@ enum Phase {
 }
 
 pub(super) fn services(contexts: &[Context]) -> Services {
-    contexts
-        .iter()
-        .fold(Services::default(), |services, context| {
-            (context.fresh)(&format!("cx.{}", context.of.name), services)
-        })
+    contexts.iter().fold(Services::default(), |services, context| {
+        (context.fresh)(&format!("cx.{}", context.of.name), services)
+    })
 }
 
 /// The time the command is handled at, as upstream's prover stamps it: a
@@ -99,11 +97,7 @@ where
         phase.set(Phase::Assuming);
         let now = clock();
         let state = A::State::fresh("state");
-        if !plan
-            .invariants
-            .iter()
-            .all(|invariant| (invariant.holds)(&state))
-        {
+        if !plan.invariants.iter().all(|invariant| (invariant.holds)(&state)) {
             return Out::Pruned;
         }
         phase.set(Phase::Deciding);

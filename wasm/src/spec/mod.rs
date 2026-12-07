@@ -66,10 +66,7 @@ pub fn model(def: &Rc<ModelDef>) -> ModelSpec {
         spec = spec.compaction(compaction(def, at));
     }
     for operation in &def.operations {
-        spec = spec.operation(OperationSpec::new(
-            operation.system.clone(),
-            operation.name.clone(),
-        ));
+        spec = spec.operation(OperationSpec::new(operation.system.clone(), operation.name.clone()));
     }
     spec
 }

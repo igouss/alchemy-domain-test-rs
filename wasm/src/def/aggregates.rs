@@ -27,11 +27,7 @@ pub(super) fn optional_tags(
 /// A command as `commands` lists it: its name, or `{name, events?, rejects?}`.
 fn command_def(listed: &JsValue, what: &str) -> Result<CommandDef, JsValue> {
     if let Some(name) = listed.as_string() {
-        return Ok(CommandDef {
-            name: Name::from(name),
-            events: None,
-            rejects: None,
-        });
+        return Ok(CommandDef { name: Name::from(name), events: None, rejects: None });
     }
     let name = js::string(
         &get(listed, "name"),

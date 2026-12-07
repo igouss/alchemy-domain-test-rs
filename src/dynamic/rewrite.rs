@@ -27,21 +27,12 @@ pub(crate) struct Listing {
 
 impl Listing {
     fn new(name: impl Into<Name>, aggregate: impl Into<Name>) -> Listing {
-        Listing {
-            name: name.into(),
-            ty: None,
-            aggregate: aggregate.into(),
-            aggregate_ty: None,
-        }
+        Listing { name: name.into(), ty: None, aggregate: aggregate.into(), aggregate_ty: None }
     }
 
     /// The same, lowered from `T` for the aggregate `A`.
     pub(crate) fn typed<T: 'static, A: 'static>(self) -> Listing {
-        Listing {
-            ty: Some(TypeId::of::<T>()),
-            aggregate_ty: Some(TypeId::of::<A>()),
-            ..self
-        }
+        Listing { ty: Some(TypeId::of::<T>()), aggregate_ty: Some(TypeId::of::<A>()), ..self }
     }
 
     /// What the model finds its aggregate by.
@@ -186,10 +177,7 @@ impl CompactionSpec {
         aggregate: impl Into<Name>,
         build: impl Fn(&mut Resources) -> Result<Rc<dyn CompactionHandler>, Fault> + 'static,
     ) -> CompactionSpec {
-        CompactionSpec {
-            listing: Listing::new(name, aggregate),
-            build: Rc::new(build),
-        }
+        CompactionSpec { listing: Listing::new(name, aggregate), build: Rc::new(build) }
     }
 
     /// Its name.

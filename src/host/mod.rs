@@ -101,9 +101,7 @@ pub struct HostBuilder {
 
 impl std::fmt::Debug for HostBuilder {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("HostBuilder")
-            .field("start", &self.start)
-            .finish_non_exhaustive()
+        f.debug_struct("HostBuilder").field("start", &self.start).finish_non_exhaustive()
     }
 }
 
@@ -173,10 +171,7 @@ impl Host {
         if !telemetry.traces() {
             return None;
         }
-        caller
-            .parent
-            .clone()
-            .or_else(|| telemetry.story_span().cloned())
+        caller.parent.clone().or_else(|| telemetry.story_span().cloned())
     }
 
     /// The model it runs.
@@ -315,11 +310,7 @@ impl HostBuilder {
     /// The fault of a factory of the model's handlers, or the model refused
     /// by them ([`BuildError`]).
     pub fn build(self) -> Result<Host, BuildError> {
-        let rt = new_runtime(
-            self.model.0.clone(),
-            Rc::new(self.wiring),
-            Moment::of(self.start),
-        )?;
+        let rt = new_runtime(self.model.0.clone(), Rc::new(self.wiring), Moment::of(self.start))?;
         Ok(Host {
             rt,
             services: self.services,

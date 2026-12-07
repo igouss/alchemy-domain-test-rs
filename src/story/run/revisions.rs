@@ -29,15 +29,9 @@ impl StoryRun<'_, '_> {
         ran.map_err(fail)?;
         self.settle().await?;
         // Quietly: a `then` after it sees nothing of it.
-        let seen = self
-            .rt
-            .state()
-            .stream(self.model(), &name)
-            .map_or(0, |data| {
-                (data.events.iter())
-                    .filter(|recorded| quietly || recorded.seq <= seen)
-                    .count()
-            });
+        let seen = self.rt.state().stream(self.model(), &name).map_or(0, |data| {
+            (data.events.iter()).filter(|recorded| quietly || recorded.seq <= seen).count()
+        });
         self.cursors.insert(name, seen);
         Ok(())
     }

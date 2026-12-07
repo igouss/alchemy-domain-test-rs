@@ -52,11 +52,7 @@ fn status(status: StepStatus) -> &'static str {
 }
 
 fn strings(items: &[String]) -> JsValue {
-    items
-        .iter()
-        .map(|item| JsValue::from_str(item))
-        .collect::<Array>()
-        .into()
+    items.iter().map(|item| JsValue::from_str(item)).collect::<Array>().into()
 }
 
 /// `{ok: true}`, or `{ok: false, failure}` with the library's `StoryFailure`.

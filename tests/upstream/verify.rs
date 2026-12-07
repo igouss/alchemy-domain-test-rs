@@ -19,11 +19,7 @@ fn a_model_that_keeps_its_rules_is_verified() {
         .expect("every chore ends dropped");
     assert_eq!(
         standings(&report),
-        [(
-            RuleId::new("Chores", "EveryChoreIsDropped"),
-            RuleKind::Eventually,
-            Standing::Checked
-        )]
+        [(RuleId::new("Chores", "EveryChoreIsDropped"), RuleKind::Eventually, Standing::Checked)]
     );
     // One short sequence, then the 200 walks.
     assert_eq!(report.sequences, 201);
@@ -64,10 +60,7 @@ impl Aggregate for Order {
     type Commands = (Place, Hold, Park);
     fn evolve(order: OrderState, event: &OrderEvent, _: &Envelope<'_>) -> OrderState {
         match (event, order) {
-            (OrderEvent::Placed { total }, _) => OrderState::Placed {
-                total: *total,
-                held: false,
-            },
+            (OrderEvent::Placed { total }, _) => OrderState::Placed { total: *total, held: false },
             (OrderEvent::Held, OrderState::Placed { total, .. }) => {
                 OrderState::Placed { total, held: true }
             }
@@ -104,9 +97,7 @@ impl Handles<Place> for Order {
         _: &Cx<'_>,
     ) -> Result<Vec<OrderEvent>, AlreadyPlaced> {
         match order {
-            OrderState::New => Ok(vec![OrderEvent::Placed {
-                total: command.total,
-            }]),
+            OrderState::New => Ok(vec![OrderEvent::Placed { total: command.total }]),
             OrderState::Placed { .. } => Err(AlreadyPlaced),
         }
     }
@@ -188,9 +179,7 @@ impl View for Spend {
 impl Folds<Order> for Spend {
     fn fold(spend: SpendState, fold: &Fold<'_, Order>) -> SpendState {
         match fold.event {
-            OrderEvent::Placed { total } => SpendState {
-                total: spend.total + total,
-            },
+            OrderEvent::Placed { total } => SpendState { total: spend.total + total },
             _ => spend,
         }
     }
@@ -245,12 +234,7 @@ impl Reacts<Emitted<Spend>> for Review {
     async fn react(&self, cx: Effects, trigger: Trigger<Emitted<Spend>>) {
         let SpendEvent::BigOrder { total } = trigger.event;
         let id = trigger.source.id().to_string();
-        let scored = cx
-            .call(Score {
-                order_id: id.clone(),
-                total,
-            })
-            .await;
+        let scored = cx.call(Score { order_id: id.clone(), total }).await;
         // An order that is not placed is left alone (upstream catches `NotPlaced`).
         match scored {
             Err(RiskUnavailable) => {
@@ -307,20 +291,10 @@ fn shop() -> Story {
 fn a_broken_rule_fails_with_the_sequence_as_a_story() {
     let not = Verify::new(&shop())
         .commands([
-            act(Place {
-                id: "A".into(),
-                total: 50,
-            }),
-            act(Place {
-                id: "A".into(),
-                total: 100,
-            }),
+            act(Place { id: "A".into(), total: 50 }),
+            act(Place { id: "A".into(), total: 100 }),
         ])
-        .answers::<Score>([
-            Ok(Scored { risk: 10 }),
-            Ok(Scored { risk: 90 }),
-            Err(RiskUnavailable),
-        ])
+        .answers::<Score>([Ok(Scored { risk: 10 }), Ok(Scored { risk: 90 }), Err(RiskUnavailable)])
         .depth(1)
         .run()
         .expect_err("a big order is placed, and a risky one held");
@@ -328,26 +302,10 @@ fn a_broken_rule_fails_with_the_sequence_as_a_story() {
     assert_eq!(
         standings(&not.report),
         [
-            (
-                rule("OnlyBigOrdersAreHeld"),
-                RuleKind::ModelInvariant,
-                Standing::Checked
-            ),
-            (
-                rule("SpendIsTheTotal"),
-                RuleKind::ModelInvariant,
-                Standing::Checked
-            ),
-            (
-                rule("NoOrderIsBig"),
-                RuleKind::ModelInvariant,
-                Standing::Broken
-            ),
-            (
-                rule("NoOrderIsHeld"),
-                RuleKind::ModelInvariant,
-                Standing::Broken
-            ),
+            (rule("OnlyBigOrdersAreHeld"), RuleKind::ModelInvariant, Standing::Checked),
+            (rule("SpendIsTheTotal"), RuleKind::ModelInvariant, Standing::Checked),
+            (rule("NoOrderIsBig"), RuleKind::ModelInvariant, Standing::Broken),
+            (rule("NoOrderIsHeld"), RuleKind::ModelInvariant, Standing::Broken),
         ]
     );
     // Each rule with the shortest sequence found that breaks it: the order

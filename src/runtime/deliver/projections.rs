@@ -60,8 +60,7 @@ impl Inner {
         if !source.on.holds(delivery.event.tag()) {
             return Vec::new();
         }
-        self.answered((source.keys)(&delivery.delivered()))
-            .map_or_else(Vec::new, by_key)
+        self.answered((source.keys)(&delivery.delivered())).map_or_else(Vec::new, by_key)
     }
 
     /// Hand one delivery to a projection, upstream's `projectionInputs`: per
@@ -128,18 +127,12 @@ impl Inner {
                 parent: None,
                 links,
                 attributes: vec![
-                    (
-                        DomainAttribute::Projection.into(),
-                        projection.as_str().into(),
-                    ),
+                    (DomainAttribute::Projection.into(), projection.as_str().into()),
                     (DomainAttribute::Key.into(), key.into()),
                     (DomainAttribute::Batch.into(), 1_i64.into()),
                     // One input is one flow.
                     (DomainAttribute::CorrelationId.into(), correlation.into()),
-                    (
-                        DomainAttribute::CorrelationIds.into(),
-                        vec![correlation.to_string()].into(),
-                    ),
+                    (DomainAttribute::CorrelationIds.into(), vec![correlation.to_string()].into()),
                 ],
                 at: self.now.into(),
             }
@@ -235,10 +228,7 @@ impl Inner {
                 )
             };
             if let Err(defect) = outcome {
-                self.failures.push(Failure::Died {
-                    task: label(),
-                    defect: defect.clone(),
-                });
+                self.failures.push(Failure::Died { task: label(), defect: defect.clone() });
                 return Err(defect);
             }
             self.apply_writes(projection, key, delivery, writes, &label)?;
@@ -333,10 +323,7 @@ impl Inner {
             )
         };
         if let Err(defect) = outcome {
-            self.failures.push(Failure::Died {
-                task: label(),
-                defect: defect.clone(),
-            });
+            self.failures.push(Failure::Died { task: label(), defect: defect.clone() });
             return Err(defect);
         }
         self.apply_writes(projection, &revision.key, given, writes, &label)
@@ -364,19 +351,13 @@ impl Inner {
                 Write::Replace { stream, events } => (stream, events.as_slice()),
             };
             if !projection.writes.contains(stream) {
-                let failure = Failure::ForeignAppend {
-                    task: label(),
-                    stream: stream.name.clone(),
-                };
+                let failure = Failure::ForeignAppend { task: label(), stream: stream.name.clone() };
                 let defect = Defect::new(failure.to_string());
                 self.failures.push(failure);
                 return Err(defect);
             }
             if let Err(unsealed) = Unsealed::check(events) {
-                let failure = Failure::UnsealedAppend {
-                    task: label(),
-                    unsealed,
-                };
+                let failure = Failure::UnsealedAppend { task: label(), unsealed };
                 let defect = Defect::new(failure.to_string());
                 self.failures.push(failure);
                 return Err(defect);
@@ -390,10 +371,7 @@ impl Inner {
                     self.replace_entries(&stream, key, &given.id, events, given.at.into());
                 }
             }
-            self.polling.access.write(Resource::Entries {
-                stream,
-                key: key.to_string(),
-            });
+            self.polling.access.write(Resource::Entries { stream, key: key.to_string() });
         }
         Ok(())
     }
@@ -431,10 +409,8 @@ impl Inner {
         let entries = self.entries.entry(slot.clone()).or_default();
         let keyed = self.entry_meta.entry(slot).or_default();
         let mut events = events.into_iter();
-        let old: Vec<(EntryVal, Rc<DeliveryId>)> = std::mem::take(entries)
-            .into_iter()
-            .zip(std::mem::take(&mut keyed.from))
-            .collect();
+        let old: Vec<(EntryVal, Rc<DeliveryId>)> =
+            std::mem::take(entries).into_iter().zip(std::mem::take(&mut keyed.from)).collect();
         for (entry, source) in old {
             if source == *from {
                 let Some(event) = events.next() else {
@@ -448,11 +424,7 @@ impl Inner {
         }
         for event in events {
             keyed.top += 1;
-            entries.push(EntryVal {
-                event,
-                seq: keyed.top,
-                at,
-            });
+            entries.push(EntryVal { event, seq: keyed.top, at });
             keyed.from.push(from.clone());
         }
     }

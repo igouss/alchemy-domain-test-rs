@@ -48,13 +48,7 @@ impl DynScenario {
     }
 
     pub(in crate::story) fn rewrite_on(self, step: RewriteStep) -> Self {
-        let RewriteStep {
-            stream,
-            key,
-            input,
-            options,
-            quietly,
-        } = step;
+        let RewriteStep { stream, key, input, options, quietly } = step;
         let id = stream.stream.key().to_string();
         let aggregate = stream.aggregate().clone();
         let shown = input.clone();
@@ -139,7 +133,6 @@ impl Quietly<DynScenario> {
 
     /// [`DynScenario::compact`], quietly.
     pub fn compact(self, stream: &StreamRef, compaction: impl Into<Name>) -> DynScenario {
-        self.0
-            .compact_on(StreamId::named(stream), Key::named(compaction), true)
+        self.0.compact_on(StreamId::named(stream), Key::named(compaction), true)
     }
 }

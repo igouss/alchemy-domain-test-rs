@@ -9,11 +9,7 @@ use std::collections::HashSet;
 
 /// The runs a story made: each sends its first command once, from no span.
 fn runs(recorder: &Recorder, first: &str) -> usize {
-    recorder
-        .named(first)
-        .iter()
-        .filter(|send| parent(send).is_none())
-        .count()
+    recorder.named(first).iter().filter(|send| parent(send).is_none()).count()
 }
 
 #[test]
@@ -40,10 +36,7 @@ fn every_run_of_a_story_is_recorded_in_traces_of_its_own() {
         .scenario()
         .when(Go)
         .then(&Start::at("s"), [StartEvent::Went])
-        .then(
-            &Log::at("l"),
-            [any_order([noted("first"), noted("second")])],
-        )
+        .then(&Log::at("l"), [any_order([noted("first"), noted("second")])])
         .check();
 
     // The two reactions write one log: the story runs once per order of them.

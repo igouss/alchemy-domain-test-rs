@@ -137,10 +137,7 @@ impl StoryFailure {
         let why = &self.0.failed.message;
         match self.0.order.as_slice() {
             [] => why.clone(),
-            order => format!(
-                "{why}\n  in another order of concurrent work: {}",
-                order.join("; ")
-            ),
+            order => format!("{why}\n  in another order of concurrent work: {}", order.join("; ")),
         }
     }
 
@@ -181,12 +178,7 @@ impl fmt::Debug for StoryFailure {
 
 impl fmt::Display for StoryFailure {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let Failure {
-            failed,
-            steps,
-            shown,
-            ..
-        } = &*self.0;
+        let Failure { failed, steps, shown, .. } = &*self.0;
         f.write_str(&self.reason())?;
         match shown {
             Shown::Reason => Ok(()),
@@ -213,10 +205,7 @@ impl StoryFailure {
     /// A story (or a spec) that stopped for `message`, at no step.
     pub(crate) fn of_run(message: String) -> StoryFailure {
         StoryFailure::failed(
-            StepFailed {
-                message,
-                ..StepFailed::default()
-            },
+            StepFailed { message, ..StepFailed::default() },
             Vec::new(),
             Shown::Reason,
         )
@@ -299,10 +288,8 @@ impl StepFailed {
         expected: impl Into<String>,
         actual: impl Into<String>,
     ) -> Self {
-        self.compared = Some(Box::new(Compared {
-            expected: expected.into(),
-            actual: actual.into(),
-        }));
+        self.compared =
+            Some(Box::new(Compared { expected: expected.into(), actual: actual.into() }));
         self
     }
     pub(crate) fn labelled(mut self, label: impl Into<String>) -> Self {
@@ -317,11 +304,7 @@ impl<F: Fn(String) -> StepFailed + Copy> Fail for F {}
 
 /// How step `step`, a step of this kind, fails.
 pub(crate) fn failing(step: usize, kind: StepKind) -> impl Fail {
-    move |message| StepFailed {
-        step,
-        message: format!("{kind}: {message}"),
-        ..Default::default()
-    }
+    move |message| StepFailed { step, message: format!("{kind}: {message}"), ..Default::default() }
 }
 
 /// How far a run got with each step, each given by its kind and its
@@ -363,10 +346,7 @@ pub(super) fn report(
             (
                 name.clone(),
                 inner.stream(model, name).map_or_else(Vec::new, |data| {
-                    data.events
-                        .iter()
-                        .map(|recorded| recorded.event.tag().to_string())
-                        .collect()
+                    data.events.iter().map(|recorded| recorded.event.tag().to_string()).collect()
                 }),
             )
         })
@@ -381,12 +361,7 @@ pub(super) fn story_reports(
     steps: &[Step],
     dialect: &dyn Dialect,
 ) -> Vec<StepReport> {
-    step_reports(
-        failure,
-        steps
-            .iter()
-            .map(|step| (step.kind(), step.describe(dialect))),
-    )
+    step_reports(failure, steps.iter().map(|step| (step.kind(), step.describe(dialect))))
 }
 
 impl StoryFailure {
@@ -397,12 +372,7 @@ impl StoryFailure {
     }
 
     fn failed(failed: StepFailed, steps: Vec<StepReport>, shown: Shown) -> StoryFailure {
-        StoryFailure(Box::new(Failure {
-            failed,
-            steps,
-            shown,
-            order: Vec::new(),
-        }))
+        StoryFailure(Box::new(Failure { failed, steps, shown, order: Vec::new() }))
     }
 }
 
@@ -421,11 +391,7 @@ fn render_report(
     for (stream, tags) in events {
         lines.push(format!(
             "    {stream}: {}",
-            if tags.is_empty() {
-                "nothing".to_string()
-            } else {
-                clip(&tags.join(" → "), 120)
-            }
+            if tags.is_empty() { "nothing".to_string() } else { clip(&tags.join(" → "), 120) }
         ));
     }
     lines.join("\n")
@@ -450,15 +416,9 @@ fn render_steps(failure: &StepFailed, steps: &[StepReport]) -> Vec<String> {
         }
         if let Some(Compared { expected, actual }) = failure.compared.as_deref() {
             // `Ref: expected X` / `     got      Y`, with the ref (if any) kept in front.
-            let label = failure
-                .label
-                .as_ref()
-                .map_or(String::new(), |label| format!("{label}: "));
+            let label = failure.label.as_ref().map_or(String::new(), |label| format!("{label}: "));
             lines.push(format!("{head}{label}expected {expected}"));
-            lines.push(format!(
-                "{indent}{}got      {actual}",
-                " ".repeat(label.chars().count())
-            ));
+            lines.push(format!("{indent}{}got      {actual}", " ".repeat(label.chars().count())));
         } else {
             lines.push(format!("{head}{}", s.summary).trim_end().to_string());
         }

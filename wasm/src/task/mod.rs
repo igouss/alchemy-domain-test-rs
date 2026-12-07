@@ -43,11 +43,7 @@ use wasm_bindgen::prelude::*;
 
 async fn perform(def: &ModelDef, cx: &Effects, effect: Effect) -> Result<JsValue, JsValue> {
     Ok(match effect {
-        Effect::Send {
-            command,
-            services,
-            command_id,
-        } => {
+        Effect::Send { command, services, command_id } => {
             let command = Val::new(command);
             let cx = providing(def, cx, services);
             match command_id {
@@ -59,25 +55,15 @@ async fn perform(def: &ModelDef, cx: &Effects, effect: Effect) -> Result<JsValue
                 },
             }
         }
-        Effect::Call {
-            system,
-            operation,
-            args,
-        } => {
+        Effect::Call { system, operation, args } => {
             let at = def.operation(&system, &operation)?;
             let operation = def.operations[at].reference();
-            settled(
-                cx.call_op(&operation, Val::new(args))
-                    .await
-                    .map_err(js::interrupted)?,
-            )?
+            settled(cx.call_op(&operation, Val::new(args)).await.map_err(js::interrupted)?)?
         }
         Effect::Scheduling(effect) => schedule(def, cx, effect).await?,
         Effect::State { aggregate, id } => {
             let stream = def.instance(&aggregate, id)?;
-            let state = cx
-                .state_of(&stream)
-                .ok_or_else(|| def.missing("aggregate", &aggregate))?;
+            let state = cx.state_of(&stream).ok_or_else(|| def.missing("aggregate", &aggregate))?;
             js(&state)?
         }
         Effect::View { view, key } => match cx.view_of(&def.view(&view)?.name, &key) {
@@ -143,13 +129,7 @@ pub async fn react(
     let trigger_js = source_of(&trigger.source);
     for (key, value) in [
         ("key", JsValue::from(trigger.key.as_str())),
-        (
-            "route",
-            trigger
-                .route
-                .as_deref()
-                .map_or(JsValue::UNDEFINED, JsValue::from),
-        ),
+        ("route", trigger.route.as_deref().map_or(JsValue::UNDEFINED, JsValue::from)),
         ("event", event),
         ("state", state),
         ("envelope", envelope),
@@ -157,10 +137,7 @@ pub async fn react(
         let _ = js_sys::Reflect::set(&trigger_js, &key.into(), &value);
     }
     let react = def.policies[index].react.clone();
-    run_task(&def, &cx, |fx| {
-        react.call3(&JsValue::UNDEFINED, &trigger_js, &fx, run.value())
-    })
-    .await;
+    run_task(&def, &cx, |fx| react.call3(&JsValue::UNDEFINED, &trigger_js, &fx, run.value())).await;
 }
 
 /// `{ok: true, value}` or `{ok: false, error}`, as a result.
@@ -208,10 +185,7 @@ pub async fn saga(
     let key = JsValue::from(key);
     let cause = cause_js(cx.run_cause());
     let ended = run_task(&def, &cx, |fx| {
-        saga.run.apply(
-            &JsValue::UNDEFINED,
-            &Array::of5(&key, &input, &fx, run.value(), &cause),
-        )
+        saga.run.apply(&JsValue::UNDEFINED, &Array::of5(&key, &input, &fx, run.value(), &cause))
     })
     .await;
     match result_of(&ended) {

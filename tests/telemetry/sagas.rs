@@ -13,11 +13,7 @@ fn transfer(amount: i64) -> RequestTransfer {
     }
 }
 fn requested(amount: i64) -> TransferEvent {
-    TransferEvent::TransferRequested {
-        from: "a-1".into(),
-        to: "a-2".into(),
-        amount: amount.into(),
-    }
+    TransferEvent::TransferRequested { from: "a-1".into(), to: "a-2".into(), amount: amount.into() }
 }
 
 #[test]
@@ -29,10 +25,7 @@ fn a_saga_run_starts_its_own_trace_linked_to_the_policy_that_started_it() {
         .when(transfer(200))
         .then(&Account::at("a-1"), [withdrawn(200, 300)])
         .then(&Account::at("a-2"), [deposited(200, 200)])
-        .then(
-            &Transfer::at("t-1"),
-            [requested(200), TransferEvent::TransferCompleted],
-        )
+        .then(&Transfer::at("t-1"), [requested(200), TransferEvent::TransferCompleted])
         .saga::<ExecuteTransfer>("t-1", SagaStatus::Completed(()))
         .check();
 
@@ -60,16 +53,10 @@ fn a_saga_run_starts_its_own_trace_linked_to_the_policy_that_started_it() {
     ] {
         let send = one(&recorder, name);
         assert_eq!(parent(&send), Some(&run.context), "{name}");
-        assert_eq!(
-            text(&send, DomainAttribute::CorrelationId).as_deref(),
-            Some("story:2")
-        );
+        assert_eq!(text(&send, DomainAttribute::CorrelationId).as_deref(), Some("story:2"));
     }
     let settle = one(&recorder, "Domain.decide Transfer.SettleTransfer");
-    assert_eq!(
-        text(&settle, DomainAttribute::CorrelationId).as_deref(),
-        Some("story:2")
-    );
+    assert_eq!(text(&settle, DomainAttribute::CorrelationId).as_deref(), Some("story:2"));
     let completed = [
         (DomainAttribute::Kind, "saga"),
         (DomainAttribute::Consumer, "ExecuteTransfer"),
@@ -87,11 +74,7 @@ fn a_saga_run_a_story_starts_is_its_own_flow() {
         .given(&Account::at("a-1"), [deposited(50, 50)])
         .start::<ExecuteTransfer>(
             "t-9",
-            TransferInput {
-                from: "a-1".into(),
-                to: "a-2".into(),
-                amount: 20.into(),
-            },
+            TransferInput { from: "a-1".into(), to: "a-2".into(), amount: 20.into() },
         )
         .then(&Account::at("a-1"), [withdrawn(20, 30)])
         .then(&Account::at("a-2"), [deposited(20, 20)])
@@ -103,15 +86,9 @@ fn a_saga_run_a_story_starts_is_its_own_flow() {
     // named after the run's key (upstream's `cause?.correlationId ?? executionId`).
     let run = one(&recorder, "Domain.saga ExecuteTransfer");
     assert_eq!((parent(&run), linked(&run).len()), (None, 0));
-    assert_eq!(
-        text(&run, DomainAttribute::CorrelationId).as_deref(),
-        Some("t-9")
-    );
+    assert_eq!(text(&run, DomainAttribute::CorrelationId).as_deref(), Some("t-9"));
     let withdrawal = one(&recorder, "Domain.decide Account.WithdrawMoney");
-    assert_eq!(
-        text(&withdrawal, DomainAttribute::CorrelationId).as_deref(),
-        Some("t-9")
-    );
+    assert_eq!(text(&withdrawal, DomainAttribute::CorrelationId).as_deref(), Some("t-9"));
     all_ended_well(&recorder);
 }
 
@@ -126,9 +103,7 @@ fn a_refused_run_counts_its_rejection() {
         .clock(Timestamp::parse("2026-01-02T00:00:00Z").expect("a time"))
         .then(
             &Transfer::at("t-1"),
-            [TransferEvent::TransferFailed {
-                reason: "not approved".into(),
-            }],
+            [TransferEvent::TransferFailed { reason: "not approved".into() }],
         )
         .saga::<ExecuteTransfer>("t-1", SagaStatus::Rejected(TransferRefused::NotApproved))
         .check();

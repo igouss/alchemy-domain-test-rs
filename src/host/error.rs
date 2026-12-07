@@ -260,12 +260,7 @@ pub struct ClockMovedBack {
 
 impl fmt::Display for ClockMovedBack {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "the clock cannot move back, from {} to {}",
-            self.now.to_iso(),
-            self.at.to_iso()
-        )
+        write!(f, "the clock cannot move back, from {} to {}", self.now.to_iso(), self.at.to_iso())
     }
 }
 
@@ -278,16 +273,9 @@ impl std::error::Error for ClockMovedBack {}
 #[derive(Clone, Debug, PartialEq)]
 pub enum NotRewritten {
     /// No run under the receipt's id ran on its instance.
-    NeverRan {
-        stream: StreamRef,
-        rewrite_id: String,
-    },
+    NeverRan { stream: StreamRef, rewrite_id: String },
     /// A view or a projection failed taking the run's revisions.
-    Untaken {
-        stream: StreamRef,
-        rewrite_id: String,
-        failures: Vec<Failure>,
-    },
+    Untaken { stream: StreamRef, rewrite_id: String, failures: Vec<Failure> },
 }
 
 impl fmt::Display for NotRewritten {
@@ -296,15 +284,9 @@ impl fmt::Display for NotRewritten {
             NotRewritten::NeverRan { stream, rewrite_id } => {
                 write!(f, "no rewrite ran on {stream} under the id {rewrite_id}")
             }
-            NotRewritten::Untaken {
-                stream,
-                rewrite_id,
-                failures,
-            } => {
+            NotRewritten::Untaken { stream, rewrite_id, failures } => {
                 write!(f, "the rewrite {rewrite_id} of {stream} was not taken:")?;
-                failures
-                    .iter()
-                    .try_for_each(|failure| write!(f, " {failure}."))
+                failures.iter().try_for_each(|failure| write!(f, " {failure}."))
             }
         }
     }

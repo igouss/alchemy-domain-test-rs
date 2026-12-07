@@ -127,17 +127,9 @@ impl Handles<TurnOn> for Gadgets {
         let pair = if c.pair.left <= c.pair.right {
             c.pair.clone()
         } else {
-            Pair {
-                left: c.pair.right,
-                right: c.pair.left,
-            }
+            Pair { left: c.pair.right, right: c.pair.left }
         };
-        Ok(vec![Gadget::On {
-            level,
-            label: String::new(),
-            pair,
-            seen: BTreeMap::new(),
-        }])
+        Ok(vec![Gadget::On { level, label: String::new(), pair, seen: BTreeMap::new() }])
     }
     fn reply(_: &Gadget, _: &TurnOn) {}
 }
@@ -145,14 +137,8 @@ impl Handles<TurnOn> for Gadgets {
 #[test]
 fn the_derive_builds_every_shape_and_keeps_a_range() {
     let proof = Prove::<Gadgets>::new().run();
-    assert!(
-        proof.verdict("Levels", "Wrap").unwrap().is_proved(),
-        "{proof}"
-    );
-    assert!(
-        proof.verdict("Levels", "TurnOn").unwrap().is_proved(),
-        "{proof}"
-    );
+    assert!(proof.verdict("Levels", "Wrap").unwrap().is_proved(), "{proof}");
+    assert!(proof.verdict("Levels", "TurnOn").unwrap().is_proved(), "{proof}");
     let Verdict::Violated(c) = proof.verdict("Levels", "WrapAny").unwrap() else {
         panic!("{proof}")
     };

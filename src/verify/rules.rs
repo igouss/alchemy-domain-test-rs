@@ -19,14 +19,8 @@ impl Verify {
     pub(super) fn proofs(&mut self, undone: &mut Vec<String>) -> Vec<Proof> {
         let mut proofs: Vec<Proof> = Vec::new();
         for prover in &self.of.provers {
-            let Proven {
-                proof,
-                counterexamples,
-            } = prover.prove();
-            if proofs
-                .iter()
-                .any(|other| other.aggregate == proof.aggregate)
-            {
+            let Proven { proof, counterexamples } = prover.prove();
+            if proofs.iter().any(|other| other.aggregate == proof.aggregate) {
                 undone.push(format!(
                     "{} is proved by more than one prover: give Verify one for each aggregate",
                     proof.aggregate
@@ -63,9 +57,7 @@ impl Verify {
         };
         let story = |id: &RuleId| tally.kept.get(id).map(|(broken, _)| steps(&broken.shown));
         for aggregate in &model.aggregates {
-            let proof = proofs
-                .iter()
-                .find(|proof| aggregate.name == proof.aggregate);
+            let proof = proofs.iter().find(|proof| aggregate.name == proof.aggregate);
             let kinds = aggregate
                 .invariants
                 .iter()
@@ -108,11 +100,7 @@ impl Verify {
                 });
             }
         }
-        for kind in [
-            RuleKind::ModelInvariant,
-            RuleKind::Relation,
-            RuleKind::Eventually,
-        ] {
+        for kind in [RuleKind::ModelInvariant, RuleKind::Relation, RuleKind::Eventually] {
             for rule in model.rules(kind) {
                 let id = rule.id.clone();
                 let seen = looked(Looked::Held(id.clone()));
@@ -131,11 +119,7 @@ impl Verify {
             let id = rule.id.clone();
             let seen = looked(Looked::Reached(id.clone()));
             rules.push(Rule {
-                standing: if seen > 0 {
-                    Standing::Reached
-                } else {
-                    Standing::Unreached
-                },
+                standing: if seen > 0 { Standing::Reached } else { Standing::Unreached },
                 id,
                 kind: RuleKind::Sometimes,
                 seen,
@@ -162,22 +146,14 @@ impl Verify {
         };
         let failing = |rows: &[Row]| rows.iter().find(|row| !row.verdict.is_proved()).cloned();
         failing(&proved.commands)
-            .map(|row| Unproved::Verdict {
-                command: row.command,
-                verdict: row.verdict,
-            })
+            .map(|row| Unproved::Verdict { command: row.command, verdict: row.verdict })
             .or_else(|| (proved.initial == Some(false)).then_some(Unproved::Initially))
             .or_else(|| {
-                failing(&proof.fits.commands).map(|row| Unproved::Leaves {
-                    command: row.command,
-                    verdict: row.verdict,
-                })
+                failing(&proof.fits.commands)
+                    .map(|row| Unproved::Leaves { command: row.command, verdict: row.verdict })
             })
             .or_else(|| (!proof.fits.initial).then_some(Unproved::StartsOutside))
-            .or_else(|| {
-                self.uncovered(aggregate, proof, proved)
-                    .map(Unproved::NotCovered)
-            })
+            .or_else(|| self.uncovered(aggregate, proof, proved).map(Unproved::NotCovered))
     }
 
     /// How a proof of a rule of an aggregate falls short of the model: a
@@ -215,9 +191,7 @@ impl Verify {
             .or_else(|| {
                 (self.of.provided.iter())
                     .find(|provided| !proof.contexts.iter().any(|varied| varied.id == provided.id))
-                    .map(|provided| Gap::Service {
-                        service: provided.name,
-                    })
+                    .map(|provided| Gap::Service { service: provided.name })
             })
     }
 }
@@ -231,12 +205,10 @@ pub(super) fn required(rules: &[Rule], ids: &[RuleId]) -> Vec<String> {
             )),
             Some(rule) => match rule.standing {
                 Standing::Proved | Standing::Broken => None,
-                Standing::Checked => Some(format!(
-                    "{name} is required to be proved, and is only checked"
-                )),
-                _ => Some(format!(
-                    "{name} is required to be proved, and is not looked at"
-                )),
+                Standing::Checked => {
+                    Some(format!("{name} is required to be proved, and is only checked"))
+                }
+                _ => Some(format!("{name} is required to be proved, and is not looked at")),
             },
         })
         .collect()

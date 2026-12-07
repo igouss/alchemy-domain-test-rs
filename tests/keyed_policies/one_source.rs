@@ -37,20 +37,14 @@ impl Handles<Book> for Booking {
         command.id.clone()
     }
     fn decide((): &(), cmd: &Book, _: &Cx<'_>) -> Result<Vec<BookingEvent>, Never> {
-        Ok(vec![BookingEvent::Booked {
-            org: cmd.org.clone(),
-            guest: cmd.guest.clone(),
-        }])
+        Ok(vec![BookingEvent::Booked { org: cmd.org.clone(), guest: cmd.guest.clone() }])
     }
     fn reply((): &(), _: &Book) {}
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
 pub enum FeedEvent {
-    Noted {
-        booking: String,
-        route: Option<String>,
-    },
+    Noted { booking: String, route: Option<String> },
 }
 
 /// A feed per org (or per guest).
@@ -82,10 +76,7 @@ impl Handles<Note> for Feed {
         command.feed.clone()
     }
     fn decide((): &(), cmd: &Note, _: &Cx<'_>) -> Result<Vec<FeedEvent>, Never> {
-        Ok(vec![FeedEvent::Noted {
-            booking: cmd.booking.clone(),
-            route: cmd.route.clone(),
-        }])
+        Ok(vec![FeedEvent::Noted { booking: cmd.booking.clone(), route: cmd.route.clone() }])
     }
     fn reply((): &(), _: &Note) {}
 }
@@ -132,18 +123,11 @@ fn story() -> Story {
 }
 
 fn book(id: &str, org: &str, guest: Option<&str>) -> Book {
-    Book {
-        id: id.into(),
-        org: org.into(),
-        guest: guest.map(String::from),
-    }
+    Book { id: id.into(), org: org.into(), guest: guest.map(String::from) }
 }
 
 fn noted(booking: &str, route: &str) -> FeedEvent {
-    FeedEvent::Noted {
-        booking: booking.into(),
-        route: Some(route.into()),
-    }
+    FeedEvent::Noted { booking: booking.into(), route: Some(route.into()) }
 }
 
 #[test]
@@ -152,13 +136,7 @@ fn a_policy_runs_under_the_keys_and_routes_it_names() {
     story()
         .scenario()
         .when(book("b-1", "acme", Some("sam")))
-        .then(
-            &b1,
-            [BookingEvent::Booked {
-                org: "acme".into(),
-                guest: Some("sam".into()),
-            }],
-        )
+        .then(&b1, [BookingEvent::Booked { org: "acme".into(), guest: Some("sam".into()) }])
         .then(&acme, [noted("b-1", "org")])
         .then(&sam, [noted("b-1", "guest")])
         .check();
@@ -181,10 +159,7 @@ impl Handles<BookTwo> for Feed {
         command.org.clone()
     }
     fn decide((): &(), _: &BookTwo, _: &Cx<'_>) -> Result<Vec<FeedEvent>, Never> {
-        Ok(vec![FeedEvent::Noted {
-            booking: "two".into(),
-            route: None,
-        }])
+        Ok(vec![FeedEvent::Noted { booking: "two".into(), route: None }])
     }
     fn reply((): &(), _: &BookTwo) {}
 }
@@ -237,20 +212,15 @@ impl Reacts<Booking> for NoteBookingsByInstance {
 }
 
 fn fanned(keyed: bool) -> Scenario<impl Sized> {
-    let model = Model::builder("Bookings")
-        .aggregate::<Booking>()
-        .aggregate::<Feed>()
-        .policy::<FanOut>();
+    let model =
+        Model::builder("Bookings").aggregate::<Booking>().aggregate::<Feed>().policy::<FanOut>();
     let model = if keyed {
         model.policy::<NoteBookings>()
     } else {
         model.policy::<NoteBookingsByInstance>()
     };
     let acme = Feed::at("acme");
-    let booked = BookingEvent::Booked {
-        org: "acme".into(),
-        guest: None,
-    };
+    let booked = BookingEvent::Booked { org: "acme".into(), guest: None };
     Story::new(model.build().unwrap())
         .scenario()
         .when(BookTwo { org: "acme".into() })
@@ -259,10 +229,7 @@ fn fanned(keyed: bool) -> Scenario<impl Sized> {
         .then(
             &acme,
             [
-                FeedEvent::Noted {
-                    booking: "two".into(),
-                    route: None,
-                },
+                FeedEvent::Noted { booking: "two".into(), route: None },
                 noted("b-1", "org"),
                 noted("b-2", "org"),
             ],
@@ -275,9 +242,7 @@ fn triggers_for_one_key_run_in_order_whatever_instance_they_come_from() {
     // reactions run in turn, so the feed has them in the order they were booked.
     fanned(true).check();
     // Keyed by instance, the reactions write the feed in either order.
-    let failed = fanned(false)
-        .outcome()
-        .expect_err("another order is explored");
+    let failed = fanned(false).outcome().expect_err("another order is explored");
     assert_eq!(
         failed.reason(),
         "Then: on Feed/acme\n  expected [Noted { booking: \"two\", route: None }, Noted { booking: \"b-1\", route: Some(\"org\") }, Noted { booking: \"b-2\", route: Some(\"org\") }]\n  actual   [Noted { booking: \"two\", route: None }, Noted { booking: \"b-2\", route: Some(\"org\") }, Noted { booking: \"b-1\", route: Some(\"org\") }]\n  The same events, in another order. 3 different commands wrote them in step 1; if the model does not order them, wrap them in any_order(...)\n  in another order of concurrent work: policy NoteBookings ← Booked (Booking/b-2#1) ran before policy NoteBookings ← Booked (Booking/b-1#1)"

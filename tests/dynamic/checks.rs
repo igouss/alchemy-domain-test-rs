@@ -26,11 +26,7 @@ fn counters() -> Origin {
 
 /// A query that answers 0.
 fn zero(name: &'static str) -> QuerySpec {
-    QuerySpec::single(name, |_| {
-        Ok(Rc::new(|_: &Val, _: &_| {
-            Ok(Exit::Success(msg("Zero", "", 0)))
-        }))
-    })
+    QuerySpec::single(name, |_| Ok(Rc::new(|_: &Val, _: &_| Ok(Exit::Success(msg("Zero", "", 0))))))
 }
 
 #[test]
@@ -46,10 +42,7 @@ fn a_policy_that_reacts_to_an_event_no_source_emits_is_refused() {
             event: "Removed".into(),
         }]
     );
-    assert_eq!(
-        refused[0].to_string(),
-        "Policy Echo: none of Counter emits 'Removed'"
-    );
+    assert_eq!(refused[0].to_string(), "Policy Echo: none of Counter emits 'Removed'");
 }
 
 #[test]
@@ -63,16 +56,10 @@ fn a_query_named_like_an_aggregate_s_command_is_refused() {
 #[test]
 fn a_query_waits_only_for_what_the_model_holds() {
     let seen = || zero("Seen").waits_for(Wait::View("Totals".into()));
-    model()
-        .query(seen())
-        .build()
-        .expect("Totals is the model's");
+    model().query(seen()).build().expect("Totals is the model's");
     assert_eq!(
         problems(model().query(seen().waits_for(Wait::Projection("Ledger".into())))),
-        [DefinitionProblem::UnknownWait {
-            query: "Seen".into(),
-            read: "Ledger".into(),
-        }]
+        [DefinitionProblem::UnknownWait { query: "Seen".into(), read: "Ledger".into() }]
     );
 }
 
@@ -101,18 +88,12 @@ fn reaching(changes: &'static str) -> Story {
             ProjectionSpec::new("Adds", |_| Ok(Rc::new(Unfollowing)))
                 .source(ProjectionSourceSpec::new(counters()).on(["Added"])),
         )
-        .rewrite(
-            RewriteSpec::new("Double", "Counter")
-                .changes([changes])
-                .event(|_: &Val, event: &Val, _: &_| {
-                    let tag = if event.tag() == "Added" {
-                        "Added"
-                    } else {
-                        "Noted"
-                    };
-                    Ok(Ok(Some(msg(tag, "c-1", of(event).n * 2))))
-                }),
-        );
+        .rewrite(RewriteSpec::new("Double", "Counter").changes([changes]).event(
+            |_: &Val, event: &Val, _: &_| {
+                let tag = if event.tag() == "Added" { "Added" } else { "Noted" };
+                Ok(Ok(Some(msg(tag, "c-1", of(event).n * 2))))
+            },
+        ));
     Story::new(model.build().expect("the model is well defined"))
 }
 
@@ -124,9 +105,7 @@ fn a_rewrite_reaches_a_projection_by_the_tags_it_changes_and_the_projection_take
             .rewrite(&counter(), "Double", msg("Double", "", 0))
     };
     // It changes only `Noted`, which `Adds` does not take.
-    doubled()
-        .outcome(&reaching("Noted"))
-        .unwrap_or_else(|halt| panic!("{halt:?}"));
+    doubled().outcome(&reaching("Noted")).unwrap_or_else(|halt| panic!("{halt:?}"));
     // It changes `Added`, which `Adds` takes: the run's handlers refuse the model.
     let Err(Halt::Refused(refused)) = doubled().outcome(&reaching("Added")) else {
         panic!("Adds does not follow Double");
@@ -152,9 +131,7 @@ fn a_rewrite_with_no_event_handler_reaches_nothing() {
         .given(&counter(), [msg("Added", "c-1", 1)])
         .rewrite(&counter(), "Nothing", msg("Nothing", "", 0))
         .state(&counter(), Check::equals(msg("Count", "", 1)))
-        .outcome(&Story::new(
-            model.build().expect("the model is well defined"),
-        ))
+        .outcome(&Story::new(model.build().expect("the model is well defined")))
         .unwrap_or_else(|halt| panic!("{halt:?}"));
 }
 
@@ -174,9 +151,7 @@ fn a_rewrite_reaches_a_projection_through_a_view_that_passes_on_what_it_takes() 
         );
     let Err(Halt::Refused(refused)) = DynScenario::new()
         .given(&counter(), [msg("Added", "c-1", 1)])
-        .outcome(&Story::new(
-            model.build().expect("the model is well defined"),
-        ))
+        .outcome(&Story::new(model.build().expect("the model is well defined")))
     else {
         panic!("Passed does not follow Double");
     };
@@ -198,16 +173,11 @@ fn a_rewrite_whose_handler_dies_changes_nothing() {
     let failed = DynScenario::new()
         .given(&counter(), [msg("Added", "c-1", 1)])
         .rewrite(&counter(), "Blank", msg("Blank", "", 0))
-        .outcome(&Story::new(
-            model.build().expect("the model is well defined"),
-        ))
+        .outcome(&Story::new(model.build().expect("the model is well defined")))
         .expect_err("the rewrite dies");
     let Halt::Failed(failed) = failed else {
         panic!("the story fails: {failed:?}");
     };
     assert_eq!(failed.reason(), "Rewrite: Blank returned nothing");
-    assert_eq!(
-        touched(&failed),
-        [(StreamRef::aggregate("Counter", "c-1"), vec!["Added"])]
-    );
+    assert_eq!(touched(&failed), [(StreamRef::aggregate("Counter", "c-1"), vec!["Added"])]);
 }

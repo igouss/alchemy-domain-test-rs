@@ -15,18 +15,12 @@ pub enum Unproved {
     /// A relation of the model: upstream's relation proof is not ported.
     Relation,
     /// The proof fails on this command.
-    Verdict {
-        command: &'static str,
-        verdict: Verdict,
-    },
+    Verdict { command: &'static str, verdict: Verdict },
     /// Every command keeps it, and the initial state breaks it.
     Initially,
     /// Every command keeps it from a state its type allows, and this
     /// command may leave one it does not: no proof starts from there.
-    Leaves {
-        command: &'static str,
-        verdict: Verdict,
-    },
+    Leaves { command: &'static str, verdict: Verdict },
     /// Every command keeps it from a state its type allows, and the
     /// initial state is not one.
     StartsOutside,
@@ -40,16 +34,10 @@ pub enum Gap {
     /// A command the model's aggregate lists that the proof does not
     /// decide, or does not hold a rule against, whether or not anything
     /// sends it: the prover left it out.
-    Command {
-        aggregate: &'static str,
-        command: String,
-    },
+    Command { aggregate: &'static str, command: String },
     /// A decision of the model reads the aggregate, and may record on it: a
     /// decision is not proved.
-    Decision {
-        aggregate: &'static str,
-        decision: String,
-    },
+    Decision { aggregate: &'static str, decision: String },
     /// `Verify` provides a service the proof takes as absent.
     Service { service: &'static str },
 }
@@ -61,10 +49,7 @@ impl fmt::Display for Gap {
                 f,
                 "{command} is a command of {aggregate} that the proof does not cover: its prover left it out"
             ),
-            Gap::Decision {
-                aggregate,
-                decision,
-            } => write!(
+            Gap::Decision { aggregate, decision } => write!(
                 f,
                 "the decision {decision} reads {aggregate} and may record on it, and a decision is not proved"
             ),

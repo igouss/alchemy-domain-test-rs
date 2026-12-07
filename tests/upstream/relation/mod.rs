@@ -40,23 +40,12 @@ fn relations_each_sides_decisions_keep_are_checked() {
     assert_eq!(
         standings(&report),
         [
-            (
-                rule_id("AMemberIsInTheirSeat"),
-                RuleKind::Relation,
-                Standing::Checked
-            ),
-            (
-                rule_id("ATakenSeatHasItsMember"),
-                RuleKind::Relation,
-                Standing::Checked
-            ),
+            (rule_id("AMemberIsInTheirSeat"), RuleKind::Relation, Standing::Checked),
+            (rule_id("ATakenSeatHasItsMember"), RuleKind::Relation, Standing::Checked),
         ]
     );
     for rule in &report.rules {
-        assert!(
-            matches!(rule.unproved, Some(Unproved::Relation)),
-            "{report}"
-        );
+        assert!(matches!(rule.unproved, Some(Unproved::Relation)), "{report}");
     }
     assert_eq!(
         report.to_string(),
@@ -79,11 +68,8 @@ fn a_relation_is_checked_and_asking_for_it_to_be_proved_fails() {
     let report = verify().walks(20, 12).run().expect("the relation holds");
     let id = RuleId::new("Vague", "ASeatedMembersSeatIsTaken");
     assert_eq!(rule(&report, &id).standing, Standing::Checked);
-    let not = verify()
-        .walks(0, 0)
-        .require_proved([id])
-        .run()
-        .expect_err("a relation is not proved");
+    let not =
+        verify().walks(0, 0).require_proved([id]).run().expect_err("a relation is not proved");
     assert_eq!(
         not.message,
         [
@@ -103,19 +89,13 @@ fn a_relation_is_checked_and_asking_for_it_to_be_proved_fails() {
 fn a_relation_one_decision_breaks_fails_with_the_commands_that_break_it() {
     let not = Verify::new(&Story::new(careless()))
         .commands([
-            act(JoinClub {
-                member: "m-1".into(),
-                seat: "s-1".into(),
-            }),
+            act(JoinClub { member: "m-1".into(), seat: "s-1".into() }),
             act(ClearSeat { seat: "s-1".into() }),
         ])
         .walks(20, 12)
         .run()
         .expect_err("a seat is cleared from under its member");
-    let broken = rule(
-        &not.report,
-        &RuleId::new("Careless", "AMemberIsInTheirSeat"),
-    );
+    let broken = rule(&not.report, &RuleId::new("Careless", "AMemberIsInTheirSeat"));
     assert_eq!(broken.standing, Standing::Broken);
     assert_eq!(commands(broken), ["JoinClub", "ClearSeat"]);
     assert_eq!(
@@ -223,10 +203,7 @@ fn an_aggregates_own_command_that_breaks_a_relation_is_found_by_the_search() {
         .expect("the park is well defined");
     let not = Verify::new(&Story::new(park))
         .commands([
-            act(SitDown {
-                member: "m-1".into(),
-                bench: "b-1".into(),
-            }),
+            act(SitDown { member: "m-1".into(), bench: "b-1".into() }),
             act(Vacate { id: "b-1".into() }),
         ])
         .walks(20, 12)

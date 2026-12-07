@@ -37,10 +37,7 @@ pub fn failed(error: JsValue) -> JsValue {
 
 /// Upstream's `CommandIdReused`: `{_tag: "CommandIdReused", commandId}`.
 pub fn reused(reused: CommandIdReused) -> JsValue {
-    js::object(&[
-        ("_tag", "CommandIdReused".into()),
-        ("commandId", reused.command_id.into()),
-    ])
+    js::object(&[("_tag", "CommandIdReused".into()), ("commandId", reused.command_id.into())])
 }
 
 /// A value the runtime hands back, for JavaScript.
@@ -48,9 +45,7 @@ pub fn reused(reused: CommandIdReused) -> JsValue {
 /// # Errors
 /// The value is not one the binding gave the runtime.
 pub fn js(value: &Val) -> Result<JsValue, JsValue> {
-    js_of(value, "a value")
-        .map(JsVal::to_js)
-        .map_err(|fault| js::error_of(&fault))
+    js_of(value, "a value").map(JsVal::to_js).map_err(|fault| js::error_of(&fault))
 }
 
 /// `{ok: true, value}` or `{ok: false, error}`, for JavaScript.
@@ -83,26 +78,16 @@ pub fn receipt(sent: Result<Receipt<Val>, Val>) -> Result<JsValue, JsValue> {
         ]))
     };
     let first = receipt.commits.first();
-    let events = (receipt.events.iter())
-        .map(js)
-        .collect::<Result<Array, JsValue>>()?;
+    let events = (receipt.events.iter()).map(js).collect::<Result<Array, JsValue>>()?;
     Ok(js::object(&[
         ("ok", true.into()),
         ("value", js(&receipt.reply)?),
-        (
-            "stream",
-            first
-                .map_or_else(String::new, |c| c.stream.to_string())
-                .into(),
-        ),
+        ("stream", first.map_or_else(String::new, |c| c.stream.to_string()).into()),
         ("version", js::int(first.map_or(0, |c| c.version))?),
         ("events", events.into()),
         (
             "commits",
-            (receipt.commits.iter())
-                .map(commit)
-                .collect::<Result<Array, JsValue>>()?
-                .into(),
+            (receipt.commits.iter()).map(commit).collect::<Result<Array, JsValue>>()?.into(),
         ),
     ]))
 }
@@ -278,10 +263,7 @@ pub fn services(services: &JsValue, what: &str) -> Result<Provided, JsValue> {
         .iter()
         .map(|entry| {
             let entry = Array::from(&entry);
-            Ok((
-                js::string(&entry.get(0), "a service's key")?,
-                JsVal::from_js(&entry.get(1))?,
-            ))
+            Ok((js::string(&entry.get(0), "a service's key")?, JsVal::from_js(&entry.get(1))?))
         })
         .collect()
 }
@@ -310,18 +292,14 @@ pub fn due(when: &JsValue, what: &str) -> Result<Due, JsValue> {
     let at = get(when, "at");
     let after = get(when, "after");
     let due = match (at.is_undefined(), after.is_undefined()) {
-        (false, true) => Due::at(Timestamp::from_millis(js::nearest(
-            &at,
-            &format!("{what}'s at"),
-        )?)),
-        (true, false) => Due::after(Duration::from_millis(js::millis(
-            &after,
-            &format!("{what}'s after"),
-        )?)),
+        (false, true) => {
+            Due::at(Timestamp::from_millis(js::nearest(&at, &format!("{what}'s at"))?))
+        }
+        (true, false) => {
+            Due::after(Duration::from_millis(js::millis(&after, &format!("{what}'s after"))?))
+        }
         _ => {
-            return Err(invalid(format!(
-                "{what} takes {{at: millis}} or {{after: millis}}"
-            )));
+            return Err(invalid(format!("{what} takes {{at: millis}} or {{after: millis}}")));
         }
     };
     let id = js::optional_string(&get(when, "commandId"), &format!("{what}'s commandId"))?;

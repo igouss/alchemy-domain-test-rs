@@ -29,16 +29,12 @@ pub struct Variants<E> {
 
 impl<E> Variants<E> {
     /// Every variant.
-    pub const ALL: Variants<E> = Variants {
-        paths: None,
-        event: PhantomData,
-    };
+    pub const ALL: Variants<E> = Variants { paths: None, event: PhantomData };
 
     /// The tags of the variants it holds; `None` when it holds every one.
     #[must_use]
     pub fn tags(&self) -> Option<impl Iterator<Item = &'static str>> {
-        self.paths
-            .map(|paths| paths.iter().map(|path| variant_name(path)))
+        self.paths.map(|paths| paths.iter().map(|path| variant_name(path)))
     }
 }
 
@@ -59,10 +55,7 @@ impl<E: VariantTags> Variants<E> {
             }
             at += 1;
         }
-        Some(Variants {
-            paths: Some(paths),
-            event: PhantomData,
-        })
+        Some(Variants { paths: Some(paths), event: PhantomData })
     }
 }
 
@@ -117,10 +110,7 @@ impl<E> Debug for Variants<E> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self.tags() {
             None => f.write_str("Variants::ALL"),
-            Some(tags) => f
-                .debug_tuple("Variants")
-                .field(&tags.collect::<Vec<_>>())
-                .finish(),
+            Some(tags) => f.debug_tuple("Variants").field(&tags.collect::<Vec<_>>()).finish(),
         }
     }
 }

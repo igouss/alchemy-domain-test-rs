@@ -44,10 +44,7 @@ impl fmt::Debug for DynSpec {
 
 impl Default for DynSpec {
     fn default() -> DynSpec {
-        DynSpec {
-            steps: Vec::new(),
-            dialect: Rc::new(RustDialect),
-        }
+        DynSpec { steps: Vec::new(), dialect: Rc::new(RustDialect) }
     }
 }
 
@@ -73,20 +70,14 @@ impl DynSpec {
     /// is not asserted). A rejection or a defect fails the spec here.
     pub fn setup(self, command: Val) -> Self {
         let named = Key::named(command.tag().to_string());
-        self.step(SpecStep::Setup {
-            command: named,
-            value: command,
-        })
+        self.step(SpecStep::Setup { command: named, value: command })
     }
 
     /// Send a command, whose outcome the next steps assert: a rejection
     /// must be asserted by the next step, or the spec fails.
     pub fn when(self, command: Val) -> Self {
         let named = Key::named(command.tag().to_string());
-        self.step(SpecStep::When {
-            command: named,
-            value: command,
-        })
+        self.step(SpecStep::When { command: named, value: command })
     }
 
     /// The last command (or query) was rejected with exactly this rejection.
@@ -113,12 +104,7 @@ impl DynSpec {
         value: impl Debug + 'static,
     ) -> Self {
         let value = Rc::new(value);
-        self.step(SpecStep::Provide {
-            service,
-            key,
-            value: value.clone(),
-            shown: value,
-        })
+        self.step(SpecStep::Provide { service, key, value: value.clone(), shown: value })
     }
 
     /// Set the system's clock: a time, or text that is not one, which fails

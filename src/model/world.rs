@@ -34,10 +34,7 @@ impl<'a> World<'a> {
             .iter()
             .filter(move |instance| Some(instance.aggregate) == aggregate)
             .filter_map(|instance| {
-                Some((
-                    Ref::new(instance.id()),
-                    instance.state.downcast_ref::<A::State>()?,
-                ))
+                Some((Ref::new(instance.id()), instance.state.downcast_ref::<A::State>()?))
             })
     }
 
@@ -68,9 +65,7 @@ impl<'a> World<'a> {
         self.inner
             .emitted
             .get(&(Name::of_static(V::NAME), key.to_string()))
-            .map_or_else(Vec::new, |log| {
-                log.iter().filter_map(emission::<V>).collect()
-            })
+            .map_or_else(Vec::new, |log| log.iter().filter_map(emission::<V>).collect())
     }
 
     /// Every key of a view, in key order.
@@ -155,10 +150,7 @@ impl<'a> World<'a> {
             let related: Vec<Related<'_>> = (chosen.iter())
                 .map(|at| {
                     let instance = &self.inner.streams[*at];
-                    Related {
-                        id: instance.id(),
-                        state: &instance.state,
-                    }
+                    Related { id: instance.id(), state: &instance.state }
                 })
                 .collect();
             return holds(&related);

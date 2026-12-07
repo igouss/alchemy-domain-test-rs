@@ -13,28 +13,16 @@ fn opened(owner: &str) -> AccountEvent {
     }
 }
 fn deposited(amount: i64, balance_after: i64) -> AccountEvent {
-    AccountEvent::MoneyDeposited {
-        amount: amount.into(),
-        balance_after: balance_after.into(),
-    }
+    AccountEvent::MoneyDeposited { amount: amount.into(), balance_after: balance_after.into() }
 }
 fn withdrawn(amount: i64, balance_after: i64) -> AccountEvent {
-    AccountEvent::MoneyWithdrawn {
-        amount: amount.into(),
-        balance_after: balance_after.into(),
-    }
+    AccountEvent::MoneyWithdrawn { amount: amount.into(), balance_after: balance_after.into() }
 }
 fn withdraw(account: &str, amount: i64) -> WithdrawMoney {
-    WithdrawMoney {
-        account_id: account.into(),
-        amount: amount.into(),
-    }
+    WithdrawMoney { account_id: account.into(), amount: amount.into() }
 }
 fn deposit(account: &str, amount: i64) -> DepositMoney {
-    DepositMoney {
-        account_id: account.into(),
-        amount: amount.into(),
-    }
+    DepositMoney { account_id: account.into(), amount: amount.into() }
 }
 
 #[test]
@@ -197,15 +185,10 @@ fn a_transfer_the_destination_refuses_is_refunded() {
                     to: "a-2".into(),
                     amount: 200.into(),
                 },
-                TransferEvent::TransferFailed {
-                    reason: "destination refused".into(),
-                },
+                TransferEvent::TransferFailed { reason: "destination refused".into() },
             ],
         )
-        .saga::<ExecuteTransfer>(
-            "t-1",
-            SagaStatus::Rejected(TransferRefused::DestinationRefused),
-        )
+        .saga::<ExecuteTransfer>("t-1", SagaStatus::Rejected(TransferRefused::DestinationRefused))
         .check();
 }
 
@@ -264,12 +247,7 @@ fn a_large_transfer_nobody_approves_times_out() {
         .advance(Duration::from_secs(3600))
         .saga::<ExecuteTransfer>("t-1", SagaStatus::Running)
         .clock(Timestamp::parse("2026-01-02T00:00:00Z").expect("a time"))
-        .then(
-            &t1,
-            [TransferEvent::TransferFailed {
-                reason: "not approved".into(),
-            }],
-        )
+        .then(&t1, [TransferEvent::TransferFailed { reason: "not approved".into() }])
         .then_nothing(&a1)
         .saga::<ExecuteTransfer>("t-1", SagaStatus::Rejected(TransferRefused::NotApproved))
         .check();
@@ -283,11 +261,7 @@ fn a_saga_is_started_from_outside_the_model() {
         .given(&a1, [deposited(50, 50)])
         .start::<ExecuteTransfer>(
             "t-9",
-            TransferInput {
-                from: "a-1".into(),
-                to: "a-2".into(),
-                amount: 20.into(),
-            },
+            TransferInput { from: "a-1".into(), to: "a-2".into(), amount: 20.into() },
         )
         .then(&a1, [withdrawn(20, 30)])
         .then(&a2, [deposited(20, 20)])

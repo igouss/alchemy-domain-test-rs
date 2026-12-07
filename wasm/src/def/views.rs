@@ -64,11 +64,7 @@ pub(super) fn read_views(
         let initial = get(v, "initial");
         views.push(ViewDef {
             name: Name::new(view),
-            initial: if initial.is_undefined() {
-                None
-            } else {
-                Some(JsVal::from_js(&initial)?)
-            },
+            initial: if initial.is_undefined() { None } else { Some(JsVal::from_js(&initial)?) },
             from,
             key_of,
             evolve,

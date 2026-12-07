@@ -67,13 +67,8 @@ pub(super) fn decision(def: &Rc<ModelDef>, d: usize) -> DecisionSpec {
             callbacks::decision_reply(&def, d, &command, &states, &events).map(Val::new)
         }
     };
-    let mut spec = DecisionSpec::new(
-        decision.name.clone(),
-        decision.name.clone(),
-        reads,
-        decide,
-        reply,
-    );
+    let mut spec =
+        DecisionSpec::new(decision.name.clone(), decision.name.clone(), reads, decide, reply);
     for (_, aggregate) in &decision.reads {
         spec = spec.reads_aggregate(aggregate.clone());
     }

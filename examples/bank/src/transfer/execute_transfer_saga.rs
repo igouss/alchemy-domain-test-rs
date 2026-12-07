@@ -55,10 +55,7 @@ impl Saga for ExecuteTransfer {
             return Err(TransferRefused::NotApproved);
         }
         if cx
-            .send(WithdrawMoney {
-                account_id: input.from.clone(),
-                amount: input.amount,
-            })
+            .send(WithdrawMoney { account_id: input.from.clone(), amount: input.amount })
             .await
             .is_err()
         {
@@ -67,20 +64,12 @@ impl Saga for ExecuteTransfer {
         }
         let (from, amount) = (input.from.clone(), input.amount);
         cx.compensate(move |cx| async move {
-            let _ = cx
-                .with(CurrentActor::System)
-                .send(DepositMoney {
-                    account_id: from,
-                    amount,
-                })
-                .await;
+            let _ =
+                cx.with(CurrentActor::System).send(DepositMoney { account_id: from, amount }).await;
         })
         .await;
         if cx
-            .send(DepositMoney {
-                account_id: input.to.clone(),
-                amount: input.amount,
-            })
+            .send(DepositMoney { account_id: input.to.clone(), amount: input.amount })
             .await
             .is_err()
         {

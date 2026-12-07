@@ -36,10 +36,7 @@ impl SendMeta {
     /// sent, before it was sealed) tells it apart from another sent under it.
     #[must_use]
     pub fn named(self, command: &Val) -> SendMeta {
-        SendMeta {
-            fingerprint: Some(command.fingerprint()),
-            ..self
-        }
+        SendMeta { fingerprint: Some(command.fingerprint()), ..self }
     }
 }
 

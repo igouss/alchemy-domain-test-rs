@@ -23,10 +23,7 @@ pub struct StreamSpec {
 impl StreamSpec {
     /// A stream named `name`.
     pub fn new(name: impl Into<Name>) -> StreamSpec {
-        StreamSpec {
-            name: name.into(),
-            ty: None,
-        }
+        StreamSpec { name: name.into(), ty: None }
     }
 
     /// Its name.
@@ -123,9 +120,7 @@ pub struct ProjectionSourceSpec {
 
 impl std::fmt::Debug for ProjectionSourceSpec {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("ProjectionSourceSpec")
-            .field("origin", &self.origin)
-            .finish_non_exhaustive()
+        f.debug_struct("ProjectionSourceSpec").field("origin", &self.origin).finish_non_exhaustive()
     }
 }
 
@@ -134,12 +129,7 @@ impl ProjectionSourceSpec {
     /// said otherwise.
     #[must_use]
     pub fn new(origin: Origin) -> ProjectionSourceSpec {
-        ProjectionSourceSpec {
-            origin,
-            ty: None,
-            on: Tags::Any,
-            keys: by_source_id(),
-        }
+        ProjectionSourceSpec { origin, ty: None, on: Tags::Any, keys: by_source_id() }
     }
 
     /// The events it consumes, by tag (upstream's projection `on`). Without

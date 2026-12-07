@@ -71,9 +71,7 @@ impl<'s, D: Driver, R: Driver> DriverRuns<'s, D, R> {
             }
         }
         let reference = compared.map(|compared| compared.driver);
-        let claims = invariants
-            .iter()
-            .map(|claim| Property::Invariant(claim.name.clone()));
+        let claims = invariants.iter().map(|claim| Property::Invariant(claim.name.clone()));
         let against = [Property::Conforms, Property::ReferenceNeverDies];
         let properties = claims
             .chain([Property::NeverDies])

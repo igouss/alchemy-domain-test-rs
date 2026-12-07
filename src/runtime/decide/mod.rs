@@ -39,11 +39,7 @@ pub(crate) enum Undecided {
     /// Nothing in the model decides it.
     NotInModel(NotInModel),
     /// Its decision reads an aggregate the model does not have.
-    Reads {
-        decision: Name,
-        aggregate: Name,
-        why: NotInModel,
-    },
+    Reads { decision: Name, aggregate: Name, why: NotInModel },
     /// Its decider answered an event or a rejection the command does not
     /// declare: nothing is recorded.
     Undeclared(UndeclaredDecision),
@@ -116,11 +112,9 @@ impl fmt::Display for Undecided {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Undecided::NotInModel(why) => why.fmt(f),
-            Undecided::Reads {
-                decision,
-                aggregate,
-                why,
-            } => write!(f, "the decision {decision} reads {aggregate}: {why}"),
+            Undecided::Reads { decision, aggregate, why } => {
+                write!(f, "the decision {decision} reads {aggregate}: {why}")
+            }
             Undecided::Undeclared(undeclared) => undeclared.fmt(f),
             Undecided::Unread(unread) => unread.fmt(f),
             Undecided::Unstorable(unstorable) => unstorable.fmt(f),
@@ -149,18 +143,12 @@ impl Inner {
     ) -> Result<Option<Decided>, CommandIdReused> {
         let id = &meta.command_id;
         match at {
-            At::Aggregate {
-                aggregate,
-                id: instance,
-                ..
-            } => {
+            At::Aggregate { aggregate, id: instance, .. } => {
                 let stream = StreamRef::aggregate(
                     model.aggregates[*aggregate].name.clone(),
                     instance.as_str(),
                 );
-                self.polling
-                    .access
-                    .read(super::Resource::Stream(stream.clone()));
+                self.polling.access.read(super::Resource::Stream(stream.clone()));
                 let Some(found) = self.instance(*aggregate, instance) else {
                     return Ok(None);
                 };
@@ -170,9 +158,7 @@ impl Inner {
                 if let (Some(first), Some(again)) = (&stored.fingerprint, &meta.fingerprint)
                     && first != again
                 {
-                    return Err(CommandIdReused {
-                        command_id: id.clone(),
-                    });
+                    return Err(CommandIdReused { command_id: id.clone() });
                 }
                 let from = stored.version - stored.count;
                 let events = (found.between(from, stored.version).iter())
@@ -180,10 +166,7 @@ impl Inner {
                     .collect();
                 Ok(Some(Ok(Receipt {
                     reply: stored.reply.clone(),
-                    commits: vec![Commit {
-                        stream,
-                        version: stored.version,
-                    }],
+                    commits: vec![Commit { stream, version: stored.version }],
                     events,
                 })))
             }
@@ -194,9 +177,8 @@ impl Inner {
     /// How a decision answered when the command was sent before under `id`.
     fn decided_before(&mut self, decision: usize, id: &str) -> Option<Decided> {
         let key = (decision, id.to_string());
-        let read: Vec<StreamRef> = (self.decided.get(&key)?.commits.iter())
-            .map(|commit| commit.stream.clone())
-            .collect();
+        let read: Vec<StreamRef> =
+            (self.decided.get(&key)?.commits.iter()).map(|commit| commit.stream.clone()).collect();
         for stream in read {
             self.polling.access.read(super::Resource::Stream(stream));
         }
@@ -204,11 +186,7 @@ impl Inner {
         let events = (stored.at.iter())
             .filter_map(|&(place, seq)| Some(self.streams[place].recorded(seq)?.event.clone()))
             .collect();
-        Some(Ok(Receipt {
-            reply: stored.reply.clone(),
-            commits: stored.commits.clone(),
-            events,
-        }))
+        Some(Ok(Receipt { reply: stored.reply.clone(), commits: stored.commits.clone(), events }))
     }
 
     /// What a host callback answered, or its fault, which halts the run.
@@ -226,10 +204,7 @@ impl Inner {
 pub(crate) fn targets(rt: &Shared, key: &Key, command: &Val) -> Result<Vec<StreamRef>, Undecided> {
     let model = &rt.setup.model;
     match model.command(key)? {
-        DecidedBy::Aggregate {
-            aggregate,
-            command: at,
-        } => {
+        DecidedBy::Aggregate { aggregate, command: at } => {
             let spec = &model.aggregates[aggregate];
             let id = (spec.commands[at].target)(command);
             let id = rt.state_mut().host(id)?;
@@ -246,15 +221,8 @@ pub(crate) fn targets(rt: &Shared, key: &Key, command: &Val) -> Result<Vec<Strea
 
 /// What decides a command, found: an aggregate's instance, or a decision.
 enum At {
-    Aggregate {
-        aggregate: usize,
-        command: usize,
-        id: String,
-    },
-    Decision {
-        decision: usize,
-        command: Name,
-    },
+    Aggregate { aggregate: usize, command: usize, id: String },
+    Decision { decision: usize, command: Name },
 }
 
 /// Find what decides a command, sealing every value it carries still plain
@@ -263,22 +231,12 @@ fn resolve(rt: &Shared, model: &ModelDef, key: &Key, command: &mut Val) -> Resul
     let by = model.command(key)?;
     command.seal(&mut Seal::new());
     Ok(match by {
-        DecidedBy::Aggregate {
-            aggregate,
-            command: at,
-        } => {
+        DecidedBy::Aggregate { aggregate, command: at } => {
             let target = &model.aggregates[aggregate].commands[at].target;
             let id = rt.state_mut().host(target(command))?;
-            At::Aggregate {
-                aggregate,
-                command: at,
-                id,
-            }
+            At::Aggregate { aggregate, command: at, id }
         }
-        DecidedBy::Decision(decision) => At::Decision {
-            decision,
-            command: key.name.clone(),
-        },
+        DecidedBy::Decision(decision) => At::Decision { decision, command: key.name.clone() },
     })
 }
 
@@ -294,15 +252,11 @@ pub(crate) fn send(
     meta: SendMeta,
     services: &Services,
 ) -> Result<Sent, Undecided> {
-    let Setup {
-        model, telemetry, ..
-    } = &rt.setup;
+    let Setup { model, telemetry, .. } = &rt.setup;
     let at = resolve(rt, model, key, &mut command)?;
     let span = telemetry.start(|| traced::send_started(model, &at, &meta, rt.now()));
     let meta = SendMeta {
-        parent: span
-            .as_ref()
-            .map_or(meta.parent, |span| Parent::Continue(span.context().clone())),
+        parent: span.as_ref().map_or(meta.parent, |span| Parent::Continue(span.context().clone())),
         ..meta
     };
     let sent = decide_at(rt, model, &at, &command, &meta, services);
@@ -361,22 +315,10 @@ fn decide_at(
         span: span.as_ref(),
     };
     let decided = match at {
-        At::Aggregate {
-            aggregate,
-            command: at,
-            id,
-        } => deciding.on_aggregate(*aggregate, *at, id),
+        At::Aggregate { aggregate, command: at, id } => deciding.on_aggregate(*aggregate, *at, id),
         At::Decision { decision, .. } => deciding.on_decision(*decision),
     };
-    traced::decided(
-        telemetry,
-        model,
-        at,
-        span.as_ref(),
-        &decided,
-        started,
-        rt.now(),
-    );
+    traced::decided(telemetry, model, at, span.as_ref(), &decided, started, rt.now());
     decided.map(Ok)
 }
 

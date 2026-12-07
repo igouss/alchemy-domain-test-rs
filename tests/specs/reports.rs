@@ -17,10 +17,7 @@ fn failure(spec: &Spec<impl Sized>) -> StoryFailure {
 #[test]
 fn a_wrong_reply() {
     let failed = failure(
-        &Spec::new()
-            .setup(open("a-1", "sam"))
-            .when(deposit("a-1", 100))
-            .replied(balance(999)),
+        &Spec::new().setup(open("a-1", "sam")).when(deposit("a-1", 100)).replied(balance(999)),
     );
     assert_eq!(
         failed.to_string(),
@@ -36,11 +33,7 @@ fn a_wrong_reply() {
     );
     assert_eq!(failed.step(), 3);
     assert_eq!(
-        failed
-            .steps()
-            .iter()
-            .map(|step| step.status)
-            .collect::<Vec<_>>(),
+        failed.steps().iter().map(|step| step.status).collect::<Vec<_>>(),
         [StepStatus::Passed, StepStatus::Passed, StepStatus::Failed]
     );
     assert_eq!(failed.events(), []);
@@ -49,13 +42,9 @@ fn a_wrong_reply() {
 #[test]
 fn a_rejection_no_step_asserts() {
     let failed = failure(
-        &Spec::new().when(withdraw("a-1", 50)).query::<AccountTotal>(
-            of("a-1"),
-            Total {
-                total: 0.into(),
-                movements: 0,
-            },
-        ),
+        &Spec::new()
+            .when(withdraw("a-1", 50))
+            .query::<AccountTotal>(of("a-1"), Total { total: 0.into(), movements: 0 }),
     );
     assert_eq!(
         failed.to_string(),
@@ -72,25 +61,16 @@ fn a_rejection_no_step_asserts() {
     let failed = failure(&Spec::new().when(withdraw("a-1", 50)));
     assert_eq!(failed.step(), 1);
     // And a rejection the step expects that is another.
-    let failed = failure(
-        &Spec::new()
-            .when(withdraw("a-1", 50))
-            .rejected(WithdrawRejection::NotOwner),
-    );
+    let failed =
+        failure(&Spec::new().when(withdraw("a-1", 50)).rejected(WithdrawRejection::NotOwner));
     assert_eq!(
         failed.reason(),
         "Rejected: expected NotOwner, got InsufficientFunds { balance: 0, requested: 50 }"
     );
     // A command accepted where a rejection is expected.
-    let failed = failure(
-        &Spec::new()
-            .when(deposit("a-1", 50))
-            .rejected(DepositRejection::AccountFrozen),
-    );
-    assert_eq!(
-        failed.reason(),
-        "Rejected: expected a rejection, the command was accepted"
-    );
+    let failed =
+        failure(&Spec::new().when(deposit("a-1", 50)).rejected(DepositRejection::AccountFrozen));
+    assert_eq!(failed.reason(), "Rejected: expected a rejection, the command was accepted");
 }
 
 #[test]
@@ -122,13 +102,7 @@ fn a_query_answering_otherwise() {
     let failed = failure(
         &Spec::new()
             .setup(deposit("a-1", 100))
-            .query::<AccountTotal>(
-                of("a-1"),
-                Total {
-                    total: 50.into(),
-                    movements: 1,
-                },
-            ),
+            .query::<AccountTotal>(of("a-1"), Total { total: 50.into(), movements: 1 }),
     );
     assert_eq!(
         failed.to_string(),
@@ -161,9 +135,7 @@ fn a_spec_never_prints_a_redacted_answer_but_compares_it() {
         .query::<TaxId>(|(), (), _| Exit::Success(Redacted::new("123-45-6789".to_string())))
         .build()
         .expect("one handler");
-    Spec::new()
-        .query::<TaxId>((), Redacted::new("123-45-6789".to_string()))
-        .check_on(&app);
+    Spec::new().query::<TaxId>((), Redacted::new("123-45-6789".to_string())).check_on(&app);
     let spec = Spec::new().query::<TaxId>((), Redacted::new("987-65-4321".to_string()));
     let failed = spec.outcome_on(&app).expect_err("another tax id");
     assert_eq!(
@@ -179,10 +151,7 @@ fn a_spec_never_prints_a_redacted_answer_but_compares_it() {
         .join("\n")
     );
     let printed = format!("{failed}\n{spec}");
-    assert!(
-        !printed.contains("123-45") && !printed.contains("987-65"),
-        "{printed}"
-    );
+    assert!(!printed.contains("123-45") && !printed.contains("987-65"), "{printed}");
 }
 
 #[test]
@@ -191,10 +160,7 @@ fn a_handler_that_dies() {
         .command::<AddTodo>(|(), _, _| Exit::Die(Defect::new("the database is gone")))
         .build()
         .expect("one handler");
-    let failed = Spec::new()
-        .when(super::add("t-1", "milk"))
-        .outcome_on(&app)
-        .expect_err("it died");
+    let failed = Spec::new().when(super::add("t-1", "milk")).outcome_on(&app).expect_err("it died");
     assert_eq!(
         failed.to_string(),
         [
@@ -233,17 +199,8 @@ fn a_spec_writes_itself_back_as_its_steps() {
         .advance(Duration::from_secs(90))
         .setup(open("a-1", "sam"))
         .when(withdraw("a-1", 5))
-        .rejected(WithdrawRejection::InsufficientFunds {
-            balance: 0.into(),
-            requested: 5.into(),
-        })
-        .query::<AccountTotal>(
-            of("a-1"),
-            Total {
-                total: 0.into(),
-                movements: 0,
-            },
-        )
+        .rejected(WithdrawRejection::InsufficientFunds { balance: 0.into(), requested: 5.into() })
+        .query::<AccountTotal>(of("a-1"), Total { total: 0.into(), movements: 0 })
         .query_rows::<AccountMovements>(
             of("a-1"),
             PageOptions::new().after("x").take(2),
@@ -251,9 +208,7 @@ fn a_spec_writes_itself_back_as_its_steps() {
         )
         .query_is::<AccountTotal>(of("a-1"), |_| Ok(()))
         .query_page_rejected::<AccountMovements>(of("a-2"), PageOptions::new())
-        .rejected(NotYourAccount {
-            account: "a-2".into(),
-        });
+        .rejected(NotYourAccount { account: "a-2".into() });
     assert_eq!(
         spec.to_string(),
         [
@@ -275,12 +230,7 @@ fn a_spec_writes_itself_back_as_its_steps() {
     let dynamic = DynSpec::new()
         .provide("actor", "sam")
         .when(Val::new(deposit("a-1", 1)))
-        .query(
-            "Total",
-            Val::new(of("a-1")),
-            PageOptions::new(),
-            Check::equals(Val::new(1_i64)),
-        )
+        .query("Total", Val::new(of("a-1")), PageOptions::new(), Check::equals(Val::new(1_i64)))
         .query_rows::<LedgerRow>(
             "Movements",
             Val::new(of("a-1")),

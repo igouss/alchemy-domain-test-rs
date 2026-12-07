@@ -76,10 +76,8 @@ pub struct Rebalancing;
 impl Decision for Rebalancing {
     const NAME: &'static str = "Rebalance";
     type Command = Rebalance;
-    type Reads = (
-        alchemy_domain_test::decision::Slot<Ledger>,
-        alchemy_domain_test::decision::Slot<Ledger>,
-    );
+    type Reads =
+        (alchemy_domain_test::decision::Slot<Ledger>, alchemy_domain_test::decision::Slot<Ledger>);
     fn reads(cmd: &Rebalance) -> (String, String) {
         (cmd.from.clone(), cmd.to.clone())
     }
@@ -94,17 +92,10 @@ fn a_decision_that_reads_the_aggregate_keeps_a_rule_checked() {
     // No sequence sends its command: a decision the model hosts may record on
     // what it reads, and a decision is not proved.
     let story = Story::new(
-        Model::builder("Bank")
-            .aggregate::<Ledger>()
-            .decision::<Rebalancing>()
-            .build()
-            .unwrap(),
+        Model::builder("Bank").aggregate::<Ledger>().decision::<Rebalancing>().build().unwrap(),
     );
     let report = Verify::new(&story)
-        .commands([
-            act(Deposit { amount: 50.into() }),
-            act(Withdraw { amount: 30.into() }),
-        ])
+        .commands([act(Deposit { amount: 50.into() }), act(Withdraw { amount: 30.into() })])
         .walks(5, 6)
         .prove(Prove::<Ledger>::new())
         .run()
@@ -156,10 +147,7 @@ fn a_service_the_proof_does_not_vary_keeps_a_rule_checked() {
         .prove(Prove::<Ledger>::new().context::<Teller>())
         .run()
         .unwrap_or_else(|not| panic!("{not}"));
-    assert_eq!(
-        rule_standing(&report, &RuleId::new("Ledger", "NonNegative")),
-        Standing::Proved
-    );
+    assert_eq!(rule_standing(&report, &RuleId::new("Ledger", "NonNegative")), Standing::Proved);
 }
 
 #[test]
@@ -172,10 +160,8 @@ fn why_a_rule_is_not_proved_names_the_command() {
         .unwrap_or_else(|not| panic!("{not}"));
     let rule = rule(&report, &RuleId::new("Labels", "NonNegative"));
     assert_eq!(rule.standing, Standing::Checked);
-    let Some(Unproved::Verdict {
-        command,
-        verdict: Verdict::NotTranslated { at, reason },
-    }) = &rule.unproved
+    let Some(Unproved::Verdict { command, verdict: Verdict::NotTranslated { at, reason } }) =
+        &rule.unproved
     else {
         panic!("{report}")
     };

@@ -25,9 +25,7 @@ impl StoryRun<'_, '_> {
         let inner = self.rt.state();
         let state = inner
             .stream(self.model(), &name)
-            .map_or(&self.model().aggregates[aggregate].initial, |data| {
-                &data.state
-            });
+            .map_or(&self.model().aggregates[aggregate].initial, |data| &data.state);
         check.verify(self.dialect(), &name.to_string(), state, fail)
     }
 
@@ -42,17 +40,13 @@ impl StoryRun<'_, '_> {
         let label = format!("{view}({key})");
         self.known(|model| model.view_of(view), fail)?;
         let inner = self.rt.state();
-        match (
-            check,
-            inner.views.get(&(view.name.clone(), key.to_string())),
-        ) {
+        match (check, inner.views.get(&(view.name.clone(), key.to_string()))) {
             (None, None) => Ok(()),
-            (None, Some(state)) => Err(fail(format!(
-                "expected {label} to not exist, got {}",
-                dialect.show(state)
-            ))
-            .compared("none", self.brief(state))
-            .labelled(label)),
+            (None, Some(state)) => {
+                Err(fail(format!("expected {label} to not exist, got {}", dialect.show(state)))
+                    .compared("none", self.brief(state))
+                    .labelled(label))
+            }
             (Some(check), Some(state)) => check.verify(dialect, &label, state, fail),
             (Some(check), None) => Err(fail(format!("{label} does not exist"))
                 .compared(check.expected(dialect), "none")
@@ -70,16 +64,12 @@ impl StoryRun<'_, '_> {
         let label = format!("{view}({key})");
         self.known(|model| model.view_of(view), fail)?;
         let inner = self.rt.state();
-        let log = inner
-            .emitted
-            .get(&(view.name.clone(), key.to_string()))
-            .map_or(&[][..], Vec::as_slice);
+        let log =
+            inner.emitted.get(&(view.name.clone(), key.to_string())).map_or(&[][..], Vec::as_slice);
         if let Err((expected, actual)) = check(self.dialect(), log) {
-            return Err(fail(format!(
-                "{label}\n  expected {expected}\n  actual   {actual}"
-            ))
-            .compared(clip(&expected, 80), clip(&actual, 80))
-            .labelled(label));
+            return Err(fail(format!("{label}\n  expected {expected}\n  actual   {actual}"))
+                .compared(clip(&expected, 80), clip(&actual, 80))
+                .labelled(label));
         }
         Ok(())
     }
@@ -96,24 +86,11 @@ impl StoryRun<'_, '_> {
         let at = (self.model().query_of(query))
             .map_err(|_| fail(format!("{query} is not in the model's `queries`")))?;
         let parent = self.rt.setup.telemetry.story_span().cloned();
-        let asked = ask(
-            self.rt,
-            Asking {
-                query: at,
-                input,
-                page,
-                services: &self.provided,
-                parent,
-            },
-        );
+        let asked =
+            ask(self.rt, Asking { query: at, input, page, services: &self.provided, parent });
         let answer = asked.map_err(|fault| fail(fault.halting().to_string()))?;
         let dialect = self.dialect();
-        let asked = QueryAnswer {
-            query: &query.name,
-            input,
-            answer,
-            expect,
-        };
+        let asked = QueryAnswer { query: &query.name, input, answer, expect };
         self.replies.asked(dialect, self.step, asked, &fail)
     }
 

@@ -89,11 +89,7 @@ impl Deciding<'_> {
         let (mut state, version, stream): (Val, u64, Rc<str>) = {
             let inner = self.rt.state();
             let stream = inner.instance(change.aggregate, change.id).map_or_else(
-                || {
-                    StreamRef::aggregate(spec.name.clone(), change.id)
-                        .to_string()
-                        .into()
-                },
+                || StreamRef::aggregate(spec.name.clone(), change.id).to_string().into(),
                 |instance| instance.stream.clone(),
             );
             (

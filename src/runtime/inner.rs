@@ -41,9 +41,7 @@ impl Inner {
         let Origin::Aggregate(aggregate) = stream.origin() else {
             return None;
         };
-        self.index[model.aggregate_index(aggregate)?]
-            .get(stream.key())
-            .copied()
+        self.index[model.aggregate_index(aggregate)?].get(stream.key()).copied()
     }
 
     /// An instance of the model's aggregate at `aggregate`, if it recorded anything.
@@ -61,8 +59,7 @@ impl Inner {
 
     /// An instance's version: how many events it ever recorded.
     pub fn version(&self, aggregate: usize, id: &str) -> u64 {
-        self.instance(aggregate, id)
-            .map_or(0, |instance| instance.version)
+        self.instance(aggregate, id).map_or(0, |instance| instance.version)
     }
 
     /// Hold a stream's state, after a commit, against its aggregate's rules:
@@ -89,10 +86,7 @@ impl Inner {
                     Some(before) => format!("{name} went from {before:?} to {after:?}"),
                     None => format!("{name} is {after:?}"),
                 };
-                self.violations.push(Violation {
-                    rule: rule.clone(),
-                    detail,
-                });
+                self.violations.push(Violation { rule: rule.clone(), detail });
             }
             *self.seen.entry(rule.clone()).or_default() += 1;
         }
@@ -356,18 +350,13 @@ impl Inner {
         let mut due: Vec<Scheduled> = self.scheduled.extract_if(.., |s| s.at <= now).collect();
         due.sort_by_key(|s| (s.at, s.order));
         for s in due {
-            let key = TaskKey::Scheduled {
-                stream: s.armed.stream,
-                command_id: s.command_id,
-            };
+            let key = TaskKey::Scheduled { stream: s.armed.stream, command_id: s.command_id };
             let label = format!("scheduled {} as {}", s.name, s.armed.id);
             self.spawn(label, None, key, None, s.start);
         }
         let mut awake: Vec<(Moment, u64)> = (self.tasks.iter())
             .filter_map(|(id, task)| match task.state {
-                TaskState::Parked {
-                    wake_at: Some(at), ..
-                } if at <= now => Some((at, *id)),
+                TaskState::Parked { wake_at: Some(at), .. } if at <= now => Some((at, *id)),
                 _ => None,
             })
             .collect();

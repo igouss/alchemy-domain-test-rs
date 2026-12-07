@@ -39,9 +39,7 @@ impl Handles<Bucket> for Tallies {
     fn decide(_: &Tally, command: &Bucket, _: &Cx<'_>) -> Result<Vec<Int>, Never> {
         let buckets: HashMap<Int, Int> =
             HashMap::from([(Int::new(5), Int::new(-1)), (Int::new(7), Int::new(1))]);
-        Ok(vec![
-            buckets.get(&command.amount).copied().unwrap_or(Int::ZERO),
-        ])
+        Ok(vec![buckets.get(&command.amount).copied().unwrap_or(Int::ZERO)])
     }
     fn reply(_: &<Tallies as Aggregate>::State, _: &Bucket) {}
 }
@@ -124,11 +122,7 @@ impl Handles<Flaky> for Tallies {
     }
     fn decide(_: &Tally, command: &Flaky, _: &Cx<'_>) -> Result<Vec<Int>, &'static str> {
         if CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed) % 2 == 0 {
-            if command.amount > 0 {
-                Ok(vec![command.amount])
-            } else {
-                Err("not positive")
-            }
+            if command.amount > 0 { Ok(vec![command.amount]) } else { Err("not positive") }
         } else if command.amount > 5 {
             Ok(vec![command.amount])
         } else {
@@ -140,12 +134,8 @@ impl Handles<Flaky> for Tallies {
 
 #[test]
 fn what_cannot_be_followed_is_reported() {
-    let report = Prove::<Tallies>::new()
-        .limits(Limits {
-            max_depth: 40,
-            ..Limits::default()
-        })
-        .run();
+    let report =
+        Prove::<Tallies>::new().limits(Limits { max_depth: 40, ..Limits::default() }).run();
     // Every command the nested list holds is proved, in the order listed.
     let commands: Vec<&str> = report.commands.iter().map(|c| c.command).collect();
     assert_eq!(commands, ["Bucket", "Peek", "Label", "Drain", "Flaky"]);
@@ -156,18 +146,13 @@ fn what_cannot_be_followed_is_reported() {
     };
     assert_eq!(found.command, "Bucket { amount: 5 }");
     // An operator knows its caller: the domain's line.
-    let Verdict::NotTranslated {
-        at: Some(site),
-        reason,
-    } = report.verdict("NonNegative", "Peek").unwrap()
+    let Verdict::NotTranslated { at: Some(site), reason } =
+        report.verdict("NonNegative", "Peek").unwrap()
     else {
         panic!("reading a symbolic value out is not followed, at its line")
     };
     assert_eq!(reason, "a symbolic Int read as an i64");
-    assert!(
-        site.file.ends_with("not_followed.rs") && site.line > 0,
-        "{site}"
-    );
+    assert!(site.file.ends_with("not_followed.rs") && site.line > 0, "{site}");
     // Formatting passes on no caller: no line, rather than one that is not the domain's.
     let Verdict::NotTranslated { at: None, reason } =
         report.verdict("NonNegative", "Label").unwrap()
@@ -178,15 +163,12 @@ fn what_cannot_be_followed_is_reported() {
     let Verdict::Unknown(reason) = report.verdict("NonNegative", "Drain").unwrap() else {
         panic!("the loop never ends")
     };
-    assert_eq!(
-        reason,
-        "a path takes more than 40 decisions (a loop over a symbolic bound?)"
-    );
+    assert_eq!(reason, "a path takes more than 40 decisions (a loop over a symbolic bound?)");
     let Verdict::Misread(reason) = report.verdict("NonNegative", "Flaky").unwrap() else {
         panic!("{report}")
     };
     assert_eq!(
         reason,
-        "decision 5 was Branch at prove/tests/rules/not_followed.rs:127 the first time, and Branch at prove/tests/rules/not_followed.rs:132 when run again"
+        "decision 5 was Branch at prove/tests/rules/not_followed.rs:125 the first time, and Branch at prove/tests/rules/not_followed.rs:126 when run again"
     );
 }

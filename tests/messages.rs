@@ -57,10 +57,7 @@ fn an_enum_is_tagged_with_its_variant() {
 
 #[test]
 fn an_enum_lists_the_tag_of_each_variant() {
-    assert_eq!(
-        AccountEvent::TAGS,
-        ["Opened", "Deposited", "Moved", "Renamed"]
-    );
+    assert_eq!(AccountEvent::TAGS, ["Opened", "Deposited", "Moved", "Renamed"]);
     assert_eq!(Nothing::TAGS, [] as [&str; 0]);
     assert_eq!(<Either<i64, String>>::TAGS, ["Left", "Right"]);
 }
@@ -73,11 +70,8 @@ fn variants_named_by_any_path_hold_the_tags_their_events_carry() {
         self::AccountEvent::r#Renamed,
     ];
     let tags: Vec<&str> = SOME.tags().into_iter().flatten().collect();
-    let events = [
-        AccountEvent::Deposited { amount: 5 },
-        AccountEvent::Moved(1, 2),
-        AccountEvent::r#Renamed,
-    ];
+    let events =
+        [AccountEvent::Deposited { amount: 5 }, AccountEvent::Moved(1, 2), AccountEvent::r#Renamed];
     assert_eq!(tags, events.iter().map(Message::tag).collect::<Vec<_>>());
     assert!(Variants::<AccountEvent>::ALL.tags().is_none());
 }
@@ -88,10 +82,7 @@ fn a_generic_enum_is_tagged_and_named_as_any_other() {
     let event: Either<i64, String> = Either::Right("paid".into());
     assert_eq!(Either::<i64, String>::Left(1).tag(), "Left");
     assert_eq!(event.tag(), "Right");
-    assert_eq!(
-        RIGHT.tags().into_iter().flatten().collect::<Vec<_>>(),
-        [event.tag()]
-    );
+    assert_eq!(RIGHT.tags().into_iter().flatten().collect::<Vec<_>>(), [event.tag()]);
 }
 
 #[test]
@@ -139,55 +130,22 @@ fn a_message_names_the_subject_of_its_first_plain_value_in_any_field() {
     // A struct asks its fields in order; a tuple struct, an Option, a Vec and a generic one each ask theirs.
     let holder = Holder {
         first: Some(Sealed::in_test("a", String::new())),
-        nested: vec![
-            Wrapped(sealed("b")),
-            Wrapped(plain("c")),
-            Wrapped(plain("d")),
-        ],
+        nested: vec![Wrapped(sealed("b")), Wrapped(plain("c")), Wrapped(plain("d"))],
     };
     assert_eq!(holder.unsealed(), Some("c"));
-    let holder = Holder {
-        first: Some(Sealed::plain("a", String::new())),
-        ..holder
-    };
+    let holder = Holder { first: Some(Sealed::plain("a", String::new())), ..holder };
     assert_eq!(holder.unsealed(), Some("a"));
-    let none: Holder<Sealed<i64>> = Holder {
-        first: None,
-        nested: vec![Wrapped(sealed("b"))],
-    };
+    let none: Holder<Sealed<i64>> = Holder { first: None, nested: vec![Wrapped(sealed("b"))] };
     assert_eq!(none.unsealed(), None);
     // An enum asks the fields of the variant it is: named, tuple, nested.
     assert_eq!(Held::Nothing.unsealed(), None);
-    assert_eq!(
-        Held::Named {
-            at: 1,
-            value: plain("e")
-        }
-        .unsealed(),
-        Some("e")
-    );
-    assert_eq!(
-        Held::Named {
-            at: 1,
-            value: sealed("e")
-        }
-        .unsealed(),
-        None
-    );
-    let deep = Held::Tuple(
-        1,
-        Box::new(Held::Named {
-            at: 2,
-            value: plain("f"),
-        }),
-    );
+    assert_eq!(Held::Named { at: 1, value: plain("e") }.unsealed(), Some("e"));
+    assert_eq!(Held::Named { at: 1, value: sealed("e") }.unsealed(), None);
+    let deep = Held::Tuple(1, Box::new(Held::Named { at: 2, value: plain("f") }));
     assert_eq!(deep.unsealed(), Some("f"));
     // A redaction, a result, a tuple and a map's values are visited too.
     let grouped = |redacted, mapped| {
-        Held::Grouped(Ok((
-            Redacted::new(redacted),
-            BTreeMap::from([("k".to_string(), mapped)]),
-        )))
+        Held::Grouped(Ok((Redacted::new(redacted), BTreeMap::from([("k".to_string(), mapped)]))))
     };
     assert_eq!(grouped(plain("g"), plain("h")).unsealed(), Some("g"));
     assert_eq!(grouped(sealed("g"), plain("h")).unsealed(), Some("h"));

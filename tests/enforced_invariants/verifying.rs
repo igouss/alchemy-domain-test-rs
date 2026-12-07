@@ -20,8 +20,5 @@ fn standing(story: &Story) -> Standing {
 #[test]
 fn verify_finds_the_break_whether_the_story_enforces_invariants_or_not() {
     assert_eq!(standing(&Story::new(purses())), Standing::Broken);
-    assert_eq!(
-        standing(&Story::new(purses()).enforce_invariants()),
-        Standing::Broken
-    );
+    assert_eq!(standing(&Story::new(purses()).enforce_invariants()), Standing::Broken);
 }

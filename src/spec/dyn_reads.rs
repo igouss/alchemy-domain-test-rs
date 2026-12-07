@@ -51,10 +51,7 @@ impl DynSpec {
             query: Key::named(query),
             input,
             page: Some(page),
-            expecting: Expecting::Rows {
-                row: short_type_name::<Row>(),
-                checks,
-            },
+            expecting: Expecting::Rows { row: short_type_name::<Row>(), checks },
             shown: Some(shown),
             expect,
         })

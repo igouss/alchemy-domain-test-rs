@@ -52,15 +52,13 @@ impl Inner {
         let mut given: HashMap<Given, Was> = HashMap::new();
         for (at, logged) in old.iter().enumerate() {
             let id = (logged.projection, logged.source, logged.key.clone());
-            let was = given
-                .entry((id.0, id.1, id.2, logged.delivery.id.clone()))
-                .or_insert_with(|| Was {
-                    at,
-                    position: logged.position,
-                    routed: Routed {
-                        routes: Vec::new(),
-                        delivery: logged.delivery.clone(),
-                    },
+            let was =
+                given.entry((id.0, id.1, id.2, logged.delivery.id.clone())).or_insert_with(|| {
+                    Was {
+                        at,
+                        position: logged.position,
+                        routed: Routed { routes: Vec::new(), delivery: logged.delivery.clone() },
+                    }
                 });
             was.routed.routes.push(logged.route.clone());
         }
@@ -68,13 +66,7 @@ impl Inner {
         let mut follows: Vec<(usize, usize, String, u64, Follow)> = Vec::new();
         for ((p, s, key, id), now) in by_delivery(candidates) {
             let Some(was) = given.remove(&(p, s, key.clone(), id)) else {
-                follows.push((
-                    p,
-                    s,
-                    key,
-                    u64::MAX,
-                    Follow::Project(now.routes, now.delivery),
-                ));
+                follows.push((p, s, key, u64::MAX, Follow::Project(now.routes, now.delivery)));
                 continue;
             };
             kept[was.at] = (now.routes.iter())
@@ -88,13 +80,7 @@ impl Inner {
                 })
                 .collect();
             if changed(&was.routed, &now) {
-                follows.push((
-                    p,
-                    s,
-                    key,
-                    was.position,
-                    Follow::Rewrite(was.routed, Some(now)),
-                ));
+                follows.push((p, s, key, was.position, Follow::Rewrite(was.routed, Some(now))));
             }
         }
         for ((p, s, key, _), was) in given {
@@ -160,11 +146,5 @@ fn revised(key: String, position: u64, was: Routed, now: Option<Routed>) -> Revi
         .collect();
     let added = is.iter().filter(|route| !was.routes.contains(route));
     routes.extend(added.map(|route| RouteChange::Added(route.clone())));
-    Revision {
-        key,
-        position,
-        routes,
-        before: was.delivery,
-        after: now.map(|now| now.delivery),
-    }
+    Revision { key, position, routes, before: was.delivery, after: now.map(|now| now.delivery) }
 }

@@ -18,20 +18,16 @@ fn whether_a_projection_follows_a_rewrite_is_up_to_the_handler_each_run_builds()
     let built = runs.clone();
     let story = diaries(copying_with(move || {
         built.set(built.get() + 1);
-        Copier {
-            appends: sealed_note(),
-            replaces: sealed_note(),
-            follows: built.get() == 1,
-        }
+        Copier { appends: sealed_note(), replaces: sealed_note(), follows: built.get() == 1 }
     }));
     let reworded = || {
-        DynScenario::new()
-            .given(&diary(), [wrote(sealed_note())])
-            .rewrite(&diary(), "Reword", Val::unit())
+        DynScenario::new().given(&diary(), [wrote(sealed_note())]).rewrite(
+            &diary(),
+            "Reword",
+            Val::unit(),
+        )
     };
-    reworded()
-        .outcome(&story)
-        .unwrap_or_else(|halt| panic!("{halt:?}"));
+    reworded().outcome(&story).unwrap_or_else(|halt| panic!("{halt:?}"));
     // The second run's handlers refuse the model as they are built.
     let Err(Halt::Refused(refused)) = reworded().outcome(&story) else {
         panic!("the second run does not follow the rewrite");
@@ -49,16 +45,10 @@ fn numbered() -> AnswerPage {
     Rc::new(|_: &Val, page: &PageRequest, _: &Ask<'_>| {
         let from = match page.after.as_deref() {
             None => 0,
-            Some(after) => after
-                .parse::<i64>()
-                .map_err(|e| Fault::new(e.to_string()))?,
+            Some(after) => after.parse::<i64>().map_err(|e| Fault::new(e.to_string()))?,
         };
         let entries: Vec<Msg> = (from + 1..=from + i64::from(page.take))
-            .map(|n| Msg {
-                tag: "Row",
-                id: "",
-                n,
-            })
+            .map(|n| Msg { tag: "Row", id: "", n })
             .collect();
         let cursor = entries.last().map(|row| row.n.to_string());
         Ok(Exit::Success(PageVal::new(Page { entries, cursor })))
@@ -74,10 +64,7 @@ fn a_paged_query_takes_the_page_sizes_each_run_builds_it_with() {
         .query(QuerySpec::paged("Numbers", move |_| {
             built.set(built.get() + 1);
             Ok(PagedQueryHandler {
-                take: Take {
-                    default: built.get(),
-                    max: 3,
-                },
+                take: Take { default: built.get(), max: 3 },
                 answer: numbered(),
             })
         }))

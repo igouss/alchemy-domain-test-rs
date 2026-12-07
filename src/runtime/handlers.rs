@@ -43,11 +43,8 @@ impl Handlers {
             resources.release()?;
             return Err(refused);
         }
-        let queries = model
-            .queries
-            .iter()
-            .map(|def| def.build(&mut resources))
-            .collect::<Result<_, _>>()?;
+        let queries =
+            model.queries.iter().map(|def| def.build(&mut resources)).collect::<Result<_, _>>()?;
         let compactions: Vec<Rc<dyn CompactionHandler>> = model
             .compactions
             .iter()
@@ -58,11 +55,8 @@ impl Handlers {
             .iter()
             .map(|def| (def.build)(&mut resources))
             .collect::<Result<_, _>>()?;
-        let sagas = model
-            .sagas
-            .iter()
-            .map(|def| (def.build)(&mut resources))
-            .collect::<Result<_, _>>()?;
+        let sagas =
+            model.sagas.iter().map(|def| (def.build)(&mut resources)).collect::<Result<_, _>>()?;
         let compact_after = compactions
             .iter()
             .map(|handler: &Rc<dyn CompactionHandler>| handler.after_events())
@@ -111,8 +105,5 @@ fn unfollowed(
     if problems.is_empty() {
         return Ok(());
     }
-    Err(BuildError::Refused(DefinitionError {
-        model: model.name.clone(),
-        problems,
-    }))
+    Err(BuildError::Refused(DefinitionError { model: model.name.clone(), problems }))
 }

@@ -83,8 +83,7 @@ impl<Last> Quietly<Scenario<Last>> {
         rewrite: R,
         options: RewriteOptions,
     ) -> Scenario<Last> {
-        self.0
-            .then_do(rewrite_step(instance, rewrite, options, true))
+        self.0.then_do(rewrite_step(instance, rewrite, options, true))
     }
 
     /// [`Scenario::compact`], quietly.

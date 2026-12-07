@@ -45,10 +45,9 @@ impl Projects<Account> for Holders {
 
     fn keys(source: &Ref<Account>, event: &AccountEvent, (): &()) -> Vec<To> {
         match event {
-            AccountEvent::AccountOpened { owner, .. } => vec![
-                To::route("account", source.id()),
-                To::route("holder", owner.to_string()),
-            ],
+            AccountEvent::AccountOpened { owner, .. } => {
+                vec![To::route("account", source.id()), To::route("holder", owner.to_string())]
+            }
             _ => Vec::new(),
         }
     }
@@ -65,10 +64,7 @@ impl Rewrites<Account> for Holders {
         let route = input.route.unwrap_or_default();
         let was = if input.before.is_some() { "had" } else { "-" };
         let is = if input.after.is_some() { "has" } else { "-" };
-        (self.handed).push(
-            input.key,
-            format!("rewrite {route} @{} {was}/{is}", input.position),
-        );
+        (self.handed).push(input.key, format!("rewrite {route} @{} {was}/{is}", input.position));
         Ok(())
     }
 }
@@ -76,9 +72,7 @@ impl Rewrites<Account> for Holders {
 fn story() -> Story {
     let model = Model::builder("Accounts")
         .aggregate::<Account>()
-        .projection_with(|resources| Holders {
-            handed: resources.shared(),
-        })
+        .projection_with(|resources| Holders { handed: resources.shared() })
         .rewrite::<ForgetOwner>()
         .build()
         .expect("a model");

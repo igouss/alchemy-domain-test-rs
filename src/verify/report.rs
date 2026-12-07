@@ -140,10 +140,7 @@ impl fmt::Display for Report {
             }
         }
         if !self.unread.is_empty() {
-            writeln!(
-                f,
-                "Locked by name only, as the prover cannot read what they mean:"
-            )?;
+            writeln!(f, "Locked by name only, as the prover cannot read what they mean:")?;
             for line in &self.unread {
                 writeln!(f, "  {line}")?;
             }
@@ -221,10 +218,7 @@ impl<R: fmt::Display> NotVerified<R> {
         }
         message.push(String::new());
         message.push(report.to_string());
-        Err(NotVerified {
-            message: message.join("\n"),
-            report: Box::new(report),
-        })
+        Err(NotVerified { message: message.join("\n"), report: Box::new(report) })
     }
 }
 
@@ -251,10 +245,7 @@ pub(super) fn failures(
         }
     }
     if let Some(stopped) = &report.stopped {
-        found(
-            format!("{} is broken: {}", stopped.property, stopped.detail),
-            &stopped.story,
-        );
+        found(format!("{} is broken: {}", stopped.property, stopped.detail), &stopped.story);
     } else if undone.is_empty() {
         for rule in &report.rules {
             match rule.standing {

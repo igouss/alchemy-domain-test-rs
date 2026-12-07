@@ -98,14 +98,7 @@ impl<'a> Envelope<'a> {
         command_id: &'a str,
         correlation_id: &'a str,
     ) -> Self {
-        Envelope {
-            id,
-            stream,
-            seq,
-            at,
-            command_id,
-            correlation_id,
-        }
+        Envelope { id, stream, seq, at, command_id, correlation_id }
     }
 
     /// When it was committed: the story's clock for history (`given`) too.
@@ -190,10 +183,7 @@ pub struct Ref<A> {
 
 impl<A: Source> Ref<A> {
     pub fn new(id: impl Into<String>) -> Self {
-        Ref {
-            id: id.into(),
-            aggregate: PhantomData,
-        }
+        Ref { id: id.into(), aggregate: PhantomData }
     }
     #[must_use]
     pub fn id(&self) -> &str {
@@ -208,10 +198,7 @@ impl<A: Source> Ref<A> {
 
 impl<A> Clone for Ref<A> {
     fn clone(&self) -> Self {
-        Ref {
-            id: self.id.clone(),
-            aggregate: PhantomData,
-        }
+        Ref { id: self.id.clone(), aggregate: PhantomData }
     }
 }
 impl<A: Source> fmt::Debug for Ref<A> {
@@ -254,23 +241,14 @@ impl<'a> Cx<'a> {
     /// its instance's version too: give it with [`at_version`](Self::at_version).
     #[must_use]
     pub fn new(now: Timestamp, command_id: impl Into<Str>, services: &'a Services) -> Cx<'a> {
-        Cx {
-            now,
-            command_id: command_id.into(),
-            version: None,
-            services,
-            span: None,
-        }
+        Cx { now, command_id: command_id.into(), version: None, services, span: None }
     }
 
     /// The same context, for the command at an aggregate's instance whose
     /// version before it is `version`.
     #[must_use]
     pub fn at_version(self, version: impl Into<Int>) -> Cx<'a> {
-        Cx {
-            version: Some(version.into()),
-            ..self
-        }
+        Cx { version: Some(version.into()), ..self }
     }
 
     /// A context whose annotations go to the decide span `span`.
@@ -280,10 +258,7 @@ impl<'a> Cx<'a> {
         services: &'a Services,
         span: Option<&'a ActiveSpan>,
     ) -> Cx<'a> {
-        Cx {
-            span,
-            ..Cx::new(now, command_id, services)
-        }
+        Cx { span, ..Cx::new(now, command_id, services) }
     }
 
     /// The id the command was sent under; its events' envelopes carry it
@@ -366,21 +341,11 @@ pub(crate) fn aggregate_spec<A: Aggregate>() -> AggregateSpec {
     }
     for rule in A::transitions() {
         let holds = rule.holds;
-        spec = spec.transition(
-            Name::of_static(rule.name),
-            move |before: &Val, after: &Val| {
-                Ok(holds(
-                    typed::<A::State>(before, "a state")?,
-                    typed::<A::State>(after, "a state")?,
-                ))
-            },
-        );
+        spec = spec.transition(Name::of_static(rule.name), move |before: &Val, after: &Val| {
+            Ok(holds(typed::<A::State>(before, "a state")?, typed::<A::State>(after, "a state")?))
+        });
     }
-    AggregateSpec {
-        ty: Some(TypeId::of::<A>()),
-        commands: command_specs::<A>(),
-        ..spec
-    }
+    AggregateSpec { ty: Some(TypeId::of::<A>()), commands: command_specs::<A>(), ..spec }
 }
 
 /// One instance's state, as `A`'s: the initial state when it recorded

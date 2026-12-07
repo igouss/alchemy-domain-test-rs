@@ -30,11 +30,7 @@ impl Dialect for Angled {
 }
 
 fn tag(value: &Val) -> String {
-    format!("{value:?}")
-        .split(' ')
-        .next()
-        .unwrap_or_default()
-        .to_string()
+    format!("{value:?}").split(' ').next().unwrap_or_default().to_string()
 }
 
 #[test]
@@ -107,8 +103,5 @@ fn a_story_never_prints_a_redacted_field_but_compares_it() {
         "Then: on Account/a-1\n  expected [AccountOpened { owner: \"sam\", tax_id: <redacted> }]\n  actual   [AccountOpened { owner: \"sam\", tax_id: <redacted> }]"
     );
     let printed = failed.to_string();
-    assert!(
-        !printed.contains("123-45") && !printed.contains("987-65"),
-        "{printed}"
-    );
+    assert!(!printed.contains("123-45") && !printed.contains("987-65"), "{printed}");
 }

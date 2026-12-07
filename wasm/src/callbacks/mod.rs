@@ -43,10 +43,7 @@ fn threw(what: &str, error: &JsValue) -> Fault {
 /// A value a callback answered, kept; `what` names the callback, for an error.
 fn snapshot(value: &JsValue, what: impl FnOnce() -> String) -> Result<JsVal, Fault> {
     JsVal::from_js(value).map_err(|error| {
-        threw(
-            &format!("{} answered with a value that is not JSON data", what()),
-            &error,
-        )
+        threw(&format!("{} answered with a value that is not JSON data", what()), &error)
     })
 }
 
@@ -70,10 +67,7 @@ pub fn source_of(source: &StreamRef) -> JsValue {
         Origin::Aggregate(_) => "aggregate",
         Origin::View(_) => "view",
     };
-    js::object(&[
-        (kind, source.origin().name().as_str().into()),
-        ("id", source.key().into()),
-    ])
+    js::object(&[(kind, source.origin().name().as_str().into()), ("id", source.key().into())])
 }
 
 /// An event's envelope as upstream's: `{id, stream, seq, at, commandId, correlationId}`.

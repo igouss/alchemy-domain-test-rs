@@ -45,9 +45,6 @@ impl TodoStore for CountedTodoTable {
     }
 
     fn counts(&self) -> Counts {
-        Counts {
-            open: self.open,
-            done: self.done,
-        }
+        Counts { open: self.open, done: self.done }
     }
 }

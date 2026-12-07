@@ -101,20 +101,14 @@ pub struct Spec<Last = ()> {
 impl Spec {
     /// A spec with no steps yet.
     pub fn new() -> Spec {
-        Spec {
-            steps: DynSpec::new(),
-            last: PhantomData,
-        }
+        Spec { steps: DynSpec::new(), last: PhantomData }
     }
 }
 
 impl Spec {
     /// A spec of these steps, each of which names its blocks by their Rust types.
     pub(crate) fn of(steps: DynSpec) -> Spec {
-        Spec {
-            steps,
-            last: PhantomData,
-        }
+        Spec { steps, last: PhantomData }
     }
 }
 
@@ -126,20 +120,14 @@ impl Default for Spec {
 
 impl<Last> Clone for Spec<Last> {
     fn clone(&self) -> Self {
-        Spec {
-            steps: self.steps.clone(),
-            last: PhantomData,
-        }
+        Spec { steps: self.steps.clone(), last: PhantomData }
     }
 }
 
 impl<Last> Spec<Last> {
     /// The same spec with a step added, typed for what it lets the next step assert.
     fn then_do<Next>(self, add: impl FnOnce(DynSpec) -> DynSpec) -> Spec<Next> {
-        Spec {
-            steps: add(self.steps),
-            last: PhantomData,
-        }
+        Spec { steps: add(self.steps), last: PhantomData }
     }
 
     /// Run the spec against a driver, in a fresh session of it. Await it on

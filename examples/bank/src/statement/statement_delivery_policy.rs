@@ -21,18 +21,13 @@ impl Policy for StatementDelivery {
 
 impl Reacts<Statement> for StatementDelivery {
     fn reacts_to(event: &StatementEvent) -> bool {
-        matches!(
-            event,
-            StatementEvent::StatementRequested | StatementEvent::StatementCancelled
-        )
+        matches!(event, StatementEvent::StatementRequested | StatementEvent::StatementCancelled)
     }
 
     async fn react(&self, cx: Effects, trigger: Trigger<Statement>) {
         match trigger.event {
             StatementEvent::StatementRequested => {
-                let send = SendStatement {
-                    account_id: trigger.source.id().into(),
-                };
+                let send = SendStatement { account_id: trigger.source.id().into() };
                 let due = Due::after(Duration::from_hours(24)).id(DELIVERY);
                 cx.schedule(send, due).await;
             }

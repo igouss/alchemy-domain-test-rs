@@ -56,9 +56,7 @@ impl Handles<RecordAnswer> for Probe {
         command.id.clone()
     }
     fn decide((): &(), cmd: &RecordAnswer, _: &Cx<'_>) -> Result<Vec<ProbeEvent>, Never> {
-        Ok(vec![ProbeEvent::ProbeAnswered {
-            answer: cmd.answer.clone(),
-        }])
+        Ok(vec![ProbeEvent::ProbeAnswered { answer: cmd.answer.clone() }])
     }
     fn reply((): &(), _: &RecordAnswer) {}
 }
@@ -117,10 +115,7 @@ impl Reacts<Probe> for StartProbeRun {
     async fn react(&self, cx: Effects, trigger: Trigger<Probe>) {
         if let ProbeEvent::ProbeStarted { signal } = trigger.event {
             let id = trigger.source.id();
-            assert_eq!(
-                cx.saga::<ProbeRun>(id).await.status(),
-                SagaStatus::NotStarted
-            );
+            assert_eq!(cx.saga::<ProbeRun>(id).await.status(), SagaStatus::NotStarted);
             let run = cx.start::<ProbeRun>(id, ()).await;
             assert_eq!(run.status(), SagaStatus::Running);
             assert_eq!(run.key(), id);
@@ -152,12 +147,7 @@ impl Reacts<Probe> for AwaitProbeRun {
             Ok(output) => format!("completed: {output}"),
             Err(rejection) => format!("rejected: {rejection}"),
         };
-        let _ = cx
-            .send(RecordAnswer {
-                id: id.into(),
-                answer,
-            })
-            .await;
+        let _ = cx.send(RecordAnswer { id: id.into(), answer }).await;
     }
 }
 
@@ -178,10 +168,7 @@ fn a_policy_signals_a_run_before_it_waits() {
     let p1 = Probe::at("p-1");
     probes()
         .scenario()
-        .when(StartProbe {
-            id: "p-1".into(),
-            signal: true,
-        })
+        .when(StartProbe { id: "p-1".into(), signal: true })
         .then(&p1, [ProbeEvent::ProbeStarted { signal: true }])
         .call(|ask: &Ask| ask.id == "p-1")
         .succeed::<Ask>(true)
@@ -194,10 +181,7 @@ fn without_the_policy_s_signal_the_run_waits_for_the_story_s() {
     let p1 = Probe::at("p-1");
     probes()
         .scenario()
-        .when(StartProbe {
-            id: "p-1".into(),
-            signal: false,
-        })
+        .when(StartProbe { id: "p-1".into(), signal: false })
         .then(&p1, [ProbeEvent::ProbeStarted { signal: false }])
         .call(|ask: &Ask| ask.id == "p-1")
         .succeed::<Ask>(true)
@@ -239,20 +223,12 @@ fn a_policy_waits_for_a_run_that_has_not_started_yet() {
     let p1 = Probe::at("p-1");
     awaiting_first()
         .scenario()
-        .when(StartProbe {
-            id: "p-1".into(),
-            signal: true,
-        })
+        .when(StartProbe { id: "p-1".into(), signal: true })
         .then(&p1, [ProbeEvent::ProbeStarted { signal: true }])
         .call(|ask: &Ask| ask.id == "p-1")
         .succeed::<Ask>(true)
         .saga::<ProbeRun>("p-1", SagaStatus::Completed("from the policy".into()))
-        .then(
-            &p1,
-            [ProbeEvent::ProbeAnswered {
-                answer: "completed: from the policy".into(),
-            }],
-        )
+        .then(&p1, [ProbeEvent::ProbeAnswered { answer: "completed: from the policy".into() }])
         .check();
 }
 
@@ -261,22 +237,14 @@ fn a_policy_waits_for_a_run_s_result() {
     let p1 = Probe::at("p-1");
     awaiting()
         .scenario()
-        .when(StartProbe {
-            id: "p-1".into(),
-            signal: false,
-        })
+        .when(StartProbe { id: "p-1".into(), signal: false })
         .then(&p1, [ProbeEvent::ProbeStarted { signal: false }])
         .call(|ask: &Ask| ask.id == "p-1")
         .succeed::<Ask>(false)
         .then_nothing(&p1)
         .signal::<ProbeRun, Poke>("p-1", "too late".into())
         .saga::<ProbeRun>("p-1", SagaStatus::Rejected("too late".into()))
-        .then(
-            &p1,
-            [ProbeEvent::ProbeAnswered {
-                answer: "rejected: too late".into(),
-            }],
-        )
+        .then(&p1, [ProbeEvent::ProbeAnswered { answer: "rejected: too late".into() }])
         .check();
 }
 
@@ -285,10 +253,7 @@ fn a_run_that_dies_kills_the_policy_waiting_for_it() {
     let p1 = Probe::at("p-1");
     let failed = awaiting()
         .scenario()
-        .when(StartProbe {
-            id: "p-1".into(),
-            signal: true,
-        })
+        .when(StartProbe { id: "p-1".into(), signal: true })
         .then(&p1, [ProbeEvent::ProbeStarted { signal: true }])
         .call(|ask: &Ask| ask.id == "p-1")
         .die::<Ask>("the line dropped")
@@ -307,10 +272,7 @@ fn dying() -> Scenario<After<StartProbe>> {
     let p1 = Probe::at("p-1");
     probes()
         .scenario()
-        .when(StartProbe {
-            id: "p-1".into(),
-            signal: false,
-        })
+        .when(StartProbe { id: "p-1".into(), signal: false })
         .then(&p1, [ProbeEvent::ProbeStarted { signal: false }])
         .call(|ask: &Ask| ask.id == "p-1")
         .die::<Ask>("the line dropped")
@@ -318,9 +280,7 @@ fn dying() -> Scenario<After<StartProbe>> {
 
 #[test]
 fn a_died_run_carries_its_defect() {
-    dying()
-        .saga::<ProbeRun>("p-1", SagaStatus::Died("the line dropped".into()))
-        .check();
+    dying().saga::<ProbeRun>("p-1", SagaStatus::Died("the line dropped".into())).check();
     dying().saga::<ProbeRun>("p-1", SagaExpected::Died).check();
 }
 
@@ -340,18 +300,11 @@ fn a_died_run_with_another_defect_fails_the_step() {
 fn a_policy_that_starts_a_saga_the_model_lacks_dies() {
     let p1 = Probe::at("p-1");
     let story = Story::new(
-        Model::builder("Sagaless")
-            .aggregate::<Probe>()
-            .policy::<StartProbeRun>()
-            .build()
-            .unwrap(),
+        Model::builder("Sagaless").aggregate::<Probe>().policy::<StartProbeRun>().build().unwrap(),
     );
     let failed = story
         .scenario()
-        .when(StartProbe {
-            id: "p-1".into(),
-            signal: false,
-        })
+        .when(StartProbe { id: "p-1".into(), signal: false })
         .then(&p1, [ProbeEvent::ProbeStarted { signal: false }])
         .outcome()
         .expect_err("the policy dies");
@@ -399,10 +352,7 @@ fn the_world_reads_a_run_only_as_the_model_s_own_saga() {
     )
     .stub::<Ask>();
     Verify::new(&story)
-        .commands([act(StartProbe {
-            id: "p-1".into(),
-            signal: true,
-        })])
+        .commands([act(StartProbe { id: "p-1".into(), signal: true })])
         .answers::<Ask>([Ok(true)])
         // A second start of the same probe: the policy's own assertion fails.
         .depth(1)

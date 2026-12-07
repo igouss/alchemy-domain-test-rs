@@ -87,14 +87,8 @@ impl Note {
             (yielded @ Note::Yielded(_), _) | (_, yielded @ Note::Yielded(_)) => yielded,
             (Note::Busy, _) | (_, Note::Busy) => Note::Busy,
             (
-                Note::Parked {
-                    wake_at: first,
-                    signal,
-                },
-                Note::Parked {
-                    wake_at: second,
-                    signal: other,
-                },
+                Note::Parked { wake_at: first, signal },
+                Note::Parked { wake_at: second, signal: other },
             ) => Note::Parked {
                 wake_at: match (first, second) {
                     (Some(a), Some(b)) => Some(a.min(b)),
@@ -124,20 +118,12 @@ pub(crate) enum TaskState {
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub(crate) enum TaskKey {
     /// A policy's reaction to one delivery, for one key and route.
-    Policy {
-        policy: Name,
-        key: String,
-        route: Option<Name>,
-        delivery: Rc<DeliveryId>,
-    },
+    Policy { policy: Name, key: String, route: Option<Name>, delivery: Rc<DeliveryId> },
     /// A saga run.
     Saga(RunKey),
     /// A scheduled command firing, by its instance's stream and the id it is
     /// sent with (derived from its scheduler's, so stable across replays).
-    Scheduled {
-        stream: StreamRef,
-        command_id: String,
-    },
+    Scheduled { stream: StreamRef, command_id: String },
 }
 
 /// One turn of a task: what a scheduler orders. A task's turn ends when it
@@ -181,18 +167,12 @@ pub(crate) struct Task {
 impl Task {
     /// The unit it runs next.
     pub fn unit(&self) -> Unit {
-        Unit {
-            task: self.key.clone(),
-            turn: self.turn,
-        }
+        Unit { task: self.key.clone(), turn: self.turn }
     }
 
     /// Its next unit, as a scheduler chooses among it and a report shows it.
     pub fn ready(&self) -> Ready {
-        Ready {
-            unit: self.unit(),
-            label: self.label.clone(),
-        }
+        Ready { unit: self.unit(), label: self.label.clone() }
     }
 }
 
@@ -213,13 +193,7 @@ pub(crate) struct Call<T> {
 
 impl<T> Call<T> {
     fn new(operation: OperationRef, args: Val, how: T) -> Self {
-        Call {
-            operation,
-            args,
-            tag: None,
-            expected: false,
-            how,
-        }
+        Call { operation, args, tag: None, expected: false, how }
     }
 
     /// `System.op(args)`, with the arguments as a dialect shows them.

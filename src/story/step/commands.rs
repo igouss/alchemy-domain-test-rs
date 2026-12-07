@@ -40,19 +40,13 @@ pub(crate) struct Sending {
 impl Sending {
     /// A command of type `C`.
     pub(crate) fn of<C: Command>(command: C) -> Sending {
-        Sending {
-            key: Key::of::<C>(C::NAME),
-            command: Val::new(command),
-        }
+        Sending { key: Key::of::<C>(C::NAME), command: Val::new(command) }
     }
 
     /// A command of a model defined at run time: its tag names it, as
     /// upstream names a command by its `_tag`.
     pub(crate) fn named(command: Val) -> Sending {
-        Sending {
-            key: Key::named(Name::new(command.tag())),
-            command,
-        }
+        Sending { key: Key::named(Name::new(command.tag())), command }
     }
 
     /// Send it to what decides it, under an id, with the services given:
@@ -94,9 +88,5 @@ pub(in crate::story) type CommitGiven = dyn Fn(&Run, usize) -> Result<usize, Str
 
 /// The events a `then` expects, on one line of a report.
 pub(in crate::story) fn shown_events(dialect: &dyn Dialect, events: &ExpectedEvents) -> String {
-    if events.is_nothing() {
-        "nothing new".to_string()
-    } else {
-        clip(&events.brief(dialect), 80)
-    }
+    if events.is_nothing() { "nothing new".to_string() } else { clip(&events.brief(dialect), 80) }
 }

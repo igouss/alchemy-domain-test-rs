@@ -76,10 +76,7 @@ impl RecordedSpan {
     #[must_use]
     pub fn attribute(&self, key: impl Into<AttributeKey>) -> Option<&AttributeValue> {
         let key = key.into();
-        self.attributes
-            .iter()
-            .find(|(set, _)| *set == key)
-            .map(|(_, value)| value)
+        self.attributes.iter().find(|(set, _)| *set == key).map(|(_, value)| value)
     }
 
     /// Whether it ended (however).
@@ -148,13 +145,7 @@ impl Recorder {
         let Some(name) = SpanName::parse(name) else {
             return Vec::new();
         };
-        self.0
-            .borrow()
-            .spans
-            .iter()
-            .filter(|span| span.name == name)
-            .cloned()
-            .collect()
+        self.0.borrow().spans.iter().filter(|span| span.name == name).cloned().collect()
     }
 
     /// The one span whose name reads `name`.
@@ -169,25 +160,14 @@ impl Recorder {
         Err(NotOne {
             name: name.to_string(),
             found: found.len(),
-            recorded: self
-                .0
-                .borrow()
-                .spans
-                .iter()
-                .map(|span| span.name.to_string())
-                .collect(),
+            recorded: self.0.borrow().spans.iter().map(|span| span.name.to_string()).collect(),
         })
     }
 
     /// The span a context names, if this recorder started it.
     #[must_use]
     pub fn span(&self, context: &SpanContext) -> Option<RecordedSpan> {
-        self.0
-            .borrow()
-            .spans
-            .iter()
-            .find(|span| span.context == *context)
-            .cloned()
+        self.0.borrow().spans.iter().find(|span| span.context == *context).cloned()
     }
 
     /// A counter's value for one set of attributes, given in any order: the
@@ -236,10 +216,8 @@ impl Recorder {
     /// Apply a change to the open span `span` names.
     fn open(&self, span: &SpanContext, change: impl FnOnce(&mut RecordedSpan)) {
         let mut recording = self.0.borrow_mut();
-        if let Some(found) = recording
-            .spans
-            .iter_mut()
-            .find(|found| found.context == *span && !found.ended())
+        if let Some(found) =
+            recording.spans.iter_mut().find(|found| found.context == *span && !found.ended())
         {
             change(found);
         }
@@ -249,9 +227,7 @@ impl Recorder {
 /// Whether a metric update's attributes are exactly these, in any order.
 fn same(set: &MetricAttributes, attributes: &[(DomainAttribute, &str)]) -> bool {
     set.len() == attributes.len()
-        && attributes
-            .iter()
-            .all(|(key, value)| set.iter().any(|(k, v)| k == key && v == value))
+        && attributes.iter().all(|(key, value)| set.iter().any(|(k, v)| k == key && v == value))
 }
 
 impl Tracer for Recorder {
@@ -293,11 +269,7 @@ impl Tracer for Recorder {
 
     fn event(&self, span: &SpanContext, name: &str, at: Timestamp, attributes: Attributes) {
         self.open(span, |found| {
-            found.events.push(SpanEvent {
-                name: name.to_string(),
-                at,
-                attributes,
-            });
+            found.events.push(SpanEvent { name: name.to_string(), at, attributes });
         });
     }
 
@@ -316,16 +288,10 @@ fn set(attributes: &mut Attributes, key: AttributeKey, value: AttributeValue) {
 
 impl Meter for Recorder {
     fn add(&self, counter: Counter, value: u64, attributes: MetricAttributes) {
-        self.0
-            .borrow_mut()
-            .counters
-            .push((counter, attributes, value));
+        self.0.borrow_mut().counters.push((counter, attributes, value));
     }
 
     fn record(&self, histogram: Histogram, value: u64, attributes: MetricAttributes) {
-        self.0
-            .borrow_mut()
-            .histograms
-            .push((histogram, attributes, value));
+        self.0.borrow_mut().histograms.push((histogram, attributes, value));
     }
 }

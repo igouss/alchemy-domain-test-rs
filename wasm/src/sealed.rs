@@ -19,10 +19,7 @@ fn as_sealed(value: &JsValue) -> Option<(String, String)> {
     if Array::is_array(value) || Object::keys(object).length() != 2 {
         return None;
     }
-    Some((
-        js::get(value, "subject").as_string()?,
-        js::get(value, "box").as_string()?,
-    ))
+    Some((js::get(value, "subject").as_string()?, js::get(value, "box").as_string()?))
 }
 
 /// The subject of the first sealed value in a value's JSON that is still
@@ -40,9 +37,7 @@ fn plain_in(value: &JsValue) -> Option<String> {
         return boxed.starts_with(PLAIN).then_some(subject);
     }
     let object = value.dyn_ref::<Object>()?;
-    Object::values(object)
-        .iter()
-        .find_map(|inner| plain_in(&inner))
+    Object::values(object).iter().find_map(|inner| plain_in(&inner))
 }
 
 /// A value's JSON with each value in it still waiting to be sealed sealed,
@@ -67,9 +62,7 @@ fn seal_in(value: &JsValue) -> Result<(), JsValue> {
     let Some(object) = value.dyn_ref::<Object>() else {
         return Ok(());
     };
-    Object::values(object)
-        .iter()
-        .try_for_each(|inner| seal_in(&inner))
+    Object::values(object).iter().try_for_each(|inner| seal_in(&inner))
 }
 
 /// The box of a sealed value that holds `json`.
@@ -80,10 +73,7 @@ fn box_of(sealed: &Sealed<String>, json: &str) -> String {
 
 /// A sealed value as upstream keeps it: `{subject, box}`.
 pub fn write(sealed: &Sealed<String>, json: &str) -> JsValue {
-    js::object(&[
-        ("subject", sealed.subject().into()),
-        ("box", box_of(sealed, json).into()),
-    ])
+    js::object(&[("subject", sealed.subject().into()), ("box", box_of(sealed, json).into())])
 }
 
 /// Why a value does not open.
@@ -120,9 +110,8 @@ pub fn open(
 ) -> Result<JsValue, JsValue> {
     match read(value) {
         Ok(sealed) => {
-            let inside = open(&sealed).map_or(JsValue::NULL, |json| {
-                js::object(&[("value", js::revive(&json))])
-            });
+            let inside = open(&sealed)
+                .map_or(JsValue::NULL, |json| js::object(&[("value", js::revive(&json))]));
             Ok(js::object(&[("ok", true.into()), ("value", inside)]))
         }
         Err(Unopened::Foreign { subject }) => Ok(js::object(&[

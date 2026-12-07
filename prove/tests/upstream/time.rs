@@ -19,9 +19,7 @@ pub struct LeaseState {
 
 impl Default for LeaseState {
     fn default() -> LeaseState {
-        LeaseState {
-            until: Timestamp::from_millis(0),
-        }
+        LeaseState { until: Timestamp::from_millis(0) }
     }
 }
 
@@ -51,9 +49,7 @@ impl Aggregate for Lease {
         LeaseState { until: *until }
     }
     fn transitions() -> Vec<Transition<LeaseState>> {
-        vec![Transition::new("TheLeaseNeverShortens", |before, after| {
-            after.until >= before.until
-        })]
+        vec![Transition::new("TheLeaseNeverShortens", |before, after| after.until >= before.until)]
     }
 }
 
@@ -79,9 +75,7 @@ impl Handles<Grant> for Lease {
         Ok(if lease.until > cx.now() {
             Vec::new()
         } else {
-            vec![LeaseEvent::Granted {
-                until: cx.now() + TERM,
-            }]
+            vec![LeaseEvent::Granted { until: cx.now() + TERM }]
         })
     }
     fn reply(_: &LeaseState, _: &Grant) {}
@@ -106,9 +100,7 @@ impl Handles<Renew> for Lease {
         if lease.until <= cx.now() {
             return Err(Lapsed);
         }
-        Ok(vec![LeaseEvent::Renewed {
-            until: lease.until + TERM,
-        }])
+        Ok(vec![LeaseEvent::Renewed { until: lease.until + TERM }])
     }
     fn reply(_: &LeaseState, _: &Renew) {}
 }
@@ -131,9 +123,7 @@ impl Handles<Trim> for Lease {
     }
     fn decide(lease: &LeaseState, _: &Trim, cx: &Cx<'_>) -> Result<Vec<LeaseEvent>, Never> {
         Ok(if lease.until > cx.now() {
-            vec![LeaseEvent::Cut {
-                until: lease.until - HOUR,
-            }]
+            vec![LeaseEvent::Cut { until: lease.until - HOUR }]
         } else {
             Vec::new()
         })
@@ -159,28 +149,14 @@ fn until(state: &str) -> Timestamp {
 #[test]
 fn times_are_compared_and_moved_and_the_clock_in_decide_is_the_commands_time() {
     let proof = Prove::<Lease>::new().run();
-    let fits: Vec<_> = (proof.fits.commands.iter())
-        .map(|row| (row.command, row.verdict.label()))
-        .collect();
+    let fits: Vec<_> =
+        (proof.fits.commands.iter()).map(|row| (row.command, row.verdict.label())).collect();
     // A renewal of a lease that runs to the last year a `Timestamp` parses
     // runs past it: a state no proof starts from, so the proofs do not follow
     // one another. Upstream's `DateTime` has no last year.
-    assert_eq!(
-        fits,
-        [
-            ("Grant", "proved"),
-            ("Renew", "violated"),
-            ("Trim", "proved")
-        ],
-        "{proof}"
-    );
-    let Verdict::Violated(past) = &proof.fits.commands[1].verdict else {
-        panic!("{proof}")
-    };
-    assert_eq!(
-        past.after,
-        "LeaseState { until: 10000-01-01T20:58:25.665Z }"
-    );
+    assert_eq!(fits, [("Grant", "proved"), ("Renew", "violated"), ("Trim", "proved")], "{proof}");
+    let Verdict::Violated(past) = &proof.fits.commands[1].verdict else { panic!("{proof}") };
+    assert_eq!(past.after, "LeaseState { until: 10000-01-01T20:58:25.665Z }");
     // `Grant` adds a term to the `now` it is given; `Renew` to the lease's end.
     for command in ["Grant", "Renew"] {
         assert!(
@@ -197,11 +173,7 @@ fn times_are_compared_and_moved_and_the_clock_in_decide_is_the_commands_time() {
     assert!(until(&found.state) > now, "{proof}");
     assert_eq!(until(&found.after), until(&found.state) - HOUR, "{proof}");
     assert_eq!(
-        (
-            found.state.as_str(),
-            found.now.as_str(),
-            found.after.as_str()
-        ),
+        (found.state.as_str(), found.now.as_str(), found.after.as_str()),
         (
             "LeaseState { until: 1970-01-01T00:00:00.039Z }",
             "1970-01-01T00:00:00.038Z",
@@ -217,14 +189,10 @@ fn a_decision_reads_the_clock_as_the_time_it_is_made_at() {
     // The lease runs until after `now`, and ran out long before today.
     let services = Services::default();
     let cx = Cx::new(at("2001-01-01T00:00:00Z"), "predicted", &services).at_version(1);
-    let lease = LeaseState {
-        until: at("2001-01-01T02:00:00Z"),
-    };
+    let lease = LeaseState { until: at("2001-01-01T02:00:00Z") };
     assert_eq!(
         <Lease as Handles<Trim>>::decide(&lease, &Trim { id: "l-1".into() }, &cx),
-        Ok(vec![LeaseEvent::Cut {
-            until: at("2001-01-01T01:00:00Z"),
-        }])
+        Ok(vec![LeaseEvent::Cut { until: at("2001-01-01T01:00:00Z") }])
     );
 }
 
@@ -232,29 +200,14 @@ fn a_decision_reads_the_clock_as_the_time_it_is_made_at() {
 #[test]
 fn a_command_reads_the_clock_as_the_time_it_is_handled_at() {
     let lease = Lease::at("l-1");
-    Story::new(
-        Model::builder("Leases")
-            .aggregate::<Lease>()
-            .build()
-            .unwrap(),
-    )
-    .scenario()
-    // The lease is still running today, and has run out at the time of the commands.
-    .given(
-        &lease,
-        [LeaseEvent::Granted {
-            until: at("2100-01-01T00:00:00Z"),
-        }],
-    )
-    .clock(at("2200-01-01T00:00:00Z"))
-    .when(Renew { id: "l-1".into() })
-    .rejected(Lapsed)
-    .when(Trim { id: "l-1".into() })
-    .state(
-        &lease,
-        LeaseState {
-            until: at("2100-01-01T00:00:00Z"),
-        },
-    )
-    .check();
+    Story::new(Model::builder("Leases").aggregate::<Lease>().build().unwrap())
+        .scenario()
+        // The lease is still running today, and has run out at the time of the commands.
+        .given(&lease, [LeaseEvent::Granted { until: at("2100-01-01T00:00:00Z") }])
+        .clock(at("2200-01-01T00:00:00Z"))
+        .when(Renew { id: "l-1".into() })
+        .rejected(Lapsed)
+        .when(Trim { id: "l-1".into() })
+        .state(&lease, LeaseState { until: at("2100-01-01T00:00:00Z") })
+        .check();
 }

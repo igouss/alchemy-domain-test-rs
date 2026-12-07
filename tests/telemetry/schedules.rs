@@ -10,9 +10,7 @@ fn requested(
 ) -> alchemy_domain_test::story::Scenario<alchemy_domain_test::story::After<RequestStatement>> {
     story
         .scenario()
-        .when(RequestStatement {
-            account_id: "a-1".into(),
-        })
+        .when(RequestStatement { account_id: "a-1".into() })
         .then(&Statement::at("a-1"), [StatementEvent::StatementRequested])
 }
 
@@ -30,10 +28,7 @@ fn a_scheduled_command_links_to_its_cause_instead_of_continuing_its_trace() {
     let sent = one(&recorder, "Domain.decide Statement.SendStatement");
 
     assert_eq!(parent(&policy), Some(&request.context));
-    assert_eq!(
-        (scheduled.kind, parent(&scheduled)),
-        (SpanKind::Client, Some(&policy.context))
-    );
+    assert_eq!((scheduled.kind, parent(&scheduled)), (SpanKind::Client, Some(&policy.context)));
     let command_id = "policy StatementDelivery ← StatementRequested (Statement/a-1#1):1";
     assert_eq!(
         scheduled.attributes,
@@ -48,19 +43,10 @@ fn a_scheduled_command_links_to_its_cause_instead_of_continuing_its_trace() {
     assert_ne!(sent.context.trace_id, request.context.trace_id);
     assert_eq!(linked(&sent), [&scheduled.context]);
     assert_eq!(sent.links[0].attributes, Vec::new());
-    assert_eq!(
-        sent.start.millis() - scheduled.start.millis(),
-        24 * 3600 * 1000
-    );
+    assert_eq!(sent.start.millis() - scheduled.start.millis(), 24 * 3600 * 1000);
     // Still the same flow, under the scheduled command's id.
-    assert_eq!(
-        text(&sent, DomainAttribute::CorrelationId).as_deref(),
-        Some("story:1")
-    );
-    assert_eq!(
-        text(&sent, DomainAttribute::CommandId).as_deref(),
-        Some(command_id)
-    );
+    assert_eq!(text(&sent, DomainAttribute::CorrelationId).as_deref(), Some("story:1"));
+    assert_eq!(text(&sent, DomainAttribute::CommandId).as_deref(), Some(command_id));
     all_ended_well(&recorder);
 }
 
@@ -73,10 +59,7 @@ fn a_scheduled_command_falls_due_with_no_send() {
         .check();
 
     // Upstream's timer commits it on the server: there is no client to send it.
-    assert_eq!(
-        recorder.named("Domain.send Statement.SendStatement"),
-        Vec::new()
-    );
+    assert_eq!(recorder.named("Domain.send Statement.SendStatement"), Vec::new());
     let sent = [
         (DomainAttribute::Aggregate, "Statement"),
         (DomainAttribute::Command, "SendStatement"),
@@ -89,9 +72,7 @@ fn a_scheduled_command_falls_due_with_no_send() {
 fn an_unschedule_is_the_policys_child() {
     let (story, recorder) = traced();
     requested(&story)
-        .when(CancelStatement {
-            account_id: "a-1".into(),
-        })
+        .when(CancelStatement { account_id: "a-1".into() })
         .then(&Statement::at("a-1"), [StatementEvent::StatementCancelled])
         .advance(Duration::from_hours(24))
         .then_nothing(&Statement::at("a-1"))
@@ -104,10 +85,7 @@ fn an_unschedule_is_the_policys_child() {
         .into_iter()
         .find(|policy| parent(policy) == Some(&cancel.context))
         .expect("the policy's reaction to the cancellation");
-    assert_eq!(
-        (unscheduled.kind, parent(&unscheduled)),
-        (SpanKind::Client, Some(&policy.context))
-    );
+    assert_eq!((unscheduled.kind, parent(&unscheduled)), (SpanKind::Client, Some(&policy.context)));
     assert_eq!(
         unscheduled.attributes,
         vec![
@@ -116,9 +94,6 @@ fn an_unschedule_is_the_policys_child() {
             (DomainAttribute::CommandId.into(), "delivery".into()),
         ]
     );
-    assert_eq!(
-        recorder.named("Domain.decide Statement.SendStatement"),
-        Vec::new()
-    );
+    assert_eq!(recorder.named("Domain.decide Statement.SendStatement"), Vec::new());
     all_ended_well(&recorder);
 }

@@ -33,35 +33,22 @@ fn a_commands_whole_flow_is_one_trace_with_one_correlation_id() {
     let flag = one(&recorder, "Domain.decide Account.FlagAccount");
 
     // The story's command is a root; the decide continues its send.
-    assert_eq!(
-        (send.kind, withdrawal.kind),
-        (SpanKind::Client, SpanKind::Server)
-    );
+    assert_eq!((send.kind, withdrawal.kind), (SpanKind::Client, SpanKind::Server));
     assert_eq!(parent(&send), None);
     assert_eq!(parent(&withdrawal), Some(&send.context));
     // The policy continues the withdrawal's trace, and what it calls and
     // sends continue the policy's.
     assert_eq!(policy.kind, SpanKind::Consumer);
     assert_eq!(parent(&policy), Some(&withdrawal.context));
-    assert_eq!(
-        (score.kind, parent(&score)),
-        (SpanKind::Client, Some(&policy.context))
-    );
+    assert_eq!((score.kind, parent(&score)), (SpanKind::Client, Some(&policy.context)));
     assert_eq!(parent(&flag_send), Some(&policy.context));
     assert_eq!(parent(&flag), Some(&flag_send.context));
     for span in [&withdrawal, &policy, &score, &flag_send, &flag] {
-        assert_eq!(
-            span.context.trace_id, send.context.trace_id,
-            "{}",
-            span.name
-        );
+        assert_eq!(span.context.trace_id, send.context.trace_id, "{}", span.name);
     }
 
     // One correlation id, the story command's id, end to end.
-    assert_eq!(
-        text(&withdrawal, DomainAttribute::CommandId).as_deref(),
-        Some("story:2")
-    );
+    assert_eq!(text(&withdrawal, DomainAttribute::CommandId).as_deref(), Some("story:2"));
     for span in [&send, &withdrawal, &policy, &flag_send, &flag] {
         assert_eq!(
             text(span, DomainAttribute::CorrelationId).as_deref(),
@@ -85,10 +72,7 @@ fn a_decide_span_carries_upstreams_attributes_and_an_event_per_event() {
 
     let send = one(&recorder, "Domain.send Account.WithdrawMoney");
     let keys = |span: &RecordedSpan| -> Vec<String> {
-        span.attributes
-            .iter()
-            .map(|(key, _)| key.to_string())
-            .collect()
+        span.attributes.iter().map(|(key, _)| key.to_string()).collect()
     };
     assert_eq!(
         keys(&send),
@@ -100,10 +84,7 @@ fn a_decide_span_carries_upstreams_attributes_and_an_event_per_event() {
             "domain.outcome"
         ]
     );
-    assert_eq!(
-        send.attribute(DomainAttribute::Outcome),
-        Some(&"accepted".into())
-    );
+    assert_eq!(send.attribute(DomainAttribute::Outcome), Some(&"accepted".into()));
 
     let flag = one(&recorder, "Domain.decide Account.FlagAccount");
     assert_eq!(
@@ -142,29 +123,13 @@ fn records_only_what_a_handler_annotates_on_the_engines_span() {
     risky_withdrawal(&story);
 
     let withdrawal = one(&recorder, "Domain.decide Account.WithdrawMoney");
-    assert_eq!(
-        withdrawal.attribute("account.amount"),
-        Some(&2000_i64.into())
-    );
-    assert_eq!(
-        withdrawal.attribute("account.balance"),
-        Some(&5000_i64.into())
-    );
-    assert_eq!(
-        withdrawal.attribute(DomainAttribute::Outcome),
-        Some(&"accepted".into())
-    );
+    assert_eq!(withdrawal.attribute("account.amount"), Some(&2000_i64.into()));
+    assert_eq!(withdrawal.attribute("account.balance"), Some(&5000_i64.into()));
+    assert_eq!(withdrawal.attribute(DomainAttribute::Outcome), Some(&"accepted".into()));
     // Each event is a span event, carrying its position and nothing from its payload.
-    let names: Vec<_> = withdrawal
-        .events
-        .iter()
-        .map(|event| event.name.as_str())
-        .collect();
+    let names: Vec<_> = withdrawal.events.iter().map(|event| event.name.as_str()).collect();
     assert_eq!(names, ["MoneyWithdrawn"]);
-    assert_eq!(
-        withdrawal.events[0].attributes,
-        vec![(DomainAttribute::Seq.into(), 3_i64.into())]
-    );
+    assert_eq!(withdrawal.events[0].attributes, vec![(DomainAttribute::Seq.into(), 3_i64.into())]);
 
     // Nothing from a payload is recorded unless a handler annotates it.
     let flag = one(&recorder, "Domain.decide Account.FlagAccount");
@@ -199,27 +164,15 @@ fn a_rejection_is_an_outcome_not_an_error() {
         .scenario()
         .given(&Account::at("a-1"), [deposited(10, 10)])
         .when(withdraw("a-1", 40))
-        .rejected(WithdrawRejection::InsufficientFunds {
-            balance: 10.into(),
-            requested: 40.into(),
-        })
+        .rejected(WithdrawRejection::InsufficientFunds { balance: 10.into(), requested: 40.into() })
         .check();
 
     let withdrawal = one(&recorder, "Domain.decide Account.WithdrawMoney");
-    assert_eq!(
-        withdrawal.attribute(DomainAttribute::Outcome),
-        Some(&"InsufficientFunds".into())
-    );
-    assert_eq!(
-        withdrawal.attribute("account.balance"),
-        Some(&10_i64.into())
-    );
+    assert_eq!(withdrawal.attribute(DomainAttribute::Outcome), Some(&"InsufficientFunds".into()));
+    assert_eq!(withdrawal.attribute("account.balance"), Some(&10_i64.into()));
     assert_eq!(withdrawal.events, Vec::new());
     let send = one(&recorder, "Domain.send Account.WithdrawMoney");
-    assert_eq!(
-        send.attribute(DomainAttribute::Outcome),
-        Some(&"InsufficientFunds".into())
-    );
+    assert_eq!(send.attribute(DomainAttribute::Outcome), Some(&"InsufficientFunds".into()));
     all_ended_well(&recorder);
     for span in [&withdrawal, &send] {
         assert_eq!(exit(span), &SpanExit::Success, "{}", span.name);
@@ -229,18 +182,11 @@ fn a_rejection_is_an_outcome_not_an_error() {
 #[test]
 fn a_given_step_sends_and_decides_nothing() {
     let (story, recorder) = traced();
-    story
-        .scenario()
-        .given(&Account::at("a-1"), [opened("sam"), deposited(10, 10)])
-        .check();
+    story.scenario().given(&Account::at("a-1"), [opened("sam"), deposited(10, 10)]).check();
 
     // History is no command: no send or decide, and no view folds it or policy
     // reacts to it. Projections handle it, each in a trace of its own.
-    let names: Vec<String> = recorder
-        .spans()
-        .iter()
-        .map(|span| span.name.to_string())
-        .collect();
+    let names: Vec<String> = recorder.spans().iter().map(|span| span.name.to_string()).collect();
     assert_eq!(
         names,
         [
@@ -251,10 +197,7 @@ fn a_given_step_sends_and_decides_nothing() {
     );
     for span in recorder.spans() {
         assert_eq!((parent(&span), linked(&span).len()), (None, 0));
-        assert_eq!(
-            text(&span, DomainAttribute::CorrelationId).as_deref(),
-            Some("given")
-        );
+        assert_eq!(text(&span, DomainAttribute::CorrelationId).as_deref(), Some("given"));
     }
     let ran = |consumer: &str| {
         let attributes = [
@@ -262,18 +205,9 @@ fn a_given_step_sends_and_decides_nothing() {
             (DomainAttribute::Consumer, consumer),
             (DomainAttribute::Outcome, "ok"),
         ];
-        (
-            Counter::Runs,
-            attributes
-                .map(|(key, value)| (key, value.to_string()))
-                .to_vec(),
-            1,
-        )
+        (Counter::Runs, attributes.map(|(key, value)| (key, value.to_string())).to_vec(), 1)
     };
-    assert_eq!(
-        recorder.counters(),
-        ["Ledger", "AccountCards", "HolderCards"].map(ran)
-    );
+    assert_eq!(recorder.counters(), ["Ledger", "AccountCards", "HolderCards"].map(ran));
     all_ended_well(&recorder);
 }
 
@@ -284,10 +218,7 @@ fn counts_commands_by_outcome() {
         .scenario()
         .given(&Account::at("a-1"), [deposited(10, 10)])
         .when(withdraw("a-1", 40))
-        .rejected(WithdrawRejection::InsufficientFunds {
-            balance: 10.into(),
-            requested: 40.into(),
-        })
+        .rejected(WithdrawRejection::InsufficientFunds { balance: 10.into(), requested: 40.into() })
         .when(withdraw("a-1", 5))
         .then(&Account::at("a-1"), [withdrawn(5, 5)])
         .check();
@@ -302,22 +233,12 @@ fn counts_commands_by_outcome() {
             ],
         )
     };
-    assert_eq!(
-        (withdrawals("InsufficientFunds"), withdrawals("accepted")),
-        (1, 1)
-    );
-    let events = [
-        (DomainAttribute::Aggregate, "Account"),
-        (DomainAttribute::Event, "MoneyWithdrawn"),
-    ];
+    assert_eq!((withdrawals("InsufficientFunds"), withdrawals("accepted")), (1, 1));
+    let events =
+        [(DomainAttribute::Aggregate, "Account"), (DomainAttribute::Event, "MoneyWithdrawn")];
     assert_eq!(recorder.counter(Counter::Events, &events), 1);
     // A story's clock stands still while a command is decided.
-    let timed = [
-        (DomainAttribute::Aggregate, "Account"),
-        (DomainAttribute::Command, "WithdrawMoney"),
-    ];
-    assert_eq!(
-        recorder.histogram(Histogram::CommandDuration, &timed),
-        [0, 0]
-    );
+    let timed =
+        [(DomainAttribute::Aggregate, "Account"), (DomainAttribute::Command, "WithdrawMoney")];
+    assert_eq!(recorder.histogram(Histogram::CommandDuration, &timed), [0, 0]);
 }

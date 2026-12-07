@@ -31,19 +31,8 @@ pub(crate) struct Asking<'a> {
 /// # Errors
 /// The fault of the host's query, which halts the run.
 pub(crate) fn ask(rt: &Shared, asking: Asking<'_>) -> Result<Exit<Val, Val>, Fault> {
-    let Asking {
-        query,
-        input,
-        page,
-        services,
-        parent,
-    } = asking;
-    let Setup {
-        model,
-        handlers,
-        telemetry,
-        ..
-    } = &rt.setup;
+    let Asking { query, input, page, services, parent } = asking;
+    let Setup { model, handlers, telemetry, .. } = &rt.setup;
     let name = &model.queries[query].name;
     let span = telemetry.start(|| SpanStart {
         name: SpanName::Query(name.clone()),
@@ -55,22 +44,16 @@ pub(crate) fn ask(rt: &Shared, asking: Asking<'_>) -> Result<Exit<Val, Val>, Fau
     });
     let answer = {
         let inner = rt.state();
-        let ask = Ask {
-            world: inner.world(model),
-            services,
-            now: inner.now.into(),
-            span: span.as_ref(),
-        };
+        let ask =
+            Ask { world: inner.world(model), services, now: inner.now.into(), span: span.as_ref() };
         match &handlers.queries[query] {
             // A query that answers one result reads no page options, as
             // upstream's host reads none for a query that is not paged.
             BuiltQuery::Single(handle) => handle(input, &ask),
             // Clamped to the page sizes of the run's own implementation.
             BuiltQuery::Paged(paged) => {
-                let request = PageRequest {
-                    after: page.after.clone(),
-                    take: paged.take.clamp(page.take),
-                };
+                let request =
+                    PageRequest { after: page.after.clone(), take: paged.take.clamp(page.take) };
                 (paged.answer)(input, &request, &ask).map(|exit| match exit {
                     Exit::Success(page) => {
                         telemetry::annotate(span.as_ref(), DomainAttribute::QueryRows, page.rows());

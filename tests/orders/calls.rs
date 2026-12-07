@@ -68,24 +68,18 @@ fn later<T: Send + 'static>(value: T) -> Later<T> {
 }
 
 fn mailing(outbox: Rc<RefCell<Vec<String>>>) -> Story {
-    Story::new(
-        Model::builder("Mailing")
-            .aggregate::<Trial>()
-            .policy::<Welcome>()
-            .build()
-            .unwrap(),
-    )
-    .adapter(move |email: SendEmail| {
-        let outbox = outbox.clone();
-        async move {
-            if email.to.starts_with("bounce") {
-                return Err(Bounced);
+    Story::new(Model::builder("Mailing").aggregate::<Trial>().policy::<Welcome>().build().unwrap())
+        .adapter(move |email: SendEmail| {
+            let outbox = outbox.clone();
+            async move {
+                if email.to.starts_with("bounce") {
+                    return Err(Bounced);
+                }
+                let id = later(format!("m-{}", email.to.len())).await;
+                outbox.borrow_mut().push(email.to);
+                Ok(Sent { id })
             }
-            let id = later(format!("m-{}", email.to.len())).await;
-            outbox.borrow_mut().push(email.to);
-            Ok(Sent { id })
-        }
-    })
+        })
 }
 
 #[test]
@@ -133,11 +127,7 @@ fn a_real_call_is_recorded_and_asserted() {
 #[test]
 fn a_real_call_that_dies_kills_its_run_and_is_asserted() {
     let story = Story::new(
-        Model::builder("Onboarding")
-            .aggregate::<Trial>()
-            .saga::<Onboard>()
-            .build()
-            .unwrap(),
+        Model::builder("Onboarding").aggregate::<Trial>().saga::<Onboard>().build().unwrap(),
     )
     .adapter_exit(|email: SendEmail| async move {
         if email.to.starts_with("down") {
@@ -239,9 +229,7 @@ impl Saga for Remind {
     type Rejection = Never;
     async fn run(&self, cx: Effects, _key: String, email: String) -> Result<String, Never> {
         let sent: Pin<Box<dyn Future<Output = String>>> = Box::pin(async {
-            cx.call(SendEmail { to: email })
-                .await
-                .map_or("bounced".to_string(), |sent| sent.id)
+            cx.call(SendEmail { to: email }).await.map_or("bounced".to_string(), |sent| sent.id)
         });
         let late: Pin<Box<dyn Future<Output = String>>> = Box::pin(async {
             cx.sleep(Duration::from_hours(1)).await;
@@ -252,14 +240,8 @@ impl Saga for Remind {
 }
 
 fn reminding() -> Story {
-    Story::new(
-        Model::builder("Reminding")
-            .aggregate::<Trial>()
-            .saga::<Remind>()
-            .build()
-            .unwrap(),
-    )
-    .stub::<SendEmail>()
+    Story::new(Model::builder("Reminding").aggregate::<Trial>().saga::<Remind>().build().unwrap())
+        .stub::<SendEmail>()
 }
 
 #[test]
@@ -327,11 +309,7 @@ fn a_real_call_beside_a_stubbed_one_ends_before_the_story_goes_on() {
             .unwrap(),
     )
     .stub::<CheckSpam>()
-    .adapter(|_: SendEmail| async {
-        Ok(Sent {
-            id: later("m-1".to_string()).await,
-        })
-    })
+    .adapter(|_: SendEmail| async { Ok(Sent { id: later("m-1".to_string()).await }) })
     .scenario()
     .when(start("t-1"))
     .then(&Trial::at("t-1"), [trial_started("t-1")])
@@ -346,11 +324,7 @@ fn a_real_call_beside_a_stubbed_one_ends_before_the_story_goes_on() {
 #[test]
 fn an_operation_with_no_stub_and_no_adapter_fails_the_policy() {
     let story = Story::new(
-        Model::builder("Mailing")
-            .aggregate::<Trial>()
-            .policy::<Welcome>()
-            .build()
-            .unwrap(),
+        Model::builder("Mailing").aggregate::<Trial>().policy::<Welcome>().build().unwrap(),
     );
     let failed = story
         .scenario()

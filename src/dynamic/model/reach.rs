@@ -18,9 +18,9 @@ impl ModelDef {
 
     fn emits_visiting<'a>(&'a self, origin: &'a Origin, visiting: &mut Vec<&'a Origin>) -> Tags {
         match origin {
-            Origin::Aggregate(name) => self
-                .aggregate(name)
-                .map_or_else(Tags::none, |aggregate| aggregate.events.clone()),
+            Origin::Aggregate(name) => {
+                self.aggregate(name).map_or_else(Tags::none, |aggregate| aggregate.events.clone())
+            }
             Origin::View(name) => {
                 let Some(view) = self.view(name) else {
                     return Tags::none();
@@ -33,9 +33,7 @@ impl ModelDef {
                 }
                 visiting.push(origin);
                 let taken = view.sources.iter().fold(Tags::none(), |taken, source| {
-                    taken.or(&self
-                        .emits_visiting(&source.origin, visiting)
-                        .and(&source.on))
+                    taken.or(&self.emits_visiting(&source.origin, visiting).and(&source.on))
                 });
                 visiting.pop();
                 taken
@@ -60,9 +58,7 @@ impl ModelDef {
         // The tags of each source whose events the rewrite may change.
         let mut reached: HashMap<Origin, Tags> = HashMap::from([(aggregate, changed)]);
         let takes = |reached: &HashMap<Origin, Tags>, origin: &Origin, on: &Tags| {
-            reached
-                .get(origin)
-                .is_some_and(|tags| !tags.and(on).is_empty())
+            reached.get(origin).is_some_and(|tags| !tags.and(on).is_empty())
         };
         let mut grew = true;
         while grew {

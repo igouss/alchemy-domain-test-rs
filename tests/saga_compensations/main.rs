@@ -29,10 +29,7 @@ fn a_failed_step_undoes_the_steps_before_it() {
     transfers::<MoveMoney>()
         .scenario()
         .given(&alice(), [WalletEvent::Opened { balance: 100 }])
-        .given(
-            &bob(),
-            [WalletEvent::Opened { balance: 0 }, WalletEvent::Closed],
-        )
+        .given(&bob(), [WalletEvent::Opened { balance: 0 }, WalletEvent::Closed])
         .when(request(40))
         .then(&t1(), [requested(40)])
         .then(&alice(), [debited(40), refunded(40)])
@@ -51,10 +48,7 @@ fn a_refused_first_step_rejects_the_run_with_nothing_to_undo() {
         .when(request(40))
         .then(&t1(), [requested(40)])
         .then_nothing(&alice())
-        .saga::<MoveMoney>(
-            "t-1",
-            SagaStatus::Rejected(MoveRefused::Insufficient { balance: 10 }),
-        )
+        .saga::<MoveMoney>("t-1", SagaStatus::Rejected(MoveRefused::Insufficient { balance: 10 }))
         .check();
 }
 
@@ -70,8 +64,7 @@ impl Saga for Unwind {
     type Output = ();
     type Rejection = Refused;
     async fn run(&self, cx: Effects, _: String, _: Move) -> Result<(), Refused> {
-        cx.compensate(|cx| async move { cx.defect("compensation failed").await })
-            .await;
+        cx.compensate(|cx| async move { cx.defect("compensation failed").await }).await;
         Err(Refused)
     }
 }
@@ -79,26 +72,17 @@ impl Saga for Unwind {
 // Saga.test.ts, "a saga whose compensation dies reads as Died".
 #[test]
 fn a_run_whose_compensation_dies_reads_as_died() {
-    let unwound = || {
-        transfers::<Unwind>()
-            .scenario()
-            .when(request(40))
-            .then(&t1(), [requested(40)])
-    };
+    let unwound =
+        || transfers::<Unwind>().scenario().when(request(40)).then(&t1(), [requested(40)]);
     unwound().saga::<Unwind>("t-1", SagaExpected::Died).check();
-    unwound()
-        .saga::<Unwind>("t-1", SagaStatus::Died("compensation failed".into()))
-        .check();
+    unwound().saga::<Unwind>("t-1", SagaStatus::Died("compensation failed".into())).check();
 }
 
 // Saga.test.ts, "a saga whose compensation dies is reported as a death".
 #[test]
 fn a_run_whose_compensation_dies_is_reported_as_a_death() {
-    let failed = transfers::<Unwind>()
-        .scenario()
-        .when(request(40))
-        .outcome()
-        .expect_err("the run died");
+    let failed =
+        transfers::<Unwind>().scenario().when(request(40)).outcome().expect_err("the run died");
     assert_eq!(
         failed.reason(),
         "saga Unwind run t-1 died with compensation failed, which no step asserts"
@@ -136,33 +120,19 @@ impl Saga for Hold {
     type Rejection = Never;
     async fn run(&self, cx: Effects, key: String, input: Move) -> Result<(), Never> {
         for amount in [input.amount, 1] {
-            let debit = Debit {
-                id: input.from.clone(),
-                transfer: key.clone(),
-                amount,
-            };
+            let debit = Debit { id: input.from.clone(), transfer: key.clone(), amount };
             if cx.send(debit).await.is_err() {
                 return Ok(());
             }
             let (id, transfer) = (input.from.clone(), key.clone());
             cx.compensate(move |cx| async move {
                 let _ = cx.call(Notify { amount }).await;
-                let _ = cx
-                    .send(Refund {
-                        id,
-                        transfer,
-                        amount,
-                    })
-                    .await;
+                let _ = cx.send(Refund { id, transfer, amount }).await;
             })
             .await;
         }
         cx.wait::<Approval>().await;
-        let credit = Credit {
-            id: input.to,
-            transfer: key,
-            amount: input.amount,
-        };
+        let credit = Credit { id: input.to, transfer: key, amount: input.amount };
         let _ = cx.send(credit).await;
         Ok(())
     }
@@ -200,23 +170,13 @@ impl Saga for Ask {
     type Output = ();
     type Rejection = Never;
     async fn run(&self, cx: Effects, key: String, input: Move) -> Result<(), Never> {
-        let debit = Debit {
-            id: input.from.clone(),
-            transfer: key.clone(),
-            amount: input.amount,
-        };
+        let debit = Debit { id: input.from.clone(), transfer: key.clone(), amount: input.amount };
         if cx.send(debit).await.is_err() {
             return Ok(());
         }
         let (id, transfer, amount) = (input.from, key, input.amount);
         cx.compensate(move |cx| async move {
-            let _ = cx
-                .send(Refund {
-                    id,
-                    transfer,
-                    amount,
-                })
-                .await;
+            let _ = cx.send(Refund { id, transfer, amount }).await;
         })
         .await;
         let _ = cx.call(Notify { amount }).await;
@@ -257,16 +217,10 @@ impl Reacts<Transfer> for Careless {
 
 #[test]
 fn a_compensation_outside_a_saga_run_is_a_defect() {
-    let model = Model::builder("Careless")
-        .aggregate::<Transfer>()
-        .policy::<Careless>()
-        .build()
-        .unwrap();
-    let failed = Story::new(model)
-        .scenario()
-        .when(request(40))
-        .outcome()
-        .expect_err("the policy died");
+    let model =
+        Model::builder("Careless").aggregate::<Transfer>().policy::<Careless>().build().unwrap();
+    let failed =
+        Story::new(model).scenario().when(request(40)).outcome().expect_err("the policy died");
     assert_eq!(
         failed.reason(),
         "a policy or projection failed: policy Careless ← Requested (Transfer/t-1#1) died: a compensation is registered outside a saga run"
@@ -283,26 +237,15 @@ impl Saga for Spill {
     type Rejection = Refused;
     async fn run(&self, cx: Effects, key: String, input: Move) -> Result<(), Refused> {
         let Move { from, amount, .. } = input;
-        let debit = Debit {
-            id: from.clone(),
-            transfer: key.clone(),
-            amount,
-        };
+        let debit = Debit { id: from.clone(), transfer: key.clone(), amount };
         if cx.send(debit).await.is_err() {
             return Err(Refused);
         }
         cx.compensate(move |cx| async move {
-            let _ = cx
-                .send(Refund {
-                    id: from,
-                    transfer: key,
-                    amount,
-                })
-                .await;
+            let _ = cx.send(Refund { id: from, transfer: key, amount }).await;
         })
         .await;
-        cx.compensate(|cx| async move { cx.defect("compensation failed").await })
-            .await;
+        cx.compensate(|cx| async move { cx.defect("compensation failed").await }).await;
         Err(Refused)
     }
 }
@@ -329,21 +272,12 @@ impl Saga for Fumble {
     type Output = ();
     type Rejection = Never;
     async fn run(&self, cx: Effects, key: String, input: Move) -> Result<(), Never> {
-        let debit = Debit {
-            id: input.from,
-            transfer: key,
-            amount: input.amount,
-        };
+        let debit = Debit { id: input.from, transfer: key, amount: input.amount };
         if cx.send(debit).await.is_err() {
             return Ok(());
         }
-        cx.compensate(|cx| async move { cx.defect("refund failed").await })
-            .await;
-        let _ = cx
-            .call(Notify {
-                amount: input.amount,
-            })
-            .await;
+        cx.compensate(|cx| async move { cx.defect("refund failed").await }).await;
+        let _ = cx.call(Notify { amount: input.amount }).await;
         Ok(())
     }
 }
@@ -376,23 +310,13 @@ impl Saga for Quit {
     type Rejection = Never;
     async fn run(&self, cx: Effects, key: String, input: Move) -> Result<(), Never> {
         let Move { from, amount, .. } = input;
-        let debit = Debit {
-            id: from.clone(),
-            transfer: key.clone(),
-            amount,
-        };
+        let debit = Debit { id: from.clone(), transfer: key.clone(), amount };
         if cx.send(debit).await.is_err() {
             return Ok(());
         }
         let transfer = key.clone();
         cx.compensate(move |cx| async move {
-            let _ = cx
-                .send(Refund {
-                    id: from,
-                    transfer,
-                    amount,
-                })
-                .await;
+            let _ = cx.send(Refund { id: from, transfer, amount }).await;
         })
         .await;
         cx.saga::<Quit>(key).await.interrupt();
@@ -422,23 +346,13 @@ impl Saga for Late {
     type Rejection = Refused;
     async fn run(&self, cx: Effects, key: String, input: Move) -> Result<(), Refused> {
         let Move { from, amount, .. } = input;
-        let debit = Debit {
-            id: from.clone(),
-            transfer: key.clone(),
-            amount,
-        };
+        let debit = Debit { id: from.clone(), transfer: key.clone(), amount };
         if cx.send(debit).await.is_err() {
             return Err(Refused);
         }
         cx.compensate(move |cx| async move {
             cx.compensate(move |cx| async move {
-                let _ = cx
-                    .send(Refund {
-                        id: from,
-                        transfer: key,
-                        amount,
-                    })
-                    .await;
+                let _ = cx.send(Refund { id: from, transfer: key, amount }).await;
             })
             .await;
         })

@@ -49,9 +49,7 @@ impl Folds<Account> for AccountHolder {
     fn emit(fold: &Fold<'_, Account>, _: &Holder, after: &Holder) -> Vec<HolderEvent> {
         match fold.event {
             AccountEvent::MoneyDeposited { .. } | AccountEvent::MoneyWithdrawn { .. } => {
-                vec![HolderEvent::BalanceMoved {
-                    balance: after.balance,
-                }]
+                vec![HolderEvent::BalanceMoved { balance: after.balance }]
             }
             _ => Vec::new(),
         }

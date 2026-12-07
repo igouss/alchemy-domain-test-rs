@@ -76,25 +76,10 @@ impl Reacts<Account> for Forward {
     async fn react(&self, cx: Effects, trigger: Trigger<Account>) {
         let from = trigger.source.id().to_string();
         let commits = |commits: Vec<Commit>| {
-            commits
-                .iter()
-                .map(|commit| format!("{}@{}", commit.stream, commit.version))
-                .collect()
+            commits.iter().map(|commit| format!("{}@{}", commit.stream, commit.version)).collect()
         };
-        let moved = cx
-            .send(TransferMoney {
-                from: from.clone(),
-                to: "a".into(),
-                amount: 10,
-            })
-            .await;
-        let vouched = cx
-            .send(Vouch {
-                voucher: from,
-                to: "b".into(),
-                amount: 1,
-            })
-            .await;
+        let moved = cx.send(TransferMoney { from: from.clone(), to: "a".into(), amount: 10 }).await;
+        let vouched = cx.send(Vouch { voucher: from, to: "b".into(), amount: 1 }).await;
         let mut receipts = self.0.0.borrow_mut();
         receipts.extend(moved.ok().map(|receipt| commits(receipt.commits)));
         receipts.extend(vouched.ok().map(|receipt| commits(receipt.commits)));
@@ -109,11 +94,7 @@ fn two_slots_of_one_instance_are_one_instance() {
     story()
         .scenario()
         .given(&a, [deposited(100)])
-        .when(TransferMoney {
-            from: "a".into(),
-            to: "a".into(),
-            amount: 30,
-        })
+        .when(TransferMoney { from: "a".into(), to: "a".into(), amount: 30 })
         .replied(Balance { balance: 100 })
         .then(&a, [sent("a", 30), received("a", 30)])
         .check();
@@ -134,21 +115,12 @@ fn a_receipt_names_every_instance_read_in_the_order_they_commit() {
         .unwrap();
     Story::new(model)
         .scenario()
-        .when(Deposit {
-            account: "z".into(),
-            amount: 50,
-        })
+        .when(Deposit { account: "z".into(), amount: 50 })
         .then(&Account::at("z"), [deposited(50), sent("a", 10)])
         .then(&Account::at("a"), [received("z", 10)])
         .then(&Account::at("b"), [received("z", 1)])
-        .when(Deposit {
-            account: "a".into(),
-            amount: 5,
-        })
-        .then(
-            &Account::at("a"),
-            [deposited(5), sent("a", 10), received("a", 10)],
-        )
+        .when(Deposit { account: "a".into(), amount: 5 })
+        .then(&Account::at("a"), [deposited(5), sent("a", 10), received("a", 10)])
         .then(&Account::at("b"), [received("a", 1)])
         .check();
     assert_eq!(
@@ -175,44 +147,23 @@ fn a_service_made_for_a_decisions_command_sees_every_instance_it_names() {
         .provide_with(move |sent| {
             log.borrow_mut().push((
                 sent.command.to_string(),
-                sent.targets
-                    .iter()
-                    .map(ToString::to_string)
-                    .collect::<Vec<_>>(),
+                sent.targets.iter().map(ToString::to_string).collect::<Vec<_>>(),
             ));
-            Ok(CurrentActor {
-                account: "a".into(),
-            })
+            Ok(CurrentActor { account: "a".into() })
         })
-        .when(PayOut {
-            from: "a".into(),
-            to: vec!["c".into(), "b".into(), "c".into()],
-            amount: 1,
-        })
-        .replied(PaidOut {
-            balance: 97,
-            paid: vec![2, 1, 2],
-        })
-        .then(
-            &Account::at("a"),
-            [sent("c", 1), sent("b", 1), sent("c", 1)],
-        )
+        .when(PayOut { from: "a".into(), to: vec!["c".into(), "b".into(), "c".into()], amount: 1 })
+        .replied(PaidOut { balance: 97, paid: vec![2, 1, 2] })
+        .then(&Account::at("a"), [sent("c", 1), sent("b", 1), sent("c", 1)])
         .then(&Account::at("b"), [received("a", 1)])
         .then(&Account::at("c"), [received("a", 1), received("a", 1)])
-        .when(Deposit {
-            account: "b".into(),
-            amount: 1,
-        })
+        .when(Deposit { account: "b".into(), amount: 1 })
         .then(&Account::at("b"), [deposited(1)])
         .check();
     // In the order the decision names them, as upstream's `instancesOf`.
     assert_eq!(
         *seen.borrow(),
         [
-            (
-                "PayOut".to_string(),
-                strings(&["Account/a", "Account/c", "Account/b", "Account/c"])
-            ),
+            ("PayOut".to_string(), strings(&["Account/a", "Account/c", "Account/b", "Account/c"])),
             ("Deposit".to_string(), strings(&["Account/b"])),
         ]
     );

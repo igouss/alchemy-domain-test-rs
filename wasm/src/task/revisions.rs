@@ -16,27 +16,16 @@ pub(super) async fn revise(
     effect: Revision,
 ) -> Result<JsValue, JsValue> {
     Ok(match effect {
-        Revision::Rewrite {
-            aggregate,
-            id,
-            rewrite,
-            input,
-            options,
-        } => {
+        Revision::Rewrite { aggregate, id, rewrite, input, options } => {
             let stream = def.instance(&aggregate, id)?;
-            let done = cx
-                .rewrite_on(&stream, &Name::from(rewrite), &Val::new(input), options)
-                .await;
+            let done =
+                cx.rewrite_on(&stream, &Name::from(rewrite), &Val::new(input), options).await;
             match done {
                 Ok(receipt) => ok(shapes::rewrite_receipt(&receipt)?),
                 Err(broken) => failed(shapes::invariant_broken(&broken)),
             }
         }
-        Revision::Compact {
-            aggregate,
-            id,
-            compaction,
-        } => {
+        Revision::Compact { aggregate, id, compaction } => {
             let stream = def.instance(&aggregate, id)?;
             let done = cx.compact_on(&stream, &Name::from(compaction)).await;
             match done {

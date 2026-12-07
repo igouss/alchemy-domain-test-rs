@@ -45,11 +45,8 @@ pub(super) fn compaction(def: &Rc<ModelDef>, c: usize) -> CompactionSpec {
         let def = def.clone();
         move |resources: &mut Resources| {
             let run = RunHandle::of(&def, resources)?;
-            Ok(Rc::new(JsCompaction {
-                def: def.clone(),
-                index: c,
-                run,
-            }) as Rc<dyn CompactionHandler>)
+            Ok(Rc::new(JsCompaction { def: def.clone(), index: c, run })
+                as Rc<dyn CompactionHandler>)
         }
     };
     CompactionSpec::new(compaction.name.clone(), compaction.aggregate.clone(), build)
@@ -76,13 +73,6 @@ impl CompactionHandler for JsCompaction {
             .map(|(event, envelope)| js_of(event, "an event").map(|event| (event, envelope)))
             .collect::<Result<Vec<_>, Fault>>()
             .map_err(|fault| Defect::new(fault.to_string()))?;
-        callbacks::archive(
-            &self.def,
-            self.index,
-            &self.run,
-            batch.id,
-            batch.stream,
-            &events,
-        )
+        callbacks::archive(&self.def, self.index, &self.run, batch.id, batch.stream, &events)
     }
 }

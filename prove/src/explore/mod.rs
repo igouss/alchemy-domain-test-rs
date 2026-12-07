@@ -63,12 +63,7 @@ pub struct Limits {
 
 impl Default for Limits {
     fn default() -> Self {
-        Limits {
-            max_paths: 2_000,
-            max_depth: 200,
-            vec_bound: 3,
-            timeout_ms: 10_000,
-        }
+        Limits { max_paths: 2_000, max_depth: 200, vec_bound: 3, timeout_ms: 10_000 }
     }
 }
 
@@ -110,11 +105,7 @@ enum Mode {
     /// `Solver::clone` copies the solver: it is shared through an `Rc` instead.
     Symbolic { solver: Rc<Solver> },
     /// Builds concrete values from a model: the counterexample's inputs.
-    Model {
-        model: Model,
-        choices: Vec<usize>,
-        next: usize,
-    },
+    Model { model: Model, choices: Vec<usize>, next: usize },
 }
 
 struct Run {
@@ -205,10 +196,7 @@ fn with_run<R>(f: impl FnOnce(&mut Run) -> R) -> R {
 }
 
 pub(crate) fn unsupported(what: impl Into<String>, at: Option<&'static Location<'static>>) -> ! {
-    panic::panic_any(Unsupported {
-        what: what.into(),
-        at: at.map(Site::of),
-    })
+    panic::panic_any(Unsupported { what: what.into(), at: at.map(Site::of) })
 }
 
 fn trace(line: impl FnOnce() -> String) {
@@ -251,10 +239,7 @@ impl Finished {
                 .ints
                 .iter()
                 .flat_map(|v| {
-                    [
-                        BV::from_i64(-bound, WIDTH).bvsle(v),
-                        v.bvsle(BV::from_i64(bound, WIDTH)),
-                    ]
+                    [BV::from_i64(-bound, WIDTH).bvsle(v), v.bvsle(BV::from_i64(bound, WIDTH))]
                 })
                 .collect();
             if !small.is_empty()
@@ -269,9 +254,7 @@ impl Finished {
             SatResult::Unsat => Err("the path is unreachable".into()),
             SatResult::Unknown => Err(format!(
                 "the solver could not find values for the path{}",
-                solver
-                    .get_reason_unknown()
-                    .map_or_else(String::new, |r| format!(": {r}"))
+                solver.get_reason_unknown().map_or_else(String::new, |r| format!(": {r}"))
             )),
         }
     }
@@ -279,11 +262,7 @@ impl Finished {
     /// Build values from a model of this path: the same `fresh` code that
     /// built the symbolic inputs, now reading the model.
     pub(crate) fn build<T>(&self, model: Model, f: impl FnOnce() -> T) -> T {
-        let mode = Mode::Model {
-            model,
-            choices: self.choices.clone(),
-            next: 0,
-        };
+        let mode = Mode::Model { model, choices: self.choices.clone(), next: 0 };
         let run = Run::new(mode, Vec::new(), Limits::default());
         let _engine = backend::install(Rc::new(Engine));
         let previous = RUN.with(|cell| cell.replace(Some(run)));
@@ -334,22 +313,14 @@ pub(crate) fn explore<R>(
         summary.paths += 1;
         trace(|| format!("start path {}", summary.paths));
         let solver = Rc::new(Solver::new());
-        solver
-            .set_params(&params)
-            .expect("the solver takes a timeout");
-        let mode = Mode::Symbolic {
-            solver: solver.clone(),
-        };
+        solver.set_params(&params).expect("the solver takes a timeout");
+        let mode = Mode::Symbolic { solver: solver.clone() };
         let run = Run::new(mode, prefix, limits);
         RUN.with(|cell| *cell.borrow_mut() = Some(run));
         let result = quietly(&body);
-        let run = RUN
-            .with(|cell| cell.borrow_mut().take())
-            .expect("the run is still there");
+        let run = RUN.with(|cell| cell.borrow_mut().take()).expect("the run is still there");
         trace(|| {
-            let ended = result
-                .as_ref()
-                .map_or_else(|p| message(&**p), |_| "returned".into());
+            let ended = result.as_ref().map_or_else(|p| message(&**p), |_| "returned".into());
             format!(
                 "path {}: {} decisions, {} forks, stack {}, {ended}",
                 summary.paths,
@@ -372,18 +343,11 @@ pub(crate) fn explore<R>(
             .filter(|step| matches!(step.kind, Kind::Choice(_)))
             .map(|step| step.value)
             .collect();
-        let finished = Finished {
-            solver,
-            choices,
-            ints: run.ints,
-            path: run.path,
-            names: run.names,
-        };
+        let finished =
+            Finished { solver, choices, ints: run.ints, path: run.path, names: run.names };
         if !visit(end, &finished) {
             if !stack.is_empty() {
-                summary
-                    .incomplete
-                    .get_or_insert_with(|| "stopped at the first finding".into());
+                summary.incomplete.get_or_insert_with(|| "stopped at the first finding".into());
             }
             break;
         }

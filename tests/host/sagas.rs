@@ -49,20 +49,12 @@ fn accounts(balance: i64) -> Host {
         })
         .unwrap();
     }
-    host.send(DepositMoney {
-        account_id: "alice".into(),
-        amount: balance.into(),
-    })
-    .unwrap();
+    host.send(DepositMoney { account_id: "alice".into(), amount: balance.into() }).unwrap();
     host
 }
 
 fn input(amount: i64) -> TransferInput {
-    TransferInput {
-        from: "alice".into(),
-        to: "bob".into(),
-        amount: amount.into(),
-    }
+    TransferInput { from: "alice".into(), to: "bob".into(), amount: amount.into() }
 }
 
 fn balance(host: &Host, id: &str) -> Int {
@@ -88,12 +80,8 @@ fn a_run_waits_for_its_signal_and_its_rejection_is_its_result() {
     let host = accounts(10_000);
     host.start::<ExecuteTransfer>("t-1", input(6000)).unwrap();
     block_on(host.settle()).unwrap();
-    assert_eq!(
-        host.status::<ExecuteTransfer>("t-1").unwrap(),
-        SagaStatus::Running
-    );
-    host.signal::<ExecuteTransfer, Approval>("t-1", false)
-        .unwrap();
+    assert_eq!(host.status::<ExecuteTransfer>("t-1").unwrap(), SagaStatus::Running);
+    host.signal::<ExecuteTransfer, Approval>("t-1", false).unwrap();
     block_on(host.settle()).unwrap();
     assert_eq!(
         block_on(host.result::<ExecuteTransfer>("t-1")),
@@ -105,8 +93,5 @@ fn a_run_waits_for_its_signal_and_its_rejection_is_its_result() {
 #[test]
 fn a_run_that_was_never_started_has_not_started() {
     let host = accounts(0);
-    assert_eq!(
-        host.status::<ExecuteTransfer>("t-0").unwrap(),
-        SagaStatus::NotStarted
-    );
+    assert_eq!(host.status::<ExecuteTransfer>("t-0").unwrap(), SagaStatus::NotStarted);
 }

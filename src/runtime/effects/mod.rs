@@ -87,9 +87,7 @@ pub struct Effects {
 
 impl std::fmt::Debug for Effects {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Effects")
-            .field("id_base", &self.id_base)
-            .finish_non_exhaustive()
+        f.debug_struct("Effects").field("id_base", &self.id_base).finish_non_exhaustive()
     }
 }
 
@@ -117,14 +115,7 @@ impl Effects {
         run: Option<Rc<ActiveRun>>,
         within: Within,
     ) -> Self {
-        Effects {
-            rt,
-            services,
-            id_base: id_base.into(),
-            sent: Rc::new(Cell::new(0)),
-            run,
-            within,
-        }
+        Effects { rt, services, id_base: id_base.into(), sent: Rc::new(Cell::new(0)), run, within }
     }
 
     /// Annotate the span the policy's reaction or the saga run runs in
@@ -176,19 +167,12 @@ impl Effects {
 
     /// The flow what it sends belongs to: the one it acts in, or the command's own.
     pub(super) fn correlation(&self, command_id: &str) -> Rc<str> {
-        self.within
-            .correlation
-            .clone()
-            .unwrap_or_else(|| command_id.into())
+        self.within.correlation.clone().unwrap_or_else(|| command_id.into())
     }
 
     /// How a command it sends now is sent.
     fn meta(&self, command_id: &str) -> SendMeta {
-        SendMeta::new(
-            command_id,
-            self.within.correlation.as_deref(),
-            self.parent().cloned(),
-        )
+        SendMeta::new(command_id, self.within.correlation.as_deref(), self.parent().cloned())
     }
 
     pub(crate) fn runtime(&self) -> &Shared {
@@ -213,10 +197,7 @@ impl Effects {
 
     /// These effects, giving these services to the commands sent through them.
     pub(crate) fn serving(&self, services: Services) -> Effects {
-        Effects {
-            services,
-            ..self.clone()
-        }
+        Effects { services, ..self.clone() }
     }
 
     /// In a saga, a step of its own that a story can order among the
@@ -238,10 +219,7 @@ impl Effects {
     pub async fn shred(&self, subject: &str) {
         self.step(|| format!("shred {subject}")).await;
         let mut inner = self.rt.state_mut();
-        inner
-            .polling
-            .access
-            .write(Resource::Subject(subject.to_string()));
+        inner.polling.access.write(Resource::Subject(subject.to_string()));
         inner.vault.shred(subject);
     }
 
@@ -250,10 +228,7 @@ impl Effects {
     #[must_use]
     pub fn open<T: Clone>(&self, sealed: &Sealed<T>) -> Option<T> {
         let mut inner = self.rt.state_mut();
-        inner
-            .polling
-            .access
-            .read(Resource::Subject(sealed.subject().to_string()));
+        inner.polling.access.read(Resource::Subject(sealed.subject().to_string()));
         inner.vault.open(sealed)
     }
 
@@ -288,13 +263,7 @@ impl Effects {
         self.step(|| format!("rewrite {key}")).await;
         // The caller's, or this task's next (upstream's `commandIdFor`).
         let rewrite_id = options.rewrite_id.unwrap_or_else(|| self.next_id());
-        let run = RewriteRun {
-            aggregate,
-            key,
-            id,
-            input,
-            rewrite_id: &rewrite_id,
-        };
+        let run = RewriteRun { aggregate, key, id, input, rewrite_id: &rewrite_id };
         let outcome = (self.rt.state_mut()).rewrite(&self.rt.setup, &run, self.parent());
         match outcome {
             Ok(receipt) => Ok(receipt),

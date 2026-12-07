@@ -44,12 +44,10 @@ pub(super) fn given(
 /// A `When` step: a command sent, under its `commandId` when the step names one.
 pub(super) fn when(sc: DynScenario, step: &JsValue) -> Result<DynScenario, JsValue> {
     let command = Val::new(JsVal::command(&get(step, "command"))?);
-    Ok(
-        match js::optional_string(&get(step, "commandId"), "When's commandId")? {
-            Some(command_id) => sc.when_as(&command_id, command),
-            None => sc.when(command),
-        },
-    )
+    Ok(match js::optional_string(&get(step, "commandId"), "When's commandId")? {
+        Some(command_id) => sc.when_as(&command_id, command),
+        None => sc.when(command),
+    })
 }
 
 /// A `Then` step: the events the last command recorded on an instance.
@@ -63,9 +61,5 @@ pub(super) fn then(
         .iter()
         .map(expected)
         .collect::<Result<Vec<_>, _>>()?;
-    Ok(if events.is_empty() {
-        sc.then_nothing(&stream)
-    } else {
-        sc.then(&stream, events)
-    })
+    Ok(if events.is_empty() { sc.then_nothing(&stream) } else { sc.then(&stream, events) })
 }

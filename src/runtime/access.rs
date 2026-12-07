@@ -124,10 +124,7 @@ mod tests {
         // An aggregate instance, a view key and a stream key of one name and key.
         let instance = Resource::Stream(StreamRef::aggregate("Account", "1"));
         let view_key = Resource::Stream(StreamRef::view("Account", "1"));
-        let entries = Resource::Entries {
-            stream: "Account".into(),
-            key: "1".into(),
-        };
+        let entries = Resource::Entries { stream: "Account".into(), key: "1".into() };
         let writes = |resource: &Resource| {
             let mut access = Access::default();
             access.write(resource.clone());

@@ -15,10 +15,7 @@ pub struct RuleId {
 impl RuleId {
     /// The rule `rule` of `owner`: `RuleId::new("Account", "NeverOverdrawn")`.
     pub fn new(owner: impl Into<Name>, rule: impl Into<Name>) -> RuleId {
-        RuleId {
-            owner: owner.into(),
-            rule: rule.into(),
-        }
+        RuleId { owner: owner.into(), rule: rule.into() }
     }
 
     /// The aggregate that has it, or the model.
@@ -56,10 +53,7 @@ mod tests {
         let rule = RuleId::new("Account", "NeverOverdrawn");
         assert_eq!(rule.to_string(), "Account.NeverOverdrawn");
         assert_eq!(format!("{rule:?}"), "Account.NeverOverdrawn");
-        assert_eq!(
-            (rule.owner().as_str(), rule.rule().as_str()),
-            ("Account", "NeverOverdrawn")
-        );
+        assert_eq!((rule.owner().as_str(), rule.rule().as_str()), ("Account", "NeverOverdrawn"));
     }
 
     #[test]

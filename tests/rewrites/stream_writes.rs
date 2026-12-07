@@ -8,10 +8,7 @@ use alchemy_domain_test::projection::{Input, Rewrites, Rewritten, StreamWrites};
 use bank_domain::*;
 
 fn card(balance: impl Into<Int>, movements: u32) -> CardEvent {
-    CardEvent::BalanceChanged {
-        balance: balance.into(),
-        movements,
-    }
+    CardEvent::BalanceChanged { balance: balance.into(), movements }
 }
 
 fn balance_of(event: &AccountEvent) -> Option<Int> {
@@ -30,10 +27,7 @@ struct Redrafted;
 impl Projection for Redrafted {
     const NAME: &'static str = "Redrafted";
     fn sources(sources: &mut ProjectionSources<Self>) {
-        sources
-            .from::<Account>()
-            .rewrites::<Account>()
-            .writes::<AccountCard>();
+        sources.from::<Account>().rewrites::<Account>().writes::<AccountCard>();
     }
 }
 
@@ -81,10 +75,7 @@ fn a_write_handler_replaces_what_it_appended_for_its_input() {
     let sam = Account::at("sam-1");
     Story::new(model())
         .scenario()
-        .given(
-            &sam,
-            [opened("sam"), deposited(100, 100), deposited(50, 150)],
-        )
+        .given(&sam, [opened("sam"), deposited(100, 100), deposited(50, 150)])
         .streamed::<AccountCard, _>("sam-1", [card(100, 1), card(150, 1)])
         .check();
 }
@@ -97,31 +88,15 @@ fn a_rewrite_handler_appends_after_every_entry() {
     let sam = Account::at("sam-1");
     Story::new(model())
         .scenario()
-        .given(
-            &sam,
-            [opened("sam"), deposited(100, 100), deposited(50, 150)],
-        )
+        .given(&sam, [opened("sam"), deposited(100, 100), deposited(50, 150)])
         .streamed::<AccountCard, _>("sam-1", [card(100, 1), card(150, 1)])
-        .rewrite(
-            &sam,
-            RestateBalances {
-                balance_after: 7.into(),
-            },
-        )
+        .rewrite(&sam, RestateBalances { balance_after: 7.into() })
         .streamed::<AccountCard, _>("sam-1", [card(7, 3), card(7, 3)])
         .check();
     Story::new(model())
         .scenario()
-        .given(
-            &sam,
-            [opened("sam"), deposited(100, 100), deposited(50, 150)],
-        )
-        .rewrite(
-            &sam,
-            RestateBalances {
-                balance_after: 7.into(),
-            },
-        )
+        .given(&sam, [opened("sam"), deposited(100, 100), deposited(50, 150)])
+        .rewrite(&sam, RestateBalances { balance_after: 7.into() })
         .streamed::<AccountCard, _>("sam-1", [card(7, 2), card(7, 2), card(7, 3), card(7, 3)])
         .check();
 }

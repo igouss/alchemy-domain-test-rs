@@ -20,10 +20,7 @@ fn a_todo_is_added_at_the_time_and_completed() -> Spec {
         .advance(Duration::from_secs(60))
         .when(complete("t-1"))
         .replied(todo("t-1", "milk", true, at("2026-03-01T09:00:00Z")))
-        .query::<TodoById>(
-            "t-1".into(),
-            todo("t-1", "milk", true, at("2026-03-01T09:00:00Z")),
-        )
+        .query::<TodoById>("t-1".into(), todo("t-1", "milk", true, at("2026-03-01T09:00:00Z")))
         .query_rejected::<TodoById>("t-9".into())
         .rejected(NoSuchTodo { id: "t-9".into() })
 }
@@ -37,10 +34,7 @@ fn todos_are_listed_a_page_at_a_time() -> Spec {
             (),
             PageOptions::new(),
             Page {
-                entries: vec![
-                    todo("t-1", "milk", false, START),
-                    todo("t-2", "eggs", false, START),
-                ],
+                entries: vec![todo("t-1", "milk", false, START), todo("t-2", "eggs", false, START)],
                 cursor: Some("t-2".into()),
             },
         )

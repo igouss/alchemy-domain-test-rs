@@ -16,20 +16,13 @@ use super::{Bank, deposit, note, open, opened, register};
 
 /// A map of the pairs given.
 fn map<V: Clone>(pairs: &[(&str, V)]) -> BTreeMap<String, V> {
-    (pairs.iter())
-        .map(|(k, v)| ((*k).to_string(), v.clone()))
-        .collect()
+    (pairs.iter()).map(|(k, v)| ((*k).to_string(), v.clone())).collect()
 }
 
 fn dashboard(name: &str, owners: &[(&str, &str)], balances: &[(&str, i64)]) -> CustomerDashboard {
-    let owners: Vec<(&str, String)> = (owners.iter())
-        .map(|(k, v)| (*k, (*v).to_string()))
-        .collect();
-    CustomerDashboard {
-        name: name.into(),
-        owners: map(&owners),
-        balances: map(balances),
-    }
+    let owners: Vec<(&str, String)> =
+        (owners.iter()).map(|(k, v)| (*k, (*v).to_string())).collect();
+    CustomerDashboard { name: name.into(), owners: map(&owners), balances: map(balances) }
 }
 
 /// A key's cards, as `(seq, owner, balance)`.
@@ -43,9 +36,7 @@ fn cards(bank: &Bank, id: &str) -> Vec<(u64, String, i64)> {
 }
 
 fn forget_sam() -> ForgetOwner {
-    ForgetOwner {
-        customer_id: "c-1".into(),
-    }
+    ForgetOwner { customer_id: "c-1".into() }
 }
 
 #[test]
@@ -64,20 +55,11 @@ fn a_rewrite_changes_the_events_the_state_every_view_and_every_projection() {
     assert_eq!(bank.tags("a-1"), vec![(1, "Opened"), (3, "Deposited")]);
     assert_eq!(
         host.state(&a1),
-        AccountState {
-            customer_id: "c-1".into(),
-            owner: String::new(),
-            balance: 100,
-            notes: 0
-        }
+        AccountState { customer_id: "c-1".into(), owner: String::new(), balance: 100, notes: 0 }
     );
     assert_eq!(
         host.view::<Summary>("a-1"),
-        Some(AccountSummary {
-            customer_id: "c-1".into(),
-            owner: String::new(),
-            balance: 100
-        })
+        Some(AccountSummary { customer_id: "c-1".into(), owner: String::new(), balance: 100 })
     );
     // Through the summary, into the view keyed by the customer.
     assert_eq!(
@@ -95,10 +77,7 @@ fn a_rewrite_changes_the_events_the_state_every_view_and_every_projection() {
         }]
     );
     // Through the summary and a projection, into the entries of a stream: each keeps its seq.
-    assert_eq!(
-        cards(&bank, "a-1"),
-        vec![(1, String::new(), 0), (2, String::new(), 100)]
-    );
+    assert_eq!(cards(&bank, "a-1"), vec![(1, String::new(), 0), (2, String::new(), 100)]);
 
     // The instance takes commands again, at the version it had.
     let next = host.send(deposit("a-1", 5)).unwrap();
@@ -107,11 +86,7 @@ fn a_rewrite_changes_the_events_the_state_every_view_and_every_projection() {
     bank.settle();
     assert_eq!(
         cards(&bank, "a-1"),
-        vec![
-            (1, String::new(), 0),
-            (2, String::new(), 100),
-            (3, String::new(), 105)
-        ]
+        vec![(1, String::new(), 0), (2, String::new(), 100), (3, String::new(), 105)]
     );
 }
 
@@ -207,15 +182,10 @@ fn a_rewrite_that_moves_an_event_to_another_key_takes_it_from_one_and_gives_it_t
     host.send(register("c-2", "Kim")).unwrap();
     bank.settle();
 
-    let receipt = host
-        .rewrite(&Account::at("a-1"), Reassign { to: "c-2".into() })
-        .unwrap();
+    let receipt = host.rewrite(&Account::at("a-1"), Reassign { to: "c-2".into() }).unwrap();
     host.rewritten(&receipt).unwrap();
 
-    assert_eq!(
-        host.view::<Dashboard>("c-1"),
-        Some(dashboard("Sam", &[], &[]))
-    );
+    assert_eq!(host.view::<Dashboard>("c-1"), Some(dashboard("Sam", &[], &[])));
     assert_eq!(
         host.view::<Dashboard>("c-2"),
         Some(dashboard("Kim", &[("a-1", "Sam")], &[("a-1", 100)]))
@@ -236,10 +206,7 @@ fn a_rewrite_that_moves_an_event_to_another_key_takes_it_from_one_and_gives_it_t
         host.view::<Dashboard>("c-2"),
         Some(dashboard("Kim", &[("a-1", "Sam")], &[("a-1", 101)]))
     );
-    assert_eq!(
-        host.view::<Dashboard>("c-1"),
-        Some(dashboard("Sam", &[], &[]))
-    );
+    assert_eq!(host.view::<Dashboard>("c-1"), Some(dashboard("Sam", &[], &[])));
 }
 
 #[test]
@@ -252,10 +219,7 @@ fn deleting_an_instance_empties_the_views_and_projections_built_from_it_alone() 
 
     assert_eq!(bank.tags("a-1"), Vec::<(u64, &str)>::new());
     assert_eq!(host.view::<Summary>("a-1"), None);
-    assert_eq!(
-        host.view::<Dashboard>("c-1"),
-        Some(dashboard("Sam", &[], &[]))
-    );
+    assert_eq!(host.view::<Dashboard>("c-1"), Some(dashboard("Sam", &[], &[])));
     assert!(!bank.tables.owners.borrow().contains_key("a-1"));
     assert_eq!(cards(&bank, "a-1"), Vec::new());
 }
@@ -272,9 +236,7 @@ fn a_rewrite_of_one_instance_folds_a_key_fed_by_hundreds_of_them_again() {
         host.send(deposit(&id, 2)).unwrap();
     }
     bank.settle();
-    let forget = ForgetOwner {
-        customer_id: "c-9".into(),
-    };
+    let forget = ForgetOwner { customer_id: "c-9".into() };
     let receipt = host.rewrite(&Account::at("w-7"), forget).unwrap();
     host.rewritten(&receipt).unwrap();
 
@@ -282,12 +244,7 @@ fn a_rewrite_of_one_instance_folds_a_key_fed_by_hundreds_of_them_again() {
     assert_eq!(ledger.total, 500);
     assert_eq!(ledger.notes, 249);
     assert_eq!(ledger.owners["w-7"], "");
-    assert_eq!(
-        (ledger.owners.values())
-            .filter(|owner| !owner.is_empty())
-            .count(),
-        249
-    );
+    assert_eq!((ledger.owners.values()).filter(|owner| !owner.is_empty()).count(), 249);
     // The key goes on from there.
     host.send(deposit("w-7", 1)).unwrap();
     bank.settle();

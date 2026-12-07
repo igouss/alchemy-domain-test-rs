@@ -19,18 +19,11 @@ use std::rc::Rc;
 type Told = (Option<RunCause>, Option<SpanContext>);
 
 fn context(trace: &str, span: &str) -> SpanContext {
-    SpanContext {
-        trace_id: TraceId::new(trace),
-        span_id: SpanId::new(span),
-        sampled: true,
-    }
+    SpanContext { trace_id: TraceId::new(trace), span_id: SpanId::new(span), sampled: true }
 }
 
 fn deposit(account: &str, amount: i64) -> Val {
-    Val::new(Value::Deposit {
-        account: account.into(),
-        amount,
-    })
+    Val::new(Value::Deposit { account: account.into(), amount })
 }
 
 fn deposited(amount: i64) -> Val {
@@ -79,25 +72,14 @@ fn a_saga_that_observes_its_runs_is_told_its_cause_and_the_runtime_records_no_ru
 
     // Its flow is named after its key, and it was started in the test's span;
     // the runtime opened no span for it.
-    let cause = RunCause {
-        correlation_id: "run-1".into(),
-        trace: Some(test),
-    };
+    let cause = RunCause { correlation_id: "run-1".into(), trace: Some(test) };
     assert_eq!(*told.borrow(), [(Some(cause), None)]);
     assert_eq!(recorder.named("Domain.saga Echo"), Vec::new());
-    assert!(
-        recorder
-            .counters()
-            .iter()
-            .all(|(counter, _, _)| *counter != Counter::Runs)
-    );
+    assert!(recorder.counters().iter().all(|(counter, _, _)| *counter != Counter::Runs));
     // What it sends continues the span it opened, and keeps its flow.
     let send = one(&recorder, "Domain.send Account.Deposit");
     assert_eq!(parent(&send), Some(&run_span));
-    assert_eq!(
-        text(&send, DomainAttribute::CorrelationId).as_deref(),
-        Some("run-1")
-    );
+    assert_eq!(text(&send, DomainAttribute::CorrelationId).as_deref(), Some("run-1"));
     all_ended_well(&recorder);
 }
 
@@ -117,13 +99,10 @@ fn an_adapter_that_observes_its_calls_runs_in_the_callers_span() {
         })
     };
     let model = accounts_with(|model| {
-        model
-            .operation(OperationSpec::new("Scorer", "score"))
-            .policy(
-                PolicySpec::new("Scoring", move |_| Ok(scoring.clone())).source(
-                    PolicySourceSpec::new(Origin::Aggregate(Name::from("Account"))),
-                ),
-            )
+        model.operation(OperationSpec::new("Scorer", "score")).policy(
+            PolicySpec::new("Scoring", move |_| Ok(scoring.clone()))
+                .source(PolicySourceSpec::new(Origin::Aggregate(Name::from("Account")))),
+        )
     });
     let given: Rc<RefCell<Vec<Option<SpanContext>>>> = Rc::default();
     let adapter = {
@@ -150,11 +129,6 @@ fn an_adapter_that_observes_its_calls_runs_in_the_callers_span() {
     let policy = one(&recorder, "Domain.policy Scoring");
     assert_eq!(*given.borrow(), [Some(policy.context)]);
     assert_eq!(recorder.named("Domain.external Scorer.score"), Vec::new());
-    assert!(
-        recorder
-            .counters()
-            .iter()
-            .all(|(counter, _, _)| *counter != Counter::ExternalCalls)
-    );
+    assert!(recorder.counters().iter().all(|(counter, _, _)| *counter != Counter::ExternalCalls));
     all_ended_well(&recorder);
 }

@@ -42,15 +42,7 @@ fn civil_from_days(z: i64) -> (i64, i64, i64) {
     let mp = (5 * doy + 2) / 153;
     let d = doy - (153 * mp + 2) / 5 + 1;
     let m = if mp < 10 { mp + 3 } else { mp - 9 };
-    (
-        if m <= 2 {
-            yoe + era * 400 + 1
-        } else {
-            yoe + era * 400
-        },
-        m,
-        d,
-    )
+    (if m <= 2 { yoe + era * 400 + 1 } else { yoe + era * 400 }, m, d)
 }
 
 fn digits(s: &[u8], from: usize, len: usize) -> Option<i64> {
@@ -97,11 +89,7 @@ impl Timestamp {
     /// fraction and offset) or a date (`2026-01-02`, midnight UTC).
     pub fn parse(text: &str) -> Option<Timestamp> {
         let bytes = text.trim().as_bytes();
-        let (year, month, day) = (
-            digits(bytes, 0, 4)?,
-            digits(bytes, 5, 2)?,
-            digits(bytes, 8, 2)?,
-        );
+        let (year, month, day) = (digits(bytes, 0, 4)?, digits(bytes, 5, 2)?, digits(bytes, 8, 2)?);
         if bytes.get(4) != Some(&b'-')
             || bytes.get(7) != Some(&b'-')
             || !(1..=12).contains(&month)
@@ -319,16 +307,9 @@ pub(crate) fn format_duration(by: Duration) -> String {
         (ms / 1000 % 60, "s"),
         (ms % 1000, "ms"),
     ];
-    let shown: Vec<String> = parts
-        .iter()
-        .filter(|(n, _)| *n > 0)
-        .map(|(n, unit)| format!("{n}{unit}"))
-        .collect();
-    if shown.is_empty() {
-        "0ms".to_string()
-    } else {
-        shown.join(" ")
-    }
+    let shown: Vec<String> =
+        parts.iter().filter(|(n, _)| *n > 0).map(|(n, unit)| format!("{n}{unit}")).collect();
+    if shown.is_empty() { "0ms".to_string() } else { shown.join(" ") }
 }
 
 impl crate::message::Message for Timestamp {
@@ -361,15 +342,10 @@ mod tests {
         // What a report prints of a time parses back to it.
         assert_eq!(Timestamp::parse(&t.to_iso()), Some(t));
         assert_eq!(
-            Timestamp::parse("2026-01-02T09:00:00.250+01:00")
-                .unwrap()
-                .to_iso(),
+            Timestamp::parse("2026-01-02T09:00:00.250+01:00").unwrap().to_iso(),
             "2026-01-02T08:00:00.250Z"
         );
-        assert_eq!(
-            Timestamp::parse("2024-02-29").unwrap().to_iso(),
-            "2024-02-29T00:00:00.000Z"
-        );
+        assert_eq!(Timestamp::parse("2024-02-29").unwrap().to_iso(), "2024-02-29T00:00:00.000Z");
         assert_eq!(Timestamp::parse("tomorrow"), None);
         assert_eq!(format_duration(Duration::from_hours(25)), "1d 1h");
     }

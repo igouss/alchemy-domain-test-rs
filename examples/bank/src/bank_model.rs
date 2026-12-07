@@ -28,9 +28,7 @@ pub fn bank() -> Model {
         .view::<MovementTiers>()
         .view::<TransferParties>()
         .view::<AccountHolder>()
-        .projection_with(|resources| Ledger {
-            store: resources.shared(),
-        })
+        .projection_with(|resources| Ledger { store: resources.shared() })
         .projection::<AccountCards>()
         .projection::<HolderCards>()
         .stream::<AccountCard>()
@@ -40,24 +38,18 @@ pub fn bank() -> Model {
         .rewrite::<RestateBalances>()
         .rewrite::<DeleteAccount>()
         .compaction::<BringForward>()
-        .paged_query_with(|resources| AccountMovements {
-            store: resources.shared(),
-        })
-        .query_with(|resources| AccountTotal {
-            store: resources.shared(),
-        })
+        .paged_query_with(|resources| AccountMovements { store: resources.shared() })
+        .query_with(|resources| AccountTotal { store: resources.shared() })
         .policy::<FraudScreening>()
         .policy::<MovementReview>()
         .policy::<TransferExecution>()
         .policy::<StatementDelivery>()
         .saga::<ExecuteTransfer>()
         .eventually("EveryTransferEnds", |bank| {
-            bank.instances::<Transfer>()
-                .all(|(_, state)| *state != TransferState::Pending)
+            bank.instances::<Transfer>().all(|(_, state)| *state != TransferState::Pending)
         })
         .sometimes("ATransferCompletes", |bank| {
-            bank.instances::<Transfer>()
-                .any(|(_, state)| *state == TransferState::Completed)
+            bank.instances::<Transfer>().any(|(_, state)| *state == TransferState::Completed)
         })
         .build()
         .expect("the bank is well defined")

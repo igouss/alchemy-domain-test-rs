@@ -20,9 +20,7 @@ pub fn complete_todo<T: TodoStore>(
     complete: &CompleteTodo,
 ) -> Exit<Todo, NoSuchTodo> {
     let Some(mut todo) = app.store.get(&complete.id) else {
-        return Exit::Failure(NoSuchTodo {
-            id: complete.id.clone(),
-        });
+        return Exit::Failure(NoSuchTodo { id: complete.id.clone() });
     };
     todo.done = true;
     app.store.put(todo.clone());

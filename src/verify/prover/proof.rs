@@ -95,11 +95,7 @@ impl Proof {
     /// `NeverOverdrawn`) against a command, if the proof has both.
     #[must_use]
     pub fn verdict(&self, rule: &str, command: &str) -> Option<&Verdict> {
-        self.rule(rule)?
-            .commands
-            .iter()
-            .find(|row| row.command == command)
-            .map(|row| &row.verdict)
+        self.rule(rule)?.commands.iter().find(|row| row.command == command).map(|row| &row.verdict)
     }
 
     /// What the proof says of a rule of the aggregate, by its own name, if it has it.
@@ -119,9 +115,7 @@ impl Proof {
     /// upstream's `Prove.proved`.
     #[must_use]
     pub fn proved(&self) -> bool {
-        self.commands
-            .iter()
-            .all(|c| c.accepted != Some(false) && c.dies.is_none())
+        self.commands.iter().all(|c| c.accepted != Some(false) && c.dies.is_none())
             && self.fits.kept()
             && self.rules.iter().all(RuleProof::proved)
     }
@@ -134,11 +128,7 @@ fn counterexample(f: &mut fmt::Formatter<'_>, c: &Counterexample, indent: &str) 
         writeln!(f, "{indent}context: {context}")?;
     }
     writeln!(f, "{indent}now:     {}", c.now)?;
-    writeln!(
-        f,
-        "{indent}sent as: {} at version {}",
-        c.command_id, c.version
-    )?;
+    writeln!(f, "{indent}sent as: {} at version {}", c.command_id, c.version)?;
     if !c.events.is_empty() {
         writeln!(f, "{indent}events:  {}", c.events)?;
         writeln!(f, "{indent}after:   {}", c.after)?;
@@ -199,11 +189,7 @@ impl fmt::Display for Proof {
 /// Each command's verdict, and the counterexample or reason of one not proved.
 fn rows(f: &mut fmt::Formatter<'_>, rows: &[Row]) -> fmt::Result {
     for row in rows {
-        let mark = if row.verdict.is_proved() {
-            "✓"
-        } else {
-            "✗"
-        };
+        let mark = if row.verdict.is_proved() { "✓" } else { "✗" };
         writeln!(
             f,
             "    {mark} {}: {} ({} paths, {:.2?})",

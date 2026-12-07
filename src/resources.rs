@@ -36,15 +36,9 @@ impl Resources {
 
     /// The run's `T`, made with `make` when the run first asks for it.
     pub fn shared_with<T: 'static>(&mut self, make: impl FnOnce() -> T) -> Rc<T> {
-        let value = self
-            .values
-            .entry(TypeId::of::<T>())
-            .or_insert_with(|| Rc::new(make()))
-            .clone();
+        let value = self.values.entry(TypeId::of::<T>()).or_insert_with(|| Rc::new(make())).clone();
         // Only `shared_with::<T>` writes under `T`'s type, and it writes a `T`.
-        value
-            .downcast()
-            .unwrap_or_else(|_| unreachable!("the value under a type is of that type"))
+        value.downcast().unwrap_or_else(|_| unreachable!("the value under a type is of that type"))
     }
 
     /// The run's `T`, if a handler asked for one.

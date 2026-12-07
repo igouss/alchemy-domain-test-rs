@@ -57,15 +57,9 @@ fn steps<A: Aggregate>(
     context: &[ContextValue],
     then: Result<&[A::Event], &str>,
 ) -> Vec<ScriptStep> {
-    let mut steps = vec![
-        ScriptStep::Clock(now),
-        ScriptStep::FromState(state.to_string()),
-    ];
+    let mut steps = vec![ScriptStep::Clock(now), ScriptStep::FromState(state.to_string())];
     steps.extend(
-        context
-            .iter()
-            .filter_map(|context| context.value.clone())
-            .map(ScriptStep::Provide),
+        context.iter().filter_map(|context| context.value.clone()).map(ScriptStep::Provide),
     );
     let command = format!("{command:?}");
     match then {
@@ -77,10 +71,9 @@ fn steps<A: Aggregate>(
                 events: events.iter().map(|event| format!("{event:?}")).collect(),
             },
         ]),
-        Err(defect) => steps.push(ScriptStep::Died {
-            command: Some(command),
-            defect: defect.to_string(),
-        }),
+        Err(defect) => {
+            steps.push(ScriptStep::Died { command: Some(command), defect: defect.to_string() });
+        }
     }
     steps
 }
@@ -116,10 +109,7 @@ where
         })
     })
     .map_err(|payload| {
-        format!(
-            "the inputs could not be built from the model: {}",
-            explore::message(&*payload)
-        )
+        format!("the inputs could not be built from the model: {}", explore::message(&*payload))
     })?;
     let mut counterexample = Counterexample {
         state: format!("{state:?}"),
@@ -133,11 +123,7 @@ where
         steps: Vec::new(),
     };
     let ran = explore::quietly(|| {
-        if !plan
-            .invariants
-            .iter()
-            .all(|invariant| checked(|| (invariant.holds)(&state)))
-        {
+        if !plan.invariants.iter().all(|invariant| checked(|| (invariant.holds)(&state))) {
             return Ran::Refused;
         }
         match A::decide(&state, &command, &decide_cx(now, sent.clone(), &services)) {
@@ -184,10 +170,7 @@ where
                 &counterexample.context,
                 Err(&defect),
             );
-            Confirmed::Died(Death {
-                counterexample,
-                defect,
-            })
+            Confirmed::Died(Death { counterexample, defect })
         }
     })
 }

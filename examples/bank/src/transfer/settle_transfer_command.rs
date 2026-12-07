@@ -25,9 +25,9 @@ impl Handles<SettleTransfer> for Transfer {
     ) -> Result<Vec<TransferEvent>, Never> {
         Ok(match (state, &command.failure) {
             (TransferState::Pending, None) => vec![TransferEvent::TransferCompleted],
-            (TransferState::Pending, Some(reason)) => vec![TransferEvent::TransferFailed {
-                reason: reason.clone(),
-            }],
+            (TransferState::Pending, Some(reason)) => {
+                vec![TransferEvent::TransferFailed { reason: reason.clone() }]
+            }
             _ => vec![],
         })
     }

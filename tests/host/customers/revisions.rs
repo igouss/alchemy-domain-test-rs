@@ -38,11 +38,8 @@ pub struct ForgetOwnerForGood;
 impl Rewrite for ForgetOwnerForGood {
     const NAME: &'static str = "ForgetOwnerForGood";
     type Aggregate = Account;
-    const CHANGES: Variants<AccountEvent> = variants![
-        AccountEvent::Opened,
-        AccountEvent::Noted,
-        AccountEvent::BroughtForward,
-    ];
+    const CHANGES: Variants<AccountEvent> =
+        variants![AccountEvent::Opened, AccountEvent::Noted, AccountEvent::BroughtForward,];
     fn event(&self, event: &AccountEvent, _: &Envelope<'_>) -> Option<AccountEvent> {
         match event {
             AccountEvent::Opened { customer_id, .. } => Some(AccountEvent::Opened {
@@ -51,11 +48,7 @@ impl Rewrite for ForgetOwnerForGood {
             }),
             AccountEvent::Noted { .. } => None,
             AccountEvent::BroughtForward { state } => Some(AccountEvent::BroughtForward {
-                state: AccountState {
-                    owner: String::new(),
-                    notes: 0,
-                    ..state.clone()
-                },
+                state: AccountState { owner: String::new(), notes: 0, ..state.clone() },
             }),
             deposited @ AccountEvent::Deposited { .. } => Some(deposited.clone()),
         }
@@ -93,15 +86,11 @@ impl Rewrite for Reassign {
         variants![AccountEvent::Opened, AccountEvent::BroughtForward];
     fn event(&self, event: &AccountEvent, _: &Envelope<'_>) -> Option<AccountEvent> {
         Some(match event {
-            AccountEvent::Opened { owner, .. } => AccountEvent::Opened {
-                customer_id: self.to.clone(),
-                owner: owner.clone(),
-            },
+            AccountEvent::Opened { owner, .. } => {
+                AccountEvent::Opened { customer_id: self.to.clone(), owner: owner.clone() }
+            }
             AccountEvent::BroughtForward { state } => AccountEvent::BroughtForward {
-                state: AccountState {
-                    customer_id: self.to.clone(),
-                    ..state.clone()
-                },
+                state: AccountState { customer_id: self.to.clone(), ..state.clone() },
             },
             other => other.clone(),
         })
@@ -118,10 +107,9 @@ impl Rewrite for Overdraw {
     const CHANGES: Variants<AccountEvent> = variants![AccountEvent::Deposited];
     fn event(&self, event: &AccountEvent, _: &Envelope<'_>) -> Option<AccountEvent> {
         Some(match event {
-            AccountEvent::Deposited { amount, .. } => AccountEvent::Deposited {
-                amount: *amount,
-                balance: -1,
-            },
+            AccountEvent::Deposited { amount, .. } => {
+                AccountEvent::Deposited { amount: *amount, balance: -1 }
+            }
             other => other.clone(),
         })
     }
@@ -131,9 +119,7 @@ impl Rewrite for Overdraw {
 
 /// Records the seqs of the events a compaction archives.
 fn archive(tables: &Tables, batch: &Batch<'_, Account>) {
-    let seqs = (batch.events.iter())
-        .map(|(_, envelope)| envelope.seq)
-        .collect();
+    let seqs = (batch.events.iter()).map(|(_, envelope)| envelope.seq).collect();
     (tables.archived.borrow_mut()).push((batch.stream.to_string(), seqs));
 }
 
@@ -148,9 +134,7 @@ impl Compaction for BringForward {
     const NAME: &'static str = "BringForward";
     type Aggregate = Account;
     fn rollup(&self, account: &AccountState, _: &str, _: u64) -> Vec<AccountEvent> {
-        vec![AccountEvent::BroughtForward {
-            state: account.clone(),
-        }]
+        vec![AccountEvent::BroughtForward { state: account.clone() }]
     }
     fn archive(&self, batch: &Batch<'_, Account>) -> Result<(), Defect> {
         archive(&self.tables, batch);

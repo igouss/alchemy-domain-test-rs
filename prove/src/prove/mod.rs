@@ -64,22 +64,8 @@ pub struct Prove<A: Aggregate> {
 impl<A: Aggregate> fmt::Debug for Prove<A> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Prove")
-            .field(
-                "commands",
-                &self
-                    .commands
-                    .iter()
-                    .map(|entry| entry.name)
-                    .collect::<Vec<_>>(),
-            )
-            .field(
-                "contexts",
-                &self
-                    .contexts
-                    .iter()
-                    .map(|context| context.of)
-                    .collect::<Vec<_>>(),
-            )
+            .field("commands", &self.commands.iter().map(|entry| entry.name).collect::<Vec<_>>())
+            .field("contexts", &self.contexts.iter().map(|context| context.of).collect::<Vec<_>>())
             .field("limits", &self.limits)
             .finish()
     }
@@ -162,11 +148,7 @@ where
     fn default() -> Self {
         let mut commands = Entries(Vec::new());
         A::Commands::each_symbolic(&mut commands);
-        Prove {
-            commands: commands.0,
-            contexts: Vec::new(),
-            limits: Limits::default(),
-        }
+        Prove { commands: commands.0, contexts: Vec::new(), limits: Limits::default() }
     }
 }
 
@@ -184,20 +166,13 @@ where
     /// takes it absent and any value.
     pub fn context<T: Symbolic + fmt::Debug + 'static>(mut self) -> Self {
         fn fresh<T: Symbolic + 'static>(name: &str, services: Services) -> Services {
-            if choose(2) == 1 {
-                services.with(T::fresh(name))
-            } else {
-                services
-            }
+            if choose(2) == 1 { services.with(T::fresh(name)) } else { services }
         }
         fn shown<T: Symbolic + fmt::Debug + 'static>(
             name: &str,
             services: Services,
         ) -> (Services, ContextValue) {
-            let mut shown = ContextValue {
-                name: ContextType::of::<T>().name,
-                value: None,
-            };
+            let mut shown = ContextValue { name: ContextType::of::<T>().name, value: None };
             if choose(2) == 1 {
                 let value = T::fresh(name);
                 shown.value = Some(format!("{value:?}"));
@@ -242,11 +217,7 @@ where
         let started = Instant::now();
         let invariants = A::invariants();
         let transitions = A::transitions();
-        let plan = Plan {
-            invariants: &invariants,
-            contexts: &self.contexts,
-            limits: self.limits,
-        };
+        let plan = Plan { invariants: &invariants, contexts: &self.contexts, limits: self.limits };
 
         let initial = invariants
             .iter()
@@ -387,23 +358,15 @@ impl Explored {
         } else if let Some(reason) = self.summary.misread {
             Verdict::Misread(reason)
         } else if let Some(unsupported) = self.not_translated {
-            Verdict::NotTranslated {
-                at: unsupported.at,
-                reason: unsupported.what,
-            }
-        } else if let Some(reason) = self
-            .unknown
-            .or(self.summary.incomplete)
-            .or(self.summary.unknown)
+            Verdict::NotTranslated { at: unsupported.at, reason: unsupported.what }
+        } else if let Some(reason) =
+            self.unknown.or(self.summary.incomplete).or(self.summary.unknown)
         {
             Verdict::Unknown(reason)
         } else if let Some(reason) = self.unconfirmed {
             Verdict::Unconfirmed(reason)
         } else if self.summary.bounded {
-            Verdict::Bounded(format!(
-                "no list of up to {} items breaks it",
-                limits.vec_bound
-            ))
+            Verdict::Bounded(format!("no list of up to {} items breaks it", limits.vec_bound))
         } else {
             Verdict::Proved
         }

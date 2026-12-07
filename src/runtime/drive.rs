@@ -38,10 +38,7 @@ fn run_unit(
     let mut task = {
         let mut inner = rt.state_mut();
         let task = inner.tasks.remove(&id)?;
-        inner.polling = Polling {
-            task: Some(id),
-            ..Polling::default()
-        };
+        inner.polling = Polling { task: Some(id), ..Polling::default() };
         task
     };
     // Its span starts as it first runs, before its future is made in it.
@@ -57,12 +54,7 @@ fn run_unit(
     let mut died = None;
     let (left, access, released) = {
         let mut inner = rt.state_mut();
-        let Polling {
-            note,
-            external,
-            access,
-            ..
-        } = std::mem::take(&mut inner.polling);
+        let Polling { note, external, access, .. } = std::mem::take(&mut inner.polling);
         let goes_on = match (poll, note) {
             (Poll::Ready(()), _) => false,
             (Poll::Pending, Some(Note::Yielded(what))) => {
@@ -137,15 +129,9 @@ impl Inner {
         match task {
             TaskKey::Saga(run) => {
                 self.end_run(run, RunStatus::Died(defect.clone()));
-                self.deaths.push(Death {
-                    run: run.clone(),
-                    defect,
-                });
+                self.deaths.push(Death { run: run.clone(), defect });
             }
-            _ => self.failures.push(Failure::Died {
-                task: base.to_string(),
-                defect,
-            }),
+            _ => self.failures.push(Failure::Died { task: base.to_string(), defect }),
         }
     }
 
@@ -156,9 +142,7 @@ impl Inner {
         self.calls.retain(|call| call.how.task != id);
         match task {
             TaskKey::Saga(run) => self.end_run(run, RunStatus::Interrupted),
-            _ => self.failures.push(Failure::Interrupted {
-                task: base.to_string(),
-            }),
+            _ => self.failures.push(Failure::Interrupted { task: base.to_string() }),
         }
     }
 }
@@ -379,10 +363,7 @@ mod tests {
         let model = Model::builder("Hosted")
             .aggregate::<Source>()
             .aggregate::<Registry>()
-            .policy_with(move |resources| Slow {
-                holds,
-                log: resources.shared(),
-            })
+            .policy_with(move |resources| Slow { holds, log: resources.shared() })
             .policy_with(|resources| Quick(resources.shared()))
             .build()
             .unwrap();
@@ -393,10 +374,7 @@ mod tests {
             .then(&Source::at("s"), [SourceEvent::Kicked])
             .then(
                 &Registry::at("r"),
-                [any_order([
-                    RegistryEvent::Put("slow"),
-                    RegistryEvent::Put("quick"),
-                ])],
+                [any_order([RegistryEvent::Put("slow"), RegistryEvent::Put("quick")])],
             )
             .resource::<RefCell<Vec<String>>>(move |log| {
                 seen.borrow_mut().push(log.take());
@@ -409,11 +387,7 @@ mod tests {
     #[test]
     fn a_task_waiting_on_its_host_keeps_its_turn() {
         let native = run(0);
-        assert_eq!(
-            native.len(),
-            2,
-            "both orders of the two writers run: {native:?}"
-        );
+        assert_eq!(native.len(), 2, "both orders of the two writers run: {native:?}");
         // However long the host takes, the turns are the native ones: nothing
         // runs while a task is in the middle of its turn.
         assert_eq!(run(3), native);

@@ -42,10 +42,7 @@ impl JsHost {
         let stream = self.instance(aggregate, id, "events")?;
         (host.events_on(&stream).map_err(js::defect)?.iter())
             .map(|stored| {
-                Ok(js::object(&[
-                    ("seq", js::int(stored.seq)?),
-                    ("event", js(&stored.event)?),
-                ]))
+                Ok(js::object(&[("seq", js::int(stored.seq)?), ("event", js(&stored.event)?)]))
             })
             .collect()
     }
@@ -71,10 +68,7 @@ impl JsHost {
     /// `INVALID`: a stream the model does not have.
     pub fn entries(&self, stream: &JsValue, key: &JsValue) -> Result<Array, JsValue> {
         let host = self.host()?;
-        let stream = &self
-            .def
-            .stream(&js::string(stream, "entries's stream")?)?
-            .name;
+        let stream = &self.def.stream(&js::string(stream, "entries's stream")?)?.name;
         let key = js::key(key, "entries's key")?;
         (host.entries_on(stream, &key).map_err(js::defect)?.iter())
             .map(|entry| {

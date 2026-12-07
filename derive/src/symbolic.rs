@@ -64,11 +64,7 @@ fn allowed(shape: &Shape) -> String {
                 }
             })
             .collect();
-        if checks.is_empty() {
-            "true".to_string()
-        } else {
-            checks.join(" && ")
-        }
+        if checks.is_empty() { "true".to_string() } else { checks.join(" && ") }
     };
     let body = match shape {
         Shape::Struct(body) => {

@@ -59,12 +59,7 @@ impl DynScenario {
         signal: Name,
         value: Val,
     ) -> Self {
-        self.step(Step::Signal {
-            saga,
-            key: key.to_string(),
-            signal,
-            value,
-        })
+        self.step(Step::Signal { saga, key: key.to_string(), signal, value })
     }
 
     /// Check where a saga run is: a [`SagaStatus`](crate::saga::SagaStatus), or [`SagaExpected::Died`]
@@ -88,11 +83,7 @@ impl DynScenario {
         let shown = expected.clone();
         self.saga_check(saga, key, &shown, move |run| {
             let actual = saga_status_val(run);
-            if expected.matches(&actual) {
-                Ok(())
-            } else {
-                Err(format!("{actual:?}"))
-            }
+            if expected.matches(&actual) { Ok(()) } else { Err(format!("{actual:?}")) }
         })
     }
 

@@ -22,12 +22,8 @@ pub(super) fn projection(def: &Rc<ModelDef>, p: usize) -> ProjectionSpec {
         move |resources: &mut Resources| {
             let run = RunHandle::of(&def, resources)?;
             let rewrite = callbacks::rewrite_of(&def, p, &run)?;
-            Ok(Rc::new(JsProjection {
-                def: def.clone(),
-                index: p,
-                run,
-                rewrite,
-            }) as Rc<dyn ProjectionHandler>)
+            Ok(Rc::new(JsProjection { def: def.clone(), index: p, run, rewrite })
+                as Rc<dyn ProjectionHandler>)
         }
     };
     let mut spec = ProjectionSpec::new(projection.name.clone(), build);
@@ -93,17 +89,13 @@ impl ProjectionHandler for JsProjection {
             envelope: &input.envelope,
             position: input.position,
         };
-        Ok(
-            callbacks::project(&self.def, self.index, &self.run, &projecting)?
-                .map(|written| write(written, writes)),
-        )
+        Ok(callbacks::project(&self.def, self.index, &self.run, &projecting)?
+            .map(|written| write(written, writes)))
     }
 
     fn rewriter(&self, _: usize) -> Option<Rewriter<'_>> {
         let rewrite = self.rewrite.as_ref()?;
-        Some(Box::new(move |input, writes| {
-            self.follow(rewrite, input, writes)
-        }))
+        Some(Box::new(move |input, writes| self.follow(rewrite, input, writes)))
     }
 }
 
@@ -119,14 +111,8 @@ impl JsProjection {
             source: input.source,
             key: input.key,
             route: input.route,
-            before: input
-                .before
-                .map(|event| js_of(event, "an event"))
-                .transpose()?,
-            after: input
-                .after
-                .map(|event| js_of(event, "an event"))
-                .transpose()?,
+            before: input.before.map(|event| js_of(event, "an event")).transpose()?,
+            after: input.after.map(|event| js_of(event, "an event")).transpose()?,
             state: match input.state {
                 Some(state) => source_state(input.source, state)?,
                 None => None,
@@ -134,9 +120,7 @@ impl JsProjection {
             envelope: &input.envelope,
             position: input.position,
         };
-        Ok(
-            callbacks::project_rewrite(&self.def, self.index, rewrite, &self.run, &revised)?
-                .map(|written| write(written, writes)),
-        )
+        Ok(callbacks::project_rewrite(&self.def, self.index, rewrite, &self.run, &revised)?
+            .map(|written| write(written, writes)))
     }
 }

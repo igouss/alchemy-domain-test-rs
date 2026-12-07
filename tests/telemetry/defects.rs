@@ -20,10 +20,7 @@ fn a_failed_call_ends_its_span_as_a_failure_and_counts_failed() {
         .check();
 
     let score = one(&recorder, "Domain.external FraudCheck.score");
-    assert_eq!(
-        exit(&score),
-        &SpanExit::Failure("ScoringUnavailable".into())
-    );
+    assert_eq!(exit(&score), &SpanExit::Failure("ScoringUnavailable".into()));
     let failed = [
         (DomainAttribute::System, "FraudCheck"),
         (DomainAttribute::Operation, "score"),
@@ -58,12 +55,7 @@ fn a_run_that_dies_ends_as_a_defect_and_counts_it() {
     let dial = one(&recorder, "Domain.external Remote.dial");
     assert_eq!(parent(&dial), Some(&run.context));
     for span in [&run, &dial] {
-        assert_eq!(
-            exit(span),
-            &SpanExit::Defect("the line dropped".into()),
-            "{}",
-            span.name
-        );
+        assert_eq!(exit(span), &SpanExit::Defect("the line dropped".into()), "{}", span.name);
     }
     // Upstream counts a run by its failure's tag, and `ok` when it has none:
     // a run that died counts `defect` here.
@@ -85,10 +77,7 @@ fn a_run_that_dies_ends_as_a_defect_and_counts_it() {
 fn an_interrupted_run_ends_its_span_interrupted_and_counts_ok() {
     let recorder = Recorder::new();
     let model = Model::builder("Holds").saga::<Holding>().build().unwrap();
-    let host = Host::builder(model)
-        .telemetry(recorder.clone())
-        .build()
-        .unwrap();
+    let host = Host::builder(model).telemetry(recorder.clone()).build().unwrap();
     host.start::<Holding>("h-1", ()).unwrap();
     block_on(host.settle()).unwrap();
     host.interrupt::<Holding>("h-1").unwrap();
@@ -153,8 +142,5 @@ impl Saga for Calling {
 }
 
 fn lines() -> Model {
-    Model::builder("Lines")
-        .saga::<Calling>()
-        .build()
-        .expect("the lines are well defined")
+    Model::builder("Lines").saga::<Calling>().build().expect("the lines are well defined")
 }

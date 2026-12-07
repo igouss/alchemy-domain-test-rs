@@ -21,14 +21,8 @@ impl Projection for HolderCards {
 }
 
 fn card(holder: &super::Holder) -> Option<HolderCardEvent> {
-    let owner = holder
-        .owner
-        .clone()
-        .filter(|owner| !owner.as_str().is_empty())?;
-    Some(HolderCardEvent::CardChanged {
-        owner,
-        balance: holder.balance,
-    })
+    let owner = holder.owner.clone().filter(|owner| !owner.as_str().is_empty())?;
+    Some(HolderCardEvent::CardChanged { owner, balance: holder.balance })
 }
 
 impl Projects<Emitted<AccountHolder>> for HolderCards {

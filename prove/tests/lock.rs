@@ -61,10 +61,7 @@ macro_rules! gauge {
                 lock: &std::path::Path,
                 mode: alchemy_domain_test::verify::LockMode,
             ) -> Verify {
-                let model = Model::builder("Gauges")
-                    .aggregate::<Gauge>()
-                    .build()
-                    .unwrap();
+                let model = Model::builder("Gauges").aggregate::<Gauge>().build().unwrap();
                 Verify::new(&Story::new(model))
                     .commands([act(Set { to: 50.into() })])
                     .walks(2, 3)
@@ -76,44 +73,14 @@ macro_rules! gauge {
     };
 }
 
-gauge!(
-    locked,
-    "NonNegative",
-    |s| s.level >= 0,
-    "NeverDown",
-    |b, a| a.level >= b.level
-);
-gauge!(
-    rewritten,
-    "NonNegative",
-    |s| s.level > -1,
-    "NeverDown",
-    |b, a| {
-        let fell = a.level < b.level;
-        !fell
-    }
-);
-gauge!(
-    stronger,
-    "NonNegative",
-    |s| s.level >= 10,
-    "NeverDown",
-    |b, a| a.level >= b.level
-);
-gauge!(
-    weaker,
-    "NonNegative",
-    |s| s.level >= -5,
-    "NeverDown",
-    |b, a| a.level >= b.level - 1
-);
-gauge!(
-    renamed,
-    "AtLeastZero",
-    |s| s.level >= 0,
-    "NeverDown",
-    |b, a| a.level >= b.level
-);
+gauge!(locked, "NonNegative", |s| s.level >= 0, "NeverDown", |b, a| a.level >= b.level);
+gauge!(rewritten, "NonNegative", |s| s.level > -1, "NeverDown", |b, a| {
+    let fell = a.level < b.level;
+    !fell
+});
+gauge!(stronger, "NonNegative", |s| s.level >= 10, "NeverDown", |b, a| a.level >= b.level);
+gauge!(weaker, "NonNegative", |s| s.level >= -5, "NeverDown", |b, a| a.level >= b.level - 1);
+gauge!(renamed, "AtLeastZero", |s| s.level >= 0, "NeverDown", |b, a| a.level >= b.level);
 
 fn lock_file(name: &str) -> PathBuf {
     let file = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("{name}.lock"));
@@ -197,10 +164,7 @@ fn a_rewrite_that_means_the_same_or_more_passes() {
     assert_eq!(
         read(&file),
         locked_rules()
-            .replace(
-                "(bvsle before.level after.level)",
-                "(not (bvslt after.level before.level))"
-            )
+            .replace("(bvsle before.level after.level)", "(not (bvslt after.level before.level))")
             .replace(
                 "(bvsle #x0000000000000000 state.level)",
                 "(bvslt #xffffffffffffffff state.level)"
@@ -208,10 +172,7 @@ fn a_rewrite_that_means_the_same_or_more_passes() {
     );
     // A rule that says more is kept as it is now.
     passes(stronger::verify(&file, LockMode::Check).run());
-    assert_eq!(
-        read(&file),
-        locked_rules().replace("#x0000000000000000", "#x000000000000000a")
-    );
+    assert_eq!(read(&file), locked_rules().replace("#x0000000000000000", "#x000000000000000a"));
     let not = locked::verify(&file, LockMode::Check)
         .run()
         .expect_err("back to >= 0 from >= 10 says less");
@@ -226,10 +187,7 @@ fn a_rewrite_that_means_the_same_or_more_passes() {
         ]
         .join("\n")
     );
-    assert!(
-        matches!(levels[..], [level] if (0..10).contains(&level)),
-        "{levels:?}"
-    );
+    assert!(matches!(levels[..], [level] if (0..10).contains(&level)), "{levels:?}");
 }
 
 /// What `weaker` lets through and `locked` refuses, as `picked` reads it:
@@ -242,9 +200,7 @@ fn let_through(levels: &[i64]) -> bool {
 fn a_weaker_rule_fails_with_a_state_it_lets_through() {
     let file = lock_file("weaker");
     passes(locked::verify(&file, LockMode::Check).run());
-    let not = weaker::verify(&file, LockMode::Check)
-        .run()
-        .expect_err("a weaker rule fails");
+    let not = weaker::verify(&file, LockMode::Check).run().expect_err("a weaker rule fails");
     let (shown, levels) = picked(&not.message);
     assert_eq!(
         shown,
@@ -259,9 +215,7 @@ fn a_weaker_rule_fails_with_a_state_it_lets_through() {
     );
     assert!(let_through(&levels), "{levels:?}");
     assert_eq!(read(&file), locked_rules());
-    let again = weaker::verify(&file, LockMode::Check)
-        .run()
-        .expect_err("still weaker");
+    let again = weaker::verify(&file, LockMode::Check).run().expect_err("still weaker");
     assert_eq!(picked(&again.message).0, shown);
 }
 
@@ -291,9 +245,7 @@ fn update_relocks_on_purpose() {
 fn a_rule_taken_out_fails() {
     let file = lock_file("renamed");
     passes(locked::verify(&file, LockMode::Check).run());
-    let not = renamed::verify(&file, LockMode::Check)
-        .run()
-        .expect_err("NonNegative is gone");
+    let not = renamed::verify(&file, LockMode::Check).run().expect_err("NonNegative is gone");
     assert_eq!(
         not.message,
         [
@@ -311,9 +263,7 @@ fn a_rule_taken_out_fails() {
 #[test]
 fn under_ci_nothing_is_written_and_a_rule_not_locked_fails() {
     let file = lock_file("ci");
-    let not = locked::verify(&file, LockMode::Ci)
-        .run()
-        .expect_err("nothing is locked yet");
+    let not = locked::verify(&file, LockMode::Ci).run().expect_err("nothing is locked yet");
     assert_eq!(
         not.message,
         [
@@ -331,9 +281,7 @@ fn under_ci_nothing_is_written_and_a_rule_not_locked_fails() {
 fn a_file_that_is_not_a_lock_file_fails() {
     let file = lock_file("garbage");
     std::fs::write(&file, "this is not a lock file\n").unwrap();
-    let not = locked::verify(&file, LockMode::Check)
-        .run()
-        .expect_err("not a lock file");
+    let not = locked::verify(&file, LockMode::Check).run().expect_err("not a lock file");
     assert_eq!(
         not.message,
         format!(

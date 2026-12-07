@@ -170,14 +170,7 @@ impl Reacts<Door> for Awaiting {
 }
 
 fn doors<S: Saga<Input = ()> + Default>(model: ModelBuilder) -> Story {
-    Story::new(
-        model
-            .aggregate::<Door>()
-            .policy::<Steering<S>>()
-            .saga::<S>()
-            .build()
-            .unwrap(),
-    )
+    Story::new(model.aggregate::<Door>().policy::<Steering<S>>().saga::<S>().build().unwrap())
 }
 
 fn waiting() -> Story {
@@ -217,10 +210,7 @@ fn an_interrupted_run_is_not_one_that_died() {
         .saga::<Waiting>("d-1", SagaExpected::Died)
         .outcome()
         .expect_err("the run was interrupted, not killed");
-    assert_eq!(
-        failed.reason(),
-        "Saga: Waiting\n  expected Died\n  actual   Interrupted"
-    );
+    assert_eq!(failed.reason(), "Saga: Waiting\n  expected Died\n  actual   Interrupted");
 }
 
 #[test]
@@ -251,11 +241,7 @@ fn a_saga_waiting_for_an_interrupted_run_is_interrupted_with_it() {
 }
 
 fn story_model() -> Model {
-    Model::builder("Nested")
-        .saga::<Outer>()
-        .saga::<Waiting>()
-        .build()
-        .unwrap()
+    Model::builder("Nested").saga::<Outer>().saga::<Waiting>().build().unwrap()
 }
 
 #[test]
@@ -283,10 +269,7 @@ fn a_host_interrupts_a_run_and_its_result_says_so() {
     host.interrupt::<Waiting>("w-1").unwrap();
     block_on(host.settle()).unwrap();
     assert_eq!(host.status::<Waiting>("w-1"), Ok(SagaStatus::Interrupted));
-    assert_eq!(
-        block_on(host.result::<Waiting>("w-1")),
-        Err(SagaError::Interrupted)
-    );
+    assert_eq!(block_on(host.result::<Waiting>("w-1")), Err(SagaError::Interrupted));
     assert_eq!(host.deaths(), []);
 }
 
@@ -301,8 +284,5 @@ fn interrupting_a_run_not_started_or_ended_leaves_it_as_it_is() {
     block_on(host.settle()).unwrap();
     host.interrupt::<Waiting>("w-1").unwrap();
     block_on(host.settle()).unwrap();
-    assert_eq!(
-        host.status::<Waiting>("w-1"),
-        Ok(SagaStatus::Completed("now".into()))
-    );
+    assert_eq!(host.status::<Waiting>("w-1"), Ok(SagaStatus::Completed("now".into())));
 }

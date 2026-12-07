@@ -84,9 +84,7 @@ impl ModelDef {
         let name = js::string(&get(def, "name"), "the model's name")?;
         for (key, feature) in UNPORTED_BLOCKS {
             if present(&get(def, key)) {
-                return Err(not_ported(format!(
-                    "{feature} (the model {name} declares {key})"
-                )));
+                return Err(not_ported(format!("{feature} (the model {name} declares {key})")));
             }
         }
         let aggregates = read_aggregates(def)?;
@@ -146,9 +144,7 @@ impl ModelDef {
         kind: &str,
         name: &str,
     ) -> Result<&'a T, JsValue> {
-        (items.iter())
-            .find(|item| *name_of(item) == name)
-            .ok_or_else(|| self.missing(kind, name))
+        (items.iter()).find(|item| *name_of(item) == name).ok_or_else(|| self.missing(kind, name))
     }
 
     pub fn aggregate(&self, name: &str) -> Result<&AggregateDef, JsValue> {

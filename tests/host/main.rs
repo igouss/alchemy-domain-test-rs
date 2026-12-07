@@ -65,9 +65,7 @@ impl Bank {
 
     /// The seqs of an account's stored events, and their tags.
     fn tags(&self, id: &str) -> Vec<(u64, &'static str)> {
-        (self.stored(id).into_iter())
-            .map(|(seq, event)| (seq, tag(&event)))
-            .collect()
+        (self.stored(id).into_iter()).map(|(seq, event)| (seq, tag(&event))).collect()
     }
 }
 
@@ -81,37 +79,21 @@ fn tag(event: &AccountEvent) -> &'static str {
 }
 
 fn register(id: &str, name: &str) -> Register {
-    Register {
-        id: id.into(),
-        name: name.into(),
-    }
+    Register { id: id.into(), name: name.into() }
 }
 
 fn open(id: &str, customer_id: &str, owner: &str) -> Open {
-    Open {
-        id: id.into(),
-        customer_id: customer_id.into(),
-        owner: owner.into(),
-    }
+    Open { id: id.into(), customer_id: customer_id.into(), owner: owner.into() }
 }
 
 fn opened(customer_id: &str, owner: &str) -> AccountEvent {
-    AccountEvent::Opened {
-        customer_id: customer_id.into(),
-        owner: owner.into(),
-    }
+    AccountEvent::Opened { customer_id: customer_id.into(), owner: owner.into() }
 }
 
 fn deposit(id: &str, amount: i64) -> Deposit {
-    Deposit {
-        id: id.into(),
-        amount,
-    }
+    Deposit { id: id.into(), amount }
 }
 
 fn note(id: &str, text: &str) -> Note {
-    Note {
-        id: id.into(),
-        text: text.into(),
-    }
+    Note { id: id.into(), text: text.into() }
 }

@@ -72,13 +72,7 @@ impl Handlers {
                 let entry = get(map, &key);
                 (entry.is_object() && !entry.is_function()).then(|| {
                     let routes = Object::keys(entry.unchecked_ref::<Object>());
-                    (
-                        key,
-                        routes
-                            .iter()
-                            .filter_map(|route| route.as_string())
-                            .collect(),
-                    )
+                    (key, routes.iter().filter_map(|route| route.as_string()).collect())
                 })
             })
             .collect()
@@ -99,11 +93,7 @@ impl Handlers {
             Handlers::Function(function) => function.clone().into(),
             Handlers::Map(map) => {
                 let by_tag = tag.map_or(JsValue::UNDEFINED, |tag| get(map, tag));
-                if by_tag.is_undefined() || by_tag.is_null() {
-                    get(map, source)
-                } else {
-                    by_tag
-                }
+                if by_tag.is_undefined() || by_tag.is_null() { get(map, source) } else { by_tag }
             }
         }
     }

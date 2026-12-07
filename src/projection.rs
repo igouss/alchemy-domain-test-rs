@@ -156,11 +156,7 @@ pub struct Entry<St: Stream> {
 
 impl<St: Stream> Clone for Entry<St> {
     fn clone(&self) -> Self {
-        Entry {
-            event: self.event.clone(),
-            seq: self.seq,
-            at: self.at,
-        }
+        Entry { event: self.event.clone(), seq: self.seq, at: self.at }
     }
 }
 impl<St: Stream> fmt::Debug for Entry<St> {
@@ -182,10 +178,7 @@ impl<St: Stream> PartialEq for Entry<St> {
 /// lists one type per name, and the runtime writes a stream only for a
 /// projection that lists that type in its `writes`.
 pub(crate) fn stream_spec<St: Stream>() -> StreamSpec {
-    StreamSpec {
-        name: Name::of_static(St::NAME),
-        ty: Some(TypeId::of::<St>()),
-    }
+    StreamSpec { name: Name::of_static(St::NAME), ty: Some(TypeId::of::<St>()) }
 }
 
 /// Every key of every stream.
@@ -207,10 +200,7 @@ pub(crate) enum Write {
     /// An entry appended for the input.
     Append { stream: StreamSpec, event: Val },
     /// The events that take the place of the entries appended for the input.
-    Replace {
-        stream: StreamSpec,
-        events: Vec<Val>,
-    },
+    Replace { stream: StreamSpec, events: Vec<Val> },
 }
 
 /// What a projection's handler writes to the streams it lists in its
@@ -240,10 +230,7 @@ impl StreamWrites {
 
     /// [`append`](Self::append), to a stream as a model defined at run time names it.
     pub fn append_to(&mut self, stream: &StreamSpec, event: Val) -> &mut Self {
-        self.pending.push(Write::Append {
-            stream: stream.clone(),
-            event,
-        });
+        self.pending.push(Write::Append { stream: stream.clone(), event });
         self
     }
 
@@ -258,18 +245,12 @@ impl StreamWrites {
         &mut self,
         events: impl IntoIterator<Item = St::Event>,
     ) -> &mut Self {
-        self.replace_in(
-            &stream_spec::<St>(),
-            events.into_iter().map(Val::new).collect(),
-        )
+        self.replace_in(&stream_spec::<St>(), events.into_iter().map(Val::new).collect())
     }
 
     /// [`replace`](Self::replace), on a stream as a model defined at run time names it.
     pub fn replace_in(&mut self, stream: &StreamSpec, events: Vec<Val>) -> &mut Self {
-        self.pending.push(Write::Replace {
-            stream: stream.clone(),
-            events,
-        });
+        self.pending.push(Write::Replace { stream: stream.clone(), events });
         self
     }
 
@@ -332,9 +313,7 @@ impl<P: Projection> ProjectionHandler for BoundProjection<P> {
 
     fn rewriter(&self, source: usize) -> Option<Rewriter<'_>> {
         let rewrite = self.on[source].rewrite?;
-        Some(Box::new(move |input, writes| {
-            Ok(rewrite(&self.projection, input, writes))
-        }))
+        Some(Box::new(move |input, writes| Ok(rewrite(&self.projection, input, writes))))
     }
 }
 
@@ -367,18 +346,9 @@ fn rewrite_on<P: Rewrites<S>, S: Source>(
 ) -> Result<(), Defect> {
     let taken = || -> Result<_, Fault> {
         Ok((
-            input
-                .before
-                .map(|event| typed::<S::Event>(event, "an event"))
-                .transpose()?,
-            input
-                .after
-                .map(|event| typed::<S::Event>(event, "an event"))
-                .transpose()?,
-            input
-                .state
-                .map(|state| typed::<S::State>(state, "a source's state"))
-                .transpose()?,
+            input.before.map(|event| typed::<S::Event>(event, "an event")).transpose()?,
+            input.after.map(|event| typed::<S::Event>(event, "an event")).transpose()?,
+            input.state.map(|state| typed::<S::State>(state, "a source's state")).transpose()?,
         ))
     };
     let (before, after, state) = taken().map_err(|fault| Defect::new(fault.to_string()))?;
@@ -431,14 +401,8 @@ impl<P: Projection> ProjectionSources<P> {
         if let Some(tags) = <P as Projects<S>>::ON.tags() {
             spec = spec.on(tags);
         }
-        self.sources.push(ProjectionSourceSpec {
-            ty: Some(S::block_type()),
-            ..spec
-        });
-        self.on.push(ProjectOn {
-            project: project_on::<P, S>,
-            rewrite: None,
-        });
+        self.sources.push(ProjectionSourceSpec { ty: Some(S::block_type()), ..spec });
+        self.on.push(ProjectOn { project: project_on::<P, S>, rewrite: None });
         self
     }
 
@@ -491,10 +455,8 @@ pub(crate) fn projection_spec<P: Projection>(
         sources: sources.sources,
         writes: sources.writes,
         ..ProjectionSpec::new(name, move |resources| {
-            let handler: Rc<dyn ProjectionHandler> = Rc::new(BoundProjection {
-                projection: make(resources),
-                on: on.clone(),
-            });
+            let handler: Rc<dyn ProjectionHandler> =
+                Rc::new(BoundProjection { projection: make(resources), on: on.clone() });
             Ok(handler)
         })
     };

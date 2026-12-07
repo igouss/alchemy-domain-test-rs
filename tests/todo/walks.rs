@@ -31,10 +31,8 @@ fn walked(seed: u64) -> NotVerified<DriverReport> {
 #[test]
 fn a_walk_finds_a_longer_sequence_and_it_is_shrunk() {
     let not = walked(7);
-    let spec = completed_twice(
-        "2026-01-01T00:00:00.000Z",
-        ".holds(\"TheCountsAddUp\", /* the check */)",
-    );
+    let spec =
+        completed_twice("2026-01-01T00:00:00.000Z", ".holds(\"TheCountsAddUp\", /* the check */)");
     assert_eq!(
         not.message,
         [
@@ -49,16 +47,7 @@ fn a_walk_finds_a_longer_sequence_and_it_is_shrunk() {
         .join("\n")
     );
     let breach = (not.report.properties[0].breach.as_ref()).expect("broken");
-    assert_eq!(
-        (breach.commands, breach.found),
-        (
-            3,
-            Found::Walk {
-                walk: 1,
-                commands: 8
-            }
-        )
-    );
+    assert_eq!((breach.commands, breach.found), (3, Found::Walk { walk: 1, commands: 8 }));
     // As short as the shortest: no sequence of two commands breaks it, and
     // the one of three the search finds is this one.
     assert_eq!(breach.spec.to_string(), spec);

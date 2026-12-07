@@ -68,9 +68,7 @@ impl Handles<Fill> for Purse {
         command.purse.clone()
     }
     fn decide(_: &Balance, command: &Fill, _: &Cx<'_>) -> Result<Vec<PurseEvent>, Never> {
-        Ok(vec![PurseEvent::Filled {
-            amount: command.amount,
-        }])
+        Ok(vec![PurseEvent::Filled { amount: command.amount }])
     }
     fn reply(_: &Balance, _: &Fill) {}
 }
@@ -93,9 +91,7 @@ impl Handles<Spend> for Purse {
         command.purse.clone()
     }
     fn decide(_: &Balance, command: &Spend, _: &Cx<'_>) -> Result<Vec<PurseEvent>, Never> {
-        Ok(vec![PurseEvent::Spent {
-            amount: command.amount,
-        }])
+        Ok(vec![PurseEvent::Spent { amount: command.amount }])
     }
     fn reply(_: &Balance, _: &Spend) {}
 }
@@ -127,14 +123,8 @@ impl Decision for Move {
         (command.from.clone(), command.to.clone())
     }
     fn decide((from, to): &mut Self::Reads, command: &MoveMoney, _: &Cx<'_>) -> Result<(), Never> {
-        from.record(PurseEvent::MovedOut {
-            to: command.to.clone(),
-            amount: command.amount,
-        });
-        to.record(PurseEvent::MovedIn {
-            from: command.from.clone(),
-            amount: command.amount,
-        });
+        from.record(PurseEvent::MovedOut { to: command.to.clone(), amount: command.amount });
+        to.record(PurseEvent::MovedIn { from: command.from.clone(), amount: command.amount });
         Ok(())
     }
     fn reply(_: &Self::Reads, _: &MoveMoney) {}
@@ -176,10 +166,7 @@ impl Handles<PlaceOrder> for Order {
         command.order.clone()
     }
     fn decide((): &(), command: &PlaceOrder, _: &Cx<'_>) -> Result<Vec<OrderEvent>, Never> {
-        Ok(vec![OrderEvent::OrderPlaced {
-            purse: command.purse.clone(),
-            price: command.price,
-        }])
+        Ok(vec![OrderEvent::OrderPlaced { purse: command.purse.clone(), price: command.price }])
     }
     fn reply((): &(), _: &PlaceOrder) {}
 }
@@ -201,12 +188,7 @@ impl Reacts<Order> for Billing {
     }
     async fn react(&self, cx: Effects, trigger: Trigger<Order>) {
         let OrderEvent::OrderPlaced { purse, price } = trigger.event;
-        let Ok(_) = cx
-            .send(Spend {
-                purse,
-                amount: price,
-            })
-            .await;
+        let Ok(_) = cx.send(Spend { purse, amount: price }).await;
     }
 }
 
@@ -229,8 +211,5 @@ fn spent(amount: i64) -> PurseEvent {
 }
 
 fn spend(purse: &str, amount: i64) -> Spend {
-    Spend {
-        purse: purse.to_string(),
-        amount,
-    }
+    Spend { purse: purse.to_string(), amount }
 }

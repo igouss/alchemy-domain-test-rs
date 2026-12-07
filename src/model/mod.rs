@@ -152,11 +152,8 @@ impl ModelDef {
 
     /// Who consumes the events of `origin`.
     pub fn consumers(&self, origin: &Origin) -> &Consumers {
-        const NONE: &Consumers = &Consumers {
-            views: Vec::new(),
-            projections: Vec::new(),
-            policies: Vec::new(),
-        };
+        const NONE: &Consumers =
+            &Consumers { views: Vec::new(), projections: Vec::new(), policies: Vec::new() };
         self.consumers.get(origin).unwrap_or(NONE)
     }
 
@@ -203,21 +200,12 @@ impl ModelDef {
         let at = (blocks.iter())
             .position(|block| *named(block).0 == key.name)
             .ok_or_else(|| self.absent(kind, &key.name))?;
-        if named(&blocks[at]).1 == key.ty {
-            Ok(at)
-        } else {
-            Err(self.other_type(kind, &key.name))
-        }
+        if named(&blocks[at]).1 == key.ty { Ok(at) } else { Err(self.other_type(kind, &key.name)) }
     }
 
     /// The place of the model's aggregate `key` finds, or why there is none.
     pub fn aggregate_of(&self, key: &Key) -> Result<usize, NotInModel> {
-        self.find(
-            BlockKind::Aggregate,
-            &self.aggregates,
-            |a| (&a.name, a.ty),
-            key,
-        )
+        self.find(BlockKind::Aggregate, &self.aggregates, |a| (&a.name, a.ty), key)
     }
 
     /// The model's view `key` finds, or why there is none.
@@ -243,31 +231,20 @@ impl ModelDef {
 
     /// What decides a command, or why nothing does.
     pub fn command(&self, key: &Key) -> Result<DecidedBy, NotInModel> {
-        self.commands
-            .get(key)
-            .map(|decides| decides.by)
-            .ok_or_else(|| NotInModel::Undecided {
-                model: self.name.clone(),
-                command: key.name.clone(),
-            })
+        self.commands.get(key).map(|decides| decides.by).ok_or_else(|| NotInModel::Undecided {
+            model: self.name.clone(),
+            command: key.name.clone(),
+        })
     }
 
     /// The model has no block of this kind and name.
     pub fn absent(&self, kind: BlockKind, name: &str) -> NotInModel {
-        NotInModel::Absent {
-            model: self.name.clone(),
-            kind,
-            name: Name::new(name),
-        }
+        NotInModel::Absent { model: self.name.clone(), kind, name: Name::new(name) }
     }
 
     /// The model's block of this kind and name is of another type.
     fn other_type(&self, kind: BlockKind, name: &str) -> NotInModel {
-        NotInModel::OtherType {
-            model: self.name.clone(),
-            kind,
-            name: Name::new(name),
-        }
+        NotInModel::OtherType { model: self.name.clone(), kind, name: Name::new(name) }
     }
 }
 
@@ -278,8 +255,7 @@ pub struct Services(Rc<HashMap<ServiceKey, Rc<dyn Any>>>);
 impl Services {
     #[must_use]
     pub fn get<T: 'static>(&self) -> Option<&T> {
-        self.service(&ServiceKey::of::<T>())
-            .and_then(|value| value.downcast_ref::<T>())
+        self.service(&ServiceKey::of::<T>()).and_then(|value| value.downcast_ref::<T>())
     }
 
     /// The service provided under a key, whatever its type.

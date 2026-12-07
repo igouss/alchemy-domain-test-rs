@@ -94,12 +94,7 @@ impl<D: Driver, R: Driver> DriverRuns<'_, D, R> {
             None => None,
         };
         done.doing = None;
-        let mut sessions = Sessions {
-            live: reference.is_some(),
-            system,
-            reference,
-            clock: None,
-        };
+        let mut sessions = Sessions { live: reference.is_some(), system, reference, clock: None };
         if self.checked(&mut sessions, done).await.is_break() {
             return Ok(());
         }
@@ -170,9 +165,7 @@ impl<D: Driver, R: Driver> DriverRuns<'_, D, R> {
         let when = || when_step(command, value);
         done.doing = Some(Doing::Sending(Side::System, pick));
         let services = &self.services;
-        let system = (self.system)
-            .send(&mut sessions.system, command, value, services)
-            .await;
+        let system = (self.system).send(&mut sessions.system, command, value, services).await;
         done.look(self.never_dies());
         let reference = match (sessions.live, self.reference, sessions.reference.as_mut()) {
             (true, Some(reference), Some(session)) => {
@@ -207,9 +200,8 @@ impl<D: Driver, R: Driver> DriverRuns<'_, D, R> {
                 };
                 let ending = sent(command, value, answer);
                 let property = self.conforms();
-                self.found(done, property, Side::Reference, detail, ending)
-                    .shown
-                    .answered = Some(answered);
+                self.found(done, property, Side::Reference, detail, ending).shown.answered =
+                    Some(answered);
                 sessions.live = false;
             }
         }
@@ -279,19 +271,12 @@ impl<D: Driver, R: Driver> DriverRuns<'_, D, R> {
             let services = &self.services;
             done.doing = Some(Doing::Probing(Side::System, index));
             let system = (self.system)
-                .query(
-                    &mut sessions.system,
-                    &probe.query,
-                    &probe.input,
-                    &page,
-                    services,
-                )
+                .query(&mut sessions.system, &probe.query, &probe.input, &page, services)
                 .await;
             done.look(self.never_dies());
             done.doing = Some(Doing::Probing(Side::Reference, index));
-            let answer = (reference)
-                .query(session, &probe.query, &probe.input, &page, services)
-                .await;
+            let answer =
+                (reference).query(session, &probe.query, &probe.input, &page, services).await;
             done.look(self.reference_never_dies());
             done.doing = None;
             let mut go = ControlFlow::Continue(());
@@ -322,9 +307,8 @@ impl<D: Driver, R: Driver> DriverRuns<'_, D, R> {
                 };
                 let ending = asked(probe, &answer);
                 let property = self.conforms();
-                self.found(done, property, Side::Reference, detail, ending)
-                    .shown
-                    .answered = Some(answered);
+                self.found(done, property, Side::Reference, detail, ending).shown.answered =
+                    Some(answered);
                 sessions.live = false;
                 break;
             }
@@ -351,11 +335,7 @@ impl<D: Driver, R: Driver> DriverRuns<'_, D, R> {
             }
             Some(Doing::Checking(index)) => {
                 let claim = &self.invariants[index];
-                (
-                    Side::System,
-                    format!("checking {}", claim.name),
-                    holds_step(claim),
-                )
+                (Side::System, format!("checking {}", claim.name), holds_step(claim))
             }
             Some(Doing::Probing(side, index)) => {
                 let probe = &self.probes[index];
@@ -377,22 +357,15 @@ impl<D: Driver, R: Driver> DriverRuns<'_, D, R> {
         detail: String,
         ending: Vec<SpecStep>,
     ) -> &'d mut FindingOf<Self> {
-        let sends = ending
-            .iter()
-            .any(|step| matches!(step, SpecStep::When { .. }));
-        let done_sends = (done.trace.iter())
-            .filter(|did| matches!(did, Did::Sent { .. }))
-            .count();
+        let sends = ending.iter().any(|step| matches!(step, SpecStep::When { .. }));
+        let done_sends = (done.trace.iter()).filter(|did| matches!(did, Did::Sent { .. })).count();
         let commands = done_sends + usize::from(sends);
         let spec = spec_of(self.provided, &done.trace, side, ending);
         done.findings.push(Finding {
             property,
             length: commands,
             detail,
-            shown: Shown {
-                spec,
-                answered: None,
-            },
+            shown: Shown { spec, answered: None },
         });
         let last = done.findings.len() - 1;
         &mut done.findings[last]
@@ -401,18 +374,12 @@ impl<D: Driver, R: Driver> DriverRuns<'_, D, R> {
 
 /// The step that sends `value` as `command`.
 fn when_step(command: &Key, value: &Val) -> Vec<SpecStep> {
-    vec![SpecStep::When {
-        command: command.clone(),
-        value: value.clone(),
-    }]
+    vec![SpecStep::When { command: command.clone(), value: value.clone() }]
 }
 
 /// The step that checks an invariant.
 fn holds_step(claim: &Claim) -> Vec<SpecStep> {
-    vec![SpecStep::Holds {
-        name: claim.name.clone(),
-        check: claim.check.clone(),
-    }]
+    vec![SpecStep::Holds { name: claim.name.clone(), check: claim.check.clone() }]
 }
 
 /// A probe, as a report says it.

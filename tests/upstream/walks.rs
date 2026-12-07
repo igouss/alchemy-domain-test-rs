@@ -27,9 +27,7 @@ impl Aggregate for Climber {
     type Commands = (Climb, Rest);
     fn evolve(climber: Rung, event: &ClimberEvent, _: &Envelope<'_>) -> Rung {
         match event {
-            ClimberEvent::Climbed => Rung {
-                rung: climber.rung + 1,
-            },
+            ClimberEvent::Climbed => Rung { rung: climber.rung + 1 },
             ClimberEvent::Rested => climber,
         }
     }
@@ -91,10 +89,8 @@ fn ladder() -> Verify {
         })
         .build()
         .expect("the ladder is well defined");
-    Verify::new(&Story::new(model)).commands([
-        act(Climb { id: "c-1".into() }),
-        act(Rest { id: "c-1".into() }),
-    ])
+    Verify::new(&Story::new(model))
+        .commands([act(Climb { id: "c-1".into() }), act(Rest { id: "c-1".into() })])
 }
 
 fn top() -> RuleId {
@@ -120,10 +116,7 @@ fn outcome(verify: Verify) -> Report {
 /// and not by two commands".
 #[test]
 fn a_rule_five_commands_break_is_found_by_a_walk_and_not_by_two_commands() {
-    let short = ladder()
-        .walks(0, 0)
-        .run()
-        .expect("two commands never reach the top");
+    let short = ladder().walks(0, 0).run().expect("two commands never reach the top");
     assert_eq!(short.rules[0].standing, Standing::Checked);
     assert_eq!(short.rules[0].seen, 10);
     let walked = outcome(ladder().walks(40, 12));
@@ -140,10 +133,7 @@ fn the_same_seed_walks_the_same_way() {
     let walk = |seed| outcome(ladder().walks(1, 8).seed(seed));
     let (first, again, other) = (walk(0), walk(0), walk(1));
     assert_eq!(climbs(&again), climbs(&first));
-    assert_eq!(
-        climbs(&first),
-        ["Rest", "Climb", "Climb", "Climb", "Climb", "Climb"]
-    );
+    assert_eq!(climbs(&first), ["Rest", "Climb", "Climb", "Climb", "Climb", "Climb"]);
     assert_eq!(other.rules[0].standing, Standing::Checked);
 }
 
@@ -171,10 +161,7 @@ fn verifying_a_model_walks_it_unless_told_not_to() {
     );
     // The six sequences of up to two commands, then the 200 walks.
     assert_eq!(not.report.sequences, 206);
-    let passed = ladder()
-        .walks(0, 0)
-        .run()
-        .expect("two commands never reach the top");
+    let passed = ladder().walks(0, 0).run().expect("two commands never reach the top");
     assert_eq!(passed.rules[0].standing, Standing::Checked);
     let ran = outcome(ladder().walks(10, 12));
     assert_eq!(ran.sequences, 16);

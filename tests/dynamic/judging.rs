@@ -20,19 +20,11 @@ use std::rc::Rc;
 /// `NotPositive`; `Shout` records `Loud` and declares only `Added`;
 /// `Grumble` refuses with `NotPositive` and declares only `TooLarge`.
 fn declaring() -> AggregateSpec {
-    AggregateSpec::new(
-        "Counter",
-        msg("Count", "", 0),
-        |_: &mut Val, _: &Val, _: &_| Ok(()),
-    )
-    .events(["Added", "Loud"])
-    .command(
-        recording("Add", "Added")
-            .events(["Added"])
-            .rejects(["NotPositive"]),
-    )
-    .command(recording("Shout", "Loud").events(["Added"]))
-    .command(recording("Grumble", "Added").rejects(["TooLarge"]))
+    AggregateSpec::new("Counter", msg("Count", "", 0), |_: &mut Val, _: &Val, _: &_| Ok(()))
+        .events(["Added", "Loud"])
+        .command(recording("Add", "Added").events(["Added"]).rejects(["NotPositive"]))
+        .command(recording("Shout", "Loud").events(["Added"]))
+        .command(recording("Grumble", "Added").rejects(["TooLarge"]))
 }
 
 /// A model of `declaring` and `more`.
@@ -112,13 +104,9 @@ fn shouting(model: ModelSpec) -> ModelSpec {
 /// `Whispered` and declares `Hushed`.
 fn quiet(model: ModelSpec) -> ModelSpec {
     model.aggregate(
-        AggregateSpec::new(
-            "Quiet",
-            msg("Count", "", 0),
-            |_: &mut Val, _: &Val, _: &_| Ok(()),
-        )
-        .events(["Hushed"])
-        .command(recording("Whisper", "Whispered").events(["Hushed"])),
+        AggregateSpec::new("Quiet", msg("Count", "", 0), |_: &mut Val, _: &Val, _: &_| Ok(()))
+            .events(["Hushed"])
+            .command(recording("Whisper", "Whispered").events(["Hushed"])),
     )
 }
 

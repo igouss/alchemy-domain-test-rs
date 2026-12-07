@@ -25,10 +25,7 @@ fn verify_finds_the_sequence_that_breaks_a_rule() {
     let not = verify().run().expect_err("the planted bug is found");
     EXPIRY_IGNORES_CONVERSION.with(|flag| flag.set(false));
     assert_eq!(
-        not.report.rules[0]
-            .story
-            .as_ref()
-            .expect("the rule is broken"),
+        not.report.rules[0].story.as_ref().expect("the rule is broken"),
         &[
             ScriptStep::When("StartTrial { id: \"t-1\", email: \"t-1@example.com\" }".into()),
             ScriptStep::When("ConvertTrial { id: \"t-1\" }".into()),
@@ -59,20 +56,10 @@ fn verify_finds_the_sequence_that_breaks_a_rule() {
     EXPIRY_IGNORES_CONVERSION.with(|flag| flag.set(true));
     let replayed = story
         .scenario()
-        .when(StartTrial {
-            id: "t-1".into(),
-            email: "t-1@example.com".into(),
-        })
+        .when(StartTrial { id: "t-1".into(), email: "t-1@example.com".into() })
         .when(ConvertTrial { id: "t-1".into() })
         .clock(Timestamp::parse("2026-01-15T00:00:00.000Z").unwrap())
-        .then(
-            &t1,
-            [
-                trial_started("t-1"),
-                TrialEvent::TrialConverted,
-                TrialEvent::TrialExpired,
-            ],
-        )
+        .then(&t1, [trial_started("t-1"), TrialEvent::TrialConverted, TrialEvent::TrialExpired])
         .outcome();
     EXPIRY_IGNORES_CONVERSION.with(|flag| flag.set(false));
     replayed.expect("the pasted steps replay the break");

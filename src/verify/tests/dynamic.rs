@@ -22,10 +22,8 @@ fn throwing() -> Story {
             |_, command, _| Ok(Exit::Success(vec![command.clone()])),
             |state, _, _| Ok(state.clone()),
         ));
-    let model = ModelSpec::new("Throwing")
-        .aggregate(counter)
-        .build()
-        .expect("a model of specs builds");
+    let model =
+        ModelSpec::new("Throwing").aggregate(counter).build().expect("a model of specs builds");
     Story::new(model)
 }
 
@@ -36,18 +34,12 @@ fn verify_holds_every_commit_to_the_rules_and_a_story_does_not() {
     // only for a rewrite): it runs to its end.
     DynScenario::new()
         .when(Val::new(Bump(1)))
-        .then(
-            &crate::dynamic::StreamRef::aggregate("Counter", "c-1"),
-            [Val::new(Bump(1))],
-        )
+        .then(&crate::dynamic::StreamRef::aggregate("Counter", "c-1"), [Val::new(Bump(1))])
         .outcome(&story)
         .unwrap_or_else(|halt| panic!("{halt:?}"));
     // Verify calls it after every commit, and its fault halts the run.
     let not = Verify::new(&story)
-        .commands([Action {
-            sending: Sending::named(Val::new(Bump(1))),
-            at: None,
-        }])
+        .commands([Action { sending: Sending::named(Val::new(Bump(1))), at: None }])
         .walks(0, 0)
         .run()
         .expect_err("the invariant faults");
@@ -77,15 +69,10 @@ fn a_command_that_records_an_undeclared_event_is_not_defined() {
             |_, command, _| Ok(Exit::Success(vec![command.clone()])),
             |state, _, _| Ok(state.clone()),
         ));
-    let model = ModelSpec::new("Undeclared")
-        .aggregate(counter)
-        .build()
-        .expect("a model of specs builds");
+    let model =
+        ModelSpec::new("Undeclared").aggregate(counter).build().expect("a model of specs builds");
     let not = Verify::new(&Story::new(model))
-        .commands([Action {
-            sending: Sending::named(Val::new(Bump(1))),
-            at: None,
-        }])
+        .commands([Action { sending: Sending::named(Val::new(Bump(1))), at: None }])
         .walks(0, 0)
         .run()
         .expect_err("the command records an event its aggregate does not declare");
@@ -112,15 +99,10 @@ fn a_decide_that_faults_ends_the_story_with_the_command_it_was_deciding() {
             |_, _, _| Err(Fault::new("decide threw")),
             |state, _, _| Ok(state.clone()),
         ));
-    let model = ModelSpec::new("Faulting")
-        .aggregate(counter)
-        .build()
-        .expect("a model of specs builds");
+    let model =
+        ModelSpec::new("Faulting").aggregate(counter).build().expect("a model of specs builds");
     let not = Verify::new(&Story::new(model))
-        .commands([Action {
-            sending: Sending::named(Val::new(Bump(1))),
-            at: None,
-        }])
+        .commands([Action { sending: Sending::named(Val::new(Bump(1))), at: None }])
         .walks(0, 0)
         .run()
         .expect_err("deciding faults");
@@ -141,9 +123,7 @@ fn a_decide_that_faults_ends_the_story_with_the_command_it_was_deciding() {
 /// Counters a `Bump(n)` makes, one per `n` (`c-n`), each holding `n`'s parity.
 fn parities() -> AggregateSpec {
     let bump = |command: &Val| {
-        (command.downcast_ref::<Bump>())
-            .map(|Bump(n)| *n)
-            .ok_or_else(|| Fault::new("not a Bump"))
+        (command.downcast_ref::<Bump>()).map(|Bump(n)| *n).ok_or_else(|| Fault::new("not a Bump"))
     };
     AggregateSpec::new("Counter", Val::new(0_i64), move |state, event, _| {
         *state = Val::new(bump(event)? % 2);
@@ -159,10 +139,7 @@ fn parities() -> AggregateSpec {
 
 fn bumps(numbers: &[i64]) -> Vec<Action> {
     (numbers.iter())
-        .map(|n| Action {
-            sending: Sending::named(Val::new(Bump(*n))),
-            at: None,
-        })
+        .map(|n| Action { sending: Sending::named(Val::new(Bump(*n))), at: None })
         .collect()
 }
 

@@ -157,10 +157,7 @@ mod tests {
         assert_ne!(five, Val::new(5_i64));
         assert_eq!(five.tag(), "Deposited");
         assert_eq!(format!("{five:?}"), "Deposited { amount: 5 }");
-        assert_eq!(
-            format!("{five:#?}"),
-            format!("{:#?}", Happened::Deposited { amount: 5 })
-        );
+        assert_eq!(format!("{five:#?}"), format!("{:#?}", Happened::Deposited { amount: 5 }));
     }
 
     #[test]

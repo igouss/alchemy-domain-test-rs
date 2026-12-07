@@ -115,9 +115,7 @@ impl<D: Decision> DecisionStep<'_, D> {
     /// The events it recorded that are `A`'s, in order.
     #[must_use]
     pub fn events_of<A: Aggregate>(&self) -> Vec<A::Event> {
-        (self.events.iter())
-            .filter_map(|event| event.downcast_ref::<A::Event>().cloned())
-            .collect()
+        (self.events.iter()).filter_map(|event| event.downcast_ref::<A::Event>().cloned()).collect()
     }
 }
 
@@ -212,12 +210,7 @@ mod reading {
 
     impl<'a> Reader<'a> {
         pub(super) fn new(source: Source<'a>, log: Log) -> Reader<'a> {
-            Reader {
-                source,
-                names: Vec::new(),
-                log,
-                fault: None,
-            }
+            Reader { source, names: Vec::new(), log, fault: None }
         }
 
         /// Read one instance of `A`.
@@ -249,14 +242,7 @@ mod reading {
                     }
                 }
             };
-            Slot {
-                id,
-                state,
-                version,
-                read,
-                log: self.log.clone(),
-                aggregate: PhantomData,
-            }
+            Slot { id, state, version, read, log: self.log.clone(), aggregate: PhantomData }
         }
 
         /// What it read, or why it could not.
@@ -311,9 +297,7 @@ impl<A: Aggregate> Slot<A> {
     /// Record an event on the instance. It folds it with its own `evolve`
     /// when the command commits.
     pub fn record(&mut self, event: A::Event) {
-        self.log
-            .borrow_mut()
-            .push(Recorded::On(self.read, Val::new(event)));
+        self.log.borrow_mut().push(Recorded::On(self.read, Val::new(event)));
     }
 }
 

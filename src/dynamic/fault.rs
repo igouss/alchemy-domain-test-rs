@@ -21,10 +21,7 @@ pub struct Fault {
 impl Fault {
     /// A fault, said in words.
     pub fn new(message: impl Into<String>) -> Fault {
-        Fault {
-            message: message.into(),
-            payload: None,
-        }
+        Fault { message: message.into(), payload: None }
     }
 
     /// The same fault, carrying what the host failed with (its error value),

@@ -50,9 +50,7 @@ pub struct Driven {
 
 impl std::fmt::Debug for Driven {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Driven")
-            .field("id", &self.id)
-            .finish_non_exhaustive()
+        f.debug_struct("Driven").field("id", &self.id).finish_non_exhaustive()
     }
 }
 
@@ -70,11 +68,7 @@ impl Driven {
             next.set(next.get().wrapping_add(1));
             next.get()
         });
-        Driven {
-            id,
-            running: Some(running),
-            telemetry,
-        }
+        Driven { id, running: Some(running), telemetry }
     }
 }
 

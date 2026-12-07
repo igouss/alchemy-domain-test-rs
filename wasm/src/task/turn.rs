@@ -60,11 +60,7 @@ pub(super) async fn run_task(
 ) -> JsValue {
     let mailbox = Rc::new(RefCell::new(Mailbox::default()));
     let _close = Close(mailbox.clone());
-    let fx = JsValue::from(Fx {
-        mailbox: mailbox.clone(),
-        span: cx.span().cloned(),
-        host: None,
-    });
+    let fx = JsValue::from(Fx { mailbox: mailbox.clone(), span: cx.span().cloned(), host: None });
     let returned = match start(fx) {
         Ok(returned) => returned,
         Err(error) => return cx.defect(Thrown::defect(error)).await,
@@ -83,13 +79,7 @@ pub(super) async fn run_task(
     loop {
         loop {
             let next = mailbox.borrow_mut().queue.pop_front();
-            let Some(Request {
-                effect,
-                host,
-                resolve,
-                reject,
-            }) = next
-            else {
+            let Some(Request { effect, host, resolve, reject }) = next else {
                 break;
             };
             let performed: Performed<'_> = match host {

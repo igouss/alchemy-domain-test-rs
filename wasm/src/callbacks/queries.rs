@@ -61,12 +61,7 @@ pub fn ask(
     let query_def = &def.queries[query];
     let page = page.map_or(JsValue::UNDEFINED, |page| {
         js::object(&[
-            (
-                "after",
-                page.after
-                    .as_deref()
-                    .map_or(JsValue::UNDEFINED, JsValue::from),
-            ),
+            ("after", page.after.as_deref().map_or(JsValue::UNDEFINED, JsValue::from)),
             ("take", JsValue::from(page.take)),
         ])
     });
@@ -79,10 +74,9 @@ pub fn ask(
     match crate::task::result_of(&answer) {
         Ok(Ok(value)) => Ok(Exit::Success(value)),
         Ok(Err(rejection)) => Ok(Exit::Failure(rejection)),
-        Err(problem) => Err(js::fault(invalid(format!(
-            "{}.handle answered {problem}",
-            query_def.name
-        )))),
+        Err(problem) => {
+            Err(js::fault(invalid(format!("{}.handle answered {problem}", query_def.name))))
+        }
     }
 }
 

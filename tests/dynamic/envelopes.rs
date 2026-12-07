@@ -25,17 +25,11 @@ impl Message for Note {
 }
 
 fn note(tag: &'static str, account: &str, text: &str) -> Val {
-    Val::new(Note {
-        tag,
-        account: account.into(),
-        text: text.into(),
-    })
+    Val::new(Note { tag, account: account.into(), text: text.into() })
 }
 
 fn of_note(value: &Val) -> Result<&Note, Fault> {
-    value
-        .downcast_ref::<Note>()
-        .ok_or_else(|| Fault::new("not a Note"))
+    value.downcast_ref::<Note>().ok_or_else(|| Fault::new("not a Note"))
 }
 
 fn account() -> Origin {
@@ -51,61 +45,44 @@ fn mirrored() -> alchemy_domain_test::model::Model {
         |command: &Val| Ok(of_note(command)?.account.clone()),
         |_: &Val, command: &Val, _: &_| {
             let command = of_note(command)?;
-            Ok(Exit::Success(vec![note(
-                "Written",
-                &command.account,
-                &command.text,
-            )]))
+            Ok(Exit::Success(vec![note("Written", &command.account, &command.text)]))
         },
         |_: &Val, _: &[Val], _: &Val| Ok(note("Ok", "", "")),
     );
     let mirror: PolicyHandler = Rc::new(|_, cx, trigger: TriggerVal| {
         Box::pin(async move {
-            let copy = note(
-                "Write",
-                &trigger.key,
-                trigger.envelope.envelope().command_id,
-            );
+            let copy = note("Write", &trigger.key, trigger.envelope.envelope().command_id);
             drop(cx.send_val(copy).await);
         })
     });
     ModelSpec::new("Mirrored")
         .aggregate(
-            AggregateSpec::new(
-                "Account",
-                note("Notes", "", ""),
-                |_: &mut Val, _: &Val, _: &_| Ok(()),
-            )
+            AggregateSpec::new("Account", note("Notes", "", ""), |_: &mut Val, _: &Val, _: &_| {
+                Ok(())
+            })
             .events(["Written"])
             .command(write),
         )
-        .policy(
-            PolicySpec::new("Mirror", move |_| Ok(mirror.clone())).source(
-                PolicySourceSpec::new(account()).keys(|trigger: &TriggerVal| {
-                    Ok(if trigger.source.key() == "a-1" {
-                        vec![To::key(format!(
-                            "copy-of-{}",
-                            trigger.envelope.envelope().correlation_id
-                        ))]
-                    } else {
-                        Vec::new()
-                    })
-                }),
-            ),
-        )
+        .policy(PolicySpec::new("Mirror", move |_| Ok(mirror.clone())).source(
+            PolicySourceSpec::new(account()).keys(|trigger: &TriggerVal| {
+                Ok(if trigger.source.key() == "a-1" {
+                    vec![To::key(format!("copy-of-{}", trigger.envelope.envelope().correlation_id))]
+                } else {
+                    Vec::new()
+                })
+            }),
+        ))
         .view(
-            ViewSpec::new("Flows")
-                .initial(note("Folded", "", ""))
-                .source(
-                    ViewSourceSpec::new(account())
-                        .keys(|delivered: &DeliveryVal<'_>| {
-                            Ok(vec![To::key(delivered.envelope.correlation_id)])
-                        })
-                        .fold(|state: &mut Val, folding: &FoldVal<'_>| {
-                            *state = note("Folded", folding.key, folding.envelope.command_id);
-                            Ok(())
-                        }),
-                ),
+            ViewSpec::new("Flows").initial(note("Folded", "", "")).source(
+                ViewSourceSpec::new(account())
+                    .keys(|delivered: &DeliveryVal<'_>| {
+                        Ok(vec![To::key(delivered.envelope.correlation_id)])
+                    })
+                    .fold(|state: &mut Val, folding: &FoldVal<'_>| {
+                        *state = note("Folded", folding.key, folding.envelope.command_id);
+                        Ok(())
+                    }),
+            ),
         )
         .build()
         .expect("the model is well defined")
@@ -116,10 +93,7 @@ fn a_trigger_a_delivery_and_a_fold_carry_their_events_command_and_flow() {
     let policy_sent = "policy Mirror [copy-of-story:1] ← Written (Account/a-1#1):1";
     DynScenario::new()
         .when(note("Write", "a-1", "hello"))
-        .then(
-            &StreamRef::aggregate("Account", "a-1"),
-            [note("Written", "a-1", "hello")],
-        )
+        .then(&StreamRef::aggregate("Account", "a-1"), [note("Written", "a-1", "hello")])
         // The policy was told the story command's id, and keyed by its flow.
         .then(
             &StreamRef::aggregate("Account", "copy-of-story:1"),
@@ -127,11 +101,7 @@ fn a_trigger_a_delivery_and_a_fold_carry_their_events_command_and_flow() {
         )
         // Both writes are one flow: the view keyed them together, and folded
         // the policy's write last, with its own command id.
-        .view(
-            "Flows",
-            "story:1",
-            Check::equals(note("Folded", "story:1", policy_sent)),
-        )
+        .view("Flows", "story:1", Check::equals(note("Folded", "story:1", policy_sent)))
         .outcome(&Story::new(mirrored()))
         .expect("the story passes");
 }

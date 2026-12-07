@@ -14,11 +14,7 @@ impl Stopped {
         detail: impl Into<String>,
         trace: &[Did],
     ) -> Stopped {
-        Stopped {
-            property,
-            detail: detail.into(),
-            story: steps(trace),
-        }
+        Stopped { property, detail: detail.into(), story: steps(trace) }
     }
 }
 
@@ -52,25 +48,14 @@ impl Did {
         let shown = |value: &dyn std::fmt::Debug| format!("{value:?}");
         match self {
             Did::Sent(command, None) => vec![ScriptStep::When(shown(command))],
-            Did::Sent(command, Some(rejection)) => vec![ScriptStep::Rejected {
-                command: shown(command),
-                rejection: shown(rejection),
-            }],
-            Did::Answered {
-                operation,
-                args,
-                answer,
-            } => vec![
-                ScriptStep::Call {
-                    operation: operation.to_string(),
-                    args: shown(args),
-                },
+            Did::Sent(command, Some(rejection)) => {
+                vec![ScriptStep::Rejected { command: shown(command), rejection: shown(rejection) }]
+            }
+            Did::Answered { operation, args, answer } => vec![
+                ScriptStep::Call { operation: operation.to_string(), args: shown(args) },
                 ScriptStep::Answer {
                     operation: operation.to_string(),
-                    answer: answer
-                        .as_ref()
-                        .map(|value| shown(value))
-                        .map_err(|error| shown(error)),
+                    answer: answer.as_ref().map(|value| shown(value)).map_err(|error| shown(error)),
                 },
             ],
             Did::Clock(at) => vec![ScriptStep::Clock((*at).into())],

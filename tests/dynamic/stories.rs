@@ -57,25 +57,18 @@ fn a_failing_check_shows_what_it_expected() {
             .then(&counter(), [msg("Noted", "c-1", 1)])
             .state(&counter(), Check::equals(msg("Count", "", 5))),
     );
-    assert_eq!(
-        failed.reason(),
-        "State: Counter/c-1\n  expected Count(5)\n  actual   Count(3)"
-    );
+    assert_eq!(failed.reason(), "State: Counter/c-1\n  expected Count(5)\n  actual   Count(3)");
 }
 
 #[test]
 fn a_host_callback_that_faults_halts_the_run() {
-    let halted = DynScenario::new()
-        .when(msg("Boom", "c-1", 1))
-        .outcome(&story());
+    let halted = DynScenario::new().when(msg("Boom", "c-1", 1)).outcome(&story());
     let Err(Halt::Faulted(fault)) = halted else {
         panic!("expected the run to halt with a fault, got {halted:?}");
     };
     assert_eq!(fault.message(), "decide threw");
     assert_eq!(
-        fault
-            .payload()
-            .and_then(|payload| payload.downcast_ref::<&str>()),
+        fault.payload().and_then(|payload| payload.downcast_ref::<&str>()),
         Some(&"the host's error")
     );
 }
@@ -98,9 +91,7 @@ fn a_command_whose_target_faults_halts_the_run_before_it_is_sent() {
         )
         .build()
         .expect("the model is well defined");
-    let halted = DynScenario::new()
-        .when(msg("Add", "c-1", 1))
-        .outcome(&Story::new(model));
+    let halted = DynScenario::new().when(msg("Add", "c-1", 1)).outcome(&Story::new(model));
     let Err(Halt::Faulted(fault)) = halted else {
         panic!("expected the run to halt with a fault, got {halted:?}");
     };
@@ -121,25 +112,18 @@ fn a_command_whose_decide_dies_fails_its_step_and_records_nothing() {
                 "Add",
                 |_: &Val| Ok("c-1".to_string()),
                 |_: &Val, _: &Val, _: &_| {
-                    Ok(Exit::Die(Defect::new(
-                        "DefinitionError: Counter does not handle 'Add'",
-                    )))
+                    Ok(Exit::Die(Defect::new("DefinitionError: Counter does not handle 'Add'")))
                 },
                 |state: &Val, _: &[Val], _: &Val| Ok(state.clone()),
             )),
         )
         .build()
         .expect("the model is well defined");
-    let outcome = DynScenario::new()
-        .when(msg("Add", "c-1", 1))
-        .outcome(&Story::new(model));
+    let outcome = DynScenario::new().when(msg("Add", "c-1", 1)).outcome(&Story::new(model));
     let Err(Halt::Failed(failed)) = outcome else {
         panic!("expected the story to fail, got {outcome:?}");
     };
-    assert_eq!(
-        failed.reason(),
-        "When: DefinitionError: Counter does not handle 'Add'"
-    );
+    assert_eq!(failed.reason(), "When: DefinitionError: Counter does not handle 'Add'");
     assert!(failed.events().iter().all(|(_, tags)| tags.is_empty()));
 }
 
@@ -162,9 +146,8 @@ fn a_call_to_an_operation_the_model_does_not_declare_dies() {
             .command(recording("Add", "Added")),
         )
         .policy(
-            PolicySpec::new("Calling", move |_| Ok(handler.clone())).source(PolicySourceSpec::new(
-                Origin::Aggregate(Name::from("Counter")),
-            )),
+            PolicySpec::new("Calling", move |_| Ok(handler.clone()))
+                .source(PolicySourceSpec::new(Origin::Aggregate(Name::from("Counter")))),
         )
         .build()
         .expect("the model is well defined");
@@ -190,10 +173,7 @@ fn a_clock_step_at_what_is_not_a_time_fails() {
 #[test]
 fn the_clock_only_moves_forward_by_a_duration() {
     let failed = failure(DynScenario::new().advance(Advance::millis(-3_600_000)));
-    assert_eq!(
-        failed.reason(),
-        "Advance: the clock only moves forward, not by -1h"
-    );
+    assert_eq!(failed.reason(), "Advance: the clock only moves forward, not by -1h");
     assert_eq!(
         failed.to_string(),
         [

@@ -41,10 +41,7 @@ impl Op {
     }
     /// A call to `operation`, named `tag` if a step names it.
     pub(in crate::story) fn to(operation: OperationRef, tag: Option<&str>) -> Op {
-        Op {
-            operation,
-            tag: tag.map(str::to_string),
-        }
+        Op { operation, tag: tag.map(str::to_string) }
     }
     pub(in crate::story) fn name(&self) -> String {
         self.operation.full_name()
@@ -67,9 +64,8 @@ impl Op {
         calls: &mut [Call<T>],
         matches: &dyn Fn(&Val) -> bool,
     ) -> Result<(), String> {
-        let found = calls
-            .iter_mut()
-            .find(|call| self.is(call) && !call.expected && matches(&call.args));
+        let found =
+            calls.iter_mut().find(|call| self.is(call) && !call.expected && matches(&call.args));
         if let Some(call) = found {
             call.expected = true;
             call.tag.clone_from(&self.tag);
@@ -145,9 +141,7 @@ pub(in crate::story) fn named<T>(calls: &[Call<T>], tag: &str) -> bool {
 
 /// Calls, on one line of a failure.
 pub(in crate::story) fn shown<T>(dialect: &dyn Dialect, calls: &[Call<T>]) -> String {
-    let shown: Vec<String> = calls
-        .iter()
-        .map(|call| call.shown(&|args| dialect.show(args)))
-        .collect();
+    let shown: Vec<String> =
+        calls.iter().map(|call| call.shown(&|args| dialect.show(args))).collect();
     dialect.list(&shown)
 }

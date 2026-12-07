@@ -24,11 +24,7 @@ fn a_view_spec_folds_each_source_once() {
             msg("Count", "", 0),
             |_: &mut Val, _: &Val, _: &_| Ok(()),
         ))
-        .view(
-            ViewSpec::new("Echoes")
-                .source(counter_source())
-                .source(counter_source()),
-        )
+        .view(ViewSpec::new("Echoes").source(counter_source()).source(counter_source()))
         .build()
         .expect_err("not well defined");
     assert_eq!(
@@ -42,14 +38,10 @@ fn a_view_spec_folds_each_source_once() {
 
 /// `Counter` declaring only `Added`: `Add` records it, `Shout` records `Loud`.
 fn declaring() -> AggregateSpec {
-    AggregateSpec::new(
-        "Counter",
-        msg("Count", "", 0),
-        |_: &mut Val, _: &Val, _: &_| Ok(()),
-    )
-    .events(["Added"])
-    .command(recording("Add", "Added"))
-    .command(recording("Shout", "Loud"))
+    AggregateSpec::new("Counter", msg("Count", "", 0), |_: &mut Val, _: &Val, _: &_| Ok(()))
+        .events(["Added"])
+        .command(recording("Add", "Added"))
+        .command(recording("Shout", "Loud"))
 }
 
 /// A rewrite of `Counter` that turns each event into a `Loud`.
@@ -103,16 +95,12 @@ fn rewriting(model: ModelSpec) -> ModelSpec {
         Box::pin(async move {
             let louder = Name::from("Louder");
             let input = msg("Input", "", 0);
-            drop(
-                cx.rewrite_on(&counter(), &louder, &input, RewriteOptions::default())
-                    .await,
-            );
+            drop(cx.rewrite_on(&counter(), &louder, &input, RewriteOptions::default()).await);
         })
     });
     model.rewrite(louder()).policy(
-        PolicySpec::new("Rewriting", move |_| Ok(rewriting.clone())).source(PolicySourceSpec::new(
-            Origin::Aggregate(Name::from("Counter")),
-        )),
+        PolicySpec::new("Rewriting", move |_| Ok(rewriting.clone()))
+            .source(PolicySourceSpec::new(Origin::Aggregate(Name::from("Counter")))),
     )
 }
 
@@ -120,12 +108,9 @@ fn rewriting(model: ModelSpec) -> ModelSpec {
 /// reads `Counter` then `Tally` and records one event on each: the first
 /// declared, the second not.
 fn tallying(model: ModelSpec) -> ModelSpec {
-    let tally = AggregateSpec::new(
-        "Tally",
-        msg("Count", "", 0),
-        |_: &mut Val, _: &Val, _: &_| Ok(()),
-    )
-    .events(["Counted"]);
+    let tally =
+        AggregateSpec::new("Tally", msg("Count", "", 0), |_: &mut Val, _: &Val, _: &_| Ok(()))
+            .events(["Counted"]);
     let both = DecisionSpec::new(
         "Both",
         "Both",
@@ -149,9 +134,7 @@ fn tallying(model: ModelSpec) -> ModelSpec {
 
 /// A compaction `Squash` that rolls `Counter` up with `LoudRollup`.
 fn squashing(model: ModelSpec) -> ModelSpec {
-    model.compaction(CompactionSpec::new("Squash", "Counter", |_| {
-        Ok(Rc::new(LoudRollup))
-    }))
+    model.compaction(CompactionSpec::new("Squash", "Counter", |_| Ok(Rc::new(LoudRollup))))
 }
 
 /// A view `Undeclared` that declares only `Quiet`, and emits `Loud` for every event.
@@ -178,11 +161,8 @@ type Row = (
 #[test]
 fn an_undeclared_event_fails_what_recorded_it_and_commits_nothing() {
     let loud = "DefinitionError: Counter does not declare event 'Loud'";
-    let added = || {
-        DynScenario::new()
-            .when(msg("Add", "c-1", 1))
-            .then(&counter(), [msg("Added", "c-1", 1)])
-    };
+    let added =
+        || DynScenario::new().when(msg("Add", "c-1", 1)).then(&counter(), [msg("Added", "c-1", 1)]);
     let given = || DynScenario::new().given(&counter(), [msg("Added", "c-1", 1)]);
     let died = |policy| {
         format!(
@@ -276,9 +256,7 @@ fn a_story_never_calls_an_aggregates_rules_on_a_commit() {
         .aggregate(
             declaring()
                 .invariant("Throws", |_: &Val| Err(Fault::new("invariant threw")))
-                .transition("Throws too", |_: &Val, _: &Val| {
-                    Err(Fault::new("transition threw"))
-                }),
+                .transition("Throws too", |_: &Val, _: &Val| Err(Fault::new("transition threw"))),
         )
         .build()
         .expect("the model is well defined");

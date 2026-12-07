@@ -50,9 +50,6 @@ impl DynSpec {
         name: &str,
         check: impl AsyncFn(&mut Probe<'_>) -> Result<(), Violation> + 'static,
     ) -> Self {
-        self.step(SpecStep::Holds {
-            name: Name::new(name),
-            check: probe_check(check),
-        })
+        self.step(SpecStep::Holds { name: Name::new(name), check: probe_check(check) })
     }
 }

@@ -45,12 +45,7 @@ struct Shown {
 impl JsVal {
     /// A value kept as this JSON text, which holds no sealed value still plain.
     fn kept(json: Rc<str>, tag: Option<Rc<str>>) -> JsVal {
-        JsVal {
-            json,
-            shown: Rc::default(),
-            tag,
-            plain: None,
-        }
+        JsVal { json, shown: Rc::default(), tag, plain: None }
     }
 
     /// Snapshot a value.
@@ -61,16 +56,12 @@ impl JsVal {
         let parts = js::snapshot(value)?;
         let json = parts.get(0).as_string().unwrap_or_default();
         let plain = match sealed::find_plain(&json) {
-            Some(subject) => Some(Plain {
-                subject: subject.into(),
-                sealed: sealed::seal_all(&json)?.into(),
-            }),
+            Some(subject) => {
+                Some(Plain { subject: subject.into(), sealed: sealed::seal_all(&json)?.into() })
+            }
             None => None,
         };
-        Ok(JsVal {
-            plain,
-            ..JsVal::kept(json.into(), parts.get(1).as_string().map(Into::into))
-        })
+        Ok(JsVal { plain, ..JsVal::kept(json.into(), parts.get(1).as_string().map(Into::into)) })
     }
 
     /// Snapshot a command: a value with a string `_tag`, which names it.

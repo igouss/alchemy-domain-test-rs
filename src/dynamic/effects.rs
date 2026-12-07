@@ -38,8 +38,7 @@ impl Effects {
     /// # Errors
     /// Its rejection.
     pub async fn send_val(&self, command: Val) -> Result<Receipt<Val>, Val> {
-        self.send_keyed(&Key::named(Name::new(command.tag())), command)
-            .await
+        self.send_keyed(&Key::named(Name::new(command.tag())), command).await
     }
 
     /// [`send_val`](Self::send_val), under an id of the caller's (see
@@ -64,8 +63,7 @@ impl Effects {
     /// Send a command later (see [`Effects::schedule`]). Only an aggregate's
     /// command is scheduled: another ends the task with a defect.
     pub async fn schedule_val(&self, command: Val, due: Due) -> ScheduleReceipt {
-        self.schedule_keyed(&Key::named(Name::new(command.tag())), command, due)
-            .await
+        self.schedule_keyed(&Key::named(Name::new(command.tag())), command, due).await
     }
 
     /// Call an external operation the model declares
@@ -121,15 +119,9 @@ impl Effects {
     /// Every entry appended to a stream key so far, in order.
     #[must_use]
     pub fn entries_of(&self, stream: &Name, key: &str) -> Vec<EntryVal> {
-        let inner = self.reading(Resource::Entries {
-            stream: stream.clone(),
-            key: key.to_string(),
-        });
-        inner
-            .entries
-            .get(&(stream.clone(), key.to_string()))
-            .cloned()
-            .unwrap_or_default()
+        let inner =
+            self.reading(Resource::Entries { stream: stream.clone(), key: key.to_string() });
+        inner.entries.get(&(stream.clone(), key.to_string())).cloned().unwrap_or_default()
     }
 
     /// Start a run of a saga under a key, unless one runs there already. A
@@ -168,10 +160,7 @@ impl Effects {
     /// Complete a signal the run of a saga under a key waits for, or will.
     pub async fn signal_saga(&self, saga: &Name, key: &str, signal: &Name, value: Val) {
         self.known_saga(&Key::named(saga.clone())).await;
-        let signal = SignalKey {
-            run: RunKey::new(saga.clone(), key),
-            signal: signal.clone(),
-        };
+        let signal = SignalKey { run: RunKey::new(saga.clone(), key), signal: signal.clone() };
         self.signal_run(signal, value);
     }
 

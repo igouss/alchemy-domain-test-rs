@@ -17,19 +17,9 @@ fn a_transition_is_proved_for_the_commands_that_keep_it_and_broken_by_the_one_th
     let proof = Prove::<Counter>::new().run();
     // Every state Clear leaves is one the invariant allows: only the step is wrong.
     for command in ["Count", "Clear"] {
-        assert!(
-            proof
-                .verdict("NotNegative", command)
-                .is_some_and(Verdict::is_proved),
-            "{proof}"
-        );
+        assert!(proof.verdict("NotNegative", command).is_some_and(Verdict::is_proved), "{proof}");
     }
-    assert!(
-        proof
-            .verdict("NeverGoesDown", "Count")
-            .is_some_and(Verdict::is_proved),
-        "{proof}"
-    );
+    assert!(proof.verdict("NeverGoesDown", "Count").is_some_and(Verdict::is_proved), "{proof}");
     let Some(Verdict::Violated(found)) = proof.verdict("NeverGoesDown", "Clear") else {
         panic!("{proof}")
     };

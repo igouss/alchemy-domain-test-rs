@@ -72,9 +72,7 @@ impl HostDriver {
     /// (2026-01-01T00:00:00Z unless it says: a spec's `clock` step cannot
     /// set it earlier), its invariants enforced.
     pub fn with(make: impl Fn() -> HostBuilder + 'static) -> HostDriver {
-        HostDriver {
-            make: Rc::new(make),
-        }
+        HostDriver { make: Rc::new(make) }
     }
 }
 
@@ -95,10 +93,7 @@ impl Driver for HostDriver {
     ) -> DriverFuture<'a, Exit<Val, Val>> {
         Box::pin(async move {
             let kept = Kept::of(host);
-            let options = SendOptions {
-                command_id: None,
-                caller: caller_of(services),
-            };
+            let options = SendOptions { command_id: None, caller: caller_of(services) };
             let exit = match host.send_keyed(command, value.clone(), options) {
                 Ok(Ok(receipt)) => Exit::Success(receipt.reply),
                 Ok(Err(rejection)) => Exit::Failure(rejection),
@@ -140,8 +135,7 @@ impl Driver for HostDriver {
     ) -> DriverFuture<'a, Result<(), Defect>> {
         Box::pin(async move {
             let kept = Kept::of(host);
-            host.set_clock(at)
-                .map_err(|moved_back| Defect::new(moved_back.to_string()))?;
+            host.set_clock(at).map_err(|moved_back| Defect::new(moved_back.to_string()))?;
             settle(host, kept).await
         })
     }
@@ -161,10 +155,7 @@ impl Driver for HostDriver {
 
 /// Who a spec's step calls the host as: a caller that provides the spec's services.
 fn caller_of(services: &Services) -> Caller {
-    Caller {
-        services: services.clone(),
-        parent: None,
-    }
+    Caller { services: services.clone(), parent: None }
 }
 
 /// How many failures and saga deaths the host kept before a step.
@@ -175,19 +166,14 @@ struct Kept {
 
 impl Kept {
     fn of(host: &Host) -> Kept {
-        Kept {
-            failures: host.failures().len(),
-            deaths: host.deaths().len(),
-        }
+        Kept { failures: host.failures().len(), deaths: host.deaths().len() }
     }
 }
 
 /// Run what a step set off until the host is idle: the defect, when it did
 /// not settle, or when what ran since `kept` failed.
 async fn settle(host: &Host, kept: Kept) -> Result<(), Defect> {
-    host.settle()
-        .await
-        .map_err(|error| Defect::new(error.to_string()))?;
+    host.settle().await.map_err(|error| Defect::new(error.to_string()))?;
     if let Some(failure) = host.failures().get(kept.failures) {
         return Err(Defect::new(format!("what it set off failed: {failure}")));
     }

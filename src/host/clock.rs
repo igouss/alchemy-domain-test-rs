@@ -117,10 +117,7 @@ impl Host {
     pub fn commits(&self) -> Vec<Committed> {
         let inner = self.rt.state();
         (inner.commits.iter())
-            .map(|&(place, seq)| Committed {
-                stream: inner.streams[place].source.clone(),
-                seq,
-            })
+            .map(|&(place, seq)| Committed { stream: inner.streams[place].source.clone(), seq })
             .collect()
     }
 }

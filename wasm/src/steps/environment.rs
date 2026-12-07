@@ -48,10 +48,7 @@ pub(super) fn provide_step(
 
 /// What `provideWith`'s `make` answers for the command a `when` is about to send.
 fn provide(make: &Function, sent: &Sent<'_>) -> Result<JsVal, String> {
-    let command = sent
-        .value()
-        .downcast_ref::<JsVal>()
-        .map_or(JsValue::UNDEFINED, JsVal::to_js);
+    let command = sent.value().downcast_ref::<JsVal>().map_or(JsValue::UNDEFINED, JsVal::to_js);
     // Every instance the command names, as upstream's `instancesOf`.
     let refs: js_sys::Array = sent
         .targets
@@ -64,17 +61,13 @@ fn provide(make: &Function, sent: &Sent<'_>) -> Result<JsVal, String> {
         })
         .collect();
     let answer = make
-        .call1(
-            &JsValue::UNDEFINED,
-            &js::object(&[("command", command), ("refs", refs.into())]),
-        )
+        .call1(&JsValue::UNDEFINED, &js::object(&[("command", command), ("refs", refs.into())]))
         .map_err(|error| js::describe(&error))?;
     match task::result_of(&answer)? {
         Ok(service) => Ok(service),
         // Upstream writes the error as `String(error)`: a string as it is.
-        Err(error) => Err(error
-            .to_js()
-            .as_string()
-            .unwrap_or_else(|| js::describe(&error.to_js()))),
+        Err(error) => {
+            Err(error.to_js().as_string().unwrap_or_else(|| js::describe(&error.to_js())))
+        }
     }
 }

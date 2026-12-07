@@ -17,8 +17,7 @@ pub(super) enum Value {
 }
 
 fn value(val: &Val) -> Result<&Value, Fault> {
-    val.downcast_ref::<Value>()
-        .ok_or_else(|| Fault::new("not a Value"))
+    val.downcast_ref::<Value>().ok_or_else(|| Fault::new("not a Value"))
 }
 
 fn accounts() -> Model {
@@ -33,9 +32,9 @@ pub(super) fn accounts_with(more: impl FnOnce(ModelSpec) -> ModelSpec) -> Model 
             other => Err(Fault::new(format!("{other:?} is not a Deposit"))),
         },
         |_: &Val, command: &Val, _: &_| match value(command)? {
-            Value::Deposit { amount, .. } => Ok(Exit::Success(vec![Val::new(Value::Deposited {
-                amount: *amount,
-            })])),
+            Value::Deposit { amount, .. } => {
+                Ok(Exit::Success(vec![Val::new(Value::Deposited { amount: *amount })]))
+            }
             other => Err(Fault::new(format!("{other:?} is not a Deposit"))),
         },
         |state: &Val, _: &[Val], _: &Val| Ok(state.clone()),
@@ -77,14 +76,8 @@ fn a_model_defined_at_run_time_is_traced_as_a_typed_one() {
     let recorder = Recorder::new();
     let story = Story::new(accounts()).telemetry(recorder.clone());
     DynScenario::new()
-        .when(Val::new(Value::Deposit {
-            account: "a-1".into(),
-            amount: 100,
-        }))
-        .then(
-            &StreamRef::aggregate("Account", "a-1"),
-            [Val::new(Value::Deposited { amount: 100 })],
-        )
+        .when(Val::new(Value::Deposit { account: "a-1".into(), amount: 100 }))
+        .then(&StreamRef::aggregate("Account", "a-1"), [Val::new(Value::Deposited { amount: 100 })])
         .replied(Val::new(Value::Balance { balance: 100 }))
         .outcome(&story)
         .expect("the story passes");
@@ -117,18 +110,10 @@ fn a_dynamic_story_run_in_a_span_continues_it() {
         span_id: SpanId::new("test-span"),
         sampled: true,
     };
-    let story = Story::new(accounts())
-        .telemetry(recorder.clone())
-        .continuing(test.clone());
+    let story = Story::new(accounts()).telemetry(recorder.clone()).continuing(test.clone());
     DynScenario::new()
-        .when(Val::new(Value::Deposit {
-            account: "a-1".into(),
-            amount: 100,
-        }))
-        .then(
-            &StreamRef::aggregate("Account", "a-1"),
-            [Val::new(Value::Deposited { amount: 100 })],
-        )
+        .when(Val::new(Value::Deposit { account: "a-1".into(), amount: 100 }))
+        .then(&StreamRef::aggregate("Account", "a-1"), [Val::new(Value::Deposited { amount: 100 })])
         .outcome(&story)
         .expect("the story passes");
 
@@ -153,34 +138,21 @@ fn what_a_handler_sends_in_a_span_of_its_own_continues_that_span() {
             let Some(policy) = cx.span().cloned() else {
                 return;
             };
-            let deposit = Val::new(Value::Deposit {
-                account: "a-2".into(),
-                amount: 1,
-            });
+            let deposit = Val::new(Value::Deposit { account: "a-2".into(), amount: 1 });
             drop(cx.in_span(host_span(&policy)).send_val(deposit).await);
         })
     });
     let model = accounts_with(|model| {
         model.policy(
-            PolicySpec::new("Mirror", move |_| Ok(mirror.clone())).source(PolicySourceSpec::new(
-                Origin::Aggregate(Name::from("Account")),
-            )),
+            PolicySpec::new("Mirror", move |_| Ok(mirror.clone()))
+                .source(PolicySourceSpec::new(Origin::Aggregate(Name::from("Account")))),
         )
     });
     let recorder = Recorder::new();
     DynScenario::new()
-        .when(Val::new(Value::Deposit {
-            account: "a-1".into(),
-            amount: 100,
-        }))
-        .then(
-            &StreamRef::aggregate("Account", "a-1"),
-            [Val::new(Value::Deposited { amount: 100 })],
-        )
-        .then(
-            &StreamRef::aggregate("Account", "a-2"),
-            [Val::new(Value::Deposited { amount: 1 })],
-        )
+        .when(Val::new(Value::Deposit { account: "a-1".into(), amount: 100 }))
+        .then(&StreamRef::aggregate("Account", "a-1"), [Val::new(Value::Deposited { amount: 100 })])
+        .then(&StreamRef::aggregate("Account", "a-2"), [Val::new(Value::Deposited { amount: 1 })])
         .outcome(&Story::new(model).telemetry(recorder.clone()))
         .expect("the story passes");
 

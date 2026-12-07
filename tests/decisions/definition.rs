@@ -25,23 +25,14 @@ impl Decision for DepositTwice {
 
 #[test]
 fn a_model_without_the_decision_cannot_decide_its_command() {
-    let model = Model::builder("Accounts")
-        .aggregate::<Account>()
-        .build()
-        .unwrap();
-    let failure = Story::new(model)
-        .scenario()
-        .when(transfer(1))
-        .outcome()
-        .unwrap_err();
+    let model = Model::builder("Accounts").aggregate::<Account>().build().unwrap();
+    let failure = Story::new(model).scenario().when(transfer(1)).outcome().unwrap_err();
     assert_eq!(
         failure.reason(),
         "When: nothing in the model Accounts decides TransferMoney: list it in its aggregate's commands, or host the decision of it"
     );
-    let Err(unhosted) = Model::builder("Registrations")
-        .aggregate::<Customer>()
-        .decision::<Registration>()
-        .build()
+    let Err(unhosted) =
+        Model::builder("Registrations").aggregate::<Customer>().decision::<Registration>().build()
     else {
         panic!("a model with a decision over an aggregate it lacks is built");
     };
@@ -66,19 +57,14 @@ fn a_model_without_the_decision_cannot_decide_its_command() {
     };
     assert_eq!(
         twice.problems,
-        [DefinitionProblem::Duplicate {
-            kind: BlockKind::Decision,
-            name: "TransferMoney".into(),
-        }]
+        [DefinitionProblem::Duplicate { kind: BlockKind::Decision, name: "TransferMoney".into() }]
     );
 }
 
 #[test]
 fn a_command_has_one_decider() {
-    let Err(twice) = Model::builder("Twice")
-        .aggregate::<Account>()
-        .decision::<DepositTwice>()
-        .build()
+    let Err(twice) =
+        Model::builder("Twice").aggregate::<Account>().decision::<DepositTwice>().build()
     else {
         panic!("a model with two deciders of a command is built");
     };

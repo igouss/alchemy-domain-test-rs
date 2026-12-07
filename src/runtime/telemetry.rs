@@ -26,11 +26,7 @@ pub(crate) struct RunTelemetry {
 
 impl RunTelemetry {
     pub fn new(instruments: Instruments) -> Rc<RunTelemetry> {
-        Rc::new(RunTelemetry {
-            instruments,
-            open: RefCell::default(),
-            closed: Cell::new(false),
-        })
+        Rc::new(RunTelemetry { instruments, open: RefCell::default(), closed: Cell::new(false) })
     }
 
     /// The span the story runs in, which what its steps start continues:
@@ -68,11 +64,7 @@ impl RunTelemetry {
         let Some(span) = span else {
             return;
         };
-        let at_open = self
-            .open
-            .borrow()
-            .iter()
-            .position(|open| open.context() == span.context());
+        let at_open = self.open.borrow().iter().position(|open| open.context() == span.context());
         if let Some(at_open) = at_open {
             self.open.borrow_mut().remove(at_open);
             span.end(at.into(), exit());
@@ -229,22 +221,20 @@ impl TaskSpan {
             return;
         }
         let worst = std::mem::replace(&mut *self.worst.borrow_mut(), Ended::Ok);
-        self.telemetry
-            .end(self.active.borrow().as_ref(), now, || match &worst {
-                Ended::Ok => SpanExit::Success,
-                Ended::Rejected(rejection) => SpanExit::Failure(format!("{rejection:?}")),
-                Ended::Interrupted => SpanExit::Interrupted,
-                Ended::Died(defect) => SpanExit::Defect(defect.to_string()),
-            });
+        self.telemetry.end(self.active.borrow().as_ref(), now, || match &worst {
+            Ended::Ok => SpanExit::Success,
+            Ended::Rejected(rejection) => SpanExit::Failure(format!("{rejection:?}")),
+            Ended::Interrupted => SpanExit::Interrupted,
+            Ended::Died(defect) => SpanExit::Defect(defect.to_string()),
+        });
         let (kind, consumer, outcome) = match &self.consumer {
             Consumer::Policy { policy, committed } => {
-                self.telemetry
-                    .observe(Histogram::Lag, millis_between(*committed, now), || {
-                        vec![
-                            (DomainAttribute::Kind, "policy".to_string()),
-                            (DomainAttribute::Consumer, policy.to_string()),
-                        ]
-                    });
+                self.telemetry.observe(Histogram::Lag, millis_between(*committed, now), || {
+                    vec![
+                        (DomainAttribute::Kind, "policy".to_string()),
+                        (DomainAttribute::Consumer, policy.to_string()),
+                    ]
+                });
                 let outcome = match worst {
                     Ended::Ok => "ok",
                     Ended::Rejected(_) | Ended::Interrupted | Ended::Died(_) => "failed",

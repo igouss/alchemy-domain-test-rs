@@ -49,9 +49,7 @@ impl AnswersPages for AccountMovements {
             (ask.get::<CurrentActor>(), owner)
             && *caller != owner
         {
-            return Exit::Failure(NotYourAccount {
-                account: input.account.clone(),
-            });
+            return Exit::Failure(NotYourAccount { account: input.account.clone() });
         }
         Exit::Success(self.store.page(|row| row.account == input.account, page))
     }

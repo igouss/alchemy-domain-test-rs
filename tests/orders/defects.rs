@@ -7,11 +7,7 @@ use alchemy_domain_test::saga::SagaExpected;
 #[test]
 fn a_saga_that_dies_must_be_asserted() {
     let story = Story::new(
-        Model::builder("Onboarding")
-            .aggregate::<Trial>()
-            .saga::<Onboard>()
-            .build()
-            .unwrap(),
+        Model::builder("Onboarding").aggregate::<Trial>().saga::<Onboard>().build().unwrap(),
     )
     .stub::<SendEmail>();
     let died = || {

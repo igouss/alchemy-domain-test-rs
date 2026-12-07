@@ -156,17 +156,15 @@ impl fmt::Display for MissingSource {
             MissingSource::NoAggregate(name) => {
                 write!(f, "{name}, which is not an aggregate of the model")
             }
-            MissingSource::OtherAggregate(name) => write!(
-                f,
-                "{name}, another type than the model's aggregate of that name"
-            ),
+            MissingSource::OtherAggregate(name) => {
+                write!(f, "{name}, another type than the model's aggregate of that name")
+            }
             MissingSource::NoView(name) => {
                 write!(f, "the events of {name}, which is not a view of the model")
             }
-            MissingSource::OtherView(name) => write!(
-                f,
-                "the events of {name}, another type than the model's view of that name"
-            ),
+            MissingSource::OtherView(name) => {
+                write!(f, "the events of {name}, another type than the model's view of that name")
+            }
         }
     }
 }
@@ -176,18 +174,10 @@ impl fmt::Display for MissingSource {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum NotInModel {
     /// The model has no block of that kind and name.
-    Absent {
-        model: String,
-        kind: BlockKind,
-        name: Name,
-    },
+    Absent { model: String, kind: BlockKind, name: Name },
     /// The model's block of that kind and name is of another type than
     /// the one named.
-    OtherType {
-        model: String,
-        kind: BlockKind,
-        name: Name,
-    },
+    OtherType { model: String, kind: BlockKind, name: Name },
     /// Nothing in the model decides the command.
     Undecided { model: String, command: Name },
 }
@@ -198,11 +188,9 @@ impl fmt::Display for NotInModel {
             NotInModel::Absent { model, kind, name } => {
                 write!(f, "the model {model} has no {kind} {name}")
             }
-            NotInModel::OtherType { model, kind, name } => write!(
-                f,
-                "the model {model} has {} {kind} {name} of another type",
-                kind.article()
-            ),
+            NotInModel::OtherType { model, kind, name } => {
+                write!(f, "the model {model} has {} {kind} {name} of another type", kind.article())
+            }
             NotInModel::Undecided { model, command } => write!(
                 f,
                 "nothing in the model {model} decides {command}: list it in its aggregate's commands, or host the decision of it"
@@ -230,20 +218,13 @@ pub enum DefinitionProblem {
     /// A transition of an aggregate shares its name with another of its rules.
     TwoRules { aggregate: Name, rule: Name },
     /// Two blocks decide one command.
-    TwoDeciders {
-        command: Name,
-        first: Decider,
-        second: Decider,
-    },
+    TwoDeciders { command: Name, first: Decider, second: Decider },
     /// A view, a policy or a projection lists a source twice.
     SourceTwice { consumer: Consumer, origin: Origin },
     /// A policy or a projection lists no source.
     NoSources { consumer: Consumer },
     /// A source a view, a policy or a projection lists is not the model's.
-    MissingSource {
-        consumer: Consumer,
-        missing: MissingSource,
-    },
+    MissingSource { consumer: Consumer, missing: MissingSource },
     /// A projection follows the rewrites of a source it does not consume.
     FollowsUnconsumed { projection: Name, origin: Origin },
     /// A projection writes a stream of the name of one of the model's,
@@ -252,11 +233,7 @@ pub enum DefinitionProblem {
     /// A projection writes a stream the model does not have.
     UnknownStream { projection: Name, stream: Name },
     /// Two projections write one stream (upstream's `TwoWriters`).
-    TwoWriters {
-        stream: Name,
-        first: Name,
-        second: Name,
-    },
+    TwoWriters { stream: Name, first: Name, second: Name },
     /// A decision, a rewrite, a compaction or a relation names an aggregate
     /// the model does not have.
     Unhosted { by: OnAggregate, why: NotInModel },
@@ -277,11 +254,7 @@ pub enum DefinitionProblem {
     UnknownWait { query: Name, read: Name },
     /// A policy or a projection takes an event by tag that none of its
     /// sources emits (upstream's `NoEmitter`).
-    NoEmitter {
-        consumer: Consumer,
-        sources: Vec<Name>,
-        event: Name,
-    },
+    NoEmitter { consumer: Consumer, sources: Vec<Name>, event: Name },
 }
 
 impl fmt::Display for DefinitionProblem {
@@ -303,11 +276,7 @@ impl fmt::Display for DefinitionProblem {
             DefinitionProblem::TwoRules { aggregate, rule } => {
                 write!(f, "{aggregate} has two rules named {rule}")
             }
-            DefinitionProblem::TwoDeciders {
-                command,
-                first,
-                second,
-            } => write!(
+            DefinitionProblem::TwoDeciders { command, first, second } => write!(
                 f,
                 "{command} is decided by {first} and by {second}: a command has one decider"
             ),
@@ -315,11 +284,7 @@ impl fmt::Display for DefinitionProblem {
                 write!(f, "{consumer} {} {origin} twice", consumer.verb())
             }
             DefinitionProblem::NoSources { consumer } => {
-                write!(
-                    f,
-                    "{consumer} {} nothing: list its sources",
-                    consumer.verb()
-                )
+                write!(f, "{consumer} {} nothing: list its sources", consumer.verb())
             }
             DefinitionProblem::MissingSource { consumer, missing } => {
                 write!(f, "{consumer} {} {missing}", consumer.verb())
@@ -336,31 +301,19 @@ impl fmt::Display for DefinitionProblem {
                 f,
                 "the projection {projection} writes {stream}, which is not a stream of the model"
             ),
-            DefinitionProblem::TwoWriters {
-                stream,
-                first,
-                second,
-            } => write!(
+            DefinitionProblem::TwoWriters { stream, first, second } => write!(
                 f,
                 "{stream} has two writers, {first} and {second}: a stream key has exactly one"
             ),
             DefinitionProblem::Unhosted { by, why } => write!(f, "{by}: {why}"),
             DefinitionProblem::ViewCycle(cycle) => {
                 let names: Vec<&str> = cycle.iter().map(Name::as_str).collect();
-                write!(
-                    f,
-                    "the views {} fold each other's events in a cycle",
-                    names.join(" → ")
-                )
+                write!(f, "the views {} fold each other's events in a cycle", names.join(" → "))
             }
             DefinitionProblem::DuplicateName { name } => {
                 write!(f, "Two entities are named '{name}'")
             }
-            DefinitionProblem::NoEmitter {
-                consumer,
-                sources,
-                event,
-            } => {
+            DefinitionProblem::NoEmitter { consumer, sources, event } => {
                 let sources: Vec<&str> = sources.iter().map(Name::as_str).collect();
                 // Upstream names the consumer by its kind, capitalized.
                 match consumer {
@@ -373,10 +326,7 @@ impl fmt::Display for DefinitionProblem {
             DefinitionProblem::UnknownWait { query, read } => {
                 write!(f, "{query} waits for {read}, which is not in the Domain")
             }
-            DefinitionProblem::MissingRewriteHandler {
-                projection,
-                rewrite,
-            } => write!(
+            DefinitionProblem::MissingRewriteHandler { projection, rewrite } => write!(
                 f,
                 "{rewrite} changes events {projection} is given, and {projection} has no rewrite handler: implement Rewrites for it and list its source with `rewrites` (a rewrite that does nothing is still written down)"
             ),

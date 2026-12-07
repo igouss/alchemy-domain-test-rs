@@ -19,12 +19,7 @@ use todo_service::{
 };
 
 fn todo(id: &str, title: &str, done: bool, added: &str) -> Todo {
-    Todo {
-        id: id.into(),
-        title: title.into(),
-        done,
-        added: at(added),
-    }
+    Todo { id: id.into(), title: title.into(), done, added: at(added) }
 }
 
 /// The todo service, each handler awaiting I/O first, as one over a
@@ -76,10 +71,7 @@ fn a_todo_is_added_completed_and_listed() -> Spec {
         .rejected(AddRejection::AlreadyAdded)
         .when(CompleteTodo { id: "t-1".into() })
         .replied(todo("t-1", "milk", true, "2026-03-01T09:00:00Z"))
-        .query::<TodoById>(
-            "t-2".into(),
-            todo("t-2", "eggs", false, "2026-03-01T10:00:00Z"),
-        )
+        .query::<TodoById>("t-2".into(), todo("t-2", "eggs", false, "2026-03-01T10:00:00Z"))
         .query_rejected::<TodoById>("t-9".into())
         .rejected(NoSuchTodo { id: "t-9".into() })
         // Two a page by default, at most three.
@@ -120,9 +112,7 @@ fn async_handlers_drive_the_same_system_the_same_way() {
 #[test]
 fn each_run_starts_a_fresh_session() {
     let spec =
-        Spec::new()
-            .when(add("t-1", "milk"))
-            .replied(todo("t-1", "milk", false, "2026-01-01"));
+        Spec::new().when(add("t-1", "milk")).replied(todo("t-1", "milk", false, "2026-01-01"));
     let app = todo_service();
     spec.check_on(&app);
     // Run again, the todo is not there yet: it is not rejected as added.
@@ -131,13 +121,8 @@ fn each_run_starts_a_fresh_session() {
 
 #[test]
 fn a_command_or_a_query_with_no_handler_dies_naming_it() {
-    let app = DriverBuilder::new(TodoApp::<TodoTable>::default)
-        .build()
-        .expect("nothing to clash");
-    let failed = Spec::new()
-        .when(add("t-1", "milk"))
-        .outcome_on(&app)
-        .expect_err("no handler");
+    let app = DriverBuilder::new(TodoApp::<TodoTable>::default).build().expect("nothing to clash");
+    let failed = Spec::new().when(add("t-1", "milk")).outcome_on(&app).expect_err("no handler");
     assert_eq!(
         failed.reason(),
         "When: AddTodo died: the driver has no handler for the command AddTodo"
@@ -157,12 +142,8 @@ fn a_value_of_another_type_dies() {
     let app = todo_service();
     let services = Services::default();
     let mut session = block_on(app.start()).expect("a session");
-    let sent = block_on(app.send(
-        &mut session,
-        &Key::command::<AddTodo>(),
-        &Val::new(5_i64),
-        &services,
-    ));
+    let sent =
+        block_on(app.send(&mut session, &Key::command::<AddTodo>(), &Val::new(5_i64), &services));
     assert_eq!(sent, Exit::Die(Defect::new("AddTodo was sent a i64")));
     let asked = block_on(app.query(
         &mut session,
@@ -171,10 +152,7 @@ fn a_value_of_another_type_dies() {
         &PageOptions::new(),
         &services,
     ));
-    assert_eq!(
-        asked,
-        Exit::Die(Defect::new("TodoById was asked with another input type"))
-    );
+    assert_eq!(asked, Exit::Die(Defect::new("TodoById was asked with another input type")));
 }
 
 #[test]
@@ -185,10 +163,7 @@ fn handling_a_command_or_a_query_twice_is_a_problem_of_the_declaration() {
         .query::<TodoById>(|_, id, _| Exit::Failure(NoSuchTodo { id }))
         .query::<TodoById>(|_, id, _| Exit::Failure(NoSuchTodo { id }))
         .paged_query::<Todos>(Take::DEFAULT, |_, (), _, _| {
-            Exit::Success(Page {
-                entries: Vec::<Todo>::new(),
-                cursor: None,
-            })
+            Exit::Success(Page { entries: Vec::<Todo>::new(), cursor: None })
         })
         .clock(|_, _| Ok(()))
         .clock(|_, _| Ok(()))
@@ -202,12 +177,8 @@ fn handling_a_command_or_a_query_twice_is_a_problem_of_the_declaration() {
         error,
         DriverError {
             problems: vec![
-                DriverProblem::TwoCommandHandlers {
-                    command: Name::from("AddTodo")
-                },
-                DriverProblem::TwoQueryHandlers {
-                    query: Name::from("TodoById")
-                },
+                DriverProblem::TwoCommandHandlers { command: Name::from("AddTodo") },
+                DriverProblem::TwoQueryHandlers { query: Name::from("TodoById") },
                 DriverProblem::TwoClocks,
                 DriverProblem::TwoAdvances,
             ]
@@ -228,25 +199,12 @@ fn handling_a_command_or_a_query_twice_is_a_problem_of_the_declaration() {
 
 #[test]
 fn a_driver_with_no_clock_fails_a_clock_step() {
-    let app = DriverBuilder::new(TodoApp::<TodoTable>::default)
-        .build()
-        .expect("nothing to clash");
-    let failed = Spec::new()
-        .clock(at("2026-03-01"))
-        .outcome_on(&app)
-        .expect_err("no clock");
-    assert_eq!(
-        failed.reason(),
-        "Clock: the driver has no handler that sets the clock"
-    );
-    let failed = Spec::new()
-        .advance(Duration::from_secs(60))
-        .outcome_on(&app)
-        .expect_err("no clock");
-    assert_eq!(
-        failed.reason(),
-        "Advance: the driver has no handler that moves the clock forward"
-    );
+    let app = DriverBuilder::new(TodoApp::<TodoTable>::default).build().expect("nothing to clash");
+    let failed = Spec::new().clock(at("2026-03-01")).outcome_on(&app).expect_err("no clock");
+    assert_eq!(failed.reason(), "Clock: the driver has no handler that sets the clock");
+    let failed =
+        Spec::new().advance(Duration::from_secs(60)).outcome_on(&app).expect_err("no clock");
+    assert_eq!(failed.reason(), "Advance: the driver has no handler that moves the clock forward");
 }
 
 #[test]
@@ -256,14 +214,8 @@ fn a_session_that_cannot_start_fails_before_any_step() {
     })
     .build()
     .expect("nothing to clash");
-    let failed = Spec::new()
-        .when(add("t-1", "milk"))
-        .outcome_on(&app)
-        .expect_err("no session");
-    assert_eq!(
-        failed.reason(),
-        "the driver could not start a session: the database is down"
-    );
+    let failed = Spec::new().when(add("t-1", "milk")).outcome_on(&app).expect_err("no session");
+    assert_eq!(failed.reason(), "the driver could not start a session: the database is down");
     assert_eq!((failed.step(), failed.steps().len()), (0, 0));
 }
 
@@ -322,29 +274,16 @@ fn a_dynamic_spec_names_what_it_sends_and_asks() {
         .replied(Val::new(Ping))
         .when(Val::new(Pong))
         .rejected(Val::new("no Pong".to_string()))
-        .query(
-            "Sent",
-            Val::unit(),
-            PageOptions::new(),
-            Check::equals(Val::new(2_usize)),
-        )
+        .query("Sent", Val::unit(), PageOptions::new(), Check::equals(Val::new(2_usize)))
         .check_on(&Echo);
 }
 
 #[test]
 fn a_hand_written_driver_controls_no_clock_unless_it_says() {
-    let failed = Spec::new()
-        .clock(at("2026-03-01"))
-        .outcome_on(&Echo)
-        .expect_err("no clock");
-    assert_eq!(
-        failed.reason(),
-        "Clock: the driver does not control its clock: it cannot set it"
-    );
-    let failed = Spec::new()
-        .advance(Duration::from_secs(1))
-        .outcome_on(&Echo)
-        .expect_err("no clock");
+    let failed = Spec::new().clock(at("2026-03-01")).outcome_on(&Echo).expect_err("no clock");
+    assert_eq!(failed.reason(), "Clock: the driver does not control its clock: it cannot set it");
+    let failed =
+        Spec::new().advance(Duration::from_secs(1)).outcome_on(&Echo).expect_err("no clock");
     assert_eq!(
         failed.reason(),
         "Advance: the driver does not control its clock: it cannot move it"
@@ -361,19 +300,14 @@ struct Add {
 fn a_dynamic_spec_runs_on_a_host_of_a_model_defined_at_run_time() {
     use alchemy_domain_test::dynamic::{AggregateSpec, CommandSpec, Fault, ModelSpec};
     let added = |value: &Val| {
-        value
-            .downcast_ref::<Add>()
-            .map(|add| add.n)
-            .ok_or_else(|| Fault::new("not an Add"))
+        value.downcast_ref::<Add>().map(|add| add.n).ok_or_else(|| Fault::new("not an Add"))
     };
     let counter = AggregateSpec::new(
         "Counter",
         Val::new(0_i64),
         move |state: &mut Val, event: &Val, _: &_| {
-            let total = state
-                .downcast_ref::<i64>()
-                .copied()
-                .ok_or_else(|| Fault::new("a total"))?;
+            let total =
+                state.downcast_ref::<i64>().copied().ok_or_else(|| Fault::new("a total"))?;
             *state = Val::new(total + added(event)?);
             Ok(())
         },
@@ -390,10 +324,8 @@ fn a_dynamic_spec_runs_on_a_host_of_a_model_defined_at_run_time() {
         },
         |state: &Val, _: &[Val], _: &Val| Ok(state.clone()),
     ));
-    let model = ModelSpec::new("Counters")
-        .aggregate(counter)
-        .build()
-        .expect("a model of specs builds");
+    let model =
+        ModelSpec::new("Counters").aggregate(counter).build().expect("a model of specs builds");
     DynSpec::new()
         .setup(Val::new(Add { n: 2 }))
         .when(Val::new(Add { n: 3 }))

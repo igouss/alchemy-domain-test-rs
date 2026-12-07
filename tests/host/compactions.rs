@@ -13,9 +13,7 @@ use super::{Bank, deposit, open};
 use std::collections::BTreeMap;
 
 fn owners(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
-    (pairs.iter())
-        .map(|(k, v)| ((*k).to_string(), (*v).to_string()))
-        .collect()
+    (pairs.iter()).map(|(k, v)| ((*k).to_string(), (*v).to_string())).collect()
 }
 
 /// The archived runs, as `(stream, seqs)`.
@@ -35,20 +33,10 @@ fn a_compaction_replaces_the_history_with_its_roll_up_and_hands_over_what_it_rem
     assert_eq!(bank.stored("a-1").len(), 4);
 
     let receipt = host.compact::<BringForward>(&a1).unwrap();
-    assert_eq!(
-        receipt,
-        CompactReceipt {
-            stream: a1.stream(),
-            version: 5,
-            compacted: 4
-        }
-    );
+    assert_eq!(receipt, CompactReceipt { stream: a1.stream(), version: 5, compacted: 4 });
     assert_eq!(bank.tags("a-1"), vec![(5, "BroughtForward")]);
     assert_eq!(host.state(&a1), before);
-    assert_eq!(
-        archived(&bank),
-        vec![("Account/a-1".into(), vec![1, 2, 3, 4])]
-    );
+    assert_eq!(archived(&bank), vec![("Account/a-1".into(), vec![1, 2, 3, 4])]);
     // Projections keep what they built, and commands go on.
     assert_eq!(bank.tables.owners.borrow()["a-1"], "Sam");
     let next = host.send(deposit("a-1", 1)).unwrap();
@@ -56,11 +44,7 @@ fn a_compaction_replaces_the_history_with_its_roll_up_and_hands_over_what_it_rem
     bank.settle();
     assert_eq!(
         host.view::<Summary>("a-1"),
-        Some(AccountSummary {
-            customer_id: "c-1".into(),
-            owner: "Sam".into(),
-            balance: 101
-        })
+        Some(AccountSummary { customer_id: "c-1".into(), owner: "Sam".into(), balance: 101 })
     );
     // Nothing to do when nothing was committed since.
     host.compact::<BringForward>(&a1).unwrap();
@@ -79,11 +63,7 @@ fn a_view_fed_by_many_instances_keeps_what_it_built_when_one_of_them_compacts() 
     // The roll-up stands for events the key holds: it adds nothing to them.
     assert_eq!(
         host.view::<Ledger>("all"),
-        Some(Totals {
-            total: 151,
-            notes: 2,
-            owners: owners(&[("a-1", "Sam"), ("a-2", "Sam")]),
-        })
+        Some(Totals { total: 151, notes: 2, owners: owners(&[("a-1", "Sam"), ("a-2", "Sam")]) })
     );
 }
 
@@ -100,37 +80,21 @@ fn a_rewrite_after_a_compaction_reaches_the_events_a_view_kept() {
 
     assert_eq!(
         host.state(&a1),
-        AccountState {
-            customer_id: "c-1".into(),
-            owner: String::new(),
-            balance: 100,
-            notes: 0
-        }
+        AccountState { customer_id: "c-1".into(), owner: String::new(), balance: 100, notes: 0 }
     );
     assert_eq!(
         host.view::<Summary>("a-1"),
-        Some(AccountSummary {
-            customer_id: "c-1".into(),
-            owner: String::new(),
-            balance: 100
-        })
+        Some(AccountSummary { customer_id: "c-1".into(), owner: String::new(), balance: 100 })
     );
     assert_eq!(
         host.view::<Ledger>("all"),
-        Some(Totals {
-            total: 100,
-            notes: 0,
-            owners: owners(&[("a-1", "")]),
-        })
+        Some(Totals { total: 100, notes: 0, owners: owners(&[("a-1", "")]) })
     );
     // Through the summary, into the view keyed by the customer.
     let dashboard = host.view::<Dashboard>("c-1").unwrap();
     assert_eq!(dashboard.name, "Sam");
     assert_eq!(dashboard.owners, owners(&[("a-1", "")]));
-    assert_eq!(
-        dashboard.balances,
-        BTreeMap::from([("a-1".to_string(), 100)])
-    );
+    assert_eq!(dashboard.balances, BTreeMap::from([("a-1".to_string(), 100)]));
 }
 
 #[test]
@@ -166,17 +130,10 @@ fn deleting_an_instance_that_has_compacted_empties_the_views_built_from_it() {
     // The other account's events stay where they were.
     assert_eq!(
         host.view::<Ledger>("all"),
-        Some(Totals {
-            total: 50,
-            notes: 0,
-            owners: owners(&[("a-2", "Sam")]),
-        })
+        Some(Totals { total: 50, notes: 0, owners: owners(&[("a-2", "Sam")]) })
     );
     let dashboard = host.view::<Dashboard>("c-1").unwrap();
-    assert_eq!(
-        dashboard.balances,
-        BTreeMap::from([("a-2".to_string(), 50)])
-    );
+    assert_eq!(dashboard.balances, BTreeMap::from([("a-2".to_string(), 50)]));
 }
 
 #[test]
@@ -192,10 +149,7 @@ fn an_instance_compacts_by_itself_once_it_holds_more_events_than_its_compaction_
     assert_eq!(bank.stored("a-2").len(), 4);
     host.send(deposit("a-2", 1)).unwrap();
     // Five: one more.
-    assert_eq!(
-        archived(&bank),
-        vec![("Account/a-2".into(), vec![1, 2, 3, 4, 5])]
-    );
+    assert_eq!(archived(&bank), vec![("Account/a-2".into(), vec![1, 2, 3, 4, 5])]);
     assert_eq!(bank.tags("a-2"), vec![(6, "BroughtForward")]);
     assert_eq!(host.state(&Account::at("a-2")).balance, 4);
     // It counts from the roll-up on.

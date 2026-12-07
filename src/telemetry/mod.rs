@@ -80,8 +80,7 @@ impl ActiveSpan {
 
     /// Set one of its attributes.
     pub(crate) fn set(&self, key: impl Into<AttributeKey>, value: impl Into<AttributeValue>) {
-        self.tracer
-            .attribute(&self.context, key.into(), value.into());
+        self.tracer.attribute(&self.context, key.into(), value.into());
     }
 
     /// Add an event to it.

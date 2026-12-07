@@ -23,10 +23,8 @@ pub(crate) fn message(item: &Item) -> String {
                     format!("{pattern} => <Self as {VARIANT_TAGS}>::TAGS[{at}],")
                 })
                 .collect();
-            let tags: Vec<String> = variants
-                .iter()
-                .map(|v| format!("{:?}", unraw(&v.name)))
-                .collect();
+            let tags: Vec<String> =
+                variants.iter().map(|v| format!("{:?}", unraw(&v.name))).collect();
             let tag = if variants.is_empty() {
                 "match *self {}".to_string()
             } else {
@@ -75,11 +73,9 @@ fn visits(shape: &Shape) -> (String, String) {
                 true,
             ),
         },
-        Shape::Enum(variants) if variants.is_empty() => (
-            "match *self {}".to_string(),
-            "match *self {}".to_string(),
-            false,
-        ),
+        Shape::Enum(variants) if variants.is_empty() => {
+            ("match *self {}".to_string(), "match *self {}".to_string(), false)
+        }
         Shape::Enum(variants) => {
             let mut seal = String::new();
             let mut unsealed = String::new();
@@ -90,11 +86,7 @@ fn visits(shape: &Shape) -> (String, String) {
                 let _ = write!(seal, "{pattern} => {{ {} }}", seal_of(&fields));
                 let _ = write!(unsealed, "{pattern} => {{ {} }}", unsealed_of(&fields));
             }
-            (
-                format!("match self {{ {seal} }}"),
-                format!("match self {{ {unsealed} }}"),
-                any,
-            )
+            (format!("match self {{ {seal} }}"), format!("match self {{ {unsealed} }}"), any)
         }
     };
     let seal_param = if any { "seal" } else { "_" };

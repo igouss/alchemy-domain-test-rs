@@ -21,14 +21,8 @@ fn a_decision_is_sent_and_decided_under_its_name() {
         .rejected(Short { balance: 70 })
         .check();
 
-    let [send, refused_send] = recorder
-        .named("Domain.send Pay")
-        .try_into()
-        .expect("two sends");
-    let [decide, refused] = recorder
-        .named("Domain.decide Pay")
-        .try_into()
-        .expect("two decides");
+    let [send, refused_send] = recorder.named("Domain.send Pay").try_into().expect("two sends");
+    let [decide, refused] = recorder.named("Domain.decide Pay").try_into().expect("two decides");
     assert_eq!((send.kind, parent(&send)), (SpanKind::Client, None));
     assert_eq!(
         send.attributes,
@@ -39,10 +33,7 @@ fn a_decision_is_sent_and_decided_under_its_name() {
             (DomainAttribute::Outcome.into(), "accepted".into()),
         ]
     );
-    assert_eq!(
-        (decide.kind, parent(&decide)),
-        (SpanKind::Server, Some(&send.context))
-    );
+    assert_eq!((decide.kind, parent(&decide)), (SpanKind::Server, Some(&send.context)));
     // No instance of its own: no stream, no version, and no span event.
     assert_eq!(
         decide.attributes,
@@ -57,10 +48,7 @@ fn a_decision_is_sent_and_decided_under_its_name() {
     );
     assert_eq!(decide.events, Vec::new());
     for span in [&refused_send, &refused] {
-        assert_eq!(
-            span.attribute(DomainAttribute::Outcome),
-            Some(&"Short".into())
-        );
+        assert_eq!(span.attribute(DomainAttribute::Outcome), Some(&"Short".into()));
     }
     assert_eq!(parent(&refused), Some(&refused_send.context));
 
@@ -77,21 +65,14 @@ fn a_decision_is_sent_and_decided_under_its_name() {
     };
     assert_eq!((commands("accepted"), commands("Short")), (1, 1));
     for event in ["Paid", "Received"] {
-        let events = [
-            (DomainAttribute::Aggregate, "Pay"),
-            (DomainAttribute::Event, event),
-        ];
+        let events = [(DomainAttribute::Aggregate, "Pay"), (DomainAttribute::Event, event)];
         assert_eq!(recorder.counter(Counter::Events, &events), 1, "{event}");
     }
     all_ended_well(&recorder);
 }
 
 fn pay(amount: i64) -> Pay {
-    Pay {
-        from: "w-1".into(),
-        to: "w-2".into(),
-        amount,
-    }
+    Pay { from: "w-1".into(), to: "w-2".into(), amount }
 }
 
 struct Wallet;

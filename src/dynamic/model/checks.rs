@@ -19,23 +19,16 @@ impl ModelDef {
         let mut shared =
             |name: &Name| problems.push(DefinitionProblem::DuplicateName { name: name.clone() });
         let source = |name: &Name| self.aggregate(name).is_some() || self.view(name).is_some();
-        for view in self
-            .views
-            .iter()
-            .filter(|view| self.aggregate(&view.name).is_some())
-        {
+        for view in self.views.iter().filter(|view| self.aggregate(&view.name).is_some()) {
             shared(&view.name);
         }
         for stream in self.streams.iter().filter(|stream| source(&stream.name)) {
             shared(&stream.name);
         }
         let command = |name: &Name| {
-            self.aggregates.iter().any(|aggregate| {
-                aggregate
-                    .commands
-                    .iter()
-                    .any(|command| command.name == *name)
-            })
+            self.aggregates
+                .iter()
+                .any(|aggregate| aggregate.commands.iter().any(|command| command.name == *name))
         };
         let stream = |name: &Name| self.streams.iter().any(|stream| stream.name == *name);
         for query in &self.queries {
@@ -58,32 +51,17 @@ impl ModelDef {
             held.then(|| self.emits(origin))
         };
         let policies = self.policies.iter().map(|policy| {
-            let sources = policy
-                .sources
-                .iter()
-                .map(|source| (&source.origin, &source.on));
-            (
-                Consumer::Policy(policy.name.clone()),
-                sources.collect::<Vec<_>>(),
-            )
+            let sources = policy.sources.iter().map(|source| (&source.origin, &source.on));
+            (Consumer::Policy(policy.name.clone()), sources.collect::<Vec<_>>())
         });
         let projections = self.projections.iter().map(|projection| {
-            let sources = projection
-                .sources
-                .iter()
-                .map(|source| (&source.origin, &source.on));
-            (
-                Consumer::Projection(projection.name.clone()),
-                sources.collect::<Vec<_>>(),
-            )
+            let sources = projection.sources.iter().map(|source| (&source.origin, &source.on));
+            (Consumer::Projection(projection.name.clone()), sources.collect::<Vec<_>>())
         });
         let mut problems = Vec::new();
         for (consumer, sources) in policies.chain(projections) {
-            let taken: BTreeSet<&Name> = sources
-                .iter()
-                .filter_map(|(_, on)| on.listed())
-                .flatten()
-                .collect();
+            let taken: BTreeSet<&Name> =
+                sources.iter().filter_map(|(_, on)| on.listed()).flatten().collect();
             for event in taken {
                 let emitted = sources.iter().any(|(origin, on)| {
                     on.holds(event) && emits(origin).is_none_or(|emits| emits.holds(event))
@@ -91,10 +69,7 @@ impl ModelDef {
                 if !emitted {
                     problems.push(DefinitionProblem::NoEmitter {
                         consumer: consumer.clone(),
-                        sources: sources
-                            .iter()
-                            .map(|(origin, _)| origin.name().clone())
-                            .collect(),
+                        sources: sources.iter().map(|(origin, _)| origin.name().clone()).collect(),
                         event: event.clone(),
                     });
                 }
@@ -110,11 +85,9 @@ impl ModelDef {
         let held = |wait: &Wait, ty: Option<TypeId>| {
             // The type of the block of its kind and name, if the model has one.
             let found = match wait {
-                Wait::Projection(name) => self
-                    .projections
-                    .iter()
-                    .find(|p| p.name == *name)
-                    .map(|p| p.ty),
+                Wait::Projection(name) => {
+                    self.projections.iter().find(|p| p.name == *name).map(|p| p.ty)
+                }
                 Wait::View(name) => self.view(name).map(|view| view.ty),
                 Wait::Stream(name) => self.streams.iter().find(|s| s.name == *name).map(|s| s.ty),
             };
@@ -123,14 +96,12 @@ impl ModelDef {
         self.queries
             .iter()
             .flat_map(|query| {
-                query
-                    .waits
-                    .iter()
-                    .filter(|(wait, ty)| !held(wait, *ty))
-                    .map(|(wait, _)| DefinitionProblem::UnknownWait {
+                query.waits.iter().filter(|(wait, ty)| !held(wait, *ty)).map(|(wait, _)| {
+                    DefinitionProblem::UnknownWait {
                         query: query.name.clone(),
                         read: wait.name().clone(),
-                    })
+                    }
+                })
             })
             .collect()
     }
@@ -140,38 +111,30 @@ impl ModelDef {
     pub(super) fn unhosted(&self) -> Vec<DefinitionProblem> {
         let decisions = self.decisions.iter().flat_map(|decision| {
             decision.aggregates.iter().filter_map(|(aggregate, ty)| {
-                self.aggregate_of(&Key::of_spec(aggregate, *ty))
-                    .err()
-                    .map(|why| DefinitionProblem::Unhosted {
+                self.aggregate_of(&Key::of_spec(aggregate, *ty)).err().map(|why| {
+                    DefinitionProblem::Unhosted {
                         by: OnAggregate::Decision(decision.name.clone()),
                         why,
-                    })
+                    }
+                })
             })
         });
-        let rewrites = (self.rewrites.iter()).map(|spec| {
-            (
-                &spec.listing,
-                OnAggregate::Rewrite(spec.listing.name.clone()),
-            )
-        });
-        let compactions = (self.compactions.iter()).map(|spec| {
-            (
-                &spec.listing,
-                OnAggregate::Compaction(spec.listing.name.clone()),
-            )
-        });
+        let rewrites = (self.rewrites.iter())
+            .map(|spec| (&spec.listing, OnAggregate::Rewrite(spec.listing.name.clone())));
+        let compactions = (self.compactions.iter())
+            .map(|spec| (&spec.listing, OnAggregate::Compaction(spec.listing.name.clone())));
         let listed = rewrites.chain(compactions).filter_map(|(listing, by)| {
             let why = (self.aggregate_of(&listing.aggregate_key())).err()?;
             Some(DefinitionProblem::Unhosted { by, why })
         });
         let relations = self.rules.iter().flat_map(|rule| {
             rule.over.iter().filter_map(|(aggregate, ty)| {
-                self.aggregate_of(&Key::of_spec(aggregate, *ty))
-                    .err()
-                    .map(|why| DefinitionProblem::Unhosted {
+                self.aggregate_of(&Key::of_spec(aggregate, *ty)).err().map(|why| {
+                    DefinitionProblem::Unhosted {
                         by: OnAggregate::Relation(rule.id.rule().clone()),
                         why,
-                    })
+                    }
+                })
             })
         });
         decisions.chain(listed).chain(relations).collect()
@@ -246,8 +209,6 @@ impl ModelDef {
             None
         }
         let mut done = Vec::new();
-        self.views
-            .iter()
-            .find_map(|view| visit(self, &view.name, &mut Vec::new(), &mut done))
+        self.views.iter().find_map(|view| visit(self, &view.name, &mut Vec::new(), &mut done))
     }
 }

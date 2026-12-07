@@ -20,26 +20,17 @@ pub struct Key {
 impl Key {
     /// The block of type `T`, whose `NAME` is `name`.
     pub(crate) fn of<T: 'static>(name: &'static str) -> Key {
-        Key {
-            name: Name::of_static(name),
-            ty: Some(TypeId::of::<T>()),
-        }
+        Key { name: Name::of_static(name), ty: Some(TypeId::of::<T>()) }
     }
 
     /// The key a block declared with this name and type is found by.
     pub(crate) fn of_spec(name: &Name, ty: Option<TypeId>) -> Key {
-        Key {
-            name: name.clone(),
-            ty,
-        }
+        Key { name: name.clone(), ty }
     }
 
     /// The block named `name` of a model defined at run time: never a typed one.
     pub fn named(name: impl Into<Name>) -> Key {
-        Key {
-            name: name.into(),
-            ty: None,
-        }
+        Key { name: name.into(), ty: None }
     }
 
     /// The command `C`.

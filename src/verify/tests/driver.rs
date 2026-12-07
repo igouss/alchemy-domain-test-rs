@@ -129,10 +129,7 @@ fn a_session_that_does_not_start_stops_the_search() {
         .command::<Bump>(|_, _, _| Exit::Success(0))
         .build()
         .expect("one handler");
-    let not = Verify::driver(&down)
-        .commands([act(Bump(1))])
-        .run()
-        .expect_err("no session");
+    let not = Verify::driver(&down).commands([act(Bump(1))]).run().expect_err("no session");
     assert_eq!(
         not.message,
         [
@@ -211,10 +208,7 @@ fn a_reply_the_reference_does_not_give_is_a_divergence() {
         })
     );
     breach.spec.check_on(&reference);
-    let failed = breach
-        .spec
-        .outcome_on(&counter(1))
-        .expect_err("it replies 1");
+    let failed = breach.spec.outcome_on(&counter(1)).expect_err("it replies 1");
     assert_eq!(failed.reason(), "Replied: expected 2, got 1");
     assert_eq!(
         not.message,
@@ -314,9 +308,7 @@ fn sams() -> HandlerDriver<()> {
 fn what_is_provided_reaches_every_command_query_and_check_and_starts_each_spec() {
     async fn sam_calls(probe: &mut Probe<'_>) -> Result<(), Violation> {
         let who = probe.query::<Who>(()).await?;
-        (who == "sam")
-            .then_some(())
-            .ok_or_else(|| Violation::new(format!("{who} calls")))
+        (who == "sam").then_some(()).ok_or_else(|| Violation::new(format!("{who} calls")))
     }
     let reference = sams();
     Verify::driver(&greeter())
@@ -346,10 +338,7 @@ fn what_is_provided_reaches_every_command_query_and_check_and_starts_each_spec()
         .join("\n")
     );
     breach.spec.check_on(&reference);
-    let failed = breach
-        .spec
-        .outcome_on(&greeter())
-        .expect_err("kim is greeted");
+    let failed = breach.spec.outcome_on(&greeter()).expect_err("kim is greeted");
     assert_eq!(failed.reason(), "Replied: expected \"sam\", got \"kim\"");
 
     // With nothing provided, the system refuses who it cannot name.
@@ -361,8 +350,5 @@ fn what_is_provided_reaches_every_command_query_and_check_and_starts_each_spec()
         .expect_err("no one calls");
     let breach = (not.report.properties[0].breach.as_ref()).expect("broken");
     assert_eq!(breach.detail, "Who was rejected with Anonymous");
-    assert_eq!(
-        breach.spec.to_string(),
-        "Spec::new()\n    .holds(\"SamCalls\", /* the check */)"
-    );
+    assert_eq!(breach.spec.to_string(), "Spec::new()\n    .holds(\"SamCalls\", /* the check */)");
 }

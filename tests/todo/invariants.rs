@@ -8,11 +8,7 @@ use alchemy_domain_test::verify::{Action, Found, Held};
 use todo_service::*;
 
 fn actions() -> [Action; 3] {
-    [
-        act(add("t-1", "milk")),
-        act(complete("t-1")),
-        act(remove("t-1")),
-    ]
+    [act(add("t-1", "milk")), act(complete("t-1")), act(remove("t-1"))]
 }
 
 const HOLDS: &str = ".holds(\"TheCountsAddUp\", /* the check */)";
@@ -48,9 +44,7 @@ fn the_shortest_sequence_that_breaks_an_invariant_is_a_spec() {
 
     // The spec fails against the store that miscounts, at its last step, and
     // holds of the one that counts when asked.
-    let failed = (breach.spec)
-        .outcome_on(&counted_todo_service())
-        .expect_err("it miscounts");
+    let failed = (breach.spec).outcome_on(&counted_todo_service()).expect_err("it miscounts");
     assert_eq!(failed.step(), 7);
     assert_eq!(
         failed.reason(),

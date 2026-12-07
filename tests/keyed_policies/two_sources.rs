@@ -44,11 +44,7 @@ impl Handles<Deposit> for Wallet {
 
 #[derive(Clone, Debug, PartialEq, Message)]
 pub enum PaymentEvent {
-    Sent {
-        from: String,
-        to: String,
-        amount: i64,
-    },
+    Sent { from: String, to: String, amount: i64 },
 }
 
 pub struct Payment;
@@ -121,9 +117,7 @@ impl Handles<Flag> for Review {
         command.wallet.clone()
     }
     fn decide((): &(), cmd: &Flag, _: &Cx<'_>) -> Result<Vec<ReviewEvent>, Never> {
-        Ok(vec![ReviewEvent::Flagged {
-            reason: cmd.reason.clone(),
-        }])
+        Ok(vec![ReviewEvent::Flagged { reason: cmd.reason.clone() }])
     }
     fn reply((): &(), _: &Flag) {}
 }
@@ -144,12 +138,7 @@ impl Policy for LargeMovements {
 impl LargeMovements {
     async fn flag(cx: &Effects, wallet: &str, amount: i64, reason: String) {
         if amount >= 100 {
-            let _ = cx
-                .send(Flag {
-                    wallet: wallet.to_string(),
-                    reason,
-                })
-                .await;
+            let _ = cx.send(Flag { wallet: wallet.to_string(), reason }).await;
         }
     }
 }
@@ -175,9 +164,7 @@ impl Reacts<Payment> for LargeMovements {
 }
 
 fn flagged(reason: &str) -> ReviewEvent {
-    ReviewEvent::Flagged {
-        reason: reason.into(),
-    }
+    ReviewEvent::Flagged { reason: reason.into() }
 }
 
 #[test]
@@ -191,28 +178,13 @@ fn a_keyed_policy_runs_per_route_over_two_sources() {
         .unwrap();
     Story::new(model)
         .scenario()
-        .when(Deposit {
-            wallet: "sam-1".into(),
-            amount: 150,
-        })
-        .then(
-            &Wallet::at("sam-1"),
-            [WalletEvent::Deposited { amount: 150 }],
-        )
+        .when(Deposit { wallet: "sam-1".into(), amount: 150 })
+        .then(&Wallet::at("sam-1"), [WalletEvent::Deposited { amount: 150 }])
         .then(&Review::at("sam-1"), [flagged("Deposited")])
-        .when(Send {
-            id: "p-1".into(),
-            from: "sam-1".into(),
-            to: "kim-1".into(),
-            amount: 120,
-        })
+        .when(Send { id: "p-1".into(), from: "sam-1".into(), to: "kim-1".into(), amount: 120 })
         .then(
             &Payment::at("p-1"),
-            [PaymentEvent::Sent {
-                from: "sam-1".into(),
-                to: "kim-1".into(),
-                amount: 120,
-            }],
+            [PaymentEvent::Sent { from: "sam-1".into(), to: "kim-1".into(), amount: 120 }],
         )
         .then(&Review::at("sam-1"), [flagged("Sent:out")])
         .then(&Review::at("kim-1"), [flagged("Sent:in")])
@@ -262,9 +234,7 @@ fn a_policy_lists_each_source_once_and_at_least_one() {
                 consumer: Consumer::Policy("Twice".into()),
                 origin: Origin::Aggregate("Wallet".into()),
             },
-            DefinitionProblem::NoSources {
-                consumer: Consumer::Policy("Deaf".into()),
-            },
+            DefinitionProblem::NoSources { consumer: Consumer::Policy("Deaf".into()) },
             DefinitionProblem::MissingSource {
                 consumer: Consumer::Policy("Twice".into()),
                 missing: MissingSource::NoAggregate("Payment".into()),

@@ -36,21 +36,9 @@ pub fn evolve(
     envelope: &Envelope<'_>,
 ) -> Result<JsVal, Fault> {
     let def = &def.aggregates[aggregate];
-    let what = || {
-        format!(
-            "{}.evolve({})",
-            def.name,
-            event.tag().unwrap_or("an untagged event")
-        )
-    };
-    match def.evolve.call(
-        event.tag(),
-        &[state.to_js(), event.to_js(), envelope_of(envelope)?],
-    ) {
-        None => Err(js::fault(invalid(format!(
-            "{}: no function evolves this event",
-            what()
-        )))),
+    let what = || format!("{}.evolve({})", def.name, event.tag().unwrap_or("an untagged event"));
+    match def.evolve.call(event.tag(), &[state.to_js(), event.to_js(), envelope_of(envelope)?]) {
+        None => Err(js::fault(invalid(format!("{}: no function evolves this event", what())))),
         Some(Err(error)) => Err(threw(&format!("{} threw", what()), &error)),
         Some(Ok(next)) => snapshot(&next, what),
     }
@@ -77,10 +65,7 @@ pub fn decide(
     ]);
     let def = &def.aggregates[aggregate];
     let what = || format!("{}.decide({command})", def.name);
-    let decided = match def
-        .decide
-        .call(Some(command), &[state.to_js(), payload.to_js(), context])
-    {
+    let decided = match def.decide.call(Some(command), &[state.to_js(), payload.to_js(), context]) {
         None => {
             return Ok(Exit::Die(Defect::new(format!(
                 "DefinitionError: {} does not handle '{command}'",
@@ -139,10 +124,7 @@ pub fn reply(
         return Ok(JsVal::undefined());
     };
     let events: Array = events.iter().map(JsVal::to_js).collect();
-    match reply.call(
-        Some(command),
-        &[state.to_js(), payload.to_js(), events.into()],
-    ) {
+    match reply.call(Some(command), &[state.to_js(), payload.to_js(), events.into()]) {
         None => Ok(JsVal::undefined()),
         Some(Err(error)) => Err(threw(&format!("{} threw", what()), &error)),
         Some(Ok(value)) => snapshot(&value, what),

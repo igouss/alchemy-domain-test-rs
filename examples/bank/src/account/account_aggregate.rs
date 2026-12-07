@@ -48,31 +48,20 @@ impl Aggregate for Account {
             AccountEvent::MoneyDeposited { balance_after, .. }
             | AccountEvent::MoneyWithdrawn { balance_after, .. } => state.balance = *balance_after,
             AccountEvent::AccountFlagged { .. } => state.flagged = true,
-            AccountEvent::BalanceBroughtForward {
-                owner,
-                balance,
-                flagged,
-            } => {
-                state = AccountState {
-                    owner: owner.clone(),
-                    balance: *balance,
-                    flagged: *flagged,
-                };
+            AccountEvent::BalanceBroughtForward { owner, balance, flagged } => {
+                state = AccountState { owner: owner.clone(), balance: *balance, flagged: *flagged };
             }
         }
         state
     }
 
     fn invariants() -> Vec<Invariant<AccountState>> {
-        vec![Invariant::new("NeverOverdrawn", |account| {
-            account.balance >= 0
-        })]
+        vec![Invariant::new("NeverOverdrawn", |account| account.balance >= 0)]
     }
 
     fn transitions() -> Vec<Transition<AccountState>> {
-        vec![Transition::new(
-            "AFlaggedAccountStaysFlagged",
-            |before, after| !before.flagged || after.flagged,
-        )]
+        vec![Transition::new("AFlaggedAccountStaysFlagged", |before, after| {
+            !before.flagged || after.flagged
+        })]
     }
 }

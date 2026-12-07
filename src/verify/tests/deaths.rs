@@ -34,10 +34,7 @@ fn overflow() -> Death {
 
 #[test]
 fn a_command_that_dies_is_shown_and_does_not_fail_the_verification_by_default() {
-    let report = verify()
-        .prove(dying(overflow()))
-        .run()
-        .unwrap_or_else(|not| panic!("{not}"));
+    let report = verify().prove(dying(overflow())).run().unwrap_or_else(|not| panic!("{not}"));
     // As upstream's Verify: the rule stands as proved, and the death is shown with its story.
     assert_eq!(report.rules[0].standing, Standing::Proved);
     let shown = report.to_string();
@@ -49,11 +46,8 @@ fn a_command_that_dies_is_shown_and_does_not_fail_the_verification_by_default() 
 
 #[test]
 fn a_command_that_dies_fails_the_verification_when_deaths_fail_it() {
-    let not = verify()
-        .prove(dying(overflow()))
-        .deaths(Deaths::Fail)
-        .run()
-        .expect_err("a death fails it");
+    let not =
+        verify().prove(dying(overflow())).deaths(Deaths::Fail).run().expect_err("a death fails it");
     assert_eq!(
         not.message,
         [
@@ -79,12 +73,7 @@ fn a_command_that_dies_fails_the_verification_when_deaths_fail_it() {
 
 #[test]
 fn a_death_a_sequence_reaches_fails_the_verification_with_the_shortest_story_to_it() {
-    let story = Story::new(
-        Model::builder("Counting")
-            .aggregate::<Count>()
-            .build()
-            .unwrap(),
-    );
+    let story = Story::new(Model::builder("Counting").aggregate::<Count>().build().unwrap());
     // Whatever deaths a prover finds do: this one is the real code's, on a sequence run.
     for deaths in [Deaths::Shown, Deaths::Fail] {
         let not = Verify::new(&story)
@@ -108,11 +97,7 @@ fn a_death_a_sequence_reaches_fails_the_verification_with_the_shortest_story_to_
             .join("\n")
         );
         // Every sequence of one command lives: the first of two that dies is the story.
-        let stopped = not
-            .report
-            .stopped
-            .as_ref()
-            .expect("the death stops the search");
+        let stopped = not.report.stopped.as_ref().expect("the death stops the search");
         assert_eq!(stopped.property, ModelProperty::NeverDies, "{not}");
         assert_eq!(
             stopped.story,
@@ -138,11 +123,8 @@ fn a_death_after_a_command_is_sent_ends_the_story_after_it() {
             .build()
             .unwrap(),
     );
-    let not = Verify::new(&story)
-        .commands([act(Add(1))])
-        .walks(0, 0)
-        .run()
-        .expect_err("the rule panics");
+    let not =
+        Verify::new(&story).commands([act(Add(1))]).walks(0, 0).run().expect_err("the rule panics");
     assert_eq!(
         not.message,
         [
@@ -160,19 +142,12 @@ fn a_death_after_a_command_is_sent_ends_the_story_after_it() {
         ]
         .join("\n")
     );
-    let stopped = not
-        .report
-        .stopped
-        .as_ref()
-        .expect("the death stops the search");
+    let stopped = not.report.stopped.as_ref().expect("the death stops the search");
     assert_eq!(
         stopped.story,
         [
             ScriptStep::When("Add(1)".into()),
-            ScriptStep::Died {
-                command: None,
-                defect: "the rule panics\nin two lines".into(),
-            },
+            ScriptStep::Died { command: None, defect: "the rule panics\nin two lines".into() },
         ],
         "{not}"
     );

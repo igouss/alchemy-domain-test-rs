@@ -148,11 +148,7 @@ impl fmt::Display for DriverReport {
                 self.seed
             ),
         };
-        write!(
-            f,
-            "  {} run: {searched}, and {walks}",
-            many(self.sequences, "sequence")
-        )?;
+        write!(f, "  {} run: {searched}, and {walks}", many(self.sequences, "sequence"))?;
         if self.shrinks > 0 {
             write!(f, "; {} more to shrink what the walks found", self.shrinks)?;
         }
@@ -182,12 +178,7 @@ impl DriverReport {
                     (None, 0) => Held::Unseen,
                     (None, _) => Held::Checked,
                 };
-                PropertyReport {
-                    property: property.clone(),
-                    held,
-                    looked,
-                    breach,
-                }
+                PropertyReport { property: property.clone(), held, looked, breach }
             })
             .collect();
         DriverReport {
@@ -234,21 +225,11 @@ fn breached(property: &Property, breach: &Breach) -> Vec<String> {
         "  The shortest sequence found that breaks it ({}: {how}), as a spec{whose}:",
         many(breach.commands, "command")
     ));
-    lines.extend(
-        breach
-            .spec
-            .to_string()
-            .lines()
-            .map(|line| format!("    {line}")),
-    );
+    lines.extend(breach.spec.to_string().lines().map(|line| format!("    {line}")));
     lines
 }
 
 /// `1 command`, `2 commands`.
 fn many(count: usize, one: &str) -> String {
-    if count == 1 {
-        format!("1 {one}")
-    } else {
-        format!("{count} {one}s")
-    }
+    if count == 1 { format!("1 {one}") } else { format!("{count} {one}s") }
 }

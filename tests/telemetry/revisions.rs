@@ -11,12 +11,7 @@ fn a_rewrite_is_a_client_span_naming_its_run() {
     story
         .scenario()
         .given(&sam, [opened("sam"), deposited(100, 100)])
-        .rewrite(
-            &sam,
-            ForgetOwner {
-                owner: "sam".into(),
-            },
-        )
+        .rewrite(&sam, ForgetOwner { owner: "sam".into() })
         .check();
 
     let rewrite = one(&recorder, "Domain.rewrite Account.ForgetOwner");
@@ -38,10 +33,7 @@ fn a_compaction_archives_in_a_span_of_its_own_and_commits_history() {
     let sam = Account::at("sam-1");
     story
         .scenario()
-        .given(
-            &sam,
-            [opened("sam"), deposited(100, 100), withdrawn(30, 70)],
-        )
+        .given(&sam, [opened("sam"), deposited(100, 100), withdrawn(30, 70)])
         .compact::<BringForward>(&sam)
         .then(
             &sam,
@@ -63,10 +55,7 @@ fn a_compaction_archives_in_a_span_of_its_own_and_commits_history() {
         ]
     );
     let archive = one(&recorder, "Domain.compaction BringForward");
-    assert_eq!(
-        (archive.kind, parent(&archive)),
-        (SpanKind::Internal, Some(&compact.context))
-    );
+    assert_eq!((archive.kind, parent(&archive)), (SpanKind::Internal, Some(&compact.context)));
     assert_eq!(
         archive.attributes,
         vec![

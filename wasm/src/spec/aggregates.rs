@@ -23,11 +23,8 @@ pub(super) fn aggregate(def: &Rc<ModelDef>, a: usize) -> AggregateSpec {
             Ok(())
         }
     };
-    let mut spec = AggregateSpec::new(
-        aggregate.name.clone(),
-        Val::new(aggregate.initial.clone()),
-        evolve,
-    );
+    let mut spec =
+        AggregateSpec::new(aggregate.name.clone(), Val::new(aggregate.initial.clone()), evolve);
     for (rule, (name, _)) in aggregate.invariants.iter().enumerate() {
         let def = def.clone();
         spec = spec.invariant(name.clone(), move |state: &Val| {
@@ -68,9 +65,7 @@ fn command(def: &Rc<ModelDef>, a: usize, name: &Name) -> CommandSpec {
                 js_of(command, "a command")?,
                 cx,
             )?;
-            Ok(decided
-                .map(|events| events.into_iter().map(Val::new).collect())
-                .map_err(Val::new))
+            Ok(decided.map(|events| events.into_iter().map(Val::new).collect()).map_err(Val::new))
         }
     };
     let reply = {

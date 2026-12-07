@@ -55,10 +55,7 @@ impl Inner {
                 delivery.stream,
                 delivery.seq
             );
-            let serial = Serial {
-                policy: policy.name.clone(),
-                key: key.clone(),
-            };
+            let serial = Serial { policy: policy.name.clone(), key: key.clone() };
             let task = TaskKey::Policy {
                 policy: policy.name.clone(),
                 key: key.clone(),
@@ -67,11 +64,7 @@ impl Inner {
             };
             let handler = setup.handlers.policies[p].clone();
             let id_base = base.clone();
-            let trigger = TriggerVal {
-                key,
-                route,
-                ..trigger.clone()
-            };
+            let trigger = TriggerVal { key, route, ..trigger.clone() };
             // What it sends belongs to the flow of what it reacts to.
             let correlation: Rc<str> = delivery.cause.correlation_id.as_str().into();
             let within = span.clone();
@@ -106,10 +99,7 @@ fn reaction_span(
     if !telemetry.records() {
         return None;
     }
-    let consumer = Consumer::Policy {
-        policy: policy.clone(),
-        committed: delivery.at,
-    };
+    let consumer = Consumer::Policy { policy: policy.clone(), committed: delivery.at };
     let name = policy.clone();
     let key = key.to_string();
     let delivery = delivery.clone();

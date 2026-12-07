@@ -112,19 +112,10 @@ impl Inner {
         run: &RewriteRun<'_>,
         parent: Option<&SpanContext>,
     ) -> Result<RewriteReceipt, RewriteFailure<InvariantBroken>> {
-        let &RewriteRun {
-            aggregate,
-            key,
-            id,
-            rewrite_id,
-            ..
-        } = run;
+        let &RewriteRun { aggregate, key, id, rewrite_id, .. } = run;
         let telemetry = &setup.telemetry;
         let span = telemetry.start(|| SpanStart {
-            name: SpanName::Rewrite {
-                aggregate: Name::new(aggregate),
-                rewrite: key.name.clone(),
-            },
+            name: SpanName::Rewrite { aggregate: Name::new(aggregate), rewrite: key.name.clone() },
             kind: SpanKind::Client,
             parent: parent.cloned(),
             links: Vec::new(),
@@ -149,23 +140,14 @@ impl Inner {
         setup: &Setup,
         run: &RewriteRun<'_>,
     ) -> Result<RewriteReceipt, RewriteFailure<InvariantBroken>> {
-        let &RewriteRun {
-            aggregate,
-            key,
-            id,
-            input,
-            rewrite_id,
-        } = run;
+        let &RewriteRun { aggregate, key, id, input, rewrite_id } = run;
         let model = &setup.model;
         let listings = model.rewrites.iter().map(|spec| &spec.listing);
         let (listed, a) = listed(model, Block::Rewrite, listings, aggregate, key)?;
         let spec = &model.rewrites[listed];
         let aggregate_spec = &model.aggregates[a];
         let stream = StreamRef::aggregate(aggregate_spec.name.clone(), id);
-        let ran = RanRewrite {
-            stream: stream.clone(),
-            rewrite_id: rewrite_id.to_string(),
-        };
+        let ran = RanRewrite { stream: stream.clone(), rewrite_id: rewrite_id.to_string() };
         if let Some(seen) = self.rewrites.get(&ran) {
             return Ok(seen.receipt.clone());
         }
@@ -185,10 +167,7 @@ impl Inner {
             if deletes {
                 return Ok(None);
             }
-            let Some(change) = spec
-                .event
-                .as_ref()
-                .filter(|_| spec.changes.holds(event.tag()))
+            let Some(change) = spec.event.as_ref().filter(|_| spec.changes.holds(event.tag()))
             else {
                 return Ok(Some(event.clone()));
             };
@@ -197,9 +176,7 @@ impl Inner {
             // before anything folds it (upstream's Kernel checks a
             // replacement so).
             if let Some(next) = &next {
-                aggregate_spec
-                    .stores(std::slice::from_ref(next))
-                    .map_err(Refold::Unstorable)?;
+                aggregate_spec.stores(std::slice::from_ref(next)).map_err(Refold::Unstorable)?;
             }
             Ok(next)
         };
@@ -242,8 +219,7 @@ impl Inner {
             // What it kept of the commands it accepted and scheduled goes with it.
             self.streams[at].receipts.clear();
             self.armed.retain(|armed, _| armed.stream != stream);
-            self.scheduled
-                .retain(|scheduled| scheduled.armed.stream != stream);
+            self.scheduled.retain(|scheduled| scheduled.armed.stream != stream);
         }
         self.apply_copies(copies);
         self.rebuild(setup);
@@ -261,13 +237,7 @@ impl Inner {
         failed_before: usize,
     ) -> RewriteReceipt {
         let untaken = self.failures[failed_before..].to_vec();
-        self.rewrites.insert(
-            ran,
-            RewriteRecord {
-                receipt: receipt.clone(),
-                untaken,
-            },
-        );
+        self.rewrites.insert(ran, RewriteRecord { receipt: receipt.clone(), untaken });
         receipt
     }
 
@@ -279,13 +249,9 @@ impl Inner {
     /// # Errors
     /// Why it does not, naming the failures.
     pub(crate) fn rewritten(&mut self, receipt: &RewriteReceipt) -> Result<(), Untaken> {
-        self.polling
-            .access
-            .read(Resource::Stream(receipt.stream.clone()));
-        let ran = RanRewrite {
-            stream: receipt.stream.clone(),
-            rewrite_id: receipt.rewrite_id.clone(),
-        };
+        self.polling.access.read(Resource::Stream(receipt.stream.clone()));
+        let ran =
+            RanRewrite { stream: receipt.stream.clone(), rewrite_id: receipt.rewrite_id.clone() };
         match self.rewrites.get(&ran) {
             None => Err(Untaken::NeverRan),
             Some(record) if record.untaken.is_empty() => Ok(()),
@@ -399,10 +365,7 @@ fn rewritten(
                     changed += 1;
                 }
                 (spec.evolve)(&mut state, &next, &envelope)?;
-                kept.push(Recorded {
-                    event: next,
-                    ..recorded.clone()
-                });
+                kept.push(Recorded { event: next, ..recorded.clone() });
             }
         }
     }

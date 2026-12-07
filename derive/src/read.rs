@@ -56,22 +56,11 @@ impl Item {
         if !existing.is_empty() {
             wheres.push(existing.to_string());
         }
-        wheres.extend(
-            self.type_params
-                .iter()
-                .map(|param| format!("{param}: {bound}")),
-        );
-        let where_text = if wheres.is_empty() {
-            String::new()
-        } else {
-            format!("where {}", wheres.join(", "))
-        };
+        wheres.extend(self.type_params.iter().map(|param| format!("{param}: {bound}")));
+        let where_text =
+            if wheres.is_empty() { String::new() } else { format!("where {}", wheres.join(", ")) };
         let angle = |parts: &[String]| {
-            if parts.is_empty() {
-                String::new()
-            } else {
-                format!("<{}>", parts.join(", "))
-            }
+            if parts.is_empty() { String::new() } else { format!("<{}>", parts.join(", ")) }
         };
         format!(
             "#[automatically_derived] impl{} {trait_path} for {}{} {where_text}",
@@ -117,20 +106,11 @@ pub(crate) fn read_item(input: TokenStream, derived: &str) -> Result<Item, Strin
             (Shape::Enum(variants(g.stream())?), clause)
         }
         other => {
-            return Err(format!(
-                "{derived} is derived for a struct or an enum, not a {other}"
-            ));
+            return Err(format!("{derived} is derived for a struct or an enum, not a {other}"));
         }
     };
     let where_clause = where_clause.trim().trim_start_matches("where").to_string();
-    Ok(Item {
-        name,
-        impl_params,
-        args,
-        type_params,
-        where_clause,
-        shape,
-    })
+    Ok(Item { name, impl_params, args, type_params, where_clause, shape })
 }
 
 /// A struct's fields, and its `where` clause: from the tokens after its generics.
@@ -260,10 +240,8 @@ fn generics_of(params: &[Vec<TokenTree>]) -> Result<Generics, String> {
     let mut args = Vec::new();
     let mut type_params = Vec::new();
     for param in params {
-        let until_default = param
-            .iter()
-            .position(|t| is_punct(Some(t), '='))
-            .unwrap_or(param.len());
+        let until_default =
+            param.iter().position(|t| is_punct(Some(t), '=')).unwrap_or(param.len());
         let head = &param[..until_default];
         impl_params.push(text(head));
         match head.first() {

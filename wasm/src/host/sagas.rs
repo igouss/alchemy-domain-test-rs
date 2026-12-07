@@ -39,13 +39,8 @@ impl JsHost {
             let (saga, key) = self.run_of(saga, key, "start")?;
             let input = Val::new(JsVal::from_js(input)?);
             let caller = self.caller(options, "start")?;
-            let started = host
-                .start_on(&saga, &key, input, &caller)
-                .map_err(js::defect)?;
-            Ok(js::object(&[
-                ("saga", started.saga.as_str().into()),
-                ("key", started.key.into()),
-            ]))
+            let started = host.start_on(&saga, &key, input, &caller).map_err(js::defect)?;
+            Ok(js::object(&[("saga", started.saga.as_str().into()), ("key", started.key.into())]))
         })
     }
 
@@ -67,9 +62,7 @@ impl JsHost {
     /// `settle`, or after it. It rejects with `DEFECT` when the run dies,
     /// and `INTERRUPTED` when it was interrupted.
     pub fn result(&self, saga: &JsValue, key: &JsValue) -> Promise {
-        let asked = self
-            .live()
-            .and_then(|host| Ok((host, self.run_of(saga, key, "result")?)));
+        let asked = self.live().and_then(|host| Ok((host, self.run_of(saga, key, "result")?)));
         let (host, (saga, key)) = match asked {
             Ok(asked) => asked,
             Err(error) => return Promise::reject(&error),
@@ -102,8 +95,7 @@ impl JsHost {
             let (saga, key) = self.run_of(saga, key, "signal")?;
             let signal = Name::from(js::string(signal, "signal's signal")?);
             let value = Val::new(JsVal::from_js(value)?);
-            host.signal_on(&saga, &key, &signal, value)
-                .map_err(js::defect)
+            host.signal_on(&saga, &key, &signal, value).map_err(js::defect)
         })
     }
 

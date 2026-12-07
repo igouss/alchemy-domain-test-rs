@@ -21,23 +21,13 @@ pub enum ScriptStep {
     Rejected { command: String, rejection: String },
     /// The model's code died, while `command` was sent if one was: each
     /// line of the defect is a comment.
-    Died {
-        command: Option<String>,
-        defect: String,
-    },
+    Died { command: Option<String>, defect: String },
     /// `.call::<Operation>(|op| *op == args)`
     Call { operation: String, args: String },
     /// `.succeed::<Operation>(value)` for `Ok`, `.fail::<Operation>(error)` for `Err`.
-    Answer {
-        operation: String,
-        answer: Result<String, String>,
-    },
+    Answer { operation: String, answer: Result<String, String> },
     /// `.then(&Aggregate::at("id"), [events])`
-    Then {
-        aggregate: &'static str,
-        target: String,
-        events: Vec<String>,
-    },
+    Then { aggregate: &'static str, target: String, events: Vec<String> },
 }
 
 impl ScriptStep {
@@ -47,10 +37,7 @@ impl ScriptStep {
         match self {
             ScriptStep::When(command)
             | ScriptStep::Rejected { command, .. }
-            | ScriptStep::Died {
-                command: Some(command),
-                ..
-            } => Some(command),
+            | ScriptStep::Died { command: Some(command), .. } => Some(command),
             _ => None,
         }
     }
@@ -79,23 +66,15 @@ impl fmt::Display for ScriptStep {
             ScriptStep::Call { operation, args } => {
                 write!(f, ".call::<{operation}>(|op| *op == {args})")
             }
-            ScriptStep::Answer {
-                operation,
-                answer: Ok(value),
-            } => write!(f, ".succeed::<{operation}>({value})"),
-            ScriptStep::Answer {
-                operation,
-                answer: Err(error),
-            } => write!(f, ".fail::<{operation}>({error})"),
-            ScriptStep::Then {
-                aggregate,
-                target,
-                events,
-            } => write!(
-                f,
-                ".then(&{aggregate}::at({target:?}), [{}])",
-                events.join(", ")
-            ),
+            ScriptStep::Answer { operation, answer: Ok(value) } => {
+                write!(f, ".succeed::<{operation}>({value})")
+            }
+            ScriptStep::Answer { operation, answer: Err(error) } => {
+                write!(f, ".fail::<{operation}>({error})")
+            }
+            ScriptStep::Then { aggregate, target, events } => {
+                write!(f, ".then(&{aggregate}::at({target:?}), [{}])", events.join(", "))
+            }
         }
     }
 }
@@ -108,10 +87,7 @@ pub(crate) fn scenario_lines<'a>(
 ) -> impl Iterator<Item = String> + 'a {
     let lines = steps.iter().flat_map(move |step| {
         let shown = step.to_string();
-        shown
-            .lines()
-            .map(|line| format!("{indent}    {line}"))
-            .collect::<Vec<_>>()
+        shown.lines().map(|line| format!("{indent}    {line}")).collect::<Vec<_>>()
     });
     std::iter::once(format!("{indent}story.scenario()")).chain(lines)
 }
@@ -129,22 +105,13 @@ mod tests {
             ScriptStep::FromState("Counter { value: 1 }".into()),
             ScriptStep::Provide("CurrentActor(\"sam\")".into()),
             ScriptStep::When("Add(1)".into()),
-            ScriptStep::Rejected {
-                command: "Add(2)".into(),
-                rejection: "TooMany".into(),
-            },
-            ScriptStep::Call {
-                operation: "Score".into(),
-                args: "Score { total: 5 }".into(),
-            },
+            ScriptStep::Rejected { command: "Add(2)".into(), rejection: "TooMany".into() },
+            ScriptStep::Call { operation: "Score".into(), args: "Score { total: 5 }".into() },
             ScriptStep::Answer {
                 operation: "Score".into(),
                 answer: Ok("Scored { risk: 9 }".into()),
             },
-            ScriptStep::Answer {
-                operation: "Score".into(),
-                answer: Err("Unavailable".into()),
-            },
+            ScriptStep::Answer { operation: "Score".into(), answer: Err("Unavailable".into()) },
             ScriptStep::Then {
                 aggregate: "Counter",
                 target: "c-1".into(),
@@ -154,10 +121,7 @@ mod tests {
                 command: Some("Add(3)".into()),
                 defect: "overflow\nin two lines".into(),
             },
-            ScriptStep::Died {
-                command: None,
-                defect: "a rule panics".into(),
-            },
+            ScriptStep::Died { command: None, defect: "a rule panics".into() },
         ];
         assert_eq!(
             scenario_lines(&steps, "  ").collect::<Vec<_>>(),

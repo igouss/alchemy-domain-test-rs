@@ -26,10 +26,7 @@ fn wait(read: &JsValue, what: &str) -> Result<Wait, JsValue> {
         if name.is_undefined() {
             return Ok(None);
         }
-        Ok(Some(Name::from(js::string(
-            &name,
-            &format!("{what}.{kind}"),
-        )?)))
+        Ok(Some(Name::from(js::string(&name, &format!("{what}.{kind}"))?)))
     };
     match (named("projection")?, named("view")?, named("stream")?) {
         (Some(name), None, None) => Ok(Wait::Projection(name)),
@@ -51,10 +48,7 @@ pub(super) fn read_queries(def: &JsValue) -> Result<Vec<QueryDef>, JsValue> {
         let paged = js::flag(&get(&q, "paged"), &what("paged"))?;
         let take = js::optional_function(&get(&q, "take"), &what("take"))?;
         if take.is_some() && !paged {
-            return Err(invalid(format!(
-                "{}: {query} is not a paged query",
-                what("take")
-            )));
+            return Err(invalid(format!("{}: {query} is not a paged query", what("take"))));
         }
         let waits_for = js::list(&get(&q, "waitsFor"), &what("waitsFor"))?
             .iter()

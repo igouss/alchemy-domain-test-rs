@@ -20,9 +20,7 @@ use std::time::Duration;
 
 /// Each rule of a report: its id, kind and standing.
 fn standings(report: &Report) -> Vec<(RuleId, RuleKind, Standing)> {
-    (report.rules.iter())
-        .map(|rule| (rule.id.clone(), rule.kind, rule.standing))
-        .collect()
+    (report.rules.iter()).map(|rule| (rule.id.clone(), rule.kind, rule.standing)).collect()
 }
 
 // ------------------------------------------------------------ chores
@@ -160,11 +158,8 @@ impl Reacts<Chore> for Reminder {
         matches!(event, ChoreEvent::ChoreStarted)
     }
     async fn react(&self, cx: Effects, trigger: Trigger<Chore>) {
-        let nudge = Nudge {
-            id: trigger.source.id().into(),
-        };
-        cx.schedule(nudge, Due::after(Duration::from_hours(1)))
-            .await;
+        let nudge = Nudge { id: trigger.source.id().into() };
+        cx.schedule(nudge, Due::after(Duration::from_hours(1))).await;
     }
 }
 
@@ -184,11 +179,8 @@ impl Reacts<Chore> for GiveUp {
         matches!(event, ChoreEvent::ChoreNudged)
     }
     async fn react(&self, cx: Effects, trigger: Trigger<Chore>) {
-        let drop = Drop {
-            id: trigger.source.id().into(),
-        };
-        cx.schedule(drop, Due::after(Duration::from_hours(24)))
-            .await;
+        let drop = Drop { id: trigger.source.id().into() };
+        cx.schedule(drop, Due::after(Duration::from_hours(24))).await;
     }
 }
 

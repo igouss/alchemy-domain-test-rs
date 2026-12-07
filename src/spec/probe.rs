@@ -27,9 +27,7 @@ pub struct Probe<'a> {
 
 impl fmt::Debug for Probe<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Probe")
-            .field("died", &self.died)
-            .finish_non_exhaustive()
+        f.debug_struct("Probe").field("died", &self.died).finish_non_exhaustive()
     }
 }
 
@@ -223,8 +221,7 @@ impl<D: Driver> Asks for InSession<'_, D> {
         input: &'b Val,
         page: &'b PageOptions,
     ) -> DriverFuture<'b, Exit<Val, Val>> {
-        self.driver
-            .query(self.session, query, input, page, self.services)
+        self.driver.query(self.session, query, input, page, self.services)
     }
 }
 

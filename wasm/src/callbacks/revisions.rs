@@ -24,9 +24,7 @@ pub fn rewrite_event(
     let name = &def.rewrites[rewrite].name;
     let tag = event.tag().unwrap_or("an untagged event");
     let what = || format!("{name}.events({tag})");
-    let args: Array = [event.to_js(), input.to_js(), envelope_of(envelope)?]
-        .into_iter()
-        .collect();
+    let args: Array = [event.to_js(), input.to_js(), envelope_of(envelope)?].into_iter().collect();
     match Reflect::apply(events, &JsValue::UNDEFINED, &args) {
         Err(error) => Err(threw(&format!("{} threw", what()), &error)),
         Ok(next) if next.is_null() => Ok(Ok(None)),
@@ -76,18 +74,12 @@ pub fn archive(
     };
     let events = (events.iter())
         .map(|(event, envelope)| {
-            Ok(js::object(&[
-                ("event", event.to_js()),
-                ("envelope", envelope_of(envelope)?),
-            ]))
+            Ok(js::object(&[("event", event.to_js()), ("envelope", envelope_of(envelope)?)]))
         })
         .collect::<Result<Array, Fault>>()
         .map_err(|fault| Defect::new(fault.message()))?;
-    let batch = js::object(&[
-        ("id", id.into()),
-        ("stream", stream.into()),
-        ("events", events.into()),
-    ]);
+    let batch =
+        js::object(&[("id", id.into()), ("stream", stream.into()), ("events", events.into())]);
     archive
         .call2(&JsValue::UNDEFINED, &batch, run.value())
         .map(|_| ())

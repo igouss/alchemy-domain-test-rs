@@ -79,9 +79,7 @@ impl<S: 'static> Driver for HandlerDriver<S> {
     ) -> DriverFuture<'a, Exit<Val, Val>> {
         match self.commands.get(command) {
             Some(handle) => handle(session, value, services),
-            None => died(format!(
-                "the driver has no handler for the command {command}"
-            )),
+            None => died(format!("the driver has no handler for the command {command}")),
         }
     }
 
@@ -106,9 +104,9 @@ impl<S: 'static> Driver for HandlerDriver<S> {
     ) -> DriverFuture<'a, Result<(), Defect>> {
         match &self.clock {
             Some(set) => set(session, at),
-            None => Box::pin(ready(Err(Defect::new(
-                "the driver has no handler that sets the clock",
-            )))),
+            None => {
+                Box::pin(ready(Err(Defect::new("the driver has no handler that sets the clock"))))
+            }
         }
     }
 

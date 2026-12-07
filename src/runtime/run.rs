@@ -116,15 +116,6 @@ pub(crate) fn new_runtime(
         seen: HashMap::new(),
         fault: None,
     });
-    let setup = Setup {
-        model,
-        wiring,
-        handlers,
-        telemetry,
-        unit: Val::unit(),
-    };
-    Ok(Runtime {
-        run: Rc::new(Run { state, setup }),
-        futures: RefCell::default(),
-    })
+    let setup = Setup { model, wiring, handlers, telemetry, unit: Val::unit() };
+    Ok(Runtime { run: Rc::new(Run { state, setup }), futures: RefCell::default() })
 }

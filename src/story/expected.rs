@@ -71,16 +71,12 @@ pub(super) fn leaves_of<E>(items: &[Expected<E>]) -> Vec<Leaf<'_, E>> {
     ) -> Vec<usize> {
         match item {
             Expected::Event(event) => {
-                leaves.push(Leaf {
-                    event,
-                    after: before.to_vec(),
-                });
+                leaves.push(Leaf { event, after: before.to_vec() });
                 vec![leaves.len() - 1]
             }
-            Expected::AnyOrder(items) => items
-                .iter()
-                .flat_map(|child| walk(child, before, leaves))
-                .collect(),
+            Expected::AnyOrder(items) => {
+                items.iter().flat_map(|child| walk(child, before, leaves)).collect()
+            }
             Expected::InOrder(items) => walk_in_order(items, before, leaves),
         }
     }
@@ -141,13 +137,7 @@ pub(super) fn matches_order<E: PartialEq>(
         false
     }
     actual.len() == leaves.len()
-        && go(
-            leaves,
-            actual,
-            &mut vec![false; leaves.len()],
-            &mut HashSet::new(),
-            ordered,
-        )
+        && go(leaves, actual, &mut vec![false; leaves.len()], &mut HashSet::new(), ordered)
 }
 
 /// Expected events and groups for a failure message: `[Opened, any_order(Recorded, Admitted)]`.
@@ -173,16 +163,12 @@ pub(super) fn brief_expected(dialect: &dyn Dialect, items: &[Expected<Val>]) -> 
         .iter()
         .map(|item| match item {
             Expected::Event(event) => dialect.brief(event),
-            Expected::AnyOrder(items) => format!(
-                "{}({})",
-                dialect.term(Term::AnyOrderBrief),
-                brief_expected(dialect, items)
-            ),
-            Expected::InOrder(items) => format!(
-                "{}({})",
-                dialect.term(Term::InOrderBrief),
-                brief_expected(dialect, items)
-            ),
+            Expected::AnyOrder(items) => {
+                format!("{}({})", dialect.term(Term::AnyOrderBrief), brief_expected(dialect, items))
+            }
+            Expected::InOrder(items) => {
+                format!("{}({})", dialect.term(Term::InOrderBrief), brief_expected(dialect, items))
+            }
         })
         .collect::<Vec<_>>()
         .join(", ")
@@ -213,11 +199,7 @@ impl ExpectedEvents {
     pub(super) fn matches(&self, stream: Option<&Instance>, from: usize, ordered: bool) -> bool {
         let leaves = leaves_of(&self.0);
         let events: Vec<&Val> = stream.map_or_else(Vec::new, |stream| {
-            stream
-                .events
-                .iter()
-                .map(|recorded| &recorded.event)
-                .collect()
+            stream.events.iter().map(|recorded| &recorded.event).collect()
         });
         let rest = &events[from.min(events.len())..];
         matches_order(&leaves, &rest[..leaves.len().min(rest.len())], ordered)

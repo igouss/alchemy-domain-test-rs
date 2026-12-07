@@ -39,11 +39,7 @@ impl std::fmt::Debug for Scenario {
 impl<Last> Scenario<Last> {
     /// The same story with steps added, typed for what its last step is.
     fn then_do<Next>(self, add: impl FnOnce(DynScenario) -> DynScenario) -> Scenario<Next> {
-        Scenario {
-            config: self.config,
-            steps: add(self.steps),
-            last: PhantomData,
-        }
+        Scenario { config: self.config, steps: add(self.steps), last: PhantomData }
     }
 
     /// Run the story, once per order of its concurrent work that can matter.
@@ -52,9 +48,7 @@ impl<Last> Scenario<Last> {
     /// # Errors
     /// The first expectation that does not hold, with the whole story.
     pub async fn run(self) -> Result<(), StoryFailure> {
-        explore(&self.config, &self.steps.steps)
-            .await
-            .map_err(Halt::failure)
+        explore(&self.config, &self.steps.steps).await.map_err(Halt::failure)
     }
 
     /// Run the story on this thread: how it failed, if it did.

@@ -12,16 +12,8 @@ use super::{AccountEvent, AccountSummary, Customer, CustomerEvent, Summary};
 /// What a projection's `rewrite` handler was given.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Rewrote {
-    Directory {
-        key: String,
-        before: Option<CustomerEvent>,
-        after: Option<CustomerEvent>,
-    },
-    Owners {
-        key: String,
-        before: Option<AccountEvent>,
-        after: Option<AccountEvent>,
-    },
+    Directory { key: String, before: Option<CustomerEvent>, after: Option<CustomerEvent> },
+    Owners { key: String, before: Option<AccountEvent>, after: Option<AccountEvent> },
 }
 
 /// The tables the projections write and the compactions archive to.
@@ -82,9 +74,7 @@ pub struct Owners {
 impl Projection for Owners {
     const NAME: &'static str = "Owners";
     fn sources(sources: &mut ProjectionSources<Self>) {
-        sources
-            .from::<Emitted<Summary>>()
-            .rewrites::<Emitted<Summary>>();
+        sources.from::<Emitted<Summary>>().rewrites::<Emitted<Summary>>();
     }
 }
 
@@ -147,18 +137,12 @@ pub struct Cards;
 impl Projection for Cards {
     const NAME: &'static str = "Cards";
     fn sources(sources: &mut ProjectionSources<Self>) {
-        sources
-            .from::<Emitted<Summary>>()
-            .rewrites::<Emitted<Summary>>()
-            .writes::<Card>();
+        sources.from::<Emitted<Summary>>().rewrites::<Emitted<Summary>>().writes::<Card>();
     }
 }
 
 fn card(summary: &AccountSummary) -> CardEvent {
-    CardEvent::CardChanged {
-        owner: summary.owner.clone(),
-        balance: summary.balance,
-    }
+    CardEvent::CardChanged { owner: summary.owner.clone(), balance: summary.balance }
 }
 
 impl Projects<Emitted<Summary>> for Cards {

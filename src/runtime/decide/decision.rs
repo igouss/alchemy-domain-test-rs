@@ -28,10 +28,7 @@ fn read_all(
     let mut of_read = Vec::new();
     for (aggregate, id) in names {
         // One it lists is the one it means; one it does not is found by its name.
-        let listed = decision
-            .aggregates
-            .iter()
-            .find(|(listed, _)| listed == aggregate);
+        let listed = decision.aggregates.iter().find(|(listed, _)| listed == aggregate);
         let found = match listed {
             Some((name, ty)) => model.aggregate_of(&Key::of_spec(name, *ty)),
             None => model
@@ -59,11 +56,7 @@ fn read_all(
             version: inner.version(a, id),
         });
     }
-    Ok(ReadAll {
-        reads,
-        instances,
-        of_read,
-    })
+    Ok(ReadAll { reads, instances, of_read })
 }
 
 /// Each thing a decision answered, in order: an event recorded on an
@@ -81,11 +74,9 @@ fn judged(
                 (decision.declares).event(&decision.name, &decision.command, &event)?;
                 Ok((read, event))
             }
-            Recorded::Stray(returned) => Err(UnreadRecord {
-                decision: decision.name.clone(),
-                returned,
+            Recorded::Stray(returned) => {
+                Err(UnreadRecord { decision: decision.name.clone(), returned }.into())
             }
-            .into()),
         })
         .collect()
 }
@@ -107,10 +98,7 @@ impl Deciding<'_> {
         decision: &DecisionSpec,
         reads: Vec<SlotVal>,
     ) -> Result<Result<Vec<(usize, Val)>, Val>, Undecided> {
-        let mut recording = ReadsVal {
-            reads,
-            log: Rc::default(),
-        };
+        let mut recording = ReadsVal { reads, log: Rc::default() };
         let cx = Cx::traced(self.now(), &self.cause.command_id, self.services, self.span);
         let decided = (decision.decide)(&mut recording, self.command, &cx);
         // The instances' states are folded in place as they commit.
@@ -141,11 +129,7 @@ impl Deciding<'_> {
             Unsealed::check(events)?;
         }
         let changes: Vec<Change<'_>> = (instances.iter().zip(recorded))
-            .map(|((aggregate, id), events)| Change {
-                aggregate: *aggregate,
-                id,
-                events,
-            })
+            .map(|((aggregate, id), events)| Change { aggregate: *aggregate, id, events })
             .collect();
         self.enforce(&decision.command, &changes)
     }
@@ -160,12 +144,7 @@ impl Deciding<'_> {
         events: &[Val],
     ) {
         if let Some(before) = before {
-            let step = StepVal {
-                before,
-                after,
-                command: self.command,
-                events,
-            };
+            let step = StepVal { before, after, command: self.command, events };
             let rules = self.rt.setup.wiring.rules;
             self.rt.state_mut().hold_step(rules, decision, &step);
         }
@@ -179,11 +158,8 @@ impl Deciding<'_> {
         let setup = &rt.setup;
         let decision = &model.decisions[at];
         let names = rt.state_mut().host((decision.reads)(command))?;
-        let ReadAll {
-            reads,
-            instances,
-            of_read,
-        } = read_all(&mut rt.state_mut(), model, at, &names)?;
+        let ReadAll { reads, instances, of_read } =
+            read_all(&mut rt.state_mut(), model, at, &names)?;
         // What its rules compare the instances after with, when a run holds it to them.
         let held = setup.wiring.rules == Rules::Held && !decision.transitions.is_empty();
         let read = held.then(|| reads.clone());
@@ -210,9 +186,7 @@ impl Deciding<'_> {
         order.sort_by_cached_key(|at| streams[*at].to_string());
         let before: Vec<u64> = {
             let inner = rt.state();
-            (instances.iter())
-                .map(|(aggregate, id)| inner.version(*aggregate, id))
-                .collect()
+            (instances.iter()).map(|(aggregate, id)| inner.version(*aggregate, id)).collect()
         };
         let commits: Vec<Commit> = {
             let mut inner = rt.state_mut();
@@ -237,40 +211,22 @@ impl Deciding<'_> {
                 })
                 .collect()
         };
-        traced::committed(
-            self.span,
-            &setup.telemetry,
-            &decision.name,
-            &tags,
-            None,
-            self.now(),
-        );
+        traced::committed(self.span, &setup.telemetry, &decision.name, &tags, None, self.now());
         let after = read_all(&mut rt.state_mut(), model, at, &names)?.reads;
         self.held(decision, read.as_deref(), &after, &events);
-        let reply = rt
-            .state_mut()
-            .host((decision.reply)(&after, &events, command))?;
+        let reply = rt.state_mut().host((decision.reply)(&after, &events, command))?;
         // Kept by the id it was sent under: sent again, it answers this.
         let mut inner = rt.state_mut();
-        let stream_at: Vec<Option<usize>> = (streams.iter())
-            .map(|stream| inner.stream_at(model, stream))
-            .collect();
+        let stream_at: Vec<Option<usize>> =
+            (streams.iter()).map(|stream| inner.stream_at(model, stream)).collect();
         let at_events = placed
             .into_iter()
             .filter_map(|(instance, nth)| Some((stream_at[instance]?, before[instance] + nth)))
             .collect();
         inner.decided.insert(
             (at, self.cause.command_id.clone()),
-            StoredDecision {
-                commits: commits.clone(),
-                at: at_events,
-                reply: reply.clone(),
-            },
+            StoredDecision { commits: commits.clone(), at: at_events, reply: reply.clone() },
         );
-        Ok(Ok(Receipt {
-            reply,
-            commits,
-            events,
-        }))
+        Ok(Ok(Receipt { reply, commits, events }))
     }
 }

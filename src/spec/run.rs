@@ -30,12 +30,8 @@ pub(super) async fn run_spec<D: Driver>(
         replies: Replies::default(),
     };
     run.steps(steps).await.map_err(|failure| {
-        let reports = step_reports(
-            &failure,
-            steps
-                .iter()
-                .map(|step| (step.kind(), step.describe(dialect))),
-        );
+        let reports =
+            step_reports(&failure, steps.iter().map(|step| (step.kind(), step.describe(dialect))));
         StoryFailure::of_steps(failure, reports)
     })
 }
@@ -93,9 +89,7 @@ impl<D: Driver> SpecRun<'_, D> {
         value: &Val,
         fail: &dyn Fn(String) -> StepFailed,
     ) -> Result<(), StepFailed> {
-        let sent = (self.driver)
-            .send(&mut self.session, command, value, &self.services)
-            .await;
+        let sent = (self.driver).send(&mut self.session, command, value, &self.services).await;
         match sent {
             Exit::Success(_) => {
                 self.replies.forget();
@@ -106,10 +100,7 @@ impl<D: Driver> SpecRun<'_, D> {
                 command.name(),
                 self.dialect.show(&rejection)
             ))
-            .compared(
-                "accepted",
-                format!("rejected {}", summarize(self.dialect, &rejection)),
-            )),
+            .compared("accepted", format!("rejected {}", summarize(self.dialect, &rejection)))),
             Exit::Die(defect) => Err(fail(format!("{} died: {defect}", command.name()))),
         }
     }
@@ -121,9 +112,7 @@ impl<D: Driver> SpecRun<'_, D> {
         value: &Val,
         fail: &dyn Fn(String) -> StepFailed,
     ) -> Result<(), StepFailed> {
-        let sent = (self.driver)
-            .send(&mut self.session, command, value, &self.services)
-            .await;
+        let sent = (self.driver).send(&mut self.session, command, value, &self.services).await;
         let outcome = match sent {
             Exit::Success(reply) => Outcome::Accepted(reply),
             Exit::Failure(rejection) => Outcome::Rejected(rejection),
@@ -143,13 +132,7 @@ impl<D: Driver> SpecRun<'_, D> {
     ) -> Result<(), StepFailed> {
         let page = step.page.clone().unwrap_or_default();
         let answer = (self.driver)
-            .query(
-                &mut self.session,
-                &step.query,
-                &step.input,
-                &page,
-                &self.services,
-            )
+            .query(&mut self.session, &step.query, &step.input, &page, &self.services)
             .await;
         let asked = QueryAnswer {
             query: step.query.name(),
@@ -166,11 +149,8 @@ impl<D: Driver> SpecRun<'_, D> {
         check: &ProbeCheck,
         fail: &dyn Fn(String) -> StepFailed,
     ) -> Result<(), StepFailed> {
-        let session = InSession {
-            driver: self.driver,
-            session: &mut self.session,
-            services: &self.services,
-        };
+        let session =
+            InSession { driver: self.driver, session: &mut self.session, services: &self.services };
         match held(check, session).await {
             Ok(Ok(())) => Ok(()),
             Ok(Err(why)) => Err(fail(format!("{name} does not hold: {why}"))),

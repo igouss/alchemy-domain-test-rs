@@ -20,19 +20,14 @@ const NEVER_SEALED: &str = "Unsealed: Wrote holds a value for d-1 that was never
 #[test]
 fn a_command_built_at_run_time_is_sealed_as_it_arrives() {
     DynScenario::new()
-        .when(Val::new(Diary::Write {
-            id: "d-1".to_string(),
-            note: Some(plain_note()),
-        }))
+        .when(Val::new(Diary::Write { id: "d-1".to_string(), note: Some(plain_note()) }))
         .then(&diary(), [wrote(sealed_note())])
         .outcome(&diaries(|model| model))
         .unwrap_or_else(|halt| panic!("{halt:?}"));
 }
 
 fn leak() -> Val {
-    Val::new(Diary::Leak {
-        id: "d-1".to_string(),
-    })
+    Val::new(Diary::Leak { id: "d-1".to_string() })
 }
 
 /// A policy that sends `Leak` for every diary event.
@@ -43,9 +38,8 @@ fn leaking(model: ModelSpec) -> ModelSpec {
         })
     });
     model.policy(
-        PolicySpec::new("Leaking", move |_| Ok(leaking.clone())).source(PolicySourceSpec::new(
-            Origin::Aggregate(Name::from("Diary")),
-        )),
+        PolicySpec::new("Leaking", move |_| Ok(leaking.clone()))
+            .source(PolicySourceSpec::new(Origin::Aggregate(Name::from("Diary")))),
     )
 }
 
@@ -108,9 +102,7 @@ fn exposing(model: ModelSpec) -> ModelSpec {
 
 /// A compaction `Squash` that rolls a diary up with `PlainRollup`.
 fn squashing(model: ModelSpec) -> ModelSpec {
-    model.compaction(CompactionSpec::new("Squash", "Diary", |_| {
-        Ok(Rc::new(PlainRollup))
-    }))
+    model.compaction(CompactionSpec::new("Squash", "Diary", |_| Ok(Rc::new(PlainRollup))))
 }
 
 /// A view `Echo` that emits a plain note for every diary event.
@@ -139,17 +131,8 @@ fn a_plain_value_anywhere_but_a_command_is_never_stored() {
     let given = || DynScenario::new().given(&diary(), [wrote(sealed_note())]);
     let id = || "d-1".to_string();
     let written = DynScenario::new()
-        .when(Val::new(Diary::Write {
-            id: id(),
-            note: None,
-        }))
-        .then(
-            &diary(),
-            [Val::new(Diary::Wrote {
-                id: id(),
-                note: None,
-            })],
-        );
+        .when(Val::new(Diary::Write { id: id(), note: None }))
+        .then(&diary(), [Val::new(Diary::Wrote { id: id(), note: None })]);
     let rows: Vec<Row> = vec![
         (
             "a command's event",
@@ -223,11 +206,7 @@ fn a_plain_value_anywhere_but_a_command_is_never_stored() {
             Err(Halt::Failed(failure)) => failure,
             other => panic!("{holds}: expected the story to fail, got {other:?}"),
         };
-        assert_eq!(
-            failed.reason(),
-            format!("{before}: {NEVER_SEALED}"),
-            "{holds}"
-        );
+        assert_eq!(failed.reason(), format!("{before}: {NEVER_SEALED}"), "{holds}");
         assert_eq!(touched(&failed), streams, "{holds}");
     }
 }

@@ -70,10 +70,7 @@ impl<R> Receipt<R> {
     /// The events it committed that are `A`'s, in order.
     #[must_use]
     pub fn events_of<A: Aggregate>(&self) -> Vec<A::Event> {
-        self.events
-            .iter()
-            .filter_map(|event| event.downcast_ref::<A::Event>().cloned())
-            .collect()
+        self.events.iter().filter_map(|event| event.downcast_ref::<A::Event>().cloned()).collect()
     }
 }
 
@@ -159,22 +156,17 @@ fn command_spec<A: Handles<C>, C: Command>() -> CommandSpec {
         |command: &Val| Ok(A::target(typed::<C>(command, "a command")?)),
         |state: &Val, command: &Val, cx: &Cx<'_>| {
             let state = typed::<A::State>(state, "a state")?;
-            Ok(
-                match A::decide(state, typed::<C>(command, "a command")?, cx) {
-                    Ok(events) => Exit::Success(events.into_iter().map(Val::new).collect()),
-                    Err(rejection) => Exit::Failure(Val::new(rejection)),
-                },
-            )
+            Ok(match A::decide(state, typed::<C>(command, "a command")?, cx) {
+                Ok(events) => Exit::Success(events.into_iter().map(Val::new).collect()),
+                Err(rejection) => Exit::Failure(Val::new(rejection)),
+            })
         },
         |state: &Val, _: &[Val], command: &Val| {
             let state = typed::<A::State>(state, "a state")?;
             Ok(Val::new(A::reply(state, typed::<C>(command, "a command")?)))
         },
     );
-    CommandSpec {
-        ty: Some(TypeId::of::<C>()),
-        ..spec
-    }
+    CommandSpec { ty: Some(TypeId::of::<C>()), ..spec }
 }
 
 /// What `C` was decided as, as `C`'s: its receipt, or its rejection; or
@@ -185,14 +177,12 @@ pub(crate) fn receipt<C: Command>(
     let taken = |fault: Fault| fault.halting().to_string();
     Ok(match decided {
         Ok(receipt) => Ok(Receipt {
-            reply: typed::<C::Reply>(&receipt.reply, "a reply")
-                .map_err(taken)?
-                .clone(),
+            reply: typed::<C::Reply>(&receipt.reply, "a reply").map_err(taken)?.clone(),
             commits: receipt.commits,
             events: receipt.events,
         }),
-        Err(rejection) => Err(typed::<C::Rejection>(&rejection, "a rejection")
-            .map_err(taken)?
-            .clone()),
+        Err(rejection) => {
+            Err(typed::<C::Rejection>(&rejection, "a rejection").map_err(taken)?.clone())
+        }
     })
 }

@@ -74,10 +74,7 @@ impl Check {
     /// dialect writes `shown`.
     #[must_use]
     pub fn matching(shown: Val, matches: impl Fn(&Val) -> bool + 'static) -> Check {
-        Check(Checking::Matches {
-            expected: Expectation::Value(shown),
-            matches: Rc::new(matches),
-        })
+        Check(Checking::Matches { expected: Expectation::Value(shown), matches: Rc::new(matches) })
     }
 
     /// The value passes `holds`: the report says only that it does not.
@@ -151,10 +148,9 @@ impl Check {
                 expected.show(dialect),
                 dialect.show(actual)
             ),
-            Checking::Holds(_) => format!(
-                "{label} does not pass the check\n  actual   {}",
-                dialect.show(actual)
-            ),
+            Checking::Holds(_) => {
+                format!("{label} does not pass the check\n  actual   {}", dialect.show(actual))
+            }
         };
         Err(fail(message)
             .compared(self.expected(dialect), summarize(dialect, actual))

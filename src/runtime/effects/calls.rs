@@ -53,14 +53,8 @@ impl<'a> CallSpan<'a> {
             parent: effects.parent().cloned(),
             links: Vec::new(),
             attributes: vec![
-                (
-                    DomainAttribute::System.into(),
-                    operation.system.as_str().into(),
-                ),
-                (
-                    DomainAttribute::Operation.into(),
-                    operation.name.as_str().into(),
-                ),
+                (DomainAttribute::System.into(), operation.system.as_str().into()),
+                (DomainAttribute::Operation.into(), operation.name.as_str().into()),
             ],
             at: effects.now(),
         });
@@ -173,9 +167,7 @@ impl Effects {
         let id = {
             let mut inner = self.rt.state_mut();
             let id = inner.next();
-            inner
-                .observed
-                .push(Call::new(operation, args.clone(), Ran { id, exit: None }));
+            inner.observed.push(Call::new(operation, args.clone(), Ran { id, exit: None }));
             id
         };
         let mut running = (adapter.call)(args, within);
@@ -199,13 +191,7 @@ impl Effects {
                 return Ok(Exit::Die(defect));
             }
         };
-        if let Some(call) = self
-            .rt
-            .state_mut()
-            .observed
-            .iter_mut()
-            .find(|call| call.how.id == id)
-        {
+        if let Some(call) = self.rt.state_mut().observed.iter_mut().find(|call| call.how.id == id) {
             call.how.exit = Some(exit.clone());
         }
         Ok(exit)
@@ -222,26 +208,17 @@ impl Effects {
         {
             let mut inner = self.rt.state_mut();
             let task = inner.running();
-            let waiting = Waiting {
-                slot: slot.clone(),
-                task,
-            };
+            let waiting = Waiting { slot: slot.clone(), task };
             inner.calls.push(Call::new(operation, args, waiting));
         }
-        let _withdraw = Withdraw {
-            rt: &self.rt,
-            slot: slot.clone(),
-        };
+        let _withdraw = Withdraw { rt: &self.rt, slot: slot.clone() };
         loop {
             let answer = slot.borrow_mut().take();
             if let Some(answer) = answer {
                 return Ok(answer);
             }
             self.interruption()?;
-            let parked = Note::Parked {
-                wake_at: None,
-                signal: None,
-            };
+            let parked = Note::Parked { wake_at: None, signal: None };
             pause(&self.rt, parked).await;
         }
     }

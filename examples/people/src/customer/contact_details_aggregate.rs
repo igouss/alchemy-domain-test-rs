@@ -24,21 +24,13 @@ impl Aggregate for ContactDetails {
 
     fn evolve(_: Contact, event: &ContactEvent, _: &Envelope<'_>) -> Contact {
         match event {
-            ContactEvent::AddressSet { address } => Contact {
-                address: Some(address.clone()),
-            },
+            ContactEvent::AddressSet { address } => Contact { address: Some(address.clone()) },
         }
     }
 
     fn invariants() -> Vec<Invariant<Contact>> {
-        vec![Invariant::new(
-            "NothingIsStoredPlain",
-            |contact: &Contact| {
-                contact
-                    .address
-                    .as_ref()
-                    .is_none_or(|address| !address.is_plain())
-            },
-        )]
+        vec![Invariant::new("NothingIsStoredPlain", |contact: &Contact| {
+            contact.address.as_ref().is_none_or(|address| !address.is_plain())
+        })]
     }
 }

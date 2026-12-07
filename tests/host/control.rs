@@ -24,17 +24,9 @@ fn a_policy_whose_call_dies_is_one_of_the_failures_and_the_command_stands() {
         tax_id: Redacted::new("tax-sam".into()),
     })
     .unwrap();
-    host.send(DepositMoney {
-        account_id: "a-1".into(),
-        amount: 5000.into(),
-    })
-    .unwrap();
+    host.send(DepositMoney { account_id: "a-1".into(), amount: 5000.into() }).unwrap();
     // A large withdrawal: the fraud screening calls the check.
-    host.send(WithdrawMoney {
-        account_id: "a-1".into(),
-        amount: 2000.into(),
-    })
-    .unwrap();
+    host.send(WithdrawMoney { account_id: "a-1".into(), amount: 2000.into() }).unwrap();
     assert_eq!(host.failures().len(), 0);
     block_on(host.settle()).unwrap();
     let failures: Vec<String> = host.failures().iter().map(ToString::to_string).collect();
@@ -56,11 +48,7 @@ impl Saga for Probe {
     type Rejection = ScoringUnavailable;
 
     async fn run(&self, cx: Effects, key: String, (): ()) -> Result<Scored, ScoringUnavailable> {
-        cx.call(Score {
-            account_id: key.as_str().into(),
-            amount: 1.into(),
-        })
-        .await
+        cx.call(Score { account_id: key.as_str().into(), amount: 1.into() }).await
     }
 }
 
@@ -77,10 +65,7 @@ fn a_saga_run_whose_call_dies_is_one_of_the_deaths() {
     block_on(host.settle()).unwrap();
     let deaths = host.deaths();
     assert_eq!(deaths.len(), 1);
-    assert_eq!(
-        (deaths[0].saga.as_str(), deaths[0].key.as_str()),
-        ("Probe", "p-1")
-    );
+    assert_eq!((deaths[0].saga.as_str(), deaths[0].key.as_str()), ("Probe", "p-1"));
     assert_eq!(deaths[0].defect, Defect::new("the fraud check is down"));
     assert_eq!(
         block_on(host.result::<Probe>("p-1")),
@@ -99,10 +84,7 @@ fn a_died_run_keeps_the_typed_value_it_died_with() {
     let model = Model::builder("Probes").saga::<Probe>().build().unwrap();
     let host = Host::builder(model)
         .adapter_exit::<Score, _, _>(|_| async {
-            Exit::Die(Defect::with_value(
-                "503 from the fraud check",
-                Outage { status: 503 },
-            ))
+            Exit::Die(Defect::with_value("503 from the fraud check", Outage { status: 503 }))
         })
         .build()
         .unwrap();
@@ -114,27 +96,17 @@ fn a_died_run_keeps_the_typed_value_it_died_with() {
     // Compared as upstream compares `String(defect)`, read as the value it is.
     assert_eq!(defect, Defect::new("503 from the fraud check"));
     assert_eq!(defect.value::<Outage>(), Some(&Outage { status: 503 }));
-    assert_eq!(
-        host.deaths()[0].defect.value::<Outage>(),
-        Some(&Outage { status: 503 })
-    );
+    assert_eq!(host.deaths()[0].defect.value::<Outage>(), Some(&Outage { status: 503 }));
 }
 
 #[test]
 fn every_commit_is_read_in_order() {
     let host = Host::builder(bank()).build().unwrap();
     for amount in [10, 20] {
-        host.send(DepositMoney {
-            account_id: "a-1".into(),
-            amount: amount.into(),
-        })
-        .unwrap();
+        host.send(DepositMoney { account_id: "a-1".into(), amount: amount.into() }).unwrap();
     }
     let commits: Vec<(String, u64)> = (host.commits().into_iter())
         .map(|commit| (commit.stream.to_string(), commit.seq))
         .collect();
-    assert_eq!(
-        commits,
-        [("Account/a-1".into(), 1), ("Account/a-1".into(), 2)]
-    );
+    assert_eq!(commits, [("Account/a-1".into(), 1), ("Account/a-1".into(), 2)]);
 }

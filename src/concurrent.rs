@@ -39,11 +39,7 @@ pub async fn all<F: Future>(futures: impl IntoIterator<Item = F>) -> Vec<F::Outp
                 }
             }
         }
-        if done {
-            Poll::Ready(outputs.drain(..).flatten().collect())
-        } else {
-            Poll::Pending
-        }
+        if done { Poll::Ready(outputs.drain(..).flatten().collect()) } else { Poll::Pending }
     })
     .await
 }

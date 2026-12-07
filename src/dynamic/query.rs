@@ -26,10 +26,7 @@ pub struct PageVal {
 impl PageVal {
     #[must_use]
     pub fn new<Row: Message>(page: Page<Row>) -> PageVal {
-        PageVal {
-            rows: page.entries.len(),
-            page: Val::new(page),
-        }
+        PageVal { rows: page.entries.len(), page: Val::new(page) }
     }
 
     /// The page, as a value.
@@ -60,9 +57,7 @@ pub struct PagedQueryHandler {
 
 impl std::fmt::Debug for PagedQueryHandler {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("PagedQueryHandler")
-            .field("take", &self.take)
-            .finish_non_exhaustive()
+        f.debug_struct("PagedQueryHandler").field("take", &self.take).finish_non_exhaustive()
     }
 }
 
@@ -113,9 +108,7 @@ pub struct QuerySpec {
 
 impl std::fmt::Debug for QuerySpec {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("QuerySpec")
-            .field("name", &self.name)
-            .finish_non_exhaustive()
+        f.debug_struct("QuerySpec").field("name", &self.name).finish_non_exhaustive()
     }
 }
 

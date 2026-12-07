@@ -20,10 +20,7 @@ pub(super) struct Choice {
 impl Choice {
     /// How a report shows a unit that was ready here.
     fn label(&self, unit: &Unit) -> &str {
-        self.ready
-            .iter()
-            .find(|ready| ready.unit == *unit)
-            .map_or("", |ready| ready.label.as_str())
+        self.ready.iter().find(|ready| ready.unit == *unit).map_or("", |ready| ready.label.as_str())
     }
 }
 
@@ -73,17 +70,9 @@ pub(super) async fn explore(config: &Config, steps: &[Step]) -> Result<(), Halt>
     let mut path: Vec<Choice> = Vec::new();
     let mut order = 1;
     loop {
-        let mut explorer = Explorer {
-            path,
-            depth: 0,
-            accessed: HashMap::new(),
-        };
+        let mut explorer = Explorer { path, depth: 0, accessed: HashMap::new() };
         let result = run_once(config, steps, &mut explorer).await;
-        let Explorer {
-            path: ran,
-            depth,
-            accessed,
-        } = explorer;
+        let Explorer { path: ran, depth, accessed } = explorer;
         path = ran;
         path.truncate(depth);
         if let Err(halt) = result {
@@ -102,10 +91,7 @@ pub(super) async fn explore(config: &Config, steps: &[Step]) -> Result<(), Halt>
         }
         // A unit let wait behind one it conflicts with is tried first there.
         let conflicts = |a: &Unit, b: &Unit| {
-            accessed
-                .get(a)
-                .zip(accessed.get(b))
-                .is_some_and(|(a, b)| a.conflicts(b))
+            accessed.get(a).zip(accessed.get(b)).is_some_and(|(a, b)| a.conflicts(b))
         };
         for choice in &mut path {
             for other in &choice.ready {
@@ -147,13 +133,11 @@ pub(super) async fn settle(
     scheduler: &mut dyn Scheduler,
     step: usize,
 ) -> Result<(), StepFailed> {
-    runtime::settle(rt, scheduler)
-        .await
-        .map_err(|failure| StepFailed {
-            step,
-            message: failure.to_string(),
-            ..Default::default()
-        })
+    runtime::settle(rt, scheduler).await.map_err(|failure| StepFailed {
+        step,
+        message: failure.to_string(),
+        ..Default::default()
+    })
 }
 
 pub(super) async fn run_once(

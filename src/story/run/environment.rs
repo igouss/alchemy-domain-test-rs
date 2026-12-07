@@ -57,8 +57,7 @@ impl StoryRun<'_, '_> {
 
     pub(super) fn provide_with(&mut self, service: &Name, key: &ServiceKey, make: &Provider) {
         self.computed.retain(|(other, _, _)| other != key);
-        self.computed
-            .push((key.clone(), service.clone(), make.clone()));
+        self.computed.push((key.clone(), service.clone(), make.clone()));
         self.provided.remove(key);
     }
 }

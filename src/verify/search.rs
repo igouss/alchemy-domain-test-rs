@@ -28,13 +28,7 @@ pub(super) struct Bounds {
 
 impl Default for Bounds {
     fn default() -> Bounds {
-        Bounds {
-            depth: 2,
-            budget: 100_000,
-            walks: 200,
-            walk_length: 12,
-            seed: 1,
-        }
+        Bounds { depth: 2, budget: 100_000, walks: 200, walk_length: 12, seed: 1 }
     }
 }
 
@@ -214,12 +208,8 @@ impl<R: Runs> Tally<R> {
         length: usize,
         picks: &mut dyn Picker,
     ) -> (Vec<FindingOf<R>>, Result<(), R::Stop>) {
-        let mut done = Done {
-            trace: Vec::new(),
-            doing: None,
-            findings: Vec::new(),
-            looked: HashMap::new(),
-        };
+        let mut done =
+            Done { trace: Vec::new(), doing: None, findings: Vec::new(), looked: HashMap::new() };
         let ran = unwinding(runs.run(length, picks, &mut done)).await;
         let ran = ran.unwrap_or_else(|payload| runs.died(&mut done, panic_message(&*payload)));
         for (at, times) in done.looked {
@@ -257,10 +247,7 @@ impl<R: Runs> Tally<R> {
                 let mut replay = Exhaustive::replaying(&candidate);
                 let (found, ran) = self.sequence(runs, candidate.len(), &mut replay).await;
                 ran.map_err(Halt::Stopped)?;
-                match found
-                    .into_iter()
-                    .find(|finding| finding.property == property)
-                {
+                match found.into_iter().find(|finding| finding.property == property) {
                     Some(finding) => {
                         best = (candidate[..finding.length].to_vec(), finding);
                         cut = true;
@@ -304,10 +291,7 @@ struct Exhaustive {
 impl Exhaustive {
     /// The picks given, then the first of each.
     fn replaying(picks: &[usize]) -> Exhaustive {
-        Exhaustive {
-            path: picks.iter().map(|&pick| (pick + 1, pick)).collect(),
-            depth: 0,
-        }
+        Exhaustive { path: picks.iter().map(|&pick| (pick + 1, pick)).collect(), depth: 0 }
     }
 
     /// Move to the next run; `false` when every one was tried.
@@ -350,10 +334,7 @@ struct Random {
 
 impl Random {
     fn new(seed: u64) -> Random {
-        Random {
-            state: seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1,
-            picked: Vec::new(),
-        }
+        Random { state: seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1, picked: Vec::new() }
     }
 
     fn below(&mut self, among: usize) -> usize {
@@ -387,13 +368,11 @@ impl Scheduler for Random {
 async fn unwinding<T>(run: impl Future<Output = T>) -> Result<T, Box<dyn Any + Send>> {
     let mut run = Box::pin(run);
     // Unwind safe: a sequence that panics is over, and what it ran on is dropped here.
-    let ran = poll_fn(
-        |cx| match panic::catch_unwind(AssertUnwindSafe(|| run.as_mut().poll(cx))) {
-            Ok(Poll::Ready(done)) => Poll::Ready(Ok(done)),
-            Ok(Poll::Pending) => Poll::Pending,
-            Err(payload) => Poll::Ready(Err(payload)),
-        },
-    )
+    let ran = poll_fn(|cx| match panic::catch_unwind(AssertUnwindSafe(|| run.as_mut().poll(cx))) {
+        Ok(Poll::Ready(done)) => Poll::Ready(Ok(done)),
+        Ok(Poll::Pending) => Poll::Pending,
+        Err(payload) => Poll::Ready(Err(payload)),
+    })
     .await;
     if ran.is_err() {
         let _ = panic::catch_unwind(AssertUnwindSafe(move || drop(run)));

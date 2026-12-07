@@ -61,21 +61,13 @@ impl<T> Sealed<T> {
     /// A value to be sealed for `subject`: plain until a command carries it
     /// into the model, which seals it before anything is stored.
     pub fn plain(subject: impl Into<String>, value: T) -> Self {
-        Sealed {
-            subject: subject.into(),
-            held: Held::Plain,
-            value,
-        }
+        Sealed { subject: subject.into(), held: Held::Plain, value }
     }
 
     /// The value as a story's vault seals it for `subject`, for a story to
     /// expect (upstream's `sealedInTest`).
     pub fn in_test(subject: impl Into<String>, value: T) -> Self {
-        Sealed {
-            subject: subject.into(),
-            held: Held::Clear,
-            value,
-        }
+        Sealed { subject: subject.into(), held: Held::Clear, value }
     }
 
     /// Whose key it is sealed under, such as a customer's id.
@@ -100,16 +92,10 @@ impl<T: fmt::Debug> fmt::Debug for Sealed<T> {
             Held::Plain => "plain",
             Held::Clear => "clear",
             Held::Counted => {
-                return f
-                    .debug_struct("Sealed")
-                    .field("subject", &self.subject)
-                    .finish();
+                return f.debug_struct("Sealed").field("subject", &self.subject).finish();
             }
         };
-        f.debug_struct("Sealed")
-            .field("subject", &self.subject)
-            .field(held, &self.value)
-            .finish()
+        f.debug_struct("Sealed").field("subject", &self.subject).field(held, &self.value).finish()
     }
 }
 
@@ -195,10 +181,9 @@ impl Unsealed {
     /// The first of `events` that holds a value still plain, if any.
     pub(crate) fn check(events: &[Val]) -> Result<(), Unsealed> {
         events.iter().try_for_each(|event| match event.unsealed() {
-            Some(subject) => Err(Unsealed {
-                event: event.tag().to_string(),
-                subject: subject.to_string(),
-            }),
+            Some(subject) => {
+                Err(Unsealed { event: event.tag().to_string(), subject: subject.to_string() })
+            }
             None => Ok(()),
         })
     }

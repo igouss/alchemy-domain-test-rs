@@ -67,10 +67,7 @@ fn view_source(def: &Rc<ModelDef>, v: usize, source: &Origin) -> ViewSourceSpec 
             Ok(emitted.into_iter().map(Val::new).collect())
         }
     };
-    let spec = ViewSourceSpec::new(source.clone())
-        .keys(keys)
-        .fold(fold)
-        .emit(emit);
+    let spec = ViewSourceSpec::new(source.clone()).keys(keys).fold(fold).emit(emit);
     // A view folds only the events it has a handler for, or declares.
     match def.views[v].on(source.name()) {
         Some(on) => spec.on(on),

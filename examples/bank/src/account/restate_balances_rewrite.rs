@@ -16,14 +16,12 @@ impl Rewrite for RestateBalances {
 
     fn event(&self, event: &AccountEvent, _: &Envelope<'_>) -> Option<AccountEvent> {
         Some(match event {
-            AccountEvent::MoneyDeposited { amount, .. } => AccountEvent::MoneyDeposited {
-                amount: *amount,
-                balance_after: self.balance_after,
-            },
-            AccountEvent::MoneyWithdrawn { amount, .. } => AccountEvent::MoneyWithdrawn {
-                amount: *amount,
-                balance_after: self.balance_after,
-            },
+            AccountEvent::MoneyDeposited { amount, .. } => {
+                AccountEvent::MoneyDeposited { amount: *amount, balance_after: self.balance_after }
+            }
+            AccountEvent::MoneyWithdrawn { amount, .. } => {
+                AccountEvent::MoneyWithdrawn { amount: *amount, balance_after: self.balance_after }
+            }
             other => other.clone(),
         })
     }

@@ -39,8 +39,7 @@ impl HostBuilder {
     /// Provide a service by its name to every call, replacing one of that name.
     #[must_use]
     pub fn provide_named(mut self, service: impl Into<Name>, value: impl Any) -> HostBuilder {
-        self.services
-            .insert(ServiceKey::Named(service.into()), Rc::new(value));
+        self.services.insert(ServiceKey::Named(service.into()), Rc::new(value));
         self
     }
 }
@@ -119,9 +118,7 @@ impl Host {
     pub fn entries_on(&self, stream: &Name, key: &str) -> Result<Vec<EntryVal>, NotInModel> {
         self.model().stream_of(&Key::named(stream.clone()))?;
         let inner = self.rt.state();
-        Ok((inner.entries.get(&(stream.clone(), key.to_string())))
-            .cloned()
-            .unwrap_or_default())
+        Ok((inner.entries.get(&(stream.clone(), key.to_string()))).cloned().unwrap_or_default())
     }
 
     /// Ask a query its input, as a caller, for a page of a paged one.
@@ -245,8 +242,7 @@ impl Caller {
     /// With a service provided by its name, replacing one of that name.
     #[must_use]
     pub fn provide_named(mut self, service: impl Into<Name>, value: impl Any) -> Caller {
-        self.services
-            .insert(ServiceKey::Named(service.into()), Rc::new(value));
+        self.services.insert(ServiceKey::Named(service.into()), Rc::new(value));
         self
     }
 }

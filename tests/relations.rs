@@ -28,9 +28,7 @@ impl Aggregate for Handle {
     type Event = Claimed;
     type Commands = Claim;
     fn evolve(_: Owned, event: &Claimed, _: &Envelope<'_>) -> Owned {
-        Owned {
-            owner: event.owner.clone(),
-        }
+        Owned { owner: event.owner.clone() }
     }
 }
 
@@ -51,9 +49,7 @@ impl Handles<Claim> for Handle {
         command.handle.clone()
     }
     fn decide(_: &Owned, command: &Claim, _: &Cx<'_>) -> Result<Vec<Claimed>, Never> {
-        Ok(vec![Claimed {
-            owner: command.owner.clone(),
-        }])
+        Ok(vec![Claimed { owner: command.owner.clone() }])
     }
     fn reply(_: &Owned, _: &Claim) {}
 }
@@ -66,10 +62,7 @@ fn one_each(handles: (Instance<'_, Handle>, Instance<'_, Handle>)) -> bool {
 }
 
 fn claim(handle: &str, owner: &str) -> alchemy_domain_test::verify::Action {
-    act(Claim {
-        handle: handle.into(),
-        owner: owner.into(),
-    })
+    act(Claim { handle: handle.into(), owner: owner.into() })
 }
 
 #[test]
@@ -94,10 +87,7 @@ fn an_aggregate_named_twice_is_two_instances_of_it() {
         .run()
         .expect_err("a holds two handles");
     assert_eq!(
-        not.report.rules[0]
-            .story
-            .as_ref()
-            .expect("the relation is broken"),
+        not.report.rules[0].story.as_ref().expect("the relation is broken"),
         &[
             ScriptStep::When("Claim { handle: \"ann\", owner: \"a\" }".into()),
             ScriptStep::When("Claim { handle: \"bob\", owner: \"a\" }".into()),

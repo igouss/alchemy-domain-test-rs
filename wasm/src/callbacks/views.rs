@@ -54,23 +54,12 @@ pub fn view_fold(
     if def_view.initial.is_none() {
         return Ok(state.clone());
     }
-    let Some(evolve) = def_view
-        .evolve
-        .as_ref()
-        .and_then(|h| h.pick(tag, name, folding.route))
+    let Some(evolve) = def_view.evolve.as_ref().and_then(|h| h.pick(tag, name, folding.route))
     else {
         return Ok(state.clone());
     };
-    let what = || {
-        format!(
-            "{}.evolve({})",
-            def_view.name,
-            tag.unwrap_or("an untagged event")
-        )
-    };
-    let args: Array = [state.to_js(), folding.event.to_js(), context(folding)?]
-        .iter()
-        .collect();
+    let what = || format!("{}.evolve({})", def_view.name, tag.unwrap_or("an untagged event"));
+    let args: Array = [state.to_js(), folding.event.to_js(), context(folding)?].iter().collect();
     match Reflect::apply(&evolve, &JsValue::UNDEFINED, &args) {
         Err(error) => Err(threw(&format!("{} threw", what()), &error)),
         Ok(next) => snapshot(&next, what),
@@ -91,42 +80,17 @@ pub fn view_emit(
     let def_view = &def.views[view];
     let tag = folding.event.tag();
     let evolved = def_view.initial.is_some()
-        && def_view
-            .evolve
-            .as_ref()
-            .is_some_and(|h| h.pick(tag, name, folding.route).is_some());
+        && def_view.evolve.as_ref().is_some_and(|h| h.pick(tag, name, folding.route).is_some());
     let Some(declared) = &def_view.events else {
-        return Ok(if evolved {
-            vec![folding.event.clone()]
-        } else {
-            Vec::new()
-        });
+        return Ok(if evolved { vec![folding.event.clone()] } else { Vec::new() });
     };
-    let Some(emit) = def_view
-        .emit
-        .as_ref()
-        .and_then(|h| h.pick(tag, name, folding.route))
-    else {
+    let Some(emit) = def_view.emit.as_ref().and_then(|h| h.pick(tag, name, folding.route)) else {
         let listed = tag.is_some_and(|tag| declared.iter().any(|known| known == tag));
-        return Ok(if listed {
-            vec![folding.event.clone()]
-        } else {
-            Vec::new()
-        });
+        return Ok(if listed { vec![folding.event.clone()] } else { Vec::new() });
     };
-    let what = || {
-        format!(
-            "{}.emit({})",
-            def_view.name,
-            tag.unwrap_or("an untagged event")
-        )
-    };
+    let what = || format!("{}.emit({})", def_view.name, tag.unwrap_or("an untagged event"));
     let stateful = |state: &JsVal| {
-        if def_view.initial.is_some() {
-            state.to_js()
-        } else {
-            JsValue::NULL
-        }
+        if def_view.initial.is_some() { state.to_js() } else { JsValue::NULL }
     };
     let cx = context(folding)?;
     let _ = Reflect::set(&cx, &"before".into(), &stateful(before));
@@ -134,11 +98,8 @@ pub fn view_emit(
     let args: Array = [folding.event.to_js(), cx].iter().collect();
     let answer = Reflect::apply(&emit, &JsValue::UNDEFINED, &args)
         .map_err(|error| threw(&format!("{} threw", what()), &error))?;
-    let answers: Vec<JsValue> = if Array::is_array(&answer) {
-        Array::from(&answer).iter().collect()
-    } else {
-        vec![answer]
-    };
+    let answers: Vec<JsValue> =
+        if Array::is_array(&answer) { Array::from(&answer).iter().collect() } else { vec![answer] };
     answers
         .iter()
         .filter(|out| !(out.is_undefined() || out.is_null()))

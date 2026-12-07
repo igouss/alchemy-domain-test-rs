@@ -17,21 +17,13 @@ impl Projection for Ledger {
     const NAME: &'static str = "Ledger";
 
     fn sources(sources: &mut ProjectionSources<Self>) {
-        sources
-            .from::<Account>()
-            .rewrites::<Account>()
-            .from::<Transfer>();
+        sources.from::<Account>().rewrites::<Account>().from::<Transfer>();
     }
 }
 
 impl Ledger {
     fn record(&self, input_id: String, account: &str, kind: MovementKind, amount: Int) {
-        self.store.upsert(LedgerRow {
-            id: input_id,
-            account: account.into(),
-            kind,
-            amount,
-        });
+        self.store.upsert(LedgerRow { id: input_id, account: account.into(), kind, amount });
     }
 }
 
@@ -87,11 +79,8 @@ impl Projects<Transfer> for Ledger {
         if let TransferEvent::TransferRequested { amount, .. } = input.event {
             let route = input.route.unwrap_or_default();
             let id = format!("{}:{}:{route}", input.envelope.stream, input.envelope.seq);
-            let kind = if route == "out" {
-                MovementKind::TransferOut
-            } else {
-                MovementKind::TransferIn
-            };
+            let kind =
+                if route == "out" { MovementKind::TransferOut } else { MovementKind::TransferIn };
             self.record(id, input.key, kind, *amount);
         }
         Ok(())

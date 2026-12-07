@@ -31,9 +31,7 @@ const UNPORTED_STEPS: [(&str, &str); 2] = [("Probe", "Story.probe"), ("Loose", "
 pub fn configure(defined: &Defined, options: &JsValue) -> Result<Story, JsValue> {
     let def = &defined.def;
     if has(options, "host") {
-        return Err(not_ported(
-            "Story.make's host (processes hosted beside the model)",
-        ));
+        return Err(not_ported("Story.make's host (processes hosted beside the model)"));
     }
     let mut story = Story::new(defined.model.clone()).dialect(Upstream);
     let mut stubbed = vec![false; def.operations.len()];
@@ -81,9 +79,7 @@ fn text(step: &JsValue, key: &str) -> Result<String, JsValue> {
 fn predicate(check: Function) -> impl Fn(&Val) -> bool + 'static {
     move |value: &Val| {
         value.downcast_ref::<JsVal>().is_some_and(|value| {
-            check
-                .call1(&JsValue::UNDEFINED, &value.to_js())
-                .is_ok_and(|answer| answer.is_truthy())
+            check.call1(&JsValue::UNDEFINED, &value.to_js()).is_ok_and(|answer| answer.is_truthy())
         })
     }
 }
@@ -102,10 +98,8 @@ fn partial(expected: JsVal) -> Check {
 
 /// The check a step gives: `expected` (equal), `partial`, or `check` (a predicate).
 fn check(step: &JsValue) -> Result<Check, JsValue> {
-    let given: Vec<&str> = ["expected", "partial", "check"]
-        .into_iter()
-        .filter(|key| has(step, key))
-        .collect();
+    let given: Vec<&str> =
+        ["expected", "partial", "check"].into_iter().filter(|key| has(step, key)).collect();
     match given.as_slice() {
         ["expected"] => value(step, "expected").map(|expected| Check::equals(Val::new(expected))),
         ["partial"] => value(step, "partial").map(partial),

@@ -115,10 +115,7 @@ impl Prover for Stub {
             assumptions: Vec::new(),
             elapsed: Duration::ZERO,
         };
-        Proven {
-            proof,
-            counterexamples: Vec::new(),
-        }
+        Proven { proof, counterexamples: Vec::new() }
     }
     fn meanings(&self) -> Vec<(&'static str, Meaning)> {
         vec![("NonNegative", self.meaning.clone())]
@@ -129,15 +126,8 @@ impl Prover for Stub {
 }
 
 pub(super) fn verify() -> Verify {
-    let story = Story::new(
-        Model::builder("Counting")
-            .aggregate::<Count>()
-            .build()
-            .unwrap(),
-    );
-    Verify::new(&story)
-        .commands([act(Add(1)), act(Add(-1))])
-        .walks(2, 3)
+    let story = Story::new(Model::builder("Counting").aggregate::<Count>().build().unwrap());
+    Verify::new(&story).commands([act(Add(1)), act(Add(-1))]).walks(2, 3)
 }
 
 pub(super) fn stub(verdict: Verdict) -> Stub {
@@ -155,10 +145,7 @@ pub(super) fn stub(verdict: Verdict) -> Stub {
 
 /// A stub that proves the rule, and finds `Add` dies with `death`.
 pub(super) fn dying(death: Death) -> Stub {
-    Stub {
-        dies: Some(death),
-        ..stub(Verdict::Proved)
-    }
+    Stub { dies: Some(death), ..stub(Verdict::Proved) }
 }
 
 #[test]
@@ -199,14 +186,8 @@ fn a_rule_the_prover_does_not_decide_is_checked_and_says_why() {
 #[test]
 fn a_command_never_accepted_and_a_proof_of_no_aggregate_fail() {
     let not = verify()
-        .prove(Stub {
-            accepted: Some(false),
-            ..stub(Verdict::Proved)
-        })
-        .prove(Stub {
-            aggregate: "Elsewhere",
-            ..stub(Verdict::Proved)
-        })
+        .prove(Stub { accepted: Some(false), ..stub(Verdict::Proved) })
+        .prove(Stub { aggregate: "Elsewhere", ..stub(Verdict::Proved) })
         .run()
         .expect_err("never accepted");
     assert_eq!(
@@ -268,35 +249,22 @@ impl Handles<Take> for Purse {
 
 /// A hand-written prover of `Purse` that proves what it is told to.
 fn purse(commands: &[(&'static str, TypeId)], rows: &[(&'static str, TypeId)]) -> Verify {
-    let story = Story::new(
-        Model::builder("Purses")
-            .aggregate::<Purse>()
-            .build()
-            .unwrap(),
-    );
-    Verify::new(&story)
-        .commands([act(Add(1)), act(Take(1))])
-        .walks(0, 0)
-        .prove(Stub {
-            aggregate: "Purse",
-            commands: commands.to_vec(),
-            rows: rows.to_vec(),
-            ..stub(Verdict::Proved)
-        })
+    let story = Story::new(Model::builder("Purses").aggregate::<Purse>().build().unwrap());
+    Verify::new(&story).commands([act(Add(1)), act(Take(1))]).walks(0, 0).prove(Stub {
+        aggregate: "Purse",
+        commands: commands.to_vec(),
+        rows: rows.to_vec(),
+        ..stub(Verdict::Proved)
+    })
 }
 
 #[test]
 fn a_command_a_prover_leaves_out_keeps_the_rule_unproved_and_is_named() {
     let add = ("Add", TypeId::of::<Add>());
     let take = ("Take", TypeId::of::<Take>());
-    let gap = Some(Gap::Command {
-        aggregate: "Purse",
-        command: "Take".to_string(),
-    });
+    let gap = Some(Gap::Command { aggregate: "Purse", command: "Take".to_string() });
     // No proof of `Take` at all, and no row of it in the rule.
-    let report = purse(&[add], &[add])
-        .run()
-        .unwrap_or_else(|not| panic!("{not}"));
+    let report = purse(&[add], &[add]).run().unwrap_or_else(|not| panic!("{not}"));
     assert_eq!(report.rules[0].standing, Standing::Checked);
     assert!(
         matches!(&report.rules[0].unproved, Some(Unproved::NotCovered(found)) if Some(found) == gap.as_ref()),
@@ -308,9 +276,7 @@ fn a_command_a_prover_leaves_out_keeps_the_rule_unproved_and_is_named() {
         "  ✓ Purse.NonNegative (invariant): checked, looked at 6 times\n      not proved: Take is a command of Purse that the proof does not cover: its prover left it out\n  6 sequences run"
     );
     // A proof of `Take`, and no row of it in the rule.
-    let report = purse(&[add, take], &[add])
-        .run()
-        .unwrap_or_else(|not| panic!("{not}"));
+    let report = purse(&[add, take], &[add]).run().unwrap_or_else(|not| panic!("{not}"));
     assert!(
         matches!(&report.rules[0].unproved, Some(Unproved::NotCovered(found)) if Some(found) == gap.as_ref()),
         "{:?}",
@@ -333,17 +299,13 @@ fn a_command_a_prover_leaves_out_keeps_the_rule_unproved_and_is_named() {
         .join("\n")
     );
     // Matched by type, not by name: a command named `Take` of another type covers nothing.
-    let report = purse(
-        &[add, ("Take", TypeId::of::<Add>())],
-        &[add, ("Take", TypeId::of::<Add>())],
-    )
-    .run()
-    .unwrap_or_else(|not| panic!("{not}"));
+    let report =
+        purse(&[add, ("Take", TypeId::of::<Add>())], &[add, ("Take", TypeId::of::<Add>())])
+            .run()
+            .unwrap_or_else(|not| panic!("{not}"));
     assert_eq!(report.rules[0].standing, Standing::Checked);
     // Every command covered: proved.
-    let report = purse(&[add, take], &[take, add])
-        .run()
-        .unwrap_or_else(|not| panic!("{not}"));
+    let report = purse(&[add, take], &[take, add]).run().unwrap_or_else(|not| panic!("{not}"));
     assert_eq!(report.rules[0].standing, Standing::Proved);
 }
 
@@ -392,10 +354,7 @@ fn a_rule_the_prover_cannot_read_is_locked_by_name_and_says_so() {
         written,
         "# The rules Verify holds these models to. A rule taken out or made to say less fails it.\n# Change one on purpose: run the test once with UPDATE_VERIFY_LOCK=1, and commit this file.\n# An aggregate's rule is kept as what it means: solver formulas, one per shape of the state.\nversion 1\n\nmodel Counting\nrule Count.NonNegative invariant\nend\n"
     );
-    assert_eq!(
-        report.unread,
-        vec!["Count.NonNegative: a symbolic Int formatted".to_string()]
-    );
+    assert_eq!(report.unread, vec!["Count.NonNegative: a symbolic Int formatted".to_string()]);
     assert_eq!(
         report.to_string(),
         "  ✓ Count.NonNegative (invariant): proved, looked at 7 times\nLocked by name only, as the prover cannot read what they mean:\n  Count.NonNegative: a symbolic Int formatted\n  8 sequences run"

@@ -61,11 +61,7 @@ impl Advance {
     #[must_use]
     pub fn millis(millis: i64) -> Advance {
         let by = Duration::from_millis(millis.unsigned_abs());
-        if millis < 0 {
-            Advance::Back(by)
-        } else {
-            Advance::By(by)
-        }
+        if millis < 0 { Advance::Back(by) } else { Advance::By(by) }
     }
 
     /// How far it moves the clock forward, or why it cannot: the clock
@@ -73,10 +69,9 @@ impl Advance {
     pub(crate) fn forward(&self) -> Result<Duration, String> {
         match self {
             Advance::By(by) => Ok(*by),
-            Advance::Back(_) => Err(format!(
-                "the clock only moves forward, not by {}",
-                self.describe()
-            )),
+            Advance::Back(_) => {
+                Err(format!("the clock only moves forward, not by {}", self.describe()))
+            }
             Advance::Invalid(text) => Err(format!("{text} is not a duration")),
         }
     }

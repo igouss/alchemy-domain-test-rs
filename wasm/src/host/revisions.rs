@@ -58,11 +58,8 @@ impl JsHost {
     /// `INVALID`: not a receipt `rewrite` answered.
     pub fn rewritten(&self, receipt: &JsValue) -> Result<JsValue, JsValue> {
         let host = self.host()?;
-        let stream = self.instance(
-            &get(receipt, "aggregate"),
-            &get(receipt, "id"),
-            "the receipt",
-        )?;
+        let stream =
+            self.instance(&get(receipt, "aggregate"), &get(receipt, "id"), "the receipt")?;
         let receipt = RewriteReceipt {
             stream,
             rewrite_id: js::string(&get(receipt, "rewriteId"), "the receipt's rewriteId")?,
@@ -75,11 +72,7 @@ impl JsHost {
                 ("stream", stream.to_string().into()),
                 ("rewriteId", rewrite_id.into()),
             ])),
-            Err(NotRewritten::Untaken {
-                stream,
-                rewrite_id,
-                failures,
-            }) => failed(js::object(&[
+            Err(NotRewritten::Untaken { stream, rewrite_id, failures }) => failed(js::object(&[
                 ("_tag", "Untaken".into()),
                 ("stream", stream.to_string().into()),
                 ("rewriteId", rewrite_id.into()),

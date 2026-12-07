@@ -36,9 +36,8 @@ pub struct StreamDef {
 pub(super) fn read_streams(def: &JsValue) -> Result<Vec<StreamDef>, JsValue> {
     let mut streams = Vec::new();
     for s in js::list(&get(def, "streams"), "streams")? {
-        streams.push(StreamDef {
-            name: Name::from(js::string(&get(&s, "name"), "a stream's name")?),
-        });
+        streams
+            .push(StreamDef { name: Name::from(js::string(&get(&s, "name"), "a stream's name")?) });
     }
     Ok(streams)
 }
@@ -53,10 +52,8 @@ pub(super) fn read_projections(
         let projection = Name::from(js::string(&get(&p, "name"), "a projection's name")?);
         let what = |field: &str| format!("{projection}.{field}");
         let from = sources.list(&get(&p, "from"), &what("from"))?;
-        let writes = js::strings(&get(&p, "writes"), &what("writes"))?
-            .into_iter()
-            .map(Name::from)
-            .collect();
+        let writes =
+            js::strings(&get(&p, "writes"), &what("writes"))?.into_iter().map(Name::from).collect();
         let rewrite = js::optional_function(&get(&p, "rewrite"), &what("rewrite"))?;
         let follows_rewrites =
             js::optional_function(&get(&p, "followsRewrites"), &what("followsRewrites"))?;

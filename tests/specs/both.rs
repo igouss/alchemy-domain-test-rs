@@ -26,13 +26,7 @@ fn deposits_add_up_to_the_balance() -> Spec {
         .replied(balance(150))
         .when(deposit("a-1", 20_000))
         .rejected(DepositRejection::TooLarge { max: 10_000.into() })
-        .query::<AccountTotal>(
-            of("a-1"),
-            Total {
-                total: 150.into(),
-                movements: 2,
-            },
-        )
+        .query::<AccountTotal>(of("a-1"), Total { total: 150.into(), movements: 2 })
 }
 
 fn only_the_owner_withdraws_and_never_beyond_the_balance() -> Spec {
@@ -64,10 +58,7 @@ fn the_owner_pages_through_the_movements() -> Spec {
         .query_page::<AccountMovements>(
             of("a-1"),
             PageOptions::new().after("Account/a-1:3"),
-            Page {
-                entries: vec![row(4, 30)],
-                cursor: None,
-            },
+            Page { entries: vec![row(4, 30)], cursor: None },
         )
         // Three at most.
         .query_page_is::<AccountMovements>(of("a-1"), PageOptions::new().take(10), |page| {
@@ -77,9 +68,7 @@ fn the_owner_pages_through_the_movements() -> Spec {
         })
         .provide(customer("kim"))
         .query_rejected::<AccountMovements>(of("a-1"))
-        .rejected(NotYourAccount {
-            account: "a-1".into(),
-        })
+        .rejected(NotYourAccount { account: "a-1".into() })
 }
 
 #[test]
@@ -121,10 +110,7 @@ fn a_host_driver_moves_the_model_clock_only_forward() {
 fn what_a_command_sets_off_failing_fails_its_step() {
     // No adapter of the fraud check: the policy a large withdrawal sets off dies calling it.
     let bank = HostDriver::new(bank());
-    Spec::new()
-        .when(deposit("a-1", 2000))
-        .replied(balance(2000))
-        .check_on(&bank);
+    Spec::new().when(deposit("a-1", 2000)).replied(balance(2000)).check_on(&bank);
     let failed = Spec::new()
         .setup(deposit("a-1", 2000))
         .when(withdraw("a-1", 1500))
@@ -145,14 +131,10 @@ fn a_host_driver_starts_each_run_on_a_fresh_host() {
             .provide(customer("sam"))
             .adapter::<Score, _, _>(|_| async { Ok(Scored { risk: 0.into() }) })
     });
-    let spec = Spec::new()
-        .when(open("a-1", "sam"))
-        .replied(())
-        .when(withdraw("a-1", 1))
-        .rejected(WithdrawRejection::InsufficientFunds {
-            balance: 0.into(),
-            requested: 1.into(),
-        });
+    let spec =
+        Spec::new().when(open("a-1", "sam")).replied(()).when(withdraw("a-1", 1)).rejected(
+            WithdrawRejection::InsufficientFunds { balance: 0.into(), requested: 1.into() },
+        );
     spec.check_on(&bank);
     spec.check_on(&bank);
 }

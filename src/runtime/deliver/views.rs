@@ -79,30 +79,20 @@ impl Inner {
                 let first = self.folded.entry(folded).or_insert(delivery.seq);
                 *first = (*first).min(delivery.seq);
             }
-            self.polling.access.write(Resource::Stream(StreamRef::view(
-                view.name.clone(),
-                key.clone(),
-            )));
+            self.polling
+                .access
+                .write(Resource::Stream(StreamRef::view(view.name.clone(), key.clone())));
             // A live fold of what happens now is traced (upstream's `observe`):
             // neither history nor a rewrite's replay is.
             let traced = mode == FoldMode::Live
                 && !delivery.provenance.is_history()
                 && setup.telemetry.traces_views();
             let span = if traced {
-                setup
-                    .telemetry
-                    .start(|| view_span(view, &key, delivery, self.now))
+                setup.telemetry.start(|| view_span(view, &key, delivery, self.now))
             } else {
                 None
             };
-            let fold = KeyFold {
-                view,
-                source,
-                delivery,
-                key: &key,
-                routes,
-                mode,
-            };
+            let fold = KeyFold { view, source, delivery, key: &key, routes, mode };
             let result = self.fold_key(&setup.unit, fold, &mut out);
             if traced {
                 let died = result.err();
@@ -137,14 +127,7 @@ impl Inner {
         fold: KeyFold<'_>,
         out: &mut Vec<Delivery>,
     ) -> Result<(), String> {
-        let KeyFold {
-            view,
-            source,
-            delivery,
-            key,
-            routes,
-            mode,
-        } = fold;
+        let KeyFold { view, source, delivery, key, routes, mode } = fold;
         let mut emitted = 0;
         let mut died = Ok(());
         for route in routes {
@@ -197,14 +180,8 @@ impl Inner {
                     }
                     continue;
                 }
-                let log = self
-                    .emitted
-                    .entry((view.name.clone(), key.to_string()))
-                    .or_default();
-                log.push(EmissionVal {
-                    event: event.clone(),
-                    state: after.clone(),
-                });
+                let log = self.emitted.entry((view.name.clone(), key.to_string())).or_default();
+                log.push(EmissionVal { event: event.clone(), state: after.clone() });
                 let seq = log.len() as u64;
                 emitted += 1;
                 let source = StreamRef::view(view.name.clone(), key);

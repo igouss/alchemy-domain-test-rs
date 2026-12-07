@@ -81,9 +81,7 @@ impl RewriteOptions {
     /// Run under this id on its instance.
     #[must_use]
     pub fn id(rewrite_id: impl Into<String>) -> RewriteOptions {
-        RewriteOptions {
-            rewrite_id: Some(rewrite_id.into()),
-        }
+        RewriteOptions { rewrite_id: Some(rewrite_id.into()) }
     }
 }
 
@@ -257,10 +255,7 @@ pub(crate) fn rewrite_spec<R: Rewrite>() -> RewriteSpec {
     if R::DELETES {
         spec = spec.deletes(|_: &Val| true);
     }
-    RewriteSpec {
-        listing: spec.listing.typed::<R, R::Aggregate>(),
-        ..spec
-    }
+    RewriteSpec { listing: spec.listing.typed::<R, R::Aggregate>(), ..spec }
 }
 
 /// A compaction as one run holds it: the value of `C` its factory built.
@@ -269,12 +264,7 @@ struct BoundCompaction<C>(C);
 impl<C: Compaction> CompactionHandler for BoundCompaction<C> {
     fn rollup(&self, state: &Val, id: &str, version: u64) -> Result<Vec<Val>, Fault> {
         let state = typed::<<C::Aggregate as Aggregate>::State>(state, "a state")?;
-        Ok(self
-            .0
-            .rollup(state, id, version)
-            .into_iter()
-            .map(Val::new)
-            .collect())
+        Ok(self.0.rollup(state, id, version).into_iter().map(Val::new).collect())
     }
 
     fn archive(&self, batch: &BatchVal<'_>) -> Result<(), Defect> {
@@ -287,11 +277,7 @@ impl<C: Compaction> CompactionHandler for BoundCompaction<C> {
             })
             .collect::<Result<_, _>>()
             .map_err(|fault| fault.to_string())?;
-        self.0.archive(&Batch {
-            id: batch.id,
-            stream: batch.stream,
-            events,
-        })
+        self.0.archive(&Batch { id: batch.id, stream: batch.stream, events })
     }
 
     fn after_events(&self) -> Option<u64> {
@@ -311,8 +297,5 @@ pub(crate) fn compaction_spec<C: Compaction>(
             Ok(handler)
         },
     );
-    CompactionSpec {
-        listing: spec.listing.typed::<C, C::Aggregate>(),
-        ..spec
-    }
+    CompactionSpec { listing: spec.listing.typed::<C, C::Aggregate>(), ..spec }
 }

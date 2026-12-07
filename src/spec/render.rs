@@ -14,17 +14,9 @@ use super::step::{Expecting, QueryStep, SpecStep};
 /// The spec, one step a line: `Spec::new()` and its steps, or
 /// `DynSpec::new()` when a step names a block of a system defined at run time.
 pub(super) fn render(steps: &[SpecStep], dialect: &dyn Dialect) -> String {
-    let head = if steps.iter().all(SpecStep::is_typed) {
-        "Spec::new()"
-    } else {
-        "DynSpec::new()"
-    };
+    let head = if steps.iter().all(SpecStep::is_typed) { "Spec::new()" } else { "DynSpec::new()" };
     std::iter::once(head.to_string())
-        .chain(
-            steps
-                .iter()
-                .map(|step| format!("    {}", line(step, dialect))),
-        )
+        .chain(steps.iter().map(|step| format!("    {}", line(step, dialect))))
         .collect::<Vec<_>>()
         .join("\n")
 }
@@ -38,12 +30,7 @@ fn line(step: &SpecStep, dialect: &dyn Dialect) -> String {
         SpecStep::Replied { reply } => format!(".replied({})", show(reply)),
         SpecStep::Rejected { rejection } => format!(".rejected({})", show(rejection)),
         SpecStep::Query(query) => asked(query, dialect),
-        SpecStep::Provide {
-            service,
-            key,
-            shown,
-            ..
-        } => match key {
+        SpecStep::Provide { service, key, shown, .. } => match key {
             ServiceKey::Type(_) => format!(".provide({shown:?})"),
             ServiceKey::Named(_) => format!(".provide({service:?}, {shown:?})"),
         },
@@ -78,40 +65,21 @@ fn asked(step: &QueryStep, dialect: &dyn Dialect) -> String {
     let method = match &step.expecting {
         Expecting::Answer(check) => {
             args.push(expected(check, typed, dialect));
-            if paged && typed {
-                "query_page"
-            } else {
-                "query"
-            }
-            .to_string()
+            if paged && typed { "query_page" } else { "query" }.to_string()
         }
         Expecting::Rows { row, checks } => {
-            let rows: Vec<String> = checks
-                .iter()
-                .map(|check| expected(check, typed, dialect))
-                .collect();
+            let rows: Vec<String> =
+                checks.iter().map(|check| expected(check, typed, dialect)).collect();
             args.push(format!("[{}]", rows.join(", ")));
-            if typed {
-                "query_rows".to_string()
-            } else {
-                format!("query_rows::<{row}>")
-            }
+            if typed { "query_rows".to_string() } else { format!("query_rows::<{row}>") }
         }
         Expecting::Holds => {
             args.push("/* a check */".to_string());
-            if paged && typed {
-                "query_page_is"
-            } else {
-                "query_is"
-            }
-            .to_string()
+            if paged && typed { "query_page_is" } else { "query_is" }.to_string()
         }
-        Expecting::Rejection => if paged && typed {
-            "query_page_rejected"
-        } else {
-            "query_rejected"
+        Expecting::Rejection => {
+            if paged && typed { "query_page_rejected" } else { "query_rejected" }.to_string()
         }
-        .to_string(),
     };
     call(&step.query, typed, &method, &args)
 }

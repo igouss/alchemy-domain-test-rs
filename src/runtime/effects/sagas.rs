@@ -27,11 +27,7 @@ type Compensation = Box<dyn FnOnce(Effects) -> LocalFut>;
 
 impl ActiveRun {
     pub(crate) fn new(key: RunKey) -> ActiveRun {
-        ActiveRun {
-            key,
-            compensations: RefCell::new(Vec::new()),
-            compensating: Cell::new(false),
-        }
+        ActiveRun { key, compensations: RefCell::new(Vec::new()), compensating: Cell::new(false) }
     }
 
     /// Run its body, acting through `cx`, to its end, then end the run:
@@ -165,11 +161,7 @@ impl Effects {
         }
         let mut inner = self.rt.state_mut();
         inner.polling.access.read(Resource::Run(run.key.clone()));
-        if inner.interrupts.contains(&run.key) {
-            Err(Interrupted)
-        } else {
-            Ok(())
-        }
+        if inner.interrupts.contains(&run.key) { Err(Interrupted) } else { Ok(()) }
     }
 
     /// What a wait answered, for a typed saga: its value, or the task ends
@@ -209,14 +201,7 @@ impl Effects {
                     inner.run_waiters.push((run.clone(), task));
                 }
             }
-            pause(
-                rt,
-                Note::Parked {
-                    wake_at: None,
-                    signal: None,
-                },
-            )
-            .await;
+            pause(rt, Note::Parked { wake_at: None, signal: None }).await;
         }
     }
 
@@ -235,14 +220,7 @@ impl Effects {
         let deadline = self.rt.now().saturating_add(duration);
         while self.rt.now() < deadline {
             self.interruption()?;
-            pause(
-                &self.rt,
-                Note::Parked {
-                    wake_at: Some(deadline),
-                    signal: None,
-                },
-            )
-            .await;
+            pause(&self.rt, Note::Parked { wake_at: Some(deadline), signal: None }).await;
         }
         Ok(())
     }
@@ -259,16 +237,9 @@ impl Effects {
     ) -> Result<Option<Val>, Interrupted> {
         let deadline = timeout.map(|timeout| self.rt.now().saturating_add(timeout));
         let Some(run) = self.run.clone() else {
-            return die(
-                &self.rt,
-                format!("{signal} is waited for outside a saga run"),
-            )
-            .await;
+            return die(&self.rt, format!("{signal} is waited for outside a saga run")).await;
         };
-        let key = SignalKey {
-            run: run.key.clone(),
-            signal: signal.clone(),
-        };
+        let key = SignalKey { run: run.key.clone(), signal: signal.clone() };
         loop {
             let found = {
                 let mut inner = self.rt.state_mut();
@@ -282,14 +253,7 @@ impl Effects {
                 return Ok(None);
             }
             self.interruption()?;
-            pause(
-                &self.rt,
-                Note::Parked {
-                    wake_at: deadline,
-                    signal: Some(signal.clone()),
-                },
-            )
-            .await;
+            pause(&self.rt, Note::Parked { wake_at: deadline, signal: Some(signal.clone()) }).await;
         }
     }
 

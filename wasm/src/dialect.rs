@@ -14,9 +14,7 @@ pub struct Upstream;
 
 impl Dialect for Upstream {
     fn reused(&self, reused: &CommandIdReused) -> Result<Val, Fault> {
-        JsVal::from_js(&shapes::reused(reused.clone()))
-            .map(Val::new)
-            .map_err(js::fault)
+        JsVal::from_js(&shapes::reused(reused.clone())).map(Val::new).map_err(js::fault)
     }
 
     fn show(&self, value: &Val) -> String {

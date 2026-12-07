@@ -37,22 +37,11 @@ impl CrudBank {
         row.balance = balance;
         row.version += 1;
         let id = format!("Account/{account}:{}", row.version);
-        self.ledger.insert(
-            id.clone(),
-            LedgerRow {
-                id,
-                account: account.clone(),
-                kind,
-                amount,
-            },
-        );
+        self.ledger.insert(id.clone(), LedgerRow { id, account: account.clone(), kind, amount });
     }
 
     fn account(&self, account: &Str) -> AccountRow {
-        self.accounts
-            .get(&account.to_string())
-            .cloned()
-            .unwrap_or_default()
+        self.accounts.get(&account.to_string()).cloned().unwrap_or_default()
     }
 }
 
@@ -60,10 +49,7 @@ impl CrudBank {
 fn crud_bank() -> HandlerDriver<CrudBank> {
     DriverBuilder::new(CrudBank::default)
         .command::<OpenAccount>(|bank, open, _| {
-            let row = bank
-                .accounts
-                .entry(open.account_id.to_string())
-                .or_default();
+            let row = bank.accounts.entry(open.account_id.to_string()).or_default();
             if row.owner.is_some() {
                 return Exit::Failure(AlreadyOpen);
             }
@@ -76,12 +62,7 @@ fn crud_bank() -> HandlerDriver<CrudBank> {
                 return Exit::Failure(DepositRejection::TooLarge { max: 10_000.into() });
             }
             let balance = bank.account(&deposit.account_id).balance + deposit.amount;
-            bank.moved(
-                &deposit.account_id,
-                MovementKind::Deposit,
-                deposit.amount,
-                balance,
-            );
+            bank.moved(&deposit.account_id, MovementKind::Deposit, deposit.amount, balance);
             Exit::Success(Balance { balance })
         })
         .command::<WithdrawMoney>(|bank, withdraw, services| {
@@ -98,18 +79,12 @@ fn crud_bank() -> HandlerDriver<CrudBank> {
                 });
             }
             let balance = account.balance - withdraw.amount;
-            bank.moved(
-                &withdraw.account_id,
-                MovementKind::Withdrawal,
-                withdraw.amount,
-                balance,
-            );
+            bank.moved(&withdraw.account_id, MovementKind::Withdrawal, withdraw.amount, balance);
             Exit::Success(Balance { balance })
         })
         .query::<AccountTotal>(|bank, input, _| {
-            let rows: Vec<&LedgerRow> = (bank.ledger.values())
-                .filter(|row| row.account == input.account)
-                .collect();
+            let rows: Vec<&LedgerRow> =
+                (bank.ledger.values()).filter(|row| row.account == input.account).collect();
             Exit::Success(Total {
                 total: rows.iter().map(|row| row.amount).sum(),
                 movements: rows.len(),
@@ -123,9 +98,7 @@ fn crud_bank() -> HandlerDriver<CrudBank> {
                     (services.get::<CurrentActor>(), owner)
                     && *caller != owner
                 {
-                    return Exit::Failure(NotYourAccount {
-                        account: input.account,
-                    });
+                    return Exit::Failure(NotYourAccount { account: input.account });
                 }
                 Exit::Success(page_of(&bank.ledger, &input.account, page))
             },
@@ -148,9 +121,7 @@ fn page_of(
         .collect();
     let take = usize::try_from(page.take).unwrap_or(usize::MAX);
     let entries: Vec<LedgerRow> = rows.iter().take(take).map(|row| (*row).clone()).collect();
-    let cursor = (rows.len() > take)
-        .then(|| entries.last().map(|row| row.id.clone()))
-        .flatten();
+    let cursor = (rows.len() > take).then(|| entries.last().map(|row| row.id.clone())).flatten();
     Page { entries, cursor }
 }
 
@@ -170,29 +141,19 @@ fn open(account: &str, owner: &str) -> OpenAccount {
 }
 
 fn deposit(account: &str, amount: i64) -> DepositMoney {
-    DepositMoney {
-        account_id: account.into(),
-        amount: amount.into(),
-    }
+    DepositMoney { account_id: account.into(), amount: amount.into() }
 }
 
 fn withdraw(account: &str, amount: i64) -> WithdrawMoney {
-    WithdrawMoney {
-        account_id: account.into(),
-        amount: amount.into(),
-    }
+    WithdrawMoney { account_id: account.into(), amount: amount.into() }
 }
 
 fn balance(balance: i64) -> Balance {
-    Balance {
-        balance: balance.into(),
-    }
+    Balance { balance: balance.into() }
 }
 
 fn of(account: &str) -> ForAccount {
-    ForAccount {
-        account: account.into(),
-    }
+    ForAccount { account: account.into() }
 }
 
 fn customer(name: &str) -> CurrentActor {
@@ -204,8 +165,5 @@ fn at(text: &str) -> Timestamp {
 }
 
 fn add(id: &str, title: &str) -> todo_service::AddTodo {
-    todo_service::AddTodo {
-        id: id.into(),
-        title: title.into(),
-    }
+    todo_service::AddTodo { id: id.into(), title: title.into() }
 }

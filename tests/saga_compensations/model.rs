@@ -28,24 +28,14 @@ impl Aggregate for Wallet {
     type Commands = (Debit, Credit, Refund);
     fn evolve(wallet: WalletState, event: &WalletEvent, _: &Envelope<'_>) -> WalletState {
         match event {
-            WalletEvent::Opened { balance } => WalletState {
-                open: true,
-                balance: *balance,
-            },
-            WalletEvent::Debited { amount, .. } => WalletState {
-                balance: wallet.balance - amount,
-                ..wallet
-            },
-            WalletEvent::Credited { amount, .. } | WalletEvent::Refunded { amount, .. } => {
-                WalletState {
-                    balance: wallet.balance + amount,
-                    ..wallet
-                }
+            WalletEvent::Opened { balance } => WalletState { open: true, balance: *balance },
+            WalletEvent::Debited { amount, .. } => {
+                WalletState { balance: wallet.balance - amount, ..wallet }
             }
-            WalletEvent::Closed => WalletState {
-                open: false,
-                ..wallet
-            },
+            WalletEvent::Credited { amount, .. } | WalletEvent::Refunded { amount, .. } => {
+                WalletState { balance: wallet.balance + amount, ..wallet }
+            }
+            WalletEvent::Closed => WalletState { open: false, ..wallet },
         }
     }
 }
@@ -79,14 +69,9 @@ impl Handles<Debit> for Wallet {
         _: &Cx<'_>,
     ) -> Result<Vec<WalletEvent>, Insufficient> {
         if wallet.balance < debit.amount {
-            return Err(Insufficient {
-                balance: wallet.balance,
-            });
+            return Err(Insufficient { balance: wallet.balance });
         }
-        Ok(vec![WalletEvent::Debited {
-            transfer: debit.transfer.clone(),
-            amount: debit.amount,
-        }])
+        Ok(vec![WalletEvent::Debited { transfer: debit.transfer.clone(), amount: debit.amount }])
     }
     fn reply(_: &WalletState, _: &Debit) {}
 }
@@ -114,10 +99,7 @@ impl Handles<Credit> for Wallet {
         if !wallet.open {
             return Err(NotOpen);
         }
-        Ok(vec![WalletEvent::Credited {
-            transfer: credit.transfer.clone(),
-            amount: credit.amount,
-        }])
+        Ok(vec![WalletEvent::Credited { transfer: credit.transfer.clone(), amount: credit.amount }])
     }
     fn reply(_: &WalletState, _: &Credit) {}
 }
@@ -138,21 +120,14 @@ impl Handles<Refund> for Wallet {
         command.id.clone()
     }
     fn decide(_: &WalletState, refund: &Refund, _: &Cx<'_>) -> Result<Vec<WalletEvent>, Never> {
-        Ok(vec![WalletEvent::Refunded {
-            transfer: refund.transfer.clone(),
-            amount: refund.amount,
-        }])
+        Ok(vec![WalletEvent::Refunded { transfer: refund.transfer.clone(), amount: refund.amount }])
     }
     fn reply(_: &WalletState, _: &Refund) {}
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
 pub enum TransferEvent {
-    Requested {
-        from: String,
-        to: String,
-        amount: i64,
-    },
+    Requested { from: String, to: String, amount: i64 },
     Cancelled,
 }
 
@@ -235,31 +210,17 @@ impl Saga for MoveMoney {
     type Rejection = MoveRefused;
     async fn run(&self, cx: Effects, key: String, input: Move) -> Result<(), MoveRefused> {
         let Move { from, to, amount } = input;
-        cx.send(Debit {
-            id: from.clone(),
-            transfer: key.clone(),
-            amount,
-        })
-        .await
-        .map_err(|Insufficient { balance }| MoveRefused::Insufficient { balance })?;
+        cx.send(Debit { id: from.clone(), transfer: key.clone(), amount })
+            .await
+            .map_err(|Insufficient { balance }| MoveRefused::Insufficient { balance })?;
         let transfer = key.clone();
         cx.compensate(move |cx| async move {
-            let _ = cx
-                .send(Refund {
-                    id: from,
-                    transfer,
-                    amount,
-                })
-                .await;
+            let _ = cx.send(Refund { id: from, transfer, amount }).await;
         })
         .await;
-        cx.send(Credit {
-            id: to,
-            transfer: key,
-            amount,
-        })
-        .await
-        .map_err(|NotOpen| MoveRefused::DestinationClosed)?;
+        cx.send(Credit { id: to, transfer: key, amount })
+            .await
+            .map_err(|NotOpen| MoveRefused::DestinationClosed)?;
         Ok(())
     }
 }
@@ -316,39 +277,21 @@ pub fn t1() -> Ref<Transfer> {
 }
 
 pub fn request(amount: i64) -> RequestTransfer {
-    RequestTransfer {
-        id: "t-1".into(),
-        from: "alice".into(),
-        to: "bob".into(),
-        amount,
-    }
+    RequestTransfer { id: "t-1".into(), from: "alice".into(), to: "bob".into(), amount }
 }
 
 pub fn requested(amount: i64) -> TransferEvent {
-    TransferEvent::Requested {
-        from: "alice".into(),
-        to: "bob".into(),
-        amount,
-    }
+    TransferEvent::Requested { from: "alice".into(), to: "bob".into(), amount }
 }
 
 pub fn debited(amount: i64) -> WalletEvent {
-    WalletEvent::Debited {
-        transfer: "t-1".into(),
-        amount,
-    }
+    WalletEvent::Debited { transfer: "t-1".into(), amount }
 }
 
 pub fn credited(amount: i64) -> WalletEvent {
-    WalletEvent::Credited {
-        transfer: "t-1".into(),
-        amount,
-    }
+    WalletEvent::Credited { transfer: "t-1".into(), amount }
 }
 
 pub fn refunded(amount: i64) -> WalletEvent {
-    WalletEvent::Refunded {
-        transfer: "t-1".into(),
-        amount,
-    }
+    WalletEvent::Refunded { transfer: "t-1".into(), amount }
 }

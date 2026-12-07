@@ -189,9 +189,7 @@ impl<S: 'static> DriverBuilder<S> {
         self,
         set: impl Fn(&mut S, Timestamp) -> Result<(), Defect> + 'static,
     ) -> DriverBuilder<S> {
-        self.setting_clock(clock_handler(move |session, at| {
-            Box::pin(ready(set(session, at)))
-        }))
+        self.setting_clock(clock_handler(move |session, at| Box::pin(ready(set(session, at)))))
     }
 
     /// Set the system's clock with an `async` closure: see [`clock`](Self::clock).
@@ -212,9 +210,7 @@ impl<S: 'static> DriverBuilder<S> {
         self,
         advance: impl Fn(&mut S, Duration) -> Result<(), Defect> + 'static,
     ) -> DriverBuilder<S> {
-        self.advancing(advance_handler(move |session, by| {
-            Box::pin(ready(advance(session, by)))
-        }))
+        self.advancing(advance_handler(move |session, by| Box::pin(ready(advance(session, by)))))
     }
 
     /// Move the system's clock forward with an `async` closure: see
@@ -239,17 +235,15 @@ impl<S: 'static> DriverBuilder<S> {
         if self.problems.is_empty() {
             Ok(self.driver)
         } else {
-            Err(DriverError {
-                problems: self.problems,
-            })
+            Err(DriverError { problems: self.problems })
         }
     }
 
     fn handling(mut self, command: Key, handle: HandleCommand<S>) -> DriverBuilder<S> {
         match self.driver.commands.entry(command) {
-            Entry::Occupied(taken) => self.problems.push(DriverProblem::TwoCommandHandlers {
-                command: taken.key().name.clone(),
-            }),
+            Entry::Occupied(taken) => self
+                .problems
+                .push(DriverProblem::TwoCommandHandlers { command: taken.key().name.clone() }),
             Entry::Vacant(vacant) => {
                 vacant.insert(handle);
             }
@@ -259,9 +253,9 @@ impl<S: 'static> DriverBuilder<S> {
 
     fn answering(mut self, query: Key, answer: AnswerQuery<S>) -> DriverBuilder<S> {
         match self.driver.queries.entry(query) {
-            Entry::Occupied(taken) => self.problems.push(DriverProblem::TwoQueryHandlers {
-                query: taken.key().name.clone(),
-            }),
+            Entry::Occupied(taken) => self
+                .problems
+                .push(DriverProblem::TwoQueryHandlers { query: taken.key().name.clone() }),
             Entry::Vacant(vacant) => {
                 vacant.insert(answer);
             }
@@ -291,10 +285,7 @@ impl<S: 'static> DriverBuilder<S> {
 /// The page a paged handler is given: the one asked for, its `take`
 /// clamped to the handler's page sizes.
 fn clamped(take: Take, page: &PageOptions) -> PageRequest {
-    PageRequest {
-        after: page.after.clone(),
-        take: take.clamp(page.take),
-    }
+    PageRequest { after: page.after.clone(), take: take.clamp(page.take) }
 }
 
 /// The command a handler of `C` is sent, as `C`'s.
@@ -304,16 +295,11 @@ fn command_of<C: Command>(value: &Val) -> Result<C, Defect> {
 
 /// The input a handler of `Q` is asked, as `Q`'s.
 fn input_of<Q: Query>(input: &Val) -> Result<Q::Input, Defect> {
-    value_of(input, || {
-        format!("{} was asked with another input type", Q::NAME)
-    })
+    value_of(input, || format!("{} was asked with another input type", Q::NAME))
 }
 
 fn value_of<T: Message>(value: &Val, why: impl Fn() -> String) -> Result<T, Defect> {
-    value
-        .downcast_ref::<T>()
-        .cloned()
-        .ok_or_else(|| Defect::new(why()))
+    value.downcast_ref::<T>().cloned().ok_or_else(|| Defect::new(why()))
 }
 
 // Each erased handler, its closure's lifetimes tied as the handler's type

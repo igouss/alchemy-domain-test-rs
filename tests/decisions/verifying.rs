@@ -13,16 +13,9 @@ fn verify_runs_a_decisions_command_like_any_other() {
     // transfer's own rule of each transfer.
     let report = Verify::new(&story())
         .commands([
-            act(Deposit {
-                account: "a".into(),
-                amount: 10,
-            }),
+            act(Deposit { account: "a".into(), amount: 10 }),
             act(transfer(10)),
-            act(TransferMoney {
-                from: "b".into(),
-                to: "a".into(),
-                amount: 5,
-            }),
+            act(TransferMoney { from: "b".into(), to: "a".into(), amount: 5 }),
         ])
         .run()
         .expect("the model keeps its rules");
@@ -81,9 +74,7 @@ impl Decision for Fee {
         (cmd.from.clone(), cmd.to.clone())
     }
     fn decide((from, to): &mut Self::Reads, cmd: &PayWithFee, _: &Cx<'_>) -> Result<(), Never> {
-        from.record(PurseEvent::Paid {
-            amount: cmd.amount + 1,
-        });
+        from.record(PurseEvent::Paid { amount: cmd.amount + 1 });
         to.record(PurseEvent::Got { amount: cmd.amount });
         Ok(())
     }
@@ -99,18 +90,10 @@ impl Decision for Fee {
 #[test]
 fn a_story_holds_no_step_to_a_decisions_rule() {
     // As upstream's: nothing runs a decision's `transitions` as a command arrives.
-    let model = Model::builder("Fees")
-        .aggregate::<Purse>()
-        .decision::<Fee>()
-        .build()
-        .unwrap();
+    let model = Model::builder("Fees").aggregate::<Purse>().decision::<Fee>().build().unwrap();
     Story::new(model)
         .scenario()
-        .when(PayWithFee {
-            from: "a".into(),
-            to: "b".into(),
-            amount: 1,
-        })
+        .when(PayWithFee { from: "a".into(), to: "b".into(), amount: 1 })
         .then(&Purse::at("a"), [PurseEvent::Paid { amount: 2 }])
         .then(&Purse::at("b"), [PurseEvent::Got { amount: 1 }])
         .check();
@@ -118,17 +101,9 @@ fn a_story_holds_no_step_to_a_decisions_rule() {
 
 #[test]
 fn a_step_that_breaks_a_decisions_rule_is_found_with_its_story() {
-    let model = Model::builder("Fees")
-        .aggregate::<Purse>()
-        .decision::<Fee>()
-        .build()
-        .unwrap();
+    let model = Model::builder("Fees").aggregate::<Purse>().decision::<Fee>().build().unwrap();
     let failed = Verify::new(&Story::new(model))
-        .commands([act(PayWithFee {
-            from: "a".into(),
-            to: "b".into(),
-            amount: 1,
-        })])
+        .commands([act(PayWithFee { from: "a".into(), to: "b".into(), amount: 1 })])
         .run()
         .expect_err("a fee is not conserved");
     assert!(

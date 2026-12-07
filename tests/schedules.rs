@@ -73,11 +73,7 @@ fn expiry_of(id: &str) -> String {
 
 /// An unschedule of a hold's expiry that failed so.
 fn expiry(kind: UnscheduleErrorKind, id: &str) -> UnscheduleError {
-    UnscheduleError {
-        kind,
-        stream: Hold::at(id).stream(),
-        command_id: expiry_of(id),
-    }
+    UnscheduleError { kind, stream: Hold::at(id).stream(), command_id: expiry_of(id) }
 }
 
 /// What each `unschedule` answered, in a run's `Resources`.
@@ -109,10 +105,7 @@ impl Reacts<Hold> for HoldDeadline {
                 assert_eq!(receipt.at, trigger.at + Duration::from_hours(1));
             }
             HoldEvent::HoldReleased => {
-                self.0
-                    .0
-                    .borrow_mut()
-                    .push(cx.unschedule(&trigger.source, &expiry_of(id)));
+                self.0.0.borrow_mut().push(cx.unschedule(&trigger.source, &expiry_of(id)));
             }
             HoldEvent::HoldExpired => {}
         }
@@ -311,10 +304,7 @@ impl Policy for StallTimer {
 
 impl Reacts<Ticket> for StallTimer {
     fn reacts_to(event: &TicketEvent) -> bool {
-        matches!(
-            event,
-            TicketEvent::TicketOpened | TicketEvent::TicketResumed
-        )
+        matches!(event, TicketEvent::TicketOpened | TicketEvent::TicketResumed)
     }
     async fn react(&self, cx: Effects, trigger: Trigger<Ticket>) {
         let id = trigger.source.id();
@@ -328,11 +318,7 @@ impl Reacts<Ticket> for StallTimer {
 
 fn tickets() -> Story {
     Story::new(
-        Model::builder("Tickets")
-            .aggregate::<Ticket>()
-            .policy::<StallTimer>()
-            .build()
-            .unwrap(),
+        Model::builder("Tickets").aggregate::<Ticket>().policy::<StallTimer>().build().unwrap(),
     )
 }
 
@@ -366,11 +352,7 @@ fn a_pending_timer_is_replaced_not_doubled() {
         .when(ResumeTicket { id: "t-1".into() })
         .then(
             &t1,
-            [
-                TicketEvent::TicketOpened,
-                TicketEvent::TicketPaused,
-                TicketEvent::TicketResumed,
-            ],
+            [TicketEvent::TicketOpened, TicketEvent::TicketPaused, TicketEvent::TicketResumed],
         )
         // the first timer was due at 01:00; resuming replaced it with one due at 01:30
         .clock(at("2026-01-01T01:00:00Z"))
@@ -397,15 +379,9 @@ impl Reacts<Ticket> for TwoReminders {
     }
     async fn react(&self, cx: Effects, trigger: Trigger<Ticket>) {
         let id = trigger.source.id();
-        let first = cx
-            .schedule(ResumeTicket { id: id.into() }, Duration::from_hours(1))
-            .await;
-        let second = cx
-            .schedule(
-                ResumeTicket { id: id.into() },
-                trigger.at + Duration::from_hours(2),
-            )
-            .await;
+        let first = cx.schedule(ResumeTicket { id: id.into() }, Duration::from_hours(1)).await;
+        let second =
+            cx.schedule(ResumeTicket { id: id.into() }, trigger.at + Duration::from_hours(2)).await;
         assert_ne!(first.command_id, second.command_id);
     }
 }
@@ -413,11 +389,8 @@ impl Reacts<Ticket> for TwoReminders {
 #[test]
 fn schedules_without_an_id_never_replace_each_other() {
     let t1 = Ticket::at("t-1");
-    let model = Model::builder("Reminders")
-        .aggregate::<Ticket>()
-        .policy::<TwoReminders>()
-        .build()
-        .unwrap();
+    let model =
+        Model::builder("Reminders").aggregate::<Ticket>().policy::<TwoReminders>().build().unwrap();
     Story::new(model)
         .scenario()
         .clock(at("2026-01-01T00:00:00Z"))

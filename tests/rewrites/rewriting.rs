@@ -8,26 +8,15 @@ use alchemy_domain_test::projection::{Input, Rewrites, Rewritten, StreamWrites};
 use bank_domain::*;
 
 fn card(balance: i64, movements: u32) -> CardEvent {
-    CardEvent::BalanceChanged {
-        balance: balance.into(),
-        movements,
-    }
+    CardEvent::BalanceChanged { balance: balance.into(), movements }
 }
 
 fn holder_card(owner: &str, balance: i64) -> HolderCardEvent {
-    HolderCardEvent::CardChanged {
-        owner: owner.into(),
-        balance: balance.into(),
-    }
+    HolderCardEvent::CardChanged { owner: owner.into(), balance: balance.into() }
 }
 
 fn row(id: &str, account: &str, kind: MovementKind, amount: i64) -> LedgerRow {
-    LedgerRow {
-        id: id.to_string(),
-        account: account.into(),
-        kind,
-        amount: amount.into(),
-    }
+    LedgerRow { id: id.to_string(), account: account.into(), kind, amount: amount.into() }
 }
 
 #[test]
@@ -40,11 +29,7 @@ fn a_rewrite_changes_the_events_the_state_and_every_view() {
         .state_is(&sam, |account| account.owner == Some("".into()))
         .view::<AccountHolder>(
             "sam-1",
-            Holder {
-                owner: Some(Str::default()),
-                balance: 100.into(),
-                folded: 2,
-            },
+            Holder { owner: Some(Str::default()), balance: 100.into(), folded: 2 },
         )
         // What `given` recorded stays seen: a `then` sees only what commits later.
         .when(deposit("sam-1", 5))
@@ -91,25 +76,11 @@ fn a_projection_replaces_the_entries_it_appended_and_they_keep_their_seq() {
     Story::new(bank())
         .stub::<Score>()
         .scenario()
-        .given(
-            &sam,
-            [opened("sam"), deposited(100, 100), deposited(50, 150)],
-        )
-        .rewrite(
-            &sam,
-            RestateBalances {
-                balance_after: 7.into(),
-            },
-        )
+        .given(&sam, [opened("sam"), deposited(100, 100), deposited(50, 150)])
+        .rewrite(&sam, RestateBalances { balance_after: 7.into() })
         .streamed::<AccountCard, _>("sam-1", [card(7, 3), card(7, 4)])
         .state_is(&sam, |account| account.balance == 7)
-        .view::<AccountSummary>(
-            "sam-1",
-            Summary {
-                balance: 7.into(),
-                movements: 2,
-            },
-        )
+        .view::<AccountSummary>("sam-1", Summary { balance: 7.into(), movements: 2 })
         .when(deposit("sam-1", 1))
         .then(&sam, [deposited(1, 8)])
         .streamed::<AccountCard, _>("sam-1", [card(8, 5)])
@@ -132,11 +103,7 @@ fn a_removed_event_leaves_a_gap_and_the_instance_keeps_its_version() {
         .scenario()
         .given(
             &sam,
-            [
-                opened("sam"),
-                AccountEvent::AccountFlagged { risk: 90.into() },
-                deposited(100, 100),
-            ],
+            [opened("sam"), AccountEvent::AccountFlagged { risk: 90.into() }, deposited(100, 100)],
         )
         .rewrite(&sam, ClearFlags)
         .state_is(&sam, |account| !account.flagged && account.balance == 100)
@@ -159,12 +126,7 @@ fn a_rewrite_that_breaks_an_invariant_fails_the_story_and_changes_nothing() {
     let failed = story()
         .scenario()
         .given(&sam, [opened("sam"), deposited(100, 100)])
-        .rewrite(
-            &sam,
-            RestateBalances {
-                balance_after: Int::new(-1),
-            },
-        )
+        .rewrite(&sam, RestateBalances { balance_after: Int::new(-1) })
         .outcome()
         .expect_err("the rewrite is refused");
     assert_eq!(failed.step(), 2);
@@ -284,22 +246,11 @@ fn a_projection_given_none_of_the_variants_a_rewrite_changes_need_not_follow_it(
         .scenario()
         .given(
             &sam,
-            [
-                opened("sam"),
-                deposited(100, 100),
-                AccountEvent::AccountFlagged { risk: 1.into() },
-            ],
+            [opened("sam"), deposited(100, 100), AccountEvent::AccountFlagged { risk: 1.into() }],
         )
-        .rewrite(
-            &sam,
-            ForgetOwner {
-                owner: "sam".into(),
-            },
-        )
+        .rewrite(&sam, ForgetOwner { owner: "sam".into() })
         .rewrite(&sam, ClearFlags)
-        .state_is(&sam, |account| {
-            account.owner == Some(Str::default()) && !account.flagged
-        })
+        .state_is(&sam, |account| account.owner == Some(Str::default()) && !account.flagged)
         .check();
 }
 
@@ -344,13 +295,7 @@ fn a_rewrite_handler_replaces_only_in_a_stream_it_writes() {
     let sam = Account::at("sam-1");
     let failed = Story::new(model)
         .scenario()
-        .given(
-            &sam,
-            [
-                opened("sam"),
-                AccountEvent::AccountFlagged { risk: 1.into() },
-            ],
-        )
+        .given(&sam, [opened("sam"), AccountEvent::AccountFlagged { risk: 1.into() }])
         .rewrite(&sam, ClearFlags)
         .outcome()
         .expect_err("the projection does not write the stream");
@@ -362,10 +307,7 @@ fn a_rewrite_handler_replaces_only_in_a_stream_it_writes() {
 
 #[test]
 fn a_rewrite_the_model_does_not_list_fails_the_story() {
-    let model = Model::builder("Accounts")
-        .aggregate::<Account>()
-        .build()
-        .expect("a model");
+    let model = Model::builder("Accounts").aggregate::<Account>().build().expect("a model");
     let sam = Account::at("sam-1");
     let failed = Story::new(model)
         .scenario()
@@ -394,12 +336,7 @@ impl Saga for Erase {
         let mut changed = 0;
         for account in accounts {
             let receipt = cx
-                .rewrite(
-                    &Account::at(account),
-                    ForgetOwner {
-                        owner: owner.as_str().into(),
-                    },
-                )
+                .rewrite(&Account::at(account), ForgetOwner { owner: owner.as_str().into() })
                 .await
                 .expect("forgetting a name breaks no invariant");
             changed += receipt.changed;

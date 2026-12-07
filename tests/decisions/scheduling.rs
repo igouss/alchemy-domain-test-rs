@@ -33,10 +33,7 @@ fn a_decisions_command_cannot_be_scheduled() {
         .unwrap();
     let failed = Story::new(model)
         .scenario()
-        .when(Deposit {
-            account: "a".into(),
-            amount: 1,
-        })
+        .when(Deposit { account: "a".into(), amount: 1 })
         .then(&Account::at("a"), [deposited(1)])
         .outcome()
         .expect_err("the policy dies");
@@ -45,17 +42,11 @@ fn a_decisions_command_cannot_be_scheduled() {
         "a policy or projection failed: policy Later ← Deposited (Account/a#1) died: TransferMoney cannot be scheduled"
     );
     // Nor can a command nothing in the model decides.
-    let model = Model::builder("Undecided")
-        .aggregate::<Account>()
-        .policy::<Later>()
-        .build()
-        .unwrap();
+    let model =
+        Model::builder("Undecided").aggregate::<Account>().policy::<Later>().build().unwrap();
     let failed = Story::new(model)
         .scenario()
-        .when(Deposit {
-            account: "a".into(),
-            amount: 1,
-        })
+        .when(Deposit { account: "a".into(), amount: 1 })
         .then(&Account::at("a"), [deposited(1)])
         .outcome()
         .expect_err("the policy dies");

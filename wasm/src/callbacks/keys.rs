@@ -22,17 +22,11 @@ fn targets(answer: &JsValue, route: Option<&Name>, what: &str) -> Result<Vec<To>
         return Ok(found);
     }
     if answer.is_object() && js::has(answer, "key") {
-        let route = js::get(answer, "route")
-            .as_string()
-            .map(Name::from)
-            .or_else(|| route.cloned());
+        let route = js::get(answer, "route").as_string().map(Name::from).or_else(|| route.cloned());
         let key = js::key(&js::get(answer, "key"), what)?;
         return Ok(vec![To { key, route }]);
     }
-    Ok(vec![To {
-        key: js::key(answer, what)?,
-        route: route.cloned(),
-    }])
+    Ok(vec![To { key: js::key(answer, what)?, route: route.cloned() }])
 }
 
 /// One event a `keyOf` keys: the stream it came from, the source's state

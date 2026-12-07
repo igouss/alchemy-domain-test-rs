@@ -21,21 +21,13 @@ fn opened(owner: &str) -> AccountEvent {
     }
 }
 fn deposit(account: &str, amount: i64) -> DepositMoney {
-    DepositMoney {
-        account_id: account.into(),
-        amount: amount.into(),
-    }
+    DepositMoney { account_id: account.into(), amount: amount.into() }
 }
 fn deposited(amount: i64, balance_after: i64) -> AccountEvent {
-    AccountEvent::MoneyDeposited {
-        amount: amount.into(),
-        balance_after: balance_after.into(),
-    }
+    AccountEvent::MoneyDeposited { amount: amount.into(), balance_after: balance_after.into() }
 }
 fn sam() -> ForAccount {
-    ForAccount {
-        account: "sam-1".into(),
-    }
+    ForAccount { account: "sam-1".into() }
 }
 fn customer(name: &str) -> CurrentActor {
     CurrentActor::Customer(name.into())
@@ -60,9 +52,7 @@ impl Matches<LedgerRow> for Amount {
 
 /// Sam's account, opened.
 fn opened_account() -> Scenario {
-    story()
-        .scenario()
-        .given(&Account::at("sam-1"), [opened("sam")])
+    story().scenario().given(&Account::at("sam-1"), [opened("sam")])
 }
 
 /// Sam's account, opened, with these deposits (at least one).
@@ -75,9 +65,8 @@ fn deposits(amounts: &[i64]) -> Scenario<After<DepositMoney>> {
         .then(&account, [deposited(*first, balance)]);
     for amount in rest {
         balance += amount;
-        scenario = scenario
-            .when(deposit("sam-1", *amount))
-            .then(&account, [deposited(*amount, balance)]);
+        scenario =
+            scenario.when(deposit("sam-1", *amount)).then(&account, [deposited(*amount, balance)]);
     }
     scenario
 }
@@ -89,13 +78,9 @@ fn reads_rows_a_projection_wrote_and_refuses_who_the_handler_refuses() {
         .query_rows::<AccountMovements>(sam(), PageOptions::new(), [Amount(10), Amount(20)])
         .provide(customer("kim"))
         .query_rejected::<AccountMovements>(sam())
-        .rejected(NotYourAccount {
-            account: "sam-1".into(),
-        })
+        .rejected(NotYourAccount { account: "sam-1".into() })
         .query_page_rejected::<AccountMovements>(sam(), PageOptions::new().take(1))
-        .rejected(NotYourAccount {
-            account: "sam-1".into(),
-        })
+        .rejected(NotYourAccount { account: "sam-1".into() })
         .check();
 }
 
@@ -107,10 +92,7 @@ fn pages_by_cursor_and_clamps_take_to_the_declared_maximum() {
         .query_page::<AccountMovements>(
             sam(),
             PageOptions::new(),
-            Page {
-                entries: vec![row(2, 1), row(3, 2)],
-                cursor: Some("Account/sam-1:3".into()),
-            },
+            Page { entries: vec![row(2, 1), row(3, 2)], cursor: Some("Account/sam-1:3".into()) },
         )
         .query_rows::<AccountMovements>(
             sam(),
@@ -135,15 +117,7 @@ fn pages_by_cursor_and_clamps_take_to_the_declared_maximum() {
         )
         .check();
     let page = |take| Take { default: 2, max: 3 }.clamp(take);
-    assert_eq!(
-        [
-            page(None),
-            page(Some(0)),
-            page(Some(2)),
-            page(Some(i64::MAX))
-        ],
-        [2, 1, 2, 3]
-    );
+    assert_eq!([page(None), page(Some(0)), page(Some(2)), page(Some(i64::MAX))], [2, 1, 2, 3]);
     assert_eq!(Take::DEFAULT.clamp(None), 50);
 }
 
@@ -208,20 +182,14 @@ impl AnswersPages for Owners {
         ask: &Ask<'_>,
     ) -> Exit<Page<Str>, Never> {
         let owner = ask.world().state(&Account::at(&input.account)).owner;
-        Exit::Success(Page {
-            entries: owner.into_iter().collect(),
-            cursor: None,
-        })
+        Exit::Success(Page { entries: owner.into_iter().collect(), cursor: None })
     }
 }
 
 #[test]
 fn a_paged_query_with_nothing_to_build_is_registered_by_type() {
-    let model = Model::builder("Owners")
-        .aggregate::<Account>()
-        .paged_query::<Owners>()
-        .build()
-        .unwrap();
+    let model =
+        Model::builder("Owners").aggregate::<Account>().paged_query::<Owners>().build().unwrap();
     Story::new(model)
         .scenario()
         .given(&Account::at("sam-1"), [opened("sam")])
@@ -234,13 +202,8 @@ fn ledgers(take: Take) -> Story {
     let model = Model::builder("Ledgers")
         .aggregate::<Account>()
         .aggregate::<Transfer>()
-        .projection_with(|resources| Ledger {
-            store: resources.shared(),
-        })
-        .paged_query_with(move |resources| LargeMovementsOf {
-            store: resources.shared(),
-            take,
-        })
+        .projection_with(|resources| Ledger { store: resources.shared() })
+        .paged_query_with(move |resources| LargeMovementsOf { store: resources.shared(), take })
         .build()
         .unwrap();
     Story::new(model)
@@ -251,10 +214,7 @@ fn a_handler_scopes_a_cross_key_result_to_what_the_caller_may_see() {
     let (sam, kim) = (Account::at("sam-1"), Account::at("kim-1"));
     ledgers(Take::DEFAULT)
         .scenario()
-        .given(
-            &sam,
-            [opened("sam"), deposited(500, 500), deposited(5, 505)],
-        )
+        .given(&sam, [opened("sam"), deposited(500, 500), deposited(5, 505)])
         .given(&kim, [opened("kim"), deposited(700, 700)])
         .provide(customer("sam"))
         .query_rows::<LargeMovementsOf>(100, PageOptions::new(), [row(2, 500)])
@@ -282,36 +242,24 @@ fn a_paged_query_takes_its_page_sizes_from_the_value_each_run_builds() {
 
 #[test]
 fn a_paged_query_asked_for_one_answer_answers_its_first_page_at_its_default_size() {
-    let first = Page {
-        entries: vec![row(2, 1), row(3, 2)],
-        cursor: Some("Account/sam-1:3".into()),
-    };
+    let first =
+        Page { entries: vec![row(2, 1), row(3, 2)], cursor: Some("Account/sam-1:3".into()) };
     deposits(&[1, 2, 3])
         .provide(customer("sam"))
         .query::<AccountMovements>(sam(), first.clone())
         .query_is::<AccountMovements>(sam(), move |page| {
-            (*page == first)
-                .then_some(())
-                .ok_or_else(|| format!("{page:?}"))
+            (*page == first).then_some(()).ok_or_else(|| format!("{page:?}"))
         })
         .provide(customer("kim"))
         .query_rejected::<AccountMovements>(sam())
-        .rejected(NotYourAccount {
-            account: "sam-1".into(),
-        })
+        .rejected(NotYourAccount { account: "sam-1".into() })
         .check();
 }
 
 #[test]
 fn answers_a_single_result() {
     deposits(&[10, 32])
-        .query::<AccountTotal>(
-            sam(),
-            Total {
-                total: 42.into(),
-                movements: 2,
-            },
-        )
+        .query::<AccountTotal>(sam(), Total { total: 42.into(), movements: 2 })
         .check();
 }
 
@@ -358,32 +306,12 @@ fn a_query_step_says_how_the_answer_differs_from_what_it_expects() {
         rejected.reason(),
         "Query: AccountMovements was rejected with NotYourAccount { account: \"sam-1\" }"
     );
-    let answered = opened_account()
-        .query_rejected::<AccountTotal>(sam())
+    let answered = opened_account().query_rejected::<AccountTotal>(sam()).outcome().unwrap_err();
+    assert_eq!(answered.reason(), "Query: expected AccountTotal to be rejected, it answered");
+    let unknown = Story::new(Model::builder("Bare").aggregate::<Account>().build().unwrap())
+        .scenario()
+        .query::<AccountTotal>(sam(), Total { total: 0.into(), movements: 0 })
         .outcome()
         .unwrap_err();
-    assert_eq!(
-        answered.reason(),
-        "Query: expected AccountTotal to be rejected, it answered"
-    );
-    let unknown = Story::new(
-        Model::builder("Bare")
-            .aggregate::<Account>()
-            .build()
-            .unwrap(),
-    )
-    .scenario()
-    .query::<AccountTotal>(
-        sam(),
-        Total {
-            total: 0.into(),
-            movements: 0,
-        },
-    )
-    .outcome()
-    .unwrap_err();
-    assert_eq!(
-        unknown.reason(),
-        "Query: AccountTotal is not in the model's `queries`"
-    );
+    assert_eq!(unknown.reason(), "Query: AccountTotal is not in the model's `queries`");
 }

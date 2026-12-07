@@ -25,10 +25,8 @@ pub fn decide_across(
 ) -> Result<Result<Vec<Answered>, JsVal>, Fault> {
     let decision_def = &def.decisions[decision];
     let what = || format!("{}.decide", decision_def.name);
-    let streams: Vec<String> = read
-        .iter()
-        .map(|(aggregate, id, _, _)| format!("{aggregate}/{id}"))
-        .collect();
+    let streams: Vec<String> =
+        read.iter().map(|(aggregate, id, _, _)| format!("{aggregate}/{id}")).collect();
     let reads = (read.iter().zip(&streams))
         .map(|((_, id, state, version), stream)| {
             Ok(js::object(&[
@@ -49,12 +47,7 @@ pub fn decide_across(
     ]);
     let decided = decision_def
         .decide
-        .call3(
-            &JsValue::UNDEFINED,
-            &reads,
-            &command.payload.to_js(),
-            &context,
-        )
+        .call3(&JsValue::UNDEFINED, &reads, &command.payload.to_js(), &context)
         .map_err(|error| threw(&format!("{} threw", what()), &error))?;
     if !Array::is_array(&decided) {
         if decided.is_undefined() || decided.is_null() {
@@ -71,18 +64,13 @@ pub fn decide_across(
         let event = js::get(&item, "event");
         let stream = js::get(&item, "stream").as_string();
         answered.push(
-            match stream
-                .as_ref()
-                .and_then(|stream| streams.iter().position(|s| s == stream))
-            {
+            match stream.as_ref().and_then(|stream| streams.iter().position(|s| s == stream)) {
                 Some(at) => Answered::On(at, snapshot(&event, what)?),
                 // Not recorded on an instance it read: the library refuses it
                 // (upstream's UnreadRecord), named as upstream names it,
                 // `String(item._tag ?? item)`, of the event.
                 None => Answered::Stray(
-                    js::get(&event, "_tag")
-                        .as_string()
-                        .unwrap_or_else(|| js::describe(&event)),
+                    js::get(&event, "_tag").as_string().unwrap_or_else(|| js::describe(&event)),
                 ),
             },
         );
@@ -131,11 +119,7 @@ impl<'a> Deciding<'a> {
                 found.push((read, key(&ids, name)?));
             }
         }
-        Ok(Deciding {
-            payload,
-            keys: found,
-            many,
-        })
+        Ok(Deciding { payload, keys: found, many })
     }
 }
 

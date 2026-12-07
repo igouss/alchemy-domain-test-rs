@@ -11,11 +11,7 @@ use alchemy_domain_test::prelude::*;
 pub enum CounterEvent {
     /// What was added, the id the command was sent under, and the version
     /// the instance was at before it.
-    Added {
-        by: i64,
-        command_id: String,
-        version: i64,
-    },
+    Added { by: i64, command_id: String, version: i64 },
 }
 
 #[derive(Debug)]
@@ -77,37 +73,19 @@ impl Reacts<Counter> for Echo {
         if trigger.source.id() != "c-1" {
             return;
         }
-        let echo = Add {
-            id: "c-2".into(),
-            by: by * 10,
-        };
+        let echo = Add { id: "c-2".into(), by: by * 10 };
         if let Err(Refused::CommandIdReused(_)) = cx.send_as("echo", echo).await {
-            let _ = cx
-                .send(Add {
-                    id: "reused".into(),
-                    by: 0,
-                })
-                .await;
+            let _ = cx.send(Add { id: "reused".into(), by: 0 }).await;
         }
     }
 }
 
 fn story() -> Story {
-    Story::new(
-        Model::builder("Counters")
-            .aggregate::<Counter>()
-            .policy::<Echo>()
-            .build()
-            .unwrap(),
-    )
+    Story::new(Model::builder("Counters").aggregate::<Counter>().policy::<Echo>().build().unwrap())
 }
 
 fn added(by: i64, command_id: &str, version: i64) -> CounterEvent {
-    CounterEvent::Added {
-        by,
-        command_id: command_id.into(),
-        version,
-    }
+    CounterEvent::Added { by, command_id: command_id.into(), version }
 }
 
 fn add(id: &str, by: i64) -> Add {
@@ -177,9 +155,6 @@ fn a_policy_sends_under_an_id_of_its_own_once_and_learns_when_another_command_to
         .when(add("c-1", 2))
         .then(&Counter::at("c-1"), [added(2, "story:8", 2)])
         .then_nothing(&Counter::at("c-2"))
-        .then(
-            &Counter::at("reused"),
-            [added(0, "policy Echo ← Added (Counter/c-1#3):1", 0)],
-        )
+        .then(&Counter::at("reused"), [added(0, "policy Echo ← Added (Counter/c-1#3):1", 0)])
         .check();
 }

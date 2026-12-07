@@ -20,11 +20,7 @@ fn a_rule_false_along_the_way_holds_in_the_end() {
         .expect("every chore ends dropped");
     assert_eq!(
         standings(&report),
-        [(
-            RuleId::new("Chores", "EveryChoreIsDropped"),
-            RuleKind::Eventually,
-            Standing::Checked
-        )]
+        [(RuleId::new("Chores", "EveryChoreIsDropped"), RuleKind::Eventually, Standing::Checked)]
     );
     assert_eq!(report.rules[0].seen, 1);
     assert_eq!(report.sequences, 1);

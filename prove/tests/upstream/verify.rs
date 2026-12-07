@@ -99,18 +99,11 @@ impl Command for Capture {
 
 fn evolve(hold: &Hold, event: &EscrowEvent) -> Hold {
     match event {
-        EscrowEvent::Paid { amount } => Hold {
-            balance: hold.balance + *amount,
-            ..*hold
-        },
-        EscrowEvent::Reserved { amount } => Hold {
-            reserved: hold.reserved + *amount,
-            ..*hold
-        },
-        EscrowEvent::Captured => Hold {
-            balance: hold.balance - hold.reserved,
-            reserved: Int::new(0),
-        },
+        EscrowEvent::Paid { amount } => Hold { balance: hold.balance + *amount, ..*hold },
+        EscrowEvent::Reserved { amount } => Hold { reserved: hold.reserved + *amount, ..*hold },
+        EscrowEvent::Captured => {
+            Hold { balance: hold.balance - hold.reserved, reserved: Int::new(0) }
+        }
     }
 }
 
@@ -198,14 +191,8 @@ escrow!(
 fn escrow<A: Aggregate<Commands = (Pay, Reserve, Capture)>>() -> Verify {
     let story = Story::new(Model::builder("Escrows").aggregate::<A>().build().unwrap());
     Verify::new(&story).commands([
-        act(Pay {
-            id: "e-1".into(),
-            amount: 10.into(),
-        }),
-        act(Reserve {
-            id: "e-1".into(),
-            amount: 5.into(),
-        }),
+        act(Pay { id: "e-1".into(), amount: 10.into() }),
+        act(Reserve { id: "e-1".into(), amount: 5.into() }),
         act(Capture { id: "e-1".into() }),
     ])
 }
@@ -214,16 +201,12 @@ fn escrow<A: Aggregate<Commands = (Pay, Reserve, Capture)>>() -> Verify {
 /// started from".
 #[test]
 fn a_rule_true_and_not_proved_says_which_state_the_proof_started_from() {
-    let report = escrow::<Escrow>()
-        .prove(Prove::<Escrow>::new())
-        .run()
-        .expect("no sequence overdraws");
+    let report =
+        escrow::<Escrow>().prove(Prove::<Escrow>::new()).run().expect("no sequence overdraws");
     let overdrawn = rule(&report, &RuleId::new("Escrow", "NeverOverdrawn"));
     assert_eq!(overdrawn.standing, Standing::Checked);
-    let Some(Unproved::Verdict {
-        command: "Capture",
-        verdict: Verdict::Violated(found),
-    }) = &overdrawn.unproved
+    let Some(Unproved::Verdict { command: "Capture", verdict: Verdict::Violated(found) }) =
+        &overdrawn.unproved
     else {
         panic!("{report}")
     };
@@ -262,13 +245,10 @@ fn a_rule_true_and_not_proved_says_which_state_the_proof_started_from() {
         .join("\n")
     );
     // With the rule that rules that state out written down, both are proved.
-    let covered = escrow::<Covered>()
-        .prove(Prove::<Covered>::new())
-        .run()
-        .expect("the escrow is covered");
-    let standings: Vec<_> = (covered.rules.iter())
-        .map(|rule| (rule.id.to_string(), rule.standing))
-        .collect();
+    let covered =
+        escrow::<Covered>().prove(Prove::<Covered>::new()).run().expect("the escrow is covered");
+    let standings: Vec<_> =
+        (covered.rules.iter()).map(|rule| (rule.id.to_string(), rule.standing)).collect();
     assert_eq!(
         standings,
         [

@@ -98,9 +98,6 @@ impl ContextType {
     /// The context of type `T`, named as a report shows it: `CurrentActor`.
     #[must_use]
     pub fn of<T: 'static>() -> ContextType {
-        ContextType {
-            id: TypeId::of::<T>(),
-            name: short_type_name::<T>(),
-        }
+        ContextType { id: TypeId::of::<T>(), name: short_type_name::<T>() }
     }
 }

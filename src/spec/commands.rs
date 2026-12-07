@@ -30,10 +30,7 @@ impl<Last> Spec<Last> {
     /// is not asserted). A rejection or a defect fails the spec here.
     pub fn setup<C: Command>(self, command: C) -> Spec {
         self.then_do(|steps| {
-            steps.step(SpecStep::Setup {
-                command: Key::command::<C>(),
-                value: Val::new(command),
-            })
+            steps.step(SpecStep::Setup { command: Key::command::<C>(), value: Val::new(command) })
         })
     }
 
@@ -42,10 +39,7 @@ impl<Last> Spec<Last> {
     /// that dies fails the spec here.
     pub fn when<C: Command>(self, command: C) -> Spec<After<C>> {
         self.then_do(|steps| {
-            steps.step(SpecStep::When {
-                command: Key::command::<C>(),
-                value: Val::new(command),
-            })
+            steps.step(SpecStep::When { command: Key::command::<C>(), value: Val::new(command) })
         })
     }
 

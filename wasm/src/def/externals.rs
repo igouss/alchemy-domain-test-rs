@@ -27,9 +27,8 @@ impl ModelDef {
 
     /// The operations of a system, by index.
     pub fn operations_of(&self, system: &str) -> Result<Vec<usize>, JsValue> {
-        let found: Vec<usize> = (0..self.operations.len())
-            .filter(|at| self.operations[*at].system == system)
-            .collect();
+        let found: Vec<usize> =
+            (0..self.operations.len()).filter(|at| self.operations[*at].system == system).collect();
         if found.is_empty() {
             return Err(self.missing("external system", system));
         }
@@ -46,10 +45,7 @@ pub(super) fn read_operations(def: &JsValue) -> Result<Vec<OperationDef>, JsValu
             return Err(invalid(format!("two external systems are named {system}")));
         }
         for op in js::strings(&get(&x, "operations"), &format!("{system}.operations"))? {
-            operations.push(OperationDef {
-                system: system.clone(),
-                name: Name::from(op),
-            });
+            operations.push(OperationDef { system: system.clone(), name: Name::from(op) });
         }
     }
     Ok(operations)

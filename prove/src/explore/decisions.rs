@@ -83,18 +83,10 @@ impl Run {
         }
         for other in (1..n).rev() {
             let mut fork = self.taken.clone();
-            fork.push(Step {
-                kind: Kind::Choice(n),
-                value: other,
-                at,
-            });
+            fork.push(Step { kind: Kind::Choice(n), value: other, at });
             self.forks.push(fork);
         }
-        self.taken.push(Step {
-            kind: Kind::Choice(n),
-            value: 0,
-            at,
-        });
+        self.taken.push(Step { kind: Kind::Choice(n), value: 0, at });
         Ok(0)
     }
 
@@ -106,12 +98,7 @@ impl Run {
         };
         let solver = solver.clone();
         trace(|| {
-            format!(
-                "  branch at {}:{} (decision {})",
-                at.file(),
-                at.line(),
-                self.taken.len() + 1
-            )
+            format!("  branch at {}:{} (decision {})", at.file(), at.line(), self.taken.len() + 1)
         });
         if let Some(value) = self.replay(Kind::Branch, at)? {
             let side = value == 1;
@@ -128,20 +115,14 @@ impl Run {
                     "the solver could not decide a branch at {}:{}{}",
                     at.file(),
                     at.line(),
-                    solver
-                        .get_reason_unknown()
-                        .map_or_else(String::new, |r| format!(": {r}"))
+                    solver.get_reason_unknown().map_or_else(String::new, |r| format!(": {r}"))
                 ));
             }
         }
         let side = match (yes != SatResult::Unsat, no != SatResult::Unsat) {
             (true, true) => {
                 let mut fork = self.taken.clone();
-                fork.push(Step {
-                    kind: Kind::Branch,
-                    value: 0,
-                    at,
-                });
+                fork.push(Step { kind: Kind::Branch, value: 0, at });
                 self.forks.push(fork);
                 true
             }
@@ -149,11 +130,7 @@ impl Run {
             (false, true) => false,
             (false, false) => return Err(Abort::Infeasible),
         };
-        self.taken.push(Step {
-            kind: Kind::Branch,
-            value: usize::from(side),
-            at,
-        });
+        self.taken.push(Step { kind: Kind::Branch, value: usize::from(side), at });
         let taken = if side { cond.clone() } else { cond.not() };
         solver.assert(&taken);
         self.path.push(taken);

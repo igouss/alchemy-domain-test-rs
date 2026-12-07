@@ -55,14 +55,8 @@ impl Delivery {
             (DomainAttribute::Source.into(), (*self.stream).into()),
             (DomainAttribute::Seq.into(), self.seq.into()),
             (DomainAttribute::Event.into(), self.event.tag().into()),
-            (
-                DomainAttribute::CommandId.into(),
-                self.cause.command_id.as_str().into(),
-            ),
-            (
-                DomainAttribute::CorrelationId.into(),
-                self.cause.correlation_id.as_str().into(),
-            ),
+            (DomainAttribute::CommandId.into(), self.cause.command_id.as_str().into()),
+            (DomainAttribute::CorrelationId.into(), self.cause.correlation_id.as_str().into()),
         ]
     }
 
@@ -123,11 +117,7 @@ pub(crate) struct DeliveryId {
 impl DeliveryId {
     /// A committed event's.
     pub fn committed(stream: Rc<str>, seq: u64) -> Self {
-        DeliveryId {
-            stream,
-            seq,
-            emitted: Vec::new(),
-        }
+        DeliveryId { stream, seq, emitted: Vec::new() }
     }
 
     /// The `n`th event a view key emitted for this delivery.
@@ -135,11 +125,7 @@ impl DeliveryId {
     pub fn emitted(&self, view: &Name, key: &str, n: u64) -> Self {
         let mut emitted = self.emitted.clone();
         emitted.push((view.clone(), key.to_string(), n));
-        DeliveryId {
-            stream: self.stream.clone(),
-            seq: self.seq,
-            emitted,
-        }
+        DeliveryId { stream: self.stream.clone(), seq: self.seq, emitted }
     }
 }
 

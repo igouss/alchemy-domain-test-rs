@@ -101,9 +101,7 @@ impl Handles<Deposit> for Ledger {
         if c.amount <= 0 || c.amount > 1_000 || s.balance > 1_000_000 {
             return Err("out of range");
         }
-        Ok(vec![LedgerEvent::Moved {
-            balance: s.balance + c.amount,
-        }])
+        Ok(vec![LedgerEvent::Moved { balance: s.balance + c.amount }])
     }
     fn reply(_: &LedgerState, _: &Deposit) {}
 }
@@ -123,20 +121,13 @@ impl Handles<Withdraw> for Ledger {
         if c.amount <= 0 || c.amount > s.balance {
             return Err("not that much");
         }
-        Ok(vec![LedgerEvent::Moved {
-            balance: s.balance - c.amount,
-        }])
+        Ok(vec![LedgerEvent::Moved { balance: s.balance - c.amount }])
     }
     fn reply(_: &LedgerState, _: &Withdraw) {}
 }
 
 fn ledger() -> Story {
-    Story::new(
-        Model::builder("Bank")
-            .aggregate::<Ledger>()
-            .build()
-            .unwrap(),
-    )
+    Story::new(Model::builder("Bank").aggregate::<Ledger>().build().unwrap())
 }
 
 fn moves() -> Verify {

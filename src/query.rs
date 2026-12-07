@@ -57,28 +57,19 @@ pub struct Waits(Vec<(Wait, Option<TypeId>)>);
 impl Waits {
     /// It waits for the projection `P`.
     pub fn projection<P: Projection>(&mut self) -> &mut Self {
-        self.0.push((
-            Wait::Projection(Name::of_static(P::NAME)),
-            Some(TypeId::of::<P>()),
-        ));
+        self.0.push((Wait::Projection(Name::of_static(P::NAME)), Some(TypeId::of::<P>())));
         self
     }
 
     /// It waits for the view `V`.
     pub fn view<V: View>(&mut self) -> &mut Self {
-        self.0.push((
-            Wait::View(Name::of_static(V::NAME)),
-            Some(TypeId::of::<V>()),
-        ));
+        self.0.push((Wait::View(Name::of_static(V::NAME)), Some(TypeId::of::<V>())));
         self
     }
 
     /// It waits for the stream `S`.
     pub fn stream<S: Stream>(&mut self) -> &mut Self {
-        self.0.push((
-            Wait::Stream(Name::of_static(S::NAME)),
-            Some(TypeId::of::<S>()),
-        ));
+        self.0.push((Wait::Stream(Name::of_static(S::NAME)), Some(TypeId::of::<S>())));
         self
     }
 }
@@ -87,11 +78,7 @@ impl Waits {
 fn typed_query<Q: Query>(spec: QuerySpec) -> QuerySpec {
     let mut waits = Waits::default();
     Q::waits_for(&mut waits);
-    QuerySpec {
-        ty: Some(TypeId::of::<Q>()),
-        waits: waits.0,
-        ..spec
-    }
+    QuerySpec { ty: Some(TypeId::of::<Q>()), waits: waits.0, ..spec }
 }
 
 /// The handler of a query that answers one result: a question answered from
@@ -155,10 +142,7 @@ pub struct Take {
 
 impl Take {
     /// Upstream's defaults: 50 rows a page, 500 at most.
-    pub const DEFAULT: Take = Take {
-        default: 50,
-        max: 500,
-    };
+    pub const DEFAULT: Take = Take { default: 50, max: 500 };
 
     /// How many rows a caller asking for `take` gets: the default when it
     /// does not say, else `take` between 1 and the maximum.
@@ -238,9 +222,7 @@ pub struct Ask<'a> {
 
 impl fmt::Debug for Ask<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Ask")
-            .field("now", &self.now)
-            .finish_non_exhaustive()
+        f.debug_struct("Ask").field("now", &self.now).finish_non_exhaustive()
     }
 }
 
@@ -303,11 +285,7 @@ impl<M: fmt::Debug> fmt::Debug for Rows<M> {
 impl<Row, M: Matches<Row>> Matches<Page<Row>> for Rows<M> {
     fn matches(&self, actual: &Page<Row>) -> bool {
         self.0.len() == actual.entries.len()
-            && self
-                .0
-                .iter()
-                .zip(&actual.entries)
-                .all(|(m, row)| m.matches(row))
+            && self.0.iter().zip(&actual.entries).all(|(m, row)| m.matches(row))
     }
 }
 

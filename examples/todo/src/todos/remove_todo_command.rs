@@ -21,8 +21,6 @@ pub fn remove_todo<T: TodoStore>(
 ) -> Exit<(), NoSuchTodo> {
     match app.store.delete(&remove.id) {
         Some(_) => Exit::Success(()),
-        None => Exit::Failure(NoSuchTodo {
-            id: remove.id.clone(),
-        }),
+        None => Exit::Failure(NoSuchTodo { id: remove.id.clone() }),
     }
 }

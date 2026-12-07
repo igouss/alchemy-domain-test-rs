@@ -27,10 +27,7 @@ impl StoryRun<'_, '_> {
         fail: impl Fail,
     ) -> Result<(), StepFailed> {
         self.known(|model| model.saga_of(saga), fail)?;
-        let signal = SignalKey {
-            run: RunKey::new(saga.name.clone(), key),
-            signal: signal.clone(),
-        };
+        let signal = SignalKey { run: RunKey::new(saga.name.clone(), key), signal: signal.clone() };
         self.rt.state_mut().signal(signal, value.clone());
         self.settle().await
     }
@@ -47,9 +44,7 @@ impl StoryRun<'_, '_> {
         let inner = self.rt.state();
         let actual = inner.sagas.get(&run);
         if let Err((expected, actual)) = check(actual) {
-            return Err(fail(format!(
-                "{saga}\n  expected {expected}\n  actual   {actual}"
-            )));
+            return Err(fail(format!("{saga}\n  expected {expected}\n  actual   {actual}")));
         }
         if matches!(actual, Some(RunStatus::Died(_))) {
             self.asserted_deaths.insert(run);

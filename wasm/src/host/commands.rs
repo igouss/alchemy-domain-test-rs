@@ -79,11 +79,7 @@ impl JsHost {
             let stream = self.instance(aggregate, id, "unschedule")?;
             let command_id = js::string(command_id, "unschedule's commandId")?;
             let caller = self.caller(options, "unschedule")?;
-            Ok(shapes::unscheduled(host.unschedule_on(
-                &stream,
-                &command_id,
-                &caller,
-            )))
+            Ok(shapes::unscheduled(host.unschedule_on(&stream, &command_id, &caller)))
         })
     }
 }

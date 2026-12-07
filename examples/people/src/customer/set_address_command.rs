@@ -38,9 +38,7 @@ impl Handles<SetAddress> for ContactDetails {
         if command.customer_id != command.address.subject() {
             return Err(NotYourAddress);
         }
-        Ok(vec![ContactEvent::AddressSet {
-            address: command.address.clone(),
-        }])
+        Ok(vec![ContactEvent::AddressSet { address: command.address.clone() }])
     }
     fn reply(_: &Contact, _: &SetAddress) {}
 }

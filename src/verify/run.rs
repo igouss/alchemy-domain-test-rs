@@ -30,11 +30,8 @@ impl Verifiable for OfModel {
         let mut tally = Tally::default();
         let mut stopped = None;
         if undone.is_empty() {
-            let runs = ModelRuns {
-                of: &verify.of,
-                actions: &verify.actions,
-                wiring: verify.wiring(),
-            };
+            let runs =
+                ModelRuns { of: &verify.of, actions: &verify.actions, wiring: verify.wiring() };
             match tally.search(&runs, &verify.bounds).await {
                 Ok(()) => {}
                 Err(Halt::Budget(why)) => undone.push(why),
@@ -77,14 +74,8 @@ impl Verifiable for OfModel {
             relocked = locked.relocked;
             unread = locked.unread;
         }
-        let report = Report {
-            rules,
-            sequences: tally.sequences,
-            stopped,
-            proofs,
-            relocked,
-            unread,
-        };
+        let report =
+            Report { rules, sequences: tally.sequences, stopped, proofs, relocked, unread };
         NotVerified::unless(failures(&report, &tally.kept, undone), report)
     }
 }
@@ -109,10 +100,7 @@ impl Verify {
             _ => None,
         };
         let undecided = self.actions.iter().filter_map(|action| {
-            model
-                .command(&action.sending.key)
-                .err()
-                .map(|problem| problem.to_string())
+            model.command(&action.sending.key).err().map(|problem| problem.to_string())
         });
         refused.into_iter().chain(undecided).collect()
     }
@@ -163,10 +151,7 @@ impl Runs for ModelRuns<'_> {
     /// real code failing on a sequence, with the command being sent when it
     /// died, if one was.
     fn died(&self, done: &mut Done<Self>, defect: String) -> Result<(), Stopped> {
-        done.trace.push(Did::Died {
-            sending: done.doing.take(),
-            defect: defect.clone(),
-        });
+        done.trace.push(Did::Died { sending: done.doing.take(), defect: defect.clone() });
         Err(Stopped::new(ModelProperty::NeverDies, defect, &done.trace))
     }
 }
@@ -194,20 +179,15 @@ impl ModelRuns<'_> {
     ) -> Result<(), Stopped> {
         for _ in 0..1000 {
             if let Err(detail) = settle(rt, picks).await {
-                return Err(Stopped::new(
-                    ModelProperty::Settles,
-                    detail.to_string(),
-                    trace,
-                ));
+                return Err(Stopped::new(ModelProperty::Settles, detail.to_string(), trace));
             }
             let mut inner = rt.state_mut();
             if inner.calls.is_empty() {
                 return Ok(());
             }
             let call = inner.calls.remove(0);
-            let Some(answers) = (self.of.answers)
-                .get(&call.operation.key)
-                .filter(|answers| !answers.is_empty())
+            let Some(answers) =
+                (self.of.answers).get(&call.operation.key).filter(|answers| !answers.is_empty())
             else {
                 return Err(Stopped::new(
                     ModelProperty::AnswersEveryCall,
@@ -227,11 +207,7 @@ impl ModelRuns<'_> {
             *call.how.slot.borrow_mut() = Some(answer.clone().into());
             inner.wake(call.how.task);
         }
-        Err(Stopped::new(
-            ModelProperty::Settles,
-            "it keeps calling external systems",
-            trace,
-        ))
+        Err(Stopped::new(ModelProperty::Settles, "it keeps calling external systems", trace))
     }
 
     /// Hold the model, settled, against its rules: each rule it breaks is
@@ -246,10 +222,7 @@ impl ModelRuns<'_> {
         if let Some(death) = inner.deaths.first() {
             return Err(Stopped::new(
                 ModelProperty::NoSagaDies,
-                format!(
-                    "saga {} run {} died with {}",
-                    death.run.saga, death.run.key, death.defect
-                ),
+                format!("saga {} run {} died with {}", death.run.saga, death.run.key, death.defect),
                 &done.trace,
             ));
         }

@@ -187,11 +187,7 @@ pub struct Run<S: Saga> {
 
 impl<S: Saga> Clone for Run<S> {
     fn clone(&self) -> Self {
-        Run {
-            cx: self.cx.clone(),
-            key: self.key.clone(),
-            saga: PhantomData,
-        }
+        Run { cx: self.cx.clone(), key: self.key.clone(), saga: PhantomData }
     }
 }
 
@@ -204,11 +200,7 @@ impl<S: Saga> fmt::Debug for Run<S> {
 impl<S: Saga> Run<S> {
     /// The run of `S` under `key`, as `cx` reaches it.
     pub(crate) fn new(cx: Effects, key: String) -> Run<S> {
-        Run {
-            cx,
-            key,
-            saga: PhantomData,
-        }
+        Run { cx, key, saga: PhantomData }
     }
 
     /// The run's key.
@@ -225,10 +217,7 @@ impl<S: Saga> Run<S> {
 
     /// Complete a signal the run waits for, or will: upstream's `run.signal`.
     pub fn signal<G: Signal>(&self, value: G::Value) {
-        let signal = SignalKey {
-            run: self.run(),
-            signal: Name::of_static(G::NAME),
-        };
+        let signal = SignalKey { run: self.run(), signal: Name::of_static(G::NAME) };
         self.cx.signal_run(signal, Val::new(value));
     }
 
@@ -318,16 +307,10 @@ pub(crate) fn saga_spec<S: Saga>(make: impl Fn(&mut Resources) -> S + 'static) -
                     let why = format!("{} was started with another input type", S::NAME);
                     return die(cx.runtime(), why).await;
                 };
-                saga.run(cx, key, input)
-                    .await
-                    .map(Val::new)
-                    .map_err(Val::new)
+                saga.run(cx, key, input).await.map(Val::new).map_err(Val::new)
             })
         });
         Ok(handler)
     });
-    SagaSpec {
-        ty: Some(TypeId::of::<S>()),
-        ..spec
-    }
+    SagaSpec { ty: Some(TypeId::of::<S>()), ..spec }
 }

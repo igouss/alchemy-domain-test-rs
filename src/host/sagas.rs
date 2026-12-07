@@ -78,12 +78,7 @@ impl Host {
     /// # Errors
     /// The model runs no saga `S`.
     pub fn signal<S: Saga, G: Signal>(&self, key: &str, value: G::Value) -> Result<(), NotInModel> {
-        self.signal_keyed(
-            &Key::of::<S>(S::NAME),
-            key,
-            &Name::of_static(G::NAME),
-            Val::new(value),
-        )
+        self.signal_keyed(&Key::of::<S>(S::NAME), key, &Name::of_static(G::NAME), Val::new(value))
     }
 
     /// Interrupt the run of `S` under a key (upstream's `run.interrupt`):
@@ -127,10 +122,7 @@ impl Host {
             parent: self.parent_of(caller),
         };
         start(&self.rt, starting);
-        Ok(SagaExecution {
-            saga: run.saga,
-            key: run.key,
-        })
+        Ok(SagaExecution { saga: run.saga, key: run.key })
     }
 
     /// Complete the signal `signal` of a run of the saga `saga`.
@@ -142,10 +134,7 @@ impl Host {
         value: Val,
     ) -> Result<(), NotInModel> {
         let run = self.run_of(saga, key)?;
-        let signal = SignalKey {
-            run,
-            signal: signal.clone(),
-        };
+        let signal = SignalKey { run, signal: signal.clone() };
         self.rt.state_mut().signal(signal, value);
         Ok(())
     }

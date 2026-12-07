@@ -77,11 +77,7 @@ pub fn read(def: &ModelDef, options: &JsValue, stubbed: &[bool]) -> Result<Vec<A
                 &get(&operations, &operation),
                 &format!("the adapter of {system}.{operation}"),
             )?;
-            read.push(Adapting {
-                operation: def.operations[at].reference(),
-                call,
-                observes_calls,
-            });
+            read.push(Adapting { operation: def.operations[at].reference(), call, observes_calls });
         }
     }
     Ok(read)
@@ -102,9 +98,6 @@ fn adapter_of(adapter: &JsValue, what: &str) -> Result<(Function, bool), JsValue
     }
     Ok((
         js::function(&get(adapter, "call"), &format!("{what}.call"))?,
-        js::flag(
-            &get(adapter, "observesCalls"),
-            &format!("{what}.observesCalls"),
-        )?,
+        js::flag(&get(adapter, "observesCalls"), &format!("{what}.observesCalls"))?,
     ))
 }

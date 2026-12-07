@@ -19,10 +19,7 @@ struct Bumped {
 }
 
 fn number<T: 'static>(value: &Val, n: impl Fn(&T) -> i64) -> Result<i64, Fault> {
-    value
-        .downcast_ref::<T>()
-        .map(n)
-        .ok_or_else(|| Fault::new("not the value it should be"))
+    value.downcast_ref::<T>().map(n).ok_or_else(|| Fault::new("not the value it should be"))
 }
 
 /// One tally, `Tally/t-1`, that never goes past ten.
@@ -32,9 +29,7 @@ fn tallies() -> Model {
         *state = Val::new(total);
         Ok(())
     })
-    .invariant("AtMostTen", |state| {
-        Ok(number::<i64>(state, |total| *total)? <= 10)
-    })
+    .invariant("AtMostTen", |state| Ok(number::<i64>(state, |total| *total)? <= 10))
     .command(CommandSpec::new(
         "Bump",
         |_| Ok("t-1".to_string()),
@@ -44,10 +39,7 @@ fn tallies() -> Model {
         },
         |state, _, _| Ok(state.clone()),
     ));
-    ModelSpec::new("Tallies")
-        .aggregate(tally)
-        .build()
-        .expect("the tallies are well defined")
+    ModelSpec::new("Tallies").aggregate(tally).build().expect("the tallies are well defined")
 }
 
 fn tally() -> StreamRef {
@@ -77,20 +69,13 @@ fn a_story_of_a_model_defined_at_run_time_enforces_its_invariants() {
 
 #[test]
 fn a_host_of_a_model_defined_at_run_time_enforces_its_invariants() {
-    let host = Host::builder(tallies())
-        .enforce_invariants()
-        .build()
-        .expect("the host builds");
-    host.send_val(Val::new(Bump { n: 4 }), SendOptions::default())
-        .expect("4 is at most ten");
+    let host = Host::builder(tallies()).enforce_invariants().build().expect("the host builds");
+    host.send_val(Val::new(Bump { n: 4 }), SendOptions::default()).expect("4 is at most ten");
     let Err(SendError::Defect(defect)) =
         host.send_val(Val::new(Bump { n: 7 }), SendOptions::default())
     else {
         panic!("the send is refused with a defect");
     };
-    assert_eq!(
-        defect.message(),
-        "Bump would leave Tally/t-1 breaking its invariant 'AtMostTen'"
-    );
+    assert_eq!(defect.message(), "Bump would leave Tally/t-1 breaking its invariant 'AtMostTen'");
     assert_eq!(host.version_on(&tally()).expect("a tally"), 1);
 }

@@ -20,9 +20,5 @@ pub(super) fn saga(def: &Rc<ModelDef>, s: usize) -> SagaSpec {
         }
     };
     let spec = SagaSpec::new(def.sagas[s].name.clone(), build);
-    if def.sagas[s].observes_runs {
-        spec.observes_runs()
-    } else {
-        spec
-    }
+    if def.sagas[s].observes_runs { spec.observes_runs() } else { spec }
 }

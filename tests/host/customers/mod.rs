@@ -25,9 +25,7 @@ use std::rc::Rc;
 pub fn customers(tables: &Rc<Tables>, after: Option<u64>) -> Model {
     let directory = tables.clone();
     customers_with(tables, after, |model| {
-        model.projection_with(move |_| Directory {
-            tables: directory.clone(),
-        })
+        model.projection_with(move |_| Directory { tables: directory.clone() })
     })
     .build()
     .expect("the customers model")
@@ -48,9 +46,7 @@ pub fn customers_with(
         .view::<Ledger>()
         .view::<Holders>();
     directory(model)
-        .projection_with(move |_| Owners {
-            tables: owners.clone(),
-        })
+        .projection_with(move |_| Owners { tables: owners.clone() })
         .projection::<Cards>()
         .stream::<Card>()
         .rewrite::<ForgetOwner>()
@@ -59,11 +55,6 @@ pub fn customers_with(
         .rewrite::<DeleteAccount>()
         .rewrite::<Reassign>()
         .rewrite::<Overdraw>()
-        .compaction_with(move |_| BringForward {
-            tables: bring.clone(),
-            after,
-        })
-        .compaction_with(move |_| Forget {
-            tables: forget.clone(),
-        })
+        .compaction_with(move |_| BringForward { tables: bring.clone(), after })
+        .compaction_with(move |_| Forget { tables: forget.clone() })
 }

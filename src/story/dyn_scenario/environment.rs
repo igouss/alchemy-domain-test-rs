@@ -26,9 +26,7 @@ impl DynScenario {
     /// nothing sealed for them opens afterwards, and every stored event and
     /// state stays as it was.
     pub fn shred(self, subject: impl Into<String>) -> Self {
-        self.step(Step::Shred {
-            subject: subject.into(),
-        })
+        self.step(Step::Shred { subject: subject.into() })
     }
 
     /// Provide a service to the commands that follow, under its name, as
@@ -46,11 +44,7 @@ impl DynScenario {
         key: ServiceKey,
         value: Rc<dyn Any>,
     ) -> Self {
-        self.step(Step::Provide {
-            service,
-            key,
-            value,
-        })
+        self.step(Step::Provide { service, key, value })
     }
 
     /// Provide a service under its name, computed for each command, as a

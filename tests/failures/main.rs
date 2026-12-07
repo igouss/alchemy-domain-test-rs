@@ -14,17 +14,11 @@ fn story() -> Story {
 }
 
 fn deposited(amount: i64, balance_after: i64) -> AccountEvent {
-    AccountEvent::MoneyDeposited {
-        amount: amount.into(),
-        balance_after: balance_after.into(),
-    }
+    AccountEvent::MoneyDeposited { amount: amount.into(), balance_after: balance_after.into() }
 }
 
 fn withdraw(amount: i64) -> WithdrawMoney {
-    WithdrawMoney {
-        account_id: "a-1".into(),
-        amount: amount.into(),
-    }
+    WithdrawMoney { account_id: "a-1".into(), amount: amount.into() }
 }
 
 fn at(text: &str) -> Timestamp {

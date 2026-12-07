@@ -21,21 +21,13 @@ fn opened(owner: &str) -> AccountEvent {
 }
 
 fn deposited(amount: i64, balance_after: i64) -> AccountEvent {
-    AccountEvent::MoneyDeposited {
-        amount: amount.into(),
-        balance_after: balance_after.into(),
-    }
+    AccountEvent::MoneyDeposited { amount: amount.into(), balance_after: balance_after.into() }
 }
 
 fn deposit(account: &str, amount: i64) -> DepositMoney {
-    DepositMoney {
-        account_id: account.into(),
-        amount: amount.into(),
-    }
+    DepositMoney { account_id: account.into(), amount: amount.into() }
 }
 
 fn forget_sam() -> ForgetOwner {
-    ForgetOwner {
-        owner: "sam".into(),
-    }
+    ForgetOwner { owner: "sam".into() }
 }

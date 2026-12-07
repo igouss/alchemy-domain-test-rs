@@ -70,10 +70,7 @@ pub(crate) enum Expecting {
     /// An answer that passes the check: a value, or a pattern.
     Answer(Check),
     /// A page whose rows (of the type named) pass the checks, in order, and no more.
-    Rows {
-        row: &'static str,
-        checks: Vec<Check>,
-    },
+    Rows { row: &'static str, checks: Vec<Check> },
     /// An answer that passes a check the spec's code holds.
     Holds,
     /// A rejection, which a `rejected` step asserts next.

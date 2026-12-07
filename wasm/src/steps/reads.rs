@@ -37,17 +37,12 @@ pub(super) fn emitted(
             let entry = |entry: &EmissionVal| {
                 let event = entry.event.downcast_ref::<JsVal>()?;
                 let state = entry.state.downcast_ref::<JsVal>()?;
-                Some(js::object(&[
-                    ("event", event.to_js()),
-                    ("state", state.to_js()),
-                ]))
+                Some(js::object(&[("event", event.to_js()), ("state", state.to_js())]))
             };
             let Some(entries) = entries.iter().map(entry).collect::<Option<js_sys::Array>>() else {
                 return false;
             };
-            check
-                .call1(&JsValue::UNDEFINED, &entries)
-                .is_ok_and(|answer| answer.is_truthy())
+            check.call1(&JsValue::UNDEFINED, &entries).is_ok_and(|answer| answer.is_truthy())
         })
     } else {
         let events = js::list(&get(step, "events"), "events")?
@@ -92,11 +87,8 @@ pub(super) fn query(
     let input = Val::new(value(step, "input")?);
     let page = shapes::page(&get(step, "page"), "page")?;
     let paged = query.paged;
-    let check = if has(step, "check") {
-        Some(js::function(&get(step, "check"), "check")?)
-    } else {
-        None
-    };
+    let check =
+        if has(step, "check") { Some(js::function(&get(step, "check"), "check")?) } else { None };
     Ok(if has(step, "rows") {
         if !paged {
             return Err(invalid(format!("rows: {name} is not a paged query")));
@@ -109,18 +101,13 @@ pub(super) fn query(
     } else if has(step, "partial") {
         let expected = partial(value(step, "partial")?);
         if paged {
-            return Err(invalid(format!(
-                "partial: {name} is a paged query; give its rows"
-            )));
+            return Err(invalid(format!("partial: {name} is a paged query; give its rows")));
         }
         sc.query(name, input, page, expected)
     } else if let Some(check) = check {
         sc.query_is(name, input, page, move |answer: &Val| {
             let given = shapes::answer(answer, paged).map_err(|fault| fault.to_string())?;
-            check
-                .call1(&JsValue::UNDEFINED, &given)
-                .map(drop)
-                .map_err(|error| js::describe(&error))
+            check.call1(&JsValue::UNDEFINED, &given).map(drop).map_err(|error| js::describe(&error))
         })
     } else {
         sc.query_rejected(name, input, page)

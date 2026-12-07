@@ -56,11 +56,7 @@ impl Aggregate for Dated {
     type Event = Int;
     type Commands = (Note, Millis);
     fn evolve(state: Tally, seen: &Int, envelope: &Envelope<'_>) -> Tally {
-        if envelope.at() >= NEW_YEAR {
-            Tally { seen: *seen }
-        } else {
-            state
-        }
+        if envelope.at() >= NEW_YEAR { Tally { seen: *seen } } else { state }
     }
     fn invariants() -> Vec<Invariant<Tally>> {
         vec![Invariant::new("NonNegative", |t| t.seen >= 0)]
@@ -79,11 +75,7 @@ impl Handles<Note> for Dated {
         "one".to_string()
     }
     fn decide(_: &Tally, command: &Note, _: &Cx<'_>) -> Result<Vec<Int>, Never> {
-        Ok(if command.amount >= 0 {
-            vec![command.amount]
-        } else {
-            Vec::new()
-        })
+        Ok(if command.amount >= 0 { vec![command.amount] } else { Vec::new() })
     }
     fn reply(_: &Tally, _: &Note) {}
 }
@@ -134,11 +126,7 @@ fn the_clock_read_out_as_milliseconds_is_not_followed() {
         panic!("Timestamp::millis on the clock is not followed\n{proof}")
     };
     assert_eq!(reason, "a symbolic Timestamp read as milliseconds");
-    assert!(
-        at.as_ref()
-            .is_some_and(|site| site.file.ends_with("clock.rs")),
-        "{proof}"
-    );
+    assert!(at.as_ref().is_some_and(|site| site.file.ends_with("clock.rs")), "{proof}");
 }
 
 /// An offer accepted by its deadline: `Accept` checks the clock against the
@@ -163,17 +151,12 @@ impl Aggregate for Offers {
     type Commands = (Accept, AcceptLate);
     fn evolve(_: Offer, event: &OfferEvent, envelope: &Envelope<'_>) -> Offer {
         let OfferEvent::Accepted { deadline } = event;
-        Offer {
-            accepted: Some(envelope.at()),
-            deadline: Some(*deadline),
-        }
+        Offer { accepted: Some(envelope.at()), deadline: Some(*deadline) }
     }
     fn invariants() -> Vec<Invariant<Offer>> {
-        vec![Invariant::new("AcceptedInTime", |offer| {
-            match (offer.accepted, offer.deadline) {
-                (Some(at), Some(by)) => at <= by,
-                _ => true,
-            }
+        vec![Invariant::new("AcceptedInTime", |offer| match (offer.accepted, offer.deadline) {
+            (Some(at), Some(by)) => at <= by,
+            _ => true,
         })]
     }
 }
@@ -193,9 +176,7 @@ impl Handles<Accept> for Offers {
         if cx.now() > command.deadline {
             return Err("too late");
         }
-        Ok(vec![OfferEvent::Accepted {
-            deadline: command.deadline,
-        }])
+        Ok(vec![OfferEvent::Accepted { deadline: command.deadline }])
     }
     fn reply(_: &Offer, _: &Accept) {}
 }
@@ -213,9 +194,7 @@ impl Handles<AcceptLate> for Offers {
         "one".to_string()
     }
     fn decide(_: &Offer, command: &AcceptLate, _: &Cx<'_>) -> Result<Vec<OfferEvent>, Never> {
-        Ok(vec![OfferEvent::Accepted {
-            deadline: command.deadline,
-        }])
+        Ok(vec![OfferEvent::Accepted { deadline: command.deadline }])
     }
     fn reply(_: &Offer, _: &AcceptLate) {}
 }
@@ -223,18 +202,8 @@ impl Handles<AcceptLate> for Offers {
 #[test]
 fn a_decide_that_compares_the_clock_with_a_deadline_is_proved_for_every_time() {
     let proof = Prove::<Offers>::new().run();
-    assert!(
-        proof
-            .verdict("AcceptedInTime", "Accept")
-            .unwrap()
-            .is_proved(),
-        "{proof}"
-    );
-    assert_eq!(
-        proof.command("Accept").unwrap().accepted,
-        Some(true),
-        "{proof}"
-    );
+    assert!(proof.verdict("AcceptedInTime", "Accept").unwrap().is_proved(), "{proof}");
+    assert_eq!(proof.command("Accept").unwrap().accepted, Some(true), "{proof}");
     // Without the check, the clock past the deadline breaks it.
     let Verdict::Violated(found) = proof.verdict("AcceptedInTime", "AcceptLate").unwrap() else {
         panic!("accepting past the deadline breaks the rule\n{proof}")
@@ -253,20 +222,12 @@ fn an_evolve_that_stores_the_commit_time_is_proved() {
     // `Offers::evolve` stores `envelope.at()`; the rule reads it back
     // against the deadline `decide` compared the clock with.
     let proof = Prove::<Offers>::new().run();
-    assert!(
-        proof
-            .verdict("AcceptedInTime", "Accept")
-            .unwrap()
-            .is_proved(),
-        "{proof}"
-    );
+    assert!(proof.verdict("AcceptedInTime", "Accept").unwrap().is_proved(), "{proof}");
     let Verdict::Violated(found) = proof.verdict("AcceptedInTime", "AcceptLate").unwrap() else {
         panic!("{proof}")
     };
     assert!(
-        found
-            .after
-            .contains(&format!("accepted: Some({})", found.now)),
+        found.after.contains(&format!("accepted: Some({})", found.now)),
         "the state after holds the commit time, the clock's\n{proof}"
     );
 }
@@ -298,11 +259,7 @@ impl Handles<Early> for Seasons {
         "one".to_string()
     }
     fn decide(_: &Tally, _: &Early, cx: &Cx<'_>) -> Result<Vec<Int>, Never> {
-        Ok(vec![if cx.now() < NEW_YEAR {
-            Int::new(-1)
-        } else {
-            Int::new(1)
-        }])
+        Ok(vec![if cx.now() < NEW_YEAR { Int::new(-1) } else { Int::new(1) }])
     }
     fn reply(_: &Tally, _: &Early) {}
 }
@@ -317,10 +274,7 @@ fn a_rule_broken_at_some_times_only_is_violated_at_a_time_the_printed_story_repr
     assert!(now < NEW_YEAR, "{proof}");
     assert_eq!(
         found.steps.first().map(ToString::to_string),
-        Some(format!(
-            ".clock(Timestamp::parse({:?}).unwrap())",
-            found.now
-        )),
+        Some(format!(".clock(Timestamp::parse({:?}).unwrap())", found.now)),
         "{proof}"
     );
     assert_eq!(
@@ -330,12 +284,7 @@ fn a_rule_broken_at_some_times_only_is_violated_at_a_time_the_printed_story_repr
     );
     // The printed steps, with a history that reaches a state put where the
     // comment says: the clock line makes Early record what the proof found.
-    let story = Story::new(
-        Model::builder("Seasons")
-            .aggregate::<Seasons>()
-            .build()
-            .unwrap(),
-    );
+    let story = Story::new(Model::builder("Seasons").aggregate::<Seasons>().build().unwrap());
     let printed = |scenario: Scenario| {
         scenario
             .given(&Seasons::at("one"), [Int::new(3)])
@@ -344,9 +293,7 @@ fn a_rule_broken_at_some_times_only_is_violated_at_a_time_the_printed_story_repr
     };
     printed(story.scenario().clock(now)).check();
     // On the story's own clock, 2026-01-01, the year has turned already.
-    let failure = printed(story.scenario())
-        .outcome()
-        .expect_err("on 2026-01-01 Early records 1");
+    let failure = printed(story.scenario()).outcome().expect_err("on 2026-01-01 Early records 1");
     let failure = failure.to_string();
     assert!(
         failure.starts_with("Then: on Seasons/one\n  expected [-1]\n  actual   [1]"),
@@ -360,12 +307,7 @@ fn verify_leaves_a_rule_broken_at_some_times_only_unproved_with_the_clock_it_bre
     // starts after it (2026-01-01) with a clock that only moves forward: it
     // sends Early on its own clock, Early records 1, and the rule is only
     // checked. The proof's counterexample says when it breaks.
-    let story = Story::new(
-        Model::builder("Seasons")
-            .aggregate::<Seasons>()
-            .build()
-            .unwrap(),
-    );
+    let story = Story::new(Model::builder("Seasons").aggregate::<Seasons>().build().unwrap());
     let not = Verify::new(&story)
         .commands([act(Early)])
         .prove(Prove::<Seasons>::new())
@@ -379,22 +321,14 @@ fn verify_leaves_a_rule_broken_at_some_times_only_unproved_with_the_clock_it_bre
         .find(|rule| rule.id == RuleId::new("Seasons", "NonNegative"))
         .unwrap_or_else(|| panic!("{not}"));
     assert_eq!(rule.standing, Standing::Checked, "{not}");
-    let Some(Unproved::Verdict {
-        command: "Early",
-        verdict: Verdict::Violated(found),
-    }) = &rule.unproved
+    let Some(Unproved::Verdict { command: "Early", verdict: Verdict::Violated(found) }) =
+        &rule.unproved
     else {
         panic!("{not}")
     };
+    assert!(Timestamp::parse(&found.now).is_some_and(|now| now < NEW_YEAR), "{not}");
     assert!(
-        Timestamp::parse(&found.now).is_some_and(|now| now < NEW_YEAR),
-        "{not}"
-    );
-    assert!(
-        not.message.contains(&format!(
-            ".clock(Timestamp::parse({:?}).unwrap())",
-            found.now
-        )),
+        not.message.contains(&format!(".clock(Timestamp::parse({:?}).unwrap())", found.now)),
         "{}",
         not.message
     );
@@ -430,11 +364,7 @@ impl Handles<Late> for Futures {
         "one".to_string()
     }
     fn decide(_: &Tally, _: &Late, cx: &Cx<'_>) -> Result<Vec<Int>, Never> {
-        Ok(vec![if cx.now() >= LATER {
-            Int::new(-1)
-        } else {
-            Int::new(1)
-        }])
+        Ok(vec![if cx.now() >= LATER { Int::new(-1) } else { Int::new(1) }])
     }
     fn reply(_: &Tally, _: &Late) {}
 }
@@ -444,12 +374,7 @@ fn verify_sends_a_counterexample_at_its_time_and_breaks_a_rule_broken_at_later_t
     // On the search's own clock (2026) Late records 1. The proof's
     // counterexample is at a time from 2030 on: the search moves its clock
     // there before it sends Late, and the rule is broken, with a story.
-    let story = Story::new(
-        Model::builder("Futures")
-            .aggregate::<Futures>()
-            .build()
-            .unwrap(),
-    );
+    let story = Story::new(Model::builder("Futures").aggregate::<Futures>().build().unwrap());
     let not = Verify::new(&story)
         .commands([act(Late)])
         .prove(Prove::<Futures>::new())
@@ -462,11 +387,7 @@ fn verify_sends_a_counterexample_at_its_time_and_breaks_a_rule_broken_at_later_t
         .find(|rule| rule.id == RuleId::new("Futures", "NonNegative"))
         .unwrap_or_else(|| panic!("{not}"));
     assert_eq!(rule.standing, Standing::Broken, "{not}");
-    assert!(
-        not.message
-            .contains("Futures.NonNegative (invariant) is broken"),
-        "{not}"
-    );
+    assert!(not.message.contains("Futures.NonNegative (invariant) is broken"), "{not}");
     // The story moves the clock to the counterexample's time, then sends Late.
     let story_of = rule.story.as_ref().unwrap_or_else(|| panic!("{not}"));
     let (at, now) = (story_of.iter().enumerate())
@@ -475,17 +396,8 @@ fn verify_sends_a_counterexample_at_its_time_and_breaks_a_rule_broken_at_later_t
             _ => None,
         })
         .unwrap_or_else(|| panic!("the story moves the clock\n{not}"));
-    assert_eq!(
-        story_of.get(at + 1),
-        Some(&ScriptStep::When("Late".into())),
-        "{not}"
-    );
+    assert_eq!(story_of.get(at + 1), Some(&ScriptStep::When("Late".into())), "{not}");
     assert!(now >= LATER, "{not}");
     // The printed story runs as it says: at that time Late records -1.
-    story
-        .scenario()
-        .clock(now)
-        .when(Late)
-        .then(&Futures::at("one"), [Int::new(-1)])
-        .check();
+    story.scenario().clock(now).when(Late).then(&Futures::at("one"), [Int::new(-1)]).check();
 }

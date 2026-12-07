@@ -12,10 +12,7 @@ impl Projection for AccountCards {
     const NAME: &'static str = "AccountCards";
 
     fn sources(sources: &mut ProjectionSources<Self>) {
-        sources
-            .from::<Account>()
-            .rewrites::<Account>()
-            .writes::<AccountCard>();
+        sources.from::<Account>().rewrites::<Account>().writes::<AccountCard>();
     }
 }
 

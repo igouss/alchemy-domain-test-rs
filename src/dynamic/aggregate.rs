@@ -176,10 +176,7 @@ impl AggregateSpec {
         if self.events.holds(event.tag()) {
             return Ok(());
         }
-        Err(UndeclaredEvent {
-            aggregate: self.name.clone(),
-            event: event.tag().to_string(),
-        })
+        Err(UndeclaredEvent { aggregate: self.name.clone(), event: event.tag().to_string() })
     }
 
     /// Whether its streams store every one of `events`: the first that is
@@ -238,11 +235,7 @@ pub(crate) struct UndeclaredEvent {
 
 impl fmt::Display for UndeclaredEvent {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "DefinitionError: {} does not declare event '{}'",
-            self.aggregate, self.event
-        )
+        write!(f, "DefinitionError: {} does not declare event '{}'", self.aggregate, self.event)
     }
 }
 
@@ -262,9 +255,7 @@ pub struct CommandSpec {
 
 impl fmt::Debug for CommandSpec {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("CommandSpec")
-            .field("name", &self.name)
-            .finish_non_exhaustive()
+        f.debug_struct("CommandSpec").field("name", &self.name).finish_non_exhaustive()
     }
 }
 

@@ -47,10 +47,7 @@ pub(super) fn term<T: Clone>(
         with_run(|run| (run.id == handle.run).then(|| sort(run)[handle.index as usize].clone()));
     match found {
         Some(value) => value,
-        None => unsupported(
-            "a symbolic value kept from another path (in a static?)",
-            Some(at),
-        ),
+        None => unsupported("a symbolic value kept from another path (in a static?)", Some(at)),
     }
 }
 

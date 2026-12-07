@@ -54,9 +54,7 @@ pub(super) fn answer(
         ("Die", None) => sc.die(&operation, Thrown::defect(get(&exit, "defect"))),
         ("Die", Some(named)) => sc.die_as(named, &operation, Thrown::defect(get(&exit, "defect"))),
         (other, _) => {
-            return Err(invalid(format!(
-                "exit._tag is Success, Failure or Die, not {other}"
-            )));
+            return Err(invalid(format!("exit._tag is Success, Failure or Die, not {other}")));
         }
     })
 }
@@ -81,9 +79,7 @@ pub(super) fn returned(
         ("Died", None) => sc.died(&operation),
         ("Died", Some(named)) => sc.died_as(named, &operation),
         (other, _) => {
-            return Err(invalid(format!(
-                "expected._tag is Success, Failure or Died, not {other}"
-            )));
+            return Err(invalid(format!("expected._tag is Success, Failure or Died, not {other}")));
         }
     })
 }

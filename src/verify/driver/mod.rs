@@ -173,10 +173,7 @@ impl<D: Driver, Ref> Verify<OfDriver<'_, D, Ref>> {
         name: &str,
         check: impl AsyncFn(&mut Probe<'_>) -> Result<(), Violation> + 'static,
     ) -> Self {
-        self.of.invariants.push(Claim {
-            name: Name::new(name),
-            check: probe_check(check),
-        });
+        self.of.invariants.push(Claim { name: Name::new(name), check: probe_check(check) });
         self
     }
 }
@@ -191,21 +188,13 @@ impl<'a, D: Driver> Verify<OfDriver<'a, D>> {
         self,
         reference: &'a R,
     ) -> Verify<OfDriver<'a, D, Reference<'a, R>>> {
-        let OfDriver {
-            system,
-            provided,
-            invariants,
-            ..
-        } = self.of;
+        let OfDriver { system, provided, invariants, .. } = self.of;
         Verify {
             actions: self.actions,
             bounds: self.bounds,
             of: OfDriver {
                 system,
-                reference: Reference {
-                    driver: reference,
-                    probes: Vec::new(),
-                },
+                reference: Reference { driver: reference, probes: Vec::new() },
                 provided,
                 invariants,
             },
@@ -243,13 +232,8 @@ impl<D: Driver, Ref: Compared<D>> Verifiable for OfDriver<'_, D, Ref> {
     async fn verify(verify: Verify<Self>) -> Result<DriverReport, NotVerified<DriverReport>> {
         let of = &verify.of;
         let compared = of.reference.compared();
-        let runs = DriverRuns::new(
-            of.system,
-            compared,
-            &verify.actions,
-            &of.provided,
-            &of.invariants,
-        );
+        let runs =
+            DriverRuns::new(of.system, compared, &verify.actions, &of.provided, &of.invariants);
         runs.verify(&verify.bounds).await
     }
 }

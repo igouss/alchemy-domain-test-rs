@@ -49,17 +49,12 @@ fn a_projection_batch_links_to_the_commits_it_handles() {
     );
     assert_eq!(batch.attribute(DomainAttribute::Batch), Some(&1_i64.into()));
     assert_eq!(batch.attribute(DomainAttribute::Key), Some(&"a-1".into()));
-    let ledger = [
-        (DomainAttribute::Kind, "projection"),
-        (DomainAttribute::Consumer, "Ledger"),
-    ];
+    let ledger = [(DomainAttribute::Kind, "projection"), (DomainAttribute::Consumer, "Ledger")];
     // The given's batch and the deposit's, each of one input, at once.
     assert_eq!(recorder.histogram(Histogram::Lag, &ledger), [0, 0]);
     assert_eq!(
-        recorder.histogram(
-            Histogram::ProjectionBatchSize,
-            &[(DomainAttribute::Consumer, "Ledger")]
-        ),
+        recorder
+            .histogram(Histogram::ProjectionBatchSize, &[(DomainAttribute::Consumer, "Ledger")]),
         [1, 1]
     );
     let ran = [ledger[0], ledger[1], (DomainAttribute::Outcome, "ok")];
@@ -71,10 +66,7 @@ fn a_projection_batch_links_to_the_commits_it_handles() {
 fn a_single_flow_batch_keeps_its_correlation_id_and_lists_it() {
     let recorder = deposited_story();
     let batch = ledger_batch(&recorder);
-    assert_eq!(
-        text(&batch, DomainAttribute::CorrelationId).as_deref(),
-        Some("story:2")
-    );
+    assert_eq!(text(&batch, DomainAttribute::CorrelationId).as_deref(), Some("story:2"));
     assert_eq!(
         batch.attribute(DomainAttribute::CorrelationIds),
         Some(&vec!["story:2".to_string()].into())
@@ -103,10 +95,7 @@ fn a_view_fold_continues_the_commits_trace() {
     let deposit = one(&recorder, "Domain.decide Account.DepositMoney");
     // History is folded untraced: the one fold is the deposit's.
     let fold = one(&recorder, "Domain.view AccountSummary");
-    assert_eq!(
-        (fold.kind, parent(&fold)),
-        (SpanKind::Consumer, Some(&deposit.context))
-    );
+    assert_eq!((fold.kind, parent(&fold)), (SpanKind::Consumer, Some(&deposit.context)));
     assert_eq!(
         fold.attributes,
         vec![

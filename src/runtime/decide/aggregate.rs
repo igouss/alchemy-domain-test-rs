@@ -26,10 +26,7 @@ impl Deciding<'_> {
             let mut inner = rt.state_mut();
             // Decided on, accepted or not: a read. What it commits is a write.
             inner.polling.access.read(Resource::Stream(stream.clone()));
-            (
-                inner.state(self.model, aggregate, id),
-                inner.version(aggregate, id),
-            )
+            (inner.state(self.model, aggregate, id), inner.version(aggregate, id))
         };
         let before = rt.state_mut().host(i64::try_from(before).map_err(|_| {
             Fault::new(format!("{stream} holds more events than a version counts"))
@@ -56,30 +53,13 @@ impl Deciding<'_> {
         // An event the aggregate does not store: the command dies with it.
         spec.stores(&events)?;
         // Events that would break an invariant, in a run that enforces them: so does it.
-        self.enforce(
-            &decider.name,
-            &[Change {
-                aggregate,
-                id,
-                events: &events,
-            }],
-        )?;
+        self.enforce(&decider.name, &[Change { aggregate, id, events: &events }])?;
         let tags = traced::tags(self.span, &setup.telemetry, &events);
         let count = events.len() as u64;
         let (after, version) = {
             let mut inner = rt.state_mut();
-            inner.record(
-                setup,
-                aggregate,
-                id,
-                events.clone(),
-                self.cause,
-                Provenance::Decided,
-            );
-            (
-                inner.state(self.model, aggregate, id),
-                inner.version(aggregate, id),
-            )
+            inner.record(setup, aggregate, id, events.clone(), self.cause, Provenance::Decided);
+            (inner.state(self.model, aggregate, id), inner.version(aggregate, id))
         };
         traced::committed(
             self.span,
@@ -89,9 +69,7 @@ impl Deciding<'_> {
             Some(version),
             self.now(),
         );
-        let reply = rt
-            .state_mut()
-            .host((decider.reply)(&after, &events, self.command))?;
+        let reply = rt.state_mut().host((decider.reply)(&after, &events, self.command))?;
         // Kept by the id it was sent under: sent again, it answers this.
         let mut inner = rt.state_mut();
         if let Some(place) = inner.stream_at(self.model, &stream) {
@@ -106,10 +84,6 @@ impl Deciding<'_> {
             );
         }
         inner.compact_when_due(setup, aggregate, id, self.span);
-        Ok(Ok(Receipt {
-            reply,
-            commits: vec![Commit { stream, version }],
-            events,
-        }))
+        Ok(Ok(Receipt { reply, commits: vec![Commit { stream, version }], events }))
     }
 }

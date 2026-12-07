@@ -35,11 +35,8 @@ impl StoryRun<'_, '_> {
             self.touch(stream.clone());
         }
         let mut services = self.provided.clone();
-        let sent = Sent {
-            command: &command.key.name,
-            targets: &targets,
-            payload: &command.command,
-        };
+        let sent =
+            Sent { command: &command.key.name, targets: &targets, payload: &command.command };
         for (key, service, make) in &self.computed {
             match make(&sent) {
                 Ok(value) => services.insert(key.clone(), value),
@@ -90,27 +87,20 @@ impl StoryRun<'_, '_> {
             self.cursors.insert(name, from + count);
             return Ok(());
         }
-        let events: Vec<&Val> = (from..length)
-            .filter_map(|at| Some(&data?.events[at].event))
-            .collect();
+        let events: Vec<&Val> =
+            (from..length).filter_map(|at| Some(&data?.events[at].event)).collect();
         let failed = |message: String| {
-            StepFailed {
-                step: self.step,
-                message,
-                ..Default::default()
-            }
-            .compared(
-                shown_events(dialect, expected),
-                summarize_all(dialect, events.iter().copied(), "nothing new"),
-            )
-            .labelled(name.to_string())
+            StepFailed { step: self.step, message, ..Default::default() }
+                .compared(
+                    shown_events(dialect, expected),
+                    summarize_all(dialect, events.iter().copied(), "nothing new"),
+                )
+                .labelled(name.to_string())
         };
         let shown: Vec<String> = events.iter().map(|event| dialect.show(event)).collect();
         let got = dialect.list(&shown);
         if count == 0 {
-            return Err(failed(format!(
-                "Then: expected no new events on {name}, got {got}"
-            )));
+            return Err(failed(format!("Then: expected no new events on {name}, got {got}")));
         }
         let hint = self.reordered(&inner, &name, expected, from, length.min(from + count));
         Err(failed(format!(
@@ -131,9 +121,8 @@ impl StoryRun<'_, '_> {
         to: usize,
     ) -> String {
         let data = inner.stream(self.model(), name);
-        let writers: HashSet<&str> = (from..to)
-            .filter_map(|at| Some(data?.events[at].cause.command_id.as_str()))
-            .collect();
+        let writers: HashSet<&str> =
+            (from..to).filter_map(|at| Some(data?.events[at].cause.command_id.as_str())).collect();
         let at = inner.stream_at(self.model(), name);
         let written_in: HashSet<usize> = (from..to)
             .map(|event| {

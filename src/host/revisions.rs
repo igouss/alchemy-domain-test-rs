@@ -40,12 +40,7 @@ impl Host {
         instance: &Ref<R::Aggregate>,
         rewrite: R,
     ) -> Result<RewriteReceipt, RewriteError> {
-        self.rewrite_with(
-            instance,
-            rewrite,
-            RewriteOptions::default(),
-            &Caller::default(),
-        )
+        self.rewrite_with(instance, rewrite, RewriteOptions::default(), &Caller::default())
     }
 
     /// [`rewrite`](Self::rewrite), with its options (the id it runs under:

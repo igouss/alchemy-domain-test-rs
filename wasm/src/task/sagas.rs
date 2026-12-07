@@ -22,15 +22,9 @@ pub(super) async fn saga_effect(
             cx.start_saga(saga, &key, Val::new(input)).await;
             JsValue::UNDEFINED
         }
-        SagaEffect::Signal {
-            saga,
-            key,
-            signal,
-            value,
-        } => {
+        SagaEffect::Signal { saga, key, signal, value } => {
             let saga = &def.saga(&saga)?.name;
-            cx.signal_saga(saga, &key, &Name::from(signal), Val::new(value))
-                .await;
+            cx.signal_saga(saga, &key, &Name::from(signal), Val::new(value)).await;
             JsValue::UNDEFINED
         }
         SagaEffect::Status { saga, key } => {

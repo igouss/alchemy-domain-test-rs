@@ -46,10 +46,9 @@ impl Aggregate for Trial {
         }
     }
     fn transitions() -> Vec<Transition<TrialState>> {
-        vec![Transition::new(
-            "AConvertedTrialNeverExpires",
-            |before, after| *before != TrialState::Converted || *after == TrialState::Converted,
-        )]
+        vec![Transition::new("AConvertedTrialNeverExpires", |before, after| {
+            *before != TrialState::Converted || *after == TrialState::Converted
+        })]
     }
 }
 
@@ -88,9 +87,7 @@ impl Handles<StartTrial> for Trial {
         _: &Cx<'_>,
     ) -> Result<Vec<TrialEvent>, Never> {
         Ok(if *state == TrialState::None {
-            vec![TrialEvent::TrialStarted {
-                email: command.email.clone(),
-            }]
+            vec![TrialEvent::TrialStarted { email: command.email.clone() }]
         } else {
             vec![]
         })
@@ -139,13 +136,11 @@ impl Handles<ExpireTrial> for Trial {
     }
     fn decide(state: &TrialState, _: &ExpireTrial, _: &Cx<'_>) -> Result<Vec<TrialEvent>, Never> {
         let buggy = EXPIRY_IGNORES_CONVERSION.with(std::cell::Cell::get);
-        Ok(
-            if *state == TrialState::Running || (buggy && *state == TrialState::Converted) {
-                vec![TrialEvent::TrialExpired]
-            } else {
-                vec![]
-            },
-        )
+        Ok(if *state == TrialState::Running || (buggy && *state == TrialState::Converted) {
+            vec![TrialEvent::TrialExpired]
+        } else {
+            vec![]
+        })
     }
     fn reply(_: &TrialState, _: &ExpireTrial) {}
 }
@@ -171,9 +166,7 @@ impl Reacts<Trial> for Expiry {
         match trigger.event {
             TrialEvent::TrialStarted { .. } => {
                 cx.schedule(
-                    ExpireTrial {
-                        id: trigger.source.id().into(),
-                    },
+                    ExpireTrial { id: trigger.source.id().into() },
                     Due::after(Duration::from_hours(336)).id("expiry"),
                 )
                 .await;
@@ -207,24 +200,15 @@ impl Operation for SendEmail {
 }
 
 fn start(id: &str) -> StartTrial {
-    StartTrial {
-        id: id.into(),
-        email: format!("{id}@example.com"),
-    }
+    StartTrial { id: id.into(), email: format!("{id}@example.com") }
 }
 
 fn trial_started(id: &str) -> TrialEvent {
-    TrialEvent::TrialStarted {
-        email: format!("{id}@example.com"),
-    }
+    TrialEvent::TrialStarted { email: format!("{id}@example.com") }
 }
 
 fn trials() -> Model {
-    Model::builder("Trials")
-        .aggregate::<Trial>()
-        .policy::<Expiry>()
-        .build()
-        .unwrap()
+    Model::builder("Trials").aggregate::<Trial>().policy::<Expiry>().build().unwrap()
 }
 
 // A saga that dies.

@@ -92,47 +92,32 @@ impl<'a> StoryRun<'a, '_> {
                 Ok(())
             }
             Step::Given { stream, commit, .. } => self.given(stream, &**commit, fail).await,
-            Step::When {
-                command,
-                command_id,
-            } => self.when(command, command_id.as_deref(), fail).await,
+            Step::When { command, command_id } => {
+                self.when(command, command_id.as_deref(), fail).await
+            }
             Step::Then { stream, events } => self.then(stream, events, fail),
             Step::Rejected { rejection } => self.rejected(rejection, fail),
             Step::Replied { reply } => self.replied(reply, fail),
             Step::State { stream, check } => self.state(stream, check, fail),
             Step::View { view, key, check } => self.view(view, key, check.as_ref(), fail),
-            Step::Emitted {
-                view, key, check, ..
-            } => self.emitted(view, key, &**check, fail),
-            Step::Query {
-                query,
-                input,
-                expect,
-                page,
-                ..
-            } => self.query(query, input, page, expect, fail),
-            Step::Streamed {
-                stream, key, check, ..
-            } => self.streamed(stream.clone(), key, &**check, fail),
-            Step::Revise {
-                stream,
-                run,
-                quietly,
-                ..
-            } => self.revise(stream, &**run, *quietly, fail).await,
+            Step::Emitted { view, key, check, .. } => self.emitted(view, key, &**check, fail),
+            Step::Query { query, input, expect, page, .. } => {
+                self.query(query, input, page, expect, fail)
+            }
+            Step::Streamed { stream, key, check, .. } => {
+                self.streamed(stream.clone(), key, &**check, fail)
+            }
+            Step::Revise { stream, run, quietly, .. } => {
+                self.revise(stream, &**run, *quietly, fail).await
+            }
             Step::Call { op, matches } => self.call(op, &**matches, fail),
             Step::Answer { op, answer } => self.answer(op, answer, fail).await,
             Step::Returned { op, expected } => self.returned(op, expected, fail),
             Step::Start { saga, start, .. } => self.start(saga, &**start, fail).await,
-            Step::Signal {
-                saga,
-                key,
-                signal,
-                value,
-            } => self.signal(saga, key, signal, value, fail).await,
-            Step::Saga {
-                saga, key, check, ..
-            } => self.saga(saga, key, check, fail),
+            Step::Signal { saga, key, signal, value } => {
+                self.signal(saga, key, signal, value, fail).await
+            }
+            Step::Saga { saga, key, check, .. } => self.saga(saga, key, check, fail),
             Step::Resource { check, .. } => self.resource(&**check, fail),
         }
     }
@@ -184,10 +169,8 @@ impl<'a> StoryRun<'a, '_> {
             message,
             ..Default::default()
         };
-        if let Some(death) = inner
-            .deaths
-            .iter()
-            .find(|death| !self.asserted_deaths.contains(&death.run))
+        if let Some(death) =
+            inner.deaths.iter().find(|death| !self.asserted_deaths.contains(&death.run))
         {
             return Err(at_end(format!(
                 "saga {} run {} died with {}, which no step asserts",
@@ -222,8 +205,7 @@ impl<'a> StoryRun<'a, '_> {
     /// Every committed event past its stream's cursor: one no `then` asserts.
     fn loose(&mut self, inner: &Inner) -> Vec<String> {
         let dialect = self.dialect();
-        self.committed_at
-            .resize(inner.commits.len(), self.steps.len());
+        self.committed_at.resize(inner.commits.len(), self.steps.len());
         let mut loose: Vec<String> = Vec::new();
         for (at, stream) in inner.streams.iter().enumerate() {
             let name = stream.source.clone();

@@ -191,39 +191,19 @@ macro_rules! comparisons {
     ($rhs:ty) => {
         #[track_caller]
         fn lt(&self, other: &$rhs) -> bool {
-            compare(
-                Int::from(*self),
-                Int::from(*other),
-                Compare::Lt,
-                Location::caller(),
-            )
+            compare(Int::from(*self), Int::from(*other), Compare::Lt, Location::caller())
         }
         #[track_caller]
         fn le(&self, other: &$rhs) -> bool {
-            compare(
-                Int::from(*self),
-                Int::from(*other),
-                Compare::Le,
-                Location::caller(),
-            )
+            compare(Int::from(*self), Int::from(*other), Compare::Le, Location::caller())
         }
         #[track_caller]
         fn gt(&self, other: &$rhs) -> bool {
-            compare(
-                Int::from(*other),
-                Int::from(*self),
-                Compare::Lt,
-                Location::caller(),
-            )
+            compare(Int::from(*other), Int::from(*self), Compare::Lt, Location::caller())
         }
         #[track_caller]
         fn ge(&self, other: &$rhs) -> bool {
-            compare(
-                Int::from(*other),
-                Int::from(*self),
-                Compare::Le,
-                Location::caller(),
-            )
+            compare(Int::from(*other), Int::from(*self), Compare::Le, Location::caller())
         }
     };
 }

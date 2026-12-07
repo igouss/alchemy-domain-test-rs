@@ -103,20 +103,12 @@ impl Inner {
         let stream = StreamRef::aggregate(aggregate_spec.name.clone(), id);
         // An instance that never recorded anything has nothing to compact.
         let Some(at) = self.index[a].get(id).copied() else {
-            return Ok(CompactReceipt {
-                stream,
-                version: 0,
-                compacted: 0,
-            });
+            return Ok(CompactReceipt { stream, version: 0, compacted: 0 });
         };
         let instance = &self.streams[at];
         let before = instance.version;
         if before == 0 || instance.compacted == before {
-            return Ok(CompactReceipt {
-                stream,
-                version: before,
-                compacted: 0,
-            });
+            return Ok(CompactReceipt { stream, version: before, compacted: 0 });
         }
         let state = instance.state.clone();
         let command_id = format!("compact:{key}:{before}");
@@ -126,9 +118,7 @@ impl Inner {
             Err(fault) => return Err(self.faulted(fault)),
         };
         // The roll-up is the aggregate's events, sealed, before anything folds it.
-        aggregate_spec
-            .stores(&events)
-            .map_err(RewriteFailure::Unstorable)?;
+        aggregate_spec.stores(&events).map_err(RewriteFailure::Unstorable)?;
         let shown = self.streams[at].stream.clone();
         let fold = |mut state: Val| -> Result<Val, Fault> {
             for (event, seq) in events.iter().zip(before + 1..) {
@@ -162,11 +152,7 @@ impl Inner {
         instance.compacted = instance.version;
         let version = instance.version;
         self.polling.access.write(Resource::Stream(stream.clone()));
-        Ok(CompactReceipt {
-            stream,
-            version,
-            compacted: replaced,
-        })
+        Ok(CompactReceipt { stream, version, compacted: replaced })
     }
 
     /// Hand a compaction's `archive` the events of the instance at `at`
@@ -188,10 +174,7 @@ impl Inner {
             parent: span.map(|span| span.context().clone()),
             links: Vec::new(),
             attributes: vec![
-                (
-                    DomainAttribute::Aggregate.into(),
-                    instance.source.name().into(),
-                ),
+                (DomainAttribute::Aggregate.into(), instance.source.name().into()),
                 (DomainAttribute::Id.into(), id.into()),
                 (DomainAttribute::Events.into(), instance.events.len().into()),
             ],

@@ -66,10 +66,7 @@ impl Site {
     /// Where a `#[track_caller]` function was called.
     #[must_use]
     pub fn of(at: &std::panic::Location<'_>) -> Site {
-        Site {
-            file: at.file().to_string(),
-            line: at.line(),
-        }
+        Site { file: at.file().to_string(), line: at.line() }
     }
 }
 
@@ -126,10 +123,7 @@ impl Verdict {
         match self {
             Verdict::Proved => String::new(),
             Verdict::Violated(c) => format!("{} breaks it from {}", c.command, c.state),
-            Verdict::NotTranslated {
-                at: Some(site),
-                reason,
-            } => format!("{reason} at {site}"),
+            Verdict::NotTranslated { at: Some(site), reason } => format!("{reason} at {site}"),
             Verdict::NotTranslated { at: None, reason }
             | Verdict::Unconfirmed(reason)
             | Verdict::Bounded(reason)

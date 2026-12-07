@@ -36,10 +36,7 @@ impl Aggregate for Gap {
     fn evolve(gap: GapState, event: &GapEvent, _: &Envelope<'_>) -> GapState {
         match event {
             GapEvent::Copied { b } => GapState { b: *b, ..gap },
-            GapEvent::Lowered => GapState {
-                a: gap.a - 1,
-                ..gap
-            },
+            GapEvent::Lowered => GapState { a: gap.a - 1, ..gap },
         }
     }
     fn invariants() -> Vec<Invariant<GapState>> {
@@ -97,31 +94,21 @@ fn gaps() -> Story {
 #[test]
 fn a_command_that_takes_the_state_out_of_its_range_is_not_proved() {
     let proof = Prove::<Gap>::new().run();
-    let fits: Vec<_> = (proof.fits.commands.iter())
-        .map(|row| (row.command, row.verdict.label()))
-        .collect();
+    let fits: Vec<_> =
+        (proof.fits.commands.iter()).map(|row| (row.command, row.verdict.label())).collect();
     assert_eq!(fits, [("Copy", "proved"), ("Lower", "violated")], "{proof}");
-    let Verdict::Violated(found) = &proof.fits.commands[1].verdict else {
-        panic!("{proof}")
-    };
+    let Verdict::Violated(found) = &proof.fits.commands[1].verdict else { panic!("{proof}") };
     // Upstream's solver leaves { a: -1, b: 0 }; z3 here picks b = 37.
     assert_eq!(found.after, "GapState { a: -1, b: 37 }");
     // No command breaks the invariant from a state in the range, and still it is not proved.
-    let rule_rows: Vec<_> = (proof
-        .rule("BNotNegative")
-        .expect("the invariant")
-        .commands
-        .iter())
-    .map(|row| row.verdict.label())
-    .collect();
+    let rule_rows: Vec<_> = (proof.rule("BNotNegative").expect("the invariant").commands.iter())
+        .map(|row| row.verdict.label())
+        .collect();
     assert_eq!(rule_rows, ["proved", "proved"]);
     assert!(!proof.proved(), "{proof}");
     // The sequence the proof would have missed is the one the search finds.
     let not = Verify::new(&gaps())
-        .commands([
-            act(Copy { id: "g-1".into() }),
-            act(Lower { id: "g-1".into() }),
-        ])
+        .commands([act(Copy { id: "g-1".into() }), act(Lower { id: "g-1".into() })])
         .walks(0, 0)
         .prove(Prove::<Gap>::new())
         .run()
@@ -145,13 +132,7 @@ fn a_rule_only_proved_from_a_state_in_range_is_checked() {
     let checked = rule(&report, &RuleId::new("Gap", "BNotNegative"));
     assert_eq!(checked.standing, Standing::Checked, "{report}");
     assert!(
-        matches!(
-            checked.unproved,
-            Some(Unproved::Leaves {
-                command: "Lower",
-                ..
-            })
-        ),
+        matches!(checked.unproved, Some(Unproved::Leaves { command: "Lower", .. })),
         "{report}"
     );
     assert_eq!(
@@ -222,12 +203,7 @@ fn a_command_that_is_never_accepted_proves_nothing() {
     let go = proof.command("Go").expect("the proof decides Go");
     assert_eq!(go.accepted, Some(false), "{proof}");
     assert!(!proof.proved());
-    let story = Story::new(
-        Model::builder("Denials")
-            .aggregate::<Deny>()
-            .build()
-            .unwrap(),
-    );
+    let story = Story::new(Model::builder("Denials").aggregate::<Deny>().build().unwrap());
     let not = Verify::new(&story)
         .commands([act(Go { id: "d-1".into() })])
         .walks(0, 0)

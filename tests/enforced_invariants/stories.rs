@@ -11,11 +11,7 @@ fn failure(scenario: Scenario<impl Sized>) -> StoryFailure {
 
 fn overspending(story: &Story) -> Scenario<impl Sized> {
     let purse = Purse::at("p-1");
-    story
-        .scenario()
-        .given(&purse, [filled(10)])
-        .when(spend("p-1", 30))
-        .then(&purse, [spent(30)])
+    story.scenario().given(&purse, [filled(10)]).when(spend("p-1", 30)).then(&purse, [spent(30)])
 }
 
 #[test]
@@ -61,10 +57,7 @@ fn history_a_story_is_given_is_not_held_to_the_invariants() {
         .scenario()
         .given(&purse, [spent(5)])
         .state_is(&purse, |purse| purse.balance == -5)
-        .when(super::Fill {
-            purse: "p-1".to_string(),
-            amount: 10,
-        })
+        .when(super::Fill { purse: "p-1".to_string(), amount: 10 })
         .then(&purse, [filled(10)])
         .state_is(&purse, |purse| purse.balance == 5)
         .check();
@@ -73,10 +66,7 @@ fn history_a_story_is_given_is_not_held_to_the_invariants() {
         story
             .scenario()
             .given(&purse, [spent(5)])
-            .when(super::Fill {
-                purse: "p-1".to_string(),
-                amount: 1,
-            }),
+            .when(super::Fill { purse: "p-1".to_string(), amount: 1 }),
     );
     assert_eq!(
         failed.reason(),
@@ -91,22 +81,10 @@ fn a_command_a_policy_sends_is_held_to_them() {
         story
             .scenario()
             .given(&purse, [filled(10)])
-            .when(PlaceOrder {
-                order: "o-1".to_string(),
-                purse: "p-1".to_string(),
-                price: 30,
-            })
-            .then(
-                &order,
-                [OrderEvent::OrderPlaced {
-                    purse: "p-1".to_string(),
-                    price: 30,
-                }],
-            )
+            .when(PlaceOrder { order: "o-1".to_string(), purse: "p-1".to_string(), price: 30 })
+            .then(&order, [OrderEvent::OrderPlaced { purse: "p-1".to_string(), price: 30 }])
     };
-    placing(Story::new(purses()))
-        .then(&purse, [spent(30)])
-        .check();
+    placing(Story::new(purses())).then(&purse, [spent(30)]).check();
     let failed = failure(placing(Story::new(purses()).enforce_invariants()).then_nothing(&purse));
     assert_eq!(
         failed.reason(),
@@ -123,11 +101,7 @@ fn a_decision_commits_on_no_instance_when_it_would_break_one() {
             .enforce_invariants()
             .scenario()
             .given(&b, [filled(10)])
-            .when(MoveMoney {
-                from: "b".to_string(),
-                to: "a".to_string(),
-                amount: 30,
-            }),
+            .when(MoveMoney { from: "b".to_string(), to: "a".to_string(), amount: 30 }),
     );
     assert_eq!(
         failed.reason(),

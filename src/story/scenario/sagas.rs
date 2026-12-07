@@ -14,12 +14,7 @@ impl<Last> Scenario<Last> {
     /// Complete a signal a saga run waits on, then let it run.
     pub fn signal<S: Saga, G: Signal>(self, key: &str, value: G::Value) -> Self {
         self.then_do(|steps| {
-            steps.signal_on(
-                Key::of::<S>(S::NAME),
-                key,
-                Name::of_static(G::NAME),
-                Val::new(value),
-            )
+            steps.signal_on(Key::of::<S>(S::NAME), key, Name::of_static(G::NAME), Val::new(value))
         })
     }
 
@@ -36,10 +31,7 @@ impl<Last> Scenario<Last> {
         self.then_do(|steps| {
             steps.saga_check(Key::of::<S>(S::NAME), key, &shown, move |run| {
                 let actual = saga_status::<S>(run);
-                expected
-                    .matches(&actual)
-                    .then_some(())
-                    .ok_or_else(|| format!("{actual:?}"))
+                expected.matches(&actual).then_some(()).ok_or_else(|| format!("{actual:?}"))
             })
         })
     }

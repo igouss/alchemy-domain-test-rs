@@ -44,9 +44,7 @@ fn n(value: &Val) -> i64 {
 #[test]
 fn a_command_by_value_is_decided_its_policy_runs_on_settle_and_everything_reads_by_name() {
     let host = host();
-    let receipt = host
-        .send_val(msg("Add", "c-1", 3), SendOptions::id("add-1"))
-        .unwrap();
+    let receipt = host.send_val(msg("Add", "c-1", 3), SendOptions::id("add-1")).unwrap();
     assert_eq!(n(&receipt.reply), 3);
     assert_eq!(receipt.events.len(), 1);
     // The scoring policy notes the score once the host settles.
@@ -70,17 +68,14 @@ fn a_command_by_value_is_decided_its_policy_runs_on_settle_and_everything_reads_
         .unwrap();
     assert_eq!(n(&count), 10);
     // A resend answers its first receipt.
-    let again = host
-        .send_val(msg("Add", "c-1", 3), SendOptions::id("add-1"))
-        .unwrap();
+    let again = host.send_val(msg("Add", "c-1", 3), SendOptions::id("add-1")).unwrap();
     assert_eq!(again.commits, receipt.commits);
 }
 
 #[test]
 fn a_rewrite_by_name_runs_once_per_id_and_leaves_gaps() {
     let host = host();
-    host.send_val(msg("Add", "c-1", 3), SendOptions::default())
-        .unwrap();
+    host.send_val(msg("Add", "c-1", 3), SendOptions::default()).unwrap();
     settle(&host);
     let unnote = || {
         host.rewrite_on(
@@ -95,9 +90,8 @@ fn a_rewrite_by_name_runs_once_per_id_and_leaves_gaps() {
     assert_eq!(first.changed, 1);
     assert_eq!(unnote().unwrap(), first);
     host.rewritten(&first).unwrap();
-    let seqs: Vec<u64> = (host.events_on(&counter()).unwrap().iter())
-        .map(|stored| stored.seq)
-        .collect();
+    let seqs: Vec<u64> =
+        (host.events_on(&counter()).unwrap().iter()).map(|stored| stored.seq).collect();
     assert_eq!(seqs, [1]);
     assert_eq!(n(&host.state_on(&counter()).unwrap()), 3);
 }
@@ -108,10 +102,8 @@ fn a_command_scheduled_by_value_fires_when_due_unless_cancelled() {
     let due = |id: &str| Due::after(Duration::from_secs(60)).id(id);
     let fires = (host.schedule_val(msg("Add", "c-1", 2), due("fires"), &Caller::new())).unwrap();
     assert_eq!(fires.command_id, "fires");
-    host.schedule_val(msg("Add", "c-1", 5), due("cancelled"), &Caller::new())
-        .unwrap();
-    host.unschedule_on(&counter(), "cancelled", &Caller::new())
-        .unwrap();
+    host.schedule_val(msg("Add", "c-1", 5), due("cancelled"), &Caller::new()).unwrap();
+    host.unschedule_on(&counter(), "cancelled", &Caller::new()).unwrap();
     assert_eq!(host.next_wake(), Some(fires.at));
     host.advance(Duration::from_secs(60));
     settle(&host);
@@ -131,12 +123,10 @@ fn a_command_scheduled_by_value_fires_when_due_unless_cancelled() {
 fn a_saga_by_name_waits_for_its_signal_and_its_result_is_read() {
     let host = host();
     let waiter = Name::from("Waiter");
-    host.start_on(&waiter, "w-1", msg("Input", "", 0), &Caller::new())
-        .unwrap();
+    host.start_on(&waiter, "w-1", msg("Input", "", 0), &Caller::new()).unwrap();
     settle(&host);
     assert_eq!(host.status_on(&waiter, "w-1").unwrap(), SagaStatus::Running);
-    host.signal_on(&waiter, "w-1", &Name::from("Go"), msg("Go", "", 5))
-        .unwrap();
+    host.signal_on(&waiter, "w-1", &Name::from("Go"), msg("Go", "", 5)).unwrap();
     settle(&host);
     let done = block_on(host.result_on(&waiter, "w-1")).unwrap();
     assert_eq!(n(&done), 5);
@@ -148,12 +138,8 @@ fn a_name_the_model_does_not_have_is_not_in_it() {
     let nowhere = Name::from("Nowhere");
     let view = host.view_on(&nowhere, "c-1").unwrap_err();
     assert_eq!(view.to_string(), "the model Counter has no view Nowhere");
-    let query = host.query_on(
-        &nowhere,
-        &msg("Input", "", 0),
-        &PageOptions::default(),
-        &Caller::new(),
-    );
+    let query =
+        host.query_on(&nowhere, &msg("Input", "", 0), &PageOptions::default(), &Caller::new());
     let Err(QueryError::NotInModel(why)) = query else {
         panic!("expected the query not in the model, got {query:?}");
     };
@@ -182,14 +168,9 @@ fn a_name_the_model_does_not_have_is_not_in_it() {
 
 /// A run that dies with an outage: a value, said as "503".
 fn failing() -> SagaHandler {
-    Rc::new(
-        |cx: alchemy_domain_test::effects::Effects, _: String, _: Val| {
-            Box::pin(async move {
-                cx.defect(Defect::with_val("503", msg("Outage", "", 503)))
-                    .await
-            })
-        },
-    )
+    Rc::new(|cx: alchemy_domain_test::effects::Effects, _: String, _: Val| {
+        Box::pin(async move { cx.defect(Defect::with_val("503", msg("Outage", "", 503))).await })
+    })
 }
 
 #[test]
@@ -203,8 +184,7 @@ fn a_died_run_keeps_the_val_it_died_with() {
     .build()
     .unwrap();
     let failing = Name::from("Failing");
-    host.start_on(&failing, "f-1", Val::unit(), &Caller::default())
-        .unwrap();
+    host.start_on(&failing, "f-1", Val::unit(), &Caller::default()).unwrap();
     settle(&host);
     let Ok(SagaStatus::Died(defect)) = host.status_on(&failing, "f-1") else {
         panic!("the run died");
@@ -217,17 +197,15 @@ fn a_died_run_keeps_the_val_it_died_with() {
 /// Waits to go; interrupted, it notes the counter (its compensation) and
 /// ends interrupted.
 fn compensating() -> SagaHandler {
-    Rc::new(
-        |cx: alchemy_domain_test::effects::Effects, _: String, _: Val| {
-            Box::pin(async move {
-                let Err(Interrupted) = cx.wait_signal(&Name::from("Go")).await else {
-                    return Ok(Val::unit());
-                };
-                let _ = cx.send_val(msg("Note", "c-1", 1)).await;
-                cx.interrupted().await
-            })
-        },
-    )
+    Rc::new(|cx: alchemy_domain_test::effects::Effects, _: String, _: Val| {
+        Box::pin(async move {
+            let Err(Interrupted) = cx.wait_signal(&Name::from("Go")).await else {
+                return Ok(Val::unit());
+            };
+            let _ = cx.send_val(msg("Note", "c-1", 1)).await;
+            cx.interrupted().await
+        })
+    })
 }
 
 #[test]
@@ -241,8 +219,7 @@ fn an_interrupted_run_compensates_where_it_waits_and_ends_interrupted() {
     .build()
     .unwrap();
     let saga = Name::from("Compensating");
-    host.start_on(&saga, "k-1", Val::unit(), &Caller::default())
-        .unwrap();
+    host.start_on(&saga, "k-1", Val::unit(), &Caller::default()).unwrap();
     settle(&host);
     assert_eq!(host.status_on(&saga, "k-1"), Ok(SagaStatus::Running));
     host.interrupt_on(&saga, "k-1").unwrap();

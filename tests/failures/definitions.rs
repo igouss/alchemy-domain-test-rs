@@ -10,15 +10,9 @@ use bank_domain::*;
 
 #[test]
 fn a_command_of_an_aggregate_the_model_lacks_fails_the_step() {
-    let model = Model::builder("Tiny")
-        .aggregate::<Transfer>()
-        .build()
-        .unwrap();
+    let model = Model::builder("Tiny").aggregate::<Transfer>().build().unwrap();
     let failed = failure(
-        Story::new(model)
-            .scenario()
-            .when(withdraw(1))
-            .rejected(WithdrawRejection::NotOwner),
+        Story::new(model).scenario().when(withdraw(1)).rejected(WithdrawRejection::NotOwner),
     );
     assert_eq!(
         failed.reason(),
@@ -93,9 +87,7 @@ fn a_declaration_lists_every_problem() {
         ),
         // Query.test.ts, "refuses a model with a query named like one of its commands".
         (
-            Model::builder("QueryTwice")
-                .aggregate::<Account>()
-                .query::<Deposit>(),
+            Model::builder("QueryTwice").aggregate::<Account>().query::<Deposit>(),
             "the model QueryTwice is not well defined:\n  - Two entities are named 'DepositMoney'",
         ),
         // Query.test.ts, "refuses a model with every query problem at once", but the paged
@@ -216,17 +208,9 @@ fn a_name_is_one_type_and_one_stream_namespace() {
     assert_eq!(
         error.problems,
         [
-            DefinitionProblem::Duplicate {
-                kind: BlockKind::View,
-                name: "AccountSummary".into(),
-            },
-            DefinitionProblem::BadName {
-                kind: BlockKind::View,
-                name: "Account/Summary".into(),
-            },
-            DefinitionProblem::DuplicateName {
-                name: "Account".into(),
-            },
+            DefinitionProblem::Duplicate { kind: BlockKind::View, name: "AccountSummary".into() },
+            DefinitionProblem::BadName { kind: BlockKind::View, name: "Account/Summary".into() },
+            DefinitionProblem::DuplicateName { name: "Account".into() },
         ]
     );
 }
@@ -275,19 +259,11 @@ fn a_view_s_source_is_the_model_s_block_of_its_type() {
 
 #[test]
 fn a_command_of_another_type_of_the_model_s_aggregate_name_fails_the_step() {
-    let failed = failure(
-        story()
-            .scenario()
-            .when(Impersonate)
-            .then_nothing(&Impostor::at("a-1")),
-    );
+    let failed = failure(story().scenario().when(Impersonate).then_nothing(&Impostor::at("a-1")));
     assert_eq!(
         failed.reason(),
         "When: nothing in the model Bank decides Impersonate: list it in its aggregate's commands, or host the decision of it"
     );
     let failed = failure(story().scenario().given(&Impostor::at("a-1"), [()]));
-    assert_eq!(
-        failed.reason(),
-        "Given: the model Bank has an aggregate Account of another type"
-    );
+    assert_eq!(failed.reason(), "Given: the model Bank has an aggregate Account of another type");
 }

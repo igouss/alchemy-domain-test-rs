@@ -69,36 +69,23 @@ impl Backend for Engine {
         let zero = BV::from_i64(0, WIDTH);
         match op {
             Arith::Add => guard(
-                &Bool::or(&[
-                    x.bvadd_no_overflow(&y, true).not(),
-                    x.bvadd_no_underflow(&y).not(),
-                ]),
+                &Bool::or(&[x.bvadd_no_overflow(&y, true).not(), x.bvadd_no_underflow(&y).not()]),
                 "Int addition overflowed",
                 at,
             ),
             Arith::Sub => guard(
-                &Bool::or(&[
-                    x.bvsub_no_overflow(&y).not(),
-                    x.bvsub_no_underflow(&y, true).not(),
-                ]),
+                &Bool::or(&[x.bvsub_no_overflow(&y).not(), x.bvsub_no_underflow(&y, true).not()]),
                 "Int subtraction overflowed",
                 at,
             ),
             Arith::Mul => guard(
-                &Bool::or(&[
-                    x.bvmul_no_overflow(&y, true).not(),
-                    x.bvmul_no_underflow(&y).not(),
-                ]),
+                &Bool::or(&[x.bvmul_no_overflow(&y, true).not(), x.bvmul_no_underflow(&y).not()]),
                 "Int multiplication overflowed",
                 at,
             ),
             Arith::Div => {
                 guard(&y.eq(&zero), "Int division by zero", at);
-                guard(
-                    &x.bvsdiv_no_overflow(&y).not(),
-                    "Int division overflowed",
-                    at,
-                );
+                guard(&x.bvsdiv_no_overflow(&y).not(), "Int division overflowed", at);
             }
             Arith::Rem => {
                 guard(&y.eq(&zero), "Int remainder by zero", at);

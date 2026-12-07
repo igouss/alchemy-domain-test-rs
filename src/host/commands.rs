@@ -24,10 +24,7 @@ impl SendOptions {
     /// Sent under this id.
     #[must_use]
     pub fn id(command_id: impl Into<String>) -> SendOptions {
-        SendOptions {
-            command_id: Some(command_id.into()),
-            caller: Caller::default(),
-        }
+        SendOptions { command_id: Some(command_id.into()), caller: Caller::default() }
     }
 
     /// Sent by this caller.

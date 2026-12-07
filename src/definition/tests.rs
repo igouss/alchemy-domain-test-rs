@@ -15,18 +15,9 @@ fn name_and_duplicate_problems_name_the_clash() {
     assert_eq!(
         shown(&[
             DefinitionProblem::Unnamed,
-            DefinitionProblem::BadName {
-                kind: BlockKind::View,
-                name: "Account/Summary".into(),
-            },
-            DefinitionProblem::Duplicate {
-                kind: BlockKind::Policy,
-                name: "Review".into(),
-            },
-            DefinitionProblem::Duplicate {
-                kind: BlockKind::ModelRule,
-                name: "Settles".into(),
-            },
+            DefinitionProblem::BadName { kind: BlockKind::View, name: "Account/Summary".into() },
+            DefinitionProblem::Duplicate { kind: BlockKind::Policy, name: "Review".into() },
+            DefinitionProblem::Duplicate { kind: BlockKind::ModelRule, name: "Settles".into() },
             DefinitionProblem::DuplicateOperation {
                 system: "FraudCheck".into(),
                 name: "score".into(),
@@ -44,9 +35,7 @@ fn name_and_duplicate_problems_name_the_clash() {
                 first: Decider::Aggregate("Account".into()),
                 second: Decider::Decision("DepositTwice".into()),
             },
-            DefinitionProblem::DuplicateName {
-                name: "Account".into(),
-            },
+            DefinitionProblem::DuplicateName { name: "Account".into() },
         ]),
         [
             "the model has no name",
@@ -70,9 +59,7 @@ fn source_problems_name_the_consumer_and_its_source() {
                 consumer: Consumer::Projection("AlsoCards".into()),
                 origin: Origin::Aggregate("Account".into()),
             },
-            DefinitionProblem::NoSources {
-                consumer: Consumer::Policy("Deaf".into()),
-            },
+            DefinitionProblem::NoSources { consumer: Consumer::Policy("Deaf".into()) },
             DefinitionProblem::MissingSource {
                 consumer: Consumer::Policy("Twice".into()),
                 missing: MissingSource::NoAggregate("Payment".into()),
@@ -177,10 +164,8 @@ fn what_is_not_in_the_model_names_what_the_model_lacks() {
         kind: BlockKind::View,
         name: "Summary".into(),
     };
-    let undecided = NotInModel::Undecided {
-        model: "Accounts".into(),
-        command: "TransferMoney".into(),
-    };
+    let undecided =
+        NotInModel::Undecided { model: "Accounts".into(), command: "TransferMoney".into() };
     assert_eq!(
         [view.to_string(), undecided.to_string()],
         [
@@ -196,9 +181,7 @@ fn a_definition_error_lists_its_problems() {
         model: "Broken".into(),
         problems: vec![
             DefinitionProblem::Unnamed,
-            DefinitionProblem::NoSources {
-                consumer: Consumer::Projection("Nowhere".into()),
-            },
+            DefinitionProblem::NoSources { consumer: Consumer::Projection("Nowhere".into()) },
         ],
     };
     assert_eq!(

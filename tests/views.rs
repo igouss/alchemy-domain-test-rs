@@ -8,28 +8,16 @@ fn story() -> Story {
 }
 
 fn deposited(amount: i64, balance_after: i64) -> AccountEvent {
-    AccountEvent::MoneyDeposited {
-        amount: amount.into(),
-        balance_after: balance_after.into(),
-    }
+    AccountEvent::MoneyDeposited { amount: amount.into(), balance_after: balance_after.into() }
 }
 fn deposit(account: &str, amount: i64) -> DepositMoney {
-    DepositMoney {
-        account_id: account.into(),
-        amount: amount.into(),
-    }
+    DepositMoney { account_id: account.into(), amount: amount.into() }
 }
 fn large(amount: i64) -> MovementEvent {
-    MovementEvent::LargeMovement {
-        amount: amount.into(),
-    }
+    MovementEvent::LargeMovement { amount: amount.into() }
 }
 fn requested(from: &str, to: &str, amount: i64) -> TransferEvent {
-    TransferEvent::TransferRequested {
-        from: from.into(),
-        to: to.into(),
-        amount: amount.into(),
-    }
+    TransferEvent::TransferRequested { from: from.into(), to: to.into(), amount: amount.into() }
 }
 
 #[test]
@@ -70,13 +58,7 @@ fn a_policy_reacts_to_a_views_events_with_its_state() {
         .scenario()
         .given(&a1, [deposited(1000, 1000), deposited(1000, 2000)])
         .when(deposit("a-1", 1000))
-        .then(
-            &a1,
-            [
-                deposited(1000, 3000),
-                AccountEvent::AccountFlagged { risk: 60.into() },
-            ],
-        )
+        .then(&a1, [deposited(1000, 3000), AccountEvent::AccountFlagged { risk: 60.into() }])
         .state_is(&a1, |account| account.flagged)
         .check();
 }
@@ -99,14 +81,7 @@ fn history_reaches_views_but_never_their_policies() {
     let a1 = Account::at("a-1");
     story()
         .scenario()
-        .given(
-            &a1,
-            [
-                deposited(1000, 1000),
-                deposited(1000, 2000),
-                deposited(1000, 3000),
-            ],
-        )
+        .given(&a1, [deposited(1000, 1000), deposited(1000, 2000), deposited(1000, 3000)])
         .emitted::<LargeMovements, _>("a-1", [large(1000), large(1000), large(1000)])
         .state_is(&a1, |account| !account.flagged)
         .check();
@@ -118,45 +93,18 @@ fn routes_share_one_key_space() {
     story()
         .scenario()
         .given(&t1, [requested("a-1", "a-2", 300)])
-        .view::<TransferParties>(
-            "a-1",
-            PartyTotals {
-                out: 300.into(),
-                r#in: 0.into(),
-            },
-        )
-        .view::<TransferParties>(
-            "a-2",
-            PartyTotals {
-                out: 0.into(),
-                r#in: 300.into(),
-            },
-        )
+        .view::<TransferParties>("a-1", PartyTotals { out: 300.into(), r#in: 0.into() })
+        .view::<TransferParties>("a-2", PartyTotals { out: 0.into(), r#in: 300.into() })
         .emitted::<TransferParties, _>("a-1", [PartyEvent::PaysOut { amount: 300.into() }])
         .emitted::<TransferParties, _>("a-2", [PartyEvent::PaidIn { amount: 300.into() }])
         // Both routes reach one key: one after another, in the order given.
         .given(&t2, [requested("a-1", "a-1", 50)])
-        .view::<TransferParties>(
-            "a-1",
-            PartyTotals {
-                out: 350.into(),
-                r#in: 50.into(),
-            },
-        )
+        .view::<TransferParties>("a-1", PartyTotals { out: 350.into(), r#in: 50.into() })
         .emitted_is::<TransferParties>("a-1", |entries| {
             entries.iter().map(|e| e.state.clone()).eq([
-                PartyTotals {
-                    out: 300.into(),
-                    r#in: 0.into(),
-                },
-                PartyTotals {
-                    out: 350.into(),
-                    r#in: 0.into(),
-                },
-                PartyTotals {
-                    out: 350.into(),
-                    r#in: 50.into(),
-                },
+                PartyTotals { out: 300.into(), r#in: 0.into() },
+                PartyTotals { out: 350.into(), r#in: 0.into() },
+                PartyTotals { out: 350.into(), r#in: 50.into() },
             ])
         })
         .check();
@@ -279,21 +227,9 @@ fn a_view_folds_every_source_its_type_lists_into_one_key_space() {
     Story::new(model)
         .scenario()
         .given(&a1, [deposited(500, 500)])
-        .view::<AccountActivity>(
-            "a-1",
-            Activity {
-                deposited: 500.into(),
-                sent: 0.into(),
-            },
-        )
+        .view::<AccountActivity>("a-1", Activity { deposited: 500.into(), sent: 0.into() })
         .given(&t1, [requested("a-1", "a-2", 200)])
-        .view::<AccountActivity>(
-            "a-1",
-            Activity {
-                deposited: 500.into(),
-                sent: 200.into(),
-            },
-        )
+        .view::<AccountActivity>("a-1", Activity { deposited: 500.into(), sent: 200.into() })
         .view_none::<AccountActivity>("a-2")
         .check();
 }
@@ -326,10 +262,7 @@ fn a_view_lists_each_source_once_and_is_registered_once() {
                 consumer: Consumer::View("Echoes".into()),
                 origin: Origin::Aggregate("Account".into()),
             },
-            DefinitionProblem::Duplicate {
-                kind: BlockKind::View,
-                name: "AccountSummary".into(),
-            },
+            DefinitionProblem::Duplicate { kind: BlockKind::View, name: "AccountSummary".into() },
         ]
     );
     assert_eq!(

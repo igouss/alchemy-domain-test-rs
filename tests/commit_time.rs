@@ -28,17 +28,11 @@ impl Aggregate for Wallet {
     fn evolve(mut state: WalletState, event: &WalletEvent, envelope: &Envelope<'_>) -> WalletState {
         let WalletEvent::Withdrawn { amount } = event;
         let day = envelope.at().to_iso()[..10].to_string();
-        state.withdrawn_today = if state.day == day {
-            state.withdrawn_today + amount
-        } else {
-            *amount
-        };
+        state.withdrawn_today =
+            if state.day == day { state.withdrawn_today + amount } else { *amount };
         state.day = day;
         assert_eq!(envelope.stream, format!("Wallet/{}", envelope.id));
-        state.seen.push(format!(
-            "{}#{} by {}",
-            envelope.stream, envelope.seq, envelope.command_id
-        ));
+        state.seen.push(format!("{}#{} by {}", envelope.stream, envelope.seq, envelope.command_id));
         state
     }
 }
@@ -66,11 +60,7 @@ impl Handles<Withdraw> for Wallet {
         cmd: &Withdraw,
         cx: &Cx<'_>,
     ) -> Result<Vec<WalletEvent>, WithdrawRejection> {
-        let today = if state.day == cx.now().to_iso()[..10] {
-            state.withdrawn_today
-        } else {
-            0
-        };
+        let today = if state.day == cx.now().to_iso()[..10] { state.withdrawn_today } else { 0 };
         if today + cmd.amount > 100 {
             return Err(WithdrawRejection::DailyLimit { left: 100 - today });
         }
@@ -80,19 +70,11 @@ impl Handles<Withdraw> for Wallet {
 }
 
 fn wallets() -> Story {
-    Story::new(
-        Model::builder("Wallets")
-            .aggregate::<Wallet>()
-            .build()
-            .unwrap(),
-    )
+    Story::new(Model::builder("Wallets").aggregate::<Wallet>().build().unwrap())
 }
 
 fn withdraw(amount: i64) -> Withdraw {
-    Withdraw {
-        id: "w-1".into(),
-        amount,
-    }
+    Withdraw { id: "w-1".into(), amount }
 }
 
 #[test]

@@ -28,10 +28,7 @@ fn a_rule_proved_for_every_command_is_proved() {
 #[test]
 fn without_a_prover_a_required_rule_is_only_checked() {
     let not = moves()
-        .require_proved([
-            RuleId::new("Ledger", "NonNegative"),
-            RuleId::new("Ledger", "Nothing"),
-        ])
+        .require_proved([RuleId::new("Ledger", "NonNegative"), RuleId::new("Ledger", "Nothing")])
         .run()
         .expect_err("NonNegative is only checked");
     assert_eq!(
@@ -77,9 +74,7 @@ impl Handles<Skim> for Ledger {
         "one".to_string()
     }
     fn decide(_: &LedgerState, _: &Skim, _: &Cx<'_>) -> Result<Vec<LedgerEvent>, &'static str> {
-        Ok(vec![LedgerEvent::Moved {
-            balance: Int::new(-1),
-        }])
+        Ok(vec![LedgerEvent::Moved { balance: Int::new(-1) }])
     }
     fn reply(_: &LedgerState, _: &Skim) {}
 }
@@ -131,13 +126,8 @@ impl Reacts<Ledger> for Fee {
 
 #[test]
 fn a_command_only_a_policy_sends_is_proved_against_as_its_aggregate_lists_it() {
-    let story = Story::new(
-        Model::builder("Bank")
-            .aggregate::<Ledger>()
-            .policy::<Fee>()
-            .build()
-            .unwrap(),
-    );
+    let story =
+        Story::new(Model::builder("Bank").aggregate::<Ledger>().policy::<Fee>().build().unwrap());
     let report = Verify::new(&story)
         .commands([act(Deposit { amount: 50.into() })])
         .prove(Prove::<Ledger>::new())

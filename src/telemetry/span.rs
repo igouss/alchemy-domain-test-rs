@@ -137,10 +137,9 @@ impl fmt::Display for SpanName {
             SpanName::Rewrite { aggregate, rewrite } => {
                 write!(f, "Domain.rewrite {aggregate}.{rewrite}")
             }
-            SpanName::Compact {
-                aggregate,
-                compaction,
-            } => write!(f, "Domain.compact {aggregate}.{compaction}"),
+            SpanName::Compact { aggregate, compaction } => {
+                write!(f, "Domain.compact {aggregate}.{compaction}")
+            }
             SpanName::Compaction(compaction) => write!(f, "Domain.compaction {compaction}"),
         }
     }
@@ -153,10 +152,8 @@ impl SpanName {
     pub fn parse(text: &str) -> Option<SpanName> {
         let (kind, rest) = text.strip_prefix("Domain.")?.split_once(' ')?;
         let one = || Name::new(rest);
-        let two = || {
-            rest.split_once('.')
-                .map(|(first, second)| (Name::new(first), Name::new(second)))
-        };
+        let two =
+            || rest.split_once('.').map(|(first, second)| (Name::new(first), Name::new(second)));
         let decider = || match two() {
             Some((aggregate, command)) => Decider::Aggregate { aggregate, command },
             None => Decider::Decision(one()),
@@ -184,10 +181,7 @@ impl SpanName {
             }
             "compact" => {
                 let (aggregate, compaction) = two()?;
-                SpanName::Compact {
-                    aggregate,
-                    compaction,
-                }
+                SpanName::Compact { aggregate, compaction }
             }
             "compaction" => SpanName::Compaction(one()),
             _ => return None,
@@ -242,50 +236,26 @@ mod tests {
     fn every_span_name_parses_back_from_its_display() {
         let n = Name::new;
         let names = [
-            SpanName::Send(Decider::Aggregate {
-                aggregate: n("Wallet"),
-                command: n("Debit"),
-            }),
+            SpanName::Send(Decider::Aggregate { aggregate: n("Wallet"), command: n("Debit") }),
             SpanName::Send(Decider::Decision(n("Transfer"))),
-            SpanName::Decide(Decider::Aggregate {
-                aggregate: n("Wallet"),
-                command: n("Debit"),
-            }),
+            SpanName::Decide(Decider::Aggregate { aggregate: n("Wallet"), command: n("Debit") }),
             SpanName::Decide(Decider::Decision(n("Transfer"))),
-            SpanName::Schedule {
-                aggregate: n("Wallet"),
-                command: n("Expire"),
-            },
-            SpanName::Unschedule {
-                aggregate: n("Wallet"),
-            },
+            SpanName::Schedule { aggregate: n("Wallet"), command: n("Expire") },
+            SpanName::Unschedule { aggregate: n("Wallet") },
             SpanName::Policy(n("Audit")),
             SpanName::View(n("Balance")),
             SpanName::Projection(n("Ledger")),
             SpanName::Saga(n("Payout")),
-            SpanName::External {
-                system: n("Scorer"),
-                operation: n("score"),
-            },
+            SpanName::External { system: n("Scorer"), operation: n("score") },
             SpanName::Query(n("Statement")),
-            SpanName::Rewrite {
-                aggregate: n("Wallet"),
-                rewrite: n("Rename"),
-            },
-            SpanName::Compact {
-                aggregate: n("Wallet"),
-                compaction: n("BringForward"),
-            },
+            SpanName::Rewrite { aggregate: n("Wallet"), rewrite: n("Rename") },
+            SpanName::Compact { aggregate: n("Wallet"), compaction: n("BringForward") },
             SpanName::Compaction(n("BringForward")),
         ];
         for name in names {
             assert_eq!(SpanName::parse(&name.to_string()), Some(name));
         }
-        for text in [
-            "Domain.sent Wallet.Debit",
-            "Domain.schedule Wallet",
-            "Wallet.Debit",
-        ] {
+        for text in ["Domain.sent Wallet.Debit", "Domain.schedule Wallet", "Wallet.Debit"] {
             assert_eq!(SpanName::parse(text), None, "{text}");
         }
     }

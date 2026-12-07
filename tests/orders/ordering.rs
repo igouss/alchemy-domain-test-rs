@@ -66,11 +66,7 @@ impl Reacts<Trial> for Recording {
     }
     async fn react(&self, cx: Effects, trigger: Trigger<Trial>) {
         let _ = cx
-            .send(Write {
-                event: RegistryEvent::Recorded {
-                    trial: trigger.source.id().into(),
-                },
-            })
+            .send(Write { event: RegistryEvent::Recorded { trial: trigger.source.id().into() } })
             .await;
     }
 }
@@ -92,11 +88,7 @@ impl Reacts<Trial> for Admission {
     }
     async fn react(&self, cx: Effects, trigger: Trigger<Trial>) {
         let _ = cx
-            .send(Write {
-                event: RegistryEvent::Admitted {
-                    trial: trigger.source.id().into(),
-                },
-            })
+            .send(Write { event: RegistryEvent::Admitted { trial: trigger.source.id().into() } })
             .await;
     }
 }
@@ -123,12 +115,8 @@ fn events_two_policies_write_have_no_order() {
         .then(
             &all,
             [any_order([
-                RegistryEvent::Recorded {
-                    trial: "t-1".into(),
-                },
-                RegistryEvent::Admitted {
-                    trial: "t-1".into(),
-                },
+                RegistryEvent::Recorded { trial: "t-1".into() },
+                RegistryEvent::Admitted { trial: "t-1".into() },
             ])],
         )
         .check();
@@ -144,12 +132,8 @@ fn an_ordered_then_fails_in_the_order_it_does_not_hold() {
         .then(
             &all,
             [
-                RegistryEvent::Recorded {
-                    trial: "t-1".into(),
-                },
-                RegistryEvent::Admitted {
-                    trial: "t-1".into(),
-                },
+                RegistryEvent::Recorded { trial: "t-1".into() },
+                RegistryEvent::Admitted { trial: "t-1".into() },
             ],
         )
         .outcome()
@@ -172,16 +156,13 @@ fn a_story_with_more_orders_than_it_checks_fails_at_its_end() {
     // starts have 512 orders.
     fn registered<Last>(story: Scenario<Last>, n: usize) -> Scenario<After<StartTrial>> {
         let id = format!("t-{n}");
-        story
-            .when(start(&id))
-            .then(&Trial::at(&id), [trial_started(&id)])
-            .then(
-                &Registry::at("all"),
-                [any_order([
-                    RegistryEvent::Recorded { trial: id.clone() },
-                    RegistryEvent::Admitted { trial: id.clone() },
-                ])],
-            )
+        story.when(start(&id)).then(&Trial::at(&id), [trial_started(&id)]).then(
+            &Registry::at("all"),
+            [any_order([
+                RegistryEvent::Recorded { trial: id.clone() },
+                RegistryEvent::Admitted { trial: id.clone() },
+            ])],
+        )
     }
     let failed = (1..9)
         .fold(registered(writers().scenario(), 0), registered)
@@ -192,10 +173,7 @@ fn a_story_with_more_orders_than_it_checks_fails_at_its_end() {
         "the story has more than 256 orders of concurrent work that commit to the same streams; split it into smaller stories"
     );
     assert_eq!((failed.step(), failed.steps().len()), (27, 27));
-    assert!(
-        (failed.steps().iter()).all(|step| step.status == StepStatus::Passed),
-        "{failed}"
-    );
+    assert!((failed.steps().iter()).all(|step| step.status == StepStatus::Passed), "{failed}");
     let shown = failed.to_string();
     let lines: Vec<&str> = shown.lines().collect();
     assert_eq!(
@@ -230,19 +208,13 @@ fn groups_nest() {
     story()
         .then(
             &all,
-            [
-                any_order([in_order([r("1"), r("2")]), in_order([a("2"), a("1")])]),
-                r("3").into(),
-            ],
+            [any_order([in_order([r("1"), r("2")]), in_order([a("2"), a("1")])]), r("3").into()],
         )
         .check();
     let failed = story()
         .then(
             &all,
-            [
-                any_order([in_order([r("2"), r("1")]), in_order([a("2"), a("1")])]),
-                r("3").into(),
-            ],
+            [any_order([in_order([r("2"), r("1")]), in_order([a("2"), a("1")])]), r("3").into()],
         )
         .outcome()
         .expect_err("r2 is not before r1");
@@ -265,10 +237,7 @@ fn groups_nest() {
         ]
         .join("\n")
     );
-    let failed = story()
-        .then(&all, [r("1"), a("2")])
-        .outcome()
-        .expect_err("three more events");
+    let failed = story().then(&all, [r("1"), a("2")]).outcome().expect_err("three more events");
     assert_eq!(
         failed.reason(),
         "committed events no step asserts (assert them with then): Registry/all: Recorded { trial: \"2\" }, Admitted { trial: \"1\" }, Recorded { trial: \"3\" } (from step 3)"

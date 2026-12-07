@@ -35,9 +35,7 @@ pub(super) fn policy(def: &Rc<ModelDef>, p: usize) -> PolicySpec {
                 callbacks::policy_keys(&def, p, &keyed(&trigger.delivered())?)
             }
         };
-        let mut source = PolicySourceSpec::new(source.clone())
-            .reacts(reacting)
-            .keys(keys);
+        let mut source = PolicySourceSpec::new(source.clone()).reacts(reacting).keys(keys);
         if let Some(on) = &policy.on {
             source = source.on(on.clone());
         }

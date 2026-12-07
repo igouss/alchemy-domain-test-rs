@@ -72,29 +72,11 @@ pub(super) enum Scheduling {
 
 /// `fx.start`, `fx.signal`, `fx.status` and `fx.result`: a saga run's handle.
 pub(super) enum SagaEffect {
-    Start {
-        saga: String,
-        key: String,
-        input: JsVal,
-    },
-    Signal {
-        saga: String,
-        key: String,
-        signal: String,
-        value: JsVal,
-    },
-    Status {
-        saga: String,
-        key: String,
-    },
-    Result {
-        saga: String,
-        key: String,
-    },
-    Interrupt {
-        saga: String,
-        key: String,
-    },
+    Start { saga: String, key: String, input: JsVal },
+    Signal { saga: String, key: String, signal: String, value: JsVal },
+    Status { saga: String, key: String },
+    Result { saga: String, key: String },
+    Interrupt { saga: String, key: String },
 }
 
 /// `fx.rewrite` and `fx.compact`.
@@ -418,10 +400,8 @@ impl Fx {
     /// In a saga: wait for a signal, however long it takes; resolves with its value.
     pub fn wait(&self, signal: &JsValue) -> Promise {
         self.request(|| {
-            js::string(signal, "fx.wait's signal").map(|signal| Effect::Wait {
-                signal,
-                timeout: None,
-            })
+            js::string(signal, "fx.wait's signal")
+                .map(|signal| Effect::Wait { signal, timeout: None })
         })
     }
 

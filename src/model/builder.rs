@@ -32,9 +32,7 @@ pub struct ModelBuilder {
 impl ModelBuilder {
     /// A model named `name` with nothing declared yet.
     pub(super) fn new(name: impl Into<String>) -> ModelBuilder {
-        ModelBuilder {
-            spec: ModelSpec::new(name),
-        }
+        ModelBuilder { spec: ModelSpec::new(name) }
     }
 
     /// An aggregate of the model.
@@ -75,8 +73,7 @@ impl ModelBuilder {
         make: impl Fn(&mut Resources) -> P + 'static,
     ) -> Self {
         let (projection, problems) = projection_spec(make);
-        self.refusing(problems)
-            .lower(|spec| spec.projection(projection))
+        self.refusing(problems).lower(|spec| spec.projection(projection))
     }
 
     /// A stream of the model, which one of its projections writes.
@@ -224,15 +221,13 @@ impl ModelBuilder {
 
     /// The spec with one more block, lowered from a typed declaration.
     fn lower(self, declare: impl FnOnce(ModelSpec) -> ModelSpec) -> Self {
-        ModelBuilder {
-            spec: declare(self.spec),
-        }
+        ModelBuilder { spec: declare(self.spec) }
     }
 
     /// The spec with the problems a typed declaration found itself.
     fn refusing(self, problems: Vec<DefinitionProblem>) -> Self {
-        problems.into_iter().fold(self, |builder, problem| {
-            builder.lower(|spec| spec.refuse(problem))
-        })
+        problems
+            .into_iter()
+            .fold(self, |builder, problem| builder.lower(|spec| spec.refuse(problem)))
     }
 }

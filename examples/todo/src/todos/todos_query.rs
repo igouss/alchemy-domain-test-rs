@@ -21,8 +21,6 @@ pub const TAKE: Take = Take { default: 2, max: 3 };
 pub fn todos<T: TodoStore>(app: &TodoApp<T>, page: &PageRequest) -> Exit<Page<Todo>, Never> {
     let take = usize::try_from(page.take).unwrap_or(usize::MAX);
     let (entries, more) = app.store.after(page.after.as_deref(), take);
-    let cursor = more
-        .then(|| entries.last().map(|todo| todo.id.clone()))
-        .flatten();
+    let cursor = more.then(|| entries.last().map(|todo| todo.id.clone())).flatten();
     Exit::Success(Page { entries, cursor })
 }

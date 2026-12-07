@@ -160,10 +160,7 @@ impl<P: Policy> PolicySources<P> {
         let spec = PolicySourceSpec::new(S::origin())
             .reacts(|event: &Val| Ok(<P as Reacts<S>>::reacts_to(typed(event, "an event")?)))
             .keys(|trigger: &TriggerVal| Ok(<P as Reacts<S>>::keys(&trigger_of::<S>(trigger)?)));
-        self.sources.push(PolicySourceSpec {
-            ty: Some(S::block_type()),
-            ..spec
-        });
+        self.sources.push(PolicySourceSpec { ty: Some(S::block_type()), ..spec });
         self.on.push(react_on::<P, S>);
         self
     }
@@ -172,10 +169,7 @@ impl<P: Policy> PolicySources<P> {
 /// A policy each run builds afresh with `make`, lowered. A source listed
 /// twice is the model's problem, as hosting finds it in any policy.
 pub(crate) fn policy_spec<P: Policy>(make: impl Fn(&mut Resources) -> P + 'static) -> PolicySpec {
-    let mut sources = PolicySources {
-        sources: Vec::new(),
-        on: Vec::new(),
-    };
+    let mut sources = PolicySources { sources: Vec::new(), on: Vec::new() };
     P::sources(&mut sources);
     let on: Rc<[ReactOn<P>]> = sources.on.into();
     PolicySpec {

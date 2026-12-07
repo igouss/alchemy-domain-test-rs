@@ -66,9 +66,7 @@ pub struct PolicySourceSpec {
 
 impl std::fmt::Debug for PolicySourceSpec {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("PolicySourceSpec")
-            .field("origin", &self.origin)
-            .finish_non_exhaustive()
+        f.debug_struct("PolicySourceSpec").field("origin", &self.origin).finish_non_exhaustive()
     }
 }
 
@@ -141,11 +139,7 @@ impl PolicySpec {
         name: impl Into<Name>,
         build: impl Fn(&mut Resources) -> Result<PolicyHandler, Fault> + 'static,
     ) -> PolicySpec {
-        PolicySpec {
-            name: name.into(),
-            sources: Vec::new(),
-            build: Rc::new(build),
-        }
+        PolicySpec { name: name.into(), sources: Vec::new(), build: Rc::new(build) }
     }
 
     /// A source it reacts to: its handler is told the source's index.

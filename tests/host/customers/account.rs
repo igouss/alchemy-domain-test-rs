@@ -38,9 +38,7 @@ impl Aggregate for Account {
         account
     }
     fn invariants() -> Vec<Invariant<AccountState>> {
-        vec![Invariant::new("neverOverdrawn", |account| {
-            account.balance >= 0
-        })]
+        vec![Invariant::new("neverOverdrawn", |account| account.balance >= 0)]
     }
 }
 
@@ -119,9 +117,7 @@ impl Handles<Note> for Account {
         command.id.clone()
     }
     fn decide(_: &AccountState, command: &Note, _: &Cx<'_>) -> Result<Vec<AccountEvent>, Never> {
-        Ok(vec![AccountEvent::Noted {
-            text: command.text.clone(),
-        }])
+        Ok(vec![AccountEvent::Noted { text: command.text.clone() }])
     }
     fn reply(_: &AccountState, _: &Note) {}
 }

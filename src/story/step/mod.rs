@@ -38,20 +38,13 @@ pub(super) fn summarize_all<'v>(
     values: impl IntoIterator<Item = &'v Val>,
     none: &str,
 ) -> String {
-    let briefs: Vec<String> = values
-        .into_iter()
-        .map(|value| dialect.brief(value))
-        .collect();
+    let briefs: Vec<String> = values.into_iter().map(|value| dialect.brief(value)).collect();
     one_line(&briefs, none)
 }
 
 /// Items on one line of a report, or `none` when there are none.
 pub(in crate::story) fn one_line(items: &[String], none: &str) -> String {
-    if items.is_empty() {
-        none.to_string()
-    } else {
-        clip(&items.join(", "), 80)
-    }
+    if items.is_empty() { none.to_string() } else { clip(&items.join(", "), 80) }
 }
 
 /// Text cut to `max` characters, the last one an ellipsis.
@@ -74,18 +67,12 @@ pub(super) struct StreamId {
 
 impl StreamId {
     pub(super) fn of<A: Aggregate>(instance: &Ref<A>) -> StreamId {
-        StreamId {
-            stream: instance.stream(),
-            key: Key::of::<A>(A::NAME),
-        }
+        StreamId { stream: instance.stream(), key: Key::of::<A>(A::NAME) }
     }
     /// An instance of an aggregate of a model defined at run time: the
     /// stream's name names the aggregate.
     pub(super) fn named(stream: &StreamRef) -> StreamId {
-        StreamId {
-            key: Key::named(stream.origin().name().clone()),
-            stream: stream.clone(),
-        }
+        StreamId { key: Key::named(stream.origin().name().clone()), stream: stream.clone() }
     }
     /// The aggregate whose instance it is.
     pub(super) fn aggregate(&self) -> &Name {
@@ -282,30 +269,20 @@ impl Step {
             Step::Rejected { rejection } => brief(rejection),
             Step::Replied { reply } => brief(reply),
             Step::State { stream, check } => format!("{}{}", stream.stream, checked(check)),
-            Step::View { view, key, check } => format!(
-                "{view}({key}){}",
-                check.as_ref().map_or(": none".to_string(), checked)
-            ),
-            Step::Emitted {
-                view, key, shown, ..
-            } => match shown {
+            Step::View { view, key, check } => {
+                format!("{view}({key}){}", check.as_ref().map_or(": none".to_string(), checked))
+            }
+            Step::Emitted { view, key, shown, .. } => match shown {
                 Some(shown) => format!("{view}({key}): {}", shown(dialect)),
                 None => format!("{view}({key})"),
             },
-            Step::Streamed {
-                stream, key, shown, ..
-            } => format!("{}/{key}: {}", stream.name, shown(dialect)),
-            Step::Query {
-                query,
-                input,
-                shown,
-                ..
-            } => format!(
+            Step::Streamed { stream, key, shown, .. } => {
+                format!("{}/{key}: {}", stream.name, shown(dialect))
+            }
+            Step::Query { query, input, shown, .. } => format!(
                 "{query} {}{}",
                 brief(input),
-                shown
-                    .as_ref()
-                    .map_or_else(String::new, |shown| format!(": {}", shown(dialect)))
+                shown.as_ref().map_or_else(String::new, |shown| format!(": {}", shown(dialect)))
             ),
             Step::Call { op, .. } => op.call_name(),
             Step::Answer { op, answer } => format!(
@@ -330,15 +307,10 @@ impl Step {
             Step::Advance { by } => by.describe(),
             Step::Shred { subject } => subject.clone(),
             Step::Start { saga, key, .. } => format!("{saga} {key:?}"),
-            Step::Signal {
-                saga,
-                key,
-                signal,
-                value,
-            } => format!("{saga} {key:?}: {signal} = {}", brief(value)),
-            Step::Saga {
-                saga, key, status, ..
-            } => format!("{saga} {key:?}: {status}"),
+            Step::Signal { saga, key, signal, value } => {
+                format!("{saga} {key:?}: {signal} = {}", brief(value))
+            }
+            Step::Saga { saga, key, status, .. } => format!("{saga} {key:?}: {status}"),
             Step::Provide { service, .. } => service.to_string(),
             Step::Resource { resource, .. } => resource.to_string(),
             Step::ProvideWith { service, .. } => format!("{service} = (computed at each when)"),

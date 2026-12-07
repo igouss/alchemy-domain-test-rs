@@ -29,12 +29,7 @@ pub fn add_todo<T: TodoStore>(app: &mut TodoApp<T>, add: AddTodo) -> Exit<Todo, 
     if app.store.get(&add.id).is_some() {
         return Exit::Failure(AddRejection::AlreadyAdded);
     }
-    let todo = Todo {
-        id: add.id,
-        title: add.title,
-        done: false,
-        added: app.now,
-    };
+    let todo = Todo { id: add.id, title: add.title, done: false, added: app.now };
     app.store.put(todo.clone());
     Exit::Success(todo)
 }

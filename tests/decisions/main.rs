@@ -43,9 +43,7 @@ impl Aggregate for Account {
         Balance { balance }
     }
     fn invariants() -> Vec<Invariant<Balance>> {
-        vec![Invariant::new("NeverOverdrawn", |account| {
-            account.balance >= 0
-        })]
+        vec![Invariant::new("NeverOverdrawn", |account| account.balance >= 0)]
     }
 }
 
@@ -110,14 +108,8 @@ impl Decision for Transfer {
         if cmd.amount > balance {
             return Err(InsufficientFunds { balance });
         }
-        from.record(AccountEvent::TransferSent {
-            to: cmd.to.clone(),
-            amount: cmd.amount,
-        });
-        to.record(AccountEvent::TransferReceived {
-            from: cmd.from.clone(),
-            amount: cmd.amount,
-        });
+        from.record(AccountEvent::TransferSent { to: cmd.to.clone(), amount: cmd.amount });
+        to.record(AccountEvent::TransferReceived { from: cmd.from.clone(), amount: cmd.amount });
         Ok(())
     }
     fn reply((from, _): &Self::Reads, _: &TransferMoney) -> Balance {
@@ -159,10 +151,7 @@ impl Aggregate for Customer {
     type Commands = ();
     fn evolve(_: CustomerState, event: &CustomerEvent, _: &Envelope<'_>) -> CustomerState {
         let CustomerEvent::CustomerRegistered { name, username } = event;
-        CustomerState::Registered {
-            name: name.clone(),
-            username: username.clone(),
-        }
+        CustomerState::Registered { name: name.clone(), username: username.clone() }
     }
 }
 
@@ -190,9 +179,7 @@ impl Aggregate for UsernameClaim {
     type Commands = ();
     fn evolve(_: ClaimState, event: &ClaimEvent, _: &Envelope<'_>) -> ClaimState {
         let ClaimEvent::UsernameClaimed { customer } = event;
-        ClaimState::Claimed {
-            customer: customer.clone(),
-        }
+        ClaimState::Claimed { customer: customer.clone() }
     }
 }
 
@@ -241,9 +228,7 @@ impl Decision for Registration {
             name: cmd.name.clone(),
             username: cmd.username.clone(),
         });
-        claim.record(ClaimEvent::UsernameClaimed {
-            customer: cmd.customer.clone(),
-        });
+        claim.record(ClaimEvent::UsernameClaimed { customer: cmd.customer.clone() });
         Ok(())
     }
     fn reply(_: &Self::Reads, _: &RegisterCustomer) {}
@@ -288,20 +273,11 @@ impl Decision for Refund {
         cmd: &RefundMoney,
         cx: &Cx<'_>,
     ) -> Result<(), NotOwner> {
-        if cx
-            .get::<CurrentActor>()
-            .is_none_or(|actor| actor.account != cmd.from)
-        {
+        if cx.get::<CurrentActor>().is_none_or(|actor| actor.account != cmd.from) {
             return Err(NotOwner);
         }
-        from.record(AccountEvent::TransferSent {
-            to: cmd.to.clone(),
-            amount: cmd.amount,
-        });
-        to.record(AccountEvent::TransferReceived {
-            from: cmd.from.clone(),
-            amount: cmd.amount,
-        });
+        from.record(AccountEvent::TransferSent { to: cmd.to.clone(), amount: cmd.amount });
+        to.record(AccountEvent::TransferReceived { from: cmd.from.clone(), amount: cmd.amount });
         Ok(())
     }
     fn reply(_: &Self::Reads, _: &RefundMoney) {}
@@ -349,10 +325,7 @@ impl Decision for Payout {
             return Err(InsufficientFunds { balance });
         }
         for to in to {
-            from.record(AccountEvent::TransferSent {
-                to: to.id().to_string(),
-                amount: cmd.amount,
-            });
+            from.record(AccountEvent::TransferSent { to: to.id().to_string(), amount: cmd.amount });
             to.record(AccountEvent::TransferReceived {
                 from: cmd.from.clone(),
                 amount: cmd.amount,
@@ -392,18 +365,13 @@ impl View for BalanceView {
 impl Folds<Account> for BalanceView {
     fn fold(s: Transfers, fold: &Fold<'_, Account>) -> Transfers {
         match fold.event {
-            AccountEvent::Deposited { amount } => Transfers {
-                balance: s.balance + amount,
-                ..s
-            },
-            AccountEvent::TransferSent { amount, .. } => Transfers {
-                balance: s.balance - amount,
-                transfers: s.transfers + 1,
-            },
-            AccountEvent::TransferReceived { amount, .. } => Transfers {
-                balance: s.balance + amount,
-                transfers: s.transfers + 1,
-            },
+            AccountEvent::Deposited { amount } => Transfers { balance: s.balance + amount, ..s },
+            AccountEvent::TransferSent { amount, .. } => {
+                Transfers { balance: s.balance - amount, transfers: s.transfers + 1 }
+            }
+            AccountEvent::TransferReceived { amount, .. } => {
+                Transfers { balance: s.balance + amount, transfers: s.transfers + 1 }
+            }
         }
     }
 }
@@ -431,23 +399,13 @@ fn deposited(amount: i64) -> AccountEvent {
 }
 
 fn sent(to: &str, amount: i64) -> AccountEvent {
-    AccountEvent::TransferSent {
-        to: to.into(),
-        amount,
-    }
+    AccountEvent::TransferSent { to: to.into(), amount }
 }
 
 fn received(from: &str, amount: i64) -> AccountEvent {
-    AccountEvent::TransferReceived {
-        from: from.into(),
-        amount,
-    }
+    AccountEvent::TransferReceived { from: from.into(), amount }
 }
 
 fn transfer(amount: i64) -> TransferMoney {
-    TransferMoney {
-        from: "a".into(),
-        to: "b".into(),
-        amount,
-    }
+    TransferMoney { from: "a".into(), to: "b".into(), amount }
 }

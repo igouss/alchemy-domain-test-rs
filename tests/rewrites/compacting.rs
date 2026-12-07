@@ -6,10 +6,7 @@ use alchemy_domain_test::prelude::*;
 use bank_domain::*;
 
 fn withdrawn(amount: i64, balance_after: i64) -> AccountEvent {
-    AccountEvent::MoneyWithdrawn {
-        amount: amount.into(),
-        balance_after: balance_after.into(),
-    }
+    AccountEvent::MoneyWithdrawn { amount: amount.into(), balance_after: balance_after.into() }
 }
 
 #[test]
@@ -17,10 +14,7 @@ fn a_compaction_rolls_the_history_up_and_views_keep_what_they_built() {
     let sam = Account::at("sam-1");
     story()
         .scenario()
-        .given(
-            &sam,
-            [opened("sam"), deposited(100, 100), withdrawn(30, 70)],
-        )
+        .given(&sam, [opened("sam"), deposited(100, 100), withdrawn(30, 70)])
         .compact::<BringForward>(&sam)
         .then(
             &sam,
@@ -34,11 +28,7 @@ fn a_compaction_rolls_the_history_up_and_views_keep_what_they_built() {
         // The key folded the events the roll-up replaces: it never folds the roll-up.
         .view::<AccountHolder>(
             "sam-1",
-            Holder {
-                owner: Some("sam".into()),
-                balance: 70.into(),
-                folded: 3,
-            },
+            Holder { owner: Some("sam".into()), balance: 70.into(), folded: 3 },
         )
         .when(deposit("sam-1", 5))
         .then(&sam, [deposited(5, 75)])
@@ -64,11 +54,7 @@ fn a_rewrite_after_a_compaction_reaches_what_the_views_kept() {
         // Rebuilt from the events the compaction removed, as the key folded them.
         .view::<AccountHolder>(
             "sam-1",
-            Holder {
-                owner: Some(Str::default()),
-                balance: 100.into(),
-                folded: 2,
-            },
+            Holder { owner: Some(Str::default()), balance: 100.into(), folded: 2 },
         )
         .check();
 }
@@ -179,17 +165,8 @@ fn a_policy_compacts_a_closed_period_and_its_view_keeps_what_it_built() {
     Story::new(model)
         .scenario()
         .given(&sam, [opened("sam"), deposited(100, 100)])
-        .when(FlagAccount {
-            account_id: "sam-1".into(),
-            risk: 90.into(),
-        })
+        .when(FlagAccount { account_id: "sam-1".into(), risk: 90.into() })
         .state_is(&sam, |account| account.flagged && account.balance == 100)
-        .view::<AccountSummary>(
-            "sam-1",
-            Summary {
-                balance: 100.into(),
-                movements: 1,
-            },
-        )
+        .view::<AccountSummary>("sam-1", Summary { balance: 100.into(), movements: 1 })
         .check();
 }

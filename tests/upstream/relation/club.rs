@@ -51,9 +51,7 @@ pub enum SeatEvent {
 
 pub(super) fn seat_evolve(event: &SeatEvent) -> SeatState {
     match event {
-        SeatEvent::SeatTaken { member } => SeatState::Taken {
-            member: member.clone(),
-        },
+        SeatEvent::SeatTaken { member } => SeatState::Taken { member: member.clone() },
         SeatEvent::SeatFreed => SeatState::Free,
     }
 }
@@ -206,13 +204,11 @@ pub(super) fn club() -> Model {
         .relation::<(Member, Seat)>("AMemberIsInTheirSeat", |(member, seat)| {
             a_member_is_in_their_seat(member.state, seat.id(), seat.state, member.id())
         })
-        .relation::<(Member, Seat)>("ATakenSeatHasItsMember", |(member, seat)| {
-            match seat.state {
-                SeatState::Taken { member: holder } if holder == member.id() => {
-                    matches!(member.state, MemberState::Seated { seat: held } if held == seat.id())
-                }
-                _ => true,
+        .relation::<(Member, Seat)>("ATakenSeatHasItsMember", |(member, seat)| match seat.state {
+            SeatState::Taken { member: holder } if holder == member.id() => {
+                matches!(member.state, MemberState::Seated { seat: held } if held == seat.id())
             }
+            _ => true,
         })
         .build()
         .expect("the club is well defined")
@@ -255,18 +251,7 @@ pub(super) fn careless() -> Model {
 
 /// What callers send a club (upstream's `ClubApi`): two members, one seat.
 pub(super) fn joins_and_leaves() -> [alchemy_domain_test::verify::Action; 4] {
-    let join = |member: &str| JoinClub {
-        member: member.into(),
-        seat: "s-1".into(),
-    };
-    let leave = |member: &str| LeaveClub {
-        member: member.into(),
-        seat: "s-1".into(),
-    };
-    [
-        act(join("m-1")),
-        act(join("m-2")),
-        act(leave("m-1")),
-        act(leave("m-2")),
-    ]
+    let join = |member: &str| JoinClub { member: member.into(), seat: "s-1".into() };
+    let leave = |member: &str| LeaveClub { member: member.into(), seat: "s-1".into() };
+    [act(join("m-1")), act(join("m-2")), act(leave("m-1")), act(leave("m-2"))]
 }

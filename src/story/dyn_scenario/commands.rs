@@ -26,9 +26,7 @@ impl DynScenario {
                 let given = Cause::untraced("given");
                 (inner.commit(&run.setup, aggregate, &id, events.clone(), &given))
                     .map_err(|unstorable| unstorable.to_string())?;
-                Ok(inner
-                    .instance(aggregate, &id)
-                    .map_or(0, |instance| instance.events.len()))
+                Ok(inner.instance(aggregate, &id).map_or(0, |instance| instance.events.len()))
             }),
         })
     }
@@ -52,10 +50,7 @@ impl DynScenario {
     }
 
     pub(in crate::story) fn sending(self, command: Sending, command_id: Option<String>) -> Self {
-        self.step(Step::When {
-            command,
-            command_id,
-        })
+        self.step(Step::When { command, command_id })
     }
 
     /// The next events committed on an aggregate instance's stream, since
@@ -67,17 +62,11 @@ impl DynScenario {
         I: IntoIterator,
         I::Item: Into<Expected<Val>>,
     {
-        self.then_on(
-            StreamId::named(stream),
-            events.into_iter().map(Into::into).collect(),
-        )
+        self.then_on(StreamId::named(stream), events.into_iter().map(Into::into).collect())
     }
 
     pub(in crate::story) fn then_on(self, stream: StreamId, events: Vec<Expected<Val>>) -> Self {
-        self.step(Step::Then {
-            stream,
-            events: Rc::new(ExpectedEvents(events)),
-        })
+        self.step(Step::Then { stream, events: Rc::new(ExpectedEvents(events)) })
     }
 
     /// Nothing new was committed on an aggregate instance's stream.

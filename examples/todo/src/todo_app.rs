@@ -13,10 +13,7 @@ pub const START: Timestamp = Timestamp::from_millis(1_767_225_600_000);
 
 impl<T: TodoStore> Default for TodoApp<T> {
     fn default() -> TodoApp<T> {
-        TodoApp {
-            store: T::default(),
-            now: START,
-        }
+        TodoApp { store: T::default(), now: START }
     }
 }
 

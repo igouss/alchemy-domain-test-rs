@@ -50,8 +50,6 @@ impl Handles<WithdrawMoney> for Account {
         }])
     }
     fn reply(state: &AccountState, _: &WithdrawMoney) -> Balance {
-        Balance {
-            balance: state.balance,
-        }
+        Balance { balance: state.balance }
     }
 }

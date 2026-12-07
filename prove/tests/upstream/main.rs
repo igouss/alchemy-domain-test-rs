@@ -56,9 +56,7 @@ impl Aggregate for Counter {
     type Commands = (Count, Clear);
     fn evolve(counter: CounterState, event: &CounterEvent, _: &Envelope<'_>) -> CounterState {
         match event {
-            CounterEvent::Counted { by } => CounterState {
-                count: counter.count + *by,
-            },
+            CounterEvent::Counted { by } => CounterState { count: counter.count + *by },
             CounterEvent::Cleared => CounterState { count: Int::new(0) },
         }
     }
@@ -66,9 +64,7 @@ impl Aggregate for Counter {
         vec![Invariant::new("NotNegative", |counter| counter.count >= 0)]
     }
     fn transitions() -> Vec<Transition<CounterState>> {
-        vec![Transition::new("NeverGoesDown", |before, after| {
-            after.count >= before.count
-        })]
+        vec![Transition::new("NeverGoesDown", |before, after| after.count >= before.count)]
     }
 }
 
@@ -112,11 +108,7 @@ impl Handles<Clear> for Counter {
         command.id.to_string()
     }
     fn decide(counter: &CounterState, _: &Clear, _: &Cx<'_>) -> Result<Vec<CounterEvent>, Never> {
-        Ok(if counter.count == 0 {
-            Vec::new()
-        } else {
-            vec![CounterEvent::Cleared]
-        })
+        Ok(if counter.count == 0 { Vec::new() } else { vec![CounterEvent::Cleared] })
     }
     fn reply(_: &CounterState, _: &Clear) {}
 }
@@ -132,11 +124,5 @@ fn counters() -> Story {
 
 /// What callers send a counter: count one, and clear.
 fn count_and_clear() -> [Action; 2] {
-    [
-        act(Count {
-            id: "c-1".into(),
-            by: 1.into(),
-        }),
-        act(Clear { id: "c-1".into() }),
-    ]
+    [act(Count { id: "c-1".into(), by: 1.into() }), act(Clear { id: "c-1".into() })]
 }

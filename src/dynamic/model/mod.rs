@@ -45,19 +45,14 @@ pub struct ModelSpec {
 
 impl std::fmt::Debug for ModelSpec {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("ModelSpec")
-            .field("name", &self.name)
-            .finish_non_exhaustive()
+        f.debug_struct("ModelSpec").field("name", &self.name).finish_non_exhaustive()
     }
 }
 
 impl ModelSpec {
     /// A model named `name`, with nothing in it yet.
     pub fn new(name: impl Into<String>) -> ModelSpec {
-        ModelSpec {
-            name: name.into(),
-            blocks: Vec::new(),
-        }
+        ModelSpec { name: name.into(), blocks: Vec::new() }
     }
 
     fn declare(mut self, block: Block) -> Self {
@@ -133,12 +128,7 @@ impl ModelSpec {
         holds: impl Fn(&World<'_>) -> bool + 'static,
     ) -> Self {
         let id = RuleId::new(Name::new(&self.name), Name::new(name));
-        self.declare(Block::Rule(ModelRule {
-            id,
-            kind,
-            holds: Rc::new(holds),
-            over: Vec::new(),
-        }))
+        self.declare(Block::Rule(ModelRule { id, kind, holds: Rc::new(holds), over: Vec::new() }))
     }
 
     /// A rule that holds whenever nothing is left to react.

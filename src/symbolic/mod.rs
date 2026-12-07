@@ -169,9 +169,7 @@ impl<T: Symbolic> Symbolic for Vec<T> {
             None => panic!("Vec::fresh is for proofs: none is running"),
         };
         let len = choose(bound + 1);
-        (0..len)
-            .map(|i| T::fresh(&format!("{name}[{i}]")))
-            .collect()
+        (0..len).map(|i| T::fresh(&format!("{name}[{i}]"))).collect()
     }
     /// Each item allowed. A longer list than the proof's bound is allowed:
     /// the bound is what a verdict of `Bounded` says it is.
@@ -182,10 +180,7 @@ impl<T: Symbolic> Symbolic for Vec<T> {
 
 impl<A: Symbolic, B: Symbolic> Symbolic for (A, B) {
     fn fresh(name: &str) -> Self {
-        (
-            A::fresh(&format!("{name}.0")),
-            B::fresh(&format!("{name}.1")),
-        )
+        (A::fresh(&format!("{name}.0")), B::fresh(&format!("{name}.1")))
     }
     fn allowed(&self) -> bool {
         self.0.allowed() && self.1.allowed()

@@ -45,11 +45,7 @@ impl DynScenario {
     }
 
     pub(in crate::story) fn view_on(self, view: Key, key: &str, check: Option<Check>) -> Self {
-        self.step(Step::View {
-            view,
-            key: key.to_string(),
-            check,
-        })
+        self.step(Step::View { view, key: key.to_string(), check })
     }
 
     /// Every event a view key has emitted, in order: each passes the check
@@ -72,10 +68,7 @@ impl DynScenario {
             shown: Some(Rc::new(move |dialect| briefs(dialect, &shown, "nothing"))),
             check: Rc::new(move |dialect, log| {
                 if log.len() == expected.len()
-                    && expected
-                        .iter()
-                        .zip(log)
-                        .all(|(check, emitted)| check.passes(&emitted.event))
+                    && expected.iter().zip(log).all(|(check, emitted)| check.passes(&emitted.event))
                 {
                     return Ok(());
                 }
@@ -111,10 +104,7 @@ impl DynScenario {
                     return Ok(());
                 }
                 let events: Vec<String> = log.iter().map(|e| dialect.show(&e.event)).collect();
-                Err((
-                    "emissions that pass the check".to_string(),
-                    dialect.list(&events),
-                ))
+                Err(("emissions that pass the check".to_string(), dialect.list(&events)))
             }),
         })
     }
@@ -161,10 +151,7 @@ impl DynScenario {
                     ));
                 }
                 if actual.len() >= expected.len()
-                    && expected
-                        .iter()
-                        .zip(actual)
-                        .all(|(check, entry)| check.passes(&entry.event))
+                    && expected.iter().zip(actual).all(|(check, entry)| check.passes(&entry.event))
                 {
                     return Ok(from + expected.len());
                 }
@@ -185,13 +172,7 @@ impl DynScenario {
         shown: Option<Shown>,
         expect: QueryExpect,
     ) -> Self {
-        self.step(Step::Query {
-            query,
-            input,
-            page,
-            shown,
-            expect,
-        })
+        self.step(Step::Query { query, input, page, shown, expect })
     }
 
     /// Ask a query (as the services provided so far, who is asking among
@@ -280,10 +261,7 @@ pub(crate) fn rows_of<Row: Message>(checks: Vec<Check>) -> (Shown, QueryExpect) 
             .map(|page| page.entries.iter().cloned().map(Val::new).collect())
             .ok_or_else(|| fail(format!("{label} answered another type")))?;
         if checks.len() == rows.len()
-            && checks
-                .iter()
-                .zip(&rows)
-                .all(|(check, row)| check.passes(row))
+            && checks.iter().zip(&rows).all(|(check, row)| check.passes(row))
         {
             return Ok(());
         }
@@ -293,21 +271,15 @@ pub(crate) fn rows_of<Row: Message>(checks: Vec<Check>) -> (Shown, QueryExpect) 
             listed(dialect, &checks),
             dialect.list(&got)
         ))
-        .compared(
-            briefs(dialect, &checks, "no rows"),
-            summarize_all(dialect, &rows, "no rows"),
-        )
+        .compared(briefs(dialect, &checks, "no rows"), summarize_all(dialect, &rows, "no rows"))
         .labelled(label))
     }));
-    (
-        Rc::new(move |dialect: &dyn Dialect| briefs(dialect, &shown, "no rows")),
-        expect,
-    )
+    (Rc::new(move |dialect: &dyn Dialect| briefs(dialect, &shown, "no rows")), expect)
 }
 
 /// What a `query_is` step expects: an answer `check` passes.
 pub(crate) fn checked(check: impl Fn(&Val) -> Result<(), String> + 'static) -> QueryExpect {
-    QueryExpect::Answer(Rc::new(
-        move |_, actual, _, fail: &dyn Fn(String) -> StepFailed| check(actual).map_err(fail),
-    ))
+    QueryExpect::Answer(Rc::new(move |_, actual, _, fail: &dyn Fn(String) -> StepFailed| {
+        check(actual).map_err(fail)
+    }))
 }

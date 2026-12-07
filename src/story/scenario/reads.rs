@@ -91,9 +91,7 @@ impl<Last> Scenario<Last> {
         holds: impl Fn(&[Emission<V>]) -> bool + 'static,
     ) -> Self {
         self.then_do(|steps| {
-            steps.emitted_is_on(Key::of::<V>(V::NAME), key, move |log| {
-                holds(&emissions::<V>(log))
-            })
+            steps.emitted_is_on(Key::of::<V>(V::NAME), key, move |log| holds(&emissions::<V>(log)))
         })
     }
 
@@ -210,9 +208,7 @@ pub(crate) fn matching<T: 'static>(expected: impl Matches<T>) -> Check {
     Check(Checking::Matches {
         expected: Expectation::Pattern(expected.clone()),
         matches: Rc::new(move |actual: &Val| {
-            actual
-                .downcast_ref::<T>()
-                .is_some_and(|actual| expected.matches(actual))
+            actual.downcast_ref::<T>().is_some_and(|actual| expected.matches(actual))
         }),
     })
 }

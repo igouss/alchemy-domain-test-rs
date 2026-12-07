@@ -41,10 +41,7 @@ pub struct StreamRef {
 impl StreamRef {
     /// The stream of one key of a source.
     pub fn new(origin: Origin, key: impl Into<String>) -> StreamRef {
-        StreamRef {
-            origin,
-            key: key.into(),
-        }
+        StreamRef { origin, key: key.into() }
     }
 
     /// An aggregate instance's stream.

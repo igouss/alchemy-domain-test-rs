@@ -96,14 +96,8 @@ impl Reacts<Door> for Butler {
     }
 
     async fn react(&self, cx: Effects, trigger: Trigger<Door>) {
-        let cx = if self.as_the_system {
-            cx.with(CurrentActor::System)
-        } else {
-            cx
-        };
-        let open = Open {
-            door: trigger.source.id().to_string(),
-        };
+        let cx = if self.as_the_system { cx.with(CurrentActor::System) } else { cx };
+        let open = Open { door: trigger.source.id().to_string() };
         let _ = cx.send(open).await;
     }
 }
@@ -123,9 +117,7 @@ fn what_a_policy_provides_around_its_send_reaches_decide() {
     house(true)
         .scenario()
         .provide(CurrentActor::Customer("sam".into()))
-        .when(Knock {
-            door: "front".into(),
-        })
+        .when(Knock { door: "front".into() })
         .then(&Door::at("front"), [DoorEvent::Knocked, DoorEvent::Opened])
         .check();
 }
@@ -135,9 +127,7 @@ fn a_policy_that_provides_nothing_sends_under_the_storys_services() {
     house(false)
         .scenario()
         .provide(CurrentActor::Customer("sam".into()))
-        .when(Knock {
-            door: "front".into(),
-        })
+        .when(Knock { door: "front".into() })
         .then(&Door::at("front"), [DoorEvent::Knocked])
         .check();
 }

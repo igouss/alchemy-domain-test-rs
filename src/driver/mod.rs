@@ -139,9 +139,7 @@ pub trait Driver {
         _: &'a mut Self::Session,
         _: Timestamp,
     ) -> DriverFuture<'a, Result<(), Defect>> {
-        Box::pin(ready(Err(Defect::new(
-            "the driver does not control its clock: it cannot set it",
-        ))))
+        Box::pin(ready(Err(Defect::new("the driver does not control its clock: it cannot set it"))))
     }
 
     /// Move the session's clock forward by `by`, and let what falls due by then run.

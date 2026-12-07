@@ -32,19 +32,15 @@ impl StoryRun<'_, '_> {
         }
         // Calls are kept in the order they were made: each is matched once, earliest first.
         if self.stubbed(op) {
-            op.check(dialect, &mut inner.calls, matches)
-                .map_err(|pending| {
-                    fail(format!(
-                        "no unmatched pending call to {name} passes the check; pending: {pending}"
-                    ))
-                })
+            op.check(dialect, &mut inner.calls, matches).map_err(|pending| {
+                fail(format!(
+                    "no unmatched pending call to {name} passes the check; pending: {pending}"
+                ))
+            })
         } else {
-            op.check(dialect, &mut inner.observed, matches)
-                .map_err(|made| {
-                    fail(format!(
-                        "no unmatched call to {name} passes the check; made: {made}"
-                    ))
-                })
+            op.check(dialect, &mut inner.observed, matches).map_err(|made| {
+                fail(format!("no unmatched call to {name} passes the check; made: {made}"))
+            })
         }
     }
 
@@ -62,9 +58,7 @@ impl StoryRun<'_, '_> {
         }
         {
             let mut inner = self.rt.state_mut();
-            let at = op
-                .find(self.dialect(), &inner.calls, "pending", "answer")
-                .map_err(fail)?;
+            let at = op.find(self.dialect(), &inner.calls, "pending", "answer").map_err(fail)?;
             let call = inner.calls.remove(at);
             *call.how.slot.borrow_mut() = Some(answer.clone());
             inner.wake(call.how.task);
@@ -86,9 +80,7 @@ impl StoryRun<'_, '_> {
             )));
         }
         let mut inner = self.rt.state_mut();
-        let at = op
-            .find(dialect, &inner.observed, "unasserted", "assert")
-            .map_err(fail)?;
+        let at = op.find(dialect, &inner.observed, "unasserted", "assert").map_err(fail)?;
         let call = &inner.observed[at];
         let shown = call.shown(&|args| dialect.show(args));
         let Some(actual) = &call.how.exit else {

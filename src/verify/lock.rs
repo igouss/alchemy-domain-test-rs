@@ -99,9 +99,8 @@ fn parse(text: &str) -> Result<Models, String> {
                 if !lines.is_empty() {
                     entry.meaning = Some(lines.join("\n"));
                 }
-                let model = model
-                    .clone()
-                    .ok_or_else(|| format!("{}: a rule outside a model", at()))?;
+                let model =
+                    model.clone().ok_or_else(|| format!("{}: a rule outside a model", at()))?;
                 models.entry(model).or_default().insert(name, entry);
             } else if let Some(rest) = line.strip_prefix("  ") {
                 let mut lines = lines;
@@ -123,14 +122,7 @@ fn parse(text: &str) -> Result<Models, String> {
                 .ok_or_else(|| format!("{}: expected `rule <name> <kind>`", at()))?;
             let kind = kind_of(kind)
                 .ok_or_else(|| format!("{}: no kind of rule is called {kind}", at()))?;
-            rule = Some((
-                name.to_string(),
-                Entry {
-                    kind,
-                    meaning: None,
-                },
-                Vec::new(),
-            ));
+            rule = Some((name.to_string(), Entry { kind, meaning: None }, Vec::new()));
         } else {
             return Err(format!("{}: {line:?} is not a line of a lock file", at()));
         }
@@ -179,14 +171,7 @@ fn readings(
             let name = RuleId::new(prover.aggregate(), rule).to_string();
             match meaning {
                 Meaning::Read(meaning) => {
-                    read.insert(
-                        name,
-                        Reader {
-                            prover: &**prover,
-                            rule,
-                            meaning,
-                        },
-                    );
+                    read.insert(name, Reader { prover: &**prover, rule, meaning });
                 }
                 Meaning::Unread(reason) => {
                     unread.insert(name, reason);
@@ -214,11 +199,7 @@ impl Held<'_> {
         reader: Option<&Reader<'_>>,
         unread: Option<&String>,
     ) -> Option<String> {
-        let Held {
-            name,
-            short,
-            update,
-        } = *self;
+        let Held { name, short, update } = *self;
         match (&entry.meaning, &current.meaning) {
             (locked, now) if locked == now && entry.kind == current.kind => None,
             // A rule kept by name only, now read by a prover: it gains its meaning.
@@ -290,10 +271,9 @@ pub(super) fn locking(
     rules: &[Rule],
     provers: &[Box<dyn Prover>],
 ) -> Locked {
-    let short = file.file_name().map_or_else(
-        || file.display().to_string(),
-        |name| name.to_string_lossy().into_owned(),
-    );
+    let short = file
+        .file_name()
+        .map_or_else(|| file.display().to_string(), |name| name.to_string_lossy().into_owned());
     let exists = file.exists();
     let mut models = match read_lock(file, exists) {
         Ok(models) => models,
@@ -318,17 +298,11 @@ pub(super) fn locking(
             if !update {
                 next.insert(name.clone(), entry.clone());
             }
-            fallen.push(format!(
-                "{name} is locked in {short}, and is no longer a rule of {model}"
-            ));
+            fallen.push(format!("{name} is locked in {short}, and is no longer a rule of {model}"));
             continue;
         };
         next.insert(name.clone(), entry.clone());
-        let held = Held {
-            name,
-            short: &short,
-            update,
-        };
+        let held = Held { name, short: &short, update };
         if let Some(line) =
             held.compare(entry, current, &mut next, read.get(name), unread.get(name))
         {
@@ -338,10 +312,8 @@ pub(super) fn locking(
     if !update {
         reasons.extend(fallen.iter().cloned());
     }
-    let added: Vec<(&String, &Entry)> = now
-        .iter()
-        .filter(|(name, _)| !kept.contains_key(*name))
-        .collect();
+    let added: Vec<(&String, &Entry)> =
+        now.iter().filter(|(name, _)| !kept.contains_key(*name)).collect();
     if ci {
         reasons.extend(added.iter().map(|(name, _)| {
             format!(
@@ -369,10 +341,7 @@ pub(super) fn locking(
     Locked {
         reasons,
         relocked: if update { fallen } else { Vec::new() },
-        unread: unread
-            .into_iter()
-            .map(|(name, reason)| format!("{name}: {reason}"))
-            .collect(),
+        unread: unread.into_iter().map(|(name, reason)| format!("{name}: {reason}")).collect(),
     }
 }
 
@@ -381,9 +350,7 @@ fn read_lock(file: &Path, exists: bool) -> Result<Models, String> {
     if !exists {
         return Ok(Models::new());
     }
-    std::fs::read_to_string(file)
-        .map_err(|error| error.to_string())
-        .and_then(|text| parse(&text))
+    std::fs::read_to_string(file).map_err(|error| error.to_string()).and_then(|text| parse(&text))
 }
 
 /// Each rule as it is now, by the name the file keys it by: an aggregate's,
@@ -396,13 +363,7 @@ fn entries_now(rules: &[Rule], read: &BTreeMap<String, Reader<'_>>) -> BTreeMap<
             let meaning = matches!(rule.kind, RuleKind::Invariant | RuleKind::Transition)
                 .then(|| read.get(&name).map(|reader| reader.meaning.clone()))
                 .flatten();
-            (
-                name,
-                Entry {
-                    kind: rule.kind,
-                    meaning,
-                },
-            )
+            (name, Entry { kind: rule.kind, meaning })
         })
         .collect()
 }
@@ -430,19 +391,13 @@ mod tests {
                 meaning: Some("shape 0\n(bvsle #x0 |state.balance|)".into()),
             },
         );
-        models.entry("Bank".into()).or_default().insert(
-            "Bank.Settles".into(),
-            Entry {
-                kind: RuleKind::Eventually,
-                meaning: None,
-            },
-        );
+        models
+            .entry("Bank".into())
+            .or_default()
+            .insert("Bank.Settles".into(), Entry { kind: RuleKind::Eventually, meaning: None });
         models.entry("Bank".into()).or_default().insert(
             "Bank.AnOwnerHoldsTheirAccount".into(),
-            Entry {
-                kind: RuleKind::Relation,
-                meaning: None,
-            },
+            Entry { kind: RuleKind::Relation, meaning: None },
         );
         let text = render(&models);
         assert_eq!(parse(&text).unwrap(), models);

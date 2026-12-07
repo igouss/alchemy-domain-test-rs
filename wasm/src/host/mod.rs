@@ -39,9 +39,7 @@ pub struct JsHost {
 
 impl std::fmt::Debug for JsHost {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("JsHost")
-            .field("model", &self.def.name)
-            .finish_non_exhaustive()
+        f.debug_struct("JsHost").field("model", &self.def.name).finish_non_exhaustive()
     }
 }
 
@@ -53,9 +51,7 @@ fn traces_views(options: &JsValue) -> Result<bool, JsValue> {
     if views.is_undefined() {
         return Ok(true);
     }
-    views
-        .as_bool()
-        .ok_or_else(|| invalid("options.telemetry.views: true or false"))
+    views.as_bool().ok_or_else(|| invalid("options.telemetry.views: true or false"))
 }
 
 /// Build a host of a model: see wasm/docs/the-api/create-host.md.
@@ -104,10 +100,7 @@ impl JsHost {
     /// The host, unless it is closed.
     fn host(&self) -> Result<Rc<Host>, JsValue> {
         crate::poisoned()?;
-        self.host
-            .borrow()
-            .clone()
-            .ok_or_else(|| invalid("the host is closed"))
+        self.host.borrow().clone().ok_or_else(|| invalid("the host is closed"))
     }
 
     /// The error of a telemetry function that failed, if one did.

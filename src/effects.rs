@@ -40,9 +40,7 @@ impl Effects {
     /// # Errors
     /// The rejection the command was refused with.
     pub async fn send<C: Command>(&self, command: C) -> Result<Receipt<C::Reply>, C::Rejection> {
-        let decided = self
-            .send_keyed(&Key::of::<C>(C::NAME), Val::new(command))
-            .await;
+        let decided = self.send_keyed(&Key::of::<C>(C::NAME), Val::new(command)).await;
         match receipt::<C>(decided) {
             Ok(outcome) => outcome,
             Err(problem) => die(self.runtime(), problem).await,
@@ -62,11 +60,7 @@ impl Effects {
         command: C,
     ) -> Result<Receipt<C::Reply>, Refused<C::Rejection>> {
         let decided = self
-            .send_keyed_as(
-                &Key::of::<C>(C::NAME),
-                Val::new(command),
-                &command_id.into(),
-            )
+            .send_keyed_as(&Key::of::<C>(C::NAME), Val::new(command), &command_id.into())
             .await
             .map_err(Refused::CommandIdReused)?;
         match receipt::<C>(decided) {
@@ -90,8 +84,7 @@ impl Effects {
     /// A command scheduled this way should never be refused: nobody waits to
     /// handle the rejection when it fires (it is dropped).
     pub async fn schedule<C: Command>(&self, command: C, due: impl Into<Due>) -> ScheduleReceipt {
-        self.schedule_keyed(&Key::of::<C>(C::NAME), Val::new(command), due.into())
-            .await
+        self.schedule_keyed(&Key::of::<C>(C::NAME), Val::new(command), due.into()).await
     }
 
     /// Cancel a pending scheduled command by the id it was scheduled under
@@ -123,8 +116,7 @@ impl Effects {
         instance: &Ref<R::Aggregate>,
         rewrite: R,
     ) -> Result<RewriteReceipt, InvariantBroken> {
-        self.rewrite_with(instance, rewrite, RewriteOptions::default())
-            .await
+        self.rewrite_with(instance, rewrite, RewriteOptions::default()).await
     }
 
     /// [`rewrite`](Self::rewrite), with its options: the id it runs under
@@ -160,12 +152,8 @@ impl Effects {
         &self,
         instance: &Ref<C::Aggregate>,
     ) -> Result<CompactReceipt, CompactionLossy> {
-        self.compact_val(
-            <C::Aggregate as Aggregate>::NAME,
-            &Key::of::<C>(C::NAME),
-            instance.id(),
-        )
-        .await
+        self.compact_val(<C::Aggregate as Aggregate>::NAME, &Key::of::<C>(C::NAME), instance.id())
+            .await
     }
 
     /// An aggregate instance's state now.
@@ -186,10 +174,8 @@ impl Effects {
     /// the key's current value.
     #[must_use]
     pub fn entries<St: Stream>(&self, key: &str) -> Vec<Entry<St>> {
-        let inner = self.reading(Resource::Entries {
-            stream: Name::of_static(St::NAME),
-            key: key.to_string(),
-        });
+        let inner = self
+            .reading(Resource::Entries { stream: Name::of_static(St::NAME), key: key.to_string() });
         inner.world(self.model()).entries::<St>(key)
     }
 
@@ -200,9 +186,7 @@ impl Effects {
     /// # Errors
     /// The error the system refused with.
     pub async fn call<O: Operation>(&self, operation: O) -> Result<O::Output, O::Error> {
-        let called = self
-            .call_ref(operation_ref::<O>(), Val::new(operation))
-            .await;
+        let called = self.call_ref(operation_ref::<O>(), Val::new(operation)).await;
         let ended = match self.uninterrupted(called).await {
             Ok(value) => typed::<O::Output>(&value, "an answer").map(|output| Ok(output.clone())),
             Err(error) => typed::<O::Error>(&error, "an error").map(|error| Err(error.clone())),
@@ -241,10 +225,8 @@ impl Effects {
         if let Some(value) = value.downcast_ref::<S::Value>() {
             return Some(value.clone());
         }
-        let why = format!(
-            "the signal {} was given {value:?}, which is not a value of its type",
-            S::NAME
-        );
+        let why =
+            format!("the signal {} was given {value:?}, which is not a value of its type", S::NAME);
         die(self.runtime(), why).await
     }
 
@@ -252,13 +234,7 @@ impl Effects {
     pub async fn wait<S: Signal>(&self) -> S::Value {
         match self.signalled::<S>(None).await {
             Some(value) => value,
-            None => {
-                die(
-                    self.runtime(),
-                    "a wait without a deadline ended".to_string(),
-                )
-                .await
-            }
+            None => die(self.runtime(), "a wait without a deadline ended".to_string()).await,
         }
     }
 
@@ -286,26 +262,17 @@ impl Due {
     /// When the clock reaches `at`.
     #[must_use]
     pub fn at(at: Timestamp) -> Due {
-        Due {
-            when: When::At(at),
-            id: None,
-        }
+        Due { when: When::At(at), id: None }
     }
     /// Once `after` has passed on the clock.
     #[must_use]
     pub fn after(after: Duration) -> Due {
-        Due {
-            when: When::After(after),
-            id: None,
-        }
+        Due { when: When::After(after), id: None }
     }
     /// Under this id on its instance, to replace or unschedule it by: `stall:t-1`.
     #[must_use]
     pub fn id(self, id: impl Into<String>) -> Due {
-        Due {
-            id: Some(id.into()),
-            ..self
-        }
+        Due { id: Some(id.into()), ..self }
     }
 }
 

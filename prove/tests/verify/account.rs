@@ -10,12 +10,7 @@ use bank_domain::{Account, CurrentActor, DepositMoney, FlagAccount, OpenAccount,
 
 #[test]
 fn the_account_is_broken_by_the_command_its_proof_found() {
-    let story = Story::new(
-        Model::builder("Bank")
-            .aggregate::<Account>()
-            .build()
-            .unwrap(),
-    );
+    let story = Story::new(Model::builder("Bank").aggregate::<Account>().build().unwrap());
     let not = Verify::new(&story)
         .commands([
             act(OpenAccount {
@@ -23,18 +18,9 @@ fn the_account_is_broken_by_the_command_its_proof_found() {
                 owner: "ann".into(),
                 tax_id: alchemy_domain_test::message::Redacted::new("t".into()),
             }),
-            act(DepositMoney {
-                account_id: "a-1".into(),
-                amount: 50.into(),
-            }),
-            act(WithdrawMoney {
-                account_id: "a-1".into(),
-                amount: 30.into(),
-            }),
-            act(FlagAccount {
-                account_id: "a-1".into(),
-                risk: 90.into(),
-            }),
+            act(DepositMoney { account_id: "a-1".into(), amount: 50.into() }),
+            act(WithdrawMoney { account_id: "a-1".into(), amount: 30.into() }),
+            act(FlagAccount { account_id: "a-1".into(), risk: 90.into() }),
         ])
         .walks(5, 6)
         .prove(Prove::<Account>::new().context::<CurrentActor>())
@@ -45,10 +31,7 @@ fn the_account_is_broken_by_the_command_its_proof_found() {
         Standing::Broken
     );
     assert_eq!(
-        rule_standing(
-            &not.report,
-            &RuleId::new("Account", "AFlaggedAccountStaysFlagged")
-        ),
+        rule_standing(&not.report, &RuleId::new("Account", "AFlaggedAccountStaysFlagged")),
         Standing::Proved
     );
     // The search sent the deposit the proof found, and shows it as a story.
@@ -60,9 +43,5 @@ fn the_account_is_broken_by_the_command_its_proof_found() {
         "{not}"
     );
     // A death is shown, and does not fail the verification by itself.
-    assert!(
-        not.message
-            .contains("! Account.DepositMoney dies: Int addition overflowed"),
-        "{not}"
-    );
+    assert!(not.message.contains("! Account.DepositMoney dies: Int addition overflowed"), "{not}");
 }

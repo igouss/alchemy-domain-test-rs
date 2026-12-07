@@ -21,24 +21,14 @@ pub struct TodoState {
 /// A todo not added yet.
 impl Default for TodoState {
     fn default() -> TodoState {
-        TodoState {
-            there: false,
-            title: String::new(),
-            done: false,
-            added: START,
-        }
+        TodoState { there: false, title: String::new(), done: false, added: START }
     }
 }
 
 impl TodoState {
     /// The todo, as the service answers it.
     fn todo(&self, id: &str) -> Todo {
-        Todo {
-            id: id.to_string(),
-            title: self.title.clone(),
-            done: self.done,
-            added: self.added,
-        }
+        Todo { id: id.to_string(), title: self.title.clone(), done: self.done, added: self.added }
     }
 }
 
@@ -57,16 +47,10 @@ impl Aggregate for TodoItem {
 
     fn evolve(state: TodoState, event: &TodoEvent, envelope: &Envelope<'_>) -> TodoState {
         match event {
-            TodoEvent::Added { title } => TodoState {
-                there: true,
-                title: title.clone(),
-                done: false,
-                added: envelope.at(),
-            },
-            TodoEvent::Completed => TodoState {
-                done: true,
-                ..state
-            },
+            TodoEvent::Added { title } => {
+                TodoState { there: true, title: title.clone(), done: false, added: envelope.at() }
+            }
+            TodoEvent::Completed => TodoState { done: true, ..state },
             TodoEvent::Removed => TodoState::default(),
         }
     }
@@ -88,9 +72,7 @@ impl Handles<AddTodo> for TodoItem {
         if state.there {
             return Err(AddRejection::AlreadyAdded);
         }
-        Ok(vec![TodoEvent::Added {
-            title: add.title.clone(),
-        }])
+        Ok(vec![TodoEvent::Added { title: add.title.clone() }])
     }
 
     fn reply(state: &TodoState, add: &AddTodo) -> Todo {
@@ -109,15 +91,9 @@ impl Handles<CompleteTodo> for TodoItem {
         _: &Cx<'_>,
     ) -> Result<Vec<TodoEvent>, NoSuchTodo> {
         if !state.there {
-            return Err(NoSuchTodo {
-                id: complete.id.clone(),
-            });
+            return Err(NoSuchTodo { id: complete.id.clone() });
         }
-        Ok(if state.done {
-            Vec::new()
-        } else {
-            vec![TodoEvent::Completed]
-        })
+        Ok(if state.done { Vec::new() } else { vec![TodoEvent::Completed] })
     }
 
     fn reply(state: &TodoState, complete: &CompleteTodo) -> Todo {
@@ -136,9 +112,7 @@ impl Handles<RemoveTodo> for TodoItem {
         _: &Cx<'_>,
     ) -> Result<Vec<TodoEvent>, NoSuchTodo> {
         if !state.there {
-            return Err(NoSuchTodo {
-                id: remove.id.clone(),
-            });
+            return Err(NoSuchTodo { id: remove.id.clone() });
         }
         Ok(vec![TodoEvent::Removed])
     }
@@ -170,9 +144,8 @@ fn page_of(page: &PageRequest, ask: &Ask<'_>) -> Exit<Page<Todo>, Never> {
     let mut after = (every_todo(ask).into_iter())
         .filter(|todo| page.after.as_ref().is_none_or(|after| todo.id > *after));
     let entries: Vec<Todo> = after.by_ref().take(take).collect();
-    let cursor = (after.next().is_some())
-        .then(|| entries.last().map(|todo| todo.id.clone()))
-        .flatten();
+    let cursor =
+        (after.next().is_some()).then(|| entries.last().map(|todo| todo.id.clone())).flatten();
     Exit::Success(Page { entries, cursor })
 }
 

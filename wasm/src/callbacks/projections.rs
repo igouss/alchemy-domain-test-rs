@@ -65,20 +65,14 @@ pub fn project(
     );
     let given = js::object(&[
         ("key", input.key.into()),
-        (
-            "route",
-            input.route.map_or(JsValue::UNDEFINED, JsValue::from),
-        ),
+        ("route", input.route.map_or(JsValue::UNDEFINED, JsValue::from)),
         ("source", source_of(input.source)),
         ("event", input.event.to_js()),
         ("state", input.state.map_or(JsValue::NULL, JsVal::to_js)),
         ("envelope", envelope_of(input.envelope)?),
         ("position", js::int(input.position).map_err(js::fault)?),
     ]);
-    let answer = match projection_def
-        .project
-        .call2(&JsValue::UNDEFINED, &given, run.value())
-    {
+    let answer = match projection_def.project.call2(&JsValue::UNDEFINED, &given, run.value()) {
         Ok(answer) => answer,
         Err(error) => return Ok(Err(js::describe(&error).into())),
     };
@@ -107,10 +101,7 @@ fn written(def: &ModelDef, answer: &JsValue, what: &str) -> Result<Vec<Written>,
             .map_err(js::fault)?;
         let events = js::get(&entry, "events");
         writes.push(if events.is_undefined() {
-            Written::Append(
-                stream,
-                snapshot(&js::get(&entry, "event"), || what.to_string())?,
-            )
+            Written::Append(stream, snapshot(&js::get(&entry, "event"), || what.to_string())?)
         } else {
             let events = js::list(&events, &format!("{what}'s events")).map_err(js::fault)?;
             let taken = (events.iter())
@@ -138,10 +129,7 @@ pub fn rewrite_of(
     };
     match follows.call1(&JsValue::UNDEFINED, run.value()) {
         Ok(answer) => Ok(answer.is_truthy().then(|| rewrite.clone())),
-        Err(error) => Err(threw(
-            &format!("{}.followsRewrites threw", projection_def.name),
-            &error,
-        )),
+        Err(error) => Err(threw(&format!("{}.followsRewrites threw", projection_def.name), &error)),
     }
 }
 
@@ -161,27 +149,14 @@ pub fn project_rewrite(
     let what = format!(
         "{}.rewrite({})",
         projection_def.name,
-        input
-            .after
-            .or(input.before)
-            .and_then(JsVal::tag)
-            .unwrap_or("an untagged event")
+        input.after.or(input.before).and_then(JsVal::tag).unwrap_or("an untagged event")
     );
     let given = js::object(&[
         ("key", input.key.into()),
-        (
-            "route",
-            input.route.map_or(JsValue::UNDEFINED, JsValue::from),
-        ),
+        ("route", input.route.map_or(JsValue::UNDEFINED, JsValue::from)),
         ("source", source_of(input.source)),
-        (
-            "before",
-            input.before.map_or(JsValue::UNDEFINED, JsVal::to_js),
-        ),
-        (
-            "after",
-            input.after.map_or(JsValue::UNDEFINED, JsVal::to_js),
-        ),
+        ("before", input.before.map_or(JsValue::UNDEFINED, JsVal::to_js)),
+        ("after", input.after.map_or(JsValue::UNDEFINED, JsVal::to_js)),
         ("state", input.state.map_or(JsValue::NULL, JsVal::to_js)),
         ("envelope", envelope_of(input.envelope)?),
         ("position", js::int(input.position).map_err(js::fault)?),

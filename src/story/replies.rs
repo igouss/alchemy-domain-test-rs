@@ -67,10 +67,7 @@ impl Replies {
                 rejected.what,
                 rejected.rejection.tag()
             ),
-            detail: Some(format!(
-                "rejected {}",
-                summarize(dialect, &rejected.rejection)
-            )),
+            detail: Some(format!("rejected {}", summarize(dialect, &rejected.rejection))),
             ..Default::default()
         })
     }
@@ -97,24 +94,18 @@ impl Replies {
     ) -> Result<(), StepFailed> {
         let brief = |value: &Val| summarize(dialect, value);
         if let Some(answer) = &self.answered {
-            return Err(
-                fail("expected a rejection, the query was answered".to_string())
-                    .compared(brief(rejection), format!("answered {}", brief(answer))),
-            );
+            return Err(fail("expected a rejection, the query was answered".to_string())
+                .compared(brief(rejection), format!("answered {}", brief(answer))));
         }
         let actual = match &self.last {
             Some(Outcome::Rejected(actual)) => actual,
             Some(Outcome::Accepted(reply)) => {
-                return Err(
-                    fail("expected a rejection, the command was accepted".to_string())
-                        .compared(brief(rejection), format!("accepted {}", brief(reply))),
-                );
+                return Err(fail("expected a rejection, the command was accepted".to_string())
+                    .compared(brief(rejection), format!("accepted {}", brief(reply))));
             }
             None => {
-                return Err(
-                    fail("expected a rejection, the command was never sent".to_string())
-                        .compared(brief(rejection), "never sent"),
-                );
+                return Err(fail("expected a rejection, the command was never sent".to_string())
+                    .compared(brief(rejection), "never sent"));
             }
         };
         if rejection != actual {
@@ -165,12 +156,7 @@ impl Replies {
         asked: QueryAnswer<'_>,
         fail: &dyn Fn(String) -> StepFailed,
     ) -> Result<(), StepFailed> {
-        let QueryAnswer {
-            query,
-            input,
-            answer,
-            expect,
-        } = asked;
+        let QueryAnswer { query, input, answer, expect } = asked;
         match answer {
             Exit::Die(defect) => Err(fail(format!("{query} died: {defect}"))),
             Exit::Failure(rejection) => {
@@ -179,10 +165,7 @@ impl Replies {
                         "{query} was rejected with {}",
                         dialect.show(&rejection)
                     ))
-                    .compared(
-                        "a result",
-                        format!("rejected {}", summarize(dialect, &rejection)),
-                    ));
+                    .compared("a result", format!("rejected {}", summarize(dialect, &rejection))));
                 }
                 self.unasserted = Some(Unasserted {
                     step,
@@ -197,10 +180,10 @@ impl Replies {
                 self.last = None;
                 self.answered = Some(answer.clone());
                 match expect {
-                    QueryExpect::Rejection => Err(fail(format!(
-                        "expected {query} to be rejected, it answered"
-                    ))
-                    .compared("a rejection", summarize(dialect, &answer))),
+                    QueryExpect::Rejection => {
+                        Err(fail(format!("expected {query} to be rejected, it answered"))
+                            .compared("a rejection", summarize(dialect, &answer)))
+                    }
                     QueryExpect::Answer(check) => {
                         let label = format!("{query}({})", summarize(dialect, input));
                         check(dialect, &answer, &label, fail)
