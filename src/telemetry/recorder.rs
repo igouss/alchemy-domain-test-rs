@@ -20,23 +20,23 @@ use std::rc::Rc;
 /// # use alchemy_domain_test::prelude::*;
 /// # use alchemy_domain_test::telemetry::{Counter, DomainAttribute, Recorder};
 /// # use bank_domain::*;
-/// let recorder = Recorder::new();
-/// Story::new()
-///     .when(DepositMoney { account_id: "a-1".into(), amount: 20_000.into() })
-///     .rejected(DepositRejection::TooLarge { max: 10_000.into() })
-///     .check_on(&InMemory::new(bank()).telemetry(recorder.clone()));
+/// #[story]
+/// fn main() {
+///     let recorder = Recorder::new();
+///     Story::new()
+///         .when(DepositMoney { account_id: "a-1", amount: 20_000 })
+///         .rejected(DepositRejection::TooLarge { max: 10_000 })
+///         .check_on(&InMemory::new(bank()).telemetry(recorder.clone()));
 ///
-/// let decide = recorder.one("Domain.decide Account.DepositMoney").unwrap();
-/// assert_eq!(
-///     decide.attribute(DomainAttribute::Outcome),
-///     Some(&"TooLarge".into()),
-/// );
-/// let refused = [
-///     (DomainAttribute::Aggregate, "Account"),
-///     (DomainAttribute::Command, "DepositMoney"),
-///     (DomainAttribute::Outcome, "TooLarge"),
-/// ];
-/// assert_eq!(recorder.counter(Counter::Commands, &refused), 1);
+///     let decide = recorder.one("Domain.decide Account.DepositMoney").unwrap();
+///     assert_eq!(decide.attribute(DomainAttribute::Outcome), Some(&"TooLarge"));
+///     let refused = [
+///         (DomainAttribute::Aggregate, "Account"),
+///         (DomainAttribute::Command, "DepositMoney"),
+///         (DomainAttribute::Outcome, "TooLarge"),
+///     ];
+///     assert_eq!(recorder.counter(Counter::Commands, &refused), 1);
+/// }
 /// ```
 ///
 /// Its ids count up from 1, rendered in hex at OpenTelemetry's widths (32

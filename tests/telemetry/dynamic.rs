@@ -72,11 +72,12 @@ fn host_span(policy: &SpanContext) -> SpanContext {
 }
 
 #[test]
+#[story]
 fn a_model_defined_at_run_time_is_traced_as_a_typed_one() {
     let recorder = Recorder::new();
     let model = InMemory::new(accounts()).telemetry(recorder.clone());
     DynStory::new()
-        .when(Val::new(Value::Deposit { account: "a-1".into(), amount: 100 }))
+        .when(Val::new(Value::Deposit { account: "a-1", amount: 100 }))
         .then(&StreamRef::aggregate("Account", "a-1"), [Val::new(Value::Deposited { amount: 100 })])
         .replied(Val::new(Value::Balance { balance: 100 }))
         .outcome_on(&model)
@@ -103,6 +104,7 @@ fn a_model_defined_at_run_time_is_traced_as_a_typed_one() {
 }
 
 #[test]
+#[story]
 fn a_dynamic_story_run_in_a_span_continues_it() {
     let recorder = Recorder::new();
     let test = SpanContext {
@@ -112,7 +114,7 @@ fn a_dynamic_story_run_in_a_span_continues_it() {
     };
     let model = InMemory::new(accounts()).telemetry(recorder.clone()).continuing(test.clone());
     DynStory::new()
-        .when(Val::new(Value::Deposit { account: "a-1".into(), amount: 100 }))
+        .when(Val::new(Value::Deposit { account: "a-1", amount: 100 }))
         .then(&StreamRef::aggregate("Account", "a-1"), [Val::new(Value::Deposited { amount: 100 })])
         .outcome_on(&model)
         .expect("the story passes");
@@ -126,6 +128,7 @@ fn a_dynamic_story_run_in_a_span_continues_it() {
 }
 
 #[test]
+#[story]
 fn what_a_handler_sends_in_a_span_of_its_own_continues_that_span() {
     // A policy that matches each deposit to a-1 on a-2, sending it inside a
     // span the host opened in the policy's (upstream: `Effect.withSpan`
@@ -138,7 +141,7 @@ fn what_a_handler_sends_in_a_span_of_its_own_continues_that_span() {
             let Some(policy) = cx.span().cloned() else {
                 return;
             };
-            let deposit = Val::new(Value::Deposit { account: "a-2".into(), amount: 1 });
+            let deposit = Val::new(Value::Deposit { account: "a-2", amount: 1 });
             drop(cx.in_span(host_span(&policy)).send_val(deposit).await);
         })
     });
@@ -150,7 +153,7 @@ fn what_a_handler_sends_in_a_span_of_its_own_continues_that_span() {
     });
     let recorder = Recorder::new();
     DynStory::new()
-        .when(Val::new(Value::Deposit { account: "a-1".into(), amount: 100 }))
+        .when(Val::new(Value::Deposit { account: "a-1", amount: 100 }))
         .then(&StreamRef::aggregate("Account", "a-1"), [Val::new(Value::Deposited { amount: 100 })])
         .then(&StreamRef::aggregate("Account", "a-2"), [Val::new(Value::Deposited { amount: 1 })])
         .outcome_on(&InMemory::new(model).telemetry(recorder.clone()))

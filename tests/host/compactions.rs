@@ -9,7 +9,7 @@ use super::customers::{
     Account, AccountState, AccountSummary, BringForward, Dashboard, DeleteAccount, Forget,
     ForgetOwnerForGood, Holders, Ledger, Reassign, Summary, Totals,
 };
-use super::{Bank, deposit, open};
+use super::{Bank, Deposit, Open};
 use std::collections::BTreeMap;
 
 fn owners(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
@@ -22,6 +22,7 @@ fn archived(bank: &Bank) -> Vec<(String, Vec<u64>)> {
 }
 
 #[test]
+#[story]
 fn a_compaction_replaces_the_history_with_its_roll_up_and_hands_over_what_it_removes() {
     let bank = Bank::seeded();
     let host = &bank.host;
@@ -39,26 +40,27 @@ fn a_compaction_replaces_the_history_with_its_roll_up_and_hands_over_what_it_rem
     assert_eq!(archived(&bank), vec![("Account/a-1".into(), vec![1, 2, 3, 4])]);
     // Projections keep what they built, and commands go on.
     assert_eq!(bank.tables.owners.borrow()["a-1"], "Sam");
-    let next = host.send(deposit("a-1", 1)).unwrap();
+    let next = host.send(Deposit { id: "a-1", amount: 1 }).unwrap();
     assert_eq!(next.reply, 101);
     bank.settle();
     assert_eq!(
         host.view(Summary, "a-1"),
-        Some(AccountSummary { customer_id: "c-1".into(), owner: "Sam".into(), balance: 101 })
+        Some(AccountSummary { customer_id: "c-1", owner: "Sam", balance: 101 })
     );
     // Nothing to do when nothing was committed since.
     host.compact(&a1, BringForward).unwrap();
 }
 
 #[test]
+#[story]
 fn a_view_fed_by_many_instances_keeps_what_it_built_when_one_of_them_compacts() {
     let bank = Bank::seeded();
     let host = &bank.host;
-    host.send(open("a-2", "c-1", "Sam")).unwrap();
-    host.send(deposit("a-2", 50)).unwrap();
+    host.send(Open { id: "a-2", customer_id: "c-1", owner: "Sam" }).unwrap();
+    host.send(Deposit { id: "a-2", amount: 50 }).unwrap();
     bank.settle();
     host.compact(&Account::at("a-1"), BringForward).unwrap();
-    host.send(deposit("a-1", 1)).unwrap();
+    host.send(Deposit { id: "a-1", amount: 1 }).unwrap();
     bank.settle();
     // The roll-up stands for events the key holds: it adds nothing to them.
     assert_eq!(
@@ -68,6 +70,7 @@ fn a_view_fed_by_many_instances_keeps_what_it_built_when_one_of_them_compacts() 
 }
 
 #[test]
+#[story]
 fn a_rewrite_after_a_compaction_reaches_the_events_a_view_kept() {
     let bank = Bank::seeded();
     let host = &bank.host;
@@ -80,11 +83,11 @@ fn a_rewrite_after_a_compaction_reaches_the_events_a_view_kept() {
 
     assert_eq!(
         host.state(&a1),
-        AccountState { customer_id: "c-1".into(), owner: String::new(), balance: 100, notes: 0 }
+        AccountState { customer_id: "c-1", owner: String::new(), balance: 100, notes: 0 }
     );
     assert_eq!(
         host.view(Summary, "a-1"),
-        Some(AccountSummary { customer_id: "c-1".into(), owner: String::new(), balance: 100 })
+        Some(AccountSummary { customer_id: "c-1", owner: String::new(), balance: 100 })
     );
     assert_eq!(
         host.view(Ledger, "all"),
@@ -98,13 +101,14 @@ fn a_rewrite_after_a_compaction_reaches_the_events_a_view_kept() {
 }
 
 #[test]
+#[story]
 fn a_rewrite_after_a_compaction_that_moves_an_event_takes_the_kept_copy_from_one_key_and_the_roll_up_reaches_the_other()
  {
     let bank = Bank::seeded();
     let host = &bank.host;
     let a1 = Account::at("a-1");
     host.compact(&a1, BringForward).unwrap();
-    let receipt = host.rewrite(&a1, Reassign { to: "c-2".into() }).unwrap();
+    let receipt = host.rewrite(&a1, Reassign { to: "c-2" }).unwrap();
     host.rewritten(&receipt).unwrap();
 
     assert_eq!(host.view(Holders, "c-1"), None);
@@ -114,12 +118,13 @@ fn a_rewrite_after_a_compaction_that_moves_an_event_takes_the_kept_copy_from_one
 }
 
 #[test]
+#[story]
 fn deleting_an_instance_that_has_compacted_empties_the_views_built_from_it() {
     let bank = Bank::seeded();
     let host = &bank.host;
     let a1 = Account::at("a-1");
-    host.send(open("a-2", "c-1", "Sam")).unwrap();
-    host.send(deposit("a-2", 50)).unwrap();
+    host.send(Open { id: "a-2", customer_id: "c-1", owner: "Sam" }).unwrap();
+    host.send(Deposit { id: "a-2", amount: 50 }).unwrap();
     bank.settle();
     host.compact(&a1, BringForward).unwrap();
     let receipt = host.rewrite(&a1, DeleteAccount).unwrap();
@@ -137,27 +142,28 @@ fn deleting_an_instance_that_has_compacted_empties_the_views_built_from_it() {
 }
 
 #[test]
+#[story]
 fn an_instance_compacts_by_itself_once_it_holds_more_events_than_its_compaction_allows() {
     let bank = Bank::new(Some(4));
     let host = &bank.host;
-    host.send(open("a-2", "c-2", "Kim")).unwrap();
+    host.send(Open { id: "a-2", customer_id: "c-2", owner: "Kim" }).unwrap();
     for _ in 0..3 {
-        host.send(deposit("a-2", 1)).unwrap();
+        host.send(Deposit { id: "a-2", amount: 1 }).unwrap();
     }
     // Four events: as many as it allows.
     assert_eq!(archived(&bank), Vec::new());
     assert_eq!(bank.stored("a-2").len(), 4);
-    host.send(deposit("a-2", 1)).unwrap();
+    host.send(Deposit { id: "a-2", amount: 1 }).unwrap();
     // Five: one more.
     assert_eq!(archived(&bank), vec![("Account/a-2".into(), vec![1, 2, 3, 4, 5])]);
     assert_eq!(bank.tags("a-2"), vec![(6, "BroughtForward")]);
     assert_eq!(host.state(&Account::at("a-2")).balance, 4);
     // It counts from the roll-up on.
     for _ in 0..4 {
-        host.send(deposit("a-2", 1)).unwrap();
+        host.send(Deposit { id: "a-2", amount: 1 }).unwrap();
     }
     assert_eq!(archived(&bank).len(), 1);
-    host.send(deposit("a-2", 1)).unwrap();
+    host.send(Deposit { id: "a-2", amount: 1 }).unwrap();
     assert_eq!(archived(&bank).len(), 2);
     assert_eq!(bank.tags("a-2"), vec![(12, "BroughtForward")]);
 }

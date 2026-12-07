@@ -5,6 +5,7 @@ use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::saga::SagaExpected;
 
 #[test]
+#[story]
 fn a_saga_that_dies_must_be_asserted() {
     let model = InMemory::new(
         Model::builder("Onboarding").aggregate(Trial).saga(Onboard, |_| Onboard).build().unwrap(),
@@ -27,7 +28,7 @@ fn a_saga_that_dies_must_be_asserted() {
         .start(Onboard, "o-2", "sam@example.com".to_string())
         .saga(Onboard, "o-2", SagaStatus::Running)
         .call::<SendEmail>(|_| true)
-        .succeed::<SendEmail>(Sent { id: "m-1".into() })
-        .saga(Onboard, "o-2", SagaStatus::Completed("m-1".to_string()))
+        .succeed::<SendEmail>(Sent { id: "m-1" })
+        .saga(Onboard, "o-2", SagaStatus::Completed("m-1"))
         .check_on(&model);
 }

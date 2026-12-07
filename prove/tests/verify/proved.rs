@@ -49,11 +49,12 @@ fn without_a_prover_a_required_rule_is_only_checked() {
 }
 
 #[test]
+#[story]
 fn a_listed_command_nothing_sends_is_proved_against() {
     // The search sends only deposits: the proof decides what the aggregate
     // lists, not what a run happened to send.
     let report = Verify::new(&ledger())
-        .commands([act(Deposit { amount: 50.into() })])
+        .commands([act(Deposit { amount: 50 })])
         .walks(5, 6)
         .prove(Prove::new(Ledger))
         .run()
@@ -119,16 +120,17 @@ impl Reacts<Ledger> for Fee {
         true
     }
     async fn react(&self, cx: Effects, _: Trigger<Ledger>) {
-        let _ = cx.send(Withdraw { amount: 1.into() }).await;
+        let _ = cx.send(Withdraw { amount: Int::new(1) }).await;
     }
 }
 
 #[test]
+#[story]
 fn a_command_only_a_policy_sends_is_proved_against_as_its_aggregate_lists_it() {
     let story =
         InMemory::new(Model::builder("Bank").aggregate(Ledger).policy(|_| Fee).build().unwrap());
     let report = Verify::new(&story)
-        .commands([act(Deposit { amount: 50.into() })])
+        .commands([act(Deposit { amount: 50 })])
         .prove(Prove::new(Ledger))
         .run()
         .unwrap_or_else(|not| panic!("{not}"));

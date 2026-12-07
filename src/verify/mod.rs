@@ -7,7 +7,8 @@
 //! `relation`, `eventually` and `sometimes`. The search looks for every rule:
 //! a failure prints each rule broken with the shortest sequence found that
 //! breaks it, as the steps of a story: each value in its `Debug` form, which
-//! a story may need written as Rust (`.into()` on a string, say).
+//! a [`#[story]`](macro@crate::story::story) reads as written where its
+//! place declares its type (a `Timestamp`'s time excepted).
 //!
 //! An aggregate's invariants and transitions are `Proved` when a prover
 //! given with [`Verify::prove`] proves them for every command, from every
@@ -125,22 +126,20 @@ pub enum Deaths {
 /// ```
 /// # use alchemy_domain_test::prelude::*;
 /// # use bank_domain::*;
-/// let bank = InMemory::new(bank()).stub::<Score>();
+/// #[story]
+/// fn main() {
+///     let bank = InMemory::new(bank()).stub::<Score>();
 ///
-/// Verify::new(&bank)
-///     .commands([
-///         act(DepositMoney { account_id: "a-1".into(), amount: 5000.into() }),
-///         // A withdrawal of 1000 or more is scored (FraudScreening): the answers.
-///         act(WithdrawMoney { account_id: "a-1".into(), amount: 2000.into() }),
-///         act(RequestTransfer {
-///             transfer_id: "t-1".into(),
-///             from: "a-1".into(),
-///             to: "a-2".into(),
-///             amount: 30.into(),
-///         }),
-///     ])
-///     .answers::<Score>([Ok(Scored { risk: 10.into() }), Ok(Scored { risk: 95.into() })])
-///     .check();
+///     Verify::new(&bank)
+///         .commands([
+///             act(DepositMoney { account_id: "a-1", amount: 5000 }),
+///             // A withdrawal of 1000 or more is scored (FraudScreening): the answers.
+///             act(WithdrawMoney { account_id: "a-1", amount: 2000 }),
+///             act(RequestTransfer { transfer_id: "t-1", from: "a-1", to: "a-2", amount: 30 }),
+///         ])
+///         .answers::<Score>([Ok(Scored { risk: 10 }), Ok(Scored { risk: 95 })])
+///         .check();
+/// }
 /// ```
 #[must_use = "nothing is verified until it is run: end it with .check()"]
 #[derive(Debug)]

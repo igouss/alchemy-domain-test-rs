@@ -2,65 +2,69 @@
 //! its state, rebuilds every view and hands each projection the inputs that
 //! changed; one that breaks an invariant is refused.
 
-use super::{deposit, deposited, forget_sam, in_memory, opened};
+use super::{forget_sam, in_memory, opened};
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::projection::{Input, Rewrites, Rewritten, StreamWrites};
 use bank_domain::*;
 
-fn card(balance: i64, movements: u32) -> CardEvent {
-    CardEvent::BalanceChanged { balance: balance.into(), movements }
-}
-
-fn holder_card(owner: &str, balance: i64) -> HolderCardEvent {
-    HolderCardEvent::CardChanged { owner: owner.into(), balance: balance.into() }
-}
-
-fn row(id: &str, account: &str, kind: MovementKind, amount: i64) -> LedgerRow {
-    LedgerRow { id: id.to_string(), account: account.into(), kind, amount: amount.into() }
-}
-
 #[test]
+#[story]
 fn a_rewrite_changes_the_events_the_state_and_every_view() {
     let sam = Account::at("sam-1");
     Story::new()
-        .given(&sam, [opened("sam"), deposited(100, 100)])
+        .given(
+            &sam,
+            [opened("sam"), AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }],
+        )
         .rewrite(&sam, forget_sam())
-        .state_is(&sam, |account| account.owner == Some("".into()))
+        .state_is(&sam, |account| account.owner == Some(""))
         .view(
             AccountHolder,
             "sam-1",
-            Holder { owner: Some(Str::default()), balance: 100.into(), folded: 2 },
+            Holder { owner: Some(Str::default()), balance: 100, folded: 2 },
         )
         // What `given` recorded stays seen: a `then` sees only what commits later.
-        .when(deposit("sam-1", 5))
-        .then(&sam, [deposited(5, 105)])
+        .when(DepositMoney { account_id: "sam-1", amount: 5 })
+        .then(&sam, [AccountEvent::MoneyDeposited { amount: 5, balance_after: 105 }])
         .check_on(&in_memory());
 }
 
 #[test]
+#[story]
 fn an_event_no_then_saw_before_a_rewrite_step_is_still_new_after_it() {
     let sam = Account::at("sam-1");
     Story::new()
         .given(&sam, [opened("sam")])
-        .when(deposit("sam-1", 100))
+        .when(DepositMoney { account_id: "sam-1", amount: 100 })
         .rewrite(&sam, forget_sam())
-        .then(&sam, [deposited(100, 100)])
+        .then(&sam, [AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }])
         .check_on(&in_memory());
 }
 
 #[test]
+#[story]
 fn a_projection_follows_a_rewrite_of_what_its_view_read() {
     let sam = Account::at("sam-1");
     // The holder's card carried the name: the deposit itself is unchanged,
     // but what the holder view read when the card was appended is not.
     Story::new()
-        .given(&sam, [opened("sam"), deposited(100, 100)])
+        .given(
+            &sam,
+            [opened("sam"), AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }],
+        )
         .rewrite(&sam, forget_sam())
         .streamed_nothing(HolderCard, "sam-1")
         .check_on(&in_memory());
     Story::new()
-        .given(&sam, [opened("sam"), deposited(100, 100)])
-        .streamed(HolderCard, "sam-1", [holder_card("sam", 100)])
+        .given(
+            &sam,
+            [opened("sam"), AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }],
+        )
+        .streamed(
+            HolderCard,
+            "sam-1",
+            [HolderCardEvent::CardChanged { owner: "sam", balance: 100 }],
+        )
         .check_on(&in_memory());
 }
 
@@ -68,57 +72,106 @@ fn a_projection_follows_a_rewrite_of_what_its_view_read() {
 // rewrite added to the key's input log (InMemory.ts `reviseIntake`), after
 // the two deposits; the deposit after it is the next row.
 #[test]
+#[story]
 fn a_projection_replaces_the_entries_it_appended_and_they_keep_their_seq() {
     let sam = Account::at("sam-1");
     Story::new()
-        .given(&sam, [opened("sam"), deposited(100, 100), deposited(50, 150)])
-        .rewrite(&sam, RestateBalances { balance_after: 7.into() })
-        .streamed(AccountCard, "sam-1", [card(7, 3), card(7, 4)])
+        .given(
+            &sam,
+            [
+                opened("sam"),
+                AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 },
+                AccountEvent::MoneyDeposited { amount: 50, balance_after: 150 },
+            ],
+        )
+        .rewrite(&sam, RestateBalances { balance_after: 7 })
+        .streamed(
+            AccountCard,
+            "sam-1",
+            [
+                CardEvent::BalanceChanged { balance: 7, movements: 3 },
+                CardEvent::BalanceChanged { balance: 7, movements: 4 },
+            ],
+        )
         .state_is(&sam, |account| account.balance == 7)
-        .view(AccountSummary, "sam-1", Summary { balance: 7.into(), movements: 2 })
-        .when(deposit("sam-1", 1))
-        .then(&sam, [deposited(1, 8)])
-        .streamed(AccountCard, "sam-1", [card(8, 5)])
+        .view(AccountSummary, "sam-1", Summary { balance: 7, movements: 2 })
+        .when(DepositMoney { account_id: "sam-1", amount: 1 })
+        .then(&sam, [AccountEvent::MoneyDeposited { amount: 1, balance_after: 8 }])
+        .streamed(AccountCard, "sam-1", [CardEvent::BalanceChanged { balance: 8, movements: 5 }])
         .resource::<LedgerStore>(|ledger| {
             ledger.rows()
                 == vec![
-                    row("Account/sam-1:2", "sam-1", MovementKind::Deposit, 100),
-                    row("Account/sam-1:3", "sam-1", MovementKind::Deposit, 50),
-                    row("Account/sam-1:4", "sam-1", MovementKind::Deposit, 1),
+                    LedgerRow {
+                        id: "Account/sam-1:2",
+                        account: "sam-1",
+                        kind: MovementKind::Deposit,
+                        amount: 100,
+                    },
+                    LedgerRow {
+                        id: "Account/sam-1:3",
+                        account: "sam-1",
+                        kind: MovementKind::Deposit,
+                        amount: 50,
+                    },
+                    LedgerRow {
+                        id: "Account/sam-1:4",
+                        account: "sam-1",
+                        kind: MovementKind::Deposit,
+                        amount: 1,
+                    },
                 ]
         })
         .check_on(&InMemory::new(bank()).stub::<Score>());
 }
 
 #[test]
+#[story]
 fn a_removed_event_leaves_a_gap_and_the_instance_keeps_its_version() {
     let sam = Account::at("sam-1");
     Story::new()
         .given(
             &sam,
-            [opened("sam"), AccountEvent::AccountFlagged { risk: 90.into() }, deposited(100, 100)],
+            [
+                opened("sam"),
+                AccountEvent::AccountFlagged { risk: 90 },
+                AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 },
+            ],
         )
         .rewrite(&sam, ClearFlags)
         .state_is(&sam, |account| !account.flagged && account.balance == 100)
-        .when(deposit("sam-1", 5))
-        .then(&sam, [deposited(5, 105)])
+        .when(DepositMoney { account_id: "sam-1", amount: 5 })
+        .then(&sam, [AccountEvent::MoneyDeposited { amount: 5, balance_after: 105 }])
         // Sequence numbers never change: the deposit after the rewrite is the fourth event.
         .resource::<LedgerStore>(|ledger| {
             ledger.rows()
                 == vec![
-                    row("Account/sam-1:3", "sam-1", MovementKind::Deposit, 100),
-                    row("Account/sam-1:4", "sam-1", MovementKind::Deposit, 5),
+                    LedgerRow {
+                        id: "Account/sam-1:3",
+                        account: "sam-1",
+                        kind: MovementKind::Deposit,
+                        amount: 100,
+                    },
+                    LedgerRow {
+                        id: "Account/sam-1:4",
+                        account: "sam-1",
+                        kind: MovementKind::Deposit,
+                        amount: 5,
+                    },
                 ]
         })
         .check_on(&InMemory::new(bank()).stub::<Score>());
 }
 
 #[test]
+#[story]
 fn a_rewrite_that_breaks_an_invariant_fails_the_story_and_changes_nothing() {
     let sam = Account::at("sam-1");
     let failed = Story::new()
-        .given(&sam, [opened("sam"), deposited(100, 100)])
-        .rewrite(&sam, RestateBalances { balance_after: Int::new(-1) })
+        .given(
+            &sam,
+            [opened("sam"), AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }],
+        )
+        .rewrite(&sam, RestateBalances { balance_after: -1 })
         .outcome_on(&in_memory())
         .expect_err("the rewrite is refused");
     assert_eq!(failed.step(), 2);
@@ -141,10 +194,14 @@ fn a_rewrite_that_breaks_an_invariant_fails_the_story_and_changes_nothing() {
 }
 
 #[test]
+#[story]
 fn deleting_an_account_removes_it_from_every_view_and_projection() {
     let sam = Account::at("sam-1");
     Story::new()
-        .given(&sam, [opened("sam"), deposited(100, 100)])
+        .given(
+            &sam,
+            [opened("sam"), AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }],
+        )
         .rewrite(&sam, DeleteAccount)
         .state(&sam, AccountState::default())
         .view_none(AccountSummary, "sam-1")
@@ -152,10 +209,16 @@ fn deleting_an_account_removes_it_from_every_view_and_projection() {
         .streamed_nothing(AccountCard, "sam-1")
         // Its id is never reused for another history: it starts from nothing,
         // at the version it had.
-        .when(deposit("sam-1", 5))
-        .then(&sam, [deposited(5, 5)])
+        .when(DepositMoney { account_id: "sam-1", amount: 5 })
+        .then(&sam, [AccountEvent::MoneyDeposited { amount: 5, balance_after: 5 }])
         .resource::<LedgerStore>(|ledger| {
-            ledger.rows() == vec![row("Account/sam-1:3", "sam-1", MovementKind::Deposit, 5)]
+            ledger.rows()
+                == vec![LedgerRow {
+                    id: "Account/sam-1:3",
+                    account: "sam-1",
+                    kind: MovementKind::Deposit,
+                    amount: 5,
+                }]
         })
         .check_on(&InMemory::new(bank()).stub::<Score>());
 }
@@ -215,6 +278,7 @@ fn accounts_with<P: Projection + Default>() -> Model {
 // changes, so the model is refused as a run builds its handlers, whatever
 // the story runs, and names only the rewrites that reach it.
 #[test]
+#[story]
 fn a_projection_a_rewrite_reaches_without_a_rewrite_handler_refuses_the_story() {
     let sam = Account::at("sam-1");
     let failed = Story::new()
@@ -229,14 +293,19 @@ fn a_projection_a_rewrite_reaches_without_a_rewrite_handler_refuses_the_story() 
 }
 
 #[test]
+#[story]
 fn a_projection_given_none_of_the_variants_a_rewrite_changes_need_not_follow_it() {
     let sam = Account::at("sam-1");
     Story::new()
         .given(
             &sam,
-            [opened("sam"), deposited(100, 100), AccountEvent::AccountFlagged { risk: 1.into() }],
+            [
+                opened("sam"),
+                AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 },
+                AccountEvent::AccountFlagged { risk: 1 },
+            ],
         )
-        .rewrite(&sam, ForgetOwner { owner: "sam".into() })
+        .rewrite(&sam, ForgetOwner { owner: "sam" })
         .rewrite(&sam, ClearFlags)
         .state_is(&sam, |account| account.owner == Some(Str::default()) && !account.flagged)
         .check_on(&InMemory::new(accounts_with::<Deposits>()));
@@ -270,6 +339,7 @@ impl Rewrites<Account> for Misfiled {
 }
 
 #[test]
+#[story]
 fn a_rewrite_handler_replaces_only_in_a_stream_it_writes() {
     let model = Model::builder("Accounts")
         .aggregate(Account)
@@ -281,7 +351,7 @@ fn a_rewrite_handler_replaces_only_in_a_stream_it_writes() {
         .expect("a model");
     let sam = Account::at("sam-1");
     let failed = Story::new()
-        .given(&sam, [opened("sam"), AccountEvent::AccountFlagged { risk: 1.into() }])
+        .given(&sam, [opened("sam"), AccountEvent::AccountFlagged { risk: 1 }])
         .rewrite(&sam, ClearFlags)
         .outcome_on(&InMemory::new(model))
         .expect_err("the projection does not write the stream");
@@ -292,6 +362,7 @@ fn a_rewrite_handler_replaces_only_in_a_stream_it_writes() {
 }
 
 #[test]
+#[story]
 fn a_rewrite_the_model_does_not_list_fails_the_story() {
     let model = Model::builder("Accounts").aggregate(Account).build().expect("a model");
     let sam = Account::at("sam-1");
@@ -332,6 +403,7 @@ impl Executes<Erase> for Erase {
 }
 
 #[test]
+#[story]
 fn a_saga_rewrites_and_every_view_has_followed_when_the_step_returns() {
     let model = Model::builder("Accounts")
         .aggregate(Account)
@@ -343,9 +415,9 @@ fn a_saga_rewrites_and_every_view_has_followed_when_the_step_returns() {
     let (a1, a2) = (Account::at("a-1"), Account::at("a-2"));
     Story::new()
         .given(&a1, [opened("sam")])
-        .given(&a2, [opened("sam"), deposited(5, 5)])
+        .given(&a2, [opened("sam"), AccountEvent::MoneyDeposited { amount: 5, balance_after: 5 }])
         .start(Erase, "sam", vec!["a-1".to_string(), "a-2".to_string()])
         .saga(Erase, "sam", SagaStatus::Completed(2))
-        .view_is(AccountHolder, "a-2", |holder| holder.owner == Some("".into()))
+        .view_is(AccountHolder, "a-2", |holder| holder.owner == Some(""))
         .check_on(&InMemory::new(model));
 }

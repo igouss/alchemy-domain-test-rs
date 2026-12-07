@@ -250,8 +250,12 @@ pub(super) fn careless() -> Model {
 }
 
 /// What callers send a club (upstream's `ClubApi`): two members, one seat.
+#[story]
 pub(super) fn joins_and_leaves() -> [alchemy_domain_test::verify::Action; 4] {
-    let join = |member: &str| JoinClub { member: member.into(), seat: "s-1".into() };
-    let leave = |member: &str| LeaveClub { member: member.into(), seat: "s-1".into() };
-    [act(join("m-1")), act(join("m-2")), act(leave("m-1")), act(leave("m-2"))]
+    [
+        act(JoinClub { member: "m-1", seat: "s-1" }),
+        act(JoinClub { member: "m-2", seat: "s-1" }),
+        act(LeaveClub { member: "m-1", seat: "s-1" }),
+        act(LeaveClub { member: "m-2", seat: "s-1" }),
+    ]
 }

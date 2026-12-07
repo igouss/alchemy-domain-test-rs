@@ -82,6 +82,7 @@ fn mailing(outbox: Rc<RefCell<Vec<String>>>) -> InMemory {
 }
 
 #[test]
+#[story]
 fn a_real_call_is_recorded_and_asserted() {
     let outbox = Rc::new(RefCell::new(Vec::new()));
     let story = mailing(outbox.clone());
@@ -89,7 +90,7 @@ fn a_real_call_is_recorded_and_asserted() {
         .when(start("t-1"))
         .then(&Trial::at("t-1"), [trial_started("t-1")])
         .call(|email: &SendEmail| email.to == "t-1@example.com")
-        .returned::<SendEmail>(Sent { id: "m-15".into() })
+        .returned::<SendEmail>(Sent { id: "m-15" })
         .when(start("bounce"))
         .then(&Trial::at("bounce"), [trial_started("bounce")])
         .call::<SendEmail>(|_| true)
@@ -111,7 +112,7 @@ fn a_real_call_is_recorded_and_asserted() {
         .when(start("t-3"))
         .then(&Trial::at("t-3"), [trial_started("t-3")])
         .call::<SendEmail>(|_| true)
-        .returned::<SendEmail>(Sent { id: "m-0".into() })
+        .returned::<SendEmail>(Sent { id: "m-0" })
         .outcome_on(&story)
         .expect_err("another id");
     assert_eq!(
@@ -121,15 +122,16 @@ fn a_real_call_is_recorded_and_asserted() {
 }
 
 #[test]
+#[story]
 fn a_real_call_that_dies_kills_its_run_and_is_asserted() {
     let model = InMemory::new(
         Model::builder("Onboarding").aggregate(Trial).saga(Onboard, |_| Onboard).build().unwrap(),
     )
     .adapter_exit(|email: SendEmail| async move {
         if email.to.starts_with("down") {
-            Exit::Die("socket closed".into())
+            Exit::Die("socket closed")
         } else {
-            Exit::Success(Sent { id: "m-1".into() })
+            Exit::Success(Sent { id: "m-1" })
         }
     });
     Story::new()
@@ -183,6 +185,7 @@ fn welcoming() -> InMemory {
 }
 
 #[test]
+#[story]
 fn a_policy_waits_on_several_calls_at_once() {
     let calls = || {
         Story::new()
@@ -192,8 +195,8 @@ fn a_policy_waits_on_several_calls_at_once() {
             .call_as("sales", |email: &SendEmail| email.to == "sales@example.com")
     };
     calls()
-        .succeed_as::<SendEmail>("sales", Sent { id: "m-2".into() })
-        .succeed_as::<SendEmail>("trial", Sent { id: "m-1".into() })
+        .succeed_as::<SendEmail>("sales", Sent { id: "m-2" })
+        .succeed_as::<SendEmail>("trial", Sent { id: "m-1" })
         .check_on(&welcoming());
     // One branch that dies kills the policy, whatever the other waits on.
     let failed = calls()
@@ -237,6 +240,7 @@ fn reminding() -> InMemory {
 }
 
 #[test]
+#[story]
 fn the_first_effect_to_end_wins_a_race() {
     let pending = || {
         Story::new()
@@ -244,13 +248,13 @@ fn the_first_effect_to_end_wins_a_race() {
             .call(|email: &SendEmail| email.to == "sam@example.com")
     };
     pending()
-        .succeed::<SendEmail>(Sent { id: "m-1".into() })
-        .saga(Remind, "r-1", SagaStatus::Completed("m-1".into()))
+        .succeed::<SendEmail>(Sent { id: "m-1" })
+        .saga(Remind, "r-1", SagaStatus::Completed("m-1"))
         .check_on(&reminding());
     // The losing call is withdrawn: nothing is left for the story to answer.
     pending()
         .advance(Duration::from_hours(2))
-        .saga(Remind, "r-1", SagaStatus::Completed("gave up".into()))
+        .saga(Remind, "r-1", SagaStatus::Completed("gave up"))
         .check_on(&reminding());
 }
 
@@ -290,6 +294,7 @@ impl Reacts<Trial> for WelcomeAndCheck {
 }
 
 #[test]
+#[story]
 fn a_real_call_beside_a_stubbed_one_ends_before_the_story_goes_on() {
     Story::new()
         .when(start("t-1"))
@@ -297,7 +302,7 @@ fn a_real_call_beside_a_stubbed_one_ends_before_the_story_goes_on() {
         .call(|check: &CheckSpam| check.to == "t-1@example.com")
         // The real call ended while the stubbed one still waits.
         .call::<SendEmail>(|_| true)
-        .returned::<SendEmail>(Sent { id: "m-1".into() })
+        .returned::<SendEmail>(Sent { id: "m-1" })
         .succeed::<CheckSpam>(false)
         .check_on(
             &InMemory::new(
@@ -313,6 +318,7 @@ fn a_real_call_beside_a_stubbed_one_ends_before_the_story_goes_on() {
 }
 
 #[test]
+#[story]
 fn an_operation_with_no_stub_and_no_adapter_fails_the_policy() {
     let model = InMemory::new(
         Model::builder("Mailing").aggregate(Trial).policy(|_| Welcome).build().unwrap(),

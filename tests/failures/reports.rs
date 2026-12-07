@@ -1,7 +1,7 @@
 //! How a report writes what failed: in a dialect, and never a redacted
 //! value.
 
-use super::{deposited, failure, in_memory, withdraw};
+use super::{failure, in_memory, withdraw};
 use alchemy_domain_test::dynamic::{Dialect, RustDialect, Term, Val};
 use alchemy_domain_test::prelude::*;
 use bank_domain::*;
@@ -34,16 +34,18 @@ fn tag(value: &Val) -> String {
 }
 
 #[test]
+#[story]
 fn a_dialect_writes_the_report() {
     let a1 = Account::at("a-1");
     let failed = failure(
-        &Story::new().dialect(Angled).given(&a1, [deposited(100, 100)]).when(withdraw(30)).then(
-            &a1,
-            [any_order([AccountEvent::MoneyWithdrawn {
-                amount: 30.into(),
-                balance_after: 60.into(),
-            }])],
-        ),
+        &Story::new()
+            .dialect(Angled)
+            .given(&a1, [AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }])
+            .when(withdraw(30))
+            .then(
+                &a1,
+                [any_order([AccountEvent::MoneyWithdrawn { amount: 30, balance_after: 60 }])],
+            ),
     );
     assert_eq!(
         failed.reason(),
@@ -68,30 +70,19 @@ fn a_dialect_writes_the_report() {
 }
 
 #[test]
+#[story]
 fn a_story_never_prints_a_redacted_field_but_compares_it() {
     let a1 = Account::at("a-1");
-    let open = || OpenAccount {
-        account_id: "a-1".into(),
-        owner: "sam".into(),
-        tax_id: Redacted::new("123-45-6789".into()),
-    };
+    let open = || OpenAccount { account_id: "a-1", owner: "sam", tax_id: "123-45-6789" };
     Story::new()
         .when(open())
-        .then(
-            &a1,
-            [AccountEvent::AccountOpened {
-                owner: "sam".into(),
-                tax_id: Redacted::new("123-45-6789".into()),
-            }],
-        )
+        .then(&a1, [AccountEvent::AccountOpened { owner: "sam", tax_id: "123-45-6789" }])
         .check_on(&in_memory());
-    let failed = failure(&Story::new().when(open()).then(
-        &a1,
-        [AccountEvent::AccountOpened {
-            owner: "sam".into(),
-            tax_id: Redacted::new("987-65-4321".into()),
-        }],
-    ));
+    let failed = failure(
+        &Story::new()
+            .when(open())
+            .then(&a1, [AccountEvent::AccountOpened { owner: "sam", tax_id: "987-65-4321" }]),
+    );
     assert_eq!(
         failed.reason(),
         "Then: on Account/a-1\n  expected [AccountOpened { owner: \"sam\", tax_id: <redacted> }]\n  actual   [AccountOpened { owner: \"sam\", tax_id: <redacted> }]"

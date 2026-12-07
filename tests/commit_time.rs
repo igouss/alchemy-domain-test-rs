@@ -73,11 +73,13 @@ fn wallets() -> InMemory {
     InMemory::new(Model::builder("Wallets").aggregate(Wallet).build().unwrap())
 }
 
+#[story]
 fn withdraw(amount: i64) -> Withdraw {
-    Withdraw { id: "w-1".into(), amount }
+    Withdraw { id: "w-1", amount }
 }
 
 #[test]
+#[story]
 fn evolve_keeps_state_by_the_commit_time() {
     let w1 = Wallet::at("w-1");
     Story::new()

@@ -5,12 +5,16 @@ use super::*;
 use alchemy_domain_test::telemetry::SpanKind;
 
 #[test]
+#[story]
 fn a_rewrite_is_a_client_span_naming_its_run() {
     let (story, recorder) = traced();
     let sam = Account::at("sam-1");
     Story::new()
-        .given(&sam, [opened("sam"), deposited(100, 100)])
-        .rewrite(&sam, ForgetOwner { owner: "sam".into() })
+        .given(
+            &sam,
+            [opened("sam"), AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }],
+        )
+        .rewrite(&sam, ForgetOwner { owner: "sam" })
         .check_on(&story);
 
     let rewrite = one(&recorder, "Domain.rewrite Account.ForgetOwner");
@@ -27,17 +31,25 @@ fn a_rewrite_is_a_client_span_naming_its_run() {
 }
 
 #[test]
+#[story]
 fn a_compaction_archives_in_a_span_of_its_own_and_commits_history() {
     let (story, recorder) = traced();
     let sam = Account::at("sam-1");
     Story::new()
-        .given(&sam, [opened("sam"), deposited(100, 100), withdrawn(30, 70)])
+        .given(
+            &sam,
+            [
+                opened("sam"),
+                AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 },
+                AccountEvent::MoneyWithdrawn { amount: 30, balance_after: 70 },
+            ],
+        )
         .compact(&sam, BringForward)
         .then(
             &sam,
             [AccountEvent::BalanceBroughtForward {
-                owner: Some("sam".into()),
-                balance: 70.into(),
+                owner: Some("sam"),
+                balance: 70,
                 flagged: false,
             }],
         )

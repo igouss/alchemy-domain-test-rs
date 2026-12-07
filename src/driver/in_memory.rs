@@ -35,26 +35,20 @@ use super::{Driver, DriverFuture};
 /// ```
 /// # use alchemy_domain_test::prelude::*;
 /// # use bank_domain::*;
-/// let bank = InMemory::new(bank()).stub::<Score>();
-/// let account = Account::at("a-1");
+/// #[story]
+/// fn main() {
+///     let bank = InMemory::new(bank()).stub::<Score>();
+///     let account = Account::at("a-1");
 ///
-/// Story::new()
-///     .given(&account, [AccountEvent::MoneyDeposited {
-///         amount: 100.into(),
-///         balance_after: 100.into(),
-///     }])
-///     .when(WithdrawMoney { account_id: "a-1".into(), amount: 30.into() })
-///     .then(&account, [AccountEvent::MoneyWithdrawn {
-///         amount: 30.into(),
-///         balance_after: 70.into(),
-///     }])
-///     .replied(Balance { balance: 70.into() })
-///     .when(WithdrawMoney { account_id: "a-1".into(), amount: 100.into() })
-///     .rejected(WithdrawRejection::InsufficientFunds {
-///         balance: 70.into(),
-///         requested: 100.into(),
-///     })
-///     .check_on(&bank);
+///     Story::new()
+///         .given(&account, [AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }])
+///         .when(WithdrawMoney { account_id: "a-1", amount: 30 })
+///         .then(&account, [AccountEvent::MoneyWithdrawn { amount: 30, balance_after: 70 }])
+///         .replied(Balance { balance: 70 })
+///         .when(WithdrawMoney { account_id: "a-1", amount: 100 })
+///         .rejected(WithdrawRejection::InsufficientFunds { balance: 70, requested: 100 })
+///         .check_on(&bank);
+/// }
 /// ```
 ///
 /// As a [`Driver`] taken one command at a time (by

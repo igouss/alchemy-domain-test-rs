@@ -5,6 +5,7 @@ use crate::verify::prover::{
     CommandProof, Comparison, Death, Fits, Gap, Proof, Proven, Row, RuleProof, Unproved, Verdict,
 };
 use crate::verify::*;
+use alchemy_domain_derive::story;
 use std::any::TypeId;
 use std::time::Duration;
 
@@ -130,6 +131,7 @@ pub(super) fn verify() -> Verify {
     Verify::new(&model).commands([act(Add(1)), act(Add(-1))]).walks(2, 3)
 }
 
+#[story]
 pub(super) fn stub(verdict: Verdict) -> Stub {
     let add = vec![("Add", TypeId::of::<Add>())];
     Stub {
@@ -139,7 +141,7 @@ pub(super) fn stub(verdict: Verdict) -> Stub {
         verdict,
         accepted: Some(true),
         dies: None,
-        meaning: Meaning::Read("shape 0".into()),
+        meaning: Meaning::Read("shape 0"),
     }
 }
 
@@ -163,9 +165,10 @@ fn a_rule_the_prover_proves_is_proved() {
 }
 
 #[test]
+#[story]
 fn a_rule_the_prover_does_not_decide_is_checked_and_says_why() {
     let not = verify()
-        .prove(stub(Verdict::Unknown("too many paths".into())))
+        .prove(stub(Verdict::Unknown("too many paths")))
         .require_proved([RuleId::new("Count", "NonNegative")])
         .run()
         .expect_err("required, and only checked");
@@ -259,10 +262,11 @@ fn purse(commands: &[(&'static str, TypeId)], rows: &[(&'static str, TypeId)]) -
 }
 
 #[test]
+#[story]
 fn a_command_a_prover_leaves_out_keeps_the_rule_unproved_and_is_named() {
     let add = ("Add", TypeId::of::<Add>());
     let take = ("Take", TypeId::of::<Take>());
-    let gap = Some(Gap::Command { aggregate: "Purse", command: "Take".to_string() });
+    let gap = Some(Gap::Command { aggregate: "Purse", command: "Take" });
     // No proof of `Take` at all, and no row of it in the rule.
     let report = purse(&[add], &[add]).run().unwrap_or_else(|not| panic!("{not}"));
     assert_eq!(report.rules[0].standing, Standing::Checked);
@@ -336,12 +340,13 @@ fn two_provers_of_one_aggregate_fail() {
 }
 
 #[test]
+#[story]
 fn a_rule_the_prover_cannot_read_is_locked_by_name_and_says_so() {
     let file = std::env::temp_dir().join(format!("alchemy-unread-{}.lock", std::process::id()));
     let _ = std::fs::remove_file(&file);
     let report = verify()
         .prove(Stub {
-            meaning: Meaning::Unread("a symbolic Int formatted".into()),
+            meaning: Meaning::Unread("a symbolic Int formatted"),
             ..stub(Verdict::Proved)
         })
         .lock(&file)

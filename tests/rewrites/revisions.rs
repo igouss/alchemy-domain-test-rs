@@ -80,6 +80,7 @@ fn in_memory() -> InMemory {
 }
 
 #[test]
+#[story]
 fn a_changed_input_is_a_new_row_of_its_key_whose_routes_share_its_position() {
     let sam = Account::at("sam");
     Story::new()
@@ -98,6 +99,7 @@ fn a_changed_input_is_a_new_row_of_its_key_whose_routes_share_its_position() {
 }
 
 #[test]
+#[story]
 fn an_event_newly_given_to_a_key_is_an_ordinary_input_there() {
     let sam = Account::at("sam");
     Story::new()

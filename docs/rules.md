@@ -11,7 +11,7 @@ invariant only when a rewrite refolds an instance), unless it enforces invariant
 ```rust
 Verify::new(&InMemory::new(bank()))
     .commands([act(DepositMoney { .. }), act(WithdrawMoney { .. })])
-    .answers::<Score>([Ok(Scored { risk: 5.into() }), Ok(Scored { risk: 99.into() }), Err(ScoringUnavailable)])
+    .answers::<Score>([Ok(Scored { risk: 5 }), Ok(Scored { risk: 99 }), Err(ScoringUnavailable)])
     .check();
 ```
 
@@ -21,8 +21,8 @@ every rule, and stops at none: a failure prints each rule broken with the shorte
 (`Rule::story`), as the steps of a story, the start of a regression test: each step a `story::ScriptStep`, which
 prints itself as the story's code. What ends the search early (a saga that dies, the model's code that panics)
 is `Report::stopped`: the `ModelProperty` broken, and its own story. Values in those steps are
-their `Debug` forms, which are not always Rust: write a `String` or `Str` field's `"a-1"` as `"a-1".into()` (an
-`Int` field's `5` as `5.into()`), and a `Timestamp` field's bare `2026-01-01T00:00:00.000Z` as
+their `Debug` forms, which a `#[story]` reads as written where a `String`, `Str` or `Int` field holds `"a-1"` or
+`5` (see "Stories"); a `Timestamp` field's bare `2026-01-01T00:00:00.000Z` is not Rust: write it
 `Timestamp::parse("2026-01-01T00:00:00.000Z").unwrap()`. The `.clock(..)` steps are written as Rust already.
 (A report holds each command, event, state and answer as its `Debug` text, since it is `Send + Sync` and spans every aggregate's types; the
 value itself is what `Verify` sends.)
@@ -48,13 +48,13 @@ defect.
 ```rust
 let failed = Story::new()
     .given(&purse, [PurseEvent::Filled { amount: 10 }])
-    .when(Spend { purse: "p-1".into(), amount: 30 })   // its decide does not check the balance
+    .when(Spend { purse: "p-1", amount: 30 })   // its decide does not check the balance
     .outcome_on(&InMemory::new(purses()).enforce_invariants())
     .unwrap_err();
 assert_eq!(failed.reason(), "When: Spend would leave Purse/p-1 breaking its invariant 'NeverNegative'");
 
 let host = Host::builder(purses()).enforce_invariants().build()?;
-let Err(SendError::Defect(defect)) = host.send(Spend { purse: "p-1".into(), amount: 30 }) else { .. };
+let Err(SendError::Defect(defect)) = host.send(Spend { purse: "p-1", amount: 30 }) else { .. };
 ```
 
 Every command is held to them, whoever sends it: a story's `when` fails, a host's `send` answers

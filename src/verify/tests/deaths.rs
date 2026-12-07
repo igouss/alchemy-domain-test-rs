@@ -6,33 +6,36 @@ use crate::prelude::*;
 use crate::story::ScriptStep;
 use crate::verify::prover::{Counterexample, Death, Verdict};
 use crate::verify::*;
+use alchemy_domain_derive::story;
 
 /// A death as a prover reports one: `Add` overflows from a large count.
+#[story]
 fn overflow() -> Death {
     Death {
         counterexample: Counterexample {
-            state: "Counter { value: 9223372036854775807 }".into(),
-            command: "Add(1)".into(),
+            state: "Counter { value: 9223372036854775807 }",
+            command: "Add(1)",
             context: Vec::new(),
-            now: "2026-01-01T00:00:00.000Z".into(),
-            command_id: "\"proof\"".into(),
-            version: "0".into(),
+            now: "2026-01-01T00:00:00.000Z",
+            command_id: "\"proof\"",
+            version: "0",
             events: String::new(),
             after: String::new(),
             steps: vec![
                 ScriptStep::Clock(Timestamp::parse("2026-01-01T00:00:00.000Z").expect("a time")),
-                ScriptStep::FromState("Counter { value: 9223372036854775807 }".into()),
+                ScriptStep::FromState("Counter { value: 9223372036854775807 }"),
                 ScriptStep::Died {
-                    command: Some("Add(1)".into()),
-                    defect: "attempt to add with overflow".into(),
+                    command: Some("Add(1)"),
+                    defect: "attempt to add with overflow",
                 },
             ],
         },
-        defect: "attempt to add with overflow".into(),
+        defect: "attempt to add with overflow",
     }
 }
 
 #[test]
+#[story]
 fn a_command_that_dies_is_shown_and_does_not_fail_the_verification_by_default() {
     let report = verify().prove(dying(overflow())).run().unwrap_or_else(|not| panic!("{not}"));
     // As upstream's Verify: the rule stands as proved, and the death is shown with its story.
@@ -45,6 +48,7 @@ fn a_command_that_dies_is_shown_and_does_not_fail_the_verification_by_default() 
 }
 
 #[test]
+#[story]
 fn a_command_that_dies_fails_the_verification_when_deaths_fail_it() {
     let not =
         verify().prove(dying(overflow())).deaths(Deaths::Fail).run().expect_err("a death fails it");
@@ -72,6 +76,7 @@ fn a_command_that_dies_fails_the_verification_when_deaths_fail_it() {
 }
 
 #[test]
+#[story]
 fn a_death_a_sequence_reaches_fails_the_verification_with_the_shortest_story_to_it() {
     let in_memory = InMemory::new(Model::builder("Counting").aggregate(Count).build().unwrap());
     // Whatever deaths a prover finds do: this one is the real code's, on a sequence run.
@@ -102,10 +107,10 @@ fn a_death_a_sequence_reaches_fails_the_verification_with_the_shortest_story_to_
         assert_eq!(
             stopped.story,
             [
-                ScriptStep::When("Add(1)".into()),
+                ScriptStep::When("Add(1)"),
                 ScriptStep::Died {
-                    command: Some("Add(9223372036854775807)".into()),
-                    defect: "attempt to add with overflow".into(),
+                    command: Some("Add(9223372036854775807)"),
+                    defect: "attempt to add with overflow",
                 },
             ],
             "{not}"
@@ -114,6 +119,7 @@ fn a_death_a_sequence_reaches_fails_the_verification_with_the_shortest_story_to_
 }
 
 #[test]
+#[story]
 fn a_death_after_a_command_is_sent_ends_the_story_after_it() {
     // The model's own rule panics, after `Add(1)` commits.
     let in_memory = InMemory::new(
@@ -149,8 +155,8 @@ fn a_death_after_a_command_is_sent_ends_the_story_after_it() {
     assert_eq!(
         stopped.story,
         [
-            ScriptStep::When("Add(1)".into()),
-            ScriptStep::Died { command: None, defect: "the rule panics\nin two lines".into() },
+            ScriptStep::When("Add(1)"),
+            ScriptStep::Died { command: None, defect: "the rule panics\nin two lines" },
         ],
         "{not}"
     );

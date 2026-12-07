@@ -10,11 +10,12 @@ use alchemy_domain_test::story::ScriptStep;
 use alchemy_domain_test::verify::Standing;
 
 #[test]
+#[story]
 fn verify_finds_the_sequence_that_breaks_a_rule() {
     let model = InMemory::new(trials());
     let verify = || {
         Verify::new(&model)
-            .commands([act(start("t-1")), act(ConvertTrial { id: "t-1".into() })])
+            .commands([act(start("t-1")), act(ConvertTrial { id: "t-1" })])
             .walks(20, 6)
     };
     let report = verify().run().expect("the rule holds");
@@ -27,8 +28,8 @@ fn verify_finds_the_sequence_that_breaks_a_rule() {
     assert_eq!(
         not.report.rules[0].story.as_ref().expect("the rule is broken"),
         &[
-            ScriptStep::When("StartTrial { id: \"t-1\", email: \"t-1@example.com\" }".into()),
-            ScriptStep::When("ConvertTrial { id: \"t-1\" }".into()),
+            ScriptStep::When("StartTrial { id: \"t-1\", email: \"t-1@example.com\" }"),
+            ScriptStep::When("ConvertTrial { id: \"t-1\" }"),
             ScriptStep::Clock(Timestamp::parse("2026-01-15T00:00:00.000Z").expect("a time")),
         ]
     );
@@ -50,13 +51,12 @@ fn verify_finds_the_sequence_that_breaks_a_rule() {
     assert_eq!(not.report.rules[0].standing, Standing::Broken);
 
     // The printed steps as a story replay the break (the planted bug expires
-    // the converted trial). The clock line is pasted exactly as printed; the
-    // commands' `String` fields need `.into()`, as printed commands always have.
+    // the converted trial).
     let t1 = Trial::at("t-1");
     EXPIRY_IGNORES_CONVERSION.with(|flag| flag.set(true));
     let replayed = Story::new()
-        .when(StartTrial { id: "t-1".into(), email: "t-1@example.com".into() })
-        .when(ConvertTrial { id: "t-1".into() })
+        .when(StartTrial { id: "t-1", email: "t-1@example.com" })
+        .when(ConvertTrial { id: "t-1" })
         .clock("2026-01-15T00:00:00.000Z")
         .then(&t1, [trial_started("t-1"), TrialEvent::TrialConverted, TrialEvent::TrialExpired])
         .outcome_on(&model);
@@ -65,6 +65,7 @@ fn verify_finds_the_sequence_that_breaks_a_rule() {
 }
 
 #[test]
+#[story]
 fn verify_says_what_it_did_not_look_at() {
     let model = InMemory::new(trials());
     let not = Verify::new(&model).run().expect_err("no commands");
@@ -79,7 +80,7 @@ fn verify_says_what_it_did_not_look_at() {
         .join("\n")
     );
     let not = Verify::new(&model)
-        .commands([act(ConvertTrial { id: "t-1".into() })])
+        .commands([act(ConvertTrial { id: "t-1" })])
         .run()
         .expect_err("nothing commits");
     assert_eq!(

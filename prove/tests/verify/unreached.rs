@@ -69,9 +69,10 @@ impl Handles<Double> for Dial {
 }
 
 #[test]
+#[story]
 fn a_rule_broken_only_from_unreached_states_is_checked_with_the_counterexample() {
     let not = Verify::new(&InMemory::new(Model::builder("Dials").aggregate(Dial).build().unwrap()))
-        .commands([act(Turn { by: 5.into() }), act(Double)])
+        .commands([act(Turn { by: 5 }), act(Double)])
         .walks(5, 6)
         .prove(Prove::new(Dial))
         .require_proved([RuleId::new("Dial", "InRange")])

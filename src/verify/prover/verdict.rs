@@ -42,8 +42,8 @@ pub struct Counterexample {
     pub events: String,
     pub after: String,
     /// The same, as the steps of a story, from that state: `Debug` forms,
-    /// which a story may need written as Rust (`.into()` on a string, a
-    /// `Timestamp` field's time in `Timestamp::parse(..)`).
+    /// which a `#[story]` reads as written, but for a `Timestamp` field's
+    /// time, written `Timestamp::parse(..)`.
     pub steps: Vec<ScriptStep>,
 }
 

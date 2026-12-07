@@ -226,11 +226,8 @@ fn in_memory(model: ModelBuilder) -> InMemory {
     InMemory::new(model.aggregate(Start).aggregate(Door).aggregate(Log).build().unwrap())
 }
 
-fn noted(text: &str) -> LogEvent {
-    LogEvent::Noted(text.into())
-}
-
 #[test]
+#[story]
 fn a_unit_that_reads_what_another_writes_runs_first_in_another_order() {
     // PeekDoor writes only the log, CloseDoor only the door: upstream, which
     // counts only what each commits to, runs them in one order.
@@ -238,7 +235,7 @@ fn a_unit_that_reads_what_another_writes_runs_first_in_another_order() {
         .when(Go)
         .then(&Start::at("s"), [StartEvent::Went])
         .then(&Door::at("d"), [DoorEvent::Closed])
-        .then(&Log::at("l"), [noted("closed: true")])
+        .then(&Log::at("l"), [LogEvent::Noted("closed: true")])
         .outcome_on(&in_memory(
             Model::builder("Conflicts").policy(|_| CloseDoor).policy(|_| PeekDoor),
         ))
@@ -270,6 +267,7 @@ fn a_unit_that_reads_what_another_writes_runs_first_in_another_order() {
 }
 
 #[test]
+#[story]
 fn a_command_refused_in_one_order_is_accepted_in_another() {
     // The knock, refused once the door is closed, commits nothing: upstream
     // does not try it first. Deciding it reads the door, which the close writes.
@@ -288,14 +286,15 @@ fn a_command_refused_in_one_order_is_accepted_in_another() {
 }
 
 #[test]
+#[story]
 fn units_that_only_read_the_same_stream_commute() {
     let orders = Rc::new(Cell::new(0));
     let counted = orders.clone();
     Story::new()
         .when(Go)
         .then(&Start::at("s"), [StartEvent::Went])
-        .then(&Log::at("l"), [noted("closed: false")])
-        .then(&Log::at("m"), [noted("closed: false")])
+        .then(&Log::at("l"), [LogEvent::Noted("closed: false")])
+        .then(&Log::at("m"), [LogEvent::Noted("closed: false")])
         .state_is(&Door::at("d"), move |_| {
             counted.set(counted.get() + 1);
             true
@@ -307,6 +306,7 @@ fn units_that_only_read_the_same_stream_commute() {
 }
 
 #[test]
+#[story]
 fn two_schedules_alike_but_for_their_command_are_each_tried_first() {
     let scheduled = || {
         Story::new()
@@ -315,10 +315,10 @@ fn two_schedules_alike_but_for_their_command_are_each_tried_first() {
             .clock("2026-01-01T01:00:00Z")
     };
     scheduled()
-        .then(&Log::at("l"), [any_order([noted("a"), noted("b")])])
+        .then(&Log::at("l"), [any_order([LogEvent::Noted("a"), LogEvent::Noted("b")])])
         .check_on(&in_memory(Model::builder("Conflicts").policy(|_| Remind)));
     let failure = scheduled()
-        .then(&Log::at("l"), [noted("a"), noted("b")])
+        .then(&Log::at("l"), [LogEvent::Noted("a"), LogEvent::Noted("b")])
         .outcome_on(&in_memory(Model::builder("Conflicts").policy(|_| Remind)))
         .expect_err("the second schedule can fire first");
     assert_eq!(failure.order().len(), 1, "{failure}");
@@ -329,11 +329,12 @@ fn two_schedules_alike_but_for_their_command_are_each_tried_first() {
 }
 
 #[test]
+#[story]
 fn a_shred_and_an_open_of_one_subject_run_both_ways() {
     let failure = Story::new()
         .when(Go)
         .then(&Start::at("s"), [StartEvent::Went])
-        .then(&Log::at("l"), [noted("Some(1)")])
+        .then(&Log::at("l"), [LogEvent::Noted("Some(1)")])
         .outcome_on(&in_memory(
             Model::builder("Conflicts").policy(|_| OpenSealed).policy(|_| ShredP),
         ))
@@ -345,12 +346,13 @@ fn a_shred_and_an_open_of_one_subject_run_both_ways() {
 }
 
 #[test]
+#[story]
 fn a_signal_and_the_run_waiting_for_it_run_both_ways() {
     let failure = Story::new()
         .start(Listen, "k", ())
         .when(Go)
         .then(&Start::at("s"), [StartEvent::Went])
-        .then(&Log::at("l"), [noted("b")])
+        .then(&Log::at("l"), [LogEvent::Noted("b")])
         .saga(Listen, "k", SagaStatus::Completed(()))
         .outcome_on(&in_memory(
             Model::builder("Conflicts")

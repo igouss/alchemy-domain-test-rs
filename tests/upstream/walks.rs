@@ -81,6 +81,7 @@ const TOP: i64 = 5;
 /// A ladder nobody is meant to reach the top of. One climb is one rung, so
 /// the rule breaks only after five climbs: more commands than a search of
 /// every sequence goes through.
+#[story]
 fn ladder() -> Verify {
     let model = Model::builder("Ladder")
         .aggregate(Climber)
@@ -89,8 +90,7 @@ fn ladder() -> Verify {
         })
         .build()
         .expect("the ladder is well defined");
-    Verify::new(&InMemory::new(model))
-        .commands([act(Climb { id: "c-1".into() }), act(Rest { id: "c-1".into() })])
+    Verify::new(&InMemory::new(model)).commands([act(Climb { id: "c-1" }), act(Rest { id: "c-1" })])
 }
 
 fn top() -> RuleId {
@@ -140,6 +140,7 @@ fn the_same_seed_walks_the_same_way() {
 /// Mirrors "verifying a model walks it unless told not to". Every walk runs
 /// on the real model: there is no reading of it to agree with.
 #[test]
+#[story]
 fn verifying_a_model_walks_it_unless_told_not_to() {
     let not = ladder().run().expect_err("a walk reaches the top");
     assert_eq!(

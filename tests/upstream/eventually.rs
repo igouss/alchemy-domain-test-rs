@@ -29,6 +29,7 @@ fn a_rule_false_along_the_way_holds_in_the_end() {
 /// Mirrors "a sequence that ends without it is found, and the check fails":
 /// the chore is started and nudged, and nothing drops it.
 #[test]
+#[story]
 fn a_sequence_that_ends_without_it_is_found() {
     let not = Verify::new(&lingering())
         .commands([start()])

@@ -11,6 +11,7 @@ use alchemy_domain_test::verify::{RuleId, Standing};
 
 /// Mirrors "an aggregate is proved and searched in one call".
 #[test]
+#[story]
 fn an_aggregate_is_proved_and_searched_in_one_call() {
     let not = Verify::new(&counters())
         .commands(count_and_clear())
@@ -188,18 +189,20 @@ escrow!(
     })
 );
 
+#[story]
 fn escrow<A: Aggregate<Commands = (Pay, Reserve, Capture)>>(escrow: A) -> Verify {
     let model = InMemory::new(Model::builder("Escrows").aggregate(escrow).build().unwrap());
     Verify::new(&model).commands([
-        act(Pay { id: "e-1".into(), amount: 10.into() }),
-        act(Reserve { id: "e-1".into(), amount: 5.into() }),
-        act(Capture { id: "e-1".into() }),
+        act(Pay { id: "e-1", amount: 10 }),
+        act(Reserve { id: "e-1", amount: 5 }),
+        act(Capture { id: "e-1" }),
     ])
 }
 
 /// Mirrors "a rule that is true and not proved says which state the proof
 /// started from".
 #[test]
+#[story]
 fn a_rule_true_and_not_proved_says_which_state_the_proof_started_from() {
     let report = escrow(Escrow).prove(Prove::new(Escrow)).run().expect("no sequence overdraws");
     let overdrawn = rule(&report, &RuleId::new("Escrow", "NeverOverdrawn"));

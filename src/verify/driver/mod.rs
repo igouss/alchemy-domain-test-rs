@@ -81,23 +81,27 @@ impl Verify {
 /// # use alchemy_domain_test::prelude::*;
 /// # use alchemy_domain_test::story::{Probe, Violation};
 /// # use bank_domain::*;
+/// #[story]
 /// async fn the_total_is_never_negative(probe: &mut Probe<'_>) -> Result<(), Violation> {
-///     let total = probe.query(AccountTotal, ForAccount { account: "a-1".into() }).await?;
+///     let total = probe.query(AccountTotal, ForAccount { account: "a-1" }).await?;
 ///     if total.total < 0 {
 ///         return Err(Violation::new(format!("the total is {:?}", total.total)));
 ///     }
 ///     Ok(())
 /// }
 ///
-/// Verify::driver(&InMemory::new(bank()))
-///     .commands([
-///         act(DepositMoney { account_id: "a-1".into(), amount: 50.into() }),
-///         act(WithdrawMoney { account_id: "a-1".into(), amount: 30.into() }),
-///     ])
-///     .invariant("TheTotalIsNeverNegative", the_total_is_never_negative)
-///     .depth(3)
-///     .walks(20, 6)
-///     .check();
+/// #[story]
+/// fn main() {
+///     Verify::driver(&InMemory::new(bank()))
+///         .commands([
+///             act(DepositMoney { account_id: "a-1", amount: 50 }),
+///             act(WithdrawMoney { account_id: "a-1", amount: 30 }),
+///         ])
+///         .invariant("TheTotalIsNeverNegative", the_total_is_never_negative)
+///         .depth(3)
+///         .walks(20, 6)
+///         .check();
+/// }
 /// ```
 ///
 /// `Reference` is [`NoReference`], or the [`Reference`] `conforms_to` names.
@@ -206,20 +210,25 @@ impl<'a, D: Driver, R: Driver> Verify<OfDriver<'a, D, Reference<'a, R>>> {
     /// Ask the query `Q` of both, on the fresh sessions and after every
     /// command: their answers (or rejections) must be equal. A paged query
     /// answers its first page, at its default size.
-    pub fn probe<Q: Query>(mut self, _: Q, input: Q::Input) -> Self {
+    pub fn probe<Q: Query>(mut self, _: Q, input: impl Into<Q::Input>) -> Self {
         self.of.reference.probes.push(Probed {
             query: Key::query::<Q>(),
-            input: Val::new(input),
+            input: Val::new(input.into()),
             page: None,
         });
         self
     }
 
     /// Ask the paged query `Q` of both for one page, as [`probe`](Self::probe) does.
-    pub fn probe_page<Q: PagedQuery>(mut self, _: Q, input: Q::Input, page: PageOptions) -> Self {
+    pub fn probe_page<Q: PagedQuery>(
+        mut self,
+        _: Q,
+        input: impl Into<Q::Input>,
+        page: PageOptions,
+    ) -> Self {
         self.of.reference.probes.push(Probed {
             query: Key::query::<Q>(),
-            input: Val::new(input),
+            input: Val::new(input.into()),
             page: Some(page),
         });
         self

@@ -2,14 +2,19 @@
 //! through its queries: the shortest sequence that breaks it, as a story.
 
 use super::todo_model::todo_model;
-use super::{add, complete, completed_twice, indented, remove, the_counts_add_up};
+use super::{completed_twice, indented, the_counts_add_up};
 use alchemy_domain_test::driver::AppDriver;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::verify::{Action, Found, Held};
 use todo_service::*;
 
+#[story]
 fn actions() -> [Action; 3] {
-    [act(add("t-1", "milk")), act(complete("t-1")), act(remove("t-1"))]
+    [
+        act(AddTodo { id: "t-1", title: "milk" }),
+        act(CompleteTodo { id: "t-1" }),
+        act(RemoveTodo { id: "t-1" }),
+    ]
 }
 
 const HOLDS: &str = ".holds(\"TheCountsAddUp\", /* the check */)";

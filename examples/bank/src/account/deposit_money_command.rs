@@ -29,7 +29,7 @@ impl Handles<DepositMoney> for Account {
         _: &Cx<'_>,
     ) -> Result<Vec<AccountEvent>, DepositRejection> {
         if command.amount > 10_000 {
-            return Err(DepositRejection::TooLarge { max: 10_000.into() });
+            return Err(DepositRejection::TooLarge { max: Int::new(10_000) });
         }
         if state.flagged {
             return Err(DepositRejection::AccountFrozen);

@@ -108,39 +108,31 @@ fn in_memory() -> InMemory {
     )
 }
 
-fn deposited(note: &str) -> AccountEvent {
-    AccountEvent::Deposited { note: note.into() }
-}
-
 #[test]
+#[story]
 fn a_trigger_and_a_fold_carry_the_command_and_the_flow_of_their_event() {
-    let mirrored = "policy Mirror ← Deposited (Account/a-1#1):1";
     Story::new()
-        .when(Deposit { id: "a-1".into(), note: "first".into() })
-        .then(&Account::at("a-1"), [deposited("first")])
-        .then(&Account::at("mirror"), [deposited("story:1 in story:1")])
-        .view(
-            Folded,
-            "a-1",
-            LastFolded { command_id: "story:1".into(), correlation_id: "story:1".into() },
-        )
+        .when(Deposit { id: "a-1", note: "first" })
+        .then(&Account::at("a-1"), [AccountEvent::Deposited { note: "first" }])
+        .then(&Account::at("mirror"), [AccountEvent::Deposited { note: "story:1 in story:1" }])
+        .view(Folded, "a-1", LastFolded { command_id: "story:1", correlation_id: "story:1" })
         // What the policy sent has an id of its own, in the flow it reacted to.
         .view(
             Folded,
             "mirror",
-            LastFolded { command_id: mirrored.into(), correlation_id: "story:1".into() },
+            LastFolded {
+                command_id: "policy Mirror ← Deposited (Account/a-1#1):1",
+                correlation_id: "story:1",
+            },
         )
         .check_on(&in_memory());
 }
 
 #[test]
+#[story]
 fn history_is_a_flow_of_its_own() {
     Story::new()
-        .given(&Account::at("a-2"), [deposited("before")])
-        .view(
-            Folded,
-            "a-2",
-            LastFolded { command_id: "given".into(), correlation_id: "given".into() },
-        )
+        .given(&Account::at("a-2"), [AccountEvent::Deposited { note: "before" }])
+        .view(Folded, "a-2", LastFolded { command_id: "given", correlation_id: "given" })
         .check_on(&in_memory());
 }

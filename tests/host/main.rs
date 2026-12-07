@@ -39,14 +39,15 @@ impl Bank {
 
     /// Sam, with one account that has a deposit and two notes, read by
     /// every view and projection (upstream's `seeded`).
+    #[story]
     fn seeded() -> Bank {
         let bank = Bank::new(None);
         let host = &bank.host;
-        host.send(register("c-1", "Sam")).unwrap();
-        host.send(open("a-1", "c-1", "Sam")).unwrap();
-        host.send(note("a-1", "call Sam back")).unwrap();
-        host.send(deposit("a-1", 100)).unwrap();
-        host.send(note("a-1", "Sam's birthday")).unwrap();
+        host.send(Register { id: "c-1", name: "Sam" }).unwrap();
+        host.send(Open { id: "a-1", customer_id: "c-1", owner: "Sam" }).unwrap();
+        host.send(Note { id: "a-1", text: "call Sam back" }).unwrap();
+        host.send(Deposit { id: "a-1", amount: 100 }).unwrap();
+        host.send(Note { id: "a-1", text: "Sam's birthday" }).unwrap();
         bank.settle();
         bank
     }
@@ -76,24 +77,4 @@ fn tag(event: &AccountEvent) -> &'static str {
         AccountEvent::Noted { .. } => "Noted",
         AccountEvent::BroughtForward { .. } => "BroughtForward",
     }
-}
-
-fn register(id: &str, name: &str) -> Register {
-    Register { id: id.into(), name: name.into() }
-}
-
-fn open(id: &str, customer_id: &str, owner: &str) -> Open {
-    Open { id: id.into(), customer_id: customer_id.into(), owner: owner.into() }
-}
-
-fn opened(customer_id: &str, owner: &str) -> AccountEvent {
-    AccountEvent::Opened { customer_id: customer_id.into(), owner: owner.into() }
-}
-
-fn deposit(id: &str, amount: i64) -> Deposit {
-    Deposit { id: id.into(), amount }
-}
-
-fn note(id: &str, text: &str) -> Note {
-    Note { id: id.into(), text: text.into() }
 }

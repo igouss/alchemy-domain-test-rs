@@ -5,37 +5,30 @@ use super::{
 };
 use crate::dynamic::Origin;
 use crate::model::Decider;
+use alchemy_domain_derive::story;
 
 fn shown(problems: &[DefinitionProblem]) -> Vec<String> {
     problems.iter().map(ToString::to_string).collect()
 }
 
 #[test]
+#[story]
 fn name_and_duplicate_problems_name_the_clash() {
     assert_eq!(
         shown(&[
             DefinitionProblem::Unnamed,
-            DefinitionProblem::BadName { kind: BlockKind::View, name: "Account/Summary".into() },
-            DefinitionProblem::Duplicate { kind: BlockKind::Policy, name: "Review".into() },
-            DefinitionProblem::Duplicate { kind: BlockKind::ModelRule, name: "Settles".into() },
-            DefinitionProblem::DuplicateOperation {
-                system: "FraudCheck".into(),
-                name: "score".into(),
-            },
-            DefinitionProblem::TwoInvariants {
-                aggregate: "Account".into(),
-                rule: "NeverOverdrawn".into(),
-            },
-            DefinitionProblem::TwoRules {
-                aggregate: "Account".into(),
-                rule: "NeverOverdrawn".into(),
-            },
+            DefinitionProblem::BadName { kind: BlockKind::View, name: "Account/Summary" },
+            DefinitionProblem::Duplicate { kind: BlockKind::Policy, name: "Review" },
+            DefinitionProblem::Duplicate { kind: BlockKind::ModelRule, name: "Settles" },
+            DefinitionProblem::DuplicateOperation { system: "FraudCheck", name: "score" },
+            DefinitionProblem::TwoInvariants { aggregate: "Account", rule: "NeverOverdrawn" },
+            DefinitionProblem::TwoRules { aggregate: "Account", rule: "NeverOverdrawn" },
             DefinitionProblem::TwoDeciders {
-                command: "Deposit".into(),
-                first: Decider::Aggregate("Account".into()),
-                second: Decider::Decision("DepositTwice".into()),
+                command: "Deposit",
+                first: Decider::Aggregate("Account"),
+                second: Decider::Decision("DepositTwice"),
             },
-            DefinitionProblem::DuplicateName { name: "Account".into() },
+            DefinitionProblem::DuplicateName { name: "Account" },
         ]),
         [
             "the model has no name",
@@ -52,35 +45,36 @@ fn name_and_duplicate_problems_name_the_clash() {
 }
 
 #[test]
+#[story]
 fn source_problems_name_the_consumer_and_its_source() {
     assert_eq!(
         shown(&[
             DefinitionProblem::SourceTwice {
-                consumer: Consumer::Projection("AlsoCards".into()),
-                origin: Origin::Aggregate("Account".into()),
+                consumer: Consumer::Projection("AlsoCards"),
+                origin: Origin::Aggregate("Account"),
             },
-            DefinitionProblem::NoSources { consumer: Consumer::Policy("Deaf".into()) },
+            DefinitionProblem::NoSources { consumer: Consumer::Policy("Deaf") },
             DefinitionProblem::MissingSource {
-                consumer: Consumer::Policy("Twice".into()),
-                missing: MissingSource::NoAggregate("Payment".into()),
-            },
-            DefinitionProblem::MissingSource {
-                consumer: Consumer::View("Summary".into()),
-                missing: MissingSource::OtherAggregate("Account".into()),
+                consumer: Consumer::Policy("Twice"),
+                missing: MissingSource::NoAggregate("Payment"),
             },
             DefinitionProblem::MissingSource {
-                consumer: Consumer::View("RepeatedMovements".into()),
-                missing: MissingSource::NoView("LargeMovements".into()),
+                consumer: Consumer::View("Summary"),
+                missing: MissingSource::OtherAggregate("Account"),
             },
             DefinitionProblem::MissingSource {
-                consumer: Consumer::Projection("Cards".into()),
-                missing: MissingSource::OtherView("Holders".into()),
+                consumer: Consumer::View("RepeatedMovements"),
+                missing: MissingSource::NoView("LargeMovements"),
+            },
+            DefinitionProblem::MissingSource {
+                consumer: Consumer::Projection("Cards"),
+                missing: MissingSource::OtherView("Holders"),
             },
             DefinitionProblem::FollowsUnconsumed {
-                projection: "Cards".into(),
-                origin: Origin::Aggregate("Transfer".into()),
+                projection: "Cards",
+                origin: Origin::Aggregate("Transfer"),
             },
-            DefinitionProblem::ViewCycle(vec!["Ping".into(), "Pong".into(), "Ping".into()]),
+            DefinitionProblem::ViewCycle(vec!["Ping", "Pong", "Ping"]),
         ]),
         [
             "the projection AlsoCards consumes the aggregate Account twice",
@@ -96,21 +90,16 @@ fn source_problems_name_the_consumer_and_its_source() {
 }
 
 #[test]
+#[story]
 fn stream_problems_name_the_projection_and_the_stream() {
     assert_eq!(
         shown(&[
-            DefinitionProblem::ForeignStream {
-                projection: "Forger".into(),
-                stream: "AccountCard".into(),
-            },
-            DefinitionProblem::UnknownStream {
-                projection: "AccountCards".into(),
-                stream: "AccountCard".into(),
-            },
+            DefinitionProblem::ForeignStream { projection: "Forger", stream: "AccountCard" },
+            DefinitionProblem::UnknownStream { projection: "AccountCards", stream: "AccountCard" },
             DefinitionProblem::TwoWriters {
-                stream: "AccountCard".into(),
-                first: "AccountCards".into(),
-                second: "AlsoCards".into(),
+                stream: "AccountCard",
+                first: "AccountCards",
+                second: "AlsoCards",
             },
         ]),
         [
@@ -122,33 +111,28 @@ fn stream_problems_name_the_projection_and_the_stream() {
 }
 
 #[test]
+#[story]
 fn what_is_not_in_the_model_names_what_the_model_lacks() {
     let absent = NotInModel::Absent {
-        model: "Registrations".into(),
+        model: "Registrations",
         kind: BlockKind::Aggregate,
-        name: "UsernameClaim".into(),
+        name: "UsernameClaim",
     };
-    let other = NotInModel::OtherType {
-        model: "Bank".into(),
-        kind: BlockKind::Aggregate,
-        name: "Account".into(),
-    };
+    let other =
+        NotInModel::OtherType { model: "Bank", kind: BlockKind::Aggregate, name: "Account" };
     assert_eq!(
         shown(&[
             DefinitionProblem::Unhosted {
-                by: OnAggregate::Decision("RegisterCustomer".into()),
+                by: OnAggregate::Decision("RegisterCustomer"),
+                why: absent.clone(),
+            },
+            DefinitionProblem::Unhosted { by: OnAggregate::Rewrite("Redact"), why: other.clone() },
+            DefinitionProblem::Unhosted {
+                by: OnAggregate::Compaction("Roll"),
                 why: absent.clone(),
             },
             DefinitionProblem::Unhosted {
-                by: OnAggregate::Rewrite("Redact".into()),
-                why: other.clone(),
-            },
-            DefinitionProblem::Unhosted {
-                by: OnAggregate::Compaction("Roll".into()),
-                why: absent.clone(),
-            },
-            DefinitionProblem::Unhosted {
-                by: OnAggregate::Relation("AClaimHasACustomer".into()),
+                by: OnAggregate::Relation("AClaimHasACustomer"),
                 why: absent,
             },
         ]),
@@ -159,13 +143,8 @@ fn what_is_not_in_the_model_names_what_the_model_lacks() {
             "the relation AClaimHasACustomer relates: the model Registrations has no aggregate UsernameClaim",
         ]
     );
-    let view = NotInModel::OtherType {
-        model: "Bank".into(),
-        kind: BlockKind::View,
-        name: "Summary".into(),
-    };
-    let undecided =
-        NotInModel::Undecided { model: "Accounts".into(), command: "TransferMoney".into() };
+    let view = NotInModel::OtherType { model: "Bank", kind: BlockKind::View, name: "Summary" };
+    let undecided = NotInModel::Undecided { model: "Accounts", command: "TransferMoney" };
     assert_eq!(
         [view.to_string(), undecided.to_string()],
         [
@@ -176,12 +155,13 @@ fn what_is_not_in_the_model_names_what_the_model_lacks() {
 }
 
 #[test]
+#[story]
 fn a_definition_error_lists_its_problems() {
     let error = DefinitionError {
-        model: "Broken".into(),
+        model: "Broken",
         problems: vec![
             DefinitionProblem::Unnamed,
-            DefinitionProblem::NoSources { consumer: Consumer::Projection("Nowhere".into()) },
+            DefinitionProblem::NoSources { consumer: Consumer::Projection("Nowhere") },
         ],
     };
     assert_eq!(

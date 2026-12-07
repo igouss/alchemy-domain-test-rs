@@ -19,88 +19,107 @@ fn opened(owner: &str) -> AccountEvent {
         tax_id: Redacted::new(format!("tax-{owner}").into()),
     }
 }
-fn deposited(amount: i64, balance_after: i64) -> AccountEvent {
-    AccountEvent::MoneyDeposited { amount: amount.into(), balance_after: balance_after.into() }
-}
-fn deposit(account: &str, amount: i64) -> DepositMoney {
-    DepositMoney { account_id: account.into(), amount: amount.into() }
-}
-fn card(balance: i64, movements: u32) -> CardEvent {
-    CardEvent::BalanceChanged { balance: balance.into(), movements }
-}
-fn row(id: &str, account: &str, kind: MovementKind, amount: i64) -> LedgerRow {
-    LedgerRow { id: id.to_string(), account: account.into(), kind, amount: amount.into() }
-}
 
 #[test]
+#[story]
 fn routes_inputs_to_keys_and_writes_a_store_you_own() {
     let sam = Account::at("sam-1");
     Story::new()
         .given(&sam, [opened("sam")])
-        .when(deposit("sam-1", 50))
-        .then(&sam, [deposited(50, 50)])
+        .when(DepositMoney { account_id: "sam-1", amount: 50 })
+        .then(&sam, [AccountEvent::MoneyDeposited { amount: 50, balance_after: 50 }])
         .given(
             &Transfer::at("t-1"),
-            [TransferEvent::TransferRequested {
-                from: "sam-1".into(),
-                to: "kim-1".into(),
-                amount: 20.into(),
-            }],
+            [TransferEvent::TransferRequested { from: "sam-1", to: "kim-1", amount: 20 }],
         )
         .resource::<LedgerStore>(|ledger| {
             ledger.rows()
                 == vec![
-                    row("Account/sam-1:2", "sam-1", MovementKind::Deposit, 50),
-                    row("Transfer/t-1:1:in", "kim-1", MovementKind::TransferIn, 20),
-                    row("Transfer/t-1:1:out", "sam-1", MovementKind::TransferOut, 20),
+                    LedgerRow {
+                        id: "Account/sam-1:2",
+                        account: "sam-1",
+                        kind: MovementKind::Deposit,
+                        amount: 50,
+                    },
+                    LedgerRow {
+                        id: "Transfer/t-1:1:in",
+                        account: "kim-1",
+                        kind: MovementKind::TransferIn,
+                        amount: 20,
+                    },
+                    LedgerRow {
+                        id: "Transfer/t-1:1:out",
+                        account: "sam-1",
+                        kind: MovementKind::TransferOut,
+                        amount: 20,
+                    },
                 ]
         })
         .check_on(&InMemory::new(bank()).stub::<Score>());
 }
 
 #[test]
+#[story]
 fn history_reaches_projections() {
     Story::new()
-        .given(&Account::at("sam-1"), [opened("sam"), deposited(5, 5)])
+        .given(
+            &Account::at("sam-1"),
+            [opened("sam"), AccountEvent::MoneyDeposited { amount: 5, balance_after: 5 }],
+        )
         .resource::<LedgerStore>(|ledger| {
-            ledger.for_account(&"sam-1".into())
-                == vec![row("Account/sam-1:2", "sam-1", MovementKind::Deposit, 5)]
+            ledger.for_account(&Str::new("sam-1"))
+                == vec![LedgerRow {
+                    id: "Account/sam-1:2",
+                    account: "sam-1",
+                    kind: MovementKind::Deposit,
+                    amount: 5,
+                }]
         })
         .check_on(&InMemory::new(bank()));
 }
 
 #[test]
+#[story]
 fn appends_to_a_stream_once_per_input() {
     let sam = Account::at("sam-1");
     let kim = Account::at("kim-1");
     Story::new()
         .given(&sam, [opened("sam")])
         .given(&kim, [opened("kim")])
-        .when(deposit("sam-1", 50))
-        .then(&sam, [deposited(50, 50)])
-        .streamed(AccountCard, "sam-1", [card(50, 1)])
-        .when(deposit("sam-1", 25))
-        .then(&sam, [deposited(25, 75)])
-        .streamed(AccountCard, "sam-1", [card(75, 2)])
-        .when(deposit("kim-1", 1))
-        .then(&kim, [deposited(1, 1)])
+        .when(DepositMoney { account_id: "sam-1", amount: 50 })
+        .then(&sam, [AccountEvent::MoneyDeposited { amount: 50, balance_after: 50 }])
+        .streamed(AccountCard, "sam-1", [CardEvent::BalanceChanged { balance: 50, movements: 1 }])
+        .when(DepositMoney { account_id: "sam-1", amount: 25 })
+        .then(&sam, [AccountEvent::MoneyDeposited { amount: 25, balance_after: 75 }])
+        .streamed(AccountCard, "sam-1", [CardEvent::BalanceChanged { balance: 75, movements: 2 }])
+        .when(DepositMoney { account_id: "kim-1", amount: 1 })
+        .then(&kim, [AccountEvent::MoneyDeposited { amount: 1, balance_after: 1 }])
         .streamed_nothing(AccountCard, "sam-1")
-        .streamed(AccountCard, "kim-1", [card(1, 1)])
+        .streamed(AccountCard, "kim-1", [CardEvent::BalanceChanged { balance: 1, movements: 1 }])
         .check_on(&in_memory());
 }
 
 #[test]
+#[story]
 fn streamed_reads_from_where_the_last_step_left_off() {
     let sam = Account::at("sam-1");
     Story::new()
-        .given(&sam, [opened("sam"), deposited(5, 5), deposited(5, 10)])
-        .streamed(AccountCard, "sam-1", [card(5, 1)])
-        .streamed(AccountCard, "sam-1", [card(10, 2)])
+        .given(
+            &sam,
+            [
+                opened("sam"),
+                AccountEvent::MoneyDeposited { amount: 5, balance_after: 5 },
+                AccountEvent::MoneyDeposited { amount: 5, balance_after: 10 },
+            ],
+        )
+        .streamed(AccountCard, "sam-1", [CardEvent::BalanceChanged { balance: 5, movements: 1 }])
+        .streamed(AccountCard, "sam-1", [CardEvent::BalanceChanged { balance: 10, movements: 2 }])
         .streamed_nothing(AccountCard, "sam-1")
         .check_on(&in_memory());
 }
 
 #[test]
+#[story]
 fn a_rule_reads_a_stream() {
     let model = Model::builder("Cards")
         .aggregate(Account)
@@ -119,17 +138,21 @@ fn a_rule_reads_a_stream() {
         .build()
         .unwrap();
     Story::new()
-        .given(&Account::at("a-1"), [opened("ann"), deposited(7, 7)])
-        .streamed(AccountCard, "a-1", [card(7, 1)])
+        .given(
+            &Account::at("a-1"),
+            [opened("ann"), AccountEvent::MoneyDeposited { amount: 7, balance_after: 7 }],
+        )
+        .streamed(AccountCard, "a-1", [CardEvent::BalanceChanged { balance: 7, movements: 1 }])
         .check_on(&InMemory::new(model));
 }
 
 #[test]
+#[story]
 fn a_stream_step_shows_what_it_expected_and_what_was_appended() {
     let sam = Account::at("sam-1");
     let failure = Story::new()
-        .given(&sam, [opened("sam"), deposited(5, 5)])
-        .streamed(AccountCard, "sam-1", [card(6, 1)])
+        .given(&sam, [opened("sam"), AccountEvent::MoneyDeposited { amount: 5, balance_after: 5 }])
+        .streamed(AccountCard, "sam-1", [CardEvent::BalanceChanged { balance: 6, movements: 1 }])
         .outcome_on(&in_memory())
         .unwrap_err();
     assert_eq!(failure.step(), 2);
@@ -143,7 +166,7 @@ fn a_stream_step_shows_what_it_expected_and_what_was_appended() {
     );
 
     let failure = Story::new()
-        .given(&sam, [opened("sam"), deposited(5, 5)])
+        .given(&sam, [opened("sam"), AccountEvent::MoneyDeposited { amount: 5, balance_after: 5 }])
         .streamed_nothing(AccountCard, "sam-1")
         .outcome_on(&in_memory())
         .unwrap_err();
@@ -190,6 +213,7 @@ impl Projects<Emitted<LargeMovements>> for LargeMovementLog {
 }
 
 #[test]
+#[story]
 fn a_projection_over_a_view_gets_its_events_and_state() {
     let model = Model::builder("Watch")
         .aggregate(Account)
@@ -199,9 +223,12 @@ fn a_projection_over_a_view_gets_its_events_and_state() {
         .unwrap();
     let a1 = Account::at("a-1");
     Story::new()
-        .given(&a1, [opened("ann"), deposited(2000, 2000)])
-        .when(deposit("a-1", 5000))
-        .then(&a1, [deposited(5000, 7000)])
+        .given(
+            &a1,
+            [opened("ann"), AccountEvent::MoneyDeposited { amount: 2000, balance_after: 2000 }],
+        )
+        .when(DepositMoney { account_id: "a-1", amount: 5000 })
+        .then(&a1, [AccountEvent::MoneyDeposited { amount: 5000, balance_after: 7000 }])
         .resource::<LogRows>(|rows| {
             *rows.0.borrow()
                 == [
@@ -233,7 +260,10 @@ impl Projects<Account> for Broken {
             }
             AccountEvent::MoneyDeposited { .. } => {
                 // A stream it does not list in its writes.
-                appends.append(AccountCard, card(0, 0));
+                appends.append(
+                    AccountCard,
+                    CardEvent::BalanceChanged { balance: Int::new(0), movements: 0 },
+                );
                 Ok(())
             }
             _ => Ok(()),
@@ -242,6 +272,7 @@ impl Projects<Account> for Broken {
 }
 
 #[test]
+#[story]
 fn a_failing_projection_fails_the_story() {
     let model = || {
         Model::builder("Broken")
@@ -254,7 +285,7 @@ fn a_failing_projection_fails_the_story() {
     };
     let a1 = Account::at("a-1");
     let failure = Story::new()
-        .given(&a1, [opened("ann"), deposited(13, 13)])
+        .given(&a1, [opened("ann"), AccountEvent::MoneyDeposited { amount: 13, balance_after: 13 }])
         .outcome_on(&InMemory::new(model()))
         .unwrap_err();
     assert_eq!(
@@ -262,7 +293,7 @@ fn a_failing_projection_fails_the_story() {
         "a policy or projection failed: projection Broken ← MoneyDeposited (Account/a-1#2) died: the store is down"
     );
     let failure = Story::new()
-        .given(&a1, [opened("ann"), deposited(5, 5)])
+        .given(&a1, [opened("ann"), AccountEvent::MoneyDeposited { amount: 5, balance_after: 5 }])
         .outcome_on(&InMemory::new(model()))
         .unwrap_err();
     assert_eq!(
@@ -296,6 +327,7 @@ impl Projection for Nowhere {
 }
 
 #[test]
+#[story]
 fn refuses_a_model_whose_projections_and_streams_are_not_well_defined() {
     let error = Model::builder("Broken")
         .aggregate(Account)
@@ -311,19 +343,19 @@ fn refuses_a_model_whose_projections_and_streams_are_not_well_defined() {
         error.problems,
         vec![
             DefinitionProblem::SourceTwice {
-                consumer: Consumer::Projection("AlsoCards".into()),
-                origin: Origin::Aggregate("Account".into()),
+                consumer: Consumer::Projection("AlsoCards"),
+                origin: Origin::Aggregate("Account"),
             },
-            DefinitionProblem::NoSources { consumer: Consumer::Projection("Nowhere".into()) },
-            DefinitionProblem::Duplicate { kind: BlockKind::Stream, name: "AccountCard".into() },
+            DefinitionProblem::NoSources { consumer: Consumer::Projection("Nowhere") },
+            DefinitionProblem::Duplicate { kind: BlockKind::Stream, name: "AccountCard" },
             DefinitionProblem::MissingSource {
-                consumer: Consumer::Projection("AlsoCards".into()),
-                missing: MissingSource::NoAggregate("Transfer".into()),
+                consumer: Consumer::Projection("AlsoCards"),
+                missing: MissingSource::NoAggregate("Transfer"),
             },
             DefinitionProblem::TwoWriters {
-                stream: "AccountCard".into(),
-                first: "AccountCards".into(),
-                second: "AlsoCards".into(),
+                stream: "AccountCard",
+                first: "AccountCards",
+                second: "AlsoCards",
             },
         ]
     );
@@ -336,8 +368,8 @@ fn refuses_a_model_whose_projections_and_streams_are_not_well_defined() {
     assert_eq!(
         error.problems,
         vec![DefinitionProblem::UnknownStream {
-            projection: "AccountCards".into(),
-            stream: "AccountCard".into(),
+            projection: "AccountCards",
+            stream: "AccountCard",
         }]
     );
 }
@@ -362,12 +394,14 @@ impl Projection for Forger {
 
 impl Projects<Account> for Forger {
     fn project(&self, _: &Input<'_, Account>, appends: &mut StreamWrites) -> Result<(), Defect> {
-        appends.append(ForgedCard, card(0, 0));
+        appends
+            .append(ForgedCard, CardEvent::BalanceChanged { balance: Int::new(0), movements: 0 });
         Ok(())
     }
 }
 
 #[test]
+#[story]
 fn a_projection_writes_the_type_the_model_lists_under_a_streams_name() {
     let error = Model::builder("Forged")
         .aggregate(Account)
@@ -377,14 +411,12 @@ fn a_projection_writes_the_type_the_model_lists_under_a_streams_name() {
         .expect_err("the projection writes another type");
     assert_eq!(
         error.problems,
-        vec![DefinitionProblem::ForeignStream {
-            projection: "Forger".into(),
-            stream: "AccountCard".into(),
-        }]
+        vec![DefinitionProblem::ForeignStream { projection: "Forger", stream: "AccountCard" }]
     );
 }
 
 #[test]
+#[story]
 fn a_streamed_step_names_a_stream_of_the_model() {
     let failure = Story::new()
         .streamed_nothing(AccountCard, "a-1")

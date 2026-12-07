@@ -111,7 +111,11 @@ async fn the_counts_add_up(probe: &mut Probe<'_>) -> Result<(), Violation> {
     ..
 }
 
-let commands = [act(add("t-1", "milk")), act(complete("t-1")), act(remove("t-1"))];
+let commands = [
+    act(AddTodo { id: "t-1", title: "milk" }),
+    act(CompleteTodo { id: "t-1" }),
+    act(RemoveTodo { id: "t-1" }),
+];
 Verify::driver(&counted)                                 // the store that miscounts a second completion
     .commands(commands.clone())
     .invariant("TheCountsAddUp", the_counts_add_up)
@@ -164,6 +168,6 @@ the system answers as its reference does is broken: they answer TodoCounts(()) d
   aggregate does (`impl Handles<AddTodo> for TodoItem`), and answers the service's queries with a handler of
   its own, as any model does (`impl Answers<TodoById> for TodoItems`, registered with
   `.query(TodoById, |_| TodoItems)`: `tests/todo/todo_model.rs` answers `TodoById`, `Todos` and `TodoCounts`
-  from its aggregates' states). Values print as in a story's report: a `String` field's `"t-1"` is written `"t-1".into()` in Rust,
-  and a `Timestamp` field as `Timestamp::parse("..").unwrap()`.
+  from its aggregates' states). Values print as in a story's report: a `String` field's `"t-1"` reads as written in a `#[story]`,
+  and a `Timestamp` field is written `Timestamp::parse("..").unwrap()`.
 

@@ -22,7 +22,7 @@ use alchemy_domain_test::dynamic::{
 use alchemy_domain_test::message::{Defect, Exit, Message};
 use alchemy_domain_test::projection::StreamWrites;
 use alchemy_domain_test::query::Ask;
-use alchemy_domain_test::story::StoryFailure;
+use alchemy_domain_test::story::{StoryFailure, story};
 use alchemy_domain_test::vault::{Seal, Sealed};
 use std::fmt;
 use std::future::poll_fn;
@@ -231,8 +231,9 @@ fn diary() -> StreamRef {
     StreamRef::aggregate("Diary", "d-1")
 }
 
+#[story]
 fn wrote(note: Sealed<String>) -> Val {
-    Val::new(Diary::Wrote { id: "d-1".to_string(), note: Some(note) })
+    Val::new(Diary::Wrote { id: "d-1", note: Some(note) })
 }
 
 fn plain_note() -> Sealed<String> {

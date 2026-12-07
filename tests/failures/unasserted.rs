@@ -1,19 +1,20 @@
 //! What no step accounts for fails the story: an event, a rejection, an
 //! external call, a defect in a call.
 
-use super::{deposited, failure, withdraw};
+use super::{failure, withdraw};
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::story::StepStatus;
 use bank_domain::*;
 
 #[test]
+#[story]
 fn an_event_no_step_asserts_fails_the_story() {
     let a1 = Account::at("a-1");
     let failed = failure(
         &Story::new()
-            .given(&a1, [deposited(100, 100)])
+            .given(&a1, [AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }])
             .when(withdraw(30))
-            .replied(Balance { balance: 70.into() }),
+            .replied(Balance { balance: 70 }),
     );
     assert_eq!(failed.step(), 3);
     assert_eq!(
@@ -37,6 +38,7 @@ fn an_event_no_step_asserts_fails_the_story() {
 }
 
 #[test]
+#[story]
 fn a_rejection_no_step_asserts_fails_the_story() {
     let a1 = Account::at("a-1");
     let failed = failure(&Story::new().when(withdraw(30)).then_nothing(&a1));
@@ -62,13 +64,14 @@ fn a_rejection_no_step_asserts_fails_the_story() {
 }
 
 #[test]
+#[story]
 fn every_external_call_is_accounted_for() {
     let a1 = Account::at("a-1");
     let base = || {
-        Story::new().given(&a1, [deposited(5000, 5000)]).when(withdraw(2000)).then(
-            &a1,
-            [AccountEvent::MoneyWithdrawn { amount: 2000.into(), balance_after: 3000.into() }],
-        )
+        Story::new()
+            .given(&a1, [AccountEvent::MoneyDeposited { amount: 5000, balance_after: 5000 }])
+            .when(withdraw(2000))
+            .then(&a1, [AccountEvent::MoneyWithdrawn { amount: 2000, balance_after: 3000 }])
     };
 
     let failed = failure(&base());
@@ -77,7 +80,7 @@ fn every_external_call_is_accounted_for() {
         "unanswered external system calls at the end of the story: [FraudCheck.score(Score { account_id: \"a-1\", amount: 2000 })]"
     );
 
-    let failed = failure(&base().succeed::<Score>(Scored { risk: 1.into() }));
+    let failed = failure(&base().succeed::<Score>(Scored { risk: 1 }));
     assert_eq!(
         failed.reason(),
         "Answer: FraudCheck.score(Score { account_id: \"a-1\", amount: 2000 }) is answered before a call step checks its arguments"
@@ -89,13 +92,11 @@ fn every_external_call_is_accounted_for() {
         "Call: no unmatched pending call to FraudCheck.score passes the check; pending: [Score { account_id: \"a-1\", amount: 2000 }]"
     );
 
-    let failed = failure(
-        &base().call::<Score>(|_| true).succeed_as::<Score>("x", Scored { risk: 1.into() }),
-    );
+    let failed =
+        failure(&base().call::<Score>(|_| true).succeed_as::<Score>("x", Scored { risk: 1 }));
     assert_eq!(failed.reason(), "Answer: no pending call is named \"x\"; named: none");
 
-    let failed =
-        failure(&base().call::<Score>(|_| true).returned::<Score>(Scored { risk: 1.into() }));
+    let failed = failure(&base().call::<Score>(|_| true).returned::<Score>(Scored { risk: 1 }));
     assert_eq!(
         failed.reason(),
         "Returned: FraudCheck.score is stubbed; answer its calls with succeed, fail or die"
@@ -103,16 +104,14 @@ fn every_external_call_is_accounted_for() {
 }
 
 #[test]
+#[story]
 fn a_defect_in_a_call_fails_the_policy() {
     let a1 = Account::at("a-1");
     let failed = failure(
         &Story::new()
-            .given(&a1, [deposited(5000, 5000)])
+            .given(&a1, [AccountEvent::MoneyDeposited { amount: 5000, balance_after: 5000 }])
             .when(withdraw(2000))
-            .then(
-                &a1,
-                [AccountEvent::MoneyWithdrawn { amount: 2000.into(), balance_after: 3000.into() }],
-            )
+            .then(&a1, [AccountEvent::MoneyWithdrawn { amount: 2000, balance_after: 3000 }])
             .call::<Score>(|_| true)
             .die::<Score>("socket closed"),
     );

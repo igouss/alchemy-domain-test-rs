@@ -74,7 +74,7 @@ let bank = ModelSpec::new("Bank")
     .expect("the bank is well defined");
 
 let account = StreamRef::aggregate("Account", "a-1");
-let deposit = |amount| Val::new(Value::Deposit { account: "a-1".into(), amount });
+let deposit = |amount| Val::new(Value::Deposit { account: "a-1", amount });
 DynStory::new()
     .when(deposit(100))
     .then(&account, [Val::new(Value::Deposited { amount: 100 })])

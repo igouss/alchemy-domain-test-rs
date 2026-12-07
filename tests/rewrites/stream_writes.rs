@@ -2,14 +2,10 @@
 //! `streamHost`): either one appends for its input, or replaces what was
 //! appended for it, in the order it writes.
 
-use super::{deposited, opened};
+use super::opened;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::projection::{Input, Rewrites, Rewritten, StreamWrites};
 use bank_domain::*;
-
-fn card(balance: impl Into<Int>, movements: u32) -> CardEvent {
-    CardEvent::BalanceChanged { balance: balance.into(), movements }
-}
 
 fn balance_of(event: &AccountEvent) -> Option<Int> {
     match event {
@@ -33,7 +29,9 @@ impl Projection for Redrafted {
 impl Projects<Account> for Redrafted {
     fn project(&self, input: &Input<'_, Account>, writes: &mut StreamWrites) -> Result<(), Defect> {
         if let Some(balance) = balance_of(input.event) {
-            writes.append(AccountCard, card(balance, 0)).replace(AccountCard, [card(balance, 1)]);
+            writes
+                .append(AccountCard, CardEvent::BalanceChanged { balance, movements: 0 })
+                .replace(AccountCard, [CardEvent::BalanceChanged { balance, movements: 1 }]);
         }
         Ok(())
     }
@@ -46,7 +44,9 @@ impl Rewrites<Account> for Redrafted {
         writes: &mut StreamWrites,
     ) -> Result<(), Defect> {
         if let Some(balance) = input.after.and_then(balance_of) {
-            writes.replace(AccountCard, [card(balance, 2)]).append(AccountCard, card(balance, 3));
+            writes
+                .replace(AccountCard, [CardEvent::BalanceChanged { balance, movements: 2 }])
+                .append(AccountCard, CardEvent::BalanceChanged { balance, movements: 3 });
         }
         Ok(())
     }
@@ -66,11 +66,26 @@ fn model() -> Model {
 // appended for its input a moment before (Platform.ts `reviseEntries`),
 // and nothing appended for another input.
 #[test]
+#[story]
 fn a_write_handler_replaces_what_it_appended_for_its_input() {
     let sam = Account::at("sam-1");
     Story::new()
-        .given(&sam, [opened("sam"), deposited(100, 100), deposited(50, 150)])
-        .streamed(AccountCard, "sam-1", [card(100, 1), card(150, 1)])
+        .given(
+            &sam,
+            [
+                opened("sam"),
+                AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 },
+                AccountEvent::MoneyDeposited { amount: 50, balance_after: 150 },
+            ],
+        )
+        .streamed(
+            AccountCard,
+            "sam-1",
+            [
+                CardEvent::BalanceChanged { balance: 100, movements: 1 },
+                CardEvent::BalanceChanged { balance: 150, movements: 1 },
+            ],
+        )
         .check_on(&InMemory::new(model()));
 }
 
@@ -78,17 +93,55 @@ fn a_write_handler_replaces_what_it_appended_for_its_input() {
 // new row of the key's input log (InMemory.ts `reviseIntake`), so its append
 // is admitted after every entry the key has, with the next seq.
 #[test]
+#[story]
 fn a_rewrite_handler_appends_after_every_entry() {
     let sam = Account::at("sam-1");
     Story::new()
-        .given(&sam, [opened("sam"), deposited(100, 100), deposited(50, 150)])
-        .streamed(AccountCard, "sam-1", [card(100, 1), card(150, 1)])
-        .rewrite(&sam, RestateBalances { balance_after: 7.into() })
-        .streamed(AccountCard, "sam-1", [card(7, 3), card(7, 3)])
+        .given(
+            &sam,
+            [
+                opened("sam"),
+                AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 },
+                AccountEvent::MoneyDeposited { amount: 50, balance_after: 150 },
+            ],
+        )
+        .streamed(
+            AccountCard,
+            "sam-1",
+            [
+                CardEvent::BalanceChanged { balance: 100, movements: 1 },
+                CardEvent::BalanceChanged { balance: 150, movements: 1 },
+            ],
+        )
+        .rewrite(&sam, RestateBalances { balance_after: 7 })
+        .streamed(
+            AccountCard,
+            "sam-1",
+            [
+                CardEvent::BalanceChanged { balance: 7, movements: 3 },
+                CardEvent::BalanceChanged { balance: 7, movements: 3 },
+            ],
+        )
         .check_on(&InMemory::new(model()));
     Story::new()
-        .given(&sam, [opened("sam"), deposited(100, 100), deposited(50, 150)])
-        .rewrite(&sam, RestateBalances { balance_after: 7.into() })
-        .streamed(AccountCard, "sam-1", [card(7, 2), card(7, 2), card(7, 3), card(7, 3)])
+        .given(
+            &sam,
+            [
+                opened("sam"),
+                AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 },
+                AccountEvent::MoneyDeposited { amount: 50, balance_after: 150 },
+            ],
+        )
+        .rewrite(&sam, RestateBalances { balance_after: 7 })
+        .streamed(
+            AccountCard,
+            "sam-1",
+            [
+                CardEvent::BalanceChanged { balance: 7, movements: 2 },
+                CardEvent::BalanceChanged { balance: 7, movements: 2 },
+                CardEvent::BalanceChanged { balance: 7, movements: 3 },
+                CardEvent::BalanceChanged { balance: 7, movements: 3 },
+            ],
+        )
         .check_on(&InMemory::new(model()));
 }

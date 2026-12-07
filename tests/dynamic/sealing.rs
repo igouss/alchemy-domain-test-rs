@@ -12,22 +12,25 @@ use alchemy_domain_test::dynamic::{
 };
 use alchemy_domain_test::effects::Effects;
 use alchemy_domain_test::message::Defect;
+use alchemy_domain_test::story::story;
 use alchemy_domain_test::vault::Sealed;
 use std::rc::Rc;
 
 const NEVER_SEALED: &str = "Unsealed: Wrote holds a value for d-1 that was never sealed: seal it with the Vault, or send it in a command";
 
 #[test]
+#[story]
 fn a_command_built_at_run_time_is_sealed_as_it_arrives() {
     DynStory::new()
-        .when(Val::new(Diary::Write { id: "d-1".to_string(), note: Some(plain_note()) }))
+        .when(Val::new(Diary::Write { id: "d-1", note: Some(plain_note()) }))
         .then(&diary(), [wrote(sealed_note())])
         .outcome_on(&diaries(|model| model))
         .unwrap_or_else(|halt| panic!("{halt:?}"));
 }
 
+#[story]
 fn leak() -> Val {
-    Val::new(Diary::Leak { id: "d-1".to_string() })
+    Val::new(Diary::Leak { id: "d-1" })
 }
 
 /// A policy that sends `Leak` for every diary event.
@@ -45,17 +48,13 @@ fn leaking(model: ModelSpec) -> ModelSpec {
 
 /// A decision that reads two diaries, and records a sealed note on the
 /// first and a plain one on the second.
+#[story]
 fn both(model: ModelSpec) -> ModelSpec {
     model.decision(
         DecisionSpec::new(
             "Both",
             "Both",
-            |_: &Val| {
-                Ok(vec![
-                    (Name::from("Diary"), "d-0".to_string()),
-                    (Name::from("Diary"), "d-1".to_string()),
-                ])
-            },
+            |_: &Val| Ok(vec![(Name::from("Diary"), "d-0"), (Name::from("Diary"), "d-1")]),
             |recording, _: &Val, _: &_| {
                 recording.record(0, wrote(sealed_note()))?;
                 recording.record(1, wrote(plain_note()))?;

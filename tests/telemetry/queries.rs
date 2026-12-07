@@ -7,8 +7,9 @@ use alchemy_domain_test::query::PageOptions;
 use alchemy_domain_test::story::{After, WhiteBox};
 use alchemy_domain_test::telemetry::{AttributeKey, Counter, SpanId, SpanKind, SpanName, TraceId};
 
+#[story]
 fn sam() -> ForAccount {
-    ForAccount { account: "sam-1".into() }
+    ForAccount { account: "sam-1" }
 }
 
 /// Any row.
@@ -21,17 +22,19 @@ impl Matches<LedgerRow> for Row {
 }
 
 /// Sam's account, opened, with a deposit of 500 and one of 5.
+#[story]
 fn deposits() -> Story<WhiteBox, After<DepositMoney>> {
     let account = Account::at("sam-1");
     Story::new()
         .given(&account, [opened("sam")])
-        .when(deposit("sam-1", 500))
-        .then(&account, [deposited(500, 500)])
-        .when(deposit("sam-1", 5))
-        .then(&account, [deposited(5, 505)])
+        .when(DepositMoney { account_id: "sam-1", amount: 500 })
+        .then(&account, [AccountEvent::MoneyDeposited { amount: 500, balance_after: 500 }])
+        .when(DepositMoney { account_id: "sam-1", amount: 5 })
+        .then(&account, [AccountEvent::MoneyDeposited { amount: 5, balance_after: 505 }])
 }
 
 #[test]
+#[story]
 fn a_story_run_in_a_span_continues_it_in_what_its_steps_start() {
     let (story, recorder) = traced();
     let test = SpanContext {
@@ -40,7 +43,7 @@ fn a_story_run_in_a_span_continues_it_in_what_its_steps_start() {
         sampled: true,
     };
     deposits()
-        .provide(CurrentActor::Customer("sam".into()))
+        .provide(CurrentActor::Customer("sam"))
         .query_rows(AccountMovements, sam(), PageOptions::new().take(1), [Row])
         .check_on(&story.continuing(test.clone()));
 
@@ -61,20 +64,21 @@ fn a_story_run_in_a_span_continues_it_in_what_its_steps_start() {
 }
 
 #[test]
+#[story]
 fn a_query_span_records_only_what_its_handler_annotates() {
     let (story, recorder) = traced();
     deposits()
-        .provide(CurrentActor::Customer("sam".into()))
+        .provide(CurrentActor::Customer("sam"))
         .query_rows(AccountMovements, sam(), PageOptions::new().take(1), [Row])
         .check_on(&story);
 
     let span = one(&recorder, "Domain.query AccountMovements");
     assert_eq!((span.kind, parent(&span), linked(&span).len()), (SpanKind::Internal, None, 0));
-    assert_eq!(span.attribute(DomainAttribute::Query), Some(&"AccountMovements".into()));
-    assert_eq!(span.attribute(DomainAttribute::QueryRows), Some(&1_i64.into()));
-    assert_eq!(span.attribute(DomainAttribute::Outcome), Some(&"ok".into()));
+    assert_eq!(span.attribute(DomainAttribute::Query), Some(&"AccountMovements"));
+    assert_eq!(span.attribute(DomainAttribute::QueryRows), Some(&1));
+    assert_eq!(span.attribute(DomainAttribute::Outcome), Some(&"ok"));
     // Only what the handler annotates is recorded: the page size, not the account.
-    assert_eq!(span.attribute("query.take"), Some(&1_i64.into()));
+    assert_eq!(span.attribute("query.take"), Some(&1));
     let annotated: Vec<&AttributeKey> = span
         .attributes
         .iter()
@@ -87,12 +91,13 @@ fn a_query_span_records_only_what_its_handler_annotates() {
 }
 
 #[test]
+#[story]
 fn counts_queries_by_outcome() {
     let (story, recorder) = traced();
     deposits()
-        .provide(CurrentActor::Customer("kim".into()))
+        .provide(CurrentActor::Customer("kim"))
         .query_rejected(AccountMovements, sam())
-        .rejected(NotYourAccount { account: "sam-1".into() })
+        .rejected(NotYourAccount { account: "sam-1" })
         .check_on(&story);
 
     let refused = [
@@ -101,8 +106,8 @@ fn counts_queries_by_outcome() {
     ];
     assert_eq!(recorder.counter(Counter::Queries, &refused), 1);
     let span = one(&recorder, "Domain.query AccountMovements");
-    assert_eq!(span.attribute(DomainAttribute::Outcome), Some(&"NotYourAccount".into()));
+    assert_eq!(span.attribute(DomainAttribute::Outcome), Some(&"NotYourAccount"));
     // A refusal has no page.
     assert_eq!(span.attribute(DomainAttribute::QueryRows), None);
-    assert_eq!(exit(&span), &SpanExit::Failure("NotYourAccount { account: \"sam-1\" }".into()));
+    assert_eq!(exit(&span), &SpanExit::Failure("NotYourAccount { account: \"sam-1\" }"));
 }

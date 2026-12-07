@@ -226,6 +226,7 @@ pub(crate) async fn settle(
 #[cfg(test)]
 mod tests {
     use crate::prelude::*;
+    use alchemy_domain_derive::story;
     use std::cell::RefCell;
     use std::future::poll_fn;
     use std::rc::Rc;
@@ -358,6 +359,7 @@ mod tests {
     }
 
     /// The orders a story ran, and what the policies did in each.
+    #[story]
     fn run(holds: usize) -> Vec<Vec<String>> {
         let runs: Rc<RefCell<Vec<Vec<String>>>> = Rc::default();
         let model = Model::builder("Hosted")

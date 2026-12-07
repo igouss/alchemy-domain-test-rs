@@ -148,8 +148,9 @@ fn the_derive_builds_every_shape_and_keeps_a_range() {
 }
 
 #[test]
+#[story]
 fn derived_types_are_ordinary_values_outside_a_proof() {
-    let concrete = Wrapped(Int::new(3), Int::new(4));
+    let concrete = Wrapped(3, 4);
     assert_eq!(format!("{concrete:?}"), "Wrapped(3, 4)");
     assert_eq!(Gadget::default(), Gadget::Off);
 }
@@ -157,13 +158,14 @@ fn derived_types_are_ordinary_values_outside_a_proof() {
 /// `allowed` is what `fresh` assumes of a value: each field in its range,
 /// at its default, and allowed by its own type.
 #[test]
+#[story]
 fn a_value_is_allowed_when_each_field_is_one_fresh_makes() {
-    assert!(Wrapped(Int::new(-5), Int::new(9)).allowed());
-    assert!(!Wrapped(Int::new(0), Int::new(10)).allowed());
-    assert!(Gadget::Wrapped(Wrapped(Int::new(0), Int::new(1)), Marker).allowed());
+    assert!(Wrapped(-5, 9).allowed());
+    assert!(!Wrapped(0, 10).allowed());
+    assert!(Gadget::Wrapped(Wrapped(0, 1), Marker).allowed());
     assert!(!Gadget::Wrapped(Wrapped::default(), Marker).allowed());
     let on = |label: &str| Gadget::On {
-        level: Int::new(3),
+        level: 3,
         label: label.into(),
         pair: Pair::default(),
         seen: BTreeMap::new(),

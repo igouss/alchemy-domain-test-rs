@@ -398,14 +398,7 @@ fn deposited(amount: i64) -> AccountEvent {
     AccountEvent::Deposited { amount }
 }
 
-fn sent(to: &str, amount: i64) -> AccountEvent {
-    AccountEvent::TransferSent { to: to.into(), amount }
-}
-
-fn received(from: &str, amount: i64) -> AccountEvent {
-    AccountEvent::TransferReceived { from: from.into(), amount }
-}
-
+#[story]
 fn transfer(amount: i64) -> TransferMoney {
-    TransferMoney { from: "a".into(), to: "b".into(), amount }
+    TransferMoney { from: "a", to: "b", amount }
 }

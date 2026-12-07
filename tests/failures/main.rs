@@ -13,12 +13,9 @@ fn in_memory() -> InMemory {
     InMemory::new(bank()).stub::<Score>()
 }
 
-fn deposited(amount: i64, balance_after: i64) -> AccountEvent {
-    AccountEvent::MoneyDeposited { amount: amount.into(), balance_after: balance_after.into() }
-}
-
+#[story]
 fn withdraw(amount: i64) -> WithdrawMoney {
-    WithdrawMoney { account_id: "a-1".into(), amount: amount.into() }
+    WithdrawMoney { account_id: "a-1", amount: amount.into() }
 }
 
 fn failure<R>(story: &Story<R, impl Sized>) -> StoryFailure

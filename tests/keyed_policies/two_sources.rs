@@ -162,11 +162,8 @@ impl Reacts<Payment> for LargeMovements {
     }
 }
 
-fn flagged(reason: &str) -> ReviewEvent {
-    ReviewEvent::Flagged { reason: reason.into() }
-}
-
 #[test]
+#[story]
 fn a_keyed_policy_runs_per_route_over_two_sources() {
     let model = Model::builder("Wallets")
         .aggregate(Wallet)
@@ -176,16 +173,13 @@ fn a_keyed_policy_runs_per_route_over_two_sources() {
         .build()
         .unwrap();
     Story::new()
-        .when(Deposit { wallet: "sam-1".into(), amount: 150 })
+        .when(Deposit { wallet: "sam-1", amount: 150 })
         .then(&Wallet::at("sam-1"), [WalletEvent::Deposited { amount: 150 }])
-        .then(&Review::at("sam-1"), [flagged("Deposited")])
-        .when(Send { id: "p-1".into(), from: "sam-1".into(), to: "kim-1".into(), amount: 120 })
-        .then(
-            &Payment::at("p-1"),
-            [PaymentEvent::Sent { from: "sam-1".into(), to: "kim-1".into(), amount: 120 }],
-        )
-        .then(&Review::at("sam-1"), [flagged("Sent:out")])
-        .then(&Review::at("kim-1"), [flagged("Sent:in")])
+        .then(&Review::at("sam-1"), [ReviewEvent::Flagged { reason: "Deposited" }])
+        .when(Send { id: "p-1", from: "sam-1", to: "kim-1", amount: 120 })
+        .then(&Payment::at("p-1"), [PaymentEvent::Sent { from: "sam-1", to: "kim-1", amount: 120 }])
+        .then(&Review::at("sam-1"), [ReviewEvent::Flagged { reason: "Sent:out" }])
+        .then(&Review::at("kim-1"), [ReviewEvent::Flagged { reason: "Sent:in" }])
         .check_on(&InMemory::new(model));
 }
 
@@ -215,6 +209,7 @@ impl Policy for Deaf {
 }
 
 #[test]
+#[story]
 fn a_policy_lists_each_source_once_and_at_least_one() {
     let error = Model::builder("Wallets")
         .aggregate(Wallet)
@@ -227,13 +222,13 @@ fn a_policy_lists_each_source_once_and_at_least_one() {
         error.problems,
         vec![
             DefinitionProblem::SourceTwice {
-                consumer: Consumer::Policy("Twice".into()),
-                origin: Origin::Aggregate("Wallet".into()),
+                consumer: Consumer::Policy("Twice"),
+                origin: Origin::Aggregate("Wallet"),
             },
-            DefinitionProblem::NoSources { consumer: Consumer::Policy("Deaf".into()) },
+            DefinitionProblem::NoSources { consumer: Consumer::Policy("Deaf") },
             DefinitionProblem::MissingSource {
-                consumer: Consumer::Policy("Twice".into()),
-                missing: MissingSource::NoAggregate("Payment".into()),
+                consumer: Consumer::Policy("Twice"),
+                missing: MissingSource::NoAggregate("Payment"),
             },
         ]
     );

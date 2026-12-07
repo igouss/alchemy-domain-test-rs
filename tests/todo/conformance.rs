@@ -3,7 +3,7 @@
 //! asked of both, their answers held to be the same.
 
 use super::todo_model::todo_model;
-use super::{add, at, complete, completed_twice, indented, remove};
+use super::{at, completed_twice, indented};
 use alchemy_domain_test::driver::AppDriver;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::query::PageOptions;
@@ -11,15 +11,17 @@ use alchemy_domain_test::verify::{Action, Answered, Found};
 use todo_service::*;
 
 /// The commands, the todo added on the first of February.
+#[story]
 fn actions() -> [Action; 3] {
     [
-        act(add("t-1", "milk")).at(at("2026-02-01T00:00:00Z")),
-        act(complete("t-1")),
-        act(remove("t-1")),
+        act(AddTodo { id: "t-1", title: "milk" }).at(at("2026-02-01T00:00:00Z")),
+        act(CompleteTodo { id: "t-1" }),
+        act(RemoveTodo { id: "t-1" }),
     ]
 }
 
 #[test]
+#[story]
 fn the_shortest_divergence_from_the_model_is_a_story_of_what_the_model_answers() {
     let model = InMemory::new(todo_model());
     let not = Verify::driver(&AppDriver::<TodoApp>::new(Storage::CountedTable))
@@ -55,9 +57,9 @@ fn the_shortest_divergence_from_the_model_is_a_story_of_what_the_model_answers()
     assert_eq!(
         breach.answered,
         Some(Answered {
-            asked: "TodoCounts(())".into(),
-            system: "answered Counts { open: -1, done: 2 }".into(),
-            reference: "answered Counts { open: 0, done: 1 }".into(),
+            asked: "TodoCounts(())",
+            system: "answered Counts { open: -1, done: 2 }",
+            reference: "answered Counts { open: 0, done: 1 }",
         })
     );
 
@@ -76,16 +78,20 @@ fn the_shortest_divergence_from_the_model_is_a_story_of_what_the_model_answers()
 }
 
 #[test]
+#[story]
 fn the_service_conforms_to_the_model() {
     let model = InMemory::new(todo_model());
     let report = Verify::driver(&AppDriver::<TodoApp>::new(Storage::Table))
         .commands(actions())
-        .commands([act(add("t-2", "eggs")), act(add("t-3", ""))])
+        .commands([
+            act(AddTodo { id: "t-2", title: "eggs" }),
+            act(AddTodo { id: "t-3", title: "" }),
+        ])
         .depth(3)
         .walks(20, 8)
         .conforms_to(&model)
         .probe(TodoCounts, ())
-        .probe(TodoById, "t-1".into())
+        .probe(TodoById, "t-1")
         .probe_page(Todos, (), PageOptions::new().take(3))
         .run()
         .unwrap_or_else(|not| panic!("{not}"));

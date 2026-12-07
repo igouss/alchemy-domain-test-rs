@@ -1,19 +1,21 @@
 //! A step whose expectation does not hold fails, and shows what it expected:
 //! events, a rejection, a reply, a state, a pattern, a clock set back.
 
-use super::{deposited, failure, in_memory, withdraw};
+use super::{failure, in_memory, withdraw};
 use alchemy_domain_test::message::Matches;
 use alchemy_domain_test::prelude::*;
 use bank_domain::*;
 
 #[test]
+#[story]
 fn the_wrong_events_show_expected_and_got() {
     let a1 = Account::at("a-1");
-    let failed =
-        failure(&Story::new().given(&a1, [deposited(100, 100)]).when(withdraw(30)).then(
-            &a1,
-            [AccountEvent::MoneyWithdrawn { amount: 30.into(), balance_after: 60.into() }],
-        ));
+    let failed = failure(
+        &Story::new()
+            .given(&a1, [AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }])
+            .when(withdraw(30))
+            .then(&a1, [AccountEvent::MoneyWithdrawn { amount: 30, balance_after: 60 }]),
+    );
     assert_eq!(
         failed.reason(),
         "Then: on Account/a-1\n  expected [MoneyWithdrawn { amount: 30, balance_after: 60 }]\n  actual   [MoneyWithdrawn { amount: 30, balance_after: 70 }]"
@@ -37,6 +39,7 @@ fn the_wrong_events_show_expected_and_got() {
 }
 
 #[test]
+#[story]
 fn the_wrong_rejection_reply_and_state_fail() {
     let a1 = Account::at("a-1");
     let failed = failure(&Story::new().when(withdraw(30)).rejected(WithdrawRejection::NotOwner));
@@ -47,16 +50,16 @@ fn the_wrong_rejection_reply_and_state_fail() {
 
     let failed = failure(
         &Story::new()
-            .when(DepositMoney { account_id: "a-1".into(), amount: 5.into() })
+            .when(DepositMoney { account_id: "a-1", amount: 5 })
             .rejected(DepositRejection::AccountFrozen),
     );
     assert_eq!(failed.reason(), "Rejected: expected a rejection, the command was accepted");
 
     let failed = failure(
         &Story::new()
-            .when(DepositMoney { account_id: "a-1".into(), amount: 5.into() })
-            .replied(Balance { balance: 6.into() })
-            .then(&a1, [deposited(5, 5)]),
+            .when(DepositMoney { account_id: "a-1", amount: 5 })
+            .replied(Balance { balance: 6 })
+            .then(&a1, [AccountEvent::MoneyDeposited { amount: 5, balance_after: 5 }]),
     );
     assert_eq!(
         failed.reason(),
@@ -65,16 +68,19 @@ fn the_wrong_rejection_reply_and_state_fail() {
 
     let failed = failure(
         &Story::new()
-            .given(&a1, [deposited(5, 5)])
-            .state(&a1, AccountState { balance: 6.into(), ..AccountState::default() }),
+            .given(&a1, [AccountEvent::MoneyDeposited { amount: 5, balance_after: 5 }])
+            .state(&a1, AccountState { balance: 6, ..AccountState::default() }),
     );
     assert_eq!(
         failed.reason(),
         "State: Account/a-1\n  expected AccountState { owner: None, balance: 6, flagged: false }\n  actual   AccountState { owner: None, balance: 5, flagged: false }"
     );
 
-    let failed =
-        failure(&Story::new().given(&a1, [deposited(5, 5)]).view_none(AccountSummary, "a-1"));
+    let failed = failure(
+        &Story::new()
+            .given(&a1, [AccountEvent::MoneyDeposited { amount: 5, balance_after: 5 }])
+            .view_none(AccountSummary, "a-1"),
+    );
     assert_eq!(
         failed.reason(),
         "View: expected AccountSummary(a-1) to not exist, got Summary { balance: 5, movements: 1 }"
@@ -86,9 +92,14 @@ fn the_wrong_rejection_reply_and_state_fail() {
 }
 
 #[test]
+#[story]
 fn the_clock_only_moves_forward() {
     let a1 = Account::at("a-1");
-    let failed = failure(&Story::new().given(&a1, [deposited(5, 5)]).clock("2025-12-31T00:00:00Z"));
+    let failed = failure(
+        &Story::new()
+            .given(&a1, [AccountEvent::MoneyDeposited { amount: 5, balance_after: 5 }])
+            .clock("2025-12-31T00:00:00Z"),
+    );
     assert_eq!(
         failed.reason(),
         "Clock: the clock cannot move back, from 2026-01-01T00:00:00.000Z to 2025-12-31T00:00:00.000Z"
@@ -97,15 +108,14 @@ fn the_clock_only_moves_forward() {
     Story::new()
         .provide(CurrentActor::System)
         .clock("2020-01-01")
-        .given(&a1, [deposited(5, 5)])
+        .given(&a1, [AccountEvent::MoneyDeposited { amount: 5, balance_after: 5 }])
         .check_on(&in_memory());
 }
 
 #[test]
+#[story]
 fn a_clock_at_text_that_is_not_a_time_fails_the_step() {
-    let story = Story::new()
-        .clock("soon")
-        .when(DepositMoney { account_id: "a-1".into(), amount: 5.into() });
+    let story = Story::new().clock("soon").when(DepositMoney { account_id: "a-1", amount: 5 });
     let failed = story.outcome_on(&in_memory()).expect_err("soon is no time");
     assert_eq!(failed.reason(), "Clock: soon is not a time");
     assert_eq!((failed.step(), failed.steps().len()), (1, 2));
@@ -131,10 +141,18 @@ impl Matches<AccountState> for AtLeast {
 }
 
 #[test]
+#[story]
 fn a_pattern_matches_part_of_a_state_and_shows_itself() {
     let a1 = Account::at("a-1");
-    Story::new().given(&a1, [deposited(100, 100)]).state(&a1, AtLeast(50)).check_on(&in_memory());
-    let failed = failure(&Story::new().given(&a1, [deposited(100, 100)]).state(&a1, AtLeast(500)));
+    Story::new()
+        .given(&a1, [AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }])
+        .state(&a1, AtLeast(50))
+        .check_on(&in_memory());
+    let failed = failure(
+        &Story::new()
+            .given(&a1, [AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }])
+            .state(&a1, AtLeast(500)),
+    );
     assert_eq!(
         failed.reason(),
         "State: Account/a-1\n  expected AtLeast(500)\n  actual   AccountState { owner: None, balance: 100, flagged: false }"

@@ -1,7 +1,7 @@
 //! A story that enforces invariants fails at the command that would break
 //! one, whoever sends it; one that does not runs as upstream's.
 
-use super::{MoveMoney, Order, OrderEvent, PlaceOrder, Purse, filled, purses, spend, spent};
+use super::{MoveMoney, Order, OrderEvent, PlaceOrder, Purse, PurseEvent, Spend, purses};
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::story::{StoryFailure, WhiteBox};
 
@@ -10,9 +10,13 @@ fn failure(story: &Story<WhiteBox, impl Sized>) -> StoryFailure {
     story.outcome_on(&InMemory::new(purses()).enforce_invariants()).expect_err("the story fails")
 }
 
+#[story]
 fn overspending() -> Story<WhiteBox, impl Sized> {
     let purse = Purse::at("p-1");
-    Story::new().given(&purse, [filled(10)]).when(spend("p-1", 30)).then(&purse, [spent(30)])
+    Story::new()
+        .given(&purse, [PurseEvent::Filled { amount: 10 }])
+        .when(Spend { purse: "p-1", amount: 30 })
+        .then(&purse, [PurseEvent::Spent { amount: 30 }])
 }
 
 #[test]
@@ -37,33 +41,35 @@ fn with_the_option_the_command_that_would_break_one_fails_its_step() {
 }
 
 #[test]
+#[story]
 fn a_command_that_keeps_every_invariant_commits() {
     let purse = Purse::at("p-1");
     Story::new()
-        .given(&purse, [filled(10)])
-        .when(spend("p-1", 10))
-        .then(&purse, [spent(10)])
+        .given(&purse, [PurseEvent::Filled { amount: 10 }])
+        .when(Spend { purse: "p-1", amount: 10 })
+        .then(&purse, [PurseEvent::Spent { amount: 10 }])
         .state_is(&purse, |purse| purse.balance == 0)
         .check_on(&InMemory::new(purses()).enforce_invariants());
 }
 
 #[test]
+#[story]
 fn history_a_story_is_given_is_not_held_to_the_invariants() {
     let purse = Purse::at("p-1");
     let model = InMemory::new(purses()).enforce_invariants();
     // An illegal state, built on purpose, and a command that mends it.
     Story::new()
-        .given(&purse, [spent(5)])
+        .given(&purse, [PurseEvent::Spent { amount: 5 }])
         .state_is(&purse, |purse| purse.balance == -5)
-        .when(super::Fill { purse: "p-1".to_string(), amount: 10 })
-        .then(&purse, [filled(10)])
+        .when(super::Fill { purse: "p-1", amount: 10 })
+        .then(&purse, [PurseEvent::Filled { amount: 10 }])
         .state_is(&purse, |purse| purse.balance == 5)
         .check_on(&model);
     // A command that leaves it as illegal as it was is held to them.
     let failed = failure(
         &Story::new()
-            .given(&purse, [spent(5)])
-            .when(super::Fill { purse: "p-1".to_string(), amount: 1 }),
+            .given(&purse, [PurseEvent::Spent { amount: 5 }])
+            .when(super::Fill { purse: "p-1", amount: 1 }),
     );
     assert_eq!(
         failed.reason(),
@@ -72,15 +78,16 @@ fn history_a_story_is_given_is_not_held_to_the_invariants() {
 }
 
 #[test]
+#[story]
 fn a_command_a_policy_sends_is_held_to_them() {
     let (order, purse) = (Order::at("o-1"), Purse::at("p-1"));
     let placing = || {
         Story::new()
-            .given(&purse, [filled(10)])
-            .when(PlaceOrder { order: "o-1".to_string(), purse: "p-1".to_string(), price: 30 })
-            .then(&order, [OrderEvent::OrderPlaced { purse: "p-1".to_string(), price: 30 }])
+            .given(&purse, [PurseEvent::Filled { amount: 10 }])
+            .when(PlaceOrder { order: "o-1", purse: "p-1", price: 30 })
+            .then(&order, [OrderEvent::OrderPlaced { purse: "p-1", price: 30 }])
     };
-    placing().then(&purse, [spent(30)]).check_on(&InMemory::new(purses()));
+    placing().then(&purse, [PurseEvent::Spent { amount: 30 }]).check_on(&InMemory::new(purses()));
     let failed = failure(&placing().then_nothing(&purse));
     assert_eq!(
         failed.reason(),
@@ -89,14 +96,16 @@ fn a_command_a_policy_sends_is_held_to_them() {
 }
 
 #[test]
+#[story]
 fn a_decision_commits_on_no_instance_when_it_would_break_one() {
     let b = Purse::at("b");
     // `Purse/a` commits first, and keeps its invariant; `Purse/b` would not.
-    let failed = failure(&Story::new().given(&b, [filled(10)]).when(MoveMoney {
-        from: "b".to_string(),
-        to: "a".to_string(),
-        amount: 30,
-    }));
+    let failed =
+        failure(&Story::new().given(&b, [PurseEvent::Filled { amount: 10 }]).when(MoveMoney {
+            from: "b",
+            to: "a",
+            amount: 30,
+        }));
     assert_eq!(
         failed.reason(),
         "When: MoveMoney would leave Purse/b breaking its invariant 'NeverNegative'"

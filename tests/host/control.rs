@@ -16,17 +16,13 @@ fn broken_fraud_check() -> Host {
 }
 
 #[test]
+#[story]
 fn a_policy_whose_call_dies_is_one_of_the_failures_and_the_command_stands() {
     let host = broken_fraud_check();
-    host.send(OpenAccount {
-        account_id: "a-1".into(),
-        owner: "sam".into(),
-        tax_id: Redacted::new("tax-sam".into()),
-    })
-    .unwrap();
-    host.send(DepositMoney { account_id: "a-1".into(), amount: 5000.into() }).unwrap();
+    host.send(OpenAccount { account_id: "a-1", owner: "sam", tax_id: "tax-sam" }).unwrap();
+    host.send(DepositMoney { account_id: "a-1", amount: 5000 }).unwrap();
     // A large withdrawal: the fraud screening calls the check.
-    host.send(WithdrawMoney { account_id: "a-1".into(), amount: 2000.into() }).unwrap();
+    host.send(WithdrawMoney { account_id: "a-1", amount: 2000 }).unwrap();
     assert_eq!(host.failures().len(), 0);
     block_on(host.settle()).unwrap();
     let failures: Vec<String> = host.failures().iter().map(ToString::to_string).collect();
@@ -49,7 +45,7 @@ impl Saga for Probe {
 
 impl Executes<Probe> for Probe {
     async fn run(&self, cx: Effects, key: String, (): ()) -> Result<Scored, ScoringUnavailable> {
-        cx.call(Score { account_id: key.as_str().into(), amount: 1.into() }).await
+        cx.call(Score { account_id: key.as_str().into(), amount: Int::new(1) }).await
     }
 }
 
@@ -101,11 +97,11 @@ fn a_died_run_keeps_the_typed_value_it_died_with() {
 }
 
 #[test]
+#[story]
 fn every_commit_is_read_in_order() {
     let host = Host::builder(bank()).build().unwrap();
-    for amount in [10, 20] {
-        host.send(DepositMoney { account_id: "a-1".into(), amount: amount.into() }).unwrap();
-    }
+    host.send(DepositMoney { account_id: "a-1", amount: 10 }).unwrap();
+    host.send(DepositMoney { account_id: "a-1", amount: 20 }).unwrap();
     let commits: Vec<(String, u64)> = (host.commits().into_iter())
         .map(|commit| (commit.stream.to_string(), commit.seq))
         .collect();

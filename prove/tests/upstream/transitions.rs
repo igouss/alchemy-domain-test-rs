@@ -40,6 +40,7 @@ fn a_transition_is_proved_for_the_commands_that_keep_it_and_broken_by_the_one_th
 
 /// Mirrors "the explorer finds the shortest sequence that breaks a transition".
 #[test]
+#[story]
 fn the_search_finds_the_shortest_sequence_that_breaks_a_transition() {
     let not = Verify::new(&counters())
         .commands(count_and_clear())

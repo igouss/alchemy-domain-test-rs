@@ -10,6 +10,7 @@ use alchemy_domain_test::dynamic::{
 use alchemy_domain_test::message::{Defect, Exit};
 use alchemy_domain_test::query::PageOptions;
 use alchemy_domain_test::saga::SagaStatus;
+use alchemy_domain_test::story::story;
 use std::rc::Rc;
 
 #[test]
@@ -171,6 +172,7 @@ fn a_clock_step_at_what_is_not_a_time_fails() {
 }
 
 #[test]
+#[story]
 fn the_clock_only_moves_forward_by_a_duration() {
     let failed = failure(&DynStory::new().advance(Advance::millis(-3_600_000)));
     assert_eq!(failed.reason(), "Advance: the clock only moves forward, not by -1h");
@@ -185,7 +187,7 @@ fn the_clock_only_moves_forward_by_a_duration() {
         ]
         .join("\n")
     );
-    let failed = failure(&DynStory::new().advance(Advance::Invalid("Infinity".into())));
+    let failed = failure(&DynStory::new().advance(Advance::Invalid("Infinity")));
     assert_eq!(failed.reason(), "Advance: Infinity is not a duration");
     assert_eq!(
         failed.to_string(),

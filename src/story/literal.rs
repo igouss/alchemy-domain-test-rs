@@ -1,14 +1,16 @@
 //! What a literal in a [`#[story]`](super::story) becomes: the type its place
 //! declares, through the trait for its kind.
 
-use crate::message::Redacted;
+use crate::dynamic::Name;
+use crate::message::{Defect, Redacted};
 use crate::symbolic::{Int, Str};
+use crate::telemetry::AttributeValue;
 use std::borrow::Cow;
 use std::rc::Rc;
 use std::sync::Arc;
 
-/// A type an integer literal in a `#[story]` can be written as: [`Int`] and
-/// the integer types.
+/// A type an integer literal in a `#[story]` can be written as: [`Int`],
+/// the integer types and a recorded span's [`AttributeValue`].
 ///
 /// The literal is typed as [`Repr`](Self::Repr), so its range is checked
 /// there: an `Int` takes any `i64`.
@@ -44,7 +46,8 @@ pub trait IntLiteral {
     fn from_literal(value: Self::Repr) -> Self;
 }
 
-/// A type a float literal in a `#[story]` can be written as: `f32` and `f64`.
+/// A type a float literal in a `#[story]` can be written as: `f32`, `f64`
+/// and a recorded span's [`AttributeValue`].
 #[diagnostic::on_unimplemented(
     message = "a float literal cannot be a `{Self}`",
     label = "a `{Self}` is expected here",
@@ -57,7 +60,8 @@ pub trait FloatLiteral {
 }
 
 /// A type a string literal in a `#[story]` can be written as: [`Str`],
-/// `String`, `&str` and the other owners of a `str`.
+/// `String`, `&str` and the other owners of a `str`, a [`Defect`] (its
+/// message), a block's [`Name`] and a recorded span's [`AttributeValue`].
 ///
 /// ```
 /// # use alchemy_domain_test::prelude::*;
@@ -143,6 +147,38 @@ macro_rules! owners {
     )*};
 }
 owners!(String, Box<str>, Rc<str>, Arc<str>, Cow<'static, str>);
+
+impl StrLiteral for Defect {
+    fn from_literal(value: &'static str) -> Defect {
+        Defect::new(value)
+    }
+}
+
+impl StrLiteral for AttributeValue {
+    fn from_literal(value: &'static str) -> AttributeValue {
+        AttributeValue::String(value.to_owned())
+    }
+}
+
+impl IntLiteral for AttributeValue {
+    type Repr = i64;
+    fn from_literal(value: i64) -> AttributeValue {
+        AttributeValue::Int(value)
+    }
+}
+
+impl FloatLiteral for AttributeValue {
+    type Repr = f64;
+    fn from_literal(value: f64) -> AttributeValue {
+        AttributeValue::Float(value)
+    }
+}
+
+impl StrLiteral for Name {
+    fn from_literal(value: &'static str) -> Name {
+        Name::of_static(value)
+    }
+}
 
 /// A redacted value is written as the value it hides.
 impl<T: IntLiteral> IntLiteral for Redacted<T> {

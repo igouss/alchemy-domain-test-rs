@@ -88,6 +88,7 @@ impl Decision for Rebalancing {
 }
 
 #[test]
+#[story]
 fn a_decision_that_reads_the_aggregate_keeps_a_rule_checked() {
     // No sequence sends its command: a decision the model hosts may record on
     // what it reads, and a decision is not proved.
@@ -95,7 +96,7 @@ fn a_decision_that_reads_the_aggregate_keeps_a_rule_checked() {
         Model::builder("Bank").aggregate(Ledger).decision(Rebalancing).build().unwrap(),
     );
     let report = Verify::new(&in_memory)
-        .commands([act(Deposit { amount: 50.into() }), act(Withdraw { amount: 30.into() })])
+        .commands([act(Deposit { amount: 50 }), act(Withdraw { amount: 30 })])
         .walks(5, 6)
         .prove(Prove::new(Ledger))
         .run()
@@ -125,9 +126,10 @@ pub struct Teller {
 }
 
 #[test]
+#[story]
 fn a_service_the_proof_does_not_vary_keeps_a_rule_checked() {
     let report = moves()
-        .provide(Teller { name: "ann".into() })
+        .provide(Teller { name: "ann" })
         .prove(Prove::new(Ledger))
         .run()
         .unwrap_or_else(|not| panic!("{not}"));
@@ -143,7 +145,7 @@ fn a_service_the_proof_does_not_vary_keeps_a_rule_checked() {
     );
     // Declared, it is varied, and the rule is proved.
     let report = moves()
-        .provide(Teller { name: "ann".into() })
+        .provide(Teller { name: "ann" })
         .prove(Prove::new(Ledger).context::<Teller>())
         .run()
         .unwrap_or_else(|not| panic!("{not}"));
@@ -151,9 +153,10 @@ fn a_service_the_proof_does_not_vary_keeps_a_rule_checked() {
 }
 
 #[test]
+#[story]
 fn why_a_rule_is_not_proved_names_the_command() {
     let report = Verify::new(&alone(Labels))
-        .commands([act(Label { amount: 7.into() })])
+        .commands([act(Label { amount: 7 })])
         .walks(5, 6)
         .prove(Prove::new(Labels))
         .run()

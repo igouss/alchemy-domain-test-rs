@@ -1,7 +1,7 @@
 //! A story, written back as the steps that make it: what a report or a
 //! counterexample prints for a user to paste. Values are as the dialect
 //! shows them (their `Debug` form in Rust), as a verification prints a
-//! story's: a value may need writing as Rust (`.into()` on a string, say),
+//! story's: a `#[story]` reads a value as written where its place declares it,
 //! a redacted one is never printed, a check the story's code holds is a
 //! comment, and so is a step that looks inside the model: its line in a report.
 

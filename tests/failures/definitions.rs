@@ -9,6 +9,7 @@ use alchemy_domain_test::projection::{Input, StreamWrites};
 use bank_domain::*;
 
 #[test]
+#[story]
 fn a_command_of_an_aggregate_the_model_lacks_fails_the_step() {
     let model = Model::builder("Tiny").aggregate(Transfer).build().unwrap();
     let failed = Story::new()
@@ -196,6 +197,7 @@ impl Folds<Account> for Slashed {
 }
 
 #[test]
+#[story]
 fn a_name_is_one_type_and_one_stream_namespace() {
     let error = Model::builder("Clashing")
         .aggregate(Account)
@@ -208,9 +210,9 @@ fn a_name_is_one_type_and_one_stream_namespace() {
     assert_eq!(
         error.problems,
         [
-            DefinitionProblem::Duplicate { kind: BlockKind::View, name: "AccountSummary".into() },
-            DefinitionProblem::BadName { kind: BlockKind::View, name: "Account/Summary".into() },
-            DefinitionProblem::DuplicateName { name: "Account".into() },
+            DefinitionProblem::Duplicate { kind: BlockKind::View, name: "AccountSummary" },
+            DefinitionProblem::BadName { kind: BlockKind::View, name: "Account/Summary" },
+            DefinitionProblem::DuplicateName { name: "Account" },
         ]
     );
 }
@@ -230,6 +232,7 @@ impl View for OtherLarge {
 impl Folds<Account> for OtherLarge {}
 
 #[test]
+#[story]
 fn a_view_s_source_is_the_model_s_block_of_its_type() {
     let error = Model::builder("Impostors")
         .aggregate(Impostor)
@@ -242,22 +245,23 @@ fn a_view_s_source_is_the_model_s_block_of_its_type() {
         error.problems,
         [
             DefinitionProblem::MissingSource {
-                consumer: Consumer::View("AccountSummary".into()),
-                missing: MissingSource::OtherAggregate("Account".into()),
+                consumer: Consumer::View("AccountSummary"),
+                missing: MissingSource::OtherAggregate("Account"),
             },
             DefinitionProblem::MissingSource {
-                consumer: Consumer::View("LargeMovements".into()),
-                missing: MissingSource::OtherAggregate("Account".into()),
+                consumer: Consumer::View("LargeMovements"),
+                missing: MissingSource::OtherAggregate("Account"),
             },
             DefinitionProblem::MissingSource {
-                consumer: Consumer::View("RepeatedMovements".into()),
-                missing: MissingSource::OtherView("LargeMovements".into()),
+                consumer: Consumer::View("RepeatedMovements"),
+                missing: MissingSource::OtherView("LargeMovements"),
             },
         ]
     );
 }
 
 #[test]
+#[story]
 fn a_command_of_another_type_of_the_model_s_aggregate_name_fails_the_step() {
     let failed = failure(&Story::new().when(Impersonate).then_nothing(&Impostor::at("a-1")));
     assert_eq!(

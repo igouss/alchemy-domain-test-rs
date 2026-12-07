@@ -6,12 +6,16 @@ use alchemy_domain_test::host::Host;
 use alchemy_domain_test::telemetry::{Counter, Histogram, Link, SpanKind};
 
 /// A deposit on Sam's opened account: a view folds it, the ledger projects it.
+#[story]
 fn deposited_story() -> Recorder {
     let (story, recorder) = traced();
     Story::new()
-        .given(&Account::at("a-1"), [opened("sam"), deposited(10, 10)])
-        .when(deposit("a-1", 30))
-        .then(&Account::at("a-1"), [deposited(30, 40)])
+        .given(
+            &Account::at("a-1"),
+            [opened("sam"), AccountEvent::MoneyDeposited { amount: 10, balance_after: 10 }],
+        )
+        .when(DepositMoney { account_id: "a-1", amount: 30 })
+        .then(&Account::at("a-1"), [AccountEvent::MoneyDeposited { amount: 30, balance_after: 40 }])
         .check_on(&story);
     recorder
 }
@@ -28,6 +32,7 @@ fn ledger_batch(recorder: &Recorder) -> RecordedSpan {
 }
 
 #[test]
+#[story]
 fn a_projection_batch_links_to_the_commits_it_handles() {
     let recorder = deposited_story();
     let deposit = one(&recorder, "Domain.decide Account.DepositMoney");
@@ -40,14 +45,14 @@ fn a_projection_batch_links_to_the_commits_it_handles() {
         vec![Link {
             context: deposit.context.clone(),
             attributes: vec![
-                (DomainAttribute::CorrelationId.into(), "story:2".into()),
-                (DomainAttribute::Stream.into(), "Account/a-1".into()),
+                (DomainAttribute::CorrelationId.into(), "story:2"),
+                (DomainAttribute::Stream.into(), "Account/a-1"),
                 (DomainAttribute::Seq.into(), 3_i64.into()),
             ],
         }]
     );
-    assert_eq!(batch.attribute(DomainAttribute::Batch), Some(&1_i64.into()));
-    assert_eq!(batch.attribute(DomainAttribute::Key), Some(&"a-1".into()));
+    assert_eq!(batch.attribute(DomainAttribute::Batch), Some(&1));
+    assert_eq!(batch.attribute(DomainAttribute::Key), Some(&"a-1"));
     let ledger = [(DomainAttribute::Kind, "projection"), (DomainAttribute::Consumer, "Ledger")];
     // The given's batch and the deposit's, each of one input, at once.
     assert_eq!(recorder.histogram(Histogram::Lag, &ledger), [0, 0]);
@@ -62,6 +67,7 @@ fn a_projection_batch_links_to_the_commits_it_handles() {
 }
 
 #[test]
+#[story]
 fn a_single_flow_batch_keeps_its_correlation_id_and_lists_it() {
     let recorder = deposited_story();
     let batch = ledger_batch(&recorder);
@@ -73,6 +79,7 @@ fn a_single_flow_batch_keeps_its_correlation_id_and_lists_it() {
 }
 
 #[test]
+#[story]
 fn history_is_projected_in_a_trace_of_its_own() {
     let recorder = deposited_story();
     let history: Vec<_> = recorder
@@ -85,7 +92,7 @@ fn history_is_projected_in_a_trace_of_its_own() {
     };
     // History was decided in no span: nothing to link to.
     assert_eq!((parent(given), linked(given).len()), (None, 0));
-    assert_eq!(given.attribute(DomainAttribute::Batch), Some(&1_i64.into()));
+    assert_eq!(given.attribute(DomainAttribute::Batch), Some(&1));
 }
 
 #[test]
@@ -120,6 +127,7 @@ fn a_view_fold_continues_the_commits_trace() {
 // Kernel.ts `observe`): a view's fold is the busiest span, and a host may
 // leave it out; everything else is traced as before.
 #[test]
+#[story]
 fn a_host_may_leave_out_the_view_folds() {
     let folds = |traced: bool| {
         let recorder = Recorder::new();
@@ -128,7 +136,7 @@ fn a_host_may_leave_out_the_view_folds() {
             .trace_views(traced)
             .build()
             .expect("a host");
-        host.send(deposit("a-1", 5)).expect("a deposit");
+        host.send(DepositMoney { account_id: "a-1", amount: 5 }).expect("a deposit");
         let decided = recorder.named("Domain.decide Account.DepositMoney").len();
         (decided, recorder.named("Domain.view AccountSummary").len())
     };

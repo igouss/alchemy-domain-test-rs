@@ -217,6 +217,7 @@ fn lingering() -> InMemory {
 }
 
 /// The one command a caller sends the chores (upstream's `ChoresApi`).
+#[story]
 fn start() -> alchemy_domain_test::verify::Action {
-    act(Start { id: "c-1".into() })
+    act(Start { id: "c-1" })
 }

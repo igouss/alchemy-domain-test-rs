@@ -8,6 +8,7 @@ use crate::prelude::*;
 use crate::query::PageOptions;
 use crate::story::{Probe, Violation};
 use crate::verify::{Answered, Found};
+use alchemy_domain_derive::story;
 use std::future::ready;
 
 /// Adds to the total: a bump down dies, and a bump of nothing panics.
@@ -150,6 +151,7 @@ fn with_no_commands_nothing_is_verified() {
 }
 
 #[test]
+#[story]
 fn a_death_is_reported_with_the_shortest_sequence_to_it() {
     let not = Verify::driver(&counter(1))
         .commands([act(Bump(1)), act(Bump(-1))])
@@ -172,6 +174,7 @@ fn a_death_is_reported_with_the_shortest_sequence_to_it() {
 }
 
 #[test]
+#[story]
 fn a_panic_in_a_handler_is_a_death() {
     let not = Verify::driver(&counter(1))
         .commands([act(Bump(2)), act(Bump(0))])
@@ -231,6 +234,7 @@ fn a_budget_that_runs_out_leaves_the_search_undone() {
 }
 
 #[test]
+#[story]
 fn an_invariant_whose_query_dies_is_a_death() {
     async fn missing(probe: &mut Probe<'_>) -> Result<(), Violation> {
         probe.query(Missing, ()).await?;
@@ -258,6 +262,7 @@ fn an_invariant_whose_query_dies_is_a_death() {
 }
 
 #[test]
+#[story]
 fn a_reply_the_reference_does_not_give_is_a_divergence() {
     let reference = counter(2);
     let not = Verify::driver(&counter(1))
@@ -270,11 +275,7 @@ fn a_reply_the_reference_does_not_give_is_a_divergence() {
     assert_eq!(breach.found, Found::Searched);
     assert_eq!(
         breach.answered,
-        Some(Answered {
-            asked: "Bump(1)".into(),
-            system: "replied 1".into(),
-            reference: "replied 2".into(),
-        })
+        Some(Answered { asked: "Bump(1)", system: "replied 1", reference: "replied 2" })
     );
     breach.story.check_on(&reference);
     let failed = breach.story.outcome_on(&counter(1)).expect_err("it replies 1");
@@ -300,6 +301,7 @@ fn a_reply_the_reference_does_not_give_is_a_divergence() {
 }
 
 #[test]
+#[story]
 fn a_reference_that_dies_is_no_reference() {
     let reference = counter(1);
     let not = Verify::driver(&AppDriver::<Lenient>::default())
@@ -436,6 +438,7 @@ fn sams() -> AppDriver<Sams> {
 }
 
 #[test]
+#[story]
 fn what_is_provided_reaches_every_command_query_and_check_and_starts_each_story() {
     async fn sam_calls(probe: &mut Probe<'_>) -> Result<(), Violation> {
         let who = probe.query(Who, ()).await?;

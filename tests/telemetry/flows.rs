@@ -7,15 +7,19 @@ use alchemy_domain_test::telemetry::{
 };
 
 /// A withdrawal `FraudScreening` scores (stubbed) as risky, and flags.
+#[story]
 fn risky_withdrawal(story: &InMemory) {
     let a1 = Account::at("a-1");
     Story::new()
-        .given(&a1, [opened("sam"), deposited(5000, 5000)])
-        .when(withdraw("a-1", 2000))
-        .then(&a1, [withdrawn(2000, 3000)])
+        .given(
+            &a1,
+            [opened("sam"), AccountEvent::MoneyDeposited { amount: 5000, balance_after: 5000 }],
+        )
+        .when(WithdrawMoney { account_id: "a-1", amount: 2000 })
+        .then(&a1, [AccountEvent::MoneyWithdrawn { amount: 2000, balance_after: 3000 }])
         .call(|score: &Score| score.account_id == "a-1")
-        .succeed::<Score>(Scored { risk: 95.into() })
-        .then(&a1, [AccountEvent::AccountFlagged { risk: 95.into() }])
+        .succeed::<Score>(Scored { risk: 95 })
+        .then(&a1, [AccountEvent::AccountFlagged { risk: 95 }])
         .check_on(story);
 }
 
@@ -65,6 +69,7 @@ fn a_commands_whole_flow_is_one_trace_with_one_correlation_id() {
 }
 
 #[test]
+#[story]
 fn a_decide_span_carries_upstreams_attributes_and_an_event_per_event() {
     let (story, recorder) = traced();
     risky_withdrawal(&story);
@@ -83,7 +88,7 @@ fn a_decide_span_carries_upstreams_attributes_and_an_event_per_event() {
             "domain.outcome"
         ]
     );
-    assert_eq!(send.attribute(DomainAttribute::Outcome), Some(&"accepted".into()));
+    assert_eq!(send.attribute(DomainAttribute::Outcome), Some(&"accepted"));
 
     let flag = one(&recorder, "Domain.decide Account.FlagAccount");
     assert_eq!(
@@ -109,7 +114,7 @@ fn a_decide_span_carries_upstreams_attributes_and_an_event_per_event() {
     assert_eq!(
         event,
         &SpanEvent {
-            name: "AccountFlagged".to_string(),
+            name: "AccountFlagged",
             at: *at,
             attributes: vec![(DomainAttribute::Seq.into(), 4_i64.into())],
         }
@@ -117,14 +122,15 @@ fn a_decide_span_carries_upstreams_attributes_and_an_event_per_event() {
 }
 
 #[test]
+#[story]
 fn records_only_what_a_handler_annotates_on_the_engines_span() {
     let (story, recorder) = traced();
     risky_withdrawal(&story);
 
     let withdrawal = one(&recorder, "Domain.decide Account.WithdrawMoney");
-    assert_eq!(withdrawal.attribute("account.amount"), Some(&2000_i64.into()));
-    assert_eq!(withdrawal.attribute("account.balance"), Some(&5000_i64.into()));
-    assert_eq!(withdrawal.attribute(DomainAttribute::Outcome), Some(&"accepted".into()));
+    assert_eq!(withdrawal.attribute("account.amount"), Some(&2000));
+    assert_eq!(withdrawal.attribute("account.balance"), Some(&5000));
+    assert_eq!(withdrawal.attribute(DomainAttribute::Outcome), Some(&"accepted"));
     // Each event is a span event, carrying its position and nothing from its payload.
     let names: Vec<_> = withdrawal.events.iter().map(|event| event.name.as_str()).collect();
     assert_eq!(names, ["MoneyWithdrawn"]);
@@ -157,20 +163,24 @@ fn records_only_what_a_handler_annotates_on_the_engines_span() {
 }
 
 #[test]
+#[story]
 fn a_rejection_is_an_outcome_not_an_error() {
     let (story, recorder) = traced();
     Story::new()
-        .given(&Account::at("a-1"), [deposited(10, 10)])
-        .when(withdraw("a-1", 40))
-        .rejected(WithdrawRejection::InsufficientFunds { balance: 10.into(), requested: 40.into() })
+        .given(
+            &Account::at("a-1"),
+            [AccountEvent::MoneyDeposited { amount: 10, balance_after: 10 }],
+        )
+        .when(WithdrawMoney { account_id: "a-1", amount: 40 })
+        .rejected(WithdrawRejection::InsufficientFunds { balance: 10, requested: 40 })
         .check_on(&story);
 
     let withdrawal = one(&recorder, "Domain.decide Account.WithdrawMoney");
-    assert_eq!(withdrawal.attribute(DomainAttribute::Outcome), Some(&"InsufficientFunds".into()));
-    assert_eq!(withdrawal.attribute("account.balance"), Some(&10_i64.into()));
+    assert_eq!(withdrawal.attribute(DomainAttribute::Outcome), Some(&"InsufficientFunds"));
+    assert_eq!(withdrawal.attribute("account.balance"), Some(&10));
     assert_eq!(withdrawal.events, Vec::new());
     let send = one(&recorder, "Domain.send Account.WithdrawMoney");
-    assert_eq!(send.attribute(DomainAttribute::Outcome), Some(&"InsufficientFunds".into()));
+    assert_eq!(send.attribute(DomainAttribute::Outcome), Some(&"InsufficientFunds"));
     all_ended_well(&recorder);
     for span in [&withdrawal, &send] {
         assert_eq!(exit(span), &SpanExit::Success, "{}", span.name);
@@ -178,9 +188,15 @@ fn a_rejection_is_an_outcome_not_an_error() {
 }
 
 #[test]
+#[story]
 fn a_given_step_sends_and_decides_nothing() {
     let (story, recorder) = traced();
-    Story::new().given(&Account::at("a-1"), [opened("sam"), deposited(10, 10)]).check_on(&story);
+    Story::new()
+        .given(
+            &Account::at("a-1"),
+            [opened("sam"), AccountEvent::MoneyDeposited { amount: 10, balance_after: 10 }],
+        )
+        .check_on(&story);
 
     // History is no command: no send or decide, and no view folds it or policy
     // reacts to it. Projections handle it, each in a trace of its own.
@@ -210,14 +226,18 @@ fn a_given_step_sends_and_decides_nothing() {
 }
 
 #[test]
+#[story]
 fn counts_commands_by_outcome() {
     let (story, recorder) = traced();
     Story::new()
-        .given(&Account::at("a-1"), [deposited(10, 10)])
-        .when(withdraw("a-1", 40))
-        .rejected(WithdrawRejection::InsufficientFunds { balance: 10.into(), requested: 40.into() })
-        .when(withdraw("a-1", 5))
-        .then(&Account::at("a-1"), [withdrawn(5, 5)])
+        .given(
+            &Account::at("a-1"),
+            [AccountEvent::MoneyDeposited { amount: 10, balance_after: 10 }],
+        )
+        .when(WithdrawMoney { account_id: "a-1", amount: 40 })
+        .rejected(WithdrawRejection::InsufficientFunds { balance: 10, requested: 40 })
+        .when(WithdrawMoney { account_id: "a-1", amount: 5 })
+        .then(&Account::at("a-1"), [AccountEvent::MoneyWithdrawn { amount: 5, balance_after: 5 }])
         .check_on(&story);
 
     let withdrawals = |outcome| {

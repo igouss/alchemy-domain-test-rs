@@ -184,28 +184,30 @@ fn times_are_compared_and_moved_and_the_clock_in_decide_is_the_commands_time() {
 /// Mirrors "a predicted decision reads the clock as the time it is
 /// predicted at": `decide` called with the time to predict it at.
 #[test]
+#[story]
 fn a_decision_reads_the_clock_as_the_time_it_is_made_at() {
     // The lease runs until after `now`, and ran out long before today.
     let services = Services::default();
     let cx = Cx::new(at("2001-01-01T00:00:00Z"), "predicted", &services).at_version(1);
     let lease = LeaseState { until: at("2001-01-01T02:00:00Z") };
     assert_eq!(
-        <Lease as Handles<Trim>>::decide(&lease, &Trim { id: "l-1".into() }, &cx),
+        <Lease as Handles<Trim>>::decide(&lease, &Trim { id: "l-1" }, &cx),
         Ok(vec![LeaseEvent::Cut { until: at("2001-01-01T01:00:00Z") }])
     );
 }
 
 /// Mirrors "a command reads the clock as the time it is handled at".
 #[test]
+#[story]
 fn a_command_reads_the_clock_as_the_time_it_is_handled_at() {
     let lease = Lease::at("l-1");
     Story::new()
         // The lease is still running today, and has run out at the time of the commands.
         .given(&lease, [LeaseEvent::Granted { until: at("2100-01-01T00:00:00Z") }])
         .clock("2200-01-01T00:00:00Z")
-        .when(Renew { id: "l-1".into() })
+        .when(Renew { id: "l-1" })
         .rejected(Lapsed)
-        .when(Trim { id: "l-1".into() })
+        .when(Trim { id: "l-1" })
         .state(&lease, LeaseState { until: at("2100-01-01T00:00:00Z") })
         .check_on(&InMemory::new(Model::builder("Leases").aggregate(Lease).build().unwrap()));
 }

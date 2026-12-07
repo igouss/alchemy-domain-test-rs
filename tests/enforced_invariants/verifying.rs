@@ -1,13 +1,14 @@
 //! `Verify` holds every commit to every rule itself: a story that enforces
 //! invariants refuses nothing it searches, and it finds the same break.
 
-use super::{purses, spend};
+use super::{Spend, purses};
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::verify::{RuleId, Standing};
 
+#[story]
 fn standing(story: &InMemory) -> Standing {
     let not = Verify::new(story)
-        .commands([act(spend("p-1", 5))])
+        .commands([act(Spend { purse: "p-1", amount: 5 })])
         .run()
         .expect_err("a spend from an empty purse breaks its invariant");
     let rule = RuleId::new("Purse", "NeverNegative");

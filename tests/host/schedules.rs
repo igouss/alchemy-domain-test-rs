@@ -9,7 +9,7 @@ use alchemy_domain_test::prelude::*;
 use std::time::Duration;
 
 use super::customers::Account;
-use super::{Bank, deposit};
+use super::{Bank, Deposit};
 
 fn balance(bank: &Bank, id: &str) -> i64 {
     bank.host.state(&Account::at(id)).balance
@@ -27,42 +27,45 @@ fn wait(bank: &Bank, by: Duration) {
 }
 
 #[test]
+#[story]
 fn schedule_returns_the_command_id_and_when_it_is_due_to_cancel_it_by() {
     let bank = Bank::new(None);
     let host = &bank.host;
     let before = host.now();
-    let receipt = host.schedule(deposit("a-9", 1), Duration::from_hours(1)).unwrap();
+    let receipt = host.schedule(Deposit { id: "a-9", amount: 1 }, Duration::from_hours(1)).unwrap();
     assert_eq!(receipt.at, before + Duration::from_hours(1));
     host.unschedule(&Account::at("a-9"), &receipt.command_id).unwrap();
     let at = Timestamp::parse("2030-01-01T00:00:00Z").unwrap();
-    let fixed = host.schedule(deposit("a-9", 1), Due::at(at).id("x")).unwrap();
-    assert_eq!(fixed, ScheduleReceipt { command_id: "x".into(), at });
+    let fixed = host.schedule(Deposit { id: "a-9", amount: 1 }, Due::at(at).id("x")).unwrap();
+    assert_eq!(fixed, ScheduleReceipt { command_id: "x", at });
 }
 
 #[test]
+#[story]
 fn a_schedules_id_is_its_own_a_command_sent_under_the_same_id_does_not_stop_it() {
     let bank = Bank::new(None);
     let host = &bank.host;
-    host.send_with(deposit("a-6", 10), SendOptions::id("x")).unwrap();
+    host.send_with(Deposit { id: "a-6", amount: 10 }, SendOptions::id("x")).unwrap();
     let due = Due::after(Duration::from_millis(20)).id("x");
-    host.schedule(deposit("a-6", 1), due).unwrap();
+    host.schedule(Deposit { id: "a-6", amount: 1 }, due).unwrap();
     wait(&bank, Duration::from_millis(20));
     assert_eq!(balance(&bank, "a-6"), 11);
 }
 
 #[test]
+#[story]
 fn unscheduling_again_fails_with_already_cancelled_until_it_is_scheduled_again() {
     let bank = Bank::new(None);
     let host = &bank.host;
     let a7 = Account::at("a-7");
     let later = || Due::after(Duration::from_hours(1)).id("x");
-    host.schedule(deposit("a-7", 1), later()).unwrap();
+    host.schedule(Deposit { id: "a-7", amount: 1 }, later()).unwrap();
     host.unschedule(&a7, "x").unwrap();
     assert_eq!(
         host.unschedule(&a7, "x"),
         Err(refused(UnscheduleErrorKind::AlreadyCancelled, "a-7", "x"))
     );
-    host.schedule(deposit("a-7", 1), later()).unwrap();
+    host.schedule(Deposit { id: "a-7", amount: 1 }, later()).unwrap();
     host.unschedule(&a7, "x").unwrap();
 }
 
@@ -78,19 +81,22 @@ fn unscheduling_an_id_that_was_never_scheduled_fails_with_not_scheduled() {
 }
 
 #[test]
+#[story]
 fn scheduling_again_after_the_command_ran_arms_it_again() {
     let bank = Bank::new(None);
     let host = &bank.host;
     let a10 = Account::at("a-10");
-    host.schedule(deposit("a-10", 1), Due::after(Duration::from_millis(20)).id("x")).unwrap();
+    host.schedule(Deposit { id: "a-10", amount: 1 }, Due::after(Duration::from_millis(20)).id("x"))
+        .unwrap();
     wait(&bank, Duration::from_millis(20));
     assert_eq!(balance(&bank, "a-10"), 1);
     assert_eq!(
         host.unschedule(&a10, "x"),
         Err(refused(UnscheduleErrorKind::AlreadyExecuted, "a-10", "x"))
     );
-    let receipt =
-        host.schedule(deposit("a-10", 1), Due::after(Duration::from_hours(1)).id("x")).unwrap();
+    let receipt = host
+        .schedule(Deposit { id: "a-10", amount: 1 }, Due::after(Duration::from_hours(1)).id("x"))
+        .unwrap();
     assert_eq!(receipt.command_id, "x");
     // The new one is pending: it can be cancelled.
     host.unschedule(&a10, "x").unwrap();
@@ -101,11 +107,13 @@ fn scheduling_again_after_the_command_ran_arms_it_again() {
 // its embedder moves: a command fires on the settle after the clock
 // reaches it, and on none before.
 #[test]
+#[story]
 fn a_timer_fires_once_the_clock_reaches_it_and_not_before() {
     let bank = Bank::new(None);
     let host = &bank.host;
-    let receipt =
-        host.schedule(deposit("a-13", 1), Due::after(Duration::from_secs(1)).id("x")).unwrap();
+    let receipt = host
+        .schedule(Deposit { id: "a-13", amount: 1 }, Due::after(Duration::from_secs(1)).id("x"))
+        .unwrap();
     assert_eq!(host.next_wake(), Some(receipt.at));
     wait(&bank, Duration::from_millis(999));
     assert_eq!(balance(&bank, "a-13"), 0);

@@ -24,6 +24,7 @@ impl Decision for DepositTwice {
 }
 
 #[test]
+#[story]
 fn a_model_without_the_decision_cannot_decide_its_command() {
     let model = Model::builder("Accounts").aggregate(Account).build().unwrap();
     let failure = Story::new().when(transfer(1)).outcome_on(&InMemory::new(model)).unwrap_err();
@@ -39,11 +40,11 @@ fn a_model_without_the_decision_cannot_decide_its_command() {
     assert_eq!(
         unhosted.problems,
         [DefinitionProblem::Unhosted {
-            by: OnAggregate::Decision("RegisterCustomer".into()),
+            by: OnAggregate::Decision("RegisterCustomer"),
             why: NotInModel::Absent {
-                model: "Registrations".into(),
+                model: "Registrations",
                 kind: BlockKind::Aggregate,
-                name: "UsernameClaim".into(),
+                name: "UsernameClaim",
             },
         }]
     );
@@ -54,11 +55,12 @@ fn a_model_without_the_decision_cannot_decide_its_command() {
     };
     assert_eq!(
         twice.problems,
-        [DefinitionProblem::Duplicate { kind: BlockKind::Decision, name: "TransferMoney".into() }]
+        [DefinitionProblem::Duplicate { kind: BlockKind::Decision, name: "TransferMoney" }]
     );
 }
 
 #[test]
+#[story]
 fn a_command_has_one_decider() {
     let Err(twice) = Model::builder("Twice").aggregate(Account).decision(DepositTwice).build()
     else {
@@ -67,9 +69,9 @@ fn a_command_has_one_decider() {
     assert_eq!(
         twice.problems,
         [DefinitionProblem::TwoDeciders {
-            command: "Deposit".into(),
-            first: Decider::Aggregate("Account".into()),
-            second: Decider::Decision("DepositTwice".into()),
+            command: "Deposit",
+            first: Decider::Aggregate("Account"),
+            second: Decider::Decision("DepositTwice"),
         }]
     );
 }
@@ -98,6 +100,7 @@ impl Handles<Deposit> for Twins {
 }
 
 #[test]
+#[story]
 fn a_command_listed_twice_has_two_deciders() {
     // A nested list is read through: the second `Deposit` is found in it.
     let Err(twice) = Model::builder("Twice").aggregate(Twins).build() else {
@@ -106,9 +109,9 @@ fn a_command_listed_twice_has_two_deciders() {
     assert_eq!(
         twice.problems,
         [DefinitionProblem::TwoDeciders {
-            command: "Deposit".into(),
-            first: Decider::Aggregate("Twins".into()),
-            second: Decider::Aggregate("Twins".into()),
+            command: "Deposit",
+            first: Decider::Aggregate("Twins"),
+            second: Decider::Aggregate("Twins"),
         }]
     );
 }

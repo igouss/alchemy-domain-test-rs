@@ -130,11 +130,12 @@ fn noted(booking: &str, route: &str) -> FeedEvent {
 }
 
 #[test]
+#[story]
 fn a_policy_runs_under_the_keys_and_routes_it_names() {
     let (b1, acme, sam) = (Booking::at("b-1"), Feed::at("acme"), Feed::at("sam"));
     Story::new()
         .when(book("b-1", "acme", Some("sam")))
-        .then(&b1, [BookingEvent::Booked { org: "acme".into(), guest: Some("sam".into()) }])
+        .then(&b1, [BookingEvent::Booked { org: "acme", guest: Some("sam") }])
         .then(&acme, [noted("b-1", "org")])
         .then(&sam, [noted("b-1", "guest")])
         .check_on(&in_memory());
@@ -209,6 +210,7 @@ impl Reacts<Booking> for NoteBookingsByInstance {
 
 /// The bookings, their feed keyed by the org or by the instance, and the
 /// story of two bookings fanned out to it.
+#[story]
 fn fanned(keyed: bool) -> (InMemory, Story<WhiteBox, After<BookTwo>>) {
     let model = Model::builder("Bookings").aggregate(Booking).aggregate(Feed).policy(|_| FanOut);
     let model = if keyed {
@@ -217,15 +219,15 @@ fn fanned(keyed: bool) -> (InMemory, Story<WhiteBox, After<BookTwo>>) {
         model.policy(|_| NoteBookingsByInstance)
     };
     let acme = Feed::at("acme");
-    let booked = BookingEvent::Booked { org: "acme".into(), guest: None };
+    let booked = BookingEvent::Booked { org: "acme", guest: None };
     let story = Story::new()
-        .when(BookTwo { org: "acme".into() })
+        .when(BookTwo { org: "acme" })
         .then(&Booking::at("b-1"), [booked.clone()])
         .then(&Booking::at("b-2"), [booked])
         .then(
             &acme,
             [
-                FeedEvent::Noted { booking: "two".into(), route: None },
+                FeedEvent::Noted { booking: "two", route: None },
                 noted("b-1", "org"),
                 noted("b-2", "org"),
             ],

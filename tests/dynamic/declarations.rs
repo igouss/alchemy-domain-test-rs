@@ -13,9 +13,11 @@ use alchemy_domain_test::effects::Effects;
 use alchemy_domain_test::message::Defect;
 use alchemy_domain_test::model::{Consumer, DefinitionProblem};
 use alchemy_domain_test::rewrite::RewriteOptions;
+use alchemy_domain_test::story::story;
 use std::rc::Rc;
 
 #[test]
+#[story]
 fn a_view_spec_folds_each_source_once() {
     let counter_source = || ViewSourceSpec::new(Origin::Aggregate(Name::from("Counter")));
     let error = ModelSpec::new("Echoing")
@@ -30,8 +32,8 @@ fn a_view_spec_folds_each_source_once() {
     assert_eq!(
         error.problems,
         [DefinitionProblem::SourceTwice {
-            consumer: Consumer::View("Echoes".into()),
-            origin: Origin::Aggregate("Counter".into()),
+            consumer: Consumer::View("Echoes"),
+            origin: Origin::Aggregate("Counter"),
         }]
     );
 }
@@ -107,6 +109,7 @@ fn rewriting(model: ModelSpec) -> ModelSpec {
 /// An aggregate `Tally` declaring `Counted`, and a decision `Both` that
 /// reads `Counter` then `Tally` and records one event on each: the first
 /// declared, the second not.
+#[story]
 fn tallying(model: ModelSpec) -> ModelSpec {
     let tally =
         AggregateSpec::new("Tally", msg("Count", "", 0), |_: &mut Val, _: &Val, _: &_| Ok(()))
@@ -114,12 +117,7 @@ fn tallying(model: ModelSpec) -> ModelSpec {
     let both = DecisionSpec::new(
         "Both",
         "Both",
-        |_: &Val| {
-            Ok(vec![
-                (Name::from("Counter"), "c-1".to_string()),
-                (Name::from("Tally"), "t-1".to_string()),
-            ])
-        },
+        |_: &Val| Ok(vec![(Name::from("Counter"), "c-1"), (Name::from("Tally"), "t-1")]),
         |recording, _: &Val, _: &_| {
             recording.record(0, msg("Added", "c-1", 1))?;
             recording.record(1, msg("Loud", "t-1", 1))?;

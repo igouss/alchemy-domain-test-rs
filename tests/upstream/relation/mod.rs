@@ -86,12 +86,10 @@ fn a_relation_is_checked_and_asking_for_it_to_be_proved_fails() {
 /// Mirrors "a relation one decision breaks fails with the commands that
 /// break it": a member takes a seat, and the seat is cleared from under them.
 #[test]
+#[story]
 fn a_relation_one_decision_breaks_fails_with_the_commands_that_break_it() {
     let not = Verify::new(&InMemory::new(careless()))
-        .commands([
-            act(JoinClub { member: "m-1".into(), seat: "s-1".into() }),
-            act(ClearSeat { seat: "s-1".into() }),
-        ])
+        .commands([act(JoinClub { member: "m-1", seat: "s-1" }), act(ClearSeat { seat: "s-1" })])
         .walks(20, 12)
         .run()
         .expect_err("a seat is cleared from under its member");
@@ -191,6 +189,7 @@ impl Decision for Sit {
 /// the proof and found by the search": the search part. (The proof's
 /// `Bench.Vacate` is the relation prover, not ported.)
 #[test]
+#[story]
 fn an_aggregates_own_command_that_breaks_a_relation_is_found_by_the_search() {
     let park = Model::builder("Park")
         .aggregate(Member)
@@ -202,10 +201,7 @@ fn an_aggregates_own_command_that_breaks_a_relation_is_found_by_the_search() {
         .build()
         .expect("the park is well defined");
     let not = Verify::new(&InMemory::new(park))
-        .commands([
-            act(SitDown { member: "m-1".into(), bench: "b-1".into() }),
-            act(Vacate { id: "b-1".into() }),
-        ])
+        .commands([act(SitDown { member: "m-1", bench: "b-1" }), act(Vacate { id: "b-1" })])
         .walks(20, 12)
         .run()
         .expect_err("a bench empties itself under its member");

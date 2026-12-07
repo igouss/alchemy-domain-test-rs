@@ -10,6 +10,7 @@ use alchemy_domain_test::saga::SagaExpected;
 use model::*;
 
 #[test]
+#[story]
 fn a_run_that_completes_undoes_nothing() {
     Story::new()
         .given(&alice(), [WalletEvent::Opened { balance: 100 }])
@@ -24,6 +25,7 @@ fn a_run_that_completes_undoes_nothing() {
 
 // Saga.test.ts, "a failed step undoes the steps before it".
 #[test]
+#[story]
 fn a_failed_step_undoes_the_steps_before_it() {
     Story::new()
         .given(&alice(), [WalletEvent::Opened { balance: 100 }])
@@ -38,6 +40,7 @@ fn a_failed_step_undoes_the_steps_before_it() {
 
 // Saga.test.ts, "a refused first step rejects the saga".
 #[test]
+#[story]
 fn a_refused_first_step_rejects_the_run_with_nothing_to_undo() {
     Story::new()
         .given(&alice(), [WalletEvent::Opened { balance: 10 }])
@@ -71,16 +74,18 @@ impl Executes<Unwind> for Unwind {
 
 // Saga.test.ts, "a saga whose compensation dies reads as Died".
 #[test]
+#[story]
 fn a_run_whose_compensation_dies_reads_as_died() {
     let unwound = || Story::new().when(request(40)).then(&t1(), [requested(40)]);
     unwound().saga(Unwind, "t-1", SagaExpected::Died).check_on(&transfers(Unwind));
     unwound()
-        .saga(Unwind, "t-1", SagaStatus::Died("compensation failed".into()))
+        .saga(Unwind, "t-1", SagaStatus::Died("compensation failed"))
         .check_on(&transfers(Unwind));
 }
 
 // Saga.test.ts, "a saga whose compensation dies is reported as a death".
 #[test]
+#[story]
 fn a_run_whose_compensation_dies_is_reported_as_a_death() {
     let failed =
         Story::new().when(request(40)).outcome_on(&transfers(Unwind)).expect_err("the run died");
@@ -143,6 +148,7 @@ impl Executes<Hold> for Hold {
 }
 
 #[test]
+#[story]
 fn an_interrupted_run_undoes_its_steps_last_first_and_ends_interrupted() {
     Story::new()
         .given(&alice(), [WalletEvent::Opened { balance: 100 }])
@@ -150,7 +156,7 @@ fn an_interrupted_run_undoes_its_steps_last_first_and_ends_interrupted() {
         .then(&t1(), [requested(40)])
         .then(&alice(), [debited(40), debited(1)])
         .saga(Hold, "t-1", SagaStatus::Running)
-        .when(CancelTransfer { id: "t-1".into() })
+        .when(CancelTransfer { id: "t-1" })
         .then(&t1(), [TransferEvent::Cancelled])
         // The run is interrupted, but none of its compensations' waits is.
         .call(|notify: &Notify| notify.amount == 1)
@@ -190,6 +196,7 @@ impl Executes<Ask> for Ask {
 }
 
 #[test]
+#[story]
 fn a_run_that_dies_undoes_its_steps_and_ends_died_with_its_own_defect() {
     Story::new()
         .given(&alice(), [WalletEvent::Opened { balance: 100 }])
@@ -199,7 +206,7 @@ fn a_run_that_dies_undoes_its_steps_and_ends_died_with_its_own_defect() {
         .call(|notify: &Notify| notify.amount == 40)
         .die::<Notify>("socket closed")
         .then(&alice(), [refunded(40)])
-        .saga(Ask, "t-1", SagaStatus::Died("socket closed".into()))
+        .saga(Ask, "t-1", SagaStatus::Died("socket closed"))
         .check_on(&transfers(Ask).stub::<Notify>());
 }
 
@@ -219,6 +226,7 @@ impl Reacts<Transfer> for Careless {
 }
 
 #[test]
+#[story]
 fn a_compensation_outside_a_saga_run_is_a_defect() {
     let model =
         Model::builder("Careless").aggregate(Transfer).policy(|_| Careless).build().unwrap();
@@ -260,13 +268,14 @@ impl Executes<Spill> for Spill {
 
 // Effect closes a workflow's scope by running every finalizer, whichever fail.
 #[test]
+#[story]
 fn a_compensation_that_dies_does_not_stop_the_ones_registered_before_it() {
     Story::new()
         .given(&alice(), [WalletEvent::Opened { balance: 100 }])
         .when(request(40))
         .then(&t1(), [requested(40)])
         .then(&alice(), [debited(40), refunded(40)])
-        .saga(Spill, "t-1", SagaStatus::Died("compensation failed".into()))
+        .saga(Spill, "t-1", SagaStatus::Died("compensation failed"))
         .check_on(&transfers(Spill));
 }
 
@@ -296,6 +305,7 @@ impl Executes<Fumble> for Fumble {
 // (effect/dist/workflow/Workflow.js, `Cause.combine(result.exit.cause, closeCause)`),
 // and a run reads as the first defect of it (Story.ts `exitJson`, `Cause.squash`).
 #[test]
+#[story]
 fn a_run_that_dies_keeps_its_own_defect_over_its_compensations() {
     Story::new()
         .given(&alice(), [WalletEvent::Opened { balance: 100 }])
@@ -304,7 +314,7 @@ fn a_run_that_dies_keeps_its_own_defect_over_its_compensations() {
         .then(&alice(), [debited(40)])
         .call(|notify: &Notify| notify.amount == 40)
         .die::<Notify>("socket closed")
-        .saga(Fumble, "t-1", SagaStatus::Died("socket closed".into()))
+        .saga(Fumble, "t-1", SagaStatus::Died("socket closed"))
         .check_on(&transfers(Fumble).stub::<Notify>());
 }
 
@@ -336,6 +346,7 @@ impl Executes<Quit> for Quit {
 }
 
 #[test]
+#[story]
 fn a_run_interrupted_as_it_returns_its_output_undoes_its_steps() {
     Story::new()
         .given(&alice(), [WalletEvent::Opened { balance: 100 }])
@@ -375,6 +386,7 @@ impl Executes<Late> for Late {
 }
 
 #[test]
+#[story]
 fn a_compensation_registered_while_compensations_run_runs_too() {
     Story::new()
         .given(&alice(), [WalletEvent::Opened { balance: 100 }])

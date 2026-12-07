@@ -14,30 +14,14 @@ use alchemy_domain_test::query::PageOptions;
 use alchemy_domain_test::story::{Probe, Violation};
 use todo_service::*;
 
-fn add(id: &str, title: &str) -> AddTodo {
-    AddTodo { id: id.into(), title: title.into() }
-}
-
-fn complete(id: &str) -> CompleteTodo {
-    CompleteTodo { id: id.into() }
-}
-
-fn remove(id: &str) -> RemoveTodo {
-    RemoveTodo { id: id.into() }
-}
-
 fn at(text: &str) -> Timestamp {
     Timestamp::parse(text).expect("a time")
-}
-
-/// A todo as the service answers it, added at `added`.
-fn todo(id: &str, title: &str, done: bool, added: Timestamp) -> Todo {
-    Todo { id: id.into(), title: title.into(), done, added }
 }
 
 /// The story a verification of the store that miscounts reports: a todo
 /// added at `added` (with the clock moved there first, if it is not when
 /// the clock starts), completed twice, then `ending`.
+#[story]
 fn completed_twice(added: &str, ending: &str) -> String {
     let clock = if added == "2026-01-01T00:00:00.000Z" {
         String::new()

@@ -130,12 +130,13 @@ fn ledger() -> InMemory {
     InMemory::new(Model::builder("Bank").aggregate(Ledger).build().unwrap())
 }
 
+#[story]
 fn moves() -> Verify {
     Verify::new(&ledger())
         .commands([
-            act(Deposit { amount: 50.into() }),
-            act(Withdraw { amount: 30.into() }),
-            act(Withdraw { amount: 80.into() }),
+            act(Deposit { amount: 50 }),
+            act(Withdraw { amount: 30 }),
+            act(Withdraw { amount: 80 }),
         ])
         .walks(5, 6)
 }

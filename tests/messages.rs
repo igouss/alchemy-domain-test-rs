@@ -2,6 +2,7 @@
 //! by; and its visit of every field for a sealed value still plain.
 
 use alchemy_domain_test::message::{Message, Never, Redacted, VariantTags, Variants};
+use alchemy_domain_test::story::story;
 use alchemy_domain_test::variants;
 use alchemy_domain_test::vault::Sealed;
 use std::collections::BTreeMap;
@@ -77,9 +78,10 @@ fn variants_named_by_any_path_hold_the_tags_their_events_carry() {
 }
 
 #[test]
+#[story]
 fn a_generic_enum_is_tagged_and_named_as_any_other() {
     const RIGHT: Variants<Either<i64, String>> = variants![Either::Right];
-    let event: Either<i64, String> = Either::Right("paid".into());
+    let event: Either<i64, String> = Either::Right("paid");
     assert_eq!(Either::<i64, String>::Left(1).tag(), "Left");
     assert_eq!(event.tag(), "Right");
     assert_eq!(RIGHT.tags().into_iter().flatten().collect::<Vec<_>>(), [event.tag()]);

@@ -85,7 +85,7 @@ impl Sends<DepositMoney> for CrudBank {
         _: &Services,
     ) -> impl Future<Output = Exit<Balance, DepositRejection>> {
         ready(if deposit.amount > 10_000 {
-            Exit::Failure(DepositRejection::TooLarge { max: 10_000.into() })
+            Exit::Failure(DepositRejection::TooLarge { max: Int::new(10_000) })
         } else {
             let balance = self.account(&deposit.account_id).balance + deposit.amount;
             self.moved(&deposit.account_id, MovementKind::Deposit, deposit.amount, balance);
@@ -184,8 +184,9 @@ fn page_of(
 }
 
 /// The event-sourced bank in memory, its fraud checks scoring every withdrawal as safe.
+#[story]
 fn model_bank() -> InMemory {
-    InMemory::new(bank()).adapter::<Score, _, _>(|_| async { Ok(Scored { risk: 0.into() }) })
+    InMemory::new(bank()).adapter::<Score, _, _>(|_| async { Ok(Scored { risk: 0 }) })
 }
 
 fn open(account: &str, owner: &str) -> OpenAccount {
@@ -196,30 +197,6 @@ fn open(account: &str, owner: &str) -> OpenAccount {
     }
 }
 
-fn deposit(account: &str, amount: i64) -> DepositMoney {
-    DepositMoney { account_id: account.into(), amount: amount.into() }
-}
-
-fn withdraw(account: &str, amount: i64) -> WithdrawMoney {
-    WithdrawMoney { account_id: account.into(), amount: amount.into() }
-}
-
-fn balance(balance: i64) -> Balance {
-    Balance { balance: balance.into() }
-}
-
-fn of(account: &str) -> ForAccount {
-    ForAccount { account: account.into() }
-}
-
-fn customer(name: &str) -> CurrentActor {
-    CurrentActor::Customer(name.into())
-}
-
 fn at(text: &str) -> Timestamp {
     Timestamp::parse(text).expect("a time")
-}
-
-fn add(id: &str, title: &str) -> todo_service::AddTodo {
-    todo_service::AddTodo { id: id.into(), title: title.into() }
 }

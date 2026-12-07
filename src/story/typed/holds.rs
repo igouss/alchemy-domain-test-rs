@@ -15,18 +15,22 @@ impl<R, L> Story<R, L> {
     /// # use alchemy_domain_test::prelude::*;
     /// # use alchemy_domain_test::story::{Probe, Violation};
     /// # use bank_domain::*;
+    /// #[story]
     /// async fn a_total_is_never_negative(probe: &mut Probe<'_>) -> Result<(), Violation> {
-    ///     let total = probe.query(AccountTotal, ForAccount { account: "a-1".into() }).await?;
+    ///     let total = probe.query(AccountTotal, ForAccount { account: "a-1" }).await?;
     ///     if total.total < 0 {
-    ///         return Err(format!("the total is {:?}", total.total).into());
+    ///         return Err(Violation::new(format!("the total is {:?}", total.total)));
     ///     }
     ///     Ok(())
     /// }
     ///
-    /// Story::new()
-    ///     .when(DepositMoney { account_id: "a-1".into(), amount: 100.into() })
-    ///     .holds("ATotalIsNeverNegative", a_total_is_never_negative)
-    ///     .check_on(&InMemory::new(bank()));
+    /// #[story]
+    /// fn main() {
+    ///     Story::new()
+    ///         .when(DepositMoney { account_id: "a-1", amount: 100 })
+    ///         .holds("ATotalIsNeverNegative", a_total_is_never_negative)
+    ///         .check_on(&InMemory::new(bank()));
+    /// }
     /// ```
     pub fn holds(
         self,

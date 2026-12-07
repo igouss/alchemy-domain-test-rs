@@ -265,6 +265,7 @@ impl Handles<Early> for Seasons {
 }
 
 #[test]
+#[story]
 fn a_rule_broken_at_some_times_only_is_violated_at_a_time_the_printed_story_reproduces() {
     let proof = Prove::new(Seasons).run();
     let Verdict::Violated(found) = proof.verdict("NonNegative", "Early").unwrap() else {
@@ -367,6 +368,7 @@ impl Handles<Late> for Futures {
 }
 
 #[test]
+#[story]
 fn verify_sends_a_counterexample_at_its_time_and_breaks_a_rule_broken_at_later_times_only() {
     // On the search's own clock (2026) Late records 1. The proof's
     // counterexample is at a time from 2030 on: the search moves its clock
@@ -392,7 +394,7 @@ fn verify_sends_a_counterexample_at_its_time_and_breaks_a_rule_broken_at_later_t
             _ => None,
         })
         .unwrap_or_else(|| panic!("the story moves the clock\n{not}"));
-    assert_eq!(story_of.get(at + 1), Some(&ScriptStep::When("Late".into())), "{not}");
+    assert_eq!(story_of.get(at + 1), Some(&ScriptStep::When("Late")), "{not}");
     assert!(now >= LATER, "{not}");
     // The printed story runs as it says: at that time Late records -1.
     Story::new().clock(now).when(Late).then(&Futures::at("one"), [Int::new(-1)]).check_on(&model);

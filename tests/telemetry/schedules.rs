@@ -6,9 +6,10 @@ use alchemy_domain_test::story::{After, WhiteBox};
 use alchemy_domain_test::telemetry::{Counter, SpanKind};
 use std::time::Duration;
 
+#[story]
 fn requested() -> Story<WhiteBox, After<RequestStatement>> {
     Story::new()
-        .when(RequestStatement { account_id: "a-1".into() })
+        .when(RequestStatement { account_id: "a-1" })
         .then(&Statement::at("a-1"), [StatementEvent::StatementRequested])
 }
 
@@ -67,10 +68,11 @@ fn a_scheduled_command_falls_due_with_no_send() {
 }
 
 #[test]
+#[story]
 fn an_unschedule_is_the_policys_child() {
     let (story, recorder) = traced();
     requested()
-        .when(CancelStatement { account_id: "a-1".into() })
+        .when(CancelStatement { account_id: "a-1" })
         .then(&Statement::at("a-1"), [StatementEvent::StatementCancelled])
         .advance(Duration::from_hours(24))
         .then_nothing(&Statement::at("a-1"))

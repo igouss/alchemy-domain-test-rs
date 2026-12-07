@@ -64,38 +64,37 @@ fn envelope() -> Envelope<'static> {
 
 /// The same code, run concretely: the story of docs/stories.md.
 #[test]
+#[story]
 fn the_same_code_runs_concretely() {
-    let ann = Services::default().with(CurrentActor::Customer("ann".into()));
-    let bob = Services::default().with(CurrentActor::Customer("bob".into()));
-    let state = AccountState { owner: Some("ann".into()), balance: 100.into(), flagged: false };
+    let ann = Services::default().with(CurrentActor::Customer("ann"));
+    let bob = Services::default().with(CurrentActor::Customer("bob"));
+    let state = AccountState { owner: Some("ann"), balance: 100, flagged: false };
     let withdrawn = Account::decide(
         &state,
-        &WithdrawMoney { account_id: "a-1".into(), amount: 30.into() },
+        &WithdrawMoney { account_id: "a-1", amount: 30 },
         &Cx::new(Timestamp::from_millis(0), "cmd-1", &ann),
     );
-    assert_eq!(
-        withdrawn,
-        Ok(vec![AccountEvent::MoneyWithdrawn { amount: 30.into(), balance_after: 70.into() }])
-    );
+    assert_eq!(withdrawn, Ok(vec![AccountEvent::MoneyWithdrawn { amount: 30, balance_after: 70 }]));
     let refused = Account::decide(
         &state,
-        &WithdrawMoney { account_id: "a-1".into(), amount: 30.into() },
+        &WithdrawMoney { account_id: "a-1", amount: 30 },
         &Cx::new(Timestamp::from_millis(0), "cmd-1", &bob),
     );
     assert_eq!(refused, Err(WithdrawRejection::NotOwner));
     assert_eq!(
         Account::evolve(state, &withdrawn.unwrap()[0], &envelope()),
-        AccountState { owner: Some("ann".into()), balance: 70.into(), flagged: false }
+        AccountState { owner: Some("ann"), balance: 70, flagged: false }
     );
 }
 
 #[test]
 #[should_panic(expected = "Int subtraction overflowed")]
+#[story]
 fn concrete_overflow_panics_as_it_does_in_a_proof() {
-    let state = AccountState { owner: None, balance: 1.into(), flagged: false };
+    let state = AccountState { owner: None, balance: 1, flagged: false };
     let _ = Account::decide(
         &state,
-        &WithdrawMoney { account_id: "a".into(), amount: i64::MIN.into() },
+        &WithdrawMoney { account_id: "a", amount: Int::new(i64::MIN) },
         &Cx::new(Timestamp::from_millis(0), "cmd-1", &Services::default()),
     );
 }

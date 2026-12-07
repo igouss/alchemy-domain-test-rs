@@ -8,31 +8,6 @@ has accounted for every outcome.
 
 ```rust
 #[test]
-fn deposits_and_replies_with_the_balance() {
-    let account = Account::at("a-1");
-    Story::new()
-        .given(&account, [AccountEvent::MoneyDeposited { amount: 50.into(), balance_after: 50.into() }])
-        .when(DepositMoney { account_id: "a-1".into(), amount: 100.into() })
-        .then(&account, [AccountEvent::MoneyDeposited { amount: 100.into(), balance_after: 150.into() }])
-        .replied(Balance { balance: 150.into() })
-        .when(DepositMoney { account_id: "a-1".into(), amount: 20_000.into() })
-        .rejected(DepositRejection::TooLarge { max: 10_000.into() })
-        .check_on(&InMemory::new(bank()));
-}
-```
-
-### Bare literals: `#[story]`
-
-Under `#[story]` the same story writes its literals bare, as upstream's do. A literal in a struct literal's field or
-in a constructor's argument (`Some("sam")`, `CurrentActor::Customer("sam")`), or in an array, tuple or `vec![..]`
-there, becomes the type that place declares, through `IntLiteral`, `StrLiteral` or `FloatLiteral`: an `Int` takes
-any `i64`, a `Str`, a `String` or a `Redacted<Str>` a string, an integer type an integer. Function and method
-arguments (`Account::at("a-1")`), patterns, consts and suffixed literals (`5_u8`) are left as written, and a literal
-its place cannot take is an error on the literal (``a string literal cannot be a `Int` ``). `#[story]` only
-rewrites, so a test is `#[test] #[story]`; it also goes on a helper, an impl, an inline module or a doc test's `main`.
-
-```rust
-#[test]
 #[story]
 fn deposits_and_replies_with_the_balance() {
     let account = Account::at("a-1");
@@ -46,6 +21,18 @@ fn deposits_and_replies_with_the_balance() {
         .check_on(&InMemory::new(bank()));
 }
 ```
+
+### Bare literals: `#[story]`
+
+Under `#[story]` a story writes its literals bare, as upstream's do. A literal in a struct literal's field or
+in a constructor's argument (`Some("sam")`, `CurrentActor::Customer("sam")`), or in an array, tuple or `vec![..]`
+there, becomes the type that place declares, through `IntLiteral`, `StrLiteral` or `FloatLiteral`: an `Int` takes
+any `i64`, a `Str`, a `String` or a `Redacted<Str>` a string, an integer type an integer, and so do a `Defect`
+(its message, as in `SagaStatus::Died("the line dropped")`), a block's `Name` and a recorded span's
+`AttributeValue`. Function and method arguments (`Account::at("a-1")`), patterns, consts and suffixed literals (`5_u8`) are left as written, and a literal
+its place cannot take is an error on the literal (``a string literal cannot be a `Int` ``). `#[story]` only
+rewrites, so a test is `#[test] #[story]`; it also goes on a helper, an impl, an inline module or a doc test's `main`.
+Every story in this guide is written so; its snippets leave out the attributed fn around their steps.
 
 `evolve` gets each event's `Envelope`: its instance, stream, number on the stream, commit time (`at()`),
 command id and correlation id (the flow it belongs to: see "Telemetry"), as upstream's does, for state kept by commit time (a daily limit, say). In a proof the commit time

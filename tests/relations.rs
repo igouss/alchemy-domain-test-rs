@@ -61,11 +61,8 @@ fn one_each(handles: (Instance<'_, Handle>, Instance<'_, Handle>)) -> bool {
     first.state.owner != second.state.owner
 }
 
-fn claim(handle: &str, owner: &str) -> alchemy_domain_test::verify::Action {
-    act(Claim { handle: handle.into(), owner: owner.into() })
-}
-
 #[test]
+#[story]
 fn an_aggregate_named_twice_is_two_instances_of_it() {
     let model = InMemory::new(
         Model::builder("Handles")
@@ -75,27 +72,34 @@ fn an_aggregate_named_twice_is_two_instances_of_it() {
             .expect("the handles are well defined"),
     );
     let report = Verify::new(&model)
-        .commands([claim("ann", "a"), claim("bob", "b")])
+        .commands([
+            act(Claim { handle: "ann", owner: "a" }),
+            act(Claim { handle: "bob", owner: "b" }),
+        ])
         .walks(0, 0)
         .run()
         .expect("each holds one handle");
     assert_eq!(report.rules[0].kind, RuleKind::Relation);
     assert_eq!(report.rules[0].standing, Standing::Checked);
     let not = Verify::new(&model)
-        .commands([claim("ann", "a"), claim("bob", "a")])
+        .commands([
+            act(Claim { handle: "ann", owner: "a" }),
+            act(Claim { handle: "bob", owner: "a" }),
+        ])
         .walks(0, 0)
         .run()
         .expect_err("a holds two handles");
     assert_eq!(
         not.report.rules[0].story.as_ref().expect("the relation is broken"),
         &[
-            ScriptStep::When("Claim { handle: \"ann\", owner: \"a\" }".into()),
-            ScriptStep::When("Claim { handle: \"bob\", owner: \"a\" }".into()),
+            ScriptStep::When("Claim { handle: \"ann\", owner: \"a\" }"),
+            ScriptStep::When("Claim { handle: \"bob\", owner: \"a\" }"),
         ]
     );
 }
 
 #[test]
+#[story]
 fn a_relation_over_an_aggregate_the_model_lacks_is_refused() {
     let refused = Model::builder("Handles")
         .relation("Owned", (Handle,), |(handle,)| !handle.id().is_empty())
@@ -104,11 +108,11 @@ fn a_relation_over_an_aggregate_the_model_lacks_is_refused() {
     assert_eq!(
         refused.problems,
         [DefinitionProblem::Unhosted {
-            by: OnAggregate::Relation("Owned".into()),
+            by: OnAggregate::Relation("Owned"),
             why: NotInModel::Absent {
-                model: "Handles".into(),
+                model: "Handles",
                 kind: BlockKind::Aggregate,
-                name: "Handle".into(),
+                name: "Handle",
             },
         }]
     );

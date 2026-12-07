@@ -16,12 +16,12 @@ and histogram observations. Its ids count up, as hex at OpenTelemetry's widths (
 ```rust
 let recorder = Recorder::new();
 Story::new()
-    .when(DepositMoney { account_id: "a-1".into(), amount: 20_000.into() })
-    .rejected(DepositRejection::TooLarge { max: 10_000.into() })
+    .when(DepositMoney { account_id: "a-1", amount: 20_000 })
+    .rejected(DepositRejection::TooLarge { max: 10_000 })
     .check_on(&InMemory::new(bank()).telemetry(recorder.clone()));
 
 let decide = recorder.one("Domain.decide Account.DepositMoney").unwrap();
-assert_eq!(decide.attribute(DomainAttribute::Outcome), Some(&"TooLarge".into()));
+assert_eq!(decide.attribute(DomainAttribute::Outcome), Some(&"TooLarge"));
 ```
 
 (The same example is a doctest of `Recorder`, so it compiles.)

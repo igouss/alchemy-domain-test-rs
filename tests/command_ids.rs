@@ -84,31 +84,28 @@ fn in_memory() -> InMemory {
     InMemory::new(Model::builder("Counters").aggregate(Counter).policy(|_| Echo).build().unwrap())
 }
 
-fn added(by: i64, command_id: &str, version: i64) -> CounterEvent {
-    CounterEvent::Added { by, command_id: command_id.into(), version }
-}
-
-fn add(id: &str, by: i64) -> Add {
-    Add { id: id.into(), by }
-}
-
 #[test]
+#[story]
 fn decide_sees_the_id_a_command_is_sent_under_and_its_instances_version() {
     Story::new()
-        .when(add("c-3", 1))
-        .then(&Counter::at("c-3"), [added(1, "story:1", 0)])
-        .when_as("mine", add("c-3", 2))
-        .then(&Counter::at("c-3"), [added(2, "mine", 1)])
+        .when(Add { id: "c-3", by: 1 })
+        .then(
+            &Counter::at("c-3"),
+            [CounterEvent::Added { by: 1, command_id: "story:1", version: 0 }],
+        )
+        .when_as("mine", Add { id: "c-3", by: 2 })
+        .then(&Counter::at("c-3"), [CounterEvent::Added { by: 2, command_id: "mine", version: 1 }])
         .check_on(&in_memory());
 }
 
 #[test]
+#[story]
 fn a_command_sent_again_under_its_id_is_answered_its_first_receipt_and_decided_no_more() {
     Story::new()
-        .when_as("first", add("c-1", 1))
-        .then(&Counter::at("c-1"), [added(1, "first", 0)])
-        .then(&Counter::at("c-2"), [added(10, "echo", 0)])
-        .when_as("first", add("c-1", 1))
+        .when_as("first", Add { id: "c-1", by: 1 })
+        .then(&Counter::at("c-1"), [CounterEvent::Added { by: 1, command_id: "first", version: 0 }])
+        .then(&Counter::at("c-2"), [CounterEvent::Added { by: 10, command_id: "echo", version: 0 }])
+        .when_as("first", Add { id: "c-1", by: 1 })
         .replied(1)
         // Nothing is committed again, so the policy does not run again.
         .then_nothing(&Counter::at("c-1"))
@@ -117,16 +114,17 @@ fn a_command_sent_again_under_its_id_is_answered_its_first_receipt_and_decided_n
 }
 
 #[test]
+#[story]
 fn another_command_under_a_taken_id_is_not_applied_and_is_rejected_as_reused() {
     Story::new()
-        .when_as("mine", add("c-3", 1))
-        .when_as("mine", add("c-3", 5))
+        .when_as("mine", Add { id: "c-3", by: 1 })
+        .when_as("mine", Add { id: "c-3", by: 5 })
         .reused("mine")
-        .then(&Counter::at("c-3"), [added(1, "mine", 0)])
+        .then(&Counter::at("c-3"), [CounterEvent::Added { by: 1, command_id: "mine", version: 0 }])
         .check_on(&in_memory());
     let failed = Story::new()
-        .when_as("mine", add("c-3", 1))
-        .when_as("mine", add("c-3", 5))
+        .when_as("mine", Add { id: "c-3", by: 1 })
+        .when_as("mine", Add { id: "c-3", by: 5 })
         .outcome_on(&in_memory())
         .expect_err("the reuse is a rejection no step asserts");
     assert_eq!(
@@ -136,20 +134,37 @@ fn another_command_under_a_taken_id_is_not_applied_and_is_rejected_as_reused() {
 }
 
 #[test]
+#[story]
 fn a_policy_sends_under_an_id_of_its_own_once_and_learns_when_another_command_took_it() {
     Story::new()
-        .when(add("c-1", 1))
-        .then(&Counter::at("c-1"), [added(1, "story:1", 0)])
-        .then(&Counter::at("c-2"), [added(10, "echo", 0)])
+        .when(Add { id: "c-1", by: 1 })
+        .then(
+            &Counter::at("c-1"),
+            [CounterEvent::Added { by: 1, command_id: "story:1", version: 0 }],
+        )
+        .then(&Counter::at("c-2"), [CounterEvent::Added { by: 10, command_id: "echo", version: 0 }])
         // The same command under `echo`: answered its first receipt.
-        .when(add("c-1", 1))
-        .then(&Counter::at("c-1"), [added(1, "story:4", 1)])
+        .when(Add { id: "c-1", by: 1 })
+        .then(
+            &Counter::at("c-1"),
+            [CounterEvent::Added { by: 1, command_id: "story:4", version: 1 }],
+        )
         .then_nothing(&Counter::at("c-2"))
         .then_nothing(&Counter::at("reused"))
         // Another command under `echo`: not applied.
-        .when(add("c-1", 2))
-        .then(&Counter::at("c-1"), [added(2, "story:8", 2)])
+        .when(Add { id: "c-1", by: 2 })
+        .then(
+            &Counter::at("c-1"),
+            [CounterEvent::Added { by: 2, command_id: "story:8", version: 2 }],
+        )
         .then_nothing(&Counter::at("c-2"))
-        .then(&Counter::at("reused"), [added(0, "policy Echo ← Added (Counter/c-1#3):1", 0)])
+        .then(
+            &Counter::at("reused"),
+            [CounterEvent::Added {
+                by: 0,
+                command_id: "policy Echo ← Added (Counter/c-1#3):1",
+                version: 0,
+            }],
+        )
         .check_on(&in_memory());
 }

@@ -1,19 +1,20 @@
 //! A counterexample a random walk finds is shrunk to a shortest one before
 //! it is reported.
 
-use super::{add, complete, completed_twice, indented, remove, the_counts_add_up};
+use super::{completed_twice, indented, the_counts_add_up};
 use alchemy_domain_test::driver::AppDriver;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::verify::{Action, DriverReport, Found, NotVerified};
 use todo_service::*;
 
+#[story]
 fn actions() -> [Action; 5] {
     [
-        act(add("t-1", "milk")),
-        act(add("t-2", "eggs")),
-        act(complete("t-1")),
-        act(remove("t-1")),
-        act(complete("t-2")),
+        act(AddTodo { id: "t-1", title: "milk" }),
+        act(AddTodo { id: "t-2", title: "eggs" }),
+        act(CompleteTodo { id: "t-1" }),
+        act(RemoveTodo { id: "t-1" }),
+        act(CompleteTodo { id: "t-2" }),
     ]
 }
 

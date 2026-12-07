@@ -77,12 +77,15 @@
 //!     }
 //! }
 //!
-//! let fixture = BTreeMap::from([("t-0".to_string(), "bread".to_string())]);
-//! Story::new()
-//!     .when(AddTodo { id: "t-1".into(), title: "milk".into() })
-//!     .replied(())
-//!     .query(Titles, (), vec!["bread".to_string(), "milk".to_string()])
-//!     .check_on(&AppDriver::<Todos>::new(fixture));
+//! #[story]
+//! fn main() {
+//!     let fixture = BTreeMap::from([("t-0".to_string(), "bread".to_string())]);
+//!     Story::new()
+//!         .when(AddTodo { id: "t-1", title: "milk" })
+//!         .replied(())
+//!         .query(Titles, (), vec!["bread".to_string(), "milk".to_string()])
+//!         .check_on(&AppDriver::<Todos>::new(fixture));
+//! }
 //! ```
 //!
 //! The trait itself is erased: commands and queries cross it as [`Val`]s

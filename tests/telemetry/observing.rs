@@ -35,6 +35,7 @@ fn balance() -> Val {
 }
 
 #[test]
+#[story]
 fn a_saga_that_observes_its_runs_is_told_its_cause_and_the_runtime_records_no_run() {
     // What the handler is told, and the span it opens for its run (as
     // upstream's `observeRun` does), around what it sends.
@@ -72,7 +73,7 @@ fn a_saga_that_observes_its_runs_is_told_its_cause_and_the_runtime_records_no_ru
 
     // Its flow is named after its key, and it was started in the test's span;
     // the runtime opened no span for it.
-    let cause = RunCause { correlation_id: "run-1".into(), trace: Some(test) };
+    let cause = RunCause { correlation_id: "run-1", trace: Some(test) };
     assert_eq!(*told.borrow(), [(Some(cause), None)]);
     assert_eq!(recorder.named("Domain.saga Echo"), Vec::new());
     assert!(recorder.counters().iter().all(|(counter, _, _)| *counter != Counter::Runs));

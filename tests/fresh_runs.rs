@@ -171,19 +171,19 @@ fn in_memory(builds: &Rc<Cell<usize>>) -> InMemory {
     )
 }
 
-fn noted(by: &str) -> BookEvent {
-    BookEvent::Noted { by: by.into() }
-}
-
 #[test]
+#[story]
 fn each_order_a_story_explores_writes_a_store_of_its_own() {
     let builds = Rc::default();
     let story = in_memory(&builds);
     assert_eq!(builds.get(), 0, "declaring the projection built none");
     Story::new()
-        .when(Open { id: "d-1".into() })
+        .when(Open { id: "d-1" })
         .then(&Desk::at("d-1"), [DeskEvent::Opened])
-        .then(&Book::at("all"), [any_order([noted("First"), noted("Second")])])
+        .then(
+            &Book::at("all"),
+            [any_order([BookEvent::Noted { by: "First" }, BookEvent::Noted { by: "Second" }])],
+        )
         .query(NoteCount, (), 2)
         .resource::<Rows>(|rows| {
             *rows.0.borrow() == ["Book/all#1".to_string(), "Book/all#2".to_string()]
@@ -225,6 +225,7 @@ impl Reacts<Desk> for Counting {
 }
 
 #[test]
+#[story]
 fn a_policy_is_built_afresh_for_each_run_and_never_to_declare_it() {
     let in_memory = InMemory::new(
         Model::builder("Counted")
@@ -239,10 +240,13 @@ fn a_policy_is_built_afresh_for_each_run_and_never_to_declare_it() {
     // Two writers to the book: the story runs both orders, and in each the
     // policy has seen exactly one opening, the run's own.
     let scenario = || {
-        Story::new()
-            .when(Open { id: "d-1".into() })
-            .then(&Desk::at("d-1"), [DeskEvent::Opened])
-            .then(&Book::at("all"), [any_order([noted("First"), noted("Counting, opening 1")])])
+        Story::new().when(Open { id: "d-1" }).then(&Desk::at("d-1"), [DeskEvent::Opened]).then(
+            &Book::at("all"),
+            [any_order([
+                BookEvent::Noted { by: "First" },
+                BookEvent::Noted { by: "Counting, opening 1" },
+            ])],
+        )
     };
     scenario().check_on(&in_memory);
     // One for each of its two orders.
@@ -253,15 +257,17 @@ fn a_policy_is_built_afresh_for_each_run_and_never_to_declare_it() {
 }
 
 #[test]
+#[story]
 fn each_sequence_verify_runs_writes_a_store_of_its_own() {
     Verify::new(&in_memory(&Rc::default()))
-        .commands([act(Open { id: "d-1".into() })])
+        .commands([act(Open { id: "d-1" })])
         .walks(4, 2)
         .run()
         .expect("no sequence sees another's rows");
 }
 
 #[test]
+#[story]
 fn a_resource_no_handler_shares_fails_the_step() {
     let failure = Story::new()
         .resource::<String>(|_| true)
@@ -271,9 +277,10 @@ fn a_resource_no_handler_shares_fails_the_step() {
 }
 
 #[test]
+#[story]
 fn a_resource_that_fails_its_check_fails_the_step() {
     let failure = Story::new()
-        .when(Open { id: "d-1".into() })
+        .when(Open { id: "d-1" })
         .resource::<Rows>(|rows| rows.0.borrow().is_empty())
         .outcome_on(&in_memory(&Rc::default()))
         .expect_err("the notes are written");
@@ -357,16 +364,17 @@ fn waiting(live: &Rc<Cell<i64>>) -> InMemory {
 }
 
 #[test]
+#[story]
 fn a_run_that_ends_with_a_saga_still_waiting_lets_go_of_what_it_built() {
     let live = Rc::new(Cell::new(0));
     Story::new()
-        .when(Open { id: "d-1".into() })
+        .when(Open { id: "d-1" })
         .then(&Desk::at("d-1"), [DeskEvent::Opened])
         .saga(Waits, "d-1", SagaStatus::Running)
         .check_on(&waiting(&live));
     assert_eq!(live.get(), 0, "the run's resources are dropped with it");
     Verify::new(&waiting(&live))
-        .commands([act(Open { id: "d-1".into() })])
+        .commands([act(Open { id: "d-1" })])
         .walks(4, 2)
         .run()
         .expect("nothing to break");

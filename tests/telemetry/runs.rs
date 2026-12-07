@@ -13,21 +13,23 @@ fn runs(recorder: &Recorder, first: &str) -> usize {
 }
 
 #[test]
+#[story]
 fn a_story_with_one_order_runs_once() {
     let (story, recorder) = traced();
     let a1 = Account::at("a-1");
     Story::new()
-        .given(&a1, [deposited(5000, 5000)])
-        .when(withdraw("a-1", 2000))
-        .then(&a1, [withdrawn(2000, 3000)])
+        .given(&a1, [AccountEvent::MoneyDeposited { amount: 5000, balance_after: 5000 }])
+        .when(WithdrawMoney { account_id: "a-1", amount: 2000 })
+        .then(&a1, [AccountEvent::MoneyWithdrawn { amount: 2000, balance_after: 3000 }])
         .call(|score: &Score| score.account_id == "a-1")
-        .succeed::<Score>(Scored { risk: 95.into() })
-        .then(&a1, [AccountEvent::AccountFlagged { risk: 95.into() }])
+        .succeed::<Score>(Scored { risk: 95 })
+        .then(&a1, [AccountEvent::AccountFlagged { risk: 95 }])
         .check_on(&story);
     assert_eq!(runs(&recorder, "Domain.send Account.WithdrawMoney"), 1);
 }
 
 #[test]
+#[story]
 fn every_run_of_a_story_is_recorded_in_traces_of_its_own() {
     let recorder = Recorder::new();
     Story::new()
@@ -53,21 +55,17 @@ fn every_run_of_a_story_is_recorded_in_traces_of_its_own() {
 }
 
 #[test]
+#[story]
 fn a_verification_records_nothing() {
     let (story, recorder) = traced();
     Verify::new(&story)
         .commands([
-            act(deposit("a-1", 700)),
-            act(withdraw("a-1", 400)),
-            act(withdraw("a-1", 1500)),
-            act(RequestTransfer {
-                transfer_id: "t-1".into(),
-                from: "a-1".into(),
-                to: "a-2".into(),
-                amount: 300.into(),
-            }),
+            act(DepositMoney { account_id: "a-1", amount: 700 }),
+            act(WithdrawMoney { account_id: "a-1", amount: 400 }),
+            act(WithdrawMoney { account_id: "a-1", amount: 1500 }),
+            act(RequestTransfer { transfer_id: "t-1", from: "a-1", to: "a-2", amount: 300 }),
         ])
-        .answers::<Score>([Ok(Scored { risk: 99.into() })])
+        .answers::<Score>([Ok(Scored { risk: 99 })])
         .depth(3)
         .walks(10, 3)
         .run()

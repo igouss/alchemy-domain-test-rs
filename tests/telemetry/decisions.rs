@@ -7,6 +7,7 @@ use super::*;
 use alchemy_domain_test::telemetry::{Counter, SpanKind};
 
 #[test]
+#[story]
 fn a_decision_is_sent_and_decided_under_its_name() {
     let (w1, w2) = (Wallet::at("w-1"), Wallet::at("w-2"));
     let recorder = Recorder::new();
@@ -46,7 +47,7 @@ fn a_decision_is_sent_and_decided_under_its_name() {
     );
     assert_eq!(decide.events, Vec::new());
     for span in [&refused_send, &refused] {
-        assert_eq!(span.attribute(DomainAttribute::Outcome), Some(&"Short".into()));
+        assert_eq!(span.attribute(DomainAttribute::Outcome), Some(&"Short"));
     }
     assert_eq!(parent(&refused), Some(&refused_send.context));
 
@@ -69,8 +70,9 @@ fn a_decision_is_sent_and_decided_under_its_name() {
     all_ended_well(&recorder);
 }
 
+#[story]
 fn pay(amount: i64) -> Pay {
-    Pay { from: "w-1".into(), to: "w-2".into(), amount }
+    Pay { from: "w-1", to: "w-2", amount }
 }
 
 struct Wallet;

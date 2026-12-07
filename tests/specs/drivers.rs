@@ -4,7 +4,7 @@
 //! session that cannot start. The system with no events is the todo
 //! service (`examples/todo`).
 
-use super::{add, at};
+use super::at;
 use alchemy_domain_test::driver::{App, AppDriver, Asks, Driver, DriverFuture, Sends};
 use alchemy_domain_test::dynamic::{DynStory, Key, Val};
 use alchemy_domain_test::host::block_on;
@@ -182,11 +182,12 @@ impl Asks<TodoById> for Hosted {
 }
 
 #[test]
+#[story]
 fn an_app_starts_each_run_from_the_configuration_its_driver_holds() {
     let server = Rc::new(Server::default());
     let app = AppDriver::<Hosted>::new(server.clone());
     let story = Story::new()
-        .when(add("t-1", "milk"))
+        .when(todo_service::AddTodo { id: "t-1", title: "milk" })
         .replied(todo("t-1", "milk", false, "2026-01-01"))
         .query(TodoById, "t-1", todo("t-1", "milk", false, "2026-01-01"));
     story.check_on(&app);
@@ -198,21 +199,22 @@ fn an_app_starts_each_run_from_the_configuration_its_driver_holds() {
 }
 
 /// What any todo list does, whatever keeps its todos.
+#[story]
 fn a_todo_is_added_completed_and_listed() -> Story {
     Story::new()
         .clock("2026-03-01T09:00:00Z")
-        .when(add("t-1", "milk"))
+        .when(todo_service::AddTodo { id: "t-1", title: "milk" })
         .replied(todo("t-1", "milk", false, "2026-03-01T09:00:00Z"))
         .advance(Duration::from_secs(3600))
-        .when(add("t-2", "eggs"))
-        .when(add("t-3", "bread"))
-        .when(add("t-1", "again"))
+        .when(todo_service::AddTodo { id: "t-2", title: "eggs" })
+        .when(todo_service::AddTodo { id: "t-3", title: "bread" })
+        .when(todo_service::AddTodo { id: "t-1", title: "again" })
         .rejected(AddRejection::AlreadyAdded)
-        .when(CompleteTodo { id: "t-1".into() })
+        .when(CompleteTodo { id: "t-1" })
         .replied(todo("t-1", "milk", true, "2026-03-01T09:00:00Z"))
         .query(TodoById, "t-2", todo("t-2", "eggs", false, "2026-03-01T10:00:00Z"))
         .query_rejected(TodoById, "t-9")
-        .rejected(NoSuchTodo { id: "t-9".into() })
+        .rejected(NoSuchTodo { id: "t-9" })
         // Two a page by default, at most three.
         .query_page(
             Todos,
@@ -223,7 +225,7 @@ fn a_todo_is_added_completed_and_listed() -> Story {
                     todo("t-1", "milk", true, "2026-03-01T09:00:00Z"),
                     todo("t-2", "eggs", false, "2026-03-01T10:00:00Z"),
                 ],
-                cursor: Some("t-2".into()),
+                cursor: Some("t-2"),
             },
         )
         .query_page_is(Todos, (), PageOptions::new().take(10), |page| {
@@ -250,9 +252,11 @@ fn an_app_that_awaits_drives_the_same_system_the_same_way() {
 }
 
 #[test]
+#[story]
 fn each_run_starts_a_fresh_session() {
-    let story =
-        Story::new().when(add("t-1", "milk")).replied(todo("t-1", "milk", false, "2026-01-01"));
+    let story = Story::new()
+        .when(todo_service::AddTodo { id: "t-1", title: "milk" })
+        .replied(todo("t-1", "milk", false, "2026-01-01"));
     let app = AppDriver::<TodoApp>::new(Storage::Table);
     story.check_on(&app);
     // Run again, the todo is not there yet: it is not rejected as added.
@@ -260,9 +264,13 @@ fn each_run_starts_a_fresh_session() {
 }
 
 #[test]
+#[story]
 fn a_command_or_a_query_the_app_does_not_list_dies_naming_it() {
     let app = AppDriver::<Bare>::default();
-    let failed = Story::new().when(add("t-1", "milk")).outcome_on(&app).expect_err("not listed");
+    let failed = Story::new()
+        .when(todo_service::AddTodo { id: "t-1", title: "milk" })
+        .outcome_on(&app)
+        .expect_err("not listed");
     assert_eq!(
         failed.reason(),
         "When: AddTodo died: the app does not list the command AddTodo in its Commands"
@@ -296,6 +304,7 @@ fn a_value_of_another_type_dies() {
 }
 
 #[test]
+#[story]
 fn an_app_that_does_not_control_its_clock_fails_a_clock_step() {
     let app = AppDriver::<Bare>::default();
     let failed = Story::new().clock("2026-03-01").outcome_on(&app).expect_err("no clock");
@@ -309,9 +318,13 @@ fn an_app_that_does_not_control_its_clock_fails_a_clock_step() {
 }
 
 #[test]
+#[story]
 fn a_session_that_cannot_start_fails_before_any_step() {
     let app = AppDriver::<Down>::default();
-    let failed = Story::new().when(add("t-1", "milk")).outcome_on(&app).expect_err("no session");
+    let failed = Story::new()
+        .when(todo_service::AddTodo { id: "t-1", title: "milk" })
+        .outcome_on(&app)
+        .expect_err("no session");
     assert_eq!(failed.reason(), "the driver could not start a session: the database is down");
     assert_eq!((failed.step(), failed.steps().len()), (0, 0));
 }
@@ -376,6 +389,7 @@ fn a_dynamic_story_names_what_it_sends_and_asks() {
 }
 
 #[test]
+#[story]
 fn a_hand_written_driver_controls_no_clock_unless_it_says() {
     let failed = Story::new().clock("2026-03-01").outcome_on(&Echo).expect_err("no clock");
     assert_eq!(failed.reason(), "Clock: the driver does not control its clock: it cannot set it");

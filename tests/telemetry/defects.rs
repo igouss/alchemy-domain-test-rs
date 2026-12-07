@@ -6,20 +6,21 @@ use alchemy_domain_test::host::{Host, block_on};
 use alchemy_domain_test::telemetry::Counter;
 
 #[test]
+#[story]
 fn a_failed_call_ends_its_span_as_a_failure_and_counts_failed() {
     let (story, recorder) = traced();
     let a1 = Account::at("a-1");
     Story::new()
-        .given(&a1, [deposited(5000, 5000)])
-        .when(withdraw("a-1", 2000))
-        .then(&a1, [withdrawn(2000, 3000)])
+        .given(&a1, [AccountEvent::MoneyDeposited { amount: 5000, balance_after: 5000 }])
+        .when(WithdrawMoney { account_id: "a-1", amount: 2000 })
+        .then(&a1, [AccountEvent::MoneyWithdrawn { amount: 2000, balance_after: 3000 }])
         .call(|score: &Score| score.amount == 2000)
         .fail::<Score>(ScoringUnavailable)
         .then_nothing(&a1)
         .check_on(&story);
 
     let score = one(&recorder, "Domain.external FraudCheck.score");
-    assert_eq!(exit(&score), &SpanExit::Failure("ScoringUnavailable".into()));
+    assert_eq!(exit(&score), &SpanExit::Failure("ScoringUnavailable"));
     let failed = [
         (DomainAttribute::System, "FraudCheck"),
         (DomainAttribute::Operation, "score"),
@@ -38,20 +39,21 @@ fn a_failed_call_ends_its_span_as_a_failure_and_counts_failed() {
 }
 
 #[test]
+#[story]
 fn a_run_that_dies_ends_as_a_defect_and_counts_it() {
     let recorder = Recorder::new();
     Story::new()
         .start(Calling, "c-1", ())
         .call(|dial: &Dial| dial.id == "c-1")
         .die::<Dial>("the line dropped")
-        .saga(Calling, "c-1", SagaStatus::Died("the line dropped".into()))
+        .saga(Calling, "c-1", SagaStatus::Died("the line dropped"))
         .check_on(&InMemory::new(lines()).stub::<Dial>().telemetry(recorder.clone()));
 
     let run = one(&recorder, "Domain.saga Calling");
     let dial = one(&recorder, "Domain.external Remote.dial");
     assert_eq!(parent(&dial), Some(&run.context));
     for span in [&run, &dial] {
-        assert_eq!(exit(span), &SpanExit::Defect("the line dropped".into()), "{}", span.name);
+        assert_eq!(exit(span), &SpanExit::Defect("the line dropped"), "{}", span.name);
     }
     // Upstream counts a run by its failure's tag, and `ok` when it has none:
     // a run that died counts `defect` here.

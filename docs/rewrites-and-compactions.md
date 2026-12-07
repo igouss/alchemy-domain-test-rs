@@ -40,8 +40,8 @@ Model::builder("Bank")
     .compaction(BringForward, |_| BringForward)  // or |r| Archive { bucket: r.shared() }, built per run
 
 Story::new()
-    .given(&sam, [opened("sam"), deposited(100, 100)])
-    .rewrite(&sam, ForgetOwner { owner: "sam".into() })
+    .given(&sam, [opened("sam"), AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }])
+    .rewrite(&sam, ForgetOwner { owner: "sam" })
     .view(AccountHolder, "sam-1", Holder { owner: Some(Str::default()), .. })
     .compact(&sam, BringForward)
     .then(&sam, [AccountEvent::BalanceBroughtForward { .. }])

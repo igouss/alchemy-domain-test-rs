@@ -36,9 +36,10 @@ async fn both<A: Future, B: Future>(a: A, b: B) -> (A::Output, B::Output) {
 }
 
 /// The bank, with Alice's account holding `balance` and Bob's empty.
+#[story]
 fn accounts(balance: i64) -> Host {
     let host = Host::builder(bank())
-        .adapter::<Score, _, _>(|_| async { Ok(Scored { risk: 0.into() }) })
+        .adapter::<Score, _, _>(|_| async { Ok(Scored { risk: 0 }) })
         .build()
         .unwrap();
     for (id, owner) in [("alice", "Alice"), ("bob", "Bob")] {
@@ -49,12 +50,13 @@ fn accounts(balance: i64) -> Host {
         })
         .unwrap();
     }
-    host.send(DepositMoney { account_id: "alice".into(), amount: balance.into() }).unwrap();
+    host.send(DepositMoney { account_id: "alice", amount: balance.into() }).unwrap();
     host
 }
 
+#[story]
 fn input(amount: i64) -> TransferInput {
-    TransferInput { from: "alice".into(), to: "bob".into(), amount: amount.into() }
+    TransferInput { from: "alice", to: "bob", amount: amount.into() }
 }
 
 fn balance(host: &Host, id: &str) -> Int {

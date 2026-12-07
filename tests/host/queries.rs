@@ -7,17 +7,13 @@ use alchemy_domain_test::query::{Page, PageOptions};
 use bank_domain::*;
 
 /// The bank, with Sam's account and three deposits on it, settled.
+#[story]
 fn sams_ledger() -> Host {
     let host = Host::builder(bank()).build().unwrap();
-    host.send(OpenAccount {
-        account_id: "a-1".into(),
-        owner: "sam".into(),
-        tax_id: Redacted::new("tax-sam".into()),
-    })
-    .unwrap();
-    for amount in [10, 20, 30] {
-        host.send(DepositMoney { account_id: "a-1".into(), amount: amount.into() }).unwrap();
-    }
+    host.send(OpenAccount { account_id: "a-1", owner: "sam", tax_id: "tax-sam" }).unwrap();
+    host.send(DepositMoney { account_id: "a-1", amount: 10 }).unwrap();
+    host.send(DepositMoney { account_id: "a-1", amount: 20 }).unwrap();
+    host.send(DepositMoney { account_id: "a-1", amount: 30 }).unwrap();
     settle(&host);
     host
 }
@@ -26,15 +22,17 @@ fn settle(host: &Host) {
     alchemy_domain_test::host::block_on(host.settle()).unwrap();
 }
 
+#[story]
 fn sams() -> ForAccount {
-    ForAccount { account: "a-1".into() }
+    ForAccount { account: "a-1" }
 }
 
 #[test]
+#[story]
 fn a_query_answers_from_what_the_projections_wrote() {
     let host = sams_ledger();
     let total = host.query(AccountTotal, sams()).unwrap();
-    assert_eq!(total, Total { total: 60.into(), movements: 3 });
+    assert_eq!(total, Total { total: 60, movements: 3 });
 }
 
 #[test]
@@ -54,12 +52,13 @@ fn a_paged_query_answers_a_page_at_a_time() {
 }
 
 #[test]
+#[story]
 fn a_query_refuses_a_caller_its_handler_refuses() {
     let host = sams_ledger();
-    let kim = Caller::new().provide(CurrentActor::Customer("kim".into()));
+    let kim = Caller::new().provide(CurrentActor::Customer("kim"));
     let refused = host.query_with(AccountMovements, sams(), &PageOptions::new(), &kim);
     let Err(QueryError::Rejected(rejection)) = refused else {
         panic!("expected the query's rejection, got {refused:?}");
     };
-    assert_eq!(rejection, NotYourAccount { account: "a-1".into() });
+    assert_eq!(rejection, NotYourAccount { account: "a-1" });
 }

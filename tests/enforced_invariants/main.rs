@@ -201,15 +201,3 @@ fn purses() -> Model {
         .build()
         .expect("the purses are well defined")
 }
-
-fn filled(amount: i64) -> PurseEvent {
-    PurseEvent::Filled { amount }
-}
-
-fn spent(amount: i64) -> PurseEvent {
-    PurseEvent::Spent { amount }
-}
-
-fn spend(purse: &str, amount: i64) -> Spend {
-    Spend { purse: purse.to_string(), amount }
-}

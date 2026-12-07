@@ -193,12 +193,13 @@ fn d1() -> Ref<Door> {
 }
 
 /// A door opened, its run waiting, and the door stopped.
+#[story]
 fn stopped() -> Story<WhiteBox, After<Stop>> {
     Story::new()
-        .when(Open { id: "d-1".into() })
+        .when(Open { id: "d-1" })
         .then(&d1(), [DoorEvent::Opened])
         .saga(Waiting, "d-1", SagaStatus::Running)
-        .when(Stop { id: "d-1".into() })
+        .when(Stop { id: "d-1" })
         .then(&d1(), [DoorEvent::Stopped])
 }
 
@@ -224,12 +225,13 @@ fn an_interrupted_run_is_not_one_that_died() {
 }
 
 #[test]
+#[story]
 fn a_run_interrupted_while_its_call_waits_stops_waiting_for_the_answer() {
     Story::new()
-        .when(Open { id: "d-1".into() })
+        .when(Open { id: "d-1" })
         .then(&d1(), [DoorEvent::Opened])
         .call(|check: &Check| check.id == "d-1")
-        .when(Stop { id: "d-1".into() })
+        .when(Stop { id: "d-1" })
         .then(&d1(), [DoorEvent::Stopped])
         // No step can answer the call now, and the story does not wait for one.
         .saga(Asking, "d-1", SagaStatus::Interrupted)
@@ -253,11 +255,12 @@ fn story_model() -> Model {
 }
 
 #[test]
+#[story]
 fn a_policy_waiting_for_an_interrupted_run_fails_interrupted() {
     let failed = Story::new()
-        .when(Open { id: "d-1".into() })
+        .when(Open { id: "d-1" })
         .then(&d1(), [DoorEvent::Opened])
-        .when(Stop { id: "d-1".into() })
+        .when(Stop { id: "d-1" })
         .then(&d1(), [DoorEvent::Stopped])
         .outcome_on(&doors(Waiting, Model::builder("Waiters").policy(|_| Awaiting)))
         .expect_err("the waiting policy was interrupted");
@@ -281,15 +284,16 @@ fn a_host_interrupts_a_run_and_its_result_says_so() {
 }
 
 #[test]
+#[story]
 fn interrupting_a_run_not_started_or_ended_leaves_it_as_it_is() {
     let host = Host::builder(story_model()).build().unwrap();
     host.interrupt(Waiting, "w-1").unwrap();
     block_on(host.settle()).unwrap();
     assert_eq!(host.status(Waiting, "w-1"), Ok(SagaStatus::NotStarted));
     host.start(Waiting, "w-1", ()).unwrap();
-    host.signal(Waiting, "w-1", Go, "now".into()).unwrap();
+    host.signal(Waiting, "w-1", Go, "now").unwrap();
     block_on(host.settle()).unwrap();
     host.interrupt(Waiting, "w-1").unwrap();
     block_on(host.settle()).unwrap();
-    assert_eq!(host.status(Waiting, "w-1"), Ok(SagaStatus::Completed("now".into())));
+    assert_eq!(host.status(Waiting, "w-1"), Ok(SagaStatus::Completed("now")));
 }

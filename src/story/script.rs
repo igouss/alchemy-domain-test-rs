@@ -1,6 +1,6 @@
 //! A story as data: the steps a verification prints for a counterexample,
 //! for a user to paste into a test and run. Values are their `Debug` forms,
-//! which a story may need written as Rust (`.into()` on a string, say).
+//! which a `#[story]` reads as written where their places declare their types.
 
 use crate::time::Timestamp;
 use std::fmt;

@@ -33,9 +33,9 @@ always:
   not proved, with the counterexample's `.clock(..)` (`Seasons`).
 - A `Report` holds only plain data, and is `Send + Sync` (checked as it compiles, in `src/verify/tests/mod.rs`): a counterexample's
   state, command, events and context are their `Debug` text, since one report holds every aggregate's values,
-  of every type. Its story steps are that text too, which is not always Rust: a `Str` or `String` field's
-  `"a"` needs `.into()`, an `Int` field's `5` needs `.into()`, and a `Timestamp` field's bare
-  `2030-07-02T10:21:22.818Z` needs `Timestamp::parse("..").unwrap()`; the `.clock(..)` line is Rust already.
+  of every type. Its story steps are that text too, which a `#[story]` reads as written where a `Str`, `String` or `Int`
+  field holds `"a"` or `5`; a `Timestamp` field's bare `2030-07-02T10:21:22.818Z` is not Rust and needs
+  `Timestamp::parse("..").unwrap()`; the `.clock(..)` line is Rust already.
   Writing values as Rust would need a trait of its own on every domain type. The values themselves are not
   lost: the command `Verify` sends is the counterexample's value, not its text.
 - Two provers of one aggregate fail the verification.

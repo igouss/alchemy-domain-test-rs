@@ -92,6 +92,7 @@ fn gaps() -> InMemory {
 
 /// Mirrors "a command that takes the state out of its schema is not proved".
 #[test]
+#[story]
 fn a_command_that_takes_the_state_out_of_its_range_is_not_proved() {
     let proof = Prove::new(Gap).run();
     let fits: Vec<_> =
@@ -108,7 +109,7 @@ fn a_command_that_takes_the_state_out_of_its_range_is_not_proved() {
     assert!(!proof.proved(), "{proof}");
     // The sequence the proof would have missed is the one the search finds.
     let not = Verify::new(&gaps())
-        .commands([act(Copy { id: "g-1".into() }), act(Lower { id: "g-1".into() })])
+        .commands([act(Copy { id: "g-1" }), act(Lower { id: "g-1" })])
         .walks(0, 0)
         .prove(Prove::new(Gap))
         .run()
@@ -122,9 +123,10 @@ fn a_command_that_takes_the_state_out_of_its_range_is_not_proved() {
 /// proved", where no sequence breaks the rule: the proof that skips the
 /// states `Lower` leaves is not taken for one.
 #[test]
+#[story]
 fn a_rule_only_proved_from_a_state_in_range_is_checked() {
     let report = Verify::new(&gaps())
-        .commands([act(Copy { id: "g-1".into() })])
+        .commands([act(Copy { id: "g-1" })])
         .walks(0, 0)
         .prove(Prove::new(Gap))
         .run()
@@ -198,6 +200,7 @@ impl Handles<Go> for Deny {
 
 /// Mirrors "a command that is never accepted proves nothing".
 #[test]
+#[story]
 fn a_command_that_is_never_accepted_proves_nothing() {
     let proof = Prove::new(Deny).run();
     let go = proof.command("Go").expect("the proof decides Go");
@@ -205,7 +208,7 @@ fn a_command_that_is_never_accepted_proves_nothing() {
     assert!(!proof.proved());
     let model = InMemory::new(Model::builder("Denials").aggregate(Deny).build().unwrap());
     let not = Verify::new(&model)
-        .commands([act(Go { id: "d-1".into() })])
+        .commands([act(Go { id: "d-1" })])
         .walks(0, 0)
         .prove(Prove::new(Deny))
         .run()
@@ -213,7 +216,7 @@ fn a_command_that_is_never_accepted_proves_nothing() {
     // Without a proof the search fails too, as upstream's explorer does; it
     // says the rule is never looked at, where upstream's lists `Go` as dead.
     let searched = Verify::new(&model)
-        .commands([act(Go { id: "d-1".into() })])
+        .commands([act(Go { id: "d-1" })])
         .walks(0, 0)
         .run()
         .expect_err("nothing reaches Deny");

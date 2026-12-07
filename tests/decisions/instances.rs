@@ -4,7 +4,7 @@
 
 use super::{
     Account, AccountEvent, Balance, CurrentActor, Deposit, InsufficientFunds, PaidOut, PayOut,
-    Transfer, TransferMoney, deposited, in_memory, received, sent,
+    Transfer, TransferMoney, deposited, in_memory,
 };
 use alchemy_domain_test::aggregate::Commit;
 use alchemy_domain_test::prelude::*;
@@ -87,19 +87,27 @@ impl Reacts<Account> for Forward {
 }
 
 #[test]
+#[story]
 fn two_slots_of_one_instance_are_one_instance() {
     // Both slots read the same account: what each records commits on it, in
     // the order recorded, and the reply sees both.
     let a = Account::at("a");
     Story::new()
         .given(&a, [deposited(100)])
-        .when(TransferMoney { from: "a".into(), to: "a".into(), amount: 30 })
+        .when(TransferMoney { from: "a", to: "a", amount: 30 })
         .replied(Balance { balance: 100 })
-        .then(&a, [sent("a", 30), received("a", 30)])
+        .then(
+            &a,
+            [
+                AccountEvent::TransferSent { to: "a", amount: 30 },
+                AccountEvent::TransferReceived { from: "a", amount: 30 },
+            ],
+        )
         .check_on(&in_memory());
 }
 
 #[test]
+#[story]
 fn a_receipt_names_every_instance_read_in_the_order_they_commit() {
     // Upstream's Kernel commits a decision's instances in the order of their
     // streams' names, and its receipt names each one it read, events or not.
@@ -113,13 +121,23 @@ fn a_receipt_names_every_instance_read_in_the_order_they_commit() {
         .build()
         .unwrap();
     Story::new()
-        .when(Deposit { account: "z".into(), amount: 50 })
-        .then(&Account::at("z"), [deposited(50), sent("a", 10)])
-        .then(&Account::at("a"), [received("z", 10)])
-        .then(&Account::at("b"), [received("z", 1)])
-        .when(Deposit { account: "a".into(), amount: 5 })
-        .then(&Account::at("a"), [deposited(5), sent("a", 10), received("a", 10)])
-        .then(&Account::at("b"), [received("a", 1)])
+        .when(Deposit { account: "z", amount: 50 })
+        .then(
+            &Account::at("z"),
+            [deposited(50), AccountEvent::TransferSent { to: "a", amount: 10 }],
+        )
+        .then(&Account::at("a"), [AccountEvent::TransferReceived { from: "z", amount: 10 }])
+        .then(&Account::at("b"), [AccountEvent::TransferReceived { from: "z", amount: 1 }])
+        .when(Deposit { account: "a", amount: 5 })
+        .then(
+            &Account::at("a"),
+            [
+                deposited(5),
+                AccountEvent::TransferSent { to: "a", amount: 10 },
+                AccountEvent::TransferReceived { from: "a", amount: 10 },
+            ],
+        )
+        .then(&Account::at("b"), [AccountEvent::TransferReceived { from: "a", amount: 1 }])
         .check_on(&InMemory::new(model));
     assert_eq!(
         *receipts.0.borrow(),
@@ -136,6 +154,7 @@ fn a_receipt_names_every_instance_read_in_the_order_they_commit() {
 }
 
 #[test]
+#[story]
 fn a_service_made_for_a_decisions_command_sees_every_instance_it_names() {
     let seen = Rc::new(RefCell::new(Vec::new()));
     let log = seen.clone();
@@ -146,14 +165,27 @@ fn a_service_made_for_a_decisions_command_sees_every_instance_it_names() {
                 sent.command.to_string(),
                 sent.targets.iter().map(ToString::to_string).collect::<Vec<_>>(),
             ));
-            Ok(CurrentActor { account: "a".into() })
+            Ok(CurrentActor { account: "a" })
         })
-        .when(PayOut { from: "a".into(), to: vec!["c".into(), "b".into(), "c".into()], amount: 1 })
+        .when(PayOut { from: "a", to: vec!["c", "b", "c"], amount: 1 })
         .replied(PaidOut { balance: 97, paid: vec![2, 1, 2] })
-        .then(&Account::at("a"), [sent("c", 1), sent("b", 1), sent("c", 1)])
-        .then(&Account::at("b"), [received("a", 1)])
-        .then(&Account::at("c"), [received("a", 1), received("a", 1)])
-        .when(Deposit { account: "b".into(), amount: 1 })
+        .then(
+            &Account::at("a"),
+            [
+                AccountEvent::TransferSent { to: "c", amount: 1 },
+                AccountEvent::TransferSent { to: "b", amount: 1 },
+                AccountEvent::TransferSent { to: "c", amount: 1 },
+            ],
+        )
+        .then(&Account::at("b"), [AccountEvent::TransferReceived { from: "a", amount: 1 }])
+        .then(
+            &Account::at("c"),
+            [
+                AccountEvent::TransferReceived { from: "a", amount: 1 },
+                AccountEvent::TransferReceived { from: "a", amount: 1 },
+            ],
+        )
+        .when(Deposit { account: "b", amount: 1 })
         .then(&Account::at("b"), [deposited(1)])
         .check_on(&in_memory());
     // In the order the decision names them, as upstream's `instancesOf`.

@@ -120,6 +120,7 @@ fn counters() -> InMemory {
 }
 
 /// What callers send a counter: count one, and clear.
+#[story]
 fn count_and_clear() -> [Action; 2] {
-    [act(Count { id: "c-1".into(), by: 1.into() }), act(Clear { id: "c-1".into() })]
+    [act(Count { id: "c-1", by: 1 }), act(Clear { id: "c-1" })]
 }

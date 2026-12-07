@@ -93,9 +93,10 @@ impl Host {
         _: S,
         key: &str,
         _: G,
-        value: G::Value,
+        value: impl Into<G::Value>,
     ) -> Result<(), NotInModel> {
-        self.signal_keyed(&Key::of::<S>(S::NAME), key, &Name::of_static(G::NAME), Val::new(value))
+        let value = Val::new(value.into());
+        self.signal_keyed(&Key::of::<S>(S::NAME), key, &Name::of_static(G::NAME), value)
     }
 
     /// Interrupt the run of `S` under a key (upstream's `run.interrupt`):

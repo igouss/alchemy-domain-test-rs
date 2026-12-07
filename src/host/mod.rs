@@ -16,17 +16,18 @@
 //! # use alchemy_domain_test::prelude::*;
 //! # use alchemy_domain_test::host::{Host, block_on};
 //! # use bank_domain::*;
-//! let host = Host::builder(bank())
-//!     .adapter::<Score, _, _>(|_| async { Ok(Scored { risk: 0.into() }) })
-//!     .build()
-//!     .unwrap();
-//! let receipt = host
-//!     .send(DepositMoney { account_id: "a-1".into(), amount: 100.into() })
-//!     .unwrap();
-//! assert_eq!(receipt.reply, Balance { balance: 100.into() });
-//! // The policies the deposit triggers run as the host settles.
-//! block_on(host.settle()).unwrap();
-//! assert_eq!(host.version(&Account::at("a-1")), 1);
+//! #[story]
+//! fn main() {
+//!     let host = Host::builder(bank())
+//!         .adapter::<Score, _, _>(|_| async { Ok(Scored { risk: 0 }) })
+//!         .build()
+//!         .unwrap();
+//!     let receipt = host.send(DepositMoney { account_id: "a-1", amount: 100 }).unwrap();
+//!     assert_eq!(receipt.reply, Balance { balance: 100 });
+//!     // The policies the deposit triggers run as the host settles.
+//!     block_on(host.settle()).unwrap();
+//!     assert_eq!(host.version(&Account::at("a-1")), 1);
+//! }
 //! ```
 
 mod clock;

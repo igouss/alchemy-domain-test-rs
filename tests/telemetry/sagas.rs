@@ -4,26 +4,33 @@
 use super::*;
 use alchemy_domain_test::telemetry::{Counter, SpanKind};
 
+#[story]
 fn transfer(amount: i64) -> RequestTransfer {
-    RequestTransfer {
-        transfer_id: "t-1".into(),
-        from: "a-1".into(),
-        to: "a-2".into(),
-        amount: amount.into(),
-    }
+    RequestTransfer { transfer_id: "t-1", from: "a-1", to: "a-2", amount: amount.into() }
 }
+#[story]
 fn requested(amount: i64) -> TransferEvent {
-    TransferEvent::TransferRequested { from: "a-1".into(), to: "a-2".into(), amount: amount.into() }
+    TransferEvent::TransferRequested { from: "a-1", to: "a-2", amount: amount.into() }
 }
 
 #[test]
+#[story]
 fn a_saga_run_starts_its_own_trace_linked_to_the_policy_that_started_it() {
     let (story, recorder) = traced();
     Story::new()
-        .given(&Account::at("a-1"), [opened("sam"), deposited(500, 500)])
+        .given(
+            &Account::at("a-1"),
+            [opened("sam"), AccountEvent::MoneyDeposited { amount: 500, balance_after: 500 }],
+        )
         .when(transfer(200))
-        .then(&Account::at("a-1"), [withdrawn(200, 300)])
-        .then(&Account::at("a-2"), [deposited(200, 200)])
+        .then(
+            &Account::at("a-1"),
+            [AccountEvent::MoneyWithdrawn { amount: 200, balance_after: 300 }],
+        )
+        .then(
+            &Account::at("a-2"),
+            [AccountEvent::MoneyDeposited { amount: 200, balance_after: 200 }],
+        )
         .then(&Transfer::at("t-1"), [requested(200), TransferEvent::TransferCompleted])
         .saga(ExecuteTransfer, "t-1", SagaStatus::Completed(()))
         .check_on(&story);
@@ -66,17 +73,17 @@ fn a_saga_run_starts_its_own_trace_linked_to_the_policy_that_started_it() {
 }
 
 #[test]
+#[story]
 fn a_saga_run_a_story_starts_is_its_own_flow() {
     let (story, recorder) = traced();
     Story::new()
-        .given(&Account::at("a-1"), [deposited(50, 50)])
-        .start(
-            ExecuteTransfer,
-            "t-9",
-            TransferInput { from: "a-1".into(), to: "a-2".into(), amount: 20.into() },
+        .given(
+            &Account::at("a-1"),
+            [AccountEvent::MoneyDeposited { amount: 50, balance_after: 50 }],
         )
-        .then(&Account::at("a-1"), [withdrawn(20, 30)])
-        .then(&Account::at("a-2"), [deposited(20, 20)])
+        .start(ExecuteTransfer, "t-9", TransferInput { from: "a-1", to: "a-2", amount: 20 })
+        .then(&Account::at("a-1"), [AccountEvent::MoneyWithdrawn { amount: 20, balance_after: 30 }])
+        .then(&Account::at("a-2"), [AccountEvent::MoneyDeposited { amount: 20, balance_after: 20 }])
         .then_nothing(&Transfer::at("t-9"))
         .saga(ExecuteTransfer, "t-9", SagaStatus::Completed(()))
         .check_on(&story);
@@ -92,22 +99,23 @@ fn a_saga_run_a_story_starts_is_its_own_flow() {
 }
 
 #[test]
+#[story]
 fn a_refused_run_counts_its_rejection() {
     let (story, recorder) = traced();
     Story::new()
-        .given(&Account::at("a-1"), [deposited(9000, 9000)])
+        .given(
+            &Account::at("a-1"),
+            [AccountEvent::MoneyDeposited { amount: 9000, balance_after: 9000 }],
+        )
         .when(transfer(6000))
         .then(&Transfer::at("t-1"), [requested(6000)])
         .clock("2026-01-02T00:00:00Z")
-        .then(
-            &Transfer::at("t-1"),
-            [TransferEvent::TransferFailed { reason: "not approved".into() }],
-        )
+        .then(&Transfer::at("t-1"), [TransferEvent::TransferFailed { reason: "not approved" }])
         .saga(ExecuteTransfer, "t-1", SagaStatus::Rejected(TransferRefused::NotApproved))
         .check_on(&story);
 
     let run = one(&recorder, "Domain.saga ExecuteTransfer");
-    assert_eq!(exit(&run), &SpanExit::Failure("NotApproved".into()));
+    assert_eq!(exit(&run), &SpanExit::Failure("NotApproved"));
     let refused = [
         (DomainAttribute::Kind, "saga"),
         (DomainAttribute::Consumer, "ExecuteTransfer"),
@@ -117,10 +125,14 @@ fn a_refused_run_counts_its_rejection() {
 }
 
 #[test]
+#[story]
 fn a_run_still_waiting_when_the_story_ends_ends_interrupted() {
     let (story, recorder) = traced();
     Story::new()
-        .given(&Account::at("a-1"), [deposited(9000, 9000)])
+        .given(
+            &Account::at("a-1"),
+            [AccountEvent::MoneyDeposited { amount: 9000, balance_after: 9000 }],
+        )
         .when(transfer(6000))
         .then(&Transfer::at("t-1"), [requested(6000)])
         .saga(ExecuteTransfer, "t-1", SagaStatus::Running)

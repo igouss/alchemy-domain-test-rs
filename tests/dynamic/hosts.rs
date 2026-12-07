@@ -13,6 +13,7 @@ use alchemy_domain_test::model::NotInModel;
 use alchemy_domain_test::query::PageOptions;
 use alchemy_domain_test::rewrite::RewriteOptions;
 use alchemy_domain_test::saga::{Interrupted, SagaStatus};
+use alchemy_domain_test::story::story;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -97,6 +98,7 @@ fn a_rewrite_by_name_runs_once_per_id_and_leaves_gaps() {
 }
 
 #[test]
+#[story]
 fn a_command_scheduled_by_value_fires_when_due_unless_cancelled() {
     let host = host();
     let due = |id: &str| Due::after(Duration::from_secs(60)).id(id);
@@ -114,7 +116,7 @@ fn a_command_scheduled_by_value_fires_when_due_unless_cancelled() {
         Err(UnscheduleError {
             kind: UnscheduleErrorKind::AlreadyExecuted,
             stream: counter(),
-            command_id: "fires".into(),
+            command_id: "fires",
         })
     );
 }

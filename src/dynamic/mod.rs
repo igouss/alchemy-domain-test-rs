@@ -48,71 +48,75 @@
 //! };
 //! use alchemy_domain_test::driver::InMemory;
 //! use alchemy_domain_test::message::{Exit, Message};
+//! use alchemy_domain_test::story::story;
 //!
-//! /// The values the host hands over. A binding wraps its language's values;
-//! /// here one enum stands in for them, tagged by its variant.
-//! #[derive(Clone, Debug, PartialEq, Message)]
-//! enum Value {
-//!     Deposit { account: String, amount: i64 },
-//!     Deposited { amount: i64 },
-//!     Balance { balance: i64 },
-//!     TooLarge,
-//! }
+//! #[story]
+//! fn main() {
+//!     /// The values the host hands over. A binding wraps its language's values;
+//!     /// here one enum stands in for them, tagged by its variant.
+//!     #[derive(Clone, Debug, PartialEq, Message)]
+//!     enum Value {
+//!         Deposit { account: String, amount: i64 },
+//!         Deposited { amount: i64 },
+//!         Balance { balance: i64 },
+//!         TooLarge,
+//!     }
 //!
-//! fn value(val: &Val) -> Result<&Value, Fault> {
-//!     val.downcast_ref::<Value>().ok_or_else(|| Fault::new("not a Value"))
-//! }
+//!     fn value(val: &Val) -> Result<&Value, Fault> {
+//!         val.downcast_ref::<Value>().ok_or_else(|| Fault::new("not a Value"))
+//!     }
 //!
-//! let deposit = CommandSpec::new(
-//!     "Deposit",
-//!     // The instance it is for.
-//!     |command: &Val| match value(command)? {
-//!         Value::Deposit { account, .. } => Ok(account.clone()),
-//!         other => Err(Fault::new(format!("{other:?} is not a Deposit"))),
-//!     },
-//!     // Its events, or its rejection.
-//!     |_: &Val, command: &Val, _: &_| match value(command)? {
-//!         Value::Deposit { amount, .. } if *amount > 10_000 => Ok(Exit::Failure(Val::new(Value::TooLarge))),
-//!         Value::Deposit { amount, .. } => Ok(Exit::Success(vec![Val::new(Value::Deposited { amount: *amount })])),
-//!         other => Err(Fault::new(format!("{other:?} is not a Deposit"))),
-//!     },
-//!     // Its reply, from the state after it and its events.
-//!     |state: &Val, _: &[Val], _: &Val| Ok(state.clone()),
-//! );
-//! let bank = ModelSpec::new("Bank")
-//!     .aggregate(
-//!         AggregateSpec::new(
-//!             "Account",
-//!             Val::new(Value::Balance { balance: 0 }),
-//!             |state: &mut Val, event: &Val, _: &_| {
-//!                 let Value::Deposited { amount } = value(event)? else {
-//!                     return Err(Fault::new("not an event of Account"));
-//!                 };
-//!                 let amount = *amount;
-//!                 match state.make_mut::<Value>() {
-//!                     Some(Value::Balance { balance }) => *balance += amount,
-//!                     _ => return Err(Fault::new("not the state of Account")),
-//!                 }
-//!                 Ok(())
-//!             },
+//!     let deposit = CommandSpec::new(
+//!         "Deposit",
+//!         // The instance it is for.
+//!         |command: &Val| match value(command)? {
+//!             Value::Deposit { account, .. } => Ok(account.clone()),
+//!             other => Err(Fault::new(format!("{other:?} is not a Deposit"))),
+//!         },
+//!         // Its events, or its rejection.
+//!         |_: &Val, command: &Val, _: &_| match value(command)? {
+//!             Value::Deposit { amount, .. } if *amount > 10_000 => Ok(Exit::Failure(Val::new(Value::TooLarge))),
+//!             Value::Deposit { amount, .. } => Ok(Exit::Success(vec![Val::new(Value::Deposited { amount: *amount })])),
+//!             other => Err(Fault::new(format!("{other:?} is not a Deposit"))),
+//!         },
+//!         // Its reply, from the state after it and its events.
+//!         |state: &Val, _: &[Val], _: &Val| Ok(state.clone()),
+//!     );
+//!     let bank = ModelSpec::new("Bank")
+//!         .aggregate(
+//!             AggregateSpec::new(
+//!                 "Account",
+//!                 Val::new(Value::Balance { balance: 0 }),
+//!                 |state: &mut Val, event: &Val, _: &_| {
+//!                     let Value::Deposited { amount } = value(event)? else {
+//!                         return Err(Fault::new("not an event of Account"));
+//!                     };
+//!                     let amount = *amount;
+//!                     match state.make_mut::<Value>() {
+//!                         Some(Value::Balance { balance }) => *balance += amount,
+//!                         _ => return Err(Fault::new("not the state of Account")),
+//!                     }
+//!                     Ok(())
+//!                 },
+//!             )
+//!             .events(["Deposited"])
+//!             .command(deposit),
 //!         )
-//!         .events(["Deposited"])
-//!         .command(deposit),
-//!     )
-//!     .build()
-//!     .expect("the bank is well defined");
+//!         .build()
+//!         .expect("the bank is well defined");
 //!
-//! let account = StreamRef::aggregate("Account", "a-1");
-//! let deposit = |amount| Val::new(Value::Deposit { account: "a-1".into(), amount });
-//! DynStory::new()
-//!     .when(deposit(100))
-//!     .then(&account, [Val::new(Value::Deposited { amount: 100 })])
-//!     .replied(Val::new(Value::Balance { balance: 100 }))
-//!     .when(deposit(20_000))
-//!     .rejected(Val::new(Value::TooLarge))
-//!     .state(&account, Check::equals(Val::new(Value::Balance { balance: 100 })))
-//!     .outcome_on(&InMemory::new(bank))
-//!     .expect("the story passes");
+//!     let account = StreamRef::aggregate("Account", "a-1");
+//!     let deposit = |amount| Val::new(Value::Deposit { account: "a-1", amount });
+//!     DynStory::new()
+//!         .when(deposit(100))
+//!         .then(&account, [Val::new(Value::Deposited { amount: 100 })])
+//!         .replied(Val::new(Value::Balance { balance: 100 }))
+//!         .when(deposit(20_000))
+//!         .rejected(Val::new(Value::TooLarge))
+//!         .state(&account, Check::equals(Val::new(Value::Balance { balance: 100 })))
+//!         .outcome_on(&InMemory::new(bank))
+//!         .expect("the story passes");
+//! }
 //! ```
 
 mod aggregate;

@@ -20,22 +20,15 @@ fn opened(owner: &str) -> AccountEvent {
         tax_id: Redacted::new(format!("tax-{owner}").into()),
     }
 }
-fn deposit(account: &str, amount: i64) -> DepositMoney {
-    DepositMoney { account_id: account.into(), amount: amount.into() }
-}
-fn deposited(amount: i64, balance_after: i64) -> AccountEvent {
-    AccountEvent::MoneyDeposited { amount: amount.into(), balance_after: balance_after.into() }
-}
+#[story]
 fn sam() -> ForAccount {
-    ForAccount { account: "sam-1".into() }
+    ForAccount { account: "sam-1" }
 }
-fn customer(name: &str) -> CurrentActor {
-    CurrentActor::Customer(name.into())
-}
+#[story]
 fn row(seq: u32, amount: i64) -> LedgerRow {
     LedgerRow {
         id: format!("Account/sam-1:{seq}"),
-        account: "sam-1".into(),
+        account: "sam-1",
         kind: MovementKind::Deposit,
         amount: amount.into(),
     }
@@ -51,49 +44,55 @@ impl Matches<LedgerRow> for Amount {
 }
 
 /// Sam's account, opened.
+#[story]
 fn opened_account() -> Story<WhiteBox> {
     Story::new().given(&Account::at("sam-1"), [opened("sam")])
 }
 
 /// Sam's account, opened, with these deposits (at least one).
+#[story]
 fn deposits(amounts: &[i64]) -> Story<WhiteBox, After<DepositMoney>> {
     let account = Account::at("sam-1");
-    let (first, rest) = amounts.split_first().expect("a deposit");
-    let mut balance = *first;
-    let mut scenario = opened_account()
-        .when(deposit("sam-1", *first))
-        .then(&account, [deposited(*first, balance)]);
-    for amount in rest {
+    let mut amounts = amounts.iter().map(|&amount| Int::new(amount));
+    let first = amounts.next().expect("a deposit");
+    let mut balance = first;
+    let mut story = opened_account()
+        .when(DepositMoney { account_id: "sam-1", amount: first })
+        .then(&account, [AccountEvent::MoneyDeposited { amount: first, balance_after: balance }]);
+    for amount in amounts {
         balance += amount;
-        scenario =
-            scenario.when(deposit("sam-1", *amount)).then(&account, [deposited(*amount, balance)]);
+        story = story
+            .when(DepositMoney { account_id: "sam-1", amount })
+            .then(&account, [AccountEvent::MoneyDeposited { amount, balance_after: balance }]);
     }
-    scenario
+    story
 }
 
 #[test]
+#[story]
 fn reads_rows_a_projection_wrote_and_refuses_who_the_handler_refuses() {
     deposits(&[10, 20])
-        .provide(customer("sam"))
+        .provide(CurrentActor::Customer("sam"))
         .query_rows(AccountMovements, sam(), PageOptions::new(), [Amount(10), Amount(20)])
-        .provide(customer("kim"))
+        .provide(CurrentActor::Customer("kim"))
         .query_rejected(AccountMovements, sam())
-        .rejected(NotYourAccount { account: "sam-1".into() })
+        .rejected(NotYourAccount { account: "sam-1" })
         .query_page_rejected(AccountMovements, sam(), PageOptions::new().take(1))
-        .rejected(NotYourAccount { account: "sam-1".into() })
+        .rejected(NotYourAccount { account: "sam-1" })
         .check_on(&in_memory());
 }
 
 #[test]
+#[story]
 fn pages_by_cursor_and_clamps_take_to_the_declared_maximum() {
     deposits(&[1, 2, 3, 4, 5])
-        .provide(customer("sam"))
+        .provide(CurrentActor::Customer("sam"))
         // The default page size.
         .query_page(
             AccountMovements,
             sam(),
             PageOptions::new(),
-            Page { entries: vec![row(2, 1), row(3, 2)], cursor: Some("Account/sam-1:3".into()) },
+            Page { entries: vec![row(2, 1), row(3, 2)], cursor: Some("Account/sam-1:3") },
         )
         .query_rows(
             AccountMovements,
@@ -192,6 +191,7 @@ impl AnswersPages<Owners> for Owners {
 }
 
 #[test]
+#[story]
 fn a_paged_query_that_holds_nothing_answers_itself() {
     let model = Model::builder("Owners")
         .aggregate(Account)
@@ -220,60 +220,78 @@ fn ledgers(take: Take) -> InMemory {
 }
 
 #[test]
+#[story]
 fn a_handler_scopes_a_cross_key_result_to_what_the_caller_may_see() {
     let (sam, kim) = (Account::at("sam-1"), Account::at("kim-1"));
     Story::new()
-        .given(&sam, [opened("sam"), deposited(500, 500), deposited(5, 505)])
-        .given(&kim, [opened("kim"), deposited(700, 700)])
-        .provide(customer("sam"))
+        .given(
+            &sam,
+            [
+                opened("sam"),
+                AccountEvent::MoneyDeposited { amount: 500, balance_after: 500 },
+                AccountEvent::MoneyDeposited { amount: 5, balance_after: 505 },
+            ],
+        )
+        .given(
+            &kim,
+            [opened("kim"), AccountEvent::MoneyDeposited { amount: 700, balance_after: 700 }],
+        )
+        .provide(CurrentActor::Customer("sam"))
         .query_rows(LargeMovementsOf, 100, PageOptions::new(), [row(2, 500)])
         .check_on(&ledgers(Take::DEFAULT));
 }
 
 #[test]
+#[story]
 fn a_paged_query_takes_its_page_sizes_from_the_value_each_run_builds() {
     let sam = Account::at("sam-1");
-    let history = [opened("sam"), deposited(500, 500), deposited(5, 505)];
+    let history = [
+        opened("sam"),
+        AccountEvent::MoneyDeposited { amount: 500, balance_after: 500 },
+        AccountEvent::MoneyDeposited { amount: 5, balance_after: 505 },
+    ];
     Story::new()
         .given(&sam, history.clone())
-        .provide(customer("sam"))
+        .provide(CurrentActor::Customer("sam"))
         .query_rows(LargeMovementsOf, 1, PageOptions::new(), [row(2, 500)])
         .query_rows(LargeMovementsOf, 1, PageOptions::new().take(5), [row(2, 500)])
         .check_on(&ledgers(Take { default: 1, max: 1 }));
     Story::new()
         .given(&sam, history)
-        .provide(customer("sam"))
+        .provide(CurrentActor::Customer("sam"))
         .query_rows(LargeMovementsOf, 1, PageOptions::new(), [row(2, 500), row(3, 5)])
         .check_on(&ledgers(Take { default: 2, max: 2 }));
 }
 
 #[test]
+#[story]
 fn a_paged_query_asked_for_one_answer_answers_its_first_page_at_its_default_size() {
-    let first =
-        Page { entries: vec![row(2, 1), row(3, 2)], cursor: Some("Account/sam-1:3".into()) };
+    let first = Page { entries: vec![row(2, 1), row(3, 2)], cursor: Some("Account/sam-1:3") };
     deposits(&[1, 2, 3])
-        .provide(customer("sam"))
+        .provide(CurrentActor::Customer("sam"))
         .query(AccountMovements, sam(), first.clone())
         .query_is(AccountMovements, sam(), move |page| {
             (*page == first).then_some(()).ok_or_else(|| format!("{page:?}"))
         })
-        .provide(customer("kim"))
+        .provide(CurrentActor::Customer("kim"))
         .query_rejected(AccountMovements, sam())
-        .rejected(NotYourAccount { account: "sam-1".into() })
+        .rejected(NotYourAccount { account: "sam-1" })
         .check_on(&in_memory());
 }
 
 #[test]
+#[story]
 fn answers_a_single_result() {
     deposits(&[10, 32])
-        .query(AccountTotal, sam(), Total { total: 42.into(), movements: 2 })
+        .query(AccountTotal, sam(), Total { total: 42, movements: 2 })
         .check_on(&in_memory());
 }
 
 #[test]
+#[story]
 fn a_story_fails_on_a_query_rejection_no_step_asserts() {
     let failure = opened_account()
-        .provide(customer("kim"))
+        .provide(CurrentActor::Customer("kim"))
         .query_rejected(AccountMovements, sam())
         .outcome_on(&in_memory())
         .unwrap_err();
@@ -285,9 +303,10 @@ fn a_story_fails_on_a_query_rejection_no_step_asserts() {
 }
 
 #[test]
+#[story]
 fn a_story_shows_the_rows_it_expected_and_the_rows_it_got() {
     let failure = deposits(&[10])
-        .provide(customer("sam"))
+        .provide(CurrentActor::Customer("sam"))
         .query_rows(AccountMovements, sam(), PageOptions::new(), [Amount(11)])
         .outcome_on(&in_memory())
         .unwrap_err();
@@ -303,9 +322,10 @@ fn a_story_shows_the_rows_it_expected_and_the_rows_it_got() {
 }
 
 #[test]
+#[story]
 fn a_query_step_says_how_the_answer_differs_from_what_it_expects() {
     let rejected = opened_account()
-        .provide(customer("kim"))
+        .provide(CurrentActor::Customer("kim"))
         .query_rows(AccountMovements, sam(), PageOptions::new(), [Amount(1)])
         .outcome_on(&in_memory())
         .unwrap_err();
@@ -317,7 +337,7 @@ fn a_query_step_says_how_the_answer_differs_from_what_it_expects() {
         opened_account().query_rejected(AccountTotal, sam()).outcome_on(&in_memory()).unwrap_err();
     assert_eq!(answered.reason(), "Query: expected AccountTotal to be rejected, it answered");
     let unknown = Story::new()
-        .query(AccountTotal, sam(), Total { total: 0.into(), movements: 0 })
+        .query(AccountTotal, sam(), Total { total: 0, movements: 0 })
         .outcome_on(&InMemory::new(Model::builder("Bare").aggregate(Account).build().unwrap()))
         .unwrap_err();
     assert_eq!(unknown.reason(), "Query: AccountTotal is not in the model's `queries`");

@@ -42,11 +42,11 @@
 /// # use bank_domain::*;
 /// #[story]
 /// fn main() {
-///     Story::new()
-///         .when(DepositMoney { account_id: "a-1", amount: 100 })
-///         .then(&Account::at("a-1"), [AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }])
-///         .replied(Balance { balance: 100 })
-///         .check_on(&InMemory::new(bank()));
+///      Story::new()
+///          .when(DepositMoney { account_id: "a-1", amount: 100 })
+///          .then(&Account::at("a-1"), [AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }])
+///          .replied(Balance { balance: 100 })
+///          .check_on(&InMemory::new(bank()));
 /// }
 /// ```
 ///
@@ -58,8 +58,8 @@
 /// # use bank_domain::DepositMoney;
 /// #[story]
 /// fn main() {
-///     let deposit = DepositMoney { account_id: "a-1", amount: 100 };
-///     if let DepositMoney { amount: 100, .. } = deposit {}
+///      let deposit = DepositMoney { account_id: "a-1", amount: 100 };
+///      if let DepositMoney { amount: 100, .. } = deposit {}
 /// }
 /// ```
 #[cfg(feature = "derive")]
@@ -147,13 +147,13 @@ pub struct WhiteBox;
 /// # use bank_domain::*;
 /// # use alchemy_domain_test::driver::AppDriver;
 /// # use todo_service::{Storage, TodoApp};
-/// let account = Account::at("a-1");
-/// Story::new()
-///     .given(&account, [AccountEvent::MoneyDeposited {
-///         amount: 100.into(),
-///         balance_after: 100.into(),
-///     }])
-///     .check_on(&AppDriver::<TodoApp>::new(Storage::Table));
+/// #[story]
+/// fn main() {
+///     let account = Account::at("a-1");
+///     Story::new()
+///         .given(&account, [AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }])
+///         .check_on(&AppDriver::<TodoApp>::new(Storage::Table));
+/// }
 /// // error[E0277]: `AppDriver<TodoApp>` cannot run a story that looks inside the model
 /// ```
 #[diagnostic::on_unimplemented(
@@ -234,16 +234,13 @@ pub(crate) async fn run_in_memory(
 /// # use alchemy_domain_test::host::Host;
 /// # use bank_domain::*;
 /// /// What any bank does with a deposit, whatever keeps its accounts.
+/// #[story]
 /// fn a_deposit_is_added_to_the_balance() -> Story {
 ///     Story::new()
-///         .when(DepositMoney { account_id: "a-1".into(), amount: 100.into() })
-///         .when(DepositMoney { account_id: "a-1".into(), amount: 50.into() })
-///         .replied(Balance { balance: 150.into() })
-///         .query(
-///             AccountTotal,
-///             ForAccount { account: "a-1".into() },
-///             Total { total: 150.into(), movements: 2 },
-///         )
+///         .when(DepositMoney { account_id: "a-1", amount: 100 })
+///         .when(DepositMoney { account_id: "a-1", amount: 50 })
+///         .replied(Balance { balance: 150 })
+///         .query(AccountTotal, ForAccount { account: "a-1" }, Total { total: 150, movements: 2 })
 /// }
 ///
 /// a_deposit_is_added_to_the_balance().check_on(&InMemory::new(bank()));
@@ -259,8 +256,8 @@ pub(crate) async fn run_in_memory(
 ///     .query(AccountTotal, ForAccount { account: "a-1" }, Total { total: 150, movements: 2 })
 /// ```
 ///
-/// each value as its `Debug` form (which may need writing as Rust: `.into()`
-/// on a string, say), a [`Redacted`](crate::message::Redacted) value never
+/// each value as its `Debug` form (which a `#[story]` reads as written where
+/// its place declares its type), a [`Redacted`](crate::message::Redacted) value never
 /// printed, a check the story's code holds as a comment, and a step that
 /// looks inside the model as a comment of its line in a report.
 #[must_use = "a story does nothing until it is run: end it with .check_on(&driver)"]
@@ -312,15 +309,19 @@ impl<R, L> Story<R, L> {
     /// ```
     /// # use alchemy_domain_test::prelude::*;
     /// # use bank_domain::*;
+    /// #[story]
     /// fn as_sam<R, L>(story: Story<R, L>) -> Story<R, L> {
-    ///     story.provide(CurrentActor::Customer("sam".into()))
+    ///     story.provide(CurrentActor::Customer("sam"))
     /// }
     ///
-    /// Story::new()
-    ///     .with(as_sam)
-    ///     .when(DepositMoney { account_id: "a-1".into(), amount: 100.into() })
-    ///     .replied(Balance { balance: 100.into() })
-    ///     .check_on(&InMemory::new(bank()));
+    /// #[story]
+    /// fn main() {
+    ///     Story::new()
+    ///         .with(as_sam)
+    ///         .when(DepositMoney { account_id: "a-1", amount: 100 })
+    ///         .replied(Balance { balance: 100 })
+    ///         .check_on(&InMemory::new(bank()));
+    /// }
     /// ```
     pub fn with<R2, L2>(self, steps: impl FnOnce(Story<R, L>) -> Story<R2, L2>) -> Story<R2, L2> {
         steps(self)

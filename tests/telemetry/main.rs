@@ -34,18 +34,6 @@ fn opened(owner: &str) -> AccountEvent {
         tax_id: Redacted::new(format!("tax-{owner}").into()),
     }
 }
-fn deposited(amount: i64, balance_after: i64) -> AccountEvent {
-    AccountEvent::MoneyDeposited { amount: amount.into(), balance_after: balance_after.into() }
-}
-fn withdrawn(amount: i64, balance_after: i64) -> AccountEvent {
-    AccountEvent::MoneyWithdrawn { amount: amount.into(), balance_after: balance_after.into() }
-}
-fn withdraw(account: &str, amount: i64) -> WithdrawMoney {
-    WithdrawMoney { account_id: account.into(), amount: amount.into() }
-}
-fn deposit(account: &str, amount: i64) -> DepositMoney {
-    DepositMoney { account_id: account.into(), amount: amount.into() }
-}
 
 /// The one span of a name, or the test fails saying what was recorded.
 fn one(recorder: &Recorder, name: &str) -> RecordedSpan {

@@ -285,12 +285,10 @@ fn shop() -> InMemory {
 /// a test". Upstream's solver picks Risk's score; here the answers are the
 /// ones it can pick from: a low score, a high one, and the scorer down.
 #[test]
+#[story]
 fn a_broken_rule_fails_with_the_sequence_as_a_story() {
     let not = Verify::new(&shop())
-        .commands([
-            act(Place { id: "A".into(), total: 50 }),
-            act(Place { id: "A".into(), total: 100 }),
-        ])
+        .commands([act(Place { id: "A", total: 50 }), act(Place { id: "A", total: 100 })])
         .answers::<Score>([Ok(Scored { risk: 10 }), Ok(Scored { risk: 90 }), Err(RiskUnavailable)])
         .depth(1)
         .run()

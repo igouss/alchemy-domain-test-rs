@@ -7,6 +7,7 @@
 use crate::dynamic::{AggregateSpec, CommandSpec, DynStory, Fault, ModelSpec};
 use crate::prelude::*;
 use crate::verify::*;
+use alchemy_domain_derive::story;
 
 #[derive(Clone, Debug, PartialEq, alchemy_domain_derive::Message)]
 struct Bump(i64);
@@ -28,6 +29,7 @@ fn throwing() -> InMemory {
 }
 
 #[test]
+#[story]
 fn verify_holds_every_commit_to_the_rules_and_a_story_does_not() {
     let in_memory = throwing();
     // A story never calls the invariant on a commit (upstream's calls it
@@ -59,6 +61,7 @@ fn verify_holds_every_commit_to_the_rules_and_a_story_does_not() {
 }
 
 #[test]
+#[story]
 fn a_command_that_records_an_undeclared_event_is_not_defined() {
     // `Bump` records itself, and `Counter` declares only `Added`.
     let counter = AggregateSpec::new("Counter", Val::new(0_i64), |_, _, _| Ok(()))
@@ -91,6 +94,7 @@ fn a_command_that_records_an_undeclared_event_is_not_defined() {
 }
 
 #[test]
+#[story]
 fn a_decide_that_faults_ends_the_story_with_the_command_it_was_deciding() {
     let counter =
         AggregateSpec::new("Counter", Val::new(0_i64), |_, _, _| Ok(())).command(CommandSpec::new(
@@ -144,6 +148,7 @@ fn bumps(numbers: &[i64]) -> Vec<Action> {
 }
 
 #[test]
+#[story]
 fn a_relation_over_one_aggregate_twice_is_given_two_instances() {
     // No two counters hold the same parity: a counter and itself would.
     let model = ModelSpec::new("Parities")

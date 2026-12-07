@@ -113,19 +113,21 @@ fn house(as_the_system: bool) -> InMemory {
 }
 
 #[test]
+#[story]
 fn what_a_policy_provides_around_its_send_reaches_decide() {
     Story::new()
-        .provide(CurrentActor::Customer("sam".into()))
-        .when(Knock { door: "front".into() })
+        .provide(CurrentActor::Customer("sam"))
+        .when(Knock { door: "front" })
         .then(&Door::at("front"), [DoorEvent::Knocked, DoorEvent::Opened])
         .check_on(&house(true));
 }
 
 #[test]
+#[story]
 fn a_policy_that_provides_nothing_sends_under_the_storys_services() {
     Story::new()
-        .provide(CurrentActor::Customer("sam".into()))
-        .when(Knock { door: "front".into() })
+        .provide(CurrentActor::Customer("sam"))
+        .when(Knock { door: "front" })
         .then(&Door::at("front"), [DoorEvent::Knocked])
         .check_on(&house(false));
 }

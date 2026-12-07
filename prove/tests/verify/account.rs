@@ -9,18 +9,15 @@ use alchemy_domain_test::verify::{RuleId, Standing};
 use bank_domain::{Account, CurrentActor, DepositMoney, FlagAccount, OpenAccount, WithdrawMoney};
 
 #[test]
+#[story]
 fn the_account_is_broken_by_the_command_its_proof_found() {
     let model = InMemory::new(Model::builder("Bank").aggregate(Account).build().unwrap());
     let not = Verify::new(&model)
         .commands([
-            act(OpenAccount {
-                account_id: "a-1".into(),
-                owner: "ann".into(),
-                tax_id: alchemy_domain_test::message::Redacted::new("t".into()),
-            }),
-            act(DepositMoney { account_id: "a-1".into(), amount: 50.into() }),
-            act(WithdrawMoney { account_id: "a-1".into(), amount: 30.into() }),
-            act(FlagAccount { account_id: "a-1".into(), risk: 90.into() }),
+            act(OpenAccount { account_id: "a-1", owner: "ann", tax_id: "t" }),
+            act(DepositMoney { account_id: "a-1", amount: 50 }),
+            act(WithdrawMoney { account_id: "a-1", amount: 30 }),
+            act(FlagAccount { account_id: "a-1", risk: 90 }),
         ])
         .walks(5, 6)
         .prove(Prove::new(Account).context::<CurrentActor>())

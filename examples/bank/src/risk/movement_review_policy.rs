@@ -25,7 +25,7 @@ impl Reacts<Emitted<LargeMovements>> for MovementReview {
     async fn react(&self, cx: Effects, trigger: Trigger<Emitted<LargeMovements>>) {
         if trigger.state.large == REVIEW_AT {
             let _ = cx
-                .send(FlagAccount { account_id: trigger.source.id().into(), risk: 60.into() })
+                .send(FlagAccount { account_id: trigger.source.id().into(), risk: Int::new(60) })
                 .await;
         }
     }

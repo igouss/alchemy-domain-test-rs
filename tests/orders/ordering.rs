@@ -104,6 +104,7 @@ fn writers() -> InMemory {
 }
 
 #[test]
+#[story]
 fn events_two_policies_write_have_no_order() {
     let (t1, all) = (Trial::at("t-1"), Registry::at("all"));
     Story::new()
@@ -112,14 +113,15 @@ fn events_two_policies_write_have_no_order() {
         .then(
             &all,
             [any_order([
-                RegistryEvent::Recorded { trial: "t-1".into() },
-                RegistryEvent::Admitted { trial: "t-1".into() },
+                RegistryEvent::Recorded { trial: "t-1" },
+                RegistryEvent::Admitted { trial: "t-1" },
             ])],
         )
         .check_on(&writers());
 }
 
 #[test]
+#[story]
 fn an_ordered_then_fails_in_the_order_it_does_not_hold() {
     let (t1, all) = (Trial::at("t-1"), Registry::at("all"));
     let failed = Story::new()
@@ -127,10 +129,7 @@ fn an_ordered_then_fails_in_the_order_it_does_not_hold() {
         .then(&t1, [trial_started("t-1")])
         .then(
             &all,
-            [
-                RegistryEvent::Recorded { trial: "t-1".into() },
-                RegistryEvent::Admitted { trial: "t-1".into() },
-            ],
+            [RegistryEvent::Recorded { trial: "t-1" }, RegistryEvent::Admitted { trial: "t-1" }],
         )
         .outcome_on(&writers())
         .expect_err("one order breaks it");
@@ -147,6 +146,7 @@ fn an_ordered_then_fails_in_the_order_it_does_not_hold() {
 }
 
 #[test]
+#[story]
 fn a_story_with_more_orders_than_it_checks_fails_at_its_end() {
     // Each start sets off two writes to the registry, in either order: nine
     // starts have 512 orders.
@@ -184,32 +184,41 @@ fn a_story_with_more_orders_than_it_checks_fails_at_its_end() {
 }
 
 #[test]
+#[story]
 fn groups_nest() {
     let all = Registry::at("all");
-    let (r, a) = (
-        |n: &str| RegistryEvent::Recorded { trial: n.into() },
-        |n: &str| RegistryEvent::Admitted { trial: n.into() },
-    );
-    let history = [r("1"), a("2"), r("2"), a("1"), r("3")];
+    let history = [recorded("1"), admitted("2"), recorded("2"), admitted("1"), recorded("3")];
     let story = || {
         Story::new()
-            .when(Write { event: r("1") })
-            .when(Write { event: a("2") })
-            .when(Write { event: r("2") })
-            .when(Write { event: a("1") })
-            .when(Write { event: r("3") })
+            .when(Write { event: recorded("1") })
+            .when(Write { event: admitted("2") })
+            .when(Write { event: recorded("2") })
+            .when(Write { event: admitted("1") })
+            .when(Write { event: recorded("3") })
     };
     story().then(&all, history.clone()).check_on(&writers());
     story()
         .then(
             &all,
-            [any_order([in_order([r("1"), r("2")]), in_order([a("2"), a("1")])]), r("3").into()],
+            [
+                any_order([
+                    in_order([recorded("1"), recorded("2")]),
+                    in_order([admitted("2"), admitted("1")]),
+                ]),
+                recorded("3").into(),
+            ],
         )
         .check_on(&writers());
     let failed = story()
         .then(
             &all,
-            [any_order([in_order([r("2"), r("1")]), in_order([a("2"), a("1")])]), r("3").into()],
+            [
+                any_order([
+                    in_order([recorded("2"), recorded("1")]),
+                    in_order([admitted("2"), admitted("1")]),
+                ]),
+                recorded("3").into(),
+            ],
         )
         .outcome_on(&writers())
         .expect_err("r2 is not before r1");
@@ -232,10 +241,20 @@ fn groups_nest() {
         ]
         .join("\n")
     );
-    let failed =
-        story().then(&all, [r("1"), a("2")]).outcome_on(&writers()).expect_err("three more events");
+    let failed = story()
+        .then(&all, [recorded("1"), admitted("2")])
+        .outcome_on(&writers())
+        .expect_err("three more events");
     assert_eq!(
         failed.reason(),
         "committed events no step asserts (assert them with then): Registry/all: Recorded { trial: \"2\" }, Admitted { trial: \"1\" }, Recorded { trial: \"3\" } (from step 3)"
     );
+}
+
+fn recorded(trial: &str) -> RegistryEvent {
+    RegistryEvent::Recorded { trial: trial.into() }
+}
+
+fn admitted(trial: &str) -> RegistryEvent {
+    RegistryEvent::Admitted { trial: trial.into() }
 }

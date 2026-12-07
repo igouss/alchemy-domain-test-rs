@@ -274,22 +274,27 @@ pub fn t1() -> Ref<Transfer> {
     Transfer::at("t-1")
 }
 
+#[story]
 pub fn request(amount: i64) -> RequestTransfer {
-    RequestTransfer { id: "t-1".into(), from: "alice".into(), to: "bob".into(), amount }
+    RequestTransfer { id: "t-1", from: "alice", to: "bob", amount }
 }
 
+#[story]
 pub fn requested(amount: i64) -> TransferEvent {
-    TransferEvent::Requested { from: "alice".into(), to: "bob".into(), amount }
+    TransferEvent::Requested { from: "alice", to: "bob", amount }
 }
 
+#[story]
 pub fn debited(amount: i64) -> WalletEvent {
-    WalletEvent::Debited { transfer: "t-1".into(), amount }
+    WalletEvent::Debited { transfer: "t-1", amount }
 }
 
+#[story]
 pub fn credited(amount: i64) -> WalletEvent {
-    WalletEvent::Credited { transfer: "t-1".into(), amount }
+    WalletEvent::Credited { transfer: "t-1", amount }
 }
 
+#[story]
 pub fn refunded(amount: i64) -> WalletEvent {
-    WalletEvent::Refunded { transfer: "t-1".into(), amount }
+    WalletEvent::Refunded { transfer: "t-1", amount }
 }
