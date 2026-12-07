@@ -1,6 +1,7 @@
 //! A saga run's handle inside the model: a policy signals a run, reads where
 //! it is, and waits for its result (upstream's `Saga.Run`, Saga.ts).
 
+use alchemy_domain_test::effects::all;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::saga::SagaExpected;
 use alchemy_domain_test::story::{After, WhiteBox};
@@ -166,9 +167,10 @@ fn probes() -> InMemory {
     .stub::<Ask>()
 }
 
+/// Upstream: Story.test.ts "a saga is signalled while it waits on a call"
 #[test]
 #[story]
-fn a_policy_signals_a_run_before_it_waits() {
+fn a_saga_is_signalled_while_it_waits_on_a_call() {
     let p1 = Probe::at("p-1");
     Story::new()
         .when(StartProbe { id: "p-1", signal: true })
@@ -192,6 +194,62 @@ fn without_the_policy_s_signal_the_run_waits_for_the_story_s() {
         .signal(ProbeRun, "p-1", Poke, "from the story")
         .saga(ProbeRun, "p-1", SagaStatus::Completed("from the story"))
         .check_on(&probes());
+}
+
+/// Asks two questions at once.
+#[derive(Debug)]
+pub struct AskBoth;
+impl Saga for AskBoth {
+    const NAME: &'static str = "AskBoth";
+    type Input = ();
+    type Output = ();
+    type Rejection = Never;
+}
+
+impl Executes<AskBoth> for AskBoth {
+    async fn run(&self, cx: Effects, key: String, (): ()) -> Result<(), Never> {
+        let asks = ["x", "y"].map(|part| cx.call(Ask { id: format!("{key}/{part}") }));
+        all(asks).await;
+        Ok(())
+    }
+}
+
+/// Starts a run of `AskBoth` per probe.
+#[derive(Debug)]
+pub struct StartAskBoth;
+impl Policy for StartAskBoth {
+    const NAME: &'static str = "StartAskBoth";
+
+    fn sources(sources: &mut PolicySources<Self>) {
+        sources.from::<Probe>();
+    }
+}
+
+impl Reacts<Probe> for StartAskBoth {
+    async fn react(&self, cx: Effects, trigger: Trigger<Probe>) {
+        cx.start(AskBoth, trigger.source.id(), ()).await;
+    }
+}
+
+/// Upstream: Story.test.ts "a saga runs two activities at once"
+#[test]
+#[story]
+fn a_saga_runs_two_activities_at_once() {
+    let pairs = Model::builder("Pairs")
+        .aggregate(Probe)
+        .policy(|_| StartAskBoth)
+        .saga(AskBoth, |_| AskBoth)
+        .build()
+        .unwrap();
+    Story::new()
+        .when(StartProbe { id: "p-2", signal: false })
+        .then(&Probe::at("p-2"), [ProbeEvent::ProbeStarted { signal: false }])
+        .call_as("x", |ask: &Ask| ask.id == "p-2/x")
+        .call_as("y", |ask: &Ask| ask.id == "p-2/y")
+        .succeed_as::<Ask>("x", true)
+        .succeed_as::<Ask>("y", true)
+        .saga(AskBoth, "p-2", SagaStatus::Completed(()))
+        .check_on(&InMemory::new(pairs).stub::<Ask>());
 }
 
 fn awaiting() -> InMemory {

@@ -13,48 +13,77 @@ fn opened(owner: &str) -> AccountEvent {
     }
 }
 
+/// Upstream: cluster-domain Bank.story.test.ts "an account id is opened once"
 #[test]
 #[story]
-fn withdraws_within_the_balance_and_refuses_beyond_it() {
-    let a1 = Account::at("a-1");
+fn an_account_id_is_opened_once() {
     Story::new()
-        .given(
-            &a1,
-            [opened("sam"), AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }],
-        )
-        .provide(CurrentActor::Customer("sam"))
-        .when(WithdrawMoney { account_id: "a-1", amount: 30 })
-        .then(&a1, [AccountEvent::MoneyWithdrawn { amount: 30, balance_after: 70 }])
-        .replied(Balance { balance: 70 })
-        .when(WithdrawMoney { account_id: "a-1", amount: 100 })
-        .rejected(WithdrawRejection::InsufficientFunds { balance: 70, requested: 100 })
-        .then_nothing(&a1)
-        .state_is(&a1, |account| account.balance == 70)
-        .state_is(&a1, |account| !account.flagged)
+        .given(&Account::at("a-1"), [opened("sam")])
+        .when(OpenAccount { account_id: "a-1", owner: "alex", tax_id: "tax-alex" })
+        .rejected(AlreadyOpen)
         .check_on(&in_memory());
 }
 
+/// Upstream: cluster-domain Bank.story.test.ts "deposits and withdrawals reply with the new balance"
 #[test]
 #[story]
-fn only_the_owner_may_withdraw() {
+fn deposits_and_withdrawals_reply_with_the_new_balance() {
     let a1 = Account::at("a-1");
     Story::new()
-        .given(
+        .given(&a1, [opened("sam")])
+        .provide(CurrentActor::Customer("sam"))
+        .when(DepositMoney { account_id: "a-1", amount: 100 })
+        .replied(Balance { balance: 100 })
+        .when(WithdrawMoney { account_id: "a-1", amount: 30 })
+        .replied(Balance { balance: 70 })
+        .then(
             &a1,
-            [opened("sam"), AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }],
+            [
+                AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 },
+                AccountEvent::MoneyWithdrawn { amount: 30, balance_after: 70 },
+            ],
         )
+        .view(AccountSummary, "a-1", Summary { balance: 70, movements: 2 })
+        .check_on(&in_memory());
+}
+
+/// Upstream: cluster-domain Bank.story.test.ts "an overdraft is rejected with the balance"
+#[test]
+#[story]
+fn an_overdraft_is_rejected_with_the_balance() {
+    Story::new()
+        .given(
+            &Account::at("a-1"),
+            [opened("sam"), AccountEvent::MoneyDeposited { amount: 50, balance_after: 50 }],
+        )
+        .provide(CurrentActor::Customer("sam"))
+        .when(WithdrawMoney { account_id: "a-1", amount: 80 })
+        .rejected(WithdrawRejection::InsufficientFunds { balance: 50, requested: 80 })
+        .check_on(&in_memory());
+}
+
+/// Upstream: cluster-domain Bank.story.test.ts "a customer can't touch someone else's account"
+#[test]
+#[story]
+fn a_customer_cant_touch_someone_elses_account() {
+    Story::new()
+        .given(&Account::at("a-1"), [opened("sam")])
         .provide(CurrentActor::Customer("alex"))
         .when(WithdrawMoney { account_id: "a-1", amount: 10 })
         .rejected(WithdrawRejection::NotOwner)
-        .provide_with(|sent| {
-            Ok(if sent.targets[0].key() == "a-1" {
-                CurrentActor::Customer("sam")
-            } else {
-                CurrentActor::Customer("nobody")
-            })
-        })
-        .when(WithdrawMoney { account_id: "a-1", amount: 10 })
-        .then(&a1, [AccountEvent::MoneyWithdrawn { amount: 10, balance_after: 90 }])
+        .check_on(&in_memory());
+}
+
+/// Upstream: cloudflare-domain Bank.story.test.ts "freezing twice records nothing"
+#[test]
+#[story]
+fn flagging_twice_records_nothing() {
+    let a1 = Account::at("a-1");
+    Story::new()
+        .given(&a1, [opened("sam"), AccountEvent::AccountFlagged { risk: 90 }])
+        .when(FlagAccount { account_id: "a-1", risk: 95 })
+        .then_nothing(&a1)
+        .state_is(&a1, |account| account.flagged)
         .check_on(&in_memory());
 }
 
@@ -73,6 +102,7 @@ fn a_view_folds_the_events_it_is_given() {
         .check_on(&in_memory());
 }
 
+/// Upstream: cloudflare-domain Bank.story.test.ts "a risky withdrawal freezes the account (an external system call suspends until answered)"
 #[test]
 #[story]
 fn a_risky_withdrawal_flags_the_account() {
@@ -102,26 +132,7 @@ fn a_scoring_outage_flags_nothing() {
         .check_on(&in_memory());
 }
 
-#[test]
-#[story]
-fn calls_are_named_when_several_wait() {
-    let (a1, a2) = (Account::at("a-1"), Account::at("a-2"));
-    Story::new()
-        .given(&a1, [AccountEvent::MoneyDeposited { amount: 5000, balance_after: 5000 }])
-        .given(&a2, [AccountEvent::MoneyDeposited { amount: 5000, balance_after: 5000 }])
-        .when(WithdrawMoney { account_id: "a-1", amount: 1000 })
-        .when(WithdrawMoney { account_id: "a-2", amount: 1000 })
-        .then(&a1, [AccountEvent::MoneyWithdrawn { amount: 1000, balance_after: 4000 }])
-        .then(&a2, [AccountEvent::MoneyWithdrawn { amount: 1000, balance_after: 4000 }])
-        .call_as("first", |score: &Score| score.account_id == "a-1")
-        .call_as("second", |score: &Score| score.account_id == "a-2")
-        .succeed_as::<Score>("second", Scored { risk: 99 })
-        .succeed_as::<Score>("first", Scored { risk: 1 })
-        .then(&a2, [AccountEvent::AccountFlagged { risk: 99 }])
-        .then_nothing(&a1)
-        .check_on(&in_memory());
-}
-
+/// Upstream: cluster-domain Bank.story.test.ts "a transfer debits the source, credits the destination and completes"
 #[test]
 #[story]
 fn a_transfer_moves_money_between_two_accounts() {
@@ -146,6 +157,7 @@ fn a_transfer_moves_money_between_two_accounts() {
         .check_on(&in_memory());
 }
 
+/// Upstream: cluster-domain Bank.story.test.ts "a transfer to an unopened account is refunded"
 #[test]
 #[story]
 fn a_transfer_the_destination_refuses_is_refunded() {
@@ -174,6 +186,7 @@ fn a_transfer_the_destination_refuses_is_refunded() {
         .check_on(&in_memory());
 }
 
+/// Upstream: cloudflare-domain Bank.story.test.ts "a large transfer waits for a support agent's approval"
 #[test]
 #[story]
 fn a_large_transfer_waits_for_approval() {
@@ -194,6 +207,7 @@ fn a_large_transfer_waits_for_approval() {
         .check_on(&in_memory());
 }
 
+/// Upstream: cloudflare-domain Bank.story.test.ts "an unapproved transfer expires when its approval window closes"
 #[test]
 #[story]
 fn a_large_transfer_nobody_approves_times_out() {

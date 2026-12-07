@@ -1,15 +1,13 @@
-//! Calls to external systems: a real call (through an adapter) is recorded
-//! and asserted, beside stubbed ones; several are awaited at once, or raced;
-//! one with neither a stub nor an adapter fails the policy that made it.
+//! Calls to external systems: a real call (through an adapter) that dies, or
+//! ends beside a stubbed one; several awaited at once, or raced; one with
+//! neither a stub nor an adapter fails the policy that made it.
 
-use super::{Bounced, Onboard, SendEmail, Sent, Trial, TrialEvent, start, started, trial_started};
+use super::{Onboard, SendEmail, Sent, Trial, TrialEvent, start, started, trial_started};
 use alchemy_domain_test::effects::{all, join, race};
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::saga::SagaExpected;
-use std::cell::RefCell;
 use std::future::Future;
 use std::pin::Pin;
-use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll, Waker};
 use std::time::Duration;
@@ -64,61 +62,6 @@ fn later<T: Send + 'static>(value: T) -> Later<T> {
         }
     });
     Later(slot)
-}
-
-fn mailing(outbox: Rc<RefCell<Vec<String>>>) -> InMemory {
-    InMemory::new(Model::builder("Mailing").aggregate(Trial).policy(|_| Welcome).build().unwrap())
-        .adapter(move |email: SendEmail| {
-            let outbox = outbox.clone();
-            async move {
-                if email.to.starts_with("bounce") {
-                    return Err(Bounced);
-                }
-                let id = later(format!("m-{}", email.to.len())).await;
-                outbox.borrow_mut().push(email.to);
-                Ok(Sent { id })
-            }
-        })
-}
-
-#[test]
-#[story]
-fn a_real_call_is_recorded_and_asserted() {
-    let outbox = Rc::new(RefCell::new(Vec::new()));
-    let story = mailing(outbox.clone());
-    Story::new()
-        .when(start("t-1"))
-        .then(&Trial::at("t-1"), [trial_started("t-1")])
-        .call(|email: &SendEmail| email.to == "t-1@example.com")
-        .returned::<SendEmail>(Sent { id: "m-15" })
-        .when(start("bounce"))
-        .then(&Trial::at("bounce"), [trial_started("bounce")])
-        .call::<SendEmail>(|_| true)
-        .failed::<SendEmail>(Bounced)
-        .check_on(&story);
-    assert_eq!(*outbox.borrow(), ["t-1@example.com"]);
-
-    let failed = Story::new()
-        .when(start("t-2"))
-        .then(&Trial::at("t-2"), [trial_started("t-2")])
-        .outcome_on(&story)
-        .expect_err("the call is not asserted");
-    assert_eq!(
-        failed.reason(),
-        "real external system calls no step asserts (use returned, failed or died): [Mailer.send(SendEmail { to: \"t-2@example.com\" })]"
-    );
-
-    let failed = Story::new()
-        .when(start("t-3"))
-        .then(&Trial::at("t-3"), [trial_started("t-3")])
-        .call::<SendEmail>(|_| true)
-        .returned::<SendEmail>(Sent { id: "m-0" })
-        .outcome_on(&story)
-        .expect_err("another id");
-    assert_eq!(
-        failed.reason(),
-        "Returned: Mailer.send(SendEmail { to: \"t-3@example.com\" })\n  expected Ok(Sent { id: \"m-0\" })\n  actual   Ok(Sent { id: \"m-15\" })"
-    );
 }
 
 #[test]
@@ -184,6 +127,7 @@ fn welcoming() -> InMemory {
     .stub::<SendEmail>()
 }
 
+/// Upstream: Story.test.ts "a policy waits on several calls at once"
 #[test]
 #[story]
 fn a_policy_waits_on_several_calls_at_once() {

@@ -1,15 +1,28 @@
-//! Events concurrent work commits have no order: a `then` groups them with
+//! Events concurrent work commits have no order: a story runs every order of
+//! the writers to one stream, and a `then` groups their events with
 //! `any_order` and `in_order`, which nest, and fails in the order that does
-//! not hold.
+//! not hold. Upstream's two writers (StoryOrder.test.ts) are a saga step and
+//! a policy; here they are two policies on a started trial.
 
 use super::{StartTrial, Trial, TrialEvent, start, started, trial_started};
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::story::{After, StepStatus, WhiteBox};
+use std::cell::RefCell;
+use std::rc::Rc;
 
 #[derive(Clone, Debug, PartialEq, Message)]
 pub enum RegistryEvent {
-    Recorded { trial: String },
-    Admitted { trial: String },
+    Recorded {
+        trial: String,
+    },
+    Admitted {
+        trial: String,
+    },
+    /// How many events the registry had when it was counted: depends on
+    /// what committed first.
+    Counted {
+        seen: usize,
+    },
 }
 
 pub struct Registry;
@@ -18,11 +31,12 @@ impl Aggregate for Registry {
     const NAME: &'static str = "Registry";
     type State = Vec<String>;
     type Event = RegistryEvent;
-    type Commands = Write;
+    type Commands = (Write, Count, Batch);
     fn evolve(mut state: Vec<String>, event: &RegistryEvent, _: &Envelope<'_>) -> Vec<String> {
         state.push(match event {
             RegistryEvent::Recorded { trial } => format!("recorded {trial}"),
             RegistryEvent::Admitted { trial } => format!("admitted {trial}"),
+            RegistryEvent::Counted { seen } => format!("counted {seen}"),
         });
         state
     }
@@ -47,6 +61,45 @@ impl Handles<Write> for Registry {
         Ok(vec![command.event.clone()])
     }
     fn reply(_: &Vec<String>, _: &Write) {}
+}
+
+#[derive(Clone, Debug, PartialEq, Message)]
+pub struct Count;
+
+impl Command for Count {
+    const NAME: &'static str = "Count";
+    type Rejection = Never;
+    type Reply = ();
+}
+
+impl Handles<Count> for Registry {
+    fn target(_: &Count) -> String {
+        "all".into()
+    }
+    fn decide(seen: &Vec<String>, _: &Count, _: &Cx<'_>) -> Result<Vec<RegistryEvent>, Never> {
+        Ok(vec![RegistryEvent::Counted { seen: seen.len() }])
+    }
+    fn reply(_: &Vec<String>, _: &Count) {}
+}
+
+/// Records, admits and records again, in one decision.
+#[derive(Clone, Debug, PartialEq, Message)]
+pub struct Batch;
+
+impl Command for Batch {
+    const NAME: &'static str = "Batch";
+    type Rejection = Never;
+    type Reply = ();
+}
+
+impl Handles<Batch> for Registry {
+    fn target(_: &Batch) -> String {
+        "all".into()
+    }
+    fn decide(_: &Vec<String>, _: &Batch, _: &Cx<'_>) -> Result<Vec<RegistryEvent>, Never> {
+        Ok(vec![recorded("b"), admitted("b"), recorded("b")])
+    }
+    fn reply(_: &Vec<String>, _: &Batch) {}
 }
 
 pub struct Recording;
@@ -91,6 +144,26 @@ impl Reacts<Trial> for Admission {
     }
 }
 
+/// Counts the registry: what it sees depends on whether `Admission` wrote first.
+pub struct Counting;
+
+impl Policy for Counting {
+    const NAME: &'static str = "Counting";
+
+    fn sources(sources: &mut PolicySources<Self>) {
+        sources.from::<Trial>();
+    }
+}
+
+impl Reacts<Trial> for Counting {
+    fn reacts_to(event: &TrialEvent) -> bool {
+        started(event)
+    }
+    async fn react(&self, cx: Effects, _: Trigger<Trial>) {
+        let _ = cx.send(Count).await;
+    }
+}
+
 fn writers() -> InMemory {
     InMemory::new(
         Model::builder("Writers")
@@ -103,13 +176,32 @@ fn writers() -> InMemory {
     )
 }
 
+fn counting() -> InMemory {
+    InMemory::new(
+        Model::builder("Counting")
+            .aggregate(Trial)
+            .aggregate(Registry)
+            .policy(|_| Counting)
+            .policy(|_| Admission)
+            .build()
+            .unwrap(),
+    )
+}
+
+/// Upstream: StoryOrder.test.ts "a story runs each order of two writers to one stream"
 #[test]
 #[story]
-fn events_two_policies_write_have_no_order() {
+fn a_story_runs_each_order_of_two_writers_to_one_stream() {
     let (t1, all) = (Trial::at("t-1"), Registry::at("all"));
+    let seen = Rc::new(RefCell::new(Vec::new()));
+    let saw = seen.clone();
     Story::new()
         .when(start("t-1"))
         .then(&t1, [trial_started("t-1")])
+        .state_is(&all, move |registry| {
+            saw.borrow_mut().push(registry.join(" → "));
+            true
+        })
         .then(
             &all,
             [any_order([
@@ -118,30 +210,155 @@ fn events_two_policies_write_have_no_order() {
             ])],
         )
         .check_on(&writers());
+    assert_eq!(*seen.borrow(), ["recorded t-1 → admitted t-1", "admitted t-1 → recorded t-1"]);
 }
 
+/// Upstream: StoryOrder.test.ts "an ordered then fails, every time, in the order it does not hold"
 #[test]
 #[story]
-fn an_ordered_then_fails_in_the_order_it_does_not_hold() {
+fn an_ordered_then_fails_every_time_in_the_order_it_does_not_hold() {
     let (t1, all) = (Trial::at("t-1"), Registry::at("all"));
+    for _ in 0..5 {
+        let failed = Story::new()
+            .when(start("t-1"))
+            .then(&t1, [trial_started("t-1")])
+            .then(
+                &all,
+                [
+                    RegistryEvent::Recorded { trial: "t-1" },
+                    RegistryEvent::Admitted { trial: "t-1" },
+                ],
+            )
+            .outcome_on(&writers())
+            .expect_err("one order breaks it");
+        assert_eq!(
+            failed.order(),
+            [
+                "policy Admission ← TrialStarted (Trial/t-1#1) ran before policy Recording ← TrialStarted (Trial/t-1#1)"
+            ]
+        );
+        assert_eq!(
+            failed.reason(),
+            "Then: on Registry/all\n  expected [Recorded { trial: \"t-1\" }, Admitted { trial: \"t-1\" }]\n  actual   [Admitted { trial: \"t-1\" }, Recorded { trial: \"t-1\" }]\n  The same events, in another order. 2 different commands wrote them in step 1; if the model does not order them, wrap them in any_order(...)\n  in another order of concurrent work: policy Admission ← TrialStarted (Trial/t-1#1) ran before policy Recording ← TrialStarted (Trial/t-1#1)"
+        );
+    }
+}
+
+/// Upstream: StoryOrder.test.ts "an outcome that depends on the order fails in the order that changes it"
+#[test]
+#[story]
+fn an_outcome_that_depends_on_the_order_fails_in_the_order_that_changes_it() {
     let failed = Story::new()
         .when(start("t-1"))
-        .then(&t1, [trial_started("t-1")])
+        .then(&Trial::at("t-1"), [trial_started("t-1")])
         .then(
-            &all,
-            [RegistryEvent::Recorded { trial: "t-1" }, RegistryEvent::Admitted { trial: "t-1" }],
+            &Registry::at("all"),
+            [any_order([
+                RegistryEvent::Counted { seen: 0 },
+                RegistryEvent::Admitted { trial: "t-1" },
+            ])],
         )
-        .outcome_on(&writers())
-        .expect_err("one order breaks it");
-    assert_eq!(
-        failed.order(),
-        [
-            "policy Admission ← TrialStarted (Trial/t-1#1) ran before policy Recording ← TrialStarted (Trial/t-1#1)"
-        ]
-    );
+        .outcome_on(&counting())
+        .expect_err("admitted first, the count sees it");
     assert_eq!(
         failed.reason(),
-        "Then: on Registry/all\n  expected [Recorded { trial: \"t-1\" }, Admitted { trial: \"t-1\" }]\n  actual   [Admitted { trial: \"t-1\" }, Recorded { trial: \"t-1\" }]\n  The same events, in another order. 2 different commands wrote them in step 1; if the model does not order them, wrap them in any_order(...)\n  in another order of concurrent work: policy Admission ← TrialStarted (Trial/t-1#1) ran before policy Recording ← TrialStarted (Trial/t-1#1)"
+        "Then: on Registry/all\n  expected [any_order(Counted { seen: 0 }, Admitted { trial: \"t-1\" })]\n  actual   [Admitted { trial: \"t-1\" }, Counted { seen: 1 }]\n  in another order of concurrent work: policy Admission ← TrialStarted (Trial/t-1#1) ran before policy Counting ← TrialStarted (Trial/t-1#1)"
+    );
+    assert_eq!(failed.order().len(), 1);
+}
+
+/// Upstream: StoryOrder.test.ts "anyOrder matches payloads, not just tags"
+#[test]
+#[story]
+fn any_order_matches_payloads_not_just_tags() {
+    let failed = Story::new()
+        .when(start("t-1"))
+        .then(&Trial::at("t-1"), [trial_started("t-1")])
+        .then(
+            &Registry::at("all"),
+            [any_order([
+                RegistryEvent::Recorded { trial: "t-1" },
+                RegistryEvent::Admitted { trial: "other" },
+            ])],
+        )
+        .outcome_on(&writers())
+        .expect_err("no trial is other");
+    assert_eq!(
+        failed.reason(),
+        "Then: on Registry/all\n  expected [any_order(Recorded { trial: \"t-1\" }, Admitted { trial: \"other\" })]\n  actual   [Recorded { trial: \"t-1\" }, Admitted { trial: \"t-1\" }]"
+    );
+    // It fails in the first order already.
+    assert_eq!(failed.order(), Vec::<String>::new());
+}
+
+/// Upstream: StoryOrder.test.ts "inOrder inside anyOrder lets other events interleave"
+#[test]
+#[story]
+fn in_order_inside_any_order_lets_other_events_interleave() {
+    Story::new()
+        .when(Batch)
+        .then(
+            &Registry::at("all"),
+            [any_order((in_order([recorded("b"), recorded("b")]), admitted("b")))],
+        )
+        .check_on(&writers());
+}
+
+/// Upstream: StoryOrder.test.ts "inOrder inside anyOrder still holds its own order"
+#[test]
+#[story]
+fn in_order_inside_any_order_still_holds_its_own_order() {
+    let failed = Story::new()
+        .when(Batch)
+        .then(
+            &Registry::at("all"),
+            [any_order([in_order([admitted("b"), recorded("b"), recorded("b")])])],
+        )
+        .outcome_on(&writers())
+        .expect_err("recorded comes first");
+    // One command wrote all three, so its order is defined: no hint.
+    assert_eq!(
+        failed.reason(),
+        "Then: on Registry/all\n  expected [any_order(in_order(Admitted { trial: \"b\" }, Recorded { trial: \"b\" }, Recorded { trial: \"b\" }))]\n  actual   [Recorded { trial: \"b\" }, Admitted { trial: \"b\" }, Recorded { trial: \"b\" }]"
+    );
+}
+
+/// Upstream: StoryOrder.test.ts "anyOrder counts each event once"
+#[test]
+#[story]
+fn any_order_counts_each_event_once() {
+    let failed = Story::new()
+        .when(Batch)
+        .then(&Registry::at("all"), [any_order([recorded("b"), recorded("b"), recorded("b")])])
+        .outcome_on(&writers())
+        .expect_err("two were recorded");
+    assert!(failed.reason().starts_with("Then: on Registry/all\n"), "{failed}");
+}
+
+/// Upstream: StoryOrder.test.ts "a group consumes its events, and later steps assert the rest"
+#[test]
+#[story]
+fn a_group_consumes_its_events_and_later_steps_assert_the_rest() {
+    let all = Registry::at("all");
+    Story::new()
+        .when(Batch)
+        .then(&all, [any_order([admitted("b"), recorded("b")])])
+        .then(&all, [recorded("b")])
+        .check_on(&writers());
+}
+
+/// Upstream: StoryOrder.test.ts "events a group leaves unasserted fail the story at the end"
+#[test]
+#[story]
+fn events_a_group_leaves_unasserted_fail_the_story_at_the_end() {
+    let failed = Story::new()
+        .when(Batch)
+        .then(&Registry::at("all"), [any_order([admitted("b"), recorded("b")])])
+        .outcome_on(&writers())
+        .expect_err("one Recorded is left");
+    assert_eq!(
+        failed.reason(),
+        "committed events no step asserts (assert them with then): Registry/all: Recorded { trial: \"b\" } (from step 1)"
     );
 }
 
@@ -251,7 +468,7 @@ fn groups_nest() {
     );
 }
 
-fn recorded(trial: &str) -> RegistryEvent {
+pub fn recorded(trial: &str) -> RegistryEvent {
     RegistryEvent::Recorded { trial: trial.into() }
 }
 

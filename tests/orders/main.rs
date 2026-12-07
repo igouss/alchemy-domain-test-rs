@@ -4,6 +4,7 @@
 
 mod calls;
 mod defects;
+mod fan_out;
 mod ordering;
 mod scheduling;
 mod verifying;

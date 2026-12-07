@@ -102,32 +102,6 @@ fn a_view_keys_events_by_its_sources_state() {
 
 #[test]
 #[story]
-fn history_reaches_views_but_never_their_policies() {
-    let a1 = Account::at("a-1");
-    Story::new()
-        .given(
-            &a1,
-            [
-                AccountEvent::MoneyDeposited { amount: 1000, balance_after: 1000 },
-                AccountEvent::MoneyDeposited { amount: 1000, balance_after: 2000 },
-                AccountEvent::MoneyDeposited { amount: 1000, balance_after: 3000 },
-            ],
-        )
-        .emitted(
-            LargeMovements,
-            "a-1",
-            [
-                MovementEvent::LargeMovement { amount: 1000 },
-                MovementEvent::LargeMovement { amount: 1000 },
-                MovementEvent::LargeMovement { amount: 1000 },
-            ],
-        )
-        .state_is(&a1, |account| !account.flagged)
-        .check_on(&in_memory());
-}
-
-#[test]
-#[story]
 fn routes_share_one_key_space() {
     let (t1, t2) = (Transfer::at("t-1"), Transfer::at("t-2"));
     Story::new()

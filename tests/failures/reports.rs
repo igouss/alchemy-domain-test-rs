@@ -69,9 +69,10 @@ fn a_dialect_writes_the_report() {
     );
 }
 
+/// Upstream: Story.test.ts "a report never prints a redacted value"
 #[test]
 #[story]
-fn a_story_never_prints_a_redacted_field_but_compares_it() {
+fn a_report_never_prints_a_redacted_value() {
     let a1 = Account::at("a-1");
     let open = || OpenAccount { account_id: "a-1", owner: "sam", tax_id: "123-45-6789" };
     Story::new()
