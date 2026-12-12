@@ -13,7 +13,8 @@ difference, and [Beyond upstream](beyond-upstream.md) what the port adds.
   live reads of a view or a stream (`watch`, `events`), and the prover of decisions, relations, rewrites and
   compactions (those are checked, not proved). See "What is not ported".
 - A story's step made without the request context it declares does not compile, as upstream's; a story carries
-  what it was provided last, and one that needs two contexts provides a value that carries both. A host's send,
+  what it was provided last, and one that needs two contexts provides them as one value: their tuple, or a value that
+  carries each. A host's send,
   query or read, and a dynamic story's, made without it dies as it runs, naming it: what a host's caller carries
   is laid over what the host provides, and only the run knows both.
 - `Verify` sends the command values it is given rather than values a solver picks from the code, and runs

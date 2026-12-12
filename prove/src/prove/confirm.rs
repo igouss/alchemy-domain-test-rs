@@ -13,7 +13,7 @@ use std::fmt::{self, Write as _};
 
 use super::command::{clock, decide_cx, evolve_all, sent};
 use super::{Plan, Rule, ShownContexts, checked};
-use alchemy_domain_test::context::SymbolicContext;
+use alchemy_domain_test::context::{Context as _, SymbolicContext};
 
 /// How a concrete run ended, before `confirm` takes it apart.
 enum Ran {
@@ -59,7 +59,8 @@ fn steps<A: Aggregate>(
     then: Result<&[A::Event], &str>,
 ) -> Vec<ScriptStep> {
     let mut steps = vec![ScriptStep::Clock(now), ScriptStep::FromState(state.to_string())];
-    steps.extend(context.iter().map(|context| ScriptStep::Provide(context.value.clone())));
+    let values: Vec<String> = context.iter().map(|context| context.value.clone()).collect();
+    steps.extend(ScriptStep::provide_all(&values));
     let command = format!("{command:?}");
     match then {
         Ok(events) => steps.extend([
@@ -121,8 +122,8 @@ where
         if !plan.invariants.iter().all(|invariant| checked(|| (invariant.holds)(&state))) {
             return Ran::Refused;
         }
-        let services = C::Context::provide(&context, Services::default());
-        let cx = decide_cx(now, sent.clone(), &services).with_context(C::Context::of(&context));
+        let services = context.provide(Services::default());
+        let cx = decide_cx(now, sent.clone(), &services).with_context(context.refs());
         match A::decide(&state, &command, &cx) {
             Err(_) => Ran::Rejected,
             Ok(events) => {

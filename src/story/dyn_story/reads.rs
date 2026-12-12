@@ -4,6 +4,7 @@
 
 use crate::dynamic::{EmissionVal, EntryVal, Key, Name, StreamRef, StreamSpec, Val};
 use crate::message::{Message, short_type_name};
+use crate::model::Services;
 use crate::query::{Page, PageOptions};
 use crate::story::{
     Check, Checking, ClientRead, Dialect, Expecting, QueryExpect, QueryStep, ReadExpect, ReadStep,
@@ -167,43 +168,49 @@ impl DynStory {
 
     /// A client's read of a key, judged by the validator of what it reads,
     /// and what the step expects of it.
-    pub(in crate::story) fn reading(self, read: ClientRead, key: &str, expect: ReadExpect) -> Self {
-        self.step(Step::Read(Rc::new(ReadStep { read, key: key.to_string(), expect })))
+    pub(in crate::story) fn reading(
+        self,
+        read: ClientRead,
+        key: &str,
+        expect: ReadExpect,
+        carried: Option<Services>,
+    ) -> Self {
+        self.step(Step::Read(Rc::new(ReadStep { read, key: key.to_string(), expect, carried })))
     }
 
     /// Read a view key as a client does, with the services provided so far:
     /// its validator lets the reader through, and the state passes `check`.
     pub fn read(self, view: impl Into<Name>, key: &str, check: Check) -> Self {
-        self.reading(ClientRead::View(Key::named(view)), key, ReadExpect::Reads(check))
+        self.reading(ClientRead::View(Key::named(view)), key, ReadExpect::Reads(check), None)
     }
 
     /// Read a view key as a client does: its validator lets the reader
     /// through, and no event has reached the key (upstream's read answers `null`).
     pub fn read_none(self, view: impl Into<Name>, key: &str) -> Self {
-        self.reading(ClientRead::View(Key::named(view)), key, ReadExpect::Nothing)
+        self.reading(ClientRead::View(Key::named(view)), key, ReadExpect::Nothing, None)
     }
 
     /// Read a view key as a client does, and its validator refuses the reader.
     pub fn read_rejected(self, view: impl Into<Name>, key: &str) -> Self {
-        self.reading(ClientRead::View(Key::named(view)), key, ReadExpect::Rejection)
+        self.reading(ClientRead::View(Key::named(view)), key, ReadExpect::Rejection, None)
     }
 
     /// Read a stream key's latest entry as a client does: its validator lets
     /// the reader through, and the entry's event passes `check`.
     pub fn peek(self, stream: impl Into<Name>, key: &str, check: Check) -> Self {
-        self.reading(ClientRead::Latest(Key::named(stream)), key, ReadExpect::Reads(check))
+        self.reading(ClientRead::Latest(Key::named(stream)), key, ReadExpect::Reads(check), None)
     }
 
     /// Read a stream key's latest entry as a client does: its validator lets
     /// the reader through, and the key has no entry.
     pub fn peek_none(self, stream: impl Into<Name>, key: &str) -> Self {
-        self.reading(ClientRead::Latest(Key::named(stream)), key, ReadExpect::Nothing)
+        self.reading(ClientRead::Latest(Key::named(stream)), key, ReadExpect::Nothing, None)
     }
 
     /// Read a stream key's latest entry as a client does, and its validator
     /// refuses the reader.
     pub fn peek_rejected(self, stream: impl Into<Name>, key: &str) -> Self {
-        self.reading(ClientRead::Latest(Key::named(stream)), key, ReadExpect::Rejection)
+        self.reading(ClientRead::Latest(Key::named(stream)), key, ReadExpect::Rejection, None)
     }
 
     pub(in crate::story) fn asking(self, step: QueryStep) -> Self {
@@ -227,6 +234,7 @@ impl DynStory {
             expecting: Expecting::Answer(check),
             shown,
             expect,
+            carried: None,
         })
     }
 
@@ -249,6 +257,7 @@ impl DynStory {
             expecting: Expecting::Rows { row: short_type_name::<Row>(), checks },
             shown: Some(shown),
             expect,
+            carried: None,
         })
     }
 
@@ -267,6 +276,7 @@ impl DynStory {
             expecting: Expecting::Holds,
             shown: None,
             expect: checked(check),
+            carried: None,
         })
     }
 
@@ -280,6 +290,7 @@ impl DynStory {
             expecting: Expecting::Rejection,
             shown: None,
             expect: QueryExpect::Rejection,
+            carried: None,
         })
     }
 

@@ -71,6 +71,16 @@ use std::rc::Rc;
 /// #[query(output = i64, waits(aggregate = Account))]
 /// struct Total;
 /// ```
+///
+/// A context or a rejection it does not have is left out, not written as
+/// its default (`context = ()` or `rejection = Never` is refused):
+///
+/// ```compile_fail
+/// # use alchemy_domain_test::prelude::*;
+/// #[derive(Debug, Query)]
+/// #[query(output = i64, rejection = Never)]
+/// struct Total;
+/// ```
 #[cfg(feature = "derive")]
 pub use alchemy_domain_derive::Query;
 

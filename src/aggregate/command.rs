@@ -51,6 +51,16 @@ use std::any::TypeId;
 /// struct Close;
 /// ```
 ///
+/// A context or a rejection it does not have is left out, not written as
+/// its default (`context = ()` or `rejection = Never` is refused):
+///
+/// ```compile_fail
+/// # use alchemy_domain_test::prelude::*;
+/// #[derive(Clone, Debug, PartialEq, Message, Command)]
+/// #[command(context = ())]
+/// struct Close;
+/// ```
+///
 /// A command is a struct: an enum's tag is each variant's.
 ///
 /// ```compile_fail

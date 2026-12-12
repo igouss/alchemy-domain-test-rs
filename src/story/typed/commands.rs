@@ -64,7 +64,8 @@ impl<R, L, X> Story<R, L, X> {
     where
         X: CarriesFor<C::Context, C>,
     {
-        self.then_do(|steps| steps.sending(Sending::of(command), None))
+        let carried = Some(self.carried_by::<C>());
+        self.then_do(|steps| steps.sending(Sending::of(command), None, carried))
     }
 
     /// [`when`](Self::when), under an id of the story's (upstream's
@@ -81,8 +82,8 @@ impl<R, L, X> Story<R, L, X> {
     where
         X: CarriesFor<C::Context, C>,
     {
-        let command_id = Some(command_id.into());
-        self.then_do(|steps| steps.sending(Sending::of(command), command_id))
+        let (command_id, carried) = (Some(command_id.into()), Some(self.carried_by::<C>()));
+        self.then_do(|steps| steps.sending(Sending::of(command), command_id, carried))
     }
 
     /// The next events committed on a stream, since the last `then` or

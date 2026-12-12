@@ -3,7 +3,8 @@
 use crate::dynamic::{StreamRef, Val};
 use crate::runtime::{Inner, Run, targets};
 use crate::story::{
-    ExpectedEvents, Outcome, Sending, Sent, StepFailed, StreamId, Term, shown_events, summarize_all,
+    Carried, ExpectedEvents, Outcome, Sending, Sent, StepFailed, StreamId, Term, shown_events,
+    summarize_all,
 };
 use std::collections::HashSet;
 
@@ -27,6 +28,7 @@ impl StoryRun<'_, '_> {
         &mut self,
         command: &Sending,
         command_id: Option<&str>,
+        carried: Option<&Carried>,
         fail: impl Fail,
     ) -> Result<(), StepFailed> {
         let targets = targets(self.rt, &command.key, &command.command)
@@ -44,6 +46,9 @@ impl StoryRun<'_, '_> {
                     return Err(fail(format!("{service} could not be provided: {error}")));
                 }
             }
+        }
+        if let Some(carried) = carried {
+            services = services.overlaid(&carried.at(&sent).map_err(fail)?);
         }
         let command_id = command_id.map_or_else(|| format!("story:{}", self.step), str::to_string);
         // Upstream's client fails a send under a reused id with

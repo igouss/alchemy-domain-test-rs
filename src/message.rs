@@ -336,6 +336,16 @@ pub(crate) fn short_type_name<T: ?Sized>() -> &'static str {
     head.rsplit("::").next().unwrap_or(head)
 }
 
+/// A type's name with each path in it cut to its last segment: `(Operator, Desk)`.
+pub(crate) fn short_type_names<T: ?Sized>() -> String {
+    let full = std::any::type_name::<T>();
+    let mut short = String::new();
+    for part in full.split_inclusive(|c: char| !(c.is_alphanumeric() || c == '_' || c == ':')) {
+        short.push_str(part.rsplit("::").next().unwrap_or(part));
+    }
+    short
+}
+
 /// What a task, a call or a handler died with: a defect, said in words
 /// (upstream's `String(defect)`), and the value it died with, when it died
 /// with one (upstream's defect itself). It kills the policy's reaction or the

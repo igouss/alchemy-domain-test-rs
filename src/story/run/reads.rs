@@ -9,7 +9,7 @@ use crate::message::{Defect, Exit};
 use crate::model::Services;
 use crate::query::PageOptions;
 use crate::runtime::{Asking, Judging, ReadOf, Runtime, ask, judge};
-use crate::story::step::clip;
+use crate::story::step::{clip, with_carried};
 use crate::story::{
     Check, CheckEmitted, CheckEntries, CheckResources, ClientRead, ProbeCheck, QueryAnswer,
     QueryStep, ReadAnswer, ReadStep, Session, StepFailed, StreamId, check_holds,
@@ -83,12 +83,13 @@ impl StoryRun<'_, '_> {
 
     /// Ask the run's own query its input.
     pub(super) fn query(&mut self, step: &QueryStep, fail: impl Fail) -> Result<(), StepFailed> {
-        let QueryStep { query, input, expect, .. } = step;
+        let QueryStep { query, input, expect, carried, .. } = step;
         let page = step.page.clone().unwrap_or_default();
         let at = (self.model().query_of(query))
             .map_err(|_| fail(format!("{query} is not in the model's `queries`")))?;
         let parent = self.rt.setup.telemetry.story_span().cloned();
-        let asking = Asking { query: at, input, page: &page, services: &self.provided, parent };
+        let services = &with_carried(&self.provided, carried.as_ref());
+        let asking = Asking { query: at, input, page: &page, services, parent };
         let answer = ask(self.rt, asking).map_err(|fault| fail(fault.halting().to_string()))?;
         let dialect = self.dialect();
         let what = format!("the query {query}");
@@ -99,7 +100,7 @@ impl StoryRun<'_, '_> {
     /// Read a view key or a stream key's latest entry as a client does,
     /// with the services provided so far: judged by its validator first.
     pub(super) fn read(&mut self, step: &ReadStep, fail: impl Fail) -> Result<(), StepFailed> {
-        let ReadStep { read, key, expect } = step;
+        let ReadStep { read, key, expect, carried } = step;
         let of = read.of();
         let at = match read {
             ClientRead::View(view) => self.model().view_at(view).map(ReadOf::View),
@@ -107,8 +108,8 @@ impl StoryRun<'_, '_> {
         };
         let read_of = at.map_err(|why| fail(why.to_string()))?;
         let parent = self.rt.setup.telemetry.story_span().cloned();
-        let judging =
-            Judging { read: read_of, mode: ReadMode::Get, key, services: &self.provided, parent };
+        let services = &with_carried(&self.provided, carried.as_ref());
+        let judging = Judging { read: read_of, mode: ReadMode::Get, key, services, parent };
         let judged = judge(self.rt, judging).map_err(|fault| fail(fault.halting().to_string()))?;
         let answer = match judged {
             Exit::Success(()) => {

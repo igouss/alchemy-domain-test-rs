@@ -4,7 +4,7 @@
 use crate::dynamic::{StreamRef, Val};
 use crate::runtime::{Cause, Run};
 use crate::story::{
-    Expected, ExpectedEvents, IntoExpected, Sending, Step, StreamId, summarize_all,
+    Carried, Expected, ExpectedEvents, IntoExpected, Sending, Step, StreamId, summarize_all,
 };
 use std::rc::Rc;
 
@@ -37,7 +37,7 @@ impl DynStory {
     /// settles. Its tag names it: the model's aggregate or decision that
     /// lists a command of that name decides it.
     pub fn when(self, command: Val) -> Self {
-        self.sending(Sending::named(command), None)
+        self.sending(Sending::named(command), None, None)
     }
 
     /// [`when`](Self::when), under an id of the story's (upstream's
@@ -48,11 +48,16 @@ impl DynStory {
     /// rejected with `CommandIdReused`, a rejection like any other (see
     /// [`Dialect::reused`](crate::story::Dialect::reused)).
     pub fn when_as(self, command_id: &str, command: Val) -> Self {
-        self.sending(Sending::named(command), Some(command_id.to_string()))
+        self.sending(Sending::named(command), Some(command_id.to_string()), None)
     }
 
-    pub(in crate::story) fn sending(self, command: Sending, command_id: Option<String>) -> Self {
-        self.step(Step::When { command, command_id })
+    pub(in crate::story) fn sending(
+        self,
+        command: Sending,
+        command_id: Option<String>,
+        carried: Option<Carried>,
+    ) -> Self {
+        self.step(Step::When { command, command_id, carried })
     }
 
     /// The next events committed on an aggregate instance's stream, since

@@ -3,6 +3,7 @@
 //! entries and the run's resources are held against a step.
 
 use crate::dynamic::{EmissionVal, EntryVal, Key, Val};
+use crate::model::Services;
 use crate::query::PageOptions;
 use crate::resources::Resources;
 use crate::story::{Dialect, StepFailed};
@@ -172,6 +173,9 @@ pub(crate) struct QueryStep {
     /// What it expects, on the step's line (`: answer`), or nothing.
     pub(crate) shown: Option<Shown>,
     pub(crate) expect: QueryExpect,
+    /// What a typed story's query takes of what the story carries, beside
+    /// what was provided so far; none in a dynamic story.
+    pub(crate) carried: Option<Services>,
 }
 
 /// A client's read a step makes, judged by its validator, and what it
@@ -180,6 +184,9 @@ pub(crate) struct ReadStep {
     pub(crate) read: ClientRead,
     pub(crate) key: String,
     pub(crate) expect: ReadExpect,
+    /// What a typed story's read takes of what the story carries, beside
+    /// what was provided so far; none in a dynamic story.
+    pub(crate) carried: Option<Services>,
 }
 
 /// What a client's read expects.

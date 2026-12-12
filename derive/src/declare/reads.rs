@@ -4,7 +4,7 @@
 use super::{Declaring, declaration};
 use proc_macro2::TokenStream;
 use quote::quote;
-use syn::{Error, Type};
+use syn::Error;
 
 /// `View`: its sources as `#[view(..)]` says, and its state, events,
 /// context and rejection `()`, `Never`, `()` and `Never` unless it says;
@@ -18,7 +18,7 @@ pub(crate) fn view(input: TokenStream) -> TokenStream {
         let sources = (declared.list("sources").iter()).map(|source| quote!(from::<#source>));
         let sources = sources_fn(&quote!(::alchemy_domain_test::view::ViewSources), sources);
         let header = view.header(&quote!(::alchemy_domain_test::view::View));
-        let unguarded = unguarded(view, &quote!(::alchemy_domain_test::read::UnguardedView))?;
+        let unguarded = unguarded(view, &quote!(::alchemy_domain_test::read::UnguardedView));
         Ok(quote! {
             #header {
                 type State = #state;
@@ -60,7 +60,7 @@ pub(crate) fn stream(input: TokenStream) -> TokenStream {
         })?;
         let (context, rejection) = (declared.or_unit("context"), declared.or_never("rejection"));
         let header = stream.header(&quote!(::alchemy_domain_test::stream::Stream));
-        let unguarded = unguarded(stream, &quote!(::alchemy_domain_test::read::UnguardedStream))?;
+        let unguarded = unguarded(stream, &quote!(::alchemy_domain_test::read::UnguardedStream));
         Ok(quote! {
             #header {
                 type Event = #event;
@@ -73,38 +73,14 @@ pub(crate) fn stream(input: TokenStream) -> TokenStream {
 }
 
 /// `impl {marker}` for a view or a stream whose attribute says neither a
-/// context nor a rejection: anyone reads it. One that writes out the
-/// default, `context = ()` or `rejection = Never`, is refused, so a
-/// guard spelled as the default is not read as a different one.
-fn unguarded(block: &Declaring<'_>, marker: &TokenStream) -> Result<TokenStream, Error> {
+/// context nor a rejection: anyone reads it.
+fn unguarded(block: &Declaring<'_>, marker: &TokenStream) -> TokenStream {
     let declared = &block.declared;
-    let (context, rejection) = (declared.ty("context"), declared.ty("rejection"));
-    if let Some(unit) =
-        context.filter(|ty| matches!(ty, Type::Tuple(unit) if unit.elems.is_empty()))
-    {
-        return Err(Error::new_spanned(unit, "`context = ()` is the default: omit it"));
-    }
-    if let Some(never) = rejection.filter(|ty| is_never(ty)) {
-        return Err(Error::new_spanned(never, "`rejection = Never` is the default: omit it"));
-    }
-    if context.is_some() || rejection.is_some() {
-        return Ok(TokenStream::new());
+    if declared.ty("context").is_some() || declared.ty("rejection").is_some() {
+        return TokenStream::new();
     }
     let header = block.header(marker);
-    Ok(quote!(#header {}))
-}
-
-/// `Never`, `Infallible` or `!`, by any path: the rejection nothing is.
-fn is_never(ty: &Type) -> bool {
-    match ty {
-        Type::Never(_) => true,
-        Type::Path(path) if path.qself.is_none() => {
-            (path.path.segments.last()).is_some_and(|last| {
-                last.arguments.is_none() && (last.ident == "Never" || last.ident == "Infallible")
-            })
-        }
-        _ => false,
-    }
+    quote!(#header {})
 }
 
 /// `fn sources(sources: &mut {list}<Self>)`, which makes each of `calls`

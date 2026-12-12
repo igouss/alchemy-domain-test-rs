@@ -12,7 +12,6 @@ use crate::message::Exit;
 use crate::model::Services;
 use crate::runtime::{RunStatus, Shared};
 use std::any::Any;
-use std::fmt::Debug;
 use std::rc::Rc;
 
 use super::{Dialect, ExpectedEvents, ProbeCheck, StepKind};
@@ -86,7 +85,10 @@ pub(super) type SagaCheck = Rc<dyn Fn(Option<&RunStatus>) -> Result<(), (String,
 /// A step's text that depends on how the dialect writes values.
 pub(crate) type Shown = Rc<dyn Fn(&dyn Dialect) -> String>;
 
-pub(super) type Provider = Rc<dyn Fn(&Sent<'_>) -> Result<Rc<dyn Any>, String>>;
+pub(super) type Provider = Computes<Rc<dyn Any>>;
+
+/// What computes a value from the command about to be sent, or says why it could not.
+pub(crate) type Computes<T> = Rc<dyn Fn(&Sent<'_>) -> Result<T, String>>;
 
 /// Starts a saga run on the runtime, with the services provided so far.
 pub(super) type StartSaga = dyn Fn(&Shared, &Services);
@@ -106,6 +108,9 @@ pub(crate) enum Step {
         command: Sending,
         /// The id it is sent under: one the story names, or `story:<step>`.
         command_id: Option<String>,
+        /// What a typed story's `when` takes of what the story carries, beside
+        /// what was provided so far; none in a dynamic story.
+        carried: Option<Carried>,
     },
     Then {
         stream: StreamId,
@@ -200,12 +205,17 @@ pub(crate) enum Step {
         /// The `then`s after it see nothing of it (upstream's `quietly`).
         quietly: bool,
     },
+    /// Services provided to every step after it, beside those provided before.
     Provide {
+        /// What it provides, as a report names it: a service's name, or a context's type.
         service: Name,
-        key: ServiceKey,
-        value: Rc<dyn Any>,
-        /// The value, as the story is written.
-        shown: Rc<dyn Debug>,
+        /// Each service it provides, under its key.
+        services: Services,
+        /// What it provides, as the story writes it: one value, or the tuple of several.
+        shown: String,
+        /// Whether the story names the service (`.provide("name", value)`)
+        /// rather than its type.
+        named: bool,
     },
     /// A check of what the system holds, named, that reads it through a probe.
     Holds {
@@ -225,19 +235,41 @@ pub(crate) enum Step {
     },
     /// What a typed story carries from here on, instead of what it carried
     /// before: what its type says ([`Story::provide`](crate::story::Story::provide)).
+    /// Its steps take what they declare of it as they are written.
     Carry {
         carrier: Name,
-        carried: Carried,
+        /// What it gives a step that declares nothing, provided.
+        contexts: Services,
+        /// The value, as the story writes it; none for one `provide_with`
+        /// computes at each `when`.
+        shown: Option<String>,
     },
 }
 
-/// What a typed story carries.
+/// What a typed story's `when` takes of what the story carries: the request
+/// contexts its command declares, provided.
 #[derive(Clone)]
 pub(crate) enum Carried {
-    /// Each request context of a value, and the value as the story writes it.
-    Value { contexts: Services, shown: Rc<dyn Debug> },
-    /// A request context computed for each command, provided under `key`.
-    Computed { key: ServiceKey, make: Provider },
+    Value(Services),
+    /// Computed from the command about to be sent, as `provide_with` says;
+    /// or why they could not be.
+    Computed(Computes<Services>),
+}
+
+/// The services `provided` so far, with what a typed story's step takes of
+/// what it carries laid over them.
+pub(crate) fn with_carried(provided: &Services, carried: Option<&Services>) -> Services {
+    carried.map_or_else(|| provided.clone(), |carried| provided.clone().overlaid(carried))
+}
+
+impl Carried {
+    /// The request contexts, for the command `sent`; or why they could not be computed.
+    pub(crate) fn at(&self, sent: &Sent<'_>) -> Result<Services, String> {
+        match self {
+            Carried::Value(contexts) => Ok(contexts.clone()),
+            Carried::Computed(make) => make(sent),
+        }
+    }
 }
 
 impl Step {
@@ -280,14 +312,14 @@ impl Step {
     pub(crate) fn looks_inside(&self) -> bool {
         !matches!(
             self,
-            Step::When { command_id: None, .. }
+            Step::When { command_id: None, carried: None | Some(Carried::Value(_)), .. }
                 | Step::Rejected { .. }
                 | Step::Replied { .. }
                 | Step::Query(_)
                 | Step::Clock { .. }
                 | Step::Advance { .. }
                 | Step::Provide { .. }
-                | Step::Carry { carried: Carried::Value { .. }, .. }
+                | Step::Carry { shown: Some(_), .. }
                 | Step::Holds { .. }
         )
     }
@@ -363,12 +395,10 @@ impl Step {
             }
             Step::Saga { saga, key, status, .. } => format!("{saga} {key:?}: {status}"),
             Step::Provide { service, .. }
-            | Step::Carry { carrier: service, carried: Carried::Value { .. } } => {
-                service.to_string()
-            }
+            | Step::Carry { carrier: service, shown: Some(_), .. } => service.to_string(),
             Step::Resource { resource, .. } => resource.to_string(),
             Step::ProvideWith { service, .. }
-            | Step::Carry { carrier: service, carried: Carried::Computed { .. } } => {
+            | Step::Carry { carrier: service, shown: None, .. } => {
                 format!("{service} = (computed at each when)")
             }
             Step::Holds { name, .. } => name.to_string(),

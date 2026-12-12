@@ -5,10 +5,9 @@ use crate::dynamic::{Advance, ClockAt, Name, ServiceKey};
 use crate::host::ClockMovedBack;
 use crate::model::Services;
 use crate::runtime::Moment;
-use crate::story::{Carried, Provider, StepFailed, StepKind};
+use crate::story::{Provider, StepFailed, StepKind};
 use crate::time::Timestamp;
-use std::any::Any;
-use std::rc::Rc;
+use std::mem;
 
 use super::{Fail, StoryRun};
 
@@ -49,9 +48,9 @@ impl StoryRun<'_, '_> {
         self.settle().await
     }
 
-    pub(super) fn provide(&mut self, key: &ServiceKey, value: &Rc<dyn Any>) {
-        self.computed.retain(|(other, _, _)| other != key);
-        self.provided.insert(key.clone(), value.clone());
+    pub(super) fn provide(&mut self, services: &Services) {
+        self.computed.retain(|(key, _, _)| services.service(key).is_none());
+        self.provided = mem::take(&mut self.provided).overlaid(services);
     }
 
     pub(super) fn provide_with(&mut self, service: &Name, key: &ServiceKey, make: &Provider) {
@@ -60,15 +59,10 @@ impl StoryRun<'_, '_> {
         self.provided.remove(key);
     }
 
-    /// Carry only `carried` from now on: what a typed story's type says it carries.
-    pub(super) fn carry(&mut self, name: &Name, carried: &Carried) {
+    /// Carry only `contexts` from now on, for a step that declares none:
+    /// what a typed story's type says it carries.
+    pub(super) fn carry(&mut self, contexts: &Services) {
         self.computed.clear();
-        self.provided = match carried {
-            Carried::Value { contexts, .. } => contexts.clone(),
-            Carried::Computed { key, make } => {
-                self.computed.push((key.clone(), name.clone(), make.clone()));
-                Services::default()
-            }
-        };
+        self.provided = contexts.clone();
     }
 }

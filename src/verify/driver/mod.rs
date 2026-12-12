@@ -161,8 +161,9 @@ impl<D: Driver, Ref> Verify<OfDriver<'_, D, Ref>> {
     /// each context its command declares, as a model's verification does,
     /// and fails, sent with none, as it does; every query and every command
     /// that declares none is sent with the values provided last, the first
-    /// of each to begin with, and a counterexample provides each before
-    /// the step that needs it. Another driver sends everything with every
+    /// of each to begin with, and a counterexample provides the values a
+    /// command is sent with before it, as one value (one alone, or their
+    /// tuple). Another driver sends everything with every
     /// value given, the last of a type winning, which each counterexample
     /// provides first.
     pub fn provide<T: Debug + 'static>(mut self, service: T) -> Self {

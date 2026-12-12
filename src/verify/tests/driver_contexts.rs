@@ -13,7 +13,7 @@ use alchemy_domain_derive::story;
 use std::future::ready;
 
 /// Who waves, as a request's middleware provides it.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 struct Waver(&'static str);
 
 impl RequestContext for Waver {}
@@ -81,6 +81,67 @@ fn a_command_whose_context_is_given_no_value_fails_the_verification() {
         "a_command_whose_context_is_given_no_value_fails_the_verification",
         not.message
     );
+}
+
+/// Which hand waves: a second request context.
+#[derive(Clone, Debug)]
+struct Hand(&'static str);
+
+impl RequestContext for Hand {}
+
+#[derive(
+    Clone, Debug, PartialEq, alchemy_domain_derive::Message, alchemy_domain_derive::Command,
+)]
+#[command(context = (Waver, Hand), reply = String)]
+struct WaveHand;
+
+/// Replies with who waves which hand, and dies when a left hand does.
+struct BothHands;
+
+impl App for BothHands {
+    type Config = ();
+    type Commands = (WaveHand,);
+    type Queries = ();
+
+    fn start((): &()) -> impl Future<Output = Result<BothHands, Defect>> {
+        ready(Ok(BothHands))
+    }
+}
+
+impl Sends<WaveHand> for BothHands {
+    fn send(
+        &mut self,
+        WaveHand: WaveHand,
+        services: &Services,
+    ) -> impl Future<Output = Exit<String, Never>> {
+        ready(match (services.get::<Waver>(), services.get::<Hand>()) {
+            (Some(_), Some(Hand("left"))) => Exit::Die(Defect::new("the left hand may not wave")),
+            (Some(Waver(name)), Some(Hand(hand))) => Exit::Success(format!("{name}: {hand}")),
+            _ => Exit::Die(Defect::new("no one waves")),
+        })
+    }
+}
+
+/// The story a verification prints provides a command that declares two
+/// request contexts both as one value, their tuple, before it.
+#[test]
+#[story]
+fn an_act_whose_command_declares_two_contexts_is_provided_both_as_one_value() {
+    let not = Verify::driver(&AppDriver::<BothHands>::default())
+        .provide(Waver("sam"))
+        .provide(Hand("right"))
+        .provide(Hand("left"))
+        .commands([act(WaveHand)])
+        .walks(0, 0)
+        .run()
+        .expect_err("the left hand waves");
+    assert_snapshot!(
+        "an_act_whose_command_declares_two_contexts_is_provided_both_as_one_value",
+        not.message
+    );
+    let breach = (not.report.properties[0].breach.as_ref()).expect("broken");
+    let failed = breach.story.outcome_on(&AppDriver::<BothHands>::default()).expect_err("left");
+    assert_eq!(failed.reason(), "When: WaveHand died: the left hand may not wave");
 }
 
 /// Who watches, which no command declares.

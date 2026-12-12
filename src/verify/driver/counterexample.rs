@@ -61,6 +61,7 @@ pub(super) fn sent(command: &Key, value: &Val, answer: &Exit<Val, Val>) -> Vec<S
     let when = Step::When {
         command: Sending { key: command.clone(), command: value.clone() },
         command_id: None,
+        carried: None,
     };
     match answer {
         Exit::Success(reply) => vec![when, Step::Replied { reply: reply.clone() }],
@@ -80,6 +81,7 @@ pub(super) fn asked(probe: &Probed, answer: &Exit<Val, Val>) -> Vec<Step> {
             expecting,
             shown,
             expect,
+            carried: None,
         }))
     };
     match answer {
@@ -105,6 +107,7 @@ pub(super) fn unasserted(probe: &Probed) -> Vec<Step> {
         expecting: Expecting::Holds,
         shown: None,
         expect: checked(|_| Ok(())),
+        carried: None,
     }))]
 }
 

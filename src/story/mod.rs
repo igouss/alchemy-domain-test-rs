@@ -100,6 +100,7 @@ pub use probe::{Probe, Unanswered, Violation};
 pub use report::{StepKind, StepReport, StepStatus, StoryFailure};
 pub use script::{Expects, ScriptStep};
 pub use step::{Quietly, Sent};
+use typed::Carrying;
 pub use typed::{After, Asked, Peeked, Read};
 
 pub(crate) use dialect::{Dialect, RustDialect};
@@ -115,13 +116,13 @@ use replies::{QueryAnswer, ReadAnswer, Replies};
 use report::{Fail, StepFailed, failing, step_reports};
 use report::{report, story_reports};
 use run::run_steps;
-pub(crate) use script::story_lines;
+pub(crate) use script::{story_lines, together};
 pub(crate) use session::run_session;
 pub(crate) use step::Outcome;
 use step::{
-    Carried, CheckEmitted, CheckEntries, CheckResources, Checking, Ending, Expectation, Op,
-    Provider, Revising, SagaCheck, Shown, StartSaga, StreamId, named, one_line, shown,
-    shown_events, summarize, summarize_all,
+    Carried, CheckEmitted, CheckEntries, CheckResources, Checking, Computes, Ending, Expectation,
+    Op, Provider, Revising, SagaCheck, Shown, StartSaga, StreamId, named, one_line, shown,
+    shown_events, summarize, summarize_all, with_carried,
 };
 pub(crate) use step::{
     Check, ClientRead, Expecting, QueryExpect, QueryStep, ReadExpect, ReadStep, Sending, Step,
@@ -277,11 +278,13 @@ pub(crate) async fn run_in_memory(
 #[must_use = "a story does nothing until it is run: end it with .check_on(&driver)"]
 pub struct Story<Reach = BlackBox, Last = (), Carried = ()> {
     steps: DynStory,
-    reach: PhantomData<Typed<Reach, Last, Carried>>,
+    /// What it carries, which each step that sends, asks or reads takes what it declares from.
+    carried: Carrying<Carried>,
+    reach: PhantomData<Typed<Reach, Last>>,
 }
 
 /// What a story's type says of it, and nothing it holds.
-type Typed<Reach, Last, Carried> = fn() -> (Reach, Last, Carried);
+type Typed<Reach, Last> = fn() -> (Reach, Last);
 
 impl Story {
     /// A story with no steps yet.
@@ -291,7 +294,7 @@ impl Story {
 
     /// A story of these steps, each of which names its blocks by their Rust types.
     pub(crate) fn of(steps: DynStory) -> Story {
-        Story { steps, reach: PhantomData }
+        Story { steps, carried: Carrying::Value(Rc::new(())), reach: PhantomData }
     }
 }
 
@@ -303,7 +306,7 @@ impl Default for Story {
 
 impl<R, L, X> Clone for Story<R, L, X> {
     fn clone(&self) -> Self {
-        Story { steps: self.steps.clone(), reach: PhantomData }
+        Story { steps: self.steps.clone(), carried: self.carried.clone(), reach: PhantomData }
     }
 }
 
@@ -314,13 +317,10 @@ impl<R, L, X> fmt::Debug for Story<R, L, X> {
 }
 
 impl<R, L, X> Story<R, L, X> {
-    /// The same story with steps added, typed for its reach, for what its
-    /// last step is and for what it carries.
-    fn then_do<Reach, Last, Carried>(
-        self,
-        add: impl FnOnce(DynStory) -> DynStory,
-    ) -> Story<Reach, Last, Carried> {
-        Story { steps: add(self.steps), reach: PhantomData }
+    /// The same story with steps added, typed for its reach and for what its
+    /// last step is.
+    fn then_do<Reach, Last>(self, add: impl FnOnce(DynStory) -> DynStory) -> Story<Reach, Last, X> {
+        Story { steps: add(self.steps), carried: self.carried, reach: PhantomData }
     }
 
     /// The story with a group of steps added: `steps`, a fn over a story,

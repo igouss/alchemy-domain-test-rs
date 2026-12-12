@@ -132,7 +132,7 @@ impl<'s, D: Driver, R: Driver> DriverRuns<'s, D, R> {
 
     /// The story that provides the values provided before the first command.
     pub(super) fn start(&self) -> DynStory {
-        let steps = self.provided.iter().map(|&picked| self.contexts.step(picked));
+        let steps = self.provided.iter().map(|&picked| self.contexts.step(&[picked]));
         steps.fold(DynStory::black_box(), DynStory::step)
     }
 

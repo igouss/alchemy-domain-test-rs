@@ -284,7 +284,8 @@ impl Verify {
 
     /// A value of a request context to send commands with: each act whose
     /// command declares the context is tried with each value given of it,
-    /// and the story of a sequence provides the one it was sent with before it.
+    /// and the story of a sequence provides the ones it was sent with before
+    /// it, as one value: one alone, or their tuple.
     pub fn provide<T: fmt::Debug + 'static>(mut self, value: T) -> Self {
         self.of.contexts.add(value);
         self

@@ -1,14 +1,33 @@
 //! A story's steps that set what the system runs in: the clock, the vault
-//! and services.
+//! and services; and what the story carries, which its steps that send, ask
+//! and read take what they declare from.
 
-use crate::context::{Carrier, RequestContext};
-use crate::dynamic::{Advance, ClockAt, Name, ServiceKey};
-use crate::message::short_type_name;
+use crate::aggregate::Command;
+use crate::context::{CarriesFor, Computed, Context, Provided, RequestContext};
+use crate::dynamic::{Advance, ClockAt, Name};
+use crate::message::short_type_names;
 use crate::model::Services;
-use crate::story::{Carried, DynStory, Provider, Sent, Step, Story, WhiteBox};
-use std::any::Any;
+use crate::story::{Carried, Computes, Sent, Step, Story, WhiteBox};
+use std::marker::PhantomData;
 use std::rc::Rc;
 use std::time::Duration;
+
+/// What a typed story carries, of type `X`: the value its last `provide`
+/// gave it, or what its `provide_with` computes at each `when` (or why it
+/// could not, naming it).
+pub(in crate::story) enum Carrying<X> {
+    Value(Rc<X>),
+    Computed(Computes<X>),
+}
+
+impl<X> Clone for Carrying<X> {
+    fn clone(&self) -> Self {
+        match self {
+            Carrying::Value(value) => Carrying::Value(value.clone()),
+            Carrying::Computed(make) => Carrying::Computed(make.clone()),
+        }
+    }
+}
 
 impl<R, L, X> Story<R, L, X> {
     /// Move the clock to a time, a [`Timestamp`](crate::time::Timestamp) or
@@ -38,6 +57,7 @@ impl<R, L, X> Story<R, L, X> {
     /// as their middleware would (who is sending, say): from here on, the
     /// story carries `carrier`, instead of what it carried before, and its
     /// type says so. A step that sends, asks or reads what declares a context
+    /// takes it from `carrier` (see [`Carries`](crate::context::Carries)); one
     /// the story does not carry does not compile, as upstream's type checker
     /// refuses it:
     ///
@@ -72,33 +92,96 @@ impl<R, L, X> Story<R, L, X> {
     /// }
     /// ```
     ///
-    /// A story that needs several request contexts provides one value that
-    /// carries them all (see [`Carrier`]).
-    pub fn provide<T: Carrier>(self, carrier: T) -> Story<R, L, T> {
+    /// A story that needs several request contexts provides them as one
+    /// value: their tuple, or a value of its own that carries each (see
+    /// [`Carrier`](crate::context::Carrier)). A step that declares none (and a
+    /// `holds` check's queries, and a saga a `start` starts) is sent with
+    /// what `carrier` is of itself (see [`Provided`]).
+    pub fn provide<T: Provided>(self, carrier: T) -> Story<R, L, T> {
         let carrier = Rc::new(carrier);
-        let contexts = carrier.clone().provide(Services::default());
-        self.then_do(|steps| steps.carry::<T>(Carried::Value { contexts, shown: carrier }))
+        let shown = format!("{carrier:?}");
+        let contexts = carrier.clone().contexts(Services::default());
+        let carry = Step::Carry { carrier: carrier_name::<T>(), contexts, shown: Some(shown) };
+        Story {
+            steps: self.steps.step(carry),
+            carried: Carrying::Value(carrier),
+            reach: PhantomData,
+        }
     }
 
     /// Provide a request context computed for each command, as a middleware
     /// computes it for each request, from the command and the instances it
-    /// is for: from here on, the story carries it, instead of what it carried
-    /// before. If `make` fails, the `when` fails, naming it.
+    /// is for: from here on, the story carries it at each `when` ([`Computed`]),
+    /// instead of what it carried before. If `make` fails, the `when` fails,
+    /// naming it. A query or a read does not run it, as upstream's does not:
+    /// one of what declares `T` does not compile after it.
+    ///
+    /// ```compile_fail,E0277
+    /// # use alchemy_domain_test::prelude::*;
+    /// # use bank_domain::*;
+    /// #[story]
+    /// fn main() {
+    ///     Story::new()
+    ///         .provide_with(|_| Ok(CurrentActor::Customer("sam")))
+    ///         .read_none(AccountSummary, "a-1");
+    /// }
+    /// ```
     pub fn provide_with<T: RequestContext>(
         self,
         make: impl Fn(&Sent<'_>) -> Result<T, String> + 'static,
-    ) -> Story<WhiteBox, L, T> {
-        let make: Provider =
-            Rc::new(move |sent| make(sent).map(|value| Rc::new(value) as Rc<dyn Any>));
-        self.then_do(|steps| {
-            steps.carry::<T>(Carried::Computed { key: ServiceKey::of::<T>(), make })
-        })
+    ) -> Story<WhiteBox, L, Computed<T>> {
+        let carrier = carrier_name::<T>();
+        let carry =
+            Step::Carry { carrier: carrier.clone(), contexts: Services::default(), shown: None };
+        let make = Rc::new(move |sent: &Sent<'_>| {
+            make(sent)
+                .map(Computed)
+                .map_err(|error| format!("{carrier} could not be provided: {error}"))
+        });
+        Story {
+            steps: self.steps.step(carry),
+            carried: Carrying::Computed(make),
+            reach: PhantomData,
+        }
+    }
+
+    /// What a `when` of `C` takes of what the story carries: the request
+    /// contexts `C` declares, or how to compute them at the `when`.
+    pub(in crate::story) fn carried_by<C: Command>(&self) -> Carried
+    where
+        X: CarriesFor<C::Context, C>,
+    {
+        match &self.carried {
+            Carrying::Value(carrier) => Carried::Value(provided::<C::Context, C, X>(carrier)),
+            Carrying::Computed(make) => {
+                let make = make.clone();
+                Carried::Computed(Rc::new(move |sent| {
+                    Ok(provided::<C::Context, C, X>(&make(sent)?))
+                }))
+            }
+        }
+    }
+
+    /// What a query, a read or a peek of `W` takes of what the story
+    /// carries: the request contexts `W` declares, `Y`. What `provide_with`
+    /// computes it takes nothing of.
+    pub(in crate::story) fn read_by<Y: Context, W>(&self) -> Services
+    where
+        X: CarriesFor<Y, W>,
+    {
+        match &self.carried {
+            Carrying::Value(carrier) => provided::<Y, W, X>(carrier),
+            Carrying::Computed(_) => Services::default(),
+        }
     }
 }
 
-impl DynStory {
-    /// The step after which a typed story carries `carried`, a `T`'s.
-    fn carry<T>(self, carried: Carried) -> DynStory {
-        self.step(Step::Carry { carrier: Name::of_static(short_type_name::<T>()), carried })
-    }
+/// The request contexts `Y` that `carrier` carries for `W`, provided.
+fn provided<Y: Context, W, X: CarriesFor<Y, W>>(carrier: &X) -> Services {
+    carrier.carried_for().provide(Services::default())
+}
+
+/// How a story's step names what it carries: `CurrentActor`, `(Operator, Desk)`.
+fn carrier_name<T>() -> Name {
+    Name::from(short_type_names::<T>())
 }

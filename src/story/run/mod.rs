@@ -83,21 +83,21 @@ impl<'a> StoryRun<'a, '_> {
             Step::Clock { at } => self.clock(index, at, fail).await,
             Step::Advance { by } => self.advance(by, fail).await,
             Step::Shred { subject } => self.shred(subject).await,
-            Step::Provide { key, value, .. } => {
-                self.provide(key, value);
+            Step::Provide { services, .. } => {
+                self.provide(services);
                 Ok(())
             }
             Step::ProvideWith { service, key, make } => {
                 self.provide_with(service, key, make);
                 Ok(())
             }
-            Step::Carry { carrier, carried } => {
-                self.carry(carrier, carried);
+            Step::Carry { contexts, .. } => {
+                self.carry(contexts);
                 Ok(())
             }
             Step::Given { stream, commit, .. } => self.given(stream, &**commit, fail).await,
-            Step::When { command, command_id } => {
-                self.when(command, command_id.as_deref(), fail).await
+            Step::When { command, command_id, carried } => {
+                self.when(command, command_id.as_deref(), carried.as_ref(), fail).await
             }
             Step::Then { stream, events } => self.then(stream, events, fail),
             Step::Rejected { rejection } => self.rejected(rejection, fail),

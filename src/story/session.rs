@@ -5,10 +5,11 @@ use crate::driver::Driver;
 use crate::dynamic::{Advance, ClockAt};
 use crate::message::Exit;
 use crate::model::Services;
+use std::mem;
 
 use super::{
     Carried, DynStory, InSession, Outcome, ProbeCheck, QueryAnswer, QueryStep, Replies, Sending,
-    Step, StepFailed, StoryFailure, check_holds, failing, step_reports,
+    Step, StepFailed, StoryFailure, check_holds, failing, step_reports, with_carried,
 };
 
 /// Run a story's steps in a fresh session of the driver: how it failed, if it did.
@@ -67,15 +68,20 @@ impl<D: Driver> SessionRun<'_, D> {
     ) -> Result<(), StepFailed> {
         let dialect = &*self.story.dialect;
         match step {
-            Step::When { command, command_id: None } => self.when(at, command, fail).await,
+            Step::When { command, command_id: None, carried: None } => {
+                self.when(at, command, None, fail).await
+            }
+            Step::When { command, command_id: None, carried: Some(Carried::Value(carried)) } => {
+                self.when(at, command, Some(carried), fail).await
+            }
             Step::Replied { reply } => self.replies.replied(dialect, reply, fail),
             Step::Rejected { rejection } => self.replies.rejected(dialect, rejection, fail),
             Step::Query(query) => self.query(at, query, fail).await,
-            Step::Provide { key, value, .. } => {
-                self.services.insert(key.clone(), value.clone());
+            Step::Provide { services, .. } => {
+                self.services = mem::take(&mut self.services).overlaid(services);
                 Ok(())
             }
-            Step::Carry { carried: Carried::Value { contexts, .. }, .. } => {
+            Step::Carry { contexts, shown: Some(_), .. } => {
                 self.services = contexts.clone();
                 Ok(())
             }
@@ -93,10 +99,12 @@ impl<D: Driver> SessionRun<'_, D> {
         &mut self,
         at: usize,
         command: &Sending,
+        carried: Option<&Services>,
         fail: &dyn Fn(String) -> StepFailed,
     ) -> Result<(), StepFailed> {
         let Sending { key, command } = command;
-        let sent = (self.driver).send(&mut self.session, key, command, &self.services).await;
+        let services = with_carried(&self.services, carried);
+        let sent = (self.driver).send(&mut self.session, key, command, &services).await;
         let outcome = match sent {
             Exit::Success(reply) => Outcome::Accepted(reply),
             Exit::Failure(rejection) => Outcome::Rejected(rejection),
@@ -113,8 +121,9 @@ impl<D: Driver> SessionRun<'_, D> {
         fail: &dyn Fn(String) -> StepFailed,
     ) -> Result<(), StepFailed> {
         let page = step.page.clone().unwrap_or_default();
+        let services = with_carried(&self.services, step.carried.as_ref());
         let answer = (self.driver)
-            .query(&mut self.session, &step.query, &step.input, &page, &self.services)
+            .query(&mut self.session, &step.query, &step.input, &page, &services)
             .await;
         let asked = QueryAnswer {
             what: format!("the query {}", step.query.name()),

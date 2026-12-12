@@ -40,6 +40,16 @@ use std::rc::Rc;
 /// #[saga(input = String, input = u8)]
 /// struct Settle;
 /// ```
+///
+/// A rejection it does not have is left out, not written as its default
+/// (`rejection = Never` is refused):
+///
+/// ```compile_fail
+/// # use alchemy_domain_test::prelude::*;
+/// #[derive(Debug, Saga)]
+/// #[saga(input = String, rejection = Never)]
+/// struct Settle;
+/// ```
 #[cfg(feature = "derive")]
 pub use alchemy_domain_derive::Saga;
 

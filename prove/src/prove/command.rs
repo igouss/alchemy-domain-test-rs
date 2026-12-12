@@ -3,7 +3,7 @@
 
 use crate::explore::{self, End};
 use alchemy_domain_test::aggregate::{Aggregate, Command, Cx, Envelope, Handles, Taken};
-use alchemy_domain_test::context::SymbolicContext;
+use alchemy_domain_test::context::{Context as _, SymbolicContext};
 use alchemy_domain_test::model::Services;
 use alchemy_domain_test::symbolic::{Int, Str, Symbolic, assume};
 use alchemy_domain_test::time::Timestamp;
@@ -100,8 +100,8 @@ where
         let command = C::fresh("command");
         let sent = sent();
         let context = C::Context::fresh(&mut FreshContexts);
-        let services = C::Context::provide(&context, Services::default());
-        let cx = decide_cx(now, sent, &services).with_context(C::Context::of(&context));
+        let services = context.provide(Services::default());
+        let cx = decide_cx(now, sent, &services).with_context(context.refs());
         match A::decide(&state, &command, &cx) {
             Err(_) => Out::Rejected,
             Ok(events) => {

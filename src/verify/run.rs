@@ -287,14 +287,14 @@ impl ModelRuns<'_> {
         done: &mut Done<Self>,
     ) -> Result<(), Stopped> {
         let model = &self.of.config.model.0;
-        let mut provided = Vec::new();
+        let mut carried = Vec::new();
         for n in 0..length {
             let Action { sending, at } = &self.actions[picks.pick(self.actions.len())];
             if let Some(at) = at {
                 self.clock(rt, Moment::of(*at), picks, done).await?;
             }
             let declared = model.context_of(&sending.key);
-            let services = self.of.contexts.pick(declared, &mut provided, picks, &mut done.trace);
+            let services = self.of.contexts.pick(declared, &mut carried, picks, &mut done.trace);
             done.doing = Some(sending.clone());
             let sent = (sending.send(rt, &format!("verify:{}", n + 1), &services))
                 .map_err(|undecided| undecided.to_string())

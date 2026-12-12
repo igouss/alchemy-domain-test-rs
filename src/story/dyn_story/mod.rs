@@ -10,7 +10,8 @@ mod revisions;
 mod sagas;
 
 use crate::driver::Driver;
-use crate::dynamic::{Name, ServiceKey};
+use crate::dynamic::Name;
+use crate::model::Services;
 use crate::runtime::block_on;
 use std::fmt::{self, Debug};
 use std::rc::Rc;
@@ -118,8 +119,9 @@ impl DynStory {
     /// Replaces an earlier value of that name.
     pub fn provide(self, service: impl Into<Name>, value: impl Debug + 'static) -> Self {
         let service = service.into();
-        let (key, value) = (ServiceKey::Named(service.clone()), Rc::new(value));
-        self.step(Step::Provide { service, key, value: value.clone(), shown: value })
+        let shown = format!("{value:?}");
+        let services = Services::default().with_named(service.clone(), Rc::new(value));
+        self.step(Step::Provide { service, services, shown, named: true })
     }
 
     /// Run the story on a driver, in a fresh session of it. Await it on any

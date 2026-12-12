@@ -6,7 +6,7 @@ use crate::context::ContextKey;
 use crate::dynamic::{Name, ServiceKey};
 use crate::message::short_type_name;
 use crate::model::Services;
-use crate::story::Step;
+use crate::story::{Step, together};
 use std::any::Any;
 use std::fmt::Debug;
 use std::rc::Rc;
@@ -100,28 +100,25 @@ impl Contexts {
     }
 
     /// The services a command that declares `declared` is sent with: a value
-    /// of each, picked among those given. Each picked that is not the value
-    /// the story already provides is a `provide` before it.
+    /// of each, picked among those given. When they are not what the story
+    /// carries, `carried`, the story provides them, as one value, before it.
     pub(super) fn pick(
         &self,
         declared: &[ContextKey],
-        provided: &mut Vec<Pick>,
+        carried: &mut Vec<Pick>,
         picks: &mut dyn Picker,
         trace: &mut Vec<Did>,
     ) -> Services {
-        let mut services = Services::default();
-        for at in declared.iter().filter_map(|context| self.at(context)) {
-            let candidates = &self.0[at];
-            let value = match candidates.values.len() {
-                1 => 0,
-                among => picks.pick(among),
-            };
-            services.insert(candidates.key.clone(), candidates.values[value].0.clone());
-            if provide(provided, (at, value)) {
-                trace.push(Did::Provided(format!("{:?}", candidates.values[value].1)));
-            }
+        let picked: Vec<Pick> = (declared.iter().filter_map(|context| self.at(context)))
+            .map(|at| match self.0[at].values.len() {
+                1 => (at, 0),
+                among => (at, picks.pick(among)),
+            })
+            .collect();
+        if carry(carried, &picked) {
+            trace.push(Did::Provided(self.shown(&picked)));
         }
-        services
+        self.services(&picked)
     }
 
     /// Every way to send a command that declares `declared`: one value of
@@ -160,28 +157,43 @@ impl Contexts {
         services
     }
 
-    /// The step that provides the value `picked`.
-    pub(super) fn step(&self, (at, value): Pick) -> Step {
-        let candidates = &self.0[at];
-        let (value, shown) = candidates.values[value].clone();
+    /// The step that provides the values `picked`, as one value.
+    pub(super) fn step(&self, picked: &[Pick]) -> Step {
+        let names: Vec<String> =
+            picked.iter().map(|&(at, _)| self.0[at].name.to_string()).collect();
         Step::Provide {
-            service: Name::of_static(candidates.name),
-            key: candidates.key.clone(),
-            value,
-            shown,
+            service: Name::from(together(&names)),
+            services: self.services(picked),
+            shown: self.shown(picked),
+            named: false,
         }
+    }
+
+    /// The values `picked`, as a story provides them: one alone, or several as their tuple.
+    fn shown(&self, picked: &[Pick]) -> String {
+        let values: Vec<String> = (picked.iter())
+            .map(|&(at, value)| format!("{:?}", self.0[at].values[value].1))
+            .collect();
+        together(&values)
     }
 }
 
-/// Provide the value `picked` from now on: whether it was not the one
-/// provided last. A typed story carries only what it was provided last, so
-/// the story a verification prints provides a value again after one of
-/// another context.
-pub(super) fn provide(provided: &mut Vec<Pick>, picked: Pick) -> bool {
-    if provided.last() == Some(&picked) {
+/// Carry the values `picked` from now on: whether the story did not carry
+/// them already, as one value in that order. A typed story carries only what
+/// it was provided last, so the story a verification prints provides them
+/// again after another value.
+pub(super) fn carry(carried: &mut Vec<Pick>, picked: &[Pick]) -> bool {
+    if picked.is_empty() || carried.as_slice() == picked {
         return false;
     }
-    provided.retain(|(at, _)| *at != picked.0);
-    provided.push(picked);
+    *carried = picked.to_vec();
     true
+}
+
+/// The values provided so far, with `picked`: of a context provided again, the later.
+pub(super) fn provide(provided: &mut Vec<Pick>, picked: &[Pick]) {
+    for &(at, value) in picked {
+        provided.retain(|(other, _)| *other != at);
+        provided.push((at, value));
+    }
 }

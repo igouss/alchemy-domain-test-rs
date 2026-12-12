@@ -9,7 +9,7 @@ use crate::story::{InSession, Sending, Step, held};
 use crate::time::Timestamp;
 use std::ops::ControlFlow;
 
-use super::super::contexts::{Pick, provide};
+use super::super::contexts::{Pick, carry, provide};
 use super::super::search::{Done, Finding, FindingOf, Picker, Runs};
 use super::counterexample::{Did, Side, asked, said, same, sent, story_of, unasserted};
 use super::report::Answered;
@@ -43,6 +43,8 @@ struct Sessions<S, T> {
     /// The values provided, and the services they make.
     provided: Vec<Pick>,
     services: Services,
+    /// The values the story provided last, as one value: what a typed story carries.
+    carried: Vec<Pick>,
 }
 
 impl<D: Driver, R: Driver> Runs for DriverRuns<'_, D, R> {
@@ -105,6 +107,7 @@ impl<D: Driver, R: Driver> DriverRuns<'_, D, R> {
             clock: None,
             provided: self.provided.clone(),
             services: self.contexts.services(&self.provided),
+            carried: self.provided.last().copied().into_iter().collect(),
         };
         if self.checked(&mut sessions, done).await.is_break() {
             return Ok(());
@@ -170,11 +173,10 @@ impl<D: Driver, R: Driver> DriverRuns<'_, D, R> {
         done: &mut Done<Self>,
     ) -> ControlFlow<()> {
         let act = &self.acts[pick];
-        for &picked in &act.picks {
-            if provide(&mut sessions.provided, picked) {
-                done.trace.push(Did::Provided(self.contexts.step(picked)));
-                sessions.services = self.contexts.services(&sessions.provided);
-            }
+        if carry(&mut sessions.carried, &act.picks) {
+            done.trace.push(Did::Provided(self.contexts.step(&act.picks)));
+            provide(&mut sessions.provided, &act.picks);
+            sessions.services = self.contexts.services(&sessions.provided);
         }
         let action = &self.actions[act.action];
         let command = &action.sending.key;
@@ -393,6 +395,7 @@ fn when_step(command: &Key, value: &Val) -> Vec<Step> {
     vec![Step::When {
         command: Sending { key: command.clone(), command: value.clone() },
         command_id: None,
+        carried: None,
     }]
 }
 

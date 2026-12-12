@@ -72,7 +72,10 @@ impl<R, L, X> Story<R, L, X> {
         X: CarriesFor<V::Context, V>,
     {
         let read = ClientRead::View(Key::of::<V>(V::NAME));
-        self.then_do(|steps| steps.reading(read, key, ReadExpect::Reads(matching(expected))))
+        let carried = Some(self.read_by::<V::Context, V>());
+        self.then_do(|steps| {
+            steps.reading(read, key, ReadExpect::Reads(matching(expected)), carried)
+        })
     }
 
     /// Read a view key as a client does: its validator lets the reader
@@ -82,7 +85,8 @@ impl<R, L, X> Story<R, L, X> {
         X: CarriesFor<V::Context, V>,
     {
         let read = ClientRead::View(Key::of::<V>(V::NAME));
-        self.then_do(|steps| steps.reading(read, key, ReadExpect::Nothing))
+        let carried = Some(self.read_by::<V::Context, V>());
+        self.then_do(|steps| steps.reading(read, key, ReadExpect::Nothing, carried))
     }
 
     /// Read a view key as a client does, and its validator refuses the
@@ -92,7 +96,8 @@ impl<R, L, X> Story<R, L, X> {
         X: CarriesFor<V::Context, V>,
     {
         let read = ClientRead::View(Key::of::<V>(V::NAME));
-        self.then_do(|steps| steps.reading(read, key, ReadExpect::Rejection))
+        let carried = Some(self.read_by::<V::Context, V>());
+        self.then_do(|steps| steps.reading(read, key, ReadExpect::Rejection, carried))
     }
 
     /// Read a stream key's latest entry as a client does (upstream's
@@ -108,7 +113,10 @@ impl<R, L, X> Story<R, L, X> {
         X: CarriesFor<St::Context, St>,
     {
         let read = ClientRead::Latest(Key::of::<St>(St::NAME));
-        self.then_do(|steps| steps.reading(read, key, ReadExpect::Reads(matching(expected))))
+        let carried = Some(self.read_by::<St::Context, St>());
+        self.then_do(|steps| {
+            steps.reading(read, key, ReadExpect::Reads(matching(expected)), carried)
+        })
     }
 
     /// Read a stream key's latest entry as a client does: its validator lets
@@ -118,7 +126,8 @@ impl<R, L, X> Story<R, L, X> {
         X: CarriesFor<St::Context, St>,
     {
         let read = ClientRead::Latest(Key::of::<St>(St::NAME));
-        self.then_do(|steps| steps.reading(read, key, ReadExpect::Nothing))
+        let carried = Some(self.read_by::<St::Context, St>());
+        self.then_do(|steps| steps.reading(read, key, ReadExpect::Nothing, carried))
     }
 
     /// Read a stream key's latest entry as a client does, and its validator
@@ -128,7 +137,8 @@ impl<R, L, X> Story<R, L, X> {
         X: CarriesFor<St::Context, St>,
     {
         let read = ClientRead::Latest(Key::of::<St>(St::NAME));
-        self.then_do(|steps| steps.reading(read, key, ReadExpect::Rejection))
+        let carried = Some(self.read_by::<St::Context, St>());
+        self.then_do(|steps| steps.reading(read, key, ReadExpect::Rejection, carried))
     }
 
     /// An aggregate instance's state matches `expected`: equals it, or
@@ -240,7 +250,11 @@ impl<R, L, X> Story<R, L, X> {
         page: Option<PageOptions>,
         expecting: Expecting,
         (shown, expect): (Option<Shown>, QueryExpect),
-    ) -> Story<R, Next, X> {
+    ) -> Story<R, Next, X>
+    where
+        X: CarriesFor<Q::Context, Q>,
+    {
+        let carried = Some(self.read_by::<Q::Context, Q>());
         self.then_do(|steps| {
             steps.asking(QueryStep {
                 query: Key::query::<Q>(),
@@ -249,6 +263,7 @@ impl<R, L, X> Story<R, L, X> {
                 expecting,
                 shown,
                 expect,
+                carried,
             })
         })
     }

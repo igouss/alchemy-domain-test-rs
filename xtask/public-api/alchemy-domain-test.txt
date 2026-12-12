@@ -194,6 +194,13 @@ pub use alchemy_domain_test::block::Block
 pub trait alchemy_domain_test::block::Block
 pub const alchemy_domain_test::block::Block::NAME: &'static str
 pub mod alchemy_domain_test::context
+pub struct alchemy_domain_test::context::Computed<T>(_)
+impl<T: alchemy_domain_test::context::RequestContext, C: alchemy_domain_test::aggregate::Command<Context = T>> alchemy_domain_test::context::CarriesFor<T, C> for alchemy_domain_test::context::Computed<T>
+pub fn alchemy_domain_test::context::Computed<T>::carried_for(&self) -> T
+impl<T: alchemy_domain_test::context::RequestContext, W: 'static> alchemy_domain_test::context::CarriesFor<(), W> for alchemy_domain_test::context::Computed<T>
+pub fn alchemy_domain_test::context::Computed<T>::carried_for(&self)
+impl<T: core::fmt::Debug> core::fmt::Debug for alchemy_domain_test::context::Computed<T>
+pub fn alchemy_domain_test::context::Computed<T>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct alchemy_domain_test::context::ContextKey
 pub alchemy_domain_test::context::ContextKey::key: alchemy_domain_test::dynamic::ServiceKey
 pub alchemy_domain_test::context::ContextKey::name: alchemy_domain_test::dynamic::Name
@@ -209,82 +216,103 @@ impl core::fmt::Debug for alchemy_domain_test::context::ContextKey
 pub fn alchemy_domain_test::context::ContextKey::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for alchemy_domain_test::context::ContextKey
 pub trait alchemy_domain_test::context::Carrier: core::fmt::Debug + 'static
-pub fn alchemy_domain_test::context::Carrier::provide(alloc::rcs::rc::Rc<Self>, alchemy_domain_test::model::Services) -> alchemy_domain_test::model::Services
+impl alchemy_domain_test::context::Carrier for ()
 impl<T: alchemy_domain_test::context::RequestContext> alchemy_domain_test::context::Carrier for T
-pub fn T::provide(alloc::rcs::rc::Rc<Self>, alchemy_domain_test::model::Services) -> alchemy_domain_test::model::Services
-pub trait alchemy_domain_test::context::Carries<X: alchemy_domain_test::context::Context>
-impl<S, A: alchemy_domain_test::context::RequestContext, B: alchemy_domain_test::context::RequestContext, C: alchemy_domain_test::context::RequestContext, D: alchemy_domain_test::context::RequestContext> alchemy_domain_test::context::Carries<(A, B, C, D)> for S where S: alchemy_domain_test::context::Carries<A> + alchemy_domain_test::context::Carries<B> + alchemy_domain_test::context::Carries<C> + alchemy_domain_test::context::Carries<D>
-impl<S, A: alchemy_domain_test::context::RequestContext, B: alchemy_domain_test::context::RequestContext, C: alchemy_domain_test::context::RequestContext> alchemy_domain_test::context::Carries<(A, B, C)> for S where S: alchemy_domain_test::context::Carries<A> + alchemy_domain_test::context::Carries<B> + alchemy_domain_test::context::Carries<C>
-impl<S, A: alchemy_domain_test::context::RequestContext, B: alchemy_domain_test::context::RequestContext> alchemy_domain_test::context::Carries<(A, B)> for S where S: alchemy_domain_test::context::Carries<A> + alchemy_domain_test::context::Carries<B>
-impl<S> alchemy_domain_test::context::Carries<()> for S
+pub trait alchemy_domain_test::context::Carries<X: alchemy_domain_test::context::Context>: alchemy_domain_test::context::Provided
+pub fn alchemy_domain_test::context::Carries::carried(&self) -> X
+impl<A: alchemy_domain_test::context::RequestContext, B: alchemy_domain_test::context::RequestContext, C: alchemy_domain_test::context::RequestContext, D: alchemy_domain_test::context::RequestContext> alchemy_domain_test::context::Carries<(A, B, C, D)> for (A, B, C, D)
+pub fn (A, B, C, D)::carried(&self) -> Self
+impl<A: alchemy_domain_test::context::RequestContext, B: alchemy_domain_test::context::RequestContext, C: alchemy_domain_test::context::RequestContext> alchemy_domain_test::context::Carries<(A, B, C)> for (A, B, C)
+pub fn (A, B, C)::carried(&self) -> Self
+impl<A: alchemy_domain_test::context::RequestContext, B: alchemy_domain_test::context::RequestContext> alchemy_domain_test::context::Carries<(A, B)> for (A, B)
+pub fn (A, B)::carried(&self) -> Self
+impl<S, A: alchemy_domain_test::context::RequestContext, B: alchemy_domain_test::context::RequestContext, C: alchemy_domain_test::context::RequestContext, D: alchemy_domain_test::context::RequestContext> alchemy_domain_test::context::Carries<(A, B, C, D)> for S where S: alchemy_domain_test::context::Carries<A> + alchemy_domain_test::context::Carries<B> + alchemy_domain_test::context::Carries<C> + alchemy_domain_test::context::Carries<D> + alchemy_domain_test::context::Carrier
+pub fn S::carried(&self) -> (A, B, C, D)
+impl<S, A: alchemy_domain_test::context::RequestContext, B: alchemy_domain_test::context::RequestContext, C: alchemy_domain_test::context::RequestContext> alchemy_domain_test::context::Carries<(A, B, C)> for S where S: alchemy_domain_test::context::Carries<A> + alchemy_domain_test::context::Carries<B> + alchemy_domain_test::context::Carries<C> + alchemy_domain_test::context::Carrier
+pub fn S::carried(&self) -> (A, B, C)
+impl<S, A: alchemy_domain_test::context::RequestContext, B: alchemy_domain_test::context::RequestContext> alchemy_domain_test::context::Carries<(A, B)> for S where S: alchemy_domain_test::context::Carries<A> + alchemy_domain_test::context::Carries<B> + alchemy_domain_test::context::Carrier
+pub fn S::carried(&self) -> (A, B)
+impl<S: alchemy_domain_test::context::Provided> alchemy_domain_test::context::Carries<()> for S
+pub fn S::carried(&self)
 impl<T: alchemy_domain_test::context::RequestContext> alchemy_domain_test::context::Carries<T> for T
-pub trait alchemy_domain_test::context::CarriesFor<X: alchemy_domain_test::context::Context, W>
+pub fn T::carried(&self) -> T
+pub trait alchemy_domain_test::context::CarriesFor<X: alchemy_domain_test::context::Context, W>: 'static
+pub fn alchemy_domain_test::context::CarriesFor::carried_for(&self) -> X
 impl<S: alchemy_domain_test::context::Carries<X>, X: alchemy_domain_test::context::Context, W> alchemy_domain_test::context::CarriesFor<X, W> for S
+pub fn S::carried_for(&self) -> X
+impl<T: alchemy_domain_test::context::RequestContext, C: alchemy_domain_test::aggregate::Command<Context = T>> alchemy_domain_test::context::CarriesFor<T, C> for alchemy_domain_test::context::Computed<T>
+pub fn alchemy_domain_test::context::Computed<T>::carried_for(&self) -> T
+impl<T: alchemy_domain_test::context::RequestContext, W: 'static> alchemy_domain_test::context::CarriesFor<(), W> for alchemy_domain_test::context::Computed<T>
+pub fn alchemy_domain_test::context::Computed<T>::carried_for(&self)
 pub trait alchemy_domain_test::context::Context: 'static
 pub type alchemy_domain_test::context::Context::Ref<'a>: core::marker::Copy
 pub fn alchemy_domain_test::context::Context::declared() -> alloc::vec::Vec<alchemy_domain_test::context::ContextKey>
+pub fn alchemy_domain_test::context::Context::provide(&self, alchemy_domain_test::model::Services) -> alchemy_domain_test::model::Services
 pub fn alchemy_domain_test::context::Context::read(&alchemy_domain_test::model::Services) -> core::result::Result<Self::Ref, alchemy_domain_test::context::ContextKey>
+pub fn alchemy_domain_test::context::Context::refs(&self) -> Self::Ref
 impl alchemy_domain_test::context::Context for ()
 pub type ()::Ref<'a> = ()
 pub fn ()::declared() -> alloc::vec::Vec<alchemy_domain_test::context::ContextKey>
+pub fn ()::provide(&self, alchemy_domain_test::model::Services) -> alchemy_domain_test::model::Services
 pub fn ()::read(&alchemy_domain_test::model::Services) -> core::result::Result<(), alchemy_domain_test::context::ContextKey>
+pub fn ()::refs(&self)
 impl<A: alchemy_domain_test::context::RequestContext, B: alchemy_domain_test::context::RequestContext, C: alchemy_domain_test::context::RequestContext, D: alchemy_domain_test::context::RequestContext> alchemy_domain_test::context::Context for (A, B, C, D)
 pub type (A, B, C, D)::Ref<'a> = (&'a A, &'a B, &'a C, &'a D)
 pub fn (A, B, C, D)::declared() -> alloc::vec::Vec<alchemy_domain_test::context::ContextKey>
+pub fn (A, B, C, D)::provide(&self, alchemy_domain_test::model::Services) -> alchemy_domain_test::model::Services
 pub fn (A, B, C, D)::read(&alchemy_domain_test::model::Services) -> core::result::Result<Self::Ref, alchemy_domain_test::context::ContextKey>
+pub fn (A, B, C, D)::refs(&self) -> Self::Ref
 impl<A: alchemy_domain_test::context::RequestContext, B: alchemy_domain_test::context::RequestContext, C: alchemy_domain_test::context::RequestContext> alchemy_domain_test::context::Context for (A, B, C)
 pub type (A, B, C)::Ref<'a> = (&'a A, &'a B, &'a C)
 pub fn (A, B, C)::declared() -> alloc::vec::Vec<alchemy_domain_test::context::ContextKey>
+pub fn (A, B, C)::provide(&self, alchemy_domain_test::model::Services) -> alchemy_domain_test::model::Services
 pub fn (A, B, C)::read(&alchemy_domain_test::model::Services) -> core::result::Result<Self::Ref, alchemy_domain_test::context::ContextKey>
+pub fn (A, B, C)::refs(&self) -> Self::Ref
 impl<A: alchemy_domain_test::context::RequestContext, B: alchemy_domain_test::context::RequestContext> alchemy_domain_test::context::Context for (A, B)
 pub type (A, B)::Ref<'a> = (&'a A, &'a B)
 pub fn (A, B)::declared() -> alloc::vec::Vec<alchemy_domain_test::context::ContextKey>
+pub fn (A, B)::provide(&self, alchemy_domain_test::model::Services) -> alchemy_domain_test::model::Services
 pub fn (A, B)::read(&alchemy_domain_test::model::Services) -> core::result::Result<Self::Ref, alchemy_domain_test::context::ContextKey>
+pub fn (A, B)::refs(&self) -> Self::Ref
 impl<T: alchemy_domain_test::context::RequestContext> alchemy_domain_test::context::Context for T
 pub type T::Ref<'a> = &'a T
 pub fn T::declared() -> alloc::vec::Vec<alchemy_domain_test::context::ContextKey>
+pub fn T::provide(&self, alchemy_domain_test::model::Services) -> alchemy_domain_test::model::Services
 pub fn T::read(&alchemy_domain_test::model::Services) -> core::result::Result<&T, alchemy_domain_test::context::ContextKey>
+pub fn T::refs(&self) -> &T
 pub trait alchemy_domain_test::context::EachSymbolicContext
 pub fn alchemy_domain_test::context::EachSymbolicContext::context<T: alchemy_domain_test::context::RequestContext + alchemy_domain_test::symbolic::Symbolic>(&mut self)
 pub trait alchemy_domain_test::context::MakeContext
 pub fn alchemy_domain_test::context::MakeContext::make<T: alchemy_domain_test::context::RequestContext + alchemy_domain_test::symbolic::Symbolic>(&mut self) -> T
-pub trait alchemy_domain_test::context::RequestContext: core::fmt::Debug + 'static
-pub trait alchemy_domain_test::context::SymbolicContext: alchemy_domain_test::context::Context
-pub type alchemy_domain_test::context::SymbolicContext::Fresh
+pub trait alchemy_domain_test::context::Provided: alchemy_domain_test::context::sealed::Provided + core::fmt::Debug + 'static
+pub fn alchemy_domain_test::context::Provided::contexts(alloc::rcs::rc::Rc<Self>, alchemy_domain_test::model::Services) -> alchemy_domain_test::model::Services
+impl<A: alchemy_domain_test::context::RequestContext, B: alchemy_domain_test::context::RequestContext, C: alchemy_domain_test::context::RequestContext, D: alchemy_domain_test::context::RequestContext> alchemy_domain_test::context::Provided for (A, B, C, D)
+pub fn (A, B, C, D)::contexts(alloc::rcs::rc::Rc<Self>, alchemy_domain_test::model::Services) -> alchemy_domain_test::model::Services
+impl<A: alchemy_domain_test::context::RequestContext, B: alchemy_domain_test::context::RequestContext, C: alchemy_domain_test::context::RequestContext> alchemy_domain_test::context::Provided for (A, B, C)
+pub fn (A, B, C)::contexts(alloc::rcs::rc::Rc<Self>, alchemy_domain_test::model::Services) -> alchemy_domain_test::model::Services
+impl<A: alchemy_domain_test::context::RequestContext, B: alchemy_domain_test::context::RequestContext> alchemy_domain_test::context::Provided for (A, B)
+pub fn (A, B)::contexts(alloc::rcs::rc::Rc<Self>, alchemy_domain_test::model::Services) -> alchemy_domain_test::model::Services
+impl<S: alchemy_domain_test::context::Carrier> alchemy_domain_test::context::Provided for S
+pub fn S::contexts(alloc::rcs::rc::Rc<Self>, alchemy_domain_test::model::Services) -> alchemy_domain_test::model::Services
+pub trait alchemy_domain_test::context::RequestContext: core::clone::Clone + core::fmt::Debug + 'static
+pub trait alchemy_domain_test::context::SymbolicContext: alchemy_domain_test::context::Context + core::marker::Sized
 pub fn alchemy_domain_test::context::SymbolicContext::each<V: alchemy_domain_test::context::EachSymbolicContext>(&mut V)
-pub fn alchemy_domain_test::context::SymbolicContext::fresh(&mut impl alchemy_domain_test::context::MakeContext) -> Self::Fresh
-pub fn alchemy_domain_test::context::SymbolicContext::of(&Self::Fresh) -> Self::Ref
-pub fn alchemy_domain_test::context::SymbolicContext::provide(&Self::Fresh, alchemy_domain_test::model::Services) -> alchemy_domain_test::model::Services
+pub fn alchemy_domain_test::context::SymbolicContext::fresh(&mut impl alchemy_domain_test::context::MakeContext) -> Self
 impl alchemy_domain_test::context::SymbolicContext for ()
-pub type ()::Fresh = ()
 pub fn ()::each<V: alchemy_domain_test::context::EachSymbolicContext>(&mut V)
 pub fn ()::fresh(&mut impl alchemy_domain_test::context::MakeContext)
-pub fn ()::of(&())
-pub fn ()::provide(&(), alchemy_domain_test::model::Services) -> alchemy_domain_test::model::Services
 impl<A: alchemy_domain_test::context::RequestContext + alchemy_domain_test::symbolic::Symbolic, B: alchemy_domain_test::context::RequestContext + alchemy_domain_test::symbolic::Symbolic, C: alchemy_domain_test::context::RequestContext + alchemy_domain_test::symbolic::Symbolic, D: alchemy_domain_test::context::RequestContext + alchemy_domain_test::symbolic::Symbolic> alchemy_domain_test::context::SymbolicContext for (A, B, C, D)
-pub type (A, B, C, D)::Fresh = (alloc::rcs::rc::Rc<A>, alloc::rcs::rc::Rc<B>, alloc::rcs::rc::Rc<C>, alloc::rcs::rc::Rc<D>)
 pub fn (A, B, C, D)::each<V: alchemy_domain_test::context::EachSymbolicContext>(&mut V)
-pub fn (A, B, C, D)::fresh(&mut impl alchemy_domain_test::context::MakeContext) -> Self::Fresh
-pub fn (A, B, C, D)::of(&Self::Fresh) -> Self::Ref
-pub fn (A, B, C, D)::provide(&Self::Fresh, alchemy_domain_test::model::Services) -> alchemy_domain_test::model::Services
+pub fn (A, B, C, D)::fresh(&mut impl alchemy_domain_test::context::MakeContext) -> Self
 impl<A: alchemy_domain_test::context::RequestContext + alchemy_domain_test::symbolic::Symbolic, B: alchemy_domain_test::context::RequestContext + alchemy_domain_test::symbolic::Symbolic, C: alchemy_domain_test::context::RequestContext + alchemy_domain_test::symbolic::Symbolic> alchemy_domain_test::context::SymbolicContext for (A, B, C)
-pub type (A, B, C)::Fresh = (alloc::rcs::rc::Rc<A>, alloc::rcs::rc::Rc<B>, alloc::rcs::rc::Rc<C>)
 pub fn (A, B, C)::each<V: alchemy_domain_test::context::EachSymbolicContext>(&mut V)
-pub fn (A, B, C)::fresh(&mut impl alchemy_domain_test::context::MakeContext) -> Self::Fresh
-pub fn (A, B, C)::of(&Self::Fresh) -> Self::Ref
-pub fn (A, B, C)::provide(&Self::Fresh, alchemy_domain_test::model::Services) -> alchemy_domain_test::model::Services
+pub fn (A, B, C)::fresh(&mut impl alchemy_domain_test::context::MakeContext) -> Self
 impl<A: alchemy_domain_test::context::RequestContext + alchemy_domain_test::symbolic::Symbolic, B: alchemy_domain_test::context::RequestContext + alchemy_domain_test::symbolic::Symbolic> alchemy_domain_test::context::SymbolicContext for (A, B)
-pub type (A, B)::Fresh = (alloc::rcs::rc::Rc<A>, alloc::rcs::rc::Rc<B>)
 pub fn (A, B)::each<V: alchemy_domain_test::context::EachSymbolicContext>(&mut V)
-pub fn (A, B)::fresh(&mut impl alchemy_domain_test::context::MakeContext) -> Self::Fresh
-pub fn (A, B)::of(&Self::Fresh) -> Self::Ref
-pub fn (A, B)::provide(&Self::Fresh, alchemy_domain_test::model::Services) -> alchemy_domain_test::model::Services
+pub fn (A, B)::fresh(&mut impl alchemy_domain_test::context::MakeContext) -> Self
 impl<T: alchemy_domain_test::context::RequestContext + alchemy_domain_test::symbolic::Symbolic> alchemy_domain_test::context::SymbolicContext for T
-pub type T::Fresh = alloc::rcs::rc::Rc<T>
 pub fn T::each<V: alchemy_domain_test::context::EachSymbolicContext>(&mut V)
-pub fn T::fresh(&mut impl alchemy_domain_test::context::MakeContext) -> alloc::rcs::rc::Rc<T>
-pub fn T::of(&alloc::rcs::rc::Rc<T>) -> &T
-pub fn T::provide(&alloc::rcs::rc::Rc<T>, alchemy_domain_test::model::Services) -> alchemy_domain_test::model::Services
+pub fn T::fresh(&mut impl alchemy_domain_test::context::MakeContext) -> T
 pub mod alchemy_domain_test::decision
 pub struct alchemy_domain_test::decision::DecisionStep<'a, D: alchemy_domain_test::decision::Decision>
 impl<D: alchemy_domain_test::decision::Decision> alchemy_domain_test::decision::DecisionStep<'_, D>
@@ -2820,8 +2848,8 @@ pub fn alchemy_domain_test::story::Story<R, alchemy_domain_test::story::Asked<Q>
 impl<R, L, X> alchemy_domain_test::story::Story<R, L, X>
 pub fn alchemy_domain_test::story::Story<R, L, X>::advance(self, core::time::Duration) -> alchemy_domain_test::story::Story<R, L, X>
 pub fn alchemy_domain_test::story::Story<R, L, X>::clock(self, impl core::convert::Into<alchemy_domain_test::dynamic::ClockAt>) -> alchemy_domain_test::story::Story<R, L, X>
-pub fn alchemy_domain_test::story::Story<R, L, X>::provide<T: alchemy_domain_test::context::Carrier>(self, T) -> alchemy_domain_test::story::Story<R, L, T>
-pub fn alchemy_domain_test::story::Story<R, L, X>::provide_with<T: alchemy_domain_test::context::RequestContext>(self, impl core::ops::function::Fn(&alchemy_domain_test::story::Sent<'_>) -> core::result::Result<T, alloc::string::String> + 'static) -> alchemy_domain_test::story::Story<alchemy_domain_test::story::WhiteBox, L, T>
+pub fn alchemy_domain_test::story::Story<R, L, X>::provide<T: alchemy_domain_test::context::Provided>(self, T) -> alchemy_domain_test::story::Story<R, L, T>
+pub fn alchemy_domain_test::story::Story<R, L, X>::provide_with<T: alchemy_domain_test::context::RequestContext>(self, impl core::ops::function::Fn(&alchemy_domain_test::story::Sent<'_>) -> core::result::Result<T, alloc::string::String> + 'static) -> alchemy_domain_test::story::Story<alchemy_domain_test::story::WhiteBox, L, alchemy_domain_test::context::Computed<T>>
 pub fn alchemy_domain_test::story::Story<R, L, X>::shred(self, impl core::convert::Into<alloc::string::String>) -> alchemy_domain_test::story::Story<alchemy_domain_test::story::WhiteBox, L, X>
 impl<R, L, X> alchemy_domain_test::story::Story<R, L, X>
 pub fn alchemy_domain_test::story::Story<R, L, X>::call<O: alchemy_domain_test::saga::Operation>(self, impl alchemy_domain_test::message::Matches<O>) -> alchemy_domain_test::story::Story<alchemy_domain_test::story::WhiteBox, L, X>
@@ -3102,12 +3130,24 @@ pub fn alchemy_domain_test::prelude::AnswersPages::answer_page(&self, &<Q as alc
 pub fn alchemy_domain_test::prelude::AnswersPages::take(&self) -> alchemy_domain_test::query::Take
 pub trait alchemy_domain_test::prelude::Block
 pub const alchemy_domain_test::prelude::Block::NAME: &'static str
-pub trait alchemy_domain_test::prelude::Carries<X: alchemy_domain_test::context::Context>
-impl<S, A: alchemy_domain_test::context::RequestContext, B: alchemy_domain_test::context::RequestContext, C: alchemy_domain_test::context::RequestContext, D: alchemy_domain_test::context::RequestContext> alchemy_domain_test::context::Carries<(A, B, C, D)> for S where S: alchemy_domain_test::context::Carries<A> + alchemy_domain_test::context::Carries<B> + alchemy_domain_test::context::Carries<C> + alchemy_domain_test::context::Carries<D>
-impl<S, A: alchemy_domain_test::context::RequestContext, B: alchemy_domain_test::context::RequestContext, C: alchemy_domain_test::context::RequestContext> alchemy_domain_test::context::Carries<(A, B, C)> for S where S: alchemy_domain_test::context::Carries<A> + alchemy_domain_test::context::Carries<B> + alchemy_domain_test::context::Carries<C>
-impl<S, A: alchemy_domain_test::context::RequestContext, B: alchemy_domain_test::context::RequestContext> alchemy_domain_test::context::Carries<(A, B)> for S where S: alchemy_domain_test::context::Carries<A> + alchemy_domain_test::context::Carries<B>
-impl<S> alchemy_domain_test::context::Carries<()> for S
+pub trait alchemy_domain_test::prelude::Carries<X: alchemy_domain_test::context::Context>: alchemy_domain_test::context::Provided
+pub fn alchemy_domain_test::prelude::Carries::carried(&self) -> X
+impl<A: alchemy_domain_test::context::RequestContext, B: alchemy_domain_test::context::RequestContext, C: alchemy_domain_test::context::RequestContext, D: alchemy_domain_test::context::RequestContext> alchemy_domain_test::context::Carries<(A, B, C, D)> for (A, B, C, D)
+pub fn (A, B, C, D)::carried(&self) -> Self
+impl<A: alchemy_domain_test::context::RequestContext, B: alchemy_domain_test::context::RequestContext, C: alchemy_domain_test::context::RequestContext> alchemy_domain_test::context::Carries<(A, B, C)> for (A, B, C)
+pub fn (A, B, C)::carried(&self) -> Self
+impl<A: alchemy_domain_test::context::RequestContext, B: alchemy_domain_test::context::RequestContext> alchemy_domain_test::context::Carries<(A, B)> for (A, B)
+pub fn (A, B)::carried(&self) -> Self
+impl<S, A: alchemy_domain_test::context::RequestContext, B: alchemy_domain_test::context::RequestContext, C: alchemy_domain_test::context::RequestContext, D: alchemy_domain_test::context::RequestContext> alchemy_domain_test::context::Carries<(A, B, C, D)> for S where S: alchemy_domain_test::context::Carries<A> + alchemy_domain_test::context::Carries<B> + alchemy_domain_test::context::Carries<C> + alchemy_domain_test::context::Carries<D> + alchemy_domain_test::context::Carrier
+pub fn S::carried(&self) -> (A, B, C, D)
+impl<S, A: alchemy_domain_test::context::RequestContext, B: alchemy_domain_test::context::RequestContext, C: alchemy_domain_test::context::RequestContext> alchemy_domain_test::context::Carries<(A, B, C)> for S where S: alchemy_domain_test::context::Carries<A> + alchemy_domain_test::context::Carries<B> + alchemy_domain_test::context::Carries<C> + alchemy_domain_test::context::Carrier
+pub fn S::carried(&self) -> (A, B, C)
+impl<S, A: alchemy_domain_test::context::RequestContext, B: alchemy_domain_test::context::RequestContext> alchemy_domain_test::context::Carries<(A, B)> for S where S: alchemy_domain_test::context::Carries<A> + alchemy_domain_test::context::Carries<B> + alchemy_domain_test::context::Carrier
+pub fn S::carried(&self) -> (A, B)
+impl<S: alchemy_domain_test::context::Provided> alchemy_domain_test::context::Carries<()> for S
+pub fn S::carried(&self)
 impl<T: alchemy_domain_test::context::RequestContext> alchemy_domain_test::context::Carries<T> for T
+pub fn T::carried(&self) -> T
 pub trait alchemy_domain_test::prelude::Command: alchemy_domain_test::message::Message + alchemy_domain_test::block::Block
 pub type alchemy_domain_test::prelude::Command::Context: alchemy_domain_test::context::Context
 pub type alchemy_domain_test::prelude::Command::Rejection: alchemy_domain_test::message::Message
@@ -3319,7 +3359,7 @@ pub trait alchemy_domain_test::prelude::Reacts<S: alchemy_domain_test::view::Sou
 pub fn alchemy_domain_test::prelude::Reacts::keys(&alchemy_domain_test::policy::Trigger<S>) -> alloc::vec::Vec<alchemy_domain_test::view::To>
 pub fn alchemy_domain_test::prelude::Reacts::react(&self, alchemy_domain_test::effects::Effects, alchemy_domain_test::policy::Trigger<S>) -> impl core::future::future::Future<Output = ()>
 pub fn alchemy_domain_test::prelude::Reacts::reacts_to(&<S as alchemy_domain_test::view::Source>::Event) -> bool
-pub trait alchemy_domain_test::prelude::RequestContext: core::fmt::Debug + 'static
+pub trait alchemy_domain_test::prelude::RequestContext: core::clone::Clone + core::fmt::Debug + 'static
 pub trait alchemy_domain_test::prelude::Rewrite: alchemy_domain_test::message::Message + alchemy_domain_test::block::Block
 pub type alchemy_domain_test::prelude::Rewrite::Aggregate: alchemy_domain_test::aggregate::Aggregate
 pub const alchemy_domain_test::prelude::Rewrite::CHANGES: alchemy_domain_test::message::Variants<<Self::Aggregate as alchemy_domain_test::aggregate::Aggregate>::Event>
@@ -3805,6 +3845,7 @@ pub alchemy_domain_test::story::ScriptStep::WhenAs::command: alloc::string::Stri
 pub alchemy_domain_test::story::ScriptStep::WhenAs::id: alloc::string::String
 impl alchemy_domain_test::story::ScriptStep
 pub fn alchemy_domain_test::story::ScriptStep::command(&self) -> core::option::Option<&str>
+pub fn alchemy_domain_test::story::ScriptStep::provide_all(&[alloc::string::String]) -> core::option::Option<alchemy_domain_test::story::ScriptStep>
 impl core::clone::Clone for alchemy_domain_test::story::ScriptStep
 pub fn alchemy_domain_test::story::ScriptStep::clone(&self) -> Self
 impl core::cmp::Eq for alchemy_domain_test::story::ScriptStep
@@ -3944,8 +3985,8 @@ pub fn alchemy_domain_test::story::Story<R, alchemy_domain_test::story::Asked<Q>
 impl<R, L, X> alchemy_domain_test::story::Story<R, L, X>
 pub fn alchemy_domain_test::story::Story<R, L, X>::advance(self, core::time::Duration) -> alchemy_domain_test::story::Story<R, L, X>
 pub fn alchemy_domain_test::story::Story<R, L, X>::clock(self, impl core::convert::Into<alchemy_domain_test::dynamic::ClockAt>) -> alchemy_domain_test::story::Story<R, L, X>
-pub fn alchemy_domain_test::story::Story<R, L, X>::provide<T: alchemy_domain_test::context::Carrier>(self, T) -> alchemy_domain_test::story::Story<R, L, T>
-pub fn alchemy_domain_test::story::Story<R, L, X>::provide_with<T: alchemy_domain_test::context::RequestContext>(self, impl core::ops::function::Fn(&alchemy_domain_test::story::Sent<'_>) -> core::result::Result<T, alloc::string::String> + 'static) -> alchemy_domain_test::story::Story<alchemy_domain_test::story::WhiteBox, L, T>
+pub fn alchemy_domain_test::story::Story<R, L, X>::provide<T: alchemy_domain_test::context::Provided>(self, T) -> alchemy_domain_test::story::Story<R, L, T>
+pub fn alchemy_domain_test::story::Story<R, L, X>::provide_with<T: alchemy_domain_test::context::RequestContext>(self, impl core::ops::function::Fn(&alchemy_domain_test::story::Sent<'_>) -> core::result::Result<T, alloc::string::String> + 'static) -> alchemy_domain_test::story::Story<alchemy_domain_test::story::WhiteBox, L, alchemy_domain_test::context::Computed<T>>
 pub fn alchemy_domain_test::story::Story<R, L, X>::shred(self, impl core::convert::Into<alloc::string::String>) -> alchemy_domain_test::story::Story<alchemy_domain_test::story::WhiteBox, L, X>
 impl<R, L, X> alchemy_domain_test::story::Story<R, L, X>
 pub fn alchemy_domain_test::story::Story<R, L, X>::call<O: alchemy_domain_test::saga::Operation>(self, impl alchemy_domain_test::message::Matches<O>) -> alchemy_domain_test::story::Story<alchemy_domain_test::story::WhiteBox, L, X>

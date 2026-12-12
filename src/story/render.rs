@@ -9,7 +9,7 @@
 
 use crate::dynamic::{Advance, ClockAt, ServiceKey, Val};
 use crate::message::Exit;
-use crate::story::{Carried, Check, Dialect, Expects, ScriptStep};
+use crate::story::{Check, Dialect, Expects, ScriptStep};
 
 use super::script::written_lines;
 use super::{Expecting, QueryStep, Step};
@@ -46,9 +46,8 @@ fn is_typed(step: &Step) -> bool {
         Step::When { command, .. } => &command.key,
         Step::Query(step) => &step.query,
         Step::Read(step) => step.read.of(),
-        Step::Provide { key, .. } | Step::ProvideWith { key, .. } => {
-            return matches!(key, ServiceKey::Type(_));
-        }
+        Step::Provide { named, .. } => return !named,
+        Step::ProvideWith { key, .. } => return matches!(key, ServiceKey::Type(_)),
         Step::Given { stream, .. }
         | Step::Then { stream, .. }
         | Step::State { stream, .. }
@@ -93,22 +92,21 @@ impl Written<'_> {
                     rejection: self.value(rejection),
                 }
             }
-            (Step::When { command, command_id: None }, _) => {
+            (Step::When { command, command_id: None, .. }, _) => {
                 ScriptStep::When(self.value(&command.command))
             }
-            (Step::When { command, command_id: Some(id) }, _) => {
+            (Step::When { command, command_id: Some(id), .. }, _) => {
                 ScriptStep::WhenAs { id: id.clone(), command: self.value(&command.command) }
             }
             (Step::Rejected { rejection }, _) => ScriptStep::Rejection(self.value(rejection)),
             (Step::Replied { reply }, _) => ScriptStep::Replied(self.value(reply)),
             (Step::Query(query), _) => self.asked(query),
             (
-                Step::Provide { key: ServiceKey::Type(_), shown, .. }
-                | Step::Carry { carried: Carried::Value { shown, .. }, .. },
+                Step::Provide { named: false, shown, .. } | Step::Carry { shown: Some(shown), .. },
                 _,
-            ) => ScriptStep::Provide(format!("{shown:?}")),
-            (Step::Provide { service, key: ServiceKey::Named(_), shown, .. }, _) => {
-                ScriptStep::ProvideNamed { name: service.to_string(), value: format!("{shown:?}") }
+            ) => ScriptStep::Provide(shown.clone()),
+            (Step::Provide { service, named: true, shown, .. }, _) => {
+                ScriptStep::ProvideNamed { name: service.to_string(), value: shown.clone() }
             }
             (Step::Clock { at: ClockAt::At(at) }, _) => ScriptStep::Clock(*at),
             (Step::Clock { at: ClockAt::Invalid(text) }, _) => ScriptStep::ClockText(text.clone()),

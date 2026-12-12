@@ -153,7 +153,7 @@ fn a_step_that_breaks_a_decisions_rule_is_found_with_its_story() {
 }
 
 /// Who pays: provided by the caller.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Payer {
     pub purse: String,
 }

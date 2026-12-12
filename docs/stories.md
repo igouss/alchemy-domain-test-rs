@@ -33,9 +33,9 @@ fn deposits_and_replies_with_the_balance() -> Result<(), DefinitionError> {
 ```
 
 A story carries what it was provided last, and its type says so (`Story<BlackBox, (), CurrentActor>`): a step that
-sends, asks or reads what declares a request context the story does not carry is a compile error, and a step
-group that provides says it in its return type (see `provide` and `with` in
-[the steps](story-steps-orders-and-reports.md)). <!-- test: src/story/typed/environment.rs - story::typed::environment::Story<R,L,X>::provide (compile fail) -->
+sends, asks or reads what declares a request context the story does not carry is a compile error, each such step
+takes what it declares from what the story carries, and a step group that provides says it in its return type
+(see `provide` and `with` in [the steps](story-steps-orders-and-reports.md)). <!-- test: src/story/typed/environment.rs - story::typed::environment::Story<R,L,X>::provide (compile fail) -->
 
 ### Bare literals: `#[story]`
 
@@ -73,9 +73,9 @@ event, reply or answer that prints as a bare literal of one of this crate's type
 written as that type (`[Int::new(-1)]`). <!-- test: prove/tests/rules/clock.rs::a_rule_broken_at_some_times_only_is_violated_at_a_time_the_printed_story_reproduces --> <!-- test: tests/stories/literals/rules.rs::constructors_anywhere_and_function_arguments_left_alone --> A redacted value prints `<redacted>`, never its value. <!-- test: tests/stories/specs/reports.rs::a_story_never_prints_a_redacted_answer_but_compares_it --> A story `Verify`
 prints of a model defined at run time is written as a typed one; its commands are `Val`s, so it is rewritten as a
 `DynStory` (`.when(Val::new(..))`, and `.then(&StreamRef::aggregate("Counter", "c-1"), [Val::new(..)])` for a
-`.then(&Counter::at("c-1"), [..])`) to run. <!-- test: src/verify/tests/dynamic.rs::a_relation_over_one_aggregate_twice_is_given_two_instances --> <!-- test: src/verify/tests/dynamic.rs::a_decide_that_faults_ends_the_story_with_the_command_it_was_deciding --> <!-- test: src/verify/tests/dynamic.rs::a_story_verify_prints_of_a_model_defined_at_run_time_runs_as_a_dyn_story --> The story `Verify` prints provides the request context each command
-was sent with (`.provide(..)`) before it, where it is not the one provided last: a typed story carries only that
-one. <!-- test: tests/stories/story/services.rs::verify_tries_each_value_of_a_context_and_its_story_provides_each -->
+`.then(&Counter::at("c-1"), [..])`) to run. <!-- test: src/verify/tests/dynamic.rs::a_relation_over_one_aggregate_twice_is_given_two_instances --> <!-- test: src/verify/tests/dynamic.rs::a_decide_that_faults_ends_the_story_with_the_command_it_was_deciding --> <!-- test: src/verify/tests/dynamic.rs::a_story_verify_prints_of_a_model_defined_at_run_time_runs_as_a_dyn_story --> The story `Verify` prints provides the request contexts each command
+was sent with before it, as one value (`.provide(..)`: one alone, or their tuple), where the story does not carry
+them so already. <!-- test: tests/stories/story/services.rs::verify_tries_each_value_of_a_context_and_its_story_provides_each --> <!-- test: tests/stories/story/carriers.rs::verify_provides_a_command_its_two_contexts_as_one_value --> <!-- test: src/verify/tests/driver_contexts.rs::an_act_whose_command_declares_two_contexts_is_provided_both_as_one_value -->
 
 `evolve` gets each event's `Envelope`: its instance, stream, number on the stream, commit time (`at()`),
 command id and correlation id (the flow it belongs to: see "Telemetry"), as upstream's does, for state kept by commit time (a daily limit, say). <!-- test: tests/runs/commit_time.rs::evolve_keeps_state_by_the_commit_time --> <!-- test: tests/runs/commit_time.rs::evolve_sees_the_command_and_the_flow_its_event_was_committed_in --> In a proof the commit time

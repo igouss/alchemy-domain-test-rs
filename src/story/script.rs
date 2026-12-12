@@ -106,6 +106,14 @@ pub enum ScriptStep {
 }
 
 impl ScriptStep {
+    /// The `.provide(..)` of the request contexts a command is sent with,
+    /// each as `Debug` shows it: one alone, or several as their tuple, which a
+    /// story provides as one value; none for none.
+    #[must_use]
+    pub fn provide_all(contexts: &[String]) -> Option<ScriptStep> {
+        (!contexts.is_empty()).then(|| ScriptStep::Provide(together(contexts)))
+    }
+
     /// The command the step sends, as `Debug` shows it, if it sends one.
     #[must_use]
     pub fn command(&self) -> Option<&str> {
@@ -260,6 +268,14 @@ fn duration(by: Duration) -> String {
     }
 }
 
+/// Values written as one: one alone, or several as their tuple, as `Debug` writes it.
+pub(crate) fn together(values: &[String]) -> String {
+    match values {
+        [one] => one.clone(),
+        several => format!("({})", several.join(", ")),
+    }
+}
+
 /// The story that takes `steps`, one line each: `Story::new()` at
 /// `indent`, and each step's lines four spaces further in.
 pub(crate) fn story_lines<'a>(
@@ -296,7 +312,8 @@ mod tests {
         let steps = [
             ScriptStep::Clock(at),
             ScriptStep::FromState("Counter { value: 1 }".into()),
-            ScriptStep::Provide("CurrentActor(\"sam\")".into()),
+            ScriptStep::provide_all(&["Operator(\"sam\")".into(), "Desk(\"front\")".into()])
+                .expect("two contexts"),
             ScriptStep::ProvideNamed { name: "actor".into(), value: "\"sam\"".into() },
             ScriptStep::When("Add(1)".into()),
             ScriptStep::Rejected { command: "Add(2)".into(), rejection: "TooMany".into() },
@@ -339,7 +356,7 @@ mod tests {
                 "  Story::new()",
                 "      .clock(\"2026-01-01T00:00:00.000Z\")",
                 "      // from Counter { value: 1 }, a state the rules allow",
-                "      .provide(CurrentActor(\"sam\"))",
+                "      .provide((Operator(\"sam\"), Desk(\"front\")))",
                 "      .provide(\"actor\", \"sam\")",
                 "      .when(Add(1))",
                 "      .when(Add(2))",
