@@ -43,6 +43,14 @@ is a workspace member, so `cargo … --workspace` builds z3. A plain `cargo test
 ## Using it
 
 ```rust
+# use alchemy_domain_prove::Prove;
+# use alchemy_domain_test::prelude::*;
+# use alchemy_domain_test::verify::prover::Proof;
+# use bank_domain::Account;
+# mod shown {
+#     use alchemy_domain_test::prelude::*;
+#     #[derive(Clone, Debug, PartialEq, Symbolic)]
+#     pub struct Open { pub balance: Int }
 #[derive(Clone, Debug, Default, PartialEq, Symbolic)]
 pub enum AccountState { #[default] Unopened, Open(Open), Closed }   // every variant is explored
 
@@ -52,14 +60,16 @@ pub struct Turn {                         // tests/rules/ranges.rs
     #[symbolic(range = 1..=5)]            // a narrow integer
     pub level: Int,
 }
+# }
 
 // type Commands = ((OpenAccount, DepositMoney, ..), (DebitTransfer, ..), RecordSettlement); in `impl Aggregate for Account`
 let proof: Proof = Prove::new(Account)  // every command Account lists, each `Symbolic`, sent with
     .run();                                // any value of each request context it declares (its `context`)
-
-// or, as upstream's Verify does it:
-Verify::new(&InMemory::new(bank()?)).commands([..]).provide(CurrentActor::Customer("sam")).prove(Prove::new(Account)..).require_proved([RuleId::new("Account", "NeverOverdrawn")]).lock("verify.lock").check();
+# assert_eq!(proof.aggregate, "Account");
 ```
+
+`Verify` runs the same proof beside its search and requires rules to be proved, as upstream's does: see
+[docs/proving-rules.md](../docs/proving-rules.md).
 
 `#[derive(Symbolic)]` covers the following, and the `#[symbolic(..)]` field attributes add to it:
 

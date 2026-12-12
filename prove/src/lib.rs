@@ -31,3 +31,13 @@ mod prove;
 
 pub use explore::{Limits, Unsupported};
 pub use prove::Prove;
+
+/// The README and `docs/proving-rules.md` of the workspace, compiled and run as doctests: each
+/// Rust block in them is a test of this crate.
+#[cfg(doctest)]
+mod guides {
+    #[doc = include_str!("../README.md")]
+    struct Readme;
+    #[doc = include_str!("../../docs/proving-rules.md")]
+    struct ProvingRules;
+}

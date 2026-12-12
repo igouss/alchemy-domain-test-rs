@@ -1,8 +1,8 @@
 //! The same stories, against the todo service and the event-sourced todo
 //! list; and how one reads when it fails, against the store that miscounts.
 
-use super::todo_model::todo_model;
 use super::{START, the_counts_add_up};
+use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::driver::AppDriver;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::query::{Page, PageOptions};
@@ -107,7 +107,7 @@ fn the_todo_service_holds_every_story() {
 
 #[test]
 fn the_event_sourced_todo_list_holds_the_same_stories() {
-    let model = InMemory::new(todo_model());
+    let model = InMemory::new(todo_model().unwrap());
     for story in every_story() {
         story.check_on(&model);
     }
@@ -122,23 +122,5 @@ fn the_store_that_miscounts_fails_one_and_says_where() {
     let failed = completing_twice_changes_nothing()
         .outcome_on(&counted)
         .expect_err("it counts the second completion");
-    assert_eq!(
-        failed.to_string(),
-        [
-            "Query: TodoCounts(())",
-            "  expected Counts { open: 1, done: 1 }",
-            "  actual   Counts { open: 0, done: 2 }",
-            "",
-            "  ✓ 1 When       AddTodo { id: \"t-1\", title: \"milk\" }",
-            "  ✓ 2 When       AddTodo { id: \"t-2\", title: \"eggs\" }",
-            "  ✓ 3 When       CompleteTodo { id: \"t-1\" }",
-            "  ✓ 4 Replied    Todo { id: \"t-1\", title: \"milk\", done: true, added: \"2026-01-01T00:00:00.000Z\" }",
-            "  ✓ 5 When       CompleteTodo { id: \"t-1\" }",
-            "  ✓ 6 Replied    Todo { id: \"t-1\", title: \"milk\", done: true, added: \"2026-01-01T00:00:00.000Z\" }",
-            "  ✗ 7 Query      TodoCounts(()): expected Counts { open: 1, done: 1 }",
-            "                                 got      Counts { open: 0, done: 2 }",
-            "    8 Holds      TheCountsAddUp",
-        ]
-        .join("\n")
-    );
+    assert_snapshot!("the_store_that_miscounts_fails_one_and_says_where", failed.to_string());
 }

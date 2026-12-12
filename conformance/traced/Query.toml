@@ -1,0 +1,53 @@
+# What became of each case of Query.test.ts that does not pass on the wasm runtime: the Rust
+# tests that pin it, or what is not ported (a phrase of docs/what-is-not-ported.md), or both.
+file = "packages/integration-tests/test/Domain/Query.test.ts"
+
+[[case]]
+name = "Domain Query serves queries through an Api: typed results, rejections and read-your-writes"
+tests = ["tests/bank/queries.rs::reads_rows_a_projection_wrote_and_refuses_who_the_handler_refuses"]
+not_ported = "Apis, CLIs and MCP tools"
+
+[[case]]
+name = "Domain Query waits for every receipt it is given: one per command, on different keys"
+not_ported = "`atLeast` (a story's reads are always caught up"
+
+[[case]]
+name = "Domain Query waits for a view in waitsFor, on the key the receipt's command reached"
+not_ported = "`waitsFor` is declared and checked, and waits for nothing"
+
+[[case]]
+name = "Domain Query judges a caller on the state after the write it waits for"
+not_ported = "`atLeast` (a story's reads are always caught up"
+
+[[case]]
+name = "Domain Query a projection catches up to a client's receipt, which carries no events"
+not_ported = "`atLeast` (a story's reads are always caught up"
+
+[[case]]
+name = "Domain Query a query that reads projections declares ConsistencyTimeout on the wire"
+not_ported = "the wire round trip of the answer"
+
+[[case]]
+name = "Domain Query refuses a query that reads from a projection the model doesn't host"
+tests = ["tests/stories/failures/definitions.rs::a_declaration_lists_every_problem"]
+
+[[case]]
+name = "Domain Query refuses a model with a query named like one of its commands"
+tests = ["tests/stories/failures/definitions.rs::a_declaration_lists_every_problem"]
+
+[[case]]
+name = "Domain Query refuses a model with every query problem at once"
+tests = ["tests/stories/failures/definitions.rs::a_declaration_lists_every_problem"]
+not_ported = "`PagedWithoutSuccess`"
+
+[[case]]
+name = "Domain Query through Foldkit answers a query with its result and the caller's request id, after atLeast"
+not_ported = "Apis, CLIs and MCP tools"
+
+[[case]]
+name = "Domain Query through Foldkit turns a projection that did not reach atLeast into TimedOut"
+not_ported = "Apis, CLIs and MCP tools"
+
+[[case]]
+name = "Domain Query through Foldkit classifies a rejection, a middleware refusal and a defect"
+not_ported = "Apis, CLIs and MCP tools"

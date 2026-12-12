@@ -1,0 +1,18 @@
+the system answers as its reference does is broken: they answer TodoCounts(()) differently
+    the system    answered Counts { open: -1, done: 2 }
+    the reference answered Counts { open: 0, done: 1 }
+  The shortest sequence found that breaks it (3 commands: every shorter sequence was run), as a story, asserting what the reference answers:
+    Story::new()
+        .clock("2026-02-01T00:00:00.000Z")
+        .when(AddTodo { id: "t-1", title: "milk" })
+        .replied(Todo { id: "t-1", title: "milk", done: false, added: "2026-02-01T00:00:00.000Z" })
+        .when(CompleteTodo { id: "t-1" })
+        .replied(Todo { id: "t-1", title: "milk", done: true, added: "2026-02-01T00:00:00.000Z" })
+        .when(CompleteTodo { id: "t-1" })
+        .replied(Todo { id: "t-1", title: "milk", done: true, added: "2026-02-01T00:00:00.000Z" })
+        .query(TodoCounts, (), Counts { open: 0, done: 1 })
+
+  ✓ the system never dies: checked, looked at 293 times
+  ✗ the system answers as its reference does: broken, looked at 268 times
+  ✓ the reference never dies: checked, looked at 293 times
+  39 sequences run: every sequence of up to 3 commands, and no walks

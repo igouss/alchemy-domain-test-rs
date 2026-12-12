@@ -1,0 +1,10 @@
+Then: on Seasons/one
+  expected [-1]
+  actual   [1]
+
+  ✓ 1 Given      Seasons/one: 3
+  ✓ 2 When       Early
+  ✗ 3 Then       Seasons/one: expected -1
+                              got      1
+  events so far
+    Seasons/one: Int → Int

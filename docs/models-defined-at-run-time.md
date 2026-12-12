@@ -11,14 +11,17 @@ model built here is checked by the same `build`, and its stories run and fail wi
 
 Values are `Val`s (any `Message`, erased), blocks are named by `Name`s, instances are `StreamRef`s, and a host
 callback returns `Result<_, Fault>`: a `Fault` halts the run (`Halt::Faulted`), where a typed model could only
-panic. A story is a `DynStory` of the same steps, named by name:
+panic. <!-- test: tests/platform/dynamic/stories.rs::a_host_callback_that_faults_halts_the_run --> A story is a `DynStory` of the same steps, named by name:
 
 ```rust
 use alchemy_domain_test::dynamic::{
     AggregateSpec, Check, CommandSpec, DynStory, Fault, ModelSpec, StreamRef, Val,
 };
+use alchemy_domain_test::driver::InMemory;
 use alchemy_domain_test::message::{Exit, Message};
-use alchemy_domain_test::story::Story;
+# use alchemy_domain_test::story::story;
+# #[story]
+# fn main() {
 
 /// The values the host hands over. A binding wraps its language's values;
 /// here one enum stands in for them, tagged by its variant.
@@ -84,9 +87,8 @@ DynStory::new()
     .state(&account, Check::equals(Val::new(Value::Balance { balance: 100 })))
     .outcome_on(&InMemory::new(bank))
     .expect("the story passes");
+# }
 ```
-
-(The same example is a doctest of `src/dynamic/mod.rs`, so it compiles.)
 
 - Policies, sagas, queries, projections and compactions are given as factories (`PolicySpec::new(name, |r| ..)`),
   built afresh per run as typed ones are (a saga that traces and counts its own runs says so with
@@ -100,43 +102,43 @@ DynStory::new()
   `group`, `ended` and `term`s, and `reused`, the language's form of a reused command id's `CommandIdReused`, which a
   `rejected` step compares; the default is `RustDialect`).
 - Time moves by `ClockAt` and `Advance`, which also carry what a host could not parse (`ClockAt::Invalid`,
-  `Advance::Back`, `Advance::Invalid`): such a step fails as upstream's does. A typed story's `clock(Timestamp)` and
+  `Advance::Back`, `Advance::Invalid`): such a step fails as upstream's does. <!-- test: tests/platform/dynamic/stories.rs::a_clock_step_at_what_is_not_a_time_fails --> <!-- test: tests/platform/dynamic/stories.rs::the_clock_only_moves_forward_by_a_duration --> A typed story's `clock(Timestamp)` and
   `advance(Duration)` cannot be wrong that way.
 - A view or a stream that says who reads it is `guarded` with a `ReadGuard`: the request contexts a read is sent
   with (`context(ContextKey::named("Viewer"))`), whether it rejects (`rejects()`), and its validator
   (`validator(|resources| Ok(validate))`), which judges a read from its `ReadRequest`, the key's state (a stream's
   latest entry) and the services. One that declares a context or rejections without a validator is refused with
-  `UnvalidatedRead`. `Host::view_as_on`, `peek_as_on` and `entries_as_on` and `DynStory`'s `read`, `peek`, `read_none`
+  `UnvalidatedRead`. <!-- test: tests/platform/dynamic/checks.rs::a_view_or_a_stream_that_guards_its_reads_needs_its_validator --> `Host::view_as_on`, `peek_as_on` and `entries_as_on` and `DynStory`'s `read`, `peek`, `read_none`
   and `peek_none` read as a client, judged.
 - A view declares the tags it may emit with `ViewSpec::events`, an aggregate those it may record with
   `AggregateSpec::events`. A view's other emission fails the story (`a policy or projection failed: DefinitionError:
-  V emitted 'X', which it does not declare in events`). An aggregate's other event is a `DefinitionError: A does not
+  V emitted 'X', which it does not declare in events`). <!-- test: tests/platform/dynamic/declarations.rs::an_undeclared_event_fails_what_recorded_it_and_commits_nothing --> An aggregate's other event is a `DefinitionError: A does not
   declare event 'X'` of whatever recorded it, and nothing it recorded with it commits: the step (`When`, `Given`,
-  `Rewrite` for a replacement, `Compact` for a roll-up) fails with it, and a policy or saga dies with it. A decision
-  checks every instance's events before any commits. Upstream's story does not fail the step: the defect escapes
+  `Rewrite` for a replacement, `Compact` for a roll-up) fails with it, and a policy or saga dies with it. <!-- test: tests/platform/dynamic/declarations.rs::an_undeclared_event_fails_what_recorded_it_and_commits_nothing --> A decision
+  checks every instance's events before any commits. <!-- test: tests/platform/dynamic/declarations.rs::an_undeclared_event_fails_what_recorded_it_and_commits_nothing --> Upstream's story does not fail the step: the defect escapes
   it, and the whole story dies with the `DefinitionError` (no failure report); see `conformance/RESULTS.md`.
 - A command declares what it decides, as upstream's command lists `events` and `rejects`: `CommandSpec::events` and
   `CommandSpec::rejects` (by tag), and `DecisionSpec::events` and `rejects` for a decision's command. `decide`
   answering another is judged before anything commits, and before the aggregate's own `events`: a `DefinitionError:
   Counter.decide.Add returned 'X', which Add does not declare in events` (`... in rejects`) of whatever sent the
-  command, reported as an undeclared event is. A decision's answer that is not an event recorded on an instance it
+  command, reported as an undeclared event is. <!-- test: tests/platform/dynamic/judging.rs::an_undeclared_decision_fails_what_sent_the_command_and_commits_nothing --> A decision's answer that is not an event recorded on an instance it
   read is `ReadsVal::stray`, upstream's `UnreadRecord` (``DefinitionError: Transfer returned Sent, which is not an
-  event recorded with a read instance's `record` ``), judged in its place among what it recorded. A typed command
+  event recorded with a read instance's `record` ``), judged in its place among what it recorded. <!-- test: tests/platform/dynamic/judging.rs::an_undeclared_decision_fails_what_sent_the_command_and_commits_nothing --> A typed command
   cannot answer what it does not declare: its rejections are its `Rejection` type, and its events its aggregate's
   `Event` type (one enum per aggregate, so the subset upstream's `events` names per command is not expressed).
 - A `CommandSpec`'s `decide` answers an `Exit`: its events (`Exit::Success`), its rejection (`Exit::Failure`), or its
   death (`Exit::Die`), a defect of whatever sent the command, as upstream's `UnhandledCommand` dies (Kernel.ts): the
-  step fails with it, a policy or saga dies with it, and nothing commits. A `Fault` still halts the run.
+  step fails with it, a policy or saga dies with it, and nothing commits. <!-- test: tests/platform/dynamic/stories.rs::a_command_whose_decide_dies_fails_its_step_and_records_nothing --> A `Fault` still halts the run. <!-- test: tests/platform/dynamic/stories.rs::a_host_callback_that_faults_halts_the_run -->
 - What a block takes, by tag: `ViewSourceSpec::on` (a view's handlers by tag), `ProjectionSourceSpec::on` and
   `PolicySourceSpec::on` (upstream's `on`); an event of another tag never reaches it, and a policy's or
   projection's tag that none of its sources emits refuses the model (upstream's `NoEmitter`: `Policy P: none of S
-  emits 'E'`; an aggregate emits its `events`, a view its `events`, either anything when it declares none).
+  emits 'E'`; an aggregate emits its `events`, a view its `events`, either anything when it declares none). <!-- test: tests/platform/dynamic/checks.rs::a_policy_that_reacts_to_an_event_no_source_emits_is_refused -->
   `RewriteSpec::changes` lists the tags a rewrite's `event` is given (upstream's rewrite `events`, a handler per
   tag); it keeps the others, and reaches a projection only through what it takes of them (a rewrite that deletes
   reaches every consumer of its aggregate); a typed rewrite's `CHANGES` and a typed projection's `ON` lower to
   them. `ProjectionHandler::rewriter` gives, per run and source, how the
   handler follows rewrites, or `None`; a reached one that does not refuses the model as the run builds its handlers
   (`Halt::Refused` for a story). A rewrite's `event` may answer a defect (upstream's `InvalidRewrite`, a
-  handler that returned nothing): the rewrite fails and nothing changes. `QuerySpec::waits_for(Wait)` declares
+  handler that returned nothing): the rewrite fails and nothing changes. <!-- test: tests/platform/dynamic/checks.rs::a_rewrite_whose_handler_dies_changes_nothing --> `QuerySpec::waits_for(Wait)` declares
   what a query waits for, checked against the model.
 

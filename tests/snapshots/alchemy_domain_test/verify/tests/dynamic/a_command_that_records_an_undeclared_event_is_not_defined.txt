@@ -1,0 +1,6 @@
+every command is defined is broken: DefinitionError: Counter does not declare event 'Bump'
+  The sequence that breaks it, as a story:
+    Story::new()
+        .when(Bump(1))
+
+  1 sequences run

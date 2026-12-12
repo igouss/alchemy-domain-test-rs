@@ -2,6 +2,7 @@
 //! reach every view and projection that read them; one that breaks an invariant is refused.
 
 use super::{forget_sam, in_memory, opened};
+use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::projection::{Input, Rewrites, Rewritten};
 use alchemy_domain_test::stream::StreamWrites;
@@ -213,18 +214,7 @@ fn a_rewrite_that_breaks_an_invariant_fails_the_story() {
         failed.reason(),
         "Rewrite: RestateBalances would leave Account/sam-1 breaking its invariant 'NeverOverdrawn'"
     );
-    assert_eq!(
-        failed.to_string(),
-        [
-            "Rewrite: RestateBalances would leave Account/sam-1 breaking its invariant 'NeverOverdrawn'",
-            "",
-            "  ✓ 1 Given      Account/sam-1: AccountOpened { customer_id: \"sam\", owner: \"sam\", tax_id: <redacted> }, MoneyDe…",
-            "  ✗ 2 Rewrite    Account/sam-1: RestateBalances { balance_after: -1 }",
-            "  events so far",
-            "    Account/sam-1: AccountOpened → MoneyDeposited",
-        ]
-        .join("\n")
-    );
+    assert_snapshot!("a_rewrite_that_breaks_an_invariant_fails_the_story", failed.to_string());
 }
 
 #[test]

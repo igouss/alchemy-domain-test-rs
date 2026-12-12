@@ -1,0 +1,4 @@
+Story::new()
+    .provide(Caller("kim"))
+    .when(Hello)
+    .replied("sam")

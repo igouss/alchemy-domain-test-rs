@@ -1,0 +1,9 @@
+the reference never dies is broken: the reference died on Bump(-1): a bump down
+  The shortest sequence found that breaks it (1 command: every shorter sequence was run), as a story:
+    Story::new()
+        .when(Bump(-1))
+
+  ✓ the system never dies: checked, looked at 4 times
+  ✓ the system answers as its reference does: checked, looked at 2 times
+  ✗ the reference never dies: broken, looked at 4 times
+  2 sequences run: every sequence of up to 2 commands, and no walks

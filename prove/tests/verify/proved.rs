@@ -4,6 +4,7 @@
 //! nothing.
 
 use super::{Deposit, Ledger, LedgerEvent, LedgerState, Withdraw, ledger, moves, rule};
+use crate::snapshot::assert_snapshot;
 use alchemy_domain_prove::Prove;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::verify::{RuleId, Standing};
@@ -37,17 +38,7 @@ fn without_a_prover_a_required_rule_is_only_checked() {
         rule(&not.report, &RuleId::new("Ledger", "NonNegative")).standing,
         Standing::Checked
     );
-    assert_eq!(
-        not.message,
-        [
-            "Ledger.NonNegative is required to be proved, and is only checked",
-            "Ledger.Nothing is required to be proved, and the model has no rule of that name",
-            "",
-            "  ✓ Ledger.NonNegative (invariant): checked, looked at 21 times",
-            "  17 sequences run",
-        ]
-        .join("\n")
-    );
+    assert_snapshot!("without_a_prover_a_required_rule_is_only_checked", not.message);
 }
 
 #[test]
@@ -95,16 +86,7 @@ fn a_command_the_aggregate_does_not_list_is_decided_by_nothing() {
         .prove(Prove::new(Ledger))
         .run()
         .expect_err("Skim is decided by nothing in the model");
-    assert_eq!(
-        not.message,
-        [
-            "nothing in the model Bank decides Skim: list it in its aggregate's commands, or host the decision of it",
-            "",
-            "  ✓ Ledger.NonNegative (invariant): proved, looked at 0 times",
-            "  0 sequences run",
-        ]
-        .join("\n")
-    );
+    assert_snapshot!("a_command_the_aggregate_does_not_list_is_decided_by_nothing", not.message);
 }
 
 /// Takes one back out of every deposit: `Verify` never sends `Withdraw` itself.

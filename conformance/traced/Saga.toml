@@ -1,0 +1,15 @@
+# What became of each case of Saga.test.ts that does not pass on the wasm runtime: the Rust
+# tests that pin it, or what is not ported (a phrase of docs/what-is-not-ported.md), or both.
+file = "packages/integration-tests/test/Domain/Saga.test.ts"
+
+[[case]]
+name = "Domain.Saga a step that runs again sends the same commands"
+not_ported = "a step that runs again (`Activity.retry`)"
+
+[[case]]
+name = "Domain.Saga a step that runs again on Effect Cluster sends the same commands"
+not_ported = "a step that runs again (`Activity.retry`)"
+
+[[case]]
+name = "Domain.Saga starting a saga twice runs it once, and its client reads the result"
+tests = ["tests/platform/host/sagas.rs::starting_a_saga_twice_runs_it_once_and_its_client_reads_the_result"]

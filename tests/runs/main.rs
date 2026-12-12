@@ -12,3 +12,5 @@ mod saga_compensations;
 mod saga_interrupts;
 mod saga_runs;
 mod schedules;
+#[path = "../support/snapshot.rs"]
+mod snapshot;

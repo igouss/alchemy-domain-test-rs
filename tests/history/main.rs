@@ -2,4 +2,6 @@
 //! closing the books, and the vault.
 
 mod rewrites;
+#[path = "../support/snapshot.rs"]
+mod snapshot;
 mod vault;

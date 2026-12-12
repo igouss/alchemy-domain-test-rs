@@ -1,0 +1,24 @@
+Counter.NeverGoesDown (transition) is broken: Clear { id: "c-1" } went from Counter/c-1 CounterState { count: 1 } to Counter/c-1 CounterState { count: 0 }
+  The sequence that breaks it, as a story:
+    Story::new()
+        .provide(Operator { admin: false })
+        .when(Count { id: "c-1", by: 1 })
+        .when(Clear { id: "c-1" })
+Counter.OnlyAnAdminClears (transition) is broken: Clear { id: "c-1" } went from Counter/c-1 CounterState { count: 1 } to Counter/c-1 CounterState { count: 0 }
+  The sequence that breaks it, as a story:
+    Story::new()
+        .provide(Operator { admin: false })
+        .when(Count { id: "c-1", by: 1 })
+        .when(Clear { id: "c-1" })
+
+  ✓ Counter.NotNegative (invariant): proved, looked at 2421 times
+  ✗ Counter.NeverGoesDown (transition): broken, looked at 1162 times
+  ✓ Counter.CountsWhatItWasAsked (transition): proved, looked at 1162 times
+  ✗ Counter.OnlyAnAdminClears (transition): broken, looked at 1162 times
+  ! Counter.Count dies: Int addition overflowed, on Count { id: "", by: 3479878695385726976 } from CounterState { count: 7786728566154084353 }, a state the rules allow
+      Story::new()
+          .clock("1995-08-06T19:06:13.890Z")
+          // from CounterState { count: 7786728566154084353 }, a state the rules allow
+          .provide(Operator { admin: false })
+          .when(Count { id: "", by: 3479878695385726976 })  // dies: Int addition overflowed
+  212 sequences run

@@ -1,0 +1,8 @@
+Lingering.EveryChoreIsDropped (eventually) is broken: it does not hold once everything has run
+  The sequence that breaks it, as a story:
+    Story::new()
+        .when(Start { id: "c-1" })
+        .clock("2026-01-01T01:00:00.000Z")
+
+  ✗ Lingering.EveryChoreIsDropped (eventually): broken, looked at 1 times
+  1 sequences run

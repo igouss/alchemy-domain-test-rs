@@ -1,0 +1,9 @@
+Parities.NoTwoAlike (relation) is broken: it does not hold with nothing left to react
+  The sequence that breaks it, as a story:
+    Story::new()
+        .when(Bump(1))
+        .when(Bump(3))
+
+  ✗ Parities.NoTwoAlike (relation): broken, looked at 10 times
+      not proved: a relation is only checked (the relation prover is not ported)
+  6 sequences run

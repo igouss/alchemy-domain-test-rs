@@ -1,0 +1,2 @@
+  ✓ ContactDetails.AnAddressIsSealedForItsCustomer (transition): proved, looked at 20 times
+  11 sequences run

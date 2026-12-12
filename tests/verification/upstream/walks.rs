@@ -1,6 +1,7 @@
 //! Mirrors `test/Walks.test.ts`: every sequence of a few commands is run, and seeded random walks
 //! reach a rule that takes more commands to break.
 
+use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::story::ScriptStep;
 use alchemy_domain_test::verify::{Report, RuleId, Standing};
@@ -129,23 +130,7 @@ fn the_same_seed_walks_the_same_way() {
 #[story]
 fn verifying_a_model_walks_it_unless_told_not_to() {
     let not = ladder().run().expect_err("a walk reaches the top");
-    assert_eq!(
-        not.message,
-        [
-            "Ladder.NobodyReachesTheTop (model invariant) is broken: it does not hold with nothing left to react",
-            "  The sequence that breaks it, as a story:",
-            "    Story::new()",
-            "        .when(Climb { id: \"c-1\" })",
-            "        .when(Climb { id: \"c-1\" })",
-            "        .when(Climb { id: \"c-1\" })",
-            "        .when(Climb { id: \"c-1\" })",
-            "        .when(Climb { id: \"c-1\" })",
-            "",
-            "  ✗ Ladder.NobodyReachesTheTop (model invariant): broken, looked at 2410 times",
-            "  206 sequences run",
-        ]
-        .join("\n")
-    );
+    assert_snapshot!("verifying_a_model_walks_it_unless_told_not_to", not.message);
     // The six sequences of up to two commands, then the 200 walks.
     assert_eq!(not.report.sequences, 206);
     let passed = ladder().walks(0, 0).run().expect("two commands never reach the top");

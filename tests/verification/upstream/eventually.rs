@@ -2,6 +2,7 @@
 //! is left to react or come due, and a sequence that ends without it is found.
 
 use super::{chores, lingering, standings, start};
+use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::verify::{RuleId, RuleKind, Standing};
 
@@ -38,18 +39,5 @@ fn a_sequence_that_ends_without_it_is_found() {
         .expect_err("a nudged chore stays started");
     // Upstream's story says the nudge was sent an hour later; here the clock
     // moves an hour, and the nudge scheduled for then runs.
-    assert_eq!(
-        not.message,
-        [
-            "Lingering.EveryChoreIsDropped (eventually) is broken: it does not hold once everything has run",
-            "  The sequence that breaks it, as a story:",
-            "    Story::new()",
-            "        .when(Start { id: \"c-1\" })",
-            "        .clock(\"2026-01-01T01:00:00.000Z\")",
-            "",
-            "  ✗ Lingering.EveryChoreIsDropped (eventually): broken, looked at 1 times",
-            "  1 sequences run",
-        ]
-        .join("\n")
-    );
+    assert_snapshot!("a_sequence_that_ends_without_it_is_found", not.message);
 }

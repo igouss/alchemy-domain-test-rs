@@ -4,7 +4,6 @@
 mod conformance;
 mod invariants;
 mod specs;
-mod todo_model;
 mod walks;
 
 use alchemy_domain_test::prelude::*;
@@ -43,11 +42,6 @@ fn completed_twice(added: &str, ending: &str) -> String {
         format!("    {ending}"),
     ]
     .join("\n")
-}
-
-/// The lines of a story, as a failure indents them.
-fn indented(story: &str) -> String {
-    story.lines().map(|line| format!("    {line}")).collect::<Vec<_>>().join("\n")
 }
 
 /// The counts are those of the todos listed: as many open, as many done.

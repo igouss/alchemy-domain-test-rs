@@ -1,6 +1,7 @@
 //! A state's range is assumed of every state a proof starts from: the
 //! initial state has to be one, or nothing is proved from it.
 
+use crate::snapshot::assert_snapshot;
 use alchemy_domain_prove::Prove;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::verify::prover::Unproved;
@@ -72,13 +73,5 @@ fn an_initial_state_out_of_its_range_proves_nothing() {
     assert_eq!(rule.id, RuleId::new("Dial", "AtMostFive"));
     assert_eq!(rule.standing, Standing::Checked);
     assert!(matches!(rule.unproved, Some(Unproved::StartsOutside)), "{report}");
-    assert_eq!(
-        report.to_string(),
-        [
-            "  ✓ Dial.AtMostFive (invariant): checked, looked at 3 times",
-            "      not proved: proved only from a state its type allows, and the initial state is not one",
-            "  2 sequences run",
-        ]
-        .join("\n")
-    );
+    assert_snapshot!("an_initial_state_out_of_its_range_proves_nothing", report.to_string());
 }

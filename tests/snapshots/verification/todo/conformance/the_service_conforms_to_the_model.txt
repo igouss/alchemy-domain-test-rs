@@ -1,0 +1,4 @@
+  ✓ the system never dies: checked, looked at 3237 times
+  ✓ the system answers as its reference does: checked, looked at 3149 times
+  ✓ the reference never dies: checked, looked at 3237 times
+  175 sequences run: every sequence of up to 3 commands, and 20 walks of 8 commands (seed 1)

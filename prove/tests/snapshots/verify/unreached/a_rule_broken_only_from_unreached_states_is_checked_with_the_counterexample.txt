@@ -1,0 +1,12 @@
+Dial.InRange is required to be proved, and is only checked
+
+  ✓ Dial.InRange (invariant): checked, looked at 40 times
+      not proved: Double breaks it from DialState { level: 541 }, a state the rules allow
+      No sequence that was run reaches that state. If none can, say so in an invariant, and this one is proved.
+      From that state, as a story:
+        Story::new()
+            .clock("1970-01-01T00:00:01.810Z")
+            // from DialState { level: 541 }, a state the rules allow
+            .when(Double)
+            .then(&Dial::at("one"), [1082])
+  11 sequences run

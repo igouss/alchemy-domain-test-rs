@@ -1,0 +1,4 @@
+no commands were given: name the commands callers can send with .commands([act(...)])
+
+  ? the system never dies: unseen, looked at 0 times
+  0 sequences run: no length of sequence run in full, and no walks

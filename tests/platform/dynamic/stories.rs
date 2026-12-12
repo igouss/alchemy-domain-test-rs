@@ -2,6 +2,7 @@
 //! stubbed operation, a host callback that faults, and the clock.
 
 use super::{counter, failure, guarded, in_memory, msg, of, recording, score};
+use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::driver::InMemory;
 use alchemy_domain_test::dynamic::{
     Advance, AggregateSpec, Check, ClockAt, CommandSpec, DynStory, Fault, Halt, ModelSpec, Name,
@@ -177,30 +178,10 @@ fn a_clock_step_at_what_is_not_a_time_fails() {
 fn the_clock_only_moves_forward_by_a_duration() {
     let failed = failure(&DynStory::new().advance(Advance::millis(-3_600_000)));
     assert_eq!(failed.reason(), "Advance: the clock only moves forward, not by -1h");
-    assert_eq!(
-        failed.to_string(),
-        [
-            "Advance: the clock only moves forward, not by -1h",
-            "",
-            "  ✗ 1 Advance    -1h",
-            "  events so far",
-            "    nothing",
-        ]
-        .join("\n")
-    );
+    assert_snapshot!("the_clock_only_moves_forward_by_a_duration_failed", failed.to_string());
     let failed = failure(&DynStory::new().advance(Advance::Invalid("Infinity")));
     assert_eq!(failed.reason(), "Advance: Infinity is not a duration");
-    assert_eq!(
-        failed.to_string(),
-        [
-            "Advance: Infinity is not a duration",
-            "",
-            "  ✗ 1 Advance    Infinity",
-            "  events so far",
-            "    nothing",
-        ]
-        .join("\n")
-    );
+    assert_snapshot!("the_clock_only_moves_forward_by_a_duration_failed_2", failed.to_string());
     // A dynamic story writes both as it is written: pasted, it fails the same way.
     let back =
         DynStory::new().advance(Advance::millis(-3_600_000)).advance(Advance::Invalid("Infinity"));

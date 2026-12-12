@@ -1,0 +1,8 @@
+the command was rejected with AlreadyOpen, which no step asserts
+
+  ✓ 1 Provide    CurrentActor
+  ✓ 2 When       OpenAccount { account_id: "a-1", owner: "sam", tax_id: <redacted> }
+  ✗ 3 When       OpenAccount { account_id: "a-1", owner: "kim", tax_id: <redacted> }
+                 rejected AlreadyOpen
+    4 When       DepositMoney { account_id: "a-1", amount: 1 }
+    5 Replied    Balance { balance: 1 }

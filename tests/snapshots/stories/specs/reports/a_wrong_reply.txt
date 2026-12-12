@@ -1,0 +1,7 @@
+Replied: expected Balance { balance: 999 }, got Balance { balance: 100 }
+
+  ✓ 1 Provide    CurrentActor
+  ✓ 2 When       OpenAccount { account_id: "a-1", owner: "sam", tax_id: <redacted> }
+  ✓ 3 When       DepositMoney { account_id: "a-1", amount: 100 }
+  ✗ 4 Replied    expected Balance { balance: 999 }
+                 got      Balance { balance: 100 }

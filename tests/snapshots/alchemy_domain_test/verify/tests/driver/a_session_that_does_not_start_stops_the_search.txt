@@ -1,0 +1,4 @@
+the system could not start a session: no database
+
+  ? the system never dies: unseen, looked at 0 times
+  1 sequence run: no length of sequence run in full, and no walks

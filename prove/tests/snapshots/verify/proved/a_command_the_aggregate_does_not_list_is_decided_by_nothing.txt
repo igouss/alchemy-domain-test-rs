@@ -1,0 +1,4 @@
+nothing in the model Bank decides Skim: list it in its aggregate's commands, or host the decision of it
+
+  ✓ Ledger.NonNegative (invariant): proved, looked at 0 times
+  0 sequences run

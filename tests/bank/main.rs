@@ -10,9 +10,12 @@ mod projection_failures;
 mod projections;
 mod queries;
 mod reads;
+#[path = "../support/snapshot.rs"]
+mod snapshot;
 mod transfers;
 mod views;
 
+use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::prelude::*;
 use bank_domain::*;
 
@@ -75,31 +78,5 @@ fn the_bank_keeps_its_rules() {
         .walks(50, 10)
         .run()
         .expect("no sequence breaks a rule");
-    assert_eq!(
-        report.to_string(),
-        [
-            "  ✓ Account.NeverOverdrawn (invariant): checked, looked at 378 times",
-            "  ✓ Account.WithinDailyLimit (invariant): checked, looked at 378 times",
-            "  ✓ Account.AClosedAccountStaysClosed (transition): checked, looked at 375 times",
-            "  ✓ Account.AFrozenAccountStaysFrozen (transition): checked, looked at 375 times",
-            "  ✓ Account.MoneyLeavesOnlyByWithdrawalOrTransfer (transition): checked, looked at 375 times",
-            "  ✓ Account.OnlyAnAgentChangesTheOwner (transition): checked, looked at 375 times",
-            "  ✓ UsernameClaim.AClaimedNameStaysWithItsHolder (transition): checked, looked at 190 times",
-            "  ✓ ContactDetails.AnAddressIsSealedForItsCustomer (transition): checked, looked at 136 times",
-            "  ✓ RegisterCustomer.TheNameGoesToWhoRegistered (transition): checked, looked at 190 times",
-            "      not proved: a decision's rules are only checked (the decision prover is not ported)",
-            "  ✓ RegisterCustomer.OnlyAFreeNameIsClaimed (transition): checked, looked at 190 times",
-            "      not proved: a decision's rules are only checked (the decision prover is not ported)",
-            "  ✓ Bank.TransfersLoseNoMoney (model invariant): checked, looked at 2008 times",
-            "  ✓ Bank.NoTransferLeftPending (model invariant): checked, looked at 2008 times",
-            "  ✓ Bank.AClaimedNameBelongsToItsCustomer (relation): checked, looked at 2008 times",
-            "      not proved: a relation is only checked (the relation prover is not ported)",
-            "  ✓ Bank.ARegisteredCustomerHoldsTheirName (relation): checked, looked at 2008 times",
-            "      not proved: a relation is only checked (the relation prover is not ported)",
-            "  ✓ Bank.EveryTransferEnds (eventually): checked, looked at 752 times",
-            "  ✓ Bank.AnAccountHoldsMoney (sometimes): reached, looked at 55 times",
-            "  752 sequences run",
-        ]
-        .join("\n")
-    );
+    assert_snapshot!("the_bank_keeps_its_rules", report.to_string());
 }

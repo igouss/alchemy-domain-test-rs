@@ -124,7 +124,12 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
 - **One gate**: `cargo xtask gates [fast|full]` runs every check the repository holds a change to, and
   `cargo xtask pre-commit` refuses a commit whose tree did not pass the full tier; CI runs the same command. Every
   public item is documented, and the workspace's lints refuse `unwrap`, `expect`, `todo!` and printing outside
-  tests. See CONTRIBUTING.md.
+  tests. Every Rust block of the README and the guides runs as a doctest; a guide's claim names the test that
+  pins it, and the gate checks the test exists; each upstream case the conformance run does not pass on the wasm
+  runtime is traced to the Rust tests that pin it or to what is not ported (`conformance/traced/`); failure texts
+  are pinned whole, those of several lines in files (`UPDATE_SNAPSHOTS=1` rewrites them). See CONTRIBUTING.md.
+- **The todo service's reference model is the example's**: `todo_service::todo_model()` is the event-sourced todo
+  list a `Verify::driver` run checks the service against.
 - Apache-2.0. MSRV 1.90 (the example bank domain and the prover's tests need 1.91). The `derive` feature (on by
   default) can be turned off; the derive crate depends on syn 3.
 

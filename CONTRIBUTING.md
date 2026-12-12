@@ -44,16 +44,31 @@ SOUND: no rewording passes it. TRIPWIRE: mechanical, but text written another wa
 | | `clippy.toml` sets `avoid-breaking-exported-api = false`: exported items are linted as any other, so making an item public does not quiet a lint. | SOUND |
 | | `clippy.toml` lets test code unwrap and expect (`allow-unwrap-in-tests`, `allow-expect-in-tests`): a panic is how a test fails, and `?` would lose its line. Clippy counts as test code a `#[test]` fn, a `#[cfg(test)]` item, and every file of the root package's `tests/`, helpers included; helpers in `prove/tests/` are linted. | the scoping is clippy's |
 | lint-tables | Every member's `Cargo.toml`, and the root's, has `[lints]` exactly `workspace = true` (read as TOML); no lint in `[workspace.lints]` is at `allow`. | SOUND |
-| lint-config | `clippy.toml` holds only the three settings above, at those values; no other `clippy.toml`, `.clippy.toml` or `.cargo/config` is in the tree; `.cargo/config.toml` holds only the `xtask` alias. The gate runs cargo without `RUSTFLAGS`-like variables, `RUSTDOCFLAGS` (but its own `-D warnings`) and `CLIPPY_CONF_DIR`. | SOUND inside the repository |
+| lint-config | `clippy.toml` holds only the three settings above, at those values; no other `clippy.toml`, `.clippy.toml` or `.cargo/config` is in the tree; `.cargo/config.toml` holds only the `xtask` alias. The gate runs cargo without `RUSTFLAGS`-like variables, `RUSTDOCFLAGS` (but its own `-D warnings`) and `CLIPPY_CONF_DIR`, and without `UPDATE_SNAPSHOTS` and `UPDATE_VERIFY_LOCK`, so its tests compare snapshots and lock files and never rewrite them. | SOUND inside the repository |
 | size | No file a commit of the tree would hold is over 18000 bytes, but those `.gitattributes` marks `linguist-generated` (lockfiles, the API snapshots), as the commit hook exempts them. | SOUND |
 | tripwire | No `#[allow`/`#![allow`/`#[expect`/`#![expect`, `allow(` (a `cfg_attr`), `expect(clippy`, `doc(hidden)`, `TODO` or `FIXME` in Rust, and no `allow` in a manifest. | TRIPWIRE |
+| doc-blocks | Every code block of every markdown file names its language; no Rust block (`rust`, or only rustdoc's words such as `should_panic`) is marked `ignore` or `no_run`; each markdown file with a Rust block, and each guide under `docs/`, is the doc of an item through `#[doc = include_str!(..)]` (`src/lib.rs` and `prove/src/lib.rs`, under `cfg(doctest)`), so `test` runs every block. | SOUND for the blocks it finds; a block labelled `text` is not Rust and is not run |
 | fmt, test, clippy, clippy-wasm-host, clippy-wasm, doc | `cargo fmt --check`; `cargo test --workspace` exits 0 (the sum of its `test result` lines is printed); clippy (on the host, the wasm binding on the host, and on wasm32) exits 0 with no warning; rustdoc with `-D warnings`. | SOUND for what each tool checks |
+| claims | Run after `test`, on its log (one older than the run fails the check). Each test tag in a markdown file, an HTML comment `test: file.rs::path::name`, names a file that exists and a test this run's `cargo test` listed. A guide tags a behaviour it claims with the test that pins it. | RESIDUE: a tag is checked; an untagged claim is invisible, and whether the test pins the claim is review |
 | public-api | Each published crate's API, as `cargo public-api` lists it (blanket and auto trait impls left out), is its snapshot in `xtask/public-api/`: a change to the API is a change to that file in the same commit. | SOUND that the change is a committed diff |
 | wasm-build | `wasm/build.sh` exits 0, says `built` for both packages, and both `*_bg.wasm` are newer than the run's start; otherwise smoke and conformance are not run. | SOUND |
 | smoke | `node wasm/smoke.mjs` exits 0 and its count is `xtask/expected.toml`'s, exactly. | SOUND |
 | conformance | `npm run report:wasm` exits 0, both of its results files are newer than the run's start, and `conformance/scripts/count-wasm.mjs` counts exactly what `xtask/expected.toml` says. | SOUND for what it runs |
+| traced | Run after `conformance`, on its results and `test`'s log: the tables of `conformance/traced/` hold each case of an upstream file `conformance/suites.mjs` lists that does not pass on the wasm runtime (passed without it, failed or skipped; `count-wasm.mjs --untraced` lists them), and nothing else, once. The rig's own tests (`conformance/seam/`) are not upstream's, and are left out. Each names the Rust tests that pin it, each listed by `cargo test`, or a phrase of `docs/what-is-not-ported.md`, or both. | SOUND that every such case is traced; RESIDUE whether the tests pin it |
 | tree-unchanged | `git status` and the tree's id are the same at the run's end as at its start: nothing was edited while it ran. | SOUND |
 | pre-commit | A commit's tree passed the full tier. | SOUND against a red commit made by mistake; `--no-verify` or a stamp written by hand pass it, and CI catches those |
+
+## Failure texts
+
+A test pins a failure text whole: a story's report, a `DefinitionError`, a `Verify` message, a host's or a driver's
+error, a prover's verdict. Never a part of it (`contains`, `starts_with`, a `matches!` on the variant alone). A text
+of one line is written in the test (`assert_eq!`); a text of more than one line is pinned in a file with
+`assert_snapshot!("name", text)` (`tests/support/snapshot.rs`, included by `#[path]` in each test binary and in the
+root library's unit tests). The file is `tests/snapshots/<module path>/<name>.txt` under the package's root, the
+name the test's. Any difference fails the test with a line diff; a missing file fails it too.
+`UPDATE_SNAPSHOTS=1 cargo test` writes the files from the texts: review the diff and commit it. Under `CI` it is
+refused. The gate strips it, so a gate run never rewrites a snapshot; were one rewritten while the gate ran, the tree's
+id would change and `tree-unchanged` would fail.
 
 ## What no mechanism checks
 
@@ -68,6 +83,9 @@ These need review; the nearest mechanical proxy, where there is one, is named.
   refusals that exist; new code is design judgment.
 - A second source of truth, duplicated logic, a comment that restates the code or justifies a workaround.
 - Whether a test asserts anything (mutation testing is not used here).
+- A claim of a guide with no test tag, and whether a tagged test pins its claim (`claims` checks only that the test
+  exists). Likewise whether the tests a row of `conformance/traced/` names pin its upstream case.
+- A failure text pinned by a part of it, in code the survey of this rule has not seen: review.
 - Divergence from upstream beyond what the conformance run executes.
 - A cargo configuration outside the repository (`~/.cargo/config.toml`) that adds compiler flags: the gate cannot
   see it; CI has none.

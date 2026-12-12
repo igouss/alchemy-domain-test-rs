@@ -32,6 +32,8 @@ mod account;
 mod contact;
 mod not_proved;
 mod proved;
+#[path = "../../../tests/support/snapshot.rs"]
+mod snapshot;
 mod unreached;
 
 use alchemy_domain_test::model::DefinitionError;

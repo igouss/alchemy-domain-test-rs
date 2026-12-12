@@ -4,6 +4,7 @@
 //! prove/docs/upstreams-verify-tests-classified.md).
 
 use super::{commands, rule};
+use crate::snapshot::assert_snapshot;
 use alchemy_domain_prove::Prove;
 use alchemy_domain_test::model::DefinitionError;
 use alchemy_domain_test::prelude::*;
@@ -126,15 +127,7 @@ fn a_rule_only_proved_from_a_state_in_range_is_checked() {
         matches!(checked.unproved, Some(Unproved::Leaves { command: "Lower", .. })),
         "{report}"
     );
-    assert_eq!(
-        report.to_string(),
-        [
-            "  ✓ Gap.BNotNegative (invariant): checked, looked at 10 times",
-            "      not proved: proved only from a state its type allows, which Lower leaves: Lower { id: \"\" } takes GapState { a: 0, b: 37 } to GapState { a: -1, b: 37 }",
-            "  6 sequences run",
-        ]
-        .join("\n")
-    );
+    assert_snapshot!("a_rule_only_proved_from_a_state_in_range_is_checked", report.to_string());
 }
 
 // ------------------------------------------------------------ a command never accepted (test/fixtures/Deny.aggregate.ts)
@@ -204,24 +197,6 @@ fn a_command_that_is_never_accepted_proves_nothing() {
         .walks(0, 0)
         .run()
         .expect_err("nothing reaches Deny");
-    assert_eq!(
-        searched.message,
-        [
-            "Deny.NotNegative (invariant) was never looked at: no command given reaches its aggregate",
-            "",
-            "  ? Deny.NotNegative (invariant): unseen, looked at 0 times",
-            "  2 sequences run",
-        ]
-        .join("\n")
-    );
-    assert_eq!(
-        not.message,
-        [
-            "Deny.Go is never accepted: no state the invariants allow lets it record an event",
-            "",
-            "  ✓ Deny.NotNegative (invariant): proved, looked at 0 times",
-            "  2 sequences run",
-        ]
-        .join("\n")
-    );
+    assert_snapshot!("a_command_that_is_never_accepted_proves_nothing_searched", searched.message);
+    assert_snapshot!("a_command_that_is_never_accepted_proves_nothing_not", not.message);
 }

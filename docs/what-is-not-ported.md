@@ -2,8 +2,8 @@ Up: [README.md](../README.md)
 
 ## What is not ported
 
-- **Most of the prover.** An aggregate's invariants and transitions are proved (see "Proving an aggregate's
-  rules"). The following are not proved:
+- **Most of the prover.** An aggregate's invariants and transitions are proved (see [Proving an aggregate's
+  rules](proving-rules.md)). The following are not proved:
   - a model's invariants and relations, rewrites and compactions (upstream proves a rewrite breaks no rule of
     its aggregate)
   - decisions: upstream's `Prove.decision` proves that a decision keeps the rules of every aggregate it reads,
@@ -25,7 +25,9 @@ Up: [README.md](../README.md)
   And a consumer behind the history a rewrite or a compaction changes (Rewrite.test.ts's "a consumer behind" and
   "a key still reading its history", on upstream's manual `InMemory`, which outlives the models deployed on it): a
   view folds each event as it commits, and a story's or a host's store is its own, never handed to another model,
-  so no view key is ever behind its instances when a rewrite or a compaction runs.
+  so no view key is ever behind its instances when a rewrite or a compaction runs. And data a deployed store kept
+  the way it stored it before rewrites existed (Rewrite.test.ts's "data stored before them"): a story's or a host's
+  store is built afresh each run, so nothing in it was ever stored another way.
 - Of upstream's definition checks (DefinitionError.ts), those with nothing to check here: of schemas and JSON
   forms (`InvalidInitial`, `InitialNotJson`, `NoJsonForm`, `PagedWithoutSuccess`, `MissingInitial`: a state, a
   row or an event is a Rust type or a JSON value, never a Schema; a view without `initial` keeps no state), of key

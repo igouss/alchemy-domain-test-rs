@@ -6,7 +6,7 @@ A story records the spans and metrics upstream's engine records (Telemetry.ts, w
 Model.ts, Saga.ts, ExternalSystem.ts and Query.ts) when it is given somewhere to put them: a `Tracer` and a
 `Meter` (`alchemy_domain_test::telemetry`), with `InMemory::tracer`, `InMemory::meter`, or both at once with
 `InMemory::telemetry`. Without them it records nothing and builds no attribute. A model defined at run time is
-given them the same way: its story is a `Story`. `Verify` never records any.
+given them the same way: its story is a `Story`. `Verify` never records any. <!-- test: tests/platform/telemetry/runs.rs::a_verification_records_nothing -->
 
 `Recorder` is both, in memory, for a test to read back: every span in the order it started (name, context,
 parent, kind, attributes in the order first set, events, links, and whether it is open or how it ended), lookups by
@@ -14,6 +14,12 @@ name (`named`, and `one`, which says what it found when it is not exactly one), 
 and histogram observations. Its ids count up, as hex at OpenTelemetry's widths (32 digits a trace, 16 a span).
 
 ```rust
+# use alchemy_domain_test::model::DefinitionError;
+# use alchemy_domain_test::prelude::*;
+# use alchemy_domain_test::telemetry::{DomainAttribute, Recorder};
+# use bank_domain::{Account, AccountEvent, CurrentActor, DepositMoney, DepositRejection, bank};
+# #[story]
+# fn main() -> Result<(), DefinitionError> {
 let recorder = Recorder::new();
 Story::new()
     .given(&Account::at("a-1"), [AccountEvent::AccountOpened { customer_id: "sam", owner: "sam", tax_id: "tax-sam" }])
@@ -24,9 +30,9 @@ Story::new()
 
 let decide = recorder.one("Domain.decide Account.DepositMoney").unwrap();
 assert_eq!(decide.attribute(DomainAttribute::Outcome), Some(&"TooLarge"));
+# Ok(())
+# }
 ```
-
-(The same example is a doctest of `Recorder`, so it compiles.)
 
 | Span | Kind | Parent and links | Attributes |
 | --- | --- | --- | --- |
@@ -43,9 +49,9 @@ assert_eq!(decide.attribute(DomainAttribute::Outcome), Some(&"TooLarge"));
 | `Domain.rewrite A.R` / `Domain.compact A.C` | client | the span it runs in | `domain.aggregate`, `domain.id`, a rewrite's `domain.rewrite_id` |
 | `Domain.compaction C` | internal | its compact span, around `archive` | `domain.aggregate`, `domain.id`, `domain.events` (how many it archives) |
 
-- A command's rejection is its outcome: `domain.outcome` is the rejection's tag and both spans end as a success.
+- A command's rejection is its outcome: `domain.outcome` is the rejection's tag and both spans end as a success. <!-- test: tests/platform/telemetry/flows.rs::a_rejection_is_an_outcome_not_an_error -->
   A defect ends a span as one, a saga's rejection and a refused call as a failure, and whatever is still open when
-  a run ends (a saga run waiting for a signal, a call nobody answered) as interrupted: every span ends.
+  a run ends (a saga run waiting for a signal, a call nobody answered) as interrupted: every span ends. <!-- test: tests/platform/telemetry/defects.rs::a_run_that_dies_ends_as_a_defect_and_counts_it --> <!-- test: tests/platform/telemetry/sagas.rs::a_run_still_waiting_when_the_story_ends_ends_interrupted -->
 - The **correlation id** names a flow. A story's command's is its own id (`story:2`); what a policy sends or
   schedules in reaction keeps its trigger's, a saga run takes its starter's (or its key, started by a story), and
   what its steps send keep it, as does a scheduled command. Events carry it in their `Envelope`
@@ -85,9 +91,9 @@ assert_eq!(decide.attribute(DomainAttribute::Outcome), Some(&"TooLarge"));
   `domain.command.duration` (aggregate, command; 0 on a story's clock, which stands still while a command is
   decided), `domain.events` (aggregate, event), `domain.runs` (kind, consumer, outcome: `ok` or `failed`, a
   saga's rejection tag; an interrupted saga run counts `ok`, as upstream's `outcomeOf` finds no failure in it, and
-  its span ends interrupted), `domain.lag` (kind, consumer), `domain.projection.batch_size` (consumer),
+  its span ends interrupted <!-- test: tests/platform/telemetry/defects.rs::an_interrupted_run_ends_its_span_interrupted_and_counts_ok -->), `domain.lag` (kind, consumer), `domain.projection.batch_size` (consumer),
   `domain.queries` (query, outcome) and `domain.external.calls` (system, operation, outcome).
 - **Every run is recorded.** A story runs once per order of its concurrent work that can matter (see "Stories"),
-  and each run records its own traces: a `Recorder` holds them all. A story with one order runs once, as
-  upstream's does (tests/platform/telemetry/runs.rs).
+  and each run records its own traces: a `Recorder` holds them all. <!-- test: tests/platform/telemetry/runs.rs::every_run_of_a_story_is_recorded_in_traces_of_its_own --> A story with one order runs once, as
+  upstream's does (tests/platform/telemetry/runs.rs). <!-- test: tests/platform/telemetry/runs.rs::a_story_with_one_order_runs_once -->
 

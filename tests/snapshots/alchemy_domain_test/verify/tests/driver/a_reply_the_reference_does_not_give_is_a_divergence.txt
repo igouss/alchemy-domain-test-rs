@@ -1,0 +1,12 @@
+the system answers as its reference does is broken: they answer Bump(1) differently
+    the system    replied 1
+    the reference replied 2
+  The shortest sequence found that breaks it (1 command: every shorter sequence was run), as a story, asserting what the reference answers:
+    Story::new()
+        .when(Bump(1))
+        .replied(2)
+
+  ✓ the system never dies: checked, looked at 3 times
+  ✗ the system answers as its reference does: broken, looked at 2 times
+  ✓ the reference never dies: checked, looked at 2 times
+  2 sequences run: every sequence of up to 2 commands, and no walks

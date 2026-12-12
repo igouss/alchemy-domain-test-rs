@@ -1,0 +1,6 @@
+Gauge.NeverDown is not in ci.lock: run the test outside CI, and commit the file it writes
+Gauge.NonNegative is not in ci.lock: run the test outside CI, and commit the file it writes
+
+  ✓ Gauge.NonNegative (invariant): proved, looked at 9 times
+  ✓ Gauge.NeverDown (transition): proved, looked at 9 times
+  4 sequences run

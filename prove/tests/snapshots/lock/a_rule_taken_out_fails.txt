@@ -1,0 +1,6 @@
+Gauge.NonNegative is locked in renamed.lock, and is no longer a rule of Gauges
+to change a rule on purpose, run the test once with UPDATE_VERIFY_LOCK=1: it locks each rule as it is written, and says which
+
+  ✓ Gauge.AtLeastZero (invariant): proved, looked at 9 times
+  ✓ Gauge.NeverDown (transition): proved, looked at 9 times
+  4 sequences run

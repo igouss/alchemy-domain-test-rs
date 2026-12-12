@@ -1,0 +1,43 @@
+# What became of each case of Schedule.test.ts that does not pass on the wasm runtime: the Rust
+# tests that pin it, or what is not ported (a phrase of docs/what-is-not-ported.md), or both.
+file = "packages/integration-tests/test/Domain/Schedule.test.ts"
+
+[[case]]
+name = "Domain schedule an unscheduled command never fires on the real clock"
+tests = ["tests/platform/host/schedules.rs::an_unscheduled_command_never_fires_on_the_host_s_clock"]
+
+[[case]]
+name = "Domain schedule schedule returns the command id and when it is due, to cancel it by"
+tests = ["tests/platform/host/schedules.rs::schedule_returns_the_command_id_and_when_it_is_due_to_cancel_it_by"]
+
+[[case]]
+name = "Domain schedule unscheduling a command that ran fails with AlreadyExecuted"
+tests = ["tests/platform/host/schedules.rs::scheduling_again_after_the_command_ran_arms_it_again"]
+
+[[case]]
+name = "Domain schedule a schedule's id is its own: a command sent under the same id doesn't stop it"
+tests = ["tests/platform/host/schedules.rs::a_schedules_id_is_its_own_a_command_sent_under_the_same_id_does_not_stop_it"]
+
+[[case]]
+name = "Domain schedule unscheduling again fails with AlreadyCancelled, until it is scheduled again"
+tests = ["tests/platform/host/schedules.rs::unscheduling_again_fails_with_already_cancelled_until_it_is_scheduled_again"]
+
+[[case]]
+name = "Domain schedule unscheduling an id that was never scheduled fails with NotScheduled"
+tests = ["tests/platform/host/schedules.rs::unscheduling_an_id_that_was_never_scheduled_fails_with_not_scheduled"]
+
+[[case]]
+name = "Domain schedule scheduling again after the command ran arms it again"
+tests = ["tests/platform/host/schedules.rs::scheduling_again_after_the_command_ran_arms_it_again"]
+
+[[case]]
+name = "Domain schedule a step that runs again after its command ran leaves it as it ran"
+not_ported = "a step that runs again (`Activity.retry`)"
+
+[[case]]
+name = "Domain schedule a step that runs again after it cancelled the command doesn't arm it again"
+not_ported = "a step that runs again (`Activity.retry`)"
+
+[[case]]
+name = "Domain schedule, on a platform clock that lags the sleep a timer that wakes before it is due sleeps again and fires"
+tests = ["tests/platform/host/schedules.rs::a_timer_fires_once_the_clock_reaches_it_and_not_before"]

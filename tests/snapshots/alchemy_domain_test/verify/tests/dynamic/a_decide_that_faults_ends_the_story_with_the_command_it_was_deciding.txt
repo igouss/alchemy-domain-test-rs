@@ -1,0 +1,6 @@
+the model settles is broken: a host callback failed: decide threw
+  The sequence that breaks it, as a story:
+    Story::new()
+        .when(Bump(1))
+
+  1 sequences run

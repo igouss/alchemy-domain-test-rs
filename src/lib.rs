@@ -95,3 +95,48 @@ mod concurrent;
 mod definition;
 mod resources;
 mod runtime;
+#[cfg(test)]
+#[path = "../tests/support/snapshot.rs"]
+mod snapshot;
+
+/// The README and the guides under `docs/`, compiled and run as doctests: each Rust block in them
+/// is a test of this crate. `docs/proving-rules.md`, which proves rules, is the prover's.
+#[cfg(doctest)]
+mod guides {
+    #[doc = include_str!("../README.md")]
+    struct Readme;
+    #[doc = include_str!("../docs/beyond-upstream.md")]
+    struct BeyondUpstream;
+    #[doc = include_str!("../docs/conventions.md")]
+    struct Conventions;
+    #[doc = include_str!("../docs/decisions.md")]
+    struct Decisions;
+    #[doc = include_str!("../docs/models-defined-at-run-time.md")]
+    struct ModelsDefinedAtRunTime;
+    #[doc = include_str!("../docs/notes.md")]
+    struct Notes;
+    #[doc = include_str!("../docs/policies-sagas-external-systems.md")]
+    struct PoliciesSagasExternalSystems;
+    #[doc = include_str!("../docs/projections-and-streams.md")]
+    struct ProjectionsAndStreams;
+    #[doc = include_str!("../docs/queries.md")]
+    struct Queries;
+    #[doc = include_str!("../docs/rewrites-and-compactions.md")]
+    struct RewritesAndCompactions;
+    #[doc = include_str!("../docs/rules.md")]
+    struct Rules;
+    #[doc = include_str!("../docs/running-a-model-outside-a-story.md")]
+    struct RunningAModelOutsideAStory;
+    #[doc = include_str!("../docs/sealed-values-and-the-vault.md")]
+    struct SealedValuesAndTheVault;
+    #[doc = include_str!("../docs/stories.md")]
+    struct Stories;
+    #[doc = include_str!("../docs/systems-that-are-not-event-sourced.md")]
+    struct SystemsThatAreNotEventSourced;
+    #[doc = include_str!("../docs/telemetry.md")]
+    struct Telemetry;
+    #[doc = include_str!("../docs/views.md")]
+    struct Views;
+    #[doc = include_str!("../docs/what-is-not-ported.md")]
+    struct WhatIsNotPorted;
+}

@@ -3,9 +3,11 @@
 //! published crates. CONTRIBUTING.md says what each check guarantees.
 
 mod api;
+mod docs;
 mod gates;
 mod process;
 mod rules;
+mod traced;
 mod tree;
 mod wasm;
 

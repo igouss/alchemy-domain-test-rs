@@ -4,6 +4,7 @@
 mod club;
 
 use super::standings;
+use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::story::ScriptStep;
 use alchemy_domain_test::verify::prover::Unproved;
@@ -44,17 +45,7 @@ fn relations_each_sides_decisions_keep_are_checked() {
     for rule in &report.rules {
         assert!(matches!(rule.unproved, Some(Unproved::Relation)), "{report}");
     }
-    assert_eq!(
-        report.to_string(),
-        [
-            "  ✓ Club.AMemberIsInTheirSeat (relation): checked, looked at 276 times",
-            "      not proved: a relation is only checked (the relation prover is not ported)",
-            "  ✓ Club.ATakenSeatHasItsMember (relation): checked, looked at 276 times",
-            "      not proved: a relation is only checked (the relation prover is not ported)",
-            "  40 sequences run",
-        ]
-        .join("\n")
-    );
+    assert_snapshot!("relations_each_sides_decisions_keep_are_checked", report.to_string());
 }
 
 /// Mirrors "a relation too weak to prove itself is checked, and says what
@@ -67,17 +58,7 @@ fn a_relation_is_checked_and_asking_for_it_to_be_proved_fails() {
     assert_eq!(rule(&report, &id).standing, Standing::Checked);
     let not =
         verify().walks(0, 0).require_proved([id]).run().expect_err("a relation is not proved");
-    assert_eq!(
-        not.message,
-        [
-            "Vague.ASeatedMembersSeatIsTaken is required to be proved, and is only checked",
-            "",
-            "  ✓ Vague.ASeatedMembersSeatIsTaken (relation): checked, looked at 36 times",
-            "      not proved: a relation is only checked (the relation prover is not ported)",
-            "  20 sequences run",
-        ]
-        .join("\n")
-    );
+    assert_snapshot!("a_relation_is_checked_and_asking_for_it_to_be_proved_fails", not.message);
 }
 
 /// Mirrors "a relation one decision breaks fails with the commands that
@@ -93,20 +74,9 @@ fn a_relation_one_decision_breaks_fails_with_the_commands_that_break_it() {
     let broken = rule(&not.report, &RuleId::new("Careless", "AMemberIsInTheirSeat"));
     assert_eq!(broken.standing, Standing::Broken);
     assert_eq!(commands(broken), ["JoinClub", "ClearSeat"]);
-    assert_eq!(
-        not.message,
-        [
-            "Careless.AMemberIsInTheirSeat (relation) is broken: it does not hold with nothing left to react",
-            "  The sequence that breaks it, as a story:",
-            "    Story::new()",
-            "        .when(JoinClub { member: \"m-1\", seat: \"s-1\" })",
-            "        .when(ClearSeat { seat: \"s-1\" })",
-            "",
-            "  ✗ Careless.AMemberIsInTheirSeat (relation): broken, looked at 250 times",
-            "      not proved: a relation is only checked (the relation prover is not ported)",
-            "  26 sequences run",
-        ]
-        .join("\n")
+    assert_snapshot!(
+        "a_relation_one_decision_breaks_fails_with_the_commands_that_break_it",
+        not.message
     );
 }
 

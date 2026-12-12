@@ -2,6 +2,7 @@
 //! expected and got, and the events so far.
 
 use super::*;
+use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::story::{StepStatus, StoryFailure};
 
 /// Each stream of a failure's events so far, with the names of its events.
@@ -27,22 +28,7 @@ fn a_failed_then_reports_every_step_and_the_events_so_far() {
         failed.reason(),
         "Then: on Counter/c-1\n  expected [Incremented { by: 4, total: 6 }]\n  actual   [Incremented { by: 3, total: 5 }]"
     );
-    assert_eq!(
-        failed.to_string(),
-        [
-            failed.reason().as_str(),
-            "",
-            "  ✓ 1 Clock      2026-03-01T09:00:00.000Z",
-            "  ✓ 2 Given      Counter/c-1: Incremented { by: 2, total: 2 }",
-            "  ✓ 3 When       Increment { id: \"c-1\", by: 3 }",
-            "  ✗ 4 Then       Counter/c-1: expected Incremented { by: 4, total: 6 }",
-            "                              got      Incremented { by: 3, total: 5 }",
-            "    5 Replied    Total { total: 6 }",
-            "  events so far",
-            "    Counter/c-1: Incremented → Incremented",
-        ]
-        .join("\n")
-    );
+    assert_snapshot!("a_failed_then_reports_every_step_and_the_events_so_far", failed.to_string());
     assert_eq!(
         failed.steps().iter().map(|step| step.status).collect::<Vec<_>>(),
         [
@@ -72,20 +58,7 @@ fn an_unasserted_rejection_is_marked_on_its_command() {
         .expect_err("TooBig is not asserted");
     assert_eq!(failed.step(), 2);
     assert_eq!(failed.steps()[2].status, StepStatus::NotRun);
-    assert_eq!(
-        failed.to_string(),
-        [
-            "the command was rejected with TooBig, which no step asserts",
-            "",
-            "  ✓ 1 Given      Counter/c-1: Incremented { by: 2, total: 2 }",
-            "  ✗ 2 When       Increment { id: \"c-1\", by: 99 }",
-            "                 rejected TooBig { max: 10 }",
-            "    3 Then       Counter/c-1: nothing new",
-            "  events so far",
-            "    Counter/c-1: Incremented",
-        ]
-        .join("\n")
-    );
+    assert_snapshot!("an_unasserted_rejection_is_marked_on_its_command", failed.to_string());
 }
 
 /// Upstream: Story.test.ts "a wrong rejection shows what was expected and what came"
@@ -98,20 +71,7 @@ fn a_wrong_rejection_shows_what_was_expected_and_what_came() {
         .outcome_on(&counters())
         .expect_err("the max is 10");
     assert_eq!(failed.reason(), "Rejected: expected TooBig { max: 5 }, got TooBig { max: 10 }");
-    assert_eq!(
-        failed.to_string().split("\n\n").nth(1),
-        Some(
-            [
-                "  ✓ 1 When       Increment { id: \"c-1\", by: 99 }",
-                "  ✗ 2 Rejected   expected TooBig { max: 5 }",
-                "                 got      TooBig { max: 10 }",
-                "  events so far",
-                "    Counter/c-1: nothing",
-            ]
-            .join("\n")
-            .as_str()
-        )
-    );
+    assert_snapshot!("a_wrong_rejection_shows_what_was_expected_and_what_came", failed.to_string());
 }
 
 /// Calls the approval whenever a counter is capped.
@@ -150,20 +110,7 @@ fn a_failed_policy_is_marked_on_the_step_that_ran_it() {
         failed.reason(),
         "a policy or projection failed: policy Boom ← Capped (Counter/c-1#2) died: boom"
     );
-    assert_eq!(
-        failed.to_string().split("\n\n").last(),
-        Some(
-            [
-                "  ✓ 1 When       Increment { id: \"c-1\", by: 1 }",
-                "  ✗ 2 When       Cap { id: \"c-1\" }",
-                "    3 Then       Counter/c-1: Incremented { by: 1, total: 1 }, Capped",
-                "  events so far",
-                "    Counter/c-1: Incremented → Capped",
-            ]
-            .join("\n")
-            .as_str()
-        )
-    );
+    assert_snapshot!("a_failed_policy_is_marked_on_the_step_that_ran_it", failed.to_string());
 }
 
 /// Upstream: Story.test.ts "fails on a committed event no step asserts"
@@ -181,21 +128,7 @@ fn fails_on_a_committed_event_no_step_asserts() {
         failed.reason(),
         "committed events no step asserts (assert them with then): Counter/c-1: Incremented { by: 3, total: 5 } (from step 2)"
     );
-    assert_eq!(
-        failed.to_string().split("\n\n").nth(1),
-        Some(
-            [
-                "  ✓ 1 Given      Counter/c-1: Incremented { by: 2, total: 2 }",
-                "  ✓ 2 When       Increment { id: \"c-1\", by: 3 }",
-                "  ✓ 3 Replied    Total { total: 5 }",
-                "  ✗   end        Counter/c-1: Incremented { by: 3, total: 5 } (from step 2)",
-                "  events so far",
-                "    Counter/c-1: Incremented → Incremented",
-            ]
-            .join("\n")
-            .as_str()
-        )
-    );
+    assert_snapshot!("fails_on_a_committed_event_no_step_asserts", failed.to_string());
 }
 
 /// Upstream: Story.test.ts "fails on the events after the ones a then names"

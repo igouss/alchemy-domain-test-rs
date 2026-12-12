@@ -1,0 +1,3 @@
+When: AddTodo died: the database is gone
+
+  ✗ 1 When       AddTodo { id: "t-1", title: "milk" }

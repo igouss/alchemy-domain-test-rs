@@ -1,0 +1,13 @@
+Query: TodoCounts(())
+  expected Counts { open: 1, done: 1 }
+  actual   Counts { open: 0, done: 2 }
+
+  ✓ 1 When       AddTodo { id: "t-1", title: "milk" }
+  ✓ 2 When       AddTodo { id: "t-2", title: "eggs" }
+  ✓ 3 When       CompleteTodo { id: "t-1" }
+  ✓ 4 Replied    Todo { id: "t-1", title: "milk", done: true, added: "2026-01-01T00:00:00.000Z" }
+  ✓ 5 When       CompleteTodo { id: "t-1" }
+  ✓ 6 Replied    Todo { id: "t-1", title: "milk", done: true, added: "2026-01-01T00:00:00.000Z" }
+  ✗ 7 Query      TodoCounts(()): expected Counts { open: 1, done: 1 }
+                                 got      Counts { open: 0, done: 2 }
+    8 Holds      TheCountsAddUp

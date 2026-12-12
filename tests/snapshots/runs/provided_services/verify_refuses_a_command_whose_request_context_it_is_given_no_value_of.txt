@@ -1,0 +1,4 @@
+Open needs the request context CurrentActor: give Verify a value of it with .provide(..)
+
+  ? Door.AKnockCarriesNoActor (transition): unseen, looked at 0 times
+  0 sequences run

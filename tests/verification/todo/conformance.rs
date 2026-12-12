@@ -1,8 +1,8 @@
 //! The todo service against the event-sourced todo list: the same commands, clock moves and
 //! queries on both answer the same, and the shortest divergence reads as a story.
 
-use super::todo_model::todo_model;
-use super::{at, completed_twice, indented};
+use super::{at, completed_twice};
+use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::driver::AppDriver;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::query::PageOptions;
@@ -22,7 +22,7 @@ fn actions() -> [Action; 3] {
 #[test]
 #[story]
 fn the_shortest_divergence_from_the_model_is_a_story_of_what_the_model_answers() {
-    let model = InMemory::new(todo_model());
+    let model = InMemory::new(todo_model().unwrap());
     let not = Verify::driver(&AppDriver::<TodoApp>::new(Storage::CountedTable))
         .commands(actions())
         .depth(3)
@@ -35,21 +35,9 @@ fn the_shortest_divergence_from_the_model_is_a_story_of_what_the_model_answers()
         "2026-02-01T00:00:00.000Z",
         ".query(TodoCounts, (), Counts { open: 0, done: 1 })",
     );
-    assert_eq!(
-        not.message,
-        [
-            "the system answers as its reference does is broken: they answer TodoCounts(()) differently",
-            "    the system    answered Counts { open: -1, done: 2 }",
-            "    the reference answered Counts { open: 0, done: 1 }",
-            "  The shortest sequence found that breaks it (3 commands: every shorter sequence was run), as a story, asserting what the reference answers:",
-            &indented(&story),
-            "",
-            "  ✓ the system never dies: checked, looked at 293 times",
-            "  ✗ the system answers as its reference does: broken, looked at 268 times",
-            "  ✓ the reference never dies: checked, looked at 293 times",
-            "  39 sequences run: every sequence of up to 3 commands, and no walks",
-        ]
-        .join("\n")
+    assert_snapshot!(
+        "the_shortest_divergence_from_the_model_is_a_story_of_what_the_model_answers",
+        not.message
     );
     let breach = (not.report.properties[1].breach.as_ref()).expect("a divergence");
     assert_eq!((breach.commands, breach.found), (3, Found::Searched));
@@ -96,7 +84,7 @@ fn the_shortest_divergence_from_the_model_is_a_story_of_what_the_model_answers()
 #[test]
 #[story]
 fn the_service_conforms_to_the_model() {
-    let model = InMemory::new(todo_model());
+    let model = InMemory::new(todo_model().unwrap());
     let report = Verify::driver(&AppDriver::<TodoApp>::new(Storage::Table))
         .commands(actions())
         .commands([
@@ -111,14 +99,5 @@ fn the_service_conforms_to_the_model() {
         .probe_page(Todos, (), PageOptions::new().take(3))
         .run()
         .unwrap_or_else(|not| panic!("{not}"));
-    assert_eq!(
-        report.to_string(),
-        [
-            "  ✓ the system never dies: checked, looked at 3237 times",
-            "  ✓ the system answers as its reference does: checked, looked at 3149 times",
-            "  ✓ the reference never dies: checked, looked at 3237 times",
-            "  175 sequences run: every sequence of up to 3 commands, and 20 walks of 8 commands (seed 1)",
-        ]
-        .join("\n")
-    );
+    assert_snapshot!("the_service_conforms_to_the_model", report.to_string());
 }

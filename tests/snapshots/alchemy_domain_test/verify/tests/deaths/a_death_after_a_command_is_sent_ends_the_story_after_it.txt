@@ -1,0 +1,11 @@
+the model's code never dies is broken: the rule panics
+in two lines
+  The sequence that breaks it, as a story:
+    Story::new()
+        .when(Add(1))
+        // dies: the rule panics
+        //   in two lines
+
+  ? Count.NonNegative (invariant): unseen, looked at 0 times
+  ✓ Counting.Panics (model invariant): checked, looked at 1 times
+  1 sequences run

@@ -1,0 +1,4 @@
+Deny.NotNegative (invariant) was never looked at: no command given reaches its aggregate
+
+  ? Deny.NotNegative (invariant): unseen, looked at 0 times
+  2 sequences run

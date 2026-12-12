@@ -1,19 +1,26 @@
-//! The todo list, event-sourced: each todo an aggregate, the service's commands and queries; the
-//! reference the todo service is verified against.
-
+use crate::START;
+use crate::todos::{
+    AddRejection, AddTodo, CompleteTodo, Counts, NoSuchTodo, RemoveTodo, TAKE, Todo, TodoById,
+    TodoCounts, Todos,
+};
+use alchemy_domain_test::model::DefinitionError;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::query::{Ask, Page, PageRequest, Take};
-use todo_service::*;
 
 /// One todo, by its id: there once it is added, until it is removed.
-#[derive(Block)]
+#[derive(Block, Debug)]
 pub struct TodoItem;
 
+/// A todo as the reference keeps it.
 #[derive(Clone, Debug, PartialEq, Message)]
 pub struct TodoState {
+    /// Whether it was added, and not removed since.
     pub there: bool,
+    /// What is to be done.
     pub title: String,
+    /// Whether it was completed.
     pub done: bool,
+    /// When it was added.
     pub added: Timestamp,
 }
 
@@ -31,10 +38,17 @@ impl TodoState {
     }
 }
 
+/// What happened to a todo.
 #[derive(Clone, Debug, PartialEq, Message)]
 pub enum TodoEvent {
-    Added { title: String },
+    /// It was added.
+    Added {
+        /// What is to be done.
+        title: String,
+    },
+    /// It was completed.
     Completed,
+    /// It was removed.
     Removed,
 }
 
@@ -129,6 +143,7 @@ fn every_todo(ask: &Ask<'_>) -> Vec<Todo> {
 }
 
 /// Answers the service's queries from the todos' states.
+#[derive(Debug)]
 pub struct TodoItems;
 
 impl Answers<TodoById> for TodoItems {
@@ -169,13 +184,17 @@ impl Answers<TodoCounts> for TodoItems {
     }
 }
 
-/// The todo list, event-sourced.
-pub fn todo_model() -> Model {
+/// The todo list, event-sourced: each todo an aggregate, and the service's commands and queries.
+/// The reference the todo service is verified against: it answers as the service is meant to.
+///
+/// # Errors
+/// When its declaration has a problem: a [`DefinitionError`]. It has none: every story and
+/// verification of the todo service builds it.
+pub fn todo_model() -> Result<Model, DefinitionError> {
     Model::builder("Todos")
         .aggregate(TodoItem)
         .query(TodoById, |_| TodoItems)
         .paged_query(Todos, |_| TodoItems)
         .query(TodoCounts, |_| TodoItems)
         .build()
-        .expect("the todo list is well defined")
 }

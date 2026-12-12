@@ -1,0 +1,9 @@
+Count.Add dies from a state the rules allow: attempt to add with overflow
+
+  ✓ Count.NonNegative (invariant): proved, looked at 7 times
+  ! Count.Add dies: attempt to add with overflow, on Add(1) from Counter { value: 9223372036854775807 }, a state the rules allow
+      Story::new()
+          .clock("2026-01-01T00:00:00.000Z")
+          // from Counter { value: 9223372036854775807 }, a state the rules allow
+          .when(Add(1))  // dies: attempt to add with overflow
+  8 sequences run

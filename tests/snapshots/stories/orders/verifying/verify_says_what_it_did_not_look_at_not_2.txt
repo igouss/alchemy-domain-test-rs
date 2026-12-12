@@ -1,0 +1,4 @@
+Trial.AConvertedTrialNeverExpires (transition) was never looked at: no command given reaches its aggregate, or none recorded an event
+
+  ? Trial.AConvertedTrialNeverExpires (transition): unseen, looked at 0 times
+  202 sequences run

@@ -2,6 +2,7 @@
 //! counterexample.
 
 use super::rule;
+use crate::snapshot::assert_snapshot;
 use alchemy_domain_prove::Prove;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::verify::prover::Unproved;
@@ -83,21 +84,9 @@ fn a_rule_broken_only_from_unreached_states_is_checked_with_the_counterexample()
     else {
         panic!("{not}")
     };
-    assert!(c.state.starts_with("DialState { level: 5"), "{c:?}");
-    let message = not.message;
-    assert!(
-        message.contains("Dial.InRange is required to be proved, and is only checked"),
-        "{message}"
+    assert_eq!(c.state, "DialState { level: 541 }");
+    assert_snapshot!(
+        "a_rule_broken_only_from_unreached_states_is_checked_with_the_counterexample",
+        not.message
     );
-    assert!(
-        message.contains("not proved: Double breaks it from DialState { level: 5"),
-        "{message}"
-    );
-    assert!(message.contains("a state the rules allow"), "{message}");
-    assert!(
-        message.contains("If none can, say so in an invariant, and this one is proved."),
-        "{message}"
-    );
-    assert!(message.contains(".when(Double)"), "{message}");
-    assert!(message.contains(".then(&Dial::at(\"one\"), [1"), "{message}");
 }

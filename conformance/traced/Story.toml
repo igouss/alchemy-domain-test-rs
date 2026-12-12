@@ -1,0 +1,16 @@
+# What became of each case of Story.test.ts that does not pass on the wasm runtime: the Rust
+# tests that pin it, or what is not ported (a phrase of docs/what-is-not-ported.md), or both.
+file = "packages/integration-tests/test/Domain/Story.test.ts"
+
+[[case]]
+name = "Domain Story an Api exposes a command; its middleware provides the context"
+not_ported = "Apis, CLIs and MCP tools"
+
+[[case]]
+name = "Domain Story an Api exposes views; validate judges every read"
+tests = ["tests/bank/reads.rs::a_view_is_a_security_boundary_owners_and_agents_read_it_others_are_rejected"]
+not_ported = "Apis, CLIs and MCP tools"
+
+[[case]]
+name = "Domain Story: an operation with several errors reads every form of a declared error as one schema"
+not_ported = "a state, a row or an event is a Rust type or a JSON value, never a Schema"

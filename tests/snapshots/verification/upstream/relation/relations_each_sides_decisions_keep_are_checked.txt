@@ -1,0 +1,5 @@
+  ✓ Club.AMemberIsInTheirSeat (relation): checked, looked at 276 times
+      not proved: a relation is only checked (the relation prover is not ported)
+  ✓ Club.ATakenSeatHasItsMember (relation): checked, looked at 276 times
+      not proved: a relation is only checked (the relation prover is not ported)
+  40 sequences run

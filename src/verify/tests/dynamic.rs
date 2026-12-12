@@ -6,6 +6,7 @@
 
 use crate::dynamic::{AggregateSpec, CommandSpec, DynStory, Fault, ModelSpec};
 use crate::prelude::*;
+use crate::snapshot::assert_snapshot;
 use crate::verify::*;
 use alchemy_domain_derive::story;
 
@@ -45,19 +46,7 @@ fn verify_holds_every_commit_to_the_rules_and_a_story_does_not() {
         .walks(0, 0)
         .run()
         .expect_err("the invariant faults");
-    assert_eq!(
-        not.message,
-        [
-            "the model settles is broken: a host callback failed: invariant threw",
-            "  The sequence that breaks it, as a story:",
-            "    Story::new()",
-            "        .when(Bump(1))",
-            "",
-            "  ? Counter.Throws (invariant): unseen, looked at 0 times",
-            "  1 sequences run",
-        ]
-        .join("\n")
-    );
+    assert_snapshot!("verify_holds_every_commit_to_the_rules_and_a_story_does_not", not.message);
 }
 
 #[test]
@@ -79,18 +68,7 @@ fn a_command_that_records_an_undeclared_event_is_not_defined() {
         .walks(0, 0)
         .run()
         .expect_err("the command records an event its aggregate does not declare");
-    assert_eq!(
-        not.message,
-        [
-            "every command is defined is broken: DefinitionError: Counter does not declare event 'Bump'",
-            "  The sequence that breaks it, as a story:",
-            "    Story::new()",
-            "        .when(Bump(1))",
-            "",
-            "  1 sequences run",
-        ]
-        .join("\n")
-    );
+    assert_snapshot!("a_command_that_records_an_undeclared_event_is_not_defined", not.message);
 }
 
 #[test]
@@ -110,17 +88,9 @@ fn a_decide_that_faults_ends_the_story_with_the_command_it_was_deciding() {
         .walks(0, 0)
         .run()
         .expect_err("deciding faults");
-    assert_eq!(
-        not.message,
-        [
-            "the model settles is broken: a host callback failed: decide threw",
-            "  The sequence that breaks it, as a story:",
-            "    Story::new()",
-            "        .when(Bump(1))",
-            "",
-            "  1 sequences run",
-        ]
-        .join("\n")
+    assert_snapshot!(
+        "a_decide_that_faults_ends_the_story_with_the_command_it_was_deciding",
+        not.message
     );
 }
 
@@ -171,19 +141,5 @@ fn a_relation_over_one_aggregate_twice_is_given_two_instances() {
         .walks(0, 0)
         .run()
         .expect_err("two odd counters are alike");
-    assert_eq!(
-        not.message,
-        [
-            "Parities.NoTwoAlike (relation) is broken: it does not hold with nothing left to react",
-            "  The sequence that breaks it, as a story:",
-            "    Story::new()",
-            "        .when(Bump(1))",
-            "        .when(Bump(3))",
-            "",
-            "  ✗ Parities.NoTwoAlike (relation): broken, looked at 10 times",
-            "      not proved: a relation is only checked (the relation prover is not ported)",
-            "  6 sequences run",
-        ]
-        .join("\n")
-    );
+    assert_snapshot!("a_relation_over_one_aggregate_twice_is_given_two_instances", not.message);
 }

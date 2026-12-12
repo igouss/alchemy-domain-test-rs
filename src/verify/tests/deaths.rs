@@ -3,6 +3,7 @@
 
 use super::prover::{Add, Count, dying, stub, verify};
 use crate::prelude::*;
+use crate::snapshot::assert_snapshot;
 use crate::story::ScriptStep;
 use crate::verify::prover::{Counterexample, Death, Verdict};
 use crate::verify::*;
@@ -52,21 +53,7 @@ fn a_command_that_dies_is_shown_and_does_not_fail_the_verification_by_default() 
 fn a_command_that_dies_fails_the_verification_when_deaths_fail_it() {
     let not =
         verify().prove(dying(overflow())).deaths(Deaths::Fail).run().expect_err("a death fails it");
-    assert_eq!(
-        not.message,
-        [
-            "Count.Add dies from a state the rules allow: attempt to add with overflow",
-            "",
-            "  ✓ Count.NonNegative (invariant): proved, looked at 7 times",
-            "  ! Count.Add dies: attempt to add with overflow, on Add(1) from Counter { value: 9223372036854775807 }, a state the rules allow",
-            "      Story::new()",
-            "          .clock(\"2026-01-01T00:00:00.000Z\")",
-            "          // from Counter { value: 9223372036854775807 }, a state the rules allow",
-            "          .when(Add(1))  // dies: attempt to add with overflow",
-            "  8 sequences run",
-        ]
-        .join("\n")
-    );
+    assert_snapshot!("a_command_that_dies_fails_the_verification_when_deaths_fail_it", not.message);
     // A proof with no death passes either way.
     verify()
         .prove(stub(Verdict::Proved))
@@ -87,19 +74,9 @@ fn a_death_a_sequence_reaches_fails_the_verification_with_the_shortest_story_to_
             .walks(0, 0)
             .run()
             .expect_err("the second command overflows");
-        assert_eq!(
-            not.message,
-            [
-                "the model's code never dies is broken: attempt to add with overflow",
-                "  The sequence that breaks it, as a story:",
-                "    Story::new()",
-                "        .when(Add(1))",
-                "        .when(Add(9223372036854775807))  // dies: attempt to add with overflow",
-                "",
-                "  ✓ Count.NonNegative (invariant): checked, looked at 4 times",
-                "  4 sequences run",
-            ]
-            .join("\n")
+        assert_snapshot!(
+            "a_death_a_sequence_reaches_fails_the_verification_with_the_shortest_story_to_it",
+            not.message
         );
         // Every sequence of one command lives: the first of two that dies is the story.
         let stopped = not.report.stopped.as_ref().expect("the death stops the search");
@@ -134,23 +111,7 @@ fn a_death_after_a_command_is_sent_ends_the_story_after_it() {
         .walks(0, 0)
         .run()
         .expect_err("the rule panics");
-    assert_eq!(
-        not.message,
-        [
-            "the model's code never dies is broken: the rule panics",
-            "in two lines",
-            "  The sequence that breaks it, as a story:",
-            "    Story::new()",
-            "        .when(Add(1))",
-            "        // dies: the rule panics",
-            "        //   in two lines",
-            "",
-            "  ? Count.NonNegative (invariant): unseen, looked at 0 times",
-            "  ✓ Counting.Panics (model invariant): checked, looked at 1 times",
-            "  1 sequences run",
-        ]
-        .join("\n")
-    );
+    assert_snapshot!("a_death_after_a_command_is_sent_ends_the_story_after_it", not.message);
     let stopped = not.report.stopped.as_ref().expect("the death stops the search");
     assert_eq!(
         stopped.story,

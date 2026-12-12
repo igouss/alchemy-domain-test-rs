@@ -1,6 +1,7 @@
 //! Which orders of concurrent work a story explores: a unit is tried first where it conflicts
 //! with one ahead of it, writing what the other reads or writes; readers commute.
 
+use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::effects::Due;
 use alchemy_domain_test::model::ModelBuilder;
 use alchemy_domain_test::prelude::*;
@@ -201,25 +202,9 @@ fn a_unit_that_reads_what_another_writes_runs_first_in_another_order() {
         failure.reason(),
         "Then: on Log/l\n  expected [Noted(\"closed: true\")]\n  actual   [Noted(\"closed: false\")]\n  in another order of concurrent work: policy PeekDoor ← Went (Start/s#1) ran before policy CloseDoor ← Went (Start/s#1)"
     );
-    assert_eq!(
-        failure.to_string(),
-        [
-            "Then: on Log/l",
-            "  expected [Noted(\"closed: true\")]",
-            "  actual   [Noted(\"closed: false\")]",
-            "  in another order of concurrent work: policy PeekDoor ← Went (Start/s#1) ran before policy CloseDoor ← Went (Start/s#1)",
-            "",
-            "  ✓ 1 When       Go",
-            "  ✓ 2 Then       Start/s: Went",
-            "  ✓ 3 Then       Door/d: Closed",
-            "  ✗ 4 Then       Log/l: expected Noted(\"closed: true\")",
-            "                        got      Noted(\"closed: false\")",
-            "  events so far",
-            "    Start/s: Went",
-            "    Door/d: Closed",
-            "    Log/l: Noted",
-        ]
-        .join("\n")
+    assert_snapshot!(
+        "a_unit_that_reads_what_another_writes_runs_first_in_another_order",
+        failure.to_string()
     );
 }
 
@@ -323,24 +308,5 @@ fn a_signal_and_the_run_waiting_for_it_run_both_ways() {
         failure.reason(),
         "Then: on Log/l\n  expected [Noted(\"b\")]\n  actual   [Noted(\"a\")]\n  in another order of concurrent work: saga Listen/k ran before policy PingB ← Went (Start/s#1)"
     );
-    assert_eq!(
-        failure.to_string(),
-        [
-            "Then: on Log/l",
-            "  expected [Noted(\"b\")]",
-            "  actual   [Noted(\"a\")]",
-            "  in another order of concurrent work: saga Listen/k ran before policy PingB ← Went (Start/s#1)",
-            "",
-            "  ✓ 1 Start      Listen \"k\"",
-            "  ✓ 2 When       Go",
-            "  ✓ 3 Then       Start/s: Went",
-            "  ✗ 4 Then       Log/l: expected Noted(\"b\")",
-            "                        got      Noted(\"a\")",
-            "    5 Saga       Listen \"k\": Completed",
-            "  events so far",
-            "    Start/s: Went",
-            "    Log/l: Noted",
-        ]
-        .join("\n")
-    );
+    assert_snapshot!("a_signal_and_the_run_waiting_for_it_run_both_ways", failure.to_string());
 }

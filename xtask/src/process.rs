@@ -35,10 +35,16 @@ impl Ran {
 }
 
 /// A command run from the workspace's root, without the variables that add compiler or rustdoc
-/// flags or point clippy at another configuration, and with cargo's build jobs at four.
+/// flags, point clippy at another configuration, or let the tests rewrite their snapshots or lock
+/// files, and with cargo's build jobs at four.
 pub(crate) fn command(program: impl AsRef<OsStr>) -> Fallible<Command> {
     let mut command = Command::new(program);
-    command.current_dir(root()?).env("CARGO_BUILD_JOBS", "4").env_remove("CLIPPY_CONF_DIR");
+    command
+        .current_dir(root()?)
+        .env("CARGO_BUILD_JOBS", "4")
+        .env_remove("CLIPPY_CONF_DIR")
+        .env_remove("UPDATE_SNAPSHOTS")
+        .env_remove("UPDATE_VERIFY_LOCK");
     for (key, _) in std::env::vars_os() {
         if key.to_string_lossy().ends_with("RUSTFLAGS") || key == "RUSTDOCFLAGS" {
             command.env_remove(key);

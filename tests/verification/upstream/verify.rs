@@ -2,6 +2,7 @@
 //! rule broken.
 
 use super::{chores, standings, start};
+use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::model::World;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::verify::{RuleId, RuleKind, Standing};
@@ -278,32 +279,7 @@ fn a_broken_rule_fails_with_the_sequence_as_a_story() {
     );
     // Each rule with the shortest sequence found that breaks it: the order
     // held is the one Risk scored high.
-    assert_eq!(
-        not.message,
-        [
-            "Shop.NoOrderIsBig (model invariant) is broken: it does not hold with nothing left to react",
-            "  The sequence that breaks it, as a story:",
-            "    Story::new()",
-            "        .when(Place { id: \"A\", total: 100 })",
-            "        .call::<Score>(|op| *op == Score { order_id: \"A\", total: 100 })",
-            "        .succeed::<Score>(Scored { risk: 10 })",
-            "        .then(&Order::at(\"A\"), [Placed { total: 100 }])",
-            "Shop.NoOrderIsHeld (model invariant) is broken: it does not hold with nothing left to react",
-            "  The sequence that breaks it, as a story:",
-            "    Story::new()",
-            "        .when(Place { id: \"A\", total: 100 })",
-            "        .call::<Score>(|op| *op == Score { order_id: \"A\", total: 100 })",
-            "        .succeed::<Score>(Scored { risk: 90 })",
-            "        .then(&Order::at(\"A\"), [Placed { total: 100 }, Held])",
-            "",
-            "  ✓ Shop.OnlyBigOrdersAreHeld (model invariant): checked, looked at 2404 times",
-            "  ✓ Shop.SpendIsTheTotal (model invariant): checked, looked at 2404 times",
-            "  ✗ Shop.NoOrderIsBig (model invariant): broken, looked at 2404 times",
-            "  ✗ Shop.NoOrderIsHeld (model invariant): broken, looked at 2404 times",
-            "  204 sequences run",
-        ]
-        .join("\n")
-    );
+    assert_snapshot!("a_broken_rule_fails_with_the_sequence_as_a_story", not.message);
     // The story of NoOrderIsHeld, pasted (its five lines): Risk scores the
     // order high, and the order is held.
     Story::new()

@@ -7,6 +7,8 @@
 //! (`test/fixtures/Counter.aggregate.ts`).
 
 mod guards;
+#[path = "../../../tests/support/snapshot.rs"]
+mod snapshot;
 mod time;
 mod transitions;
 mod verify;

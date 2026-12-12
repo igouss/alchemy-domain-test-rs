@@ -1,0 +1,7 @@
+the command was rejected with InsufficientFunds, which no step asserts
+
+  ✓ 1 Provide    CurrentActor
+  ✓ 2 When       OpenAccount { account_id: "a-1", owner: "sam", tax_id: <redacted> }
+  ✗ 3 When       WithdrawMoney { account_id: "a-1", amount: 50 }
+                 rejected InsufficientFunds { balance: 0, requested: 50 }
+    4 Query      AccountTotal ForAccount { account: "a-1" }: Total { total: 0, movements: 0 }

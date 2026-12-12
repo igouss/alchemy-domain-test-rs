@@ -3,4 +3,6 @@
 
 mod dynamic;
 mod host;
+#[path = "../support/snapshot.rs"]
+mod snapshot;
 mod telemetry;

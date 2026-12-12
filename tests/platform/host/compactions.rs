@@ -1,7 +1,6 @@
 //! Compactions through a host: Rewrite.test.ts's "in memory" tests that
 //! compact, on its model (`customers`), and a compaction's `after`.
 
-use alchemy_domain_test::host::CompactError;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::rewrite::CompactReceipt;
 
@@ -31,7 +30,10 @@ fn a_compaction_replaces_the_history_with_its_roll_up_and_hands_over_what_it_rem
     let before = host.state(&a1);
 
     let lossy = host.compact(&a1, Forget).unwrap_err();
-    assert!(matches!(lossy, CompactError::Lossy(_)), "{lossy:?}");
+    assert_eq!(
+        format!("{lossy:?}"),
+        r#"Lossy(CompactionLossy { aggregate: "Account", id: "a-1", compaction: "Forget" })"#
+    );
     assert_eq!(bank.stored("a-1").len(), 4);
 
     let receipt = host.compact(&a1, BringForward).unwrap();

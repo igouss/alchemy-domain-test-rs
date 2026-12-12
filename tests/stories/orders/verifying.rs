@@ -5,6 +5,7 @@ use super::{
     ConvertTrial, StartTrial, Trial, TrialEvent, start, trial_started, trials,
     trials_whose_expiry_ignores_conversion,
 };
+use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::story::ScriptStep;
 use alchemy_domain_test::verify::Standing;
@@ -32,21 +33,7 @@ fn verify_finds_the_sequence_that_breaks_a_rule() {
             ScriptStep::Clock("2026-01-15T00:00:00.000Z"),
         ]
     );
-    assert_eq!(
-        not.message,
-        [
-            "Trial.AConvertedTrialNeverExpires (transition) is broken: ExpireTrial { id: \"t-1\" } went from Trial/t-1 Converted to Trial/t-1 Expired",
-            "  The sequence that breaks it, as a story:",
-            "    Story::new()",
-            "        .when(StartTrial { id: \"t-1\", email: \"t-1@example.com\" })",
-            "        .when(ConvertTrial { id: \"t-1\" })",
-            "        .clock(\"2026-01-15T00:00:00.000Z\")",
-            "",
-            "  ✗ Trial.AConvertedTrialNeverExpires (transition): broken, looked at 68 times",
-            "  26 sequences run",
-        ]
-        .join("\n")
-    );
+    assert_snapshot!("verify_finds_the_sequence_that_breaks_a_rule", not.message);
     assert_eq!(not.report.rules[0].standing, Standing::Broken);
 
     // The printed story, pasted (its four lines), reads as it printed and
@@ -75,16 +62,7 @@ fn a_context_no_command_declares_is_refused() {
         .walks(0, 0)
         .run()
         .expect_err("no trial command declares an actor");
-    assert_eq!(
-        not.message,
-        [
-            "Verify provides CurrentActor, and no command given declares it as its request context",
-            "",
-            "  ? Trial.AConvertedTrialNeverExpires (transition): unseen, looked at 0 times",
-            "  0 sequences run",
-        ]
-        .join("\n")
-    );
+    assert_snapshot!("a_context_no_command_declares_is_refused", not.message);
 }
 
 #[test]
@@ -92,30 +70,12 @@ fn a_context_no_command_declares_is_refused() {
 fn verify_says_what_it_did_not_look_at() {
     let model = InMemory::new(trials());
     let not = Verify::new(&model).run().expect_err("no commands");
-    assert_eq!(
-        not.message,
-        [
-            "no commands were given: name the commands callers can send with .commands([act(...)])",
-            "",
-            "  ? Trial.AConvertedTrialNeverExpires (transition): unseen, looked at 0 times",
-            "  0 sequences run",
-        ]
-        .join("\n")
-    );
+    assert_snapshot!("verify_says_what_it_did_not_look_at_not", not.message);
     let not = Verify::new(&model)
         .commands([act(ConvertTrial { id: "t-1" })])
         .run()
         .expect_err("nothing commits");
-    assert_eq!(
-        not.message,
-        [
-            "Trial.AConvertedTrialNeverExpires (transition) was never looked at: no command given reaches its aggregate, or none recorded an event",
-            "",
-            "  ? Trial.AConvertedTrialNeverExpires (transition): unseen, looked at 0 times",
-            "  202 sequences run",
-        ]
-        .join("\n")
-    );
+    assert_snapshot!("verify_says_what_it_did_not_look_at_not_2", not.message);
 }
 
 // A model whose policy removes, with a rewrite, part of what a command
@@ -219,24 +179,5 @@ fn the_story_of_a_sequence_shows_each_event_that_stayed_once() {
         .expect_err("a second write breaks the rule");
     // The first write's scribble was erased before the trace kept it; the
     // second's stays, its erasure refused (it would leave two writes).
-    assert_eq!(
-        not.message,
-        [
-            "Pad.WritesOnce (invariant) is broken: Pad/p is 2",
-            "  The sequence that breaks it, as a story:",
-            "    Story::new()",
-            "        .when(Write(1))",
-            "        .call::<MayErase>(|op| *op == MayErase)",
-            "        .succeed::<MayErase>(())",
-            "        .then(&Pad::at(\"p\"), [Wrote(1)])",
-            "        .when(Write(1))",
-            "        .call::<MayErase>(|op| *op == MayErase)",
-            "        .succeed::<MayErase>(())",
-            "        .then(&Pad::at(\"p\"), [Scribbled, Wrote(1)])",
-            "",
-            "  ✗ Pad.WritesOnce (invariant): broken, looked at 10 times",
-            "  6 sequences run",
-        ]
-        .join("\n")
-    );
+    assert_snapshot!("the_story_of_a_sequence_shows_each_event_that_stayed_once", not.message);
 }

@@ -4,6 +4,7 @@
 //! is shown the command that does.
 
 use super::rule_standing;
+use crate::snapshot::assert_snapshot;
 use alchemy_domain_prove::Prove;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::verify::prover::Verdict;
@@ -82,14 +83,7 @@ fn the_contact_details_are_proved_in_the_search() {
         .unwrap_or_else(|not| panic!("{not}"));
     let id = RuleId::new("ContactDetails", "AnAddressIsSealedForItsCustomer");
     assert_eq!(rule_standing(&report, &id), Standing::Proved, "{report}");
-    assert_eq!(
-        report.to_string(),
-        [
-            "  ✓ ContactDetails.AnAddressIsSealedForItsCustomer (transition): proved, looked at 20 times",
-            "  11 sequences run",
-        ]
-        .join("\n")
-    );
+    assert_snapshot!("the_contact_details_are_proved_in_the_search", report.to_string());
 }
 
 /// Upstream: Sealed.test.ts "an aggregate that takes a name sealed for someone else is shown the

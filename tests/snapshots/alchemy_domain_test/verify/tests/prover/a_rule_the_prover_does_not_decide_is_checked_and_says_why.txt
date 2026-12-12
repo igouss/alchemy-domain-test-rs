@@ -1,0 +1,5 @@
+Count.NonNegative is required to be proved, and is only checked
+
+  ✓ Count.NonNegative (invariant): checked, looked at 7 times
+      not proved for Add: not decided: too many paths
+  8 sequences run

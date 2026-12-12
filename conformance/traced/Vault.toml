@@ -1,0 +1,71 @@
+# What became of each case of Vault.test.ts that does not pass on the wasm runtime: the Rust
+# tests that pin it, or what is not ported (a phrase of docs/what-is-not-ported.md), or both.
+file = "packages/integration-tests/test/Domain/Vault.test.ts"
+
+[[case]]
+name = "Domain Vault in memory a command's plain value is sealed before anything is stored"
+tests = ["tests/history/vault/notebooks.rs::every_plain_value_a_command_carries_is_sealed_wherever_it_is"]
+
+[[case]]
+name = "Domain Vault in memory a sealed command sent again with the same id and input answers its first receipt"
+tests = ["tests/history/vault/sealing.rs::a_sealed_command_sent_again_with_the_same_id_and_input_answers_its_first_receipt"]
+
+[[case]]
+name = "Domain Vault in memory shredding a subject's key leaves every copy unreadable, and changes no event"
+tests = ["tests/history/vault/sealing.rs::shredding_a_subjects_key_leaves_every_copy_unreadable_and_changes_no_event"]
+
+[[case]]
+name = "Domain Vault in memory a scheduled command is stored sealed"
+tests = ["tests/history/vault/sealing.rs::a_scheduled_command_is_stored_sealed"]
+
+[[case]]
+name = "Domain Vault Durable Objects a command's plain value is sealed before anything is stored"
+not_ported = "hosting on a platform (Durable Objects, a deployed server)"
+
+[[case]]
+name = "Domain Vault Durable Objects a sealed command sent again with the same id and input answers its first receipt"
+not_ported = "hosting on a platform (Durable Objects, a deployed server)"
+
+[[case]]
+name = "Domain Vault Durable Objects shredding a subject's key leaves every copy unreadable, and changes no event"
+not_ported = "hosting on a platform (Durable Objects, a deployed server)"
+
+[[case]]
+name = "Domain Vault Durable Objects a scheduled command is stored sealed"
+not_ported = "hosting on a platform (Durable Objects, a deployed server)"
+
+[[case]]
+name = "Domain Vault keys in memory, unwrapped"
+not_ported = "the live vault (`VaultLive`, AES-256-GCM, key stores and key wraps)"
+
+[[case]]
+name = "Domain Vault keys in memory, under a root key"
+not_ported = "the live vault (`VaultLive`, AES-256-GCM, key stores and key wraps)"
+
+[[case]]
+name = "Domain Vault keys in the in-memory host, under a root key"
+not_ported = "the live vault (`VaultLive`, AES-256-GCM, key stores and key wraps)"
+
+[[case]]
+name = "Domain Vault keys in Durable Objects, unwrapped"
+not_ported = "hosting on a platform (Durable Objects, a deployed server)"
+
+[[case]]
+name = "Domain Vault keys in Durable Objects, under a root key"
+not_ported = "hosting on a platform (Durable Objects, a deployed server)"
+
+[[case]]
+name = "Domain Vault a key store under a root key holds nothing that opens a value on its own"
+not_ported = "the live vault (`VaultLive`, AES-256-GCM, key stores and key wraps)"
+
+[[case]]
+name = "Domain Vault a value sealed in server code opens, and not under another subject or a later key"
+tests = ["tests/history/vault/server_code.rs::a_value_sealed_in_server_code_opens_until_its_key_is_shredded"]
+
+[[case]]
+name = "Domain Vault a model with no Vault stores nothing of a value waiting to be sealed"
+not_ported = "`VaultMissing` (a command carries a plain value and the model has no vault) cannot arise"
+
+[[case]]
+name = "Domain Vault a plain value that reaches an event outside a command is never stored"
+tests = ["tests/history/vault/sealing.rs::a_plain_value_that_reaches_an_event_outside_a_command_is_never_stored"]

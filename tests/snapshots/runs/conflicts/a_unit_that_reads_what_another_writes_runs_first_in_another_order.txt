@@ -1,0 +1,14 @@
+Then: on Log/l
+  expected [Noted("closed: true")]
+  actual   [Noted("closed: false")]
+  in another order of concurrent work: policy PeekDoor ← Went (Start/s#1) ran before policy CloseDoor ← Went (Start/s#1)
+
+  ✓ 1 When       Go
+  ✓ 2 Then       Start/s: Went
+  ✓ 3 Then       Door/d: Closed
+  ✗ 4 Then       Log/l: expected Noted("closed: true")
+                        got      Noted("closed: false")
+  events so far
+    Start/s: Went
+    Door/d: Closed
+    Log/l: Noted

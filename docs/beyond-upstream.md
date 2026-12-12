@@ -17,5 +17,5 @@ Upstream specifies and verifies event-sourced models only. This crate adds, with
   driver (`conforms_to`, `probe`), each broken property reported with the shortest sequence found, as a story,
   a walk's shrunk first.
 - A definition check of its own: an aggregate that lists a command twice in its `type Commands` is a problem
-  (`ListedTwice`: `Twins lists Deposit twice`). Upstream's model takes it, as the aggregate it already names.
+  (`ListedTwice`: `Twins lists Deposit twice`). <!-- test: tests/verification/decisions/definition.rs::an_aggregate_lists_a_command_once --> Upstream's model takes it, as the aggregate it already names.
 

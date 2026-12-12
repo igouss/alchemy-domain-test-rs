@@ -1,0 +1,4 @@
+the budget of 3 sequences ran out before every sequence of 2 commands was run
+
+  ✓ the system never dies: checked, looked at 4 times
+  3 sequences run: every sequence of up to 1 command, and no walks

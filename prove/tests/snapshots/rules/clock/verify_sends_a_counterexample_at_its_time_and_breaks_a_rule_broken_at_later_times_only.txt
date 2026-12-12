@@ -1,0 +1,8 @@
+Futures.NonNegative (invariant) is broken: Futures/one is Tally { seen: -1 }
+  The sequence that breaks it, as a story:
+    Story::new()
+        .clock("2064-10-09T14:03:08.674Z")
+        .when(Late)
+
+  ✗ Futures.NonNegative (invariant): broken, looked at 2410 times
+  206 sequences run

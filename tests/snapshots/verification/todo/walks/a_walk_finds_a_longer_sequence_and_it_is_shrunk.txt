@@ -1,0 +1,14 @@
+TheCountsAddUp (invariant) is broken: TodoCounts answers Counts { open: -1, done: 2 }, the todos listed are Counts { open: 0, done: 1 }
+  The shortest sequence found that breaks it (3 commands: shrunk from the 8 after which walk 1 broke it), as a story:
+    Story::new()
+        .when(AddTodo { id: "t-1", title: "milk" })
+        .replied(Todo { id: "t-1", title: "milk", done: false, added: "2026-01-01T00:00:00.000Z" })
+        .when(CompleteTodo { id: "t-1" })
+        .replied(Todo { id: "t-1", title: "milk", done: true, added: "2026-01-01T00:00:00.000Z" })
+        .when(CompleteTodo { id: "t-1" })
+        .replied(Todo { id: "t-1", title: "milk", done: true, added: "2026-01-01T00:00:00.000Z" })
+        .holds("TheCountsAddUp", /* the check */)
+
+  ✗ TheCountsAddUp (invariant): broken, looked at 303 times
+  ✓ the system never dies: checked, looked at 581 times
+  50 sequences run: every sequence of up to 2 commands, and 20 walks of 10 commands (seed 7); 11 more to shrink what the walks found

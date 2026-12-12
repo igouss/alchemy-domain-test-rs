@@ -10,6 +10,11 @@ checks who asks (a service the story provided), then reads, scoped to what the c
 handler may answer several queries:
 
 ```rust
+# use alchemy_domain_test::prelude::*;
+# use bank_domain::{Account, AccountEvent, AccountState, Cents, CurrentActor, ForAccount, Ledger, LedgerRow, LedgerStore, NotYourAccount, Transfer};
+# use alchemy_domain_test::query::PageOptions;
+# use std::rc::Rc;
+# fn main() -> Result<(), Box<dyn std::error::Error>> {
 use alchemy_domain_test::query::{Page, PageRequest, Take};
 
 // Asked by CurrentActor: asked without it, the query dies. A key left out is its default: `()`, or `Never` for the
@@ -38,7 +43,28 @@ impl AnswersPages<AccountMovements> for LedgerMovements {
     }
 }
 
-Model::builder("Bank").paged_query(AccountMovements, |r| LedgerMovements { store: r.shared() })
+let bank = Model::builder("Bank")
+#   .aggregate(Account)
+#   .aggregate(Transfer)
+#   .projection(|r| Ledger { store: r.shared() })
+    .paged_query(AccountMovements, |r| LedgerMovements { store: r.shared() })
+    .build()?;
+# let opened = AccountEvent::AccountOpened { customer_id: "sam".into(), owner: "sam".into(), tax_id: Redacted::new("tax-sam".into()) };
+# let deposit = |amount: u32, after: i64| AccountEvent::MoneyDeposited { amount: Cents::new(amount), balance_after: Int::new(after) };
+# let sams = || ForAccount { account: "a-1".into() };
+# Story::new()
+#     .given(&Account::at("a-1"), [opened, deposit(10, 10), deposit(20, 30), deposit(30, 60)])
+#     .provide(CurrentActor::Customer("sam".into()))
+#     .query_page_is(AccountMovements, sams(), PageOptions::new(), |page| {
+#         let amounts: Vec<_> = page.entries.iter().map(|row| row.amount).collect();
+#         (amounts == [Cents::new(10), Cents::new(20)]).then_some(()).ok_or_else(|| format!("{page:?}"))
+#     })
+#     .provide(CurrentActor::Customer("kim".into()))
+#     .query_rejected(AccountMovements, sams())
+#     .rejected(NotYourAccount { account: "a-1".into() })
+#     .check_on(&InMemory::new(bank));
+# Ok(())
+# }
 ```
 
 A handler of a query that answers one result implements `Answers<Q>` instead (`fn answer(&self, input, ask) ->
@@ -50,14 +76,14 @@ itself (`.query(KnownAccounts, |_| KnownAccounts)`).
   the clock. A paged query gets the page asked for, `take` clamped between 1 and its `max` (its `default`
   when the caller does not say), and answers `Page { entries, cursor }` (`cursor: None` on the last page).
 - Page sizes are an option of the implementation, as upstream's `toLayer(build, { take })`: `take` is read
-  once from the handler each run builds, so a factory may choose them. Upstream declares `paged`; here the
+  once from the handler each run builds, so a factory may choose them. <!-- test: tests/bank/queries.rs::a_paged_query_takes_its_page_sizes_from_the_value_each_run_builds --> Upstream declares `paged`; here the
   declaration does too, by its output: a query whose `Output` is a `Page<Row>` is a `PagedQuery`, which only an
   `AnswersPages` handler answers in a model.
 - `Exit::Failure` refuses the caller: a `query_rejected` step expects it, and a later `rejected` asserts it;
-  unasserted, the story fails `the query X was rejected with R, which no step asserts`. `Exit::Die` is a
+  unasserted, the story fails `the query X was rejected with R, which no step asserts`. <!-- test: tests/bank/queries.rs::a_story_fails_on_a_query_rejection_no_step_asserts --> `Exit::Die` is a
   defect: the story fails `X died: ..`.
 - In a story, views and projections run as events commit, so a query always reads its own writes: upstream's
   `waitsFor` and `atLeast` have nothing to wait for. `waitsFor` is still declared (`Query::waits_for`, with
   `waits.projection::<Ledger>()`, `.view::<V>()`, `.stream::<S>()`), and the model refuses a wait for what it does
-  not hold (`Total waits for Ledger, which is not in the Domain`); `atLeast` is not part of the trait.
+  not hold (`Total waits for Ledger, which is not in the Domain`) <!-- test: tests/stories/failures/definitions.rs::a_declaration_lists_every_problem -->; `atLeast` is not part of the trait.
 

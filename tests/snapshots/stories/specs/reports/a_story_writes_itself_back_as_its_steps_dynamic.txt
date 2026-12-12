@@ -1,0 +1,5 @@
+DynStory::black_box()
+    .provide("actor", "sam")
+    .when(Val::new(DepositMoney { account_id: "a-1", amount: 1 }))
+    .query("Total", Val::new(ForAccount { account: "a-1" }), PageOptions::new(), Check::equals(Val::new(1)))
+    .query_rows::<LedgerRow>("Movements", Val::new(ForAccount { account: "a-1" }), PageOptions::new().take(1), [/* a check */])

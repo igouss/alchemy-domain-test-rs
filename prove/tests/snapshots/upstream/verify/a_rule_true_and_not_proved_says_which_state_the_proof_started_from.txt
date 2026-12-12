@@ -1,0 +1,25 @@
+  ✓ Escrow.NeverOverdrawn (invariant): checked, looked at 2164 times
+      not proved: Capture { id: "" } breaks it from Hold { balance: 37, reserved: 54 }, a state the rules allow
+      No sequence that was run reaches that state. If none can, say so in an invariant, and this one is proved.
+      From that state, as a story:
+        Story::new()
+            .clock("1970-01-01T00:00:00.038Z")
+            // from Hold { balance: 37, reserved: 54 }, a state the rules allow
+            .when(Capture { id: "" })
+            .then(&Escrow::at(""), [Captured])
+  ! Escrow.Pay dies: Int addition overflowed, on Pay { id: "", amount: 7175363414506618880 } from Hold { balance: 2306130084827758593, reserved: 0 }, a state the rules allow
+      Story::new()
+          .clock("2031-07-24T17:26:00.962Z")
+          // from Hold { balance: 2306130084827758593, reserved: 0 }, a state the rules allow
+          .when(Pay { id: "", amount: 7175363414506618880 })  // dies: Int addition overflowed
+  ! Escrow.Reserve dies: Int addition overflowed, on Reserve { id: "", amount: 4080261262397669376 } from Hold { balance: 1814, reserved: 5215469670116622337 }, a state the rules allow
+      Story::new()
+          .clock("1970-01-15T21:47:16.117Z")
+          // from Hold { balance: 1814, reserved: 5215469670116622337 }, a state the rules allow
+          .when(Reserve { id: "", amount: 4080261262397669376 })  // dies: Int addition overflowed
+  ! Escrow.Capture dies: Int subtraction overflowed, on Capture { id: "" } from Hold { balance: 3221231905, reserved: -9223372034707294210 }, a state the rules allow
+      Story::new()
+          .clock("1978-01-27T14:08:02.597Z")
+          // from Hold { balance: 3221231905, reserved: -9223372034707294210 }, a state the rules allow
+          .when(Capture { id: "" })  // dies: Int subtraction overflowed
+  220 sequences run

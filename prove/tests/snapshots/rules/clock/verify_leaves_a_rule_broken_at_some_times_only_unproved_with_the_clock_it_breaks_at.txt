@@ -1,0 +1,12 @@
+Seasons.NonNegative is required to be proved, and is only checked
+
+  ✓ Seasons.NonNegative (invariant): checked, looked at 2403 times
+      not proved: Early breaks it from Tally { seen: 37 }, a state the rules allow
+      No sequence that was run reaches that state. If none can, say so in an invariant, and this one is proved.
+      From that state, as a story:
+        Story::new()
+            .clock("1970-01-01T00:00:00.038Z")
+            // from Tally { seen: 37 }, a state the rules allow
+            .when(Early)
+            .then(&Seasons::at("one"), [-1])
+  202 sequences run

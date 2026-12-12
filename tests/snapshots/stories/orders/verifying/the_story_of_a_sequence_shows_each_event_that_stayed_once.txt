@@ -1,0 +1,14 @@
+Pad.WritesOnce (invariant) is broken: Pad/p is 2
+  The sequence that breaks it, as a story:
+    Story::new()
+        .when(Write(1))
+        .call::<MayErase>(|op| *op == MayErase)
+        .succeed::<MayErase>(())
+        .then(&Pad::at("p"), [Wrote(1)])
+        .when(Write(1))
+        .call::<MayErase>(|op| *op == MayErase)
+        .succeed::<MayErase>(())
+        .then(&Pad::at("p"), [Scribbled, Wrote(1)])
+
+  ✗ Pad.WritesOnce (invariant): broken, looked at 10 times
+  6 sequences run

@@ -1,0 +1,8 @@
+PayWithFee.MoneyIsConserved (transition) is broken: PayWithFee { from: "a", to: "b", amount: 1 } went from Purse/a 0, Purse/b 0 to Purse/a -2, Purse/b 1
+  The sequence that breaks it, as a story:
+    Story::new()
+        .when(PayWithFee { from: "a", to: "b", amount: 1 })
+
+  ✗ PayWithFee.MoneyIsConserved (transition): broken, looked at 2403 times
+      not proved: a decision's rules are only checked (the decision prover is not ported)
+  202 sequences run

@@ -3,6 +3,7 @@
 //! amounts are never negative, has every rule proved in the search.
 
 use super::{Ledger, LedgerEvent, LedgerState, rule, rule_standing};
+use crate::snapshot::assert_snapshot;
 use alchemy_domain_prove::Prove;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::story::ScriptStep;
@@ -79,23 +80,6 @@ fn the_account_is_proved_in_the_search() {
     ] {
         assert_eq!(rule_standing(&report, &RuleId::new("Account", id)), Standing::Proved, "{id}");
     }
-    assert!(
-        report.to_string().starts_with(
-            &[
-                "  ✓ Account.NeverOverdrawn (invariant): proved, looked at 22 times",
-                "  ✓ Account.WithinDailyLimit (invariant): proved, looked at 22 times",
-                "  ✓ Account.AClosedAccountStaysClosed (transition): proved, looked at 20 times",
-                "  ✓ Account.AFrozenAccountStaysFrozen (transition): proved, looked at 20 times",
-                "  ✓ Account.MoneyLeavesOnlyByWithdrawalOrTransfer (transition): proved, looked at 20 times",
-                "  ✓ Account.OnlyAnAgentChangesTheOwner (transition): proved, looked at 20 times",
-            ]
-            .join("\n")
-        ),
-        "{report}"
-    );
     // A death is shown, and does not fail the verification by itself.
-    assert!(
-        report.to_string().contains("! Account.DepositMoney dies: Int addition overflowed"),
-        "{report}"
-    );
+    assert_snapshot!("the_account_is_proved_in_the_search", report.to_string());
 }

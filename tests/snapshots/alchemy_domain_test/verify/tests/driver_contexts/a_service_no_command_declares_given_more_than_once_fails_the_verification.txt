@@ -1,0 +1,4 @@
+Verify provides Watcher more than once, and no command given declares it as its request context
+
+  ? the system never dies: unseen, looked at 0 times
+  0 sequences run: no length of sequence run in full, and no walks

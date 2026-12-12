@@ -1,0 +1,9 @@
+Careless.AMemberIsInTheirSeat (relation) is broken: it does not hold with nothing left to react
+  The sequence that breaks it, as a story:
+    Story::new()
+        .when(JoinClub { member: "m-1", seat: "s-1" })
+        .when(ClearSeat { seat: "s-1" })
+
+  ✗ Careless.AMemberIsInTheirSeat (relation): broken, looked at 250 times
+      not proved: a relation is only checked (the relation prover is not ported)
+  26 sequences run

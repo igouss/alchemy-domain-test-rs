@@ -1,0 +1,4 @@
+Pay needs the request context Teller: give Verify a value of it with .provide(..)
+
+  ✓ Tills.NonNegative (invariant): proved, looked at 0 times
+  0 sequences run

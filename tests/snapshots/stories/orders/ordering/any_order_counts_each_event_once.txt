@@ -1,0 +1,3 @@
+Then: on Registry/all
+  expected [any_order(Recorded { trial: "b" }, Recorded { trial: "b" }, Recorded { trial: "b" })]
+  actual   [Recorded { trial: "b" }, Admitted { trial: "b" }, Recorded { trial: "b" }]

@@ -1,0 +1,4 @@
+Deny.Go is never accepted: no state the invariants allow lets it record an event
+
+  ✓ Deny.NotNegative (invariant): proved, looked at 0 times
+  2 sequences run

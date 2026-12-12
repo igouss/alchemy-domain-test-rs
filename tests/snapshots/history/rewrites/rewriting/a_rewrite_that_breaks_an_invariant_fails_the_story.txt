@@ -1,0 +1,6 @@
+Rewrite: RestateBalances would leave Account/sam-1 breaking its invariant 'NeverOverdrawn'
+
+  ✓ 1 Given      Account/sam-1: AccountOpened { customer_id: "sam", owner: "sam", tax_id: <redacted> }, MoneyDe…
+  ✗ 2 Rewrite    Account/sam-1: RestateBalances { balance_after: -1 }
+  events so far
+    Account/sam-1: AccountOpened → MoneyDeposited

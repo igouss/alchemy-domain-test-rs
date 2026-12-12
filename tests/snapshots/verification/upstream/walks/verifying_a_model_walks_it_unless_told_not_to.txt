@@ -1,0 +1,11 @@
+Ladder.NobodyReachesTheTop (model invariant) is broken: it does not hold with nothing left to react
+  The sequence that breaks it, as a story:
+    Story::new()
+        .when(Climb { id: "c-1" })
+        .when(Climb { id: "c-1" })
+        .when(Climb { id: "c-1" })
+        .when(Climb { id: "c-1" })
+        .when(Climb { id: "c-1" })
+
+  ✗ Ladder.NobodyReachesTheTop (model invariant): broken, looked at 2410 times
+  206 sequences run

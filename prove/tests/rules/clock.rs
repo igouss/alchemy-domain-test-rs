@@ -3,6 +3,7 @@
 //! printed story reproduces, and `Verify` sends the counterexample there.
 
 use super::Tally;
+use crate::snapshot::assert_snapshot;
 use alchemy_domain_prove::Prove;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::story::ScriptStep;
@@ -103,12 +104,9 @@ fn a_rule_over_code_that_reads_the_clock_is_proved_for_every_time() {
         evolve.verdict("NonNegative", "Note").unwrap().is_proved(),
         "an evolve that reads envelope.at() is proved for every time\n{evolve}"
     );
-    assert!(
-        evolve
-            .assumptions
-            .iter()
-            .any(|assumption| assumption.starts_with("the clock reads any time")),
-        "{evolve}"
+    assert_snapshot!(
+        "a_rule_over_code_that_reads_the_clock_is_proved_for_every_time_assumptions",
+        evolve.assumptions.join("\n")
     );
 }
 
@@ -324,9 +322,9 @@ fn a_rule_broken_at_some_times_only_is_violated_at_a_time_the_printed_story_repr
     let failure =
         printed(Story::new()).outcome_on(&model).expect_err("on 2026-01-01 Early records 1");
     let failure = failure.to_string();
-    assert!(
-        failure.starts_with("Then: on Seasons/one\n  expected [-1]\n  actual   [1]"),
-        "{failure}"
+    assert_snapshot!(
+        "a_rule_broken_at_some_times_only_is_violated_at_a_time_the_printed_story_reproduces",
+        failure
     );
 }
 
@@ -357,6 +355,10 @@ fn verify_leaves_a_rule_broken_at_some_times_only_unproved_with_the_clock_it_bre
     };
     assert!(Timestamp::parse(&found.now).is_some_and(|now| now < NEW_YEAR), "{not}");
     assert!(not.message.contains(&format!(".clock({:?})", found.now)), "{}", not.message);
+    assert_snapshot!(
+        "verify_leaves_a_rule_broken_at_some_times_only_unproved_with_the_clock_it_breaks_at",
+        not.message
+    );
 }
 
 /// 2030-01-01T00:00:00Z: later than the search starts (2026-01-01).
@@ -411,7 +413,10 @@ fn verify_sends_a_counterexample_at_its_time_and_breaks_a_rule_broken_at_later_t
         .find(|rule| rule.id == RuleId::new("Futures", "NonNegative"))
         .unwrap_or_else(|| panic!("{not}"));
     assert_eq!(rule.standing, Standing::Broken, "{not}");
-    assert!(not.message.contains("Futures.NonNegative (invariant) is broken"), "{not}");
+    assert_snapshot!(
+        "verify_sends_a_counterexample_at_its_time_and_breaks_a_rule_broken_at_later_times_only",
+        not.message
+    );
     let story_of = rule.story.as_ref().unwrap_or_else(|| panic!("{not}"));
     let (at, now) = (story_of.iter().enumerate())
         .find_map(|(at, step)| match step {

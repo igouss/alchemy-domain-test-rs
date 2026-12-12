@@ -2,6 +2,7 @@
 //! and what falls due by then fires.
 
 use super::*;
+use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::time::Timestamp;
 
 /// Upstream: Story.test.ts "a scheduled command fires when the clock reaches it"
@@ -37,16 +38,7 @@ fn the_clock_never_moves_back() {
         failed.reason(),
         "Clock: the clock cannot move back, from 2026-01-02T00:00:00.000Z to 2026-01-01T12:00:00.000Z"
     );
-    assert!(
-        failed.to_string().contains(
-            &[
-                "  ✗ 4 Clock      expected 2026-01-02T00:00:00.000Z or later",
-                "                 got      2026-01-01T12:00:00.000Z",
-            ]
-            .join("\n")
-        ),
-        "{failed}"
-    );
+    assert_snapshot!("the_clock_never_moves_back", failed.to_string());
 }
 
 /// Upstream: Story.test.ts "a command at the start time keeps the clock from moving before it"
@@ -102,6 +94,6 @@ fn a_clock_step_that_is_not_a_time_fails() {
     let failed = story.outcome_on(&counters()).expect_err("tomorrow is no time");
     assert_eq!(failed.step(), 1);
     assert_eq!(failed.reason(), "Clock: tomorrow is not a time");
-    assert!(failed.to_string().contains("  ✗ 1 Clock      tomorrow"), "{failed}");
+    assert_snapshot!("a_clock_step_that_is_not_a_time_fails", failed.to_string());
     assert_eq!(story.to_string(), "Story::new()\n    .clock(\"tomorrow\")");
 }

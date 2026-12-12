@@ -1,0 +1,3 @@
+  ✓ Gap.BNotNegative (invariant): checked, looked at 10 times
+      not proved: proved only from a state its type allows, which Lower leaves: Lower { id: "" } takes GapState { a: 0, b: 37 } to GapState { a: -1, b: 37 }
+  6 sequences run

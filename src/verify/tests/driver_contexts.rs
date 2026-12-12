@@ -5,6 +5,7 @@
 use crate::driver::{App, AppDriver, Sends};
 use crate::model::Services;
 use crate::prelude::*;
+use crate::snapshot::assert_snapshot;
 use alchemy_domain_derive::story;
 use std::future::ready;
 
@@ -57,20 +58,9 @@ fn each_act_is_sent_with_each_value_given_of_the_context_its_command_declares() 
         .walks(0, 0)
         .run()
         .expect_err("kim waves");
-    assert_eq!(
-        not.message,
-        [
-            "the system never dies is broken: Wave died: kim may not wave",
-            "  The shortest sequence found that breaks it (1 command: every shorter sequence was run), as a story:",
-            "    Story::new()",
-            "        .provide(Waver(\"sam\"))",
-            "        .provide(Waver(\"kim\"))",
-            "        .when(Wave)",
-            "",
-            "  ✗ the system never dies: broken, looked at 8 times",
-            "  6 sequences run: every sequence of up to 2 commands, and no walks",
-        ]
-        .join("\n")
+    assert_snapshot!(
+        "each_act_is_sent_with_each_value_given_of_the_context_its_command_declares",
+        not.message
     );
     let breach = (not.report.properties[0].breach.as_ref()).expect("broken");
     let failed = breach.story.outcome_on(&AppDriver::<Waves>::default()).expect_err("kim waves");
@@ -84,15 +74,9 @@ fn a_command_whose_context_is_given_no_value_fails_the_verification() {
         .commands([act(Wave)])
         .run()
         .expect_err("no one waves");
-    assert_eq!(
-        not.message,
-        [
-            "Wave needs the request context Waver: give Verify a value of it with .provide(..)",
-            "",
-            "  ? the system never dies: unseen, looked at 0 times",
-            "  0 sequences run: no length of sequence run in full, and no walks",
-        ]
-        .join("\n")
+    assert_snapshot!(
+        "a_command_whose_context_is_given_no_value_fails_the_verification",
+        not.message
     );
 }
 
@@ -113,14 +97,8 @@ fn a_service_no_command_declares_given_more_than_once_fails_the_verification() {
         .commands([act(Wave)])
         .run()
         .expect_err("which watcher");
-    assert_eq!(
-        not.message,
-        [
-            "Verify provides Watcher more than once, and no command given declares it as its request context",
-            "",
-            "  ? the system never dies: unseen, looked at 0 times",
-            "  0 sequences run: no length of sequence run in full, and no walks",
-        ]
-        .join("\n")
+    assert_snapshot!(
+        "a_service_no_command_declares_given_more_than_once_fails_the_verification",
+        not.message
     );
 }

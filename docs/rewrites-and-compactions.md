@@ -8,6 +8,13 @@ should never have been stored. Its value is its input; `event` keeps (`Some` of 
 otherwise), given its envelope; it keeps the others:
 
 ```rust
+# use alchemy_domain_test::prelude::*;
+# use bank_domain::{Account, AccountEvent, AccountHolder, AccountState, DeleteAccount, Holder, Open, Today};
+# fn opened(owner: &str) -> AccountEvent {
+#     AccountEvent::AccountOpened { customer_id: owner.into(), owner: owner.into(), tax_id: Redacted::new(format!("tax-{owner}").into()) }
+# }
+# #[story]
+# fn main() -> Result<(), Box<dyn std::error::Error>> {
 #[derive(Clone, Debug, PartialEq, Message, Block)]   // a rewrite and a compaction are named by `#[derive(Block)]`
 pub struct ForgetOwner { pub customer_id: Str }
 
@@ -16,13 +23,15 @@ impl Rewrite for ForgetOwner {
     const CHANGES: Variants<AccountEvent> =              // upstream's `events`: the variants it may change
         variants![AccountEvent::AccountOpened, AccountEvent::BalanceBroughtForward];
     fn event(&self, event: &AccountEvent, _: &Envelope<'_>) -> Option<AccountEvent> {
-        match event {
+        Some(match event {
             AccountEvent::AccountOpened { customer_id, tax_id, .. } if *customer_id == self.customer_id => {
-                Some(AccountEvent::AccountOpened { customer_id: customer_id.clone(), owner: Str::default(), tax_id: tax_id.clone() })
+                AccountEvent::AccountOpened { customer_id: customer_id.clone(), owner: Str::default(), tax_id: tax_id.clone() }
             }
-            ..                                           // the owner a roll-up carries, the same way
-            other => Some(other.clone()),
-        }
+            AccountEvent::BalanceBroughtForward { account: AccountState::Open(open) } if open.customer_id == self.customer_id => {
+                AccountEvent::BalanceBroughtForward { account: AccountState::Open(Open { owner: Str::default(), ..open.clone() }) }
+            }
+            other => other.clone(),
+        })
     }
 }
 
@@ -38,36 +47,51 @@ impl Compaction for BringForward {
 
 impl Compacts<BringForward> for BringForward {}  // archives nowhere; another type's `archive` keeps what it replaces
 
-Model::builder("Bank")
+let bank = Model::builder("Bank")
+#   .aggregate(Account)
+#   .view(AccountHolder)
     .rewrite::<ForgetOwner>()                    // a rewrite's value is its input: named by type
     .rewrite::<DeleteAccount>()                  // const DELETES: bool = true;
     .compaction(BringForward, |_| BringForward)  // or |r| Archive { bucket: r.shared() }, built per run
+    .build()?;
 
+let sam = Account::at("sam-1");
 Story::new()
     .given(&sam, [opened("sam"), AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }])
     .rewrite(&sam, ForgetOwner { customer_id: "sam" })
-    .view(AccountHolder, "sam-1", Holder { owner: Some(Str::default()), .. })
+    .view(AccountHolder, "sam-1", Holder { owner: Some(Str::default()), balance: 100, folded: 2 })
     .compact(&sam, BringForward)
-    .then(&sam, [AccountEvent::BalanceBroughtForward { .. }])
+    .then(&sam, [AccountEvent::BalanceBroughtForward {
+        account: AccountState::Open(Open {
+            customer_id: "sam",
+            owner: "",
+            balance: 100,
+            frozen: None,
+            today: Today { day: "2026-01-01T00:00:00Z", withdrawn: 0 },
+        }),
+    }])
+    .check_on(&InMemory::new(bank));
+# Ok(())
+# }
 ```
 
 - A rewrite refolds the instance's state from its kept events. Sequence numbers never change: a removed event
-  leaves a gap, and the next commit continues from the version. If the state breaks one of the aggregate's
+  leaves a gap, and the next commit continues from the version. <!-- test: tests/history/rewrites/rewriting.rs::a_removed_event_leaves_a_gap_and_the_instance_keeps_its_version --> If the state breaks one of the aggregate's
   `invariants()`, nothing changes and it is refused with `InvariantBroken` (the story fails `Rewrite: X would
-  leave Account/a-1 breaking its invariant 'NeverOverdrawn'`). A delete (`DELETES`) removes every event, the
+  leave Account/a-1 breaking its invariant 'NeverOverdrawn'`). <!-- test: tests/history/rewrites/rewriting.rs::a_rewrite_that_breaks_an_invariant_fails_the_story --> A delete (`DELETES`) removes every event, the
   state and the commands scheduled on the instance, and keeps the version; it breaks no invariant.
 - Then every view is rebuilt from the events as they are now, including the copies of events a compaction
-  removed. Each projection is handed every input that changed (`Rewrites<S>`, listed with `.rewrites::<S>()`
+  removed. <!-- test: tests/history/rewrites/compacting.rs::a_rewrite_after_a_compaction_reaches_what_the_views_kept --> Each projection is handed every input that changed (`Rewrites<S>`, listed with `.rewrites::<S>()`
   after `.from::<S>()`), as upstream's in-memory platform takes a rewrite's revisions (InMemory.ts `reviseIntake`,
   Kernel.ts `projectionRewrites`): an input whose event, source state or routes to its key changed, or that the
   key is no longer given, is a new row of the key's input log, one `Rewritten` per route the key had or has, with
   the event `before` and `after` (`None` where the key was not given it on that route before, or is no longer),
   the source's state now (`None` for an event that is gone) and the row's position, after every input the key
-  was given before. An event a rewrite newly gives a key is an ordinary input there, handed to `project`.
+  was given before. An event a rewrite newly gives a key is an ordinary input there, handed to `project`. <!-- test: tests/history/rewrites/revisions.rs::an_event_newly_given_to_a_key_is_an_ordinary_input_there -->
   `writes.replace(St, events)` replaces what the projection appended to a stream for that input (upstream's
-  `reviseEntries`, Platform.ts): entries keep their seq, extra ones go, extra events are appended.
+  `reviseEntries`, Platform.ts): entries keep their seq, extra ones go, extra events are appended. <!-- test: tests/history/rewrites/rewriting.rs::a_projection_replaces_the_entries_it_appended_and_they_keep_their_seq -->
   `writes.append(St, event)` appends after every entry the key has, as upstream admits it (InMemory.ts
-  `admitStreamWrite`: the row is after the key's last). Policies and sagas are not told: what they did has
+  `admitStreamWrite`: the row is after the key's last). <!-- test: tests/history/rewrites/stream_writes.rs::a_rewrite_handler_appends_after_every_entry --> Policies and sagas are not told: what they did has
   happened.
 - A rewrite reaches each projection given a variant it `CHANGES` (a projection's `ON`), from its aggregate or from
   a view built from it, whose state rides on every event the view emits, so a view reached reaches whatever it
@@ -75,16 +99,16 @@ Story::new()
   builds its handlers first, and a projection a rewrite reaches that does not follow it (no `Rewrites<S>` for that
   source) refuses the model then, with every such pair (upstream's `MissingRewriteHandler`, as its Layer is
   built): a story fails with that `DefinitionError` before its first step, and `HostBuilder::build` answers
-  `BuildError::Refused`. A rewrite that does nothing is still written down.
+  `BuildError::Refused`. <!-- test: tests/history/rewrites/rewriting.rs::a_projection_a_rewrite_reaches_without_a_rewrite_handler_refuses_the_story --> A rewrite that does nothing is still written down.
 - A run is named by an id; a run with an id the instance has seen changes nothing and returns its receipt
-  (`RewriteReceipt { stream, rewrite_id, changed }`). `RewriteOptions` (upstream's `Rewrite.Options`) is the
+  (`RewriteReceipt { stream, rewrite_id, changed }`). <!-- test: tests/platform/host/rewrites.rs::a_rewrite_runs_once_per_id_and_changes_nothing_the_second_time --> `RewriteOptions` (upstream's `Rewrite.Options`) is the
   one set of options of every caller: `RewriteOptions::id("forget-1")` names the run, and without one the caller
   names it (`story:<step>` in a story, the next id of the step in a policy or saga, `host:<n>` on a host).
   A story's `rewrite_with`, `cx.rewrite_with` and a host's `rewrite_with` take it.
 - `quietly()` before a story's `rewrite` or `compact` (upstream's `quietly`): the `then`s after it see nothing of
   it, neither the events it replaced nor the roll-up. It is a story's alone: a host has no `then`s.
 - A compaction's `after_events` (upstream's `after: { events }`, an option of its implementation, `Compacts<C>`):
-  past that many events since it last compacted, an instance compacts by itself after its own commit. A lossy
+  past that many events since it last compacted, an instance compacts by itself after its own commit. <!-- test: tests/platform/host/compactions.rs::an_instance_compacts_by_itself_once_it_holds_more_events_than_its_compaction_allows --> A lossy
   roll-up there changes nothing; a failing `archive` is one of the run's failures (the commit stands).
 - `rewritten(receipt)` (upstream's `client.rewritten`, on a host): upstream waits until every consumer took the
   rewrite. Here the views and projections take it before the rewrite returns, so it answers at once: `Ok`, or
@@ -95,8 +119,8 @@ Story::new()
   the events go and when an instance compacts by itself are the implementation's (`Compacts<C>`, upstream's
   `toLayer` and its options), which each run builds with the factory `.compaction(C, make)` was given.
   Folding the roll-up from the initial state and from the current one must give the state back, or it is
-  refused with `CompactionLossy`. Views and projections receive the roll-up like any other event, except a
-  view key that already folded the events it replaces, which keeps what it built. Policies never receive it.
+  refused with `CompactionLossy`. <!-- test: tests/history/rewrites/compacting.rs::a_compaction_that_would_lose_state_fails_the_story --> Views and projections receive the roll-up like any other event, except a
+  view key that already folded the events it replaces, which keeps what it built. <!-- test: tests/history/rewrites/compacting.rs::a_compaction_rolls_the_history_up_and_views_keep_what_they_built --> Policies never receive it.
 - From a policy or a saga: `cx.rewrite(&instance, rewrite).await` and `cx.compact(&instance, C).await` (the run's
   own implementation of `C` archives).
   In a story, a `then` after a `rewrite` or `compact` step sees what commits after it, and what was new

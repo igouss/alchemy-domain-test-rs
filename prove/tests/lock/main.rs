@@ -3,7 +3,10 @@
 //! unless it is relocked on purpose.
 
 mod reads;
+#[path = "../../../tests/support/snapshot.rs"]
+mod snapshot;
 
+use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::verify::{LockMode, NotVerified, Report};
 use std::num::ParseIntError;
 use std::path::PathBuf;
@@ -156,9 +159,6 @@ version 1
 model Gauges
 ";
 
-/// The hint a lock check that fails gives.
-const RELOCK: &str = "to change a rule on purpose, run the test once with UPDATE_VERIFY_LOCK=1: it locks each rule as it is written, and says which";
-
 /// The gauge's report, its rules proved.
 const PROVED: &str = "  ✓ Gauge.NonNegative (invariant): proved, looked at 9 times
   ✓ Gauge.NeverDown (transition): proved, looked at 9 times
@@ -216,16 +216,7 @@ fn a_rewrite_that_means_the_same_or_more_passes() {
         .run()
         .expect_err("back to >= 0 from >= 10 says less");
     let (shown, levels) = picked(&not.message).unwrap();
-    assert_eq!(
-        shown,
-        [
-            "Gauge.NonNegative says less than the rule locked in same.lock: GaugeState { level: _ } passes it now, and the locked rule refuses it",
-            RELOCK,
-            "",
-            PROVED,
-        ]
-        .join("\n")
-    );
+    assert_snapshot!("a_rewrite_that_means_the_same_or_more_passes", shown);
     assert!(matches!(levels[..], [level] if (0..10).contains(&level)), "{levels:?}");
 }
 
@@ -241,17 +232,7 @@ fn a_weaker_rule_fails_with_a_state_it_lets_through() {
     passes(locked::verify(&file, LockMode::Check).run());
     let not = weaker::verify(&file, LockMode::Check).run().expect_err("a weaker rule fails");
     let (shown, levels) = picked(&not.message).unwrap();
-    assert_eq!(
-        shown,
-        [
-            "Gauge.NeverDown says less than the rule locked in weaker.lock: GaugeState { level: _ } → GaugeState { level: _ } passes it now, and the locked rule refuses it",
-            "Gauge.NonNegative says less than the rule locked in weaker.lock: GaugeState { level: _ } passes it now, and the locked rule refuses it",
-            RELOCK,
-            "",
-            PROVED,
-        ]
-        .join("\n")
-    );
+    assert_snapshot!("a_weaker_rule_fails_with_a_state_it_lets_through", shown);
     assert!(let_through(&levels), "{levels:?}");
     assert_eq!(read(&file).unwrap(), locked_rules());
     let again = weaker::verify(&file, LockMode::Check).run().expect_err("still weaker");
@@ -264,18 +245,7 @@ fn update_relocks_on_purpose() {
     passes(locked::verify(&file, LockMode::Check).run());
     let report = passes(weaker::verify(&file, LockMode::Update).run());
     let (shown, levels) = picked(&report.to_string()).unwrap();
-    assert_eq!(
-        shown,
-        [
-            "  ✓ Gauge.NonNegative (invariant): proved, looked at 9 times",
-            "  ✓ Gauge.NeverDown (transition): proved, looked at 9 times",
-            "  Relocked with UPDATE_VERIFY_LOCK=1",
-            "    ! Gauge.NeverDown says less than the rule locked in update.lock: GaugeState { level: _ } → GaugeState { level: _ } passes it now, and the locked rule refuses it",
-            "    ! Gauge.NonNegative says less than the rule locked in update.lock: GaugeState { level: _ } passes it now, and the locked rule refuses it",
-            "  4 sequences run",
-        ]
-        .join("\n")
-    );
+    assert_snapshot!("update_relocks_on_purpose", shown);
     assert!(let_through(&levels), "{levels:?}");
     passes(weaker::verify(&file, LockMode::Check).run());
 }
@@ -285,34 +255,14 @@ fn a_rule_taken_out_fails() {
     let file = lock_file("renamed");
     passes(locked::verify(&file, LockMode::Check).run());
     let not = renamed::verify(&file, LockMode::Check).run().expect_err("NonNegative is gone");
-    assert_eq!(
-        not.message,
-        [
-            "Gauge.NonNegative is locked in renamed.lock, and is no longer a rule of Gauges",
-            RELOCK,
-            "",
-            "  ✓ Gauge.AtLeastZero (invariant): proved, looked at 9 times",
-            "  ✓ Gauge.NeverDown (transition): proved, looked at 9 times",
-            "  4 sequences run",
-        ]
-        .join("\n")
-    );
+    assert_snapshot!("a_rule_taken_out_fails", not.message);
 }
 
 #[test]
 fn under_ci_nothing_is_written_and_a_rule_not_locked_fails() {
     let file = lock_file("ci");
     let not = locked::verify(&file, LockMode::Ci).run().expect_err("nothing is locked yet");
-    assert_eq!(
-        not.message,
-        [
-            "Gauge.NeverDown is not in ci.lock: run the test outside CI, and commit the file it writes",
-            "Gauge.NonNegative is not in ci.lock: run the test outside CI, and commit the file it writes",
-            "",
-            PROVED,
-        ]
-        .join("\n")
-    );
+    assert_snapshot!("under_ci_nothing_is_written_and_a_rule_not_locked_fails", not.message);
     assert!(!file.exists());
 }
 

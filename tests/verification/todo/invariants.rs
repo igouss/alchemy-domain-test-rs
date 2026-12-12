@@ -1,8 +1,8 @@
 //! Verifying the todo service through an invariant it must keep, read
 //! through its queries: the shortest sequence that breaks it, as a story.
 
-use super::todo_model::todo_model;
-use super::{completed_twice, indented, the_counts_add_up};
+use super::{completed_twice, the_counts_add_up};
+use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::driver::AppDriver;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::verify::{Action, Found, Held};
@@ -29,19 +29,7 @@ fn the_shortest_sequence_that_breaks_an_invariant_is_a_story() {
         .run()
         .expect_err("the store miscounts a second completion");
     let story = completed_twice("2026-01-01T00:00:00.000Z", HOLDS);
-    assert_eq!(
-        not.message,
-        [
-            "TheCountsAddUp (invariant) is broken: TodoCounts answers Counts { open: -1, done: 2 }, the todos listed are Counts { open: 0, done: 1 }",
-            "  The shortest sequence found that breaks it (3 commands: every shorter sequence was run), as a story:",
-            &indented(&story),
-            "",
-            "  ✗ TheCountsAddUp (invariant): broken, looked at 141 times",
-            "  ✓ the system never dies: checked, looked at 243 times",
-            "  39 sequences run: every sequence of up to 3 commands, and no walks",
-        ]
-        .join("\n")
-    );
+    assert_snapshot!("the_shortest_sequence_that_breaks_an_invariant_is_a_story", not.message);
     let property = &not.report.properties[0];
     assert_eq!(property.held, Held::Broken);
     let breach = property.breach.as_ref().expect("broken");
@@ -69,15 +57,7 @@ fn no_sequence_of_two_commands_breaks_it() {
         .walks(0, 0)
         .run()
         .unwrap_or_else(|not| panic!("{not}"));
-    assert_eq!(
-        report.to_string(),
-        [
-            "  ✓ TheCountsAddUp (invariant): checked, looked at 33 times",
-            "  ✓ the system never dies: checked, looked at 54 times",
-            "  12 sequences run: every sequence of up to 2 commands, and no walks",
-        ]
-        .join("\n")
-    );
+    assert_snapshot!("no_sequence_of_two_commands_breaks_it", report.to_string());
 }
 
 #[test]
@@ -88,7 +68,7 @@ fn the_service_and_the_event_sourced_list_keep_it() {
         .depth(3)
         .walks(30, 8)
         .check();
-    Verify::driver(&InMemory::new(todo_model()))
+    Verify::driver(&InMemory::new(todo_model().unwrap()))
         .commands(actions())
         .invariant("TheCountsAddUp", the_counts_add_up)
         .depth(3)

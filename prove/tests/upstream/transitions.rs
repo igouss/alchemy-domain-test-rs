@@ -3,6 +3,7 @@
 //! search finds the shortest sequence that breaks it.
 
 use super::{Counter, Operator, commands, count_and_clear, counters, rule};
+use crate::snapshot::assert_snapshot;
 use alchemy_domain_prove::Prove;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::verify::prover::{ContextValue, Verdict};
@@ -70,34 +71,8 @@ fn the_search_finds_the_shortest_sequence_that_breaks_a_transition() {
     let goes_down = rule(&not.report, &RuleId::new("Counter", "NeverGoesDown"));
     assert_eq!(goes_down.standing, Standing::Broken);
     assert_eq!(commands(goes_down), ["Count", "Clear"]);
-    assert_eq!(
-        not.message,
-        [
-            "Counter.NeverGoesDown (transition) is broken: Clear { id: \"c-1\" } went from Counter/c-1 CounterState { count: 1 } to Counter/c-1 CounterState { count: 0 }",
-            "  The sequence that breaks it, as a story:",
-            "    Story::new()",
-            "        .provide(Operator { admin: false })",
-            "        .when(Count { id: \"c-1\", by: 1 })",
-            "        .when(Clear { id: \"c-1\" })",
-            "Counter.OnlyAnAdminClears (transition) is broken: Clear { id: \"c-1\" } went from Counter/c-1 CounterState { count: 1 } to Counter/c-1 CounterState { count: 0 }",
-            "  The sequence that breaks it, as a story:",
-            "    Story::new()",
-            "        .provide(Operator { admin: false })",
-            "        .when(Count { id: \"c-1\", by: 1 })",
-            "        .when(Clear { id: \"c-1\" })",
-            "",
-            "  ✓ Counter.NotNegative (invariant): proved, looked at 21 times",
-            "  ✗ Counter.NeverGoesDown (transition): broken, looked at 8 times",
-            "  ✓ Counter.CountsWhatItWasAsked (transition): proved, looked at 8 times",
-            "  ✗ Counter.OnlyAnAdminClears (transition): broken, looked at 8 times",
-            "  ! Counter.Count dies: Int addition overflowed, on Count { id: \"\", by: 3479878695385726976 } from CounterState { count: 7786728566154084353 }, a state the rules allow",
-            "      Story::new()",
-            "          .clock(\"1995-08-06T19:06:13.890Z\")",
-            "          // from CounterState { count: 7786728566154084353 }, a state the rules allow",
-            "          .provide(Operator { admin: false })",
-            "          .when(Count { id: \"\", by: 3479878695385726976 })  // dies: Int addition overflowed",
-            "  12 sequences run",
-        ]
-        .join("\n")
+    assert_snapshot!(
+        "the_search_finds_the_shortest_sequence_that_breaks_a_transition",
+        not.message
     );
 }

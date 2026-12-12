@@ -1,0 +1,4 @@
+Verify provides CurrentActor, and no command given declares it as its request context
+
+  ? Trial.AConvertedTrialNeverExpires (transition): unseen, looked at 0 times
+  0 sequences run

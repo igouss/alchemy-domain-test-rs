@@ -1,0 +1,147 @@
+# What became of each case of Rewrite.test.ts that does not pass on the wasm runtime: the Rust
+# tests that pin it, or what is not ported (a phrase of docs/what-is-not-ported.md), or both.
+file = "packages/integration-tests/test/Domain/Rewrite.test.ts"
+
+[[case]]
+name = "Domain rewrites, in memory a rewrite changes the events, the state, every view and every projection"
+tests = ["tests/platform/host/rewrites.rs::a_rewrite_changes_the_events_the_state_every_view_and_every_projection"]
+
+[[case]]
+name = "Domain rewrites, in memory a rewrite runs once per id, and changes nothing the second time"
+tests = ["tests/platform/host/rewrites.rs::a_rewrite_runs_once_per_id_and_changes_nothing_the_second_time"]
+
+[[case]]
+name = "Domain rewrites, in memory a command sent again after a rewrite answers with its events as they are now"
+tests = ["tests/platform/host/commands.rs::a_command_sent_again_after_a_rewrite_answers_with_its_events_as_they_are_now"]
+
+[[case]]
+name = "Domain rewrites, in memory a rewrite that breaks an invariant changes nothing"
+tests = ["tests/platform/host/rewrites.rs::a_rewrite_that_breaks_an_invariant_changes_nothing"]
+
+[[case]]
+name = "Domain rewrites, in memory deleting an instance removes it from every view and projection"
+tests = ["tests/platform/host/rewrites.rs::deleting_an_instance_removes_it_from_every_view_and_projection"]
+
+[[case]]
+name = "Domain rewrites, in memory a rewrite that moves an event to another key takes it from one and gives it to the other"
+tests = ["tests/platform/host/rewrites.rs::a_rewrite_that_moves_an_event_to_another_key_takes_it_from_one_and_gives_it_to_the_other"]
+
+[[case]]
+name = "Domain rewrites, in memory deleting an instance empties the views and projections built from it alone"
+tests = ["tests/platform/host/rewrites.rs::deleting_an_instance_empties_the_views_and_projections_built_from_it_alone"]
+
+[[case]]
+name = "Domain rewrites, in memory a compaction replaces the history with its roll-up and hands over what it removes"
+tests = ["tests/platform/host/compactions.rs::a_compaction_replaces_the_history_with_its_roll_up_and_hands_over_what_it_removes"]
+
+[[case]]
+name = "Domain rewrites, in memory a view fed by many instances keeps what it built when one of them compacts"
+tests = ["tests/platform/host/compactions.rs::a_view_fed_by_many_instances_keeps_what_it_built_when_one_of_them_compacts"]
+
+[[case]]
+name = "Domain rewrites, in memory a rewrite after a compaction reaches the events a view kept"
+tests = ["tests/platform/host/compactions.rs::a_rewrite_after_a_compaction_reaches_the_events_a_view_kept"]
+
+[[case]]
+name = "Domain rewrites, in memory a rewrite after a compaction that moves an event takes the kept copy from one key, and the roll-up reaches the other"
+tests = ["tests/platform/host/compactions.rs::a_rewrite_after_a_compaction_that_moves_an_event_takes_the_kept_copy_from_one_key_and_the_roll_up_reaches_the_other"]
+
+[[case]]
+name = "Domain rewrites, in memory a rewrite of one instance folds a key fed by hundreds of them again"
+tests = ["tests/platform/host/rewrites.rs::a_rewrite_of_one_instance_folds_a_key_fed_by_hundreds_of_them_again"]
+
+[[case]]
+name = "Domain rewrites, in memory deleting an instance that has compacted empties the views built from it"
+tests = ["tests/platform/host/compactions.rs::deleting_an_instance_that_has_compacted_empties_the_views_built_from_it"]
+
+[[case]]
+name = "Domain rewrites, in memory an instance compacts by itself once it holds more events than its Layer allows"
+tests = ["tests/platform/host/compactions.rs::an_instance_compacts_by_itself_once_it_holds_more_events_than_its_compaction_allows"]
+
+[[case]]
+name = "Domain rewrites, Durable Objects a rewrite changes the events, the state, every view and every projection"
+not_ported = "hosting on a platform (Durable Objects, a deployed server)"
+
+[[case]]
+name = "Domain rewrites, Durable Objects a rewrite runs once per id, and changes nothing the second time"
+not_ported = "hosting on a platform (Durable Objects, a deployed server)"
+
+[[case]]
+name = "Domain rewrites, Durable Objects a command sent again after a rewrite answers with its events as they are now"
+not_ported = "hosting on a platform (Durable Objects, a deployed server)"
+
+[[case]]
+name = "Domain rewrites, Durable Objects a rewrite that breaks an invariant changes nothing"
+not_ported = "hosting on a platform (Durable Objects, a deployed server)"
+
+[[case]]
+name = "Domain rewrites, Durable Objects deleting an instance removes it from every view and projection"
+not_ported = "hosting on a platform (Durable Objects, a deployed server)"
+
+[[case]]
+name = "Domain rewrites, Durable Objects a rewrite that moves an event to another key takes it from one and gives it to the other"
+not_ported = "hosting on a platform (Durable Objects, a deployed server)"
+
+[[case]]
+name = "Domain rewrites, Durable Objects deleting an instance empties the views and projections built from it alone"
+not_ported = "hosting on a platform (Durable Objects, a deployed server)"
+
+[[case]]
+name = "Domain rewrites, Durable Objects a compaction replaces the history with its roll-up and hands over what it removes"
+not_ported = "hosting on a platform (Durable Objects, a deployed server)"
+
+[[case]]
+name = "Domain rewrites, Durable Objects a view fed by many instances keeps what it built when one of them compacts"
+not_ported = "hosting on a platform (Durable Objects, a deployed server)"
+
+[[case]]
+name = "Domain rewrites, Durable Objects a rewrite after a compaction reaches the events a view kept"
+not_ported = "hosting on a platform (Durable Objects, a deployed server)"
+
+[[case]]
+name = "Domain rewrites, Durable Objects a rewrite after a compaction that moves an event takes the kept copy from one key, and the roll-up reaches the other"
+not_ported = "hosting on a platform (Durable Objects, a deployed server)"
+
+[[case]]
+name = "Domain rewrites, Durable Objects a rewrite of one instance folds a key fed by hundreds of them again"
+not_ported = "hosting on a platform (Durable Objects, a deployed server)"
+
+[[case]]
+name = "Domain rewrites, Durable Objects deleting an instance that has compacted empties the views built from it"
+not_ported = "hosting on a platform (Durable Objects, a deployed server)"
+
+[[case]]
+name = "Domain rewrites, Durable Objects an instance compacts by itself once it holds more events than its Layer allows"
+not_ported = "hosting on a platform (Durable Objects, a deployed server)"
+
+[[case]]
+name = "Domain rewrites and decisions, in memory a decision sent again after a rewrite answers with its events as they are now"
+tests = ["tests/platform/host/decisions.rs::a_decision_sent_again_after_a_rewrite_answers_with_its_events_as_they_are_now"]
+
+[[case]]
+name = "Domain rewrites and decisions, Durable Objects a decision sent again after a rewrite answers with its events as they are now"
+not_ported = "hosting on a platform (Durable Objects, a deployed server)"
+
+[[case]]
+name = "Domain rewrites, data stored before them a view's inputs and a command's receipt stored the old way are rewritten too"
+not_ported = "data a deployed store kept the way it stored it before rewrites existed"
+
+[[case]]
+name = "Domain compactions, a consumer behind the events a view added since has yet to read stay until it has read them"
+not_ported = "a consumer behind the history a rewrite or a compaction changes"
+
+[[case]]
+name = "Domain rewrites, a consumer behind a view still reading an instance's history gets its events as a rewrite left them"
+not_ported = "a consumer behind the history a rewrite or a compaction changes"
+
+[[case]]
+name = "Domain rewrites, a consumer behind a rewrite that moves an event while a view reads the history gives it to the new key alone"
+not_ported = "a consumer behind the history a rewrite or a compaction changes"
+
+[[case]]
+name = "Domain rewrites, a key still reading its history a rewrite after a compaction reaches the events a key has yet to apply"
+not_ported = "a consumer behind the history a rewrite or a compaction changes"
+
+[[case]]
+name = "Domain rewrites, the model fails to build when a projection a rewrite reaches has no rewrite handler"
+tests = ["tests/platform/host/refusals.rs::refuses_to_build_when_a_projection_a_rewrite_reaches_has_no_rewrite_handler"]

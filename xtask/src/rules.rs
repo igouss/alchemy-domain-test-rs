@@ -26,7 +26,12 @@ pub(crate) fn files() -> Fallible<Vec<String>> {
     Ok(files)
 }
 
-fn manifest(path: &str) -> Fallible<DocumentMut> {
+/// Whether `file`'s extension is `extension`.
+pub(crate) fn has_extension(file: &str, extension: &str) -> bool {
+    Path::new(file).extension().is_some_and(|ext| ext == extension)
+}
+
+pub(crate) fn manifest(path: &str) -> Fallible<DocumentMut> {
     let text = std::fs::read_to_string(crate::root()?.join(path))?;
     Ok(text.parse::<DocumentMut>().map_err(|error| format!("{path}: {error}"))?)
 }
@@ -158,7 +163,7 @@ pub(crate) fn tripwire(files: &[String]) -> Fallible<(Found, usize, usize)> {
     let (mut in_rust, mut in_manifests) = (0, 0);
     for file in files {
         let is_manifest = file.ends_with("Cargo.toml");
-        if !(Path::new(file).extension().is_some_and(|ext| ext == "rs") || is_manifest) {
+        if !(has_extension(file, "rs") || is_manifest) {
             continue;
         }
         let text = std::fs::read_to_string(crate::root()?.join(file))?;

@@ -4,7 +4,8 @@
 use crate::process::{cargo, logged};
 use crate::rules::{self, Found};
 use crate::tree::{Snapshot, mark_passed};
-use crate::{Fallible, Tier, api, say, wasm};
+use crate::{Fallible, Tier, api, docs, say, traced, wasm};
+use std::time::SystemTime;
 
 /// What a check decided, and what to say of it.
 pub(crate) struct Outcome {
@@ -74,6 +75,7 @@ pub(crate) fn run(tier: Tier) -> Fallible<bool> {
 
 /// Each check in order, each one's line said as it ends; on a full pass, the stamp.
 fn check(tier: Tier, gate: &mut Gate) -> Fallible<()> {
+    let started = SystemTime::now();
     let files = rules::files()?;
     say(format!("lines: {}", rules::line_counts(&files)?))?;
     let start = Snapshot::take()?;
@@ -92,8 +94,14 @@ fn check(tier: Tier, gate: &mut Gate) -> Fallible<()> {
             outcome
         }),
     )?;
+    gate.record("doc-blocks", docs::blocks(&files).map(|found| Outcome::found(found, "SOUND")))?;
     gate.record("fmt", plain("fmt", ["fmt", "--all", "--check"]))?;
     gate.record("test", test())?;
+    gate.record(
+        "claims",
+        traced::claims(&files, started)
+            .map(|(found, tags)| counted(found, tags, "tags", "RESIDUE")),
+    )?;
     gate.record("clippy", clippy_forbidding())?;
     gate.record(
         "clippy-wasm-host",
@@ -109,7 +117,15 @@ fn check(tier: Tier, gate: &mut Gate) -> Fallible<()> {
     gate.record("doc", doc())?;
     gate.record("public-api", api::differences().map(|found| Outcome::found(found, "SOUND")))?;
     if tier == Tier::Full {
-        wasm::run(gate)?;
+        if wasm::run(gate)? {
+            let upstream = traced::upstream(&files, started);
+            gate.record(
+                "traced",
+                upstream.map(|(found, cases)| counted(found, cases, "cases", "SOUND")),
+            )?;
+        } else {
+            say("traced: not run (no conformance results from this run)")?;
+        }
     } else {
         say("wasm+conformance: skipped (fast tier)")?;
     }
@@ -123,6 +139,13 @@ fn check(tier: Tier, gate: &mut Gate) -> Fallible<()> {
         gate.record("stamp", stamped)?;
     }
     Ok(())
+}
+
+/// A check's outcome, with how many things it checked.
+fn counted(found: Found, checked: usize, what: &str, kind: &str) -> Outcome {
+    let mut outcome = Outcome::found(found, kind);
+    outcome.detail = format!("{what}={checked}: {}", outcome.detail);
+    outcome
 }
 
 /// A cargo command whose exit code is its outcome.

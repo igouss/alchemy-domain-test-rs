@@ -4,5 +4,7 @@
 mod decisions;
 mod enforced_invariants;
 mod relations;
+#[path = "../support/snapshot.rs"]
+mod snapshot;
 mod todo;
 mod upstream;

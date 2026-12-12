@@ -1,5 +1,6 @@
 //! The todo service's page, its entries written as an array literal.
 
+use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::driver::AppDriver;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::query::{Page, PageOptions};
@@ -23,16 +24,7 @@ fn a_page_a_story_expects_pastes_back() {
             },
         );
     let printed = written.to_string();
-    assert_eq!(
-        printed,
-        [
-            "Story::new()",
-            "    .when(AddTodo { id: \"t-1\", title: \"milk\" })",
-            "    .when(AddTodo { id: \"t-2\", title: \"eggs\" })",
-            "    .query_page(Todos, (), PageOptions::new().take(1), Page { entries: [Todo { id: \"t-1\", title: \"milk\", done: false, added: \"2026-01-01T00:00:00.000Z\" }], cursor: Some(\"t-1\") })",
-        ]
-        .join("\n")
-    );
+    assert_snapshot!("a_page_a_story_expects_pastes_back", printed);
     let pasted = Story::new()
         .when(AddTodo { id: "t-1", title: "milk" })
         .when(AddTodo { id: "t-2", title: "eggs" })

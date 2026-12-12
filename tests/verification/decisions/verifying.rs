@@ -2,6 +2,7 @@
 //! its own rules (upstream's decision `transitions`).
 
 use super::{Deposit, TransferMoney, in_memory, transfer};
+use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::verify::prover::Unproved;
 use alchemy_domain_test::verify::{RuleId, RuleKind, Standing};
@@ -100,11 +101,5 @@ fn a_step_that_breaks_a_decisions_rule_is_found_with_its_story() {
         .commands([act(PayWithFee { from: "a", to: "b", amount: 1 })])
         .run()
         .expect_err("a fee is not conserved");
-    assert!(
-        failed.message.starts_with(
-            "PayWithFee.MoneyIsConserved (transition) is broken: PayWithFee { from: \"a\", to: \"b\", amount: 1 } went from Purse/a 0, Purse/b 0 to Purse/a -2, Purse/b 1"
-        ),
-        "{}",
-        failed.message
-    );
+    assert_snapshot!("a_step_that_breaks_a_decisions_rule_is_found_with_its_story", failed.message);
 }

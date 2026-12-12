@@ -1,0 +1,10 @@
+Baton.OneOperatorPassesIt (transition) is broken: Pass went from Baton/b-1 Held { by: Some("sam") } to Baton/b-1 Held { by: Some("guest") }
+  The sequence that breaks it, as a story:
+    Story::new()
+        .provide(Operator("sam"))
+        .when(Pass)
+        .provide(Operator("guest"))
+        .when(Pass)
+
+  ✗ Baton.OneOperatorPassesIt (transition): broken, looked at 10 times
+  6 sequences run

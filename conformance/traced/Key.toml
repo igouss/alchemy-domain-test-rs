@@ -1,0 +1,11 @@
+# What became of each case of Key.test.ts that does not pass on the wasm runtime: the Rust
+# tests that pin it, or what is not ported (a phrase of docs/what-is-not-ported.md), or both.
+file = "packages/integration-tests/test/Domain/Key.test.ts"
+
+[[case]]
+name = "Domain keyed by a schema is read, watched and listed by its key"
+not_ported = "a client's live reads, `watch` (a key's state as it changes)"
+
+[[case]]
+name = "Domain keyed by a schema is served through an Api by its key"
+not_ported = "Apis, CLIs and MCP tools"

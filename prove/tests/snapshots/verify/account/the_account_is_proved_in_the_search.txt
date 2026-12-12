@@ -1,0 +1,28 @@
+  ✓ Account.NeverOverdrawn (invariant): proved, looked at 22 times
+  ✓ Account.WithinDailyLimit (invariant): proved, looked at 22 times
+  ✓ Account.AClosedAccountStaysClosed (transition): proved, looked at 20 times
+  ✓ Account.AFrozenAccountStaysFrozen (transition): proved, looked at 20 times
+  ✓ Account.MoneyLeavesOnlyByWithdrawalOrTransfer (transition): proved, looked at 20 times
+  ✓ Account.OnlyAnAgentChangesTheOwner (transition): proved, looked at 20 times
+  ! Account.DepositMoney dies: Int addition overflowed, on DepositMoney { account_id: "", amount: 8320 } from Open(Open { customer_id: "!0!", owner: "", balance: 9223372036854775556, frozen: None, today: Today { day: "1080-05-30T18:28:09.344Z", withdrawn: -9223372036854675807 } }), a state the rules allow
+      Story::new()
+          .clock("1980-03-29T20:19:00.225Z")
+          // from Open(Open { customer_id: "!0!", owner: "", balance: 9223372036854775556, frozen: None, today: Today { day: "1080-05-30T18:28:09.344Z", withdrawn: -9223372036854675807 } }), a state the rules allow
+          .provide(Customer("!0!"))
+          .when(DepositMoney { account_id: "", amount: 8320 })  // dies: Int addition overflowed
+  ! Account.CreditTransfer dies: Int addition overflowed, on CreditTransfer { account_id: "", transfer_id: "", amount: 2147483675 } from Open(Open { customer_id: "", owner: "", balance: 9223372034707292192, frozen: None, today: Today { day: "1969-12-23T02:12:16.000Z", withdrawn: -2147383647 } }), a state the rules allow
+      Story::new()
+          .clock("1978-01-20T15:38:10.305Z")
+          // from Open(Open { customer_id: "", owner: "", balance: 9223372034707292192, frozen: None, today: Today { day: "1969-12-23T02:12:16.000Z", withdrawn: -2147383647 } }), a state the rules allow
+          .when(CreditTransfer { account_id: "", transfer_id: "", amount: 2147483675 })  // dies: Int addition overflowed
+  ! Account.RefundTransfer dies: Int addition overflowed, on RefundTransfer { account_id: "", transfer_id: "", amount: 2147491840 } from Open(Open { customer_id: "", owner: "", balance: 9223372034707292160, frozen: None, today: Today { day: "1969-12-23T02:12:16.000Z", withdrawn: -2147383647 } }), a state the rules allow
+      Story::new()
+          .clock("1995-06-23T12:18:38.721Z")
+          // from Open(Open { customer_id: "", owner: "", balance: 9223372034707292160, frozen: None, today: Today { day: "1969-12-23T02:12:16.000Z", withdrawn: -2147383647 } }), a state the rules allow
+          .when(RefundTransfer { account_id: "", transfer_id: "", amount: 2147491840 })  // dies: Int addition overflowed
+  ! Account.RecordSettlement dies: Int addition overflowed, on RecordSettlement { account_id: "", settlement_id: "", amount: 2147483648 } from Open(Open { customer_id: "", owner: "", balance: 9223372034711490566, frozen: None, today: Today { day: "1080-05-30T18:28:09.344Z", withdrawn: -9223372036854675807 } }), a state the rules allow
+      Story::new()
+          .clock("2030-05-02T13:20:15.361Z")
+          // from Open(Open { customer_id: "", owner: "", balance: 9223372034711490566, frozen: None, today: Today { day: "1080-05-30T18:28:09.344Z", withdrawn: -9223372036854675807 } }), a state the rules allow
+          .when(RecordSettlement { account_id: "", settlement_id: "", amount: 2147483648 })  // dies: Int addition overflowed
+  25 sequences run

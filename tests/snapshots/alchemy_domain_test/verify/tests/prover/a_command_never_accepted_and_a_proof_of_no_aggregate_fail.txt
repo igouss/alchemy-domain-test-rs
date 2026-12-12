@@ -1,0 +1,5 @@
+Count.Add is never accepted: no state the invariants allow lets it record an event
+a proof is of Elsewhere, which is not an aggregate of the model Counting
+
+  ✓ Count.NonNegative (invariant): proved, looked at 7 times
+  8 sequences run

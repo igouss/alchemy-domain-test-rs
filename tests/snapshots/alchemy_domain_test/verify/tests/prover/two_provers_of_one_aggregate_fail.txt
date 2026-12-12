@@ -1,0 +1,4 @@
+Count is proved by more than one prover: give Verify one for each aggregate
+
+  ✓ Count.NonNegative (invariant): proved, looked at 0 times
+  0 sequences run

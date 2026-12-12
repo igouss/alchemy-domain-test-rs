@@ -5,6 +5,8 @@
 mod clock;
 mod not_followed;
 mod ranges;
+#[path = "../../../tests/support/snapshot.rs"]
+mod snapshot;
 mod verdicts;
 
 use alchemy_domain_test::prelude::*;

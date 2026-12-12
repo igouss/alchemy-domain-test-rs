@@ -4,6 +4,7 @@
 //! `tests/upstream/verify.rs`.
 
 use super::{count_and_clear, counters, rule};
+use crate::snapshot::assert_snapshot;
 use alchemy_domain_prove::Prove;
 use alchemy_domain_test::model::DefinitionError;
 use alchemy_domain_test::prelude::*;
@@ -21,36 +22,7 @@ fn an_aggregate_is_proved_and_searched_in_one_call() {
         .run()
         .expect_err("Clear takes the count down");
     // Counting past the largest `i64` dies, where upstream's integers have no largest.
-    assert_eq!(
-        not.message,
-        [
-            "Counter.NeverGoesDown (transition) is broken: Clear { id: \"c-1\" } went from Counter/c-1 CounterState { count: 1 } to Counter/c-1 CounterState { count: 0 }",
-            "  The sequence that breaks it, as a story:",
-            "    Story::new()",
-            "        .provide(Operator { admin: false })",
-            "        .when(Count { id: \"c-1\", by: 1 })",
-            "        .when(Clear { id: \"c-1\" })",
-            "Counter.OnlyAnAdminClears (transition) is broken: Clear { id: \"c-1\" } went from Counter/c-1 CounterState { count: 1 } to Counter/c-1 CounterState { count: 0 }",
-            "  The sequence that breaks it, as a story:",
-            "    Story::new()",
-            "        .provide(Operator { admin: false })",
-            "        .when(Count { id: \"c-1\", by: 1 })",
-            "        .when(Clear { id: \"c-1\" })",
-            "",
-            "  ✓ Counter.NotNegative (invariant): proved, looked at 2421 times",
-            "  ✗ Counter.NeverGoesDown (transition): broken, looked at 1162 times",
-            "  ✓ Counter.CountsWhatItWasAsked (transition): proved, looked at 1162 times",
-            "  ✗ Counter.OnlyAnAdminClears (transition): broken, looked at 1162 times",
-            "  ! Counter.Count dies: Int addition overflowed, on Count { id: \"\", by: 3479878695385726976 } from CounterState { count: 7786728566154084353 }, a state the rules allow",
-            "      Story::new()",
-            "          .clock(\"1995-08-06T19:06:13.890Z\")",
-            "          // from CounterState { count: 7786728566154084353 }, a state the rules allow",
-            "          .provide(Operator { admin: false })",
-            "          .when(Count { id: \"\", by: 3479878695385726976 })  // dies: Int addition overflowed",
-            "  212 sequences run",
-        ]
-        .join("\n")
-    );
+    assert_snapshot!("an_aggregate_is_proved_and_searched_in_one_call", not.message);
 }
 
 // ------------------------------------------------------------ money reserved, then captured (test/fixtures/Escrow.aggregate.ts)
@@ -213,36 +185,9 @@ fn a_rule_true_and_not_proved_says_which_state_the_proof_started_from() {
     // Upstream's solver starts from { balance: 0, reserved: 1 }; z3 here picks these.
     assert_eq!(found.state, "Hold { balance: 37, reserved: 54 }");
     // `Int` arithmetic is checked: each command dies past the largest `i64`.
-    assert_eq!(
-        report.to_string(),
-        [
-            "  ✓ Escrow.NeverOverdrawn (invariant): checked, looked at 2164 times",
-            "      not proved: Capture { id: \"\" } breaks it from Hold { balance: 37, reserved: 54 }, a state the rules allow",
-            "      No sequence that was run reaches that state. If none can, say so in an invariant, and this one is proved.",
-            "      From that state, as a story:",
-            "        Story::new()",
-            "            .clock(\"1970-01-01T00:00:00.038Z\")",
-            "            // from Hold { balance: 37, reserved: 54 }, a state the rules allow",
-            "            .when(Capture { id: \"\" })",
-            "            .then(&Escrow::at(\"\"), [Captured])",
-            "  ! Escrow.Pay dies: Int addition overflowed, on Pay { id: \"\", amount: 7175363414506618880 } from Hold { balance: 2306130084827758593, reserved: 0 }, a state the rules allow",
-            "      Story::new()",
-            "          .clock(\"2031-07-24T17:26:00.962Z\")",
-            "          // from Hold { balance: 2306130084827758593, reserved: 0 }, a state the rules allow",
-            "          .when(Pay { id: \"\", amount: 7175363414506618880 })  // dies: Int addition overflowed",
-            "  ! Escrow.Reserve dies: Int addition overflowed, on Reserve { id: \"\", amount: 4080261262397669376 } from Hold { balance: 1814, reserved: 5215469670116622337 }, a state the rules allow",
-            "      Story::new()",
-            "          .clock(\"1970-01-15T21:47:16.117Z\")",
-            "          // from Hold { balance: 1814, reserved: 5215469670116622337 }, a state the rules allow",
-            "          .when(Reserve { id: \"\", amount: 4080261262397669376 })  // dies: Int addition overflowed",
-            "  ! Escrow.Capture dies: Int subtraction overflowed, on Capture { id: \"\" } from Hold { balance: 3221231905, reserved: -9223372034707294210 }, a state the rules allow",
-            "      Story::new()",
-            "          .clock(\"1978-01-27T14:08:02.597Z\")",
-            "          // from Hold { balance: 3221231905, reserved: -9223372034707294210 }, a state the rules allow",
-            "          .when(Capture { id: \"\" })  // dies: Int subtraction overflowed",
-            "  220 sequences run",
-        ]
-        .join("\n")
+    assert_snapshot!(
+        "a_rule_true_and_not_proved_says_which_state_the_proof_started_from",
+        report.to_string()
     );
     // With the rule that rules that state out written down, both are proved.
     let covered =

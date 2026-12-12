@@ -2,6 +2,7 @@
 //! value.
 
 use super::{failure, in_memory, opened, withdraw};
+use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::dynamic::{Dialect, RustDialect, Term, Val};
 use alchemy_domain_test::prelude::*;
 use bank_domain::*;
@@ -55,23 +56,7 @@ fn a_dialect_writes_the_report() {
         failed.reason(),
         "Then: on Account/a-1\n  expected [anyOrder(<MoneyWithdrawn { amount: 30, balance_after: 60 }>)]\n  actual   [<MoneyWithdrawn { amount: 30, balance_after: 70 }>]"
     );
-    assert_eq!(
-        failed.to_string(),
-        [
-            "Then: on Account/a-1",
-            "  expected [anyOrder(<MoneyWithdrawn { amount: 30, balance_after: 60 }>)]",
-            "  actual   [<MoneyWithdrawn { amount: 30, balance_after: 70 }>]",
-            "",
-            "  ✓ 1 Provide    CurrentActor",
-            "  ✓ 2 Given      Account/a-1: AccountOpened, MoneyDeposited",
-            "  ✓ 3 When       WithdrawMoney",
-            "  ✗ 4 Then       Account/a-1: expected any(MoneyWithdrawn)",
-            "                              got      MoneyWithdrawn",
-            "  events so far",
-            "    Account/a-1: AccountOpened → MoneyDeposited → MoneyWithdrawn",
-        ]
-        .join("\n")
-    );
+    assert_snapshot!("a_dialect_writes_the_report", failed.to_string());
 }
 
 /// Upstream: Story.test.ts "a report never prints a redacted value"

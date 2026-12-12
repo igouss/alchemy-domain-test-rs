@@ -2,6 +2,7 @@
 //! hold what a client does and sees.
 
 use super::{crud_bank, model_bank, open};
+use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::query::{Page, PageOptions};
 use bank_domain::*;
@@ -166,19 +167,9 @@ fn what_a_command_sets_off_failing_kills_the_model_taken_a_command_at_a_time() {
         .walks(0, 0)
         .run()
         .expect_err("the policy died");
-    assert_eq!(
-        not.message,
-        [
-            "the system never dies is broken: RecordSettlement { account_id: \"a-1\", settlement_id: \"st-1\", amount: 500 } died: what it set off failed: policy SettlementRefund ← SettlementOnClosedAccount (Account/a-1#1) died: Payments.refund is called, and the host has no adapter for it",
-            "  The shortest sequence found that breaks it (1 command: every shorter sequence was run), as a story:",
-            "    Story::new()",
-            "        .provide(Customer(\"sam\"))",
-            "        .when(RecordSettlement { account_id: \"a-1\", settlement_id: \"st-1\", amount: 500 })",
-            "",
-            "  ✗ the system never dies: broken, looked at 8 times",
-            "  6 sequences run: every sequence of up to 2 commands, and no walks",
-        ]
-        .join("\n")
+    assert_snapshot!(
+        "what_a_command_sets_off_failing_kills_the_model_taken_a_command_at_a_time",
+        not.message
     );
 }
 

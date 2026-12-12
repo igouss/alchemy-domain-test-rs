@@ -38,14 +38,16 @@ fn expected() -> Fallible<Expected> {
     })
 }
 
-pub(crate) fn run(gate: &mut Gate) -> Fallible<()> {
+/// Builds, then runs the smoke test and the conformance run, each recorded; true when this run
+/// wrote conformance results.
+pub(crate) fn run(gate: &mut Gate) -> Fallible<bool> {
     let start = SystemTime::now();
     let built = build(start);
     let fresh = built.as_ref().is_ok_and(|outcome| outcome.passed);
     gate.record("wasm-build", built)?;
     if !fresh {
         say("smoke, conformance: not run (no fresh wasm build to run them on)")?;
-        return Ok(());
+        return Ok(false);
     }
     let expected = expected();
     let (smoke_wanted, conformance_wanted) = match &expected {
@@ -57,7 +59,7 @@ pub(crate) fn run(gate: &mut Gate) -> Fallible<()> {
         "conformance",
         conformance_wanted.map_err(Into::into).and_then(|wanted| conformance(start, wanted)),
     )?;
-    Ok(())
+    Ok(fresh_results(start)? == RESULTS.len())
 }
 
 /// wasm/build.sh: it exits 0, says it built both packages, and both `_bg.wasm` files are newer
@@ -102,19 +104,30 @@ fn conformance(start: SystemTime, wanted: &str) -> Fallible<Outcome> {
         "--maxWorkers=2",
     ]);
     let ran = logged("conformance", npm)?;
+    let fresh = fresh_results(start)?;
+    let mut count = command("node")?;
+    count.args(["conformance/scripts/count-wasm.mjs", "conformance/results"]);
+    let counted =
+        if fresh == RESULTS.len() { read(count)?.trim().to_string() } else { "not counted".into() };
+    let passed = ran.succeeded() && fresh == RESULTS.len() && counted == wanted;
+    let detail =
+        format!("{} fresh={fresh}/{} {counted} (expected {wanted})", ran.exit(), RESULTS.len());
+    Ok(Outcome::of(passed, detail))
+}
+
+/// The files of conformance/results/ a run writes.
+const RESULTS: [&str; 2] = ["wasm-story.json", "wasm-story.trace.jsonl"];
+
+/// How many of `RESULTS` are newer than `start`.
+fn fresh_results(start: SystemTime) -> Fallible<usize> {
     let results = root()?.join("conformance/results");
     let mut fresh = 0;
-    for name in ["wasm-story.json", "wasm-story.trace.jsonl"] {
+    for name in RESULTS {
         if newer(&results.join(name), start)? {
             fresh += 1;
         }
     }
-    let mut count = command("node")?;
-    count.args(["conformance/scripts/count-wasm.mjs", "conformance/results"]);
-    let counted =
-        if fresh == 2 { read(count)?.trim().to_string() } else { "not counted".to_string() };
-    let passed = ran.succeeded() && fresh == 2 && counted == wanted;
-    Ok(Outcome::of(passed, format!("{} fresh={fresh}/2 {counted} (expected {wanted})", ran.exit())))
+    Ok(fresh)
 }
 
 fn newer(path: &Path, start: SystemTime) -> Fallible<bool> {

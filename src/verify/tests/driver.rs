@@ -6,6 +6,7 @@ use crate::driver::{App, AppDriver, Asks, Sends};
 use crate::model::Services;
 use crate::prelude::*;
 use crate::query::PageOptions;
+use crate::snapshot::assert_snapshot;
 use crate::story::{Probe, Violation};
 use crate::verify::{Answered, Found};
 use alchemy_domain_derive::story;
@@ -125,16 +126,7 @@ impl Sends<Bump> for Down {
 #[test]
 fn with_no_commands_nothing_is_verified() {
     let not = Verify::driver(&counter(1)).run().expect_err("no commands");
-    assert_eq!(
-        not.message,
-        [
-            "no commands were given: name the commands callers can send with .commands([act(...)])",
-            "",
-            "  ? the system never dies: unseen, looked at 0 times",
-            "  0 sequences run: no length of sequence run in full, and no walks",
-        ]
-        .join("\n")
-    );
+    assert_snapshot!("with_no_commands_nothing_is_verified", not.message);
 }
 
 #[test]
@@ -145,19 +137,7 @@ fn a_death_is_reported_with_the_shortest_sequence_to_it() {
         .walks(0, 0)
         .run()
         .expect_err("a bump down dies");
-    assert_eq!(
-        not.message,
-        [
-            "the system never dies is broken: Bump(-1) died: a bump down",
-            "  The shortest sequence found that breaks it (1 command: every shorter sequence was run), as a story:",
-            "    Story::new()",
-            "        .when(Bump(-1))",
-            "",
-            "  ✗ the system never dies: broken, looked at 8 times",
-            "  6 sequences run: every sequence of up to 2 commands, and no walks",
-        ]
-        .join("\n")
-    );
+    assert_snapshot!("a_death_is_reported_with_the_shortest_sequence_to_it", not.message);
 }
 
 #[test]
@@ -168,19 +148,7 @@ fn a_panic_in_a_handler_is_a_death() {
         .walks(0, 0)
         .run()
         .expect_err("a bump of nothing panics");
-    assert_eq!(
-        not.message,
-        [
-            "the system never dies is broken: Bump(0) panicked: a bump of nothing",
-            "  The shortest sequence found that breaks it (1 command: every shorter sequence was run), as a story:",
-            "    Story::new()",
-            "        .when(Bump(0))",
-            "",
-            "  ✗ the system never dies: broken, looked at 4 times",
-            "  6 sequences run: every sequence of up to 2 commands, and no walks",
-        ]
-        .join("\n")
-    );
+    assert_snapshot!("a_panic_in_a_handler_is_a_death", not.message);
 }
 
 #[test]
@@ -189,16 +157,7 @@ fn a_session_that_does_not_start_stops_the_search() {
         .commands([act(Bump(1))])
         .run()
         .expect_err("no session");
-    assert_eq!(
-        not.message,
-        [
-            "the system could not start a session: no database",
-            "",
-            "  ? the system never dies: unseen, looked at 0 times",
-            "  1 sequence run: no length of sequence run in full, and no walks",
-        ]
-        .join("\n")
-    );
+    assert_snapshot!("a_session_that_does_not_start_stops_the_search", not.message);
 }
 
 #[test]
@@ -208,16 +167,7 @@ fn a_budget_that_runs_out_leaves_the_search_undone() {
         .budget(3)
         .run()
         .expect_err("the budget ran out");
-    assert_eq!(
-        not.message,
-        [
-            "the budget of 3 sequences ran out before every sequence of 2 commands was run",
-            "",
-            "  ✓ the system never dies: checked, looked at 4 times",
-            "  3 sequences run: every sequence of up to 1 command, and no walks",
-        ]
-        .join("\n")
-    );
+    assert_snapshot!("a_budget_that_runs_out_leaves_the_search_undone", not.message);
 }
 
 #[test]
@@ -232,20 +182,7 @@ fn an_invariant_whose_query_dies_is_a_death() {
         .invariant("AsksWhatIsMissing", missing)
         .run()
         .expect_err("the query dies");
-    assert_eq!(
-        not.message,
-        [
-            "the system never dies is broken: AsksWhatIsMissing asked a query that died: the app does not list the query Missing in its Queries",
-            "  The shortest sequence found that breaks it (0 commands: on a fresh session), as a story:",
-            "    Story::new()",
-            "        .holds(\"AsksWhatIsMissing\", /* the check */)",
-            "",
-            "  ? AsksWhatIsMissing (invariant): unseen, looked at 0 times",
-            "  ✗ the system never dies: broken, looked at 202 times",
-            "  202 sequences run: every sequence of up to 2 commands, and 200 walks of 12 commands (seed 1)",
-        ]
-        .join("\n")
-    );
+    assert_snapshot!("missing", not.message);
 }
 
 #[test]
@@ -267,24 +204,7 @@ fn a_reply_the_reference_does_not_give_is_a_divergence() {
     breach.story.check_on(&reference);
     let failed = breach.story.outcome_on(&counter(1)).expect_err("it replies 1");
     assert_eq!(failed.reason(), "Replied: expected 2, got 1");
-    assert_eq!(
-        not.message,
-        [
-            "the system answers as its reference does is broken: they answer Bump(1) differently",
-            "    the system    replied 1",
-            "    the reference replied 2",
-            "  The shortest sequence found that breaks it (1 command: every shorter sequence was run), as a story, asserting what the reference answers:",
-            "    Story::new()",
-            "        .when(Bump(1))",
-            "        .replied(2)",
-            "",
-            "  ✓ the system never dies: checked, looked at 3 times",
-            "  ✗ the system answers as its reference does: broken, looked at 2 times",
-            "  ✓ the reference never dies: checked, looked at 2 times",
-            "  2 sequences run: every sequence of up to 2 commands, and no walks",
-        ]
-        .join("\n")
-    );
+    assert_snapshot!("a_reply_the_reference_does_not_give_is_a_divergence", not.message);
 }
 
 #[test]
@@ -298,21 +218,7 @@ fn a_reference_that_dies_is_no_reference() {
         .probe(Total, ())
         .run()
         .expect_err("the reference dies");
-    assert_eq!(
-        not.message,
-        [
-            "the reference never dies is broken: the reference died on Bump(-1): a bump down",
-            "  The shortest sequence found that breaks it (1 command: every shorter sequence was run), as a story:",
-            "    Story::new()",
-            "        .when(Bump(-1))",
-            "",
-            "  ✓ the system never dies: checked, looked at 4 times",
-            "  ✓ the system answers as its reference does: checked, looked at 2 times",
-            "  ✗ the reference never dies: broken, looked at 4 times",
-            "  2 sequences run: every sequence of up to 2 commands, and no walks",
-        ]
-        .join("\n")
-    );
+    assert_snapshot!("a_reference_that_dies_is_no_reference", not.message);
 }
 
 /// Who is calling, as a request's middleware provides it.
@@ -440,16 +346,7 @@ fn what_is_provided_reaches_every_command_query_and_check_and_starts_each_story(
         .run()
         .expect_err("kim is greeted");
     let breach = (not.report.properties[1].breach.as_ref()).expect("a divergence");
-    assert_eq!(
-        breach.story.to_string(),
-        [
-            "Story::new()",
-            "    .provide(Caller(\"kim\"))",
-            "    .when(Hello)",
-            "    .replied(\"sam\")",
-        ]
-        .join("\n")
-    );
+    assert_snapshot!("sam_calls", breach.story.to_string());
     breach.story.check_on(&reference);
     let failed = breach.story.outcome_on(&greeter()).expect_err("kim is greeted");
     assert_eq!(failed.reason(), "Replied: expected \"sam\", got \"kim\"");

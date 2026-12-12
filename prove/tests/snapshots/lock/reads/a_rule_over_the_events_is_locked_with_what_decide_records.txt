@@ -1,0 +1,6 @@
+Gauge.EndsAtTheLevelSet says less than the rule locked in events.lock: GaugeState { level: _ } → GaugeState { level: _ } on Set { to: _ } recording [_] with Operator { admin: false } passes it now, and the locked rule refuses it
+to change a rule on purpose, run the test once with UPDATE_VERIFY_LOCK=1: it locks each rule as it is written, and says which
+
+  ✓ Gauge.NonNegative (invariant): proved, looked at 9 times
+  ✓ Gauge.EndsAtTheLevelSet (transition): proved, looked at 9 times
+  4 sequences run

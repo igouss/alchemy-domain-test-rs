@@ -1,0 +1,3 @@
+  ✓ TheCountsAddUp (invariant): checked, looked at 33 times
+  ✓ the system never dies: checked, looked at 54 times
+  12 sequences run: every sequence of up to 2 commands, and no walks

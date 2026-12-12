@@ -3,6 +3,7 @@
 //! and a request context a command declares, which `Verify` needs a value of.
 
 use super::{Deposit, Ledger, LedgerEvent, LedgerState, Withdraw, rule, rule_standing};
+use crate::snapshot::assert_snapshot;
 use alchemy_domain_prove::Prove;
 use alchemy_domain_test::model::DefinitionError;
 use alchemy_domain_test::prelude::*;
@@ -153,16 +154,7 @@ fn a_context_a_command_declares_needs_a_value_to_verify_with() {
             .prove(Prove::new(Tills))
     };
     let not = tills().run().expect_err("no teller is given");
-    assert_eq!(
-        not.message,
-        [
-            "Pay needs the request context Teller: give Verify a value of it with .provide(..)",
-            "",
-            "  ✓ Tills.NonNegative (invariant): proved, looked at 0 times",
-            "  0 sequences run",
-        ]
-        .join("\n")
-    );
+    assert_snapshot!("a_context_a_command_declares_needs_a_value_to_verify_with", not.message);
     let report =
         tills().provide(Teller { name: "ann" }).run().unwrap_or_else(|not| panic!("{not}"));
     assert_eq!(rule_standing(&report, &RuleId::new("Tills", "NonNegative")), Standing::Proved);
@@ -203,14 +195,5 @@ fn a_command_never_accepted_fails_the_verification() {
         .prove(Prove::new(Repairs))
         .run()
         .expect_err("Repair is never accepted");
-    assert_eq!(
-        not.message,
-        [
-            "Repairs.Repair is never accepted: no state the invariants allow lets it record an event",
-            "",
-            "  ✓ Repairs.NonNegative (invariant): proved, looked at 0 times",
-            "  7 sequences run",
-        ]
-        .join("\n")
-    );
+    assert_snapshot!("a_command_never_accepted_fails_the_verification", not.message);
 }

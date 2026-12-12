@@ -2,6 +2,7 @@
 //! for every command after it, or one computed for each command.
 
 use super::*;
+use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::dynamic::StreamRef;
 use std::cell::Cell;
 
@@ -128,9 +129,9 @@ fn a_failed_story_shows_a_provide_with_step_as_computed_at_each_when() {
         .outcome_on(&counters())
         .expect_err("sam reset it");
     assert_eq!(failed.steps()[0].summary, "Operator = (computed at each when)");
-    assert!(
-        failed.to_string().contains("1 Provide    Operator = (computed at each when)"),
-        "{failed}"
+    assert_snapshot!(
+        "a_failed_story_shows_a_provide_with_step_as_computed_at_each_when",
+        failed.to_string()
     );
 }
 
@@ -191,21 +192,9 @@ fn verify_tries_each_value_of_a_context_and_its_story_provides_each() {
         .walks(0, 0)
         .run()
         .expect_err("guest passes it after sam");
-    assert_eq!(
-        not.message,
-        [
-            "Baton.OneOperatorPassesIt (transition) is broken: Pass went from Baton/b-1 Held { by: Some(\"sam\") } to Baton/b-1 Held { by: Some(\"guest\") }",
-            "  The sequence that breaks it, as a story:",
-            "    Story::new()",
-            "        .provide(Operator(\"sam\"))",
-            "        .when(Pass)",
-            "        .provide(Operator(\"guest\"))",
-            "        .when(Pass)",
-            "",
-            "  ✗ Baton.OneOperatorPassesIt (transition): broken, looked at 10 times",
-            "  6 sequences run",
-        ]
-        .join("\n")
+    assert_snapshot!(
+        "verify_tries_each_value_of_a_context_and_its_story_provides_each",
+        not.message
     );
     // Pasted, it sends the second pass as guest.
     Story::new()

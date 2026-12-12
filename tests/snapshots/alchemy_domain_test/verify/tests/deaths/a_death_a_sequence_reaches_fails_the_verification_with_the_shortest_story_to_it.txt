@@ -1,0 +1,8 @@
+the model's code never dies is broken: attempt to add with overflow
+  The sequence that breaks it, as a story:
+    Story::new()
+        .when(Add(1))
+        .when(Add(9223372036854775807))  // dies: attempt to add with overflow
+
+  ✓ Count.NonNegative (invariant): checked, looked at 4 times
+  4 sequences run

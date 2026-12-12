@@ -1,0 +1,27 @@
+# What became of each case of Projection.test.ts that does not pass on the wasm runtime: the Rust
+# tests that pin it, or what is not ported (a phrase of docs/what-is-not-ported.md), or both.
+file = "packages/integration-tests/test/Domain/Projection.test.ts"
+
+[[case]]
+name = "Domain Projection batches a key's inputs and reads your own write with caughtUp"
+not_ported = "`batch` hands the handler up to `size` inputs of one key at once"
+
+[[case]]
+name = "Domain Projection serves a stream through an Api, judged by validate"
+tests = ["tests/platform/host/reads.rs::a_stream_is_peeked_at_and_listed_as_its_validator_judges_the_caller"]
+
+[[case]]
+name = "Domain Projection a query waits for a stream in waitsFor through the projection that writes it"
+not_ported = "`waitsFor` is declared and checked, and waits for nothing"
+
+[[case]]
+name = "Domain Projection caughtUp waits for a projection fed by a view, and by a view over a view"
+not_ported = "And `caughtUp`"
+
+[[case]]
+name = "Domain Projection caughtUp on the story platform waits until the view's delivery has run"
+not_ported = "And `caughtUp`"
+
+[[case]]
+name = "Domain Projection refuses a second writer for one stream"
+tests = ["tests/stories/failures/definitions.rs::a_declaration_lists_every_problem"]

@@ -2,6 +2,7 @@
 //! every order, and `any_order` and `in_order` fail in the order that does not hold.
 
 use super::{StartTrial, Trial, TrialEvent, start, started, trial_started};
+use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::story::{After, StepStatus, WhiteBox};
 use std::cell::RefCell;
@@ -293,7 +294,7 @@ fn any_order_counts_each_event_once() {
         .then(&Registry::at("all"), [any_order([recorded("b"), recorded("b"), recorded("b")])])
         .outcome_on(&writers())
         .expect_err("two were recorded");
-    assert!(failed.reason().starts_with("Then: on Registry/all\n"), "{failed}");
+    assert_snapshot!("any_order_counts_each_event_once", failed.reason());
 }
 
 /// Upstream: StoryOrder.test.ts "a group consumes its events, and later steps assert the rest"
@@ -400,25 +401,7 @@ fn groups_nest() {
         )
         .outcome_on(&writers())
         .expect_err("r2 is not before r1");
-    assert_eq!(
-        failed.to_string(),
-        [
-            "Then: on Registry/all",
-            "  expected [any_order(in_order(Recorded { trial: \"2\" }, Recorded { trial: \"1\" }), in_order(Admitted { trial: \"2\" }, Admitted { trial: \"1\" })), Recorded { trial: \"3\" }]",
-            "  actual   [Recorded { trial: \"1\" }, Admitted { trial: \"2\" }, Recorded { trial: \"2\" }, Admitted { trial: \"1\" }, Recorded { trial: \"3\" }]",
-            "",
-            "  ✓ 1 When       Write { event: Recorded { trial: \"1\" } }",
-            "  ✓ 2 When       Write { event: Admitted { trial: \"2\" } }",
-            "  ✓ 3 When       Write { event: Recorded { trial: \"2\" } }",
-            "  ✓ 4 When       Write { event: Admitted { trial: \"1\" } }",
-            "  ✓ 5 When       Write { event: Recorded { trial: \"3\" } }",
-            "  ✗ 6 Then       Registry/all: expected any_order(in_order(Recorded { trial: \"2\" }, Recorded { trial: \"1\" }), in_order(…",
-            "                               got      Recorded { trial: \"1\" }, Admitted { trial: \"2\" }, Recorded { trial: \"2\" }, Admi…",
-            "  events so far",
-            "    Registry/all: Recorded → Admitted → Recorded → Admitted → Recorded",
-        ]
-        .join("\n")
-    );
+    assert_snapshot!("groups_nest", failed.to_string());
     let failed = story()
         .then(&all, [recorded("1"), admitted("2")])
         .outcome_on(&writers())

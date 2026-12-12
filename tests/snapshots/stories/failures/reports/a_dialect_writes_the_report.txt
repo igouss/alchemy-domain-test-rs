@@ -1,0 +1,11 @@
+Then: on Account/a-1
+  expected [anyOrder(<MoneyWithdrawn { amount: 30, balance_after: 60 }>)]
+  actual   [<MoneyWithdrawn { amount: 30, balance_after: 70 }>]
+
+  ✓ 1 Provide    CurrentActor
+  ✓ 2 Given      Account/a-1: AccountOpened, MoneyDeposited
+  ✓ 3 When       WithdrawMoney
+  ✗ 4 Then       Account/a-1: expected any(MoneyWithdrawn)
+                              got      MoneyWithdrawn
+  events so far
+    Account/a-1: AccountOpened → MoneyDeposited → MoneyWithdrawn

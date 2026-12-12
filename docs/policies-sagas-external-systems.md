@@ -3,6 +3,11 @@ Up: [README.md](../README.md)
 ## Policies, sagas, external systems
 
 ```rust
+# use alchemy_domain_test::prelude::*;
+# use bank_domain::{Account, AccountEvent, Cents, RecordSettlement, Refund, Refunded};
+# fn opened(owner: &str) -> AccountEvent {
+#     AccountEvent::AccountOpened { customer_id: owner.into(), owner: owner.into(), tax_id: Redacted::new(format!("tax-{owner}").into()) }
+# }
 #[derive(Debug, Policy)]
 #[policy(sources(Account))]   // what it reacts to; it is named after its type
 pub struct SettlementRefund;
@@ -18,6 +23,15 @@ impl Reacts<Account> for SettlementRefund {
         }
     }
 }
+# let bank = Model::builder("Bank").aggregate(Account).policy(|_| SettlementRefund).build().unwrap();
+# let a1 = Account::at("a-1");
+# Story::new()
+#     .given(&a1, [opened("sam"), AccountEvent::AccountClosed])
+#     .when(RecordSettlement { account_id: "a-1".into(), settlement_id: "st_1".into(), amount: Cents::new(500) })
+#     .then(&a1, [AccountEvent::SettlementOnClosedAccount { settlement_id: "st_1".into(), amount: Cents::new(500) }])
+#     .call(|refund: &Refund| refund.settlement_id == "st_1")
+#     .succeed::<Refund>(Refunded { refund_id: "re_1".into() })
+#     .check_on(&InMemory::new(bank).stub::<Refund>());
 ```
 
 The bank's `FraudReview` reacts to a view's emitted events instead (`#[policy(sources(Emitted<DailyOutflow>))]`),
@@ -42,30 +56,42 @@ policies and a transfer saga with a compensation, and `tests/` for its stories.
 `schedule(command, due).await` sends a command later: `due` is a `Timestamp`, a `Duration`, or a `Due` with an id of
 the caller's (`Due::after(an_hour).id("expire:h-1")`). Scheduling under an id the instance already has replaces
 that command, pending or already run, so a deadline can be armed again; without an id the command gets one
-derived as a send's, and replaces nothing. The `ScheduleReceipt` has the id; `unschedule(&instance, id)` cancels
+derived as a send's, and replaces nothing. <!-- test: tests/runs/schedules.rs::a_pending_timer_is_replaced_not_doubled --> <!-- test: tests/runs/schedules.rs::schedules_without_an_id_never_replace_each_other --> The `ScheduleReceipt` has the id; `unschedule(&instance, id)` cancels
 the command, or says why it could not (`AlreadyExecuted`, `AlreadyCancelled`, `NotScheduled`), as upstream's
-aggregate client does. Only an aggregate's command is scheduled: a decision's ends the task with a defect
-(`TransferMoney cannot be scheduled`), as upstream's decision client dies.
+aggregate client does. <!-- test: tests/runs/schedules.rs::unscheduling_twice_or_what_was_never_scheduled_fails --> <!-- test: tests/runs/schedules.rs::a_release_after_the_command_fired_is_still_recorded --> Only an aggregate's command is scheduled: a decision's ends the task with a defect
+(`TransferMoney cannot be scheduled`), as upstream's decision client dies. <!-- test: tests/verification/decisions/scheduling.rs::a_decisions_command_cannot_be_scheduled -->
 
 `cx.start(S, key, input).await` returns the saga's `Run`, and `cx.saga(S, key).await` gets one started or not (a
 saga the model does not run ends the task with a defect): `status()`, `signal(G, value)`
 (the run gets the value when it waits for `G`, or at once if it does), and `result().await`, which waits for the
-run to end (a run that dies takes the waiting task with it), as upstream's `Saga.Run` (Saga.ts) does.
+run to end (a run that dies takes the waiting task with it), as upstream's `Saga.Run` (Saga.ts) does. <!-- test: tests/runs/saga_runs.rs::a_run_that_dies_kills_the_policy_waiting_for_it --> <!-- test: tests/runs/saga_runs.rs::a_policy_that_starts_a_saga_the_model_lacks_dies -->
 `interrupt()` stops a run where it waits (upstream's `run.interrupt`, its engine's `interrupt`): a run waiting on a
 signal, a sleep, a call or another run's result stops there, and one between waits at its next; it ends
 `SagaStatus::Interrupted`, which is no death, so a story need not assert it (a `SagaExpected::Died` does not match
-it). A run that has not started, or has ended, is left as it is. What waits for an interrupted run's result is
+it). <!-- test: tests/runs/saga_interrupts.rs::an_interrupted_run_stops_where_it_waits_and_the_story_need_not_assert_it --> <!-- test: tests/runs/saga_interrupts.rs::an_interrupted_run_is_not_one_that_died --> A run that has not started, or has ended, is left as it is. <!-- test: tests/runs/saga_interrupts.rs::interrupting_a_run_not_started_or_ended_leaves_it_as_it_is --> What waits for an interrupted run's result is
 interrupted with it: a saga run ends interrupted too, and a policy's reaction fails the story (`policy P ← E (S#n)
-was interrupted`), as upstream's interrupted reaction is one of its failures. A typed saga is stopped at its
+was interrupted`), as upstream's interrupted reaction is one of its failures. <!-- test: tests/runs/saga_interrupts.rs::a_saga_waiting_for_an_interrupted_run_is_interrupted_with_it --> <!-- test: tests/runs/saga_interrupts.rs::a_policy_waiting_for_an_interrupted_run_fails_interrupted --> A typed saga is stopped at its
 `.await` and dropped, as a Rust future is cancelled; a model defined at run time is told instead (see "Models
 defined at run time"), so it can stop where it waits. Among how a run ends, a death outranks a rejection, which outranks an interruption
-(upstream's `statusOf`): an interrupted run that still returns its output ends interrupted. `Host::interrupt(S, key)`
-does the same from outside.
+(upstream's `statusOf`): an interrupted run that still returns its output ends interrupted. <!-- test: tests/runs/saga_compensations/mod.rs::a_run_interrupted_as_it_returns_its_output_undoes_its_steps --> `Host::interrupt(S, key)`
+does the same from outside. <!-- test: tests/runs/saga_interrupts.rs::a_host_interrupts_a_run_and_its_result_says_so -->
 
 `cx.compensate(undo).await` undoes a step a saga run has done, should the run not complete (upstream's
 `withCompensation`, Saga.ts): register it once the step is done.
 
 ```rust
+# use alchemy_domain_test::prelude::*;
+# use bank_domain::{Account, AccountEvent, Cents, CreditTransfer, CurrentActor, DebitTransfer, RefundTransfer, TransferInput, TransferRefused};
+# fn opened(owner: &str) -> AccountEvent {
+#     AccountEvent::AccountOpened { customer_id: owner.into(), owner: owner.into(), tax_id: Redacted::new(format!("tax-{owner}").into()) }
+# }
+# #[derive(Debug, Saga)]
+# #[saga(input = TransferInput, rejection = TransferRefused)]
+# struct MoveMoney;
+# impl Executes<MoveMoney> for MoveMoney {
+#     async fn run(&self, cx: Effects, key: String, input: TransferInput) -> Result<(), TransferRefused> {
+#         let TransferInput { from, to, amount, requested_by, .. } = input;
+#         let transfer_id = Str::from(key.as_str());
 cx.send(DebitTransfer { account_id: from.clone(), transfer_id: transfer_id.clone(), amount, requested_by })
     .await
     .map_err(TransferRefused::Debit)?;
@@ -75,16 +101,37 @@ cx.compensate(move |cx| async move {
 })
 .await;
 cx.send(CreditTransfer { account_id: to, transfer_id, amount }).await.map_err(|_| TransferRefused::DestinationClosed)?;
+#         Ok(())
+#     }
+# }
+# let bank = Model::builder("Bank").aggregate(Account).saga(MoveMoney, |_| MoveMoney).build().unwrap();
+# let input = TransferInput {
+#     from: "a-1".into(),
+#     to: "a-2".into(),
+#     amount: Cents::new(20),
+#     requested_by: CurrentActor::Customer("sam".into()),
+#     needs_approval: false,
+# };
+# let deposited = AccountEvent::MoneyDeposited { amount: Cents::new(50), balance_after: Int::new(50) };
+# let (t9, amount) = (Str::new("t-9"), Cents::new(20));
+# Story::new()
+#     .given(&Account::at("a-1"), [opened("sam"), deposited])
+#     .given(&Account::at("a-2"), [opened("kim")])
+#     .start(MoveMoney, "t-9", input)
+#     .then(&Account::at("a-1"), [AccountEvent::TransferDebited { transfer_id: t9.clone(), amount, balance_after: Int::new(30) }])
+#     .then(&Account::at("a-2"), [AccountEvent::TransferCredited { transfer_id: t9, amount, balance_after: Int::new(20) }])
+#     .saga(MoveMoney, "t-9", SagaStatus::Completed(()))
+#     .check_on(&InMemory::new(bank));
 ```
 
 When the run is rejected, dies or is interrupted, its compensations run last-first, each handed the run's
 `Effects` (without the services a `with` gave the body), on the run's own task; then the run ends as it would
-have. As upstream's are finalizers, no wait in a compensation is interrupted, and every one runs, even after one
-dies (and one registered while they run). A run that died keeps its own defect; otherwise one whose compensation
+have. <!-- test: tests/runs/saga_compensations/mod.rs::an_interrupted_run_undoes_its_steps_last_first_and_ends_interrupted --> <!-- test: tests/runs/saga_compensations/mod.rs::a_run_that_dies_undoes_its_steps_and_ends_died_with_its_own_defect --> As upstream's are finalizers, no wait in a compensation is interrupted, and every one runs, even after one
+dies (and one registered while they run). <!-- test: tests/runs/saga_compensations/mod.rs::a_compensation_that_dies_does_not_stop_the_ones_registered_before_it --> <!-- test: tests/runs/saga_compensations/mod.rs::a_compensation_registered_while_compensations_run_runs_too --> A run that died keeps its own defect; otherwise one whose compensation
 dies ends `Died` with the first such defect, which a story must assert (`saga Unwind run t-1 died with compensation failed, which no
-step asserts`). A run that completes runs none; one interrupted as it returns its output ends interrupted, and runs
-them. Outside a saga run, `compensate` ends the task with a defect (`a compensation is registered outside a saga
-run`). A run defined at run time registers them the same way; one written in JavaScript undoes what it did itself
+step asserts`). <!-- test: tests/runs/saga_compensations/mod.rs::a_run_that_dies_keeps_its_own_defect_over_its_compensations --> <!-- test: tests/runs/saga_compensations/mod.rs::a_saga_whose_compensation_dies_is_reported_as_a_death --> A run that completes runs none; one interrupted as it returns its output ends interrupted, and runs
+them. <!-- test: tests/runs/saga_compensations/mod.rs::a_run_interrupted_as_it_returns_its_output_undoes_its_steps --> Outside a saga run, `compensate` ends the task with a defect (`a compensation is registered outside a saga
+run`). <!-- test: tests/runs/saga_compensations/mod.rs::a_compensation_outside_a_saga_run_is_a_defect --> A run defined at run time registers them the same way; one written in JavaScript undoes what it did itself
 when its wait rejects with `INTERRUPTED`.
 
 A policy lists its sources (aggregates, or views' emitted events) and implements `Reacts<S>` for each, as a view
@@ -92,7 +139,7 @@ implements `Folds<S>`. It runs in order per key: its source instance, unless `ke
 policy `key` and `keyOf`). `fn keys(trigger: &Trigger<Booking>) -> Vec<To>` sends a trigger to other keys, each
 optionally through a named route (`To::route("guest", id)`); the policy runs once per key and route, with them on
 the `Trigger` (`trigger.key`, `trigger.route`), and triggers for one key run one at a time, whatever instance
-(or source) they come from. A `Trigger` carries its event's envelope too: `seq`, `at`, and the `command_id` and
+(or source) they come from. <!-- test: tests/runs/keyed_policies/one_source.rs::triggers_for_one_key_run_in_order_whatever_instance_they_come_from --> A `Trigger` carries its event's envelope too: `seq`, `at`, and the `command_id` and
 `correlation_id` of the command that recorded it (or that the view key emitting it folded): a policy over a wallet's deposits and the payments that move money out of it and
 into another (routes `out` and `in`) runs each wallet's triggers in turn.
 
@@ -107,5 +154,5 @@ kills the policy or saga run that made the call, as a defect in a real system wo
 (upstream's `String(defect)`, which is how two compare) and may carry the value it died with
 (`Defect::with_value(message, value)`, read back with `defect.value::<T>()`; `Defect::with_val` and `val()` at
 run time): a died run's status (`SagaStatus::Died`, `Host::status`, `Host::deaths`) keeps it, and a task waiting
-for the run's result dies with that same defect, as upstream's `Run.result` does.
+for the run's result dies with that same defect, as upstream's `Run.result` does. <!-- test: tests/platform/host/control.rs::a_died_run_keeps_the_typed_value_it_died_with --> <!-- test: tests/runs/saga_runs.rs::a_run_that_dies_kills_the_policy_waiting_for_it -->
 

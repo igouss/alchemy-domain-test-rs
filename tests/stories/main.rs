@@ -6,6 +6,8 @@ mod later;
 mod literals;
 mod messages;
 mod orders;
+#[path = "../support/snapshot.rs"]
+mod snapshot;
 mod specs;
 mod story;
 mod tags;

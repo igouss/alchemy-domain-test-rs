@@ -1,0 +1,6 @@
+the story has more than 256 orders of concurrent work that commit to the same streams; split it into smaller stories
+
+  ✓ 1 When       StartTrial { id: "t-1", email: "t-1@example.com" }
+  ✓ 2 Then       Trial/t-1: Started { email: "t-1@example.com" }
+  ✓ 3 Then       Registry/all: Recorded { trial: "t-1" }, Recorded { trial: "t-1" }, Recorded { trial: "t-1" }…
+  ✗   end

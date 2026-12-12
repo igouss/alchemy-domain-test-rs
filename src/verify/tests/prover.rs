@@ -1,6 +1,7 @@
 //! `Verify` with a prover, without a solver: a stub stands in for one.
 
 use crate::prelude::*;
+use crate::snapshot::assert_snapshot;
 use crate::verify::prover::{
     CommandProof, Comparison, Death, Fits, Gap, Proof, Proven, Row, RuleProof, Unproved, Verdict,
 };
@@ -170,17 +171,7 @@ fn a_rule_the_prover_does_not_decide_is_checked_and_says_why() {
         .run()
         .expect_err("required, and only checked");
     assert_eq!(not.report.rules[0].standing, Standing::Checked);
-    assert_eq!(
-        not.message,
-        [
-            "Count.NonNegative is required to be proved, and is only checked",
-            "",
-            "  ✓ Count.NonNegative (invariant): checked, looked at 7 times",
-            "      not proved for Add: not decided: too many paths",
-            "  8 sequences run",
-        ]
-        .join("\n")
-    );
+    assert_snapshot!("a_rule_the_prover_does_not_decide_is_checked_and_says_why", not.message);
 }
 
 #[test]
@@ -190,17 +181,7 @@ fn a_command_never_accepted_and_a_proof_of_no_aggregate_fail() {
         .prove(Stub { aggregate: "Elsewhere", ..stub(Verdict::Proved) })
         .run()
         .expect_err("never accepted");
-    assert_eq!(
-        not.message,
-        [
-            "Count.Add is never accepted: no state the invariants allow lets it record an event",
-            "a proof is of Elsewhere, which is not an aggregate of the model Counting",
-            "",
-            "  ✓ Count.NonNegative (invariant): proved, looked at 7 times",
-            "  8 sequences run",
-        ]
-        .join("\n")
-    );
+    assert_snapshot!("a_command_never_accepted_and_a_proof_of_no_aggregate_fail", not.message);
 }
 
 #[derive(
@@ -286,16 +267,9 @@ fn a_command_a_prover_leaves_out_keeps_the_rule_unproved_and_is_named() {
         .require_proved([RuleId::new("Purse", "NonNegative")])
         .run()
         .expect_err("required, and a command is left out");
-    assert_eq!(
-        not.message,
-        [
-            "Purse.NonNegative is required to be proved, and is only checked",
-            "",
-            "  ✓ Purse.NonNegative (invariant): checked, looked at 6 times",
-            "      not proved: Take is a command of Purse that the proof does not cover: its prover left it out",
-            "  6 sequences run",
-        ]
-        .join("\n")
+    assert_snapshot!(
+        "a_command_a_prover_leaves_out_keeps_the_rule_unproved_and_is_named",
+        not.message
     );
     // Matched by type, not by name: a command named `Take` of another type covers nothing.
     let report =
@@ -322,16 +296,7 @@ fn two_provers_of_one_aggregate_fail() {
         .prove(stub(Verdict::Proved))
         .run()
         .expect_err("proved twice");
-    assert_eq!(
-        not.message,
-        [
-            "Count is proved by more than one prover: give Verify one for each aggregate",
-            "",
-            "  ✓ Count.NonNegative (invariant): proved, looked at 0 times",
-            "  0 sequences run",
-        ]
-        .join("\n")
-    );
+    assert_snapshot!("two_provers_of_one_aggregate_fail", not.message);
 }
 
 #[test]

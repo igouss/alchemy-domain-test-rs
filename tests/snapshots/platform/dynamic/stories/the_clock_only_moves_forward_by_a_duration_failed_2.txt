@@ -1,0 +1,5 @@
+Advance: Infinity is not a duration
+
+  ✗ 1 Advance    Infinity
+  events so far
+    nothing

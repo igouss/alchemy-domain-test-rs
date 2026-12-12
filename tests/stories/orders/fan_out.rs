@@ -3,6 +3,7 @@
 
 use super::ordering::{Registry, Write, recorded};
 use super::{Trial, TrialEvent, start, started, trial_started};
+use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::story::StepStatus;
 use std::cell::Cell;
@@ -97,5 +98,8 @@ fn too_many_orders_on_one_stream_fail_the_story_instead_of_checking_some() {
     );
     assert_eq!((failed.step(), failed.steps().len()), (3, 3));
     assert!((failed.steps().iter()).all(|step| step.status == StepStatus::Passed), "{failed}");
-    assert_eq!(failed.to_string().lines().last(), Some("  ✗   end"), "{failed}");
+    assert_snapshot!(
+        "too_many_orders_on_one_stream_fail_the_story_instead_of_checking_some",
+        failed.to_string()
+    );
 }

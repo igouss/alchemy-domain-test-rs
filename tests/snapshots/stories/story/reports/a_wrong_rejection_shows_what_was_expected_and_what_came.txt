@@ -1,0 +1,7 @@
+Rejected: expected TooBig { max: 5 }, got TooBig { max: 10 }
+
+  ✓ 1 When       Increment { id: "c-1", by: 99 }
+  ✗ 2 Rejected   expected TooBig { max: 5 }
+                 got      TooBig { max: 10 }
+  events so far
+    Counter/c-1: nothing

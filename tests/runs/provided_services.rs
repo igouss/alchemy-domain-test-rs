@@ -2,6 +2,7 @@
 //! the story's own do not, as a policy runs in no request of the story's. A saga run sends with
 //! what it was started with.
 
+use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::prelude::*;
 use bank_domain::CurrentActor;
 
@@ -172,15 +173,9 @@ fn verify_refuses_a_command_whose_request_context_it_is_given_no_value_of() {
         .walks(0, 0)
         .run()
         .expect_err("no actor is given");
-    assert_eq!(
-        not.message,
-        [
-            "Open needs the request context CurrentActor: give Verify a value of it with .provide(..)",
-            "",
-            "  ? Door.AKnockCarriesNoActor (transition): unseen, looked at 0 times",
-            "  0 sequences run",
-        ]
-        .join("\n")
+    assert_snapshot!(
+        "verify_refuses_a_command_whose_request_context_it_is_given_no_value_of",
+        not.message
     );
 }
 
