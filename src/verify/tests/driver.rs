@@ -10,7 +10,9 @@ use crate::snapshot::assert_snapshot;
 use crate::story::{Probe, Violation};
 use crate::verify::{Answered, Found};
 use alchemy_domain_derive::story;
+use std::cell::Cell;
 use std::future::ready;
+use std::rc::Rc;
 
 /// Adds to the total: a bump down dies, and a bump of nothing panics.
 #[derive(
@@ -361,4 +363,58 @@ fn what_is_provided_reaches_every_command_query_and_check_and_starts_each_story(
     let breach = (not.report.properties[0].breach.as_ref()).expect("broken");
     assert_eq!(breach.detail, "Who was rejected with Anonymous");
     assert_eq!(breach.story.to_string(), "Story::new()\n    .holds(\"SamCalls\", /* the check */)");
+}
+
+/// Replies with its bump times the factor its driver holds, and dies on a
+/// second bump, counting on the tally its driver holds each bump after that.
+struct Once {
+    bumps: u32,
+    times: i64,
+    after_death: Rc<Cell<u32>>,
+}
+
+impl App for Once {
+    type Config = (i64, Rc<Cell<u32>>);
+    type Commands = (Bump,);
+    type Queries = ();
+
+    fn start(
+        (times, after_death): &(i64, Rc<Cell<u32>>),
+    ) -> impl Future<Output = Result<Once, Defect>> {
+        ready(Ok(Once { bumps: 0, times: *times, after_death: after_death.clone() }))
+    }
+}
+
+impl Sends<Bump> for Once {
+    fn send(&mut self, bump: Bump, _: &Services) -> impl Future<Output = Exit<i64, Never>> {
+        self.bumps += 1;
+        ready(match self.bumps {
+            1 => Exit::Success(bump.0 * self.times),
+            2 => Exit::Die(Defect::new("a second bump")),
+            _ => {
+                self.after_death.set(self.after_death.get() + 1);
+                Exit::Success(0)
+            }
+        })
+    }
+}
+
+#[test]
+#[story]
+fn a_sequence_ends_at_a_death_and_after_a_divergence_goes_on_against_the_system_alone() {
+    let (system_after, reference_after) = (Rc::new(Cell::new(0)), Rc::new(Cell::new(0)));
+    let reference = AppDriver::<Once>::new((2, reference_after.clone()));
+    let not = Verify::driver(&AppDriver::<Once>::new((1, system_after.clone())))
+        .commands([act(Bump(1))])
+        .depth(3)
+        .walks(0, 0)
+        .conforms_to(&reference)
+        .run()
+        .expect_err("it diverges, then dies");
+    let died = (not.report.properties[0].breach.as_ref()).expect("a second bump dies");
+    assert_eq!((died.commands, died.detail.as_str()), (2, "Bump(1) died: a second bump"));
+    let diverged = (not.report.properties[1].breach.as_ref()).expect("the reference doubles");
+    assert_eq!(diverged.commands, 1);
+    assert!(not.report.properties[2].breach.is_none(), "the reference was sent a second bump");
+    assert_eq!((system_after.get(), reference_after.get()), (0, 0));
 }

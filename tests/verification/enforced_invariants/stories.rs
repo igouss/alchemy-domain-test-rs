@@ -116,3 +116,15 @@ fn a_decision_commits_on_no_instance_when_it_would_break_one() {
         "When: MoveMoney would leave Purse/b breaking its invariant 'NeverNegative'\n\n  ✓ 1 Given      Purse/b: Filled { amount: 10 }\n  ✗ 2 When       MoveMoney { from: \"b\", to: \"a\", amount: 30 }\n  events so far\n    Purse/b: Filled\n    Purse/a: nothing"
     );
 }
+
+#[test]
+#[story]
+fn a_command_that_records_nothing_on_an_illegal_instance_commits() {
+    let (illegal, other) = (Purse::at("p-1"), Purse::at("p-2"));
+    Story::new()
+        .given(&illegal, [PurseEvent::Spent { amount: 5 }])
+        .when(super::Fill { purse: "p-2", amount: 10 })
+        .then(&other, [PurseEvent::Filled { amount: 10 }])
+        .state_is(&illegal, |purse| purse.balance == -5)
+        .check_on(&InMemory::new(purses()).enforce_invariants());
+}

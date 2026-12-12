@@ -1,0 +1,7 @@
+no saga dies is broken: saga Ringing run c died with Bell.ring is called, and the story neither stubs it nor has an adapter for it
+  The sequence that breaks it, as a story:
+    Story::new()
+        .when(Add(1))
+
+  ✓ Count.NonNegative (invariant): checked, looked at 1 times
+  1 sequences run

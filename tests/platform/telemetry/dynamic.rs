@@ -4,10 +4,12 @@
 use super::*;
 use alchemy_domain_test::dynamic::{
     AggregateSpec, CommandSpec, DynStory, Fault, ModelSpec, Name, Origin, PolicyHandler,
-    PolicySourceSpec, PolicySpec, StreamRef, Val,
+    PolicySourceSpec, PolicySpec, SagaHandler, SagaSpec, StreamRef, Val,
 };
-use alchemy_domain_test::telemetry::{SpanId, TraceId};
+use alchemy_domain_test::effects::Due;
+use alchemy_domain_test::telemetry::{SpanId, SpanKind, TraceId};
 use std::rc::Rc;
+use std::time::Duration;
 
 #[derive(Clone, Debug, PartialEq, Message)]
 pub(super) enum Value {
@@ -63,7 +65,7 @@ pub(super) fn accounts_with(more: impl FnOnce(ModelSpec) -> ModelSpec) -> Model 
 
 /// The span a host language's handler opens inside the policy span, as its
 /// own tracer would mint it: the runtime did not start it.
-fn host_span(policy: &SpanContext) -> SpanContext {
+pub(super) fn host_span(policy: &SpanContext) -> SpanContext {
     SpanContext {
         trace_id: TraceId::new(policy.trace_id.as_str()),
         span_id: SpanId::new("host-span"),
@@ -171,5 +173,175 @@ fn what_a_handler_sends_in_a_span_of_its_own_continues_that_span() {
     assert_eq!(mirrored.context.trace_id, policy.context.trace_id);
     let decides = recorder.named("Domain.decide Account.Deposit");
     assert_eq!(parent(&decides[1]), Some(&mirrored.context));
+    all_ended_well(&recorder);
+}
+
+#[test]
+#[story]
+fn what_a_policy_annotates_is_recorded_on_its_span() {
+    let noting: PolicyHandler = Rc::new(|_, cx, trigger| {
+        Box::pin(async move {
+            cx.annotate("deposit.account", trigger.source.key().to_string());
+        })
+    });
+    let model = accounts_with(|model| {
+        model.policy(
+            PolicySpec::new("Noting", move |_| Ok(noting.clone()))
+                .source(PolicySourceSpec::new(Origin::Aggregate(Name::from("Account")))),
+        )
+    });
+    let recorder = Recorder::new();
+    DynStory::new()
+        .when(Val::new(Value::Deposit { account: "a-1", amount: 100 }))
+        .then(&StreamRef::aggregate("Account", "a-1"), [Val::new(Value::Deposited { amount: 100 })])
+        .outcome_on(&InMemory::new(model).telemetry(recorder.clone()))
+        .expect("the story passes");
+
+    let policy = one(&recorder, "Domain.policy Noting");
+    assert_eq!(policy.attribute("deposit.account"), Some(&"a-1"));
+    all_ended_well(&recorder);
+}
+
+#[derive(Clone, Debug, PartialEq, Message)]
+pub(super) enum Till {
+    Split { till: String, amount: i64 },
+    Taken { amount: i64 },
+}
+
+fn till(val: &Val) -> Result<&Till, Fault> {
+    val.downcast_ref::<Till>().ok_or_else(|| Fault::new("not a Till"))
+}
+
+fn tills(policy: PolicySpec) -> Model {
+    let split = CommandSpec::new(
+        "Split",
+        |command: &Val| match till(command)? {
+            Till::Split { till, .. } => Ok(till.clone()),
+            other @ Till::Taken { .. } => Err(Fault::new(format!("{other:?} is not a Split"))),
+        },
+        |_: &Val, command: &Val, _: &_| match till(command)? {
+            Till::Split { amount, .. } => Ok(Exit::Success(vec![
+                Val::new(Till::Taken { amount: amount / 2 }),
+                Val::new(Till::Taken { amount: amount - amount / 2 }),
+            ])),
+            other @ Till::Taken { .. } => Err(Fault::new(format!("{other:?} is not a Split"))),
+        },
+        |state: &Val, _: &[Val], _: &Val| Ok(state.clone()),
+    );
+    ModelSpec::new("Tills")
+        .aggregate(
+            AggregateSpec::new(
+                "Till",
+                Val::new(Till::Taken { amount: 0 }),
+                |_: &mut Val, _: &Val, _: &_| Ok(()),
+            )
+            .events(["Taken"])
+            .command(split),
+        )
+        .policy(policy)
+        .build()
+        .expect("the tills are well defined")
+}
+
+#[test]
+#[story]
+fn a_commit_of_two_events_a_policy_takes_gives_a_policy_span_per_event_under_its_decide() {
+    let quiet: PolicyHandler = Rc::new(|_, _, _| Box::pin(async {}));
+    let model = tills(
+        PolicySpec::new("Tally", move |_| Ok(quiet.clone()))
+            .source(PolicySourceSpec::new(Origin::Aggregate(Name::from("Till")))),
+    );
+    let recorder = Recorder::new();
+    DynStory::new()
+        .when(Val::new(Till::Split { till: "t-1", amount: 100 }))
+        .then(
+            &StreamRef::aggregate("Till", "t-1"),
+            [Val::new(Till::Taken { amount: 50 }), Val::new(Till::Taken { amount: 50 })],
+        )
+        .outcome_on(&InMemory::new(model).telemetry(recorder.clone()))
+        .expect("the story passes");
+
+    let decide = one(&recorder, "Domain.decide Till.Split");
+    let policies = recorder.named("Domain.policy Tally");
+    let [first, second] = policies.as_slice() else {
+        panic!("a policy span per event, not {policies:?}");
+    };
+    for policy in [first, second] {
+        assert_eq!(policy.kind, SpanKind::Consumer);
+        assert_eq!(parent(policy), Some(&decide.context));
+    }
+    assert_ne!(first.context, second.context);
+    all_ended_well(&recorder);
+}
+
+#[test]
+#[story]
+fn what_a_handler_schedules_and_unschedules_in_a_span_of_its_own_continues_that_span() {
+    let arming: PolicyHandler = Rc::new(|_, cx, _| {
+        Box::pin(async move {
+            let Some(policy) = cx.span().cloned() else {
+                return;
+            };
+            let host = cx.in_span(host_span(&policy));
+            let deposit = Val::new(Value::Deposit { account: "a-2", amount: 1 });
+            host.schedule_val(deposit, Due::after(Duration::from_hours(1)).id("later")).await;
+            drop(host.unschedule_on(&StreamRef::aggregate("Account", "a-2"), "later"));
+        })
+    });
+    let model = accounts_with(|model| {
+        model.policy(
+            PolicySpec::new("Arming", move |_| Ok(arming.clone()))
+                .source(PolicySourceSpec::new(Origin::Aggregate(Name::from("Account")))),
+        )
+    });
+    let recorder = Recorder::new();
+    DynStory::new()
+        .when(Val::new(Value::Deposit { account: "a-1", amount: 100 }))
+        .then(&StreamRef::aggregate("Account", "a-1"), [Val::new(Value::Deposited { amount: 100 })])
+        .outcome_on(&InMemory::new(model).telemetry(recorder.clone()))
+        .expect("the story passes");
+
+    let policy = one(&recorder, "Domain.policy Arming");
+    let host = host_span(&policy.context);
+    let schedule = one(&recorder, "Domain.schedule Account.Deposit");
+    let unschedule = one(&recorder, "Domain.unschedule Account");
+    assert_eq!(parent(&schedule), Some(&host));
+    assert_eq!(parent(&unschedule), Some(&host));
+    assert_eq!(exit(&unschedule), &SpanExit::Success);
+    assert_eq!(schedule.context.trace_id, policy.context.trace_id);
+    all_ended_well(&recorder);
+}
+
+#[test]
+#[story]
+fn a_saga_run_a_handler_starts_in_a_span_of_its_own_links_to_that_span() {
+    let settling: SagaHandler = Rc::new(|_: Effects, _: String, _: Val| {
+        Box::pin(async move { Ok(Val::new(Value::Balance { balance: 0 })) })
+    });
+    let starting: PolicyHandler = Rc::new(|_, cx, _| {
+        Box::pin(async move {
+            let Some(policy) = cx.span().cloned() else {
+                return;
+            };
+            let input = Val::new(Value::Balance { balance: 0 });
+            cx.in_span(host_span(&policy)).start_saga(&Name::from("Settle"), "a-1", input).await;
+        })
+    });
+    let model = accounts_with(|model| {
+        model.saga(SagaSpec::new("Settle", move |_| Ok(settling.clone()))).policy(
+            PolicySpec::new("Starting", move |_| Ok(starting.clone()))
+                .source(PolicySourceSpec::new(Origin::Aggregate(Name::from("Account")))),
+        )
+    });
+    let recorder = Recorder::new();
+    DynStory::new()
+        .when(Val::new(Value::Deposit { account: "a-1", amount: 100 }))
+        .then(&StreamRef::aggregate("Account", "a-1"), [Val::new(Value::Deposited { amount: 100 })])
+        .outcome_on(&InMemory::new(model).telemetry(recorder.clone()))
+        .expect("the story passes");
+
+    let policy = one(&recorder, "Domain.policy Starting");
+    let saga = one(&recorder, "Domain.saga Settle");
+    assert_eq!(linked(&saga), vec![&host_span(&policy.context)]);
     all_ended_well(&recorder);
 }

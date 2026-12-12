@@ -96,6 +96,32 @@ fn an_interrupted_run_ends_its_span_interrupted_and_counts_ok() {
     assert_eq!(recorder.counter(Counter::Runs, &ran), 1);
 }
 
+#[test]
+#[story]
+fn a_policy_run_left_on_an_unanswered_call_when_the_story_ends_is_not_counted() {
+    let (story, recorder) = traced();
+    let failed = Story::new()
+        .given(
+            &Account::at("a-1"),
+            [opened("c-1"), AccountEvent::MoneyDeposited { amount: 90_000, balance_after: 90_000 }],
+        )
+        .provide(CurrentActor::Customer("c-1"))
+        .when(WithdrawMoney { account_id: "a-1", amount: 60_000 })
+        .outcome_on(&story)
+        .expect_err("the call is left unanswered");
+    assert_eq!(
+        failed.reason(),
+        "unanswered external system calls at the end of the story: [FraudCheck.score(Score { account_id: \"a-1\", amount: 60000 })]"
+    );
+    let review = one(&recorder, "Domain.policy FraudReview");
+    assert_eq!(exit(&review), &SpanExit::Interrupted);
+    let reviews = recorder.counters().into_iter().filter(|(counter, attributes, _)| {
+        *counter == Counter::Runs
+            && attributes.contains(&(DomainAttribute::Consumer, "FraudReview".to_string()))
+    });
+    assert_eq!(reviews.count(), 0);
+}
+
 /// What a held run waits for.
 #[derive(Signal)]
 #[signal(name = "release")]

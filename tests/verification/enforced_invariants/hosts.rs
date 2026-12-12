@@ -1,9 +1,10 @@
 //! A host that enforces invariants answers a command that would break one
 //! with a defect, and commits nothing of it, whoever sends it.
 
-use super::{Balance, MoveMoney, PlaceOrder, Purse, Spend, purses};
+use super::{Balance, MoveMoney, PlaceOrder, Purse, PurseEvent, Spend, purses};
 use alchemy_domain_test::host::{Host, SendError, block_on};
 use alchemy_domain_test::prelude::*;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 fn host(enforced: bool) -> Host {
@@ -101,4 +102,54 @@ fn a_scheduled_command_dies_with_the_defect() {
         ]
     );
     assert_eq!(host.version(&Purse::at("p-1")), 1);
+}
+
+static FOLDS: AtomicUsize = AtomicUsize::new(0);
+
+#[derive(Debug, Block)]
+pub struct Tally;
+
+impl Aggregate for Tally {
+    type State = Balance;
+    type Event = PurseEvent;
+    type Commands = Tick;
+    fn evolve(tally: Balance, _: &PurseEvent, _: &Envelope<'_>) -> Balance {
+        FOLDS.fetch_add(1, Ordering::SeqCst);
+        Balance { balance: tally.balance + 1 }
+    }
+    fn invariants() -> Vec<Invariant<Balance>> {
+        vec![Invariant::new("NeverNegative", |tally| tally.balance >= 0)]
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Message, Command)]
+pub struct Tick {
+    pub tally: String,
+}
+
+impl Handles<Tick> for Tally {
+    fn target(command: &Tick) -> String {
+        command.tally.clone()
+    }
+    fn decide(_: &Balance, _: &Tick, _: &Cx<'_>) -> Result<Vec<PurseEvent>, Never> {
+        Ok(vec![PurseEvent::Filled { amount: 1 }])
+    }
+    fn reply(_: &Balance, _: &Tick) {}
+}
+
+fn folds_of_one_send(host: &Host) -> usize {
+    let before = FOLDS.load(Ordering::SeqCst);
+    host.send(Tick { tally: "t-1".into() }).expect("the tick commits");
+    FOLDS.load(Ordering::SeqCst) - before
+}
+
+#[test]
+fn with_the_option_evolve_runs_twice_for_each_command() {
+    let tallies = || {
+        Model::builder("Tallies").aggregate(Tally).build().expect("the tallies are well defined")
+    };
+    let plain = Host::builder(tallies()).build().expect("the host builds");
+    assert_eq!(folds_of_one_send(&plain), 1);
+    let enforcing = Host::builder(tallies()).enforce_invariants().build().expect("the host builds");
+    assert_eq!(folds_of_one_send(&enforcing), 2);
 }

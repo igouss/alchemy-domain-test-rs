@@ -3,7 +3,7 @@
 Given/when/then stories and rule verification for event-sourced domain models, in Rust.
 A port of the testing framework of [`@alchemy.run/domain`](https://alchemy.run/domain) (`Story` and `Verify`),
 with the small domain kernel the stories need to run a model in memory. Beyond upstream, it specifies and verifies
-systems that are not event-sourced too, through a driver (see "Systems that are not event-sourced").
+systems that are not event-sourced too, through a driver (see "Systems that are not event-sourced"). <!-- test: tests/stories/specs/both.rs::the_crud_bank_holds_every_story --> <!-- test: tests/verification/todo/invariants.rs::the_shortest_sequence_that_breaks_an_invariant_is_a_story -->
 
 ## A model
 
@@ -143,9 +143,9 @@ pub fn bank() -> Result<Model, DefinitionError> {
 ```
 
 Balances and ids are `Int` and `Str`, this crate's values: they hold an `i64` and a string in a story, print as
-those do, and are symbolic while a prover runs the same code (see [Proving an aggregate's rules](docs/proving-rules.md)). An amount is
+those do, and are symbolic while a prover runs the same code (see [Proving an aggregate's rules](docs/proving-rules.md)). <!-- test: src/symbolic/int.rs::tests::computes_and_compares_like_i64 --> <!-- test: tests/bank/reads.rs::a_read_fails_when_it_finds_other_than_nothing_or_a_state_it_expects --> <!-- test: prove/tests/account_proof.rs::the_account_is_proved_as_far_as_it_holds --> <!-- test: prove/tests/account_proof.rs::the_same_code_runs_concretely --> An amount is
 the bank's own `Cents`, an `Int` made from a `u32` (`#[symbolic(range = 0..=4_294_967_295)]`), so no command
-carries a negative one and a proof assumes none. A domain that is never proved can hold `i64` and `String` as well.
+carries a negative one and a proof assumes none. <!-- test: prove/tests/account_proof.rs::the_account_is_proved_as_far_as_it_holds --> A domain that is never proved can hold `i64` and `String` as well. <!-- test: tests/verification/decisions/deciding.rs::a_decisions_command_records_on_each_instance_replies_and_rejects -->
 
 `use alchemy_domain_test::prelude::*;` brings what a domain crate and its tests use routinely: the traits
 the blocks implement (with their derives: `Message`, `Symbolic`, `Block`, `Command`, `Query`, `View`, `Projection`, `Stream`,
@@ -158,27 +158,28 @@ documentation lists the modules.
 
 Every block is named once, by its type, as its `Block::NAME`: the derive of a block that only declares names it
 (`#[derive(View)]`, `#[derive(Policy)]`, ..), and `#[derive(Block)]` names one whose trait is implemented by hand (an
-aggregate, a rewrite, a compaction); `name = ".."` keeps a stored name apart from the Rust name. A command's name
+aggregate, a rewrite, a compaction); `name = ".."` keeps a stored name apart from the Rust name. <!-- test: tests/stories/failures/definitions.rs::a_declaration_lists_every_problem --> <!-- test: tests/stories/failures/definitions.rs::a_command_of_another_type_of_the_model_s_aggregate_name_fails_the_step --> A command's name
 is its tag (upstream's `_tag`), and a decision's is its command's, as upstream's is: the name reports, proofs and
-problems give it.
+problems give it. <!-- test: tests/platform/dynamic/stories.rs::a_derived_message_tagged_apart_from_its_name_is_named_by_its_tag --> <!-- test: tests/verification/decisions/definition.rs::a_command_has_one_decider --> <!-- test: tests/verification/decisions/verifying.rs::verify_runs_a_decisions_command_like_any_other --> <!-- test: prove/tests/account_proof.rs::the_account_is_proved_as_far_as_it_holds -->
 
 `build` checks the declaration and returns every problem in a `DefinitionError`, each a `DefinitionProblem` (its
-`Display` is the message). A name is one type: two
+`Display` is the message). <!-- test: tests/stories/failures/definitions.rs::a_declaration_lists_every_problem --> <!-- test: src/definition/tests.rs::name_and_duplicate_problems_name_the_clash --> A name is one type: two
 aggregates, views, sagas, decisions or other blocks of one name are a problem, and so is a consumer (a view, a
 policy, a projection, a rewrite, a compaction) that names a source by a type other than the model's of that
-name. Aggregates and views share one namespace of streams (`name/id`), and a query is called beside them, the
+name. <!-- test: tests/stories/failures/definitions.rs::a_declaration_lists_every_problem --> <!-- test: tests/stories/failures/definitions.rs::a_name_is_one_type_and_one_stream_namespace --> <!-- test: tests/verification/decisions/definition.rs::a_command_has_one_decider --> <!-- test: tests/stories/failures/definitions.rs::a_view_s_source_is_the_model_s_block_of_its_type --> <!-- test: tests/stories/failures/definitions.rs::a_consumer_s_source_and_a_saga_s_name_are_the_model_s_one_type --> Aggregates and views share one namespace of streams (`name/id`), and a query is called beside them, the
 streams and the aggregates' commands, so a view, a stream or a query named like another of those is a problem
 (upstream's `DuplicateName`: `Two entities are named 'X'`), and no aggregate's or view's name may hold a `/`. <!-- test: tests/stories/failures/definitions.rs::a_name_is_one_type_and_one_stream_namespace --> A
 query waits for (`Query::waits_for`) only projections, views and streams of the model (upstream's `UnknownWait`). <!-- test: tests/platform/dynamic/checks.rs::a_query_waits_only_for_what_the_model_holds --> A command has one decider: the aggregate that lists it in
-its `type Commands`, or the decision whose command it is; two are upstream's `ImplementedTwice` (`Deposit is implemented by Account and by the decision Deposit`), and an aggregate that lists one twice is a problem too. A command nothing in the model decides
+its `type Commands`, or the decision whose command it is; two are upstream's `ImplementedTwice` (`Deposit is implemented by Account and by the decision Deposit`), and an aggregate that lists one twice is a problem too. <!-- test: tests/verification/decisions/definition.rs::a_command_has_one_decider --> <!-- test: tests/verification/decisions/definition.rs::an_aggregate_lists_a_command_once --> A command nothing in the model decides
 fails the step that sends it (`nothing in the model Bank decides C`), or ends the task that does with a defect. <!-- test: tests/stories/failures/definitions.rs::a_command_of_an_aggregate_the_model_lacks_fails_the_step --> A step, a command, or a saga an `Effects` call starts, that
 names a type the model does not hold under its name fails the step, or ends the task with a defect, rather than
 reading another type's data. <!-- test: tests/stories/failures/definitions.rs::a_command_of_another_type_of_the_model_s_aggregate_name_fails_the_step --> A read of such a type (`Effects::state`, `view`, `entries`, or `World` in a rule)
-finds what the model recorded for it, which is nothing: the initial state, no view key, no entries.
+finds what the model recorded for it, which is nothing: the initial state, no view key, no entries. <!-- test: tests/stories/failures/definitions.rs::a_rule_reads_nothing_of_a_type_the_model_holds_under_another_name --> <!-- test: tests/stories/failures/definitions.rs::a_policy_reads_nothing_of_a_type_the_model_holds_under_another_name -->
 
 ## Guide
 
 - [Stories](docs/stories.md)
+- [Steps, orders and reports](docs/story-steps-orders-and-reports.md)
 - [Policies, sagas, external systems](docs/policies-sagas-external-systems.md)
 - [Views](docs/views.md)
 - [Decisions](docs/decisions.md)
@@ -187,11 +188,13 @@ finds what the model recorded for it, which is nothing: the initial state, no vi
 - [Rewrites and compactions](docs/rewrites-and-compactions.md)
 - [Sealed values and the vault](docs/sealed-values-and-the-vault.md)
 - [Telemetry](docs/telemetry.md)
+- [Spans the runtime does not open](docs/spans-the-runtime-does-not-open.md)
 - [Rules](docs/rules.md)
 - [Proving an aggregate's rules](docs/proving-rules.md)
 - [Models defined at run time](docs/models-defined-at-run-time.md)
 - [Running a model outside a story](docs/running-a-model-outside-a-story.md)
 - [Systems that are not event-sourced](docs/systems-that-are-not-event-sourced.md)
+- [Verifying a driver](docs/verifying-a-driver.md)
 - [Conventions](docs/conventions.md)
 - [What is not ported](docs/what-is-not-ported.md)
 - [Beyond upstream](docs/beyond-upstream.md)

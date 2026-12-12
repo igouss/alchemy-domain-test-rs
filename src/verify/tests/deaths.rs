@@ -123,3 +123,56 @@ fn a_death_after_a_command_is_sent_ends_the_story_after_it() {
     );
     assert_eq!(not.report.sequences, 1);
 }
+
+/// A bell nothing answers: no stub, no adapter.
+#[derive(Clone, Debug, PartialEq, alchemy_domain_derive::Message)]
+struct Ring;
+impl Operation for Ring {
+    const SYSTEM: &'static str = "Bell";
+    const NAME: &'static str = "ring";
+    type Output = ();
+    type Error = Never;
+}
+
+/// Rings the bell, and is done.
+#[derive(Saga)]
+struct Ringing;
+impl Executes<Ringing> for Ringing {
+    async fn run(&self, cx: Effects, _: String, (): ()) -> Result<(), Never> {
+        let _ = cx.call(Ring).await;
+        Ok(())
+    }
+}
+
+/// Starts a ringing run for each count.
+#[derive(Policy)]
+#[policy(sources(Count))]
+struct RingOnCount;
+impl Reacts<Count> for RingOnCount {
+    async fn react(&self, cx: Effects, trigger: Trigger<Count>) {
+        cx.start(Ringing, trigger.source.id(), ()).await;
+    }
+}
+
+#[test]
+#[story]
+fn a_saga_that_dies_stops_the_search_with_its_own_story() {
+    let in_memory = InMemory::new(
+        Model::builder("Bells")
+            .aggregate(Count)
+            .policy(|_| RingOnCount)
+            .saga(Ringing, |_| Ringing)
+            .build()
+            .unwrap(),
+    );
+    let not = Verify::new(&in_memory)
+        .commands([act(Add(1))])
+        .walks(0, 0)
+        .run()
+        .expect_err("the run rings a bell nothing answers");
+    assert_snapshot!("a_saga_that_dies_stops_the_search_with_its_own_story", not.message);
+    let stopped = not.report.stopped.as_ref().expect("the death stops the search");
+    assert_eq!(stopped.property, ModelProperty::NoSagaDies, "{not}");
+    assert_eq!(stopped.story, [ScriptStep::When("Add(1)")], "{not}");
+    assert_eq!(not.report.sequences, 1);
+}

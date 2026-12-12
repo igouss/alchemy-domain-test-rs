@@ -104,7 +104,12 @@ pub struct Answered {
 }
 
 /// What a driver verification did. It holds each breach's story, whose
-/// values are shared, so it stays on the thread it ran on.
+/// values are shared, so it stays on the thread it ran on:
+///
+/// ```compile_fail,E0277
+/// fn sent<T: Send>() {}
+/// sent::<alchemy_domain_test::verify::DriverReport>();
+/// ```
 #[derive(Clone, Debug)]
 pub struct DriverReport {
     /// Each property, in the order: the invariants as given, the system

@@ -1,10 +1,14 @@
 //! Each run builds its handlers afresh: what a projection follows and a
 //! paged query's page sizes are the handler's, per run.
 
-use super::{Copier, Msg, copying_with, diaries, diary, model, msg, score, sealed_note, wrote};
+use super::{
+    Copier, Msg, copying_with, counter, diaries, diary, model, msg, score, sealed_note, waiting,
+    wrote,
+};
 use alchemy_domain_test::driver::InMemory;
 use alchemy_domain_test::dynamic::{
-    AnswerPage, Check, DynStory, Fault, Halt, PageVal, PagedQueryHandler, QuerySpec, Val,
+    AnswerPage, Check, DynStory, Fault, Halt, Name, Origin, PageVal, PagedQueryHandler,
+    PolicyHandler, PolicySourceSpec, PolicySpec, QuerySpec, SagaSpec, Val,
 };
 use alchemy_domain_test::message::Exit;
 use alchemy_domain_test::query::{Ask, Page, PageOptions, PageRequest, Take};
@@ -80,4 +84,39 @@ fn a_paged_query_takes_the_page_sizes_each_run_builds_it_with() {
             .unwrap_or_else(|halt| panic!("{halt:?}"));
     }
     assert_eq!(runs.get(), 2);
+}
+
+#[test]
+fn a_policy_and_a_saga_are_built_once_for_each_run() {
+    let (policies, sagas) = (Rc::new(Cell::new(0)), Rc::new(Cell::new(0)));
+    let (policy_built, saga_built) = (policies.clone(), sagas.clone());
+    let model = model()
+        .policy(
+            PolicySpec::new("Watching", move |_| {
+                policy_built.set(policy_built.get() + 1);
+                let quiet: PolicyHandler = Rc::new(|_, _, _| Box::pin(async {}));
+                Ok(quiet)
+            })
+            .source(
+                PolicySourceSpec::new(Origin::Aggregate(Name::from("Counter")))
+                    .reacts(|event: &Val| Ok(event.tag() == "Noted")),
+            ),
+        )
+        .saga(SagaSpec::new("Lingering", move |_| {
+            saga_built.set(saga_built.get() + 1);
+            Ok(waiting())
+        }))
+        .build()
+        .expect("the model is well defined");
+    let in_memory = InMemory::new(model).stub_operation(&score());
+    for _ in 0..2 {
+        DynStory::new()
+            .when(msg("Note", "c-1", 1))
+            .then(&counter(), [msg("Noted", "c-1", 1)])
+            .when(msg("Note", "c-1", 2))
+            .then(&counter(), [msg("Noted", "c-1", 2)])
+            .outcome_on(&in_memory)
+            .unwrap_or_else(|halt| panic!("{halt:?}"));
+    }
+    assert_eq!((policies.get(), sagas.get()), (2, 2));
 }

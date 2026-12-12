@@ -19,7 +19,28 @@ use super::{Driver, DriverFuture, NO_ADVANCE, NO_CLOCK};
 /// its [`AppDriver`] holds (a store's address, a fixture). It lists the
 /// commands it takes and the queries it answers, each with its [`Sends`] or
 /// [`Asks`] impl, as an aggregate lists its commands. A command listed
-/// without its impl does not compile.
+/// without its impl does not compile:
+///
+/// ```compile_fail,E0277
+/// use alchemy_domain_test::driver::{App, Sends};
+/// use alchemy_domain_test::model::Services;
+/// use alchemy_domain_test::prelude::*;
+/// use std::future::ready;
+///
+/// #[derive(Clone, Debug, PartialEq, Message, Command)]
+/// struct Ping;
+///
+/// struct Forgetful;
+///
+/// impl App for Forgetful {
+///     type Config = ();
+///     type Commands = (Ping,);
+///     type Queries = ();
+///     fn start((): &()) -> impl Future<Output = Result<Forgetful, Defect>> {
+///         ready(Ok(Forgetful))
+///     }
+/// }
+/// ```
 ///
 /// Its methods return futures: an app that does I/O writes them as
 /// `async fn`s that await it, and one with nothing to await returns its

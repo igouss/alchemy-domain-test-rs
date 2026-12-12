@@ -3,6 +3,7 @@
 //! is only checked, and a command the aggregate does not list is decided by
 //! nothing.
 
+use super::unreached::Dial;
 use super::{Deposit, Ledger, LedgerEvent, LedgerState, Withdraw, ledger, moves, rule};
 use crate::snapshot::assert_snapshot;
 use alchemy_domain_prove::Prove;
@@ -115,4 +116,22 @@ fn a_command_only_a_policy_sends_is_proved_against_as_its_aggregate_lists_it() {
         .unwrap_or_else(|not| panic!("{not}"));
     let rule = rule(&report, &RuleId::new("Ledger", "NonNegative"));
     assert_eq!(rule.standing, Standing::Proved, "{report}");
+}
+
+#[test]
+#[story]
+fn a_required_rule_no_sequence_looks_at_fails_as_not_looked_at() {
+    let model = Model::builder("Bank").aggregate(Ledger).aggregate(Dial).build().unwrap();
+    let not = Verify::new(&InMemory::new(model))
+        .commands([
+            act(Deposit { amount: 50 }),
+            act(Withdraw { amount: 30 }),
+            act(Withdraw { amount: 80 }),
+        ])
+        .walks(5, 6)
+        .require_proved([RuleId::new("Dial", "InRange")])
+        .run()
+        .expect_err("no command given reaches Dial");
+    assert_eq!(rule(&not.report, &RuleId::new("Dial", "InRange")).standing, Standing::Unseen);
+    assert_snapshot!("a_required_rule_no_sequence_looks_at_fails_as_not_looked_at", not.message);
 }

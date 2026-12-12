@@ -10,7 +10,7 @@ use alchemy_domain_test::dynamic::{
 use alchemy_domain_test::message::Exit;
 use alchemy_domain_test::saga::SagaStatus;
 use alchemy_domain_test::telemetry::{Counter, SpanId, TraceId};
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 /// What a saga run's handler is told: its cause, and the span the runtime runs it in.
@@ -130,4 +130,128 @@ fn an_adapter_that_observes_its_calls_runs_in_the_callers_span() {
     assert_eq!(recorder.named("Domain.external Scorer.score"), Vec::new());
     assert!(recorder.counters().iter().all(|(counter, _, _)| *counter != Counter::ExternalCalls));
     all_ended_well(&recorder);
+}
+
+#[test]
+#[story]
+fn an_observing_adapter_is_given_each_calls_arguments() {
+    let score = OperationRef::new("Scorer", "score");
+    let scoring: PolicyHandler = {
+        let score = score.clone();
+        Rc::new(move |_, cx, trigger| {
+            let score = score.clone();
+            Box::pin(async move {
+                drop(cx.call_op(&score, trigger.event.clone()).await);
+            })
+        })
+    };
+    let model = accounts_with(|model| {
+        model.operation(OperationSpec::new("Scorer", "score")).policy(
+            PolicySpec::new("Scoring", move |_| Ok(scoring.clone()))
+                .source(PolicySourceSpec::new(Origin::Aggregate(Name::from("Account")))),
+        )
+    });
+    let given: Rc<RefCell<Vec<Option<Value>>>> = Rc::default();
+    let adapter = {
+        let given = given.clone();
+        move |arguments: Val, _: Option<SpanContext>| {
+            given.borrow_mut().push(arguments.downcast_ref::<Value>().cloned());
+            async { Ok(Exit::Success(balance())) }
+        }
+    };
+    let in_memory = InMemory::new(model)
+        .telemetry(Recorder::new())
+        .adapt_operation(&score, OperationAdapter::observing(adapter));
+    DynStory::new()
+        .when(deposit("a-1", 5))
+        .then(&StreamRef::aggregate("Account", "a-1"), [deposited(5)])
+        .call(&score, |_| true)
+        .returned(&score, balance())
+        .outcome_on(&in_memory)
+        .expect("the story passes");
+
+    assert_eq!(*given.borrow(), [Some(Value::Deposited { amount: 5 })]);
+}
+
+#[test]
+#[story]
+fn a_stubbed_operation_is_recorded_by_the_runtime() {
+    let score = OperationRef::new("Scorer", "score");
+    let scoring: PolicyHandler = {
+        let score = score.clone();
+        Rc::new(move |_, cx, trigger| {
+            let score = score.clone();
+            Box::pin(async move {
+                drop(cx.call_op(&score, trigger.event.clone()).await);
+            })
+        })
+    };
+    let model = accounts_with(|model| {
+        model.operation(OperationSpec::new("Scorer", "score")).policy(
+            PolicySpec::new("Scoring", move |_| Ok(scoring.clone()))
+                .source(PolicySourceSpec::new(Origin::Aggregate(Name::from("Account")))),
+        )
+    });
+    let observed = Rc::new(Cell::new(0));
+    let adapter = {
+        let observed = observed.clone();
+        move |_: Val, _: Option<SpanContext>| {
+            observed.set(observed.get() + 1);
+            async { Ok(Exit::Success(balance())) }
+        }
+    };
+    let recorder = Recorder::new();
+    let in_memory = InMemory::new(model)
+        .telemetry(recorder.clone())
+        .adapt_operation(&score, OperationAdapter::observing(adapter))
+        .stub_operation(&score);
+    DynStory::new()
+        .when(deposit("a-1", 5))
+        .then(&StreamRef::aggregate("Account", "a-1"), [deposited(5)])
+        .call(&score, |_| true)
+        .succeed(&score, balance())
+        .outcome_on(&in_memory)
+        .expect("the story passes");
+
+    assert_eq!(observed.get(), 0, "the observing adapter ran");
+
+    let policy = one(&recorder, "Domain.policy Scoring");
+    assert_eq!(parent(&one(&recorder, "Domain.external Scorer.score")), Some(&policy.context));
+    let called = [
+        (DomainAttribute::System, "Scorer"),
+        (DomainAttribute::Operation, "score"),
+        (DomainAttribute::Outcome, "ok"),
+    ];
+    assert_eq!(recorder.counter(Counter::ExternalCalls, &called), 1);
+    all_ended_well(&recorder);
+}
+
+#[test]
+#[story]
+fn a_typed_adapter_records_its_calls_as_before() {
+    let recorder = Recorder::new();
+    let in_memory = InMemory::new(bank().unwrap())
+        .adapter(|_: Score| async { Ok(Scored { risk: 0.1 }) })
+        .telemetry(recorder.clone());
+    let a1 = Account::at("a-1");
+    Story::new()
+        .provide(CurrentActor::System("bank"))
+        .given(
+            &a1,
+            [opened("sam"), AccountEvent::MoneyDeposited { amount: 90_000, balance_after: 90_000 }],
+        )
+        .when(WithdrawMoney { account_id: "a-1", amount: 60_000 })
+        .then(&a1, [AccountEvent::MoneyWithdrawn { amount: 60_000, balance_after: 30_000 }])
+        .call::<Score>(|_| true)
+        .returned::<Score>(Scored { risk: 0.1 })
+        .check_on(&in_memory);
+
+    let policy = one(&recorder, "Domain.policy FraudReview");
+    assert_eq!(parent(&one(&recorder, "Domain.external FraudCheck.score")), Some(&policy.context));
+    let called = [
+        (DomainAttribute::System, "FraudCheck"),
+        (DomainAttribute::Operation, "score"),
+        (DomainAttribute::Outcome, "ok"),
+    ];
+    assert_eq!(recorder.counter(Counter::ExternalCalls, &called), 1);
 }

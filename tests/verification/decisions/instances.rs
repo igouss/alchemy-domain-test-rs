@@ -188,3 +188,114 @@ fn a_service_made_for_a_decisions_command_sees_every_instance_it_names() {
 fn strings(texts: &[&str]) -> Vec<String> {
     texts.iter().map(ToString::to_string).collect()
 }
+
+#[derive(Clone, Debug, PartialEq, Message)]
+pub struct Stale {
+    pub version: u64,
+}
+
+#[derive(Clone, Debug, PartialEq, Message)]
+pub struct Version {
+    pub version: u64,
+}
+
+#[derive(Clone, Debug, PartialEq, Message, Command)]
+#[command(rejection = Stale, reply = Version)]
+pub struct DepositAt {
+    pub account: String,
+    pub version: u64,
+    pub amount: i64,
+}
+
+/// Deposits only on the version the command expects, and replies the version after.
+pub struct Expecting;
+
+impl Decision for Expecting {
+    type Command = DepositAt;
+    type Reads = Slot<Account>;
+    fn reads(cmd: &DepositAt) -> String {
+        cmd.account.clone()
+    }
+    fn decide(account: &mut Self::Reads, cmd: &DepositAt, _: &Cx<'_>) -> Result<(), Stale> {
+        let version = account.version();
+        if version != cmd.version {
+            return Err(Stale { version });
+        }
+        account.record(deposited(cmd.amount));
+        Ok(())
+    }
+    fn reply(account: &Self::Reads, _: &DepositAt) -> Version {
+        Version { version: account.version() }
+    }
+}
+
+#[test]
+#[story]
+fn a_slot_is_read_at_its_version_and_replies_at_the_version_after() {
+    let model = Model::builder("Versions").aggregate(Account).decision(Expecting).build().unwrap();
+    let a = Account::at("a");
+    Story::new()
+        .given(&a, [deposited(1), deposited(2)])
+        .when(DepositAt { account: "a", version: 1, amount: 3 })
+        .rejected(Stale { version: 2 })
+        .then_nothing(&a)
+        .when(DepositAt { account: "a", version: 2, amount: 3 })
+        .replied(Version { version: 3 })
+        .then(&a, [deposited(3)])
+        .check_on(&InMemory::new(model));
+}
+
+/// The reply and the accounts' events of each receipt a policy got back.
+#[derive(Clone, Default)]
+pub struct Answers(Rc<RefCell<Vec<Receipt>>>);
+
+/// A receipt's reply and the accounts' events it committed.
+type Receipt = (Balance, Vec<AccountEvent>);
+
+/// On every deposit, moves 10 of it to `a`, keeping what the receipt answered.
+#[derive(Clone, Policy)]
+#[policy(sources(Account))]
+pub struct Move(Answers);
+
+impl Reacts<Account> for Move {
+    fn reacts_to(event: &AccountEvent) -> bool {
+        matches!(event, AccountEvent::Deposited { .. })
+    }
+    async fn react(&self, cx: Effects, trigger: Trigger<Account>) {
+        let from = trigger.source.id().to_string();
+        let moved = cx.send(TransferMoney { from, to: "a".into(), amount: 10 }).await;
+        let answers = moved.ok().map(|receipt| (receipt.reply.clone(), receipt.events_of(Account)));
+        self.0.0.borrow_mut().extend(answers);
+    }
+}
+
+#[test]
+#[story]
+fn a_receipt_carries_the_reply_and_the_events_the_command_committed() {
+    let answers = Answers::default();
+    let kept = answers.clone();
+    let model = Model::builder("Moving")
+        .aggregate(Account)
+        .decision(Transfer)
+        .policy(move |_| Move(kept.clone()))
+        .build()
+        .unwrap();
+    Story::new()
+        .when(Deposit { account: "z", amount: 50 })
+        .then(
+            &Account::at("z"),
+            [deposited(50), AccountEvent::TransferSent { to: "a", amount: 10 }],
+        )
+        .then(&Account::at("a"), [AccountEvent::TransferReceived { from: "z", amount: 10 }])
+        .check_on(&InMemory::new(model));
+    assert_eq!(
+        *answers.0.borrow(),
+        [(
+            Balance { balance: 40 },
+            vec![
+                AccountEvent::TransferSent { to: "a", amount: 10 },
+                AccountEvent::TransferReceived { from: "z", amount: 10 },
+            ],
+        )]
+    );
+}

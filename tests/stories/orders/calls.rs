@@ -218,3 +218,48 @@ fn an_operation_with_no_stub_and_no_adapter_fails_the_policy() {
         "a policy or projection failed: policy Welcome ← TrialStarted (Trial/t-1#1) died: Mailer.send is called, and the story neither stubs it nor has an adapter for it"
     );
 }
+
+/// Sends a reminder for real, but goes on without waiting for it.
+#[derive(Saga)]
+#[saga(input = String, output = String)]
+pub struct Hurry;
+
+impl Executes<Hurry> for Hurry {
+    async fn run(&self, cx: Effects, _key: String, email: String) -> Result<String, Never> {
+        let sent: Pin<Box<dyn Future<Output = String>>> = Box::pin(async {
+            cx.call(SendEmail { to: email }).await.map_or("bounced".to_string(), |sent| sent.id)
+        });
+        let now: Pin<Box<dyn Future<Output = String>>> = Box::pin(async { "hurried".to_string() });
+        Ok(race([sent, now]).await)
+    }
+}
+
+#[test]
+#[story]
+fn a_real_call_a_lost_race_waited_on_stays_unended() {
+    let hurrying = InMemory::new(
+        Model::builder("Hurrying").aggregate(Trial).saga(Hurry, |_| Hurry).build().unwrap(),
+    )
+    .adapter(|_: SendEmail| async { Ok(Sent { id: later("m-1".to_string()).await }) });
+    let hurried = || {
+        Story::new().start(Hurry, "h-1", "sam@example.com".to_string()).saga(
+            Hurry,
+            "h-1",
+            SagaStatus::Completed("hurried"),
+        )
+    };
+    let unasserted = hurried().outcome_on(&hurrying).expect_err("the dropped call is unasserted");
+    assert_eq!(
+        unasserted.reason(),
+        "real external system calls no step asserts (use returned, failed or died): [Mailer.send(SendEmail { to: \"sam@example.com\" })]"
+    );
+    let unended = hurried()
+        .call::<SendEmail>(|_| true)
+        .returned::<SendEmail>(Sent { id: "m-1" })
+        .outcome_on(&hurrying)
+        .expect_err("the dropped call never ended");
+    assert_eq!(
+        unended.reason(),
+        "Returned: Mailer.send(SendEmail { to: \"sam@example.com\" }) has not ended"
+    );
+}

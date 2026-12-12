@@ -5,6 +5,7 @@ use super::{forget_sam, in_memory, opened};
 use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::projection::{Input, Rewrites, Rewritten};
+use alchemy_domain_test::rewrite::RewriteOptions;
 use alchemy_domain_test::stream::StreamWrites;
 use bank_domain::*;
 
@@ -440,4 +441,16 @@ fn a_saga_rewrites_and_every_view_has_followed_when_the_step_returns() {
         .saga(Erase, "sam", SagaStatus::Completed(2))
         .view_is(AccountHolder, "a-2", |holder| holder.owner == Some(Str::default()))
         .check_on(&InMemory::new(model));
+}
+
+#[test]
+#[story]
+fn a_rewrite_with_an_id_is_a_step_that_runs_once_under_it() {
+    let sam = Account::at("sam-1");
+    Story::new()
+        .given(&sam, [opened("sam")])
+        .rewrite_with(&sam, forget_sam(), RewriteOptions::id("forget-1"))
+        .rewrite_with(&sam, DeleteAccount, RewriteOptions::id("forget-1"))
+        .state_is(&sam, |account| account.as_open().is_some_and(|open| open.owner == ""))
+        .check_on(&in_memory());
 }

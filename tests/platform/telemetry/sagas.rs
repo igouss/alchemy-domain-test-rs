@@ -3,7 +3,7 @@
 
 use super::*;
 use alchemy_domain_test::story::WhiteBox;
-use alchemy_domain_test::telemetry::{Counter, SpanKind};
+use alchemy_domain_test::telemetry::{Counter, SpanId, SpanKind, TraceId};
 
 #[story]
 fn transfer(amount: u32) -> RequestTransfer {
@@ -174,4 +174,46 @@ fn a_run_still_waiting_when_the_story_ends_ends_interrupted() {
     for span in recorder.spans() {
         assert!(span.ended(), "{} is still open", span.name);
     }
+    // The run did not end, so it is not counted.
+    let saga_runs = recorder.counters().into_iter().filter(|(counter, attributes, _)| {
+        *counter == Counter::Runs
+            && attributes.contains(&(DomainAttribute::Kind, "saga".to_string()))
+    });
+    assert_eq!(saga_runs.count(), 0);
+}
+
+#[test]
+#[story]
+fn a_saga_run_a_story_starts_in_a_span_links_to_it() {
+    let (story, recorder) = traced();
+    let test = SpanContext {
+        trace_id: TraceId::new("test-trace"),
+        span_id: SpanId::new("test-span"),
+        sampled: true,
+    };
+    let input = TransferInput {
+        from: "a-1",
+        to: "a-2",
+        amount: 20,
+        requested_by: CurrentActor::Customer("sam"),
+        needs_approval: false,
+    };
+    accounts(50)
+        .start(ExecuteTransfer, "t-9", input)
+        .then(
+            &Account::at("a-1"),
+            [AccountEvent::TransferDebited { transfer_id: "t-9", amount: 20, balance_after: 30 }],
+        )
+        .then(
+            &Account::at("a-2"),
+            [AccountEvent::TransferCredited { transfer_id: "t-9", amount: 20, balance_after: 20 }],
+        )
+        .then_nothing(&Transfer::at("t-9"))
+        .saga(ExecuteTransfer, "t-9", SagaStatus::Completed(()))
+        .check_on(&story.continuing(test.clone()));
+
+    let run = one(&recorder, "Domain.saga ExecuteTransfer");
+    assert_eq!((parent(&run), linked(&run)), (None, vec![&test]));
+    assert_ne!(run.context.trace_id, test.trace_id);
+    all_ended_well(&recorder);
 }

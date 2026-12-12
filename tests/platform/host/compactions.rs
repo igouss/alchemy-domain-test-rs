@@ -2,14 +2,15 @@
 //! compact, on its model (`customers`), and a compaction's `after`.
 
 use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::rewrite::CompactReceipt;
+use alchemy_domain_test::rewrite::{Batch, CompactReceipt};
 
 use super::customers::{
     Account, AccountState, AccountSummary, BringForward, Dashboard, DeleteAccount, Forget,
     ForgetOwnerForGood, Holders, Ledger, Reassign, Summary, Totals,
 };
-use super::{Bank, Deposit, Open};
+use super::{AccountEvent, Bank, Deposit, Open};
 use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 fn owners(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
     (pairs.iter()).map(|(k, v)| ((*k).to_string(), (*v).to_string())).collect()
@@ -174,4 +175,90 @@ fn an_instance_compacts_by_itself_once_it_holds_more_events_than_its_compaction_
     host.send(Deposit { id: "a-2", amount: 1 }).unwrap();
     assert_eq!(archived(&bank).len(), 2);
     assert_eq!(bank.tags("a-2"), vec![(12, "BroughtForward")]);
+}
+
+/// How many times `Vanish` was asked for a roll-up.
+static VANISHINGS: AtomicUsize = AtomicUsize::new(0);
+
+/// Rolls an account up into nothing: it loses the account.
+#[derive(Debug, Block)]
+struct Vanish;
+
+impl Compaction for Vanish {
+    type Aggregate = Account;
+    fn rollup(_: &AccountState, _: &str, _: u64) -> Vec<AccountEvent> {
+        VANISHINGS.fetch_add(1, Ordering::SeqCst);
+        Vec::new()
+    }
+}
+
+/// Compacts an account by itself past two events.
+struct VanishesPastTwo;
+
+impl Compacts<Vanish> for VanishesPastTwo {
+    fn after_events(&self) -> Option<u64> {
+        Some(2)
+    }
+}
+
+#[test]
+#[story]
+fn an_instance_past_its_compactions_after_events_keeps_its_events_when_the_roll_up_would_lose_state()
+ {
+    let bank = Bank::with(|model| model.compaction(Vanish, |_| VanishesPastTwo));
+    let host = &bank.host;
+    host.send(Open { id: "a-2", customer_id: "c-2", owner: "Kim" }).unwrap();
+    for _ in 0..3 {
+        host.send(Deposit { id: "a-2", amount: 1 }).unwrap();
+    }
+    assert_eq!(
+        bank.tags("a-2"),
+        vec![(1, "Opened"), (2, "Deposited"), (3, "Deposited"), (4, "Deposited")]
+    );
+    assert_eq!(host.state(&Account::at("a-2")).balance, 3);
+    assert_eq!(host.failures(), Vec::new());
+    assert!(VANISHINGS.load(Ordering::SeqCst) > 0, "the account never tried to compact");
+}
+
+/// Rolls an account up as `BringForward` does.
+#[derive(Debug, Block)]
+struct Shelve;
+
+impl Compaction for Shelve {
+    type Aggregate = Account;
+    fn rollup(account: &AccountState, _: &str, _: u64) -> Vec<AccountEvent> {
+        vec![AccountEvent::BroughtForward { state: account.clone() }]
+    }
+}
+
+/// Compacts an account by itself past two events, into an archive that is down.
+struct ShelfDown;
+
+impl Compacts<Shelve> for ShelfDown {
+    fn archive(&self, _: &Batch<'_, Account>) -> Result<(), Defect> {
+        Err(Defect::new("the archive is down"))
+    }
+    fn after_events(&self) -> Option<u64> {
+        Some(2)
+    }
+}
+
+#[test]
+#[story]
+fn a_failing_archive_of_an_instance_compacting_by_itself_is_a_failure_of_the_run_and_the_commit_stands()
+ {
+    let bank = Bank::with(|model| model.compaction(Shelve, |_| ShelfDown));
+    let host = &bank.host;
+    host.send(Open { id: "a-2", customer_id: "c-2", owner: "Kim" }).unwrap();
+    host.send(Deposit { id: "a-2", amount: 1 }).unwrap();
+    assert_eq!(host.failures(), Vec::new());
+    let third = host.send(Deposit { id: "a-2", amount: 1 }).unwrap();
+
+    assert_eq!(third.reply, 2);
+    assert_eq!(bank.tags("a-2"), vec![(1, "Opened"), (2, "Deposited"), (3, "Deposited")]);
+    let failures: Vec<String> = (host.failures().iter()).map(ToString::to_string).collect();
+    assert_eq!(
+        failures,
+        ["compaction Shelve of Account/a-2 died: Shelve failed: the archive is down"]
+    );
 }

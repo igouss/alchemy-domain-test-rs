@@ -100,6 +100,29 @@ fn a_verification_records_nothing() {
 }
 
 // Two reactions to one event that write one instance, in either order: what
+
+#[test]
+#[story]
+fn a_tracer_alone_records_spans_and_a_meter_alone_records_metrics() {
+    let recorded = |story: InMemory, recorder: &Recorder| {
+        Story::new()
+            .provide(CurrentActor::Customer("sam"))
+            .when(OpenAccount { account_id: "a-1", owner: "sam", tax_id: "tax-sam" })
+            .then(&Account::at("a-1"), [opened("sam")])
+            .check_on(&story);
+        (
+            recorder.spans().is_empty(),
+            recorder.counters().is_empty(),
+            recorder.histograms().is_empty(),
+        )
+    };
+    let traced = Recorder::new();
+    let with_tracer = InMemory::new(bank().unwrap()).tracer(traced.clone());
+    assert_eq!(recorded(with_tracer, &traced), (false, true, true));
+    let metered = Recorder::new();
+    let with_meter = InMemory::new(bank().unwrap()).meter(metered.clone());
+    assert_eq!(recorded(with_meter, &metered), (true, false, false));
+}
 // the bank has none of.
 
 /// Starts both reactions.
@@ -184,4 +207,48 @@ fn notes() -> Model {
         .policy(|_| Noting::<false>)
         .build()
         .expect("the notes are well defined")
+}
+
+#[test]
+#[story]
+fn one_says_what_it_found_when_a_name_is_not_recorded_exactly_once() {
+    let (story, recorder) = traced();
+    Story::new()
+        .given(
+            &Account::at("a-1"),
+            [opened("sam"), AccountEvent::MoneyDeposited { amount: 10, balance_after: 10 }],
+        )
+        .check_on(&story);
+    let not_one = recorder.one("Domain.send Account.OpenAccount").expect_err("no send");
+    assert_eq!(
+        not_one.to_string(),
+        "expected one span named Domain.send Account.OpenAccount, found 0; recorded: [Domain.projection Ledger, Domain.projection BalanceCards, Domain.projection AccountCards]"
+    );
+}
+
+#[test]
+#[story]
+fn ids_count_up_as_hex_at_opentelemetrys_widths() {
+    let (story, recorder) = traced();
+    Story::new()
+        .provide(CurrentActor::Customer("sam"))
+        .when(OpenAccount { account_id: "a-1", owner: "sam", tax_id: "tax-sam" })
+        .then(&Account::at("a-1"), [opened("sam")])
+        .when(DepositMoney { account_id: "a-1", amount: 5 })
+        .then(&Account::at("a-1"), [AccountEvent::MoneyDeposited { amount: 5, balance_after: 5 }])
+        .check_on(&story);
+    let spans = recorder.spans();
+    let ids: Vec<(&str, &str)> = (spans.iter().take(2))
+        .map(|span| (span.context.trace_id.as_str(), span.context.span_id.as_str()))
+        .collect();
+    assert_eq!(
+        ids,
+        [
+            ("00000000000000000000000000000001", "0000000000000001"),
+            ("00000000000000000000000000000001", "0000000000000002"),
+        ]
+    );
+    let second_root =
+        (spans.iter()).filter(|span| parent(span).is_none()).nth(1).expect("a second root");
+    assert_eq!(second_root.context.trace_id.as_str(), "00000000000000000000000000000002");
 }

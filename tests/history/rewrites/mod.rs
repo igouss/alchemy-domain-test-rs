@@ -2,7 +2,10 @@
 //! The helpers the topics share are here.
 
 mod books;
+mod changes;
 mod compacting;
+mod deletes;
+mod ids;
 mod revisions;
 mod rewriting;
 mod stream_writes;

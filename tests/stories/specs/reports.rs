@@ -264,3 +264,19 @@ fn a_story_written_back_pastes_and_fails_the_same_way() {
     assert_eq!(failed.step(), 4);
     assert_eq!(pasted.outcome_on(&model).expect_err("the same").to_string(), failed.to_string());
 }
+
+#[test]
+#[story]
+fn a_step_that_looks_inside_the_model_writes_itself_back_as_a_comment() {
+    let account = Account::at("a-1");
+    let story = Story::new()
+        .given(
+            &account,
+            [AccountEvent::AccountOpened { customer_id: "sam", owner: "sam", tax_id: "tax-sam" }],
+        )
+        .state_is(&account, |state| state.as_open().is_some());
+    assert_snapshot!(
+        "a_step_that_looks_inside_the_model_writes_itself_back_as_a_comment",
+        story.to_string()
+    );
+}

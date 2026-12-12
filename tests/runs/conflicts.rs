@@ -5,6 +5,8 @@ use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::effects::Due;
 use alchemy_domain_test::model::ModelBuilder;
 use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::projection::Input;
+use alchemy_domain_test::stream::StreamWrites;
 use std::cell::Cell;
 use std::rc::Rc;
 use std::time::Duration;
@@ -309,4 +311,40 @@ fn a_signal_and_the_run_waiting_for_it_run_both_ways() {
         "Then: on Log/l\n  expected [Noted(\"b\")]\n  actual   [Noted(\"a\")]\n  in another order of concurrent work: saga Listen/k ran before policy PingB ← Went (Start/s#1)"
     );
     assert_snapshot!("a_signal_and_the_run_waiting_for_it_run_both_ways", failure.to_string());
+}
+
+/// Every note of every log, on one key: a store of its own, no stream.
+#[derive(Debug, Projection)]
+#[projection(sources(Log))]
+pub struct AllNotes;
+impl Projects<Log> for AllNotes {
+    fn keys(_: &Ref<Log>, _: &LogEvent, (): &()) -> Vec<To> {
+        vec![To::key("all")]
+    }
+    fn project(&self, _: &Input<'_, Log>, _: &mut StreamWrites) -> Result<(), Defect> {
+        Ok(())
+    }
+}
+
+#[test]
+#[story]
+fn a_projection_whose_inputs_meet_on_one_key_adds_no_order() {
+    let orders = Rc::new(Cell::new(0));
+    let counted = orders.clone();
+    Story::new()
+        .when(Go)
+        .then(&Start::at("s"), [StartEvent::Went])
+        .then(&Log::at("l"), [LogEvent::Noted("closed: false")])
+        .then(&Log::at("m"), [LogEvent::Noted("closed: false")])
+        .state_is(&Door::at("d"), move |_| {
+            counted.set(counted.get() + 1);
+            true
+        })
+        .check_on(&in_memory(
+            Model::builder("Conflicts")
+                .policy(|_| PeekDoor)
+                .policy(|_| PeekAgain)
+                .projection(|_| AllNotes),
+        ));
+    assert_eq!(orders.get(), 1, "the projection ordered the readers");
 }

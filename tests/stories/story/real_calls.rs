@@ -3,6 +3,9 @@
 
 use super::*;
 use crate::later::later;
+use std::cell::Cell;
+use std::rc::Rc;
+use std::thread;
 
 /// The counters, with the approval called for real: 20 and over is
 /// unavailable, 17 breaks the connection, 19 answers slowly, and even totals
@@ -125,4 +128,28 @@ fn asserting_a_real_call_no_call_step_checked_fails() {
         failed.reason(),
         "Returned: Approval.check(Check { total: 16 }) is asserted before a call step checks its arguments"
     );
+}
+
+#[test]
+#[story]
+fn a_real_call_answered_from_another_thread_runs_on_the_thread_that_checks_the_story() {
+    let resumed_on = Rc::new(Cell::new(None));
+    let seen = resumed_on.clone();
+    let driver = InMemory::new(model()).adapter_exit(move |Check { total }| {
+        let seen = seen.clone();
+        async move {
+            let approved = later(Approved { ok: total % 2 == 0 }).await;
+            seen.set(Some(thread::current().id()));
+            Exit::Success(approved)
+        }
+    });
+    let c1 = Counter::at("c-1");
+    Story::new()
+        .given(&c1, [CounterEvent::Incremented { by: 10, total: 10 }])
+        .when(Increment { id: "c-1", by: 9 })
+        .call(|check: &Check| check.total == 19)
+        .returned::<Check>(Approved { ok: false })
+        .then(&c1, [CounterEvent::Incremented { by: 9, total: 19 }])
+        .check_on(&driver);
+    assert_eq!(resumed_on.get(), Some(thread::current().id()));
 }

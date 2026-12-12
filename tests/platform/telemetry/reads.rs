@@ -66,3 +66,29 @@ fn a_list_of_a_stream_is_judged_in_the_mode_list_and_an_unguarded_read_is_not_tr
     assert_eq!(recorder.named("Domain.validate LargeMovements"), []);
     all_ended_well(&recorder);
 }
+
+#[test]
+#[story]
+fn a_callers_read_continues_the_span_it_is_made_in_else_is_a_root() {
+    let recorder = Recorder::new();
+    let host = Host::builder(bank().unwrap())
+        .provide(CurrentActor::Customer("sam"))
+        .telemetry(recorder.clone())
+        .build()
+        .unwrap();
+    host.send(OpenAccount { account_id: "a-1", owner: "sam", tax_id: "tax-sam" }).unwrap();
+    block_on(host.settle()).unwrap();
+    let request = SpanContext {
+        trace_id: TraceId::new("request-trace"),
+        span_id: SpanId::new("request-span"),
+        sampled: true,
+    };
+    let in_request = Caller::new().provide(CurrentActor::Customer("sam")).within(request.clone());
+    let sam = Caller::new().provide(CurrentActor::Customer("sam"));
+    host.entries_as(AccountCard, "a-1", &in_request).unwrap();
+    host.entries_as(AccountCard, "a-1", &sam).unwrap();
+
+    let judged = recorder.named("Domain.validate AccountCard");
+    let parents: Vec<Option<&SpanContext>> = judged.iter().map(parent).collect();
+    assert_eq!(parents, [Some(&request), None]);
+}

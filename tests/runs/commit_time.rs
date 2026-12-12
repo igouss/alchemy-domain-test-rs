@@ -95,3 +95,52 @@ fn evolve_keeps_state_by_the_commit_time() {
         })
         .check_on(&wallets());
 }
+
+#[derive(Clone, Debug, PartialEq, Message)]
+pub struct Stamped;
+
+/// Each envelope seen, as `command in flow`.
+#[derive(Clone, Debug, Default, PartialEq, Message)]
+pub struct Stamps {
+    pub flows: Vec<String>,
+}
+
+#[derive(Debug, Block)]
+pub struct Stamper;
+impl Aggregate for Stamper {
+    type State = Stamps;
+    type Event = Stamped;
+    type Commands = Stamp;
+    fn evolve(mut state: Stamps, _: &Stamped, envelope: &Envelope<'_>) -> Stamps {
+        state.flows.push(format!("{} in {}", envelope.command_id, envelope.correlation_id));
+        state
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Message, Command)]
+#[command(rejection = WithdrawRejection)]
+pub struct Stamp {
+    pub id: String,
+}
+impl Handles<Stamp> for Stamper {
+    fn target(command: &Stamp) -> String {
+        command.id.clone()
+    }
+    fn decide(_: &Stamps, _: &Stamp, _: &Cx<'_>) -> Result<Vec<Stamped>, WithdrawRejection> {
+        Ok(vec![Stamped])
+    }
+    fn reply(_: &Stamps, _: &Stamp) {}
+}
+
+#[test]
+#[story]
+fn evolve_sees_the_command_and_the_flow_its_event_was_committed_in() {
+    let s1 = Stamper::at("s-1");
+    Story::new()
+        .when(Stamp { id: "s-1" })
+        .then(&s1, [Stamped])
+        .when_as("mine", Stamp { id: "s-1" })
+        .then(&s1, [Stamped])
+        .state(&s1, Stamps { flows: vec!["story:1 in story:1", "mine in mine"] })
+        .check_on(&InMemory::new(Model::builder("Stamps").aggregate(Stamper).build().unwrap()));
+}

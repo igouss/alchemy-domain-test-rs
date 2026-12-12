@@ -101,3 +101,30 @@ fn the_service_conforms_to_the_model() {
         .unwrap_or_else(|not| panic!("{not}"));
     assert_snapshot!("the_service_conforms_to_the_model", report.to_string());
 }
+
+#[test]
+#[story]
+fn an_act_at_a_time_already_past_moves_no_clock_and_is_sent() {
+    let model = InMemory::new(todo_model().unwrap());
+    let not = Verify::driver(&AppDriver::<TodoApp>::new(Storage::CountedTable))
+        .commands([
+            act(AddTodo { id: "t-1", title: "milk" }).at(at("2026-02-01T00:00:00Z")),
+            act(CompleteTodo { id: "t-1" }).at(at("2026-01-15T00:00:00Z")),
+        ])
+        .depth(3)
+        .walks(0, 0)
+        .conforms_to(&model)
+        .probe(TodoCounts, ())
+        .run()
+        .expect_err("the store miscounts a second completion");
+    let breach = (not.report.properties[1].breach.as_ref()).expect("a divergence");
+    assert_eq!(
+        breach.story.to_string(),
+        completed_twice(
+            "2026-02-01T00:00:00.000Z",
+            ".query(TodoCounts, (), Counts { open: 0, done: 1 })"
+        ),
+        "{not}"
+    );
+    breach.story.check_on(&model);
+}

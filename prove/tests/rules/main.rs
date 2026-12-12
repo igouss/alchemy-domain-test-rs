@@ -3,8 +3,10 @@
 //! over `Int`. Each topic's aggregates are in its file.
 
 mod clock;
+mod confirmed;
 mod not_followed;
 mod ranges;
+mod readouts;
 #[path = "../../../tests/support/snapshot.rs"]
 mod snapshot;
 mod verdicts;

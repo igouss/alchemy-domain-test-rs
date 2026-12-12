@@ -75,16 +75,17 @@ host.close()?;                                                                //
 ```
 
 - **Commands.** `send` and `send_with(command, SendOptions)` take an aggregate's command or a decision's and
-  answer its `Receipt` or a `SendError`: `Rejected` (the command's rejection), `CommandIdReused`, `Defect`
-  (nothing in the model decides it, or a handler died) or `Faulted`. `SendOptions::id` names the command; without
-  one the host derives `host:1`, `host:2`, ... (upstream draws a random one), told apart by its command as a
+  answer its `Receipt` or a `SendError`: `Rejected` (the command's rejection), `CommandIdReused`,
+  `NotInModel` (nothing in the model decides it), `Defect` (it died: it was sent without a context it declares, say,
+  or what it records would break an invariant the host enforces) or `Faulted`. <!-- test: tests/platform/host/commands.rs::a_rejected_command_is_not_kept_under_its_id --> <!-- test: tests/platform/host/commands.rs::another_command_under_a_used_id_is_refused_and_not_applied --> <!-- test: tests/platform/dynamic/hosts.rs::a_name_the_model_does_not_have_is_not_in_it --> <!-- test: tests/platform/host/commands.rs::a_command_sent_without_its_context_answers_a_defect --> <!-- test: tests/verification/enforced_invariants/hosts.rs::a_send_that_would_break_one_is_a_defect_and_commits_nothing --> <!-- test: tests/platform/dynamic/hosts.rs::a_host_callbacks_fault_halts_the_host_and_every_later_operation_answers_it --> `SendOptions::id` names the command; without
+  one the host derives `host:1`, `host:2`, ... <!-- test: tests/platform/host/commands.rs::an_id_the_host_derived_is_refused_to_another_command --> <!-- test: tests/verification/enforced_invariants/hosts.rs::a_scheduled_command_dies_with_the_defect --> (upstream draws a random one), told apart by its command as a
   named one is, so another command sent under a derived id is refused. <!-- test: tests/platform/host/commands.rs::an_id_the_host_derived_is_refused_to_another_command --> Under an id an instance has
   accepted, a resend answers its first receipt with the events as they are now (a rewrite since changed or
   removed some), and a different command (another fingerprint) is `CommandIdReused`. <!-- test: tests/platform/host/commands.rs::a_command_sent_again_after_a_rewrite_answers_with_its_events_as_they_are_now --> <!-- test: tests/platform/host/commands.rs::another_command_under_a_used_id_is_refused_and_not_applied --> A rejection is not kept,
   and a deleted instance forgets what it accepted. <!-- test: tests/platform/host/commands.rs::a_rejected_command_is_not_kept_under_its_id --> <!-- test: tests/platform/host/commands.rs::a_deleted_instance_forgets_the_commands_it_accepted --> A decision keeps no fingerprint, as upstream's: anything sent
   under its id answers the first receipt. <!-- test: tests/platform/host/decisions.rs::a_decision_is_not_kept_when_rejected_and_answers_its_first_receipt_under_its_id -->
 - **Callers.** A `Caller` provides services over the host's own (`Caller::new().provide(CurrentActor::..)`, as a
-  command's middleware would) and the span the call is made in (`within(span)`). `send_with` takes one in its
+  command's middleware would) and the span the call is made in (`within(span)`). <!-- test: tests/platform/host/commands.rs::a_caller_provides_its_services_over_the_hosts --> <!-- test: tests/platform/telemetry/flows.rs::a_command_sent_by_a_caller_continues_the_span_it_is_made_in --> `send_with` takes one in its
   options (`SendOptions::id(..).by(caller)`); `schedule_with`, `unschedule_with`, `query_with`,
   `rewrite_with`, `compact_with` and `start_with` take one as their last argument. A command, a query or a read
   made without a request context it declares, from the host or its caller, is a defect naming it
@@ -95,15 +96,15 @@ host.close()?;                                                                //
   sleeps until `next_wake()`, sets the clock and settles.
 - **Settling.** Nothing a command causes runs until `settle().await`: the policies, saga steps and due commands
   that are ready run in the order they were queued, and the adapters' calls are awaited, until nothing is left
-  to run (upstream's `drain`; `idle` is the same here). `SettleError`: `Faulted` (a host callback's fault halts the
+  to run (upstream's `drain`; `idle` is the same here). <!-- test: tests/platform/host/settling.rs::the_policies_that_are_ready_run_in_the_order_they_were_queued --> <!-- test: tests/platform/dynamic/hosts.rs::a_command_by_value_is_decided_its_policy_runs_on_settle_and_everything_reads_by_name --> `SettleError`: `Faulted` (a host callback's fault halts the
   host, and every later operation that runs model code answers it), `DidNotSettle` (the model kept itself busy
-  past the runtime's bound) or `Reentered` (an adapter settled the host from inside a settle). `block_on` runs a
-  future on the calling thread for an embedder with no executor. `result::<S>(key)` waits for a run to end: it
-  ends as the host settles, so await it beside `settle` (or after it).
+  past the runtime's bound) or `Reentered` (an adapter settled the host from inside a settle). <!-- test: tests/platform/dynamic/hosts.rs::a_host_callbacks_fault_halts_the_host_and_every_later_operation_answers_it --> <!-- test: tests/platform/host/settling.rs::a_model_that_keeps_itself_busy_does_not_settle --> <!-- test: tests/platform/host/settling.rs::an_adapter_that_settles_the_host_from_inside_a_settle_is_refused --> `block_on` runs a
+  future on the calling thread for an embedder with no executor. <!-- test: tests/platform/host/sagas.rs::starting_a_saga_twice_runs_it_once_and_its_client_reads_the_result --> `result::<S>(key)` waits for a run to end: it
+  ends as the host settles, so await it beside `settle` (or after it). <!-- test: tests/platform/host/sagas.rs::starting_a_saga_twice_runs_it_once_and_its_client_reads_the_result --> <!-- test: tests/platform/host/control.rs::a_saga_run_whose_call_dies_is_one_of_the_deaths -->
 - **What happened.** `failures()` (a policy, a projection or a compaction that failed), `deaths()` (saga runs that
   died, with their defect) and `commits()` (every stream and seq committed, in order) read upstream's `Control`. <!-- test: tests/platform/host/control.rs::a_policy_whose_call_dies_is_one_of_the_failures_and_the_command_stands --> <!-- test: tests/platform/host/control.rs::a_saga_run_whose_call_dies_is_one_of_the_deaths --> <!-- test: tests/platform/host/control.rs::every_commit_is_read_in_order -->
 - **Stubs.** A host has no story to answer a stub: each external operation the model calls needs an adapter,
-  and a call to one without dies with a defect.
+  and a call to one without dies with a defect. <!-- test: tests/platform/host/control.rs::a_call_to_an_operation_the_host_has_no_adapter_for_dies -->
 - **Rewrites** are as in "Rewrites and compactions", with `rewritten(receipt)` for upstream's `client.rewritten`.
 - **Run-time models.** `Host`'s by-name methods (`send_val`, `schedule_val`, `unschedule_on`, `state_on`,
   `version_on`, `events_on`, `view_on`, `entries_on`, `view_as_on`, `peek_as_on`, `entries_as_on`, `query_on`, `rewrite_on`, `compact_on`, `start_on`,

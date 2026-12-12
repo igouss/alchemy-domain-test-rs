@@ -2,6 +2,7 @@
 //! and emitted, over the counters and the moves between them.
 
 use super::*;
+use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::message::Matches;
 
 /// Upstream: Story.test.ts "decides, evolves, replies and projects"
@@ -120,4 +121,51 @@ fn history_reaches_views_but_never_policies() {
         .view(Flows, "c-1", Balance { balance: -30 })
         .then_nothing(&Counter::at("c-1"))
         .check_on(&counters());
+}
+
+/// A pattern for a total of either kind.
+#[derive(Debug)]
+struct TotalOf(i64);
+
+impl Matches<Total> for TotalOf {
+    fn matches(&self, actual: &Total) -> bool {
+        actual.total == self.0
+    }
+}
+
+/// A pattern for one logged increment.
+#[derive(Debug)]
+struct LoggedBy(i64);
+
+impl Matches<Logged> for LoggedBy {
+    fn matches(&self, actual: &Logged) -> bool {
+        actual.by == self.0
+    }
+}
+
+#[test]
+#[story]
+fn view_and_emitted_steps_take_a_pattern() {
+    let c1 = Counter::at("c-1");
+    let story = || {
+        Story::new()
+            .given(&c1, [CounterEvent::Incremented { by: 2, total: 2 }])
+            .when(Increment { id: "c-1", by: 3 })
+            .then(&c1, [CounterEvent::Incremented { by: 3, total: 5 }])
+            .replied(Total { total: 5 })
+    };
+    story()
+        .view(Totals, "c-1", TotalOf(5))
+        .emitted(History, "c-1", [LoggedBy(2), LoggedBy(3)])
+        .check_on(&counters());
+    let failed = story()
+        .view(Totals, "c-1", TotalOf(6))
+        .outcome_on(&counters())
+        .expect_err("the total is 5");
+    assert_snapshot!("a_view_pattern_that_does_not_match", failed.reason());
+    let emitted = story()
+        .emitted(History, "c-1", [LoggedBy(2), LoggedBy(4)])
+        .outcome_on(&counters())
+        .expect_err("the second is logged by 3");
+    assert_snapshot!("an_emitted_pattern_that_does_not_match", emitted.reason());
 }

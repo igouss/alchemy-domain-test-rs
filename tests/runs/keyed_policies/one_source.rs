@@ -213,3 +213,67 @@ fn triggers_for_one_key_run_in_order_whatever_instance_they_come_from() {
         "Then: on Feed/acme\n  expected [Noted { booking: \"two\", route: None }, Noted { booking: \"b-1\", route: Some(\"org\") }, Noted { booking: \"b-2\", route: Some(\"org\") }]\n  actual   [Noted { booking: \"two\", route: None }, Noted { booking: \"b-2\", route: Some(\"org\") }, Noted { booking: \"b-1\", route: Some(\"org\") }]\n  The same events, in another order. 3 different commands wrote them in step 1; if the model does not order them, wrap them in any_order(...)\n  in another order of concurrent work: policy NoteBookings ← Booked (Booking/b-2#1) ran before policy NoteBookings ← Booked (Booking/b-1#1)"
     );
 }
+
+/// Books b-1 twice over, for two guests, once an org's feed is noted.
+#[derive(Policy)]
+#[policy(sources(Feed))]
+pub struct BookTwiceOver;
+
+impl Reacts<Feed> for BookTwiceOver {
+    fn reacts_to(event: &FeedEvent) -> bool {
+        matches!(event, FeedEvent::Noted { route: None, .. })
+    }
+    async fn react(&self, cx: Effects, trigger: Trigger<Feed>) {
+        let org = trigger.source.id();
+        let _ = cx.send(book("b-1", org, Some("first"))).await;
+        let _ = cx.send(book("b-1", org, Some("second"))).await;
+    }
+}
+
+/// Notes each booking's guest on its org's feed, keyed by its instance.
+#[derive(Policy)]
+#[policy(sources(Booking))]
+pub struct NoteGuests;
+
+impl Reacts<Booking> for NoteGuests {
+    async fn react(&self, cx: Effects, trigger: Trigger<Booking>) {
+        let BookingEvent::Booked { org, guest } = trigger.event;
+        let _ = cx
+            .send(Note {
+                feed: org,
+                booking: guest.unwrap_or_default(),
+                route: Some("guest".into()),
+            })
+            .await;
+    }
+}
+
+#[test]
+#[story]
+fn one_instances_triggers_run_in_order_by_default() {
+    let model = Model::builder("Bookings")
+        .aggregate(Booking)
+        .aggregate(Feed)
+        .policy(|_| BookTwiceOver)
+        .policy(|_| NoteGuests)
+        .build()
+        .unwrap();
+    Story::new()
+        .when(BookTwo { org: "acme" })
+        .then(
+            &Booking::at("b-1"),
+            [
+                BookingEvent::Booked { org: "acme", guest: Some("first") },
+                BookingEvent::Booked { org: "acme", guest: Some("second") },
+            ],
+        )
+        .then(
+            &Feed::at("acme"),
+            [
+                FeedEvent::Noted { booking: "two", route: None },
+                noted("first", "guest"),
+                noted("second", "guest"),
+            ],
+        )
+        .check_on(&InMemory::new(model));
+}

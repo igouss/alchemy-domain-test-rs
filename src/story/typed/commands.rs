@@ -8,6 +8,17 @@ use std::marker::PhantomData;
 
 /// The type of a [`Story`] whose last `when` sent a `C`: `rejected` and
 /// `replied` take only what that command declares.
+///
+/// ```compile_fail,E0308
+/// # use alchemy_domain_test::prelude::*;
+/// # use bank_domain::*;
+/// #[story]
+/// fn main() {
+///     Story::new()
+///         .when(DepositMoney { account_id: "a-1", amount: 100 })
+///         .rejected(WithdrawRejection::NotOwner); // a deposit rejects with a DepositRejection
+/// }
+/// ```
 #[derive(Debug)]
 pub struct After<C>(PhantomData<C>);
 

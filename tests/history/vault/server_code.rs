@@ -2,6 +2,7 @@
 //! `vault.open`, `vault.shred` and `settle`), and how a sealed value shows.
 
 use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::verify::Standing;
 
 /// What a note sealed in server code opens to: as sealed, once its
 /// subject's key is shredded, and sealed again after that.
@@ -94,4 +95,63 @@ fn a_sealed_value_shows_its_subject_and_how_it_is_held() {
     );
     assert!(Sealed::<i32>::plain("c-1", 1).is_plain());
     assert_ne!(Sealed::<i32>::plain("c-1", 1), Sealed::in_test("c-1", 1));
+}
+
+#[derive(Clone, Debug, PartialEq, Message)]
+pub enum PersonEvent {
+    Forgotten,
+}
+
+/// A person who can ask to be forgotten.
+#[derive(Debug, Block)]
+pub struct Person;
+
+impl Aggregate for Person {
+    type State = ();
+    type Event = PersonEvent;
+    type Commands = Forget;
+    fn evolve((): (), _: &PersonEvent, _: &Envelope<'_>) {}
+}
+
+#[derive(Clone, Debug, PartialEq, Message, Command)]
+pub struct Forget {
+    pub id: String,
+}
+
+impl Handles<Forget> for Person {
+    fn target(command: &Forget) -> String {
+        command.id.clone()
+    }
+    fn decide((): &(), _: &Forget, _: &Cx<'_>) -> Result<Vec<PersonEvent>, Never> {
+        Ok(vec![PersonEvent::Forgotten])
+    }
+    fn reply((): &(), _: &Forget) {}
+}
+
+/// Shreds the key of each person forgotten.
+#[derive(Debug, Policy)]
+#[policy(sources(Person))]
+pub struct ShredForgotten;
+
+impl Reacts<Person> for ShredForgotten {
+    async fn react(&self, cx: Effects, trigger: Trigger<Person>) {
+        cx.shred(trigger.source.id()).await;
+    }
+}
+
+#[test]
+#[story]
+fn a_rule_reads_which_keys_the_vault_has_shredded() {
+    let model = Model::builder("People")
+        .aggregate(Person)
+        .policy(|_| ShredForgotten)
+        .invariant("NoKeyIsShredded", |people| !people.vault().is_shredded("p-1"))
+        .build()
+        .expect("a model");
+    let not = Verify::new(&InMemory::new(model))
+        .commands([act(Forget { id: "p-1" })])
+        .walks(0, 0)
+        .run()
+        .expect_err("forgetting p-1 shreds its key");
+    assert_eq!(not.report.rules[0].standing, Standing::Broken);
 }

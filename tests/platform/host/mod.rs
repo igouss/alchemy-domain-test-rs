@@ -12,10 +12,14 @@ mod refusals;
 mod rewrites;
 mod sagas;
 mod schedules;
+mod settling;
 
 use alchemy_domain_test::host::{Host, block_on};
+use alchemy_domain_test::model::ModelBuilder;
 use alchemy_domain_test::prelude::*;
-use customers::{Account, AccountEvent, Deposit, Note, Open, Register, Tables, customers};
+use customers::{
+    Account, AccountEvent, Deposit, Note, Open, Register, Tables, customers, customers_with,
+};
 use std::rc::Rc;
 
 /// Run a host until it is idle.
@@ -37,6 +41,14 @@ impl Bank {
         let tables = Rc::new(Tables::default());
         let host = Host::builder(customers(&tables, after)).build().unwrap();
         Bank { host, tables }
+    }
+
+    /// The bank, nothing in it, with what `add` registers in place of the
+    /// customers' directory.
+    fn with(add: impl FnOnce(ModelBuilder) -> ModelBuilder) -> Bank {
+        let tables = Rc::new(Tables::default());
+        let model = customers_with(&tables, None, add).build().expect("the customers model");
+        Bank { host: Host::builder(model).build().unwrap(), tables }
     }
 
     /// Sam, with one account that has a deposit and two notes, read by

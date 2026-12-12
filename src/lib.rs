@@ -129,12 +129,18 @@ mod guides {
     struct RunningAModelOutsideAStory;
     #[doc = include_str!("../docs/sealed-values-and-the-vault.md")]
     struct SealedValuesAndTheVault;
+    #[doc = include_str!("../docs/spans-the-runtime-does-not-open.md")]
+    struct SpansTheRuntimeDoesNotOpen;
     #[doc = include_str!("../docs/stories.md")]
     struct Stories;
+    #[doc = include_str!("../docs/story-steps-orders-and-reports.md")]
+    struct StoryStepsOrdersAndReports;
     #[doc = include_str!("../docs/systems-that-are-not-event-sourced.md")]
     struct SystemsThatAreNotEventSourced;
     #[doc = include_str!("../docs/telemetry.md")]
     struct Telemetry;
+    #[doc = include_str!("../docs/verifying-a-driver.md")]
+    struct VerifyingADriver;
     #[doc = include_str!("../docs/views.md")]
     struct Views;
     #[doc = include_str!("../docs/what-is-not-ported.md")]

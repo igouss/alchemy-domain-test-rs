@@ -21,7 +21,7 @@ Up: [README.md](../README.md)
 - Of the vault: the live vault (`VaultLive`, AES-256-GCM, key stores and key wraps), since a story always runs
   on the test vault. `VaultMissing` (a command carries a plain value and the model has no vault) cannot arise:
   a story always has its vault. (`Unsealed` is ported: see "Sealed values and the vault".)
-- Of rewrites: a story's rewrite step does not call `rewritten`: a failure taking the rewrite fails the step first.
+- Of rewrites: a story's rewrite step does not call `rewritten`: a failure taking the rewrite fails the step first. <!-- test: tests/platform/host/rewrites.rs::a_storys_rewrite_step_fails_when_a_projection_fails_taking_the_rewrite -->
   And a consumer behind the history a rewrite or a compaction changes (Rewrite.test.ts's "a consumer behind" and
   "a key still reading its history", on upstream's manual `InMemory`, which outlives the models deployed on it): a
   view folds each event as it commits, and a story's or a host's store is its own, never handed to another model,
@@ -42,7 +42,7 @@ Up: [README.md](../README.md)
   `ImplementedTwice`, `UnknownRead`, `UnknownAggregate`, `UnknownWait`, `NotInModel`, `UnvalidatedRead` (of a
   model defined at run time: a typed guarded view without its validator does not compile); `MissingRewriteHandler`
   as a run builds its handlers) and as a defect where upstream dies (`UndeclaredDecision`, `UnreadRecord`,
-  `UndeclaredEvent`, `UndeclaredEmit`, `UnlistedRewrite`, `InvalidRewrite`, `ForeignAppend`). Two are about a
+  `UndeclaredEvent`, `UndeclaredEmit`, `UnlistedRewrite`, `InvalidRewrite`, `ForeignAppend`). <!-- test: tests/stories/failures/definitions.rs::a_declaration_lists_every_problem --> Two are about a
   JavaScript definition's shape, and the binding has them: `UnmatchedRoute` as `defineModel` reads the view (a
   typed view's routes are values its `key_of` answers, not handler maps), and `UnhandledCommand` when the command
   is sent (a typed aggregate decides each command it lists by its `Decides` impl): the command dies with it, as
@@ -56,7 +56,7 @@ Up: [README.md](../README.md)
   streams, not a projection's inputs.
 - Of a model's relations (`Domain.Relation`), their proof (Relations.ts, `Verify.model`). A relation is
   ported as a rule `Verify` checks, as upstream's search does (ModelSearch.ts `everywhere` checks it over every
-  choice of distinct instances), and stands `Checked` at best (`Unproved::Relation`). Of the options a model is hosted with
+  choice of distinct instances), and stands `Checked` at best (`Unproved::Relation`). <!-- test: tests/verification/upstream/relation/mod.rs::a_relation_is_checked_and_asking_for_it_to_be_proved_fails --> Of the options a model is hosted with
   (`Model.layer`): `legacyData` (Durable Objects class names) and `lazy` (views a deploy fills as they are read)
   are about platforms and deploys; `telemetry: { views }` is `HostBuilder::trace_views`.
 - Of decisions: `TwoPhase` (TwoPhase.ts), the two-phase commit a decision takes across instances that each keep
@@ -70,7 +70,7 @@ Up: [README.md](../README.md)
   the schema).
 - Of request contexts: the compile error of a step sent without the context its command, query or read declares
   (test/types/Story.ts: `@ts-expect-error Reset needs Story.provide(Test/Operator) before it`). The port refuses
-  it as the step runs: `Reset needs the request context Operator, and was sent without it` (asked, read). Typing it
+  it as the step runs: `Reset needs the request context Operator, and was sent without it` (asked, read). <!-- test: tests/stories/story/services.rs::a_command_sent_without_its_context_dies_naming_it --> Typing it
   takes a type-level list of what a story has provided, and stable Rust cannot tell two types apart in a trait: a
   story that provides one type twice (the bank's customer, then its agent, both `CurrentActor`) leaves the list
   holding it twice, where finding it is ambiguous (E0283), and replacing it as it is provided again takes the same
@@ -83,7 +83,7 @@ Up: [README.md](../README.md)
   upstream's story (manual `InMemory`, InMemory.ts `process`) `wait` never applies: a probe with `size: 100`
   saw a `given` of three events reach the handler as one batch of 3, and each event a `when` commits as a batch
   of 1, two events of one command included (sizes `[3, 1, 1, 1]`). The runtime hands every input over as its
-  event commits, so a story differs only in the `given`, which it hands over one input at a time. Porting it
+  event commits, so a story differs only in the `given`, which it hands over one input at a time. <!-- test: tests/platform/telemetry/projections.rs::a_projection_batch_links_to_the_commits_it_handles --> Porting it
   takes a handler over a batch, which may mix sources, where the typed API has one `Projects<S>` impl per
   source. For a handler that takes a batch's inputs in turn it changes only how often the handler runs and its
   telemetry (`domain.batch`, `domain.correlation_ids`): the conformance shim hands a Layer with `batch` (the
@@ -105,7 +105,7 @@ Up: [README.md](../README.md)
   span here, across its waits, where upstream's workflow replays it); the folds of a rewrite's rebuild of the
   views. A run that died counts `defect` in `domain.runs`,
   where upstream's reads only a failure's tag and counts `ok`; a policy's or saga's run interrupted when the story
-  ends is not counted. No exporter: a `Tracer` and a `Meter` are where an OpenTelemetry SDK plugs in.
+  ends is not counted. <!-- test: tests/platform/telemetry/defects.rs::a_run_that_dies_ends_as_a_defect_and_counts_it --> <!-- test: tests/platform/telemetry/sagas.rs::a_run_still_waiting_when_the_story_ends_ends_interrupted --> <!-- test: tests/platform/telemetry/defects.rs::a_policy_run_left_on_an_unanswered_call_when_the_story_ends_is_not_counted --> No exporter: a `Tracer` and a `Meter` are where an OpenTelemetry SDK plugs in.
 
 ### Out of scope
 
@@ -114,13 +114,13 @@ Besides what is above, these of upstream's `Verify` and explorer are left out, e
 - **Command values a solver picks** (Explore.ts): upstream's explorer reads the TypeScript of `decide` and
   `evolve` and asks a solver for the command values that take a sequence down each path. Here the search sends
   the values `Verify::commands` lists, and every value is the prover's: a proof decides each command over every
-  input, and a command it breaks a rule with joins the search. Picking values by path takes a reader of Rust's
+  input, and a command it breaks a rule with joins the search. <!-- test: prove/tests/verify/account.rs::a_rule_is_broken_by_the_command_its_proof_found --> Picking values by path takes a reader of Rust's
   `decide`, a second prover beside `alchemy-domain-prove`.
 - **`allow.skipped`**: upstream's explorer leaves out a policy it cannot follow until it is allowed by name; the
   port's search runs every policy, so none is left out.
 - **Disagreements between the explorer and the code** ("a model that does not do what the explorer read is not
   verified"): upstream checks its TypeScript reader against the code it read. The port's search runs the code,
-  and what the prover does not follow is `NotTranslated` at the line.
+  and what the prover does not follow is `NotTranslated` at the line. <!-- test: prove/tests/rules/not_followed.rs::what_cannot_be_followed_is_reported -->
 
 ### Planned
 
@@ -149,4 +149,4 @@ gain per risk. Each is a feature to build, not a shortcut in what is ported. The
    events do. Design: `Verify::rewrites([..])` given as `commands` are, `histories(n)` and `allow_lossy([..])`,
    each change `Checked` at best. L.
 5. **`allow.truncated`**: a search whose budget runs out fails here (`the budget of N sequences ran out`);
-   upstream lets it pass when allowed. Design: `Verify::allow_truncated()`. S.
+   upstream lets it pass when allowed. <!-- test: src/verify/tests/driver.rs::a_budget_that_runs_out_leaves_the_search_undone --> Design: `Verify::allow_truncated()`. S.

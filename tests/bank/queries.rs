@@ -415,3 +415,16 @@ fn a_query_step_says_how_the_answer_differs_from_what_it_expects() {
         .unwrap_err();
     assert_eq!(unknown.reason(), "Query: AccountTotal is not in the model's `queries`");
 }
+
+#[test]
+#[story]
+fn a_handler_that_dies_fails_the_story_with_its_defect() {
+    let failure = Story::new()
+        .given(&Account::at("sam-1"), [opened_by("sam")])
+        .provide(CurrentActor::Agent("support-7"))
+        .query_rows(LargeMovementsOf, Cents::new(1), PageOptions::new(), [row(2, 500)])
+        .outcome_on(&ledgers(Take::DEFAULT))
+        .expect_err("no customer asks");
+    assert_eq!(failure.step(), 3);
+    assert_eq!(failure.reason(), "Query: LargeMovementsOf died: no customer asks");
+}

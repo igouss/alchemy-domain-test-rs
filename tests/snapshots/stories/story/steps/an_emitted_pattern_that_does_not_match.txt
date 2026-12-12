@@ -1,0 +1,3 @@
+Emitted: History(c-1)
+  expected [LoggedBy(2), LoggedBy(4)]
+  actual   [Logged { by: 2 }, Logged { by: 3 }]

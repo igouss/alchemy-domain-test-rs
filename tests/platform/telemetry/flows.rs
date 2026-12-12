@@ -2,8 +2,10 @@
 //! reaction, the handler's annotations, a rejection, and the commands counted.
 
 use super::*;
+use alchemy_domain_test::host::{Caller, Host, SendOptions};
 use alchemy_domain_test::telemetry::{
-    AttributeKey, Counter, Histogram, SpanEvent, SpanKind, SpanStatus,
+    AttributeKey, AttributeValue, Attributes, Counter, Histogram, SpanContext, SpanEvent, SpanExit,
+    SpanId, SpanKind, SpanName, SpanStart, SpanStatus, TraceId, Tracer,
 };
 
 /// A withdrawal over the day's review threshold, which `FraudReview`
@@ -300,4 +302,88 @@ fn counts_commands_by_outcome() {
     let timed =
         [(DomainAttribute::Aggregate, "Account"), (DomainAttribute::Command, "WithdrawMoney")];
     assert_eq!(recorder.histogram(Histogram::CommandDuration, &timed), [0, 0]);
+}
+
+#[test]
+#[story]
+fn a_command_sent_by_a_caller_continues_the_span_it_is_made_in() {
+    let recorder = Recorder::new();
+    let host = Host::builder(bank().unwrap())
+        .provide(CurrentActor::Customer("sam".into()))
+        .telemetry(recorder.clone())
+        .build()
+        .expect("a host");
+    let request = SpanContext {
+        trace_id: TraceId::new("request-trace"),
+        span_id: SpanId::new("request-span"),
+        sampled: true,
+    };
+    let open = OpenAccount { account_id: "a-1", owner: "sam", tax_id: "tax-sam" };
+    let in_request = SendOptions::default().by(Caller::new().within(request.clone()));
+    host.send_with(open, in_request).expect("an account");
+    host.send(DepositMoney { account_id: "a-1", amount: 5 }).expect("a deposit");
+    assert_eq!(parent(&one(&recorder, "Domain.send Account.OpenAccount")), Some(&request));
+    assert_eq!(parent(&one(&recorder, "Domain.send Account.DepositMoney")), None);
+}
+
+#[test]
+fn a_policy_and_the_call_it_makes_carry_upstreams_attributes() {
+    let (story, recorder) = traced();
+    risky_withdrawal(&story);
+
+    let keys = |span: &RecordedSpan| -> Vec<String> {
+        span.attributes.iter().map(|(key, _)| key.to_string()).collect()
+    };
+    let policy = one(&recorder, "Domain.policy FraudReview");
+    assert_eq!(
+        keys(&policy),
+        [
+            "domain.policy",
+            "domain.key",
+            "domain.source",
+            "domain.seq",
+            "domain.event",
+            "domain.command_id",
+            "domain.correlation_id"
+        ]
+    );
+    assert_eq!(text(&policy, DomainAttribute::Event).as_deref(), Some("DailyOutflowExceeded"));
+    let score = one(&recorder, "Domain.external FraudCheck.score");
+    assert_eq!(keys(&score), ["domain.system", "domain.operation"]);
+    assert_eq!(text(&score, DomainAttribute::System).as_deref(), Some("FraudCheck"));
+    assert_eq!(text(&score, DomainAttribute::Operation).as_deref(), Some("score"));
+}
+
+/// Records every span but a policy's.
+struct NoPolicies(Recorder);
+
+impl Tracer for NoPolicies {
+    fn start(&self, span: SpanStart) -> Option<SpanContext> {
+        if matches!(span.name, SpanName::Policy(_)) { None } else { self.0.start(span) }
+    }
+    fn attribute(&self, span: &SpanContext, key: AttributeKey, value: AttributeValue) {
+        self.0.attribute(span, key, value);
+    }
+    fn event(&self, span: &SpanContext, name: &str, at: Timestamp, attributes: Attributes) {
+        self.0.event(span, name, at, attributes);
+    }
+    fn end(&self, span: &SpanContext, at: Timestamp, exit: SpanExit) {
+        self.0.end(span, at, exit);
+    }
+}
+
+#[test]
+fn a_span_a_tracer_does_not_record_leaves_what_it_would_have_parented_a_root() {
+    let recorder = Recorder::new();
+    let story = InMemory::new(bank().unwrap()).stub::<Score>().tracer(NoPolicies(recorder.clone()));
+    risky_withdrawal(&story);
+
+    assert_eq!(recorder.named("Domain.policy FraudReview"), Vec::new());
+    let withdrawal = one(&recorder, "Domain.decide Account.WithdrawMoney");
+    for name in ["Domain.external FraudCheck.score", "Domain.send Account.FreezeAccount"] {
+        let span = one(&recorder, name);
+        assert_eq!(parent(&span), None, "{name}");
+        assert_ne!(span.context.trace_id, withdrawal.context.trace_id, "{name}");
+    }
+    all_ended_well(&recorder);
 }

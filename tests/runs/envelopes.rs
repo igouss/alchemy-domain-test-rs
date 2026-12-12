@@ -2,6 +2,11 @@
 //! that recorded it and its flow; history is a flow of its own.
 
 use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::projection::Input;
+use alchemy_domain_test::stream::StreamWrites;
+use std::cell::RefCell;
+use std::rc::Rc;
+use std::time::Duration;
 
 #[derive(Clone, Debug, PartialEq, Message)]
 pub enum AccountEvent {
@@ -112,4 +117,196 @@ fn history_is_a_flow_of_its_own() {
         .given(&Account::at("a-2"), [AccountEvent::Deposited { note: "before" }])
         .view(Folded, "a-2", LastFolded { command_id: "given", correlation_id: "given" })
         .check_on(&in_memory());
+}
+
+/// Every deposit, as one key folded it: the key, the account it came from,
+/// its number on the account's stream and the day it was committed.
+#[derive(Clone, Debug, Default, PartialEq, Message)]
+pub struct Stamps {
+    pub seen: Vec<String>,
+}
+
+#[derive(Debug, View)]
+#[view(state = Stamps, sources(Account))]
+pub struct Stamped;
+
+impl Folds<Account> for Stamped {
+    fn keys(_: &Ref<Account>, _: &AccountEvent, (): &()) -> Vec<To> {
+        vec![To::key("all")]
+    }
+    fn fold(mut stamps: Stamps, fold: &Fold<'_, Account>) -> Stamps {
+        let day = &fold.envelope.at().to_iso()[..10];
+        stamps.seen.push(format!(
+            "{} ← {}#{} on {day}",
+            fold.key,
+            fold.source.id(),
+            fold.envelope.seq
+        ));
+        stamps
+    }
+}
+
+#[test]
+#[story]
+fn a_fold_carries_its_key_source_sequence_number_and_commit_time() {
+    let model = Model::builder("Stamped").aggregate(Account).view(Stamped).build().unwrap();
+    Story::new()
+        .clock("2026-01-01T23:00:00Z")
+        .when(Deposit { id: "a-1", note: "first" })
+        .then(&Account::at("a-1"), [AccountEvent::Deposited { note: "first" }])
+        .advance(Duration::from_hours(2))
+        .when(Deposit { id: "a-1", note: "second" })
+        .then(&Account::at("a-1"), [AccountEvent::Deposited { note: "second" }])
+        .view(
+            Stamped,
+            "all",
+            Stamps { seen: vec!["all ← a-1#1 on 2026-01-01", "all ← a-1#2 on 2026-01-02"] },
+        )
+        .check_on(&InMemory::new(model));
+}
+
+/// Notes on `stamps` each deposit to a-1, with its number on the account's
+/// stream and the day it was committed.
+#[derive(Debug, Policy)]
+#[policy(sources(Account))]
+pub struct Stamp;
+
+impl Reacts<Account> for Stamp {
+    async fn react(&self, cx: Effects, trigger: Trigger<Account>) {
+        if trigger.source.id() != "a-1" {
+            return;
+        }
+        let day = &trigger.at.to_iso()[..10];
+        let _ = cx
+            .send(Deposit { id: "stamps".into(), note: format!("#{} on {day}", trigger.seq) })
+            .await;
+    }
+}
+
+#[test]
+#[story]
+fn a_trigger_carries_its_events_sequence_number_and_commit_time() {
+    let model = Model::builder("Stamping").aggregate(Account).policy(|_| Stamp).build().unwrap();
+    Story::new()
+        .clock("2026-01-01T23:00:00Z")
+        .when(Deposit { id: "a-1", note: "first" })
+        .then(&Account::at("a-1"), [AccountEvent::Deposited { note: "first" }])
+        .advance(Duration::from_hours(2))
+        .when(Deposit { id: "a-1", note: "second" })
+        .then(&Account::at("a-1"), [AccountEvent::Deposited { note: "second" }])
+        .then(
+            &Account::at("stamps"),
+            [
+                AccountEvent::Deposited { note: "#1 on 2026-01-01" },
+                AccountEvent::Deposited { note: "#2 on 2026-01-02" },
+            ],
+        )
+        .check_on(&InMemory::new(model));
+}
+
+/// Passes each deposit on, emitted.
+#[derive(Debug, View)]
+#[view(event = AccountEvent, sources(Account))]
+pub struct Echo;
+
+impl Folds<Account> for Echo {
+    fn fold((): (), _: &Fold<'_, Account>) {}
+    fn emit(fold: &Fold<'_, Account>, (): &(), (): &()) -> Vec<AccountEvent> {
+        vec![fold.event.clone()]
+    }
+}
+
+/// Notes on `echoed` the command and flow of what the echo emits for the mirror.
+#[derive(Debug, Policy)]
+#[policy(sources(Emitted<Echo>))]
+pub struct NoteEcho;
+
+impl Reacts<Emitted<Echo>> for NoteEcho {
+    async fn react(&self, cx: Effects, trigger: Trigger<Emitted<Echo>>) {
+        if trigger.key != "mirror" {
+            return;
+        }
+        let note = format!("{} in {}", trigger.command_id, trigger.correlation_id);
+        let _ = cx.send(Deposit { id: "echoed".into(), note }).await;
+    }
+}
+
+#[test]
+#[story]
+fn a_trigger_a_view_emitted_carries_the_command_and_the_flow_its_key_folded() {
+    let model = Model::builder("Echoed")
+        .aggregate(Account)
+        .policy(|_| Mirror)
+        .view(Echo)
+        .policy(|_| NoteEcho)
+        .build()
+        .unwrap();
+    Story::new()
+        .when(Deposit { id: "a-1", note: "first" })
+        .then(&Account::at("a-1"), [AccountEvent::Deposited { note: "first" }])
+        .then(&Account::at("mirror"), [AccountEvent::Deposited { note: "story:1 in story:1" }])
+        .then(
+            &Account::at("echoed"),
+            [AccountEvent::Deposited {
+                note: "policy Mirror ← Deposited (Account/a-1#1):1 in story:1",
+            }],
+        )
+        .check_on(&InMemory::new(model));
+}
+
+/// Rolls an account up into one deposit.
+#[derive(Debug, Block)]
+pub struct RollUp;
+
+impl Compaction for RollUp {
+    type Aggregate = Account;
+    fn rollup((): &(), _: &str, _: u64) -> Vec<AccountEvent> {
+        vec![AccountEvent::Deposited { note: "rolled up".into() }]
+    }
+}
+
+impl Compacts<RollUp> for RollUp {}
+
+/// The command and the flow of each event a projection was given.
+#[derive(Default)]
+pub struct Given(RefCell<Vec<(String, String)>>);
+
+/// Keeps the command and the flow of every account event.
+#[derive(Projection)]
+#[projection(sources(Account))]
+pub struct Flows {
+    given: Rc<Given>,
+}
+
+impl Projects<Account> for Flows {
+    fn project(&self, input: &Input<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
+        let envelope = &input.envelope;
+        let flow = (envelope.command_id.to_string(), envelope.correlation_id.to_string());
+        self.given.0.borrow_mut().push(flow);
+        Ok(())
+    }
+}
+
+#[test]
+#[story]
+fn a_compactions_roll_up_is_a_flow_named_after_its_command_id() {
+    let model = Model::builder("Rolled")
+        .aggregate(Account)
+        .projection(|resources| Flows { given: resources.shared() })
+        .compaction(RollUp, |_| RollUp)
+        .build()
+        .unwrap();
+    let a2 = Account::at("a-2");
+    Story::new()
+        .given(&a2, [AccountEvent::Deposited { note: "before" }])
+        .compact(&a2, RollUp)
+        .then(&a2, [AccountEvent::Deposited { note: "rolled up" }])
+        .resource::<Given>(|given| {
+            *given.0.borrow()
+                == [
+                    ("given".into(), "given".into()),
+                    ("compact:RollUp:1".into(), "compact:RollUp:1".into()),
+                ]
+        })
+        .check_on(&InMemory::new(model));
 }

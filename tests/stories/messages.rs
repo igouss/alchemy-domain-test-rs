@@ -138,6 +138,8 @@ fn library_types_are_tagged_by_their_type_or_variant() {
     assert_eq!(None::<i64>.tag(), "None");
     assert_eq!(Ok::<i64, Never>(1).tag(), "Ok");
     assert_eq!(vec![1_i64].tag(), "Vec");
+
+    assert_eq!(BTreeMap::<String, i64>::new().tag(), "BTreeMap");
     assert_eq!((1_i64, true).tag(), "tuple");
     assert_eq!(Redacted::new(AccountEvent::Opened).tag(), "Opened");
 }

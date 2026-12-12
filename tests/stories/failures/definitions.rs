@@ -2,7 +2,10 @@
 //! is two types, a source of another type, a stream with two writers.
 
 use super::{failure, withdraw};
-use alchemy_domain_test::model::{BlockKind, Consumer, DefinitionProblem, MissingSource};
+use crate::snapshot::assert_snapshot;
+use alchemy_domain_test::model::{
+    BlockKind, Consumer, DefinitionProblem, MissingSource, ModelBuilder,
+};
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::projection::Input;
 use alchemy_domain_test::stream::StreamWrites;
@@ -225,4 +228,131 @@ fn a_command_of_another_type_of_the_model_s_aggregate_name_fails_the_step() {
     );
     let failed = failure(&Story::new().given(&Impostor::at("a-1"), [()]));
     assert_eq!(failed.reason(), "Given: the model Bank has an aggregate Account of another type");
+}
+
+#[test]
+fn a_consumer_s_source_and_a_saga_s_name_are_the_model_s_one_type() {
+    let error = Model::builder("Impostors")
+        .aggregate(Impostor)
+        .view(OtherSummary)
+        .policy(|_| SettlementRefund)
+        .projection(|_| AccountCards)
+        .stream(AccountCard.validated_by(|_| AccountCard))
+        .rewrite::<ForgetOwner>()
+        .compaction(BringForward, |_| BringForward)
+        .saga(EraseCustomer, |_| EraseCustomer)
+        .saga(EraseCustomer, |_| EraseCustomer)
+        .build()
+        .expect_err("not well defined");
+    assert_snapshot!(
+        "a_consumer_s_source_and_a_saga_s_name_are_the_model_s_one_type",
+        error.to_string()
+    );
+}
+
+/// Another aggregate that calls itself `Account`, holding the state `Account` holds.
+#[derive(Block)]
+#[block(name = "Account")]
+struct Twin;
+
+impl Aggregate for Twin {
+    type State = AccountState;
+    type Event = AccountEvent;
+    type Commands = ();
+    fn evolve(state: AccountState, _: &AccountEvent, _: &Envelope<'_>) -> AccountState {
+        state
+    }
+}
+
+/// Another stream that calls itself `AccountCard`.
+#[derive(Debug, Stream)]
+#[stream(name = "AccountCard", event = CardEvent)]
+struct OtherCard;
+
+/// Another view that calls itself `AccountSummary`, with the state it keeps.
+#[derive(View)]
+#[view(name = "AccountSummary", state = Summary, sources(Account))]
+struct SummaryTwin;
+
+impl Folds<Account> for SummaryTwin {
+    fn fold(summary: Summary, _: &Fold<'_, Account>) -> Summary {
+        summary
+    }
+}
+
+/// The bank's account, its summary and its cards.
+fn readers() -> ModelBuilder {
+    Model::builder("Readers")
+        .aggregate(Account)
+        .view(AccountSummary.validated_by(|_| AccountSummary))
+        .projection(|_| AccountCards)
+        .stream(AccountCard.validated_by(|_| AccountCard))
+}
+
+#[test]
+#[story]
+fn a_rule_reads_nothing_of_a_type_the_model_holds_under_another_name() {
+    let in_memory = InMemory::new(
+        readers()
+            .invariant("NoTwinState", |world| {
+                world.state(&Twin::at("a-1")) == AccountState::Unopened
+            })
+            .invariant("NoTwinSummary", |world| world.view(SummaryTwin, "a-1").is_none())
+            .invariant("NoOtherCard", |world| world.entries(OtherCard, "a-1").is_empty())
+            .sometimes("Recorded", |world| {
+                world.state(&Account::at("a-1")) != AccountState::Unopened
+                    && world.view(AccountSummary, "a-1").is_some()
+                    && !world.entries(AccountCard, "a-1").is_empty()
+            })
+            .build()
+            .unwrap(),
+    );
+    Verify::new(&in_memory)
+        .provide(CurrentActor::Customer("sam"))
+        .commands([
+            act(OpenAccount { account_id: "a-1", owner: "sam", tax_id: "tax-sam" }),
+            act(DepositMoney { account_id: "a-1", amount: 10 }),
+        ])
+        .depth(2)
+        .walks(0, 0)
+        .check();
+}
+
+/// Dies unless it finds the model's own account, summary and card, and nothing of the types
+/// that share their names.
+#[derive(Debug, Policy)]
+#[policy(sources(Account))]
+struct ReadsByType;
+
+impl Reacts<Account> for ReadsByType {
+    fn reacts_to(event: &AccountEvent) -> bool {
+        matches!(event, AccountEvent::MoneyDeposited { .. })
+    }
+    async fn react(&self, cx: Effects, trigger: Trigger<Account>) {
+        let id = trigger.source.id();
+        let own = cx.state(&Account::at(id)) != AccountState::Unopened
+            && cx.view(AccountSummary, id).is_some()
+            && !cx.entries(AccountCard, id).is_empty();
+        let others = cx.state(&Twin::at(id)) != AccountState::Unopened
+            || cx.view(SummaryTwin, id).is_some()
+            || !cx.entries(OtherCard, id).is_empty();
+        if !own || others {
+            cx.defect::<()>(format!("read its own: {own}, read another type's: {others}")).await;
+        }
+    }
+}
+
+#[test]
+#[story]
+fn a_policy_reads_nothing_of_a_type_the_model_holds_under_another_name() {
+    Story::new()
+        .provide(CurrentActor::Customer("sam"))
+        .when(OpenAccount { account_id: "a-1", owner: "sam", tax_id: "tax-sam" })
+        .then(
+            &Account::at("a-1"),
+            [AccountEvent::AccountOpened { customer_id: "sam", owner: "sam", tax_id: "tax-sam" }],
+        )
+        .when(DepositMoney { account_id: "a-1", amount: 10 })
+        .then(&Account::at("a-1"), [AccountEvent::MoneyDeposited { amount: 10, balance_after: 10 }])
+        .check_on(&InMemory::new(readers().policy(|_| ReadsByType).build().unwrap()));
 }

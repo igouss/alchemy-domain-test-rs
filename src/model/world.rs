@@ -71,6 +71,7 @@ impl<'a> World<'a> {
     /// One key of a view, if any event reached it.
     #[must_use]
     pub fn view<V: View>(&self, _: V, key: &str) -> Option<&'a V::State> {
+        self.model.view_of(&Key::of::<V>(V::NAME)).ok()?;
         self.inner
             .views
             .get(&(Name::of_static(V::NAME), key.to_string()))
@@ -80,6 +81,9 @@ impl<'a> World<'a> {
     /// Every event a view key emitted, in order, each with the key's state after it.
     #[must_use]
     pub fn emitted<V: View>(&self, _: V, key: &str) -> Vec<Emission<V>> {
+        if self.model.view_of(&Key::of::<V>(V::NAME)).is_err() {
+            return Vec::new();
+        }
         self.inner
             .emitted
             .get(&(Name::of_static(V::NAME), key.to_string()))
@@ -88,16 +92,20 @@ impl<'a> World<'a> {
 
     /// Every key of a view, in key order.
     pub fn views<V: View>(&self, _: V) -> impl Iterator<Item = (&'a str, &'a V::State)> + 'a {
+        let held = self.model.view_of(&Key::of::<V>(V::NAME)).is_ok();
         self.inner
             .views
             .iter()
-            .filter(|((name, _), _)| *name == V::NAME)
+            .filter(move |((name, _), _)| held && *name == V::NAME)
             .filter_map(|((_, key), state)| Some((key.as_str(), state.downcast_ref::<V::State>()?)))
     }
 
     /// Every entry appended to a stream key, in order.
     #[must_use]
     pub fn entries<St: Stream>(&self, _: St, key: &str) -> Vec<Entry<St>> {
+        if self.model.stream_of(&Key::of::<St>(St::NAME)).is_err() {
+            return Vec::new();
+        }
         self.inner
             .entries
             .get(&(Name::of_static(St::NAME), key.to_string()))

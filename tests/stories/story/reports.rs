@@ -170,3 +170,16 @@ fn fails_on_events_a_policy_commits_on_a_stream_no_step_names() {
         ]
     );
 }
+
+#[test]
+#[story]
+fn then_nothing_fails_on_an_event_committed_on_its_stream() {
+    let c1 = Counter::at("c-1");
+    let failed = Story::new()
+        .when(Increment { id: "c-1", by: 3 })
+        .then_nothing(&c1)
+        .outcome_on(&counters())
+        .expect_err("the increment committed an event");
+    assert_eq!(failed.step(), 2);
+    assert_snapshot!("then_nothing_fails_on_an_event_committed_on_its_stream", failed.to_string());
+}

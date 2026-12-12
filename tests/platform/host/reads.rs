@@ -221,3 +221,18 @@ fn a_stream_is_peeked_at_and_listed_as_its_validator_judges_the_caller() {
     // An account no one opened is no one's: anyone reads it, as empty.
     assert_eq!(host.view_as(AccountSummary, "a-9", &kim).unwrap(), None);
 }
+
+#[test]
+#[story]
+fn a_read_from_inside_the_model_is_not_judged() {
+    let sam = SendOptions::default().by(Caller::new().provide(CurrentActor::Customer("sam")));
+    let host =
+        Host::builder(bank().unwrap()).provide(CurrentActor::Customer("kim")).build().unwrap();
+    let open = OpenAccount { account_id: "a-1", owner: "sam", tax_id: "tax-sam" };
+    host.send_with(open, sam).unwrap();
+    settle(&host);
+    let refused = host.view_as(AccountSummary, "a-1", &Caller::new());
+    assert!(matches!(refused, Err(QueryError::Rejected(NotOwner))), "{refused:?}");
+    let summary = host.view(AccountSummary, "a-1").expect("a summary");
+    assert_eq!(summary.customer_id, Some(Str::new("sam")));
+}

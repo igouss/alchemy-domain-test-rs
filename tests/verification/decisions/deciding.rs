@@ -4,9 +4,11 @@
 use super::{
     Account, AccountEvent, Balance, BalanceView, ClaimEvent, CurrentActor, Customer, CustomerEvent,
     InsufficientFunds, NotOwner, PaidOut, PayOut, RefundMoney, RegisterCustomer,
-    RegistrationRejection, Transfers, UsernameClaim, deposited, in_memory, transfer,
+    RegistrationRejection, Transfer, Transfers, UsernameClaim, deposited, in_memory, transfer,
 };
 use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::projection::Input;
+use alchemy_domain_test::stream::StreamWrites;
 
 #[test]
 #[story]
@@ -91,4 +93,60 @@ fn a_rejection_no_step_asserts_fails_the_story() {
         failure.reason(),
         "the command was rejected with InsufficientFunds, which no step asserts"
     );
+}
+
+#[derive(Clone, Debug, PartialEq, Message)]
+pub enum LedgerEvent {
+    Moved { amount: i64 },
+}
+
+#[derive(Debug, Stream)]
+#[stream(event = LedgerEvent)]
+pub struct Ledger;
+
+/// A line on an account's ledger for each transfer it sends or receives.
+#[derive(Projection)]
+#[projection(sources(Account), writes(Ledger))]
+pub struct Ledgers;
+
+impl Projects<Account> for Ledgers {
+    fn project(&self, input: &Input<'_, Account>, writes: &mut StreamWrites) -> Result<(), Defect> {
+        let amount = match input.event {
+            AccountEvent::Deposited { .. } => return Ok(()),
+            AccountEvent::TransferSent { amount, .. } => -amount,
+            AccountEvent::TransferReceived { amount, .. } => *amount,
+        };
+        writes.append(Ledger, LedgerEvent::Moved { amount });
+        Ok(())
+    }
+}
+
+#[test]
+#[story]
+fn a_projection_follows_what_a_decision_records() {
+    let model = Model::builder("Ledgers")
+        .aggregate(Account)
+        .decision(Transfer)
+        .projection(|_| Ledgers)
+        .stream(Ledger)
+        .build()
+        .unwrap();
+    Story::new()
+        .given(&Account::at("a"), [deposited(100)])
+        .when(transfer(30))
+        .then(&Account::at("a"), [AccountEvent::TransferSent { to: "b", amount: 30 }])
+        .then(&Account::at("b"), [AccountEvent::TransferReceived { from: "a", amount: 30 }])
+        .streamed(Ledger, "a", [LedgerEvent::Moved { amount: -30 }])
+        .streamed(Ledger, "b", [LedgerEvent::Moved { amount: 30 }])
+        .check_on(&InMemory::new(model));
+}
+
+#[test]
+#[story]
+fn a_decision_that_records_nothing_accepts_its_command() {
+    Story::new()
+        .when(PayOut { from: "a", to: vec![], amount: 5 })
+        .replied(PaidOut { balance: 0, paid: vec![] })
+        .then_nothing(&Account::at("a"))
+        .check_on(&in_memory());
 }

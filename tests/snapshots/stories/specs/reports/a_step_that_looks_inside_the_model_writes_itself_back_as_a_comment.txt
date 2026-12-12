@@ -1,0 +1,3 @@
+Story::new()
+    // Given Account/a-1: AccountOpened { customer_id: "sam", owner: "sam", tax_id: <redacted> }
+    // State Account/a-1

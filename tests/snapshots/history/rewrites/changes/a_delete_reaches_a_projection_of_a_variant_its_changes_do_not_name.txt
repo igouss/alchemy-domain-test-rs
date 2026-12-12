@@ -1,0 +1,2 @@
+the model Accounts is not well defined:
+  - DeleteDepositor changes events Freezes is given, and Freezes has no rewrite handler: implement Rewrites for it and list its source with `rewrites` (a rewrite that does nothing is still written down)

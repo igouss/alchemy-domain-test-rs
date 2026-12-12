@@ -1,0 +1,57 @@
+//! What a query's handler reads through `Ask`: the views and streams of the model as it
+//! stands, written by the command just before, and the story's clock.
+
+use super::opened_by;
+use alchemy_domain_test::prelude::*;
+use bank_domain::*;
+
+/// An account at a glance: its balance as its holder's view folded it, how many balance
+/// cards its stream holds, and when it was asked.
+#[derive(Clone, Debug, PartialEq, Message)]
+struct Glance {
+    balance: Option<Int>,
+    cards: usize,
+    asked: Timestamp,
+}
+
+/// One account at a glance, read from the model as it stands: a query that holds nothing.
+#[derive(Query)]
+#[query(input = ForAccount, output = Glance)]
+struct AccountGlance;
+
+impl Answers<AccountGlance> for AccountGlance {
+    fn answer(&self, input: &ForAccount, ask: &Ask<'_>) -> Exit<Glance, Never> {
+        let (world, account) = (ask.world(), input.account.as_str());
+        Exit::Success(Glance {
+            balance: world.view(AccountHolder, account).map(|holder| holder.balance),
+            cards: world.entries(BalanceCard, account).len(),
+            asked: ask.now(),
+        })
+    }
+}
+
+#[test]
+#[story]
+fn a_query_reads_the_view_and_stream_a_command_just_wrote_and_the_story_clock() {
+    let model = Model::builder("Glances")
+        .aggregate(Account)
+        .view(AccountHolder)
+        .projection(|_| BalanceCards)
+        .stream(BalanceCard)
+        .query(AccountGlance, |_| AccountGlance)
+        .build()
+        .unwrap();
+    let sam = Account::at("sam-1");
+    Story::new()
+        .clock("2026-03-01T09:00:00Z")
+        .given(&sam, [opened_by("sam")])
+        .provide(CurrentActor::Customer("sam"))
+        .when(DepositMoney { account_id: "sam-1", amount: 10 })
+        .then(&sam, [AccountEvent::MoneyDeposited { amount: 10, balance_after: 10 }])
+        .query(
+            AccountGlance,
+            ForAccount { account: "sam-1" },
+            Glance { balance: Some(10), cards: 1, asked: "2026-03-01T09:00:00Z" },
+        )
+        .check_on(&InMemory::new(model));
+}

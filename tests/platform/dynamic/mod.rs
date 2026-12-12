@@ -9,6 +9,7 @@ mod judging;
 mod runs;
 mod sealing;
 mod stories;
+mod twins;
 
 use alchemy_domain_test::context::ContextKey;
 use alchemy_domain_test::driver::InMemory;

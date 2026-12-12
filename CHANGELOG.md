@@ -62,7 +62,8 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
   `TransferStatus`, agents alone on `AccountActivity`, and a customer's own `CustomerDashboard` (`Statement` and
   `AccountTransfers` keep the account's owner, `OwnedBy`, as their state; `Forbidden` moved to the crate root).
 - **Model rules** read the model through `World`: each aggregate's instances and their states, every event they
-  hold (`World::events`), views and what they emitted, streams' entries, saga runs, the vault and the clock.
+  hold (`World::events`), views and what they emitted, streams' entries, saga runs, the vault and the clock. A
+  read names its block by type: a type of the same name that is not the model's block reads nothing.
 - **A model outside a story**: `Host` sends commands, runs policies and sagas, schedules, reads views and
   queries, and rewrites and compacts, in memory.
 - **Telemetry**: the spans and metrics upstream records, through `Tracer` and `Meter`, with an in-memory

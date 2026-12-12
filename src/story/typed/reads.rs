@@ -266,7 +266,16 @@ impl<R, L> Story<R, L> {
     }
 
     /// Like [`query`](Self::query), asking a paged query for one page: the
-    /// driver clamps its `take` to the query's page sizes.
+    /// driver clamps its `take` to the query's page sizes. A query that
+    /// answers one result has no pages:
+    ///
+    /// ```compile_fail,E0271
+    /// # use alchemy_domain_test::prelude::*;
+    /// # use alchemy_domain_test::query::PageOptions;
+    /// # use bank_domain::{AccountTotal, ForAccount, LedgerRow};
+    /// let total = ForAccount { account: Str::new("a-1") };
+    /// Story::new().query_rows(AccountTotal, total, PageOptions::new(), [] as [LedgerRow; 0]);
+    /// ```
     pub fn query_page<Q: PagedQuery>(
         self,
         _: Q,

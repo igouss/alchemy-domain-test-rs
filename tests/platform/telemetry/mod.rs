@@ -4,6 +4,7 @@
 mod decisions;
 mod defects;
 mod dynamic;
+mod dynamic_effects;
 mod flows;
 mod observing;
 mod projections;

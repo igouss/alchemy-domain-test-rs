@@ -42,6 +42,7 @@ impl Listed {
             } else if let (Some((name, file)), Some(test)) = (&binary, line.strip_prefix("test "))
                 && let Some((path, _)) = test.split_once(" ... ")
             {
+                let path = path.trim_end_matches(" - should panic");
                 tests.insert((name.clone(), file.clone(), path.to_string()));
             }
         }

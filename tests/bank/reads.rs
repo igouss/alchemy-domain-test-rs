@@ -2,6 +2,8 @@
 //! read is judged by the view's validator, by the reader's `CurrentActor`.
 
 use super::{in_memory, opened};
+use crate::snapshot::assert_snapshot;
+use alchemy_domain_test::message::Matches;
 use alchemy_domain_test::prelude::*;
 use bank_domain::*;
 
@@ -250,5 +252,90 @@ fn a_refused_read_fails_the_story_unless_a_step_asserts_it() {
     assert_eq!(
         unasserted.reason(),
         "the read of AccountSummary was rejected with NotOwner, which no step asserts"
+    );
+}
+
+/// A card is judged on the key's latest entry: after the owner changes, the old owner peeks
+/// until a card naming the new one is appended.
+#[test]
+#[story]
+fn a_streams_reader_is_judged_on_the_keys_latest_entry() {
+    let card = |customer_id: &str, balance: i64| CardEvent::CardChanged {
+        customer_id: customer_id.into(),
+        owner: "sam",
+        balance: balance.into(),
+        frozen: false,
+    };
+    Story::new()
+        .given(
+            &Account::at("a-1"),
+            [opened("c-1"), AccountEvent::MoneyDeposited { amount: 50, balance_after: 50 }],
+        )
+        .provide(CurrentActor::Agent("support-7"))
+        .when(ChangeOwner { account_id: "a-1", customer_id: "c-2" })
+        .then(
+            &Account::at("a-1"),
+            [AccountEvent::OwnerChanged {
+                previous: "c-1",
+                customer_id: "c-2",
+                by: CurrentActor::Agent("support-7"),
+            }],
+        )
+        .provide(CurrentActor::Customer("c-1"))
+        .peek(AccountCard, "a-1", card("c-1", 50))
+        .provide(CurrentActor::Customer("c-2"))
+        .when(DepositMoney { account_id: "a-1", amount: 10 })
+        .then(&Account::at("a-1"), [AccountEvent::MoneyDeposited { amount: 10, balance_after: 60 }])
+        .peek(AccountCard, "a-1", card("c-2", 60))
+        .provide(CurrentActor::Customer("c-1"))
+        .peek_rejected(AccountCard, "a-1")
+        .rejected(NotOwner)
+        .check_on(&in_memory());
+}
+
+/// A pattern for a summary with this balance, whatever else.
+#[derive(Debug)]
+struct WithBalance(i64);
+
+impl Matches<Summary> for WithBalance {
+    fn matches(&self, actual: &Summary) -> bool {
+        actual.balance == Int::new(self.0)
+    }
+}
+
+/// A pattern for a card frozen or not.
+#[derive(Debug)]
+struct FrozenIs(bool);
+
+impl Matches<CardEvent> for FrozenIs {
+    fn matches(&self, actual: &CardEvent) -> bool {
+        matches!(actual, CardEvent::CardChanged { frozen, .. } if *frozen == self.0)
+    }
+}
+
+#[test]
+#[story]
+fn a_read_and_a_peek_take_a_pattern() {
+    let sam = || {
+        Story::new()
+            .given(
+                &Account::at("a-1"),
+                [opened("c-1"), AccountEvent::MoneyDeposited { amount: 40, balance_after: 40 }],
+            )
+            .provide(CurrentActor::Customer("c-1"))
+    };
+    sam()
+        .read(AccountSummary, "a-1", WithBalance(40))
+        .peek(AccountCard, "a-1", FrozenIs(false))
+        .check_on(&in_memory());
+    let read = sam().read(AccountSummary, "a-1", WithBalance(41)).outcome_on(&in_memory());
+    assert_snapshot!(
+        "a_read_pattern_that_does_not_match",
+        read.expect_err("the balance is 40").reason()
+    );
+    let peek = sam().peek(AccountCard, "a-1", FrozenIs(true)).outcome_on(&in_memory());
+    assert_snapshot!(
+        "a_peek_pattern_that_does_not_match",
+        peek.expect_err("the card is not frozen").reason()
     );
 }

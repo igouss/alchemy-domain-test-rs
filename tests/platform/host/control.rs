@@ -111,3 +111,22 @@ fn every_commit_is_read_in_order() {
         [("Account/a-1".into(), 1), ("Account/a-1".into(), 2), ("Account/a-1".into(), 3)]
     );
 }
+
+#[test]
+#[story]
+fn a_call_to_an_operation_the_host_has_no_adapter_for_dies() {
+    let host =
+        Host::builder(bank().unwrap()).provide(CurrentActor::Customer("sam")).build().unwrap();
+    host.send(OpenAccount { account_id: "a-1", owner: "sam", tax_id: "tax-sam" }).unwrap();
+    host.send(RecordSettlement { account_id: "a-1", settlement_id: "st-1", amount: 90_000 })
+        .unwrap();
+    host.send(WithdrawMoney { account_id: "a-1", amount: 60_000 }).unwrap();
+    block_on(host.settle()).unwrap();
+    let failures: Vec<String> = host.failures().iter().map(ToString::to_string).collect();
+    assert_eq!(
+        failures,
+        [
+            "policy FraudReview ← DailyOutflowExceeded (DailyOutflow/a-1#1) died: FraudCheck.score is called, and the host has no adapter for it"
+        ]
+    );
+}

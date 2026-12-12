@@ -2,7 +2,7 @@
 //! inside its own, and the roll-up committed as history, in no span.
 
 use super::*;
-use alchemy_domain_test::telemetry::SpanKind;
+use alchemy_domain_test::telemetry::{SpanId, SpanKind, TraceId};
 
 #[test]
 #[story]
@@ -88,4 +88,51 @@ fn a_compaction_archives_in_a_span_of_its_own_and_commits_history() {
         );
     }
     all_ended_well(&recorder);
+}
+
+#[test]
+#[story]
+fn a_rewrite_and_a_compaction_in_a_story_run_in_a_span_continue_it() {
+    let test = SpanContext {
+        trace_id: TraceId::new("test-trace"),
+        span_id: SpanId::new("test-span"),
+        sampled: true,
+    };
+    let sam = Account::at("sam-1");
+
+    let (story, rewritten) = traced();
+    Story::new()
+        .given(
+            &sam,
+            [opened("sam"), AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }],
+        )
+        .rewrite(&sam, ForgetOwner { customer_id: "sam" })
+        .check_on(&story.continuing(test.clone()));
+    assert_eq!(parent(&one(&rewritten, "Domain.rewrite Account.ForgetOwner")), Some(&test));
+
+    let (story, compacted) = traced();
+    Story::new()
+        .given(
+            &sam,
+            [
+                opened("sam"),
+                AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 },
+                AccountEvent::MoneyWithdrawn { amount: 30, balance_after: 70 },
+            ],
+        )
+        .compact(&sam, BringForward)
+        .then(
+            &sam,
+            [AccountEvent::BalanceBroughtForward {
+                account: AccountState::Open(Open {
+                    customer_id: "sam",
+                    owner: "sam",
+                    balance: 70,
+                    frozen: None,
+                    today: Today { day: "2026-01-01T00:00:00Z", withdrawn: 30 },
+                }),
+            }],
+        )
+        .check_on(&story.continuing(test.clone()));
+    assert_eq!(parent(&one(&compacted, "Domain.compact Account.BringForward")), Some(&test));
 }

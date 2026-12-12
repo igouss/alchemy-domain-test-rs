@@ -1,7 +1,10 @@
 //! Closing the books (upstream's Books.test.ts): closing a period's book opens the next and
 //! archives it by a compaction; a closed book is removed once it need not be kept.
 
+use alchemy_domain_test::host::{Host, block_on};
 use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::rewrite::Batch;
+use std::cell::RefCell;
 
 #[derive(Clone, Debug, Default, PartialEq, Message)]
 pub struct BookState {
@@ -176,6 +179,24 @@ impl Rewrite for DropBook {
     const DELETES: bool = true;
 }
 
+/// Names another book as the one a closed book opens next.
+#[derive(Clone, Debug, PartialEq, Message, Block)]
+pub struct RenameNext {
+    pub next: String,
+}
+impl Rewrite for RenameNext {
+    type Aggregate = Book;
+    const CHANGES: Variants<BookEvent> = variants![BookEvent::BookClosed];
+    fn event(&self, event: &BookEvent, _: &Envelope<'_>) -> Option<BookEvent> {
+        Some(match event {
+            BookEvent::BookClosed { balance, .. } => {
+                BookEvent::BookClosed { balance: *balance, next: self.next.clone() }
+            }
+            other => other.clone(),
+        })
+    }
+}
+
 fn books() -> InMemory {
     InMemory::new(
         Model::builder("Books")
@@ -192,15 +213,18 @@ fn books() -> InMemory {
 
 /// The same books, kept whole until they are removed.
 fn kept_books() -> InMemory {
-    InMemory::new(
-        Model::builder("KeptBooks")
-            .aggregate(Book)
-            .view(Statement)
-            .policy(|_| OpenNextBook)
-            .rewrite::<DropBook>()
-            .build()
-            .unwrap(),
-    )
+    InMemory::new(kept())
+}
+
+fn kept() -> Model {
+    Model::builder("KeptBooks")
+        .aggregate(Book)
+        .view(Statement)
+        .policy(|_| OpenNextBook)
+        .rewrite::<DropBook>()
+        .rewrite::<RenameNext>()
+        .build()
+        .unwrap()
 }
 
 fn january() -> Ref<Book> {
@@ -255,4 +279,80 @@ fn a_closed_book_that_is_removed_leaves_the_next_one_as_it_is() {
         .view_none(Statement, "a-1.2026-01")
         .view(Statement, "a-1.2026-02", Lines { balance: 500, entries: 0, closed: false })
         .check_on(&kept_books());
+}
+
+#[test]
+#[story]
+fn a_policy_is_not_told_of_a_rewrite_of_the_event_it_reacted_to() {
+    let host = Host::builder(kept()).build().unwrap();
+    host.send(Post { book_id: "a-1.2026-01", amount: 500 }).unwrap();
+    host.send(CloseBook { book_id: "a-1.2026-01", next: "a-1.2026-02" }).unwrap();
+    block_on(host.settle()).unwrap();
+    host.rewrite(&january(), RenameNext { next: "a-1.2026-03" }).unwrap();
+    block_on(host.settle()).unwrap();
+    let closed: Vec<BookEvent> =
+        host.events(&january()).into_iter().map(|stored| stored.event).collect();
+    assert_eq!(
+        closed,
+        [
+            BookEvent::Posted { amount: 500, balance_after: 500 },
+            BookEvent::BookClosed { balance: 500, next: "a-1.2026-03" },
+        ]
+    );
+    assert_eq!(host.events(&february()).len(), 1);
+    assert_eq!(host.events(&Book::at("a-1.2026-03")), []);
+    assert_eq!(host.failures(), Vec::new());
+}
+
+/// The events a run's archive of books has kept, oldest first.
+#[derive(Debug, Default)]
+struct Shelf(RefCell<Vec<BookEvent>>);
+
+/// Archives a book onto the run's shelf.
+struct ArchivesToShelf(std::rc::Rc<Shelf>);
+
+impl Compacts<ArchiveBook> for ArchivesToShelf {
+    fn archive(&self, batch: &Batch<'_, Book>) -> Result<(), Defect> {
+        self.0.0.borrow_mut().extend(batch.events.iter().map(|(event, _)| (*event).clone()));
+        Ok(())
+    }
+}
+
+fn shelved() -> Model {
+    Model::builder("ShelvedBooks")
+        .aggregate(Book)
+        .policy(|_| OpenNextBook)
+        .policy(|_| ArchiveClosedBook)
+        .compaction(ArchiveBook, |resources| ArchivesToShelf(resources.shared()))
+        .build()
+        .unwrap()
+}
+
+#[test]
+#[story]
+fn a_policy_that_compacts_a_closed_book_commits_its_roll_up_and_the_runs_own_archive_keeps_what_it_replaces()
+ {
+    let closed = BookState { balance: 500, opened: false, closed: true };
+    Story::new()
+        .given(&january(), [BookEvent::Posted { amount: 500, balance_after: 500 }])
+        .when(CloseBook { book_id: "a-1.2026-01", next: "a-1.2026-02" })
+        .then(&february(), [BookEvent::BookOpened { brought_forward: 500, balance_after: 500 }])
+        .state(&january(), closed.clone())
+        .resource::<Shelf>(|shelf| {
+            *shelf.0.borrow()
+                == [
+                    BookEvent::Posted { amount: 500, balance_after: 500 },
+                    BookEvent::BookClosed { balance: 500, next: "a-1.2026-02".into() },
+                ]
+        })
+        .check_on(&InMemory::new(shelved()));
+
+    let host = Host::builder(shelved()).build().unwrap();
+    host.send(Post { book_id: "a-1.2026-01", amount: 500 }).unwrap();
+    host.send(CloseBook { book_id: "a-1.2026-01", next: "a-1.2026-02" }).unwrap();
+    block_on(host.settle()).unwrap();
+    let kept: Vec<BookEvent> =
+        host.events(&january()).into_iter().map(|stored| stored.event).collect();
+    assert_eq!(kept, [BookEvent::BookArchived { state: closed }]);
+    assert_eq!(host.failures(), Vec::new());
 }

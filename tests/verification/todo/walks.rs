@@ -32,6 +32,13 @@ fn walked(seed: u64) -> NotVerified<DriverReport> {
 }
 
 #[test]
+fn the_same_seed_runs_the_same_walks_and_gives_the_same_report() {
+    let (first, again) = (walked(7), walked(7));
+    assert_eq!(first.message, again.message);
+    assert_eq!(first.report.to_string(), again.report.to_string());
+}
+
+#[test]
 fn a_walk_finds_a_longer_sequence_and_it_is_shrunk() {
     let not = walked(7);
     let story =

@@ -5,7 +5,7 @@ use alchemy_domain_test::dynamic::{
     Name, OperationAdapter, RewriteSpec, SagaHandler, SagaSpec, Val,
 };
 use alchemy_domain_test::host::{
-    Caller, Due, Host, QueryError, SagaError, ScheduleError, SendError, SendOptions,
+    Caller, Due, Host, QueryError, SagaError, ScheduleError, SendError, SendOptions, SettleError,
     UnscheduleError, UnscheduleErrorKind, block_on,
 };
 use alchemy_domain_test::message::{Defect, Exit};
@@ -132,6 +132,37 @@ fn a_saga_by_name_waits_for_its_signal_and_its_result_is_read() {
 }
 
 #[test]
+fn a_host_callbacks_fault_halts_the_host_and_every_later_operation_answers_it() {
+    let host = host();
+    let halting = "a host callback failed: decide threw";
+    let boom = host.send_val(msg("Boom", "c-1", 1), SendOptions::default());
+    let Err(SendError::Faulted(fault)) = boom else {
+        panic!("expected the fault, got {boom:?}");
+    };
+    assert_eq!(fault.message(), "decide threw");
+    let settled = block_on(host.settle());
+    let Err(settled @ SettleError::Faulted(_)) = settled else {
+        panic!("expected the fault, got {settled:?}");
+    };
+    assert_eq!(settled.to_string(), halting);
+    let add = host.send_val(msg("Add", "c-1", 1), SendOptions::default());
+    let Err(add @ SendError::Faulted(_)) = add else {
+        panic!("expected the fault, got {add:?}");
+    };
+    assert_eq!(add.to_string(), halting);
+    let count = host.query_on(
+        &Name::from("CountOf"),
+        &msg("CountOf", "c-1", 0),
+        &PageOptions::default(),
+        &Caller::new(),
+    );
+    let Err(count @ QueryError::Faulted(_)) = count else {
+        panic!("expected the fault, got {count:?}");
+    };
+    assert_eq!(count.to_string(), halting);
+}
+
+#[test]
 fn a_name_the_model_does_not_have_is_not_in_it() {
     let host = host();
     let nowhere = Name::from("Nowhere");
@@ -231,6 +262,46 @@ fn an_interrupted_run_compensates_where_it_waits_and_ends_interrupted() {
     assert_eq!(host.deaths(), []);
 }
 
+/// Registers a compensation that notes the counter, then waits to go; interrupted, it ends
+/// interrupted and leaves the undoing to what it registered.
+fn registering() -> SagaHandler {
+    Rc::new(|cx: alchemy_domain_test::effects::Effects, _: String, _: Val| {
+        Box::pin(async move {
+            cx.compensate(|cx| async move {
+                let _ = cx.send_val(msg("Note", "c-1", 1)).await;
+            })
+            .await;
+            let Err(Interrupted) = cx.wait_signal(&Name::from("Go")).await else {
+                return Ok(Val::unit());
+            };
+            cx.interrupted().await
+        })
+    })
+}
+
+#[test]
+fn a_run_defined_at_run_time_runs_the_compensation_it_registered_when_interrupted() {
+    let host = Host::builder(
+        model()
+            .saga(SagaSpec::new("Registering", |_| Ok(registering())))
+            .build()
+            .expect("the model is well defined"),
+    )
+    .build()
+    .unwrap();
+    let saga = Name::from("Registering");
+    host.start_on(&saga, "k-1", Val::unit(), &Caller::default()).unwrap();
+    settle(&host);
+    assert_eq!(host.events_on(&counter()).unwrap(), []);
+    host.interrupt_on(&saga, "k-1").unwrap();
+    settle(&host);
+    assert_eq!(host.status_on(&saga, "k-1"), Ok(SagaStatus::Interrupted));
+    let tags: Vec<String> = (host.events_on(&counter()).unwrap().iter())
+        .map(|stored| stored.event.tag().to_string())
+        .collect();
+    assert_eq!(tags, ["Noted"]);
+    assert_eq!(host.deaths(), []);
+}
 /// A view and a stream defined at run time that guard their reads, judged by the reader a host
 /// is given by name: only "sam" reads them, and a reader is one they declare.
 #[test]

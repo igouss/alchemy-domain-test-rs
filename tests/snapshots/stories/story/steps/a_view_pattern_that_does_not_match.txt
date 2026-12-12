@@ -1,0 +1,3 @@
+View: Totals(c-1)
+  expected TotalOf(6)
+  actual   Total { total: 5 }

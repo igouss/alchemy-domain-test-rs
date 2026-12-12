@@ -1,0 +1,7 @@
+the model Impostors is not well defined:
+  - two sagas are named EraseCustomer
+  - the view AccountSummary folds Account, another type than the model's aggregate of that name
+  - the policy SettlementRefund reacts to Account, another type than the model's aggregate of that name
+  - the projection AccountCards consumes the events of AccountSummary, another type than the model's view of that name
+  - the rewrite ForgetOwner rewrites: the model Impostors has an aggregate Account of another type
+  - the compaction BringForward compacts: the model Impostors has an aggregate Account of another type

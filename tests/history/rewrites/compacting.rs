@@ -2,7 +2,9 @@
 //! what it replaces keeps it; a roll-up that would lose state is refused.
 
 use super::{forget_sam, in_memory, opened};
+use alchemy_domain_test::dynamic::StreamRef;
 use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::rewrite::Batch;
 use bank_domain::*;
 
 #[test]
@@ -139,4 +141,124 @@ fn rewriting_or_compacting_an_instance_that_recorded_nothing_leaves_no_trace() {
         .then_nothing(&nobody)
         .query(KnownAccounts, (), vec!["sam-1".to_string()])
         .check_on(&InMemory::new(model));
+}
+
+#[test]
+#[story]
+fn a_then_after_a_quiet_rewrite_or_compaction_sees_nothing_of_it() {
+    let sam = Account::at("sam-1");
+    Story::new()
+        .given(&sam, [opened("sam")])
+        .provide(CurrentActor::System("bank"))
+        .when(DepositMoney { account_id: "sam-1", amount: 100 })
+        .quietly()
+        .rewrite(&sam, forget_sam())
+        .then_nothing(&sam)
+        .check_on(&in_memory());
+    Story::new()
+        .given(&sam, [opened("sam")])
+        .provide(CurrentActor::System("bank"))
+        .when(DepositMoney { account_id: "sam-1", amount: 100 })
+        .quietly()
+        .compact(&sam, BringForward)
+        .then_nothing(&sam)
+        .state_is(&sam, |account| account.balance() == 100)
+        .check_on(&in_memory());
+}
+
+/// Freezes an account on every event it records.
+#[derive(Debug, Policy)]
+#[policy(sources(Account))]
+struct FreezeOnEveryEvent;
+
+impl Reacts<Account> for FreezeOnEveryEvent {
+    fn reacts_to(_: &AccountEvent) -> bool {
+        true
+    }
+
+    async fn react(&self, cx: Effects, trigger: Trigger<Account>) {
+        let cx = cx.with(CurrentActor::System("Watch".into()));
+        let freeze =
+            FreezeAccount { account_id: trigger.source.id().into(), reason: "watched".into() };
+        let _ = cx.send(freeze).await;
+    }
+}
+
+#[test]
+#[story]
+fn a_policy_that_reacts_to_every_event_is_never_told_of_a_compactions_roll_up() {
+    let model = Model::builder("Accounts")
+        .aggregate(Account)
+        .policy(|_| FreezeOnEveryEvent)
+        .compaction(BringForward, |_| BringForward)
+        .build()
+        .expect("a model");
+    let sam = Account::at("sam-1");
+    Story::new()
+        .provide(CurrentActor::System("bank"))
+        .given(
+            &sam,
+            [opened("sam"), AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }],
+        )
+        .compact(&sam, BringForward)
+        .then(
+            &sam,
+            [AccountEvent::BalanceBroughtForward {
+                account: AccountState::Open(Open {
+                    customer_id: "sam",
+                    owner: "sam",
+                    balance: 100,
+                    frozen: None,
+                    today: Today { day: "2026-01-01T00:00:00Z", withdrawn: 0 },
+                }),
+            }],
+        )
+        .when(DepositMoney { account_id: "sam-1", amount: 5 })
+        .then(
+            &sam,
+            [
+                AccountEvent::MoneyDeposited { amount: 5, balance_after: 105 },
+                AccountEvent::AccountFrozen {
+                    reason: "watched",
+                    by: CurrentActor::System("Watch"),
+                },
+            ],
+        )
+        .check_on(&InMemory::new(model));
+}
+
+/// Brings an account forward into an archive that is down.
+struct ArchiveDown;
+
+impl Compacts<BringForward> for ArchiveDown {
+    fn archive(&self, _: &Batch<'_, Account>) -> Result<(), Defect> {
+        Err(Defect::new("the archive is down"))
+    }
+}
+
+#[test]
+#[story]
+fn a_compaction_whose_archive_fails_fails_the_story_and_removes_nothing() {
+    let model = Model::builder("Accounts")
+        .aggregate(Account)
+        .compaction(BringForward, |_| ArchiveDown)
+        .build()
+        .expect("a model");
+    let sam = Account::at("sam-1");
+    let failed = Story::new()
+        .given(
+            &sam,
+            [opened("sam"), AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }],
+        )
+        .compact(&sam, BringForward)
+        .outcome_on(&InMemory::new(model))
+        .expect_err("the archive is down");
+    assert_eq!(failed.reason(), "Compact: BringForward failed: the archive is down");
+    assert_eq!(
+        failed.events(),
+        [(
+            StreamRef::aggregate("Account", "sam-1"),
+            vec!["AccountOpened".to_string(), "MoneyDeposited".to_string()],
+        )]
+    );
 }

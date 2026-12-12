@@ -271,6 +271,28 @@ fn a_run_interrupted_as_it_returns_its_output_undoes_its_steps() {
         .check_on(&transfers(Quit));
 }
 
+/// Interrupts its own run, then is refused as it returns.
+#[derive(Clone, Copy, Debug, Saga)]
+#[saga(input = Move, rejection = Refused)]
+pub struct Balk;
+
+impl Executes<Balk> for Balk {
+    async fn run(&self, cx: Effects, key: String, _: Move) -> Result<(), Refused> {
+        cx.saga(Balk, key).await.interrupt();
+        Err(Refused)
+    }
+}
+
+#[test]
+#[story]
+fn a_run_interrupted_as_it_is_refused_ends_rejected() {
+    Story::new()
+        .when(request(40))
+        .then(&t1(), [requested(40)])
+        .saga(Balk, "t-1", SagaStatus::Rejected(Refused))
+        .check_on(&transfers(Balk));
+}
+
 /// Debits, then is refused; undoing the debit is registered as it undoes.
 #[derive(Clone, Copy, Debug, Saga)]
 #[saga(input = Move, rejection = Refused)]

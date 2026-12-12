@@ -6,6 +6,8 @@ use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::query::{Page, PageOptions};
 use bank_domain::*;
+use std::cell::Cell;
+use std::rc::Rc;
 
 #[story]
 fn row(seq: u32, amount: u32) -> LedgerRow {
@@ -185,4 +187,28 @@ fn the_model_in_memory_starts_each_run_afresh() {
         .rejected(WithdrawRejection::InsufficientFunds { balance: 0, requested: 1 });
     story.check_on(&bank);
     story.check_on(&bank);
+}
+
+#[test]
+#[story]
+fn in_memory_a_story_of_what_a_client_sees_asserts_no_real_external_call() {
+    let calls = Rc::new(Cell::new(0));
+    let counted = calls.clone();
+    let bank = InMemory::new(bank().unwrap()).adapter::<Score, _, _>(move |_| {
+        counted.set(counted.get() + 1);
+        async { Ok(Scored { risk: 0.0 }) }
+    });
+    Story::new()
+        .provide(CurrentActor::Customer("sam"))
+        .when(open("a-1", "sam"))
+        .when(DepositMoney { account_id: "a-1", amount: 9_000 })
+        .when(DepositMoney { account_id: "a-1", amount: 9_000 })
+        .when(DepositMoney { account_id: "a-1", amount: 9_000 })
+        .when(DepositMoney { account_id: "a-1", amount: 9_000 })
+        .when(DepositMoney { account_id: "a-1", amount: 9_000 })
+        .when(DepositMoney { account_id: "a-1", amount: 9_000 })
+        .when(WithdrawMoney { account_id: "a-1", amount: 50_000 })
+        .replied(Balance { balance: 4_000 })
+        .check_on(&bank);
+    assert_eq!(calls.get(), 1);
 }

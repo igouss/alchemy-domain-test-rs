@@ -5,6 +5,7 @@ use super::{in_memory, opened_by};
 use alchemy_domain_test::dynamic::Origin;
 use alchemy_domain_test::model::{BlockKind, Consumer, DefinitionProblem, MissingSource};
 use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::verify::{RuleId, Standing};
 use bank_domain::*;
 
 /// A transfer from one account to another, as its customer requested it.
@@ -314,4 +315,32 @@ fn a_view_lists_each_source_once_and_is_registered_once() {
         error.to_string(),
         "the model Doubled is not well defined:\n  - the view Echoes folds the aggregate Account twice\n  - two views are named AccountSummary"
     );
+}
+
+#[test]
+#[story]
+fn a_rule_reads_what_a_view_emitted_per_key() {
+    let model = Model::builder("Recorded")
+        .aggregate(Account)
+        .view(LargeMovements)
+        .invariant("NothingEmittedForA1", |world| world.emitted(LargeMovements, "a-1").is_empty())
+        .invariant("NothingEmittedForA2", |world| world.emitted(LargeMovements, "a-2").is_empty())
+        .build()
+        .expect("a model");
+    let not = Verify::new(&InMemory::new(model))
+        .provide(CurrentActor::Customer("sam"))
+        .commands([
+            act(OpenAccount { account_id: "a-1", owner: "sam", tax_id: "tax-sam" }),
+            act(DepositMoney { account_id: "a-1", amount: 2000 }),
+        ])
+        .walks(0, 0)
+        .run()
+        .expect_err("a large deposit to a-1 is emitted");
+    let standing = |name| {
+        (not.report.rules.iter())
+            .find(|rule| rule.id == RuleId::new("Recorded", name))
+            .map(|rule| rule.standing)
+    };
+    assert_eq!(standing("NothingEmittedForA1"), Some(Standing::Broken), "{not}");
+    assert_eq!(standing("NothingEmittedForA2"), Some(Standing::Checked), "{not}");
 }

@@ -2,7 +2,9 @@
 //! or more, passes; one that allows a state the locked rule refused fails,
 //! unless it is relocked on purpose.
 
+mod environment;
 mod reads;
+mod shapes;
 #[path = "../../../tests/support/snapshot.rs"]
 mod snapshot;
 
@@ -72,16 +74,19 @@ macro_rules! gauge {
             #[story]
             pub(crate) fn verify(
                 lock: &std::path::Path,
-                mode: alchemy_domain_test::verify::LockMode,
+                mode: impl Into<Option<alchemy_domain_test::verify::LockMode>>,
             ) -> Verify {
                 let model = Model::builder("Gauges").aggregate(Gauge).build().unwrap();
-                Verify::new(&InMemory::new(model))
+                let verify = Verify::new(&InMemory::new(model))
                     .commands([act(Set { to: 50 })])
                     .provide(Operator { admin: false })
                     .walks(2, 3)
                     .prove(Prove::new(Gauge))
-                    .lock(lock)
-                    .lock_mode(mode)
+                    .lock(lock);
+                match mode.into() {
+                    Some(mode) => verify.lock_mode(mode),
+                    None => verify,
+                }
             }
         }
     };

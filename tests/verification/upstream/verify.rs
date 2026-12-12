@@ -1,7 +1,7 @@
 //! Mirrors `test/Verify.test.ts`: what one verification finds, and the story it prints of each
 //! rule broken.
 
-use super::{chores, standings, start};
+use super::{Chore, ChoreState, GiveUp, Reminder, Start, chores, standings, start};
 use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::model::World;
 use alchemy_domain_test::prelude::*;
@@ -288,4 +288,32 @@ fn a_broken_rule_fails_with_the_sequence_as_a_story() {
         .succeed::<Score>(Scored { risk: 90 })
         .then(&Order::at("A"), [Placed { total: 100 }, Held])
         .check_on(&shop());
+}
+
+/// Mirrors "a broken rule fails with the sequence as a story to paste into
+/// a test", for a sequence that needs a command refused: the second `Start`
+/// is refused, but it moves the clock, so the chore is nudged an hour late
+/// and dropped an hour late.
+#[test]
+#[story]
+fn a_command_refused_on_the_way_prints_with_its_rejection() {
+    let late = Timestamp::parse("2026-01-02T02:00:00Z").expect("a time");
+    let model = Model::builder("Chores")
+        .aggregate(Chore)
+        .policy(|_| Reminder)
+        .policy(|_| GiveUp)
+        .invariant("NoChoreIsDroppedAnHourLate", move |chores| {
+            chores.now() != late
+                || !(chores.instances(Chore)).any(|(_, chore)| *chore == ChoreState::Dropped)
+        })
+        .build()
+        .expect("the chores are well defined");
+    let two = Timestamp::parse("2026-01-01T02:00:00Z").expect("a time");
+    let not = Verify::new(&InMemory::new(model))
+        .commands([act(Start { id: "c-1" }), act(Start { id: "c-1" }).at(two)])
+        .depth(2)
+        .walks(0, 0)
+        .run()
+        .expect_err("a chore started at once and nudged at two is dropped an hour late");
+    assert_snapshot!("a_command_refused_on_the_way_prints_with_its_rejection", not.message);
 }

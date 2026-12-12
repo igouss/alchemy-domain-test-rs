@@ -342,3 +342,67 @@ fn a_projection_over_a_view_gets_its_events_and_state() {
         })
         .check_on(&InMemory::new(model));
 }
+
+/// Each `LargeMovements` emission the projection was given: its view key, its
+/// number there, and its position on the one key it goes to.
+#[derive(Default)]
+struct Emissions(std::cell::RefCell<Vec<(String, u64, u64)>>);
+
+/// Every account's large movements, on one key.
+#[derive(Projection)]
+#[projection(sources(Emitted<LargeMovements>))]
+struct AllLargeMovements {
+    emissions: std::rc::Rc<Emissions>,
+}
+
+impl Projects<Emitted<LargeMovements>> for AllLargeMovements {
+    fn keys(_: &Ref<Emitted<LargeMovements>>, _: &MovementEvent, _: &Movements) -> Vec<To> {
+        vec![To::key("all")]
+    }
+
+    fn project(
+        &self,
+        input: &Input<'_, Emitted<LargeMovements>>,
+        _: &mut StreamWrites,
+    ) -> Result<(), Defect> {
+        self.emissions.0.borrow_mut().push((
+            input.envelope.stream.to_string(),
+            input.envelope.seq,
+            input.position,
+        ));
+        Ok(())
+    }
+}
+
+#[test]
+#[story]
+fn a_views_event_carries_its_number_among_its_keys_emissions() {
+    let model = Model::builder("Watch")
+        .aggregate(Account)
+        .view(LargeMovements)
+        .projection(|resources| AllLargeMovements { emissions: resources.shared() })
+        .build()
+        .unwrap();
+    Story::new()
+        .given(
+            &Account::at("a-1"),
+            [
+                opened_by("ann"),
+                AccountEvent::MoneyDeposited { amount: 2000, balance_after: 2000 },
+                AccountEvent::MoneyDeposited { amount: 3000, balance_after: 5000 },
+            ],
+        )
+        .given(
+            &Account::at("a-2"),
+            [opened_by("bob"), AccountEvent::MoneyDeposited { amount: 4000, balance_after: 4000 }],
+        )
+        .resource::<Emissions>(|emissions| {
+            *emissions.0.borrow()
+                == [
+                    ("LargeMovements/a-1".to_string(), 1, 1),
+                    ("LargeMovements/a-1".to_string(), 2, 2),
+                    ("LargeMovements/a-2".to_string(), 1, 3),
+                ]
+        })
+        .check_on(&InMemory::new(model));
+}

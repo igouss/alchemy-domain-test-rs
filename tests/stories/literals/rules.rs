@@ -3,6 +3,7 @@
 
 use super::{Id, Named};
 use alchemy_domain_test::prelude::*;
+use std::any::type_name_of_val;
 use std::borrow::Cow;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -251,4 +252,47 @@ fn closures_nested_items_and_every_kind_of_block() {
     assert_eq!((make(1), at!(4).x), (Point { x: 1, y: 3 }, 4));
     assert_eq!((raw.name, hashes.name, labelled.x), ("raw".to_owned(), "ha\"sh".to_owned(), 4));
     assert_eq!((picked.name, looped.x), ("zero".to_owned(), 2));
+}
+
+#[derive(Debug, PartialEq)]
+struct Stamped {
+    name: Str,
+    at: Timestamp,
+    on: Timestamp,
+}
+
+#[test]
+#[story]
+fn a_str_and_a_time_from_its_rfc_3339_text_or_a_date() {
+    let stamped = Stamped { name: "sam", at: "2026-01-02T09:00:00Z", on: "2026-01-02" };
+    assert_eq!(
+        stamped,
+        Stamped {
+            name: Str::new("sam"),
+            at: Timestamp::from_millis(1_767_344_400_000),
+            on: Timestamp::from_millis(1_767_312_000_000),
+        }
+    );
+}
+
+struct Listing<'a> {
+    names: &'a [String],
+    rows: Vec<[String; 2]>,
+}
+
+#[test]
+#[story]
+fn an_array_behind_a_reference_or_in_a_vec_stays_an_array() {
+    let listing = Listing { names: &["a", "b"], rows: vec![["c", "d"]] };
+    assert_eq!(listing.names, ["a".to_owned(), "b".to_owned()]);
+    assert_eq!(listing.rows, vec![["c".to_owned(), "d".to_owned()]]);
+}
+
+#[test]
+#[story]
+fn a_suffixed_literal_keeps_the_type_its_suffix_says() {
+    let (byte, ratio) = (Wrap(5_u8), Wrap(0.5_f32));
+    let types = (type_name_of_val(&byte.0), type_name_of_val(&ratio.0));
+    assert_eq!(types, ("u8", "f32"));
+    assert_eq!(format!("{byte:?} {ratio:?}"), "Wrap(5) Wrap(0.5)");
 }

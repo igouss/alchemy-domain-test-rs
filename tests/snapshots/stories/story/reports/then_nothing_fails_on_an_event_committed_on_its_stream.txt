@@ -1,0 +1,7 @@
+Then: expected no new events on Counter/c-1, got [Incremented { by: 3, total: 3 }]
+
+  ✓ 1 When       Increment { id: "c-1", by: 3 }
+  ✗ 2 Then       Counter/c-1: expected nothing new
+                              got      Incremented { by: 3, total: 3 }
+  events so far
+    Counter/c-1: Incremented

@@ -3,10 +3,11 @@
 
 use super::{counter, failure, guarded, in_memory, msg, of, recording, score};
 use crate::snapshot::assert_snapshot;
+use alchemy_domain_test::aggregate::CommandIdReused;
 use alchemy_domain_test::driver::InMemory;
 use alchemy_domain_test::dynamic::{
-    Advance, AggregateSpec, Check, ClockAt, CommandSpec, DynStory, Fault, Halt, ModelSpec, Name,
-    OperationRef, Origin, PolicyHandler, PolicySourceSpec, PolicySpec, StreamRef, Val,
+    Advance, AggregateSpec, Check, ClockAt, CommandSpec, Dialect, DynStory, Fault, Halt, ModelSpec,
+    Name, OperationRef, Origin, PolicyHandler, PolicySourceSpec, PolicySpec, StreamRef, Val,
 };
 use alchemy_domain_test::message::{Defect, Exit, Message};
 use alchemy_domain_test::query::PageOptions;
@@ -272,4 +273,57 @@ fn a_story_reads_a_guarded_view_and_stream_by_name_as_the_reader_provided() {
         .rejected(msg("NotYours", "", 0))
         .outcome_on(&InMemory::new(model).stub_operation(&score()))
         .unwrap_or_else(|halt| panic!("{halt:?}"));
+}
+
+/// Says a reused command id as its language would: a `Reused` message.
+struct Scripted;
+
+impl Dialect for Scripted {
+    fn reused(&self, _: &CommandIdReused) -> Result<Val, Fault> {
+        Ok(msg("Reused", "", 0))
+    }
+}
+
+#[test]
+fn a_rejected_step_compares_a_reused_command_id_in_the_dialects_form() {
+    DynStory::new()
+        .dialect(Scripted)
+        .when_as("note-1", msg("Note", "c-1", 1))
+        .then(&counter(), [msg("Noted", "c-1", 1)])
+        .when_as("note-1", msg("Note", "c-1", 2))
+        .rejected(msg("Reused", "", 0))
+        .outcome_on(&in_memory())
+        .unwrap_or_else(|halt| panic!("{halt:?}"));
+}
+
+#[test]
+fn a_black_box_story_asserts_what_a_client_sees_and_a_whole_one_every_committed_event() {
+    let model = || {
+        ModelSpec::new("Recording")
+            .aggregate(
+                AggregateSpec::new(
+                    "Counter",
+                    msg("Count", "", 0),
+                    |_: &mut Val, _: &Val, _: &_| Ok(()),
+                )
+                .command(recording("Add", "Added")),
+            )
+            .build()
+            .expect("the model is well defined")
+    };
+    DynStory::black_box()
+        .when(msg("Add", "c-1", 1))
+        .replied(msg("Count", "", 0))
+        .check_on(&InMemory::new(model()));
+    let outcome = DynStory::new()
+        .when(msg("Add", "c-1", 1))
+        .replied(msg("Count", "", 0))
+        .outcome_on(&InMemory::new(model()));
+    let Err(Halt::Failed(failed)) = outcome else {
+        panic!("expected the story to fail, got {outcome:?}");
+    };
+    assert_snapshot!(
+        "a_black_box_story_asserts_what_a_client_sees_and_a_whole_one_every_committed_event",
+        failed.to_string()
+    );
 }

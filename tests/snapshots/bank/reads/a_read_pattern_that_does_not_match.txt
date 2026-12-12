@@ -1,0 +1,3 @@
+Read: AccountSummary("a-1")
+  expected WithBalance(41)
+  actual   Summary { customer_id: Some("c-1"), owner: Some("sam"), balance: 40, movements: 1, frozen: false, closed: false }

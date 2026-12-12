@@ -103,3 +103,188 @@ fn a_step_that_breaks_a_decisions_rule_is_found_with_its_story() {
         .expect_err("a fee is not conserved");
     assert_snapshot!("a_step_that_breaks_a_decisions_rule_is_found_with_its_story", failed.message);
 }
+
+/// Who pays: provided by the caller.
+#[derive(Debug)]
+pub struct Payer {
+    pub purse: String,
+}
+
+impl RequestContext for Payer {}
+
+#[derive(Clone, Debug, PartialEq, Message, Command)]
+#[command(context = Payer)]
+pub struct PayFor {
+    pub from: String,
+    pub to: String,
+    pub amount: i64,
+}
+
+/// Pays from one purse into another, as much as the command says.
+pub struct Paying;
+
+impl Decision for Paying {
+    type Command = PayFor;
+    type Reads = (Slot<Purse>, Slot<Purse>);
+    fn reads(cmd: &PayFor) -> (String, String) {
+        (cmd.from.clone(), cmd.to.clone())
+    }
+    fn decide((from, to): &mut Self::Reads, cmd: &PayFor, _: &Cx<'_, Payer>) -> Result<(), Never> {
+        from.record(PurseEvent::Paid { amount: cmd.amount });
+        to.record(PurseEvent::Got { amount: cmd.amount });
+        Ok(())
+    }
+    fn reply(_: &Self::Reads, _: &PayFor) {}
+    fn transitions() -> Vec<DecisionTransition<Self>> {
+        vec![DecisionTransition::new("EachStepIsWhatItSays", |step| {
+            let cmd = step.command();
+            let paid =
+                [PurseEvent::Paid { amount: cmd.amount }, PurseEvent::Got { amount: cmd.amount }];
+            step.events().len() == 2
+                && step.events_of(Purse) == paid
+                && step.get::<Payer>().is_some_and(|payer| payer.purse == cmd.from)
+        })]
+    }
+}
+
+#[test]
+#[story]
+fn a_decisions_rule_reads_the_command_its_events_and_its_context() {
+    let model = Model::builder("Payments").aggregate(Purse).decision(Paying).build().unwrap();
+    let report = Verify::new(&InMemory::new(model))
+        .provide(Payer { purse: "a" })
+        .commands([act(PayFor { from: "a", to: "b", amount: 3 })])
+        .run()
+        .expect("each step is what it says");
+    let rule = (report.rules.iter())
+        .find(|rule| rule.id == RuleId::new("PayFor", "EachStepIsWhatItSays"))
+        .expect("the payment's rule is in the report");
+    assert_eq!(rule.standing, Standing::Checked);
+    assert!(rule.seen > 0);
+}
+
+/// Money in a till: nothing takes from it, or its rule is broken.
+#[derive(Block)]
+pub struct Till;
+
+impl Aggregate for Till {
+    type State = i64;
+    type Event = PurseEvent;
+    type Commands = ();
+    fn evolve(held: i64, event: &PurseEvent, _: &Envelope<'_>) -> i64 {
+        match event {
+            PurseEvent::Paid { amount } => held - amount,
+            PurseEvent::Got { amount } => held + amount,
+        }
+    }
+    fn transitions() -> Vec<Transition<Self>> {
+        vec![Transition::new("NothingIsTaken", |step| step.command::<Take>().is_none())]
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Message, Command)]
+pub struct Take {
+    pub till: String,
+    pub amount: i64,
+}
+
+/// Takes from a till.
+pub struct Taking;
+
+impl Decision for Taking {
+    type Command = Take;
+    type Reads = Slot<Till>;
+    fn reads(cmd: &Take) -> String {
+        cmd.till.clone()
+    }
+    fn decide(till: &mut Self::Reads, cmd: &Take, _: &Cx<'_>) -> Result<(), Never> {
+        till.record(PurseEvent::Paid { amount: cmd.amount });
+        Ok(())
+    }
+    fn reply(_: &Self::Reads, _: &Take) {}
+}
+
+#[test]
+#[story]
+fn an_aggregates_rule_is_held_to_what_a_decision_records_with_its_command() {
+    let model = Model::builder("Tills").aggregate(Till).decision(Taking).build().unwrap();
+    let failed = Verify::new(&InMemory::new(model))
+        .commands([act(Take { till: "t", amount: 1 })])
+        .run()
+        .expect_err("a take breaks the till's rule");
+    assert_snapshot!(
+        "an_aggregates_rule_is_held_to_what_a_decision_records_with_its_command",
+        failed.message
+    );
+}
+
+/// A jar: no step may put more than one thing in it.
+#[derive(Block)]
+pub struct Jar;
+
+impl Aggregate for Jar {
+    type State = i64;
+    type Event = PurseEvent;
+    type Commands = (Drop, Pour);
+    fn evolve(held: i64, event: &PurseEvent, _: &Envelope<'_>) -> i64 {
+        match event {
+            PurseEvent::Paid { amount } => held - amount,
+            PurseEvent::Got { amount } => held + amount,
+        }
+    }
+    fn transitions() -> Vec<Transition<Self>> {
+        vec![Transition::new("OneEventAStep", |step| step.events().len() <= 1)]
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Message, Command)]
+pub struct Drop {
+    pub jar: String,
+}
+
+impl Handles<Drop> for Jar {
+    fn target(command: &Drop) -> String {
+        command.jar.clone()
+    }
+    fn decide(_: &i64, _: &Drop, _: &Cx<'_>) -> Result<Vec<PurseEvent>, Never> {
+        Ok(vec![PurseEvent::Got { amount: 1 }])
+    }
+    fn reply(_: &i64, _: &Drop) {}
+}
+
+#[derive(Clone, Debug, PartialEq, Message, Command)]
+pub struct Pour {
+    pub jar: String,
+}
+
+impl Handles<Pour> for Jar {
+    fn target(command: &Pour) -> String {
+        command.jar.clone()
+    }
+    fn decide(_: &i64, _: &Pour, _: &Cx<'_>) -> Result<Vec<PurseEvent>, Never> {
+        Ok(vec![PurseEvent::Got { amount: 1 }, PurseEvent::Got { amount: 1 }])
+    }
+    fn reply(_: &i64, _: &Pour) {}
+}
+
+#[test]
+#[story]
+fn a_transition_reads_the_events_a_step_recorded() {
+    let jars = || InMemory::new(Model::builder("Jars").aggregate(Jar).build().unwrap());
+    let one_event = RuleId::new("Jar", "OneEventAStep");
+    let dropped = Verify::new(&jars())
+        .commands([act(Drop { jar: "j" })])
+        .walks(0, 0)
+        .run()
+        .expect("a drop records one event a step");
+    let rule = (dropped.rules.iter()).find(|rule| rule.id == one_event).expect("the jar's rule");
+    assert_eq!(rule.standing, Standing::Checked);
+    let poured = Verify::new(&jars())
+        .commands([act(Drop { jar: "j" }), act(Pour { jar: "j" })])
+        .walks(0, 0)
+        .run()
+        .expect_err("a pour records two events in one step");
+    let rule =
+        (poured.report.rules.iter()).find(|rule| rule.id == one_event).expect("the jar's rule");
+    assert_eq!(rule.standing, Standing::Broken);
+}

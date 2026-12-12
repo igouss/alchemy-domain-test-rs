@@ -15,13 +15,13 @@ that is not event-sourced, `examples/todo` (`todo-service`), with its commands a
 - An aggregate file holds the aggregate, its state, its event enum and its rules. Events are one enum per
   aggregate, so they live there and not with the command that records them. An event is tagged with its
   variant's name; where every variant would repeat the enum's name (`TrialEvent::TrialStarted`), the variants
-  drop it and keep the name as their tag: `#[message(tag = "TrialStarted")] Started`.
+  drop it and keep the name as their tag: `#[message(tag = "TrialStarted")] Started`. <!-- test: tests/stories/messages.rs::an_enum_is_tagged_with_its_variant --> <!-- test: tests/stories/messages.rs::a_tag_given_apart_from_the_name_is_the_tag_and_variants_name_the_variant -->
 - Every block is named once, by its type. A block that only declares (a command, a query, a view, a projection, a
   stream, a policy, a saga, a signal) is declared with its derive, which names it and says only what differs from
   the defaults: `#[derive(Command)] #[command(rejection = DepositRejection, reply = Balance)]`,
   `#[derive(Policy)] #[policy(sources(Account))]`. A block whose trait holds its logic (an aggregate, a rewrite, a
   compaction) derives `Block`, its name, and implements its trait. `name = ".."` (`#[block(name = "..")]`) keeps
-  a stored name apart from the Rust name. A decision is named after its command.
+  a stored name apart from the Rust name. <!-- test: tests/stories/failures/definitions.rs::a_view_s_source_is_the_model_s_block_of_its_type --> A decision is named after its command.
 - A command file holds the command, its `Handles` impl, and the rejections and reply only it returns. A rejection
   or reply several commands share gets its own file.
 - An external file holds the operations of one system (`fraud_check_external.rs`), with their outputs and errors.

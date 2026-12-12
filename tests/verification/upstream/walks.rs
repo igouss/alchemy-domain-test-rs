@@ -138,3 +138,125 @@ fn verifying_a_model_walks_it_unless_told_not_to() {
     let ran = outcome(ladder().walks(10, 12));
     assert_eq!(ran.sequences, 16);
 }
+
+/// Starts everything: each policy reacts to `Went`.
+#[derive(Debug, Block)]
+pub struct Start;
+
+#[derive(Clone, Debug, PartialEq, Message)]
+pub enum StartEvent {
+    Went,
+}
+
+impl Aggregate for Start {
+    type State = ();
+    type Event = StartEvent;
+    type Commands = Go;
+    fn evolve((): (), _: &StartEvent, _: &Envelope<'_>) {}
+}
+
+#[derive(Clone, Debug, PartialEq, Message, Command)]
+pub struct Go;
+
+impl Handles<Go> for Start {
+    fn target(_: &Go) -> String {
+        "s".into()
+    }
+    fn decide((): &(), _: &Go, _: &Cx<'_>) -> Result<Vec<StartEvent>, Never> {
+        Ok(vec![StartEvent::Went])
+    }
+    fn reply((): &(), _: &Go) {}
+}
+
+/// A door: once it is closed, a knock is refused.
+#[derive(Debug, Block)]
+pub struct Door;
+
+#[derive(Clone, Debug, PartialEq, Message)]
+pub enum DoorEvent {
+    Closed,
+    Knocked,
+}
+
+impl Aggregate for Door {
+    type State = bool;
+    type Event = DoorEvent;
+    type Commands = (Close, Knock);
+    fn evolve(closed: bool, event: &DoorEvent, _: &Envelope<'_>) -> bool {
+        closed || *event == DoorEvent::Closed
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Message, Command)]
+pub struct Close;
+
+impl Handles<Close> for Door {
+    fn target(_: &Close) -> String {
+        "d".into()
+    }
+    fn decide(_: &bool, _: &Close, _: &Cx<'_>) -> Result<Vec<DoorEvent>, Never> {
+        Ok(vec![DoorEvent::Closed])
+    }
+    fn reply(_: &bool, _: &Close) {}
+}
+
+#[derive(Clone, Debug, PartialEq, Message, Command)]
+#[command(rejection = Shut)]
+pub struct Knock;
+
+#[derive(Clone, Debug, PartialEq, Message)]
+pub struct Shut;
+
+impl Handles<Knock> for Door {
+    fn target(_: &Knock) -> String {
+        "d".into()
+    }
+    fn decide(closed: &bool, _: &Knock, _: &Cx<'_>) -> Result<Vec<DoorEvent>, Shut> {
+        if *closed { Err(Shut) } else { Ok(vec![DoorEvent::Knocked]) }
+    }
+    fn reply(_: &bool, _: &Knock) {}
+}
+
+#[derive(Debug, Default, Policy)]
+#[policy(sources(Start))]
+pub struct KnockDoor;
+
+impl Reacts<Start> for KnockDoor {
+    async fn react(&self, cx: Effects, _: Trigger<Start>) {
+        let _ = cx.send(Knock).await;
+    }
+}
+
+#[derive(Debug, Default, Policy)]
+#[policy(sources(Start))]
+pub struct CloseDoor;
+
+impl Reacts<Start> for CloseDoor {
+    async fn react(&self, cx: Effects, _: Trigger<Start>) {
+        let _ = cx.send(Close).await;
+    }
+}
+
+/// Two policies react to one `Went`: the knock lands only if it runs before the close.
+fn doors() -> Verify {
+    let model = Model::builder("Doors")
+        .aggregate(Start)
+        .aggregate(Door)
+        .policy(|_| KnockDoor)
+        .policy(|_| CloseDoor)
+        .invariant("EveryClosedDoorWasKnockedOn", |doors| {
+            let knocked = (doors.events(Door)).any(|(_, event)| *event == DoorEvent::Knocked);
+            (doors.instances(Door)).all(|(_, closed)| !closed || knocked)
+        })
+        .build()
+        .expect("the doors are well defined");
+    Verify::new(&InMemory::new(model)).commands([act(Go)])
+}
+
+#[test]
+fn a_rule_one_order_of_two_reactions_breaks_is_found_by_walks_and_not_by_the_search() {
+    let searched = doors().walks(0, 0).run().expect("the search runs what is ready in order");
+    assert_eq!(searched.rules[0].standing, Standing::Checked);
+    let walked = outcome(doors().walks(40, 2).seed(0));
+    assert_eq!(walked.rules[0].standing, Standing::Broken);
+}

@@ -1,17 +1,24 @@
 //! Rewrites through a host: Rewrite.test.ts's "in memory" tests that
 //! compact nothing, on its model (`customers`).
 
+use alchemy_domain_test::driver::InMemory;
 use alchemy_domain_test::host::NotRewritten;
-use alchemy_domain_test::host::{Caller, RewriteError};
+use alchemy_domain_test::host::{Caller, Due, RewriteError};
 use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::projection::{Input, Rewrites, Rewritten};
 use alchemy_domain_test::rewrite::{InvariantBroken, RewriteOptions, RewriteReceipt};
+use alchemy_domain_test::stream::StreamWrites;
+use std::cell::RefCell;
 use std::collections::BTreeMap;
+use std::rc::Rc;
+use std::time::Duration;
 
 use super::customers::{
     Account, AccountState, AccountSummary, Card, CardEvent, Customer, CustomerDashboard,
     CustomerEvent, CustomerState, Dashboard, DeleteAccount, DeleteCustomer, ForgetOwner, Ledger,
     Overdraw, Reassign, Rewrote, Summary,
 };
+use super::customers::{Tables, customers_with};
 use super::{AccountEvent, Bank, Deposit, Note, Open, Register};
 
 fn map<V: Clone>(pairs: &[(&str, V)]) -> BTreeMap<String, V> {
@@ -261,4 +268,146 @@ fn a_rewrite_of_one_instance_folds_a_key_fed_by_hundreds_of_them_again() {
     host.send(Deposit { id: "w-7", amount: 1 }).unwrap();
     bank.settle();
     assert_eq!(host.view(Ledger, "all").unwrap().total, 501);
+}
+
+#[test]
+#[story]
+fn deleting_an_instance_removes_the_commands_scheduled_on_it() {
+    let bank = Bank::seeded();
+    let host = &bank.host;
+    let a1 = Account::at("a-1");
+    host.schedule(Deposit { id: "a-1", amount: 7 }, Due::after(Duration::from_millis(20))).unwrap();
+
+    let receipt = host.rewrite(&a1, DeleteAccount).unwrap();
+    host.rewritten(&receipt).unwrap();
+    host.advance(Duration::from_millis(50));
+    bank.settle();
+
+    assert_eq!(bank.tags("a-1"), Vec::<(u64, &str)>::new());
+    assert_eq!(host.state(&a1), AccountState::default());
+    assert_eq!(host.failures(), Vec::new());
+}
+
+#[test]
+#[story]
+fn without_an_id_the_host_names_each_rewrite_run_itself() {
+    let bank = Bank::seeded();
+    let host = &bank.host;
+    let a1 = Account::at("a-1");
+    let first = host.rewrite(&a1, forget_sam()).unwrap();
+    let second = host.rewrite(&a1, forget_sam()).unwrap();
+    assert_eq!((first.rewrite_id.as_str(), second.rewrite_id.as_str()), ("host:6", "host:7"));
+    assert_eq!(second.changed, 0);
+    let by_first = RewriteOptions::id(first.rewrite_id.clone());
+    let again = host.rewrite_with(&a1, forget_sam(), by_first, &Caller::new()).unwrap();
+    assert_eq!(again, first);
+}
+
+/// Each rewritten input of an account, as `(seq, event now, state now)`.
+type Seen = Rc<RefCell<Vec<(u64, Option<AccountEvent>, Option<()>)>>>;
+
+/// Keeps what its `rewrite` handler is given of each account.
+#[derive(Projection)]
+#[projection(sources(Account), rewrites(Account))]
+struct Revised {
+    seen: Seen,
+}
+
+impl Projects<Account> for Revised {
+    fn project(&self, _: &Input<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
+        Ok(())
+    }
+}
+
+impl Rewrites<Account> for Revised {
+    fn rewrite(&self, input: &Rewritten<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
+        let now = (input.envelope.seq, input.after.cloned(), input.state.copied());
+        self.seen.borrow_mut().push(now);
+        Ok(())
+    }
+}
+
+#[test]
+#[story]
+fn a_projection_is_given_no_state_for_an_event_a_rewrite_removes() {
+    let seen = Seen::default();
+    let revised = seen.clone();
+    let bank =
+        Bank::with(move |model| model.projection(move |_| Revised { seen: revised.clone() }));
+    let host = &bank.host;
+    host.send(Open { id: "a-1", customer_id: "c-1", owner: "Sam" }).unwrap();
+    host.send(Note { id: "a-1", text: "call Sam back" }).unwrap();
+    host.send(Deposit { id: "a-1", amount: 100 }).unwrap();
+    host.send(Note { id: "a-1", text: "Sam's birthday" }).unwrap();
+    bank.settle();
+
+    let receipt = host.rewrite(&Account::at("a-1"), forget_sam()).unwrap();
+    host.rewritten(&receipt).unwrap();
+
+    assert_eq!(
+        *seen.borrow(),
+        vec![
+            (1, Some(AccountEvent::Opened { customer_id: "c-1", owner: "" }), Some(())),
+            (2, None, None),
+            (4, None, None),
+        ]
+    );
+}
+
+/// Fails taking every rewrite of an account.
+#[derive(Projection)]
+#[projection(sources(Account), rewrites(Account))]
+struct Fussy;
+
+impl Projects<Account> for Fussy {
+    fn project(&self, _: &Input<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
+        Ok(())
+    }
+}
+
+impl Rewrites<Account> for Fussy {
+    fn rewrite(&self, _: &Rewritten<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
+        Err(Defect::new("the owners table is read-only"))
+    }
+}
+
+#[test]
+#[story]
+fn rewritten_answers_untaken_with_the_failures_when_a_projection_fails_taking_the_rewrite() {
+    let bank = Bank::with(|model| model.projection(|_| Fussy));
+    let host = &bank.host;
+    host.send(Open { id: "a-1", customer_id: "c-1", owner: "Sam" }).unwrap();
+    bank.settle();
+    let by = RewriteOptions::id("forget-1");
+    let a1 = Account::at("a-1");
+    let receipt = host.rewrite_with(&a1, forget_sam(), by, &Caller::new()).unwrap();
+
+    let failures = host.failures();
+    assert_eq!(
+        host.rewritten(&receipt),
+        Err(NotRewritten::Untaken { stream: a1.stream(), rewrite_id: "forget-1", failures })
+    );
+    assert_eq!(
+        host.rewritten(&receipt).unwrap_err().to_string(),
+        "the rewrite forget-1 of Account/a-1 was not taken: projection Fussy ← rewritten Opened (Account/a-1#1) died: the owners table is read-only."
+    );
+}
+
+/// Upstream's story waits on `rewritten`; a story here fails the rewrite
+/// step itself when a projection fails taking the rewrite.
+#[test]
+#[story]
+fn a_storys_rewrite_step_fails_when_a_projection_fails_taking_the_rewrite() {
+    let tables = Rc::new(Tables::default());
+    let model = customers_with(&tables, None, |model| model.projection(|_| Fussy));
+    let failed = Story::new()
+        .when(Open { id: "a-1", customer_id: "c-1", owner: "Sam" })
+        .rewrite(&Account::at("a-1"), forget_sam())
+        .outcome_on(&InMemory::new(model.build().expect("the customers model")))
+        .expect_err("Fussy cannot take the rewrite");
+    assert_eq!(failed.step(), 2);
+    assert_eq!(
+        failed.reason(),
+        "a policy or projection failed: projection Fussy ← rewritten Opened (Account/a-1#1) died: the owners table is read-only"
+    );
 }

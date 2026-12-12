@@ -1,0 +1,7 @@
+committed events no step asserts (assert them with then): Counter/c-1: Added(1) (from step 1)
+
+  ✓ 1 When       Add(1)
+  ✓ 2 Replied    Count(0)
+  ✗   end        Counter/c-1: Added(1) (from step 1)
+  events so far
+    Counter/c-1: Added

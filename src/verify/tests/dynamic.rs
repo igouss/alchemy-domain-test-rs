@@ -4,9 +4,11 @@
 //! with the command whose sending did, and a relation is held true of every
 //! choice of its instances.
 
+use super::prover::{Add, stub};
 use crate::dynamic::{AggregateSpec, CommandSpec, DynStory, Fault, ModelSpec};
 use crate::prelude::*;
 use crate::snapshot::assert_snapshot;
+use crate::verify::prover::{Gap, Unproved, Verdict};
 use crate::verify::*;
 use alchemy_domain_derive::story;
 
@@ -142,4 +144,61 @@ fn a_relation_over_one_aggregate_twice_is_given_two_instances() {
         .run()
         .expect_err("two odd counters are alike");
     assert_snapshot!("a_relation_over_one_aggregate_twice_is_given_two_instances", not.message);
+}
+
+#[test]
+#[story]
+fn a_story_verify_prints_of_a_model_defined_at_run_time_runs_as_a_dyn_story() {
+    let counter =
+        AggregateSpec::new("Counter", Val::new(0_i64), |_, _, _| Ok(())).command(CommandSpec::new(
+            "Bump",
+            |_| Ok("c-1".to_string()),
+            |_, _, _| Err(Fault::new("decide threw")),
+            |state, _, _| Ok(state.clone()),
+        ));
+    let model =
+        ModelSpec::new("Faulting").aggregate(counter).build().expect("a model of specs builds");
+    let in_memory = InMemory::new(model);
+    let found = Verify::new(&in_memory)
+        .commands([Action { sending: Sending::named(Val::new(Bump(1))), at: None }])
+        .walks(0, 0)
+        .run()
+        .expect_err("deciding faults");
+    assert_snapshot!(
+        "a_story_verify_prints_of_a_model_defined_at_run_time_runs_as_a_dyn_story",
+        found.to_string()
+    );
+    let halt = DynStory::new()
+        .when(Val::new(Bump(1)))
+        .outcome_on(&in_memory)
+        .expect_err("the printed story, as a DynStory, faults as Verify's did");
+    assert_eq!(halt.to_string(), "a host callback failed: decide threw");
+}
+
+#[test]
+#[story]
+fn a_command_of_a_model_defined_at_run_time_is_covered_by_no_proof() {
+    let count = AggregateSpec::new("Count", Val::new(0_i64), |_, _, _| Ok(()))
+        .invariant("NonNegative", |state| Ok(state.downcast_ref::<i64>().is_some_and(|n| *n >= 0)))
+        .command(CommandSpec::new(
+            "Add",
+            |_| Ok("c".to_string()),
+            |_, command, _| Ok(Exit::Success(vec![command.clone()])),
+            |state, _, _| Ok(state.clone()),
+        ));
+    let model =
+        ModelSpec::new("Counting").aggregate(count).build().expect("a model of specs builds");
+    let report = Verify::new(&InMemory::new(model))
+        .commands([Action { sending: Sending::named(Val::new(Add(1))), at: None }])
+        .walks(0, 0)
+        .prove(stub(Verdict::Proved))
+        .run()
+        .unwrap_or_else(|not| panic!("{not}"));
+    assert_eq!(report.rules[0].standing, Standing::Checked);
+    let gap = Gap::Command { aggregate: "Count", command: "Add".to_string() };
+    assert!(
+        matches!(&report.rules[0].unproved, Some(Unproved::NotCovered(found)) if *found == gap),
+        "{:?}",
+        report.rules[0].unproved
+    );
 }

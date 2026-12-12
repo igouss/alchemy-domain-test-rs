@@ -7,7 +7,7 @@ input, what it answers and what it refuses with (`Query`, upstream's declaration
 it by. Its handler is another type, as upstream's `toLayer` is another value: it holds the store it reads,
 checks who asks (a service the story provided), then reads, scoped to what the caller may see. It implements
 `Answers<Q>`, which answers one result, or `AnswersPages<Q>`, which answers a `Page` of rows at a time; one
-handler may answer several queries:
+handler may answer several queries: <!-- test: tests/verification/todo/specs.rs::the_event_sourced_todo_list_holds_the_same_stories -->
 
 ```rust
 # use alchemy_domain_test::prelude::*;
@@ -70,20 +70,20 @@ let bank = Model::builder("Bank")
 A handler of a query that answers one result implements `Answers<Q>` instead (`fn answer(&self, input, ask) ->
 Exit<Output, Rejection>`) and registers with `query(Q, make)`. A handler may be of another crate than its query
 (a model answering the queries of a service it is the reference of), and a query that holds nothing may answer
-itself (`.query(KnownAccounts, |_| KnownAccounts)`).
+itself (`.query(KnownAccounts, |_| KnownAccounts)`). <!-- test: tests/history/rewrites/compacting.rs::rewriting_or_compacting_an_instance_that_recorded_nothing_leaves_no_trace -->
 
 - `Ask` reads the model as it stands (`ask.world()`: aggregates, views, streams), the provided services and
-  the clock. A paged query gets the page asked for, `take` clamped between 1 and its `max` (its `default`
-  when the caller does not say), and answers `Page { entries, cursor }` (`cursor: None` on the last page).
+  the clock. <!-- test: tests/bank/queries.rs::a_handler_scopes_a_cross_key_result_to_what_the_caller_may_see --> <!-- test: tests/bank/asks.rs::a_query_reads_the_view_and_stream_a_command_just_wrote_and_the_story_clock --> A paged query gets the page asked for, `take` clamped between 1 and its `max` (its `default`
+  when the caller does not say), and answers `Page { entries, cursor }` (`cursor: None` on the last page). <!-- test: tests/bank/queries.rs::pages_by_cursor_and_clamps_take_to_the_declared_maximum --> <!-- test: tests/stories/specs/both.rs::the_event_sourced_bank_holds_the_same_stories -->
 - Page sizes are an option of the implementation, as upstream's `toLayer(build, { take })`: `take` is read
   once from the handler each run builds, so a factory may choose them. <!-- test: tests/bank/queries.rs::a_paged_query_takes_its_page_sizes_from_the_value_each_run_builds --> Upstream declares `paged`; here the
-  declaration does too, by its output: a query whose `Output` is a `Page<Row>` is a `PagedQuery`, which only an
-  `AnswersPages` handler answers in a model.
+  declaration does too, by its output: a query whose `Output` is a `Page<Row>` is a `PagedQuery`, which an
+  `AnswersPages` handler registered with `paged_query(Q, make)` answers a page at a time. <!-- test: tests/bank/queries.rs::pages_by_cursor_and_clamps_take_to_the_declared_maximum -->
 - `Exit::Failure` refuses the caller: a `query_rejected` step expects it, and a later `rejected` asserts it;
   unasserted, the story fails `the query X was rejected with R, which no step asserts`. <!-- test: tests/bank/queries.rs::a_story_fails_on_a_query_rejection_no_step_asserts --> `Exit::Die` is a
-  defect: the story fails `X died: ..`.
+  defect: the story fails `X died: ..`. <!-- test: tests/bank/queries.rs::a_handler_that_dies_fails_the_story_with_its_defect -->
 - In a story, views and projections run as events commit, so a query always reads its own writes: upstream's
-  `waitsFor` and `atLeast` have nothing to wait for. `waitsFor` is still declared (`Query::waits_for`, with
+  `waitsFor` and `atLeast` have nothing to wait for. <!-- test: tests/bank/queries.rs::the_ledger_projection_records_each_movement_its_owner_reads_them_a_page_at_a_time --> <!-- test: tests/bank/asks.rs::a_query_reads_the_view_and_stream_a_command_just_wrote_and_the_story_clock --> `waitsFor` is still declared (`Query::waits_for`, with
   `waits.projection::<Ledger>()`, `.view::<V>()`, `.stream::<S>()`), and the model refuses a wait for what it does
   not hold (`Total waits for Ledger, which is not in the Domain`) <!-- test: tests/stories/failures/definitions.rs::a_declaration_lists_every_problem -->; `atLeast` is not part of the trait.
 

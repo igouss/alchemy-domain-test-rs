@@ -206,3 +206,14 @@ fn a_view_or_a_stream_that_guards_its_reads_needs_its_validator() {
         "Guarded declares request contexts or rejections, so it needs its validator: give it one with ReadGuard::validator"
     );
 }
+
+#[test]
+#[story]
+fn a_rewrite_keeps_the_events_it_does_not_change() {
+    DynStory::new()
+        .given(&counter(), [msg("Added", "c-1", 1), msg("Noted", "c-1", 2)])
+        .rewrite(&counter(), "Double", msg("Double", "", 0))
+        .state(&counter(), Check::equals(msg("Count", "", 5)))
+        .outcome_on(&reaching("Noted"))
+        .unwrap_or_else(|halt| panic!("{halt:?}"));
+}

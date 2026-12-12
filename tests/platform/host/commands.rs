@@ -165,3 +165,18 @@ fn a_rejected_command_is_not_kept_under_its_id() {
     let accepted = host.send_with(withdraw(50), SendOptions::id("w-1")).unwrap();
     assert_eq!(accepted.reply, Balance { balance: 50 });
 }
+
+#[test]
+#[story]
+fn a_command_sent_without_its_context_answers_a_defect() {
+    let host = Host::builder(bank().unwrap()).build().unwrap();
+    sams_account(&host);
+    let sent = host.send(withdraw(10));
+    let Err(SendError::Defect(defect)) = sent else {
+        panic!("expected a defect, got {sent:?}");
+    };
+    assert_eq!(
+        defect.message(),
+        "WithdrawMoney needs the request context CurrentActor, and was sent without it"
+    );
+}
