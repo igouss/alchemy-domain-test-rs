@@ -42,7 +42,7 @@ impl Aggregate for Gap {
         }
     }
     fn invariants() -> Vec<Invariant<GapState>> {
-        vec![Invariant::new("BNotNegative", |gap| gap.b >= 0)]
+        vec![Invariant::new("BNotNegative", rule!(|gap| gap.b >= 0))]
     }
 }
 
@@ -155,7 +155,7 @@ impl Aggregate for Deny {
         DenyState { n: deny.n - 1 }
     }
     fn invariants() -> Vec<Invariant<DenyState>> {
-        vec![Invariant::new("NotNegative", |deny| deny.n >= 0)]
+        vec![Invariant::new("NotNegative", rule!(|deny| deny.n >= 0))]
     }
 }
 

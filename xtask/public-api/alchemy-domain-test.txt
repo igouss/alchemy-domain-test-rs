@@ -96,7 +96,7 @@ pub struct alchemy_domain_test::aggregate::Invariant<S>
 pub alchemy_domain_test::aggregate::Invariant::holds: fn(&S) -> bool
 pub alchemy_domain_test::aggregate::Invariant::name: &'static str
 impl<S> alchemy_domain_test::aggregate::Invariant<S>
-pub fn alchemy_domain_test::aggregate::Invariant<S>::new(&'static str, fn(&S) -> bool) -> Self
+pub fn alchemy_domain_test::aggregate::Invariant<S>::new(&'static str, alchemy_domain_test::model::Written<fn(&S) -> bool>) -> Self
 impl<S: core::fmt::Debug> core::fmt::Debug for alchemy_domain_test::aggregate::Invariant<S>
 pub fn alchemy_domain_test::aggregate::Invariant<S>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct alchemy_domain_test::aggregate::Receipt<R>
@@ -144,7 +144,7 @@ pub struct alchemy_domain_test::aggregate::Transition<A: alchemy_domain_test::ag
 pub alchemy_domain_test::aggregate::Transition::holds: fn(&alchemy_domain_test::aggregate::Step<'_, A>) -> bool
 pub alchemy_domain_test::aggregate::Transition::name: &'static str
 impl<A: alchemy_domain_test::aggregate::Aggregate> alchemy_domain_test::aggregate::Transition<A>
-pub fn alchemy_domain_test::aggregate::Transition<A>::new(&'static str, fn(&alchemy_domain_test::aggregate::Step<'_, A>) -> bool) -> Self
+pub fn alchemy_domain_test::aggregate::Transition<A>::new(&'static str, alchemy_domain_test::model::Written<fn(&alchemy_domain_test::aggregate::Step<'_, A>) -> bool>) -> Self
 impl<A: alchemy_domain_test::aggregate::Aggregate> core::fmt::Debug for alchemy_domain_test::aggregate::Transition<A>
 pub fn alchemy_domain_test::aggregate::Transition<A>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub trait alchemy_domain_test::aggregate::Aggregate: alchemy_domain_test::block::Block + core::marker::Sized + 'static
@@ -288,7 +288,7 @@ pub struct alchemy_domain_test::decision::DecisionTransition<D: alchemy_domain_t
 pub alchemy_domain_test::decision::DecisionTransition::holds: fn(&alchemy_domain_test::decision::DecisionStep<'_, D>) -> bool
 pub alchemy_domain_test::decision::DecisionTransition::name: &'static str
 impl<D: alchemy_domain_test::decision::Decision> alchemy_domain_test::decision::DecisionTransition<D>
-pub fn alchemy_domain_test::decision::DecisionTransition<D>::new(&'static str, fn(&alchemy_domain_test::decision::DecisionStep<'_, D>) -> bool) -> Self
+pub fn alchemy_domain_test::decision::DecisionTransition<D>::new(&'static str, alchemy_domain_test::model::Written<fn(&alchemy_domain_test::decision::DecisionStep<'_, D>) -> bool>) -> Self
 impl<D: core::fmt::Debug + alchemy_domain_test::decision::Decision> core::fmt::Debug for alchemy_domain_test::decision::DecisionTransition<D>
 pub fn alchemy_domain_test::decision::DecisionTransition<D>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct alchemy_domain_test::decision::Slot<A: alchemy_domain_test::aggregate::Aggregate>
@@ -617,10 +617,10 @@ pub struct alchemy_domain_test::dynamic::AggregateSpec
 impl alchemy_domain_test::dynamic::AggregateSpec
 pub fn alchemy_domain_test::dynamic::AggregateSpec::command(self, alchemy_domain_test::dynamic::CommandSpec) -> alchemy_domain_test::dynamic::AggregateSpec
 pub fn alchemy_domain_test::dynamic::AggregateSpec::events<N: core::convert::Into<alchemy_domain_test::dynamic::Name>>(self, impl core::iter::traits::collect::IntoIterator<Item = N>) -> alchemy_domain_test::dynamic::AggregateSpec
-pub fn alchemy_domain_test::dynamic::AggregateSpec::invariant(self, impl core::convert::Into<alchemy_domain_test::dynamic::Name>, impl core::ops::function::Fn(&alchemy_domain_test::dynamic::Val) -> core::result::Result<bool, alchemy_domain_test::dynamic::Fault> + 'static) -> alchemy_domain_test::dynamic::AggregateSpec
+pub fn alchemy_domain_test::dynamic::AggregateSpec::invariant(self, impl core::convert::Into<alchemy_domain_test::dynamic::Name>, alchemy_domain_test::model::Written<impl core::ops::function::Fn(&alchemy_domain_test::dynamic::Val) -> core::result::Result<bool, alchemy_domain_test::dynamic::Fault> + 'static>) -> alchemy_domain_test::dynamic::AggregateSpec
 pub fn alchemy_domain_test::dynamic::AggregateSpec::name(&self) -> &alchemy_domain_test::dynamic::Name
 pub fn alchemy_domain_test::dynamic::AggregateSpec::new(impl core::convert::Into<alchemy_domain_test::dynamic::Name>, alchemy_domain_test::dynamic::Val, impl core::ops::function::Fn(&mut alchemy_domain_test::dynamic::Val, &alchemy_domain_test::dynamic::Val, &alchemy_domain_test::aggregate::Envelope<'_>) -> core::result::Result<(), alchemy_domain_test::dynamic::Fault> + 'static) -> alchemy_domain_test::dynamic::AggregateSpec
-pub fn alchemy_domain_test::dynamic::AggregateSpec::transition(self, impl core::convert::Into<alchemy_domain_test::dynamic::Name>, impl core::ops::function::Fn(&alchemy_domain_test::dynamic::StepVal<'_, alchemy_domain_test::dynamic::Val>) -> core::result::Result<bool, alchemy_domain_test::dynamic::Fault> + 'static) -> alchemy_domain_test::dynamic::AggregateSpec
+pub fn alchemy_domain_test::dynamic::AggregateSpec::transition(self, impl core::convert::Into<alchemy_domain_test::dynamic::Name>, alchemy_domain_test::model::Written<impl core::ops::function::Fn(&alchemy_domain_test::dynamic::StepVal<'_, alchemy_domain_test::dynamic::Val>) -> core::result::Result<bool, alchemy_domain_test::dynamic::Fault> + 'static>) -> alchemy_domain_test::dynamic::AggregateSpec
 impl core::clone::Clone for alchemy_domain_test::dynamic::AggregateSpec
 pub fn alchemy_domain_test::dynamic::AggregateSpec::clone(&self) -> Self
 impl core::fmt::Debug for alchemy_domain_test::dynamic::AggregateSpec
@@ -667,7 +667,7 @@ pub fn alchemy_domain_test::dynamic::DecisionSpec::name(&self) -> &alchemy_domai
 pub fn alchemy_domain_test::dynamic::DecisionSpec::new(impl core::convert::Into<alchemy_domain_test::dynamic::Name>, impl core::ops::function::Fn(&alchemy_domain_test::dynamic::Val) -> core::result::Result<alloc::vec::Vec<(alchemy_domain_test::dynamic::Name, alloc::string::String)>, alchemy_domain_test::dynamic::Fault> + 'static, impl core::ops::function::Fn(&mut alchemy_domain_test::dynamic::ReadsVal, &alchemy_domain_test::dynamic::Val, &alchemy_domain_test::aggregate::Cx<'_>) -> core::result::Result<core::result::Result<(), alchemy_domain_test::dynamic::Val>, alchemy_domain_test::dynamic::Fault> + 'static, impl core::ops::function::Fn(&[alchemy_domain_test::dynamic::SlotVal], &[alchemy_domain_test::dynamic::Val], &alchemy_domain_test::dynamic::Val) -> core::result::Result<alchemy_domain_test::dynamic::Val, alchemy_domain_test::dynamic::Fault> + 'static) -> alchemy_domain_test::dynamic::DecisionSpec
 pub fn alchemy_domain_test::dynamic::DecisionSpec::reads_aggregate(self, impl core::convert::Into<alchemy_domain_test::dynamic::Name>) -> alchemy_domain_test::dynamic::DecisionSpec
 pub fn alchemy_domain_test::dynamic::DecisionSpec::rejects<N: core::convert::Into<alchemy_domain_test::dynamic::Name>>(self, impl core::iter::traits::collect::IntoIterator<Item = N>) -> alchemy_domain_test::dynamic::DecisionSpec
-pub fn alchemy_domain_test::dynamic::DecisionSpec::transition(self, impl core::convert::Into<alchemy_domain_test::dynamic::Name>, impl core::ops::function::Fn(&alchemy_domain_test::dynamic::StepVal<'_, [alchemy_domain_test::dynamic::SlotVal]>) -> core::result::Result<bool, alchemy_domain_test::dynamic::Fault> + 'static) -> alchemy_domain_test::dynamic::DecisionSpec
+pub fn alchemy_domain_test::dynamic::DecisionSpec::transition(self, impl core::convert::Into<alchemy_domain_test::dynamic::Name>, alchemy_domain_test::model::Written<impl core::ops::function::Fn(&alchemy_domain_test::dynamic::StepVal<'_, [alchemy_domain_test::dynamic::SlotVal]>) -> core::result::Result<bool, alchemy_domain_test::dynamic::Fault> + 'static>) -> alchemy_domain_test::dynamic::DecisionSpec
 impl core::clone::Clone for alchemy_domain_test::dynamic::DecisionSpec
 pub fn alchemy_domain_test::dynamic::DecisionSpec::clone(&self) -> Self
 impl core::fmt::Debug for alchemy_domain_test::dynamic::DecisionSpec
@@ -2248,13 +2248,12 @@ pub fn alchemy_domain_test::model::World<'a>::clone(&self) -> Self
 impl<'a> core::marker::Copy for alchemy_domain_test::model::World<'a>
 pub struct alchemy_domain_test::model::Written<F>
 impl<F> alchemy_domain_test::model::Written<F>
-pub const fn alchemy_domain_test::model::Written<F>::new(&'static str, F) -> alchemy_domain_test::model::Written<F>
-pub const fn alchemy_domain_test::model::Written<F>::source(&self) -> &'static str
+pub fn alchemy_domain_test::model::Written<F>::new(impl core::convert::Into<alloc::borrow::Cow<'static, str>>, F) -> alchemy_domain_test::model::Written<F>
+pub fn alchemy_domain_test::model::Written<F>::source(&self) -> &str
 impl<F: core::clone::Clone> core::clone::Clone for alchemy_domain_test::model::Written<F>
 pub fn alchemy_domain_test::model::Written<F>::clone(&self) -> Self
 impl<F: core::fmt::Debug> core::fmt::Debug for alchemy_domain_test::model::Written<F>
 pub fn alchemy_domain_test::model::Written<F>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl<F: core::marker::Copy> core::marker::Copy for alchemy_domain_test::model::Written<F>
 pub trait alchemy_domain_test::model::Over: 'static
 pub type alchemy_domain_test::model::Over::Instances<'a>
 pub fn alchemy_domain_test::model::Over::aggregates() -> alloc::vec::Vec<(alchemy_domain_test::dynamic::Name, core::option::Option<core::any::TypeId>)>
@@ -2393,7 +2392,7 @@ pub struct alchemy_domain_test::prelude::DecisionTransition<D: alchemy_domain_te
 pub alchemy_domain_test::prelude::DecisionTransition::holds: fn(&alchemy_domain_test::decision::DecisionStep<'_, D>) -> bool
 pub alchemy_domain_test::prelude::DecisionTransition::name: &'static str
 impl<D: alchemy_domain_test::decision::Decision> alchemy_domain_test::decision::DecisionTransition<D>
-pub fn alchemy_domain_test::decision::DecisionTransition<D>::new(&'static str, fn(&alchemy_domain_test::decision::DecisionStep<'_, D>) -> bool) -> Self
+pub fn alchemy_domain_test::decision::DecisionTransition<D>::new(&'static str, alchemy_domain_test::model::Written<fn(&alchemy_domain_test::decision::DecisionStep<'_, D>) -> bool>) -> Self
 impl<D: core::fmt::Debug + alchemy_domain_test::decision::Decision> core::fmt::Debug for alchemy_domain_test::decision::DecisionTransition<D>
 pub fn alchemy_domain_test::decision::DecisionTransition<D>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct alchemy_domain_test::prelude::Defect
@@ -2693,7 +2692,7 @@ pub struct alchemy_domain_test::prelude::Invariant<S>
 pub alchemy_domain_test::prelude::Invariant::holds: fn(&S) -> bool
 pub alchemy_domain_test::prelude::Invariant::name: &'static str
 impl<S> alchemy_domain_test::aggregate::Invariant<S>
-pub fn alchemy_domain_test::aggregate::Invariant<S>::new(&'static str, fn(&S) -> bool) -> Self
+pub fn alchemy_domain_test::aggregate::Invariant<S>::new(&'static str, alchemy_domain_test::model::Written<fn(&S) -> bool>) -> Self
 impl<S: core::fmt::Debug> core::fmt::Debug for alchemy_domain_test::aggregate::Invariant<S>
 pub fn alchemy_domain_test::aggregate::Invariant<S>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct alchemy_domain_test::prelude::Model(_)
@@ -2815,6 +2814,7 @@ pub fn alchemy_domain_test::story::Story<R, L>::shred(self, impl core::convert::
 impl<R, L> alchemy_domain_test::story::Story<R, L>
 pub fn alchemy_domain_test::story::Story<R, L>::call<O: alchemy_domain_test::saga::Operation>(self, impl core::ops::function::Fn(&O) -> bool + 'static) -> alchemy_domain_test::story::Story<alchemy_domain_test::story::WhiteBox, L>
 pub fn alchemy_domain_test::story::Story<R, L>::call_as<O: alchemy_domain_test::saga::Operation>(self, &str, impl core::ops::function::Fn(&O) -> bool + 'static) -> alchemy_domain_test::story::Story<alchemy_domain_test::story::WhiteBox, L>
+pub fn alchemy_domain_test::story::Story<R, L>::call_with<O: alchemy_domain_test::saga::Operation>(self, O) -> alchemy_domain_test::story::Story<alchemy_domain_test::story::WhiteBox, L>
 pub fn alchemy_domain_test::story::Story<R, L>::die<O: alchemy_domain_test::saga::Operation>(self, &str) -> alchemy_domain_test::story::Story<alchemy_domain_test::story::WhiteBox, L>
 pub fn alchemy_domain_test::story::Story<R, L>::die_as<O: alchemy_domain_test::saga::Operation>(self, &str, &str) -> alchemy_domain_test::story::Story<alchemy_domain_test::story::WhiteBox, L>
 pub fn alchemy_domain_test::story::Story<R, L>::died<O: alchemy_domain_test::saga::Operation>(self) -> alchemy_domain_test::story::Story<alchemy_domain_test::story::WhiteBox, L>
@@ -3002,7 +3002,7 @@ pub struct alchemy_domain_test::prelude::Transition<A: alchemy_domain_test::aggr
 pub alchemy_domain_test::prelude::Transition::holds: fn(&alchemy_domain_test::aggregate::Step<'_, A>) -> bool
 pub alchemy_domain_test::prelude::Transition::name: &'static str
 impl<A: alchemy_domain_test::aggregate::Aggregate> alchemy_domain_test::aggregate::Transition<A>
-pub fn alchemy_domain_test::aggregate::Transition<A>::new(&'static str, fn(&alchemy_domain_test::aggregate::Step<'_, A>) -> bool) -> Self
+pub fn alchemy_domain_test::aggregate::Transition<A>::new(&'static str, alchemy_domain_test::model::Written<fn(&alchemy_domain_test::aggregate::Step<'_, A>) -> bool>) -> Self
 impl<A: alchemy_domain_test::aggregate::Aggregate> core::fmt::Debug for alchemy_domain_test::aggregate::Transition<A>
 pub fn alchemy_domain_test::aggregate::Transition<A>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct alchemy_domain_test::prelude::Trigger<S: alchemy_domain_test::view::Source>
@@ -3895,6 +3895,7 @@ pub fn alchemy_domain_test::story::Story<R, L>::shred(self, impl core::convert::
 impl<R, L> alchemy_domain_test::story::Story<R, L>
 pub fn alchemy_domain_test::story::Story<R, L>::call<O: alchemy_domain_test::saga::Operation>(self, impl core::ops::function::Fn(&O) -> bool + 'static) -> alchemy_domain_test::story::Story<alchemy_domain_test::story::WhiteBox, L>
 pub fn alchemy_domain_test::story::Story<R, L>::call_as<O: alchemy_domain_test::saga::Operation>(self, &str, impl core::ops::function::Fn(&O) -> bool + 'static) -> alchemy_domain_test::story::Story<alchemy_domain_test::story::WhiteBox, L>
+pub fn alchemy_domain_test::story::Story<R, L>::call_with<O: alchemy_domain_test::saga::Operation>(self, O) -> alchemy_domain_test::story::Story<alchemy_domain_test::story::WhiteBox, L>
 pub fn alchemy_domain_test::story::Story<R, L>::die<O: alchemy_domain_test::saga::Operation>(self, &str) -> alchemy_domain_test::story::Story<alchemy_domain_test::story::WhiteBox, L>
 pub fn alchemy_domain_test::story::Story<R, L>::die_as<O: alchemy_domain_test::saga::Operation>(self, &str, &str) -> alchemy_domain_test::story::Story<alchemy_domain_test::story::WhiteBox, L>
 pub fn alchemy_domain_test::story::Story<R, L>::died<O: alchemy_domain_test::saga::Operation>(self) -> alchemy_domain_test::story::Story<alchemy_domain_test::story::WhiteBox, L>

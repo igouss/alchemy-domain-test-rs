@@ -75,7 +75,7 @@ impl Aggregate for Ledger {
         LedgerState { balance: *balance }
     }
     fn invariants() -> Vec<Invariant<LedgerState>> {
-        vec![Invariant::new("NonNegative", |s| s.balance >= 0)]
+        vec![Invariant::new("NonNegative", rule!(|s| s.balance >= 0))]
     }
 }
 

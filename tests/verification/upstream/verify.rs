@@ -1,7 +1,11 @@
 //! Mirrors `test/Verify.test.ts`: what one verification finds, and the story it prints of each
 //! rule broken.
 
-use super::{Chore, ChoreState, GiveUp, Reminder, Start, chores, standings, start};
+use super::{
+    AlreadyStarted, Chore, ChoreEvent, ChoreState, GiveUp, Reminder, Start, chores, standings,
+    start,
+};
+use crate::printed::printed_stories;
 use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::model::World;
 use alchemy_domain_test::prelude::*;
@@ -293,14 +297,15 @@ fn a_broken_rule_fails_with_the_sequence_as_a_story() {
     // Each rule with the shortest sequence found that breaks it: the order
     // held is the one Risk scored high.
     assert_snapshot!("a_broken_rule_fails_with_the_sequence_as_a_story", not.message);
-    // The story of NoOrderIsHeld, pasted (its five lines): Risk scores the
+    // The story of NoOrderIsHeld, pasted: it writes itself back as it printed, Risk scores the
     // order high, and the order is held.
-    Story::new()
+    let pasted = Story::new()
         .when(Place { id: "A", total: 100 })
-        .call::<Score>(|op| *op == Score { order_id: "A", total: 100 })
+        .call_with::<Score>(Score { order_id: "A", total: 100 })
         .succeed::<Score>(Scored { risk: 90 })
-        .then(&Order::at("A"), [Placed { total: 100 }, Held])
-        .check_on(&shop());
+        .then(&Order::at("A"), [Placed { total: 100 }, Held]);
+    assert_eq!(pasted.to_string(), printed_stories(&not.message)[1]);
+    pasted.check_on(&shop());
 }
 
 /// Mirrors "a broken rule fails with the sequence as a story to paste into
@@ -310,6 +315,7 @@ fn a_broken_rule_fails_with_the_sequence_as_a_story() {
 #[test]
 #[story]
 fn a_command_refused_on_the_way_prints_with_its_rejection() {
+    use ChoreEvent::{Dropped, Nudged, Started};
     let model = Model::builder("Chores")
         .aggregate(Chore)
         .policy(|_| Reminder)
@@ -324,11 +330,24 @@ fn a_command_refused_on_the_way_prints_with_its_rejection() {
         .build()
         .expect("the chores are well defined");
     let two = Timestamp::parse("2026-01-01T02:00:00Z").expect("a time");
-    let not = Verify::new(&InMemory::new(model))
+    let chores = InMemory::new(model);
+    let not = Verify::new(&chores)
         .commands([act(Start { id: "c-1" }), act(Start { id: "c-1" }).at(two)])
         .depth(2)
         .walks(0, 0)
         .run()
         .expect_err("a chore started at once and nudged at two is dropped an hour late");
     assert_snapshot!("a_command_refused_on_the_way_prints_with_its_rejection", not.message);
+    // Pasted, it writes itself back as it printed, and the chore is dropped an hour late.
+    let pasted = Story::new()
+        .when(Start { id: "c-1" })
+        .then(&Chore::at("c-1"), [Started])
+        .clock("2026-01-01T02:00:00.000Z")
+        .then(&Chore::at("c-1"), [Nudged])
+        .when(Start { id: "c-1" })
+        .rejected(AlreadyStarted)
+        .clock("2026-01-02T02:00:00.000Z")
+        .then(&Chore::at("c-1"), [Dropped]);
+    assert_eq!([pasted.to_string()], printed_stories(&not.message).as_slice());
+    pasted.check_on(&chores);
 }

@@ -1,0 +1,9 @@
+Readout.ShowsTheLastLevel changed from the rule locked in readout.lock, and only its text is locked, as the prover cannot read it: the rule reads the events of a command Readout does not list
+to change a rule on purpose, run the test once with UPDATE_VERIFY_LOCK=1: it locks each rule as it is written, and says which
+
+  ✓ Gauge.NonNegative (invariant): checked, looked at 9 times
+  ✓ Gauge.NeverDown (transition): checked, looked at 9 times
+  ✓ Readout.ShowsTheLastLevel (transition): proved, looked at 0 times
+Locked as written only, as the prover cannot read what they mean:
+  Readout.ShowsTheLastLevel: the rule reads the events of a command Readout does not list
+  4 sequences run

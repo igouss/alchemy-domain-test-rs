@@ -1,5 +1,7 @@
 //! What a lock reads of a rule: a rule no prover reads, the command and its
 //! sender, the events `decide` records, and a rule the prover cannot read.
+//! A rule no prover reads is kept as it is written only, and its text changed
+//! fails, as nothing compares the two.
 
 use super::{
     HEADER, guarded, lock_file, locked, locked_rules, loosened, passes, picked, picked_as, read,
@@ -7,36 +9,68 @@ use super::{
 };
 use crate::snapshot::assert_snapshot;
 use alchemy_domain_prove::Prove;
+use alchemy_domain_test::model::DefinitionError;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::verify::LockMode;
 use std::path::PathBuf;
 
-#[test]
+/// The gauge verified without a prover.
 #[story]
-fn a_rule_no_prover_reads_is_kept_by_name() {
+fn unproved(file: &PathBuf) -> Result<Verify, DefinitionError> {
+    let model = Model::builder("Gauges").aggregate(locked::Gauge).build()?;
+    Ok(Verify::new(&InMemory::new(model))
+        .commands([act(locked::Set { to: 50 })])
+        .provide(locked::Operator { admin: false })
+        .walks(2, 3)
+        .lock(file)
+        .lock_mode(LockMode::Check))
+}
+
+/// `locked`'s rules as a lock keeps them with no prover: as they are written.
+fn written_rules() -> String {
+    format!(
+        "{HEADER}rule Gauge.NeverDown transition\n  | step | step.after().level >= step.before().level\nend\nrule Gauge.NonNegative invariant\n  | s | s.level >= 0\nend\n"
+    )
+}
+
+#[test]
+fn a_rule_no_prover_reads_is_kept_as_written() {
     let file = lock_file("names");
-    let verify = |file: &PathBuf| {
-        let model = Model::builder("Gauges").aggregate(locked::Gauge);
-        Verify::new(&InMemory::new(model.build().unwrap()))
-            .commands([act(locked::Set { to: 50 })])
-            .provide(locked::Operator { admin: false })
-            .walks(2, 3)
-            .lock(file)
-            .lock_mode(LockMode::Check)
-    };
-    passes(verify(&file).run());
-    assert_eq!(
-        read(&file).unwrap(),
-        format!(
-            "{HEADER}rule Gauge.NeverDown transition\nend\nrule Gauge.NonNegative invariant\nend\n"
-        )
-    );
+    passes(unproved(&file).unwrap().run());
+    assert_eq!(read(&file).unwrap(), written_rules());
     // With a prover, the rule gains its meaning.
     passes(locked::verify(&file, LockMode::Check).run());
     assert_eq!(read(&file).unwrap(), locked_rules());
     // Without one again, it cannot be compared, and says so.
-    let not = verify(&file).run().expect_err("no prover reads it");
-    assert_snapshot!("a_rule_no_prover_reads_is_kept_by_name", not.message);
+    let not = unproved(&file).unwrap().run().expect_err("no prover reads it");
+    assert_snapshot!("a_rule_no_prover_reads_is_kept_as_written", not.message);
+}
+
+/// A rule kept as written, whose text changed, is compared with nothing: it fails, whether no
+/// prover reads it now or one does, which did not read it when it was locked. `Update` relocks it,
+/// and a text a formatter changed holds.
+#[test]
+fn a_rule_kept_as_written_whose_text_changed_fails() {
+    let file = lock_file("rewritten");
+    let changed = written_rules().replace("s.level >= 0", "s.level >= 1");
+    std::fs::write(&file, &changed).unwrap();
+    let not = unproved(&file).unwrap().run().expect_err("the text changed");
+    assert_snapshot!("a_rule_kept_as_written_whose_text_changed_fails", not.message);
+    assert_eq!(read(&file).unwrap(), changed);
+    let report = passes(unproved(&file).unwrap().lock_mode(LockMode::Update).run());
+    assert_eq!(
+        report.relocked,
+        [
+            "Gauge.NonNegative changed from the rule locked in rewritten.lock, and only its text is locked, as no prover reads it: give Verify the aggregate's prover to compare it"
+        ]
+    );
+    assert_eq!(read(&file).unwrap(), written_rules());
+    std::fs::write(&file, &changed).unwrap();
+    let not = locked::verify(&file, LockMode::Check).run().expect_err("the text changed");
+    assert_snapshot!("a_rule_kept_as_written_whose_text_changed_fails_read_now", not.message);
+    let reflowed = written_rules().replace("| s | s.level >= 0", "|s| s\n      .level\n      >= 0");
+    std::fs::write(&file, &reflowed).unwrap();
+    passes(unproved(&file).unwrap().lock_mode(LockMode::Ci).run());
 }
 
 #[test]
@@ -47,6 +81,10 @@ fn a_rule_over_the_command_and_its_sender_is_locked_with_what_it_reads() {
     // then whether the operator who sent it, as `Set` declares, is an admin.
     let locked = format!(
         "{HEADER}rule Gauge.NeverDown transition
+  | step |
+  step.command::<Set>().is_none_or(|set| set.to >= step.before().level ||
+  step.get::<Operator>().is_some_and(|operator| operator.admin))
+means
   shape 0
   var int after.level
   var int before.level
@@ -68,6 +106,8 @@ fn a_rule_over_the_command_and_its_sender_is_locked_with_what_it_reads() {
   holds (and (not (bvsle before.level command.to)))
 end
 rule Gauge.NonNegative invariant
+  | s | s.level >= 0
+means
   shape -
   var int state.level
   holds (and (bvsle #x0000000000000000 state.level))
@@ -94,6 +134,8 @@ fn a_rule_over_the_events_is_locked_with_what_decide_records() {
     // are written once.
     let locked = format!(
         "{HEADER}rule Gauge.EndsAtTheLevelSet transition
+  | step | step.events().last().is_none_or(|level| step.after().level == *level)
+means
   shape 0 1
   var int after.level
   var int before.level
@@ -104,6 +146,8 @@ fn a_rule_over_the_events_is_locked_with_what_decide_records() {
   holds (and (bvsle #x0000000000000000 now) (bvsle now #x000003bb2cc3d800) (bvsle #x0000000000000000 version) (not (bvslt command.to #x0000000000000014)) (not (bvslt #x0000000000000064 command.to)) (not (bvslt command.to before.level)) (= after.level command.to))
 end
 rule Gauge.NonNegative invariant
+  | s | s.level >= 0
+means
   shape -
   var int state.level
   holds (and (bvsle #x0000000000000000 state.level))
@@ -144,36 +188,46 @@ mod readout {
             Dial { level: *level }
         }
         fn transitions() -> Vec<Transition<Self>> {
-            vec![Transition::new("ShowsTheLastLevel", |step| {
-                step.events().last().is_none_or(|level| step.after().level == *level)
-            })]
+            vec![Transition::new(
+                "ShowsTheLastLevel",
+                rule!(|step| {
+                    step.events().last().is_none_or(|level| step.after().level == *level)
+                }),
+            )]
         }
     }
 }
 
 #[test]
 #[story]
-fn a_rule_over_the_events_of_an_aggregate_that_lists_no_commands_is_locked_by_name() {
+fn a_rule_over_the_events_of_an_aggregate_that_lists_no_commands_is_locked_as_written() {
     let file = lock_file("readout");
     let model = Model::builder("Gauges").aggregate(locked::Gauge).aggregate(readout::Readout);
-    let report = passes(
-        Verify::new(&InMemory::new(model.build().unwrap()))
+    let model = InMemory::new(model.build().unwrap());
+    let verify = || {
+        Verify::new(&model)
             .commands([act(locked::Set { to: 50 })])
             .provide(locked::Operator { admin: false })
             .walks(2, 3)
             .prove(Prove::new(readout::Readout))
             .lock(&file)
             .lock_mode(LockMode::Check)
-            .run(),
-    );
+    };
+    let report = passes(verify().run());
     assert_snapshot!(
-        "a_rule_over_the_events_of_an_aggregate_that_lists_no_commands_is_locked_by_name",
+        "a_rule_over_the_events_of_an_aggregate_that_lists_no_commands_is_locked_as_written",
         report.to_string()
     );
-    assert_eq!(
-        read(&file).unwrap(),
-        format!(
-            "{HEADER}rule Gauge.NeverDown transition\nend\nrule Gauge.NonNegative invariant\nend\nrule Readout.ShowsTheLastLevel transition\nend\n"
-        )
+    let written = format!(
+        "{}rule Readout.ShowsTheLastLevel transition\n  |step|\n  {{ step.events().last().is_none_or(|level| step.after().level == *level) }}\nend\n",
+        written_rules()
+    );
+    assert_eq!(read(&file).unwrap(), written);
+    // Its text changed, it fails: the prover cannot read it to compare the two.
+    std::fs::write(&file, written.replace("== *level", "<= *level")).unwrap();
+    let not = verify().run().expect_err("the text changed");
+    assert_snapshot!(
+        "a_rule_over_the_events_of_an_aggregate_that_lists_no_commands_is_locked_as_written_changed",
+        not.message
     );
 }

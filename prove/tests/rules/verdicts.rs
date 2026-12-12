@@ -27,10 +27,13 @@ impl Aggregate for Count {
         Counter { value: *value }
     }
     fn invariants() -> Vec<Invariant<Counter>> {
-        vec![Invariant::new("NonNegative", |c| c.value >= 0)]
+        vec![Invariant::new("NonNegative", rule!(|c| c.value >= 0))]
     }
     fn transitions() -> Vec<Transition<Self>> {
-        vec![Transition::new("NeverDecreases", |step| step.after().value >= step.before().value)]
+        vec![Transition::new(
+            "NeverDecreases",
+            rule!(|step| step.after().value >= step.before().value),
+        )]
     }
 }
 
@@ -143,12 +146,15 @@ impl Aggregate for Cart {
     }
     fn invariants() -> Vec<Invariant<CartState>> {
         vec![
-            Invariant::new("PositiveLines", |cart| {
-                cart.lines.iter().all(|l| {
-                    l.price > 0 && l.quantity > 0 && l.price <= LIMIT && l.quantity <= LIMIT
-                })
-            }),
-            Invariant::new("WithinLimit", |cart| total(&cart.lines) <= LIMIT),
+            Invariant::new(
+                "PositiveLines",
+                rule!(|cart| {
+                    cart.lines.iter().all(|l| {
+                        l.price > 0 && l.quantity > 0 && l.price <= LIMIT && l.quantity <= LIMIT
+                    })
+                }),
+            ),
+            Invariant::new("WithinLimit", rule!(|cart| total(&cart.lines) <= LIMIT)),
         ]
     }
 }
@@ -227,16 +233,22 @@ impl Aggregate for Orders {
         }
     }
     fn invariants() -> Vec<Invariant<Order>> {
-        vec![Invariant::new("PaidOrdersCostSomething", |order| match order {
-            Order::Draft => true,
-            Order::Placed { total } | Order::Shipped { total } => *total > 0,
-        })]
+        vec![Invariant::new(
+            "PaidOrdersCostSomething",
+            rule!(|order| match order {
+                Order::Draft => true,
+                Order::Placed { total } | Order::Shipped { total } => *total > 0,
+            }),
+        )]
     }
     fn transitions() -> Vec<Transition<Self>> {
-        vec![Transition::new("ShippedStaysShipped", |step| {
-            !matches!(step.before(), Order::Shipped { .. })
-                || matches!(step.after(), Order::Shipped { .. })
-        })]
+        vec![Transition::new(
+            "ShippedStaysShipped",
+            rule!(|step| {
+                !matches!(step.before(), Order::Shipped { .. })
+                    || matches!(step.after(), Order::Shipped { .. })
+            }),
+        )]
     }
 }
 

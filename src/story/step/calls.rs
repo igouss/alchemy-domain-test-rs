@@ -1,7 +1,7 @@
 //! What the steps about calls hold: the call a step is about, and how it
 //! expects the call to have ended.
 
-use crate::dynamic::{OperationRef, Val};
+use crate::dynamic::{OperationKey, OperationRef, Val};
 use crate::message::Exit;
 use crate::runtime::Call;
 use crate::saga::{Operation, operation_ref};
@@ -51,6 +51,10 @@ impl Op {
             Some(tag) => format!("\"{tag}\" {}", self.name()),
             None => self.name(),
         }
+    }
+    /// Whether it names a typed operation, as a typed story does.
+    pub(in crate::story) fn is_typed(&self) -> bool {
+        matches!(self.operation.key, OperationKey::Type(_))
     }
     pub(in crate::story) fn is<T>(&self, call: &Call<T>) -> bool {
         call.operation.key == self.operation.key

@@ -110,7 +110,7 @@ impl<'a> StoryRun<'a, '_> {
             Step::Revise { stream, run, quietly, .. } => {
                 self.revise(stream, &**run, *quietly, fail).await
             }
-            Step::Call { op, matches } => self.call(op, &**matches, fail),
+            Step::Call { op, matches, .. } => self.call(op, &**matches, fail),
             Step::Answer { op, answer } => self.answer(op, answer, fail).await,
             Step::Returned { op, expected } => self.returned(op, expected, fail),
             Step::Start { saga, start, .. } => self.start(saga, &**start, fail).await,

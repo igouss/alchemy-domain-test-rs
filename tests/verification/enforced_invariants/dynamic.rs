@@ -29,7 +29,7 @@ fn tallies() -> Model {
         *state = Val::new(total);
         Ok(())
     })
-    .invariant("AtMostTen", |state| Ok(number::<i64>(state, |total| *total)? <= 10))
+    .invariant("AtMostTen", rule!(|state: &Val| Ok(number::<i64>(state, |total| *total)? <= 10)))
     .command(CommandSpec::new(
         "Bump",
         |_| Ok("t-1".to_string()),

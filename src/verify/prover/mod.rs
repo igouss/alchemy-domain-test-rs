@@ -71,7 +71,7 @@ pub struct Proven {
 pub enum Meaning {
     /// The text [`Prover::compare`] reads back.
     Read(String),
-    /// The prover cannot read the rule, for this reason: a lock keeps it by name only.
+    /// The prover cannot read the rule, for this reason: a lock keeps it as it is written only.
     Unread(String),
 }
 

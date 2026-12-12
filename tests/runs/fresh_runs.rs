@@ -24,7 +24,7 @@ impl Aggregate for Desk {
         true
     }
     fn invariants() -> Vec<Invariant<bool>> {
-        vec![Invariant::new("Opens", |_| true)]
+        vec![Invariant::new("Opens", rule!(|_| true))]
     }
 }
 

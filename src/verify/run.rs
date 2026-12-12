@@ -72,7 +72,7 @@ impl Verifiable for OfModel {
         let mut unread = Vec::new();
         if let Some(file) = &of.lock {
             let mode = of.lock_mode.unwrap_or_else(LockMode::from_env);
-            let locked = lock::locking(file, mode, model, &rules, &of.provers);
+            let locked = lock::locking(file, mode, model, &of.provers);
             undone.extend(locked.reasons);
             relocked = locked.relocked;
             unread = locked.unread;

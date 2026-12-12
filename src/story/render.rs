@@ -1,14 +1,19 @@
 //! A story, written back as the steps that make it: a typed story's, or a
 //! dynamic one's (its values each a `Val::new(..)`), which paste into a
 //! `#[story]` and run. Values are as the dialect shows them (their `Debug`
-//! form in Rust); a redacted one is never printed, a check the story's code
-//! holds is a comment, and so is a step that looks inside the model: its
-//! line in a report.
+//! form in Rust); a redacted one is never printed, and a check the story's
+//! code holds is a comment. A step of a typed story that a story `Verify`
+//! prints has (a `when`, a `then` of events, a call, an answer) is written by the
+//! one printer of both, [`ScriptStep`]: a printed story, pasted, writes
+//! itself back as it printed. Every other step that looks inside the model
+//! is a comment: its line in a report.
 
 use crate::dynamic::{Advance, ClockAt, Key, ServiceKey, Val};
+use crate::message::Exit;
 use crate::query::PageOptions;
 use crate::story::{Check, Dialect, ScriptStep};
 
+use super::script::written_lines;
 use super::{Expecting, QueryStep, Step};
 use std::time::Duration;
 
@@ -18,10 +23,24 @@ use std::time::Duration;
 pub(super) fn render(steps: &[Step], dynamic: &str, dialect: &dyn Dialect) -> String {
     let typed = steps.iter().all(is_typed);
     let head = if typed { "Story::new()" } else { dynamic };
-    std::iter::once(head.to_string())
-        .chain(steps.iter().map(|step| format!("    {}", line(step, typed, dialect))))
-        .collect::<Vec<_>>()
-        .join("\n")
+    let mut lines = Vec::new();
+    let mut steps = steps.iter().peekable();
+    while let Some(step) = steps.next() {
+        let refused = steps.next_if(|next| typed && is_rejection(step, next));
+        lines.push(match (step, refused) {
+            (Step::When { command, .. }, Some(Step::Rejected { rejection })) => {
+                let command = dialect.show(&command.command);
+                ScriptStep::Rejected { command, rejection: dialect.show(rejection) }.to_string()
+            }
+            _ => line(step, typed, dialect),
+        });
+    }
+    written_lines(head, lines.into_iter(), "").collect::<Vec<_>>().join("\n")
+}
+
+/// Whether `next` is the rejection of the command `step` sends, as a story `Verify` prints has.
+fn is_rejection(step: &Step, next: &Step) -> bool {
+    matches!((step, next), (Step::When { command_id: None, .. }, Step::Rejected { .. }))
 }
 
 /// Whether a typed story writes the step: every block it names is named by
@@ -42,13 +61,49 @@ fn is_typed(step: &Step) -> bool {
         Step::View { view, .. } | Step::Emitted { view, .. } => view,
         Step::Start { saga, .. } | Step::Signal { saga, .. } | Step::Saga { saga, .. } => saga,
         Step::Advance { by } => return matches!(by, Advance::By(_)),
+        Step::Call { op, .. } | Step::Answer { op, .. } | Step::Returned { op, .. } => {
+            return op.is_typed();
+        }
         _ => return true,
     };
     key.ty.is_some()
 }
 
+/// The step as a story `Verify` prints writes it, when it is one such a story has.
+fn printed(step: &Step, typed: bool, dialect: &dyn Dialect) -> Option<ScriptStep> {
+    let show = |value: &Val| dialect.show(value);
+    Some(match step {
+        Step::Clock { at: ClockAt::At(at) } => ScriptStep::Clock(*at),
+        _ if !typed => return None,
+        Step::When { command, command_id: None } => ScriptStep::When(show(&command.command)),
+        Step::Provide { key: ServiceKey::Type(_), shown, .. } => {
+            ScriptStep::Provide(format!("{shown:?}"))
+        }
+        Step::Then { stream, events } => ScriptStep::Then {
+            aggregate: stream.aggregate().to_string(),
+            target: stream.stream.key().to_string(),
+            events: events.ungrouped()?.into_iter().map(show).collect(),
+        },
+        Step::Call { op, args: Some(args), .. } => {
+            ScriptStep::Call { operation: op.operation.shown.to_string(), args: show(args) }
+        }
+        Step::Answer { op, answer } if op.tag.is_none() => ScriptStep::Answer {
+            operation: op.operation.shown.to_string(),
+            answer: match answer {
+                Exit::Success(value) => Ok(show(value)),
+                Exit::Failure(error) => Err(show(error)),
+                Exit::Die(_) => return None,
+            },
+        },
+        _ => return None,
+    })
+}
+
 /// One step, as a typed story or a dynamic one is written.
 fn line(step: &Step, typed: bool, dialect: &dyn Dialect) -> String {
+    if let Some(printed) = printed(step, typed, dialect) {
+        return printed.to_string();
+    }
     let show = |value: &Val| written(value, typed, dialect);
     match step {
         Step::When { command, command_id: None } => format!(".when({})", show(&command.command)),
@@ -62,10 +117,7 @@ fn line(step: &Step, typed: bool, dialect: &dyn Dialect) -> String {
             ServiceKey::Type(_) => format!(".provide({shown:?})"),
             ServiceKey::Named(_) => format!(".provide({service:?}, {shown:?})"),
         },
-        Step::Clock { at } => match at {
-            ClockAt::At(at) => ScriptStep::Clock(*at).to_string(),
-            ClockAt::Invalid(text) => format!(".clock({text:?})"),
-        },
+        Step::Clock { at: ClockAt::Invalid(text) } => format!(".clock({text:?})"),
         Step::Advance { by } => match by {
             Advance::By(by) => format!(".advance({})", duration(*by)),
             Advance::Back(by) => format!(".advance(Advance::Back({}))", duration(*by)),

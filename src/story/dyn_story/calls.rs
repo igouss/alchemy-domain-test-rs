@@ -14,15 +14,20 @@ fn op(operation: &OperationRef, tag: Option<&str>) -> Op {
 }
 
 impl DynStory {
-    pub(in crate::story) fn call_on(self, op: Op, matches: Rc<dyn Fn(&Val) -> bool>) -> Self {
-        self.step(Step::Call { op, matches })
+    pub(in crate::story) fn call_on(
+        self,
+        op: Op,
+        matches: Rc<dyn Fn(&Val) -> bool>,
+        args: Option<Val>,
+    ) -> Self {
+        self.step(Step::Call { op, matches, args })
     }
 
     /// A call to an external operation was made, with arguments that pass
     /// `matches`. Every call needs one: a stubbed call before it is answered,
     /// a real call before it is asserted. Each call is matched once, earliest first.
     pub fn call(self, operation: &OperationRef, matches: impl Fn(&Val) -> bool + 'static) -> Self {
-        self.call_on(op(operation, None), Rc::new(matches))
+        self.call_on(op(operation, None), Rc::new(matches), None)
     }
 
     /// Like [`call`](Self::call), naming the call so a later step can answer
@@ -33,7 +38,7 @@ impl DynStory {
         operation: &OperationRef,
         matches: impl Fn(&Val) -> bool + 'static,
     ) -> Self {
-        self.call_on(op(operation, Some(tag)), Rc::new(matches))
+        self.call_on(op(operation, Some(tag)), Rc::new(matches), None)
     }
 
     pub(in crate::story) fn answer_on(self, op: Op, answer: Exit<Val, Val>) -> Self {

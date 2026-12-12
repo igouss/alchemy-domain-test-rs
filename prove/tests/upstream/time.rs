@@ -50,13 +50,17 @@ impl Aggregate for Lease {
     }
     fn transitions() -> Vec<Transition<Self>> {
         vec![
-            Transition::new("TheLeaseNeverShortens", |step| {
-                step.after().until >= step.before().until
-            }),
-            Transition::new("ARenewalAddsATerm", |step| {
-                step.command::<Renew>().is_none()
-                    || step.after().until == step.before().until + TERM
-            }),
+            Transition::new(
+                "TheLeaseNeverShortens",
+                rule!(|step| { step.after().until >= step.before().until }),
+            ),
+            Transition::new(
+                "ARenewalAddsATerm",
+                rule!(|step| {
+                    step.command::<Renew>().is_none()
+                        || step.after().until == step.before().until + TERM
+                }),
+            ),
         ]
     }
 }

@@ -47,7 +47,7 @@ impl Aggregate for Account {
         }
     }
     fn invariants() -> Vec<Invariant<AccountState>> {
-        vec![Invariant::new("NeverOverdrawn", |account| account.balance() >= 0)]
+        vec![Invariant::new("NeverOverdrawn", rule!(|account| account.balance() >= 0))]
     }
 }
 # #[derive(Clone, Debug, PartialEq, Message, Command)]
@@ -178,11 +178,11 @@ block the model does not hold, is refused with what it lacks (upstream gives a h
 the model's blocks, so its read of another does not type-check). Through `Effects` (`state`, `view`, `entries`)
 it ends the policy's or the saga's task with a defect (`policy ReadsForeign ← MoneyDeposited (Account/a-1#2) died:
 the model Readers has a view AccountSummary of another type`), as a send of a command the model lacks does; a
-policy finds the model's own blocks. <!-- test: tests/stories/failures/definitions.rs::a_policy_that_reads_what_the_model_does_not_hold_dies_of_it --> <!-- test: tests/stories/failures/definitions.rs::a_policy_reads_the_model_s_own_blocks --> A
+policy finds the model's own blocks. <!-- test: tests/stories/failures/reads.rs::a_policy_that_reads_what_the_model_does_not_hold_dies_of_it --> <!-- test: tests/stories/failures/reads.rs::a_policy_reads_the_model_s_own_blocks --> A
 `Host`'s typed read (`state`, `version`, `events`, `view`, `entries`) answers `NotInModel`. <!-- test: tests/platform/host/reads.rs::a_read_of_a_block_the_model_does_not_hold_is_refused --> Through a `World`,
 a model rule's or a query handler's, the read finds nothing, and what read it dies of it: `Verify` stops with the rule's death (`the rule
 Readers.NoTwinState read what the model does not hold: the model Readers has an aggregate Account of another
-type`), and the query dies (`AccountGlance died: the model Blind has no view AccountHolder`). <!-- test: tests/stories/failures/definitions.rs::a_rule_that_reads_what_the_model_does_not_hold_dies_of_it --> <!-- test: tests/runs/saga_runs.rs::a_rule_that_reads_a_run_of_another_saga_of_its_name_dies --> <!-- test: tests/bank/asks.rs::a_query_whose_handler_reads_a_view_the_model_does_not_hold_dies_of_it -->
+type`), and the query dies (`AccountGlance died: the model Blind has no view AccountHolder`). <!-- test: tests/stories/failures/reads.rs::a_rule_that_reads_what_the_model_does_not_hold_dies_of_it --> <!-- test: tests/runs/saga_runs.rs::a_rule_that_reads_a_run_of_another_saga_of_its_name_dies --> <!-- test: tests/bank/asks.rs::a_query_whose_handler_reads_a_view_the_model_does_not_hold_dies_of_it -->
 
 ## Guide
 

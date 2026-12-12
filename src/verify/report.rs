@@ -94,7 +94,7 @@ pub struct Report {
     /// With [`LockMode::Update`](super::LockMode::Update): each rule the lock
     /// no longer held the code to, locked again as it is.
     pub relocked: Vec<String>,
-    /// The rules of a lock a prover cannot read, kept by name only: each with why.
+    /// The rules of a lock a prover cannot read, kept as they are written only: each with why.
     pub unread: Vec<String>,
 }
 
@@ -144,7 +144,7 @@ impl fmt::Display for Report {
             }
         }
         if !self.unread.is_empty() {
-            writeln!(f, "Locked by name only, as the prover cannot read what they mean:")?;
+            writeln!(f, "Locked as written only, as the prover cannot read what they mean:")?;
             for line in &self.unread {
                 writeln!(f, "  {line}")?;
             }

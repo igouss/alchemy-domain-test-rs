@@ -22,7 +22,7 @@ impl Aggregate for Fragile {
         Tally { seen: *seen }
     }
     fn invariants() -> Vec<Invariant<Tally>> {
-        vec![Invariant::new("NonNegative", |t| t.seen >= 0)]
+        vec![Invariant::new("NonNegative", rule!(|t| t.seen >= 0))]
     }
 }
 

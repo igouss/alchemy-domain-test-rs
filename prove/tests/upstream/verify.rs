@@ -75,10 +75,6 @@ fn evolve(hold: &Hold, event: &EscrowEvent) -> Hold {
     }
 }
 
-fn never_overdrawn(hold: &Hold) -> bool {
-    hold.balance >= 0
-}
-
 /// One escrow aggregate per name: `Escrow`, and `Covered`, which says the
 /// rule that was true all along.
 macro_rules! escrow {
@@ -145,15 +141,16 @@ macro_rules! escrow {
 // balance never goes below zero. That is true and not provable as written:
 // nothing says the reserved amount is covered, so the prover starts
 // `Capture` from a balance of nothing with money reserved.
-escrow!(Escrow, Invariant::new("NeverOverdrawn", never_overdrawn));
+escrow!(Escrow, Invariant::new("NeverOverdrawn", rule!(|hold| hold.balance >= 0)));
 
 // The same aggregate, with the rule that was true all along written down.
 escrow!(
     Covered,
-    Invariant::new("NeverOverdrawn", never_overdrawn),
-    Invariant::new("ReservedIsCovered", |hold| {
-        hold.reserved >= 0 && hold.reserved <= hold.balance
-    })
+    Invariant::new("NeverOverdrawn", rule!(|hold| hold.balance >= 0)),
+    Invariant::new(
+        "ReservedIsCovered",
+        rule!(|hold| { hold.reserved >= 0 && hold.reserved <= hold.balance })
+    )
 );
 
 #[story]

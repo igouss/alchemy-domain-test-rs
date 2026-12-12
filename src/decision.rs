@@ -7,8 +7,9 @@ use crate::block::Block;
 use crate::context::{Context, sent_without};
 use crate::dynamic::{DecisionSpec, Fault, Name, ReadsVal, Recorded, SlotVal, StepVal, Val};
 use crate::message::typed;
-use crate::model::Services;
+use crate::model::{Services, Written};
 use std::any::TypeId;
+use std::borrow::Cow;
 use std::fmt;
 use std::marker::PhantomData;
 
@@ -66,19 +67,23 @@ pub trait Decision: 'static {
     }
 }
 
-/// A rule every step of a decision keeps: see [`Decision::transitions`].
+/// A rule every step of a decision keeps, written with [`rule!`](crate::rule): see
+/// [`Decision::transitions`].
 #[derive(Debug)]
 pub struct DecisionTransition<D: Decision> {
     /// How a report names the rule when a step breaks it.
     pub name: &'static str,
+    /// The text it is written as, which a lock keeps.
+    pub(crate) source: Cow<'static, str>,
     /// Whether a step of the decision keeps the rule: `false` breaks it.
     pub holds: fn(&DecisionStep<'_, D>) -> bool,
 }
 
 impl<D: Decision> DecisionTransition<D> {
     /// The rule `name`, kept by every step `holds` is `true` of.
-    pub fn new(name: &'static str, holds: fn(&DecisionStep<'_, D>) -> bool) -> Self {
-        DecisionTransition { name, holds }
+    #[must_use]
+    pub fn new(name: &'static str, holds: Written<fn(&DecisionStep<'_, D>) -> bool>) -> Self {
+        DecisionTransition { name, source: holds.source, holds: holds.holds }
     }
 }
 
@@ -407,7 +412,7 @@ pub(crate) fn decision_spec<D: Decision>() -> DecisionSpec {
     );
     let spec = D::transitions().into_iter().fold(spec, |spec, rule| {
         let holds = rule.holds;
-        spec.transition(rule.name, move |step: &StepVal<'_, [SlotVal]>| {
+        let written = Written::new(rule.source, move |step: &StepVal<'_, [SlotVal]>| {
             let command = typed::<D::Command>(step.command, "a command")?;
             let slots = |reads: &[SlotVal]| {
                 let mut reader = Reader::new(Source::Reads(reads), Log::default());
@@ -421,7 +426,8 @@ pub(crate) fn decision_spec<D: Decision>() -> DecisionSpec {
                 events: step.events,
                 services: step.services,
             }))
-        })
+        });
+        spec.transition(rule.name, written)
     });
     DecisionSpec {
         command_ty: Some(TypeId::of::<D::Command>()),

@@ -5,10 +5,11 @@ use super::{Fault, Name, Val};
 use crate::aggregate::{Cx, Envelope};
 use crate::context::ContextKey;
 use crate::message::Exit;
-use crate::model::Services;
+use crate::model::{Services, Written};
 use crate::vault::Unsealed;
 use crate::verify::RuleId;
 use std::any::TypeId;
+use std::borrow::Cow;
 use std::fmt;
 use std::rc::Rc;
 
@@ -35,6 +36,8 @@ pub struct RuleSpec {
     pub(crate) name: Name,
     /// `Aggregate.Rule`, as reports name it.
     pub(crate) id: RuleId,
+    /// The text it is written as, which a lock keeps.
+    pub(crate) source: Cow<'static, str>,
     pub(crate) holds: Holds,
 }
 
@@ -71,12 +74,30 @@ pub struct StepVal<'a, S: ?Sized> {
 pub struct TransitionSpec<S: ?Sized> {
     /// `Owner.Rule`, as reports name it.
     pub(crate) id: RuleId,
+    /// The text it is written as, which a lock keeps.
+    pub(crate) source: Cow<'static, str>,
     pub(crate) holds: HoldsStep<S>,
 }
 
 impl<S: ?Sized> Clone for TransitionSpec<S> {
     fn clone(&self) -> Self {
-        TransitionSpec { id: self.id.clone(), holds: self.holds.clone() }
+        TransitionSpec {
+            id: self.id.clone(),
+            source: self.source.clone(),
+            holds: self.holds.clone(),
+        }
+    }
+}
+
+impl<S: ?Sized + 'static> TransitionSpec<S> {
+    /// The rule `rule` of `owner`, as it is written.
+    pub(crate) fn new(
+        owner: Name,
+        rule: Name,
+        holds: Written<impl Fn(&StepVal<'_, S>) -> Result<bool, Fault> + 'static>,
+    ) -> TransitionSpec<S> {
+        let Written { source, holds } = holds;
+        TransitionSpec { id: RuleId::new(owner, rule), source, holds: Rc::new(holds) }
     }
 }
 
@@ -136,17 +157,21 @@ impl AggregateSpec {
     /// commit to it; a story or a host calls it when a rewrite refolds an
     /// instance, and refuses the rewrite when it does not hold, and, told to
     /// enforce invariants (`enforce_invariants`), on the state each command's
-    /// events would leave, and refuses the command when it does not.
+    /// events would leave, and refuses the command when it does not. It is
+    /// written as a closure in [`rule!`](crate::rule), or as a function of
+    /// another language, with its text: a lock keeps the text.
     #[must_use]
     pub fn invariant(
         mut self,
         name: impl Into<Name>,
-        holds: impl Fn(&Val) -> Result<bool, Fault> + 'static,
+        holds: Written<impl Fn(&Val) -> Result<bool, Fault> + 'static>,
     ) -> AggregateSpec {
         let name = name.into();
+        let Written { source, holds } = holds;
         self.invariants.push(RuleSpec {
             id: RuleId::new(self.name.clone(), name.clone()),
             name,
+            source,
             holds: Rc::new(holds),
         });
         self
@@ -156,16 +181,14 @@ impl AggregateSpec {
     /// it took (the state before it and after its events, the command, the
     /// events and its services). `Verify` holds every step that records an
     /// event on an instance to it, a decision's too; a story never calls it.
+    /// It is written as [`invariant`](Self::invariant)'s is.
     #[must_use]
     pub fn transition(
         mut self,
         name: impl Into<Name>,
-        holds: impl Fn(&StepVal<'_, Val>) -> Result<bool, Fault> + 'static,
+        holds: Written<impl Fn(&StepVal<'_, Val>) -> Result<bool, Fault> + 'static>,
     ) -> AggregateSpec {
-        self.transitions.push(TransitionSpec {
-            id: RuleId::new(self.name.clone(), name.into()),
-            holds: Rc::new(holds),
-        });
+        self.transitions.push(TransitionSpec::new(self.name.clone(), name.into(), holds));
         self
     }
 

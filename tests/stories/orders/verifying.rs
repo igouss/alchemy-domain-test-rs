@@ -5,6 +5,7 @@ use super::{
     ConvertTrial, StartTrial, Trial, TrialEvent, start, trials,
     trials_whose_expiry_ignores_conversion,
 };
+use crate::printed::printed_stories;
 use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::story::ScriptStep;
@@ -43,16 +44,17 @@ fn verify_finds_the_sequence_that_breaks_a_rule() {
     );
     assert_snapshot!("verify_finds_the_sequence_that_breaks_a_rule", not.message);
     assert_eq!(not.report.rules[0].standing, Standing::Broken);
-    // The printed story, pasted as it printed, replays the break: the planted bug expires the
-    // converted trial.
-    Story::new()
+    // The printed story, pasted, writes itself back as it printed, line for line, and replays
+    // the break: the planted bug expires the converted trial.
+    let pasted = Story::new()
         .when(StartTrial { id: "t-1", email: "t-1@example.com" })
         .then(&Trial::at("t-1"), [Started { email: "t-1@example.com" }])
         .when(ConvertTrial { id: "t-1" })
         .then(&Trial::at("t-1"), [Converted])
         .clock("2026-01-15T00:00:00.000Z")
-        .then(&Trial::at("t-1"), [Expired])
-        .check_on(&buggy);
+        .then(&Trial::at("t-1"), [Expired]);
+    assert_eq!([pasted.to_string()], printed_stories(&not.message).as_slice());
+    pasted.check_on(&buggy);
 }
 
 /// A value `Verify` is given of a request context no command declares
@@ -110,7 +112,7 @@ impl Aggregate for Pad {
     }
 
     fn invariants() -> Vec<Invariant<u32>> {
-        vec![Invariant::new("WritesOnce", |wrote| *wrote < 2)]
+        vec![Invariant::new("WritesOnce", rule!(|wrote| *wrote < 2))]
     }
 }
 
@@ -169,14 +171,17 @@ impl Reacts<Pad> for Tidy {
 }
 
 #[test]
+#[story]
 fn the_story_of_a_sequence_shows_each_event_that_stayed_once() {
+    use PadEvent::*;
     let model = Model::builder("Desk")
         .aggregate(Pad)
         .policy(|_| Tidy)
         .rewrite::<Erase>()
         .build()
         .expect("a model");
-    let not = Verify::new(&InMemory::new(model).stub::<MayErase>())
+    let desk = InMemory::new(model).stub::<MayErase>();
+    let not = Verify::new(&desk)
         .commands([act(Write(1)), act(Write(2))])
         .answers::<MayErase>([Ok(())])
         .walks(0, 0)
@@ -185,4 +190,16 @@ fn the_story_of_a_sequence_shows_each_event_that_stayed_once() {
     // The first write's scribble was erased before the trace kept it; the
     // second's stays, its erasure refused (it would leave two writes).
     assert_snapshot!("the_story_of_a_sequence_shows_each_event_that_stayed_once", not.message);
+    // Pasted, it replays the sequence, and writes itself back as it printed.
+    let pasted = Story::new()
+        .when(Write(1))
+        .call_with::<MayErase>(MayErase)
+        .succeed::<MayErase>(())
+        .then(&Pad::at("p"), [Wrote(1)])
+        .when(Write(1))
+        .call_with::<MayErase>(MayErase)
+        .succeed::<MayErase>(())
+        .then(&Pad::at("p"), [Scribbled, Wrote(1)]);
+    assert_eq!([pasted.to_string()], printed_stories(&not.message).as_slice());
+    pasted.check_on(&desk);
 }

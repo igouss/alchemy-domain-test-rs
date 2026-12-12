@@ -3,55 +3,64 @@
 
 use super::{Aggregate, Command};
 use crate::dynamic::ServiceKey;
-use crate::model::Services;
+use crate::model::{Services, Written};
 use std::any::{Any, TypeId};
+use std::borrow::Cow;
 use std::fmt;
 
-/// A rule every state of an aggregate keeps.
+/// A rule every state of an aggregate keeps, written with [`rule!`](crate::rule):
+/// `Invariant::new("NeverOverdrawn", rule!(|account| account.balance() >= 0))`.
 #[derive(Debug)]
 pub struct Invariant<S> {
     /// How a report names the rule when a state breaks it: `NeverOverdrawn`.
     pub name: &'static str,
+    /// The text it is written as, which a lock keeps.
+    pub(crate) source: Cow<'static, str>,
     /// Whether a state keeps the rule: `false` breaks it.
     pub holds: fn(&S) -> bool,
 }
 
 impl<S> Invariant<S> {
     /// The rule `name`, kept by every state `holds` is `true` of.
-    pub fn new(name: &'static str, holds: fn(&S) -> bool) -> Self {
-        Invariant { name, holds }
+    #[must_use]
+    pub fn new(name: &'static str, holds: Written<fn(&S) -> bool>) -> Self {
+        Invariant { name, source: holds.source, holds: holds.holds }
     }
 }
 
 /// A rule every step of an aggregate keeps: what no command may do
 /// (upstream's `transitions`). It reads the [`Step`]: the state before and
 /// after, the command, the events it recorded and the request context it
-/// was sent with.
+/// was sent with. It is written with [`rule!`](crate::rule).
 ///
 /// ```
 /// # use alchemy_domain_test::prelude::*;
 /// # use bank_domain::{Account, AccountState, WithdrawMoney};
-/// let rule = Transition::<Account>::new("MoneyLeavesOnlyByWithdrawal", |step| {
-///     match (step.before(), step.after()) {
+/// let rule = Transition::<Account>::new(
+///     "MoneyLeavesOnlyByWithdrawal",
+///     rule!(|step| match (step.before(), step.after()) {
 ///         (AccountState::Open(before), AccountState::Open(after)) => {
 ///             after.balance >= before.balance || step.command::<WithdrawMoney>().is_some()
 ///         }
 ///         _ => true,
-///     }
-/// });
+///     }),
+/// );
 /// # assert_eq!(rule.name, "MoneyLeavesOnlyByWithdrawal");
 /// ```
 pub struct Transition<A: Aggregate> {
     /// How a report names the rule when a step breaks it: `MoneyLeavesOnlyByWithdrawal`.
     pub name: &'static str,
+    /// The text it is written as, which a lock keeps.
+    pub(crate) source: Cow<'static, str>,
     /// Whether a step keeps the rule: `false` breaks it.
     pub holds: fn(&Step<'_, A>) -> bool,
 }
 
 impl<A: Aggregate> Transition<A> {
     /// The rule `name`, kept by every step `holds` is `true` of.
-    pub fn new(name: &'static str, holds: fn(&Step<'_, A>) -> bool) -> Self {
-        Transition { name, holds }
+    #[must_use]
+    pub fn new(name: &'static str, holds: Written<fn(&Step<'_, A>) -> bool>) -> Self {
+        Transition { name, source: holds.source, holds: holds.holds }
     }
 }
 

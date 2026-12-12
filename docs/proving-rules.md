@@ -94,18 +94,20 @@ them as not followed. <!-- test: prove/tests/upstream/time.rs::times_are_compare
   sequence, whose runtime is its own and dropped with it) and stops there; the panic hook is left as it is, so the
   panic's message and line show in the test's captured output. <!-- test: src/verify/tests/deaths.rs::a_death_after_a_command_is_sent_ends_the_story_after_it --> Catching needs unwinding, the default of the test profile: under `panic = "abort"` a panic ends the
   process, as it does a story.
-- `lock(file)` keeps each rule in a file:
-  - An aggregate's invariant or transition is kept as what it means: solver formulas, one per shape of the state. <!-- test: prove/tests/lock/main.rs::a_new_lock_keeps_each_rule_as_what_it_means --> <!-- test: prove/tests/lock/shapes.rs::an_invariant_over_an_enum_state_is_locked_once_per_variant -->
+- `lock(file)` keeps each rule in a file, as it is written (`rule!` keeps its text), as upstream keeps it:
+  - An aggregate's invariant or transition a prover reads is kept as what it means too: solver formulas, one per
+    shape of the state. <!-- test: prove/tests/lock/main.rs::a_new_lock_keeps_each_rule_as_what_it_means --> <!-- test: prove/tests/lock/shapes.rs::an_invariant_over_an_enum_state_is_locked_once_per_variant -->
   - A rule changed so that the rules now allow a state the locked one refused fails, with that state. <!-- test: prove/tests/lock/main.rs::a_weaker_rule_fails_with_a_state_it_lets_through -->
   - A rewrite that says as much or more is kept. <!-- test: prove/tests/lock/main.rs::a_rewrite_that_means_the_same_or_more_passes -->
   - A rule taken out fails. <!-- test: prove/tests/lock/main.rs::a_rule_taken_out_fails -->
-  - A model's own rule is kept as it is written (`rule!` keeps its text), as upstream keeps it: one whose text
-    changed, but for what a formatter changes (spaces, a comma before a closing bracket), fails (`Counting.NoNegativeCount
+  - A rule no prover reads (a model's own, a decision's, an aggregate's without a prover) whose text changed, but
+    for what a formatter changes (spaces, a comma before a closing bracket), fails (`Counting.NoNegativeCount
     changed from the rule locked in verify.lock: only an invariant or a transition of an aggregate is compared with
-    the one it was`). <!-- test: src/verify/tests/model_lock.rs::a_model_rule_is_locked_as_it_is_written --> <!-- test: src/verify/tests/model_lock.rs::a_model_rule_whose_text_changed_fails_against_its_lock --> <!-- test: src/verify/tests/model_lock.rs::a_model_rule_a_formatter_changed_holds_against_its_lock -->
-  - A rule no prover reads (an aggregate's without a prover, or a decision's) is kept by name. <!-- test: prove/tests/lock/reads.rs::a_rule_no_prover_reads_is_kept_by_name --> So is a rule the prover cannot read (a symbolic
-    value formatted, say, or the events of a command the aggregate does not list), and the report lists it under
-    "Locked by name only". <!-- test: prove/tests/lock/reads.rs::a_rule_over_the_events_of_an_aggregate_that_lists_no_commands_is_locked_by_name --> <!-- test: src/verify/tests/prover.rs::a_rule_the_prover_cannot_read_is_locked_by_name_and_says_so --> A rule over `step.events()` is read over what `decide` records for the command. <!-- test: prove/tests/lock/reads.rs::a_rule_over_the_events_is_locked_with_what_decide_records -->
+    the one it was`; for an aggregate's, `Gauge.NonNegative changed from the rule locked in rewritten.lock, and only
+    its text is locked, as no prover reads it: give Verify the aggregate's prover to compare it`). <!-- test: src/verify/tests/model_lock.rs::a_model_rule_is_locked_as_it_is_written --> <!-- test: src/verify/tests/model_lock.rs::a_model_rule_whose_text_changed_fails_against_its_lock --> <!-- test: src/verify/tests/model_lock.rs::a_model_rule_a_formatter_changed_holds_against_its_lock --> <!-- test: tests/verification/decisions/verifying.rs::a_decisions_rule_is_locked_as_it_is_written --> <!-- test: prove/tests/lock/reads.rs::a_rule_kept_as_written_whose_text_changed_fails -->
+  - A rule no prover reads is kept as it is written only, and gains its meaning when a prover reads it. <!-- test: prove/tests/lock/reads.rs::a_rule_no_prover_reads_is_kept_as_written --> So is a
+    rule the prover cannot read (a symbolic value formatted, say, or the events of a command the aggregate does not
+    list), and the report lists it under "Locked as written only". <!-- test: prove/tests/lock/reads.rs::a_rule_over_the_events_of_an_aggregate_that_lists_no_commands_is_locked_as_written --> <!-- test: src/verify/tests/prover.rs::a_rule_the_prover_cannot_read_is_locked_as_written_and_says_so --> A rule over `step.events()` is read over what `decide` records for the command. <!-- test: prove/tests/lock/reads.rs::a_rule_over_the_events_is_locked_with_what_decide_records -->
   - `LockMode::Update` (what `UPDATE_VERIFY_LOCK=1` selects) locks every rule as it is and reports what was let go. <!-- test: prove/tests/lock/main.rs::update_relocks_on_purpose --> Under `CI` nothing is written,
     and a rule the file lacks fails. <!-- test: prove/tests/lock/main.rs::under_ci_nothing_is_written_and_a_rule_not_locked_fails --> `lock_mode(LockMode::..)` sets the mode, and the environment (`CI`, `UPDATE_VERIFY_LOCK`) is read only when it is not set. <!-- test: prove/tests/lock/main.rs::update_relocks_on_purpose --> <!-- test: src/verify/tests/lock_mode.rs::ci_wins_then_update_lock_then_check -->
 - Without `prove`, `Verify` behaves as it does without a prover: every rule is at best `Checked`. <!-- test: src/verify/tests/prover.rs::without_a_prover_nothing_is_proved -->

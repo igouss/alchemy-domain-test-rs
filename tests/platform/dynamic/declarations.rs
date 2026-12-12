@@ -13,6 +13,7 @@ use alchemy_domain_test::effects::Effects;
 use alchemy_domain_test::message::Defect;
 use alchemy_domain_test::model::{Consumer, DefinitionProblem};
 use alchemy_domain_test::rewrite::RewriteOptions;
+use alchemy_domain_test::rule;
 use alchemy_domain_test::story::story;
 use std::rc::Rc;
 
@@ -271,10 +272,11 @@ fn a_story_never_calls_an_aggregates_rules_on_a_commit() {
     let model = ModelSpec::new("Ruled")
         .aggregate(
             declaring()
-                .invariant("Throws", |_: &Val| Err(Fault::new("invariant threw")))
-                .transition("Throws too", |_: &StepVal<'_, Val>| {
-                    Err(Fault::new("transition threw"))
-                }),
+                .invariant("Throws", rule!(|_: &Val| Err(Fault::new("invariant threw"))))
+                .transition(
+                    "Throws too",
+                    rule!(|_: &StepVal<'_, Val>| { Err(Fault::new("transition threw")) }),
+                ),
         )
         .build()
         .expect("the model is well defined");

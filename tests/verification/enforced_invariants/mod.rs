@@ -42,7 +42,7 @@ impl Aggregate for Purse {
         Balance { balance }
     }
     fn invariants() -> Vec<Invariant<Balance>> {
-        vec![Invariant::new("NeverNegative", |purse| purse.balance >= 0)]
+        vec![Invariant::new("NeverNegative", rule!(|purse| purse.balance >= 0))]
     }
 }
 

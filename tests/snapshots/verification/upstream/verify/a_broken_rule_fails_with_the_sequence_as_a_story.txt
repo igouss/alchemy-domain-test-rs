@@ -2,14 +2,14 @@ Shop.NoOrderIsBig (model invariant) is broken: it does not hold with nothing lef
   The sequence that breaks it, as a story:
     Story::new()
         .when(Place { id: "A", total: 100 })
-        .call::<Score>(|op| *op == Score { order_id: "A", total: 100 })
+        .call_with::<Score>(Score { order_id: "A", total: 100 })
         .succeed::<Score>(Scored { risk: 10 })
         .then(&Order::at("A"), [Placed { total: 100 }])
 Shop.NoOrderIsHeld (model invariant) is broken: it does not hold with nothing left to react
   The sequence that breaks it, as a story:
     Story::new()
         .when(Place { id: "A", total: 100 })
-        .call::<Score>(|op| *op == Score { order_id: "A", total: 100 })
+        .call_with::<Score>(Score { order_id: "A", total: 100 })
         .succeed::<Score>(Scored { risk: 90 })
         .then(&Order::at("A"), [Placed { total: 100 }, Held])
 

@@ -118,7 +118,7 @@ impl Aggregate for Tally {
         Balance { balance: tally.balance + 1 }
     }
     fn invariants() -> Vec<Invariant<Balance>> {
-        vec![Invariant::new("NeverNegative", |tally| tally.balance >= 0)]
+        vec![Invariant::new("NeverNegative", rule!(|tally| tally.balance >= 0))]
     }
 }
 

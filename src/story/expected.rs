@@ -245,6 +245,15 @@ impl ExpectedEvents {
     pub(super) fn count(&self) -> usize {
         leaves_of(&self.0).len()
     }
+    /// The expected events, in order, when none is in a group.
+    pub(super) fn ungrouped(&self) -> Option<Vec<&Val>> {
+        (self.0.iter())
+            .map(|item| match item {
+                Expected::Event(event) => Some(event),
+                Expected::AnyOrder(_) | Expected::InOrder(_) => None,
+            })
+            .collect()
+    }
     /// The expected events, for a failure message.
     pub(super) fn show(&self, dialect: &dyn Dialect) -> String {
         show_expected(dialect, &self.0)

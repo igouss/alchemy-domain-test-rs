@@ -38,7 +38,7 @@ impl Aggregate for Account {
         account
     }
     fn invariants() -> Vec<Invariant<AccountState>> {
-        vec![Invariant::new("neverOverdrawn", |account| account.balance >= 0)]
+        vec![Invariant::new("neverOverdrawn", rule!(|account| account.balance >= 0))]
     }
 }
 

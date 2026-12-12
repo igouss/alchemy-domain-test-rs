@@ -5,6 +5,7 @@ use crate::def::ModelDef;
 use crate::value::js_of;
 use alchemy_domain_test::aggregate::{Cx, Envelope};
 use alchemy_domain_test::dynamic::{AggregateSpec, CommandSpec, Fault, Name, Val};
+use alchemy_domain_test::model::Written;
 use std::rc::Rc;
 
 pub(super) fn aggregate(def: &Rc<ModelDef>, a: usize) -> AggregateSpec {
@@ -25,11 +26,12 @@ pub(super) fn aggregate(def: &Rc<ModelDef>, a: usize) -> AggregateSpec {
     };
     let mut spec =
         AggregateSpec::new(aggregate.name.clone(), Val::new(aggregate.initial.clone()), evolve);
-    for (rule, (name, _)) in aggregate.invariants.iter().enumerate() {
+    for (rule, (name, holds)) in aggregate.invariants.iter().enumerate() {
         let def = def.clone();
-        spec = spec.invariant(name.clone(), move |state: &Val| {
+        let written = Written::new(String::from(holds.to_string()), move |state: &Val| {
             callbacks::invariant(&def, a, rule, js_of(state, "a state")?)
         });
+        spec = spec.invariant(name.clone(), written);
     }
     if let Some(tags) = &aggregate.events {
         spec = spec.events(tags.clone());

@@ -25,7 +25,7 @@ impl Aggregate for Count {
         Counter { value: *value }
     }
     fn invariants() -> Vec<Invariant<Counter>> {
-        vec![Invariant::new("NonNegative", |c| c.value >= 0)]
+        vec![Invariant::new("NonNegative", rule!(|c| c.value >= 0))]
     }
 }
 
@@ -201,7 +201,7 @@ impl Aggregate for Purse {
         Counter { value: *value }
     }
     fn invariants() -> Vec<Invariant<Counter>> {
-        vec![Invariant::new("NonNegative", |c| c.value >= 0)]
+        vec![Invariant::new("NonNegative", rule!(|c| c.value >= 0))]
     }
 }
 impl Handles<Add> for Purse {
@@ -301,7 +301,7 @@ fn two_provers_of_one_aggregate_fail() {
 
 #[test]
 #[story]
-fn a_rule_the_prover_cannot_read_is_locked_by_name_and_says_so() {
+fn a_rule_the_prover_cannot_read_is_locked_as_written_and_says_so() {
     let file = std::env::temp_dir().join(format!("alchemy-unread-{}.lock", std::process::id()));
     let _ = std::fs::remove_file(&file);
     let report = verify()
@@ -315,10 +315,10 @@ fn a_rule_the_prover_cannot_read_is_locked_by_name_and_says_so() {
         .unwrap_or_else(|not| panic!("{not}"));
     let written = std::fs::read_to_string(&file).expect("the lock file is written");
     let _ = std::fs::remove_file(&file);
-    assert_snapshot!("a_rule_the_prover_cannot_read_is_locked_by_name_and_says_so", written);
+    assert_snapshot!("a_rule_the_prover_cannot_read_is_locked_as_written_and_says_so", written);
     assert_eq!(report.unread, vec!["Count.NonNegative: a symbolic Int formatted".to_string()]);
     assert_eq!(
         report.to_string(),
-        "  ✓ Count.NonNegative (invariant): proved, looked at 7 times\nLocked by name only, as the prover cannot read what they mean:\n  Count.NonNegative: a symbolic Int formatted\n  8 sequences run"
+        "  ✓ Count.NonNegative (invariant): proved, looked at 7 times\nLocked as written only, as the prover cannot read what they mean:\n  Count.NonNegative: a symbolic Int formatted\n  8 sequences run"
     );
 }

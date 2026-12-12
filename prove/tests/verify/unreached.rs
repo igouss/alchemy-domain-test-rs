@@ -25,7 +25,7 @@ impl Aggregate for Dial {
         DialState { level: *level }
     }
     fn invariants() -> Vec<Invariant<DialState>> {
-        vec![Invariant::new("InRange", |d| d.level >= 0 && d.level <= 1_000)]
+        vec![Invariant::new("InRange", rule!(|d| d.level >= 0 && d.level <= 1_000))]
     }
 }
 

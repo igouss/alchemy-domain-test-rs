@@ -1,0 +1,7 @@
+TransferMoney.MoneyIsConserved changed from the rule locked in transfers.lock: only an invariant or a transition of an aggregate is compared with the one it was
+to change a rule on purpose, run the test once with UPDATE_VERIFY_LOCK=1: it locks each rule as it is written, and says which
+
+  ✓ Account.NeverOverdrawn (invariant): checked, looked at 7 times
+  ✓ TransferMoney.MoneyIsConserved (transition): checked, looked at 1 times
+      not proved: a decision's rules are only checked (the decision prover is not ported)
+  6 sequences run

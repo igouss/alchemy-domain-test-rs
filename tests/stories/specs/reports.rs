@@ -4,7 +4,7 @@
 use super::{crud_bank, open};
 use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::driver::{App, AppDriver, Asks, Sends};
-use alchemy_domain_test::dynamic::{Check, DynStory, Val};
+use alchemy_domain_test::dynamic::{Check, DynStory, OperationRef, StreamRef, Val};
 use alchemy_domain_test::model::Services;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::query::PageOptions;
@@ -265,18 +265,45 @@ fn a_story_written_back_pastes_and_fails_the_same_way() {
     assert_eq!(pasted.outcome_on(&model).expect_err("the same").to_string(), failed.to_string());
 }
 
+/// The steps a story `Verify` prints has are written as it prints them; every other step that
+/// looks inside the model is a comment: a `given`, a `then` with a group, a call whose check is
+/// code, an answer to a call `call_as` names, and a check of the state.
 #[test]
 #[story]
-fn a_step_that_looks_inside_the_model_writes_itself_back_as_a_comment() {
+fn a_step_verify_prints_is_code_and_one_it_does_not_is_a_comment() {
+    use AccountEvent::*;
     let account = Account::at("a-1");
     let story = Story::new()
-        .given(
-            &account,
-            [AccountEvent::AccountOpened { customer_id: "sam", owner: "sam", tax_id: "tax-sam" }],
-        )
+        .given(&account, [AccountOpened { customer_id: "sam", owner: "sam", tax_id: "tax-sam" }])
+        .when(DepositMoney { account_id: "a-1", amount: 10 })
+        .then(&account, [MoneyDeposited { amount: 10, balance_after: 10 }])
+        .then_nothing(&Account::at("a-2"))
+        .then(&account, [any_order([MoneyDeposited { amount: 10, balance_after: 10 }])])
+        .call_with::<Score>(Score { account_id: "a-1", amount: 10 })
+        .succeed::<Score>(Scored { risk: 0.5 })
+        .fail::<Score>(ScoringUnavailable)
+        .call::<Score>(|score| score.amount > 5)
+        .call_as::<Score>("big", |score| score.amount > 5)
+        .succeed_as::<Score>("big", Scored { risk: 0.5 })
         .state_is(&account, |state| state.as_open().is_some());
     assert_snapshot!(
-        "a_step_that_looks_inside_the_model_writes_itself_back_as_a_comment",
+        "a_step_verify_prints_is_code_and_one_it_does_not_is_a_comment",
         story.to_string()
+    );
+    // A dynamic story's look inside the model is a comment, and so is an answer to an operation
+    // of a system defined at run time, whatever else the story names.
+    let dynamic = DynStory::new()
+        .when(Val::new(DepositMoney { account_id: "a-1", amount: 10 }))
+        .then_nothing(&StreamRef::aggregate("Account", "a-2"));
+    assert_snapshot!(
+        "a_step_verify_prints_is_code_and_one_it_does_not_is_a_comment_dynamic",
+        dynamic.to_string()
+    );
+    let answered = DynStory::new()
+        .when(Val::new(DepositMoney { account_id: "a-1", amount: 10 }))
+        .succeed(&OperationRef::new("Payments", "refund"), Val::new(1_i64));
+    assert_snapshot!(
+        "a_step_verify_prints_is_code_and_one_it_does_not_is_a_comment_answered",
+        answered.to_string()
     );
 }

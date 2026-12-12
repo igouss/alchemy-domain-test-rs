@@ -46,9 +46,12 @@ impl Aggregate for Trial {
         }
     }
     fn transitions() -> Vec<Transition<Self>> {
-        vec![Transition::new("AConvertedTrialNeverExpires", |step| {
-            *step.before() != TrialState::Converted || *step.after() == TrialState::Converted
-        })]
+        vec![Transition::new(
+            "AConvertedTrialNeverExpires",
+            rule!(|step| {
+                *step.before() != TrialState::Converted || *step.after() == TrialState::Converted
+            }),
+        )]
     }
 }
 

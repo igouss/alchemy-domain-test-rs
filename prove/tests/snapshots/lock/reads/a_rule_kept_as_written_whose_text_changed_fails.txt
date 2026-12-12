@@ -1,0 +1,6 @@
+Gauge.NonNegative changed from the rule locked in rewritten.lock, and only its text is locked, as no prover reads it: give Verify the aggregate's prover to compare it
+to change a rule on purpose, run the test once with UPDATE_VERIFY_LOCK=1: it locks each rule as it is written, and says which
+
+  ✓ Gauge.NonNegative (invariant): checked, looked at 9 times
+  ✓ Gauge.NeverDown (transition): checked, looked at 9 times
+  4 sequences run

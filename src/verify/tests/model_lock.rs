@@ -50,9 +50,10 @@ fn a_model_rule_whose_text_changed_fails_against_its_lock() {
     let first: Rule = rule!(|world| world.events(Count).all(|(_, value)| *value >= 0));
     counting(first, &file, LockMode::Check).unwrap_or_else(|not| panic!("{not}"));
     let changed: Rule = rule!(|world| world.events(Count).all(|(_, value)| *value >= -1));
-    let not = counting(changed, &file, LockMode::Check).expect_err("the rule changed");
+    let not = counting(changed.clone(), &file, LockMode::Check).expect_err("the rule changed");
     assert_snapshot!("a_model_rule_whose_text_changed_fails_against_its_lock", not.message);
-    let relocked = counting(changed, &file, LockMode::Update).unwrap_or_else(|not| panic!("{not}"));
+    let relocked =
+        counting(changed.clone(), &file, LockMode::Update).unwrap_or_else(|not| panic!("{not}"));
     assert_eq!(
         relocked.relocked,
         [
@@ -66,7 +67,7 @@ fn a_model_rule_whose_text_changed_fails_against_its_lock() {
 #[test]
 fn a_model_rule_a_formatter_changed_holds_against_its_lock() {
     let file = lock("reflowed.lock");
-    let reflowed = "version 1\n\nmodel Counting\nrule Count.NonNegative invariant\nend\nrule Counting.NoNegativeCount model-invariant\n  |world| world\n      .events(Count)\n      .all(|(_, value)| *value >= 0,)\nend\n";
+    let reflowed = "version 1\n\nmodel Counting\nrule Count.NonNegative invariant\n  |c|\n  c.value >= 0\nend\nrule Counting.NoNegativeCount model-invariant\n  |world| world\n      .events(Count)\n      .all(|(_, value)| *value >= 0,)\nend\n";
     std::fs::create_dir_all(file.parent().expect("a directory")).expect("the directory is made");
     std::fs::write(&file, reflowed).expect("the lock is written");
     let written: Rule = rule!(|world| world.events(Count).all(|(_, value)| *value >= 0));

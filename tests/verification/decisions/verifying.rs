@@ -5,7 +5,8 @@ use super::{Deposit, TransferMoney, in_memory, transfer};
 use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::verify::prover::Unproved;
-use alchemy_domain_test::verify::{RuleId, RuleKind, Standing};
+use alchemy_domain_test::verify::{LockMode, NotVerified, Report, RuleId, RuleKind, Standing};
+use std::path::Path;
 
 #[test]
 #[story]
@@ -27,6 +28,50 @@ fn verify_runs_a_decisions_command_like_any_other() {
     assert_eq!(conserved.standing, Standing::Checked);
     assert_eq!(conserved.seen, 827);
     assert!(matches!(conserved.unproved, Some(Unproved::Decision)));
+}
+
+/// The transfers, verified against the lock `file` in `mode`.
+#[story]
+fn transfers_locked(file: &Path, mode: LockMode) -> Result<Report, NotVerified> {
+    Verify::new(&in_memory())
+        .commands([act(Deposit { account: "a", amount: 10 }), act(transfer(10))])
+        .walks(0, 0)
+        .lock(file)
+        .lock_mode(mode)
+        .run()
+}
+
+/// Upstream's lock keeps a decision's transitions as it keeps every rule: as they are written.
+/// One whose text changed fails against it, `Update` relocks it, and a text a formatter changed
+/// holds.
+#[test]
+fn a_decisions_rule_is_locked_as_it_is_written() {
+    let file = std::env::temp_dir()
+        .join(format!("alchemy-decisions-{}", std::process::id()))
+        .join("transfers.lock");
+    let _ = std::fs::remove_file(&file);
+    transfers_locked(&file, LockMode::Check).unwrap_or_else(|not| panic!("{not}"));
+    let locked = std::fs::read_to_string(&file).expect("the lock is written");
+    assert_snapshot!("a_decisions_rule_is_locked_as_it_is_written", locked);
+    let conserved = "total(step.after()) == total(step.before())";
+    std::fs::write(&file, locked.replace(conserved, "total(step.after()) <= total(step.before())"))
+        .expect("the lock is written");
+    let not = transfers_locked(&file, LockMode::Check).expect_err("the rule changed");
+    assert_snapshot!("a_decisions_rule_is_locked_as_it_is_written_changed", not.message);
+    let relocked =
+        transfers_locked(&file, LockMode::Update).unwrap_or_else(|not| panic!("{not}")).relocked;
+    assert_eq!(
+        relocked,
+        [
+            "TransferMoney.MoneyIsConserved changed from the rule locked in transfers.lock: only an invariant or a transition of an aggregate is compared with the one it was"
+        ]
+    );
+    assert_eq!(std::fs::read_to_string(&file).expect("the lock is written"), locked);
+    let reflowed = locked.replace(conserved, "total(step.after())\n      == total(step.before(),)");
+    std::fs::write(&file, reflowed).expect("the lock is written");
+    let held = transfers_locked(&file, LockMode::Ci);
+    let _ = std::fs::remove_file(&file);
+    held.unwrap_or_else(|not| panic!("{not}"));
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
@@ -74,10 +119,13 @@ impl Decision for Fee {
     }
     fn reply(_: &Self::Reads, _: &PayWithFee) {}
     fn transitions() -> Vec<DecisionTransition<Self>> {
-        vec![DecisionTransition::new("MoneyIsConserved", |step| {
-            let total = |(from, to): &Self::Reads| from.state() + to.state();
-            total(step.after()) == total(step.before())
-        })]
+        vec![DecisionTransition::new(
+            "MoneyIsConserved",
+            rule!(|step| {
+                let total = |(from, to): &Self::Reads| from.state() + to.state();
+                total(step.after()) == total(step.before())
+            }),
+        )]
     }
 }
 
@@ -136,14 +184,19 @@ impl Decision for Paying {
     }
     fn reply(_: &Self::Reads, _: &PayFor) {}
     fn transitions() -> Vec<DecisionTransition<Self>> {
-        vec![DecisionTransition::new("EachStepIsWhatItSays", |step| {
-            let cmd = step.command();
-            let paid =
-                [PurseEvent::Paid { amount: cmd.amount }, PurseEvent::Got { amount: cmd.amount }];
-            step.events().len() == 2
-                && step.events_of(Purse) == paid
-                && step.get::<Payer>().is_some_and(|payer| payer.purse == cmd.from)
-        })]
+        vec![DecisionTransition::new(
+            "EachStepIsWhatItSays",
+            rule!(|step| {
+                let cmd = step.command();
+                let paid = [
+                    PurseEvent::Paid { amount: cmd.amount },
+                    PurseEvent::Got { amount: cmd.amount },
+                ];
+                step.events().len() == 2
+                    && step.events_of(Purse) == paid
+                    && step.get::<Payer>().is_some_and(|payer| payer.purse == cmd.from)
+            }),
+        )]
     }
 }
 
@@ -178,7 +231,7 @@ impl Aggregate for Till {
         }
     }
     fn transitions() -> Vec<Transition<Self>> {
-        vec![Transition::new("NothingIsTaken", |step| step.command::<Take>().is_none())]
+        vec![Transition::new("NothingIsTaken", rule!(|step| step.command::<Take>().is_none()))]
     }
 }
 
@@ -233,7 +286,7 @@ impl Aggregate for Jar {
         }
     }
     fn transitions() -> Vec<Transition<Self>> {
-        vec![Transition::new("OneEventAStep", |step| step.events().len() <= 1)]
+        vec![Transition::new("OneEventAStep", rule!(|step| step.events().len() <= 1))]
     }
 }
 

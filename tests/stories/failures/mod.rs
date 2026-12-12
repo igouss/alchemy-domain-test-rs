@@ -3,6 +3,7 @@
 mod calls;
 mod definitions;
 mod expectations;
+mod reads;
 mod reports;
 
 use alchemy_domain_test::prelude::*;

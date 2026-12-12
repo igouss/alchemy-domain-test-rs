@@ -163,10 +163,13 @@ let bank = Model::builder("Bank").aggregate(Account).decision(Transfer).build()?
   #         from.state().clone()
   #     }
   fn transitions() -> Vec<DecisionTransition<Self>> {
-      vec![DecisionTransition::new("MoneyIsConserved", |step| {
-          let total = |(from, to): &Self::Reads| from.state().balance + to.state().balance;
-          total(step.after()) == total(step.before())
-      })]
+      vec![DecisionTransition::new(
+          "MoneyIsConserved",
+          rule!(|step| {
+              let total = |(from, to): &Self::Reads| from.state().balance + to.state().balance;
+              total(step.after()) == total(step.before())
+          }),
+      )]
   }
   # }
   #
@@ -179,8 +182,11 @@ let bank = Model::builder("Bank").aggregate(Account).decision(Transfer).build()?
   As upstream's (Decision.ts: "Nothing runs one when a command arrives"), a story never holds a command to
   them. <!-- test: tests/verification/decisions/verifying.rs::a_story_holds_no_step_to_a_decisions_rule --> `Verify` holds every step that records an event to them, as upstream's search does (ModelSearch.ts),
   and reports one broken as `TransferMoney.MoneyIsConserved (transition) is broken`, with the sequence. <!-- test: tests/verification/decisions/verifying.rs::a_step_that_breaks_a_decisions_rule_is_found_with_its_story --> They
-  are checked, never proved: upstream's `Prove.decision` is not ported (`Unproved::Decision`). <!-- test: tests/verification/decisions/verifying.rs::verify_runs_a_decisions_command_like_any_other --> The dynamic
-  layer's `DecisionSpec::transition` takes a `StepVal<'_, [SlotVal]>`. An aggregate's transitions are held
+  are checked, never proved: upstream's `Prove.decision` is not ported (`Unproved::Decision`). <!-- test: tests/verification/decisions/verifying.rs::verify_runs_a_decisions_command_like_any_other --> A lock
+  keeps them as they are written, as upstream's does: one whose text changed, but for what a formatter changes,
+  fails against it (`TransferMoney.MoneyIsConserved changed from the rule locked in transfers.lock: only an
+  invariant or a transition of an aggregate is compared with the one it was`). <!-- test: tests/verification/decisions/verifying.rs::a_decisions_rule_is_locked_as_it_is_written --> The dynamic
+  layer's `DecisionSpec::transition` takes a closure over a `StepVal<'_, [SlotVal]>`, written in `rule!`. An aggregate's transitions are held
   to the events a decision records on its instance too, with the decision's command. <!-- test: tests/verification/decisions/verifying.rs::an_aggregates_rule_is_held_to_what_a_decision_records_with_its_command -->
 - `Reads` is sealed: a `Slot<A>`, a `Vec<Slot<A>>` or a tuple of up to six of those (nested for more). The
   aggregates a decision reads come from that type, so what the model checks it hosts cannot differ from what the

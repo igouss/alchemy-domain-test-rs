@@ -27,9 +27,12 @@ impl Aggregate for Door {
 
     /// `Knock` declares no request context, so its step carries none, whatever it was sent with.
     fn transitions() -> Vec<Transition<Self>> {
-        vec![Transition::new("AKnockCarriesNoActor", |step| {
-            step.command::<Knock>().is_none() || step.get::<CurrentActor>().is_none()
-        })]
+        vec![Transition::new(
+            "AKnockCarriesNoActor",
+            rule!(|step| {
+                step.command::<Knock>().is_none() || step.get::<CurrentActor>().is_none()
+            }),
+        )]
     }
 }
 

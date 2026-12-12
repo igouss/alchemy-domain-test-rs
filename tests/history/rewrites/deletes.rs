@@ -20,7 +20,7 @@ impl Aggregate for Tally {
         count + 1
     }
     fn invariants() -> Vec<Invariant<u32>> {
-        vec![Invariant::new("CountedOnce", |count: &u32| *count > 0)]
+        vec![Invariant::new("CountedOnce", rule!(|count: &u32| *count > 0))]
     }
 }
 

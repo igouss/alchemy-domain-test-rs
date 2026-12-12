@@ -27,7 +27,7 @@ tests = ["tests/verification/upstream/assure.rs::a_model_that_keeps_its_rules_by
 
 [[case]]
 name = "the first run writes the lock, and a run that changes nothing leaves it alone"
-tests = ["prove/tests/lock/main.rs::a_new_lock_keeps_each_rule_as_what_it_means", "prove/tests/lock/reads.rs::a_rule_over_the_events_of_an_aggregate_that_lists_no_commands_is_locked_by_name"]
+tests = ["prove/tests/lock/main.rs::a_new_lock_keeps_each_rule_as_what_it_means", "prove/tests/lock/reads.rs::a_rule_over_the_events_of_an_aggregate_that_lists_no_commands_is_locked_as_written"]
 
 [[case]]
 name = "a rule that says less than the one locked fails, with a state that now passes"
@@ -55,4 +55,4 @@ tests = ["src/verify/tests/lock_mode.rs::ci_wins_then_update_lock_then_check", "
 
 [[case]]
 name = "a model's lock keeps the rules of its aggregates and its own"
-tests = ["src/verify/tests/model_lock.rs::a_model_rule_is_locked_as_it_is_written", "src/verify/tests/model_lock.rs::a_model_rule_whose_text_changed_fails_against_its_lock"]
+tests = ["src/verify/tests/model_lock.rs::a_model_rule_is_locked_as_it_is_written", "src/verify/tests/model_lock.rs::a_model_rule_whose_text_changed_fails_against_its_lock", "tests/verification/decisions/verifying.rs::a_decisions_rule_is_locked_as_it_is_written"]

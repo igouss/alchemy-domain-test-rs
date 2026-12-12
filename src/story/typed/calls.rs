@@ -14,7 +14,7 @@ impl<R, L> Story<R, L> {
         matches: impl Fn(&O) -> bool + 'static,
     ) -> Story<WhiteBox, L> {
         let matches = Rc::new(move |args: &Val| args.downcast_ref::<O>().is_some_and(&matches));
-        self.then_do(|steps| steps.call_on(Op::of::<O>(tag), matches))
+        self.then_do(|steps| steps.call_on(Op::of::<O>(tag), matches, None))
     }
 
     /// A call to an external operation was made, with arguments that pass
@@ -22,6 +22,16 @@ impl<R, L> Story<R, L> {
     /// a real call before it is asserted. Each call is matched once, earliest first.
     pub fn call<O: Operation>(self, matches: impl Fn(&O) -> bool + 'static) -> Story<WhiteBox, L> {
         self.expect_call(None, matches)
+    }
+
+    /// A call to an external operation was made with these arguments: like
+    /// [`call`](Self::call) with `|op| *op == args`, and written back as this code, as the story
+    /// `Verify` prints writes a call (upstream's `Story.call(op, args)`, with every argument).
+    pub fn call_with<O: Operation>(self, args: O) -> Story<WhiteBox, L> {
+        let expected = Val::new(args);
+        let written = Some(expected.clone());
+        let matches = Rc::new(move |args: &Val| *args == expected);
+        self.then_do(|steps| steps.call_on(Op::of::<O>(None), matches, written))
     }
 
     /// Like [`call`](Self::call), naming the call so a later step can answer or assert exactly it.

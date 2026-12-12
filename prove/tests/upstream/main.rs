@@ -70,19 +70,28 @@ impl Aggregate for Counter {
         }
     }
     fn invariants() -> Vec<Invariant<CounterState>> {
-        vec![Invariant::new("NotNegative", |counter| counter.count >= 0)]
+        vec![Invariant::new("NotNegative", rule!(|counter| counter.count >= 0))]
     }
     fn transitions() -> Vec<Transition<Self>> {
         vec![
-            Transition::new("NeverGoesDown", |step| step.after().count >= step.before().count),
-            Transition::new("CountsWhatItWasAsked", |step| {
-                step.command::<Count>()
-                    .is_none_or(|count| step.after().count == step.before().count + count.by)
-            }),
-            Transition::new("OnlyAnAdminClears", |step| {
-                step.command::<Clear>().is_none()
-                    || step.get::<Operator>().is_some_and(|operator| operator.admin)
-            }),
+            Transition::new(
+                "NeverGoesDown",
+                rule!(|step| step.after().count >= step.before().count),
+            ),
+            Transition::new(
+                "CountsWhatItWasAsked",
+                rule!(|step| {
+                    step.command::<Count>()
+                        .is_none_or(|count| step.after().count == step.before().count + count.by)
+                }),
+            ),
+            Transition::new(
+                "OnlyAnAdminClears",
+                rule!(|step| {
+                    step.command::<Clear>().is_none()
+                        || step.get::<Operator>().is_some_and(|operator| operator.admin)
+                }),
+            ),
         ]
     }
 }

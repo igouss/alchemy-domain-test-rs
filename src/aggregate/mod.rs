@@ -19,7 +19,7 @@ use crate::block::Block;
 use crate::context::{Context, ContextKey};
 use crate::dynamic::{AggregateSpec, Fault, Key, Name, ServiceKey, StepVal, StreamRef, Val};
 use crate::message::{Message, typed};
-use crate::model::{ModelDef, Services};
+use crate::model::{ModelDef, Services, Written};
 use crate::runtime::Inner;
 use crate::symbolic::{Int, Str};
 use crate::telemetry::{self, ActiveSpan, AttributeValue, SpanContext};
@@ -346,13 +346,14 @@ pub(crate) fn aggregate_spec<A: Aggregate>() -> AggregateSpec {
     );
     for rule in A::invariants() {
         let holds = rule.holds;
-        spec = spec.invariant(Name::of_static(rule.name), move |state: &Val| {
+        let written = Written::new(rule.source, move |state: &Val| {
             Ok(holds(typed::<A::State>(state, "a state")?))
         });
+        spec = spec.invariant(Name::of_static(rule.name), written);
     }
     for rule in A::transitions() {
         let holds = rule.holds;
-        spec = spec.transition(Name::of_static(rule.name), move |step: &StepVal<'_, Val>| {
+        let written = Written::new(rule.source, move |step: &StepVal<'_, Val>| {
             let events = (step.events.iter())
                 .map(|event| typed::<A::Event>(event, "an event").cloned())
                 .collect::<Result<Vec<_>, _>>()?;
@@ -364,6 +365,7 @@ pub(crate) fn aggregate_spec<A: Aggregate>() -> AggregateSpec {
                 &taken,
             )))
         });
+        spec = spec.transition(Name::of_static(rule.name), written);
     }
     AggregateSpec { ty: Some(TypeId::of::<A>()), commands: command_specs::<A>(), ..spec }
 }

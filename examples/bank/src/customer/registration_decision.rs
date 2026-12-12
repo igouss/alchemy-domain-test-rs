@@ -48,17 +48,21 @@ impl Decision for Registration {
 
     fn transitions() -> Vec<DecisionTransition<Self>> {
         vec![
-            DecisionTransition::new("TheNameGoesToWhoRegistered", |step| {
-                let (customer, claim) = step.after();
-                let command = step.command();
-                matches!(customer.state(), CustomerState::Registered { username, .. }
+            DecisionTransition::new(
+                "TheNameGoesToWhoRegistered",
+                rule!(|step| {
+                    let (customer, claim) = step.after();
+                    let command = step.command();
+                    matches!(customer.state(), CustomerState::Registered { username, .. }
                     if *username == command.username)
-                    && matches!(claim.state(), ClaimState::Claimed { customer_id }
+                        && matches!(claim.state(), ClaimState::Claimed { customer_id }
                         if *customer_id == command.customer_id)
-            }),
-            DecisionTransition::new("OnlyAFreeNameIsClaimed", |step| {
-                *step.before().1.state() == ClaimState::Free
-            }),
+                }),
+            ),
+            DecisionTransition::new(
+                "OnlyAFreeNameIsClaimed",
+                rule!(|step| { *step.before().1.state() == ClaimState::Free }),
+            ),
         ]
     }
 }

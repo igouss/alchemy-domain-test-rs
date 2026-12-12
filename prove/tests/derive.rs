@@ -54,11 +54,14 @@ impl Aggregate for Gadgets {
         event.clone()
     }
     fn invariants() -> Vec<Invariant<Gadget>> {
-        vec![Invariant::new("Levels", |gadget| match gadget {
-            Gadget::On { label, seen, .. } => label.is_empty() && seen.is_empty(),
-            Gadget::Wrapped(Wrapped(_, level), Marker) => *level >= 1 && *level <= 9,
-            Gadget::Off | Gadget::Raw { .. } => true,
-        })]
+        vec![Invariant::new(
+            "Levels",
+            rule!(|gadget| match gadget {
+                Gadget::On { label, seen, .. } => label.is_empty() && seen.is_empty(),
+                Gadget::Wrapped(Wrapped(_, level), Marker) => *level >= 1 && *level <= 9,
+                Gadget::Off | Gadget::Raw { .. } => true,
+            }),
+        )]
     }
 }
 

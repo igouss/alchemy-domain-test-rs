@@ -4,10 +4,13 @@ Up: [README.md](../README.md)
 
 A story checks one example. A rule says what is always true, and `Verify` looks for a sequence that breaks it:
 an aggregate's `invariants()` and `transitions()`, and a model's `.invariant(..)`, `.relation(name, (A, B), ..)`,
-`.eventually(..)` and `.sometimes(..)`. A model's rule is a closure written in `rule!`
-(`.invariant("NoNegativeCount", rule!(|world| ..))`), which keeps its text beside it for a lock to keep, as upstream's
-lock keeps each rule's source: it captures nothing (it is a `fn`), so its text is all of it; `rule!` takes no
-function's name, which is not what the function says; and `#[story]` leaves its literals as written. <!-- test: src/verify/tests/model_lock.rs::a_model_rule_is_locked_as_it_is_written -->
+`.eventually(..)` and `.sometimes(..)`. Every rule is a closure written in `rule!`: a model's
+(`.invariant("NoNegativeCount", rule!(|world| ..))`), an aggregate's (`Invariant::new("NeverOverdrawn",
+rule!(|account| ..))`, `Transition::new(..)`) and a decision's (`DecisionTransition::new(..)`). `rule!` keeps the
+closure's text beside it for a lock to keep, as upstream's lock keeps each rule's source: a typed rule captures
+nothing (it is a `fn`), so its text is all of it; `rule!` takes no function's name, which is not what the function
+says; and `#[story]` leaves its literals as written. A rule of a model defined at run time is given with its text:
+`rule!` of a closure in Rust, the function's own text in JavaScript. <!-- test: src/verify/tests/model_lock.rs::a_model_rule_is_locked_as_it_is_written --> <!-- test: tests/verification/decisions/verifying.rs::a_decisions_rule_is_locked_as_it_is_written --> <!-- test: prove/tests/lock/reads.rs::a_rule_no_prover_reads_is_kept_as_written -->
 `Verify` holds the state after every commit to the aggregate's invariants, and every step that records an event to
 its transitions; a story does not (as upstream's, it checks an invariant only when a rewrite refolds an
 instance), unless it enforces invariants (see "Enforcing invariants"). <!-- test: src/verify/tests/dynamic.rs::verify_holds_every_commit_to_the_rules_and_a_story_does_not --> <!-- test: prove/tests/upstream/transitions.rs::the_search_finds_the_shortest_sequence_that_breaks_a_transition --> <!-- test: tests/history/rewrites/rewriting.rs::a_rewrite_that_breaks_an_invariant_fails_the_story --> <!-- test: tests/verification/enforced_invariants/stories.rs::with_the_option_the_command_that_would_break_one_fails_its_step -->
@@ -32,15 +35,21 @@ it was sent with (`get::<T>()`: `None` when the step's command does not declare 
 #     }
 fn transitions() -> Vec<Transition<Self>> {
     vec![
-        Transition::new("AClosedAccountStaysClosed", |step| {
-            !matches!(step.before(), AccountState::Closed) || matches!(step.after(), AccountState::Closed)
-        }),
-        Transition::new("OnlyAnAgentChangesTheOwner", |step| match (step.before(), step.after()) {
-            (AccountState::Open(before), AccountState::Open(after)) if before.customer_id != after.customer_id => {
-                matches!(step.get(), Some(CurrentActor::Agent(_)))
-            }
-            _ => true,
-        }),
+        Transition::new(
+            "AClosedAccountStaysClosed",
+            rule!(|step| {
+                !matches!(step.before(), AccountState::Closed) || matches!(step.after(), AccountState::Closed)
+            }),
+        ),
+        Transition::new(
+            "OnlyAnAgentChangesTheOwner",
+            rule!(|step| match (step.before(), step.after()) {
+                (AccountState::Open(before), AccountState::Open(after)) if before.customer_id != after.customer_id => {
+                    matches!(step.get(), Some(CurrentActor::Agent(_)))
+                }
+                _ => true,
+            }),
+        ),
     ]
 }
 # }
@@ -126,7 +135,7 @@ defect. <!-- test: tests/verification/enforced_invariants/stories.rs::with_the_o
 #         }
 #     }
 #     fn invariants() -> Vec<Invariant<Balance>> {
-#         vec![Invariant::new("NeverNegative", |purse| purse.balance >= 0)]
+#         vec![Invariant::new("NeverNegative", rule!(|purse| purse.balance >= 0))]
 #     }
 # }
 # #[derive(Clone, Debug, PartialEq, Message, Command)]

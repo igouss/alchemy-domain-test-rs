@@ -72,12 +72,21 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
   `view_of`, `entries_of`) are `async`: a read of a block the model does not hold under the type's name, or by
   name of one it lacks or holds as a Rust type, ends the task with a defect naming it, as a send of a command the model lacks does. A `Host`'s typed reads
   (`state`, `version`, `events`, `view`, `entries`) return `Result<_, NotInModel>`, as its by-name reads do.
-- **A model's own rules** (`invariant`, `relation`, `eventually`, `sometimes`) are closures written in
-  `rule!`, capturing nothing (`.invariant("NoNegativeCount", rule!(|world| ..))`), which keeps each one's text: a lock keeps it, and fails a rule
-  whose text changed (but for what a formatter changes), as upstream's lock does with each rule's source. A lock
-  kept them by name only before.
+- **Every rule** is a closure written in `rule!`, which keeps its text: a model's (`invariant`, `relation`,
+  `eventually`, `sometimes`: `.invariant("NoNegativeCount", rule!(|world| ..))`), an aggregate's
+  (`Invariant::new("NeverOverdrawn", rule!(|account| ..))`, `Transition::new`) and a decision's
+  (`DecisionTransition::new`); the dynamic layer's `AggregateSpec::invariant`/`transition` and
+  `DecisionSpec::transition` take a `Written` closure too (the wasm binding gives a JavaScript rule's own text). A
+  lock keeps every rule as it is written, as upstream's lock keeps each rule's source, and an aggregate's rule a
+  prover reads as what it means too (under `means`); one no prover reads whose text changed (but for what a
+  formatter changes) fails. A lock kept a decision's rules, and an aggregate's no prover reads, by name only
+  before; the report's "Locked by name only" is "Locked as written only".
 - **The story `Verify` prints** of a sequence follows each step with what it committed on each instance
-  (`.then(&Purse::at("a"), [..])`), as upstream's does, whether or not the sequence answered a call.
+  (`.then(&Purse::at("a"), [..])`), as upstream's does, whether or not the sequence answered a call. A typed
+  story's `Display` writes the steps such a story has (`.when`, `.provide`, `.clock`, a `.then` of events,
+  `.then_nothing`, an answer, a call) with the same printer, so a printed story, pasted, writes itself back as it
+  printed. `Story::call_with::<Op>(args)` checks a call's arguments equal these, and is how a printed story writes a
+  call (it was `.call::<Op>(|op| *op == args)`); a `.call` whose check is a closure is a comment.
 - **Telemetry**: the spans and metrics upstream records, through `Tracer` and `Meter`, with an in-memory
   `Recorder` to assert on them.
 - **Tags**: `#[derive(Message)]` tags a struct with its name and an enum with its variant's, or with the tag

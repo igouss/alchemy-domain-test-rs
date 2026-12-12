@@ -2,22 +2,20 @@
 //! taken out or made to say less without it showing (upstream's `lock`).
 //!
 //! Upstream keeps each rule's source text, and asks the solver about an
-//! aggregate's invariant whose text changed. Rust cannot run old source
-//! again, so an aggregate's invariant or transition is kept as what it
-//! *means*: the formulas a prover gives ([`Prover::meanings`]), which it reads
-//! back to ask whether the rules now allow a state the locked one refuses. A
-//! rewrite that means the same is kept; one that means less fails. A model's
-//! own rule is kept as it is written ([`rule!`](crate::rule)), as upstream
-//! keeps it: one whose text changed, but for what a formatter changes, fails.
-//! A rule no prover reads (an aggregate's without a prover, or a decision's)
-//! is kept by name only: taking it out fails, changing it does not show.
+//! aggregate's invariant whose text changed. Every rule is kept as it is
+//! written here too ([`rule!`](crate::rule)), and one whose text changed, but
+//! for what a formatter changes, fails. Rust cannot run old source again, so
+//! an aggregate's invariant or transition a prover reads is kept as what it
+//! *means* too: the formulas the prover gives ([`Prover::meanings`]), which it
+//! reads back to ask whether the rules now allow a state the locked one
+//! refuses. A rewrite that means the same is kept; one that means less fails.
 
 mod file;
 
 use super::prover::{Comparison, Prover};
-use super::{Meaning, Rule, RuleId};
+use super::{Meaning, RuleId, RuleKind};
 use crate::model::ModelDef;
-use file::{Entry, Kept, is_written, kind_word, read_lock, render, write};
+use file::{Entry, kind_word, read_lock, render, write};
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -70,7 +68,7 @@ struct Reader<'a> {
 
 /// Each rule a prover reads, by the name a report gives it (the text the
 /// file keys it by), and each one a prover cannot read, with why: that one
-/// is kept by name only.
+/// is kept as it is written only.
 fn readings(
     provers: &[Box<dyn Prover>],
 ) -> (BTreeMap<String, Reader<'_>>, BTreeMap<String, String>) {
@@ -107,32 +105,23 @@ impl Held<'_> {
         current: &Entry,
         next: &mut BTreeMap<String, Entry>,
         reader: Option<&Reader<'_>>,
-        unread: Option<&String>,
+        unread: Option<&str>,
     ) -> Option<String> {
         let Held { name, short, update } = *self;
-        let fallen = match (&entry.kept, &current.kept) {
-            (locked, now) if entry.kind == current.kind && locked.same(now) => return None,
-            // A rule kept by name only, now read by a prover or written down: it gains what it is.
-            (Kept::Name, Kept::Meaning(_) | Kept::Source(_)) => {
-                next.insert(name.to_string(), current.clone());
-                return None;
-            }
-            (Kept::Meaning(_), Kept::Name) => match unread {
-                Some(reason) => format!(
-                    "{name} is locked in {short} with what it means, and the prover cannot read it now: {reason}"
-                ),
-                None => format!(
-                    "{name} is locked in {short} with what it means, and no prover reads it now: give Verify the aggregate's prover to compare it"
-                ),
-            },
-            (Kept::Meaning(locked), Kept::Meaning(_)) => {
-                let compared = reader.map_or_else(
-                    || Comparison::Unknown("no prover reads it".into()),
-                    |reader| reader.prover.compare(reader.rule, locked),
-                );
-                match compared {
+        let mut relock = || {
+            next.insert(name.to_string(), current.clone());
+        };
+        let fallen = if entry.kind == current.kind {
+            match (&entry.meaning, reader) {
+                (Some(locked), Some(reader)) if *locked == reader.meaning => {
+                    if !entry.written_as(current) {
+                        relock();
+                    }
+                    return None;
+                }
+                (Some(locked), Some(reader)) => match reader.prover.compare(reader.rule, locked) {
                     Comparison::Kept => {
-                        next.insert(name.to_string(), current.clone());
+                        relock();
                         return None;
                     }
                     Comparison::Weaker { state } => format!(
@@ -141,24 +130,58 @@ impl Held<'_> {
                     Comparison::Unknown(reason) => format!(
                         "{name} changed, and is not known to say as much as the rule locked in {short}: {reason}"
                     ),
+                },
+                (Some(_), None) => match unread {
+                    Some(reason) => format!(
+                        "{name} is locked in {short} with what it means, and the prover cannot read it now: {reason}"
+                    ),
+                    None => format!(
+                        "{name} is locked in {short} with what it means, and no prover reads it now: give Verify the aggregate's prover to compare it"
+                    ),
+                },
+                (None, reader) if entry.written_as(current) => {
+                    // Read by a prover now, it gains what it means.
+                    if reader.is_some() {
+                        relock();
+                    }
+                    return None;
                 }
+                (None, reader) => changed(name, short, current.kind, reader.is_some(), unread),
             }
-            (Kept::Source(_), Kept::Source(_)) if entry.kind == current.kind => {
-                format!(
-                    "{name} changed from the rule locked in {short}: only an invariant or a transition of an aggregate is compared with the one it was"
-                )
-            }
-            _ => format!(
+        } else {
+            format!(
                 "{name} is locked in {short} as a {}, and is a {} now",
                 kind_word(entry.kind),
                 kind_word(current.kind)
-            ),
+            )
         };
         if update {
-            next.insert(name.to_string(), current.clone());
+            relock();
         }
         Some(fallen)
     }
+}
+
+/// Why a rule whose text changed, and whose lock keeps no meaning of it, fails: nothing
+/// compares the two.
+fn changed(name: &str, short: &str, kind: RuleKind, read: bool, unread: Option<&str>) -> String {
+    let why = match (kind, read, unread) {
+        (RuleKind::Invariant | RuleKind::Transition, true, _) => {
+            "no prover read it when it was locked".to_string()
+        }
+        (RuleKind::Invariant | RuleKind::Transition, false, Some(reason)) => {
+            format!("the prover cannot read it: {reason}")
+        }
+        (RuleKind::Invariant | RuleKind::Transition, false, None) => {
+            "no prover reads it: give Verify the aggregate's prover to compare it".to_string()
+        }
+        _ => {
+            return format!(
+                "{name} changed from the rule locked in {short}: only an invariant or a transition of an aggregate is compared with the one it was"
+            );
+        }
+    };
+    format!("{name} changed from the rule locked in {short}, and only its text is locked, as {why}")
 }
 
 /// What holding the rules against a lock file came to.
@@ -167,7 +190,7 @@ pub(super) struct Locked {
     pub reasons: Vec<String>,
     /// With `Update`: what no longer held, and was locked again as it is.
     pub relocked: Vec<String>,
-    /// The rules a prover cannot read, kept by name only: each with why.
+    /// The rules a prover cannot read, kept as they are written only: each with why.
     pub unread: Vec<String>,
 }
 
@@ -177,7 +200,6 @@ pub(super) fn locking(
     file: &Path,
     mode: LockMode,
     model: &ModelDef,
-    rules: &[Rule],
     provers: &[Box<dyn Prover>],
 ) -> Locked {
     let short = file
@@ -197,7 +219,7 @@ pub(super) fn locking(
     let update = mode == LockMode::Update;
     let ci = mode == LockMode::Ci;
     let (read, unread) = readings(provers);
-    let now = entries_now(model, rules, &read);
+    let now = entries_now(model, &read);
     let kept = models.remove(&model.name).unwrap_or_default();
     let mut fallen: Vec<String> = Vec::new();
     let mut reasons: Vec<String> = Vec::new();
@@ -215,9 +237,13 @@ pub(super) fn locking(
         };
         next.insert(name.clone(), entry.clone());
         let held = Held { name, short: &short, update };
-        if let Some(line) =
-            held.compare(entry, current, &mut next, read.get(name), unread.get(name))
-        {
+        if let Some(line) = held.compare(
+            entry,
+            current,
+            &mut next,
+            read.get(name),
+            unread.get(name).map(String::as_str),
+        ) {
             fallen.push(line);
         }
     }
@@ -257,25 +283,14 @@ pub(super) fn locking(
     }
 }
 
-/// Each rule as it is now, by the name the file keys it by: an aggregate's,
-/// with what it means when a prover reads it; a model's own, as it is written.
-fn entries_now(
-    model: &ModelDef,
-    rules: &[Rule],
-    read: &BTreeMap<String, Reader<'_>>,
-) -> BTreeMap<String, Entry> {
-    let written: BTreeMap<String, &str> =
-        (model.rules.iter()).map(|rule| (rule.id.to_string(), rule.source)).collect();
-    rules
-        .iter()
-        .map(|rule| {
-            let name = rule.id.to_string();
-            let kept = if is_written(rule.kind) {
-                written.get(&name).map(|source| Kept::Source((*source).to_string()))
-            } else {
-                read.get(&name).map(|reader| Kept::Meaning(reader.meaning.clone()))
-            };
-            (name, Entry { kind: rule.kind, kept: kept.unwrap_or(Kept::Name) })
+/// Each rule as it is now, by the name the file keys it by: as it is written, and with what it
+/// means when a prover reads it.
+fn entries_now(model: &ModelDef, read: &BTreeMap<String, Reader<'_>>) -> BTreeMap<String, Entry> {
+    (model.written())
+        .map(|(id, kind, source)| {
+            let name = id.to_string();
+            let meaning = read.get(&name).map(|reader| reader.meaning.clone());
+            (name, Entry { kind, source: source.to_string(), meaning })
         })
         .collect()
 }

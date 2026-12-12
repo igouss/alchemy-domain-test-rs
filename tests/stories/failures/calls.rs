@@ -24,6 +24,11 @@ fn a_call_step_that_fits_no_call_fails() {
         failed.reason(),
         "Call: no unmatched pending call to FraudCheck.score passes the check; pending: [Score { account_id: \"a-1\", amount: 60000 }]"
     );
+    let failed = failure(&base().call_with(Score { account_id: "a-1", amount: 50_000 }));
+    assert_eq!(
+        failed.reason(),
+        "Call: no unmatched pending call to FraudCheck.score passes the check; pending: [Score { account_id: \"a-1\", amount: 60000 }]"
+    );
 
     let failed =
         failure(&base().call::<Score>(|_| true).succeed_as::<Score>("x", Scored { risk: 1.0 }));

@@ -35,8 +35,11 @@ impl Aggregate for ContactDetails {
     }
 
     fn invariants() -> Vec<Invariant<Contact>> {
-        vec![Invariant::new("NothingIsStoredPlain", |contact: &Contact| {
-            contact.address.as_ref().is_none_or(|address| !address.is_plain())
-        })]
+        vec![Invariant::new(
+            "NothingIsStoredPlain",
+            rule!(|contact: &Contact| {
+                contact.address.as_ref().is_none_or(|address| !address.is_plain())
+            }),
+        )]
     }
 }

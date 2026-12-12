@@ -2,6 +2,7 @@
 //! for every command after it, or one computed for each command.
 
 use super::*;
+use crate::printed::printed_stories;
 use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::dynamic::StreamRef;
 use std::cell::Cell;
@@ -162,9 +163,10 @@ impl Aggregate for Baton {
         Held { by: Some(by.clone()) }
     }
     fn transitions() -> Vec<Transition<Self>> {
-        vec![Transition::new("OneOperatorPassesIt", |step| {
-            step.before().by.is_none() || step.after() == step.before()
-        })]
+        vec![Transition::new(
+            "OneOperatorPassesIt",
+            rule!(|step| { step.before().by.is_none() || step.after() == step.before() }),
+        )]
     }
 }
 
@@ -184,6 +186,7 @@ impl Handles<Pass> for Baton {
 #[test]
 #[story]
 fn verify_tries_each_value_of_a_context_and_its_story_provides_each() {
+    use BatonEvent::Passed;
     let relay = InMemory::new(Model::builder("Relay").aggregate(Baton).build().unwrap());
     let not = Verify::new(&relay)
         .commands([act(Pass)])
@@ -196,15 +199,14 @@ fn verify_tries_each_value_of_a_context_and_its_story_provides_each() {
         "verify_tries_each_value_of_a_context_and_its_story_provides_each",
         not.message
     );
-    // Pasted, it sends the second pass as guest.
-    Story::new()
+    // Pasted, it writes itself back as it printed, and sends the second pass as guest.
+    let pasted = Story::new()
         .provide(Operator("sam"))
         .when(Pass)
+        .then(&Baton::at("b-1"), [Passed { by: "sam" }])
         .provide(Operator("guest"))
         .when(Pass)
-        .then(
-            &Baton::at("b-1"),
-            [BatonEvent::Passed { by: "sam" }, BatonEvent::Passed { by: "guest" }],
-        )
-        .check_on(&relay);
+        .then(&Baton::at("b-1"), [Passed { by: "guest" }]);
+    assert_eq!([pasted.to_string()], printed_stories(&not.message).as_slice());
+    pasted.check_on(&relay);
 }

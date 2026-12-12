@@ -4,7 +4,7 @@ use super::declared::{Declares, Tags};
 use super::{Fault, Name, StepVal, StreamRef, TransitionSpec, Val};
 use crate::aggregate::Cx;
 use crate::context::ContextKey;
-use crate::verify::RuleId;
+use crate::model::Written;
 use std::any::TypeId;
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -164,12 +164,9 @@ impl DecisionSpec {
     pub fn transition(
         mut self,
         name: impl Into<Name>,
-        holds: impl Fn(&StepVal<'_, [SlotVal]>) -> Result<bool, Fault> + 'static,
+        holds: Written<impl Fn(&StepVal<'_, [SlotVal]>) -> Result<bool, Fault> + 'static>,
     ) -> DecisionSpec {
-        self.transitions.push(TransitionSpec {
-            id: RuleId::new(self.command.clone(), name.into()),
-            holds: Rc::new(holds),
-        });
+        self.transitions.push(TransitionSpec::new(self.command.clone(), name.into(), holds));
         self
     }
 

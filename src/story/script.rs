@@ -34,7 +34,7 @@ pub enum ScriptStep {
         /// The defect it died of: each of its lines is a comment.
         defect: String,
     },
-    /// `.call::<Operation>(|op| *op == args)`
+    /// `.call_with::<Operation>(args)`
     Call {
         /// The operation's type, as the turbofish names it: `Score`.
         operation: String,
@@ -48,7 +48,7 @@ pub enum ScriptStep {
         /// Its output (`Ok`) or its declared error (`Err`), as `Debug` shows it.
         answer: Result<String, String>,
     },
-    /// `.then(&Aggregate::at("id"), [events])`
+    /// `.then(&Aggregate::at("id"), [events])`, or `.then_nothing(&Aggregate::at("id"))` with none.
     Then {
         /// The aggregate's type: `Account`.
         aggregate: String,
@@ -91,13 +91,16 @@ impl fmt::Display for ScriptStep {
                 lines.try_for_each(|line| write!(f, "\n//   {line}"))
             }
             ScriptStep::Call { operation, args } => {
-                write!(f, ".call::<{operation}>(|op| *op == {args})")
+                write!(f, ".call_with::<{operation}>({args})")
             }
             ScriptStep::Answer { operation, answer: Ok(value) } => {
                 write!(f, ".succeed::<{operation}>({value})")
             }
             ScriptStep::Answer { operation, answer: Err(error) } => {
                 write!(f, ".fail::<{operation}>({error})")
+            }
+            ScriptStep::Then { aggregate, target, events } if events.is_empty() => {
+                write!(f, ".then_nothing(&{aggregate}::at({target:?}))")
             }
             ScriptStep::Then { aggregate, target, events } => {
                 write!(f, ".then(&{aggregate}::at({target:?}), [{}])", events.join(", "))
@@ -112,11 +115,20 @@ pub(crate) fn story_lines<'a>(
     steps: &'a [ScriptStep],
     indent: &'a str,
 ) -> impl Iterator<Item = String> + 'a {
-    let lines = steps.iter().flat_map(move |step| {
-        let shown = step.to_string();
+    written_lines("Story::new()", steps.iter().map(ToString::to_string), indent)
+}
+
+/// A story's lines: `head` at `indent`, and the lines of each step, as written, four spaces
+/// further in. A story's `Display` and the story `Verify` prints are both written by it.
+pub(crate) fn written_lines<'a>(
+    head: &str,
+    steps: impl Iterator<Item = String> + 'a,
+    indent: &'a str,
+) -> impl Iterator<Item = String> + 'a {
+    let lines = steps.flat_map(move |shown| {
         shown.lines().map(|line| format!("{indent}    {line}")).collect::<Vec<_>>()
     });
-    std::iter::once(format!("{indent}Story::new()")).chain(lines)
+    std::iter::once(format!("{indent}{head}")).chain(lines)
 }
 
 #[cfg(test)]
@@ -144,6 +156,7 @@ mod tests {
                 target: "c-1".into(),
                 events: vec!["Added(1)".into(), "Added(2)".into()],
             },
+            ScriptStep::Then { aggregate: "Counter".into(), target: "c-2".into(), events: vec![] },
             ScriptStep::Died {
                 command: Some("Add(3)".into()),
                 defect: "overflow\nin two lines".into(),
@@ -160,10 +173,11 @@ mod tests {
                 "      .when(Add(1))",
                 "      .when(Add(2))",
                 "      .rejected(TooMany)",
-                "      .call::<Score>(|op| *op == Score { total: 5 })",
+                "      .call_with::<Score>(Score { total: 5 })",
                 "      .succeed::<Score>(Scored { risk: 9 })",
                 "      .fail::<Score>(Unavailable)",
                 "      .then(&Counter::at(\"c-1\"), [Added(1), Added(2)])",
+                "      .then_nothing(&Counter::at(\"c-2\"))",
                 "      .when(Add(3))  // dies: overflow",
                 "      //   in two lines",
                 "      // dies: a rule panics",

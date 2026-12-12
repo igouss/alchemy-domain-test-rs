@@ -40,6 +40,7 @@ use crate::dynamic::{
 };
 use crate::verify::{RuleId, RuleKind};
 use std::any::{Any, TypeId};
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -103,7 +104,7 @@ pub(crate) struct ModelRule {
     pub kind: RuleKind,
     pub holds: WorldRule,
     /// Its text, which a lock keeps.
-    pub source: &'static str,
+    pub source: Cow<'static, str>,
     /// For a relation: the aggregates it is about, by name and type, which
     /// the model has to have. Empty for the other kinds.
     pub over: Vec<(Name, Option<TypeId>)>,
@@ -190,6 +191,24 @@ impl ModelDef {
     /// The model's rules of one kind, in the order they were declared.
     pub fn rules(&self, kind: RuleKind) -> impl Iterator<Item = &ModelRule> {
         self.rules.iter().filter(move |rule| rule.kind == kind)
+    }
+
+    /// Every rule, as it is written: its id, its kind and its text. Each aggregate's
+    /// invariants and transitions, each decision's transitions, and the model's own rules.
+    pub fn written(&self) -> impl Iterator<Item = (&RuleId, RuleKind, &str)> {
+        let aggregates = self.aggregates.iter().flat_map(|aggregate| {
+            let invariants = (aggregate.invariants.iter())
+                .map(|rule| (&rule.id, RuleKind::Invariant, &*rule.source));
+            let transitions = (aggregate.transitions.iter())
+                .map(|rule| (&rule.id, RuleKind::Transition, &*rule.source));
+            invariants.chain(transitions)
+        });
+        let decisions = self.decisions.iter().flat_map(|decision| {
+            (decision.transitions.iter())
+                .map(|rule| (&rule.id, RuleKind::DecisionTransition, &*rule.source))
+        });
+        let own = self.rules.iter().map(|rule| (&rule.id, rule.kind, &*rule.source));
+        aggregates.chain(decisions).chain(own)
     }
 
     /// The place among `blocks` (the model's of one kind, each with its name

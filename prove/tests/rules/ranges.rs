@@ -30,7 +30,7 @@ impl Aggregate for Dial {
         DialState { level: event.level }
     }
     fn invariants() -> Vec<Invariant<DialState>> {
-        vec![Invariant::new("AtMostFive", |dial| dial.level <= 5)]
+        vec![Invariant::new("AtMostFive", rule!(|dial| dial.level <= 5))]
     }
 }
 
@@ -93,7 +93,7 @@ impl Aggregate for Gauge {
         GaugeState { level: event.level }
     }
     fn invariants() -> Vec<Invariant<GaugeState>> {
-        vec![Invariant::new("NeverEmpty", |gauge| gauge.level != 0)]
+        vec![Invariant::new("NeverEmpty", rule!(|gauge| gauge.level != 0))]
     }
 }
 

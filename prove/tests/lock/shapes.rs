@@ -30,10 +30,13 @@ impl Aggregate for Tickets {
         }
     }
     fn invariants() -> Vec<Invariant<Ticket>> {
-        vec![Invariant::new("PricedOnceSold", |ticket| match ticket {
-            Ticket::Open => true,
-            Ticket::Sold { price } | Ticket::Refunded { price } => *price > 0,
-        })]
+        vec![Invariant::new(
+            "PricedOnceSold",
+            rule!(|ticket| match ticket {
+                Ticket::Open => true,
+                Ticket::Sold { price } | Ticket::Refunded { price } => *price > 0,
+            }),
+        )]
     }
 }
 
@@ -75,6 +78,12 @@ fn an_invariant_over_an_enum_state_is_locked_once_per_variant() {
         read(&file).unwrap(),
         format!(
             "{}rule Tickets.PricedOnceSold invariant
+  |ticket| match ticket
+  {{
+      Ticket::Open => true, Ticket::Sold {{ price }} | Ticket::Refunded {{ price }}
+      => *price > 0,
+  }}
+means
   shape 0
   holds true
   shape 1

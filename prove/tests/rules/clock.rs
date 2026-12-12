@@ -26,7 +26,7 @@ impl Aggregate for Stamped {
         Tally { seen: *seen }
     }
     fn invariants() -> Vec<Invariant<Tally>> {
-        vec![Invariant::new("NonNegative", |t| t.seen >= 0)]
+        vec![Invariant::new("NonNegative", rule!(|t| t.seen >= 0))]
     }
 }
 
@@ -58,7 +58,7 @@ impl Aggregate for Dated {
         if envelope.at() >= NEW_YEAR { Tally { seen: *seen } } else { state }
     }
     fn invariants() -> Vec<Invariant<Tally>> {
-        vec![Invariant::new("NonNegative", |t| t.seen >= 0)]
+        vec![Invariant::new("NonNegative", rule!(|t| t.seen >= 0))]
     }
 }
 
@@ -146,10 +146,13 @@ impl Aggregate for Offers {
         Offer { accepted: Some(envelope.at()), deadline: Some(*deadline) }
     }
     fn invariants() -> Vec<Invariant<Offer>> {
-        vec![Invariant::new("AcceptedInTime", |offer| match (offer.accepted, offer.deadline) {
-            (Some(at), Some(by)) => at <= by,
-            _ => true,
-        })]
+        vec![Invariant::new(
+            "AcceptedInTime",
+            rule!(|offer| match (offer.accepted, offer.deadline) {
+                (Some(at), Some(by)) => at <= by,
+                _ => true,
+            }),
+        )]
     }
 }
 
@@ -235,6 +238,12 @@ fn a_counterexample_whose_values_hold_a_time_pastes_into_a_story() {
         // from Offer { accepted: None, deadline: None }, a state the rules allow
         .when(AcceptLate { deadline: "1969-12-31T23:59:59.974Z" })
         .then(&Offers::at("one"), [Accepted { deadline: "1969-12-31T23:59:59.974Z" }]);
+    // It writes itself back as those lines, but for the state they start from: a comment, which
+    // a story cannot run.
+    let steps = printed.iter().filter(|line| !line.starts_with("//"));
+    let written =
+        std::iter::once("Story::new()".to_string()).chain(steps.map(|line| format!("    {line}")));
+    assert_eq!(pasted.to_string(), written.collect::<Vec<_>>().join("\n"));
     let model = || InMemory::new(Model::builder("Offers").aggregate(Offers).build().unwrap());
     pasted.check_on(&model());
     let failed = pasted.outcome_on(&model().enforce_invariants()).expect_err("it breaks the rule");
@@ -272,7 +281,7 @@ impl Aggregate for Seasons {
         Tally { seen: *seen }
     }
     fn invariants() -> Vec<Invariant<Tally>> {
-        vec![Invariant::new("NonNegative", |t| t.seen >= 0)]
+        vec![Invariant::new("NonNegative", rule!(|t| t.seen >= 0))]
     }
 }
 
@@ -377,7 +386,7 @@ impl Aggregate for Futures {
         Tally { seen: *seen }
     }
     fn invariants() -> Vec<Invariant<Tally>> {
-        vec![Invariant::new("NonNegative", |t| t.seen >= 0)]
+        vec![Invariant::new("NonNegative", rule!(|t| t.seen >= 0))]
     }
 }
 

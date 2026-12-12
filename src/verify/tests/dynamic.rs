@@ -19,7 +19,7 @@ struct Bump(i64);
 /// host's callback that fails: `Bump` records itself.
 fn throwing() -> InMemory {
     let counter = AggregateSpec::new("Counter", Val::new(0_i64), |_, _, _| Ok(()))
-        .invariant("Throws", |_| Err(Fault::new("invariant threw")))
+        .invariant("Throws", rule!(|_: &Val| Err(Fault::new("invariant threw"))))
         .command(CommandSpec::new(
             "Bump",
             |_| Ok("c-1".to_string()),
@@ -192,7 +192,10 @@ fn a_story_verify_prints_of_a_model_defined_at_run_time_runs_as_a_dyn_story() {
 #[story]
 fn a_command_of_a_model_defined_at_run_time_is_covered_by_no_proof() {
     let count = AggregateSpec::new("Count", Val::new(0_i64), |_, _, _| Ok(()))
-        .invariant("NonNegative", |state| Ok(state.downcast_ref::<i64>().is_some_and(|n| *n >= 0)))
+        .invariant(
+            "NonNegative",
+            rule!(|state: &Val| Ok(state.downcast_ref::<i64>().is_some_and(|n| *n >= 0))),
+        )
         .command(CommandSpec::new(
             "Add",
             |_| Ok("c".to_string()),

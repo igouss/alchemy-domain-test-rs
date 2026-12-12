@@ -40,12 +40,15 @@ impl Aggregate for UsernameClaim {
     }
 
     fn transitions() -> Vec<Transition<Self>> {
-        vec![Transition::new("AClaimedNameStaysWithItsHolder", |step| match step.before() {
-            ClaimState::Free => true,
-            ClaimState::Claimed { customer_id } => matches!(
-                step.after(),
-                ClaimState::Claimed { customer_id: holder } if holder == customer_id
-            ),
-        })]
+        vec![Transition::new(
+            "AClaimedNameStaysWithItsHolder",
+            rule!(|step| match step.before() {
+                ClaimState::Free => true,
+                ClaimState::Claimed { customer_id } => matches!(
+                    step.after(),
+                    ClaimState::Claimed { customer_id: holder } if holder == customer_id
+                ),
+            }),
+        )]
     }
 }

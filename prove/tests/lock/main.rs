@@ -1,6 +1,6 @@
-//! Lock files: a rule kept as what it means. A rewrite that means the same,
-//! or more, passes; one that allows a state the locked rule refused fails,
-//! unless it is relocked on purpose.
+//! Lock files: a rule a prover reads kept as it is written and as what it means. A rewrite
+//! that means the same, or more, passes and is relocked as it is written now; one that allows a
+//! state the locked rule refused fails, unless it is relocked on purpose.
 
 mod reads;
 mod shapes;
@@ -35,10 +35,10 @@ macro_rules! gauge {
                     GaugeState { level: *level }
                 }
                 fn invariants() -> Vec<Invariant<GaugeState>> {
-                    vec![Invariant::new($invariant, |$s| $holds)]
+                    vec![Invariant::new($invariant, rule!(|$s| $holds))]
                 }
                 fn transitions() -> Vec<Transition<Self>> {
-                    vec![Transition::new($transition, |$step| $keeps)]
+                    vec![Transition::new($transition, rule!(|$step| $keeps))]
                 }
             }
 
@@ -157,8 +157,8 @@ fn picked_as(text: &str, field: &str) -> Result<(String, Vec<i64>), ParseIntErro
 const HEADER: &str =
     "# The rules Verify holds these models to. A rule taken out or made to say less fails it.
 # Change one on purpose: run the test once with UPDATE_VERIFY_LOCK=1, and commit this file.
-# An aggregate's rule is kept as what it means: solver formulas, one per shape of the state.
-# A model's own rule is kept as it is written.
+# Each rule is kept as it is written. One a prover reads is kept as what it means too, under
+# `means`: solver formulas, one per shape of the state.
 version 1
 
 model Gauges
@@ -173,12 +173,16 @@ const PROVED: &str = "  ✓ Gauge.NonNegative (invariant): proved, looked at 9 t
 fn locked_rules() -> String {
     format!(
         "{HEADER}rule Gauge.NeverDown transition
+  | step | step.after().level >= step.before().level
+means
   shape -
   var int after.level
   var int before.level
   holds (and (bvsle before.level after.level))
 end
 rule Gauge.NonNegative invariant
+  | s | s.level >= 0
+means
   shape -
   var int state.level
   holds (and (bvsle #x0000000000000000 state.level))
@@ -200,12 +204,18 @@ fn a_new_lock_keeps_each_rule_as_what_it_means() {
 fn a_rewrite_that_means_the_same_or_more_passes() {
     let file = lock_file("same");
     passes(locked::verify(&file, LockMode::Check).run());
-    // Another formula, the same meaning: it passes, and is kept as it reads now.
+    // Another text and formula, the same meaning: it passes, and is kept as it is written and
+    // reads now.
     passes(rewritten::verify(&file, LockMode::Check).run());
     assert_eq!(
         read(&file).unwrap(),
         locked_rules()
+            .replace(
+                "| step | step.after().level >= step.before().level",
+                "| step | { let fell = step.after().level < step.before().level; !fell }"
+            )
             .replace("(bvsle before.level after.level)", "(not (bvslt after.level before.level))")
+            .replace("| s | s.level >= 0", "| s | s.level > -1")
             .replace(
                 "(bvsle #x0000000000000000 state.level)",
                 "(bvslt #xffffffffffffffff state.level)"
@@ -215,7 +225,9 @@ fn a_rewrite_that_means_the_same_or_more_passes() {
     passes(stronger::verify(&file, LockMode::Check).run());
     assert_eq!(
         read(&file).unwrap(),
-        locked_rules().replace("#x0000000000000000", "#x000000000000000a")
+        locked_rules()
+            .replace("| s | s.level >= 0", "| s | s.level >= 10")
+            .replace("#x0000000000000000", "#x000000000000000a")
     );
     let not = locked::verify(&file, LockMode::Check)
         .run()

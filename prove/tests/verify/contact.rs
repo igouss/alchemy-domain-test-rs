@@ -29,12 +29,15 @@ impl Aggregate for Lax {
     }
 
     fn transitions() -> Vec<Transition<Self>> {
-        vec![Transition::new("AnAddressIsSealedForItsCustomer", |step| {
-            match (&step.after().address, step.command::<SetAddress>()) {
-                (Some(address), Some(set)) => set.customer_id == *address.subject(),
-                _ => true,
-            }
-        })]
+        vec![Transition::new(
+            "AnAddressIsSealedForItsCustomer",
+            rule!(|step| {
+                match (&step.after().address, step.command::<SetAddress>()) {
+                    (Some(address), Some(set)) => set.customer_id == *address.subject(),
+                    _ => true,
+                }
+            }),
+        )]
     }
 }
 

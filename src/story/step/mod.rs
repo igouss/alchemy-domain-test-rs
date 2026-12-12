@@ -151,6 +151,9 @@ pub(crate) enum Step {
         op: Op,
         /// Whether these are the arguments the step expects.
         matches: Rc<dyn Fn(&Val) -> bool>,
+        /// The arguments it expects, when it expects ones equal to them: then it is written as
+        /// code, and is a comment otherwise.
+        args: Option<Val>,
     },
     Answer {
         op: Op,

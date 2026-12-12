@@ -40,7 +40,7 @@ impl Aggregate for Account {
         Balance { balance }
     }
     fn invariants() -> Vec<Invariant<Balance>> {
-        vec![Invariant::new("NeverOverdrawn", |account| account.balance >= 0)]
+        vec![Invariant::new("NeverOverdrawn", rule!(|account| account.balance >= 0))]
     }
 }
 
@@ -101,10 +101,13 @@ impl Decision for Transfer {
         from.state().clone()
     }
     fn transitions() -> Vec<DecisionTransition<Self>> {
-        vec![DecisionTransition::new("MoneyIsConserved", |step| {
-            let total = |(from, to): &Self::Reads| from.state().balance + to.state().balance;
-            total(step.after()) == total(step.before())
-        })]
+        vec![DecisionTransition::new(
+            "MoneyIsConserved",
+            rule!(|step| {
+                let total = |(from, to): &Self::Reads| from.state().balance + to.state().balance;
+                total(step.after()) == total(step.before())
+            }),
+        )]
     }
 }
 
