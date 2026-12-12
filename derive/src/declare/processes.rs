@@ -17,19 +17,21 @@ pub(crate) fn policy(input: TokenStream) -> TokenStream {
     })
 }
 
-/// `Saga`: its input, output and rejection `()`, `()` and `Never` unless
-/// `#[saga(..)]` says.
+/// `Saga`: its input, output, rejection and context `()`, `()`, `Never`
+/// and `()` unless `#[saga(..)]` says.
 pub(crate) fn saga(input: TokenStream) -> TokenStream {
-    declaration(input, "Saga", "saga", &["name", "input", "output", "rejection"], |saga| {
+    let keys = ["name", "input", "output", "rejection", "context"];
+    declaration(input, "Saga", "saga", &keys, |saga| {
         let declared = &saga.declared;
         let (input, output) = (declared.or_unit("input"), declared.or_unit("output"));
-        let rejection = declared.or_never("rejection");
+        let (rejection, context) = (declared.or_never("rejection"), declared.or_unit("context"));
         let header = saga.header(&quote!(::alchemy_domain_test::saga::Saga));
         Ok(quote! {
             #header {
                 type Input = #input;
                 type Output = #output;
                 type Rejection = #rejection;
+                type Context = #context;
             }
         })
     })

@@ -10,9 +10,10 @@ impl<R, L, X: 'static> Story<R, L, X> {
     /// [`Violation`]. A query it asks that dies fails the step, whatever the
     /// check says. Its probe carries what the story carries, `X`: a query
     /// that declares a request context is asked with what the story carries
-    /// of it. The same check is a driver verification's
-    /// [`invariant`](crate::verify::Verify::invariant), whose
-    /// counterexample ends with this step:
+    /// of it. A driver verification's
+    /// [`invariant`](crate::verify::Verify::invariant) ends its
+    /// counterexample with this step: a check both run is generic over what
+    /// its probe carries (see [`AsProvided`](crate::story::AsProvided)).
     ///
     /// ```
     /// # use alchemy_domain_test::prelude::*;
@@ -64,7 +65,7 @@ impl<R, L, X: 'static> Story<R, L, X> {
         name: &str,
         check: impl AsyncFn(&mut Probe<'_, X>) -> Result<(), Violation> + 'static,
     ) -> Story<R, L, X> {
-        let check = probe_check(Some(self.carried.clone()), check);
+        let check = probe_check(self.carried.clone(), check);
         self.then_do(|steps| steps.step(Step::Holds { name: Name::new(name), check }))
     }
 }

@@ -9,7 +9,6 @@ mod reads;
 mod revisions;
 mod sagas;
 
-use crate::context::Provided;
 use crate::driver::Driver;
 use crate::dynamic::Name;
 use crate::model::Services;
@@ -18,7 +17,7 @@ use std::fmt::{self, Debug};
 use std::rc::Rc;
 
 use super::render::render;
-use super::{Dialect, Halt, Probe, Reach, RustDialect, Step, Violation, probe_check};
+use super::{AsProvided, Dialect, Halt, Probe, Reach, RustDialect, Step, Violation, as_provided};
 
 pub(crate) use reads::{answered, checked, rows_of};
 pub(super) use revisions::RewriteStep;
@@ -106,15 +105,14 @@ impl DynStory {
     }
 
     /// The system holds `check` now: see [`Story::holds`](crate::story::Story::holds).
-    /// Its probe names what it carries, `X` (a closure names its probe's
-    /// type, `async |probe: &mut Probe<'_>|`), and asks with the services
-    /// provided so far: a query of a context they lack dies, as the system does.
-    pub fn holds<X: Provided>(
+    /// Its probe ([`AsProvided`]) asks with the services provided so far: a
+    /// query of a context they lack dies, as the system does.
+    pub fn holds(
         self,
         name: &str,
-        check: impl AsyncFn(&mut Probe<'_, X>) -> Result<(), Violation> + 'static,
+        check: impl AsyncFn(&mut Probe<'_, AsProvided>) -> Result<(), Violation> + 'static,
     ) -> Self {
-        self.step(Step::Holds { name: Name::new(name), check: probe_check(None, check) })
+        self.step(Step::Holds { name: Name::new(name), check: as_provided(check) })
     }
 
     /// Provide a service by its name to every command and query after it

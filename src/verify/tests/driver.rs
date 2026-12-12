@@ -7,7 +7,7 @@ use crate::model::Services;
 use crate::prelude::*;
 use crate::query::PageOptions;
 use crate::snapshot::assert_snapshot;
-use crate::story::{Probe, Violation};
+use crate::story::{AsProvided, Probe, Violation};
 use crate::verify::{Answered, Found};
 use alchemy_domain_derive::story;
 use std::cell::Cell;
@@ -175,7 +175,7 @@ fn a_budget_that_runs_out_leaves_the_search_undone() {
 #[test]
 #[story]
 fn an_invariant_whose_query_dies_is_a_death() {
-    async fn missing(probe: &mut Probe<'_>) -> Result<(), Violation> {
+    async fn missing(probe: &mut Probe<'_, AsProvided>) -> Result<(), Violation> {
         probe.query(Missing, ()).await?;
         Ok(())
     }
@@ -329,7 +329,7 @@ fn sams() -> AppDriver<Sams> {
 #[test]
 #[story]
 fn what_is_provided_reaches_every_command_query_and_check_and_starts_each_story() {
-    async fn sam_calls(probe: &mut Probe<'_>) -> Result<(), Violation> {
+    async fn sam_calls(probe: &mut Probe<'_, AsProvided>) -> Result<(), Violation> {
         let who = probe.query(Who, ()).await?;
         (who == "sam").then_some(()).ok_or_else(|| Violation::new(format!("{who} calls")))
     }

@@ -33,9 +33,9 @@ fn deposits_and_replies_with_the_balance() -> Result<(), DefinitionError> {
 ```
 
 A story carries what it was provided last, and its type says so (`Story<BlackBox, (), CurrentActor>`): a step that
-sends, asks or reads what declares a request context the story does not carry is a compile error, each such step
-takes what it declares from what the story carries, and a step group that provides says it in its return type
-(see `provide` and `with` in [the steps](story-steps-orders-and-reports.md)). <!-- test: src/story/typed/environment.rs - story::typed::environment::Story<R,L,X>::provide (compile fail) -->
+sends, asks, reads or starts what declares a request context the story does not carry is a compile error, each such
+step takes what it declares from what the story carries (a saga's run is started with that alone), and a step group
+that provides says it in its return type (see `provide` and `with` in [the steps](story-steps-orders-and-reports.md)). <!-- test: src/story/typed/environment.rs - story::typed::environment::Story<R,L,X>::provide (compile fail) --> <!-- test: tests/stories/story/carriers.rs::a_saga_is_started_with_the_part_it_declares_of_what_the_story_carries -->
 
 ### Bare literals: `#[story]`
 

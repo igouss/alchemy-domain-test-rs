@@ -7,11 +7,11 @@ mod sequence;
 
 pub use report::{Answered, Breach, DriverReport, Held, Property, PropertyReport};
 
-use crate::context::{Provided, RequestContext};
+use crate::context::RequestContext;
 use crate::driver::Driver;
 use crate::dynamic::{Key, Name, Val};
 use crate::query::{PageOptions, PagedQuery, Query};
-use crate::story::{Probe, ProbeCheck, Violation, probe_check};
+use crate::story::{AsProvided, Probe, ProbeCheck, Violation, as_provided};
 
 use super::contexts::Contexts;
 use super::search::{Bounds, Verifiable};
@@ -79,11 +79,13 @@ impl Verify {
 ///
 /// ```
 /// # use alchemy_domain_test::prelude::*;
-/// # use alchemy_domain_test::story::{Probe, Violation};
+/// # use alchemy_domain_test::story::{AsProvided, Probe, Violation};
 /// # use bank_domain::*;
 /// # use alchemy_domain_test::model::DefinitionError;
 /// #[story]
-/// async fn the_total_is_never_negative(probe: &mut Probe<'_>) -> Result<(), Violation> {
+/// async fn the_total_is_never_negative(
+///     probe: &mut Probe<'_, AsProvided>,
+/// ) -> Result<(), Violation> {
 ///     let total = probe.query(AccountTotal, ForAccount { account: "a-1" }).await?;
 ///     if total.total < 0 {
 ///         return Err(Violation::new(format!("the total is {:?}", total.total)));
@@ -175,15 +177,15 @@ impl<D: Driver, Ref> Verify<OfDriver<'_, D, Ref>> {
     /// What the system must hold, named: an `async` closure (or `async fn`)
     /// that asks the system's queries through a [`Probe`] and says why not
     /// with a [`Violation`]. It is checked on every fresh session and after every
-    /// command, so it must only ask. Its probe names what it carries, `X`,
-    /// and asks with the values provided last: a query of a context they lack
-    /// dies, as the system does. The same check is a story's
+    /// command, so it must only ask. Its probe is a [`Probe<'_, AsProvided>`](AsProvided):
+    /// it asks with the values provided last, and a query of a context they
+    /// lack dies, as the system does. The same check is a story's
     /// [`holds`](crate::story::Story::holds) step, which its counterexample
-    /// ends with. A closure names its probe's type, as nothing else does:
+    /// ends with: a check both run is generic over what its probe carries
+    /// (see [`AsProvided`]).
     ///
     /// ```
     /// # use alchemy_domain_test::prelude::*;
-    /// # use alchemy_domain_test::story::Probe;
     /// # use bank_domain::*;
     /// # use alchemy_domain_test::model::DefinitionError;
     /// #[story]
@@ -191,7 +193,7 @@ impl<D: Driver, Ref> Verify<OfDriver<'_, D, Ref>> {
     ///     Verify::driver(&InMemory::new(bank()?))
     ///         .provide(CurrentActor::Customer("sam"))
     ///         .commands([act(DepositMoney { account_id: "a-1", amount: 50 })])
-    ///         .invariant("ATotalIsAnswered", async |probe: &mut Probe<'_>| {
+    ///         .invariant("ATotalIsAnswered", async |probe| {
     ///             probe.query(AccountTotal, ForAccount { account: "a-1" }).await?;
     ///             Ok(())
     ///         })
@@ -200,12 +202,12 @@ impl<D: Driver, Ref> Verify<OfDriver<'_, D, Ref>> {
     ///     Ok(())
     /// }
     /// ```
-    pub fn invariant<X: Provided>(
+    pub fn invariant(
         mut self,
         name: &str,
-        check: impl AsyncFn(&mut Probe<'_, X>) -> Result<(), Violation> + 'static,
+        check: impl AsyncFn(&mut Probe<'_, AsProvided>) -> Result<(), Violation> + 'static,
     ) -> Self {
-        let check = probe_check(None, check);
+        let check = as_provided(check);
         self.of.invariants.push(Claim { name: Name::new(name), check });
         self
     }

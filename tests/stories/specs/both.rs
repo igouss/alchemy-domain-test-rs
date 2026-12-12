@@ -3,6 +3,8 @@
 
 use super::{crud_bank, model_bank, open};
 use crate::snapshot::assert_snapshot;
+use alchemy_domain_test::driver::Driver;
+use alchemy_domain_test::dynamic::{DynStory, Halt};
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::query::{Page, PageOptions};
 use alchemy_domain_test::story::BlackBox;
@@ -212,4 +214,43 @@ fn in_memory_a_story_of_what_a_client_sees_asserts_no_real_external_call() {
         .replied(Balance { balance: 4_000 })
         .check_on(&bank);
     assert_eq!(calls.get(), 1);
+}
+
+/// An invariant's probe asks each query with the values the run provided last, on either bank:
+/// `AccountMovements` is asked as sam, so it never dies (an inline closure names no type). A
+/// dynamic story's check provided nothing asks it without an actor, and it dies, as the system does.
+#[test]
+#[story]
+fn a_dynamic_checks_probe_asks_with_what_the_run_provided() {
+    fn asks_as_sam<D: Driver>(bank: &D) {
+        Verify::driver(bank)
+            .provide(CurrentActor::Customer("sam"))
+            .commands([
+                act(open("a-1", "sam")),
+                act(DepositMoney { account_id: "a-1", amount: 10 }),
+            ])
+            .invariant("MovementsAreAsked", async |probe| {
+                let a1 = ForAccount { account: "a-1" };
+                let _ = probe.query_page(AccountMovements, a1, PageOptions::new()).await;
+                Ok(())
+            })
+            .walks(0, 0)
+            .check();
+    }
+    asks_as_sam(&crud_bank());
+    asks_as_sam(&model_bank());
+    let halted = DynStory::new()
+        .holds("MovementsAreAsked", async |probe| {
+            let a1 = ForAccount { account: "a-1" };
+            probe.query_page(AccountMovements, a1, PageOptions::new()).await?;
+            Ok(())
+        })
+        .outcome_on(&model_bank());
+    let Err(Halt::Failed(failed)) = halted else {
+        panic!("expected the check to fail, got {halted:?}");
+    };
+    assert_eq!(
+        failed.reason(),
+        "Holds: MovementsAreAsked asked a query that died: AccountMovements needs the request context CurrentActor, and was asked without it"
+    );
 }

@@ -22,19 +22,24 @@ Up: [README.md](../README.md)
   reads any service it is given, while the story carries it, so until a command that declares a context is sent
   with its own. <!-- test: src/verify/tests/driver_contexts.rs::a_value_no_command_declares_is_carried_until_a_command_is_sent_with_its_own --> Each value is a `RequestContext`, what a story provides, so a counterexample
   pastes; more contexts than four, which no story carries as one value, fail the verification. <!-- test: src/verify/tests/driver.rs::what_is_provided_reaches_every_command_query_and_check_and_starts_each_story --> <!-- test: src/verify/tests/driver_contexts.rs::more_contexts_than_a_story_carries_as_one_value_fail_the_verification --> An
-  invariant's probe names what it carries (`Probe<'_, CurrentActor>`; `Probe<'_>` carries nothing, and an
-  inline closure names it: `async |probe: &mut Probe<'_>|`), and asks with the values provided last: a query of
-  a context they lack dies, as the system does. A driver that does not
+  invariant's probe is a `Probe<'_, AsProvided>`, which carries nothing typed and asks with the values provided
+  last: a query of a context they lack dies, as the system does (an inline closure names no type). A check the
+  counterexample's `.holds(..)` runs too is generic over what its probe carries, as below, since that story's
+  probe carries what the story was provided last. A driver that does not
   know its commands' types (`declares` is `None`, the default of a hand-written `Driver`) sends everything with
   the last value given of each type. <!-- test: src/verify/tests/driver_contexts.rs::a_driver_that_knows_no_command_sends_everything_with_the_last_value_given_of_each_type -->
 
 ```rust
+# use alchemy_domain_test::context::CarriesFor;
 # use alchemy_domain_test::driver::AppDriver;
 # use alchemy_domain_test::prelude::*;
 # use alchemy_domain_test::query::PageOptions;
 # use alchemy_domain_test::story::{Probe, Violation};
 # use todo_service::*;
-async fn the_counts_add_up(probe: &mut Probe<'_>) -> Result<(), Violation> {
+async fn the_counts_add_up<X>(probe: &mut Probe<'_, X>) -> Result<(), Violation>
+where
+    X: CarriesFor<(), Todos> + CarriesFor<(), TodoCounts>,   // an invariant's probe, or a story's
+{
     let mut listed: Vec<Todo> = Vec::new();   // the todos, a page at a time
     let mut page = PageOptions::new().take(3);
     loop {

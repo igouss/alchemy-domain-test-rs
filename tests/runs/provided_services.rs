@@ -1,6 +1,6 @@
 //! Services a policy provides around a send reach the command's `decide` when it declares them;
 //! the story's own do not, as a policy runs in no request of the story's. A saga run sends with
-//! what it was started with.
+//! what it was started with: from a story, what the saga declares of what the story carries.
 
 use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::prelude::*;
@@ -222,5 +222,87 @@ fn a_context_a_command_does_not_declare_does_not_reach_its_step() {
     assert_eq!(
         report.to_string(),
         "  ✓ Door.AKnockCarriesNoActor (transition): checked, looked at 12 times\n  2 sequences run"
+    );
+}
+
+/// A story starts a saga's run with what the saga declares of what the story carries, and nothing
+/// else of it, as upstream's run sees none of what a story provides: `Doorman` declares nothing,
+/// so the `Open` it sends goes without the actor the story carries, and dies.
+#[test]
+#[story]
+fn a_saga_that_declares_nothing_is_started_with_nothing_the_story_carries() {
+    let model = Model::builder("House").aggregate(Door).saga(Doorman, |_| Doorman).build();
+    let failed = Story::new()
+        .provide(CurrentActor::System("bank"))
+        .start(Doorman, "front", ())
+        .outcome_on(&InMemory::new(model.expect("the house is well defined")))
+        .expect_err("Open is sent without an actor");
+    assert_eq!(
+        failed.reason(),
+        "saga Doorman run front died with Open needs the request context CurrentActor, and was sent without it, which no step asserts"
+    );
+}
+
+/// Opens the door it runs for, as the actor it is started with.
+#[derive(Debug, Saga)]
+#[saga(context = CurrentActor)]
+struct Doorkeeper;
+
+impl Executes<Doorkeeper> for Doorkeeper {
+    async fn run(&self, cx: Effects, door: String, (): ()) -> Result<(), Never> {
+        let _ = cx.send(Open { door }).await;
+        Ok(())
+    }
+}
+
+/// Starts a doorkeeper when someone knocks: as the system, or as no one.
+#[derive(Clone, Policy)]
+#[policy(sources(Door))]
+struct Porter {
+    as_the_system: bool,
+}
+
+impl Reacts<Door> for Porter {
+    fn reacts_to(event: &DoorEvent) -> bool {
+        *event == DoorEvent::Knocked
+    }
+
+    async fn react(&self, cx: Effects, trigger: Trigger<Door>) {
+        let cx =
+            if self.as_the_system { cx.with(CurrentActor::System("Porter".into())) } else { cx };
+        cx.start(Doorkeeper, trigger.source.id(), ()).await;
+    }
+}
+
+fn lodge(as_the_system: bool) -> InMemory {
+    InMemory::new(
+        Model::builder("Lodge")
+            .aggregate(Door)
+            .policy(move |_| Porter { as_the_system })
+            .saga(Doorkeeper, |_| Doorkeeper)
+            .build()
+            .expect("the lodge is well defined"),
+    )
+}
+
+/// A policy starts a saga's run with what it provides, and a run started without a request
+/// context its saga declares dies before it runs, as a command sent without one dies before it
+/// is decided.
+#[test]
+#[story]
+fn a_saga_started_without_the_context_it_declares_dies_before_it_runs() {
+    Story::new()
+        .when(Knock { door: "front" })
+        .then(&Door::at("front"), [DoorEvent::Knocked, DoorEvent::Opened])
+        .saga(Doorkeeper, "front", SagaStatus::Completed(()))
+        .check_on(&lodge(true));
+    let failed = Story::new()
+        .when(Knock { door: "front" })
+        .then(&Door::at("front"), [DoorEvent::Knocked])
+        .outcome_on(&lodge(false))
+        .expect_err("the doorkeeper is started without an actor");
+    assert_eq!(
+        failed.reason(),
+        "saga Doorkeeper run front died with Doorkeeper needs the request context CurrentActor, and was started without it, which no step asserts"
     );
 }

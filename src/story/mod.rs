@@ -96,7 +96,7 @@ mod typed;
 
 pub use expected::{Expected, IntoExpected, any_order, in_order};
 pub use literal::{ArrayLiteral, FloatLiteral, IntLiteral, StrLiteral};
-pub use probe::{Probe, Unanswered, Violation};
+pub use probe::{AsProvided, Probe, Unanswered, Violation};
 pub use report::{StepKind, StepReport, StepStatus, StoryFailure};
 pub use script::{Expects, ScriptStep};
 pub use step::{Quietly, Sent};
@@ -110,7 +110,7 @@ use dyn_story::RewriteStep;
 pub(crate) use dyn_story::{answered, checked, rows_of};
 use expected::ExpectedEvents;
 use explore::{explore, settle};
-pub(crate) use probe::{InSession, ProbeCheck, probe_check};
+pub(crate) use probe::{InSession, ProbeCheck, as_provided, probe_check};
 use probe::{Session, check_holds};
 use replies::{QueryAnswer, ReadAnswer, Replies};
 use report::{Fail, StepFailed, failing, step_reports};
@@ -121,8 +121,8 @@ pub(crate) use session::run_session;
 pub(crate) use step::Outcome;
 use step::{
     Carried, CheckEmitted, CheckEntries, CheckResources, Checking, Computes, Ending, Expectation,
-    Op, Provider, Revising, SagaCheck, Shown, StartSaga, StreamId, named, one_line, shown,
-    shown_events, summarize, summarize_all, with_carried,
+    Op, Provider, Revising, SagaCheck, Shown, StreamId, named, one_line, shown, shown_events,
+    summarize, summarize_all, with_carried,
 };
 pub(crate) use step::{
     Check, ClientRead, Expecting, QueryExpect, QueryStep, ReadExpect, ReadStep, Sending, Step,

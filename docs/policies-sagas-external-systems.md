@@ -44,10 +44,17 @@ A policy is registered by a factory that gets the run's `Resources`, `.policy(|_
 and a compaction are named elsewhere (by a story's steps, by `Effects`, by a host), so each is declared apart
 from what runs it, as upstream's `make` is apart from its `toLayer`: the declaration is a unit type,
 `#[derive(Saga)] #[saga(input = TransferInput, rejection = TransferRefused)] struct ExecuteTransfer;` (its input,
-output and rejection, `()`, `()` and `Never` unless it says; a run waits on a `#[derive(Signal)]`), and its implementation
+output, rejection and context, `()`, `()`, `Never` and `()` unless it says; a run waits on a `#[derive(Signal)]`), and its implementation
 is any type that `Executes<ExecuteTransfer>`, registered with its factory,
 `.saga(ExecuteTransfer, |r| Transfers { ledger: r.shared() })`, or `.saga(ExecuteTransfer, |_| ExecuteTransfer)`
 for a declaration that runs itself. Queries (`Answers<Q>`) and compactions (`Compacts<C>`) are the same.
+
+A run is started with the request contexts its saga declares (`#[saga(context = Operator)]`) and sends with them: a
+story's `start` takes them from what it carries and gives the run nothing else of it, as upstream's run sees none of
+what a story provides, and one the story does not carry does not compile. <!-- test: tests/stories/story/carriers.rs::a_saga_is_started_with_the_part_it_declares_of_what_the_story_carries --> <!-- test: tests/runs/provided_services.rs::a_saga_that_declares_nothing_is_started_with_nothing_the_story_carries --> <!-- test: src/story/typed/sagas.rs - story::typed::sagas::Story<R,L,X>::start (compile fail) --> A policy, a saga or a
+host starts it with what it was given, and a run started without one it declares dies before it runs
+(`Doorkeeper needs the request context CurrentActor, and was started without it`). <!-- test: tests/runs/provided_services.rs::a_saga_started_without_the_context_it_declares_dies_before_it_runs --> A command a run a story
+started sends that declares more than its saga does dies, as a policy's does. <!-- test: tests/stories/story/carriers.rs::a_command_a_saga_sends_that_declares_more_than_the_saga_dies -->
 
 `Effects` sends commands, calls operations, starts sagas, schedules commands, reads state and views, and in a
 saga sleeps and waits for signals (`cx.wait_for(Approval, timeout)`). See `examples/bank` for a bank with views,

@@ -1,8 +1,7 @@
 //! A dynamic story's steps about sagas: `start`, `signal` and `saga`.
 
 use crate::dynamic::{Key, Name, Val};
-use crate::model::Services;
-use crate::runtime::{RunStatus, Shared, Starting, start};
+use crate::runtime::RunStatus;
 use crate::saga::{SagaExpected, saga_status_val};
 use crate::story::Step;
 use std::fmt::Debug;
@@ -14,30 +13,11 @@ impl DynStory {
     /// Start a saga run from outside the model (a policy starts the ones the
     /// model's events cause).
     pub fn start(self, saga: impl Into<Name>, key: &str, input: Val) -> Self {
-        self.start_on(Key::named(saga), key, input)
-    }
-
-    pub(in crate::story) fn start_on(self, saga: Key, key: &str, input: Val) -> Self {
-        let run = key.to_string();
-        let name = saga.name.clone();
         self.step(Step::Start {
-            saga,
+            saga: Key::named(saga),
             key: key.to_string(),
-            start: Rc::new(move |rt: &Shared, services: &Services| {
-                // Its own flow; it links to the span the story runs in, if any.
-                let parent = rt.setup.telemetry.story_span().cloned();
-                start(
-                    rt,
-                    Starting {
-                        saga: &name,
-                        key: run.clone(),
-                        input: input.clone(),
-                        services,
-                        correlation: None,
-                        parent,
-                    },
-                );
-            }),
+            input,
+            carried: None,
         })
     }
 

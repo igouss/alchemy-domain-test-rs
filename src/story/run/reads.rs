@@ -196,13 +196,13 @@ impl Session for InRun<'_> {
         query: &'b Key,
         input: &'b Val,
         page: &'b PageOptions,
-        carried: Option<&'b Services>,
+        carried: &'b Services,
     ) -> DriverFuture<'b, Exit<Val, Val>> {
         let asked = match self.rt.setup.model.query_of(query) {
             Err(why) => Exit::Die(Defect::new(why.to_string())),
             Ok(at) => {
                 let parent = self.parent.clone();
-                let services = &with_carried(self.services, carried);
+                let services = &self.services.clone().overlaid(carried);
                 let asking = Asking { query: at, input, page, services, parent };
                 ask(self.rt, asking).unwrap_or_else(|fault| {
                     let defect = fault.defect();

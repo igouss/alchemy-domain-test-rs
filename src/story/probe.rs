@@ -2,7 +2,7 @@
 //! a story or a verification runs, typed by each query's own types and by
 //! what the story carries.
 
-use crate::context::CarriesFor;
+use crate::context::{CarriesFor, Context};
 use crate::driver::{Driver, DriverFuture};
 use crate::dynamic::{Key, Val};
 use crate::message::{Defect, Exit, Message, short_type_name};
@@ -11,7 +11,7 @@ use crate::query::{Page, PageOptions, PagedQuery, Query};
 use std::fmt;
 use std::rc::Rc;
 
-use super::{Carrying, with_carried};
+use super::Carrying;
 
 /// Asks a system's queries, typed, in the session a story's [`holds`](super::Story::holds)
 /// step or a driver verification's invariant runs in. A check reads the
@@ -21,9 +21,9 @@ use super::{Carrying, with_carried};
 /// are: a query that declares a request context is asked with what `X`
 /// carries of it, and one that declares what `X` does not carry does not
 /// compile (see [`CarriesFor`]). A driver verification's invariant and a
-/// [`DynStory`](crate::dynamic::DynStory)'s check name `X` themselves:
-/// their probe asks with the values the run provided last, and a query of
-/// what they lack dies as the system does.
+/// [`DynStory`](crate::dynamic::DynStory)'s check carry nothing typed: their
+/// probe is a `Probe<'_, AsProvided>`, which asks with the values the run
+/// provided last, and a query of what they lack dies as the system does.
 ///
 /// A query that dies (the driver has no handler for it, its handler
 /// died, it answered a value of another type) is a death of the system,
@@ -34,8 +34,40 @@ use super::{Carrying, with_carried};
 pub struct Probe<'a, X = ()> {
     session: &'a mut dyn Session,
     died: Option<Defect>,
-    /// What the story carries; none for a verification's or a dynamic story's check.
-    carried: Option<Carrying<X>>,
+    carried: Carrying<X>,
+}
+
+/// What a dynamic check's [`Probe`] carries: nothing of its own, so it
+/// asks each query with what the run provided, and one of what the run
+/// lacks dies at run time. A driver verification's invariant and a
+/// [`DynStory`](crate::dynamic::DynStory)'s check are given a
+/// `Probe<'_, AsProvided>`. A check that a story's `holds` runs too is
+/// generic over what its probe carries:
+///
+/// ```
+/// # use alchemy_domain_test::context::CarriesFor;
+/// # use alchemy_domain_test::dynamic::DynStory;
+/// # use alchemy_domain_test::prelude::*;
+/// # use alchemy_domain_test::story::{Probe, Violation};
+/// # use bank_domain::{AccountTotal, ForAccount};
+/// #[story]
+/// async fn the_total_is_answered<X: CarriesFor<(), AccountTotal>>(
+///     probe: &mut Probe<'_, X>,
+/// ) -> Result<(), Violation> {
+///     probe.query(AccountTotal, ForAccount { account: "a-1" }).await?;
+///     Ok(())
+/// }
+///
+/// let _ = Story::new().holds("TheTotalIsAnswered", the_total_is_answered);
+/// let _ = DynStory::new().holds("TheTotalIsAnswered", the_total_is_answered);
+/// ```
+#[derive(Debug)]
+pub struct AsProvided;
+
+impl<X: Context, W: 'static> CarriesFor<X, W> for AsProvided {
+    fn carried_for(&self) -> Services {
+        Services::default()
+    }
 }
 
 impl<X> fmt::Debug for Probe<'_, X> {
@@ -87,8 +119,8 @@ impl<X> Probe<'_, X> {
         X: CarriesFor<Q::Context, Q>,
     {
         let input = Val::new(input);
-        let carried = self.carried.as_ref().map(Carrying::read_by::<Q::Context, Q>);
-        let asked = self.session.ask(&Key::query::<Q>(), &input, &page, carried.as_ref()).await;
+        let carried = self.carried.read_by::<Q::Context, Q>();
+        let asked = self.session.ask(&Key::query::<Q>(), &input, &page, &carried).await;
         match asked {
             Exit::Success(answer) => match answer.downcast_ref::<T>() {
                 Some(answer) => Ok(answer.clone()),
@@ -201,9 +233,9 @@ pub(crate) type ProbeCheck = Rc<
 >;
 
 /// An `async` check, erased: its probe asks with what `carried` carries of
-/// what each query declares, or with the session's services alone.
+/// what each query declares, laid over the session's services.
 pub(crate) fn probe_check<X: 'static>(
-    carried: Option<Carrying<X>>,
+    carried: Carrying<X>,
     check: impl AsyncFn(&mut Probe<'_, X>) -> Result<(), Violation> + 'static,
 ) -> ProbeCheck {
     let check = Rc::new(check);
@@ -217,6 +249,13 @@ pub(crate) fn probe_check<X: 'static>(
     })
 }
 
+/// A dynamic check, erased: its probe asks with what the run provided.
+pub(crate) fn as_provided(
+    check: impl AsyncFn(&mut Probe<'_, AsProvided>) -> Result<(), Violation> + 'static,
+) -> ProbeCheck {
+    probe_check(Carrying::Value(Rc::new(AsProvided)), check)
+}
+
 /// What a probe asks through: the system's queries, in one of its sessions,
 /// with the services provided so far and what a query takes of what the
 /// story carries laid over them.
@@ -226,7 +265,7 @@ pub(crate) trait Session {
         query: &'b Key,
         input: &'b Val,
         page: &'b PageOptions,
-        carried: Option<&'b Services>,
+        carried: &'b Services,
     ) -> DriverFuture<'b, Exit<Val, Val>>;
 }
 
@@ -243,10 +282,10 @@ impl<D: Driver> Session for InSession<'_, D> {
         query: &'b Key,
         input: &'b Val,
         page: &'b PageOptions,
-        carried: Option<&'b Services>,
+        carried: &'b Services,
     ) -> DriverFuture<'b, Exit<Val, Val>> {
         Box::pin(async move {
-            let services = with_carried(self.services, carried);
+            let services = self.services.clone().overlaid(carried);
             self.driver.query(self.session, query, input, page, &services).await
         })
     }

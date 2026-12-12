@@ -5,6 +5,7 @@
 //! which policies and sagas call.
 
 use crate::block::Block;
+use crate::context::{Context, started_without};
 use crate::dynamic::{
     Fault, Name, OperationAdapter, OperationKey, OperationRef, SagaHandler, SagaSpec, Val,
 };
@@ -19,8 +20,8 @@ use std::marker::PhantomData;
 use std::rc::Rc;
 
 /// Declares a [`Saga`](trait@Saga) as `#[saga(..)]` says: its `input`,
-/// `output` and `rejection`, `()`, `()` and [`Never`](crate::message::Never)
-/// unless it says; and its `name`, the type's unless it says, as its [`Block`].
+/// `output`, `rejection` and `context`, `()`, `()`, [`Never`](crate::message::Never)
+/// and `()` unless it says; and its `name`, the type's unless it says, as its [`Block`].
 ///
 /// ```
 /// # use alchemy_domain_test::prelude::*;
@@ -48,6 +49,16 @@ use std::rc::Rc;
 /// # use alchemy_domain_test::prelude::*;
 /// #[derive(Debug, Saga)]
 /// #[saga(input = String, rejection = Never)]
+/// struct Settle;
+/// ```
+///
+/// And a run that is started with no request context declares none
+/// (`context = ()` is refused):
+///
+/// ```compile_fail
+/// # use alchemy_domain_test::prelude::*;
+/// #[derive(Debug, Saga)]
+/// #[saga(input = String, context = ())]
 /// struct Settle;
 /// ```
 #[cfg(feature = "derive")]
@@ -79,8 +90,8 @@ pub use alchemy_domain_derive::Saga;
 pub use alchemy_domain_derive::Signal;
 
 /// What a saga declares: a process with steps and waits, keyed by what it
-/// is about, its input, its output and how a run is refused (upstream's
-/// `Saga.make`). Starting it again with the same key is the same run. A
+/// is about, its input, its output, how a run is refused (upstream's
+/// `Saga.make`) and the request contexts a run is started with. Starting it again with the same key is the same run. A
 /// saga is a unit type, `struct Transfer;`, named by its value:
 /// `cx.start(Transfer, key, input)`, `.saga(Transfer, key, expected)`.
 ///
@@ -97,6 +108,15 @@ pub trait Saga: Block + Sized + 'static {
     type Output: Message;
     /// Every way a run is refused: an enum, or [`Never`](crate::message::Never).
     type Rejection: Message;
+    /// The request contexts a run is started with, and sends its commands
+    /// with: `()` for none, one [`RequestContext`](crate::context::RequestContext),
+    /// or a tuple of them. A story's [`start`](crate::story::Story::start)
+    /// takes them from what the story carries, and gives the run those
+    /// alone, so a command that run sends that declares one the saga does
+    /// not dies, as a policy's does. A policy, a saga or a host starts it
+    /// with what it was given, and a run started without one it declares
+    /// dies before it runs.
+    type Context: Context;
 }
 
 /// A model's implementation of the saga `S`: what each of its runs does.
@@ -396,6 +416,9 @@ pub(crate) fn saga_spec<S: Saga, H: Executes<S>>(
                     let why = format!("{} was started with another input type", S::NAME);
                     return die(cx.runtime(), why).await;
                 };
+                if let Err(missing) = S::Context::read(cx.services()) {
+                    return die(cx.runtime(), started_without(S::NAME, &missing)).await;
+                }
                 Executes::<S>::run(&*saga, cx, key, input).await.map(Val::new).map_err(Val::new)
             })
         });

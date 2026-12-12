@@ -7,8 +7,8 @@
 //! command sent without one it declares dies before it is decided.
 //!
 //! A [`Story`](crate::story::Story) says in its type what it carries: what
-//! its last `provide` gave it, a [`Provided`] value. A step that sends, asks
-//! or reads what declares a context compiles only after a `provide` of a
+//! its last `provide` gave it, a [`Provided`] value. A step that sends, asks,
+//! reads or starts what declares a context compiles only after a `provide` of a
 //! value that [`Carries`] it, as upstream's type checker refuses a story that
 //! does not provide it, and the step takes the context from that value
 //! through that same impl.
@@ -24,7 +24,7 @@ use std::rc::Rc;
 /// A type a request carries as its context, such as the current actor
 /// (upstream's `Domain.RequestContext`): `impl RequestContext for CurrentActor {}`.
 /// A story, a host's caller and `Verify` provide it; a policy or a saga
-/// provides it to the commands it sends. It is a value, cloned into each
+/// provides it to the commands it sends and the sagas it starts. It is a value, cloned into each
 /// request that is sent with it.
 pub trait RequestContext: Clone + fmt::Debug + 'static {}
 
@@ -44,9 +44,8 @@ pub trait RequestContext: Clone + fmt::Debug + 'static {}
 )]
 pub trait Provided: sealed::Provided + fmt::Debug + 'static {
     /// `services`, with what it provides of itself to a step that declares
-    /// no request context (a `holds` check's queries, a saga it starts): a
-    /// request context itself, each of a tuple's, and a [`Carrier`] of
-    /// several under its own type, which no command declares.
+    /// no request context: a request context itself, each of a tuple's, and
+    /// a [`Carrier`] of several under its own type, which no command declares.
     fn contexts(self: Rc<Self>, services: Services) -> Services;
 }
 
@@ -130,23 +129,25 @@ impl<T: RequestContext> Carries<T> for T {
     }
 }
 
-/// What a story's step that sends, asks or reads `W` needs: that the story
-/// carries `X`, what `W` declares. Every story that [`Carries`] `X` has it,
-/// and one whose `provide_with` computes `X` at each `when` has it for a
-/// command (see [`Computed`]).
+/// What a story's step that sends, asks, reads or starts `W` needs: that
+/// the story carries `X`, what `W` declares. Every story that [`Carries`]
+/// `X` has it, and one whose `provide_with` computes `X` at each `when` has
+/// it for a command (see [`Computed`]). A dynamic check's probe has it for
+/// every `X`, and asks with what the run provided (see
+/// [`AsProvided`](crate::story::AsProvided)).
 #[diagnostic::on_unimplemented(
     message = "`{W}` needs `.provide({X})` before it",
     label = "sent, asked or read by a story that does not carry `{X}`",
     note = "a story carries what its last `.provide(..)` gave it: provide a `{X}`, or a value that carries it, before this step"
 )]
 pub trait CarriesFor<X: Context, W>: 'static {
-    /// Each request context `X` declares, as the story carries it for `W`.
-    fn carried_for(&self) -> X;
+    /// Each request context `X` declares, as the story carries it for `W`, provided.
+    fn carried_for(&self) -> Services;
 }
 
 impl<S: Carries<X>, X: Context, W> CarriesFor<X, W> for S {
-    fn carried_for(&self) -> X {
-        self.carried()
+    fn carried_for(&self) -> Services {
+        self.carried().provide(Services::default())
     }
 }
 
@@ -158,13 +159,15 @@ impl<S: Carries<X>, X: Context, W> CarriesFor<X, W> for S {
 pub struct Computed<T>(pub(crate) T);
 
 impl<T: RequestContext, C: Command<Context = T>> CarriesFor<T, C> for Computed<T> {
-    fn carried_for(&self) -> T {
-        self.0.clone()
+    fn carried_for(&self) -> Services {
+        self.0.provide(Services::default())
     }
 }
 
 impl<T: RequestContext, W: 'static> CarriesFor<(), W> for Computed<T> {
-    fn carried_for(&self) {}
+    fn carried_for(&self) -> Services {
+        Services::default()
+    }
 }
 
 /// The request contexts a command or a query declares: `()` for none, one
@@ -245,6 +248,15 @@ pub(crate) fn asked_without(of: &str, missing: &ContextKey) -> Defect {
 /// context `missing` dies.
 pub(crate) fn read_without(of: &str, missing: &ContextKey) -> Defect {
     Defect::new(format!("{of} needs the request context {}, and was read without it", missing.name))
+}
+
+/// How a run of the saga `of` started without the request context
+/// `missing` dies.
+pub(crate) fn started_without(of: &str, missing: &ContextKey) -> Defect {
+    Defect::new(format!(
+        "{of} needs the request context {}, and was started without it",
+        missing.name
+    ))
 }
 
 impl Context for () {

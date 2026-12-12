@@ -10,7 +10,7 @@ use crate::aggregate::{Aggregate, Ref};
 use crate::dynamic::{Advance, ClockAt, Key, Name, ServiceKey, StreamRef, StreamSpec, Val};
 use crate::message::Exit;
 use crate::model::Services;
-use crate::runtime::{RunStatus, Shared};
+use crate::runtime::RunStatus;
 use std::any::Any;
 use std::rc::Rc;
 
@@ -89,9 +89,6 @@ pub(super) type Provider = Computes<Rc<dyn Any>>;
 
 /// What computes a value from the command about to be sent, or says why it could not.
 pub(crate) type Computes<T> = Rc<dyn Fn(&Sent<'_>) -> Result<T, String>>;
-
-/// Starts a saga run on the runtime, with the services provided so far.
-pub(super) type StartSaga = dyn Fn(&Shared, &Services);
 
 #[derive(Clone)]
 pub(crate) enum Step {
@@ -178,7 +175,11 @@ pub(crate) enum Step {
     Start {
         saga: Key,
         key: String,
-        start: Rc<StartSaga>,
+        input: Val,
+        /// What a typed story's `start` gives the run: the request contexts
+        /// its saga declares, as the story carries them. None in a dynamic
+        /// story, whose run is given the services provided so far.
+        carried: Option<Services>,
     },
     Signal {
         saga: Key,

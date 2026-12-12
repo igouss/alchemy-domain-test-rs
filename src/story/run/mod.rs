@@ -117,7 +117,9 @@ impl<'a> StoryRun<'a, '_> {
             Step::Call { op, check } => self.call(op, check, fail),
             Step::Answer { op, answer } => self.answer(op, answer, fail).await,
             Step::Returned { op, expected } => self.returned(op, expected, fail),
-            Step::Start { saga, start, .. } => self.start(saga, &**start, fail).await,
+            Step::Start { saga, key, input, carried } => {
+                self.start(saga, key, input, carried.as_ref(), fail).await
+            }
             Step::Signal { saga, key, signal, value } => {
                 self.signal(saga, key, signal, value, fail).await
             }

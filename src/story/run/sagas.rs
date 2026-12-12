@@ -1,20 +1,33 @@
 //! The steps about sagas: `start`, `signal` and `saga`.
 
 use crate::dynamic::{Key, Name, Val};
-use crate::runtime::{RunKey, RunStatus, SignalKey};
-use crate::story::{SagaCheck, StartSaga, StepFailed};
+use crate::model::Services;
+use crate::runtime::{RunKey, RunStatus, SignalKey, Starting, start};
+use crate::story::{SagaCheck, StepFailed};
 
 use super::{Fail, StoryRun};
 
 impl StoryRun<'_, '_> {
+    /// Start a run of the saga under `key`, given `carried`, or what was
+    /// provided so far: its own flow, linked to the span the story runs in.
     pub(super) async fn start(
         &mut self,
         saga: &Key,
-        start: &StartSaga,
+        key: &str,
+        input: &Val,
+        carried: Option<&Services>,
         fail: impl Fail,
     ) -> Result<(), StepFailed> {
         self.known(|model| model.saga_of(saga), fail)?;
-        start(self.rt, &self.provided);
+        let starting = Starting {
+            saga: &saga.name,
+            key: key.to_string(),
+            input: input.clone(),
+            services: carried.unwrap_or(&self.provided),
+            correlation: None,
+            parent: self.rt.setup.telemetry.story_span().cloned(),
+        };
+        start(self.rt, starting);
         self.settle().await
     }
 

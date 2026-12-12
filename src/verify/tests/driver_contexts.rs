@@ -8,7 +8,7 @@ use crate::model::Services;
 use crate::prelude::*;
 use crate::query::PageOptions;
 use crate::snapshot::assert_snapshot;
-use crate::story::{Probe, Violation};
+use crate::story::{AsProvided, Probe, Violation};
 use alchemy_domain_derive::story;
 use std::future::ready;
 
@@ -247,7 +247,7 @@ fn waver(services: &Services) -> String {
 }
 
 /// Sam waves, as the system answers it.
-async fn sam_waves(probe: &mut Probe<'_>) -> Result<(), Violation> {
+async fn sam_waves(probe: &mut Probe<'_, AsProvided>) -> Result<(), Violation> {
     let who = probe.query(Waving, ()).await?;
     (who == "sam").then_some(()).ok_or_else(|| Violation::new(format!("{who} waves")))
 }

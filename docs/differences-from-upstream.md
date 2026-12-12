@@ -17,6 +17,9 @@ difference, and [Beyond upstream](beyond-upstream.md) what the port adds.
   carries each. A host's send,
   query or read, and a dynamic story's, made without it dies as it runs, naming it: what a host's caller carries
   is laid over what the host provides, and only the run knows both.
+- A saga declares the request contexts its run is started with (`#[saga(context = ..)]`), where upstream's handler
+  requires them of the Layer it is built with: a story's `start` gives the run those of what it carries and nothing
+  else of it, as upstream's run sees none of what a story provides; a run started without one dies before it runs.
 - `Verify` sends the command values it is given rather than values a solver picks from the code, and runs
   every policy (no `allow.skipped`); a search whose budget runs out fails.
 - Beyond upstream: drivers, `App`, black-box stories on any driver, `holds` and `Probe`, and

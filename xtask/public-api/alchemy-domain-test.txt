@@ -196,9 +196,9 @@ pub const alchemy_domain_test::block::Block::NAME: &'static str
 pub mod alchemy_domain_test::context
 pub struct alchemy_domain_test::context::Computed<T>(_)
 impl<T: alchemy_domain_test::context::RequestContext, C: alchemy_domain_test::aggregate::Command<Context = T>> alchemy_domain_test::context::CarriesFor<T, C> for alchemy_domain_test::context::Computed<T>
-pub fn alchemy_domain_test::context::Computed<T>::carried_for(&self) -> T
+pub fn alchemy_domain_test::context::Computed<T>::carried_for(&self) -> alchemy_domain_test::model::Services
 impl<T: alchemy_domain_test::context::RequestContext, W: 'static> alchemy_domain_test::context::CarriesFor<(), W> for alchemy_domain_test::context::Computed<T>
-pub fn alchemy_domain_test::context::Computed<T>::carried_for(&self)
+pub fn alchemy_domain_test::context::Computed<T>::carried_for(&self) -> alchemy_domain_test::model::Services
 impl<T: core::fmt::Debug> core::fmt::Debug for alchemy_domain_test::context::Computed<T>
 pub fn alchemy_domain_test::context::Computed<T>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct alchemy_domain_test::context::ContextKey
@@ -237,13 +237,15 @@ pub fn S::carried(&self)
 impl<T: alchemy_domain_test::context::RequestContext> alchemy_domain_test::context::Carries<T> for T
 pub fn T::carried(&self) -> T
 pub trait alchemy_domain_test::context::CarriesFor<X: alchemy_domain_test::context::Context, W>: 'static
-pub fn alchemy_domain_test::context::CarriesFor::carried_for(&self) -> X
+pub fn alchemy_domain_test::context::CarriesFor::carried_for(&self) -> alchemy_domain_test::model::Services
 impl<S: alchemy_domain_test::context::Carries<X>, X: alchemy_domain_test::context::Context, W> alchemy_domain_test::context::CarriesFor<X, W> for S
-pub fn S::carried_for(&self) -> X
+pub fn S::carried_for(&self) -> alchemy_domain_test::model::Services
 impl<T: alchemy_domain_test::context::RequestContext, C: alchemy_domain_test::aggregate::Command<Context = T>> alchemy_domain_test::context::CarriesFor<T, C> for alchemy_domain_test::context::Computed<T>
-pub fn alchemy_domain_test::context::Computed<T>::carried_for(&self) -> T
+pub fn alchemy_domain_test::context::Computed<T>::carried_for(&self) -> alchemy_domain_test::model::Services
 impl<T: alchemy_domain_test::context::RequestContext, W: 'static> alchemy_domain_test::context::CarriesFor<(), W> for alchemy_domain_test::context::Computed<T>
-pub fn alchemy_domain_test::context::Computed<T>::carried_for(&self)
+pub fn alchemy_domain_test::context::Computed<T>::carried_for(&self) -> alchemy_domain_test::model::Services
+impl<X: alchemy_domain_test::context::Context, W: 'static> alchemy_domain_test::context::CarriesFor<X, W> for alchemy_domain_test::story::AsProvided
+pub fn alchemy_domain_test::story::AsProvided::carried_for(&self) -> alchemy_domain_test::model::Services
 pub trait alchemy_domain_test::context::Context: 'static
 pub type alchemy_domain_test::context::Context::Ref<'a>: core::marker::Copy
 pub fn alchemy_domain_test::context::Context::declared() -> alloc::vec::Vec<alchemy_domain_test::context::ContextKey>
@@ -732,7 +734,7 @@ impl alchemy_domain_test::dynamic::DynStory
 pub fn alchemy_domain_test::dynamic::DynStory::black_box() -> alchemy_domain_test::dynamic::DynStory
 pub fn alchemy_domain_test::dynamic::DynStory::check_on<D: alchemy_domain_test::driver::Driver>(&self, &D)
 pub fn alchemy_domain_test::dynamic::DynStory::dialect(self, impl alchemy_domain_test::dynamic::Dialect) -> alchemy_domain_test::dynamic::DynStory
-pub fn alchemy_domain_test::dynamic::DynStory::holds<X: alchemy_domain_test::context::Provided>(self, &str, impl core::ops::async_function::AsyncFn(&mut alchemy_domain_test::story::Probe<'_, X>) -> core::result::Result<(), alchemy_domain_test::story::Violation> + 'static) -> Self
+pub fn alchemy_domain_test::dynamic::DynStory::holds(self, &str, impl core::ops::async_function::AsyncFn(&mut alchemy_domain_test::story::Probe<'_, alchemy_domain_test::story::AsProvided>) -> core::result::Result<(), alchemy_domain_test::story::Violation> + 'static) -> Self
 pub fn alchemy_domain_test::dynamic::DynStory::new() -> alchemy_domain_test::dynamic::DynStory
 pub fn alchemy_domain_test::dynamic::DynStory::outcome_on<D: alchemy_domain_test::driver::Driver>(&self, &D) -> core::result::Result<(), alchemy_domain_test::dynamic::Halt>
 pub fn alchemy_domain_test::dynamic::DynStory::provide(self, impl core::convert::Into<alchemy_domain_test::dynamic::Name>, impl core::fmt::Debug + 'static) -> Self
@@ -2913,7 +2915,7 @@ pub fn alchemy_domain_test::story::Story<R, L, X>::when_as<C: alchemy_domain_tes
 impl<R, L, X> alchemy_domain_test::story::Story<R, L, X>
 pub fn alchemy_domain_test::story::Story<R, L, X>::saga<S: alchemy_domain_test::saga::Saga>(self, S, &str, impl core::convert::Into<alchemy_domain_test::saga::SagaExpected<<S as alchemy_domain_test::saga::Saga>::Output, <S as alchemy_domain_test::saga::Saga>::Rejection>>) -> alchemy_domain_test::story::Story<alchemy_domain_test::story::WhiteBox, L, X>
 pub fn alchemy_domain_test::story::Story<R, L, X>::signal<S: alchemy_domain_test::saga::Saga, G: alchemy_domain_test::saga::Signal>(self, S, &str, G, impl core::convert::Into<<G as alchemy_domain_test::saga::Signal>::Value>) -> alchemy_domain_test::story::Story<alchemy_domain_test::story::WhiteBox, L, X>
-pub fn alchemy_domain_test::story::Story<R, L, X>::start<S: alchemy_domain_test::saga::Saga>(self, S, &str, impl core::convert::Into<<S as alchemy_domain_test::saga::Saga>::Input>) -> alchemy_domain_test::story::Story<alchemy_domain_test::story::WhiteBox, L, X>
+pub fn alchemy_domain_test::story::Story<R, L, X>::start<S: alchemy_domain_test::saga::Saga>(self, S, &str, impl core::convert::Into<<S as alchemy_domain_test::saga::Saga>::Input>) -> alchemy_domain_test::story::Story<alchemy_domain_test::story::WhiteBox, L, X> where X: alchemy_domain_test::context::CarriesFor<<S as alchemy_domain_test::saga::Saga>::Context, S>
 impl<St: alchemy_domain_test::stream::Stream, R, X> alchemy_domain_test::story::Story<R, alchemy_domain_test::story::Peeked<St>, X>
 pub fn alchemy_domain_test::story::Story<R, alchemy_domain_test::story::Peeked<St>, X>::rejected(self, <St as alchemy_domain_test::stream::Stream>::Rejection) -> alchemy_domain_test::story::Story<R, (), X>
 impl<V: alchemy_domain_test::view::View, R, X> alchemy_domain_test::story::Story<R, alchemy_domain_test::story::Read<V>, X>
@@ -3087,7 +3089,7 @@ pub fn alchemy_domain_test::verify::Verify<alchemy_domain_test::verify::OfDriver
 impl<'a, D: alchemy_domain_test::driver::Driver> alchemy_domain_test::verify::Verify<alchemy_domain_test::verify::OfDriver<'a, D>>
 pub fn alchemy_domain_test::verify::Verify<alchemy_domain_test::verify::OfDriver<'a, D>>::conforms_to<R: alchemy_domain_test::driver::Driver>(self, &'a R) -> alchemy_domain_test::verify::Verify<alchemy_domain_test::verify::OfDriver<'a, D, alchemy_domain_test::verify::Reference<'a, R>>>
 impl<D: alchemy_domain_test::driver::Driver, Ref> alchemy_domain_test::verify::Verify<alchemy_domain_test::verify::OfDriver<'_, D, Ref>>
-pub fn alchemy_domain_test::verify::Verify<alchemy_domain_test::verify::OfDriver<'_, D, Ref>>::invariant<X: alchemy_domain_test::context::Provided>(self, &str, impl core::ops::async_function::AsyncFn(&mut alchemy_domain_test::story::Probe<'_, X>) -> core::result::Result<(), alchemy_domain_test::story::Violation> + 'static) -> Self
+pub fn alchemy_domain_test::verify::Verify<alchemy_domain_test::verify::OfDriver<'_, D, Ref>>::invariant(self, &str, impl core::ops::async_function::AsyncFn(&mut alchemy_domain_test::story::Probe<'_, alchemy_domain_test::story::AsProvided>) -> core::result::Result<(), alchemy_domain_test::story::Violation> + 'static) -> Self
 pub fn alchemy_domain_test::verify::Verify<alchemy_domain_test::verify::OfDriver<'_, D, Ref>>::provide<T: alchemy_domain_test::context::RequestContext>(self, T) -> Self
 impl<Of: alchemy_domain_test::verify::search::Verifiable> alchemy_domain_test::verify::Verify<Of>
 pub fn alchemy_domain_test::verify::Verify<Of>::check(self)
@@ -3366,6 +3368,7 @@ pub const alchemy_domain_test::prelude::Rewrite::CHANGES: alchemy_domain_test::m
 pub const alchemy_domain_test::prelude::Rewrite::DELETES: bool
 pub fn alchemy_domain_test::prelude::Rewrite::event(&self, &<Self::Aggregate as alchemy_domain_test::aggregate::Aggregate>::Event, &alchemy_domain_test::aggregate::Envelope<'_>) -> core::option::Option<<Self::Aggregate as alchemy_domain_test::aggregate::Aggregate>::Event>
 pub trait alchemy_domain_test::prelude::Saga: alchemy_domain_test::block::Block + core::marker::Sized + 'static
+pub type alchemy_domain_test::prelude::Saga::Context: alchemy_domain_test::context::Context
 pub type alchemy_domain_test::prelude::Saga::Input: alchemy_domain_test::message::Message
 pub type alchemy_domain_test::prelude::Saga::Output: alchemy_domain_test::message::Message
 pub type alchemy_domain_test::prelude::Saga::Rejection: alchemy_domain_test::message::Message
@@ -3773,6 +3776,7 @@ pub type alchemy_domain_test::saga::Operation::Output: alchemy_domain_test::mess
 pub const alchemy_domain_test::saga::Operation::NAME: &'static str
 pub const alchemy_domain_test::saga::Operation::SYSTEM: &'static str
 pub trait alchemy_domain_test::saga::Saga: alchemy_domain_test::block::Block + core::marker::Sized + 'static
+pub type alchemy_domain_test::saga::Saga::Context: alchemy_domain_test::context::Context
 pub type alchemy_domain_test::saga::Saga::Input: alchemy_domain_test::message::Message
 pub type alchemy_domain_test::saga::Saga::Output: alchemy_domain_test::message::Message
 pub type alchemy_domain_test::saga::Saga::Rejection: alchemy_domain_test::message::Message
@@ -3921,6 +3925,11 @@ pub fn alchemy_domain_test::story::Unanswered<Q>::fmt(&self, &mut core::fmt::For
 pub struct alchemy_domain_test::story::After<C>(_)
 impl<C: core::fmt::Debug> core::fmt::Debug for alchemy_domain_test::story::After<C>
 pub fn alchemy_domain_test::story::After<C>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct alchemy_domain_test::story::AsProvided
+impl core::fmt::Debug for alchemy_domain_test::story::AsProvided
+pub fn alchemy_domain_test::story::AsProvided::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<X: alchemy_domain_test::context::Context, W: 'static> alchemy_domain_test::context::CarriesFor<X, W> for alchemy_domain_test::story::AsProvided
+pub fn alchemy_domain_test::story::AsProvided::carried_for(&self) -> alchemy_domain_test::model::Services
 pub struct alchemy_domain_test::story::Asked<Q>(_)
 impl<Q: core::fmt::Debug> core::fmt::Debug for alchemy_domain_test::story::Asked<Q>
 pub fn alchemy_domain_test::story::Asked<Q>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
@@ -4050,7 +4059,7 @@ pub fn alchemy_domain_test::story::Story<R, L, X>::when_as<C: alchemy_domain_tes
 impl<R, L, X> alchemy_domain_test::story::Story<R, L, X>
 pub fn alchemy_domain_test::story::Story<R, L, X>::saga<S: alchemy_domain_test::saga::Saga>(self, S, &str, impl core::convert::Into<alchemy_domain_test::saga::SagaExpected<<S as alchemy_domain_test::saga::Saga>::Output, <S as alchemy_domain_test::saga::Saga>::Rejection>>) -> alchemy_domain_test::story::Story<alchemy_domain_test::story::WhiteBox, L, X>
 pub fn alchemy_domain_test::story::Story<R, L, X>::signal<S: alchemy_domain_test::saga::Saga, G: alchemy_domain_test::saga::Signal>(self, S, &str, G, impl core::convert::Into<<G as alchemy_domain_test::saga::Signal>::Value>) -> alchemy_domain_test::story::Story<alchemy_domain_test::story::WhiteBox, L, X>
-pub fn alchemy_domain_test::story::Story<R, L, X>::start<S: alchemy_domain_test::saga::Saga>(self, S, &str, impl core::convert::Into<<S as alchemy_domain_test::saga::Saga>::Input>) -> alchemy_domain_test::story::Story<alchemy_domain_test::story::WhiteBox, L, X>
+pub fn alchemy_domain_test::story::Story<R, L, X>::start<S: alchemy_domain_test::saga::Saga>(self, S, &str, impl core::convert::Into<<S as alchemy_domain_test::saga::Saga>::Input>) -> alchemy_domain_test::story::Story<alchemy_domain_test::story::WhiteBox, L, X> where X: alchemy_domain_test::context::CarriesFor<<S as alchemy_domain_test::saga::Saga>::Context, S>
 impl<St: alchemy_domain_test::stream::Stream, R, X> alchemy_domain_test::story::Story<R, alchemy_domain_test::story::Peeked<St>, X>
 pub fn alchemy_domain_test::story::Story<R, alchemy_domain_test::story::Peeked<St>, X>::rejected(self, <St as alchemy_domain_test::stream::Stream>::Rejection) -> alchemy_domain_test::story::Story<R, (), X>
 impl<V: alchemy_domain_test::view::View, R, X> alchemy_domain_test::story::Story<R, alchemy_domain_test::story::Read<V>, X>
@@ -5573,7 +5582,7 @@ pub fn alchemy_domain_test::verify::Verify<alchemy_domain_test::verify::OfDriver
 impl<'a, D: alchemy_domain_test::driver::Driver> alchemy_domain_test::verify::Verify<alchemy_domain_test::verify::OfDriver<'a, D>>
 pub fn alchemy_domain_test::verify::Verify<alchemy_domain_test::verify::OfDriver<'a, D>>::conforms_to<R: alchemy_domain_test::driver::Driver>(self, &'a R) -> alchemy_domain_test::verify::Verify<alchemy_domain_test::verify::OfDriver<'a, D, alchemy_domain_test::verify::Reference<'a, R>>>
 impl<D: alchemy_domain_test::driver::Driver, Ref> alchemy_domain_test::verify::Verify<alchemy_domain_test::verify::OfDriver<'_, D, Ref>>
-pub fn alchemy_domain_test::verify::Verify<alchemy_domain_test::verify::OfDriver<'_, D, Ref>>::invariant<X: alchemy_domain_test::context::Provided>(self, &str, impl core::ops::async_function::AsyncFn(&mut alchemy_domain_test::story::Probe<'_, X>) -> core::result::Result<(), alchemy_domain_test::story::Violation> + 'static) -> Self
+pub fn alchemy_domain_test::verify::Verify<alchemy_domain_test::verify::OfDriver<'_, D, Ref>>::invariant(self, &str, impl core::ops::async_function::AsyncFn(&mut alchemy_domain_test::story::Probe<'_, alchemy_domain_test::story::AsProvided>) -> core::result::Result<(), alchemy_domain_test::story::Violation> + 'static) -> Self
 pub fn alchemy_domain_test::verify::Verify<alchemy_domain_test::verify::OfDriver<'_, D, Ref>>::provide<T: alchemy_domain_test::context::RequestContext>(self, T) -> Self
 impl<Of: alchemy_domain_test::verify::search::Verifiable> alchemy_domain_test::verify::Verify<Of>
 pub fn alchemy_domain_test::verify::Verify<Of>::check(self)

@@ -1,6 +1,6 @@
 //! A story's steps that set what the system runs in: the clock, the vault
-//! and services; and what the story carries, which its steps that send, ask
-//! and read take what they declare from.
+//! and services; and what the story carries, which its steps that send, ask,
+//! read and start take what they declare from.
 
 use crate::aggregate::Command;
 use crate::context::{CarriesFor, Computed, Context, Provided, RequestContext};
@@ -30,15 +30,15 @@ impl<X> Clone for Carrying<X> {
 }
 
 impl<X> Carrying<X> {
-    /// What a query, a read or a peek of `W` takes of what the story
-    /// carries: the request contexts `W` declares, `Y`. What `provide_with`
-    /// computes it takes nothing of.
+    /// What a query, a read, a peek or a saga's start of `W` takes of what
+    /// the story carries: the request contexts `W` declares, `Y`. What
+    /// `provide_with` computes it takes nothing of.
     pub(crate) fn read_by<Y: Context, W>(&self) -> Services
     where
         X: CarriesFor<Y, W>,
     {
         match self {
-            Carrying::Value(carrier) => provided::<Y, W, X>(carrier),
+            Carrying::Value(carrier) => carrier.carried_for(),
             Carrying::Computed(_) => Services::default(),
         }
     }
@@ -109,9 +109,8 @@ impl<R, L, X> Story<R, L, X> {
     ///
     /// A story that needs several request contexts provides them as one
     /// value: their tuple, or a value of its own that carries each (see
-    /// [`Carrier`](crate::context::Carrier)). A step that declares none (and a
-    /// `holds` check's queries, and a saga a `start` starts) is sent with
-    /// what `carrier` is of itself (see [`Provided`]).
+    /// [`Carrier`](crate::context::Carrier)). A step that declares none is
+    /// sent with what `carrier` is of itself (see [`Provided`]).
     pub fn provide<T: Provided>(self, carrier: T) -> Story<R, L, T> {
         let carrier = Rc::new(carrier);
         let shown = format!("{carrier:?}");
@@ -129,7 +128,8 @@ impl<R, L, X> Story<R, L, X> {
     /// is for: from here on, the story carries it at each `when` ([`Computed`]),
     /// instead of what it carried before. If `make` fails, the `when` fails,
     /// naming it. A query or a read does not run it, as upstream's does not:
-    /// one of what declares `T` does not compile after it.
+    /// one of what declares `T` does not compile after it, nor does a
+    /// `start` of a saga that declares it.
     ///
     /// ```compile_fail,E0277
     /// # use alchemy_domain_test::prelude::*;
@@ -139,6 +139,22 @@ impl<R, L, X> Story<R, L, X> {
     ///     Story::new()
     ///         .provide_with(|_| Ok(CurrentActor::Customer("sam")))
     ///         .read_none(AccountSummary, "a-1");
+    /// }
+    /// ```
+    ///
+    /// ```compile_fail,E0277
+    /// # use alchemy_domain_test::prelude::*;
+    /// # use bank_domain::CurrentActor;
+    /// /// Settles what an actor asks to settle.
+    /// #[derive(Debug, Saga)]
+    /// #[saga(context = CurrentActor)]
+    /// struct Settle;
+    ///
+    /// #[story]
+    /// fn main() {
+    ///     let _ = Story::new()
+    ///         .provide_with(|_| Ok(CurrentActor::Customer("sam")))
+    ///         .start(Settle, "s-1", ());
     /// }
     /// ```
     pub fn provide_with<T: RequestContext>(
@@ -167,20 +183,15 @@ impl<R, L, X> Story<R, L, X> {
         X: CarriesFor<C::Context, C>,
     {
         match &self.carried {
-            Carrying::Value(carrier) => Carried::Value(provided::<C::Context, C, X>(carrier)),
+            Carrying::Value(carrier) => Carried::Value(carrier.carried_for()),
             Carrying::Computed(make) => {
                 let make = make.clone();
                 Carried::Computed(Rc::new(move |sent| {
-                    Ok(provided::<C::Context, C, X>(&make(sent)?))
+                    Ok(CarriesFor::<C::Context, C>::carried_for(&make(sent)?))
                 }))
             }
         }
     }
-}
-
-/// The request contexts `Y` that `carrier` carries for `W`, provided.
-fn provided<Y: Context, W, X: CarriesFor<Y, W>>(carrier: &X) -> Services {
-    carrier.carried_for().provide(Services::default())
 }
 
 /// How a story's step names what it carries: `CurrentActor`, `(Operator, Desk)`.
