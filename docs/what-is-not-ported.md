@@ -14,7 +14,6 @@ Up: [README.md](../README.md)
     (`Gap::Decision`). [`prove/README.md`](../prove/README.md) says what porting it takes.
   - time moved by a span a command or a state holds, and the span between two times (`DateTime.distance`): a
     `Timestamp` moves by a concrete `Duration` only
-  - a model's own rules in a lock, kept by name where upstream keeps each one's source (a Rust rule is a closure)
   - suggested invariants
   - the schema fit and the conformance of what the explorer read
 

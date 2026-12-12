@@ -4,7 +4,7 @@ file = "packages/integration-tests/test/Domain/DefinitionError.test.ts"
 
 [[case]]
 name = "Domain definition problems finds no problem in a correct model"
-tests = ["tests/stories/failures/definitions.rs::a_policy_reads_nothing_of_a_type_the_model_holds_under_another_name"]
+tests = ["tests/stories/failures/definitions.rs::a_policy_reads_the_model_s_own_blocks"]
 
 [[case]]
 name = "Domain definition problems the Layer dies with every definition problem at once"

@@ -31,14 +31,16 @@ source again, so a rule is kept as **what it means** (`src/meaning/`):
   state the rules allow now and the locked rule refused. It is built concretely, and the real rules are run on
   it, before it is reported `Weaker`. This is upstream's `compare`.
   - A shape the lock does not have, or a variable the state no longer has, is `Unknown`.
-- **The file.** `Verify::lock` writes and reads it (`src/verify/lock.rs` in the library): plain lines per model
+- **The file.** `Verify::lock` writes and reads it (`src/verify/lock/` in the library): plain lines per model
   and rule, no serde.
   - Unchanged: passes.
   - A rewrite that says as much or more: passes, and is relocked.
   - Weaker: fails, with the state.
   - A rule taken out: fails.
   - A new rule: added.
-  - A rule no prover reads (a model's rule, or an aggregate's without a prover): kept by name.
+  - A model's own rule: kept as it is written (`rule!` keeps its text); one whose text changed, but for what a
+    formatter changes, fails, as upstream's does.
+  - A rule no prover reads (an aggregate's without a prover, or a decision's): kept by name.
   - `UPDATE_VERIFY_LOCK=1` relocks everything and reports what was let go. `CI` never writes, and fails on a rule
     the file lacks. `lock_mode` overrides the environment.
 - Tests in `tests/lock/` cover: unchanged, a rewrite that means the same, stronger, weaker (invariant and

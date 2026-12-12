@@ -327,7 +327,7 @@ mod tests {
             self.log.borrow_mut().push("slow sends".into());
             let _ = cx.send(Put("slow")).await;
             self.host(&cx).await;
-            let seen = cx.state(&Registry::at("r"));
+            let seen = cx.state(&Registry::at("r")).await;
             self.log.borrow_mut().push(format!("slow saw {seen:?}"));
         }
     }

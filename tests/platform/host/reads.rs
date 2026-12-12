@@ -6,7 +6,8 @@ use alchemy_domain_test::host::{Caller, Host, QueryError, SendOptions};
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::read::{ReadRequest, ValidatesView};
 use bank_domain::{
-    AccountCard, AccountSummary, CardEvent, CurrentActor, DepositMoney, NotOwner, OpenAccount, bank,
+    Account, AccountCard, AccountSummary, CardEvent, CurrentActor, DepositMoney, NotOwner,
+    OpenAccount, bank,
 };
 use std::collections::BTreeSet;
 use std::rc::Rc;
@@ -233,6 +234,48 @@ fn a_read_from_inside_the_model_is_not_judged() {
     settle(&host);
     let refused = host.view_as(AccountSummary, "a-1", &Caller::new());
     assert!(matches!(refused, Err(QueryError::Rejected(NotOwner))), "{refused:?}");
-    let summary = host.view(AccountSummary, "a-1").expect("a summary");
+    let summary = host.view(AccountSummary, "a-1").unwrap().expect("a summary");
     assert_eq!(summary.customer_id, Some(Str::new("sam")));
+}
+
+/// Another aggregate that calls itself `Note`.
+#[derive(Debug, Block)]
+#[block(name = "Note")]
+struct OtherNote;
+
+impl Aggregate for OtherNote {
+    type State = Text;
+    type Event = NoteEvent;
+    type Commands = ();
+    fn evolve(text: Text, _: &NoteEvent, _: &Envelope<'_>) -> Text {
+        text
+    }
+}
+
+/// Upstream's client offers only the model's blocks, so its read of another does not type-check:
+/// here the read is refused, naming what the model lacks.
+#[test]
+#[story]
+fn a_read_of_a_block_the_model_does_not_hold_is_refused() {
+    let host = notes();
+    let account = Account::at("a-1");
+    let refused = [
+        host.state(&account).unwrap_err(),
+        host.version(&account).unwrap_err(),
+        host.events(&account).unwrap_err(),
+        host.view(AccountSummary, "a-1").unwrap_err(),
+        host.entries(AccountCard, "a-1").unwrap_err(),
+        host.state(&OtherNote::at("n-1")).unwrap_err(),
+    ];
+    assert_eq!(
+        refused.map(|why| why.to_string()),
+        [
+            "the model Notes has no aggregate Account",
+            "the model Notes has no aggregate Account",
+            "the model Notes has no aggregate Account",
+            "the model Notes has no view AccountSummary",
+            "the model Notes has no stream AccountCard",
+            "the model Notes has an aggregate Note of another type",
+        ]
+    );
 }

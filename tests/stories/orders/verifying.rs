@@ -2,7 +2,7 @@
 //! did not look at.
 
 use super::{
-    ConvertTrial, StartTrial, Trial, TrialEvent, start, trial_started, trials,
+    ConvertTrial, StartTrial, Trial, TrialEvent, start, trials,
     trials_whose_expiry_ignores_conversion,
 };
 use crate::snapshot::assert_snapshot;
@@ -13,6 +13,7 @@ use alchemy_domain_test::verify::Standing;
 #[test]
 #[story]
 fn verify_finds_the_sequence_that_breaks_a_rule() {
+    use TrialEvent::*;
     let verify = |model: &InMemory| {
         Verify::new(model)
             .commands([act(start("t-1")), act(ConvertTrial { id: "t-1" })])
@@ -29,25 +30,29 @@ fn verify_finds_the_sequence_that_breaks_a_rule() {
         not.report.rules[0].story.as_ref().expect("the rule is broken"),
         &[
             ScriptStep::When("StartTrial { id: \"t-1\", email: \"t-1@example.com\" }"),
+            ScriptStep::Then {
+                aggregate: "Trial",
+                target: "t-1",
+                events: vec!["Started { email: \"t-1@example.com\" }"],
+            },
             ScriptStep::When("ConvertTrial { id: \"t-1\" }"),
+            ScriptStep::Then { aggregate: "Trial", target: "t-1", events: vec!["Converted"] },
             ScriptStep::Clock("2026-01-15T00:00:00.000Z"),
+            ScriptStep::Then { aggregate: "Trial", target: "t-1", events: vec!["Expired"] },
         ]
     );
     assert_snapshot!("verify_finds_the_sequence_that_breaks_a_rule", not.message);
     assert_eq!(not.report.rules[0].standing, Standing::Broken);
-
-    // The printed story, pasted (its four lines), reads as it printed and
-    // replays the break: the planted bug expires the converted trial.
-    let pasted = Story::new()
+    // The printed story, pasted as it printed, replays the break: the planted bug expires the
+    // converted trial.
+    Story::new()
         .when(StartTrial { id: "t-1", email: "t-1@example.com" })
+        .then(&Trial::at("t-1"), [Started { email: "t-1@example.com" }])
         .when(ConvertTrial { id: "t-1" })
-        .clock("2026-01-15T00:00:00.000Z");
-    let written: Vec<String> =
-        (pasted.to_string().lines()).map(|line| format!("    {line}")).collect();
-    assert!(not.message.contains(&written.join("\n")), "{}", not.message);
-    let t1 = Trial::at("t-1");
-    let expired = [trial_started("t-1"), TrialEvent::Converted, TrialEvent::Expired];
-    pasted.then(&t1, expired).outcome_on(&buggy).expect("the pasted steps replay the break");
+        .then(&Trial::at("t-1"), [Converted])
+        .clock("2026-01-15T00:00:00.000Z")
+        .then(&Trial::at("t-1"), [Expired])
+        .check_on(&buggy);
 }
 
 /// A value `Verify` is given of a request context no command declares

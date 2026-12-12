@@ -184,16 +184,19 @@ fn a_rule_reads_a_stream() {
         .aggregate(Account)
         .projection(|_| BalanceCards)
         .stream(BalanceCard)
-        .invariant("ACardPerMovement", |bank| {
-            bank.instances(Account).all(|(account, state)| {
-                let cards = bank.entries(BalanceCard, account.id());
-                cards.last().map(|entry| &entry.event)
-                    == (state.balance() > 0).then_some(&BalanceCardEvent::BalanceChanged {
-                        balance: state.balance(),
-                        movements: u32::try_from(cards.len()).unwrap_or(u32::MAX),
-                    })
-            })
-        })
+        .invariant(
+            "ACardPerMovement",
+            rule!(|bank| {
+                bank.instances(Account).all(|(account, state)| {
+                    let cards = bank.entries(BalanceCard, account.id());
+                    cards.last().map(|entry| &entry.event)
+                        == (state.balance() > 0).then_some(&BalanceCardEvent::BalanceChanged {
+                            balance: state.balance(),
+                            movements: u32::try_from(cards.len()).unwrap_or(u32::MAX),
+                        })
+                })
+            }),
+        )
         .build()
         .unwrap();
     Story::new()
@@ -215,12 +218,15 @@ fn a_rule_reads_a_stream() {
 fn a_rule_reads_the_events_an_aggregate_holds() {
     let model = Model::builder("Deposits")
         .aggregate(Account)
-        .invariant("AtMostTwoDeposits", |bank| {
-            let deposits = bank
-                .events(Account)
-                .filter(|(_, event)| matches!(event, AccountEvent::MoneyDeposited { .. }));
-            deposits.count() <= 2
-        })
+        .invariant(
+            "AtMostTwoDeposits",
+            rule!(|bank| {
+                let deposits = bank
+                    .events(Account)
+                    .filter(|(_, event)| matches!(event, AccountEvent::MoneyDeposited { .. }));
+                deposits.count() <= 2
+            }),
+        )
         .build()
         .unwrap();
     let not = Verify::new(&InMemory::new(model))

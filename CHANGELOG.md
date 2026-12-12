@@ -37,7 +37,7 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
   command, fails the verification. `Verify::driver` does the same over a driver that knows its commands' types
   (`Driver::declares`: `InMemory` and `AppDriver` do), and a counterexample provides each value before the step
   that needs it. A rule a prover proves stands `Proved`; a lock file keeps each
-  rule as what it means, so a rewrite that weakens one fails.
+  aggregate's rule as what it means, so a rewrite that weakens one fails, and a model's own rule as it is written.
 - **A prover** (`alchemy-domain-prove`, not published): symbolic execution of an aggregate's `decide` and
   `evolve` over `Int` and `Str` with z3, proving its invariants and transitions for every input.
 - **Systems that are not event-sourced**: an application implements `driver::App` with a `Sends<C>` per
@@ -68,6 +68,16 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
   stops with the rule's death, the query dies), where upstream's types refuse it.
 - **A model outside a story**: `Host` sends commands, runs policies and sagas, schedules, reads views and
   queries, and rewrites and compacts, in memory.
+- **A policy's or a saga's reads** through `Effects` (`state`, `view`, `entries`, and the by-name `state_of`,
+  `view_of`, `entries_of`) are `async`: a read of a block the model does not hold under the type's name, or by
+  name of one it lacks or holds as a Rust type, ends the task with a defect naming it, as a send of a command the model lacks does. A `Host`'s typed reads
+  (`state`, `version`, `events`, `view`, `entries`) return `Result<_, NotInModel>`, as its by-name reads do.
+- **A model's own rules** (`invariant`, `relation`, `eventually`, `sometimes`) are closures written in
+  `rule!`, capturing nothing (`.invariant("NoNegativeCount", rule!(|world| ..))`), which keeps each one's text: a lock keeps it, and fails a rule
+  whose text changed (but for what a formatter changes), as upstream's lock does with each rule's source. A lock
+  kept them by name only before.
+- **The story `Verify` prints** of a sequence follows each step with what it committed on each instance
+  (`.then(&Purse::at("a"), [..])`), as upstream's does, whether or not the sequence answered a call.
 - **Telemetry**: the spans and metrics upstream records, through `Tracer` and `Meter`, with an in-memory
   `Recorder` to assert on them.
 - **Tags**: `#[derive(Message)]` tags a struct with its name and an enum with its variant's, or with the tag

@@ -33,7 +33,7 @@ fn dashboard(name: &str, owners: &[(&str, &str)], balances: &[(&str, i64)]) -> C
 
 /// A key's cards, as `(seq, owner, balance)`.
 fn cards(bank: &Bank, id: &str) -> Vec<(u64, String, i64)> {
-    (bank.host.entries(Card, id).into_iter())
+    (bank.host.entries(Card, id).unwrap().into_iter())
         .map(|entry| {
             let CardEvent::CardChanged { owner, balance } = entry.event;
             (entry.seq, owner, balance)
@@ -63,16 +63,16 @@ fn a_rewrite_changes_the_events_the_state_every_view_and_every_projection() {
     // The notes are gone and leave gaps: sequence numbers never change.
     assert_eq!(bank.tags("a-1"), vec![(1, "Opened"), (3, "Deposited")]);
     assert_eq!(
-        host.state(&a1),
+        host.state(&a1).unwrap(),
         AccountState { customer_id: "c-1", owner: String::new(), balance: 100, notes: 0 }
     );
     assert_eq!(
-        host.view(Summary, "a-1"),
+        host.view(Summary, "a-1").unwrap(),
         Some(AccountSummary { customer_id: "c-1", owner: String::new(), balance: 100 })
     );
     // Through the summary, into the view keyed by the customer.
     assert_eq!(
-        host.view(Dashboard, "c-1"),
+        host.view(Dashboard, "c-1").unwrap(),
         Some(dashboard("Sam", &[("a-1", "")], &[("a-1", 100)]))
     );
     // Through the summary, into a projection's `rewrite` handler.
@@ -151,7 +151,7 @@ fn a_rewrite_that_breaks_an_invariant_changes_nothing() {
         }
     );
     assert_eq!(bank.stored("a-1"), before);
-    assert_eq!(host.state(&Account::at("a-1")).balance, 100);
+    assert_eq!(host.state(&Account::at("a-1")).unwrap().balance, 100);
     // It let go of the instance.
     host.send(Deposit { id: "a-1", amount: 1 }).unwrap();
 }
@@ -169,8 +169,8 @@ fn deleting_an_instance_removes_it_from_every_view_and_projection() {
     assert_eq!(receipt.changed, 1);
     host.rewritten(&receipt).unwrap();
 
-    assert_eq!(host.events(&c1).len(), 0);
-    assert_eq!(host.state(&c1), CustomerState::default());
+    assert_eq!(host.events(&c1).unwrap().len(), 0);
+    assert_eq!(host.state(&c1).unwrap(), CustomerState::default());
     assert!(!bank.tables.directory.borrow().contains_key("c-1"));
     assert_eq!(
         *bank.tables.rewrote.borrow(),
@@ -182,7 +182,7 @@ fn deleting_an_instance_removes_it_from_every_view_and_projection() {
     );
     // The dashboard still has the account's part, and no name.
     assert_eq!(
-        host.view(Dashboard, "c-1"),
+        host.view(Dashboard, "c-1").unwrap(),
         Some(dashboard("", &[("a-1", "Sam")], &[("a-1", 100)]))
     );
     // Its id is not reused for another history: the next event follows the last.
@@ -202,9 +202,9 @@ fn a_rewrite_that_moves_an_event_to_another_key_takes_it_from_one_and_gives_it_t
     let receipt = host.rewrite(&Account::at("a-1"), Reassign { to: "c-2" }).unwrap();
     host.rewritten(&receipt).unwrap();
 
-    assert_eq!(host.view(Dashboard, "c-1"), Some(dashboard("Sam", &[], &[])));
+    assert_eq!(host.view(Dashboard, "c-1").unwrap(), Some(dashboard("Sam", &[], &[])));
     assert_eq!(
-        host.view(Dashboard, "c-2"),
+        host.view(Dashboard, "c-2").unwrap(),
         Some(dashboard("Kim", &[("a-1", "Sam")], &[("a-1", 100)]))
     );
     assert_eq!(
@@ -220,10 +220,10 @@ fn a_rewrite_that_moves_an_event_to_another_key_takes_it_from_one_and_gives_it_t
     bank.settle();
     assert_eq!(next.commits[0].version, 5);
     assert_eq!(
-        host.view(Dashboard, "c-2"),
+        host.view(Dashboard, "c-2").unwrap(),
         Some(dashboard("Kim", &[("a-1", "Sam")], &[("a-1", 101)]))
     );
-    assert_eq!(host.view(Dashboard, "c-1"), Some(dashboard("Sam", &[], &[])));
+    assert_eq!(host.view(Dashboard, "c-1").unwrap(), Some(dashboard("Sam", &[], &[])));
 }
 
 /// Upstream: Rewrite.test.ts "deleting an instance empties the views and projections built from it alone"
@@ -236,8 +236,8 @@ fn deleting_an_instance_empties_the_views_and_projections_built_from_it_alone() 
     host.rewritten(&receipt).unwrap();
 
     assert_eq!(bank.tags("a-1"), Vec::<(u64, &str)>::new());
-    assert_eq!(host.view(Summary, "a-1"), None);
-    assert_eq!(host.view(Dashboard, "c-1"), Some(dashboard("Sam", &[], &[])));
+    assert_eq!(host.view(Summary, "a-1").unwrap(), None);
+    assert_eq!(host.view(Dashboard, "c-1").unwrap(), Some(dashboard("Sam", &[], &[])));
     assert!(!bank.tables.owners.borrow().contains_key("a-1"));
     assert_eq!(cards(&bank, "a-1"), Vec::new());
 }
@@ -259,7 +259,7 @@ fn a_rewrite_of_one_instance_folds_a_key_fed_by_hundreds_of_them_again() {
     let receipt = host.rewrite(&Account::at("w-7"), forget).unwrap();
     host.rewritten(&receipt).unwrap();
 
-    let ledger = host.view(Ledger, "all").unwrap();
+    let ledger = host.view(Ledger, "all").unwrap().unwrap();
     assert_eq!(ledger.total, 500);
     assert_eq!(ledger.notes, 249);
     assert_eq!(ledger.owners["w-7"], "");
@@ -267,7 +267,7 @@ fn a_rewrite_of_one_instance_folds_a_key_fed_by_hundreds_of_them_again() {
     // The key goes on from there.
     host.send(Deposit { id: "w-7", amount: 1 }).unwrap();
     bank.settle();
-    assert_eq!(host.view(Ledger, "all").unwrap().total, 501);
+    assert_eq!(host.view(Ledger, "all").unwrap().unwrap().total, 501);
 }
 
 #[test]
@@ -284,7 +284,7 @@ fn deleting_an_instance_removes_the_commands_scheduled_on_it() {
     bank.settle();
 
     assert_eq!(bank.tags("a-1"), Vec::<(u64, &str)>::new());
-    assert_eq!(host.state(&a1), AccountState::default());
+    assert_eq!(host.state(&a1).unwrap(), AccountState::default());
     assert_eq!(host.failures(), Vec::new());
 }
 

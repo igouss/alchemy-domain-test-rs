@@ -30,7 +30,7 @@ that is not event-sourced, `examples/todo` (`todo-service`), with its commands a
   unless it touches infrastructure. The adapter of an operation lives in the server crate.
 - A block is named by its value wherever a call names it, so a block is a unit type (`pub struct Account;`):
   registering it (`.aggregate(Account)`, `.view(LargeMovements)`, `.stream(AccountCard.validated_by(|_| AccountCard))`,
-  `.decision(TransferMoney)`, `.relation("Name", (Member, Seat), ..)`), a story's steps, `Effects`
+  `.decision(TransferMoney)`, `.relation("Name", (Member, Seat), rule!(..))`), a story's steps, `Effects`
   (`cx.start(ExecuteTransfer, key, input)`, `cx.view(AccountSummary, key)`, `cx.wait(Approval)`), `World`,
   `Host`, `Probe`, `Verify::probe(TodoCounts, ())`, `writes.append(AccountCard, event)` and `Prove::new(Account)`.
   Three things are named by type instead: what a block's declaration relates it to, read once from its type

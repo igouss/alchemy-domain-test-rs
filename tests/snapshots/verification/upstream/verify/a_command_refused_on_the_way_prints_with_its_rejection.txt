@@ -2,10 +2,13 @@ Chores.NoChoreIsDroppedAnHourLate (model invariant) is broken: it does not hold 
   The sequence that breaks it, as a story:
     Story::new()
         .when(Start { id: "c-1" })
+        .then(&Chore::at("c-1"), [Started])
         .clock("2026-01-01T02:00:00.000Z")
+        .then(&Chore::at("c-1"), [Nudged])
         .when(Start { id: "c-1" })
         .rejected(AlreadyStarted)
         .clock("2026-01-02T02:00:00.000Z")
+        .then(&Chore::at("c-1"), [Dropped])
 
   ✗ Chores.NoChoreIsDroppedAnHourLate (model invariant): broken, looked at 25 times
   6 sequences run

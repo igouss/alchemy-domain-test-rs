@@ -55,5 +55,4 @@ tests = ["src/verify/tests/lock_mode.rs::ci_wins_then_update_lock_then_check", "
 
 [[case]]
 name = "a model's lock keeps the rules of its aggregates and its own"
-tests = ["src/verify/tests/prover.rs::a_model_rule_is_locked_by_name"]
-not_ported = "a model's own rules in a lock, kept by name"
+tests = ["src/verify/tests/model_lock.rs::a_model_rule_is_locked_as_it_is_written", "src/verify/tests/model_lock.rs::a_model_rule_whose_text_changed_fails_against_its_lock"]

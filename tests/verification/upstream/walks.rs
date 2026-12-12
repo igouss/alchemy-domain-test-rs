@@ -72,9 +72,10 @@ const TOP: i64 = 5;
 fn ladder() -> Verify {
     let model = Model::builder("Ladder")
         .aggregate(Climber)
-        .invariant("NobodyReachesTheTop", |ladder| {
-            (ladder.instances(Climber)).all(|(_, climber)| climber.rung < TOP)
-        })
+        .invariant(
+            "NobodyReachesTheTop",
+            rule!(|ladder| (ladder.instances(Climber)).all(|(_, climber)| climber.rung < TOP)),
+        )
         .build()
         .expect("the ladder is well defined");
     Verify::new(&InMemory::new(model)).commands([act(Climb { id: "c-1" }), act(Rest { id: "c-1" })])
@@ -244,10 +245,13 @@ fn doors() -> Verify {
         .aggregate(Door)
         .policy(|_| KnockDoor)
         .policy(|_| CloseDoor)
-        .invariant("EveryClosedDoorWasKnockedOn", |doors| {
-            let knocked = (doors.events(Door)).any(|(_, event)| *event == DoorEvent::Knocked);
-            (doors.instances(Door)).all(|(_, closed)| !closed || knocked)
-        })
+        .invariant(
+            "EveryClosedDoorWasKnockedOn",
+            rule!(|doors| {
+                let knocked = (doors.events(Door)).any(|(_, event)| *event == DoorEvent::Knocked);
+                (doors.instances(Door)).all(|(_, closed)| !closed || knocked)
+            }),
+        )
         .build()
         .expect("the doors are well defined");
     Verify::new(&InMemory::new(model)).commands([act(Go)])

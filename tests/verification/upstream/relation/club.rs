@@ -183,15 +183,23 @@ pub(super) fn club() -> Model {
         .aggregate(Seat)
         .decision(Join)
         .decision(Leave)
-        .relation("AMemberIsInTheirSeat", (Member, Seat), |(member, seat)| {
-            a_member_is_in_their_seat(member.state, seat.id(), seat.state, member.id())
-        })
-        .relation("ATakenSeatHasItsMember", (Member, Seat), |(member, seat)| match seat.state {
-            SeatState::Taken { member: holder } if holder == member.id() => {
-                matches!(member.state, MemberState::Seated { seat: held } if held == seat.id())
-            }
-            _ => true,
-        })
+        .relation(
+            "AMemberIsInTheirSeat",
+            (Member, Seat),
+            rule!(|(member, seat)| {
+                a_member_is_in_their_seat(member.state, seat.id(), seat.state, member.id())
+            }),
+        )
+        .relation(
+            "ATakenSeatHasItsMember",
+            (Member, Seat),
+            rule!(|(member, seat)| match seat.state {
+                SeatState::Taken { member: holder } if holder == member.id() => {
+                    matches!(member.state, MemberState::Seated { seat: held } if held == seat.id())
+                }
+                _ => true,
+            }),
+        )
         .build()
         .expect("the club is well defined")
 }
@@ -205,14 +213,18 @@ pub(super) fn vague() -> Model {
         .aggregate(Seat)
         .decision(Join)
         .decision(Leave)
-        .relation("ASeatedMembersSeatIsTaken", (Member, Seat), |(member, seat)| {
-            match member.state {
-                MemberState::Seated { seat: held } if held == seat.id() => {
-                    matches!(seat.state, SeatState::Taken { .. })
+        .relation(
+            "ASeatedMembersSeatIsTaken",
+            (Member, Seat),
+            rule!(|(member, seat)| {
+                match member.state {
+                    MemberState::Seated { seat: held } if held == seat.id() => {
+                        matches!(seat.state, SeatState::Taken { .. })
+                    }
+                    _ => true,
                 }
-                _ => true,
-            }
-        })
+            }),
+        )
         .build()
         .expect("the club is well defined")
 }
@@ -224,9 +236,13 @@ pub(super) fn careless() -> Model {
         .aggregate(Seat)
         .decision(Join)
         .decision(Clear)
-        .relation("AMemberIsInTheirSeat", (Member, Seat), |(member, seat)| {
-            a_member_is_in_their_seat(member.state, seat.id(), seat.state, member.id())
-        })
+        .relation(
+            "AMemberIsInTheirSeat",
+            (Member, Seat),
+            rule!(|(member, seat)| {
+                a_member_is_in_their_seat(member.state, seat.id(), seat.state, member.id())
+            }),
+        )
         .build()
         .expect("the club is well defined")
 }

@@ -2,8 +2,11 @@ Trial.AConvertedTrialNeverExpires (transition) is broken: ExpireTrial { id: "t-1
   The sequence that breaks it, as a story:
     Story::new()
         .when(StartTrial { id: "t-1", email: "t-1@example.com" })
+        .then(&Trial::at("t-1"), [Started { email: "t-1@example.com" }])
         .when(ConvertTrial { id: "t-1" })
+        .then(&Trial::at("t-1"), [Converted])
         .clock("2026-01-15T00:00:00.000Z")
+        .then(&Trial::at("t-1"), [Expired])
 
   ✗ Trial.AConvertedTrialNeverExpires (transition): broken, looked at 68 times
   26 sequences run

@@ -34,7 +34,7 @@ fn a_policy_whose_call_dies_is_one_of_the_failures_and_the_command_stands() {
             "policy FraudReview ← DailyOutflowExceeded (DailyOutflow/a-1#1) died: the fraud check is down"
         ]
     );
-    assert_eq!(host.state(&Account::at("a-1")).balance(), Int::from(30_000));
+    assert_eq!(host.state(&Account::at("a-1")).unwrap().balance(), Int::from(30_000));
 }
 
 /// Asks the fraud check once, and dies when it does.

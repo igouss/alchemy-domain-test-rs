@@ -26,10 +26,12 @@ pub use crate::resources::Resources;
 pub use builder::ModelBuilder;
 pub use relation::{Instance, Over, Related};
 pub use world::World;
+pub use written::Written;
 
 mod builder;
 mod relation;
 mod world;
+mod written;
 
 use crate::context::ContextKey;
 use crate::dynamic::{
@@ -100,6 +102,8 @@ pub(crate) struct ModelRule {
     pub id: RuleId,
     pub kind: RuleKind,
     pub holds: WorldRule,
+    /// Its text, which a lock keeps.
+    pub source: &'static str,
     /// For a relation: the aggregates it is about, by name and type, which
     /// the model has to have. Empty for the other kinds.
     pub over: Vec<(Name, Option<TypeId>)>,

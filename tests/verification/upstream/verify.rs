@@ -231,24 +231,37 @@ fn shop() -> InMemory {
         .aggregate(Order)
         .view(Spend)
         .policy(|_| Review)
-        .invariant("OnlyBigOrdersAreHeld", |shop| {
-            orders(shop).all(|(_, order)| match order {
-                OrderState::Placed { total, held } => !held || total >= BIG,
-                OrderState::New => true,
-            })
-        })
-        .invariant("SpendIsTheTotal", |shop| {
-            (shop.views(Spend)).all(|(key, spend)| {
-                orders(shop).any(|(id, order)| {
+        .invariant(
+            "OnlyBigOrdersAreHeld",
+            rule!(|shop| {
+                orders(shop).all(|(_, order)| match order {
+                    OrderState::Placed { total, held } => !held || total >= BIG,
+                    OrderState::New => true,
+                })
+            }),
+        )
+        .invariant(
+            "SpendIsTheTotal",
+            rule!(|shop| {
+                (shop.views(Spend)).all(|(key, spend)| {
+                    orders(shop).any(|(id, order)| {
                     id == key
                         && matches!(order, OrderState::Placed { total, .. } if total == spend.total)
                 })
-            })
-        })
-        .invariant("NoOrderIsBig", |shop| (shop.views(Spend)).all(|(_, spend)| spend.total < BIG))
-        .invariant("NoOrderIsHeld", |shop| {
-            orders(shop).all(|(_, order)| !matches!(order, OrderState::Placed { held: true, .. }))
-        })
+                })
+            }),
+        )
+        .invariant(
+            "NoOrderIsBig",
+            rule!(|shop| (shop.views(Spend)).all(|(_, spend)| spend.total < BIG)),
+        )
+        .invariant(
+            "NoOrderIsHeld",
+            rule!(|shop| {
+                orders(shop)
+                    .all(|(_, order)| !matches!(order, OrderState::Placed { held: true, .. }))
+            }),
+        )
         .build()
         .expect("the shop is well defined");
     InMemory::new(model).stub::<Score>()
@@ -297,15 +310,17 @@ fn a_broken_rule_fails_with_the_sequence_as_a_story() {
 #[test]
 #[story]
 fn a_command_refused_on_the_way_prints_with_its_rejection() {
-    let late = Timestamp::parse("2026-01-02T02:00:00Z").expect("a time");
     let model = Model::builder("Chores")
         .aggregate(Chore)
         .policy(|_| Reminder)
         .policy(|_| GiveUp)
-        .invariant("NoChoreIsDroppedAnHourLate", move |chores| {
-            chores.now() != late
-                || !(chores.instances(Chore)).any(|(_, chore)| *chore == ChoreState::Dropped)
-        })
+        .invariant(
+            "NoChoreIsDroppedAnHourLate",
+            rule!(|chores| {
+                chores.now() != Timestamp::parse("2026-01-02T02:00:00Z").expect("a time")
+                    || !(chores.instances(Chore)).any(|(_, chore)| *chore == ChoreState::Dropped)
+            }),
+        )
         .build()
         .expect("the chores are well defined");
     let two = Timestamp::parse("2026-01-01T02:00:00Z").expect("a time");

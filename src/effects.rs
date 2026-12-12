@@ -158,31 +158,28 @@ impl Effects {
         self.compact_val(<C::Aggregate as Block>::NAME, &Key::of::<C>(C::NAME), instance.id()).await
     }
 
-    /// An aggregate instance's state now.
-    #[must_use]
-    pub fn state<A: Aggregate>(&self, instance: &Ref<A>) -> A::State {
-        let inner = self.reading(Resource::Stream(instance.stream()));
-        state_of(self.model(), &inner, instance)
+    /// An aggregate instance's state now. An aggregate the model does not
+    /// hold under `A`'s name and type ends the task with a defect.
+    pub async fn state<A: Aggregate>(&self, instance: &Ref<A>) -> A::State {
+        self.held(self.model().aggregate_of(&Key::of::<A>(A::NAME))).await;
+        state_of(self.model(), &self.reading(Resource::Stream(instance.stream())), instance)
     }
 
-    /// One key of a view now, if any event reached it.
-    #[must_use]
-    pub fn view<V: View>(&self, _: V, key: &str) -> Option<V::State> {
+    /// One key of a view now, if any event reached it. A view the model
+    /// does not hold under `V`'s name and type ends the task with a defect.
+    pub async fn view<V: View>(&self, _: V, key: &str) -> Option<V::State> {
+        self.held(self.model().view_of(&Key::of::<V>(V::NAME))).await;
         let inner = self.reading(Resource::Stream(StreamRef::view(V::NAME, key)));
-        self.model().view_of(&Key::of::<V>(V::NAME)).ok()?;
         inner.view_state::<V>(key).cloned()
     }
 
     /// Every entry appended to a stream key so far, in order: its latest is
-    /// the key's current value.
-    #[must_use]
-    pub fn entries<St: Stream>(&self, _: St, key: &str) -> Vec<Entry<St>> {
-        let inner = self
-            .reading(Resource::Entries { stream: Name::of_static(St::NAME), key: key.to_string() });
-        if self.model().stream_of(&Key::of::<St>(St::NAME)).is_err() {
-            return Vec::new();
-        }
-        inner.entries_at::<St>(key)
+    /// the key's current value. A stream the model does not hold under
+    /// `St`'s name and type ends the task with a defect.
+    pub async fn entries<St: Stream>(&self, _: St, key: &str) -> Vec<Entry<St>> {
+        self.held(self.model().stream_of(&Key::of::<St>(St::NAME))).await;
+        let stream = Name::of_static(St::NAME);
+        self.reading(Resource::Entries { stream, key: key.to_string() }).entries_at::<St>(key)
     }
 
     /// Call an external system. A story answers the call when the operation
@@ -206,7 +203,7 @@ impl Effects {
     /// Start a saga run, or get the run already started with this key. A
     /// saga the model does not run ends the task with a defect.
     pub async fn start<S: Saga>(&self, _: S, key: impl Into<String>, input: S::Input) -> Run<S> {
-        self.known_saga(&Key::of::<S>(S::NAME)).await;
+        self.held(self.model().saga_of(&Key::of::<S>(S::NAME))).await;
         self.launch::<S>(key.into(), input)
     }
 
@@ -220,7 +217,7 @@ impl Effects {
     /// The run of a saga with this key, started or not: upstream's `get`. A
     /// saga the model does not run ends the task with a defect.
     pub async fn saga<S: Saga>(&self, _: S, key: impl Into<String>) -> Run<S> {
-        self.known_saga(&Key::of::<S>(S::NAME)).await;
+        self.held(self.model().saga_of(&Key::of::<S>(S::NAME))).await;
         Run::new(self.clone(), key.into())
     }
 

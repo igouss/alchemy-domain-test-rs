@@ -11,7 +11,7 @@ use super::{
     QuerySpec, RewriteSpec, SagaSpec, StreamSpec, ViewSpec,
 };
 use crate::definition::DefinitionProblem;
-use crate::model::{ModelRule, Related, World};
+use crate::model::{ModelRule, Related, World, Written};
 use crate::verify::{RuleId, RuleKind};
 use std::any::TypeId;
 use std::rc::Rc;
@@ -125,14 +125,17 @@ impl ModelSpec {
         self,
         kind: RuleKind,
         name: &str,
-        holds: impl Fn(&World<'_>) -> bool + 'static,
+        holds: Written<fn(&World<'_>) -> bool>,
     ) -> Self {
         let id = RuleId::new(Name::new(&self.name), Name::new(name));
-        self.declare(Block::Rule(ModelRule { id, kind, holds: Rc::new(holds), over: Vec::new() }))
+        let Written { source, holds } = holds;
+        let over = Vec::new();
+        self.declare(Block::Rule(ModelRule { id, kind, holds: Rc::new(holds), source, over }))
     }
 
-    /// A rule that holds whenever nothing is left to react.
-    pub fn invariant(self, name: &str, holds: impl Fn(&World<'_>) -> bool + 'static) -> Self {
+    /// A rule that holds whenever nothing is left to react, written with
+    /// [`rule!`](crate::rule).
+    pub fn invariant(self, name: &str, holds: Written<fn(&World<'_>) -> bool>) -> Self {
         self.rule(RuleKind::ModelInvariant, name, holds)
     }
 
@@ -145,36 +148,38 @@ impl ModelSpec {
         self,
         name: &str,
         over: impl IntoIterator<Item = impl Into<Name>>,
-        holds: impl Fn(&[Related<'_>]) -> bool + 'static,
+        holds: Written<fn(&[Related<'_>]) -> bool>,
     ) -> Self {
         let over = over.into_iter().map(|name| (name.into(), None)).collect();
         self.relation_over(name, over, holds)
     }
 
     /// A relation over aggregates named and, for typed ones, typed.
-    pub(crate) fn relation_over(
+    pub(crate) fn relation_over<F: Fn(&[Related<'_>]) -> bool + 'static>(
         self,
         name: &str,
         over: Vec<(Name, Option<TypeId>)>,
-        holds: impl Fn(&[Related<'_>]) -> bool + 'static,
+        holds: Written<F>,
     ) -> Self {
         let aggregates = over.clone();
         let id = RuleId::new(Name::new(&self.name), Name::new(name));
+        let Written { source, holds } = holds;
         self.declare(Block::Rule(ModelRule {
             id,
             kind: RuleKind::Relation,
             holds: Rc::new(move |world| world.every_choice(&aggregates, &holds)),
+            source,
             over,
         }))
     }
 
     /// A rule that holds once every reaction and scheduled command has run.
-    pub fn eventually(self, name: &str, holds: impl Fn(&World<'_>) -> bool + 'static) -> Self {
+    pub fn eventually(self, name: &str, holds: Written<fn(&World<'_>) -> bool>) -> Self {
         self.rule(RuleKind::Eventually, name, holds)
     }
 
     /// What some sequence of commands must reach.
-    pub fn sometimes(self, name: &str, holds: impl Fn(&World<'_>) -> bool + 'static) -> Self {
+    pub fn sometimes(self, name: &str, holds: Written<fn(&World<'_>) -> bool>) -> Self {
         self.rule(RuleKind::Sometimes, name, holds)
     }
 

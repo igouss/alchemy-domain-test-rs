@@ -145,7 +145,7 @@ fn a_rule_reads_which_keys_the_vault_has_shredded() {
     let model = Model::builder("People")
         .aggregate(Person)
         .policy(|_| ShredForgotten)
-        .invariant("NoKeyIsShredded", |people| !people.vault().is_shredded("p-1"))
+        .invariant("NoKeyIsShredded", rule!(|people| !people.vault().is_shredded("p-1")))
         .build()
         .expect("a model");
     let not = Verify::new(&InMemory::new(model))

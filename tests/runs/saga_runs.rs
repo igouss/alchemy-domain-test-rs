@@ -352,9 +352,12 @@ impl Executes<Impostor> for Impostor {
 #[test]
 #[story]
 fn the_world_reads_a_run_of_the_model_s_saga() {
-    let model = probe_model().sometimes("Completes", |world| {
-        world.saga(ProbeRun, "p-1") == SagaStatus::Completed("from the policy")
-    });
+    let model = probe_model().sometimes(
+        "Completes",
+        rule!(|world| {
+            world.saga(ProbeRun, "p-1") == SagaStatus::Completed("from the policy".to_string())
+        }),
+    );
     Verify::new(&InMemory::new(model.build().unwrap()).stub::<Ask>())
         .commands([act(StartProbe { id: "p-1", signal: true })])
         .answers::<Ask>([Ok(true)])
@@ -369,8 +372,10 @@ fn the_world_reads_a_run_of_the_model_s_saga() {
 #[test]
 #[story]
 fn a_rule_that_reads_a_run_of_another_saga_of_its_name_dies() {
-    let model = probe_model()
-        .invariant("NoImpostor", |world| world.saga(Impostor, "p-1") == SagaStatus::NotStarted);
+    let model = probe_model().invariant(
+        "NoImpostor",
+        rule!(|world| world.saga(Impostor, "p-1") == SagaStatus::NotStarted),
+    );
     let not = Verify::new(&InMemory::new(model.build().unwrap()).stub::<Ask>())
         .commands([act(StartProbe { id: "p-1", signal: true })])
         .answers::<Ask>([Ok(true)])

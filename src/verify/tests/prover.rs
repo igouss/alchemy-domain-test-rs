@@ -315,39 +315,10 @@ fn a_rule_the_prover_cannot_read_is_locked_by_name_and_says_so() {
         .unwrap_or_else(|not| panic!("{not}"));
     let written = std::fs::read_to_string(&file).expect("the lock file is written");
     let _ = std::fs::remove_file(&file);
-    assert_eq!(
-        written,
-        "# The rules Verify holds these models to. A rule taken out or made to say less fails it.\n# Change one on purpose: run the test once with UPDATE_VERIFY_LOCK=1, and commit this file.\n# An aggregate's rule is kept as what it means: solver formulas, one per shape of the state.\nversion 1\n\nmodel Counting\nrule Count.NonNegative invariant\nend\n"
-    );
+    assert_snapshot!("a_rule_the_prover_cannot_read_is_locked_by_name_and_says_so", written);
     assert_eq!(report.unread, vec!["Count.NonNegative: a symbolic Int formatted".to_string()]);
     assert_eq!(
         report.to_string(),
         "  ✓ Count.NonNegative (invariant): proved, looked at 7 times\nLocked by name only, as the prover cannot read what they mean:\n  Count.NonNegative: a symbolic Int formatted\n  8 sequences run"
-    );
-}
-
-#[test]
-#[story]
-fn a_model_rule_is_locked_by_name() {
-    let file = std::env::temp_dir().join(format!("alchemy-model-rule-{}.lock", std::process::id()));
-    let _ = std::fs::remove_file(&file);
-    let model = Model::builder("Counting")
-        .aggregate(Count)
-        .invariant("NoNegativeCount", |world| world.events(Count).all(|(_, value)| *value >= 0))
-        .build()
-        .unwrap();
-    let report = Verify::new(&InMemory::new(model))
-        .commands([act(Add(1)), act(Add(-1))])
-        .walks(2, 3)
-        .lock(&file)
-        .lock_mode(LockMode::Check)
-        .run()
-        .unwrap_or_else(|not| panic!("{not}"));
-    let written = std::fs::read_to_string(&file).expect("the lock file is written");
-    let _ = std::fs::remove_file(&file);
-    assert_eq!(report.rules[1].kind, RuleKind::ModelInvariant);
-    assert_eq!(
-        written,
-        "# The rules Verify holds these models to. A rule taken out or made to say less fails it.\n# Change one on purpose: run the test once with UPDATE_VERIFY_LOCK=1, and commit this file.\n# An aggregate's rule is kept as what it means: solver formulas, one per shape of the state.\nversion 1\n\nmodel Counting\nrule Count.NonNegative invariant\nend\nrule Counting.NoNegativeCount model-invariant\nend\n"
     );
 }

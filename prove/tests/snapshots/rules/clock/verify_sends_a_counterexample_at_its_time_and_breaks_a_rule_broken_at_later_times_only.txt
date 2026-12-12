@@ -3,6 +3,7 @@ Futures.NonNegative (invariant) is broken: Futures/one is Tally { seen: -1 }
     Story::new()
         .clock("2064-10-09T14:03:08.674Z")
         .when(Late)
+        .then(&Futures::at("one"), [-1])
 
   ✗ Futures.NonNegative (invariant): broken, looked at 2410 times
   206 sequences run

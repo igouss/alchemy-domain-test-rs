@@ -3,6 +3,7 @@
 
 use crate::aggregate::state_of;
 use crate::aggregate::{Aggregate, Ref};
+use crate::definition::NotInModel;
 use crate::dynamic::ReadMode;
 use crate::dynamic::{Key, StreamRef, Val};
 use crate::message::Message;
@@ -26,46 +27,60 @@ pub struct StoredEvent<E> {
 
 impl Host {
     /// An instance's state now: its aggregate's initial state when it
-    /// recorded nothing (or the model has no aggregate `A`).
-    #[must_use]
-    pub fn state<A: Aggregate>(&self, instance: &Ref<A>) -> A::State {
-        state_of(self.model(), &self.rt.state(), instance)
+    /// recorded nothing.
+    ///
+    /// # Errors
+    /// The model holds no aggregate of `A`'s name and type.
+    pub fn state<A: Aggregate>(&self, instance: &Ref<A>) -> Result<A::State, NotInModel> {
+        self.model().aggregate_of(&Key::of::<A>(A::NAME))?;
+        Ok(state_of(self.model(), &self.rt.state(), instance))
     }
 
     /// The number of an instance's last event: 0 when it recorded nothing.
-    #[must_use]
-    pub fn version<A: Aggregate>(&self, instance: &Ref<A>) -> u64 {
-        self.version_at(&instance.stream())
+    ///
+    /// # Errors
+    /// As [`state`](Self::state).
+    pub fn version<A: Aggregate>(&self, instance: &Ref<A>) -> Result<u64, NotInModel> {
+        self.model().aggregate_of(&Key::of::<A>(A::NAME))?;
+        Ok(self.version_at(&instance.stream()))
     }
 
     /// The events an instance holds, oldest first, each with its number.
-    #[must_use]
-    pub fn events<A: Aggregate>(&self, instance: &Ref<A>) -> Vec<StoredEvent<A::Event>> {
-        (self.stored_at(&instance.stream()).into_iter())
+    ///
+    /// # Errors
+    /// As [`state`](Self::state).
+    pub fn events<A: Aggregate>(
+        &self,
+        instance: &Ref<A>,
+    ) -> Result<Vec<StoredEvent<A::Event>>, NotInModel> {
+        self.model().aggregate_of(&Key::of::<A>(A::NAME))?;
+        Ok((self.stored_at(&instance.stream()).into_iter())
             .filter_map(|stored| {
                 Some(StoredEvent {
                     seq: stored.seq,
                     event: stored.event.downcast_ref::<A::Event>()?.clone(),
                 })
             })
-            .collect()
+            .collect())
     }
 
     /// One key of a view now, if any event reached it.
-    #[must_use]
-    pub fn view<V: View>(&self, _: V, key: &str) -> Option<V::State> {
-        self.model().view_of(&Key::of::<V>(V::NAME)).ok()?;
-        self.rt.state().view_state::<V>(key).cloned()
+    ///
+    /// # Errors
+    /// The model holds no view of `V`'s name and type.
+    pub fn view<V: View>(&self, _: V, key: &str) -> Result<Option<V::State>, NotInModel> {
+        self.model().view_of(&Key::of::<V>(V::NAME))?;
+        Ok(self.rt.state().view_state::<V>(key).cloned())
     }
 
     /// Every entry appended to a stream key so far, in order: its latest is
     /// the key's current value.
-    #[must_use]
-    pub fn entries<St: Stream>(&self, _: St, key: &str) -> Vec<Entry<St>> {
-        if self.model().stream_of(&Key::of::<St>(St::NAME)).is_err() {
-            return Vec::new();
-        }
-        self.rt.state().entries_at::<St>(key)
+    ///
+    /// # Errors
+    /// The model holds no stream of `St`'s name and type.
+    pub fn entries<St: Stream>(&self, _: St, key: &str) -> Result<Vec<Entry<St>>, NotInModel> {
+        self.model().stream_of(&Key::of::<St>(St::NAME))?;
+        Ok(self.rt.state().entries_at::<St>(key))
     }
 
     /// One key of a view, read as a client reads it (upstream's `get`
@@ -77,13 +92,13 @@ impl Host {
     /// The view's rejection of the caller, or why it was not read.
     pub fn view_as<V: View>(
         &self,
-        view: V,
+        _: V,
         key: &str,
         caller: &Caller,
     ) -> Result<Option<V::State>, QueryError<V::Rejection>> {
         let at = (self.model().view_at(&Key::of::<V>(V::NAME))).map_err(QueryError::NotInModel)?;
         self.judged(ReadOf::View(at), ReadMode::Get, key, caller).map_err(typed_error)?;
-        Ok(self.view(view, key))
+        Ok(self.rt.state().view_state::<V>(key).cloned())
     }
 
     /// A stream key's latest entry, read as a client reads it (upstream's
@@ -93,14 +108,14 @@ impl Host {
     /// The stream's rejection of the caller, or why it was not read.
     pub fn peek_as<St: Stream>(
         &self,
-        stream: St,
+        _: St,
         key: &str,
         caller: &Caller,
     ) -> Result<Option<Entry<St>>, QueryError<St::Rejection>> {
         let at =
             (self.model().stream_of(&Key::of::<St>(St::NAME))).map_err(QueryError::NotInModel)?;
         self.judged(ReadOf::Stream(at), ReadMode::Get, key, caller).map_err(typed_error)?;
-        Ok(self.entries(stream, key).pop())
+        Ok(self.rt.state().entries_at::<St>(key).pop())
     }
 
     /// Every entry of a stream key, read as a client reads it (upstream's
@@ -111,14 +126,14 @@ impl Host {
     /// The stream's rejection of the caller, or why it was not read.
     pub fn entries_as<St: Stream>(
         &self,
-        stream: St,
+        _: St,
         key: &str,
         caller: &Caller,
     ) -> Result<Vec<Entry<St>>, QueryError<St::Rejection>> {
         let at =
             (self.model().stream_of(&Key::of::<St>(St::NAME))).map_err(QueryError::NotInModel)?;
         self.judged(ReadOf::Stream(at), ReadMode::List, key, caller).map_err(typed_error)?;
-        Ok(self.entries(stream, key))
+        Ok(self.rt.state().entries_at::<St>(key))
     }
 
     /// Ask a query its input (upstream's `Domain.query`): its answer. A

@@ -63,10 +63,9 @@ async fn perform(def: &ModelDef, cx: &Effects, effect: Effect) -> Result<JsValue
         Effect::Scheduling(effect) => schedule(def, cx, effect).await?,
         Effect::State { aggregate, id } => {
             let stream = def.instance(&aggregate, id)?;
-            let state = cx.state_of(&stream).ok_or_else(|| def.missing("aggregate", &aggregate))?;
-            js(&state)?
+            js(&cx.state_of(&stream).await)?
         }
-        Effect::View { view, key } => match cx.view_of(&def.view(&view)?.name, &key) {
+        Effect::View { view, key } => match cx.view_of(&def.view(&view)?.name, &key).await {
             Some(state) => js(&state)?,
             None => JsValue::UNDEFINED,
         },

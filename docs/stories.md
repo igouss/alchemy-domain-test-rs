@@ -60,7 +60,8 @@ variant without its enum, so the pasted story needs the variants in scope (`use 
 event, reply or answer that prints as a bare literal of one of this crate's types (an `Int` event's `[-1]`) is
 written as that type (`[Int::new(-1)]`). <!-- test: prove/tests/rules/clock.rs::a_rule_broken_at_some_times_only_is_violated_at_a_time_the_printed_story_reproduces --> <!-- test: tests/stories/literals/rules.rs::constructors_anywhere_and_function_arguments_left_alone --> A redacted value prints `<redacted>`, never its value. <!-- test: tests/stories/specs/reports.rs::a_story_never_prints_a_redacted_answer_but_compares_it --> A story `Verify`
 prints of a model defined at run time is written as a typed one; its commands are `Val`s, so it is rewritten as a
-`DynStory` (`.when(Val::new(..))`) to run. <!-- test: src/verify/tests/dynamic.rs::a_decide_that_faults_ends_the_story_with_the_command_it_was_deciding --> <!-- test: src/verify/tests/dynamic.rs::a_story_verify_prints_of_a_model_defined_at_run_time_runs_as_a_dyn_story --> The story `Verify` prints provides the request context each command
+`DynStory` (`.when(Val::new(..))`, and `.then(&StreamRef::aggregate("Counter", "c-1"), [Val::new(..)])` for a
+`.then(&Counter::at("c-1"), [..])`) to run. <!-- test: src/verify/tests/dynamic.rs::a_relation_over_one_aggregate_twice_is_given_two_instances --> <!-- test: src/verify/tests/dynamic.rs::a_decide_that_faults_ends_the_story_with_the_command_it_was_deciding --> <!-- test: src/verify/tests/dynamic.rs::a_story_verify_prints_of_a_model_defined_at_run_time_runs_as_a_dyn_story --> The story `Verify` prints provides the request context each command
 was sent with (`.provide(..)`) before it, where it differs from the one provided before. <!-- test: tests/stories/story/services.rs::verify_tries_each_value_of_a_context_and_its_story_provides_each -->
 
 `evolve` gets each event's `Envelope`: its instance, stream, number on the stream, commit time (`at()`),

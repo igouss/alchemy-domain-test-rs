@@ -291,7 +291,7 @@ fn a_policy_is_not_told_of_a_rewrite_of_the_event_it_reacted_to() {
     host.rewrite(&january(), RenameNext { next: "a-1.2026-03" }).unwrap();
     block_on(host.settle()).unwrap();
     let closed: Vec<BookEvent> =
-        host.events(&january()).into_iter().map(|stored| stored.event).collect();
+        host.events(&january()).unwrap().into_iter().map(|stored| stored.event).collect();
     assert_eq!(
         closed,
         [
@@ -299,8 +299,8 @@ fn a_policy_is_not_told_of_a_rewrite_of_the_event_it_reacted_to() {
             BookEvent::BookClosed { balance: 500, next: "a-1.2026-03" },
         ]
     );
-    assert_eq!(host.events(&february()).len(), 1);
-    assert_eq!(host.events(&Book::at("a-1.2026-03")), []);
+    assert_eq!(host.events(&february()).unwrap().len(), 1);
+    assert_eq!(host.events(&Book::at("a-1.2026-03")).unwrap(), []);
     assert_eq!(host.failures(), Vec::new());
 }
 
@@ -352,7 +352,7 @@ fn a_policy_that_compacts_a_closed_book_commits_its_roll_up_and_the_runs_own_arc
     host.send(CloseBook { book_id: "a-1.2026-01", next: "a-1.2026-02" }).unwrap();
     block_on(host.settle()).unwrap();
     let kept: Vec<BookEvent> =
-        host.events(&january()).into_iter().map(|stored| stored.event).collect();
+        host.events(&january()).unwrap().into_iter().map(|stored| stored.event).collect();
     assert_eq!(kept, [BookEvent::BookArchived { state: closed }]);
     assert_eq!(host.failures(), Vec::new());
 }

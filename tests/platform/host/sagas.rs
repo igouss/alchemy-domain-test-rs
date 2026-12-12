@@ -42,7 +42,7 @@ fn input(amount: u32) -> TransferInput {
 }
 
 fn balance(host: &Host, id: &str) -> Int {
-    host.state(&Account::at(id)).balance()
+    host.state(&Account::at(id)).unwrap().balance()
 }
 
 /// Upstream: Saga.test.ts "starting a saga twice runs it once, and its client reads the result"
@@ -156,7 +156,8 @@ fn a_waiting_saga_run_is_neither_restarted_nor_told_when_the_event_that_started_
         requested_by: CurrentActor::System("bank".into()),
         needs_approval: true,
     };
-    let events: Vec<TransferEvent> = host.events(&transfer).into_iter().map(|e| e.event).collect();
+    let events: Vec<TransferEvent> =
+        host.events(&transfer).unwrap().into_iter().map(|e| e.event).collect();
     assert_eq!(events, vec![restated]);
     assert_eq!(host.status(ExecuteTransfer, "t-1").unwrap(), SagaStatus::Running);
 

@@ -1,7 +1,7 @@
 //! Saga runs: starting one, where it is and how it ended, its signals,
 //! its sleeps and waits on the story's clock, and its compensations.
 
-use crate::dynamic::{Key, Name, SagaRun, Val};
+use crate::dynamic::{Name, SagaRun, Val};
 use crate::message::Defect;
 use crate::runtime::{LocalFut, Note, Resource, RunKey, RunStatus, SignalKey, Starting, start};
 use crate::saga::Interrupted;
@@ -105,14 +105,6 @@ async fn cut_short<F: Future + Unpin>(
 }
 
 impl Effects {
-    /// End the task with a defect unless the model has the saga `key`.
-    pub(crate) async fn known_saga(&self, key: &Key) {
-        let unknown = self.model().saga_of(key).err();
-        if let Some(why) = unknown {
-            die::<()>(&self.rt, why.to_string()).await;
-        }
-    }
-
     /// Start a run of the model's saga named `saga` (which it has) under a
     /// key, unless one runs there already: whichever start comes first runs,
     /// with its input. The run belongs to this task's flow, and links to its span.

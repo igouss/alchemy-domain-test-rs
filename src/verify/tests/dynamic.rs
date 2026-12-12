@@ -125,9 +125,13 @@ fn a_relation_over_one_aggregate_twice_is_given_two_instances() {
     // No two counters hold the same parity: a counter and itself would.
     let model = ModelSpec::new("Parities")
         .aggregate(parities())
-        .relation("NoTwoAlike", ["Counter", "Counter"], |chosen| {
-            chosen[0].state.downcast_ref::<i64>() != chosen[1].state.downcast_ref::<i64>()
-        })
+        .relation(
+            "NoTwoAlike",
+            ["Counter", "Counter"],
+            rule!(|chosen| {
+                chosen[0].state.downcast_ref::<i64>() != chosen[1].state.downcast_ref::<i64>()
+            }),
+        )
         .build()
         .expect("a model of specs builds");
     let in_memory = InMemory::new(model);
@@ -144,6 +148,15 @@ fn a_relation_over_one_aggregate_twice_is_given_two_instances() {
         .run()
         .expect_err("two odd counters are alike");
     assert_snapshot!("a_relation_over_one_aggregate_twice_is_given_two_instances", not.message);
+    // The printed story, rewritten as a `DynStory`, runs: a story holds no model to its relations.
+    let counter = |id| crate::dynamic::StreamRef::aggregate("Counter", id);
+    DynStory::new()
+        .when(Val::new(Bump(1)))
+        .then(&counter("c-1"), [Val::new(Bump(1))])
+        .when(Val::new(Bump(3)))
+        .then(&counter("c-3"), [Val::new(Bump(3))])
+        .outcome_on(&in_memory)
+        .unwrap_or_else(|halt| panic!("{halt:?}"));
 }
 
 #[test]

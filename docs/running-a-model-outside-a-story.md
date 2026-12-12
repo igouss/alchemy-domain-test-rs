@@ -41,8 +41,8 @@ let freeze = FreezeAccount { account_id: "a-1".into(), reason: "kyc".into() };
 let due = host.schedule(freeze, Due::after(an_hour).id("freeze-1"))?;        // ScheduleReceipt { command_id, at }
 host.unschedule(&account, "freeze-1")?;                                       // UnscheduleError names what it was
 block_on(host.settle())?;                                                     // policies, sagas, due commands run
-let (state, version, events) = (host.state(&account), host.version(&account), host.events(&account));  // StoredEvent { seq, event }, with gaps
-let (summary, cards) = (host.view(AccountSummary, "a-1"), host.entries(AccountCard, "a-1"));
+let (state, version, events) = (host.state(&account)?, host.version(&account)?, host.events(&account)?);  // StoredEvent { seq, event }, with gaps
+let (summary, cards) = (host.view(AccountSummary, "a-1")?, host.entries(AccountCard, "a-1")?);
 let caller = Caller::new().provide(CurrentActor::Customer("sam".into()));
 host.view_as(AccountSummary, "a-1", &caller)?;                                // a client's read, judged: QueryError::Rejected
 host.peek_as(AccountCard, "a-1", &caller)?;

@@ -3,6 +3,7 @@ in two lines
   The sequence that breaks it, as a story:
     Story::new()
         .when(Add(1))
+        .then(&Count::at("c"), [1])
         // dies: the rule panics
         //   in two lines
 

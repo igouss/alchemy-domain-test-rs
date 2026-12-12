@@ -2,6 +2,7 @@ Till.NothingIsTaken (transition) is broken: Take { till: "t", amount: 1 } went f
   The sequence that breaks it, as a story:
     Story::new()
         .when(Take { till: "t", amount: 1 })
+        .then(&Till::at("t"), [Paid { amount: 1 }])
 
   ✗ Till.NothingIsTaken (transition): broken, looked at 2403 times
   202 sequences run

@@ -9,7 +9,7 @@ pub(crate) use sagas::ActiveRun;
 
 use crate::dynamic::{Key, RunCause, Val};
 use crate::message::{Defect, Message};
-use crate::model::{ModelDef, Services};
+use crate::model::{ModelDef, NotInModel, Services};
 use crate::rewrite::{
     CompactReceipt, CompactionLossy, InvariantBroken, RewriteOptions, RewriteReceipt,
 };
@@ -297,5 +297,13 @@ impl Effects {
     pub(crate) fn reading(&self, resource: Resource) -> std::cell::Ref<'_, Inner> {
         self.rt.state_mut().polling.access.read(resource);
         self.rt.state()
+    }
+
+    /// What `found` found in the model; a block it does not hold ends the task with a defect.
+    pub(crate) async fn held<T>(&self, found: Result<T, NotInModel>) -> T {
+        match found {
+            Ok(found) => found,
+            Err(why) => die(&self.rt, why.to_string()).await,
+        }
     }
 }

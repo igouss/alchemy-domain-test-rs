@@ -128,11 +128,11 @@ on_went!(KnockDoor, |cx| {
 });
 // Notes whether the door was closed: it reads the door, and writes a log.
 on_went!(PeekDoor, |cx| {
-    let closed = cx.state(&Door::at("d"));
+    let closed = cx.state(&Door::at("d")).await;
     let _ = cx.send(Note { log: "l", text: format!("closed: {closed}") }).await;
 });
 on_went!(PeekAgain, |cx| {
-    let closed = cx.state(&Door::at("d"));
+    let closed = cx.state(&Door::at("d")).await;
     let _ = cx.send(Note { log: "m", text: format!("closed: {closed}") }).await;
 });
 // Opens a value sealed for "p", and notes what it found.

@@ -11,17 +11,25 @@ use bank_domain::*;
 #[test]
 #[story]
 fn a_rule_reads_what_views_emitted_stream_entries_and_the_clock() {
-    let start = Timestamp::parse("2026-01-01T00:00:00Z").expect("a time");
     let model = Model::builder("Reads")
         .aggregate(Account)
         .view(LargeMovements)
         .projection(|_| BalanceCards)
         .stream(BalanceCard)
-        .invariant("NoLargeMovementIsEmitted", |reads| {
-            reads.emitted(LargeMovements, "a-1").is_empty()
-        })
-        .invariant("NoBalanceCardIsWritten", |reads| reads.entries(BalanceCard, "a-1").is_empty())
-        .invariant("TheClockStandsStill", move |reads| reads.now() == start)
+        .invariant(
+            "NoLargeMovementIsEmitted",
+            rule!(|reads| reads.emitted(LargeMovements, "a-1").is_empty()),
+        )
+        .invariant(
+            "NoBalanceCardIsWritten",
+            rule!(|reads| reads.entries(BalanceCard, "a-1").is_empty()),
+        )
+        .invariant(
+            "TheClockStandsStill",
+            rule!(|reads| {
+                reads.now() == Timestamp::parse("2026-01-01T00:00:00Z").expect("a time")
+            }),
+        )
         .build()
         .expect("the reads are well defined");
     let later = Timestamp::parse("2026-01-02T00:00:00Z").expect("a time");

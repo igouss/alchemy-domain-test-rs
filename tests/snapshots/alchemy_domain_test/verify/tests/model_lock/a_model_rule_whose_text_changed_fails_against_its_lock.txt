@@ -1,0 +1,6 @@
+Counting.NoNegativeCount changed from the rule locked in changed.lock: only an invariant or a transition of an aggregate is compared with the one it was
+to change a rule on purpose, run the test once with UPDATE_VERIFY_LOCK=1: it locks each rule as it is written, and says which
+
+  ✓ Count.NonNegative (invariant): checked, looked at 7 times
+  ✓ Counting.NoNegativeCount (model invariant): checked, looked at 16 times
+  8 sequences run

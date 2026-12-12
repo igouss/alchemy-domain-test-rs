@@ -99,25 +99,26 @@ impl Effects {
     }
 
     /// An aggregate instance's state now: its initial state when it recorded
-    /// nothing, or `None` when the model has no aggregate of the stream's name.
-    #[must_use]
-    pub fn state_of(&self, stream: &StreamRef) -> Option<Val> {
-        let inner = self.reading(Resource::Stream(stream.clone()));
+    /// nothing. An aggregate the model does not have ends the task with a defect.
+    pub async fn state_of(&self, stream: &StreamRef) -> Val {
         let key = Key::named(stream.origin().name().clone());
-        let aggregate = self.model().aggregate_of(&key).ok()?;
-        Some(inner.state(self.model(), aggregate, stream.key()))
+        let aggregate = self.held(self.model().aggregate_of(&key)).await;
+        let inner = self.reading(Resource::Stream(stream.clone()));
+        inner.state(self.model(), aggregate, stream.key())
     }
 
-    /// One key of a view now, if any event reached it.
-    #[must_use]
-    pub fn view_of(&self, view: &Name, key: &str) -> Option<Val> {
+    /// One key of a view now, if any event reached it. A view the model
+    /// does not have ends the task with a defect.
+    pub async fn view_of(&self, view: &Name, key: &str) -> Option<Val> {
+        self.held(self.model().view_of(&Key::named(view.clone()))).await;
         let inner = self.reading(Resource::Stream(StreamRef::view(view.clone(), key)));
         inner.views.get(&(view.clone(), key.to_string())).cloned()
     }
 
-    /// Every entry appended to a stream key so far, in order.
-    #[must_use]
-    pub fn entries_of(&self, stream: &Name, key: &str) -> Vec<EntryVal> {
+    /// Every entry appended to a stream key so far, in order. A stream the
+    /// model does not have ends the task with a defect.
+    pub async fn entries_of(&self, stream: &Name, key: &str) -> Vec<EntryVal> {
+        self.held(self.model().stream_of(&Key::named(stream.clone()))).await;
         let inner =
             self.reading(Resource::Entries { stream: stream.clone(), key: key.to_string() });
         inner.entries.get(&(stream.clone(), key.to_string())).cloned().unwrap_or_default()
@@ -126,13 +127,13 @@ impl Effects {
     /// Start a run of a saga under a key, unless one runs there already. A
     /// saga the model does not run ends the task with a defect.
     pub async fn start_saga(&self, saga: &Name, key: &str, input: Val) {
-        self.known_saga(&Key::named(saga.clone())).await;
+        self.held(self.model().saga_of(&Key::named(saga.clone()))).await;
         self.launch_at(saga, key.to_string(), input);
     }
 
     /// Where the run of a saga under a key is.
     pub async fn saga_status(&self, saga: &Name, key: &str) -> SagaStatus<Val, Val> {
-        self.known_saga(&Key::named(saga.clone())).await;
+        self.held(self.model().saga_of(&Key::named(saga.clone()))).await;
         saga_status_val(self.run_status(&RunKey::new(saga.clone(), key)).as_ref())
     }
 
@@ -146,19 +147,19 @@ impl Effects {
         saga: &Name,
         key: &str,
     ) -> Result<Result<Val, Val>, Interrupted> {
-        self.known_saga(&Key::named(saga.clone())).await;
+        self.held(self.model().saga_of(&Key::named(saga.clone()))).await;
         self.run_ended(&RunKey::new(saga.clone(), key)).await
     }
 
     /// Interrupt the run of a saga under a key (see [`Run::interrupt`](crate::saga::Run::interrupt)).
     pub async fn interrupt_saga(&self, saga: &Name, key: &str) {
-        self.known_saga(&Key::named(saga.clone())).await;
+        self.held(self.model().saga_of(&Key::named(saga.clone()))).await;
         self.interrupt_run(&RunKey::new(saga.clone(), key));
     }
 
     /// Complete a signal the run of a saga under a key waits for, or will.
     pub async fn signal_saga(&self, saga: &Name, key: &str, signal: &Name, value: Val) {
-        self.known_saga(&Key::named(saga.clone())).await;
+        self.held(self.model().saga_of(&Key::named(saga.clone()))).await;
         let signal = SignalKey { run: RunKey::new(saga.clone(), key), signal: signal.clone() };
         self.signal_run(signal, value);
     }

@@ -8,6 +8,7 @@ mod driver;
 mod driver_contexts;
 mod dynamic;
 mod lock_mode;
+mod model_lock;
 mod prover;
 
 const _: () = {

@@ -89,7 +89,7 @@ fn a_scheduled_command_is_stored_sealed() {
     host.advance(later);
     block_on(host.settle()).expect("the host settles");
     assert_eq!(
-        host.view(Card, "c-1"),
+        host.view(Card, "c-1").unwrap(),
         Some(CardState { name: Some(sealed("c-1", "Samuel")), renames: 1 })
     );
     let named = host.query(WhoIs, Whose { id: "c-1" }).expect("WhoIs answers");

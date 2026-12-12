@@ -12,10 +12,13 @@ use alchemy_domain_test::verify::{RuleId, RuleKind, Standing};
 fn a_model_that_keeps_its_rules_by_doing_nothing_fails_on_what_it_says_can_happen() {
     let shut = Model::builder("Shut")
         .aggregate(Chore)
-        .invariant("NothingIsLost", |world| world.instances(Chore).count() <= 1)
-        .sometimes("SomethingIsDone", |world| {
-            world.instances(Chore).any(|(_, chore)| *chore == ChoreState::Dropped)
-        })
+        .invariant("NothingIsLost", rule!(|world| world.instances(Chore).count() <= 1))
+        .sometimes(
+            "SomethingIsDone",
+            rule!(|world| {
+                world.instances(Chore).any(|(_, chore)| *chore == ChoreState::Dropped)
+            }),
+        )
         .build()
         .expect("the shut model is well defined");
     let not = Verify::new(&InMemory::new(shut))

@@ -4,7 +4,10 @@ Up: [README.md](../README.md)
 
 A story checks one example. A rule says what is always true, and `Verify` looks for a sequence that breaks it:
 an aggregate's `invariants()` and `transitions()`, and a model's `.invariant(..)`, `.relation(name, (A, B), ..)`,
-`.eventually(..)` and `.sometimes(..)`.
+`.eventually(..)` and `.sometimes(..)`. A model's rule is a closure written in `rule!`
+(`.invariant("NoNegativeCount", rule!(|world| ..))`), which keeps its text beside it for a lock to keep, as upstream's
+lock keeps each rule's source: it captures nothing (it is a `fn`), so its text is all of it; `rule!` takes no
+function's name, which is not what the function says; and `#[story]` leaves its literals as written. <!-- test: src/verify/tests/model_lock.rs::a_model_rule_is_locked_as_it_is_written -->
 `Verify` holds the state after every commit to the aggregate's invariants, and every step that records an event to
 its transitions; a story does not (as upstream's, it checks an invariant only when a rewrite refolds an
 instance), unless it enforces invariants (see "Enforcing invariants"). <!-- test: src/verify/tests/dynamic.rs::verify_holds_every_commit_to_the_rules_and_a_story_does_not --> <!-- test: prove/tests/upstream/transitions.rs::the_search_finds_the_shortest_sequence_that_breaks_a_transition --> <!-- test: tests/history/rewrites/rewriting.rs::a_rewrite_that_breaks_an_invariant_fails_the_story --> <!-- test: tests/verification/enforced_invariants/stories.rs::with_the_option_the_command_that_would_break_one_fails_its_step -->
@@ -75,14 +78,15 @@ every rule, and stops at none: a failure prints each rule broken with the shorte
 prints itself as the story's code. <!-- test: tests/verification/upstream/verify.rs::a_broken_rule_fails_with_the_sequence_as_a_story --> <!-- test: tests/stories/orders/verifying.rs::verify_finds_the_sequence_that_breaks_a_rule --> <!-- test: src/story/script.rs::tests::each_step_prints_as_the_code_of_a_story --> What ends the search early (a saga that dies, the model's code that panics)
 is `Report::stopped`: the `ModelProperty` broken, and its own story. <!-- test: src/verify/tests/deaths.rs::a_death_a_sequence_reaches_fails_the_verification_with_the_shortest_story_to_it --> <!-- test: src/verify/tests/deaths.rs::a_saga_that_dies_stops_the_search_with_its_own_story --> The story pastes into a `#[test] #[story]`
 fn and runs once the driver is added (see "Stories"): a command refused is followed by its `.rejected(..)`, and
-a story that answers a call asserts each event committed (`.then(..)`), as a story that looks inside the model must. <!-- test: tests/verification/upstream/verify.rs::a_broken_rule_fails_with_the_sequence_as_a_story --> <!-- test: tests/verification/upstream/verify.rs::a_command_refused_on_the_way_prints_with_its_rejection -->
+each step by what it committed on each instance (`.then(..)`), a decision's step on each instance it recorded on, as
+upstream's story is. <!-- test: tests/verification/decisions/verifying.rs::a_step_that_breaks_a_decisions_rule_is_found_with_its_story --> <!-- test: tests/stories/orders/verifying.rs::verify_finds_the_sequence_that_breaks_a_rule --> <!-- test: tests/verification/upstream/verify.rs::a_broken_rule_fails_with_the_sequence_as_a_story --> <!-- test: tests/verification/upstream/verify.rs::a_command_refused_on_the_way_prints_with_its_rejection -->
 (A report holds each command, event, state and answer as its `Debug` text, since it is `Send + Sync` and spans every aggregate's types; the
 value itself is what `Verify` sends.)
 `act(c).at(t)` sends a command at a time: the search moves its clock to `t` first (a `.clock(..)` step), unless
 it is past `t` already. <!-- test: tests/verification/todo/conformance.rs::the_shortest_divergence_from_the_model_is_a_story_of_what_the_model_answers --> <!-- test: tests/verification/todo/conformance.rs::an_act_at_a_time_already_past_moves_no_clock_and_is_sent -->
 
 A relation (upstream's `Domain.Relation`) is a rule about one instance of each aggregate it names, true of every
-choice of them, no two the same: `.relation("ASeatedMemberHoldsTheirSeat", (Member, Seat), |(member, seat)| ..)`,
+choice of them, no two the same: `.relation("ASeatedMemberHoldsTheirSeat", (Member, Seat), rule!(|(member, seat)| ..))`,
 each an `Instance` with its `id()` and `state` (an aggregate named twice is two instances of it). <!-- test: tests/verification/relations.rs::an_aggregate_named_twice_is_two_instances_of_it --> A model
 defined at run time names the aggregates (`ModelSpec::relation(name, ["Member", "Seat"], ..)`). `Verify` checks
 it whenever the model has settled (nothing is left to react), as a model's `.invariant(..)`; its report kind is `relation`, and it is never proved (see "What is

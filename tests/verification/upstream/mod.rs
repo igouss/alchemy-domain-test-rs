@@ -8,7 +8,7 @@ mod verify;
 mod walks;
 
 use alchemy_domain_test::effects::Due;
-use alchemy_domain_test::model::World;
+use alchemy_domain_test::model::{World, Written};
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::verify::{Report, RuleId, RuleKind, Standing};
 use std::time::Duration;
@@ -150,8 +150,9 @@ impl Reacts<Chore> for GiveUp {
     }
 }
 
-fn every_chore_is_dropped(chores: &World<'_>) -> bool {
-    (chores.instances(Chore)).all(|(_, chore)| *chore == ChoreState::Dropped)
+/// Every chore ends dropped.
+fn every_chore_is_dropped() -> Written<fn(&World<'_>) -> bool> {
+    rule!(|chores| (chores.instances(Chore)).all(|(_, chore)| *chore == ChoreState::Dropped))
 }
 
 /// Chores nobody finishes. A started chore is nudged after an hour and
@@ -163,7 +164,7 @@ fn chores() -> InMemory {
             .aggregate(Chore)
             .policy(|_| Reminder)
             .policy(|_| GiveUp)
-            .eventually("EveryChoreIsDropped", every_chore_is_dropped)
+            .eventually("EveryChoreIsDropped", every_chore_is_dropped())
             .build()
             .expect("the chores are well defined"),
     )
@@ -176,7 +177,7 @@ fn lingering() -> InMemory {
         Model::builder("Lingering")
             .aggregate(Chore)
             .policy(|_| Reminder)
-            .eventually("EveryChoreIsDropped", every_chore_is_dropped)
+            .eventually("EveryChoreIsDropped", every_chore_is_dropped())
             .build()
             .expect("the chores are well defined"),
     )

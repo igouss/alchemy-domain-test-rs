@@ -85,6 +85,7 @@ fn a_death_a_sequence_reaches_fails_the_verification_with_the_shortest_story_to_
             stopped.story,
             [
                 ScriptStep::When("Add(1)"),
+                ScriptStep::Then { aggregate: "Count", target: "c", events: vec!["1"] },
                 ScriptStep::Died {
                     command: Some("Add(9223372036854775807)"),
                     defect: "attempt to add with overflow",
@@ -102,7 +103,7 @@ fn a_death_after_a_command_is_sent_ends_the_story_after_it() {
     let in_memory = InMemory::new(
         Model::builder("Counting")
             .aggregate(Count)
-            .invariant("Panics", |_| panic!("the rule panics\nin two lines"))
+            .invariant("Panics", rule!(|_| panic!("the rule panics\nin two lines")))
             .build()
             .unwrap(),
     );
@@ -117,6 +118,7 @@ fn a_death_after_a_command_is_sent_ends_the_story_after_it() {
         stopped.story,
         [
             ScriptStep::When("Add(1)"),
+            ScriptStep::Then { aggregate: "Count", target: "c", events: vec!["1"] },
             ScriptStep::Died { command: None, defect: "the rule panics\nin two lines" },
         ],
         "{not}"
@@ -173,6 +175,7 @@ fn a_saga_that_dies_stops_the_search_with_its_own_story() {
     assert_snapshot!("a_saga_that_dies_stops_the_search_with_its_own_story", not.message);
     let stopped = not.report.stopped.as_ref().expect("the death stops the search");
     assert_eq!(stopped.property, ModelProperty::NoSagaDies, "{not}");
-    assert_eq!(stopped.story, [ScriptStep::When("Add(1)")], "{not}");
+    let added = ScriptStep::Then { aggregate: "Count", target: "c", events: vec!["1"] };
+    assert_eq!(stopped.story, [ScriptStep::When("Add(1)"), added], "{not}");
     assert_eq!(not.report.sequences, 1);
 }

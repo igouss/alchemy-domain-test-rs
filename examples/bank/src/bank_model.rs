@@ -17,7 +17,7 @@ use crate::transfer::{
     AccountTransfers, ExecuteTransfer, Transfer, TransferApprovalDeadline, TransferExecution,
     TransferParties, TransferState, TransferStatus,
 };
-use alchemy_domain_test::model::DefinitionError;
+use alchemy_domain_test::model::{DefinitionError, ModelBuilder};
 use alchemy_domain_test::prelude::*;
 
 /// The bank. Each run writes its ledger to a `LedgerStore` of its own,
@@ -27,7 +27,7 @@ use alchemy_domain_test::prelude::*;
 /// When its declaration has a problem: a [`DefinitionError`]. It has
 /// none: every story of the bank builds it.
 pub fn bank() -> Result<Model, DefinitionError> {
-    Model::builder("Bank")
+    let blocks = Model::builder("Bank")
         .aggregate(Account)
         .aggregate(Transfer)
         .aggregate(StatementMailing)
@@ -69,56 +69,74 @@ pub fn bank() -> Result<Model, DefinitionError> {
         .policy(|_| TransferApprovalDeadline)
         .policy(|_| StatementDelivery)
         .saga(ExecuteTransfer, |_| ExecuteTransfer)
-        .saga(EraseCustomer, |_| EraseCustomer)
+        .saga(EraseCustomer, |_| EraseCustomer);
+    kept_by(blocks).build()
+}
+
+/// The rules the bank keeps across its aggregates, added to its blocks.
+fn kept_by(blocks: ModelBuilder) -> ModelBuilder {
+    blocks
         // Every cent a transfer takes out of an account is paid into another,
         // paid back, or recorded as stranded.
-        .invariant("TransfersLoseNoMoney", |bank| {
-            let (mut taken, mut given) = (Int::default(), Int::default());
-            for (_, event) in bank.events(Account) {
-                match event {
-                    AccountEvent::TransferDebited { amount, .. } => taken += *amount,
-                    AccountEvent::TransferCredited { amount, .. }
-                    | AccountEvent::TransferRefunded { amount, .. }
-                    | AccountEvent::RefundStranded { amount, .. } => given += *amount,
-                    _ => {}
+        .invariant(
+            "TransfersLoseNoMoney",
+            rule!(|bank| {
+                let (mut taken, mut given) = (Int::default(), Int::default());
+                for (_, event) in bank.events(Account) {
+                    match event {
+                        AccountEvent::TransferDebited { amount, .. } => taken += *amount,
+                        AccountEvent::TransferCredited { amount, .. }
+                        | AccountEvent::TransferRefunded { amount, .. }
+                        | AccountEvent::RefundStranded { amount, .. } => given += *amount,
+                        _ => {}
+                    }
                 }
-            }
-            taken == given
-        })
-        .invariant("NoTransferLeftPending", |bank| {
-            bank.instances(Transfer).all(|(_, state)| !matches!(state, TransferState::Pending(_)))
-        })
-        .eventually("EveryTransferEnds", |bank| {
-            (bank.instances(Transfer)).all(|(_, state)| {
-                matches!(state, TransferState::Completed | TransferState::Failed { .. })
-            })
-        })
+                taken == given
+            }),
+        )
+        .invariant(
+            "NoTransferLeftPending",
+            rule!(|bank| {
+                bank.instances(Transfer)
+                    .all(|(_, state)| !matches!(state, TransferState::Pending(_)))
+            }),
+        )
+        .eventually(
+            "EveryTransferEnds",
+            rule!(|bank| {
+                (bank.instances(Transfer)).all(|(_, state)| {
+                    matches!(state, TransferState::Completed | TransferState::Failed { .. })
+                })
+            }),
+        )
         .relation(
             "AClaimedNameBelongsToItsCustomer",
             (Customer, UsernameClaim),
-            |(customer, claim)| match claim.state {
+            rule!(|(customer, claim)| match claim.state {
                 ClaimState::Claimed { customer_id } if customer_id == customer.id() => {
                     matches!(customer.state, CustomerState::Registered { username, .. }
                         if username == claim.id())
                 }
                 _ => true,
-            },
+            }),
         )
         .relation(
             "ARegisteredCustomerHoldsTheirName",
             (Customer, UsernameClaim),
-            |(customer, claim)| match customer.state {
+            rule!(|(customer, claim)| match customer.state {
                 CustomerState::Registered { username, .. } if username == claim.id() => {
                     matches!(claim.state, ClaimState::Claimed { customer_id }
                         if customer_id == customer.id())
                 }
                 _ => true,
-            },
+            }),
         )
         // The bank can be used: a customer can end up with money in an account.
-        .sometimes("AnAccountHoldsMoney", |bank| {
-            bank.instances(Account)
-                .any(|(_, state)| matches!(state, AccountState::Open(open) if open.balance > 0))
-        })
-        .build()
+        .sometimes(
+            "AnAccountHoldsMoney",
+            rule!(|bank| {
+                bank.instances(Account)
+                    .any(|(_, state)| matches!(state, AccountState::Open(open) if open.balance > 0))
+            }),
+        )
 }

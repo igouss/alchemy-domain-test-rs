@@ -20,8 +20,8 @@ fn a_command_sent_again_under_its_id_answers_its_first_receipt() {
     assert_eq!(again.commits, first.commits);
     assert_eq!(again.events, first.events);
     // Applied once.
-    assert_eq!(host.version(&Account::at("a-1")), 2);
-    assert_eq!(host.state(&Account::at("a-1")).balance, 100);
+    assert_eq!(host.version(&Account::at("a-1")).unwrap(), 2);
+    assert_eq!(host.state(&Account::at("a-1")).unwrap().balance, 100);
 }
 
 #[test]
@@ -40,7 +40,7 @@ fn another_command_under_a_used_id_is_refused_and_not_applied() {
         error.to_string(),
         "CommandIdReused: the command id d-1 was sent before with another command"
     );
-    assert_eq!(host.state(&Account::at("a-1")).balance, 100);
+    assert_eq!(host.state(&Account::at("a-1")).unwrap().balance, 100);
 }
 
 #[test]
@@ -55,7 +55,7 @@ fn an_id_the_host_derived_is_refused_to_another_command() {
         error.to_string(),
         "CommandIdReused: the command id host:1 was sent before with another command"
     );
-    assert_eq!(host.state(&Account::at("a-1")).balance, 100);
+    assert_eq!(host.state(&Account::at("a-1")).unwrap().balance, 100);
 }
 
 /// Upstream: Rewrite.test.ts "a command sent again after a rewrite answers with its events as they are now"
@@ -108,7 +108,7 @@ fn a_deleted_instance_forgets_the_commands_it_accepted() {
     // at the version the account had.
     let again = host.send_with(Deposit { id: "a-1", amount: 100 }, SendOptions::id("d-1")).unwrap();
     assert_eq!(again.commits[0].version, 2);
-    assert_eq!(host.state(&sam).balance, 100);
+    assert_eq!(host.state(&sam).unwrap().balance, 100);
 }
 
 /// The bank's accounts: Sam's, with 100 in it, opened and filled by Sam.

@@ -141,7 +141,7 @@ fn a_decision_sent_again_after_a_rewrite_answers_with_its_events_as_they_are_now
         again.events_of(Account),
         vec![sent, AccountEvent::TransferReceived { from: "hidden", amount: 30 }]
     );
-    assert_eq!(host.state(&Account::at("a")), Balance { balance: 70 });
+    assert_eq!(host.state(&Account::at("a")).unwrap(), Balance { balance: 70 });
 }
 
 // Upstream keeps no fingerprint of a decision's command: another command
@@ -157,5 +157,5 @@ fn a_decision_is_not_kept_when_rejected_and_answers_its_first_receipt_under_its_
     let first = host.send_with(transfer(30), SendOptions::id("t-1")).unwrap();
     let other = host.send_with(transfer(40), SendOptions::id("t-1")).unwrap();
     assert_eq!(other.commits, first.commits);
-    assert_eq!(host.state(&Account::at("a")), Balance { balance: 70 });
+    assert_eq!(host.state(&Account::at("a")).unwrap(), Balance { balance: 70 });
 }

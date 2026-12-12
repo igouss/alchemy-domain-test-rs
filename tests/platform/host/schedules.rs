@@ -11,7 +11,7 @@ use super::customers::Account;
 use super::{Bank, Deposit};
 
 fn balance(bank: &Bank, id: &str) -> i64 {
-    bank.host.state(&Account::at(id)).balance
+    bank.host.state(&Account::at(id)).unwrap().balance
 }
 
 /// An unschedule of a deposit to `id` under `command_id` that failed so.

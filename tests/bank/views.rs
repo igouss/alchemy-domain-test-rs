@@ -323,8 +323,14 @@ fn a_rule_reads_what_a_view_emitted_per_key() {
     let model = Model::builder("Recorded")
         .aggregate(Account)
         .view(LargeMovements)
-        .invariant("NothingEmittedForA1", |world| world.emitted(LargeMovements, "a-1").is_empty())
-        .invariant("NothingEmittedForA2", |world| world.emitted(LargeMovements, "a-2").is_empty())
+        .invariant(
+            "NothingEmittedForA1",
+            rule!(|world| world.emitted(LargeMovements, "a-1").is_empty()),
+        )
+        .invariant(
+            "NothingEmittedForA2",
+            rule!(|world| world.emitted(LargeMovements, "a-2").is_empty()),
+        )
         .build()
         .expect("a model");
     let not = Verify::new(&InMemory::new(model))

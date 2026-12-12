@@ -104,7 +104,7 @@ impl Reacts<Order> for CountOrders {
     }
     async fn react(&self, cx: Effects, trigger: Trigger<Order>) {
         let _ = cx.send(Tally { id: "orders".into() }).await;
-        let Some(Total { total }) = cx.view(TallyTotals, "orders") else {
+        let Some(Total { total }) = cx.view(TallyTotals, "orders").await else {
             return;
         };
         let _ = cx.send(RecordCount { id: trigger.source.id().into(), total }).await;

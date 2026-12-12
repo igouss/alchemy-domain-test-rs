@@ -19,12 +19,10 @@ impl Stopped {
     }
 }
 
-/// The steps of a story that do what a sequence did. One that answers a
-/// call looks inside the model, so it asserts every event committed, as
-/// such a story must.
+/// The steps of a story that do what a sequence did, each step followed by
+/// the events it committed (upstream's `Story.then` of each instance).
 pub(super) fn steps(trace: &[Did]) -> Vec<ScriptStep> {
-    let inside = trace.iter().any(|did| matches!(did, Did::Answered { .. }));
-    trace.iter().flat_map(|did| did.as_steps(inside)).collect()
+    trace.iter().flat_map(Did::as_steps).collect()
 }
 
 /// How long a sequence is: what it did, not what it was given or what committed.
@@ -95,8 +93,8 @@ pub(super) enum Did {
 }
 
 impl Did {
-    /// The steps of a story that do the same, `then`s among them if it looks `inside`.
-    fn as_steps(&self, inside: bool) -> Vec<ScriptStep> {
+    /// The steps of a story that do the same.
+    fn as_steps(&self) -> Vec<ScriptStep> {
         let shown = |value: &dyn std::fmt::Debug| format!("{value:?}");
         match self {
             Did::Provided(service) => vec![ScriptStep::Provide(service.clone())],
@@ -116,12 +114,11 @@ impl Did {
                 command: sending.as_ref().map(|command| shown(command)),
                 defect: defect.clone(),
             }],
-            Did::Committed { stream, events, .. } if inside => vec![ScriptStep::Then {
+            Did::Committed { stream, events, .. } => vec![ScriptStep::Then {
                 aggregate: stream.name().to_string(),
                 target: stream.key().to_string(),
                 events: events.iter().map(|event| shown(event)).collect(),
             }],
-            Did::Committed { .. } => Vec::new(),
         }
     }
 }

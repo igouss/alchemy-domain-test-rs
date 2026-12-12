@@ -158,6 +158,7 @@ const HEADER: &str =
     "# The rules Verify holds these models to. A rule taken out or made to say less fails it.
 # Change one on purpose: run the test once with UPDATE_VERIFY_LOCK=1, and commit this file.
 # An aggregate's rule is kept as what it means: solver formulas, one per shape of the state.
+# A model's own rule is kept as it is written.
 version 1
 
 model Gauges

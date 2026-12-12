@@ -29,7 +29,7 @@
 //!     assert_eq!(receipt.reply, Balance { balance: 100 });
 //!     // The policies the deposit triggers run as the host settles.
 //!     block_on(host.settle()).unwrap();
-//!     assert_eq!(host.version(&Account::at("a-1")), 2);
+//!     assert_eq!(host.version(&Account::at("a-1")).unwrap(), 2);
 //!     Ok(())
 //! }
 //! ```

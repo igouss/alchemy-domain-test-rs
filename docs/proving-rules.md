@@ -99,7 +99,11 @@ them as not followed. <!-- test: prove/tests/upstream/time.rs::times_are_compare
   - A rule changed so that the rules now allow a state the locked one refused fails, with that state. <!-- test: prove/tests/lock/main.rs::a_weaker_rule_fails_with_a_state_it_lets_through -->
   - A rewrite that says as much or more is kept. <!-- test: prove/tests/lock/main.rs::a_rewrite_that_means_the_same_or_more_passes -->
   - A rule taken out fails. <!-- test: prove/tests/lock/main.rs::a_rule_taken_out_fails -->
-  - A model's rule, or one no prover reads, is kept by name. <!-- test: prove/tests/lock/reads.rs::a_rule_no_prover_reads_is_kept_by_name --> <!-- test: src/verify/tests/prover.rs::a_model_rule_is_locked_by_name --> So is a rule the prover cannot read (a symbolic
+  - A model's own rule is kept as it is written (`rule!` keeps its text), as upstream keeps it: one whose text
+    changed, but for what a formatter changes (spaces, a comma before a closing bracket), fails (`Counting.NoNegativeCount
+    changed from the rule locked in verify.lock: only an invariant or a transition of an aggregate is compared with
+    the one it was`). <!-- test: src/verify/tests/model_lock.rs::a_model_rule_is_locked_as_it_is_written --> <!-- test: src/verify/tests/model_lock.rs::a_model_rule_whose_text_changed_fails_against_its_lock --> <!-- test: src/verify/tests/model_lock.rs::a_model_rule_a_formatter_changed_holds_against_its_lock -->
+  - A rule no prover reads (an aggregate's without a prover, or a decision's) is kept by name. <!-- test: prove/tests/lock/reads.rs::a_rule_no_prover_reads_is_kept_by_name --> So is a rule the prover cannot read (a symbolic
     value formatted, say, or the events of a command the aggregate does not list), and the report lists it under
     "Locked by name only". <!-- test: prove/tests/lock/reads.rs::a_rule_over_the_events_of_an_aggregate_that_lists_no_commands_is_locked_by_name --> <!-- test: src/verify/tests/prover.rs::a_rule_the_prover_cannot_read_is_locked_by_name_and_says_so --> A rule over `step.events()` is read over what `decide` records for the command. <!-- test: prove/tests/lock/reads.rs::a_rule_over_the_events_is_locked_with_what_decide_records -->
   - `LockMode::Update` (what `UPDATE_VERIFY_LOCK=1` selects) locks every rule as it is and reports what was let go. <!-- test: prove/tests/lock/main.rs::update_relocks_on_purpose --> Under `CI` nothing is written,

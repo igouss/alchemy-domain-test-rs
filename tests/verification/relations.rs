@@ -1,7 +1,7 @@
 //! A model's relations (`ModelBuilder::relation`, upstream's `Domain.Relation`): an aggregate
 //! named twice is two instances, and one over an aggregate the model lacks is refused.
 
-use alchemy_domain_test::model::{BlockKind, DefinitionProblem, Instance, NotInModel, OnAggregate};
+use alchemy_domain_test::model::{BlockKind, DefinitionProblem, NotInModel, OnAggregate};
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::story::ScriptStep;
 use alchemy_domain_test::verify::{RuleKind, Standing};
@@ -45,20 +45,19 @@ impl Handles<Claim> for Handle {
     fn reply(_: &Owned, _: &Claim) {}
 }
 
-/// Nobody holds two handles: true of two handles, and false of one handle
-/// and itself, which a relation is never given.
-fn one_each(handles: (Instance<'_, Handle>, Instance<'_, Handle>)) -> bool {
-    let (first, second) = handles;
-    first.state.owner != second.state.owner
-}
-
 #[test]
 #[story]
 fn an_aggregate_named_twice_is_two_instances_of_it() {
     let model = InMemory::new(
         Model::builder("Handles")
             .aggregate(Handle)
-            .relation("NobodyHoldsTwo", (Handle, Handle), one_each)
+            // Nobody holds two handles: true of two handles, and false of one
+            // handle and itself, which a relation is never given.
+            .relation(
+                "NobodyHoldsTwo",
+                (Handle, Handle),
+                rule!(|(first, second)| first.state.owner != second.state.owner),
+            )
             .build()
             .expect("the handles are well defined"),
     );
@@ -84,7 +83,17 @@ fn an_aggregate_named_twice_is_two_instances_of_it() {
         not.report.rules[0].story.as_ref().expect("the relation is broken"),
         &[
             ScriptStep::When("Claim { handle: \"ann\", owner: \"a\" }"),
+            ScriptStep::Then {
+                aggregate: "Handle",
+                target: "ann",
+                events: vec!["Claimed { owner: \"a\" }"],
+            },
             ScriptStep::When("Claim { handle: \"bob\", owner: \"a\" }"),
+            ScriptStep::Then {
+                aggregate: "Handle",
+                target: "bob",
+                events: vec!["Claimed { owner: \"a\" }"],
+            },
         ]
     );
 }
@@ -93,7 +102,7 @@ fn an_aggregate_named_twice_is_two_instances_of_it() {
 #[story]
 fn a_relation_over_an_aggregate_the_model_lacks_is_refused() {
     let refused = Model::builder("Handles")
-        .relation("Owned", (Handle,), |(handle,)| !handle.id().is_empty())
+        .relation("Owned", (Handle,), rule!(|(handle,)| !handle.id().is_empty()))
         .build()
         .expect_err("the model has no Handle");
     assert_eq!(

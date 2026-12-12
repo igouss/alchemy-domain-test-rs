@@ -13,7 +13,7 @@ use crate::read::{StreamRegistration, ViewRegistration};
 use crate::rewrite::{Compaction, Compacts, Rewrite, compaction_spec, rewrite_spec};
 use crate::saga::{Executes, Saga, saga_spec};
 
-use super::{DefinitionError, DefinitionProblem, Model, Over, Resources, World};
+use super::{DefinitionError, DefinitionProblem, Model, Over, Related, Resources, World, Written};
 
 /// A model being declared. `build` checks the declaration.
 #[must_use = "a model is declared for nothing until it is built: end it with .build()"]
@@ -158,37 +158,36 @@ impl ModelBuilder {
         self.lower(|spec| spec.saga(saga))
     }
 
-    /// A rule that holds whenever nothing is left to react.
-    pub fn invariant(self, name: &str, holds: impl Fn(&World<'_>) -> bool + 'static) -> Self {
+    /// A rule that holds whenever nothing is left to react, written with
+    /// [`rule!`](crate::rule): `.invariant("NoNegativeCount", rule!(|world| ..))`.
+    pub fn invariant(self, name: &str, holds: Written<fn(&World<'_>) -> bool>) -> Self {
         self.lower(|spec| spec.invariant(name, holds))
     }
 
     /// A relation: a rule about a few instances, one of each aggregate it is
     /// [`Over`], that holds of every choice of them, no two the same,
     /// whenever nothing is left to react (upstream's `Domain.Relation`):
-    /// `.relation("AMemberIsInTheirSeat", (Member, Seat), |(member, seat)| ..)`.
+    /// `.relation("AMemberIsInTheirSeat", (Member, Seat), rule!(|(member, seat)| ..))`.
     /// An aggregate named twice, `(Account, Account)`, is two instances of
     /// it. The model has to have each aggregate.
     pub fn relation<O: Over>(
         self,
         name: &str,
         _: O,
-        holds: impl for<'a> Fn(O::Instances<'a>) -> bool + 'static,
+        holds: Written<for<'a> fn(O::Instances<'a>) -> bool>,
     ) -> Self {
-        self.lower(|spec| {
-            spec.relation_over(name, O::aggregates(), move |chosen| {
-                O::instances(chosen).is_none_or(&holds)
-            })
-        })
+        let holds =
+            holds.map(|holds| move |chosen: &[Related<'_>]| O::instances(chosen).is_none_or(holds));
+        self.lower(|spec| spec.relation_over(name, O::aggregates(), holds))
     }
 
     /// A rule that holds once every reaction and scheduled command has run.
-    pub fn eventually(self, name: &str, holds: impl Fn(&World<'_>) -> bool + 'static) -> Self {
+    pub fn eventually(self, name: &str, holds: Written<fn(&World<'_>) -> bool>) -> Self {
         self.lower(|spec| spec.eventually(name, holds))
     }
 
     /// What some sequence of commands must reach: a model that refuses everything fails it.
-    pub fn sometimes(self, name: &str, holds: impl Fn(&World<'_>) -> bool + 'static) -> Self {
+    pub fn sometimes(self, name: &str, holds: Written<fn(&World<'_>) -> bool>) -> Self {
         self.lower(|spec| spec.sometimes(name, holds))
     }
 

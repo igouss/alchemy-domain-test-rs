@@ -19,11 +19,11 @@ pub struct EraseCustomer;
 impl Executes<EraseCustomer> for EraseCustomer {
     async fn run(&self, cx: Effects, customer_id: String, (): ()) -> Result<(), Never> {
         // Read before anything is removed: the steps after this one need them.
-        let accounts: Vec<String> = (cx.view(CustomerDashboard, &customer_id))
+        let accounts: Vec<String> = (cx.view(CustomerDashboard, &customer_id).await)
             .map(|dashboard| dashboard.balances.into_keys().collect())
             .unwrap_or_default();
         let customer = Customer::at(&customer_id);
-        let username = match cx.state(&customer) {
+        let username = match cx.state(&customer).await {
             CustomerState::Registered { username, .. } => Some(username),
             CustomerState::New => None,
         };

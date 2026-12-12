@@ -150,9 +150,13 @@ fn an_aggregates_own_command_that_breaks_a_relation_is_found_by_the_search() {
         .aggregate(Member)
         .aggregate(Bench)
         .decision(Sit)
-        .relation("AMemberIsOnTheirBench", (Member, Bench), |(member, bench)| {
-            a_member_is_in_their_seat(member.state, bench.id(), bench.state, member.id())
-        })
+        .relation(
+            "AMemberIsOnTheirBench",
+            (Member, Bench),
+            rule!(|(member, bench)| {
+                a_member_is_in_their_seat(member.state, bench.id(), bench.state, member.id())
+            }),
+        )
         .build()
         .expect("the park is well defined");
     let not = Verify::new(&InMemory::new(park))
