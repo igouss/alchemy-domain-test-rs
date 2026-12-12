@@ -98,10 +98,17 @@ impl Table {
             }
         }
         let helper = &by_hand.helper;
-        let calls = cases::calls(text, helper);
-        if calls != rows.len() {
-            let rows = rows.len();
-            found.push(format!("{path}: {rows} rows, and {file} calls {helper} {calls} times"));
+        match cases::calls(text, helper) {
+            Ok(calls) if calls != rows.len() => {
+                let rows = rows.len();
+                found.push(format!("{path}: {rows} rows, and {file} calls {helper} {calls} times"));
+            }
+            Ok(_) => {}
+            Err(misplaced) => {
+                found.extend(
+                    misplaced.into_iter().map(|problem| format!("{path}: {file}: {problem}")),
+                );
+            }
         }
         Some(rows.iter().map(|row| row.name.clone()).collect())
     }

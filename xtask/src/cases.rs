@@ -4,20 +4,10 @@
 //! title that is not a plain string, `.each`, a test call in a loop, a condition or a
 //! function, tests an imported file declares) is a problem at its line: it never guesses.
 
-use std::collections::BTreeSet;
+mod tokens;
 
-/// A token of the text, at its line.
-#[derive(Clone, Debug, PartialEq)]
-enum Token {
-    Ident(String),
-    /// A string, or a template with no `${}`, its escapes read; `None` when one is not read.
-    Text(Option<String>),
-    /// A template with `${}` in it.
-    Template,
-    Punct(char),
-    /// A number or a regular expression: a value the cases do not depend on.
-    Other,
-}
+use std::collections::BTreeSet;
+use tokens::{Token, tokens};
 
 /// The names that start a test call, and the members a chain of them may hold: each that takes
 /// its own arguments before the title's call (`skipIf(..)("title")`) is in `CURRIED`. `layer`
@@ -59,12 +49,61 @@ enum Open {
 }
 
 pub(crate) fn read(text: &str) -> Read {
+    walk(text, &[]).0
+}
+
+/// Whether the call at `tokens[at]` runs once where it stands: at the top level or directly in a
+/// describe's callback, and not the body of a `for`, `while` or `if` head, an `else`, a `do`
+/// or an arrow (`=>`) written without braces.
+fn placed(tokens: &[(usize, Token)], at: usize, open: &[Open]) -> bool {
+    let in_body = open.last().is_none_or(|open| matches!(open, Open::Body));
+    let before = |back: usize| at.checked_sub(back).map(|before| &tokens[before].1);
+    let headed = match before(1) {
+        Some(Token::Ident(word)) => matches!(word.as_str(), "else" | "do"),
+        Some(Token::Punct('>')) => before(2) == Some(&Token::Punct('=')),
+        Some(Token::Punct(')')) => {
+            let mut depth = 0_usize;
+            let opened = (0..at).rev().find(|&back| {
+                match tokens[back].1 {
+                    Token::Punct(')') => depth += 1,
+                    Token::Punct('(') => depth -= 1,
+                    _ => {}
+                }
+                depth == 0
+            });
+            let head = opened.and_then(|opened| opened.checked_sub(1)).map(|back| &tokens[back].1);
+            matches!(head, Some(Token::Ident(word)) if matches!(word.as_str(), "for" | "while" | "if"))
+        }
+        _ => false,
+    };
+    in_body && !headed
+}
+
+/// Whether `tokens[at..]` starts a call of `call` (a name's tokens and its `(`): neither a member
+/// of something else (after a `.`) nor a function's declaration.
+fn is_call(tokens: &[(usize, Token)], at: usize, call: &[Token]) -> bool {
+    let before = at.checked_sub(1).map(|before| &tokens[before].1);
+    let window = tokens.get(at..at + call.len()).map(|window| window.iter().map(|(_, t)| t));
+    window.is_some_and(|window| window.eq(call.iter()))
+        && !matches!(before, Some(Token::Punct('.')))
+        && !matches!(before, Some(Token::Ident(word)) if word == "function")
+}
+
+/// The cases `text` declares, read as `read` does, and each call of `helper` (a token sequence
+/// ending in its `(`, empty for none) with its line and whether it is placed where it runs once: at
+/// the top level or directly in a describe's callback, not under a loop's, a condition's or an
+/// arrow's head.
+fn walk(text: &str, helper: &[Token]) -> (Read, Vec<(usize, bool)>) {
     let tokens = tokens(text);
+    let mut helper_calls = Vec::new();
     let mut read = Read { cases: Vec::new(), problems: Vec::new(), imports: Vec::new() };
     let mut open: Vec<Open> = Vec::new();
     let mut at = 0;
     while let Some((line, token)) = tokens.get(at) {
         let after_dot = at > 0 && tokens[at - 1].1 == Token::Punct('.');
+        if !helper.is_empty() && is_call(&tokens, at, helper) {
+            helper_calls.push((*line, placed(&tokens, at, &open)));
+        }
         match token {
             Token::Punct('(' | '[') => open.push(Open::Other),
             Token::Punct('{') => {
@@ -102,7 +141,7 @@ pub(crate) fn read(text: &str) -> Read {
         }
         at += 1;
     }
-    read
+    (read, helper_calls)
 }
 
 /// The plain strings of `text`: each string, and each template with no `${}`, its escapes read.
@@ -117,9 +156,9 @@ pub(crate) fn strings(text: &str) -> BTreeSet<String> {
 
 /// How many times `text` calls the function `name` (a member's path, as `test.provider`): the
 /// name before a `(`, neither a member of something else (after a `.`) nor a function's
-/// declaration.
-pub(crate) fn calls(text: &str, name: &str) -> usize {
-    let tokens = tokens(text);
+/// declaration. Each call must be placed where it runs once, as a test call must: one in a loop, a
+/// condition or a function is a problem at its line, since how often it runs is not read.
+pub(crate) fn calls(text: &str, name: &str) -> Result<usize, Vec<String>> {
     let parts: Vec<&str> = name.split('.').collect();
     let call: Vec<Token> = (parts.iter().enumerate())
         .flat_map(|(at, part)| {
@@ -127,14 +166,13 @@ pub(crate) fn calls(text: &str, name: &str) -> usize {
             [Token::Ident((*part).to_string()), Token::Punct(after)]
         })
         .collect();
-    let called = |at: &usize| {
-        let before = at.checked_sub(1).map(|before| &tokens[before].1);
-        let window = tokens.get(*at..*at + call.len()).map(|window| window.iter().map(|(_, t)| t));
-        window.is_some_and(|window| window.eq(call.iter()))
-            && !matches!(before, Some(Token::Punct('.')))
-            && !matches!(before, Some(Token::Ident(word)) if word == "function")
-    };
-    (0..tokens.len()).filter(called).count()
+    let (_, helper_calls) = walk(text, &call);
+    let why = "in a loop, a condition or a function, so how often it runs is not read";
+    let misplaced: Vec<String> = (helper_calls.iter())
+        .filter(|(_, placed)| !placed)
+        .map(|(line, _)| format!("line {line}: `{name}` {why}"))
+        .collect();
+    if misplaced.is_empty() { Ok(helper_calls.len()) } else { Err(misplaced) }
 }
 
 /// A test call read: where reading goes on, and its title and whether it is a describe. With a
@@ -179,7 +217,7 @@ fn call(tokens: &[(usize, Token)], at: usize, open: &[Open], read: &mut Read) ->
         }
     }
     let shown = chain.join(".");
-    if !open.last().is_none_or(|open| matches!(open, Open::Body)) {
+    if !placed(tokens, at, open) {
         let why = "in a loop, a condition or a function, so how often it runs is not read";
         read.problems.push(format!("line {line}: `{shown}` {why}"));
         return Some(Call { after: next, title: None });
@@ -247,162 +285,6 @@ fn imported(tokens: &[(usize, Token)], at: usize, read: &mut Read) {
     }
 }
 
-/// The tokens of `text`, each at its line, comments left out.
-fn tokens(text: &str) -> Vec<(usize, Token)> {
-    let chars: Vec<char> = text.chars().collect();
-    let mut tokens: Vec<(usize, Token)> = Vec::new();
-    let (mut at, mut line) = (0, 1);
-    while let Some(&c) = chars.get(at) {
-        let next = chars.get(at + 1).copied();
-        let start = line;
-        if c == '\n' {
-            line += 1;
-            at += 1;
-        } else if c.is_whitespace() {
-            at += 1;
-        } else if c == '/' && next == Some('/') {
-            while chars.get(at).is_some_and(|c| *c != '\n') {
-                at += 1;
-            }
-        } else if c == '/' && next == Some('*') {
-            at += 2;
-            while at < chars.len() && !(chars[at] == '*' && chars.get(at + 1) == Some(&'/')) {
-                line += usize::from(chars[at] == '\n');
-                at += 1;
-            }
-            at += 2;
-        } else if c == '"' || c == '\'' {
-            let (text, end) = quoted(&chars, at + 1, c);
-            at = end;
-            tokens.push((start, Token::Text(text)));
-        } else if c == '`' {
-            let (token, end) = template(&chars, at + 1, &mut line);
-            at = end;
-            tokens.push((start, token));
-        } else if c.is_alphabetic() || c == '_' || c == '$' {
-            let end = (at..chars.len())
-                .find(|&i| !(chars[i].is_alphanumeric() || chars[i] == '_' || chars[i] == '$'))
-                .unwrap_or(chars.len());
-            tokens.push((start, Token::Ident(chars[at..end].iter().collect())));
-            at = end;
-        } else if c.is_ascii_digit() {
-            while chars.get(at).is_some_and(|c| c.is_alphanumeric() || *c == '.' || *c == '_') {
-                at += 1;
-            }
-            tokens.push((start, Token::Other));
-        } else if c == '/' && regex_may_start(tokens.last().map(|(_, token)| token)) {
-            at = past_regex(&chars, at + 1);
-            tokens.push((start, Token::Other));
-        } else {
-            tokens.push((start, Token::Punct(c)));
-            at += 1;
-        }
-    }
-    tokens
-}
-
-/// A string's text from `at` to its closing `quote`, and the place after it: `None` for one with
-/// an escape other than `\\`, `\'`, `\"`, `\n` and `\t`.
-fn quoted(chars: &[char], mut at: usize, quote: char) -> (Option<String>, usize) {
-    let mut text = Some(String::new());
-    while let Some(&c) = chars.get(at) {
-        if c == quote || c == '\n' {
-            return (text, at + 1);
-        }
-        if c == '\\' {
-            let escaped = match chars.get(at + 1) {
-                Some(&e @ ('\\' | '\'' | '"' | '`')) => Some(e),
-                Some('n') => Some('\n'),
-                Some('t') => Some('\t'),
-                _ => None,
-            };
-            text = text.zip(escaped).map(|(mut text, e)| {
-                text.push(e);
-                text
-            });
-            at += 2;
-            continue;
-        }
-        if let Some(text) = text.as_mut() {
-            text.push(c);
-        }
-        at += 1;
-    }
-    (text, at)
-}
-
-/// A template from `at` to its closing backtick: its text when it holds no `${}`.
-fn template(chars: &[char], mut at: usize, line: &mut usize) -> (Token, usize) {
-    let mut text = String::new();
-    let mut plain = true;
-    while let Some(&c) = chars.get(at) {
-        match c {
-            '`' => break,
-            '\\' => {
-                text.extend(chars.get(at + 1));
-                at += 2;
-                continue;
-            }
-            '$' if chars.get(at + 1) == Some(&'{') => {
-                plain = false;
-                let mut depth = 0_usize;
-                while let Some(&c) = chars.get(at) {
-                    *line += usize::from(c == '\n');
-                    depth = match c {
-                        '{' => depth + 1,
-                        '}' => depth - 1,
-                        _ => depth,
-                    };
-                    at += 1;
-                    if depth == 0 && c == '}' {
-                        break;
-                    }
-                }
-                continue;
-            }
-            _ => {
-                *line += usize::from(c == '\n');
-                text.push(c);
-            }
-        }
-        at += 1;
-    }
-    let token = if plain { Token::Text(Some(text)) } else { Token::Template };
-    (token, at + 1)
-}
-
-/// Whether a `/` after `last` starts a regular expression rather than dividing.
-fn regex_may_start(last: Option<&Token>) -> bool {
-    match last {
-        None => true,
-        Some(Token::Punct(c)) => !matches!(c, ')' | ']' | '}'),
-        Some(Token::Ident(word)) => {
-            matches!(word.as_str(), "return" | "typeof" | "case" | "in" | "of" | "yield" | "await")
-        }
-        Some(_) => false,
-    }
-}
-
-fn past_regex(chars: &[char], mut at: usize) -> usize {
-    let mut class = false;
-    while let Some(&c) = chars.get(at) {
-        match c {
-            '\\' => at += 1,
-            '[' => class = true,
-            ']' => class = false,
-            '/' if !class => break,
-            '\n' => return at,
-            _ => {}
-        }
-        at += 1;
-    }
-    at += 1;
-    while chars.get(at).is_some_and(char::is_ascii_alphabetic) {
-        at += 1;
-    }
-    at
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -422,12 +304,33 @@ describe("Domain backfill (simulated)", () => {
 
     #[test]
     fn a_helpers_calls_are_counted_and_not_its_declaration_nor_another_values_member() {
-        assert_eq!(calls(HELPER, "scenario"), 3);
-        assert_eq!(calls("function scenario(name) {}\nscenario('a')", "scenario"), 1);
+        assert_eq!(calls(HELPER, "scenario"), Ok(3));
+        assert_eq!(calls("function scenario(name) {}\nscenario('a')", "scenario"), Ok(1));
         let provided =
             "test.provider('a', f);\ntest('b');\nx.test.provider('c');\ntest.provider.skip('d')";
-        assert_eq!(calls(provided, "test.provider"), 1);
-        assert_eq!(calls(provided, "test"), 1);
+        assert_eq!(calls(provided, "test.provider"), Ok(1));
+        assert_eq!(calls(provided, "test"), Ok(1));
+    }
+
+    #[test]
+    fn a_helper_called_where_it_may_run_other_than_once_is_refused_at_its_line() {
+        let why = "in a loop, a condition or a function, so how often it runs is not read";
+        let misplaced = [
+            "for (const n of [1, 2]) {\n  scenario('a');\n}",
+            "for (const n of [1, 2])\n  scenario('a');",
+            "if (wide) scenario('a');\nelse\n  scenario('b');",
+            "const run = () => scenario('a');",
+            "[1, 2].forEach(() => scenario('a'));",
+            "function all() {\n  scenario('a');\n}",
+        ];
+        for text in misplaced {
+            let found = calls(text, "scenario").expect_err(text);
+            assert!(found.iter().all(|problem| problem.ends_with(why)), "{text}: {found:?}");
+        }
+        assert_eq!(
+            calls("describe('d', () => {\n  scenario('a');\n});\nscenario('b')", "scenario"),
+            Ok(2)
+        );
     }
 
     #[test]
