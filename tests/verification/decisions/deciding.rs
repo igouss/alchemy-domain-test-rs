@@ -46,6 +46,22 @@ fn history_on_one_instance_decides_a_command_about_another() {
         .check_on(&in_memory());
 }
 
+/// Upstream: Decision.test.ts "a registered customer can't register again"
+#[test]
+#[story]
+fn a_registered_customer_cannot_register_again_and_claims_no_other_username() {
+    Story::new()
+        .given(
+            &Customer::at("c-1"),
+            [CustomerEvent::CustomerRegistered { name: "Sam", username: "sam" }],
+        )
+        .when(RegisterCustomer { customer: "c-1", name: "Sam", username: "sam2" })
+        .rejected(RegistrationRejection::AlreadyRegistered)
+        .then_nothing(&UsernameClaim::at("sam2"))
+        .then_nothing(&Customer::at("c-1"))
+        .check_on(&in_memory());
+}
+
 #[test]
 #[story]
 fn a_decisions_decide_reads_what_the_story_provides() {

@@ -17,7 +17,7 @@ jobs:
       - name: Check out upstream at the commit the conformance counts were taken on
         run: |
           git clone --filter=blob:none https://github.com/alchemy-run/alchemy.git "$ALCHEMY_REPO"
-          git -C "$ALCHEMY_REPO" checkout --detach d34f7d08a0dbb2c6c28938ed5df5db81fc8bbd9f
+          git -C "$ALCHEMY_REPO" checkout --detach "$(sed -n 's/^commit = "\(.*\)"$/\1/p' conformance/upstream.toml)"
       # The nightly the gate was last run on: cargo-public-api reads rustdoc's JSON, whose format and
       # whose rendering of the API snapshots change between nightlies, as clippy's lints do.
       - uses: dtolnay/rust-toolchain@master

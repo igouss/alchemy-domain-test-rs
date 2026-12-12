@@ -12,12 +12,33 @@ Up: [README.md](../README.md)
     command is checked by the search like any other, its own `transitions` are checked on every step that
     records (`Unproved::Decision`), and an aggregate a decision reads keeps its rules unproved
     (`Gap::Decision`). [`prove/README.md`](../prove/README.md) says what porting it takes.
+  - time moved by a span a command or a state holds, and the span between two times (`DateTime.distance`): a
+    `Timestamp` moves by a concrete `Duration` only
+  - a model's own rules in a lock, kept by name where upstream keeps each one's source (a Rust rule is a closure)
   - suggested invariants
   - the schema fit and the conformance of what the explorer read
 
   Those rules are checked.
-- **Blocks**: Apis, and hosting on a platform (Durable Objects, a deployed server). A model runs outside a story
-  in memory: see "Running a model outside a story".
+- **Blocks**: Apis, CLIs and MCP tools, and what reaches a model through them (HTTP, WebSockets, OpenAPI, a
+  client's middleware); AI blocks; client bindings (Effect UI, Foldkit, and the examples' web apps, with their UI
+  stories); and hosting on a platform (Durable Objects, Cloudflare, AWS, GCP, Effect Cluster, a deployed server),
+  with what a deploy does to a hosted model (a view or projection added after its history is caught up on it,
+  backfilled, rebuilt at a new version or filled lazily; moves, upgrades, jurisdictions and location hints) and
+  upstream's in-memory platform's `drain`. A model runs outside a story in memory: see "Running a model outside a
+  story".
+- Of declarations: annotations (`Domain.Annotations`: a declaration's description, a rejection's `httpApiStatus`,
+  the keys an app adds), and reading a model's declarations back as values (`Model.commands`, a decision's
+  `reads`): a Rust declaration's documentation is its doc comment, and its parts are its types.
+- Of aggregates and views: `Aggregate.predict` and `View.evolve`, a client's prediction of a command and of what
+  a view folds from it: a typed `decide` and `evolve` are functions a client calls itself, with a `Cx` it makes,
+  which carries the command id, the version and the time, and no stream (the command's target names its instance).
+- Of hosting: calls from several threads (a host is single-threaded, as the runtime is), so upstream's senders
+  racing on one instance cannot arise.
+- Of external systems: the schema checks of a call (`ExternalSystemSchemaError`, undeclared fields dropped,
+  `validate: false`): a typed operation's input, output and error are Rust types, so an adapter cannot answer what
+  its operation does not declare.
+- Of receipts: receipts signed with a key (`ReceiptKey`, a secret, a kept key or a cloud key service); a receipt
+  here is not signed.
 - Of the vault: the live vault (`VaultLive`, AES-256-GCM, key stores and key wraps), since a story always runs
   on the test vault. `VaultMissing` (a command carries a plain value and the model has no vault) cannot arise:
   a story always has its vault. (`Unsealed` is ported: see "Sealed values and the vault".)
@@ -93,7 +114,8 @@ Up: [README.md](../README.md)
   so nothing replays the commands a step sent or the commands it scheduled under the ids they had, as
   upstream's workflow engines (its own in memory and Effect Cluster's) replay a retried step.
 - Of views: a client's live reads, `watch` (a key's state as it changes), `events` and `list` (the events it
-  emitted, as a feed or a page): a client reads a key's state now (`Host::view_as`, a story's `read`), judged by
+  emitted, as a feed or a page), and `snapshot` (a key's state with the cursor it is valid at and the fact it
+  reflects): a client reads a key's state now (`Host::view_as`, a story's `read`), judged by
   the view's validator in the mode `get` alone, and a story checks what a key emitted (`emitted`), unjudged. A
   read's `where` filter.
 - Of streams: a client's `watch` and `events` (a key's entries as they are appended), and a page of `list` (a
@@ -115,7 +137,13 @@ Besides what is above, these of upstream's `Verify` and explorer are left out, e
   `evolve` and asks a solver for the command values that take a sequence down each path. Here the search sends
   the values `Verify::commands` lists, and every value is the prover's: a proof decides each command over every
   input, and a command it breaks a rule with joins the search. <!-- test: prove/tests/verify/account.rs::a_rule_is_broken_by_the_command_its_proof_found --> Picking values by path takes a reader of Rust's
-  `decide`, a second prover beside `alchemy-domain-prove`.
+  `decide`, a second prover beside `alchemy-domain-prove`. Nor does the search pick what an external system answers
+  a policy: it tries each answer `Verify::answers` lists, where upstream's solver picks one.
+- **Upstream's reader of TypeScript source** (the prover's interpreter of `decide`, `evolve` and rules, its
+  models of the library functions it reads, the files it loads, and the conformance tables, page and skill that
+  quote it): the port's prover reads Rust (`alchemy-domain-prove`), and its search runs the code.
+- **Declarations given as thunks** (a model or a block whose props are functions, for modules that import each
+  other): a Rust model is built once, from values.
 - **`allow.skipped`**: upstream's explorer leaves out a policy it cannot follow until it is allowed by name; the
   port's search runs every policy, so none is left out.
 - **Disagreements between the explorer and the code** ("a model that does not do what the explorer read is not
@@ -131,7 +159,8 @@ gain per risk. Each is a feature to build, not a shortcut in what is ported. The
 1. **Coverage in `Verify`'s report** (upstream's `outcomes`, `reached`, `endings`, `failures`, `idle`,
    `unstarted` and `dead`; Explore.ts, Explore/internal/ModelSearch.ts): each event or rejection a command can
    produce, each saga ending and each state variant, with the shortest sequence that reaches it, or "not
-   reached"; the commands no sequence gets accepted. Design: count them as the search runs, and list them in
+   reached"; the commands no sequence gets accepted; the sequence that reaches a `sometimes`, and the summary of
+   the walks (their seed, count and longest). Design: count them as the search runs, and list them in
    `Report`. M.
 2. **Fault injection** in `Verify` (upstream's `faults: { redeliver, reorder, rerun }`, each on by default;
    Explore.ts, Faults.test.ts), which checks that policies and sagas are idempotent. `reorder`: the exhaustive

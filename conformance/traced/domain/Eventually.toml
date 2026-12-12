@@ -1,0 +1,12 @@
+# What became of each case of Eventually.test.ts that does not pass on the wasm runtime: the Rust
+# tests that pin it, or what is not ported (a phrase of docs/what-is-not-ported.md), or both.
+file = "packages/domain/test/Eventually.test.ts"
+
+[[case]]
+name = "a rule that is false along the way holds in the end, past the commands a caller sends"
+tests = ["tests/verification/upstream/eventually.rs::a_rule_false_along_the_way_holds_in_the_end"]
+not_ported = "Coverage in `Verify`'s report"
+
+[[case]]
+name = "a sequence that ends without it is found, and the check fails"
+tests = ["tests/verification/upstream/eventually.rs::a_sequence_that_ends_without_it_is_found"]

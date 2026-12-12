@@ -4,7 +4,7 @@
 use crate::process::{cargo, logged};
 use crate::rules::{self, Found};
 use crate::tree::{Snapshot, mark_passed};
-use crate::{Fallible, Tier, api, docs, say, traced, wasm};
+use crate::{Fallible, Tier, api, docs, say, traced, upstream, wasm};
 use std::time::SystemTime;
 
 /// What a check decided, and what to say of it.
@@ -118,10 +118,13 @@ fn check(tier: Tier, gate: &mut Gate) -> Fallible<()> {
     gate.record("public-api", api::differences().map(|found| Outcome::found(found, "SOUND")))?;
     if tier == Tier::Full {
         if wasm::run(gate)? {
-            let upstream = traced::upstream(&files, started);
             gate.record(
                 "traced",
-                upstream.map(|(found, cases)| counted(found, cases, "cases", "SOUND")),
+                upstream::traced(&files, started).map(|(found, counts)| {
+                    let mut outcome = Outcome::found(found, "SOUND");
+                    outcome.detail = format!("{counts}: {}", outcome.detail);
+                    outcome
+                }),
             )?;
         } else {
             say("traced: not run (no conformance results from this run)")?;

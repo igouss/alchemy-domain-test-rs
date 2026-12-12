@@ -1,0 +1,28 @@
+# What became of each case of Verify.test.ts that does not pass on the wasm runtime: the Rust
+# tests that pin it, or what is not ported (a phrase of docs/what-is-not-ported.md), or both.
+file = "packages/domain/test/Verify.test.ts"
+
+[[case]]
+name = "a model that keeps its rules is verified, and its sequences run on the real model"
+tests = ["tests/verification/upstream/verify.rs::a_model_that_keeps_its_rules_is_verified"]
+not_ported = "Disagreements between the explorer and the code"
+
+[[case]]
+name = "a broken rule fails with the sequence as a story to paste into a test"
+tests = ["tests/verification/upstream/verify.rs::a_broken_rule_fails_with_the_sequence_as_a_story"]
+
+[[case]]
+name = "the implementation read is the one in the story's Layer, wherever its file is"
+not_ported = "Upstream's reader of TypeScript source"
+
+[[case]]
+name = "a model that does not do what the explorer read is not verified"
+not_ported = "Disagreements between the explorer and the code"
+
+[[case]]
+name = "an aggregate is proved and searched in one call"
+tests = ["prove/tests/upstream/verify.rs::an_aggregate_is_proved_and_searched_in_one_call"]
+
+[[case]]
+name = "a rule that is true and not proved says which state the proof started from"
+tests = ["prove/tests/upstream/verify.rs::a_rule_true_and_not_proved_says_which_state_the_proof_started_from"]

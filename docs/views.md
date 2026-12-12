@@ -132,7 +132,7 @@ impl ValidatesView<AccountSummary> for AccountSummary {
 
 A client's read is judged, in a `Domain.validate` span: `Host::view_as(V, key, &caller)` and a story's
 `read(V, key, expected)`, `read_none(V, key)` (no event reached the key) and `read_rejected(V, key)`; a read sent
-without the context the view declares dies, naming it. <!-- test: tests/bank/reads.rs::a_read_without_its_context_fails_naming_it --> A read from inside the model is not (`Host::view`,
+without the context the view declares dies, naming it. <!-- test: tests/bank/reads.rs::a_read_without_its_context_fails_naming_it --> <!-- test: tests/platform/telemetry/reads.rs::a_validator_judges_each_read_in_a_span_that_continues_the_read --> A read from inside the model is not (`Host::view`,
 `Effects::view`, a rule's `World`, a story's `view` and `emitted` steps), as upstream judges only a read through an
 Api. <!-- test: tests/bank/transfers.rs::a_transfer_from_someone_elses_account_fails_without_moving_money --> <!-- test: tests/bank/transfers.rs::a_transfer_completes_the_process_manager_drives_both_accounts --> <!-- test: tests/platform/host/reads.rs::a_read_from_inside_the_model_is_not_judged --> A stream says who reads it the same way, `#[stream(.., context = CurrentActor, rejection = NotOwner)]`, with
 `.stream(St.validated_by(make))` and `read::ValidatesStream<St>`, judged on the key's latest entry. <!-- test: tests/platform/host/reads.rs::a_stream_is_peeked_at_and_listed_as_its_validator_judges_the_caller --> <!-- test: tests/bank/reads.rs::a_streams_reader_is_judged_on_the_keys_latest_entry -->

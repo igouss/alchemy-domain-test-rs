@@ -1,0 +1,15 @@
+# What became of each case of Bank.prove.test.ts that does not pass on the wasm runtime: the Rust
+# tests that pin it, or what is not ported (a phrase of docs/what-is-not-ported.md), or both.
+file = "examples/cloudflare-domain/packages/domain/test/Bank.prove.test.ts"
+
+[[case]]
+name = "no command can break an account's invariants"
+tests = ["prove/tests/verify/account.rs::the_account_is_proved_in_the_search", "prove/tests/account_proof.rs::the_account_is_proved_as_far_as_it_holds"]
+
+[[case]]
+name = "no registration gives a name to two customers"
+not_ported = "decisions: upstream's `Prove.decision`"
+
+[[case]]
+name = "forgetting an account's owner breaks none of its rules, whatever the account did"
+not_ported = "rewrites and compactions (upstream proves a rewrite breaks no rule of its aggregate)"

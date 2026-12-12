@@ -1,5 +1,6 @@
 //! What a query's handler reads through `Ask`: the views and streams of the model as it
-//! stands, written by the command just before, and the story's clock.
+//! stands, written by the command just before, and the story's clock; and a read of a view the
+//! model does not hold, which kills the query.
 
 use super::opened_by;
 use alchemy_domain_test::prelude::*;
@@ -54,4 +55,28 @@ fn a_query_reads_the_view_and_stream_a_command_just_wrote_and_the_story_clock() 
             Glance { balance: Some(10), cards: 1, asked: "2026-03-01T09:00:00Z" },
         )
         .check_on(&InMemory::new(model));
+}
+
+/// A model that answers `AccountGlance` but holds neither `AccountHolder` nor `BalanceCard`.
+#[test]
+#[story]
+fn a_query_whose_handler_reads_a_view_the_model_does_not_hold_dies_of_it() {
+    let model = Model::builder("Blind")
+        .aggregate(Account)
+        .query(AccountGlance, |_| AccountGlance)
+        .build()
+        .unwrap();
+    let failure = Story::new()
+        .given(&Account::at("sam-1"), [opened_by("sam")])
+        .query(
+            AccountGlance,
+            ForAccount { account: "sam-1" },
+            Glance { balance: None, cards: 0, asked: "1970-01-01T00:00:00Z" },
+        )
+        .outcome_on(&InMemory::new(model))
+        .expect_err("the handler reads AccountHolder");
+    assert_eq!(
+        failure.reason(),
+        "Query: AccountGlance died: the model Blind has no view AccountHolder"
+    );
 }

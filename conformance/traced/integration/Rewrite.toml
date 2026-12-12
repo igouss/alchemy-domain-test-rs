@@ -60,59 +60,59 @@ tests = ["tests/platform/host/compactions.rs::an_instance_compacts_by_itself_onc
 
 [[case]]
 name = "Domain rewrites, Durable Objects a rewrite changes the events, the state, every view and every projection"
-not_ported = "hosting on a platform (Durable Objects, a deployed server)"
+not_ported = "hosting on a platform (Durable Objects, Cloudflare, AWS, GCP, Effect Cluster, a deployed server)"
 
 [[case]]
 name = "Domain rewrites, Durable Objects a rewrite runs once per id, and changes nothing the second time"
-not_ported = "hosting on a platform (Durable Objects, a deployed server)"
+not_ported = "hosting on a platform (Durable Objects, Cloudflare, AWS, GCP, Effect Cluster, a deployed server)"
 
 [[case]]
 name = "Domain rewrites, Durable Objects a command sent again after a rewrite answers with its events as they are now"
-not_ported = "hosting on a platform (Durable Objects, a deployed server)"
+not_ported = "hosting on a platform (Durable Objects, Cloudflare, AWS, GCP, Effect Cluster, a deployed server)"
 
 [[case]]
 name = "Domain rewrites, Durable Objects a rewrite that breaks an invariant changes nothing"
-not_ported = "hosting on a platform (Durable Objects, a deployed server)"
+not_ported = "hosting on a platform (Durable Objects, Cloudflare, AWS, GCP, Effect Cluster, a deployed server)"
 
 [[case]]
 name = "Domain rewrites, Durable Objects deleting an instance removes it from every view and projection"
-not_ported = "hosting on a platform (Durable Objects, a deployed server)"
+not_ported = "hosting on a platform (Durable Objects, Cloudflare, AWS, GCP, Effect Cluster, a deployed server)"
 
 [[case]]
 name = "Domain rewrites, Durable Objects a rewrite that moves an event to another key takes it from one and gives it to the other"
-not_ported = "hosting on a platform (Durable Objects, a deployed server)"
+not_ported = "hosting on a platform (Durable Objects, Cloudflare, AWS, GCP, Effect Cluster, a deployed server)"
 
 [[case]]
 name = "Domain rewrites, Durable Objects deleting an instance empties the views and projections built from it alone"
-not_ported = "hosting on a platform (Durable Objects, a deployed server)"
+not_ported = "hosting on a platform (Durable Objects, Cloudflare, AWS, GCP, Effect Cluster, a deployed server)"
 
 [[case]]
 name = "Domain rewrites, Durable Objects a compaction replaces the history with its roll-up and hands over what it removes"
-not_ported = "hosting on a platform (Durable Objects, a deployed server)"
+not_ported = "hosting on a platform (Durable Objects, Cloudflare, AWS, GCP, Effect Cluster, a deployed server)"
 
 [[case]]
 name = "Domain rewrites, Durable Objects a view fed by many instances keeps what it built when one of them compacts"
-not_ported = "hosting on a platform (Durable Objects, a deployed server)"
+not_ported = "hosting on a platform (Durable Objects, Cloudflare, AWS, GCP, Effect Cluster, a deployed server)"
 
 [[case]]
 name = "Domain rewrites, Durable Objects a rewrite after a compaction reaches the events a view kept"
-not_ported = "hosting on a platform (Durable Objects, a deployed server)"
+not_ported = "hosting on a platform (Durable Objects, Cloudflare, AWS, GCP, Effect Cluster, a deployed server)"
 
 [[case]]
 name = "Domain rewrites, Durable Objects a rewrite after a compaction that moves an event takes the kept copy from one key, and the roll-up reaches the other"
-not_ported = "hosting on a platform (Durable Objects, a deployed server)"
+not_ported = "hosting on a platform (Durable Objects, Cloudflare, AWS, GCP, Effect Cluster, a deployed server)"
 
 [[case]]
 name = "Domain rewrites, Durable Objects a rewrite of one instance folds a key fed by hundreds of them again"
-not_ported = "hosting on a platform (Durable Objects, a deployed server)"
+not_ported = "hosting on a platform (Durable Objects, Cloudflare, AWS, GCP, Effect Cluster, a deployed server)"
 
 [[case]]
 name = "Domain rewrites, Durable Objects deleting an instance that has compacted empties the views built from it"
-not_ported = "hosting on a platform (Durable Objects, a deployed server)"
+not_ported = "hosting on a platform (Durable Objects, Cloudflare, AWS, GCP, Effect Cluster, a deployed server)"
 
 [[case]]
 name = "Domain rewrites, Durable Objects an instance compacts by itself once it holds more events than its Layer allows"
-not_ported = "hosting on a platform (Durable Objects, a deployed server)"
+not_ported = "hosting on a platform (Durable Objects, Cloudflare, AWS, GCP, Effect Cluster, a deployed server)"
 
 [[case]]
 name = "Domain rewrites and decisions, in memory a decision sent again after a rewrite answers with its events as they are now"
@@ -120,7 +120,7 @@ tests = ["tests/platform/host/decisions.rs::a_decision_sent_again_after_a_rewrit
 
 [[case]]
 name = "Domain rewrites and decisions, Durable Objects a decision sent again after a rewrite answers with its events as they are now"
-not_ported = "hosting on a platform (Durable Objects, a deployed server)"
+not_ported = "hosting on a platform (Durable Objects, Cloudflare, AWS, GCP, Effect Cluster, a deployed server)"
 
 [[case]]
 name = "Domain rewrites, data stored before them a view's inputs and a command's receipt stored the old way are rewritten too"

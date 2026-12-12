@@ -21,7 +21,7 @@ that is not event-sourced, `examples/todo` (`todo-service`), with its commands a
   the defaults: `#[derive(Command)] #[command(rejection = DepositRejection, reply = Balance)]`,
   `#[derive(Policy)] #[policy(sources(Account))]`. A block whose trait holds its logic (an aggregate, a rewrite, a
   compaction) derives `Block`, its name, and implements its trait. `name = ".."` (`#[block(name = "..")]`) keeps
-  a stored name apart from the Rust name. <!-- test: tests/stories/failures/definitions.rs::a_view_s_source_is_the_model_s_block_of_its_type --> A decision is named after its command.
+  a stored name apart from the Rust name. <!-- test: tests/stories/failures/definitions.rs::a_view_s_source_is_the_model_s_block_of_its_type --> A decision is named after its command. <!-- test: tests/verification/decisions/definition.rs::a_command_has_one_decider -->
 - A command file holds the command, its `Handles` impl, and the rejections and reply only it returns. A rejection
   or reply several commands share gets its own file.
 - An external file holds the operations of one system (`fraud_check_external.rs`), with their outputs and errors.

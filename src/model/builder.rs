@@ -8,7 +8,7 @@ use crate::dynamic::ModelSpec;
 use crate::policy::Policy;
 use crate::policy::policy_spec;
 use crate::projection::{Projection, projection_spec};
-use crate::query::{Answers, AnswersPages, PagedQuery, Query, paged_query_spec, query_spec};
+use crate::query::{Answers, AnswersPages, PagedQuery, UnpagedQuery, paged_query_spec, query_spec};
 use crate::read::{StreamRegistration, ViewRegistration};
 use crate::rewrite::{Compaction, Compacts, Rewrite, compaction_spec, rewrite_spec};
 use crate::saga::{Executes, Saga, saga_spec};
@@ -118,7 +118,14 @@ impl ModelBuilder {
     /// `make`, with the store it reads, over that run's [`Resources`]:
     /// `.query(AccountTotal, |r| LedgerTotals { store: r.shared() })`. The
     /// handler is any type that [`Answers`] it, of this crate or another.
-    pub fn query<Q: Query, H: Answers<Q>>(
+    /// A paged query is registered with [`paged_query`](Self::paged_query):
+    ///
+    /// ```compile_fail,E0277
+    /// # use alchemy_domain_test::prelude::*;
+    /// # use bank_domain::{AccountMovements, LedgerMovements};
+    /// Model::builder("Bank").query(AccountMovements, |r| LedgerMovements { store: r.shared() });
+    /// ```
+    pub fn query<Q: UnpagedQuery, H: Answers<Q>>(
         self,
         _: Q,
         make: impl Fn(&mut Resources) -> H + 'static,

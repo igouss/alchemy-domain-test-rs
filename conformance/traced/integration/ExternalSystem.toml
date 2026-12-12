@@ -1,0 +1,47 @@
+# What became of each case of ExternalSystem.test.ts that does not pass on the wasm runtime: the Rust
+# tests that pin it, or what is not ported (a phrase of docs/what-is-not-ported.md), or both.
+file = "packages/integration-tests/test/Domain/ExternalSystem.test.ts"
+
+[[case]]
+name = "Domain ExternalSystem passes valid arguments to the adapter and returns its answer"
+tests = ["tests/stories/story/real_calls.rs::asserts_what_a_real_call_was_sent_and_returned"]
+
+[[case]]
+name = "Domain ExternalSystem keeps a declared error a typed failure"
+tests = ["tests/stories/story/real_calls.rs::asserts_a_real_calls_declared_error"]
+
+[[case]]
+name = "Domain ExternalSystem arguments the schema rejects die before the adapter runs"
+not_ported = "the schema checks of a call (`ExternalSystemSchemaError`"
+
+[[case]]
+name = "Domain ExternalSystem a value the success schema rejects dies"
+not_ported = "the schema checks of a call (`ExternalSystemSchemaError`"
+
+[[case]]
+name = "Domain ExternalSystem an error the operation does not declare dies"
+not_ported = "the schema checks of a call (`ExternalSystemSchemaError`"
+
+[[case]]
+name = "Domain ExternalSystem keeps every error of a declared list a typed failure"
+tests = ["tests/stories/story/several_errors.rs::a_real_call_fails_with_either_declared_error", "tests/stories/story/several_errors.rs::fails_a_pending_call_with_each_declared_error"]
+
+[[case]]
+name = "Domain ExternalSystem drops fields the success schema does not declare"
+not_ported = "the schema checks of a call (`ExternalSystemSchemaError`"
+
+[[case]]
+name = "Domain ExternalSystem leaves the value of an operation without a success schema alone"
+not_ported = "the schema checks of a call (`ExternalSystemSchemaError`"
+
+[[case]]
+name = "Domain ExternalSystem validate: false skips every check"
+not_ported = "the schema checks of a call (`ExternalSystemSchemaError`"
+
+[[case]]
+name = "Domain ExternalSystem refuses an operation named after a static of the class"
+not_ported = "`ReservedOperation`"
+
+[[case]]
+name = "Domain ExternalSystem refuses an operation named annotations, which the class keeps its annotations in"
+not_ported = "`ReservedOperation`"

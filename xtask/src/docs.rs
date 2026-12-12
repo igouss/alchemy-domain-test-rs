@@ -112,7 +112,7 @@ fn included(files: &[String]) -> Fallible<BTreeSet<String>> {
 }
 
 /// `path` taken from `dir`, its `..` and `.` resolved, written with `/`.
-fn joined(dir: &Path, path: &str) -> String {
+pub(crate) fn joined(dir: &Path, path: &str) -> String {
     let mut joined = PathBuf::from(dir);
     for component in Path::new(path).components() {
         match component {

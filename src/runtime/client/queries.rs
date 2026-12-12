@@ -4,7 +4,7 @@
 
 use crate::context::{asked_without, unprovided};
 use crate::dynamic::{BuiltQuery, Fault, Name, Val};
-use crate::message::Exit;
+use crate::message::{Defect, Exit};
 use crate::model::Services;
 use crate::query::{Ask, PageOptions, PageRequest};
 use crate::runtime::{Moment, RunTelemetry, Setup, Shared};
@@ -12,6 +12,7 @@ use crate::telemetry::{
     self, ActiveSpan, Counter, DomainAttribute, SpanContext, SpanExit, SpanKind, SpanName,
     SpanStart,
 };
+use std::cell::Cell;
 
 /// A query to ask, and who asks it.
 pub(crate) struct Asking<'a> {
@@ -44,10 +45,11 @@ pub(crate) fn ask(rt: &Shared, asking: Asking<'_>) -> Result<Exit<Val, Val>, Fau
         at: rt.now().into(),
     });
     let sent = unprovided(&model.queries[query].context, services);
+    let misread = Cell::new(None);
     let answer = {
         let inner = rt.state();
-        let ask = Ask::new(inner.world(model), services, inner.now.into(), span.as_ref());
-        match (sent, &handlers.queries[query]) {
+        let ask = Ask::new(inner.world(model, &misread), services, inner.now.into(), span.as_ref());
+        let answer = match (sent, &handlers.queries[query]) {
             (Some(missing), _) => Ok(Exit::Die(asked_without(name, missing))),
             // A query that answers one result reads no page options, as
             // upstream's host reads none for a query that is not paged.
@@ -65,6 +67,10 @@ pub(crate) fn ask(rt: &Shared, asking: Asking<'_>) -> Result<Exit<Val, Val>, Fau
                     Exit::Die(defect) => Exit::Die(defect),
                 })
             }
+        };
+        match misread.take() {
+            Some(why) => answer.map(|_| Exit::Die(Defect::new(why.to_string()))),
+            None => answer,
         }
     };
     answered(telemetry, span.as_ref(), name, &answer, rt.now());

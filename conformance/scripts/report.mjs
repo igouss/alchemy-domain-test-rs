@@ -10,7 +10,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { excluded, projects } from "../suites.mjs";
+import { projects } from "../suites.mjs";
 
 const here = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const impl = process.env.IMPL ?? "wasm";
@@ -106,7 +106,7 @@ if (failing.length > 0) {
   }
 }
 lines.push("");
-lines.push(`Not run (see suites.mjs): ${excluded.length} entries.`);
+lines.push("Not run: every other upstream test, accounted for in conformance/upstream.toml and conformance/traced/.");
 const text = lines.join("\n");
 fs.writeFileSync(`${base}.md`, text + "\n");
 console.log(text);

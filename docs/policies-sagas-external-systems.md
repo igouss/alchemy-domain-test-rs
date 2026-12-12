@@ -132,7 +132,7 @@ dies ends `Died` with the first such defect, which a story must assert (`saga Un
 step asserts`). <!-- test: tests/runs/saga_compensations/mod.rs::a_run_that_dies_keeps_its_own_defect_over_its_compensations --> <!-- test: tests/runs/saga_compensations/mod.rs::a_saga_whose_compensation_dies_is_reported_as_a_death --> A run that completes runs none; one interrupted as it returns its output ends interrupted, and runs
 them. <!-- test: tests/runs/saga_compensations/mod.rs::a_run_interrupted_as_it_returns_its_output_undoes_its_steps --> Outside a saga run, `compensate` ends the task with a defect (`a compensation is registered outside a saga
 run`). <!-- test: tests/runs/saga_compensations/mod.rs::a_compensation_outside_a_saga_run_is_a_defect --> A run defined at run time registers them the same way. <!-- test: tests/platform/dynamic/hosts.rs::a_run_defined_at_run_time_runs_the_compensation_it_registered_when_interrupted --> One written in JavaScript undoes what it did itself
-when its wait rejects with `INTERRUPTED`.
+when its wait rejects with `INTERRUPTED`. <!-- test: tests/platform/dynamic/hosts.rs::an_interrupted_run_compensates_where_it_waits_and_ends_interrupted -->
 
 A policy lists its sources (aggregates, or views' emitted events) and implements `Reacts<S>` for each, as a view
 implements `Folds<S>`. It runs in order per key: its source instance, unless `keys` says otherwise (upstream's

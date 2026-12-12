@@ -7,6 +7,7 @@ mod deaths;
 mod driver;
 mod driver_contexts;
 mod dynamic;
+mod lock_mode;
 mod prover;
 
 const _: () = {

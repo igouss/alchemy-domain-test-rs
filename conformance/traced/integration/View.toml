@@ -1,0 +1,43 @@
+# What became of each case of View.test.ts that does not pass on the wasm runtime: the Rust
+# tests that pin it, or what is not ported (a phrase of docs/what-is-not-ported.md), or both.
+file = "packages/integration-tests/test/Domain/View.test.ts"
+
+[[case]]
+name = "Domain View reads gives the state and the cursor it is valid at"
+not_ported = "`snapshot` (a key's state with the cursor it is valid at and the fact it reflects)"
+
+[[case]]
+name = "Domain View reads a snapshot says which fact it reflects"
+not_ported = "`snapshot` (a key's state with the cursor it is valid at and the fact it reflects)"
+
+[[case]]
+name = "Domain View reads writes between the snapshot and the feed arrive once each"
+not_ported = "a client's live reads"
+
+[[case]]
+name = "Domain View reads a snapshot says which fact it reflects, over the wire"
+not_ported = "`snapshot` (a key's state with the cursor it is valid at and the fact it reflects)"
+
+[[case]]
+name = "Domain View reads works over the wire"
+not_ported = "HTTP, WebSockets, OpenAPI"
+
+[[case]]
+name = "Domain View reads list waits for a write with atLeast, like get"
+not_ported = "`atLeast` (a story's reads are always caught up"
+
+[[case]]
+name = "Domain View reads a strong command and a read whose write is never applied fail with ConsistencyTimeout"
+not_ported = "a view folds each event as it commits"
+
+[[case]]
+name = "Domain View reads a strong command does not wait for a view still receiving its history"
+not_ported = "what a deploy does to a hosted model"
+
+[[case]]
+name = "Domain View reads a strong command answers once its views have applied it, in process"
+not_ported = "a view folds each event as it commits"
+
+[[case]]
+name = "Domain View reads a strong command answers once its views have applied it, over the wire"
+not_ported = "a view folds each event as it commits"

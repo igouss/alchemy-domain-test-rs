@@ -1,0 +1,37 @@
+# What became of each case of Guards.test.ts that does not pass on the wasm runtime: the Rust
+# tests that pin it, or what is not ported (a phrase of docs/what-is-not-ported.md), or both.
+file = "packages/domain/test/Guards.test.ts"
+
+[[case]]
+name = "a command that takes the state out of its schema is not proved"
+tests = ["prove/tests/upstream/guards.rs::a_command_that_takes_the_state_out_of_its_range_is_not_proved", "prove/tests/upstream/guards.rs::a_rule_only_proved_from_a_state_in_range_is_checked"]
+
+[[case]]
+name = "code the explorer cannot read fails the check"
+tests = ["prove/tests/rules/not_followed.rs::what_cannot_be_followed_is_reported"]
+not_ported = "Upstream's reader of TypeScript source"
+
+[[case]]
+name = "a command that is never accepted proves nothing"
+tests = ["prove/tests/upstream/guards.rs::a_command_that_is_never_accepted_proves_nothing", "prove/tests/verify/not_proved.rs::a_command_never_accepted_fails_the_verification"]
+not_ported = "Coverage in `Verify`'s report"
+
+[[case]]
+name = "an event named like its aggregate is not read as the aggregate"
+not_ported = "Upstream's reader of TypeScript source"
+
+[[case]]
+name = "invariants written outside the definition are refused, not passed over"
+not_ported = "Upstream's reader of TypeScript source"
+
+[[case]]
+name = "a policy that starts a session as someone is followed"
+not_ported = "the port's search runs every policy, so none is left out"
+
+[[case]]
+name = "a policy the explorer leaves out fails the check until it is allowed by name"
+not_ported = "`allow.skipped`"
+
+[[case]]
+name = "arithmetic JavaScript rounds is not proved as if it were exact"
+not_ported = "Upstream's reader of TypeScript source"

@@ -8,7 +8,7 @@ use std::future::ready;
 
 /// Every todo, by id, a page at a time.
 #[derive(Debug, Query)]
-#[query(output = Page<Todo>)]
+#[query(rows = Todo)]
 pub struct Todos;
 
 /// Two todos a page, three at most.

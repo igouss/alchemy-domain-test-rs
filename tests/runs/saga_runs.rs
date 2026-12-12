@@ -2,9 +2,11 @@
 //! it is, and waits for its result (upstream's `Saga.Run`, Saga.ts).
 
 use alchemy_domain_test::effects::all;
+use alchemy_domain_test::model::ModelBuilder;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::saga::SagaExpected;
 use alchemy_domain_test::story::{After, WhiteBox};
+use alchemy_domain_test::verify::ModelProperty;
 
 #[derive(Clone, Debug, PartialEq, Message)]
 pub enum ProbeEvent {
@@ -125,15 +127,12 @@ impl Reacts<Probe> for AwaitProbeRun {
 }
 
 fn probes() -> InMemory {
-    InMemory::new(
-        Model::builder("Probes")
-            .aggregate(Probe)
-            .policy(|_| StartProbeRun)
-            .saga(ProbeRun, |_| ProbeRun)
-            .build()
-            .unwrap(),
-    )
-    .stub::<Ask>()
+    InMemory::new(probe_model().build().unwrap()).stub::<Ask>()
+}
+
+/// The probes, their policy and their saga.
+fn probe_model() -> ModelBuilder {
+    Model::builder("Probes").aggregate(Probe).policy(|_| StartProbeRun).saga(ProbeRun, |_| ProbeRun)
 }
 
 /// Upstream: Story.test.ts "a saga is signalled while it waits on a call"
@@ -352,27 +351,37 @@ impl Executes<Impostor> for Impostor {
 
 #[test]
 #[story]
-fn the_world_reads_a_run_only_as_the_model_s_own_saga() {
-    // Before the run starts, while it runs and once it completes, `Impostor`
-    // has no run: it is not the model's saga, whatever its name.
-    let in_memory = InMemory::new(
-        Model::builder("Probes")
-            .aggregate(Probe)
-            .policy(|_| StartProbeRun)
-            .saga(ProbeRun, |_| ProbeRun)
-            .invariant("NoImpostor", |world| world.saga(Impostor, "p-1") == SagaStatus::NotStarted)
-            .sometimes("Completes", |world| {
-                world.saga(ProbeRun, "p-1") == SagaStatus::Completed("from the policy")
-            })
-            .build()
-            .unwrap(),
-    )
-    .stub::<Ask>();
-    Verify::new(&in_memory)
+fn the_world_reads_a_run_of_the_model_s_saga() {
+    let model = probe_model().sometimes("Completes", |world| {
+        world.saga(ProbeRun, "p-1") == SagaStatus::Completed("from the policy")
+    });
+    Verify::new(&InMemory::new(model.build().unwrap()).stub::<Ask>())
         .commands([act(StartProbe { id: "p-1", signal: true })])
         .answers::<Ask>([Ok(true)])
         // A second start of the same probe: the policy's own assertion fails.
         .depth(1)
         .walks(0, 0)
         .check();
+}
+
+/// A rule that reads the runs of `Impostor`, which shares the name of the model's saga, dies of
+/// it: `Verify` stops with its death.
+#[test]
+#[story]
+fn a_rule_that_reads_a_run_of_another_saga_of_its_name_dies() {
+    let model = probe_model()
+        .invariant("NoImpostor", |world| world.saga(Impostor, "p-1") == SagaStatus::NotStarted);
+    let not = Verify::new(&InMemory::new(model.build().unwrap()).stub::<Ask>())
+        .commands([act(StartProbe { id: "p-1", signal: true })])
+        .answers::<Ask>([Ok(true)])
+        .depth(1)
+        .walks(0, 0)
+        .run()
+        .expect_err("the rule dies");
+    let stopped = not.report.stopped.expect("the rule's death stops the search");
+    assert_eq!(stopped.property, ModelProperty::NeverDies);
+    assert_eq!(
+        stopped.detail,
+        "the rule Probes.NoImpostor read what the model does not hold: the model Probes has a saga ProbeRun of another type"
+    );
 }

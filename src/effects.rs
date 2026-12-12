@@ -167,18 +167,22 @@ impl Effects {
 
     /// One key of a view now, if any event reached it.
     #[must_use]
-    pub fn view<V: View>(&self, view: V, key: &str) -> Option<V::State> {
+    pub fn view<V: View>(&self, _: V, key: &str) -> Option<V::State> {
         let inner = self.reading(Resource::Stream(StreamRef::view(V::NAME, key)));
-        inner.world(self.model()).view(view, key).cloned()
+        self.model().view_of(&Key::of::<V>(V::NAME)).ok()?;
+        inner.view_state::<V>(key).cloned()
     }
 
     /// Every entry appended to a stream key so far, in order: its latest is
     /// the key's current value.
     #[must_use]
-    pub fn entries<St: Stream>(&self, stream: St, key: &str) -> Vec<Entry<St>> {
+    pub fn entries<St: Stream>(&self, _: St, key: &str) -> Vec<Entry<St>> {
         let inner = self
             .reading(Resource::Entries { stream: Name::of_static(St::NAME), key: key.to_string() });
-        inner.world(self.model()).entries(stream, key)
+        if self.model().stream_of(&Key::of::<St>(St::NAME)).is_err() {
+            return Vec::new();
+        }
+        inner.entries_at::<St>(key)
     }
 
     /// Call an external system. A story answers the call when the operation

@@ -22,7 +22,7 @@ pub struct NotYourAccount {
 #[derive(Debug, Query)]
 #[query(
     input = ForAccount,
-    output = Page<LedgerRow>,
+    rows = LedgerRow,
     context = CurrentActor,
     rejection = NotYourAccount,
 )]

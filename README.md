@@ -173,8 +173,13 @@ query waits for (`Query::waits_for`) only projections, views and streams of the 
 its `type Commands`, or the decision whose command it is; two are upstream's `ImplementedTwice` (`Deposit is implemented by Account and by the decision Deposit`), and an aggregate that lists one twice is a problem too. <!-- test: tests/verification/decisions/definition.rs::a_command_has_one_decider --> <!-- test: tests/verification/decisions/definition.rs::an_aggregate_lists_a_command_once --> A command nothing in the model decides
 fails the step that sends it (`nothing in the model Bank decides C`), or ends the task that does with a defect. <!-- test: tests/stories/failures/definitions.rs::a_command_of_an_aggregate_the_model_lacks_fails_the_step --> A step, a command, or a saga an `Effects` call starts, that
 names a type the model does not hold under its name fails the step, or ends the task with a defect, rather than
-reading another type's data. <!-- test: tests/stories/failures/definitions.rs::a_command_of_another_type_of_the_model_s_aggregate_name_fails_the_step --> A read of such a type (`Effects::state`, `view`, `entries`, or `World` in a rule)
-finds what the model recorded for it, which is nothing: the initial state, no view key, no entries. <!-- test: tests/stories/failures/definitions.rs::a_rule_reads_nothing_of_a_type_the_model_holds_under_another_name --> <!-- test: tests/stories/failures/definitions.rs::a_policy_reads_nothing_of_a_type_the_model_holds_under_another_name -->
+reading another type's data. <!-- test: tests/stories/failures/definitions.rs::a_command_of_another_type_of_the_model_s_aggregate_name_fails_the_step --> A read of such a type through
+`Effects` (`state`, `view`, `entries`) finds what the model recorded for it, which is nothing: the initial state,
+no view key, no entries. <!-- test: tests/stories/failures/definitions.rs::a_policy_reads_nothing_of_a_type_the_model_holds_under_another_name --> Through a `World`, a model rule's or a query handler's, a read of such a type, or of a
+block the model does not hold, finds nothing too, and what read it dies of it (upstream gives a rule only the
+model's blocks, so its read of another does not type-check): `Verify` stops with the rule's death (`the rule
+Readers.NoTwinState read what the model does not hold: the model Readers has an aggregate Account of another
+type`), and the query dies (`AccountGlance died: the model Blind has no view AccountHolder`). <!-- test: tests/stories/failures/definitions.rs::a_rule_that_reads_what_the_model_does_not_hold_dies_of_it --> <!-- test: tests/runs/saga_runs.rs::a_rule_that_reads_a_run_of_another_saga_of_its_name_dies --> <!-- test: tests/bank/asks.rs::a_query_whose_handler_reads_a_view_the_model_does_not_hold_dies_of_it -->
 
 ## Guide
 

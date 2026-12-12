@@ -3,9 +3,11 @@
 //! that breaks each rule. A property every model keeps, broken, stops it.
 
 use crate::host::BuildError;
+use crate::model::ModelRule;
 use crate::runtime::{Moment, Rules, Runtime, Shared, Wiring, new_runtime, refusal, settle};
 use crate::story::{Outcome, START, Sending};
 use crate::telemetry::Instruments;
+use std::cell::Cell;
 use std::rc::Rc;
 
 use super::contexts::Declared;
@@ -236,7 +238,17 @@ impl ModelRuns<'_> {
             ));
         }
         let model = &self.of.config.model.0;
-        let world = inner.world(model);
+        let misread = Cell::new(None);
+        let world = inner.world(model, &misread);
+        let holds = |rule: &ModelRule| {
+            let held = (rule.holds)(&world);
+            match misread.take() {
+                Some(why) => {
+                    Err(format!("the rule {} read what the model does not hold: {why}", rule.id))
+                }
+                None => Ok(held),
+            }
+        };
         let kinds: &[RuleKind] = if at_rest {
             &[RuleKind::Eventually]
         } else {
@@ -244,18 +256,24 @@ impl ModelRuns<'_> {
         };
         for rule in kinds.iter().flat_map(|kind| model.rules(*kind)) {
             done.look(Looked::Held(rule.id.clone()));
-            if !(rule.holds)(&world) {
-                let detail = if at_rest {
-                    "it does not hold once everything has run"
-                } else {
-                    "it does not hold with nothing left to react"
-                };
-                done.broke(&rule.id, detail);
+            match holds(rule) {
+                Ok(true) => {}
+                Ok(false) => {
+                    let detail = if at_rest {
+                        "it does not hold once everything has run"
+                    } else {
+                        "it does not hold with nothing left to react"
+                    };
+                    done.broke(&rule.id, detail);
+                }
+                Err(defect) => return self.died(done, defect),
             }
         }
         for rule in model.rules(RuleKind::Sometimes) {
-            if (rule.holds)(&world) {
-                done.look(Looked::Reached(rule.id.clone()));
+            match holds(rule) {
+                Ok(true) => done.look(Looked::Reached(rule.id.clone())),
+                Ok(false) => {}
+                Err(defect) => return self.died(done, defect),
             }
         }
         Ok(())

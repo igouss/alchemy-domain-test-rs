@@ -1,0 +1,50 @@
+# What became of each case of Decision.test.ts that does not pass on the wasm runtime: the Rust
+# tests that pin it, or what is not ported (a phrase of docs/what-is-not-ported.md), or both.
+file = "packages/domain/test/Decision.test.ts"
+
+[[case]]
+name = "a decision that keeps each aggregate's rules and its own is proved"
+not_ported = "decisions: upstream's `Prove.decision`"
+
+[[case]]
+name = "a decision that builds a value its schema may refuse dies, and is not proved"
+not_ported = "decisions: upstream's `Prove.decision`"
+
+[[case]]
+name = "a decision the prover reads wrongly is not proved"
+not_ported = "decisions: upstream's `Prove.decision`"
+
+[[case]]
+name = "a decision that breaks an aggregate's rule fails with the states and the command"
+not_ported = "decisions: upstream's `Prove.decision`"
+
+[[case]]
+name = "a rule about the instances together is broken where each one's own rule holds"
+not_ported = "decisions: upstream's `Prove.decision`"
+
+[[case]]
+name = "two names that stand for one instance are tried as one"
+not_ported = "decisions: upstream's `Prove.decision`"
+
+[[case]]
+name = "a decision over a list of instances is proved for short lists only"
+not_ported = "decisions: upstream's `Prove.decision`"
+
+[[case]]
+name = "an aggregate that folds a decision's events is proved only with the decision"
+tests = ["prove/tests/verify/not_proved.rs::a_decision_that_reads_the_aggregate_keeps_a_rule_checked"]
+not_ported = "an aggregate a decision reads keeps its rules unproved"
+
+[[case]]
+name = "a model's decision is proved, and runs as one step in every sequence"
+tests = ["tests/verification/decisions/verifying.rs::verify_runs_a_decisions_command_like_any_other"]
+not_ported = "decisions: upstream's `Prove.decision`"
+
+[[case]]
+name = "a decision that loses money fails with a story of the step"
+tests = ["tests/verification/decisions/verifying.rs::a_step_that_breaks_a_decisions_rule_is_found_with_its_story"]
+not_ported = "decisions: upstream's `Prove.decision`"
+
+[[case]]
+name = "an aggregate a decision records on is not verified alone"
+not_ported = "an aggregate a decision reads keeps its rules unproved"

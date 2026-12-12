@@ -30,10 +30,13 @@ use std::rc::Rc;
 /// [`Never`](crate::message::Never) and `()` unless it says; what it
 /// `waits` for (`waits(projection = Ledger, view = AccountSummary)`), nothing
 /// unless it says; and its `name`, the type's unless it says, as its [`Block`].
+/// A paged query (upstream's `paged: true`) says its `rows` instead of its
+/// `output`: it answers a [`Page`] of them, and is a [`PagedQuery`]; any other
+/// is an [`UnpagedQuery`].
 ///
 /// ```
 /// # use alchemy_domain_test::prelude::*;
-/// # use bank_domain::{AddressReply, CurrentActor, Forbidden, Ledger, OfCustomer};
+/// # use bank_domain::{AddressReply, CurrentActor, Forbidden, Ledger, LedgerRow, OfCustomer};
 /// #[derive(Debug, Query)]
 /// #[query(input = OfCustomer, output = AddressReply, rejection = Forbidden, context = CurrentActor)]
 /// struct CustomerAddress;
@@ -42,7 +45,21 @@ use std::rc::Rc;
 /// #[query(name = "Booked", output = i64, waits(projection = Ledger))]
 /// struct BookedTotal;
 ///
+/// #[derive(Debug, Query)]
+/// #[query(rows = LedgerRow)]
+/// struct Movements;
+///
 /// assert_eq!((CustomerAddress::NAME, BookedTotal::NAME), ("CustomerAddress", "Booked"));
+/// ```
+///
+/// A paged query answers its rows, not an `output`:
+///
+/// ```compile_fail
+/// # use alchemy_domain_test::prelude::*;
+/// # use bank_domain::LedgerRow;
+/// #[derive(Debug, Query)]
+/// #[query(rows = LedgerRow, output = i64)]
+/// struct Movements;
 /// ```
 ///
 /// It waits for a projection, a view or a stream:
@@ -90,6 +107,10 @@ pub trait Query: Block + Sized + 'static {
     /// them. Its handler reads them with [`Ask::context`]; asked without one,
     /// it dies before it is answered.
     type Context: Context;
+    /// How it answers each time it is asked (upstream's `paged`): [`Unpaged`], one result, or
+    /// [`Paged`], a [`Page`] of its rows, as its `Output`. It decides which handler answers it
+    /// in a model: an [`Answers`] (an [`UnpagedQuery`]) or an [`AnswersPages`] (a [`PagedQuery`]).
+    type Paging: Paging;
 
     /// The projections, views and streams it reads (upstream's `waitsFor`):
     /// `waits.projection::<Ledger>()`. The model must hold each, or it is
@@ -134,9 +155,13 @@ fn typed_query<Q: Query>(spec: QuerySpec) -> QuerySpec {
     }
 }
 
+mod paging;
+
+pub use paging::{Paged, PagedQuery, Paging, Unpaged, UnpagedQuery};
+
 /// A model's handler of the query `Q`, which answers one result: from a
 /// store it owns, the table, index or stream a [`Projection`] writes.
-pub trait Answers<Q: Query>: 'static {
+pub trait Answers<Q: UnpagedQuery>: 'static {
     /// Answer one request: refuse the caller with `Exit::Failure`, or read
     /// and answer `Exit::Success`. `Exit::Die` is a defect: the story
     /// fails.
@@ -163,23 +188,6 @@ pub trait AnswersPages<Q: PagedQuery>: 'static {
         page: &PageRequest,
         ask: &Ask<'_, Q::Context>,
     ) -> Exit<Page<Q::Row>, Q::Rejection>;
-}
-
-/// A query that answers pages of rows: one whose `Output` is a [`Page`] of
-/// its rows, whatever answers it (an [`AnswersPages`] handler in a model,
-/// an app's [`Asks`](crate::driver::Asks) impl).
-/// Every such query is one: there is nothing to implement.
-pub trait PagedQuery: Query<Output = Page<Self::Row>> {
-    /// One row of a page.
-    type Row: Message;
-}
-
-impl<Q, Row> PagedQuery for Q
-where
-    Q: Query<Output = Page<Row>>,
-    Row: Message,
-{
-    type Row = Row;
 }
 
 /// Page size limits of a paged query.
@@ -373,7 +381,7 @@ impl<Row, M: Matches<Row>> Matches<Page<Row>> for Rows<M> {
 /// The query `Q`, answered by the handler the model builds per run with
 /// `make`, lowered: it is asked with a value of `Q::Input`, and answers
 /// `Q::Output` or `Q::Rejection`.
-pub(crate) fn query_spec<Q: Query, H: Answers<Q>>(
+pub(crate) fn query_spec<Q: UnpagedQuery, H: Answers<Q>>(
     make: impl Fn(&mut Resources) -> H + 'static,
 ) -> QuerySpec {
     let spec = QuerySpec::single(Q::NAME, move |resources| {

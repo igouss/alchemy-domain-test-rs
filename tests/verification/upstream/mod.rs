@@ -1,6 +1,7 @@
 //! Upstream's Verify tests on what `Verify` finds and reports, one module per upstream file: the
 //! chores `verify` and `eventually` share (`test/fixtures/Chore.model.ts`) are here.
 
+mod assure;
 mod eventually;
 mod relation;
 mod verify;

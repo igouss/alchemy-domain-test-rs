@@ -1,0 +1,94 @@
+# What became of each case of Api.test.ts that does not pass on the wasm runtime: the Rust
+# tests that pin it, or what is not ported (a phrase of docs/what-is-not-ported.md), or both.
+file = "packages/integration-tests/test/Domain/Api.test.ts"
+
+[[case]]
+name = "Domain Api a concrete Api is an Api.Any"
+not_ported = "Apis, CLIs and MCP tools"
+
+[[case]]
+name = "Domain Api commands are the command classes, in the order the Api lists them"
+not_ported = "Apis, CLIs and MCP tools"
+
+[[case]]
+name = "Domain Api rejections decodes every declared rejection to its class"
+not_ported = "Apis, CLIs and MCP tools"
+
+[[case]]
+name = "Domain Api an Api whose commands never reject has Schema.Never rejections"
+not_ported = "Apis, CLIs and MCP tools"
+
+[[case]]
+name = "Domain Api a rejection from the client is a member of the schema"
+not_ported = "Apis, CLIs and MCP tools"
+
+[[case]]
+name = "Domain Api an Api serves everything of a kind it does not list"
+not_ported = "Apis, CLIs and MCP tools"
+
+[[case]]
+name = "Domain Api an Api takes no aggregates to read"
+not_ported = "Apis, CLIs and MCP tools"
+
+[[case]]
+name = "Domain Api an Api serves none of a kind it lists as empty"
+not_ported = "Apis, CLIs and MCP tools"
+
+[[case]]
+name = "Domain Api naming something its model does not hold is a type error"
+not_ported = "Apis, CLIs and MCP tools"
+
+[[case]]
+name = "Domain Api naming something its model does not hold dies with a DefinitionError"
+tests = ["tests/platform/dynamic/hosts.rs::a_name_the_model_does_not_have_is_not_in_it"]
+not_ported = "Apis, CLIs and MCP tools"
+
+[[case]]
+name = "Domain Rejection a command rejects with any tagged error class, and the client gets it typed"
+not_ported = "Apis, CLIs and MCP tools"
+
+[[case]]
+name = "Domain Rejection a Domain.Rejection takes Schema.TaggedError's annotations, read as Effect reads them"
+not_ported = "HTTP, WebSockets, OpenAPI"
+
+[[case]]
+name = "Domain Api in process clientInProcess calls an Api in process, through every entry's middleware"
+tests = ["tests/platform/host/reads.rs::a_view_is_read_as_its_validator_judges_the_caller"]
+not_ported = "a client's middleware"
+
+[[case]]
+name = "Domain Api in process a trusted caller provides its principal with its own middleware Layer"
+tests = ["tests/platform/host/commands.rs::a_caller_provides_its_services_over_the_hosts"]
+not_ported = "a client's middleware"
+
+[[case]]
+name = "Domain Api in process layerClientInProcess provides the Api's Client in process"
+not_ported = "Apis, CLIs and MCP tools"
+
+[[case]]
+name = "Domain Api in process client runs over Domain.protocolInProcess"
+not_ported = "Apis, CLIs and MCP tools"
+
+[[case]]
+name = "Domain Api defects a middleware's defect reaches an in-process client as a generic error"
+not_ported = "a client's middleware"
+
+[[case]]
+name = "Domain Api defects a middleware's defect reaches a client over HTTP as a generic error"
+not_ported = "HTTP, WebSockets, OpenAPI"
+
+[[case]]
+name = "Domain Api defects a middleware's defect ends a live read over a WebSocket with a generic error"
+not_ported = "HTTP, WebSockets, OpenAPI"
+
+[[case]]
+name = "Domain middleware order the first middleware listed runs first and provides to the ones after it"
+not_ported = "a client's middleware"
+
+[[case]]
+name = "Domain View validate on its Layer validate reads a service its Layer resolved, traced as Domain.validate"
+tests = ["tests/platform/host/reads.rs::a_validator_reads_what_its_run_resolved", "tests/platform/telemetry/reads.rs::a_validator_judges_each_read_in_a_span_that_continues_the_read"]
+
+[[case]]
+name = "Domain View validate on its Layer a view that guards its reads needs its Layer: a type error, then a DefinitionError"
+tests = ["tests/platform/dynamic/checks.rs::a_view_or_a_stream_that_guards_its_reads_needs_its_validator"]

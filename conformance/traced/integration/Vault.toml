@@ -20,19 +20,19 @@ tests = ["tests/history/vault/sealing.rs::a_scheduled_command_is_stored_sealed"]
 
 [[case]]
 name = "Domain Vault Durable Objects a command's plain value is sealed before anything is stored"
-not_ported = "hosting on a platform (Durable Objects, a deployed server)"
+not_ported = "hosting on a platform (Durable Objects, Cloudflare, AWS, GCP, Effect Cluster, a deployed server)"
 
 [[case]]
 name = "Domain Vault Durable Objects a sealed command sent again with the same id and input answers its first receipt"
-not_ported = "hosting on a platform (Durable Objects, a deployed server)"
+not_ported = "hosting on a platform (Durable Objects, Cloudflare, AWS, GCP, Effect Cluster, a deployed server)"
 
 [[case]]
 name = "Domain Vault Durable Objects shredding a subject's key leaves every copy unreadable, and changes no event"
-not_ported = "hosting on a platform (Durable Objects, a deployed server)"
+not_ported = "hosting on a platform (Durable Objects, Cloudflare, AWS, GCP, Effect Cluster, a deployed server)"
 
 [[case]]
 name = "Domain Vault Durable Objects a scheduled command is stored sealed"
-not_ported = "hosting on a platform (Durable Objects, a deployed server)"
+not_ported = "hosting on a platform (Durable Objects, Cloudflare, AWS, GCP, Effect Cluster, a deployed server)"
 
 [[case]]
 name = "Domain Vault keys in memory, unwrapped"
@@ -48,11 +48,11 @@ not_ported = "the live vault (`VaultLive`, AES-256-GCM, key stores and key wraps
 
 [[case]]
 name = "Domain Vault keys in Durable Objects, unwrapped"
-not_ported = "hosting on a platform (Durable Objects, a deployed server)"
+not_ported = "hosting on a platform (Durable Objects, Cloudflare, AWS, GCP, Effect Cluster, a deployed server)"
 
 [[case]]
 name = "Domain Vault keys in Durable Objects, under a root key"
-not_ported = "hosting on a platform (Durable Objects, a deployed server)"
+not_ported = "hosting on a platform (Durable Objects, Cloudflare, AWS, GCP, Effect Cluster, a deployed server)"
 
 [[case]]
 name = "Domain Vault a key store under a root key holds nothing that opens a value on its own"

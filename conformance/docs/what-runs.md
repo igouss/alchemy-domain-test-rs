@@ -2,8 +2,7 @@ Up: [conformance/README.md](../README.md)
 
 ## What runs
 
-`suites.mjs` lists every file, its vitest project and timeout, and every exclusion with
-its reason.
+`suites.mjs` lists every file it runs, with its vitest project and timeout.
 
 **SUITE=story** (default, about 10 s):
 
@@ -26,20 +25,12 @@ clone has none, so run from the clone those tests fail for reasons that have not
 with the code under test. Reading.test.ts also needs the `@domain-test/rules` workspace
 package, which `upstream:tag` links in.
 
-**Not run** (see `excluded` in suites.mjs):
-
-- TutorialBank.test.ts, examples/cloudflare-domain/packages/web/test/Bank.test.ts and
-  examples/cloudflare-domain-better-auth/test/Notes.app.test.ts: their `Story` is
-  `effect/ui/testing` (a UI story), not the domain Story.
-- examples/cloudflare-ai-issues/test/Board.verify.test.ts: needs `@alchemy.run/ai` and that
-  example's AI/Cloudflare wiring.
-- Bank.prove.test.ts, packages/domain/test/Page.test.ts and the prover-internal tests
-  (Conformance.\*, Dual.\*, Misuse.\*, Interpreter, Known, Library, ...): Prove only, on
-  upstream's prover, which reads TypeScript source. The port proves an aggregate's rules with its
-  own prover over the Rust code (`alchemy-domain-prove`, [`prove/README.md`](../../prove/README.md)),
-  which these tests cannot reach.
-- packages/domain/test/types/*.ts: compile-time type assertions, no runtime tests.
-- The other integration-tests/Domain files: they do not use Story.
+**Not run**: every other upstream test. [`../upstream.toml`](../upstream.toml) says which upstream files are
+in scope (by glob) and which are not ported whole, each with the phrase of
+[`docs/what-is-not-ported.md`](../../docs/what-is-not-ported.md) that says why; the tables of
+[`../traced/`](../traced/), one per upstream file, trace each other case that does not pass on the wasm
+runtime to the Rust tests that pin it, to what is not ported, or both. `cargo xtask gates full` (its
+`traced` check) holds every case to one of those.
 
 Verify-suite baseline (IMPL=upstream, from `.upstream/v2.0.0-beta.88`): 98 passed and 10 failed,
 in Histories (3), Decision (1), Nodes (1), Verify (1), Bank.explore (3) and Bank.verify (1).

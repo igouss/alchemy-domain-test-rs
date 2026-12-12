@@ -1,6 +1,11 @@
 use crate::aggregate::Envelope;
-use crate::dynamic::{AggregateSpec, Origin, StepVal, StreamRef, TransitionSpec, Unstorable, Val};
-use crate::model::{ModelDef, World};
+use crate::dynamic::{
+    AggregateSpec, Name, Origin, StepVal, StreamRef, TransitionSpec, Unstorable, Val,
+};
+use crate::model::{ModelDef, NotInModel, World};
+use crate::stream::{Entry, Stream, entries_of};
+use crate::view::View;
+use std::cell::Cell;
 use std::collections::HashMap;
 use std::rc::Rc;
 use std::time::Duration;
@@ -369,8 +374,25 @@ impl Inner {
         ready
     }
 
-    pub fn world<'a>(&'a self, model: &'a ModelDef) -> World<'a> {
-        World { model, inner: self }
+    /// One key of the view `V`, if any event reached it.
+    pub fn view_state<V: View>(&self, key: &str) -> Option<&V::State> {
+        (self.views.get(&(Name::of_static(V::NAME), key.to_string())))
+            .and_then(|state| state.downcast_ref::<V::State>())
+    }
+
+    /// Every entry appended to a key of the stream `St`, in order.
+    pub fn entries_at<St: Stream>(&self, key: &str) -> Vec<Entry<St>> {
+        (self.entries.get(&(Name::of_static(St::NAME), key.to_string())))
+            .map_or_else(Vec::new, |log| entries_of::<St>(log))
+    }
+
+    /// The model as it stands, each read of a block it does not hold kept in `misread`.
+    pub fn world<'a>(
+        &'a self,
+        model: &'a ModelDef,
+        misread: &'a Cell<Option<NotInModel>>,
+    ) -> World<'a> {
+        World::new(model, self, misread)
     }
 }
 

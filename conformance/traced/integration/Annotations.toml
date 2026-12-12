@@ -1,0 +1,23 @@
+# What became of each case of Annotations.test.ts that does not pass on the wasm runtime: the Rust
+# tests that pin it, or what is not ported (a phrase of docs/what-is-not-ported.md), or both.
+file = "packages/integration-tests/test/Domain/Annotations.test.ts"
+
+[[case]]
+name = "Domain annotations every declaration carries the annotations it declares"
+not_ported = "annotations (`Domain.Annotations`"
+
+[[case]]
+name = "Domain annotations an event's and a rejection's annotations are their Schema's too"
+not_ported = "annotations (`Domain.Annotations`"
+
+[[case]]
+name = "Domain annotations tooling can walk a model and read each declaration's annotations"
+not_ported = "annotations (`Domain.Annotations`"
+
+[[case]]
+name = "Domain annotations a declaration without annotations has none"
+not_ported = "annotations (`Domain.Annotations`"
+
+[[case]]
+name = "Domain annotations a key nobody declared is a type error; an augmented one is typed"
+not_ported = "annotations (`Domain.Annotations`"

@@ -1,0 +1,121 @@
+# The upstream tests this port answers for: every test file a glob of `scope` matches at `commit`, the
+# upstream commit the conformance counts were taken on (CI checks it out). That is every test of the domain
+# package and of what is built on it: its integration tests on each platform, the examples that use it, and
+# the AI blocks over it. `cargo xtask gates full` (its `traced` check) holds every case of them to one
+# state: it passes on the wasm runtime in the conformance run; or a table of conformance/traced/ traces it
+# to the Rust tests that pin it, to a phrase of docs/what-is-not-ported.md, or both; or its whole file is
+# not ported, by a `not_ported` group below, whose `why` is a phrase of that page. A file is not ported
+# whole only when none of its cases is: then its cases are not read.
+commit = "d34f7d08a0dbb2c6c28938ed5df5db81fc8bbd9f"
+scope = [
+  "packages/domain/test/**/*.test.ts",
+  "packages/integration-tests/test/Domain/**/*.test.ts",
+  "packages/integration-tests/test/*/Domain/**/*.test.ts",
+  "packages/integration-tests/test/Cluster/Domain*.test.ts",
+  "packages/integration-tests/test/AI/**/*.test.ts",
+  "examples/*domain*/**/test/**/*.test.ts",
+  "examples/cloudflare-ai-issues/test/**/*.test.ts",
+]
+
+[[not_ported]]
+why = "the prover's interpreter of `decide`, `evolve` and rules"
+files = [
+  "packages/domain/test/Conformance.*.test.ts",
+  "packages/domain/test/Dual.*.test.ts",
+  "packages/domain/test/Misuse.*.test.ts",
+  "packages/domain/test/models/*.test.ts",
+  "packages/domain/test/Excluded.test.ts",
+  "packages/domain/test/Interpreter.test.ts",
+  "packages/domain/test/Known.test.ts",
+  "packages/domain/test/Library.test.ts",
+  "packages/domain/test/Merged.test.ts",
+  "packages/domain/test/Messages.test.ts",
+  "packages/domain/test/Modules.test.ts",
+  "packages/domain/test/Page.test.ts",
+  "packages/domain/test/Shapes.test.ts",
+  "packages/domain/test/Surface.test.ts",
+  "packages/domain/test/Timeline.test.ts",
+  "packages/domain/test/Value.test.ts",
+  "packages/domain/test/Waiting.test.ts",
+  "examples/cloudflare-domain/packages/domain/test/Consumer.test.ts",
+]
+
+[[not_ported]]
+why = "rewrites and compactions (upstream proves a rewrite breaks no rule of its aggregate)"
+files = ["packages/domain/test/History.test.ts"]
+
+[[not_ported]]
+why = "**Rewrites and compactions inside `Verify`'s sequences**"
+files = ["packages/domain/test/Histories.test.ts"]
+
+[[not_ported]]
+why = "Declarations given as thunks"
+files = ["packages/integration-tests/test/Domain/Cycles/*.test.ts"]
+
+[[not_ported]]
+why = "Apis, CLIs and MCP tools, and what reaches a model through them"
+files = [
+  "packages/integration-tests/test/Domain/ApiWire.test.ts",
+  "packages/integration-tests/test/Domain/Cli.test.ts",
+  "packages/integration-tests/test/Domain/HttpApi.test.ts",
+  "examples/cloudflare-domain/packages/server/test/*.test.ts",
+  "examples/cluster-domain/packages/server/test/*.test.ts",
+]
+
+[[not_ported]]
+why = "a client's live reads"
+files = ["packages/integration-tests/test/Domain/LiveReads.test.ts", "packages/integration-tests/test/Domain/ReadInterrupt.test.ts"]
+
+[[not_ported]]
+why = "A read's `where` filter."
+files = ["packages/integration-tests/test/Domain/Filter.test.ts"]
+
+[[not_ported]]
+why = "AI blocks"
+files = ["packages/integration-tests/test/AI/**/*.test.ts", "packages/integration-tests/test/Domain/Ai.test.ts", "examples/cloudflare-ai-issues/test/*.test.ts"]
+
+[[not_ported]]
+why = "client bindings (Effect UI, Foldkit, and the examples' web apps, with their UI stories)"
+files = [
+  "packages/integration-tests/test/Domain/EffectUI.test.ts",
+  "packages/integration-tests/test/Domain/Foldkit.test.ts",
+  "packages/integration-tests/test/Domain/TutorialBank.test.ts",
+  "examples/cloudflare-domain/packages/web/test/*.test.ts",
+  "examples/cloudflare-domain-better-auth/test/*.test.ts",
+]
+
+[[not_ported]]
+why = "hosting on a platform (Durable Objects, Cloudflare, AWS, GCP, Effect Cluster, a deployed server)"
+files = [
+  "packages/integration-tests/test/Cloudflare/Domain/**/*.test.ts",
+  "packages/integration-tests/test/Cluster/Domain*.test.ts",
+  "packages/integration-tests/test/Domain/DurableObjects.test.ts",
+  "packages/integration-tests/test/Domain/DecisionDurableObjects.test.ts",
+  "examples/*domain*/test/integ.test.ts",
+]
+
+[[not_ported]]
+why = "what a deploy does to a hosted model"
+files = [
+  "packages/integration-tests/test/Domain/Backfill.test.ts",
+  "packages/integration-tests/test/Domain/CatchUp.test.ts",
+  "packages/integration-tests/test/Domain/Lazy.test.ts",
+  "packages/integration-tests/test/Domain/Version.test.ts",
+]
+
+[[not_ported]]
+why = "upstream's in-memory platform's `drain`"
+files = ["packages/integration-tests/test/Domain/InMemory.test.ts"]
+
+[[not_ported]]
+why = "receipts signed with a key"
+files = ["packages/integration-tests/test/Domain/ReceiptKey.test.ts", "packages/integration-tests/test/*/Domain/ReceiptKey.test.ts"]
+
+[[not_ported]]
+why = "the live vault (`VaultLive`, AES-256-GCM, key stores and key wraps)"
+files = [
+  "packages/integration-tests/test/Domain/VaultIntermediateKey.test.ts",
+  "packages/integration-tests/test/Domain/VaultSql.test.ts",
+  "packages/integration-tests/test/AWS/Domain/Vault.test.ts",
+  "packages/integration-tests/test/GCP/Domain/Vault.test.ts",
+]

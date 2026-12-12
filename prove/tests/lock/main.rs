@@ -2,7 +2,6 @@
 //! or more, passes; one that allows a state the locked rule refused fails,
 //! unless it is relocked on purpose.
 
-mod environment;
 mod reads;
 mod shapes;
 #[path = "../../../tests/support/snapshot.rs"]
@@ -244,6 +243,8 @@ fn a_weaker_rule_fails_with_a_state_it_lets_through() {
     assert_eq!(picked(&again.message).unwrap().0, shown);
 }
 
+/// Set in code, `Update` is the mode used, where the gate's and CI's environment would pick
+/// `Check`, or `Ci` under `CI`: the environment is read only where the code sets no mode.
 #[test]
 fn update_relocks_on_purpose() {
     let file = lock_file("update");

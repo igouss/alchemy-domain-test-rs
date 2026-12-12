@@ -1,21 +1,26 @@
 use crate::aggregate::state_of;
 use crate::aggregate::{Aggregate, Ref};
 use crate::dynamic::{Key, Name, Val};
-use crate::model::{ModelDef, Related};
+use crate::model::{ModelDef, NotInModel, Related};
 use crate::runtime::{Inner, RunKey};
 use crate::saga::{Saga, SagaStatus, saga_status};
-use crate::stream::{Entry, Stream, entries_of};
+use crate::stream::{Entry, Stream};
 use crate::time::Timestamp;
 use crate::vault::Vault;
 use crate::view::emission;
 use crate::view::{Emission, View};
 use std::any::TypeId;
+use std::cell::Cell;
 
-/// The whole model at one moment, as a model's rule reads it.
+/// The whole model at one moment, as a model's rule or a query's handler reads it. A read of a
+/// block the model does not hold finds nothing, and what read it dies of it once it returns:
+/// `Verify` stops with the rule's death, a query dies.
 #[derive(Clone, Copy)]
 pub struct World<'a> {
     pub(crate) model: &'a ModelDef,
     pub(crate) inner: &'a Inner,
+    /// The first block a read named that the model does not hold.
+    misread: &'a Cell<Option<NotInModel>>,
 }
 
 impl std::fmt::Debug for World<'_> {
@@ -25,12 +30,26 @@ impl std::fmt::Debug for World<'_> {
 }
 
 impl<'a> World<'a> {
+    /// The model at one moment, each read of a block it does not hold kept in `misread`.
+    pub(crate) fn new(
+        model: &'a ModelDef,
+        inner: &'a Inner,
+        misread: &'a Cell<Option<NotInModel>>,
+    ) -> World<'a> {
+        World { model, inner, misread }
+    }
+
+    /// What `found` found, or nothing, keeping why when it is the first read that found nothing.
+    fn held<T>(&self, found: Result<T, NotInModel>) -> Option<T> {
+        found.map_err(|why| self.misread.set(Some(self.misread.take().unwrap_or(why)))).ok()
+    }
+
     /// Every instance of an aggregate that recorded something, in the order each first did.
     pub fn instances<A: Aggregate>(
         &self,
         _: A,
     ) -> impl Iterator<Item = (Ref<A>, &'a A::State)> + 'a {
-        let aggregate = self.model.aggregate_of(&Key::of::<A>(A::NAME)).ok();
+        let aggregate = self.held(self.model.aggregate_of(&Key::of::<A>(A::NAME)));
         self.inner
             .streams
             .iter()
@@ -46,7 +65,7 @@ impl<'a> World<'a> {
     /// a model's rule reads). A rewrite's changes are in it, and what it
     /// removed is not; a compaction's roll-up stands for what it replaced.
     pub fn events<A: Aggregate>(&self, _: A) -> impl Iterator<Item = (Ref<A>, &'a A::Event)> + 'a {
-        let aggregate = self.model.aggregate_of(&Key::of::<A>(A::NAME)).ok();
+        let aggregate = self.held(self.model.aggregate_of(&Key::of::<A>(A::NAME)));
         (self.inner.streams.iter())
             .filter(move |instance| Some(instance.aggregate) == aggregate)
             .flat_map(|instance| {
@@ -65,23 +84,21 @@ impl<'a> World<'a> {
     /// One instance's state: the initial state when it recorded nothing.
     #[must_use]
     pub fn state<A: Aggregate>(&self, instance: &Ref<A>) -> A::State {
+        self.held(self.model.aggregate_of(&Key::of::<A>(A::NAME)));
         state_of(self.model, self.inner, instance)
     }
 
     /// One key of a view, if any event reached it.
     #[must_use]
     pub fn view<V: View>(&self, _: V, key: &str) -> Option<&'a V::State> {
-        self.model.view_of(&Key::of::<V>(V::NAME)).ok()?;
-        self.inner
-            .views
-            .get(&(Name::of_static(V::NAME), key.to_string()))
-            .and_then(|state| state.downcast_ref::<V::State>())
+        self.held(self.model.view_of(&Key::of::<V>(V::NAME)))?;
+        self.inner.view_state::<V>(key)
     }
 
     /// Every event a view key emitted, in order, each with the key's state after it.
     #[must_use]
     pub fn emitted<V: View>(&self, _: V, key: &str) -> Vec<Emission<V>> {
-        if self.model.view_of(&Key::of::<V>(V::NAME)).is_err() {
+        if self.held(self.model.view_of(&Key::of::<V>(V::NAME))).is_none() {
             return Vec::new();
         }
         self.inner
@@ -92,7 +109,7 @@ impl<'a> World<'a> {
 
     /// Every key of a view, in key order.
     pub fn views<V: View>(&self, _: V) -> impl Iterator<Item = (&'a str, &'a V::State)> + 'a {
-        let held = self.model.view_of(&Key::of::<V>(V::NAME)).is_ok();
+        let held = self.held(self.model.view_of(&Key::of::<V>(V::NAME))).is_some();
         self.inner
             .views
             .iter()
@@ -103,19 +120,16 @@ impl<'a> World<'a> {
     /// Every entry appended to a stream key, in order.
     #[must_use]
     pub fn entries<St: Stream>(&self, _: St, key: &str) -> Vec<Entry<St>> {
-        if self.model.stream_of(&Key::of::<St>(St::NAME)).is_err() {
+        if self.held(self.model.stream_of(&Key::of::<St>(St::NAME))).is_none() {
             return Vec::new();
         }
-        self.inner
-            .entries
-            .get(&(Name::of_static(St::NAME), key.to_string()))
-            .map_or_else(Vec::new, |log| entries_of::<St>(log))
+        self.inner.entries_at::<St>(key)
     }
 
-    /// Where a saga run is: `NotStarted` for a saga that is not the model's.
+    /// Where a saga run is.
     #[must_use]
     pub fn saga<S: Saga>(&self, _: S, key: &str) -> SagaStatus<S::Output, S::Rejection> {
-        if self.model.saga_of(&Key::of::<S>(S::NAME)).is_err() {
+        if self.held(self.model.saga_of(&Key::of::<S>(S::NAME))).is_none() {
             return SagaStatus::NotStarted;
         }
         saga_status::<S>(self.inner.sagas.get(&RunKey::new(S::NAME, key)))
@@ -134,7 +148,7 @@ impl<'a> World<'a> {
         &self,
         aggregate: &str,
     ) -> impl Iterator<Item = (&'a str, &'a Val)> + 'a {
-        let at = self.model.aggregate_index(aggregate);
+        let at = self.held(self.model.aggregate_of(&Key::named(aggregate.to_string())));
         self.inner
             .streams
             .iter()
@@ -195,11 +209,12 @@ impl<'a> World<'a> {
     /// Every key of the view `view` that an event reached, in key order,
     /// with its state: for a model defined at run time.
     pub fn view_states(&self, view: &str) -> impl Iterator<Item = (&'a str, &'a Val)> + 'a {
+        let held = self.held(self.model.view_of(&Key::named(view.to_string()))).is_some();
         let view = view.to_string();
         self.inner
             .views
             .iter()
-            .filter(move |((name, _), _)| **name == *view)
+            .filter(move |((name, _), _)| held && **name == *view)
             .map(|((_, key), state)| (key.as_str(), state))
     }
 }

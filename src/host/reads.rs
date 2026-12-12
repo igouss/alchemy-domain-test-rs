@@ -53,15 +53,19 @@ impl Host {
 
     /// One key of a view now, if any event reached it.
     #[must_use]
-    pub fn view<V: View>(&self, view: V, key: &str) -> Option<V::State> {
-        self.rt.state().world(self.model()).view(view, key).cloned()
+    pub fn view<V: View>(&self, _: V, key: &str) -> Option<V::State> {
+        self.model().view_of(&Key::of::<V>(V::NAME)).ok()?;
+        self.rt.state().view_state::<V>(key).cloned()
     }
 
     /// Every entry appended to a stream key so far, in order: its latest is
     /// the key's current value.
     #[must_use]
-    pub fn entries<St: Stream>(&self, stream: St, key: &str) -> Vec<Entry<St>> {
-        self.rt.state().world(self.model()).entries(stream, key)
+    pub fn entries<St: Stream>(&self, _: St, key: &str) -> Vec<Entry<St>> {
+        if self.model().stream_of(&Key::of::<St>(St::NAME)).is_err() {
+            return Vec::new();
+        }
+        self.rt.state().entries_at::<St>(key)
     }
 
     /// One key of a view, read as a client reads it (upstream's `get`

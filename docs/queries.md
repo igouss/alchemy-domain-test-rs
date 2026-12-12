@@ -17,10 +17,9 @@ handler may answer several queries: <!-- test: tests/verification/todo/specs.rs:
 # fn main() -> Result<(), Box<dyn std::error::Error>> {
 use alchemy_domain_test::query::{Page, PageRequest, Take};
 
-// Asked by CurrentActor: asked without it, the query dies. A key left out is its default: `()`, or `Never` for the
-// rejection.
+// Asked by CurrentActor. A key left out is its default: `()`, or `Never` for the rejection.
 #[derive(Debug, Query)]
-#[query(input = ForAccount, output = Page<LedgerRow>, rejection = NotYourAccount, context = CurrentActor)]
+#[query(input = ForAccount, rows = LedgerRow, rejection = NotYourAccount, context = CurrentActor)]
 pub struct AccountMovements;
 
 pub struct LedgerMovements {
@@ -77,8 +76,14 @@ itself (`.query(KnownAccounts, |_| KnownAccounts)`). <!-- test: tests/history/re
   when the caller does not say), and answers `Page { entries, cursor }` (`cursor: None` on the last page). <!-- test: tests/bank/queries.rs::pages_by_cursor_and_clamps_take_to_the_declared_maximum --> <!-- test: tests/stories/specs/both.rs::the_event_sourced_bank_holds_the_same_stories -->
 - Page sizes are an option of the implementation, as upstream's `toLayer(build, { take })`: `take` is read
   once from the handler each run builds, so a factory may choose them. <!-- test: tests/bank/queries.rs::a_paged_query_takes_its_page_sizes_from_the_value_each_run_builds --> Upstream declares `paged`; here the
-  declaration does too, by its output: a query whose `Output` is a `Page<Row>` is a `PagedQuery`, which an
-  `AnswersPages` handler registered with `paged_query(Q, make)` answers a page at a time. <!-- test: tests/bank/queries.rs::pages_by_cursor_and_clamps_take_to_the_declared_maximum -->
+  declaration does too, by its `rows` (`#[query(rows = LedgerRow)]`): it answers a `Page<LedgerRow>`, and is a
+  `PagedQuery`, which an `AnswersPages` handler registered with `paged_query(Q, make)` answers a page at a
+  time. <!-- test: tests/bank/queries.rs::pages_by_cursor_and_clamps_take_to_the_declared_maximum --> Only that
+  handler answers it in a model: registered with `query(Q, make)`, it does not compile (`AccountMovements is a
+  paged query: register it with paged_query, and answer it with AnswersPages`). <!-- test: src/model/builder.rs - model::builder::ModelBuilder::query (compile fail) -->
+- Asked without the request context it declares, a query dies, naming it. <!-- test: tests/bank/queries.rs::a_query_asked_without_its_context_dies -->
+  A handler's `ask.world()` read of a block the model does not hold dies too, with why (`the model Blind has no
+  view AccountHolder`). <!-- test: tests/bank/asks.rs::a_query_whose_handler_reads_a_view_the_model_does_not_hold_dies_of_it -->
 - `Exit::Failure` refuses the caller: a `query_rejected` step expects it, and a later `rejected` asserts it;
   unasserted, the story fails `the query X was rejected with R, which no step asserts`. <!-- test: tests/bank/queries.rs::a_story_fails_on_a_query_rejection_no_step_asserts --> `Exit::Die` is a
   defect: the story fails `X died: ..`. <!-- test: tests/bank/queries.rs::a_handler_that_dies_fails_the_story_with_its_defect -->

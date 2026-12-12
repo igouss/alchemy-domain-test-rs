@@ -1,0 +1,21 @@
+# What became of each case of Nodes.test.ts that does not pass on the wasm runtime: the Rust
+# tests that pin it, or what is not ported (a phrase of docs/what-is-not-ported.md), or both.
+file = "packages/domain/test/Nodes.test.ts"
+
+[[case]]
+name = "a view is folded, and an invariant reads its state"
+tests = ["tests/verification/upstream/verify.rs::a_broken_rule_fails_with_the_sequence_as_a_story"]
+not_ported = "Command values a solver picks"
+
+[[case]]
+name = "a policy reacts to what a view emits, with the answer of an external system"
+tests = ["tests/verification/upstream/verify.rs::a_broken_rule_fails_with_the_sequence_as_a_story"]
+not_ported = "Command values a solver picks"
+
+[[case]]
+name = "an error an external system declares is an answer too"
+not_ported = "Coverage in `Verify`'s report"
+
+[[case]]
+name = "a view that routes its events, a view of a view and a projection are all followed"
+not_ported = "Upstream's reader of TypeScript source"

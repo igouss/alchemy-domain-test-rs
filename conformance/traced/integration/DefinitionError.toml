@@ -1,0 +1,57 @@
+# What became of each case of DefinitionError.test.ts that does not pass on the wasm runtime: the Rust
+# tests that pin it, or what is not ported (a phrase of docs/what-is-not-ported.md), or both.
+file = "packages/integration-tests/test/Domain/DefinitionError.test.ts"
+
+[[case]]
+name = "Domain definition problems finds no problem in a correct model"
+tests = ["tests/stories/failures/definitions.rs::a_policy_reads_nothing_of_a_type_the_model_holds_under_another_name"]
+
+[[case]]
+name = "Domain definition problems the Layer dies with every definition problem at once"
+tests = ["tests/stories/failures/definitions.rs::a_declaration_lists_every_problem"]
+not_ported = "`MissingInitial`"
+
+[[case]]
+name = "Domain definition problems goes on past a problem to find the next one"
+tests = ["tests/stories/failures/definitions.rs::a_declaration_lists_every_problem", "tests/platform/dynamic/checks.rs::a_policy_that_reacts_to_an_event_no_source_emits_is_refused"]
+not_ported = "`InvalidInitial`"
+
+[[case]]
+name = "Domain definition problems aggregate keyOf a command addresses its aggregate's id"
+not_ported = "keys are strings"
+
+[[case]]
+name = "Domain definition problems aggregate keyOf a keyOf that returns another id schema is a type error"
+not_ported = "keys are strings"
+
+[[case]]
+name = "Domain definition problems aggregate keyOf a keyOf that returns a wider type than the id is a type error"
+not_ported = "keys are strings"
+
+[[case]]
+name = "Domain definition problems on JSON reports each schema with no JSON form, by path"
+not_ported = "`NoJsonForm`"
+
+[[case]]
+name = "Domain definition problems on JSON gives each problem a tagged reason with its path"
+not_ported = "`NoJsonForm`"
+
+[[case]]
+name = "Domain definition problems on JSON reports a decision's command, reply and rejection"
+not_ported = "`NoJsonForm`"
+
+[[case]]
+name = "Domain definition problems on JSON reports a view's state and events and a stream's entries"
+not_ported = "`NoJsonForm`"
+
+[[case]]
+name = "Domain definition problems on JSON reports an initial state that does not survive JSON"
+not_ported = "`InitialNotJson`"
+
+[[case]]
+name = "Domain definition problems on JSON reports a view's initial that does not match its state"
+not_ported = "`InvalidInitial`"
+
+[[case]]
+name = "Domain definition problems on JSON passes every schema with a JSON form"
+not_ported = "a state, a row or an event is a Rust type or a JSON value, never a Schema"

@@ -1,0 +1,16 @@
+# What became of each case of Walks.test.ts that does not pass on the wasm runtime: the Rust
+# tests that pin it, or what is not ported (a phrase of docs/what-is-not-ported.md), or both.
+file = "packages/domain/test/Walks.test.ts"
+
+[[case]]
+name = "a rule that takes five commands to break is found by a walk, and not by two commands"
+tests = ["tests/verification/upstream/walks.rs::a_rule_five_commands_break_is_found_by_a_walk_and_not_by_two_commands"]
+not_ported = "the summary of the walks"
+
+[[case]]
+name = "the same seed walks the same way"
+tests = ["tests/verification/upstream/walks.rs::the_same_seed_walks_the_same_way"]
+
+[[case]]
+name = "verifying a model walks it unless told not to"
+tests = ["tests/verification/upstream/walks.rs::verifying_a_model_walks_it_unless_told_not_to"]

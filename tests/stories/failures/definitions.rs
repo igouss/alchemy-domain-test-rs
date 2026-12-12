@@ -4,11 +4,12 @@
 use super::{failure, withdraw};
 use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::model::{
-    BlockKind, Consumer, DefinitionProblem, MissingSource, ModelBuilder,
+    BlockKind, Consumer, DefinitionProblem, MissingSource, ModelBuilder, World,
 };
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::projection::Input;
 use alchemy_domain_test::stream::StreamWrites;
+use alchemy_domain_test::verify::ModelProperty;
 use bank_domain::*;
 
 #[test]
@@ -289,33 +290,49 @@ fn readers() -> ModelBuilder {
         .stream(AccountCard.validated_by(|_| AccountCard))
 }
 
+/// A rule's read of a type the model holds under another name, or of a block it does not
+/// hold, finds nothing, and the rule dies of it: `Verify` stops with its death.
 #[test]
 #[story]
-fn a_rule_reads_nothing_of_a_type_the_model_holds_under_another_name() {
-    let in_memory = InMemory::new(
-        readers()
-            .invariant("NoTwinState", |world| {
-                world.state(&Twin::at("a-1")) == AccountState::Unopened
-            })
-            .invariant("NoTwinSummary", |world| world.view(SummaryTwin, "a-1").is_none())
-            .invariant("NoOtherCard", |world| world.entries(OtherCard, "a-1").is_empty())
-            .sometimes("Recorded", |world| {
-                world.state(&Account::at("a-1")) != AccountState::Unopened
-                    && world.view(AccountSummary, "a-1").is_some()
-                    && !world.entries(AccountCard, "a-1").is_empty()
-            })
-            .build()
-            .unwrap(),
-    );
-    Verify::new(&in_memory)
-        .provide(CurrentActor::Customer("sam"))
-        .commands([
-            act(OpenAccount { account_id: "a-1", owner: "sam", tax_id: "tax-sam" }),
-            act(DepositMoney { account_id: "a-1", amount: 10 }),
-        ])
-        .depth(2)
-        .walks(0, 0)
-        .check();
+fn a_rule_that_reads_what_the_model_does_not_hold_dies_of_it() {
+    type Rule = fn(&World<'_>) -> bool;
+    let rules: [(&str, Rule, &str); 4] = [
+        (
+            "NoTwinState",
+            |world| world.state(&Twin::at("a-1")) == AccountState::Unopened,
+            "the model Readers has an aggregate Account of another type",
+        ),
+        (
+            "NoTwinSummary",
+            |world| world.view(SummaryTwin, "a-1").is_none(),
+            "the model Readers has a view AccountSummary of another type",
+        ),
+        (
+            "NoOtherCard",
+            |world| world.entries(OtherCard, "a-1").is_empty(),
+            "the model Readers has a stream AccountCard of another type",
+        ),
+        (
+            "NoLargeMovement",
+            |world| world.emitted(LargeMovements, "a-1").is_empty(),
+            "the model Readers has no view LargeMovements",
+        ),
+    ];
+    for (name, rule, why) in rules {
+        let in_memory = InMemory::new(readers().invariant(name, rule).build().unwrap());
+        let not = Verify::new(&in_memory)
+            .provide(CurrentActor::Customer("sam"))
+            .commands([act(OpenAccount { account_id: "a-1", owner: "sam", tax_id: "tax-sam" })])
+            .walks(0, 0)
+            .run()
+            .expect_err(name);
+        let stopped = not.report.stopped.expect("the rule's death stops the search");
+        assert_eq!(stopped.property, ModelProperty::NeverDies, "{name}");
+        assert_eq!(
+            stopped.detail,
+            format!("the rule Readers.{name} read what the model does not hold: {why}")
+        );
+    }
 }
 
 /// Dies unless it finds the model's own account, summary and card, and nothing of the types

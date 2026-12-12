@@ -91,7 +91,7 @@ not ported"). <!-- test: tests/verification/upstream/relation/mod.rs::a_relation
 A model's rule reads the model through a `World`: each aggregate's instances with their states
 (`instances(Account)`), every event they hold (`events(Account)`, upstream's `events` of each instance, as the
 bank's `TransfersLoseNoMoney` sums them), each view's keys and what they emitted, each stream's entries, saga runs,
-the vault and the clock. <!-- test: tests/verification/upstream/walks.rs::a_rule_five_commands_break_is_found_by_a_walk_and_not_by_two_commands --> <!-- test: tests/bank/projections.rs::a_rule_reads_the_events_an_aggregate_holds --> <!-- test: tests/verification/upstream/verify.rs::a_broken_rule_fails_with_the_sequence_as_a_story --> <!-- test: tests/runs/saga_runs.rs::the_world_reads_a_run_only_as_the_model_s_own_saga --> <!-- test: tests/bank/world_reads.rs::a_rule_reads_what_views_emitted_stream_entries_and_the_clock --> <!-- test: tests/history/vault/server_code.rs::a_rule_reads_which_keys_the_vault_has_shredded -->
+the vault and the clock. <!-- test: tests/verification/upstream/walks.rs::a_rule_five_commands_break_is_found_by_a_walk_and_not_by_two_commands --> <!-- test: tests/bank/projections.rs::a_rule_reads_the_events_an_aggregate_holds --> <!-- test: tests/verification/upstream/verify.rs::a_broken_rule_fails_with_the_sequence_as_a_story --> <!-- test: tests/runs/saga_runs.rs::the_world_reads_a_run_of_the_model_s_saga --> <!-- test: tests/bank/world_reads.rs::a_rule_reads_what_views_emitted_stream_entries_and_the_clock --> <!-- test: tests/history/vault/server_code.rs::a_rule_reads_which_keys_the_vault_has_shredded -->
 
 ### Enforcing invariants
 

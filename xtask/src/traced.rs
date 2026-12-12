@@ -1,19 +1,20 @@
-//! The checks that tie a text to the tests that pin it: a claim of a guide, tagged with the test
-//! that pins it, and each upstream case that does not pass on the wasm runtime, traced to the
-//! Rust tests that pin it or to what is not ported.
+//! The tests `cargo test` listed, and the `claims` check: a claim of a guide, tagged with the
+//! test that pins it.
 
-use crate::process::{command, read};
 use crate::rules::{Found, has_extension, manifest};
 use crate::{Fallible, root, state_dir};
 use std::collections::BTreeSet;
 use std::time::SystemTime;
-use toml_edit::{DocumentMut, Item, Table};
+use toml_edit::Item;
 
 /// Each test this gate run's `cargo test` listed, as its binary's name, the file the binary is
 /// built from (relative to its package) and the test's path in it. The binary's name is its
 /// executable's, a crate's name with `_` for `-`.
 pub(crate) struct Listed {
     tests: BTreeSet<(String, String, String)>,
+    /// Each doctest it ran, as the file it is in, the item whose doc holds it, and whether it is
+    /// a `compile_fail` one.
+    doctests: BTreeSet<(String, String, bool)>,
     /// The workspace's members, the root's package last, as `(directory, crate name)`.
     packages: Vec<(String, String)>,
 }
@@ -27,8 +28,9 @@ impl Listed {
             return Err(format!("{} is older than this run", path.display()).into());
         }
         let log = std::fs::read_to_string(path)?;
-        let mut tests = BTreeSet::new();
+        let (mut tests, mut doctests) = (BTreeSet::new(), BTreeSet::new());
         let mut binary: Option<(String, String)> = None;
+        let mut in_doctests = false;
         for line in log.lines().map(str::trim) {
             if let Some(running) = line.strip_prefix("Running ") {
                 let running = running.strip_prefix("unittests ").unwrap_or(running);
@@ -37,8 +39,18 @@ impl Listed {
                 let exe = exe.trim_end_matches(')').rsplit('/').next().unwrap_or(exe);
                 let name = exe.rsplit_once('-').map_or(exe, |(name, _)| name);
                 binary = Some((name.to_string(), file.to_string()));
+                in_doctests = false;
             } else if line.starts_with("Doc-tests ") {
                 binary = None;
+                in_doctests = true;
+            } else if in_doctests
+                && let Some(test) = line.strip_prefix("test ")
+                && let Some((name, _)) = test.split_once(" ... ")
+                && let Some((file, item)) = name.split_once(" - ")
+                && let Some((path, kind)) = item.split_once(" (line ")
+            {
+                let compile_fail = kind.ends_with(") - compile fail");
+                doctests.insert((file.to_string(), path.to_string(), compile_fail));
             } else if let (Some((name, file)), Some(test)) = (&binary, line.strip_prefix("test "))
                 && let Some((path, _)) = test.split_once(" ... ")
             {
@@ -46,12 +58,22 @@ impl Listed {
                 tests.insert((name.clone(), file.clone(), path.to_string()));
             }
         }
-        Ok(Listed { tests, packages: packages()? })
+        Ok(Listed { tests, doctests, packages: packages()? })
     }
 
     /// What is wrong with `reference` (`file.rs::module::name`, the file from the root), if it
-    /// names no test the log lists.
-    fn problem(&self, reference: &str) -> Fallible<Option<String>> {
+    /// names no test the log lists. A doctest is named as rustdoc names it, but for its line:
+    /// `file.rs - module::Item`, and `(compile fail)` after it for a `compile_fail` one.
+    pub(crate) fn problem(&self, reference: &str) -> Fallible<Option<String>> {
+        if let Some((file, item)) = reference.split_once(" - ") {
+            let (path, compile_fail) = match item.strip_suffix(" (compile fail)") {
+                Some(path) => (path, true),
+                None => (item, false),
+            };
+            let listed =
+                self.doctests.contains(&(file.to_string(), path.to_string(), compile_fail));
+            return Ok((!listed).then(|| format!("{reference}: cargo test ran no such doctest")));
+        }
         let Some((file, items)) = reference.split_once(".rs::") else {
             return Ok(Some(format!("{reference}: not a file.rs::path::to::test")));
         };
@@ -132,72 +154,4 @@ pub(crate) fn claims(files: &[String], start: SystemTime) -> Fallible<(Found, us
         }
     }
     Ok((found, tags))
-}
-
-/// The tables of `conformance/traced/` hold each case of an upstream file `conformance/suites.mjs`
-/// lists that does not pass on the wasm runtime in this run's results, and nothing else, once: each with the Rust tests that pin it,
-/// each one listed, or a phrase of `docs/what-is-not-ported.md` saying why it is not ported, or both.
-/// And how many cases there are.
-pub(crate) fn upstream(files: &[String], start: SystemTime) -> Fallible<(Found, usize)> {
-    let listed = Listed::read(start)?;
-    let mut untraced = command("node")?;
-    untraced.args(["conformance/scripts/count-wasm.mjs", "conformance/results", "--untraced"]);
-    let wanted: BTreeSet<(String, String)> = cases(&read(untraced)?.parse::<DocumentMut>()?)?;
-    let not_ported = std::fs::read_to_string(root()?.join("docs/what-is-not-ported.md"))?;
-    let not_ported = not_ported.split_whitespace().collect::<Vec<_>>().join(" ");
-    let mut found = Found::new();
-    let mut traced = BTreeSet::new();
-    let tables =
-        files.iter().filter(|f| f.starts_with("conformance/traced/") && has_extension(f, "toml"));
-    for table in tables {
-        let doc = std::fs::read_to_string(root()?.join(table))?.parse::<DocumentMut>()?;
-        let file =
-            doc.get("file").and_then(Item::as_str).ok_or_else(|| format!("{table}: no file"))?;
-        for row in
-            doc.get("case").and_then(Item::as_array_of_tables).iter().flat_map(|rows| rows.iter())
-        {
-            let case = (file.to_string(), text(row, "name", table)?);
-            let shown = format!("{table}: {:?}", case.1);
-            if !wanted.contains(&case) {
-                found.push(format!("{shown}: not a case that fails to pass on the wasm runtime"));
-            }
-            if !traced.insert(case) {
-                found.push(format!("{shown}: traced twice"));
-            }
-            let tests = row.get("tests").and_then(Item::as_array);
-            let phrase = row.get("not_ported").and_then(Item::as_str);
-            if tests.is_none_or(toml_edit::Array::is_empty) && phrase.is_none() {
-                found.push(format!("{shown}: no tests and no not_ported"));
-            }
-            for test in tests.iter().flat_map(|tests| tests.iter()) {
-                let test =
-                    test.as_str().ok_or_else(|| format!("{shown}: a test that is not a string"))?;
-                if let Some(problem) = listed.problem(test)? {
-                    found.push(format!("{shown}: {problem}"));
-                }
-            }
-            if let Some(phrase) = phrase.filter(|phrase| !not_ported.contains(phrase)) {
-                found.push(format!("{shown}: docs/what-is-not-ported.md does not say {phrase:?}"));
-            }
-        }
-    }
-    for (file, name) in wanted.difference(&traced) {
-        found.push(format!("{file}: {name:?} is traced in no table of conformance/traced/"));
-    }
-    Ok((found, wanted.len()))
-}
-
-/// The `[[case]]` rows of `doc`, each a `file` and a `name`.
-fn cases(doc: &DocumentMut) -> Fallible<BTreeSet<(String, String)>> {
-    let rows = doc.get("case").and_then(Item::as_array_of_tables);
-    let mut cases = BTreeSet::new();
-    for row in rows.iter().flat_map(|rows| rows.iter()) {
-        cases.insert((text(row, "file", "count-wasm.mjs")?, text(row, "name", "count-wasm.mjs")?));
-    }
-    Ok(cases)
-}
-
-fn text(row: &Table, key: &str, source: &str) -> Fallible<String> {
-    let value = row.get(key).and_then(Item::as_str);
-    Ok(value.ok_or_else(|| format!("{source}: a case with no {key}"))?.to_string())
 }

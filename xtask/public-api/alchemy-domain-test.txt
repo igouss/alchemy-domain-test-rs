@@ -2184,7 +2184,7 @@ pub fn alchemy_domain_test::model::ModelBuilder::invariant(self, &str, impl core
 pub fn alchemy_domain_test::model::ModelBuilder::paged_query<Q: alchemy_domain_test::query::PagedQuery, H: alchemy_domain_test::query::AnswersPages<Q>>(self, Q, impl core::ops::function::Fn(&mut alchemy_domain_test::model::Resources) -> H + 'static) -> Self
 pub fn alchemy_domain_test::model::ModelBuilder::policy<P: alchemy_domain_test::policy::Policy>(self, impl core::ops::function::Fn(&mut alchemy_domain_test::model::Resources) -> P + 'static) -> Self
 pub fn alchemy_domain_test::model::ModelBuilder::projection<P: alchemy_domain_test::projection::Projection>(self, impl core::ops::function::Fn(&mut alchemy_domain_test::model::Resources) -> P + 'static) -> Self
-pub fn alchemy_domain_test::model::ModelBuilder::query<Q: alchemy_domain_test::query::Query, H: alchemy_domain_test::query::Answers<Q>>(self, Q, impl core::ops::function::Fn(&mut alchemy_domain_test::model::Resources) -> H + 'static) -> Self
+pub fn alchemy_domain_test::model::ModelBuilder::query<Q: alchemy_domain_test::query::UnpagedQuery, H: alchemy_domain_test::query::Answers<Q>>(self, Q, impl core::ops::function::Fn(&mut alchemy_domain_test::model::Resources) -> H + 'static) -> Self
 pub fn alchemy_domain_test::model::ModelBuilder::relation<O: alchemy_domain_test::model::Over>(self, &str, O, impl for<'a> core::ops::function::Fn(<O as alchemy_domain_test::model::Over>::Instances) -> bool + 'static) -> Self
 pub fn alchemy_domain_test::model::ModelBuilder::rewrite<R: alchemy_domain_test::rewrite::Rewrite>(self) -> Self
 pub fn alchemy_domain_test::model::ModelBuilder::saga<S: alchemy_domain_test::saga::Saga, H: alchemy_domain_test::saga::Executes<S>>(self, S, impl core::ops::function::Fn(&mut alchemy_domain_test::model::Resources) -> H + 'static) -> Self
@@ -3074,7 +3074,7 @@ pub fn alchemy_domain_test::prelude::Aggregate::at(impl core::convert::Into<allo
 pub fn alchemy_domain_test::prelude::Aggregate::evolve(Self::State, &Self::Event, &alchemy_domain_test::aggregate::Envelope<'_>) -> Self::State
 pub fn alchemy_domain_test::prelude::Aggregate::invariants() -> alloc::vec::Vec<alchemy_domain_test::aggregate::Invariant<Self::State>>
 pub fn alchemy_domain_test::prelude::Aggregate::transitions() -> alloc::vec::Vec<alchemy_domain_test::aggregate::Transition<Self>>
-pub trait alchemy_domain_test::prelude::Answers<Q: alchemy_domain_test::query::Query>: 'static
+pub trait alchemy_domain_test::prelude::Answers<Q: alchemy_domain_test::query::UnpagedQuery>: 'static
 pub fn alchemy_domain_test::prelude::Answers::answer(&self, &<Q as alchemy_domain_test::query::Query>::Input, &alchemy_domain_test::query::Ask<'_, <Q as alchemy_domain_test::query::Query>::Context>) -> alchemy_domain_test::message::Exit<<Q as alchemy_domain_test::query::Query>::Output, <Q as alchemy_domain_test::query::Query>::Rejection>
 pub trait alchemy_domain_test::prelude::AnswersPages<Q: alchemy_domain_test::query::PagedQuery>: 'static
 pub fn alchemy_domain_test::prelude::AnswersPages::answer_page(&self, &<Q as alchemy_domain_test::query::Query>::Input, &alchemy_domain_test::query::PageRequest, &alchemy_domain_test::query::Ask<'_, <Q as alchemy_domain_test::query::Query>::Context>) -> alchemy_domain_test::message::Exit<alchemy_domain_test::query::Page<<Q as alchemy_domain_test::query::PagedQuery>::Row>, <Q as alchemy_domain_test::query::Query>::Rejection>
@@ -3285,6 +3285,7 @@ pub trait alchemy_domain_test::prelude::Query: alchemy_domain_test::block::Block
 pub type alchemy_domain_test::prelude::Query::Context: alchemy_domain_test::context::Context
 pub type alchemy_domain_test::prelude::Query::Input: alchemy_domain_test::message::Message
 pub type alchemy_domain_test::prelude::Query::Output: alchemy_domain_test::message::Message
+pub type alchemy_domain_test::prelude::Query::Paging: alchemy_domain_test::query::Paging
 pub type alchemy_domain_test::prelude::Query::Rejection: alchemy_domain_test::message::Message
 pub fn alchemy_domain_test::prelude::Query::waits_for(&mut alchemy_domain_test::query::Waits)
 pub trait alchemy_domain_test::prelude::Reacts<S: alchemy_domain_test::view::Source>: alchemy_domain_test::policy::Policy
@@ -3400,6 +3401,10 @@ pub trait alchemy_domain_test::projection::Rewrites<S: alchemy_domain_test::view
 pub fn alchemy_domain_test::projection::Rewrites::rewrite(&self, &alchemy_domain_test::projection::Rewritten<'_, S>, &mut alchemy_domain_test::stream::StreamWrites) -> core::result::Result<(), alchemy_domain_test::message::Defect>
 pub mod alchemy_domain_test::query
 pub use alchemy_domain_test::query::Query
+pub enum alchemy_domain_test::query::Unpaged
+impl alchemy_domain_test::query::Paging for alchemy_domain_test::query::Unpaged
+impl core::fmt::Debug for alchemy_domain_test::query::Unpaged
+pub fn alchemy_domain_test::query::Unpaged::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct alchemy_domain_test::query::Ask<'a, X: alchemy_domain_test::context::Context>
 impl<'a, X: alchemy_domain_test::context::Context> alchemy_domain_test::query::Ask<'a, X>
 pub fn alchemy_domain_test::query::Ask<'a, X>::annotate(&self, &str, impl core::convert::Into<alchemy_domain_test::telemetry::AttributeValue>)
@@ -3455,6 +3460,10 @@ pub fn alchemy_domain_test::query::PageRequest::eq(&self, &Self) -> bool
 impl core::fmt::Debug for alchemy_domain_test::query::PageRequest
 pub fn alchemy_domain_test::query::PageRequest::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for alchemy_domain_test::query::PageRequest
+pub struct alchemy_domain_test::query::Paged<Row>(_)
+impl<Row: alchemy_domain_test::message::Message> alchemy_domain_test::query::Paging for alchemy_domain_test::query::Paged<Row>
+impl<Row: core::fmt::Debug> core::fmt::Debug for alchemy_domain_test::query::Paged<Row>
+pub fn alchemy_domain_test::query::Paged<Row>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct alchemy_domain_test::query::Rows<M>(pub alloc::vec::Vec<M>)
 impl<M: core::fmt::Debug> core::fmt::Debug for alchemy_domain_test::query::Rows<M>
 pub fn alchemy_domain_test::query::Rows<M>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
@@ -3486,21 +3495,26 @@ impl core::default::Default for alchemy_domain_test::query::Waits
 pub fn alchemy_domain_test::query::Waits::default() -> Self
 impl core::fmt::Debug for alchemy_domain_test::query::Waits
 pub fn alchemy_domain_test::query::Waits::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-pub trait alchemy_domain_test::query::Answers<Q: alchemy_domain_test::query::Query>: 'static
+pub trait alchemy_domain_test::query::Answers<Q: alchemy_domain_test::query::UnpagedQuery>: 'static
 pub fn alchemy_domain_test::query::Answers::answer(&self, &<Q as alchemy_domain_test::query::Query>::Input, &alchemy_domain_test::query::Ask<'_, <Q as alchemy_domain_test::query::Query>::Context>) -> alchemy_domain_test::message::Exit<<Q as alchemy_domain_test::query::Query>::Output, <Q as alchemy_domain_test::query::Query>::Rejection>
 pub trait alchemy_domain_test::query::AnswersPages<Q: alchemy_domain_test::query::PagedQuery>: 'static
 pub fn alchemy_domain_test::query::AnswersPages::answer_page(&self, &<Q as alchemy_domain_test::query::Query>::Input, &alchemy_domain_test::query::PageRequest, &alchemy_domain_test::query::Ask<'_, <Q as alchemy_domain_test::query::Query>::Context>) -> alchemy_domain_test::message::Exit<alchemy_domain_test::query::Page<<Q as alchemy_domain_test::query::PagedQuery>::Row>, <Q as alchemy_domain_test::query::Query>::Rejection>
 pub fn alchemy_domain_test::query::AnswersPages::take(&self) -> alchemy_domain_test::query::Take
-pub trait alchemy_domain_test::query::PagedQuery: alchemy_domain_test::query::Query<Output = alchemy_domain_test::query::Page<Self::Row>>
+pub trait alchemy_domain_test::query::PagedQuery: alchemy_domain_test::query::Query<Paging = alchemy_domain_test::query::Paged<Self::Row>, Output = alchemy_domain_test::query::Page<Self::Row>>
 pub type alchemy_domain_test::query::PagedQuery::Row: alchemy_domain_test::message::Message
-impl<Q, Row> alchemy_domain_test::query::PagedQuery for Q where Q: alchemy_domain_test::query::Query<Output = alchemy_domain_test::query::Page<Row>>, Row: alchemy_domain_test::message::Message
+impl<Q, Row> alchemy_domain_test::query::PagedQuery for Q where Q: alchemy_domain_test::query::Query<Paging = alchemy_domain_test::query::Paged<Row>, Output = alchemy_domain_test::query::Page<Row>>, Row: alchemy_domain_test::message::Message
 pub type Q::Row = Row
+pub trait alchemy_domain_test::query::Paging: alchemy_domain_test::query::paging::Sealed + 'static
+impl alchemy_domain_test::query::Paging for alchemy_domain_test::query::Unpaged
+impl<Row: alchemy_domain_test::message::Message> alchemy_domain_test::query::Paging for alchemy_domain_test::query::Paged<Row>
 pub trait alchemy_domain_test::query::Query: alchemy_domain_test::block::Block + core::marker::Sized + 'static
 pub type alchemy_domain_test::query::Query::Context: alchemy_domain_test::context::Context
 pub type alchemy_domain_test::query::Query::Input: alchemy_domain_test::message::Message
 pub type alchemy_domain_test::query::Query::Output: alchemy_domain_test::message::Message
+pub type alchemy_domain_test::query::Query::Paging: alchemy_domain_test::query::Paging
 pub type alchemy_domain_test::query::Query::Rejection: alchemy_domain_test::message::Message
 pub fn alchemy_domain_test::query::Query::waits_for(&mut alchemy_domain_test::query::Waits)
+pub trait alchemy_domain_test::query::UnpagedQuery: alchemy_domain_test::query::Query<Paging = alchemy_domain_test::query::Unpaged>
 pub mod alchemy_domain_test::read
 pub enum alchemy_domain_test::read::ReadMode
 pub alchemy_domain_test::read::ReadMode::Get

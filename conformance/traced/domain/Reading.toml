@@ -1,0 +1,40 @@
+# What became of each case of Reading.test.ts that does not pass on the wasm runtime: the Rust
+# tests that pin it, or what is not ported (a phrase of docs/what-is-not-ported.md), or both.
+file = "packages/domain/test/Reading.test.ts"
+
+[[case]]
+name = "a ticket that hashes, calls a package and builds events with make is verified as it is"
+not_ported = "Upstream's reader of TypeScript source"
+
+[[case]]
+name = "a function from a package is read, and an event built with make is an event"
+not_ported = "Upstream's reader of TypeScript source"
+
+[[case]]
+name = "a helper the prover cannot read is the same value on the same arguments, and unknown inside"
+not_ported = "Upstream's reader of TypeScript source"
+
+[[case]]
+name = "a counterexample past a helper the prover cannot read is run with the real one"
+not_ported = "Upstream's reader of TypeScript source"
+
+[[case]]
+name = "a function of a library the prover has no model for is not taken to be pure, until it is named"
+tests = ["prove/tests/rules/readouts.rs::the_clock_read_out_as_text_is_not_followed"]
+not_ported = "Upstream's reader of TypeScript source"
+
+[[case]]
+name = "a helper that reads the clock or draws a random number is never taken to be pure"
+not_ported = "Upstream's reader of TypeScript source"
+
+[[case]]
+name = "a function named as opaque is not read, though the prover could read it"
+not_ported = "Upstream's reader of TypeScript source"
+
+[[case]]
+name = "an opaque function is known by its name when its file was loaded a second time"
+not_ported = "Upstream's reader of TypeScript source"
+
+[[case]]
+name = "a constant from another file, a service read twice and text joined to a fraction are read as the real code gives them"
+not_ported = "Upstream's reader of TypeScript source"

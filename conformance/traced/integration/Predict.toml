@@ -1,0 +1,67 @@
+# What became of each case of Predict.test.ts that does not pass on the wasm runtime: the Rust
+# tests that pin it, or what is not ported (a phrase of docs/what-is-not-ported.md), or both.
+file = "packages/integration-tests/test/Domain/Predict.test.ts"
+
+[[case]]
+name = "Domain Aggregate.predict an accepted command: the same events and state as the server"
+not_ported = "`Aggregate.predict` and `View.evolve`"
+
+[[case]]
+name = "Domain Aggregate.predict a rejected command: the same rejection as the server"
+not_ported = "`Aggregate.predict` and `View.evolve`"
+
+[[case]]
+name = "Domain Aggregate.predict events and rejections built with make"
+not_ported = "`Aggregate.predict` and `View.evolve`"
+
+[[case]]
+name = "Domain Aggregate.predict decide sees the id and time the caller gives"
+tests = ["prove/tests/upstream/time.rs::a_decision_reads_the_clock_as_the_time_it_is_made_at"]
+not_ported = "`Aggregate.predict` and `View.evolve`"
+
+[[case]]
+name = "Domain Aggregate.predict the server's decide sees the command id, stream and version before it"
+tests = ["tests/runs/command_ids.rs::decide_sees_the_id_a_command_is_sent_under_and_its_instances_version"]
+not_ported = "and no stream (the command's target names its instance)"
+
+[[case]]
+name = "Domain Aggregate.predict decide sees the command id and version the caller gives"
+not_ported = "`Aggregate.predict` and `View.evolve`"
+
+[[case]]
+name = "Domain Aggregate.predict decide sees version 0 and an empty command id when the caller gives none"
+not_ported = "`Aggregate.predict` and `View.evolve`"
+
+[[case]]
+name = "Domain Aggregate.predict a command with middleware needs what its middleware provides"
+not_ported = "`Aggregate.predict` and `View.evolve`"
+
+[[case]]
+name = "Domain Aggregate.predict a decide that suspends cannot be predicted, and does not hang"
+not_ported = "`Aggregate.predict` and `View.evolve`"
+
+[[case]]
+name = "Domain Aggregate.predict an undeclared event cannot be predicted: the cause holds a DefinitionError"
+not_ported = "`Aggregate.predict` and `View.evolve`"
+
+[[case]]
+name = "Domain Aggregate.predict the server dies on the same undeclared event"
+tests = ["tests/platform/dynamic/judging.rs::a_host_answers_an_undeclared_decision_as_a_defect"]
+
+[[case]]
+name = "Domain Aggregate.predict a client-side Layer provides the middleware's context"
+not_ported = "`Aggregate.predict` and `View.evolve`"
+
+[[case]]
+name = "Domain View.evolve predicted events folded by the view give the server's view state"
+not_ported = "`Aggregate.predict` and `View.evolve`"
+
+[[case]]
+name = "Domain View.evolve a routed view applies each route that reaches the key"
+tests = ["tests/bank/views.rs::routes_share_one_key_space"]
+not_ported = "`Aggregate.predict` and `View.evolve`"
+
+[[case]]
+name = "Domain View.evolve a view keyed by a Schema value applies only the key keyOf returns"
+tests = ["tests/bank/views.rs::a_view_keys_events_by_its_sources_state"]
+not_ported = "`Aggregate.predict` and `View.evolve`"

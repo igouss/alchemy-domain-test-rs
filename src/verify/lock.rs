@@ -32,15 +32,23 @@ impl LockMode {
     /// `Ci` under `CI`, `Update` with `UPDATE_VERIFY_LOCK=1`, else `Check`.
     #[must_use]
     pub fn from_env() -> LockMode {
-        let on = |name: &str| {
-            std::env::var(name).is_ok_and(|value| {
+        let value = |name: &str| std::env::var(name).ok();
+        LockMode::from_values(value("CI").as_deref(), value("UPDATE_VERIFY_LOCK").as_deref())
+    }
+
+    /// The mode the values of `CI` and `UPDATE_VERIFY_LOCK` pick: `Ci` when `ci` is on,
+    /// else `Update` when `update` is on, else `Check`. A value is on unless it is unset,
+    /// empty, `0` or `false` (in any case, spaces around it ignored).
+    pub(crate) fn from_values(ci: Option<&str>, update: Option<&str>) -> LockMode {
+        let on = |value: Option<&str>| {
+            value.is_some_and(|value| {
                 let value = value.trim().to_ascii_lowercase();
                 !value.is_empty() && value != "0" && value != "false"
             })
         };
-        if on("CI") {
+        if on(ci) {
             LockMode::Ci
-        } else if on("UPDATE_VERIFY_LOCK") {
+        } else if on(update) {
             LockMode::Update
         } else {
             LockMode::Check

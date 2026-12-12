@@ -1,0 +1,64 @@
+# What became of each case of Decision.test.ts that does not pass on the wasm runtime: the Rust
+# tests that pin it, or what is not ported (a phrase of docs/what-is-not-ported.md), or both.
+file = "packages/integration-tests/test/Domain/Decision.test.ts"
+
+[[case]]
+name = "Domain decision records on every instance it read, and replies"
+tests = ["tests/verification/decisions/deciding.rs::a_decisions_command_records_on_each_instance_replies_and_rejects", "tests/verification/decisions/instances.rs::a_receipt_names_every_instance_read_in_the_order_they_commit"]
+
+[[case]]
+name = "Domain decision a rejection records nothing"
+tests = ["tests/verification/decisions/deciding.rs::a_decisions_command_records_on_each_instance_replies_and_rejects"]
+
+[[case]]
+name = "Domain decision a command id already committed returns its first receipt"
+tests = ["tests/platform/host/decisions.rs::a_decision_is_not_kept_when_rejected_and_answers_its_first_receipt_under_its_id", "tests/platform/host/decisions.rs::a_decision_sent_again_after_a_rewrite_answers_with_its_events_as_they_are_now"]
+
+[[case]]
+name = "Domain decision its events reach views like any other"
+tests = ["tests/verification/decisions/deciding.rs::a_decisions_command_records_on_each_instance_replies_and_rejects"]
+
+[[case]]
+name = "Domain decision a transfer to the same account reads it once"
+tests = ["tests/verification/decisions/instances.rs::two_slots_of_one_instance_are_one_instance", "tests/verification/decisions/instances.rs::a_receipt_names_every_instance_read_in_the_order_they_commit"]
+
+[[case]]
+name = "Domain decision a name can stand for several instances"
+tests = ["tests/verification/decisions/deciding.rs::reads_several_instances_under_one_name_and_commits_them_in_order", "tests/verification/decisions/instances.rs::a_service_made_for_a_decisions_command_sees_every_instance_it_names", "tests/verification/decisions/deciding.rs::a_decision_that_records_nothing_accepts_its_command"]
+
+[[case]]
+name = "Domain decision concurrent transfers never overdraw"
+not_ported = "calls from several threads (a host is single-threaded, as the runtime is)"
+
+[[case]]
+name = "Domain decision an effectful decide reads what its sender provides"
+tests = ["tests/verification/decisions/deciding.rs::a_decisions_decide_reads_what_the_story_provides"]
+
+[[case]]
+name = "Domain decision, unique values two customers can't claim one username"
+tests = ["tests/verification/decisions/deciding.rs::history_on_one_instance_decides_a_command_about_another", "tests/bank/customers.rs::a_taken_username_rejects_the_registration_and_nothing_is_recorded"]
+
+[[case]]
+name = "Domain decision, unique values a registered customer can't register again"
+tests = ["tests/verification/decisions/deciding.rs::a_registered_customer_cannot_register_again_and_claims_no_other_username"]
+
+[[case]]
+name = "Domain decision, unique values racing registrations for one username: exactly one wins"
+not_ported = "calls from several threads (a host is single-threaded, as the runtime is)"
+
+[[case]]
+name = "Domain decision, definitions a model with one implementation per command is valid"
+tests = ["tests/verification/decisions/instances.rs::a_receipt_names_every_instance_read_in_the_order_they_commit"]
+not_ported = "reading a model's declarations back as values"
+
+[[case]]
+name = "Domain decision, definitions two decisions for one command is a definition error"
+tests = ["tests/verification/decisions/definition.rs::a_command_has_one_decider"]
+
+[[case]]
+name = "Domain decision, definitions reading an aggregate the model doesn't host is a definition error"
+tests = ["tests/verification/decisions/definition.rs::a_model_without_the_decision_cannot_decide_its_command", "src/definition/tests.rs::what_is_not_in_the_model_names_what_the_model_lacks"]
+
+[[case]]
+name = "Domain decision, definitions a decision's reads are known without a command"
+not_ported = "reading a model's declarations back as values"

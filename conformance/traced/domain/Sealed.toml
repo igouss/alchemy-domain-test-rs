@@ -1,0 +1,11 @@
+# What became of each case of Sealed.test.ts that does not pass on the wasm runtime: the Rust
+# tests that pin it, or what is not ported (a phrase of docs/what-is-not-ported.md), or both.
+file = "packages/domain/test/Sealed.test.ts"
+
+[[case]]
+name = "a model with sealed fields is verified: its rules read the subject, never the value"
+tests = ["prove/tests/verify/contact.rs::the_contact_details_are_proved_in_the_search"]
+
+[[case]]
+name = "an aggregate that takes a name sealed for someone else is shown the command"
+tests = ["prove/tests/verify/contact.rs::an_address_sealed_for_someone_else_is_shown_the_command"]

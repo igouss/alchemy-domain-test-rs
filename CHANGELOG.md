@@ -63,7 +63,9 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
   `AccountTransfers` keep the account's owner, `OwnedBy`, as their state; `Forbidden` moved to the crate root).
 - **Model rules** read the model through `World`: each aggregate's instances and their states, every event they
   hold (`World::events`), views and what they emitted, streams' entries, saga runs, the vault and the clock. A
-  read names its block by type: a type of the same name that is not the model's block reads nothing.
+  read names its block by type: a read of a type of the same name that is not the model's block, or of a block
+  the model does not hold, finds nothing, and the rule or the query handler that made it dies of it (`Verify`
+  stops with the rule's death, the query dies), where upstream's types refuse it.
 - **A model outside a story**: `Host` sends commands, runs policies and sagas, schedules, reads views and
   queries, and rewrites and compacts, in memory.
 - **Telemetry**: the spans and metrics upstream records, through `Tracer` and `Meter`, with an in-memory
@@ -95,7 +97,9 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
   write a block's trait from its attribute, each type it leaves out at its default: a command's
   `#[command(context = CurrentActor, rejection = DepositRejection, reply = Balance)]` (`()`, `Never`, `()`), a
   query's `#[query(input = .., output = .., rejection = .., context = .., waits(projection = Ledger))]` (`()`,
-  `()`, `Never`, `()`, nothing), a view's `#[view(state = .., event = .., sources(Account), context = .., rejection
+  `()`, `Never`, `()`, nothing), or a paged query's `rows = ..` in place of `output` (upstream's `paged: true`:
+  it answers a `Page` of them, its `Query::Paging` is `Paged`, and `ModelBuilder::query` refuses it at compile
+  time, saying to register it with `paged_query`), a view's `#[view(state = .., event = .., sources(Account), context = .., rejection
   = ..)]` (`()`, `Never`, none, `()`, `Never`), a stream's `#[stream(event = .., context = .., rejection = ..)]`,
   a projection's `#[projection(sources(..), rewrites(..), writes(..))]`, a policy's `#[policy(sources(..))]`, a
   saga's `#[saga(input = .., output = .., rejection = ..)]` (`()`, `()`, `Never`) and a signal's
@@ -126,8 +130,10 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
   `cargo xtask pre-commit` refuses a commit whose tree did not pass the full tier; CI runs the same command. Every
   public item is documented, and the workspace's lints refuse `unwrap`, `expect`, `todo!` and printing outside
   tests. Every Rust block of the README and the guides runs as a doctest; a guide's claim names the test that
-  pins it, and the gate checks the test exists; each upstream case the conformance run does not pass on the wasm
-  runtime is traced to the Rust tests that pin it or to what is not ported (`conformance/traced/`); failure texts
+  pins it (a test, or a `compile_fail` doctest), and the gate checks it ran; every case of every upstream test
+  file in scope (`conformance/upstream.toml`: the domain package's tests and those of what imports it, at the pinned
+  commit) passes on the wasm runtime, is traced to the Rust tests that pin it or to what is not ported
+  (`conformance/traced/`, one table per upstream file), or is in a file not ported whole; failure texts
   are pinned whole, those of several lines in files (`UPDATE_SNAPSHOTS=1` rewrites them). See CONTRIBUTING.md.
 - **The todo service's reference model is the example's**: `todo_service::todo_model()` is the event-sourced todo
   list a `Verify::driver` run checks the service against.
