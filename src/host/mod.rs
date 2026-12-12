@@ -170,13 +170,13 @@ impl Host {
         self.services.clone().overlaid(&caller.services)
     }
 
-    /// The span a call is made in: the caller's, or the one the host runs in.
-    fn parent_of(&self, caller: &Caller) -> Option<SpanContext> {
+    /// The span a call is made in: `span`, or the one the host runs in.
+    fn parent_of(&self, span: Option<&SpanContext>) -> Option<SpanContext> {
         let telemetry = &self.rt.setup.telemetry;
         if !telemetry.traces() {
             return None;
         }
-        caller.parent.clone().or_else(|| telemetry.story_span().cloned())
+        span.or_else(|| telemetry.story_span()).cloned()
     }
 
     /// The model it runs.

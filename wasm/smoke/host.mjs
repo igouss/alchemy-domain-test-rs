@@ -178,6 +178,16 @@ export const run = async () => {
     host.close();
   });
 
+  await check("a host gives a saga run no services: start refuses them INVALID", async () => {
+    const host = createHost(Ledger, { adapters: approving(false) });
+    assert.throws(
+      () => host.start("Count", "c-9", { by: 2 }, { services: { actor: "sam" } }),
+      invalid("options.services: a host gives a saga run no services: its handler gives each command it sends what it needs"),
+    );
+    assert.deepEqual(host.status("Count", "c-9"), { _tag: "NotStarted" });
+    host.close();
+  });
+
   await check("a host interrupts a run: it ends interrupted, and its result rejects INTERRUPTED", async () => {
     const host = createHost(
       defineModel({

@@ -6,10 +6,11 @@ use crate::dynamic::{Key, Name, Val};
 use crate::message::Defect;
 use crate::runtime::{RunKey, RunStatus, SignalKey, Starting, start};
 use crate::saga::{Saga, SagaStatus, Signal, saga_ended, saga_status};
+use crate::telemetry::SpanContext;
 use std::future::poll_fn;
 use std::task::Poll;
 
-use super::{Caller, Host, SagaError};
+use super::{Host, SagaError};
 
 /// A saga run, as starting it names it (upstream's `executionId`): the
 /// saga and the key it runs under. Starting it again names the same run.
@@ -24,32 +25,32 @@ pub struct SagaExecution {
 impl Host {
     /// Start a run of the saga `S` under a key, unless one runs there
     /// already: whichever start comes first runs, with its input (starting
-    /// a saga twice runs it once). It runs as the host settles.
+    /// a saga twice runs it once). It runs as the host settles, given none
+    /// of the host's services (see [`Executes`](crate::saga::Executes)).
     ///
     /// # Errors
     /// The model runs no saga `S`.
     pub fn start<S: Saga>(
         &self,
-        saga: S,
+        _: S,
         key: &str,
         input: S::Input,
     ) -> Result<SagaExecution, NotInModel> {
-        self.start_with(saga, key, input, &Caller::default())
+        self.start_keyed(&Key::of::<S>(S::NAME), key, Val::new(input), None)
     }
 
-    /// [`start`](Self::start), by a caller: the services its commands are
-    /// given, and the span its run links to.
+    /// [`start`](Self::start), from `span`, which the run links to.
     ///
     /// # Errors
     /// As [`start`](Self::start).
-    pub fn start_with<S: Saga>(
+    pub fn start_within<S: Saga>(
         &self,
         _: S,
         key: &str,
         input: S::Input,
-        caller: &Caller,
+        span: &SpanContext,
     ) -> Result<SagaExecution, NotInModel> {
-        self.start_keyed(&Key::of::<S>(S::NAME), key, Val::new(input), caller)
+        self.start_keyed(&Key::of::<S>(S::NAME), key, Val::new(input), Some(span))
     }
 
     /// Where the run of `S` under a key is.
@@ -129,17 +130,16 @@ impl Host {
         saga: &Key,
         key: &str,
         input: Val,
-        caller: &Caller,
+        span: Option<&SpanContext>,
     ) -> Result<SagaExecution, NotInModel> {
         let run = self.run_of(saga, key)?;
         let starting = Starting {
             saga: &run.saga,
             key: run.key.clone(),
             input,
-            services: &self.services_of(caller),
             // Its own flow, as a run a story starts.
             correlation: None,
-            parent: self.parent_of(caller),
+            parent: self.parent_of(span),
         };
         start(&self.rt, starting);
         Ok(SagaExecution { saga: run.saga, key: run.key })

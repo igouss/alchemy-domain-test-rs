@@ -84,7 +84,7 @@ impl Host {
             due,
             correlation_id: command_id.clone(),
             command_id,
-            parent: self.parent_of(caller),
+            parent: self.parent_of(caller.parent.as_ref()),
             services: &self.services_of(caller),
         };
         schedule(&self.rt, scheduling).map_err(|why| match why {
@@ -105,6 +105,6 @@ impl Host {
         id: &str,
         caller: &Caller,
     ) -> Result<(), UnscheduleError> {
-        unschedule(&self.rt, stream, id, self.parent_of(caller))
+        unschedule(&self.rt, stream, id, self.parent_of(caller.parent.as_ref()))
     }
 }

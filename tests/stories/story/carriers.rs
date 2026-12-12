@@ -1,7 +1,7 @@
 //! A story carries what its last `provide` gave it, as its type says: one request context, a
 //! tuple of them, or a value of the application's that carries several.
 
-use super::{Counter, CounterEvent, Operator, ResetCounter};
+use super::Operator;
 use crate::printed::printed_stories;
 use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::context::{Carrier, Carries};
@@ -94,39 +94,11 @@ impl Answers<WhichDesk> for WhichDesk {
     }
 }
 
-/// Resets the counter it runs for, as the operator it is started with.
-#[derive(Debug, Saga)]
-#[saga(context = Operator)]
-struct Closing;
-
-impl Executes<Closing> for Closing {
-    async fn run(&self, cx: Effects, id: String, (): ()) -> Result<(), Never> {
-        let _ = cx.send(ResetCounter { id }).await;
-        Ok(())
-    }
-}
-
-/// Signs the ledger as the operator it is started with: `Sign` declares the desk too, which
-/// `SigningOff` does not.
-#[derive(Debug, Saga)]
-#[saga(context = Operator)]
-struct SigningOff;
-
-impl Executes<SigningOff> for SigningOff {
-    async fn run(&self, cx: Effects, _: String, (): ()) -> Result<(), Never> {
-        let Ok(_) = cx.send(Sign).await;
-        Ok(())
-    }
-}
-
 fn ledgers() -> InMemory {
     InMemory::new(
         Model::builder("Ledgers")
             .aggregate(Ledger)
-            .aggregate(Counter)
             .query(WhichDesk, |_| WhichDesk)
-            .saga(Closing, |_| Closing)
-            .saga(SigningOff, |_| SigningOff)
             .build()
             .unwrap(),
     )
@@ -203,34 +175,4 @@ fn verify_provides_a_command_its_two_contexts_as_one_value() {
         .then(&Ledger::at("l-1"), [Signed { by: "sam", at: "back" }]);
     assert_eq!([pasted.to_string()], printed_stories(&not.message).as_slice());
     pasted.check_on(&ledgers());
-}
-
-/// A story starts a saga's run with the part it declares of a value that carries several, as it
-/// sends a command: `Closing` declares the operator, so the shift's operator resets the counter.
-#[test]
-#[story]
-fn a_saga_is_started_with_the_part_it_declares_of_what_the_story_carries() {
-    Story::new()
-        .provide(shift("sam", "front"))
-        .start(Closing, "c-1", ())
-        .then(&Counter::at("c-1"), [CounterEvent::WasReset { by: "sam" }])
-        .saga(Closing, "c-1", SagaStatus::Completed(()))
-        .check_on(&ledgers());
-}
-
-/// A saga's run is given only what it declares of what the story carries: a command it sends
-/// that declares more dies, as a policy's does. `Sign` declares the desk, which the shift carries
-/// and `SigningOff` does not declare.
-#[test]
-#[story]
-fn a_command_a_saga_sends_that_declares_more_than_the_saga_dies() {
-    let failed = Story::new()
-        .provide(shift("sam", "front"))
-        .start(SigningOff, "l-1", ())
-        .outcome_on(&ledgers())
-        .expect_err("Sign is sent without the desk");
-    assert_eq!(
-        failed.reason(),
-        "saga SigningOff run l-1 died with Sign needs the request context Desk, and was sent without it, which no step asserts"
-    );
 }

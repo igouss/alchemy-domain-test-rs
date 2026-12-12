@@ -16,8 +16,6 @@ pub(crate) struct Starting<'a> {
     pub saga: &'a str,
     pub key: String,
     pub input: Val,
-    /// The services the run's commands are given.
-    pub services: &'a Services,
     /// The flow of what starts it; `None`: the run's own, named after its key.
     pub correlation: Option<Rc<str>>,
     /// The span it is started from, which the run's links to.
@@ -26,9 +24,9 @@ pub(crate) struct Starting<'a> {
 
 /// Start a run of the model's saga under a key, unless one runs there
 /// already: whichever start comes first runs, with its input (starting a
-/// saga twice runs it once).
+/// saga twice runs it once). The run is given no services, whoever starts it.
 pub(crate) fn start(rt: &Shared, starting: Starting<'_>) {
-    let Starting { saga, key, input, services, correlation, parent } = starting;
+    let Starting { saga, key, input, correlation, parent } = starting;
     let Setup { model, handlers, telemetry, .. } = &rt.setup;
     let mut inner = rt.state_mut();
     let Some(at) = model.sagas.iter().position(|def| def.name == saga) else {
@@ -50,7 +48,6 @@ pub(crate) fn start(rt: &Shared, starting: Starting<'_>) {
     } else {
         run_span(telemetry, &run, &correlation, parent.clone())
     };
-    let services = services.clone();
     let id_base = base.clone();
     let handler = handlers.sagas[at].clone();
     inner.spawn(
@@ -67,7 +64,8 @@ pub(crate) fn start(rt: &Shared, starting: Starting<'_>) {
             };
             let key = run.key.clone();
             let run = Rc::new(ActiveRun::new(run));
-            let cx = Effects::new(rt.clone(), services, &id_base, Some(run.clone()), within);
+            let cx =
+                Effects::new(rt.clone(), Services::default(), &id_base, Some(run.clone()), within);
             let body = handler(cx.clone(), key, input);
             Box::pin(async move { run.conclude(&cx, body).await })
         }),

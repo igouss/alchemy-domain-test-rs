@@ -84,7 +84,8 @@ impl Host {
         // Every send is told apart by what it sends under its id, a derived
         // one too: a caller that names an id the host derived, with another
         // command, is refused rather than answered the first receipt.
-        let meta = SendMeta::new(&command_id, None, self.parent_of(&caller)).named(&command);
+        let meta = SendMeta::new(&command_id, None, self.parent_of(caller.parent.as_ref()))
+            .named(&command);
         let services = self.services_of(&caller);
         match send(&self.rt, key, command, meta, &services) {
             Ok(sent) => sent.map_err(SendError::CommandIdReused),

@@ -71,7 +71,7 @@ fn a_removed_todo_is_gone() -> Story {
         .when(RemoveTodo { id: "t-1" })
         .rejected(NoSuchTodo { id: "t-1" })
         .query(TodoCounts, (), Counts { open: 0, done: 0 })
-        .holds("TheCountsAddUp", the_counts_add_up)
+        .holds_as_provided("TheCountsAddUp", the_counts_add_up)
 }
 
 #[story]
@@ -84,7 +84,7 @@ fn completing_twice_changes_nothing() -> Story {
         .when(CompleteTodo { id: "t-1" })
         .replied(Todo { id: "t-1", title: "milk", done: true, added: START })
         .query(TodoCounts, (), Counts { open: 1, done: 1 })
-        .holds("TheCountsAddUp", the_counts_add_up)
+        .holds_as_provided("TheCountsAddUp", the_counts_add_up)
 }
 
 #[story]

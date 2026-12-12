@@ -33,9 +33,9 @@ fn deposits_and_replies_with_the_balance() -> Result<(), DefinitionError> {
 ```
 
 A story carries what it was provided last, and its type says so (`Story<BlackBox, (), CurrentActor>`): a step that
-sends, asks, reads or starts what declares a request context the story does not carry is a compile error, each such
-step takes what it declares from what the story carries (a saga's run is started with that alone), and a step group
-that provides says it in its return type (see `provide` and `with` in [the steps](story-steps-orders-and-reports.md)). <!-- test: src/story/typed/environment.rs - story::typed::environment::Story<R,L,X>::provide (compile fail) --> <!-- test: tests/stories/story/carriers.rs::a_saga_is_started_with_the_part_it_declares_of_what_the_story_carries -->
+sends, asks or reads what declares a request context the story does not carry is a compile error, each such step
+takes what it declares from what the story carries, and a step group that provides says it in its return type
+(see `provide` and `with` in [the steps](story-steps-orders-and-reports.md)). <!-- test: src/story/typed/environment.rs - story::typed::environment::Story<R,L,X>::provide (compile fail) -->
 
 ### Bare literals: `#[story]`
 
@@ -59,7 +59,7 @@ fn with the driver added (`.check_on(&model)`, and a `let` for a stream's `Ref` 
 run. <!-- test: tests/stories/specs/reports.rs::a_story_written_back_pastes_and_fails_the_same_way --> <!-- test: tests/platform/dynamic/stories.rs::the_clock_only_moves_forward_by_a_duration --> <!-- test: tests/stories/orders/verifying.rs::verify_finds_the_sequence_that_breaks_a_rule --> <!-- test: tests/verification/todo/conformance.rs::the_shortest_divergence_from_the_model_is_a_story_of_what_the_model_answers --> <!-- test: prove/tests/rules/clock.rs::a_counterexample_whose_values_hold_a_time_pastes_into_a_story --> Each value is its `Debug` text, which `#[story]` reads as written; a dynamic story's is a `Val::new(..)` of
 it. <!-- test: tests/stories/specs/reports.rs::a_story_writes_itself_back_as_its_steps --> <!-- test: tests/stories/specs/reports.rs::a_story_written_back_pastes_and_fails_the_same_way --> What only code can say is a comment: the state a prover's counterexample starts from (`// from ..`, which a
 history has to reach), a death (`// dies: ..`), a check a step's code holds (`/* a check */`), and, in a
-story's `Display`, a step that looks inside the model, but for those a story `Verify` prints has. <!-- test: src/story/script.rs::tests::each_step_prints_as_the_code_of_a_story --> <!-- test: src/verify/tests/deaths.rs::a_command_that_dies_is_shown_and_does_not_fail_the_verification_by_default --> <!-- test: tests/stories/specs/reports.rs::a_story_writes_itself_back_as_its_steps --> <!-- test: tests/stories/specs/reports.rs::a_step_verify_prints_is_code_and_one_it_does_not_is_a_comment --> One
+story's `Display`, a step that looks inside the model, but for those a story `Verify` prints has. <!-- test: src/story/script/tests.rs::each_step_prints_as_the_code_of_a_story --> <!-- test: src/verify/tests/deaths.rs::a_command_that_dies_is_shown_and_does_not_fail_the_verification_by_default --> <!-- test: tests/stories/specs/reports.rs::a_story_writes_itself_back_as_its_steps --> <!-- test: tests/stories/specs/reports.rs::a_step_verify_prints_is_code_and_one_it_does_not_is_a_comment --> One
 printer writes both: a typed story's `.when` (and a `.rejected(..)` after it), `.provide`, `.clock`, a `.then` of
 events (`.then_nothing` of none) and an answer (`.succeed::<Op>(..)`, `.fail::<Op>(..)`) are written as `Verify` prints them, so a printed story,
 pasted, writes itself back as it printed, line for line. <!-- test: tests/stories/orders/verifying.rs::verify_finds_the_sequence_that_breaks_a_rule --> <!-- test: tests/verification/upstream/verify.rs::a_command_refused_on_the_way_prints_with_its_rejection --> A call is

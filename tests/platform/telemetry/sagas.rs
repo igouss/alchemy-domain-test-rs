@@ -2,6 +2,7 @@
 //! the flow of what started it; what its steps send keeps that flow.
 
 use super::*;
+use alchemy_domain_test::host::{Host, block_on};
 use alchemy_domain_test::story::WhiteBox;
 use alchemy_domain_test::telemetry::{Counter, SpanId, SpanKind, TraceId};
 
@@ -216,4 +217,33 @@ fn a_saga_run_a_story_starts_in_a_span_links_to_it() {
     assert_eq!((parent(&run), linked(&run)), (None, vec![&test]));
     assert_ne!(run.context.trace_id, test.trace_id);
     all_ended_well(&recorder);
+}
+
+/// A saga run a host starts within a span links to it, its trace its own.
+#[test]
+#[story]
+fn a_saga_run_a_host_starts_within_a_span_links_to_it() {
+    let recorder = Recorder::new();
+    let host = Host::builder(bank().unwrap())
+        .adapter::<Score, _, _>(|_| async { Ok(Scored { risk: 0.0 }) })
+        .telemetry(recorder.clone())
+        .build()
+        .expect("a host");
+    let request = SpanContext {
+        trace_id: TraceId::new("request-trace"),
+        span_id: SpanId::new("request-span"),
+        sampled: true,
+    };
+    let input = TransferInput {
+        from: "a-1",
+        to: "a-2",
+        amount: 20,
+        requested_by: CurrentActor::Customer("sam"),
+        needs_approval: false,
+    };
+    host.start_within(ExecuteTransfer, "t-9", input, &request).expect("the bank runs transfers");
+    block_on(host.settle()).expect("the host settles");
+    let run = one(&recorder, "Domain.saga ExecuteTransfer");
+    assert_eq!((parent(&run), linked(&run)), (None, vec![&request]));
+    assert_ne!(run.context.trace_id, request.trace_id);
 }

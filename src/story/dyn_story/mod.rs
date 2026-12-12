@@ -112,7 +112,8 @@ impl DynStory {
         name: &str,
         check: impl AsyncFn(&mut Probe<'_, AsProvided>) -> Result<(), Violation> + 'static,
     ) -> Self {
-        self.step(Step::Holds { name: Name::new(name), check: as_provided(check) })
+        let name = Name::new(name);
+        self.step(Step::Holds { name, check: as_provided(check), as_provided: true })
     }
 
     /// Provide a service by its name to every command and query after it

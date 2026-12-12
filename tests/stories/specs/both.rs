@@ -7,7 +7,7 @@ use alchemy_domain_test::driver::Driver;
 use alchemy_domain_test::dynamic::{DynStory, Halt};
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::query::{Page, PageOptions};
-use alchemy_domain_test::story::BlackBox;
+use alchemy_domain_test::story::{AsProvided, BlackBox, Probe, Violation};
 use bank_domain::*;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -218,7 +218,8 @@ fn in_memory_a_story_of_what_a_client_sees_asserts_no_real_external_call() {
 
 /// An invariant's probe asks each query with the values the run provided last, on either bank:
 /// `AccountMovements` is asked as sam, so it never dies (an inline closure names no type). A
-/// dynamic story's check provided nothing asks it without an actor, and it dies, as the system does.
+/// dynamic story's check provided nothing asks it without an actor, and it dies, as the system does;
+/// so does a story's `holds_as_provided`, which asks as sam once the story provides sam.
 #[test]
 #[story]
 fn a_dynamic_checks_probe_asks_with_what_the_run_provided() {
@@ -237,6 +238,18 @@ fn a_dynamic_checks_probe_asks_with_what_the_run_provided() {
             .walks(0, 0)
             .check();
     }
+    async fn movements_are_asked(probe: &mut Probe<'_, AsProvided>) -> Result<(), Violation> {
+        let a1 = ForAccount { account: "a-1" };
+        probe.query_page(AccountMovements, a1, PageOptions::new()).await?;
+        Ok(())
+    }
+    fn holds_as_sam<D: Driver>(bank: &D) {
+        Story::new()
+            .provide(CurrentActor::Customer("sam"))
+            .when(open("a-1", "sam"))
+            .holds_as_provided("MovementsAreAsked", movements_are_asked)
+            .check_on(bank);
+    }
     asks_as_sam(&crud_bank());
     asks_as_sam(&model_bank());
     let halted = DynStory::new()
@@ -249,8 +262,14 @@ fn a_dynamic_checks_probe_asks_with_what_the_run_provided() {
     let Err(Halt::Failed(failed)) = halted else {
         panic!("expected the check to fail, got {halted:?}");
     };
-    assert_eq!(
-        failed.reason(),
-        "Holds: MovementsAreAsked asked a query that died: AccountMovements needs the request context CurrentActor, and was asked without it"
-    );
+    let died = "Holds: MovementsAreAsked asked a query that died: AccountMovements needs the request context CurrentActor, and was asked without it";
+    assert_eq!(failed.reason(), died);
+
+    holds_as_sam(&crud_bank());
+    holds_as_sam(&model_bank());
+    let failed = Story::new()
+        .holds_as_provided("MovementsAreAsked", movements_are_asked)
+        .outcome_on(&model_bank())
+        .expect_err("asked without an actor");
+    assert_eq!(failed.reason(), died);
 }

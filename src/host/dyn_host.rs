@@ -16,6 +16,7 @@ use crate::runtime::ReadOf;
 use crate::saga::SagaStatus;
 use crate::saga::saga_status_val;
 use crate::story::Sending;
+use crate::telemetry::SpanContext;
 use std::any::Any;
 use std::rc::Rc;
 
@@ -232,7 +233,8 @@ impl Host {
         self.compact_keyed(&compacting, caller)
     }
 
-    /// Start a run of a saga under a key, unless one runs there already.
+    /// Start a run of a saga under a key, unless one runs there already:
+    /// see [`Host::start`]. It links to `span`, if given.
     ///
     /// # Errors
     /// The model runs no such saga.
@@ -241,9 +243,9 @@ impl Host {
         saga: &Name,
         key: &str,
         input: Val,
-        caller: &Caller,
+        span: Option<&SpanContext>,
     ) -> Result<SagaExecution, NotInModel> {
-        self.start_keyed(&Key::named(saga.clone()), key, input, caller)
+        self.start_keyed(&Key::named(saga.clone()), key, input, span)
     }
 
     /// Where the run of a saga under a key is.

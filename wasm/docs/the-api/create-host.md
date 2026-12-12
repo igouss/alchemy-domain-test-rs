@@ -36,7 +36,7 @@ default).
 | `rewrite(aggregate, id, rewrite, input, { rewriteId?, parentSpan? })` | `{ok: true, value: {stream, aggregate, id, rewriteId, changed}}`, or `{ok: false, error: {_tag: "InvariantBroken", ...}}` (as `fx.rewrite`'s). Every view and projection has followed it when it returns. A run under a `rewriteId` the instance has seen changes nothing and answers the first receipt |
 | `rewritten(receipt)` | `{ok: true}` when everything built from the instance reflects the rewrite `receipt` names (it does once `rewrite` returns), or `{ok: false, error}`: `{_tag: "NeverRan", stream, rewriteId}`, or `{_tag: "Untaken", stream, rewriteId, failures}` when a view or projection failed taking it |
 | `compact(aggregate, id, compaction, { parentSpan? })` | `{ok: true, value: {stream, version, compacted}}`, or `{ok: false, error: {_tag: "CompactionLossy", ...}}` |
-| `start(saga, key, input, { services?, parentSpan? })` | `{saga, key}`; starting a run under a key twice runs it once, with the first input |
+| `start(saga, key, input, { parentSpan? })` | `{saga, key}`; starting a run under a key twice runs it once, with the first input. The run is given none of the services of the host or its caller: `services` is `INVALID` |
 | `status(saga, key)` | as `fx.status`'s |
 | `result(saga, key)` | a `Promise` of `{ok: true, value}` or `{ok: false, error}` once the run ends, which it does as the host settles: await it beside `settle()` (or after it). It rejects `DEFECT` when the run dies, and `INTERRUPTED` when it was interrupted |
 | `signal(saga, key, signal, value)` | `undefined`; the run goes on as the host settles |

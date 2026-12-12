@@ -1,8 +1,8 @@
-//! A story's `holds` step: a named check of what the system holds, which
+//! A story's `holds` steps: a named check of what the system holds, which
 //! reads it through its queries, as a driver verification's invariant does.
 
 use crate::dynamic::Name;
-use crate::story::{Probe, Step, Story, Violation, probe_check};
+use crate::story::{AsProvided, Probe, Step, Story, Violation, as_provided, probe_check};
 
 impl<R, L, X: 'static> Story<R, L, X> {
     /// The system holds `check` now: an `async` closure (or `async fn`)
@@ -10,10 +10,7 @@ impl<R, L, X: 'static> Story<R, L, X> {
     /// [`Violation`]. A query it asks that dies fails the step, whatever the
     /// check says. Its probe carries what the story carries, `X`: a query
     /// that declares a request context is asked with what the story carries
-    /// of it. A driver verification's
-    /// [`invariant`](crate::verify::Verify::invariant) ends its
-    /// counterexample with this step: a check both run is generic over what
-    /// its probe carries (see [`AsProvided`](crate::story::AsProvided)).
+    /// of it.
     ///
     /// ```
     /// # use alchemy_domain_test::prelude::*;
@@ -66,6 +63,23 @@ impl<R, L, X: 'static> Story<R, L, X> {
         check: impl AsyncFn(&mut Probe<'_, X>) -> Result<(), Violation> + 'static,
     ) -> Story<R, L, X> {
         let check = probe_check(self.carried.clone(), check);
-        self.then_do(|steps| steps.step(Step::Holds { name: Name::new(name), check }))
+        let holds = Step::Holds { name: Name::new(name), check, as_provided: false };
+        self.then_do(|steps| steps.step(holds))
+    }
+
+    /// The system holds `check` now, asked as a driver verification's
+    /// [`invariant`](crate::verify::Verify::invariant) asks it: its probe
+    /// ([`AsProvided`]) asks each query with what the story provided last,
+    /// and one of a context that lacks dies, as the system does. A
+    /// verification's counterexample ends with this step, so an invariant's
+    /// check, written once, is pasted into it as it is.
+    pub fn holds_as_provided(
+        self,
+        name: &str,
+        check: impl AsyncFn(&mut Probe<'_, AsProvided>) -> Result<(), Violation> + 'static,
+    ) -> Story<R, L, X> {
+        let holds =
+            Step::Holds { name: Name::new(name), check: as_provided(check), as_provided: true };
+        self.then_do(|steps| steps.step(holds))
     }
 }

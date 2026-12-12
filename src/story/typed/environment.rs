@@ -1,6 +1,6 @@
 //! A story's steps that set what the system runs in: the clock, the vault
-//! and services; and what the story carries, which its steps that send, ask,
-//! read and start take what they declare from.
+//! and services; and what the story carries, which its steps that send, ask
+//! and read take what they declare from.
 
 use crate::aggregate::Command;
 use crate::context::{CarriesFor, Computed, Context, Provided, RequestContext};
@@ -30,9 +30,9 @@ impl<X> Clone for Carrying<X> {
 }
 
 impl<X> Carrying<X> {
-    /// What a query, a read, a peek or a saga's start of `W` takes of what
-    /// the story carries: the request contexts `W` declares, `Y`. What
-    /// `provide_with` computes it takes nothing of.
+    /// What a query, a read or a peek of `W` takes of what the story
+    /// carries: the request contexts `W` declares, `Y`. What `provide_with`
+    /// computes it takes nothing of.
     pub(crate) fn read_by<Y: Context, W>(&self) -> Services
     where
         X: CarriesFor<Y, W>,
@@ -128,8 +128,7 @@ impl<R, L, X> Story<R, L, X> {
     /// is for: from here on, the story carries it at each `when` ([`Computed`]),
     /// instead of what it carried before. If `make` fails, the `when` fails,
     /// naming it. A query or a read does not run it, as upstream's does not:
-    /// one of what declares `T` does not compile after it, nor does a
-    /// `start` of a saga that declares it.
+    /// one of what declares `T` does not compile after it.
     ///
     /// ```compile_fail,E0277
     /// # use alchemy_domain_test::prelude::*;
@@ -139,22 +138,6 @@ impl<R, L, X> Story<R, L, X> {
     ///     Story::new()
     ///         .provide_with(|_| Ok(CurrentActor::Customer("sam")))
     ///         .read_none(AccountSummary, "a-1");
-    /// }
-    /// ```
-    ///
-    /// ```compile_fail,E0277
-    /// # use alchemy_domain_test::prelude::*;
-    /// # use bank_domain::CurrentActor;
-    /// /// Settles what an actor asks to settle.
-    /// #[derive(Debug, Saga)]
-    /// #[saga(context = CurrentActor)]
-    /// struct Settle;
-    ///
-    /// #[story]
-    /// fn main() {
-    ///     let _ = Story::new()
-    ///         .provide_with(|_| Ok(CurrentActor::Customer("sam")))
-    ///         .start(Settle, "s-1", ());
     /// }
     /// ```
     pub fn provide_with<T: RequestContext>(

@@ -124,8 +124,9 @@ impl Effects {
         inner.entries.get(&(stream.clone(), key.to_string())).cloned().unwrap_or_default()
     }
 
-    /// Start a run of a saga under a key, unless one runs there already. A
-    /// saga the model does not run ends the task with a defect.
+    /// Start a run of a saga under a key, unless one runs there already: it is
+    /// given none of these effects' services. A saga the model does not run
+    /// ends the task with a defect.
     pub async fn start_saga(&self, saga: &Name, key: &str, input: Val) {
         self.held(self.model().saga_of(&Key::named(saga.clone()))).await;
         self.launch_at(saga, key.to_string(), input);

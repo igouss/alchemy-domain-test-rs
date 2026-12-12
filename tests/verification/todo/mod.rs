@@ -6,10 +6,9 @@ mod invariants;
 mod specs;
 mod walks;
 
-use alchemy_domain_test::context::CarriesFor;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::query::PageOptions;
-use alchemy_domain_test::story::{Probe, Violation};
+use alchemy_domain_test::story::{AsProvided, Probe, Violation};
 use todo_service::*;
 
 fn at(text: &str) -> Timestamp {
@@ -47,10 +46,7 @@ fn completed_twice(added: &str, ending: &str) -> String {
 
 /// The counts are those of the todos listed: as many open, as many done. An
 /// invariant checks it, and so does the story its counterexample prints.
-async fn the_counts_add_up<X>(probe: &mut Probe<'_, X>) -> Result<(), Violation>
-where
-    X: CarriesFor<(), Todos> + CarriesFor<(), TodoCounts>,
-{
+async fn the_counts_add_up(probe: &mut Probe<'_, AsProvided>) -> Result<(), Violation> {
     let mut listed: Vec<Todo> = Vec::new();
     let mut page = PageOptions::new().take(3);
     loop {

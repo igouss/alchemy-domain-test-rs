@@ -176,10 +176,6 @@ pub(crate) enum Step {
         saga: Key,
         key: String,
         input: Val,
-        /// What a typed story's `start` gives the run: the request contexts
-        /// its saga declares, as the story carries them. None in a dynamic
-        /// story, whose run is given the services provided so far.
-        carried: Option<Services>,
     },
     Signal {
         saga: Key,
@@ -220,6 +216,10 @@ pub(crate) enum Step {
     Holds {
         name: Name,
         check: ProbeCheck,
+        /// Its probe asks with what the run provided
+        /// ([`AsProvided`](crate::story::AsProvided)), as a typed story's
+        /// `holds_as_provided` and a dynamic story's `holds` do.
+        as_provided: bool,
     },
     /// A value the run's handlers share (a store), held against a check.
     Resource {

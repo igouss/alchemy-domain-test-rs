@@ -39,24 +39,32 @@ fn a_view_spec_folds_each_source_once() {
     );
 }
 
+/// `Counter`, whose `Add` declares the request context `Operator`, and a
+/// saga `Adder` whose run sends `Add`.
+#[story]
+fn operated() -> InMemory {
+    let add = recording("Add", "Added").context([ContextKey::named("Operator")]);
+    let counter =
+        AggregateSpec::new("Counter", msg("Count", "", 0), |_: &mut Val, _: &Val, _: &_| Ok(()))
+            .command(add);
+    let adder: SagaHandler = Rc::new(|cx: Effects, _: String, _: Val| {
+        Box::pin(async move {
+            drop(cx.send_val(msg("Add", "c-1", 1)).await);
+            Ok(msg("Done", "", 0))
+        })
+    });
+    let model = ModelSpec::new("Counting").aggregate(counter);
+    InMemory::new(model.saga(SagaSpec::new("Adder", move |_| Ok(adder.clone()))).build().unwrap())
+}
+
 /// A command of a model defined at run time declares a request context by
 /// its name: sent without it, it dies naming it; provided, it is decided.
 #[test]
 #[story]
 fn a_command_that_declares_a_named_context_dies_sent_without_it() {
-    let model = || {
-        let add = recording("Add", "Added").context([ContextKey::named("Operator")]);
-        let counter = AggregateSpec::new(
-            "Counter",
-            msg("Count", "", 0),
-            |_: &mut Val, _: &Val, _: &_| Ok(()),
-        )
-        .command(add);
-        InMemory::new(ModelSpec::new("Counting").aggregate(counter).build().unwrap())
-    };
     let failed = DynStory::new()
         .when(msg("Add", "c-1", 1))
-        .outcome_on(&model())
+        .outcome_on(&operated())
         .expect_err("no operator is provided");
     let Halt::Failed(failed) = failed else { panic!("{failed}") };
     assert_eq!(
@@ -67,8 +75,25 @@ fn a_command_that_declares_a_named_context_dies_sent_without_it() {
         .provide("Operator", "sam")
         .when(msg("Add", "c-1", 1))
         .then(&counter(), [msg("Added", "c-1", 1)])
-        .outcome_on(&model())
+        .outcome_on(&operated())
         .expect("provided, it is decided");
+}
+
+/// A saga run a dynamic story starts is given nothing the story provides: `Adder`'s `Add` dies
+/// without the operator the story provided.
+#[test]
+#[story]
+fn a_saga_run_is_given_nothing_a_dynamic_story_provides() {
+    let failed = DynStory::new()
+        .provide("Operator", "sam")
+        .start("Adder", "a-1", msg("Start", "", 0))
+        .outcome_on(&operated())
+        .expect_err("Add is sent without an operator");
+    let Halt::Failed(failed) = failed else { panic!("{failed}") };
+    assert_eq!(
+        failed.reason(),
+        "saga Adder run a-1 died with Add needs the request context Operator, and was sent without it, which no step asserts"
+    );
 }
 
 /// `Counter` declaring only `Added`: `Add` records it, `Shout` records `Loud`.

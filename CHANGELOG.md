@@ -23,12 +23,12 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
   the last `when`. A `then` lists events and `any_order`/`in_order` groups together in a tuple, as upstream's
   `then(ref, [anyOrder(..), new Recorded()])`: `then(&all, (any_order([..]), Recorded { .. }))`.
 - **A story carries its request context in its type** (`Story<Reach, Last, Carried>`, as axum's `Router<S>`):
-  a `when`, query, read, peek or saga `start`, or a `holds` check's query, of what declares a context the story does not carry
+  a `when`, query, read or peek, or a `holds` check's query, of what declares a context the story does not carry
   is a compile error (`DepositMoney` needs `.provide(CurrentActor)` before it). Two contexts are provided as one
   value, their tuple or an `impl Carrier`: see [the steps](docs/story-steps-orders-and-reports.md).
 - **A derive refuses a default written out**: `context = ()` and `rejection = Never` on a `Command`, a `Query`,
-  a `View` or a `Stream`, and a `Saga`'s `rejection = Never` and `context = ()`, are refused ("is the default: omit it").
-- **A saga declares the request contexts its run is started with** (`#[saga(context = ..)]`): see [sagas](docs/policies-sagas-external-systems.md).
+  a `View` or a `Stream`, and a `Saga`'s `rejection = Never`, are refused ("is the default: omit it").
+- **A saga run is given nothing of what starts it**, as upstream's (`Host::start_within` takes a span alone); `holds_as_provided` takes an invariant's check as it is.
 - **`#[story]`**: inside the item it is on, a literal in a struct literal's field or a constructor's argument is
   written as the type that place declares (`DepositMoney { account_id: "a-1", amount: 100 }` for a `Str` and an
   `Int`), through `IntLiteral`, `StrLiteral` and `FloatLiteral` (also implemented by `Timestamp`, as its RFC

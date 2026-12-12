@@ -2,7 +2,7 @@
 # to, exactly. A change to one is a change to this file, in the same commit.
 
 [smoke]
-passed = 56
+passed = 57
 failed = 0
 
 [conformance]

@@ -17,7 +17,7 @@ fn actions() -> [Action; 3] {
     ]
 }
 
-const HOLDS: &str = ".holds(\"TheCountsAddUp\", /* the check */)";
+const HOLDS: &str = ".holds_as_provided(\"TheCountsAddUp\", /* the check */)";
 
 #[test]
 fn the_shortest_sequence_that_breaks_an_invariant_is_a_story() {

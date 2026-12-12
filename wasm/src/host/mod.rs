@@ -18,6 +18,7 @@ use crate::shapes;
 use crate::telemetry::{self, Failed, Telemetry};
 use alchemy_domain_test::dynamic::StreamRef;
 use alchemy_domain_test::host::{BuildError, Caller, Host};
+use alchemy_domain_test::telemetry::SpanContext;
 use js_sys::Promise;
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -52,6 +53,12 @@ fn traces_views(options: &JsValue) -> Result<bool, JsValue> {
         return Ok(true);
     }
     views.as_bool().ok_or_else(|| invalid("options.telemetry.views: true or false"))
+}
+
+/// The span a call is made in, if its options name one: `parentSpan`.
+fn parent_span(options: &JsValue) -> Result<Option<SpanContext>, JsValue> {
+    let parent = get(options, "parentSpan");
+    if parent.is_undefined() { Ok(None) } else { telemetry::context_of(&parent).map(Some) }
 }
 
 /// Build a host of a model: see wasm/docs/the-api/create-host.md.
@@ -142,11 +149,10 @@ impl JsHost {
         for (key, value) in services {
             caller = caller.provide_named(self.def.service(&key), value);
         }
-        let parent = get(options, "parentSpan");
-        if !parent.is_undefined() {
-            caller = caller.within(telemetry::context_of(&parent)?);
+        match parent_span(options)? {
+            Some(span) => Ok(caller.within(span)),
+            None => Ok(caller),
         }
-        Ok(caller)
     }
 
     /// An aggregate instance a call names: its stream.

@@ -80,7 +80,7 @@ fn build(start: SystemTime) -> Fallible<Outcome> {
     Ok(Outcome::of(passed, format!("{} built={built} fresh={fresh} stale={stale}", ran.exit())))
 }
 
-/// wasm/smoke.mjs: it exits 0, and its last count (`56 passed, 0 failed`) is the expected one.
+/// wasm/smoke.mjs: it exits 0, and its last count (`57 passed, 0 failed`) is the expected one.
 fn smoke(wanted: &str) -> Fallible<Outcome> {
     let mut node = command("node")?;
     node.arg("wasm/smoke.mjs");

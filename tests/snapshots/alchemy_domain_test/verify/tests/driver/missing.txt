@@ -1,7 +1,7 @@
 the system never dies is broken: AsksWhatIsMissing asked a query that died: the app does not list the query Missing in its Queries
   The shortest sequence found that breaks it (0 commands: on a fresh session), as a story:
     Story::new()
-        .holds("AsksWhatIsMissing", /* the check */)
+        .holds_as_provided("AsksWhatIsMissing", /* the check */)
 
   ? AsksWhatIsMissing (invariant): unseen, looked at 0 times
   ✗ the system never dies: broken, looked at 202 times

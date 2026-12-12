@@ -14,7 +14,7 @@ leaves both calls pending for the story to answer, in any order.
 | `fx.state(aggregate, id)` | the instance's state now |
 | `fx.view(view, key)` | the key's state now, or `undefined` when no event reached it |
 | `fx.unschedule(aggregate, id, commandId)` | `{ok: true}`, or `{ok: false, error: {_tag, aggregate, id, commandId}}` with `_tag` `AlreadyExecuted` (it ran first), `AlreadyCancelled` or `NotScheduled` |
-| `fx.start(saga, key, input)` | `undefined`; nothing when a run with this key was started already |
+| `fx.start(saga, key, input)` | `undefined`; nothing when a run with this key was started already. The run is given none of the services this handler sends with |
 | `fx.signal(saga, key, signal, value)` | `undefined`: completes the signal for that run, which gets it when it waits (or at once if it does) |
 | `fx.status(saga, key)` | where the run is: `{_tag: "NotStarted" \| "Running" \| "Interrupted"}`, `{_tag: "Completed", result}`, `{_tag: "Rejected", rejection}` or `{_tag: "Died", defect}`, `defect` the value the run threw (or rejected with, or its adapter's call died with), itself, or the runtime's text for a defect of its own |
 | `fx.result(saga, key)` | once the run ends (a run not started yet is waited for too): `{ok: true, value}` or `{ok: false, error}`. A run that dies ends the waiting task with the run's own defect, as upstream's `Run.result` does; one interrupted rejects with `INTERRUPTED` (upstream's `Run.result` is interrupted). |

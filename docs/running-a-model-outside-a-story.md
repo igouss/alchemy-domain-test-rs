@@ -87,7 +87,8 @@ host.close()?;                                                                //
 - **Callers.** A `Caller` provides services over the host's own (`Caller::new().provide(CurrentActor::..)`, as a
   command's middleware would) and the span the call is made in (`within(span)`). <!-- test: tests/platform/host/commands.rs::a_caller_provides_its_services_over_the_hosts --> <!-- test: tests/platform/telemetry/flows.rs::a_command_sent_by_a_caller_continues_the_span_it_is_made_in --> `send_with` takes one in its
   options (`SendOptions::id(..).by(caller)`); `schedule_with`, `unschedule_with`, `query_with`,
-  `rewrite_with`, `compact_with` and `start_with` take one as their last argument. A command, a query or a read
+  `rewrite_with` and `compact_with` take one as their last argument, and `start_within` the span alone: a saga
+  run is given none of a caller's services, nor the host's. <!-- test: tests/runs/provided_services.rs::a_saga_run_is_given_none_of_the_services_of_the_host_that_starts_it --> <!-- test: tests/platform/telemetry/sagas.rs::a_saga_run_a_host_starts_within_a_span_links_to_it --> A command, a query or a read
   made without a request context it declares, from the host or its caller, is a defect naming it
   (`WithdrawMoney needs the request context CurrentActor, and was sent without it`). It is checked as the call
   runs, not as it compiles, as a story's is: a caller's services are laid over those the host provides

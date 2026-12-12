@@ -138,7 +138,7 @@ impl Host {
             input: rewriting.input,
             rewrite_id: &rewrite_id,
         };
-        let parent = self.parent_of(caller);
+        let parent = self.parent_of(caller.parent.as_ref());
         let rewritten = (self.rt.state_mut()).rewrite(&self.rt.setup, &run, parent.as_ref());
         rewritten.map_err(|failure| match failure {
             RewriteFailure::Refused(broken) => RewriteError::InvariantBroken(broken),
@@ -154,7 +154,7 @@ impl Host {
         caller: &Caller,
     ) -> Result<CompactReceipt, CompactError> {
         self.halted().map_err(CompactError::Faulted)?;
-        let parent = self.parent_of(caller);
+        let parent = self.parent_of(caller.parent.as_ref());
         let Compacting { aggregate, key, id } = *compacting;
         let compacted =
             (self.rt.state_mut()).compact(&self.rt.setup, aggregate, key, id, parent.as_ref());

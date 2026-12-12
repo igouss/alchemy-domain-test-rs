@@ -122,7 +122,7 @@ fn a_command_scheduled_by_value_fires_when_due_unless_cancelled() {
 fn a_saga_by_name_waits_for_its_signal_and_its_result_is_read() {
     let host = host();
     let waiter = Name::from("Waiter");
-    host.start_on(&waiter, "w-1", msg("Input", "", 0), &Caller::new()).unwrap();
+    host.start_on(&waiter, "w-1", msg("Input", "", 0), None).unwrap();
     settle(&host);
     assert_eq!(host.status_on(&waiter, "w-1").unwrap(), SagaStatus::Running);
     host.signal_on(&waiter, "w-1", &Name::from("Go"), msg("Go", "", 5)).unwrap();
@@ -214,7 +214,7 @@ fn a_died_run_keeps_the_val_it_died_with() {
     .build()
     .unwrap();
     let failing = Name::from("Failing");
-    host.start_on(&failing, "f-1", Val::unit(), &Caller::default()).unwrap();
+    host.start_on(&failing, "f-1", Val::unit(), None).unwrap();
     settle(&host);
     let Ok(SagaStatus::Died(defect)) = host.status_on(&failing, "f-1") else {
         panic!("the run died");
@@ -249,7 +249,7 @@ fn an_interrupted_run_compensates_where_it_waits_and_ends_interrupted() {
     .build()
     .unwrap();
     let saga = Name::from("Compensating");
-    host.start_on(&saga, "k-1", Val::unit(), &Caller::default()).unwrap();
+    host.start_on(&saga, "k-1", Val::unit(), None).unwrap();
     settle(&host);
     assert_eq!(host.status_on(&saga, "k-1"), Ok(SagaStatus::Running));
     host.interrupt_on(&saga, "k-1").unwrap();
@@ -290,7 +290,7 @@ fn a_run_defined_at_run_time_runs_the_compensation_it_registered_when_interrupte
     .build()
     .unwrap();
     let saga = Name::from("Registering");
-    host.start_on(&saga, "k-1", Val::unit(), &Caller::default()).unwrap();
+    host.start_on(&saga, "k-1", Val::unit(), None).unwrap();
     settle(&host);
     assert_eq!(host.events_on(&counter()).unwrap(), []);
     host.interrupt_on(&saga, "k-1").unwrap();

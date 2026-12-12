@@ -7,8 +7,8 @@
 //! command sent without one it declares dies before it is decided.
 //!
 //! A [`Story`](crate::story::Story) says in its type what it carries: what
-//! its last `provide` gave it, a [`Provided`] value. A step that sends, asks,
-//! reads or starts what declares a context compiles only after a `provide` of a
+//! its last `provide` gave it, a [`Provided`] value. A step that sends, asks
+//! or reads what declares a context compiles only after a `provide` of a
 //! value that [`Carries`] it, as upstream's type checker refuses a story that
 //! does not provide it, and the step takes the context from that value
 //! through that same impl.
@@ -24,7 +24,7 @@ use std::rc::Rc;
 /// A type a request carries as its context, such as the current actor
 /// (upstream's `Domain.RequestContext`): `impl RequestContext for CurrentActor {}`.
 /// A story, a host's caller and `Verify` provide it; a policy or a saga
-/// provides it to the commands it sends and the sagas it starts. It is a value, cloned into each
+/// provides it to the commands it sends. It is a value, cloned into each
 /// request that is sent with it.
 pub trait RequestContext: Clone + fmt::Debug + 'static {}
 
@@ -129,8 +129,8 @@ impl<T: RequestContext> Carries<T> for T {
     }
 }
 
-/// What a story's step that sends, asks, reads or starts `W` needs: that
-/// the story carries `X`, what `W` declares. Every story that [`Carries`]
+/// What a story's step that sends, asks or reads `W` needs: that the
+/// story carries `X`, what `W` declares. Every story that [`Carries`]
 /// `X` has it, and one whose `provide_with` computes `X` at each `when` has
 /// it for a command (see [`Computed`]). A dynamic check's probe has it for
 /// every `X`, and asks with what the run provided (see
@@ -248,15 +248,6 @@ pub(crate) fn asked_without(of: &str, missing: &ContextKey) -> Defect {
 /// context `missing` dies.
 pub(crate) fn read_without(of: &str, missing: &ContextKey) -> Defect {
     Defect::new(format!("{of} needs the request context {}, and was read without it", missing.name))
-}
-
-/// How a run of the saga `of` started without the request context
-/// `missing` dies.
-pub(crate) fn started_without(of: &str, missing: &ContextKey) -> Defect {
-    Defect::new(format!(
-        "{of} needs the request context {}, and was started without it",
-        missing.name
-    ))
 }
 
 impl Context for () {

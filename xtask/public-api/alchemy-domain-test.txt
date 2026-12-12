@@ -1624,7 +1624,7 @@ pub fn alchemy_domain_test::host::Host::rewrite_on(&self, &alchemy_domain_test::
 pub fn alchemy_domain_test::host::Host::schedule_val(&self, alchemy_domain_test::dynamic::Val, alchemy_domain_test::effects::Due, &alchemy_domain_test::host::Caller) -> core::result::Result<alchemy_domain_test::effects::ScheduleReceipt, alchemy_domain_test::host::ScheduleError>
 pub fn alchemy_domain_test::host::Host::send_val(&self, alchemy_domain_test::dynamic::Val, alchemy_domain_test::host::SendOptions) -> core::result::Result<alchemy_domain_test::aggregate::Receipt<alchemy_domain_test::dynamic::Val>, alchemy_domain_test::host::SendError<alchemy_domain_test::dynamic::Val>>
 pub fn alchemy_domain_test::host::Host::signal_on(&self, &alchemy_domain_test::dynamic::Name, &str, &alchemy_domain_test::dynamic::Name, alchemy_domain_test::dynamic::Val) -> core::result::Result<(), alchemy_domain_test::model::NotInModel>
-pub fn alchemy_domain_test::host::Host::start_on(&self, &alchemy_domain_test::dynamic::Name, &str, alchemy_domain_test::dynamic::Val, &alchemy_domain_test::host::Caller) -> core::result::Result<alchemy_domain_test::host::SagaExecution, alchemy_domain_test::model::NotInModel>
+pub fn alchemy_domain_test::host::Host::start_on(&self, &alchemy_domain_test::dynamic::Name, &str, alchemy_domain_test::dynamic::Val, core::option::Option<&alchemy_domain_test::telemetry::SpanContext>) -> core::result::Result<alchemy_domain_test::host::SagaExecution, alchemy_domain_test::model::NotInModel>
 pub fn alchemy_domain_test::host::Host::state_on(&self, &alchemy_domain_test::dynamic::StreamRef) -> core::result::Result<alchemy_domain_test::dynamic::Val, alchemy_domain_test::model::NotInModel>
 pub fn alchemy_domain_test::host::Host::status_on(&self, &alchemy_domain_test::dynamic::Name, &str) -> core::result::Result<alchemy_domain_test::saga::SagaStatus<alchemy_domain_test::dynamic::Val, alchemy_domain_test::dynamic::Val>, alchemy_domain_test::model::NotInModel>
 pub fn alchemy_domain_test::host::Host::version_on(&self, &alchemy_domain_test::dynamic::StreamRef) -> core::result::Result<u64, alchemy_domain_test::model::NotInModel>
@@ -1647,7 +1647,7 @@ pub fn alchemy_domain_test::host::Host::interrupt<S: alchemy_domain_test::saga::
 pub async fn alchemy_domain_test::host::Host::result<S: alchemy_domain_test::saga::Saga>(&self, S, &str) -> core::result::Result<<S as alchemy_domain_test::saga::Saga>::Output, alchemy_domain_test::host::SagaError<<S as alchemy_domain_test::saga::Saga>::Rejection>>
 pub fn alchemy_domain_test::host::Host::signal<S: alchemy_domain_test::saga::Saga, G: alchemy_domain_test::saga::Signal>(&self, S, &str, G, impl core::convert::Into<<G as alchemy_domain_test::saga::Signal>::Value>) -> core::result::Result<(), alchemy_domain_test::model::NotInModel>
 pub fn alchemy_domain_test::host::Host::start<S: alchemy_domain_test::saga::Saga>(&self, S, &str, <S as alchemy_domain_test::saga::Saga>::Input) -> core::result::Result<alchemy_domain_test::host::SagaExecution, alchemy_domain_test::model::NotInModel>
-pub fn alchemy_domain_test::host::Host::start_with<S: alchemy_domain_test::saga::Saga>(&self, S, &str, <S as alchemy_domain_test::saga::Saga>::Input, &alchemy_domain_test::host::Caller) -> core::result::Result<alchemy_domain_test::host::SagaExecution, alchemy_domain_test::model::NotInModel>
+pub fn alchemy_domain_test::host::Host::start_within<S: alchemy_domain_test::saga::Saga>(&self, S, &str, <S as alchemy_domain_test::saga::Saga>::Input, &alchemy_domain_test::telemetry::SpanContext) -> core::result::Result<alchemy_domain_test::host::SagaExecution, alchemy_domain_test::model::NotInModel>
 pub fn alchemy_domain_test::host::Host::status<S: alchemy_domain_test::saga::Saga>(&self, S, &str) -> core::result::Result<alchemy_domain_test::saga::SagaStatus<<S as alchemy_domain_test::saga::Saga>::Output, <S as alchemy_domain_test::saga::Saga>::Rejection>, alchemy_domain_test::model::NotInModel>
 impl alchemy_domain_test::host::Host
 pub fn alchemy_domain_test::host::Host::schedule<C: alchemy_domain_test::aggregate::Command>(&self, C, impl core::convert::Into<alchemy_domain_test::effects::Due>) -> core::result::Result<alchemy_domain_test::effects::ScheduleReceipt, alchemy_domain_test::host::ScheduleError>
@@ -2849,6 +2849,7 @@ impl<Q: alchemy_domain_test::query::Query, R, X> alchemy_domain_test::story::Sto
 pub fn alchemy_domain_test::story::Story<R, alchemy_domain_test::story::Asked<Q>, X>::rejected(self, <Q as alchemy_domain_test::query::Query>::Rejection) -> alchemy_domain_test::story::Story<R, (), X>
 impl<R, L, X: 'static> alchemy_domain_test::story::Story<R, L, X>
 pub fn alchemy_domain_test::story::Story<R, L, X>::holds(self, &str, impl core::ops::async_function::AsyncFn(&mut alchemy_domain_test::story::Probe<'_, X>) -> core::result::Result<(), alchemy_domain_test::story::Violation> + 'static) -> alchemy_domain_test::story::Story<R, L, X>
+pub fn alchemy_domain_test::story::Story<R, L, X>::holds_as_provided(self, &str, impl core::ops::async_function::AsyncFn(&mut alchemy_domain_test::story::Probe<'_, alchemy_domain_test::story::AsProvided>) -> core::result::Result<(), alchemy_domain_test::story::Violation> + 'static) -> alchemy_domain_test::story::Story<R, L, X>
 impl<R, L, X> alchemy_domain_test::story::Story<R, L, X>
 pub fn alchemy_domain_test::story::Story<R, L, X>::advance(self, core::time::Duration) -> alchemy_domain_test::story::Story<R, L, X>
 pub fn alchemy_domain_test::story::Story<R, L, X>::clock(self, impl core::convert::Into<alchemy_domain_test::dynamic::ClockAt>) -> alchemy_domain_test::story::Story<R, L, X>
@@ -2915,7 +2916,7 @@ pub fn alchemy_domain_test::story::Story<R, L, X>::when_as<C: alchemy_domain_tes
 impl<R, L, X> alchemy_domain_test::story::Story<R, L, X>
 pub fn alchemy_domain_test::story::Story<R, L, X>::saga<S: alchemy_domain_test::saga::Saga>(self, S, &str, impl core::convert::Into<alchemy_domain_test::saga::SagaExpected<<S as alchemy_domain_test::saga::Saga>::Output, <S as alchemy_domain_test::saga::Saga>::Rejection>>) -> alchemy_domain_test::story::Story<alchemy_domain_test::story::WhiteBox, L, X>
 pub fn alchemy_domain_test::story::Story<R, L, X>::signal<S: alchemy_domain_test::saga::Saga, G: alchemy_domain_test::saga::Signal>(self, S, &str, G, impl core::convert::Into<<G as alchemy_domain_test::saga::Signal>::Value>) -> alchemy_domain_test::story::Story<alchemy_domain_test::story::WhiteBox, L, X>
-pub fn alchemy_domain_test::story::Story<R, L, X>::start<S: alchemy_domain_test::saga::Saga>(self, S, &str, impl core::convert::Into<<S as alchemy_domain_test::saga::Saga>::Input>) -> alchemy_domain_test::story::Story<alchemy_domain_test::story::WhiteBox, L, X> where X: alchemy_domain_test::context::CarriesFor<<S as alchemy_domain_test::saga::Saga>::Context, S>
+pub fn alchemy_domain_test::story::Story<R, L, X>::start<S: alchemy_domain_test::saga::Saga>(self, S, &str, impl core::convert::Into<<S as alchemy_domain_test::saga::Saga>::Input>) -> alchemy_domain_test::story::Story<alchemy_domain_test::story::WhiteBox, L, X>
 impl<St: alchemy_domain_test::stream::Stream, R, X> alchemy_domain_test::story::Story<R, alchemy_domain_test::story::Peeked<St>, X>
 pub fn alchemy_domain_test::story::Story<R, alchemy_domain_test::story::Peeked<St>, X>::rejected(self, <St as alchemy_domain_test::stream::Stream>::Rejection) -> alchemy_domain_test::story::Story<R, (), X>
 impl<V: alchemy_domain_test::view::View, R, X> alchemy_domain_test::story::Story<R, alchemy_domain_test::story::Read<V>, X>
@@ -3368,7 +3369,6 @@ pub const alchemy_domain_test::prelude::Rewrite::CHANGES: alchemy_domain_test::m
 pub const alchemy_domain_test::prelude::Rewrite::DELETES: bool
 pub fn alchemy_domain_test::prelude::Rewrite::event(&self, &<Self::Aggregate as alchemy_domain_test::aggregate::Aggregate>::Event, &alchemy_domain_test::aggregate::Envelope<'_>) -> core::option::Option<<Self::Aggregate as alchemy_domain_test::aggregate::Aggregate>::Event>
 pub trait alchemy_domain_test::prelude::Saga: alchemy_domain_test::block::Block + core::marker::Sized + 'static
-pub type alchemy_domain_test::prelude::Saga::Context: alchemy_domain_test::context::Context
 pub type alchemy_domain_test::prelude::Saga::Input: alchemy_domain_test::message::Message
 pub type alchemy_domain_test::prelude::Saga::Output: alchemy_domain_test::message::Message
 pub type alchemy_domain_test::prelude::Saga::Rejection: alchemy_domain_test::message::Message
@@ -3776,7 +3776,6 @@ pub type alchemy_domain_test::saga::Operation::Output: alchemy_domain_test::mess
 pub const alchemy_domain_test::saga::Operation::NAME: &'static str
 pub const alchemy_domain_test::saga::Operation::SYSTEM: &'static str
 pub trait alchemy_domain_test::saga::Saga: alchemy_domain_test::block::Block + core::marker::Sized + 'static
-pub type alchemy_domain_test::saga::Saga::Context: alchemy_domain_test::context::Context
 pub type alchemy_domain_test::saga::Saga::Input: alchemy_domain_test::message::Message
 pub type alchemy_domain_test::saga::Saga::Output: alchemy_domain_test::message::Message
 pub type alchemy_domain_test::saga::Saga::Rejection: alchemy_domain_test::message::Message
@@ -3824,6 +3823,7 @@ pub alchemy_domain_test::story::ScriptStep::Died::command: core::option::Option<
 pub alchemy_domain_test::story::ScriptStep::Died::defect: alloc::string::String
 pub alchemy_domain_test::story::ScriptStep::FromState(alloc::string::String)
 pub alchemy_domain_test::story::ScriptStep::Holds(alloc::string::String)
+pub alchemy_domain_test::story::ScriptStep::HoldsAsProvided(alloc::string::String)
 pub alchemy_domain_test::story::ScriptStep::Provide(alloc::string::String)
 pub alchemy_domain_test::story::ScriptStep::ProvideNamed
 pub alchemy_domain_test::story::ScriptStep::ProvideNamed::name: alloc::string::String
@@ -3993,6 +3993,7 @@ impl<Q: alchemy_domain_test::query::Query, R, X> alchemy_domain_test::story::Sto
 pub fn alchemy_domain_test::story::Story<R, alchemy_domain_test::story::Asked<Q>, X>::rejected(self, <Q as alchemy_domain_test::query::Query>::Rejection) -> alchemy_domain_test::story::Story<R, (), X>
 impl<R, L, X: 'static> alchemy_domain_test::story::Story<R, L, X>
 pub fn alchemy_domain_test::story::Story<R, L, X>::holds(self, &str, impl core::ops::async_function::AsyncFn(&mut alchemy_domain_test::story::Probe<'_, X>) -> core::result::Result<(), alchemy_domain_test::story::Violation> + 'static) -> alchemy_domain_test::story::Story<R, L, X>
+pub fn alchemy_domain_test::story::Story<R, L, X>::holds_as_provided(self, &str, impl core::ops::async_function::AsyncFn(&mut alchemy_domain_test::story::Probe<'_, alchemy_domain_test::story::AsProvided>) -> core::result::Result<(), alchemy_domain_test::story::Violation> + 'static) -> alchemy_domain_test::story::Story<R, L, X>
 impl<R, L, X> alchemy_domain_test::story::Story<R, L, X>
 pub fn alchemy_domain_test::story::Story<R, L, X>::advance(self, core::time::Duration) -> alchemy_domain_test::story::Story<R, L, X>
 pub fn alchemy_domain_test::story::Story<R, L, X>::clock(self, impl core::convert::Into<alchemy_domain_test::dynamic::ClockAt>) -> alchemy_domain_test::story::Story<R, L, X>
@@ -4059,7 +4060,7 @@ pub fn alchemy_domain_test::story::Story<R, L, X>::when_as<C: alchemy_domain_tes
 impl<R, L, X> alchemy_domain_test::story::Story<R, L, X>
 pub fn alchemy_domain_test::story::Story<R, L, X>::saga<S: alchemy_domain_test::saga::Saga>(self, S, &str, impl core::convert::Into<alchemy_domain_test::saga::SagaExpected<<S as alchemy_domain_test::saga::Saga>::Output, <S as alchemy_domain_test::saga::Saga>::Rejection>>) -> alchemy_domain_test::story::Story<alchemy_domain_test::story::WhiteBox, L, X>
 pub fn alchemy_domain_test::story::Story<R, L, X>::signal<S: alchemy_domain_test::saga::Saga, G: alchemy_domain_test::saga::Signal>(self, S, &str, G, impl core::convert::Into<<G as alchemy_domain_test::saga::Signal>::Value>) -> alchemy_domain_test::story::Story<alchemy_domain_test::story::WhiteBox, L, X>
-pub fn alchemy_domain_test::story::Story<R, L, X>::start<S: alchemy_domain_test::saga::Saga>(self, S, &str, impl core::convert::Into<<S as alchemy_domain_test::saga::Saga>::Input>) -> alchemy_domain_test::story::Story<alchemy_domain_test::story::WhiteBox, L, X> where X: alchemy_domain_test::context::CarriesFor<<S as alchemy_domain_test::saga::Saga>::Context, S>
+pub fn alchemy_domain_test::story::Story<R, L, X>::start<S: alchemy_domain_test::saga::Saga>(self, S, &str, impl core::convert::Into<<S as alchemy_domain_test::saga::Saga>::Input>) -> alchemy_domain_test::story::Story<alchemy_domain_test::story::WhiteBox, L, X>
 impl<St: alchemy_domain_test::stream::Stream, R, X> alchemy_domain_test::story::Story<R, alchemy_domain_test::story::Peeked<St>, X>
 pub fn alchemy_domain_test::story::Story<R, alchemy_domain_test::story::Peeked<St>, X>::rejected(self, <St as alchemy_domain_test::stream::Stream>::Rejection) -> alchemy_domain_test::story::Story<R, (), X>
 impl<V: alchemy_domain_test::view::View, R, X> alchemy_domain_test::story::Story<R, alchemy_domain_test::story::Read<V>, X>

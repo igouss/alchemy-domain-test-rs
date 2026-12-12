@@ -7,7 +7,7 @@ TheCountsAddUp (invariant) is broken: TodoCounts answers Counts { open: -1, done
         .replied(Todo { id: "t-1", title: "milk", done: true, added: "2026-01-01T00:00:00.000Z" })
         .when(CompleteTodo { id: "t-1" })
         .replied(Todo { id: "t-1", title: "milk", done: true, added: "2026-01-01T00:00:00.000Z" })
-        .holds("TheCountsAddUp", /* the check */)
+        .holds_as_provided("TheCountsAddUp", /* the check */)
 
   ✗ TheCountsAddUp (invariant): broken, looked at 141 times
   ✓ the system never dies: checked, looked at 243 times

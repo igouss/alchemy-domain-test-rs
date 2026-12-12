@@ -107,7 +107,7 @@ impl<'a> StoryRun<'a, '_> {
             Step::Emitted { view, key, check, .. } => self.emitted(view, key, &**check, fail),
             Step::Query(step) => self.query(step, fail),
             Step::Read(step) => self.read(step, fail),
-            Step::Holds { name, check } => self.holds(name, check, fail).await,
+            Step::Holds { name, check, .. } => self.holds(name, check, fail).await,
             Step::Streamed { stream, key, check, .. } => {
                 self.streamed(stream.clone(), key, &**check, fail)
             }
@@ -117,9 +117,7 @@ impl<'a> StoryRun<'a, '_> {
             Step::Call { op, check } => self.call(op, check, fail),
             Step::Answer { op, answer } => self.answer(op, answer, fail).await,
             Step::Returned { op, expected } => self.returned(op, expected, fail),
-            Step::Start { saga, key, input, carried } => {
-                self.start(saga, key, input, carried.as_ref(), fail).await
-            }
+            Step::Start { saga, key, input } => self.start(saga, key, input, fail).await,
             Step::Signal { saga, key, signal, value } => {
                 self.signal(saga, key, signal, value, fail).await
             }

@@ -1,8 +1,8 @@
 //! Saga runs through a host: start one, read where it is, wait for its
 //! result, signal it.
 
-use super::JsHost;
-use crate::js;
+use super::{JsHost, parent_span};
+use crate::js::{self, has, invalid};
 use crate::shapes::{self, failed, js, ok};
 use crate::value::JsVal;
 use alchemy_domain_test::dynamic::{Name, Val};
@@ -23,11 +23,11 @@ impl JsHost {
 impl JsHost {
     /// Start a run of a saga under a key, unless one runs there already
     /// (starting it twice runs it once, with the first input): `{saga,
-    /// key}`. It runs as the host settles. `options`: `services` (what its
-    /// commands are given), `parentSpan` (the span its run links to).
+    /// key}`. It runs as the host settles, given none of the host's services.
+    /// `options`: `parentSpan`, the span its run links to.
     ///
     /// # Errors
-    /// `INVALID`: a saga the model does not have.
+    /// `INVALID`: a saga the model does not have, or `options.services`.
     pub fn start(
         &self,
         saga: &JsValue,
@@ -37,9 +37,14 @@ impl JsHost {
     ) -> Result<JsValue, JsValue> {
         self.running(|host| {
             let (saga, key) = self.run_of(saga, key, "start")?;
+            if has(options, "services") {
+                return Err(invalid(
+                    "options.services: a host gives a saga run no services: its handler gives each command it sends what it needs",
+                ));
+            }
             let input = Val::new(JsVal::from_js(input)?);
-            let caller = self.caller(options, "start")?;
-            let started = host.start_on(&saga, &key, input, &caller).map_err(js::defect)?;
+            let span = parent_span(options)?;
+            let started = host.start_on(&saga, &key, input, span.as_ref()).map_err(js::defect)?;
             Ok(js::object(&[("saga", started.saga.as_str().into()), ("key", started.key.into())]))
         })
     }

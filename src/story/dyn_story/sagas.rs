@@ -13,12 +13,7 @@ impl DynStory {
     /// Start a saga run from outside the model (a policy starts the ones the
     /// model's events cause).
     pub fn start(self, saga: impl Into<Name>, key: &str, input: Val) -> Self {
-        self.step(Step::Start {
-            saga: Key::named(saga),
-            key: key.to_string(),
-            input,
-            carried: None,
-        })
+        self.step(Step::Start { saga: Key::named(saga), key: key.to_string(), input })
     }
 
     /// Complete a signal a saga run waits on, then let it run.

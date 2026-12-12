@@ -23,23 +23,19 @@ Up: [README.md](../README.md)
   with its own. <!-- test: src/verify/tests/driver_contexts.rs::a_value_no_command_declares_is_carried_until_a_command_is_sent_with_its_own --> Each value is a `RequestContext`, what a story provides, so a counterexample
   pastes; more contexts than four, which no story carries as one value, fail the verification. <!-- test: src/verify/tests/driver.rs::what_is_provided_reaches_every_command_query_and_check_and_starts_each_story --> <!-- test: src/verify/tests/driver_contexts.rs::more_contexts_than_a_story_carries_as_one_value_fail_the_verification --> An
   invariant's probe is a `Probe<'_, AsProvided>`, which carries nothing typed and asks with the values provided
-  last: a query of a context they lack dies, as the system does (an inline closure names no type). A check the
-  counterexample's `.holds(..)` runs too is generic over what its probe carries, as below, since that story's
-  probe carries what the story was provided last. A driver that does not
+  last: a query of a context they lack dies, as the system does (an inline closure names no type). The
+  counterexample ends with `.holds_as_provided(..)`, whose probe is the same, so the check, written once as below,
+  pastes into it as it is. <!-- test: src/verify/tests/driver.rs::what_is_provided_reaches_every_command_query_and_check_and_starts_each_story --> A driver that does not
   know its commands' types (`declares` is `None`, the default of a hand-written `Driver`) sends everything with
   the last value given of each type. <!-- test: src/verify/tests/driver_contexts.rs::a_driver_that_knows_no_command_sends_everything_with_the_last_value_given_of_each_type -->
 
 ```rust
-# use alchemy_domain_test::context::CarriesFor;
 # use alchemy_domain_test::driver::AppDriver;
 # use alchemy_domain_test::prelude::*;
 # use alchemy_domain_test::query::PageOptions;
-# use alchemy_domain_test::story::{Probe, Violation};
+# use alchemy_domain_test::story::{AsProvided, Probe, Violation};
 # use todo_service::*;
-async fn the_counts_add_up<X>(probe: &mut Probe<'_, X>) -> Result<(), Violation>
-where
-    X: CarriesFor<(), Todos> + CarriesFor<(), TodoCounts>,   // an invariant's probe, or a story's
-{
+async fn the_counts_add_up(probe: &mut Probe<'_, AsProvided>) -> Result<(), Violation> {
     let mut listed: Vec<Todo> = Vec::new();   // the todos, a page at a time
     let mut page = PageOptions::new().take(3);
     loop {
@@ -91,7 +87,7 @@ Verify::driver(&counted)
 
   Each property broken is reported with the shortest sequence found that breaks it, as a story to paste
   (`Breach::story` is that `Story`, to run): each command with what the system replied, ending with the step that
-  fails against it (the invariant's `.holds(..)`, the command that died); for a divergence, with what the
+  fails against it (the invariant's `.holds_as_provided(..)`, the command that died); for a divergence, with what the
   reference answered, so it passes against the reference and fails against the system (the second, above): <!-- test: src/verify/tests/driver.rs::a_reply_the_reference_does_not_give_is_a_divergence -->
 
 ```text

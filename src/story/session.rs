@@ -87,7 +87,7 @@ impl<D: Driver> SessionRun<'_, D> {
             }
             Step::Clock { at } => self.clock(at, fail).await,
             Step::Advance { by } => self.advance(by, fail).await,
-            Step::Holds { name, check } => self.holds(name, check, fail).await,
+            Step::Holds { name, check, .. } => self.holds(name, check, fail).await,
             inside => Err(fail(format!(
                 "only the model in memory runs this step: it looks inside the model, and a driver shows only what a client sees ({})",
                 inside.describe(dialect)

@@ -180,9 +180,8 @@ impl<D: Driver, Ref> Verify<OfDriver<'_, D, Ref>> {
     /// command, so it must only ask. Its probe is a [`Probe<'_, AsProvided>`](AsProvided):
     /// it asks with the values provided last, and a query of a context they
     /// lack dies, as the system does. The same check is a story's
-    /// [`holds`](crate::story::Story::holds) step, which its counterexample
-    /// ends with: a check both run is generic over what its probe carries
-    /// (see [`AsProvided`]).
+    /// [`holds_as_provided`](crate::story::Story::holds_as_provided) step,
+    /// which its counterexample ends with.
     ///
     /// ```
     /// # use alchemy_domain_test::prelude::*;

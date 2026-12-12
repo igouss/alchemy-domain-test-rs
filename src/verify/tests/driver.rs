@@ -369,7 +369,25 @@ fn what_is_provided_reaches_every_command_query_and_check_and_starts_each_story(
         .expect_err("no one calls");
     let breach = (not.report.properties[0].breach.as_ref()).expect("broken");
     assert_eq!(breach.detail, "Who was rejected with Anonymous");
-    assert_eq!(breach.story.to_string(), "Story::new()\n    .holds(\"SamCalls\", /* the check */)");
+    let pasted = Story::new().holds_as_provided("SamCalls", sam_calls);
+    assert_eq!(breach.story.to_string(), pasted.to_string());
+
+    // Given kim, the invariant breaks on a fresh session, and the story it
+    // prints, its check pasted in, asks as kim: it fails, and holds as sam.
+    let not = Verify::driver(&greeter())
+        .commands([act(Hello)])
+        .provide(Caller("kim"))
+        .invariant("SamCalls", sam_calls)
+        .walks(0, 0)
+        .run()
+        .expect_err("kim calls");
+    let breach = (not.report.properties[0].breach.as_ref()).expect("broken");
+    let pasted = Story::new().provide(Caller("kim")).holds_as_provided("SamCalls", sam_calls);
+    assert_eq!(breach.story.to_string(), pasted.to_string());
+    let failed = pasted.outcome_on(&greeter()).expect_err("kim calls");
+    assert_eq!(failed.reason(), "Holds: SamCalls does not hold: kim calls");
+    let as_sam = Story::new().provide(Caller("sam")).holds_as_provided("SamCalls", sam_calls);
+    as_sam.check_on(&greeter());
 }
 
 /// Replies with its bump times the factor its driver holds, and dies on a

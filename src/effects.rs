@@ -30,7 +30,8 @@ use std::time::Duration;
 
 impl Effects {
     /// These effects, with a service provided to the commands sent through
-    /// them: what a command's middleware would provide for a caller.
+    /// them: what a command's middleware would provide for a caller. A saga
+    /// run they start is given none of it (see [`Executes`](crate::saga::Executes)).
     #[must_use]
     pub fn with<T: 'static>(&self, service: T) -> Effects {
         self.serving(self.services().clone().with(service))
@@ -200,8 +201,9 @@ impl Effects {
         }
     }
 
-    /// Start a saga run, or get the run already started with this key. A
-    /// saga the model does not run ends the task with a defect.
+    /// Start a saga run, or get the run already started with this key: it is
+    /// given none of these effects' services. A saga the model does not run
+    /// ends the task with a defect.
     pub async fn start<S: Saga>(&self, _: S, key: impl Into<String>, input: S::Input) -> Run<S> {
         self.held(self.model().saga_of(&Key::of::<S>(S::NAME))).await;
         self.launch::<S>(key.into(), input)

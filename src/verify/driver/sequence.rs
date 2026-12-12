@@ -399,7 +399,7 @@ fn when_step(command: &Key, value: &Val) -> Vec<Step> {
 
 /// The step that checks an invariant.
 fn holds_step(claim: &Claim) -> Vec<Step> {
-    vec![Step::Holds { name: claim.name.clone(), check: claim.check.clone() }]
+    vec![Step::Holds { name: claim.name.clone(), check: claim.check.clone(), as_provided: true }]
 }
 
 /// A probe, as a report says it.

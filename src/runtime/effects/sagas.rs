@@ -115,7 +115,6 @@ impl Effects {
                 saga,
                 key,
                 input,
-                services: &self.services,
                 correlation: self.within.correlation.clone(),
                 parent: self.parent().cloned(),
             },

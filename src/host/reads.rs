@@ -195,7 +195,7 @@ impl Host {
             input,
             page,
             services: &self.services_of(caller),
-            parent: self.parent_of(caller),
+            parent: self.parent_of(caller.parent.as_ref()),
         };
         match ask(&self.rt, asking) {
             Ok(Exit::Success(answer)) => Ok(answer),
@@ -215,7 +215,8 @@ impl Host {
     ) -> Result<(), QueryError<Val>> {
         self.halted().map_err(QueryError::Faulted)?;
         let services = &self.services_of(caller);
-        let judging = Judging { read, mode, key, services, parent: self.parent_of(caller) };
+        let judging =
+            Judging { read, mode, key, services, parent: self.parent_of(caller.parent.as_ref()) };
         match judge(&self.rt, judging) {
             Ok(Exit::Success(())) => Ok(()),
             Ok(Exit::Failure(rejection)) => Err(QueryError::Rejected(rejection)),

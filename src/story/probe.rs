@@ -20,10 +20,12 @@ use super::Carrying;
 /// It is typed by what the story carries, `X`, as the story's own steps
 /// are: a query that declares a request context is asked with what `X`
 /// carries of it, and one that declares what `X` does not carry does not
-/// compile (see [`CarriesFor`]). A driver verification's invariant and a
-/// [`DynStory`](crate::dynamic::DynStory)'s check carry nothing typed: their
-/// probe is a `Probe<'_, AsProvided>`, which asks with the values the run
-/// provided last, and a query of what they lack dies as the system does.
+/// compile (see [`CarriesFor`]). A driver verification's invariant, a
+/// [`DynStory`](crate::dynamic::DynStory)'s check and a story's
+/// [`holds_as_provided`](super::Story::holds_as_provided) carry nothing
+/// typed: their probe is a `Probe<'_, AsProvided>`, which asks with the
+/// values the run provided last, and a query of what they lack dies as the
+/// system does.
 ///
 /// A query that dies (the driver has no handler for it, its handler
 /// died, it answered a value of another type) is a death of the system,
@@ -39,26 +41,23 @@ pub struct Probe<'a, X = ()> {
 
 /// What a dynamic check's [`Probe`] carries: nothing of its own, so it
 /// asks each query with what the run provided, and one of what the run
-/// lacks dies at run time. A driver verification's invariant and a
-/// [`DynStory`](crate::dynamic::DynStory)'s check are given a
-/// `Probe<'_, AsProvided>`. A check that a story's `holds` runs too is
-/// generic over what its probe carries:
+/// lacks dies at run time. A driver verification's invariant, a
+/// [`DynStory`](crate::dynamic::DynStory)'s check and a story's
+/// [`holds_as_provided`](super::Story::holds_as_provided) are given a
+/// `Probe<'_, AsProvided>`, so one check, written once, is each of them:
 ///
 /// ```
-/// # use alchemy_domain_test::context::CarriesFor;
 /// # use alchemy_domain_test::dynamic::DynStory;
 /// # use alchemy_domain_test::prelude::*;
-/// # use alchemy_domain_test::story::{Probe, Violation};
+/// # use alchemy_domain_test::story::{AsProvided, Probe, Violation};
 /// # use bank_domain::{AccountTotal, ForAccount};
 /// #[story]
-/// async fn the_total_is_answered<X: CarriesFor<(), AccountTotal>>(
-///     probe: &mut Probe<'_, X>,
-/// ) -> Result<(), Violation> {
+/// async fn the_total_is_answered(probe: &mut Probe<'_, AsProvided>) -> Result<(), Violation> {
 ///     probe.query(AccountTotal, ForAccount { account: "a-1" }).await?;
 ///     Ok(())
 /// }
 ///
-/// let _ = Story::new().holds("TheTotalIsAnswered", the_total_is_answered);
+/// let _ = Story::new().holds_as_provided("TheTotalIsAnswered", the_total_is_answered);
 /// let _ = DynStory::new().holds("TheTotalIsAnswered", the_total_is_answered);
 /// ```
 #[derive(Debug)]
