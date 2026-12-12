@@ -15,6 +15,7 @@ use alchemy_domain_test::verify::{RuleId, Standing};
 fn an_aggregate_is_proved_and_searched_in_one_call() {
     let not = Verify::new(&counters())
         .commands(count_and_clear())
+        .provide(super::Operator { admin: false })
         .prove(Prove::new(super::Counter))
         .run()
         .expect_err("Clear takes the count down");
@@ -25,11 +26,13 @@ fn an_aggregate_is_proved_and_searched_in_one_call() {
             "Counter.NeverGoesDown (transition) is broken: Clear { id: \"c-1\" } went from Counter/c-1 CounterState { count: 1 } to Counter/c-1 CounterState { count: 0 }",
             "  The sequence that breaks it, as a story:",
             "    Story::new()",
+            "        .provide(Operator { admin: false })",
             "        .when(Count { id: \"c-1\", by: 1 })",
             "        .when(Clear { id: \"c-1\" })",
             "Counter.OnlyAnAdminClears (transition) is broken: Clear { id: \"c-1\" } went from Counter/c-1 CounterState { count: 1 } to Counter/c-1 CounterState { count: 0 }",
             "  The sequence that breaks it, as a story:",
             "    Story::new()",
+            "        .provide(Operator { admin: false })",
             "        .when(Count { id: \"c-1\", by: 1 })",
             "        .when(Clear { id: \"c-1\" })",
             "",
@@ -41,6 +44,7 @@ fn an_aggregate_is_proved_and_searched_in_one_call() {
             "      Story::new()",
             "          .clock(\"1995-08-06T19:06:13.890Z\")",
             "          // from CounterState { count: 7786728566154084353 }, a state the rules allow",
+            "          .provide(Operator { admin: false })",
             "          .when(Count { id: \"\", by: 3479878695385726976 })  // dies: Int addition overflowed",
             "  212 sequences run",
         ]
@@ -78,6 +82,7 @@ impl Command for Pay {
     const NAME: &'static str = "Pay";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 
 #[derive(Clone, Debug, PartialEq, Symbolic, Message)]
@@ -92,6 +97,7 @@ impl Command for Reserve {
     const NAME: &'static str = "Reserve";
     type Rejection = NotEnough;
     type Reply = ();
+    type Context = ();
 }
 
 #[derive(Clone, Debug, PartialEq, Symbolic, Message)]
@@ -103,6 +109,7 @@ impl Command for Capture {
     const NAME: &'static str = "Capture";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 
 fn evolve(hold: &Hold, event: &EscrowEvent) -> Hold {

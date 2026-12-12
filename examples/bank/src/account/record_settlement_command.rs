@@ -16,6 +16,7 @@ impl Command for RecordSettlement {
     const NAME: &'static str = "RecordSettlement";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 
 impl Handles<RecordSettlement> for Account {

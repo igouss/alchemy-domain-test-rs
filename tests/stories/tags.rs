@@ -41,6 +41,7 @@ impl Command for OpenTab {
     const NAME: &'static str = "OpenTab";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 
 impl Handles<OpenTab> for Tab {
@@ -63,6 +64,7 @@ impl Command for NoteTab {
     const NAME: &'static str = "NoteTab";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 
 impl Handles<NoteTab> for Tab {

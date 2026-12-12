@@ -16,6 +16,7 @@ use bank_domain::*;
 fn routes_inputs_to_keys_and_writes_a_store_you_own() {
     let sam = Account::at("sam-1");
     Story::new()
+        .provide(CurrentActor::System("bank"))
         .given(&sam, [opened_by("sam")])
         .when(DepositMoney { account_id: "sam-1", amount: 50 })
         .then(&sam, [AccountEvent::MoneyDeposited { amount: 50, balance_after: 50 }])
@@ -83,6 +84,7 @@ fn appends_to_a_stream_once_per_input() {
     let sam = Account::at("sam-1");
     let kim = Account::at("kim-1");
     Story::new()
+        .provide(CurrentActor::System("bank"))
         .given(&sam, [opened_by("sam")])
         .given(&kim, [opened_by("kim")])
         .when(DepositMoney { account_id: "sam-1", amount: 50 })
@@ -330,6 +332,7 @@ fn a_projection_over_a_view_gets_its_events_and_state() {
         .unwrap();
     let a1 = Account::at("a-1");
     Story::new()
+        .provide(CurrentActor::System("bank"))
         .given(
             &a1,
             [opened_by("ann"), AccountEvent::MoneyDeposited { amount: 2000, balance_after: 2000 }],
@@ -340,7 +343,7 @@ fn a_projection_over_a_view_gets_its_events_and_state() {
             *rows.0.borrow()
                 == [
                     ("LargeMovements/a-1".to_string(), 1, "given".to_string(), 1),
-                    ("LargeMovements/a-1".to_string(), 2, "story:2".to_string(), 2),
+                    ("LargeMovements/a-1".to_string(), 2, "story:3".to_string(), 2),
                 ]
         })
         .check_on(&InMemory::new(model));

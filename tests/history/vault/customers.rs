@@ -41,6 +41,7 @@ impl Command for Register {
     const NAME: &'static str = "Register";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 
 impl Handles<Register> for Customer {
@@ -67,6 +68,7 @@ impl Command for Rename {
     const NAME: &'static str = "Rename";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 
 impl Handles<Rename> for Customer {
@@ -135,6 +137,7 @@ impl Query for WhoIs {
     type Input = Whose;
     type Output = Named;
     type Rejection = Never;
+    type Context = ();
 }
 
 impl Answers<WhoIs> for WhoIs {

@@ -137,10 +137,22 @@ fn a_caller_provides_its_services_over_the_hosts() {
     assert_eq!(receipt.reply, Balance { balance: 90 });
 }
 
+/// Sent through a host without the request context it declares, a command dies, naming it.
+#[test]
+#[story]
+fn a_command_sent_without_its_context_dies() {
+    let host = Host::builder(bank()).build().unwrap();
+    sams_account(&host);
+    assert_eq!(
+        host.send(withdraw(10)).unwrap_err().to_string(),
+        "WithdrawMoney needs the request context CurrentActor, and was sent without it"
+    );
+}
+
 #[test]
 #[story]
 fn a_rejected_command_is_not_kept_under_its_id() {
-    let host = Host::builder(bank()).build().unwrap();
+    let host = Host::builder(bank()).provide(CurrentActor::Customer("sam")).build().unwrap();
     sams_account(&host);
     let refused = host.send_with(withdraw(500), SendOptions::id("w-1"));
     assert_eq!(

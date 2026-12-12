@@ -67,6 +67,7 @@ impl Command for Increment {
     const NAME: &'static str = "Increment";
     type Rejection = TooBig;
     type Reply = Total;
+    type Context = ();
 }
 
 impl Handles<Increment> for Counter {
@@ -97,6 +98,7 @@ impl Command for Cap {
     const NAME: &'static str = "Cap";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 
 impl Handles<Cap> for Counter {
@@ -113,6 +115,8 @@ impl Handles<Cap> for Counter {
 #[derive(Clone, Debug, PartialEq, Message)]
 pub struct Operator(pub String);
 
+impl RequestContext for Operator {}
+
 #[derive(Clone, Debug, PartialEq, Message)]
 pub struct NotAnOperator;
 
@@ -125,6 +129,7 @@ impl Command for ResetCounter {
     const NAME: &'static str = "ResetCounter";
     type Rejection = NotAnOperator;
     type Reply = Total;
+    type Context = Operator;
 }
 
 impl Handles<ResetCounter> for Counter {
@@ -134,12 +139,10 @@ impl Handles<ResetCounter> for Counter {
     fn decide(
         _: &CounterState,
         _: &ResetCounter,
-        cx: &Cx<'_>,
+        cx: &Cx<'_, Operator>,
     ) -> Result<Vec<CounterEvent>, NotAnOperator> {
-        match cx.get::<Operator>() {
-            Some(Operator(by)) if by != "guest" => {
-                Ok(vec![CounterEvent::WasReset { by: by.clone() }])
-            }
+        match cx.context() {
+            Operator(by) if by != "guest" => Ok(vec![CounterEvent::WasReset { by: by.clone() }]),
             _ => Err(NotAnOperator),
         }
     }
@@ -158,6 +161,7 @@ impl Command for Remind {
     const NAME: &'static str = "Remind";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 
 impl Handles<Remind> for Counter {
@@ -250,6 +254,7 @@ impl Command for MakeMove {
     const NAME: &'static str = "MakeMove";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 
 impl Handles<MakeMove> for Move {

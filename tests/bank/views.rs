@@ -23,6 +23,7 @@ fn requested(from: &str, to: &str, amount: u32) -> TransferEvent {
 fn a_view_emits_events_with_its_state() {
     let a1 = Account::at("a-1");
     Story::new()
+        .provide(CurrentActor::System("bank"))
         .given(
             &a1,
             [
@@ -54,6 +55,7 @@ fn a_view_emits_events_with_its_state() {
 fn a_stateless_view_folds_another_views_events_and_state() {
     let a1 = Account::at("a-1");
     Story::new()
+        .provide(CurrentActor::System("bank"))
         .given(
             &a1,
             [opened_by("sam"), AccountEvent::MoneyDeposited { amount: 5000, balance_after: 5000 }],
@@ -106,6 +108,7 @@ fn a_policy_reacts_to_a_views_events_with_its_state() {
         .expect("a model");
     let a1 = Account::at("a-1");
     Story::new()
+        .provide(CurrentActor::System("bank"))
         .given(
             &a1,
             [

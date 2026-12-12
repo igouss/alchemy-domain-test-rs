@@ -258,7 +258,7 @@ impl Aggregate for Account {
                     (AccountState::Open(before), AccountState::Open(after))
                         if before.customer_id != after.customer_id =>
                     {
-                        matches!(CurrentActor::of(step.get()), CurrentActor::Agent(_))
+                        matches!(step.get(), Some(CurrentActor::Agent(_)))
                     }
                     _ => true,
                 }

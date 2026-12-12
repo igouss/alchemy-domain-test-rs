@@ -17,6 +17,7 @@ impl Query for CustomerAddress {
     type Input = OfCustomer;
     type Output = Option<Str>;
     type Rejection = Never;
+    type Context = ();
 }
 
 /// Answers [`CustomerAddress`] from the customer's contact details.

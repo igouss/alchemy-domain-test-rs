@@ -50,6 +50,7 @@ fn a_decisions_decide_reads_what_the_story_provides() {
     let refund = || RefundMoney { from: "a", to: "b", amount: 10 };
     Story::new()
         .given(&Account::at("a"), [deposited(100)])
+        .provide(CurrentActor { account: "b" })
         .when(refund())
         .rejected(NotOwner)
         .provide(CurrentActor { account: "a" })

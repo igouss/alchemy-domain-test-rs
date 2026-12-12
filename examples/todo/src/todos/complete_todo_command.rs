@@ -15,6 +15,7 @@ impl Command for CompleteTodo {
     const NAME: &'static str = "CompleteTodo";
     type Rejection = NoSuchTodo;
     type Reply = Todo;
+    type Context = ();
 }
 
 impl Sends<CompleteTodo> for TodoApp {

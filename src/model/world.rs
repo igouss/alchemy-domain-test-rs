@@ -12,6 +12,7 @@ use crate::view::{Emission, View};
 use std::any::TypeId;
 
 /// The whole model at one moment, as a model's rule reads it.
+#[derive(Clone, Copy)]
 pub struct World<'a> {
     pub(crate) model: &'a ModelDef,
     pub(crate) inner: &'a Inner,

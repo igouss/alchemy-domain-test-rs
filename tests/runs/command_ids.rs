@@ -33,6 +33,7 @@ impl Command for Add {
     const NAME: &'static str = "Add";
     type Rejection = Never;
     type Reply = i64;
+    type Context = ();
 }
 impl Handles<Add> for Counter {
     fn target(command: &Add) -> String {

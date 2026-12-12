@@ -56,12 +56,13 @@ impl Command for DepositMoney {
     const NAME: &'static str = "DepositMoney";
     type Rejection = DepositRejection;
     type Reply = Balance;
+    type Context = CurrentActor;   // who sends it, as upstream's middleware `provides`: sent without it, it dies
 }
 
 impl Handles<DepositMoney> for Account {
     fn target(command: &DepositMoney) -> String { command.account_id.to_string() }   // the instance it is for
-    fn decide(state: &AccountState, command: &DepositMoney, cx: &Cx<'_>) -> Result<Vec<AccountEvent>, DepositRejection> {
-        let open = state.open_for(&CurrentActor::of(cx.get()))?;   // open, and the caller's own unless staff: NotOpen, NotOwner
+    fn decide(state: &AccountState, command: &DepositMoney, cx: &Cx<'_, CurrentActor>) -> Result<Vec<AccountEvent>, DepositRejection> {
+        let open = state.open_for(cx.context())?;   // open, and the caller's own unless staff: NotOpen, NotOwner
         let max = Cents::new(10_000);
         if command.amount > max {
             return Err(DepositRejection::TooLarge { max });

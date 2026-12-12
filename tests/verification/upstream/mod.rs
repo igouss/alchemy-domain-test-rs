@@ -67,6 +67,7 @@ impl Command for Start {
     const NAME: &'static str = "Start";
     type Rejection = AlreadyStarted;
     type Reply = ();
+    type Context = ();
 }
 
 impl Handles<Start> for Chore {
@@ -97,6 +98,7 @@ impl Command for Nudge {
     const NAME: &'static str = "Nudge";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 
 impl Handles<Nudge> for Chore {
@@ -122,6 +124,7 @@ impl Command for Drop {
     const NAME: &'static str = "Drop";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 
 impl Handles<Drop> for Chore {

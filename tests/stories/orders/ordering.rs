@@ -48,6 +48,7 @@ impl Command for Write {
     const NAME: &'static str = "Write";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 
 impl Handles<Write> for Registry {
@@ -67,6 +68,7 @@ impl Command for Count {
     const NAME: &'static str = "Count";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 
 impl Handles<Count> for Registry {
@@ -87,6 +89,7 @@ impl Command for Batch {
     const NAME: &'static str = "Batch";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 
 impl Handles<Batch> for Registry {

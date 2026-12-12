@@ -30,6 +30,7 @@ impl Command for RequestCode {
     const NAME: &'static str = "RequestCode";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 
 impl Handles<RequestCode> for Door {
@@ -52,6 +53,7 @@ impl Command for RecordOutcome {
     const NAME: &'static str = "RecordOutcome";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 
 impl Handles<RecordOutcome> for Door {

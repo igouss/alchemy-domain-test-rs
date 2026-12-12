@@ -60,7 +60,7 @@ pub fn decide(
         ("now", js::int(cx.now().millis()).map_err(js::fault)?),
         ("commandId", cx.command_id().as_str().into()),
         ("version", version.map_err(js::fault)?),
-        ("services", services(def, |key| cx.service(key))),
+        ("services", services(def, |name| cx.named(name))),
         ("span", telemetry::context_js(cx.span())),
     ]);
     let def = &def.aggregates[aggregate];

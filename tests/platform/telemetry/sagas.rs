@@ -28,6 +28,7 @@ fn requested(amount: u32) -> TransferEvent {
 fn accounts(balance: u32) -> Story<WhiteBox> {
     let amount = Cents::new(balance);
     Story::new()
+        .provide(CurrentActor::System("bank"))
         .given(
             &Account::at("a-1"),
             [opened("sam"), AccountEvent::MoneyDeposited { amount, balance_after: amount.get() }],
@@ -71,7 +72,7 @@ fn a_saga_run_starts_its_own_trace_linked_to_the_policy_that_started_it() {
         vec![
             (DomainAttribute::Saga.into(), "ExecuteTransfer".into()),
             (DomainAttribute::Key.into(), "t-1".into()),
-            (DomainAttribute::CorrelationId.into(), "story:3".into()),
+            (DomainAttribute::CorrelationId.into(), "story:4".into()),
         ]
     );
     // The commands its steps send continue its trace and keep the flow.
@@ -82,10 +83,10 @@ fn a_saga_run_starts_its_own_trace_linked_to_the_policy_that_started_it() {
     ] {
         let send = one(&recorder, name);
         assert_eq!(parent(&send), Some(&run.context), "{name}");
-        assert_eq!(text(&send, DomainAttribute::CorrelationId).as_deref(), Some("story:3"));
+        assert_eq!(text(&send, DomainAttribute::CorrelationId).as_deref(), Some("story:4"));
     }
     let complete = one(&recorder, "Domain.decide Transfer.CompleteTransfer");
-    assert_eq!(text(&complete, DomainAttribute::CorrelationId).as_deref(), Some("story:3"));
+    assert_eq!(text(&complete, DomainAttribute::CorrelationId).as_deref(), Some("story:4"));
     let completed = [
         (DomainAttribute::Kind, "saga"),
         (DomainAttribute::Consumer, "ExecuteTransfer"),

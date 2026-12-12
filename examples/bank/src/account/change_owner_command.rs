@@ -20,6 +20,7 @@ impl Command for ChangeOwner {
     const NAME: &'static str = "ChangeOwner";
     type Rejection = ChangeOwnerRejection;
     type Reply = ();
+    type Context = CurrentActor;
 }
 
 impl Handles<ChangeOwner> for Account {
@@ -29,19 +30,19 @@ impl Handles<ChangeOwner> for Account {
     fn decide(
         state: &AccountState,
         command: &ChangeOwner,
-        cx: &Cx<'_>,
+        cx: &Cx<'_, CurrentActor>,
     ) -> Result<Vec<AccountEvent>, ChangeOwnerRejection> {
         let AccountState::Open(open) = state else {
             return Err(ChangeOwnerRejection::NotOpen);
         };
-        let by = CurrentActor::of(cx.get());
+        let by = cx.context();
         if !matches!(by, CurrentActor::Agent(_)) {
             return Err(ChangeOwnerRejection::NotPermitted);
         }
         Ok(vec![AccountEvent::OwnerChanged {
             previous: open.customer_id.clone(),
             customer_id: command.customer_id.clone(),
-            by,
+            by: by.clone(),
         }])
     }
     fn reply(_: &AccountState, _: &ChangeOwner) {}

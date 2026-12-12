@@ -10,6 +10,7 @@ use alchemy_domain_test::telemetry::{Counter, Histogram, Link, SpanKind};
 fn deposited_story() -> Recorder {
     let (story, recorder) = traced();
     Story::new()
+        .provide(CurrentActor::System("bank"))
         .given(
             &Account::at("a-1"),
             [opened("sam"), AccountEvent::MoneyDeposited { amount: 10, balance_after: 10 }],
@@ -25,7 +26,7 @@ fn ledger_batch(recorder: &Recorder) -> RecordedSpan {
     let mut batches: Vec<_> = recorder
         .named("Domain.projection Ledger")
         .into_iter()
-        .filter(|batch| text(batch, DomainAttribute::CorrelationId).as_deref() == Some("story:2"))
+        .filter(|batch| text(batch, DomainAttribute::CorrelationId).as_deref() == Some("story:3"))
         .collect();
     assert_eq!(batches.len(), 1, "{batches:?}");
     batches.remove(0)
@@ -46,7 +47,7 @@ fn a_projection_batch_links_to_the_commits_it_handles() {
         vec![Link {
             context: deposit.context.clone(),
             attributes: vec![
-                (DomainAttribute::CorrelationId.into(), "story:2"),
+                (DomainAttribute::CorrelationId.into(), "story:3"),
                 (DomainAttribute::Stream.into(), "Account/a-1"),
                 (DomainAttribute::Seq.into(), 3_i64.into()),
             ],
@@ -73,10 +74,10 @@ fn a_projection_batch_links_to_the_commits_it_handles() {
 fn a_single_flow_batch_keeps_its_correlation_id_and_lists_it() {
     let recorder = deposited_story();
     let batch = ledger_batch(&recorder);
-    assert_eq!(text(&batch, DomainAttribute::CorrelationId).as_deref(), Some("story:2"));
+    assert_eq!(text(&batch, DomainAttribute::CorrelationId).as_deref(), Some("story:3"));
     assert_eq!(
         batch.attribute(DomainAttribute::CorrelationIds),
-        Some(&vec!["story:2".to_string()].into())
+        Some(&vec!["story:3".to_string()].into())
     );
 }
 
@@ -113,8 +114,8 @@ fn a_view_fold_continues_the_commits_trace() {
             (DomainAttribute::Source.into(), "Account/a-1".into()),
             (DomainAttribute::Seq.into(), 3_i64.into()),
             (DomainAttribute::Event.into(), "MoneyDeposited".into()),
-            (DomainAttribute::CommandId.into(), "story:2".into()),
-            (DomainAttribute::CorrelationId.into(), "story:2".into()),
+            (DomainAttribute::CommandId.into(), "story:3".into()),
+            (DomainAttribute::CorrelationId.into(), "story:3".into()),
         ]
     );
     let folded = [

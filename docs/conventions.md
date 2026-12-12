@@ -31,7 +31,7 @@ that is not event-sourced, `examples/todo` (`todo-service`), with its commands a
   (`type Commands = (..)`, `sources.from::<Account>()`, `.writes::<AccountCard>()`,
   `waits.projection::<Ledger>()`, an app's `Commands` and `Queries`); a message whose value is its input (a
   command, an operation, a rewrite) where the call is given none (`.rewrite::<ForgetOwner>()`,
-  `.stub::<Score>()`, `.succeed::<Score>(..)`); and services (`cx.get::<CurrentActor>()`,
+  `.stub::<Score>()`, `.succeed::<Score>(..)`); and services (`step.get::<CurrentActor>()`,
   `.resource::<LedgerStore>(..)`).
 - What a block keeps per run (a store, a lease, an outbox) is held by a value each run builds with the factory
   it was registered with, over the run's `Resources`. A block that something names (a saga, a compaction, a

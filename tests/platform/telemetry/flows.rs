@@ -15,6 +15,7 @@ fn risky_withdrawal(story: &InMemory) {
     let opened =
         AccountEvent::AccountOpened { customer_id: "c-1", owner: "sam", tax_id: "tax-sam" };
     Story::new()
+        .provide(CurrentActor::System("bank"))
         .given(
             &a1,
             [opened, AccountEvent::MoneyDeposited { amount: 90_000, balance_after: 90_000 }],
@@ -62,11 +63,11 @@ fn a_commands_whole_flow_is_one_trace_with_one_correlation_id() {
     }
 
     // One correlation id, the story command's id, end to end.
-    assert_eq!(text(&withdrawal, DomainAttribute::CommandId).as_deref(), Some("story:2"));
+    assert_eq!(text(&withdrawal, DomainAttribute::CommandId).as_deref(), Some("story:3"));
     for span in [&send, &withdrawal, &policy, &freeze_send, &freeze] {
         assert_eq!(
             text(span, DomainAttribute::CorrelationId).as_deref(),
-            Some("story:2"),
+            Some("story:3"),
             "{}",
             span.name
         );
@@ -113,7 +114,7 @@ fn a_decide_span_carries_upstreams_attributes_and_an_event_per_event() {
                 DomainAttribute::CommandId.into(),
                 "policy FraudReview ← DailyOutflowExceeded (DailyOutflow/a-1#1):1".into()
             ),
-            (DomainAttribute::CorrelationId.into(), "story:2".into()),
+            (DomainAttribute::CorrelationId.into(), "story:3".into()),
             (DomainAttribute::Outcome.into(), "accepted".into()),
             (DomainAttribute::Events.into(), 1_i64.into()),
             (DomainAttribute::Version.into(), 4_i64.into()),
@@ -205,6 +206,7 @@ fn values(spans: &[RecordedSpan]) -> Vec<String> {
 fn a_rejection_is_an_outcome_not_an_error() {
     let (story, recorder) = traced();
     Story::new()
+        .provide(CurrentActor::System("bank"))
         .given(
             &Account::at("a-1"),
             [opened("sam"), AccountEvent::MoneyDeposited { amount: 10, balance_after: 10 }],
@@ -269,6 +271,7 @@ fn a_given_step_sends_and_decides_nothing() {
 fn counts_commands_by_outcome() {
     let (story, recorder) = traced();
     Story::new()
+        .provide(CurrentActor::System("bank"))
         .given(
             &Account::at("a-1"),
             [opened("sam"), AccountEvent::MoneyDeposited { amount: 10, balance_after: 10 }],

@@ -12,6 +12,7 @@ impl Command for FailTransfer {
     const NAME: &'static str = "FailTransfer";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 
 impl Handles<FailTransfer> for Transfer {

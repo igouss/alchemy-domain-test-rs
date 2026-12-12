@@ -11,6 +11,7 @@ fn the_wrong_rejection_reply_and_state_fail() {
     let a1 = Account::at("a-1");
     let failed = failure(
         &Story::new()
+            .provide(CurrentActor::System("bank"))
             .given(&a1, [opened()])
             .when(DepositMoney { account_id: "a-1", amount: 5 })
             .rejected(DepositRejection::NotOwner),
@@ -19,6 +20,7 @@ fn the_wrong_rejection_reply_and_state_fail() {
 
     let failed = failure(
         &Story::new()
+            .provide(CurrentActor::System("bank"))
             .given(&a1, [opened()])
             .when(DepositMoney { account_id: "a-1", amount: 5 })
             .replied(Balance { balance: 6 })

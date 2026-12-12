@@ -35,6 +35,7 @@ impl Command for Register {
     const NAME: &'static str = "Register";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 
 impl Handles<Register> for Customer {

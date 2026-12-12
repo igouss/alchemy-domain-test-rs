@@ -27,6 +27,7 @@ impl Command for RequestTransfer {
     const NAME: &'static str = "RequestTransfer";
     type Rejection = RequestRejection;
     type Reply = ();
+    type Context = CurrentActor;
 }
 
 impl Handles<RequestTransfer> for Transfer {
@@ -36,7 +37,7 @@ impl Handles<RequestTransfer> for Transfer {
     fn decide(
         state: &TransferState,
         command: &RequestTransfer,
-        cx: &Cx<'_>,
+        cx: &Cx<'_, CurrentActor>,
     ) -> Result<Vec<TransferEvent>, RequestRejection> {
         if !matches!(state, TransferState::New) {
             return Err(RequestRejection::AlreadyRequested);
@@ -48,7 +49,7 @@ impl Handles<RequestTransfer> for Transfer {
             from: command.from.clone(),
             to: command.to.clone(),
             amount: command.amount,
-            requested_by: CurrentActor::of(cx.get()),
+            requested_by: cx.context().clone(),
             needs_approval: command.amount >= APPROVAL_THRESHOLD,
         }])
     }

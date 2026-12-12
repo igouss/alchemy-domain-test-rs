@@ -38,8 +38,6 @@ pub enum Gap {
     /// A decision of the model reads the aggregate, and may record on it: a
     /// decision is not proved.
     Decision { aggregate: &'static str, decision: String },
-    /// `Verify` provides a service the proof takes as absent.
-    Service { service: &'static str },
 }
 
 impl fmt::Display for Gap {
@@ -52,10 +50,6 @@ impl fmt::Display for Gap {
             Gap::Decision { aggregate, decision } => write!(
                 f,
                 "the decision {decision} reads {aggregate} and may record on it, and a decision is not proved"
-            ),
-            Gap::Service { service } => write!(
-                f,
-                "Verify provides {service}, which the proof takes as absent: add .context::<{service}>()"
             ),
         }
     }

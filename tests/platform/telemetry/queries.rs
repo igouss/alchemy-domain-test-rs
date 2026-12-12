@@ -26,6 +26,7 @@ impl Matches<LedgerRow> for Row {
 fn deposits() -> Story<WhiteBox, After<DepositMoney>> {
     let account = Account::at("sam-1");
     Story::new()
+        .provide(CurrentActor::System("bank"))
         .given(&account, [opened("sam")])
         .when(DepositMoney { account_id: "sam-1", amount: 500 })
         .then(&account, [AccountEvent::MoneyDeposited { amount: 500, balance_after: 500 }])

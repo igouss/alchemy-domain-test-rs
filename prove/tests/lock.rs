@@ -6,8 +6,8 @@ use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::verify::{LockMode, NotVerified, Report};
 use std::path::PathBuf;
 
-/// One version of the gauge: the same names, other rules. Its proof
-/// declares who sets it (`Operator`), which a rule may read.
+/// One version of the gauge: the same names, other rules. `Set` declares
+/// who sets it (`Operator`), which a rule may read.
 macro_rules! gauge {
     ($version:ident, $invariant:literal, |$s:ident| $holds:expr, $transition:literal, |$step:ident| $keeps:expr) => {
         mod $version {
@@ -45,16 +45,22 @@ macro_rules! gauge {
             pub struct Operator {
                 pub admin: bool,
             }
+            impl RequestContext for Operator {}
             impl Command for Set {
                 const NAME: &'static str = "Set";
                 type Rejection = &'static str;
                 type Reply = ();
+                type Context = Operator;
             }
             impl Handles<Set> for Gauge {
                 fn target(_: &Set) -> String {
                     "g-1".to_string()
                 }
-                fn decide(s: &GaugeState, c: &Set, _: &Cx<'_>) -> Result<Vec<Int>, &'static str> {
+                fn decide(
+                    s: &GaugeState,
+                    c: &Set,
+                    _: &Cx<'_, Operator>,
+                ) -> Result<Vec<Int>, &'static str> {
                     if c.to < 20 || c.to > 100 || c.to < s.level {
                         return Err("out of range");
                     }
@@ -71,8 +77,9 @@ macro_rules! gauge {
                 let model = Model::builder("Gauges").aggregate(Gauge).build().unwrap();
                 Verify::new(&InMemory::new(model))
                     .commands([act(Set { to: 50 })])
+                    .provide(Operator { admin: false })
                     .walks(2, 3)
-                    .prove(Prove::new(Gauge).context::<Operator>())
+                    .prove(Prove::new(Gauge))
                     .lock(lock)
                     .lock_mode(mode)
             }
@@ -331,6 +338,7 @@ fn a_rule_no_prover_reads_is_kept_by_name() {
         let model = Model::builder("Gauges").aggregate(locked::Gauge);
         Verify::new(&InMemory::new(model.build().unwrap()))
             .commands([act(locked::Set { to: 50 })])
+            .provide(locked::Operator { admin: false })
             .walks(2, 3)
             .lock(file)
             .lock_mode(LockMode::Check)
@@ -367,7 +375,7 @@ fn a_rule_over_the_command_and_its_sender_is_locked_with_what_it_reads() {
     let file = lock_file("sender");
     passes(guarded::verify(&file, LockMode::Check).run());
     // A shape for each answer the rule read: whether the command is a `Set`,
-    // then whether an operator sent it, and whether they are an admin.
+    // then whether the operator who sent it, as `Set` declares, is an admin.
     let locked = format!(
         "{HEADER}rule Gauge.NeverDown transition
   shape 0
@@ -384,12 +392,7 @@ fn a_rule_over_the_command_and_its_sender_is_locked_with_what_it_reads() {
   var int before.level
   var int command.to
   holds false
-  shape 1.1.0
-  var int after.level
-  var int before.level
-  var int command.to
-  holds false
-  shape 1.1.1
+  shape 1.1
   var int after.level
   var int before.level
   var int command.to
@@ -426,8 +429,8 @@ fn a_rule_over_the_events_is_locked_with_what_decide_records() {
     let file = lock_file("events");
     passes(recorded::verify(&file, LockMode::Check).run());
     // The events are what `decide` records for a `Set` from `before`, at any
-    // time, under any id and version, sent by any operator or none: one
-    // shape for each, as `decide` may read who sent it.
+    // time, under any id and version, sent by any operator: one shape for an
+    // admin and one for not, as `decide` may read who sent it.
     let shape = |key: &str| {
         format!(
             "  shape {key}
@@ -443,7 +446,7 @@ fn a_rule_over_the_events_is_locked_with_what_decide_records() {
     };
     let locked = format!(
         "{HEADER}rule Gauge.EndsAtTheLevelSet transition
-{}{}{}end
+{}{}end
 rule Gauge.NonNegative invariant
   shape -
   var int state.level
@@ -451,8 +454,7 @@ rule Gauge.NonNegative invariant
 end
 ",
         shape("0"),
-        shape("1.0"),
-        shape("1.1")
+        shape("1")
     );
     assert_eq!(read(&file), locked);
     // The level after may be past the one set now: a weaker rule fails.
@@ -463,7 +465,7 @@ end
     assert_eq!(
         shown,
         [
-            "Gauge.EndsAtTheLevelSet says less than the rule locked in events.lock: GaugeState { level: _ } → GaugeState { level: _ } on Set { to: _ } recording [_] without Operator passes it now, and the locked rule refuses it",
+            "Gauge.EndsAtTheLevelSet says less than the rule locked in events.lock: GaugeState { level: _ } → GaugeState { level: _ } on Set { to: _ } recording [_] with Operator { admin: false } passes it now, and the locked rule refuses it",
             RELOCK,
             "",
             "  ✓ Gauge.NonNegative (invariant): proved, looked at 9 times",

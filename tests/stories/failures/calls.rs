@@ -10,6 +10,7 @@ fn a_call_step_that_fits_no_call_fails() {
     let a1 = Account::at("a-1");
     let base = || {
         Story::new()
+            .provide(CurrentActor::System("bank"))
             .given(
                 &a1,
                 [opened(), AccountEvent::MoneyDeposited { amount: 90_000, balance_after: 90_000 }],

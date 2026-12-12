@@ -10,6 +10,7 @@ impl Command for CancelStatement {
     const NAME: &'static str = "CancelStatement";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 
 impl Handles<CancelStatement> for StatementMailing {

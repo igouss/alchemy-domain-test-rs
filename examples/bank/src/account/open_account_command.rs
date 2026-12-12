@@ -23,6 +23,7 @@ impl Command for OpenAccount {
     const NAME: &'static str = "OpenAccount";
     type Rejection = OpenRejection;
     type Reply = ();
+    type Context = CurrentActor;
 }
 
 impl Handles<OpenAccount> for Account {
@@ -32,16 +33,16 @@ impl Handles<OpenAccount> for Account {
     fn decide(
         state: &AccountState,
         command: &OpenAccount,
-        cx: &Cx<'_>,
+        cx: &Cx<'_, CurrentActor>,
     ) -> Result<Vec<AccountEvent>, OpenRejection> {
         if !matches!(state, AccountState::Unopened) {
             return Err(OpenRejection::AlreadyOpen);
         }
-        let CurrentActor::Customer(customer_id) = CurrentActor::of(cx.get()) else {
+        let CurrentActor::Customer(customer_id) = cx.context() else {
             return Err(OpenRejection::NotACustomer);
         };
         Ok(vec![AccountEvent::AccountOpened {
-            customer_id,
+            customer_id: customer_id.clone(),
             owner: command.owner.clone(),
             tax_id: command.tax_id.clone(),
         }])

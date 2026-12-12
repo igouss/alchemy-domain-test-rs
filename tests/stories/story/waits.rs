@@ -30,6 +30,7 @@ impl Command for Tally {
     const NAME: &'static str = "Tally";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 
 impl Handles<Tally> for Tallies {
@@ -87,6 +88,7 @@ impl Command for PlaceOrder {
     const NAME: &'static str = "PlaceOrder";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 
 impl Handles<PlaceOrder> for Order {
@@ -109,6 +111,7 @@ impl Command for RecordCount {
     const NAME: &'static str = "RecordCount";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 
 impl Handles<RecordCount> for Order {

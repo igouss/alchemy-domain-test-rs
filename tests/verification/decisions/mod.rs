@@ -56,6 +56,7 @@ impl Command for Deposit {
     const NAME: &'static str = "Deposit";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 
 impl Handles<Deposit> for Account {
@@ -84,6 +85,7 @@ impl Command for TransferMoney {
     const NAME: &'static str = "TransferMoney";
     type Rejection = InsufficientFunds;
     type Reply = Balance;
+    type Context = ();
 }
 
 /// Takes from one account what it gives the other.
@@ -198,6 +200,7 @@ impl Command for RegisterCustomer {
     const NAME: &'static str = "RegisterCustomer";
     type Rejection = RegistrationRejection;
     type Reply = ();
+    type Context = ();
 }
 
 /// Registers a customer and claims their username, or neither.
@@ -240,6 +243,8 @@ pub struct CurrentActor {
     pub account: String,
 }
 
+impl RequestContext for CurrentActor {}
+
 #[derive(Clone, Debug, PartialEq, Message)]
 pub struct NotOwner;
 
@@ -254,6 +259,7 @@ impl Command for RefundMoney {
     const NAME: &'static str = "RefundMoney";
     type Rejection = NotOwner;
     type Reply = ();
+    type Context = CurrentActor;
 }
 
 #[derive(Debug)]
@@ -269,9 +275,9 @@ impl Decision for Refund {
     fn decide(
         (from, to): &mut Self::Reads,
         cmd: &RefundMoney,
-        cx: &Cx<'_>,
+        cx: &Cx<'_, CurrentActor>,
     ) -> Result<(), NotOwner> {
-        if cx.get::<CurrentActor>().is_none_or(|actor| actor.account != cmd.from) {
+        if cx.context().account != cmd.from {
             return Err(NotOwner);
         }
         from.record(AccountEvent::TransferSent { to: cmd.to.clone(), amount: cmd.amount });
@@ -300,6 +306,7 @@ impl Command for PayOut {
     const NAME: &'static str = "PayOut";
     type Rejection = InsufficientFunds;
     type Reply = PaidOut;
+    type Context = ();
 }
 
 /// Pays as many accounts as the command names.

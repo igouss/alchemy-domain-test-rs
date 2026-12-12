@@ -15,6 +15,7 @@ impl Query for TodoById {
     type Input = String;
     type Output = Todo;
     type Rejection = NoSuchTodo;
+    type Context = ();
 }
 
 impl Asks<TodoById> for TodoApp {

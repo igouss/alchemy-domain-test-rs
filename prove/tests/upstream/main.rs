@@ -48,6 +48,8 @@ pub struct Operator {
     pub admin: bool,
 }
 
+impl RequestContext for Operator {}
+
 /// A counter whose state is always one its invariant allows, and which
 /// still does two things it says it never does: `Clear` takes the count
 /// down, and anyone may send it.
@@ -95,13 +97,18 @@ impl Command for Count {
     const NAME: &'static str = "Count";
     type Rejection = Never;
     type Reply = ();
+    type Context = Operator;
 }
 
 impl Handles<Count> for Counter {
     fn target(command: &Count) -> String {
         command.id.to_string()
     }
-    fn decide(_: &CounterState, command: &Count, _: &Cx<'_>) -> Result<Vec<CounterEvent>, Never> {
+    fn decide(
+        _: &CounterState,
+        command: &Count,
+        _: &Cx<'_, Operator>,
+    ) -> Result<Vec<CounterEvent>, Never> {
         Ok(vec![CounterEvent::Counted { by: command.by }])
     }
     fn reply(_: &CounterState, _: &Count) {}
@@ -116,13 +123,18 @@ impl Command for Clear {
     const NAME: &'static str = "Clear";
     type Rejection = Never;
     type Reply = ();
+    type Context = Operator;
 }
 
 impl Handles<Clear> for Counter {
     fn target(command: &Clear) -> String {
         command.id.to_string()
     }
-    fn decide(counter: &CounterState, _: &Clear, _: &Cx<'_>) -> Result<Vec<CounterEvent>, Never> {
+    fn decide(
+        counter: &CounterState,
+        _: &Clear,
+        _: &Cx<'_, Operator>,
+    ) -> Result<Vec<CounterEvent>, Never> {
         Ok(if counter.count == 0 { Vec::new() } else { vec![CounterEvent::Cleared] })
     }
     fn reply(_: &CounterState, _: &Clear) {}

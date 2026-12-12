@@ -1,6 +1,7 @@
 //! Queries: a question a client asks across keys, answered from a store.
 
 use super::{Fault, Name, Val};
+use crate::context::ContextKey;
 use crate::message::Exit;
 use crate::message::Message;
 use crate::query::{Ask, Page, PageRequest, Take};
@@ -103,6 +104,8 @@ pub struct QuerySpec {
     pub(crate) ty: Option<TypeId>,
     /// What it waits for, each with the Rust type it was declared by.
     pub(crate) waits: Vec<(Wait, Option<TypeId>)>,
+    /// The request contexts it is asked with.
+    pub(crate) context: Vec<ContextKey>,
     pub(crate) build: QueryBuild,
 }
 
@@ -122,6 +125,7 @@ impl QuerySpec {
             name: name.into(),
             ty: None,
             waits: Vec::new(),
+            context: Vec::new(),
             build: QueryBuild::Single(Rc::new(build)),
         }
     }
@@ -137,6 +141,7 @@ impl QuerySpec {
             name: name.into(),
             ty: None,
             waits: Vec::new(),
+            context: Vec::new(),
             build: QueryBuild::Paged(Rc::new(build)),
         }
     }
@@ -148,6 +153,15 @@ impl QuerySpec {
     #[must_use]
     pub fn waits_for(mut self, read: Wait) -> QuerySpec {
         self.waits.push((read, None));
+        self
+    }
+
+    /// The request contexts it is asked with (what upstream's query
+    /// middleware `provides`): asked without one, it dies before it is
+    /// answered. Without it, none.
+    #[must_use]
+    pub fn context(mut self, declared: impl IntoIterator<Item = ContextKey>) -> QuerySpec {
+        self.context = declared.into_iter().collect();
         self
     }
 

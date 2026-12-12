@@ -28,6 +28,7 @@ impl Command for Go {
     const NAME: &'static str = "Go";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 impl Handles<Go> for Start {
     fn target(_: &Go) -> String {
@@ -62,6 +63,7 @@ impl Command for Close {
     const NAME: &'static str = "Close";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 impl Handles<Close> for Door {
     fn target(_: &Close) -> String {
@@ -80,6 +82,7 @@ impl Command for Knock {
     const NAME: &'static str = "Knock";
     type Rejection = Shut;
     type Reply = ();
+    type Context = ();
 }
 impl Handles<Knock> for Door {
     fn target(_: &Knock) -> String {
@@ -114,6 +117,7 @@ impl Command for Note {
     const NAME: &'static str = "Note";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 impl Handles<Note> for Log {
     fn target(command: &Note) -> String {

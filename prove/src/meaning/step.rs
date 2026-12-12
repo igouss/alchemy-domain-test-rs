@@ -3,7 +3,7 @@
 
 use super::Reading;
 use crate::explore;
-use crate::prove::{Entry, Shown, clock, decide_cx, sent};
+use crate::prove::{Context, Entry, Shown, clock, decide_cx, sent};
 use alchemy_domain_test::aggregate::{Aggregate, StepInputs};
 use alchemy_domain_test::dynamic::ServiceKey;
 use alchemy_domain_test::model::Services;
@@ -16,27 +16,38 @@ use std::rc::Rc;
 
 /// What a fresh step was taken with, each part made as a rule reads it: the
 /// command, once the rule asks whether it is of a type the aggregate lists
-/// (it is, any one of it, or it is not); each context it reads (absent, or
-/// any value); and the events, what `decide` records for the command from
-/// `before`, sent with those contexts.
+/// (it is, any one of it, or it is not); each request context it reads (any
+/// value when the command declares it, absent when it does not); and the
+/// events, what `decide` records for the command from `before`, sent with
+/// those contexts.
 pub(super) struct Fresh<'a, A: Aggregate> {
     reading: &'a Reading<'a, A>,
     before: &'a A::State,
     command: OnceCell<(&'a Entry<A>, Box<dyn Shown>)>,
-    /// The types the rule asked for that the command is not.
+    /// The commands the step's command is not: types the rule asked for
+    /// that it is not, and those that disagree with a context's presence.
     not: RefCell<Vec<TypeId>>,
+    /// Every request context a command the aggregate lists declares, each once.
+    known: Vec<&'a Context>,
     contexts: Vec<OnceCell<Option<Rc<dyn Shown>>>>,
     events: OnceCell<Vec<A::Event>>,
 }
 
 impl<'a, A: Aggregate> Fresh<'a, A> {
     pub(super) fn new(reading: &'a Reading<'a, A>, before: &'a A::State) -> Self {
+        let mut known: Vec<&Context> = Vec::new();
+        for context in reading.commands.iter().flat_map(|entry| &entry.contexts) {
+            if !known.iter().any(|seen| seen.of == context.of) {
+                known.push(context);
+            }
+        }
         Fresh {
             reading,
             before,
             command: OnceCell::new(),
             not: RefCell::new(Vec::new()),
-            contexts: reading.contexts.iter().map(|_| OnceCell::new()).collect(),
+            contexts: known.iter().map(|_| OnceCell::new()).collect(),
+            known,
             events: OnceCell::new(),
         }
     }
@@ -51,7 +62,7 @@ impl<'a, A: Aggregate> Fresh<'a, A> {
         if let Some(events) = self.events.get() {
             let _ = write!(text, " recording {events:?}");
         }
-        for (context, read) in self.reading.contexts.iter().zip(&self.contexts) {
+        for (context, read) in self.known.iter().zip(&self.contexts) {
             match read.get() {
                 Some(Some(value)) => {
                     let _ = write!(text, " with {value:?}");
@@ -84,9 +95,32 @@ impl<'a, A: Aggregate> Fresh<'a, A> {
         })
     }
 
-    /// The context at `at`, made as the rule or `decide` first reads it.
+    /// The context at `at`, made as the rule or `decide` first reads it:
+    /// any value when the step's command declares it, else absent.
     fn context(&self, at: usize) -> Option<&Rc<dyn Shown>> {
-        self.contexts[at].get_or_init(|| self.reading.contexts[at].alone()).as_ref()
+        self.contexts[at].get_or_init(|| self.declared(at).then(|| self.known[at].alone())).as_ref()
+    }
+
+    /// Whether the step's command declares the context at `at`: as the command
+    /// the rule read does, or else as the solver chooses among the commands
+    /// the step may still be, which it narrows to those that agree.
+    fn declared(&self, at: usize) -> bool {
+        let of = &self.known[at].of;
+        let declares = |entry: &Entry<A>| entry.contexts.iter().any(|context| context.of == *of);
+        if let Some((entry, _)) = self.command.get() {
+            return declares(entry);
+        }
+        let mut not = self.not.borrow_mut();
+        let (with, without): (Vec<&Entry<A>>, Vec<&Entry<A>>) = (self.reading.commands.iter())
+            .filter(|entry| !not.contains(&entry.id))
+            .partition(|entry| declares(entry));
+        let present = match (with.is_empty(), without.is_empty()) {
+            (true, _) => false,
+            (false, true) => true,
+            (false, false) => choose(2) == 1,
+        };
+        not.extend((if present { without } else { with }).iter().map(|entry| entry.id));
+        present
     }
 
     /// What `decide` records for the step's command from `before`, at any
@@ -98,9 +132,9 @@ impl<'a, A: Aggregate> Fresh<'a, A> {
         let now = clock();
         let sent = sent();
         let mut services = Services::default();
-        for (at, context) in self.reading.contexts.iter().enumerate() {
+        for (at, context) in self.known.iter().enumerate() {
             if let Some(value) = self.context(at) {
-                services = services.with_service(context.key.clone(), value.clone());
+                services = context.with_value(services, value.clone());
             }
         }
         let command: &dyn Any = &**command;
@@ -143,7 +177,7 @@ impl<A: Aggregate> StepInputs<A::Event> for Fresh<'_, A> {
     }
 
     fn service(&self, key: &ServiceKey) -> Option<&dyn Any> {
-        let at = self.reading.contexts.iter().position(|context| context.key == *key)?;
+        let at = self.known.iter().position(|context| context.of.key == *key)?;
         let value: &dyn Any = &**self.context(at)?;
         Some(value)
     }

@@ -16,6 +16,7 @@ fn deposits_and_replies_with_the_balance() {
             AccountEvent::AccountOpened { customer_id: "sam", owner: "sam", tax_id: "tax-sam" },
             AccountEvent::MoneyDeposited { amount: 50, balance_after: 50 },
         ])
+        .provide(CurrentActor::Customer("sam"))   // who sends what follows: `DepositMoney` declares it
         .when(DepositMoney { account_id: "a-1", amount: 100 })
         .then(&account, [AccountEvent::MoneyDeposited { amount: 100, balance_after: 150 }])
         .replied(Balance { balance: 150 })
@@ -54,7 +55,8 @@ variant without its enum, so the pasted story needs the variants in scope (`use 
 event, reply or answer that prints as a bare literal of one of this crate's types (an `Int` event's `[-1]`) is
 written as that type (`[Int::new(-1)]`). A redacted value prints `<redacted>`, never its value. A story `Verify`
 prints of a model defined at run time is written as a typed one; its commands are `Val`s, so it is rewritten as a
-`DynStory` (`.when(Val::new(..))`) to run. What `Verify` provides (`.provide(..)`) starts the story it prints.
+`DynStory` (`.when(Val::new(..))`) to run. The story `Verify` prints provides the request context each command
+was sent with (`.provide(..)`) before it, where it differs from the one provided before.
 
 `evolve` gets each event's `Envelope`: its instance, stream, number on the stream, commit time (`at()`),
 command id and correlation id (the flow it belongs to: see "Telemetry"), as upstream's does, for state kept by commit time (a daily limit, say). In a proof the commit time
@@ -64,7 +66,8 @@ time (see "Proving an aggregate's rules").
 `decide` gets a `Cx` besides the state and the command (upstream's `DecideContext`): the clock (`cx.now()`), the
 id the command was sent under (`cx.command_id()`, which its events' envelopes carry too), for an aggregate's
 command its instance's version before it (`cx.version()`: a decision reads each instance's from its slot), what
-was provided (`cx.get::<T>()`) and the decide span (`cx.annotate`). In a proof the id and the version are any.
+the request context the command declares (`cx.context()`) and the decide span (`cx.annotate`). In a proof the id
+and the version are any, and so is the request context.
 
 `rejected` and `replied` type-check against the last `when`: they take only that command's `Rejection` and `Reply`.
 
@@ -87,7 +90,7 @@ query's input, a saga's input and a signal's value are anything that converts in
 | `streamed(St, key, entries)` / `streamed_nothing(St, key)` | The next entries appended to a stream key since the last `streamed` on it (each a value or a pattern); later ones stay new. |
 | `query(Q, input, expected)` / `query_is` / `query_rejected` | Ask a query as the services provided so far: its answer matches (a value or a pattern), passes a check, or it refuses the caller (assert with `rejected` next; unasserted, the story fails). A paged query answers its first page at its default size. |
 | `query_page(Q, input, page, expected)` / `query_rows` / `query_page_is` / `query_page_rejected` | The same for one page of a paged query (`PageOptions::new().after(cursor).take(n)`); `query_rows` expects the page's rows. A query that answers one result has no pages: these do not compile for it. |
-| `provide(service)` / `provide_with(fn)` | Stands in for middleware: `decide` reads it with `cx.get::<T>()`. |
+| `provide(service)` / `provide_with(fn)` | Stands in for middleware: a command or a query that declares it (`type Context`) reads it with `cx.context()` (`ask.context()`); one sent without what it declares dies, naming it. |
 | `clock(at)` / `advance(Duration)` | Moves time forward, to a `Timestamp` or its RFC 3339 text (`"2026-01-02T09:00:00Z"`, or a date): scheduled commands and saga waits that are due fire. A time before the clock's, or text that is no time, fails the step. |
 | `call(\|op: &Op\| ..)`, `succeed` / `fail` / `die` | Check the arguments of a call to a stubbed operation, then answer it. `*_as("tag", ..)` when several wait. |
 | `returned::<Op>(v)` / `failed::<Op>(e)` / `died::<Op>()` | How a real call (through `InMemory::adapter` or `adapter_exit`) ended. |

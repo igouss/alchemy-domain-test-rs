@@ -44,10 +44,10 @@ impl Handles<SetAddress> for Lax {
     fn decide(
         _: &Contact,
         command: &SetAddress,
-        cx: &Cx<'_>,
+        cx: &Cx<'_, CurrentActor>,
     ) -> Result<Vec<ContactEvent>, NotYourAddress> {
-        if let CurrentActor::Customer(caller) = CurrentActor::of(cx.get())
-            && caller != command.customer_id
+        if let CurrentActor::Customer(caller) = cx.context()
+            && *caller != command.customer_id
         {
             return Err(NotYourAddress);
         }
@@ -77,7 +77,7 @@ fn the_contact_details_are_proved_in_the_search() {
             act(SetAddress { customer_id: "c-1", address: Sealed::plain("c-2", "2 Side St") }),
         ])
         .walks(5, 6)
-        .prove(Prove::new(ContactDetails).context::<CurrentActor>())
+        .prove(Prove::new(ContactDetails))
         .run()
         .unwrap_or_else(|not| panic!("{not}"));
     let id = RuleId::new("ContactDetails", "AnAddressIsSealedForItsCustomer");
@@ -96,10 +96,10 @@ fn the_contact_details_are_proved_in_the_search() {
 /// command"
 #[test]
 fn an_address_sealed_for_someone_else_is_shown_the_command() {
-    let kept = Prove::new(ContactDetails).context::<CurrentActor>().run();
+    let kept = Prove::new(ContactDetails).run();
     let verdict = kept.verdict("AnAddressIsSealedForItsCustomer", "SetAddress");
     assert!(verdict.is_some_and(Verdict::is_proved), "{kept}");
-    let lax = Prove::new(Lax).context::<CurrentActor>().run();
+    let lax = Prove::new(Lax).run();
     let Some(Verdict::Violated(found)) =
         lax.verdict("AnAddressIsSealedForItsCustomer", "SetAddress")
     else {

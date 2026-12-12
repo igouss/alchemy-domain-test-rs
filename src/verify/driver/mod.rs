@@ -93,6 +93,7 @@ impl Verify {
 /// #[story]
 /// fn main() {
 ///     Verify::driver(&InMemory::new(bank()))
+///         .provide(CurrentActor::Customer("sam"))
 ///         .commands([
 ///             act(DepositMoney { account_id: "a-1", amount: 50 }),
 ///             act(WithdrawMoney { account_id: "a-1", amount: 30 }),

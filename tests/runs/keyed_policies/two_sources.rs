@@ -30,6 +30,7 @@ impl Command for Deposit {
     const NAME: &'static str = "Deposit";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 
 impl Handles<Deposit> for Wallet {
@@ -69,6 +70,7 @@ impl Command for Send {
     const NAME: &'static str = "Send";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 
 impl Handles<Send> for Payment {
@@ -110,6 +112,7 @@ impl Command for Flag {
     const NAME: &'static str = "Flag";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 
 impl Handles<Flag> for Review {

@@ -53,6 +53,7 @@ impl Command for Copy {
     const NAME: &'static str = "Copy";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 
 impl Handles<Copy> for Gap {
@@ -74,6 +75,7 @@ impl Command for Lower {
     const NAME: &'static str = "Lower";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 
 impl Handles<Lower> for Gap {
@@ -186,6 +188,7 @@ impl Command for Go {
     const NAME: &'static str = "Go";
     type Rejection = Denied;
     type Reply = ();
+    type Context = ();
 }
 
 impl Handles<Go> for Deny {

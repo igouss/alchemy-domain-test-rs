@@ -12,14 +12,15 @@ use crate::meaning;
 use alchemy_domain_test::aggregate::{
     Aggregate, Command, Cx, Handles, Invariant, Step, StepInputs, Transition,
 };
-use alchemy_domain_test::dynamic::ServiceKey;
+use alchemy_domain_test::context::{
+    ContextKey, EachSymbolicContext, RequestContext, SymbolicContext,
+};
 use alchemy_domain_test::model::Services;
-use alchemy_domain_test::symbolic::{Symbolic, choose};
+use alchemy_domain_test::symbolic::Symbolic;
 use alchemy_domain_test::time::Timestamp;
 use alchemy_domain_test::verify::prover::{
-    CommandProof, Comparison, ContextType, ContextValue, Counterexample, Death,
-    EachSymbolicCommand, Fits, Meaning, Proof, Proven, Prover, Row, RuleProof, SymbolicCommands,
-    Verdict,
+    CommandProof, Comparison, ContextValue, Counterexample, Death, EachSymbolicCommand, Fits,
+    Meaning, Proof, Proven, Prover, Row, RuleProof, SymbolicCommands, Verdict,
 };
 use alchemy_domain_test::verify::{Action, RuleKind};
 use std::any::{Any, TypeId};
@@ -39,7 +40,7 @@ const ASSUMPTIONS: [&str; 4] = [
     "the clock reads any time from 1970-01-01T00:00:00Z to 2100-01-01T00:00:00Z, one per command: decide's cx.now() and every event's envelope.at(); it is not ordered after the times the state holds",
     "a time in a command or context is any time Timestamp::parse reads, from year 0000 to 9999; a time in a state too, which each command is proved to keep (the state stays one its type allows)",
     "decide's cx.command_id() is any id, and its cx.version() any version from 0; each event's envelope is Aggregate/proof, its number on the stream from 1, and command id \"proof\", committed at the clock's time",
-    "a request context decide or a transition reads is absent or any value of its type, for each .context::<T>(), and any value for each .provided::<T>(); one not declared is absent",
+    "a request context a command declares is any value of its type, for decide and the transitions alike; one it does not declare is absent",
 ];
 
 /// Proves an aggregate's invariants and transitions against every command
@@ -50,9 +51,7 @@ const ASSUMPTIONS: [&str; 4] = [
 /// ```
 /// # use alchemy_domain_prove::Prove;
 /// # use bank_domain::{Account, CurrentActor};
-/// let proof = Prove::new(Account)
-///     .context::<CurrentActor>()
-///     .run();
+/// let proof = Prove::new(Account).run();
 /// // No withdrawal overdraws an account, whatever its state and amount ...
 /// assert!(proof.verdict("NeverOverdrawn", "WithdrawMoney").unwrap().is_proved());
 /// // ... and, an amount never being negative, no deposit does.
@@ -62,7 +61,6 @@ const ASSUMPTIONS: [&str; 4] = [
 #[must_use = "nothing is proved until it is run"]
 pub struct Prove<A: Aggregate> {
     commands: Vec<Entry<A>>,
-    contexts: Vec<Context>,
     limits: Limits,
 }
 
@@ -70,19 +68,20 @@ impl<A: Aggregate> fmt::Debug for Prove<A> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Prove")
             .field("commands", &self.commands.iter().map(|entry| entry.name).collect::<Vec<_>>())
-            .field("contexts", &self.contexts.iter().map(|context| context.of).collect::<Vec<_>>())
             .field("limits", &self.limits)
             .finish()
     }
 }
 
 /// A command the aggregate lists: its name, its obligations, and, for a
-/// rule a lock reads, a fresh one and what `decide` records for it.
+/// rule a lock reads, a fresh one, the request contexts it declares, and
+/// what `decide` records for it.
 pub(crate) struct Entry<A: Aggregate> {
     name: &'static str,
     pub(crate) id: TypeId,
     explore: fn(&Plan<'_, A>, Rule<'_, A>) -> Explored,
     pub(crate) fresh: fn(&str) -> Box<dyn Shown>,
+    pub(crate) contexts: Vec<Context>,
     pub(crate) decide: Decide<A>,
 }
 
@@ -101,13 +100,13 @@ fn fresh<T: Symbolic + fmt::Debug + 'static>(name: &str) -> Box<dyn Shown> {
     Box::new(T::fresh(name))
 }
 
-/// An entry's `Decide`, for a `C`.
+/// An entry's `Decide`, for a `C`: none sent without a request context `C` declares.
 fn decided<A: Handles<C>, C: Command>(
     state: &A::State,
     command: &dyn Any,
     cx: &Cx<'_>,
 ) -> Option<Vec<A::Event>> {
-    A::decide(state, command.downcast_ref()?, cx).ok()
+    A::decide(state, command.downcast_ref()?, &cx.declaring().ok()?).ok()
 }
 
 /// Collects an entry for each command `A::Commands` lists, in the order listed.
@@ -120,65 +119,99 @@ where
     fn command<C: Command + Symbolic>(&mut self)
     where
         A: Handles<C>,
+        C::Context: SymbolicContext,
     {
         self.0.push(Entry {
             name: C::NAME,
             id: TypeId::of::<C>(),
             explore: explore_command::<A, C>,
             fresh: fresh::<C>,
+            contexts: contexts::<C::Context>(),
             decide: decided::<A, C>,
         });
     }
 }
 
-/// A request context `decide` or a transition may read: absent, or any value.
+/// Each request context of `X`, as a proof makes it fresh.
+pub(crate) fn contexts<X: SymbolicContext>() -> Vec<Context> {
+    struct Each(Vec<Context>);
+    impl EachSymbolicContext for Each {
+        fn context<T: RequestContext + Symbolic>(&mut self) {
+            self.0.push(Context::of::<T>());
+        }
+    }
+    let mut each = Each(Vec::new());
+    X::each(&mut each);
+    each.0
+}
+
+/// A request context a command declares: any value of its type, made fresh.
 pub(crate) struct Context {
-    pub(crate) of: ContextType,
-    pub(crate) key: ServiceKey,
-    /// Whether every command is sent with it, so that it is never absent.
-    always: bool,
+    pub(crate) of: ContextKey,
     /// The services with a fresh one added.
     with: fn(&str, Services) -> Services,
     /// The same, and the value as a report shows it.
     with_shown: fn(&str, Services) -> (Services, String),
     /// A fresh one alone.
     alone: fn(&str) -> Rc<dyn Shown>,
+    /// The services with one made `alone` added under its type.
+    put: fn(Services, Rc<dyn Any>) -> Services,
 }
 
 impl Context {
+    fn of<T: RequestContext + Symbolic>() -> Context {
+        fn with<T: Symbolic + 'static>(name: &str, services: Services) -> Services {
+            services.with(T::fresh(name))
+        }
+        fn with_shown<T: Symbolic + fmt::Debug + 'static>(
+            name: &str,
+            services: Services,
+        ) -> (Services, String) {
+            let value = T::fresh(name);
+            let shown = format!("{value:?}");
+            (services.with(value), shown)
+        }
+        Context {
+            of: ContextKey::of::<T>(),
+            with: with::<T>,
+            with_shown: with_shown::<T>,
+            alone: |name| Rc::new(T::fresh(name)),
+            put: |services, value| match value.downcast::<T>() {
+                Ok(value) => services.with_shared(value),
+                Err(_) => services,
+            },
+        }
+    }
+
     /// The name its fresh values' symbols are named after: `cx.CurrentActor`.
     pub(crate) fn symbol(&self) -> String {
         format!("cx.{}", self.of.name)
     }
 
-    /// Whether the path has it: always, or as the solver chooses.
-    fn present(&self) -> bool {
-        self.always || choose(2) == 1
-    }
-
-    /// The services with the context added, fresh, or not.
+    /// The services with a fresh one added.
     pub(crate) fn fresh(&self, services: Services) -> Services {
-        if self.present() { (self.with)(&self.symbol(), services) } else { services }
+        (self.with)(&self.symbol(), services)
     }
 
     /// The same, and the value as a report shows it: for a counterexample's concrete run.
     pub(crate) fn shown(&self, services: Services) -> (Services, ContextValue) {
-        if !self.present() {
-            return (services, ContextValue { name: self.of.name, value: None });
-        }
         let (services, value) = (self.with_shown)(&self.symbol(), services);
-        (services, ContextValue { name: self.of.name, value: Some(value) })
+        (services, ContextValue { name: self.of.name.to_string(), value })
     }
 
-    /// The context alone, fresh, or absent: for a rule a lock reads.
-    pub(crate) fn alone(&self) -> Option<Rc<dyn Shown>> {
-        self.present().then(|| (self.alone)(&self.symbol()))
+    /// A fresh one alone: for a rule a lock reads.
+    pub(crate) fn alone(&self) -> Rc<dyn Shown> {
+        (self.alone)(&self.symbol())
+    }
+
+    /// The services with `value`, one made [`alone`](Self::alone), added.
+    pub(crate) fn with_value(&self, services: Services, value: Rc<dyn Shown>) -> Services {
+        (self.put)(services, value)
     }
 }
 
 struct Plan<'a, A: Aggregate> {
     invariants: &'a [Invariant<A::State>],
-    contexts: &'a [Context],
     limits: Limits,
 }
 
@@ -223,47 +256,12 @@ where
     pub fn new(_: A) -> Self {
         let mut commands = Entries(Vec::new());
         A::Commands::each_symbolic(&mut commands);
-        Prove { commands: commands.0, contexts: Vec::new(), limits: Limits::default() }
+        Prove { commands: commands.0, limits: Limits::default() }
     }
 
-    /// A request context `decide` may read with `cx.get::<T>()`, and a
-    /// transition with `step.get::<T>()`: each proof takes it absent and any value.
-    pub fn context<T: Symbolic + fmt::Debug + 'static>(self) -> Self {
-        self.declare::<T>(false)
-    }
-
-    /// A request context every command is sent with, as upstream's command
-    /// middleware `provides` one: each proof takes it as any value, never absent.
-    pub fn provided<T: Symbolic + fmt::Debug + 'static>(self) -> Self {
-        self.declare::<T>(true)
-    }
-
-    fn declare<T: Symbolic + fmt::Debug + 'static>(mut self, always: bool) -> Self {
-        fn with<T: Symbolic + 'static>(name: &str, services: Services) -> Services {
-            services.with(T::fresh(name))
-        }
-        fn with_shown<T: Symbolic + fmt::Debug + 'static>(
-            name: &str,
-            services: Services,
-        ) -> (Services, String) {
-            let value = T::fresh(name);
-            let shown = format!("{value:?}");
-            (services.with(value), shown)
-        }
-        self.contexts.push(Context {
-            of: ContextType::of::<T>(),
-            key: ServiceKey::of::<T>(),
-            always,
-            with: with::<T>,
-            with_shown: with_shown::<T>,
-            alone: |name| Rc::new(T::fresh(name)),
-        });
-        self
-    }
-
-    /// What a lock reads the rules with: the commands and contexts a fresh step is made of.
+    /// What a lock reads the rules with: the commands a fresh step is made of.
     fn reading(&self) -> meaning::Reading<'_, A> {
-        meaning::Reading { commands: &self.commands, contexts: &self.contexts, limits: self.limits }
+        meaning::Reading { commands: &self.commands, limits: self.limits }
     }
 
     pub fn limits(mut self, limits: Limits) -> Self {
@@ -294,7 +292,7 @@ where
         let started = Instant::now();
         let invariants = A::invariants();
         let transitions = A::transitions();
-        let plan = Plan { invariants: &invariants, contexts: &self.contexts, limits: self.limits };
+        let plan = Plan { invariants: &invariants, limits: self.limits };
 
         let initial = invariants
             .iter()
@@ -348,7 +346,6 @@ where
                 commands,
                 fits,
                 rules,
-                contexts: self.contexts.iter().map(|c| c.of).collect(),
                 assumptions: ASSUMPTIONS.iter().map(ToString::to_string).collect(),
                 elapsed: started.elapsed(),
             },

@@ -62,7 +62,8 @@ Up: [README.md](../README.md)
   in-memory platform does. No suite of conformance/suites.mjs (story or verify, 34 files) names it, nor does any
   file beside them.
 - Of queries: `atLeast` (a story's reads are always caught up; `waitsFor` is declared and checked, and waits for
-  nothing), middleware (a story provides who asks as a service), and the wire round trip of the answer (types are
+  nothing), middleware (a query declares the request context its middleware would provide, `type Context`, and a
+  story provides it), and the wire round trip of the answer (types are
   the schema).
 - Of projections: upstream's `Options` (Projection.ts), which change how one runs, never what it means.
   `version` reruns a projection over history when its deployed store outlives a change to it (Kernel.ts
@@ -85,8 +86,8 @@ Up: [README.md](../README.md)
   Nor who reads: upstream's `validate` judges each read through an Api by its caller (the bank's `mustOwn` on
   `AccountSummary`, agents only on `AccountActivity`, a customer's own `CustomerDashboard`), and a read here
   has no caller to judge (`Host::view`, `Effects::view`, a story's view steps), so a view says nothing of who
-  may read it. A query does: its handler reads who asks (`Ask::get`), as the bank's `CustomerAddress` and
-  `AccountMovements` do.
+  may read it. A query does: it declares who asks (`type Context`) and its handler reads it (`Ask::context`), as
+  the bank's `CustomerAddress` and `AccountMovements` do.
 - Of streams: reads through an Api (`peek`, `watch`, `events`, `list` and their `validate`), and a key type a
   writer must share (keys are strings here).
 - Of telemetry: the spans of what is not ported (an Api's reads and the trace a live read carries to the server,

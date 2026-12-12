@@ -12,6 +12,7 @@ use bank_domain::*;
 fn a_rewrite_and_a_compaction_are_steps() {
     let sam = Account::at("sam-1");
     Story::new()
+        .provide(CurrentActor::System("bank"))
         .given(
             &sam,
             [opened("sam"), AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }],
@@ -48,6 +49,7 @@ fn a_rewrite_and_a_compaction_are_steps() {
 fn an_event_no_then_saw_before_a_rewrite_step_is_still_new_after_it() {
     let sam = Account::at("sam-1");
     Story::new()
+        .provide(CurrentActor::System("bank"))
         .given(&sam, [opened("sam")])
         .when(DepositMoney { account_id: "sam-1", amount: 100 })
         .rewrite(&sam, forget_sam())
@@ -95,6 +97,7 @@ fn a_projection_follows_a_rewrite_of_what_its_view_read() {
 fn a_projection_replaces_the_entries_it_appended_and_they_keep_their_seq() {
     let sam = Account::at("sam-1");
     Story::new()
+        .provide(CurrentActor::System("bank"))
         .given(
             &sam,
             [
@@ -152,6 +155,7 @@ fn a_projection_replaces_the_entries_it_appended_and_they_keep_their_seq() {
 fn a_removed_event_leaves_a_gap_and_the_instance_keeps_its_version() {
     let sam = Account::at("sam-1");
     Story::new()
+        .provide(CurrentActor::System("bank"))
         .given(
             &sam,
             [

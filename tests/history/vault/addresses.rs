@@ -40,11 +40,12 @@ fn an_address_sealed_under_someone_elses_key_is_refused() {
 fn a_plain_value_is_not_what_the_vault_seals() {
     let contact = ContactDetails::at("c-1");
     let failure = Story::new()
+        .provide(CurrentActor::Customer("c-1"))
         .when(SetAddress { customer_id: "c-1", address: Sealed::plain("c-1", "1 Main St") })
         .then(&contact, [ContactEvent::AddressSet { address: Sealed::plain("c-1", "1 Main St") }])
         .outcome_on(&InMemory::new(people()))
         .expect_err("the stored address is sealed");
-    assert_eq!(failure.step(), 2, "{failure}");
+    assert_eq!(failure.step(), 3, "{failure}");
 }
 
 #[test]

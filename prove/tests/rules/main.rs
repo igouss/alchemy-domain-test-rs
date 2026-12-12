@@ -9,6 +9,7 @@ macro_rules! command {
             const NAME: &'static str = stringify!($command);
             type Rejection = $rejection;
             type Reply = ();
+            type Context = ();
         }
     };
 }

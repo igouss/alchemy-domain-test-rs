@@ -24,6 +24,7 @@
 //! | Module | What it holds |
 //! |---|---|
 //! | [`aggregate`] | aggregates and the commands they decide: `Aggregate`, `Handles`, `Command`, `Cx`, `Envelope`, rules |
+//! | [`context`] | what a command or a query is sent with, such as who sends it: `RequestContext`, `Context` |
 //! | [`decision`] | commands decided against several instances at once: `Decision`, `Reads`, `Slot` |
 //! | [`view`] | read models keyed by what they are about: `View`, `Folds`, `Emitted` |
 //! | [`policy`] | "whenever this happens, do that": `Policy`, `Reacts`, `Trigger` |
@@ -59,6 +60,7 @@
 extern crate self as alchemy_domain_test;
 
 pub mod aggregate;
+pub mod context;
 pub mod decision;
 pub mod driver;
 pub mod dynamic;

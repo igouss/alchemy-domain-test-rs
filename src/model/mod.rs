@@ -31,6 +31,7 @@ mod builder;
 mod relation;
 mod world;
 
+use crate::context::ContextKey;
 use crate::dynamic::{
     AggregateSpec, CompactionSpec, DecisionSpec, Key, Name, OperationSpec, Origin, PolicySpec,
     ProjectionSpec, QuerySpec, RewriteSpec, SagaSpec, ServiceKey, StreamSpec, ViewSpec,
@@ -237,6 +238,18 @@ impl ModelDef {
         })
     }
 
+    /// The request contexts the command under `key` declares: none for one
+    /// nothing in the model decides.
+    pub(crate) fn context_of(&self, key: &Key) -> &[ContextKey] {
+        match self.command(key) {
+            Ok(DecidedBy::Aggregate { aggregate, command }) => {
+                &self.aggregates[aggregate].commands[command].declares.context
+            }
+            Ok(DecidedBy::Decision(at)) => &self.decisions[at].declares.context,
+            Err(_) => &[],
+        }
+    }
+
     /// The model has no block of this kind and name.
     pub fn absent(&self, kind: BlockKind, name: &str) -> NotInModel {
         NotInModel::Absent { model: self.name.clone(), kind, name: Name::new(name) }
@@ -269,17 +282,31 @@ impl Services {
         self.0.iter().map(|(key, value)| (key, &**value))
     }
 
+    /// Those of these services under a key `keep` takes.
+    pub(crate) fn only(&self, keep: impl Fn(&ServiceKey) -> bool) -> Services {
+        let kept = self.0.iter().filter(|(key, _)| keep(key));
+        Services(Rc::new(kept.map(|(key, value)| (key.clone(), value.clone())).collect()))
+    }
+
     /// These services, with one more (replacing an earlier one of its type).
     #[must_use]
     pub fn with<T: 'static>(self, value: T) -> Self {
-        self.with_service(ServiceKey::of::<T>(), Rc::new(value))
+        self.with_shared(Rc::new(value))
     }
 
-    /// These services, with one more under `key`, whatever its type
-    /// (replacing an earlier one under it).
+    /// The same, for a value shared with whoever else holds it.
     #[must_use]
-    pub fn with_service(mut self, key: ServiceKey, value: Rc<dyn Any>) -> Self {
-        self.insert(key, value);
+    pub fn with_shared<T: 'static>(mut self, value: Rc<T>) -> Self {
+        self.insert(ServiceKey::of::<T>(), value);
+        self
+    }
+
+    /// These services, with one more under `name`, whatever its type
+    /// (replacing an earlier one under it): how a host whose services are
+    /// named at run time provides one.
+    #[must_use]
+    pub fn with_named(mut self, name: Name, value: Rc<dyn Any>) -> Self {
+        self.insert(ServiceKey::Named(name), value);
         self
     }
     /// These services, with each of `over`'s (replacing one under its key).

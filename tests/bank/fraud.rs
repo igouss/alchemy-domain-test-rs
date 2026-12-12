@@ -91,6 +91,7 @@ fn race_the_account_is_closed_while_the_fraud_check_is_pending() {
 fn a_scoring_outage_freezes_nothing() {
     let a1 = Account::at("a-1");
     Story::new()
+        .provide(CurrentActor::System("bank"))
         .given(
             &a1,
             [opened("c-1"), AccountEvent::MoneyDeposited { amount: 90_000, balance_after: 90_000 }],

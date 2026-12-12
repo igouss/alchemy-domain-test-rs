@@ -61,6 +61,7 @@ impl Command for PayWithFee {
     const NAME: &'static str = "PayWithFee";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 
 /// Takes a fee of 1 that it gives no one: money is not conserved.

@@ -15,6 +15,7 @@ impl Query for TodoCounts {
     type Input = ();
     type Output = Counts;
     type Rejection = Never;
+    type Context = ();
 }
 
 impl Asks<TodoCounts> for TodoApp {

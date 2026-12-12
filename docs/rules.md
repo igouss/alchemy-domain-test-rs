@@ -11,9 +11,9 @@ instance), unless it enforces invariants (see "Enforcing invariants").
 
 A transition reads the `Step` a command took (upstream's `Transition`): the state before it and after its events
 (`before()`, `after()`), the command when it is a `C` (`command::<C>()`: `None` for any other, a decision's that
-recorded on the instance included), the events it recorded on the instance (`events()`), and a service it was
-sent with (`get::<T>()`, as `decide` reads it with `Cx::get`). A rule over two states reads only `before()` and
-`after()`:
+recorded on the instance included), the events it recorded on the instance (`events()`), and a request context
+it was sent with (`get::<T>()`: `None` when the step's command does not declare it; `decide` reads its own with
+`Cx::context`). A rule over two states reads only `before()` and `after()`:
 
 ```rust
 fn transitions() -> Vec<Transition<Self>> {
@@ -23,7 +23,7 @@ fn transitions() -> Vec<Transition<Self>> {
         }),
         Transition::new("OnlyAnAgentChangesTheOwner", |step| match (step.before(), step.after()) {
             (AccountState::Open(before), AccountState::Open(after)) if before.customer_id != after.customer_id => {
-                matches!(CurrentActor::of(step.get()), CurrentActor::Agent(_))
+                matches!(step.get(), Some(CurrentActor::Agent(_)))
             }
             _ => true,
         }),
@@ -38,6 +38,7 @@ ChangeOwner { .. } went from Account/a-1 Open(..) to Account/a-1 Open(..)`, and 
 ```rust
 Verify::new(&InMemory::new(bank()))
     .commands([act(DepositMoney { .. }), act(WithdrawMoney { .. })])
+    .provide(CurrentActor::Customer("sam"))   // who sends them: each declares it; another .provide is tried too
     .answers::<Score>([Ok(Scored { risk: 0.05 }), Ok(Scored { risk: 0.99 }), Err(ScoringUnavailable)])
     .check();
 ```
@@ -122,8 +123,8 @@ pub struct Turn { pub id: Str, #[symbolic(range = 1..=5)] pub level: Int }   // 
 
 Verify::new(&InMemory::new(bank()))
     .commands([act(DepositMoney { .. }), act(WithdrawMoney { .. })])
-    .prove(Prove::new(Account)                          // every command
-        .context::<CurrentActor>())                         // Account lists; a context absent, or any value
+    .provide(CurrentActor::Customer("sam"))
+    .prove(Prove::new(Account))                         // every command Account lists, with any value of each context it declares
     .require_proved([RuleId::new("Account", "NeverOverdrawn")])   // reads Account.NeverOverdrawn
     .lock("verify.lock")
     .check();
@@ -170,7 +171,6 @@ them as not followed. A counterexample shows the time it ran at, and its story s
     nothing (`nothing in the model Bank decides C`).
   - a decision of the model that reads the aggregate, and so may record on it (proving decisions is not
     ported: see "What is not ported")
-  - a service given with `.provide` that the proof does not vary with `.context::<T>()` (or `.provided::<T>()`)
 - `require_proved([..])` fails the verification for each named rule that is only checked, not looked at, or
   missing. A command that no state the invariants allow lets record an event (`accepted == Some(false)`) fails
   it too.

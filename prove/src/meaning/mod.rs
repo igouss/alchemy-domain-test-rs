@@ -4,7 +4,8 @@
 //! A rule's meaning is read by running it, as a proof does, over a fresh
 //! state (a transition: a fresh step, `before` and `after`, and what it was
 //! taken with made as the rule reads it: whether the command is of a type it
-//! asks for, and then any one of it; a context absent, or any value; the
+//! asks for, and then any one of it; a context any value when the command
+//! declares it, absent when it does not; the
 //! events, what `decide` records for the command from `before`). Each shape
 //! (the choices that built what the rule read: variants, presences, lengths,
 //! the command's type) gets the disjunction of the conditions of the paths
@@ -23,7 +24,7 @@
 mod step;
 
 use crate::explore::{self, End, Finished, Limits, Sort};
-use crate::prove::{Context, Entry, checked};
+use crate::prove::{Entry, checked};
 use alchemy_domain_test::aggregate::{Aggregate, Invariant, Step, Transition};
 use alchemy_domain_test::symbolic::Symbolic;
 use alchemy_domain_test::verify::prover::{Comparison, Meaning};
@@ -48,11 +49,10 @@ fn key(choices: &[usize]) -> String {
     }
 }
 
-/// What a lock reads an aggregate's rules with: the commands it lists and
-/// the request contexts its proof declares, to make a fresh step of.
+/// What a lock reads an aggregate's rules with: the commands it lists, each
+/// with the request contexts it declares, to make a fresh step of.
 pub(crate) struct Reading<'a, A: Aggregate> {
     pub(crate) commands: &'a [Entry<A>],
-    pub(crate) contexts: &'a [Context],
     pub(crate) limits: Limits,
 }
 

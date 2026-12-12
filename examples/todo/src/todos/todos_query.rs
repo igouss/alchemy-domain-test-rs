@@ -15,6 +15,7 @@ impl Query for Todos {
     type Input = ();
     type Output = Page<Todo>;
     type Rejection = Never;
+    type Context = ();
 }
 
 /// Two todos a page, three at most.

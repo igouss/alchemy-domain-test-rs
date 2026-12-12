@@ -18,6 +18,7 @@ fn a_story_with_one_order_runs_once() {
     let (story, recorder) = traced();
     let a1 = Account::at("a-1");
     Story::new()
+        .provide(CurrentActor::System("bank"))
         .given(
             &a1,
             [opened("sam"), AccountEvent::MoneyDeposited { amount: 90_000, balance_after: 90_000 }],
@@ -119,6 +120,7 @@ impl Command for Go {
     const NAME: &'static str = "Go";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 impl Handles<Go> for Start {
     fn target(_: &Go) -> String {
@@ -152,6 +154,7 @@ impl Command for Note {
     const NAME: &'static str = "Note";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 impl Handles<Note> for Log {
     fn target(_: &Note) -> String {

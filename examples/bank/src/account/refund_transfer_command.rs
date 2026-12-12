@@ -15,6 +15,7 @@ impl Command for RefundTransfer {
     const NAME: &'static str = "RefundTransfer";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 
 impl Handles<RefundTransfer> for Account {

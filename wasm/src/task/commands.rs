@@ -3,7 +3,7 @@
 use super::fx::Scheduling;
 use crate::def::ModelDef;
 use crate::shapes::{self, Provided};
-use alchemy_domain_test::dynamic::{ServiceKey, Val};
+use alchemy_domain_test::dynamic::Val;
 use alchemy_domain_test::effects::Effects;
 use std::rc::Rc;
 use wasm_bindgen::prelude::*;
@@ -12,7 +12,7 @@ use wasm_bindgen::prelude::*;
 pub(super) fn providing(def: &ModelDef, cx: &Effects, services: Provided) -> Effects {
     let mut cx = cx.clone();
     for (key, value) in services {
-        cx = cx.with_service(ServiceKey::Named(def.service(&key)), Rc::new(value));
+        cx = cx.with_named(def.service(&key), Rc::new(value));
     }
     cx
 }

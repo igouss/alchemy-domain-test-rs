@@ -40,6 +40,7 @@ impl Command for Climb {
     const NAME: &'static str = "Climb";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 
 impl Handles<Climb> for Climber {
@@ -61,6 +62,7 @@ impl Command for Rest {
     const NAME: &'static str = "Rest";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 
 impl Handles<Rest> for Climber {

@@ -18,8 +18,7 @@ mod unproved;
 mod verdict;
 
 use super::Action;
-use crate::message::short_type_name;
-use std::any::{Any, TypeId};
+use std::any::Any;
 
 /// What a panic says, as a [`Death`] reports it: its message, when it is one.
 #[must_use]
@@ -85,19 +84,4 @@ pub enum Comparison {
         state: String,
     },
     Unknown(String),
-}
-
-/// A request context a proof varies: absent, or any value of its type.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct ContextType {
-    pub id: TypeId,
-    pub name: &'static str,
-}
-
-impl ContextType {
-    /// The context of type `T`, named as a report shows it: `CurrentActor`.
-    #[must_use]
-    pub fn of<T: 'static>() -> ContextType {
-        ContextType { id: TypeId::of::<T>(), name: short_type_name::<T>() }
-    }
 }

@@ -15,6 +15,7 @@ impl Command for RemoveTodo {
     const NAME: &'static str = "RemoveTodo";
     type Rejection = NoSuchTodo;
     type Reply = ();
+    type Context = ();
 }
 
 impl Sends<RemoveTodo> for TodoApp {

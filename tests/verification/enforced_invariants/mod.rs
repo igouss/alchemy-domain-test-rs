@@ -57,6 +57,7 @@ impl Command for Fill {
     const NAME: &'static str = "Fill";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 
 impl Handles<Fill> for Purse {
@@ -80,6 +81,7 @@ impl Command for Spend {
     const NAME: &'static str = "Spend";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 
 impl Handles<Spend> for Purse {
@@ -106,6 +108,7 @@ impl Command for MoveMoney {
     const NAME: &'static str = "MoveMoney";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 
 #[derive(Debug)]
@@ -155,6 +158,7 @@ impl Command for PlaceOrder {
     const NAME: &'static str = "PlaceOrder";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 
 impl Handles<PlaceOrder> for Order {

@@ -107,6 +107,7 @@ impl Command for Pay {
     const NAME: &'static str = "Pay";
     type Rejection = Short;
     type Reply = ();
+    type Context = ();
 }
 
 /// Takes from one wallet what it gives the other.

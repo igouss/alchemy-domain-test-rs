@@ -1,7 +1,7 @@
 //! What a prover says of an aggregate: each command, each rule against
 //! each command, and how a proof prints.
 
-use super::{ContextType, Counterexample, Death, Verdict};
+use super::{Counterexample, Death, Verdict};
 use crate::verify::RuleKind;
 use std::any::TypeId;
 use std::fmt;
@@ -83,8 +83,6 @@ pub struct Proof {
     /// Whether the state stays one its type allows.
     pub fits: Fits,
     pub rules: Vec<RuleProof>,
-    /// The request contexts the proof varies.
-    pub contexts: Vec<ContextType>,
     /// What the proof takes for granted.
     pub assumptions: Vec<String>,
     pub elapsed: Duration,

@@ -35,6 +35,7 @@ impl Command for WithdrawMoney {
     const NAME: &'static str = "WithdrawMoney";
     type Rejection = WithdrawRejection;
     type Reply = Balance;
+    type Context = CurrentActor;
 }
 
 impl Handles<WithdrawMoney> for Account {
@@ -44,12 +45,12 @@ impl Handles<WithdrawMoney> for Account {
     fn decide(
         state: &AccountState,
         command: &WithdrawMoney,
-        cx: &Cx<'_>,
+        cx: &Cx<'_, CurrentActor>,
     ) -> Result<Vec<AccountEvent>, WithdrawRejection> {
         // What a trace of the withdrawal shows: the amount asked for and the
         // balance it was decided on. Read only when a story records it.
         cx.annotate("account.amount", command.amount.get());
-        let open = state.open_for(&CurrentActor::of(cx.get()))?;
+        let open = state.open_for(cx.context())?;
         cx.annotate("account.balance", open.balance);
         if let Some(reason) = &open.frozen {
             return Err(WithdrawRejection::Frozen { reason: reason.clone() });

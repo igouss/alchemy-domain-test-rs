@@ -11,6 +11,7 @@ impl Command for CompleteTransfer {
     const NAME: &'static str = "CompleteTransfer";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 
 impl Handles<CompleteTransfer> for Transfer {

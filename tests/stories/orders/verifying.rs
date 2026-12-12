@@ -63,26 +63,28 @@ fn verify_finds_the_sequence_that_breaks_a_rule() {
     pasted.then(&t1, expired).outcome_on(&buggy).expect("the pasted steps replay the break");
 }
 
+/// A value `Verify` is given of a request context no command declares
+/// would reach none of them: it is refused.
 #[test]
 #[story]
-fn a_service_verify_provides_starts_the_story_it_prints() {
-    use bank_domain::CurrentActor::{self, Customer};
+fn a_context_no_command_declares_is_refused() {
     let model = InMemory::new(trials_whose_expiry_ignores_conversion());
     let not = Verify::new(&model)
         .commands([act(start("t-1")), act(ConvertTrial { id: "t-1" })])
-        .provide(CurrentActor::Customer("sam"))
+        .provide(bank_domain::CurrentActor::Customer("sam"))
         .walks(0, 0)
         .run()
-        .expect_err("the planted bug is found");
-    // The story printed, pasted: it provides what Verify did.
-    let pasted = Story::new()
-        .provide(Customer("sam"))
-        .when(StartTrial { id: "t-1", email: "t-1@example.com" })
-        .when(ConvertTrial { id: "t-1" })
-        .clock("2026-01-15T00:00:00.000Z");
-    let written: Vec<String> =
-        (pasted.to_string().lines()).map(|line| format!("    {line}")).collect();
-    assert!(not.message.contains(&written.join("\n")), "{}", not.message);
+        .expect_err("no trial command declares an actor");
+    assert_eq!(
+        not.message,
+        [
+            "Verify provides CurrentActor, and no command given declares it as its request context",
+            "",
+            "  ? Trial.AConvertedTrialNeverExpires (transition): unseen, looked at 0 times",
+            "  0 sequences run",
+        ]
+        .join("\n")
+    );
 }
 
 #[test]
@@ -155,6 +157,7 @@ impl Command for Write {
     const NAME: &'static str = "Write";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 
 impl Handles<Write> for Pad {

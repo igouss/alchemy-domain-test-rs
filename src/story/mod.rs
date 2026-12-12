@@ -44,6 +44,7 @@
 /// fn main() {
 ///      Story::new()
 ///          .given(&Account::at("a-1"), [AccountEvent::AccountOpened { customer_id: "sam", owner: "sam", tax_id: "tax-sam" }])
+///          .provide(CurrentActor::Customer("sam"))
 ///          .when(DepositMoney { account_id: "a-1", amount: 100 })
 ///          .then(&Account::at("a-1"), [AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }])
 ///          .replied(Balance { balance: 100 })

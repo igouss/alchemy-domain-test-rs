@@ -5,6 +5,7 @@
 
 use super::list::{CommandList, EachCommand};
 use super::{Aggregate, Cx};
+use crate::context::{Context, sent_without};
 use crate::dynamic::{CommandSpec, Fault, StreamRef, Val};
 use crate::message::{Exit, Message, typed};
 use crate::runtime::Decided;
@@ -27,6 +28,13 @@ pub trait Command: Message {
     type Rejection: Message;
     /// What the sender gets back: `()` for nothing.
     type Reply: Message;
+    /// The request contexts it is sent with (what upstream's command
+    /// middleware `provides`): `()` for none, one [`RequestContext`], or a
+    /// tuple of them. `decide` reads them with [`Cx::context`]; it is sent
+    /// without one only to die before it is decided.
+    ///
+    /// [`RequestContext`]: crate::context::RequestContext
+    type Context: Context;
 }
 
 /// An aggregate's decision of one command. The aggregate lists the command
@@ -43,7 +51,7 @@ pub trait Handles<C: Command>: Aggregate {
     fn decide(
         state: &Self::State,
         command: &C,
-        cx: &Cx<'_>,
+        cx: &Cx<'_, C::Context>,
     ) -> Result<Vec<Self::Event>, C::Rejection>;
 
     /// The reply, from the state after the events.
@@ -155,7 +163,10 @@ fn command_spec<A: Handles<C>, C: Command>() -> CommandSpec {
         |command: &Val| Ok(A::target(typed::<C>(command, "a command")?)),
         |state: &Val, command: &Val, cx: &Cx<'_>| {
             let state = typed::<A::State>(state, "a state")?;
-            Ok(match A::decide(state, typed::<C>(command, "a command")?, cx) {
+            let cx = cx
+                .declaring::<C::Context>()
+                .map_err(|missing| Fault::new(sent_without(C::NAME, &missing).to_string()))?;
+            Ok(match A::decide(state, typed::<C>(command, "a command")?, &cx) {
                 Ok(events) => Exit::Success(events.into_iter().map(Val::new).collect()),
                 Err(rejection) => Exit::Failure(Val::new(rejection)),
             })
@@ -165,7 +176,7 @@ fn command_spec<A: Handles<C>, C: Command>() -> CommandSpec {
             Ok(Val::new(A::reply(state, typed::<C>(command, "a command")?)))
         },
     );
-    CommandSpec { ty: Some(TypeId::of::<C>()), ..spec }
+    CommandSpec { ty: Some(TypeId::of::<C>()), ..spec.context(C::Context::declared()) }
 }
 
 /// What `C` was decided as, as `C`'s: its receipt, or its rejection; or

@@ -98,6 +98,7 @@ impl Deciding<'_> {
         decision: &DecisionSpec,
         reads: Vec<SlotVal>,
     ) -> Result<Result<Vec<(usize, Val)>, Val>, Undecided> {
+        (decision.declares).sent(&decision.command, self.services).map_err(Undecided::Died)?;
         let mut recording = ReadsVal { reads, log: Rc::default() };
         let cx = Cx::traced(self.now(), &self.cause.command_id, self.services, self.span);
         let decided = (decision.decide)(&mut recording, self.command, &cx);

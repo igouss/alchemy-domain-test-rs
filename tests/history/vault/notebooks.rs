@@ -55,6 +55,7 @@ impl Command for Write {
     const NAME: &'static str = "Write";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 impl Handles<Write> for Notebook {
     fn target(command: &Write) -> String {
@@ -74,6 +75,7 @@ impl Command for Leak {
     const NAME: &'static str = "Leak";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 impl Handles<Leak> for Notebook {
     fn target(command: &Leak) -> String {

@@ -48,6 +48,7 @@ use super::{Driver, DriverFuture};
 ///                 AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 },
 ///             ],
 ///         )
+///         .provide(CurrentActor::Customer("sam"))
 ///         .when(WithdrawMoney { account_id: "a-1", amount: 30 })
 ///         .then(&account, [AccountEvent::MoneyWithdrawn { amount: 30, balance_after: 70 }])
 ///         .replied(Balance { balance: 70 })

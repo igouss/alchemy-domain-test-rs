@@ -13,6 +13,7 @@ impl Command for RequestStatement {
     const NAME: &'static str = "RequestStatement";
     type Rejection = AlreadyPending;
     type Reply = ();
+    type Context = ();
 }
 
 impl Handles<RequestStatement> for StatementMailing {

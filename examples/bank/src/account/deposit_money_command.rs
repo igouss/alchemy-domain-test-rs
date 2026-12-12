@@ -30,6 +30,7 @@ impl Command for DepositMoney {
     const NAME: &'static str = "DepositMoney";
     type Rejection = DepositRejection;
     type Reply = Balance;
+    type Context = CurrentActor;
 }
 
 impl Handles<DepositMoney> for Account {
@@ -39,9 +40,9 @@ impl Handles<DepositMoney> for Account {
     fn decide(
         state: &AccountState,
         command: &DepositMoney,
-        cx: &Cx<'_>,
+        cx: &Cx<'_, CurrentActor>,
     ) -> Result<Vec<AccountEvent>, DepositRejection> {
-        let open = state.open_for(&CurrentActor::of(cx.get()))?;
+        let open = state.open_for(cx.context())?;
         let max = Cents::new(10_000);
         if command.amount > max {
             return Err(DepositRejection::TooLarge { max });

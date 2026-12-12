@@ -305,13 +305,20 @@ fn decide_at(
         correlation_id: meta.correlation_id.clone(),
         trace: span.as_ref().map(|span| span.context().clone()),
     });
+    let declares = match at {
+        At::Aggregate { aggregate, command: at, .. } => {
+            &model.aggregates[*aggregate].commands[*at].declares
+        }
+        At::Decision { decision, .. } => &model.decisions[*decision].declares,
+    };
+    let services = declares.serving(services);
     let deciding = Deciding {
         rt,
         model,
         command,
         cause: &cause,
         fingerprint: meta.fingerprint.as_ref(),
-        services,
+        services: &services,
         span: span.as_ref(),
     };
     let decided = match at {

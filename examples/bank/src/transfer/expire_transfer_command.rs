@@ -13,6 +13,7 @@ impl Command for ExpireTransfer {
     const NAME: &'static str = "ExpireTransfer";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 
 impl Handles<ExpireTransfer> for Transfer {

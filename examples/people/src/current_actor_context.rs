@@ -8,3 +8,5 @@ pub enum CurrentActor {
     Customer(Str),
     System,
 }
+
+impl RequestContext for CurrentActor {}

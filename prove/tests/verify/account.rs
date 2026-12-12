@@ -67,7 +67,7 @@ fn the_account_is_proved_in_the_search() {
             act(FreezeAccount { account_id: "a-1", reason: "kyc" }),
         ])
         .walks(5, 6)
-        .prove(Prove::new(Account).context::<CurrentActor>())
+        .prove(Prove::new(Account))
         .run()
         .unwrap_or_else(|not| panic!("{not}"));
     for id in [

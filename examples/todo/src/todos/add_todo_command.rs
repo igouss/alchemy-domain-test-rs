@@ -22,6 +22,7 @@ impl Command for AddTodo {
     const NAME: &'static str = "AddTodo";
     type Rejection = AddRejection;
     type Reply = Todo;
+    type Context = ();
 }
 
 impl Sends<AddTodo> for TodoApp {

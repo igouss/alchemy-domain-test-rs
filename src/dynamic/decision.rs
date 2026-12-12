@@ -3,6 +3,7 @@
 use super::declared::{Declares, Tags};
 use super::{Fault, Name, StepVal, StreamRef, TransitionSpec, Val};
 use crate::aggregate::Cx;
+use crate::context::ContextKey;
 use crate::verify::RuleId;
 use std::any::TypeId;
 use std::cell::RefCell;
@@ -194,6 +195,14 @@ impl DecisionSpec {
     #[must_use]
     pub fn rejects<N: Into<Name>>(mut self, tags: impl IntoIterator<Item = N>) -> DecisionSpec {
         self.declares.rejects = Tags::of(tags);
+        self
+    }
+
+    /// The request contexts its command is sent with: sent without one, it
+    /// dies before it is decided. Without it, none.
+    #[must_use]
+    pub fn context(mut self, declared: impl IntoIterator<Item = ContextKey>) -> DecisionSpec {
+        self.declares.context = declared.into_iter().collect();
         self
     }
 

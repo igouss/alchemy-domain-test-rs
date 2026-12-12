@@ -85,6 +85,7 @@ impl Command for JoinClub {
     const NAME: &'static str = "JoinClub";
     type Rejection = NotFree;
     type Reply = ();
+    type Context = ();
 }
 
 /// A member who is out takes a free seat: both are recorded, or neither.
@@ -119,6 +120,7 @@ impl Command for LeaveClub {
     const NAME: &'static str = "LeaveClub";
     type Rejection = NotSeated;
     type Reply = ();
+    type Context = ();
 }
 
 /// A member gives up the seat they hold.
@@ -156,6 +158,7 @@ impl Command for ClearSeat {
     const NAME: &'static str = "ClearSeat";
     type Rejection = NotSeated;
     type Reply = ();
+    type Context = ();
 }
 
 /// Frees a seat and tells nobody: the member in it still says they hold it.

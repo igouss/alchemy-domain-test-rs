@@ -59,6 +59,7 @@ impl Command for Debit {
     const NAME: &'static str = "Debit";
     type Rejection = Insufficient;
     type Reply = ();
+    type Context = ();
 }
 impl Handles<Debit> for Wallet {
     fn target(command: &Debit) -> String {
@@ -87,6 +88,7 @@ impl Command for Credit {
     const NAME: &'static str = "Credit";
     type Rejection = NotOpen;
     type Reply = ();
+    type Context = ();
 }
 impl Handles<Credit> for Wallet {
     fn target(command: &Credit) -> String {
@@ -115,6 +117,7 @@ impl Command for Refund {
     const NAME: &'static str = "Refund";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 impl Handles<Refund> for Wallet {
     fn target(command: &Refund) -> String {
@@ -155,6 +158,7 @@ impl Command for RequestTransfer {
     const NAME: &'static str = "RequestTransfer";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 impl Handles<RequestTransfer> for Transfer {
     fn target(command: &RequestTransfer) -> String {
@@ -179,6 +183,7 @@ impl Command for CancelTransfer {
     const NAME: &'static str = "CancelTransfer";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 impl Handles<CancelTransfer> for Transfer {
     fn target(command: &CancelTransfer) -> String {

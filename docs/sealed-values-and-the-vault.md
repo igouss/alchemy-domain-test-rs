@@ -29,6 +29,7 @@ ask.open(&address)
 // A saga forgets a customer; a story does the same with a step.
 cx.shred("c-1").await;
 Story::new()
+    .provide(CurrentActor::Customer("c-1"))
     .when(set_address)
     .then(&contact, [ContactEvent::AddressSet { address: Sealed::in_test("c-1", "1 Main St") }])
     .shred("c-1")

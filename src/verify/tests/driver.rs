@@ -19,6 +19,7 @@ impl Command for Bump {
     const NAME: &'static str = "Bump";
     type Rejection = Never;
     type Reply = i64;
+    type Context = ();
 }
 
 struct Total;
@@ -28,6 +29,7 @@ impl Query for Total {
     type Input = ();
     type Output = i64;
     type Rejection = Never;
+    type Context = ();
 }
 
 /// A query no driver here answers.
@@ -38,6 +40,7 @@ impl Query for Missing {
     type Input = ();
     type Output = i64;
     type Rejection = Never;
+    type Context = ();
 }
 
 /// A total that replies with itself after each bump, times the factor its
@@ -342,6 +345,7 @@ impl Command for Hello {
     const NAME: &'static str = "Hello";
     type Rejection = Anonymous;
     type Reply = String;
+    type Context = ();
 }
 
 struct Who;
@@ -351,6 +355,7 @@ impl Query for Who {
     type Input = ();
     type Output = String;
     type Rejection = Anonymous;
+    type Context = ();
 }
 
 /// Greets its caller by name, and says who calls; refuses one with none.

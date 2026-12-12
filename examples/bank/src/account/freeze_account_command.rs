@@ -28,6 +28,7 @@ impl Command for FreezeAccount {
     const NAME: &'static str = "FreezeAccount";
     type Rejection = FreezeRejection;
     type Reply = ();
+    type Context = CurrentActor;
 }
 
 impl Handles<FreezeAccount> for Account {
@@ -37,12 +38,14 @@ impl Handles<FreezeAccount> for Account {
     fn decide(
         state: &AccountState,
         command: &FreezeAccount,
-        cx: &Cx<'_>,
+        cx: &Cx<'_, CurrentActor>,
     ) -> Result<Vec<AccountEvent>, FreezeRejection> {
-        let by = CurrentActor::of(cx.get());
-        Ok(match state.open_for(&by)?.frozen {
+        let by = cx.context();
+        Ok(match state.open_for(by)?.frozen {
             Some(_) => vec![],
-            None => vec![AccountEvent::AccountFrozen { reason: command.reason.clone(), by }],
+            None => {
+                vec![AccountEvent::AccountFrozen { reason: command.reason.clone(), by: by.clone() }]
+            }
         })
     }
     fn reply(_: &AccountState, _: &FreezeAccount) {}

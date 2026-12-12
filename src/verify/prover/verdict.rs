@@ -4,20 +4,17 @@
 use crate::story::ScriptStep;
 use std::fmt;
 
-/// A request context as a counterexample has it.
+/// A request context the command of a counterexample declares, as it was sent with it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ContextValue {
-    pub name: &'static str,
-    /// The value, as `{:?}` shows it; `None` when it is absent.
-    pub value: Option<String>,
+    pub name: String,
+    /// The value, as `{:?}` shows it.
+    pub value: String,
 }
 
 impl fmt::Display for ContextValue {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match &self.value {
-            Some(value) => write!(f, "{} = {value}", self.name),
-            None => write!(f, "{} absent", self.name),
-        }
+        write!(f, "{} = {}", self.name, self.value)
     }
 }
 

@@ -2,6 +2,7 @@
 //! or a host's embedder does: the run's own handler answers, in a span of
 //! its own, and is counted by outcome.
 
+use crate::context::{asked_without, unprovided};
 use crate::dynamic::{BuiltQuery, Fault, Name, Val};
 use crate::message::Exit;
 use crate::model::Services;
@@ -42,16 +43,17 @@ pub(crate) fn ask(rt: &Shared, asking: Asking<'_>) -> Result<Exit<Val, Val>, Fau
         attributes: vec![(DomainAttribute::Query.into(), name.as_str().into())],
         at: rt.now().into(),
     });
+    let sent = unprovided(&model.queries[query].context, services);
     let answer = {
         let inner = rt.state();
-        let ask =
-            Ask { world: inner.world(model), services, now: inner.now.into(), span: span.as_ref() };
-        match &handlers.queries[query] {
+        let ask = Ask::new(inner.world(model), services, inner.now.into(), span.as_ref());
+        match (sent, &handlers.queries[query]) {
+            (Some(missing), _) => Ok(Exit::Die(asked_without(name, missing))),
             // A query that answers one result reads no page options, as
             // upstream's host reads none for a query that is not paged.
-            BuiltQuery::Single(handle) => handle(input, &ask),
+            (None, BuiltQuery::Single(handle)) => handle(input, &ask),
             // Clamped to the page sizes of the run's own implementation.
-            BuiltQuery::Paged(paged) => {
+            (None, BuiltQuery::Paged(paged)) => {
                 let request =
                     PageRequest { after: page.after.clone(), take: paged.take.clamp(page.take) };
                 (paged.answer)(input, &request, &ask).map(|exit| match exit {

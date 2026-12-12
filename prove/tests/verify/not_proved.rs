@@ -1,8 +1,8 @@
 //! What keeps a rule from being proved, and says so: a decision that reads
-//! the aggregate, a service the proof does not vary, the command that breaks
-//! it, and a command never accepted.
+//! the aggregate, the command that breaks it, and a command never accepted;
+//! and a request context a command declares, which `Verify` needs a value of.
 
-use super::{Deposit, Ledger, LedgerEvent, LedgerState, Withdraw, moves, rule, rule_standing};
+use super::{Deposit, Ledger, LedgerEvent, LedgerState, Withdraw, rule, rule_standing};
 use alchemy_domain_prove::Prove;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::verify::prover::Verdict;
@@ -68,6 +68,7 @@ impl Command for Rebalance {
     const NAME: &'static str = "Rebalance";
     type Rejection = &'static str;
     type Reply = ();
+    type Context = ();
 }
 
 /// Reads two ledgers, and records nothing: hosting it is enough.
@@ -119,37 +120,62 @@ fn a_decision_that_reads_the_aggregate_keeps_a_rule_checked() {
     );
 }
 
-/// Who sends a command: a request context.
+/// Who pays in: a request context `Pay` declares.
 #[derive(Clone, Debug, PartialEq, Symbolic, Message)]
 pub struct Teller {
     pub name: Str,
 }
 
+impl RequestContext for Teller {}
+
+ledger!(Tills, Pay);
+
+/// Paid in at a till, by a teller: it declares who sends it.
+#[derive(Clone, Debug, PartialEq, Symbolic, Message)]
+pub struct Pay;
+
+impl Command for Pay {
+    const NAME: &'static str = "Pay";
+    type Rejection = &'static str;
+    type Reply = ();
+    type Context = Teller;
+}
+
+impl Handles<Pay> for Tills {
+    fn target(_: &Pay) -> String {
+        "one".to_string()
+    }
+    fn decide(
+        s: &LedgerState,
+        _: &Pay,
+        _: &Cx<'_, Teller>,
+    ) -> Result<Vec<LedgerEvent>, &'static str> {
+        Ok(vec![LedgerEvent::Moved { balance: s.balance }])
+    }
+    fn reply(_: &LedgerState, _: &Pay) {}
+}
+
+/// The proof and `Verify` read the same declaration: the proof sends `Pay`
+/// with any teller, and `Verify` needs one to send it with.
 #[test]
 #[story]
-fn a_service_the_proof_does_not_vary_keeps_a_rule_checked() {
-    let report = moves()
-        .provide(Teller { name: "ann" })
-        .prove(Prove::new(Ledger))
-        .run()
-        .unwrap_or_else(|not| panic!("{not}"));
-    let rule = rule(&report, &RuleId::new("Ledger", "NonNegative"));
-    assert_eq!(rule.standing, Standing::Checked);
-    assert!(matches!(
-        &rule.unproved,
-        Some(Unproved::NotCovered(Gap::Service { service: "Teller" }))
-    ));
+fn a_context_a_command_declares_needs_a_value_to_verify_with() {
+    let tills =
+        || Verify::new(&alone(Tills)).commands([act(Pay)]).walks(5, 6).prove(Prove::new(Tills));
+    let not = tills().run().expect_err("no teller is given");
     assert_eq!(
-        report.to_string(),
-        "  ✓ Ledger.NonNegative (invariant): checked, looked at 21 times\n      not proved: Verify provides Teller, which the proof takes as absent: add .context::<Teller>()\n  17 sequences run"
+        not.message,
+        [
+            "Pay needs the request context Teller: give Verify a value of it with .provide(..)",
+            "",
+            "  ✓ Tills.NonNegative (invariant): proved, looked at 0 times",
+            "  0 sequences run",
+        ]
+        .join("\n")
     );
-    // Declared, it is varied, and the rule is proved.
-    let report = moves()
-        .provide(Teller { name: "ann" })
-        .prove(Prove::new(Ledger).context::<Teller>())
-        .run()
-        .unwrap_or_else(|not| panic!("{not}"));
-    assert_eq!(rule_standing(&report, &RuleId::new("Ledger", "NonNegative")), Standing::Proved);
+    let report =
+        tills().provide(Teller { name: "ann" }).run().unwrap_or_else(|not| panic!("{not}"));
+    assert_eq!(rule_standing(&report, &RuleId::new("Tills", "NonNegative")), Standing::Proved);
 }
 
 #[test]

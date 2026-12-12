@@ -92,7 +92,9 @@ impl Verify {
     }
 
     /// Why no sequence can run: the model its handlers refuse (upstream's
-    /// Layer would not build), and each command given that nothing in it decides.
+    /// Layer would not build), each command given that nothing in it decides,
+    /// each request context a command given declares that no value is given
+    /// of, and each value given of a context no command given declares.
     fn unrunnable(&self) -> Vec<String> {
         let model = &self.of.config.model.0;
         let refused = match refusal(model) {
@@ -102,7 +104,8 @@ impl Verify {
         let undecided = self.actions.iter().filter_map(|action| {
             model.command(&action.sending.key).err().map(|problem| problem.to_string())
         });
-        refused.into_iter().chain(undecided).collect()
+        let unprovided = self.of.contexts.unmatched(model, &self.actions);
+        refused.into_iter().chain(undecided).chain(unprovided).collect()
     }
 }
 
@@ -139,7 +142,6 @@ impl Runs for ModelRuns<'_> {
     ) -> Result<(), Stopped> {
         let rt = new_runtime(self.of.config.model.0.clone(), self.wiring.clone(), START)
             .map_err(|error| Stopped::new(ModelProperty::Settles, error.to_string(), &[]))?;
-        done.trace.extend(self.of.shown_services.iter().cloned().map(Did::Provided));
         let result = self.steps(&rt, length, picks, done).await;
         for (rule, seen) in &rt.state().seen {
             done.look_times(Looked::Held(rule.clone()), *seen);
@@ -260,13 +262,17 @@ impl ModelRuns<'_> {
         picks: &mut dyn Picker,
         done: &mut Done<Self>,
     ) -> Result<(), Stopped> {
+        let model = &self.of.config.model.0;
+        let mut provided = Vec::new();
         for n in 0..length {
             let Action { sending, at } = &self.actions[picks.pick(self.actions.len())];
             if let Some(at) = at {
                 self.clock(rt, Moment::of(*at), picks, done).await?;
             }
+            let services =
+                self.of.contexts.pick(model, &sending.key, &mut provided, picks, &mut done.trace);
             done.doing = Some(sending.clone());
-            let sent = (sending.send(rt, &format!("verify:{}", n + 1), &self.of.services))
+            let sent = (sending.send(rt, &format!("verify:{}", n + 1), &services))
                 .map_err(|undecided| undecided.to_string())
                 .and_then(|sent| sent.map_err(|reused| reused.to_string()));
             done.doing = None;

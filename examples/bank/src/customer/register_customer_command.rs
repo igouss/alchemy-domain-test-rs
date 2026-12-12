@@ -1,3 +1,4 @@
+use crate::CurrentActor;
 use alchemy_domain_test::prelude::*;
 
 /// Sign up as a customer under a unique username. It involves the customer
@@ -26,4 +27,5 @@ impl Command for RegisterCustomer {
     const NAME: &'static str = "RegisterCustomer";
     type Rejection = RegistrationRejection;
     type Reply = ();
+    type Context = CurrentActor;
 }

@@ -11,8 +11,9 @@ use alchemy_domain_test::verify::prover::{ContextValue, Counterexample, Death};
 use alchemy_domain_test::verify::{Action, act};
 use std::fmt::{self, Write as _};
 
-use super::command::{clock, decide_cx, evolve_all, sent};
-use super::{Plan, Rule, checked};
+use super::command::{clock, declared_cx, evolve_all, sent};
+use super::{Plan, Rule, checked, contexts};
+use alchemy_domain_test::context::SymbolicContext;
 
 /// How a concrete run ended, before `confirm` takes it apart.
 enum Ran {
@@ -58,9 +59,7 @@ fn steps<A: Aggregate>(
     then: Result<&[A::Event], &str>,
 ) -> Vec<ScriptStep> {
     let mut steps = vec![ScriptStep::Clock(now), ScriptStep::FromState(state.to_string())];
-    steps.extend(
-        context.iter().filter_map(|context| context.value.clone()).map(ScriptStep::Provide),
-    );
+    steps.extend(context.iter().map(|context| ScriptStep::Provide(context.value.clone())));
     let command = format!("{command:?}");
     match then {
         Ok(events) => steps.extend([
@@ -89,7 +88,9 @@ where
     A: Handles<C>,
     A::State: Symbolic,
     C: Command + Symbolic,
+    C::Context: SymbolicContext,
 {
+    let declared = contexts::<C::Context>();
     let model = finished.model()?;
     let (now, state, command, sent, target, (services, context)) = explore::quietly(|| {
         finished.build(model, || {
@@ -100,7 +101,7 @@ where
             let target = A::target(&command);
             let mut services = Services::default();
             let mut shown = Vec::new();
-            for context in plan.contexts {
+            for context in &declared {
                 let (more, value) = context.shown(services);
                 services = more;
                 shown.push(value);
@@ -126,7 +127,7 @@ where
         if !plan.invariants.iter().all(|invariant| checked(|| (invariant.holds)(&state))) {
             return Ran::Refused;
         }
-        match A::decide(&state, &command, &decide_cx(now, sent.clone(), &services)) {
+        match A::decide(&state, &command, &declared_cx(now, sent.clone(), &services)) {
             Err(_) => Ran::Rejected,
             Ok(events) => {
                 let after = evolve_all::<A>(state.clone(), &events, now);

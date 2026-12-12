@@ -15,6 +15,7 @@ pub(crate) use command::{command_specs, receipt};
 pub use list::{CommandList, EachCommand};
 pub use rules::{Invariant, Step, StepInputs, Taken, Transition};
 
+use crate::context::{Context, ContextKey};
 use crate::dynamic::{AggregateSpec, Fault, Key, Name, ServiceKey, StepVal, StreamRef, Val};
 use crate::message::{Message, typed};
 use crate::model::{ModelDef, Services};
@@ -191,18 +192,21 @@ impl<A> PartialEq for Ref<A> {
 }
 
 /// What a `decide` sees besides the state and the command (upstream's
-/// `DecideContext`, Aggregate.ts and Decision.ts).
-pub struct Cx<'a> {
+/// `DecideContext`, Aggregate.ts and Decision.ts): the clock, how the
+/// command was sent, and the request contexts `X` it declares
+/// ([`Command::Context`]), as [`context`](Self::context) reads them.
+pub struct Cx<'a, X: Context = ()> {
     now: Timestamp,
     command_id: Str,
     /// The instance's version before the command, for an aggregate's `decide`.
     version: Option<Int>,
     services: &'a Services,
+    context: X::Ref<'a>,
     /// The decide span, when the run records one.
     span: Option<&'a ActiveSpan>,
 }
 
-impl fmt::Debug for Cx<'_> {
+impl<X: Context> fmt::Debug for Cx<'_, X> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Cx")
             .field("now", &self.now)
@@ -213,20 +217,15 @@ impl fmt::Debug for Cx<'_> {
 }
 
 impl<'a> Cx<'a> {
-    /// A context to call a decision's `decide` with outside a model, for
-    /// the command sent under `command_id`: in a unit test of a handler, or
-    /// a prover. Its annotations go nowhere. An aggregate's `decide` sees
-    /// its instance's version too: give it with [`at_version`](Self::at_version).
+    /// A context to call `decide` with outside a model, for the command
+    /// sent under `command_id` with `services`: in a unit test of a handler,
+    /// or a prover. Its annotations go nowhere. A command that declares
+    /// request contexts reads them from `services` once it is
+    /// [`declaring`](Self::declaring) them; an aggregate's `decide` sees its
+    /// instance's version too: give it with [`at_version`](Self::at_version).
     #[must_use]
     pub fn new(now: Timestamp, command_id: impl Into<Str>, services: &'a Services) -> Cx<'a> {
-        Cx { now, command_id: command_id.into(), version: None, services, span: None }
-    }
-
-    /// The same context, for the command at an aggregate's instance whose
-    /// version before it is `version`.
-    #[must_use]
-    pub fn at_version(self, version: impl Into<Int>) -> Cx<'a> {
-        Cx { version: Some(version.into()), ..self }
+        Cx { now, command_id: command_id.into(), version: None, services, context: (), span: None }
     }
 
     /// A context whose annotations go to the decide span `span`.
@@ -237,6 +236,38 @@ impl<'a> Cx<'a> {
         span: Option<&'a ActiveSpan>,
     ) -> Cx<'a> {
         Cx { span, ..Cx::new(now, command_id, services) }
+    }
+}
+
+impl<'a, X: Context> Cx<'a, X> {
+    /// The same context, for the command at an aggregate's instance whose
+    /// version before it is `version`.
+    #[must_use]
+    pub fn at_version(self, version: impl Into<Int>) -> Cx<'a, X> {
+        Cx { version: Some(version.into()), ..self }
+    }
+
+    /// The same context, for a command that declares the request contexts
+    /// `Y`.
+    ///
+    /// # Errors
+    /// The first of `Y` the services lack.
+    pub fn declaring<Y: Context>(&self) -> Result<Cx<'a, Y>, ContextKey> {
+        Ok(Cx {
+            now: self.now,
+            command_id: self.command_id.clone(),
+            version: self.version,
+            services: self.services,
+            context: Y::read(self.services)?,
+            span: self.span,
+        })
+    }
+
+    /// The request contexts the command declares, as it was sent with them:
+    /// `&CurrentActor` for one, a tuple of references for several.
+    #[must_use]
+    pub fn context(&self) -> X::Ref<'a> {
+        self.context
     }
 
     /// The id the command was sent under; its events' envelopes carry it
@@ -277,22 +308,11 @@ impl<'a> Cx<'a> {
         self.now
     }
 
-    /// A service the command's middleware (or a story's `provide`) provided.
+    /// The service provided under `name`, whatever its type: how a host
+    /// whose services are named at run time reads one.
     #[must_use]
-    pub fn get<T: 'static>(&self) -> Option<&T> {
-        self.services.get::<T>()
-    }
-
-    /// A service provided under a key, whatever its type: how a host whose
-    /// services are named at run time reads one.
-    #[must_use]
-    pub fn service(&self, key: &ServiceKey) -> Option<&'a dyn Any> {
-        self.services.service(key)
-    }
-
-    /// Every service provided, with its key.
-    pub fn services(&self) -> impl Iterator<Item = (&'a ServiceKey, &'a dyn Any)> {
-        self.services.services()
+    pub fn named(&self, name: &Name) -> Option<&'a dyn Any> {
+        self.services.service(&ServiceKey::Named(name.clone()))
     }
 }
 

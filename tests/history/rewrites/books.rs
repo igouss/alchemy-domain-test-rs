@@ -48,6 +48,7 @@ impl Command for OpenBook {
     const NAME: &'static str = "OpenBook";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 impl Handles<OpenBook> for Book {
     fn target(command: &OpenBook) -> String {
@@ -77,6 +78,7 @@ impl Command for Post {
     const NAME: &'static str = "Post";
     type Rejection = BookIsClosed;
     type Reply = ();
+    type Context = ();
 }
 impl Handles<Post> for Book {
     fn target(command: &Post) -> String {
@@ -100,6 +102,7 @@ impl Command for CloseBook {
     const NAME: &'static str = "CloseBook";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 impl Handles<CloseBook> for Book {
     fn target(command: &CloseBook) -> String {

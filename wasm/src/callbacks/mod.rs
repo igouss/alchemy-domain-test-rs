@@ -30,7 +30,7 @@ use crate::def::ModelDef;
 use crate::js::{self, callback_error};
 use crate::value::JsVal;
 use alchemy_domain_test::aggregate::Envelope;
-use alchemy_domain_test::dynamic::{Fault, Origin, ServiceKey, StreamRef};
+use alchemy_domain_test::dynamic::{Fault, Name, Origin, StreamRef};
 use js_sys::{Object, Reflect};
 use std::any::Any;
 use wasm_bindgen::JsValue;
@@ -49,11 +49,10 @@ fn snapshot(value: &JsValue, what: impl FnOnce() -> String) -> Result<JsVal, Fau
 
 /// The services provided to what is running, by key, in the order the
 /// model's stories and handlers first named them.
-fn services<'a>(def: &ModelDef, service: impl Fn(&ServiceKey) -> Option<&'a dyn Any>) -> JsValue {
+fn services<'a>(def: &ModelDef, service: impl Fn(&Name) -> Option<&'a dyn Any>) -> JsValue {
     let found = Object::new();
     for key in def.services().iter() {
-        let value = service(&ServiceKey::Named(key.clone()))
-            .and_then(|value| value.downcast_ref::<JsVal>());
+        let value = service(key).and_then(|value| value.downcast_ref::<JsVal>());
         if let Some(value) = value {
             let _ = Reflect::set(&found, &key.as_str().into(), &value.to_js());
         }

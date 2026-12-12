@@ -20,6 +20,7 @@ impl Command for ApproveTransfer {
     const NAME: &'static str = "ApproveTransfer";
     type Rejection = ApproveRejection;
     type Reply = ();
+    type Context = CurrentActor;
 }
 
 impl Handles<ApproveTransfer> for Transfer {
@@ -29,9 +30,9 @@ impl Handles<ApproveTransfer> for Transfer {
     fn decide(
         state: &TransferState,
         _: &ApproveTransfer,
-        cx: &Cx<'_>,
+        cx: &Cx<'_, CurrentActor>,
     ) -> Result<Vec<TransferEvent>, ApproveRejection> {
-        let approved_by = CurrentActor::of(cx.get());
+        let approved_by = cx.context();
         if !matches!(approved_by, CurrentActor::Agent(_)) {
             return Err(ApproveRejection::NotPermitted);
         }
@@ -43,7 +44,7 @@ impl Handles<ApproveTransfer> for Transfer {
             to: details.to.clone(),
             amount: details.amount,
             requested_by: details.requested_by.clone(),
-            approved_by,
+            approved_by: approved_by.clone(),
         }])
     }
     fn reply(_: &TransferState, _: &ApproveTransfer) {}

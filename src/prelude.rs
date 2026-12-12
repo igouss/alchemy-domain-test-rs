@@ -11,6 +11,7 @@
 //! `Report`) and what drives an application ([`driver`](crate::driver)).
 
 pub use crate::aggregate::{Aggregate, Command, Cx, Envelope, Handles, Invariant, Ref, Transition};
+pub use crate::context::RequestContext;
 pub use crate::decision::{Decision, DecisionStep, DecisionTransition, Slot};
 pub use crate::driver::InMemory;
 pub use crate::effects::Effects;

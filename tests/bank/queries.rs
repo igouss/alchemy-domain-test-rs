@@ -38,7 +38,7 @@ fn opened_account() -> Story<WhiteBox> {
     Story::new().given(&Account::at("sam-1"), [opened_by("sam")])
 }
 
-/// Sam's account, opened, with these deposits (at least one).
+/// Sam's account, opened, with these deposits (at least one), by Sam.
 #[story]
 fn deposits(amounts: &[u32]) -> Story<WhiteBox, After<DepositMoney>> {
     let account = Account::at("sam-1");
@@ -46,6 +46,7 @@ fn deposits(amounts: &[u32]) -> Story<WhiteBox, After<DepositMoney>> {
     let first = amounts.next().expect("a deposit");
     let mut balance = first.get();
     let mut story = opened_account()
+        .provide(CurrentActor::Customer("sam"))
         .when(DepositMoney { account_id: "sam-1", amount: first })
         .then(&account, [AccountEvent::MoneyDeposited { amount: first, balance_after: balance }]);
     for amount in amounts {
@@ -62,7 +63,6 @@ fn deposits(amounts: &[u32]) -> Story<WhiteBox, After<DepositMoney>> {
 #[story]
 fn reads_rows_a_projection_wrote_and_refuses_who_the_handler_refuses() {
     deposits(&[10, 20])
-        .provide(CurrentActor::Customer("sam"))
         .query_rows(AccountMovements, sam(), PageOptions::new(), [Amount(10), Amount(20)])
         .provide(CurrentActor::Customer("kim"))
         .query_rejected(AccountMovements, sam())
@@ -77,7 +77,6 @@ fn reads_rows_a_projection_wrote_and_refuses_who_the_handler_refuses() {
 #[story]
 fn pages_by_cursor_and_clamps_take_to_the_declared_maximum() {
     deposits(&[1, 2, 3, 4, 5])
-        .provide(CurrentActor::Customer("sam"))
         // The default page size.
         .query_page(
             AccountMovements,
@@ -123,6 +122,7 @@ impl Query for LargeMovementsOf {
     type Input = Cents;
     type Output = Page<LedgerRow>;
     type Rejection = Never;
+    type Context = CurrentActor;
 }
 
 /// Answers [`LargeMovementsOf`] from the ledger, at the page sizes it was built with.
@@ -140,11 +140,10 @@ impl AnswersPages<LargeMovementsOf> for LargeLedgerRows {
         &self,
         min: &Cents,
         page: &PageRequest,
-        ask: &Ask<'_>,
+        ask: &Ask<'_, CurrentActor>,
     ) -> Exit<Page<LedgerRow>, Never> {
-        let caller = match ask.get::<CurrentActor>() {
-            Some(CurrentActor::Customer(caller)) => caller.clone(),
-            _ => return Exit::Die("no customer asks".into()),
+        let CurrentActor::Customer(caller) = ask.context().clone() else {
+            return Exit::Die("no customer asks".into());
         };
         let world = ask.world();
         let owns = |row: &LedgerRow| {
@@ -164,6 +163,7 @@ impl Query for Owners {
     type Input = ForAccount;
     type Output = Page<Str>;
     type Rejection = Never;
+    type Context = ();
 }
 
 impl AnswersPages<Owners> for Owners {
@@ -233,6 +233,22 @@ fn a_handler_scopes_a_cross_key_result_to_what_the_caller_may_see() {
         .provide(CurrentActor::Customer("sam"))
         .query_rows(LargeMovementsOf, Cents::new(100), PageOptions::new(), [row(2, 500)])
         .check_on(&ledgers(Take::DEFAULT));
+}
+
+/// Asked without the request context it declares, a query dies, naming it.
+#[test]
+#[story]
+fn a_query_asked_without_its_context_dies() {
+    let failure = Story::new()
+        .given(&Account::at("sam-1"), [opened_by("sam")])
+        .query_rows(LargeMovementsOf, Cents::new(1), PageOptions::new(), [row(2, 500)])
+        .outcome_on(&ledgers(Take::DEFAULT))
+        .expect_err("no caller is provided");
+    assert_eq!(failure.step(), 2);
+    assert_eq!(
+        failure.reason(),
+        "Query: LargeMovementsOf died: LargeMovementsOf needs the request context CurrentActor, and was asked without it"
+    );
 }
 
 #[test]
@@ -336,7 +352,6 @@ fn the_ledger_is_as_private_as_the_account_agents_read_it_other_customers_cant()
 fn a_paged_query_asked_for_one_answer_answers_its_first_page_at_its_default_size() {
     let first = Page { entries: vec![row(2, 1), row(3, 2)], cursor: Some("Account/sam-1:3") };
     deposits(&[1, 2, 3])
-        .provide(CurrentActor::Customer("sam"))
         .query(AccountMovements, sam(), first.clone())
         .query_is(AccountMovements, sam(), move |page| {
             (*page == first).then_some(()).ok_or_else(|| format!("{page:?}"))
@@ -377,7 +392,6 @@ fn a_story_fails_on_a_query_rejection_no_step_asserts() {
 #[story]
 fn a_story_shows_the_rows_it_expected_and_the_rows_it_got() {
     let failure = deposits(&[10])
-        .provide(CurrentActor::Customer("sam"))
         .query_rows(AccountMovements, sam(), PageOptions::new(), [Amount(11)])
         .outcome_on(&in_memory())
         .unwrap_err();

@@ -158,9 +158,8 @@ impl Verify {
 
     /// How a proof of a rule of an aggregate falls short of the model: a
     /// command the aggregate lists that the proof leaves out (it has no
-    /// proof of the command, or no row of it in the rule), a decision of the
-    /// model that reads the aggregate, or a service `Verify` provides that
-    /// the proof takes as absent. Commands are matched by their type.
+    /// proof of the command, or no row of it in the rule), or a decision of
+    /// the model that reads the aggregate. Commands are matched by their type.
     fn uncovered(&self, aggregate: &AggregateSpec, proof: &Proof, rule: &RuleProof) -> Option<Gap> {
         let model = &self.of.config.model.0;
         let left_out = |command: &&CommandSpec| {
@@ -187,11 +186,6 @@ impl Verify {
                             decision: decision.name.to_string(),
                         })
                 })
-            })
-            .or_else(|| {
-                (self.of.provided.iter())
-                    .find(|provided| !proof.contexts.iter().any(|varied| varied.id == provided.id))
-                    .map(|provided| Gap::Service { service: provided.name })
             })
     }
 }

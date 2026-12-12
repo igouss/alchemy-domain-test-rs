@@ -155,6 +155,7 @@ impl Query for TaxId {
     type Input = ();
     type Output = Redacted<String>;
     type Rejection = Never;
+    type Context = ();
 }
 
 /// An app that answers one customer's tax id.

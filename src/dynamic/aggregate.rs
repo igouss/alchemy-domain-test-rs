@@ -3,6 +3,7 @@
 use super::declared::{Declares, Tags};
 use super::{Fault, Name, Val};
 use crate::aggregate::{Cx, Envelope};
+use crate::context::ContextKey;
 use crate::message::Exit;
 use crate::model::Services;
 use crate::vault::Unsealed;
@@ -319,6 +320,15 @@ impl CommandSpec {
     #[must_use]
     pub fn rejects<N: Into<Name>>(mut self, tags: impl IntoIterator<Item = N>) -> CommandSpec {
         self.declares.rejects = Tags::of(tags);
+        self
+    }
+
+    /// The request contexts it is sent with (what upstream's command
+    /// middleware `provides`): sent without one, it dies before it is
+    /// decided. Without it, none.
+    #[must_use]
+    pub fn context(mut self, declared: impl IntoIterator<Item = ContextKey>) -> CommandSpec {
+        self.declares.context = declared.into_iter().collect();
         self
     }
 

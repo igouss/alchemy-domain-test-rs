@@ -131,18 +131,20 @@ fn what_a_command_sets_off_failing_fails_its_step() {
         AccountEvent::MoneyDeposited { amount: 90_000, balance_after: 90_000 },
     ];
     Story::new()
+        .provide(CurrentActor::System("bank"))
         .given(&account, history.clone())
         .when(WithdrawMoney { account_id: "a-1", amount: 1500 })
         .replied(Balance { balance: 88_500 })
         .then(&account, [AccountEvent::MoneyWithdrawn { amount: 1500, balance_after: 88_500 }])
         .check_on(&bank);
     let failed = Story::new()
+        .provide(CurrentActor::System("bank"))
         .given(&account, history)
         .when(WithdrawMoney { account_id: "a-1", amount: 60_000 })
         .replied(Balance { balance: 30_000 })
         .outcome_on(&bank)
         .expect_err("the policy died");
-    assert_eq!(failed.step(), 2);
+    assert_eq!(failed.step(), 3);
     assert_eq!(
         failed.reason(),
         "a policy or projection failed: policy FraudReview ← DailyOutflowExceeded (DailyOutflow/a-1#1) died: FraudCheck.score is called, and the story neither stubs it nor has an adapter for it"

@@ -12,7 +12,9 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
   instances, views, policies, sagas (with compensations, signals, interrupts and schedules), projections and
   streams, queries (single and paged), external operations, rewrites and compactions, sealed values and a test
   vault (`Sealed::plain` and `Sealed::in_test` take anything that converts into the sealed type:
-  `Sealed::plain("c-1", "1 Main St")` for a `Sealed<Str>`), and request context provided as services. A block is named by its value (`.aggregate(Account)`,
+  `Sealed::plain("c-1", "1 Main St")` for a `Sealed<Str>`), and request contexts: a command or a query declares
+  what its middleware would provide (`type Context`, a `RequestContext` or a tuple of them), `decide` and a query's
+  handler read it typed (`cx.context()`, `ask.context()`), and one sent without what it declares dies, naming it. A block is named by its value (`.aggregate(Account)`,
   `.saga(ExecuteTransfer, make)`); `build` returns every definition problem at once in a `DefinitionError`.
 - **Stories**: `Story::new()` given/when/then steps, run at the end on a driver (`check_on`, `outcome_on`,
   `run_on`). On the model in memory (`InMemory`) a story runs every order of concurrent work that can matter and fails on
@@ -29,8 +31,10 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
 - **`Verify`**: rule verification over every sequence of the commands given, up to a depth or a budget, or by
   seeded walks: invariants, transitions, relations, "every command is defined", "every call is answered", "no
   saga dies", "the model settles", "comes to rest" and "never dies". A broken rule is reported with the
-  shortest sequence found, printed as a story that pastes into a `#[test] #[story]` fn and runs, starting with what
-  `Verify::provide` gave (a service is `Debug`). A rule a prover proves stands `Proved`; a lock file keeps each
+  shortest sequence found, printed as a story that pastes into a `#[test] #[story]` fn and runs. Each command is
+  sent with each value `Verify::provide` gives of the request contexts it declares, and the story provides the one
+  it was sent with before it (a context is `Debug`); a context declared with no value, or given and declared by no
+  command, fails the verification. A rule a prover proves stands `Proved`; a lock file keeps each
   rule as what it means, so a rewrite that weakens one fails.
 - **A prover** (`alchemy-domain-prove`, not published): symbolic execution of an aggregate's `decide` and
   `evolve` over `Int` and `Str` with z3, proving its invariants and transitions for every input.
@@ -58,15 +62,15 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
   variant rather than a field.
 - **Transitions over the step**: a `Transition` reads the `aggregate::Step` a command took (`before()`, `after()`,
   `command::<C>()`, `events()`, `get::<T>()`) as a `DecisionStep` does (which gains `get`); `Verify` holds it to every
-  step that records an event, the prover gives it the command and contexts `decide` gets (`Prove::provided::<T>()`
-  declares one every command is sent with), and a lock keeps what it reads.
+  step that records an event, the prover gives it the command and contexts `decide` gets (any value of each one
+  the command declares), and a lock keeps what it reads.
 - **Sealed values in proofs**: `Sealed<T>` is `Symbolic` for a `Symbolic` `T` (any subject, any value, sealed; a
   state that holds a plain one is not one its type allows), and its subject is a `Str`
   (`Sealed::subject() -> &Str`; `plain`, `in_test` and `Effects::seal` take `impl Into<Str>`). The example
   bank's `ContactDetails.AnAddressIsSealedForItsCustomer` is proved, as upstream's is.
 - **A lock reads a transition over the events**: a rule that reads `step.events()` is locked by what it reads, the
-  events being what `decide` records for the step's command from `before` (`Services::with_service` adds a
-  service under its key, whatever its type).
+  events being what `decide` records for the step's command from `before` (`Services::with_shared` adds a
+  service already shared, `Services::with_named` one a host names at run time).
 - **Time**: `Timestamp` holds an `Int` of milliseconds, symbolic in a proof; `Timestamp::start_of_day` is
   midnight UTC of its day (the example bank's daily withdrawal limit counts from it).
 - Apache-2.0. MSRV 1.90 (the example bank domain and the prover's tests need 1.91). The `derive` feature (on by
@@ -77,7 +81,8 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
 - Rust types are the schema: no Schema values, JSON forms, tag decoding or key schemas, and the definition
   checks about them are not ported. Keys are strings.
 - Not ported: Apis, CLIs, MCP tools, AI blocks, hosting on a platform (Durable Objects, a deployed server),
-  `TwoPhase`, the live vault, projection `Options` (`version`, `batch`), query `atLeast` and middleware,
+  `TwoPhase`, the live vault, projection `Options` (`version`, `batch`), query `atLeast`, middleware (a command
+  or a query declares the request context it would provide),
   stream reads through an Api, who reads a view, and the prover of decisions, relations, rewrites and
   compactions (those are checked, not proved). See "What is not ported".
 - `Verify` sends the command values it is given rather than values a solver picks from the code, and runs

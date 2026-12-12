@@ -114,8 +114,8 @@ impl DynStory {
 
     /// Provide a service by its name to every command and query after it
     /// (who is sending, say), as their middleware would: a callback reads
-    /// it with [`Cx::service`](crate::aggregate::Cx::service) and
-    /// [`ServiceKey::Named`]. Replaces an earlier value of that name.
+    /// it by its name with [`Cx::named`](crate::aggregate::Cx::named).
+    /// Replaces an earlier value of that name.
     pub fn provide(self, service: impl Into<Name>, value: impl Debug + 'static) -> Self {
         let service = service.into();
         self.provide_on(service.clone(), ServiceKey::Named(service), value)

@@ -21,6 +21,7 @@ impl Command for Vouch {
     const NAME: &'static str = "Vouch";
     type Rejection = InsufficientFunds;
     type Reply = ();
+    type Context = ();
 }
 
 /// Credits an account on what another holds: it reads both, and records only

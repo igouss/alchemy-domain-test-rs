@@ -14,10 +14,11 @@ Up: [prove/README.md](../README.md)
 - **The envelope is fixed, but for its time.** Each event's envelope is `Aggregate/proof` with its number on the
   stream from 1 and command id `proof`, committed at the clock's time: `evolve` does not see the id `decide`
   saw.
-- **Contexts.** A request context `decide` or a transition reads is absent or any value of its type, for
-  each `.context::<T>()`, and any value for each `.provided::<T>()` (one every command is sent with, as
-  upstream's command middleware `provides` it): a transition reads the one `decide` was given. One not
-  declared is absent. Inside `Verify`, a `provide`d service that is not declared keeps the rule unproved.
+- **Contexts.** A command is sent with any value of each request context it declares (its `type Context`, as
+  upstream's command middleware `provides` it), and a transition reads the one `decide` was given. One the
+  command does not declare is absent: `decide` cannot read it, and a transition's `get::<T>()` is `None`.
+  `Verify` sends each command with the values it is given of what it declares, and the proof reads the same
+  declaration, so the two cannot disagree.
 - **Commands.** The commands are the ones the aggregate lists in `type Commands`: every one the model sends
   to it.
 - **Sealed values are sealed.** A `Sealed<T>` in a state, a command or a context is any subject (a `Str`) and any

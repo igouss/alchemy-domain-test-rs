@@ -40,6 +40,7 @@ fn a_dialect_writes_the_report() {
     let failed = failure(
         &Story::new()
             .dialect(Angled)
+            .provide(CurrentActor::System("bank"))
             .given(
                 &a1,
                 [opened(), AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }],
@@ -61,9 +62,10 @@ fn a_dialect_writes_the_report() {
             "  expected [anyOrder(<MoneyWithdrawn { amount: 30, balance_after: 60 }>)]",
             "  actual   [<MoneyWithdrawn { amount: 30, balance_after: 70 }>]",
             "",
-            "  ✓ 1 Given      Account/a-1: AccountOpened, MoneyDeposited",
-            "  ✓ 2 When       WithdrawMoney",
-            "  ✗ 3 Then       Account/a-1: expected any(MoneyWithdrawn)",
+            "  ✓ 1 Provide    CurrentActor",
+            "  ✓ 2 Given      Account/a-1: AccountOpened, MoneyDeposited",
+            "  ✓ 3 When       WithdrawMoney",
+            "  ✗ 4 Then       Account/a-1: expected any(MoneyWithdrawn)",
             "                              got      MoneyWithdrawn",
             "  events so far",
             "    Account/a-1: AccountOpened → MoneyDeposited → MoneyWithdrawn",

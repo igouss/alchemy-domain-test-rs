@@ -11,7 +11,6 @@ always:
   model as `Verify` runs it:
   - no decision of the model reads the aggregate (a decision may record on what it reads, and proving
     decisions is not ported)
-  - every service `Verify::provide`s is a `.context::<T>()` or `.provided::<T>()` of the proof
   - every command the model's aggregate lists has a `CommandProof`, and a `Row` in the rule, of its type
 
   A shortfall is a `Gap` in `Rule::unproved`. `Prove<A>` decides every command in `A::Commands`, the list the

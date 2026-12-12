@@ -12,6 +12,7 @@ use bank_domain::*;
 fn accounts(balance: u32) -> Host {
     let host = Host::builder(bank())
         .adapter::<Score, _, _>(|_| async { Ok(Scored { risk: 0.0 }) })
+        .provide(CurrentActor::System("bank"))
         .build()
         .unwrap();
     for (id, owner) in [("alice", "Alice"), ("bob", "Bob")] {

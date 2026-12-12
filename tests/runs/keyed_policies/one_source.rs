@@ -30,6 +30,7 @@ impl Command for Book {
     const NAME: &'static str = "Book";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 
 impl Handles<Book> for Booking {
@@ -69,6 +70,7 @@ impl Command for Note {
     const NAME: &'static str = "Note";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 
 impl Handles<Note> for Feed {
@@ -151,6 +153,7 @@ impl Command for BookTwo {
     const NAME: &'static str = "BookTwo";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 
 impl Handles<BookTwo> for Feed {

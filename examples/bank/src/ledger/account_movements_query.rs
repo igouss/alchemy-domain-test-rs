@@ -25,6 +25,7 @@ impl Query for AccountMovements {
     type Input = ForAccount;
     type Output = Page<LedgerRow>;
     type Rejection = NotYourAccount;
+    type Context = CurrentActor;
 }
 
 /// Answers [`AccountMovements`]: checks who asks, then reads the ledger
@@ -43,13 +44,13 @@ impl AnswersPages<AccountMovements> for LedgerMovements {
         &self,
         input: &ForAccount,
         page: &PageRequest,
-        ask: &Ask<'_>,
+        ask: &Ask<'_, CurrentActor>,
     ) -> Exit<Page<LedgerRow>, NotYourAccount> {
         // What a trace of the query shows: the page size asked for, never
         // which account, nor its rows.
         ask.annotate("query.take", page.take);
-        if let (Some(CurrentActor::Customer(caller)), AccountState::Open(open)) =
-            (ask.get::<CurrentActor>(), ask.world().state(&Account::at(&input.account)))
+        if let (CurrentActor::Customer(caller), AccountState::Open(open)) =
+            (ask.context(), ask.world().state(&Account::at(&input.account)))
             && *caller != open.customer_id
         {
             return Exit::Failure(NotYourAccount { account: input.account.clone() });

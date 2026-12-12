@@ -44,6 +44,7 @@ impl Command for Deposit {
     const NAME: &'static str = "Deposit";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 
 impl Handles<Deposit> for Account {
@@ -72,6 +73,7 @@ impl Command for TransferMoney {
     const NAME: &'static str = "TransferMoney";
     type Rejection = InsufficientFunds;
     type Reply = ();
+    type Context = ();
 }
 
 /// Takes from one account what it gives the other.

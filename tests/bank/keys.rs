@@ -38,6 +38,7 @@ impl Command for BookTour {
     const NAME: &'static str = "BookTour";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 impl Handles<BookTour> for Tour {
     fn target(command: &BookTour) -> String {
@@ -58,6 +59,7 @@ impl Command for CancelTour {
     const NAME: &'static str = "CancelTour";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 impl Handles<CancelTour> for Tour {
     fn target(command: &CancelTour) -> String {
@@ -207,6 +209,7 @@ impl Command for Note {
     const NAME: &'static str = "Note";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 impl Handles<Note> for Board {
     fn target(command: &Note) -> String {

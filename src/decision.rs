@@ -3,7 +3,8 @@
 
 use crate::aggregate::Command;
 use crate::aggregate::{Aggregate, Cx, Ref};
-use crate::dynamic::{DecisionSpec, Name, ReadsVal, Recorded, SlotVal, StepVal, Val};
+use crate::context::{Context, sent_without};
+use crate::dynamic::{DecisionSpec, Fault, Name, ReadsVal, Recorded, SlotVal, StepVal, Val};
 use crate::message::typed;
 use crate::model::Services;
 use std::any::TypeId;
@@ -45,7 +46,7 @@ pub trait Decision: 'static {
     fn decide(
         reads: &mut Self::Reads,
         command: &Self::Command,
-        cx: &Cx<'_>,
+        cx: &Cx<'_, <Self::Command as Command>::Context>,
     ) -> Result<(), <Self::Command as Command>::Rejection>;
 
     /// The reply, from each instance as it is after the events.
@@ -115,8 +116,9 @@ impl<D: Decision> DecisionStep<'_, D> {
         self.events
     }
 
-    /// A service the command was sent with (its middleware's, or a story's
-    /// `provide`), as `decide` reads it with [`Cx::get`].
+    /// A request context the command was sent with (its middleware's, or a
+    /// story's `provide`): `None` without one, as for a command that does not
+    /// declare it. `decide` reads what its command declares with [`Cx::context`].
     #[must_use]
     pub fn get<T: 'static>(&self) -> Option<&T> {
         self.services.get()
@@ -381,10 +383,13 @@ pub(crate) fn decision_spec<D: Decision>() -> DecisionSpec {
         },
         |recording: &mut ReadsVal, command: &Val, cx: &Cx<'_>| {
             let command = typed::<D::Command>(command, "a command")?;
+            let cx = cx
+                .declaring::<<D::Command as Command>::Context>()
+                .map_err(|missing| Fault::new(sent_without(D::NAME, &missing).to_string()))?;
             let mut reader = Reader::new(Source::Reads(recording.reads()), recording.log.clone());
             let mut slots = D::Reads::read(D::reads(command), &mut reader);
             reader.done()?;
-            Ok(D::decide(&mut slots, command, cx).map_err(Val::new))
+            Ok(D::decide(&mut slots, command, &cx).map_err(Val::new))
         },
         |after: &[SlotVal], _: &[Val], command: &Val| {
             let command = typed::<D::Command>(command, "a command")?;
@@ -419,6 +424,6 @@ pub(crate) fn decision_spec<D: Decision>() -> DecisionSpec {
             .into_iter()
             .map(|(name, ty)| (Name::of_static(name), Some(ty)))
             .collect(),
-        ..spec
+        ..spec.context(<D::Command as Command>::Context::declared())
     }
 }

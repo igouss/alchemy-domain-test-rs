@@ -3,13 +3,14 @@
 
 use crate::explore::{self, End};
 use alchemy_domain_test::aggregate::{Aggregate, Command, Cx, Envelope, Handles, Taken};
+use alchemy_domain_test::context::{Context as Declared, SymbolicContext};
 use alchemy_domain_test::model::Services;
 use alchemy_domain_test::symbolic::{Int, Str, Symbolic, assume};
 use alchemy_domain_test::time::Timestamp;
 use std::cell::Cell;
 
 use super::confirm::{Confirmed, confirm};
-use super::{Context, Explored, LATEST, Plan, Rule, checked};
+use super::{Context, Explored, LATEST, Plan, Rule, checked, contexts};
 
 /// How a path through the obligation ended.
 enum Out {
@@ -32,6 +33,7 @@ enum Phase {
     Checking,
 }
 
+/// The services a command is sent with: a fresh value of each request context it declares.
 pub(super) fn services(contexts: &[Context]) -> Services {
     contexts.iter().fold(Services::default(), |services, context| context.fresh(services))
 }
@@ -67,6 +69,18 @@ pub(crate) fn decide_cx(
     Cx::new(now, command_id, services).at_version(version)
 }
 
+/// What a command's `decide` sees: the same, with the request contexts `X`
+/// it declares, which `services` holds.
+pub(super) fn declared_cx<X: Declared>(
+    now: Timestamp,
+    sent: (Str, Int),
+    services: &Services,
+) -> Cx<'_, X> {
+    decide_cx(now, sent, services).declaring().unwrap_or_else(|missing| {
+        explore::unsupported(format!("the request context {} was not made", missing.name), None)
+    })
+}
+
 /// Fold the events into the state, each with the envelope a proof gives it,
 /// committed at `now`.
 pub(super) fn evolve_all<A: Aggregate>(
@@ -89,7 +103,9 @@ where
     A: Handles<C>,
     A::State: Symbolic,
     C: Command + Symbolic,
+    C::Context: SymbolicContext,
 {
+    let declared = contexts::<C::Context>();
     let phase = Cell::new(Phase::Assuming);
     let body = || {
         phase.set(Phase::Assuming);
@@ -101,8 +117,8 @@ where
         phase.set(Phase::Deciding);
         let command = C::fresh("command");
         let sent = sent();
-        let services = services(plan.contexts);
-        match A::decide(&state, &command, &decide_cx(now, sent, &services)) {
+        let services = services(&declared);
+        match A::decide(&state, &command, &declared_cx(now, sent, &services)) {
             Err(_) => Out::Rejected,
             Ok(events) => {
                 let after = evolve_all::<A>(state.clone(), &events, now);

@@ -102,8 +102,10 @@ impl<'a, A: Aggregate> Step<'a, A> {
         self.taken.events()
     }
 
-    /// A service the command was sent with (its middleware's, or a story's
-    /// `provide`), as `decide` reads it with [`Cx::get`](super::Cx::get).
+    /// A request context the command was sent with (its middleware's, or a
+    /// story's `provide`): `None` without one, as for a command that does not
+    /// declare it. `decide` reads what its command declares with
+    /// [`Cx::context`](super::Cx::context).
     #[must_use]
     pub fn get<T: 'static>(&self) -> Option<&'a T> {
         self.taken.service(&ServiceKey::of::<T>())?.downcast_ref()

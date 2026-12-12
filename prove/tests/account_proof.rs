@@ -11,7 +11,7 @@ use bank_domain::{
 };
 
 fn prove_account() -> Proof {
-    Prove::new(Account).context::<CurrentActor>().run()
+    Prove::new(Account).run()
 }
 
 #[test]
@@ -95,18 +95,14 @@ fn envelope() -> Envelope<'static> {
 fn the_same_code_runs_concretely() {
     let ann = Services::default().with(CurrentActor::Customer("ann"));
     let bob = Services::default().with(CurrentActor::Customer("bob"));
+    let sent =
+        |services| Cx::new(Timestamp::from_millis(0), "cmd-1", services).declaring().unwrap();
     let state = anns(100, 0);
-    let withdrawn = Account::decide(
-        &state,
-        &WithdrawMoney { account_id: "a-1", amount: 30 },
-        &Cx::new(Timestamp::from_millis(0), "cmd-1", &ann),
-    );
+    let withdrawn =
+        Account::decide(&state, &WithdrawMoney { account_id: "a-1", amount: 30 }, &sent(&ann));
     assert_eq!(withdrawn, Ok(vec![AccountEvent::MoneyWithdrawn { amount: 30, balance_after: 70 }]));
-    let refused = Account::decide(
-        &state,
-        &WithdrawMoney { account_id: "a-1", amount: 30 },
-        &Cx::new(Timestamp::from_millis(0), "cmd-1", &bob),
-    );
+    let refused =
+        Account::decide(&state, &WithdrawMoney { account_id: "a-1", amount: 30 }, &sent(&bob));
     assert_eq!(refused, Err(WithdrawRejection::NotOwner));
     assert_eq!(Account::evolve(state, &withdrawn.unwrap()[0], &envelope()), anns(70, 30));
 }
@@ -117,9 +113,10 @@ fn the_same_code_runs_concretely() {
 fn concrete_overflow_panics_as_it_does_in_a_proof() {
     // The proof's deposit that dies: `balance + amount` overflows.
     let state = anns(i64::MAX, 0);
+    let ann = Services::default().with(CurrentActor::Customer("ann"));
     let _ = Account::decide(
         &state,
         &DepositMoney { account_id: "a", amount: 1 },
-        &Cx::new(Timestamp::from_millis(0), "cmd-1", &Services::default()),
+        &Cx::new(Timestamp::from_millis(0), "cmd-1", &ann).declaring().unwrap(),
     );
 }

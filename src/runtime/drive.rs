@@ -272,6 +272,7 @@ mod tests {
         const NAME: &'static str = "Kick";
         type Rejection = Never;
         type Reply = ();
+        type Context = ();
     }
     impl Handles<Kick> for Source {
         fn target(_: &Kick) -> String {
@@ -288,6 +289,7 @@ mod tests {
         const NAME: &'static str = "Put";
         type Rejection = Never;
         type Reply = ();
+        type Context = ();
     }
     impl Handles<Put> for Registry {
         fn target(_: &Put) -> String {

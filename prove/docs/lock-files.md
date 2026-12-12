@@ -7,14 +7,15 @@ source again, so a rule is kept as **what it means** (`src/meaning/`):
 
 - **Reading a rule.** The rule runs over a fresh state (a transition over a fresh step: `before` and `after`,
   and the command and each request context made as the rule reads them: whether the command is of a type it
-  asks for, the aggregate lists, then any one of it; a context absent, or any value). Each **shape** is the list
+  asks for, the aggregate lists, then any one of it; a context any value when the command declares it, absent when
+  it does not). Each **shape** is the list
   of choices that built what the rule read: variants, presences, lengths, the command's type. Per shape, the
   meaning is the disjunction of the conditions of the paths on which the rule returns `true`. It is written as
   SMT-LIB2, with the variables it reads (`var int state.level`). Variables are named after the value's path, so
   the text is stable while the rule and the types are (`command.to`, `cx.Operator.admin`).
 - **The events.** A rule that reads `step.events()` reads what `decide` records for the step's command from
   `before`: the command it read, or else any one of a type the aggregate lists (a choice among them), handled at
-  any time, sent under any id and version, with the step's contexts (every declared one, absent or any value, as
+  any time, sent under any id and version, with the step's contexts (any value of each one its command declares, as
   `decide` may read any). A step `decide` rejects, records nothing on, or dies on holds no rule to it, and is
   left out. The formula then holds `decide`'s conditions too (`command.to`, `now`, `version`), so a change to
   `decide` alone can make the rule compare `Weaker` (it lets through events it did not record before) or

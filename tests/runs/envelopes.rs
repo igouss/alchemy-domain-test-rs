@@ -29,6 +29,7 @@ impl Command for Deposit {
     const NAME: &'static str = "Deposit";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 
 impl Handles<Deposit> for Account {

@@ -31,6 +31,7 @@ impl Command for CloseAccount {
     const NAME: &'static str = "CloseAccount";
     type Rejection = CloseRejection;
     type Reply = ();
+    type Context = CurrentActor;
 }
 
 impl Handles<CloseAccount> for Account {
@@ -40,9 +41,9 @@ impl Handles<CloseAccount> for Account {
     fn decide(
         state: &AccountState,
         _: &CloseAccount,
-        cx: &Cx<'_>,
+        cx: &Cx<'_, CurrentActor>,
     ) -> Result<Vec<AccountEvent>, CloseRejection> {
-        let open = state.open_for(&CurrentActor::of(cx.get()))?;
+        let open = state.open_for(cx.context())?;
         if open.balance != 0 {
             return Err(CloseRejection::BalanceNotZero { balance: open.balance });
         }

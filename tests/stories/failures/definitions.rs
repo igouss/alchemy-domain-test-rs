@@ -35,6 +35,7 @@ macro_rules! query {
             $(fn waits_for($waits: &mut Waits) {
                 $listed;
             })?
+            type Context = ();
         }
 
         impl Answers<$ty> for $ty {
@@ -136,6 +137,7 @@ impl Command for Impersonate {
     const NAME: &'static str = "Impersonate";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 
 impl Handles<Impersonate> for Impostor {

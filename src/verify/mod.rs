@@ -24,7 +24,6 @@
 use crate::aggregate::Command;
 use crate::driver::InMemory;
 use crate::dynamic::{OperationKey, Val};
-use crate::model::Services;
 use crate::runtime::block_on;
 use crate::saga::Operation;
 use crate::story::{Config, Sending};
@@ -34,6 +33,7 @@ use std::fmt;
 use std::path::PathBuf;
 use std::rc::Rc;
 
+mod contexts;
 mod driver;
 mod lock;
 pub mod prover;
@@ -55,7 +55,8 @@ pub use report::{ModelProperty, NotVerified, Report, Rule, RuleKind, Standing, S
 pub use rule_id::RuleId;
 pub use search::Found;
 
-use prover::{ContextType, Meaning, Prover};
+use contexts::Contexts;
+use prover::{Meaning, Prover};
 use search::{Bounds, Verifiable};
 
 /// A command callers can send: one letter of the sequences `Verify` runs.
@@ -165,12 +166,8 @@ pub struct OfModel {
     config: Rc<Config>,
     /// Every answer each stubbed operation may give: its output, or its error.
     answers: HashMap<OperationKey, Vec<Result<Val, Val>>>,
-    services: Services,
-    /// The type of each service provided: a proof must vary each one.
-    provided: Vec<ContextType>,
-    /// Each service provided, as its `Debug` shows it: a story of a
-    /// sequence provides it first.
-    shown_services: Vec<String>,
+    /// The values each request context is tried with.
+    contexts: Contexts,
     provers: Vec<Box<dyn Prover>>,
     deaths: Deaths,
     require_proved: Vec<RuleId>,
@@ -263,9 +260,7 @@ impl Verify {
             of: OfModel {
                 config: Rc::new(model.config()),
                 answers: HashMap::new(),
-                services: Services::default(),
-                provided: Vec::new(),
-                shown_services: Vec::new(),
+                contexts: Contexts::default(),
                 provers: Vec::new(),
                 deaths: Deaths::Shown,
                 require_proved: Vec::new(),
@@ -285,12 +280,11 @@ impl Verify {
         self
     }
 
-    /// A service every command is sent with, as a story's `provide`: the
-    /// story of a sequence provides it first.
-    pub fn provide<T: fmt::Debug + 'static>(mut self, service: T) -> Self {
-        self.of.shown_services.push(format!("{service:?}"));
-        self.of.services = self.of.services.with(service);
-        self.of.provided.push(ContextType::of::<T>());
+    /// A value of a request context to send commands with: each act whose
+    /// command declares the context is tried with each value given of it,
+    /// and the story of a sequence provides the one it was sent with before it.
+    pub fn provide<T: fmt::Debug + 'static>(mut self, value: T) -> Self {
+        self.of.contexts.add(value);
         self
     }
 

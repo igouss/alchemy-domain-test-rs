@@ -31,6 +31,7 @@ impl Command for StartProbe {
     const NAME: &'static str = "StartProbe";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 impl Handles<StartProbe> for Probe {
     fn target(command: &StartProbe) -> String {
@@ -51,6 +52,7 @@ impl Command for RecordAnswer {
     const NAME: &'static str = "RecordAnswer";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 impl Handles<RecordAnswer> for Probe {
     fn target(command: &RecordAnswer) -> String {

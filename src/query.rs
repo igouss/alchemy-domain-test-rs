@@ -4,8 +4,10 @@
 //! result and the rejections it may answer with, and its handler checks who
 //! may ask, then reads, scoped to what the caller may see.
 
+use crate::context::{Context, ContextKey, asked_without};
 use crate::dynamic::{
-    AnswerPage, Name, PageVal, PagedQueryHandler, QueryHandler, QuerySpec, ServiceKey, Val, Wait,
+    AnswerPage, Fault, Name, PageVal, PagedQueryHandler, QueryHandler, QuerySpec, ServiceKey, Val,
+    Wait,
 };
 use crate::message::{Defect, Exit};
 use crate::message::{Matches, Message};
@@ -45,6 +47,12 @@ pub trait Query: Sized + 'static {
     type Output: Message;
     /// What it refuses a caller with; [`Never`](crate::message::Never) when it refuses no one.
     type Rejection: Message;
+    /// The request contexts it is asked with (what upstream's query
+    /// middleware `provides`): `()` for none, one
+    /// [`RequestContext`](crate::context::RequestContext), or a tuple of
+    /// them. Its handler reads them with [`Ask::context`]; asked without one,
+    /// it dies before it is answered.
+    type Context: Context;
 
     /// The projections, views and streams it reads (upstream's `waitsFor`):
     /// `waits.projection::<Ledger>()`. The model must hold each, or it is
@@ -82,7 +90,11 @@ impl Waits {
 fn typed_query<Q: Query>(spec: QuerySpec) -> QuerySpec {
     let mut waits = Waits::default();
     Q::waits_for(&mut waits);
-    QuerySpec { ty: Some(TypeId::of::<Q>()), waits: waits.0, ..spec }
+    QuerySpec {
+        ty: Some(TypeId::of::<Q>()),
+        waits: waits.0,
+        ..spec.context(Q::Context::declared())
+    }
 }
 
 /// A model's handler of the query `Q`, which answers one result: from a
@@ -91,7 +103,7 @@ pub trait Answers<Q: Query>: 'static {
     /// Answer one request: refuse the caller with `Exit::Failure`, or read
     /// and answer `Exit::Success`. `Exit::Die` is a defect: the story
     /// fails.
-    fn answer(&self, input: &Q::Input, ask: &Ask<'_>) -> Exit<Q::Output, Q::Rejection>;
+    fn answer(&self, input: &Q::Input, ask: &Ask<'_, Q::Context>) -> Exit<Q::Output, Q::Rejection>;
 }
 
 /// A model's handler of the paged query `Q` (upstream's `paged: true`),
@@ -112,7 +124,7 @@ pub trait AnswersPages<Q: PagedQuery>: 'static {
         &self,
         input: &Q::Input,
         page: &PageRequest,
-        ask: &Ask<'_>,
+        ask: &Ask<'_, Q::Context>,
     ) -> Exit<Page<Q::Row>, Q::Rejection>;
 }
 
@@ -213,38 +225,66 @@ impl PageOptions {
 }
 
 /// What a query's handler reads besides its input: the model as it stands,
-/// the services the story provided (who is asking), and the time.
-pub struct Ask<'a> {
+/// the request contexts `X` the query declares (who is asking), and the time.
+pub struct Ask<'a, X: Context = ()> {
     pub(crate) world: World<'a>,
     pub(crate) services: &'a Services,
+    context: X::Ref<'a>,
     pub(crate) now: Timestamp,
     /// The query's span, when the run records one.
     pub(crate) span: Option<&'a ActiveSpan>,
 }
 
-impl fmt::Debug for Ask<'_> {
+impl<'a> Ask<'a> {
+    pub(crate) fn new(
+        world: World<'a>,
+        services: &'a Services,
+        now: Timestamp,
+        span: Option<&'a ActiveSpan>,
+    ) -> Ask<'a> {
+        Ask { world, services, context: (), now, span }
+    }
+}
+
+impl<X: Context> fmt::Debug for Ask<'_, X> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Ask").field("now", &self.now).finish_non_exhaustive()
     }
 }
 
-impl<'a> Ask<'a> {
+impl<'a, X: Context> Ask<'a, X> {
+    /// The same, for a query that declares the request contexts `Y`.
+    ///
+    /// # Errors
+    /// The first of `Y` the services lack.
+    pub(crate) fn declaring<Y: Context>(&self) -> Result<Ask<'a, Y>, ContextKey> {
+        Ok(Ask {
+            world: self.world,
+            services: self.services,
+            context: Y::read(self.services)?,
+            now: self.now,
+            span: self.span,
+        })
+    }
+
     /// The model as it stands: aggregates' states, views, streams.
     #[must_use]
     pub fn world(&self) -> &World<'a> {
         &self.world
     }
 
-    /// A service the story provided, by its type: who is asking, say.
+    /// The request contexts the query declares, as it was asked with them:
+    /// `&CurrentActor` for one, a tuple of references for several.
     #[must_use]
-    pub fn get<T: 'static>(&self) -> Option<&T> {
-        self.services.get::<T>()
+    pub fn context(&self) -> X::Ref<'a> {
+        self.context
     }
 
-    /// The service the story provided under a key, whatever its type.
+    /// The service provided under `name`, whatever its type: how a host
+    /// whose services are named at run time reads one.
     #[must_use]
-    pub fn service(&self, key: &ServiceKey) -> Option<&dyn Any> {
-        self.services.service(key)
+    pub fn named(&self, name: &Name) -> Option<&dyn Any> {
+        self.services.service(&ServiceKey::Named(name.clone()))
     }
 
     /// The story's clock.
@@ -300,8 +340,9 @@ pub(crate) fn query_spec<Q: Query, H: Answers<Q>>(
     let spec = QuerySpec::single(Q::NAME, move |resources| {
         let handler = make(resources);
         let handler: QueryHandler = Rc::new(move |input: &Val, ask: &Ask<'_>| {
+            let ask = declaring::<Q>(ask)?;
             Ok(match input_of::<Q>(input) {
-                Ok(input) => handler.answer(input, ask).erased(),
+                Ok(input) => handler.answer(input, &ask).erased(),
                 Err(defect) => Exit::Die(defect),
             })
         });
@@ -319,8 +360,9 @@ pub(crate) fn paged_query_spec<Q: PagedQuery, H: AnswersPages<Q>>(
         let handler = make(resources);
         let take = handler.take();
         let answer: AnswerPage = Rc::new(move |input: &Val, page: &PageRequest, ask: &Ask<'_>| {
+            let ask = declaring::<Q>(ask)?;
             Ok(match input_of::<Q>(input) {
-                Ok(input) => match handler.answer_page(input, page, ask) {
+                Ok(input) => match handler.answer_page(input, page, &ask) {
                     Exit::Success(page) => Exit::Success(PageVal::new(page)),
                     Exit::Failure(rejection) => Exit::Failure(Val::new(rejection)),
                     Exit::Die(defect) => Exit::Die(defect),
@@ -331,6 +373,12 @@ pub(crate) fn paged_query_spec<Q: PagedQuery, H: AnswersPages<Q>>(
         Ok(PagedQueryHandler { take, answer })
     });
     typed_query::<Q>(spec)
+}
+
+/// What `Q`'s handler reads, with the request contexts `Q` declares: the
+/// runtime asks it only with every one of them.
+fn declaring<'a, Q: Query>(ask: &Ask<'a>) -> Result<Ask<'a, Q::Context>, Fault> {
+    ask.declaring().map_err(|missing| Fault::new(asked_without(Q::NAME, &missing).to_string()))
 }
 
 /// The input a story asked `Q` with, as `Q`'s type.

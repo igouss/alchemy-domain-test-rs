@@ -134,6 +134,7 @@ impl Command for Vacate {
     const NAME: &'static str = "Vacate";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 
 impl Handles<Vacate> for Bench {
@@ -159,6 +160,7 @@ impl Command for SitDown {
     const NAME: &'static str = "SitDown";
     type Rejection = NotFree;
     type Reply = ();
+    type Context = ();
 }
 
 pub struct Sit;

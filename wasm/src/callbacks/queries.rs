@@ -129,7 +129,7 @@ fn ask_context(def: &ModelDef, ask: &Ask<'_>) -> Result<JsValue, Fault> {
         });
     Ok(js::object(&[
         ("now", js::int(ask.now().millis()).map_err(js::fault)?),
-        ("services", services(def, |key| ask.service(key))),
+        ("services", services(def, |name| ask.named(name))),
         ("views", views.into()),
         ("states", states.into()),
         ("open", open.into_js_value()),

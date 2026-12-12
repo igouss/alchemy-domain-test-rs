@@ -19,6 +19,7 @@ impl Query for AccountMovements {
     type Input = ForAccount;
     type Output = Page<LedgerRow>;
     type Rejection = NotYourAccount;
+    type Context = CurrentActor;   // who asks: asked without it, the query dies
 }
 
 pub struct LedgerMovements {
@@ -30,9 +31,9 @@ impl AnswersPages<AccountMovements> for LedgerMovements {
         Take { default: 2, max: 3 }   // omit for upstream's 50 and 500
     }
 
-    fn answer_page(&self, input: &ForAccount, page: &PageRequest, ask: &Ask<'_>) -> Exit<Page<LedgerRow>, NotYourAccount> {
-        if let (Some(CurrentActor::Customer(caller)), AccountState::Open(open)) =
-            (ask.get::<CurrentActor>(), ask.world().state(&Account::at(&input.account)))
+    fn answer_page(&self, input: &ForAccount, page: &PageRequest, ask: &Ask<'_, CurrentActor>) -> Exit<Page<LedgerRow>, NotYourAccount> {
+        if let (CurrentActor::Customer(caller), AccountState::Open(open)) =
+            (ask.context(), ask.world().state(&Account::at(&input.account)))
             && *caller != open.customer_id
         {
             return Exit::Failure(NotYourAccount { account: input.account.clone() });

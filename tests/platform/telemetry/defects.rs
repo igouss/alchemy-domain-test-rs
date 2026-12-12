@@ -11,6 +11,7 @@ fn a_failed_call_ends_its_span_as_a_failure_and_counts_failed() {
     let (story, recorder) = traced();
     let a1 = Account::at("a-1");
     Story::new()
+        .provide(CurrentActor::System("bank"))
         .given(
             &a1,
             [opened("sam"), AccountEvent::MoneyDeposited { amount: 90_000, balance_after: 90_000 }],

@@ -40,6 +40,7 @@ impl Command for Claim {
     const NAME: &'static str = "Claim";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 
 impl Handles<Claim> for Handle {

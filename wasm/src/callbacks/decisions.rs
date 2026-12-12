@@ -42,7 +42,7 @@ pub fn decide_across(
     let context = js::object(&[
         ("now", js::int(cx.now().millis()).map_err(js::fault)?),
         ("commandId", cx.command_id().as_str().into()),
-        ("services", services(def, |key| cx.service(key))),
+        ("services", services(def, |name| cx.named(name))),
         ("span", telemetry::context_js(cx.span())),
     ]);
     let decided = decision_def

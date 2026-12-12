@@ -18,6 +18,7 @@ impl Command for SetAddress {
     const NAME: &'static str = "SetAddress";
     type Rejection = NotYourAddress;
     type Reply = ();
+    type Context = CurrentActor;
 }
 
 impl Handles<SetAddress> for ContactDetails {
@@ -27,10 +28,10 @@ impl Handles<SetAddress> for ContactDetails {
     fn decide(
         _: &Contact,
         command: &SetAddress,
-        cx: &Cx<'_>,
+        cx: &Cx<'_, CurrentActor>,
     ) -> Result<Vec<ContactEvent>, NotYourAddress> {
-        if let CurrentActor::Customer(caller) = CurrentActor::of(cx.get())
-            && caller != command.customer_id
+        if let CurrentActor::Customer(caller) = cx.context()
+            && *caller != command.customer_id
         {
             return Err(NotYourAddress);
         }

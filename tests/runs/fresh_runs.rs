@@ -36,6 +36,7 @@ impl Command for Open {
     const NAME: &'static str = "Open";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 impl Handles<Open> for Desk {
     fn target(command: &Open) -> String {
@@ -70,6 +71,7 @@ impl Command for Note {
     const NAME: &'static str = "Note";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 impl Handles<Note> for Book {
     fn target(_: &Note) -> String {
@@ -138,6 +140,7 @@ impl Query for NoteCount {
     type Input = ();
     type Output = usize;
     type Rejection = Never;
+    type Context = ();
 }
 
 /// Counts the notes in the run's store.

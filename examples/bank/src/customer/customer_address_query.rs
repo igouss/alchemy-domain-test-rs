@@ -30,6 +30,7 @@ impl Query for CustomerAddress {
     type Input = OfCustomer;
     type Output = AddressReply;
     type Rejection = Forbidden;
+    type Context = CurrentActor;
 }
 
 /// Answers [`CustomerAddress`]: checks who is asking, then opens the sealed
@@ -38,8 +39,12 @@ impl Query for CustomerAddress {
 pub struct AddressBook;
 
 impl Answers<CustomerAddress> for AddressBook {
-    fn answer(&self, input: &OfCustomer, ask: &Ask<'_>) -> Exit<AddressReply, Forbidden> {
-        if let Some(CurrentActor::Customer(caller)) = ask.get::<CurrentActor>()
+    fn answer(
+        &self,
+        input: &OfCustomer,
+        ask: &Ask<'_, CurrentActor>,
+    ) -> Exit<AddressReply, Forbidden> {
+        if let CurrentActor::Customer(caller) = ask.context()
             && *caller != input.customer_id
         {
             return Exit::Failure(Forbidden { reason: "that is not your address".into() });

@@ -72,6 +72,7 @@ impl Command for Grant {
     const NAME: &'static str = "Grant";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 
 impl Handles<Grant> for Lease {
@@ -98,6 +99,7 @@ impl Command for Renew {
     const NAME: &'static str = "Renew";
     type Rejection = Lapsed;
     type Reply = ();
+    type Context = ();
 }
 
 impl Handles<Renew> for Lease {
@@ -123,6 +125,7 @@ impl Command for Trim {
     const NAME: &'static str = "Trim";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 
 impl Handles<Trim> for Lease {

@@ -32,6 +32,7 @@ impl Command for Open {
     const NAME: &'static str = "Open";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 impl Handles<Open> for Door {
     fn target(command: &Open) -> String {
@@ -51,6 +52,7 @@ impl Command for Stop {
     const NAME: &'static str = "Stop";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 impl Handles<Stop> for Door {
     fn target(command: &Stop) -> String {

@@ -18,6 +18,7 @@ impl Query for AccountTotal {
     type Input = ForAccount;
     type Output = Total;
     type Rejection = Never;
+    type Context = ();
 }
 
 /// Answers [`AccountTotal`] from the ledger the `Ledger` projection writes.

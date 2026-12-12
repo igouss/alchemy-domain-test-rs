@@ -10,6 +10,7 @@ use bank_domain::*;
 fn a_compaction_rolls_the_history_up_and_views_keep_what_they_built() {
     let sam = Account::at("sam-1");
     Story::new()
+        .provide(CurrentActor::System("bank"))
         .given(
             &sam,
             [
@@ -115,6 +116,7 @@ impl Query for KnownAccounts {
     type Input = ();
     type Output = Vec<String>;
     type Rejection = Never;
+    type Context = ();
 }
 
 impl Answers<KnownAccounts> for KnownAccounts {

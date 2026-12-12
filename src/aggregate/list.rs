@@ -2,6 +2,7 @@
 //! of lists. A prover walks the symbolic ones.
 
 use super::{Aggregate, Command, Handles};
+use crate::context::SymbolicContext;
 use crate::symbolic::Symbolic;
 
 /// The commands an aggregate decides, as its [`Commands`](crate::aggregate::Aggregate::Commands)
@@ -29,7 +30,7 @@ pub trait EachCommand<A: Aggregate> {
 /// prover decides symbolically, all of them, as the aggregate lists them.
 #[diagnostic::on_unimplemented(
     message = "the commands of `{A}` are not all `Symbolic`",
-    note = "a proof decides every command in `{A}`'s `type Commands`: derive `Symbolic` for each"
+    note = "a proof decides every command in `{A}`'s `type Commands`, sent with any value of each request context it declares: derive `Symbolic` for each"
 )]
 pub trait SymbolicCommands<A: Aggregate>: CommandList<A> {
     /// Hand each command to `visitor`, in the order listed.
@@ -40,7 +41,8 @@ pub trait SymbolicCommands<A: Aggregate>: CommandList<A> {
 pub trait EachSymbolicCommand<A: Aggregate> {
     fn command<C: Command + Symbolic>(&mut self)
     where
-        A: Handles<C>;
+        A: Handles<C>,
+        C::Context: SymbolicContext;
 }
 
 impl<A: Aggregate> CommandList<A> for () {
@@ -59,7 +61,10 @@ impl<A: Handles<C>, C: Command> CommandList<A> for C {
     }
 }
 
-impl<A: Handles<C>, C: Command + Symbolic> SymbolicCommands<A> for C {
+impl<A: Handles<C>, C: Command + Symbolic> SymbolicCommands<A> for C
+where
+    C::Context: SymbolicContext,
+{
     fn each_symbolic<V: EachSymbolicCommand<A>>(visitor: &mut V) {
         visitor.command::<C>();
     }

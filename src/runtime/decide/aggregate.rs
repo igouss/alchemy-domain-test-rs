@@ -31,6 +31,7 @@ impl Deciding<'_> {
         let before = rt.state_mut().host(i64::try_from(before).map_err(|_| {
             Fault::new(format!("{stream} holds more events than a version counts"))
         }))?;
+        decider.declares.sent(&decider.name, self.services).map_err(Undecided::Died)?;
         let cx = Cx::traced(self.now(), &self.cause.command_id, self.services, self.span)
             .at_version(before);
         let answer = (decider.decide)(&state, self.command, &cx);

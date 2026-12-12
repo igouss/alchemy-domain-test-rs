@@ -77,6 +77,7 @@ impl Command for StartTrial {
     const NAME: &'static str = "StartTrial";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 
 impl Handles<StartTrial> for Trial {
@@ -101,6 +102,7 @@ impl Command for ConvertTrial {
     const NAME: &'static str = "ConvertTrial";
     type Rejection = NotRunning;
     type Reply = ();
+    type Context = ();
 }
 
 impl Handles<ConvertTrial> for Trial {
@@ -125,6 +127,7 @@ impl Command for ExpireTrial {
     const NAME: &'static str = "ExpireTrial";
     type Rejection = Never;
     type Reply = ();
+    type Context = ();
 }
 
 impl Handles<ExpireTrial> for Trial {

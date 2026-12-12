@@ -1,10 +1,14 @@
 //! Sets of tags a block declares: the events it records, emits, takes or
 //! changes (`Tags`). What a command declares it decides, the events it
 //! records and the rejections it refuses with (upstream's `events` and
-//! `rejects`), and the judgement of what its decider answered against them
-//! (upstream's `judge`, internal.ts, and the decision kit's checks, Kernel.ts).
+//! `rejects`), the request contexts it is sent with, and the judgement of
+//! what its decider answered against them (upstream's `judge`, internal.ts,
+//! and the decision kit's checks, Kernel.ts).
 
-use super::{Name, Val};
+use super::{Name, ServiceKey, Val};
+use crate::context::{ContextKey, sent_without, unprovided};
+use crate::message::Defect;
+use crate::model::Services;
 use std::collections::BTreeSet;
 use std::fmt;
 
@@ -69,14 +73,35 @@ impl Tags {
 }
 
 /// The events a command records and the rejections it refuses with, as it
-/// declares them (each `Any` when it does not).
+/// declares them (each `Any` when it does not), and the request contexts
+/// it is sent with (none when it declares none).
 #[derive(Clone, Default)]
 pub(crate) struct Declares {
     pub(crate) events: Tags,
     pub(crate) rejects: Tags,
+    pub(crate) context: Vec<ContextKey>,
 }
 
 impl Declares {
+    /// What of `services` the command is sent with: each request context it
+    /// declares, and every service named at run time (a model defined at run
+    /// time declares none). Its rules read no other, as its `decide` can't.
+    pub(crate) fn serving(&self, services: &Services) -> Services {
+        services.only(|key| {
+            matches!(key, ServiceKey::Named(_))
+                || self.context.iter().any(|context| context.key == *key)
+        })
+    }
+
+    /// Whether `command` was sent with `services` that hold every request
+    /// context it declares; or how it dies, sent without one.
+    pub(crate) fn sent(&self, command: &Name, services: &Services) -> Result<(), Defect> {
+        match unprovided(&self.context, services) {
+            Some(missing) => Err(sent_without(command, missing)),
+            None => Ok(()),
+        }
+    }
+
     /// Whether `command` (decided by `decider`) declares `rejection`.
     pub(crate) fn rejection(
         &self,

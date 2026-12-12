@@ -19,16 +19,15 @@ use std::any::Any;
 use std::rc::Rc;
 use std::time::Duration;
 
-use super::{Name, OperationKey, OperationRef, ServiceKey, StreamRef, Val};
+use super::{Name, OperationKey, OperationRef, StreamRef, Val};
 
 impl Effects {
-    /// These effects, with a service provided under a key to the commands
-    /// sent through them, replacing one under that key.
+    /// These effects, with a service provided under `name` to the commands
+    /// sent through them, replacing one under that name: how a host whose
+    /// services are named at run time provides one.
     #[must_use]
-    pub fn with_service(&self, key: ServiceKey, value: Rc<dyn Any>) -> Effects {
-        let mut services = self.services().clone();
-        services.insert(key, value);
-        self.serving(services)
+    pub fn with_named(&self, name: Name, value: Rc<dyn Any>) -> Effects {
+        self.serving(self.services().clone().with_named(name, value))
     }
 
     /// Send a command to what decides a command of its tag: its reply and

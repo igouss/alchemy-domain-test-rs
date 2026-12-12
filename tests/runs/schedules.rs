@@ -53,6 +53,7 @@ macro_rules! hold_command {
             const NAME: &'static str = stringify!($name);
             type Rejection = Never;
             type Reply = ();
+            type Context = ();
         }
         impl Handles<$name> for Hold {
             fn target(command: &$name) -> String {
@@ -268,6 +269,7 @@ macro_rules! ticket_command {
             const NAME: &'static str = stringify!($name);
             type Rejection = Never;
             type Reply = ();
+            type Context = ();
         }
         impl Handles<$name> for Ticket {
             fn target(command: &$name) -> String {

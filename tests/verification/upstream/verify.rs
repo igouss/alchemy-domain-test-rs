@@ -84,6 +84,7 @@ impl Command for Place {
     const NAME: &'static str = "Place";
     type Rejection = AlreadyPlaced;
     type Reply = ();
+    type Context = ();
 }
 
 impl Handles<Place> for Order {
@@ -112,6 +113,7 @@ impl Command for Hold {
     const NAME: &'static str = "Hold";
     type Rejection = NotPlaced;
     type Reply = ();
+    type Context = ();
 }
 
 impl Handles<Hold> for Order {
@@ -137,6 +139,7 @@ impl Command for Park {
     const NAME: &'static str = "Park";
     type Rejection = NotPlaced;
     type Reply = ();
+    type Context = ();
 }
 
 impl Handles<Park> for Order {

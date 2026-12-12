@@ -18,6 +18,7 @@ impl Command for CreditTransfer {
     const NAME: &'static str = "CreditTransfer";
     type Rejection = NotOpen;
     type Reply = ();
+    type Context = ();
 }
 
 impl Handles<CreditTransfer> for Account {

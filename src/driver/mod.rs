@@ -36,6 +36,7 @@
 //!     const NAME: &'static str = "AddTodo";
 //!     type Rejection = AlreadyAdded;
 //!     type Reply = ();
+//!     type Context = ();
 //! }
 //!
 //! struct Titles;
@@ -44,6 +45,7 @@
 //!     type Input = ();
 //!     type Output = Vec<String>;
 //!     type Rejection = Never;
+//!     type Context = ();
 //! }
 //!
 //! /// The app: todos in a map, as a table would hold them.

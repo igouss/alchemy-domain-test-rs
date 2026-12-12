@@ -35,6 +35,7 @@ impl Command for DebitTransfer {
     const NAME: &'static str = "DebitTransfer";
     type Rejection = DebitRejection;
     type Reply = ();
+    type Context = ();
 }
 
 impl Handles<DebitTransfer> for Account {

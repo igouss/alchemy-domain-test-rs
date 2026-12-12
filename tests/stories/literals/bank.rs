@@ -10,6 +10,7 @@ use bank_domain::*;
 fn an_account_brought_forward_overdrawn_refuses_a_withdrawal() {
     let a1 = Account::at("a-1");
     Story::new()
+        .provide(CurrentActor::System("bank"))
         .given(
             &a1,
             [AccountEvent::BalanceBroughtForward {
@@ -36,6 +37,7 @@ fn variables_stand_beside_literals() {
     let a1 = Account::at("a-1");
     let amount = Cents::new(30);
     Story::new()
+        .provide(CurrentActor::System("bank"))
         .given(
             &a1,
             [

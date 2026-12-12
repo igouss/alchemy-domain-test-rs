@@ -50,6 +50,7 @@ impl Command for Withdraw {
     const NAME: &'static str = "Withdraw";
     type Rejection = WithdrawRejection;
     type Reply = ();
+    type Context = ();
 }
 impl Handles<Withdraw> for Wallet {
     fn target(command: &Withdraw) -> String {

@@ -23,9 +23,9 @@ impl Decision for Registration {
     fn decide(
         (customer, claim): &mut Self::Reads,
         command: &RegisterCustomer,
-        cx: &Cx<'_>,
+        cx: &Cx<'_, CurrentActor>,
     ) -> Result<(), RegistrationRejection> {
-        if let CurrentActor::Customer(caller) = CurrentActor::of(cx.get())
+        if let CurrentActor::Customer(caller) = cx.context()
             && caller.as_str() != customer.id()
         {
             return Err(RegistrationRejection::NotTheCustomer);

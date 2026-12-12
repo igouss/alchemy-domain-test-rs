@@ -55,12 +55,11 @@ pub struct Turn {                         // tests/rules/ranges.rs
 }
 
 // type Commands = ((OpenAccount, DepositMoney, ..), (DebitTransfer, ..), RecordSettlement); in `impl Aggregate for Account`
-let proof: Proof = Prove::new(Account)  // every command Account lists, each `Symbolic`
-    .context::<CurrentActor>()             // cx.get::<CurrentActor>(): absent, or any value
-    .run();                                // .provided::<T>(): one every command is sent with, any value
+let proof: Proof = Prove::new(Account)  // every command Account lists, each `Symbolic`, sent with
+    .run();                                // any value of each request context it declares (`type Context`)
 
 // or, as upstream's Verify does it:
-Verify::new(&InMemory::new(bank())).commands([..]).prove(Prove::new(Account)..).require_proved([RuleId::new("Account", "NeverOverdrawn")]).lock("verify.lock").check();
+Verify::new(&InMemory::new(bank())).commands([..]).provide(CurrentActor::Customer("sam")).prove(Prove::new(Account)..).require_proved([RuleId::new("Account", "NeverOverdrawn")]).lock("verify.lock").check();
 ```
 
 `#[derive(Symbolic)]` covers the following, and the `#[symbolic(..)]` field attributes add to it:
@@ -149,11 +148,12 @@ search reaches is broken by the command the proof found (`Overdrafts` in the sam
   ✓ Account.AFrozenAccountStaysFrozen (transition): proved, looked at 20 times
   ✓ Account.MoneyLeavesOnlyByWithdrawalOrTransfer (transition): proved, looked at 20 times
   ✓ Account.OnlyAnAgentChangesTheOwner (transition): proved, looked at 20 times
-  ! Account.DepositMoney dies: Int addition overflowed, on DepositMoney { account_id: "", amount: 4773 } from Open(Open { customer_id: "", owner: "", balance: 9223372036854772992, frozen: None, today: Today { day: "1080-05-30T18:28:09.344Z", withdrawn: -9223372036854675807 } }), a state the rules allow
+  ! Account.DepositMoney dies: Int addition overflowed, on DepositMoney { account_id: "", amount: 8320 } from Open(Open { customer_id: "!0!", owner: "", balance: 9223372036854775556, frozen: None, today: Today { day: "1080-05-30T18:28:09.344Z", withdrawn: -9223372036854675807 } }), a state the rules allow
       Story::new()
-          .clock("1970-06-07T19:50:16.833Z")
-          // from Open(Open { customer_id: "", owner: "", balance: 9223372036854772992, frozen: None, today: Today { day: "1080-05-30T18:28:09.344Z", withdrawn: -9223372036854675807 } }), a state the rules allow
-          .when(DepositMoney { account_id: "", amount: 4773 })  // dies: Int addition overflowed
+          .clock("1980-03-29T20:19:00.225Z")
+          // from Open(Open { customer_id: "!0!", owner: "", balance: 9223372036854775556, frozen: None, today: Today { day: "1080-05-30T18:28:09.344Z", withdrawn: -9223372036854675807 } }), a state the rules allow
+          .provide(Customer("!0!"))
+          .when(DepositMoney { account_id: "", amount: 8320 })  // dies: Int addition overflowed
   ! Account.CreditTransfer dies: Int addition overflowed, …
   …
   25 sequences run

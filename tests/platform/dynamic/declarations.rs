@@ -2,6 +2,7 @@
 //! an event a block does not declare fails what recorded it, and commits nothing.
 
 use super::{counter, msg, of, recording, shouting, touched};
+use alchemy_domain_test::context::ContextKey;
 use alchemy_domain_test::driver::InMemory;
 use alchemy_domain_test::dynamic::{
     AggregateSpec, BatchVal, CompactionHandler, CompactionSpec, DecisionSpec, DynStory, Fault,
@@ -35,6 +36,38 @@ fn a_view_spec_folds_each_source_once() {
             origin: Origin::Aggregate("Counter"),
         }]
     );
+}
+
+/// A command of a model defined at run time declares a request context by
+/// its name: sent without it, it dies naming it; provided, it is decided.
+#[test]
+#[story]
+fn a_command_that_declares_a_named_context_dies_sent_without_it() {
+    let model = || {
+        let add = recording("Add", "Added").context([ContextKey::named("Operator")]);
+        let counter = AggregateSpec::new(
+            "Counter",
+            msg("Count", "", 0),
+            |_: &mut Val, _: &Val, _: &_| Ok(()),
+        )
+        .command(add);
+        InMemory::new(ModelSpec::new("Counting").aggregate(counter).build().unwrap())
+    };
+    let failed = DynStory::new()
+        .when(msg("Add", "c-1", 1))
+        .outcome_on(&model())
+        .expect_err("no operator is provided");
+    let Halt::Failed(failed) = failed else { panic!("{failed}") };
+    assert_eq!(
+        failed.reason(),
+        "When: Add needs the request context Operator, and was sent without it"
+    );
+    DynStory::new()
+        .provide("Operator", "sam")
+        .when(msg("Add", "c-1", 1))
+        .then(&counter(), [msg("Added", "c-1", 1)])
+        .outcome_on(&model())
+        .expect("provided, it is decided");
 }
 
 /// `Counter` declaring only `Added`: `Add` records it, `Shout` records `Loud`.

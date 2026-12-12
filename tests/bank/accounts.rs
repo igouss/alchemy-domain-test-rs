@@ -238,6 +238,7 @@ fn a_settlement_on_a_closed_account_cant_be_rejected_so_it_is_refunded() {
 fn a_view_folds_the_events_it_is_given() {
     let a1 = Account::at("a-1");
     Story::new()
+        .provide(CurrentActor::System("bank"))
         .view_none(AccountSummary, "a-1")
         .given(
             &a1,
