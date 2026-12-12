@@ -36,22 +36,30 @@ impl ModelBuilder {
 
     /// A view over the sources it lists: aggregates' events, or other views'
     /// emitted events. Anyone reads it, or a view that guards its reads (its
-    /// `Context` or its `Rejection` is not `()` or `Never`) comes with
-    /// the validator each run builds afresh over that run's [`Resources`]
-    /// ([`View::validated_by`](crate::view::View::validated_by)), which judges each client's read through a
-    /// [`Host`](crate::host::Host).
+    /// `Context` or its `Rejection` is not `()` or `Never`) judges its
+    /// own reads, or comes with the validator each run builds afresh over
+    /// that run's [`Resources`] ([`View::validated_by`](crate::view::View::validated_by)), which judges each
+    /// client's read through a [`Host`](crate::host::Host).
     ///
     /// ```
     /// # use alchemy_domain_test::prelude::*;
     /// # use bank_domain::*;
     /// Model::builder("Bank").aggregate(Account).view(LargeMovements);
-    /// Model::builder("Bank").aggregate(Account).view(AccountSummary.validated_by(|_| AccountSummary));
+    /// Model::builder("Bank").aggregate(Account).view(AccountSummary); // it judges its own reads
     /// ```
     ///
-    /// ```compile_fail
+    /// A view that guards its reads and judges none of them does not compile:
+    ///
+    /// ```compile_fail,E0277
     /// # use alchemy_domain_test::prelude::*;
-    /// # use bank_domain::*;
-    /// Model::builder("Bank").aggregate(Account).view(AccountSummary); // it guards its reads
+    /// # use bank_domain::{Account, CurrentActor, NotOwner};
+    /// #[derive(Debug, View)]
+    /// #[view(sources(Account), context = CurrentActor, rejection = NotOwner)]
+    /// struct Balances;
+    ///
+    /// impl Folds<Account> for Balances {}
+    ///
+    /// Model::builder("Bank").aggregate(Account).view(Balances);
     /// ```
     pub fn view(self, view: impl ViewRegistration) -> Self {
         self.lower(|spec| spec.view(view.lower()))
@@ -75,13 +83,18 @@ impl ModelBuilder {
     }
 
     /// A stream of the model, which one of its projections writes. Anyone
-    /// reads it, or a stream that guards its reads comes with its validator
-    /// ([`Stream::validated_by`](crate::stream::Stream::validated_by)): `.stream(AccountCard.validated_by(|_| AccountCard))`.
+    /// reads it, or a stream that guards its reads judges its own reads,
+    /// `.stream(AccountCard)`, or comes with its validator
+    /// ([`Stream::validated_by`](crate::stream::Stream::validated_by)). One that judges none of them does not compile:
     ///
-    /// ```compile_fail
+    /// ```compile_fail,E0277
     /// # use alchemy_domain_test::prelude::*;
-    /// # use bank_domain::*;
-    /// Model::builder("Bank").aggregate(Account).stream(AccountCard); // it guards its reads
+    /// # use bank_domain::{Account, CardEvent, CurrentActor, NotOwner};
+    /// #[derive(Debug, Stream)]
+    /// #[stream(event = CardEvent, context = CurrentActor, rejection = NotOwner)]
+    /// struct Cards;
+    ///
+    /// Model::builder("Bank").aggregate(Account).stream(Cards);
     /// ```
     pub fn stream(self, stream: impl StreamRegistration) -> Self {
         self.lower(|spec| spec.stream(stream.lower()))

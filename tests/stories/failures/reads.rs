@@ -42,9 +42,9 @@ impl Folds<Account> for SummaryTwin {
 fn readers() -> ModelBuilder {
     Model::builder("Readers")
         .aggregate(Account)
-        .view(AccountSummary.validated_by(|_| AccountSummary))
+        .view(AccountSummary)
         .projection(|_| AccountCards)
-        .stream(AccountCard.validated_by(|_| AccountCard))
+        .stream(AccountCard)
 }
 
 /// A rule's read of a type the model holds under another name, or of a block it does not

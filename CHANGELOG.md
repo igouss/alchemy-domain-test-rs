@@ -50,10 +50,10 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
   runtime; `conformance/RESULTS.md` lists the results.
 - **Who reads a view or a stream**: a `View` or a `Stream` declares the request context a client's read is sent
   with and what refuses one (`#[view(context = .., rejection = ..)]`; `()` and `Never` for anyone), and one that
-  declares either is registered with its validator, `.view(V.validated_by(make))` /
-  `.stream(St.validated_by(make))` (`read::ValidatesView`, `read::ValidatesStream`; upstream's
-  `toLayer(validate)`): `.view(V)` and `.stream(St)` alone do not compile for it, and a model defined at run time without its validator (`ReadGuard`) is refused with
-  `UnvalidatedRead`. A client's read is judged: `Host::view_as`, `peek_as`, `entries_as` (a refusal is
+  declares either is registered with its validator (`read::ValidatesView`, `read::ValidatesStream`; upstream's
+  `toLayer(validate)`): `.view(V)` when it judges its own reads, `.view(V.validated_by(make))` otherwise (see
+  docs/views.md); without one it does not compile, and a model defined at run time without its validator
+  (`ReadGuard`) is refused with `UnvalidatedRead`. A client's read is judged: `Host::view_as`, `peek_as`, `entries_as` (a refusal is
   `QueryError::Rejected`) and a story's `read` / `read_none` / `read_rejected` and `peek` / `peek_none` /
   `peek_rejected` steps (a key no event reached reads as nothing, as upstream's read answers `null`), each in a
   `Domain.validate` span (`domain.read`, `domain.mode`); a read without the context it declares dies, naming it.

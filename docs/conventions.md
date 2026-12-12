@@ -29,7 +29,7 @@ that is not event-sourced, `examples/todo` (`todo-service`), with its commands a
 - A block's implementation sits in its file (`impl Reacts<Transfer> for TransferExecution` in `transfer_execution_policy.rs`),
   unless it touches infrastructure. The adapter of an operation lives in the server crate.
 - A block is named by its value wherever a call names it, so a block is a unit type (`pub struct Account;`):
-  registering it (`.aggregate(Account)`, `.view(LargeMovements)`, `.stream(AccountCard.validated_by(|_| AccountCard))`,
+  registering it (`.aggregate(Account)`, `.view(LargeMovements)`, `.stream(AccountCard)`,
   `.decision(TransferMoney)`, `.relation("Name", (Member, Seat), rule!(..))`), a story's steps, `Effects`
   (`cx.start(ExecuteTransfer, key, input)`, `cx.view(AccountSummary, key)`, `cx.wait(Approval)`), `World`,
   `Host`, `Probe`, `Verify::probe(TodoCounts, ())`, `writes.append(AccountCard, event)` and `Prove::new(Account)`.

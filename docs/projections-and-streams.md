@@ -56,10 +56,10 @@ impl Projects<Transfer> for Ledger {
 let bank = Model::builder("Bank")
 #   .aggregate(Account)
 #   .aggregate(Transfer)
-#   .view(AccountSummary.validated_by(|_| AccountSummary))
+#   .view(AccountSummary)
     .projection(|r| Ledger { store: r.shared() })   // each run its own Rc<LedgerStore>
     .projection(|_| AccountCards)                    // #[projection(sources(Emitted<AccountSummary>), writes(AccountCard))]
-    .stream(AccountCard.validated_by(|_| AccountCard))   // its owner and agents read it: "Who reads a view" in views.md
+    .stream(AccountCard)                             // its owner and agents read it: "Who reads a view" in views.md
     .build()?;
 # let requested = TransferEvent::Requested {
 #     from: "a-1".into(),

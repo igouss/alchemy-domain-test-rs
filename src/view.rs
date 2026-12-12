@@ -13,12 +13,14 @@ use crate::runtime::EmissionVal;
 use std::any::TypeId;
 use std::fmt;
 use std::marker::PhantomData;
+use std::rc::Rc;
 
 /// Declares a [`View`](trait@View) as `#[view(..)]` says: its `sources`;
 /// its `state`, the events it emits (`event`), and the `context` and
 /// `rejection` that guard its reads, `()`, [`Never`](crate::message::Never),
-/// `()` and `Never` unless it says; and its `name`, the type's unless it
-/// says, as its [`Block`].
+/// `()` and `Never` unless it says (an
+/// [`UnguardedView`](crate::read::UnguardedView) when it says neither of
+/// the last two); and its `name`, the type's unless it says, as its [`Block`].
 ///
 /// ```
 /// # use alchemy_domain_test::prelude::*;
@@ -56,15 +58,15 @@ pub use alchemy_domain_derive::View;
 /// [`Folds`] for each: aggregates, or other views' emitted events
 /// ([`Emitted`]), as upstream's view `from` lists them. A model registers
 /// it once, with [`ModelBuilder::view`](crate::model::ModelBuilder::view): as
-/// it is, or with its validator ([`validated_by`](Self::validated_by)) when it
-/// guards its reads.
+/// it is when anyone reads it or it judges its own reads, or with its
+/// validator ([`validated_by`](Self::validated_by)).
 ///
 /// A view that only emits (a stateless view) has `State = ()`; a view that
 /// emits nothing has `Event = Never`.
 ///
 /// [`#[derive(View)]`](macro@View) declares it from what differs from the
-/// defaults; an impl by hand says every item, and its
-/// name in an `impl Block`.
+/// defaults; an impl by hand says every item, its name in an `impl Block`,
+/// and, when it guards nothing, [`UnguardedView`](crate::read::UnguardedView).
 pub trait View: Block + Sized + 'static {
     /// What one key holds, folded from its sources' events: `default()` before the first.
     type State: Message + Default;
@@ -77,7 +79,8 @@ pub trait View: Block + Sized + 'static {
     /// What its validator refuses a client's read with (upstream's
     /// `rejects`): [`Never`](crate::message::Never) for none. A view that
     /// declares a context or a rejection guards its reads: a model takes it
-    /// with its validator ([`validated_by`](Self::validated_by)).
+    /// judging its own reads, or with its validator
+    /// ([`validated_by`](Self::validated_by)).
     type Rejection: Message;
 
     /// The sources it folds, each one it implements [`Folds`] for:
@@ -88,13 +91,13 @@ pub trait View: Block + Sized + 'static {
     /// It, with the validator that judges each client's read of it, which
     /// each run of the model builds afresh with `make` over its
     /// [`Resources`] (upstream's `V.toLayer(validate)`), for a model to
-    /// register: `.view(AccountSummary.validated_by(|_| AccountSummary))`,
-    /// the view judging its own reads.
+    /// register: `.view(V.validated_by(make))`.
+    /// A view that judges its own reads is registered as it is.
     fn validated_by<H: ValidatesView<Self>>(
         self,
         make: impl Fn(&mut Resources) -> H + 'static,
     ) -> Validated<Self, Val> {
-        Validated::new(view_guard(make))
+        Validated::new(view_guard(move |resources| Rc::new(make(resources))))
     }
 }
 

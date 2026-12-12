@@ -354,10 +354,10 @@ impl Rewrites<Account> for Misfiled {
 fn a_rewrite_handler_replaces_only_in_a_stream_it_writes() {
     let model = Model::builder("Accounts")
         .aggregate(Account)
-        .view(AccountSummary.validated_by(|_| AccountSummary))
+        .view(AccountSummary)
         .projection(|_| Misfiled)
         .projection(|_| AccountCards)
-        .stream(AccountCard.validated_by(|_| AccountCard))
+        .stream(AccountCard)
         .rewrite::<ClearFreezes>()
         .build()
         .expect("a model");

@@ -17,8 +17,9 @@ use std::rc::Rc;
 
 /// Declares a [`Stream`](trait@Stream) as `#[stream(..)]` says: its
 /// `event`; the `context` and `rejection` that guard its reads, `()` and
-/// [`Never`](crate::message::Never) unless it says; and its `name`, the
-/// type's unless it says, as its [`Block`].
+/// [`Never`](crate::message::Never) unless it says (an
+/// [`UnguardedStream`](crate::read::UnguardedStream) when it says
+/// neither); and its `name`, the type's unless it says, as its [`Block`].
 ///
 /// ```
 /// # use alchemy_domain_test::prelude::*;
@@ -46,8 +47,9 @@ pub use alchemy_domain_derive::Stream;
 /// read by its key: its latest entry is its current value.
 ///
 /// [`#[derive(Stream)]`](macro@Stream) declares it from what differs from
-/// the defaults; an impl by hand says every item, and its
-/// name in an `impl Block`.
+/// the defaults; an impl by hand says every item, its name in an
+/// `impl Block`, and, when it guards nothing,
+/// [`UnguardedStream`](crate::read::UnguardedStream).
 pub trait Stream: Block + 'static {
     /// The events its entries may be.
     type Event: Message;
@@ -57,13 +59,15 @@ pub trait Stream: Block + 'static {
     /// What its validator refuses a client's read with (upstream's
     /// `rejects`): [`Never`](crate::message::Never) for none. A stream that
     /// declares a context or a rejection guards its reads: a model takes it
-    /// with its validator ([`validated_by`](Self::validated_by)).
+    /// judging its own reads, or with its validator
+    /// ([`validated_by`](Self::validated_by)).
     type Rejection: Message;
 
     /// It, with the validator that judges each client's read of it, which
     /// each run of the model builds afresh with `make` over its
     /// [`Resources`], for a model to register:
-    /// `.stream(AccountCard.validated_by(|_| AccountCard))`.
+    /// `.stream(St.validated_by(make))`.
+    /// A stream that judges its own reads is registered as it is.
     fn validated_by<H: ValidatesStream<Self>>(
         self,
         make: impl Fn(&mut Resources) -> H + 'static,
@@ -71,7 +75,7 @@ pub trait Stream: Block + 'static {
     where
         Self: Sized,
     {
-        Validated::new(stream_guard(make))
+        Validated::new(stream_guard(move |resources| Rc::new(make(resources))))
     }
 }
 

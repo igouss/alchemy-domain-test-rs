@@ -5,10 +5,11 @@
 use super::settle;
 use alchemy_domain_test::host::{Caller, Host, QueryError, SendOptions};
 use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::read::{ReadRequest, ValidatesView};
+use alchemy_domain_test::read::{ReadRequest, ValidatesStream, ValidatesView};
+use alchemy_domain_test::stream::Entry;
 use bank_domain::{
-    Account, AccountCard, AccountSummary, CardEvent, CurrentActor, DepositMoney, NotOwner,
-    OpenAccount, bank,
+    Account, AccountCard, AccountCards, AccountSummary, CardEvent, CurrentActor, DepositMoney,
+    NotOwner, OpenAccount, bank,
 };
 use std::collections::BTreeSet;
 use std::rc::Rc;
@@ -128,7 +129,7 @@ impl ValidatesView<NoteText> for Unsuspended {
 fn notes() -> Host {
     let model = Model::builder("Notes")
         .aggregate(Note)
-        .view(NoteView.validated_by(|_| NoteView))
+        .view(NoteView)
         .view(NoteText.validated_by(|resources| Unsuspended {
             suspended: resources.shared_with(|| Suspended(BTreeSet::from(["kim"]))),
         }))
@@ -233,6 +234,49 @@ fn a_stream_is_peeked_at_and_listed_as_its_validator_judges_the_caller() {
     assert!(matches!(summary, Err(QueryError::Rejected(NotOwner))), "{summary:?}");
     // An account no one opened is no one's: anyone reads it, as empty.
     assert_eq!(host.view_as(AccountSummary, "a-9", &kim).unwrap(), None);
+}
+
+/// What judges an `AccountCard` read in place of the card's own validator: agents alone.
+struct AgentsOnly;
+
+impl ValidatesStream<AccountCard> for AgentsOnly {
+    fn validate(
+        &self,
+        read: &ReadRequest<'_, CurrentActor>,
+        _: Option<&Entry<AccountCard>>,
+    ) -> Result<(), NotOwner> {
+        match read.context() {
+            CurrentActor::Agent(_) => Ok(()),
+            _ => Err(NotOwner),
+        }
+    }
+}
+
+/// A stream registered with another validator is judged by that one, not by its own: agents
+/// alone read the cards, their owner refused.
+#[test]
+#[story]
+fn a_stream_registered_with_another_validator_is_judged_by_it() {
+    let model = Model::builder("Cards")
+        .aggregate(Account)
+        .view(AccountSummary)
+        .projection(|_| AccountCards)
+        .stream(AccountCard.validated_by(|_| AgentsOnly))
+        .build()
+        .unwrap();
+    let host = Host::builder(model).provide(CurrentActor::Customer("sam")).build().unwrap();
+    host.send(OpenAccount { account_id: "a-1", owner: "sam", tax_id: "tax-sam" }).unwrap();
+    host.send(DepositMoney { account_id: "a-1", amount: 40 }).unwrap();
+    settle(&host);
+    let agent = Caller::new().provide(CurrentActor::Agent("support-7"));
+    let latest = host.peek_as(AccountCard, "a-1", &agent).unwrap().expect("a card");
+    assert_eq!(
+        latest.event,
+        CardEvent::CardChanged { customer_id: "sam", owner: "sam", balance: 40, frozen: false }
+    );
+    let sam = Caller::new().provide(CurrentActor::Customer("sam"));
+    let refused = host.peek_as(AccountCard, "a-1", &sam);
+    assert!(matches!(refused, Err(QueryError::Rejected(NotOwner))), "{refused:?}");
 }
 
 #[test]

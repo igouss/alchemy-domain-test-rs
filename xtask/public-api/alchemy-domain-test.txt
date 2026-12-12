@@ -3553,10 +3553,16 @@ impl<B, R> core::fmt::Debug for alchemy_domain_test::read::Validated<B, R>
 pub fn alchemy_domain_test::read::Validated<B, R>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub trait alchemy_domain_test::read::StreamRegistration: alchemy_domain_test::read::sealed::Lowers<alchemy_domain_test::dynamic::StreamSpec>
 impl<T: alchemy_domain_test::read::sealed::Lowers<alchemy_domain_test::dynamic::StreamSpec>> alchemy_domain_test::read::StreamRegistration for T
+pub trait alchemy_domain_test::read::UnguardedStream: alchemy_domain_test::stream::Stream<Context = (), Rejection = core::convert::Infallible>
+pub trait alchemy_domain_test::read::UnguardedView: alchemy_domain_test::view::View<Context = (), Rejection = core::convert::Infallible>
 pub trait alchemy_domain_test::read::ValidatesStream<St: alchemy_domain_test::stream::Stream>: 'static
 pub fn alchemy_domain_test::read::ValidatesStream::validate(&self, &alchemy_domain_test::dynamic::ReadRequest<'_, <St as alchemy_domain_test::stream::Stream>::Context>, core::option::Option<&alchemy_domain_test::stream::Entry<St>>) -> core::result::Result<(), <St as alchemy_domain_test::stream::Stream>::Rejection>
+impl<St: alchemy_domain_test::read::UnguardedStream> alchemy_domain_test::read::ValidatesStream<St> for St
+pub fn St::validate(&self, &alchemy_domain_test::dynamic::ReadRequest<'_>, core::option::Option<&alchemy_domain_test::stream::Entry<St>>) -> core::result::Result<(), core::convert::Infallible>
 pub trait alchemy_domain_test::read::ValidatesView<V: alchemy_domain_test::view::View>: 'static
 pub fn alchemy_domain_test::read::ValidatesView::validate(&self, &alchemy_domain_test::dynamic::ReadRequest<'_, <V as alchemy_domain_test::view::View>::Context>, core::option::Option<&<V as alchemy_domain_test::view::View>::State>) -> core::result::Result<(), <V as alchemy_domain_test::view::View>::Rejection>
+impl<V: alchemy_domain_test::read::UnguardedView> alchemy_domain_test::read::ValidatesView<V> for V
+pub fn V::validate(&self, &alchemy_domain_test::dynamic::ReadRequest<'_>, core::option::Option<&<V as alchemy_domain_test::view::View>::State>) -> core::result::Result<(), core::convert::Infallible>
 pub trait alchemy_domain_test::read::ViewRegistration: alchemy_domain_test::read::sealed::Lowers<alchemy_domain_test::dynamic::ViewSpec>
 impl<T: alchemy_domain_test::read::sealed::Lowers<alchemy_domain_test::dynamic::ViewSpec>> alchemy_domain_test::read::ViewRegistration for T
 pub mod alchemy_domain_test::rewrite

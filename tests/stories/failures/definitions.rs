@@ -62,7 +62,7 @@ fn a_declaration_lists_every_problem() {
             Model::builder("Broken")
                 .aggregate(Transfer)
                 .aggregate(Transfer)
-                .view(AccountSummary.validated_by(|_| AccountSummary))
+                .view(AccountSummary)
                 .policy(|_| SettlementRefund),
             "the model Broken is not well defined:\n  - two aggregates are named Transfer\n  - the view AccountSummary folds Account, which is not an aggregate of the model\n  - the policy SettlementRefund reacts to Account, which is not an aggregate of the model",
         ),
@@ -70,7 +70,7 @@ fn a_declaration_lists_every_problem() {
         (
             Model::builder("QueryLonely")
                 .aggregate(Account)
-                .view(AccountSummary.validated_by(|_| AccountSummary))
+                .view(AccountSummary)
                 .query(Totals, |_| Totals),
             "the model QueryLonely is not well defined:\n  - Totals waits for AccountCards, which is not in the Domain",
         ),
@@ -84,7 +84,7 @@ fn a_declaration_lists_every_problem() {
         (
             Model::builder("QueryBroken")
                 .aggregate(Account)
-                .view(AccountSummary.validated_by(|_| AccountSummary))
+                .view(AccountSummary)
                 .query(Named, |_| Named)
                 .query(Totals, |_| Totals)
                 .query(Unheld, |_| Unheld)
@@ -95,10 +95,10 @@ fn a_declaration_lists_every_problem() {
         (
             Model::builder("TwoWriters")
                 .aggregate(Account)
-                .view(AccountSummary.validated_by(|_| AccountSummary))
+                .view(AccountSummary)
                 .projection(|_| AccountCards)
                 .projection(|_| AlsoCards)
-                .stream(AccountCard.validated_by(|_| AccountCard)),
+                .stream(AccountCard),
             "the model TwoWriters is not well defined:\n  - AccountCard has two writers, AccountCards and AlsoCards: a stream key has exactly one",
         ),
     ];
@@ -164,7 +164,7 @@ impl Folds<Account> for Slashed {
 fn a_name_is_one_type_and_one_stream_namespace() {
     let error = Model::builder("Clashing")
         .aggregate(Account)
-        .view(AccountSummary.validated_by(|_| AccountSummary))
+        .view(AccountSummary)
         .view(OtherSummary)
         .view(Shadow)
         .view(Slashed)
@@ -192,7 +192,7 @@ impl Folds<Account> for OtherLarge {}
 fn a_view_s_source_is_the_model_s_block_of_its_type() {
     let error = Model::builder("Impostors")
         .aggregate(Impostor)
-        .view(AccountSummary.validated_by(|_| AccountSummary))
+        .view(AccountSummary)
         .view(OtherLarge)
         .view(RepeatedMovements)
         .build()
@@ -235,7 +235,7 @@ fn a_consumer_s_source_and_a_saga_s_name_are_the_model_s_one_type() {
         .view(OtherSummary)
         .policy(|_| SettlementRefund)
         .projection(|_| AccountCards)
-        .stream(AccountCard.validated_by(|_| AccountCard))
+        .stream(AccountCard)
         .rewrite::<ForgetOwner>()
         .compaction(BringForward, |_| BringForward)
         .saga(EraseCustomer, |_| EraseCustomer)

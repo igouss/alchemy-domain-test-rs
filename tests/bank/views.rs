@@ -297,8 +297,8 @@ fn a_view_lists_each_source_once_and_is_registered_once() {
     let error = Model::builder("Doubled")
         .aggregate(Account)
         .view(Echoes)
-        .view(AccountSummary.validated_by(|_| AccountSummary))
-        .view(AccountSummary.validated_by(|_| AccountSummary))
+        .view(AccountSummary)
+        .view(AccountSummary)
         .build()
         .expect_err("not well defined");
     assert_eq!(
