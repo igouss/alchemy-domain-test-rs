@@ -1,0 +1,11 @@
+# What became of each case of Cycles/Thunks.test.ts that does not pass on the wasm runtime: the Rust
+# tests that pin it, or what is not ported (a phrase of a list docs/what-is-not-ported.md links), or both.
+file = "packages/integration-tests/test/Domain/Cycles/Thunks.test.ts"
+
+[[case]]
+name = "Domain: props given as thunks a model whose every declaration is a thunk is hosted as if given directly"
+not_ported = "Declarations given as thunks"
+
+[[case]]
+name = "Domain: props given as thunks a model given a thunk reads its members when first used, not when it loads"
+not_ported = "Declarations given as thunks"

@@ -1,0 +1,51 @@
+# What became of each case of CatchUp.test.ts that does not pass on the wasm runtime: the Rust
+# tests that pin it, or what is not ported (a phrase of a list docs/what-is-not-ported.md links), or both.
+file = "packages/integration-tests/test/Domain/CatchUp.test.ts"
+
+[[case]]
+name = "Domain catch-up a view that reads more sources without a version bump fails the deploy; with one, it is rebuilt from all of them"
+not_ported = "a view's or a projection's `version`"
+
+[[case]]
+name = "Domain catch-up a view added later folds the events recorded before it"
+not_ported = "a view or a projection added after its history catches up on it"
+
+[[case]]
+name = "Domain catch-up events committed while a view catches up arrive after its history"
+not_ported = "a view or a projection added after its history catches up on it"
+
+[[case]]
+name = "Domain catch-up policies never act on replayed history"
+not_ported = "a view or a projection added after its history catches up on it"
+
+[[case]]
+name = "Domain catch-up a view removed, then added back with a new version, is rebuilt with everything"
+not_ported = "a view's or a projection's `version`"
+
+[[case]]
+name = "Domain catch-up a redeploy does not replay history to a view that has it"
+not_ported = "what a deploy does to a hosted model"
+
+[[case]]
+name = "Domain catch-up a projection added later receives many instances' history in time order"
+not_ported = "a view or a projection added after its history catches up on it"
+
+[[case]]
+name = "Domain catch-up a new view's history says when it is complete"
+not_ported = "a view or a projection added after its history catches up on it"
+
+[[case]]
+name = "Domain catch-up instances created and written while a view catches up are folded once"
+not_ported = "a view or a projection added after its history catches up on it"
+
+[[case]]
+name = "Domain catch-up a catch-up started again after an interrupted deploy delivers each event once"
+not_ported = "what a deploy does to a hosted model"
+
+[[case]]
+name = "Domain catch-up bumping a view's version rebuilds it from the history"
+not_ported = "a view's or a projection's `version`"
+
+[[case]]
+name = "Domain catch-up bumping a projection's version runs it again over the history"
+not_ported = "a view's or a projection's `version`"

@@ -3727,7 +3727,23 @@ impl<E: core::fmt::Debug> core::fmt::Debug for alchemy_domain_test::story::Expec
 pub fn alchemy_domain_test::story::Expected<E>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<E> core::convert::From<E> for alchemy_domain_test::story::Expected<E>
 pub fn alchemy_domain_test::story::Expected<E>::from(E) -> Self
+pub enum alchemy_domain_test::story::Expects
+pub alchemy_domain_test::story::Expects::Answer(core::option::Option<alloc::string::String>)
+pub alchemy_domain_test::story::Expects::Holds
+pub alchemy_domain_test::story::Expects::Rejection
+pub alchemy_domain_test::story::Expects::Rows
+pub alchemy_domain_test::story::Expects::Rows::row: alloc::string::String
+pub alchemy_domain_test::story::Expects::Rows::rows: alloc::vec::Vec<core::option::Option<alloc::string::String>>
+impl core::clone::Clone for alchemy_domain_test::story::Expects
+pub fn alchemy_domain_test::story::Expects::clone(&self) -> Self
+impl core::cmp::Eq for alchemy_domain_test::story::Expects
+impl core::cmp::PartialEq for alchemy_domain_test::story::Expects
+pub fn alchemy_domain_test::story::Expects::eq(&self, &Self) -> bool
+impl core::fmt::Debug for alchemy_domain_test::story::Expects
+pub fn alchemy_domain_test::story::Expects::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for alchemy_domain_test::story::Expects
 pub enum alchemy_domain_test::story::ScriptStep
+pub alchemy_domain_test::story::ScriptStep::Advance(alchemy_domain_test::dynamic::Advance)
 pub alchemy_domain_test::story::ScriptStep::Answer
 pub alchemy_domain_test::story::ScriptStep::Answer::answer: core::result::Result<alloc::string::String, alloc::string::String>
 pub alchemy_domain_test::story::ScriptStep::Answer::operation: alloc::string::String
@@ -3735,19 +3751,35 @@ pub alchemy_domain_test::story::ScriptStep::Call
 pub alchemy_domain_test::story::ScriptStep::Call::args: alloc::string::String
 pub alchemy_domain_test::story::ScriptStep::Call::operation: alloc::string::String
 pub alchemy_domain_test::story::ScriptStep::Clock(alchemy_domain_test::time::Timestamp)
+pub alchemy_domain_test::story::ScriptStep::ClockText(alloc::string::String)
 pub alchemy_domain_test::story::ScriptStep::Died
 pub alchemy_domain_test::story::ScriptStep::Died::command: core::option::Option<alloc::string::String>
 pub alchemy_domain_test::story::ScriptStep::Died::defect: alloc::string::String
 pub alchemy_domain_test::story::ScriptStep::FromState(alloc::string::String)
+pub alchemy_domain_test::story::ScriptStep::Holds(alloc::string::String)
 pub alchemy_domain_test::story::ScriptStep::Provide(alloc::string::String)
+pub alchemy_domain_test::story::ScriptStep::ProvideNamed
+pub alchemy_domain_test::story::ScriptStep::ProvideNamed::name: alloc::string::String
+pub alchemy_domain_test::story::ScriptStep::ProvideNamed::value: alloc::string::String
+pub alchemy_domain_test::story::ScriptStep::Query
+pub alchemy_domain_test::story::ScriptStep::Query::dynamic: bool
+pub alchemy_domain_test::story::ScriptStep::Query::expects: alchemy_domain_test::story::Expects
+pub alchemy_domain_test::story::ScriptStep::Query::input: alloc::string::String
+pub alchemy_domain_test::story::ScriptStep::Query::page: core::option::Option<alchemy_domain_test::query::PageOptions>
+pub alchemy_domain_test::story::ScriptStep::Query::query: alloc::string::String
 pub alchemy_domain_test::story::ScriptStep::Rejected
 pub alchemy_domain_test::story::ScriptStep::Rejected::command: alloc::string::String
 pub alchemy_domain_test::story::ScriptStep::Rejected::rejection: alloc::string::String
+pub alchemy_domain_test::story::ScriptStep::Rejection(alloc::string::String)
+pub alchemy_domain_test::story::ScriptStep::Replied(alloc::string::String)
 pub alchemy_domain_test::story::ScriptStep::Then
 pub alchemy_domain_test::story::ScriptStep::Then::aggregate: alloc::string::String
 pub alchemy_domain_test::story::ScriptStep::Then::events: alloc::vec::Vec<alloc::string::String>
 pub alchemy_domain_test::story::ScriptStep::Then::target: alloc::string::String
 pub alchemy_domain_test::story::ScriptStep::When(alloc::string::String)
+pub alchemy_domain_test::story::ScriptStep::WhenAs
+pub alchemy_domain_test::story::ScriptStep::WhenAs::command: alloc::string::String
+pub alchemy_domain_test::story::ScriptStep::WhenAs::id: alloc::string::String
 impl alchemy_domain_test::story::ScriptStep
 pub fn alchemy_domain_test::story::ScriptStep::command(&self) -> core::option::Option<&str>
 impl core::clone::Clone for alchemy_domain_test::story::ScriptStep

@@ -229,6 +229,28 @@ fn a_story_writes_itself_back_as_its_steps() {
     assert!(dynamic.to_string().starts_with(&pasted.to_string()), "{pasted}");
 }
 
+/// A rejection apart from the command it refuses (after a `when_as`) and a dynamic story's
+/// rejections are written by the one printer, as they paste.
+#[test]
+#[story]
+fn a_rejection_after_a_when_as_or_in_a_dynamic_story_writes_itself_back() {
+    let typed = Story::new()
+        .provide(CurrentActor::Customer("sam"))
+        .when(open("a-1", "sam"))
+        .when_as("w-1", WithdrawMoney { account_id: "a-1", amount: 5 })
+        .rejected(WithdrawRejection::InsufficientFunds { balance: 0, requested: 5 });
+    assert_snapshot!("a_rejection_after_a_when_as_or_in_a_dynamic_story_story", typed.to_string());
+    let dynamic = DynStory::black_box()
+        .when(Val::new(WithdrawMoney { account_id: "a-1", amount: 5 }))
+        .rejected(Val::new(WithdrawRejection::InsufficientFunds { balance: 0, requested: 5 }))
+        .when_as("w-2", Val::new(WithdrawMoney { account_id: "a-1", amount: 6 }))
+        .rejected(Val::new(WithdrawRejection::InsufficientFunds { balance: 0, requested: 6 }));
+    assert_snapshot!(
+        "a_rejection_after_a_when_as_or_in_a_dynamic_story_dynamic",
+        dynamic.to_string()
+    );
+}
+
 #[test]
 #[story]
 fn a_story_written_back_pastes_and_fails_the_same_way() {

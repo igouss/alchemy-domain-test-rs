@@ -1,6 +1,6 @@
-//! The test cases of an upstream TypeScript test file, read from its text: each `it`, `test`
-//! or `describe` call at the top level or directly in a describe's callback, named as vitest
-//! names it, its describes' titles and its own joined by spaces. What it cannot read exactly (a
+//! The test cases of an upstream TypeScript test file, read from its text: each `it`, `test`,
+//! `describe` or `layer(..)` call at the top level or directly in a describe's callback, named as
+//! vitest names it, its describes' titles and its own joined by spaces. What it cannot read exactly (a
 //! title that is not a plain string, `.each`, a test call in a loop, a condition or a
 //! function, tests an imported file declares) is a problem at its line: it never guesses.
 
@@ -18,8 +18,9 @@ enum Token {
 }
 
 /// The names that start a test call, and the members a chain of them may hold: each that takes
-/// its own arguments before the title's call (`skipIf(..)("title")`) is in `CURRIED`.
-const CALLS: [&str; 4] = ["describe", "suite", "it", "test"];
+/// its own arguments before the title's call (`skipIf(..)("title")`) is in `CURRIED`. `layer`
+/// starts one too, as `@alchemy.run/test`'s `layer(services)("title", (it) => ..)`, a describe.
+const CALLS: [&str; 5] = ["describe", "suite", "it", "test", "layer"];
 const MEMBERS: [&str; 10] = [
     "effect",
     "live",
@@ -48,7 +49,7 @@ pub(crate) struct Read {
 
 /// What a bracket that is open is.
 enum Open {
-    /// The parentheses of a call to `describe` (or `it.layer(..)`), with its title.
+    /// The parentheses of a call to `describe` (or `layer(..)`, `it.layer(..)`), with its title.
     Describe(String),
     /// The body of a describe's callback: a test call may sit directly in it.
     Body,
@@ -115,7 +116,10 @@ fn call(tokens: &[(usize, Token)], at: usize, open: &[Open], read: &mut Read) ->
     let line = tokens[at].0;
     let mut chain = vec![ident(tokens, at)?];
     let mut next = at + 1;
-    let mut describe = matches!(chain[0], "describe" | "suite");
+    let mut describe = matches!(chain[0], "describe" | "suite" | "layer");
+    if chain[0] == "layer" {
+        next = past_arguments(tokens, next)?;
+    }
     loop {
         match tokens.get(next).map(|(_, token)| token) {
             Some(Token::Punct('.')) => {

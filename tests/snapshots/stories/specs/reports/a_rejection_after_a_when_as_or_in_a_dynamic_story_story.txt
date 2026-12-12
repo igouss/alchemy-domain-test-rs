@@ -1,0 +1,5 @@
+Story::new()
+    .provide(Customer("sam"))
+    .when(OpenAccount { account_id: "a-1", owner: "sam", tax_id: <redacted> })
+    .when_as("w-1", WithdrawMoney { account_id: "a-1", amount: 5 })
+    .rejected(InsufficientFunds { balance: 0, requested: 5 })

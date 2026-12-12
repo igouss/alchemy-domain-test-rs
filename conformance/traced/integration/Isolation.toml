@@ -1,14 +1,14 @@
 # What became of each case of Isolation.test.ts that does not pass on the wasm runtime: the Rust
-# tests that pin it, or what is not ported (a phrase of docs/what-is-not-ported.md), or both.
+# tests that pin it, or what is not ported (a phrase of a list docs/what-is-not-ported.md links), or both.
 file = "packages/integration-tests/test/Domain/Isolation.test.ts"
 
 [[case]]
 name = "Domain model isolation two models with the same definitions on one platform keep separate data"
-not_ported = "a story's or a host's store is its own, never handed to another model"
+tests = ["tests/platform/host/isolation.rs::two_models_with_the_same_blocks_keep_separate_data"]
 
 [[case]]
 name = "Domain model isolation two models running the same saga keep separate runs"
-not_ported = "a story's or a host's store is its own, never handed to another model"
+tests = ["tests/platform/host/isolation.rs::two_models_running_the_same_saga_keep_separate_runs"]
 
 [[case]]
 name = "Domain model isolation hosting two models with the same name on one platform fails"

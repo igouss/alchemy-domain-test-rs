@@ -1,5 +1,6 @@
 //! What happens as a model runs: sagas and their compensations, scheduled
-//! commands, conflicts, fresh runs, command ids, envelopes and keyed policies.
+//! commands, conflicts, fresh runs, command ids, envelopes, keyed policies and
+//! the turn a waiting run holds.
 
 mod command_ids;
 mod commit_time;
@@ -14,3 +15,4 @@ mod saga_runs;
 mod schedules;
 #[path = "../support/snapshot.rs"]
 mod snapshot;
+mod turns;

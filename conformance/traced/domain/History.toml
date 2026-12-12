@@ -1,0 +1,27 @@
+# What became of each case of History.test.ts that does not pass on the wasm runtime: the Rust
+# tests that pin it, or what is not ported (a phrase of a list docs/what-is-not-ported.md links), or both.
+file = "packages/domain/test/History.test.ts"
+
+[[case]]
+name = "a roll-up that carries the whole state is proved to lose nothing"
+not_ported = "rewrites and compactions (upstream proves a rewrite breaks no rule of its aggregate)"
+
+[[case]]
+name = "a roll-up that leaves part of the state out is shown the state it loses"
+not_ported = "rewrites and compactions (upstream proves a rewrite breaks no rule of its aggregate)"
+
+[[case]]
+name = "a rewrite that changes only what no rule speaks of is proved"
+not_ported = "rewrites and compactions (upstream proves a rewrite breaks no rule of its aggregate)"
+
+[[case]]
+name = "a rewrite that removes what a later event relied on is shown the history it breaks"
+not_ported = "rewrites and compactions (upstream proves a rewrite breaks no rule of its aggregate)"
+
+[[case]]
+name = "a rewrite that only adds money is proved, though the balance differs"
+not_ported = "rewrites and compactions (upstream proves a rewrite breaks no rule of its aggregate)"
+
+[[case]]
+name = "a rewrite that removes the instance has nothing left to break"
+not_ported = "rewrites and compactions (upstream proves a rewrite breaks no rule of its aggregate)"

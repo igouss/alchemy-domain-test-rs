@@ -113,6 +113,12 @@ mod guides {
     struct Decisions;
     #[doc = include_str!("../docs/models-defined-at-run-time.md")]
     struct ModelsDefinedAtRunTime;
+    #[doc = include_str!("../docs/not-ported-not-applicable.md")]
+    struct NotPortedNotApplicable;
+    #[doc = include_str!("../docs/not-ported-planned.md")]
+    struct NotPortedPlanned;
+    #[doc = include_str!("../docs/not-ported-rust-idioms.md")]
+    struct NotPortedRustIdioms;
     #[doc = include_str!("../docs/notes.md")]
     struct Notes;
     #[doc = include_str!("../docs/policies-sagas-external-systems.md")]

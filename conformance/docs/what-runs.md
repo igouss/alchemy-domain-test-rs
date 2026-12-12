@@ -26,8 +26,8 @@ with the code under test. Reading.test.ts also needs the `@domain-test/rules` wo
 package, which `upstream:tag` links in.
 
 **Not run**: every other upstream test. [`../upstream.toml`](../upstream.toml) says which upstream files are
-in scope (by glob) and which are not ported whole, each with the phrase of
-[`docs/what-is-not-ported.md`](../../docs/what-is-not-ported.md) that says why; the tables of
+in scope (by glob) and which are not ported whole, each with the phrase that says why, of one of the three
+lists [`docs/what-is-not-ported.md`](../../docs/what-is-not-ported.md) links; the tables of
 [`../traced/`](../traced/), one per upstream file, trace each other case that does not pass on the wasm
 runtime to the Rust tests that pin it, to what is not ported, or both. `cargo xtask gates full` (its
 `traced` check) holds every case to one of those.

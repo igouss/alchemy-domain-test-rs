@@ -1,9 +1,10 @@
 //! The `traced` check: every test case of the upstream files in scope, at the commit
 //! `conformance/upstream.toml` pins, is in one state. It passes on the wasm runtime in this run's
 //! conformance results; or a row of `conformance/traced/` traces it to the Rust tests that pin
-//! it, to a phrase of `docs/what-is-not-ported.md`, or both; or its whole file is not ported.
+//! it, to a phrase of a list of what is not ported, or both; or its whole file is not ported.
 
 use crate::cases::{self, Read};
+use crate::not_ported::{Lists, PerList};
 use crate::process::{command, read};
 use crate::rules::{Found, has_extension};
 use crate::traced::Listed;
@@ -14,16 +15,20 @@ use std::path::Path;
 use std::time::SystemTime;
 use toml_edit::{DocumentMut, Item, Table};
 
-/// How many cases there are, and in each state.
+/// How many cases there are, and in each state: a case traced to what is not ported counts in
+/// the list its phrase is in.
 #[derive(Default)]
 pub(crate) struct Counts {
     cases: usize,
     on_wasm: usize,
-    /// Rows that name only tests, only a phrase of what is not ported, or both.
+    /// Rows that name only tests.
     tests: usize,
-    not_ported: usize,
-    both: usize,
-    whole_files: usize,
+    /// Rows that name only a phrase of what is not ported.
+    not_ported: PerList,
+    /// Rows that name tests and a phrase.
+    both: PerList,
+    /// Files not ported whole, by their group's phrase.
+    whole_files: PerList,
 }
 
 impl std::fmt::Display for Counts {
@@ -31,8 +36,8 @@ impl std::fmt::Display for Counts {
         let Counts { cases, on_wasm, tests, not_ported, both, whole_files } = self;
         write!(
             f,
-            "cases={cases} (on wasm {on_wasm}; traced to tests {tests}, to what is not ported \
-             {not_ported}, to both {both}), files not ported whole={whole_files}"
+            "cases={cases} (on wasm {on_wasm}; tests {tests}; not ported: {not_ported}; both: \
+             {both}), files not ported whole: {whole_files}"
         )
     }
 }
@@ -64,20 +69,23 @@ pub(crate) fn traced(files: &[String], start: SystemTime) -> Fallible<(Found, Co
     for glob in scope.globs.iter().filter(|glob| !in_scope.iter().any(|file| matches(glob, file))) {
         found.push(format!("upstream.toml: scope {glob} matches no file"));
     }
-    let not_ported = phrases()?;
+    let lists = Lists::read()?;
     let mut whole: BTreeMap<&str, &str> = BTreeMap::new();
+    let mut whole_files = PerList::default();
     for (glob, phrase) in &scope.not_ported {
         let matched: Vec<&String> = in_scope.iter().filter(|file| matches(glob, file)).collect();
         if matched.is_empty() {
             found.push(format!("upstream.toml: not_ported {glob} matches no file in scope"));
         }
-        if !not_ported.contains(phrase.as_str()) {
-            found
-                .push(format!("upstream.toml: docs/what-is-not-ported.md does not say {phrase:?}"));
+        let list = lists.of(phrase);
+        if let Err(problem) = &list {
+            found.push(format!("upstream.toml: {problem}"));
         }
         for file in matched {
             if whole.insert(file, phrase).is_some() {
                 found.push(format!("upstream.toml: {file} is not ported by two globs"));
+            } else if let Ok(list) = list {
+                whole_files.add(list);
             }
         }
     }
@@ -116,10 +124,10 @@ pub(crate) fn traced(files: &[String], start: SystemTime) -> Fallible<(Found, Co
     let mut counts = Counts {
         cases: cases.len(),
         on_wasm: cases.values().filter(|on_wasm| **on_wasm).count(),
-        whole_files: whole.len(),
+        whole_files,
         ..Counts::default()
     };
-    rows(files, &listed, &cases, &whole, &not_ported, &mut found, &mut counts)?;
+    rows(files, &listed, &cases, &whole, &lists, &mut found, &mut counts)?;
     Ok((found, counts))
 }
 
@@ -159,7 +167,7 @@ fn rows(
     listed: &Listed,
     cases: &BTreeMap<(String, String), bool>,
     whole: &BTreeMap<&str, &str>,
-    not_ported: &str,
+    lists: &Lists,
     found: &mut Found,
     counts: &mut Counts,
 ) -> Fallible<()> {
@@ -192,11 +200,12 @@ fn rows(
             }
             let tests = row.get("tests").and_then(Item::as_array);
             let phrase = row.get("not_ported").and_then(Item::as_str);
-            match (tests.is_some_and(|tests| !tests.is_empty()), phrase.is_some()) {
-                (false, false) => found.push(format!("{shown}: no tests and no not_ported")),
-                (true, false) => counts.tests += 1,
-                (false, true) => counts.not_ported += 1,
-                (true, true) => counts.both += 1,
+            match (tests.is_some_and(|tests| !tests.is_empty()), phrase.map(|p| lists.of(p))) {
+                (false, None) => found.push(format!("{shown}: no tests and no not_ported")),
+                (true, None) => counts.tests += 1,
+                (_, Some(Err(problem))) => found.push(format!("{shown}: {problem}")),
+                (false, Some(Ok(list))) => counts.not_ported.add(list),
+                (true, Some(Ok(list))) => counts.both.add(list),
             }
             for test in tests.iter().flat_map(|tests| tests.iter()) {
                 let test =
@@ -204,9 +213,6 @@ fn rows(
                 if let Some(problem) = listed.problem(test)? {
                     found.push(format!("{shown}: {problem}"));
                 }
-            }
-            if let Some(phrase) = phrase.filter(|phrase| !not_ported.contains(phrase)) {
-                found.push(format!("{shown}: docs/what-is-not-ported.md does not say {phrase:?}"));
             }
         }
     }
@@ -216,12 +222,6 @@ fn rows(
         found.push(format!("{file}: {name:?} passes on no wasm run and is traced in no table"));
     }
     Ok(())
-}
-
-/// `docs/what-is-not-ported.md`, its whitespace made single spaces.
-fn phrases() -> Fallible<String> {
-    let text = std::fs::read_to_string(root()?.join("docs/what-is-not-ported.md"))?;
-    Ok(text.split_whitespace().collect::<Vec<_>>().join(" "))
 }
 
 fn scope() -> Fallible<Scope> {

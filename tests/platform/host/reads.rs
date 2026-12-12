@@ -1,5 +1,6 @@
-//! A client's reads through a host (upstream's Api.test.ts and Projection.test.ts): a view or a
-//! stream that guards its reads is judged by its validator, by the caller's request context.
+//! A client's reads through a host (upstream's Api.test.ts, Projection.test.ts and View.test.ts): a
+//! view or a stream that guards its reads is judged by its validator, by the caller's request
+//! context, and a command answers once its views have applied it.
 
 use super::settle;
 use alchemy_domain_test::host::{Caller, Host, QueryError, SendOptions};
@@ -166,6 +167,17 @@ fn a_view_is_read_as_its_validator_judges_the_caller() {
         defect.to_string(),
         "NoteView needs the request context Author, and was read without it"
     );
+}
+
+/// Upstream: View.test.ts "a strong command answers once its views have applied it, in process":
+/// every command is strong here, so its view holds it before any settle.
+#[test]
+#[story]
+fn a_command_answers_once_its_views_have_applied_it() {
+    let host = notes();
+    let sam = Caller::new().provide(Author("sam"));
+    write(&host, &sam, "n-1", "hi");
+    assert_eq!(host.view(NoteView, "n-1").unwrap(), Some(written("hi", "sam")));
 }
 
 /// Upstream: Api.test.ts "validate reads a service its Layer resolved, traced as

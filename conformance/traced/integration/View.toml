@@ -1,5 +1,5 @@
 # What became of each case of View.test.ts that does not pass on the wasm runtime: the Rust
-# tests that pin it, or what is not ported (a phrase of docs/what-is-not-ported.md), or both.
+# tests that pin it, or what is not ported (a phrase of a list docs/what-is-not-ported.md links), or both.
 file = "packages/integration-tests/test/Domain/View.test.ts"
 
 [[case]]
@@ -16,7 +16,7 @@ not_ported = "a client's live reads"
 
 [[case]]
 name = "Domain View reads a snapshot says which fact it reflects, over the wire"
-not_ported = "`snapshot` (a key's state with the cursor it is valid at and the fact it reflects)"
+not_ported = "HTTP, WebSockets, OpenAPI"
 
 [[case]]
 name = "Domain View reads works over the wire"
@@ -32,12 +32,12 @@ not_ported = "a view folds each event as it commits"
 
 [[case]]
 name = "Domain View reads a strong command does not wait for a view still receiving its history"
-not_ported = "what a deploy does to a hosted model"
+not_ported = "a view or a projection added after its history catches up on it"
 
 [[case]]
 name = "Domain View reads a strong command answers once its views have applied it, in process"
-not_ported = "a view folds each event as it commits"
+tests = ["tests/platform/host/reads.rs::a_command_answers_once_its_views_have_applied_it"]
 
 [[case]]
 name = "Domain View reads a strong command answers once its views have applied it, over the wire"
-not_ported = "a view folds each event as it commits"
+not_ported = "HTTP, WebSockets, OpenAPI"

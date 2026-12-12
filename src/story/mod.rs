@@ -98,7 +98,7 @@ pub use expected::{Expected, IntoExpected, any_order, in_order};
 pub use literal::{ArrayLiteral, FloatLiteral, IntLiteral, StrLiteral};
 pub use probe::{Probe, Unanswered, Violation};
 pub use report::{StepKind, StepReport, StepStatus, StoryFailure};
-pub use script::ScriptStep;
+pub use script::{Expects, ScriptStep};
 pub use step::{Quietly, Sent};
 pub use typed::{After, Asked, Peeked, Read};
 

@@ -1,0 +1,23 @@
+# What became of each case of ReceiptKey.test.ts that does not pass on the wasm runtime: the Rust
+# tests that pin it, or what is not ported (a phrase of a list docs/what-is-not-ported.md links), or both.
+file = "packages/integration-tests/test/Domain/ReceiptKey.test.ts"
+
+[[case]]
+name = "Domain receipt keys a secret key passes every receipt case"
+not_ported = "receipts signed with a key"
+
+[[case]]
+name = "Domain receipt keys a kept-key signer passes every receipt case"
+not_ported = "receipts signed with a key"
+
+[[case]]
+name = "Domain receipt keys a process signs every receipt with one call, and another checks them with one"
+not_ported = "receipts signed with a key"
+
+[[case]]
+name = "Domain receipt keys a signing key is kept no longer than `keep`, and its receipts still check"
+not_ported = "receipts signed with a key"
+
+[[case]]
+name = "Domain receipt keys only a signature of the kept-key shape reaches the key service"
+not_ported = "receipts signed with a key"

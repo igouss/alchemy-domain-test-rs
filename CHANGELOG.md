@@ -86,7 +86,11 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
   story's `Display` writes the steps such a story has (`.when`, `.provide`, `.clock`, a `.then` of events,
   `.then_nothing`, an answer, a call) with the same printer, so a printed story, pasted, writes itself back as it
   printed. `Story::call_with::<Op>(args)` checks a call's arguments equal these, and is how a printed story writes a
-  call (it was `.call::<Op>(|op| *op == args)`); a `.call` whose check is a closure is a comment.
+  call (it was `.call::<Op>(|op| *op == args)`); a `.call` whose check is a closure is a comment. Every other
+  step a story's `Display` writes as code (`when_as`, a `.rejected` apart from its command, `replied`, the query
+  steps, a named `provide`, `clock` text, `advance`, `holds`), and a dynamic story's, is a `ScriptStep` too
+  (`WhenAs`, `Rejection`, `Replied`, `Query` with what it `Expects`, `ProvideNamed`, `ClockText`, `Advance`,
+  `Holds`): one printer writes every story.
 - **Telemetry**: the spans and metrics upstream records, through `Tracer` and `Meter`, with an in-memory
   `Recorder` to assert on them.
 - **Tags**: `#[derive(Message)]` tags a struct with its name and an enum with its variant's, or with the tag
@@ -151,8 +155,9 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
   tests. Every Rust block of the README and the guides runs as a doctest; a guide's claim names the test that
   pins it (a test, or a `compile_fail` doctest), and the gate checks it ran; every case of every upstream test
   file in scope (`conformance/upstream.toml`: the domain package's tests and those of what imports it, at the pinned
-  commit) passes on the wasm runtime, is traced to the Rust tests that pin it or to what is not ported
-  (`conformance/traced/`, one table per upstream file), or is in a file not ported whole; failure texts
+  commit) passes on the wasm runtime, is traced to the Rust tests that pin it or to a phrase of one of the three
+  lists of what is not ported (planned, not applicable to a Rust test library, Rust idioms: the gate counts the
+  cases each holds) (`conformance/traced/`, one table per upstream file), or is in a file not ported whole; failure texts
   are pinned whole, those of several lines in files (`UPDATE_SNAPSHOTS=1` rewrites them). See CONTRIBUTING.md.
 - **The todo service's reference model is the example's**: `todo_service::todo_model()` is the event-sourced todo
   list a `Verify::driver` run checks the service against.

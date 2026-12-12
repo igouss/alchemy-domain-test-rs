@@ -1,5 +1,5 @@
 # What became of each case of DefinitionError.test.ts that does not pass on the wasm runtime: the Rust
-# tests that pin it, or what is not ported (a phrase of docs/what-is-not-ported.md), or both.
+# tests that pin it, or what is not ported (a phrase of a list docs/what-is-not-ported.md links), or both.
 file = "packages/integration-tests/test/Domain/DefinitionError.test.ts"
 
 [[case]]

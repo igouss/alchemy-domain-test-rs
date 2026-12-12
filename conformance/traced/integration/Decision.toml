@@ -1,5 +1,5 @@
 # What became of each case of Decision.test.ts that does not pass on the wasm runtime: the Rust
-# tests that pin it, or what is not ported (a phrase of docs/what-is-not-ported.md), or both.
+# tests that pin it, or what is not ported (a phrase of a list docs/what-is-not-ported.md links), or both.
 file = "packages/integration-tests/test/Domain/Decision.test.ts"
 
 [[case]]
@@ -28,7 +28,7 @@ tests = ["tests/verification/decisions/deciding.rs::reads_several_instances_unde
 
 [[case]]
 name = "Domain decision concurrent transfers never overdraw"
-not_ported = "calls from several threads (a host is single-threaded, as the runtime is)"
+tests = ["tests/platform/host/racing.rs::transfers_sent_at_once_never_overdraw"]
 
 [[case]]
 name = "Domain decision an effectful decide reads what its sender provides"
@@ -44,7 +44,7 @@ tests = ["tests/verification/decisions/deciding.rs::a_registered_customer_cannot
 
 [[case]]
 name = "Domain decision, unique values racing registrations for one username: exactly one wins"
-not_ported = "calls from several threads (a host is single-threaded, as the runtime is)"
+tests = ["tests/platform/host/racing.rs::registrations_racing_for_one_username_let_exactly_one_win"]
 
 [[case]]
 name = "Domain decision, definitions a model with one implementation per command is valid"

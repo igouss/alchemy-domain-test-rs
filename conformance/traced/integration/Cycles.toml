@@ -1,0 +1,23 @@
+# What became of each case of Cycles/Cycles.test.ts that does not pass on the wasm runtime: the Rust
+# tests that pin it, or what is not ported (a phrase of a list docs/what-is-not-ported.md links), or both.
+file = "packages/integration-tests/test/Domain/Cycles/Cycles.test.ts"
+
+[[case]]
+name = "Domain: import cycles a model, a policy and a process that import each other without thunks, only the process's file loads first"
+not_ported = "Declarations given as thunks"
+
+[[case]]
+name = "Domain: import cycles a model, a policy and a process that import each other a thunk in the prose loads unless the policy's file is loaded first"
+not_ported = "Declarations given as thunks"
+
+[[case]]
+name = "Domain: import cycles a model, a policy and a process that import each other with thunks in the prose and the model, every file loads first"
+not_ported = "Declarations given as thunks"
+
+[[case]]
+name = "Domain: import cycles two processes that mention each other without thunks, neither loads"
+not_ported = "Declarations given as thunks"
+
+[[case]]
+name = "Domain: import cycles two processes that mention each other with thunks in the prose, both load and each can start the other"
+not_ported = "Declarations given as thunks"

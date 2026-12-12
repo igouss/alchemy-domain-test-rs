@@ -1,0 +1,11 @@
+# What became of each case of InMemory.test.ts that does not pass on the wasm runtime: the Rust
+# tests that pin it, or what is not ported (a phrase of a list docs/what-is-not-ported.md links), or both.
+file = "packages/integration-tests/test/Domain/InMemory.test.ts"
+
+[[case]]
+name = "Domain InMemory: drain one drain runs every Activity of a saga, each waiting for its turn"
+tests = ["tests/runs/saga_compensations/transfers.rs::a_policy_starts_a_saga_that_debits_and_credits", "tests/platform/host/sagas.rs::starting_a_saga_twice_runs_it_once_and_its_client_reads_the_result"]
+
+[[case]]
+name = "Domain InMemory: drain a run handed a lock runs before a later one, and is not idle until it has run"
+tests = ["tests/runs/turns.rs::a_run_handed_its_turn_runs_before_a_later_one_and_the_step_waits_for_it"]

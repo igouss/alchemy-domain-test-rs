@@ -10,7 +10,7 @@ use bank_domain::*;
 /// The bank, with Alice's account holding `balance` and Bob's empty, each
 /// opened by its owner.
 #[story]
-fn accounts(balance: u32) -> Host {
+pub(super) fn accounts(balance: u32) -> Host {
     let host = Host::builder(bank().unwrap())
         .adapter::<Score, _, _>(|_| async { Ok(Scored { risk: 0.0 }) })
         .provide(CurrentActor::System("bank"))
@@ -31,7 +31,7 @@ fn accounts(balance: u32) -> Host {
 
 /// Alice's transfer to Bob, waiting for an approval over the threshold.
 #[story]
-fn input(amount: u32) -> TransferInput {
+pub(super) fn input(amount: u32) -> TransferInput {
     TransferInput {
         from: "alice",
         to: "bob",
@@ -41,7 +41,7 @@ fn input(amount: u32) -> TransferInput {
     }
 }
 
-fn balance(host: &Host, id: &str) -> Int {
+pub(super) fn balance(host: &Host, id: &str) -> Int {
     host.state(&Account::at(id)).unwrap().balance()
 }
 

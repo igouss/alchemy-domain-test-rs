@@ -24,6 +24,6 @@ Ranked by gain per risk; each is a feature to build, as decisions are (above).
 2. **Suggested invariants** (Suggest.ts): above. M.
 3. **Proving rewrites and compactions** (Prove.ts `rewriteReport`, `compactionReport`): fold the events and the
    rewritten ones symbolically, and compare. M-L; after rewrites run in `Verify`'s sequences
-   ([docs/what-is-not-ported.md](../../docs/what-is-not-ported.md)).
+   ([docs/not-ported-planned.md](../../docs/not-ported-planned.md)).
 4. **Relations and model invariants** (Relations.ts, Induction.ts): above. L.
 5. **Decisions** (Prove.ts `decision`): [decisions-not-ported.md](decisions-not-ported.md). L.

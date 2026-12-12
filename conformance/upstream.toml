@@ -3,9 +3,9 @@
 # package and of what is built on it: its integration tests on each platform, the examples that use it, and
 # the AI blocks over it. `cargo xtask gates full` (its `traced` check) holds every case of them to one
 # state: it passes on the wasm runtime in the conformance run; or a table of conformance/traced/ traces it
-# to the Rust tests that pin it, to a phrase of docs/what-is-not-ported.md, or both; or its whole file is
-# not ported, by a `not_ported` group below, whose `why` is a phrase of that page. A file is not ported
-# whole only when none of its cases is: then its cases are not read.
+# to the Rust tests that pin it, to a phrase of one of the lists docs/what-is-not-ported.md links, or both;
+# or its whole file is not ported, by a `not_ported` group below, whose `why` is a phrase of one of those
+# lists. A file is not ported whole only when none of its cases is: then its cases are not read.
 commit = "d34f7d08a0dbb2c6c28938ed5df5db81fc8bbd9f"
 scope = [
   "packages/domain/test/**/*.test.ts",
@@ -39,18 +39,6 @@ files = [
   "packages/domain/test/Waiting.test.ts",
   "examples/cloudflare-domain/packages/domain/test/Consumer.test.ts",
 ]
-
-[[not_ported]]
-why = "rewrites and compactions (upstream proves a rewrite breaks no rule of its aggregate)"
-files = ["packages/domain/test/History.test.ts"]
-
-[[not_ported]]
-why = "**Rewrites and compactions inside `Verify`'s sequences**"
-files = ["packages/domain/test/Histories.test.ts"]
-
-[[not_ported]]
-why = "Declarations given as thunks"
-files = ["packages/integration-tests/test/Domain/Cycles/*.test.ts"]
 
 [[not_ported]]
 why = "Apis, CLIs and MCP tools, and what reaches a model through them"
@@ -96,20 +84,15 @@ files = [
 
 [[not_ported]]
 why = "what a deploy does to a hosted model"
-files = [
-  "packages/integration-tests/test/Domain/Backfill.test.ts",
-  "packages/integration-tests/test/Domain/CatchUp.test.ts",
-  "packages/integration-tests/test/Domain/Lazy.test.ts",
-  "packages/integration-tests/test/Domain/Version.test.ts",
-]
+files = ["packages/integration-tests/test/Domain/Backfill.test.ts", "packages/integration-tests/test/Domain/Lazy.test.ts"]
 
 [[not_ported]]
-why = "upstream's in-memory platform's `drain`"
-files = ["packages/integration-tests/test/Domain/InMemory.test.ts"]
+why = "a view's or a projection's `version`"
+files = ["packages/integration-tests/test/Domain/Version.test.ts"]
 
 [[not_ported]]
 why = "receipts signed with a key"
-files = ["packages/integration-tests/test/Domain/ReceiptKey.test.ts", "packages/integration-tests/test/*/Domain/ReceiptKey.test.ts"]
+files = ["packages/integration-tests/test/*/Domain/ReceiptKey.test.ts"]
 
 [[not_ported]]
 why = "the live vault (`VaultLive`, AES-256-GCM, key stores and key wraps)"
