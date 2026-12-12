@@ -1,5 +1,6 @@
 //! Services a policy provides around a send reach the command's `decide` when it declares them;
-//! the story's own do not, as a policy runs in no request of the story's.
+//! the story's own do not, as a policy runs in no request of the story's. A saga run sends with
+//! what it was started with.
 
 use alchemy_domain_test::prelude::*;
 use bank_domain::CurrentActor;
@@ -129,6 +130,57 @@ fn a_policy_that_provides_nothing_sends_without_a_request_context() {
     assert_eq!(
         failed.reason(),
         "a policy or projection failed: policy Butler ← Knocked (Door/front#1) died: Open needs the request context CurrentActor, and was sent without it"
+    );
+}
+
+/// Opens the door it runs for, providing no one.
+#[derive(Debug, Saga)]
+struct Doorman;
+
+impl Executes<Doorman> for Doorman {
+    async fn run(&self, cx: Effects, door: String, (): ()) -> Result<(), Never> {
+        let _ = cx.send(Open { door }).await;
+        Ok(())
+    }
+}
+
+/// A saga run sends with the services it was started with and those it
+/// provides: started with none, it sends `Open` without an actor, which
+/// dies, and the run with it.
+#[test]
+#[story]
+fn a_saga_started_with_nothing_sends_without_a_request_context() {
+    let model = Model::builder("House").aggregate(Door).saga(Doorman, |_| Doorman).build();
+    let failed = Story::new()
+        .start(Doorman, "front", ())
+        .outcome_on(&InMemory::new(model.expect("the house is well defined")))
+        .expect_err("Open is sent without an actor");
+    assert_eq!(
+        failed.reason(),
+        "saga Doorman run front died with Open needs the request context CurrentActor, and was sent without it, which no step asserts"
+    );
+}
+
+/// `Verify` sends each act with each value it is given of the request
+/// context its command declares: given no actor, it refuses `Open` before it
+/// runs anything.
+#[test]
+#[story]
+fn verify_refuses_a_command_whose_request_context_it_is_given_no_value_of() {
+    let not = Verify::new(&house(true))
+        .commands([act(Open { door: "front" })])
+        .walks(0, 0)
+        .run()
+        .expect_err("no actor is given");
+    assert_eq!(
+        not.message,
+        [
+            "Open needs the request context CurrentActor: give Verify a value of it with .provide(..)",
+            "",
+            "  ? Door.AKnockCarriesNoActor (transition): unseen, looked at 0 times",
+            "  0 sequences run",
+        ]
+        .join("\n")
     );
 }
 

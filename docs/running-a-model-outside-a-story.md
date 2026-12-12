@@ -45,7 +45,9 @@ host.close()?;                                                              // r
 - **Callers.** A `Caller` provides services over the host's own (`Caller::new().provide(CurrentActor::..)`, as a
   command's middleware would) and the span the call is made in (`within(span)`). `send_with` takes one in its
   options (`SendOptions::id(..).by(caller)`); `schedule_with`, `unschedule_with`, `query_with`,
-  `rewrite_with`, `compact_with` and `start_with` take one as their last argument.
+  `rewrite_with`, `compact_with` and `start_with` take one as their last argument. A command, a query or a read
+  made without a request context it declares, from the host or its caller, is a defect naming it
+  (`WithdrawMoney needs the request context CurrentActor, and was sent without it`).
 - **Time.** A host has one clock, which only its embedder moves: `now()`, `set_clock(at)` (`ClockMovedBack` for
   an earlier time), `advance(by)`, and `next_wake()`, when the next scheduled command or saga timer is due.
   Moving the clock runs nothing by itself: what fell due runs on the next `settle`. An embedder on a real clock

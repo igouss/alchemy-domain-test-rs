@@ -1,8 +1,13 @@
 //! What a model needs to decide a decision's command: the decision, and one
 //! decider per command.
 
-use super::{Account, AccountEvent, Balance, Customer, Deposit, Registration, Transfer, transfer};
-use alchemy_domain_test::model::{BlockKind, Decider, DefinitionProblem, NotInModel, OnAggregate};
+use super::{
+    Account, AccountEvent, Balance, Customer, Deposit, InsufficientFunds, Registration, Transfer,
+    TransferMoney, transfer,
+};
+use alchemy_domain_test::model::{
+    BlockKind, DefinitionProblem, ModelBuilder, NotInModel, OnAggregate,
+};
 use alchemy_domain_test::prelude::*;
 
 /// A decision of a command its aggregate already decides.
@@ -20,6 +25,23 @@ impl Decision for DepositTwice {
         Ok(())
     }
     fn reply(_: &Self::Reads, _: &Deposit) {}
+}
+
+/// Another decision of the command `Transfer` decides.
+pub struct TransferAgain;
+
+impl Decision for TransferAgain {
+    type Command = TransferMoney;
+    type Reads = Slot<Account>;
+    fn reads(cmd: &TransferMoney) -> String {
+        cmd.from.clone()
+    }
+    fn decide(_: &mut Self::Reads, _: &TransferMoney, _: &Cx<'_>) -> Result<(), InsufficientFunds> {
+        Ok(())
+    }
+    fn reply(from: &Self::Reads, _: &TransferMoney) -> Balance {
+        from.state().clone()
+    }
 }
 
 #[test]
@@ -47,32 +69,36 @@ fn a_model_without_the_decision_cannot_decide_its_command() {
             },
         }]
     );
-    let Err(twice) =
-        Model::builder("Twice").aggregate(Account).decision(Transfer).decision(Transfer).build()
-    else {
-        panic!("a model with a decision twice is built");
-    };
-    assert_eq!(
-        twice.problems,
-        [DefinitionProblem::Duplicate { kind: BlockKind::Decision, name: "TransferMoney" }]
-    );
 }
 
+/// Upstream: Decision.test.ts "two decisions for one command is a definition error"
 #[test]
 #[story]
 fn a_command_has_one_decider() {
-    let Err(twice) = Model::builder("Twice").aggregate(Account).decision(DepositTwice).build()
-    else {
-        panic!("a model with two deciders of a command is built");
+    let implemented_twice = |model: ModelBuilder| {
+        let Err(twice) = model.build() else {
+            panic!("a model with two deciders of a command is built");
+        };
+        twice.problems.iter().map(ToString::to_string).collect::<Vec<_>>()
     };
-    assert_eq!(
-        twice.problems,
-        [DefinitionProblem::TwoDeciders {
-            command: "Deposit",
-            first: Decider::Aggregate("Account"),
-            second: Decider::Decision("Deposit"),
-        }]
-    );
+    let by_its_aggregate = Model::builder("Twice").aggregate(Account).decision(DepositTwice);
+    let declared_after = Model::builder("Twice").decision(DepositTwice).aggregate(Account);
+    for model in [by_its_aggregate, declared_after] {
+        assert_eq!(
+            implemented_twice(model),
+            ["Deposit is implemented by Account and by the decision Deposit"]
+        );
+    }
+    let listed_twice =
+        Model::builder("Twice").aggregate(Account).decision(Transfer).decision(Transfer);
+    let by_two_decisions =
+        Model::builder("Twice").aggregate(Account).decision(Transfer).decision(TransferAgain);
+    for model in [listed_twice, by_two_decisions] {
+        assert_eq!(
+            implemented_twice(model),
+            ["TransferMoney is implemented by the decision TransferMoney and by another decision"]
+        );
+    }
 }
 
 /// Lists `Deposit` twice, the second time in a nested list.
@@ -100,17 +126,13 @@ impl Handles<Deposit> for Twins {
 
 #[test]
 #[story]
-fn a_command_listed_twice_has_two_deciders() {
+fn an_aggregate_lists_a_command_once() {
     // A nested list is read through: the second `Deposit` is found in it.
     let Err(twice) = Model::builder("Twice").aggregate(Twins).build() else {
         panic!("a model whose aggregate lists a command twice is built");
     };
     assert_eq!(
         twice.problems,
-        [DefinitionProblem::TwoDeciders {
-            command: "Deposit",
-            first: Decider::Aggregate("Twins"),
-            second: Decider::Aggregate("Twins"),
-        }]
+        [DefinitionProblem::ListedTwice { aggregate: "Twins", command: "Deposit" }]
     );
 }

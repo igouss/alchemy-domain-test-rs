@@ -111,17 +111,24 @@ impl Hosting {
         }
     }
 
-    /// One decider per command.
-    fn decides(&mut self, key: Key, decider: Decider, by: DecidedBy) {
-        if let Some(first) = self.def.commands.get(&key) {
-            self.problems.push(DefinitionProblem::TwoDeciders {
-                command: key.name.clone(),
-                first: first.decider.clone(),
-                second: decider,
-            });
-            return;
-        }
-        self.def.commands.insert(key, Decides { decider, by });
+    /// One decider per command: whether `decider` is its first. Two name
+    /// an aggregate before a decision, as upstream hosts every aggregate first.
+    fn decides(&mut self, key: Key, decider: Decider, by: DecidedBy) -> bool {
+        let Some(first) = self.def.commands.get(&key) else {
+            self.def.commands.insert(key, Decides { decider, by });
+            return true;
+        };
+        let command = key.name.clone();
+        self.problems.push(match (first.decider.clone(), decider) {
+            (Decider::Aggregate(first), Decider::Aggregate(aggregate)) if first == aggregate => {
+                DefinitionProblem::ListedTwice { aggregate, command }
+            }
+            (decision @ Decider::Decision(_), aggregate @ Decider::Aggregate(_)) => {
+                DefinitionProblem::ImplementedTwice { command, first: aggregate, second: decision }
+            }
+            (first, second) => DefinitionProblem::ImplementedTwice { command, first, second },
+        });
+        false
     }
 
     /// Host a view: its name is its own and its streams', it folds each
@@ -218,18 +225,11 @@ impl Hosting {
 
     /// Host a decision: its command has no other decider.
     fn host_decision(&mut self, spec: DecisionSpec) {
-        if self.taken(
-            BlockKind::Decision,
-            &spec.command,
-            self.def.decisions.iter().any(|other| other.command == spec.command),
-        ) {
-            return;
-        }
         let key = Key::of_spec(&spec.command, spec.command_ty);
-        let decider = Decider::Decision(spec.command.clone());
-        self.def.decisions.push(spec);
-        let by = DecidedBy::Decision(self.def.decisions.len() - 1);
-        self.decides(key, decider, by);
+        let by = DecidedBy::Decision(self.def.decisions.len());
+        if self.decides(key, Decider::Decision(spec.command.clone()), by) {
+            self.def.decisions.push(spec);
+        }
     }
 
     /// List a rewrite: its name is its own.

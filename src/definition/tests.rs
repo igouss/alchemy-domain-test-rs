@@ -23,11 +23,22 @@ fn name_and_duplicate_problems_name_the_clash() {
             DefinitionProblem::DuplicateOperation { system: "FraudCheck", name: "score" },
             DefinitionProblem::TwoInvariants { aggregate: "Account", rule: "NeverOverdrawn" },
             DefinitionProblem::TwoRules { aggregate: "Account", rule: "NeverOverdrawn" },
-            DefinitionProblem::TwoDeciders {
+            DefinitionProblem::ImplementedTwice {
                 command: "Deposit",
                 first: Decider::Aggregate("Account"),
                 second: Decider::Decision("Deposit"),
             },
+            DefinitionProblem::ImplementedTwice {
+                command: "Deposit",
+                first: Decider::Aggregate("Account"),
+                second: Decider::Aggregate("Ledger"),
+            },
+            DefinitionProblem::ImplementedTwice {
+                command: "Deposit",
+                first: Decider::Decision("Deposit"),
+                second: Decider::Decision("Deposit"),
+            },
+            DefinitionProblem::ListedTwice { aggregate: "Account", command: "Deposit" },
             DefinitionProblem::DuplicateName { name: "Account" },
         ]),
         [
@@ -38,7 +49,10 @@ fn name_and_duplicate_problems_name_the_clash() {
             "two operations are named FraudCheck.score",
             "Account has two invariants named NeverOverdrawn",
             "Account has two rules named NeverOverdrawn",
-            "Deposit is decided by the aggregate Account and by the decision Deposit: a command has one decider",
+            "Deposit is implemented by Account and by the decision Deposit",
+            "Deposit is implemented by Account and by Ledger",
+            "Deposit is implemented by the decision Deposit and by another decision",
+            "Account lists Deposit twice",
             "Two entities are named 'Account'",
         ]
     );

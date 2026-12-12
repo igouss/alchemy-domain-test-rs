@@ -66,6 +66,14 @@ Up: [README.md](../README.md)
   nothing), middleware (a query declares the request context its middleware would provide, its `context`, and a
   story provides it), and the wire round trip of the answer (types are
   the schema).
+- Of request contexts: the compile error of a step sent without the context its command, query or read declares
+  (test/types/Story.ts: `@ts-expect-error Reset needs Story.provide(Test/Operator) before it`). The port refuses
+  it as the step runs: `Reset needs the request context Operator, and was sent without it` (asked, read). Typing it
+  takes a type-level list of what a story has provided, and stable Rust cannot tell two types apart in a trait: a
+  story that provides one type twice (the bank's customer, then its agent, both `CurrentActor`) leaves the list
+  holding it twice, where finding it is ambiguous (E0283), and replacing it as it is provided again takes the same
+  inequality. A step group that provides (`fn deposits() -> Story<WhiteBox, After<DepositMoney>>`) would also
+  name the list in its type. A host's `Caller` is in the same place: it provides a type over the host's own.
 - Of projections: upstream's `Options` (Projection.ts), which change how one runs, never what it means.
   `version` reruns a projection over history when its deployed store outlives a change to it (Kernel.ts
   `versionOf`, `generationOf`); a story and a `Host` build every store afresh and project all history into it, so

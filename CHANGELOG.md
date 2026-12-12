@@ -106,6 +106,10 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
   name). A command's name is its tag, so the two never differ, and a decision is named after its command, as
   upstream's is (`DecisionSpec::new` takes the command's name alone). A hand-written impl names its block with
   `impl Block`.
+- **One decider per command**: two blocks that decide one command are upstream's `ImplementedTwice` (`Deposit
+  is implemented by Account and by the decision Deposit`; two decisions of one command: `TransferMoney is
+  implemented by the decision TransferMoney and by another decision`), and an aggregate that lists a command twice
+  is `ListedTwice` (`Twins lists Deposit twice`).
 - **Streams have their own module**: `stream::{Stream, Entry, StreamWrites}`, beside `projection`.
 - **Time**: `Timestamp` holds an `Int` of milliseconds, symbolic in a proof; `Timestamp::start_of_day` is
   midnight UTC of its day (the example bank's daily withdrawal limit counts from it).
@@ -121,6 +125,8 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
   or a query declares the request context it would provide),
   live reads of a view or a stream (`watch`, `events`), and the prover of decisions, relations, rewrites and
   compactions (those are checked, not proved). See "What is not ported".
+- A step, a send, a query or a read made without the request context it declares dies as it runs, naming it;
+  upstream refuses it at compile time. See "What is not ported".
 - `Verify` sends the command values it is given rather than values a solver picks from the code, and runs
   every policy (no `allow.skipped`); a search whose budget runs out fails.
 - Beyond upstream: drivers, `App`, black-box stories on any driver, `holds` and `Probe`, and

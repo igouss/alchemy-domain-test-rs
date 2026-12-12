@@ -4,7 +4,8 @@
 use crate::dynamic::{Name, Origin};
 use std::fmt;
 
-/// What decides a command: an aggregate, or a decision, by name.
+/// What decides a command: an aggregate, or a decision, by name. Shown as
+/// upstream's `ImplementedTwice` names it: `Account`, `the decision Deposit`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Decider {
     Aggregate(Name),
@@ -14,7 +15,7 @@ pub enum Decider {
 impl fmt::Display for Decider {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Decider::Aggregate(name) => write!(f, "the aggregate {name}"),
+            Decider::Aggregate(name) => write!(f, "{name}"),
             Decider::Decision(name) => write!(f, "the decision {name}"),
         }
     }
@@ -29,7 +30,6 @@ pub enum BlockKind {
     Projection,
     Stream,
     Query,
-    Decision,
     Rewrite,
     Compaction,
     Saga,
@@ -48,7 +48,6 @@ impl BlockKind {
             BlockKind::Projection => "projections",
             BlockKind::Stream => "streams",
             BlockKind::Query => "queries",
-            BlockKind::Decision => "decisions",
             BlockKind::Rewrite => "rewrites",
             BlockKind::Compaction => "compactions",
             BlockKind::Saga => "sagas",
@@ -75,7 +74,6 @@ impl fmt::Display for BlockKind {
             BlockKind::Projection => "projection",
             BlockKind::Stream => "stream",
             BlockKind::Query => "query",
-            BlockKind::Decision => "decision",
             BlockKind::Rewrite => "rewrite",
             BlockKind::Compaction => "compaction",
             BlockKind::Saga => "saga",
@@ -217,8 +215,12 @@ pub enum DefinitionProblem {
     TwoInvariants { aggregate: Name, rule: Name },
     /// A transition of an aggregate shares its name with another of its rules.
     TwoRules { aggregate: Name, rule: Name },
-    /// Two blocks decide one command.
-    TwoDeciders { command: Name, first: Decider, second: Decider },
+    /// Two blocks decide one command (upstream's `ImplementedTwice`): two
+    /// aggregates, an aggregate and a decision, or two decisions, which are
+    /// named after their command.
+    ImplementedTwice { command: Name, first: Decider, second: Decider },
+    /// An aggregate lists a command twice.
+    ListedTwice { aggregate: Name, command: Name },
     /// A view, a policy or a projection lists a source twice.
     SourceTwice { consumer: Consumer, origin: Origin },
     /// A policy or a projection lists no source.
@@ -280,10 +282,16 @@ impl fmt::Display for DefinitionProblem {
             DefinitionProblem::TwoRules { aggregate, rule } => {
                 write!(f, "{aggregate} has two rules named {rule}")
             }
-            DefinitionProblem::TwoDeciders { command, first, second } => write!(
-                f,
-                "{command} is decided by {first} and by {second}: a command has one decider"
-            ),
+            DefinitionProblem::ImplementedTwice { command, first, second } => {
+                write!(f, "{command} is implemented by {first} and by ")?;
+                match second {
+                    Decider::Decision(_) if second == first => f.write_str("another decision"),
+                    _ => write!(f, "{second}"),
+                }
+            }
+            DefinitionProblem::ListedTwice { aggregate, command } => {
+                write!(f, "{aggregate} lists {command} twice")
+            }
             DefinitionProblem::SourceTwice { consumer, origin } => {
                 write!(f, "{consumer} {} {origin} twice", consumer.verb())
             }

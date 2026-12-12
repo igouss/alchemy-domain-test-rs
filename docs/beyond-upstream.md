@@ -16,4 +16,6 @@ Upstream specifies and verifies event-sourced models only. This crate adds, with
 - `Verify::driver`: invariants read through queries, "the system never dies", and conformance to a reference
   driver (`conforms_to`, `probe`), each broken property reported with the shortest sequence found, as a story,
   a walk's shrunk first.
+- A definition check of its own: an aggregate that lists a command twice in its `type Commands` is a problem
+  (`ListedTwice`: `Twins lists Deposit twice`). Upstream's model takes it, as the aggregate it already names.
 
