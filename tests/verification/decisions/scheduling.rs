@@ -7,14 +7,9 @@ use std::time::Duration;
 
 /// Schedules a transfer an hour after every deposit: a decision's command,
 /// which cannot be scheduled.
+#[derive(Policy)]
+#[policy(sources(Account))]
 pub struct Later;
-
-impl Policy for Later {
-    const NAME: &'static str = "Later";
-    fn sources(sources: &mut PolicySources<Self>) {
-        sources.from::<Account>();
-    }
-}
 
 impl Reacts<Account> for Later {
     async fn react(&self, cx: Effects, _: Trigger<Account>) {

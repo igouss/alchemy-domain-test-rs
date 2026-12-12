@@ -4,6 +4,7 @@
 //! result and the rejections it may answer with, and its handler checks who
 //! may ask, then reads, scoped to what the caller may see.
 
+use crate::block::Block;
 use crate::context::{Context, ContextKey, asked_without};
 use crate::dynamic::{
     AnswerPage, Fault, Name, PageVal, PagedQueryHandler, QueryHandler, QuerySpec, ServiceKey, Val,
@@ -13,8 +14,9 @@ use crate::message::{Defect, Exit};
 use crate::message::{Matches, Message};
 use crate::model::Services;
 use crate::model::World;
-use crate::projection::{Projection, Stream};
+use crate::projection::Projection;
 use crate::resources::Resources;
+use crate::stream::Stream;
 use crate::telemetry::{self, ActiveSpan, AttributeValue, SpanContext};
 use crate::time::Timestamp;
 use crate::vault::Sealed;
@@ -27,7 +29,7 @@ use std::rc::Rc;
 /// `output`, `rejection` and `context`, `()`, `()`,
 /// [`Never`](crate::message::Never) and `()` unless it says; what it
 /// `waits` for (`waits(projection = Ledger, view = AccountSummary)`), nothing
-/// unless it says; and its `name`, the type's unless it says.
+/// unless it says; and its `name`, the type's unless it says, as its [`Block`].
 ///
 /// ```
 /// # use alchemy_domain_test::prelude::*;
@@ -55,7 +57,7 @@ use std::rc::Rc;
 #[cfg(feature = "derive")]
 pub use alchemy_domain_derive::Query;
 
-/// What a query declares: its name, the input it is asked with, what it
+/// What a query declares: the input it is asked with, what it
 /// answers, and what it refuses a caller with (upstream's `Domain.Query`
 /// declaration). A query is a unit type, `struct AccountTotal;`: a story
 /// names it by its value, `.query(AccountTotal, input, expected)`.
@@ -73,9 +75,9 @@ pub use alchemy_domain_derive::Query;
 /// [`waits_for`](Self::waits_for) is declared and checked, and changes no answer).
 ///
 /// [`#[derive(Query)]`](macro@Query) declares it from what differs from
-/// the defaults; an impl by hand says every item.
-pub trait Query: Sized + 'static {
-    const NAME: &'static str;
+/// the defaults; an impl by hand says every item, and its
+/// name in an `impl Block`.
+pub trait Query: Block + Sized + 'static {
     /// The query's fields: filters, sort orders and scopes are fields too.
     type Input: Message;
     /// What it answers: a value, or for [`AnswersPages`] a [`Page`] of its rows.

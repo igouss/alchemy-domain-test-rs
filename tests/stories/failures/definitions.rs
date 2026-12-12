@@ -4,7 +4,8 @@
 use super::{failure, withdraw};
 use alchemy_domain_test::model::{BlockKind, Consumer, DefinitionProblem, MissingSource};
 use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::projection::{Input, StreamWrites};
+use alchemy_domain_test::projection::Input;
+use alchemy_domain_test::stream::StreamWrites;
 use bank_domain::*;
 
 #[test]
@@ -43,14 +44,9 @@ query!(Deposit, "DepositMoney");
 query!(Named, "AccountSummary");
 
 /// A second writer of the `AccountCard` stream.
+#[derive(Projection)]
+#[projection(sources(Account), writes(AccountCard))]
 struct AlsoCards;
-
-impl Projection for AlsoCards {
-    const NAME: &'static str = "AlsoCards";
-    fn sources(sources: &mut ProjectionSources<Self>) {
-        sources.from::<Account>().writes::<AccountCard>();
-    }
-}
 
 impl Projects<Account> for AlsoCards {
     fn project(&self, _: &Input<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
@@ -65,7 +61,7 @@ fn a_declaration_lists_every_problem() {
             Model::builder("Broken")
                 .aggregate(Transfer)
                 .aggregate(Transfer)
-                .guarded_view(AccountSummary, |_| AccountSummary)
+                .view(AccountSummary.validated_by(|_| AccountSummary))
                 .policy(|_| SettlementRefund),
             "the model Broken is not well defined:\n  - two aggregates are named Transfer\n  - the view AccountSummary folds Account, which is not an aggregate of the model\n  - the policy SettlementRefund reacts to Account, which is not an aggregate of the model",
         ),
@@ -73,7 +69,7 @@ fn a_declaration_lists_every_problem() {
         (
             Model::builder("QueryLonely")
                 .aggregate(Account)
-                .guarded_view(AccountSummary, |_| AccountSummary)
+                .view(AccountSummary.validated_by(|_| AccountSummary))
                 .query(Totals, |_| Totals),
             "the model QueryLonely is not well defined:\n  - Totals waits for AccountCards, which is not in the Domain",
         ),
@@ -87,7 +83,7 @@ fn a_declaration_lists_every_problem() {
         (
             Model::builder("QueryBroken")
                 .aggregate(Account)
-                .guarded_view(AccountSummary, |_| AccountSummary)
+                .view(AccountSummary.validated_by(|_| AccountSummary))
                 .query(Named, |_| Named)
                 .query(Totals, |_| Totals)
                 .query(Unheld, |_| Unheld)
@@ -98,10 +94,10 @@ fn a_declaration_lists_every_problem() {
         (
             Model::builder("TwoWriters")
                 .aggregate(Account)
-                .guarded_view(AccountSummary, |_| AccountSummary)
+                .view(AccountSummary.validated_by(|_| AccountSummary))
                 .projection(|_| AccountCards)
                 .projection(|_| AlsoCards)
-                .guarded_stream(AccountCard, |_| AccountCard),
+                .stream(AccountCard.validated_by(|_| AccountCard)),
             "the model TwoWriters is not well defined:\n  - AccountCard has two writers, AccountCards and AlsoCards: a stream key has exactly one",
         ),
     ];
@@ -111,10 +107,11 @@ fn a_declaration_lists_every_problem() {
 }
 
 /// Another type that calls itself `Account`.
+#[derive(Block)]
+#[block(name = "Account")]
 struct Impostor;
 
 impl Aggregate for Impostor {
-    const NAME: &'static str = "Account";
     type State = ();
     type Event = ();
     type Commands = Impersonate;
@@ -166,7 +163,7 @@ impl Folds<Account> for Slashed {
 fn a_name_is_one_type_and_one_stream_namespace() {
     let error = Model::builder("Clashing")
         .aggregate(Account)
-        .guarded_view(AccountSummary, |_| AccountSummary)
+        .view(AccountSummary.validated_by(|_| AccountSummary))
         .view(OtherSummary)
         .view(Shadow)
         .view(Slashed)
@@ -194,7 +191,7 @@ impl Folds<Account> for OtherLarge {}
 fn a_view_s_source_is_the_model_s_block_of_its_type() {
     let error = Model::builder("Impostors")
         .aggregate(Impostor)
-        .guarded_view(AccountSummary, |_| AccountSummary)
+        .view(AccountSummary.validated_by(|_| AccountSummary))
         .view(OtherLarge)
         .view(RepeatedMovements)
         .build()

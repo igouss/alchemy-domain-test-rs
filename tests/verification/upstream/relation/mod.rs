@@ -113,10 +113,10 @@ fn a_relation_one_decision_breaks_fails_with_the_commands_that_break_it() {
 // ------------------------------------------------------------ a park whose benches empty themselves
 
 /// A seat that frees itself, with a command of its own.
+#[derive(Block)]
 pub struct Bench;
 
 impl Aggregate for Bench {
-    const NAME: &'static str = "Bench";
     type State = SeatState;
     type Event = SeatEvent;
     type Commands = Vacate;
@@ -153,7 +153,6 @@ pub struct SitDown {
 pub struct Sit;
 
 impl Decision for Sit {
-    const NAME: &'static str = "SitDown";
     type Command = SitDown;
     type Reads = (Slot<Member>, Slot<Bench>);
     fn reads(command: &SitDown) -> (String, String) {

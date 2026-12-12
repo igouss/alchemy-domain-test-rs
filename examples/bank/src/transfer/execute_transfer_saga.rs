@@ -49,26 +49,16 @@ pub enum ApprovalOutcome {
 
 /// What a large transfer's run waits for: `TransferExecution` passes on
 /// what the Transfer decided.
-#[derive(Debug)]
+#[derive(Debug, Signal)]
+#[signal(value = ApprovalOutcome)]
 pub struct Approval;
-
-impl Signal for Approval {
-    const NAME: &'static str = "Approval";
-    type Value = ApprovalOutcome;
-}
 
 /// Move money for whoever requested it: wait for the Transfer to decide a
 /// large one, debit the source, credit the destination, and refund the
 /// debit when the credit fails. The outcome is recorded on the Transfer.
-#[derive(Debug)]
+#[derive(Debug, Saga)]
+#[saga(input = TransferInput, rejection = TransferRefused)]
 pub struct ExecuteTransfer;
-
-impl Saga for ExecuteTransfer {
-    const NAME: &'static str = "ExecuteTransfer";
-    type Input = TransferInput;
-    type Output = ();
-    type Rejection = TransferRefused;
-}
 
 impl Executes<ExecuteTransfer> for ExecuteTransfer {
     async fn run(

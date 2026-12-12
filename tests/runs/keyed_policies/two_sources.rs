@@ -10,10 +10,10 @@ pub enum WalletEvent {
     Deposited { amount: i64 },
 }
 
+#[derive(Block)]
 pub struct Wallet;
 
 impl Aggregate for Wallet {
-    const NAME: &'static str = "Wallet";
     type State = ();
     type Event = WalletEvent;
     type Commands = Deposit;
@@ -41,10 +41,10 @@ pub enum PaymentEvent {
     Sent { from: String, to: String, amount: i64 },
 }
 
+#[derive(Block)]
 pub struct Payment;
 
 impl Aggregate for Payment {
-    const NAME: &'static str = "Payment";
     type State = ();
     type Event = PaymentEvent;
     type Commands = Send;
@@ -78,10 +78,10 @@ pub enum ReviewEvent {
     Flagged { reason: String },
 }
 
+#[derive(Block)]
 pub struct Review;
 
 impl Aggregate for Review {
-    const NAME: &'static str = "Review";
     type State = ();
     type Event = ReviewEvent;
     type Commands = Flag;
@@ -106,15 +106,9 @@ impl Handles<Flag> for Review {
 
 /// Keyed by wallet: a deposit and both sides of a payment each run in their
 /// wallet's order (upstream's Projection.test.ts `LargeMovements`).
+#[derive(Policy)]
+#[policy(sources(Wallet, Payment))]
 pub struct LargeMovements;
-
-impl Policy for LargeMovements {
-    const NAME: &'static str = "LargeMovements";
-
-    fn sources(sources: &mut PolicySources<Self>) {
-        sources.from::<Wallet>().from::<Payment>();
-    }
-}
 
 impl LargeMovements {
     async fn flag(cx: &Effects, wallet: &str, amount: i64, reason: String) {
@@ -167,14 +161,9 @@ fn a_keyed_policy_runs_per_route_over_two_sources() {
 }
 
 /// Lists one source twice, and one the model lacks.
+#[derive(Policy)]
+#[policy(sources(Wallet, Wallet, Payment))]
 pub struct Twice;
-
-impl Policy for Twice {
-    const NAME: &'static str = "Twice";
-    fn sources(sources: &mut PolicySources<Self>) {
-        sources.from::<Wallet>().from::<Wallet>().from::<Payment>();
-    }
-}
 
 impl Reacts<Wallet> for Twice {
     async fn react(&self, _: Effects, _: Trigger<Wallet>) {}
@@ -184,12 +173,8 @@ impl Reacts<Payment> for Twice {
     async fn react(&self, _: Effects, _: Trigger<Payment>) {}
 }
 
+#[derive(Policy)]
 pub struct Deaf;
-
-impl Policy for Deaf {
-    const NAME: &'static str = "Deaf";
-    fn sources(_: &mut PolicySources<Self>) {}
-}
 
 #[test]
 #[story]

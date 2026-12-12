@@ -2,7 +2,8 @@
 //! projection and policy keyed by the org id that tours belong to, with no Org aggregate.
 
 use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::projection::{Input, StreamWrites};
+use alchemy_domain_test::projection::Input;
+use alchemy_domain_test::stream::StreamWrites;
 
 #[derive(Clone, Debug, PartialEq, Message)]
 pub enum TourEvent {
@@ -18,10 +19,9 @@ impl TourEvent {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, Block)]
 pub struct Tour;
 impl Aggregate for Tour {
-    const NAME: &'static str = "Tour";
     type State = ();
     type Event = TourEvent;
     type Commands = (BookTour, CancelTour);
@@ -123,14 +123,9 @@ pub struct FeedItem {
 pub struct OrgFeed;
 
 /// Writes each org's feed, one org at a time.
-#[derive(Debug)]
+#[derive(Debug, Projection)]
+#[projection(sources(Tour), writes(OrgFeed))]
 pub struct OrgFeedWriter;
-impl Projection for OrgFeedWriter {
-    const NAME: &'static str = "OrgFeedWriter";
-    fn sources(sources: &mut ProjectionSources<Self>) {
-        sources.from::<Tour>().writes::<OrgFeed>();
-    }
-}
 impl Projects<Tour> for OrgFeedWriter {
     const ON: Variants<TourEvent> = variants![TourEvent::TourBooked];
 
@@ -157,10 +152,9 @@ pub struct Notes {
 }
 
 /// An org's bookings, as notes. Its ids are org ids.
-#[derive(Debug)]
+#[derive(Debug, Block)]
 pub struct Board;
 impl Aggregate for Board {
-    const NAME: &'static str = "Board";
     type State = Notes;
     type Event = BoardEvent;
     type Commands = Note;
@@ -187,14 +181,9 @@ impl Handles<Note> for Board {
 }
 
 /// Runs in each org's order: a policy keyed by the org id.
-#[derive(Debug)]
+#[derive(Debug, Policy)]
+#[policy(sources(Tour))]
 pub struct NoteBookings;
-impl Policy for NoteBookings {
-    const NAME: &'static str = "NoteBookings";
-    fn sources(sources: &mut PolicySources<Self>) {
-        sources.from::<Tour>();
-    }
-}
 impl Reacts<Tour> for NoteBookings {
     fn reacts_to(event: &TourEvent) -> bool {
         matches!(event, TourEvent::TourBooked { .. })

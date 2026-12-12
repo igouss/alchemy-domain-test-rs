@@ -9,16 +9,9 @@ pub const APPROVAL_WINDOW: Duration = Duration::from_hours(24);
 /// Whenever a transfer needs approval, expire it if nobody approves it in
 /// time. The Transfer decides the race: approval and expiry are commands on
 /// the same instance, so exactly one of them wins.
-#[derive(Debug)]
+#[derive(Debug, Policy)]
+#[policy(sources(Transfer))]
 pub struct TransferApprovalDeadline;
-
-impl Policy for TransferApprovalDeadline {
-    const NAME: &'static str = "TransferApprovalDeadline";
-
-    fn sources(sources: &mut PolicySources<Self>) {
-        sources.from::<Transfer>();
-    }
-}
 
 impl Reacts<Transfer> for TransferApprovalDeadline {
     fn reacts_to(event: &TransferEvent) -> bool {

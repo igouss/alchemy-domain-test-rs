@@ -3,20 +3,20 @@
 
 use alchemy_domain_test::host::{Host, block_on};
 use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::projection::{Input, StreamWrites};
+use alchemy_domain_test::projection::Input;
+use alchemy_domain_test::stream::StreamWrites;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::Duration;
 
 /// A desk that opens once.
-#[derive(Debug)]
+#[derive(Debug, Block)]
 pub struct Desk;
 #[derive(Clone, Debug, PartialEq, Message)]
 pub enum DeskEvent {
     Opened,
 }
 impl Aggregate for Desk {
-    const NAME: &'static str = "Desk";
     type State = bool;
     type Event = DeskEvent;
     type Commands = Open;
@@ -43,14 +43,13 @@ impl Handles<Open> for Desk {
 }
 
 /// One book every desk notes its opening in.
-#[derive(Debug)]
+#[derive(Debug, Block)]
 pub struct Book;
 #[derive(Clone, Debug, PartialEq, Message)]
 pub enum BookEvent {
     Noted { by: String },
 }
 impl Aggregate for Book {
-    const NAME: &'static str = "Book";
     type State = ();
     type Event = BookEvent;
     type Commands = Note;
@@ -75,14 +74,9 @@ impl Handles<Note> for Book {
 /// explores both orders.
 macro_rules! noter {
     ($name:ident) => {
-        #[derive(Debug, Default)]
+        #[derive(Debug, Default, Policy)]
+        #[policy(sources(Desk))]
         pub struct $name;
-        impl Policy for $name {
-            const NAME: &'static str = stringify!($name);
-            fn sources(sources: &mut PolicySources<Self>) {
-                sources.from::<Desk>();
-            }
-        }
         impl Reacts<Desk> for $name {
             async fn react(&self, cx: Effects, _: Trigger<Desk>) {
                 let _ = cx.send(Note { by: stringify!($name).to_string() }).await;
@@ -98,15 +92,10 @@ noter!(Second);
 pub struct Rows(RefCell<Vec<String>>);
 
 /// Writes each note into its store, and refuses an input it already holds.
-#[derive(Debug)]
+#[derive(Debug, Projection)]
+#[projection(sources(Book))]
 pub struct Notes {
     pub rows: Rc<Rows>,
-}
-impl Projection for Notes {
-    const NAME: &'static str = "Notes";
-    fn sources(sources: &mut ProjectionSources<Self>) {
-        sources.from::<Book>();
-    }
 }
 impl Projects<Book> for Notes {
     fn project(&self, input: &Input<'_, Book>, _: &mut StreamWrites) -> Result<(), Defect> {
@@ -179,15 +168,10 @@ fn each_order_a_story_explores_writes_a_store_of_its_own() {
 
 /// Notes how many openings it saw, in a field of its own: a policy that
 /// keeps state.
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Policy)]
+#[policy(sources(Desk))]
 pub struct Counting {
     seen: Cell<u32>,
-}
-impl Policy for Counting {
-    const NAME: &'static str = "Counting";
-    fn sources(sources: &mut PolicySources<Self>) {
-        sources.from::<Desk>();
-    }
 }
 impl Reacts<Desk> for Counting {
     async fn react(&self, cx: Effects, _: Trigger<Desk>) {
@@ -275,22 +259,12 @@ impl Drop for Lease {
 }
 
 /// No step sends it: a saga waiting for it waits past the end of every story.
-#[derive(Debug)]
+#[derive(Debug, Signal)]
 pub struct Unsent;
-impl Signal for Unsent {
-    const NAME: &'static str = "Unsent";
-    type Value = ();
-}
 
 /// Waits for a signal no step sends.
-#[derive(Debug)]
+#[derive(Debug, Saga)]
 pub struct Waits;
-impl Saga for Waits {
-    const NAME: &'static str = "Waits";
-    type Input = ();
-    type Output = ();
-    type Rejection = Never;
-}
 
 /// Runs `Waits`, holding its run's lease (only for its drop): the waiting
 /// run's future holds the run, and the run holds it.
@@ -306,14 +280,9 @@ impl Executes<Waits> for LeasedWait {
 }
 
 /// Starts a waiting run for each desk that opens.
-#[derive(Debug)]
+#[derive(Debug, Policy)]
+#[policy(sources(Desk))]
 pub struct StartWaiting;
-impl Policy for StartWaiting {
-    const NAME: &'static str = "StartWaiting";
-    fn sources(sources: &mut PolicySources<Self>) {
-        sources.from::<Desk>();
-    }
-}
 impl Reacts<Desk> for StartWaiting {
     async fn react(&self, cx: Effects, trigger: Trigger<Desk>) {
         cx.start(Waits, trigger.source.id(), ()).await;
@@ -361,14 +330,8 @@ fn a_run_that_ends_with_a_saga_still_waiting_lets_go_of_what_it_built() {
 
 /// Holds a lease of its own while it waits for a signal no one sends: only
 /// its run's future holds that one.
-#[derive(Debug)]
+#[derive(Debug, Saga)]
 pub struct HoldsWhileWaiting;
-impl Saga for HoldsWhileWaiting {
-    const NAME: &'static str = "HoldsWhileWaiting";
-    type Input = ();
-    type Output = ();
-    type Rejection = Never;
-}
 
 /// Runs `HoldsWhileWaiting`, counting its runs' leases in `waiting`, and
 /// holding its model run's lease.

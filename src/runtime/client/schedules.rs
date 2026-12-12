@@ -67,7 +67,7 @@ pub(crate) fn schedule(
     let (aggregate, decides) = match model.command(key) {
         Ok(DecidedBy::Aggregate { aggregate, command }) => (aggregate, command),
         Ok(DecidedBy::Decision(at)) => {
-            return Err(Unschedulable::Decision(model.decisions[at].name.clone()));
+            return Err(Unschedulable::Decision(model.decisions[at].command.clone()));
         }
         Err(problem) => return Err(Unschedulable::Undecided(problem.into())),
     };

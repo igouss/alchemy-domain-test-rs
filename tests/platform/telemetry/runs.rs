@@ -102,13 +102,13 @@ fn a_verification_records_nothing() {
 // the bank has none of.
 
 /// Starts both reactions.
+#[derive(Block)]
 struct Start;
 #[derive(Clone, Debug, PartialEq, Message)]
 enum StartEvent {
     Went,
 }
 impl Aggregate for Start {
-    const NAME: &'static str = "Start";
     type State = ();
     type Event = StartEvent;
     type Commands = Go;
@@ -127,6 +127,7 @@ impl Handles<Go> for Start {
 }
 
 /// What the reactions note down.
+#[derive(Block)]
 struct Log;
 #[derive(Clone, Debug, PartialEq, Message)]
 enum LogEvent {
@@ -136,7 +137,6 @@ fn noted(text: &str) -> LogEvent {
     LogEvent::Noted(text.to_string())
 }
 impl Aggregate for Log {
-    const NAME: &'static str = "Log";
     type State = ();
     type Event = LogEvent;
     type Commands = Note;
@@ -157,8 +157,10 @@ impl Handles<Note> for Log {
 /// Notes "first" (or "second") down whenever the start goes.
 #[derive(Default)]
 struct Noting<const FIRST: bool>;
-impl<const FIRST: bool> Policy for Noting<FIRST> {
+impl<const FIRST: bool> Block for Noting<FIRST> {
     const NAME: &'static str = if FIRST { "First" } else { "Second" };
+}
+impl<const FIRST: bool> Policy for Noting<FIRST> {
     fn sources(sources: &mut PolicySources<Self>) {
         sources.from::<Start>();
     }

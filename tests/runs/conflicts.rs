@@ -9,14 +9,13 @@ use std::rc::Rc;
 use std::time::Duration;
 
 /// Starts everything: each policy reacts to `Went`.
-#[derive(Debug)]
+#[derive(Debug, Block)]
 pub struct Start;
 #[derive(Clone, Debug, PartialEq, Message)]
 pub enum StartEvent {
     Went,
 }
 impl Aggregate for Start {
-    const NAME: &'static str = "Start";
     type State = ();
     type Event = StartEvent;
     type Commands = Go;
@@ -35,7 +34,7 @@ impl Handles<Go> for Start {
 }
 
 /// A door: closing it shuts out knocks.
-#[derive(Debug)]
+#[derive(Debug, Block)]
 pub struct Door;
 #[derive(Clone, Debug, PartialEq, Message)]
 pub enum DoorEvent {
@@ -43,7 +42,6 @@ pub enum DoorEvent {
     Knocked,
 }
 impl Aggregate for Door {
-    const NAME: &'static str = "Door";
     type State = bool;
     type Event = DoorEvent;
     type Commands = (Close, Knock);
@@ -78,14 +76,13 @@ impl Handles<Knock> for Door {
 }
 
 /// Logs: what policies note down.
-#[derive(Debug)]
+#[derive(Debug, Block)]
 pub struct Log;
 #[derive(Clone, Debug, PartialEq, Message)]
 pub enum LogEvent {
     Noted(String),
 }
 impl Aggregate for Log {
-    const NAME: &'static str = "Log";
     type State = ();
     type Event = LogEvent;
     type Commands = Note;
@@ -109,14 +106,9 @@ impl Handles<Note> for Log {
 /// A policy on `Went` that does `$body` with its `Effects`.
 macro_rules! on_went {
     ($name:ident, |$cx:ident| $body:expr) => {
-        #[derive(Debug, Default)]
+        #[derive(Debug, Default, Policy)]
+        #[policy(sources(Start))]
         pub struct $name;
-        impl Policy for $name {
-            const NAME: &'static str = stringify!($name);
-            fn sources(sources: &mut PolicySources<Self>) {
-                sources.from::<Start>();
-            }
-        }
         impl Reacts<Start> for $name {
             async fn react(&self, $cx: Effects, _: Trigger<Start>) {
                 $body
@@ -151,22 +143,13 @@ on_went!(ShredP, |cx| {
 });
 
 /// What a saga run waits for.
-#[derive(Debug)]
+#[derive(Debug, Signal)]
+#[signal(value = String)]
 pub struct Ping;
-impl Signal for Ping {
-    const NAME: &'static str = "Ping";
-    type Value = String;
-}
 
 /// Waits for a ping, and notes it.
-#[derive(Debug)]
+#[derive(Debug, Saga)]
 pub struct Listen;
-impl Saga for Listen {
-    const NAME: &'static str = "Listen";
-    type Input = ();
-    type Output = ();
-    type Rejection = Never;
-}
 
 impl Executes<Listen> for Listen {
     async fn run(&self, cx: Effects, _: String, (): ()) -> Result<(), Never> {
@@ -184,14 +167,9 @@ on_went!(PingB, |cx| {
 });
 
 /// Schedules two notes on one log, alike but for their text, due together.
-#[derive(Debug)]
+#[derive(Debug, Policy)]
+#[policy(sources(Start))]
 pub struct Remind;
-impl Policy for Remind {
-    const NAME: &'static str = "Remind";
-    fn sources(sources: &mut PolicySources<Self>) {
-        sources.from::<Start>();
-    }
-}
 impl Reacts<Start> for Remind {
     async fn react(&self, cx: Effects, _: Trigger<Start>) {
         for text in ["a", "b"] {

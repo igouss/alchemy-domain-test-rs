@@ -6,6 +6,7 @@ use alchemy_domain_test::query::{Ask, Page, PageRequest, Take};
 use todo_service::*;
 
 /// One todo, by its id: there once it is added, until it is removed.
+#[derive(Block)]
 pub struct TodoItem;
 
 #[derive(Clone, Debug, PartialEq, Message)]
@@ -38,7 +39,6 @@ pub enum TodoEvent {
 }
 
 impl Aggregate for TodoItem {
-    const NAME: &'static str = "TodoItem";
     type State = TodoState;
     type Event = TodoEvent;
     type Commands = (AddTodo, CompleteTodo, RemoveTodo);

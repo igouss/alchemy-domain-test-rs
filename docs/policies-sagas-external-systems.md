@@ -3,12 +3,9 @@ Up: [README.md](../README.md)
 ## Policies, sagas, external systems
 
 ```rust
-impl Policy for SettlementRefund {
-    const NAME: &'static str = "SettlementRefund";
-    fn sources(sources: &mut PolicySources<Self>) {
-        sources.from::<Account>();
-    }
-}
+#[derive(Debug, Policy)]
+#[policy(sources(Account))]   // what it reacts to; it is named after its type
+pub struct SettlementRefund;
 
 impl Reacts<Account> for SettlementRefund {
     fn reacts_to(event: &AccountEvent) -> bool {
@@ -23,7 +20,7 @@ impl Reacts<Account> for SettlementRefund {
 }
 ```
 
-The bank's `FraudReview` reacts to a view's emitted events instead (`sources.from::<Emitted<DailyOutflow>>()`),
+The bank's `FraudReview` reacts to a view's emitted events instead (`#[policy(sources(Emitted<DailyOutflow>))]`),
 calls `FraudCheck.score`, and sends `FreezeAccount` as the system: `cx.with(CurrentActor::System(..))` provides a
 service to what it sends, over the story's.
 
@@ -32,7 +29,8 @@ A policy is registered by a factory that gets the run's `Resources`, `.policy(|_
 "Projections and streams"), and declaring it builds none. A projection registers the same way. A saga, a query
 and a compaction are named elsewhere (by a story's steps, by `Effects`, by a host), so each is declared apart
 from what runs it, as upstream's `make` is apart from its `toLayer`: the declaration is a unit type,
-`struct ExecuteTransfer;` implementing `Saga` (its name, input, output and rejection), and its implementation
+`#[derive(Saga)] #[saga(input = TransferInput, rejection = TransferRefused)] struct ExecuteTransfer;` (its input,
+output and rejection, `()`, `()` and `Never` unless it says; a run waits on a `#[derive(Signal)]`), and its implementation
 is any type that `Executes<ExecuteTransfer>`, registered with its factory,
 `.saga(ExecuteTransfer, |r| Transfers { ledger: r.shared() })`, or `.saga(ExecuteTransfer, |_| ExecuteTransfer)`
 for a declaration that runs itself. Queries (`Answers<Q>`) and compactions (`Compacts<C>`) are the same.

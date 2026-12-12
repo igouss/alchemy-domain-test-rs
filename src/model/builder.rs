@@ -5,17 +5,13 @@ use crate::aggregate::Aggregate;
 use crate::aggregate::aggregate_spec;
 use crate::decision::{Decision, decision_spec};
 use crate::dynamic::ModelSpec;
-use crate::message::Never;
 use crate::policy::Policy;
 use crate::policy::policy_spec;
-use crate::projection::projection_spec;
-use crate::projection::{Projection, Stream, stream_spec};
+use crate::projection::{Projection, projection_spec};
 use crate::query::{Answers, AnswersPages, PagedQuery, Query, paged_query_spec, query_spec};
-use crate::read::{ValidatesStream, ValidatesView, stream_guard, view_guard};
+use crate::read::{StreamRegistration, ViewRegistration};
 use crate::rewrite::{Compaction, Compacts, Rewrite, compaction_spec, rewrite_spec};
 use crate::saga::{Executes, Saga, saga_spec};
-use crate::view::View;
-use crate::view::view_spec;
 
 use super::{DefinitionError, DefinitionProblem, Model, Over, Resources, World};
 
@@ -39,15 +35,17 @@ impl ModelBuilder {
     }
 
     /// A view over the sources it lists: aggregates' events, or other views'
-    /// emitted events. Anyone reads it: a view that guards its reads (its
-    /// `Context` or its `Rejection` is not `()` or `Never`) is declared
-    /// with its validator, by [`guarded_view`](Self::guarded_view).
+    /// emitted events. Anyone reads it, or a view that guards its reads (its
+    /// `Context` or its `Rejection` is not `()` or `Never`) comes with
+    /// the validator each run builds afresh over that run's [`Resources`]
+    /// ([`View::validated_by`](crate::view::View::validated_by)), which judges each client's read through a
+    /// [`Host`](crate::host::Host).
     ///
     /// ```
     /// # use alchemy_domain_test::prelude::*;
     /// # use bank_domain::*;
     /// Model::builder("Bank").aggregate(Account).view(LargeMovements);
-    /// Model::builder("Bank").aggregate(Account).guarded_view(AccountSummary, |_| AccountSummary);
+    /// Model::builder("Bank").aggregate(Account).view(AccountSummary.validated_by(|_| AccountSummary));
     /// ```
     ///
     /// ```compile_fail
@@ -55,21 +53,8 @@ impl ModelBuilder {
     /// # use bank_domain::*;
     /// Model::builder("Bank").aggregate(Account).view(AccountSummary); // it guards its reads
     /// ```
-    pub fn view<V: View<Context = (), Rejection = Never>>(self, _: V) -> Self {
-        self.lower(|spec| spec.view(view_spec::<V>()))
-    }
-
-    /// A view that guards its reads, with the validator each run builds
-    /// afresh with `make`, over that run's [`Resources`] (upstream's
-    /// `V.toLayer(validate)`): `.guarded_view(AccountSummary, |_| AccountSummary)`, the
-    /// view judging its own reads.
-    /// It judges each client's read through a [`Host`](crate::host::Host).
-    pub fn guarded_view<V: View, H: ValidatesView<V>>(
-        self,
-        _: V,
-        make: impl Fn(&mut Resources) -> H + 'static,
-    ) -> Self {
-        self.lower(|spec| spec.view(view_spec::<V>().guarded(view_guard(make))))
+    pub fn view(self, view: impl ViewRegistration) -> Self {
+        self.lower(|spec| spec.view(view.lower()))
     }
 
     /// A policy over the sources it lists, which each run of the model (each
@@ -90,20 +75,16 @@ impl ModelBuilder {
     }
 
     /// A stream of the model, which one of its projections writes. Anyone
-    /// reads it: a stream that guards its reads is declared with its
-    /// validator, by [`guarded_stream`](Self::guarded_stream).
-    pub fn stream<St: Stream<Context = (), Rejection = Never>>(self, _: St) -> Self {
-        self.lower(|spec| spec.stream(stream_spec::<St>()))
-    }
-
-    /// A stream that guards its reads, with the validator each run builds
-    /// afresh with `make`: `.guarded_stream(AccountCard, |_| AccountCard)`.
-    pub fn guarded_stream<St: Stream, H: ValidatesStream<St>>(
-        self,
-        _: St,
-        make: impl Fn(&mut Resources) -> H + 'static,
-    ) -> Self {
-        self.lower(|spec| spec.stream(stream_spec::<St>().guarded(stream_guard(make))))
+    /// reads it, or a stream that guards its reads comes with its validator
+    /// ([`Stream::validated_by`](crate::stream::Stream::validated_by)): `.stream(AccountCard.validated_by(|_| AccountCard))`.
+    ///
+    /// ```compile_fail
+    /// # use alchemy_domain_test::prelude::*;
+    /// # use bank_domain::*;
+    /// Model::builder("Bank").aggregate(Account).stream(AccountCard); // it guards its reads
+    /// ```
+    pub fn stream(self, stream: impl StreamRegistration) -> Self {
+        self.lower(|spec| spec.stream(stream.lower()))
     }
 
     /// Host a decision: the commands it decides reach it, and it records on

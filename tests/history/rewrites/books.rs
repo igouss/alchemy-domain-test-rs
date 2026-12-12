@@ -18,10 +18,9 @@ pub enum BookEvent {
     BookArchived { state: BookState },
 }
 
-#[derive(Debug)]
+#[derive(Debug, Block)]
 pub struct Book;
 impl Aggregate for Book {
-    const NAME: &'static str = "Book";
     type State = BookState;
     type Event = BookEvent;
     type Commands = (OpenBook, Post, CloseBook);
@@ -128,14 +127,9 @@ impl Folds<Book> for Statement {
 }
 
 /// Opens the book a closed one names, with its balance brought forward.
-#[derive(Debug)]
+#[derive(Debug, Policy)]
+#[policy(sources(Book))]
 pub struct OpenNextBook;
-impl Policy for OpenNextBook {
-    const NAME: &'static str = "OpenNextBook";
-    fn sources(sources: &mut PolicySources<Self>) {
-        sources.from::<Book>();
-    }
-}
 impl Reacts<Book> for OpenNextBook {
     fn reacts_to(event: &BookEvent) -> bool {
         matches!(event, BookEvent::BookClosed { .. })
@@ -148,10 +142,9 @@ impl Reacts<Book> for OpenNextBook {
 }
 
 /// Rolls a book's history up into one event that carries its state.
-#[derive(Debug)]
+#[derive(Debug, Block)]
 pub struct ArchiveBook;
 impl Compaction for ArchiveBook {
-    const NAME: &'static str = "ArchiveBook";
     type Aggregate = Book;
     fn rollup(book: &BookState, _: &str, _: u64) -> Vec<BookEvent> {
         vec![BookEvent::BookArchived { state: book.clone() }]
@@ -160,14 +153,9 @@ impl Compaction for ArchiveBook {
 impl Compacts<ArchiveBook> for ArchiveBook {}
 
 /// Archives a book as it closes.
-#[derive(Debug)]
+#[derive(Debug, Policy)]
+#[policy(sources(Book))]
 pub struct ArchiveClosedBook;
-impl Policy for ArchiveClosedBook {
-    const NAME: &'static str = "ArchiveClosedBook";
-    fn sources(sources: &mut PolicySources<Self>) {
-        sources.from::<Book>();
-    }
-}
 impl Reacts<Book> for ArchiveClosedBook {
     fn reacts_to(event: &BookEvent) -> bool {
         matches!(event, BookEvent::BookClosed { .. })
@@ -181,10 +169,9 @@ impl Reacts<Book> for ArchiveClosedBook {
 }
 
 /// Removes a book.
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Block)]
 pub struct DropBook;
 impl Rewrite for DropBook {
-    const NAME: &'static str = "DropBook";
     type Aggregate = Book;
     const DELETES: bool = true;
 }

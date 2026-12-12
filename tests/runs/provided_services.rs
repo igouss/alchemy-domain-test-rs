@@ -5,6 +5,7 @@ use alchemy_domain_test::prelude::*;
 use bank_domain::CurrentActor;
 
 /// A door anyone may knock at, and only the system may open.
+#[derive(Block)]
 struct Door;
 
 #[derive(Clone, Debug, PartialEq, Message)]
@@ -14,7 +15,6 @@ enum DoorEvent {
 }
 
 impl Aggregate for Door {
-    const NAME: &'static str = "Door";
     type State = bool;
     type Event = DoorEvent;
     type Commands = (Knock, Open);
@@ -75,17 +75,10 @@ impl Handles<Open> for Door {
 }
 
 /// Opens the door when someone knocks: as the system, or as whoever knocked.
-#[derive(Clone)]
+#[derive(Clone, Policy)]
+#[policy(sources(Door))]
 struct Butler {
     as_the_system: bool,
-}
-
-impl Policy for Butler {
-    const NAME: &'static str = "Butler";
-
-    fn sources(sources: &mut PolicySources<Self>) {
-        sources.from::<Door>();
-    }
 }
 
 impl Reacts<Door> for Butler {
@@ -140,16 +133,9 @@ fn a_policy_that_provides_nothing_sends_without_a_request_context() {
 }
 
 /// Knocks at the back door, as the system, once the front one opens.
-#[derive(Clone)]
+#[derive(Clone, Policy)]
+#[policy(sources(Door))]
 struct Echo;
-
-impl Policy for Echo {
-    const NAME: &'static str = "Echo";
-
-    fn sources(sources: &mut PolicySources<Self>) {
-        sources.from::<Door>();
-    }
-}
 
 impl Reacts<Door> for Echo {
     fn reacts_to(event: &DoorEvent) -> bool {

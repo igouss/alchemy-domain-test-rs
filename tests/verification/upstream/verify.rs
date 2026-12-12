@@ -50,10 +50,10 @@ pub enum OrderEvent {
     Parked,
 }
 
+#[derive(Block)]
 pub struct Order;
 
 impl Aggregate for Order {
-    const NAME: &'static str = "Order";
     type State = OrderState;
     type Event = OrderEvent;
     type Commands = (Place, Hold, Park);
@@ -194,14 +194,9 @@ impl Operation for Score {
 
 /// Whenever an order is big, score it: hold it when it is risky, park it
 /// when the scorer is down.
+#[derive(Policy)]
+#[policy(sources(Emitted<Spend>))]
 pub struct Review;
-
-impl Policy for Review {
-    const NAME: &'static str = "Review";
-    fn sources(sources: &mut PolicySources<Self>) {
-        sources.from::<Emitted<Spend>>();
-    }
-}
 
 impl Reacts<Emitted<Spend>> for Review {
     fn reacts_to(event: &SpendEvent) -> bool {

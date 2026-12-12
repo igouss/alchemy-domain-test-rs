@@ -22,9 +22,9 @@ use alchemy_domain_test::dynamic::{
 use alchemy_domain_test::effects::Effects;
 use alchemy_domain_test::message::{Defect, Exit, Message};
 use alchemy_domain_test::model::Services;
-use alchemy_domain_test::projection::StreamWrites;
 use alchemy_domain_test::query::Ask;
 use alchemy_domain_test::story::{StoryFailure, story};
+use alchemy_domain_test::stream::StreamWrites;
 use alchemy_domain_test::vault::{Seal, Sealed};
 use std::fmt;
 use std::future::poll_fn;

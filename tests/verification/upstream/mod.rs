@@ -38,11 +38,10 @@ pub enum ChoreEvent {
 }
 
 /// A chore: started, nudged, then dropped.
-#[derive(Debug)]
+#[derive(Debug, Block)]
 pub struct Chore;
 
 impl Aggregate for Chore {
-    const NAME: &'static str = "Chore";
     type State = ChoreState;
     type Event = ChoreEvent;
     type Commands = (Start, Nudge, Drop);
@@ -121,15 +120,9 @@ impl Handles<Drop> for Chore {
 }
 
 /// Whenever a chore starts, nudge it in an hour.
-#[derive(Debug)]
+#[derive(Debug, Policy)]
+#[policy(sources(Chore))]
 pub struct Reminder;
-
-impl Policy for Reminder {
-    const NAME: &'static str = "Reminder";
-    fn sources(sources: &mut PolicySources<Self>) {
-        sources.from::<Chore>();
-    }
-}
 
 impl Reacts<Chore> for Reminder {
     fn reacts_to(event: &ChoreEvent) -> bool {
@@ -142,15 +135,9 @@ impl Reacts<Chore> for Reminder {
 }
 
 /// Whenever a chore is nudged, drop it a day later.
-#[derive(Debug)]
+#[derive(Debug, Policy)]
+#[policy(sources(Chore))]
 pub struct GiveUp;
-
-impl Policy for GiveUp {
-    const NAME: &'static str = "GiveUp";
-    fn sources(sources: &mut PolicySources<Self>) {
-        sources.from::<Chore>();
-    }
-}
 
 impl Reacts<Chore> for GiveUp {
     fn reacts_to(event: &ChoreEvent) -> bool {

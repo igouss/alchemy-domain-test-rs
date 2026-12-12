@@ -3,20 +3,16 @@ Up: [README.md](../README.md)
 ## Projections and streams
 
 A projection consumes events into a store it owns: a table, an index, or a stream. It holds its store (as a
-policy holds its ports), lists its sources and the streams it writes, and implements `Projects<S>` per source:
+policy holds its ports), declares its sources and the streams it writes with its derive, and implements
+`Projects<S>` per source:
 
 ```rust
-use alchemy_domain_test::projection::{Input, StreamWrites};
+use alchemy_domain_test::projection::Input;
+use alchemy_domain_test::stream::StreamWrites;
 
-impl Projection for Ledger {
-    const NAME: &'static str = "Ledger";
-    fn sources(sources: &mut ProjectionSources<Self>) {
-        sources
-            .from::<Account>()
-            .rewrites::<Account>()   // see "Rewrites and compactions"
-            .from::<Transfer>();
-    }
-}
+#[derive(Debug, Projection)]
+#[projection(sources(Account, Transfer), rewrites(Account))]   // rewrites: see "Rewrites and compactions"
+pub struct Ledger { store: Rc<LedgerStore> }
 
 impl Projects<Transfer> for Ledger {
     const ON: Variants<TransferEvent> = variants![TransferEvent::TransferRequested];   // upstream's `on`
@@ -36,8 +32,8 @@ impl Projects<Transfer> for Ledger {
 
 Model::builder("Bank")
     .projection(|r| Ledger { store: r.shared() })   // each run its own Rc<LedgerStore>
-    .projection(|_| AccountCards)                    // sources.from::<Emitted<AccountSummary>>().writes::<AccountCard>()
-    .guarded_stream(AccountCard, |_| AccountCard) // its owner and agents read it: "Who reads a view" in views.md
+    .projection(|_| AccountCards)                    // #[projection(sources(Emitted<AccountSummary>), writes(AccountCard))]
+    .stream(AccountCard.validated_by(|_| AccountCard))   // its owner and agents read it: "Who reads a view" in views.md
 ```
 
 - `ON` names the variants of the source's events it consumes (every one, unless said otherwise); `variants!`

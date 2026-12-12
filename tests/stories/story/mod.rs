@@ -28,11 +28,10 @@ pub struct CounterState {
     pub capped: bool,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Block)]
 pub struct Counter;
 
 impl Aggregate for Counter {
-    const NAME: &'static str = "Counter";
     type State = CounterState;
     type Event = CounterEvent;
     type Commands = (Increment, Cap, ResetCounter, Remind);
@@ -197,11 +196,10 @@ pub struct MakeMove {
     pub amount: i64,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Block)]
 pub struct Move;
 
 impl Aggregate for Move {
-    const NAME: &'static str = "Move";
     type State = ();
     type Event = MoveEvent;
     type Commands = MakeMove;
@@ -270,16 +268,9 @@ impl Folds<Emitted<Flows>> for Rich {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, Policy)]
+#[policy(sources(Emitted<Flows>))]
 pub struct CapWhenOverdrawn;
-
-impl Policy for CapWhenOverdrawn {
-    const NAME: &'static str = "CapWhenOverdrawn";
-
-    fn sources(sources: &mut PolicySources<Self>) {
-        sources.from::<Emitted<Flows>>();
-    }
-}
 
 impl Reacts<Emitted<Flows>> for CapWhenOverdrawn {
     async fn react(&self, cx: Effects, trigger: Trigger<Emitted<Flows>>) {
@@ -312,16 +303,9 @@ impl Operation for Check {
 
 /// Caps a counter whose total reaches 15, if the approval says so: without
 /// an answer, the counter stays uncapped.
-#[derive(Debug)]
+#[derive(Debug, Policy)]
+#[policy(sources(Counter))]
 pub struct CapWhenLarge;
-
-impl Policy for CapWhenLarge {
-    const NAME: &'static str = "CapWhenLarge";
-
-    fn sources(sources: &mut PolicySources<Self>) {
-        sources.from::<Counter>();
-    }
-}
 
 impl Reacts<Counter> for CapWhenLarge {
     fn reacts_to(event: &CounterEvent) -> bool {
@@ -338,16 +322,9 @@ impl Reacts<Counter> for CapWhenLarge {
 }
 
 /// An hour after a counter is capped, remind someone.
-#[derive(Debug)]
+#[derive(Debug, Policy)]
+#[policy(sources(Counter))]
 pub struct RemindWhenCapped;
-
-impl Policy for RemindWhenCapped {
-    const NAME: &'static str = "RemindWhenCapped";
-
-    fn sources(sources: &mut PolicySources<Self>) {
-        sources.from::<Counter>();
-    }
-}
 
 impl Reacts<Counter> for RemindWhenCapped {
     fn reacts_to(event: &CounterEvent) -> bool {

@@ -3,20 +3,16 @@
 
 use alchemy_domain_test::host::{BuildError, Host};
 use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::projection::{Input, StreamWrites};
+use alchemy_domain_test::projection::Input;
+use alchemy_domain_test::stream::StreamWrites;
 
 use super::customers::{Customer, Tables, customers_with};
 use std::rc::Rc;
 
 /// The customers' directory, without following the customers' rewrites.
+#[derive(Projection)]
+#[projection(name = "Directory", sources(Customer))]
 struct DirectoryWithout;
-
-impl Projection for DirectoryWithout {
-    const NAME: &'static str = "Directory";
-    fn sources(sources: &mut ProjectionSources<Self>) {
-        sources.from::<Customer>();
-    }
-}
 
 impl Projects<Customer> for DirectoryWithout {
     fn project(&self, _: &Input<'_, Customer>, _: &mut StreamWrites) -> Result<(), Defect> {

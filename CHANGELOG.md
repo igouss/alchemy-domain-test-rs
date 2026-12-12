@@ -50,9 +50,9 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
   runtime; `conformance/RESULTS.md` lists the results.
 - **Who reads a view or a stream**: a `View` or a `Stream` declares the request context a client's read is sent
   with and what refuses one (`#[view(context = .., rejection = ..)]`; `()` and `Never` for anyone), and one that
-  declares either is registered with its validator, `.guarded_view(V, make)` / `.guarded_stream(St, make)`
-  (`read::ValidatesView`, `read::ValidatesStream`; upstream's `toLayer(validate)`): `.view` and `.stream` do not
-  compile for it, and a model defined at run time without its validator (`ReadGuard`) is refused with
+  declares either is registered with its validator, `.view(V.validated_by(make))` /
+  `.stream(St.validated_by(make))` (`read::ValidatesView`, `read::ValidatesStream`; upstream's
+  `toLayer(validate)`): `.view(V)` and `.stream(St)` alone do not compile for it, and a model defined at run time without its validator (`ReadGuard`) is refused with
   `UnvalidatedRead`. A client's read is judged: `Host::view_as`, `peek_as`, `entries_as` (a refusal is
   `QueryError::Rejected`) and a story's `read` / `read_none` / `read_rejected` and `peek` / `peek_none` /
   `peek_rejected` steps (a key no event reached reads as nothing, as upstream's read answers `null`), each in a
@@ -89,15 +89,24 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
   same are written once in its lock (`shape 0 1`). A prover makes a command's contexts with
   `SymbolicContext::fresh`, provides them (`provide`) and hands `decide` their reference (`of`,
   `Cx::with_context`).
-- **Declarations say only what differs**: `#[derive(Command)]`, `#[derive(Query)]`, `#[derive(View)]` and
-  `#[derive(Stream)]` write a block's trait from its attribute, each type it leaves out at its default: a command's
+- **Declarations say only what differs**: `#[derive(Command)]`, `#[derive(Query)]`, `#[derive(View)]`,
+  `#[derive(Projection)]`, `#[derive(Stream)]`, `#[derive(Policy)]`, `#[derive(Saga)]` and `#[derive(Signal)]`
+  write a block's trait from its attribute, each type it leaves out at its default: a command's
   `#[command(context = CurrentActor, rejection = DepositRejection, reply = Balance)]` (`()`, `Never`, `()`), a
   query's `#[query(input = .., output = .., rejection = .., context = .., waits(projection = Ledger))]` (`()`,
   `()`, `Never`, `()`, nothing), a view's `#[view(state = .., event = .., sources(Account), context = .., rejection
-  = ..)]` (`()`, `Never`, none, `()`, `Never`), a stream's `#[stream(event = .., context = .., rejection = ..)]`.
-  A command's name is its tag, so the two never differ; the others are named by their type, or by `name = ".."`.
-  A key it does not take, one given twice, or a stream's missing `event` is a compile error at the token. An impl
-  by hand still says every item.
+  = ..)]` (`()`, `Never`, none, `()`, `Never`), a stream's `#[stream(event = .., context = .., rejection = ..)]`,
+  a projection's `#[projection(sources(..), rewrites(..), writes(..))]`, a policy's `#[policy(sources(..))]`, a
+  saga's `#[saga(input = .., output = .., rejection = ..)]` (`()`, `()`, `Never`) and a signal's
+  `#[signal(value = ..)]` (`()`). A key it does not take, one given twice, or a stream's missing `event` is a
+  compile error at the token.
+- **Every block is named once, by its type**: its name is `block::Block::NAME`, which each declaration's derive
+  writes, and `#[derive(Block)]` for an aggregate, a rewrite or a compaction, whose trait is implemented by hand
+  (`#[block(name = "..")]`, as `name = ".."` in a declaration's attribute, keeps a stored name apart from the Rust
+  name). A command's name is its tag, so the two never differ, and a decision is named after its command, as
+  upstream's is (`DecisionSpec::new` takes the command's name alone). A hand-written impl names its block with
+  `impl Block`.
+- **Streams have their own module**: `stream::{Stream, Entry, StreamWrites}`, beside `projection`.
 - **Time**: `Timestamp` holds an `Int` of milliseconds, symbolic in a proof; `Timestamp::start_of_day` is
   midnight UTC of its day (the example bank's daily withdrawal limit counts from it).
 - Apache-2.0. MSRV 1.90 (the example bank domain and the prover's tests need 1.91). The `derive` feature (on by

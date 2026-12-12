@@ -13,10 +13,10 @@ pub struct DialState {
     pub level: Int,
 }
 
+#[derive(Block)]
 pub struct Dial;
 
 impl Aggregate for Dial {
-    const NAME: &'static str = "Dial";
     type State = DialState;
     type Event = Int;
     type Commands = (Turn, Double);

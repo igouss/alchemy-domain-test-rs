@@ -73,10 +73,10 @@ fn a_rewrite_after_a_compaction_reaches_what_the_views_kept() {
 }
 
 /// Loses the account's state: nothing may change.
+#[derive(Block)]
 struct Forget;
 
 impl Compaction for Forget {
-    const NAME: &'static str = "Forget";
     type Aggregate = Account;
     fn rollup(_: &AccountState, _: &str, _: u64) -> Vec<AccountEvent> {
         Vec::new()

@@ -8,9 +8,9 @@
 /// proof covers every command its aggregate lists.
 macro_rules! ledger {
     ($aggregate:ident, $command:ty) => {
+        #[derive(Block)]
         pub struct $aggregate;
         impl Aggregate for $aggregate {
-            const NAME: &'static str = stringify!($aggregate);
             type State = LedgerState;
             type Event = LedgerEvent;
             type Commands = $command;
@@ -60,11 +60,10 @@ pub enum LedgerEvent {
     Moved { balance: Int },
 }
 
-#[derive(Debug)]
+#[derive(Debug, Block)]
 pub struct Ledger;
 
 impl Aggregate for Ledger {
-    const NAME: &'static str = "Ledger";
     type State = LedgerState;
     type Event = LedgerEvent;
     type Commands = (Deposit, Withdraw);

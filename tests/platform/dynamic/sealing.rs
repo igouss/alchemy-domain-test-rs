@@ -52,7 +52,6 @@ fn both(model: ModelSpec) -> ModelSpec {
     model.decision(
         DecisionSpec::new(
             "Both",
-            "Both",
             |_: &Val| Ok(vec![(Name::from("Diary"), "d-0"), (Name::from("Diary"), "d-1")]),
             |recording, _: &Val, _: &_| {
                 recording.record(0, wrote(sealed_note()))?;

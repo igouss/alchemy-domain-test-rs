@@ -241,17 +241,17 @@ mod tests {
         Put(&'static str),
     }
 
+    #[derive(Block)]
     struct Source;
     impl Aggregate for Source {
-        const NAME: &'static str = "Source";
         type State = ();
         type Event = SourceEvent;
         type Commands = Kick;
         fn evolve((): (), _: &SourceEvent, _: &Envelope<'_>) {}
     }
+    #[derive(Block)]
     struct Registry;
     impl Aggregate for Registry {
-        const NAME: &'static str = "Registry";
         type State = Vec<&'static str>;
         type Event = RegistryEvent;
         type Commands = Put;
@@ -301,6 +301,8 @@ mod tests {
 
     /// Waits for its host `holds` times, at the start of its turn and after its
     /// command, as a policy written in another language does.
+    #[derive(Policy)]
+    #[policy(sources(Source))]
     struct Slow {
         holds: usize,
         log: Log,
@@ -317,13 +319,6 @@ mod tests {
             }
         }
     }
-    impl Policy for Slow {
-        const NAME: &'static str = "Slow";
-
-        fn sources(sources: &mut PolicySources<Self>) {
-            sources.from::<Source>();
-        }
-    }
 
     impl Reacts<Source> for Slow {
         async fn react(&self, cx: Effects, _: Trigger<Source>) {
@@ -336,14 +331,9 @@ mod tests {
             self.log.borrow_mut().push(format!("slow saw {seen:?}"));
         }
     }
+    #[derive(Policy)]
+    #[policy(sources(Source))]
     struct Quick(Log);
-    impl Policy for Quick {
-        const NAME: &'static str = "Quick";
-
-        fn sources(sources: &mut PolicySources<Self>) {
-            sources.from::<Source>();
-        }
-    }
 
     impl Reacts<Source> for Quick {
         async fn react(&self, cx: Effects, _: Trigger<Source>) {

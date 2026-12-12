@@ -12,7 +12,6 @@ use alchemy_domain_test::prelude::*;
 pub struct Registration;
 
 impl Decision for Registration {
-    const NAME: &'static str = "RegisterCustomer";
     type Command = RegisterCustomer;
     type Reads = (Slot<Customer>, Slot<UsernameClaim>);
 

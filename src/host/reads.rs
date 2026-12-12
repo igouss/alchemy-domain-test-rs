@@ -7,9 +7,9 @@ use crate::dynamic::ReadMode;
 use crate::dynamic::{Key, StreamRef, Val};
 use crate::message::Message;
 use crate::message::{Defect, Exit, typed};
-use crate::projection::{Entry, Stream};
 use crate::query::{Page, PageOptions, PagedQuery, Query};
 use crate::runtime::{Asking, Judging, ReadOf, ask, judge};
+use crate::stream::{Entry, Stream};
 use crate::view::View;
 
 use super::{Caller, Host, QueryError};

@@ -14,8 +14,7 @@ so views, projections, policies and each aggregate's rules see those events like
 pub struct TransferMoney { pub from: String, pub to: String, pub amount: i64 }
 
 impl Decision for Transfer {
-    const NAME: &'static str = "TransferMoney";
-    type Command = TransferMoney;
+    type Command = TransferMoney;                  // it is named after its command, `TransferMoney`, as upstream's is
     type Reads = (Slot<Account>, Slot<Account>);   // a Vec<Slot<A>> for several, a tuple of up to 6
     fn reads(cmd: &TransferMoney) -> (String, String) {
         (cmd.from.clone(), cmd.to.clone())         // an id per slot

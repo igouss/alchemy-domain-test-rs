@@ -16,21 +16,25 @@ that is not event-sourced, `examples/todo` (`todo-service`), with its commands a
   aggregate, so they live there and not with the command that records them. An event is tagged with its
   variant's name; where every variant would repeat the enum's name (`TrialEvent::TrialStarted`), the variants
   drop it and keep the name as their tag: `#[message(tag = "TrialStarted")] Started`.
-- A command, a query, a view and a stream are declared with their derive, which says only what differs from the
-  defaults: `#[derive(Command)] #[command(rejection = DepositRejection, reply = Balance)]`.
+- Every block is named once, by its type. A block that only declares (a command, a query, a view, a projection, a
+  stream, a policy, a saga, a signal) is declared with its derive, which names it and says only what differs from
+  the defaults: `#[derive(Command)] #[command(rejection = DepositRejection, reply = Balance)]`,
+  `#[derive(Policy)] #[policy(sources(Account))]`. A block whose trait holds its logic (an aggregate, a rewrite, a
+  compaction) derives `Block`, its name, and implements its trait. `name = ".."` (`#[block(name = "..")]`) keeps
+  a stored name apart from the Rust name. A decision is named after its command.
 - A command file holds the command, its `Handles` impl, and the rejections and reply only it returns. A rejection
   or reply several commands share gets its own file.
 - An external file holds the operations of one system (`fraud_check_external.rs`), with their outputs and errors.
   A saga file holds the saga, its input, its rejection and the signals it waits on.
-- A block's implementation sits in its file (`impl Policy for TransferExecution` in `transfer_execution_policy.rs`),
+- A block's implementation sits in its file (`impl Reacts<Transfer> for TransferExecution` in `transfer_execution_policy.rs`),
   unless it touches infrastructure. The adapter of an operation lives in the server crate.
 - A block is named by its value wherever a call names it, so a block is a unit type (`pub struct Account;`):
-  registering it (`.aggregate(Account)`, `.view(LargeMovements)`, `.guarded_stream(AccountCard, |_| AccountCard)`,
+  registering it (`.aggregate(Account)`, `.view(LargeMovements)`, `.stream(AccountCard.validated_by(|_| AccountCard))`,
   `.decision(TransferMoney)`, `.relation("Name", (Member, Seat), ..)`), a story's steps, `Effects`
   (`cx.start(ExecuteTransfer, key, input)`, `cx.view(AccountSummary, key)`, `cx.wait(Approval)`), `World`,
   `Host`, `Probe`, `Verify::probe(TodoCounts, ())`, `writes.append(AccountCard, event)` and `Prove::new(Account)`.
   Three things are named by type instead: what a block's declaration relates it to, read once from its type
-  (`type Commands = (..)`, `#[view(sources(Account))]`, `.writes::<AccountCard>()`,
+  (`type Commands = (..)`, `#[view(sources(Account))]`, `#[projection(writes(AccountCard))]`,
   `#[query(waits(projection = Ledger))]`, an app's `Commands` and `Queries`); a message whose value is its input (a
   command, an operation, a rewrite) where the call is given none (`.rewrite::<ForgetOwner>()`,
   `.stub::<Score>()`, `.succeed::<Score>(..)`); and services (`step.get::<CurrentActor>()`,

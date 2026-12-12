@@ -12,10 +12,9 @@ pub enum ProbeEvent {
     ProbeAnswered { answer: String },
 }
 
-#[derive(Debug)]
+#[derive(Debug, Block)]
 pub struct Probe;
 impl Aggregate for Probe {
-    const NAME: &'static str = "Probe";
     type State = ();
     type Event = ProbeEvent;
     type Commands = (StartProbe, RecordAnswer);
@@ -65,22 +64,14 @@ impl Operation for Ask {
 }
 
 /// What a probe run waits for.
-#[derive(Debug)]
+#[derive(Debug, Signal)]
+#[signal(name = "poke", value = String)]
 pub struct Poke;
-impl Signal for Poke {
-    const NAME: &'static str = "poke";
-    type Value = String;
-}
 
 /// Asks the remote system, then waits to be poked: what it was poked with is its result.
-#[derive(Debug)]
+#[derive(Debug, Saga)]
+#[saga(output = String, rejection = String)]
 pub struct ProbeRun;
-impl Saga for ProbeRun {
-    const NAME: &'static str = "ProbeRun";
-    type Input = ();
-    type Output = String;
-    type Rejection = String;
-}
 
 impl Executes<ProbeRun> for ProbeRun {
     async fn run(&self, cx: Effects, key: String, (): ()) -> Result<String, String> {
@@ -91,15 +82,9 @@ impl Executes<ProbeRun> for ProbeRun {
 }
 
 /// Starts a run per probe, and pokes it when the probe says so.
-#[derive(Debug)]
+#[derive(Debug, Policy)]
+#[policy(sources(Probe))]
 pub struct StartProbeRun;
-impl Policy for StartProbeRun {
-    const NAME: &'static str = "StartProbeRun";
-
-    fn sources(sources: &mut PolicySources<Self>) {
-        sources.from::<Probe>();
-    }
-}
 
 impl Reacts<Probe> for StartProbeRun {
     fn reacts_to(event: &ProbeEvent) -> bool {
@@ -121,15 +106,9 @@ impl Reacts<Probe> for StartProbeRun {
 }
 
 /// Waits for the run's result, and records it on the probe.
-#[derive(Debug)]
+#[derive(Debug, Policy)]
+#[policy(sources(Probe))]
 pub struct AwaitProbeRun;
-impl Policy for AwaitProbeRun {
-    const NAME: &'static str = "AwaitProbeRun";
-
-    fn sources(sources: &mut PolicySources<Self>) {
-        sources.from::<Probe>();
-    }
-}
 
 impl Reacts<Probe> for AwaitProbeRun {
     fn reacts_to(event: &ProbeEvent) -> bool {
@@ -187,14 +166,8 @@ fn without_the_policy_s_signal_the_run_waits_for_the_story_s() {
 }
 
 /// Asks two questions at once.
-#[derive(Debug)]
+#[derive(Debug, Saga)]
 pub struct AskBoth;
-impl Saga for AskBoth {
-    const NAME: &'static str = "AskBoth";
-    type Input = ();
-    type Output = ();
-    type Rejection = Never;
-}
 
 impl Executes<AskBoth> for AskBoth {
     async fn run(&self, cx: Effects, key: String, (): ()) -> Result<(), Never> {
@@ -205,15 +178,9 @@ impl Executes<AskBoth> for AskBoth {
 }
 
 /// Starts a run of `AskBoth` per probe.
-#[derive(Debug)]
+#[derive(Debug, Policy)]
+#[policy(sources(Probe))]
 pub struct StartAskBoth;
-impl Policy for StartAskBoth {
-    const NAME: &'static str = "StartAskBoth";
-
-    fn sources(sources: &mut PolicySources<Self>) {
-        sources.from::<Probe>();
-    }
-}
 
 impl Reacts<Probe> for StartAskBoth {
     async fn react(&self, cx: Effects, trigger: Trigger<Probe>) {
@@ -368,14 +335,9 @@ fn a_policy_that_starts_a_saga_the_model_lacks_dies() {
 }
 
 /// A saga of another type that shares `ProbeRun`'s name: not the model's.
-#[derive(Debug)]
+#[derive(Debug, Saga)]
+#[saga(name = "ProbeRun", output = i64, rejection = i64)]
 pub struct Impostor;
-impl Saga for Impostor {
-    const NAME: &'static str = "ProbeRun";
-    type Input = ();
-    type Output = i64;
-    type Rejection = i64;
-}
 
 impl Executes<Impostor> for Impostor {
     fn run(

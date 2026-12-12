@@ -115,15 +115,9 @@ fn a_wrong_rejection_shows_what_was_expected_and_what_came() {
 }
 
 /// Calls the approval whenever a counter is capped.
+#[derive(Policy)]
+#[policy(sources(Counter))]
 struct Boom;
-
-impl Policy for Boom {
-    const NAME: &'static str = "Boom";
-
-    fn sources(sources: &mut PolicySources<Self>) {
-        sources.from::<Counter>();
-    }
-}
 
 impl Reacts<Counter> for Boom {
     fn reacts_to(event: &CounterEvent) -> bool {

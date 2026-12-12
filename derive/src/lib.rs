@@ -11,11 +11,15 @@
 //!   an enum each variant explored with fresh fields; and `allowed`, whether
 //!   a value is one `fresh` makes: each field in its range, at its default,
 //!   and allowed by its own type.
-//! - `#[derive(Command)]`, `#[derive(Query)]`, `#[derive(View)]` and
-//!   `#[derive(Stream)]`: a block's declaration, as `#[command(..)]`,
-//!   `#[query(..)]`, `#[view(..)]` or `#[stream(..)]` says it: each type
-//!   it leaves out is its default (no context `()`, no rejection `Never`,
-//!   no reply `()`), and its name is the type's (a command's is its tag).
+//! - `#[derive(Block)]`: a block's name, the type's unless
+//!   `#[block(name = "..")]` gives another, for a block whose trait is
+//!   implemented by hand (an aggregate, a rewrite, a compaction).
+//! - `#[derive(Command)]`, `#[derive(Query)]`, `#[derive(View)]`,
+//!   `#[derive(Projection)]`, `#[derive(Stream)]`, `#[derive(Policy)]`,
+//!   `#[derive(Saga)]` and `#[derive(Signal)]`: a block that only declares,
+//!   as its attribute (`#[view(..)]`, ..) says: each type it leaves out is
+//!   its default (no context `()`, no rejection `Never`, no reply `()`),
+//!   and its name is the type's (a command's is its tag), as its `Block`.
 //! - `#[story]`: a literal written where its place declares its type (a
 //!   struct literal's field, a constructor's argument) is written as that
 //!   type: documented as `alchemy_domain_test::story::story`.
@@ -51,28 +55,58 @@ pub fn derive_message(input: TokenStream) -> TokenStream {
     message::message(input.into()).into()
 }
 
-/// Implements `Command`: see `alchemy_domain_test::aggregate::Command`.
+/// Implements `Block`: see `alchemy_domain_test::block::Block`.
+#[proc_macro_derive(Block, attributes(block))]
+pub fn derive_block(input: TokenStream) -> TokenStream {
+    declare::block(input.into()).into()
+}
+
+/// Implements `Block` and `Command`: see `alchemy_domain_test::aggregate::Command`.
 #[proc_macro_derive(Command, attributes(command, message))]
 pub fn derive_command(input: TokenStream) -> TokenStream {
     declare::command(input.into()).into()
 }
 
-/// Implements `Query`: see `alchemy_domain_test::query::Query`.
+/// Implements `Block` and `Query`: see `alchemy_domain_test::query::Query`.
 #[proc_macro_derive(Query, attributes(query))]
 pub fn derive_query(input: TokenStream) -> TokenStream {
     declare::query(input.into()).into()
 }
 
-/// Implements `View`: see `alchemy_domain_test::view::View`.
+/// Implements `Block` and `View`: see `alchemy_domain_test::view::View`.
 #[proc_macro_derive(View, attributes(view))]
 pub fn derive_view(input: TokenStream) -> TokenStream {
     declare::view(input.into()).into()
 }
 
-/// Implements `Stream`: see `alchemy_domain_test::projection::Stream`.
+/// Implements `Block` and `Projection`: see `alchemy_domain_test::projection::Projection`.
+#[proc_macro_derive(Projection, attributes(projection))]
+pub fn derive_projection(input: TokenStream) -> TokenStream {
+    declare::projection(input.into()).into()
+}
+
+/// Implements `Block` and `Stream`: see `alchemy_domain_test::stream::Stream`.
 #[proc_macro_derive(Stream, attributes(stream))]
 pub fn derive_stream(input: TokenStream) -> TokenStream {
     declare::stream(input.into()).into()
+}
+
+/// Implements `Block` and `Policy`: see `alchemy_domain_test::policy::Policy`.
+#[proc_macro_derive(Policy, attributes(policy))]
+pub fn derive_policy(input: TokenStream) -> TokenStream {
+    declare::policy(input.into()).into()
+}
+
+/// Implements `Block` and `Saga`: see `alchemy_domain_test::saga::Saga`.
+#[proc_macro_derive(Saga, attributes(saga))]
+pub fn derive_saga(input: TokenStream) -> TokenStream {
+    declare::saga(input.into()).into()
+}
+
+/// Implements `Block` and `Signal`: see `alchemy_domain_test::saga::Signal`.
+#[proc_macro_derive(Signal, attributes(signal))]
+pub fn derive_signal(input: TokenStream) -> TokenStream {
+    declare::signal(input.into()).into()
 }
 
 /// Writes each literal of a story where its place declares its type as

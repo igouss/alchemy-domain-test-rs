@@ -51,11 +51,10 @@ pub enum TransferState {
 /// that carries it out. Large transfers wait for approval until their
 /// window closes; approval and expiry race on this one instance, so one of
 /// them wins.
-#[derive(Debug)]
+#[derive(Debug, Block)]
 pub struct Transfer;
 
 impl Aggregate for Transfer {
-    const NAME: &'static str = "Transfer";
     type State = TransferState;
     type Event = TransferEvent;
     type Commands =

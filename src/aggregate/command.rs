@@ -5,6 +5,7 @@
 
 use super::list::{CommandList, EachCommand};
 use super::{Aggregate, Cx};
+use crate::block::Block;
 use crate::context::{Context, sent_without};
 use crate::dynamic::{CommandSpec, Fault, StreamRef, Val};
 use crate::message::{Exit, Message, typed};
@@ -12,8 +13,8 @@ use crate::runtime::Decided;
 use std::any::TypeId;
 
 /// Declares a [`Command`](trait@Command) named by its tag (the struct's
-/// name, or the tag `#[message(tag = "..")]` gives), so its name and its
-/// tag are one; its context, rejection and reply as `#[command(..)]` says,
+/// name, or the tag `#[message(tag = "..")]` gives), so its name (its
+/// [`Block`]) and its tag are one; its context, rejection and reply as `#[command(..)]` says,
 /// each `()`, [`Never`](crate::message::Never) and `()` unless it says.
 ///
 /// ```
@@ -73,12 +74,9 @@ pub use alchemy_domain_derive::Command;
 /// [`Message::seal`], which `#[derive(Message)]` writes.
 ///
 /// [`#[derive(Command)]`](macro@Command) declares it from what differs
-/// from the defaults; an impl by hand says every item.
-pub trait Command: Message {
-    /// The command's name, as reports, proofs and the model's problems name
-    /// it: upstream's command tag (`DepositMoney`), the tag of each of its
-    /// values.
-    const NAME: &'static str;
+/// from the defaults; an impl by hand says every item, and its
+/// name in an `impl Block`.
+pub trait Command: Message + Block {
     /// Every way the command is refused: an enum, or [`Never`](crate::message::Never).
     type Rejection: Message;
     /// What the sender gets back: `()` for nothing.

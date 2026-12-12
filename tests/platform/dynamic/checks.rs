@@ -11,8 +11,8 @@ use alchemy_domain_test::dynamic::{
 };
 use alchemy_domain_test::message::{Defect, Exit};
 use alchemy_domain_test::model::{Consumer, DefinitionProblem};
-use alchemy_domain_test::projection::StreamWrites;
 use alchemy_domain_test::story::story;
+use alchemy_domain_test::stream::StreamWrites;
 use std::rc::Rc;
 
 /// The problems `model` is refused for.

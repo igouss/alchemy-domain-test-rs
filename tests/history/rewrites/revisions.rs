@@ -3,7 +3,8 @@
 
 use super::{forget_sam, opened};
 use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::projection::{Input, Rewrites, Rewritten, StreamWrites};
+use alchemy_domain_test::projection::{Input, Rewrites, Rewritten};
+use alchemy_domain_test::stream::StreamWrites;
 use bank_domain::*;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -25,15 +26,10 @@ impl Handed {
 
 /// An account's opening, to the account (route `account`) and to its holder
 /// (route `holder`): one key when the holder is the account's id.
+#[derive(Projection)]
+#[projection(sources(Account), rewrites(Account))]
 struct Holders {
     handed: Rc<Handed>,
-}
-
-impl Projection for Holders {
-    const NAME: &'static str = "Holders";
-    fn sources(sources: &mut ProjectionSources<Self>) {
-        sources.from::<Account>().rewrites::<Account>();
-    }
 }
 
 impl Projects<Account> for Holders {

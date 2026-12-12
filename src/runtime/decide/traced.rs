@@ -24,7 +24,7 @@ fn decider(model: &ModelDef, at: &At) -> (Decider, Name, Name) {
             (decider, spec.name.clone(), command)
         }
         At::Decision { decision, command } => {
-            let name = model.decisions[*decision].name.clone();
+            let name = model.decisions[*decision].command.clone();
             (Decider::Decision(name.clone()), name, command.clone())
         }
     }

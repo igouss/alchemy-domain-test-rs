@@ -1,9 +1,10 @@
 //! Compactions: a roll-up commits, what it replaces is archived and removed.
 
 use crate::aggregate::Envelope;
+use crate::definition::BlockKind;
 use crate::dynamic::{BatchVal, CompactionHandler, Fault, Key, Name, StreamRef, Val};
 use crate::message::Defect;
-use crate::rewrite::{Block, CompactReceipt, CompactionLossy};
+use crate::rewrite::{CompactReceipt, CompactionLossy};
 use crate::runtime::{Cause, Failure, Inner, Provenance, Resource, RunTelemetry, Setup};
 use crate::telemetry::{
     ActiveSpan, DomainAttribute, SpanContext, SpanExit, SpanKind, SpanName, SpanStart,
@@ -96,7 +97,7 @@ impl Inner {
     ) -> Result<CompactReceipt, RewriteFailure<CompactionLossy>> {
         let model = &setup.model;
         let listings = model.compactions.iter().map(|spec| &spec.listing);
-        let (listed, a) = listed(model, Block::Compaction, listings, aggregate, key)?;
+        let (listed, a) = listed(model, BlockKind::Compaction, listings, aggregate, key)?;
         let spec = &model.compactions[listed].listing;
         let aggregate_spec = &model.aggregates[a];
         let handler = &setup.handlers.compactions[listed];

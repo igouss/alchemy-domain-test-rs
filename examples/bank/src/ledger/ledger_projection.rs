@@ -3,23 +3,17 @@ use crate::Cents;
 use crate::account::{Account, AccountEvent};
 use crate::transfer::{Transfer, TransferEvent};
 use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::projection::{Input, Rewrites, Rewritten, StreamWrites};
+use alchemy_domain_test::projection::{Input, Rewrites, Rewritten};
+use alchemy_domain_test::stream::StreamWrites;
 use std::rc::Rc;
 
 /// Every money movement, one row each, in a store outside the model: a
 /// projection with two sources, and named routes (a transfer lands on both
 /// accounts, `out` of one and `in` to the other).
-#[derive(Debug)]
+#[derive(Debug, Projection)]
+#[projection(sources(Account, Transfer), rewrites(Account))]
 pub struct Ledger {
     pub store: Rc<LedgerStore>,
-}
-
-impl Projection for Ledger {
-    const NAME: &'static str = "Ledger";
-
-    fn sources(sources: &mut ProjectionSources<Self>) {
-        sources.from::<Account>().rewrites::<Account>().from::<Transfer>();
-    }
 }
 
 impl Ledger {

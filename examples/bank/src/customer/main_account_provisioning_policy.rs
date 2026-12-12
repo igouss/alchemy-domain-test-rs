@@ -10,16 +10,9 @@ pub fn main_account_id(customer_id: &str) -> Str {
 }
 
 /// Whenever a customer registers, open their main account, as the customer.
-#[derive(Debug)]
+#[derive(Debug, Policy)]
+#[policy(sources(Customer))]
 pub struct MainAccountProvisioning;
-
-impl Policy for MainAccountProvisioning {
-    const NAME: &'static str = "MainAccountProvisioning";
-
-    fn sources(sources: &mut PolicySources<Self>) {
-        sources.from::<Customer>();
-    }
-}
 
 impl Reacts<Customer> for MainAccountProvisioning {
     async fn react(&self, cx: Effects, trigger: Trigger<Customer>) {

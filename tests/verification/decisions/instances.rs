@@ -23,7 +23,6 @@ pub struct Vouch {
 pub struct Voucher;
 
 impl Decision for Voucher {
-    const NAME: &'static str = "Vouch";
     type Command = Vouch;
     type Reads = (Slot<Account>, Slot<Account>);
     fn reads(cmd: &Vouch) -> (String, String) {
@@ -53,15 +52,9 @@ pub struct Receipts(Rc<RefCell<Vec<Vec<String>>>>);
 
 /// On every deposit, moves 10 of it to `a` and vouches 1 of it to `b`,
 /// keeping what each receipt says it committed.
-#[derive(Clone)]
+#[derive(Clone, Policy)]
+#[policy(sources(Account))]
 pub struct Forward(Receipts);
-
-impl Policy for Forward {
-    const NAME: &'static str = "Forward";
-    fn sources(sources: &mut PolicySources<Self>) {
-        sources.from::<Account>();
-    }
-}
 
 impl Reacts<Account> for Forward {
     fn reacts_to(event: &AccountEvent) -> bool {

@@ -35,10 +35,10 @@ pub enum PurseEvent {
 }
 
 /// What a purse holds; it may go below zero.
+#[derive(Block)]
 pub struct Purse;
 
 impl Aggregate for Purse {
-    const NAME: &'static str = "Purse";
     type State = i64;
     type Event = PurseEvent;
     type Commands = ();
@@ -61,7 +61,6 @@ pub struct PayWithFee {
 pub struct Fee;
 
 impl Decision for Fee {
-    const NAME: &'static str = "PayWithFee";
     type Command = PayWithFee;
     type Reads = (Slot<Purse>, Slot<Purse>);
     fn reads(cmd: &PayWithFee) -> (String, String) {

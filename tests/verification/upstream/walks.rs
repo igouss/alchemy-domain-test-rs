@@ -16,10 +16,10 @@ pub enum ClimberEvent {
     Rested,
 }
 
+#[derive(Block)]
 pub struct Climber;
 
 impl Aggregate for Climber {
-    const NAME: &'static str = "Climber";
     type State = Rung;
     type Event = ClimberEvent;
     type Commands = (Climb, Rest);

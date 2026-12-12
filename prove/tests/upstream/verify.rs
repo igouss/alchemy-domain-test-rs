@@ -110,10 +110,10 @@ fn never_overdrawn(hold: &Hold) -> bool {
 /// rule that was true all along.
 macro_rules! escrow {
     ($aggregate:ident, $($rule:expr),+) => {
+        #[derive(Block)]
         pub struct $aggregate;
 
         impl Aggregate for $aggregate {
-            const NAME: &'static str = stringify!($aggregate);
             type State = Hold;
             type Event = EscrowEvent;
             type Commands = (Pay, Reserve, Capture);

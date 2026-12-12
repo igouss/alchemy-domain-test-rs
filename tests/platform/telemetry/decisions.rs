@@ -73,6 +73,7 @@ fn pay(amount: i64) -> Pay {
     Pay { from: "w-1", to: "w-2", amount }
 }
 
+#[derive(Block)]
 struct Wallet;
 #[derive(Clone, Debug, PartialEq, Message)]
 enum WalletEvent {
@@ -81,7 +82,6 @@ enum WalletEvent {
     Received { amount: i64 },
 }
 impl Aggregate for Wallet {
-    const NAME: &'static str = "Wallet";
     type State = i64;
     type Event = WalletEvent;
     type Commands = ();
@@ -108,7 +108,6 @@ struct Short {
 /// Takes from one wallet what it gives the other.
 struct Payment;
 impl Decision for Payment {
-    const NAME: &'static str = "Pay";
     type Command = Pay;
     type Reads = (Slot<Wallet>, Slot<Wallet>);
     fn reads(pay: &Pay) -> (String, String) {

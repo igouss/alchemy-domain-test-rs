@@ -16,9 +16,11 @@ struct Fan<const N: usize> {
     writes: bool,
 }
 
-impl<const N: usize> Policy for Fan<N> {
+impl<const N: usize> Block for Fan<N> {
     const NAME: &'static str = FANS[N];
+}
 
+impl<const N: usize> Policy for Fan<N> {
     fn sources(sources: &mut PolicySources<Self>) {
         sources.from::<Trial>();
     }

@@ -8,6 +8,8 @@
 //! projection built from it, a compaction tells them nothing but its roll-up.
 
 use crate::aggregate::{Aggregate, Envelope};
+use crate::block::Block;
+use crate::definition::BlockKind;
 use crate::dynamic::{
     BatchVal, CompactionHandler, CompactionSpec, Fault, Name, RewriteSpec, StreamRef, Val,
 };
@@ -35,8 +37,8 @@ use std::rc::Rc;
 /// List it in the model (`.rewrite::<ForgetOwner>()`: a rewrite's value is
 /// its input, so a call that is given none names it by its type), then run
 /// it with a story's `rewrite` step or [`Effects::rewrite`](crate::effects::Effects::rewrite).
-pub trait Rewrite: Message {
-    const NAME: &'static str;
+/// It is named as [`#[derive(Block)]`](macro@crate::block::Block) names it.
+pub trait Rewrite: Message + Block {
     /// The aggregate whose instances it rewrites.
     type Aggregate: Aggregate;
 
@@ -137,8 +139,9 @@ impl std::error::Error for InvariantBroken {}
 /// them nothing but the roll-up events, which they receive like any other
 /// (and policies never do). A view key that already folded the events the
 /// roll-up replaces never folds the roll-up.
-pub trait Compaction: Sized + 'static {
-    const NAME: &'static str;
+///
+/// It is named as [`#[derive(Block)]`](macro@crate::block::Block) names it.
+pub trait Compaction: Block + Sized + 'static {
     /// The aggregate whose instances it compacts.
     type Aggregate: Aggregate;
 
@@ -220,45 +223,36 @@ impl fmt::Display for CompactionLossy {
 
 impl std::error::Error for CompactionLossy {}
 
-/// Which kind of block a model does not list.
-#[derive(Clone, Copy, Debug)]
-pub(crate) enum Block {
-    Rewrite,
-    Compaction,
-}
-
 /// A rewrite or a compaction run on a model that does not list it: a defect
 /// (upstream's `DefinitionError`), so the run dies or the story fails.
 #[derive(Clone, Debug)]
 pub(crate) struct Unlisted {
     pub model: String,
-    pub block: Block,
+    /// `Rewrite` or `Compaction`.
+    pub block: BlockKind,
     pub name: String,
     pub aggregate: String,
 }
 
 impl fmt::Display for Unlisted {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let block = match self.block {
-            Block::Rewrite => "rewrite",
-            Block::Compaction => "compaction",
-        };
         write!(
             f,
-            "DefinitionError: the model {} does not list the {block} {} of {}",
-            self.model, self.name, self.aggregate
+            "DefinitionError: the model {} does not list the {} {} of {}",
+            self.model, self.block, self.name, self.aggregate
         )
     }
 }
 
 /// A rewrite of type `R`, lowered: `R`'s value is its input.
 pub(crate) fn rewrite_spec<R: Rewrite>() -> RewriteSpec {
-    let mut spec = RewriteSpec::new(Name::of_static(R::NAME), <R::Aggregate as Aggregate>::NAME)
-        .event(|input: &Val, event: &Val, envelope: &Envelope<'_>| {
+    let mut spec = RewriteSpec::new(Name::of_static(R::NAME), <R::Aggregate as Block>::NAME).event(
+        |input: &Val, event: &Val, envelope: &Envelope<'_>| {
             let input = typed::<R>(input, "a rewrite")?;
             let event = typed::<<R::Aggregate as Aggregate>::Event>(event, "an event")?;
             Ok(Ok(input.event(event, envelope).map(Val::new)))
-        });
+        },
+    );
     if let Some(tags) = R::CHANGES.tags() {
         spec = spec.changes(tags);
     }
@@ -304,7 +298,7 @@ pub(crate) fn compaction_spec<C: Compaction, H: Compacts<C>>(
 ) -> CompactionSpec {
     let spec = CompactionSpec::new(
         Name::of_static(C::NAME),
-        <C::Aggregate as Aggregate>::NAME,
+        <C::Aggregate as Block>::NAME,
         move |resources| {
             let handler: Rc<dyn CompactionHandler> = Rc::new(BoundCompaction::<C, H> {
                 implementation: make(resources),

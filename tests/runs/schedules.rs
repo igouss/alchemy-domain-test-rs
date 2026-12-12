@@ -27,10 +27,9 @@ pub enum HoldStatus {
     Expired,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Block)]
 pub struct Hold;
 impl Aggregate for Hold {
-    const NAME: &'static str = "Hold";
     type State = HoldStatus;
     type Event = HoldEvent;
     type Commands = (PlaceHold, ReleaseHold, ExpireHold);
@@ -79,15 +78,9 @@ fn expiry(kind: UnscheduleErrorKind, id: &str) -> UnscheduleError {
 #[derive(Debug, Default)]
 pub struct Unscheduled(RefCell<Vec<Result<(), UnscheduleError>>>);
 
-#[derive(Debug)]
+#[derive(Debug, Policy)]
+#[policy(sources(Hold))]
 pub struct HoldDeadline(Rc<Unscheduled>);
-impl Policy for HoldDeadline {
-    const NAME: &'static str = "HoldDeadline";
-
-    fn sources(sources: &mut PolicySources<Self>) {
-        sources.from::<Hold>();
-    }
-}
 
 impl Reacts<Hold> for HoldDeadline {
     async fn react(&self, cx: Effects, trigger: Trigger<Hold>) {
@@ -237,10 +230,9 @@ pub enum TicketStatus {
     Stalled,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Block)]
 pub struct Ticket;
 impl Aggregate for Ticket {
-    const NAME: &'static str = "Ticket";
     type State = TicketStatus;
     type Event = TicketEvent;
     type Commands = (OpenTicket, PauseTicket, ResumeTicket, MarkStalled);
@@ -285,15 +277,9 @@ ticket_command!(MarkStalled, |s| if *s == TicketStatus::Open {
 });
 
 /// Arms the stall timer under `stall:<id>`.
-#[derive(Debug)]
+#[derive(Debug, Policy)]
+#[policy(sources(Ticket))]
 pub struct StallTimer;
-impl Policy for StallTimer {
-    const NAME: &'static str = "StallTimer";
-
-    fn sources(sources: &mut PolicySources<Self>) {
-        sources.from::<Ticket>();
-    }
-}
 
 impl Reacts<Ticket> for StallTimer {
     fn reacts_to(event: &TicketEvent) -> bool {
@@ -355,15 +341,9 @@ fn a_pending_timer_is_replaced_not_doubled() {
 }
 
 /// Without an id, each schedule is its own: two never replace each other.
-#[derive(Debug)]
+#[derive(Debug, Policy)]
+#[policy(sources(Ticket))]
 pub struct TwoReminders;
-impl Policy for TwoReminders {
-    const NAME: &'static str = "TwoReminders";
-
-    fn sources(sources: &mut PolicySources<Self>) {
-        sources.from::<Ticket>();
-    }
-}
 
 impl Reacts<Ticket> for TwoReminders {
     fn reacts_to(event: &TicketEvent) -> bool {

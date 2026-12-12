@@ -67,7 +67,6 @@ pub struct Rebalance {
 pub struct Rebalancing;
 
 impl Decision for Rebalancing {
-    const NAME: &'static str = "Rebalance";
     type Command = Rebalance;
     type Reads =
         (alchemy_domain_test::decision::Slot<Ledger>, alchemy_domain_test::decision::Slot<Ledger>);

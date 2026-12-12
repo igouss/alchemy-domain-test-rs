@@ -12,10 +12,10 @@ pub struct CustomerState {
     pub name: String,
 }
 
+#[derive(Block)]
 pub struct Customer;
 
 impl Aggregate for Customer {
-    const NAME: &'static str = "Customer";
     type State = CustomerState;
     type Event = CustomerEvent;
     type Commands = Register;

@@ -20,9 +20,9 @@ macro_rules! gauge {
                 pub level: Int,
             }
 
+            #[derive(Block)]
             pub struct Gauge;
             impl Aggregate for Gauge {
-                const NAME: &'static str = "Gauge";
                 type State = GaugeState;
                 type Event = Int;
                 type Commands = Set;

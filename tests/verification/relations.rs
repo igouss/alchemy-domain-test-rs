@@ -17,11 +17,10 @@ pub struct Claimed {
 }
 
 /// A name, and who claimed it.
-#[derive(Debug)]
+#[derive(Debug, Block)]
 pub struct Handle;
 
 impl Aggregate for Handle {
-    const NAME: &'static str = "Handle";
     type State = Owned;
     type Event = Claimed;
     type Commands = Claim;

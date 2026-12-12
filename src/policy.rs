@@ -3,6 +3,7 @@
 //! a [`Trigger`] each time, acting through its [`Effects`].
 
 use crate::aggregate::Ref;
+use crate::block::Block;
 use crate::dynamic::{
     Fault, Name, PolicyHandler, PolicySourceSpec, PolicySpec, Reaction, TriggerVal, Val,
 };
@@ -70,6 +71,37 @@ impl<S: Source> fmt::Debug for Trigger<S> {
     }
 }
 
+/// Declares a [`Policy`](trait@Policy) as `#[policy(..)]` says: the
+/// `sources` it reacts to, and its `name`, the type's unless it says, as
+/// its [`Block`]. What it holds is its fields, as any struct's.
+///
+/// ```
+/// # use alchemy_domain_test::prelude::*;
+/// # use bank_domain::Account;
+/// /// Sees every account's events, and does nothing.
+/// #[derive(Debug, Policy)]
+/// #[policy(sources(Account))]
+/// struct Watch;
+///
+/// impl Reacts<Account> for Watch {
+///     async fn react(&self, _: Effects, _: Trigger<Account>) {}
+/// }
+///
+/// Model::builder("Bank").aggregate(Account).policy(|_| Watch);
+/// ```
+///
+/// Its sources are a list, each a type:
+///
+/// ```compile_fail
+/// # use alchemy_domain_test::prelude::*;
+/// # use bank_domain::Account;
+/// #[derive(Debug, Policy)]
+/// #[policy(sources = Account)]
+/// struct Watch;
+/// ```
+#[cfg(feature = "derive")]
+pub use alchemy_domain_derive::Policy;
+
 /// "Whenever this happens, do that." It runs after the event commits, in
 /// order per key (its source instance, unless [`Reacts::keys`] says
 /// otherwise), and acts by sending commands, calling external systems and
@@ -86,9 +118,9 @@ impl<S: Source> fmt::Debug for Trigger<S> {
 /// ([`ModelBuilder::policy`](crate::model::ModelBuilder::policy)): each run of
 /// the model reacts with a value of its own. Nothing names a policy, so its
 /// type is its implementation, and what it holds is a field.
-pub trait Policy: Sized + 'static {
-    const NAME: &'static str;
-
+///
+/// [`#[derive(Policy)]`](macro@Policy) declares it from its sources.
+pub trait Policy: Block + Sized + 'static {
     /// The sources it reacts to, each one it implements [`Reacts`] for:
     /// `sources.from::<Account>()`. Read once, as the model is declared:
     /// what a policy reacts to is a fact of its type, not of a value.

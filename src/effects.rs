@@ -13,15 +13,16 @@ pub use crate::runtime::Effects;
 use crate::aggregate::state_of;
 use crate::aggregate::{Aggregate, Ref};
 use crate::aggregate::{Command, Receipt, Refused, receipt};
+use crate::block::Block;
 use crate::dynamic::{Key, Name, StreamRef, Val};
 use crate::message::typed;
-use crate::projection::{Entry, Stream};
 use crate::rewrite::{
     CompactReceipt, Compaction, CompactionLossy, InvariantBroken, Rewrite, RewriteOptions,
     RewriteReceipt,
 };
 use crate::runtime::{Resource, die};
 use crate::saga::{Operation, Run, Saga, Signal, operation_ref};
+use crate::stream::{Entry, Stream};
 use crate::time::Timestamp;
 use crate::view::View;
 use std::fmt;
@@ -132,7 +133,7 @@ impl Effects {
         options: RewriteOptions,
     ) -> Result<RewriteReceipt, InvariantBroken> {
         self.rewrite_val(
-            <R::Aggregate as Aggregate>::NAME,
+            <R::Aggregate as Block>::NAME,
             &Key::of::<R>(R::NAME),
             instance.id(),
             &Val::new(rewrite),
@@ -154,8 +155,7 @@ impl Effects {
         instance: &Ref<C::Aggregate>,
         _: C,
     ) -> Result<CompactReceipt, CompactionLossy> {
-        self.compact_val(<C::Aggregate as Aggregate>::NAME, &Key::of::<C>(C::NAME), instance.id())
-            .await
+        self.compact_val(<C::Aggregate as Block>::NAME, &Key::of::<C>(C::NAME), instance.id()).await
     }
 
     /// An aggregate instance's state now.

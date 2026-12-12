@@ -3,7 +3,7 @@ use alchemy_domain_test::prelude::*;
 
 /// How to reach a customer. Everything it records is sealed under the
 /// customer's key, so shredding that key is all it takes to forget it.
-#[derive(Debug)]
+#[derive(Debug, Block)]
 pub struct ContactDetails;
 
 #[derive(Clone, Debug, Default, PartialEq, Message, Symbolic)]
@@ -17,7 +17,6 @@ pub enum ContactEvent {
 }
 
 impl Aggregate for ContactDetails {
-    const NAME: &'static str = "ContactDetails";
     type State = Contact;
     type Event = ContactEvent;
     type Commands = SetAddress;

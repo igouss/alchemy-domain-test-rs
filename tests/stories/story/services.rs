@@ -135,7 +135,7 @@ fn a_failed_story_shows_a_provide_with_step_as_computed_at_each_when() {
 }
 
 /// Passed on by whoever holds it; who passes it is the request context it declares.
-#[derive(Debug)]
+#[derive(Debug, Block)]
 pub struct Baton;
 
 #[derive(Clone, Debug, Default, PartialEq, Message)]
@@ -153,7 +153,6 @@ pub enum BatonEvent {
 pub struct Pass;
 
 impl Aggregate for Baton {
-    const NAME: &'static str = "Baton";
     type State = Held;
     type Event = BatonEvent;
     type Commands = Pass;

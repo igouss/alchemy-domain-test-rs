@@ -1,8 +1,8 @@
 use super::{NotOwner, must_own};
 use crate::CurrentActor;
 use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::projection::Entry;
 use alchemy_domain_test::read::{ReadRequest, ValidatesStream};
+use alchemy_domain_test::stream::Entry;
 
 /// What an account's card shows, as of one change.
 #[derive(Clone, Debug, PartialEq, Message)]

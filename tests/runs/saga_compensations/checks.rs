@@ -33,14 +33,9 @@ pub enum ScreenRefused {
 }
 
 /// Asks whether a wallet is clear, and refuses it if not.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Saga)]
+#[saga(input = String, rejection = ScreenRefused)]
 pub struct Screen;
-impl Saga for Screen {
-    const NAME: &'static str = "Screen";
-    type Input = String;
-    type Output = ();
-    type Rejection = ScreenRefused;
-}
 
 impl Executes<Screen> for Screen {
     async fn run(&self, cx: Effects, _: String, wallet: String) -> Result<(), ScreenRefused> {
@@ -53,14 +48,8 @@ impl Executes<Screen> for Screen {
 }
 
 /// Dies at its first step.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Saga)]
 pub struct Explode;
-impl Saga for Explode {
-    const NAME: &'static str = "Explode";
-    type Input = ();
-    type Output = ();
-    type Rejection = Never;
-}
 
 impl Executes<Explode> for Explode {
     async fn run(&self, cx: Effects, _: String, (): ()) -> Result<(), Never> {
@@ -70,14 +59,9 @@ impl Executes<Explode> for Explode {
 
 /// Screens the wallet a transfer debits, or, for a transfer that needs
 /// approval, starts the saga that dies.
-#[derive(Debug)]
+#[derive(Debug, Policy)]
+#[policy(sources(Transfer))]
 pub struct StartChecks;
-impl Policy for StartChecks {
-    const NAME: &'static str = "StartChecks";
-    fn sources(sources: &mut PolicySources<Self>) {
-        sources.from::<Transfer>();
-    }
-}
 impl Reacts<Transfer> for StartChecks {
     async fn react(&self, cx: Effects, trigger: Trigger<Transfer>) {
         let id = trigger.source.id();

@@ -1,6 +1,6 @@
 [package]
 name = "alchemy-domain-derive"
-description = "#[derive(Message)], #[derive(Symbolic)] and #[story] for alchemy-domain-test."
+description = "#[derive(Message)], #[derive(Symbolic)], the derives of a model's blocks and #[story] for alchemy-domain-test."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

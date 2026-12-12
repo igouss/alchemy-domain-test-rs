@@ -23,11 +23,10 @@ pub struct Balance {
     pub balance: i64,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Block)]
 pub struct Purse;
 
 impl Aggregate for Purse {
-    const NAME: &'static str = "Purse";
     type State = Balance;
     type Event = PurseEvent;
     type Commands = (Fill, Spend);
@@ -94,7 +93,6 @@ pub struct MoveMoney {
 pub struct Move;
 
 impl Decision for Move {
-    const NAME: &'static str = "Move";
     type Command = MoveMoney;
     type Reads = (Slot<Purse>, Slot<Purse>);
     fn reads(command: &MoveMoney) -> (String, String) {
@@ -115,11 +113,10 @@ pub enum OrderEvent {
     OrderPlaced { purse: String, price: i64 },
 }
 
-#[derive(Debug)]
+#[derive(Debug, Block)]
 pub struct Order;
 
 impl Aggregate for Order {
-    const NAME: &'static str = "Order";
     type State = ();
     type Event = OrderEvent;
     type Commands = PlaceOrder;
@@ -144,15 +141,9 @@ impl Handles<PlaceOrder> for Order {
 }
 
 /// Whenever an order is placed, spend its price from its purse.
-#[derive(Debug)]
+#[derive(Debug, Policy)]
+#[policy(sources(Order))]
 pub struct Billing;
-
-impl Policy for Billing {
-    const NAME: &'static str = "Billing";
-    fn sources(sources: &mut PolicySources<Self>) {
-        sources.from::<Order>();
-    }
-}
 
 impl Reacts<Order> for Billing {
     fn reacts_to(_: &OrderEvent) -> bool {

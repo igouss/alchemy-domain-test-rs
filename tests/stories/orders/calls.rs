@@ -9,15 +9,9 @@ use alchemy_domain_test::saga::SagaExpected;
 use std::pin::Pin;
 use std::time::Duration;
 
+#[derive(Policy)]
+#[policy(sources(Trial))]
 pub struct Welcome;
-
-impl Policy for Welcome {
-    const NAME: &'static str = "Welcome";
-
-    fn sources(sources: &mut PolicySources<Self>) {
-        sources.from::<Trial>();
-    }
-}
 
 impl Reacts<Trial> for Welcome {
     fn reacts_to(event: &TrialEvent) -> bool {
@@ -62,15 +56,9 @@ fn a_real_call_that_dies_kills_its_run_and_is_asserted() {
 }
 
 /// Welcomes a trial and tells sales, both at once.
+#[derive(Policy)]
+#[policy(sources(Trial))]
 pub struct WelcomeAndTell;
-
-impl Policy for WelcomeAndTell {
-    const NAME: &'static str = "WelcomeAndTell";
-
-    fn sources(sources: &mut PolicySources<Self>) {
-        sources.from::<Trial>();
-    }
-}
 
 impl Reacts<Trial> for WelcomeAndTell {
     fn reacts_to(event: &TrialEvent) -> bool {
@@ -118,14 +106,9 @@ fn a_policy_waits_on_several_calls_at_once() {
 }
 
 /// Sends a reminder, and gives up on it after an hour.
+#[derive(Saga)]
+#[saga(input = String, output = String)]
 pub struct Remind;
-
-impl Saga for Remind {
-    const NAME: &'static str = "Remind";
-    type Input = String;
-    type Output = String;
-    type Rejection = Never;
-}
 
 impl Executes<Remind> for Remind {
     async fn run(&self, cx: Effects, _key: String, email: String) -> Result<String, Never> {
@@ -179,15 +162,9 @@ impl Operation for CheckSpam {
 }
 
 /// Sends the welcome for real while a stubbed check runs beside it.
+#[derive(Policy)]
+#[policy(sources(Trial))]
 pub struct WelcomeAndCheck;
-
-impl Policy for WelcomeAndCheck {
-    const NAME: &'static str = "WelcomeAndCheck";
-
-    fn sources(sources: &mut PolicySources<Self>) {
-        sources.from::<Trial>();
-    }
-}
 
 impl Reacts<Trial> for WelcomeAndCheck {
     fn reacts_to(event: &TrialEvent) -> bool {

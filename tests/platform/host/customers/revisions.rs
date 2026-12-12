@@ -7,13 +7,12 @@ use std::rc::Rc;
 use super::{Account, AccountEvent, AccountState, Customer, Tables};
 
 /// Removes a customer's name from an account they opened, and every note on it.
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Block)]
 pub struct ForgetOwner {
     pub customer_id: String,
 }
 
 impl Rewrite for ForgetOwner {
-    const NAME: &'static str = "ForgetOwner";
     type Aggregate = Account;
     const CHANGES: Variants<AccountEvent> = variants![AccountEvent::Opened, AccountEvent::Noted];
     fn event(&self, event: &AccountEvent, _: &Envelope<'_>) -> Option<AccountEvent> {
@@ -32,11 +31,10 @@ impl Rewrite for ForgetOwner {
 
 /// The same, for an account that has compacted: its roll-up holds the name
 /// and counts the notes.
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Block)]
 pub struct ForgetOwnerForGood;
 
 impl Rewrite for ForgetOwnerForGood {
-    const NAME: &'static str = "ForgetOwnerForGood";
     type Aggregate = Account;
     const CHANGES: Variants<AccountEvent> =
         variants![AccountEvent::Opened, AccountEvent::Noted, AccountEvent::BroughtForward,];
@@ -55,32 +53,29 @@ impl Rewrite for ForgetOwnerForGood {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Block)]
 pub struct DeleteCustomer;
 
 impl Rewrite for DeleteCustomer {
-    const NAME: &'static str = "DeleteCustomer";
     type Aggregate = Customer;
     const DELETES: bool = true;
 }
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Block)]
 pub struct DeleteAccount;
 
 impl Rewrite for DeleteAccount {
-    const NAME: &'static str = "DeleteAccount";
     type Aggregate = Account;
     const DELETES: bool = true;
 }
 
 /// Moves an account to another customer, as if it had always been theirs.
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Block)]
 pub struct Reassign {
     pub to: String,
 }
 
 impl Rewrite for Reassign {
-    const NAME: &'static str = "Reassign";
     type Aggregate = Account;
     const CHANGES: Variants<AccountEvent> =
         variants![AccountEvent::Opened, AccountEvent::BroughtForward];
@@ -98,11 +93,10 @@ impl Rewrite for Reassign {
 }
 
 /// Breaks the account's invariant: nothing may change.
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Block)]
 pub struct Overdraw;
 
 impl Rewrite for Overdraw {
-    const NAME: &'static str = "Overdraw";
     type Aggregate = Account;
     const CHANGES: Variants<AccountEvent> = variants![AccountEvent::Deposited];
     fn event(&self, event: &AccountEvent, _: &Envelope<'_>) -> Option<AccountEvent> {
@@ -118,11 +112,10 @@ impl Rewrite for Overdraw {
 // ------------------------------------------------------------ compactions
 
 /// Rolls an account up into one event that carries its state.
-#[derive(Debug)]
+#[derive(Debug, Block)]
 pub struct BringForward;
 
 impl Compaction for BringForward {
-    const NAME: &'static str = "BringForward";
     type Aggregate = Account;
     fn rollup(account: &AccountState, _: &str, _: u64) -> Vec<AccountEvent> {
         vec![AccountEvent::BroughtForward { state: account.clone() }]
@@ -130,11 +123,10 @@ impl Compaction for BringForward {
 }
 
 /// Loses the account: nothing may change.
-#[derive(Debug)]
+#[derive(Debug, Block)]
 pub struct Forget;
 
 impl Compaction for Forget {
-    const NAME: &'static str = "Forget";
     type Aggregate = Account;
     fn rollup(_: &AccountState, _: &str, _: u64) -> Vec<AccountEvent> {
         Vec::new()

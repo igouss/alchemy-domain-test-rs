@@ -14,10 +14,10 @@ use bank_domain::{
 
 /// The bank's contact details, but for the check that the address is
 /// sealed under the customer's own key.
+#[derive(Block)]
 pub struct Lax;
 
 impl Aggregate for Lax {
-    const NAME: &'static str = "Lax";
     type State = Contact;
     type Event = ContactEvent;
     type Commands = SetAddress;

@@ -3,7 +3,8 @@
 
 use super::{forget_sam, in_memory, opened};
 use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::projection::{Input, Rewrites, Rewritten, StreamWrites};
+use alchemy_domain_test::projection::{Input, Rewrites, Rewritten};
+use alchemy_domain_test::stream::StreamWrites;
 use bank_domain::*;
 
 /// Upstream: Rewrite.test.ts "a rewrite and a compaction are steps"
@@ -259,15 +260,9 @@ fn deleting_an_account_removes_it_from_every_view_and_projection() {
 }
 
 /// Every deposit, in a store nobody reads, with no rewrite handler.
-#[derive(Default)]
+#[derive(Default, Projection)]
+#[projection(sources(Account))]
 struct Deposits;
-
-impl Projection for Deposits {
-    const NAME: &'static str = "Deposits";
-    fn sources(sources: &mut ProjectionSources<Self>) {
-        sources.from::<Account>();
-    }
-}
 
 impl Projects<Account> for Deposits {
     const ON: Variants<AccountEvent> = variants![AccountEvent::MoneyDeposited];
@@ -278,15 +273,9 @@ impl Projects<Account> for Deposits {
 }
 
 /// Every deposit and every freeze, with no rewrite handler.
-#[derive(Default)]
+#[derive(Default, Projection)]
+#[projection(sources(Account))]
 struct Movements;
-
-impl Projection for Movements {
-    const NAME: &'static str = "Movements";
-    fn sources(sources: &mut ProjectionSources<Self>) {
-        sources.from::<Account>();
-    }
-}
 
 impl Projects<Account> for Movements {
     const ON: Variants<AccountEvent> =
@@ -348,14 +337,9 @@ fn a_projection_given_none_of_the_variants_a_rewrite_changes_need_not_follow_it(
 }
 
 /// Follows a rewrite into a stream it does not write.
+#[derive(Projection)]
+#[projection(sources(Account), rewrites(Account))]
 struct Misfiled;
-
-impl Projection for Misfiled {
-    const NAME: &'static str = "Misfiled";
-    fn sources(sources: &mut ProjectionSources<Self>) {
-        sources.from::<Account>().rewrites::<Account>();
-    }
-}
 
 impl Projects<Account> for Misfiled {
     fn project(&self, _: &Input<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
@@ -379,10 +363,10 @@ impl Rewrites<Account> for Misfiled {
 fn a_rewrite_handler_replaces_only_in_a_stream_it_writes() {
     let model = Model::builder("Accounts")
         .aggregate(Account)
-        .guarded_view(AccountSummary, |_| AccountSummary)
+        .view(AccountSummary.validated_by(|_| AccountSummary))
         .projection(|_| Misfiled)
         .projection(|_| AccountCards)
-        .guarded_stream(AccountCard, |_| AccountCard)
+        .stream(AccountCard.validated_by(|_| AccountCard))
         .rewrite::<ClearFreezes>()
         .build()
         .expect("a model");
@@ -420,16 +404,11 @@ fn a_rewrite_the_model_does_not_list_fails_the_story() {
     );
 }
 
-/// Forgets a customer's name on each account they opened, from a saga's steps.
+/// Forgets a customer's name on each account they opened, from a saga's
+/// steps, answering with how many events it changed.
+#[derive(Saga)]
+#[saga(input = Vec<String>, output = u64)]
 struct Erase;
-
-impl Saga for Erase {
-    const NAME: &'static str = "Erase";
-    type Input = Vec<String>;
-    /// How many events it changed.
-    type Output = u64;
-    type Rejection = Never;
-}
 
 impl Executes<Erase> for Erase {
     async fn run(

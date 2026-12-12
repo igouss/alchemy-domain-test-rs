@@ -3,16 +3,9 @@ use alchemy_domain_test::prelude::*;
 
 /// Starts an `ExecuteTransfer` run for every requested transfer, and passes
 /// on what the Transfer decides about a large one: approved, or expired.
-#[derive(Debug)]
+#[derive(Debug, Policy)]
+#[policy(sources(Transfer))]
 pub struct TransferExecution;
-
-impl Policy for TransferExecution {
-    const NAME: &'static str = "TransferExecution";
-
-    fn sources(sources: &mut PolicySources<Self>) {
-        sources.from::<Transfer>();
-    }
-}
 
 impl Reacts<Transfer> for TransferExecution {
     fn reacts_to(event: &TransferEvent) -> bool {

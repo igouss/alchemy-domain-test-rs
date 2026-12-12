@@ -26,9 +26,9 @@ pub enum AccountState { #[default] Unopened, Open(Open), Closed }
 #[derive(Clone, Debug, PartialEq, Message, Symbolic)]
 pub struct Open { pub customer_id: Str, pub owner: Str, pub balance: Int, pub frozen: Option<Str>, pub today: Today }
 
+#[derive(Block)]   // named once, by its type: `Account`, as streams (`Account/a-1`), reports and proofs name it
 pub struct Account;
 impl Aggregate for Account {
-    const NAME: &'static str = "Account";
     type State = AccountState;
     type Event = AccountEvent;
     type Commands = (OpenAccount, DepositMoney, WithdrawMoney, FreezeAccount, CloseAccount);   // what it decides: one command, (A, B, ..) up to six (nest for more), or ()
@@ -84,14 +84,18 @@ the bank's own `Cents`, an `Int` made from a `u32` (`#[symbolic(range = 0..=4_29
 carries a negative one and a proof assumes none. A domain that is never proved can hold `i64` and `String` as well.
 
 `use alchemy_domain_test::prelude::*;` brings what a domain crate and its tests use routinely: the traits
-the blocks implement (with their derives: `Message`, `Symbolic`, `Command`, `Query`, `View`, `Stream`), the values handlers are handed, and
+the blocks implement (with their derives: `Message`, `Symbolic`, `Block`, `Command`, `Query`, `View`, `Projection`, `Stream`,
+`Policy`, `Saga`, `Signal`), the values handlers are handed, and
 `Model`, `Story` (with `#[story]`, which writes a story's literals as their places' types), `InMemory` (the
 model a story runs on) and `Verify`. Everything else has one home, a module named for its concept, and is imported
-from there: `projection::{Input, StreamWrites}`, `query::{Page, PageRequest, Take}`, `story::StoryFailure`,
+from there: `projection::Input`, `stream::StreamWrites`, `query::{Page, PageRequest, Take}`, `story::StoryFailure`,
 `verify::{Report, RuleId, Standing}`, `model::{DefinitionError, DefinitionProblem}`, and so on. The crate's
 documentation lists the modules.
 
-Every block declares its `NAME`; a command's is its tag (upstream's `_tag`), the name reports, proofs and
+Every block is named once, by its type, as its `Block::NAME`: the derive of a block that only declares names it
+(`#[derive(View)]`, `#[derive(Policy)]`, ..), and `#[derive(Block)]` names one whose trait is implemented by hand (an
+aggregate, a rewrite, a compaction); `name = ".."` keeps a stored name apart from the Rust name. A command's name
+is its tag (upstream's `_tag`), and a decision's is its command's, as upstream's is: the name reports, proofs and
 problems give it.
 
 `build` checks the declaration and returns every problem in a `DefinitionError`, each a `DefinitionProblem` (its

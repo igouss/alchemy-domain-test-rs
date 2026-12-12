@@ -38,14 +38,9 @@ fn a_policy_whose_call_dies_is_one_of_the_failures_and_the_command_stands() {
 }
 
 /// Asks the fraud check once, and dies when it does.
+#[derive(Saga)]
+#[saga(output = Scored, rejection = ScoringUnavailable)]
 struct Probe;
-
-impl Saga for Probe {
-    const NAME: &'static str = "Probe";
-    type Input = ();
-    type Output = Scored;
-    type Rejection = ScoringUnavailable;
-}
 
 impl Executes<Probe> for Probe {
     async fn run(&self, cx: Effects, key: String, (): ()) -> Result<Scored, ScoringUnavailable> {

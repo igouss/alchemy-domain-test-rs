@@ -181,11 +181,10 @@ impl Open {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, Block)]
 pub struct Account;
 
 impl Aggregate for Account {
-    const NAME: &'static str = "Account";
     type State = AccountState;
     type Event = AccountEvent;
     /// What a customer or an agent does, what a transfer does, and what a

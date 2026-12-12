@@ -165,9 +165,9 @@ mod readout {
         pub level: Int,
     }
 
+    #[derive(Block)]
     pub struct Readout;
     impl Aggregate for Readout {
-        const NAME: &'static str = "Readout";
         type State = Dial;
         type Event = Int;
         type Commands = ();

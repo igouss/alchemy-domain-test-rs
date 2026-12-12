@@ -14,10 +14,9 @@ pub enum DoorEvent {
 }
 
 /// A door: opening it starts a run that waits; stopping it interrupts the run.
-#[derive(Debug)]
+#[derive(Debug, Block)]
 pub struct Door;
 impl Aggregate for Door {
-    const NAME: &'static str = "Door";
     type State = ();
     type Event = DoorEvent;
     type Commands = (Open, Stop);
@@ -53,22 +52,14 @@ impl Handles<Stop> for Door {
 }
 
 /// What a run waits for.
-#[derive(Debug)]
+#[derive(Debug, Signal)]
+#[signal(name = "go", value = String)]
 pub struct Go;
-impl Signal for Go {
-    const NAME: &'static str = "go";
-    type Value = String;
-}
 
 /// Waits to be told to go: what it was told is its output.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Saga)]
+#[saga(output = String)]
 pub struct Waiting;
-impl Saga for Waiting {
-    const NAME: &'static str = "Waiting";
-    type Input = ();
-    type Output = String;
-    type Rejection = Never;
-}
 
 impl Executes<Waiting> for Waiting {
     async fn run(&self, cx: Effects, _: String, (): ()) -> Result<String, Never> {
@@ -89,14 +80,9 @@ impl Operation for Check {
 }
 
 /// Asks the gate, then waits to be told to go.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Saga)]
+#[saga(output = String)]
 pub struct Asking;
-impl Saga for Asking {
-    const NAME: &'static str = "Asking";
-    type Input = ();
-    type Output = String;
-    type Rejection = Never;
-}
 
 impl Executes<Asking> for Asking {
     async fn run(&self, cx: Effects, key: String, (): ()) -> Result<String, Never> {
@@ -106,14 +92,9 @@ impl Executes<Asking> for Asking {
 }
 
 /// Starts a `Waiting` run, and waits for its result.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Saga)]
+#[saga(output = String)]
 pub struct Outer;
-impl Saga for Outer {
-    const NAME: &'static str = "Outer";
-    type Input = ();
-    type Output = String;
-    type Rejection = Never;
-}
 
 impl Executes<Outer> for Outer {
     async fn run(&self, cx: Effects, key: String, (): ()) -> Result<String, Never> {
@@ -122,14 +103,9 @@ impl Executes<Outer> for Outer {
 }
 
 /// Starts a run of `S` when a door opens, and interrupts it when it stops.
-#[derive(Debug)]
-pub struct Steering<S>(S);
-impl<S: Saga<Input = ()> + Copy> Policy for Steering<S> {
-    const NAME: &'static str = "Steering";
-    fn sources(sources: &mut PolicySources<Self>) {
-        sources.from::<Door>();
-    }
-}
+#[derive(Debug, Policy)]
+#[policy(sources(Door))]
+pub struct Steering<S: Saga<Input = ()> + Copy>(S);
 impl<S: Saga<Input = ()> + Copy> Reacts<Door> for Steering<S> {
     fn reacts_to(_: &DoorEvent) -> bool {
         true
@@ -144,14 +120,9 @@ impl<S: Saga<Input = ()> + Copy> Reacts<Door> for Steering<S> {
 }
 
 /// Waits for the `Waiting` run of an opened door.
-#[derive(Debug)]
+#[derive(Debug, Policy)]
+#[policy(sources(Door))]
 pub struct Awaiting;
-impl Policy for Awaiting {
-    const NAME: &'static str = "Awaiting";
-    fn sources(sources: &mut PolicySources<Self>) {
-        sources.from::<Door>();
-    }
-}
 impl Reacts<Door> for Awaiting {
     fn reacts_to(event: &DoorEvent) -> bool {
         matches!(event, DoorEvent::Opened)

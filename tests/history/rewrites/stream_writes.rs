@@ -3,7 +3,8 @@
 
 use super::opened;
 use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::projection::{Input, Rewrites, Rewritten, StreamWrites};
+use alchemy_domain_test::projection::{Input, Rewrites, Rewritten};
+use alchemy_domain_test::stream::StreamWrites;
 use bank_domain::*;
 
 fn balance_of(event: &AccountEvent) -> Option<Int> {
@@ -16,14 +17,9 @@ fn balance_of(event: &AccountEvent) -> Option<Int> {
 /// A card per deposit, written in two goes: a draft, then the card in its
 /// place. A rewrite restates the card in its place and appends a note of it
 /// at the end.
+#[derive(Projection)]
+#[projection(sources(Account), rewrites(Account), writes(BalanceCard))]
 struct Redrafted;
-
-impl Projection for Redrafted {
-    const NAME: &'static str = "Redrafted";
-    fn sources(sources: &mut ProjectionSources<Self>) {
-        sources.from::<Account>().rewrites::<Account>().writes::<BalanceCard>();
-    }
-}
 
 impl Projects<Account> for Redrafted {
     fn project(&self, input: &Input<'_, Account>, writes: &mut StreamWrites) -> Result<(), Defect> {

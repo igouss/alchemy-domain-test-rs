@@ -220,13 +220,13 @@ impl Hosting {
     fn host_decision(&mut self, spec: DecisionSpec) {
         if self.taken(
             BlockKind::Decision,
-            &spec.name,
-            self.def.decisions.iter().any(|other| other.name == spec.name),
+            &spec.command,
+            self.def.decisions.iter().any(|other| other.command == spec.command),
         ) {
             return;
         }
         let key = Key::of_spec(&spec.command, spec.command_ty);
-        let decider = Decider::Decision(spec.name.clone());
+        let decider = Decider::Decision(spec.command.clone());
         self.def.decisions.push(spec);
         let by = DecidedBy::Decision(self.def.decisions.len() - 1);
         self.decides(key, decider, by);

@@ -18,10 +18,10 @@ pub enum AccountEvent {
     BroughtForward { state: AccountState },
 }
 
+#[derive(Block)]
 pub struct Account;
 
 impl Aggregate for Account {
-    const NAME: &'static str = "Account";
     type State = AccountState;
     type Event = AccountEvent;
     type Commands = (Open, Deposit, Note);

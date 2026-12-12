@@ -14,10 +14,10 @@ use alchemy_domain_test::verify::{RuleId, Standing};
 const NEW_YEAR: Timestamp = Timestamp::from_millis(1_767_225_600_000);
 
 /// A tally stamped by the clock.
+#[derive(Block)]
 pub struct Stamped;
 
 impl Aggregate for Stamped {
-    const NAME: &'static str = "Stamped";
     type State = Tally;
     type Event = Int;
     type Commands = Stamp;
@@ -46,10 +46,10 @@ impl Handles<Stamp> for Stamped {
 }
 
 /// Keeps what it records only once the year has turned.
+#[derive(Block)]
 pub struct Dated;
 
 impl Aggregate for Dated {
-    const NAME: &'static str = "Dated";
     type State = Tally;
     type Event = Int;
     type Commands = (Note, Millis);
@@ -136,10 +136,10 @@ pub enum OfferEvent {
     Accepted { deadline: Timestamp },
 }
 
+#[derive(Block)]
 pub struct Offers;
 
 impl Aggregate for Offers {
-    const NAME: &'static str = "Offers";
     type State = Offer;
     type Event = OfferEvent;
     type Commands = (Accept, AcceptLate);
@@ -263,10 +263,10 @@ fn an_evolve_that_stores_the_commit_time_is_proved() {
 
 /// Records a negative amount before the year turns, and a positive one after:
 /// the rule is broken at some times only.
+#[derive(Block)]
 pub struct Seasons;
 
 impl Aggregate for Seasons {
-    const NAME: &'static str = "Seasons";
     type State = Tally;
     type Event = Int;
     type Commands = Early;
@@ -364,10 +364,10 @@ const LATER: Timestamp = Timestamp::from_millis(1_893_456_000_000);
 
 /// Records a negative tally from 2030 on, and a positive one before: the rule
 /// is broken at some times only, each after the search starts.
+#[derive(Block)]
 pub struct Futures;
 
 impl Aggregate for Futures {
-    const NAME: &'static str = "Futures";
     type State = Tally;
     type Event = Int;
     type Commands = Late;

@@ -3,7 +3,8 @@
 //! `CHANGES` name variants, and reach the events tagged so.
 
 use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::projection::{Input, StreamWrites};
+use alchemy_domain_test::projection::Input;
+use alchemy_domain_test::stream::StreamWrites;
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -15,11 +16,10 @@ enum TabEvent {
     Noted { note: String },
 }
 
-#[derive(Debug)]
+#[derive(Debug, Block)]
 struct Tab;
 
 impl Aggregate for Tab {
-    const NAME: &'static str = "Tab";
     type State = Vec<String>;
     type Event = TabEvent;
     type Commands = (OpenTab, NoteTab);
@@ -68,14 +68,9 @@ impl Handles<NoteTab> for Tab {
 struct Openers(RefCell<Vec<String>>);
 
 /// Each opening, and only openings.
+#[derive(Projection)]
+#[projection(sources(Tab))]
 struct Openings(Rc<Openers>);
-
-impl Projection for Openings {
-    const NAME: &'static str = "Openings";
-    fn sources(sources: &mut ProjectionSources<Self>) {
-        sources.from::<Tab>();
-    }
-}
 
 impl Projects<Tab> for Openings {
     const ON: Variants<TabEvent> = variants![TabEvent::Opened];
@@ -90,11 +85,10 @@ impl Projects<Tab> for Openings {
 }
 
 /// Blanks every note, and only notes.
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Block)]
 struct Hush;
 
 impl Rewrite for Hush {
-    const NAME: &'static str = "Hush";
     type Aggregate = Tab;
     const CHANGES: Variants<TabEvent> = variants![TabEvent::Noted];
 

@@ -7,10 +7,10 @@ use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::verify::prover::Verdict;
 use std::collections::HashMap;
 
+#[derive(Block)]
 pub struct Tallies;
 
 impl Aggregate for Tallies {
-    const NAME: &'static str = "Tallies";
     type State = Tally;
     type Event = Int;
     // A list nested in a list: one entry per command still, in the order listed.

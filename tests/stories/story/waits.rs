@@ -8,11 +8,10 @@ pub enum TallyEvent {
     Tallied { total: i64 },
 }
 
-#[derive(Debug)]
+#[derive(Debug, Block)]
 pub struct Tallies;
 
 impl Aggregate for Tallies {
-    const NAME: &'static str = "Tallies";
     type State = i64;
     type Event = TallyEvent;
     type Commands = Tally;
@@ -53,11 +52,10 @@ pub enum OrderEvent {
     OrderCounted { total: i64 },
 }
 
-#[derive(Debug)]
+#[derive(Debug, Block)]
 pub struct Order;
 
 impl Aggregate for Order {
-    const NAME: &'static str = "Order";
     type State = ();
     type Event = OrderEvent;
     type Commands = (PlaceOrder, RecordCount);
@@ -96,15 +94,9 @@ impl Handles<RecordCount> for Order {
 }
 
 /// Counts each order, and records on the order the total the view then shows.
+#[derive(Policy)]
+#[policy(sources(Order))]
 pub struct CountOrders;
-
-impl Policy for CountOrders {
-    const NAME: &'static str = "CountOrders";
-
-    fn sources(sources: &mut PolicySources<Self>) {
-        sources.from::<Order>();
-    }
-}
 
 impl Reacts<Order> for CountOrders {
     fn reacts_to(event: &OrderEvent) -> bool {

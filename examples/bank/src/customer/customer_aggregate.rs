@@ -17,11 +17,10 @@ pub enum CustomerEvent {
 
 /// A customer. It decides nothing alone: registering involves the username
 /// too, so `Registration` decides it and records `CustomerRegistered` here.
-#[derive(Debug)]
+#[derive(Debug, Block)]
 pub struct Customer;
 
 impl Aggregate for Customer {
-    const NAME: &'static str = "Customer";
     type State = CustomerState;
     type Event = CustomerEvent;
     type Commands = ();

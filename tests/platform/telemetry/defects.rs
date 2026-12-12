@@ -97,20 +97,13 @@ fn an_interrupted_run_ends_its_span_interrupted_and_counts_ok() {
 }
 
 /// What a held run waits for.
+#[derive(Signal)]
+#[signal(name = "release")]
 struct Release;
-impl Signal for Release {
-    const NAME: &'static str = "release";
-    type Value = ();
-}
 
 /// Waits to be released.
+#[derive(Saga)]
 struct Holding;
-impl Saga for Holding {
-    const NAME: &'static str = "Holding";
-    type Input = ();
-    type Output = ();
-    type Rejection = Never;
-}
 
 impl Executes<Holding> for Holding {
     async fn run(&self, cx: Effects, _: String, (): ()) -> Result<(), Never> {
@@ -132,13 +125,8 @@ impl Operation for Dial {
 }
 
 /// Dials, and is done.
+#[derive(Saga)]
 struct Calling;
-impl Saga for Calling {
-    const NAME: &'static str = "Calling";
-    type Input = ();
-    type Output = ();
-    type Rejection = Never;
-}
 
 impl Executes<Calling> for Calling {
     async fn run(&self, cx: Effects, key: String, (): ()) -> Result<(), Never> {

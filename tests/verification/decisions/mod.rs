@@ -23,11 +23,10 @@ pub struct Balance {
     pub balance: i64,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Block)]
 pub struct Account;
 
 impl Aggregate for Account {
-    const NAME: &'static str = "Account";
     type State = Balance;
     type Event = AccountEvent;
     type Commands = Deposit;
@@ -80,7 +79,6 @@ pub struct TransferMoney {
 pub struct Transfer;
 
 impl Decision for Transfer {
-    const NAME: &'static str = "TransferMoney";
     type Command = TransferMoney;
     type Reads = (Slot<Account>, Slot<Account>);
     fn reads(cmd: &TransferMoney) -> (String, String) {
@@ -128,11 +126,10 @@ pub enum CustomerEvent {
 }
 
 /// An aggregate that only folds: a decision records on it.
-#[derive(Debug)]
+#[derive(Debug, Block)]
 pub struct Customer;
 
 impl Aggregate for Customer {
-    const NAME: &'static str = "Customer";
     type State = CustomerState;
     type Event = CustomerEvent;
     type Commands = ();
@@ -156,11 +153,10 @@ pub enum ClaimEvent {
     UsernameClaimed { customer: String },
 }
 
-#[derive(Debug)]
+#[derive(Debug, Block)]
 pub struct UsernameClaim;
 
 impl Aggregate for UsernameClaim {
-    const NAME: &'static str = "UsernameClaim";
     type State = ClaimState;
     type Event = ClaimEvent;
     type Commands = ();
@@ -189,7 +185,6 @@ pub struct RegisterCustomer {
 pub struct Registration;
 
 impl Decision for Registration {
-    const NAME: &'static str = "RegisterCustomer";
     type Command = RegisterCustomer;
     type Reads = (Slot<Customer>, Slot<UsernameClaim>);
     fn reads(cmd: &RegisterCustomer) -> (String, String) {
@@ -241,7 +236,6 @@ pub struct RefundMoney {
 pub struct Refund;
 
 impl Decision for Refund {
-    const NAME: &'static str = "RefundMoney";
     type Command = RefundMoney;
     type Reads = (Slot<Account>, Slot<Account>);
     fn reads(cmd: &RefundMoney) -> (String, String) {
@@ -283,7 +277,6 @@ pub struct PaidOut {
 pub struct Payout;
 
 impl Decision for Payout {
-    const NAME: &'static str = "PayOut";
     type Command = PayOut;
     type Reads = (Slot<Account>, Vec<Slot<Account>>);
     fn reads(cmd: &PayOut) -> (String, Vec<String>) {

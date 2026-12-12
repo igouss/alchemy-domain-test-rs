@@ -1,24 +1,19 @@
 use super::{AccountCard, AccountEvent, AccountSummary, CardEvent, Summary};
 use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::projection::{Input, Rewrites, Rewritten, StreamWrites};
+use alchemy_domain_test::projection::{Input, Rewrites, Rewritten};
+use alchemy_domain_test::stream::StreamWrites;
 
 /// Appends a new card whenever an account's summary changes: each input
 /// arrives with the summary's state after it. A rewrite that changed what
 /// the summary read appends the card again as the summary now reads, or
 /// removes it once there is no owner to show.
-#[derive(Debug)]
+#[derive(Debug, Projection)]
+#[projection(
+    sources(Emitted<AccountSummary>),
+    rewrites(Emitted<AccountSummary>),
+    writes(AccountCard)
+)]
 pub struct AccountCards;
-
-impl Projection for AccountCards {
-    const NAME: &'static str = "AccountCards";
-
-    fn sources(sources: &mut ProjectionSources<Self>) {
-        sources
-            .from::<Emitted<AccountSummary>>()
-            .rewrites::<Emitted<AccountSummary>>()
-            .writes::<AccountCard>();
-    }
-}
 
 fn card(summary: &Summary) -> Option<CardEvent> {
     let customer_id = summary.customer_id.clone()?;

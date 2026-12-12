@@ -16,10 +16,10 @@ pub struct Balance {
     pub balance: i64,
 }
 
+#[derive(Block)]
 pub struct Account;
 
 impl Aggregate for Account {
-    const NAME: &'static str = "Account";
     type State = Balance;
     type Event = AccountEvent;
     type Commands = Deposit;
@@ -67,7 +67,6 @@ pub struct TransferMoney {
 pub struct Transfer;
 
 impl Decision for Transfer {
-    const NAME: &'static str = "TransferMoney";
     type Command = TransferMoney;
     type Reads = (Slot<Account>, Slot<Account>);
     fn reads(cmd: &TransferMoney) -> (String, String) {
@@ -90,11 +89,10 @@ impl Decision for Transfer {
 }
 
 /// Removes who a transfer came from.
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Block)]
 pub struct HideSender;
 
 impl Rewrite for HideSender {
-    const NAME: &'static str = "HideSender";
     type Aggregate = Account;
     const CHANGES: Variants<AccountEvent> = variants![AccountEvent::TransferReceived];
     fn event(&self, event: &AccountEvent, _: &Envelope<'_>) -> Option<AccountEvent> {

@@ -19,10 +19,10 @@ pub enum MemberEvent {
 }
 
 /// A member, and the seat they hold. A decision records on it: it decides nothing alone.
+#[derive(Block)]
 pub struct Member;
 
 impl Aggregate for Member {
-    const NAME: &'static str = "Member";
     type State = MemberState;
     type Event = MemberEvent;
     type Commands = ();
@@ -57,10 +57,10 @@ pub(super) fn seat_evolve(event: &SeatEvent) -> SeatState {
 }
 
 /// A seat, and the member in it.
+#[derive(Block)]
 pub struct Seat;
 
 impl Aggregate for Seat {
-    const NAME: &'static str = "Seat";
     type State = SeatState;
     type Event = SeatEvent;
     type Commands = ();
@@ -86,7 +86,6 @@ pub struct JoinClub {
 pub struct Join;
 
 impl Decision for Join {
-    const NAME: &'static str = "JoinClub";
     type Command = JoinClub;
     type Reads = (Slot<Member>, Slot<Seat>);
     fn reads(command: &JoinClub) -> (String, String) {
@@ -115,7 +114,6 @@ pub struct LeaveClub {
 pub struct Leave;
 
 impl Decision for Leave {
-    const NAME: &'static str = "LeaveClub";
     type Command = LeaveClub;
     type Reads = (Slot<Member>, Slot<Seat>);
     fn reads(command: &LeaveClub) -> (String, String) {
@@ -147,7 +145,6 @@ pub struct ClearSeat {
 pub struct Clear;
 
 impl Decision for Clear {
-    const NAME: &'static str = "ClearSeat";
     type Command = ClearSeat;
     type Reads = Slot<Seat>;
     fn reads(command: &ClearSeat) -> String {

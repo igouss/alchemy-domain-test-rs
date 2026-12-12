@@ -5,8 +5,9 @@ use super::{in_memory, opened_by};
 use alchemy_domain_test::dynamic::Origin;
 use alchemy_domain_test::model::{BlockKind, Consumer, DefinitionProblem, MissingSource};
 use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::projection::{Input, StreamWrites};
+use alchemy_domain_test::projection::Input;
 use alchemy_domain_test::story::ScriptStep;
+use alchemy_domain_test::stream::StreamWrites;
 use alchemy_domain_test::verify::RuleId;
 use bank_domain::*;
 
@@ -294,15 +295,10 @@ struct LogRows(std::cell::RefCell<Vec<(String, u64, String, u32)>>);
 
 /// One row per large movement, read from `LargeMovements`' emitted events
 /// and its state: a projection over a view.
+#[derive(Projection)]
+#[projection(sources(Emitted<LargeMovements>))]
 struct LargeMovementLog {
     rows: std::rc::Rc<LogRows>,
-}
-
-impl Projection for LargeMovementLog {
-    const NAME: &'static str = "LargeMovementLog";
-    fn sources(sources: &mut ProjectionSources<Self>) {
-        sources.from::<Emitted<LargeMovements>>();
-    }
 }
 
 impl Projects<Emitted<LargeMovements>> for LargeMovementLog {
@@ -351,13 +347,9 @@ fn a_projection_over_a_view_gets_its_events_and_state() {
 
 // ---------------------------------------------------------------- failures
 
+#[derive(Projection)]
+#[projection(sources(Account))]
 struct Broken;
-impl Projection for Broken {
-    const NAME: &'static str = "Broken";
-    fn sources(sources: &mut ProjectionSources<Self>) {
-        sources.from::<Account>();
-    }
-}
 impl Projects<Account> for Broken {
     fn project(
         &self,
@@ -392,10 +384,10 @@ fn a_failing_projection_fails_the_story() {
     let model = || {
         Model::builder("Broken")
             .aggregate(Account)
-            .guarded_view(AccountSummary, |_| AccountSummary)
+            .view(AccountSummary.validated_by(|_| AccountSummary))
             .projection(|_| Broken)
             .projection(|_| AccountCards)
-            .guarded_stream(AccountCard, |_| AccountCard)
+            .stream(AccountCard.validated_by(|_| AccountCard))
             .build()
             .unwrap()
     };
@@ -424,13 +416,9 @@ fn a_failing_projection_fails_the_story() {
     );
 }
 
+#[derive(Projection)]
+#[projection(sources(Account, Account, Transfer), writes(AccountCard))]
 struct AlsoCards;
-impl Projection for AlsoCards {
-    const NAME: &'static str = "AlsoCards";
-    fn sources(sources: &mut ProjectionSources<Self>) {
-        sources.from::<Account>().from::<Account>().from::<Transfer>().writes::<AccountCard>();
-    }
-}
 impl Projects<Account> for AlsoCards {
     fn project(&self, _: &Input<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
         Ok(())
@@ -442,23 +430,20 @@ impl Projects<Transfer> for AlsoCards {
     }
 }
 
+#[derive(Projection)]
 struct Nowhere;
-impl Projection for Nowhere {
-    const NAME: &'static str = "Nowhere";
-    fn sources(_: &mut ProjectionSources<Self>) {}
-}
 
 #[test]
 #[story]
 fn refuses_a_model_whose_projections_and_streams_are_not_well_defined() {
     let error = Model::builder("Broken")
         .aggregate(Account)
-        .guarded_view(AccountSummary, |_| AccountSummary)
+        .view(AccountSummary.validated_by(|_| AccountSummary))
         .projection(|_| AccountCards)
         .projection(|_| AlsoCards)
         .projection(|_| Nowhere)
-        .guarded_stream(AccountCard, |_| AccountCard)
-        .guarded_stream(AccountCard, |_| AccountCard)
+        .stream(AccountCard.validated_by(|_| AccountCard))
+        .stream(AccountCard.validated_by(|_| AccountCard))
         .build()
         .err()
         .unwrap();
@@ -484,7 +469,7 @@ fn refuses_a_model_whose_projections_and_streams_are_not_well_defined() {
     );
     let error = Model::builder("Unlisted")
         .aggregate(Account)
-        .guarded_view(AccountSummary, |_| AccountSummary)
+        .view(AccountSummary.validated_by(|_| AccountSummary))
         .projection(|_| AccountCards)
         .build()
         .err()
@@ -504,14 +489,9 @@ fn refuses_a_model_whose_projections_and_streams_are_not_well_defined() {
 struct ForgedCard;
 
 /// Writes `ForgedCard`.
+#[derive(Projection)]
+#[projection(sources(Account), writes(ForgedCard))]
 struct Forger;
-
-impl Projection for Forger {
-    const NAME: &'static str = "Forger";
-    fn sources(sources: &mut ProjectionSources<Self>) {
-        sources.from::<Account>().writes::<ForgedCard>();
-    }
-}
 
 impl Projects<Account> for Forger {
     fn project(&self, _: &Input<'_, Account>, appends: &mut StreamWrites) -> Result<(), Defect> {
@@ -534,7 +514,7 @@ fn a_projection_writes_the_type_the_model_lists_under_a_streams_name() {
     let error = Model::builder("Forged")
         .aggregate(Account)
         .projection(|_| Forger)
-        .guarded_stream(AccountCard, |_| AccountCard)
+        .stream(AccountCard.validated_by(|_| AccountCard))
         .build()
         .expect_err("the projection writes another type");
     assert_eq!(

@@ -5,8 +5,8 @@ use crate::dynamic::{
     EntryVal, InputVal, Name, ProjectionSourceSpec, ProjectionSpec, Rewriter, RewrittenVal, Val,
 };
 use crate::message::Defect;
-use crate::projection::{StreamWrites, Write};
 use crate::runtime::{Failure, Inner, Resource, RunTelemetry, Setup, millis_between};
+use crate::stream::{StreamWrites, Write};
 use crate::telemetry::{
     ActiveSpan, Counter, DomainAttribute, Histogram, Link, SpanExit, SpanKind, SpanName, SpanStart,
 };

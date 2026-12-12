@@ -9,11 +9,10 @@ pub enum DoorEvent {
     CodeOutcome { outcome: String },
 }
 
-#[derive(Debug)]
+#[derive(Debug, Block)]
 pub struct Door;
 
 impl Aggregate for Door {
-    const NAME: &'static str = "Door";
     type State = ();
     type Event = DoorEvent;
     type Commands = (RequestCode, RecordOutcome);
@@ -77,15 +76,9 @@ impl Operation for SetCode {
 }
 
 /// Sets each requested code on the lock, and records how that went.
+#[derive(Policy)]
+#[policy(sources(Door))]
 pub struct SetCodeOnLock;
-
-impl Policy for SetCodeOnLock {
-    const NAME: &'static str = "SetCodeOnLock";
-
-    fn sources(sources: &mut PolicySources<Self>) {
-        sources.from::<Door>();
-    }
-}
 
 impl Reacts<Door> for SetCodeOnLock {
     fn reacts_to(event: &DoorEvent) -> bool {

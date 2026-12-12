@@ -44,10 +44,9 @@ pub enum Gadget {
     },
 }
 
-#[derive(Debug)]
+#[derive(Debug, Block)]
 pub struct Gadgets;
 impl Aggregate for Gadgets {
-    const NAME: &'static str = "Gadgets";
     type State = Gadget;
     type Event = Gadget;
     type Commands = (Wrap, WrapAny, TurnOn);

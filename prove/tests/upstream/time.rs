@@ -35,10 +35,10 @@ pub struct Lapsed;
 
 /// A lease that runs until a time. Its rule is about times, and its
 /// commands read the clock.
+#[derive(Block)]
 pub struct Lease;
 
 impl Aggregate for Lease {
-    const NAME: &'static str = "Lease";
     type State = LeaseState;
     type Event = LeaseEvent;
     type Commands = (Grant, Renew, Trim);

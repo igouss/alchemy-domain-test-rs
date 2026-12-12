@@ -56,7 +56,6 @@ fn a_host_answers_an_undeclared_decision_as_a_defect() {
 fn moving(answer: impl Fn(&ReadsVal) + 'static) -> DecisionSpec {
     DecisionSpec::new(
         "Move",
-        "Move",
         |_: &Val| Ok(vec![(Name::from("Counter"), "c-1".to_string())]),
         move |recording, command: &Val, _: &_| {
             if super::of(command).n > 10 {

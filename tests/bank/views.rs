@@ -70,15 +70,9 @@ fn a_stateless_view_folds_another_views_events_and_state() {
 
 /// Whenever an account makes its third large movement, freeze it: a policy
 /// on a view's emitted events, reading the view's state from the trigger.
+#[derive(Policy)]
+#[policy(sources(Emitted<LargeMovements>))]
 struct MovementReview;
-
-impl Policy for MovementReview {
-    const NAME: &'static str = "MovementReview";
-
-    fn sources(sources: &mut PolicySources<Self>) {
-        sources.from::<Emitted<LargeMovements>>();
-    }
-}
 
 impl Reacts<Emitted<LargeMovements>> for MovementReview {
     fn reacts_to(event: &MovementEvent) -> bool {
@@ -302,8 +296,8 @@ fn a_view_lists_each_source_once_and_is_registered_once() {
     let error = Model::builder("Doubled")
         .aggregate(Account)
         .view(Echoes)
-        .guarded_view(AccountSummary, |_| AccountSummary)
-        .guarded_view(AccountSummary, |_| AccountSummary)
+        .view(AccountSummary.validated_by(|_| AccountSummary))
+        .view(AccountSummary.validated_by(|_| AccountSummary))
         .build()
         .expect_err("not well defined");
     assert_eq!(

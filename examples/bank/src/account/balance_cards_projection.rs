@@ -1,20 +1,14 @@
 use super::{Account, AccountEvent, BalanceCard, BalanceCardEvent};
 use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::projection::{Input, Rewrites, Rewritten, StreamWrites};
+use alchemy_domain_test::projection::{Input, Rewrites, Rewritten};
+use alchemy_domain_test::stream::StreamWrites;
 
 /// Appends a new card to an account's `BalanceCard` stream whenever its
 /// balance moves: one entry per movement, numbered by the input's position
 /// in the key's input log (a restated card by the rewrite's row of it).
-#[derive(Debug)]
+#[derive(Debug, Projection)]
+#[projection(sources(Account), rewrites(Account), writes(BalanceCard))]
 pub struct BalanceCards;
-
-impl Projection for BalanceCards {
-    const NAME: &'static str = "BalanceCards";
-
-    fn sources(sources: &mut ProjectionSources<Self>) {
-        sources.from::<Account>().rewrites::<Account>().writes::<BalanceCard>();
-    }
-}
 
 fn card(event: &AccountEvent, position: u64) -> Option<BalanceCardEvent> {
     let balance = event.balance_after()?;

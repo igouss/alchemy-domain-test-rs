@@ -15,10 +15,10 @@ pub enum CounterEvent {
     Set { value: Int },
 }
 
+#[derive(Block)]
 pub struct Count;
 
 impl Aggregate for Count {
-    const NAME: &'static str = "Count";
     type State = Counter;
     type Event = CounterEvent;
     type Commands = (Increment, Reset, Repair);
@@ -129,10 +129,10 @@ fn total(lines: &[Line]) -> Int {
     lines.iter().map(|line| line.price * line.quantity).sum()
 }
 
+#[derive(Block)]
 pub struct Cart;
 
 impl Aggregate for Cart {
-    const NAME: &'static str = "Cart";
     type State = CartState;
     type Event = CartEvent;
     type Commands = AddLine;
@@ -212,10 +212,10 @@ pub enum OrderEvent {
     Shipped,
 }
 
+#[derive(Block)]
 pub struct Orders;
 
 impl Aggregate for Orders {
-    const NAME: &'static str = "Orders";
     type State = Order;
     type Event = OrderEvent;
     type Commands = (Place, Ship);

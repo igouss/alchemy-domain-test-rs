@@ -7,13 +7,13 @@ use crate::aggregate::{Aggregate, Ref};
 use crate::dynamic::{Key, Val};
 use crate::message::Matches;
 use crate::message::short_type_name;
-use crate::projection::{Stream, stream_spec};
 use crate::query::{Page, PageOptions, PagedQuery, Query};
 use crate::runtime::EmissionVal;
 use crate::story::{
     Check, Checking, ClientRead, Expectation, Expecting, QueryExpect, QueryStep, ReadExpect, Shown,
     Story, StreamId, WhiteBox, answered, rows_of,
 };
+use crate::stream::{Stream, stream_spec};
 use crate::view::emission;
 use crate::view::{Emission, View};
 use std::marker::PhantomData;

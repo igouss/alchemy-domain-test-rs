@@ -105,14 +105,9 @@ fn a_command_the_aggregate_does_not_list_is_decided_by_nothing() {
 }
 
 /// Takes one back out of every deposit: `Verify` never sends `Withdraw` itself.
+#[derive(Policy)]
+#[policy(sources(Ledger))]
 pub struct Fee;
-
-impl Policy for Fee {
-    const NAME: &'static str = "Fee";
-    fn sources(sources: &mut PolicySources<Self>) {
-        sources.from::<Ledger>();
-    }
-}
 
 impl Reacts<Ledger> for Fee {
     fn reacts_to(_: &LedgerEvent) -> bool {

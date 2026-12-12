@@ -1,0 +1,157 @@
+//! The derives of a block's declaration. `#[derive(Block)]` names a block
+//! after its type; the derive of a block that only declares (`Command`,
+//! `Query`, `View`, `Projection`, `Stream`, `Policy`, `Saga`, `Signal`)
+//! names it too, and declares it as its attribute says, each type the
+//! attribute leaves out at its default.
+
+mod processes;
+mod reads;
+mod requests;
+
+pub(crate) use processes::{policy, saga, signal};
+pub(crate) use reads::{projection, stream, view};
+pub(crate) use requests::{command, query};
+
+use crate::item::{derive, header};
+use crate::message::named;
+use proc_macro2::TokenStream;
+use quote::{ToTokens, quote};
+use syn::parse::Parse;
+use syn::{Attribute, Error, Generics, Ident, LitStr, Result, Token, Type, parenthesized};
+
+/// `Block`: named by its type, unless `#[block(name = "..")]` says.
+pub(crate) fn block(input: TokenStream) -> TokenStream {
+    declaration(input, "Block", "block", &["name"], |_| Ok(TokenStream::new()))
+}
+
+/// The derive `derive` on a struct or an enum: the `Block` it is, named as
+/// `#[{attribute}(..)]` says (of the `keys` it takes), and what `declare`
+/// writes from what the attribute says.
+fn declaration(
+    input: TokenStream,
+    derive_name: &str,
+    attribute: &str,
+    keys: &[&str],
+    declare: impl Fn(&Declaring<'_>) -> Result<TokenStream>,
+) -> TokenStream {
+    let write = |ident: &Ident, generics: &Generics, attrs: &[Attribute]| {
+        let declaring = Declaring { ident, generics, declared: declared(attrs, attribute, keys)? };
+        let name = declaring.declared.name(ident);
+        let block = named_block(ident, generics, &name, &quote!('static));
+        let declaration = declare(&declaring)?;
+        Ok(quote!(#block #declaration))
+    };
+    derive(
+        input,
+        derive_name,
+        |item| write(&item.ident, &item.generics, &item.attrs),
+        |item| write(&item.ident, &item.generics, &item.attrs),
+    )
+}
+
+/// `impl Block` for the type, named `name`, every type parameter bound by `bound`.
+fn named_block(
+    ident: &Ident,
+    generics: &Generics,
+    name: &impl ToTokens,
+    bound: &TokenStream,
+) -> TokenStream {
+    let header = header(ident, generics, &quote!(::alchemy_domain_test::block::Block), bound);
+    quote!(#header { const NAME: &'static str = #name; })
+}
+
+/// The type a declaration's derive is on, and what its attribute says.
+struct Declaring<'a> {
+    ident: &'a Ident,
+    generics: &'a Generics,
+    declared: Declared,
+}
+
+impl Declaring<'_> {
+    /// `impl<..> {trait_path} for Name<..>`, every type parameter `'static`.
+    fn header(&self, trait_path: &TokenStream) -> TokenStream {
+        header(self.ident, self.generics, trait_path, &quote!('static))
+    }
+}
+
+/// What a declaration's attribute says: each key at most once.
+#[derive(Default)]
+struct Declared {
+    name: Option<LitStr>,
+    types: Vec<(String, Type)>,
+    /// The lists of types: `sources(A, B)`, `rewrites(A)`, `writes(Card)`.
+    lists: Vec<(String, Vec<Type>)>,
+    /// What a query waits for: `projection`, `view` or `stream`, and which.
+    waits: Vec<(Ident, Type)>,
+}
+
+impl Declared {
+    fn ty(&self, key: &str) -> Option<&Type> {
+        self.types.iter().find(|(given, _)| given == key).map(|(_, ty)| ty)
+    }
+
+    fn list(&self, key: &str) -> &[Type] {
+        self.lists.iter().find(|(given, _)| given == key).map_or(&[], |(_, types)| types)
+    }
+
+    fn or_unit(&self, key: &str) -> TokenStream {
+        self.ty(key).map_or_else(|| quote!(()), ToTokens::to_token_stream)
+    }
+
+    fn or_never(&self, key: &str) -> TokenStream {
+        let never = quote!(::alchemy_domain_test::message::Never);
+        self.ty(key).map_or(never, ToTokens::to_token_stream)
+    }
+
+    /// The name it gives, or the type's.
+    fn name(&self, ident: &Ident) -> TokenStream {
+        self.name.as_ref().map_or_else(|| named(ident).to_token_stream(), ToTokens::to_token_stream)
+    }
+}
+
+/// The keys whose value is a list of types, `sources(A, B)`.
+const LISTS: [&str; 3] = ["sources", "rewrites", "writes"];
+
+/// What every `#[{attribute}(..)]` among `attrs` says, of the `keys` it
+/// takes: `name = ".."`, a list (`sources(A, B)`), `waits(view = V)`, or a type.
+fn declared(attrs: &[Attribute], attribute: &str, keys: &[&str]) -> Result<Declared> {
+    let mut declared = Declared::default();
+    let mut given: Vec<String> = Vec::new();
+    for attr in attrs.iter().filter(|attr| attr.path().is_ident(attribute)) {
+        attr.parse_nested_meta(|meta| {
+            let key = (meta.path.get_ident().map(ToString::to_string))
+                .filter(|key| keys.contains(&key.as_str()))
+                .ok_or_else(|| meta.error(format!("expected one of: {}", keys.join(", "))))?;
+            if given.contains(&key) {
+                return Err(meta.error(format!("{key} is declared once")));
+            }
+            match key.as_str() {
+                "name" => {
+                    let name = meta.value()?.parse::<LitStr>()?;
+                    if name.value().is_empty() {
+                        return Err(Error::new(name.span(), "a name is not empty"));
+                    }
+                    declared.name = Some(name);
+                }
+                "waits" => meta.parse_nested_meta(|wait| {
+                    let kind = (wait.path.get_ident())
+                        .filter(|kind| ["projection", "view", "stream"].iter().any(|k| kind == k))
+                        .ok_or_else(|| wait.error("expected projection, view or stream"))?
+                        .clone();
+                    declared.waits.push((kind, wait.value()?.parse()?));
+                    Ok(())
+                })?,
+                list if LISTS.contains(&list) => {
+                    let listed;
+                    parenthesized!(listed in meta.input);
+                    let types = listed.parse_terminated(Type::parse, Token![,])?;
+                    declared.lists.push((key.clone(), types.into_iter().collect()));
+                }
+                _ => declared.types.push((key.clone(), meta.value()?.parse()?)),
+            }
+            given.push(key);
+            Ok(())
+        })?;
+    }
+    Ok(declared)
+}

@@ -8,11 +8,10 @@ pub enum AccountEvent {
     Deposited { note: String },
 }
 
-#[derive(Debug)]
+#[derive(Debug, Block)]
 pub struct Account;
 
 impl Aggregate for Account {
-    const NAME: &'static str = "Account";
     type State = ();
     type Event = AccountEvent;
     type Commands = Deposit;
@@ -37,16 +36,9 @@ impl Handles<Deposit> for Account {
 
 /// Mirrors each deposit to a-1 on `mirror`, noting the trigger's command
 /// and flow.
-#[derive(Debug)]
+#[derive(Debug, Policy)]
+#[policy(sources(Account))]
 pub struct Mirror;
-
-impl Policy for Mirror {
-    const NAME: &'static str = "Mirror";
-
-    fn sources(sources: &mut PolicySources<Self>) {
-        sources.from::<Account>();
-    }
-}
 
 impl Reacts<Account> for Mirror {
     async fn react(&self, cx: Effects, trigger: Trigger<Account>) {

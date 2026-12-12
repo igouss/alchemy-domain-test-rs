@@ -106,13 +106,11 @@ impl ReadsVal {
 
 /// A decision: the command it decides, the aggregates it may read, which
 /// instances a command involves, and how it decides and replies. Every event
-/// it records commits, or none does.
+/// it records commits, or none does. It is named after its command, as
+/// upstream's is, and found by it, never by its own type.
 #[derive(Clone)]
 pub struct DecisionSpec {
-    /// Its name. A decision is found by the command it decides, never by
-    /// its own type.
-    pub(crate) name: Name,
-    /// The command it decides: its name and the Rust type it was lowered from.
+    /// The command it decides, which names it, and the Rust type it was lowered from.
     pub(crate) command: Name,
     pub(crate) command_ty: Option<TypeId>,
     /// Every aggregate it may read, by name and the Rust type of the one it means.
@@ -129,7 +127,6 @@ pub struct DecisionSpec {
 impl std::fmt::Debug for DecisionSpec {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("DecisionSpec")
-            .field("name", &self.name)
             .field("command", &self.command)
             .field("aggregates", &self.aggregates)
             .finish_non_exhaustive()
@@ -137,16 +134,14 @@ impl std::fmt::Debug for DecisionSpec {
 }
 
 impl DecisionSpec {
-    /// A decision named `name` of the command named `command`.
+    /// The decision of the command named `command`.
     pub fn new(
-        name: impl Into<Name>,
         command: impl Into<Name>,
         reads: impl Fn(&Val) -> Result<Vec<(Name, String)>, Fault> + 'static,
         decide: impl Fn(&mut ReadsVal, &Val, &Cx<'_>) -> Result<Result<(), Val>, Fault> + 'static,
         reply: impl Fn(&[SlotVal], &[Val], &Val) -> Result<Val, Fault> + 'static,
     ) -> DecisionSpec {
         DecisionSpec {
-            name: name.into(),
             command: command.into(),
             command_ty: None,
             aggregates: Vec::new(),
@@ -172,7 +167,7 @@ impl DecisionSpec {
         holds: impl Fn(&StepVal<'_, [SlotVal]>) -> Result<bool, Fault> + 'static,
     ) -> DecisionSpec {
         self.transitions.push(TransitionSpec {
-            id: RuleId::new(self.name.clone(), name.into()),
+            id: RuleId::new(self.command.clone(), name.into()),
             holds: Rc::new(holds),
         });
         self
@@ -216,9 +211,9 @@ impl DecisionSpec {
         self
     }
 
-    /// Its name.
+    /// Its name: its command's.
     #[must_use]
     pub fn name(&self) -> &Name {
-        &self.name
+        &self.command
     }
 }

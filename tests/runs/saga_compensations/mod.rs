@@ -13,14 +13,9 @@ use model::*;
 pub struct Refused;
 
 /// Its one step's compensation dies, and then it is refused.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Saga)]
+#[saga(input = Move, rejection = Refused)]
 pub struct Unwind;
-impl Saga for Unwind {
-    const NAME: &'static str = "Unwind";
-    type Input = Move;
-    type Output = ();
-    type Rejection = Refused;
-}
 
 impl Executes<Unwind> for Unwind {
     async fn run(&self, cx: Effects, _: String, _: Move) -> Result<(), Refused> {
@@ -66,14 +61,9 @@ impl Operation for Notify {
 
 /// Debits twice, each undone by a refund that tells the owner first, then
 /// waits for approval before it credits.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Saga)]
+#[saga(input = Move)]
 pub struct Hold;
-impl Saga for Hold {
-    const NAME: &'static str = "Hold";
-    type Input = Move;
-    type Output = ();
-    type Rejection = Never;
-}
 
 impl Executes<Hold> for Hold {
     async fn run(&self, cx: Effects, key: String, input: Move) -> Result<(), Never> {
@@ -119,14 +109,9 @@ fn an_interrupted_run_undoes_its_steps_last_first_and_ends_interrupted() {
 }
 
 /// Debits, then asks the bank, whose answer may never come.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Saga)]
+#[saga(input = Move)]
 pub struct Ask;
-impl Saga for Ask {
-    const NAME: &'static str = "Ask";
-    type Input = Move;
-    type Output = ();
-    type Rejection = Never;
-}
 
 impl Executes<Ask> for Ask {
     async fn run(&self, cx: Effects, key: String, input: Move) -> Result<(), Never> {
@@ -160,14 +145,9 @@ fn a_run_that_dies_undoes_its_steps_and_ends_died_with_its_own_defect() {
 }
 
 /// Registers a compensation, which only a saga run has.
-#[derive(Debug)]
+#[derive(Debug, Policy)]
+#[policy(sources(Transfer))]
 pub struct Careless;
-impl Policy for Careless {
-    const NAME: &'static str = "Careless";
-    fn sources(sources: &mut PolicySources<Self>) {
-        sources.from::<Transfer>();
-    }
-}
 impl Reacts<Transfer> for Careless {
     async fn react(&self, cx: Effects, _: Trigger<Transfer>) {
         cx.compensate(|_| async {}).await;
@@ -190,14 +170,9 @@ fn a_compensation_outside_a_saga_run_is_a_defect() {
 }
 
 /// Debits, then is refused; the compensation registered last dies.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Saga)]
+#[saga(input = Move, rejection = Refused)]
 pub struct Spill;
-impl Saga for Spill {
-    const NAME: &'static str = "Spill";
-    type Input = Move;
-    type Output = ();
-    type Rejection = Refused;
-}
 
 impl Executes<Spill> for Spill {
     async fn run(&self, cx: Effects, key: String, input: Move) -> Result<(), Refused> {
@@ -229,14 +204,9 @@ fn a_compensation_that_dies_does_not_stop_the_ones_registered_before_it() {
 }
 
 /// Debits, then asks the bank; undoing the debit dies.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Saga)]
+#[saga(input = Move)]
 pub struct Fumble;
-impl Saga for Fumble {
-    const NAME: &'static str = "Fumble";
-    type Input = Move;
-    type Output = ();
-    type Rejection = Never;
-}
 
 impl Executes<Fumble> for Fumble {
     async fn run(&self, cx: Effects, key: String, input: Move) -> Result<(), Never> {
@@ -268,14 +238,9 @@ fn a_run_that_dies_keeps_its_own_defect_over_its_compensations() {
 }
 
 /// Debits, then interrupts its own run as it returns its output.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Saga)]
+#[saga(input = Move)]
 pub struct Quit;
-impl Saga for Quit {
-    const NAME: &'static str = "Quit";
-    type Input = Move;
-    type Output = ();
-    type Rejection = Never;
-}
 
 impl Executes<Quit> for Quit {
     async fn run(&self, cx: Effects, key: String, input: Move) -> Result<(), Never> {
@@ -307,14 +272,9 @@ fn a_run_interrupted_as_it_returns_its_output_undoes_its_steps() {
 }
 
 /// Debits, then is refused; undoing the debit is registered as it undoes.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Saga)]
+#[saga(input = Move, rejection = Refused)]
 pub struct Late;
-impl Saga for Late {
-    const NAME: &'static str = "Late";
-    type Input = Move;
-    type Output = ();
-    type Rejection = Refused;
-}
 
 impl Executes<Late> for Late {
     async fn run(&self, cx: Effects, key: String, input: Move) -> Result<(), Refused> {

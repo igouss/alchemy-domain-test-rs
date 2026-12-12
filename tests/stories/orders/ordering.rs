@@ -22,10 +22,10 @@ pub enum RegistryEvent {
     },
 }
 
+#[derive(Block)]
 pub struct Registry;
 
 impl Aggregate for Registry {
-    const NAME: &'static str = "Registry";
     type State = Vec<String>;
     type Event = RegistryEvent;
     type Commands = (Write, Count, Batch);
@@ -81,15 +81,9 @@ impl Handles<Batch> for Registry {
     fn reply(_: &Vec<String>, _: &Batch) {}
 }
 
+#[derive(Policy)]
+#[policy(sources(Trial))]
 pub struct Recording;
-
-impl Policy for Recording {
-    const NAME: &'static str = "Recording";
-
-    fn sources(sources: &mut PolicySources<Self>) {
-        sources.from::<Trial>();
-    }
-}
 
 impl Reacts<Trial> for Recording {
     fn reacts_to(event: &TrialEvent) -> bool {
@@ -102,15 +96,9 @@ impl Reacts<Trial> for Recording {
     }
 }
 
+#[derive(Policy)]
+#[policy(sources(Trial))]
 pub struct Admission;
-
-impl Policy for Admission {
-    const NAME: &'static str = "Admission";
-
-    fn sources(sources: &mut PolicySources<Self>) {
-        sources.from::<Trial>();
-    }
-}
 
 impl Reacts<Trial> for Admission {
     fn reacts_to(event: &TrialEvent) -> bool {
@@ -124,15 +112,9 @@ impl Reacts<Trial> for Admission {
 }
 
 /// Counts the registry: what it sees depends on whether `Admission` wrote first.
+#[derive(Policy)]
+#[policy(sources(Trial))]
 pub struct Counting;
-
-impl Policy for Counting {
-    const NAME: &'static str = "Counting";
-
-    fn sources(sources: &mut PolicySources<Self>) {
-        sources.from::<Trial>();
-    }
-}
 
 impl Reacts<Trial> for Counting {
     fn reacts_to(event: &TrialEvent) -> bool {

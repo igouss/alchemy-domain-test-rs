@@ -8,16 +8,9 @@ pub const DELIVERY: &str = "delivery";
 
 /// Whenever a statement is asked for, send it the next day (a scheduled
 /// command); whenever the request is cancelled, unschedule it.
-#[derive(Debug)]
+#[derive(Debug, Policy)]
+#[policy(sources(StatementMailing))]
 pub struct StatementDelivery;
-
-impl Policy for StatementDelivery {
-    const NAME: &'static str = "StatementDelivery";
-
-    fn sources(sources: &mut PolicySources<Self>) {
-        sources.from::<StatementMailing>();
-    }
-}
 
 impl Reacts<StatementMailing> for StatementDelivery {
     fn reacts_to(event: &StatementEvent) -> bool {

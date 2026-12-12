@@ -53,11 +53,10 @@ impl RequestContext for Operator {}
 /// A counter whose state is always one its invariant allows, and which
 /// still does two things it says it never does: `Clear` takes the count
 /// down, and anyone may send it.
-#[derive(Debug)]
+#[derive(Debug, Block)]
 pub struct Counter;
 
 impl Aggregate for Counter {
-    const NAME: &'static str = "Counter";
     type State = CounterState;
     type Event = CounterEvent;
     type Commands = (Count, Clear);

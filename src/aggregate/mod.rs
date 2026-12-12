@@ -15,6 +15,7 @@ pub(crate) use command::{command_specs, receipt};
 pub use list::{CommandList, EachCommand};
 pub use rules::{Invariant, Step, StepInputs, Taken, Transition};
 
+use crate::block::Block;
 use crate::context::{Context, ContextKey};
 use crate::dynamic::{AggregateSpec, Fault, Key, Name, ServiceKey, StepVal, StreamRef, Val};
 use crate::message::{Message, typed};
@@ -30,11 +31,11 @@ use std::marker::PhantomData;
 
 /// A thing whose rules must hold in one transaction. It decides commands
 /// against its state, and its state is the fold of the events it recorded.
+/// Its streams are named after it, as its [`Block`] names it (`Account/a-1`):
+/// [`#[derive(Block)]`](macro@Block).
 ///
 /// `State::default()` is the state of an instance that recorded nothing.
-pub trait Aggregate: Sized + 'static {
-    /// The aggregate's name: its streams are `NAME/id`.
-    const NAME: &'static str;
+pub trait Aggregate: Block + Sized + 'static {
     type State: Message + Default;
     type Event: Message;
     /// The commands it decides, each one it implements [`Handles`] for:

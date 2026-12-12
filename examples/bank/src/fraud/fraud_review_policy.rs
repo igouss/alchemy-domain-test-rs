@@ -5,16 +5,9 @@ use alchemy_domain_test::prelude::*;
 
 /// Whenever an account's daily outflow crosses the threshold, score it, and
 /// freeze the account when it looks risky.
-#[derive(Debug)]
+#[derive(Debug, Policy)]
+#[policy(sources(Emitted<DailyOutflow>))]
 pub struct FraudReview;
-
-impl Policy for FraudReview {
-    const NAME: &'static str = "FraudReview";
-
-    fn sources(sources: &mut PolicySources<Self>) {
-        sources.from::<Emitted<DailyOutflow>>();
-    }
-}
 
 impl Reacts<Emitted<DailyOutflow>> for FraudReview {
     fn reacts_to(_: &DailyOutflowExceeded) -> bool {

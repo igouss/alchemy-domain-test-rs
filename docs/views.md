@@ -20,7 +20,7 @@ impl Folds<Account> for LargeMovements {
 Model::builder("Bank")
     .aggregate(Account)
     .view(LargeMovements)
-    .view(RepeatedMovements) // sources.from::<Emitted<LargeMovements>>()
+    .view(RepeatedMovements) // #[view(.., sources(Emitted<LargeMovements>))]
     .policy(|_| MovementReview) // yours: impl Reacts<Emitted<LargeMovements>> (tests/bank/views.rs has one)
 ```
 
@@ -41,9 +41,9 @@ Model::builder("Bank")
 
 A view that says who reads it declares the request context a client's read is sent with and what refuses one
 (`#[view(.., context = CurrentActor, rejection = NotOwner)]`), and the model takes it with its validator,
-`.guarded_view(AccountSummary, |_| AccountSummary)` (upstream's `View.toLayer(validate)`); `.view` takes only a
-view that declares neither, so a guarded view without its validator does not compile (a model defined at run
-time is refused with `UnvalidatedRead`). The validator implements `read::ValidatesView<V>`: it judges each read
+`.view(AccountSummary.validated_by(|_| AccountSummary))` (upstream's `View.toLayer(validate)`); `.view` takes a
+view alone only when it declares neither, so a guarded view without its validator does not compile (a model
+defined at run time is refused with `UnvalidatedRead`). The validator implements `read::ValidatesView<V>`: it judges each read
 from who reads (`read.context()`), how (`read.mode()`), the key and the key's state, or `None` before any event
 reached it:
 
@@ -60,5 +60,5 @@ A client's read is judged, in a `Domain.validate` span: `Host::view_as(V, key, &
 without the context the view declares dies, naming it. A read from inside the model is not (`Host::view`,
 `Effects::view`, a rule's `World`, a story's `view` and `emitted` steps), as upstream judges only a read through an
 Api. A stream says who reads it the same way, `#[stream(.., context = CurrentActor, rejection = NotOwner)]`, with
-`.guarded_stream(St, make)` and `read::ValidatesStream<St>`, judged on the key's latest entry.
+`.stream(St.validated_by(make))` and `read::ValidatesStream<St>`, judged on the key's latest entry.
 

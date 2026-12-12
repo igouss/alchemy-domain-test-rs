@@ -1,7 +1,8 @@
 //! Rewrites and compactions through a host (upstream's `client.rewrite`,
 //! `client.rewritten` and `client.compact`), on the runtime's own.
 
-use crate::aggregate::{Aggregate, Ref};
+use crate::aggregate::Ref;
+use crate::block::Block;
 use crate::dynamic::{Key, Val};
 use crate::message::Defect;
 use crate::rewrite::{CompactReceipt, Compaction, Rewrite, RewriteOptions, RewriteReceipt};
@@ -57,7 +58,7 @@ impl Host {
         caller: &Caller,
     ) -> Result<RewriteReceipt, RewriteError> {
         let rewriting = Rewriting {
-            aggregate: <R::Aggregate as Aggregate>::NAME,
+            aggregate: <R::Aggregate as Block>::NAME,
             key: &Key::of::<R>(R::NAME),
             id: instance.id(),
             input: &Val::new(rewrite),
@@ -114,7 +115,7 @@ impl Host {
         caller: &Caller,
     ) -> Result<CompactReceipt, CompactError> {
         let compacting = Compacting {
-            aggregate: <C::Aggregate as Aggregate>::NAME,
+            aggregate: <C::Aggregate as Block>::NAME,
             key: &Key::of::<C>(C::NAME),
             id: instance.id(),
         };

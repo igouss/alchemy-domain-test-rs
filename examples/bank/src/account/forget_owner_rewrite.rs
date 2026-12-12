@@ -3,13 +3,12 @@ use alchemy_domain_test::prelude::*;
 
 /// Removes a customer's name from the accounts they opened, as an erasure
 /// request asks. What the account did stays.
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Block)]
 pub struct ForgetOwner {
     pub customer_id: Str,
 }
 
 impl Rewrite for ForgetOwner {
-    const NAME: &'static str = "ForgetOwner";
     type Aggregate = Account;
     const CHANGES: Variants<AccountEvent> =
         variants![AccountEvent::AccountOpened, AccountEvent::BalanceBroughtForward];

@@ -41,10 +41,9 @@ pub enum NotebookEvent {
 }
 
 /// A notebook records what is written in it, as it is.
-#[derive(Debug)]
+#[derive(Debug, Block)]
 pub struct Notebook;
 impl Aggregate for Notebook {
-    const NAME: &'static str = "Notebook";
     type State = ();
     type Event = NotebookEvent;
     type Commands = (Write, Leak);
@@ -80,13 +79,8 @@ impl Handles<Leak> for Notebook {
 }
 
 /// Sends `Leak` for its key.
+#[derive(Saga)]
 struct Leaker;
-impl Saga for Leaker {
-    const NAME: &'static str = "Leaker";
-    type Input = ();
-    type Output = ();
-    type Rejection = Never;
-}
 
 impl Executes<Leaker> for Leaker {
     async fn run(&self, cx: Effects, id: String, (): ()) -> Result<(), Never> {

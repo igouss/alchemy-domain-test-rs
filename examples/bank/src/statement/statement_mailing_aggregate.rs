@@ -18,11 +18,10 @@ pub enum StatementState {
 
 /// An account's statement: asked for, then sent the next day, unless the
 /// request is cancelled first.
-#[derive(Debug)]
+#[derive(Debug, Block)]
 pub struct StatementMailing;
 
 impl Aggregate for StatementMailing {
-    const NAME: &'static str = "StatementMailing";
     type State = StatementState;
     type Event = StatementEvent;
     type Commands = (RequestStatement, SendStatement, CancelStatement);

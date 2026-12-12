@@ -9,10 +9,10 @@ pub enum BookingEvent {
     Booked { org: String, guest: Option<String> },
 }
 
+#[derive(Block)]
 pub struct Booking;
 
 impl Aggregate for Booking {
-    const NAME: &'static str = "Booking";
     type State = ();
     type Event = BookingEvent;
     type Commands = Book;
@@ -42,10 +42,10 @@ pub enum FeedEvent {
 }
 
 /// A feed per org (or per guest).
+#[derive(Block)]
 pub struct Feed;
 
 impl Aggregate for Feed {
-    const NAME: &'static str = "Feed";
     type State = ();
     type Event = FeedEvent;
     type Commands = (Note, BookTwo);
@@ -70,15 +70,9 @@ impl Handles<Note> for Feed {
 }
 
 /// Notes each booking on its org's feed, and on its guest's when it has one.
+#[derive(Policy)]
+#[policy(sources(Booking))]
 pub struct NoteBookings;
-
-impl Policy for NoteBookings {
-    const NAME: &'static str = "NoteBookings";
-
-    fn sources(sources: &mut PolicySources<Self>) {
-        sources.from::<Booking>();
-    }
-}
 
 impl Reacts<Booking> for NoteBookings {
     fn keys(trigger: &Trigger<Booking>) -> Vec<To> {
@@ -145,15 +139,9 @@ impl Handles<BookTwo> for Feed {
     fn reply((): &(), _: &BookTwo) {}
 }
 
+#[derive(Policy)]
+#[policy(sources(Feed))]
 pub struct FanOut;
-
-impl Policy for FanOut {
-    const NAME: &'static str = "FanOut";
-
-    fn sources(sources: &mut PolicySources<Self>) {
-        sources.from::<Feed>();
-    }
-}
 
 impl Reacts<Feed> for FanOut {
     fn reacts_to(event: &FeedEvent) -> bool {
@@ -167,15 +155,9 @@ impl Reacts<Feed> for FanOut {
 }
 
 /// `NoteBookings` without its keys: in order per booking only.
+#[derive(Policy)]
+#[policy(name = "NoteBookings", sources(Booking))]
 pub struct NoteBookingsByInstance;
-
-impl Policy for NoteBookingsByInstance {
-    const NAME: &'static str = "NoteBookings";
-
-    fn sources(sources: &mut PolicySources<Self>) {
-        sources.from::<Booking>();
-    }
-}
 
 impl Reacts<Booking> for NoteBookingsByInstance {
     async fn react(&self, cx: Effects, trigger: Trigger<Booking>) {

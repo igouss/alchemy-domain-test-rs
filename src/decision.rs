@@ -3,6 +3,7 @@
 
 use crate::aggregate::Command;
 use crate::aggregate::{Aggregate, Cx, Ref};
+use crate::block::Block;
 use crate::context::{Context, sent_without};
 use crate::dynamic::{DecisionSpec, Fault, Name, ReadsVal, Recorded, SlotVal, StepVal, Val};
 use crate::message::typed;
@@ -25,9 +26,8 @@ use std::marker::PhantomData;
 /// only on what it read: an unread instance has no slot. The model hosts it
 /// with [`decision`](crate::model::ModelBuilder::decision), and sends its command to it.
 pub trait Decision: 'static {
-    /// The decision's name, as reports show it: upstream names a decision
-    /// after its command.
-    const NAME: &'static str;
+    /// The command it decides, which names it, as upstream's command names
+    /// its decision: `Decision.make(TransferMoney, ..)` is `TransferMoney`.
     type Command: Command;
     /// The instances it reads: `(Slot<Account>, Slot<Account>)`.
     type Reads: Reads;
@@ -372,9 +372,9 @@ tuple_reads!(R1 k1, R2 k2, R3 k3, R4 k4, R5 k5, R6 k6);
 pub(crate) fn decision_spec<D: Decision>() -> DecisionSpec {
     let mut list = AggregateList::default();
     D::Reads::aggregates(&mut list);
+    let name = <D::Command as Block>::NAME;
     let spec = DecisionSpec::new(
-        D::NAME,
-        <D::Command as Command>::NAME,
+        name,
         |command: &Val| {
             let command = typed::<D::Command>(command, "a command")?;
             let mut reader = Reader::new(Source::Names, Log::default());
@@ -385,7 +385,7 @@ pub(crate) fn decision_spec<D: Decision>() -> DecisionSpec {
             let command = typed::<D::Command>(command, "a command")?;
             let cx = cx
                 .declaring::<<D::Command as Command>::Context>()
-                .map_err(|missing| Fault::new(sent_without(D::NAME, &missing).to_string()))?;
+                .map_err(|missing| Fault::new(sent_without(name, &missing).to_string()))?;
             let mut reader = Reader::new(Source::Reads(recording.reads()), recording.log.clone());
             let mut slots = D::Reads::read(D::reads(command), &mut reader);
             reader.done()?;

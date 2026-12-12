@@ -7,9 +7,10 @@ mod compact;
 mod revise;
 
 use crate::aggregate::Envelope;
+use crate::definition::BlockKind;
 use crate::dynamic::{AggregateSpec, Fault, Key, Listing, Name, StreamRef, Unstorable, Val};
 use crate::message::Defect;
-use crate::rewrite::{Block, InvariantBroken, RewriteReceipt, Unlisted};
+use crate::rewrite::{InvariantBroken, RewriteReceipt, Unlisted};
 use crate::telemetry::{DomainAttribute, SpanContext, SpanExit, SpanKind, SpanName, SpanStart};
 
 use super::{Failure, Inner, Instance, Recorded, Resource, Setup};
@@ -143,7 +144,7 @@ impl Inner {
         let &RewriteRun { aggregate, key, id, input, rewrite_id } = run;
         let model = &setup.model;
         let listings = model.rewrites.iter().map(|spec| &spec.listing);
-        let (listed, a) = listed(model, Block::Rewrite, listings, aggregate, key)?;
+        let (listed, a) = listed(model, BlockKind::Rewrite, listings, aggregate, key)?;
         let spec = &model.rewrites[listed];
         let aggregate_spec = &model.aggregates[a];
         let stream = StreamRef::aggregate(aggregate_spec.name.clone(), id);
@@ -314,7 +315,7 @@ impl Inner {
 /// and its aggregate's among the model's aggregates.
 pub(super) fn listed<'a, E>(
     model: &ModelDef,
-    block: Block,
+    block: BlockKind,
     listings: impl Iterator<Item = &'a Listing>,
     aggregate: &str,
     key: &Key,

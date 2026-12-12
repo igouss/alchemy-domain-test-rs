@@ -38,11 +38,10 @@ impl Text {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, Block)]
 struct Note;
 
 impl Aggregate for Note {
-    const NAME: &'static str = "Note";
     type State = Text;
     type Event = NoteEvent;
     type Commands = Write;
@@ -127,10 +126,10 @@ impl ValidatesView<NoteText> for Unsuspended {
 fn notes() -> Host {
     let model = Model::builder("Notes")
         .aggregate(Note)
-        .guarded_view(NoteView, |_| NoteView)
-        .guarded_view(NoteText, |resources| Unsuspended {
+        .view(NoteView.validated_by(|_| NoteView))
+        .view(NoteText.validated_by(|resources| Unsuspended {
             suspended: resources.shared_with(|| Suspended(BTreeSet::from(["kim"]))),
-        })
+        }))
         .build()
         .expect("the notes model");
     Host::builder(model).build().unwrap()

@@ -123,7 +123,7 @@ fn verify_says_what_it_did_not_look_at() {
 // stayed, each event once.
 
 /// A pad: each write is a scribble, then what was written.
-#[derive(Debug)]
+#[derive(Debug, Block)]
 pub struct Pad;
 
 #[derive(Clone, Debug, PartialEq, Message)]
@@ -133,7 +133,6 @@ pub enum PadEvent {
 }
 
 impl Aggregate for Pad {
-    const NAME: &'static str = "Pad";
     type State = u32;
     type Event = PadEvent;
     type Commands = Write;
@@ -164,11 +163,10 @@ impl Handles<Write> for Pad {
 }
 
 /// Removes the scribbles.
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Block)]
 pub struct Erase;
 
 impl Rewrite for Erase {
-    const NAME: &'static str = "Erase";
     type Aggregate = Pad;
     const CHANGES: Variants<PadEvent> = variants![PadEvent::Scribbled];
 
@@ -190,14 +188,9 @@ impl Operation for MayErase {
 }
 
 /// Erases each scribble, once the desk says it may.
+#[derive(Policy)]
+#[policy(sources(Pad))]
 pub struct Tidy;
-
-impl Policy for Tidy {
-    const NAME: &'static str = "Tidy";
-    fn sources(sources: &mut PolicySources<Self>) {
-        sources.from::<Pad>();
-    }
-}
 
 impl Reacts<Pad> for Tidy {
     fn reacts_to(event: &PadEvent) -> bool {

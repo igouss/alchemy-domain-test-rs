@@ -8,8 +8,10 @@ should never have been stored. Its value is its input; `event` keeps (`Some` of 
 otherwise), given its envelope; it keeps the others:
 
 ```rust
+#[derive(Clone, Debug, PartialEq, Message, Block)]   // a rewrite and a compaction are named by `#[derive(Block)]`
+pub struct ForgetOwner { pub customer_id: Str }
+
 impl Rewrite for ForgetOwner {
-    const NAME: &'static str = "ForgetOwner";
     type Aggregate = Account;
     const CHANGES: Variants<AccountEvent> =              // upstream's `events`: the variants it may change
         variants![AccountEvent::AccountOpened, AccountEvent::BalanceBroughtForward];
@@ -24,8 +26,10 @@ impl Rewrite for ForgetOwner {
     }
 }
 
+#[derive(Debug, Block)]
+pub struct BringForward;
+
 impl Compaction for BringForward {
-    const NAME: &'static str = "BringForward";
     type Aggregate = Account;
     fn rollup(account: &AccountState, _id: &str, _version: u64) -> Vec<AccountEvent> {
         vec![AccountEvent::BalanceBroughtForward { account: account.clone() }]   // the whole state

@@ -133,7 +133,6 @@ fn tallying(model: ModelSpec) -> ModelSpec {
             .events(["Counted"]);
     let both = DecisionSpec::new(
         "Both",
-        "Both",
         |_: &Val| Ok(vec![(Name::from("Counter"), "c-1"), (Name::from("Tally"), "t-1")]),
         |recording, _: &Val, _: &_| {
             recording.record(0, msg("Added", "c-1", 1))?;

@@ -3,7 +3,7 @@
 
 use crate::aggregate::{Commit, Envelope};
 use crate::dynamic::{Fault, StreamRef, Val};
-use crate::projection::{EntryLog, EntryMeta};
+use crate::stream::{EntryLog, EntryMeta};
 use crate::telemetry::SpanContext;
 use crate::vault::Vault;
 use crate::verify::RuleId;

@@ -183,7 +183,7 @@ impl Verify {
                         .any(|(aggregate, _)| *aggregate == proof.aggregate)
                         .then_some(Gap::Decision {
                             aggregate: proof.aggregate,
-                            decision: decision.name.to_string(),
+                            decision: decision.command.to_string(),
                         })
                 })
             })

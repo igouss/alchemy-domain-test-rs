@@ -113,7 +113,7 @@ impl ModelDef {
             decision.aggregates.iter().filter_map(|(aggregate, ty)| {
                 self.aggregate_of(&Key::of_spec(aggregate, *ty)).err().map(|why| {
                     DefinitionProblem::Unhosted {
-                        by: OnAggregate::Decision(decision.name.clone()),
+                        by: OnAggregate::Decision(decision.command.clone()),
                         why,
                     }
                 })

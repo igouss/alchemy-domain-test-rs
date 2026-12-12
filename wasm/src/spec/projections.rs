@@ -11,7 +11,7 @@ use alchemy_domain_test::dynamic::{
 };
 use alchemy_domain_test::message::Defect;
 use alchemy_domain_test::model::Resources;
-use alchemy_domain_test::projection::StreamWrites;
+use alchemy_domain_test::stream::StreamWrites;
 use js_sys::Function;
 use std::rc::Rc;
 

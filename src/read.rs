@@ -4,9 +4,10 @@
 //! declares either guards its reads, and a model takes it with its
 //! validator, which judges each read through a [`Host`](crate::host::Host)
 //! from who reads, the key, and the key's state ([`ValidatesView`]) or its
-//! latest entry ([`ValidatesStream`]). A read from inside the model (a
-//! policy's, a query's, a rule's, a story step's) is not judged, as
-//! upstream judges only a client's read through an Api.
+//! latest entry ([`ValidatesStream`]). A model registers it with its
+//! validator, [`View::validated_by`] or [`Stream::validated_by`]. A read
+//! from inside the model (a policy's, a query's, a rule's, a story step's)
+//! is not judged, as upstream judges only a client's read through an Api.
 //!
 //! ```
 //! # use alchemy_domain_test::prelude::*;
@@ -29,13 +30,14 @@
 pub use crate::dynamic::{ReadMode, ReadRequest};
 
 use crate::context::{Context, read_without};
-use crate::dynamic::{EntryVal, ReadGuard, Val, Validate};
+use crate::dynamic::{EntryVal, ReadGuard, StreamSpec, Val, Validate, ViewSpec};
 use crate::message::{Defect, Exit, Never, typed};
 use crate::model::Services;
-use crate::projection::{Entry, Stream, entries_of};
 use crate::resources::Resources;
-use crate::view::View;
+use crate::stream::{Entry, Stream, entries_of, stream_spec};
+use crate::view::{View, view_spec};
 use std::any::TypeId;
+use std::marker::PhantomData;
 use std::rc::Rc;
 
 /// A model's validator of the view `V`'s reads (upstream's
@@ -67,6 +69,77 @@ pub trait ValidatesStream<St: Stream>: 'static {
         read: &ReadRequest<'_, St::Context>,
         latest: Option<&Entry<St>>,
     ) -> Result<(), St::Rejection>;
+}
+
+/// A view or a stream `B`, with the validator that judges each client's
+/// read of it (of a view's state, `Val`, or a stream's latest entry,
+/// `EntryVal`): what [`View::validated_by`] and [`Stream::validated_by`]
+/// give a model to register.
+pub struct Validated<B, R> {
+    guard: ReadGuard<R>,
+    block: PhantomData<fn() -> B>,
+}
+
+impl<B, R> Validated<B, R> {
+    pub(crate) fn new(guard: ReadGuard<R>) -> Self {
+        Validated { guard, block: PhantomData }
+    }
+}
+
+impl<B, R> std::fmt::Debug for Validated<B, R> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Validated").finish_non_exhaustive()
+    }
+}
+
+/// How a registration lowers into its spec, and why no other crate can
+/// implement one (the sealed-trait pattern: the trait is public, the module
+/// that holds it is not).
+pub(crate) mod sealed {
+    pub trait Lowers<Spec> {
+        fn lower(self) -> Spec;
+    }
+}
+
+/// What [`ModelBuilder::view`](crate::model::ModelBuilder::view) registers:
+/// a view anyone reads (`.view(LargeMovements)`), or a view with the
+/// validator that judges its reads (`.view(AccountSummary.validated_by(|_| AccountSummary))`).
+/// A view that guards its reads (its `Context` or its `Rejection` is not
+/// `()` or `Never`) is registered only with its validator.
+pub trait ViewRegistration: sealed::Lowers<ViewSpec> {}
+
+impl<T: sealed::Lowers<ViewSpec>> ViewRegistration for T {}
+
+impl<V: View<Context = (), Rejection = Never>> sealed::Lowers<ViewSpec> for V {
+    fn lower(self) -> ViewSpec {
+        view_spec::<V>()
+    }
+}
+
+impl<V: View> sealed::Lowers<ViewSpec> for Validated<V, Val> {
+    fn lower(self) -> ViewSpec {
+        view_spec::<V>().guarded(self.guard)
+    }
+}
+
+/// What [`ModelBuilder::stream`](crate::model::ModelBuilder::stream)
+/// registers: a stream anyone reads, or a stream with the validator that
+/// judges its reads (`.stream(AccountCard.validated_by(|_| AccountCard))`),
+/// as [`ViewRegistration`] is a view's.
+pub trait StreamRegistration: sealed::Lowers<StreamSpec> {}
+
+impl<T: sealed::Lowers<StreamSpec>> StreamRegistration for T {}
+
+impl<St: Stream<Context = (), Rejection = Never>> sealed::Lowers<StreamSpec> for St {
+    fn lower(self) -> StreamSpec {
+        stream_spec::<St>()
+    }
+}
+
+impl<St: Stream> sealed::Lowers<StreamSpec> for Validated<St, EntryVal> {
+    fn lower(self) -> StreamSpec {
+        stream_spec::<St>().guarded(self.guard)
+    }
 }
 
 /// The guard the view `V` declares, with the validator each run builds

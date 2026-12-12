@@ -14,9 +14,9 @@ pub(super) struct Counter {
     value: i64,
 }
 
+#[derive(Block)]
 pub(super) struct Count;
 impl Aggregate for Count {
-    const NAME: &'static str = "Count";
     type State = Counter;
     type Event = i64;
     type Commands = Add;
@@ -210,9 +210,9 @@ fn a_command_never_accepted_and_a_proof_of_no_aggregate_fail() {
 struct Take(i64);
 
 /// `Count`'s rule, and a second command: `Add` and `Take`.
+#[derive(Block)]
 struct Purse;
 impl Aggregate for Purse {
-    const NAME: &'static str = "Purse";
     type State = Counter;
     type Event = i64;
     type Commands = (Add, Take);

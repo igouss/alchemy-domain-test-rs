@@ -17,11 +17,10 @@ pub enum ClaimEvent {
 /// One username, and who holds it. Uniqueness spans every customer, so it
 /// has an aggregate of its own, keyed by the username: every registration
 /// that asks for a name reads this one instance.
-#[derive(Debug)]
+#[derive(Debug, Block)]
 pub struct UsernameClaim;
 
 impl Aggregate for UsernameClaim {
-    const NAME: &'static str = "UsernameClaim";
     type State = ClaimState;
     type Event = ClaimEvent;
     type Commands = ();

@@ -1,4 +1,4 @@
-//! What both derives share: the struct or enum they are on, the impl they
+//! What the derives share: the struct or enum they are on, the impl they
 //! write for it, and a pattern that binds its fields.
 
 use proc_macro2::TokenStream;

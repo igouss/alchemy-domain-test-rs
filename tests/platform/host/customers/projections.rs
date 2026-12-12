@@ -2,7 +2,8 @@
 //! the `Card` stream the model keeps.
 
 use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::projection::{Input, Rewrites, Rewritten, StreamWrites};
+use alchemy_domain_test::projection::{Input, Rewrites, Rewritten};
+use alchemy_domain_test::stream::StreamWrites;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -27,15 +28,10 @@ pub struct Tables {
 }
 
 /// Customers by name, fed by the aggregate.
+#[derive(Projection)]
+#[projection(sources(Customer), rewrites(Customer))]
 pub struct Directory {
     pub tables: Rc<Tables>,
-}
-
-impl Projection for Directory {
-    const NAME: &'static str = "Directory";
-    fn sources(sources: &mut ProjectionSources<Self>) {
-        sources.from::<Customer>().rewrites::<Customer>();
-    }
 }
 
 impl Projects<Customer> for Directory {
@@ -67,15 +63,10 @@ impl Rewrites<Customer> for Directory {
 }
 
 /// Each account's owner, fed by the account's summary.
+#[derive(Projection)]
+#[projection(sources(Emitted<Summary>), rewrites(Emitted<Summary>))]
 pub struct Owners {
     pub tables: Rc<Tables>,
-}
-
-impl Projection for Owners {
-    const NAME: &'static str = "Owners";
-    fn sources(sources: &mut ProjectionSources<Self>) {
-        sources.from::<Emitted<Summary>>().rewrites::<Emitted<Summary>>();
-    }
 }
 
 impl Projects<Emitted<Summary>> for Owners {
@@ -128,14 +119,9 @@ pub enum CardEvent {
 pub struct Card;
 
 /// Appends an account's card as its summary reads, for each opening and deposit.
+#[derive(Projection)]
+#[projection(sources(Emitted<Summary>), rewrites(Emitted<Summary>), writes(Card))]
 pub struct Cards;
-
-impl Projection for Cards {
-    const NAME: &'static str = "Cards";
-    fn sources(sources: &mut ProjectionSources<Self>) {
-        sources.from::<Emitted<Summary>>().rewrites::<Emitted<Summary>>().writes::<Card>();
-    }
-}
 
 fn card(summary: &AccountSummary) -> CardEvent {
     CardEvent::CardChanged { owner: summary.owner.clone(), balance: summary.balance }

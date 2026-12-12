@@ -3,11 +3,10 @@ use alchemy_domain_test::prelude::*;
 
 /// Removes the freezes fraud review put on an account in error: the events
 /// go, and leave gaps in the account's sequence numbers.
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Block)]
 pub struct ClearFreezes;
 
 impl Rewrite for ClearFreezes {
-    const NAME: &'static str = "ClearFreezes";
     type Aggregate = Account;
     const CHANGES: Variants<AccountEvent> = variants![AccountEvent::AccountFrozen];
 

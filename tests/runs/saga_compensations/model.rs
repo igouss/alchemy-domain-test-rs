@@ -20,10 +20,9 @@ pub enum WalletEvent {
 }
 
 /// Wallets a transfer debits and credits.
-#[derive(Debug)]
+#[derive(Debug, Block)]
 pub struct Wallet;
 impl Aggregate for Wallet {
-    const NAME: &'static str = "Wallet";
     type State = WalletState;
     type Event = WalletEvent;
     type Commands = (Debit, Credit, Refund);
@@ -120,10 +119,9 @@ pub enum TransferEvent {
 }
 
 /// A transfer is requested on its own aggregate, and a policy starts its saga.
-#[derive(Debug)]
+#[derive(Debug, Block)]
 pub struct Transfer;
 impl Aggregate for Transfer {
-    const NAME: &'static str = "Transfer";
     type State = ();
     type Event = TransferEvent;
     type Commands = (RequestTransfer, CancelTransfer);
@@ -189,23 +187,15 @@ pub enum MoveRefused {
 }
 
 /// What a transfer that needs approval waits for: who approved it.
-#[derive(Debug)]
+#[derive(Debug, Signal)]
+#[signal(name = "approval", value = String)]
 pub struct Approval;
-impl Signal for Approval {
-    const NAME: &'static str = "approval";
-    type Value = String;
-}
 
 /// Waits for approval when the transfer needs it, for a day at most; then
 /// debits and credits, and a credit the destination refuses undoes the debit.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Saga)]
+#[saga(input = Move, output = Moved, rejection = MoveRefused)]
 pub struct MoveMoney;
-impl Saga for MoveMoney {
-    const NAME: &'static str = "MoveMoney";
-    type Input = Move;
-    type Output = Moved;
-    type Rejection = MoveRefused;
-}
 
 impl Executes<MoveMoney> for MoveMoney {
     async fn run(&self, cx: Effects, key: String, input: Move) -> Result<Moved, MoveRefused> {
@@ -233,14 +223,9 @@ impl Executes<MoveMoney> for MoveMoney {
 
 /// Starts a run of `S` for each transfer requested, and interrupts it when
 /// the transfer is cancelled.
-#[derive(Debug)]
-pub struct Transfers<S>(S);
-impl<S: Saga<Input = Move> + Copy> Policy for Transfers<S> {
-    const NAME: &'static str = "Transfers";
-    fn sources(sources: &mut PolicySources<Self>) {
-        sources.from::<Transfer>();
-    }
-}
+#[derive(Debug, Policy)]
+#[policy(sources(Transfer))]
+pub struct Transfers<S: Saga<Input = Move> + Copy>(S);
 impl<S: Saga<Input = Move> + Copy> Reacts<Transfer> for Transfers<S> {
     async fn react(&self, cx: Effects, trigger: Trigger<Transfer>) {
         let id = trigger.source.id();

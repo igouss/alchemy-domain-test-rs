@@ -26,10 +26,10 @@ pub enum GapEvent {
     Lowered,
 }
 
+#[derive(Block)]
 pub struct Gap;
 
 impl Aggregate for Gap {
-    const NAME: &'static str = "Gap";
     type State = GapState;
     type Event = GapEvent;
     type Commands = (Copy, Lower);
@@ -150,10 +150,10 @@ pub struct Went;
 pub struct Denied;
 
 /// Its only command is always rejected, so nothing ever happens to it.
+#[derive(Block)]
 pub struct Deny;
 
 impl Aggregate for Deny {
-    const NAME: &'static str = "Deny";
     type State = DenyState;
     type Event = Went;
     type Commands = Go;

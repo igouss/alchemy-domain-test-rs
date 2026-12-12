@@ -14,14 +14,9 @@ pub struct Opened {
 
 /// Seals a note for its subject in server code, opens it, shreds the
 /// subject's key, and seals the note again.
+#[derive(Saga)]
+#[saga(input = String, output = Opened)]
 struct SealNote;
-
-impl Saga for SealNote {
-    const NAME: &'static str = "SealNote";
-    type Input = String;
-    type Output = Opened;
-    type Rejection = Never;
-}
 
 impl Executes<SealNote> for SealNote {
     async fn run(&self, cx: Effects, subject: String, note: String) -> Result<Opened, Never> {
@@ -50,14 +45,9 @@ fn a_value_sealed_in_server_code_opens_until_its_key_is_shredded() {
 /// Settles a plain note and one already sealed, in server code, then
 /// shreds their subject: the settled note no longer opens, as a plain one
 /// would.
+#[derive(Saga)]
+#[saga(input = String, output = (Vec<Sealed<String>>, Option<String>))]
 struct SettleNotes;
-
-impl Saga for SettleNotes {
-    const NAME: &'static str = "SettleNotes";
-    type Input = String;
-    type Output = (Vec<Sealed<String>>, Option<String>);
-    type Rejection = Never;
-}
 
 impl Executes<SettleNotes> for SettleNotes {
     async fn run(

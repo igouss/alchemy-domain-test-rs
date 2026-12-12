@@ -36,7 +36,7 @@ fn read_all(
                 .ok_or_else(|| model.absent(BlockKind::Aggregate, aggregate)),
         };
         let a = found.map_err(|why| Undecided::Reads {
-            decision: decision.name.clone(),
+            decision: decision.command.clone(),
             aggregate: aggregate.clone(),
             why,
         })?;
@@ -71,11 +71,11 @@ fn judged(
         .into_iter()
         .map(|answer| match answer {
             Recorded::On(read, event) => {
-                (decision.declares).event(&decision.name, &decision.command, &event)?;
+                (decision.declares).event(&decision.command, &decision.command, &event)?;
                 Ok((read, event))
             }
             Recorded::Stray(returned) => {
-                Err(UnreadRecord { decision: decision.name.clone(), returned }.into())
+                Err(UnreadRecord { decision: decision.command.clone(), returned }.into())
             }
         })
         .collect()
@@ -106,7 +106,7 @@ impl Deciding<'_> {
         let ReadsVal { reads, log } = recording;
         drop(reads);
         if let Err(rejection) = self.rt.state_mut().host(decided)? {
-            (decision.declares).rejection(&decision.name, &decision.command, &rejection)?;
+            (decision.declares).rejection(&decision.command, &decision.command, &rejection)?;
             return Ok(Err(rejection));
         }
         judged(decision, log.take()).map(Ok)
@@ -236,7 +236,7 @@ impl Deciding<'_> {
                 })
                 .collect()
         };
-        traced::committed(self.span, &setup.telemetry, &decision.name, &tags, None, self.now());
+        traced::committed(self.span, &setup.telemetry, &decision.command, &tags, None, self.now());
         let after = read_all(&mut rt.state_mut(), model, at, &names)?.reads;
         self.held(decision, read.as_deref(), &after, &events);
         let reply = rt.state_mut().host((decision.reply)(&after, &events, command))?;

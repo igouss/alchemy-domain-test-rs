@@ -26,7 +26,7 @@ fn name_and_duplicate_problems_name_the_clash() {
             DefinitionProblem::TwoDeciders {
                 command: "Deposit",
                 first: Decider::Aggregate("Account"),
-                second: Decider::Decision("DepositTwice"),
+                second: Decider::Decision("Deposit"),
             },
             DefinitionProblem::DuplicateName { name: "Account" },
         ]),
@@ -38,7 +38,7 @@ fn name_and_duplicate_problems_name_the_clash() {
             "two operations are named FraudCheck.score",
             "Account has two invariants named NeverOverdrawn",
             "Account has two rules named NeverOverdrawn",
-            "Deposit is decided by the aggregate Account and by the decision DepositTwice: a command has one decider",
+            "Deposit is decided by the aggregate Account and by the decision Deposit: a command has one decider",
             "Two entities are named 'Account'",
         ]
     );

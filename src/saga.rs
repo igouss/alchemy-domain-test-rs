@@ -4,6 +4,7 @@
 //! [`SagaStatus`]. An [`Operation`] is one operation of an external system,
 //! which policies and sagas call.
 
+use crate::block::Block;
 use crate::dynamic::{
     Fault, Name, OperationAdapter, OperationKey, OperationRef, SagaHandler, SagaSpec, Val,
 };
@@ -17,6 +18,56 @@ use std::future::Future;
 use std::marker::PhantomData;
 use std::rc::Rc;
 
+/// Declares a [`Saga`](trait@Saga) as `#[saga(..)]` says: its `input`,
+/// `output` and `rejection`, `()`, `()` and [`Never`](crate::message::Never)
+/// unless it says; and its `name`, the type's unless it says, as its [`Block`].
+///
+/// ```
+/// # use alchemy_domain_test::prelude::*;
+/// /// Settles a payment, answering with what it settled.
+/// #[derive(Debug, Saga)]
+/// #[saga(input = String, output = i64)]
+/// struct Settle;
+///
+/// assert_eq!(Settle::NAME, "Settle");
+/// ```
+///
+/// It declares each once:
+///
+/// ```compile_fail
+/// # use alchemy_domain_test::prelude::*;
+/// #[derive(Debug, Saga)]
+/// #[saga(input = String, input = u8)]
+/// struct Settle;
+/// ```
+#[cfg(feature = "derive")]
+pub use alchemy_domain_derive::Saga;
+
+/// Declares a [`Signal`](trait@Signal) as `#[signal(..)]` says: the `value`
+/// it is completed with, `()` unless it says; and its `name`, the type's
+/// unless it says, as its [`Block`].
+///
+/// ```
+/// # use alchemy_domain_test::prelude::*;
+/// /// Whether a reviewer approves.
+/// #[derive(Debug, Signal)]
+/// #[signal(value = bool)]
+/// struct Approval;
+///
+/// assert_eq!(Approval::NAME, "Approval");
+/// ```
+///
+/// It declares its value and its name, nothing else:
+///
+/// ```compile_fail
+/// # use alchemy_domain_test::prelude::*;
+/// #[derive(Debug, Signal)]
+/// #[signal(output = bool)]
+/// struct Approval;
+/// ```
+#[cfg(feature = "derive")]
+pub use alchemy_domain_derive::Signal;
+
 /// What a saga declares: a process with steps and waits, keyed by what it
 /// is about, its input, its output and how a run is refused (upstream's
 /// `Saga.make`). Starting it again with the same key is the same run. A
@@ -26,8 +77,10 @@ use std::rc::Rc;
 /// What a run does is another type, as upstream's `toLayer` is another
 /// value: one that [`Executes`] it, which holds what a run keeps, registered
 /// with [`ModelBuilder::saga`](crate::model::ModelBuilder::saga).
-pub trait Saga: Sized + 'static {
-    const NAME: &'static str;
+///
+/// [`#[derive(Saga)]`](macro@Saga) declares it from what differs from the
+/// defaults.
+pub trait Saga: Block + Sized + 'static {
     type Input: Message;
     type Output: Message;
     /// Every way a run is refused: an enum, or [`Never`](crate::message::Never).
@@ -46,9 +99,9 @@ pub trait Executes<S: Saga>: 'static {
     ) -> impl Future<Output = Result<S::Output, S::Rejection>>;
 }
 
-/// Something a saga run waits for, completed from outside with a value.
-pub trait Signal: 'static {
-    const NAME: &'static str;
+/// Something a saga run waits for, completed from outside with a value:
+/// [`#[derive(Signal)]`](macro@Signal) declares it.
+pub trait Signal: Block + 'static {
     type Value: Message;
 }
 

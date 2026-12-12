@@ -31,11 +31,10 @@ pub enum TrialState {
     Expired,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Block)]
 pub struct Trial;
 
 impl Aggregate for Trial {
-    const NAME: &'static str = "Trial";
     type State = TrialState;
     type Event = TrialEvent;
     type Commands = (StartTrial, ConvertTrial, ExpireTrial);
@@ -129,16 +128,9 @@ fn started(event: &TrialEvent) -> bool {
 }
 
 /// Whenever a trial starts, it expires in 14 days unless it converts.
-#[derive(Debug)]
+#[derive(Debug, Policy)]
+#[policy(sources(Trial))]
 pub struct Expiry;
-
-impl Policy for Expiry {
-    const NAME: &'static str = "Expiry";
-
-    fn sources(sources: &mut PolicySources<Self>) {
-        sources.from::<Trial>();
-    }
-}
 
 impl Reacts<Trial> for Expiry {
     async fn react(&self, cx: Effects, trigger: Trigger<Trial>) {
@@ -153,16 +145,9 @@ impl Reacts<Trial> for Expiry {
 }
 
 /// The planted bug: a trial expires in 14 days, converted or not.
-#[derive(Debug)]
+#[derive(Debug, Policy)]
+#[policy(sources(Trial))]
 pub struct ExpiryIgnoringConversion;
-
-impl Policy for ExpiryIgnoringConversion {
-    const NAME: &'static str = "ExpiryIgnoringConversion";
-
-    fn sources(sources: &mut PolicySources<Self>) {
-        sources.from::<Trial>();
-    }
-}
 
 impl Reacts<Trial> for ExpiryIgnoringConversion {
     async fn react(&self, cx: Effects, trigger: Trigger<Trial>) {
@@ -214,15 +199,9 @@ fn trials_whose_expiry_ignores_conversion() -> Model {
 }
 
 /// Sends a trial's welcome email, and ends with its id, or "bounced".
-#[derive(Debug)]
+#[derive(Debug, Saga)]
+#[saga(input = String, output = String)]
 pub struct Onboard;
-
-impl Saga for Onboard {
-    const NAME: &'static str = "Onboard";
-    type Input = String;
-    type Output = String;
-    type Rejection = Never;
-}
 
 impl Executes<Onboard> for Onboard {
     async fn run(&self, cx: Effects, _key: String, email: String) -> Result<String, Never> {

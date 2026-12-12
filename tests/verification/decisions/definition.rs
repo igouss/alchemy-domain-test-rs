@@ -9,7 +9,6 @@ use alchemy_domain_test::prelude::*;
 pub struct DepositTwice;
 
 impl Decision for DepositTwice {
-    const NAME: &'static str = "DepositTwice";
     type Command = Deposit;
     type Reads = Slot<Account>;
     fn reads(cmd: &Deposit) -> String {
@@ -71,16 +70,16 @@ fn a_command_has_one_decider() {
         [DefinitionProblem::TwoDeciders {
             command: "Deposit",
             first: Decider::Aggregate("Account"),
-            second: Decider::Decision("DepositTwice"),
+            second: Decider::Decision("Deposit"),
         }]
     );
 }
 
 /// Lists `Deposit` twice, the second time in a nested list.
+#[derive(Block)]
 pub struct Twins;
 
 impl Aggregate for Twins {
-    const NAME: &'static str = "Twins";
     type State = Balance;
     type Event = AccountEvent;
     type Commands = (Deposit, ((), Deposit));

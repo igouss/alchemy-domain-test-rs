@@ -13,15 +13,8 @@ use alchemy_domain_test::prelude::*;
 ///
 /// No command of the bank starts it: the operator who handles the
 /// customer's request does.
-#[derive(Debug)]
+#[derive(Debug, Saga)]
 pub struct EraseCustomer;
-
-impl Saga for EraseCustomer {
-    const NAME: &'static str = "EraseCustomer";
-    type Input = ();
-    type Output = ();
-    type Rejection = Never;
-}
 
 impl Executes<EraseCustomer> for EraseCustomer {
     async fn run(&self, cx: Effects, customer_id: String, (): ()) -> Result<(), Never> {
