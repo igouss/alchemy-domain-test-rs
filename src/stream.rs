@@ -39,6 +39,17 @@ use std::rc::Rc;
 /// #[stream(name = "Cards")]
 /// struct AccountCard;
 /// ```
+///
+/// A guard it does not have is left out, not written as the default
+/// (`context = ()` or `rejection = Never` is refused):
+///
+/// ```compile_fail
+/// # use alchemy_domain_test::prelude::*;
+/// # use bank_domain::{CardEvent, CurrentActor};
+/// #[derive(Debug, Stream)]
+/// #[stream(event = CardEvent, context = CurrentActor, rejection = Never)]
+/// struct AccountCard;
+/// ```
 #[cfg(feature = "derive")]
 pub use alchemy_domain_derive::Stream;
 

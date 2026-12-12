@@ -48,6 +48,19 @@ use std::rc::Rc;
 /// #[view(state = u32, sources = Account)]
 /// struct Movements;
 /// ```
+///
+/// A guard it does not have is left out, not written as the default, which
+/// would read as a guard (`context = ()` or `rejection = Never` is refused):
+///
+/// ```compile_fail
+/// # use alchemy_domain_test::prelude::*;
+/// # use bank_domain::Account;
+/// #[derive(Debug, View)]
+/// #[view(sources(Account), context = ())]
+/// struct Movements;
+///
+/// impl Folds<Account> for Movements {}
+/// ```
 #[cfg(feature = "derive")]
 pub use alchemy_domain_derive::View;
 

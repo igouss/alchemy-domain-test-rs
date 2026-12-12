@@ -92,8 +92,9 @@ A view that says who reads it declares the request context a client's read is se
 AccountSummary`, below) is registered as it is, `.view(AccountSummary)`; a validator that needs the run's resources
 comes with it, `.view(V.validated_by(make))`, built afresh each run, where the view that is its own validator is the
 one value every run shares. <!-- test: tests/platform/host/reads.rs::a_validator_reads_what_its_run_resolved -->
-A view that declares neither is an `UnguardedView`, which anyone reads: the derive says so, and a view implemented
-by hand says `impl UnguardedView for V {}`. <!-- test: src/read.rs - read::UnguardedView --> <!-- test: src/read.rs - read::UnguardedStream --> A guarded view with no validator does not compile, and the error says
+A view that declares neither is an `UnguardedView`, which anyone reads: the derive says so (and refuses the default
+written out, `context = ()` or `rejection = Never`: a guard it does not have is left out), and a view implemented
+by hand says `impl UnguardedView for V {}`. <!-- test: src/view.rs - view::View (compile fail) --> <!-- test: src/read.rs - read::UnguardedView --> <!-- test: src/read.rs - read::UnguardedStream --> A guarded view with no validator does not compile, and the error says
 what to add (a model defined at run time is refused with `UnvalidatedRead`). <!-- test: src/model/builder.rs - model::builder::ModelBuilder::view (compile fail) --> <!-- test: tests/platform/dynamic/checks.rs::a_view_or_a_stream_that_guards_its_reads_needs_its_validator --> The validator implements `read::ValidatesView<V>`: it judges each read
 from who reads (`read.context()`), how (`read.mode()`), the key and the key's state, or `None` before any event
 reached it: <!-- test: tests/bank/reads.rs::a_view_is_a_security_boundary_owners_and_agents_read_it_others_are_rejected --> <!-- test: tests/bank/reads.rs::only_an_agent_reads_an_accounts_activity --> <!-- test: tests/bank/reads.rs::a_read_after_support_reassigns_the_account_refuses_its_old_owner --> <!-- test: tests/bank/reads.rs::a_key_no_event_reached_is_read_as_nothing -->
