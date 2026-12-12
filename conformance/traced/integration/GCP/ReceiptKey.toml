@@ -1,0 +1,14 @@
+# What became of each case of ReceiptKey.test.ts. The reader cannot read the file, which takes its test functions
+# under another name, so its cases are listed by hand: each title a plain string of the file, in the describe
+# `describe` names, and as many rows as the file has calls of `test`.
+file = "packages/integration-tests/test/GCP/Domain/ReceiptKey.test.ts"
+helper = "test"
+describe = ["Domain receipts signed with Cloud KMS"]
+
+[[case]]
+name = "Domain receipts signed with Cloud KMS a MAC key version inside Cloud KMS passes every receipt case"
+not_ported = "receipts signed with a key"
+
+[[case]]
+name = "Domain receipts signed with Cloud KMS signing keys Cloud KMS wraps pass every receipt case"
+not_ported = "receipts signed with a key"

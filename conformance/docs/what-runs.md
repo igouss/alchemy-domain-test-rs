@@ -29,7 +29,8 @@ package, which `upstream:tag` links in.
 in scope (by glob) and which are not ported whole, each with the phrase that says why, of one of the three
 lists [`docs/what-is-not-ported.md`](../../docs/what-is-not-ported.md) links; the tables of
 [`../traced/`](../traced/), one per upstream file, trace each other case that does not pass on the wasm
-runtime to the Rust tests that pin it, to what is not ported, or both. `cargo xtask gates full` (its
+runtime to the Rust tests that pin it, to what is not ported, or both, and list the cases by hand of a file the
+gate cannot read. `cargo xtask gates full` (its
 `traced` check) holds every case to one of those.
 
 Verify-suite baseline (IMPL=upstream, from `.upstream/v2.0.0-beta.88`): 98 passed and 10 failed,

@@ -4,6 +4,8 @@
 //! title that is not a plain string, `.each`, a test call in a loop, a condition or a
 //! function, tests an imported file declares) is a problem at its line: it never guesses.
 
+use std::collections::BTreeSet;
+
 /// A token of the text, at its line.
 #[derive(Clone, Debug, PartialEq)]
 enum Token {
@@ -101,6 +103,38 @@ pub(crate) fn read(text: &str) -> Read {
         at += 1;
     }
     read
+}
+
+/// The plain strings of `text`: each string, and each template with no `${}`, its escapes read.
+pub(crate) fn strings(text: &str) -> BTreeSet<String> {
+    (tokens(text).into_iter())
+        .filter_map(|(_, token)| match token {
+            Token::Text(text) => text,
+            _ => None,
+        })
+        .collect()
+}
+
+/// How many times `text` calls the function `name` (a member's path, as `test.provider`): the
+/// name before a `(`, neither a member of something else (after a `.`) nor a function's
+/// declaration.
+pub(crate) fn calls(text: &str, name: &str) -> usize {
+    let tokens = tokens(text);
+    let parts: Vec<&str> = name.split('.').collect();
+    let call: Vec<Token> = (parts.iter().enumerate())
+        .flat_map(|(at, part)| {
+            let after = if at + 1 == parts.len() { '(' } else { '.' };
+            [Token::Ident((*part).to_string()), Token::Punct(after)]
+        })
+        .collect();
+    let called = |at: &usize| {
+        let before = at.checked_sub(1).map(|before| &tokens[before].1);
+        let window = tokens.get(*at..*at + call.len()).map(|window| window.iter().map(|(_, t)| t));
+        window.is_some_and(|window| window.eq(call.iter()))
+            && !matches!(before, Some(Token::Punct('.')))
+            && !matches!(before, Some(Token::Ident(word)) if word == "function")
+    };
+    (0..tokens.len()).filter(called).count()
 }
 
 /// A test call read: where reading goes on, and its title and whether it is a describe. With a
@@ -367,4 +401,41 @@ fn past_regex(chars: &[char], mut at: usize) -> usize {
         at += 1;
     }
     at
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const HELPER: &str = r#"
+const scenario = (name: string, run: Run) => it.effect(name, () => run());
+function scenario2(name: string) {}
+describe("Domain backfill (simulated)", () => {
+  scenario("one source, one key", (sim) => backfill(sim, 1));
+  scenario(
+    `a hot key`,
+    (sim) => sim.scenario("not a call of the helper"),
+  );
+  scenario(`${"templated"}`, (sim) => sim);
+});
+"#;
+
+    #[test]
+    fn a_helpers_calls_are_counted_and_not_its_declaration_nor_another_values_member() {
+        assert_eq!(calls(HELPER, "scenario"), 3);
+        assert_eq!(calls("function scenario(name) {}\nscenario('a')", "scenario"), 1);
+        let provided =
+            "test.provider('a', f);\ntest('b');\nx.test.provider('c');\ntest.provider.skip('d')";
+        assert_eq!(calls(provided, "test.provider"), 1);
+        assert_eq!(calls(provided, "test"), 1);
+    }
+
+    #[test]
+    fn the_plain_strings_are_read_and_a_template_with_a_substitution_is_not() {
+        let strings = strings(HELPER);
+        for plain in ["Domain backfill (simulated)", "one source, one key", "a hot key"] {
+            assert!(strings.contains(plain), "{plain:?} is not read");
+        }
+        assert!(!strings.iter().any(|string| string.contains("templated")));
+    }
 }

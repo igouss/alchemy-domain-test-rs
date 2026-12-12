@@ -1,0 +1,35 @@
+# What became of each case of Backfill.test.ts. The reader cannot read the file, which takes its test functions
+# under another name and makes each case with `test.provider`, so its cases are listed by hand: each title a
+# plain string of the file, in the describe `describe` names, and as many rows as the file has calls of
+# `test.provider`.
+file = "packages/integration-tests/test/Cloudflare/Domain/Backfill.test.ts"
+helper = "test.provider"
+describe = ["a deploy and its backfill"]
+
+[[case]]
+name = "a deploy and its backfill a deploy waits for the backfill and reports its progress, and the same deploy again changes nothing"
+not_ported = "hosting on a platform (Durable Objects, Cloudflare, AWS, GCP, Effect Cluster, a deployed server)"
+
+[[case]]
+name = "a deploy and its backfill the first deploy after a destroy waits on a backfill whose Workflow it just created, and deploying again succeeds"
+not_ported = "hosting on a platform (Durable Objects, Cloudflare, AWS, GCP, Effect Cluster, a deployed server)"
+
+[[case]]
+name = "a deploy and its backfill a deploy that times out leaves the backfill running, and the next deploy waits for it"
+not_ported = "hosting on a platform (Durable Objects, Cloudflare, AWS, GCP, Effect Cluster, a deployed server)"
+
+[[case]]
+name = "a deploy and its backfill an interrupted deploy leaves the backfill running, and the next deploy waits for it"
+not_ported = "hosting on a platform (Durable Objects, Cloudflare, AWS, GCP, Effect Cluster, a deployed server)"
+
+[[case]]
+name = "a deploy and its backfill a version bump while a backfill runs rebuilds the view from the history"
+not_ported = "hosting on a platform (Durable Objects, Cloudflare, AWS, GCP, Effect Cluster, a deployed server)"
+
+[[case]]
+name = "a deploy and its backfill removing a view while it backfills stops it, and adding it back rebuilds it"
+not_ported = "hosting on a platform (Durable Objects, Cloudflare, AWS, GCP, Effect Cluster, a deployed server)"
+
+[[case]]
+name = "a deploy and its backfill a view that reads more sources without a version bump fails the deploy, and a bump rebuilds it"
+not_ported = "hosting on a platform (Durable Objects, Cloudflare, AWS, GCP, Effect Cluster, a deployed server)"

@@ -6,38 +6,41 @@
 use crate::cases::{self, Read};
 use crate::not_ported::{Lists, PerList};
 use crate::process::{command, read};
-use crate::rules::{Found, has_extension};
+use crate::rules::Found;
+use crate::tables::{self, Table, strings, text};
 use crate::traced::Listed;
 use crate::tree::git;
 use crate::{Fallible, root};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::path::Path;
 use std::time::SystemTime;
-use toml_edit::{DocumentMut, Item, Table};
+use toml_edit::{DocumentMut, Item};
 
 /// How many cases there are, and in each state: a case traced to what is not ported counts in
-/// the list its phrase is in.
+/// the list its phrase is in, a planned one in its step.
 #[derive(Default)]
 pub(crate) struct Counts {
     cases: usize,
     on_wasm: usize,
     /// Rows that name only tests.
-    tests: usize,
+    pub(crate) tests: usize,
     /// Rows that name only a phrase of what is not ported.
-    not_ported: PerList,
+    pub(crate) not_ported: PerList,
     /// Rows that name tests and a phrase.
-    both: PerList,
+    pub(crate) both: PerList,
     /// Files not ported whole, by their group's phrase.
     whole_files: PerList,
+    /// Of them, the files the reader cannot read.
+    unread: usize,
 }
 
 impl std::fmt::Display for Counts {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let Counts { cases, on_wasm, tests, not_ported, both, whole_files } = self;
+        let Counts { cases, on_wasm, tests, not_ported, both, whole_files, unread } = self;
         write!(
             f,
             "cases={cases} (on wasm {on_wasm}; tests {tests}; not ported: {not_ported}; both: \
-             {both}), files not ported whole: {whole_files}"
+             {both}), files not ported whole: {whole_files} (unread {unread})"
         )
     }
 }
@@ -46,8 +49,9 @@ impl std::fmt::Display for Counts {
 struct Scope {
     commit: String,
     globs: Vec<String>,
-    /// Each glob of files not ported whole, with the phrase that says why.
-    not_ported: Vec<(String, String)>,
+    /// Each glob of files not ported whole, with the phrase that says why, and whether its
+    /// files are ones the reader cannot read.
+    not_ported: Vec<(String, String, bool)>,
 }
 
 /// The cases of the upstream files the conformance run executed, each with whether it passed on
@@ -70,9 +74,10 @@ pub(crate) fn traced(files: &[String], start: SystemTime) -> Fallible<(Found, Co
         found.push(format!("upstream.toml: scope {glob} matches no file"));
     }
     let lists = Lists::read()?;
-    let mut whole: BTreeMap<&str, &str> = BTreeMap::new();
-    let mut whole_files = PerList::default();
-    for (glob, phrase) in &scope.not_ported {
+    let tables = Table::read_all(files)?;
+    let mut counts = Counts::default();
+    let mut whole: BTreeMap<&str, bool> = BTreeMap::new();
+    for (glob, phrase, unread) in &scope.not_ported {
         let matched: Vec<&String> = in_scope.iter().filter(|file| matches(glob, file)).collect();
         if matched.is_empty() {
             found.push(format!("upstream.toml: not_ported {glob} matches no file in scope"));
@@ -82,10 +87,11 @@ pub(crate) fn traced(files: &[String], start: SystemTime) -> Fallible<(Found, Co
             found.push(format!("upstream.toml: {problem}"));
         }
         for file in matched {
-            if whole.insert(file, phrase).is_some() {
-                found.push(format!("upstream.toml: {file} is not ported by two globs"));
-            } else if let Ok(list) = list {
-                whole_files.add(list);
+            if whole.insert(file, *unread).is_some() {
+                found.push(format!("upstream.toml: {file} is not ported whole by two globs"));
+            } else if let Ok(list) = &list {
+                counts.whole_files.add(list.clone());
+                counts.unread += usize::from(*unread);
             }
         }
     }
@@ -94,15 +100,24 @@ pub(crate) fn traced(files: &[String], start: SystemTime) -> Fallible<(Found, Co
     }
     let mut cases: BTreeMap<(String, String), bool> = BTreeMap::new();
     for file in &in_scope {
-        if whole.contains_key(file.as_str()) {
-            let ported = run.cases.get(file).is_some_and(|cases| cases.iter().any(|(_, on)| *on));
-            if ported {
-                found.push(format!("{file}: not ported whole, and a case of it passes on wasm"));
-            }
+        let text = show(&run.repo, &scope.commit, file)?;
+        let read_here = cases::read(&text);
+        let problems = problems_of(&run.repo, &scope.commit, file, &read_here)?;
+        if let Some(unread) = whole.get(file.as_str()) {
+            whole_file(file, &run, &problems, *unread, &mut found);
             continue;
         }
-        let read_here = cases::read(&show(&run.repo, &scope.commit, file)?);
-        let named = if let Some(ran) = run.cases.get(file) {
+        let by_hand = (tables.iter().find(|table| table.file == *file))
+            .and_then(|table| table.listed_by_hand(&text, &mut found));
+        let named = if let Some(names) = by_hand {
+            if run.cases.contains_key(file) {
+                found.push(format!("{file}: listed by hand, and run by conformance"));
+            }
+            if problems.is_empty() {
+                found.push(format!("{file}: listed by hand, and the reader reads it"));
+            }
+            names.into_iter().map(|name| (name, false)).collect()
+        } else if let Some(ran) = run.cases.get(file) {
             let mut ran_names: Vec<&String> = ran.iter().map(|(name, _)| name).collect();
             let mut read_names: Vec<&String> = read_here.cases.iter().collect();
             ran_names.sort();
@@ -112,7 +127,7 @@ pub(crate) fn traced(files: &[String], start: SystemTime) -> Fallible<(Found, Co
             }
             ran.clone()
         } else {
-            problems_of(&run.repo, &scope.commit, file, &read_here, &mut found)?;
+            found.extend(problems.iter().map(|problem| format!("{file}: {problem}")));
             read_here.cases.into_iter().map(|name| (name, false)).collect()
         };
         for (name, on_wasm) in named {
@@ -121,29 +136,35 @@ pub(crate) fn traced(files: &[String], start: SystemTime) -> Fallible<(Found, Co
             }
         }
     }
-    let mut counts = Counts {
-        cases: cases.len(),
-        on_wasm: cases.values().filter(|on_wasm| **on_wasm).count(),
-        whole_files,
-        ..Counts::default()
-    };
-    rows(files, &listed, &cases, &whole, &lists, &mut found, &mut counts)?;
+    counts.cases = cases.len();
+    counts.on_wasm = cases.values().filter(|on_wasm| **on_wasm).count();
+    tables::rows(&tables, &listed, &cases, &whole, &lists, &mut found, &mut counts)?;
     Ok((found, counts))
 }
 
-/// What keeps the cases of `file`, read from its text, from being all its cases.
-fn problems_of(
-    repo: &str,
-    commit: &str,
-    file: &str,
-    read_here: &Read,
-    found: &mut Found,
-) -> Fallible<()> {
-    for problem in &read_here.problems {
-        found.push(format!("{file}: {problem}"));
+/// A file not ported whole: no case of it passes on wasm, and the reader reads it (`problems`,
+/// what keeps it from reading it, is empty), unless its group lists it `unread`, and then the
+/// reader cannot.
+fn whole_file(file: &str, run: &Run, problems: &[String], unread: bool, found: &mut Found) {
+    let ported = run.cases.get(file).is_some_and(|cases| cases.iter().any(|(_, on)| *on));
+    if ported {
+        found.push(format!("{file}: not ported whole, and a case of it passes on wasm"));
     }
+    match (unread, problems.first()) {
+        (true, None) => found.push(format!("{file}: listed unread, and the reader reads it")),
+        (false, Some(problem)) => found.push(format!(
+            "{file}: not ported whole, and the reader cannot read it ({problem}): list its cases by \
+             hand in a table of conformance/traced/"
+        )),
+        _ => {}
+    }
+}
+
+/// What keeps the cases of `file`, read from its text, from being all its cases.
+fn problems_of(repo: &str, commit: &str, file: &str, read_here: &Read) -> Fallible<Vec<String>> {
+    let mut problems = read_here.problems.clone();
     if read_here.cases.is_empty() {
-        found.push(format!("{file}: no test call read"));
+        problems.push("no test call read".to_string());
     }
     let dir = Path::new(file).parent().unwrap_or(Path::new(""));
     for import in &read_here.imports {
@@ -153,99 +174,28 @@ fn problems_of(
             let Some(text) = show_if_present(repo, commit, &candidate)? else { continue };
             let imported = cases::read(&text);
             if !imported.cases.is_empty() || !imported.problems.is_empty() {
-                found.push(format!("{file}: imports {candidate}, which declares tests"));
+                problems.push(format!("imports {candidate}, which declares tests"));
             }
             break;
         }
     }
-    Ok(())
-}
-
-/// Each row of `conformance/traced/`, against the cases.
-fn rows(
-    files: &[String],
-    listed: &Listed,
-    cases: &BTreeMap<(String, String), bool>,
-    whole: &BTreeMap<&str, &str>,
-    lists: &Lists,
-    found: &mut Found,
-    counts: &mut Counts,
-) -> Fallible<()> {
-    let mut traced = BTreeSet::new();
-    let mut traced_files = BTreeSet::new();
-    let tables =
-        files.iter().filter(|f| f.starts_with("conformance/traced/") && has_extension(f, "toml"));
-    for table in tables {
-        let doc = std::fs::read_to_string(root()?.join(table))?.parse::<DocumentMut>()?;
-        let file =
-            doc.get("file").and_then(Item::as_str).ok_or_else(|| format!("{table}: no file"))?;
-        if whole.contains_key(file) {
-            found.push(format!("{table}: {file} is not ported whole"));
-        }
-        if !traced_files.insert(file.to_string()) {
-            found.push(format!("{table}: another table traces {file}"));
-        }
-        for row in
-            doc.get("case").and_then(Item::as_array_of_tables).iter().flat_map(|rows| rows.iter())
-        {
-            let case = (file.to_string(), text(row, "name", table)?);
-            let shown = format!("{table}: {:?}", case.1);
-            match cases.get(&case) {
-                None => found.push(format!("{shown}: no case of {file} at the pinned commit")),
-                Some(true) => found.push(format!("{shown}: it passes on the wasm runtime")),
-                Some(false) => {}
-            }
-            if !traced.insert(case) {
-                found.push(format!("{shown}: traced twice"));
-            }
-            let tests = row.get("tests").and_then(Item::as_array);
-            let phrase = row.get("not_ported").and_then(Item::as_str);
-            match (tests.is_some_and(|tests| !tests.is_empty()), phrase.map(|p| lists.of(p))) {
-                (false, None) => found.push(format!("{shown}: no tests and no not_ported")),
-                (true, None) => counts.tests += 1,
-                (_, Some(Err(problem))) => found.push(format!("{shown}: {problem}")),
-                (false, Some(Ok(list))) => counts.not_ported.add(list),
-                (true, Some(Ok(list))) => counts.both.add(list),
-            }
-            for test in tests.iter().flat_map(|tests| tests.iter()) {
-                let test =
-                    test.as_str().ok_or_else(|| format!("{shown}: a test that is not a string"))?;
-                if let Some(problem) = listed.problem(test)? {
-                    found.push(format!("{shown}: {problem}"));
-                }
-            }
-        }
-    }
-    for ((file, name), _) in
-        cases.iter().filter(|(case, on_wasm)| !**on_wasm && !traced.contains(*case))
-    {
-        found.push(format!("{file}: {name:?} passes on no wasm run and is traced in no table"));
-    }
-    Ok(())
+    Ok(problems)
 }
 
 fn scope() -> Fallible<Scope> {
     let path = "conformance/upstream.toml";
     let doc = std::fs::read_to_string(root()?.join(path))?.parse::<DocumentMut>()?;
     let commit = doc.get("commit").and_then(Item::as_str).ok_or(format!("{path}: no commit"))?;
-    let strings = |item: Option<&Item>| -> Fallible<Vec<String>> {
-        let array =
-            item.and_then(Item::as_array).ok_or(format!("{path}: a list that is not one"))?;
-        array
-            .iter()
-            .map(|glob| {
-                Ok(glob.as_str().ok_or(format!("{path}: a glob that is not a string"))?.to_string())
-            })
-            .collect()
-    };
-    let globs = strings(doc.get("scope"))?;
+    let globs = strings(Some(doc.get("scope").ok_or(format!("{path}: no scope"))?), path)?;
     let mut not_ported = Vec::new();
     for group in
         doc.get("not_ported").and_then(Item::as_array_of_tables).iter().flat_map(|g| g.iter())
     {
         let why = text(group, "why", path)?;
-        for glob in strings(group.get("files"))? {
-            not_ported.push((glob, why.clone()));
+        for (key, unread) in [("files", false), ("unread", true)] {
+            for glob in strings(group.get(key), path)? {
+                not_ported.push((glob, why.clone(), unread));
+            }
         }
     }
     Ok(Scope { commit: commit.to_string(), globs, not_ported })
@@ -344,9 +294,4 @@ fn name_matches(glob: &str, name: &str) -> bool {
                 .any(|at| name_matches(after, &name[at..]))
         }),
     }
-}
-
-fn text(row: &Table, key: &str, source: &str) -> Fallible<String> {
-    let value = row.get(key).and_then(Item::as_str);
-    Ok(value.ok_or_else(|| format!("{source}: a row with no {key}"))?.to_string())
 }

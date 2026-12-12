@@ -1,0 +1,31 @@
+# What became of each case of Plan.test.ts. The reader cannot read the file, which takes its test functions
+# under another name and makes each case with `test.provider`, so its cases are listed by hand: each title a
+# plain string of the file, in the describe `describe` names, and as many rows as the file has calls of
+# `test.provider`.
+file = "packages/integration-tests/test/Cloudflare/Domain/Plan.test.ts"
+helper = "test.provider"
+describe = ["a model in a plan"]
+
+[[case]]
+name = "a model in a plan a model binds its one class, and the classes it moves out of only ride along as exports"
+not_ported = "hosting on a platform (Durable Objects, Cloudflare, AWS, GCP, Effect Cluster, a deployed server)"
+
+[[case]]
+name = "a model in a plan a deployed model plans no change"
+not_ported = "hosting on a platform (Durable Objects, Cloudflare, AWS, GCP, Effect Cluster, a deployed server)"
+
+[[case]]
+name = "a model in a plan a model's migration Workflow is in the model's jurisdiction (#3871)"
+not_ported = "hosting on a platform (Durable Objects, Cloudflare, AWS, GCP, Effect Cluster, a deployed server)"
+
+[[case]]
+name = "a model in a plan a model's backfill Workflow is in the model's jurisdiction (#3321)"
+not_ported = "hosting on a platform (Durable Objects, Cloudflare, AWS, GCP, Effect Cluster, a deployed server)"
+
+[[case]]
+name = "a model in a plan a Worker yielded twice still exports its models' classes (#3856)"
+not_ported = "hosting on a platform (Durable Objects, Cloudflare, AWS, GCP, Effect Cluster, a deployed server)"
+
+[[case]]
+name = "a model in a plan a Worker yielded and bound in another Worker's env still exports its models' classes (#3856)"
+not_ported = "hosting on a platform (Durable Objects, Cloudflare, AWS, GCP, Effect Cluster, a deployed server)"

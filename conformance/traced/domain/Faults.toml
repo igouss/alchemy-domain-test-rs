@@ -5,15 +5,15 @@ file = "packages/domain/test/Faults.test.ts"
 [[case]]
 name = "two reactions to one event run in either order"
 tests = ["tests/verification/upstream/walks.rs::a_rule_one_order_of_two_reactions_breaks_is_found_by_walks_and_not_by_the_search"]
-not_ported = "**Fault injection** in `Verify`"
+not_ported = "Fault injection in `Verify`"
 
 [[case]]
 name = "an event delivered twice is handled twice, and only the kernel's command ids make that safe"
-not_ported = "**Fault injection** in `Verify`"
+not_ported = "Fault injection in `Verify`"
 
 [[case]]
 name = "a command a policy sent once is not run again when its event comes again"
-not_ported = "**Fault injection** in `Verify`"
+not_ported = "Fault injection in `Verify`"
 
 [[case]]
 name = "a saga's step written with the library's functions is searched as the plain one is"

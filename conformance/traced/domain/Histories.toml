@@ -4,24 +4,24 @@ file = "packages/domain/test/Histories.test.ts"
 
 [[case]]
 name = "a model's rewrites and compactions are proved, and run in every sequence"
-not_ported = "**Rewrites and compactions inside `Verify`'s sequences**"
+not_ported = "Rewrites and compactions inside `Verify`'s sequences"
 
 [[case]]
 name = "a view that reads a roll-up as less than its events is shown the sequence"
-not_ported = "**Rewrites and compactions inside `Verify`'s sequences**"
+not_ported = "Rewrites and compactions inside `Verify`'s sequences"
 
 [[case]]
 name = "a rewrite that breaks an invariant is shown the sequence it breaks it after"
-not_ported = "**Rewrites and compactions inside `Verify`'s sequences**"
+not_ported = "Rewrites and compactions inside `Verify`'s sequences"
 
 [[case]]
 name = "a rewrite no proof covers is checked in every sequence"
-not_ported = "**Rewrites and compactions inside `Verify`'s sequences**"
+not_ported = "Rewrites and compactions inside `Verify`'s sequences"
 
 [[case]]
 name = "a roll-up that loses state is refused in a sequence, and the proof says which state"
-not_ported = "**Rewrites and compactions inside `Verify`'s sequences**"
+not_ported = "Rewrites and compactions inside `Verify`'s sequences"
 
 [[case]]
 name = "without a story runner, what is not proved is not looked at"
-not_ported = "**Rewrites and compactions inside `Verify`'s sequences**"
+not_ported = "Rewrites and compactions inside `Verify`'s sequences"

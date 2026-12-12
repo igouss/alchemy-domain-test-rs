@@ -1,0 +1,8 @@
+# What became of each case of FirstDelivery.bench.test.ts. The reader cannot read the file, which takes its test functions
+# under another name, so its cases are listed by hand: each title a plain string of the file, and as many rows as the file has calls of `test`.
+file = "packages/integration-tests/test/Cloudflare/Domain/FirstDelivery.bench.test.ts"
+helper = "test"
+
+[[case]]
+name = "new instances reach a new projection key promptly"
+not_ported = "hosting on a platform (Durable Objects, Cloudflare, AWS, GCP, Effect Cluster, a deployed server)"

@@ -1,0 +1,16 @@
+# What became of each case of integ.test.ts. The reader cannot read the file, which takes its test functions
+# under another name, so its cases are listed by hand: each title a plain string of the file, and as many rows as the file has calls of `test`.
+file = "examples/cloudflare-ai-issues/test/integ.test.ts"
+helper = "test"
+
+[[case]]
+name = "asking about an issue takes a signed-in maintainer"
+not_ported = "AI blocks"
+
+[[case]]
+name = "the app's Worker serves the page and its script"
+not_ported = "AI blocks"
+
+[[case]]
+name = "the page reports an issue, follows the real agent, replies, and resumes after a refresh"
+not_ported = "AI blocks"

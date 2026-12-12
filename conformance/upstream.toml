@@ -5,7 +5,12 @@
 # state: it passes on the wasm runtime in the conformance run; or a table of conformance/traced/ traces it
 # to the Rust tests that pin it, to a phrase of one of the lists docs/what-is-not-ported.md links, or both;
 # or its whole file is not ported, by a `not_ported` group below, whose `why` is a phrase of one of those
-# lists. A file is not ported whole only when none of its cases is: then its cases are not read.
+# lists. A file is not ported whole only when every case of it is not ported for its group's reason. The
+# reader reads each file of a group's `files`, and the gate holds it to that. A file the reader cannot read
+# is listed case by case, by hand, in a table of conformance/traced/, when each of its cases is a call of one
+# helper with a plain title in one chain of describes. Its `unread` are the files that form cannot list
+# either (their cases are made in a loop or by a module they import, or by more than one helper): their cases
+# are not known, the gate fails one the reader reads, and its line counts them.
 commit = "d34f7d08a0dbb2c6c28938ed5df5db81fc8bbd9f"
 scope = [
   "packages/domain/test/**/*.test.ts",
@@ -20,9 +25,6 @@ scope = [
 [[not_ported]]
 why = "the prover's interpreter of `decide`, `evolve` and rules"
 files = [
-  "packages/domain/test/Conformance.*.test.ts",
-  "packages/domain/test/Dual.*.test.ts",
-  "packages/domain/test/Misuse.*.test.ts",
   "packages/domain/test/models/*.test.ts",
   "packages/domain/test/Excluded.test.ts",
   "packages/domain/test/Interpreter.test.ts",
@@ -31,13 +33,18 @@ files = [
   "packages/domain/test/Merged.test.ts",
   "packages/domain/test/Messages.test.ts",
   "packages/domain/test/Modules.test.ts",
-  "packages/domain/test/Page.test.ts",
   "packages/domain/test/Shapes.test.ts",
-  "packages/domain/test/Surface.test.ts",
   "packages/domain/test/Timeline.test.ts",
   "packages/domain/test/Value.test.ts",
   "packages/domain/test/Waiting.test.ts",
   "examples/cloudflare-domain/packages/domain/test/Consumer.test.ts",
+]
+unread = [
+  "packages/domain/test/Conformance.*.test.ts",
+  "packages/domain/test/Dual.*.test.ts",
+  "packages/domain/test/Misuse.*.test.ts",
+  "packages/domain/test/Page.test.ts",
+  "packages/domain/test/Surface.test.ts",
 ]
 
 [[not_ported]]
@@ -52,7 +59,7 @@ files = [
 
 [[not_ported]]
 why = "a client's live reads"
-files = ["packages/integration-tests/test/Domain/LiveReads.test.ts", "packages/integration-tests/test/Domain/ReadInterrupt.test.ts"]
+unread = ["packages/integration-tests/test/Domain/LiveReads.test.ts", "packages/integration-tests/test/Domain/ReadInterrupt.test.ts"]
 
 [[not_ported]]
 why = "A read's `where` filter."
@@ -60,7 +67,26 @@ files = ["packages/integration-tests/test/Domain/Filter.test.ts"]
 
 [[not_ported]]
 why = "AI blocks"
-files = ["packages/integration-tests/test/AI/**/*.test.ts", "packages/integration-tests/test/Domain/Ai.test.ts", "examples/cloudflare-ai-issues/test/*.test.ts"]
+files = [
+  "packages/integration-tests/test/AI/CodeMode.test.ts",
+  "packages/integration-tests/test/AI/Declarations.test.ts",
+  "packages/integration-tests/test/AI/Host.test.ts",
+  "packages/integration-tests/test/AI/OpenCodeLive.unit.test.ts",
+  "packages/integration-tests/test/AI/PiLive.unit.test.ts",
+  "packages/integration-tests/test/AI/Process.test.ts",
+  "packages/integration-tests/test/AI/ProviderModels.unit.test.ts",
+  "packages/integration-tests/test/AI/ToolCapabilities.test.ts",
+  "packages/integration-tests/test/Domain/Ai.test.ts",
+  "examples/cloudflare-ai-issues/test/App.test.ts",
+  "examples/cloudflare-ai-issues/test/Board.story.test.ts",
+  "examples/cloudflare-ai-issues/test/Board.verify.test.ts",
+]
+unread = [
+  "packages/integration-tests/test/AI/CodingTools.test.ts",
+  "packages/integration-tests/test/AI/EffectCluster.test.ts",
+  "packages/integration-tests/test/AI/ProcessHarness.test.ts",
+  "packages/integration-tests/test/AI/Rivet.test.ts",
+]
 
 [[not_ported]]
 why = "client bindings (Effect UI, Foldkit, and the examples' web apps, with their UI stories)"
@@ -74,31 +100,30 @@ files = [
 
 [[not_ported]]
 why = "hosting on a platform (Durable Objects, Cloudflare, AWS, GCP, Effect Cluster, a deployed server)"
-files = [
-  "packages/integration-tests/test/Cloudflare/Domain/**/*.test.ts",
+unread = [
+  "packages/integration-tests/test/Cloudflare/Domain/Batch.test.ts",
+  "packages/integration-tests/test/Cloudflare/Domain/CatchUp*.test.ts",
+  "packages/integration-tests/test/Cloudflare/Domain/Conformance*.test.ts",
+  "packages/integration-tests/test/Cloudflare/Domain/Isolation.test.ts",
+  "packages/integration-tests/test/Cloudflare/Domain/Latency.bench.test.ts",
+  "packages/integration-tests/test/Cloudflare/Domain/Lazy.test.ts",
+  "packages/integration-tests/test/Cloudflare/Domain/Move.test.ts",
+  "packages/integration-tests/test/Cloudflare/Domain/Upgrade.test.ts",
+  "packages/integration-tests/test/Cloudflare/Domain/Version.test.ts",
   "packages/integration-tests/test/Cluster/Domain*.test.ts",
   "packages/integration-tests/test/Domain/DurableObjects.test.ts",
   "packages/integration-tests/test/Domain/DecisionDurableObjects.test.ts",
-  "examples/*domain*/test/integ.test.ts",
+  "examples/cloudflare-domain/test/integ.test.ts",
 ]
 
 [[not_ported]]
 why = "what a deploy does to a hosted model"
-files = ["packages/integration-tests/test/Domain/Backfill.test.ts", "packages/integration-tests/test/Domain/Lazy.test.ts"]
+files = ["packages/integration-tests/test/Domain/Lazy.test.ts"]
 
 [[not_ported]]
 why = "a view's or a projection's `version`"
 files = ["packages/integration-tests/test/Domain/Version.test.ts"]
 
 [[not_ported]]
-why = "receipts signed with a key"
-files = ["packages/integration-tests/test/*/Domain/ReceiptKey.test.ts"]
-
-[[not_ported]]
 why = "the live vault (`VaultLive`, AES-256-GCM, key stores and key wraps)"
-files = [
-  "packages/integration-tests/test/Domain/VaultIntermediateKey.test.ts",
-  "packages/integration-tests/test/Domain/VaultSql.test.ts",
-  "packages/integration-tests/test/AWS/Domain/Vault.test.ts",
-  "packages/integration-tests/test/GCP/Domain/Vault.test.ts",
-]
+files = ["packages/integration-tests/test/Domain/VaultIntermediateKey.test.ts"]

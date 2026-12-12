@@ -9,6 +9,7 @@ mod gates;
 mod not_ported;
 mod process;
 mod rules;
+mod tables;
 mod traced;
 mod tree;
 mod upstream;

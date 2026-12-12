@@ -1,0 +1,19 @@
+# What became of each case of Move.resume.test.ts. The reader cannot read the file, which takes its test functions
+# under another name and makes each case with `test.provider`, so its cases are listed by hand: each title a
+# plain string of the file, in the describe `describe` names, and as many rows as the file has calls of
+# `test.provider`.
+file = "packages/integration-tests/test/Cloudflare/Domain/Move.resume.test.ts"
+helper = "test.provider"
+describe = ["resuming a Domain's move to one class"]
+
+[[case]]
+name = "resuming a Domain's move to one class an upgrade deploy killed partway is finished by the next one, while an account is written"
+not_ported = "hosting on a platform (Durable Objects, Cloudflare, AWS, GCP, Effect Cluster, a deployed server)"
+
+[[case]]
+name = "resuming a Domain's move to one class an upgrade deploy that stops waiting for the move fails, and the next one finishes it"
+not_ported = "hosting on a platform (Durable Objects, Cloudflare, AWS, GCP, Effect Cluster, a deployed server)"
+
+[[case]]
+name = "resuming a Domain's move to one class an upgrade deploy with a bug fails, and the fixed code finishes the move"
+not_ported = "hosting on a platform (Durable Objects, Cloudflare, AWS, GCP, Effect Cluster, a deployed server)"

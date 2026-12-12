@@ -111,6 +111,8 @@ mod guides {
     struct Conventions;
     #[doc = include_str!("../docs/decisions.md")]
     struct Decisions;
+    #[doc = include_str!("../docs/differences-from-upstream.md")]
+    struct DifferencesFromUpstream;
     #[doc = include_str!("../docs/models-defined-at-run-time.md")]
     struct ModelsDefinedAtRunTime;
     #[doc = include_str!("../docs/not-ported-not-applicable.md")]

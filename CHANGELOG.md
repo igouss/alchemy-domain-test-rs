@@ -159,7 +159,12 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
   commit) passes on the wasm runtime, is traced to the Rust tests that pin it or to a phrase of one of the three
   lists of what is not ported (planned, not applicable to a Rust test library, Rust idioms: the gate counts the
   cases each holds) (`conformance/traced/`, one table per upstream file), or is in a file not ported whole; failure texts
-  are pinned whole, those of several lines in files (`UPDATE_SNAPSHOTS=1` rewrites them). See CONTRIBUTING.md.
+  are pinned whole, those of several lines in files (`UPDATE_SNAPSHOTS=1` rewrites them). See CONTRIBUTING.md. The
+  planned cases are counted by the step of the plan that ports them, the section of `docs/not-ported-planned.md`
+  their phrase is in. A file the reader of upstream's tests cannot read is traced case by case in a table that lists
+  them by hand (each title a string of the file, a row per call of the helper that makes a case); the files that
+  form cannot list either stay not ported whole, listed `unread`: their cases are not known, and the gate counts
+  them.
 - **The todo service's reference model is the example's**: `todo_service::todo_model()` is the event-sourced todo
   list a `Verify::driver` run checks the service against.
 - Apache-2.0. MSRV 1.90 (the example bank domain and the prover's tests need 1.91). The `derive` feature (on by
@@ -167,19 +172,4 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
 
 ### Differences from upstream
 
-- Rust types are the schema: no Schema values, JSON forms, tag decoding or key schemas, and the definition
-  checks about them are not ported. Keys are strings.
-- Not ported: Apis, CLIs, MCP tools, AI blocks, hosting on a platform (Durable Objects, a deployed server),
-  `TwoPhase`, the live vault, projection `Options` (`version`, `batch`), query `atLeast`, middleware (a command
-  or a query declares the request context it would provide),
-  live reads of a view or a stream (`watch`, `events`), and the prover of decisions, relations, rewrites and
-  compactions (those are checked, not proved). See "What is not ported".
-- A step, a send, a query or a read made without the request context it declares dies as it runs, naming it;
-  upstream refuses it at compile time. See "What is not ported".
-- `Verify` sends the command values it is given rather than values a solver picks from the code, and runs
-  every policy (no `allow.skipped`); a search whose budget runs out fails.
-- Beyond upstream: drivers, `App`, black-box stories on any driver, `holds` and `Probe`, and
-  `Verify::driver`. See "Beyond upstream".
-- `Int` arithmetic that overflows or divides by zero panics with a message of its own ("Int addition
-  overflowed"), the same on a concrete value and in a proof.
-- A wasm number past ±(2^53 − 1) is an `INVALID` error rather than a rounded or clamped value.
+See [docs/differences-from-upstream.md](docs/differences-from-upstream.md).

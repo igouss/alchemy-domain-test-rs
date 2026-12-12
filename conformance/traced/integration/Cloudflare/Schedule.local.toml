@@ -1,0 +1,10 @@
+# What became of each case of Schedule.local.test.ts. The reader cannot read the file, which takes its test functions
+# under another name and makes each case with `test.provider`, so its cases are listed by hand: each title a
+# plain string of the file, and as many rows as the file has calls of
+# `test.provider`.
+file = "packages/integration-tests/test/Cloudflare/Domain/Schedule.local.test.ts"
+helper = "test.provider"
+
+[[case]]
+name = "scheduling again after the command ran arms it again on Durable Objects"
+not_ported = "hosting on a platform (Durable Objects, Cloudflare, AWS, GCP, Effect Cluster, a deployed server)"

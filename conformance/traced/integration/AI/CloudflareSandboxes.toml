@@ -1,0 +1,28 @@
+# What became of each case of CloudflareSandboxes.test.ts. The reader cannot read the file, which takes its test functions
+# under another name, so its cases are listed by hand: each title a plain string of the file, and as many rows as the file has calls of `test`.
+file = "packages/integration-tests/test/AI/CloudflareSandboxes.test.ts"
+helper = "test"
+
+[[case]]
+name = "runs commands in a sandbox: exit codes, both streams, argument vectors, cwd, env and timeouts"
+not_ported = "AI blocks"
+
+[[case]]
+name = "follows a background command's output as it prints, and kills it"
+not_ported = "AI blocks"
+
+[[case]]
+name = "keeps a sandbox's files in a snapshot across a suspend, and removes them"
+not_ported = "AI blocks"
+
+[[case]]
+name = "saves an idle sandbox by itself, so a container that dies comes back with its files"
+not_ported = "AI blocks"
+
+[[case]]
+name = "keeps a workspace in the sandbox's storage, read and written while its container is stopped"
+not_ported = "AI blocks"
+
+[[case]]
+name = "copies a workspace to storage as each command ends, so a container that dies loses nothing"
+not_ported = "AI blocks"

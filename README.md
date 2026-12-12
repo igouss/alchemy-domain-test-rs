@@ -205,6 +205,7 @@ type`), and the query dies (`AccountGlance died: the model Blind has no view Acc
 - [Verifying a driver](docs/verifying-a-driver.md)
 - [Conventions](docs/conventions.md)
 - [What is not ported](docs/what-is-not-ported.md)
+- [Differences from upstream](docs/differences-from-upstream.md)
 - [Beyond upstream](docs/beyond-upstream.md)
 - [Notes](docs/notes.md)
 - [Contributing: the one gate and its pre-commit hook](CONTRIBUTING.md)

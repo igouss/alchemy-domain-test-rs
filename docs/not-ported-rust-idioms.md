@@ -15,11 +15,8 @@ What the port does the way Rust does it, or where it differs on purpose.
   type a stream's writers must share.
 - **Names a JavaScript class reserves** (`ReservedMember`, `ReservedOperation`) are not reserved, and a block is
   named by its type's `NAME`.
-- **Declarations are values.** Of declarations, annotations (`Domain.Annotations`: a declaration's description, the keys an app
-  adds) and reading a model's declarations back as values (`Model.commands`, a decision's `reads`): a Rust
-  declaration's documentation is its doc comment, and its parts are its types. A rejection's `httpApiStatus` is
-  an Api's. Declarations given as thunks (a model or a block whose props are functions, for modules that
-  import each other): a Rust model is built once, from values, and Rust modules that use each other compile.
+- **Declarations given as thunks** (a model or a block whose props are functions, for modules that import each
+  other): a Rust model is built once, from values, and Rust modules that use each other compile.
 - **The command's target names its instance**: a `Cx` carries the command id, the version and the time, and
   no stream (the command's target names its instance).
 - **Time**: a typed story's `advance` takes a `Duration`; a dynamic one keeps upstream's texts. A host has one
@@ -36,16 +33,14 @@ What the port does the way Rust does it, or where it differs on purpose.
   is provided again takes the same inequality. A step group that provides
   (`fn deposits() -> Story<WhiteBox, After<DepositMoney>>`) would also name the list in its type. A host's
   `Caller` is in the same place: it provides a type over the host's own.
-- **The search runs the code.** Upstream's reader of TypeScript source (the prover's interpreter of `decide`,
-  `evolve` and rules, its models of the library functions it reads, the files it loads, and the conformance
-  tables, page and skill that quote it): the port's prover reads Rust (`alchemy-domain-prove`), and its search
-  runs the code. So `allow.skipped`, with which upstream's explorer leaves out a policy it cannot follow until it
-  is allowed by name, has nothing to allow: the port's search runs every policy, so none is left out. Disagreements
-  between the explorer and the code ("a model that does not do what the explorer read is not verified"), which
-  upstream checks its reader against, cannot arise: what the prover does not follow is `NotTranslated` at
-  the line, <!-- test: prove/tests/rules/not_followed.rs::what_cannot_be_followed_is_reported --> and the schema fit is proved (`Proof::fits`). Upstream's `Verify` replays a found history through
-  the story steps `Probe` (it reads the model mid-story) and `Loose` (a later command may be rejected with no
-  step saying so); the port's `Verify` checks its runs itself and replays nothing through a story.
+- **The search runs the code.** The port's prover reads Rust (`alchemy-domain-prove`), and its search runs the
+  code. So `allow.skipped`, with which upstream's explorer leaves out a policy it cannot follow until it is allowed
+  by name, has nothing to allow: the port's search runs every policy, so none is left out. Disagreements between the
+  explorer and the code ("a model that does not do what the explorer read is not verified"), which upstream checks
+  its reader against, cannot arise: what the prover does not follow is `NotTranslated` at the line, <!-- test: prove/tests/rules/not_followed.rs::what_cannot_be_followed_is_reported --> and the
+  schema fit is proved (`Proof::fits`). Upstream's `Verify` replays a found history through the story steps
+  `Probe` (it reads the model mid-story) and `Loose` (a later command may be rejected with no step saying so); the
+  port's `Verify` checks its runs itself and replays nothing through a story.
 - **Reports**: a defect prints as its message (`died with boom`), where JavaScript prints `Error: boom` (the
   binding's dialect prints upstream's); a story step that records an undeclared event or an unsealed value fails
   at that step, where upstream's story dies with no report; a run that died counts `defect` in `domain.runs`,

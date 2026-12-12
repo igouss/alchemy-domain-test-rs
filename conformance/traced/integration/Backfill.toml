@@ -1,0 +1,140 @@
+# What became of each case of Backfill.test.ts. The reader cannot read the file, whose cases are calls of its
+# `scenario` helper, so they are listed by hand: each title a plain string of the file, in the describe
+# `describe` names, and as many rows as the file has calls of `scenario`. Its cases that hold a view's
+# catch-up to what an in-memory platform does are planned; those of the Durable Objects backfill are not
+# applicable.
+file = "packages/integration-tests/test/Domain/Backfill.test.ts"
+helper = "scenario"
+describe = ["Domain backfill (simulated)"]
+
+[[case]]
+name = "Domain backfill (simulated) a consumer with no history completes"
+not_ported = "a view or a projection added after its history catches up on it"
+
+[[case]]
+name = "Domain backfill (simulated) one source, one key"
+not_ported = "a view or a projection added after its history catches up on it"
+
+[[case]]
+name = "Domain backfill (simulated) many sources and keys, applied in timestamp order"
+not_ported = "a view or a projection added after its history catches up on it"
+
+[[case]]
+name = "Domain backfill (simulated) a hot key fed by every source"
+not_ported = "a view or a projection added after its history catches up on it"
+
+[[case]]
+name = "Domain backfill (simulated) leaves that fill split, and a run reaches the instances they moved"
+not_ported = "the backfill that fills a view across Durable Objects (Backfill.ts)"
+
+[[case]]
+name = "Domain backfill (simulated) an instance that lists itself in a new leaf while a run lists the directory is caught up"
+not_ported = "the backfill that fills a view across Durable Objects (Backfill.ts)"
+
+[[case]]
+name = "Domain backfill (simulated) an instance committed but not yet listed when a run lists the directory is caught up once it lists itself"
+not_ported = "the backfill that fills a view across Durable Objects (Backfill.ts)"
+
+[[case]]
+name = "Domain backfill (simulated) an instance committed but not yet listed is caught up by the next commit, before it lists itself"
+not_ported = "the backfill that fills a view across Durable Objects (Backfill.ts)"
+
+[[case]]
+name = "Domain backfill (simulated) an instance that lists itself while a run lists the directory is caught up, with faults"
+not_ported = "the backfill that fills a view across Durable Objects (Backfill.ts)"
+
+[[case]]
+name = "Domain backfill (simulated) keyed by its source: each key takes its history as soon as its source has it"
+not_ported = "a view or a projection added after its history catches up on it"
+
+[[case]]
+name = "Domain backfill (simulated) keyed by its source, with commits during the backfill and new instances"
+not_ported = "a view or a projection added after its history catches up on it"
+
+[[case]]
+name = "Domain backfill (simulated) keyed by its source, with instances still on older code"
+not_ported = "the backfill that fills a view across Durable Objects (Backfill.ts)"
+
+[[case]]
+name = "Domain backfill (simulated) keyed by its source: an instance created on older code after the run starts its key on the deployed code"
+not_ported = "the backfill that fills a view across Durable Objects (Backfill.ts)"
+
+[[case]]
+name = "Domain backfill (simulated) keyed by its source, with faults"
+not_ported = "the backfill that fills a view across Durable Objects (Backfill.ts)"
+
+[[case]]
+name = "Domain backfill (simulated) a run walks only the subtrees of the sources the consumer reads"
+not_ported = "the backfill that fills a view across Durable Objects (Backfill.ts)"
+
+[[case]]
+name = "Domain backfill (simulated) an event routed to several keys"
+not_ported = "a view or a projection added after its history catches up on it"
+
+[[case]]
+name = "Domain backfill (simulated) commits during the backfill: to scanned sources, new keys, and new instances"
+not_ported = "a view or a projection added after its history catches up on it"
+
+[[case]]
+name = "Domain backfill (simulated) instances still on older code catch up once they run the deployed code"
+not_ported = "the backfill that fills a view across Durable Objects (Backfill.ts)"
+
+[[case]]
+name = "Domain backfill (simulated) a run reports its progress: every subtree and instance, once it is complete"
+not_ported = "the backfill that fills a view across Durable Objects (Backfill.ts)"
+
+[[case]]
+name = "Domain backfill (simulated) a run started again with another plan answers so, and keeps the plan it started with"
+not_ported = "the backfill that fills a view across Durable Objects (Backfill.ts)"
+
+[[case]]
+name = "Domain backfill (simulated) a run started again, from several places, runs once"
+not_ported = "the backfill that fills a view across Durable Objects (Backfill.ts)"
+
+[[case]]
+name = "Domain backfill (simulated) calls that fail in transit, before or after they run"
+not_ported = "the backfill that fills a view across Durable Objects (Backfill.ts)"
+
+[[case]]
+name = "Domain backfill (simulated) objects that crash before committing a step"
+not_ported = "the backfill that fills a view across Durable Objects (Backfill.ts)"
+
+[[case]]
+name = "Domain backfill (simulated) every fault at once, with commits during the backfill"
+not_ported = "the backfill that fills a view across Durable Objects (Backfill.ts)"
+
+[[case]]
+name = "Domain backfill (simulated) an instance created on older code after the backfill completed is caught up by its leaf"
+not_ported = "the backfill that fills a view across Durable Objects (Backfill.ts)"
+
+[[case]]
+name = "Domain backfill (simulated) older code and faults together"
+not_ported = "the backfill that fills a view across Durable Objects (Backfill.ts)"
+
+[[case]]
+name = "Domain backfill (simulated) stress: every fault, many seeds"
+not_ported = "the backfill that fills a view across Durable Objects (Backfill.ts)"
+
+[[case]]
+name = "Domain backfill (simulated) consumer keys still on older code refuse messages until they run the deployed code"
+not_ported = "the backfill that fills a view across Durable Objects (Backfill.ts)"
+
+[[case]]
+name = "Domain backfill (simulated) stale keys, stale sources and faults together"
+not_ported = "the backfill that fills a view across Durable Objects (Backfill.ts)"
+
+[[case]]
+name = "Domain backfill (simulated) instances busy at the deploy stay on older code while calls keep coming"
+not_ported = "the backfill that fills a view across Durable Objects (Backfill.ts)"
+
+[[case]]
+name = "Domain backfill (simulated) busy instances, busy stale keys and faults together"
+not_ported = "the backfill that fills a view across Durable Objects (Backfill.ts)"
+
+[[case]]
+name = "Domain backfill (simulated) two consumers deployed together share the directory, with nodes linking mid-sweep"
+not_ported = "the backfill that fills a view across Durable Objects (Backfill.ts)"
+
+[[case]]
+name = "Domain backfill (simulated) two consumers with faults"
+not_ported = "the backfill that fills a view across Durable Objects (Backfill.ts)"

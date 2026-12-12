@@ -1,0 +1,72 @@
+# What became of each case of Live.local.test.ts. The reader cannot read the file, which takes its test functions
+# under another name, so its cases are listed by hand: each title a plain string of the file, and as many rows as the file has calls of `test`.
+file = "packages/integration-tests/test/AI/Live.local.test.ts"
+helper = "test"
+
+[[case]]
+name = "a caller outside a session's object reads the answer so far and the tool that is running"
+not_ported = "AI blocks"
+
+[[case]]
+name = "a session's events are followed from outside its object"
+not_ported = "AI blocks"
+
+[[case]]
+name = "a front end follows a session over a socket its object holds, and sends through it"
+not_ported = "AI blocks"
+
+[[case]]
+name = "a socket that may only read is refused what it asks"
+not_ported = "AI blocks"
+
+[[case]]
+name = "a session's object hibernates while a front end's socket stays open, and wakes to push the next turn"
+not_ported = "AI blocks"
+
+[[case]]
+name = "a front end that is refused again and again stops asking"
+not_ported = "AI blocks"
+
+[[case]]
+name = "a turn the model fails says why, to a poll and to a reader that comes later"
+not_ported = "AI blocks"
+
+[[case]]
+name = "a request that is tried again is reported while the session waits to try"
+not_ported = "AI blocks"
+
+[[case]]
+name = "a socket starts from the end of a long session, by the route's choice or the page's"
+not_ported = "AI blocks"
+
+[[case]]
+name = "a page of another origin is refused the socket"
+not_ported = "AI blocks"
+
+[[case]]
+name = "a front end that joins late reads the whole transcript, and the one already there is sent none of it again"
+not_ported = "AI blocks"
+
+[[case]]
+name = "a connection that reconnects carries on from the last item, and sends over the next socket"
+not_ported = "AI blocks"
+
+[[case]]
+name = "a connection that does not reconnect fails when its socket is cut"
+not_ported = "AI blocks"
+
+[[case]]
+name = "a session that has to summarize its context first says so while it does"
+not_ported = "AI blocks"
+
+[[case]]
+name = "a turn says when its model ran out of room for the answer, or would not answer"
+not_ported = "AI blocks"
+
+[[case]]
+name = "a session says how full its context is, once its model has said"
+not_ported = "AI blocks"
+
+[[case]]
+name = "a turn whose context cannot be summarized ends in error, and says the compaction failed"
+not_ported = "AI blocks"

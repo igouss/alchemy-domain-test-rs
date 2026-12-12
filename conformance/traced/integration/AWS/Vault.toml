@@ -1,0 +1,18 @@
+# What became of each case of Vault.test.ts. The reader cannot read the file, which takes its test functions
+# under another name, so its cases are listed by hand: each title a plain string of the file, in the describe
+# `describe` names, and as many rows as the file has calls of `test`.
+file = "packages/integration-tests/test/AWS/Domain/Vault.test.ts"
+helper = "test"
+describe = ["Domain Vault on AWS"]
+
+[[case]]
+name = "Domain Vault on AWS keys in DynamoDB, wrapped under a KMS key"
+not_ported = "the live vault (`VaultLive`, AES-256-GCM, key stores and key wraps)"
+
+[[case]]
+name = "Domain Vault on AWS keys in DynamoDB, under an intermediate key that KMS wraps"
+not_ported = "the live vault (`VaultLive`, AES-256-GCM, key stores and key wraps)"
+
+[[case]]
+name = "Domain Vault on AWS keys in DynamoDB, wrapped under a root key"
+not_ported = "the live vault (`VaultLive`, AES-256-GCM, key stores and key wraps)"

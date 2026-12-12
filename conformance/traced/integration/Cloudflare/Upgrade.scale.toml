@@ -1,0 +1,10 @@
+# What became of each case of Upgrade.scale.test.ts. The reader cannot read the file, which takes its test functions
+# under another name and makes each case with `test.provider`, so its cases are listed by hand: each title a
+# plain string of the file, and as many rows as the file has calls of
+# `test.provider`.
+file = "packages/integration-tests/test/Cloudflare/Domain/Upgrade.scale.test.ts"
+helper = "test.provider"
+
+[[case]]
+name = "upgrading ten models deployed before Domain versions stays under Cloudflare's export limit"
+not_ported = "hosting on a platform (Durable Objects, Cloudflare, AWS, GCP, Effect Cluster, a deployed server)"

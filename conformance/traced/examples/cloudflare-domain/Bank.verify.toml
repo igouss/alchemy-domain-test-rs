@@ -5,7 +5,7 @@ file = "examples/cloudflare-domain/packages/domain/test/Bank.verify.test.ts"
 [[case]]
 name = "the bank keeps its promises"
 tests = ["tests/bank/main.rs::the_bank_keeps_its_rules", "prove/tests/verify/account.rs::the_account_is_proved_in_the_search", "prove/tests/verify/contact.rs::the_contact_details_are_proved_in_the_search"]
-not_ported = "Most of the prover."
+not_ported = "Of a model's relations (`Domain.Relation`), their proof"
 
 [[case]]
 name = "an account keeps its rules"

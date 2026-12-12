@@ -1,0 +1,14 @@
+# What became of each case of VaultSql.test.ts. The reader cannot read the file, which takes its test functions
+# under another name, so its cases are listed by hand: each title a plain string of the file, in the describe
+# `describe` names, and as many rows as the file has calls of `test`.
+file = "packages/integration-tests/test/Domain/VaultSql.test.ts"
+helper = "test"
+describe = ["Domain Vault on SQL"]
+
+[[case]]
+name = "Domain Vault on SQL keys in Postgres, wrapped under a root key"
+not_ported = "the live vault (`VaultLive`, AES-256-GCM, key stores and key wraps)"
+
+[[case]]
+name = "Domain Vault on SQL keys in a table of another name, unwrapped"
+not_ported = "the live vault (`VaultLive`, AES-256-GCM, key stores and key wraps)"
