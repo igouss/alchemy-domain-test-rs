@@ -18,7 +18,7 @@ fn a_failed_call_ends_its_span_as_a_failure_and_counts_failed() {
         )
         .when(WithdrawMoney { account_id: "a-1", amount: 60_000 })
         .then(&a1, [AccountEvent::MoneyWithdrawn { amount: 60_000, balance_after: 30_000 }])
-        .call(|score: &Score| score.amount == 60_000)
+        .call(Score { account_id: "a-1", amount: 60_000 })
         .fail::<Score>(ScoringUnavailable)
         .then_nothing(&a1)
         .check_on(&story);
@@ -48,7 +48,7 @@ fn a_run_that_dies_ends_as_a_defect_and_counts_it() {
     let recorder = Recorder::new();
     Story::new()
         .start(Calling, "c-1", ())
-        .call(|dial: &Dial| dial.id == "c-1")
+        .call(Dial { id: "c-1" })
         .die::<Dial>("the line dropped")
         .saga(Calling, "c-1", SagaStatus::Died("the line dropped"))
         .check_on(&InMemory::new(lines()).stub::<Dial>().telemetry(recorder.clone()));

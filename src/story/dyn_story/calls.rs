@@ -3,8 +3,7 @@
 
 use crate::dynamic::{OperationRef, Val};
 use crate::message::{Defect, Exit};
-use crate::story::{Ending, Op, Step};
-use std::rc::Rc;
+use crate::story::{Check, Ending, Op, Step};
 
 use super::DynStory;
 
@@ -14,31 +13,21 @@ fn op(operation: &OperationRef, tag: Option<&str>) -> Op {
 }
 
 impl DynStory {
-    pub(in crate::story) fn call_on(
-        self,
-        op: Op,
-        matches: Rc<dyn Fn(&Val) -> bool>,
-        args: Option<Val>,
-    ) -> Self {
-        self.step(Step::Call { op, matches, args })
+    pub(in crate::story) fn call_on(self, op: Op, check: Check) -> Self {
+        self.step(Step::Call { op, check })
     }
 
     /// A call to an external operation was made, with arguments that pass
-    /// `matches`. Every call needs one: a stubbed call before it is answered,
+    /// `check`. Every call needs one: a stubbed call before it is answered,
     /// a real call before it is asserted. Each call is matched once, earliest first.
-    pub fn call(self, operation: &OperationRef, matches: impl Fn(&Val) -> bool + 'static) -> Self {
-        self.call_on(op(operation, None), Rc::new(matches), None)
+    pub fn call(self, operation: &OperationRef, check: Check) -> Self {
+        self.call_on(op(operation, None), check)
     }
 
     /// Like [`call`](Self::call), naming the call so a later step can answer
     /// or assert exactly it.
-    pub fn call_as(
-        self,
-        tag: &str,
-        operation: &OperationRef,
-        matches: impl Fn(&Val) -> bool + 'static,
-    ) -> Self {
-        self.call_on(op(operation, Some(tag)), Rc::new(matches), None)
+    pub fn call_as(self, tag: &str, operation: &OperationRef, check: Check) -> Self {
+        self.call_on(op(operation, Some(tag)), check)
     }
 
     pub(in crate::story) fn answer_on(self, op: Op, answer: Exit<Val, Val>) -> Self {

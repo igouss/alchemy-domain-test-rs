@@ -25,7 +25,7 @@ fn a_story_with_one_order_runs_once() {
         )
         .when(WithdrawMoney { account_id: "a-1", amount: 60_000 })
         .then(&a1, [AccountEvent::MoneyWithdrawn { amount: 60_000, balance_after: 30_000 }])
-        .call(|score: &Score| score.account_id == "a-1")
+        .call(Score { account_id: "a-1", amount: 60_000 })
         .succeed::<Score>(Scored { risk: 0.95 })
         .then(
             &a1,

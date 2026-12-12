@@ -106,7 +106,7 @@ fn a_run_handed_its_turn_runs_before_a_later_one_and_the_step_waits_for_it() {
     Story::new()
         .when(Knock { id: "d-1", step: "first" })
         .then(&door, [DoorEvent::Knocked { step: "first" }])
-        .call(|gate: &Gate| gate.step == "first")
+        .call(Gate { step: "first" })
         .when(Knock { id: "d-1", step: "second" })
         .then(&door, [DoorEvent::Knocked { step: "second" }])
         .then_nothing(&counter)
@@ -117,7 +117,7 @@ fn a_run_handed_its_turn_runs_before_a_later_one_and_the_step_waits_for_it() {
             &counter,
             [CounterEvent::Stepped { step: "first" }, CounterEvent::Stepped { step: "second" }],
         )
-        .call(|gate: &Gate| gate.step == "third")
+        .call(Gate { step: "third" })
         .succeed::<Gate>(Opened)
         .then(&counter, [CounterEvent::Stepped { step: "third" }])
         .check_on(&InMemory::new(model.build().unwrap()).stub::<Gate>());

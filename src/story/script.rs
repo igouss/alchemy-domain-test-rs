@@ -80,7 +80,7 @@ pub enum ScriptStep {
         /// The defect it died of: each of its lines is a comment.
         defect: String,
     },
-    /// `.call_with::<Operation>(args)`
+    /// `.call::<Operation>(args)`
     Call {
         /// The operation's type, as the turbofish names it: `Score`.
         operation: String,
@@ -154,7 +154,7 @@ impl fmt::Display for ScriptStep {
                 lines.try_for_each(|line| write!(f, "\n//   {line}"))
             }
             ScriptStep::Call { operation, args } => {
-                write!(f, ".call_with::<{operation}>({args})")
+                write!(f, ".call::<{operation}>({args})")
             }
             ScriptStep::Answer { operation, answer: Ok(value) } => {
                 write!(f, ".succeed::<{operation}>({value})")
@@ -353,7 +353,7 @@ mod tests {
                 "      .advance(Advance::Back(Duration::from_millis(1500)))",
                 "      .advance(Advance::Invalid(\"a while\"))",
                 "      .holds(\"Positive\", /* the check */)",
-                "      .call_with::<Score>(Score { total: 5 })",
+                "      .call::<Score>(Score { total: 5 })",
                 "      .succeed::<Score>(Scored { risk: 9 })",
                 "      .fail::<Score>(Unavailable)",
                 "      .then(&Counter::at(\"c-1\"), [Added(1), Added(2)])",

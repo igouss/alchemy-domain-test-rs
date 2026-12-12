@@ -193,11 +193,11 @@ fn the_story_of_a_sequence_shows_each_event_that_stayed_once() {
     // Pasted, it replays the sequence, and writes itself back as it printed.
     let pasted = Story::new()
         .when(Write(1))
-        .call_with::<MayErase>(MayErase)
+        .call(MayErase)
         .succeed::<MayErase>(())
         .then(&Pad::at("p"), [Wrote(1)])
         .when(Write(1))
-        .call_with::<MayErase>(MayErase)
+        .call(MayErase)
         .succeed::<MayErase>(())
         .then(&Pad::at("p"), [Scribbled, Wrote(1)]);
     assert_eq!([pasted.to_string()], printed_stories(&not.message).as_slice());

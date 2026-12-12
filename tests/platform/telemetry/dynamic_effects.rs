@@ -4,7 +4,7 @@
 use super::dynamic::{Value, accounts_with, host_span};
 use super::*;
 use alchemy_domain_test::dynamic::{
-    BatchVal, CompactionHandler, CompactionSpec, DynStory, Fault, Name, OperationRef,
+    BatchVal, Check, CompactionHandler, CompactionSpec, DynStory, Fault, Name, OperationRef,
     OperationSpec, Origin, PolicyHandler, PolicySourceSpec, PolicySpec, RewriteSpec, StreamRef,
     Val,
 };
@@ -40,7 +40,7 @@ fn what_a_handler_calls_in_a_span_of_its_own_continues_that_span() {
     DynStory::new()
         .when(Val::new(Value::Deposit { account: "a-1", amount: 100 }))
         .then(&StreamRef::aggregate("Account", "a-1"), [Val::new(Value::Deposited { amount: 100 })])
-        .call(&score, |_| true)
+        .call(&score, Check::equals(Val::new(Value::Deposited { amount: 100 })))
         .succeed(&score, Val::new(Value::Balance { balance: 0 }))
         .outcome_on(&InMemory::new(model).telemetry(recorder.clone()).stub_operation(&score))
         .expect("the story passes");

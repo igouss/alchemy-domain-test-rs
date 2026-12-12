@@ -698,8 +698,8 @@ pub fn alchemy_domain_test::dynamic::DynStory::outcome_on<D: alchemy_domain_test
 pub fn alchemy_domain_test::dynamic::DynStory::provide(self, impl core::convert::Into<alchemy_domain_test::dynamic::Name>, impl core::fmt::Debug + 'static) -> Self
 pub async fn alchemy_domain_test::dynamic::DynStory::run_on<D: alchemy_domain_test::driver::Driver>(&self, &D) -> core::result::Result<(), alchemy_domain_test::dynamic::Halt>
 impl alchemy_domain_test::dynamic::DynStory
-pub fn alchemy_domain_test::dynamic::DynStory::call(self, &alchemy_domain_test::dynamic::OperationRef, impl core::ops::function::Fn(&alchemy_domain_test::dynamic::Val) -> bool + 'static) -> Self
-pub fn alchemy_domain_test::dynamic::DynStory::call_as(self, &str, &alchemy_domain_test::dynamic::OperationRef, impl core::ops::function::Fn(&alchemy_domain_test::dynamic::Val) -> bool + 'static) -> Self
+pub fn alchemy_domain_test::dynamic::DynStory::call(self, &alchemy_domain_test::dynamic::OperationRef, alchemy_domain_test::dynamic::Check) -> Self
+pub fn alchemy_domain_test::dynamic::DynStory::call_as(self, &str, &alchemy_domain_test::dynamic::OperationRef, alchemy_domain_test::dynamic::Check) -> Self
 pub fn alchemy_domain_test::dynamic::DynStory::die(self, &alchemy_domain_test::dynamic::OperationRef, impl core::convert::Into<alchemy_domain_test::message::Defect>) -> Self
 pub fn alchemy_domain_test::dynamic::DynStory::die_as(self, &str, &alchemy_domain_test::dynamic::OperationRef, impl core::convert::Into<alchemy_domain_test::message::Defect>) -> Self
 pub fn alchemy_domain_test::dynamic::DynStory::died(self, &alchemy_domain_test::dynamic::OperationRef) -> Self
@@ -2812,9 +2812,8 @@ pub fn alchemy_domain_test::story::Story<R, L>::provide<T: core::fmt::Debug + 's
 pub fn alchemy_domain_test::story::Story<R, L>::provide_with<T: 'static>(self, impl core::ops::function::Fn(&alchemy_domain_test::story::Sent<'_>) -> core::result::Result<T, alloc::string::String> + 'static) -> alchemy_domain_test::story::Story<alchemy_domain_test::story::WhiteBox, L>
 pub fn alchemy_domain_test::story::Story<R, L>::shred(self, impl core::convert::Into<alloc::string::String>) -> alchemy_domain_test::story::Story<alchemy_domain_test::story::WhiteBox, L>
 impl<R, L> alchemy_domain_test::story::Story<R, L>
-pub fn alchemy_domain_test::story::Story<R, L>::call<O: alchemy_domain_test::saga::Operation>(self, impl core::ops::function::Fn(&O) -> bool + 'static) -> alchemy_domain_test::story::Story<alchemy_domain_test::story::WhiteBox, L>
-pub fn alchemy_domain_test::story::Story<R, L>::call_as<O: alchemy_domain_test::saga::Operation>(self, &str, impl core::ops::function::Fn(&O) -> bool + 'static) -> alchemy_domain_test::story::Story<alchemy_domain_test::story::WhiteBox, L>
-pub fn alchemy_domain_test::story::Story<R, L>::call_with<O: alchemy_domain_test::saga::Operation>(self, O) -> alchemy_domain_test::story::Story<alchemy_domain_test::story::WhiteBox, L>
+pub fn alchemy_domain_test::story::Story<R, L>::call<O: alchemy_domain_test::saga::Operation>(self, impl alchemy_domain_test::message::Matches<O>) -> alchemy_domain_test::story::Story<alchemy_domain_test::story::WhiteBox, L>
+pub fn alchemy_domain_test::story::Story<R, L>::call_as<O: alchemy_domain_test::saga::Operation>(self, &str, impl alchemy_domain_test::message::Matches<O>) -> alchemy_domain_test::story::Story<alchemy_domain_test::story::WhiteBox, L>
 pub fn alchemy_domain_test::story::Story<R, L>::die<O: alchemy_domain_test::saga::Operation>(self, &str) -> alchemy_domain_test::story::Story<alchemy_domain_test::story::WhiteBox, L>
 pub fn alchemy_domain_test::story::Story<R, L>::die_as<O: alchemy_domain_test::saga::Operation>(self, &str, &str) -> alchemy_domain_test::story::Story<alchemy_domain_test::story::WhiteBox, L>
 pub fn alchemy_domain_test::story::Story<R, L>::died<O: alchemy_domain_test::saga::Operation>(self) -> alchemy_domain_test::story::Story<alchemy_domain_test::story::WhiteBox, L>
@@ -3925,9 +3924,8 @@ pub fn alchemy_domain_test::story::Story<R, L>::provide<T: core::fmt::Debug + 's
 pub fn alchemy_domain_test::story::Story<R, L>::provide_with<T: 'static>(self, impl core::ops::function::Fn(&alchemy_domain_test::story::Sent<'_>) -> core::result::Result<T, alloc::string::String> + 'static) -> alchemy_domain_test::story::Story<alchemy_domain_test::story::WhiteBox, L>
 pub fn alchemy_domain_test::story::Story<R, L>::shred(self, impl core::convert::Into<alloc::string::String>) -> alchemy_domain_test::story::Story<alchemy_domain_test::story::WhiteBox, L>
 impl<R, L> alchemy_domain_test::story::Story<R, L>
-pub fn alchemy_domain_test::story::Story<R, L>::call<O: alchemy_domain_test::saga::Operation>(self, impl core::ops::function::Fn(&O) -> bool + 'static) -> alchemy_domain_test::story::Story<alchemy_domain_test::story::WhiteBox, L>
-pub fn alchemy_domain_test::story::Story<R, L>::call_as<O: alchemy_domain_test::saga::Operation>(self, &str, impl core::ops::function::Fn(&O) -> bool + 'static) -> alchemy_domain_test::story::Story<alchemy_domain_test::story::WhiteBox, L>
-pub fn alchemy_domain_test::story::Story<R, L>::call_with<O: alchemy_domain_test::saga::Operation>(self, O) -> alchemy_domain_test::story::Story<alchemy_domain_test::story::WhiteBox, L>
+pub fn alchemy_domain_test::story::Story<R, L>::call<O: alchemy_domain_test::saga::Operation>(self, impl alchemy_domain_test::message::Matches<O>) -> alchemy_domain_test::story::Story<alchemy_domain_test::story::WhiteBox, L>
+pub fn alchemy_domain_test::story::Story<R, L>::call_as<O: alchemy_domain_test::saga::Operation>(self, &str, impl alchemy_domain_test::message::Matches<O>) -> alchemy_domain_test::story::Story<alchemy_domain_test::story::WhiteBox, L>
 pub fn alchemy_domain_test::story::Story<R, L>::die<O: alchemy_domain_test::saga::Operation>(self, &str) -> alchemy_domain_test::story::Story<alchemy_domain_test::story::WhiteBox, L>
 pub fn alchemy_domain_test::story::Story<R, L>::die_as<O: alchemy_domain_test::saga::Operation>(self, &str, &str) -> alchemy_domain_test::story::Story<alchemy_domain_test::story::WhiteBox, L>
 pub fn alchemy_domain_test::story::Story<R, L>::died<O: alchemy_domain_test::saga::Operation>(self) -> alchemy_domain_test::story::Story<alchemy_domain_test::story::WhiteBox, L>

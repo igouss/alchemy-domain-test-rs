@@ -1,46 +1,25 @@
 //! A story's steps about calls to external operations: `call`, the
 //! answers of a stubbed one, and how a real one ended.
 
+use super::reads::matching;
 use crate::dynamic::Val;
-use crate::message::{Defect, Exit};
+use crate::message::{Defect, Exit, Matches};
 use crate::saga::Operation;
 use crate::story::{Ending, Op, Story, WhiteBox};
-use std::rc::Rc;
 
 impl<R, L> Story<R, L> {
-    fn expect_call<O: Operation>(
-        self,
-        tag: Option<&str>,
-        matches: impl Fn(&O) -> bool + 'static,
-    ) -> Story<WhiteBox, L> {
-        let matches = Rc::new(move |args: &Val| args.downcast_ref::<O>().is_some_and(&matches));
-        self.then_do(|steps| steps.call_on(Op::of::<O>(tag), matches, None))
-    }
-
-    /// A call to an external operation was made, with arguments that pass
-    /// `matches`. Every call needs one: a stubbed call before it is answered,
-    /// a real call before it is asserted. Each call is matched once, earliest first.
-    pub fn call<O: Operation>(self, matches: impl Fn(&O) -> bool + 'static) -> Story<WhiteBox, L> {
-        self.expect_call(None, matches)
-    }
-
-    /// A call to an external operation was made with these arguments: like
-    /// [`call`](Self::call) with `|op| *op == args`, and written back as this code, as the story
-    /// `Verify` prints writes a call (upstream's `Story.call(op, args)`, with every argument).
-    pub fn call_with<O: Operation>(self, args: O) -> Story<WhiteBox, L> {
-        let expected = Val::new(args);
-        let written = Some(expected.clone());
-        let matches = Rc::new(move |args: &Val| *args == expected);
-        self.then_do(|steps| steps.call_on(Op::of::<O>(None), matches, written))
+    /// A call to an external operation was made, with arguments that match
+    /// `expected`: these arguments, or a pattern of some of them (upstream's
+    /// `Story.call(op, partialArgs)`). Every call needs one: a stubbed call
+    /// before it is answered, a real call before it is asserted. Each call is
+    /// matched once, earliest first.
+    pub fn call<O: Operation>(self, expected: impl Matches<O>) -> Story<WhiteBox, L> {
+        self.then_do(|steps| steps.call_on(Op::of::<O>(None), matching(expected)))
     }
 
     /// Like [`call`](Self::call), naming the call so a later step can answer or assert exactly it.
-    pub fn call_as<O: Operation>(
-        self,
-        tag: &str,
-        matches: impl Fn(&O) -> bool + 'static,
-    ) -> Story<WhiteBox, L> {
-        self.expect_call(Some(tag), matches)
+    pub fn call_as<O: Operation>(self, tag: &str, expected: impl Matches<O>) -> Story<WhiteBox, L> {
+        self.then_do(|steps| steps.call_on(Op::of::<O>(Some(tag)), matching(expected)))
     }
 
     fn answer<O: Operation>(self, tag: Option<&str>, answer: Exit<Val, Val>) -> Story<WhiteBox, L> {

@@ -29,7 +29,7 @@ impl Reacts<Account> for SettlementRefund {
 #     .given(&a1, [opened("sam"), AccountEvent::AccountClosed])
 #     .when(RecordSettlement { account_id: "a-1".into(), settlement_id: "st_1".into(), amount: Cents::new(500) })
 #     .then(&a1, [AccountEvent::SettlementOnClosedAccount { settlement_id: "st_1".into(), amount: Cents::new(500) }])
-#     .call(|refund: &Refund| refund.settlement_id == "st_1")
+#     .call(Refund { settlement_id: "st_1".into(), amount: Cents::new(500) })
 #     .succeed::<Refund>(Refunded { refund_id: "re_1".into() })
 #     .check_on(&InMemory::new(bank).stub::<Refund>());
 ```

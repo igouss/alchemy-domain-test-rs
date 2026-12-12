@@ -3,7 +3,7 @@
 
 use crate::dynamic::Val;
 use crate::message::Exit;
-use crate::story::{Ended, Ending, Op, StepFailed, named};
+use crate::story::{Check, Ended, Ending, Op, StepFailed, named};
 
 use super::{Fail, StoryRun};
 
@@ -12,12 +12,7 @@ impl StoryRun<'_, '_> {
         self.config.wiring.stubs(&op.operation.key)
     }
 
-    pub(super) fn call(
-        &self,
-        op: &Op,
-        matches: &dyn Fn(&Val) -> bool,
-        fail: impl Fail,
-    ) -> Result<(), StepFailed> {
+    pub(super) fn call(&self, op: &Op, check: &Check, fail: impl Fail) -> Result<(), StepFailed> {
         let dialect = self.dialect();
         let name = op.name();
         let mut inner = self.rt.state_mut();
@@ -32,13 +27,13 @@ impl StoryRun<'_, '_> {
         }
         // Calls are kept in the order they were made: each is matched once, earliest first.
         if self.stubbed(op) {
-            op.check(dialect, &mut inner.calls, matches).map_err(|pending| {
+            op.check(dialect, &mut inner.calls, check).map_err(|pending| {
                 fail(format!(
                     "no unmatched pending call to {name} passes the check; pending: {pending}"
                 ))
             })
         } else {
-            op.check(dialect, &mut inner.observed, matches).map_err(|made| {
+            op.check(dialect, &mut inner.observed, check).map_err(|made| {
                 fail(format!("no unmatched call to {name} passes the check; made: {made}"))
             })
         }

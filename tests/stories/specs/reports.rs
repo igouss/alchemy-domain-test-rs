@@ -5,6 +5,7 @@ use super::{crud_bank, open};
 use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::driver::{App, AppDriver, Asks, Sends};
 use alchemy_domain_test::dynamic::{Check, DynStory, OperationRef, StreamRef, Val};
+use alchemy_domain_test::message::Matches;
 use alchemy_domain_test::model::Services;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::query::PageOptions;
@@ -287,9 +288,19 @@ fn a_story_written_back_pastes_and_fails_the_same_way() {
     assert_eq!(pasted.outcome_on(&model).expect_err("the same").to_string(), failed.to_string());
 }
 
-/// The steps a story `Verify` prints has are written as it prints them; every other step that
-/// looks inside the model is a comment: a `given`, a `then` with a group, a call whose check is
-/// code, an answer to a call `call_as` names, and a check of the state.
+/// A pattern of a call's arguments: an amount above this one.
+#[derive(Debug)]
+struct AmountAbove(i64);
+
+impl Matches<Score> for AmountAbove {
+    fn matches(&self, actual: &Score) -> bool {
+        actual.amount > self.0
+    }
+}
+
+/// The steps a story `Verify` prints has are written as it prints them, and so is a call a
+/// pattern matches; every other step that looks inside the model is a comment: a `given`, a
+/// `then` with a group, a call `call_as` names and its answer, and a check of the state.
 #[test]
 #[story]
 fn a_step_verify_prints_is_code_and_one_it_does_not_is_a_comment() {
@@ -301,11 +312,11 @@ fn a_step_verify_prints_is_code_and_one_it_does_not_is_a_comment() {
         .then(&account, [MoneyDeposited { amount: 10, balance_after: 10 }])
         .then_nothing(&Account::at("a-2"))
         .then(&account, [any_order([MoneyDeposited { amount: 10, balance_after: 10 }])])
-        .call_with::<Score>(Score { account_id: "a-1", amount: 10 })
+        .call(Score { account_id: "a-1", amount: 10 })
         .succeed::<Score>(Scored { risk: 0.5 })
         .fail::<Score>(ScoringUnavailable)
-        .call::<Score>(|score| score.amount > 5)
-        .call_as::<Score>("big", |score| score.amount > 5)
+        .call(AmountAbove(5))
+        .call_as("big", AmountAbove(5))
         .succeed_as::<Score>("big", Scored { risk: 0.5 })
         .state_is(&account, |state| state.as_open().is_some());
     assert_snapshot!(

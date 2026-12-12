@@ -12,8 +12,8 @@ use std::rc::Rc;
 use super::{Shown, clip, summarize};
 
 /// What a step expects of a value (a state, a view key's state, a query's
-/// answer, an emitted event, a row): a value it equals, a pattern it
-/// matches (which the report shows), or a check it passes.
+/// answer, an emitted event, a row, a call's arguments): a value it equals,
+/// a pattern it matches (which the report shows), or a check it passes.
 #[derive(Clone)]
 pub struct Check(pub(in crate::story) Checking);
 

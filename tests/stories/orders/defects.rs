@@ -14,7 +14,7 @@ fn a_saga_that_dies_must_be_asserted() {
     let died = || {
         Story::new()
             .start(Onboard, "o-1", "sam@example.com".to_string())
-            .call(|email: &SendEmail| email.to == "sam@example.com")
+            .call(SendEmail { to: "sam@example.com" })
             .die::<SendEmail>("socket closed")
     };
     let failed = died().outcome_on(&model).expect_err("the death is not asserted");
@@ -27,7 +27,7 @@ fn a_saga_that_dies_must_be_asserted() {
     Story::new()
         .start(Onboard, "o-2", "sam@example.com".to_string())
         .saga(Onboard, "o-2", SagaStatus::Running)
-        .call::<SendEmail>(|_| true)
+        .call(SendEmail { to: "sam@example.com" })
         .succeed::<SendEmail>(Sent { id: "m-1" })
         .saga(Onboard, "o-2", SagaStatus::Completed("m-1"))
         .check_on(&model);

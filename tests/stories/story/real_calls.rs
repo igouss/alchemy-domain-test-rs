@@ -30,7 +30,7 @@ fn asserts_what_a_real_call_was_sent_and_returned() {
     Story::new()
         .given(&c1, [CounterEvent::Incremented { by: 10, total: 10 }])
         .when(Increment { id: "c-1", by: 6 })
-        .call(|check: &Check| check.total == 16)
+        .call(Check { total: 16 })
         .returned::<Check>(Approved { ok: true })
         .then(&c1, [CounterEvent::Incremented { by: 6, total: 16 }, CounterEvent::Capped])
         .check_on(&real());
@@ -44,7 +44,7 @@ fn asserts_a_real_calls_declared_error() {
     Story::new()
         .given(&c1, [CounterEvent::Incremented { by: 10, total: 10 }])
         .when(Increment { id: "c-1", by: 10 })
-        .call(|check: &Check| check.total == 20)
+        .call(Check { total: 20 })
         .failed::<Check>(ApprovalUnavailable)
         .then(&c1, [CounterEvent::Incremented { by: 10, total: 20 }])
         .check_on(&real());
@@ -57,7 +57,7 @@ fn asserts_that_a_real_call_died() {
     let failed = Story::new()
         .given(&Counter::at("c-1"), [CounterEvent::Incremented { by: 10, total: 10 }])
         .when(Increment { id: "c-1", by: 7 })
-        .call_as("c1", |check: &Check| check.total == 17)
+        .call_as("c1", Check { total: 17 })
         .died_as::<Check>("c1")
         .outcome_on(&real())
         .expect_err("the policy did not handle the defect");
@@ -75,7 +75,7 @@ fn waits_for_a_slow_real_call() {
     Story::new()
         .given(&c1, [CounterEvent::Incremented { by: 10, total: 10 }])
         .when(Increment { id: "c-1", by: 9 })
-        .call(|check: &Check| check.total == 19)
+        .call(Check { total: 19 })
         .returned::<Check>(Approved { ok: false })
         .then(&c1, [CounterEvent::Incremented { by: 9, total: 19 }])
         .check_on(&real());
@@ -88,7 +88,7 @@ fn a_real_call_returning_something_else_fails() {
     let failed = Story::new()
         .given(&Counter::at("c-1"), [CounterEvent::Incremented { by: 10, total: 10 }])
         .when(Increment { id: "c-1", by: 6 })
-        .call(|check: &Check| check.total == 16)
+        .call(Check { total: 16 })
         .returned::<Check>(Approved { ok: false })
         .outcome_on(&real())
         .expect_err("it was approved");
@@ -105,7 +105,7 @@ fn a_real_call_no_step_asserts_fails_the_story() {
     let failed = Story::new()
         .given(&Counter::at("c-1"), [CounterEvent::Incremented { by: 10, total: 10 }])
         .when(Increment { id: "c-1", by: 6 })
-        .call(|check: &Check| check.total == 16)
+        .call(Check { total: 16 })
         .outcome_on(&real())
         .expect_err("no step asserts how it ended");
     assert_eq!(
@@ -147,7 +147,7 @@ fn a_real_call_answered_from_another_thread_runs_on_the_thread_that_checks_the_s
     Story::new()
         .given(&c1, [CounterEvent::Incremented { by: 10, total: 10 }])
         .when(Increment { id: "c-1", by: 9 })
-        .call(|check: &Check| check.total == 19)
+        .call(Check { total: 19 })
         .returned::<Check>(Approved { ok: false })
         .then(&c1, [CounterEvent::Incremented { by: 9, total: 19 }])
         .check_on(&driver);

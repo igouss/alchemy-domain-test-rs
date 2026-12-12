@@ -138,7 +138,7 @@ fn fails_on_the_events_after_the_ones_a_then_names() {
     let failed = Story::new()
         .given(&Counter::at("c-1"), [CounterEvent::Incremented { by: 10, total: 10 }])
         .when(Increment { id: "c-1", by: 6 })
-        .call(|check: &Check| check.total == 16)
+        .call(Check { total: 16 })
         .succeed::<Check>(Approved { ok: true })
         .then(&Counter::at("c-1"), [CounterEvent::Incremented { by: 6, total: 16 }])
         .outcome_on(&counters())

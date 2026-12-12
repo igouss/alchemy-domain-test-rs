@@ -5,7 +5,7 @@ use crate::dynamic::{OperationKey, OperationRef, Val};
 use crate::message::Exit;
 use crate::runtime::Call;
 use crate::saga::{Operation, operation_ref};
-use crate::story::{Dialect, Term};
+use crate::story::{Check, Dialect, Term};
 
 /// How a `returned`, `failed` or `died` step expects a real call to have
 /// ended: `Died` is any defect (upstream's `{ _tag: "Died" }`).
@@ -66,10 +66,11 @@ impl Op {
         &self,
         dialect: &dyn Dialect,
         calls: &mut [Call<T>],
-        matches: &dyn Fn(&Val) -> bool,
+        check: &Check,
     ) -> Result<(), String> {
-        let found =
-            calls.iter_mut().find(|call| self.is(call) && !call.expected && matches(&call.args));
+        let found = calls
+            .iter_mut()
+            .find(|call| self.is(call) && !call.expected && check.passes(&call.args));
         if let Some(call) = found {
             call.expected = true;
             call.tag.clone_from(&self.tag);

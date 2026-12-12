@@ -4,7 +4,7 @@
 use super::dynamic::{Value, accounts_with};
 use super::*;
 use alchemy_domain_test::dynamic::{
-    DynStory, Name, OperationAdapter, OperationRef, OperationSpec, Origin, PolicyHandler,
+    Check, DynStory, Name, OperationAdapter, OperationRef, OperationSpec, Origin, PolicyHandler,
     PolicySourceSpec, PolicySpec, RunCause, SagaHandler, SagaSpec, StreamRef, Val,
 };
 use alchemy_domain_test::message::Exit;
@@ -118,7 +118,7 @@ fn an_adapter_that_observes_its_calls_runs_in_the_callers_span() {
     DynStory::new()
         .when(deposit("a-1", 5))
         .then(&StreamRef::aggregate("Account", "a-1"), [deposited(5)])
-        .call(&score, |_| true)
+        .call(&score, Check::equals(deposited(5)))
         .returned(&score, balance())
         .outcome_on(&in_memory)
         .expect("the story passes");
@@ -165,7 +165,7 @@ fn an_observing_adapter_is_given_each_calls_arguments() {
     DynStory::new()
         .when(deposit("a-1", 5))
         .then(&StreamRef::aggregate("Account", "a-1"), [deposited(5)])
-        .call(&score, |_| true)
+        .call(&score, Check::equals(deposited(5)))
         .returned(&score, balance())
         .outcome_on(&in_memory)
         .expect("the story passes");
@@ -208,7 +208,7 @@ fn a_stubbed_operation_is_recorded_by_the_runtime() {
     DynStory::new()
         .when(deposit("a-1", 5))
         .then(&StreamRef::aggregate("Account", "a-1"), [deposited(5)])
-        .call(&score, |_| true)
+        .call(&score, Check::equals(deposited(5)))
         .succeed(&score, balance())
         .outcome_on(&in_memory)
         .expect("the story passes");
@@ -242,7 +242,7 @@ fn a_typed_adapter_records_its_calls_as_before() {
         )
         .when(WithdrawMoney { account_id: "a-1", amount: 60_000 })
         .then(&a1, [AccountEvent::MoneyWithdrawn { amount: 60_000, balance_after: 30_000 }])
-        .call::<Score>(|_| true)
+        .call(Score { account_id: "a-1", amount: 60_000 })
         .returned::<Score>(Scored { risk: 0.1 })
         .check_on(&in_memory);
 

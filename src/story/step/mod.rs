@@ -149,11 +149,8 @@ pub(crate) enum Step {
     Read(Rc<ReadStep>),
     Call {
         op: Op,
-        /// Whether these are the arguments the step expects.
-        matches: Rc<dyn Fn(&Val) -> bool>,
-        /// The arguments it expects, when it expects ones equal to them: then it is written as
-        /// code, and is a comment otherwise.
-        args: Option<Val>,
+        /// What the step expects of the call's arguments.
+        check: Check,
     },
     Answer {
         op: Op,

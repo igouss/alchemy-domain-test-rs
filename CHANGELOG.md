@@ -85,8 +85,9 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
   (`.then(&Purse::at("a"), [..])`), as upstream's does, whether or not the sequence answered a call. A typed
   story's `Display` writes the steps such a story has (`.when`, `.provide`, `.clock`, a `.then` of events,
   `.then_nothing`, an answer, a call) with the same printer, so a printed story, pasted, writes itself back as it
-  printed. `Story::call_with::<Op>(args)` checks a call's arguments equal these, and is how a printed story writes a
-  call (it was `.call::<Op>(|op| *op == args)`); a `.call` whose check is a closure is a comment. Every other
+  printed. A call step is one, `call::<Op>(expected)` (and `call_as`), as a read is: the arguments match `expected`,
+  these or a pattern (`Matches`) of some (upstream's `partialArgs`), written back through its `Debug` form (a
+  closure, printed as a comment, and `call_with` are gone); `DynStory::call` takes a `Check`. Every other
   step a story's `Display` writes as code (`when_as`, a `.rejected` apart from its command, `replied`, the query
   steps, a named `provide`, `clock` text, `advance`, `holds`), and a dynamic story's, is a `ScriptStep` too
   (`WhenAs`, `Rejection`, `Replied`, `Query` with what it `Expects`, `ProvideNamed`, `ClockText`, `Advance`,

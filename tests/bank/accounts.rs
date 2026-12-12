@@ -171,7 +171,7 @@ fn the_daily_limit_uses_the_story_clock() {
         .provide(CurrentActor::Customer("c-1"))
         .when(WithdrawMoney { account_id: "a-1", amount: 40_000 })
         .when(WithdrawMoney { account_id: "a-1", amount: 40_000 })
-        .call(|score: &Score| score.account_id == "a-1" && score.amount == 80_000)
+        .call(Score { account_id: "a-1", amount: 80_000 })
         .succeed::<Score>(Scored { risk: 0.1 })
         .when(WithdrawMoney { account_id: "a-1", amount: 30_000 })
         .rejected(WithdrawRejection::DailyLimitExceeded { remaining: 20_000 })
@@ -222,7 +222,7 @@ fn a_settlement_on_a_closed_account_cant_be_rejected_so_it_is_refunded() {
         .given(&a1, [opened("c-1"), AccountEvent::AccountClosed])
         .when(RecordSettlement { account_id: "a-1", settlement_id: "st_1", amount: 500 })
         .then(&a1, [AccountEvent::SettlementOnClosedAccount { settlement_id: "st_1", amount: 500 }])
-        .call(|refund: &Refund| refund.settlement_id == "st_1" && refund.amount == 500)
+        .call(Refund { settlement_id: "st_1", amount: 500 })
         .succeed::<Refund>(Refunded { refund_id: "re_1" })
         .emitted_is(AccountActivity, "a-1", |entries| {
             matches!(

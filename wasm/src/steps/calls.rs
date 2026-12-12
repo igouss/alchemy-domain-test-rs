@@ -1,10 +1,10 @@
 //! Steps about calls to external operations: `Call`, `Answer` and `Returned`.
 
-use super::{predicate, text, value};
+use super::{partial, predicate, text, value};
 use crate::def::ModelDef;
 use crate::js::{self, get, has, invalid};
-use crate::value::{JsVal, Thrown};
-use alchemy_domain_test::dynamic::{DynStory, Val};
+use crate::value::Thrown;
+use alchemy_domain_test::dynamic::{Check, DynStory, Val};
 use wasm_bindgen::JsValue;
 
 /// A `Call` step: a call to an external operation.
@@ -12,21 +12,16 @@ pub(super) fn call(def: &ModelDef, story: DynStory, step: &JsValue) -> Result<Dy
     let at = def.operation(&text(step, "system")?, &text(step, "operation")?)?;
     let operation = def.operations[at].reference();
     let call_tag = js::optional_string(&get(step, "tag"), "tag")?;
-    let accepts: Box<dyn Fn(&Val) -> bool> = if has(step, "check") {
-        Box::new(predicate(js::function(&get(step, "check"), "check")?))
+    let check = if has(step, "check") {
+        Check::holds(predicate(js::function(&get(step, "check"), "check")?))
     } else if has(step, "args") {
-        let args = value(step, "args")?;
-        Box::new(move |actual: &Val| {
-            actual
-                .downcast_ref::<JsVal>()
-                .is_some_and(|actual| js::partial_match(args.json(), actual.json()))
-        })
+        partial(value(step, "args")?)
     } else {
-        Box::new(|_: &Val| true)
+        Check::holds(|_| true)
     };
     Ok(match &call_tag {
-        Some(call_tag) => story.call_as(call_tag, &operation, accepts),
-        None => story.call(&operation, accepts),
+        Some(call_tag) => story.call_as(call_tag, &operation, check),
+        None => story.call(&operation, check),
     })
 }
 

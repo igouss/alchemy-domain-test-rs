@@ -115,12 +115,12 @@ fn fails_a_pending_call_with_each_declared_error() {
     Story::new()
         .when(RequestCode { id: "d-1", code: "1234" })
         .then(&d1, [DoorEvent::CodeRequested { code: "1234" }])
-        .call(|set: &SetCode| set.code == "1234")
+        .call(SetCode { code: "1234" })
         .fail::<SetCode>(KeypadError::LockOffline)
         .then(&d1, [DoorEvent::CodeOutcome { outcome: "offline" }])
         .when(RequestCode { id: "d-1", code: "5678" })
         .then(&d1, [DoorEvent::CodeRequested { code: "5678" }])
-        .call(|set: &SetCode| set.code == "5678")
+        .call(SetCode { code: "5678" })
         .fail::<SetCode>(KeypadError::CodeTaken { code: "5678" })
         .then(&d1, [DoorEvent::CodeOutcome { outcome: "taken 5678" }])
         .check_on(&doors().stub::<SetCode>());
@@ -132,7 +132,7 @@ fn fails_a_pending_call_with_each_declared_error() {
 fn answers_a_call_with_its_success_when_it_declares_several_errors() {
     Story::new()
         .when(RequestCode { id: "d-1", code: "1234" })
-        .call(|set: &SetCode| set.code == "1234")
+        .call(SetCode { code: "1234" })
         .succeed::<SetCode>(CodeSet { code_id: "k_1" })
         .then(
             &Door::at("d-1"),
@@ -153,7 +153,7 @@ fn a_real_call_fails_with_either_declared_error() {
     });
     Story::new()
         .when(RequestCode { id: "d-1", code: "0000" })
-        .call(|set: &SetCode| set.code == "0000")
+        .call(SetCode { code: "0000" })
         .failed::<SetCode>(KeypadError::CodeTaken { code: "0000" })
         .then(
             &Door::at("d-1"),

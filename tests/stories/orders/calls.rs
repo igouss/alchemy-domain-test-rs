@@ -39,13 +39,13 @@ fn a_real_call_that_dies_kills_its_run_and_is_asserted() {
     });
     Story::new()
         .start(Onboard, "o-1", "down@example.com".to_string())
-        .call::<SendEmail>(|_| true)
+        .call(SendEmail { to: "down@example.com" })
         .died::<SendEmail>()
         .saga(Onboard, "o-1", SagaExpected::Died)
         .check_on(&model);
     let failed = Story::new()
         .start(Onboard, "o-1", "up@example.com".to_string())
-        .call::<SendEmail>(|_| true)
+        .call(SendEmail { to: "up@example.com" })
         .died::<SendEmail>()
         .outcome_on(&model)
         .expect_err("it returned");
@@ -87,8 +87,8 @@ fn a_policy_waits_on_several_calls_at_once() {
         Story::new()
             .when(start("t-1"))
             .then(&Trial::at("t-1"), [trial_started("t-1")])
-            .call_as("trial", |email: &SendEmail| email.to == "t-1@example.com")
-            .call_as("sales", |email: &SendEmail| email.to == "sales@example.com")
+            .call_as("trial", SendEmail { to: "t-1@example.com" })
+            .call_as("sales", SendEmail { to: "sales@example.com" })
     };
     calls()
         .succeed_as::<SendEmail>("sales", Sent { id: "m-2" })
@@ -136,7 +136,7 @@ fn the_first_effect_to_end_wins_a_race() {
     let pending = || {
         Story::new()
             .start(Remind, "r-1", "sam@example.com".to_string())
-            .call(|email: &SendEmail| email.to == "sam@example.com")
+            .call(SendEmail { to: "sam@example.com" })
     };
     pending()
         .succeed::<SendEmail>(Sent { id: "m-1" })
@@ -184,9 +184,9 @@ fn a_real_call_beside_a_stubbed_one_ends_before_the_story_goes_on() {
     Story::new()
         .when(start("t-1"))
         .then(&Trial::at("t-1"), [trial_started("t-1")])
-        .call(|check: &CheckSpam| check.to == "t-1@example.com")
+        .call(CheckSpam { to: "t-1@example.com" })
         // The real call ended while the stubbed one still waits.
-        .call::<SendEmail>(|_| true)
+        .call(SendEmail { to: "t-1@example.com" })
         .returned::<SendEmail>(Sent { id: "m-1" })
         .succeed::<CheckSpam>(false)
         .check_on(
@@ -254,7 +254,7 @@ fn a_real_call_a_lost_race_waited_on_stays_unended() {
         "real external system calls no step asserts (use returned, failed or died): [Mailer.send(SendEmail { to: \"sam@example.com\" })]"
     );
     let unended = hurried()
-        .call::<SendEmail>(|_| true)
+        .call(SendEmail { to: "sam@example.com" })
         .returned::<SendEmail>(Sent { id: "m-1" })
         .outcome_on(&hurrying)
         .expect_err("the dropped call never ended");

@@ -189,7 +189,7 @@ fn a_run_interrupted_while_its_call_waits_stops_waiting_for_the_answer() {
     Story::new()
         .when(Open { id: "d-1" })
         .then(&d1(), [DoorEvent::Opened])
-        .call(|check: &Check| check.id == "d-1")
+        .call(Check { id: "d-1" })
         .when(Stop { id: "d-1" })
         .then(&d1(), [DoorEvent::Stopped])
         // No step can answer the call now, and the story does not wait for one.

@@ -57,7 +57,7 @@ text (upstream's `show(a) === show(b)`). `JsVal::show` writes upstream's `show` 
 and `JsVal::brief` upstream's `brief` (computed in `js/runtime.js`); its `Message::tag` is the `_tag`. The
 library hands the `Upstream` dialect each value a report shows, as a `Val`, and the dialect writes the form each place wants. Upstream compares a state or a view key partially and a call's
 arguments partially: `PartialEq` stays exact and symmetric, and the partial match (upstream's algorithm,
-in `js/runtime.js`) is a `Check::matching` (or the `call` step's predicate) the steps hand to the library.
+in `js/runtime.js`) is a `Check::matching` the steps, the `call` step's too, hand to the library.
 
 ### 3. Async handlers, and orders that JavaScript timing cannot change
 

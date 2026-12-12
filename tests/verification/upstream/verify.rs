@@ -301,7 +301,7 @@ fn a_broken_rule_fails_with_the_sequence_as_a_story() {
     // order high, and the order is held.
     let pasted = Story::new()
         .when(Place { id: "A", total: 100 })
-        .call_with::<Score>(Score { order_id: "A", total: 100 })
+        .call(Score { order_id: "A", total: 100 })
         .succeed::<Score>(Scored { risk: 90 })
         .then(&Order::at("A"), [Placed { total: 100 }, Held]);
     assert_eq!(pasted.to_string(), printed_stories(&not.message)[1]);

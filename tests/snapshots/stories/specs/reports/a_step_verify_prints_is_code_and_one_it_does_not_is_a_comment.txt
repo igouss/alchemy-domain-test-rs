@@ -4,10 +4,10 @@ Story::new()
     .then(&Account::at("a-1"), [MoneyDeposited { amount: 10, balance_after: 10 }])
     .then_nothing(&Account::at("a-2"))
     // Then Account/a-1: any_order(MoneyDeposited { amount: 10, balance_after: 10 })
-    .call_with::<Score>(Score { account_id: "a-1", amount: 10 })
+    .call::<Score>(Score { account_id: "a-1", amount: 10 })
     .succeed::<Score>(Scored { risk: 0.5 })
     .fail::<Score>(ScoringUnavailable)
-    // Call FraudCheck.score
+    .call::<Score>(AmountAbove(5))
     // Call "big" FraudCheck.score
     // Answer "big" FraudCheck.score → Scored { risk: 0.5 }
     // State Account/a-1

@@ -117,10 +117,14 @@ impl Written<'_> {
                 target: stream.stream.key().to_string(),
                 events: events.ungrouped()?.iter().map(|event| self.value(event)).collect(),
             },
-            (Step::Call { op, args: Some(args), .. }, _) if typed => ScriptStep::Call {
-                operation: op.operation.shown.to_string(),
-                args: self.value(args),
-            },
+            (Step::Call { op, check }, _)
+                if typed && op.tag.is_none() && check.shows_expected() =>
+            {
+                ScriptStep::Call {
+                    operation: op.operation.shown.to_string(),
+                    args: check.show(self.dialect),
+                }
+            }
             (Step::Answer { op, answer }, _) if typed && op.tag.is_none() => ScriptStep::Answer {
                 operation: op.operation.shown.to_string(),
                 answer: match answer {
