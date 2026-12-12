@@ -24,6 +24,8 @@ impl View for TransferParties {
     const NAME: &'static str = "TransferParties";
     type State = PartyTotals;
     type Event = PartyEvent;
+    type Context = ();
+    type Rejection = Never;
     fn sources(sources: &mut ViewSources<Self>) {
         sources.from::<Transfer>();
     }

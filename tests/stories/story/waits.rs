@@ -50,6 +50,8 @@ impl View for TallyTotals {
     const NAME: &'static str = "TallyTotals";
     type State = Total;
     type Event = Never;
+    type Context = ();
+    type Rejection = Never;
     fn sources(sources: &mut ViewSources<Self>) {
         sources.from::<Tallies>();
     }

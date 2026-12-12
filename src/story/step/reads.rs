@@ -174,6 +174,31 @@ pub(crate) struct QueryStep {
     pub(crate) expect: QueryExpect,
 }
 
+/// A client's read a step makes, judged by its validator, and what it
+/// expects of what it reads.
+pub(crate) struct ReadStep {
+    pub(crate) read: ClientRead,
+    pub(crate) key: String,
+    /// What it expects, on the step's line (`: state`), or nothing.
+    pub(crate) shown: Option<Shown>,
+    pub(crate) expect: QueryExpect,
+}
+
+/// What a client reads: a view key's state, or a stream key's latest entry.
+pub(crate) enum ClientRead {
+    View(Key),
+    Latest(Key),
+}
+
+impl ClientRead {
+    /// The view's or the stream's key.
+    pub(crate) fn of(&self) -> &Key {
+        match self {
+            ClientRead::View(key) | ClientRead::Latest(key) => key,
+        }
+    }
+}
+
 /// What a query step expects, as the story is written.
 pub(crate) enum Expecting {
     /// An answer that passes the check: a value, or a pattern.

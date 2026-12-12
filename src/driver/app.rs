@@ -2,6 +2,7 @@
 //! author implements, and the driver that runs them.
 
 use crate::aggregate::Command;
+use crate::context::{Context, ContextKey};
 use crate::dynamic::{Key, Val};
 use crate::message::{Defect, Exit, Message};
 use crate::model::Services;
@@ -81,6 +82,9 @@ pub trait Asks<Q: Query>: App {
 
 /// The commands an app lists: a tuple of up to twelve, each of which it [`Sends`].
 pub trait Commands<A: App> {
+    /// The request contexts the command named by `command` declares, if it is one of these.
+    fn declares(command: &Key) -> Option<Vec<ContextKey>>;
+
     /// Send the command `value`, named by `command`, if it is one of these.
     fn send<'a>(
         app: &'a mut A,
@@ -119,6 +123,15 @@ fn died<'a>(message: String) -> DriverFuture<'a, Exit<Val, Val>> {
 macro_rules! listed {
     ($($t:ident),*) => {
         impl<A: App $(+ Sends<$t>)* $(, $t: Command)*> Commands<A> for ($($t,)*) {
+            fn declares(command: &Key) -> Option<Vec<ContextKey>> {
+                $(
+                    if command.is::<$t>() {
+                        return Some(<$t::Context as Context>::declared());
+                    }
+                )*
+                None
+            }
+
             fn send<'a>(
                 app: &'a mut A,
                 command: &Key,
@@ -167,6 +180,10 @@ macro_rules! listed {
 }
 
 impl<A: App> Commands<A> for () {
+    fn declares(_: &Key) -> Option<Vec<ContextKey>> {
+        None
+    }
+
     fn send<'a>(
         _: &'a mut A,
         _: &Key,
@@ -255,6 +272,12 @@ impl<A: App> Driver for AppDriver<A> {
         A::Commands::send(app, command, value, services).unwrap_or_else(|| {
             died(format!("the app does not list the command {command} in its Commands"))
         })
+    }
+
+    /// What the command declares, or nothing for one the app does not
+    /// list: sent, it dies.
+    fn declares(&self, command: &Key) -> Option<Vec<ContextKey>> {
+        Some(A::Commands::declares(command).unwrap_or_default())
     }
 
     fn query<'a>(

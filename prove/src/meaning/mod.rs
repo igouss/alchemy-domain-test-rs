@@ -10,7 +10,8 @@
 //! (the choices that built what the rule read: variants, presences, lengths,
 //! the command's type) gets the disjunction of the conditions of the paths
 //! on which the rule returns `true`, written as SMT-LIB2 with the variables
-//! it reads. Variables are named after the value's path (`state.balance`,
+//! it reads; shapes that mean the same are written once, under each of their
+//! keys. Variables are named after the value's path (`state.balance`,
 //! `command.amount`, `cx.CurrentActor`), so the text stays the same while
 //! the rule and the types do. A rule that reads a command the aggregate does
 //! not list, or does what the prover does not follow, is not read.
@@ -134,20 +135,35 @@ where
     if let Some(reason) = unread {
         return Meaning::Unread(reason);
     }
-    let mut text = String::new();
+    let mut written: Vec<(Vec<&str>, String)> = Vec::new();
     for (key, shape) in &shapes {
-        let _ = writeln!(text, "shape {key}");
-        for (name, sort) in &shape.names {
+        let body = shape.body();
+        match written.iter_mut().find(|(_, written)| *written == body) {
+            Some((keys, _)) => keys.push(key),
+            None => written.push((vec![key], body)),
+        }
+    }
+    let text = (written.iter().map(|(keys, body)| format!("shape {}\n{body}", keys.join(" "))))
+        .collect::<Vec<_>>()
+        .concat();
+    Meaning::Read(text.trim_end().to_string())
+}
+
+impl Shape {
+    /// What it reads and when the rule holds, as a lock file writes it.
+    fn body(&self) -> String {
+        let mut text = String::new();
+        for (name, sort) in &self.names {
             let _ = writeln!(text, "var {} {name}", sort.word());
         }
-        let holds = match shape.holds.as_slice() {
+        let holds = match self.holds.as_slice() {
             [] => "false".to_string(),
             [one] => one_line(&one.to_string()),
             many => one_line(&Bool::or(many).to_string()),
         };
         let _ = writeln!(text, "holds {holds}");
+        text
     }
-    Meaning::Read(text.trim_end().to_string())
 }
 
 /// A formula on one line: each line break z3 wrote, with the indent after
@@ -158,21 +174,28 @@ fn one_line(text: &str) -> String {
 }
 
 /// A locked meaning, read back.
+#[derive(Clone)]
 struct Locked {
     names: BTreeMap<String, Sort>,
     holds: String,
 }
 
+/// Each shape's locked meaning, by key: a shape written once under several
+/// keys is each of theirs.
 fn parse(text: &str) -> Result<BTreeMap<String, Locked>, String> {
     let mut shapes = BTreeMap::new();
-    let mut current: Option<(String, Locked)> = None;
+    let mut current: Option<(&str, Locked)> = None;
+    let done = |(keys, shape): (&str, Locked), shapes: &mut BTreeMap<String, Locked>| {
+        for key in keys.split(' ') {
+            shapes.insert(key.to_string(), shape.clone());
+        }
+    };
     for line in text.lines() {
-        if let Some(key) = line.strip_prefix("shape ") {
-            if let Some((key, shape)) = current.take() {
-                shapes.insert(key, shape);
+        if let Some(keys) = line.strip_prefix("shape ") {
+            if let Some(shape) = current.take() {
+                done(shape, &mut shapes);
             }
-            current =
-                Some((key.to_string(), Locked { names: BTreeMap::new(), holds: String::new() }));
+            current = Some((keys, Locked { names: BTreeMap::new(), holds: String::new() }));
         } else if let Some(rest) = line.strip_prefix("var ") {
             let (sort, name) = rest.split_once(' ').ok_or("a var without a name")?;
             let sort = Sort::from_word(sort).ok_or_else(|| format!("no sort {sort}"))?;
@@ -185,8 +208,8 @@ fn parse(text: &str) -> Result<BTreeMap<String, Locked>, String> {
             return Err(format!("{line:?} is not part of a rule's meaning"));
         }
     }
-    if let Some((key, shape)) = current {
-        shapes.insert(key, shape);
+    if let Some(shape) = current {
+        done(shape, &mut shapes);
     }
     Ok(shapes)
 }

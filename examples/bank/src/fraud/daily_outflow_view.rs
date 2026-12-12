@@ -28,6 +28,8 @@ impl View for DailyOutflow {
     const NAME: &'static str = "DailyOutflow";
     type State = Outflow;
     type Event = DailyOutflowExceeded;
+    type Context = ();
+    type Rejection = Never;
     fn sources(sources: &mut ViewSources<Self>) {
         sources.from::<Account>();
     }

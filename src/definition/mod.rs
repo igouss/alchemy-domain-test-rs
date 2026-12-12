@@ -255,6 +255,10 @@ pub enum DefinitionProblem {
     /// A policy or a projection takes an event by tag that none of its
     /// sources emits (upstream's `NoEmitter`).
     NoEmitter { consumer: Consumer, sources: Vec<Name>, event: Name },
+    /// A view or a stream guards its reads, declaring a request context or
+    /// rejections, and has no validator to judge them (upstream's
+    /// `UnvalidatedRead`).
+    UnvalidatedRead { entity: Name },
 }
 
 impl fmt::Display for DefinitionProblem {
@@ -326,6 +330,10 @@ impl fmt::Display for DefinitionProblem {
             DefinitionProblem::UnknownWait { query, read } => {
                 write!(f, "{query} waits for {read}, which is not in the Domain")
             }
+            DefinitionProblem::UnvalidatedRead { entity } => write!(
+                f,
+                "{entity} declares request contexts or rejections, so it needs its validator: give it one with ReadGuard::validator"
+            ),
             DefinitionProblem::MissingRewriteHandler { projection, rewrite } => write!(
                 f,
                 "{rewrite} changes events {projection} is given, and {projection} has no rewrite handler: implement Rewrites for it and list its source with `rewrites` (a rewrite that does nothing is still written down)"

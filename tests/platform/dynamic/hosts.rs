@@ -17,7 +17,7 @@ use alchemy_domain_test::story::story;
 use std::rc::Rc;
 use std::time::Duration;
 
-use super::{counter, model, msg, of, score};
+use super::{counter, guarded, model, msg, of, score};
 use crate::host::settle;
 
 /// The counter, its scorer answering 7, with a rewrite that removes notes.
@@ -229,4 +229,47 @@ fn an_interrupted_run_compensates_where_it_waits_and_ends_interrupted() {
         .collect();
     assert_eq!(tags, ["Noted"]);
     assert_eq!(host.deaths(), []);
+}
+
+/// A view and a stream defined at run time that guard their reads, judged by the reader a host
+/// is given by name: only "sam" reads them, and a reader is one they declare.
+#[test]
+fn a_view_and_a_stream_by_name_are_read_as_their_validators_judge_the_caller() {
+    let host = Host::builder(guarded().build().expect("the model is well defined"))
+        .adapt_operation(
+            &score(),
+            OperationAdapter::new(|_| async { Ok(Exit::Success(msg("Scored", "", 7))) }),
+        )
+        .build()
+        .unwrap();
+    host.send_val(msg("Add", "c-1", 3), SendOptions::default()).unwrap();
+    settle(&host);
+    let (view, stream) = (Name::from("Guarded"), Name::from("Counted"));
+    let (sam, kim) = (
+        Caller::new().provide_named("Reader", "sam"),
+        Caller::new().provide_named("Reader", "kim"),
+    );
+    assert_eq!(host.view_as_on(&view, "c-1", &sam).unwrap().as_ref().map(n), Some(10));
+    let latest = host.peek_as_on(&stream, "c-1", &sam).unwrap().expect("an entry");
+    assert_eq!((latest.event.tag(), latest.seq), ("Noted", 2));
+    let entries = host.entries_as_on(&stream, "c-1", &sam).unwrap();
+    assert_eq!(entries.iter().map(|entry| n(&entry.event)).collect::<Vec<_>>(), [3, 7]);
+    let refused = [
+        host.view_as_on(&view, "c-1", &kim).map(|_| ()),
+        host.peek_as_on(&stream, "c-1", &kim).map(|_| ()),
+        host.entries_as_on(&stream, "c-1", &kim).map(|_| ()),
+    ];
+    for read in refused {
+        let Err(QueryError::Rejected(rejection)) = read else {
+            panic!("kim is refused, got {read:?}");
+        };
+        assert_eq!(rejection.tag(), "NotYours");
+    }
+    let Err(QueryError::Defect(defect)) = host.entries_as_on(&stream, "c-1", &Caller::new()) else {
+        panic!("a read with no reader dies");
+    };
+    assert_eq!(
+        defect.to_string(),
+        "Counted needs the request context Reader, and was read without it"
+    );
 }

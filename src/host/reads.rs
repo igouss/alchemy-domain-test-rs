@@ -3,11 +3,13 @@
 
 use crate::aggregate::state_of;
 use crate::aggregate::{Aggregate, Ref};
+use crate::dynamic::ReadMode;
 use crate::dynamic::{Key, StreamRef, Val};
+use crate::message::Message;
 use crate::message::{Defect, Exit, typed};
 use crate::projection::{Entry, Stream};
 use crate::query::{Page, PageOptions, PagedQuery, Query};
-use crate::runtime::{Asking, ask};
+use crate::runtime::{Asking, Judging, ReadOf, ask, judge};
 use crate::view::View;
 
 use super::{Caller, Host, QueryError};
@@ -60,6 +62,59 @@ impl Host {
         self.rt.state().world(self.model()).entries(stream, key)
     }
 
+    /// One key of a view, read as a client reads it (upstream's `get`
+    /// through an Api): judged first by the view's validator, from what
+    /// `caller` provides and the key's state; then the state, if any event
+    /// reached the key. [`view`](Self::view) reads it unjudged.
+    ///
+    /// # Errors
+    /// The view's rejection of the caller, or why it was not read.
+    pub fn view_as<V: View>(
+        &self,
+        view: V,
+        key: &str,
+        caller: &Caller,
+    ) -> Result<Option<V::State>, QueryError<V::Rejection>> {
+        let at = (self.model().view_at(&Key::of::<V>(V::NAME))).map_err(QueryError::NotInModel)?;
+        self.judged(ReadOf::View(at), ReadMode::Get, key, caller).map_err(typed_error)?;
+        Ok(self.view(view, key))
+    }
+
+    /// A stream key's latest entry, read as a client reads it (upstream's
+    /// `peek`): judged first by the stream's validator, on that entry.
+    ///
+    /// # Errors
+    /// The stream's rejection of the caller, or why it was not read.
+    pub fn peek_as<St: Stream>(
+        &self,
+        stream: St,
+        key: &str,
+        caller: &Caller,
+    ) -> Result<Option<Entry<St>>, QueryError<St::Rejection>> {
+        let at =
+            (self.model().stream_of(&Key::of::<St>(St::NAME))).map_err(QueryError::NotInModel)?;
+        self.judged(ReadOf::Stream(at), ReadMode::Get, key, caller).map_err(typed_error)?;
+        Ok(self.entries(stream, key).pop())
+    }
+
+    /// Every entry of a stream key, read as a client reads it (upstream's
+    /// `list`): judged first by the stream's validator, on the key's latest
+    /// entry. [`entries`](Self::entries) reads them unjudged.
+    ///
+    /// # Errors
+    /// The stream's rejection of the caller, or why it was not read.
+    pub fn entries_as<St: Stream>(
+        &self,
+        stream: St,
+        key: &str,
+        caller: &Caller,
+    ) -> Result<Vec<Entry<St>>, QueryError<St::Rejection>> {
+        let at =
+            (self.model().stream_of(&Key::of::<St>(St::NAME))).map_err(QueryError::NotInModel)?;
+        self.judged(ReadOf::Stream(at), ReadMode::List, key, caller).map_err(typed_error)?;
+        Ok(self.entries(stream, key))
+    }
+
     /// Ask a query its input (upstream's `Domain.query`): its answer. A
     /// paged query answers its first page, at its default size.
     ///
@@ -99,24 +154,10 @@ impl Host {
         page: &PageOptions,
         caller: &Caller,
     ) -> Result<Q::Output, QueryError<Q::Rejection>> {
-        let asked = self.ask_keyed(&Key::of::<Q>(Q::NAME), &Val::new(input), page, caller);
-        let typed_as = |value: &Val, what| {
-            typed::<Q::Output>(value, what)
-                .cloned()
-                .map_err(|fault| QueryError::Defect(Defect::new(fault.to_string())))
-        };
-        match asked {
-            Ok(answer) => typed_as(&answer, "an answer"),
-            Err(QueryError::Rejected(rejection)) => {
-                Err(typed::<Q::Rejection>(&rejection, "a rejection").map_or_else(
-                    |fault| QueryError::Defect(Defect::new(fault.to_string())),
-                    |rejection| QueryError::Rejected(rejection.clone()),
-                ))
-            }
-            Err(QueryError::NotInModel(why)) => Err(QueryError::NotInModel(why)),
-            Err(QueryError::Defect(defect)) => Err(QueryError::Defect(defect)),
-            Err(QueryError::Faulted(fault)) => Err(QueryError::Faulted(fault)),
-        }
+        let answer = self.ask_keyed(&Key::of::<Q>(Q::NAME), &Val::new(input), page, caller);
+        typed::<Q::Output>(&answer.map_err(typed_error)?, "an answer")
+            .cloned()
+            .map_err(|fault| QueryError::Defect(Defect::new(fault.to_string())))
     }
 
     pub(crate) fn ask_keyed(
@@ -143,6 +184,24 @@ impl Host {
         }
     }
 
+    /// Judge a client's read of a key of the view or the stream `read`, as `caller`.
+    pub(crate) fn judged(
+        &self,
+        read: ReadOf,
+        mode: ReadMode,
+        key: &str,
+        caller: &Caller,
+    ) -> Result<(), QueryError<Val>> {
+        self.halted().map_err(QueryError::Faulted)?;
+        let judging = Judging { read, mode, key, services: &self.services_of(caller) };
+        match judge(&self.rt, judging) {
+            Ok(Exit::Success(())) => Ok(()),
+            Ok(Exit::Failure(rejection)) => Err(QueryError::Rejected(rejection)),
+            Ok(Exit::Die(defect)) => Err(QueryError::Defect(defect)),
+            Err(fault) => Err(QueryError::Faulted(fault)),
+        }
+    }
+
     /// The version of the instance on `stream`: 0 when it recorded nothing.
     pub(super) fn version_at(&self, stream: &StreamRef) -> u64 {
         let inner = self.rt.state();
@@ -157,5 +216,19 @@ impl Host {
                 .map(|recorded| StoredEvent { seq: recorded.seq, event: recorded.event.clone() })
                 .collect()
         })
+    }
+}
+
+/// A query's or a read's error, its rejection typed as `R`: a rejection of
+/// another type is a defect.
+fn typed_error<R: Message>(error: QueryError<Val>) -> QueryError<R> {
+    match error {
+        QueryError::Rejected(rejection) => typed::<R>(&rejection, "a rejection").map_or_else(
+            |fault| QueryError::Defect(Defect::new(fault.to_string())),
+            |rejection| QueryError::Rejected(rejection.clone()),
+        ),
+        QueryError::NotInModel(why) => QueryError::NotInModel(why),
+        QueryError::Defect(defect) => QueryError::Defect(defect),
+        QueryError::Faulted(fault) => QueryError::Faulted(fault),
     }
 }

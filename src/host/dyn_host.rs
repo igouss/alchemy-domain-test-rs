@@ -8,10 +8,11 @@
 use crate::aggregate::Receipt;
 use crate::definition::NotInModel;
 use crate::dynamic::{
-    EntryVal, Key, Name, OperationAdapter, OperationRef, ServiceKey, StreamRef, Val,
+    EntryVal, Key, Name, OperationAdapter, OperationRef, ReadMode, ServiceKey, StreamRef, Val,
 };
 use crate::query::PageOptions;
 use crate::rewrite::{CompactReceipt, RewriteOptions, RewriteReceipt};
+use crate::runtime::ReadOf;
 use crate::saga::SagaStatus;
 use crate::saga::saga_status_val;
 use crate::story::Sending;
@@ -117,6 +118,61 @@ impl Host {
     /// The model has no such stream.
     pub fn entries_on(&self, stream: &Name, key: &str) -> Result<Vec<EntryVal>, NotInModel> {
         self.model().stream_of(&Key::named(stream.clone()))?;
+        let inner = self.rt.state();
+        Ok((inner.entries.get(&(stream.clone(), key.to_string()))).cloned().unwrap_or_default())
+    }
+
+    /// One key of a view, read as a client reads it: see [`Host::view_as`].
+    ///
+    /// # Errors
+    /// The view's rejection of the caller, or why it was not read.
+    pub fn view_as_on(
+        &self,
+        view: &Name,
+        key: &str,
+        caller: &Caller,
+    ) -> Result<Option<Val>, QueryError<Val>> {
+        let at =
+            (self.model().view_at(&Key::named(view.clone()))).map_err(QueryError::NotInModel)?;
+        self.judged(ReadOf::View(at), ReadMode::Get, key, caller)?;
+        Ok(self.rt.state().views.get(&(view.clone(), key.to_string())).cloned())
+    }
+
+    /// A stream key's latest entry, read as a client reads it: see [`Host::peek_as`].
+    ///
+    /// # Errors
+    /// The stream's rejection of the caller, or why it was not read.
+    pub fn peek_as_on(
+        &self,
+        stream: &Name,
+        key: &str,
+        caller: &Caller,
+    ) -> Result<Option<EntryVal>, QueryError<Val>> {
+        Ok(self.entries_read_as(stream, key, ReadMode::Get, caller)?.pop())
+    }
+
+    /// Every entry of a stream key, read as a client reads it: see [`Host::entries_as`].
+    ///
+    /// # Errors
+    /// The stream's rejection of the caller, or why it was not read.
+    pub fn entries_as_on(
+        &self,
+        stream: &Name,
+        key: &str,
+        caller: &Caller,
+    ) -> Result<Vec<EntryVal>, QueryError<Val>> {
+        self.entries_read_as(stream, key, ReadMode::List, caller)
+    }
+
+    fn entries_read_as(
+        &self,
+        stream: &Name,
+        key: &str,
+        mode: ReadMode,
+        caller: &Caller,
+    ) -> Result<Vec<EntryVal>, QueryError<Val>> {
+        let found = self.model().stream_of(&Key::named(stream.clone()));
+        self.judged(ReadOf::Stream(found.map_err(QueryError::NotInModel)?), mode, key, caller)?;
         let inner = self.rt.state();
         Ok((inner.entries.get(&(stream.clone(), key.to_string()))).cloned().unwrap_or_default())
     }

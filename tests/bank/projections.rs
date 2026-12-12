@@ -392,10 +392,10 @@ fn a_failing_projection_fails_the_story() {
     let model = || {
         Model::builder("Broken")
             .aggregate(Account)
-            .view(AccountSummary)
+            .guarded_view(AccountSummary, |_| AccountSummary)
             .projection(|_| Broken)
             .projection(|_| AccountCards)
-            .stream(AccountCard)
+            .guarded_stream(AccountCard, |_| AccountCard)
             .build()
             .unwrap()
     };
@@ -453,12 +453,12 @@ impl Projection for Nowhere {
 fn refuses_a_model_whose_projections_and_streams_are_not_well_defined() {
     let error = Model::builder("Broken")
         .aggregate(Account)
-        .view(AccountSummary)
+        .guarded_view(AccountSummary, |_| AccountSummary)
         .projection(|_| AccountCards)
         .projection(|_| AlsoCards)
         .projection(|_| Nowhere)
-        .stream(AccountCard)
-        .stream(AccountCard)
+        .guarded_stream(AccountCard, |_| AccountCard)
+        .guarded_stream(AccountCard, |_| AccountCard)
         .build()
         .err()
         .unwrap();
@@ -484,7 +484,7 @@ fn refuses_a_model_whose_projections_and_streams_are_not_well_defined() {
     );
     let error = Model::builder("Unlisted")
         .aggregate(Account)
-        .view(AccountSummary)
+        .guarded_view(AccountSummary, |_| AccountSummary)
         .projection(|_| AccountCards)
         .build()
         .err()
@@ -504,6 +504,8 @@ struct ForgedCard;
 impl Stream for ForgedCard {
     const NAME: &'static str = "AccountCard";
     type Event = CardEvent;
+    type Context = ();
+    type Rejection = Never;
 }
 
 /// Writes `ForgedCard`.
@@ -537,7 +539,7 @@ fn a_projection_writes_the_type_the_model_lists_under_a_streams_name() {
     let error = Model::builder("Forged")
         .aggregate(Account)
         .projection(|_| Forger)
-        .stream(AccountCard)
+        .guarded_stream(AccountCard, |_| AccountCard)
         .build()
         .expect_err("the projection writes another type");
     assert_eq!(

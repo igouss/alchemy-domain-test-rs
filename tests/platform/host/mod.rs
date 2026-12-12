@@ -1,5 +1,5 @@
 //! A model run through a [`Host`], as upstream's tests drive its `InMemory` platform: commands,
-//! schedules, sagas, rewrites and decisions; the `Bank` fixture the topics share is here.
+//! schedules, sagas, rewrites, decisions and judged reads; the `Bank` fixture the topics share is here.
 
 mod commands;
 mod compactions;
@@ -7,6 +7,7 @@ mod control;
 mod customers;
 mod decisions;
 mod queries;
+mod reads;
 mod refusals;
 mod rewrites;
 mod sagas;

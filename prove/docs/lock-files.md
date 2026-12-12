@@ -11,7 +11,8 @@ source again, so a rule is kept as **what it means** (`src/meaning/`):
   it does not). Each **shape** is the list
   of choices that built what the rule read: variants, presences, lengths, the command's type. Per shape, the
   meaning is the disjunction of the conditions of the paths on which the rule returns `true`. It is written as
-  SMT-LIB2, with the variables it reads (`var int state.level`). Variables are named after the value's path, so
+  SMT-LIB2, with the variables it reads (`var int state.level`); shapes that mean the same are written once,
+  under each of their keys (`shape 0 1`). Variables are named after the value's path, so
   the text is stable while the rule and the types are (`command.to`, `cx.Operator.admin`).
 - **The events.** A rule that reads `step.events()` reads what `decide` records for the step's command from
   `before`: the command it read, or else any one of a type the aggregate lists (a choice among them), handled at
@@ -40,7 +41,8 @@ source again, so a rule is kept as **what it means** (`src/meaning/`):
   - A rule no prover reads (a model's rule, or an aggregate's without a prover): kept by name.
   - `UPDATE_VERIFY_LOCK=1` relocks everything and reports what was let go. `CI` never writes, and fails on a rule
     the file lacks. `lock_mode` overrides the environment.
-- Tests in `tests/lock.rs` cover: unchanged, a rewrite that means the same, stronger, weaker (invariant and
-  transition), update, a rule taken out, CI, a corrupt file, a rule kept by name that gains its meaning, and a
-  transition over the command and its sender made weaker, and a transition over the events made weaker.
+- Tests in `tests/lock/` cover: unchanged, a rewrite that means the same, stronger, weaker (invariant and
+  transition), update, a rule taken out, CI, a corrupt file (`main.rs`); and what a lock reads (`reads.rs`): a rule
+  kept by name that gains its meaning, a transition over the command and its sender made weaker, a transition over
+  the events made weaker, and one over the events of an aggregate that lists no commands, locked by name only.
 

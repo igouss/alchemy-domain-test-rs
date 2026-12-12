@@ -8,9 +8,12 @@ use crate::message::Exit;
 
 use super::{Dialect, Outcome, QueryExpect, StepFailed, summarize};
 
-/// A query a step asked, and how it answered.
+/// A query a step asked, or a read it made, and how it answered.
 pub(crate) struct QueryAnswer<'a> {
-    /// The query's name.
+    /// What was asked, as a rejection no step asserts names it: `the query
+    /// AccountTotal`, `the read of AccountSummary`.
+    pub what: String,
+    /// The query's or the view's or the stream's name.
     pub query: &'a str,
     pub input: &'a Val,
     pub answer: Exit<Val, Val>,
@@ -150,7 +153,7 @@ impl Replies {
         asked: QueryAnswer<'_>,
         fail: &dyn Fn(String) -> StepFailed,
     ) -> Result<(), StepFailed> {
-        let QueryAnswer { query, input, answer, expect } = asked;
+        let QueryAnswer { what, query, input, answer, expect } = asked;
         match answer {
             Exit::Die(defect) => Err(fail(format!("{query} died: {defect}"))),
             Exit::Failure(rejection) => {
@@ -161,11 +164,7 @@ impl Replies {
                     ))
                     .compared("a result", format!("rejected {}", summarize(dialect, &rejection))));
                 }
-                self.unasserted = Some(Unasserted {
-                    step,
-                    rejection: rejection.clone(),
-                    what: format!("the query {query}"),
-                });
+                self.unasserted = Some(Unasserted { step, rejection: rejection.clone(), what });
                 self.last = Some(Outcome::Rejected(rejection));
                 self.answered = None;
                 Ok(())

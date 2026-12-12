@@ -2,11 +2,12 @@
 //! a rewrite reaches; a rewrite whose handler dies changes nothing.
 
 use super::{counter, model, msg, of, scoring, touched};
+use alchemy_domain_test::context::ContextKey;
 use alchemy_domain_test::driver::InMemory;
 use alchemy_domain_test::dynamic::{
     Check, DynStory, Fault, Halt, InputVal, ModelSpec, Name, Origin, PolicySourceSpec, PolicySpec,
-    ProjectionHandler, ProjectionSourceSpec, ProjectionSpec, QuerySpec, RewriteSpec, Rewriter,
-    StreamRef, Val, ViewSourceSpec, ViewSpec, Wait,
+    ProjectionHandler, ProjectionSourceSpec, ProjectionSpec, QuerySpec, ReadGuard, RewriteSpec,
+    Rewriter, StreamRef, StreamSpec, Val, ViewSourceSpec, ViewSpec, Wait,
 };
 use alchemy_domain_test::message::{Defect, Exit};
 use alchemy_domain_test::model::{Consumer, DefinitionProblem};
@@ -179,4 +180,29 @@ fn a_rewrite_whose_handler_dies_changes_nothing() {
     };
     assert_eq!(failed.reason(), "Rewrite: Blank returned nothing");
     assert_eq!(touched(&failed), [(StreamRef::aggregate("Counter", "c-1"), vec!["Added"])]);
+}
+
+/// Upstream: Api.test.ts "a view that guards its reads needs its Layer: a type error, then a
+/// DefinitionError": the type error is `ModelBuilder::view`'s (its doc's `compile_fail`). A stream
+/// is held to the same.
+#[test]
+#[story]
+fn a_view_or_a_stream_that_guards_its_reads_needs_its_validator() {
+    let guarded = ViewSpec::new("Guarded")
+        .source(ViewSourceSpec::new(counters()))
+        .guarded(ReadGuard::new().rejects());
+    let counted =
+        StreamSpec::new("Counted").guarded(ReadGuard::new().context(ContextKey::named("Reader")));
+    let refused = problems(model().view(guarded).stream(counted));
+    assert_eq!(
+        refused,
+        [
+            DefinitionProblem::UnvalidatedRead { entity: Name::from("Guarded") },
+            DefinitionProblem::UnvalidatedRead { entity: Name::from("Counted") },
+        ]
+    );
+    assert_eq!(
+        refused[0].to_string(),
+        "Guarded declares request contexts or rejections, so it needs its validator: give it one with ReadGuard::validator"
+    );
 }

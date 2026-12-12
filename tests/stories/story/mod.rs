@@ -181,6 +181,8 @@ impl View for Totals {
     const NAME: &'static str = "Totals";
     type State = Total;
     type Event = Never;
+    type Context = ();
+    type Rejection = Never;
     fn sources(sources: &mut ViewSources<Self>) {
         sources.from::<Counter>();
     }
@@ -209,6 +211,8 @@ impl View for History {
     const NAME: &'static str = "History";
     type State = ();
     type Event = Logged;
+    type Context = ();
+    type Rejection = Never;
     fn sources(sources: &mut ViewSources<Self>) {
         sources.from::<Counter>();
     }
@@ -288,6 +292,8 @@ impl View for Flows {
     const NAME: &'static str = "Flows";
     type State = Balance;
     type Event = Flowed;
+    type Context = ();
+    type Rejection = Never;
     fn sources(sources: &mut ViewSources<Self>) {
         sources.from::<Move>();
     }
@@ -324,6 +330,8 @@ impl View for Rich {
     const NAME: &'static str = "Rich";
     type State = Standing;
     type Event = Never;
+    type Context = ();
+    type Rejection = Never;
     fn sources(sources: &mut ViewSources<Self>) {
         sources.from::<Emitted<Flows>>();
     }

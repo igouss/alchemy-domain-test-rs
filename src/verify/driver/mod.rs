@@ -8,12 +8,12 @@ mod sequence;
 pub use report::{Answered, Breach, DriverReport, Held, Property, PropertyReport};
 
 use crate::driver::Driver;
-use crate::dynamic::{Key, Name, ServiceKey, Val};
-use crate::message::short_type_name;
+use crate::dynamic::{Key, Name, Val};
 use crate::query::{PageOptions, PagedQuery, Query};
-use crate::story::{DynStory, Probe, ProbeCheck, Violation, probe_check};
+use crate::story::{Probe, ProbeCheck, Violation, probe_check};
 use std::fmt::Debug;
 
+use super::contexts::Contexts;
 use super::search::{Bounds, Verifiable};
 use super::{NotVerified, Verify};
 use runs::{Compared, DriverRuns};
@@ -27,7 +27,7 @@ impl Verify {
             of: OfDriver {
                 system: driver,
                 reference: NoReference,
-                provided: DynStory::black_box(),
+                contexts: Contexts::default(),
                 invariants: Vec::new(),
             },
         }
@@ -109,8 +109,7 @@ impl Verify {
 pub struct OfDriver<'a, D, Reference = NoReference> {
     system: &'a D,
     reference: Reference,
-    /// The services provided, as the steps that provide them.
-    provided: DynStory,
+    contexts: Contexts,
     invariants: Vec<Claim>,
 }
 
@@ -154,15 +153,18 @@ pub(crate) struct Probed {
 }
 
 impl<D: Driver, Ref> Verify<OfDriver<'_, D, Ref>> {
-    /// A service every command and query is sent with (who is calling), as
-    /// a story's `provide`: each counterexample provides it first.
+    /// A value of a service the system is sent (who is calling), as a
+    /// story's `provide`. A driver that [declares](Driver::declares) its
+    /// commands' request contexts sends each act with each value given of
+    /// each context its command declares, as a model's verification does,
+    /// and fails, sent with none, as it does; every query and every command
+    /// that declares none is sent with the values provided last, the first
+    /// of each to begin with, and a counterexample provides each before
+    /// the step that needs it. Another driver sends everything with every
+    /// value given, the last of a type winning, which each counterexample
+    /// provides first.
     pub fn provide<T: Debug + 'static>(mut self, service: T) -> Self {
-        let provided = std::mem::take(&mut self.of.provided);
-        self.of.provided = provided.provide_on(
-            Name::of_static(short_type_name::<T>()),
-            ServiceKey::of::<T>(),
-            service,
-        );
+        self.of.contexts.add(service);
         self
     }
 
@@ -193,14 +195,14 @@ impl<'a, D: Driver> Verify<OfDriver<'a, D>> {
         self,
         reference: &'a R,
     ) -> Verify<OfDriver<'a, D, Reference<'a, R>>> {
-        let OfDriver { system, provided, invariants, .. } = self.of;
+        let OfDriver { system, contexts, invariants, .. } = self.of;
         Verify {
             actions: self.actions,
             bounds: self.bounds,
             of: OfDriver {
                 system,
                 reference: Reference { driver: reference, probes: Vec::new() },
-                provided,
+                contexts,
                 invariants,
             },
         }
@@ -243,7 +245,7 @@ impl<D: Driver, Ref: Compared<D>> Verifiable for OfDriver<'_, D, Ref> {
         let of = &verify.of;
         let compared = of.reference.compared();
         let runs =
-            DriverRuns::new(of.system, compared, &verify.actions, &of.provided, &of.invariants);
+            DriverRuns::new(of.system, compared, &verify.actions, &of.contexts, &of.invariants);
         runs.verify(&verify.bounds).await
     }
 }

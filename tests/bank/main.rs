@@ -1,5 +1,6 @@
 //! The example bank: upstream's Bank stories (cluster-domain and cloudflare-domain) and the rules
-//! it keeps; views, projections and queries on it; and blocks keyed by an org (Key.test.ts).
+//! it keeps; views, projections and queries on it, and who reads them; and blocks keyed by an org
+//! (Key.test.ts).
 
 mod accounts;
 mod customers;
@@ -7,6 +8,7 @@ mod fraud;
 mod keys;
 mod projections;
 mod queries;
+mod reads;
 mod transfers;
 mod views;
 

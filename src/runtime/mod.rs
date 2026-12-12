@@ -30,7 +30,8 @@ mod wiring;
 
 pub(crate) use access::{Access, Resource};
 pub(crate) use client::{
-    Asking, Scheduling, Starting, Unschedulable, ask, schedule, start, unschedule,
+    Asking, Judging, ReadOf, Scheduling, Starting, Unschedulable, ask, judge, schedule, start,
+    unschedule,
 };
 pub(crate) use clock::Moment;
 pub(crate) use decide::{Decided, Parent, SendMeta, Undecided, decide, send, targets};

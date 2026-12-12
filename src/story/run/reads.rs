@@ -1,16 +1,18 @@
 //! The steps that read what the model holds: `state`, `view`, `emitted`,
-//! `query`, `holds`, `streamed` and `resource`.
+//! `query`, `holds`, `streamed` and `resource`; and a client's `read`
+//! and `peek`, judged.
 
 use crate::driver::DriverFuture;
+use crate::dynamic::ReadMode;
 use crate::dynamic::{Key, StreamSpec, Val};
 use crate::message::{Defect, Exit};
 use crate::model::Services;
 use crate::query::PageOptions;
-use crate::runtime::{Asking, Runtime, ask};
+use crate::runtime::{Asking, Judging, ReadOf, Runtime, ask, judge};
 use crate::story::step::clip;
 use crate::story::{
-    Check, CheckEmitted, CheckEntries, CheckResources, ProbeCheck, QueryAnswer, QueryStep, Session,
-    StepFailed, StreamId, check_holds,
+    Check, CheckEmitted, CheckEntries, CheckResources, ClientRead, ProbeCheck, QueryAnswer,
+    QueryStep, ReadStep, Session, StepFailed, StreamId, check_holds,
 };
 use crate::telemetry::SpanContext;
 use std::future::ready;
@@ -89,8 +91,44 @@ impl StoryRun<'_, '_> {
         let asking = Asking { query: at, input, page: &page, services: &self.provided, parent };
         let answer = ask(self.rt, asking).map_err(|fault| fail(fault.halting().to_string()))?;
         let dialect = self.dialect();
-        let asked = QueryAnswer { query: &query.name, input, answer, expect };
+        let what = format!("the query {query}");
+        let asked = QueryAnswer { what, query: &query.name, input, answer, expect };
         self.replies.asked(dialect, self.step, asked, &fail)
+    }
+
+    /// Read a view key or a stream key's latest entry as a client does,
+    /// with the services provided so far: judged by its validator first.
+    pub(super) fn read(&mut self, step: &ReadStep, fail: impl Fail) -> Result<(), StepFailed> {
+        let ReadStep { read, key, expect, .. } = step;
+        let of = read.of();
+        let at = match read {
+            ClientRead::View(view) => self.model().view_at(view).map(ReadOf::View),
+            ClientRead::Latest(stream) => self.model().stream_of(stream).map(ReadOf::Stream),
+        };
+        let read_of = at.map_err(|why| fail(why.to_string()))?;
+        let judging = Judging { read: read_of, mode: ReadMode::Get, key, services: &self.provided };
+        let judged = judge(self.rt, judging).map_err(|fault| fail(fault.halting().to_string()))?;
+        let answer = match judged {
+            Exit::Success(()) => {
+                let place = (of.name.clone(), key.clone());
+                let inner = self.rt.state();
+                let found = match read {
+                    ClientRead::View(_) => inner.views.get(&place).cloned(),
+                    ClientRead::Latest(_) => inner
+                        .entries
+                        .get(&place)
+                        .and_then(|log| log.last())
+                        .map(|entry| entry.event.clone()),
+                };
+                Exit::Success(found.ok_or_else(|| fail(format!("{of}({key}) does not exist")))?)
+            }
+            Exit::Failure(rejection) => Exit::Failure(rejection),
+            Exit::Die(defect) => Exit::Die(defect),
+        };
+        let input = Val::new(key.clone());
+        let what = format!("the read of {of}");
+        let asked = QueryAnswer { what, query: &of.name, input: &input, answer, expect };
+        self.replies.asked(self.dialect(), self.step, asked, &fail)
     }
 
     pub(super) async fn holds(

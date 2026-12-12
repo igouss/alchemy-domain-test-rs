@@ -1,6 +1,7 @@
 //! A story's steps that read what the system holds: `state`, `view`,
-//! `emitted`, `streamed` and `resource` inside the model, and the queries
-//! a client asks.
+//! `emitted`, `streamed` and `resource` inside the model, the queries a
+//! client asks, and a client's `read` of a view and `peek` at a stream,
+//! which their validators judge.
 
 use crate::aggregate::{Aggregate, Ref};
 use crate::dynamic::{Key, Val};
@@ -10,8 +11,8 @@ use crate::projection::{Stream, stream_spec};
 use crate::query::{Page, PageOptions, PagedQuery, Query};
 use crate::runtime::EmissionVal;
 use crate::story::{
-    Check, Checking, Expectation, Expecting, QueryExpect, QueryStep, Shown, Story, StreamId,
-    WhiteBox, answered, rows_of,
+    Check, Checking, ClientRead, Expectation, Expecting, QueryExpect, QueryStep, Shown, Story,
+    StreamId, WhiteBox, answered, rows_of,
 };
 use crate::view::emission;
 use crate::view::{Emission, View};
@@ -31,7 +32,72 @@ impl<Q: Query, R> Story<R, Asked<Q>> {
     }
 }
 
+/// The type of a [`Story`] whose last step read a view `V` that it expects
+/// to refuse the reader: `rejected` takes only what `V` refuses with.
+#[derive(Debug)]
+pub struct Read<V>(PhantomData<V>);
+
+impl<V: View, R> Story<R, Read<V>> {
+    /// The view's validator refused the reader with exactly this rejection.
+    pub fn rejected(self, rejection: V::Rejection) -> Story<R> {
+        self.then_do(|steps| steps.rejected(Val::new(rejection)))
+    }
+}
+
+/// The type of a [`Story`] whose last step peeked at a stream `St` that it
+/// expects to refuse the reader: `rejected` takes only what `St` refuses with.
+#[derive(Debug)]
+pub struct Peeked<St>(PhantomData<St>);
+
+impl<St: Stream, R> Story<R, Peeked<St>> {
+    /// The stream's validator refused the reader with exactly this rejection.
+    pub fn rejected(self, rejection: St::Rejection) -> Story<R> {
+        self.then_do(|steps| steps.rejected(Val::new(rejection)))
+    }
+}
+
 impl<R, L> Story<R, L> {
+    /// Read a view key as a client does (upstream's `get` through an Api),
+    /// with the services provided so far, who reads among them: the view's
+    /// validator lets the reader through, and the key's state matches
+    /// `expected`. Only the model in memory serves a view's reads.
+    pub fn read<V: View>(
+        self,
+        _: V,
+        key: &str,
+        expected: impl Matches<V::State>,
+    ) -> Story<WhiteBox> {
+        let read = ClientRead::View(Key::of::<V>(V::NAME));
+        self.then_do(|steps| steps.reading(read, key, Some(matching(expected))))
+    }
+
+    /// Read a view key as a client does, and its validator refuses the
+    /// reader: assert with what in a `rejected` step next, or the story fails.
+    pub fn read_rejected<V: View>(self, _: V, key: &str) -> Story<WhiteBox, Read<V>> {
+        let read = ClientRead::View(Key::of::<V>(V::NAME));
+        self.then_do(|steps| steps.reading(read, key, None))
+    }
+
+    /// Read a stream key's latest entry as a client does (upstream's
+    /// `peek`): the stream's validator lets the reader through, and the
+    /// entry's event matches `expected`.
+    pub fn peek<St: Stream>(
+        self,
+        _: St,
+        key: &str,
+        expected: impl Matches<St::Event>,
+    ) -> Story<WhiteBox> {
+        let read = ClientRead::Latest(Key::of::<St>(St::NAME));
+        self.then_do(|steps| steps.reading(read, key, Some(matching(expected))))
+    }
+
+    /// Read a stream key's latest entry as a client does, and its validator
+    /// refuses the reader: assert with what in a `rejected` step next.
+    pub fn peek_rejected<St: Stream>(self, _: St, key: &str) -> Story<WhiteBox, Peeked<St>> {
+        let read = ClientRead::Latest(Key::of::<St>(St::NAME));
+        self.then_do(|steps| steps.reading(read, key, None))
+    }
+
     /// An aggregate instance's state matches `expected`: equals it, or
     /// matches it as a pattern does (see [`Matches`]).
     pub fn state<A: Aggregate>(

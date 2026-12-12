@@ -34,7 +34,9 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
   shortest sequence found, printed as a story that pastes into a `#[test] #[story]` fn and runs. Each command is
   sent with each value `Verify::provide` gives of the request contexts it declares, and the story provides the one
   it was sent with before it (a context is `Debug`); a context declared with no value, or given and declared by no
-  command, fails the verification. A rule a prover proves stands `Proved`; a lock file keeps each
+  command, fails the verification. `Verify::driver` does the same over a driver that knows its commands' types
+  (`Driver::declares`: `InMemory` and `AppDriver` do), and a counterexample provides each value before the step
+  that needs it. A rule a prover proves stands `Proved`; a lock file keeps each
   rule as what it means, so a rewrite that weakens one fails.
 - **A prover** (`alchemy-domain-prove`, not published): symbolic execution of an aggregate's `decide` and
   `evolve` over `Int` and `Str` with z3, proving its invariants and transitions for every input.
@@ -46,6 +48,17 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
 - **Models defined at run time**: the `dynamic` layer (`ModelSpec`, `Val`, `DynStory`) that the typed API is
   built on, and that the wasm binding (not published) uses to run upstream's own JavaScript tests against this
   runtime; `conformance/RESULTS.md` lists the results.
+- **Who reads a view or a stream**: a `View` or a `Stream` declares the request context a client's read is sent
+  with and what refuses one (`type Context`, `type Rejection`; `()` and `Never` for anyone), and one that
+  declares either is registered with its validator, `.guarded_view(V, make)` / `.guarded_stream(St, make)`
+  (`read::ValidatesView`, `read::ValidatesStream`; upstream's `toLayer(validate)`): `.view` and `.stream` do not
+  compile for it, and a model defined at run time without its validator (`ReadGuard`) is refused with
+  `UnvalidatedRead`. A client's read is judged: `Host::view_as`, `peek_as`, `entries_as` (a refusal is
+  `QueryError::Rejected`) and a story's `read` / `read_rejected` and `peek` / `peek_rejected` steps; a read
+  without the context it declares dies, naming it. The example bank guards its reads as upstream's does:
+  `must_own` on `AccountSummary`, `Statement`, `AccountTransfers` and `AccountCard`, the requester on
+  `TransferStatus`, agents alone on `AccountActivity`, and a customer's own `CustomerDashboard` (`Statement` and
+  `AccountTransfers` keep the account's owner, `OwnedBy`, as their state; `Forbidden` moved to the crate root).
 - **Model rules** read the model through `World`: each aggregate's instances and their states, every event they
   hold (`World::events`), views and what they emitted, streams' entries, saga runs, the vault and the clock.
 - **A model outside a story**: `Host` sends commands, runs policies and sagas, schedules, reads views and
@@ -70,7 +83,10 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
   bank's `ContactDetails.AnAddressIsSealedForItsCustomer` is proved, as upstream's is.
 - **A lock reads a transition over the events**: a rule that reads `step.events()` is locked by what it reads, the
   events being what `decide` records for the step's command from `before` (`Services::with_shared` adds a
-  service already shared, `Services::with_named` one a host names at run time).
+  service already shared, `Services::with_named` one a host names at run time). Shapes of a rule that mean the
+  same are written once in its lock (`shape 0 1`). A prover makes a command's contexts with
+  `SymbolicContext::fresh`, provides them (`provide`) and hands `decide` their reference (`of`,
+  `Cx::with_context`).
 - **Time**: `Timestamp` holds an `Int` of milliseconds, symbolic in a proof; `Timestamp::start_of_day` is
   midnight UTC of its day (the example bank's daily withdrawal limit counts from it).
 - Apache-2.0. MSRV 1.90 (the example bank domain and the prover's tests need 1.91). The `derive` feature (on by
@@ -83,7 +99,7 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
 - Not ported: Apis, CLIs, MCP tools, AI blocks, hosting on a platform (Durable Objects, a deployed server),
   `TwoPhase`, the live vault, projection `Options` (`version`, `batch`), query `atLeast`, middleware (a command
   or a query declares the request context it would provide),
-  stream reads through an Api, who reads a view, and the prover of decisions, relations, rewrites and
+  live reads of a view or a stream (`watch`, `events`), and the prover of decisions, relations, rewrites and
   compactions (those are checked, not proved). See "What is not ported".
 - `Verify` sends the command values it is given rather than values a solver picks from the code, and runs
   every policy (no `allow.skipped`); a search whose budget runs out fails.

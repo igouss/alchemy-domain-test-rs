@@ -11,8 +11,8 @@ use alchemy_domain_test::verify::prover::{ContextValue, Counterexample, Death};
 use alchemy_domain_test::verify::{Action, act};
 use std::fmt::{self, Write as _};
 
-use super::command::{clock, declared_cx, evolve_all, sent};
-use super::{Plan, Rule, checked, contexts};
+use super::command::{clock, decide_cx, evolve_all, sent};
+use super::{Plan, Rule, ShownContexts, checked};
 use alchemy_domain_test::context::SymbolicContext;
 
 /// How a concrete run ended, before `confirm` takes it apart.
@@ -90,23 +90,17 @@ where
     C: Command + Symbolic,
     C::Context: SymbolicContext,
 {
-    let declared = contexts::<C::Context>();
     let model = finished.model()?;
-    let (now, state, command, sent, target, (services, context)) = explore::quietly(|| {
+    let (now, state, command, sent, target, (context, shown)) = explore::quietly(|| {
         finished.build(model, || {
             let now = clock();
             let state = A::State::fresh("state");
             let command = C::fresh("command");
             let sent = sent();
             let target = A::target(&command);
-            let mut services = Services::default();
-            let mut shown = Vec::new();
-            for context in &declared {
-                let (more, value) = context.shown(services);
-                services = more;
-                shown.push(value);
-            }
-            (now, state, command, sent, target, (services, shown))
+            let mut shown = ShownContexts::default();
+            let context = C::Context::fresh(&mut shown);
+            (now, state, command, sent, target, (context, shown.0))
         })
     })
     .map_err(|payload| {
@@ -115,7 +109,7 @@ where
     let mut counterexample = Counterexample {
         state: format!("{state:?}"),
         command: format!("{command:?}"),
-        context,
+        context: shown,
         now: now.to_iso(),
         command_id: format!("{:?}", sent.0),
         version: sent.1.to_string(),
@@ -127,7 +121,9 @@ where
         if !plan.invariants.iter().all(|invariant| checked(|| (invariant.holds)(&state))) {
             return Ran::Refused;
         }
-        match A::decide(&state, &command, &declared_cx(now, sent.clone(), &services)) {
+        let services = C::Context::provide(&context, Services::default());
+        let cx = decide_cx(now, sent.clone(), &services).with_context(C::Context::of(&context));
+        match A::decide(&state, &command, &cx) {
             Err(_) => Ran::Rejected,
             Ok(events) => {
                 let after = evolve_all::<A>(state.clone(), &events, now);

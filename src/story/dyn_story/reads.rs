@@ -1,12 +1,13 @@
 //! A dynamic story's steps that read what the model holds: `state`,
-//! `view`, `emitted`, `streamed`, `query` and `resource`.
+//! `view`, `emitted`, `streamed`, `query` and `resource`; and a client's
+//! `read` and `peek`, judged.
 
 use crate::dynamic::{EmissionVal, EntryVal, Key, Name, StreamRef, StreamSpec, Val};
 use crate::message::{Message, short_type_name};
 use crate::query::{Page, PageOptions};
 use crate::story::{
-    Check, Checking, Dialect, Expecting, QueryExpect, QueryStep, Shown, Step, StepFailed, StreamId,
-    one_line, summarize_all,
+    Check, Checking, ClientRead, Dialect, Expecting, QueryExpect, QueryStep, ReadStep, Shown, Step,
+    StepFailed, StreamId, one_line, summarize_all,
 };
 use std::rc::Rc;
 
@@ -162,6 +163,42 @@ impl DynStory {
                 ))
             }),
         })
+    }
+
+    /// A client's read of a key, judged by the validator of what it reads:
+    /// with `check`, it lets the reader through and what is read passes the
+    /// check; without, it refuses the reader, which a `rejected` step asserts next.
+    pub(in crate::story) fn reading(
+        self,
+        read: ClientRead,
+        key: &str,
+        check: Option<Check>,
+    ) -> Self {
+        let (shown, expect) = check.map_or((None, QueryExpect::Rejection), answered);
+        self.step(Step::Read(Rc::new(ReadStep { read, key: key.to_string(), shown, expect })))
+    }
+
+    /// Read a view key as a client does, with the services provided so far:
+    /// its validator lets the reader through, and the state passes `check`.
+    pub fn read(self, view: impl Into<Name>, key: &str, check: Check) -> Self {
+        self.reading(ClientRead::View(Key::named(view)), key, Some(check))
+    }
+
+    /// Read a view key as a client does, and its validator refuses the reader.
+    pub fn read_rejected(self, view: impl Into<Name>, key: &str) -> Self {
+        self.reading(ClientRead::View(Key::named(view)), key, None)
+    }
+
+    /// Read a stream key's latest entry as a client does: its validator lets
+    /// the reader through, and the entry's event passes `check`.
+    pub fn peek(self, stream: impl Into<Name>, key: &str, check: Check) -> Self {
+        self.reading(ClientRead::Latest(Key::named(stream)), key, Some(check))
+    }
+
+    /// Read a stream key's latest entry as a client does, and its validator
+    /// refuses the reader.
+    pub fn peek_rejected(self, stream: impl Into<Name>, key: &str) -> Self {
+        self.reading(ClientRead::Latest(Key::named(stream)), key, None)
     }
 
     pub(in crate::story) fn asking(self, step: QueryStep) -> Self {

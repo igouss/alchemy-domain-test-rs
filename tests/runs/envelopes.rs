@@ -83,6 +83,8 @@ impl View for Folded {
     const NAME: &'static str = "Folded";
     type State = LastFolded;
     type Event = Never;
+    type Context = ();
+    type Rejection = Never;
     fn sources(sources: &mut ViewSources<Self>) {
         sources.from::<Account>();
     }

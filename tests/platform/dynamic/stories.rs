@@ -1,7 +1,7 @@
 //! Stories of the `Counter` model: its commands, saga, view, query and
 //! stubbed operation, a host callback that faults, and the clock.
 
-use super::{counter, failure, in_memory, msg, of, recording, score};
+use super::{counter, failure, guarded, in_memory, msg, of, recording, score};
 use alchemy_domain_test::driver::InMemory;
 use alchemy_domain_test::dynamic::{
     Advance, AggregateSpec, Check, ClockAt, CommandSpec, DynStory, Fault, Halt, ModelSpec, Name,
@@ -265,5 +265,28 @@ fn a_derived_message_tagged_apart_from_its_name_is_named_by_its_tag() {
         .when(Val::new(Open))
         .then(&StreamRef::aggregate("Tab", "t-1"), [Val::new(TabEvent::Opened)])
         .outcome_on(&InMemory::new(model))
+        .unwrap_or_else(|halt| panic!("{halt:?}"));
+}
+
+/// A story reads a view and peeks at a stream defined at run time as a client does, as the
+/// reader provided by name, judged by their validators.
+#[test]
+fn a_story_reads_a_guarded_view_and_stream_by_name_as_the_reader_provided() {
+    let model = guarded().build().expect("the model is well defined");
+    DynStory::new()
+        .when(msg("Add", "c-1", 2))
+        .then(&counter(), [msg("Added", "c-1", 2)])
+        .call(&score(), |_| true)
+        .succeed(&score(), msg("Scored", "", 7))
+        .then(&counter(), [msg("Noted", "c-1", 7)])
+        .provide("Reader", "sam")
+        .read("Guarded", "c-1", Check::equals(msg("Total", "", 9)))
+        .peek("Counted", "c-1", Check::equals(msg("Noted", "c-1", 7)))
+        .provide("Reader", "kim")
+        .read_rejected("Guarded", "c-1")
+        .rejected(msg("NotYours", "", 0))
+        .peek_rejected("Counted", "c-1")
+        .rejected(msg("NotYours", "", 0))
+        .outcome_on(&InMemory::new(model).stub_operation(&score()))
         .unwrap_or_else(|halt| panic!("{halt:?}"));
 }

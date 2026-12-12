@@ -3,6 +3,7 @@
 //! other views fold and policies react to.
 
 use crate::aggregate::{Aggregate, Envelope, Ref};
+use crate::context::Context;
 use crate::dynamic::{DeliveryVal, Fault, FoldVal, Name, Origin, Val, ViewSourceSpec, ViewSpec};
 use crate::message::{Message, typed};
 use crate::runtime::EmissionVal;
@@ -16,7 +17,9 @@ use std::marker::PhantomData;
 /// It lists its sources in [`sources`](Self::sources) and implements
 /// [`Folds`] for each: aggregates, or other views' emitted events
 /// ([`Emitted`]), as upstream's view `from` lists them. A model registers
-/// it once, with [`ModelBuilder::view`](crate::model::ModelBuilder::view).
+/// it once, with [`ModelBuilder::view`](crate::model::ModelBuilder::view), or
+/// with [`ModelBuilder::guarded_view`](crate::model::ModelBuilder::guarded_view)
+/// and its validator when it guards its reads.
 ///
 /// A view that only emits (a stateless view) has `State = ()`; a view that
 /// emits nothing has `Event = Never`.
@@ -26,6 +29,14 @@ pub trait View: Sized + 'static {
     /// The events it emits, as [`Folds::emit`] decides: [`Never`](crate::message::Never)
     /// for none. The type is the declaration: a typed view emits nothing else.
     type Event: Message;
+    /// The request contexts a client's read of it is sent with, which its
+    /// validator reads (upstream's `middleware`): `()` for none.
+    type Context: Context;
+    /// What its validator refuses a client's read with (upstream's
+    /// `rejects`): [`Never`](crate::message::Never) for none. A view that
+    /// declares a context or a rejection guards its reads: a model takes it
+    /// with its validator ([`ModelBuilder::guarded_view`](crate::model::ModelBuilder::guarded_view)).
+    type Rejection: Message;
 
     /// The sources it folds, each one it implements [`Folds`] for:
     /// `sources.from::<Account>()`. Read once, as the model is declared:

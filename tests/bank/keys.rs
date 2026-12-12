@@ -90,6 +90,8 @@ impl View for OrgSchedule {
     const NAME: &'static str = "OrgSchedule";
     type State = Schedule;
     type Event = ScheduleChanged;
+    type Context = ();
+    type Rejection = Never;
     fn sources(sources: &mut ViewSources<Self>) {
         sources.from::<Tour>();
     }
@@ -127,6 +129,8 @@ impl View for OrgBusy {
     const NAME: &'static str = "OrgBusy";
     type State = Busy;
     type Event = Never;
+    type Context = ();
+    type Rejection = Never;
     fn sources(sources: &mut ViewSources<Self>) {
         sources.from::<Emitted<OrgSchedule>>();
     }
@@ -149,6 +153,8 @@ pub struct OrgFeed;
 impl Stream for OrgFeed {
     const NAME: &'static str = "OrgFeed";
     type Event = FeedItem;
+    type Context = ();
+    type Rejection = Never;
 }
 
 /// Writes each org's feed, one org at a time.

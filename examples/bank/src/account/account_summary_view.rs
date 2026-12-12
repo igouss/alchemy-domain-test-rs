@@ -1,5 +1,7 @@
-use super::{Account, AccountEvent};
+use super::{Account, AccountEvent, NotOwner, must_own};
+use crate::CurrentActor;
 use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::read::{ReadRequest, ValidatesView};
 
 /// An account's owner, balance and status, and how many times its balance moved.
 #[derive(Clone, Debug, Default, PartialEq, Message)]
@@ -14,7 +16,7 @@ pub struct Summary {
 
 /// The current balance and status of one account. It emits every event it
 /// applies, each with the summary after it: what `AccountCards` and
-/// `CustomerDashboard` read.
+/// `CustomerDashboard` read. Its owner and agents read it.
 #[derive(Debug)]
 pub struct AccountSummary;
 
@@ -22,6 +24,8 @@ impl View for AccountSummary {
     const NAME: &'static str = "AccountSummary";
     type State = Summary;
     type Event = AccountEvent;
+    type Context = CurrentActor;
+    type Rejection = NotOwner;
     fn sources(sources: &mut ViewSources<Self>) {
         sources.from::<Account>();
     }
@@ -58,5 +62,16 @@ impl Folds<Account> for AccountSummary {
                     | AccountEvent::AccountClosed
             );
         if applied { vec![fold.event.clone()] } else { Vec::new() }
+    }
+}
+
+/// Judged again on every read: an account reassigned refuses its old owner.
+impl ValidatesView<AccountSummary> for AccountSummary {
+    fn validate(
+        &self,
+        read: &ReadRequest<'_, CurrentActor>,
+        summary: Option<&Summary>,
+    ) -> Result<(), NotOwner> {
+        must_own(read.context(), summary.and_then(|summary| summary.customer_id.as_ref()))
     }
 }

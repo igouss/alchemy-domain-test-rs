@@ -173,6 +173,8 @@ impl View for Spend {
     const NAME: &'static str = "Spend";
     type State = SpendState;
     type Event = SpendEvent;
+    type Context = ();
+    type Rejection = Never;
     fn sources(sources: &mut ViewSources<Self>) {
         sources.from::<Order>();
     }

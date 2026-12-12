@@ -124,8 +124,8 @@ impl Hosting {
         self.def.commands.insert(key, Decides { decider, by });
     }
 
-    /// Host a view: its name is its own and its streams', and it folds each
-    /// source once.
+    /// Host a view: its name is its own and its streams', it folds each
+    /// source once, and one that guards its reads has its validator.
     fn host_view(&mut self, spec: ViewSpec) {
         let name = &spec.name;
         if self.taken(BlockKind::View, name, self.def.views.iter().any(|v| v.name == *name)) {
@@ -137,7 +137,15 @@ impl Hosting {
         }
         let origins = spec.sources.iter().map(|source| &source.origin);
         self.sources(&Consumer::View(name.clone()), origins);
+        self.validated(name, spec.guard.guarded() && spec.guard.validator.is_none());
         self.def.views.push(spec);
+    }
+
+    /// A view or a stream that guards its reads has its validator.
+    fn validated(&mut self, entity: &Name, unvalidated: bool) {
+        if unvalidated {
+            self.problems.push(DefinitionProblem::UnvalidatedRead { entity: entity.clone() });
+        }
     }
 
     /// Host a policy: its name is its own, and it reacts to each source once,
@@ -174,7 +182,8 @@ impl Hosting {
         self.def.projections.push(spec);
     }
 
-    /// Host a stream: its name is its own.
+    /// Host a stream: its name is its own, and one that guards its reads
+    /// has its validator.
     fn host_stream(&mut self, spec: StreamSpec) {
         if self.taken(
             BlockKind::Stream,
@@ -183,6 +192,7 @@ impl Hosting {
         ) {
             return;
         }
+        self.validated(&spec.name, spec.guard.guarded() && spec.guard.validator.is_none());
         self.def.streams.push(spec);
     }
 

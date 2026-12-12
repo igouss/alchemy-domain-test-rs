@@ -32,12 +32,13 @@ Up: [README.md](../README.md)
   schemas (`MissingKeyOf`, `WriterKeyMismatch`: keys are strings), of decoding by tag (`DuplicateEventTag`,
   `UnknownEvent`: nothing is decoded by its tag, a value carries its type), of names a JavaScript class reserves
   (`ReservedMember`, `ReservedOperation`), and of what is not ported (Apis, CLIs and MCP tools: `UnroutedCommand`,
-  `UnknownRequestContext`, `UnvalidatedRead`, `ToolNameTooLong`, `DuplicateTool`, `ReservedFlag`,
+  `UnknownRequestContext`, `ToolNameTooLong`, `DuplicateTool`, `ReservedFlag`,
   `DuplicateFlag`, `DuplicateCommand`, `MissingGroup`; platforms and workflow engines: `DecisionsUnsupported`,
   `MissingWorkflowEngine`, `ModelHostedTwice`; versions: `NewerGeneration`; lazy views:
   `LazyViewNeedsOneSource`). The others are ported, at build where upstream checks at build (`DuplicateName`,
   `DuplicateDefinition`, `UnknownSource`, `ConsumesItself`, `NoEmitter`, `UnknownStream`, `TwoWriters`,
-  `ImplementedTwice`, `UnknownRead`, `UnknownAggregate`, `UnknownWait`, `NotInModel`; `MissingRewriteHandler`
+  `ImplementedTwice`, `UnknownRead`, `UnknownAggregate`, `UnknownWait`, `NotInModel`, `UnvalidatedRead` (of a
+  model defined at run time: a typed guarded view without its validator does not compile); `MissingRewriteHandler`
   as a run builds its handlers) and as a defect where upstream dies (`UndeclaredDecision`, `UnreadRecord`,
   `UndeclaredEvent`, `UndeclaredEmit`, `UnlistedRewrite`, `InvalidRewrite`, `ForeignAppend`). Two are about a
   JavaScript definition's shape, and the binding has them: `UnmatchedRoute` as `defineModel` reads the view (a
@@ -81,16 +82,14 @@ Up: [README.md](../README.md)
 - Of sagas: a step that runs again (`Activity.retry`). A typed run is one `async fn` and no step of it runs again,
   so nothing replays the commands a step sent or the commands it scheduled under the ids they had, as
   upstream's workflow engines (its own in memory and Effect Cluster's) replay a retried step.
-- Of views: a client's live reads, `watch` (a key's state as it changes) and `list` (a page of the events it
-  emitted): a `Host` reads a key's state now (`Host::view`), and a story checks a key's state and what it emitted.
-  Nor who reads: upstream's `validate` judges each read through an Api by its caller (the bank's `mustOwn` on
-  `AccountSummary`, agents only on `AccountActivity`, a customer's own `CustomerDashboard`), and a read here
-  has no caller to judge (`Host::view`, `Effects::view`, a story's view steps), so a view says nothing of who
-  may read it. A query does: it declares who asks (`type Context`) and its handler reads it (`Ask::context`), as
-  the bank's `CustomerAddress` and `AccountMovements` do.
-- Of streams: reads through an Api (`peek`, `watch`, `events`, `list` and their `validate`), and a key type a
-  writer must share (keys are strings here).
-- Of telemetry: the spans of what is not ported (an Api's reads and the trace a live read carries to the server,
+- Of views: a client's live reads, `watch` (a key's state as it changes), `events` and `list` (the events it
+  emitted, as a feed or a page): a client reads a key's state now (`Host::view_as`, a story's `read`), judged by
+  the view's validator in the mode `get` alone, and a story checks what a key emitted (`emitted`), unjudged. A
+  read's `where` filter, and the `Domain.validate` span a judged read is traced under.
+- Of streams: a client's `watch` and `events` (a key's entries as they are appended), and a page of `list` (a
+  client lists every entry, `Host::entries_as`, judged in the mode `list`); and a key type a writer must share
+  (keys are strings here).
+- Of telemetry: the spans of what is not ported (an Api's reads, `Domain.validate` of a judged read, and the trace a live read carries to the server,
   `Domain.rewritten`); batches of several inputs (each projection input is a batch of one, so
   `domain.correlation_id` is always set and `domain.batch` is 1); a span per replay of a saga run (a run is one
   span here, across its waits, where upstream's workflow replays it); the folds of a rewrite's rebuild of the

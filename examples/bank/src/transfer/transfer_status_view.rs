@@ -1,8 +1,9 @@
 use super::{Transfer, TransferEvent};
 use crate::Cents;
 use crate::CurrentActor;
-use crate::account::{Account, AccountEvent};
+use crate::account::{Account, AccountEvent, NotOwner};
 use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::read::{ReadRequest, ValidatesView};
 
 /// Where one transfer is, assembled from the Transfer and both accounts.
 /// Each event sets its own fact, so the order they arrive in does not matter.
@@ -53,7 +54,8 @@ impl Progress {
     }
 }
 
-/// The progress of each transfer, keyed by the transfer.
+/// The progress of each transfer, keyed by the transfer. Its requester and
+/// agents read it; a recipient sees the transfer in `AccountTransfers`.
 #[derive(Debug)]
 pub struct TransferStatus;
 
@@ -61,6 +63,8 @@ impl View for TransferStatus {
     const NAME: &'static str = "TransferStatus";
     type State = Progress;
     type Event = Never;
+    type Context = CurrentActor;
+    type Rejection = NotOwner;
     fn sources(sources: &mut ViewSources<Self>) {
         sources.from::<Transfer>().from::<Account>();
     }
@@ -105,5 +109,24 @@ impl Folds<Account> for TransferStatus {
             _ => {}
         }
         progress
+    }
+}
+
+/// Nothing to protect until the transfer is folded; agents read any.
+impl ValidatesView<TransferStatus> for TransferStatus {
+    fn validate(
+        &self,
+        read: &ReadRequest<'_, CurrentActor>,
+        progress: Option<&Progress>,
+    ) -> Result<(), NotOwner> {
+        match (read.context(), progress.and_then(|progress| progress.requested_by.as_ref())) {
+            (CurrentActor::Agent(_), _) | (_, None) => Ok(()),
+            (CurrentActor::Customer(reader), Some(CurrentActor::Customer(requester)))
+                if reader == requester =>
+            {
+                Ok(())
+            }
+            _ => Err(NotOwner),
+        }
     }
 }

@@ -21,6 +21,8 @@ impl View for Summary {
     const NAME: &'static str = "Summary";
     type State = AccountSummary;
     type Event = AccountEvent;
+    type Context = ();
+    type Rejection = Never;
     fn sources(sources: &mut ViewSources<Self>) {
         sources.from::<Account>();
     }
@@ -69,6 +71,8 @@ impl View for Dashboard {
     const NAME: &'static str = "Dashboard";
     type State = CustomerDashboard;
     type Event = Never;
+    type Context = ();
+    type Rejection = Never;
     fn sources(sources: &mut ViewSources<Self>) {
         sources.from::<Customer>().from::<Emitted<Summary>>();
     }
@@ -116,6 +120,8 @@ impl View for Ledger {
     const NAME: &'static str = "Ledger";
     type State = Totals;
     type Event = Never;
+    type Context = ();
+    type Rejection = Never;
     fn sources(sources: &mut ViewSources<Self>) {
         sources.from::<Account>();
     }
@@ -158,6 +164,8 @@ impl View for Holders {
     const NAME: &'static str = "Holders";
     type State = AccountHolders;
     type Event = Never;
+    type Context = ();
+    type Rejection = Never;
     fn sources(sources: &mut ViewSources<Self>) {
         sources.from::<Account>();
     }

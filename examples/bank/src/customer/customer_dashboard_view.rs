@@ -1,6 +1,8 @@
 use super::{Customer, CustomerEvent};
 use crate::account::{AccountEvent, AccountSummary, Summary};
+use crate::{CurrentActor, Forbidden};
 use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::read::{ReadRequest, ValidatesView};
 use std::collections::BTreeMap;
 
 /// A customer's name, and the balance of each account they own, by its id.
@@ -20,7 +22,7 @@ impl Dashboard {
 
 /// A customer's accounts and balances, built from `AccountSummary`'s events
 /// and the summary after each. An ownership change moves the account between
-/// dashboards.
+/// dashboards. The customer and agents read it.
 #[derive(Debug)]
 pub struct CustomerDashboard;
 
@@ -28,6 +30,8 @@ impl View for CustomerDashboard {
     const NAME: &'static str = "CustomerDashboard";
     type State = Dashboard;
     type Event = Never;
+    type Context = CurrentActor;
+    type Rejection = Forbidden;
     fn sources(sources: &mut ViewSources<Self>) {
         sources.from::<Customer>().from::<Emitted<AccountSummary>>();
     }
@@ -64,5 +68,20 @@ impl Folds<Emitted<AccountSummary>> for CustomerDashboard {
             }
         }
         dashboard
+    }
+}
+
+/// Keyed by customer, so the key alone decides who reads it.
+impl ValidatesView<CustomerDashboard> for CustomerDashboard {
+    fn validate(
+        &self,
+        read: &ReadRequest<'_, CurrentActor>,
+        _: Option<&Dashboard>,
+    ) -> Result<(), Forbidden> {
+        match read.context() {
+            CurrentActor::Agent(_) => Ok(()),
+            CurrentActor::Customer(customer) if *customer == read.key() => Ok(()),
+            _ => Err(Forbidden { reason: "that is not your dashboard".into() }),
+        }
     }
 }

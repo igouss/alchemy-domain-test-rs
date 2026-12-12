@@ -11,6 +11,7 @@ use crate::message::{Defect, short_type_name};
 use crate::model::Services;
 use crate::symbolic::Symbolic;
 use std::fmt;
+use std::rc::Rc;
 
 /// A type a request carries as its context, such as the current actor
 /// (upstream's `Domain.RequestContext`): `impl RequestContext for CurrentActor {}`.
@@ -84,6 +85,12 @@ pub(crate) fn asked_without(of: &str, missing: &ContextKey) -> Defect {
     ))
 }
 
+/// How a read of the view or the stream `of` sent without the request
+/// context `missing` dies.
+pub(crate) fn read_without(of: &str, missing: &ContextKey) -> Defect {
+    Defect::new(format!("{of} needs the request context {}, and was read without it", missing.name))
+}
+
 impl Context for () {
     type Ref<'a> = ();
 
@@ -109,7 +116,7 @@ impl<T: RequestContext> Context for T {
 }
 
 macro_rules! tuple_context {
-    ($($t:ident),+) => {
+    ($(($t:ident, $fresh:ident)),+) => {
         impl<$($t: RequestContext),+> Context for ($($t,)+) {
             type Ref<'a> = ($(&'a $t,)+);
 
@@ -123,16 +130,33 @@ macro_rules! tuple_context {
         }
 
         impl<$($t: RequestContext + Symbolic),+> SymbolicContext for ($($t,)+) {
+            type Fresh = ($(Rc<$t>,)+);
+
             fn each<V: EachSymbolicContext>(visitor: &mut V) {
                 $(visitor.context::<$t>();)+
+            }
+
+            fn fresh(make: &mut impl MakeContext) -> Self::Fresh {
+                ($(Rc::new(make.make::<$t>()),)+)
+            }
+
+            fn provide(fresh: &Self::Fresh, services: Services) -> Services {
+                let ($($fresh,)+) = fresh;
+                $(let services = services.with_shared($fresh.clone());)+
+                services
+            }
+
+            fn of(fresh: &Self::Fresh) -> Self::Ref<'_> {
+                let ($($fresh,)+) = fresh;
+                ($(&**$fresh,)+)
             }
         }
     };
 }
 
-tuple_context!(A, B);
-tuple_context!(A, B, C);
-tuple_context!(A, B, C, D);
+tuple_context!((A, a), (B, b));
+tuple_context!((A, a), (B, b), (C, c));
+tuple_context!((A, a), (B, b), (C, c), (D, d));
 
 /// A [`Context`] whose every request context is [`Symbolic`]: what a
 /// prover makes fresh for each command that declares it.
@@ -141,8 +165,21 @@ tuple_context!(A, B, C, D);
     note = "a proof sends each command with any value of each request context it declares: derive `Symbolic` for each"
 )]
 pub trait SymbolicContext: Context {
+    /// Each request context, as a prover makes it fresh: shared, as the
+    /// services it is provided with hold it.
+    type Fresh;
+
     /// Hand each request context to `visitor`, in the order declared.
     fn each<V: EachSymbolicContext>(visitor: &mut V);
+
+    /// Each request context, made by `make`, in the order declared.
+    fn fresh(make: &mut impl MakeContext) -> Self::Fresh;
+
+    /// `services`, with each of `fresh` provided.
+    fn provide(fresh: &Self::Fresh, services: Services) -> Services;
+
+    /// `fresh`, as a handler reads it.
+    fn of(fresh: &Self::Fresh) -> Self::Ref<'_>;
 }
 
 /// What a [`SymbolicContext`] hands each of its request contexts to.
@@ -150,12 +187,41 @@ pub trait EachSymbolicContext {
     fn context<T: RequestContext + Symbolic>(&mut self);
 }
 
+/// What makes each request context of a [`SymbolicContext`] fresh.
+pub trait MakeContext {
+    fn make<T: RequestContext + Symbolic>(&mut self) -> T;
+}
+
 impl SymbolicContext for () {
+    type Fresh = ();
+
     fn each<V: EachSymbolicContext>(_: &mut V) {}
+
+    fn fresh(_: &mut impl MakeContext) {}
+
+    fn provide((): &(), services: Services) -> Services {
+        services
+    }
+
+    fn of((): &()) {}
 }
 
 impl<T: RequestContext + Symbolic> SymbolicContext for T {
+    type Fresh = Rc<T>;
+
     fn each<V: EachSymbolicContext>(visitor: &mut V) {
         visitor.context::<T>();
+    }
+
+    fn fresh(make: &mut impl MakeContext) -> Rc<T> {
+        Rc::new(make.make())
+    }
+
+    fn provide(fresh: &Rc<T>, services: Services) -> Services {
+        services.with_shared(fresh.clone())
+    }
+
+    fn of(fresh: &Rc<T>) -> &T {
+        fresh
     }
 }

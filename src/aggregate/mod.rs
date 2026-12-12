@@ -253,14 +253,22 @@ impl<'a, X: Context> Cx<'a, X> {
     /// # Errors
     /// The first of `Y` the services lack.
     pub fn declaring<Y: Context>(&self) -> Result<Cx<'a, Y>, ContextKey> {
-        Ok(Cx {
+        Ok(self.with_context(Y::read(self.services)?))
+    }
+
+    /// The same context, for a command that declares the request contexts
+    /// `Y`, sent with `context`: how a unit test of a handler, or a
+    /// prover, gives `decide` what it reads with [`context`](Self::context).
+    #[must_use]
+    pub fn with_context<Y: Context>(&self, context: Y::Ref<'a>) -> Cx<'a, Y> {
+        Cx {
             now: self.now,
             command_id: self.command_id.clone(),
             version: self.version,
             services: self.services,
-            context: Y::read(self.services)?,
+            context,
             span: self.span,
-        })
+        }
     }
 
     /// The request contexts the command declares, as it was sent with them:

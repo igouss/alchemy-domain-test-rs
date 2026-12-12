@@ -5,7 +5,8 @@
 
 use crate::definition::{DefinitionError, DefinitionProblem};
 use crate::dynamic::{
-    BuiltQuery, CompactionHandler, PolicyHandler, ProjectionHandler, SagaHandler,
+    BuiltQuery, CompactionHandler, EntryVal, Fault, PolicyHandler, ProjectionHandler, ReadGuard,
+    SagaHandler, Val, Validate,
 };
 use crate::host::BuildError;
 use crate::model::ModelDef;
@@ -19,6 +20,10 @@ pub(crate) struct Handlers {
     pub policies: Vec<PolicyHandler>,
     pub projections: Vec<Rc<dyn ProjectionHandler>>,
     pub queries: Vec<BuiltQuery>,
+    /// Each view's validator, if it has one.
+    pub view_validators: Vec<Option<Validate<Val>>>,
+    /// Each stream's validator, if it has one.
+    pub stream_validators: Vec<Option<Validate<EntryVal>>>,
     pub sagas: Vec<SagaHandler>,
     pub compactions: Vec<Rc<dyn CompactionHandler>>,
     /// Each compaction's `after_events`, as its handler said once built.
@@ -45,6 +50,12 @@ impl Handlers {
         }
         let queries =
             model.queries.iter().map(|def| def.build(&mut resources)).collect::<Result<_, _>>()?;
+        let view_validators = (model.views.iter())
+            .map(|view| validator(&view.guard, &mut resources))
+            .collect::<Result<_, _>>()?;
+        let stream_validators = (model.streams.iter())
+            .map(|stream| validator(&stream.guard, &mut resources))
+            .collect::<Result<_, _>>()?;
         let compactions: Vec<Rc<dyn CompactionHandler>> = model
             .compactions
             .iter()
@@ -66,11 +77,21 @@ impl Handlers {
             policies,
             projections,
             queries,
+            view_validators,
+            stream_validators,
             sagas,
             compactions,
             compact_after,
         })
     }
+}
+
+/// The validator a view's or a stream's guard builds, if it has one.
+fn validator<S>(
+    guard: &ReadGuard<S>,
+    resources: &mut Resources,
+) -> Result<Option<Validate<S>>, Fault> {
+    guard.validator.as_ref().map(|build| build(resources)).transpose()
 }
 
 /// Whether the model's handlers, as one run builds them, refuse it: built,

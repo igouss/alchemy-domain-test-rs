@@ -12,4 +12,4 @@ mod revisions;
 mod sagas;
 
 pub use commands::After;
-pub use reads::Asked;
+pub use reads::{Asked, Peeked, Read};

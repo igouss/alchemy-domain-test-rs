@@ -1,5 +1,6 @@
 //! The model, run in memory: the driver every story runs on.
 
+use crate::context::ContextKey;
 use crate::dynamic::{Halt, Key, OperationAdapter, OperationKey, OperationRef, Val};
 use crate::host::{Caller, Host, QueryError, SendError, SendOptions};
 use crate::message::{Defect, Exit};
@@ -240,6 +241,10 @@ impl Driver for InMemory {
                 Err(defect) => Exit::Die(defect),
             }
         })
+    }
+
+    fn declares(&self, command: &Key) -> Option<Vec<ContextKey>> {
+        Some(self.model.0.context_of(command).to_vec())
     }
 
     fn query<'a>(

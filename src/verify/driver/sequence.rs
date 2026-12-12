@@ -4,10 +4,12 @@
 use crate::driver::Driver;
 use crate::dynamic::{Key, Val};
 use crate::message::Exit;
+use crate::model::Services;
 use crate::story::{InSession, Sending, Step, held};
 use crate::time::Timestamp;
 use std::ops::ControlFlow;
 
+use super::super::contexts::{Pick, provide};
 use super::super::search::{Done, Finding, FindingOf, Picker, Runs};
 use super::counterexample::{Did, Side, asked, said, same, sent, story_of, unasserted};
 use super::report::Answered;
@@ -22,7 +24,7 @@ pub(super) enum Doing {
     Starting(Side),
     /// Setting a side's clock.
     Clock(Side, Timestamp),
-    /// Sending a side the action at this index.
+    /// Sending a side the act at this index.
     Sending(Side, usize),
     /// Checking the system against the invariant at this index.
     Checking(usize),
@@ -38,6 +40,9 @@ struct Sessions<S, T> {
     live: bool,
     /// The latest time the sequence set the clock to.
     clock: Option<Timestamp>,
+    /// The values provided, and the services they make.
+    provided: Vec<Pick>,
+    services: Services,
 }
 
 impl<D: Driver, R: Driver> Runs for DriverRuns<'_, D, R> {
@@ -51,14 +56,14 @@ impl<D: Driver, R: Driver> Runs for DriverRuns<'_, D, R> {
     type Stop = String;
     const SHRINKS: bool = true;
 
-    /// Run the commands picked, in order, each picked before the first runs.
+    /// Run the acts picked, in order, each picked before the first runs.
     async fn run(
         &self,
         length: usize,
         picks: &mut dyn Picker,
         done: &mut Done<Self>,
     ) -> Result<(), String> {
-        let among = self.actions.len();
+        let among = self.acts.len();
         let picks: Vec<usize> = (0..length).map(|_| picks.pick(among)).collect();
         self.steps(&picks, done).await
     }
@@ -78,7 +83,7 @@ impl<D: Driver, R: Driver> Runs for DriverRuns<'_, D, R> {
 }
 
 impl<D: Driver, R: Driver> DriverRuns<'_, D, R> {
-    /// Start fresh sessions, then send the commands `picks` names, in order.
+    /// Start fresh sessions, then send the acts `picks` names, in order.
     async fn steps(&self, picks: &[usize], done: &mut Done<Self>) -> Result<(), String> {
         done.doing = Some(Doing::Starting(Side::System));
         let system = (self.system.start().await)
@@ -93,12 +98,19 @@ impl<D: Driver, R: Driver> DriverRuns<'_, D, R> {
             None => None,
         };
         done.doing = None;
-        let mut sessions = Sessions { live: reference.is_some(), system, reference, clock: None };
+        let mut sessions = Sessions {
+            live: reference.is_some(),
+            system,
+            reference,
+            clock: None,
+            provided: self.provided.clone(),
+            services: self.contexts.services(&self.provided),
+        };
         if self.checked(&mut sessions, done).await.is_break() {
             return Ok(());
         }
         for &pick in picks {
-            if let Some(at) = self.actions[pick].at
+            if let Some(at) = self.actions[self.acts[pick].action].at
                 && sessions.clock.is_none_or(|clock| at > clock)
             {
                 sessions.clock = Some(at);
@@ -149,21 +161,28 @@ impl<D: Driver, R: Driver> DriverRuns<'_, D, R> {
         ControlFlow::Continue(())
     }
 
-    /// Send both sides the command of the action at `pick`, and compare
-    /// their answers.
+    /// Send both sides the command of the act at `pick`, with what it
+    /// provides, and compare their answers.
     async fn sent(
         &self,
         sessions: &mut Sessions<D::Session, R::Session>,
         pick: usize,
         done: &mut Done<Self>,
     ) -> ControlFlow<()> {
-        let action = &self.actions[pick];
+        let act = &self.acts[pick];
+        for &picked in &act.picks {
+            if provide(&mut sessions.provided, picked) {
+                done.trace.push(Did::Provided(self.contexts.step(picked)));
+                sessions.services = self.contexts.services(&sessions.provided);
+            }
+        }
+        let action = &self.actions[act.action];
         let command = &action.sending.key;
         let value = &action.sending.command;
         let what = || format!("{value:?}");
         let when = || when_step(command, value);
         done.doing = Some(Doing::Sending(Side::System, pick));
-        let services = &self.services;
+        let services = &sessions.services;
         let system = (self.system).send(&mut sessions.system, command, value, services).await;
         done.look(self.never_dies());
         let reference = match (sessions.live, self.reference, sessions.reference.as_mut()) {
@@ -230,7 +249,7 @@ impl<D: Driver, R: Driver> DriverRuns<'_, D, R> {
             let mut session = InSession {
                 driver: self.system,
                 session: &mut sessions.system,
-                services: &self.services,
+                services: &sessions.services,
             };
             let checked = held(&claim.check, &mut session).await;
             done.doing = None;
@@ -267,7 +286,7 @@ impl<D: Driver, R: Driver> DriverRuns<'_, D, R> {
         for (index, probe) in self.probes.iter().enumerate() {
             let what = || probe_said(probe);
             let page = probe.page.clone().unwrap_or_default();
-            let services = &self.services;
+            let services = &sessions.services;
             done.doing = Some(Doing::Probing(Side::System, index));
             let system = (self.system)
                 .query(&mut sessions.system, &probe.query, &probe.input, &page, services)
@@ -325,7 +344,7 @@ impl<D: Driver, R: Driver> DriverRuns<'_, D, R> {
                 (side, format!("setting the clock to {at}"), vec![Step::Clock { at: at.into() }])
             }
             Some(Doing::Sending(side, pick)) => {
-                let action = &self.actions[pick];
+                let action = &self.actions[self.acts[pick].action];
                 let value = &action.sending.command;
                 let step = when_step(&action.sending.key, value);
                 (side, format!("{value:?}"), step)
@@ -342,8 +361,8 @@ impl<D: Driver, R: Driver> DriverRuns<'_, D, R> {
     }
 
     /// Keep what this sequence broke: the story that provides what was
-    /// provided, does what it did so far, asserting `side`'s answers, and
-    /// ends with `ending`.
+    /// provided first, does what it did so far, asserting `side`'s answers,
+    /// and ends with `ending`.
     /// It counts the commands the story sends: those done, and the one
     /// `ending` sends, if it does.
     fn found<'d>(
@@ -357,7 +376,7 @@ impl<D: Driver, R: Driver> DriverRuns<'_, D, R> {
         let sends = ending.iter().any(|step| matches!(step, Step::When { .. }));
         let done_sends = (done.trace.iter()).filter(|did| matches!(did, Did::Sent { .. })).count();
         let commands = done_sends + usize::from(sends);
-        let story = story_of(self.provided, &done.trace, side, ending);
+        let story = story_of(self.start(), &done.trace, side, ending);
         done.findings.push(Finding {
             property,
             length: commands,

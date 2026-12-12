@@ -2,7 +2,7 @@
 //! aggregates and of other views, and emitting events of their own.
 
 use super::declared::Tags;
-use super::{Fault, Name, Origin, StreamRef, Val};
+use super::{Fault, Name, Origin, ReadGuard, StreamRef, Val};
 use crate::aggregate::Envelope;
 use crate::view::To;
 use std::any::TypeId;
@@ -139,6 +139,8 @@ pub struct ViewSpec {
     /// The events it may emit.
     pub(crate) declares: Tags,
     pub(crate) sources: Vec<ViewSourceSpec>,
+    /// Who may read it, judged on a key's state.
+    pub(crate) guard: ReadGuard<Val>,
 }
 
 impl ViewSpec {
@@ -150,6 +152,7 @@ impl ViewSpec {
             initial: None,
             declares: Tags::Any,
             sources: Vec::new(),
+            guard: ReadGuard::new(),
         }
     }
 
@@ -165,6 +168,13 @@ impl ViewSpec {
     #[must_use]
     pub fn events<N: Into<Name>>(mut self, tags: impl IntoIterator<Item = N>) -> ViewSpec {
         self.declares = Tags::of(tags);
+        self
+    }
+
+    /// Who may read it: a client's read is judged on the key's state.
+    #[must_use]
+    pub fn guarded(mut self, guard: ReadGuard<Val>) -> ViewSpec {
+        self.guard = guard;
         self
     }
 

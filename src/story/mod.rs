@@ -98,7 +98,7 @@ pub use probe::{Probe, Unanswered, Violation};
 pub use report::{StepKind, StepReport, StepStatus, StoryFailure};
 pub use script::ScriptStep;
 pub use step::{Quietly, Sent};
-pub use typed::{After, Asked};
+pub use typed::{After, Asked, Peeked, Read};
 
 pub(crate) use dialect::{Dialect, RustDialect};
 use dialect::{Ended, Term};
@@ -116,7 +116,9 @@ use run::run_steps;
 pub(crate) use script::story_lines;
 pub(crate) use session::run_session;
 pub(crate) use step::Outcome;
-pub(crate) use step::{Check, Expecting, QueryExpect, QueryStep, Sending, Step};
+pub(crate) use step::{
+    Check, ClientRead, Expecting, QueryExpect, QueryStep, ReadStep, Sending, Step,
+};
 use step::{
     CheckEmitted, CheckEntries, CheckResources, Checking, Ending, Expectation, Op, Provider,
     Revising, SagaCheck, Shown, StartSaga, StreamId, named, one_line, shown, shown_events,

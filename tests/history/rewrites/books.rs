@@ -130,6 +130,8 @@ impl View for Statement {
     const NAME: &'static str = "Statement";
     type State = Lines;
     type Event = Never;
+    type Context = ();
+    type Rejection = Never;
     fn sources(sources: &mut ViewSources<Self>) {
         sources.from::<Book>();
     }

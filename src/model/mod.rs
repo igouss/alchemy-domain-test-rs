@@ -211,8 +211,12 @@ impl ModelDef {
 
     /// The model's view `key` finds, or why there is none.
     pub fn view_of(&self, key: &Key) -> Result<&ViewSpec, NotInModel> {
-        let at = self.find(BlockKind::View, &self.views, |v| (&v.name, v.ty), key)?;
-        Ok(&self.views[at])
+        Ok(&self.views[self.view_at(key)?])
+    }
+
+    /// The place of the model's view `key` finds, or why there is none.
+    pub fn view_at(&self, key: &Key) -> Result<usize, NotInModel> {
+        self.find(BlockKind::View, &self.views, |v| (&v.name, v.ty), key)
     }
 
     /// The place of the model's saga `key` finds, or why there is none.

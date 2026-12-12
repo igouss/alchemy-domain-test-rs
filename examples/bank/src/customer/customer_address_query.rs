@@ -1,5 +1,5 @@
 use super::ContactDetails;
-use crate::CurrentActor;
+use crate::{CurrentActor, Forbidden};
 use alchemy_domain_test::prelude::*;
 
 /// Which customer's address to read.
@@ -13,12 +13,6 @@ pub struct OfCustomer {
 #[derive(Clone, Debug, PartialEq, Message)]
 pub struct AddressReply {
     pub address: Option<Str>,
-}
-
-/// The caller may not read what they asked for.
-#[derive(Clone, Debug, PartialEq, Message)]
-pub struct Forbidden {
-    pub reason: Str,
 }
 
 /// A customer's address, opened for the customer or an agent.

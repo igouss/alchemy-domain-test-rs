@@ -8,6 +8,7 @@ use crate::story::{Outcome, START, Sending};
 use crate::telemetry::Instruments;
 use std::rc::Rc;
 
+use super::contexts::Declared;
 use super::report::failures;
 use super::rules::required;
 use super::search::{Done, Finding, Halt, NO_COMMANDS, Picker, Runs, Tally, Verifiable};
@@ -104,8 +105,13 @@ impl Verify {
         let undecided = self.actions.iter().filter_map(|action| {
             model.command(&action.sending.key).err().map(|problem| problem.to_string())
         });
-        let unprovided = self.of.contexts.unmatched(model, &self.actions);
-        refused.into_iter().chain(undecided).chain(unprovided).collect()
+        let commands: Vec<Declared<'_>> = (self.actions.iter())
+            .map(|action| (&action.sending.key.name, model.context_of(&action.sending.key)))
+            .collect();
+        let contexts = &self.of.contexts;
+        let unmatched =
+            contexts.unprovided(&commands).into_iter().chain(contexts.undeclared(&commands));
+        refused.into_iter().chain(undecided).chain(unmatched).collect()
     }
 }
 
@@ -269,8 +275,8 @@ impl ModelRuns<'_> {
             if let Some(at) = at {
                 self.clock(rt, Moment::of(*at), picks, done).await?;
             }
-            let services =
-                self.of.contexts.pick(model, &sending.key, &mut provided, picks, &mut done.trace);
+            let declared = model.context_of(&sending.key);
+            let services = self.of.contexts.pick(declared, &mut provided, picks, &mut done.trace);
             done.doing = Some(sending.clone());
             let sent = (sending.send(rt, &format!("verify:{}", n + 1), &services))
                 .map_err(|undecided| undecided.to_string())

@@ -2,7 +2,7 @@
 
 use super::declared::Tags;
 use super::view::{DeliveryVal, KeysOf, by_source_id};
-use super::{Fault, Name, Origin, StreamRef, Val};
+use super::{Fault, Name, Origin, ReadGuard, StreamRef, Val};
 use crate::aggregate::Envelope;
 use crate::message::Defect;
 use crate::projection::StreamWrites;
@@ -12,18 +12,36 @@ use crate::view::To;
 use std::any::TypeId;
 use std::rc::Rc;
 
-/// A keyed, append-only log a projection writes: its name, and the Rust type
-/// it was lowered from. Two are the same stream when both are equal.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// A keyed, append-only log a projection writes: its name, the Rust type
+/// it was lowered from, and who may read it. Two are the same stream when
+/// their names and types are.
+#[derive(Clone, Debug)]
 pub struct StreamSpec {
     pub(crate) name: Name,
     pub(crate) ty: Option<TypeId>,
+    /// Who may read it, judged on a key's latest entry.
+    pub(crate) guard: ReadGuard<EntryVal>,
 }
 
+impl PartialEq for StreamSpec {
+    fn eq(&self, other: &StreamSpec) -> bool {
+        self.name == other.name && self.ty == other.ty
+    }
+}
+
+impl Eq for StreamSpec {}
+
 impl StreamSpec {
-    /// A stream named `name`.
+    /// A stream named `name`, that anyone reads.
     pub fn new(name: impl Into<Name>) -> StreamSpec {
-        StreamSpec { name: name.into(), ty: None }
+        StreamSpec { name: name.into(), ty: None, guard: ReadGuard::new() }
+    }
+
+    /// Who may read it: a client's read is judged on the key's latest entry.
+    #[must_use]
+    pub fn guarded(mut self, guard: ReadGuard<EntryVal>) -> StreamSpec {
+        self.guard = guard;
+        self
     }
 
     /// Its name.

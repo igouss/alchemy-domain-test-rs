@@ -128,6 +128,8 @@ pub struct Card;
 impl Stream for Card {
     const NAME: &'static str = "Card";
     type Event = CardEvent;
+    type Context = ();
+    type Rejection = Never;
 }
 
 /// Appends an account's card as its summary reads, for each opening and deposit.

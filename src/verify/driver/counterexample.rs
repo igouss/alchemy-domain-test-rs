@@ -15,6 +15,8 @@ use super::Probed;
 pub(super) enum Did {
     /// The clock moved to this time, on the system and on its reference.
     Clock(Timestamp),
+    /// A value provided from now on, by the step that provides it.
+    Provided(Step),
     /// A command sent, and what the system answered, and the reference
     /// while it was compared with.
     Sent { command: Key, value: Val, system: Exit<Val, Val>, reference: Option<Exit<Val, Val>> },
@@ -28,10 +30,10 @@ pub(super) enum Side {
     Reference,
 }
 
-/// The story that provides what was provided, does what `trace` did,
-/// asserting `side`'s answers, and ends with `ending`.
+/// The story that goes on from `start`, does what `trace` did, asserting
+/// `side`'s answers, and ends with `ending`.
 pub(super) fn story_of(
-    provided: &DynStory,
+    start: DynStory,
     trace: &[Did],
     side: Side,
     ending: impl IntoIterator<Item = Step>,
@@ -40,6 +42,7 @@ pub(super) fn story_of(
         .iter()
         .flat_map(|did| match did {
             Did::Clock(at) => vec![Step::Clock { at: ClockAt::At(*at) }],
+            Did::Provided(step) => vec![step.clone()],
             Did::Sent { command, value, system, reference } => {
                 let answer = match (side, reference) {
                     (Side::Reference, Some(reference)) => reference,
@@ -49,7 +52,7 @@ pub(super) fn story_of(
             }
         })
         .chain(ending);
-    steps.fold(provided.clone(), DynStory::step)
+    steps.fold(start, DynStory::step)
 }
 
 /// A command sent, and what it answered: `.when(c).replied(r)`,

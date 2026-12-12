@@ -102,6 +102,7 @@ impl<'a> StoryRun<'a, '_> {
             Step::View { view, key, check } => self.view(view, key, check.as_ref(), fail),
             Step::Emitted { view, key, check, .. } => self.emitted(view, key, &**check, fail),
             Step::Query(step) => self.query(step, fail),
+            Step::Read(step) => self.read(step, fail),
             Step::Holds { name, check } => self.holds(name, check, fail).await,
             Step::Streamed { stream, key, check, .. } => {
                 self.streamed(stream.clone(), key, &**check, fail)

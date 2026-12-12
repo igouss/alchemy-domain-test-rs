@@ -8,6 +8,7 @@
 //! runs them in a story: a projection is a read, which orders nothing.
 
 use crate::aggregate::{Envelope, Ref};
+use crate::context::Context;
 use crate::definition::DefinitionProblem;
 use crate::dynamic::{
     DeliveryVal, EntryVal, Fault, InputVal, Name, ProjectionHandler, ProjectionSourceSpec,
@@ -143,6 +144,14 @@ pub trait Stream: 'static {
     const NAME: &'static str;
     /// The events its entries may be.
     type Event: Message;
+    /// The request contexts a client's read of it is sent with, which its
+    /// validator reads (upstream's `middleware`): `()` for none.
+    type Context: Context;
+    /// What its validator refuses a client's read with (upstream's
+    /// `rejects`): [`Never`](crate::message::Never) for none. A stream that
+    /// declares a context or a rejection guards its reads: a model takes it
+    /// with its validator ([`ModelBuilder::guarded_stream`](crate::model::ModelBuilder::guarded_stream)).
+    type Rejection: Message;
 }
 
 /// One entry of a stream key: the event appended, and where it sits.
@@ -178,7 +187,7 @@ impl<St: Stream> PartialEq for Entry<St> {
 /// lists one type per name, and the runtime writes a stream only for a
 /// projection that lists that type in its `writes`.
 pub(crate) fn stream_spec<St: Stream>() -> StreamSpec {
-    StreamSpec { name: Name::of_static(St::NAME), ty: Some(TypeId::of::<St>()) }
+    StreamSpec { ty: Some(TypeId::of::<St>()), ..StreamSpec::new(St::NAME) }
 }
 
 /// Every key of every stream.

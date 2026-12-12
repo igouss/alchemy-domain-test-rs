@@ -1,10 +1,11 @@
 //! A driver verification's sequences: the system, its reference if it has
 //! one, and the properties each sequence is held to.
 
+use crate::context::ContextKey;
 use crate::driver::Driver;
-use crate::model::Services;
-use crate::story::{DynStory, Step};
+use crate::story::DynStory;
 
+use super::super::contexts::{Contexts, Declared, Pick};
 use super::super::search::{Bounds, Halt, NO_COMMANDS, Tally};
 use super::super::{Action, NotVerified};
 use super::report::{Answered, DriverReport, Property, failures};
@@ -38,14 +39,27 @@ pub(super) struct DriverRuns<'s, D, R> {
     pub(super) reference: Option<&'s R>,
     pub(super) probes: &'s [Probed],
     pub(super) actions: &'s [Action],
-    pub(super) provided: &'s DynStory,
+    pub(super) contexts: &'s Contexts,
     pub(super) invariants: &'s [Claim],
-    /// The services provided, given to every command and query.
-    pub(super) services: Services,
+    /// What a sequence picks among: each action, once per way to send it.
+    pub(super) acts: Vec<Act>,
+    /// The values provided before the first command.
+    pub(super) provided: Vec<Pick>,
+    /// Why no sequence can run: each request context a command given
+    /// declares that no value is given of, and each given more than once
+    /// that none declares.
+    unrunnable: Vec<String>,
     /// What it looks for, each a finding's `property` by its place here:
     /// the invariants, in the order given, then the system never dies, then
     /// with a reference, it conforms and the reference never dies.
     properties: Vec<Property>,
+}
+
+/// An action, and the value of each request context its command declares
+/// that it is sent with.
+pub(super) struct Act {
+    pub(super) action: usize,
+    pub(super) picks: Vec<Pick>,
 }
 
 /// How a finding shows its sequence: the story that breaks the property
@@ -60,15 +74,29 @@ impl<'s, D: Driver, R: Driver> DriverRuns<'s, D, R> {
         system: &'s D,
         compared: Option<&'s Reference<'s, R>>,
         actions: &'s [Action],
-        provided: &'s DynStory,
+        contexts: &'s Contexts,
         invariants: &'s [Claim],
     ) -> DriverRuns<'s, D, R> {
-        let mut services = Services::default();
-        for step in &provided.steps {
-            if let Step::Provide { key, value, .. } = step {
-                services.insert(key.clone(), value.clone());
-            }
-        }
+        let declares: Vec<Option<Vec<ContextKey>>> =
+            actions.iter().map(|action| system.declares(&action.sending.key)).collect();
+        let commands: Vec<Declared<'_>> = (actions.iter().zip(&declares))
+            .filter_map(|(action, declared)| Some((&action.sending.key.name, declared.as_deref()?)))
+            .collect();
+        let mut unrunnable = contexts.unprovided(&commands);
+        let provided = if declares.iter().any(Option::is_some) {
+            unrunnable.extend(contexts.repeated(&commands));
+            contexts.firsts()
+        } else {
+            contexts.every()
+        };
+        let acts = (declares.iter().enumerate())
+            .flat_map(|(action, declared)| {
+                let ways = declared
+                    .as_ref()
+                    .map_or_else(|| vec![Vec::new()], |declared| contexts.ways(declared));
+                ways.into_iter().map(move |picks| Act { action, picks })
+            })
+            .collect();
         let reference = compared.map(|compared| compared.driver);
         let claims = invariants.iter().map(|claim| Property::Invariant(claim.name.clone()));
         let against = [Property::Conforms, Property::ReferenceNeverDies];
@@ -81,9 +109,11 @@ impl<'s, D: Driver, R: Driver> DriverRuns<'s, D, R> {
             reference,
             probes: compared.map_or(&[], |compared| &compared.probes),
             actions,
-            provided,
+            contexts,
             invariants,
-            services,
+            acts,
+            provided,
+            unrunnable,
             properties,
         }
     }
@@ -100,6 +130,12 @@ impl<'s, D: Driver, R: Driver> DriverRuns<'s, D, R> {
         self.invariants.len() + 2
     }
 
+    /// The story that provides the values provided before the first command.
+    pub(super) fn start(&self) -> DynStory {
+        let steps = self.provided.iter().map(|&picked| self.contexts.step(picked));
+        steps.fold(DynStory::black_box(), DynStory::step)
+    }
+
     /// Search, and conclude: the report, or how the system is not verified.
     pub(super) async fn verify(
         &self,
@@ -109,6 +145,8 @@ impl<'s, D: Driver, R: Driver> DriverRuns<'s, D, R> {
         let mut undone = Vec::new();
         if self.actions.is_empty() {
             undone.push(NO_COMMANDS.to_string());
+        } else if !self.unrunnable.is_empty() {
+            undone.extend(self.unrunnable.iter().cloned());
         } else if let Err(Halt::Budget(why) | Halt::Stopped(why)) = tally.search(self, bounds).await
         {
             undone.push(why);

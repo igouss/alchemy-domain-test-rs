@@ -23,7 +23,7 @@ pub(super) use commands::{CommitGiven, shown_events};
 pub(crate) use commands::{Outcome, Sending};
 pub use reads::Check;
 pub(super) use reads::{CheckEmitted, CheckEntries, CheckResources, Checking, Expectation};
-pub(crate) use reads::{Expecting, QueryExpect, QueryStep};
+pub(crate) use reads::{ClientRead, Expecting, QueryExpect, QueryStep, ReadStep};
 pub use revisions::Quietly;
 pub(super) use revisions::{Revise, Revising};
 
@@ -145,6 +145,8 @@ pub(crate) enum Step {
         check: Rc<CheckEntries>,
     },
     Query(Rc<QueryStep>),
+    /// A client's read of a view or a stream, judged by its validator.
+    Read(Rc<ReadStep>),
     Call {
         op: Op,
         /// Whether these are the arguments the step expects.
@@ -236,6 +238,7 @@ impl Step {
             Step::Emitted { .. } => StepKind::Emitted,
             Step::Streamed { .. } => StepKind::Streamed,
             Step::Query { .. } => StepKind::Query,
+            Step::Read(_) => StepKind::Read,
             Step::Call { .. } => StepKind::Call,
             Step::Answer { .. } => StepKind::Answer,
             Step::Returned { .. } => StepKind::Returned,
@@ -296,6 +299,14 @@ impl Step {
             Step::Streamed { stream, key, shown, .. } => {
                 format!("{}/{key}: {}", stream.name, shown(dialect))
             }
+            Step::Read(step) => format!(
+                "{}({}){}",
+                step.read.of(),
+                step.key,
+                step.shown
+                    .as_ref()
+                    .map_or_else(String::new, |shown| format!(": {}", shown(dialect)))
+            ),
             Step::Query(step) => format!(
                 "{} {}{}",
                 step.query,

@@ -16,6 +16,8 @@ impl View for RepeatedMovements {
     const NAME: &'static str = "RepeatedMovements";
     type State = ();
     type Event = RepeatEvent;
+    type Context = ();
+    type Rejection = Never;
     fn sources(sources: &mut ViewSources<Self>) {
         sources.from::<Emitted<LargeMovements>>();
     }

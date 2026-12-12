@@ -13,4 +13,6 @@ pub struct BalanceCard;
 impl Stream for BalanceCard {
     const NAME: &'static str = "BalanceCard";
     type Event = BalanceCardEvent;
+    type Context = ();
+    type Rejection = Never;
 }

@@ -10,6 +10,8 @@ impl View for MovementTiers {
     const NAME: &'static str = "MovementTiers";
     type State = u32;
     type Event = Never;
+    type Context = ();
+    type Rejection = Never;
     fn sources(sources: &mut ViewSources<Self>) {
         sources.from::<Emitted<LargeMovements>>();
     }

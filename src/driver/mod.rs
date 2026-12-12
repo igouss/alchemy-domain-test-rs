@@ -101,6 +101,7 @@ mod in_memory;
 pub use app::{App, AppDriver, Asks, Commands, Queries, Sends};
 pub use in_memory::InMemory;
 
+use crate::context::ContextKey;
 use crate::dynamic::{Halt, Key, Val};
 use crate::message::{Defect, Exit};
 use crate::model::Services;
@@ -167,6 +168,15 @@ pub trait Driver {
         page: &'a PageOptions,
         services: &'a Services,
     ) -> DriverFuture<'a, Exit<Val, Val>>;
+
+    /// The request contexts the command `command` declares, when the driver
+    /// knows its commands' types ([`InMemory`] and [`AppDriver`] do): a
+    /// [driver verification](crate::verify::OfDriver) sends each act with
+    /// each value given of each. `None`, the default: it sends every
+    /// command with every value given, the last of a type winning.
+    fn declares(&self, _command: &Key) -> Option<Vec<ContextKey>> {
+        None
+    }
 
     /// Set the session's clock to `at`, and let what falls due by then run.
     ///

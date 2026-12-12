@@ -130,6 +130,7 @@ mod name;
 mod policy;
 mod projection;
 mod query;
+mod read;
 mod rewrite;
 mod saga;
 mod stream;
@@ -162,6 +163,7 @@ pub use query::{
     AnswerPage, BuildPagedQuery, BuildQuery, PageVal, PagedQueryHandler, QueryHandler, QuerySpec,
     Wait,
 };
+pub use read::{BuildValidator, ReadGuard, ReadMode, ReadRequest, Validate};
 pub(crate) use rewrite::Listing;
 pub use rewrite::{
     BatchVal, BuildCompaction, CompactionHandler, CompactionSpec, Deletes, RewriteEvent,

@@ -21,6 +21,8 @@ host.unschedule(&Hold::at("h-1"), "x")?;                                    // U
 block_on(host.settle())?;                                                   // policies, sagas, due commands run
 host.state(&account); host.version(&account); host.events(&account);        // StoredEvent { seq, event }, with gaps
 host.view(AccountSummary, "a-1"); host.entries(AccountCard, "a-1");
+host.view_as(AccountSummary, "a-1", &caller)?;                              // a client's read, judged: QueryError::Rejected
+host.peek_as(AccountCard, "a-1", &caller)?; host.entries_as(AccountCard, "a-1", &caller)?;
 host.query(AccountTotal, input)?; host.query_page(AccountMovements, input, &PageOptions::new().take(10))?;
 let rewritten = host.rewrite_with(&account, forget, RewriteOptions::id("forget-1"), &Caller::new())?;
 host.rewritten(&rewritten)?;
@@ -61,7 +63,7 @@ host.close()?;                                                              // r
   and a call to one without dies with a defect.
 - **Rewrites** are as in "Rewrites and compactions", with `rewritten(receipt)` for upstream's `client.rewritten`.
 - **Run-time models.** `Host`'s by-name methods (`send_val`, `schedule_val`, `unschedule_on`, `state_on`,
-  `version_on`, `events_on`, `view_on`, `entries_on`, `query_on`, `rewrite_on`, `compact_on`, `start_on`,
+  `version_on`, `events_on`, `view_on`, `entries_on`, `view_as_on`, `peek_as_on`, `entries_as_on`, `query_on`, `rewrite_on`, `compact_on`, `start_on`,
   `status_on`, `result_on`, `signal_on`, `interrupt_on`) and `HostBuilder`'s (`adapt_operation`, `provide_named`)
   are the same host by name and `Val` for a model defined at run time: a name the model lacks is `NotInModel`. The wasm binding's `createHost` is this host for a JavaScript model (see
   [`wasm/README.md`](../wasm/README.md)).

@@ -31,6 +31,7 @@ fn is_typed(step: &Step) -> bool {
     let key = match step {
         Step::When { command, .. } => &command.key,
         Step::Query(step) => &step.query,
+        Step::Read(step) => step.read.of(),
         Step::Provide { key, .. } | Step::ProvideWith { key, .. } => {
             return matches!(key, ServiceKey::Type(_));
         }

@@ -13,7 +13,7 @@ parallel (so a proof's time is approximate; the report prints each run's own):
 | Tallies: 5 commands that are not followed or are nondeterministic | about 0.5 s |
 | Cart: `Vec` bound 2, `price * quantity` | about 9 s |
 | `tests/verify/`: 11 tests, proofs and searches | about 3 s |
-| `tests/lock.rs`: 8 tests | about 0.3 s |
+| `tests/lock/`: 11 tests | about 0.5 s |
 | `tests/upstream/`: 10 upstream mirrors, proofs and searches | about 0.5 s |
 | the library's `tests/verification/upstream/` (no solver): 11 upstream mirrors | about 0.05 s |
 | the whole crate's tests | about 15 s wall clock, z3 and the tests already built |

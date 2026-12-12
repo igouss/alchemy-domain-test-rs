@@ -103,7 +103,15 @@ Query: TodoCounts(())
   `.conforms_to(&reference)` sends every command, and every clock move of `act(c).at(t)`, to a reference driver
   too (the model the system is meant to behave as, `InMemory::new(model)`), asks both the probe queries given
   (`.probe(Q, input)`, `.probe_page(Q, input, page)`), and fails on the first reply, rejection or answer
-  that differs, or on a reference that dies.
+  that differs, or on a reference that dies. `.provide(value)` gives what the system is sent: a driver that knows
+  its commands' types (`InMemory` and `AppDriver` do, through `Driver::declares`) sends each act with each
+  value given of each request context its command declares, and fails, as a model's verification does, on a
+  context a command declares with no value given (and on a service no command declares given more than once:
+  only a command's context is tried with each value). Queries, and commands that declare none, are sent with the
+  values provided last, the first of each to begin with; a counterexample provides each value before the step
+  that needs it. A value no command declares is not refused, as a model's verification refuses it: an app
+  reads any service it is given. A driver that does not know its commands' types (`declares` is `None`, the
+  default of a hand-written `Driver`) sends everything with every value given, the last of a type winning.
 
 ```rust
 async fn the_counts_add_up(probe: &mut Probe<'_>) -> Result<(), Violation> {

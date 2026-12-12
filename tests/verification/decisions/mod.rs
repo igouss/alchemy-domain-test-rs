@@ -362,6 +362,8 @@ impl View for BalanceView {
     const NAME: &'static str = "Balance";
     type State = Transfers;
     type Event = Never;
+    type Context = ();
+    type Rejection = Never;
     fn sources(sources: &mut ViewSources<Self>) {
         sources.from::<Account>();
     }

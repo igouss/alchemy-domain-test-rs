@@ -23,6 +23,8 @@ impl View for LargeMovements {
     const NAME: &'static str = "LargeMovements";
     type State = Movements;
     type Event = MovementEvent;
+    type Context = ();
+    type Rejection = Never;
     fn sources(sources: &mut ViewSources<Self>) {
         sources.from::<Account>();
     }

@@ -13,7 +13,7 @@ use alchemy_domain_test::aggregate::{
     Aggregate, Command, Cx, Handles, Invariant, Step, StepInputs, Transition,
 };
 use alchemy_domain_test::context::{
-    ContextKey, EachSymbolicContext, RequestContext, SymbolicContext,
+    ContextKey, EachSymbolicContext, MakeContext, RequestContext, SymbolicContext,
 };
 use alchemy_domain_test::model::Services;
 use alchemy_domain_test::symbolic::Symbolic;
@@ -148,10 +148,6 @@ pub(crate) fn contexts<X: SymbolicContext>() -> Vec<Context> {
 /// A request context a command declares: any value of its type, made fresh.
 pub(crate) struct Context {
     pub(crate) of: ContextKey,
-    /// The services with a fresh one added.
-    with: fn(&str, Services) -> Services,
-    /// The same, and the value as a report shows it.
-    with_shown: fn(&str, Services) -> (Services, String),
     /// A fresh one alone.
     alone: fn(&str) -> Rc<dyn Shown>,
     /// The services with one made `alone` added under its type.
@@ -160,21 +156,8 @@ pub(crate) struct Context {
 
 impl Context {
     fn of<T: RequestContext + Symbolic>() -> Context {
-        fn with<T: Symbolic + 'static>(name: &str, services: Services) -> Services {
-            services.with(T::fresh(name))
-        }
-        fn with_shown<T: Symbolic + fmt::Debug + 'static>(
-            name: &str,
-            services: Services,
-        ) -> (Services, String) {
-            let value = T::fresh(name);
-            let shown = format!("{value:?}");
-            (services.with(value), shown)
-        }
         Context {
             of: ContextKey::of::<T>(),
-            with: with::<T>,
-            with_shown: with_shown::<T>,
             alone: |name| Rc::new(T::fresh(name)),
             put: |services, value| match value.downcast::<T>() {
                 Ok(value) => services.with_shared(value),
@@ -183,30 +166,42 @@ impl Context {
         }
     }
 
-    /// The name its fresh values' symbols are named after: `cx.CurrentActor`.
-    pub(crate) fn symbol(&self) -> String {
-        format!("cx.{}", self.of.name)
-    }
-
-    /// The services with a fresh one added.
-    pub(crate) fn fresh(&self, services: Services) -> Services {
-        (self.with)(&self.symbol(), services)
-    }
-
-    /// The same, and the value as a report shows it: for a counterexample's concrete run.
-    pub(crate) fn shown(&self, services: Services) -> (Services, ContextValue) {
-        let (services, value) = (self.with_shown)(&self.symbol(), services);
-        (services, ContextValue { name: self.of.name.to_string(), value })
-    }
-
     /// A fresh one alone: for a rule a lock reads.
     pub(crate) fn alone(&self) -> Rc<dyn Shown> {
-        (self.alone)(&self.symbol())
+        (self.alone)(&symbol(&self.of))
     }
 
     /// The services with `value`, one made [`alone`](Self::alone), added.
     pub(crate) fn with_value(&self, services: Services, value: Rc<dyn Shown>) -> Services {
         (self.put)(services, value)
+    }
+}
+
+/// The name a request context's fresh values' symbols are named after: `cx.CurrentActor`.
+fn symbol(of: &ContextKey) -> String {
+    format!("cx.{}", of.name)
+}
+
+/// Makes each request context a command declares fresh.
+pub(crate) struct FreshContexts;
+
+impl MakeContext for FreshContexts {
+    fn make<T: RequestContext + Symbolic>(&mut self) -> T {
+        T::fresh(&symbol(&ContextKey::of::<T>()))
+    }
+}
+
+/// The same, keeping each as a counterexample shows it: for the concrete
+/// values of a path's model, which a report shows.
+#[derive(Default)]
+pub(crate) struct ShownContexts(pub(crate) Vec<ContextValue>);
+
+impl MakeContext for ShownContexts {
+    fn make<T: RequestContext + Symbolic>(&mut self) -> T {
+        let value: T = FreshContexts.make();
+        let name = ContextKey::of::<T>().name.to_string();
+        self.0.push(ContextValue { name, value: format!("{value:?}") });
+        value
     }
 }
 

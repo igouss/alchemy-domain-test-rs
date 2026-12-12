@@ -102,6 +102,12 @@ DynStory::new()
 - Time moves by `ClockAt` and `Advance`, which also carry what a host could not parse (`ClockAt::Invalid`,
   `Advance::Back`, `Advance::Invalid`): such a step fails as upstream's does. A typed story's `clock(Timestamp)` and
   `advance(Duration)` cannot be wrong that way.
+- A view or a stream that says who reads it is `guarded` with a `ReadGuard`: the request contexts a read is sent
+  with (`context(ContextKey::named("Viewer"))`), whether it rejects (`rejects()`), and its validator
+  (`validator(|resources| Ok(validate))`), which judges a read from its `ReadRequest`, the key's state (a stream's
+  latest entry) and the services. One that declares a context or rejections without a validator is refused with
+  `UnvalidatedRead`. `Host::view_as_on`, `peek_as_on` and `entries_as_on` and `DynStory`'s `read` and `peek` read
+  as a client, judged.
 - A view declares the tags it may emit with `ViewSpec::events`, an aggregate those it may record with
   `AggregateSpec::events`. A view's other emission fails the story (`a policy or projection failed: DefinitionError:
   V emitted 'X', which it does not declare in events`). An aggregate's other event is a `DefinitionError: A does not

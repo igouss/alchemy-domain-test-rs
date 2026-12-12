@@ -204,6 +204,8 @@ impl View for Ping {
     const NAME: &'static str = "Ping";
     type State = ();
     type Event = Never;
+    type Context = ();
+    type Rejection = Never;
     fn sources(sources: &mut ViewSources<Self>) {
         sources.from::<Emitted<Pong>>();
     }
@@ -212,6 +214,8 @@ impl View for Pong {
     const NAME: &'static str = "Pong";
     type State = ();
     type Event = Never;
+    type Context = ();
+    type Rejection = Never;
     fn sources(sources: &mut ViewSources<Self>) {
         sources.from::<Emitted<Ping>>();
     }
@@ -262,6 +266,8 @@ impl View for MoneyFlows {
     const NAME: &'static str = "MoneyFlows";
     type State = Activity;
     type Event = Never;
+    type Context = ();
+    type Rejection = Never;
     fn sources(sources: &mut ViewSources<Self>) {
         sources.from::<Account>().from::<Transfer>();
     }
@@ -314,6 +320,8 @@ impl View for Echoes {
     const NAME: &'static str = "Echoes";
     type State = ();
     type Event = Never;
+    type Context = ();
+    type Rejection = Never;
     fn sources(sources: &mut ViewSources<Self>) {
         sources.from::<Account>().from::<Account>();
     }
@@ -326,8 +334,8 @@ fn a_view_lists_each_source_once_and_is_registered_once() {
     let error = Model::builder("Doubled")
         .aggregate(Account)
         .view(Echoes)
-        .view(AccountSummary)
-        .view(AccountSummary)
+        .guarded_view(AccountSummary, |_| AccountSummary)
+        .guarded_view(AccountSummary, |_| AccountSummary)
         .build()
         .expect_err("not well defined");
     assert_eq!(

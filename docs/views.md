@@ -11,6 +11,8 @@ impl View for LargeMovements {
     const NAME: &'static str = "LargeMovements";
     type State = Movements;
     type Event = MovementEvent; // `Never` for a view that emits nothing
+    type Context = ();          // who reads it: see "Who reads a view"
+    type Rejection = Never;
     fn sources(sources: &mut ViewSources<Self>) {
         sources.from::<Account>();
     }
@@ -40,4 +42,28 @@ Model::builder("Bank")
   declaration. A model defined at run time declares its tags with `ViewSpec::events`, and an event it does not
   declare fails the story.
 - History (`given`) reaches views, and what they emit reaches other views, never policies.
+
+### Who reads a view
+
+A view that says who reads it declares the request context a client's read is sent with and what refuses one
+(`type Context = CurrentActor; type Rejection = NotOwner;`), and the model takes it with its validator,
+`.guarded_view(AccountSummary, |_| AccountSummary)` (upstream's `View.toLayer(validate)`); `.view` takes only a
+view that declares neither, so a guarded view without its validator does not compile (a model defined at run
+time is refused with `UnvalidatedRead`). The validator implements `read::ValidatesView<V>`: it judges each read
+from who reads (`read.context()`), how (`read.mode()`), the key and the key's state, or `None` before any event
+reached it:
+
+```rust
+impl ValidatesView<AccountSummary> for AccountSummary {
+    fn validate(&self, read: &ReadRequest<'_, CurrentActor>, summary: Option<&Summary>) -> Result<(), NotOwner> {
+        must_own(read.context(), summary.and_then(|summary| summary.customer_id.as_ref()))
+    }
+}
+```
+
+A client's read is judged: `Host::view_as(V, key, &caller)` and a story's `read(V, key, expected)` /
+`read_rejected(V, key)`; a read sent without the context the view declares dies, naming it. A read from inside the
+model is not (`Host::view`, `Effects::view`, a rule's `World`, a story's `view` and `emitted` steps), as
+upstream judges only a read through an Api. A stream says who reads it the same way, with
+`.guarded_stream(St, make)` and `read::ValidatesStream<St>`, judged on the key's latest entry.
 

@@ -37,7 +37,7 @@ impl Projects<Transfer> for Ledger {
 Model::builder("Bank")
     .projection(|r| Ledger { store: r.shared() })   // each run its own Rc<LedgerStore>
     .projection(|_| AccountCards)                    // sources.from::<Emitted<AccountSummary>>().writes::<AccountCard>()
-    .stream(AccountCard)                     // impl Stream for AccountCard { type Event = CardEvent; }
+    .guarded_stream(AccountCard, |_| AccountCard) // its owner and agents read it: "Who reads a view" in views.md
 ```
 
 - `ON` names the variants of the source's events it consumes (every one, unless said otherwise); `variants!`

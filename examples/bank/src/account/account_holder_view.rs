@@ -19,6 +19,8 @@ impl View for AccountHolder {
     const NAME: &'static str = "AccountHolder";
     type State = Holder;
     type Event = Never;
+    type Context = ();
+    type Rejection = Never;
     fn sources(sources: &mut ViewSources<Self>) {
         sources.from::<Account>();
     }

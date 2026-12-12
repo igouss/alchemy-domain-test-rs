@@ -113,6 +113,7 @@ impl<D: Driver> SessionRun<'_, D> {
             .query(&mut self.session, &step.query, &step.input, &page, &self.services)
             .await;
         let asked = QueryAnswer {
+            what: format!("the query {}", step.query.name()),
             query: step.query.name(),
             input: &step.input,
             answer,

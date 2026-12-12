@@ -99,6 +99,8 @@ impl View for Card {
     const NAME: &'static str = "Card";
     type State = CardState;
     type Event = Never;
+    type Context = ();
+    type Rejection = Never;
     fn sources(sources: &mut ViewSources<Self>) {
         sources.from::<Customer>();
     }

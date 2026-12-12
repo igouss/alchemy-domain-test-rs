@@ -5,6 +5,7 @@ use crate::verify::{NotVerified, Report};
 
 mod deaths;
 mod driver;
+mod driver_contexts;
 mod dynamic;
 mod prover;
 

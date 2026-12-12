@@ -10,15 +10,18 @@ mod runs;
 mod sealing;
 mod stories;
 
+use alchemy_domain_test::context::ContextKey;
 use alchemy_domain_test::driver::InMemory;
 use alchemy_domain_test::dynamic::{
-    AggregateSpec, CommandSpec, DynStory, Fault, Halt, InputVal, ModelSpec, Name, OperationRef,
-    OperationSpec, Origin, PolicyHandler, PolicySourceSpec, PolicySpec, ProjectionHandler,
-    ProjectionSourceSpec, ProjectionSpec, QueryHandler, QuerySpec, RewriteSpec, Rewriter,
-    SagaHandler, SagaSpec, StreamRef, StreamSpec, Val, ViewSourceSpec, ViewSpec,
+    AggregateSpec, CommandSpec, DynStory, EntryVal, Fault, Halt, InputVal, ModelSpec, Name,
+    OperationRef, OperationSpec, Origin, PolicyHandler, PolicySourceSpec, PolicySpec,
+    ProjectionHandler, ProjectionSourceSpec, ProjectionSpec, QueryHandler, QuerySpec, ReadGuard,
+    ReadRequest, RewriteSpec, Rewriter, SagaHandler, SagaSpec, StreamRef, StreamSpec, Val,
+    ViewSourceSpec, ViewSpec,
 };
 use alchemy_domain_test::effects::Effects;
 use alchemy_domain_test::message::{Defect, Exit, Message};
+use alchemy_domain_test::model::Services;
 use alchemy_domain_test::projection::StreamWrites;
 use alchemy_domain_test::query::Ask;
 use alchemy_domain_test::story::{StoryFailure, story};
@@ -175,18 +178,7 @@ fn model() -> ModelSpec {
                 |state: &Val, _: &[Val], _: &Val| Ok(state.clone()),
             )),
         )
-        .view(ViewSpec::new("Totals").initial(msg("Total", "", 0)).source(
-            ViewSourceSpec::new(Origin::Aggregate(Name::from("Counter"))).fold(
-                |state: &mut Val, folding| {
-                    let n = of(folding.event).n;
-                    let state = state
-                        .make_mut::<Msg>()
-                        .ok_or_else(|| Fault::new("a total of another type"))?;
-                    state.n += n;
-                    Ok(())
-                },
-            ),
-        ))
+        .view(ViewSpec::new("Totals").initial(msg("Total", "", 0)).source(totalling()))
         .policy(
             PolicySpec::new("Scoring", |_| Ok(scoring())).source(
                 PolicySourceSpec::new(Origin::Aggregate(Name::from("Counter")))
@@ -196,6 +188,78 @@ fn model() -> ModelSpec {
         .operation(OperationSpec::new("Scorer", "score"))
         .saga(SagaSpec::new("Waiter", |_| Ok(waiting())))
         .query(QuerySpec::single("CountOf", |_| Ok(count_of())))
+}
+
+/// A view's source that adds up each counter's numbers.
+fn totalling() -> ViewSourceSpec {
+    ViewSourceSpec::new(Origin::Aggregate(Name::from("Counter"))).fold(
+        |state: &mut Val, folding| {
+            let n = of(folding.event).n;
+            let state =
+                state.make_mut::<Msg>().ok_or_else(|| Fault::new("a total of another type"))?;
+            state.n += n;
+            Ok(())
+        },
+    )
+}
+
+/// Who reads what `guarded` adds, as a host or a story provides it by name.
+fn reader() -> ContextKey {
+    ContextKey::named("Reader")
+}
+
+/// What `guarded` adds declares: a `Reader`, and that it rejects.
+fn read_by_reader<S>() -> ReadGuard<S> {
+    ReadGuard::new().context(reader()).rejects()
+}
+
+/// The validator of what `guarded` adds: "sam" reads it, anyone else is refused.
+fn only_sam(services: &Services) -> Exit<(), Val> {
+    let by = services.service(&reader().key).and_then(|by| by.downcast_ref::<&str>());
+    if by == Some(&"sam") { Exit::Success(()) } else { Exit::Failure(msg("NotYours", "", 0)) }
+}
+
+/// Appends each of a counter's events to its key of the stream `Counted`.
+struct Counting;
+
+impl ProjectionHandler for Counting {
+    fn project(
+        &self,
+        _: usize,
+        input: &InputVal<'_>,
+        appends: &mut StreamWrites,
+    ) -> Result<Result<(), Defect>, Fault> {
+        appends.append_to(&StreamSpec::new("Counted"), input.event.clone());
+        Ok(Ok(()))
+    }
+    fn rewriter(&self, _: usize) -> Option<Rewriter<'_>> {
+        None
+    }
+}
+
+/// The counter, with a view `Guarded` of its total and a stream `Counted` of
+/// its events, which a `Reader` reads, and only "sam".
+fn guarded() -> ModelSpec {
+    let view_read =
+        |_: &ReadRequest<'_>, _: Option<&Val>, services: &Services| Ok(only_sam(services));
+    let stream_read =
+        |_: &ReadRequest<'_>, _: Option<&EntryVal>, services: &Services| Ok(only_sam(services));
+    model()
+        .view(
+            ViewSpec::new("Guarded")
+                .initial(msg("Total", "", 0))
+                .source(totalling())
+                .guarded(read_by_reader().validator(move |_| Ok(Rc::new(view_read)))),
+        )
+        .stream(
+            StreamSpec::new("Counted")
+                .guarded(read_by_reader().validator(move |_| Ok(Rc::new(stream_read)))),
+        )
+        .projection(
+            ProjectionSpec::new("Counting", |_| Ok(Rc::new(Counting)))
+                .source(ProjectionSourceSpec::new(Origin::Aggregate(Name::from("Counter"))))
+                .writes(StreamSpec::new("Counted")),
+        )
 }
 
 fn in_memory() -> InMemory {
