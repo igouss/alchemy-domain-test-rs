@@ -123,31 +123,23 @@ fn a_value_that_carries_two_contexts_gives_each_to_what_declares_it() {
         .check_on(&ledgers());
 }
 
-/// A `provide` replaces what the story carried as it runs, as in its type: a check that asks
-/// what the story no longer carries (which no type refuses: it reads through a probe) dies.
+/// A check's probe carries what the story carries, as the story's own steps do: a query it asks
+/// that declares a part of a value that carries several is asked with that part.
 #[test]
 #[story]
-fn a_provide_replaces_what_the_story_carried_as_it_runs() {
-    let failed = Story::new()
-        .provide(Desk("front".to_string()))
-        .provide(Operator("sam".to_string()))
-        .holds("AnyDesk", async |probe| {
-            probe.query(WhichDesk, ()).await?;
-            Ok(())
+fn a_check_asks_a_query_with_the_part_it_declares_of_what_the_story_carries() {
+    Story::new()
+        .provide(shift("sam", "front"))
+        .holds("AtTheFrontDesk", async |probe| {
+            let desk = probe.query(WhichDesk, ()).await?;
+            if desk == "front" { Ok(()) } else { Err(format!("asked at {desk}").into()) }
         })
-        .outcome_on(&ledgers())
-        .expect_err("the desk is no longer carried");
-    assert_eq!(failed.step(), 3);
-    assert_eq!(
-        failed.reason(),
-        "Holds: AnyDesk asked a query that died: WhichDesk needs the request context Desk, and was asked without it"
-    );
+        .check_on(&ledgers());
 }
 
 /// A story provides two request contexts as one value, their tuple: a command that declares both
-/// reads each, and a check's query, which the story's type does not see, is asked with each. A
-/// tuple carries itself alone: a query that declares one of them needs it provided, or a value
-/// that carries each.
+/// reads each. A tuple carries itself alone: a query that declares one of them needs it
+/// provided, or a value that carries each.
 #[test]
 #[story]
 fn a_tuple_of_contexts_gives_both_to_what_declares_both() {
@@ -155,10 +147,6 @@ fn a_tuple_of_contexts_gives_both_to_what_declares_both() {
         .provide((Operator("sam"), Desk("front")))
         .when(Sign)
         .then(&Ledger::at("l-1"), [LedgerEvent::Signed { by: "sam", at: "front" }])
-        .holds("AtTheFrontDesk", async |probe| {
-            let desk: String = probe.query(WhichDesk, ()).await?;
-            if desk == "front" { Ok(()) } else { Err(format!("asked at {desk}").into()) }
-        })
         .check_on(&ledgers());
 }
 

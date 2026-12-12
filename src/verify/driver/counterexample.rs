@@ -30,10 +30,21 @@ pub(super) enum Side {
     Reference,
 }
 
-/// The story that goes on from `start`, does what `trace` did, asserting
-/// `side`'s answers, and ends with `ending`.
+/// Provide the values `step` provides from now on. A provide before it
+/// that no step was sent or asked with since is dropped: a story's
+/// `provide` replaces it.
+pub(super) fn provided(trace: &mut Vec<Did>, step: Step) {
+    if let Some(last) = trace.iter().rposition(|did| !matches!(did, Did::Clock(_)))
+        && matches!(trace[last], Did::Provided(_))
+    {
+        trace.remove(last);
+    }
+    trace.push(Did::Provided(step));
+}
+
+/// The story that does what `trace` did, asserting `side`'s answers, and
+/// ends with `ending`.
 pub(super) fn story_of(
-    start: DynStory,
     trace: &[Did],
     side: Side,
     ending: impl IntoIterator<Item = Step>,
@@ -52,7 +63,7 @@ pub(super) fn story_of(
             }
         })
         .chain(ending);
-    steps.fold(start, DynStory::step)
+    steps.fold(DynStory::black_box(), DynStory::step)
 }
 
 /// A command sent, and what it answered: `.when(c).replied(r)`,

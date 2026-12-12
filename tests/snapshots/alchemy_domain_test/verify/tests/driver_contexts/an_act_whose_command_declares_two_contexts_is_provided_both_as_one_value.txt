@@ -1,8 +1,6 @@
 the system never dies is broken: WaveHand died: the left hand may not wave
   The shortest sequence found that breaks it (1 command: every shorter sequence was run), as a story:
     Story::new()
-        .provide(Waver("sam"))
-        .provide(Hand("right"))
         .provide((Waver("sam"), Hand("left")))
         .when(WaveHand)
 

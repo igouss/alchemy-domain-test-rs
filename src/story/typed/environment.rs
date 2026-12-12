@@ -15,7 +15,7 @@ use std::time::Duration;
 /// What a typed story carries, of type `X`: the value its last `provide`
 /// gave it, or what its `provide_with` computes at each `when` (or why it
 /// could not, naming it).
-pub(in crate::story) enum Carrying<X> {
+pub(crate) enum Carrying<X> {
     Value(Rc<X>),
     Computed(Computes<X>),
 }
@@ -25,6 +25,21 @@ impl<X> Clone for Carrying<X> {
         match self {
             Carrying::Value(value) => Carrying::Value(value.clone()),
             Carrying::Computed(make) => Carrying::Computed(make.clone()),
+        }
+    }
+}
+
+impl<X> Carrying<X> {
+    /// What a query, a read or a peek of `W` takes of what the story
+    /// carries: the request contexts `W` declares, `Y`. What `provide_with`
+    /// computes it takes nothing of.
+    pub(crate) fn read_by<Y: Context, W>(&self) -> Services
+    where
+        X: CarriesFor<Y, W>,
+    {
+        match self {
+            Carrying::Value(carrier) => provided::<Y, W, X>(carrier),
+            Carrying::Computed(_) => Services::default(),
         }
     }
 }
@@ -159,19 +174,6 @@ impl<R, L, X> Story<R, L, X> {
                     Ok(provided::<C::Context, C, X>(&make(sent)?))
                 }))
             }
-        }
-    }
-
-    /// What a query, a read or a peek of `W` takes of what the story
-    /// carries: the request contexts `W` declares, `Y`. What `provide_with`
-    /// computes it takes nothing of.
-    pub(in crate::story) fn read_by<Y: Context, W>(&self) -> Services
-    where
-        X: CarriesFor<Y, W>,
-    {
-        match &self.carried {
-            Carrying::Value(carrier) => provided::<Y, W, X>(carrier),
-            Carrying::Computed(_) => Services::default(),
         }
     }
 }

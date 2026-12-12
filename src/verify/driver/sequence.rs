@@ -5,13 +5,13 @@ use crate::driver::Driver;
 use crate::dynamic::{Key, Val};
 use crate::message::Exit;
 use crate::model::Services;
-use crate::story::{InSession, Sending, Step, held};
+use crate::story::{InSession, Sending, Step};
 use crate::time::Timestamp;
 use std::ops::ControlFlow;
 
-use super::super::contexts::{Pick, carry, provide};
+use super::super::contexts::{Pick, carry};
 use super::super::search::{Done, Finding, FindingOf, Picker, Runs};
-use super::counterexample::{Did, Side, asked, said, same, sent, story_of, unasserted};
+use super::counterexample::{Did, Side, asked, provided, said, same, sent, story_of, unasserted};
 use super::report::Answered;
 use super::runs::{DriverRuns, Shown};
 use super::{Claim, Probed};
@@ -40,11 +40,10 @@ struct Sessions<S, T> {
     live: bool,
     /// The latest time the sequence set the clock to.
     clock: Option<Timestamp>,
-    /// The values provided, and the services they make.
-    provided: Vec<Pick>,
-    services: Services,
-    /// The values the story provided last, as one value: what a typed story carries.
+    /// The values the story provided last, as one value: what a typed story
+    /// carries; and the services they make, which everything is sent with.
     carried: Vec<Pick>,
+    services: Services,
 }
 
 impl<D: Driver, R: Driver> Runs for DriverRuns<'_, D, R> {
@@ -79,7 +78,7 @@ impl<D: Driver, R: Driver> Runs for DriverRuns<'_, D, R> {
             Side::Reference => (self.reference_never_dies(), "the reference: "),
         };
         let detail = format!("{whose}{what} panicked: {why}");
-        self.found(done, property, side, detail, ending);
+        Self::found(done, property, side, detail, ending);
         Ok(())
     }
 }
@@ -87,6 +86,9 @@ impl<D: Driver, R: Driver> Runs for DriverRuns<'_, D, R> {
 impl<D: Driver, R: Driver> DriverRuns<'_, D, R> {
     /// Start fresh sessions, then send the acts `picks` names, in order.
     async fn steps(&self, picks: &[usize], done: &mut Done<Self>) -> Result<(), String> {
+        if !self.provided.is_empty() {
+            done.trace.push(Did::Provided(self.contexts.step(&self.provided)));
+        }
         done.doing = Some(Doing::Starting(Side::System));
         let system = (self.system.start().await)
             .map_err(|defect| format!("the system could not start a session: {defect}"))?;
@@ -105,9 +107,8 @@ impl<D: Driver, R: Driver> DriverRuns<'_, D, R> {
             system,
             reference,
             clock: None,
-            provided: self.provided.clone(),
+            carried: self.provided.clone(),
             services: self.contexts.services(&self.provided),
-            carried: self.provided.last().copied().into_iter().collect(),
         };
         if self.checked(&mut sessions, done).await.is_break() {
             return Ok(());
@@ -144,7 +145,7 @@ impl<D: Driver, R: Driver> DriverRuns<'_, D, R> {
         done.look(self.never_dies());
         if let Err(defect) = self.system.set_clock(&mut sessions.system, at).await {
             let detail = format!("the clock could not be set to {at}: {defect}");
-            self.found(done, self.never_dies(), Side::System, detail, step());
+            Self::found(done, self.never_dies(), Side::System, detail, step());
             return ControlFlow::Break(());
         }
         if let (true, Some(reference), Some(session)) =
@@ -155,7 +156,7 @@ impl<D: Driver, R: Driver> DriverRuns<'_, D, R> {
             if let Err(defect) = reference.set_clock(session, at).await {
                 let detail = format!("the reference's clock could not be set to {at}: {defect}");
                 let property = self.reference_never_dies();
-                self.found(done, property, Side::Reference, detail, step());
+                Self::found(done, property, Side::Reference, detail, step());
                 return ControlFlow::Break(());
             }
         }
@@ -174,9 +175,8 @@ impl<D: Driver, R: Driver> DriverRuns<'_, D, R> {
     ) -> ControlFlow<()> {
         let act = &self.acts[pick];
         if carry(&mut sessions.carried, &act.picks) {
-            done.trace.push(Did::Provided(self.contexts.step(&act.picks)));
-            provide(&mut sessions.provided, &act.picks);
-            sessions.services = self.contexts.services(&sessions.provided);
+            provided(&mut done.trace, self.contexts.step(&act.picks));
+            sessions.services = self.contexts.services(&sessions.carried);
         }
         let action = &self.actions[act.action];
         let command = &action.sending.key;
@@ -199,13 +199,13 @@ impl<D: Driver, R: Driver> DriverRuns<'_, D, R> {
         let mut go = ControlFlow::Continue(());
         if let Exit::Die(defect) = &system {
             let detail = format!("{} died: {defect}", what());
-            self.found(done, self.never_dies(), Side::System, detail, when());
+            Self::found(done, self.never_dies(), Side::System, detail, when());
             go = ControlFlow::Break(());
         }
         if let Some(Exit::Die(defect)) = &reference {
             let detail = format!("the reference died on {}: {defect}", what());
             let property = self.reference_never_dies();
-            self.found(done, property, Side::Reference, detail, when());
+            Self::found(done, property, Side::Reference, detail, when());
             go = ControlFlow::Break(());
         }
         if let (ControlFlow::Continue(()), Some(answer)) = (go, &reference) {
@@ -220,7 +220,7 @@ impl<D: Driver, R: Driver> DriverRuns<'_, D, R> {
                 };
                 let ending = sent(command, value, answer);
                 let property = self.conforms();
-                self.found(done, property, Side::Reference, detail, ending).shown.answered =
+                Self::found(done, property, Side::Reference, detail, ending).shown.answered =
                     Some(answered);
                 sessions.live = false;
             }
@@ -253,7 +253,7 @@ impl<D: Driver, R: Driver> DriverRuns<'_, D, R> {
                 session: &mut sessions.system,
                 services: &sessions.services,
             };
-            let checked = held(&claim.check, &mut session).await;
+            let checked = (claim.check)(&mut session).await;
             done.doing = None;
             if checked.is_ok() {
                 done.look(index);
@@ -261,12 +261,12 @@ impl<D: Driver, R: Driver> DriverRuns<'_, D, R> {
             match checked {
                 Ok(Ok(())) => {}
                 Ok(Err(why)) => {
-                    self.found(done, index, Side::System, why.to_string(), holds());
+                    Self::found(done, index, Side::System, why.to_string(), holds());
                 }
                 Err(defect) => {
                     let detail = format!("{} asked a query that died: {defect}", claim.name);
                     let property = self.never_dies();
-                    self.found(done, property, Side::System, detail, holds());
+                    Self::found(done, property, Side::System, detail, holds());
                     return ControlFlow::Break(());
                 }
             }
@@ -303,14 +303,14 @@ impl<D: Driver, R: Driver> DriverRuns<'_, D, R> {
             if let Exit::Die(defect) = &system {
                 let detail = format!("{} died: {defect}", what());
                 let ending = asked(probe, &answer);
-                self.found(done, self.never_dies(), Side::System, detail, ending);
+                Self::found(done, self.never_dies(), Side::System, detail, ending);
                 go = ControlFlow::Break(());
             }
             if let Exit::Die(defect) = &answer {
                 let detail = format!("the reference died on {}: {defect}", what());
                 let ending = asked(probe, &system);
                 let property = self.reference_never_dies();
-                self.found(done, property, Side::Reference, detail, ending);
+                Self::found(done, property, Side::Reference, detail, ending);
                 go = ControlFlow::Break(());
             }
             if go.is_break() {
@@ -327,7 +327,7 @@ impl<D: Driver, R: Driver> DriverRuns<'_, D, R> {
                 };
                 let ending = asked(probe, &answer);
                 let property = self.conforms();
-                self.found(done, property, Side::Reference, detail, ending).shown.answered =
+                Self::found(done, property, Side::Reference, detail, ending).shown.answered =
                     Some(answered);
                 sessions.live = false;
                 break;
@@ -362,23 +362,21 @@ impl<D: Driver, R: Driver> DriverRuns<'_, D, R> {
         }
     }
 
-    /// Keep what this sequence broke: the story that provides what was
-    /// provided first, does what it did so far, asserting `side`'s answers,
-    /// and ends with `ending`.
+    /// Keep what this sequence broke: the story that does what it did so
+    /// far, asserting `side`'s answers, and ends with `ending`.
     /// It counts the commands the story sends: those done, and the one
     /// `ending` sends, if it does.
-    fn found<'d>(
-        &self,
-        done: &'d mut Done<Self>,
+    fn found(
+        done: &mut Done<Self>,
         property: usize,
         side: Side,
         detail: String,
         ending: Vec<Step>,
-    ) -> &'d mut FindingOf<Self> {
+    ) -> &mut FindingOf<Self> {
         let sends = ending.iter().any(|step| matches!(step, Step::When { .. }));
         let done_sends = (done.trace.iter()).filter(|did| matches!(did, Did::Sent { .. })).count();
         let commands = done_sends + usize::from(sends);
-        let story = story_of(self.start(), &done.trace, side, ending);
+        let story = story_of(&done.trace, side, ending);
         done.findings.push(Finding {
             property,
             length: commands,

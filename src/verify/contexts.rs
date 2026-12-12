@@ -2,7 +2,7 @@
 //! act whose command declares a context is tried with each value given of
 //! it, as upstream's middleware lets in whoever its request context allows.
 
-use crate::context::ContextKey;
+use crate::context::{ContextKey, RequestContext};
 use crate::dynamic::{Name, ServiceKey};
 use crate::message::short_type_name;
 use crate::model::Services;
@@ -34,7 +34,7 @@ pub(super) type Declared<'a> = (&'a Name, &'a [ContextKey]);
 
 impl Contexts {
     /// One more value to try a context of type `T` with.
-    pub(super) fn add<T: Debug + 'static>(&mut self, value: T) {
+    pub(super) fn add<T: RequestContext>(&mut self, value: T) {
         let key = ServiceKey::of::<T>();
         let value = Rc::new(value);
         let value: (Rc<dyn Any>, Rc<dyn Debug>) = (value.clone(), value);
@@ -141,10 +141,10 @@ impl Contexts {
         (0..self.0.len()).map(|at| (at, 0)).collect()
     }
 
-    /// Every value given of each context, in order.
-    pub(super) fn every(&self) -> Vec<Pick> {
+    /// The last value given of each context.
+    pub(super) fn lasts(&self) -> Vec<Pick> {
         (self.0.iter().enumerate())
-            .flat_map(|(at, candidates)| (0..candidates.values.len()).map(move |value| (at, value)))
+            .map(|(at, candidates)| (at, candidates.values.len() - 1))
             .collect()
     }
 
@@ -157,15 +157,15 @@ impl Contexts {
         services
     }
 
-    /// The step that provides the values `picked`, as one value.
+    /// The step that provides the values `picked` as one value, which the
+    /// story carries from then on instead of what it carried before.
     pub(super) fn step(&self, picked: &[Pick]) -> Step {
         let names: Vec<String> =
             picked.iter().map(|&(at, _)| self.0[at].name.to_string()).collect();
-        Step::Provide {
-            service: Name::from(together(&names)),
-            services: self.services(picked),
-            shown: self.shown(picked),
-            named: false,
+        Step::Carry {
+            carrier: Name::from(together(&names)),
+            contexts: self.services(picked),
+            shown: Some(self.shown(picked)),
         }
     }
 
@@ -188,12 +188,4 @@ pub(super) fn carry(carried: &mut Vec<Pick>, picked: &[Pick]) -> bool {
     }
     *carried = picked.to_vec();
     true
-}
-
-/// The values provided so far, with `picked`: of a context provided again, the later.
-pub(super) fn provide(provided: &mut Vec<Pick>, picked: &[Pick]) {
-    for &(at, value) in picked {
-        provided.retain(|(other, _)| *other != at);
-        provided.push((at, value));
-    }
 }

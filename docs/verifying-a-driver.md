@@ -14,11 +14,19 @@ Up: [README.md](../README.md)
   its commands' types (`InMemory` and `AppDriver` do, through `Driver::declares`) sends each act with each
   value given of each request context its command declares, and fails, as a model's verification does, on a
   context a command declares with no value given (and on a service no command declares given more than once:
-  only a command's context is tried with each value). <!-- test: src/verify/tests/driver_contexts.rs::each_act_is_sent_with_each_value_given_of_the_context_its_command_declares --> <!-- test: src/verify/tests/driver_contexts.rs::a_command_whose_context_is_given_no_value_fails_the_verification --> <!-- test: src/verify/tests/driver_contexts.rs::a_service_no_command_declares_given_more_than_once_fails_the_verification --> Queries, and commands that declare none, are sent with the
-  values provided last, the first of each to begin with; a counterexample provides the values a command is sent
-  with before it, as one value (one alone, or their tuple). <!-- test: src/verify/tests/driver_contexts.rs::each_act_is_sent_with_each_value_given_of_the_context_its_command_declares --> <!-- test: src/verify/tests/driver_contexts.rs::an_act_whose_command_declares_two_contexts_is_provided_both_as_one_value --> <!-- test: src/verify/tests/driver_contexts.rs::queries_and_commands_that_declare_none_are_sent_with_the_value_provided_last_the_first_to_begin_with --> A value no command declares is not refused, as a model's verification refuses it: an app
-  reads any service it is given. <!-- test: src/verify/tests/driver.rs::what_is_provided_reaches_every_command_query_and_check_and_starts_each_story --> A driver that does not know its commands' types (`declares` is `None`, the
-  default of a hand-written `Driver`) sends everything with every value given, the last of a type winning. <!-- test: src/verify/tests/driver_contexts.rs::a_driver_that_knows_no_command_sends_everything_with_the_last_value_given_of_each_type -->
+  only a command's context is tried with each value). <!-- test: src/verify/tests/driver_contexts.rs::each_act_is_sent_with_each_value_given_of_the_context_its_command_declares --> <!-- test: src/verify/tests/driver_contexts.rs::a_command_whose_context_is_given_no_value_fails_the_verification --> <!-- test: src/verify/tests/driver_contexts.rs::a_service_no_command_declares_given_more_than_once_fails_the_verification --> Everything is sent with what a story would carry: the first value
+  of each context, as one value, then the values the last command that declares a context was sent with; so
+  queries, checks and commands that declare none are sent with the values provided last, and a counterexample
+  provides each value before what is sent with it, as one value (one alone, or their tuple), and nothing it is not
+  sent with. <!-- test: src/verify/tests/driver_contexts.rs::each_act_is_sent_with_each_value_given_of_the_context_its_command_declares --> <!-- test: src/verify/tests/driver_contexts.rs::an_act_whose_command_declares_two_contexts_is_provided_both_as_one_value --> <!-- test: src/verify/tests/driver_contexts.rs::queries_and_commands_that_declare_none_are_sent_with_the_value_provided_last_the_first_to_begin_with --> <!-- test: src/verify/tests/driver_contexts.rs::the_first_value_of_each_context_is_provided_as_one_value_when_the_story_starts --> A value no command declares is not refused, as a model's verification refuses it: an app
+  reads any service it is given, while the story carries it, so until a command that declares a context is sent
+  with its own. <!-- test: src/verify/tests/driver_contexts.rs::a_value_no_command_declares_is_carried_until_a_command_is_sent_with_its_own --> Each value is a `RequestContext`, what a story provides, so a counterexample
+  pastes; more contexts than four, which no story carries as one value, fail the verification. <!-- test: src/verify/tests/driver.rs::what_is_provided_reaches_every_command_query_and_check_and_starts_each_story --> <!-- test: src/verify/tests/driver_contexts.rs::more_contexts_than_a_story_carries_as_one_value_fail_the_verification --> An
+  invariant's probe names what it carries (`Probe<'_, CurrentActor>`; `Probe<'_>` carries nothing, and an
+  inline closure names it: `async |probe: &mut Probe<'_>|`), and asks with the values provided last: a query of
+  a context they lack dies, as the system does. A driver that does not
+  know its commands' types (`declares` is `None`, the default of a hand-written `Driver`) sends everything with
+  the last value given of each type. <!-- test: src/verify/tests/driver_contexts.rs::a_driver_that_knows_no_command_sends_everything_with_the_last_value_given_of_each_type -->
 
 ```rust
 # use alchemy_domain_test::driver::AppDriver;

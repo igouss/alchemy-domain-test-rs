@@ -100,7 +100,7 @@ pub use probe::{Probe, Unanswered, Violation};
 pub use report::{StepKind, StepReport, StepStatus, StoryFailure};
 pub use script::{Expects, ScriptStep};
 pub use step::{Quietly, Sent};
-use typed::Carrying;
+pub(crate) use typed::Carrying;
 pub use typed::{After, Asked, Peeked, Read};
 
 pub(crate) use dialect::{Dialect, RustDialect};
@@ -110,7 +110,7 @@ use dyn_story::RewriteStep;
 pub(crate) use dyn_story::{answered, checked, rows_of};
 use expected::ExpectedEvents;
 use explore::{explore, settle};
-pub(crate) use probe::{InSession, ProbeCheck, held, probe_check};
+pub(crate) use probe::{InSession, ProbeCheck, probe_check};
 use probe::{Session, check_holds};
 use replies::{QueryAnswer, ReadAnswer, Replies};
 use report::{Fail, StepFailed, failing, step_reports};

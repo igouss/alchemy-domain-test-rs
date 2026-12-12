@@ -144,7 +144,7 @@ let counted = AppDriver::<TodoApp>::new(Storage::CountedTable);  // the store th
   `provide(service)`, `clock(at)` / `advance(d)`, the query steps (`query`, `query_is`, `query_rejected`,
   `query_page`, `query_rows`, `query_page_is`, `query_page_rejected`), and `holds(name, check)`: an `async`
   check that reads the system through a `Probe` (`probe.query(Q, input).await?`,
-  `probe.query_page(Q, input, page)`), and fails the step with the `Violation` it returns (`?` makes one of a
+  `probe.query_page(Q, input, page)`) that carries what the story carries, as its steps do, and fails the step with the `Violation` it returns (`?` makes one of a
   query not answered, `.into()` one of a message). <!-- test: tests/stories/specs/both.rs::the_crud_bank_holds_every_story --> <!-- test: tests/stories/specs/both.rs::the_event_sourced_bank_holds_the_same_stories --> <!-- test: tests/stories/specs/reports.rs::a_rejection_no_step_asserts --> <!-- test: tests/verification/todo/invariants.rs::the_shortest_sequence_that_breaks_an_invariant_is_a_story --> <!-- test: src/verify/tests/driver.rs::what_is_provided_reaches_every_command_query_and_check_and_starts_each_story --> A step that looks inside the model (`given` history, `then`
   events, states, views, calls, sagas) makes the story one only `InMemory` runs, and `check_on` of an app's
   driver does not compile:

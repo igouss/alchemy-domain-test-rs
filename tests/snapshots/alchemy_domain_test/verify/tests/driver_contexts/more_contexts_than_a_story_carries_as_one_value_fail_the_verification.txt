@@ -1,0 +1,4 @@
+Verify provides 5 request contexts, and a story carries at most 4 as one value
+
+  ? the system never dies: unseen, looked at 0 times
+  0 sequences run: no length of sequence run in full, and no walks

@@ -7,11 +7,11 @@ mod sequence;
 
 pub use report::{Answered, Breach, DriverReport, Held, Property, PropertyReport};
 
+use crate::context::{Provided, RequestContext};
 use crate::driver::Driver;
 use crate::dynamic::{Key, Name, Val};
 use crate::query::{PageOptions, PagedQuery, Query};
 use crate::story::{Probe, ProbeCheck, Violation, probe_check};
-use std::fmt::Debug;
 
 use super::contexts::Contexts;
 use super::search::{Bounds, Verifiable};
@@ -155,34 +155,58 @@ pub(crate) struct Probed {
 }
 
 impl<D: Driver, Ref> Verify<OfDriver<'_, D, Ref>> {
-    /// A value of a service the system is sent (who is calling), as a
-    /// story's `provide`. A driver that [declares](Driver::declares) its
+    /// A value of a request context the system is sent (who is calling), as a
+    /// story's `provide`: what a story can provide, so the story of each
+    /// counterexample pastes. A driver that [declares](Driver::declares) its
     /// commands' request contexts sends each act with each value given of
     /// each context its command declares, as a model's verification does,
-    /// and fails, sent with none, as it does; every query and every command
-    /// that declares none is sent with the values provided last, the first
-    /// of each to begin with, and a counterexample provides the values a
-    /// command is sent with before it, as one value (one alone, or their
-    /// tuple). Another driver sends everything with every
-    /// value given, the last of a type winning, which each counterexample
-    /// provides first.
-    pub fn provide<T: Debug + 'static>(mut self, service: T) -> Self {
-        self.of.contexts.add(service);
+    /// and fails, sent with none, as it does. What a sequence sends with
+    /// is what a story carries: the first value given of each context, as
+    /// one value, then the values the last command that declares a context
+    /// was sent with; every query, check and command that declares none is
+    /// sent with those, and a counterexample provides each before the step
+    /// that is sent with it. Another driver sends everything with the last
+    /// value given of each type, which each counterexample provides first.
+    pub fn provide<T: RequestContext>(mut self, context: T) -> Self {
+        self.of.contexts.add(context);
         self
     }
 
     /// What the system must hold, named: an `async` closure (or `async fn`)
     /// that asks the system's queries through a [`Probe`] and says why not
     /// with a [`Violation`]. It is checked on every fresh session and after every
-    /// command, so it must only ask. The same check is a story's
+    /// command, so it must only ask. Its probe names what it carries, `X`,
+    /// and asks with the values provided last: a query of a context they lack
+    /// dies, as the system does. The same check is a story's
     /// [`holds`](crate::story::Story::holds) step, which its counterexample
-    /// ends with.
-    pub fn invariant(
+    /// ends with. A closure names its probe's type, as nothing else does:
+    ///
+    /// ```
+    /// # use alchemy_domain_test::prelude::*;
+    /// # use alchemy_domain_test::story::Probe;
+    /// # use bank_domain::*;
+    /// # use alchemy_domain_test::model::DefinitionError;
+    /// #[story]
+    /// fn main() -> Result<(), DefinitionError> {
+    ///     Verify::driver(&InMemory::new(bank()?))
+    ///         .provide(CurrentActor::Customer("sam"))
+    ///         .commands([act(DepositMoney { account_id: "a-1", amount: 50 })])
+    ///         .invariant("ATotalIsAnswered", async |probe: &mut Probe<'_>| {
+    ///             probe.query(AccountTotal, ForAccount { account: "a-1" }).await?;
+    ///             Ok(())
+    ///         })
+    ///         .walks(0, 0)
+    ///         .check();
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn invariant<X: Provided>(
         mut self,
         name: &str,
-        check: impl AsyncFn(&mut Probe<'_>) -> Result<(), Violation> + 'static,
+        check: impl AsyncFn(&mut Probe<'_, X>) -> Result<(), Violation> + 'static,
     ) -> Self {
-        self.of.invariants.push(Claim { name: Name::new(name), check: probe_check(check) });
+        let check = probe_check(None, check);
+        self.of.invariants.push(Claim { name: Name::new(name), check });
         self
     }
 }

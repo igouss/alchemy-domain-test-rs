@@ -205,17 +205,15 @@ pub(crate) enum Step {
         /// The `then`s after it see nothing of it (upstream's `quietly`).
         quietly: bool,
     },
-    /// Services provided to every step after it, beside those provided before.
+    /// A service provided by its name to every step after it, beside those
+    /// provided before (`.provide("name", value)`).
     Provide {
-        /// What it provides, as a report names it: a service's name, or a context's type.
+        /// The service's name.
         service: Name,
         /// Each service it provides, under its key.
         services: Services,
-        /// What it provides, as the story writes it: one value, or the tuple of several.
+        /// What it provides, as the story writes it.
         shown: String,
-        /// Whether the story names the service (`.provide("name", value)`)
-        /// rather than its type.
-        named: bool,
     },
     /// A check of what the system holds, named, that reads it through a probe.
     Holds {
@@ -233,9 +231,10 @@ pub(crate) enum Step {
         key: ServiceKey,
         make: Provider,
     },
-    /// What a typed story carries from here on, instead of what it carried
-    /// before: what its type says ([`Story::provide`](crate::story::Story::provide)).
-    /// Its steps take what they declare of it as they are written.
+    /// What a story carries from here on, instead of what it carried before:
+    /// what a typed story's type says ([`Story::provide`](crate::story::Story::provide)),
+    /// whose steps take what they declare of it as they are written, or the
+    /// values a driver's verification sends with from here on.
     Carry {
         carrier: Name,
         /// What it gives a step that declares nothing, provided.

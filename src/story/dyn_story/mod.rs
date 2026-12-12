@@ -9,6 +9,7 @@ mod reads;
 mod revisions;
 mod sagas;
 
+use crate::context::Provided;
 use crate::driver::Driver;
 use crate::dynamic::Name;
 use crate::model::Services;
@@ -105,12 +106,15 @@ impl DynStory {
     }
 
     /// The system holds `check` now: see [`Story::holds`](crate::story::Story::holds).
-    pub fn holds(
+    /// Its probe names what it carries, `X` (a closure names its probe's
+    /// type, `async |probe: &mut Probe<'_>|`), and asks with the services
+    /// provided so far: a query of a context they lack dies, as the system does.
+    pub fn holds<X: Provided>(
         self,
         name: &str,
-        check: impl AsyncFn(&mut Probe<'_>) -> Result<(), Violation> + 'static,
+        check: impl AsyncFn(&mut Probe<'_, X>) -> Result<(), Violation> + 'static,
     ) -> Self {
-        self.step(Step::Holds { name: Name::new(name), check: probe_check(check) })
+        self.step(Step::Holds { name: Name::new(name), check: probe_check(None, check) })
     }
 
     /// Provide a service by its name to every command and query after it
@@ -121,7 +125,7 @@ impl DynStory {
         let service = service.into();
         let shown = format!("{value:?}");
         let services = Services::default().with_named(service.clone(), Rc::new(value));
-        self.step(Step::Provide { service, services, shown, named: true })
+        self.step(Step::Provide { service, services, shown })
     }
 
     /// Run the story on a driver, in a fresh session of it. Await it on any

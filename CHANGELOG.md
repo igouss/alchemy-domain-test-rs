@@ -23,12 +23,9 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
   the last `when`. A `then` lists events and `any_order`/`in_order` groups together in a tuple, as upstream's
   `then(ref, [anyOrder(..), new Recorded()])`: `then(&all, (any_order([..]), Recorded { .. }))`.
 - **A story carries its request context in its type** (`Story<Reach, Last, Carried>`, as axum's `Router<S>`):
-  `.provide(x)` replaces what the story carries, in its type and as it runs; a `when`, query, read or peek of
-  what declares a context the story does not carry is a compile error (`DepositMoney` needs
-  `.provide(CurrentActor)` before it), and each step takes what it declares from what the story carries. A
-  story that needs two provides them as one value: their tuple, or a value that carries each (`impl Carrier`,
-  and a `Carries<Part>` per part whose `carried` hands it over, as axum's `FromRef`). A `provide_with`
-  computes its context for a `when` alone: a query or a read of what declares it does not compile after it.
+  a `when`, query, read or peek, or a `holds` check's query, of what declares a context the story does not carry
+  is a compile error (`DepositMoney` needs `.provide(CurrentActor)` before it). Two contexts are provided as one
+  value, their tuple or an `impl Carrier`: see [the steps](docs/story-steps-orders-and-reports.md).
 - **A derive refuses a default written out**: `context = ()` and `rejection = Never` on a `Command`, a `Query`,
   a `View` or a `Stream`, and a `Saga`'s `rejection = Never`, are refused ("is the default: omit it").
 - **`#[story]`**: inside the item it is on, a literal in a struct literal's field or a constructor's argument is
@@ -42,9 +39,10 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
   saga dies", "the model settles", "comes to rest" and "never dies". A broken rule is reported with the
   shortest sequence found, printed as a story that pastes into a `#[test] #[story]` fn and runs. Each command is
   sent with each value `Verify::provide` gives of the request contexts it declares, and the story provides the ones
-  it was sent with before it, as one value: one alone, or their tuple (a context is `Debug`); a context declared
+  it was sent with before it, as one value: one alone, or their tuple (a context is a `RequestContext`); a context declared
   with no value, or given and declared by no command, fails the verification. `Verify::driver` does the same over
-  a driver that knows its commands' types (`Driver::declares`: `InMemory` and `AppDriver` do). A rule a prover proves stands `Proved`; a lock file keeps each
+  a driver that knows its commands' types (`Driver::declares`: `InMemory` and `AppDriver` do), and its story provides
+  only what a story carries. A rule a prover proves stands `Proved`; a lock file keeps each
   aggregate's rule as what it means, so a rewrite that weakens one fails, and a model's own rule as it is written.
 - **A prover** (`alchemy-domain-prove`, not published): symbolic execution of an aggregate's `decide` and
   `evolve` over `Int` and `Str` with z3, proving its invariants and transitions for every input.

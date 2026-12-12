@@ -224,8 +224,10 @@ fn a_reference_that_dies_is_no_reference() {
 }
 
 /// Who is calling, as a request's middleware provides it.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 struct Caller(&'static str);
+
+impl RequestContext for Caller {}
 
 #[derive(
     Clone, Debug, PartialEq, alchemy_domain_derive::Message, alchemy_domain_derive::Command,
@@ -351,6 +353,11 @@ fn what_is_provided_reaches_every_command_query_and_check_and_starts_each_story(
     assert_snapshot!("sam_calls", breach.story.to_string());
     breach.story.check_on(&reference);
     let failed = breach.story.outcome_on(&greeter()).expect_err("kim is greeted");
+    assert_eq!(failed.reason(), "Replied: expected \"sam\", got \"kim\"");
+    let pasted = Story::new().provide(Caller("kim")).when(Hello).replied("sam".to_string());
+    assert_eq!(pasted.to_string(), breach.story.to_string());
+    pasted.check_on(&reference);
+    let failed = pasted.outcome_on(&greeter()).expect_err("kim is greeted");
     assert_eq!(failed.reason(), "Replied: expected \"sam\", got \"kim\"");
 
     // With nothing provided, the system refuses who it cannot name.

@@ -72,7 +72,7 @@ impl<R, L, X> Story<R, L, X> {
         X: CarriesFor<V::Context, V>,
     {
         let read = ClientRead::View(Key::of::<V>(V::NAME));
-        let carried = Some(self.read_by::<V::Context, V>());
+        let carried = Some(self.carried.read_by::<V::Context, V>());
         self.then_do(|steps| {
             steps.reading(read, key, ReadExpect::Reads(matching(expected)), carried)
         })
@@ -85,7 +85,7 @@ impl<R, L, X> Story<R, L, X> {
         X: CarriesFor<V::Context, V>,
     {
         let read = ClientRead::View(Key::of::<V>(V::NAME));
-        let carried = Some(self.read_by::<V::Context, V>());
+        let carried = Some(self.carried.read_by::<V::Context, V>());
         self.then_do(|steps| steps.reading(read, key, ReadExpect::Nothing, carried))
     }
 
@@ -96,7 +96,7 @@ impl<R, L, X> Story<R, L, X> {
         X: CarriesFor<V::Context, V>,
     {
         let read = ClientRead::View(Key::of::<V>(V::NAME));
-        let carried = Some(self.read_by::<V::Context, V>());
+        let carried = Some(self.carried.read_by::<V::Context, V>());
         self.then_do(|steps| steps.reading(read, key, ReadExpect::Rejection, carried))
     }
 
@@ -113,7 +113,7 @@ impl<R, L, X> Story<R, L, X> {
         X: CarriesFor<St::Context, St>,
     {
         let read = ClientRead::Latest(Key::of::<St>(St::NAME));
-        let carried = Some(self.read_by::<St::Context, St>());
+        let carried = Some(self.carried.read_by::<St::Context, St>());
         self.then_do(|steps| {
             steps.reading(read, key, ReadExpect::Reads(matching(expected)), carried)
         })
@@ -126,7 +126,7 @@ impl<R, L, X> Story<R, L, X> {
         X: CarriesFor<St::Context, St>,
     {
         let read = ClientRead::Latest(Key::of::<St>(St::NAME));
-        let carried = Some(self.read_by::<St::Context, St>());
+        let carried = Some(self.carried.read_by::<St::Context, St>());
         self.then_do(|steps| steps.reading(read, key, ReadExpect::Nothing, carried))
     }
 
@@ -137,7 +137,7 @@ impl<R, L, X> Story<R, L, X> {
         X: CarriesFor<St::Context, St>,
     {
         let read = ClientRead::Latest(Key::of::<St>(St::NAME));
-        let carried = Some(self.read_by::<St::Context, St>());
+        let carried = Some(self.carried.read_by::<St::Context, St>());
         self.then_do(|steps| steps.reading(read, key, ReadExpect::Rejection, carried))
     }
 
@@ -254,7 +254,7 @@ impl<R, L, X> Story<R, L, X> {
     where
         X: CarriesFor<Q::Context, Q>,
     {
-        let carried = Some(self.read_by::<Q::Context, Q>());
+        let carried = Some(self.carried.read_by::<Q::Context, Q>());
         self.then_do(|steps| {
             steps.asking(QueryStep {
                 query: Key::query::<Q>(),

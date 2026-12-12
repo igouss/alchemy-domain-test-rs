@@ -11,6 +11,9 @@ use super::super::{Action, NotVerified};
 use super::report::{Answered, DriverReport, Property, failures};
 use super::{Claim, NoReference, Probed, Reference};
 
+/// The most request contexts a story provides as one value: a tuple of four.
+const MOST_CARRIED: usize = 4;
+
 /// The reference a driver verification compares the system with, if it
 /// has one, and the queries it asks of both.
 pub trait Compared<D> {
@@ -43,11 +46,11 @@ pub(super) struct DriverRuns<'s, D, R> {
     pub(super) invariants: &'s [Claim],
     /// What a sequence picks among: each action, once per way to send it.
     pub(super) acts: Vec<Act>,
-    /// The values provided before the first command.
+    /// What a sequence carries before its first command: a value of each context.
     pub(super) provided: Vec<Pick>,
     /// Why no sequence can run: each request context a command given
-    /// declares that no value is given of, and each given more than once
-    /// that none declares.
+    /// declares that no value is given of, each given more than once that
+    /// none declares, and more contexts than a story carries as one value.
     unrunnable: Vec<String>,
     /// What it looks for, each a finding's `property` by its place here:
     /// the invariants, in the order given, then the system never dies, then
@@ -87,8 +90,14 @@ impl<'s, D: Driver, R: Driver> DriverRuns<'s, D, R> {
             unrunnable.extend(contexts.repeated(&commands));
             contexts.firsts()
         } else {
-            contexts.every()
+            contexts.lasts()
         };
+        if provided.len() > MOST_CARRIED {
+            unrunnable.push(format!(
+                "Verify provides {} request contexts, and a story carries at most {MOST_CARRIED} as one value",
+                provided.len()
+            ));
+        }
         let acts = (declares.iter().enumerate())
             .flat_map(|(action, declared)| {
                 let ways = declared
@@ -128,12 +137,6 @@ impl<'s, D: Driver, R: Driver> DriverRuns<'s, D, R> {
 
     pub(super) fn reference_never_dies(&self) -> usize {
         self.invariants.len() + 2
-    }
-
-    /// The story that provides the values provided before the first command.
-    pub(super) fn start(&self) -> DynStory {
-        let steps = self.provided.iter().map(|&picked| self.contexts.step(&[picked]));
-        steps.fold(DynStory::black_box(), DynStory::step)
     }
 
     /// Search, and conclude: the report, or how the system is not verified.

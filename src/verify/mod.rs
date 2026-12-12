@@ -22,6 +22,7 @@
 //! aborts the process, as it does a story.
 
 use crate::aggregate::Command;
+use crate::context::RequestContext;
 use crate::driver::InMemory;
 use crate::dynamic::{OperationKey, Val};
 use crate::runtime::block_on;
@@ -286,7 +287,7 @@ impl Verify {
     /// command declares the context is tried with each value given of it,
     /// and the story of a sequence provides the ones it was sent with before
     /// it, as one value: one alone, or their tuple.
-    pub fn provide<T: fmt::Debug + 'static>(mut self, value: T) -> Self {
+    pub fn provide<T: RequestContext>(mut self, value: T) -> Self {
         self.of.contexts.add(value);
         self
     }

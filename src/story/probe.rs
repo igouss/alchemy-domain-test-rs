@@ -1,6 +1,8 @@
 //! What a check reads a system through: its queries, asked in the session
-//! a story or a verification runs, typed by each query's own types.
+//! a story or a verification runs, typed by each query's own types and by
+//! what the story carries.
 
+use crate::context::CarriesFor;
 use crate::driver::{Driver, DriverFuture};
 use crate::dynamic::{Key, Val};
 use crate::message::{Defect, Exit, Message, short_type_name};
@@ -9,10 +11,19 @@ use crate::query::{Page, PageOptions, PagedQuery, Query};
 use std::fmt;
 use std::rc::Rc;
 
+use super::{Carrying, with_carried};
+
 /// Asks a system's queries, typed, in the session a story's [`holds`](super::Story::holds)
-/// step or a driver verification's invariant runs in, with the services
-/// provided so far. A check reads the system only through it, so one
-/// check holds of every driver of the system.
+/// step or a driver verification's invariant runs in. A check reads the
+/// system only through it, so one check holds of every driver of the system.
+///
+/// It is typed by what the story carries, `X`, as the story's own steps
+/// are: a query that declares a request context is asked with what `X`
+/// carries of it, and one that declares what `X` does not carry does not
+/// compile (see [`CarriesFor`]). A driver verification's invariant and a
+/// [`DynStory`](crate::dynamic::DynStory)'s check name `X` themselves:
+/// their probe asks with the values the run provided last, and a query of
+/// what they lack dies as the system does.
 ///
 /// A query that dies (the driver has no handler for it, its handler
 /// died, it answered a value of another type) is a death of the system,
@@ -20,27 +31,20 @@ use std::rc::Rc;
 /// the step fails, and a verification breaks "the system never dies".
 ///
 /// A probe only asks: what it asks must not change the system.
-pub struct Probe<'a> {
+pub struct Probe<'a, X = ()> {
     session: &'a mut dyn Session,
     died: Option<Defect>,
+    /// What the story carries; none for a verification's or a dynamic story's check.
+    carried: Option<Carrying<X>>,
 }
 
-impl fmt::Debug for Probe<'_> {
+impl<X> fmt::Debug for Probe<'_, X> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Probe").field("died", &self.died).finish_non_exhaustive()
     }
 }
 
-impl<'a> Probe<'a> {
-    pub(crate) fn new(session: &'a mut dyn Session) -> Probe<'a> {
-        Probe { session, died: None }
-    }
-
-    /// The first defect a query it asked died with, if one did.
-    pub(crate) fn died(self) -> Option<Defect> {
-        self.died
-    }
-
+impl<X> Probe<'_, X> {
     /// Ask the query `Q`: its answer, or how it was not answered. A paged
     /// query answers its first page, at its default size.
     ///
@@ -50,7 +54,10 @@ impl<'a> Probe<'a> {
         &mut self,
         _: Q,
         input: Q::Input,
-    ) -> Result<Q::Output, Unanswered<Q>> {
+    ) -> Result<Q::Output, Unanswered<Q>>
+    where
+        X: CarriesFor<Q::Context, Q>,
+    {
         self.asking::<Q, Q::Output>(input, PageOptions::new()).await
     }
 
@@ -64,7 +71,10 @@ impl<'a> Probe<'a> {
         _: Q,
         input: Q::Input,
         page: PageOptions,
-    ) -> Result<Page<Q::Row>, Unanswered<Q>> {
+    ) -> Result<Page<Q::Row>, Unanswered<Q>>
+    where
+        X: CarriesFor<Q::Context, Q>,
+    {
         self.asking::<Q, Page<Q::Row>>(input, page).await
     }
 
@@ -72,9 +82,13 @@ impl<'a> Probe<'a> {
         &mut self,
         input: Q::Input,
         page: PageOptions,
-    ) -> Result<T, Unanswered<Q>> {
+    ) -> Result<T, Unanswered<Q>>
+    where
+        X: CarriesFor<Q::Context, Q>,
+    {
         let input = Val::new(input);
-        let asked = self.session.ask(&Key::query::<Q>(), &input, &page).await;
+        let carried = self.carried.as_ref().map(Carrying::read_by::<Q::Context, Q>);
+        let asked = self.session.ask(&Key::query::<Q>(), &input, &page, carried.as_ref()).await;
         match asked {
             Exit::Success(answer) => match answer.downcast_ref::<T>() {
                 Some(answer) => Ok(answer.clone()),
@@ -179,36 +193,40 @@ impl From<&str> for Violation {
     }
 }
 
-/// A check of what a system holds, through a probe.
-pub(crate) type ProbeCheck =
-    Rc<dyn for<'p, 'q> Fn(&'p mut Probe<'q>) -> DriverFuture<'p, Result<(), Violation>>>;
+/// A check of what a system holds, run in a session: `Ok` when it holds,
+/// or why not; the defect a query it asked died with comes first, whatever
+/// the check said.
+pub(crate) type ProbeCheck = Rc<
+    dyn for<'s> Fn(&'s mut dyn Session) -> DriverFuture<'s, Result<Result<(), Violation>, Defect>>,
+>;
 
-/// An `async` check, erased.
-pub(crate) fn probe_check(
-    check: impl AsyncFn(&mut Probe<'_>) -> Result<(), Violation> + 'static,
+/// An `async` check, erased: its probe asks with what `carried` carries of
+/// what each query declares, or with the session's services alone.
+pub(crate) fn probe_check<X: 'static>(
+    carried: Option<Carrying<X>>,
+    check: impl AsyncFn(&mut Probe<'_, X>) -> Result<(), Violation> + 'static,
 ) -> ProbeCheck {
     let check = Rc::new(check);
-    checking(move |probe| {
-        let check = check.clone();
-        Box::pin(async move { check(probe).await })
+    Rc::new(move |session| {
+        let (check, carried) = (check.clone(), carried.clone());
+        Box::pin(async move {
+            let mut probe = Probe { session, died: None, carried };
+            let holds = check(&mut probe).await;
+            probe.died.map_or(Ok(holds), Err)
+        })
     })
 }
 
-// The erased check, its closure's lifetimes tied as the type says.
-fn checking<F>(check: F) -> ProbeCheck
-where
-    F: for<'p, 'q> Fn(&'p mut Probe<'q>) -> DriverFuture<'p, Result<(), Violation>> + 'static,
-{
-    Rc::new(check)
-}
-
-/// What a probe asks through: the system's queries, in one of its sessions.
+/// What a probe asks through: the system's queries, in one of its sessions,
+/// with the services provided so far and what a query takes of what the
+/// story carries laid over them.
 pub(crate) trait Session {
     fn ask<'b>(
         &'b mut self,
         query: &'b Key,
         input: &'b Val,
         page: &'b PageOptions,
+        carried: Option<&'b Services>,
     ) -> DriverFuture<'b, Exit<Val, Val>>;
 }
 
@@ -225,8 +243,12 @@ impl<D: Driver> Session for InSession<'_, D> {
         query: &'b Key,
         input: &'b Val,
         page: &'b PageOptions,
+        carried: Option<&'b Services>,
     ) -> DriverFuture<'b, Exit<Val, Val>> {
-        self.driver.query(self.session, query, input, page, self.services)
+        Box::pin(async move {
+            let services = with_carried(self.services, carried);
+            self.driver.query(self.session, query, input, page, &services).await
+        })
     }
 }
 
@@ -236,23 +258,9 @@ pub(crate) async fn check_holds(
     check: &ProbeCheck,
     session: &mut dyn Session,
 ) -> Result<(), String> {
-    match held(check, session).await {
+    match check(session).await {
         Ok(Ok(())) => Ok(()),
         Ok(Err(why)) => Err(format!("{name} does not hold: {why}")),
         Err(defect) => Err(format!("{name} asked a query that died: {defect}")),
-    }
-}
-
-/// Run a check in a session: `Ok` when it holds, or why not; the defect
-/// a query it asked died with comes first, whatever the check said.
-pub(crate) async fn held(
-    check: &ProbeCheck,
-    session: &mut dyn Session,
-) -> Result<Result<(), Violation>, Defect> {
-    let mut probe = Probe::new(session);
-    let holds = check(&mut probe).await;
-    match probe.died() {
-        Some(defect) => Err(defect),
-        None => Ok(holds),
     }
 }

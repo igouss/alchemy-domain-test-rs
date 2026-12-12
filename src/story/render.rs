@@ -46,7 +46,7 @@ fn is_typed(step: &Step) -> bool {
         Step::When { command, .. } => &command.key,
         Step::Query(step) => &step.query,
         Step::Read(step) => step.read.of(),
-        Step::Provide { named, .. } => return !named,
+        Step::Provide { .. } => return false,
         Step::ProvideWith { key, .. } => return matches!(key, ServiceKey::Type(_)),
         Step::Given { stream, .. }
         | Step::Then { stream, .. }
@@ -101,11 +101,8 @@ impl Written<'_> {
             (Step::Rejected { rejection }, _) => ScriptStep::Rejection(self.value(rejection)),
             (Step::Replied { reply }, _) => ScriptStep::Replied(self.value(reply)),
             (Step::Query(query), _) => self.asked(query),
-            (
-                Step::Provide { named: false, shown, .. } | Step::Carry { shown: Some(shown), .. },
-                _,
-            ) => ScriptStep::Provide(shown.clone()),
-            (Step::Provide { service, named: true, shown, .. }, _) => {
+            (Step::Carry { shown: Some(shown), .. }, _) => ScriptStep::Provide(shown.clone()),
+            (Step::Provide { service, shown, .. }, _) => {
                 ScriptStep::ProvideNamed { name: service.to_string(), value: shown.clone() }
             }
             (Step::Clock { at: ClockAt::At(at) }, _) => ScriptStep::Clock(*at),
