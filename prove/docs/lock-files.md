@@ -4,7 +4,7 @@ Up: [prove/README.md](../README.md)
 
 Upstream keeps each rule's source text, and asks the solver about a rule whose text changed. Every rule is kept as it
 is written here too (`rule!` keeps its text). Rust cannot run old source again, so a rule a prover reads is kept as
-**what it means** too (`src/meaning/`), under `means`:
+**what it means** too (`src/prove/meaning/`), under `means`:
 
 - **Reading a rule.** The rule runs over a fresh state (a transition over a fresh step: `before` and `after`,
   and the command and each request context made as the rule reads them: whether the command is of a type it
@@ -32,7 +32,7 @@ is written here too (`rule!` keeps its text). Rust cannot run old source again, 
   state the rules allow now and the locked rule refused. It is built concretely, and the real rules are run on
   it, before it is reported `Weaker`. This is upstream's `compare`.
   - A shape the lock does not have, or a variable the state no longer has, is `Unknown`.
-- **The file.** `Verify::lock` writes and reads it (`src/verify/lock/` in the library): plain lines per model
+- **The file.** `Verify::lock` writes and reads it (`src/verify/lock/`): plain lines per model
   and rule, no serde.
   - Unchanged: passes; so does a text a formatter changed.
   - A rewrite that says as much or more: passes, and is relocked as it is written now.

@@ -8,7 +8,7 @@ in what is ported. The prover's are also in
 [prove/docs/short-of-upstreams-prover.md](../prove/docs/short-of-upstreams-prover.md).
 
 Each section is a step of the plan, named in its heading before the colon. `cargo xtask gates full` counts the
-cases each step holds (CONTRIBUTING.md, the `traced` check).
+cases each step holds (xtask/README.md, the `traced` check).
 
 ### P2b: A rule over what a projection was given
 
@@ -97,7 +97,7 @@ are, `histories(n)` and `allow_lossy([..])`, each change `Checked` at best. L.
 
 Upstream's reader of TypeScript source: the prover's interpreter of `decide`, `evolve` and rules, its models of
 the library functions it reads, the files it loads, and the conformance tables, page and skill that quote it. The
-port's prover reads Rust (`alchemy-domain-prove`). A read-only step classifies each of these test cases as
+port's prover reads Rust (the `prove` feature). A read-only step classifies each of these test cases as
 mirrored by a Rust test, not mirrorable (an internal of a reader of TypeScript), or a gap the prover's steps
 below take; that settles their counts and order.
 
@@ -159,6 +159,6 @@ run interrupted when the story ends is not counted in `domain.runs`. <!-- test: 
 Explore.ts: upstream's explorer reads the TypeScript of `decide` and `evolve` and asks a solver for the command
 values that take a sequence down each path. Here the search sends the values `Verify::commands` lists, and every
 value is the prover's: a proof decides each command over every input, and a command it breaks a rule with joins
-the search. <!-- test: prove/tests/verify/account.rs::a_rule_is_broken_by_the_command_its_proof_found --> Picking values by path takes a reader of Rust's `decide`, a second prover beside
-`alchemy-domain-prove`. Nor does the search pick what an external system answers a policy: it tries each answer
+the search. <!-- test: tests/verify/account.rs::a_rule_is_broken_by_the_command_its_proof_found --> Picking values by path takes a reader of Rust's `decide`, a second prover beside
+the `prove` feature's. Nor does the search pick what an external system answers a policy: it tries each answer
 `Verify::answers` lists, where upstream's solver picks one.

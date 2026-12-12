@@ -24,22 +24,16 @@ dependencies = [
 ]
 
 [[package]]
-name = "alchemy-domain-prove"
-version = "0.1.0"
-dependencies = [
- "alchemy-domain-test",
- "bank-domain",
- "z3",
-]
-
-[[package]]
 name = "alchemy-domain-test"
 version = "0.1.0"
 dependencies = [
  "alchemy-domain-derive",
  "bank-domain",
+ "js-sys",
  "people-domain",
  "todo-service",
+ "wasm-bindgen",
+ "z3",
 ]
 
 [[package]]
@@ -47,7 +41,6 @@ name = "alchemy-domain-test-wasm"
 version = "0.1.0"
 dependencies = [
  "alchemy-domain-test",
- "js-sys",
  "wasm-bindgen",
 ]
 

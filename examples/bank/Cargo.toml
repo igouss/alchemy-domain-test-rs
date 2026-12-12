@@ -3,8 +3,7 @@ name = "bank-domain"
 description = "The example domain of alchemy-domain-test: a small bank (accounts, transfers, risk, a ledger), the model its tests tell stories about and prove."
 version.workspace = true
 edition.workspace = true
-# `Duration::from_hours`; the library itself needs only the workspace's.
-rust-version = "1.91"
+rust-version.workspace = true
 license.workspace = true
 publish = false
 

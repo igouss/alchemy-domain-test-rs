@@ -31,7 +31,7 @@ alchemy 2.0.0-beta.88 (alchemy is a required peer of the domain package; the
 
 The shim loads `../wasm/pkg/alchemy_domain_test_wasm.js`. Build it (needs the
 `wasm32-unknown-unknown` target and `wasm-bindgen-cli`; see `../wasm/README.md`) after any
-change under `../src` or `../wasm/src`:
+change under `../src` (the binding is `../src/wasm`):
 
 ```sh
 npm run build:wasm                   # runs ../wasm/build.sh: cargo build --release + wasm-bindgen into ../wasm/pkg

@@ -64,7 +64,7 @@ assert_eq!(decide.attribute(DomainAttribute::Outcome), Some(&"TooLarge"));
   recorded, but how a span ends: a saga run's rejection, a refused call's error and a query's rejection end their
   span as a failure with the value printed (`Failure("Debit(InsufficientFunds { balance: 100, requested: 600 })")`),
   as upstream's span keeps the `Exit` it ends with. <!-- test: tests/platform/telemetry/flows.rs::records_only_what_a_handler_annotates_on_the_engines_span --> <!-- test: tests/platform/telemetry/sagas.rs::a_refused_run_counts_its_rejection --> <!-- test: tests/platform/telemetry/defects.rs::a_failed_call_ends_its_span_as_a_failure_and_counts_failed --> <!-- test: tests/platform/telemetry/queries.rs::counts_queries_by_outcome --> A value is read only when a tracer records it, so a proof's
-  symbolic values never are. <!-- test: prove/tests/account_proof.rs::the_account_is_proved_as_far_as_it_holds --> <!-- test: tests/platform/telemetry/flows.rs::records_only_what_a_handler_annotates_on_the_engines_span -->
+  symbolic values never are. <!-- test: tests/account_proof.rs::the_account_is_proved_as_far_as_it_holds --> <!-- test: tests/platform/telemetry/flows.rs::records_only_what_a_handler_annotates_on_the_engines_span -->
 - A tracer that does not record a span answers `None` from `Tracer::start`: the runtime then has no span there,
   as with no tracer (nothing annotates or ends it, and what it would have parented starts a trace of its own). <!-- test: tests/platform/telemetry/flows.rs::a_span_a_tracer_does_not_record_leaves_what_it_would_have_parented_a_root -->
 - Metrics, by upstream's names and attributes: `domain.commands` (aggregate, command, outcome),

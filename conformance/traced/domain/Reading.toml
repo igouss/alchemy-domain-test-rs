@@ -20,7 +20,7 @@ not_ported = "Upstream's reader of TypeScript source"
 
 [[case]]
 name = "a function of a library the prover has no model for is not taken to be pure, until it is named"
-tests = ["prove/tests/rules/readouts.rs::the_clock_read_out_as_text_is_not_followed"]
+tests = ["tests/rules/readouts.rs::the_clock_read_out_as_text_is_not_followed"]
 not_ported = "Upstream's reader of TypeScript source"
 
 [[case]]

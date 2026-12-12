@@ -1,7 +1,7 @@
 //! The seam between the values and a prover: what a prover implements to
 //! give `Int` and `Str` their symbolic side. Domain code never uses it.
 //!
-//! It keeps this crate free of a solver: `alchemy-domain-prove` implements
+//! It keeps this crate free of a solver: the `prove` feature implements
 //! [`Backend`] with z3, and installs it on its thread for the time it runs
 //! domain code. Concrete values never reach it: only a fresh value, a choice, and an
 //! operation with a symbolic operand do. Without one installed, a symbolic

@@ -25,7 +25,7 @@ Up: [wasm/docs/the-api.md](../the-api.md)
 | `Story.shred(subject)` | `{ _tag: "Shred", subject }` |
 | `Story.probe`, `loose` | `NOT_PORTED` |
 
-The failure report is the library's, written in the binding's `Upstream` dialect (`wasm/src/dialect.rs`,
+The failure report is the library's, written in the binding's `Upstream` dialect (`src/wasm/dialect.rs`,
 the library's `Story::dialect`): values as upstream's `show` and `brief`, groups as `anyOrder(..)`/`inOrder(..)`,
 the hint `wrap them in Story.anyOrder(...)`, how a real call ended as `{"_tag":"Success","value":..}`, and
 upstream's step names. The report's layout (the step list, "events so far") is the library's. A state or view

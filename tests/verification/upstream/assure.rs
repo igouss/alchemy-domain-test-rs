@@ -1,5 +1,5 @@
 //! Mirrors `test/Assure.test.ts` where it is about what `Verify` finds: what a model says can
-//! happen must be reached. (Its lock cases are mirrored in `prove/tests/lock/`.)
+//! happen must be reached. (Its lock cases are mirrored in `tests/lock/`.)
 
 use super::{Chore, ChoreState, Drop, Nudge, standings};
 use alchemy_domain_test::prelude::*;

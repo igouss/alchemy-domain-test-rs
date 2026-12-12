@@ -1,13 +1,14 @@
 //! The tests `cargo test` listed, and the `claims` check: a claim of a guide, tagged with the
 //! test that pins it.
 
+use crate::gates::FEATURES;
 use crate::rules::{Found, has_extension, manifest};
 use crate::{Fallible, root, state_dir};
 use std::collections::BTreeSet;
 use std::time::SystemTime;
 use toml_edit::Item;
 
-/// Each test this gate run's `cargo test` listed, as its binary's name, the file the binary is
+/// Each test that this gate run's runs of `cargo test` listed, as its binary's name, the file the binary is
 /// built from (relative to its package) and the test's path in it. The binary's name is its
 /// executable's, a crate's name with `_` for `-`.
 pub(crate) struct Listed {
@@ -20,15 +21,23 @@ pub(crate) struct Listed {
 }
 
 impl Listed {
-    /// The tests in the `test` check's log, which this run wrote: one older than `start` is
-    /// another run's, and fails the check.
+    /// The tests in the logs of the `test` checks, one per set of features, which this run wrote:
+    /// one older than `start` is another run's, and fails the check.
     pub(crate) fn read(start: SystemTime) -> Fallible<Listed> {
-        let path = state_dir()?.join("logs/test.log");
-        if std::fs::metadata(&path)?.modified()? < start {
-            return Err(format!("{} is older than this run", path.display()).into());
+        let (tests, doctests) = (BTreeSet::new(), BTreeSet::new());
+        let mut listed = Listed { tests, doctests, packages: packages()? };
+        for features in &FEATURES {
+            let path = state_dir()?.join(format!("logs/{}.log", features.check("test")));
+            if std::fs::metadata(&path)?.modified()? < start {
+                return Err(format!("{} is older than this run", path.display()).into());
+            }
+            listed.add(&std::fs::read_to_string(path)?)?;
         }
-        let log = std::fs::read_to_string(path)?;
-        let (mut tests, mut doctests) = (BTreeSet::new(), BTreeSet::new());
+        Ok(listed)
+    }
+
+    /// The tests and the doctests a log of `cargo test` lists.
+    fn add(&mut self, log: &str) -> Fallible<()> {
         let mut binary: Option<(String, String)> = None;
         let mut in_doctests = false;
         for line in log.lines().map(str::trim) {
@@ -50,19 +59,19 @@ impl Listed {
                 && let Some((path, kind)) = item.split_once(" (line ")
             {
                 let compile_fail = kind.ends_with(") - compile fail");
-                doctests.insert((file.to_string(), path.to_string(), compile_fail));
+                self.doctests.insert((file.to_string(), path.to_string(), compile_fail));
             } else if let (Some((name, file)), Some(test)) = (&binary, line.strip_prefix("test "))
                 && let Some((path, _)) = test.split_once(" ... ")
             {
                 let path = path.trim_end_matches(" - should panic");
-                tests.insert((name.clone(), file.clone(), path.to_string()));
+                self.tests.insert((name.clone(), file.clone(), path.to_string()));
             }
         }
-        Ok(Listed { tests, doctests, packages: packages()? })
+        Ok(())
     }
 
     /// What is wrong with `reference` (`file.rs::module::name`, the file from the root), if it
-    /// names no test the log lists. A doctest is named as rustdoc names it, but for its line:
+    /// names no test the logs list. A doctest is named as rustdoc names it, but for its line:
     /// `file.rs - module::Item`, and `(compile fail)` after it for a `compile_fail` one.
     pub(crate) fn problem(&self, reference: &str) -> Fallible<Option<String>> {
         if let Some((file, item)) = reference.split_once(" - ") {

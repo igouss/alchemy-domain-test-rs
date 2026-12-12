@@ -3,7 +3,7 @@ Up: [README.md](../README.md)
 ## Conventions
 
 How to lay out a domain crate. The example domain follows them: `examples/bank` (the `bank-domain` crate) and
-`examples/people` (`people-domain`), which the tests in `tests/` and `prove/tests/` run, and so does the service
+`examples/people` (`people-domain`), which the tests in `tests/` run, and so does the service
 that is not event-sourced, `examples/todo` (`todo-service`), with its commands and queries and no other block.
 
 - One block per file, named `<noun>_<kind>.rs`: `account_aggregate.rs`, `deposit_money_command.rs`. The kinds are

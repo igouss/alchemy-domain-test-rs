@@ -187,20 +187,18 @@ pub(crate) fn tripwire(files: &[String]) -> Fallible<(Found, usize, usize)> {
 }
 
 /// Lines of Rust, JavaScript and Gherkin in each source directory, as the hill-climb measures
-/// them: an observation, not a check.
+/// them, with the lines of the feature modules in `src` shown as parts of it: an observation,
+/// not a check.
 pub(crate) fn line_counts(files: &[String]) -> Fallible<String> {
-    let dirs = [
-        "src",
-        "tests",
-        "derive/src",
-        "prove/src",
-        "prove/tests",
-        "examples",
-        "wasm/src",
-        "wasm/smoke",
+    let dirs: [(&str, &[&str]); 6] = [
+        ("src", &["src/prove", "src/wasm"]),
+        ("tests", &[]),
+        ("derive/src", &[]),
+        ("examples", &[]),
+        ("wasm/src", &[]),
+        ("wasm/smoke", &[]),
     ];
-    let mut shown = Vec::new();
-    for dir in dirs {
+    let lines = |dir: &str| -> Fallible<usize> {
         let mut lines = 0;
         for file in files.iter().filter(|f| f.starts_with(&format!("{dir}/"))) {
             if [".rs", ".mjs", ".feature"].iter().any(|ext| file.ends_with(ext))
@@ -209,7 +207,16 @@ pub(crate) fn line_counts(files: &[String]) -> Fallible<String> {
                 lines += std::fs::read_to_string(crate::root()?.join(file))?.matches('\n').count();
             }
         }
-        shown.push(format!("{dir}={lines}"));
+        Ok(lines)
+    };
+    let mut shown = Vec::new();
+    for (dir, parts) in dirs {
+        shown.push(format!("{dir}={}", lines(dir)?));
+        if !parts.is_empty() {
+            let parts: Fallible<Vec<String>> =
+                parts.iter().map(|part| Ok(format!("{part}={}", lines(part)?))).collect();
+            shown.push(format!("(of it {})", parts?.join(" ")));
+        }
     }
     Ok(shown.join(" "))
 }

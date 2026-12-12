@@ -1,6 +1,6 @@
 Up: [prove/README.md](../README.md)
 
-## Decisions (`src/decision.rs` of the library): not ported
+## Decisions (`src/decision.rs`): not ported
 
 Upstream's `Prove.decision` (`decisionReport`, `Induction.decisionRow`) proves that a decision keeps every
 rule of the aggregates it reads, and its own transitions. That prover is not ported: a feature this crate does

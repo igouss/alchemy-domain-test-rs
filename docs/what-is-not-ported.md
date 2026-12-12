@@ -14,7 +14,7 @@ Every case of upstream's tests in scope passes on the wasm runtime, or is traced
 to a phrase of one of the lists, or both (`conformance/traced/`); a file every case of which is not ported for one
 reason is traced whole (`conformance/upstream.toml`). `cargo xtask gates full` holds each phrase to exactly one list,
 and a planned one to exactly one step of the plan, and counts the cases each list and each step holds
-(CONTRIBUTING.md, the `traced` check).
+(xtask/README.md, the `traced` check).
 
 Of upstream's definition checks (DefinitionError.ts), those with something to check here are ported: at build
 where upstream checks at build (`DuplicateName`, `DuplicateDefinition`, `UnknownSource`, `ConsumesItself`,

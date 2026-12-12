@@ -25,11 +25,11 @@ What the port does the way Rust does it, or where it differs on purpose.
   ±(2^53−1) is refused at the wasm boundary.
 - **A host is single-threaded**, as the runtime is: work at once is futures awaited together
   (`effects::all`), and decisions sent at once commit one at a time. <!-- test: tests/platform/host/racing.rs::transfers_sent_at_once_never_overdraw -->
-- **The search runs the code.** The port's prover reads Rust (`alchemy-domain-prove`), and its search runs the
+- **The search runs the code.** The port's prover reads Rust (the `prove` feature), and its search runs the
   code. So `allow.skipped`, with which upstream's explorer leaves out a policy it cannot follow until it is allowed
   by name, has nothing to allow: the port's search runs every policy, so none is left out. Disagreements between the
   explorer and the code ("a model that does not do what the explorer read is not verified"), which upstream checks
-  its reader against, cannot arise: what the prover does not follow is `NotTranslated` at the line, <!-- test: prove/tests/rules/not_followed.rs::what_cannot_be_followed_is_reported --> and the
+  its reader against, cannot arise: what the prover does not follow is `NotTranslated` at the line, <!-- test: tests/rules/not_followed.rs::what_cannot_be_followed_is_reported --> and the
   schema fit is proved (`Proof::fits`). Upstream's `Verify` replays a found history through the story steps
   `Probe` (it reads the model mid-story) and `Loose` (a later command may be rejected with no step saying so); the
   port's `Verify` checks its runs itself and replays nothing through a story.

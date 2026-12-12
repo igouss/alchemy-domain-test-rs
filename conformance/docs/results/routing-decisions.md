@@ -4,7 +4,7 @@ Up: [conformance/RESULTS.md](../../RESULTS.md)
 
 Where the library implements a judgement the shim made in JavaScript, the shim now hands it to the binding, unless an upstream test needs upstream's own text or behaviour:
 
-- **Routed: a policy's `keyOf`.** The shim computed upstream's `keyRoute` itself (by tag, then source, then routes). It now passes the functions as it does for views and projections (`keyedBy`), and the binding picks them (`routed_keys`, wasm/src/callbacks/keys.rs). Same results: no test changed.
+- **Routed: a policy's `keyOf`.** The shim computed upstream's `keyRoute` itself (by tag, then source, then routes). It now passes the functions as it does for views and projections (`keyedBy`), and the binding picks them (`routed_keys`, src/wasm/callbacks/keys.rs). Same results: no test changed.
 - **Routed: `Call` with plain-JSON arguments.** They go to the binding's `args` partial match, as a plain-JSON state already did. Anything else stays upstream's partial in the shim, because the binding cannot decode it.
 - **Routed: the instances `provideWith` sees for a decision's command.** The shim recomputed them with upstream's `keyOf`; it now maps the ones the runtime routed (`Sent::targets`). An id reaches `make` as the runtime's string, where upstream would pass the `keyOf`'s own value. No upstream test gives a decision's command to `provideWith`.
 - **Added, not routed: an aggregate's `events`.** The shim made no such check (upstream's kernel does, as `UndeclaredEvent`). It now passes the tags, and the library's own check runs, with upstream's text and reach (see the Aggregate table for how a story's step reports it).

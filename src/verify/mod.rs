@@ -294,7 +294,7 @@ impl Verify {
 
     /// Prove an aggregate's rules: one that the prover proves for every
     /// command is `Proved`, and still searched. A prover is a
-    /// `Prove<A>` of the `alchemy-domain-prove` crate. Call it once per aggregate.
+    /// `Prove<A>` of the `prove` feature. Call it once per aggregate.
     pub fn prove(mut self, prover: impl Prover + 'static) -> Self {
         self.of.provers.push(Box::new(prover));
         self

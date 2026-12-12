@@ -1,6 +1,6 @@
 //! The repository's gates as one command, `cargo xtask gates [fast|full]`; the pre-commit check
 //! that the tree a commit records passed the full tier; and the public API snapshots of the
-//! published crates. CONTRIBUTING.md says what each check guarantees.
+//! published crates. xtask/README.md says what each check guarantees.
 
 mod api;
 mod cases;

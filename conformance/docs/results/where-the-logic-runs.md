@@ -5,7 +5,7 @@ Up: [conformance/RESULTS.md](../../RESULTS.md)
 When upstream's tests run on wasm, three things run code:
 
 - **The library (Rust):** `alchemy_domain_test`, through its public `dynamic` layer (the runtime, the story runner, the report).
-- **The binding:** `wasm/src` (Rust), which builds a `ModelSpec` from the JavaScript definition and calls its functions. Its JavaScript glue is `wasm/js/runtime.js`, which holds upstream's partial match and `brief`.
+- **The binding:** `src/wasm` (Rust), which builds a `ModelSpec` from the JavaScript definition and calls its functions. Its JavaScript glue is `src/wasm/runtime.js`, which holds upstream's partial match and `brief`.
 - **The shim:** `conformance/shim/Story.ts` and the modules under `conformance/shim/story/`, which translate upstream's model and steps, and run upstream's own code (the model's functions, its Schemas, the handlers built from the story's Layer, and a few of its internal helpers).
 
 "Runs in" names where the judgement is made. A JavaScript function the library calls is the shim's, even when the library decides when to call it.

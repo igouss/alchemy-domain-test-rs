@@ -10,7 +10,7 @@ of its JSON for every `{subject, box}` object (exactly those two string fields, 
 them): the library's runtime seals each command through it as it arrives, as it does a Rust one, and each
 `plain.` box goes through the library's `Seal` and becomes `clear.`. An event that still holds a `plain.` box is
 never stored (upstream's `Unsealed`): the library checks it through the same walk. Opening reads
-the box into the library's `Sealed` and opens it with the story's vault (`wasm/src/sealed.rs`). The prefixes are the
+the box into the library's `Sealed` and opens it with the story's vault (`src/wasm/sealed.rs`). The prefixes are the
 binding's edge only: the library holds how a value is held as a type.
 
 ### 1. A host of the library's dynamic layer
@@ -18,11 +18,11 @@ binding's edge only: the library holds how a value is held as a type.
 The library's runtime, story runner and explorer work on its dynamic layer (`alchemy_domain_test::dynamic`):
 values are `Val`s, blocks are named by `Name`s, and a model is a `ModelSpec` of specs whose closures the
 runtime calls. A typed Rust model lowers into it; the binding builds one directly from the definition
-(`wasm/src/spec/`, a file per kind of block, as `wasm/src/def/` reads them): an `AggregateSpec` (with a `CommandSpec` per command it lists), `ViewSpec`,
+(`src/wasm/spec/`, a file per kind of block, as `src/wasm/def/` reads them): an `AggregateSpec` (with a `CommandSpec` per command it lists), `ViewSpec`,
 `PolicySpec`, `ProjectionSpec`, `StreamSpec`, `DecisionSpec`, `QuerySpec`, `SagaSpec`, `RewriteSpec`,
 `CompactionSpec` or `OperationSpec` per block, named as the definition names it, with a source spec per
-source it reads, and closures that call the block's JavaScript callbacks (`wasm/src/callbacks/`,
-`wasm/src/task/`) with the definition they hold. So a model has as many blocks of each kind as it
+source it reads, and closures that call the block's JavaScript callbacks (`src/wasm/callbacks/`,
+`src/wasm/task/`) with the definition they hold. So a model has as many blocks of each kind as it
 declares. A view without `initial` keeps `null` as each key's state; a view that folds no source is not
 declared (nothing reaches it).
 
@@ -45,25 +45,25 @@ handlers: the handle lives in the run's `Resources`, its policies, projections, 
 compactions take it from there, and the run hands it to `release` when it ends (`Resources::on_release`). A
 `build` or `release` that throws halts the run with a `CALLBACK` error.
 
-A story's steps become a `DynScenario` (`wasm/src/steps/`, a file per family of steps), run on a `Story` configured with
+A story's steps become a `DynScenario` (`src/wasm/steps/`, a file per family of steps), run on a `Story` configured with
 its stubs, its adapters and the `Upstream` dialect. Policies and sagas act through `Effects` by name.
 The binding uses none of the library's typed traits: only the public `dynamic` API, which any host can use.
 
 ### 2. The value wrapper: JSON, compared as JSON, shown as upstream shows it
 
-`JsVal` (`wasm/src/value.rs`) is the type of every event, command payload, rejection, reply and answer. It
+`JsVal` (`src/wasm/value.rs`) is the type of every event, command payload, rejection, reply and answer. It
 keeps the JSON text and the `_tag`, and its two shown forms once a report first asks for them: `Clone` is cheap, `PartialEq` compares the JSON
 text (upstream's `show(a) === show(b)`). `JsVal::show` writes upstream's `show` (redacted JSON, also its `Debug`)
-and `JsVal::brief` upstream's `brief` (computed in `js/runtime.js`); its `Message::tag` is the `_tag`. The
+and `JsVal::brief` upstream's `brief` (computed in `src/wasm/runtime.js`); its `Message::tag` is the `_tag`. The
 library hands the `Upstream` dialect each value a report shows, as a `Val`, and the dialect writes the form each place wants. Upstream compares a state or a view key partially and a call's
 arguments partially: `PartialEq` stays exact and symmetric, and the partial match (upstream's algorithm,
-in `js/runtime.js`) is a `Check::matching` the steps, the `call` step's too, hand to the library.
+in `src/wasm/runtime.js`) is a `Check::matching` the steps, the `call` step's too, hand to the library.
 
 ### 3. Async handlers, and orders that JavaScript timing cannot change
 
 A Rust policy is a future that pauses at each effect: `cx.send` yields its turn (`Note::Yielded`), and
 the driver picks which ready task runs next; the explorer replays every order that can matter. A
-JavaScript handler cannot be polled: it is a promise chain that asks for effects. In `wasm/src/task/`
+JavaScript handler cannot be polled: it is a promise chain that asks for effects. In `src/wasm/task/`
 (`turn.rs`), a JavaScript policy or saga is a Rust future that starts the handler with an `Fx`, then loops: take every
 request from its queue, perform them together through the library's `Effects` by name (each a future polled once
 per poll of the task, inside it, so the runtime sees what it touches and which task runs, and their
@@ -105,7 +105,7 @@ with 30/0 ms, one order each).
 
 `Scenario::run` is an async function; `check()`'s thread-parking `block_on` cannot work on wasm. The binding
 does not use `wasm-bindgen-futures`: a run (a `Driven`, as a host's `settle` and `result` are) is polled by
-`drive` in `js/runtime.js`, once at the start and again on each wake (as a microtask). That keeps a panic
+`drive` in `src/wasm/runtime.js`, once at the start and again on each wake (as a microtask). That keeps a panic
 from leaving the story's promise pending forever: a trap out of `poll` rejects it.
 
 ### 4. What the port does not have, and panics

@@ -28,7 +28,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 26
-      - name: Install the wasm-bindgen CLI wasm/Cargo.toml pins, and cargo-public-api
+      - name: Install the wasm-bindgen CLI Cargo.toml pins, and cargo-public-api
         run: |
           cargo install wasm-bindgen-cli --version 0.2.130 --locked
           cargo install cargo-public-api --version 0.52.0 --locked

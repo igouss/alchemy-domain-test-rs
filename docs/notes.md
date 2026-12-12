@@ -2,10 +2,10 @@ Up: [README.md](../README.md)
 
 ## Notes
 
-- The crate's one dependency is `alchemy-domain-derive` (feature `derive`, on by default), a proc-macro crate
+- The crate's one dependency by default is `alchemy-domain-derive` (feature `derive`), a proc-macro crate
   on syn; without it, implement `Message` by hand (`tag`, and `seal`/`unsealed`, which hand
   each field on to the same methods, or do nothing for a value that holds nothing sealed). Proofs need the
-  separate `alchemy-domain-prove` crate, which needs z3.
+  `prove` feature, which needs z3.
 - The runtime, the story runner and `Verify` run on one erased layer, `alchemy_domain_test::dynamic` (see
   "Models defined at run time").
 - Messages (events, commands, states, rejections, replies, inputs and outputs) derive

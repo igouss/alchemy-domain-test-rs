@@ -1,0 +1,36 @@
+//! Commands a handler sends or schedules, with the services it provides.
+
+use super::fx::Scheduling;
+use crate::dynamic::Val;
+use crate::effects::Effects;
+use crate::wasm::def::ModelDef;
+use crate::wasm::shapes::{self, Provided};
+use std::rc::Rc;
+use wasm_bindgen::prelude::*;
+
+/// The policy's or saga's effects, with the services given with one command.
+pub(super) fn providing(def: &ModelDef, cx: &Effects, services: Provided) -> Effects {
+    let mut cx = cx.clone();
+    for (key, value) in services {
+        cx = cx.with_named(def.service(&key), Rc::new(value));
+    }
+    cx
+}
+
+/// `fx.schedule` and `fx.unschedule`.
+pub(super) async fn schedule(
+    def: &ModelDef,
+    cx: &Effects,
+    effect: Scheduling,
+) -> Result<JsValue, JsValue> {
+    Ok(match effect {
+        Scheduling::Schedule { command, services, due } => {
+            let cx = providing(def, cx, services);
+            shapes::schedule_receipt(cx.schedule_val(Val::new(command), due).await)?
+        }
+        Scheduling::Unschedule { aggregate, id, command_id } => {
+            let stream = def.instance(&aggregate, id)?;
+            shapes::unscheduled(cx.unschedule_on(&stream, &command_id))
+        }
+    })
+}

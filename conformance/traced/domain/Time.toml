@@ -4,7 +4,7 @@ file = "packages/domain/test/Time.test.ts"
 
 [[case]]
 name = "times are compared, moved and measured, and the clock in decide is the command's time"
-tests = ["prove/tests/upstream/time.rs::times_are_compared_and_moved_and_the_clock_in_decide_is_the_commands_time"]
+tests = ["tests/upstream/time.rs::times_are_compared_and_moved_and_the_clock_in_decide_is_the_commands_time"]
 not_ported = "a `Timestamp` moves by a concrete `Duration` only"
 
 [[case]]
@@ -13,9 +13,9 @@ not_ported = "Upstream's reader of TypeScript source"
 
 [[case]]
 name = "a predicted decision reads the clock as the time it is predicted at"
-tests = ["prove/tests/upstream/time.rs::a_decision_reads_the_clock_as_the_time_it_is_made_at"]
+tests = ["tests/upstream/time.rs::a_decision_reads_the_clock_as_the_time_it_is_made_at"]
 not_ported = "`Aggregate.predict` and `View.evolve`"
 
 [[case]]
 name = "a command reads the clock as the time it is handled at"
-tests = ["prove/tests/upstream/time.rs::a_command_reads_the_clock_as_the_time_it_is_handled_at"]
+tests = ["tests/upstream/time.rs::a_command_reads_the_clock_as_the_time_it_is_handled_at"]

@@ -10,10 +10,10 @@ rule!(|account| ..))`, `Transition::new(..)`) and a decision's (`DecisionTransit
 closure's text beside it for a lock to keep, as upstream's lock keeps each rule's source: a typed rule captures
 nothing (it is a `fn`), so its text is all of it; `rule!` takes no function's name, which is not what the function
 says; and `#[story]` leaves its literals as written. A rule of a model defined at run time is given with its text:
-`rule!` of a closure in Rust, the function's own text in JavaScript. <!-- test: src/verify/tests/model_lock.rs::a_model_rule_is_locked_as_it_is_written --> <!-- test: tests/verification/decisions/verifying.rs::a_decisions_rule_is_locked_as_it_is_written --> <!-- test: prove/tests/lock/reads.rs::a_rule_no_prover_reads_is_kept_as_written -->
+`rule!` of a closure in Rust, the function's own text in JavaScript. <!-- test: src/verify/tests/model_lock.rs::a_model_rule_is_locked_as_it_is_written --> <!-- test: tests/verification/decisions/verifying.rs::a_decisions_rule_is_locked_as_it_is_written --> <!-- test: tests/lock/reads.rs::a_rule_no_prover_reads_is_kept_as_written -->
 `Verify` holds the state after every commit to the aggregate's invariants, and every step that records an event to
 its transitions; a story does not (as upstream's, it checks an invariant only when a rewrite refolds an
-instance), unless it enforces invariants (see "Enforcing invariants"). <!-- test: src/verify/tests/dynamic.rs::verify_holds_every_commit_to_the_rules_and_a_story_does_not --> <!-- test: prove/tests/upstream/transitions.rs::the_search_finds_the_shortest_sequence_that_breaks_a_transition --> <!-- test: tests/history/rewrites/rewriting.rs::a_rewrite_that_breaks_an_invariant_fails_the_story --> <!-- test: tests/verification/enforced_invariants/stories.rs::with_the_option_the_command_that_would_break_one_fails_its_step -->
+instance), unless it enforces invariants (see "Enforcing invariants"). <!-- test: src/verify/tests/dynamic.rs::verify_holds_every_commit_to_the_rules_and_a_story_does_not --> <!-- test: tests/upstream/transitions.rs::the_search_finds_the_shortest_sequence_that_breaks_a_transition --> <!-- test: tests/history/rewrites/rewriting.rs::a_rewrite_that_breaks_an_invariant_fails_the_story --> <!-- test: tests/verification/enforced_invariants/stories.rs::with_the_option_the_command_that_would_break_one_fails_its_step -->
 
 A transition reads the `Step` a command took (upstream's `Transition`): the state before it and after its events
 (`before()`, `after()`), the command when it is a `C` (`command::<C>()`: `None` for any other, a decision's that
@@ -59,7 +59,7 @@ fn transitions() -> Vec<Transition<Self>> {
 
 A step that breaks one is reported with its command, `Account.OnlyAnAgentChangesTheOwner (transition) is broken:
 ChangeOwner { .. } went from Account/a-1 Open(..) to Account/a-1 Open(..)`, and its story starts with what
-`Verify::provide` gave. <!-- test: tests/stories/story/services.rs::verify_tries_each_value_of_a_context_and_its_story_provides_each --> The prover gives a transition the command and the request contexts it gives `decide`. <!-- test: prove/tests/upstream/transitions.rs::a_transition_is_proved_for_the_commands_that_keep_it_and_broken_by_the_one_that_does_not -->
+`Verify::provide` gave. <!-- test: tests/stories/story/services.rs::verify_tries_each_value_of_a_context_and_its_story_provides_each --> The prover gives a transition the command and the request contexts it gives `decide`. <!-- test: tests/upstream/transitions.rs::a_transition_is_proved_for_the_commands_that_keep_it_and_broken_by_the_one_that_does_not -->
 
 ```rust
 # use alchemy_domain_test::prelude::*;

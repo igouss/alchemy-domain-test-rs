@@ -2,7 +2,7 @@ Up: [prove/README.md](../README.md)
 
 ## Measured timings
 
-All on this machine, `cargo test -j4 -p alchemy-domain-prove`, test profile, the tests of a file running in
+All on this machine, `cargo test -j4 --features prove` (the prover's test binaries), test profile, the tests of a file running in
 parallel (so a proof's time is approximate; the report prints each run's own):
 
 | | time |

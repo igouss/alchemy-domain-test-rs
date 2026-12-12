@@ -15,5 +15,5 @@ The library's own `cargo test` covers `Verify`'s side with a stub `Prover` and n
 (`src/verify/tests/`): proved, why not, never accepted, two provers of one aggregate, a command a prover
 leaves out, deaths a prover finds and a death a sequence reaches, a rule locked as written only, and a report
 that is `Send + Sync`. It also covers the lock file format. The prover's own tests run only
-with `-p alchemy-domain-prove`.
+with `--features prove`.
 

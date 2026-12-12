@@ -1,6 +1,7 @@
-//! The public API of each published crate, as `cargo public-api` lists it, checked in under
-//! `xtask/public-api/`, its size pinned in `xtask/expected.toml`: a change to the API is a change
-//! to its snapshot and to its pins, in the same commit.
+//! The public API of each published crate, as `cargo public-api` lists it with its default
+//! features, and the lines each of its optional features adds to it, checked in under
+//! `xtask/public-api/`, their sizes pinned in `xtask/expected.toml`: a change to the API is a
+//! change to its snapshot and to its pins, in the same commit.
 
 use crate::expected::{self, Expected};
 use crate::gates::Outcome;
@@ -11,53 +12,98 @@ use std::collections::HashSet;
 use std::fmt;
 use std::path::PathBuf;
 
-/// A published crate, and whether its things to learn are pinned: the main crate's are, the
-/// number the hill-climb lowers. The derive's macros are learned where the main crate
-/// re-exports them, and counted there; prove's three types are not counted.
+/// A published crate, its optional features, and whether its things to learn are pinned: the
+/// main crate's are, the number the hill-climb lowers. The derive's macros are learned where the
+/// main crate re-exports them, and counted there.
 struct Published {
     name: &'static str,
+    features: &'static [&'static str],
     teaches: bool,
 }
 
-const CRATES: [Published; 3] = [
-    Published { name: "alchemy-domain-test", teaches: true },
-    Published { name: "alchemy-domain-derive", teaches: false },
-    Published { name: "alchemy-domain-prove", teaches: false },
+const CRATES: [Published; 2] = [
+    Published { name: "alchemy-domain-test", features: &["prove", "wasm"], teaches: true },
+    Published { name: "alchemy-domain-derive", features: &[], teaches: false },
 ];
 
-fn snapshot(krate: &str) -> Fallible<PathBuf> {
-    Ok(root()?.join("xtask/public-api").join(format!("{krate}.txt")))
+/// A listing's snapshot: `<crate>.txt` for a crate's default features, `<crate>+<feature>.txt`
+/// for what a feature adds. Its pins are under the same name.
+fn snapshot(listing: &str) -> Fallible<PathBuf> {
+    Ok(root()?.join("xtask/public-api").join(format!("{listing}.txt")))
 }
 
-/// The crate's public API now. Blanket implementations (`impl<T> Any for T`) and auto trait
-/// implementations (`Send`, `Unpin`) are left out: they would be most of each snapshot.
-fn listed(krate: &str) -> Fallible<String> {
+/// The crate's public API now, with its default features and `feature`. Blanket implementations
+/// (`impl<T> Any for T`) and auto trait implementations (`Send`, `Unpin`) are left out: they
+/// would be most of each snapshot.
+fn listed(krate: &str, feature: Option<&str>) -> Fallible<String> {
     let omit = "--omit=blanket-impls,auto-trait-impls";
-    read(cargo(["public-api", "--package", krate, omit, "--color", "never"])?)
+    let mut public_api = cargo(["public-api", "--package", krate, omit, "--color", "never"])?;
+    public_api.args(feature.iter().flat_map(|feature| ["--features", feature]));
+    read(public_api)
 }
 
-/// `cargo xtask public-api`, and the gate's check: every crate's API is its snapshot, and its
+/// Each listing of a crate: its name, what it lists now, and its size. The first is the crate's
+/// default features'; then, for each feature, the lines it adds to that. A feature only adds to
+/// the API: one that takes a line out is a problem, and has no listing.
+fn listings(krate: &Published, found: &mut Found) -> Fallible<Vec<(String, String, Size)>> {
+    let default = listed(krate.name, None)?;
+    let learn = |listing: &str| krate.teaches.then(|| things_to_learn(listing));
+    let size = Size { learn: learn(&default), lines: default.lines().count(), added: false };
+    let mut features = Vec::new();
+    for feature in krate.features {
+        let name = format!("{}+{feature}", krate.name);
+        let with = listed(krate.name, Some(feature))?;
+        match added(&with, &default) {
+            Ok(adds) => {
+                let learn = (learn(&with).zip(size.learn))
+                    .map(|(with, without)| with.saturating_sub(without));
+                let lines = adds.lines().count();
+                features.push((name, adds, Size { learn, lines, added: true }));
+            }
+            Err(line) => found.push(format!("{name}: it takes {line:?} out of the default API")),
+        }
+    }
+    let mut listings = vec![(krate.name.to_string(), default, size)];
+    listings.extend(features);
+    Ok(listings)
+}
+
+/// The lines `with`, a listing with a feature on, adds to `without`, the default one, in order;
+/// or the first line of `without` it lacks.
+fn added<'a>(with: &str, without: &'a str) -> Result<String, &'a str> {
+    let mut kept = without.lines().peekable();
+    let mut added = String::new();
+    for line in with.lines() {
+        if kept.next_if_eq(&line).is_none() {
+            added.push_str(line);
+            added.push('\n');
+        }
+    }
+    kept.next().map_or(Ok(added), Err)
+}
+
+/// `cargo xtask public-api`, and the gate's check: every listing is its snapshot, and its
 /// things to learn and its lines are their pins.
 pub(crate) fn check() -> Fallible<Outcome> {
     let expected = Expected::read()?;
     let mut found = Found::new();
     let mut sizes = Vec::new();
     for krate in &CRATES {
-        let now = listed(krate.name)?;
-        found.extend(difference(krate.name, &now)?);
-        let size = Size::of(krate, &now);
-        for (key, what, count) in size.numbers() {
-            let pinned = expected.count(&["public-api", krate.name, key])?;
-            if i64::try_from(count)? != pinned {
-                found.push(format!(
-                    "public-api: {what} is {count}, pinned {pinned}: a change to the API changes \
-                     xtask/public-api/{}.txt and its pins in {}, in the same commit",
-                    krate.name,
-                    expected::PATH,
-                ));
+        for (name, now, size) in listings(krate, &mut found)? {
+            found.extend(difference(&name, &now)?);
+            for (key, what, count) in size.numbers() {
+                let pinned = expected.count(&["public-api", &name, key])?;
+                if i64::try_from(count)? != pinned {
+                    found.push(format!(
+                        "public-api: {what} of {name} is {count}, pinned {pinned}: a change to the \
+                         API changes xtask/public-api/{name}.txt and its pins in {}, in the same \
+                         commit",
+                        expected::PATH,
+                    ));
+                }
             }
+            sizes.push(format!("{name} {size}"));
         }
-        sizes.push(format!("{} {size}", krate.name));
     }
     let verdict =
         if found.is_empty() { "as pinned".to_string() } else { format!("{} found", found.len()) };
@@ -67,18 +113,15 @@ pub(crate) fn check() -> Fallible<Outcome> {
     Ok(outcome)
 }
 
-/// What a crate's listing measures: its things to learn, when they are pinned, and its lines.
+/// What a listing measures: its things to learn, when they are pinned, and its lines; for a
+/// feature's, those it adds.
 struct Size {
     learn: Option<usize>,
     lines: usize,
+    added: bool,
 }
 
 impl Size {
-    fn of(krate: &Published, listing: &str) -> Size {
-        let learn = krate.teaches.then(|| things_to_learn(listing));
-        Size { learn, lines: listing.lines().count() }
-    }
-
     /// Each number: its key in the crate's table of pins, what it is called, and its value.
     fn numbers(&self) -> impl Iterator<Item = (&'static str, &'static str, usize)> {
         let learn = self.learn.map(|learn| ("learn", "things to learn", learn));
@@ -86,21 +129,23 @@ impl Size {
     }
 }
 
-/// `teaches 364 things, 5673 lines`, or `13 lines`.
+/// `teaches 364 things, 5673 lines`, `13 lines`, or a feature's `teaches 3 more things, 42 more
+/// lines`.
 impl fmt::Display for Size {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let more = if self.added { " more" } else { "" };
         if let Some(learn) = self.learn {
-            write!(f, "teaches {learn} things, ")?;
+            write!(f, "teaches {learn}{more} things, ")?;
         }
-        write!(f, "{} lines", self.lines)
+        write!(f, "{}{more} lines", self.lines)
     }
 }
 
-/// Whether the crate's API `now` is not its snapshot's, said with its first line that differs.
-fn difference(krate: &str, now: &str) -> Fallible<Option<String>> {
-    let path = snapshot(krate)?;
+/// Whether the listing `now` is not its snapshot, said with its first line that differs.
+fn difference(listing: &str, now: &str) -> Fallible<Option<String>> {
+    let path = snapshot(listing)?;
     let Ok(kept) = std::fs::read_to_string(&path) else {
-        return Ok(Some(format!("{krate}: no snapshot at {}", path.display())));
+        return Ok(Some(format!("{listing}: no snapshot at {}", path.display())));
     };
     if now == kept {
         return Ok(None);
@@ -112,7 +157,7 @@ fn difference(krate: &str, now: &str) -> Fallible<Option<String>> {
         }
     };
     Ok(Some(format!(
-        "{krate} differs from its snapshot: {shown}; cargo xtask public-api --update rewrites it"
+        "{listing} differs from its snapshot: {shown}; cargo xtask public-api --update rewrites it"
     )))
 }
 
@@ -181,23 +226,28 @@ fn path(text: &str) -> String {
     path.trim_end_matches([':', '!']).to_string()
 }
 
-/// `cargo xtask public-api --update`: writes each crate's API as its snapshot, and says its size.
-/// The pins are not written: a change to them is made by hand, and seen.
+/// `cargo xtask public-api --update`: writes each listing as its snapshot, and says its size.
+/// The pins are not written: a change to them is made by hand, and seen. A feature that takes a
+/// line out of the default API writes nothing.
 pub(crate) fn update() -> Fallible<bool> {
     for krate in &CRATES {
-        let path = snapshot(krate.name)?;
-        if let Some(dir) = path.parent() {
-            std::fs::create_dir_all(dir)?;
+        let mut found = Found::new();
+        let listings = listings(krate, &mut found)?;
+        if let Some(problem) = found.first() {
+            return Err(problem.clone().into());
         }
-        let now = listed(krate.name)?;
-        std::fs::write(&path, &now)?;
-        say(format!(
-            "public-api: wrote {}: {} {}; its pins in {} are edited by hand",
-            path.display(),
-            krate.name,
-            Size::of(krate, &now),
-            expected::PATH
-        ))?;
+        for (name, now, size) in listings {
+            let path = snapshot(&name)?;
+            if let Some(dir) = path.parent() {
+                std::fs::create_dir_all(dir)?;
+            }
+            std::fs::write(&path, &now)?;
+            say(format!(
+                "public-api: wrote {}: {name} {size}; its pins in {} are edited by hand",
+                path.display(),
+                expected::PATH
+            ))?;
+        }
     }
     Ok(true)
 }

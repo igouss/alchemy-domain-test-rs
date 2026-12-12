@@ -2,7 +2,7 @@ Up: [prove/README.md](../README.md)
 
 ## Design of the explorer
 
-**Explorer** (`src/explore/`). A thread-local `Run` holds a z3 solver and the decisions taken. At a symbolic
+**Explorer** (`src/prove/explore/`). A thread-local `Run` holds a z3 solver and the decisions taken. At a symbolic
 comparison, the backend builds the z3 condition and asks the explorer for a side. The explorer asks z3 whether
 `path ∧ c` and `path ∧ ¬c` are satisfiable:
 
@@ -27,7 +27,7 @@ Only the leaves are symbols: `Int` is a 64-bit bit-vector, and `Str` is a z3 str
 overflowed"). The other side asserts no overflow. A concrete `Int` uses `checked_*` and panics with the same
 message: `Int` is `i64` with overflow checks on, in release too.
 
-**Obligations** (`src/prove/`). There is one exploration per command, plus one per (rule, command). On each
+**Obligations** (`src/prove/proving/`). There is one exploration per command, plus one per (rule, command). On each
 path:
 
 1. Build a fresh clock, `now` (see "The clock is symbolic").

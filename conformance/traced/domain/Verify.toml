@@ -21,8 +21,8 @@ not_ported = "Disagreements between the explorer and the code"
 
 [[case]]
 name = "an aggregate is proved and searched in one call"
-tests = ["prove/tests/upstream/verify.rs::an_aggregate_is_proved_and_searched_in_one_call"]
+tests = ["tests/upstream/verify.rs::an_aggregate_is_proved_and_searched_in_one_call"]
 
 [[case]]
 name = "a rule that is true and not proved says which state the proof started from"
-tests = ["prove/tests/upstream/verify.rs::a_rule_true_and_not_proved_says_which_state_the_proof_started_from"]
+tests = ["tests/upstream/verify.rs::a_rule_true_and_not_proved_says_which_state_the_proof_started_from"]

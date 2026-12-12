@@ -45,7 +45,7 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
   a driver that knows its commands' types (`Driver::declares`: `InMemory` and `AppDriver` do), and its story provides
   only what a story carries. A rule a prover proves stands `Proved`; a lock file keeps each
   aggregate's rule as what it means, so a rewrite that weakens one fails, and a model's own rule as it is written.
-- **A prover** (`alchemy-domain-prove`, not published): symbolic execution of an aggregate's `decide` and
+- **A prover** (feature `prove`, module `prove`): symbolic execution of an aggregate's `decide` and
   `evolve` over `Int` and `Str` with z3, proving its invariants and transitions for every input.
 - **Systems that are not event-sourced**: an application implements `driver::App` with a `Sends<C>` per
   command and an `Asks<Q>` per query, and `AppDriver` runs it. A story of what a client does and sees
@@ -53,7 +53,7 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
   it `WhiteBox`, which only `InMemory` runs, checked as it compiles. `Verify::driver` checks invariants read
   through queries (a `Probe<'_, AsProvided>`), that the system never dies, and conformance to a reference driver.
 - **Models defined at run time**: the `dynamic` layer (`ModelSpec`, `Val`, `DynStory`) that the typed API is
-  built on, and that the wasm binding (not published) uses to run upstream's own JavaScript tests against this
+  built on, and that the wasm binding (feature `wasm`) uses to run upstream's own JavaScript tests against this
   runtime; `conformance/RESULTS.md` lists the results.
 - **Who reads a view or a stream**: a `View` or a `Stream` declares the request context a client's read is sent
   with and what refuses one (`#[view(context = .., rejection = ..)]`; `()` and `Never` for anyone), and one that
@@ -175,8 +175,8 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
   them.
 - **The todo service's reference model is the example's**: `todo_service::todo_model()` is the event-sourced todo
   list a `Verify::driver` run checks the service against.
-- Apache-2.0. MSRV 1.90 (the example bank domain and the prover's tests need 1.91). The `derive` feature (on by
-  default) can be turned off; the derive crate depends on syn 3.
+- Apache-2.0. MSRV 1.91. Features: `derive` (on by default; the derive crate depends on syn 3), `prove` (the
+  prover, with z3) and `wasm` (the JavaScript binding); the prover and the binding were crates of their own.
 
 ### Differences from upstream
 

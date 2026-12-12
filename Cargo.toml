@@ -21,12 +21,20 @@ include = [
     "/tests/snapshots/alchemy_domain_test/**",
 ]
 
+# docs.rs documents the default features. Not `prove`: z3-sys downloads its solver as it builds
+# (`gh-release`, which reads no DOCS_RS), and docs.rs builds offline; the prover's guide is
+# prove/README.md. Not `wasm`: it is the JavaScript binding wasm/ builds, not a Rust API.
 [package.metadata.docs.rs]
-all-features = true
+features = ["derive"]
 
 [dependencies]
 # `#[derive(Message)]`, `#[derive(Symbolic)]` and `#[story]`.
 alchemy-domain-derive = { version = "0.1.0", path = "derive", optional = true }
+# Feature `prove`: a prebuilt, statically linked Z3, downloaded as it first builds: no solver is built from source.
+z3 = { version = "=0.25.0", features = ["gh-release"], optional = true }
+# Feature `wasm`.
+wasm-bindgen = { workspace = true, optional = true }
+js-sys = { version = "0.3", optional = true }
 
 [dev-dependencies]
 alchemy-domain-derive = { version = "0.1.0", path = "derive" }
@@ -37,21 +45,60 @@ people-domain = { path = "examples/people" }
 # A service that is not event-sourced, driven through its own ports: what tests/verification/todo runs its stories and verifications on.
 todo-service = { path = "examples/todo" }
 
+# The prover's tests: they need its feature.
+[[test]]
+name = "account_proof"
+path = "tests/account_proof.rs"
+required-features = ["prove"]
+
+[[test]]
+name = "derive"
+path = "tests/derive.rs"
+required-features = ["prove"]
+
+[[test]]
+name = "lock"
+path = "tests/lock/main.rs"
+required-features = ["prove"]
+
+[[test]]
+name = "rules"
+path = "tests/rules/main.rs"
+required-features = ["prove"]
+
+[[test]]
+name = "upstream"
+path = "tests/upstream/main.rs"
+required-features = ["prove"]
+
+[[test]]
+name = "verify"
+path = "tests/verify/main.rs"
+required-features = ["prove"]
+
 [features]
 default = ["derive"]
 derive = ["dep:alchemy-domain-derive"]
+# The prover: module `prove`, with z3.
+prove = ["dep:z3"]
+# The JavaScript binding wasm/ builds: module `wasm`.
+wasm = ["dep:wasm-bindgen", "dep:js-sys"]
 
 [lints]
 workspace = true
 
 [workspace]
-members = ["wasm", "prove", "derive", "examples/bank", "examples/people", "examples/todo", "xtask"]
+members = ["wasm", "derive", "examples/bank", "examples/people", "examples/todo", "xtask"]
 
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.90"
+rust-version = "1.91"
 license = "Apache-2.0"
+
+[workspace.dependencies]
+# Pinned to the wasm-bindgen CLI that generates the JS glue: the two must match exactly (wasm/build.sh checks).
+wasm-bindgen = "=0.2.130"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

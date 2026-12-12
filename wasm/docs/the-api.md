@@ -12,7 +12,7 @@ Everything is exported from `pkg/alchemy_domain_test_wasm.js`.
 | `anyOrder(items)`, `inOrder(items)` | Groups for a `Then` step's `events`: `{"~order": "any" \| "in", items}`. They nest. |
 | `Fx` | The class of the object a policy or saga handler is given. Not constructed from JavaScript. |
 | `Host` | The class of what `createHost` returns. Not constructed from JavaScript. |
-| `Driven` | Internal: a future of the module (a story's run, a host's `settle`, a wait for a saga's result) that `js/runtime.js`'s `drive` polls. |
+| `Driven` | Internal: a future of the module (a story's run, a host's `settle`, a wait for a saga's result) that `src/wasm/runtime.js`'s `drive` polls. |
 
 ### Contents
 

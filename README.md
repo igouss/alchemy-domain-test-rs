@@ -143,9 +143,9 @@ pub fn bank() -> Result<Model, DefinitionError> {
 ```
 
 Balances and ids are `Int` and `Str`, this crate's values: they hold an `i64` and a string in a story, print as
-those do, and are symbolic while a prover runs the same code (see [Proving an aggregate's rules](docs/proving-rules.md)). <!-- test: src/symbolic/int.rs::tests::computes_and_compares_like_i64 --> <!-- test: tests/bank/reads.rs::a_read_fails_when_it_finds_other_than_nothing_or_a_state_it_expects --> <!-- test: prove/tests/account_proof.rs::the_account_is_proved_as_far_as_it_holds --> <!-- test: prove/tests/account_proof.rs::the_same_code_runs_concretely --> An amount is
+those do, and are symbolic while a prover runs the same code (see [Proving an aggregate's rules](docs/proving-rules.md)). <!-- test: src/symbolic/int.rs::tests::computes_and_compares_like_i64 --> <!-- test: tests/bank/reads.rs::a_read_fails_when_it_finds_other_than_nothing_or_a_state_it_expects --> <!-- test: tests/account_proof.rs::the_account_is_proved_as_far_as_it_holds --> <!-- test: tests/account_proof.rs::the_same_code_runs_concretely --> An amount is
 the bank's own `Cents`, an `Int` made from a `u32` (`#[symbolic(range = 0..=4_294_967_295)]`), so no command
-carries a negative one and a proof assumes none. <!-- test: prove/tests/account_proof.rs::the_account_is_proved_as_far_as_it_holds --> A domain that is never proved can hold `i64` and `String` as well. <!-- test: tests/verification/decisions/deciding.rs::a_decisions_command_records_on_each_instance_replies_and_rejects -->
+carries a negative one and a proof assumes none. <!-- test: tests/account_proof.rs::the_account_is_proved_as_far_as_it_holds --> A domain that is never proved can hold `i64` and `String` as well. <!-- test: tests/verification/decisions/deciding.rs::a_decisions_command_records_on_each_instance_replies_and_rejects -->
 
 `use alchemy_domain_test::prelude::*;` brings what a domain crate and its tests use routinely: the traits
 the blocks implement (with their derives: `Message`, `Symbolic`, `Block`, `Command`, `Query`, `View`, `Projection`, `Stream`,
@@ -160,7 +160,7 @@ Every block is named once, by its type, as its `Block::NAME`: the derive of a bl
 (`#[derive(View)]`, `#[derive(Policy)]`, ..), and `#[derive(Block)]` names one whose trait is implemented by hand (an
 aggregate, a rewrite, a compaction); `name = ".."` keeps a stored name apart from the Rust name. <!-- test: tests/stories/failures/definitions.rs::a_declaration_lists_every_problem --> <!-- test: tests/stories/failures/definitions.rs::a_command_of_another_type_of_the_model_s_aggregate_name_fails_the_step --> A command's name
 is its tag (upstream's `_tag`), and a decision's is its command's, as upstream's is: the name reports, proofs and
-problems give it. <!-- test: tests/platform/dynamic/stories.rs::a_derived_message_tagged_apart_from_its_name_is_named_by_its_tag --> <!-- test: tests/verification/decisions/definition.rs::a_command_has_one_decider --> <!-- test: tests/verification/decisions/verifying.rs::verify_runs_a_decisions_command_like_any_other --> <!-- test: prove/tests/account_proof.rs::the_account_is_proved_as_far_as_it_holds -->
+problems give it. <!-- test: tests/platform/dynamic/stories.rs::a_derived_message_tagged_apart_from_its_name_is_named_by_its_tag --> <!-- test: tests/verification/decisions/definition.rs::a_command_has_one_decider --> <!-- test: tests/verification/decisions/verifying.rs::verify_runs_a_decisions_command_like_any_other --> <!-- test: tests/account_proof.rs::the_account_is_proved_as_far_as_it_holds -->
 
 `build` checks the declaration and returns every problem in a `DefinitionError`, each a `DefinitionProblem` (its
 `Display` is the message). <!-- test: tests/stories/failures/definitions.rs::a_declaration_lists_every_problem --> <!-- test: src/definition/tests.rs::name_and_duplicate_problems_name_the_clash --> A name is one type: two
@@ -183,6 +183,18 @@ policy finds the model's own blocks. <!-- test: tests/stories/failures/reads.rs:
 a model rule's or a query handler's, the read finds nothing, and what read it dies of it: `Verify` stops with the rule's death (`the rule
 Readers.NoTwinState read what the model does not hold: the model Readers has an aggregate Account of another
 type`), and the query dies (`AccountGlance died: the model Blind has no view AccountHolder`). <!-- test: tests/stories/failures/reads.rs::a_rule_that_reads_what_the_model_does_not_hold_dies_of_it --> <!-- test: tests/runs/saga_runs.rs::a_rule_that_reads_a_run_of_another_saga_of_its_name_dies --> <!-- test: tests/bank/asks.rs::a_query_whose_handler_reads_a_view_the_model_does_not_hold_dies_of_it -->
+
+## Features
+
+- `derive` (on by default): `#[derive(Message)]`, `#[derive(Symbolic)]`, `#[derive(Block)]` and the derives of the
+  blocks that only declare, and `#[story]`.
+- `prove`: the prover, module `prove`: `Prove`, a `Prover` for `Verify` that runs the domain's own code
+  symbolically, with z3 (see [Proving an aggregate's rules](docs/proving-rules.md) and [the prover](prove/README.md)).
+  It needs `panic = "unwind"`, the default (under `panic = "abort"` it does not compile), and a target z3 publishes
+  a prebuilt library for: Linux (glibc), macOS or Windows, on x86-64 or arm64; not wasm32. Its first build
+  downloads that library (about 67 MB), so docs.rs, which builds offline, does not document it.
+- `wasm`: the JavaScript binding that [wasm/](wasm/README.md) builds into an npm package, which runs upstream's own
+  tests against this runtime. It is not a Rust API.
 
 ## Guide
 

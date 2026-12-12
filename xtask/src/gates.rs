@@ -1,6 +1,7 @@
 //! `cargo xtask gates [fast|full]`: every check, one heavy command at a time, each one's result
 //! on a line of its own, and last `GATES: PASS (tier)` or `GATES: FAIL (the failed checks)`.
 
+use crate::expected::{self, Expected};
 use crate::process::{cargo, logged};
 use crate::rules::{self, Found};
 use crate::tree::{Snapshot, mark_passed};
@@ -33,17 +34,13 @@ impl Outcome {
 /// The checks that failed so far.
 #[derive(Default)]
 pub(crate) struct Gate {
-    failed: Vec<&'static str>,
+    failed: Vec<String>,
 }
 
 impl Gate {
     /// Says how the check `name` ended. A check that could not run (its command could not be
     /// started, a file it reads is missing) failed.
-    pub(crate) fn record(
-        &mut self,
-        name: &'static str,
-        outcome: Fallible<Outcome>,
-    ) -> Fallible<()> {
+    pub(crate) fn record(&mut self, name: &str, outcome: Fallible<Outcome>) -> Fallible<()> {
         let outcome =
             outcome.unwrap_or_else(|error| Outcome::of(false, format!("could not run: {error}")));
         say(format!("{name}: {}", outcome.detail))?;
@@ -51,7 +48,7 @@ impl Gate {
             say(format!("  {problem}"))?;
         }
         if !outcome.passed {
-            self.failed.push(name);
+            self.failed.push(name.to_string());
         }
         Ok(())
     }
@@ -96,26 +93,27 @@ fn check(tier: Tier, gate: &mut Gate) -> Fallible<()> {
     )?;
     gate.record("doc-blocks", docs::blocks(&files).map(|found| Outcome::found(found, "SOUND")))?;
     gate.record("fmt", plain("fmt", ["fmt", "--all", "--check"]))?;
-    gate.record("test", test())?;
+    for features in &FEATURES {
+        gate.record(&features.check("test"), test(features))?;
+    }
     gate.record("refusals", refused())?;
     gate.record(
         "claims",
         traced::claims(&files, started)
             .map(|(found, tags)| counted(found, tags, "tags", "RESIDUE")),
     )?;
-    gate.record("clippy", clippy_forbidding())?;
-    gate.record(
-        "clippy-wasm-host",
-        clippy("clippy-wasm-host", &["--package", WASM, "--all-targets"]),
-    )?;
-    gate.record(
-        "clippy-wasm",
-        clippy(
-            "clippy-wasm",
-            &["--manifest-path", "wasm/Cargo.toml", "--target", "wasm32-unknown-unknown"],
-        ),
-    )?;
-    gate.record("doc", doc())?;
+    for features in &FEATURES {
+        let name = features.check("clippy");
+        gate.record(&name, clippy_forbidding(&name, features))?;
+    }
+    gate.record("clippy-wasm-host", clippy("clippy-wasm-host", &BINDING))?;
+    let on_wasm32 = [&BINDING[..], &["--target", "wasm32-unknown-unknown"]].concat();
+    gate.record("clippy-wasm", clippy("clippy-wasm", &on_wasm32))?;
+    for features in &FEATURES {
+        let name = features.check("doc");
+        gate.record(&name, doc(&name, &features.args()))?;
+    }
+    gate.record("doc-wasm", doc("doc-wasm", &BINDING))?;
     gate.record("public-api", api::check())?;
     if tier == Tier::Full {
         if wasm::run(gate)? {
@@ -170,9 +168,46 @@ fn plain<'a>(name: &str, args: impl IntoIterator<Item = &'a str>) -> Fallible<Ou
     Ok(Outcome::of(ran.succeeded(), ran.exit()))
 }
 
-/// The workspace's tests, and the sum of their `test result` lines.
-fn test() -> Fallible<Outcome> {
-    let ran = logged("test", cargo(["test", "-j4", "--workspace", "--no-fail-fast"])?)?;
+/// A set of the main crate's features the workspace is tested, linted and documented with, each
+/// in runs of its own. The wasm binding is left out of them: it turns `wasm` on, and is linted
+/// and documented in runs of its own (`BINDING`).
+pub(crate) struct Features {
+    /// Its name: its key in `[tests]` of `xtask/expected.toml`, and its runs' (`test-prove`)
+    /// but the default's (`test`).
+    name: &'static str,
+    /// The feature of the main crate it turns on.
+    feature: Option<&'static str>,
+}
+
+/// The default features, then the prover's: its tests are the default ones and its own.
+pub(crate) const FEATURES: [Features; 2] = [
+    Features { name: "default", feature: None },
+    Features { name: "prove", feature: Some("alchemy-domain-test/prove") },
+];
+
+impl Features {
+    /// What its run of `check` is called.
+    pub(crate) fn check(&self, check: &str) -> String {
+        match self.feature {
+            None => check.to_string(),
+            Some(_) => format!("{check}-{}", self.name),
+        }
+    }
+
+    /// Cargo's arguments that pick the packages and the features.
+    fn args(&self) -> Vec<&'static str> {
+        let mut args = vec!["--workspace", "--exclude", WASM];
+        args.extend(self.feature.iter().flat_map(|feature| ["--features", feature]));
+        args
+    }
+}
+
+/// The workspace's tests with `features`, and the sum of their `test result` lines: it passes
+/// when they pass, and as many pass as `xtask/expected.toml` pins, so no test goes unrun unseen.
+fn test(features: &Features) -> Fallible<Outcome> {
+    let name = features.check("test");
+    let args = [&["test", "-j4"][..], &features.args(), &["--no-fail-fast"]].concat();
+    let ran = logged(&name, cargo(args)?)?;
     let mut sums = [0_u64; 3];
     for line in ran.output()?.lines().filter(|line| line.starts_with("test result:")) {
         let words: Vec<&str> = line.split_whitespace().collect();
@@ -183,26 +218,50 @@ fn test() -> Fallible<Outcome> {
         }
     }
     let [passed, failed, ignored] = sums;
-    Ok(Outcome::of(
+    let pinned = Expected::read()?.count(&["tests", features.name])?;
+    let mut outcome = Outcome::of(
         ran.succeeded(),
         format!("{} {passed} passed {failed} failed {ignored} ignored", ran.exit()),
-    ))
+    );
+    if i64::try_from(passed)? != pinned {
+        outcome.passed = false;
+        outcome.problems.push(format!(
+            "{name}: {passed} passed, pinned {pinned}: a change to the tests changes tests.{} in \
+             {}, in the same commit",
+            features.name,
+            expected::PATH,
+        ));
+    }
+    Ok(outcome)
 }
 
-/// The wasm binding's package. wasm-bindgen 0.2.130 expands its `extern "C"` import blocks with
-/// an allow of `clippy::all`, `clippy::nursery`, `clippy::pedantic` and `clippy::restriction`,
-/// which a forbidden clippy lint refuses (E0453): the binding is linted at the workspace's `deny`.
+/// The wasm binding's package, the cdylib of the main crate's feature `wasm`.
 const WASM: &str = "alchemy-domain-test-wasm";
 
-/// Clippy on every crate but the wasm binding, each lint the workspace denies forbidden: an
-/// `allow` or `expect` of one in the source is a compile error (E0453), not a quiet exception.
-fn clippy_forbidding() -> Fallible<Outcome> {
+/// Cargo's arguments that pick the wasm binding: the main crate with its feature `wasm`, and its
+/// cdylib with `testPanic`. wasm-bindgen 0.2.130 expands its `extern "C"` import blocks with an
+/// allow of `clippy::all`, `clippy::nursery`, `clippy::pedantic` and `clippy::restriction`, which
+/// a forbidden clippy lint refuses (E0453): the binding is linted at the workspace's `deny`.
+const BINDING: [&str; 6] = [
+    "--package",
+    "alchemy-domain-test",
+    "--package",
+    WASM,
+    "--features",
+    "alchemy-domain-test/wasm,alchemy-domain-test-wasm/test-panic",
+];
+
+/// Clippy on every crate but the wasm binding, with `features`, each lint the workspace denies
+/// forbidden: an `allow` or `expect` of one in the source is a compile error (E0453), not a quiet
+/// exception.
+fn clippy_forbidding(name: &str, features: &Features) -> Fallible<Outcome> {
     let lints = rules::denied_clippy_lints()?;
-    let mut args = vec!["--workspace", "--exclude", WASM, "--all-targets", "--"];
+    let mut args = features.args();
+    args.extend(["--all-targets", "--"]);
     for lint in &lints {
         args.extend(["--forbid", lint.as_str()]);
     }
-    let mut outcome = clippy("clippy", &args)?;
+    let mut outcome = clippy(name, &args)?;
     outcome.detail = format!("{} forbidden={}", outcome.detail, lints.len());
     Ok(outcome)
 }
@@ -214,10 +273,10 @@ fn clippy(name: &str, args: &[&str]) -> Fallible<Outcome> {
     Ok(Outcome::of(ran.succeeded() && warnings == 0, format!("{} warnings={warnings}", ran.exit())))
 }
 
-/// The workspace's docs, any rustdoc warning an error.
-fn doc() -> Fallible<Outcome> {
-    let mut doc = cargo(["doc", "-j4", "--workspace", "--no-deps"])?;
+/// The docs of the packages `args` picks, any rustdoc warning an error.
+fn doc(name: &str, args: &[&str]) -> Fallible<Outcome> {
+    let mut doc = cargo([&["doc", "-j4", "--no-deps"][..], args].concat())?;
     doc.env("RUSTDOCFLAGS", "-D warnings");
-    let ran = logged("doc", doc)?;
+    let ran = logged(name, doc)?;
     Ok(Outcome::of(ran.succeeded(), ran.exit()))
 }

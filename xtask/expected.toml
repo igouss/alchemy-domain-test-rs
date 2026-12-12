@@ -1,19 +1,32 @@
-# The numbers `cargo xtask gates` holds a run to, exactly: the size of each published crate's public
-# API (the fast tier), and the wasm smoke test's and the conformance run's counts (the full tier). A change
-# to one is a change to this file, by hand, in the same commit.
+# The numbers `cargo xtask gates` holds a run to, exactly: the tests that pass with each set of
+# features, the size of each published crate's public API (the fast tier), and the wasm smoke test's
+# and the conformance run's counts (the full tier). A change to one is a change to this file, by
+# hand, in the same commit.
 
-# Each crate's snapshot in xtask/public-api/: its lines, and for the main crate its things to learn, one
-# per struct, enum, union, trait, type alias, function and macro a module declares or re-exports, the
-# prelude's left out and a derive counted with its trait (CONTRIBUTING.md).
+# The tests that pass with the default features, and with the prover's (`--features prove`): its
+# tests need it.
+[tests]
+default = 807
+prove = 873
+
+# Each listing's snapshot in xtask/public-api/: its lines, and for the main crate its things to learn,
+# one per struct, enum, union, trait, type alias, function and macro a module declares or re-exports,
+# the prelude's left out and a derive counted with its trait (xtask/README.md). A feature's listing
+# holds what it adds to the default features' API.
 [public-api.alchemy-domain-test]
 learn = 364
 lines = 5673
 
+[public-api."alchemy-domain-test+prove"]
+learn = 3
+lines = 42
+
+[public-api."alchemy-domain-test+wasm"]
+learn = 9
+lines = 257
+
 [public-api.alchemy-domain-derive]
 lines = 13
-
-[public-api.alchemy-domain-prove]
-lines = 37
 
 [smoke]
 passed = 57

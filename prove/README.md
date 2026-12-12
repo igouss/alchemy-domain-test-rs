@@ -1,22 +1,23 @@
-# alchemy-domain-prove
+# The prover: feature `prove`
 
-Proves an aggregate's rules by **running the real `decide`, `evolve` and rule code symbolically**, with z3. It
+The `prove` feature of `alchemy-domain-test` (module `alchemy_domain_test::prove`) proves an aggregate's rules by **running the real `decide`, `evolve` and rule code symbolically**, with z3. It
 runs the library's own traits: `Aggregate`, `Handles`, `Invariant`, `Transition`, `Cx` and `Envelope`. It
 does not read source. Domain code is ordinary Rust over `alchemy_domain_test::symbolic::Int` and `Str`. In a story, a test
 or production these hold concrete values. In a proof they hold z3 terms.
 
 ```text
-cargo test -j4 -p alchemy-domain-prove                  # every test below; about 25 s, 9 s of it the Cart test
-cargo test -j4 -p alchemy-domain-prove -- --nocapture   # the same, printing every proof
+cargo test -j4 --features prove                  # every test, the prover's below among them
+cargo test -j4 --features prove --test rules     # one of the prover's test binaries: account_proof, derive, lock, rules, upstream, verify
+cargo test -j4 --features prove -- --nocapture   # printing every proof
 ```
 
-## Crate layout, and why
+## Layout, and why
 
-| crate | holds | depends on |
+| crate or feature | holds | depends on |
 | --- | --- | --- |
 | `alchemy-domain-test` | `symbolic`: `Int`, `Str`, `Symbolic`, `choose`, `assume`, the `backend` seam; `verify`: `Verify` with `require_proved` and `lock`, and `verify::prover`: `Prover`, the proof reports, and how a report writes what a run did (`panic_message`; a counterexample's story steps are `story::ScriptStep`s) | nothing (feature `derive`: the derive crate) |
 | `alchemy-domain-derive` | `#[derive(Symbolic)]` (with `#[derive(Message)]` and `#[story]`), on syn | syn, quote, proc-macro2 |
-| `alchemy-domain-prove` | the explorer, the z3 backend, `Prove<A>` (a `Prover`), `Limits`, `Unsupported`, rule meanings for locks. It re-exports nothing of the library's: a proof's types are imported from `alchemy_domain_test::verify::prover`, the values from its prelude or `symbolic` | the library, `z3 =0.25.0` (`gh-release`) |
+| feature `prove` of `alchemy-domain-test`: module `prove` (src/prove/) | the explorer, the z3 backend, `Prove<A>` (a `Prover`), `Limits`, `Unsupported`, rule meanings for locks. It re-exports nothing of the library's: a proof's types are imported from `alchemy_domain_test::verify::prover`, the values from its prelude or `symbolic` | `z3 =0.25.0` (`gh-release`) |
 
 **The values live in the library, the solver does not.**
 
@@ -24,7 +25,7 @@ cargo test -j4 -p alchemy-domain-prove -- --nocapture   # the same, printing eve
   library.
 - An operation with a symbolic operand goes through `backend::Backend`, a trait the prover implements and installs
   on its thread while it runs domain code. Without one, no symbolic value can exist.
-- The other option was keeping everything in `prove/`, which would make z3 a dependency of every domain crate.
+- The other option was making z3 a dependency of the library without a feature, which would make it a dependency of every domain crate.
 - The other option was a third, dependency-free `values` crate:
   - The orphan rule needs `impl Symbolic for Redacted<T>` in the crate that defines one of the two.
   - Domain crates already depend on the library for `Aggregate`.
@@ -36,14 +37,19 @@ The seam is public and documented, not hidden: `backend::{Backend, Handle, Known
 **Proof reports live in the library too** (`Proof`, `Verdict`, `Counterexample`, `Death`, …). There is one
 verdict type: the prover produces it, and `Verify` reads it.
 
-The library keeps zero dependencies by default. z3 is a dependency of `alchemy-domain-prove` only. Its z3-sys
-build script **downloads a prebuilt Z3 from GitHub** at build time, so a clean build needs network access. `prove`
-is a workspace member, so `cargo … --workspace` builds z3. A plain `cargo test` at the root does not.
+The library keeps zero dependencies by default. z3 is a dependency of the `prove` feature only. Its z3-sys
+build script **downloads a prebuilt Z3 from GitHub** at build time (about 67 MB), so a clean build with the feature
+needs network access. Without `--features prove`, nothing builds z3, and the prover's tests are not run: the gate
+runs the workspace's tests, clippy and docs with the default features and again with `prove`.
+
+The feature needs `panic = "unwind"` (the default): a path ends by unwinding out of the domain's code, and under
+`panic = "abort"` it does not compile. And it needs a target z3 publishes a prebuilt library for: Linux (glibc),
+macOS or Windows, on x86-64 or arm64; not wasm32.
 
 ## Using it
 
 ```rust
-# use alchemy_domain_prove::Prove;
+# use alchemy_domain_test::prove::Prove;
 # use alchemy_domain_test::prelude::*;
 # use alchemy_domain_test::verify::prover::Proof;
 # use bank_domain::Account;
@@ -207,7 +213,7 @@ Dial.InRange is required to be proved, and is only checked
 - [Tests](docs/tests.md)
 - [What a proof assumes (`Proof::assumptions`)](docs/what-a-proof-assumes.md)
 - [Limits and soundness](docs/limits-and-soundness.md)
-- [Decisions (`src/decision.rs` of the library): not ported](docs/decisions-not-ported.md)
+- [Decisions (`src/decision.rs`): not ported](docs/decisions-not-ported.md)
 - [Short of upstream's prover](docs/short-of-upstreams-prover.md)
 - [Upstream's Verify tests, classified](docs/upstreams-verify-tests-classified.md)
 - [Measured timings](docs/measured-timings.md)

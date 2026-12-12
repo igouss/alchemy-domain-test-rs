@@ -1,0 +1,257 @@
+pub mod alchemy_domain_test::wasm
+pub struct alchemy_domain_test::wasm::Driven
+impl alchemy_domain_test::wasm::Driven
+pub fn alchemy_domain_test::wasm::Driven::poll(&mut self, js_sys::Function) -> core::result::Result<wasm_bindgen::JsValue, wasm_bindgen::JsValue>
+impl core::convert::From<alchemy_domain_test::wasm::Driven> for wasm_bindgen::JsValue
+pub fn wasm_bindgen::JsValue::from(alchemy_domain_test::wasm::Driven) -> Self
+impl core::fmt::Debug for alchemy_domain_test::wasm::Driven
+pub fn alchemy_domain_test::wasm::Driven::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::ops::drop::Drop for alchemy_domain_test::wasm::Driven
+pub fn alchemy_domain_test::wasm::Driven::drop(&mut self)
+impl wasm_bindgen::__rt::marker::SupportsConstructor for alchemy_domain_test::wasm::Driven
+impl wasm_bindgen::__rt::marker::SupportsInstanceProperty for alchemy_domain_test::wasm::Driven
+impl wasm_bindgen::__rt::marker::SupportsStaticProperty for alchemy_domain_test::wasm::Driven
+impl wasm_bindgen::convert::traits::FromWasmAbi for alchemy_domain_test::wasm::Driven
+pub type alchemy_domain_test::wasm::Driven::Abi = wasm_bindgen::__rt::WasmPtr<wasm_bindgen::__rt::WasmRefCell<alchemy_domain_test::wasm::Driven>>
+pub unsafe fn alchemy_domain_test::wasm::Driven::from_abi(Self::Abi) -> Self
+impl wasm_bindgen::convert::traits::IntoWasmAbi for alchemy_domain_test::wasm::Driven
+pub type alchemy_domain_test::wasm::Driven::Abi = wasm_bindgen::__rt::WasmPtr<wasm_bindgen::__rt::WasmRefCell<alchemy_domain_test::wasm::Driven>>
+pub fn alchemy_domain_test::wasm::Driven::into_abi(self) -> Self::Abi
+impl wasm_bindgen::convert::traits::LongRefFromWasmAbi for alchemy_domain_test::wasm::Driven
+pub type alchemy_domain_test::wasm::Driven::Abi = wasm_bindgen::__rt::WasmPtr<wasm_bindgen::__rt::WasmRefCell<alchemy_domain_test::wasm::Driven>>
+pub type alchemy_domain_test::wasm::Driven::Anchor = wasm_bindgen::__rt::RcRef<alchemy_domain_test::wasm::Driven>
+pub unsafe fn alchemy_domain_test::wasm::Driven::long_ref_from_abi(Self::Abi) -> Self::Anchor
+impl wasm_bindgen::convert::traits::NullableFromWasmAbi for alchemy_domain_test::wasm::Driven
+pub fn alchemy_domain_test::wasm::Driven::is_null(&Self::MaybeAbi) -> bool
+impl wasm_bindgen::convert::traits::NullableIntoWasmAbi for alchemy_domain_test::wasm::Driven
+pub fn alchemy_domain_test::wasm::Driven::null() -> Self::MaybeAbi
+impl wasm_bindgen::convert::traits::OptionFromWasmAbi for alchemy_domain_test::wasm::Driven
+pub fn alchemy_domain_test::wasm::Driven::is_none(&Self::Abi) -> bool
+impl wasm_bindgen::convert::traits::OptionIntoWasmAbi for alchemy_domain_test::wasm::Driven
+pub fn alchemy_domain_test::wasm::Driven::none() -> Self::Abi
+impl wasm_bindgen::convert::traits::RefFromWasmAbi for alchemy_domain_test::wasm::Driven
+pub type alchemy_domain_test::wasm::Driven::Abi = wasm_bindgen::__rt::WasmPtr<wasm_bindgen::__rt::WasmRefCell<alchemy_domain_test::wasm::Driven>>
+pub type alchemy_domain_test::wasm::Driven::Anchor = wasm_bindgen::__rt::RcRef<alchemy_domain_test::wasm::Driven>
+pub unsafe fn alchemy_domain_test::wasm::Driven::ref_from_abi(Self::Abi) -> Self::Anchor
+impl wasm_bindgen::convert::traits::RefMutFromWasmAbi for alchemy_domain_test::wasm::Driven
+pub type alchemy_domain_test::wasm::Driven::Abi = wasm_bindgen::__rt::WasmPtr<wasm_bindgen::__rt::WasmRefCell<alchemy_domain_test::wasm::Driven>>
+pub type alchemy_domain_test::wasm::Driven::Anchor = wasm_bindgen::__rt::RcRefMut<alchemy_domain_test::wasm::Driven>
+pub unsafe fn alchemy_domain_test::wasm::Driven::ref_mut_from_abi(Self::Abi) -> Self::Anchor
+impl wasm_bindgen::convert::traits::TryFromJsValue for alchemy_domain_test::wasm::Driven
+pub fn alchemy_domain_test::wasm::Driven::try_from_js_value(wasm_bindgen::JsValue) -> core::result::Result<Self, wasm_bindgen::JsValue>
+pub fn alchemy_domain_test::wasm::Driven::try_from_js_value_ref(&wasm_bindgen::JsValue) -> core::option::Option<Self>
+impl wasm_bindgen::convert::traits::VectorFromWasmAbi for alchemy_domain_test::wasm::Driven
+pub type alchemy_domain_test::wasm::Driven::Abi = <alloc::boxed::Box<[wasm_bindgen::JsValue]> as wasm_bindgen::convert::traits::FromWasmAbi>::Abi
+pub unsafe fn alchemy_domain_test::wasm::Driven::vector_from_abi(Self::Abi) -> alloc::boxed::Box<[alchemy_domain_test::wasm::Driven]>
+impl wasm_bindgen::convert::traits::VectorIntoWasmAbi for alchemy_domain_test::wasm::Driven
+pub type alchemy_domain_test::wasm::Driven::Abi = <alloc::boxed::Box<[wasm_bindgen::JsValue]> as wasm_bindgen::convert::traits::IntoWasmAbi>::Abi
+pub fn alchemy_domain_test::wasm::Driven::vector_into_abi(alloc::boxed::Box<[alchemy_domain_test::wasm::Driven]>) -> Self::Abi
+impl wasm_bindgen::describe::WasmDescribe for alchemy_domain_test::wasm::Driven
+pub fn alchemy_domain_test::wasm::Driven::describe()
+impl wasm_bindgen::describe::WasmDescribeVector for alchemy_domain_test::wasm::Driven
+pub fn alchemy_domain_test::wasm::Driven::describe_vector()
+pub struct alchemy_domain_test::wasm::Fx
+impl alchemy_domain_test::wasm::Fx
+pub fn alchemy_domain_test::wasm::Fx::call(&self, &wasm_bindgen::JsValue, &wasm_bindgen::JsValue, &wasm_bindgen::JsValue) -> js_sys::Promise
+pub fn alchemy_domain_test::wasm::Fx::compact(&self, &wasm_bindgen::JsValue, &wasm_bindgen::JsValue, &wasm_bindgen::JsValue) -> js_sys::Promise
+pub fn alchemy_domain_test::wasm::Fx::interrupt(&self, &wasm_bindgen::JsValue, &wasm_bindgen::JsValue) -> js_sys::Promise
+pub fn alchemy_domain_test::wasm::Fx::interrupted(&self) -> js_sys::Promise
+pub fn alchemy_domain_test::wasm::Fx::now(&self) -> js_sys::Promise
+pub fn alchemy_domain_test::wasm::Fx::open(&self, &wasm_bindgen::JsValue) -> js_sys::Promise
+pub fn alchemy_domain_test::wasm::Fx::result(&self, &wasm_bindgen::JsValue, &wasm_bindgen::JsValue) -> js_sys::Promise
+pub fn alchemy_domain_test::wasm::Fx::rewrite(&self, &wasm_bindgen::JsValue, &wasm_bindgen::JsValue, &wasm_bindgen::JsValue, &wasm_bindgen::JsValue, &wasm_bindgen::JsValue) -> js_sys::Promise
+pub fn alchemy_domain_test::wasm::Fx::schedule(&self, &wasm_bindgen::JsValue, &wasm_bindgen::JsValue, &wasm_bindgen::JsValue) -> js_sys::Promise
+pub fn alchemy_domain_test::wasm::Fx::seal(&self, &wasm_bindgen::JsValue, &wasm_bindgen::JsValue) -> js_sys::Promise
+pub fn alchemy_domain_test::wasm::Fx::send(&self, &wasm_bindgen::JsValue, &wasm_bindgen::JsValue, &wasm_bindgen::JsValue) -> js_sys::Promise
+pub fn alchemy_domain_test::wasm::Fx::settle(&self, &wasm_bindgen::JsValue) -> js_sys::Promise
+pub fn alchemy_domain_test::wasm::Fx::shred(&self, &wasm_bindgen::JsValue) -> js_sys::Promise
+pub fn alchemy_domain_test::wasm::Fx::signal(&self, &wasm_bindgen::JsValue, &wasm_bindgen::JsValue, &wasm_bindgen::JsValue, &wasm_bindgen::JsValue) -> js_sys::Promise
+pub fn alchemy_domain_test::wasm::Fx::sleep(&self, &wasm_bindgen::JsValue) -> js_sys::Promise
+pub fn alchemy_domain_test::wasm::Fx::span(&self) -> wasm_bindgen::JsValue
+pub fn alchemy_domain_test::wasm::Fx::start(&self, &wasm_bindgen::JsValue, &wasm_bindgen::JsValue, &wasm_bindgen::JsValue) -> js_sys::Promise
+pub fn alchemy_domain_test::wasm::Fx::state(&self, &wasm_bindgen::JsValue, &wasm_bindgen::JsValue) -> js_sys::Promise
+pub fn alchemy_domain_test::wasm::Fx::status(&self, &wasm_bindgen::JsValue, &wasm_bindgen::JsValue) -> js_sys::Promise
+pub fn alchemy_domain_test::wasm::Fx::unschedule(&self, &wasm_bindgen::JsValue, &wasm_bindgen::JsValue, &wasm_bindgen::JsValue) -> js_sys::Promise
+pub fn alchemy_domain_test::wasm::Fx::view(&self, &wasm_bindgen::JsValue, &wasm_bindgen::JsValue) -> js_sys::Promise
+pub fn alchemy_domain_test::wasm::Fx::wait(&self, &wasm_bindgen::JsValue) -> js_sys::Promise
+pub fn alchemy_domain_test::wasm::Fx::wait_for(&self, &wasm_bindgen::JsValue, &wasm_bindgen::JsValue) -> js_sys::Promise
+pub fn alchemy_domain_test::wasm::Fx::within(&self, &wasm_bindgen::JsValue) -> core::result::Result<alchemy_domain_test::wasm::Fx, wasm_bindgen::JsValue>
+impl core::convert::From<alchemy_domain_test::wasm::Fx> for wasm_bindgen::JsValue
+pub fn wasm_bindgen::JsValue::from(alchemy_domain_test::wasm::Fx) -> Self
+impl core::fmt::Debug for alchemy_domain_test::wasm::Fx
+pub fn alchemy_domain_test::wasm::Fx::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl wasm_bindgen::__rt::marker::SupportsConstructor for alchemy_domain_test::wasm::Fx
+impl wasm_bindgen::__rt::marker::SupportsInstanceProperty for alchemy_domain_test::wasm::Fx
+impl wasm_bindgen::__rt::marker::SupportsStaticProperty for alchemy_domain_test::wasm::Fx
+impl wasm_bindgen::convert::traits::FromWasmAbi for alchemy_domain_test::wasm::Fx
+pub type alchemy_domain_test::wasm::Fx::Abi = wasm_bindgen::__rt::WasmPtr<wasm_bindgen::__rt::WasmRefCell<alchemy_domain_test::wasm::Fx>>
+pub unsafe fn alchemy_domain_test::wasm::Fx::from_abi(Self::Abi) -> Self
+impl wasm_bindgen::convert::traits::IntoWasmAbi for alchemy_domain_test::wasm::Fx
+pub type alchemy_domain_test::wasm::Fx::Abi = wasm_bindgen::__rt::WasmPtr<wasm_bindgen::__rt::WasmRefCell<alchemy_domain_test::wasm::Fx>>
+pub fn alchemy_domain_test::wasm::Fx::into_abi(self) -> Self::Abi
+impl wasm_bindgen::convert::traits::LongRefFromWasmAbi for alchemy_domain_test::wasm::Fx
+pub type alchemy_domain_test::wasm::Fx::Abi = wasm_bindgen::__rt::WasmPtr<wasm_bindgen::__rt::WasmRefCell<alchemy_domain_test::wasm::Fx>>
+pub type alchemy_domain_test::wasm::Fx::Anchor = wasm_bindgen::__rt::RcRef<alchemy_domain_test::wasm::Fx>
+pub unsafe fn alchemy_domain_test::wasm::Fx::long_ref_from_abi(Self::Abi) -> Self::Anchor
+impl wasm_bindgen::convert::traits::NullableFromWasmAbi for alchemy_domain_test::wasm::Fx
+pub fn alchemy_domain_test::wasm::Fx::is_null(&Self::MaybeAbi) -> bool
+impl wasm_bindgen::convert::traits::NullableIntoWasmAbi for alchemy_domain_test::wasm::Fx
+pub fn alchemy_domain_test::wasm::Fx::null() -> Self::MaybeAbi
+impl wasm_bindgen::convert::traits::OptionFromWasmAbi for alchemy_domain_test::wasm::Fx
+pub fn alchemy_domain_test::wasm::Fx::is_none(&Self::Abi) -> bool
+impl wasm_bindgen::convert::traits::OptionIntoWasmAbi for alchemy_domain_test::wasm::Fx
+pub fn alchemy_domain_test::wasm::Fx::none() -> Self::Abi
+impl wasm_bindgen::convert::traits::RefFromWasmAbi for alchemy_domain_test::wasm::Fx
+pub type alchemy_domain_test::wasm::Fx::Abi = wasm_bindgen::__rt::WasmPtr<wasm_bindgen::__rt::WasmRefCell<alchemy_domain_test::wasm::Fx>>
+pub type alchemy_domain_test::wasm::Fx::Anchor = wasm_bindgen::__rt::RcRef<alchemy_domain_test::wasm::Fx>
+pub unsafe fn alchemy_domain_test::wasm::Fx::ref_from_abi(Self::Abi) -> Self::Anchor
+impl wasm_bindgen::convert::traits::RefMutFromWasmAbi for alchemy_domain_test::wasm::Fx
+pub type alchemy_domain_test::wasm::Fx::Abi = wasm_bindgen::__rt::WasmPtr<wasm_bindgen::__rt::WasmRefCell<alchemy_domain_test::wasm::Fx>>
+pub type alchemy_domain_test::wasm::Fx::Anchor = wasm_bindgen::__rt::RcRefMut<alchemy_domain_test::wasm::Fx>
+pub unsafe fn alchemy_domain_test::wasm::Fx::ref_mut_from_abi(Self::Abi) -> Self::Anchor
+impl wasm_bindgen::convert::traits::TryFromJsValue for alchemy_domain_test::wasm::Fx
+pub fn alchemy_domain_test::wasm::Fx::try_from_js_value(wasm_bindgen::JsValue) -> core::result::Result<Self, wasm_bindgen::JsValue>
+pub fn alchemy_domain_test::wasm::Fx::try_from_js_value_ref(&wasm_bindgen::JsValue) -> core::option::Option<Self>
+impl wasm_bindgen::convert::traits::VectorFromWasmAbi for alchemy_domain_test::wasm::Fx
+pub type alchemy_domain_test::wasm::Fx::Abi = <alloc::boxed::Box<[wasm_bindgen::JsValue]> as wasm_bindgen::convert::traits::FromWasmAbi>::Abi
+pub unsafe fn alchemy_domain_test::wasm::Fx::vector_from_abi(Self::Abi) -> alloc::boxed::Box<[alchemy_domain_test::wasm::Fx]>
+impl wasm_bindgen::convert::traits::VectorIntoWasmAbi for alchemy_domain_test::wasm::Fx
+pub type alchemy_domain_test::wasm::Fx::Abi = <alloc::boxed::Box<[wasm_bindgen::JsValue]> as wasm_bindgen::convert::traits::IntoWasmAbi>::Abi
+pub fn alchemy_domain_test::wasm::Fx::vector_into_abi(alloc::boxed::Box<[alchemy_domain_test::wasm::Fx]>) -> Self::Abi
+impl wasm_bindgen::describe::WasmDescribe for alchemy_domain_test::wasm::Fx
+pub fn alchemy_domain_test::wasm::Fx::describe()
+impl wasm_bindgen::describe::WasmDescribeVector for alchemy_domain_test::wasm::Fx
+pub fn alchemy_domain_test::wasm::Fx::describe_vector()
+pub struct alchemy_domain_test::wasm::JsHost
+impl alchemy_domain_test::wasm::JsHost
+pub fn alchemy_domain_test::wasm::JsHost::advance(&self, &wasm_bindgen::JsValue) -> core::result::Result<(), wasm_bindgen::JsValue>
+pub fn alchemy_domain_test::wasm::JsHost::commits(&self) -> core::result::Result<js_sys::Array, wasm_bindgen::JsValue>
+pub fn alchemy_domain_test::wasm::JsHost::deaths(&self) -> core::result::Result<js_sys::Array, wasm_bindgen::JsValue>
+pub fn alchemy_domain_test::wasm::JsHost::failures(&self) -> core::result::Result<js_sys::Array, wasm_bindgen::JsValue>
+pub fn alchemy_domain_test::wasm::JsHost::next_wake(&self) -> core::result::Result<wasm_bindgen::JsValue, wasm_bindgen::JsValue>
+pub fn alchemy_domain_test::wasm::JsHost::now(&self) -> core::result::Result<wasm_bindgen::JsValue, wasm_bindgen::JsValue>
+pub fn alchemy_domain_test::wasm::JsHost::set_clock(&self, &wasm_bindgen::JsValue) -> core::result::Result<wasm_bindgen::JsValue, wasm_bindgen::JsValue>
+pub fn alchemy_domain_test::wasm::JsHost::settle(&self) -> js_sys::Promise
+impl alchemy_domain_test::wasm::JsHost
+pub fn alchemy_domain_test::wasm::JsHost::close(&self) -> core::result::Result<(), wasm_bindgen::JsValue>
+impl alchemy_domain_test::wasm::JsHost
+pub fn alchemy_domain_test::wasm::JsHost::compact(&self, &wasm_bindgen::JsValue, &wasm_bindgen::JsValue, &wasm_bindgen::JsValue, &wasm_bindgen::JsValue) -> core::result::Result<wasm_bindgen::JsValue, wasm_bindgen::JsValue>
+pub fn alchemy_domain_test::wasm::JsHost::rewrite(&self, &wasm_bindgen::JsValue, &wasm_bindgen::JsValue, &wasm_bindgen::JsValue, &wasm_bindgen::JsValue, &wasm_bindgen::JsValue) -> core::result::Result<wasm_bindgen::JsValue, wasm_bindgen::JsValue>
+pub fn alchemy_domain_test::wasm::JsHost::rewritten(&self, &wasm_bindgen::JsValue) -> core::result::Result<wasm_bindgen::JsValue, wasm_bindgen::JsValue>
+impl alchemy_domain_test::wasm::JsHost
+pub fn alchemy_domain_test::wasm::JsHost::entries(&self, &wasm_bindgen::JsValue, &wasm_bindgen::JsValue) -> core::result::Result<js_sys::Array, wasm_bindgen::JsValue>
+pub fn alchemy_domain_test::wasm::JsHost::events(&self, &wasm_bindgen::JsValue, &wasm_bindgen::JsValue) -> core::result::Result<js_sys::Array, wasm_bindgen::JsValue>
+pub fn alchemy_domain_test::wasm::JsHost::query(&self, &wasm_bindgen::JsValue, &wasm_bindgen::JsValue, &wasm_bindgen::JsValue) -> core::result::Result<wasm_bindgen::JsValue, wasm_bindgen::JsValue>
+pub fn alchemy_domain_test::wasm::JsHost::state(&self, &wasm_bindgen::JsValue, &wasm_bindgen::JsValue) -> core::result::Result<wasm_bindgen::JsValue, wasm_bindgen::JsValue>
+pub fn alchemy_domain_test::wasm::JsHost::version(&self, &wasm_bindgen::JsValue, &wasm_bindgen::JsValue) -> core::result::Result<wasm_bindgen::JsValue, wasm_bindgen::JsValue>
+pub fn alchemy_domain_test::wasm::JsHost::view(&self, &wasm_bindgen::JsValue, &wasm_bindgen::JsValue) -> core::result::Result<wasm_bindgen::JsValue, wasm_bindgen::JsValue>
+impl alchemy_domain_test::wasm::JsHost
+pub fn alchemy_domain_test::wasm::JsHost::interrupt(&self, &wasm_bindgen::JsValue, &wasm_bindgen::JsValue) -> core::result::Result<(), wasm_bindgen::JsValue>
+pub fn alchemy_domain_test::wasm::JsHost::result(&self, &wasm_bindgen::JsValue, &wasm_bindgen::JsValue) -> js_sys::Promise
+pub fn alchemy_domain_test::wasm::JsHost::signal(&self, &wasm_bindgen::JsValue, &wasm_bindgen::JsValue, &wasm_bindgen::JsValue, &wasm_bindgen::JsValue) -> core::result::Result<(), wasm_bindgen::JsValue>
+pub fn alchemy_domain_test::wasm::JsHost::start(&self, &wasm_bindgen::JsValue, &wasm_bindgen::JsValue, &wasm_bindgen::JsValue, &wasm_bindgen::JsValue) -> core::result::Result<wasm_bindgen::JsValue, wasm_bindgen::JsValue>
+pub fn alchemy_domain_test::wasm::JsHost::status(&self, &wasm_bindgen::JsValue, &wasm_bindgen::JsValue) -> core::result::Result<wasm_bindgen::JsValue, wasm_bindgen::JsValue>
+impl alchemy_domain_test::wasm::JsHost
+pub fn alchemy_domain_test::wasm::JsHost::schedule(&self, &wasm_bindgen::JsValue, &wasm_bindgen::JsValue) -> core::result::Result<wasm_bindgen::JsValue, wasm_bindgen::JsValue>
+pub fn alchemy_domain_test::wasm::JsHost::send(&self, &wasm_bindgen::JsValue, &wasm_bindgen::JsValue) -> core::result::Result<wasm_bindgen::JsValue, wasm_bindgen::JsValue>
+pub fn alchemy_domain_test::wasm::JsHost::unschedule(&self, &wasm_bindgen::JsValue, &wasm_bindgen::JsValue, &wasm_bindgen::JsValue, &wasm_bindgen::JsValue) -> core::result::Result<wasm_bindgen::JsValue, wasm_bindgen::JsValue>
+impl core::convert::From<alchemy_domain_test::wasm::JsHost> for wasm_bindgen::JsValue
+pub fn wasm_bindgen::JsValue::from(alchemy_domain_test::wasm::JsHost) -> Self
+impl core::fmt::Debug for alchemy_domain_test::wasm::JsHost
+pub fn alchemy_domain_test::wasm::JsHost::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl wasm_bindgen::__rt::marker::SupportsConstructor for alchemy_domain_test::wasm::JsHost
+impl wasm_bindgen::__rt::marker::SupportsInstanceProperty for alchemy_domain_test::wasm::JsHost
+impl wasm_bindgen::__rt::marker::SupportsStaticProperty for alchemy_domain_test::wasm::JsHost
+impl wasm_bindgen::convert::traits::FromWasmAbi for alchemy_domain_test::wasm::JsHost
+pub type alchemy_domain_test::wasm::JsHost::Abi = wasm_bindgen::__rt::WasmPtr<wasm_bindgen::__rt::WasmRefCell<alchemy_domain_test::wasm::JsHost>>
+pub unsafe fn alchemy_domain_test::wasm::JsHost::from_abi(Self::Abi) -> Self
+impl wasm_bindgen::convert::traits::IntoWasmAbi for alchemy_domain_test::wasm::JsHost
+pub type alchemy_domain_test::wasm::JsHost::Abi = wasm_bindgen::__rt::WasmPtr<wasm_bindgen::__rt::WasmRefCell<alchemy_domain_test::wasm::JsHost>>
+pub fn alchemy_domain_test::wasm::JsHost::into_abi(self) -> Self::Abi
+impl wasm_bindgen::convert::traits::LongRefFromWasmAbi for alchemy_domain_test::wasm::JsHost
+pub type alchemy_domain_test::wasm::JsHost::Abi = wasm_bindgen::__rt::WasmPtr<wasm_bindgen::__rt::WasmRefCell<alchemy_domain_test::wasm::JsHost>>
+pub type alchemy_domain_test::wasm::JsHost::Anchor = wasm_bindgen::__rt::RcRef<alchemy_domain_test::wasm::JsHost>
+pub unsafe fn alchemy_domain_test::wasm::JsHost::long_ref_from_abi(Self::Abi) -> Self::Anchor
+impl wasm_bindgen::convert::traits::NullableFromWasmAbi for alchemy_domain_test::wasm::JsHost
+pub fn alchemy_domain_test::wasm::JsHost::is_null(&Self::MaybeAbi) -> bool
+impl wasm_bindgen::convert::traits::NullableIntoWasmAbi for alchemy_domain_test::wasm::JsHost
+pub fn alchemy_domain_test::wasm::JsHost::null() -> Self::MaybeAbi
+impl wasm_bindgen::convert::traits::OptionFromWasmAbi for alchemy_domain_test::wasm::JsHost
+pub fn alchemy_domain_test::wasm::JsHost::is_none(&Self::Abi) -> bool
+impl wasm_bindgen::convert::traits::OptionIntoWasmAbi for alchemy_domain_test::wasm::JsHost
+pub fn alchemy_domain_test::wasm::JsHost::none() -> Self::Abi
+impl wasm_bindgen::convert::traits::RefFromWasmAbi for alchemy_domain_test::wasm::JsHost
+pub type alchemy_domain_test::wasm::JsHost::Abi = wasm_bindgen::__rt::WasmPtr<wasm_bindgen::__rt::WasmRefCell<alchemy_domain_test::wasm::JsHost>>
+pub type alchemy_domain_test::wasm::JsHost::Anchor = wasm_bindgen::__rt::RcRef<alchemy_domain_test::wasm::JsHost>
+pub unsafe fn alchemy_domain_test::wasm::JsHost::ref_from_abi(Self::Abi) -> Self::Anchor
+impl wasm_bindgen::convert::traits::RefMutFromWasmAbi for alchemy_domain_test::wasm::JsHost
+pub type alchemy_domain_test::wasm::JsHost::Abi = wasm_bindgen::__rt::WasmPtr<wasm_bindgen::__rt::WasmRefCell<alchemy_domain_test::wasm::JsHost>>
+pub type alchemy_domain_test::wasm::JsHost::Anchor = wasm_bindgen::__rt::RcRefMut<alchemy_domain_test::wasm::JsHost>
+pub unsafe fn alchemy_domain_test::wasm::JsHost::ref_mut_from_abi(Self::Abi) -> Self::Anchor
+impl wasm_bindgen::convert::traits::TryFromJsValue for alchemy_domain_test::wasm::JsHost
+pub fn alchemy_domain_test::wasm::JsHost::try_from_js_value(wasm_bindgen::JsValue) -> core::result::Result<Self, wasm_bindgen::JsValue>
+pub fn alchemy_domain_test::wasm::JsHost::try_from_js_value_ref(&wasm_bindgen::JsValue) -> core::option::Option<Self>
+impl wasm_bindgen::convert::traits::VectorFromWasmAbi for alchemy_domain_test::wasm::JsHost
+pub type alchemy_domain_test::wasm::JsHost::Abi = <alloc::boxed::Box<[wasm_bindgen::JsValue]> as wasm_bindgen::convert::traits::FromWasmAbi>::Abi
+pub unsafe fn alchemy_domain_test::wasm::JsHost::vector_from_abi(Self::Abi) -> alloc::boxed::Box<[alchemy_domain_test::wasm::JsHost]>
+impl wasm_bindgen::convert::traits::VectorIntoWasmAbi for alchemy_domain_test::wasm::JsHost
+pub type alchemy_domain_test::wasm::JsHost::Abi = <alloc::boxed::Box<[wasm_bindgen::JsValue]> as wasm_bindgen::convert::traits::IntoWasmAbi>::Abi
+pub fn alchemy_domain_test::wasm::JsHost::vector_into_abi(alloc::boxed::Box<[alchemy_domain_test::wasm::JsHost]>) -> Self::Abi
+impl wasm_bindgen::describe::WasmDescribe for alchemy_domain_test::wasm::JsHost
+pub fn alchemy_domain_test::wasm::JsHost::describe()
+impl wasm_bindgen::describe::WasmDescribeVector for alchemy_domain_test::wasm::JsHost
+pub fn alchemy_domain_test::wasm::JsHost::describe_vector()
+pub struct alchemy_domain_test::wasm::JsModel
+impl alchemy_domain_test::wasm::JsModel
+pub fn alchemy_domain_test::wasm::JsModel::name(&self) -> alloc::string::String
+impl core::convert::From<alchemy_domain_test::wasm::JsModel> for wasm_bindgen::JsValue
+pub fn wasm_bindgen::JsValue::from(alchemy_domain_test::wasm::JsModel) -> Self
+impl core::fmt::Debug for alchemy_domain_test::wasm::JsModel
+pub fn alchemy_domain_test::wasm::JsModel::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl wasm_bindgen::__rt::marker::SupportsConstructor for alchemy_domain_test::wasm::JsModel
+impl wasm_bindgen::__rt::marker::SupportsInstanceProperty for alchemy_domain_test::wasm::JsModel
+impl wasm_bindgen::__rt::marker::SupportsStaticProperty for alchemy_domain_test::wasm::JsModel
+impl wasm_bindgen::convert::traits::FromWasmAbi for alchemy_domain_test::wasm::JsModel
+pub type alchemy_domain_test::wasm::JsModel::Abi = wasm_bindgen::__rt::WasmPtr<wasm_bindgen::__rt::WasmRefCell<alchemy_domain_test::wasm::JsModel>>
+pub unsafe fn alchemy_domain_test::wasm::JsModel::from_abi(Self::Abi) -> Self
+impl wasm_bindgen::convert::traits::IntoWasmAbi for alchemy_domain_test::wasm::JsModel
+pub type alchemy_domain_test::wasm::JsModel::Abi = wasm_bindgen::__rt::WasmPtr<wasm_bindgen::__rt::WasmRefCell<alchemy_domain_test::wasm::JsModel>>
+pub fn alchemy_domain_test::wasm::JsModel::into_abi(self) -> Self::Abi
+impl wasm_bindgen::convert::traits::LongRefFromWasmAbi for alchemy_domain_test::wasm::JsModel
+pub type alchemy_domain_test::wasm::JsModel::Abi = wasm_bindgen::__rt::WasmPtr<wasm_bindgen::__rt::WasmRefCell<alchemy_domain_test::wasm::JsModel>>
+pub type alchemy_domain_test::wasm::JsModel::Anchor = wasm_bindgen::__rt::RcRef<alchemy_domain_test::wasm::JsModel>
+pub unsafe fn alchemy_domain_test::wasm::JsModel::long_ref_from_abi(Self::Abi) -> Self::Anchor
+impl wasm_bindgen::convert::traits::NullableFromWasmAbi for alchemy_domain_test::wasm::JsModel
+pub fn alchemy_domain_test::wasm::JsModel::is_null(&Self::MaybeAbi) -> bool
+impl wasm_bindgen::convert::traits::NullableIntoWasmAbi for alchemy_domain_test::wasm::JsModel
+pub fn alchemy_domain_test::wasm::JsModel::null() -> Self::MaybeAbi
+impl wasm_bindgen::convert::traits::OptionFromWasmAbi for alchemy_domain_test::wasm::JsModel
+pub fn alchemy_domain_test::wasm::JsModel::is_none(&Self::Abi) -> bool
+impl wasm_bindgen::convert::traits::OptionIntoWasmAbi for alchemy_domain_test::wasm::JsModel
+pub fn alchemy_domain_test::wasm::JsModel::none() -> Self::Abi
+impl wasm_bindgen::convert::traits::RefFromWasmAbi for alchemy_domain_test::wasm::JsModel
+pub type alchemy_domain_test::wasm::JsModel::Abi = wasm_bindgen::__rt::WasmPtr<wasm_bindgen::__rt::WasmRefCell<alchemy_domain_test::wasm::JsModel>>
+pub type alchemy_domain_test::wasm::JsModel::Anchor = wasm_bindgen::__rt::RcRef<alchemy_domain_test::wasm::JsModel>
+pub unsafe fn alchemy_domain_test::wasm::JsModel::ref_from_abi(Self::Abi) -> Self::Anchor
+impl wasm_bindgen::convert::traits::RefMutFromWasmAbi for alchemy_domain_test::wasm::JsModel
+pub type alchemy_domain_test::wasm::JsModel::Abi = wasm_bindgen::__rt::WasmPtr<wasm_bindgen::__rt::WasmRefCell<alchemy_domain_test::wasm::JsModel>>
+pub type alchemy_domain_test::wasm::JsModel::Anchor = wasm_bindgen::__rt::RcRefMut<alchemy_domain_test::wasm::JsModel>
+pub unsafe fn alchemy_domain_test::wasm::JsModel::ref_mut_from_abi(Self::Abi) -> Self::Anchor
+impl wasm_bindgen::convert::traits::TryFromJsValue for alchemy_domain_test::wasm::JsModel
+pub fn alchemy_domain_test::wasm::JsModel::try_from_js_value(wasm_bindgen::JsValue) -> core::result::Result<Self, wasm_bindgen::JsValue>
+pub fn alchemy_domain_test::wasm::JsModel::try_from_js_value_ref(&wasm_bindgen::JsValue) -> core::option::Option<Self>
+impl wasm_bindgen::convert::traits::VectorFromWasmAbi for alchemy_domain_test::wasm::JsModel
+pub type alchemy_domain_test::wasm::JsModel::Abi = <alloc::boxed::Box<[wasm_bindgen::JsValue]> as wasm_bindgen::convert::traits::FromWasmAbi>::Abi
+pub unsafe fn alchemy_domain_test::wasm::JsModel::vector_from_abi(Self::Abi) -> alloc::boxed::Box<[alchemy_domain_test::wasm::JsModel]>
+impl wasm_bindgen::convert::traits::VectorIntoWasmAbi for alchemy_domain_test::wasm::JsModel
+pub type alchemy_domain_test::wasm::JsModel::Abi = <alloc::boxed::Box<[wasm_bindgen::JsValue]> as wasm_bindgen::convert::traits::IntoWasmAbi>::Abi
+pub fn alchemy_domain_test::wasm::JsModel::vector_into_abi(alloc::boxed::Box<[alchemy_domain_test::wasm::JsModel]>) -> Self::Abi
+impl wasm_bindgen::describe::WasmDescribe for alchemy_domain_test::wasm::JsModel
+pub fn alchemy_domain_test::wasm::JsModel::describe()
+impl wasm_bindgen::describe::WasmDescribeVector for alchemy_domain_test::wasm::JsModel
+pub fn alchemy_domain_test::wasm::JsModel::describe_vector()
+pub fn alchemy_domain_test::wasm::any_order(js_sys::Array) -> wasm_bindgen::JsValue
+pub fn alchemy_domain_test::wasm::create_host(&alchemy_domain_test::wasm::JsModel, &wasm_bindgen::JsValue) -> core::result::Result<alchemy_domain_test::wasm::JsHost, wasm_bindgen::JsValue>
+pub fn alchemy_domain_test::wasm::define_model(&wasm_bindgen::JsValue) -> core::result::Result<alchemy_domain_test::wasm::JsModel, wasm_bindgen::JsValue>
+pub fn alchemy_domain_test::wasm::in_order(js_sys::Array) -> wasm_bindgen::JsValue
+pub fn alchemy_domain_test::wasm::run_story(&alchemy_domain_test::wasm::JsModel, &wasm_bindgen::JsValue, &wasm_bindgen::JsValue) -> js_sys::Promise

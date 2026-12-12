@@ -2,8 +2,8 @@
 //! what the prover says of each rule of an aggregate against each command,
 //! and of each command.
 //!
-//! This crate proves nothing itself, and has no solver. A prover (the
-//! `alchemy-domain-prove` crate) implements [`Prover`] and is handed to
+//! Without the `prove` feature this crate proves nothing, and has no solver. A prover (the
+//! `prove` feature's `Prove`) implements [`Prover`] and is handed to
 //! [`Verify::prove`](crate::verify::Verify::prove); `Verify` without one behaves as
 //! it would otherwise: every rule is at best `Checked`. A prover walks the
 //! commands an aggregate lists through [`SymbolicCommands`].

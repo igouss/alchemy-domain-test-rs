@@ -48,6 +48,8 @@
 //! | [`verify::prover`] | the interface a prover implements for `Verify`: `Prover`, `Proof`, `Verdict` |
 //! | [`symbolic`] | values a proof reasons about: `Int`, `Str`, `Symbolic`; [`symbolic::backend`] for a prover |
 //! | [`dynamic`] | the erased layer the runtime works on, models defined at run time, and erased stories (`DynStory`) |
+//! | `prove` | feature `prove`: the prover, `Prove`, a `Prover` that runs the domain's code symbolically with z3 |
+//! | `wasm` | feature `wasm`: the JavaScript binding wasm/ builds; not for Rust callers |
 //!
 //! [`prelude`] re-exports what a domain crate and its stories and
 //! verifications use routinely: `use alchemy_domain_test::prelude::*;`.
@@ -61,6 +63,8 @@
 //! traits ([`message::Message`], [`block::Block`], ...): one `use` brings both. The attribute
 //! [`#[story]`](macro@story::story) (feature `derive` too) lives beside the
 //! literal traits it writes.
+
+#![cfg_attr(docsrs, feature(doc_cfg))]
 
 // The derives and `#[story]` name this crate `::alchemy_domain_test`, as a domain crate does.
 extern crate self as alchemy_domain_test;
@@ -78,6 +82,9 @@ pub mod model;
 pub mod policy;
 pub mod prelude;
 pub mod projection;
+#[cfg(feature = "prove")]
+#[cfg_attr(docsrs, doc(cfg(feature = "prove")))]
+pub mod prove;
 pub mod query;
 pub mod read;
 pub mod rewrite;
@@ -90,6 +97,9 @@ pub mod time;
 pub mod vault;
 pub mod verify;
 pub mod view;
+#[cfg(feature = "wasm")]
+#[cfg_attr(docsrs, doc(cfg(feature = "wasm")))]
+pub mod wasm;
 
 mod concurrent;
 mod definition;
@@ -100,7 +110,7 @@ mod runtime;
 mod snapshot;
 
 /// The README and the guides under `docs/`, compiled and run as doctests: each Rust block in them
-/// is a test of this crate. `docs/proving-rules.md`, which proves rules, is the prover's.
+/// is a test of this crate. `docs/proving-rules.md`, which proves rules, is the `prove` module's.
 #[cfg(doctest)]
 mod guides {
     #[doc = include_str!("../README.md")]

@@ -1,6 +1,7 @@
 # alchemy-domain-test-wasm
 
-The Story runtime of `alchemy-domain-test` (the Rust port of `@alchemy.run/domain`'s testing framework),
+The JavaScript binding of `alchemy-domain-test`: its feature `wasm` (module `wasm`, in `src/wasm/`), which this
+crate, a cdylib of a few lines, links whole and `build.sh` turns into the npm package. It is the Story runtime of `alchemy-domain-test` (the Rust port of `@alchemy.run/domain`'s testing framework),
 compiled to WebAssembly, for models defined in JavaScript. Aggregates, commands, views, policies,
 projections, streams, sagas, signals and external operations are named at run time; their states, events,
 commands, rejections and replies are JavaScript values; `decide`, `evolve`, `reply`, a view's `keyOf` and
@@ -18,8 +19,8 @@ wasm/build.sh          # cargo build --release --target wasm32-unknown-unknown, 
 node wasm/smoke.mjs    # the smoke test: plain Node, no other packages (its topics are wasm/smoke/*.mjs)
 ```
 
-`build.sh` finds the `wasm-bindgen` CLI on `PATH` (or in `~/.cargo/bin`), checks that it has the version the crate pins (`=0.2.130` in
-`Cargo.toml`), builds, and generates the glue with `--target experimental-nodejs-module`: `wasm/pkg` is
+`build.sh` finds the `wasm-bindgen` CLI on `PATH` (or in `~/.cargo/bin`), checks that it has the version the workspace pins (`=0.2.130` in
+the root `Cargo.toml`'s `[workspace.dependencies]`), builds, and generates the glue with `--target experimental-nodejs-module`: `wasm/pkg` is
 an ES module for Node (`import { defineModel, runStory } from "<repo>/wasm/pkg/alchemy_domain_test_wasm.js"`),
 which reads the `.wasm` file next to it when it is imported. `PROFILE=debug wasm/build.sh` builds unoptimized.
 `wasm/pkg` is generated: it is not checked in.
@@ -29,9 +30,11 @@ directory of its own, `target/wasm-test-panic`, so that neither build undoes the
 exports `testPanic(message)`, which panics: the smoke test (`wasm/smoke/panics.mjs`) checks the panic hook on it, as a module instance of
 its own, and checks that `wasm/pkg` exports no such function. `wasm/pkg-test` is not checked in either.
 
-The crate is a member of the repository's Cargo workspace. `cargo test` and `cargo clippy --all-targets` at
-the root still build and check only the library; check this crate with
-`cargo clippy --manifest-path wasm/Cargo.toml --target wasm32-unknown-unknown`.
+The crate is a member of the repository's Cargo workspace, and turns the library's `wasm` feature on wherever it
+is built: `cargo xtask gates` builds, tests and lints the workspace without it, and lints the binding on its own,
+at the workspace's `deny`, with
+`cargo clippy --package alchemy-domain-test --package alchemy-domain-test-wasm --features alchemy-domain-test/wasm,alchemy-domain-test-wasm/test-panic`,
+on the host and with `--target wasm32-unknown-unknown`.
 
 ## Contents
 

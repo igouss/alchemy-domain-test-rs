@@ -44,7 +44,7 @@ They are **not diagnosed**. One untested guess: the prover reads the published `
 **An equivalent confidence check, without vitest.** The semantic tests of Verify, Transitions,
 Eventually, Guards, Walks, Time and Relation are mirrored as native Rust tests, each naming the
 upstream test it mirrors: `cargo test -j4 --test verification upstream::` (the search, no solver, under a
-second) and `cargo test -j4 -p alchemy-domain-prove --test upstream` (with z3, about half a
+second) and `cargo test -j4 --features prove --test upstream` (with z3, about half a
 second). They pin the outcomes upstream's tests assert, on the Rust implementation itself
 rather than through the wasm build. [`prove/README.md`](../../prove/README.md) classifies every
 test of those files: mirrored, not mirrorable (about TypeScript source, the TypeScript prover,
