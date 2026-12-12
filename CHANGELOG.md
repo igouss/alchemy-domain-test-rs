@@ -50,7 +50,12 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
   `Recorder` to assert on them.
 - **Tags**: `#[derive(Message)]` tags a struct with its name and an enum with its variant's, or with the tag
   `#[message(tag = "TrialStarted")]` gives, as serde's `rename`; `VariantTags::VARIANTS` lists each variant's
-  name and tag, and `variants!` names variants by name while the runtime keys them by tag.
+  name and tag, and `variants!` names variants by name while the runtime keys them by tag. An empty tag
+  (`#[message(tag = "")]`) is a compile error.
+- **The derives read their item with syn**: `#[derive(Symbolic)]` reports what it cannot derive as a compile
+  error at the token: a union, a `#[symbolic(..)]` key other than `range = ..` or `default`, a `range` that is
+  not a range, `default` with a value, `range` and `default` on one field, or the attribute on a type or a
+  variant rather than a field.
 - **Transitions over the step**: a `Transition` reads the `aggregate::Step` a command took (`before()`, `after()`,
   `command::<C>()`, `events()`, `get::<T>()`) as a `DecisionStep` does (which gains `get`); `Verify` holds it to every
   step that records an event, the prover gives it the command and contexts `decide` gets (`Prove::provided::<T>()`

@@ -15,37 +15,26 @@
 //!   struct literal's field, a constructor's argument) is written as that
 //!   type: documented as `alchemy_domain_test::story::story`.
 //!
-//! `Message` reads its item with syn. `Symbolic` reads the tokens by hand:
-//! what a domain type is, a struct (named, tuple or unit) or an enum, with
-//! generics and a `where` clause. A field takes
+//! The three read their item with syn and write Rust with quote. What a
+//! derive cannot derive is a compile error at the token that says why;
+//! `#[story]` leaves an item it cannot read as written, for the compiler to
+//! say why. A field takes
 //! `#[symbolic(range = 0..=255)]` (an `Int` kept in a range: a narrow
 //! integer) or `#[symbolic(default)]` (always `Default::default()`, for a
 //! field a proof does not vary, and which a state a command leaves keeps
 //! at its default, so its type is `PartialEq`).
 
+mod item;
 mod message;
-mod read;
 mod story;
 mod symbolic;
 
 use proc_macro::TokenStream;
 
-use read::read_item;
-use symbolic::symbolic;
-
-/// Where each name `Symbolic` writes lives in `alchemy-domain-test`, which a
-/// domain crate depends on as `alchemy_domain_test`.
-const SYMBOLIC: &str = "::alchemy_domain_test::symbolic::Symbolic";
-const ASSUME: &str = "::alchemy_domain_test::symbolic::assume";
-const CHOOSE: &str = "::alchemy_domain_test::symbolic::choose";
-
 /// Implements `Symbolic`: see the crate's documentation.
-///
-/// # Panics
-/// Never: what it writes is Rust, or a `compile_error!` saying what it could not read.
 #[proc_macro_derive(Symbolic, attributes(symbolic))]
 pub fn derive_symbolic(input: TokenStream) -> TokenStream {
-    emit(read_item(input).map(|item| symbolic(&item)))
+    symbolic::symbolic(input.into()).into()
 }
 
 /// Implements `Message`, and `VariantTags` on an enum: a struct's tag is its
@@ -61,12 +50,4 @@ pub fn derive_message(input: TokenStream) -> TokenStream {
 #[proc_macro_attribute]
 pub fn story(args: TokenStream, item: TokenStream) -> TokenStream {
     story::story(args.into(), item.into()).into()
-}
-
-fn emit(code: Result<String, String>) -> TokenStream {
-    let code = match code {
-        Ok(code) => code,
-        Err(message) => format!("::core::compile_error!({message:?});"),
-    };
-    code.parse().expect("the derive writes valid Rust")
 }

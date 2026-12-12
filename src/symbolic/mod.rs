@@ -19,6 +19,106 @@ pub use str::Str;
 
 /// `#[derive(Symbolic)]`: each field fresh, each variant explored. Feature
 /// `derive` (on by default).
+///
+/// A field takes `#[symbolic(range = ..)]`, kept in that range, or
+/// `#[symbolic(default)]`, always its `Default` (a field a proof does not
+/// vary); `allowed` checks both:
+///
+/// ```
+/// use alchemy_domain_test::prelude::*;
+///
+/// #[derive(Symbolic)]
+/// struct Turn {
+///     id: Str,
+///     #[symbolic(range = 1..=5)]
+///     level: Int,
+///     #[symbolic(default)]
+///     note: String,
+/// }
+///
+/// let turn = |level: i64, note: &str| Turn { id: "t-1".into(), level: level.into(), note: note.into() };
+/// assert!(turn(5, "").allowed());
+/// assert!(!turn(6, "").allowed());
+/// assert!(!turn(5, "seen").allowed());
+/// ```
+///
+/// A union has no fields to make fresh:
+///
+/// ```compile_fail
+/// # use alchemy_domain_test::prelude::*;
+/// #[derive(Symbolic)]
+/// union Bits {
+///     whole: u64,
+///     halves: (u32, u32),
+/// }
+/// ```
+///
+/// `range` and `default` are the attribute's only keys:
+///
+/// ```compile_fail
+/// # use alchemy_domain_test::prelude::*;
+/// #[derive(Symbolic)]
+/// struct Turn {
+///     #[symbolic(min = 1)]
+///     level: Int,
+/// }
+/// ```
+///
+/// a range is written as one:
+///
+/// ```compile_fail
+/// # use alchemy_domain_test::prelude::*;
+/// #[derive(Symbolic)]
+/// struct Turn {
+///     #[symbolic(range = 5)]
+///     level: Int,
+/// }
+/// ```
+///
+/// `default` takes no value:
+///
+/// ```compile_fail
+/// # use alchemy_domain_test::prelude::*;
+/// #[derive(Symbolic)]
+/// struct Turn {
+///     #[symbolic(default = 0)]
+///     level: Int,
+/// }
+/// ```
+///
+/// a field is kept in a range or at its default, not both:
+///
+/// ```compile_fail
+/// # use alchemy_domain_test::prelude::*;
+/// #[derive(Symbolic)]
+/// struct Turn {
+///     #[symbolic(range = 1..=5, default)]
+///     level: Int,
+/// }
+/// ```
+///
+/// and the attribute keeps a field, not a variant:
+///
+/// ```compile_fail
+/// # use alchemy_domain_test::prelude::*;
+/// #[derive(Symbolic)]
+/// enum Turn {
+///     #[symbolic(default)]
+///     Skipped,
+///     Played(Int),
+/// }
+/// ```
+///
+/// nor a type:
+///
+/// ```compile_fail
+/// # use alchemy_domain_test::prelude::*;
+/// #[derive(Symbolic)]
+/// #[symbolic(default)]
+/// struct Turn {
+///     level: Int,
+/// }
+/// ```
 #[cfg(feature = "derive")]
 pub use alchemy_domain_derive::Symbolic;
 

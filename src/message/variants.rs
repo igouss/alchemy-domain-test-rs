@@ -9,7 +9,7 @@ use std::marker::PhantomData;
 /// variant's name and tag: what [`variants!`](crate::variants) checks the
 /// variants it names against, and what it holds them by.
 /// `#[derive(Message)]` implements it on an enum, with the tags its `tag`
-/// gives.
+/// gives; an impl written by hand lists those same tags.
 pub trait VariantTags: Message {
     /// Each variant's name (without its `r#`) and its tag, in declaration order.
     const VARIANTS: &'static [(&'static str, &'static str)];

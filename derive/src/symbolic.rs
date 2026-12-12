@@ -2,152 +2,180 @@
 //! an enum each variant explored with fresh fields; a value is allowed when
 //! each field is what `fresh` assumes of it.
 
-use crate::read::{Body, Field, Item, Shape, unraw};
-use crate::{ASSUME, CHOOSE, SYMBOLIC};
-use std::fmt::Write as _;
+use crate::item::{absent, binding, bound, derive, header, matched};
+use proc_macro2::{Literal, Span, TokenStream};
+use quote::quote;
+use syn::ext::IdentExt as _;
+use syn::{
+    Attribute, Error, Expr, Field, Fields, Generics, Ident, ItemEnum, ItemStruct, LitStr, Result,
+    Token,
+};
 
-/// `Symbolic`: a struct's fields fresh, an enum's variants each explored.
-pub(crate) fn symbolic(item: &Item) -> String {
-    let body = match &item.shape {
-        Shape::Struct(body) => fresh_body("Self", body, "{}"),
-        Shape::Enum(variants) if variants.is_empty() => {
-            format!("{ASSUME}(false); ::core::unreachable!()")
-        }
-        Shape::Enum(variants) => {
-            let arms: Vec<String> = variants
-                .iter()
-                .enumerate()
-                .map(|(n, v)| {
-                    let built = fresh_body(
-                        &format!("Self::{}", v.name),
-                        &v.body,
-                        &format!("{{}}.{}", unraw(&v.name)),
-                    );
-                    format!("{n} => {{ {built} }}")
-                })
-                .collect();
-            format!(
-                "match {CHOOSE}({}) {{ {} _ => ::core::unreachable!() }}",
-                variants.len(),
-                arms.join(" ")
-            )
-        }
-    };
-    format!(
-        "{} {{ fn fresh(name: &str) -> Self {{ {body} }} {} }}",
-        item.header(SYMBOLIC, SYMBOLIC),
-        allowed(&item.shape)
-    )
+/// `Symbolic`: a struct's fields fresh, an enum's variants each explored;
+/// or the errors that say why not.
+pub(crate) fn symbolic(input: TokenStream) -> TokenStream {
+    derive(input, "Symbolic", of_struct, of_enum)
 }
 
-/// `Symbolic::allowed`: every field of the struct, or of the variant it is,
-/// in its range, at its default, or allowed by its own type.
-fn allowed(shape: &Shape) -> String {
-    let all = |body: &Body, locals: &[String]| {
-        let fields = match body {
-            Body::Named(fields) | Body::Tuple(fields) => fields.as_slice(),
-            Body::Unit => &[],
-        };
-        let checks: Vec<String> = fields
+fn of_struct(item: &ItemStruct) -> Result<TokenStream> {
+    on_fields_only(&item.attrs)?;
+    let body = Body::of(&quote!(Self), &item.fields)?;
+    let allowed = bound(&body.pattern, &item.fields, &body.allowed());
+    Ok(implemented(&item.ident, &item.generics, &body.fresh("{}"), &allowed))
+}
+
+fn of_enum(item: &ItemEnum) -> Result<TokenStream> {
+    on_fields_only(item.attrs.iter().chain(item.variants.iter().flat_map(|v| &v.attrs)))?;
+    let mut built = Vec::new();
+    let mut checks = Vec::new();
+    for variant in &item.variants {
+        let ident = &variant.ident;
+        let body = Body::of(&quote!(Self::#ident), &variant.fields)?;
+        built.push(body.fresh(&format!("{{}}.{}", ident.unraw())));
+        let (pattern, allowed) = (&body.pattern, body.allowed());
+        checks.push(quote!(#pattern => #allowed,));
+    }
+    let fresh = if built.is_empty() {
+        let assume = assume();
+        quote!(#assume(false); ::core::unreachable!())
+    } else {
+        let among = Literal::usize_unsuffixed(built.len());
+        let at = (0..built.len()).map(Literal::usize_unsuffixed);
+        quote! {
+            match ::alchemy_domain_test::symbolic::choose(#among) {
+                #(#at => { #built })*
+                _ => ::core::unreachable!()
+            }
+        }
+    };
+    Ok(implemented(&item.ident, &item.generics, &fresh, &matched(&checks)))
+}
+
+fn implemented(
+    name: &Ident,
+    generics: &Generics,
+    fresh: &TokenStream,
+    allowed: &TokenStream,
+) -> TokenStream {
+    let symbolic = symbolic_trait();
+    let header = header(name, generics, &symbolic, &symbolic);
+    quote! {
+        #header {
+            fn fresh(name: &str) -> Self { #fresh }
+            fn allowed(&self) -> bool { #allowed }
+        }
+    }
+}
+
+fn symbolic_trait() -> TokenStream {
+    quote!(::alchemy_domain_test::symbolic::Symbolic)
+}
+
+fn assume() -> TokenStream {
+    quote!(::alchemy_domain_test::symbolic::assume)
+}
+
+/// No `#[symbolic(..)]` among `attrs`: it keeps a field, not a type or a variant.
+fn on_fields_only<'a>(attrs: impl IntoIterator<Item = &'a Attribute>) -> Result<()> {
+    absent(attrs, "symbolic", "#[symbolic(..)] goes on a field")
+}
+
+/// A struct's or a variant's fields: the pattern that binds each to its
+/// local (and builds the value from them), and each field with its local
+/// and what its `#[symbolic(..)]` keeps it to.
+struct Body<'a> {
+    pattern: TokenStream,
+    fields: Vec<(&'a Field, Ident, Kept)>,
+}
+
+/// What a field's `#[symbolic(..)]` keeps it to.
+enum Kept {
+    Any,
+    InRange(Expr),
+    AtDefault,
+}
+
+impl<'a> Body<'a> {
+    fn of(path: &TokenStream, fields: &'a Fields) -> Result<Body<'a>> {
+        let (pattern, locals) = binding(path, fields);
+        let fields = fields
             .iter()
             .zip(locals)
-            .map(|(field, local)| {
-                let ty = &field.ty;
-                if field.default {
-                    return format!("*{local} == <{ty} as ::core::default::Default>::default()");
-                }
-                let own = format!("<{ty} as {SYMBOLIC}>::allowed({local})");
-                match &field.range {
-                    Some(range) => format!("({range}).contains({local}) && {own}"),
-                    None => own,
-                }
-            })
-            .collect();
-        if checks.is_empty() { "true".to_string() } else { checks.join(" && ") }
-    };
-    let body = match shape {
-        Shape::Struct(body) => {
-            let (pattern, locals) = binding("Self", body);
-            format!("let {pattern} = self; {}", all(body, &locals))
-        }
-        Shape::Enum(variants) if variants.is_empty() => "match *self {}".to_string(),
-        Shape::Enum(variants) => {
-            let arms: Vec<String> = variants
-                .iter()
-                .map(|v| {
-                    let (pattern, locals) = binding(&format!("Self::{}", v.name), &v.body);
-                    format!("{pattern} => {},", all(&v.body, &locals))
-                })
-                .collect();
-            format!("match self {{ {} }}", arms.join(" "))
-        }
-    };
-    format!("fn allowed(&self) -> bool {{ {body} }}")
-}
+            .map(|(field, local)| Ok((field, local, kept(&field.attrs)?)))
+            .collect::<Result<_>>()?;
+        Ok(Body { pattern, fields })
+    }
 
-/// The expression that builds `path` with fresh fields; each symbol is named
-/// `pattern` (with `{}` for the value's name) then `.field`.
-fn fresh_body(path: &str, body: &Body, pattern: &str) -> String {
-    let fresh = |index: usize, field: &Field, label: &str| {
-        let local = format!("__field{index}");
-        let ty = &field.ty;
-        let value = if field.default {
-            "::core::default::Default::default()".to_string()
-        } else {
-            format!("<{ty} as {SYMBOLIC}>::fresh(&::std::format!(\"{pattern}.{label}\", name))")
-        };
-        let mut code = format!("let {local}: {ty} = {value};");
-        if let Some(range) = &field.range {
-            let _ = write!(code, " {ASSUME}(({range}).contains(&{local}));");
-        }
-        (local, code)
-    };
-    match body {
-        Body::Unit => path.to_string(),
-        Body::Named(fields) => {
-            let mut code = String::new();
-            let mut parts = Vec::new();
-            for (index, field) in fields.iter().enumerate() {
-                let name = field.name.as_deref().unwrap_or_default();
-                let (local, line) = fresh(index, field, &unraw(name));
-                code.push_str(&line);
-                parts.push(format!("{name}: {local}"));
+    /// Each field fresh, in order, and assumed in its range as it is made;
+    /// then the value. Each symbol is named `prefix` (with `{}` for the
+    /// value's name), then `.` and the field's name or index.
+    fn fresh(&self, prefix: &str) -> TokenStream {
+        let symbolic = symbolic_trait();
+        let assume = assume();
+        let made = self.fields.iter().enumerate().map(|(at, (field, local, kept))| {
+            let ty = &field.ty;
+            let label =
+                field.ident.as_ref().map_or_else(|| at.to_string(), |i| i.unraw().to_string());
+            let named = LitStr::new(&format!("{prefix}.{label}"), Span::call_site());
+            let value = match kept {
+                Kept::AtDefault => quote!(::core::default::Default::default()),
+                Kept::Any | Kept::InRange(_) => {
+                    quote!(<#ty as #symbolic>::fresh(&::std::format!(#named, name)))
+                }
+            };
+            let assumed = match kept {
+                Kept::InRange(range) => quote!(#assume((#range).contains(&#local));),
+                Kept::Any | Kept::AtDefault => TokenStream::new(),
+            };
+            quote!(let #local: #ty = #value; #assumed)
+        });
+        let pattern = &self.pattern;
+        quote!(#(#made)* #pattern)
+    }
+
+    /// Whether each field, bound to its local, is what `fresh` makes: in
+    /// its range, at its default, and allowed by its own type.
+    fn allowed(&self) -> TokenStream {
+        let symbolic = symbolic_trait();
+        let mut checks = self.fields.iter().map(|(field, local, kept)| {
+            let ty = &field.ty;
+            let own = quote!(<#ty as #symbolic>::allowed(#local));
+            match kept {
+                Kept::Any => own,
+                Kept::InRange(range) => quote!((#range).contains(#local) && #own),
+                Kept::AtDefault => quote!(*#local == <#ty as ::core::default::Default>::default()),
             }
-            format!("{code} {path} {{ {} }}", parts.join(", "))
-        }
-        Body::Tuple(fields) => {
-            let mut code = String::new();
-            let mut parts = Vec::new();
-            for (index, field) in fields.iter().enumerate() {
-                let (local, line) = fresh(index, field, &index.to_string());
-                code.push_str(&line);
-                parts.push(local);
-            }
-            format!("{code} {path}({})", parts.join(", "))
+        });
+        match checks.next() {
+            None => quote!(true),
+            Some(first) => quote!(#first #(&& #checks)*),
         }
     }
 }
 
-/// A pattern for `path` that binds each field of `body` to a local of its
-/// own (`__field0`, ..), and those locals in order.
-fn binding(path: &str, body: &Body) -> (String, Vec<String>) {
-    let local = |index: usize| format!("__field{index}");
-    match body {
-        Body::Unit => (path.to_string(), Vec::new()),
-        Body::Named(fields) => {
-            let locals: Vec<String> = (0..fields.len()).map(local).collect();
-            let parts: Vec<String> = fields
-                .iter()
-                .zip(&locals)
-                .map(|(field, local)| {
-                    format!("{}: {local}", field.name.as_deref().unwrap_or_default())
-                })
-                .collect();
-            (format!("{path} {{ {} }}", parts.join(", ")), locals)
-        }
-        Body::Tuple(fields) => {
-            let locals: Vec<String> = (0..fields.len()).map(local).collect();
-            (format!("{path}({})", locals.join(", ")), locals)
-        }
+fn kept(attrs: &[Attribute]) -> Result<Kept> {
+    let mut kept = Kept::Any;
+    for attr in attrs.iter().filter(|attr| attr.path().is_ident("symbolic")) {
+        attr.parse_nested_meta(|meta| {
+            let given = if meta.path.is_ident("range") {
+                match meta.value()?.parse::<Expr>()? {
+                    range @ Expr::Range(_) => Kept::InRange(range),
+                    other => return Err(Error::new_spanned(other, "expected a range: `0..=255`")),
+                }
+            } else if meta.path.is_ident("default") {
+                if !meta.input.is_empty() && !meta.input.peek(Token![,]) {
+                    return Err(meta.error("`default` takes no value"));
+                }
+                Kept::AtDefault
+            } else {
+                return Err(meta.error("expected `range = ..` or `default`"));
+            };
+            if !matches!(kept, Kept::Any) {
+                return Err(meta.error("a field is kept in one range or at its default"));
+            }
+            kept = given;
+            Ok(())
+        })?;
     }
+    Ok(kept)
 }

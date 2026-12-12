@@ -48,6 +48,15 @@
 ///     Converted,
 /// }
 /// ```
+///
+/// and a tag is not empty:
+///
+/// ```compile_fail
+/// # use alchemy_domain_test::prelude::*;
+/// #[derive(Clone, Debug, PartialEq, Message)]
+/// #[message(tag = "")]
+/// struct Started;
+/// ```
 #[cfg(feature = "derive")]
 pub use alchemy_domain_derive::Message;
 
