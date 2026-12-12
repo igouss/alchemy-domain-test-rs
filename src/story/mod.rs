@@ -118,13 +118,13 @@ use run::run_steps;
 pub(crate) use script::story_lines;
 pub(crate) use session::run_session;
 pub(crate) use step::Outcome;
+use step::{
+    Carried, CheckEmitted, CheckEntries, CheckResources, Checking, Ending, Expectation, Op,
+    Provider, Revising, SagaCheck, Shown, StartSaga, StreamId, named, one_line, shown,
+    shown_events, summarize, summarize_all,
+};
 pub(crate) use step::{
     Check, ClientRead, Expecting, QueryExpect, QueryStep, ReadExpect, ReadStep, Sending, Step,
-};
-use step::{
-    CheckEmitted, CheckEntries, CheckResources, Checking, Ending, Expectation, Op, Provider,
-    Revising, SagaCheck, Shown, StartSaga, StreamId, named, one_line, shown, shown_events,
-    summarize, summarize_all,
 };
 
 /// The time a story starts at: 2026-01-01T00:00:00Z.
@@ -231,18 +231,20 @@ pub(crate) async fn run_in_memory(
 /// `Q` refuses with. An assertion, or a query that asserts its own answer,
 /// leaves `()`; the steps that only look (`then`, `state`, ...) or set
 /// the scene (`clock`, `provide`) keep it, so `.when(c).then(..).replied(r)`
-/// reads as upstream's. A `when` no step asserts passes when the command
+/// reads as upstream's. `Carried` is what the last [`provide`](Self::provide)
+/// gave the story, `()` before one: a step sends, asks or reads only what
+/// declares a request context the story [`Carries`](crate::context::Carries). A `when` no step asserts passes when the command
 /// is accepted; one rejected fails the story, unless the next step is its
 /// `rejected`.
 ///
 /// ```
 /// # use alchemy_domain_test::prelude::*;
-/// # use alchemy_domain_test::host::Host;
+/// # use alchemy_domain_test::story::BlackBox;
 /// # use bank_domain::*;
 /// # use alchemy_domain_test::model::DefinitionError;
 /// /// What any bank does with a deposit, whatever keeps its accounts.
 /// #[story]
-/// fn a_deposit_is_added_to_the_balance() -> Story {
+/// fn a_deposit_is_added_to_the_balance() -> Story<BlackBox, (), CurrentActor> {
 ///     Story::new()
 ///         .provide(CurrentActor::Customer("sam"))
 ///         .when(OpenAccount { account_id: "a-1", owner: "sam", tax_id: "tax-sam" })
@@ -273,10 +275,13 @@ pub(crate) async fn run_in_memory(
 /// printed, a check the story's code holds as a comment, and a step that
 /// looks inside the model as a comment of its line in a report.
 #[must_use = "a story does nothing until it is run: end it with .check_on(&driver)"]
-pub struct Story<Reach = BlackBox, Last = ()> {
+pub struct Story<Reach = BlackBox, Last = (), Carried = ()> {
     steps: DynStory,
-    reach: PhantomData<fn() -> (Reach, Last)>,
+    reach: PhantomData<Typed<Reach, Last, Carried>>,
 }
+
+/// What a story's type says of it, and nothing it holds.
+type Typed<Reach, Last, Carried> = fn() -> (Reach, Last, Carried);
 
 impl Story {
     /// A story with no steps yet.
@@ -296,35 +301,50 @@ impl Default for Story {
     }
 }
 
-impl<R, L> Clone for Story<R, L> {
+impl<R, L, X> Clone for Story<R, L, X> {
     fn clone(&self) -> Self {
         Story { steps: self.steps.clone(), reach: PhantomData }
     }
 }
 
-impl<R, L> fmt::Debug for Story<R, L> {
+impl<R, L, X> fmt::Debug for Story<R, L, X> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Story").finish_non_exhaustive()
     }
 }
 
-impl<R, L> Story<R, L> {
-    /// The same story with steps added, typed for its reach and for what its last step is.
-    fn then_do<Reach, Last>(self, add: impl FnOnce(DynStory) -> DynStory) -> Story<Reach, Last> {
+impl<R, L, X> Story<R, L, X> {
+    /// The same story with steps added, typed for its reach, for what its
+    /// last step is and for what it carries.
+    fn then_do<Reach, Last, Carried>(
+        self,
+        add: impl FnOnce(DynStory) -> DynStory,
+    ) -> Story<Reach, Last, Carried> {
         Story { steps: add(self.steps), reach: PhantomData }
     }
 
     /// The story with a group of steps added: `steps`, a fn over a story,
     /// written once and used by many stories (upstream's
     /// `asSam = Story.provide(CurrentActor, sam)`, spread into their steps).
+    /// A group that provides says what the story carries after it; one that
+    /// sends what declares a request context says it needs a story that
+    /// [`Carries`](crate::context::Carries) it:
     ///
     /// ```
     /// # use alchemy_domain_test::prelude::*;
+    /// # use alchemy_domain_test::story::After;
     /// # use bank_domain::*;
     /// # use alchemy_domain_test::model::DefinitionError;
     /// #[story]
-    /// fn as_sam<R, L>(story: Story<R, L>) -> Story<R, L> {
+    /// fn as_sam<R, L, X>(story: Story<R, L, X>) -> Story<R, L, CurrentActor> {
     ///     story.provide(CurrentActor::Customer("sam"))
+    /// }
+    ///
+    /// #[story]
+    /// fn deposits_100<R, L, X: Carries<CurrentActor>>(
+    ///     story: Story<R, L, X>,
+    /// ) -> Story<R, After<DepositMoney>, X> {
+    ///     story.when(DepositMoney { account_id: "a-1", amount: 100 })
     /// }
     ///
     /// #[story]
@@ -332,19 +352,22 @@ impl<R, L> Story<R, L> {
     ///     Story::new()
     ///         .with(as_sam)
     ///         .when(OpenAccount { account_id: "a-1", owner: "sam", tax_id: "tax-sam" })
-    ///         .when(DepositMoney { account_id: "a-1", amount: 100 })
+    ///         .with(deposits_100)
     ///         .replied(Balance { balance: 100 })
     ///         .check_on(&InMemory::new(bank()?));
     ///     Ok(())
     /// }
     /// ```
-    pub fn with<R2, L2>(self, steps: impl FnOnce(Story<R, L>) -> Story<R2, L2>) -> Story<R2, L2> {
+    pub fn with<R2, L2, X2>(
+        self,
+        steps: impl FnOnce(Story<R, L, X>) -> Story<R2, L2, X2>,
+    ) -> Story<R2, L2, X2> {
         steps(self)
     }
 
     /// Write its reports and its `Display` in another dialect: how values
     /// are shown, and what the steps a report suggests are called.
-    pub fn dialect(self, dialect: impl Dialect) -> Story<R, L> {
+    pub fn dialect(self, dialect: impl Dialect) -> Story<R, L, X> {
         self.then_do(|steps| steps.dialect(dialect))
     }
 
@@ -381,14 +404,14 @@ impl<R, L> Story<R, L> {
 
 /// Its steps, erased: a story of any type, to keep with others or to run
 /// as a dynamic one.
-impl<R, L> From<Story<R, L>> for DynStory {
-    fn from(story: Story<R, L>) -> DynStory {
+impl<R, L, X> From<Story<R, L, X>> for DynStory {
+    fn from(story: Story<R, L, X>) -> DynStory {
         story.steps
     }
 }
 
 /// The story, written back as its steps: see [`Story`].
-impl<R, L> fmt::Display for Story<R, L> {
+impl<R, L, X> fmt::Display for Story<R, L, X> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         fmt::Display::fmt(&self.steps, f)
     }

@@ -40,18 +40,9 @@ impl DynStory {
         make: impl Fn(&Sent<'_>) -> Result<T, String> + 'static,
     ) -> Self {
         let service = service.into();
-        self.provide_with_on(service.clone(), ServiceKey::Named(service), make)
-    }
-
-    pub(in crate::story) fn provide_with_on<T: Any>(
-        self,
-        service: Name,
-        key: ServiceKey,
-        make: impl Fn(&Sent<'_>) -> Result<T, String> + 'static,
-    ) -> Self {
         self.step(Step::ProvideWith {
+            key: ServiceKey::Named(service.clone()),
             service,
-            key,
             make: Rc::new(move |sent| make(sent).map(|value| Rc::new(value) as Rc<dyn Any>)),
         })
     }

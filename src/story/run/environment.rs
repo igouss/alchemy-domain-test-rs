@@ -3,8 +3,9 @@
 
 use crate::dynamic::{Advance, ClockAt, Name, ServiceKey};
 use crate::host::ClockMovedBack;
+use crate::model::Services;
 use crate::runtime::Moment;
-use crate::story::{Provider, Step, StepFailed};
+use crate::story::{Carried, Provider, StepFailed, StepKind};
 use crate::time::Timestamp;
 use std::any::Any;
 use std::rc::Rc;
@@ -20,9 +21,7 @@ impl StoryRun<'_, '_> {
     ) -> Result<(), StepFailed> {
         let at = at.time().map_err(fail)?;
         // Once a step has run at the current time, the clock only moves forward.
-        let started = self.steps[..index]
-            .iter()
-            .any(|earlier| !matches!(earlier, Step::Provide { .. } | Step::ProvideWith { .. }));
+        let started = self.steps[..index].iter().any(|earlier| earlier.kind() != StepKind::Provide);
         let moved = Moment::of(at);
         if started && moved < self.rt.now() {
             let now: Timestamp = self.rt.now().into();
@@ -59,5 +58,17 @@ impl StoryRun<'_, '_> {
         self.computed.retain(|(other, _, _)| other != key);
         self.computed.push((key.clone(), service.clone(), make.clone()));
         self.provided.remove(key);
+    }
+
+    /// Carry only `carried` from now on: what a typed story's type says it carries.
+    pub(super) fn carry(&mut self, name: &Name, carried: &Carried) {
+        self.computed.clear();
+        self.provided = match carried {
+            Carried::Value { contexts, .. } => contexts.clone(),
+            Carried::Computed { key, make } => {
+                self.computed.push((key.clone(), name.clone(), make.clone()));
+                Services::default()
+            }
+        };
     }
 }

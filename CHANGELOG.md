@@ -14,7 +14,7 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
   vault (`Sealed::plain` and `Sealed::in_test` take anything that converts into the sealed type:
   `Sealed::plain("c-1", "1 Main St")` for a `Sealed<Str>`), and request contexts: a command or a query declares
   what its middleware would provide (`type Context`, a `RequestContext` or a tuple of them), `decide` and a query's
-  handler read it typed (`cx.context()`, `ask.context()`), and one sent without what it declares dies, naming it. A block is named by its value (`.aggregate(Account)`,
+  handler read it typed (`cx.context()`, `ask.context()`), and a story that sends, asks or reads one without carrying what it declares does not compile, where a host's call dies, naming it. A block is named by its value (`.aggregate(Account)`,
   `.saga(ExecuteTransfer, make)`); `build` returns every definition problem at once in a `DefinitionError`.
 - **Stories**: `Story::new()` given/when/then steps, run at the end on a driver (`check_on`, `outcome_on`,
   `run_on`). On the model in memory (`InMemory`) a story runs every order of concurrent work that can matter and fails on
@@ -22,6 +22,11 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
   each step marked. Steps name blocks by value as upstream's do, and `rejected`/`replied` type-check against
   the last `when`. A `then` lists events and `any_order`/`in_order` groups together in a tuple, as upstream's
   `then(ref, [anyOrder(..), new Recorded()])`: `then(&all, (any_order([..]), Recorded { .. }))`.
+- **A story carries its request context in its type** (`Story<Reach, Last, Carried>`, as axum's `Router<S>`):
+  `.provide(x)` replaces what the story carries, in its type and as it runs; a `when`, query, read or peek of
+  what declares a context the story does not carry is a compile error (`DepositMoney` needs
+  `.provide(CurrentActor)` before it), and a story that needs two provides a value that carries both
+  (`context::Carrier`, `Carries`).
 - **`#[story]`**: inside the item it is on, a literal in a struct literal's field or a constructor's argument is
   written as the type that place declares (`DepositMoney { account_id: "a-1", amount: 100 }` for a `Str` and an
   `Int`), through `IntLiteral`, `StrLiteral` and `FloatLiteral` (also implemented by `Timestamp`, as its RFC
@@ -56,7 +61,8 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
   (`ReadGuard`) is refused with `UnvalidatedRead`. A client's read is judged: `Host::view_as`, `peek_as`, `entries_as` (a refusal is
   `QueryError::Rejected`) and a story's `read` / `read_none` / `read_rejected` and `peek` / `peek_none` /
   `peek_rejected` steps (a key no event reached reads as nothing, as upstream's read answers `null`), each in a
-  `Domain.validate` span (`domain.read`, `domain.mode`); a read without the context it declares dies, naming it.
+  `Domain.validate` span (`domain.read`, `domain.mode`); a story's read without the context it declares does not
+  compile, and a host's dies, naming it.
   The example bank guards its reads as upstream's does:
   `must_own` on `AccountSummary`, `Statement`, `AccountTransfers` and `AccountCard`, the requester on
   `TransferStatus`, agents alone on `AccountActivity`, and a customer's own `CustomerDashboard` (`Statement` and

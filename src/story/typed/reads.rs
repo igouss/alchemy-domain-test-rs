@@ -4,6 +4,7 @@
 //! which their validators judge.
 
 use crate::aggregate::{Aggregate, Ref};
+use crate::context::CarriesFor;
 use crate::dynamic::{Key, Val};
 use crate::message::Matches;
 use crate::message::short_type_name;
@@ -25,9 +26,9 @@ use std::rc::Rc;
 #[derive(Debug)]
 pub struct Asked<Q>(PhantomData<Q>);
 
-impl<Q: Query, R> Story<R, Asked<Q>> {
+impl<Q: Query, R, X> Story<R, Asked<Q>, X> {
     /// The query refused the caller with exactly this rejection.
-    pub fn rejected(self, rejection: Q::Rejection) -> Story<R> {
+    pub fn rejected(self, rejection: Q::Rejection) -> Story<R, (), X> {
         self.then_do(|steps| steps.rejected(Val::new(rejection)))
     }
 }
@@ -37,9 +38,9 @@ impl<Q: Query, R> Story<R, Asked<Q>> {
 #[derive(Debug)]
 pub struct Read<V>(PhantomData<V>);
 
-impl<V: View, R> Story<R, Read<V>> {
+impl<V: View, R, X> Story<R, Read<V>, X> {
     /// The view's validator refused the reader with exactly this rejection.
-    pub fn rejected(self, rejection: V::Rejection) -> Story<R> {
+    pub fn rejected(self, rejection: V::Rejection) -> Story<R, (), X> {
         self.then_do(|steps| steps.rejected(Val::new(rejection)))
     }
 }
@@ -49,14 +50,14 @@ impl<V: View, R> Story<R, Read<V>> {
 #[derive(Debug)]
 pub struct Peeked<St>(PhantomData<St>);
 
-impl<St: Stream, R> Story<R, Peeked<St>> {
+impl<St: Stream, R, X> Story<R, Peeked<St>, X> {
     /// The stream's validator refused the reader with exactly this rejection.
-    pub fn rejected(self, rejection: St::Rejection) -> Story<R> {
+    pub fn rejected(self, rejection: St::Rejection) -> Story<R, (), X> {
         self.then_do(|steps| steps.rejected(Val::new(rejection)))
     }
 }
 
-impl<R, L> Story<R, L> {
+impl<R, L, X> Story<R, L, X> {
     /// Read a view key as a client does (upstream's `get` through an Api),
     /// with the services provided so far, who reads among them: the view's
     /// validator lets the reader through, and the key's state matches
@@ -66,21 +67,30 @@ impl<R, L> Story<R, L> {
         _: V,
         key: &str,
         expected: impl Matches<V::State>,
-    ) -> Story<WhiteBox> {
+    ) -> Story<WhiteBox, (), X>
+    where
+        X: CarriesFor<V::Context, V>,
+    {
         let read = ClientRead::View(Key::of::<V>(V::NAME));
         self.then_do(|steps| steps.reading(read, key, ReadExpect::Reads(matching(expected))))
     }
 
     /// Read a view key as a client does: its validator lets the reader
     /// through, and no event has reached the key (upstream's read answers `null`).
-    pub fn read_none<V: View>(self, _: V, key: &str) -> Story<WhiteBox> {
+    pub fn read_none<V: View>(self, _: V, key: &str) -> Story<WhiteBox, (), X>
+    where
+        X: CarriesFor<V::Context, V>,
+    {
         let read = ClientRead::View(Key::of::<V>(V::NAME));
         self.then_do(|steps| steps.reading(read, key, ReadExpect::Nothing))
     }
 
     /// Read a view key as a client does, and its validator refuses the
     /// reader: assert with what in a `rejected` step next, or the story fails.
-    pub fn read_rejected<V: View>(self, _: V, key: &str) -> Story<WhiteBox, Read<V>> {
+    pub fn read_rejected<V: View>(self, _: V, key: &str) -> Story<WhiteBox, Read<V>, X>
+    where
+        X: CarriesFor<V::Context, V>,
+    {
         let read = ClientRead::View(Key::of::<V>(V::NAME));
         self.then_do(|steps| steps.reading(read, key, ReadExpect::Rejection))
     }
@@ -93,21 +103,30 @@ impl<R, L> Story<R, L> {
         _: St,
         key: &str,
         expected: impl Matches<St::Event>,
-    ) -> Story<WhiteBox> {
+    ) -> Story<WhiteBox, (), X>
+    where
+        X: CarriesFor<St::Context, St>,
+    {
         let read = ClientRead::Latest(Key::of::<St>(St::NAME));
         self.then_do(|steps| steps.reading(read, key, ReadExpect::Reads(matching(expected))))
     }
 
     /// Read a stream key's latest entry as a client does: its validator lets
     /// the reader through, and the key has no entry.
-    pub fn peek_none<St: Stream>(self, _: St, key: &str) -> Story<WhiteBox> {
+    pub fn peek_none<St: Stream>(self, _: St, key: &str) -> Story<WhiteBox, (), X>
+    where
+        X: CarriesFor<St::Context, St>,
+    {
         let read = ClientRead::Latest(Key::of::<St>(St::NAME));
         self.then_do(|steps| steps.reading(read, key, ReadExpect::Nothing))
     }
 
     /// Read a stream key's latest entry as a client does, and its validator
     /// refuses the reader: assert with what in a `rejected` step next.
-    pub fn peek_rejected<St: Stream>(self, _: St, key: &str) -> Story<WhiteBox, Peeked<St>> {
+    pub fn peek_rejected<St: Stream>(self, _: St, key: &str) -> Story<WhiteBox, Peeked<St>, X>
+    where
+        X: CarriesFor<St::Context, St>,
+    {
         let read = ClientRead::Latest(Key::of::<St>(St::NAME));
         self.then_do(|steps| steps.reading(read, key, ReadExpect::Rejection))
     }
@@ -118,7 +137,7 @@ impl<R, L> Story<R, L> {
         self,
         instance: &Ref<A>,
         expected: impl Matches<A::State>,
-    ) -> Story<WhiteBox, L> {
+    ) -> Story<WhiteBox, L, X> {
         self.then_do(|steps| steps.state_on(StreamId::of(instance), matching(expected)))
     }
 
@@ -127,7 +146,7 @@ impl<R, L> Story<R, L> {
         self,
         instance: &Ref<A>,
         holds: impl Fn(&A::State) -> bool + 'static,
-    ) -> Story<WhiteBox, L> {
+    ) -> Story<WhiteBox, L, X> {
         self.then_do(|steps| steps.state_on(StreamId::of(instance), holds_for(holds)))
     }
 
@@ -138,7 +157,7 @@ impl<R, L> Story<R, L> {
         _: V,
         key: &str,
         expected: impl Matches<V::State>,
-    ) -> Story<WhiteBox, L> {
+    ) -> Story<WhiteBox, L, X> {
         self.then_do(|steps| steps.view_on(Key::of::<V>(V::NAME), key, Some(matching(expected))))
     }
 
@@ -148,7 +167,7 @@ impl<R, L> Story<R, L> {
         _: V,
         key: &str,
         holds: impl Fn(&V::State) -> bool + 'static,
-    ) -> Story<WhiteBox, L> {
+    ) -> Story<WhiteBox, L, X> {
         self.then_do(|steps| steps.view_on(Key::of::<V>(V::NAME), key, Some(holds_for(holds))))
     }
 
@@ -156,18 +175,21 @@ impl<R, L> Story<R, L> {
     /// projection writes, taken with [`Resources::shared`](crate::model::Resources::shared))
     /// passes `holds`.
     /// Each run has its own: the step reads the one of the order it runs in.
-    pub fn resource<T: 'static>(self, holds: impl Fn(&T) -> bool + 'static) -> Story<WhiteBox, L> {
+    pub fn resource<T: 'static>(
+        self,
+        holds: impl Fn(&T) -> bool + 'static,
+    ) -> Story<WhiteBox, L, X> {
         self.then_do(|steps| steps.resource(holds))
     }
 
     /// No event has reached this view key.
-    pub fn view_none<V: View>(self, _: V, key: &str) -> Story<WhiteBox, L> {
+    pub fn view_none<V: View>(self, _: V, key: &str) -> Story<WhiteBox, L, X> {
         self.then_do(|steps| steps.view_on(Key::of::<V>(V::NAME), key, None))
     }
 
     /// Every event a view key has emitted, in order: each matches the
     /// expected one at its place (equals it, or matches it as a pattern does).
-    pub fn emitted<V, I>(self, _: V, key: &str, expected: I) -> Story<WhiteBox, L>
+    pub fn emitted<V, I>(self, _: V, key: &str, expected: I) -> Story<WhiteBox, L, X>
     where
         V: View,
         I: IntoIterator,
@@ -178,7 +200,7 @@ impl<R, L> Story<R, L> {
     }
 
     /// The view key has emitted nothing.
-    pub fn emitted_nothing<V: View>(self, view: V, key: &str) -> Story<WhiteBox, L> {
+    pub fn emitted_nothing<V: View>(self, view: V, key: &str) -> Story<WhiteBox, L, X> {
         self.emitted(view, key, [] as [V::Event; 0])
     }
 
@@ -188,7 +210,7 @@ impl<R, L> Story<R, L> {
         _: V,
         key: &str,
         holds: impl Fn(&[Emission<V>]) -> bool + 'static,
-    ) -> Story<WhiteBox, L> {
+    ) -> Story<WhiteBox, L, X> {
         self.then_do(|steps| {
             steps.emitted_is_on(Key::of::<V>(V::NAME), key, move |log| holds(&emissions::<V>(log)))
         })
@@ -197,7 +219,7 @@ impl<R, L> Story<R, L> {
     /// The next entries appended to a stream key, since the last `streamed`
     /// step on it: each matches the expected one at its place (equals it, or
     /// matches it as a pattern does). Entries after them are still new.
-    pub fn streamed<St, I>(self, _: St, key: &str, expected: I) -> Story<WhiteBox, L>
+    pub fn streamed<St, I>(self, _: St, key: &str, expected: I) -> Story<WhiteBox, L, X>
     where
         St: Stream,
         I: IntoIterator,
@@ -208,7 +230,7 @@ impl<R, L> Story<R, L> {
     }
 
     /// Nothing new was appended to a stream key since the last `streamed` step on it.
-    pub fn streamed_nothing<St: Stream>(self, stream: St, key: &str) -> Story<WhiteBox, L> {
+    pub fn streamed_nothing<St: Stream>(self, stream: St, key: &str) -> Story<WhiteBox, L, X> {
         self.streamed(stream, key, [] as [St::Event; 0])
     }
 
@@ -218,7 +240,7 @@ impl<R, L> Story<R, L> {
         page: Option<PageOptions>,
         expecting: Expecting,
         (shown, expect): (Option<Shown>, QueryExpect),
-    ) -> Story<R, Next> {
+    ) -> Story<R, Next, X> {
         self.then_do(|steps| {
             steps.asking(QueryStep {
                 query: Key::query::<Q>(),
@@ -240,7 +262,10 @@ impl<R, L> Story<R, L> {
         _: Q,
         input: impl Into<Q::Input>,
         expected: impl Matches<Q::Output>,
-    ) -> Story<R> {
+    ) -> Story<R, (), X>
+    where
+        X: CarriesFor<Q::Context, Q>,
+    {
         let check = matching(expected);
         let expect = answered(check.clone());
         self.ask::<Q, ()>(input.into(), None, Expecting::Answer(check), expect)
@@ -253,14 +278,20 @@ impl<R, L> Story<R, L> {
         _: Q,
         input: impl Into<Q::Input>,
         check: impl Fn(&Q::Output) -> Result<(), String> + 'static,
-    ) -> Story<R> {
+    ) -> Story<R, (), X>
+    where
+        X: CarriesFor<Q::Context, Q>,
+    {
         let expect = (None, holds::<Q::Output>(check));
         self.ask::<Q, ()>(input.into(), None, Expecting::Holds, expect)
     }
 
     /// Ask a query, and it refuses the caller: assert with what in a
     /// `rejected` step next, or the story fails.
-    pub fn query_rejected<Q: Query>(self, _: Q, input: impl Into<Q::Input>) -> Story<R, Asked<Q>> {
+    pub fn query_rejected<Q: Query>(self, _: Q, input: impl Into<Q::Input>) -> Story<R, Asked<Q>, X>
+    where
+        X: CarriesFor<Q::Context, Q>,
+    {
         let expect = (None, QueryExpect::Rejection);
         self.ask::<Q, Asked<Q>>(input.into(), None, Expecting::Rejection, expect)
     }
@@ -282,7 +313,10 @@ impl<R, L> Story<R, L> {
         input: impl Into<Q::Input>,
         page: PageOptions,
         expected: impl Matches<Page<Q::Row>>,
-    ) -> Story<R> {
+    ) -> Story<R, (), X>
+    where
+        X: CarriesFor<Q::Context, Q>,
+    {
         let check = matching(expected);
         let expect = answered(check.clone());
         self.ask::<Q, ()>(input.into(), Some(page), Expecting::Answer(check), expect)
@@ -296,7 +330,10 @@ impl<R, L> Story<R, L> {
         input: impl Into<Q::Input>,
         page: PageOptions,
         rows: impl IntoIterator<Item = impl Matches<Q::Row>>,
-    ) -> Story<R> {
+    ) -> Story<R, (), X>
+    where
+        X: CarriesFor<Q::Context, Q>,
+    {
         let checks: Vec<_> = rows.into_iter().map(matching).collect();
         let (shown, expect) = rows_of::<Q::Row>(checks.clone());
         let rows = Expecting::Rows { row: short_type_name::<Q::Row>(), checks };
@@ -310,7 +347,10 @@ impl<R, L> Story<R, L> {
         input: impl Into<Q::Input>,
         page: PageOptions,
         check: impl Fn(&Page<Q::Row>) -> Result<(), String> + 'static,
-    ) -> Story<R> {
+    ) -> Story<R, (), X>
+    where
+        X: CarriesFor<Q::Context, Q>,
+    {
         let expect = (None, holds::<Page<Q::Row>>(check));
         self.ask::<Q, ()>(input.into(), Some(page), Expecting::Holds, expect)
     }
@@ -322,7 +362,10 @@ impl<R, L> Story<R, L> {
         _: Q,
         input: impl Into<Q::Input>,
         page: PageOptions,
-    ) -> Story<R, Asked<Q>> {
+    ) -> Story<R, Asked<Q>, X>
+    where
+        X: CarriesFor<Q::Context, Q>,
+    {
         let expect = (None, QueryExpect::Rejection);
         self.ask::<Q, Asked<Q>>(input.into(), Some(page), Expecting::Rejection, expect)
     }

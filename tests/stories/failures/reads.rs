@@ -114,7 +114,7 @@ impl Reacts<Account> for ReadsOwn {
 
 /// The deposit to a-1 that sets a policy off, after the opening of a-1.
 #[story]
-fn deposited() -> Story<WhiteBox, After<DepositMoney>> {
+fn deposited() -> Story<WhiteBox, After<DepositMoney>, CurrentActor> {
     Story::new()
         .provide(CurrentActor::Customer("sam"))
         .when(OpenAccount { account_id: "a-1", owner: "sam", tax_id: "tax-sam" })

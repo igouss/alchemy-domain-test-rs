@@ -89,7 +89,9 @@ host.close()?;                                                                //
   options (`SendOptions::id(..).by(caller)`); `schedule_with`, `unschedule_with`, `query_with`,
   `rewrite_with`, `compact_with` and `start_with` take one as their last argument. A command, a query or a read
   made without a request context it declares, from the host or its caller, is a defect naming it
-  (`WithdrawMoney needs the request context CurrentActor, and was sent without it`). <!-- test: tests/platform/host/commands.rs::a_command_sent_without_its_context_dies --> <!-- test: tests/platform/host/reads.rs::a_view_is_read_as_its_validator_judges_the_caller -->
+  (`WithdrawMoney needs the request context CurrentActor, and was sent without it`). It is checked as the call
+  runs, not as it compiles, as a story's is: a caller's services are laid over those the host provides
+  (`HostBuilder::provide`), so a caller's type cannot say what the call carries. <!-- test: tests/platform/host/commands.rs::a_command_sent_without_its_context_dies --> <!-- test: tests/platform/host/reads.rs::a_view_is_read_as_its_validator_judges_the_caller -->
 - **Time.** A host has one clock, which only its embedder moves: `now()`, `set_clock(at)` (`ClockMovedBack` for
   an earlier time), `advance(by)`, and `next_wake()`, when the next scheduled command or saga timer is due. <!-- test: tests/platform/host/schedules.rs::the_clock_only_moves_forward -->
   Moving the clock runs nothing by itself: what fell due runs on the next `settle`. <!-- test: tests/platform/host/schedules.rs::a_timer_fires_once_the_clock_reaches_it_and_not_before --> An embedder on a real clock

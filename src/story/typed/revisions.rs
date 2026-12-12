@@ -30,7 +30,7 @@ fn compact_step<C: Compaction>(
     move |steps| steps.compact_on(stream, Key::of::<C>(C::NAME), quietly)
 }
 
-impl<R, L> Story<R, L> {
+impl<R, L, X> Story<R, L, X> {
     /// Run a rewrite on one instance (upstream's `Story.rewrite`): its events
     /// and state, then every view and projection built from it, are
     /// rewritten. The story fails when the rewrite would break one of the
@@ -40,7 +40,7 @@ impl<R, L> Story<R, L> {
         self,
         instance: &Ref<W::Aggregate>,
         rewrite: W,
-    ) -> Story<WhiteBox, L> {
+    ) -> Story<WhiteBox, L, X> {
         self.rewrite_with(instance, rewrite, RewriteOptions::default())
     }
 
@@ -51,14 +51,18 @@ impl<R, L> Story<R, L> {
         instance: &Ref<W::Aggregate>,
         rewrite: W,
         options: RewriteOptions,
-    ) -> Story<WhiteBox, L> {
+    ) -> Story<WhiteBox, L, X> {
         self.then_do(rewrite_step(instance, rewrite, options, false))
     }
 
     /// Compact one instance now (upstream's `Story.compact`) with the
     /// model's compaction `C`, as the run built it. The story fails when the
     /// roll-up would lose state. A `then` after it sees the roll-up's events.
-    pub fn compact<C: Compaction>(self, instance: &Ref<C::Aggregate>, _: C) -> Story<WhiteBox, L> {
+    pub fn compact<C: Compaction>(
+        self,
+        instance: &Ref<C::Aggregate>,
+        _: C,
+    ) -> Story<WhiteBox, L, X> {
         self.then_do(compact_step::<C>(instance, false))
     }
 
@@ -70,13 +74,13 @@ impl<R, L> Story<R, L> {
     }
 }
 
-impl<R, L> Quietly<Story<R, L>> {
+impl<R, L, X> Quietly<Story<R, L, X>> {
     /// [`Story::rewrite`], quietly.
     pub fn rewrite<W: Rewrite>(
         self,
         instance: &Ref<W::Aggregate>,
         rewrite: W,
-    ) -> Story<WhiteBox, L> {
+    ) -> Story<WhiteBox, L, X> {
         self.rewrite_with(instance, rewrite, RewriteOptions::default())
     }
 
@@ -86,12 +90,16 @@ impl<R, L> Quietly<Story<R, L>> {
         instance: &Ref<W::Aggregate>,
         rewrite: W,
         options: RewriteOptions,
-    ) -> Story<WhiteBox, L> {
+    ) -> Story<WhiteBox, L, X> {
         self.0.then_do(rewrite_step(instance, rewrite, options, true))
     }
 
     /// [`Story::compact`], quietly.
-    pub fn compact<C: Compaction>(self, instance: &Ref<C::Aggregate>, _: C) -> Story<WhiteBox, L> {
+    pub fn compact<C: Compaction>(
+        self,
+        instance: &Ref<C::Aggregate>,
+        _: C,
+    ) -> Story<WhiteBox, L, X> {
         self.0.then_do(compact_step::<C>(instance, true))
     }
 }

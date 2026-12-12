@@ -1,0 +1,2 @@
+error[E0277]: `DepositMoney` needs `.provide(CurrentActor)` before it
+note: a story carries what its last `.provide(..)` gave it: provide a `CurrentActor`, or a value that carries it, before this step

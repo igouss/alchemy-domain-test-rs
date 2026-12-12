@@ -2,6 +2,7 @@
 //! `rejected` and `replied`.
 
 use crate::aggregate::{Aggregate, Command, CommandIdReused, Ref};
+use crate::context::CarriesFor;
 use crate::dynamic::Val;
 use crate::story::{IntoExpected, Sending, Sent, Story, StreamId, WhiteBox};
 use std::marker::PhantomData;
@@ -22,34 +23,34 @@ use std::marker::PhantomData;
 #[derive(Debug)]
 pub struct After<C>(PhantomData<C>);
 
-impl<C: Command, R> Story<R, After<C>> {
+impl<C: Command, R, X> Story<R, After<C>, X> {
     /// The last command was rejected with exactly this rejection.
-    pub fn rejected(self, rejection: C::Rejection) -> Story<R> {
+    pub fn rejected(self, rejection: C::Rejection) -> Story<R, (), X> {
         self.then_do(|steps| steps.rejected(Val::new(rejection)))
     }
 
     /// The last command was accepted with exactly this reply.
-    pub fn replied(self, reply: C::Reply) -> Story<R> {
+    pub fn replied(self, reply: C::Reply) -> Story<R, (), X> {
         self.then_do(|steps| steps.replied(Val::new(reply)))
     }
 
     /// The last command was not applied: it was sent under `command_id`,
     /// which another command was sent under before (upstream's
     /// `rejected(new CommandIdReused({ commandId }))`).
-    pub fn reused(self, command_id: impl Into<String>) -> Story<WhiteBox> {
+    pub fn reused(self, command_id: impl Into<String>) -> Story<WhiteBox, (), X> {
         let reused = CommandIdReused { command_id: command_id.into() };
         self.then_do(|steps| steps.rejected(Val::new(reused)))
     }
 }
 
-impl<R, L> Story<R, L> {
+impl<R, L, X> Story<R, L, X> {
     /// History: events already committed on a stream. They reach views, but
     /// never trigger policies.
     pub fn given<A: Aggregate>(
         self,
         instance: &Ref<A>,
         events: impl IntoIterator<Item = A::Event>,
-    ) -> Story<WhiteBox, L> {
+    ) -> Story<WhiteBox, L, X> {
         let events = events.into_iter().map(Val::new).collect();
         self.then_do(|steps| steps.given_on(StreamId::of(instance), events))
     }
@@ -59,7 +60,10 @@ impl<R, L> Story<R, L> {
     /// rejection is for the next steps to assert: one rejected must be
     /// asserted by the next step, or the story fails; one that dies fails
     /// the story here.
-    pub fn when<C: Command>(self, command: C) -> Story<R, After<C>> {
+    pub fn when<C: Command>(self, command: C) -> Story<R, After<C>, X>
+    where
+        X: CarriesFor<C::Context, C>,
+    {
         self.then_do(|steps| steps.sending(Sending::of(command), None))
     }
 
@@ -73,7 +77,10 @@ impl<R, L> Story<R, L> {
         self,
         command_id: impl Into<String>,
         command: C,
-    ) -> Story<WhiteBox, After<C>> {
+    ) -> Story<WhiteBox, After<C>, X>
+    where
+        X: CarriesFor<C::Context, C>,
+    {
         let command_id = Some(command_id.into());
         self.then_do(|steps| steps.sending(Sending::of(command), command_id))
     }
@@ -86,14 +93,14 @@ impl<R, L> Story<R, L> {
         self,
         instance: &Ref<A>,
         events: impl IntoExpected<A::Event>,
-    ) -> Story<WhiteBox, L> {
+    ) -> Story<WhiteBox, L, X> {
         let events =
             events.into_expected().into_iter().map(|expected| expected.map(&Val::new)).collect();
         self.then_do(|steps| steps.then_on(StreamId::of(instance), events))
     }
 
     /// Nothing new was committed on a stream.
-    pub fn then_nothing<A: Aggregate>(self, instance: &Ref<A>) -> Story<WhiteBox, L> {
+    pub fn then_nothing<A: Aggregate>(self, instance: &Ref<A>) -> Story<WhiteBox, L, X> {
         self.then_do(|steps| steps.then_on(StreamId::of(instance), Vec::new()))
     }
 }

@@ -14,6 +14,7 @@ use bank_domain::*;
 fn a_command_of_an_aggregate_the_model_lacks_fails_the_step() {
     let model = Model::builder("Tiny").aggregate(Transfer).build().unwrap();
     let failed = Story::new()
+        .provide(CurrentActor::Customer("sam"))
         .when(withdraw(1))
         .rejected(WithdrawRejection::NotOwner)
         .outcome_on(&InMemory::new(model))

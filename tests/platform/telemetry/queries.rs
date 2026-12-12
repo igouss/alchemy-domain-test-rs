@@ -23,7 +23,7 @@ impl Matches<LedgerRow> for Row {
 
 /// Sam's account, opened, with a deposit of 500 and one of 5.
 #[story]
-fn deposits() -> Story<WhiteBox, After<DepositMoney>> {
+fn deposits() -> Story<WhiteBox, After<DepositMoney>, CurrentActor> {
     let account = Account::at("sam-1");
     Story::new()
         .provide(CurrentActor::System("bank"))

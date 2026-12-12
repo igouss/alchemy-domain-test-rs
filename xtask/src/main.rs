@@ -8,6 +8,7 @@ mod docs;
 mod gates;
 mod not_ported;
 mod process;
+mod refusals;
 mod rules;
 mod tables;
 mod traced;
@@ -43,8 +44,7 @@ impl Tier {
 /// The name the pre-commit hook is registered under, beside the owner's `token-budget`.
 const HOOK: &str = "xtask-gates";
 
-const USAGE: &str =
-    "usage: cargo xtask gates [fast|full] | pre-commit | install-hook | public-api [--update]";
+const USAGE: &str = "usage: cargo xtask gates [fast|full] | pre-commit | install-hook | public-api [--update] | refusals";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -56,6 +56,7 @@ fn main() -> ExitCode {
         ["install-hook"] => install_hook(),
         ["public-api"] => api::check(),
         ["public-api", "--update"] => api::update(),
+        ["refusals"] => gates::refusals_only(),
         _ => Err(USAGE.into()),
     };
     match passed {

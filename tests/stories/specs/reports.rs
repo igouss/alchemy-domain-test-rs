@@ -15,13 +15,13 @@ use std::future::ready;
 use std::time::Duration;
 use todo_service::{AddRejection, AddTodo, Todo};
 
-fn failure(story: &Story<BlackBox, impl Sized>) -> StoryFailure {
+fn failure(story: &Story<BlackBox, impl Sized, impl Sized>) -> StoryFailure {
     story.outcome_on(&crud_bank()).expect_err("the story fails")
 }
 
 /// Sam, opening an account.
 #[story]
-fn sams_account() -> Story<BlackBox, After<OpenAccount>> {
+fn sams_account() -> Story<BlackBox, After<OpenAccount>, CurrentActor> {
     Story::new().provide(CurrentActor::Customer("sam")).when(open("a-1", "sam"))
 }
 
@@ -174,6 +174,7 @@ fn a_command_that_dies() {
 fn a_clock_on_a_driver_without_one() {
     let failed = Story::new()
         .clock("2026-03-01")
+        .provide(CurrentActor::Customer("sam"))
         .when(DepositMoney { account_id: "a-1", amount: 1 })
         .outcome_on(&crud_bank())
         .expect_err("no clock");
@@ -308,6 +309,7 @@ fn a_step_verify_prints_is_code_and_one_it_does_not_is_a_comment() {
     let account = Account::at("a-1");
     let story = Story::new()
         .given(&account, [AccountOpened { customer_id: "sam", owner: "sam", tax_id: "tax-sam" }])
+        .provide(CurrentActor::Customer("sam"))
         .when(DepositMoney { account_id: "a-1", amount: 10 })
         .then(&account, [MoneyDeposited { amount: 10, balance_after: 10 }])
         .then_nothing(&Account::at("a-2"))

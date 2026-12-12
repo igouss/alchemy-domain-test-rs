@@ -24,22 +24,6 @@ fn decide_reads_the_context_its_commands_middleware_provides() {
         .check_on(&counters());
 }
 
-/// Upstream: test/types/Story.ts "Reset needs Story.provide(Test/Operator) before it", a type
-/// error there: sent without the context it declares, a command dies, naming it.
-#[test]
-#[story]
-fn a_command_sent_without_its_context_dies_naming_it() {
-    let failed = Story::new()
-        .when(ResetCounter { id: "c-1" })
-        .outcome_on(&counters())
-        .expect_err("no operator was provided");
-    assert_eq!(failed.step(), 1);
-    assert_eq!(
-        failed.reason(),
-        "When: ResetCounter needs the request context Operator, and was sent without it"
-    );
-}
-
 /// Upstream: Story.test.ts "provideWith computes the service again for each command"
 #[test]
 #[story]

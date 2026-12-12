@@ -81,7 +81,8 @@ itself (`.query(KnownAccounts, |_| KnownAccounts)`). <!-- test: tests/history/re
   time. <!-- test: tests/bank/queries.rs::pages_by_cursor_and_clamps_take_to_the_declared_maximum --> Only that
   handler answers it in a model: registered with `query(Q, make)`, it does not compile (`AccountMovements is a
   paged query: register it with paged_query, and answer it with AnswersPages`). <!-- test: src/model/builder.rs - model::builder::ModelBuilder::query (compile fail) -->
-- Asked without the request context it declares, a query dies, naming it. <!-- test: tests/bank/queries.rs::a_query_asked_without_its_context_dies -->
+- Asked by a story without the request context it declares, a query does not compile (`AccountMovements` needs
+  `.provide(CurrentActor)` before it); <!-- test: src/story/typed/environment.rs - story::typed::environment::Story<R,L,X>::provide (compile fail) --> asked by a host, it dies, naming it. <!-- test: tests/bank/queries.rs::a_query_asked_without_its_context_dies -->
   A handler's `ask.world()` read of a block the model does not hold dies too, with why (`the model Blind has no
   view AccountHolder`). <!-- test: tests/bank/asks.rs::a_query_whose_handler_reads_a_view_the_model_does_not_hold_dies_of_it -->
 - `Exit::Failure` refuses the caller: a `query_rejected` step expects it, and a later `rejected` asserts it;

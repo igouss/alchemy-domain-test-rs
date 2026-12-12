@@ -2,6 +2,7 @@
 //! page by cursor with `take` clamped, or answer one result; an unasserted rejection fails.
 
 use super::{in_memory, opened_by};
+use alchemy_domain_test::host::{Host, QueryError};
 use alchemy_domain_test::message::Matches;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::query::{Page, PageOptions, PageRequest, Take};
@@ -40,7 +41,7 @@ fn opened_account() -> Story<WhiteBox> {
 
 /// Sam's account, opened, with these deposits (at least one), by Sam.
 #[story]
-fn deposits(amounts: &[u32]) -> Story<WhiteBox, After<DepositMoney>> {
+fn deposits(amounts: &[u32]) -> Story<WhiteBox, After<DepositMoney>, CurrentActor> {
     let account = Account::at("sam-1");
     let mut amounts = amounts.iter().map(|&amount| Cents::new(amount));
     let first = amounts.next().expect("a deposit");
@@ -187,7 +188,13 @@ fn a_paged_query_that_holds_nothing_answers_itself() {
 
 /// The ledgers, with `LargeMovementsOf` answered at these page sizes.
 fn ledgers(take: Take) -> InMemory {
-    let model = Model::builder("Ledgers")
+    InMemory::new(ledger_model(take))
+}
+
+/// The ledger's model: accounts and transfers, a projection of their
+/// movements, and a paged query of the large ones.
+fn ledger_model(take: Take) -> Model {
+    Model::builder("Ledgers")
         .aggregate(Account)
         .aggregate(Transfer)
         .projection(|resources| Ledger { store: resources.shared() })
@@ -196,8 +203,7 @@ fn ledgers(take: Take) -> InMemory {
             take,
         })
         .build()
-        .unwrap();
-    InMemory::new(model)
+        .unwrap()
 }
 
 /// Upstream: Query.test.ts "a handler scopes a cross-key result to what the caller may see"
@@ -223,19 +229,17 @@ fn a_handler_scopes_a_cross_key_result_to_what_the_caller_may_see() {
         .check_on(&ledgers(Take::DEFAULT));
 }
 
-/// Asked without the request context it declares, a query dies, naming it.
+/// Asked through a host without the request context it declares (a host's caller says nothing of
+/// it in its type), a query dies, naming it. A story's type refuses it: see `Story::provide`.
 #[test]
 #[story]
 fn a_query_asked_without_its_context_dies() {
-    let failure = Story::new()
-        .given(&Account::at("sam-1"), [opened_by("sam")])
-        .query_rows(LargeMovementsOf, Cents::new(1), PageOptions::new(), [row(2, 500)])
-        .outcome_on(&ledgers(Take::DEFAULT))
-        .expect_err("no caller is provided");
-    assert_eq!(failure.step(), 2);
+    let host = Host::builder(ledger_model(Take::DEFAULT)).build().unwrap();
+    let asked = host.query_page(LargeMovementsOf, Cents::new(1), &PageOptions::new());
+    let Err(QueryError::Defect(defect)) = asked else { panic!("no caller is provided: {asked:?}") };
     assert_eq!(
-        failure.reason(),
-        "Query: LargeMovementsOf died: LargeMovementsOf needs the request context CurrentActor, and was asked without it"
+        defect.to_string(),
+        "LargeMovementsOf needs the request context CurrentActor, and was asked without it"
     );
 }
 

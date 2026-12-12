@@ -5,6 +5,12 @@
 //! and its `decide` reads them with [`Cx::context`](crate::aggregate::Cx::context):
 //! a declared one is always there, and one not declared cannot be read. A
 //! command sent without one it declares dies before it is decided.
+//!
+//! A [`Story`](crate::story::Story) says in its type what it carries: what
+//! its last `provide` gave it, a [`Carrier`]. A step that sends, asks or
+//! reads what declares a context compiles only after a `provide` of a value
+//! that [`Carries`] it, as upstream's type checker refuses a story that
+//! does not provide it.
 
 use crate::dynamic::{Name, ServiceKey};
 use crate::message::{Defect, short_type_name};
@@ -18,6 +24,86 @@ use std::rc::Rc;
 /// A story, a host's caller and `Verify` provide it; a policy or a saga
 /// provides it to the commands it sends.
 pub trait RequestContext: fmt::Debug + 'static {}
+
+/// What a story provides, and carries from then on (see [`Story::provide`](crate::story::Story::provide)):
+/// one [`RequestContext`], which carries itself, or a value of the
+/// application's that carries several, as an `axum` state carries its
+/// parts. Such a value provides each part, and says that it carries each
+/// with `impl Carries<Part> for It {}`:
+///
+/// ```
+/// # use alchemy_domain_test::prelude::*;
+/// # use alchemy_domain_test::context::{Carrier, Carries};
+/// # use alchemy_domain_test::model::Services;
+/// # use bank_domain::CurrentActor;
+/// # use std::rc::Rc;
+/// #[derive(Clone, Debug)]
+/// struct Branch(&'static str);
+/// impl RequestContext for Branch {}
+///
+/// /// Who sends, and from which branch.
+/// #[derive(Debug)]
+/// struct Session {
+///     actor: CurrentActor,
+///     branch: Branch,
+/// }
+///
+/// impl Carrier for Session {
+///     fn provide(self: Rc<Self>, services: Services) -> Services {
+///         services.with(self.actor.clone()).with(self.branch.clone())
+///     }
+/// }
+/// impl Carries<CurrentActor> for Session {}
+/// impl Carries<Branch> for Session {}
+/// ```
+///
+/// A value that is neither cannot be provided:
+///
+/// ```compile_fail,E0277
+/// # use alchemy_domain_test::prelude::*;
+/// Story::new().provide(5_u32);
+/// ```
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` is not a request context",
+    label = "a story provides a request context, or a value that carries several",
+    note = "implement `RequestContext` for it; a value that carries several request contexts implements `Carrier`, and `Carries` for each"
+)]
+pub trait Carrier: fmt::Debug + 'static {
+    /// `services`, with each request context it carries.
+    fn provide(self: Rc<Self>, services: Services) -> Services;
+}
+
+impl<T: RequestContext> Carrier for T {
+    fn provide(self: Rc<Self>, services: Services) -> Services {
+        services.with_shared(self)
+    }
+}
+
+/// A story that carries `Self` (what its last `provide` gave it) sends,
+/// asks and reads what declares `X`: every story what declares `()`, a
+/// [`RequestContext`] what declares it, and a [`Carrier`] of several what
+/// declares each one it says it carries. What declares a tuple needs each.
+#[diagnostic::on_unimplemented(
+    message = "a story that carries `{Self}` does not carry `{X}`",
+    label = "needs a story that carries `{X}`",
+    note = "a story carries what its last `.provide(..)` gave it: provide a `{X}` before this step"
+)]
+pub trait Carries<X: Context> {}
+
+impl<S> Carries<()> for S {}
+
+impl<T: RequestContext> Carries<T> for T {}
+
+/// What a story's step that sends, asks or reads `W` needs: that the story
+/// carries `X`, what `W` declares. Every story that [`Carries`] `X` has it.
+#[diagnostic::on_unimplemented(
+    message = "`{W}` needs `.provide({X})` before it",
+    label = "sent, asked or read by a story that does not carry `{X}`",
+    note = "a story carries what its last `.provide(..)` gave it: provide a `{X}`, or a value that carries it, before this step"
+)]
+pub trait CarriesFor<X: Context, W> {}
+
+impl<S: Carries<X>, X: Context, W> CarriesFor<X, W> for S {}
 
 /// The request contexts a command or a query declares: `()` for none, one
 /// [`RequestContext`], or a tuple of up to four. What its middleware
@@ -130,6 +216,8 @@ macro_rules! tuple_context {
                 Ok(($(services.get::<$t>().ok_or_else(ContextKey::of::<$t>)?,)+))
             }
         }
+
+        impl<S, $($t: RequestContext),+> Carries<($($t,)+)> for S where $(S: Carries<$t>),+ {}
 
         impl<$($t: RequestContext + Symbolic),+> SymbolicContext for ($($t,)+) {
             type Fresh = ($(Rc<$t>,)+);

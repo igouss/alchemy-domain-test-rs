@@ -9,7 +9,7 @@
 
 use crate::dynamic::{Advance, ClockAt, ServiceKey, Val};
 use crate::message::Exit;
-use crate::story::{Check, Dialect, Expects, ScriptStep};
+use crate::story::{Carried, Check, Dialect, Expects, ScriptStep};
 
 use super::script::written_lines;
 use super::{Expecting, QueryStep, Step};
@@ -102,9 +102,11 @@ impl Written<'_> {
             (Step::Rejected { rejection }, _) => ScriptStep::Rejection(self.value(rejection)),
             (Step::Replied { reply }, _) => ScriptStep::Replied(self.value(reply)),
             (Step::Query(query), _) => self.asked(query),
-            (Step::Provide { key: ServiceKey::Type(_), shown, .. }, _) => {
-                ScriptStep::Provide(format!("{shown:?}"))
-            }
+            (
+                Step::Provide { key: ServiceKey::Type(_), shown, .. }
+                | Step::Carry { carried: Carried::Value { shown, .. }, .. },
+                _,
+            ) => ScriptStep::Provide(format!("{shown:?}")),
             (Step::Provide { service, key: ServiceKey::Named(_), shown, .. }, _) => {
                 ScriptStep::ProvideNamed { name: service.to_string(), value: format!("{shown:?}") }
             }

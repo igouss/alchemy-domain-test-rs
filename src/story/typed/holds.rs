@@ -3,7 +3,7 @@
 
 use crate::story::{Probe, Story, Violation};
 
-impl<R, L> Story<R, L> {
+impl<R, L, X> Story<R, L, X> {
     /// The system holds `check` now: an `async` closure (or `async fn`)
     /// that asks queries through a [`Probe`] and says why not with a
     /// [`Violation`]. A query it asks that dies fails the step, whatever the
@@ -40,7 +40,7 @@ impl<R, L> Story<R, L> {
         self,
         name: &str,
         check: impl AsyncFn(&mut Probe<'_>) -> Result<(), Violation> + 'static,
-    ) -> Story<R, L> {
+    ) -> Story<R, L, X> {
         self.then_do(|steps| steps.holds(name, check))
     }
 }

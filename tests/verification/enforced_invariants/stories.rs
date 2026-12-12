@@ -6,7 +6,7 @@ use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::story::{StoryFailure, WhiteBox};
 
 /// How the story fails on the purses, invariants enforced.
-fn failure(story: &Story<WhiteBox, impl Sized>) -> StoryFailure {
+fn failure(story: &Story<WhiteBox, impl Sized, impl Sized>) -> StoryFailure {
     story.outcome_on(&InMemory::new(purses()).enforce_invariants()).expect_err("the story fails")
 }
 

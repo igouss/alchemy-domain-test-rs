@@ -213,23 +213,6 @@ fn only_an_agent_reads_an_accounts_activity() {
         .check_on(&in_memory());
 }
 
-/// A read judged by a request context the story never provided dies, naming it, as a query
-/// asked without one does.
-#[test]
-#[story]
-fn a_read_without_its_context_fails_naming_it() {
-    let failed = Story::new()
-        .given(&Account::at("a-1"), [opened("c-1")])
-        .read(AccountSummary, "a-1", Summary { movements: 0, ..summary(0) })
-        .outcome_on(&in_memory())
-        .expect_err("no actor was provided");
-    assert_eq!(failed.step(), 2);
-    assert_eq!(
-        failed.reason(),
-        "Read: AccountSummary died: AccountSummary needs the request context CurrentActor, and was read without it"
-    );
-}
-
 /// A read the validator refuses fails a story that expected it through, and a refusal no step
 /// asserts fails the story at its end, as a query's does.
 #[test]

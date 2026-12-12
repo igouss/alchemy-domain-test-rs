@@ -3,7 +3,7 @@
 ## The one command
 
 ```sh
-cargo xtask gates          # the fast tier: the file checks, fmt, tests, clippy (host and wasm32), docs, public API
+cargo xtask gates          # the fast tier: the file checks, fmt, tests, refusals, clippy (host and wasm32), docs, public API
 cargo xtask gates full     # and the wasm build, its smoke test and the conformance run on it
 ```
 
@@ -19,7 +19,7 @@ The full tier needs what CI installs: the `wasm32-unknown-unknown` target, `wasm
 differently, or bring new lints.
 
 Other commands: `cargo xtask public-api --update` rewrites the public API snapshots after a deliberate change,
-`cargo xtask public-api` compares them alone, and `cargo xtask pre-commit` is the hook's check.
+`cargo xtask public-api` compares them alone, `cargo xtask refusals` runs the refusals' check alone, and `cargo xtask pre-commit` is the hook's check.
 
 ## The pre-commit hook
 
@@ -50,6 +50,7 @@ SOUND: no rewording passes it. TRIPWIRE: mechanical, but text written another wa
 | doc-blocks | Every code block of every markdown file names its language; no Rust block (`rust`, or only rustdoc's words such as `should_panic`) is marked `ignore` or `no_run`; each markdown file with a Rust block, and each guide under `docs/`, is the doc of an item through `#[doc = include_str!(..)]` (`src/lib.rs` and `prove/src/lib.rs`, under `cfg(doctest)`), so `test` runs every block. | SOUND for the blocks it finds; a block labelled `text` is not Rust and is not run |
 | fmt, test, clippy, clippy-wasm-host, clippy-wasm, doc | `cargo fmt --check`; `cargo test --workspace` exits 0 (the sum of its `test result` lines is printed); clippy (on the host, the wasm binding on the host, and on wasm32) exits 0 with no warning; rustdoc with `-D warnings`. | SOUND for what each tool checks |
 | claims | Run after `test`, on its log (one older than the run fails the check). Each test tag in a markdown file, an HTML comment `test: file.rs::path::name` (a test) or `test: file.rs - path::to::item (compile fail)` (a doctest, as `cargo test` names it, its line left out), names a file that exists and a test or doctest this run's `cargo test` ran. A guide tags each behaviour it claims with the test that pins it. | RESIDUE: a tag is checked; a behaviour a guide states with no tag is invisible (no marked form catches it: a tag is the mark, and a sentence written outside any form is as invisible), and whether the test pins the claim is review |
+| refusals | Each fixture in `xtask/refusals/` is a program a user could write that must not compile: a story's `when`, query and read without the request context they declare, a `provide` of what is not a request context, a guarded view and a guarded stream registered without a validator, and a context and a rejection written out as their default in a derive's attribute. The check writes a crate with a binary per fixture under `target/xtask/refusals/`, on the workspace's crates by path and the root `Cargo.lock`, and runs `cargo check -j4 --offline` on each binary in turn in the shared target directory. Each must fail, and its first error's message line, with that error's first `= note:` line, must be its `<fixture>.expected`, exactly. | SOUND for the text of each refusal a fixture holds; a refusal with no fixture is not checked |
 | public-api | Each published crate's API, as `cargo public-api` lists it (blanket and auto trait impls left out), is its snapshot in `xtask/public-api/`: a change to the API is a change to that file in the same commit. | SOUND that the change is a committed diff |
 | wasm-build | `wasm/build.sh` exits 0, says `built` for both packages, and both `*_bg.wasm` are newer than the run's start; otherwise smoke and conformance are not run. | SOUND |
 | smoke | `node wasm/smoke.mjs` exits 0 and its count is `xtask/expected.toml`'s, exactly. | SOUND |

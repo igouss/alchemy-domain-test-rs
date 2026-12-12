@@ -91,6 +91,10 @@ impl<'a> StoryRun<'a, '_> {
                 self.provide_with(service, key, make);
                 Ok(())
             }
+            Step::Carry { carrier, carried } => {
+                self.carry(carrier, carried);
+                Ok(())
+            }
             Step::Given { stream, commit, .. } => self.given(stream, &**commit, fail).await,
             Step::When { command, command_id } => {
                 self.when(command, command_id.as_deref(), fail).await

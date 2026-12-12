@@ -25,14 +25,6 @@ What the port does the way Rust does it, or where it differs on purpose.
   ±(2^53−1) is refused at the wasm boundary.
 - **A host is single-threaded**, as the runtime is: work at once is futures awaited together
   (`effects::all`), and decisions sent at once commit one at a time. <!-- test: tests/platform/host/racing.rs::transfers_sent_at_once_never_overdraw -->
-- **Request contexts are checked as a step runs**: the compile error of a step sent without the context its
-  command, query or read declares (test/types/Story.ts: `@ts-expect-error Reset needs Story.provide(Test/Operator)
-  before it`) is, here, `Reset needs the request context Operator, and was sent without it` (asked, read). <!-- test: tests/stories/story/services.rs::a_command_sent_without_its_context_dies_naming_it --> Typing it takes a type-level list of what a story has provided, and stable Rust cannot tell two types
-  apart in a trait: a story that provides one type twice (the bank's customer, then its agent, both
-  `CurrentActor`) leaves the list holding it twice, where finding it is ambiguous (E0283), and replacing it as it
-  is provided again takes the same inequality. A step group that provides
-  (`fn deposits() -> Story<WhiteBox, After<DepositMoney>>`) would also name the list in its type. A host's
-  `Caller` is in the same place: it provides a type over the host's own.
 - **The search runs the code.** The port's prover reads Rust (`alchemy-domain-prove`), and its search runs the
   code. So `allow.skipped`, with which upstream's explorer leaves out a policy it cannot follow until it is allowed
   by name, has nothing to allow: the port's search runs every policy, so none is left out. Disagreements between the

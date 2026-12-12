@@ -118,16 +118,7 @@ impl DynStory {
     /// Replaces an earlier value of that name.
     pub fn provide(self, service: impl Into<Name>, value: impl Debug + 'static) -> Self {
         let service = service.into();
-        self.provide_on(service.clone(), ServiceKey::Named(service), value)
-    }
-
-    pub(crate) fn provide_on(
-        self,
-        service: Name,
-        key: ServiceKey,
-        value: impl Debug + 'static,
-    ) -> Self {
-        let value = Rc::new(value);
+        let (key, value) = (ServiceKey::Named(service.clone()), Rc::new(value));
         self.step(Step::Provide { service, key, value: value.clone(), shown: value })
     }
 

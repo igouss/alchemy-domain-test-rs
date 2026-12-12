@@ -1,0 +1,2 @@
+error[E0277]: `Cards` is not a stream a model registers as it is
+note: a stream that declares a `context` or a `rejection` judges its own reads (`impl ValidatesStream<Cards> for Cards`), or comes with its validator: `.stream(Cards.validated_by(make))`; one that declares neither says `impl UnguardedStream for Cards {}`

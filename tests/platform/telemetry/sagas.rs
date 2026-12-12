@@ -25,7 +25,7 @@ fn requested(amount: u32) -> TransferEvent {
 
 /// Sam's account with a balance, and kim's, empty.
 #[story]
-fn accounts(balance: u32) -> Story<WhiteBox> {
+fn accounts(balance: u32) -> Story<WhiteBox, (), CurrentActor> {
     let amount = Cents::new(balance);
     Story::new()
         .provide(CurrentActor::System("bank"))

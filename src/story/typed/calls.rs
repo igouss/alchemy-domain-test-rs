@@ -7,89 +7,97 @@ use crate::message::{Defect, Exit, Matches};
 use crate::saga::Operation;
 use crate::story::{Ending, Op, Story, WhiteBox};
 
-impl<R, L> Story<R, L> {
+impl<R, L, X> Story<R, L, X> {
     /// A call to an external operation was made, with arguments that match
     /// `expected`: these arguments, or a pattern of some of them (upstream's
     /// `Story.call(op, partialArgs)`). Every call needs one: a stubbed call
     /// before it is answered, a real call before it is asserted. Each call is
     /// matched once, earliest first.
-    pub fn call<O: Operation>(self, expected: impl Matches<O>) -> Story<WhiteBox, L> {
+    pub fn call<O: Operation>(self, expected: impl Matches<O>) -> Story<WhiteBox, L, X> {
         self.then_do(|steps| steps.call_on(Op::of::<O>(None), matching(expected)))
     }
 
     /// Like [`call`](Self::call), naming the call so a later step can answer or assert exactly it.
-    pub fn call_as<O: Operation>(self, tag: &str, expected: impl Matches<O>) -> Story<WhiteBox, L> {
+    pub fn call_as<O: Operation>(
+        self,
+        tag: &str,
+        expected: impl Matches<O>,
+    ) -> Story<WhiteBox, L, X> {
         self.then_do(|steps| steps.call_on(Op::of::<O>(Some(tag)), matching(expected)))
     }
 
-    fn answer<O: Operation>(self, tag: Option<&str>, answer: Exit<Val, Val>) -> Story<WhiteBox, L> {
+    fn answer<O: Operation>(
+        self,
+        tag: Option<&str>,
+        answer: Exit<Val, Val>,
+    ) -> Story<WhiteBox, L, X> {
         self.then_do(|steps| steps.answer_on(Op::of::<O>(tag), answer))
     }
 
     /// Answer the only waiting call to a stubbed operation.
-    pub fn succeed<O: Operation>(self, value: O::Output) -> Story<WhiteBox, L> {
+    pub fn succeed<O: Operation>(self, value: O::Output) -> Story<WhiteBox, L, X> {
         self.answer::<O>(None, Exit::Success(Val::new(value)))
     }
 
     /// Answer the call a `call_as` step named.
-    pub fn succeed_as<O: Operation>(self, tag: &str, value: O::Output) -> Story<WhiteBox, L> {
+    pub fn succeed_as<O: Operation>(self, tag: &str, value: O::Output) -> Story<WhiteBox, L, X> {
         self.answer::<O>(Some(tag), Exit::Success(Val::new(value)))
     }
 
     /// Fail a waiting call with the operation's declared error, as when the vendor refuses.
-    pub fn fail<O: Operation>(self, error: O::Error) -> Story<WhiteBox, L> {
+    pub fn fail<O: Operation>(self, error: O::Error) -> Story<WhiteBox, L, X> {
         self.answer::<O>(None, Exit::Failure(Val::new(error)))
     }
 
     /// Like [`fail`](Self::fail), for the call a `call_as` step named.
-    pub fn fail_as<O: Operation>(self, tag: &str, error: O::Error) -> Story<WhiteBox, L> {
+    pub fn fail_as<O: Operation>(self, tag: &str, error: O::Error) -> Story<WhiteBox, L, X> {
         self.answer::<O>(Some(tag), Exit::Failure(Val::new(error)))
     }
 
     /// Fail a waiting call with a defect, as when the transport breaks: the
     /// policy or saga run that made it dies.
-    pub fn die<O: Operation>(self, defect: &str) -> Story<WhiteBox, L> {
+    pub fn die<O: Operation>(self, defect: &str) -> Story<WhiteBox, L, X> {
         self.answer::<O>(None, Exit::Die(Defect::new(defect)))
     }
 
     /// Like [`die`](Self::die), for the call a `call_as` step named.
-    pub fn die_as<O: Operation>(self, tag: &str, defect: &str) -> Story<WhiteBox, L> {
+    pub fn die_as<O: Operation>(self, tag: &str, defect: &str) -> Story<WhiteBox, L, X> {
         self.answer::<O>(Some(tag), Exit::Die(Defect::new(defect)))
     }
 
-    fn ended<O: Operation>(self, tag: Option<&str>, expected: Ending) -> Story<WhiteBox, L> {
+    fn ended<O: Operation>(self, tag: Option<&str>, expected: Ending) -> Story<WhiteBox, L, X> {
         self.then_do(|steps| steps.ended_on(Op::of::<O>(tag), expected))
     }
 
     /// A real call to an operation that is not stubbed returned this value.
-    pub fn returned<O: Operation>(self, value: O::Output) -> Story<WhiteBox, L> {
+    pub fn returned<O: Operation>(self, value: O::Output) -> Story<WhiteBox, L, X> {
         self.ended::<O>(None, Ending::Returned(Val::new(value)))
     }
 
     /// Like [`returned`](Self::returned), for the call a `call_as` step named.
-    pub fn returned_as<O: Operation>(self, tag: &str, value: O::Output) -> Story<WhiteBox, L> {
+    pub fn returned_as<O: Operation>(self, tag: &str, value: O::Output) -> Story<WhiteBox, L, X> {
         self.ended::<O>(Some(tag), Ending::Returned(Val::new(value)))
     }
 
     /// A real call to an operation that is not stubbed failed with this error.
-    pub fn failed<O: Operation>(self, error: O::Error) -> Story<WhiteBox, L> {
+    pub fn failed<O: Operation>(self, error: O::Error) -> Story<WhiteBox, L, X> {
         self.ended::<O>(None, Ending::Failed(Val::new(error)))
     }
 
     /// Like [`failed`](Self::failed), for the call a `call_as` step named.
-    pub fn failed_as<O: Operation>(self, tag: &str, error: O::Error) -> Story<WhiteBox, L> {
+    pub fn failed_as<O: Operation>(self, tag: &str, error: O::Error) -> Story<WhiteBox, L, X> {
         self.ended::<O>(Some(tag), Ending::Failed(Val::new(error)))
     }
 
     /// A real call to an operation that is not stubbed died, with any defect
     /// (see [`InMemory::adapter_exit`](crate::driver::InMemory::adapter_exit)). The policy or
     /// saga run that made it died too, and fails the story unless it is asserted.
-    pub fn died<O: Operation>(self) -> Story<WhiteBox, L> {
+    pub fn died<O: Operation>(self) -> Story<WhiteBox, L, X> {
         self.ended::<O>(None, Ending::Died)
     }
 
     /// Like [`died`](Self::died), for the call a `call_as` step named.
-    pub fn died_as<O: Operation>(self, tag: &str) -> Story<WhiteBox, L> {
+    pub fn died_as<O: Operation>(self, tag: &str) -> Story<WhiteBox, L, X> {
         self.ended::<O>(Some(tag), Ending::Died)
     }
 }

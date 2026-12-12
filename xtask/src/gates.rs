@@ -4,7 +4,7 @@
 use crate::process::{cargo, logged};
 use crate::rules::{self, Found};
 use crate::tree::{Snapshot, mark_passed};
-use crate::{Fallible, Tier, api, docs, say, traced, upstream, wasm};
+use crate::{Fallible, Tier, api, docs, refusals, say, traced, upstream, wasm};
 use std::time::SystemTime;
 
 /// What a check decided, and what to say of it.
@@ -97,6 +97,7 @@ fn check(tier: Tier, gate: &mut Gate) -> Fallible<()> {
     gate.record("doc-blocks", docs::blocks(&files).map(|found| Outcome::found(found, "SOUND")))?;
     gate.record("fmt", plain("fmt", ["fmt", "--all", "--check"]))?;
     gate.record("test", test())?;
+    gate.record("refusals", refused())?;
     gate.record(
         "claims",
         traced::claims(&files, started)
@@ -142,6 +143,18 @@ fn check(tier: Tier, gate: &mut Gate) -> Fallible<()> {
         gate.record("stamp", stamped)?;
     }
     Ok(())
+}
+
+/// The refusals' fixtures, each refused as kept.
+fn refused() -> Fallible<Outcome> {
+    refusals::check().map(|(found, fixtures)| counted(found, fixtures, "fixtures", "SOUND"))
+}
+
+/// `cargo xtask refusals`: the refusals' check alone, its line as the gate says it.
+pub(crate) fn refusals_only() -> Fallible<bool> {
+    let mut gate = Gate::default();
+    gate.record("refusals", refused())?;
+    Ok(gate.failed.is_empty())
 }
 
 /// A check's outcome, with how many things it checked.

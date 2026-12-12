@@ -223,6 +223,21 @@ pub(crate) enum Step {
         key: ServiceKey,
         make: Provider,
     },
+    /// What a typed story carries from here on, instead of what it carried
+    /// before: what its type says ([`Story::provide`](crate::story::Story::provide)).
+    Carry {
+        carrier: Name,
+        carried: Carried,
+    },
+}
+
+/// What a typed story carries.
+#[derive(Clone)]
+pub(crate) enum Carried {
+    /// Each request context of a value, and the value as the story writes it.
+    Value { contexts: Services, shown: Rc<dyn Debug> },
+    /// A request context computed for each command, provided under `key`.
+    Computed { key: ServiceKey, make: Provider },
 }
 
 impl Step {
@@ -252,7 +267,9 @@ impl Step {
                 Revising::Rewrite => StepKind::Rewrite,
                 Revising::Compact => StepKind::Compact,
             },
-            Step::Provide { .. } | Step::ProvideWith { .. } => StepKind::Provide,
+            Step::Provide { .. } | Step::ProvideWith { .. } | Step::Carry { .. } => {
+                StepKind::Provide
+            }
             Step::Resource { .. } => StepKind::Resource,
             Step::Holds { .. } => StepKind::Holds,
         }
@@ -270,6 +287,7 @@ impl Step {
                 | Step::Clock { .. }
                 | Step::Advance { .. }
                 | Step::Provide { .. }
+                | Step::Carry { carried: Carried::Value { .. }, .. }
                 | Step::Holds { .. }
         )
     }
@@ -344,9 +362,15 @@ impl Step {
                 format!("{saga} {key:?}: {signal} = {}", brief(value))
             }
             Step::Saga { saga, key, status, .. } => format!("{saga} {key:?}: {status}"),
-            Step::Provide { service, .. } => service.to_string(),
+            Step::Provide { service, .. }
+            | Step::Carry { carrier: service, carried: Carried::Value { .. } } => {
+                service.to_string()
+            }
             Step::Resource { resource, .. } => resource.to_string(),
-            Step::ProvideWith { service, .. } => format!("{service} = (computed at each when)"),
+            Step::ProvideWith { service, .. }
+            | Step::Carry { carrier: service, carried: Carried::Computed { .. } } => {
+                format!("{service} = (computed at each when)")
+            }
             Step::Holds { name, .. } => name.to_string(),
         }
     }

@@ -5,6 +5,7 @@ use super::{crud_bank, model_bank, open};
 use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::query::{Page, PageOptions};
+use alchemy_domain_test::story::BlackBox;
 use bank_domain::*;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -20,7 +21,7 @@ fn row(seq: u32, amount: u32) -> LedgerRow {
 }
 
 #[story]
-fn deposits_add_up_to_the_balance() -> Story {
+fn deposits_add_up_to_the_balance() -> Story<BlackBox, (), CurrentActor> {
     Story::new()
         .provide(CurrentActor::Customer("sam"))
         .when(open("a-1", "sam"))
@@ -34,7 +35,7 @@ fn deposits_add_up_to_the_balance() -> Story {
 }
 
 #[story]
-fn only_the_owner_withdraws_and_never_beyond_the_balance() -> Story {
+fn only_the_owner_withdraws_and_never_beyond_the_balance() -> Story<BlackBox, (), CurrentActor> {
     Story::new()
         .provide(CurrentActor::Customer("sam"))
         .when(open("a-1", "sam"))
@@ -49,7 +50,7 @@ fn only_the_owner_withdraws_and_never_beyond_the_balance() -> Story {
 }
 
 #[story]
-fn the_owner_pages_through_the_movements() -> Story {
+fn the_owner_pages_through_the_movements() -> Story<BlackBox, (), CurrentActor> {
     Story::new()
         .provide(CurrentActor::Customer("sam"))
         .when(open("a-1", "sam"))

@@ -173,17 +173,15 @@ impl Contexts {
     }
 }
 
-/// Provide the value `picked` from now on: whether it was not already.
+/// Provide the value `picked` from now on: whether it was not the one
+/// provided last. A typed story carries only what it was provided last, so
+/// the story a verification prints provides a value again after one of
+/// another context.
 pub(super) fn provide(provided: &mut Vec<Pick>, picked: Pick) -> bool {
-    match provided.iter_mut().find(|(at, _)| *at == picked.0) {
-        Some((_, was)) if *was == picked.1 => false,
-        Some((_, was)) => {
-            *was = picked.1;
-            true
-        }
-        None => {
-            provided.push(picked);
-            true
-        }
+    if provided.last() == Some(&picked) {
+        return false;
     }
+    provided.retain(|(at, _)| *at != picked.0);
+    provided.push(picked);
+    true
 }

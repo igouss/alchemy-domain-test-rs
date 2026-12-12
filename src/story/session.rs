@@ -7,8 +7,8 @@ use crate::message::Exit;
 use crate::model::Services;
 
 use super::{
-    DynStory, InSession, Outcome, ProbeCheck, QueryAnswer, QueryStep, Replies, Sending, Step,
-    StepFailed, StoryFailure, check_holds, failing, step_reports,
+    Carried, DynStory, InSession, Outcome, ProbeCheck, QueryAnswer, QueryStep, Replies, Sending,
+    Step, StepFailed, StoryFailure, check_holds, failing, step_reports,
 };
 
 /// Run a story's steps in a fresh session of the driver: how it failed, if it did.
@@ -73,6 +73,10 @@ impl<D: Driver> SessionRun<'_, D> {
             Step::Query(query) => self.query(at, query, fail).await,
             Step::Provide { key, value, .. } => {
                 self.services.insert(key.clone(), value.clone());
+                Ok(())
+            }
+            Step::Carry { carried: Carried::Value { contexts, .. }, .. } => {
+                self.services = contexts.clone();
                 Ok(())
             }
             Step::Clock { at } => self.clock(at, fail).await,

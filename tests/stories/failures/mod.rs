@@ -25,7 +25,7 @@ fn withdraw(amount: u32) -> WithdrawMoney {
     WithdrawMoney { account_id: "a-1", amount: Cents::new(amount) }
 }
 
-fn failure<R>(story: &Story<R, impl Sized>) -> StoryFailure
+fn failure<R>(story: &Story<R, impl Sized, impl Sized>) -> StoryFailure
 where
     InMemory: Runs<R>,
 {
