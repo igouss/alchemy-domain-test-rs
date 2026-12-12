@@ -11,6 +11,7 @@ use alchemy_domain_test::verify::{RuleId, Standing};
 #[test]
 fn a_rule_proved_for_every_command_is_proved() {
     let report = moves()
+        .unwrap()
         .prove(Prove::new(Ledger))
         .require_proved([RuleId::new("Ledger", "NonNegative")])
         .run()
@@ -28,6 +29,7 @@ fn a_rule_proved_for_every_command_is_proved() {
 #[test]
 fn without_a_prover_a_required_rule_is_only_checked() {
     let not = moves()
+        .unwrap()
         .require_proved([RuleId::new("Ledger", "NonNegative"), RuleId::new("Ledger", "Nothing")])
         .run()
         .expect_err("NonNegative is only checked");
@@ -53,7 +55,7 @@ fn without_a_prover_a_required_rule_is_only_checked() {
 fn a_listed_command_nothing_sends_is_proved_against() {
     // The search sends only deposits: the proof decides what the aggregate
     // lists, not what a run happened to send.
-    let report = Verify::new(&ledger())
+    let report = Verify::new(&ledger().unwrap())
         .commands([act(Deposit { amount: 50 })])
         .walks(5, 6)
         .prove(Prove::new(Ledger))
@@ -67,7 +69,7 @@ fn a_listed_command_nothing_sends_is_proved_against() {
 /// Takes it all: `Ledger` decides it, and does not list it.
 #[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
 #[command(rejection = &'static str)]
-pub struct Skim;
+pub(crate) struct Skim;
 
 impl Handles<Skim> for Ledger {
     fn target(_: &Skim) -> String {
@@ -88,6 +90,7 @@ fn a_command_the_aggregate_does_not_list_is_decided_by_nothing() {
     assert_eq!(commands, ["Deposit", "Withdraw"]);
     assert!(proof.proved(), "{proof}");
     let not = moves()
+        .unwrap()
         .commands([act(Skim)])
         .prove(Prove::new(Ledger))
         .run()
@@ -107,7 +110,7 @@ fn a_command_the_aggregate_does_not_list_is_decided_by_nothing() {
 /// Takes one back out of every deposit: `Verify` never sends `Withdraw` itself.
 #[derive(Policy)]
 #[policy(sources(Ledger))]
-pub struct Fee;
+pub(crate) struct Fee;
 
 impl Reacts<Ledger> for Fee {
     fn reacts_to(_: &LedgerEvent) -> bool {

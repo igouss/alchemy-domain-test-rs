@@ -44,7 +44,9 @@ pub trait Context: 'static {
 /// under, and its name as a failure shows it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ContextKey {
+    /// The key the request context is provided under among the services.
     pub key: ServiceKey,
+    /// Its name as a failure shows it: `CurrentActor`.
     pub name: Name,
 }
 
@@ -184,11 +186,13 @@ pub trait SymbolicContext: Context {
 
 /// What a [`SymbolicContext`] hands each of its request contexts to.
 pub trait EachSymbolicContext {
+    /// Take `T`, the next request context declared, in the order declared.
     fn context<T: RequestContext + Symbolic>(&mut self);
 }
 
 /// What makes each request context of a [`SymbolicContext`] fresh.
 pub trait MakeContext {
+    /// A value of `T` to send a command with: a prover makes a fresh symbolic one.
     fn make<T: RequestContext + Symbolic>(&mut self) -> T;
 }
 

@@ -6,6 +6,7 @@ mod accounts;
 mod customers;
 mod fraud;
 mod keys;
+mod projection_failures;
 mod projections;
 mod queries;
 mod reads;
@@ -16,7 +17,7 @@ use alchemy_domain_test::prelude::*;
 use bank_domain::*;
 
 fn in_memory() -> InMemory {
-    InMemory::new(bank()).stub::<Score>().stub::<Refund>()
+    InMemory::new(bank().unwrap()).stub::<Score>().stub::<Refund>()
 }
 
 /// The account a customer opened, as upstream's stories open it: every

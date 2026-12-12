@@ -6,12 +6,15 @@ use alchemy_domain_test::prelude::*;
 #[derive(Clone, Debug, PartialEq, Message, Command, Symbolic)]
 #[command(context = CurrentActor, rejection = OpenRejection)]
 pub struct OpenAccount {
+    /// The id the client picks for the new account.
     pub account_id: Str,
+    /// The holder's name the account is to show.
     pub owner: Str,
     /// Never printed in a report.
     pub tax_id: Redacted<Str>,
 }
 
+/// Why an account was not opened.
 #[derive(Clone, Debug, PartialEq, Message)]
 pub enum OpenRejection {
     /// The account id is taken.

@@ -1,8 +1,10 @@
 use super::{StatementEvent, StatementMailing, StatementState};
 use alchemy_domain_test::prelude::*;
 
+/// Withdraw a statement request before it is sent. With none pending, it records nothing.
 #[derive(Clone, Debug, PartialEq, Message, Command, Symbolic)]
 pub struct CancelStatement {
+    /// The account whose statement request to cancel.
     pub account_id: Str,
 }
 
@@ -16,7 +18,7 @@ impl Handles<CancelStatement> for StatementMailing {
         _: &Cx<'_>,
     ) -> Result<Vec<StatementEvent>, Never> {
         Ok(match state {
-            StatementState::Requested => vec![StatementEvent::StatementCancelled],
+            StatementState::Requested => vec![StatementEvent::Cancelled],
             StatementState::None | StatementState::Sent => vec![],
         })
     }

@@ -9,34 +9,63 @@ use std::hash::{Hash, Hasher};
 /// `domain.*` attributes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum DomainAttribute {
+    /// `domain.aggregate`: the aggregate a command, a rewrite or a compaction is on.
     Aggregate,
+    /// `domain.batch`: how many inputs a view's or a projection's span consumed.
     Batch,
+    /// `domain.command`: the command decided or scheduled.
     Command,
+    /// `domain.command_id`: the id a command was sent under, or that recorded an event.
     CommandId,
+    /// `domain.consumer`: the view, policy, projection or saga a run metric is about.
     Consumer,
+    /// `domain.correlation_id`: the id a command shares with everything it caused.
     CorrelationId,
+    /// `domain.correlation_ids`: every correlation id a projection's inputs carried.
     CorrelationIds,
+    /// `domain.decision`: the decision a command was sent to.
     Decision,
+    /// `domain.event`: the tag of the event delivered, or recorded.
     Event,
+    /// `domain.events`: how many events a command recorded, or a compaction archives.
     Events,
+    /// `domain.id`: the id of the aggregate instance.
     Id,
+    /// `domain.key`: the key a policy, a view, a projection or a saga run is on.
     Key,
+    /// `domain.kind`: the kind of block a run metric counts: `view`, `policy`, ...
     Kind,
+    /// `domain.mode`: how a client read: `get` or `list`.
     Mode,
+    /// `domain.operation`: the external operation called.
     Operation,
+    /// `domain.outcome`: how it ended: `accepted`, a rejection's tag, `ok`, `failed`, ...
     Outcome,
+    /// `domain.policy`: the policy reacting.
     Policy,
+    /// `domain.projection`: the projection consuming.
     Projection,
+    /// `domain.query`: the query asked.
     Query,
+    /// `domain.query.rows`: how many rows a paged query's page holds.
     QueryRows,
+    /// `domain.read`: the view or stream whose validator judges a read.
     Read,
+    /// `domain.rewrite_id`: the id a rewrite runs under on its instance.
     RewriteId,
+    /// `domain.saga`: the saga a run is of.
     Saga,
+    /// `domain.seq`: an event's number on its stream.
     Seq,
+    /// `domain.source`: the stream a delivered event came from: `Account/a-1`.
     Source,
+    /// `domain.stream`: the stream a command was decided on, or an input came from.
     Stream,
+    /// `domain.system`: the external system called.
     System,
+    /// `domain.version`: the instance's version after the command's events.
     Version,
+    /// `domain.view`: the view folding.
     View,
 }
 
@@ -90,7 +119,9 @@ impl fmt::Display for DomainAttribute {
 /// handler that annotates `domain.outcome` sets the runtime's.
 #[derive(Clone, Debug)]
 pub enum AttributeKey {
+    /// One of the runtime's `domain.*` keys.
     Domain(DomainAttribute),
+    /// A key a handler annotates its span with: `wallet.amount`.
     Annotation(String),
 }
 
@@ -147,10 +178,15 @@ impl From<String> for AttributeKey {
 /// float, a boolean, or a list of strings (`domain.correlation_ids`).
 #[derive(Clone, Debug, PartialEq)]
 pub enum AttributeValue {
+    /// Text: a name, an id, a tag.
     String(String),
+    /// A whole number: a count, a number on a stream.
     Int(i64),
+    /// A floating-point number a handler annotates its span with.
     Float(f64),
+    /// A flag a handler annotates its span with.
     Bool(bool),
+    /// Several texts: `domain.correlation_ids`.
     Strings(Vec<String>),
 }
 

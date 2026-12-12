@@ -7,12 +7,14 @@ use std::rc::Rc;
 /// Which account a ledger query is about.
 #[derive(Clone, Debug, PartialEq, Message)]
 pub struct ForAccount {
+    /// The account to read the ledger of, by id.
     pub account: Str,
 }
 
 /// The caller does not own the account it asks about.
 #[derive(Clone, Debug, PartialEq, Message)]
 pub struct NotYourAccount {
+    /// The account the caller asked about, by id.
     pub account: Str,
 }
 
@@ -30,6 +32,7 @@ pub struct AccountMovements;
 /// the `Ledger` projection writes.
 #[derive(Debug)]
 pub struct LedgerMovements {
+    /// The ledger table it reads: the one the `Ledger` projection writes.
     pub store: Rc<LedgerStore>,
 }
 

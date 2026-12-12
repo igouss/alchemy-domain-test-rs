@@ -10,7 +10,7 @@ use bank_domain::*;
 /// opened by its owner.
 #[story]
 fn accounts(balance: u32) -> Host {
-    let host = Host::builder(bank())
+    let host = Host::builder(bank().unwrap())
         .adapter::<Score, _, _>(|_| async { Ok(Scored { risk: 0.0 }) })
         .provide(CurrentActor::System("bank"))
         .build()

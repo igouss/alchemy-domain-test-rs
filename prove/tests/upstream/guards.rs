@@ -5,6 +5,7 @@
 
 use super::{commands, rule};
 use alchemy_domain_prove::Prove;
+use alchemy_domain_test::model::DefinitionError;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::verify::prover::{Unproved, Verdict};
 use alchemy_domain_test::verify::{RuleId, Standing};
@@ -14,20 +15,20 @@ use alchemy_domain_test::verify::{RuleId, Standing};
 /// `b` stays at or above zero only while `a` does, and the range says `a`
 /// does. `Lower` takes `a` below zero, so the range's promise is false.
 #[derive(Clone, Debug, Default, PartialEq, Symbolic, Message)]
-pub struct GapState {
+pub(crate) struct GapState {
     #[symbolic(range = 0..=i64::MAX)]
-    pub a: Int,
-    pub b: Int,
+    pub(crate) a: Int,
+    pub(crate) b: Int,
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub enum GapEvent {
+pub(crate) enum GapEvent {
     Copied { b: Int },
     Lowered,
 }
 
 #[derive(Block)]
-pub struct Gap;
+pub(crate) struct Gap;
 
 impl Aggregate for Gap {
     type State = GapState;
@@ -45,8 +46,8 @@ impl Aggregate for Gap {
 }
 
 #[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
-pub struct Copy {
-    pub id: Str,
+pub(crate) struct Copy {
+    pub(crate) id: Str,
 }
 
 impl Handles<Copy> for Gap {
@@ -60,8 +61,8 @@ impl Handles<Copy> for Gap {
 }
 
 #[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
-pub struct Lower {
-    pub id: Str,
+pub(crate) struct Lower {
+    pub(crate) id: Str,
 }
 
 impl Handles<Lower> for Gap {
@@ -74,8 +75,8 @@ impl Handles<Lower> for Gap {
     fn reply(_: &GapState, _: &Lower) {}
 }
 
-fn gaps() -> InMemory {
-    InMemory::new(Model::builder("Gaps").aggregate(Gap).build().unwrap())
+fn gaps() -> Result<InMemory, DefinitionError> {
+    Model::builder("Gaps").aggregate(Gap).build().map(InMemory::new)
 }
 
 /// Mirrors "a command that takes the state out of its schema is not proved".
@@ -96,7 +97,7 @@ fn a_command_that_takes_the_state_out_of_its_range_is_not_proved() {
     assert_eq!(rule_rows, ["proved", "proved"]);
     assert!(!proof.proved(), "{proof}");
     // The sequence the proof would have missed is the one the search finds.
-    let not = Verify::new(&gaps())
+    let not = Verify::new(&gaps().unwrap())
         .commands([act(Copy { id: "g-1" }), act(Lower { id: "g-1" })])
         .walks(0, 0)
         .prove(Prove::new(Gap))
@@ -113,7 +114,7 @@ fn a_command_that_takes_the_state_out_of_its_range_is_not_proved() {
 #[test]
 #[story]
 fn a_rule_only_proved_from_a_state_in_range_is_checked() {
-    let report = Verify::new(&gaps())
+    let report = Verify::new(&gaps().unwrap())
         .commands([act(Copy { id: "g-1" })])
         .walks(0, 0)
         .prove(Prove::new(Gap))
@@ -139,19 +140,19 @@ fn a_rule_only_proved_from_a_state_in_range_is_checked() {
 // ------------------------------------------------------------ a command never accepted (test/fixtures/Deny.aggregate.ts)
 
 #[derive(Clone, Debug, Default, PartialEq, Symbolic, Message)]
-pub struct DenyState {
-    pub n: Int,
+pub(crate) struct DenyState {
+    pub(crate) n: Int,
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub struct Went;
+pub(crate) struct Went;
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub struct Denied;
+pub(crate) struct Denied;
 
 /// Its only command is always rejected, so nothing ever happens to it.
 #[derive(Block)]
-pub struct Deny;
+pub(crate) struct Deny;
 
 impl Aggregate for Deny {
     type State = DenyState;
@@ -167,8 +168,8 @@ impl Aggregate for Deny {
 
 #[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
 #[command(rejection = Denied)]
-pub struct Go {
-    pub id: Str,
+pub(crate) struct Go {
+    pub(crate) id: Str,
 }
 
 impl Handles<Go> for Deny {

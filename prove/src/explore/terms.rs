@@ -69,12 +69,10 @@ impl Run {
 
     /// The handle of a term at `index` among this run's of its sort.
     fn handle(&self, index: usize) -> Handle {
-        Handle {
-            // A run holding 2^32 terms of a sort would hold hundreds of
-            // gigabytes of z3 terms first: the limits end a path long before.
-            index: u32::try_from(index).expect("fewer than 2^32 terms of a sort"),
-            run: self.id,
-        }
+        let Ok(index) = u32::try_from(index) else {
+            unsupported("a path with 2^32 terms of one sort", None)
+        };
+        Handle { index, run: self.id }
     }
 }
 
@@ -109,10 +107,9 @@ pub(super) fn fresh_bv(name: &str) -> Fresh<Handle, i64> {
                 Fresh::Symbolic(run.push_bv(bv))
             }
             Mode::Model { model, .. } => {
-                let value = model
-                    .eval(&bv, true)
-                    .and_then(|v| v.as_u64())
-                    .expect("the model gives every variable a value");
+                let Some(value) = model.eval(&bv, true).and_then(|v| v.as_u64()) else {
+                    unsupported(format!("the solver's model gave {bv} no value"), None)
+                };
                 Fresh::Concrete(value.cast_signed())
             }
         }
@@ -125,12 +122,10 @@ pub(super) fn fresh_str(name: &str) -> Fresh<Handle, String> {
         let s = z3::ast::String::new_const(name);
         match &run.mode {
             Mode::Symbolic { .. } => Fresh::Symbolic(run.push_str(s)),
-            Mode::Model { model, .. } => Fresh::Concrete(
-                model
-                    .eval(&s, true)
-                    .and_then(|v| v.as_string())
-                    .expect("the model gives every variable a value"),
-            ),
+            Mode::Model { model, .. } => match model.eval(&s, true).and_then(|v| v.as_string()) {
+                Some(value) => Fresh::Concrete(value),
+                None => unsupported(format!("the solver's model gave {s} no value"), None),
+            },
         }
     })
 }

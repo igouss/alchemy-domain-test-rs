@@ -148,7 +148,7 @@ fn a_projection_replaces_the_entries_it_appended_and_they_keep_their_seq() {
                     },
                 ]
         })
-        .check_on(&InMemory::new(bank()).stub::<Score>());
+        .check_on(&InMemory::new(bank().unwrap()).stub::<Score>());
 }
 
 #[test]
@@ -192,7 +192,7 @@ fn a_removed_event_leaves_a_gap_and_the_instance_keeps_its_version() {
                     },
                 ]
         })
-        .check_on(&InMemory::new(bank()).stub::<Score>());
+        .check_on(&InMemory::new(bank().unwrap()).stub::<Score>());
 }
 
 /// Upstream: Rewrite.test.ts "a rewrite that breaks an invariant fails the story"
@@ -256,7 +256,7 @@ fn deleting_an_account_removes_it_from_every_view_and_projection() {
                     amount: 5,
                 }]
         })
-        .check_on(&InMemory::new(bank()).stub::<Score>());
+        .check_on(&InMemory::new(bank().unwrap()).stub::<Score>());
 }
 
 /// Every deposit, in a store nobody reads, with no rewrite handler.

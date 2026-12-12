@@ -13,6 +13,7 @@ use std::rc::Rc;
 #[derive(Debug, Projection)]
 #[projection(sources(Account, Transfer), rewrites(Account))]
 pub struct Ledger {
+    /// The ledger table it writes, which the ledger queries read.
     pub store: Rc<LedgerStore>,
 }
 
@@ -59,11 +60,11 @@ impl Projects<Account> for Ledger {
 }
 
 impl Projects<Transfer> for Ledger {
-    const ON: Variants<TransferEvent> = variants![TransferEvent::TransferRequested];
+    const ON: Variants<TransferEvent> = variants![TransferEvent::Requested];
 
     fn keys(_: &Ref<Transfer>, event: &TransferEvent, (): &()) -> Vec<To> {
         match event {
-            TransferEvent::TransferRequested { from, to, .. } => {
+            TransferEvent::Requested { from, to, .. } => {
                 vec![To::route("out", from.clone()), To::route("in", to.clone())]
             }
             _ => Vec::new(),
@@ -71,7 +72,7 @@ impl Projects<Transfer> for Ledger {
     }
 
     fn project(&self, input: &Input<'_, Transfer>, _: &mut StreamWrites) -> Result<(), Defect> {
-        if let TransferEvent::TransferRequested { amount, .. } = input.event {
+        if let TransferEvent::Requested { amount, .. } = input.event {
             let route = input.route.unwrap_or_default();
             let id = format!("{}:{}:{route}", input.envelope.stream, input.envelope.seq);
             let kind =

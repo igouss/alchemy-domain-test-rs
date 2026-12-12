@@ -1,183 +1,43 @@
 //! What is wrong with a model's declaration: each problem `build` finds,
 //! and a block an entry point names that the model does not have.
 
+mod names;
+
+pub use names::{BlockKind, Consumer, Decider, MissingSource, OnAggregate};
+
 use crate::dynamic::{Name, Origin};
 use std::fmt;
-
-/// What decides a command: an aggregate, or a decision, by name. Shown as
-/// upstream's `ImplementedTwice` names it: `Account`, `the decision Deposit`.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Decider {
-    Aggregate(Name),
-    Decision(Name),
-}
-
-impl fmt::Display for Decider {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Decider::Aggregate(name) => write!(f, "{name}"),
-            Decider::Decision(name) => write!(f, "the decision {name}"),
-        }
-    }
-}
-
-/// A kind of block of a model, as a problem names it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum BlockKind {
-    Aggregate,
-    View,
-    Policy,
-    Projection,
-    Stream,
-    Query,
-    Rewrite,
-    Compaction,
-    Saga,
-    /// A rule of the model's: an invariant, a relation, an `eventually` or
-    /// a `sometimes`.
-    ModelRule,
-}
-
-impl BlockKind {
-    /// How "two ... are named" names several of it.
-    fn several(self) -> &'static str {
-        match self {
-            BlockKind::Aggregate => "aggregates",
-            BlockKind::View => "views",
-            BlockKind::Policy => "policies",
-            BlockKind::Projection => "projections",
-            BlockKind::Stream => "streams",
-            BlockKind::Query => "queries",
-            BlockKind::Rewrite => "rewrites",
-            BlockKind::Compaction => "compactions",
-            BlockKind::Saga => "sagas",
-            BlockKind::ModelRule => "of the model's rules",
-        }
-    }
-
-    /// The article before it: `an aggregate`, `a view`.
-    fn article(self) -> &'static str {
-        match self {
-            BlockKind::Aggregate => "an",
-            _ => "a",
-        }
-    }
-}
-
-/// One of it, as a problem names it: `aggregate`, `view`.
-impl fmt::Display for BlockKind {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            BlockKind::Aggregate => "aggregate",
-            BlockKind::View => "view",
-            BlockKind::Policy => "policy",
-            BlockKind::Projection => "projection",
-            BlockKind::Stream => "stream",
-            BlockKind::Query => "query",
-            BlockKind::Rewrite => "rewrite",
-            BlockKind::Compaction => "compaction",
-            BlockKind::Saga => "saga",
-            BlockKind::ModelRule => "rule of the model's",
-        })
-    }
-}
-
-/// What takes a source's events: a view folds them, a policy reacts to
-/// them, a projection consumes them.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Consumer {
-    View(Name),
-    Policy(Name),
-    Projection(Name),
-}
-
-impl Consumer {
-    /// What it does with a source.
-    fn verb(&self) -> &'static str {
-        match self {
-            Consumer::View(_) => "folds",
-            Consumer::Policy(_) => "reacts to",
-            Consumer::Projection(_) => "consumes",
-        }
-    }
-}
-
-/// `the view AccountSummary`.
-impl fmt::Display for Consumer {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Consumer::View(name) => write!(f, "the view {name}"),
-            Consumer::Policy(name) => write!(f, "the policy {name}"),
-            Consumer::Projection(name) => write!(f, "the projection {name}"),
-        }
-    }
-}
-
-/// A block that names one of the model's aggregates: a decision reads it, a
-/// rewrite rewrites it, a compaction compacts it, a relation relates it.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum OnAggregate {
-    Decision(Name),
-    Rewrite(Name),
-    Compaction(Name),
-    Relation(Name),
-}
-
-/// `the decision Transfer reads`.
-impl fmt::Display for OnAggregate {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            OnAggregate::Decision(name) => write!(f, "the decision {name} reads"),
-            OnAggregate::Rewrite(name) => write!(f, "the rewrite {name} rewrites"),
-            OnAggregate::Compaction(name) => write!(f, "the compaction {name} compacts"),
-            OnAggregate::Relation(name) => write!(f, "the relation {name} relates"),
-        }
-    }
-}
-
-/// Why a source a block lists is not one of the model's.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum MissingSource {
-    /// No aggregate of the model has its name.
-    NoAggregate(Name),
-    /// The model's aggregate of its name is of another type.
-    OtherAggregate(Name),
-    /// No view of the model has its name.
-    NoView(Name),
-    /// The model's view of its name is of another type.
-    OtherView(Name),
-}
-
-impl fmt::Display for MissingSource {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            MissingSource::NoAggregate(name) => {
-                write!(f, "{name}, which is not an aggregate of the model")
-            }
-            MissingSource::OtherAggregate(name) => {
-                write!(f, "{name}, another type than the model's aggregate of that name")
-            }
-            MissingSource::NoView(name) => {
-                write!(f, "the events of {name}, which is not a view of the model")
-            }
-            MissingSource::OtherView(name) => {
-                write!(f, "the events of {name}, another type than the model's view of that name")
-            }
-        }
-    }
-}
 
 /// A block an entry point (a step, a send, a decision's read) names that
 /// the model does not have.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum NotInModel {
     /// The model has no block of that kind and name.
-    Absent { model: String, kind: BlockKind, name: Name },
+    Absent {
+        /// The model's name.
+        model: String,
+        /// The kind of block named.
+        kind: BlockKind,
+        /// The name given, which no block of the kind has.
+        name: Name,
+    },
     /// The model's block of that kind and name is of another type than
     /// the one named.
-    OtherType { model: String, kind: BlockKind, name: Name },
+    OtherType {
+        /// The model's name.
+        model: String,
+        /// The kind of block named.
+        kind: BlockKind,
+        /// The name the model's block and the one named share.
+        name: Name,
+    },
     /// Nothing in the model decides the command.
-    Undecided { model: String, command: Name },
+    Undecided {
+        /// The model's name.
+        model: String,
+        /// The command nothing decides.
+        command: Name,
+    },
 }
 
 impl fmt::Display for NotInModel {
@@ -206,61 +66,161 @@ pub enum DefinitionProblem {
     Unnamed,
     /// An aggregate's or a view's name, which names its streams
     /// (`name/id`), is empty or holds a `/`.
-    BadName { kind: BlockKind, name: Name },
+    BadName {
+        /// Whether it is an aggregate or a view.
+        kind: BlockKind,
+        /// The name given.
+        name: Name,
+    },
     /// Two blocks of a kind share a name.
-    Duplicate { kind: BlockKind, name: Name },
+    Duplicate {
+        /// The kind both blocks are.
+        kind: BlockKind,
+        /// The name they share.
+        name: Name,
+    },
     /// Two external operations share a system and a name.
-    DuplicateOperation { system: Name, name: Name },
+    DuplicateOperation {
+        /// The system both operations are of.
+        system: Name,
+        /// The operation's name they share.
+        name: Name,
+    },
     /// Two invariants of an aggregate share a name.
-    TwoInvariants { aggregate: Name, rule: Name },
+    TwoInvariants {
+        /// The aggregate both invariants are of.
+        aggregate: Name,
+        /// The name they share.
+        rule: Name,
+    },
     /// A transition of an aggregate shares its name with another of its rules.
-    TwoRules { aggregate: Name, rule: Name },
+    TwoRules {
+        /// The aggregate the rules are of.
+        aggregate: Name,
+        /// The name the transition shares.
+        rule: Name,
+    },
     /// Two blocks decide one command (upstream's `ImplementedTwice`): two
     /// aggregates, an aggregate and a decision, or two decisions, which are
     /// named after their command.
-    ImplementedTwice { command: Name, first: Decider, second: Decider },
+    ImplementedTwice {
+        /// The command decided twice.
+        command: Name,
+        /// One of the two blocks that decide it.
+        first: Decider,
+        /// The other block that decides it.
+        second: Decider,
+    },
     /// An aggregate lists a command twice.
-    ListedTwice { aggregate: Name, command: Name },
+    ListedTwice {
+        /// The aggregate that lists it.
+        aggregate: Name,
+        /// The command listed twice.
+        command: Name,
+    },
     /// A view, a policy or a projection lists a source twice.
-    SourceTwice { consumer: Consumer, origin: Origin },
+    SourceTwice {
+        /// The view, policy or projection that lists it.
+        consumer: Consumer,
+        /// The source listed twice: an aggregate, or a view's emitted events.
+        origin: Origin,
+    },
     /// A policy or a projection lists no source.
-    NoSources { consumer: Consumer },
+    NoSources {
+        /// The policy or projection that lists none.
+        consumer: Consumer,
+    },
     /// A source a view, a policy or a projection lists is not the model's.
-    MissingSource { consumer: Consumer, missing: MissingSource },
+    MissingSource {
+        /// The view, policy or projection that lists it.
+        consumer: Consumer,
+        /// The source, and whether the model lacks it or holds another type of its name.
+        missing: MissingSource,
+    },
     /// A projection follows the rewrites of a source it does not consume.
-    FollowsUnconsumed { projection: Name, origin: Origin },
+    FollowsUnconsumed {
+        /// The projection that follows the rewrites.
+        projection: Name,
+        /// The source whose rewrites it follows, and whose events it does not consume.
+        origin: Origin,
+    },
     /// A projection writes a stream of the name of one of the model's,
     /// of another type.
-    ForeignStream { projection: Name, stream: Name },
+    ForeignStream {
+        /// The projection that writes it.
+        projection: Name,
+        /// The name it writes under, which the model's stream of another type has.
+        stream: Name,
+    },
     /// A projection writes a stream the model does not have.
-    UnknownStream { projection: Name, stream: Name },
+    UnknownStream {
+        /// The projection that writes it.
+        projection: Name,
+        /// The name of the stream it writes.
+        stream: Name,
+    },
     /// Two projections write one stream (upstream's `TwoWriters`).
-    TwoWriters { stream: Name, first: Name, second: Name },
+    TwoWriters {
+        /// The stream both write.
+        stream: Name,
+        /// One of the two projections that write it.
+        first: Name,
+        /// The other projection that writes it.
+        second: Name,
+    },
     /// A decision, a rewrite, a compaction or a relation names an aggregate
     /// the model does not have.
-    Unhosted { by: OnAggregate, why: NotInModel },
+    Unhosted {
+        /// The block that names the aggregate, and how.
+        by: OnAggregate,
+        /// How the model lacks it: no aggregate of the name, or one of another type.
+        why: NotInModel,
+    },
     /// Views that fold each other's emitted events in a cycle, the first
     /// one again at the end.
     ViewCycle(Vec<Name>),
     /// A rewrite changes events a projection is given, and the projection's
     /// handler, as a run builds it, does not follow its source's rewrites
     /// (upstream's `MissingRewriteHandler`).
-    MissingRewriteHandler { projection: Name, rewrite: Name },
+    MissingRewriteHandler {
+        /// The projection given the changed events.
+        projection: Name,
+        /// The rewrite that changes them.
+        rewrite: Name,
+    },
     /// Two blocks the model calls by one name: aggregates and views (one
     /// namespace of streams, `name/id`), streams, queries and aggregates'
     /// commands (upstream's `DuplicateName`, Kernel.ts: a query is called
     /// beside them).
-    DuplicateName { name: Name },
+    DuplicateName {
+        /// The name the blocks share.
+        name: Name,
+    },
     /// A query waits for a projection, a view or a stream the model does not
     /// hold (upstream's `UnknownWait`).
-    UnknownWait { query: Name, read: Name },
+    UnknownWait {
+        /// The query that waits.
+        query: Name,
+        /// The name of what it waits for.
+        read: Name,
+    },
     /// A policy or a projection takes an event by tag that none of its
     /// sources emits (upstream's `NoEmitter`).
-    NoEmitter { consumer: Consumer, sources: Vec<Name>, event: Name },
+    NoEmitter {
+        /// The policy or projection that takes it.
+        consumer: Consumer,
+        /// The names of its sources, none of which emits it.
+        sources: Vec<Name>,
+        /// The tag it takes the event by.
+        event: Name,
+    },
     /// A view or a stream guards its reads, declaring a request context or
     /// rejections, and has no validator to judge them (upstream's
     /// `UnvalidatedRead`).
-    UnvalidatedRead { entity: Name },
+    UnvalidatedRead {
+        /// The view or stream that guards its reads.
+        entity: Name,
+    },
 }
 
 impl fmt::Display for DefinitionProblem {
@@ -353,7 +313,9 @@ impl fmt::Display for DefinitionProblem {
 /// Every problem in a model's declaration.
 #[derive(Clone, Debug)]
 pub struct DefinitionError {
+    /// The name of the model refused.
     pub model: String,
+    /// Each problem `build` found in its declaration.
     pub problems: Vec<DefinitionProblem>,
 }
 

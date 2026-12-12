@@ -6,8 +6,11 @@ use alchemy_domain_test::prelude::*;
 /// it never rejects: an account no longer open records the refund stranded.
 #[derive(Clone, Debug, PartialEq, Message, Command, Symbolic)]
 pub struct RefundTransfer {
+    /// The transfer's source account, which the transfer debited.
     pub account_id: Str,
+    /// The transfer whose debit to pay back.
     pub transfer_id: Str,
+    /// How much to pay back, in cents: what was debited.
     pub amount: Cents,
 }
 

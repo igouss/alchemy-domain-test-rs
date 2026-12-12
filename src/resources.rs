@@ -36,20 +36,18 @@ impl Resources {
 
     /// The run's `T`, made with `make` when the run first asks for it.
     pub fn shared_with<T: 'static>(&mut self, make: impl FnOnce() -> T) -> Rc<T> {
-        let value = self.values.entry(TypeId::of::<T>()).or_insert_with(|| Rc::new(make())).clone();
-        // Only `shared_with::<T>` writes under `T`'s type, and it writes a `T`.
-        value.downcast().unwrap_or_else(|_| unreachable!("the value under a type is of that type"))
+        if let Some(value) = self.get() {
+            return value;
+        }
+        let value = Rc::new(make());
+        self.values.insert(TypeId::of::<T>(), value.clone());
+        value
     }
 
     /// The run's `T`, if a handler asked for one.
     #[must_use]
     pub fn get<T: 'static>(&self) -> Option<Rc<T>> {
-        let value = self.values.get(&TypeId::of::<T>())?.clone();
-        Some(
-            value
-                .downcast()
-                .unwrap_or_else(|_| unreachable!("the value under a type is of that type")),
-        )
+        self.values.get(&TypeId::of::<T>())?.clone().downcast().ok()
     }
 
     /// Release something when the run ends (a host's per-run state, say),

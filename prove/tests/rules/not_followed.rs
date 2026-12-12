@@ -8,7 +8,7 @@ use alchemy_domain_test::verify::prover::Verdict;
 use std::collections::HashMap;
 
 #[derive(Block)]
-pub struct Tallies;
+pub(crate) struct Tallies;
 
 impl Aggregate for Tallies {
     type State = Tally;
@@ -26,8 +26,8 @@ impl Aggregate for Tallies {
 /// Looks the amount up in a `HashMap` keyed by known values: an amount of 5
 /// finds a negative tally.
 #[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
-pub struct Bucket {
-    pub amount: Int,
+pub(crate) struct Bucket {
+    pub(crate) amount: Int,
 }
 
 impl Handles<Bucket> for Tallies {
@@ -44,8 +44,8 @@ impl Handles<Bucket> for Tallies {
 
 /// Reads the amount out as an `i64`.
 #[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
-pub struct Peek {
-    pub amount: Int,
+pub(crate) struct Peek {
+    pub(crate) amount: Int,
 }
 
 impl Handles<Peek> for Tallies {
@@ -61,8 +61,8 @@ impl Handles<Peek> for Tallies {
 
 /// Formats the amount into text and parses it back.
 #[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
-pub struct Label {
-    pub amount: Int,
+pub(crate) struct Label {
+    pub(crate) amount: Int,
 }
 
 impl Handles<Label> for Tallies {
@@ -71,15 +71,15 @@ impl Handles<Label> for Tallies {
     }
     fn decide(_: &Tally, command: &Label, _: &Cx<'_>) -> Result<Vec<Int>, Never> {
         let text = format!("{}", command.amount);
-        Ok(vec![Int::from(i64::try_from(text.len()).unwrap())])
+        Ok(text.parse().map(Int::new).into_iter().collect())
     }
     fn reply(_: &<Tallies as Aggregate>::State, _: &Label) {}
 }
 
 /// Counts down a loop over a symbolic bound: no path ends within the depth limit.
 #[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
-pub struct Drain {
-    pub times: Int,
+pub(crate) struct Drain {
+    pub(crate) times: Int,
 }
 
 impl Handles<Drain> for Tallies {
@@ -101,8 +101,8 @@ impl Handles<Drain> for Tallies {
 /// Reads a global counter: takes another path when run again.
 #[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
 #[command(rejection = &'static str)]
-pub struct Flaky {
-    pub amount: Int,
+pub(crate) struct Flaky {
+    pub(crate) amount: Int,
 }
 
 static CALLS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);

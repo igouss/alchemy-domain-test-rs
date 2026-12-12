@@ -10,17 +10,36 @@ pub const DAILY_LIMIT: Int = Int::new(100_000);
 #[derive(Clone, Debug, PartialEq, Message, Command, Symbolic)]
 #[command(context = CurrentActor, rejection = WithdrawRejection, reply = Balance)]
 pub struct WithdrawMoney {
+    /// The account to take money out of.
     pub account_id: Str,
+    /// How much to take out, in cents.
     pub amount: Cents,
 }
 
+/// Why a withdrawal was refused.
 #[derive(Clone, Debug, PartialEq, Message)]
 pub enum WithdrawRejection {
+    /// The account is unopened or closed.
     NotOpen,
+    /// A customer withdrew from an account another customer owns.
     NotOwner,
-    Frozen { reason: Str },
-    InsufficientFunds { balance: Int, requested: Cents },
-    DailyLimitExceeded { remaining: Int },
+    /// The account is frozen: no money leaves it.
+    Frozen {
+        /// Why it was frozen, as `AccountFrozen` recorded it.
+        reason: Str,
+    },
+    /// The account holds less than the amount asked for.
+    InsufficientFunds {
+        /// What the account holds, in cents.
+        balance: Int,
+        /// What the withdrawal asked to take out, in cents.
+        requested: Cents,
+    },
+    /// The withdrawal would take the day's total over `DAILY_LIMIT`.
+    DailyLimitExceeded {
+        /// What may still be withdrawn today, in cents.
+        remaining: Int,
+    },
 }
 
 impl From<Refusal> for WithdrawRejection {

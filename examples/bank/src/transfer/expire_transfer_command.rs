@@ -6,6 +6,7 @@ use alchemy_domain_test::prelude::*;
 /// approved in time.
 #[derive(Clone, Debug, PartialEq, Message, Command, Symbolic)]
 pub struct ExpireTransfer {
+    /// The transfer whose approval window closed.
     pub transfer_id: Str,
 }
 
@@ -20,7 +21,7 @@ impl Handles<ExpireTransfer> for Transfer {
     ) -> Result<Vec<TransferEvent>, Never> {
         Ok(match state {
             TransferState::AwaitingApproval(_) => {
-                vec![TransferEvent::TransferFailed { reason: "not approved in time".into() }]
+                vec![TransferEvent::Failed { reason: "not approved in time".into() }]
             }
             _ => vec![],
         })

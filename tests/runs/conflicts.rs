@@ -134,7 +134,7 @@ on_went!(PeekAgain, |cx| {
 });
 // Opens a value sealed for "p", and notes what it found.
 on_went!(OpenSealed, |cx| {
-    let opened = cx.open(&cx.seal("p", 1));
+    let opened = cx.open(&Effects::seal("p", 1));
     let _ = cx.send(Note { log: "l", text: format!("{opened:?}") }).await;
 });
 // Shreds "p"'s key: it commits nothing.

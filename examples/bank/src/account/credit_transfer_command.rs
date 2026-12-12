@@ -6,8 +6,11 @@ use alchemy_domain_test::prelude::*;
 #[derive(Clone, Debug, PartialEq, Message, Command, Symbolic)]
 #[command(rejection = NotOpen)]
 pub struct CreditTransfer {
+    /// The transfer's destination account, to pay into.
     pub account_id: Str,
+    /// The transfer the money belongs to.
     pub transfer_id: Str,
+    /// How much to pay in, in cents.
     pub amount: Cents,
 }
 

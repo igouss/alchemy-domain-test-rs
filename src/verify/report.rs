@@ -8,6 +8,7 @@ use super::search::{FindingOf, Found};
 use super::trace::steps;
 use std::collections::HashMap;
 
+/// What kind of rule it is: an aggregate's, a decision's, or one of the model's.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RuleKind {
     /// What no state of an aggregate may be.
@@ -65,7 +66,9 @@ pub enum Standing {
 pub struct Rule {
     /// `Account.NeverOverdrawn`, or `Bank.NoTransferLeftPending`.
     pub id: RuleId,
+    /// What kind of rule it is: an invariant, a transition, a relation, ...
     pub kind: RuleKind,
+    /// How far it is known to hold: proved, checked, broken, ...
     pub standing: Standing,
     /// How many states, steps or sequences it was looked at in.
     pub seen: usize,
@@ -80,6 +83,7 @@ pub struct Rule {
 /// What a verification did.
 #[derive(Clone, Debug)]
 pub struct Report {
+    /// Every rule of the model, and how far each is known to hold.
     pub rules: Vec<Rule>,
     /// How many sequences were run, short ones and walks.
     pub sequences: usize,
@@ -154,6 +158,7 @@ impl fmt::Display for Report {
 /// and its code never die. The search stops at the first.
 #[derive(Clone, Debug)]
 pub struct Stopped {
+    /// Which of the properties every model keeps the sequence broke.
     pub property: ModelProperty,
     /// What went wrong.
     pub detail: String,
@@ -197,6 +202,7 @@ impl fmt::Display for ModelProperty {
 /// done: what is wrong, then the report.
 #[derive(Clone, Debug)]
 pub struct NotVerified<R = Report> {
+    /// What is wrong: the rule or property broken, or the part of the check not done.
     pub message: String,
     /// Boxed: a report is large, and most verifications pass.
     pub report: Box<R>,

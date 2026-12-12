@@ -20,7 +20,7 @@ Story::new()
     .provide(CurrentActor::Customer("sam"))
     .when(DepositMoney { account_id: "a-1", amount: 20_000 })
     .rejected(DepositRejection::TooLarge { max: 10_000 })
-    .check_on(&InMemory::new(bank()).telemetry(recorder.clone()));
+    .check_on(&InMemory::new(bank()?).telemetry(recorder.clone()));
 
 let decide = recorder.one("Domain.decide Account.DepositMoney").unwrap();
 assert_eq!(decide.attribute(DomainAttribute::Outcome), Some(&"TooLarge"));

@@ -20,16 +20,43 @@ pub enum ScriptStep {
     /// `.when(command)`
     When(String),
     /// `.when(command)` and `.rejected(rejection)`: the command and the rejection it was refused with.
-    Rejected { command: String, rejection: String },
+    Rejected {
+        /// The command sent, as `Debug` shows it.
+        command: String,
+        /// The rejection it was refused with, as `Debug` shows it.
+        rejection: String,
+    },
     /// The model's code died, while `command` was sent if one was: each
     /// line of the defect is a comment.
-    Died { command: Option<String>, defect: String },
+    Died {
+        /// The command being sent when the code died, if one was, as `Debug` shows it.
+        command: Option<String>,
+        /// The defect it died of: each of its lines is a comment.
+        defect: String,
+    },
     /// `.call::<Operation>(|op| *op == args)`
-    Call { operation: String, args: String },
+    Call {
+        /// The operation's type, as the turbofish names it: `Score`.
+        operation: String,
+        /// The call's arguments, as `Debug` shows them.
+        args: String,
+    },
     /// `.succeed::<Operation>(value)` for `Ok`, `.fail::<Operation>(error)` for `Err`.
-    Answer { operation: String, answer: Result<String, String> },
+    Answer {
+        /// The operation's type, as the turbofish names it: `Score`.
+        operation: String,
+        /// Its output (`Ok`) or its declared error (`Err`), as `Debug` shows it.
+        answer: Result<String, String>,
+    },
     /// `.then(&Aggregate::at("id"), [events])`
-    Then { aggregate: String, target: String, events: Vec<String> },
+    Then {
+        /// The aggregate's type: `Account`.
+        aggregate: String,
+        /// The id of the instance, which `at` takes: `a-1`.
+        target: String,
+        /// The events committed on it, in order, each as `Debug` shows it.
+        events: Vec<String>,
+    },
 }
 
 impl ScriptStep {

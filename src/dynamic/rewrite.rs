@@ -122,6 +122,7 @@ pub struct BatchVal<'a> {
     pub id: &'a str,
     /// Its stream: `Account/a-1`.
     pub stream: &'a str,
+    /// Each event to remove, with where it was recorded, oldest first.
     pub events: Vec<(&'a Val, Envelope<'a>)>,
 }
 

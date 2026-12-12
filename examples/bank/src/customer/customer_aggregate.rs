@@ -1,18 +1,32 @@
 use alchemy_domain_test::prelude::*;
 
+/// Whether a customer has registered, and under what name and username.
 #[derive(Clone, Debug, Default, PartialEq, Message)]
 pub enum CustomerState {
+    /// Not registered yet: the state of every customer id at first.
     #[default]
     New,
+    /// Registered, by `Registration`.
     Registered {
+        /// The customer's name, as they registered it.
         name: Str,
+        /// The username they claimed as they registered.
         username: Str,
     },
 }
 
+/// What happened to a customer.
 #[derive(Clone, Debug, PartialEq, Message)]
 pub enum CustomerEvent {
-    CustomerRegistered { name: Str, username: Str, tax_id: Redacted<Str> },
+    /// The customer signed up: `Registration` records it with the username's claim.
+    CustomerRegistered {
+        /// The customer's name, as they gave it.
+        name: Str,
+        /// The username they claimed.
+        username: Str,
+        /// Their tax id, never printed in a report.
+        tax_id: Redacted<Str>,
+    },
 }
 
 /// A customer. It decides nothing alone: registering involves the username

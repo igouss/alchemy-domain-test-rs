@@ -21,6 +21,7 @@ pub trait CommandList<A: Aggregate>: 'static {
 
 /// What a [`CommandList`] hands each of its commands to.
 pub trait EachCommand<A: Aggregate> {
+    /// Take `C`, the next command of the list, in the order listed: `A` decides it.
     fn command<C: Command>(&mut self)
     where
         A: Handles<C>;
@@ -39,6 +40,8 @@ pub trait SymbolicCommands<A: Aggregate>: CommandList<A> {
 
 /// What a [`SymbolicCommands`] hands each of its commands to.
 pub trait EachSymbolicCommand<A: Aggregate> {
+    /// Take `C`, the next command of the list, in the order listed: `A` decides it, and a
+    /// prover can make it and each request context it declares symbolic.
     fn command<C: Command + Symbolic>(&mut self)
     where
         A: Handles<C>,

@@ -9,13 +9,16 @@ pub const REVIEW_THRESHOLD: Int = Int::new(50_000);
 pub struct Outflow {
     /// The day, as `2026-01-01`.
     pub day: Str,
+    /// What left the account that day by withdrawals and transfer debits, in cents.
     pub total: Int,
 }
 
 /// An account's money out on a day crossed [`REVIEW_THRESHOLD`].
 #[derive(Clone, Debug, PartialEq, Message)]
 pub struct DailyOutflowExceeded {
+    /// The day it crossed, as `2026-01-01`.
     pub day: Str,
+    /// What had left the account that day once it crossed, in cents.
     pub total: Int,
 }
 

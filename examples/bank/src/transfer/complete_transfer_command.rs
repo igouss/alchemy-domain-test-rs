@@ -4,6 +4,7 @@ use alchemy_domain_test::prelude::*;
 /// The money arrived. It reports an outcome, so it never rejects.
 #[derive(Clone, Debug, PartialEq, Message, Command, Symbolic)]
 pub struct CompleteTransfer {
+    /// The transfer whose money arrived.
     pub transfer_id: Str,
 }
 
@@ -17,7 +18,7 @@ impl Handles<CompleteTransfer> for Transfer {
         _: &Cx<'_>,
     ) -> Result<Vec<TransferEvent>, Never> {
         Ok(match state {
-            TransferState::Pending(_) => vec![TransferEvent::TransferCompleted],
+            TransferState::Pending(_) => vec![TransferEvent::Completed],
             _ => vec![],
         })
     }

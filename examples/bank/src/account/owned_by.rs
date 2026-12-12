@@ -5,6 +5,7 @@ use alchemy_domain_test::prelude::*;
 /// or the one it changed hands to. A view keeps it to judge who reads it.
 #[derive(Clone, Debug, Default, PartialEq, Message)]
 pub struct OwnedBy {
+    /// The customer who owns the account now; `None` before it opens.
     pub customer_id: Option<Str>,
 }
 

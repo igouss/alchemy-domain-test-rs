@@ -8,18 +8,18 @@ use alchemy_domain_test::verify::{RuleId, Standing};
 
 /// A dial set from 1 to 5, which starts at 0: out of its range.
 #[derive(Clone, Debug, Default, PartialEq, Symbolic, Message)]
-pub struct DialState {
+pub(crate) struct DialState {
     #[symbolic(range = 1..=5)]
-    pub level: Int,
+    pub(crate) level: Int,
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub struct Turned {
-    pub level: Int,
+pub(crate) struct Turned {
+    pub(crate) level: Int,
 }
 
 #[derive(Block)]
-pub struct Dial;
+pub(crate) struct Dial;
 
 impl Aggregate for Dial {
     type State = DialState;
@@ -34,10 +34,10 @@ impl Aggregate for Dial {
 }
 
 #[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
-pub struct Turn {
-    pub id: Str,
+pub(crate) struct Turn {
+    pub(crate) id: Str,
     #[symbolic(range = 1..=5)]
-    pub level: Int,
+    pub(crate) level: Int,
 }
 
 impl Handles<Turn> for Dial {

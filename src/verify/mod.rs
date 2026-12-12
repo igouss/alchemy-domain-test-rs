@@ -126,9 +126,10 @@ pub enum Deaths {
 /// ```
 /// # use alchemy_domain_test::prelude::*;
 /// # use bank_domain::*;
+/// # use alchemy_domain_test::model::DefinitionError;
 /// #[story]
-/// fn main() {
-///     let bank = InMemory::new(bank()).stub::<Score>().stub::<Refund>();
+/// fn main() -> Result<(), DefinitionError> {
+///     let bank = InMemory::new(bank()?).stub::<Score>().stub::<Refund>();
 ///
 ///     Verify::new(&bank)
 ///         .provide(CurrentActor::Customer("sam"))
@@ -151,6 +152,7 @@ pub enum Deaths {
 ///         // A settlement before the account opens is refunded.
 ///         .answers::<Refund>([Ok(Refunded { refund_id: "re-1" })])
 ///         .check();
+///     Ok(())
 /// }
 /// ```
 #[must_use = "nothing is verified until it is run: end it with .check()"]

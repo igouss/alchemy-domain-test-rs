@@ -13,6 +13,7 @@ use std::rc::Rc;
 pub struct DeliveryVal<'a> {
     /// The instance (or the view key) it came from.
     pub source: &'a StreamRef,
+    /// The event delivered, as its source recorded or emitted it.
     pub event: &'a Val,
     /// The source's state after it: the view's, or `()` for an aggregate.
     pub state: &'a Val,
@@ -30,6 +31,7 @@ pub struct FoldVal<'a> {
     pub route: Option<&'a str>,
     /// The instance (or the view key) the event came from.
     pub source: &'a StreamRef,
+    /// The event folded into the key, as its source recorded or emitted it.
     pub event: &'a Val,
     /// The source's state after the event: the view's, or `()` for an aggregate.
     pub state: &'a Val,

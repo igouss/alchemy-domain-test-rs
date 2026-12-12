@@ -11,6 +11,7 @@ mod time;
 mod transitions;
 mod verify;
 
+use alchemy_domain_test::model::DefinitionError;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::story::ScriptStep;
 use alchemy_domain_test::verify::{Action, Report, Rule, RuleId};
@@ -32,20 +33,20 @@ fn commands(rule: &Rule) -> Vec<&str> {
 // ------------------------------------------------------------ a counter
 
 #[derive(Clone, Debug, Default, PartialEq, Symbolic, Message)]
-pub struct CounterState {
-    pub count: Int,
+struct CounterState {
+    count: Int,
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub enum CounterEvent {
+enum CounterEvent {
     Counted { by: Int },
     Cleared,
 }
 
 /// Who sends a command (upstream's `Operator`, which its `Desk` middleware provides).
 #[derive(Clone, Debug, PartialEq, Symbolic, Message)]
-pub struct Operator {
-    pub admin: bool,
+pub(crate) struct Operator {
+    admin: bool,
 }
 
 impl RequestContext for Operator {}
@@ -54,7 +55,7 @@ impl RequestContext for Operator {}
 /// still does two things it says it never does: `Clear` takes the count
 /// down, and anyone may send it.
 #[derive(Debug, Block)]
-pub struct Counter;
+pub(crate) struct Counter;
 
 impl Aggregate for Counter {
     type State = CounterState;
@@ -86,11 +87,11 @@ impl Aggregate for Counter {
 
 #[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
 #[command(context = Operator)]
-pub struct Count {
-    pub id: Str,
+struct Count {
+    id: Str,
     /// Upstream's `Positive`.
     #[symbolic(range = 1..=i64::MAX)]
-    pub by: Int,
+    pub(crate) by: Int,
 }
 
 impl Handles<Count> for Counter {
@@ -109,8 +110,8 @@ impl Handles<Count> for Counter {
 
 #[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
 #[command(context = Operator)]
-pub struct Clear {
-    pub id: Str,
+struct Clear {
+    id: Str,
 }
 
 impl Handles<Clear> for Counter {
@@ -127,10 +128,8 @@ impl Handles<Clear> for Counter {
     fn reply(_: &CounterState, _: &Clear) {}
 }
 
-fn counters() -> InMemory {
-    InMemory::new(
-        Model::builder("Counters").aggregate(Counter).build().expect("the counter is well defined"),
-    )
+fn counters() -> Result<InMemory, DefinitionError> {
+    Model::builder("Counters").aggregate(Counter).build().map(InMemory::new)
 }
 
 /// What callers send a counter: count one, and clear.

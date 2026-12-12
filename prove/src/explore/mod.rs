@@ -71,6 +71,7 @@ impl Default for Limits {
 /// explorer cannot follow: it is reported, never guessed.
 #[derive(Clone, Debug)]
 pub struct Unsupported {
+    /// What the code did that the explorer cannot follow: a `NotTranslated` verdict's reason.
     pub what: String,
     /// The line of the domain's code that did it, when the value knows it:
     /// an operator's `#[track_caller]` caller. Formatting reaches a value
@@ -204,13 +205,6 @@ pub(crate) fn unsupported(what: impl Into<String>, at: Option<&'static Location<
     panic::panic_any(Unsupported { what: what.into(), at: at.map(Site::of) })
 }
 
-fn trace(line: impl FnOnce() -> String) {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    if *ON.get_or_init(|| std::env::var_os("PROVE_TRACE").is_some()) {
-        eprintln!("{}", line());
-    }
-}
-
 /// How one path ended.
 pub(crate) enum End<R> {
     Returned(R),
@@ -316,24 +310,20 @@ pub(crate) fn explore<R>(
             break;
         }
         summary.paths += 1;
-        trace(|| format!("start path {}", summary.paths));
         let solver = Rc::new(Solver::new());
-        solver.set_params(&params).expect("the solver takes a timeout");
+        if let Err(error) = solver.set_params(&params) {
+            summary.incomplete = Some(format!("the solver refused its timeout: {error}"));
+            break;
+        }
         let mode = Mode::Symbolic { solver: solver.clone() };
         let run = Run::new(mode, prefix, limits);
         RUN.with(|cell| *cell.borrow_mut() = Some(run));
         let result = quietly(&body);
-        let run = RUN.with(|cell| cell.borrow_mut().take()).expect("the run is still there");
-        trace(|| {
-            let ended = result.as_ref().map_or_else(|p| message(&**p), |_| "returned".into());
-            format!(
-                "path {}: {} decisions, {} forks, stack {}, {ended}",
-                summary.paths,
-                run.taken.len(),
-                run.forks.len(),
-                stack.len(),
-            )
-        });
+        let Some(run) = RUN.with(|cell| cell.borrow_mut().take()) else {
+            summary.incomplete =
+                Some("a proof ran within one of its paths, and ended that path's run".into());
+            break;
+        };
         stack.extend(run.forks);
         summary.bounded |= run.bounded;
         if summary.unknown.is_none() {

@@ -6,11 +6,17 @@ use alchemy_domain_test::read::{ReadRequest, ValidatesView};
 /// An account's owner, balance and status, and how many times its balance moved.
 #[derive(Clone, Debug, Default, PartialEq, Message)]
 pub struct Summary {
+    /// The customer who owns the account now; `None` before it opens.
     pub customer_id: Option<Str>,
+    /// The holder's name given at opening; `None` before it opens.
     pub owner: Option<Str>,
+    /// The balance after its latest movement, in cents.
     pub balance: Int,
+    /// How many events moved its balance.
     pub movements: u32,
+    /// Whether it was frozen: money no longer leaves it.
     pub frozen: bool,
+    /// Whether it was closed.
     pub closed: bool,
 }
 

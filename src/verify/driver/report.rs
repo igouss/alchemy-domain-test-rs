@@ -49,7 +49,9 @@ pub enum Held {
 /// One property, and how far it is known to hold.
 #[derive(Clone, Debug)]
 pub struct PropertyReport {
+    /// What was looked for: an invariant, that the system never dies, or that it conforms.
     pub property: Property,
+    /// How far it is known to hold: checked, broken, or unseen.
     pub held: Held,
     /// How many times it was looked at: an invariant checked, a command or
     /// a query answered, a pair of answers compared.
@@ -67,6 +69,7 @@ pub struct Breach {
     pub answered: Option<Answered>,
     /// How many commands it sends.
     pub commands: usize,
+    /// How the sequence was found: by running every one of its length, or by a walk.
     pub found: Found,
     /// The sequence as a story, to paste or run: it provides what the
     /// verification provided, sends each command and asserts what the
@@ -94,7 +97,9 @@ impl fmt::Debug for Breach {
 pub struct Answered {
     /// The command, or the query and its input.
     pub asked: String,
+    /// What the system answered, as the report shows it.
     pub system: String,
+    /// What the reference answered, as the report shows it.
     pub reference: String,
 }
 
@@ -113,6 +118,7 @@ pub struct DriverReport {
     pub searched: usize,
     /// How many walks were run, each of up to `walk_length` commands.
     pub walks: usize,
+    /// The most commands a walk sends.
     pub walk_length: usize,
     /// The seed of the walks.
     pub seed: u64,

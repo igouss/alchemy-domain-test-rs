@@ -30,7 +30,7 @@ Story::new()
     .then(&contact, [ContactEvent::AddressSet { address: Sealed::in_test("c-1", "1 Main St") }])
     .shred("c-1")
     .query(CustomerAddress, OfCustomer { customer_id: "c-1" }, None)
-    .check_on(&InMemory::new(people()));
+    .check_on(&InMemory::new(people()?));
 ```
 
 - **Sealing.** The runtime seals every command as it arrives (`when`, a policy's or saga's `send`) and as it is
@@ -48,9 +48,10 @@ Story::new()
   story expects it with `Sealed::in_test(subject, value)`. A `Sealed` shows how it is held:
   `Sealed { subject: "c-1", clear: "1 Main St" }`, or `plain` before a command carried it in.
 - **Opening**: `Ask::open` in a query, `Effects::open` in a policy or saga, `World::vault()` for a model rule. A
-  plain value opens as it is; a sealed one opens until its subject is shredded. `Effects::seal` seals in server
-  code (upstream's `vault.seal`), and `Effects::settle(value)` seals each value a message carries still plain,
-  as the runtime seals a command as it arrives (upstream's `settle`, Model.ts, over its internal `vault.settle`).
+  plain value opens as it is; a sealed one opens until its subject is shredded. `Effects::seal(subject, value)`
+  seals in server code (upstream's `vault.seal`), and `Effects::settle(value)` seals each value a message carries
+  still plain, as the runtime seals a command as it arrives (upstream's `settle`, Model.ts, over its internal
+  `vault.settle`).
 - **Shredding**: `Effects::shred(subject)` (a step of its own in a saga), or the story's `shred` step. A subject
   sealed for again stays shredded, as in `VaultTest`.
 

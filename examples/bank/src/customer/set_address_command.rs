@@ -7,7 +7,9 @@ use alchemy_domain_test::prelude::*;
 #[derive(Clone, Debug, PartialEq, Message, Command, Symbolic)]
 #[command(context = CurrentActor, rejection = NotYourAddress)]
 pub struct SetAddress {
+    /// The customer whose address it is: a customer may only set their own.
     pub customer_id: Str,
+    /// The address, sealed under that customer's key.
     pub address: Address,
 }
 

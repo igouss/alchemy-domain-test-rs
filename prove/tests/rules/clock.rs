@@ -15,7 +15,7 @@ const NEW_YEAR: Timestamp = Timestamp::from_millis(1_767_225_600_000);
 
 /// A tally stamped by the clock.
 #[derive(Block)]
-pub struct Stamped;
+pub(crate) struct Stamped;
 
 impl Aggregate for Stamped {
     type State = Tally;
@@ -31,8 +31,8 @@ impl Aggregate for Stamped {
 
 /// Records one once the year has turned, and nothing before.
 #[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
-pub struct Stamp {
-    pub amount: Int,
+pub(crate) struct Stamp {
+    pub(crate) amount: Int,
 }
 
 impl Handles<Stamp> for Stamped {
@@ -47,7 +47,7 @@ impl Handles<Stamp> for Stamped {
 
 /// Keeps what it records only once the year has turned.
 #[derive(Block)]
-pub struct Dated;
+pub(crate) struct Dated;
 
 impl Aggregate for Dated {
     type State = Tally;
@@ -62,8 +62,8 @@ impl Aggregate for Dated {
 }
 
 #[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
-pub struct Note {
-    pub amount: Int,
+pub(crate) struct Note {
+    pub(crate) amount: Int,
 }
 
 impl Handles<Note> for Dated {
@@ -78,7 +78,7 @@ impl Handles<Note> for Dated {
 
 /// Reads the clock out as an `i64`.
 #[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
-pub struct Millis;
+pub(crate) struct Millis;
 
 impl Handles<Millis> for Dated {
     fn target(_: &Millis) -> String {
@@ -126,18 +126,18 @@ fn the_clock_read_out_as_milliseconds_is_not_followed() {
 /// An offer accepted by its deadline: `Accept` checks the clock against the
 /// deadline the command carries, and `evolve` keeps the commit time.
 #[derive(Clone, Debug, Default, PartialEq, Symbolic, Message)]
-pub struct Offer {
-    pub accepted: Option<Timestamp>,
-    pub deadline: Option<Timestamp>,
+pub(crate) struct Offer {
+    pub(crate) accepted: Option<Timestamp>,
+    pub(crate) deadline: Option<Timestamp>,
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub enum OfferEvent {
+pub(crate) enum OfferEvent {
     Accepted { deadline: Timestamp },
 }
 
 #[derive(Block)]
-pub struct Offers;
+pub(crate) struct Offers;
 
 impl Aggregate for Offers {
     type State = Offer;
@@ -157,8 +157,8 @@ impl Aggregate for Offers {
 
 #[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
 #[command(rejection = &'static str)]
-pub struct Accept {
-    pub deadline: Timestamp,
+pub(crate) struct Accept {
+    pub(crate) deadline: Timestamp,
 }
 
 impl Handles<Accept> for Offers {
@@ -176,8 +176,8 @@ impl Handles<Accept> for Offers {
 
 /// Accepts whenever it is sent: past the deadline too.
 #[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
-pub struct AcceptLate {
-    pub deadline: Timestamp,
+pub(crate) struct AcceptLate {
+    pub(crate) deadline: Timestamp,
 }
 
 impl Handles<AcceptLate> for Offers {
@@ -264,7 +264,7 @@ fn an_evolve_that_stores_the_commit_time_is_proved() {
 /// Records a negative amount before the year turns, and a positive one after:
 /// the rule is broken at some times only.
 #[derive(Block)]
-pub struct Seasons;
+pub(crate) struct Seasons;
 
 impl Aggregate for Seasons {
     type State = Tally;
@@ -279,7 +279,7 @@ impl Aggregate for Seasons {
 }
 
 #[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
-pub struct Early;
+pub(crate) struct Early;
 
 impl Handles<Early> for Seasons {
     fn target(_: &Early) -> String {
@@ -365,7 +365,7 @@ const LATER: Timestamp = Timestamp::from_millis(1_893_456_000_000);
 /// Records a negative tally from 2030 on, and a positive one before: the rule
 /// is broken at some times only, each after the search starts.
 #[derive(Block)]
-pub struct Futures;
+pub(crate) struct Futures;
 
 impl Aggregate for Futures {
     type State = Tally;
@@ -380,7 +380,7 @@ impl Aggregate for Futures {
 }
 
 #[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
-pub struct Late;
+pub(crate) struct Late;
 
 impl Handles<Late> for Futures {
     fn target(_: &Late) -> String {

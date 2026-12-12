@@ -20,6 +20,7 @@ enum Repr {
 }
 
 impl Str {
+    /// A concrete `Str`: the text a story writes.
     #[must_use]
     pub fn new(value: &str) -> Str {
         Str(Repr::Concrete(value.into()))

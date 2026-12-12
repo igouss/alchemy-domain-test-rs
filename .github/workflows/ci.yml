@@ -1,0 +1,38 @@
+# The same command a contributor runs: cargo xtask gates full (see CONTRIBUTING.md).
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  gates:
+    runs-on: ubuntu-latest
+    env:
+      # The upstream checkout whose Story tests the conformance run executes (conformance/README.md),
+      # outside the working tree, which the gate checks is unchanged by its run.
+      ALCHEMY_REPO: ${{ runner.temp }}/alchemy
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check out upstream at the commit the conformance counts were taken on
+        run: |
+          git clone --filter=blob:none https://github.com/alchemy-run/alchemy.git "$ALCHEMY_REPO"
+          git -C "$ALCHEMY_REPO" checkout --detach d34f7d08a0dbb2c6c28938ed5df5db81fc8bbd9f
+      # The nightly the gate was last run on: cargo-public-api reads rustdoc's JSON, whose format and
+      # whose rendering of the API snapshots change between nightlies, as clippy's lints do.
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: nightly-2026-12-11
+          targets: wasm32-unknown-unknown
+          components: clippy, rustfmt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - name: Install the wasm-bindgen CLI wasm/Cargo.toml pins, and cargo-public-api
+        run: |
+          cargo install wasm-bindgen-cli --version 0.2.130 --locked
+          cargo install cargo-public-api --version 0.52.0 --locked
+      - name: Install the conformance rig
+        working-directory: conformance
+        run: npm ci
+      - run: cargo xtask gates full

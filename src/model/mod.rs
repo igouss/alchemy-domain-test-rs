@@ -270,6 +270,7 @@ impl ModelDef {
 pub struct Services(Rc<HashMap<ServiceKey, Rc<dyn Any>>>);
 
 impl Services {
+    /// The service of type `T`, if one was provided.
     #[must_use]
     pub fn get<T: 'static>(&self) -> Option<&T> {
         self.service(&ServiceKey::of::<T>()).and_then(|value| value.downcast_ref::<T>())
@@ -344,6 +345,7 @@ impl Model {
     pub fn builder(name: impl Into<String>) -> ModelBuilder {
         ModelBuilder::new(name)
     }
+    /// The name it was declared with in [`Model::builder`].
     #[must_use]
     pub fn name(&self) -> &str {
         &self.0.name

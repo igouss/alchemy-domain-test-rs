@@ -9,35 +9,53 @@ use alchemy_domain_test::read::{ReadRequest, ValidatesView};
 /// Each event sets its own fact, so the order they arrive in does not matter.
 #[derive(Clone, Debug, Default, PartialEq, Message)]
 pub struct Progress {
+    /// The source account, by id; `None` until the request is folded.
     pub from: Option<Str>,
+    /// The destination account, by id; `None` until the request is folded.
     pub to: Option<Str>,
+    /// How much the transfer moves, in cents; `None` until the request is folded.
     pub amount: Option<Cents>,
+    /// Who requested the transfer: the one customer, besides agents, who may read its progress.
     pub requested_by: Option<CurrentActor>,
+    /// Whether it waits for an agent's approval now.
     pub awaiting_approval: bool,
+    /// Which movements of its money the accounts have recorded.
     pub legs: Legs,
+    /// When it completed: the time `TransferCompleted` was recorded.
     pub completed_at: Option<Timestamp>,
+    /// Why it failed, if it did.
     pub failed_reason: Option<Str>,
 }
 
 /// Which movements of a transfer's money the accounts have recorded.
 #[derive(Clone, Debug, Default, PartialEq, Message)]
 pub struct Legs {
+    /// The source account took the money out.
     pub debited: bool,
+    /// The destination account paid the money in.
     pub credited: bool,
+    /// The source account was paid back, after the credit failed.
     pub refunded: bool,
 }
 
 /// Where a transfer is, in a word.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Status {
+    /// Requested, needing no approval or approved, and not yet debited.
     Pending,
+    /// Waiting for an agent's approval.
     AwaitingApproval,
+    /// Debited from the source, and neither completed nor failed yet.
     InFlight,
+    /// The money arrived.
     Completed,
+    /// The money did not move, or no agent approved it in time.
     Failed,
 }
 
 impl Progress {
+    /// Where the transfer is: its outcome once it has one, else in flight once debited, else
+    /// waiting for approval or pending.
     #[must_use]
     pub fn status(&self) -> Status {
         if self.completed_at.is_some() {
@@ -63,16 +81,16 @@ pub struct TransferStatus;
 impl Folds<Transfer> for TransferStatus {
     fn fold(mut progress: Progress, fold: &Fold<'_, Transfer>) -> Progress {
         match fold.event {
-            TransferEvent::TransferRequested { from, to, amount, requested_by, needs_approval } => {
+            TransferEvent::Requested { from, to, amount, requested_by, needs_approval } => {
                 progress.from = Some(from.clone());
                 progress.to = Some(to.clone());
                 progress.amount = Some(*amount);
                 progress.requested_by = Some(requested_by.clone());
                 progress.awaiting_approval = *needs_approval;
             }
-            TransferEvent::TransferApproved { .. } => progress.awaiting_approval = false,
-            TransferEvent::TransferCompleted => progress.completed_at = Some(fold.envelope.at()),
-            TransferEvent::TransferFailed { reason } => {
+            TransferEvent::Approved { .. } => progress.awaiting_approval = false,
+            TransferEvent::Completed => progress.completed_at = Some(fold.envelope.at()),
+            TransferEvent::Failed { reason } => {
                 progress.awaiting_approval = false;
                 progress.failed_reason = Some(reason.clone());
             }

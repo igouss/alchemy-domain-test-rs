@@ -10,7 +10,7 @@ use alchemy_domain_test::story::{Runs, StoryFailure};
 use bank_domain::*;
 
 fn in_memory() -> InMemory {
-    InMemory::new(bank()).stub::<Score>()
+    InMemory::new(bank().unwrap()).stub::<Score>()
 }
 
 /// Sam's account, as Sam opened it.

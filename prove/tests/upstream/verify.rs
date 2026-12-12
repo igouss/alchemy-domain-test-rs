@@ -5,6 +5,7 @@
 
 use super::{count_and_clear, counters, rule};
 use alchemy_domain_prove::Prove;
+use alchemy_domain_test::model::DefinitionError;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::verify::prover::{Unproved, Verdict};
 use alchemy_domain_test::verify::{RuleId, Standing};
@@ -13,7 +14,7 @@ use alchemy_domain_test::verify::{RuleId, Standing};
 #[test]
 #[story]
 fn an_aggregate_is_proved_and_searched_in_one_call() {
-    let not = Verify::new(&counters())
+    let not = Verify::new(&counters().unwrap())
         .commands(count_and_clear())
         .provide(super::Operator { admin: false })
         .prove(Prove::new(super::Counter))
@@ -55,41 +56,41 @@ fn an_aggregate_is_proved_and_searched_in_one_call() {
 // ------------------------------------------------------------ money reserved, then captured (test/fixtures/Escrow.aggregate.ts)
 
 #[derive(Clone, Debug, Default, PartialEq, Symbolic, Message)]
-pub struct Hold {
-    pub balance: Int,
-    pub reserved: Int,
+pub(crate) struct Hold {
+    pub(crate) balance: Int,
+    pub(crate) reserved: Int,
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub enum EscrowEvent {
+pub(crate) enum EscrowEvent {
     Paid { amount: Int },
     Reserved { amount: Int },
     Captured,
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub struct NotEnough;
+pub(crate) struct NotEnough;
 
 #[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
-pub struct Pay {
-    pub id: Str,
+pub(crate) struct Pay {
+    pub(crate) id: Str,
     /// Upstream's `Cents`.
     #[symbolic(range = 1..=i64::MAX)]
-    pub amount: Int,
+    pub(crate) amount: Int,
 }
 
 #[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
 #[command(rejection = NotEnough)]
-pub struct Reserve {
-    pub id: Str,
+pub(crate) struct Reserve {
+    pub(crate) id: Str,
     /// Upstream's `Cents`.
     #[symbolic(range = 1..=i64::MAX)]
-    pub amount: Int,
+    pub(crate) amount: Int,
 }
 
 #[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
-pub struct Capture {
-    pub id: Str,
+pub(crate) struct Capture {
+    pub(crate) id: Str,
 }
 
 fn evolve(hold: &Hold, event: &EscrowEvent) -> Hold {
@@ -111,7 +112,7 @@ fn never_overdrawn(hold: &Hold) -> bool {
 macro_rules! escrow {
     ($aggregate:ident, $($rule:expr),+) => {
         #[derive(Block)]
-        pub struct $aggregate;
+        pub(crate) struct $aggregate;
 
         impl Aggregate for $aggregate {
             type State = Hold;
@@ -184,13 +185,15 @@ escrow!(
 );
 
 #[story]
-fn escrow<A: Aggregate<Commands = (Pay, Reserve, Capture)>>(escrow: A) -> Verify {
-    let model = InMemory::new(Model::builder("Escrows").aggregate(escrow).build().unwrap());
-    Verify::new(&model).commands([
+fn escrow<A: Aggregate<Commands = (Pay, Reserve, Capture)>>(
+    escrow: A,
+) -> Result<Verify, DefinitionError> {
+    let model = InMemory::new(Model::builder("Escrows").aggregate(escrow).build()?);
+    Ok(Verify::new(&model).commands([
         act(Pay { id: "e-1", amount: 10 }),
         act(Reserve { id: "e-1", amount: 5 }),
         act(Capture { id: "e-1" }),
-    ])
+    ]))
 }
 
 /// Mirrors "a rule that is true and not proved says which state the proof
@@ -198,7 +201,8 @@ fn escrow<A: Aggregate<Commands = (Pay, Reserve, Capture)>>(escrow: A) -> Verify
 #[test]
 #[story]
 fn a_rule_true_and_not_proved_says_which_state_the_proof_started_from() {
-    let report = escrow(Escrow).prove(Prove::new(Escrow)).run().expect("no sequence overdraws");
+    let report =
+        escrow(Escrow).unwrap().prove(Prove::new(Escrow)).run().expect("no sequence overdraws");
     let overdrawn = rule(&report, &RuleId::new("Escrow", "NeverOverdrawn"));
     assert_eq!(overdrawn.standing, Standing::Checked);
     let Some(Unproved::Verdict { command: "Capture", verdict: Verdict::Violated(found) }) =
@@ -241,7 +245,8 @@ fn a_rule_true_and_not_proved_says_which_state_the_proof_started_from() {
         .join("\n")
     );
     // With the rule that rules that state out written down, both are proved.
-    let covered = escrow(Covered).prove(Prove::new(Covered)).run().expect("the escrow is covered");
+    let covered =
+        escrow(Covered).unwrap().prove(Prove::new(Covered)).run().expect("the escrow is covered");
     let standings: Vec<_> =
         (covered.rules.iter()).map(|rule| (rule.id.to_string(), rule.standing)).collect();
     assert_eq!(

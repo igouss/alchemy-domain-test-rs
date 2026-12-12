@@ -52,6 +52,7 @@ impl<R, L> Story<R, L> {
         self.answer::<O>(None, Exit::Failure(Val::new(error)))
     }
 
+    /// Like [`fail`](Self::fail), for the call a `call_as` step named.
     pub fn fail_as<O: Operation>(self, tag: &str, error: O::Error) -> Story<WhiteBox, L> {
         self.answer::<O>(Some(tag), Exit::Failure(Val::new(error)))
     }
@@ -62,6 +63,7 @@ impl<R, L> Story<R, L> {
         self.answer::<O>(None, Exit::Die(Defect::new(defect)))
     }
 
+    /// Like [`die`](Self::die), for the call a `call_as` step named.
     pub fn die_as<O: Operation>(self, tag: &str, defect: &str) -> Story<WhiteBox, L> {
         self.answer::<O>(Some(tag), Exit::Die(Defect::new(defect)))
     }
@@ -75,6 +77,7 @@ impl<R, L> Story<R, L> {
         self.ended::<O>(None, Ending::Returned(Val::new(value)))
     }
 
+    /// Like [`returned`](Self::returned), for the call a `call_as` step named.
     pub fn returned_as<O: Operation>(self, tag: &str, value: O::Output) -> Story<WhiteBox, L> {
         self.ended::<O>(Some(tag), Ending::Returned(Val::new(value)))
     }
@@ -84,6 +87,7 @@ impl<R, L> Story<R, L> {
         self.ended::<O>(None, Ending::Failed(Val::new(error)))
     }
 
+    /// Like [`failed`](Self::failed), for the call a `call_as` step named.
     pub fn failed_as<O: Operation>(self, tag: &str, error: O::Error) -> Story<WhiteBox, L> {
         self.ended::<O>(Some(tag), Ending::Failed(Val::new(error)))
     }
@@ -95,6 +99,7 @@ impl<R, L> Story<R, L> {
         self.ended::<O>(None, Ending::Died)
     }
 
+    /// Like [`died`](Self::died), for the call a `call_as` step named.
     pub fn died_as<O: Operation>(self, tag: &str) -> Story<WhiteBox, L> {
         self.ended::<O>(Some(tag), Ending::Died)
     }

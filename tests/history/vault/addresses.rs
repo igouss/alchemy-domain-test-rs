@@ -19,7 +19,7 @@ fn an_address_is_recorded_sealed_and_stops_opening_once_its_key_is_shredded() {
         // The event and the state are what they were. Only the key is gone.
         .state(&contact, Contact { address: Some(sealed) })
         .query(CustomerAddress, OfCustomer { customer_id: "c-1" }, None)
-        .check_on(&InMemory::new(people()));
+        .check_on(&InMemory::new(people().unwrap()));
 }
 
 /// Upstream: cloudflare-domain Address.test.ts "an address sealed under someone else's key is refused"
@@ -32,7 +32,7 @@ fn an_address_sealed_under_someone_elses_key_is_refused() {
         .when(SetAddress { customer_id: "c-1", address: Sealed::plain("c-2", "2 Side St") })
         .rejected(NotYourAddress)
         .then_nothing(&contact)
-        .check_on(&InMemory::new(people()));
+        .check_on(&InMemory::new(people().unwrap()));
 }
 
 #[test]
@@ -43,7 +43,7 @@ fn a_plain_value_is_not_what_the_vault_seals() {
         .provide(CurrentActor::Customer("c-1"))
         .when(SetAddress { customer_id: "c-1", address: Sealed::plain("c-1", "1 Main St") })
         .then(&contact, [ContactEvent::AddressSet { address: Sealed::plain("c-1", "1 Main St") }])
-        .outcome_on(&InMemory::new(people()))
+        .outcome_on(&InMemory::new(people().unwrap()))
         .expect_err("the stored address is sealed");
     assert_eq!(failure.step(), 3, "{failure}");
 }
@@ -62,5 +62,5 @@ fn a_saga_shreds_a_key_and_nothing_sealed_for_the_subject_opens_again() {
         .query(CustomerAddress, OfCustomer { customer_id: "c-1" }, None)
         // Another subject's key is untouched.
         .query(CustomerAddress, OfCustomer { customer_id: "c-2" }, Some("2 Side St"))
-        .check_on(&InMemory::new(people()));
+        .check_on(&InMemory::new(people().unwrap()));
 }

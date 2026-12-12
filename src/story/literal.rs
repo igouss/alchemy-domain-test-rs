@@ -57,6 +57,7 @@ use std::sync::Arc;
 pub trait IntLiteral {
     /// The type the literal is typed as.
     type Repr;
+    /// The value of this type that the integer literal `value` writes.
     fn from_literal(value: Self::Repr) -> Self;
 }
 
@@ -70,6 +71,7 @@ pub trait IntLiteral {
 pub trait FloatLiteral {
     /// The type the literal is typed as.
     type Repr;
+    /// The value of this type that the float literal `value` writes.
     fn from_literal(value: Self::Repr) -> Self;
 }
 
@@ -104,6 +106,7 @@ pub trait FloatLiteral {
     note = "in a #[story], a string literal is written as the type its place expects, when that type implements `StrLiteral`: `Str`, `String` and `&str` do"
 )]
 pub trait StrLiteral {
+    /// The value of this type that the string literal `value` writes.
     fn from_literal(value: &'static str) -> Self;
 }
 
@@ -126,6 +129,7 @@ pub trait StrLiteral {
     note = "in a #[story], an array literal is written as the type its place expects, when that type implements `ArrayLiteral`: arrays and `Vec` do"
 )]
 pub trait ArrayLiteral<T, const N: usize> {
+    /// The value of this type that the array literal `items` writes.
     fn from_literal(items: [T; N]) -> Self;
 }
 

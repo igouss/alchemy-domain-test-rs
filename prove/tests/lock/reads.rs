@@ -25,14 +25,14 @@ fn a_rule_no_prover_reads_is_kept_by_name() {
     };
     passes(verify(&file).run());
     assert_eq!(
-        read(&file),
+        read(&file).unwrap(),
         format!(
             "{HEADER}rule Gauge.NeverDown transition\nend\nrule Gauge.NonNegative invariant\nend\n"
         )
     );
     // With a prover, the rule gains its meaning.
     passes(locked::verify(&file, LockMode::Check).run());
-    assert_eq!(read(&file), locked_rules());
+    assert_eq!(read(&file).unwrap(), locked_rules());
     // Without one again, it cannot be compared, and says so.
     let not = verify(&file).run().expect_err("no prover reads it");
     assert_eq!(
@@ -85,11 +85,11 @@ rule Gauge.NonNegative invariant
 end
 "
     );
-    assert_eq!(read(&file), locked);
+    assert_eq!(read(&file).unwrap(), locked);
     // Any operator may lower it now, not only an admin: a weaker rule fails.
     let not = loosened::verify(&file, LockMode::Check).run().expect_err("a weaker rule fails");
-    let (shown, levels) = picked(&not.message);
-    let (shown, to) = picked_as(&shown, "to: ");
+    let (shown, levels) = picked(&not.message).unwrap();
+    let (shown, to) = picked_as(&shown, "to: ").unwrap();
     assert_eq!(
         shown,
         [
@@ -101,7 +101,7 @@ end
         .join("\n")
     );
     assert!(matches!((&levels[..], &to[..]), ([before, _], [to]) if to < before), "{not}");
-    assert_eq!(read(&file), locked);
+    assert_eq!(read(&file).unwrap(), locked);
 }
 
 #[test]
@@ -130,12 +130,12 @@ rule Gauge.NonNegative invariant
 end
 "
     );
-    assert_eq!(read(&file), locked);
+    assert_eq!(read(&file).unwrap(), locked);
     // The level after may be past the one set now: a weaker rule fails.
     let not = unpinned::verify(&file, LockMode::Check).run().expect_err("a weaker rule fails");
-    let (shown, levels) = picked(&not.message);
-    let (shown, to) = picked_as(&shown, "to: ");
-    let (shown, recorded) = picked_as(&shown, "recording [");
+    let (shown, levels) = picked(&not.message).unwrap();
+    let (shown, to) = picked_as(&shown, "to: ").unwrap();
+    let (shown, recorded) = picked_as(&shown, "recording [").unwrap();
     assert_eq!(
         shown,
         [
@@ -152,7 +152,7 @@ end
         matches!((&levels[..], &to[..], &recorded[..]), ([before, after], [to], [set]) if set == to && before <= to && to < after),
         "{not}"
     );
-    assert_eq!(read(&file), locked);
+    assert_eq!(read(&file).unwrap(), locked);
 }
 
 /// A readout no command reaches: it lists none, as an aggregate only a
@@ -161,12 +161,12 @@ mod readout {
     use alchemy_domain_test::prelude::*;
 
     #[derive(Clone, Debug, Default, PartialEq, Symbolic, Message)]
-    pub struct Dial {
-        pub level: Int,
+    pub(crate) struct Dial {
+        pub(crate) level: Int,
     }
 
     #[derive(Block)]
-    pub struct Readout;
+    pub(crate) struct Readout;
     impl Aggregate for Readout {
         type State = Dial;
         type Event = Int;
@@ -210,7 +210,7 @@ fn a_rule_over_the_events_of_an_aggregate_that_lists_no_commands_is_locked_by_na
         .join("\n")
     );
     assert_eq!(
-        read(&file),
+        read(&file).unwrap(),
         format!(
             "{HEADER}rule Gauge.NeverDown transition\nend\nrule Gauge.NonNegative invariant\nend\nrule Readout.ShowsTheLastLevel transition\nend\n"
         )

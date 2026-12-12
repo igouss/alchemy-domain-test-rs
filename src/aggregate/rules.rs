@@ -10,11 +10,14 @@ use std::fmt;
 /// A rule every state of an aggregate keeps.
 #[derive(Debug)]
 pub struct Invariant<S> {
+    /// How a report names the rule when a state breaks it: `NeverOverdrawn`.
     pub name: &'static str,
+    /// Whether a state keeps the rule: `false` breaks it.
     pub holds: fn(&S) -> bool,
 }
 
 impl<S> Invariant<S> {
+    /// The rule `name`, kept by every state `holds` is `true` of.
     pub fn new(name: &'static str, holds: fn(&S) -> bool) -> Self {
         Invariant { name, holds }
     }
@@ -39,11 +42,14 @@ impl<S> Invariant<S> {
 /// # assert_eq!(rule.name, "MoneyLeavesOnlyByWithdrawal");
 /// ```
 pub struct Transition<A: Aggregate> {
+    /// How a report names the rule when a step breaks it: `MoneyLeavesOnlyByWithdrawal`.
     pub name: &'static str,
+    /// Whether a step keeps the rule: `false` breaks it.
     pub holds: fn(&Step<'_, A>) -> bool,
 }
 
 impl<A: Aggregate> Transition<A> {
+    /// The rule `name`, kept by every step `holds` is `true` of.
     pub fn new(name: &'static str, holds: fn(&Step<'_, A>) -> bool) -> Self {
         Transition { name, holds }
     }
@@ -138,8 +144,11 @@ pub trait StepInputs<E> {
 /// What a step was taken with: the command, the events it recorded and the
 /// services it was sent with.
 pub struct Taken<'a, E> {
+    /// The command decided, as its own type, which `Step::command` downcasts.
     pub command: &'a dyn Any,
+    /// The events the command recorded, in order.
     pub events: &'a [E],
+    /// The services the command was sent with, its request contexts among them.
     pub services: &'a Services,
 }
 

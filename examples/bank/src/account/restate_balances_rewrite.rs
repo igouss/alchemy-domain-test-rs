@@ -5,6 +5,7 @@ use alchemy_domain_test::prelude::*;
 /// correction that would overdraw the account is refused.
 #[derive(Clone, Debug, PartialEq, Message, Block)]
 pub struct RestateBalances {
+    /// The balance every deposit and withdrawal is to record instead, in cents.
     pub balance_after: Int,
 }
 

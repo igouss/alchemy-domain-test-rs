@@ -6,13 +6,18 @@ use alchemy_domain_test::prelude::*;
 #[derive(Clone, Debug, PartialEq, Message, Command, Symbolic)]
 #[command(context = CurrentActor, rejection = FreezeRejection)]
 pub struct FreezeAccount {
+    /// The account to freeze.
     pub account_id: Str,
+    /// Why, as `AccountFrozen` records it and every later refusal of money out repeats it.
     pub reason: Str,
 }
 
+/// Why an account was not frozen.
 #[derive(Clone, Debug, PartialEq, Message)]
 pub enum FreezeRejection {
+    /// The account is unopened or closed.
     NotOpen,
+    /// A customer asked to freeze an account another customer owns.
     NotOwner,
 }
 

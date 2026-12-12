@@ -55,7 +55,8 @@ table of passed / failed / skipped (a file that does not load shows `LOAD ERROR`
 failing tests with the first line of each failure, and writes
 `results/<IMPL>-<SUITE>[-<ref>].{json,log,md}` (gitignored), plus, under IMPL=wasm,
 `results/wasm-<SUITE>.trace.jsonl`: one line per story the shim ran (see "Trace"). It exits 0 when the run
-completed, whatever the outcome, and 2 when vitest produced no JSON.
+completed, whatever the outcome, and 2 when vitest produced no JSON. `node scripts/count-wasm.mjs results` prints
+the wasm run's counts as one line of JSON, which `cargo xtask gates full` compares with `xtask/expected.toml`.
 
 The shim, the stand-ins and the seam test type-check with TypeScript (not a dependency of the rig; vitest
 strips types without checking them), once `../wasm/pkg` is built, since the shim reads the binding's

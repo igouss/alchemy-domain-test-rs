@@ -27,10 +27,14 @@ enum Repr {
 }
 
 impl Int {
+    /// Zero, concrete in a proof too.
     pub const ZERO: Int = Int::new(0);
+    /// The largest value, `i64::MAX`.
     pub const MAX: Int = Int::new(i64::MAX);
+    /// The smallest value, `i64::MIN`.
     pub const MIN: Int = Int::new(i64::MIN);
 
+    /// A concrete `Int`: the value a story writes.
     #[must_use]
     pub const fn new(value: i64) -> Int {
         Int(Repr::Concrete(value))

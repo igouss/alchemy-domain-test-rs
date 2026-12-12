@@ -6,7 +6,7 @@ use std::panic::{self, Location};
 use z3::ast::Bool;
 use z3::{SatResult, Solver};
 
-use super::{Abort, Kind, Mode, Run, Step, trace, with_run};
+use super::{Abort, Kind, Mode, Run, Step, with_run};
 
 /// Pick one of `n` shapes: an enum's variant, an `Option`'s presence, a
 /// `Vec`'s length. Every one is explored.
@@ -36,10 +36,7 @@ pub(super) fn branch(cond: &Bool, at: &'static Location<'static>) -> bool {
 }
 
 fn ask(solver: &Solver, cond: &Bool) -> SatResult {
-    let t = std::time::Instant::now();
-    let answer = solver.check_assumptions(std::slice::from_ref(cond));
-    trace(|| format!("  ask {cond} -> {answer:?} in {:?}", t.elapsed()));
-    answer
+    solver.check_assumptions(std::slice::from_ref(cond))
 }
 
 impl Run {
@@ -77,7 +74,6 @@ impl Run {
             *next += 1;
             return Ok(value);
         }
-        trace(|| format!("  choose {n} at {}:{}", at.file(), at.line()));
         if let Some(value) = self.replay(Kind::Choice(n), at)? {
             return Ok(value);
         }
@@ -97,9 +93,6 @@ impl Run {
             ));
         };
         let solver = solver.clone();
-        trace(|| {
-            format!("  branch at {}:{} (decision {})", at.file(), at.line(), self.taken.len() + 1)
-        });
         if let Some(value) = self.replay(Kind::Branch, at)? {
             let side = value == 1;
             let taken = if side { cond.clone() } else { cond.not() };

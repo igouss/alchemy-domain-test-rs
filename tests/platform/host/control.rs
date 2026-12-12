@@ -7,7 +7,7 @@ use bank_domain::*;
 
 /// The bank, Sam's customer calling it, its fraud check dying on every call.
 fn broken_fraud_check() -> Host {
-    Host::builder(bank())
+    Host::builder(bank().unwrap())
         .provide(CurrentActor::Customer("sam".into()))
         .adapter_exit::<Score, _, _>(|_| async {
             Exit::Die(Defect::new("the fraud check is down"))
@@ -98,7 +98,8 @@ fn a_died_run_keeps_the_typed_value_it_died_with() {
 #[test]
 #[story]
 fn every_commit_is_read_in_order() {
-    let host = Host::builder(bank()).provide(CurrentActor::Customer("sam")).build().unwrap();
+    let host =
+        Host::builder(bank().unwrap()).provide(CurrentActor::Customer("sam")).build().unwrap();
     host.send(OpenAccount { account_id: "a-1", owner: "sam", tax_id: "tax-sam" }).unwrap();
     host.send(DepositMoney { account_id: "a-1", amount: 10 }).unwrap();
     host.send(DepositMoney { account_id: "a-1", amount: 20 }).unwrap();

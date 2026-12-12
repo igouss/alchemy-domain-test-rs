@@ -4,7 +4,9 @@ use alchemy_domain_test::prelude::*;
 /// The money could not move. It reports an outcome, so it never rejects.
 #[derive(Clone, Debug, PartialEq, Message, Command, Symbolic)]
 pub struct FailTransfer {
+    /// The transfer whose money could not move.
     pub transfer_id: Str,
+    /// Why, as `TransferRefused::reason` words it.
     pub reason: Str,
 }
 
@@ -19,7 +21,7 @@ impl Handles<FailTransfer> for Transfer {
     ) -> Result<Vec<TransferEvent>, Never> {
         Ok(match state {
             TransferState::Pending(_) => {
-                vec![TransferEvent::TransferFailed { reason: command.reason.clone() }]
+                vec![TransferEvent::Failed { reason: command.reason.clone() }]
             }
             _ => vec![],
         })

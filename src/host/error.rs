@@ -254,7 +254,9 @@ impl std::error::Error for SettleError {}
 /// The clock was set earlier than it is: it only moves forward.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ClockMovedBack {
+    /// The time on the clock.
     pub now: Timestamp,
+    /// The earlier time the clock was set to.
     pub at: Timestamp,
 }
 
@@ -273,9 +275,21 @@ impl std::error::Error for ClockMovedBack {}
 #[derive(Clone, Debug, PartialEq)]
 pub enum NotRewritten {
     /// No run under the receipt's id ran on its instance.
-    NeverRan { stream: StreamRef, rewrite_id: String },
+    NeverRan {
+        /// The stream of the instance the receipt names.
+        stream: StreamRef,
+        /// The receipt's id, which no run on the instance ran under.
+        rewrite_id: String,
+    },
     /// A view or a projection failed taking the run's revisions.
-    Untaken { stream: StreamRef, rewrite_id: String, failures: Vec<Failure> },
+    Untaken {
+        /// The stream of the instance the rewrite ran on.
+        stream: StreamRef,
+        /// The id the run ran under.
+        rewrite_id: String,
+        /// What each view or projection failed with as it took the run's revisions.
+        failures: Vec<Failure>,
+    },
 }
 
 impl fmt::Display for NotRewritten {

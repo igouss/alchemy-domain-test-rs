@@ -7,8 +7,11 @@ use alchemy_domain_test::prelude::*;
 /// it for `SettlementRefund` to return.
 #[derive(Clone, Debug, PartialEq, Message, Command, Symbolic)]
 pub struct RecordSettlement {
+    /// The account the money settled on.
     pub account_id: Str,
+    /// The processor's id of the settlement.
     pub settlement_id: Str,
+    /// How much settled, in cents.
     pub amount: Cents,
 }
 

@@ -1,0 +1,2 @@
+[alias]
+xtask = "run -j4 --quiet --package xtask --"

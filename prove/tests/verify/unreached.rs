@@ -9,12 +9,12 @@ use alchemy_domain_test::verify::prover::Verdict;
 use alchemy_domain_test::verify::{RuleId, Standing};
 
 #[derive(Clone, Debug, Default, PartialEq, Symbolic, Message)]
-pub struct DialState {
-    pub level: Int,
+pub(crate) struct DialState {
+    pub(crate) level: Int,
 }
 
 #[derive(Block)]
-pub struct Dial;
+pub(crate) struct Dial;
 
 impl Aggregate for Dial {
     type State = DialState;
@@ -31,8 +31,8 @@ impl Aggregate for Dial {
 /// Turns the dial up by a little, never past 100.
 #[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
 #[command(rejection = &'static str)]
-pub struct Turn {
-    pub by: Int,
+pub(crate) struct Turn {
+    pub(crate) by: Int,
 }
 
 impl Handles<Turn> for Dial {
@@ -51,7 +51,7 @@ impl Handles<Turn> for Dial {
 /// Doubles a level up to 600: past 1000 from 501, which no sequence of turns reaches.
 #[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
 #[command(rejection = &'static str)]
-pub struct Double;
+pub(crate) struct Double;
 
 impl Handles<Double> for Dial {
     fn target(_: &Double) -> String {

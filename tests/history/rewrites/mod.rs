@@ -11,7 +11,7 @@ use alchemy_domain_test::prelude::*;
 use bank_domain::*;
 
 fn in_memory() -> InMemory {
-    InMemory::new(bank()).stub::<Score>()
+    InMemory::new(bank().unwrap()).stub::<Score>()
 }
 
 /// The account a customer opened, in their name: each customer's id is their name.

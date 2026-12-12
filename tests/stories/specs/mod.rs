@@ -198,7 +198,7 @@ fn page_of(
 /// The event-sourced bank in memory, its fraud checks scoring every withdrawal as safe.
 #[story]
 fn model_bank() -> InMemory {
-    InMemory::new(bank()).adapter::<Score, _, _>(|_| async { Ok(Scored { risk: 0.0 }) })
+    InMemory::new(bank().unwrap()).adapter::<Score, _, _>(|_| async { Ok(Scored { risk: 0.0 }) })
 }
 
 fn open(account: &str, owner: &str) -> OpenAccount {

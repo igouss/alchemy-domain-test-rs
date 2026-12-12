@@ -17,6 +17,7 @@ pub struct SendOptions {
     /// different command under it is not applied
     /// ([`SendError::CommandIdReused`]). `None`: one the host derives.
     pub command_id: Option<String>,
+    /// Who sends it: the services the send provides, and the span it is made in.
     pub caller: Caller,
 }
 

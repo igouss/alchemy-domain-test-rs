@@ -14,7 +14,7 @@ fn transfer(amount: u32) -> RequestTransfer {
 #[story]
 fn requested(amount: u32) -> TransferEvent {
     let amount = Cents::new(amount);
-    TransferEvent::TransferRequested {
+    TransferEvent::Requested {
         from: "a-1",
         to: "a-2",
         amount,
@@ -55,7 +55,7 @@ fn a_saga_run_starts_its_own_trace_linked_to_the_policy_that_started_it() {
                 balance_after: 200,
             }],
         )
-        .then(&Transfer::at("t-1"), [requested(200), TransferEvent::TransferCompleted])
+        .then(&Transfer::at("t-1"), [requested(200), TransferEvent::Completed])
         .saga(ExecuteTransfer, "t-1", SagaStatus::Completed(()))
         .check_on(&story);
 
@@ -140,7 +140,7 @@ fn a_refused_run_counts_its_rejection() {
         .when(transfer(600))
         .then(
             &Transfer::at("t-1"),
-            [requested(600), TransferEvent::TransferFailed { reason: "insufficient funds" }],
+            [requested(600), TransferEvent::Failed { reason: "insufficient funds" }],
         )
         .saga(ExecuteTransfer, "t-1", SagaStatus::Rejected(TransferRefused::Debit(short)))
         .check_on(&story);

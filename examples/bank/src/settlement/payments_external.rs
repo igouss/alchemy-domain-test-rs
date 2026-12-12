@@ -4,12 +4,16 @@ use alchemy_domain_test::prelude::*;
 /// The external payment processor: pay a settlement back.
 #[derive(Clone, Debug, PartialEq, Message)]
 pub struct Refund {
+    /// The processor's id of the settlement to pay back.
     pub settlement_id: Str,
+    /// How much to pay back, in cents: what settled.
     pub amount: Cents,
 }
 
+/// The processor paid the settlement back.
 #[derive(Clone, Debug, PartialEq, Message)]
 pub struct Refunded {
+    /// The processor's id of the refund.
     pub refund_id: Str,
 }
 

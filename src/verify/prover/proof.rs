@@ -10,41 +10,52 @@ use std::time::Duration;
 /// What the prover says of one command.
 #[derive(Clone, Debug)]
 pub struct CommandProof {
+    /// The command's name, as the aggregate lists it: `DepositMoney`.
     pub command: &'static str,
     /// The command's type: what `Verify` matches the commands the model's
     /// aggregate lists against. A command of a model defined at run time
     /// has none, and no proof covers it.
     pub id: TypeId,
+    /// How many paths through its handler the prover explored.
     pub paths: usize,
     /// Whether some state the invariants allow lets the command record an
     /// event. `None` when the prover could not tell.
     pub accepted: Option<bool>,
     /// Inputs on which the handler (or `evolve`) dies, confirmed concretely.
     pub dies: Option<Death>,
+    /// What the handler did with a symbolic value that the prover does not follow, if any.
     pub not_translated: Option<String>,
+    /// Why the prover stopped short of every path, if it did: too many paths, say.
     pub incomplete: Option<String>,
+    /// How long the command's proof took.
     pub elapsed: Duration,
 }
 
 /// One rule against one command.
 #[derive(Clone, Debug)]
 pub struct Row {
+    /// The command's name: `DepositMoney`.
     pub command: &'static str,
     /// The command's type, as [`CommandProof::id`].
     pub id: TypeId,
+    /// How many paths the prover explored for the rule against the command.
     pub paths: usize,
+    /// How the rule stands against the command.
     pub verdict: Verdict,
+    /// How long the verdict took.
     pub elapsed: Duration,
 }
 
 /// One rule against every command.
 #[derive(Clone, Debug)]
 pub struct RuleProof {
+    /// The rule's own name: `NeverOverdrawn`.
     pub name: &'static str,
     /// `Invariant` or `Transition`.
     pub kind: RuleKind,
     /// For an invariant: whether it holds on the initial state.
     pub initial: Option<bool>,
+    /// Its verdict against each command, in the order the aggregate lists them.
     pub commands: Vec<Row>,
 }
 
@@ -62,7 +73,9 @@ impl RuleProof {
 /// leaves one. Upstream's `schema` of each command.
 #[derive(Clone, Debug)]
 pub struct Fits {
+    /// Whether the initial state is one its type allows.
     pub initial: bool,
+    /// Whether each command leaves a state its type allows, as its verdict.
     pub commands: Vec<Row>,
 }
 
@@ -77,14 +90,17 @@ impl Fits {
 /// What a prover says of one aggregate.
 #[derive(Clone, Debug)]
 pub struct Proof {
+    /// The aggregate's name: `Account`.
     pub aggregate: &'static str,
     /// Every command the aggregate lists, in the order listed.
     pub commands: Vec<CommandProof>,
     /// Whether the state stays one its type allows.
     pub fits: Fits,
+    /// What it says of each invariant and transition, against every command.
     pub rules: Vec<RuleProof>,
     /// What the proof takes for granted.
     pub assumptions: Vec<String>,
+    /// How long the whole proof took.
     pub elapsed: Duration,
 }
 

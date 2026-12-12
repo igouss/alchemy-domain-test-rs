@@ -128,7 +128,8 @@ fn withdraw(amount: u32) -> WithdrawMoney {
 #[test]
 #[story]
 fn a_caller_provides_its_services_over_the_hosts() {
-    let host = Host::builder(bank()).provide(CurrentActor::Customer("kim")).build().unwrap();
+    let host =
+        Host::builder(bank().unwrap()).provide(CurrentActor::Customer("kim")).build().unwrap();
     sams_account(&host);
     // Kim, as every call is by default, may not withdraw from Sam's account.
     assert_eq!(host.send(withdraw(10)).unwrap_err().to_string(), "rejected with NotOwner");
@@ -141,7 +142,7 @@ fn a_caller_provides_its_services_over_the_hosts() {
 #[test]
 #[story]
 fn a_command_sent_without_its_context_dies() {
-    let host = Host::builder(bank()).build().unwrap();
+    let host = Host::builder(bank().unwrap()).build().unwrap();
     sams_account(&host);
     assert_eq!(
         host.send(withdraw(10)).unwrap_err().to_string(),
@@ -152,7 +153,8 @@ fn a_command_sent_without_its_context_dies() {
 #[test]
 #[story]
 fn a_rejected_command_is_not_kept_under_its_id() {
-    let host = Host::builder(bank()).provide(CurrentActor::Customer("sam")).build().unwrap();
+    let host =
+        Host::builder(bank().unwrap()).provide(CurrentActor::Customer("sam")).build().unwrap();
     sams_account(&host);
     let refused = host.send_with(withdraw(500), SendOptions::id("w-1"));
     assert_eq!(

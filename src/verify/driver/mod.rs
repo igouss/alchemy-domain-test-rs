@@ -81,6 +81,7 @@ impl Verify {
 /// # use alchemy_domain_test::prelude::*;
 /// # use alchemy_domain_test::story::{Probe, Violation};
 /// # use bank_domain::*;
+/// # use alchemy_domain_test::model::DefinitionError;
 /// #[story]
 /// async fn the_total_is_never_negative(probe: &mut Probe<'_>) -> Result<(), Violation> {
 ///     let total = probe.query(AccountTotal, ForAccount { account: "a-1" }).await?;
@@ -91,8 +92,8 @@ impl Verify {
 /// }
 ///
 /// #[story]
-/// fn main() {
-///     Verify::driver(&InMemory::new(bank()))
+/// fn main() -> Result<(), DefinitionError> {
+///     Verify::driver(&InMemory::new(bank()?))
 ///         .provide(CurrentActor::Customer("sam"))
 ///         .commands([
 ///             act(DepositMoney { account_id: "a-1", amount: 50 }),
@@ -102,6 +103,7 @@ impl Verify {
 ///         .depth(3)
 ///         .walks(20, 6)
 ///         .check();
+///     Ok(())
 /// }
 /// ```
 ///

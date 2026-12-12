@@ -15,8 +15,11 @@ use super::{ClockMovedBack, Failure, Host, SettleError};
 /// A saga run that died (upstream's `Control.deaths`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct SagaDeath {
+    /// The saga the run is of.
     pub saga: Name,
+    /// The key the run was started under.
     pub key: String,
+    /// What the run died of.
     pub defect: Defect,
 }
 
@@ -24,7 +27,9 @@ pub struct SagaDeath {
 /// `Control.commits`): its instance's stream, and its number there.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Committed {
+    /// The stream of the instance the event was committed on: `Account/a-1`.
     pub stream: StreamRef,
+    /// The event's number on its stream, from 1.
     pub seq: u64,
 }
 

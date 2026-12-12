@@ -28,7 +28,7 @@ fn an_account_brought_forward_overdrawn_refuses_a_withdrawal() {
         .when(DepositMoney { account_id: "a-1", amount: 50 })
         .then(&a1, [AccountEvent::MoneyDeposited { amount: 50, balance_after: 30 }])
         .replied(Balance { balance: 30 })
-        .check_on(&InMemory::new(bank()));
+        .check_on(&InMemory::new(bank().unwrap()));
 }
 
 #[test]
@@ -48,13 +48,14 @@ fn variables_stand_beside_literals() {
         .when(WithdrawMoney { account_id: "a-1", amount })
         .then(&a1, [AccountEvent::MoneyWithdrawn { amount, balance_after: amount.get() + 40 }])
         .replied(Balance { balance: amount.get() + 40 })
-        .check_on(&InMemory::new(bank()));
+        .check_on(&InMemory::new(bank().unwrap()));
 }
 
 #[test]
 #[story]
 fn a_host_answers_as_assert_eq_expects() {
-    let host = Host::builder(bank()).provide(CurrentActor::Customer("sam")).build().unwrap();
+    let host =
+        Host::builder(bank().unwrap()).provide(CurrentActor::Customer("sam")).build().unwrap();
     host.send(OpenAccount { account_id: "a-1", owner: "sam", tax_id: "tax-sam" }).unwrap();
     for amount in [10, 20, 30] {
         host.send(DepositMoney { account_id: "a-1", amount: Cents::new(amount) }).unwrap();

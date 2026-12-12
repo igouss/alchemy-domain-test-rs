@@ -9,6 +9,7 @@ use std::time::Duration;
 /// [`Timestamp`] or text, which it reads as [`ClockAt::parse`] does.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ClockAt {
+    /// A time to move the clock to.
     At(Timestamp),
     /// Text that is not a time: the step fails saying so.
     Invalid(String),
@@ -62,8 +63,11 @@ impl From<String> for ClockAt {
 /// is not a duration), which fails the step.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Advance {
+    /// Forward by this long.
     By(Duration),
+    /// Back by this long: the clock only moves forward, so the step fails.
     Back(Duration),
+    /// Text that is not a duration: the step fails saying so.
     Invalid(String),
 }
 

@@ -55,10 +55,15 @@ impl fmt::Debug for RuleSpec {
 /// [`SlotVal`]: super::SlotVal
 #[derive(Debug)]
 pub struct StepVal<'a, S: ?Sized> {
+    /// The state before the command: the instance's, or each instance the decision read.
     pub before: &'a S,
+    /// The state after the command's events, in the shape `before` has.
     pub after: &'a S,
+    /// The command decided, as a value.
     pub command: &'a Val,
+    /// The events the command recorded, in the order recorded.
     pub events: &'a [Val],
+    /// The services the command was sent with, its request contexts among them.
     pub services: &'a Services,
 }
 

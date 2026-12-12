@@ -296,6 +296,7 @@ impl From<Duration> for Due {
 pub struct ScheduleReceipt {
     /// The id given in [`Due::id`], or the one derived for the command.
     pub command_id: String,
+    /// When the command is due: the time it is sent at.
     pub at: Timestamp,
 }
 
@@ -303,8 +304,11 @@ pub struct ScheduleReceipt {
 /// instance's stream and the id the command was scheduled under.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct UnscheduleError {
+    /// Why nothing was cancelled.
     pub kind: UnscheduleErrorKind,
+    /// The stream of the instance the command was scheduled on.
     pub stream: StreamRef,
+    /// The id the command was scheduled under.
     pub command_id: String,
 }
 
@@ -315,6 +319,7 @@ pub enum UnscheduleErrorKind {
     /// The command scheduled under the id ran first: a deadline that fired
     /// before it was cancelled.
     AlreadyExecuted,
+    /// The command scheduled under the id was cancelled already.
     AlreadyCancelled,
     /// Nothing was ever scheduled under the id on the instance.
     NotScheduled,

@@ -10,7 +10,7 @@ use std::time::Duration;
 fn requested() -> Story<WhiteBox, After<RequestStatement>> {
     Story::new()
         .when(RequestStatement { account_id: "a-1" })
-        .then(&StatementMailing::at("a-1"), [StatementEvent::StatementRequested])
+        .then(&StatementMailing::at("a-1"), [StatementEvent::Requested])
 }
 
 /// Upstream: Telemetry.test.ts "a scheduled command links to its cause instead of continuing its trace"
@@ -19,7 +19,7 @@ fn a_scheduled_command_links_to_its_cause_instead_of_continuing_its_trace() {
     let (story, recorder) = traced();
     requested()
         .advance(Duration::from_hours(24))
-        .then(&StatementMailing::at("a-1"), [StatementEvent::StatementSent])
+        .then(&StatementMailing::at("a-1"), [StatementEvent::Sent])
         .check_on(&story);
 
     let request = one(&recorder, "Domain.decide StatementMailing.RequestStatement");
@@ -55,7 +55,7 @@ fn a_scheduled_command_falls_due_with_no_send() {
     let (story, recorder) = traced();
     requested()
         .advance(Duration::from_hours(24))
-        .then(&StatementMailing::at("a-1"), [StatementEvent::StatementSent])
+        .then(&StatementMailing::at("a-1"), [StatementEvent::Sent])
         .check_on(&story);
 
     // Upstream's timer commits it on the server: there is no client to send it.
@@ -74,7 +74,7 @@ fn an_unschedule_is_the_policys_child() {
     let (story, recorder) = traced();
     requested()
         .when(CancelStatement { account_id: "a-1" })
-        .then(&StatementMailing::at("a-1"), [StatementEvent::StatementCancelled])
+        .then(&StatementMailing::at("a-1"), [StatementEvent::Cancelled])
         .advance(Duration::from_hours(24))
         .then_nothing(&StatementMailing::at("a-1"))
         .check_on(&story);

@@ -6,12 +6,16 @@ use alchemy_domain_test::prelude::*;
 #[derive(Clone, Debug, PartialEq, Message, Command, Symbolic)]
 #[command(context = CurrentActor, rejection = ChangeOwnerRejection)]
 pub struct ChangeOwner {
+    /// The account to reassign.
     pub account_id: Str,
+    /// The customer who is to own it.
     pub customer_id: Str,
 }
 
+/// Why an account was not reassigned.
 #[derive(Clone, Debug, PartialEq, Message)]
 pub enum ChangeOwnerRejection {
+    /// The account is unopened or closed.
     NotOpen,
     /// Only support agents may reassign accounts.
     NotPermitted,

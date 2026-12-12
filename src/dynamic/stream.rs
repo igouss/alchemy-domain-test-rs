@@ -7,7 +7,9 @@ use std::fmt;
 /// keys (the events it emits).
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Origin {
+    /// An aggregate's instances, by the aggregate's name.
     Aggregate(Name),
+    /// A view's keys, whose events are the ones it emits, by the view's name.
     View(Name),
 }
 

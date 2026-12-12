@@ -11,6 +11,7 @@
 //! which keeps the counts in columns of their own and gets them wrong (see
 //! there): the implementation a verification catches.
 
+/// The todos: their commands and queries, the todo they answer, and the stores that keep them.
 pub mod todos;
 
 mod todo_app;

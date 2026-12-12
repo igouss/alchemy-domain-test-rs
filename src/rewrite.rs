@@ -106,9 +106,13 @@ pub struct RewriteReceipt {
 /// so nothing was changed (upstream's `InvariantBroken`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct InvariantBroken {
+    /// The aggregate's name: `Account` of `Account/a-1`.
     pub aggregate: String,
+    /// The id of the instance the rewrite would leave breaking the invariant.
     pub id: String,
+    /// The name of the rewrite refused.
     pub rewrite: String,
+    /// The name of the invariant the state it would leave breaks.
     pub invariant: String,
 }
 
@@ -187,6 +191,7 @@ pub struct Batch<'a, A: Aggregate> {
     pub id: &'a str,
     /// Its stream: `Account/a-1`.
     pub stream: &'a str,
+    /// Each event to remove, with where it was recorded, oldest first.
     pub events: Vec<(&'a A::Event, Envelope<'a>)>,
 }
 
@@ -206,8 +211,11 @@ pub struct CompactReceipt {
 /// state back, so nothing was compacted (upstream's `CompactionLossy`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CompactionLossy {
+    /// The aggregate's name: `Account` of `Account/a-1`.
     pub aggregate: String,
+    /// The id of the instance whose state the roll-up would change.
     pub id: String,
+    /// The name of the compaction refused.
     pub compaction: String,
 }
 

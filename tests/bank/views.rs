@@ -9,7 +9,7 @@ use bank_domain::*;
 
 /// A transfer from one account to another, as its customer requested it.
 fn requested(from: &str, to: &str, amount: u32) -> TransferEvent {
-    TransferEvent::TransferRequested {
+    TransferEvent::Requested {
         from: from.into(),
         to: to.into(),
         amount: Cents::new(amount),
@@ -253,12 +253,12 @@ impl Folds<Account> for MoneyFlows {
 impl Folds<Transfer> for MoneyFlows {
     fn keys(_: &Ref<Transfer>, event: &TransferEvent, (): &()) -> Vec<To> {
         match event {
-            TransferEvent::TransferRequested { from, .. } => vec![To::key(from)],
+            TransferEvent::Requested { from, .. } => vec![To::key(from)],
             _ => vec![],
         }
     }
     fn fold(mut state: Activity, fold: &Fold<'_, Transfer>) -> Activity {
-        if let TransferEvent::TransferRequested { amount, .. } = fold.event {
+        if let TransferEvent::Requested { amount, .. } = fold.event {
             state.sent += *amount;
         }
         state

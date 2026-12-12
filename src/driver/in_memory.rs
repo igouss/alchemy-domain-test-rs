@@ -36,9 +36,10 @@ use super::{Driver, DriverFuture};
 /// ```
 /// # use alchemy_domain_test::prelude::*;
 /// # use bank_domain::*;
+/// # use alchemy_domain_test::model::DefinitionError;
 /// #[story]
-/// fn main() {
-///     let bank = InMemory::new(bank()).stub::<Score>();
+/// fn main() -> Result<(), DefinitionError> {
+///     let bank = InMemory::new(bank()?).stub::<Score>();
 ///     let account = Account::at("a-1");
 ///
 ///     Story::new()
@@ -56,6 +57,7 @@ use super::{Driver, DriverFuture};
 ///         .when(WithdrawMoney { account_id: "a-1", amount: 100 })
 ///         .rejected(WithdrawRejection::InsufficientFunds { balance: 70, requested: 100 })
 ///         .check_on(&bank);
+///     Ok(())
 /// }
 /// ```
 ///

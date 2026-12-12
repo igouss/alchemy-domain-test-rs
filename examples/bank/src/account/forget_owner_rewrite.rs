@@ -5,6 +5,7 @@ use alchemy_domain_test::prelude::*;
 /// request asks. What the account did stays.
 #[derive(Clone, Debug, PartialEq, Message, Block)]
 pub struct ForgetOwner {
+    /// The customer whose name to remove from the accounts they opened.
     pub customer_id: Str,
 }
 

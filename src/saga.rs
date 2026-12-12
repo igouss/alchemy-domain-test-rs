@@ -81,7 +81,9 @@ pub use alchemy_domain_derive::Signal;
 /// [`#[derive(Saga)]`](macro@Saga) declares it from what differs from the
 /// defaults.
 pub trait Saga: Block + Sized + 'static {
+    /// What a run is started with, besides its key.
     type Input: Message;
+    /// What a run that completes ends with.
     type Output: Message;
     /// Every way a run is refused: an enum, or [`Never`](crate::message::Never).
     type Rejection: Message;
@@ -91,6 +93,8 @@ pub trait Saga: Block + Sized + 'static {
 /// Each run of the model builds its own, so what it holds (a store, a
 /// lease) is that run's.
 pub trait Executes<S: Saga>: 'static {
+    /// Do what one run of `S` under `key` does, from `input`, acting through `cx`: its
+    /// output, or the rejection it is refused with.
     fn run(
         &self,
         cx: Effects,
@@ -102,19 +106,25 @@ pub trait Executes<S: Saga>: 'static {
 /// Something a saga run waits for, completed from outside with a value:
 /// [`#[derive(Signal)]`](macro@Signal) declares it.
 pub trait Signal: Block + 'static {
+    /// What the signal is completed with, which the run waiting on it receives.
     type Value: Message;
 }
 
 /// Where a saga run is (upstream's `Saga.Status`).
 #[derive(Clone, Debug, PartialEq)]
 pub enum SagaStatus<O, R> {
+    /// No run was ever started under the key.
     NotStarted,
+    /// The run started and has not ended: it may wait on a signal, a sleep or a call.
     Running,
+    /// The run ended with its output.
     Completed(O),
+    /// The run ended refused, with its rejection.
     Rejected(R),
     /// The run was interrupted ([`Run::interrupt`]): it stopped where it
     /// waited.
     Interrupted,
+    /// The run died of a defect: a call that died, say.
     Died(Defect),
 }
 
@@ -139,6 +149,7 @@ impl std::error::Error for Interrupted {}
 /// `{ _tag: "Died" }`). A status converts.
 #[derive(Clone, PartialEq)]
 pub enum SagaExpected<O, R> {
+    /// At exactly this status: a died run's defect must read the same.
     Is(SagaStatus<O, R>),
     /// The run died, with whatever defect.
     Died,
@@ -190,6 +201,7 @@ pub trait Operation: Message {
     const SYSTEM: &'static str;
     /// The operation: `score`.
     const NAME: &'static str;
+    /// What the system answers a call with when it succeeds.
     type Output: Message;
     /// The error the system refuses with: an enum, or [`Never`](crate::message::Never).
     type Error: Message;
@@ -267,6 +279,7 @@ impl<S: Saga> Run<S> {
         Run { cx, key, saga: PhantomData }
     }
 
+    /// The key the run was started under: what the run is about.
     #[must_use]
     pub fn key(&self) -> &str {
         &self.key

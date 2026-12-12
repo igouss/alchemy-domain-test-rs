@@ -45,6 +45,7 @@ impl Key {
         Key::of::<Q>(Q::NAME)
     }
 
+    /// Its name, as reports show it: a typed block's `NAME`, or the name given at run time.
     #[must_use]
     pub fn name(&self) -> &Name {
         &self.name
@@ -92,7 +93,9 @@ impl fmt::Display for Key {
 /// model defined at run time provides by its name.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum ServiceKey {
+    /// A typed service, by its Rust type.
     Type(TypeId),
+    /// A service a model defined at run time provides, by its name.
     Named(Name),
 }
 

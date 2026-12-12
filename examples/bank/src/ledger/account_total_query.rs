@@ -5,7 +5,9 @@ use std::rc::Rc;
 /// What an account's movements add up to.
 #[derive(Clone, Debug, PartialEq, Message)]
 pub struct Total {
+    /// The sum of the amounts of the account's movements, in cents, whichever way each moved.
     pub total: Int,
+    /// How many movements the ledger holds for the account.
     pub movements: usize,
 }
 
@@ -17,6 +19,7 @@ pub struct AccountTotal;
 /// Answers [`AccountTotal`] from the ledger the `Ledger` projection writes.
 #[derive(Debug)]
 pub struct LedgerTotals {
+    /// The ledger table it reads: the one the `Ledger` projection writes.
     pub store: Rc<LedgerStore>,
 }
 

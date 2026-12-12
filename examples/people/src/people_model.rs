@@ -1,18 +1,17 @@
 use crate::customer::{AddressBook, ContactDetails, CustomerAddress, ForgetCustomer};
+use alchemy_domain_test::model::DefinitionError;
 use alchemy_domain_test::prelude::*;
 
 /// The bank's customers' contact details: what is sealed under each
 /// customer's key, the query that opens it, and the saga that forgets them.
 ///
-/// # Panics
-/// When its declaration has a problem (`build`'s `DefinitionError`). It
-/// has none: every story of the people model builds it.
-#[must_use]
-pub fn people() -> Model {
+/// # Errors
+/// When its declaration has a problem: a [`DefinitionError`]. It has
+/// none: every story of the people model builds it.
+pub fn people() -> Result<Model, DefinitionError> {
     Model::builder("People")
         .aggregate(ContactDetails)
         .query(CustomerAddress, |_| AddressBook)
         .saga(ForgetCustomer, |_| ForgetCustomer)
         .build()
-        .expect("the people model is well defined")
 }

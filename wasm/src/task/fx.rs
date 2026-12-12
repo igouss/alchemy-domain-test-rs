@@ -135,14 +135,17 @@ impl Fx {
         if self.mailbox.borrow().closed {
             return js::never();
         }
-        let mut settle = None;
-        let promise = Promise::new(&mut |resolve, reject| settle = Some((resolve, reject)));
-        let (resolve, reject) = settle.expect("a promise's executor runs at once");
-        self.mailbox.borrow_mut().queue.push_back(Request {
-            effect,
-            host: self.host.clone(),
-            resolve,
-            reject,
+        let mut effect = Some(effect);
+        let promise = Promise::new(&mut |resolve, reject| {
+            if let Some(effect) = effect.take() {
+                let host = self.host.clone();
+                self.mailbox.borrow_mut().queue.push_back(Request {
+                    effect,
+                    host,
+                    resolve,
+                    reject,
+                });
+            }
         });
         Mailbox::wake(&self.mailbox);
         promise

@@ -14,21 +14,21 @@ pub struct StatementDelivery;
 
 impl Reacts<StatementMailing> for StatementDelivery {
     fn reacts_to(event: &StatementEvent) -> bool {
-        matches!(event, StatementEvent::StatementRequested | StatementEvent::StatementCancelled)
+        matches!(event, StatementEvent::Requested | StatementEvent::Cancelled)
     }
 
     async fn react(&self, cx: Effects, trigger: Trigger<StatementMailing>) {
         match trigger.event {
-            StatementEvent::StatementRequested => {
+            StatementEvent::Requested => {
                 let send = SendStatement { account_id: trigger.source.id().into() };
                 let due = Due::after(Duration::from_hours(24)).id(DELIVERY);
                 cx.schedule(send, due).await;
             }
-            StatementEvent::StatementCancelled => {
+            StatementEvent::Cancelled => {
                 // Already sent, or never scheduled: nothing left to cancel.
                 let _ = cx.unschedule(&trigger.source, DELIVERY);
             }
-            StatementEvent::StatementSent => {}
+            StatementEvent::Sent => {}
         }
     }
 }

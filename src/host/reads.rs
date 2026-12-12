@@ -18,7 +18,9 @@ use super::{Caller, Host, QueryError};
 /// that removed events, or a compaction, leaves gaps in the numbers.
 #[derive(Clone, Debug, PartialEq)]
 pub struct StoredEvent<E> {
+    /// Its number on the instance's stream, from 1.
     pub seq: u64,
+    /// The event as the instance holds it now: as a rewrite left it, if one changed it.
     pub event: E,
 }
 

@@ -9,7 +9,7 @@
 macro_rules! ledger {
     ($aggregate:ident, $command:ty) => {
         #[derive(Block)]
-        pub struct $aggregate;
+        pub(crate) struct $aggregate;
         impl Aggregate for $aggregate {
             type State = LedgerState;
             type Event = LedgerEvent;
@@ -34,6 +34,7 @@ mod not_proved;
 mod proved;
 mod unreached;
 
+use alchemy_domain_test::model::DefinitionError;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::verify::{RuleId, Standing};
 
@@ -51,17 +52,17 @@ fn rule<'a>(
 // ---------------------------------------------------------------- a ledger every rule of which is proved
 
 #[derive(Clone, Debug, Default, PartialEq, Symbolic, Message)]
-pub struct LedgerState {
-    pub balance: Int,
+struct LedgerState {
+    balance: Int,
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub enum LedgerEvent {
+enum LedgerEvent {
     Moved { balance: Int },
 }
 
 #[derive(Debug, Block)]
-pub struct Ledger;
+struct Ledger;
 
 impl Aggregate for Ledger {
     type State = LedgerState;
@@ -78,8 +79,8 @@ impl Aggregate for Ledger {
 
 #[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
 #[command(rejection = &'static str)]
-pub struct Deposit {
-    pub amount: Int,
+struct Deposit {
+    amount: Int,
 }
 
 impl Handles<Deposit> for Ledger {
@@ -97,8 +98,8 @@ impl Handles<Deposit> for Ledger {
 
 #[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
 #[command(rejection = &'static str)]
-pub struct Withdraw {
-    pub amount: Int,
+struct Withdraw {
+    amount: Int,
 }
 
 impl Handles<Withdraw> for Ledger {
@@ -114,19 +115,19 @@ impl Handles<Withdraw> for Ledger {
     fn reply(_: &LedgerState, _: &Withdraw) {}
 }
 
-fn ledger() -> InMemory {
-    InMemory::new(Model::builder("Bank").aggregate(Ledger).build().unwrap())
+fn ledger() -> Result<InMemory, DefinitionError> {
+    Model::builder("Bank").aggregate(Ledger).build().map(InMemory::new)
 }
 
 #[story]
-fn moves() -> Verify {
-    Verify::new(&ledger())
+fn moves() -> Result<Verify, DefinitionError> {
+    Ok(Verify::new(&ledger()?)
         .commands([
             act(Deposit { amount: 50 }),
             act(Withdraw { amount: 30 }),
             act(Withdraw { amount: 80 }),
         ])
-        .walks(5, 6)
+        .walks(5, 6))
 }
 
 fn rule_standing(report: &alchemy_domain_test::verify::Report, id: &RuleId) -> Standing {

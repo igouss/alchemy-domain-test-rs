@@ -12,7 +12,9 @@ use std::time::Duration;
 /// answers: each has its impl beside it, in [`todos`](crate::todos).
 #[derive(Debug)]
 pub struct TodoApp {
+    /// Where it keeps its todos, of the kind its `Storage` chose.
     pub store: Box<dyn TodoStore>,
+    /// What time it is by the service's clock: `START` at first, then as a story sets it.
     pub now: Timestamp,
 }
 

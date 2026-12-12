@@ -4,6 +4,7 @@ use alchemy_domain_test::prelude::*;
 /// Which customer's address to read.
 #[derive(Clone, Debug, PartialEq, Message)]
 pub struct OfCustomer {
+    /// The customer whose address to open.
     pub customer_id: Str,
 }
 

@@ -7,15 +7,24 @@ use alchemy_domain_test::prelude::*;
 #[derive(Clone, Debug, PartialEq, Message, Command, Symbolic)]
 #[command(context = CurrentActor, rejection = DepositRejection, reply = Balance)]
 pub struct DepositMoney {
+    /// The account to pay into.
     pub account_id: Str,
+    /// How much to pay in, in cents.
     pub amount: Cents,
 }
 
+/// Why a deposit was refused.
 #[derive(Clone, Debug, PartialEq, Message)]
 pub enum DepositRejection {
+    /// The account is unopened or closed.
     NotOpen,
+    /// A customer paid into an account another customer owns.
     NotOwner,
-    TooLarge { max: Cents },
+    /// The amount is more than one deposit may be.
+    TooLarge {
+        /// The most one deposit may be, in cents.
+        max: Cents,
+    },
 }
 
 impl From<Refusal> for DepositRejection {

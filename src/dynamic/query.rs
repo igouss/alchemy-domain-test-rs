@@ -25,6 +25,7 @@ pub struct PageVal {
 }
 
 impl PageVal {
+    /// `page`, held as a value, with the count of its rows.
     #[must_use]
     pub fn new<Row: Message>(page: Page<Row>) -> PageVal {
         PageVal { rows: page.entries.len(), page: Val::new(page) }
@@ -53,6 +54,7 @@ pub type BuildPagedQuery = Rc<dyn Fn(&mut Resources) -> Result<PagedQueryHandler
 pub struct PagedQueryHandler {
     /// The page sizes a story's page options are clamped to.
     pub take: Take,
+    /// Answers one input and page request: a page, or the query's rejection.
     pub answer: AnswerPage,
 }
 
@@ -80,8 +82,11 @@ pub(crate) enum BuiltQuery {
 /// projections, views or streams, by name.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Wait {
+    /// One of the model's projections, by name.
     Projection(Name),
+    /// One of the model's views, by name.
     View(Name),
+    /// One of the model's streams, by name.
     Stream(Name),
 }
 

@@ -26,6 +26,7 @@ pub struct Trigger<S: Source> {
     pub route: Option<Name>,
     /// The instance the event was recorded on, or the view key that emitted it.
     pub source: Ref<S>,
+    /// The event reacted to, as its source recorded or emitted it.
     pub event: S::Event,
     /// The source's state after the event: the view's, or `()` for an aggregate.
     pub state: S::State,
@@ -142,6 +143,8 @@ pub trait Reacts<S: Source>: Policy {
         vec![To::key(trigger.source.id())]
     }
 
+    /// Do what the policy does for one trigger, through `cx`: send commands, call
+    /// operations, start and signal sagas. Triggers of one key run one at a time.
     fn react(&self, cx: Effects, trigger: Trigger<S>) -> impl Future<Output = ()>;
 }
 

@@ -9,7 +9,7 @@ has accounted for every outcome.
 ```rust
 #[test]
 #[story]
-fn deposits_and_replies_with_the_balance() {
+fn deposits_and_replies_with_the_balance() -> Result<(), DefinitionError> {
     let account = Account::at("a-1");
     Story::new()
         .given(&account, [
@@ -22,7 +22,8 @@ fn deposits_and_replies_with_the_balance() {
         .replied(Balance { balance: 150 })
         .when(DepositMoney { account_id: "a-1", amount: 20_000 })
         .rejected(DepositRejection::TooLarge { max: 10_000 })
-        .check_on(&InMemory::new(bank()));
+        .check_on(&InMemory::new(bank()?));
+    Ok(())
 }
 ```
 

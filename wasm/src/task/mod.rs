@@ -97,9 +97,9 @@ async fn perform(def: &ModelDef, cx: &Effects, effect: Effect) -> Result<JsValue
         }
         Effect::Open(value) => sealed::open(|sealed| cx.open(sealed), &value.to_js())?,
         Effect::Seal { subject, value } => {
-            sealed::write(&cx.seal(subject, value.json().to_string()), value.json())
+            sealed::write(&Effects::seal(subject, value.json().to_string()), value.json())
         }
-        Effect::Settle(value) => cx.settle(value).to_js(),
+        Effect::Settle(value) => Effects::settle(value).to_js(),
     })
 }
 

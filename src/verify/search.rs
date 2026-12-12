@@ -116,7 +116,12 @@ pub enum Found {
     /// By a random walk (`walk`, from 0: seeded with the seed plus it),
     /// broken after `commands` commands, then shrunk until no single
     /// command of it can be left out.
-    Walk { walk: usize, commands: usize },
+    Walk {
+        /// Which walk found it, from 0: its seed is the seed plus it.
+        walk: usize,
+        /// How many commands the walk had sent when it broke the property.
+        commands: usize,
+    },
 }
 
 /// Why a search stopped before it was done.

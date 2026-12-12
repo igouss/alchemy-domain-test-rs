@@ -7,7 +7,7 @@ is not a story. It is upstream's `InMemory` platform with its `Control`, on the 
 through the same operations its steps use (a send, a schedule, a rewrite are one code path for both).
 
 ```rust
-let host = Host::builder(bank())
+let host = Host::builder(bank()?)
     .adapter::<Score, _, _>(|score| async move { fraud_api(score).await })   // each external operation
     .provide(CurrentActor::System("bank"))                                  // what every call is given
     .tracer(tracer)                                                         // or meter, telemetry, continuing

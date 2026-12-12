@@ -234,9 +234,9 @@ impl Effects {
     }
 
     /// Seal a value for a subject in server code (upstream's `vault.seal`),
-    /// as the story's vault seals what a command carries.
-    pub fn seal<T>(&self, subject: impl Into<Str>, value: T) -> Sealed<T> {
-        // The story's vault encrypts nothing: what it seals is `in_test`'s value.
+    /// as the story's vault seals what a command carries: it encrypts
+    /// nothing, so the value is [`Sealed::in_test`]'s.
+    pub fn seal<T>(subject: impl Into<Str>, value: T) -> Sealed<T> {
         Sealed::in_test(subject, value)
     }
 
@@ -245,7 +245,7 @@ impl Effects {
     /// arrives: upstream's `vault.settle` for one sealed value, and Model.ts
     /// `settle` for a whole one. A value already sealed stays as it is.
     #[must_use]
-    pub fn settle<M: Message>(&self, mut value: M) -> M {
+    pub fn settle<M: Message>(mut value: M) -> M {
         value.seal(&mut Seal::new());
         value
     }

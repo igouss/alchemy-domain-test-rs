@@ -15,10 +15,10 @@ use alchemy_domain_test::stream::StreamWrites;
 pub struct Ledger { store: Rc<LedgerStore> }
 
 impl Projects<Transfer> for Ledger {
-    const ON: Variants<TransferEvent> = variants![TransferEvent::TransferRequested];   // upstream's `on`
+    const ON: Variants<TransferEvent> = variants![TransferEvent::Requested];   // upstream's `on`
     fn keys(_: &Ref<Transfer>, event: &TransferEvent, (): &()) -> Vec<To> {
         match event {
-            TransferEvent::TransferRequested { from, to, .. } => {
+            TransferEvent::Requested { from, to, .. } => {
                 vec![To::route("out", from.clone()), To::route("in", to.clone())]   // a transfer lands on both accounts
             }
             _ => Vec::new(),

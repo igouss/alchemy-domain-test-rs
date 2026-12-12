@@ -20,15 +20,16 @@ use std::rc::Rc;
 /// # use alchemy_domain_test::prelude::*;
 /// # use alchemy_domain_test::telemetry::{Counter, DomainAttribute, Recorder};
 /// # use bank_domain::*;
+/// # use alchemy_domain_test::model::DefinitionError;
 /// #[story]
-/// fn main() {
+/// fn main() -> Result<(), DefinitionError> {
 ///     let recorder = Recorder::new();
 ///     Story::new()
 ///         .given(&Account::at("a-1"), [AccountEvent::AccountOpened { customer_id: "sam", owner: "sam", tax_id: "tax-sam" }])
 ///         .provide(CurrentActor::Customer("sam"))
 ///         .when(DepositMoney { account_id: "a-1", amount: 20_000 })
 ///         .rejected(DepositRejection::TooLarge { max: 10_000 })
-///         .check_on(&InMemory::new(bank()).telemetry(recorder.clone()));
+///         .check_on(&InMemory::new(bank()?).telemetry(recorder.clone()));
 ///
 ///     let decide = recorder.one("Domain.decide Account.DepositMoney").unwrap();
 ///     assert_eq!(decide.attribute(DomainAttribute::Outcome), Some(&"TooLarge"));
@@ -38,6 +39,7 @@ use std::rc::Rc;
 ///         (DomainAttribute::Outcome, "TooLarge"),
 ///     ];
 ///     assert_eq!(recorder.counter(Counter::Commands, &refused), 1);
+///     Ok(())
 /// }
 /// ```
 ///
@@ -58,16 +60,23 @@ struct Recording {
 /// A span as a [`Recorder`] holds it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct RecordedSpan {
+    /// What it stands for, as upstream names it: `Domain.decide Wallet.Debit`.
     pub name: SpanName,
+    /// Its identity: the trace it is in, and its own id there.
     pub context: SpanContext,
     /// The span it continues, `None` for a root.
     pub parent: Option<SpanContext>,
+    /// Its OpenTelemetry kind: client, server, consumer, ...
     pub kind: SpanKind,
+    /// When it started, on the run's clock.
     pub start: Timestamp,
     /// In the order each key was first set.
     pub attributes: Attributes,
+    /// What it recorded while open: each committed event, by its tag.
     pub events: Vec<SpanEvent>,
+    /// The spans it links to without continuing them.
     pub links: Vec<Link>,
+    /// Whether it is still open, or when and how it ended.
     pub status: SpanStatus,
 }
 
@@ -89,22 +98,33 @@ impl RecordedSpan {
 /// An event a span recorded: a committed event, by its tag.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SpanEvent {
+    /// The committed event's tag.
     pub name: String,
+    /// When it was recorded, on the run's clock.
     pub at: Timestamp,
+    /// What it is annotated with: the event's `domain.seq`.
     pub attributes: Attributes,
 }
 
 /// Whether a span is still open, or how it ended.
 #[derive(Clone, Debug, PartialEq)]
 pub enum SpanStatus {
+    /// The span has not ended yet.
     Open,
-    Ended { at: Timestamp, exit: SpanExit },
+    /// The span ended.
+    Ended {
+        /// When it ended, on the run's clock.
+        at: Timestamp,
+        /// How: a success, a declared failure, a defect, or interrupted.
+        exit: SpanExit,
+    },
 }
 
 /// Not exactly one span of a name: the name asked for and the names of the
 /// spans found under it, or of every span when none was.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NotOne {
+    /// The span name asked for: `Domain.decide Wallet.Debit`.
     pub name: String,
     /// How many spans had the name.
     pub found: usize,
@@ -127,6 +147,7 @@ impl fmt::Display for NotOne {
 impl std::error::Error for NotOne {}
 
 impl Recorder {
+    /// A recorder that has recorded nothing yet.
     #[must_use]
     pub fn new() -> Recorder {
         Recorder::default()

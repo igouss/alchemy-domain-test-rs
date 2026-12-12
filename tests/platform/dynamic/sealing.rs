@@ -72,7 +72,7 @@ impl CompactionHandler for PlainRollup {
         Ok(vec![wrote(plain_note())])
     }
     fn archive(&self, _: &BatchVal<'_>) -> Result<(), Defect> {
-        panic!("a roll-up that holds a plain value archives nothing")
+        Err(Defect::new("a roll-up that holds a plain value archives nothing"))
     }
 }
 

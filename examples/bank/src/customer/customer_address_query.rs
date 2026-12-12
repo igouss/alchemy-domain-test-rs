@@ -5,6 +5,7 @@ use alchemy_domain_test::prelude::*;
 /// Which customer's address to read.
 #[derive(Clone, Debug, PartialEq, Message)]
 pub struct OfCustomer {
+    /// The customer whose address to open.
     pub customer_id: Str,
 }
 
@@ -12,6 +13,7 @@ pub struct OfCustomer {
 /// customer's key is shredded.
 #[derive(Clone, Debug, PartialEq, Message)]
 pub struct AddressReply {
+    /// The address in plain text; `None` when none was set, or the customer's key is shredded.
     pub address: Option<Str>,
 }
 

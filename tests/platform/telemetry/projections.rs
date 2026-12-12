@@ -134,7 +134,7 @@ fn a_view_fold_continues_the_commits_trace() {
 fn a_host_may_leave_out_the_view_folds() {
     let folds = |traced: bool| {
         let recorder = Recorder::new();
-        let host = Host::builder(bank())
+        let host = Host::builder(bank().unwrap())
             .provide(CurrentActor::Customer("sam".into()))
             .telemetry(recorder.clone())
             .trace_views(traced)

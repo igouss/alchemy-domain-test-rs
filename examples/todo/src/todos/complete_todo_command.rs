@@ -9,6 +9,7 @@ use std::future::ready;
 #[derive(Clone, Debug, PartialEq, Message, Command)]
 #[command(rejection = NoSuchTodo, reply = Todo)]
 pub struct CompleteTodo {
+    /// The todo to mark done, by id.
     pub id: String,
 }
 

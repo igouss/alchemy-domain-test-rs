@@ -6,15 +6,20 @@ use alchemy_domain_test::prelude::*;
 #[derive(Clone, Debug, PartialEq, Message, Command, Symbolic)]
 #[command(context = CurrentActor, rejection = CloseRejection)]
 pub struct CloseAccount {
+    /// The account to close.
     pub account_id: Str,
 }
 
+/// Why an account was not closed.
 #[derive(Clone, Debug, PartialEq, Message)]
 pub enum CloseRejection {
+    /// The account is unopened or closed.
     NotOpen,
+    /// A customer asked to close an account another customer owns.
     NotOwner,
     /// Only an empty account can be closed.
     BalanceNotZero {
+        /// What the account still holds, in cents.
         balance: Int,
     },
 }

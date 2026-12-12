@@ -15,7 +15,7 @@ use bank_domain::{
 /// The bank's contact details, but for the check that the address is
 /// sealed under the customer's own key.
 #[derive(Block)]
-pub struct Lax;
+pub(crate) struct Lax;
 
 impl Aggregate for Lax {
     type State = Contact;

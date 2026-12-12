@@ -4,15 +4,22 @@ use crate::CurrentActor;
 use crate::account::{CreditTransfer, DebitRejection, DebitTransfer, RefundTransfer};
 use alchemy_domain_test::prelude::*;
 
+/// What an `ExecuteTransfer` run starts with: the transfer as `TransferRequested` recorded it.
 #[derive(Clone, Debug, PartialEq, Message)]
 pub struct TransferInput {
+    /// The source account, by id.
     pub from: Str,
+    /// The destination account, by id.
     pub to: Str,
+    /// How much to move, in cents.
     pub amount: Cents,
+    /// Who requested the transfer: a customer may only debit an account they own.
     pub requested_by: CurrentActor,
+    /// Whether the run waits for `Approval` before it moves the money.
     pub needs_approval: bool,
 }
 
+/// Why a transfer's money did not move.
 #[derive(Clone, Debug, PartialEq, Message)]
 pub enum TransferRefused {
     /// The source account refused the debit.
@@ -43,7 +50,9 @@ impl TransferRefused {
 /// closed first.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Message)]
 pub enum ApprovalOutcome {
+    /// An agent approved the transfer: the money moves.
     Approved,
+    /// The approval window closed first: the run ends, moving nothing.
     Expired,
 }
 

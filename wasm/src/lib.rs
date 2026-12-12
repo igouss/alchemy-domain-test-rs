@@ -75,6 +75,7 @@ impl std::fmt::Debug for JsModel {
 
 #[wasm_bindgen(js_class = Model)]
 impl JsModel {
+    /// The name its definition gave the model.
     #[must_use]
     #[wasm_bindgen(getter)]
     pub fn name(&self) -> String {

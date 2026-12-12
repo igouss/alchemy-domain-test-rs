@@ -8,7 +8,9 @@ use std::collections::BTreeMap;
 /// A customer's name, and the balance of each account they own, by its id.
 #[derive(Clone, Debug, Default, PartialEq, Message)]
 pub struct Dashboard {
+    /// The customer's name; `None` until they register.
     pub name: Option<Str>,
+    /// The balance of each open account the customer owns, in cents, by account id.
     pub balances: BTreeMap<String, Int>,
 }
 

@@ -1,9 +1,14 @@
 use super::{LargeMovements, Movements};
 use alchemy_domain_test::prelude::*;
 
+/// What `RepeatedMovements` emits.
 #[derive(Clone, Debug, PartialEq, Message)]
 pub enum RepeatEvent {
-    RepeatedLargeMovements { count: u32 },
+    /// An account made a large movement, its second or a later one.
+    RepeatedLargeMovements {
+        /// How many large movements the account has made.
+        count: u32,
+    },
 }
 
 /// A view over a view, with no state of its own: from the second large

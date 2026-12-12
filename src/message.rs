@@ -254,6 +254,7 @@ tuples!(A 0 B 1 C 2 D 3 E 4 F 5);
 /// matches what equals it), or a pattern that matches some of its fields.
 /// Its `Debug` form is what a report shows as expected.
 pub trait Matches<T>: Debug + 'static {
+    /// Whether `actual` is what the step expects: equal to it, or matching the pattern.
     fn matches(&self, actual: &T) -> bool;
 }
 
@@ -272,6 +273,7 @@ impl<T: Message> Matches<T> for T {
 pub struct Redacted<T>(T);
 
 impl<T> Redacted<T> {
+    /// `value`, wrapped so that no report prints it.
     #[must_use]
     pub fn new(value: T) -> Redacted<T> {
         Redacted(value)
@@ -283,6 +285,7 @@ impl<T> Redacted<T> {
         &self.0
     }
 
+    /// The value, unwrapped, for the code that may see it.
     #[must_use]
     pub fn into_inner(self) -> T {
         self.0
@@ -422,8 +425,11 @@ impl fmt::Debug for Defect {
 /// `Result`, which converts.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Exit<T, E> {
+    /// It succeeded with this: an operation's output, a query's answer, a command's reply.
     Success(T),
+    /// It ended with the error it declares: an operation's error, a rejection.
     Failure(E),
+    /// It died of a defect: a call's death kills the policy or saga run that made it.
     Die(Defect),
 }
 

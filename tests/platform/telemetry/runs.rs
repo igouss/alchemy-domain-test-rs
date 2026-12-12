@@ -68,7 +68,8 @@ fn every_run_of_a_story_is_recorded_in_traces_of_its_own() {
 #[story]
 fn a_verification_records_nothing() {
     let recorder = Recorder::new();
-    let story = InMemory::new(bank()).stub::<Score>().stub::<Refund>().telemetry(recorder.clone());
+    let story =
+        InMemory::new(bank().unwrap()).stub::<Score>().stub::<Refund>().telemetry(recorder.clone());
     Verify::new(&story)
         .provide(CurrentActor::Customer("sam"))
         .commands([

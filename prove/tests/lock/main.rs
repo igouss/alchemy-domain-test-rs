@@ -5,6 +5,7 @@
 mod reads;
 
 use alchemy_domain_test::verify::{LockMode, NotVerified, Report};
+use std::num::ParseIntError;
 use std::path::PathBuf;
 
 /// One version of the gauge: the same names, other rules. `Set` declares
@@ -16,12 +17,12 @@ macro_rules! gauge {
             use alchemy_domain_test::prelude::*;
 
             #[derive(Clone, Debug, Default, PartialEq, Symbolic, Message)]
-            pub struct GaugeState {
-                pub level: Int,
+            pub(crate) struct GaugeState {
+                pub(crate) level: Int,
             }
 
             #[derive(Block)]
-            pub struct Gauge;
+            pub(crate) struct Gauge;
             impl Aggregate for Gauge {
                 type State = GaugeState;
                 type Event = Int;
@@ -39,13 +40,13 @@ macro_rules! gauge {
 
             #[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
             #[command(context = Operator, rejection = &'static str)]
-            pub struct Set {
-                pub to: Int,
+            pub(crate) struct Set {
+                pub(crate) to: Int,
             }
 
             #[derive(Clone, Debug, PartialEq, Symbolic, Message)]
-            pub struct Operator {
-                pub admin: bool,
+            pub(crate) struct Operator {
+                pub(crate) admin: bool,
             }
             impl RequestContext for Operator {}
             impl Handles<Set> for Gauge {
@@ -66,7 +67,7 @@ macro_rules! gauge {
             }
 
             #[story]
-            pub fn verify(
+            pub(crate) fn verify(
                 lock: &std::path::Path,
                 mode: alchemy_domain_test::verify::LockMode,
             ) -> Verify {
@@ -117,8 +118,8 @@ fn lock_file(name: &str) -> PathBuf {
     file
 }
 
-fn read(file: &PathBuf) -> String {
-    std::fs::read_to_string(file).unwrap()
+fn read(file: &PathBuf) -> std::io::Result<String> {
+    std::fs::read_to_string(file)
 }
 
 fn passes(result: Result<Report, NotVerified>) -> Report {
@@ -127,23 +128,23 @@ fn passes(result: Result<Report, NotVerified>) -> Report {
 
 /// The text with each level the solver picks for a counterexample read as
 /// `_`, and those levels, in order.
-fn picked(text: &str) -> (String, Vec<i64>) {
+fn picked(text: &str) -> Result<(String, Vec<i64>), ParseIntError> {
     picked_as(text, "level: ")
 }
 
 /// The text with each number after `field` read as `_`, and those numbers, in order.
-fn picked_as(text: &str, field: &str) -> (String, Vec<i64>) {
+fn picked_as(text: &str, field: &str) -> Result<(String, Vec<i64>), ParseIntError> {
     let mut parts = text.split(field);
     let mut shown = parts.next().unwrap_or_default().to_string();
     let mut levels = Vec::new();
     for part in parts {
         let end = part.find(|c: char| !(c.is_ascii_digit() || c == '-')).unwrap_or(part.len());
-        levels.push(part[..end].parse().expect("a number"));
+        levels.push(part[..end].parse()?);
         shown.push_str(field);
         shown.push('_');
         shown.push_str(&part[end..]);
     }
-    (shown, levels)
+    Ok((shown, levels))
 }
 
 const HEADER: &str =
@@ -185,9 +186,9 @@ end
 fn a_new_lock_keeps_each_rule_as_what_it_means() {
     let file = lock_file("new");
     passes(locked::verify(&file, LockMode::Check).run());
-    assert_eq!(read(&file), locked_rules());
+    assert_eq!(read(&file).unwrap(), locked_rules());
     passes(locked::verify(&file, LockMode::Check).run());
-    assert_eq!(read(&file), locked_rules());
+    assert_eq!(read(&file).unwrap(), locked_rules());
 }
 
 #[test]
@@ -197,7 +198,7 @@ fn a_rewrite_that_means_the_same_or_more_passes() {
     // Another formula, the same meaning: it passes, and is kept as it reads now.
     passes(rewritten::verify(&file, LockMode::Check).run());
     assert_eq!(
-        read(&file),
+        read(&file).unwrap(),
         locked_rules()
             .replace("(bvsle before.level after.level)", "(not (bvslt after.level before.level))")
             .replace(
@@ -207,11 +208,14 @@ fn a_rewrite_that_means_the_same_or_more_passes() {
     );
     // A rule that says more is kept as it is now.
     passes(stronger::verify(&file, LockMode::Check).run());
-    assert_eq!(read(&file), locked_rules().replace("#x0000000000000000", "#x000000000000000a"));
+    assert_eq!(
+        read(&file).unwrap(),
+        locked_rules().replace("#x0000000000000000", "#x000000000000000a")
+    );
     let not = locked::verify(&file, LockMode::Check)
         .run()
         .expect_err("back to >= 0 from >= 10 says less");
-    let (shown, levels) = picked(&not.message);
+    let (shown, levels) = picked(&not.message).unwrap();
     assert_eq!(
         shown,
         [
@@ -236,7 +240,7 @@ fn a_weaker_rule_fails_with_a_state_it_lets_through() {
     let file = lock_file("weaker");
     passes(locked::verify(&file, LockMode::Check).run());
     let not = weaker::verify(&file, LockMode::Check).run().expect_err("a weaker rule fails");
-    let (shown, levels) = picked(&not.message);
+    let (shown, levels) = picked(&not.message).unwrap();
     assert_eq!(
         shown,
         [
@@ -249,9 +253,9 @@ fn a_weaker_rule_fails_with_a_state_it_lets_through() {
         .join("\n")
     );
     assert!(let_through(&levels), "{levels:?}");
-    assert_eq!(read(&file), locked_rules());
+    assert_eq!(read(&file).unwrap(), locked_rules());
     let again = weaker::verify(&file, LockMode::Check).run().expect_err("still weaker");
-    assert_eq!(picked(&again.message).0, shown);
+    assert_eq!(picked(&again.message).unwrap().0, shown);
 }
 
 #[test]
@@ -259,7 +263,7 @@ fn update_relocks_on_purpose() {
     let file = lock_file("update");
     passes(locked::verify(&file, LockMode::Check).run());
     let report = passes(weaker::verify(&file, LockMode::Update).run());
-    let (shown, levels) = picked(&report.to_string());
+    let (shown, levels) = picked(&report.to_string()).unwrap();
     assert_eq!(
         shown,
         [

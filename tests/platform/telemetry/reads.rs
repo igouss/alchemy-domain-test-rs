@@ -48,7 +48,7 @@ fn a_validator_judges_each_read_in_a_span_that_continues_the_read() {
 #[story]
 fn a_list_of_a_stream_is_judged_in_the_mode_list_and_an_unguarded_read_is_not_traced() {
     let recorder = Recorder::new();
-    let host = Host::builder(bank())
+    let host = Host::builder(bank().unwrap())
         .provide(CurrentActor::Customer("sam"))
         .telemetry(recorder.clone())
         .build()

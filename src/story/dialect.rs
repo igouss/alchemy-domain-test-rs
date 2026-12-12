@@ -68,8 +68,11 @@ pub trait Dialect: 'static {
 /// How a real call ended, for [`Dialect::ended`].
 #[derive(Debug, Clone, Copy)]
 pub enum Ended<'a> {
+    /// It returned this output: the operation's `Output`.
     Returned(&'a Val),
+    /// It failed with this error the operation declares.
     Failed(&'a Val),
+    /// It died with a defect, whatever its text.
     Died,
 }
 

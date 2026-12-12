@@ -6,14 +6,21 @@ use alchemy_domain_test::prelude::*;
 #[derive(Debug, Block)]
 pub struct ContactDetails;
 
+/// What `ContactDetails` holds of a customer: their address, sealed, if they gave one.
 #[derive(Clone, Debug, Default, PartialEq, Message, Symbolic)]
 pub struct Contact {
+    /// The customer's address, sealed under their key; `None` until one is set.
     pub address: Option<Address>,
 }
 
+/// What happened to a customer's contact details.
 #[derive(Clone, Debug, PartialEq, Message)]
 pub enum ContactEvent {
-    AddressSet { address: Address },
+    /// The customer's address was set, replacing any before it.
+    AddressSet {
+        /// The address, sealed under the customer's key.
+        address: Address,
+    },
 }
 
 impl Aggregate for ContactDetails {

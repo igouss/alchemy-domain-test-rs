@@ -15,32 +15,44 @@ use std::rc::Rc;
 /// A symbolic value: the term it stands for, in the run of the prover that made it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Handle {
+    /// The term's place among the terms its run made.
     pub index: u32,
+    /// The prover run that made it: a term is read only in its own run.
     pub run: u32,
 }
 
 /// A value as a backend reads an operand: known, or the term it stands for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Known<T> {
+    /// A value known as it is: no term stands for it.
     Concrete(T),
+    /// A symbolic value: the term it stands for.
     Symbolic(Handle),
 }
 
 /// An arithmetic operation of [`Int`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Arith {
+    /// `a + b`.
     Add,
+    /// `a - b`.
     Sub,
+    /// `a * b`.
     Mul,
+    /// `a / b`, rounded toward zero as `i64` divides.
     Div,
+    /// `a % b`, with the sign of `a` as `i64`'s remainder has.
     Rem,
 }
 
 /// A comparison of [`Int`]s: the others are these with the operands swapped or negated.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Compare {
+    /// `a == b`.
     Eq,
+    /// `a < b`.
     Lt,
+    /// `a <= b`.
     Le,
 }
 
@@ -48,7 +60,9 @@ pub enum Compare {
 /// cannot go on (a path left out, an operation it does not follow) panics
 /// with a payload of its own, which the prover catches.
 pub trait Backend {
+    /// A fresh symbolic [`Int`], standing for any value, named `name` in what the prover reports.
     fn fresh_int(&self, name: &str) -> Int;
+    /// A fresh symbolic [`Str`], standing for any string, named `name` in what the prover reports.
     fn fresh_str(&self, name: &str) -> Str;
     /// One of `among` shapes, each explored.
     fn choose(&self, among: usize, at: &'static Location<'static>) -> usize;
@@ -59,9 +73,12 @@ pub trait Backend {
     /// `a op b`, with at least one symbolic operand. Panics with a concrete
     /// [`Int`]'s message on the side where it overflows or divides by zero.
     fn arith(&self, op: Arith, a: Int, b: Int, at: &'static Location<'static>) -> Int;
+    /// `-a`, with `a` symbolic. Panics with a concrete [`Int`]'s message on the side where
+    /// it overflows.
     fn neg(&self, a: Int, at: &'static Location<'static>) -> Int;
     /// Which side of the comparison this path takes.
     fn compare(&self, cmp: Compare, a: Int, b: Int, at: &'static Location<'static>) -> bool;
+    /// Which side of `a == b` this path takes, with at least one symbolic operand.
     fn str_eq(&self, a: &Str, b: &Str, at: &'static Location<'static>) -> bool;
     /// Something done to a symbolic value that the prover does not follow:
     /// at the line of the domain's code that did it, when the value knows it.

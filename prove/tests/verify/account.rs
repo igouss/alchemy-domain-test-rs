@@ -14,8 +14,8 @@ ledger!(Overdrafts, Overdraw);
 /// Takes out any amount, whatever the balance.
 #[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
 #[command(rejection = &'static str)]
-pub struct Overdraw {
-    pub amount: Int,
+pub(crate) struct Overdraw {
+    pub(crate) amount: Int,
 }
 
 impl Handles<Overdraw> for Overdrafts {

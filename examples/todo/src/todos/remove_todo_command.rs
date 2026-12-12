@@ -9,6 +9,7 @@ use std::future::ready;
 #[derive(Clone, Debug, PartialEq, Message, Command)]
 #[command(rejection = NoSuchTodo)]
 pub struct RemoveTodo {
+    /// The todo to remove, by id.
     pub id: String,
 }
 

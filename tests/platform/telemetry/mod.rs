@@ -23,7 +23,7 @@ use bank_domain::*;
 /// The bank, scoring stubbed, recording into a fresh recorder.
 fn traced() -> (InMemory, Recorder) {
     let recorder = Recorder::new();
-    let model = InMemory::new(bank()).stub::<Score>().telemetry(recorder.clone());
+    let model = InMemory::new(bank().unwrap()).stub::<Score>().telemetry(recorder.clone());
     (model, recorder)
 }
 

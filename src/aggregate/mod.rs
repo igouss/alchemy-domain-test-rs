@@ -36,7 +36,9 @@ use std::marker::PhantomData;
 ///
 /// `State::default()` is the state of an instance that recorded nothing.
 pub trait Aggregate: Block + Sized + 'static {
+    /// The state commands are decided against: the fold of the events it recorded.
     type State: Message + Default;
+    /// What it records when it accepts a command, and folds into its state.
     type Event: Message;
     /// The commands it decides, each one it implements [`Handles`] for:
     /// `(OpenAccount, DepositMoney, WithdrawMoney)`, one command alone, or
@@ -162,9 +164,11 @@ pub struct Ref<A> {
 }
 
 impl<A: Source> Ref<A> {
+    /// The instance with id `id` (for a view, the key `id`): its stream is `Aggregate/id`.
     pub fn new(id: impl Into<String>) -> Self {
         Ref { id: id.into(), aggregate: PhantomData }
     }
+    /// Its id within its aggregate: `a-1` of `Account/a-1`.
     #[must_use]
     pub fn id(&self) -> &str {
         &self.id

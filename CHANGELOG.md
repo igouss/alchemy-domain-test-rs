@@ -113,6 +113,18 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
 - **Streams have their own module**: `stream::{Stream, Entry, StreamWrites}`, beside `projection`.
 - **Time**: `Timestamp` holds an `Int` of milliseconds, symbolic in a proof; `Timestamp::start_of_day` is
   midnight UTC of its day (the example bank's daily withdrawal limit counts from it).
+- **Sealing in server code**: `Effects::seal(subject, value)` and `Effects::settle(value)` are associated
+  functions: neither reads anything of the run its effects belong to.
+- **The example domains**: `bank()` and `people()` return `Result<Model, DefinitionError>`, as `build` does;
+  `TransferEvent` and `StatementEvent` name their variants without the aggregate's prefix
+  (`TransferEvent::Requested`), their tags unchanged (`#[message(tag = "TransferRequested")]`).
+- **The prover reports what it cannot follow instead of dying**: a solver that refuses its timeout, a run lost
+  to a proof run within a path, a model that gives a variable no value, or a path with 2^32 terms of a sort end
+  the exploration as incomplete or the path as unsupported. `PROVE_TRACE` is gone: the library prints nothing.
+- **One gate**: `cargo xtask gates [fast|full]` runs every check the repository holds a change to, and
+  `cargo xtask pre-commit` refuses a commit whose tree did not pass the full tier; CI runs the same command. Every
+  public item is documented, and the workspace's lints refuse `unwrap`, `expect`, `todo!` and printing outside
+  tests. See CONTRIBUTING.md.
 - Apache-2.0. MSRV 1.90 (the example bank domain and the prover's tests need 1.91). The `derive` feature (on by
   default) can be turned off; the derive crate depends on syn 3.
 

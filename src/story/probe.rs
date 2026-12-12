@@ -146,6 +146,7 @@ impl<Q: Query> std::error::Error for Unanswered<Q> {}
 pub struct Violation(String);
 
 impl Violation {
+    /// A violation that says `why`: what the report shows the check failed with.
     pub fn new(why: impl Into<String>) -> Violation {
         Violation(why.into())
     }

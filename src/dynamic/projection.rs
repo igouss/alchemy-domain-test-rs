@@ -61,6 +61,7 @@ pub struct InputVal<'a> {
     pub route: Option<&'a str>,
     /// The instance (or the view key) the event came from.
     pub source: &'a StreamRef,
+    /// The event to consume, as its source recorded or emitted it.
     pub event: &'a Val,
     /// The source's state after the event: the view's, or `()` for an aggregate.
     pub state: &'a Val,
@@ -232,6 +233,7 @@ impl ProjectionSpec {
 /// One entry of a stream key, as the runtime keeps it.
 #[derive(Clone, Debug)]
 pub struct EntryVal {
+    /// The event the projection appended to the key.
     pub event: Val,
     /// Its number on the key, from 1.
     pub seq: u64,

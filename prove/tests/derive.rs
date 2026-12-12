@@ -9,23 +9,23 @@ use alchemy_domain_test::verify::prover::Verdict;
 use std::collections::BTreeMap;
 
 #[derive(Clone, Debug, Default, PartialEq, Symbolic, Message)]
-pub struct Pair<T>
+struct Pair<T>
 where
     T: Clone,
 {
-    pub left: T,
-    pub right: T,
+    left: T,
+    right: T,
 }
 
 /// A level from 1 to 9, in its second field.
 #[derive(Clone, Debug, Default, PartialEq, Symbolic, Message)]
-pub struct Wrapped(pub Int, #[symbolic(range = 1..10)] pub Int);
+pub(crate) struct Wrapped(pub Int, #[symbolic(range = 1..10)] pub Int);
 
 #[derive(Clone, Debug, Default, PartialEq, Symbolic, Message)]
-pub struct Marker;
+struct Marker;
 
 #[derive(Clone, Debug, Default, PartialEq, Symbolic, Message)]
-pub enum Gadget {
+enum Gadget {
     #[default]
     Off,
     /// On, at a level.
@@ -45,7 +45,7 @@ pub enum Gadget {
 }
 
 #[derive(Debug, Block)]
-pub struct Gadgets;
+struct Gadgets;
 impl Aggregate for Gadgets {
     type State = Gadget;
     type Event = Gadget;
@@ -65,8 +65,8 @@ impl Aggregate for Gadgets {
 /// Wraps a level the range keeps in 1..10: `Levels` is proved.
 #[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
 #[command(rejection = &'static str)]
-pub struct Wrap {
-    pub wrapped: Wrapped,
+pub(crate) struct Wrap {
+    wrapped: Wrapped,
 }
 impl Handles<Wrap> for Gadgets {
     fn target(_: &Wrap) -> String {
@@ -81,8 +81,8 @@ impl Handles<Wrap> for Gadgets {
 /// Wraps any level: `Levels` is violated.
 #[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
 #[command(rejection = &'static str)]
-pub struct WrapAny {
-    pub level: Int,
+pub(crate) struct WrapAny {
+    level: Int,
 }
 impl Handles<WrapAny> for Gadgets {
     fn target(_: &WrapAny) -> String {
@@ -97,9 +97,9 @@ impl Handles<WrapAny> for Gadgets {
 /// Turns any gadget on, with its pair swapped when it is not in order.
 #[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
 #[command(rejection = &'static str)]
-pub struct TurnOn {
-    pub pair: Pair<Int>,
-    pub raw: Option<Int>,
+pub(crate) struct TurnOn {
+    pair: Pair<Int>,
+    raw: Option<Int>,
 }
 impl Handles<TurnOn> for Gadgets {
     fn target(_: &TurnOn) -> String {

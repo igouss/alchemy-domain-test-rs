@@ -1,8 +1,11 @@
 use super::{StatementEvent, StatementMailing, StatementState};
 use alchemy_domain_test::prelude::*;
 
+/// Send a requested statement, as `StatementDelivery` schedules it. With none pending, it
+/// records nothing.
 #[derive(Clone, Debug, PartialEq, Message, Command, Symbolic)]
 pub struct SendStatement {
+    /// The account whose statement to send.
     pub account_id: Str,
 }
 
@@ -16,7 +19,7 @@ impl Handles<SendStatement> for StatementMailing {
         _: &Cx<'_>,
     ) -> Result<Vec<StatementEvent>, Never> {
         Ok(match state {
-            StatementState::Requested => vec![StatementEvent::StatementSent],
+            StatementState::Requested => vec![StatementEvent::Sent],
             StatementState::None | StatementState::Sent => vec![],
         })
     }

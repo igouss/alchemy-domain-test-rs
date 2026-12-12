@@ -4,7 +4,10 @@ use alchemy_domain_test::prelude::*;
 /// Who holds an account and what it holds.
 #[derive(Clone, Debug, Default, PartialEq, Message)]
 pub struct Holder {
+    /// The holder's name from the opening, or from a roll-up of an open account; `None` before
+    /// either, or after a roll-up of one not open.
     pub owner: Option<Str>,
+    /// The balance after the last movement or roll-up folded, in cents.
     pub balance: Int,
     /// How many of the account's events the key folded.
     pub folded: u32,

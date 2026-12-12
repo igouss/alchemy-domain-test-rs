@@ -13,7 +13,9 @@ use super::{Dialect, Step};
 pub struct StepReport {
     /// The step's number, from 1.
     pub step: usize,
+    /// What the step does: `Given`, `When`, `Then`, ...
     pub kind: StepKind,
+    /// Whether it passed, failed, or was never reached.
     pub status: StepStatus,
     /// A one-line summary of the step.
     pub summary: String,
@@ -22,30 +24,55 @@ pub struct StepReport {
 /// What a step of a story does: `Given`, `When`, `Then`, ...
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StepKind {
+    /// History committed on a stream before the story acts (`given`).
     Given,
+    /// A command sent, and what it caused run until the model settles (`when`).
     When,
+    /// The next events committed on a stream (`then`).
     Then,
+    /// The last command, query or read was refused with a rejection (`rejected`).
     Rejected,
+    /// The last command was accepted with a reply (`replied`).
     Replied,
+    /// An aggregate instance's state (`state`).
     State,
+    /// A view key's state, as the model holds it (`view`).
     View,
+    /// Every event a view key emitted (`emitted`).
     Emitted,
+    /// The next entries appended to a stream key (`streamed`).
     Streamed,
+    /// A query asked, and its answer (`query`).
     Query,
+    /// A view or stream key read as a client does, through its validator (`read`, `peek`).
     Read,
+    /// A call made to an external operation (`call`).
     Call,
+    /// A stubbed operation's waiting call answered (`succeed`, `fail`, `die`).
     Answer,
+    /// How a real call to an operation not stubbed ended (`returned`, `failed`, `died`).
     Returned,
+    /// The clock moved to a time (`clock`).
     Clock,
+    /// The clock moved forward by a duration (`advance`).
     Advance,
+    /// A subject's key shredded in the story's vault (`shred`).
     Shred,
+    /// A saga run started from outside the model (`start`).
     Start,
+    /// A signal a saga run waits on, completed (`signal`).
     Signal,
+    /// Where a saga run is (`saga`).
     Saga,
+    /// A rewrite run on one instance (`rewrite`).
     Rewrite,
+    /// A compaction run on one instance (`compact`).
     Compact,
+    /// A service provided to every command and query after it (`provide`, `provide_with`).
     Provide,
+    /// A value the run's handlers share, such as a projection's store (`resource`).
     Resource,
+    /// A named check of what the system holds, read through its queries (`holds`).
     Holds,
 }
 
@@ -89,10 +116,14 @@ impl fmt::Display for StepKind {
     }
 }
 
+/// Where a story's run left one step.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StepStatus {
+    /// The step ran, and what it expects held.
     Passed,
+    /// The step ran, and failed the story.
     Failed,
+    /// The story stopped before the step ran.
     NotRun,
 }
 
@@ -225,7 +256,9 @@ impl StoryFailure {
 /// time has callbacks that fault.
 #[derive(Debug)]
 pub enum Halt {
+    /// A step failed: the failure, with every step and what each touched aggregate committed.
     Failed(StoryFailure),
+    /// A host callback of a model defined at run time faulted.
     Faulted(Fault),
     /// The model was refused as a run built its handlers: a projection a
     /// rewrite reaches does not follow its rewrites (upstream refuses the

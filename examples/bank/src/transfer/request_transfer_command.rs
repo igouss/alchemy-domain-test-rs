@@ -12,15 +12,22 @@ pub const APPROVAL_THRESHOLD: Int = Int::new(10_000);
 #[derive(Clone, Debug, PartialEq, Message, Command, Symbolic)]
 #[command(context = CurrentActor, rejection = RequestRejection)]
 pub struct RequestTransfer {
+    /// The id the client picks for the transfer, so a retry is idempotent.
     pub transfer_id: Str,
+    /// The account to take the money from, by id.
     pub from: Str,
+    /// The account to pay it into, by id.
     pub to: Str,
+    /// How much to move, in cents: from `APPROVAL_THRESHOLD` on, it waits for approval.
     pub amount: Cents,
 }
 
+/// Why a transfer was not requested.
 #[derive(Clone, Debug, PartialEq, Message)]
 pub enum RequestRejection {
+    /// The transfer id is taken: a retry, or a clash.
     AlreadyRequested,
+    /// The source and the destination are one account.
     SameAccount,
 }
 
@@ -39,7 +46,7 @@ impl Handles<RequestTransfer> for Transfer {
         if command.from == command.to {
             return Err(RequestRejection::SameAccount);
         }
-        Ok(vec![TransferEvent::TransferRequested {
+        Ok(vec![TransferEvent::Requested {
             from: command.from.clone(),
             to: command.to.clone(),
             amount: command.amount,

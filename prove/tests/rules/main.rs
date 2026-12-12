@@ -10,6 +10,6 @@ mod verdicts;
 use alchemy_domain_test::prelude::*;
 
 #[derive(Clone, Debug, Default, PartialEq, Symbolic, Message)]
-pub struct Tally {
-    pub seen: Int,
+struct Tally {
+    seen: Int,
 }

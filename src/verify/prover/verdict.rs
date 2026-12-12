@@ -7,6 +7,7 @@ use std::fmt;
 /// A request context the command of a counterexample declares, as it was sent with it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ContextValue {
+    /// The request context's name: `CurrentActor`.
     pub name: String,
     /// The value, as `{:?}` shows it.
     pub value: String,
@@ -24,8 +25,11 @@ impl fmt::Display for ContextValue {
 /// `Verify` to send ([`Proven::counterexamples`](super::Proven::counterexamples)).
 #[derive(Clone, Debug)]
 pub struct Counterexample {
+    /// The state before the command, as `{:?}` shows it.
     pub state: String,
+    /// The command, as `{:?}` shows it.
     pub command: String,
+    /// Each request context the command declares, with the value it was sent with.
     pub context: Vec<ContextValue>,
     /// The time the command is handled at: `decide`'s `cx.now()`, and each
     /// event's `envelope.at()`.
@@ -37,6 +41,7 @@ pub struct Counterexample {
     pub version: String,
     /// Empty where the code died before recording.
     pub events: String,
+    /// The state after the events, as `{:?}` shows it.
     pub after: String,
     /// The same, as the steps of a story, from that state, which paste into
     /// a `#[story]` (see [`ScriptStep`]).
@@ -46,6 +51,7 @@ pub struct Counterexample {
 /// Inputs on which a command's handler (or `evolve`) dies: the real one, run concretely.
 #[derive(Clone, Debug)]
 pub struct Death {
+    /// The inputs it dies on, and what the code did with them.
     pub counterexample: Counterexample,
     /// What it panicked with.
     pub defect: String,
@@ -54,7 +60,9 @@ pub struct Death {
 /// A line of the domain's code.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Site {
+    /// The source file, as `Location::file` gives it.
     pub file: String,
+    /// The line in it, from 1.
     pub line: u32,
 }
 
@@ -85,7 +93,12 @@ pub enum Verdict {
     /// follow: at the line of the domain's code that did it, when the value
     /// knows it (an operator does; formatting, reached through `core::fmt`,
     /// does not).
-    NotTranslated { at: Option<Site>, reason: String },
+    NotTranslated {
+        /// The line of the domain's code that did it, when the value knows it.
+        at: Option<Site>,
+        /// What it did, which the prover does not follow.
+        reason: String,
+    },
     /// No list of up to a few items breaks it: longer lists were not looked at.
     Bounded(String),
     /// The prover gave up: too many paths, a path too long, or the solver could not decide.
@@ -95,11 +108,13 @@ pub enum Verdict {
 }
 
 impl Verdict {
+    /// Whether it is [`Verdict::Proved`]: no state the invariants allow and no input break it.
     #[must_use]
     pub fn is_proved(&self) -> bool {
         matches!(self, Verdict::Proved)
     }
 
+    /// How a report labels it: `proved`, `violated`, `not supported`, ...
     #[must_use]
     pub fn label(&self) -> &'static str {
         match self {

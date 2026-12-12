@@ -6,17 +6,17 @@ use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::verify::prover::Verdict;
 
 #[derive(Clone, Debug, Default, PartialEq, Symbolic, Message)]
-pub struct Counter {
-    pub value: Int,
+pub(crate) struct Counter {
+    pub(crate) value: Int,
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub enum CounterEvent {
+pub(crate) enum CounterEvent {
     Set { value: Int },
 }
 
 #[derive(Block)]
-pub struct Count;
+pub(crate) struct Count;
 
 impl Aggregate for Count {
     type State = Counter;
@@ -37,8 +37,8 @@ impl Aggregate for Count {
 /// Adds a positive step, up to a cap.
 #[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
 #[command(rejection = &'static str)]
-pub struct Increment {
-    pub by: Int,
+pub(crate) struct Increment {
+    pub(crate) by: Int,
 }
 
 impl Handles<Increment> for Count {
@@ -60,7 +60,7 @@ impl Handles<Increment> for Count {
 
 /// Resets to zero: breaks `NeverDecreases`.
 #[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
-pub struct Reset;
+pub(crate) struct Reset;
 
 impl Handles<Reset> for Count {
     fn target(_: &Reset) -> String {
@@ -75,7 +75,7 @@ impl Handles<Reset> for Count {
 /// Only acts on a negative counter, which `NonNegative` rules out: never accepted.
 #[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
 #[command(rejection = &'static str)]
-pub struct Repair;
+pub(crate) struct Repair;
 
 impl Handles<Repair> for Count {
     fn target(_: &Repair) -> String {
@@ -107,18 +107,18 @@ fn an_increment_is_proved_a_reset_breaks_a_transition_and_a_repair_is_never_acce
 }
 
 #[derive(Clone, Debug, PartialEq, Symbolic, Message)]
-pub struct Line {
-    pub price: Int,
-    pub quantity: Int,
+pub(crate) struct Line {
+    pub(crate) price: Int,
+    pub(crate) quantity: Int,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Symbolic, Message)]
-pub struct CartState {
-    pub lines: Vec<Line>,
+pub(crate) struct CartState {
+    pub(crate) lines: Vec<Line>,
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub enum CartEvent {
+pub(crate) enum CartEvent {
     Added(Line),
 }
 
@@ -130,7 +130,7 @@ fn total(lines: &[Line]) -> Int {
 }
 
 #[derive(Block)]
-pub struct Cart;
+pub(crate) struct Cart;
 
 impl Aggregate for Cart {
     type State = CartState;
@@ -155,9 +155,9 @@ impl Aggregate for Cart {
 
 #[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
 #[command(rejection = &'static str)]
-pub struct AddLine {
-    pub price: Int,
-    pub quantity: Int,
+pub(crate) struct AddLine {
+    pub(crate) price: Int,
+    pub(crate) quantity: Int,
 }
 
 impl Handles<AddLine> for Cart {
@@ -195,7 +195,7 @@ fn a_rule_over_a_vec_is_bounded() {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Symbolic, Message)]
-pub enum Order {
+pub(crate) enum Order {
     #[default]
     Draft,
     Placed {
@@ -207,13 +207,13 @@ pub enum Order {
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub enum OrderEvent {
+pub(crate) enum OrderEvent {
     Placed { total: Int },
     Shipped,
 }
 
 #[derive(Block)]
-pub struct Orders;
+pub(crate) struct Orders;
 
 impl Aggregate for Orders {
     type State = Order;
@@ -242,8 +242,8 @@ impl Aggregate for Orders {
 
 #[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
 #[command(rejection = &'static str)]
-pub struct Place {
-    pub total: Int,
+pub(crate) struct Place {
+    pub(crate) total: Int,
 }
 
 impl Handles<Place> for Orders {
@@ -264,7 +264,7 @@ impl Handles<Place> for Orders {
 
 #[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
 #[command(rejection = &'static str)]
-pub struct Ship;
+pub(crate) struct Ship;
 
 impl Handles<Ship> for Orders {
     fn target(_: &Ship) -> String {

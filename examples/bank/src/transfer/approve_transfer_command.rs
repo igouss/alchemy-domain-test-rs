@@ -6,9 +6,11 @@ use alchemy_domain_test::prelude::*;
 #[derive(Clone, Debug, PartialEq, Message, Command, Symbolic)]
 #[command(context = CurrentActor, rejection = ApproveRejection)]
 pub struct ApproveTransfer {
+    /// The transfer to approve.
     pub transfer_id: Str,
 }
 
+/// Why a transfer was not approved.
 #[derive(Clone, Debug, PartialEq, Message)]
 pub enum ApproveRejection {
     /// Only a support agent approves a transfer.
@@ -33,7 +35,7 @@ impl Handles<ApproveTransfer> for Transfer {
         let TransferState::AwaitingApproval(details) = state else {
             return Err(ApproveRejection::NotAwaitingApproval);
         };
-        Ok(vec![TransferEvent::TransferApproved {
+        Ok(vec![TransferEvent::Approved {
             from: details.from.clone(),
             to: details.to.clone(),
             amount: details.amount,

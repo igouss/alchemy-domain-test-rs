@@ -28,6 +28,7 @@ macro_rules! id {
                 $id(id.into())
             }
 
+            /// The id's text, as the tracer minted it.
             #[must_use]
             pub fn as_str(&self) -> &str {
                 &self.0
@@ -50,18 +51,26 @@ id!(SpanId);
 /// links to it.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct SpanContext {
+    /// The trace the span is in: every span of it shares the id.
     pub trace_id: TraceId,
+    /// The id that tells the span from the others of its trace.
     pub span_id: SpanId,
+    /// Whether the tracer records the span (OpenTelemetry's sampled flag).
     pub sampled: bool,
 }
 
 /// What a span stands for, as OpenTelemetry kinds them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum SpanKind {
+    /// Work inside the domain, for no caller outside it: a query, a validator, an archive.
     Internal,
+    /// Work done for a caller's request: a command decided.
     Server,
+    /// A request made to something else: a command sent or scheduled, an external call.
     Client,
+    /// Work handed on for a consumer to run later.
     Producer,
+    /// Work run for what something else produced: a policy, a view, a projection, a saga.
     Consumer,
 }
 
@@ -69,7 +78,14 @@ pub enum SpanKind {
 /// (`Wallet.Debit`) or a decision (`TransferMoney`).
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Decider {
-    Aggregate { aggregate: Name, command: Name },
+    /// An aggregate's command: `Wallet.Debit`.
+    Aggregate {
+        /// The aggregate that lists the command: `Wallet`.
+        aggregate: Name,
+        /// The command: `Debit`.
+        command: Name,
+    },
+    /// A decision, by its name, which is its command's: `TransferMoney`.
     Decision(Name),
 }
 
@@ -94,9 +110,17 @@ pub enum SpanName {
     /// `Domain.decide D` (Kernel.ts).
     Decide(Decider),
     /// A command scheduled to be sent later (client): `Domain.schedule A.C`.
-    Schedule { aggregate: Name, command: Name },
+    Schedule {
+        /// The aggregate whose instance the command is scheduled on.
+        aggregate: Name,
+        /// The command scheduled.
+        command: Name,
+    },
     /// A scheduled command cancelled (client): `Domain.unschedule A`.
-    Unschedule { aggregate: Name },
+    Unschedule {
+        /// The aggregate whose instance the command was scheduled on.
+        aggregate: Name,
+    },
     /// A policy's reaction to one event, for one key (consumer).
     Policy(Name),
     /// A view key folding an event (consumer).
@@ -106,16 +130,31 @@ pub enum SpanName {
     /// A saga run (consumer).
     Saga(Name),
     /// A call to an external system's operation (client): `Domain.external System.op`.
-    External { system: Name, operation: Name },
+    External {
+        /// The external system: `FraudCheck`.
+        system: Name,
+        /// The operation called: `score`.
+        operation: Name,
+    },
     /// A query answering one request.
     Query(Name),
     /// A view's or a stream's validator judging a client's read:
     /// `Domain.validate AccountSummary` (Model.ts).
     Validate(Name),
     /// A rewrite run on one instance (client): `Domain.rewrite A.R`.
-    Rewrite { aggregate: Name, rewrite: Name },
+    Rewrite {
+        /// The aggregate whose instance is rewritten.
+        aggregate: Name,
+        /// The rewrite run.
+        rewrite: Name,
+    },
     /// A compaction run on one instance (client): `Domain.compact A.C`.
-    Compact { aggregate: Name, compaction: Name },
+    Compact {
+        /// The aggregate whose instance is compacted.
+        aggregate: Name,
+        /// The compaction run.
+        compaction: Name,
+    },
     /// A compaction's `archive` of what it replaces: `Domain.compaction C`.
     Compaction(Name),
 }
@@ -198,7 +237,9 @@ impl SpanName {
 /// scheduled command's decide, a saga run and a projection batch carry.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Link {
+    /// The span linked to.
     pub context: SpanContext,
+    /// What the link is annotated with: a projection input's `domain.stream`, ...
     pub attributes: Attributes,
 }
 
@@ -206,11 +247,15 @@ pub struct Link {
 /// given to mint its context.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SpanStart {
+    /// What the span stands for, as upstream names it.
     pub name: SpanName,
+    /// Its OpenTelemetry kind: client, server, consumer, ...
     pub kind: SpanKind,
     /// The span it continues: `None` starts a trace of its own (a root).
     pub parent: Option<SpanContext>,
+    /// The spans it links to without continuing them.
     pub links: Vec<Link>,
+    /// What it is annotated with as it starts: more may be set while it is open.
     pub attributes: Attributes,
     /// The time on the run's clock.
     pub at: Timestamp,

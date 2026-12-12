@@ -20,10 +20,10 @@ struct SealNote;
 
 impl Executes<SealNote> for SealNote {
     async fn run(&self, cx: Effects, subject: String, note: String) -> Result<Opened, Never> {
-        let sealed = cx.seal(subject.as_str(), note.clone());
+        let sealed = Effects::seal(subject.as_str(), note.clone());
         let before = cx.open(&sealed);
         cx.shred(&subject).await;
-        let again = cx.seal(subject.as_str(), note);
+        let again = Effects::seal(subject.as_str(), note);
         Ok(Opened { sealed: before, shredded: cx.open(&sealed), sealed_again: cx.open(&again) })
     }
 }
@@ -57,7 +57,7 @@ impl Executes<SettleNotes> for SettleNotes {
         note: String,
     ) -> Result<(Vec<Sealed<String>>, Option<String>), Never> {
         let kept = Sealed::in_test(subject.as_str(), "kept");
-        let settled = cx.settle(vec![Sealed::plain(subject.as_str(), note), kept]);
+        let settled = Effects::settle(vec![Sealed::plain(subject.as_str(), note), kept]);
         cx.shred(&subject).await;
         let opened = cx.open(&settled[0]);
         Ok((settled, opened))

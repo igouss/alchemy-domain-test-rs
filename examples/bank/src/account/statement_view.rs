@@ -6,18 +6,28 @@ use alchemy_domain_test::read::{ReadRequest, ValidatesView};
 /// What moved money on a statement line.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Message)]
 pub enum LineKind {
+    /// Money paid in by `DepositMoney`.
     Deposit,
+    /// Money taken out by `WithdrawMoney`.
     Withdrawal,
+    /// A transfer's amount paid into the account, its destination.
     TransferIn,
+    /// A transfer's amount taken out of the account, its source.
     TransferOut,
+    /// A failed transfer's debit paid back to the account.
     Refund,
+    /// Money a payment processor settled on the account.
     Settlement,
 }
 
+/// One movement of money on an account, as `Statement` emits it.
 #[derive(Clone, Debug, PartialEq, Message)]
 pub struct StatementLine {
+    /// What moved the money.
     pub kind: LineKind,
+    /// How much moved, in cents.
     pub amount: Cents,
+    /// The account's balance after the movement, in cents.
     pub balance: Int,
 }
 

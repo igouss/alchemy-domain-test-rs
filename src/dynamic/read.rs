@@ -15,7 +15,9 @@ use std::rc::Rc;
 /// entry (`get`), or a stream key's entries (`list`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ReadMode {
+    /// A view key's state, or a stream key's latest entry (upstream's `get`).
     Get,
+    /// A stream key's entries (upstream's `list`).
     List,
 }
 

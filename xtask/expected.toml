@@ -1,0 +1,12 @@
+# The counts `cargo xtask gates full` holds the wasm smoke test and the conformance run
+# to, exactly. A change to one is a change to this file, in the same commit.
+
+[smoke]
+passed = 56
+failed = 0
+
+[conformance]
+passed = 250
+ran_on_wasm = 153
+failed = 1
+skipped = 2

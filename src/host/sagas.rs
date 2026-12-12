@@ -15,7 +15,9 @@ use super::{Caller, Host, SagaError};
 /// saga and the key it runs under. Starting it again names the same run.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct SagaExecution {
+    /// The saga the run is of, by its name.
     pub saga: Name,
+    /// The key the run was started under: one run per saga and key.
     pub key: String,
 }
 

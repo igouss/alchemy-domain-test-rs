@@ -376,7 +376,7 @@ fn a_story_written_back_pastes_and_fails_the_same_way() {
             [] as [LedgerRow; 0],
         );
     assert_eq!(pasted.to_string(), written.to_string());
-    let model = InMemory::new(bank());
+    let model = InMemory::new(bank().unwrap());
     let failed = written.outcome_on(&model).expect_err("no account is open");
     assert_eq!(failed.step(), 4);
     assert_eq!(pasted.outcome_on(&model).expect_err("the same").to_string(), failed.to_string());

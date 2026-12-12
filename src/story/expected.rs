@@ -8,8 +8,11 @@ use super::{Dialect, Term};
 /// What `then` takes: an event, or a group of events built by [`any_order`] or [`in_order`].
 #[derive(Clone, Debug)]
 pub enum Expected<E> {
+    /// One event, expected at its place.
     Event(E),
+    /// Events and groups that commit in any order among themselves ([`any_order`]).
     AnyOrder(Vec<Expected<E>>),
+    /// Events and groups that commit in the order listed ([`in_order`]).
     InOrder(Vec<Expected<E>>),
 }
 
@@ -41,8 +44,9 @@ impl<E> From<E> for Expected<E> {
 /// ```
 /// # use alchemy_domain_test::prelude::*;
 /// # use bank_domain::*;
+/// # use alchemy_domain_test::model::DefinitionError;
 /// #[story]
-/// fn main() {
+/// fn main() -> Result<(), DefinitionError> {
 ///     let a1 = Account::at("a-1");
 ///     Story::new()
 ///         .given(&a1, [AccountEvent::AccountOpened { customer_id: "sam", owner: "sam", tax_id: "tax-sam" }])
@@ -56,7 +60,8 @@ impl<E> From<E> for Expected<E> {
 ///                 AccountEvent::MoneyDeposited { amount: 50, balance_after: 150 },
 ///             ),
 ///         )
-///         .check_on(&InMemory::new(bank()));
+///         .check_on(&InMemory::new(bank()?));
+///     Ok(())
 /// }
 /// ```
 pub trait IntoExpected<E> {

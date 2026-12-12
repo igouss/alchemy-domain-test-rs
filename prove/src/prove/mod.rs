@@ -56,7 +56,7 @@ const ASSUMPTIONS: [&str; 4] = [
 /// assert!(proof.verdict("NeverOverdrawn", "WithdrawMoney").unwrap().is_proved());
 /// // ... and, an amount never being negative, no deposit does.
 /// assert!(proof.verdict("NeverOverdrawn", "DepositMoney").unwrap().is_proved());
-/// // Or, in a verification: Verify::new(&InMemory::new(bank())).prove(Prove::new(Account)...)
+/// // Or, in a verification: Verify::new(&InMemory::new(bank()?)).prove(Prove::new(Account)...)
 /// ```
 #[must_use = "nothing is proved until it is run"]
 pub struct Prove<A: Aggregate> {
@@ -259,6 +259,7 @@ where
         meaning::Reading { commands: &self.commands, limits: self.limits }
     }
 
+    /// Explore within `limits`, instead of `Limits::default()`.
     pub fn limits(mut self, limits: Limits) -> Self {
         self.limits = limits;
         self

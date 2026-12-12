@@ -16,9 +16,10 @@
 //! # use alchemy_domain_test::prelude::*;
 //! # use alchemy_domain_test::host::{Host, block_on};
 //! # use bank_domain::*;
+//! # use alchemy_domain_test::model::DefinitionError;
 //! #[story]
-//! fn main() {
-//!     let host = Host::builder(bank())
+//! fn main() -> Result<(), DefinitionError> {
+//!     let host = Host::builder(bank()?)
 //!         .provide(CurrentActor::Customer("sam"))
 //!         .adapter::<Score, _, _>(|_| async { Ok(Scored { risk: 0.0 }) })
 //!         .build()
@@ -29,6 +30,7 @@
 //!     // The policies the deposit triggers run as the host settles.
 //!     block_on(host.settle()).unwrap();
 //!     assert_eq!(host.version(&Account::at("a-1")), 2);
+//!     Ok(())
 //! }
 //! ```
 

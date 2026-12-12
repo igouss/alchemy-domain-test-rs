@@ -36,7 +36,7 @@ ChangeOwner { .. } went from Account/a-1 Open(..) to Account/a-1 Open(..)`, and 
 `Verify::provide` gave. The prover gives a transition the command and the request contexts it gives `decide`.
 
 ```rust
-Verify::new(&InMemory::new(bank()))
+Verify::new(&InMemory::new(bank()?))
     .commands([act(DepositMoney { .. }), act(WithdrawMoney { .. })])
     .provide(CurrentActor::Customer("sam"))   // who sends them: each declares it; another .provide is tried too
     .answers::<Score>([Ok(Scored { risk: 0.05 }), Ok(Scored { risk: 0.99 }), Err(ScoringUnavailable)])
@@ -121,7 +121,7 @@ pub enum AccountState { #[default] Unopened, Open(Open), Closed }          // ev
 #[derive(Clone, Debug, PartialEq, Message, Symbolic)]
 pub struct Turn { pub id: Str, #[symbolic(range = 1..=5)] pub level: Int }   // a narrow integer (prove/tests/rules/ranges.rs)
 
-Verify::new(&InMemory::new(bank()))
+Verify::new(&InMemory::new(bank()?))
     .commands([act(DepositMoney { .. }), act(WithdrawMoney { .. })])
     .provide(CurrentActor::Customer("sam"))
     .prove(Prove::new(Account))                         // every command Account lists, with any value of each context it declares

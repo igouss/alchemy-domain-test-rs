@@ -1,0 +1,14 @@
+[package]
+name = "xtask"
+description = "The repository's gates as one command, the pre-commit check that a commit's tree passed them, and the public API snapshots."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+toml_edit = { version = "0.25", default-features = false, features = ["parse"] }
+
+[lints]
+workspace = true

@@ -13,8 +13,8 @@ const TERM: Duration = Duration::from_hours(30 * 24);
 const HOUR: Duration = Duration::from_hours(1);
 
 #[derive(Clone, Debug, PartialEq, Symbolic, Message)]
-pub struct LeaseState {
-    pub until: Timestamp,
+pub(crate) struct LeaseState {
+    pub(crate) until: Timestamp,
 }
 
 impl Default for LeaseState {
@@ -24,19 +24,19 @@ impl Default for LeaseState {
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub enum LeaseEvent {
+pub(crate) enum LeaseEvent {
     Granted { until: Timestamp },
     Renewed { until: Timestamp },
     Cut { until: Timestamp },
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub struct Lapsed;
+pub(crate) struct Lapsed;
 
 /// A lease that runs until a time. Its rule is about times, and its
 /// commands read the clock.
 #[derive(Block)]
-pub struct Lease;
+pub(crate) struct Lease;
 
 impl Aggregate for Lease {
     type State = LeaseState;
@@ -64,8 +64,8 @@ impl Aggregate for Lease {
 /// A new lease, from now. (Upstream's runs the command's `days`: a time
 /// here moves by a `Duration`, which is never symbolic.)
 #[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
-pub struct Grant {
-    pub id: Str,
+pub(crate) struct Grant {
+    pub(crate) id: Str,
 }
 
 impl Handles<Grant> for Lease {
@@ -85,8 +85,8 @@ impl Handles<Grant> for Lease {
 
 #[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
 #[command(rejection = Lapsed)]
-pub struct Renew {
-    pub id: Str,
+pub(crate) struct Renew {
+    pub(crate) id: Str,
 }
 
 impl Handles<Renew> for Lease {
@@ -104,8 +104,8 @@ impl Handles<Renew> for Lease {
 
 /// A lease still running loses an hour: the rule is broken.
 #[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
-pub struct Trim {
-    pub id: Str,
+pub(crate) struct Trim {
+    pub(crate) id: Str,
 }
 
 impl Handles<Trim> for Lease {
@@ -120,10 +120,6 @@ impl Handles<Trim> for Lease {
         })
     }
     fn reply(_: &LeaseState, _: &Trim) {}
-}
-
-fn at(iso: &str) -> Timestamp {
-    Timestamp::parse(iso).expect("a time")
 }
 
 /// The time a lease runs until, as a counterexample shows its state.
@@ -184,7 +180,8 @@ fn times_are_compared_and_moved_and_the_clock_in_decide_is_the_commands_time() {
 fn a_decision_reads_the_clock_as_the_time_it_is_made_at() {
     // The lease runs until after `now`, and ran out long before today.
     let services = Services::default();
-    let cx = Cx::new(at("2001-01-01T00:00:00Z"), "predicted", &services).at_version(1);
+    let now = Timestamp::parse("2001-01-01T00:00:00Z").expect("a time");
+    let cx = Cx::new(now, "predicted", &services).at_version(1);
     let lease = LeaseState { until: "2001-01-01T02:00:00Z" };
     assert_eq!(
         <Lease as Handles<Trim>>::decide(&lease, &Trim { id: "l-1" }, &cx),

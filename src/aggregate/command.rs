@@ -114,6 +114,7 @@ pub trait Handles<C: Command>: Aggregate {
 /// What an accepted command returns: upstream's receipt.
 #[derive(Clone, Debug)]
 pub struct Receipt<R> {
+    /// What the command answered, from the state after its events: its `Reply`.
     pub reply: R,
     /// Each stream the command was decided on, with how many events it holds
     /// now: its instance's, or each instance its decision read (in the order
@@ -140,6 +141,7 @@ impl<R> Receipt<R> {
 /// the command first sent with it, so this one is not applied.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CommandIdReused {
+    /// The id reused: the caller's, first sent with another command.
     pub command_id: String,
 }
 
@@ -170,7 +172,9 @@ impl std::error::Error for CommandIdReused {}
 /// `send` with a `commandId` fails with either).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Refused<R> {
+    /// The command was decided, and refused with this rejection.
     Rejected(R),
+    /// The id was sent before with another command, so this one was not applied.
     CommandIdReused(CommandIdReused),
 }
 
@@ -188,6 +192,7 @@ impl<R: std::fmt::Debug> std::error::Error for Refused<R> {}
 /// One stream a command was decided on, and its version after it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Commit {
+    /// The stream decided on: the command's instance's, or one its decision read.
     pub stream: StreamRef,
     /// How many events the stream ever recorded, its own included.
     pub version: u64,

@@ -77,6 +77,7 @@ pub trait Stream: Block + 'static {
 
 /// One entry of a stream key: the event appended, and where it sits.
 pub struct Entry<St: Stream> {
+    /// The event the projection appended to the key.
     pub event: St::Event,
     /// Its number on the key, from 1.
     pub seq: u64,

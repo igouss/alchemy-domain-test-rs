@@ -55,7 +55,7 @@ fn a_transition_is_proved_for_the_commands_that_keep_it_and_broken_by_the_one_th
 #[test]
 #[story]
 fn the_search_finds_the_shortest_sequence_that_breaks_a_transition() {
-    let not = Verify::new(&counters())
+    let not = Verify::new(&counters().unwrap())
         .provide(Operator { admin: false })
         .commands(count_and_clear())
         .walks(0, 0)

@@ -68,13 +68,12 @@ impl Handles<DepositMoney> for Account {
     fn reply(state: &AccountState, _: &DepositMoney) -> Balance { Balance { balance: state.balance() } }
 }
 
-pub fn bank() -> Model {
+pub fn bank() -> Result<Model, DefinitionError> {
     Model::builder("Bank")
         .aggregate(Account)
         .aggregate(Transfer)
         ..
         .build()
-        .expect("the bank is well defined")
 }
 ```
 
@@ -131,3 +130,4 @@ finds what the model recorded for it, which is nothing: the initial state, no vi
 - [What is not ported](docs/what-is-not-ported.md)
 - [Beyond upstream](docs/beyond-upstream.md)
 - [Notes](docs/notes.md)
+- [Contributing: the one gate and its pre-commit hook](CONTRIBUTING.md)

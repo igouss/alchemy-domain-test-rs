@@ -9,18 +9,36 @@ use alchemy_domain_test::prelude::*;
 #[derive(Clone, Debug, PartialEq, Message, Command, Symbolic)]
 #[command(rejection = DebitRejection)]
 pub struct DebitTransfer {
+    /// The transfer's source account, to take the money from.
     pub account_id: Str,
+    /// The transfer the money belongs to.
     pub transfer_id: Str,
+    /// How much to take out, in cents.
     pub amount: Cents,
+    /// Who requested the transfer: a customer may only debit an account they own.
     pub requested_by: CurrentActor,
 }
 
+/// Why a transfer's source refused the debit: `TransferRefused::reason` words it for the
+/// Transfer.
 #[derive(Clone, Debug, PartialEq, Message)]
 pub enum DebitRejection {
+    /// The source account is unopened or closed.
     NotOpen,
+    /// A customer requested a transfer out of an account another customer owns.
     NotOwner,
-    Frozen { reason: Str },
-    InsufficientFunds { balance: Int, requested: Cents },
+    /// The source account is frozen: no money leaves it.
+    Frozen {
+        /// Why it was frozen, as `AccountFrozen` recorded it.
+        reason: Str,
+    },
+    /// The source account holds less than the transfer moves.
+    InsufficientFunds {
+        /// What the account holds, in cents.
+        balance: Int,
+        /// What the transfer asked to take out, in cents.
+        requested: Cents,
+    },
 }
 
 impl From<Refusal> for DebitRejection {

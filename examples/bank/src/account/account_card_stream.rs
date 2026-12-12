@@ -7,7 +7,17 @@ use alchemy_domain_test::stream::Entry;
 /// What an account's card shows, as of one change.
 #[derive(Clone, Debug, PartialEq, Message)]
 pub enum CardEvent {
-    CardChanged { customer_id: Str, owner: Str, balance: Int, frozen: bool },
+    /// The card as the account's summary reads after one change.
+    CardChanged {
+        /// The customer who owns the account: the one customer who may read the card.
+        customer_id: Str,
+        /// The holder's name: a summary with none writes no card.
+        owner: Str,
+        /// What the account holds, in cents.
+        balance: Int,
+        /// Whether the account is frozen.
+        frozen: bool,
+    },
 }
 
 /// Every version of an account's card, in order: its latest entry is the card

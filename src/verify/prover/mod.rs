@@ -57,6 +57,7 @@ pub trait Prover {
 /// commands its counterexamples send.
 #[derive(Debug)]
 pub struct Proven {
+    /// What the prover says of the aggregate: each command, and each rule against each.
     pub proof: Proof,
     /// The command of each counterexample the real code confirmed, at the
     /// time it broke the rule ([`Action::at`]): `Verify` sends it too, so
@@ -81,7 +82,9 @@ pub enum Comparison {
     Kept,
     /// A state the rules allow now, which the locked rule refuses.
     Weaker {
+        /// That state, as the lock's failure shows it.
         state: String,
     },
+    /// Whether it says as much is not known, for this reason.
     Unknown(String),
 }

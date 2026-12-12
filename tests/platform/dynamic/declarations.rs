@@ -89,11 +89,13 @@ struct LoudRollup;
 
 impl CompactionHandler for LoudRollup {
     fn rollup(&self, _: &Val, id: &str, version: u64) -> Result<Vec<Val>, Fault> {
-        assert_eq!((id, version), ("c-1", 1));
+        if (id, version) != ("c-1", 1) {
+            return Err(Fault::new(format!("rolled up {id} at version {version}, not c-1 at 1")));
+        }
         Ok(vec![msg("Loud", "c-1", 1)])
     }
     fn archive(&self, _: &BatchVal<'_>) -> Result<(), Defect> {
-        panic!("a roll-up of undeclared events archives nothing")
+        Err(Defect::new("a roll-up of undeclared events archives nothing"))
     }
 }
 

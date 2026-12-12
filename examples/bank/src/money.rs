@@ -12,11 +12,13 @@ use std::ops::{Add, AddAssign, Sub};
 pub struct Cents(#[symbolic(range = 0..=4_294_967_295)] Int);
 
 impl Cents {
+    /// An amount of `cents`: made from a `u32`, so never negative.
     #[must_use]
     pub fn new(cents: u32) -> Cents {
         Cents(Int::new(i64::from(cents)))
     }
 
+    /// The amount as an `Int`, to add to or take from a balance.
     #[must_use]
     pub fn get(self) -> Int {
         self.0

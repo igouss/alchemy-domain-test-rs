@@ -15,7 +15,7 @@ pub struct TransferApprovalDeadline;
 
 impl Reacts<Transfer> for TransferApprovalDeadline {
     fn reacts_to(event: &TransferEvent) -> bool {
-        matches!(event, TransferEvent::TransferRequested { needs_approval: true, .. })
+        matches!(event, TransferEvent::Requested { needs_approval: true, .. })
     }
 
     async fn react(&self, cx: Effects, trigger: Trigger<Transfer>) {

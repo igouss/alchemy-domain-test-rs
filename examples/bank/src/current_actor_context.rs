@@ -5,6 +5,7 @@ use alchemy_domain_test::prelude::*;
 /// declares. Events that need an audit trail record it as `by`.
 #[derive(Clone, Debug, PartialEq, Message, Symbolic)]
 pub enum CurrentActor {
+    /// A customer, by their id: they act on the accounts they own only.
     Customer(Str),
     /// A support agent, by their id (`support-7`).
     Agent(Str),

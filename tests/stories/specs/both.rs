@@ -124,7 +124,7 @@ fn the_model_in_memory_moves_its_clock_only_forward() {
 #[story]
 fn what_a_command_sets_off_failing_fails_its_step() {
     // No adapter of the fraud check: the policy a day's large outflow sets off dies calling it.
-    let bank = InMemory::new(bank());
+    let bank = InMemory::new(bank().unwrap());
     let account = Account::at("a-1");
     let history = [
         AccountEvent::AccountOpened { customer_id: "sam", owner: "sam", tax_id: "tax-sam" },
@@ -157,7 +157,7 @@ fn what_a_command_sets_off_failing_kills_the_model_taken_a_command_at_a_time() {
     // As a driver a verification sends one command at a time, the model in
     // memory settles after each, and says what it set off that failed: a
     // settlement on an account not open is refunded, with no adapter of payments.
-    let not = Verify::driver(&InMemory::new(bank()))
+    let not = Verify::driver(&InMemory::new(bank().unwrap()))
         .provide(CurrentActor::Customer("sam"))
         .commands([
             act(open("a-1", "sam")),

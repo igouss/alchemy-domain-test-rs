@@ -66,6 +66,7 @@ pub use alchemy_domain_derive::View;
 /// defaults; an impl by hand says every item, and its
 /// name in an `impl Block`.
 pub trait View: Block + Sized + 'static {
+    /// What one key holds, folded from its sources' events: `default()` before the first.
     type State: Message + Default;
     /// The events it emits, as [`Folds::emit`] decides: [`Never`](crate::message::Never)
     /// for none. The type is the declaration: a typed view emits nothing else.
@@ -120,6 +121,7 @@ pub(crate) mod sealed {
 /// It is sealed: every aggregate is a source, and so is [`Emitted<V>`](Emitted)
 /// for every view `V`; nothing else is.
 pub trait Source: sealed::Sealed + 'static {
+    /// The events it carries: the aggregate's recorded ones, or the view's emitted ones.
     type Event: Message;
     /// The state the source carries with each event.
     type State: Message;
@@ -172,7 +174,9 @@ impl<V: View> Source for Emitted<V> {
 /// run one after another, in the order given; keys run in the order they first appear.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct To {
+    /// The key the event goes to, which its consumer keeps state or order by.
     pub key: String,
+    /// The named route it goes through, which the consumer is told; `None` for none.
     pub route: Option<Name>,
 }
 
@@ -207,6 +211,7 @@ pub struct Fold<'a, S: Source> {
     pub route: Option<&'a str>,
     /// The instance (or the view key) the event came from.
     pub source: &'a Ref<S>,
+    /// The event folded, as its source recorded or emitted it.
     pub event: &'a S::Event,
     /// The source's state after the event: the upstream view's, or `()`.
     pub state: &'a S::State,
@@ -238,7 +243,9 @@ pub trait Folds<S: Source>: View {
 
 /// One event a view key emitted, with the key's state after the fold that emitted it.
 pub struct Emission<V: View> {
+    /// The event the key emitted.
     pub event: V::Event,
+    /// The key's state after the fold that emitted it.
     pub state: V::State,
 }
 

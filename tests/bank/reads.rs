@@ -80,14 +80,14 @@ fn the_requester_reads_a_transfers_status_and_the_recipient_their_own_accounts_t
         .then(
             &Transfer::at("t-1"),
             [
-                TransferEvent::TransferRequested {
+                TransferEvent::Requested {
                     from: "a-1".into(),
                     to: "a-2".into(),
                     amount: Cents::new(40),
                     requested_by: CurrentActor::Customer("c-1"),
                     needs_approval: false,
                 },
-                TransferEvent::TransferCompleted,
+                TransferEvent::Completed,
             ],
         )
         .then(

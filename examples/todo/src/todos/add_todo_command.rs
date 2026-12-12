@@ -9,13 +9,18 @@ use std::future::ready;
 #[derive(Clone, Debug, PartialEq, Message, Command)]
 #[command(rejection = AddRejection, reply = Todo)]
 pub struct AddTodo {
+    /// The id the caller picks for the todo.
     pub id: String,
+    /// What is to be done: it must not be empty.
     pub title: String,
 }
 
+/// Why a todo was not added.
 #[derive(Clone, Debug, PartialEq, Message)]
 pub enum AddRejection {
+    /// A todo of that id is kept already.
     AlreadyAdded,
+    /// The title is empty.
     EmptyTitle,
 }
 

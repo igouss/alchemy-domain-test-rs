@@ -9,16 +9,24 @@ use std::collections::BTreeMap;
 pub struct LedgerRow {
     /// `stream:seq` (and `:route`): the input it came from, so a replay upserts the same row.
     pub id: String,
+    /// The account the money moved on, by id.
     pub account: Str,
+    /// What moved the money, and which way.
     pub kind: MovementKind,
+    /// How much moved, in cents.
     pub amount: Cents,
 }
 
+/// What moved money on a ledger row.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Message)]
 pub enum MovementKind {
+    /// Money paid in by a deposit.
     Deposit,
+    /// Money taken out by a withdrawal.
     Withdrawal,
+    /// A requested transfer, on its source account.
     TransferOut,
+    /// A requested transfer, on its destination account.
     TransferIn,
 }
 

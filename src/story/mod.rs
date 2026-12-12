@@ -40,15 +40,17 @@
 /// ```
 /// # use alchemy_domain_test::prelude::*;
 /// # use bank_domain::*;
+/// # use alchemy_domain_test::model::DefinitionError;
 /// #[story]
-/// fn main() {
+/// fn main() -> Result<(), DefinitionError> {
 ///      Story::new()
 ///          .given(&Account::at("a-1"), [AccountEvent::AccountOpened { customer_id: "sam", owner: "sam", tax_id: "tax-sam" }])
 ///          .provide(CurrentActor::Customer("sam"))
 ///          .when(DepositMoney { account_id: "a-1", amount: 100 })
 ///          .then(&Account::at("a-1"), [AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }])
 ///          .replied(Balance { balance: 100 })
-///          .check_on(&InMemory::new(bank()));
+///          .check_on(&InMemory::new(bank()?));
+///     Ok(())
 /// }
 /// ```
 ///
@@ -237,6 +239,7 @@ pub(crate) async fn run_in_memory(
 /// # use alchemy_domain_test::prelude::*;
 /// # use alchemy_domain_test::host::Host;
 /// # use bank_domain::*;
+/// # use alchemy_domain_test::model::DefinitionError;
 /// /// What any bank does with a deposit, whatever keeps its accounts.
 /// #[story]
 /// fn a_deposit_is_added_to_the_balance() -> Story {
@@ -249,7 +252,8 @@ pub(crate) async fn run_in_memory(
 ///         .query(AccountTotal, ForAccount { account: "a-1" }, Total { total: 150, movements: 2 })
 /// }
 ///
-/// a_deposit_is_added_to_the_balance().check_on(&InMemory::new(bank()));
+/// a_deposit_is_added_to_the_balance().check_on(&InMemory::new(bank()?));
+/// # Ok::<(), DefinitionError>(())
 /// ```
 ///
 /// Its `Display` writes it back as its steps:
@@ -317,19 +321,21 @@ impl<R, L> Story<R, L> {
     /// ```
     /// # use alchemy_domain_test::prelude::*;
     /// # use bank_domain::*;
+    /// # use alchemy_domain_test::model::DefinitionError;
     /// #[story]
     /// fn as_sam<R, L>(story: Story<R, L>) -> Story<R, L> {
     ///     story.provide(CurrentActor::Customer("sam"))
     /// }
     ///
     /// #[story]
-    /// fn main() {
+    /// fn main() -> Result<(), DefinitionError> {
     ///     Story::new()
     ///         .with(as_sam)
     ///         .when(OpenAccount { account_id: "a-1", owner: "sam", tax_id: "tax-sam" })
     ///         .when(DepositMoney { account_id: "a-1", amount: 100 })
     ///         .replied(Balance { balance: 100 })
-    ///         .check_on(&InMemory::new(bank()));
+    ///         .check_on(&InMemory::new(bank()?));
+    ///     Ok(())
     /// }
     /// ```
     pub fn with<R2, L2>(self, steps: impl FnOnce(Story<R, L>) -> Story<R2, L2>) -> Story<R2, L2> {

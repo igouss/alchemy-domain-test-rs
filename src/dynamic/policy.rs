@@ -20,6 +20,7 @@ pub struct TriggerVal {
     pub route: Option<Name>,
     /// The instance (or the view key) the event came from.
     pub source: StreamRef,
+    /// The event reacted to, as its source recorded or emitted it.
     pub event: Val,
     /// The source's state after the event: the view's, or `()` for an aggregate.
     pub state: Val,

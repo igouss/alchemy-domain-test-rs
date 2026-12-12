@@ -1,2 +1,3 @@
 Cargo.lock linguist-generated=true
 conformance/package-lock.json linguist-generated=true
+xtask/public-api/*.txt linguist-generated=true

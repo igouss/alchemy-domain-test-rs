@@ -69,11 +69,14 @@ pub trait Decision: 'static {
 /// A rule every step of a decision keeps: see [`Decision::transitions`].
 #[derive(Debug)]
 pub struct DecisionTransition<D: Decision> {
+    /// How a report names the rule when a step breaks it.
     pub name: &'static str,
+    /// Whether a step of the decision keeps the rule: `false` breaks it.
     pub holds: fn(&DecisionStep<'_, D>) -> bool,
 }
 
 impl<D: Decision> DecisionTransition<D> {
+    /// The rule `name`, kept by every step `holds` is `true` of.
     pub fn new(name: &'static str, holds: fn(&DecisionStep<'_, D>) -> bool) -> Self {
         DecisionTransition { name, holds }
     }
@@ -105,6 +108,7 @@ impl<D: Decision> DecisionStep<'_, D> {
         self.after
     }
 
+    /// The command the decision decided on this step.
     #[must_use]
     pub fn command(&self) -> &D::Command {
         self.command
@@ -279,11 +283,13 @@ pub struct Slot<A: Aggregate> {
 }
 
 impl<A: Aggregate> Slot<A> {
+    /// The id of the instance read: `a-1` of `Account/a-1`.
     #[must_use]
     pub fn id(&self) -> &str {
         &self.id
     }
 
+    /// The instance read, to name it as any other [`Ref`] does.
     #[must_use]
     pub fn instance(&self) -> Ref<A> {
         Ref::new(self.id.clone())

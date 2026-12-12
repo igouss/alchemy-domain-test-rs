@@ -6,15 +6,20 @@ use alchemy_domain_test::read::{ReadRequest, ValidatesView};
 /// Which way a transfer moved money, seen from one account.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Message)]
 pub enum Direction {
+    /// Into the account: it is the transfer's destination.
     In,
+    /// Out of the account: it is the transfer's source.
     Out,
 }
 
 /// Money moved in or out of an account by a transfer.
 #[derive(Clone, Debug, PartialEq, Message)]
 pub struct TransferMoved {
+    /// The transfer that moves the money.
     pub transfer_id: Str,
+    /// How much the transfer moves, in cents.
     pub amount: Cents,
+    /// Whether the money comes into the account or leaves it.
     pub direction: Direction,
 }
 
@@ -35,7 +40,7 @@ pub struct AccountTransfers;
 impl Folds<Transfer> for AccountTransfers {
     fn keys(_: &Ref<Transfer>, event: &TransferEvent, (): &()) -> Vec<To> {
         match event {
-            TransferEvent::TransferRequested { from, to, .. } => {
+            TransferEvent::Requested { from, to, .. } => {
                 vec![To::route("out", from), To::route("in", to)]
             }
             _ => vec![],
@@ -43,7 +48,7 @@ impl Folds<Transfer> for AccountTransfers {
     }
 
     fn emit(fold: &Fold<'_, Transfer>, _: &OwnedBy, _: &OwnedBy) -> Vec<TransferMoved> {
-        let TransferEvent::TransferRequested { amount, .. } = fold.event else {
+        let TransferEvent::Requested { amount, .. } = fold.event else {
             return vec![];
         };
         let direction = if fold.route == Some("out") { Direction::Out } else { Direction::In };

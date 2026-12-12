@@ -4,6 +4,7 @@
 
 use super::{Deposit, Ledger, LedgerEvent, LedgerState, Withdraw, rule, rule_standing};
 use alchemy_domain_prove::Prove;
+use alchemy_domain_test::model::DefinitionError;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::verify::prover::Verdict;
 use alchemy_domain_test::verify::prover::{Gap, Unproved};
@@ -16,8 +17,8 @@ ledger!(Repairs, Repair);
 /// Formats the amount: not followed by the prover.
 #[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
 #[command(rejection = &'static str)]
-pub struct Label {
-    pub amount: Int,
+pub(crate) struct Label {
+    pub(crate) amount: Int,
 }
 
 impl Handles<Label> for Labels {
@@ -36,7 +37,7 @@ impl Handles<Label> for Labels {
 /// Only acts on a negative balance, which `NonNegative` rules out: never accepted.
 #[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
 #[command(rejection = &'static str)]
-pub struct Repair;
+pub(crate) struct Repair;
 
 impl Handles<Repair> for Repairs {
     fn target(_: &Repair) -> String {
@@ -52,19 +53,19 @@ impl Handles<Repair> for Repairs {
     fn reply(_: &LedgerState, _: &Repair) {}
 }
 
-fn alone<A: Aggregate>(aggregate: A) -> InMemory {
-    InMemory::new(Model::builder("Bank").aggregate(aggregate).build().unwrap())
+fn alone<A: Aggregate>(aggregate: A) -> Result<InMemory, DefinitionError> {
+    Model::builder("Bank").aggregate(aggregate).build().map(InMemory::new)
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
 #[command(rejection = &'static str)]
-pub struct Rebalance {
-    pub from: String,
-    pub to: String,
+pub(crate) struct Rebalance {
+    pub(crate) from: String,
+    pub(crate) to: String,
 }
 
 /// Reads two ledgers, and records nothing: hosting it is enough.
-pub struct Rebalancing;
+pub(crate) struct Rebalancing;
 
 impl Decision for Rebalancing {
     type Command = Rebalance;
@@ -113,8 +114,8 @@ fn a_decision_that_reads_the_aggregate_keeps_a_rule_checked() {
 
 /// Who pays in: a request context `Pay` declares.
 #[derive(Clone, Debug, PartialEq, Symbolic, Message)]
-pub struct Teller {
-    pub name: Str,
+pub(crate) struct Teller {
+    pub(crate) name: Str,
 }
 
 impl RequestContext for Teller {}
@@ -124,7 +125,7 @@ ledger!(Tills, Pay);
 /// Paid in at a till, by a teller: it declares who sends it.
 #[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
 #[command(context = Teller, rejection = &'static str)]
-pub struct Pay;
+pub(crate) struct Pay;
 
 impl Handles<Pay> for Tills {
     fn target(_: &Pay) -> String {
@@ -145,8 +146,12 @@ impl Handles<Pay> for Tills {
 #[test]
 #[story]
 fn a_context_a_command_declares_needs_a_value_to_verify_with() {
-    let tills =
-        || Verify::new(&alone(Tills)).commands([act(Pay)]).walks(5, 6).prove(Prove::new(Tills));
+    let tills = || {
+        Verify::new(&alone(Tills).unwrap())
+            .commands([act(Pay)])
+            .walks(5, 6)
+            .prove(Prove::new(Tills))
+    };
     let not = tills().run().expect_err("no teller is given");
     assert_eq!(
         not.message,
@@ -166,7 +171,7 @@ fn a_context_a_command_declares_needs_a_value_to_verify_with() {
 #[test]
 #[story]
 fn why_a_rule_is_not_proved_names_the_command() {
-    let report = Verify::new(&alone(Labels))
+    let report = Verify::new(&alone(Labels).unwrap())
         .commands([act(Label { amount: 7 })])
         .walks(5, 6)
         .prove(Prove::new(Labels))
@@ -192,7 +197,7 @@ fn why_a_rule_is_not_proved_names_the_command() {
 
 #[test]
 fn a_command_never_accepted_fails_the_verification() {
-    let not = Verify::new(&alone(Repairs))
+    let not = Verify::new(&alone(Repairs).unwrap())
         .commands([act(Repair)])
         .walks(5, 6)
         .prove(Prove::new(Repairs))

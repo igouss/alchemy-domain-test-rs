@@ -8,7 +8,6 @@ or production these hold concrete values. In a proof they hold z3 terms.
 ```text
 cargo test -j4 -p alchemy-domain-prove                  # every test below; about 25 s, 9 s of it the Cart test
 cargo test -j4 -p alchemy-domain-prove -- --nocapture   # the same, printing every proof
-PROVE_TRACE=1 …                                         # every decision and solver question, on stderr
 ```
 
 ## Crate layout, and why
@@ -59,7 +58,7 @@ let proof: Proof = Prove::new(Account)  // every command Account lists, each `Sy
     .run();                                // any value of each request context it declares (its `context`)
 
 // or, as upstream's Verify does it:
-Verify::new(&InMemory::new(bank())).commands([..]).provide(CurrentActor::Customer("sam")).prove(Prove::new(Account)..).require_proved([RuleId::new("Account", "NeverOverdrawn")]).lock("verify.lock").check();
+Verify::new(&InMemory::new(bank()?)).commands([..]).provide(CurrentActor::Customer("sam")).prove(Prove::new(Account)..).require_proved([RuleId::new("Account", "NeverOverdrawn")]).lock("verify.lock").check();
 ```
 
 `#[derive(Symbolic)]` covers the following, and the `#[symbolic(..)]` field attributes add to it:

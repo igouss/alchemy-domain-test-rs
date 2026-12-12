@@ -17,16 +17,16 @@ use crate::transfer::{
     AccountTransfers, ExecuteTransfer, Transfer, TransferApprovalDeadline, TransferExecution,
     TransferParties, TransferState, TransferStatus,
 };
+use alchemy_domain_test::model::DefinitionError;
 use alchemy_domain_test::prelude::*;
 
 /// The bank. Each run writes its ledger to a `LedgerStore` of its own,
 /// which its queries read and a story's `resource` step checks.
 ///
-/// # Panics
-/// When its declaration has a problem (`build`'s `DefinitionError`). It
-/// has none: every story of the bank builds it.
-#[must_use]
-pub fn bank() -> Model {
+/// # Errors
+/// When its declaration has a problem: a [`DefinitionError`]. It has
+/// none: every story of the bank builds it.
+pub fn bank() -> Result<Model, DefinitionError> {
     Model::builder("Bank")
         .aggregate(Account)
         .aggregate(Transfer)
@@ -121,5 +121,4 @@ pub fn bank() -> Model {
                 .any(|(_, state)| matches!(state, AccountState::Open(open) if open.balance > 0))
         })
         .build()
-        .expect("the bank is well defined")
 }

@@ -190,7 +190,8 @@ fn a_stream_is_peeked_at_and_listed_as_its_validator_judges_the_caller() {
     let sam = Caller::new().provide(CurrentActor::Customer("sam"));
     let kim = Caller::new().provide(CurrentActor::Customer("kim"));
     let agent = Caller::new().provide(CurrentActor::Agent("support-7"));
-    let host = Host::builder(bank()).provide(CurrentActor::Customer("sam")).build().unwrap();
+    let host =
+        Host::builder(bank().unwrap()).provide(CurrentActor::Customer("sam")).build().unwrap();
     host.send(OpenAccount { account_id: "a-1", owner: "sam", tax_id: "tax-sam" }).unwrap();
     host.send(DepositMoney { account_id: "a-1", amount: 40 }).unwrap();
     settle(&host);

@@ -198,7 +198,7 @@ impl Take {
     /// How many rows a caller asking for `take` gets: the default when it
     /// does not say, else `take` between 1 and the maximum.
     #[must_use]
-    pub fn clamp(&self, take: Option<i64>) -> u32 {
+    pub fn clamp(self, take: Option<i64>) -> u32 {
         let max = self.max.max(1);
         match take {
             None => self.default.clamp(1, max),
@@ -225,6 +225,7 @@ pub struct PageRequest {
 /// A page of a paged query's rows.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Page<Row> {
+    /// The page's rows, in the store's order: at most the `take` asked for.
     pub entries: Vec<Row>,
     /// Pass as `after` for the next page; `None` on the last. The store
     /// chooses its encoding.
@@ -234,6 +235,7 @@ pub struct Page<Row> {
 /// How a story asks a paged query: from which cursor, and how many rows.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct PageOptions {
+    /// The `cursor` of the page before the one asked for; `None` for the first page.
     pub after: Option<String>,
     /// Clamped to the query's limits; `None`: its default.
     pub take: Option<i64>,

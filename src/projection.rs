@@ -159,6 +159,7 @@ pub struct Input<'a, S: Source> {
     pub route: Option<&'a str>,
     /// The aggregate instance (or the view key) the event came from.
     pub source: &'a Ref<S>,
+    /// The event to consume, as its source recorded or emitted it.
     pub event: &'a S::Event,
     /// The source's state after the event: the view's, or `()` for an aggregate.
     pub state: &'a S::State,
