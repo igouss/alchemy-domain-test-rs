@@ -5,9 +5,9 @@ use super::{counter, failure, in_memory, msg, of, recording, score};
 use alchemy_domain_test::driver::InMemory;
 use alchemy_domain_test::dynamic::{
     Advance, AggregateSpec, Check, ClockAt, CommandSpec, DynStory, Fault, Halt, ModelSpec, Name,
-    OperationRef, Origin, PolicyHandler, PolicySourceSpec, PolicySpec, Val,
+    OperationRef, Origin, PolicyHandler, PolicySourceSpec, PolicySpec, StreamRef, Val,
 };
-use alchemy_domain_test::message::{Defect, Exit};
+use alchemy_domain_test::message::{Defect, Exit, Message};
 use alchemy_domain_test::query::PageOptions;
 use alchemy_domain_test::saga::SagaStatus;
 use alchemy_domain_test::story::story;
@@ -232,4 +232,38 @@ fn replied_after_a_query_asserts_nothing_it_could_see() {
         failed.reason(),
         "Replied: the last step asked a query; replied asserts a command's reply"
     );
+}
+
+/// An event tagged apart from its variant's name.
+#[derive(Clone, Debug, PartialEq, Message)]
+enum TabEvent {
+    #[message(tag = "TabOpened")]
+    Opened,
+}
+
+/// A command tagged apart from its struct's name.
+#[derive(Clone, Debug, PartialEq, Message)]
+#[message(tag = "OpenTab")]
+struct Open;
+
+#[test]
+fn a_derived_message_tagged_apart_from_its_name_is_named_by_its_tag() {
+    let model = ModelSpec::new("Tabs")
+        .aggregate(
+            AggregateSpec::new("Tab", Val::new(()), |_: &mut Val, _: &Val, _: &_| Ok(()))
+                .events(["TabOpened"])
+                .command(CommandSpec::new(
+                    "OpenTab",
+                    |_: &Val| Ok("t-1".to_string()),
+                    |_: &Val, _: &Val, _: &_| Ok(Exit::Success(vec![Val::new(TabEvent::Opened)])),
+                    |state: &Val, _: &[Val], _: &Val| Ok(state.clone()),
+                )),
+        )
+        .build()
+        .expect("the model is well defined");
+    DynStory::new()
+        .when(Val::new(Open))
+        .then(&StreamRef::aggregate("Tab", "t-1"), [Val::new(TabEvent::Opened)])
+        .outcome_on(&InMemory::new(model))
+        .unwrap_or_else(|halt| panic!("{halt:?}"));
 }

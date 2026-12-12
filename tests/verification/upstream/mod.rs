@@ -17,8 +17,6 @@ fn standings(report: &Report) -> Vec<(RuleId, RuleKind, Standing)> {
     (report.rules.iter()).map(|rule| (rule.id.clone(), rule.kind, rule.standing)).collect()
 }
 
-// ------------------------------------------------------------ chores
-
 #[derive(Clone, Debug, Default, PartialEq, Message)]
 pub enum ChoreState {
     #[default]
@@ -31,9 +29,12 @@ pub enum ChoreState {
 
 #[derive(Clone, Debug, PartialEq, Message)]
 pub enum ChoreEvent {
-    ChoreStarted,
-    ChoreNudged,
-    ChoreDropped,
+    #[message(tag = "ChoreStarted")]
+    Started,
+    #[message(tag = "ChoreNudged")]
+    Nudged,
+    #[message(tag = "ChoreDropped")]
+    Dropped,
 }
 
 /// A chore: started, nudged, then dropped.
@@ -47,9 +48,9 @@ impl Aggregate for Chore {
     type Commands = (Start, Nudge, Drop);
     fn evolve(_: ChoreState, event: &ChoreEvent, _: &Envelope<'_>) -> ChoreState {
         match event {
-            ChoreEvent::ChoreStarted => ChoreState::Started { nudged: false },
-            ChoreEvent::ChoreNudged => ChoreState::Started { nudged: true },
-            ChoreEvent::ChoreDropped => ChoreState::Dropped,
+            ChoreEvent::Started => ChoreState::Started { nudged: false },
+            ChoreEvent::Nudged => ChoreState::Started { nudged: true },
+            ChoreEvent::Dropped => ChoreState::Dropped,
         }
     }
 }
@@ -78,7 +79,7 @@ impl Handles<Start> for Chore {
         _: &Cx<'_>,
     ) -> Result<Vec<ChoreEvent>, AlreadyStarted> {
         match chore {
-            ChoreState::New => Ok(vec![ChoreEvent::ChoreStarted]),
+            ChoreState::New => Ok(vec![ChoreEvent::Started]),
             _ => Err(AlreadyStarted),
         }
     }
@@ -104,7 +105,7 @@ impl Handles<Nudge> for Chore {
     }
     fn decide(chore: &ChoreState, _: &Nudge, _: &Cx<'_>) -> Result<Vec<ChoreEvent>, Never> {
         Ok(match chore {
-            ChoreState::Started { .. } => vec![ChoreEvent::ChoreNudged],
+            ChoreState::Started { .. } => vec![ChoreEvent::Nudged],
             _ => Vec::new(),
         })
     }
@@ -129,7 +130,7 @@ impl Handles<Drop> for Chore {
     }
     fn decide(chore: &ChoreState, _: &Drop, _: &Cx<'_>) -> Result<Vec<ChoreEvent>, Never> {
         Ok(match chore {
-            ChoreState::Started { .. } => vec![ChoreEvent::ChoreDropped],
+            ChoreState::Started { .. } => vec![ChoreEvent::Dropped],
             _ => Vec::new(),
         })
     }
@@ -149,7 +150,7 @@ impl Policy for Reminder {
 
 impl Reacts<Chore> for Reminder {
     fn reacts_to(event: &ChoreEvent) -> bool {
-        matches!(event, ChoreEvent::ChoreStarted)
+        matches!(event, ChoreEvent::Started)
     }
     async fn react(&self, cx: Effects, trigger: Trigger<Chore>) {
         let nudge = Nudge { id: trigger.source.id().into() };
@@ -170,7 +171,7 @@ impl Policy for GiveUp {
 
 impl Reacts<Chore> for GiveUp {
     fn reacts_to(event: &ChoreEvent) -> bool {
-        matches!(event, ChoreEvent::ChoreNudged)
+        matches!(event, ChoreEvent::Nudged)
     }
     async fn react(&self, cx: Effects, trigger: Trigger<Chore>) {
         let drop = Drop { id: trigger.source.id().into() };

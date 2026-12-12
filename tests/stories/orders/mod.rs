@@ -14,9 +14,12 @@ use std::time::Duration;
 
 #[derive(Clone, Debug, PartialEq, Message)]
 pub enum TrialEvent {
-    TrialStarted { email: String },
-    TrialConverted,
-    TrialExpired,
+    #[message(tag = "TrialStarted")]
+    Started { email: String },
+    #[message(tag = "TrialConverted")]
+    Converted,
+    #[message(tag = "TrialExpired")]
+    Expired,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Message)]
@@ -38,9 +41,9 @@ impl Aggregate for Trial {
     type Commands = (StartTrial, ConvertTrial, ExpireTrial);
     fn evolve(_: TrialState, event: &TrialEvent, _: &Envelope<'_>) -> TrialState {
         match event {
-            TrialEvent::TrialStarted { .. } => TrialState::Running,
-            TrialEvent::TrialConverted => TrialState::Converted,
-            TrialEvent::TrialExpired => TrialState::Expired,
+            TrialEvent::Started { .. } => TrialState::Running,
+            TrialEvent::Converted => TrialState::Converted,
+            TrialEvent::Expired => TrialState::Expired,
         }
     }
     fn transitions() -> Vec<Transition<TrialState>> {
@@ -86,7 +89,7 @@ impl Handles<StartTrial> for Trial {
         _: &Cx<'_>,
     ) -> Result<Vec<TrialEvent>, Never> {
         Ok(if *state == TrialState::None {
-            vec![TrialEvent::TrialStarted { email: command.email.clone() }]
+            vec![TrialEvent::Started { email: command.email.clone() }]
         } else {
             vec![]
         })
@@ -110,7 +113,7 @@ impl Handles<ConvertTrial> for Trial {
         _: &Cx<'_>,
     ) -> Result<Vec<TrialEvent>, NotRunning> {
         if *state == TrialState::Running {
-            Ok(vec![TrialEvent::TrialConverted])
+            Ok(vec![TrialEvent::Converted])
         } else {
             Err(NotRunning)
         }
@@ -130,7 +133,7 @@ impl Handles<ExpireTrial> for Trial {
     }
     fn decide(state: &TrialState, _: &ExpireTrial, _: &Cx<'_>) -> Result<Vec<TrialEvent>, Never> {
         Ok(if matches!(state, TrialState::Running | TrialState::Converted) {
-            vec![TrialEvent::TrialExpired]
+            vec![TrialEvent::Expired]
         } else {
             vec![]
         })
@@ -139,7 +142,7 @@ impl Handles<ExpireTrial> for Trial {
 }
 
 fn started(event: &TrialEvent) -> bool {
-    matches!(event, TrialEvent::TrialStarted { .. })
+    matches!(event, TrialEvent::Started { .. })
 }
 
 /// Whenever a trial starts, it expires in 14 days unless it converts.
@@ -157,11 +160,11 @@ impl Policy for Expiry {
 impl Reacts<Trial> for Expiry {
     async fn react(&self, cx: Effects, trigger: Trigger<Trial>) {
         match trigger.event {
-            TrialEvent::TrialStarted { .. } => schedule_expiry(&cx, &trigger.source).await,
-            TrialEvent::TrialConverted => {
+            TrialEvent::Started { .. } => schedule_expiry(&cx, &trigger.source).await,
+            TrialEvent::Converted => {
                 let _ = cx.unschedule(&trigger.source, "expiry");
             }
-            TrialEvent::TrialExpired => {}
+            TrialEvent::Expired => {}
         }
     }
 }
@@ -216,7 +219,7 @@ fn start(id: &str) -> StartTrial {
 }
 
 fn trial_started(id: &str) -> TrialEvent {
-    TrialEvent::TrialStarted { email: format!("{id}@example.com") }
+    TrialEvent::Started { email: format!("{id}@example.com") }
 }
 
 fn trials() -> Model {

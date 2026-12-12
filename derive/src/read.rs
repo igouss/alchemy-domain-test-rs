@@ -71,12 +71,12 @@ impl Item {
     }
 }
 
-pub(crate) fn read_item(input: TokenStream, derived: &str) -> Result<Item, String> {
+pub(crate) fn read_item(input: TokenStream) -> Result<Item, String> {
     let tokens: Vec<TokenTree> = input.into_iter().collect();
     let mut i = 0;
     skip_attributes(&tokens, &mut i);
     skip_visibility(&tokens, &mut i);
-    let kind = ident(&tokens, i).ok_or(format!("{derived} is derived for a struct or an enum"))?;
+    let kind = ident(&tokens, i).ok_or("Symbolic is derived for a struct or an enum")?;
     i += 1;
     let name = ident(&tokens, i).ok_or("expected the type's name")?;
     i += 1;
@@ -106,7 +106,7 @@ pub(crate) fn read_item(input: TokenStream, derived: &str) -> Result<Item, Strin
             (Shape::Enum(variants(g.stream())?), clause)
         }
         other => {
-            return Err(format!("{derived} is derived for a struct or an enum, not a {other}"));
+            return Err(format!("Symbolic is derived for a struct or an enum, not a {other}"));
         }
     };
     let where_clause = where_clause.trim().trim_start_matches("where").to_string();

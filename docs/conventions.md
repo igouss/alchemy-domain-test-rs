@@ -13,7 +13,9 @@ that is not event-sourced, `examples/todo` (`todo-service`), with its commands a
   The kind is in the file name only: the type is `DepositMoney`, not `DepositMoneyCommand`. Plain values
   (`balance.rs`, `address.rs`) and helpers (`ledger_store.rs`) keep plain names.
 - An aggregate file holds the aggregate, its state, its event enum and its rules. Events are one enum per
-  aggregate, so they live there and not with the command that records them.
+  aggregate, so they live there and not with the command that records them. An event is tagged with its
+  variant's name; where every variant would repeat the enum's name (`TrialEvent::TrialStarted`), the variants
+  drop it and keep the name as their tag: `#[message(tag = "TrialStarted")] Started`.
 - A command file holds the command, its `Handles` impl, and the rejections and reply only it returns. A rejection
   or reply several commands share gets its own file.
 - An external file holds the operations of one system (`fraud_check_external.rs`), with their outputs and errors.

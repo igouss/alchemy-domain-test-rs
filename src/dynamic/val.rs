@@ -81,7 +81,7 @@ impl Val {
         self.0.as_any().is::<T>()
     }
 
-    /// Its message's tag ([`Message::tag`]): its variant's name, or its type's.
+    /// Its message's tag ([`Message::tag`]).
     #[must_use]
     pub fn tag(&self) -> &str {
         self.0.tag()

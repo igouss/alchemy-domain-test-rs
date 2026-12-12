@@ -4,11 +4,11 @@
 mod accounts;
 mod customers;
 mod fraud;
-pub mod keys;
-pub mod projections;
-pub mod queries;
+mod keys;
+mod projections;
+mod queries;
 mod transfers;
-pub mod views;
+mod views;
 
 use alchemy_domain_test::prelude::*;
 use bank_domain::*;

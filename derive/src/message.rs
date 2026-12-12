@@ -1,121 +1,190 @@
 //! `#[derive(Message)]`: a message's tag, and its visit of every field for
 //! the sealed values it holds.
 
-use crate::read::{Body, Item, Shape, unraw};
-use crate::{MESSAGE, SEAL, VARIANT_TAGS};
-use std::fmt::Write as _;
+use proc_macro2::TokenStream;
+use quote::{format_ident, quote};
+use syn::ext::IdentExt as _;
+use syn::{Attribute, Error, Fields, Generics, Ident, Item, ItemEnum, ItemStruct, LitStr, Result};
 
-/// `Message`: the tag is the struct's name, or the variant's; and for an
-/// enum, `VariantTags`, whose `TAGS` the tag is read from.
-pub(crate) fn message(item: &Item) -> String {
-    let (tag, variant_tags) = match &item.shape {
-        Shape::Struct(_) => (format!("{:?}", unraw(&item.name)), String::new()),
-        Shape::Enum(variants) => {
-            let arms: Vec<String> = variants
-                .iter()
-                .enumerate()
-                .map(|(at, v)| {
-                    let pattern = match v.body {
-                        Body::Named(_) => format!("Self::{} {{ .. }}", v.name),
-                        Body::Tuple(_) => format!("Self::{}(..)", v.name),
-                        Body::Unit => format!("Self::{}", v.name),
-                    };
-                    format!("{pattern} => <Self as {VARIANT_TAGS}>::TAGS[{at}],")
-                })
-                .collect();
-            let tags: Vec<String> =
-                variants.iter().map(|v| format!("{:?}", unraw(&v.name))).collect();
-            let tag = if variants.is_empty() {
-                "match *self {}".to_string()
-            } else {
-                format!("match self {{ {} }}", arms.join(" "))
-            };
-            let variant_tags = format!(
-                "{} {{ const TAGS: &'static [&'static str] = &[{}]; }}",
-                item.header(VARIANT_TAGS, MESSAGE),
-                tags.join(", ")
-            );
-            (tag, variant_tags)
-        }
+/// `Message` and, for an enum, `VariantTags`; or the errors that say why not.
+pub(crate) fn message(input: TokenStream) -> TokenStream {
+    let derived = match syn::parse2::<Item>(input) {
+        Ok(Item::Struct(item)) => of_struct(&item),
+        Ok(Item::Enum(item)) => of_enum(&item),
+        Ok(other) => Err(Error::new_spanned(other, "Message is derived for a struct or an enum")),
+        Err(error) => Err(error),
     };
-    let (seal, unsealed) = visits(&item.shape);
-    format!(
-        "{} {{ fn tag(&self) -> &str {{ {tag} }} {seal} {unsealed} }} {variant_tags}",
-        item.header(MESSAGE, MESSAGE)
-    )
+    derived.unwrap_or_else(Error::into_compile_error)
 }
 
-/// `Message::seal` and `Message::unsealed`: each field of the struct, or of
-/// the variant it is, handed on in order.
-fn visits(shape: &Shape) -> (String, String) {
-    let seal_of = |fields: &[String]| {
-        fields.iter().fold(String::new(), |mut code, field| {
-            let _ = write!(code, "{MESSAGE}::seal({field}, seal);");
-            code
-        })
+fn of_struct(item: &ItemStruct) -> Result<TokenStream> {
+    untagged(item.fields.iter().flat_map(|field| &field.attrs))?;
+    let tag = tag_of(&item.attrs)?.unwrap_or_else(|| named(&item.ident));
+    let (pattern, locals) = binding(&quote!(Self), &item.fields);
+    let (seal, unsealed) = handed_on(&locals);
+    let (seal, unsealed) = if locals.is_empty() {
+        (seal, unsealed)
+    } else {
+        (quote!(let #pattern = self; #seal), quote!(let #pattern = self; #unsealed))
     };
-    let unsealed_of = |fields: &[String]| match fields.split_first() {
-        None => "::core::option::Option::None".to_string(),
-        Some((first, rest)) => {
-            let mut code = format!("{MESSAGE}::unsealed({first})");
-            for field in rest {
-                let _ = write!(code, ".or_else(move || {MESSAGE}::unsealed({field}))");
-            }
-            code
-        }
-    };
-    let (seal, unsealed, any) = match shape {
-        Shape::Struct(body) => match binding("Self", body) {
-            (_, fields) if fields.is_empty() => (String::new(), unsealed_of(&fields), false),
-            (pattern, fields) => (
-                format!("let {pattern} = self; {}", seal_of(&fields)),
-                format!("let {pattern} = self; {}", unsealed_of(&fields)),
-                true,
-            ),
-        },
-        Shape::Enum(variants) if variants.is_empty() => {
-            ("match *self {}".to_string(), "match *self {}".to_string(), false)
-        }
-        Shape::Enum(variants) => {
-            let mut seal = String::new();
-            let mut unsealed = String::new();
-            let mut any = false;
-            for variant in variants {
-                let (pattern, fields) = binding(&format!("Self::{}", variant.name), &variant.body);
-                any |= !fields.is_empty();
-                let _ = write!(seal, "{pattern} => {{ {} }}", seal_of(&fields));
-                let _ = write!(unsealed, "{pattern} => {{ {} }}", unsealed_of(&fields));
-            }
-            (format!("match self {{ {seal} }}"), format!("match self {{ {unsealed} }}"), any)
-        }
-    };
-    let seal_param = if any { "seal" } else { "_" };
-    (
-        format!("fn seal(&mut self, {seal_param}: &mut {SEAL}) {{ {seal} }}"),
-        format!("fn unsealed(&self) -> ::core::option::Option<&str> {{ {unsealed} }}"),
-    )
+    let message = header(&item.ident, &item.generics, &message_trait());
+    let methods = methods(&seal, &unsealed, !locals.is_empty());
+    Ok(quote!(#message { fn tag(&self) -> &str { #tag } #methods }))
 }
 
-/// A pattern for `path` that binds each field of `body` to a local of its
-/// own (`__field0`, ..), and those locals in order.
-pub(crate) fn binding(path: &str, body: &Body) -> (String, Vec<String>) {
-    let local = |index: usize| format!("__field{index}");
-    match body {
-        Body::Unit => (path.to_string(), Vec::new()),
-        Body::Named(fields) => {
-            let locals: Vec<String> = (0..fields.len()).map(local).collect();
-            let parts: Vec<String> = fields
-                .iter()
-                .zip(&locals)
-                .map(|(field, local)| {
-                    format!("{}: {local}", field.name.as_deref().unwrap_or_default())
-                })
-                .collect();
-            (format!("{path} {{ {} }}", parts.join(", ")), locals)
+fn of_enum(item: &ItemEnum) -> Result<TokenStream> {
+    let fields = item.variants.iter().flat_map(|v| v.fields.iter().flat_map(|f| &f.attrs));
+    untagged(item.attrs.iter().chain(fields))?;
+    let tags = item
+        .variants
+        .iter()
+        .map(|v| Ok(tag_of(&v.attrs)?.unwrap_or_else(|| named(&v.ident))))
+        .collect::<Result<Vec<LitStr>>>()?;
+    distinct(&tags)?;
+    let names = item.variants.iter().map(|v| v.ident.unraw().to_string());
+    let mut kinds = Vec::new();
+    let mut seals = Vec::new();
+    let mut unsealeds = Vec::new();
+    let mut any = false;
+    for variant in &item.variants {
+        let ident = &variant.ident;
+        kinds.push(match variant.fields {
+            Fields::Named(_) => quote!(Self::#ident { .. }),
+            Fields::Unnamed(_) => quote!(Self::#ident(..)),
+            Fields::Unit => quote!(Self::#ident),
+        });
+        let (pattern, locals) = binding(&quote!(Self::#ident), &variant.fields);
+        any |= !locals.is_empty();
+        let (seal, unsealed) = handed_on(&locals);
+        seals.push(quote!(#pattern => { #seal }));
+        unsealeds.push(quote!(#pattern => { #unsealed }));
+    }
+    let (tag, seal, unsealed) = if item.variants.is_empty() {
+        (quote!(match *self {}), quote!(match *self {}), quote!(match *self {}))
+    } else {
+        (
+            quote!(match self { #(#kinds => #tags,)* }),
+            quote!(match self { #(#seals)* }),
+            quote!(match self { #(#unsealeds)* }),
+        )
+    };
+    let message = header(&item.ident, &item.generics, &message_trait());
+    let methods = methods(&seal, &unsealed, any);
+    let variant_tags = quote!(::alchemy_domain_test::message::VariantTags);
+    let variant_tags = header(&item.ident, &item.generics, &variant_tags);
+    Ok(quote! {
+        #message { fn tag(&self) -> &str { #tag } #methods }
+        #variant_tags {
+            const VARIANTS: &'static [(&'static str, &'static str)] = &[#((#names, #tags)),*];
         }
-        Body::Tuple(fields) => {
-            let locals: Vec<String> = (0..fields.len()).map(local).collect();
-            (format!("{path}({})", locals.join(", ")), locals)
+    })
+}
+
+fn message_trait() -> TokenStream {
+    quote!(::alchemy_domain_test::message::Message)
+}
+
+/// A struct's tag, or a variant's, unless it says another: its name, without its `r#`.
+fn named(ident: &Ident) -> LitStr {
+    LitStr::new(&ident.unraw().to_string(), ident.span())
+}
+
+/// The tag `#[message(tag = "..")]` gives, if it is among `attrs`.
+fn tag_of(attrs: &[Attribute]) -> Result<Option<LitStr>> {
+    let mut tag = None;
+    for attr in attrs.iter().filter(|attr| attr.path().is_ident("message")) {
+        let mut given = false;
+        attr.parse_nested_meta(|meta| {
+            if !meta.path.is_ident("tag") {
+                return Err(meta.error("expected `tag = \"..\"`"));
+            }
+            if tag.is_some() {
+                return Err(meta.error("a message has one tag"));
+            }
+            tag = Some(meta.value()?.parse::<LitStr>()?);
+            given = true;
+            Ok(())
+        })?;
+        if !given {
+            return Err(Error::new_spanned(attr, "expected #[message(tag = \"..\")]"));
         }
     }
+    Ok(tag)
+}
+
+/// No `#[message(..)]` among `attrs`: an enum is tagged by its variants, and
+/// a field by its own type.
+fn untagged<'a>(attrs: impl IntoIterator<Item = &'a Attribute>) -> Result<()> {
+    match attrs.into_iter().find(|attr| attr.path().is_ident("message")) {
+        Some(attr) => Err(Error::new_spanned(
+            attr,
+            "#[message(tag = \"..\")] tags a struct or an enum's variant",
+        )),
+        None => Ok(()),
+    }
+}
+
+/// No two variants share a tag: what tells an event apart.
+fn distinct(tags: &[LitStr]) -> Result<()> {
+    for (at, tag) in tags.iter().enumerate() {
+        if let Some(earlier) = tags[..at].iter().find(|earlier| earlier.value() == tag.value()) {
+            let text = format!("two variants are tagged {:?}", tag.value());
+            let mut error = Error::new(earlier.span(), &text);
+            error.combine(Error::new(tag.span(), text));
+            return Err(error);
+        }
+    }
+    Ok(())
+}
+
+/// `impl<..> {trait_path} for Name<..> where ..`, every type parameter a `Message`.
+fn header(name: &Ident, generics: &Generics, trait_path: &TokenStream) -> TokenStream {
+    let (impl_generics, type_generics, where_clause) = generics.split_for_impl();
+    let existing = where_clause.into_iter().flat_map(|clause| &clause.predicates);
+    let params = generics.type_params().map(|param| &param.ident);
+    let message = message_trait();
+    quote! {
+        #[automatically_derived]
+        impl #impl_generics #trait_path for #name #type_generics
+        where #(#existing,)* #(#params: #message,)*
+    }
+}
+
+/// `Message::seal` and `Message::unsealed` around their bodies, the seal
+/// named only when a field takes it.
+fn methods(seal: &TokenStream, unsealed: &TokenStream, any: bool) -> TokenStream {
+    let seal_param = if any { quote!(seal) } else { quote!(_) };
+    quote! {
+        fn seal(&mut self, #seal_param: &mut ::alchemy_domain_test::vault::Seal) { #seal }
+        fn unsealed(&self) -> ::core::option::Option<&str> { #unsealed }
+    }
+}
+
+/// Each local handed on in order: to `Message::seal`, and to
+/// `Message::unsealed` until one answers.
+fn handed_on(locals: &[Ident]) -> (TokenStream, TokenStream) {
+    let message = message_trait();
+    let seal = quote!(#(#message::seal(#locals, seal);)*);
+    let unsealed = match locals.split_first() {
+        None => quote!(::core::option::Option::None),
+        Some((first, rest)) => {
+            quote!(#message::unsealed(#first) #(.or_else(move || #message::unsealed(#rest)))*)
+        }
+    };
+    (seal, unsealed)
+}
+
+/// A pattern for `path` that binds each of `fields` to a local of its own
+/// (`__field0`, ..), and those locals in order.
+fn binding(path: &TokenStream, fields: &Fields) -> (TokenStream, Vec<Ident>) {
+    let locals: Vec<Ident> = (0..fields.len()).map(|at| format_ident!("__field{at}")).collect();
+    let pattern = match fields {
+        Fields::Named(_) => {
+            let names = fields.iter().map(|field| &field.ident);
+            quote!(#path { #(#names: #locals),* })
+        }
+        Fields::Unnamed(_) => quote!(#path(#(#locals),*)),
+        Fields::Unit => path.clone(),
+    };
+    (pattern, locals)
 }

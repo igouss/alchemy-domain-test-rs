@@ -24,7 +24,7 @@ impl Reacts<Trial> for Welcome {
         started(event)
     }
     async fn react(&self, cx: Effects, trigger: Trigger<Trial>) {
-        if let TrialEvent::TrialStarted { email } = trigger.event {
+        if let TrialEvent::Started { email } = trigger.event {
             let _ = cx.call(SendEmail { to: email }).await;
         }
     }
@@ -61,8 +61,6 @@ fn a_real_call_that_dies_kills_its_run_and_is_asserted() {
     );
 }
 
-// Effects waited on at once.
-
 /// Welcomes a trial and tells sales, both at once.
 pub struct WelcomeAndTell;
 
@@ -79,7 +77,7 @@ impl Reacts<Trial> for WelcomeAndTell {
         started(event)
     }
     async fn react(&self, cx: Effects, trigger: Trigger<Trial>) {
-        if let TrialEvent::TrialStarted { email } = trigger.event {
+        if let TrialEvent::Started { email } = trigger.event {
             let emails = [email, "sales@example.com".to_string()];
             let _ = all(emails.map(|to| cx.call(SendEmail { to }))).await;
         }
@@ -196,7 +194,7 @@ impl Reacts<Trial> for WelcomeAndCheck {
         started(event)
     }
     async fn react(&self, cx: Effects, trigger: Trigger<Trial>) {
-        if let TrialEvent::TrialStarted { email } = trigger.event {
+        if let TrialEvent::Started { email } = trigger.event {
             let checked = CheckSpam { to: email.clone() };
             let _ = join(cx.call(SendEmail { to: email }), cx.call(checked)).await;
         }

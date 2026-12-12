@@ -59,7 +59,7 @@ fn verify_finds_the_sequence_that_breaks_a_rule() {
         (pasted.to_string().lines()).map(|line| format!("    {line}")).collect();
     assert!(not.message.contains(&written.join("\n")), "{}", not.message);
     let t1 = Trial::at("t-1");
-    let expired = [trial_started("t-1"), TrialEvent::TrialConverted, TrialEvent::TrialExpired];
+    let expired = [trial_started("t-1"), TrialEvent::Converted, TrialEvent::Expired];
     pasted.then(&t1, expired).outcome_on(&buggy).expect("the pasted steps replay the break");
 }
 

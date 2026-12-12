@@ -57,10 +57,53 @@ fn an_enum_is_tagged_with_its_variant() {
 }
 
 #[test]
-fn an_enum_lists_the_tag_of_each_variant() {
-    assert_eq!(AccountEvent::TAGS, ["Opened", "Deposited", "Moved", "Renamed"]);
-    assert_eq!(Nothing::TAGS, [] as [&str; 0]);
-    assert_eq!(<Either<i64, String>>::TAGS, ["Left", "Right"]);
+fn an_enum_lists_the_name_and_tag_of_each_variant() {
+    assert_eq!(
+        AccountEvent::VARIANTS,
+        [
+            ("Opened", "Opened"),
+            ("Deposited", "Deposited"),
+            ("Moved", "Moved"),
+            ("Renamed", "Renamed"),
+        ]
+    );
+    assert_eq!(Nothing::VARIANTS, [] as [(&str, &str); 0]);
+    assert_eq!(<Either<i64, String>>::VARIANTS, [("Left", "Left"), ("Right", "Right")]);
+}
+
+#[derive(Clone, Debug, PartialEq, Message)]
+#[message(tag = "MoneyDeposited")]
+struct Deposit {
+    amount: i64,
+}
+
+#[derive(Clone, Debug, PartialEq, Message)]
+enum TrialEvent {
+    #[message(tag = "TrialStarted")]
+    Started {
+        email: String,
+    },
+    Converted,
+    #[message(tag = "TrialExpired")]
+    r#Expired(i64),
+}
+
+#[test]
+fn a_tag_given_apart_from_the_name_is_the_tag_and_variants_name_the_variant() {
+    const ENDS: Variants<TrialEvent> = variants![TrialEvent::r#Expired, TrialEvent::Started];
+    assert_eq!(Deposit { amount: 5 }.tag(), "MoneyDeposited");
+    assert_eq!(TrialEvent::Started { email: String::new() }.tag(), "TrialStarted");
+    assert_eq!(TrialEvent::Converted.tag(), "Converted");
+    assert_eq!(TrialEvent::r#Expired(1).tag(), "TrialExpired");
+    assert_eq!(
+        TrialEvent::VARIANTS,
+        [("Started", "TrialStarted"), ("Converted", "Converted"), ("Expired", "TrialExpired")]
+    );
+    assert_eq!(
+        ENDS.tags().into_iter().flatten().collect::<Vec<_>>(),
+        ["TrialStarted", "TrialExpired"]
+    );
+    assert_eq!(format!("{ENDS:?}"), r#"Variants(["TrialStarted", "TrialExpired"])"#);
 }
 
 #[test]

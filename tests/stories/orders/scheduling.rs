@@ -15,7 +15,7 @@ fn a_trial_expires_after_fourteen_days() {
         .advance(Duration::from_hours(312))
         .then_nothing(&t1)
         .advance(Duration::from_hours(24))
-        .then(&t1, [TrialEvent::TrialExpired])
+        .then(&t1, [TrialEvent::Expired])
         .when(ConvertTrial { id: "t-1" })
         .rejected(NotRunning)
         .check_on(&InMemory::new(trials()));
@@ -28,7 +28,7 @@ fn a_converted_trial_never_expires() {
     Story::new()
         .when(start("t-1"))
         .when(ConvertTrial { id: "t-1" })
-        .then(&t1, [trial_started("t-1"), TrialEvent::TrialConverted])
+        .then(&t1, [trial_started("t-1"), TrialEvent::Converted])
         .clock("2026-03-01T00:00:00Z")
         .then_nothing(&t1)
         .check_on(&InMemory::new(trials()));

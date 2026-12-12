@@ -10,9 +10,12 @@ use std::time::Duration;
 // A hold that expires an hour after it is placed, unless it is released first.
 #[derive(Clone, Debug, PartialEq, Message)]
 pub enum HoldEvent {
-    HoldPlaced,
-    HoldReleased,
-    HoldExpired,
+    #[message(tag = "HoldPlaced")]
+    Placed,
+    #[message(tag = "HoldReleased")]
+    Released,
+    #[message(tag = "HoldExpired")]
+    Expired,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Message)]
@@ -33,9 +36,9 @@ impl Aggregate for Hold {
     type Commands = (PlaceHold, ReleaseHold, ExpireHold);
     fn evolve(_: HoldStatus, event: &HoldEvent, _: &Envelope<'_>) -> HoldStatus {
         match event {
-            HoldEvent::HoldPlaced => HoldStatus::Held,
-            HoldEvent::HoldReleased => HoldStatus::Released,
-            HoldEvent::HoldExpired => HoldStatus::Expired,
+            HoldEvent::Placed => HoldStatus::Held,
+            HoldEvent::Released => HoldStatus::Released,
+            HoldEvent::Expired => HoldStatus::Expired,
         }
     }
 }
@@ -62,11 +65,11 @@ macro_rules! hold_command {
         }
     };
 }
-hold_command!(PlaceHold, HoldPlaced);
-hold_command!(ReleaseHold, HoldReleased);
+hold_command!(PlaceHold, Placed);
+hold_command!(ReleaseHold, Released);
 // Records the expiry with no guard on state: only cancelling the schedule
 // keeps a released hold from expiring.
-hold_command!(ExpireHold, HoldExpired);
+hold_command!(ExpireHold, Expired);
 
 fn expiry_of(id: &str) -> String {
     format!("expire:{id}")
@@ -95,7 +98,7 @@ impl Reacts<Hold> for HoldDeadline {
     async fn react(&self, cx: Effects, trigger: Trigger<Hold>) {
         let id = trigger.source.id();
         match trigger.event {
-            HoldEvent::HoldPlaced => {
+            HoldEvent::Placed => {
                 let receipt = cx
                     .schedule(
                         ExpireHold { id: id.into() },
@@ -105,10 +108,10 @@ impl Reacts<Hold> for HoldDeadline {
                 assert_eq!(receipt.command_id, expiry_of(id));
                 assert_eq!(receipt.at, trigger.at + Duration::from_hours(1));
             }
-            HoldEvent::HoldReleased => {
+            HoldEvent::Released => {
                 self.0.0.borrow_mut().push(cx.unschedule(&trigger.source, &expiry_of(id)));
             }
-            HoldEvent::HoldExpired => {}
+            HoldEvent::Expired => {}
         }
     }
 }
@@ -131,9 +134,9 @@ fn a_scheduled_command_fires_when_it_is_due() {
     Story::new()
         .clock("2026-01-01T00:00:00Z")
         .when(PlaceHold { id: "h-1" })
-        .then(&h1, [HoldEvent::HoldPlaced])
+        .then(&h1, [HoldEvent::Placed])
         .clock("2026-01-01T01:00:00Z")
-        .then(&h1, [HoldEvent::HoldExpired])
+        .then(&h1, [HoldEvent::Expired])
         .check_on(&holds());
 }
 
@@ -146,7 +149,7 @@ fn an_unscheduled_command_never_fires() {
         .clock("2026-01-01T00:00:00Z")
         .when(PlaceHold { id: "h-1" })
         .when(ReleaseHold { id: "h-1" })
-        .then(&h1, [HoldEvent::HoldPlaced, HoldEvent::HoldReleased])
+        .then(&h1, [HoldEvent::Placed, HoldEvent::Released])
         .clock("2026-01-01T02:00:00Z")
         .then_nothing(&h1)
         .state(&h1, HoldStatus::Released)
@@ -164,11 +167,11 @@ fn unscheduling_cancels_only_that_instance_s_command() {
         .when(PlaceHold { id: "h-1" })
         .when(PlaceHold { id: "h-2" })
         .when(ReleaseHold { id: "h-1" })
-        .then(&h1, [HoldEvent::HoldPlaced, HoldEvent::HoldReleased])
-        .then(&h2, [HoldEvent::HoldPlaced])
+        .then(&h1, [HoldEvent::Placed, HoldEvent::Released])
+        .then(&h2, [HoldEvent::Placed])
         .clock("2026-01-01T01:00:00Z")
         .then_nothing(&h1)
-        .then(&h2, [HoldEvent::HoldExpired])
+        .then(&h2, [HoldEvent::Expired])
         .check_on(&holds());
 }
 
@@ -181,9 +184,9 @@ fn a_release_after_the_command_fired_is_still_recorded() {
         .clock("2026-01-01T00:00:00Z")
         .when(PlaceHold { id: "h-1" })
         .clock("2026-01-01T01:00:00Z")
-        .then(&h1, [HoldEvent::HoldPlaced, HoldEvent::HoldExpired])
+        .then(&h1, [HoldEvent::Placed, HoldEvent::Expired])
         .when(ReleaseHold { id: "h-1" })
-        .then(&h1, [HoldEvent::HoldReleased])
+        .then(&h1, [HoldEvent::Released])
         .resource::<Unscheduled>(|unscheduled| {
             *unscheduled.0.borrow() == [Err(expiry(UnscheduleErrorKind::AlreadyExecuted, "h-1"))]
         })
@@ -202,12 +205,7 @@ fn unscheduling_twice_or_what_was_never_scheduled_fails() {
         .when(ReleaseHold { id: "h-1" })
         .then(
             &h1,
-            [
-                HoldEvent::HoldReleased,
-                HoldEvent::HoldPlaced,
-                HoldEvent::HoldReleased,
-                HoldEvent::HoldReleased,
-            ],
+            [HoldEvent::Released, HoldEvent::Placed, HoldEvent::Released, HoldEvent::Released],
         )
         .resource::<Unscheduled>(|unscheduled| {
             *unscheduled.0.borrow()
@@ -225,10 +223,14 @@ fn unscheduling_twice_or_what_was_never_scheduled_fails() {
 // the ticket is paused, then is armed again under that id on resume.
 #[derive(Clone, Debug, PartialEq, Message)]
 pub enum TicketEvent {
-    TicketOpened,
-    TicketPaused,
-    TicketResumed,
-    TicketStalled,
+    #[message(tag = "TicketOpened")]
+    Opened,
+    #[message(tag = "TicketPaused")]
+    Paused,
+    #[message(tag = "TicketResumed")]
+    Resumed,
+    #[message(tag = "TicketStalled")]
+    Stalled,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Message)]
@@ -249,9 +251,9 @@ impl Aggregate for Ticket {
     type Commands = (OpenTicket, PauseTicket, ResumeTicket, MarkStalled);
     fn evolve(_: TicketStatus, event: &TicketEvent, _: &Envelope<'_>) -> TicketStatus {
         match event {
-            TicketEvent::TicketOpened | TicketEvent::TicketResumed => TicketStatus::Open,
-            TicketEvent::TicketPaused => TicketStatus::Paused,
-            TicketEvent::TicketStalled => TicketStatus::Stalled,
+            TicketEvent::Opened | TicketEvent::Resumed => TicketStatus::Open,
+            TicketEvent::Paused => TicketStatus::Paused,
+            TicketEvent::Stalled => TicketStatus::Stalled,
         }
     }
 }
@@ -282,12 +284,12 @@ macro_rules! ticket_command {
         }
     };
 }
-ticket_command!(OpenTicket, |_s| vec![TicketEvent::TicketOpened]);
-ticket_command!(PauseTicket, |_s| vec![TicketEvent::TicketPaused]);
-ticket_command!(ResumeTicket, |_s| vec![TicketEvent::TicketResumed]);
+ticket_command!(OpenTicket, |_s| vec![TicketEvent::Opened]);
+ticket_command!(PauseTicket, |_s| vec![TicketEvent::Paused]);
+ticket_command!(ResumeTicket, |_s| vec![TicketEvent::Resumed]);
 // Records the stall only on an open ticket; on a paused one it records nothing.
 ticket_command!(MarkStalled, |s| if *s == TicketStatus::Open {
-    vec![TicketEvent::TicketStalled]
+    vec![TicketEvent::Stalled]
 } else {
     vec![]
 });
@@ -305,7 +307,7 @@ impl Policy for StallTimer {
 
 impl Reacts<Ticket> for StallTimer {
     fn reacts_to(event: &TicketEvent) -> bool {
-        matches!(event, TicketEvent::TicketOpened | TicketEvent::TicketResumed)
+        matches!(event, TicketEvent::Opened | TicketEvent::Resumed)
     }
     async fn react(&self, cx: Effects, trigger: Trigger<Ticket>) {
         let id = trigger.source.id();
@@ -334,11 +336,11 @@ fn a_timer_that_fired_as_a_no_op_fires_again_once_armed_again() {
         .clock("2026-01-01T00:30:00Z")
         .when(PauseTicket { id: "t-1" })
         .clock("2026-01-01T01:00:00Z")
-        .then(&t1, [TicketEvent::TicketOpened, TicketEvent::TicketPaused])
+        .then(&t1, [TicketEvent::Opened, TicketEvent::Paused])
         .when(ResumeTicket { id: "t-1" })
-        .then(&t1, [TicketEvent::TicketResumed])
+        .then(&t1, [TicketEvent::Resumed])
         .clock("2026-01-01T02:00:00Z")
-        .then(&t1, [TicketEvent::TicketStalled])
+        .then(&t1, [TicketEvent::Stalled])
         .check_on(&tickets());
 }
 
@@ -353,15 +355,12 @@ fn a_pending_timer_is_replaced_not_doubled() {
         .clock("2026-01-01T00:30:00Z")
         .when(PauseTicket { id: "t-1" })
         .when(ResumeTicket { id: "t-1" })
-        .then(
-            &t1,
-            [TicketEvent::TicketOpened, TicketEvent::TicketPaused, TicketEvent::TicketResumed],
-        )
+        .then(&t1, [TicketEvent::Opened, TicketEvent::Paused, TicketEvent::Resumed])
         // the first timer was due at 01:00; resuming replaced it with one due at 01:30
         .clock("2026-01-01T01:00:00Z")
         .then_nothing(&t1)
         .clock("2026-01-01T01:30:00Z")
-        .then(&t1, [TicketEvent::TicketStalled])
+        .then(&t1, [TicketEvent::Stalled])
         .check_on(&tickets());
 }
 
@@ -378,7 +377,7 @@ impl Policy for TwoReminders {
 
 impl Reacts<Ticket> for TwoReminders {
     fn reacts_to(event: &TicketEvent) -> bool {
-        *event == TicketEvent::TicketOpened
+        *event == TicketEvent::Opened
     }
     async fn react(&self, cx: Effects, trigger: Trigger<Ticket>) {
         let id = trigger.source.id();
@@ -398,11 +397,11 @@ fn schedules_without_an_id_never_replace_each_other() {
     Story::new()
         .clock("2026-01-01T00:00:00Z")
         .when(OpenTicket { id: "t-1" })
-        .then(&t1, [TicketEvent::TicketOpened])
+        .then(&t1, [TicketEvent::Opened])
         .advance(Duration::from_hours(1))
-        .then(&t1, [TicketEvent::TicketResumed])
+        .then(&t1, [TicketEvent::Resumed])
         .advance(Duration::from_hours(1))
-        .then(&t1, [TicketEvent::TicketResumed])
+        .then(&t1, [TicketEvent::Resumed])
         .advance(Duration::from_hours(1))
         .then_nothing(&t1)
         .check_on(&InMemory::new(model));

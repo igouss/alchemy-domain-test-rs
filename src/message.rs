@@ -6,6 +6,48 @@
 /// `#[derive(Message)]`: a struct is tagged with its name, an enum with its
 /// variant's, which it lists as its [`VariantTags`]. Feature `derive` (on
 /// by default).
+///
+/// `#[message(tag = "..")]` on a struct or a variant gives it another tag,
+/// as serde's `rename` does: an event keeps the name its upstream model
+/// gives it, under a variant named as Rust names one.
+///
+/// ```
+/// use alchemy_domain_test::prelude::*;
+/// use alchemy_domain_test::message::VariantTags;
+///
+/// #[derive(Clone, Debug, PartialEq, Message)]
+/// enum TrialEvent {
+///     #[message(tag = "TrialStarted")]
+///     Started,
+///     Converted,
+/// }
+///
+/// assert_eq!(TrialEvent::Started.tag(), "TrialStarted");
+/// assert_eq!(TrialEvent::VARIANTS, [("Started", "TrialStarted"), ("Converted", "Converted")]);
+/// ```
+///
+/// The attribute says nothing else:
+///
+/// ```compile_fail
+/// # use alchemy_domain_test::prelude::*;
+/// #[derive(Clone, Debug, PartialEq, Message)]
+/// enum TrialEvent {
+///     #[message(name = "TrialStarted")]
+///     Started,
+/// }
+/// ```
+///
+/// and no two variants share a tag:
+///
+/// ```compile_fail
+/// # use alchemy_domain_test::prelude::*;
+/// #[derive(Clone, Debug, PartialEq, Message)]
+/// enum TrialEvent {
+///     #[message(tag = "Converted")]
+///     Started,
+///     Converted,
+/// }
+/// ```
 #[cfg(feature = "derive")]
 pub use alchemy_domain_derive::Message;
 
@@ -23,13 +65,15 @@ use std::fmt::{self, Debug};
 /// A story compares messages with `==`, prints them with `{:?}`, and names
 /// them by their [`tag`](Self::tag). Derive it with the other three:
 /// `#[derive(Clone, Debug, PartialEq, Message)]` (feature `derive`, on by
-/// default) tags a struct with its name and an enum with its variant's, and
+/// default) tags a struct with its name and an enum with its variant's (or
+/// with the tag `#[message(tag = "..")]` gives), and
 /// visits every field for the [sealed values](crate::vault::Sealed) it holds: each
 /// field's type is a `Message` too.
 pub trait Message: Clone + Debug + PartialEq + 'static {
     /// What a report names the message by: an event in "events so far", a
     /// rejection no step asserts. An enum's variant (`MoneyDeposited`), a
-    /// struct's name (`DepositMoney`).
+    /// struct's name (`DepositMoney`), or the tag `#[message(tag = "..")]`
+    /// gives.
     fn tag(&self) -> &str;
 
     /// Seal every value it holds that waits to be sealed (made with

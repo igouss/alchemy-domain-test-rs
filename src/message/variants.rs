@@ -1,17 +1,18 @@
 //! Some of an event enum's variants, named by their paths and checked
-//! against the tags its `#[derive(Message)]` lists.
+//! against the variants its `#[derive(Message)]` lists.
 
 use super::Message;
 use std::fmt::{self, Debug};
 use std::marker::PhantomData;
 
-/// An enum whose events are tagged with their variant's name, and the
-/// tag of each variant: what [`variants!`](crate::variants) checks the
-/// variants it names against. `#[derive(Message)]` implements it on an
-/// enum, and its `tag` reads its tags from `TAGS`.
+/// An enum whose events are each tagged by their variant, and each
+/// variant's name and tag: what [`variants!`](crate::variants) checks the
+/// variants it names against, and what it holds them by.
+/// `#[derive(Message)]` implements it on an enum, with the tags its `tag`
+/// gives.
 pub trait VariantTags: Message {
-    /// The tag of each variant, in declaration order.
-    const TAGS: &'static [&'static str];
+    /// Each variant's name (without its `r#`) and its tag, in declaration order.
+    const VARIANTS: &'static [(&'static str, &'static str)];
 }
 
 /// Some of an event type's variants: the events a projection consumes from a
@@ -21,20 +22,34 @@ pub trait VariantTags: Message {
 /// Name them with [`variants!`](crate::variants):
 /// `variants![AccountEvent::Opened, AccountEvent::Noted]`.
 pub struct Variants<E> {
-    /// Each variant's path, as [`variants!`](crate::variants) names it;
     /// `None`: every variant.
-    paths: Option<&'static [&'static str]>,
+    named: Option<Named>,
     event: PhantomData<fn(&E)>,
+}
+
+/// The variants named: each one's path, as [`variants!`](crate::variants)
+/// names it, and every variant of their enum, as its
+/// [`VARIANTS`](VariantTags::VARIANTS) lists them.
+#[derive(Clone, Copy)]
+struct Named {
+    paths: &'static [&'static str],
+    variants: &'static [(&'static str, &'static str)],
 }
 
 impl<E> Variants<E> {
     /// Every variant.
-    pub const ALL: Variants<E> = Variants { paths: None, event: PhantomData };
+    pub const ALL: Variants<E> = Variants { named: None, event: PhantomData };
 
-    /// The tags of the variants it holds; `None` when it holds every one.
+    /// The tags of the variants it holds, in declaration order; `None` when
+    /// it holds every one.
     #[must_use]
     pub fn tags(&self) -> Option<impl Iterator<Item = &'static str>> {
-        self.paths.map(|paths| paths.iter().map(|path| variant_name(path)))
+        self.named.map(|Named { paths, variants }| {
+            variants
+                .iter()
+                .filter(move |(name, _)| paths.iter().any(|path| variant_name(path) == *name))
+                .map(|(_, tag)| *tag)
+        })
     }
 }
 
@@ -42,7 +57,7 @@ impl<E: VariantTags> Variants<E> {
     /// The variants at `paths` (`"AccountEvent::Opened"`), as
     /// [`variants!`](crate::variants) names them, with `_is_one`, true of
     /// an event of one of them, to tie the paths to `E`; `None` unless
-    /// every variant's name is one of `E`'s [`TAGS`](VariantTags::TAGS).
+    /// every variant's name is one of `E`'s [`VARIANTS`](VariantTags::VARIANTS).
     #[must_use]
     pub const fn of(
         paths: &'static [&'static str],
@@ -50,12 +65,12 @@ impl<E: VariantTags> Variants<E> {
     ) -> Option<Variants<E>> {
         let mut at = 0;
         while at < paths.len() {
-            if !is_tag::<E>(variant_name(paths[at])) {
+            if !is_variant::<E>(variant_name(paths[at])) {
                 return None;
             }
             at += 1;
         }
-        Some(Variants { paths: Some(paths), event: PhantomData })
+        Some(Variants { named: Some(Named { paths, variants: E::VARIANTS }), event: PhantomData })
     }
 }
 
@@ -73,10 +88,10 @@ const fn variant_name(path: &'static str) -> &'static str {
     path.split_at(start).1
 }
 
-const fn is_tag<E: VariantTags>(name: &str) -> bool {
+const fn is_variant<E: VariantTags>(name: &str) -> bool {
     let mut at = 0;
-    while at < E::TAGS.len() {
-        if same(E::TAGS[at].as_bytes(), name.as_bytes()) {
+    while at < E::VARIANTS.len() {
+        if same(E::VARIANTS[at].0.as_bytes(), name.as_bytes()) {
             return true;
         }
         at += 1;
@@ -144,7 +159,7 @@ impl<E> Debug for Variants<E> {
 /// const ON: Variants<AccountEvent> = variants![AccountEvent::Opened];
 /// ```
 ///
-/// Nor does a variant whose name its enum's `TAGS` does not list:
+/// Nor does a variant whose name its enum's `VARIANTS` does not list:
 ///
 /// ```compile_fail,E0080
 /// # use alchemy_domain_test::prelude::*;
@@ -164,7 +179,7 @@ impl<E> Debug for Variants<E> {
 /// #     }
 /// # }
 /// impl VariantTags for AccountEvent {
-///     const TAGS: &'static [&'static str] = &["opened"];
+///     const VARIANTS: &'static [(&'static str, &'static str)] = &[("opened", "opened")];
 /// }
 ///
 /// const ON: Variants<AccountEvent> = variants![AccountEvent::Opened];
@@ -181,7 +196,7 @@ macro_rules! variants {
                 ::core::option::Option::None => ::core::panic!(::core::concat!(
                     "variants![",
                     ::core::stringify!($($($segment)::+),+),
-                    "]: a variant whose name is not one of its enum's VariantTags::TAGS"
+                    "]: a variant whose name is not one of its enum's VariantTags::VARIANTS"
                 )),
             }
         }

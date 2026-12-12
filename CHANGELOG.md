@@ -48,6 +48,9 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
   queries, and rewrites and compacts, in memory.
 - **Telemetry**: the spans and metrics upstream records, through `Tracer` and `Meter`, with an in-memory
   `Recorder` to assert on them.
+- **Tags**: `#[derive(Message)]` tags a struct with its name and an enum with its variant's, or with the tag
+  `#[message(tag = "TrialStarted")]` gives, as serde's `rename`; `VariantTags::VARIANTS` lists each variant's
+  name and tag, and `variants!` names variants by name while the runtime keys them by tag.
 - **Time**: `Timestamp` holds an `Int` of milliseconds, symbolic in a proof; `Timestamp::start_of_day` is
   midnight UTC of its day (the example bank's daily withdrawal limit counts from it).
 - Apache-2.0. MSRV 1.90 (the example bank domain and the prover's tests need 1.91). The `derive` feature (on by

@@ -2,7 +2,6 @@
 //! an enum each variant explored with fresh fields; a value is allowed when
 //! each field is what `fresh` assumes of it.
 
-use crate::message::binding;
 use crate::read::{Body, Field, Item, Shape, unraw};
 use crate::{ASSUME, CHOOSE, SYMBOLIC};
 use std::fmt::Write as _;
@@ -125,6 +124,30 @@ fn fresh_body(path: &str, body: &Body, pattern: &str) -> String {
                 parts.push(local);
             }
             format!("{code} {path}({})", parts.join(", "))
+        }
+    }
+}
+
+/// A pattern for `path` that binds each field of `body` to a local of its
+/// own (`__field0`, ..), and those locals in order.
+fn binding(path: &str, body: &Body) -> (String, Vec<String>) {
+    let local = |index: usize| format!("__field{index}");
+    match body {
+        Body::Unit => (path.to_string(), Vec::new()),
+        Body::Named(fields) => {
+            let locals: Vec<String> = (0..fields.len()).map(local).collect();
+            let parts: Vec<String> = fields
+                .iter()
+                .zip(&locals)
+                .map(|(field, local)| {
+                    format!("{}: {local}", field.name.as_deref().unwrap_or_default())
+                })
+                .collect();
+            (format!("{path} {{ {} }}", parts.join(", ")), locals)
+        }
+        Body::Tuple(fields) => {
+            let locals: Vec<String> = (0..fields.len()).map(local).collect();
+            (format!("{path}({})", locals.join(", ")), locals)
         }
     }
 }
