@@ -65,7 +65,7 @@ impl Failed {
 /// The telemetry `options` name, if any: `tracer: {start, attribute, event,
 /// end}` and `meter: {add, record}`, and the span the story or the host
 /// runs in, `parentSpan` (a context), which what it starts continues.
-pub struct Telemetry {
+pub(crate) struct Telemetry {
     tracer: Option<JsTracer>,
     meter: Option<JsMeter>,
     parent: Option<SpanContext>,
@@ -78,7 +78,7 @@ impl Telemetry {
     /// # Errors
     /// `INVALID`: one is not an object of those functions, or `parentSpan`
     /// not a span's context.
-    pub fn read(options: &JsValue) -> Result<Telemetry, JsValue> {
+    pub(crate) fn read(options: &JsValue) -> Result<Telemetry, JsValue> {
         let failed = Failed::default();
         let tracer = get(options, "tracer");
         let tracer = if tracer.is_undefined() {
@@ -113,7 +113,7 @@ impl Telemetry {
 
     /// The model a story runs on, recording through them: and what a
     /// telemetry function failed with, which its run rejects with.
-    pub fn in_memory(self, mut model: InMemory) -> (InMemory, Failed) {
+    pub(crate) fn in_memory(self, mut model: InMemory) -> (InMemory, Failed) {
         if let Some(tracer) = self.tracer {
             model = model.tracer(tracer);
         }
@@ -128,7 +128,7 @@ impl Telemetry {
 
     /// The host, recording through them: and what a telemetry function
     /// failed with, which its operations fail with.
-    pub fn host(self, mut host: HostBuilder) -> (HostBuilder, Failed) {
+    pub(crate) fn host(self, mut host: HostBuilder) -> (HostBuilder, Failed) {
         if let Some(tracer) = self.tracer {
             host = host.tracer(tracer);
         }
@@ -144,7 +144,7 @@ impl Telemetry {
 
 /// A span's context for JavaScript: `{traceId, spanId, sampled}`, or
 /// `undefined` without one (nothing records the run's spans).
-pub fn context_js(context: Option<&SpanContext>) -> JsValue {
+pub(crate) fn context_js(context: Option<&SpanContext>) -> JsValue {
     context.map_or(JsValue::UNDEFINED, |context| {
         js::object(&[
             ("traceId", context.trace_id.as_str().into()),
@@ -156,7 +156,7 @@ pub fn context_js(context: Option<&SpanContext>) -> JsValue {
 
 /// A span's context from JavaScript, `{traceId, spanId, sampled}`: what a
 /// tracer's `start` answers, or what `fx.within` is given.
-pub fn context_of(answer: &JsValue) -> Result<SpanContext, JsValue> {
+pub(crate) fn context_of(answer: &JsValue) -> Result<SpanContext, JsValue> {
     let what = "a span's context has a";
     let trace_id = js::string(&get(answer, "traceId"), &format!("{what} traceId"))?;
     let span_id = js::string(&get(answer, "spanId"), &format!("{what} spanId"))?;

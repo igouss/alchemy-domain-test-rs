@@ -5,19 +5,19 @@ use alchemy_domain_test::host::{Host, SendOptions};
 use alchemy_domain_test::prelude::*;
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub enum AccountEvent {
+pub(super) enum AccountEvent {
     Deposited { amount: i64 },
     TransferSent { to: String, amount: i64 },
     TransferReceived { from: String, amount: i64 },
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Message)]
-pub struct Balance {
+pub(super) struct Balance {
     pub balance: i64,
 }
 
 #[derive(Block)]
-pub struct Account;
+pub(super) struct Account;
 
 impl Aggregate for Account {
     type State = Balance;
@@ -35,7 +35,7 @@ impl Aggregate for Account {
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
-pub struct Deposit {
+pub(super) struct Deposit {
     pub account: String,
     pub amount: i64,
 }
@@ -51,20 +51,20 @@ impl Handles<Deposit> for Account {
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub struct InsufficientFunds {
+pub(super) struct InsufficientFunds {
     pub balance: i64,
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
 #[command(rejection = InsufficientFunds)]
-pub struct TransferMoney {
+pub(super) struct TransferMoney {
     pub from: String,
     pub to: String,
     pub amount: i64,
 }
 
 /// Takes from one account what it gives the other.
-pub struct Transfer;
+pub(super) struct Transfer;
 
 impl Decision for Transfer {
     type Command = TransferMoney;
@@ -90,7 +90,7 @@ impl Decision for Transfer {
 
 /// Removes who a transfer came from.
 #[derive(Clone, Debug, PartialEq, Message, Block)]
-pub struct HideSender;
+pub(super) struct HideSender;
 
 impl Rewrite for HideSender {
     type Aggregate = Account;

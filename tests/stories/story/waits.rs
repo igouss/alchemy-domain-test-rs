@@ -4,12 +4,12 @@
 use super::*;
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub enum TallyEvent {
+pub(super) enum TallyEvent {
     Tallied { total: i64 },
 }
 
 #[derive(Debug, Block)]
-pub struct Tallies;
+pub(super) struct Tallies;
 
 impl Aggregate for Tallies {
     type State = i64;
@@ -21,7 +21,7 @@ impl Aggregate for Tallies {
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
-pub struct Tally {
+pub(super) struct Tally {
     pub id: String,
 }
 
@@ -37,7 +37,7 @@ impl Handles<Tally> for Tallies {
 
 #[derive(Debug, View)]
 #[view(state = Total, sources(Tallies))]
-pub struct TallyTotals;
+pub(super) struct TallyTotals;
 
 impl Folds<Tallies> for TallyTotals {
     fn fold(_: Total, fold: &Fold<'_, Tallies>) -> Total {
@@ -47,13 +47,13 @@ impl Folds<Tallies> for TallyTotals {
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub enum OrderEvent {
+pub(super) enum OrderEvent {
     OrderPlaced,
     OrderCounted { total: i64 },
 }
 
 #[derive(Debug, Block)]
-pub struct Order;
+pub(super) struct Order;
 
 impl Aggregate for Order {
     type State = ();
@@ -63,7 +63,7 @@ impl Aggregate for Order {
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
-pub struct PlaceOrder {
+pub(super) struct PlaceOrder {
     pub id: String,
 }
 
@@ -78,7 +78,7 @@ impl Handles<PlaceOrder> for Order {
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
-pub struct RecordCount {
+pub(super) struct RecordCount {
     pub id: String,
     pub total: i64,
 }
@@ -96,7 +96,7 @@ impl Handles<RecordCount> for Order {
 /// Counts each order, and records on the order the total the view then shows.
 #[derive(Policy)]
 #[policy(sources(Order))]
-pub struct CountOrders;
+pub(super) struct CountOrders;
 
 impl Reacts<Order> for CountOrders {
     fn reacts_to(event: &OrderEvent) -> bool {

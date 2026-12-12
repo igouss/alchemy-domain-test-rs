@@ -25,34 +25,33 @@ pub(crate) struct RunTelemetry {
 }
 
 impl RunTelemetry {
-    pub fn new(instruments: Instruments) -> Rc<RunTelemetry> {
+    pub(crate) fn new(instruments: Instruments) -> Rc<RunTelemetry> {
         Rc::new(RunTelemetry { instruments, open: RefCell::default(), closed: Cell::new(false) })
     }
 
     /// The span the story runs in, which what its steps start continues:
     /// `None` when it runs in none, or no tracer records spans.
-    pub fn story_span(&self) -> Option<&SpanContext> {
+    pub(crate) fn story_span(&self) -> Option<&SpanContext> {
         self.instruments.tracer.as_ref()?;
         self.instruments.continuing.as_ref()
     }
 
     /// Whether spans are recorded.
-    pub fn traces(&self) -> bool {
+    pub(crate) fn traces(&self) -> bool {
         self.instruments.tracer.is_some()
     }
 
     /// Whether a view's fold of an event is traced: unless the host said not.
-    pub fn traces_views(&self) -> bool {
+    pub(crate) fn traces_views(&self) -> bool {
         !self.instruments.untraced_views
     }
 
-    /// Whether anything is recorded: spans or metrics.
-    pub fn records(&self) -> bool {
+    pub(crate) fn records(&self) -> bool {
         self.instruments.tracer.is_some() || self.instruments.meter.is_some()
     }
 
     /// Start a span, described only when a tracer records it.
-    pub fn start(&self, describe: impl FnOnce() -> SpanStart) -> Option<ActiveSpan> {
+    pub(crate) fn start(&self, describe: impl FnOnce() -> SpanStart) -> Option<ActiveSpan> {
         let tracer = self.instruments.tracer.as_ref()?;
         let span = ActiveSpan::new(tracer.clone(), tracer.start(describe())?);
         self.open.borrow_mut().push(span.clone());
@@ -60,7 +59,12 @@ impl RunTelemetry {
     }
 
     /// End a span, if it is still open: each span ends once.
-    pub fn end(&self, span: Option<&ActiveSpan>, at: Moment, exit: impl FnOnce() -> SpanExit) {
+    pub(crate) fn end(
+        &self,
+        span: Option<&ActiveSpan>,
+        at: Moment,
+        exit: impl FnOnce() -> SpanExit,
+    ) {
         let Some(span) = span else {
             return;
         };
@@ -72,14 +76,13 @@ impl RunTelemetry {
     }
 
     /// Add one to a counter, its attributes made only when a meter records it.
-    pub fn count(&self, counter: Counter, attributes: impl FnOnce() -> MetricAttributes) {
+    pub(crate) fn count(&self, counter: Counter, attributes: impl FnOnce() -> MetricAttributes) {
         if let Some(meter) = &self.instruments.meter {
             meter.add(counter, 1, attributes());
         }
     }
 
-    /// Record an observation of a histogram.
-    pub fn observe(
+    pub(crate) fn observe(
         &self,
         histogram: Histogram,
         value: u64,
@@ -92,7 +95,7 @@ impl RunTelemetry {
 
     /// The run is dropped: every span still open ends as interrupted, and
     /// nothing is recorded after.
-    pub fn close(&self, at: Moment) {
+    pub(crate) fn close(&self, at: Moment) {
         self.closed.set(true);
         let open = std::mem::take(&mut *self.open.borrow_mut());
         for span in open {
@@ -101,7 +104,7 @@ impl RunTelemetry {
     }
 
     /// Whether the run was dropped.
-    pub fn closed(&self) -> bool {
+    pub(crate) fn closed(&self) -> bool {
         self.closed.get()
     }
 }
@@ -116,7 +119,6 @@ pub(crate) enum Ended {
     Ok,
     /// A saga run's rejection.
     Rejected(Val),
-    /// It ended interrupted.
     Interrupted,
     Died(Defect),
 }
@@ -169,7 +171,7 @@ pub(crate) struct TaskSpan {
 impl TaskSpan {
     /// A span for a run, when the run records anything: `describe` says how
     /// it starts, at the time its first task first runs.
-    pub fn new(
+    pub(crate) fn new(
         telemetry: &Rc<RunTelemetry>,
         consumer: Consumer,
         describe: impl FnOnce(Timestamp) -> SpanStart + 'static,
@@ -187,24 +189,24 @@ impl TaskSpan {
     }
 
     /// One more task runs in it.
-    pub fn hold(&self) {
+    pub(crate) fn hold(&self) {
         self.tasks.set(self.tasks.get() + 1);
     }
 
     /// A task of it runs for the first time: it starts, unless another has.
-    pub fn open(&self, now: Moment) {
+    pub(crate) fn open(&self, now: Moment) {
         if let Some(describe) = self.describe.borrow_mut().take() {
             *self.active.borrow_mut() = self.telemetry.start(|| describe(now.into()));
         }
     }
 
     /// The span, once started (and only when a tracer records it).
-    pub fn active(&self) -> Option<ActiveSpan> {
+    pub(crate) fn active(&self) -> Option<ActiveSpan> {
         self.active.borrow().clone()
     }
 
     /// A task of it ended: the last one ends the span and records the run.
-    pub fn release(&self, now: Moment, ended: Ended) {
+    pub(crate) fn release(&self, now: Moment, ended: Ended) {
         {
             let mut worst = self.worst.borrow_mut();
             match (&*worst, &ended) {

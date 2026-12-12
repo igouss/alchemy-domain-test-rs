@@ -16,7 +16,7 @@ use wasm_bindgen::JsValue;
 /// part (`{"~redacted": value}`) is shown `<redacted>`, and compared by its
 /// value.
 #[derive(Clone)]
-pub struct JsVal {
+pub(crate) struct JsVal {
     /// The JSON text; empty for `undefined`.
     json: Rc<str>,
     /// How it is shown, made from the JSON the first time a report asks.
@@ -52,7 +52,7 @@ impl JsVal {
     ///
     /// # Errors
     /// When the value is not JSON data (a `BigInt`, a cycle, a function).
-    pub fn from_js(value: &JsValue) -> Result<JsVal, JsValue> {
+    pub(crate) fn from_js(value: &JsValue) -> Result<JsVal, JsValue> {
         let parts = js::snapshot(value)?;
         let json = parts.get(0).as_string().unwrap_or_default();
         let plain = match sealed::find_plain(&json) {
@@ -68,7 +68,7 @@ impl JsVal {
     ///
     /// # Errors
     /// `INVALID`: the value is not JSON data, or has no string `_tag`.
-    pub fn command(value: &JsValue) -> Result<JsVal, JsValue> {
+    pub(crate) fn command(value: &JsValue) -> Result<JsVal, JsValue> {
         let command = JsVal::from_js(value)?;
         if command.tag.is_none() {
             return Err(js::invalid(format!(
@@ -79,35 +79,35 @@ impl JsVal {
         Ok(command)
     }
 
-    pub fn undefined() -> JsVal {
+    pub(crate) fn undefined() -> JsVal {
         JsVal::kept("".into(), None)
     }
 
-    pub fn null() -> JsVal {
+    pub(crate) fn null() -> JsVal {
         JsVal::kept("null".into(), None)
     }
 
     /// A fresh copy of the value.
-    pub fn to_js(&self) -> JsValue {
+    pub(crate) fn to_js(&self) -> JsValue {
         js::revive(&self.json)
     }
 
-    pub fn json(&self) -> &str {
+    pub(crate) fn json(&self) -> &str {
         &self.json
     }
 
     /// The value's `_tag`, when it is an object that has a string one.
-    pub fn tag(&self) -> Option<&str> {
+    pub(crate) fn tag(&self) -> Option<&str> {
         self.tag.as_deref()
     }
 
     /// The value as upstream's `show` writes it: JSON.
-    pub fn show(&self) -> &str {
+    pub(crate) fn show(&self) -> &str {
         self.shown.show.get_or_init(|| js::shown(&self.json))
     }
 
     /// The value as upstream's `brief` writes it: `Incremented { by: 3 }`.
-    pub fn brief(&self) -> &str {
+    pub(crate) fn brief(&self) -> &str {
         self.shown.brief.get_or_init(|| js::briefly(&self.json))
     }
 }
@@ -147,7 +147,7 @@ impl fmt::Debug for JsVal {
 ///
 /// # Errors
 /// The value is not a `JsVal`.
-pub fn js_of<'a>(value: &'a Val, what: &str) -> Result<&'a JsVal, Fault> {
+pub(crate) fn js_of<'a>(value: &'a Val, what: &str) -> Result<&'a JsVal, Fault> {
     value
         .downcast_ref::<JsVal>()
         .ok_or_else(|| Fault::new(format!("{what} is not a JavaScript value: {value:?}")))
@@ -158,16 +158,15 @@ pub fn js_of<'a>(value: &'a Val, what: &str) -> Result<&'a JsVal, Fault> {
 /// back as upstream's does. Two are equal when they read the same, as
 /// upstream compares `String(defect)`.
 #[derive(Clone)]
-pub struct Thrown(JsValue);
+pub(crate) struct Thrown(JsValue);
 
 impl Thrown {
     /// The defect `error` is: it says `String(error)`, and carries `error`.
-    pub fn defect(error: JsValue) -> Defect {
+    pub(crate) fn defect(error: JsValue) -> Defect {
         Defect::with_value(js::describe(&error), Thrown(error))
     }
 
-    /// The value thrown.
-    pub fn value(&self) -> &JsValue {
+    pub(crate) fn value(&self) -> &JsValue {
         &self.0
     }
 }

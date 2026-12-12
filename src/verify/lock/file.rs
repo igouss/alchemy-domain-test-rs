@@ -17,7 +17,7 @@ pub(super) struct Entry {
 
 impl Entry {
     /// Whether the two are written the same, but for what a formatter changes.
-    pub fn written_as(&self, other: &Entry) -> bool {
+    pub(super) fn written_as(&self, other: &Entry) -> bool {
         normal(&self.source) == normal(&other.source)
     }
 }

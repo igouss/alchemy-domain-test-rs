@@ -17,7 +17,7 @@ use wasm_bindgen::{JsCast, JsValue};
 type Called = Pin<Box<dyn Future<Output = Result<Exit<Val, Val>, Fault>>>>;
 
 /// The adapter of one operation.
-pub struct Adapting {
+pub(crate) struct Adapting {
     pub operation: OperationRef,
     call: Function,
     /// `call` records each call's span and count itself: it is given the
@@ -28,7 +28,7 @@ pub struct Adapting {
 impl Adapting {
     /// The adapter, for the runtime: given the arguments, and the span of
     /// the task making the call when the adapter observes its calls.
-    pub fn adapter(&self) -> OperationAdapter {
+    pub(crate) fn adapter(&self) -> OperationAdapter {
         let call = self.call.clone();
         let operation = Name::from(self.operation.full_name());
         let call = move |args, span| -> Called {
@@ -48,7 +48,11 @@ impl Adapting {
 /// # Errors
 /// `INVALID`: an adapter of the wrong shape, for an operation the model
 /// does not declare, or for one the story stubs.
-pub fn read(def: &ModelDef, options: &JsValue, stubbed: &[bool]) -> Result<Vec<Adapting>, JsValue> {
+pub(crate) fn read(
+    def: &ModelDef,
+    options: &JsValue,
+    stubbed: &[bool],
+) -> Result<Vec<Adapting>, JsValue> {
     let adapters = get(options, "adapters");
     if adapters.is_undefined() {
         return Ok(Vec::new());

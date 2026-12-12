@@ -6,7 +6,7 @@ use js_sys::Function;
 use wasm_bindgen::JsValue;
 
 /// A rewrite of one of the model's aggregates.
-pub struct RewriteDef {
+pub(crate) struct RewriteDef {
     pub name: Name,
     pub aggregate: Name,
     /// It removes the instance.
@@ -20,7 +20,7 @@ pub struct RewriteDef {
 }
 
 /// A compaction of one of the model's aggregates.
-pub struct CompactionDef {
+pub(crate) struct CompactionDef {
     pub name: Name,
     pub aggregate: Name,
     /// `(state, {id, version})` to the roll-up's events.

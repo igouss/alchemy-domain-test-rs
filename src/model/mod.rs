@@ -74,7 +74,6 @@ pub(crate) struct ModelDef {
     /// time) its name: an aggregate that lists it, or a decision.
     pub commands: HashMap<Key, Decides>,
     pub sagas: Vec<SagaSpec>,
-    /// The rewrites that may run.
     pub rewrites: Vec<RewriteSpec>,
     pub compactions: Vec<CompactionSpec>,
     /// The external operations a model defined at run time calls: a typed
@@ -112,7 +111,7 @@ pub(crate) struct ModelRule {
 
 impl ModelDef {
     /// A model named `name` with nothing hosted yet.
-    pub fn new(name: String) -> ModelDef {
+    pub(crate) fn new(name: String) -> ModelDef {
         ModelDef {
             name,
             aggregates: Vec::new(),
@@ -133,7 +132,7 @@ impl ModelDef {
     }
 
     /// Index who consumes each origin's events, once everything is hosted.
-    pub fn index_consumers(&mut self) {
+    pub(crate) fn index_consumers(&mut self) {
         let mut consumers: HashMap<Origin, Consumers> = HashMap::new();
         for (v, view) in self.views.iter().enumerate() {
             for (s, source) in view.sources.iter().enumerate() {
@@ -156,46 +155,44 @@ impl ModelDef {
         self.consumers = consumers;
     }
 
-    /// Who consumes the events of `origin`.
-    pub fn consumers(&self, origin: &Origin) -> &Consumers {
+    pub(crate) fn consumers(&self, origin: &Origin) -> &Consumers {
         const NONE: &Consumers =
             &Consumers { views: Vec::new(), projections: Vec::new(), policies: Vec::new() };
         self.consumers.get(origin).unwrap_or(NONE)
     }
 
-    pub fn aggregate(&self, name: &str) -> Option<&AggregateSpec> {
+    pub(crate) fn aggregate(&self, name: &str) -> Option<&AggregateSpec> {
         self.aggregates.iter().find(|a| a.name == name)
     }
-    /// The place of the aggregate of this name.
-    pub fn aggregate_index(&self, name: &str) -> Option<usize> {
+    pub(crate) fn aggregate_index(&self, name: &str) -> Option<usize> {
         self.aggregates.iter().position(|a| a.name == name)
     }
-    pub fn view(&self, name: &str) -> Option<&ViewSpec> {
+    pub(crate) fn view(&self, name: &str) -> Option<&ViewSpec> {
         self.views.iter().find(|v| v.name == name)
     }
     /// Whether a run keeps what a rewrite replays: every delivery to the
     /// views and projections, and every input each projection was given.
     /// Only a rewrite the model lists runs, so a model that lists none
     /// never reads them.
-    pub fn keeps_journal(&self) -> bool {
+    pub(crate) fn keeps_journal(&self) -> bool {
         !self.rewrites.is_empty()
     }
 
     /// Whether a run keeps the first event each view key folded from each
     /// aggregate stream: only a compaction's roll-up reads it, and only a
     /// compaction the model lists runs.
-    pub fn keeps_folds(&self) -> bool {
+    pub(crate) fn keeps_folds(&self) -> bool {
         !self.compactions.is_empty()
     }
 
     /// The model's rules of one kind, in the order they were declared.
-    pub fn rules(&self, kind: RuleKind) -> impl Iterator<Item = &ModelRule> {
+    pub(crate) fn rules(&self, kind: RuleKind) -> impl Iterator<Item = &ModelRule> {
         self.rules.iter().filter(move |rule| rule.kind == kind)
     }
 
     /// Every rule, as it is written: its id, its kind and its text. Each aggregate's
     /// invariants and transitions, each decision's transitions, and the model's own rules.
-    pub fn written(&self) -> impl Iterator<Item = (&RuleId, RuleKind, &str)> {
+    pub(crate) fn written(&self) -> impl Iterator<Item = (&RuleId, RuleKind, &str)> {
         let aggregates = self.aggregates.iter().flat_map(|aggregate| {
             let invariants = (aggregate.invariants.iter())
                 .map(|rule| (&rule.id, RuleKind::Invariant, &*rule.source));
@@ -228,37 +225,37 @@ impl ModelDef {
     }
 
     /// The place of the model's aggregate `key` finds, or why there is none.
-    pub fn aggregate_of(&self, key: &Key) -> Result<usize, NotInModel> {
+    pub(crate) fn aggregate_of(&self, key: &Key) -> Result<usize, NotInModel> {
         self.find(BlockKind::Aggregate, &self.aggregates, |a| (&a.name, a.ty), key)
     }
 
     /// The model's view `key` finds, or why there is none.
-    pub fn view_of(&self, key: &Key) -> Result<&ViewSpec, NotInModel> {
+    pub(crate) fn view_of(&self, key: &Key) -> Result<&ViewSpec, NotInModel> {
         Ok(&self.views[self.view_at(key)?])
     }
 
     /// The place of the model's view `key` finds, or why there is none.
-    pub fn view_at(&self, key: &Key) -> Result<usize, NotInModel> {
+    pub(crate) fn view_at(&self, key: &Key) -> Result<usize, NotInModel> {
         self.find(BlockKind::View, &self.views, |v| (&v.name, v.ty), key)
     }
 
     /// The place of the model's saga `key` finds, or why there is none.
-    pub fn saga_of(&self, key: &Key) -> Result<usize, NotInModel> {
+    pub(crate) fn saga_of(&self, key: &Key) -> Result<usize, NotInModel> {
         self.find(BlockKind::Saga, &self.sagas, |s| (&s.name, s.ty), key)
     }
 
     /// The place of the model's query `key` finds, or why there is none.
-    pub fn query_of(&self, key: &Key) -> Result<usize, NotInModel> {
+    pub(crate) fn query_of(&self, key: &Key) -> Result<usize, NotInModel> {
         self.find(BlockKind::Query, &self.queries, |q| (&q.name, q.ty), key)
     }
 
     /// The place of the model's stream `key` finds, or why there is none.
-    pub fn stream_of(&self, key: &Key) -> Result<usize, NotInModel> {
+    pub(crate) fn stream_of(&self, key: &Key) -> Result<usize, NotInModel> {
         self.find(BlockKind::Stream, &self.streams, |s| (&s.name, s.ty), key)
     }
 
     /// What decides a command, or why nothing does.
-    pub fn command(&self, key: &Key) -> Result<DecidedBy, NotInModel> {
+    pub(crate) fn command(&self, key: &Key) -> Result<DecidedBy, NotInModel> {
         self.commands.get(key).map(|decides| decides.by).ok_or_else(|| NotInModel::Undecided {
             model: self.name.clone(),
             command: key.name.clone(),
@@ -277,12 +274,10 @@ impl ModelDef {
         }
     }
 
-    /// The model has no block of this kind and name.
-    pub fn absent(&self, kind: BlockKind, name: &str) -> NotInModel {
+    pub(crate) fn absent(&self, kind: BlockKind, name: &str) -> NotInModel {
         NotInModel::Absent { model: self.name.clone(), kind, name: Name::new(name) }
     }
 
-    /// The model's block of this kind and name is of another type.
     fn other_type(&self, kind: BlockKind, name: &str) -> NotInModel {
         NotInModel::OtherType { model: self.name.clone(), kind, name: Name::new(name) }
     }

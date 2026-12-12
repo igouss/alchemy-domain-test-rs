@@ -7,14 +7,14 @@ use alchemy_domain_test::rewrite::Batch;
 use std::cell::RefCell;
 
 #[derive(Clone, Debug, Default, PartialEq, Message)]
-pub struct BookState {
+pub(super) struct BookState {
     pub balance: i64,
     pub opened: bool,
     pub closed: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub enum BookEvent {
+pub(super) enum BookEvent {
     BookOpened { brought_forward: i64, balance_after: i64 },
     Posted { amount: i64, balance_after: i64 },
     BookClosed { balance: i64, next: String },
@@ -22,7 +22,7 @@ pub enum BookEvent {
 }
 
 #[derive(Debug, Block)]
-pub struct Book;
+pub(super) struct Book;
 impl Aggregate for Book {
     type State = BookState;
     type Event = BookEvent;
@@ -42,7 +42,7 @@ impl Aggregate for Book {
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
-pub struct OpenBook {
+pub(super) struct OpenBook {
     pub book_id: String,
     pub brought_forward: i64,
 }
@@ -63,11 +63,11 @@ impl Handles<OpenBook> for Book {
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub struct BookIsClosed;
+pub(super) struct BookIsClosed;
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
 #[command(rejection = BookIsClosed)]
-pub struct Post {
+pub(super) struct Post {
     pub book_id: String,
     pub amount: i64,
 }
@@ -85,7 +85,7 @@ impl Handles<Post> for Book {
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
-pub struct CloseBook {
+pub(super) struct CloseBook {
     pub book_id: String,
     pub next: String,
 }
@@ -103,7 +103,7 @@ impl Handles<CloseBook> for Book {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Message)]
-pub struct Lines {
+pub(super) struct Lines {
     pub balance: i64,
     pub entries: u32,
     pub closed: bool,
@@ -111,7 +111,7 @@ pub struct Lines {
 
 #[derive(Debug, View)]
 #[view(state = Lines, sources(Book))]
-pub struct Statement;
+pub(super) struct Statement;
 impl Folds<Book> for Statement {
     fn fold(statement: Lines, fold: &Fold<'_, Book>) -> Lines {
         match fold.event {
@@ -132,7 +132,7 @@ impl Folds<Book> for Statement {
 /// Opens the book a closed one names, with its balance brought forward.
 #[derive(Debug, Policy)]
 #[policy(sources(Book))]
-pub struct OpenNextBook;
+pub(super) struct OpenNextBook;
 impl Reacts<Book> for OpenNextBook {
     fn reacts_to(event: &BookEvent) -> bool {
         matches!(event, BookEvent::BookClosed { .. })
@@ -146,7 +146,7 @@ impl Reacts<Book> for OpenNextBook {
 
 /// Rolls a book's history up into one event that carries its state.
 #[derive(Debug, Block)]
-pub struct ArchiveBook;
+pub(super) struct ArchiveBook;
 impl Compaction for ArchiveBook {
     type Aggregate = Book;
     fn rollup(book: &BookState, _: &str, _: u64) -> Vec<BookEvent> {
@@ -158,7 +158,7 @@ impl Compacts<ArchiveBook> for ArchiveBook {}
 /// Archives a book as it closes.
 #[derive(Debug, Policy)]
 #[policy(sources(Book))]
-pub struct ArchiveClosedBook;
+pub(super) struct ArchiveClosedBook;
 impl Reacts<Book> for ArchiveClosedBook {
     fn reacts_to(event: &BookEvent) -> bool {
         matches!(event, BookEvent::BookClosed { .. })
@@ -171,9 +171,8 @@ impl Reacts<Book> for ArchiveClosedBook {
     }
 }
 
-/// Removes a book.
 #[derive(Clone, Debug, PartialEq, Message, Block)]
-pub struct DropBook;
+pub(super) struct DropBook;
 impl Rewrite for DropBook {
     type Aggregate = Book;
     const DELETES: bool = true;
@@ -181,7 +180,7 @@ impl Rewrite for DropBook {
 
 /// Names another book as the one a closed book opens next.
 #[derive(Clone, Debug, PartialEq, Message, Block)]
-pub struct RenameNext {
+pub(super) struct RenameNext {
     pub next: String,
 }
 impl Rewrite for RenameNext {

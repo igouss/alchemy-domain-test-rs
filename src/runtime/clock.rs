@@ -10,7 +10,7 @@ use std::time::Duration;
 pub(crate) struct Moment(i64);
 
 impl Moment {
-    pub const fn from_millis(millis: i64) -> Moment {
+    pub(crate) const fn from_millis(millis: i64) -> Moment {
         Moment(millis)
     }
 
@@ -19,18 +19,18 @@ impl Moment {
     /// # Panics
     /// On a symbolic `at`, as [`Timestamp::millis`] does.
     #[track_caller]
-    pub fn of(at: Timestamp) -> Moment {
+    pub(crate) fn of(at: Timestamp) -> Moment {
         Moment(at.millis())
     }
 
     /// The moment `by` later: held at the last millisecond rather than past it.
-    pub fn saturating_add(self, by: Duration) -> Moment {
+    pub(crate) fn saturating_add(self, by: Duration) -> Moment {
         Moment(self.0.saturating_add(millis(by)))
     }
 
     /// The time from `earlier` to this one: none when `earlier` is the
     /// later, as with std's `Instant::duration_since`.
-    pub fn duration_since(self, earlier: Moment) -> Duration {
+    pub(crate) fn duration_since(self, earlier: Moment) -> Duration {
         Duration::from_millis(u64::try_from(self.0.saturating_sub(earlier.0)).unwrap_or(0))
     }
 }

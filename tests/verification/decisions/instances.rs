@@ -12,7 +12,7 @@ use std::rc::Rc;
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
 #[command(rejection = InsufficientFunds)]
-pub struct Vouch {
+pub(super) struct Vouch {
     pub voucher: String,
     pub to: String,
     pub amount: i64,
@@ -20,7 +20,7 @@ pub struct Vouch {
 
 /// Credits an account on what another holds: it reads both, and records only
 /// on the one it credits.
-pub struct Voucher;
+pub(super) struct Voucher;
 
 impl Decision for Voucher {
     type Command = Vouch;
@@ -48,13 +48,13 @@ impl Decision for Voucher {
 
 /// The commits of each receipt a policy got back, in the order it got them.
 #[derive(Clone, Default)]
-pub struct Receipts(Rc<RefCell<Vec<Vec<String>>>>);
+pub(super) struct Receipts(Rc<RefCell<Vec<Vec<String>>>>);
 
 /// On every deposit, moves 10 of it to `a` and vouches 1 of it to `b`,
 /// keeping what each receipt says it committed.
 #[derive(Clone, Policy)]
 #[policy(sources(Account))]
-pub struct Forward(Receipts);
+pub(super) struct Forward(Receipts);
 
 impl Reacts<Account> for Forward {
     fn reacts_to(event: &AccountEvent) -> bool {
@@ -190,25 +190,25 @@ fn strings(texts: &[&str]) -> Vec<String> {
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub struct Stale {
+pub(super) struct Stale {
     pub version: u64,
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub struct Version {
+pub(super) struct Version {
     pub version: u64,
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
 #[command(rejection = Stale, reply = Version)]
-pub struct DepositAt {
+pub(super) struct DepositAt {
     pub account: String,
     pub version: u64,
     pub amount: i64,
 }
 
 /// Deposits only on the version the command expects, and replies the version after.
-pub struct Expecting;
+pub(super) struct Expecting;
 
 impl Decision for Expecting {
     type Command = DepositAt;
@@ -247,7 +247,7 @@ fn a_slot_is_read_at_its_version_and_replies_at_the_version_after() {
 
 /// The reply and the accounts' events of each receipt a policy got back.
 #[derive(Clone, Default)]
-pub struct Answers(Rc<RefCell<Vec<Receipt>>>);
+pub(super) struct Answers(Rc<RefCell<Vec<Receipt>>>);
 
 /// A receipt's reply and the accounts' events it committed.
 type Receipt = (Balance, Vec<AccountEvent>);
@@ -255,7 +255,7 @@ type Receipt = (Balance, Vec<AccountEvent>);
 /// On every deposit, moves 10 of it to `a`, keeping what the receipt answered.
 #[derive(Clone, Policy)]
 #[policy(sources(Account))]
-pub struct Move(Answers);
+pub(super) struct Move(Answers);
 
 impl Reacts<Account> for Move {
     fn reacts_to(event: &AccountEvent) -> bool {

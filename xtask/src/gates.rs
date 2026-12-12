@@ -116,7 +116,7 @@ fn check(tier: Tier, gate: &mut Gate) -> Fallible<()> {
         ),
     )?;
     gate.record("doc", doc())?;
-    gate.record("public-api", api::differences().map(|found| Outcome::found(found, "SOUND")))?;
+    gate.record("public-api", api::check())?;
     if tier == Tier::Full {
         if wasm::run(gate)? {
             gate.record(
@@ -146,14 +146,14 @@ fn check(tier: Tier, gate: &mut Gate) -> Fallible<()> {
 }
 
 /// The refusals' fixtures, each refused as kept.
-fn refused() -> Fallible<Outcome> {
+pub(crate) fn refused() -> Fallible<Outcome> {
     refusals::check().map(|(found, fixtures)| counted(found, fixtures, "fixtures", "SOUND"))
 }
 
-/// `cargo xtask refusals`: the refusals' check alone, its line as the gate says it.
-pub(crate) fn refusals_only() -> Fallible<bool> {
+/// `cargo xtask <check>`: one check alone, its lines as the gate says them.
+pub(crate) fn alone(name: &'static str, outcome: Fallible<Outcome>) -> Fallible<bool> {
     let mut gate = Gate::default();
-    gate.record("refusals", refused())?;
+    gate.record(name, outcome)?;
     Ok(gate.failed.is_empty())
 }
 

@@ -9,12 +9,12 @@ use std::rc::Rc;
 use std::time::Duration;
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub enum AccountEvent {
+pub(crate) enum AccountEvent {
     Deposited { note: String },
 }
 
 #[derive(Debug, Block)]
-pub struct Account;
+pub(crate) struct Account;
 
 impl Aggregate for Account {
     type State = ();
@@ -24,7 +24,7 @@ impl Aggregate for Account {
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
-pub struct Deposit {
+pub(crate) struct Deposit {
     pub id: String,
     pub note: String,
 }
@@ -43,7 +43,7 @@ impl Handles<Deposit> for Account {
 /// and flow.
 #[derive(Debug, Policy)]
 #[policy(sources(Account))]
-pub struct Mirror;
+pub(crate) struct Mirror;
 
 impl Reacts<Account> for Mirror {
     async fn react(&self, cx: Effects, trigger: Trigger<Account>) {
@@ -61,14 +61,14 @@ impl Reacts<Account> for Mirror {
 
 /// The last command each account's key folded, and its flow.
 #[derive(Clone, Debug, Default, PartialEq, Message)]
-pub struct LastFolded {
+pub(crate) struct LastFolded {
     pub command_id: String,
     pub correlation_id: String,
 }
 
 #[derive(Debug, View)]
 #[view(state = LastFolded, sources(Account))]
-pub struct Folded;
+pub(crate) struct Folded;
 
 impl Folds<Account> for Folded {
     fn fold(_: LastFolded, fold: &Fold<'_, Account>) -> LastFolded {
@@ -122,13 +122,13 @@ fn history_is_a_flow_of_its_own() {
 /// Every deposit, as one key folded it: the key, the account it came from,
 /// its number on the account's stream and the day it was committed.
 #[derive(Clone, Debug, Default, PartialEq, Message)]
-pub struct Stamps {
+pub(crate) struct Stamps {
     pub seen: Vec<String>,
 }
 
 #[derive(Debug, View)]
 #[view(state = Stamps, sources(Account))]
-pub struct Stamped;
+pub(crate) struct Stamped;
 
 impl Folds<Account> for Stamped {
     fn keys(_: &Ref<Account>, _: &AccountEvent, (): &()) -> Vec<To> {
@@ -169,7 +169,7 @@ fn a_fold_carries_its_key_source_sequence_number_and_commit_time() {
 /// stream and the day it was committed.
 #[derive(Debug, Policy)]
 #[policy(sources(Account))]
-pub struct Stamp;
+pub(crate) struct Stamp;
 
 impl Reacts<Account> for Stamp {
     async fn react(&self, cx: Effects, trigger: Trigger<Account>) {
@@ -207,7 +207,7 @@ fn a_trigger_carries_its_events_sequence_number_and_commit_time() {
 /// Passes each deposit on, emitted.
 #[derive(Debug, View)]
 #[view(event = AccountEvent, sources(Account))]
-pub struct Echo;
+pub(crate) struct Echo;
 
 impl Folds<Account> for Echo {
     fn fold((): (), _: &Fold<'_, Account>) {}
@@ -219,7 +219,7 @@ impl Folds<Account> for Echo {
 /// Notes on `echoed` the command and flow of what the echo emits for the mirror.
 #[derive(Debug, Policy)]
 #[policy(sources(Emitted<Echo>))]
-pub struct NoteEcho;
+pub(crate) struct NoteEcho;
 
 impl Reacts<Emitted<Echo>> for NoteEcho {
     async fn react(&self, cx: Effects, trigger: Trigger<Emitted<Echo>>) {
@@ -256,7 +256,7 @@ fn a_trigger_a_view_emitted_carries_the_command_and_the_flow_its_key_folded() {
 
 /// Rolls an account up into one deposit.
 #[derive(Debug, Block)]
-pub struct RollUp;
+pub(crate) struct RollUp;
 
 impl Compaction for RollUp {
     type Aggregate = Account;
@@ -269,12 +269,12 @@ impl Compacts<RollUp> for RollUp {}
 
 /// The command and the flow of each event a projection was given.
 #[derive(Default)]
-pub struct Given(RefCell<Vec<(String, String)>>);
+pub(crate) struct Given(RefCell<Vec<(String, String)>>);
 
 /// Keeps the command and the flow of every account event.
 #[derive(Projection)]
 #[projection(sources(Account))]
-pub struct Flows {
+pub(crate) struct Flows {
     given: Rc<Given>,
 }
 

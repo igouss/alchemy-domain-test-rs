@@ -4,13 +4,13 @@
 use super::*;
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub enum DoorEvent {
+pub(super) enum DoorEvent {
     CodeRequested { code: String },
     CodeOutcome { outcome: String },
 }
 
 #[derive(Debug, Block)]
-pub struct Door;
+pub(super) struct Door;
 
 impl Aggregate for Door {
     type State = ();
@@ -20,7 +20,7 @@ impl Aggregate for Door {
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
-pub struct RequestCode {
+pub(super) struct RequestCode {
     pub id: String,
     pub code: String,
 }
@@ -36,7 +36,7 @@ impl Handles<RequestCode> for Door {
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
-pub struct RecordOutcome {
+pub(super) struct RecordOutcome {
     pub id: String,
     pub outcome: String,
 }
@@ -53,17 +53,17 @@ impl Handles<RecordOutcome> for Door {
 
 /// The keypad's one operation (upstream's `Keypad.setCode`).
 #[derive(Clone, Debug, PartialEq, Message)]
-pub struct SetCode {
+pub(super) struct SetCode {
     pub code: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub struct CodeSet {
+pub(super) struct CodeSet {
     pub code_id: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub enum KeypadError {
+pub(super) enum KeypadError {
     LockOffline,
     CodeTaken { code: String },
 }
@@ -78,7 +78,7 @@ impl Operation for SetCode {
 /// Sets each requested code on the lock, and records how that went.
 #[derive(Policy)]
 #[policy(sources(Door))]
-pub struct SetCodeOnLock;
+pub(super) struct SetCodeOnLock;
 
 impl Reacts<Door> for SetCodeOnLock {
     fn reacts_to(event: &DoorEvent) -> bool {

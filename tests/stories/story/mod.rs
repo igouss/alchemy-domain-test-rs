@@ -16,7 +16,7 @@ use alchemy_domain_test::prelude::*;
 use std::time::Duration;
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub enum CounterEvent {
+pub(crate) enum CounterEvent {
     Incremented { by: i64, total: i64 },
     Capped,
     WasReset { by: String },
@@ -24,13 +24,13 @@ pub enum CounterEvent {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Message)]
-pub struct CounterState {
+pub(crate) struct CounterState {
     pub total: i64,
     pub capped: bool,
 }
 
 #[derive(Debug, Block)]
-pub struct Counter;
+pub(crate) struct Counter;
 
 impl Aggregate for Counter {
     type State = CounterState;
@@ -48,19 +48,19 @@ impl Aggregate for Counter {
 
 /// What `Increment` and `ResetCounter` reply, and what `Totals` keeps.
 #[derive(Clone, Debug, Default, PartialEq, Message)]
-pub struct Total {
+pub(crate) struct Total {
     pub total: i64,
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
 #[command(rejection = TooBig, reply = Total)]
-pub struct Increment {
+pub(crate) struct Increment {
     pub id: String,
     pub by: i64,
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub struct TooBig {
+pub(crate) struct TooBig {
     pub max: i64,
 }
 
@@ -84,7 +84,7 @@ impl Handles<Increment> for Counter {
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
-pub struct Cap {
+pub(crate) struct Cap {
     pub id: String,
 }
 
@@ -100,16 +100,16 @@ impl Handles<Cap> for Counter {
 
 /// Who is operating a counter: provided as a session middleware would, read by `decide`.
 #[derive(Clone, Debug, PartialEq, Message)]
-pub struct Operator(pub String);
+pub(crate) struct Operator(pub String);
 
 impl RequestContext for Operator {}
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub struct NotAnOperator;
+pub(crate) struct NotAnOperator;
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
 #[command(context = Operator, rejection = NotAnOperator, reply = Total)]
-pub struct ResetCounter {
+pub(crate) struct ResetCounter {
     pub id: String,
 }
 
@@ -134,7 +134,7 @@ impl Handles<ResetCounter> for Counter {
 
 /// Never rejects, so it can be scheduled.
 #[derive(Clone, Debug, PartialEq, Message, Command)]
-pub struct Remind {
+pub(crate) struct Remind {
     pub id: String,
 }
 
@@ -150,7 +150,7 @@ impl Handles<Remind> for Counter {
 
 #[derive(Debug, View)]
 #[view(state = Total, sources(Counter))]
-pub struct Totals;
+pub(crate) struct Totals;
 
 impl Folds<Counter> for Totals {
     fn fold(totals: Total, fold: &Fold<'_, Counter>) -> Total {
@@ -163,14 +163,14 @@ impl Folds<Counter> for Totals {
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub struct Logged {
+pub(crate) struct Logged {
     pub by: i64,
 }
 
 /// A view without state that maps events.
 #[derive(Debug, View)]
 #[view(event = Logged, sources(Counter))]
-pub struct History;
+pub(crate) struct History;
 
 impl Folds<Counter> for History {
     fn emit(fold: &Fold<'_, Counter>, (): &(), (): &()) -> Vec<Logged> {
@@ -185,12 +185,12 @@ impl Folds<Counter> for History {
 // policy listening to a view.
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub enum MoveEvent {
+pub(crate) enum MoveEvent {
     Moved { from: String, to: String, amount: i64 },
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
-pub struct MakeMove {
+pub(crate) struct MakeMove {
     pub id: String,
     pub from: String,
     pub to: String,
@@ -198,7 +198,7 @@ pub struct MakeMove {
 }
 
 #[derive(Debug, Block)]
-pub struct Move;
+pub(crate) struct Move;
 
 impl Aggregate for Move {
     type State = ();
@@ -219,12 +219,12 @@ impl Handles<MakeMove> for Move {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Message)]
-pub struct Balance {
+pub(crate) struct Balance {
     pub balance: i64,
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub struct Flowed {
+pub(crate) struct Flowed {
     pub direction: String,
     pub amount: i64,
 }
@@ -233,7 +233,7 @@ pub struct Flowed {
 /// from through the `out` route, and the one it is to through `in`.
 #[derive(Debug, View)]
 #[view(state = Balance, event = Flowed, sources(Move))]
-pub struct Flows;
+pub(crate) struct Flows;
 
 impl Folds<Move> for Flows {
     fn keys(_: &Ref<Move>, MoveEvent::Moved { from, to, .. }: &MoveEvent, (): &()) -> Vec<To> {
@@ -254,14 +254,14 @@ impl Folds<Move> for Flows {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Message)]
-pub struct Standing {
+pub(crate) struct Standing {
     pub rich: bool,
 }
 
 /// Consumes Flows' events with Flows' state after each.
 #[derive(Debug, View)]
 #[view(state = Standing, sources(Emitted<Flows>))]
-pub struct Rich;
+pub(crate) struct Rich;
 
 impl Folds<Emitted<Flows>> for Rich {
     fn fold(_: Standing, fold: &Fold<'_, Emitted<Flows>>) -> Standing {
@@ -271,7 +271,7 @@ impl Folds<Emitted<Flows>> for Rich {
 
 #[derive(Debug, Policy)]
 #[policy(sources(Emitted<Flows>))]
-pub struct CapWhenOverdrawn;
+pub(crate) struct CapWhenOverdrawn;
 
 impl Reacts<Emitted<Flows>> for CapWhenOverdrawn {
     async fn react(&self, cx: Effects, trigger: Trigger<Emitted<Flows>>) {
@@ -283,17 +283,17 @@ impl Reacts<Emitted<Flows>> for CapWhenOverdrawn {
 
 /// The approval system's one operation (upstream's `Approval.check`).
 #[derive(Clone, Debug, PartialEq, Message)]
-pub struct Check {
+pub(crate) struct Check {
     pub total: i64,
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub struct Approved {
+pub(crate) struct Approved {
     pub ok: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub struct ApprovalUnavailable;
+pub(crate) struct ApprovalUnavailable;
 
 impl Operation for Check {
     const SYSTEM: &'static str = "Approval";
@@ -306,7 +306,7 @@ impl Operation for Check {
 /// an answer, the counter stays uncapped.
 #[derive(Debug, Policy)]
 #[policy(sources(Counter))]
-pub struct CapWhenLarge;
+pub(crate) struct CapWhenLarge;
 
 impl Reacts<Counter> for CapWhenLarge {
     fn reacts_to(event: &CounterEvent) -> bool {
@@ -325,7 +325,7 @@ impl Reacts<Counter> for CapWhenLarge {
 /// An hour after a counter is capped, remind someone.
 #[derive(Debug, Policy)]
 #[policy(sources(Counter))]
-pub struct RemindWhenCapped;
+pub(crate) struct RemindWhenCapped;
 
 impl Reacts<Counter> for RemindWhenCapped {
     fn reacts_to(event: &CounterEvent) -> bool {

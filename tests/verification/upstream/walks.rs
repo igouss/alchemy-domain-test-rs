@@ -7,18 +7,18 @@ use alchemy_domain_test::story::ScriptStep;
 use alchemy_domain_test::verify::{Report, RuleId, Standing};
 
 #[derive(Clone, Debug, Default, PartialEq, Message)]
-pub struct Rung {
+pub(super) struct Rung {
     pub rung: i64,
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub enum ClimberEvent {
+pub(super) enum ClimberEvent {
     Climbed,
     Rested,
 }
 
 #[derive(Block)]
-pub struct Climber;
+pub(super) struct Climber;
 
 impl Aggregate for Climber {
     type State = Rung;
@@ -33,7 +33,7 @@ impl Aggregate for Climber {
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
-pub struct Climb {
+pub(super) struct Climb {
     pub id: String,
 }
 
@@ -48,7 +48,7 @@ impl Handles<Climb> for Climber {
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
-pub struct Rest {
+pub(super) struct Rest {
     pub id: String,
 }
 
@@ -142,10 +142,10 @@ fn verifying_a_model_walks_it_unless_told_not_to() {
 
 /// Starts everything: each policy reacts to `Went`.
 #[derive(Debug, Block)]
-pub struct Start;
+pub(super) struct Start;
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub enum StartEvent {
+pub(super) enum StartEvent {
     Went,
 }
 
@@ -157,7 +157,7 @@ impl Aggregate for Start {
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
-pub struct Go;
+pub(super) struct Go;
 
 impl Handles<Go> for Start {
     fn target(_: &Go) -> String {
@@ -171,10 +171,10 @@ impl Handles<Go> for Start {
 
 /// A door: once it is closed, a knock is refused.
 #[derive(Debug, Block)]
-pub struct Door;
+pub(super) struct Door;
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub enum DoorEvent {
+pub(super) enum DoorEvent {
     Closed,
     Knocked,
 }
@@ -189,7 +189,7 @@ impl Aggregate for Door {
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
-pub struct Close;
+pub(super) struct Close;
 
 impl Handles<Close> for Door {
     fn target(_: &Close) -> String {
@@ -203,10 +203,10 @@ impl Handles<Close> for Door {
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
 #[command(rejection = Shut)]
-pub struct Knock;
+pub(super) struct Knock;
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub struct Shut;
+pub(super) struct Shut;
 
 impl Handles<Knock> for Door {
     fn target(_: &Knock) -> String {
@@ -220,7 +220,7 @@ impl Handles<Knock> for Door {
 
 #[derive(Debug, Default, Policy)]
 #[policy(sources(Start))]
-pub struct KnockDoor;
+pub(super) struct KnockDoor;
 
 impl Reacts<Start> for KnockDoor {
     async fn react(&self, cx: Effects, _: Trigger<Start>) {
@@ -230,7 +230,7 @@ impl Reacts<Start> for KnockDoor {
 
 #[derive(Debug, Default, Policy)]
 #[policy(sources(Start))]
-pub struct CloseDoor;
+pub(super) struct CloseDoor;
 
 impl Reacts<Start> for CloseDoor {
     async fn react(&self, cx: Effects, _: Trigger<Start>) {

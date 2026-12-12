@@ -107,7 +107,7 @@ fn a_scheduled_command_dies_with_the_defect() {
 static FOLDS: AtomicUsize = AtomicUsize::new(0);
 
 #[derive(Debug, Block)]
-pub struct Tally;
+pub(super) struct Tally;
 
 impl Aggregate for Tally {
     type State = Balance;
@@ -123,7 +123,7 @@ impl Aggregate for Tally {
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
-pub struct Tick {
+pub(super) struct Tick {
     pub tally: String,
 }
 

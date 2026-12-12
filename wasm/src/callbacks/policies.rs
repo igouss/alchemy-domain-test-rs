@@ -10,13 +10,17 @@ use wasm_bindgen::JsValue;
 
 /// The keys (and routes) a policy's `keyOf` sends a trigger to, as a
 /// view's do. `state` is a view source's state after the event.
-pub fn policy_keys(def: &ModelDef, policy: usize, keyed: &Keyed<'_>) -> Result<Vec<To>, Fault> {
+pub(crate) fn policy_keys(
+    def: &ModelDef,
+    policy: usize,
+    keyed: &Keyed<'_>,
+) -> Result<Vec<To>, Fault> {
     let policy = &def.policies[policy];
     routed_keys(&policy.name, policy.key_of.as_ref(), keyed)
 }
 
 /// Whether a policy reacts to an event: its tag is in `on`, and `reactsTo` holds.
-pub fn reacting(def: &ModelDef, policy: usize, event: &JsVal) -> Result<bool, Fault> {
+pub(crate) fn reacting(def: &ModelDef, policy: usize, event: &JsVal) -> Result<bool, Fault> {
     let policy = &def.policies[policy];
     let Some(reacts_to) = &policy.reacts_to else {
         return Ok(true);

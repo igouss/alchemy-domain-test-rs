@@ -75,14 +75,14 @@ fn a_decisions_rule_is_locked_as_it_is_written() {
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub enum PurseEvent {
+pub(super) enum PurseEvent {
     Paid { amount: i64 },
     Got { amount: i64 },
 }
 
 /// What a purse holds; it may go below zero.
 #[derive(Block)]
-pub struct Purse;
+pub(super) struct Purse;
 
 impl Aggregate for Purse {
     type State = i64;
@@ -97,14 +97,14 @@ impl Aggregate for Purse {
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
-pub struct PayWithFee {
+pub(super) struct PayWithFee {
     pub from: String,
     pub to: String,
     pub amount: i64,
 }
 
 /// Takes a fee of 1 that it gives no one: money is not conserved.
-pub struct Fee;
+pub(super) struct Fee;
 
 impl Decision for Fee {
     type Command = PayWithFee;
@@ -154,7 +154,7 @@ fn a_step_that_breaks_a_decisions_rule_is_found_with_its_story() {
 
 /// Who pays: provided by the caller.
 #[derive(Clone, Debug)]
-pub struct Payer {
+pub(super) struct Payer {
     pub purse: String,
 }
 
@@ -162,14 +162,14 @@ impl RequestContext for Payer {}
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
 #[command(context = Payer)]
-pub struct PayFor {
+pub(super) struct PayFor {
     pub from: String,
     pub to: String,
     pub amount: i64,
 }
 
 /// Pays from one purse into another, as much as the command says.
-pub struct Paying;
+pub(super) struct Paying;
 
 impl Decision for Paying {
     type Command = PayFor;
@@ -218,7 +218,7 @@ fn a_decisions_rule_reads_the_command_its_events_and_its_context() {
 
 /// Money in a till: nothing takes from it, or its rule is broken.
 #[derive(Block)]
-pub struct Till;
+pub(super) struct Till;
 
 impl Aggregate for Till {
     type State = i64;
@@ -236,13 +236,13 @@ impl Aggregate for Till {
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
-pub struct Take {
+pub(super) struct Take {
     pub till: String,
     pub amount: i64,
 }
 
 /// Takes from a till.
-pub struct Taking;
+pub(super) struct Taking;
 
 impl Decision for Taking {
     type Command = Take;
@@ -273,7 +273,7 @@ fn an_aggregates_rule_is_held_to_what_a_decision_records_with_its_command() {
 
 /// A jar: no step may put more than one thing in it.
 #[derive(Block)]
-pub struct Jar;
+pub(super) struct Jar;
 
 impl Aggregate for Jar {
     type State = i64;
@@ -291,7 +291,7 @@ impl Aggregate for Jar {
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
-pub struct Drop {
+pub(super) struct Drop {
     pub jar: String,
 }
 
@@ -306,7 +306,7 @@ impl Handles<Drop> for Jar {
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
-pub struct Pour {
+pub(super) struct Pour {
     pub jar: String,
 }
 

@@ -31,7 +31,7 @@ use alchemy_domain_test::dynamic::{
 use std::rc::Rc;
 
 /// The model a definition describes.
-pub fn model(def: &Rc<ModelDef>) -> ModelSpec {
+pub(crate) fn model(def: &Rc<ModelDef>) -> ModelSpec {
     let mut spec = ModelSpec::new(def.name.clone());
     for at in 0..def.aggregates.len() {
         spec = spec.aggregate(aggregate(def, at));

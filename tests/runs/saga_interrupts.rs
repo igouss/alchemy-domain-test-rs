@@ -8,14 +8,14 @@ use alchemy_domain_test::saga::SagaExpected;
 use alchemy_domain_test::story::{After, WhiteBox};
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub enum DoorEvent {
+pub(crate) enum DoorEvent {
     Opened,
     Stopped,
 }
 
 /// A door: opening it starts a run that waits; stopping it interrupts the run.
 #[derive(Debug, Block)]
-pub struct Door;
+pub(crate) struct Door;
 impl Aggregate for Door {
     type State = ();
     type Event = DoorEvent;
@@ -24,7 +24,7 @@ impl Aggregate for Door {
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
-pub struct Open {
+pub(crate) struct Open {
     pub id: String,
 }
 impl Handles<Open> for Door {
@@ -38,7 +38,7 @@ impl Handles<Open> for Door {
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
-pub struct Stop {
+pub(crate) struct Stop {
     pub id: String,
 }
 impl Handles<Stop> for Door {
@@ -54,12 +54,12 @@ impl Handles<Stop> for Door {
 /// What a run waits for.
 #[derive(Debug, Signal)]
 #[signal(name = "go", value = String)]
-pub struct Go;
+pub(crate) struct Go;
 
 /// Waits to be told to go: what it was told is its output.
 #[derive(Clone, Copy, Debug, Saga)]
 #[saga(output = String)]
-pub struct Waiting;
+pub(crate) struct Waiting;
 
 impl Executes<Waiting> for Waiting {
     async fn run(&self, cx: Effects, _: String, (): ()) -> Result<String, Never> {
@@ -69,7 +69,7 @@ impl Executes<Waiting> for Waiting {
 
 /// A gate the run asks before it waits.
 #[derive(Clone, Debug, PartialEq, Message)]
-pub struct Check {
+pub(crate) struct Check {
     pub id: String,
 }
 impl Operation for Check {
@@ -82,7 +82,7 @@ impl Operation for Check {
 /// Asks the gate, then waits to be told to go.
 #[derive(Clone, Copy, Debug, Saga)]
 #[saga(output = String)]
-pub struct Asking;
+pub(crate) struct Asking;
 
 impl Executes<Asking> for Asking {
     async fn run(&self, cx: Effects, key: String, (): ()) -> Result<String, Never> {
@@ -94,7 +94,7 @@ impl Executes<Asking> for Asking {
 /// Starts a `Waiting` run, and waits for its result.
 #[derive(Clone, Copy, Debug, Saga)]
 #[saga(output = String)]
-pub struct Outer;
+pub(crate) struct Outer;
 
 impl Executes<Outer> for Outer {
     async fn run(&self, cx: Effects, key: String, (): ()) -> Result<String, Never> {
@@ -105,7 +105,7 @@ impl Executes<Outer> for Outer {
 /// Starts a run of `S` when a door opens, and interrupts it when it stops.
 #[derive(Debug, Policy)]
 #[policy(sources(Door))]
-pub struct Steering<S: Saga<Input = ()> + Copy>(S);
+pub(crate) struct Steering<S: Saga<Input = ()> + Copy>(S);
 impl<S: Saga<Input = ()> + Copy> Reacts<Door> for Steering<S> {
     fn reacts_to(_: &DoorEvent) -> bool {
         true
@@ -122,7 +122,7 @@ impl<S: Saga<Input = ()> + Copy> Reacts<Door> for Steering<S> {
 /// Waits for the `Waiting` run of an opened door.
 #[derive(Debug, Policy)]
 #[policy(sources(Door))]
-pub struct Awaiting;
+pub(crate) struct Awaiting;
 impl Reacts<Door> for Awaiting {
     fn reacts_to(event: &DoorEvent) -> bool {
         matches!(event, DoorEvent::Opened)

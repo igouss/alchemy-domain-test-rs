@@ -112,18 +112,18 @@ fn a_rejection_no_step_asserts_fails_the_story() {
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub enum LedgerEvent {
+pub(super) enum LedgerEvent {
     Moved { amount: i64 },
 }
 
 #[derive(Debug, Stream)]
 #[stream(event = LedgerEvent)]
-pub struct Ledger;
+pub(super) struct Ledger;
 
 /// A line on an account's ledger for each transfer it sends or receives.
 #[derive(Projection)]
 #[projection(sources(Account), writes(Ledger))]
-pub struct Ledgers;
+pub(super) struct Ledgers;
 
 impl Projects<Account> for Ledgers {
     fn project(&self, input: &Input<'_, Account>, writes: &mut StreamWrites) -> Result<(), Defect> {

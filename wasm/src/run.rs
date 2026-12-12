@@ -16,7 +16,11 @@ use wasm_bindgen::prelude::*;
 ///
 /// # Errors
 /// The options or the steps are not well formed.
-pub fn start(defined: &Defined, options: &JsValue, steps: &JsValue) -> Result<Driven, JsValue> {
+pub(crate) fn start(
+    defined: &Defined,
+    options: &JsValue,
+    steps: &JsValue,
+) -> Result<Driven, JsValue> {
     let model = steps::configure(defined, options)?;
     let (model, telemetry) = Telemetry::read(options)?.in_memory(model);
     let story = steps::build(&defined.def, steps);
@@ -36,7 +40,7 @@ pub fn start(defined: &Defined, options: &JsValue, steps: &JsValue) -> Result<Dr
 }
 
 /// Run a story: a promise of its outcome.
-pub fn run_story(defined: &Defined, options: &JsValue, steps: &JsValue) -> Promise {
+pub(crate) fn run_story(defined: &Defined, options: &JsValue, steps: &JsValue) -> Promise {
     match crate::poisoned().and_then(|()| start(defined, options, steps)) {
         Ok(run) => js::drive(run),
         Err(error) => Promise::reject(&error),
@@ -56,7 +60,7 @@ fn strings(items: &[String]) -> JsValue {
 }
 
 /// `{ok: true}`, or `{ok: false, failure}` with the library's `StoryFailure`.
-pub fn outcome(result: Result<(), StoryFailure>) -> JsValue {
+pub(crate) fn outcome(result: Result<(), StoryFailure>) -> JsValue {
     let failure = match result {
         Ok(()) => return shapes::done(),
         Err(failure) => failure,

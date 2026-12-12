@@ -8,7 +8,7 @@ use super::{Account, AccountEvent, AccountState, Customer, Tables};
 
 /// Removes a customer's name from an account they opened, and every note on it.
 #[derive(Clone, Debug, PartialEq, Message, Block)]
-pub struct ForgetOwner {
+pub(crate) struct ForgetOwner {
     pub customer_id: String,
 }
 
@@ -32,7 +32,7 @@ impl Rewrite for ForgetOwner {
 /// The same, for an account that has compacted: its roll-up holds the name
 /// and counts the notes.
 #[derive(Clone, Debug, PartialEq, Message, Block)]
-pub struct ForgetOwnerForGood;
+pub(crate) struct ForgetOwnerForGood;
 
 impl Rewrite for ForgetOwnerForGood {
     type Aggregate = Account;
@@ -54,7 +54,7 @@ impl Rewrite for ForgetOwnerForGood {
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Block)]
-pub struct DeleteCustomer;
+pub(crate) struct DeleteCustomer;
 
 impl Rewrite for DeleteCustomer {
     type Aggregate = Customer;
@@ -62,7 +62,7 @@ impl Rewrite for DeleteCustomer {
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Block)]
-pub struct DeleteAccount;
+pub(crate) struct DeleteAccount;
 
 impl Rewrite for DeleteAccount {
     type Aggregate = Account;
@@ -71,7 +71,7 @@ impl Rewrite for DeleteAccount {
 
 /// Moves an account to another customer, as if it had always been theirs.
 #[derive(Clone, Debug, PartialEq, Message, Block)]
-pub struct Reassign {
+pub(crate) struct Reassign {
     pub to: String,
 }
 
@@ -94,7 +94,7 @@ impl Rewrite for Reassign {
 
 /// Breaks the account's invariant: nothing may change.
 #[derive(Clone, Debug, PartialEq, Message, Block)]
-pub struct Overdraw;
+pub(crate) struct Overdraw;
 
 impl Rewrite for Overdraw {
     type Aggregate = Account;
@@ -113,7 +113,7 @@ impl Rewrite for Overdraw {
 
 /// Rolls an account up into one event that carries its state.
 #[derive(Debug, Block)]
-pub struct BringForward;
+pub(crate) struct BringForward;
 
 impl Compaction for BringForward {
     type Aggregate = Account;
@@ -124,7 +124,7 @@ impl Compaction for BringForward {
 
 /// Loses the account: nothing may change.
 #[derive(Debug, Block)]
-pub struct Forget;
+pub(crate) struct Forget;
 
 impl Compaction for Forget {
     type Aggregate = Account;
@@ -135,7 +135,7 @@ impl Compaction for Forget {
 
 /// Keeps what a compaction removes in the tables, and compacts an account by
 /// itself past `after` events, if given.
-pub struct Archive {
+pub(crate) struct Archive {
     pub tables: Rc<Tables>,
     pub after: Option<u64>,
 }

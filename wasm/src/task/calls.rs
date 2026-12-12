@@ -24,10 +24,10 @@ struct Settlement {
 }
 
 /// A JavaScript promise as a future.
-pub struct Settled(Rc<RefCell<Settlement>>);
+pub(super) struct Settled(Rc<RefCell<Settlement>>);
 
 impl Settled {
-    pub fn new(value: &JsValue) -> Settled {
+    pub(super) fn new(value: &JsValue) -> Settled {
         let slot = Rc::new(RefCell::new(Settlement::default()));
         let set = slot.clone();
         let on_settled = Closure::once_into_js(move |fulfilled: bool, value: JsValue| {
@@ -62,7 +62,7 @@ impl Future for Settled {
 /// with the span it runs in when the adapter observes its calls. A call
 /// whose adapter throws or rejects died, with the error as its defect; one
 /// whose adapter answers something else is a fault.
-pub async fn adapt(
+pub(crate) async fn adapt(
     adapter: Function,
     operation: Name,
     args: Val,

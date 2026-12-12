@@ -26,7 +26,7 @@ const EXPRESSION_MACROS: [&str; 7] = [
 
 /// The item, its literals rewritten. An item that does not parse is left as
 /// written, for the compiler to say why, and so is one given arguments.
-pub fn story(args: TokenStream, item: TokenStream) -> TokenStream {
+pub(crate) fn story(args: TokenStream, item: TokenStream) -> TokenStream {
     if let Some(arg) = args.into_iter().next() {
         let mut refused =
             syn::Error::new(arg.span(), "#[story] takes no arguments").to_compile_error();

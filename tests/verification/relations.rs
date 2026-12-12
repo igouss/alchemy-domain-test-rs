@@ -7,18 +7,18 @@ use alchemy_domain_test::story::ScriptStep;
 use alchemy_domain_test::verify::{RuleKind, Standing};
 
 #[derive(Clone, Debug, Default, PartialEq, Message)]
-pub struct Owned {
+pub(crate) struct Owned {
     pub owner: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub struct Claimed {
+pub(crate) struct Claimed {
     pub owner: String,
 }
 
 /// A name, and who claimed it.
 #[derive(Debug, Block)]
-pub struct Handle;
+pub(crate) struct Handle;
 
 impl Aggregate for Handle {
     type State = Owned;
@@ -30,7 +30,7 @@ impl Aggregate for Handle {
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
-pub struct Claim {
+pub(crate) struct Claim {
     pub handle: String,
     pub owner: String,
 }

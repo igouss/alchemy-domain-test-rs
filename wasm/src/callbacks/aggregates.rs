@@ -12,7 +12,7 @@ use js_sys::Array;
 use wasm_bindgen::JsValue;
 
 /// An aggregate's `keyOf(command)`: the id of the instance the command is for.
-pub fn target(
+pub(crate) fn target(
     def: &ModelDef,
     aggregate: usize,
     command: &str,
@@ -28,7 +28,7 @@ pub fn target(
 
 /// An aggregate's `evolve(state, event, envelope)`, the envelope as
 /// `{id, stream, seq, at, commandId, correlationId}` (`at` in epoch milliseconds).
-pub fn evolve(
+pub(crate) fn evolve(
     def: &ModelDef,
     aggregate: usize,
     state: &JsVal,
@@ -47,7 +47,7 @@ pub fn evolve(
 /// An aggregate's `decide(state, command, {now, commandId, version, services, span})`: the
 /// events it records, or its rejection. `span` is the decide span's context
 /// (`undefined` when nothing records spans): where the handler's annotations go.
-pub fn decide(
+pub(crate) fn decide(
     def: &ModelDef,
     aggregate: usize,
     state: &JsVal,
@@ -93,7 +93,7 @@ pub fn decide(
 }
 
 /// An aggregate's invariant at `rule` on a state: whether it holds.
-pub fn invariant(
+pub(crate) fn invariant(
     def: &ModelDef,
     aggregate: usize,
     rule: usize,
@@ -110,7 +110,7 @@ pub fn invariant(
 /// An aggregate's `reply(state, command, events)`: the state after the
 /// command's events, and the events in the order recorded; `undefined`
 /// without one for the command.
-pub fn reply(
+pub(crate) fn reply(
     def: &ModelDef,
     aggregate: usize,
     state: &JsVal,

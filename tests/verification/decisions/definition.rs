@@ -11,7 +11,7 @@ use alchemy_domain_test::model::{
 use alchemy_domain_test::prelude::*;
 
 /// A decision of a command its aggregate already decides.
-pub struct DepositTwice;
+pub(super) struct DepositTwice;
 
 impl Decision for DepositTwice {
     type Command = Deposit;
@@ -28,7 +28,7 @@ impl Decision for DepositTwice {
 }
 
 /// Another decision of the command `Transfer` decides.
-pub struct TransferAgain;
+pub(super) struct TransferAgain;
 
 impl Decision for TransferAgain {
     type Command = TransferMoney;
@@ -103,7 +103,7 @@ fn a_command_has_one_decider() {
 
 /// Lists `Deposit` twice, the second time in a nested list.
 #[derive(Block)]
-pub struct Twins;
+pub(super) struct Twins;
 
 impl Aggregate for Twins {
     type State = Balance;

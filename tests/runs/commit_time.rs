@@ -5,13 +5,13 @@ use alchemy_domain_test::prelude::*;
 use std::time::Duration;
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub enum WalletEvent {
+pub(crate) enum WalletEvent {
     Withdrawn { amount: i64 },
 }
 
 /// What was withdrawn on the latest day, kept by commit time.
 #[derive(Clone, Debug, Default, PartialEq, Message)]
-pub struct WalletState {
+pub(crate) struct WalletState {
     pub day: String,
     pub withdrawn_today: i64,
     /// Every envelope seen, as `stream#seq by command`.
@@ -19,7 +19,7 @@ pub struct WalletState {
 }
 
 #[derive(Debug, Block)]
-pub struct Wallet;
+pub(crate) struct Wallet;
 impl Aggregate for Wallet {
     type State = WalletState;
     type Event = WalletEvent;
@@ -38,12 +38,12 @@ impl Aggregate for Wallet {
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
 #[command(rejection = WithdrawRejection)]
-pub struct Withdraw {
+pub(crate) struct Withdraw {
     pub id: String,
     pub amount: i64,
 }
 #[derive(Clone, Debug, PartialEq, Message)]
-pub enum WithdrawRejection {
+pub(crate) enum WithdrawRejection {
     DailyLimit { left: i64 },
 }
 impl Handles<Withdraw> for Wallet {
@@ -97,16 +97,16 @@ fn evolve_keeps_state_by_the_commit_time() {
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub struct Stamped;
+pub(crate) struct Stamped;
 
 /// Each envelope seen, as `command in flow`.
 #[derive(Clone, Debug, Default, PartialEq, Message)]
-pub struct Stamps {
+pub(crate) struct Stamps {
     pub flows: Vec<String>,
 }
 
 #[derive(Debug, Block)]
-pub struct Stamper;
+pub(crate) struct Stamper;
 impl Aggregate for Stamper {
     type State = Stamps;
     type Event = Stamped;
@@ -119,7 +119,7 @@ impl Aggregate for Stamper {
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
 #[command(rejection = WithdrawRejection)]
-pub struct Stamp {
+pub(crate) struct Stamp {
     pub id: String,
 }
 impl Handles<Stamp> for Stamper {

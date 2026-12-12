@@ -9,13 +9,13 @@ use alchemy_domain_test::story::{After, WhiteBox};
 use alchemy_domain_test::verify::ModelProperty;
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub enum ProbeEvent {
+pub(crate) enum ProbeEvent {
     ProbeStarted { signal: bool },
     ProbeAnswered { answer: String },
 }
 
 #[derive(Debug, Block)]
-pub struct Probe;
+pub(crate) struct Probe;
 impl Aggregate for Probe {
     type State = ();
     type Event = ProbeEvent;
@@ -24,7 +24,7 @@ impl Aggregate for Probe {
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
-pub struct StartProbe {
+pub(crate) struct StartProbe {
     pub id: String,
     pub signal: bool,
 }
@@ -39,7 +39,7 @@ impl Handles<StartProbe> for Probe {
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
-pub struct RecordAnswer {
+pub(crate) struct RecordAnswer {
     pub id: String,
     pub answer: String,
 }
@@ -55,7 +55,7 @@ impl Handles<RecordAnswer> for Probe {
 
 /// A remote system the saga asks.
 #[derive(Clone, Debug, PartialEq, Message)]
-pub struct Ask {
+pub(crate) struct Ask {
     pub id: String,
 }
 impl Operation for Ask {
@@ -68,12 +68,12 @@ impl Operation for Ask {
 /// What a probe run waits for.
 #[derive(Debug, Signal)]
 #[signal(name = "poke", value = String)]
-pub struct Poke;
+pub(crate) struct Poke;
 
 /// Asks the remote system, then waits to be poked: what it was poked with is its result.
 #[derive(Debug, Saga)]
 #[saga(output = String, rejection = String)]
-pub struct ProbeRun;
+pub(crate) struct ProbeRun;
 
 impl Executes<ProbeRun> for ProbeRun {
     async fn run(&self, cx: Effects, key: String, (): ()) -> Result<String, String> {
@@ -86,7 +86,7 @@ impl Executes<ProbeRun> for ProbeRun {
 /// Starts a run per probe, and pokes it when the probe says so.
 #[derive(Debug, Policy)]
 #[policy(sources(Probe))]
-pub struct StartProbeRun;
+pub(crate) struct StartProbeRun;
 
 impl Reacts<Probe> for StartProbeRun {
     fn reacts_to(event: &ProbeEvent) -> bool {
@@ -110,7 +110,7 @@ impl Reacts<Probe> for StartProbeRun {
 /// Waits for the run's result, and records it on the probe.
 #[derive(Debug, Policy)]
 #[policy(sources(Probe))]
-pub struct AwaitProbeRun;
+pub(crate) struct AwaitProbeRun;
 
 impl Reacts<Probe> for AwaitProbeRun {
     fn reacts_to(event: &ProbeEvent) -> bool {
@@ -166,7 +166,7 @@ fn without_the_policy_s_signal_the_run_waits_for_the_story_s() {
 
 /// Asks two questions at once.
 #[derive(Debug, Saga)]
-pub struct AskBoth;
+pub(crate) struct AskBoth;
 
 impl Executes<AskBoth> for AskBoth {
     async fn run(&self, cx: Effects, key: String, (): ()) -> Result<(), Never> {
@@ -179,7 +179,7 @@ impl Executes<AskBoth> for AskBoth {
 /// Starts a run of `AskBoth` per probe.
 #[derive(Debug, Policy)]
 #[policy(sources(Probe))]
-pub struct StartAskBoth;
+pub(crate) struct StartAskBoth;
 
 impl Reacts<Probe> for StartAskBoth {
     async fn react(&self, cx: Effects, trigger: Trigger<Probe>) {
@@ -336,7 +336,7 @@ fn a_policy_that_starts_a_saga_the_model_lacks_dies() {
 /// A saga of another type that shares `ProbeRun`'s name: not the model's.
 #[derive(Debug, Saga)]
 #[saga(name = "ProbeRun", output = i64, rejection = i64)]
-pub struct Impostor;
+pub(crate) struct Impostor;
 
 impl Executes<Impostor> for Impostor {
     fn run(

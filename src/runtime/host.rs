@@ -64,20 +64,19 @@ pub(crate) struct StoredDecision {
 }
 
 impl Instance {
-    /// Its id.
-    pub fn id(&self) -> &str {
+    pub(crate) fn id(&self) -> &str {
         self.source.key()
     }
 
     /// The events it holds numbered after `from` and up to `to` (`from <= to`).
-    pub fn between(&self, from: u64, to: u64) -> &[Recorded] {
+    pub(crate) fn between(&self, from: u64, to: u64) -> &[Recorded] {
         let start = self.events.partition_point(|recorded| recorded.seq <= from);
         let end = self.events.partition_point(|recorded| recorded.seq <= to);
         &self.events[start..end]
     }
 
     /// The event it holds numbered `seq`, if it still holds it.
-    pub fn recorded(&self, seq: u64) -> Option<&Recorded> {
+    pub(crate) fn recorded(&self, seq: u64) -> Option<&Recorded> {
         let at = (self.events).binary_search_by_key(&seq, |recorded| recorded.seq);
         at.ok().map(|at| &self.events[at])
     }
@@ -98,7 +97,7 @@ pub(crate) struct Recorded {
 
 impl Recorded {
     /// Its envelope, on the instance `id` of `stream`.
-    pub fn envelope<'a>(&'a self, id: &'a str, stream: &'a str) -> Envelope<'a> {
+    pub(crate) fn envelope<'a>(&'a self, id: &'a str, stream: &'a str) -> Envelope<'a> {
         Envelope::new(
             id,
             stream,
@@ -123,7 +122,7 @@ pub(crate) struct Cause {
 
 impl Cause {
     /// What recorded history or a roll-up: its own flow, and no span.
-    pub fn untraced(command_id: &str) -> Rc<Cause> {
+    pub(crate) fn untraced(command_id: &str) -> Rc<Cause> {
         Rc::new(Cause {
             command_id: command_id.to_string(),
             correlation_id: command_id.to_string(),

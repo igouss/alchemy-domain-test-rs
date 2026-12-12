@@ -10,7 +10,7 @@ use alchemy_domain_test::dynamic::{Dialect, Ended, Fault, Term, Val};
 /// failure's `expected` and `actual` lines and as its `brief` on one line,
 /// and steps named as upstream's `Story` names them. A reused command id is
 /// upstream's `CommandIdReused`, as a host's `send` answers it.
-pub struct Upstream;
+pub(crate) struct Upstream;
 
 impl Dialect for Upstream {
     fn reused(&self, reused: &CommandIdReused) -> Result<Val, Fault> {

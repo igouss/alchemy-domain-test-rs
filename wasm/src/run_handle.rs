@@ -13,7 +13,7 @@ use wasm_bindgen::JsValue;
 /// The run's value from `build`, which the policies, projections, queries,
 /// sagas and compactions of one run share and are each given with every
 /// call: `undefined` for a model without `build`.
-pub struct RunHandle {
+pub(crate) struct RunHandle {
     value: JsValue,
 }
 
@@ -24,7 +24,7 @@ impl RunHandle {
     ///
     /// # Errors
     /// `build` threw: the run halts with that.
-    pub fn of(def: &ModelDef, resources: &mut Resources) -> Result<Rc<RunHandle>, Fault> {
+    pub(crate) fn of(def: &ModelDef, resources: &mut Resources) -> Result<Rc<RunHandle>, Fault> {
         if let Some(run) = resources.get::<RunHandle>() {
             return Ok(run);
         }
@@ -48,7 +48,7 @@ impl RunHandle {
     }
 
     /// What `build` made for this run.
-    pub fn value(&self) -> &JsValue {
+    pub(crate) fn value(&self) -> &JsValue {
         &self.value
     }
 }

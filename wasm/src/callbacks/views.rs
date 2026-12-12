@@ -11,7 +11,7 @@ use js_sys::{Array, Reflect};
 use wasm_bindgen::JsValue;
 
 /// One event as a view folds it into one key: the stream it came from, and the key and route.
-pub struct Folding<'a> {
+pub(crate) struct Folding<'a> {
     pub source: &'a StreamRef,
     pub key: &'a str,
     pub route: Option<&'a str>,
@@ -36,13 +36,13 @@ fn context(folding: &Folding<'_>) -> Result<JsValue, Fault> {
 }
 
 /// The keys a view's `keyOf` sends an event to; `state` is a view source's state after it.
-pub fn view_keys(def: &ModelDef, view: usize, keyed: &Keyed<'_>) -> Result<Vec<To>, Fault> {
+pub(crate) fn view_keys(def: &ModelDef, view: usize, keyed: &Keyed<'_>) -> Result<Vec<To>, Fault> {
     let view_def = &def.views[view];
     routed_keys(&view_def.name, view_def.key_of.as_ref(), keyed)
 }
 
 /// A view's `evolve` for one event: the key's state after it.
-pub fn view_fold(
+pub(crate) fn view_fold(
     def: &ModelDef,
     view: usize,
     folding: &Folding<'_>,
@@ -69,7 +69,7 @@ pub fn view_fold(
 /// What a view emits for one event and route, upstream's rule: an undeclared
 /// view emits each event it evolves; a declared one, what its emit handler
 /// answers, or the event itself when it declares it.
-pub fn view_emit(
+pub(crate) fn view_emit(
     def: &ModelDef,
     view: usize,
     folding: &Folding<'_>,

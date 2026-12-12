@@ -5,7 +5,7 @@ use js_sys::{Function, Object, Reflect};
 use wasm_bindgen::{JsCast, JsValue};
 
 /// A callback given as one function, or as an object of functions by tag.
-pub enum Callback {
+pub(crate) enum Callback {
     Function(Function),
     ByTag(Object),
 }
@@ -25,7 +25,11 @@ impl Callback {
     }
 
     /// Call the function for this tag; `None` when there is none.
-    pub fn call(&self, tag: Option<&str>, args: &[JsValue]) -> Option<Result<JsValue, JsValue>> {
+    pub(crate) fn call(
+        &self,
+        tag: Option<&str>,
+        args: &[JsValue],
+    ) -> Option<Result<JsValue, JsValue>> {
         let function = match self {
             Callback::Function(function) => function.clone(),
             Callback::ByTag(cases) => get(cases, tag?).dyn_into::<Function>().ok()?,
@@ -38,7 +42,7 @@ impl Callback {
 /// Handlers as upstream's views take them: one function, or an object by
 /// event tag or source name whose values are functions, or objects of
 /// functions by route.
-pub enum Handlers {
+pub(crate) enum Handlers {
     Function(Function),
     Map(Object),
 }
@@ -101,7 +105,7 @@ impl Handlers {
     /// The tags of the events from `source` it has an entry for: `None`
     /// for every event (one function for all, or an entry by the source's
     /// name); otherwise each key of its map, as upstream's `handlers[tag]`.
-    pub fn tags_for(&self, source: &str) -> Option<Vec<String>> {
+    pub(crate) fn tags_for(&self, source: &str) -> Option<Vec<String>> {
         match self {
             Handlers::Function(_) => None,
             Handlers::Map(map) => {
@@ -124,12 +128,17 @@ impl Handlers {
     }
 
     /// The entry for an event, as it is: a function, or routes.
-    pub fn routes(&self, tag: Option<&str>, source: &str) -> JsValue {
+    pub(crate) fn routes(&self, tag: Option<&str>, source: &str) -> JsValue {
         self.entry(tag, source)
     }
 
     /// upstream's `pick`: the function for an event (and its route, if routed).
-    pub fn pick(&self, tag: Option<&str>, source: &str, route: Option<&str>) -> Option<Function> {
+    pub(crate) fn pick(
+        &self,
+        tag: Option<&str>,
+        source: &str,
+        route: Option<&str>,
+    ) -> Option<Function> {
         let entry = self.entry(tag, source);
         if let Some(function) = entry.dyn_ref::<Function>() {
             return Some(function.clone());

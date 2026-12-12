@@ -25,7 +25,7 @@ fn as_sealed(value: &JsValue) -> Option<(String, String)> {
 /// The subject of the first sealed value in a value's JSON that is still
 /// plain, if any (upstream's `findPlain`). JSON that holds no `"plain.`
 /// holds no plain box, and is not walked.
-pub fn find_plain(json: &str) -> Option<String> {
+pub(crate) fn find_plain(json: &str) -> Option<String> {
     if !json.contains("\"plain.") {
         return None;
     }
@@ -45,7 +45,7 @@ fn plain_in(value: &JsValue) -> Option<String> {
 ///
 /// # Errors
 /// What `JSON.stringify` throws as it writes the value back.
-pub fn seal_all(json: &str) -> Result<String, JsValue> {
+pub(crate) fn seal_all(json: &str) -> Result<String, JsValue> {
     let revived = js::revive(json);
     seal_in(&revived)?;
     Ok(JSON::stringify(&revived)?.into())
@@ -72,7 +72,7 @@ fn box_of(sealed: &Sealed<String>, json: &str) -> String {
 }
 
 /// A sealed value as upstream keeps it: `{subject, box}`.
-pub fn write(sealed: &Sealed<String>, json: &str) -> JsValue {
+pub(crate) fn write(sealed: &Sealed<String>, json: &str) -> JsValue {
     js::object(&[
         ("subject", sealed.subject().as_str().into()),
         ("box", box_of(sealed, json).into()),
@@ -80,7 +80,7 @@ pub fn write(sealed: &Sealed<String>, json: &str) -> JsValue {
 }
 
 /// Why a value does not open.
-pub enum Unopened {
+pub(crate) enum Unopened {
     /// It is not a sealed value: a misuse.
     NotSealed,
     /// Its box is neither plain nor one the story's vault sealed (upstream's
@@ -89,7 +89,7 @@ pub enum Unopened {
 }
 
 /// A sealed value as upstream keeps it, read into the library's.
-pub fn read(value: &JsValue) -> Result<Sealed<String>, Unopened> {
+pub(crate) fn read(value: &JsValue) -> Result<Sealed<String>, Unopened> {
     let (subject, boxed) = as_sealed(value).ok_or(Unopened::NotSealed)?;
     if let Some(plain) = boxed.strip_prefix(PLAIN) {
         Ok(Sealed::plain(subject, plain.to_string()))
@@ -107,7 +107,7 @@ pub fn read(value: &JsValue) -> Result<Sealed<String>, Unopened> {
 ///
 /// # Errors
 /// A value that is not a sealed one.
-pub fn open(
+pub(crate) fn open(
     open: impl FnOnce(&Sealed<String>) -> Option<String>,
     value: &JsValue,
 ) -> Result<JsValue, JsValue> {

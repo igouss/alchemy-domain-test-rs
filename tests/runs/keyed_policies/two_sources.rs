@@ -6,12 +6,12 @@ use alchemy_domain_test::model::{Consumer, DefinitionProblem, MissingSource};
 use alchemy_domain_test::prelude::*;
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub enum WalletEvent {
+pub(super) enum WalletEvent {
     Deposited { amount: i64 },
 }
 
 #[derive(Block)]
-pub struct Wallet;
+pub(super) struct Wallet;
 
 impl Aggregate for Wallet {
     type State = ();
@@ -21,7 +21,7 @@ impl Aggregate for Wallet {
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
-pub struct Deposit {
+pub(super) struct Deposit {
     pub wallet: String,
     pub amount: i64,
 }
@@ -37,12 +37,12 @@ impl Handles<Deposit> for Wallet {
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub enum PaymentEvent {
+pub(super) enum PaymentEvent {
     Sent { from: String, to: String, amount: i64 },
 }
 
 #[derive(Block)]
-pub struct Payment;
+pub(super) struct Payment;
 
 impl Aggregate for Payment {
     type State = ();
@@ -52,7 +52,7 @@ impl Aggregate for Payment {
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
-pub struct Send {
+pub(super) struct Send {
     pub id: String,
     pub from: String,
     pub to: String,
@@ -74,12 +74,12 @@ impl Handles<Send> for Payment {
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub enum ReviewEvent {
+pub(super) enum ReviewEvent {
     Flagged { reason: String },
 }
 
 #[derive(Block)]
-pub struct Review;
+pub(super) struct Review;
 
 impl Aggregate for Review {
     type State = ();
@@ -89,7 +89,7 @@ impl Aggregate for Review {
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
-pub struct Flag {
+pub(super) struct Flag {
     pub wallet: String,
     pub reason: String,
 }
@@ -108,7 +108,7 @@ impl Handles<Flag> for Review {
 /// wallet's order (upstream's Projection.test.ts `LargeMovements`).
 #[derive(Policy)]
 #[policy(sources(Wallet, Payment))]
-pub struct LargeMovements;
+pub(super) struct LargeMovements;
 
 impl LargeMovements {
     async fn flag(cx: &Effects, wallet: &str, amount: i64, reason: String) {
@@ -163,7 +163,7 @@ fn a_keyed_policy_runs_per_route_over_two_sources() {
 /// Lists one source twice, and one the model lacks.
 #[derive(Policy)]
 #[policy(sources(Wallet, Wallet, Payment))]
-pub struct Twice;
+pub(super) struct Twice;
 
 impl Reacts<Wallet> for Twice {
     async fn react(&self, _: Effects, _: Trigger<Wallet>) {}
@@ -174,7 +174,7 @@ impl Reacts<Payment> for Twice {
 }
 
 #[derive(Policy)]
-pub struct Deaf;
+pub(super) struct Deaf;
 
 #[test]
 #[story]

@@ -15,16 +15,16 @@ mod queries;
 mod revisions;
 mod views;
 
-pub use aggregates::{decide, evolve, invariant, reply, target};
-pub use decisions::{Answered, Deciding, decide_across, decision_reply};
-pub use keys::Keyed;
-pub use policies::{policy_keys, reacting};
-pub use projections::{
+pub(crate) use aggregates::{decide, evolve, invariant, reply, target};
+pub(crate) use decisions::{Answered, Deciding, decide_across, decision_reply};
+pub(crate) use keys::Keyed;
+pub(crate) use policies::{policy_keys, reacting};
+pub(crate) use projections::{
     Projecting, Revised, Written, project, project_rewrite, projection_keys, rewrite_of,
 };
-pub use queries::{ask, page_of, take};
-pub use revisions::{archive, rewrite_event, rollup};
-pub use views::{Folding, view_emit, view_fold, view_keys};
+pub(crate) use queries::{ask, page_of, take};
+pub(crate) use revisions::{archive, rewrite_event, rollup};
+pub(crate) use views::{Folding, view_emit, view_fold, view_keys};
 
 use crate::def::ModelDef;
 use crate::js::{self, callback_error};
@@ -61,7 +61,7 @@ fn services<'a>(def: &ModelDef, service: impl Fn(&Name) -> Option<&'a dyn Any>) 
 }
 
 /// Where an event comes from, as a handler sees it: `{aggregate, id}` or `{view, id}`.
-pub fn source_of(source: &StreamRef) -> JsValue {
+pub(crate) fn source_of(source: &StreamRef) -> JsValue {
     let kind = match source.origin() {
         Origin::Aggregate(_) => "aggregate",
         Origin::View(_) => "view",
@@ -73,7 +73,7 @@ pub fn source_of(source: &StreamRef) -> JsValue {
 ///
 /// # Errors
 /// `INVALID`, as the fault: a `seq` or `at` past a JS number's integers.
-pub fn envelope_of(envelope: &Envelope<'_>) -> Result<JsValue, Fault> {
+pub(crate) fn envelope_of(envelope: &Envelope<'_>) -> Result<JsValue, Fault> {
     Ok(js::envelope(
         envelope.id,
         envelope.stream,

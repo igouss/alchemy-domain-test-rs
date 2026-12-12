@@ -55,20 +55,20 @@ pub(crate) struct Access {
 }
 
 impl Access {
-    pub fn read(&mut self, resource: Resource) {
+    pub(crate) fn read(&mut self, resource: Resource) {
         if !self.reads.contains(&resource) {
             self.reads.push(resource);
         }
     }
 
-    pub fn write(&mut self, resource: Resource) {
+    pub(crate) fn write(&mut self, resource: Resource) {
         if !self.writes.contains(&resource) {
             self.writes.push(resource);
         }
     }
 
     /// Add what `more` read and wrote: a unit polled again goes on.
-    pub fn join(&mut self, more: Access) {
+    pub(crate) fn join(&mut self, more: Access) {
         for resource in more.reads {
             self.read(resource);
         }
@@ -78,7 +78,7 @@ impl Access {
     }
 
     /// One writes what the other reads or writes.
-    pub fn conflicts(&self, other: &Access) -> bool {
+    pub(crate) fn conflicts(&self, other: &Access) -> bool {
         let meets = |writes: &[Resource], touched: &Access| {
             writes.iter().any(|resource| {
                 touched.writes.contains(resource) || touched.reads.contains(resource)

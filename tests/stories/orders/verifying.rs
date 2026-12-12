@@ -91,10 +91,10 @@ fn verify_says_what_it_did_not_look_at() {
 
 /// A pad: each write is a scribble, then what was written.
 #[derive(Debug, Block)]
-pub struct Pad;
+pub(super) struct Pad;
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub enum PadEvent {
+pub(super) enum PadEvent {
     Scribbled,
     Wrote(u32),
 }
@@ -117,7 +117,7 @@ impl Aggregate for Pad {
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
-pub struct Write(u32);
+pub(super) struct Write(u32);
 
 impl Handles<Write> for Pad {
     fn target(_: &Write) -> String {
@@ -131,7 +131,7 @@ impl Handles<Write> for Pad {
 
 /// Removes the scribbles.
 #[derive(Clone, Debug, PartialEq, Message, Block)]
-pub struct Erase;
+pub(super) struct Erase;
 
 impl Rewrite for Erase {
     type Aggregate = Pad;
@@ -145,7 +145,7 @@ impl Rewrite for Erase {
 /// Asked before a scribble is erased: a stubbed call, so the printed story
 /// asserts what committed.
 #[derive(Clone, Debug, PartialEq, Message)]
-pub struct MayErase;
+pub(super) struct MayErase;
 
 impl Operation for MayErase {
     const SYSTEM: &'static str = "Desk";
@@ -157,7 +157,7 @@ impl Operation for MayErase {
 /// Erases each scribble, once the desk says it may.
 #[derive(Policy)]
 #[policy(sources(Pad))]
-pub struct Tidy;
+pub(super) struct Tidy;
 
 impl Reacts<Pad> for Tidy {
     fn reacts_to(event: &PadEvent) -> bool {

@@ -7,11 +7,11 @@ mod projections;
 mod revisions;
 mod views;
 
-pub use account::*;
-pub use customer::*;
-pub use projections::*;
-pub use revisions::*;
-pub use views::*;
+pub(super) use account::*;
+pub(super) use customer::*;
+pub(super) use projections::*;
+pub(super) use revisions::*;
+pub(super) use views::*;
 
 use alchemy_domain_test::model::ModelBuilder;
 use alchemy_domain_test::prelude::*;
@@ -19,7 +19,7 @@ use std::rc::Rc;
 
 /// The model, writing to `tables`; `BringForward` compacts an account by
 /// itself past `after` events, if given.
-pub fn customers(tables: &Rc<Tables>, after: Option<u64>) -> Model {
+pub(super) fn customers(tables: &Rc<Tables>, after: Option<u64>) -> Model {
     let directory = tables.clone();
     customers_with(tables, after, |model| {
         model.projection(move |_| Directory { tables: directory.clone() })
@@ -29,7 +29,7 @@ pub fn customers(tables: &Rc<Tables>, after: Option<u64>) -> Model {
 }
 
 /// The model, with the customers' directory `directory` adds.
-pub fn customers_with(
+pub(super) fn customers_with(
     tables: &Rc<Tables>,
     after: Option<u64>,
     directory: impl FnOnce(ModelBuilder) -> ModelBuilder,

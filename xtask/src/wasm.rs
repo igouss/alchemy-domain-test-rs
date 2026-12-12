@@ -2,27 +2,24 @@
 //! the conformance run on them, each held to the counts in `xtask/expected.toml`. Nothing is
 //! checked against a build this run did not make.
 
+use crate::expected::Expected;
 use crate::gates::{Gate, Outcome};
 use crate::process::{command, logged, read};
 use crate::{Fallible, root, say};
 use std::path::Path;
 use std::time::SystemTime;
-use toml_edit::DocumentMut;
 
-/// The counts in `xtask/expected.toml`.
-struct Expected {
+/// The counts `xtask/expected.toml` holds the smoke test and the conformance run to, as each
+/// prints them.
+struct Wanted {
     smoke: String,
     conformance: String,
 }
 
-fn expected() -> Fallible<Expected> {
-    let path = root()?.join("xtask/expected.toml");
-    let doc = std::fs::read_to_string(&path)?.parse::<DocumentMut>()?;
-    let count = |table: &str, key: &str| -> Fallible<i64> {
-        let value = doc.get(table).and_then(|t| t.get(key)).and_then(toml_edit::Item::as_integer);
-        value.ok_or_else(|| format!("{}: no {table}.{key}", path.display()).into())
-    };
-    Ok(Expected {
+fn wanted() -> Fallible<Wanted> {
+    let expected = Expected::read()?;
+    let count = |table: &str, key: &str| expected.count(&[table, key]);
+    Ok(Wanted {
         smoke: format!(
             "{} passed, {} failed",
             count("smoke", "passed")?,
@@ -49,9 +46,9 @@ pub(crate) fn run(gate: &mut Gate) -> Fallible<bool> {
         say("smoke, conformance: not run (no fresh wasm build to run them on)")?;
         return Ok(false);
     }
-    let expected = expected();
-    let (smoke_wanted, conformance_wanted) = match &expected {
-        Ok(expected) => (Ok(expected.smoke.as_str()), Ok(expected.conformance.as_str())),
+    let wanted = wanted();
+    let (smoke_wanted, conformance_wanted) = match &wanted {
+        Ok(wanted) => (Ok(wanted.smoke.as_str()), Ok(wanted.conformance.as_str())),
         Err(error) => (Err(error.to_string()), Err(error.to_string())),
     };
     gate.record("smoke", smoke_wanted.map_err(Into::into).and_then(smoke))?;

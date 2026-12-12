@@ -1,5 +1,19 @@
-# The counts `cargo xtask gates full` holds the wasm smoke test and the conformance run
-# to, exactly. A change to one is a change to this file, in the same commit.
+# The numbers `cargo xtask gates` holds a run to, exactly: the size of each published crate's public
+# API (the fast tier), and the wasm smoke test's and the conformance run's counts (the full tier). A change
+# to one is a change to this file, by hand, in the same commit.
+
+# Each crate's snapshot in xtask/public-api/: its lines, and for the main crate its things to learn, one
+# per struct, enum, union, trait, type alias, function and macro a module declares or re-exports, the
+# prelude's left out and a derive counted with its trait (CONTRIBUTING.md).
+[public-api.alchemy-domain-test]
+learn = 364
+lines = 5673
+
+[public-api.alchemy-domain-derive]
+lines = 13
+
+[public-api.alchemy-domain-prove]
+lines = 37
 
 [smoke]
 passed = 57

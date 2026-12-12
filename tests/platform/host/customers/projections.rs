@@ -12,14 +12,14 @@ use super::{AccountEvent, AccountSummary, Customer, CustomerEvent, Summary};
 
 /// What a projection's `rewrite` handler was given.
 #[derive(Clone, Debug, PartialEq)]
-pub enum Rewrote {
+pub(crate) enum Rewrote {
     Directory { key: String, before: Option<CustomerEvent>, after: Option<CustomerEvent> },
     Owners { key: String, before: Option<AccountEvent>, after: Option<AccountEvent> },
 }
 
 /// The tables the projections write and the compactions archive to.
 #[derive(Default)]
-pub struct Tables {
+pub(crate) struct Tables {
     pub directory: RefCell<BTreeMap<String, String>>,
     pub owners: RefCell<BTreeMap<String, String>>,
     pub rewrote: RefCell<Vec<Rewrote>>,
@@ -30,7 +30,7 @@ pub struct Tables {
 /// Customers by name, fed by the aggregate.
 #[derive(Projection)]
 #[projection(sources(Customer), rewrites(Customer))]
-pub struct Directory {
+pub(crate) struct Directory {
     pub tables: Rc<Tables>,
 }
 
@@ -65,7 +65,7 @@ impl Rewrites<Customer> for Directory {
 /// Each account's owner, fed by the account's summary.
 #[derive(Projection)]
 #[projection(sources(Emitted<Summary>), rewrites(Emitted<Summary>))]
-pub struct Owners {
+pub(crate) struct Owners {
     pub tables: Rc<Tables>,
 }
 
@@ -109,19 +109,19 @@ impl Rewrites<Emitted<Summary>> for Owners {
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub enum CardEvent {
+pub(crate) enum CardEvent {
     CardChanged { owner: String, balance: i64 },
 }
 
 /// Each account as a card, in a stream the model keeps.
 #[derive(Stream)]
 #[stream(event = CardEvent)]
-pub struct Card;
+pub(crate) struct Card;
 
 /// Appends an account's card as its summary reads, for each opening and deposit.
 #[derive(Projection)]
 #[projection(sources(Emitted<Summary>), rewrites(Emitted<Summary>), writes(Card))]
-pub struct Cards;
+pub(crate) struct Cards;
 
 fn card(summary: &AccountSummary) -> CardEvent {
     CardEvent::CardChanged { owner: summary.owner.clone(), balance: summary.balance }

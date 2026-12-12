@@ -20,9 +20,7 @@ pub(crate) struct Handlers {
     pub policies: Vec<PolicyHandler>,
     pub projections: Vec<Rc<dyn ProjectionHandler>>,
     pub queries: Vec<BuiltQuery>,
-    /// Each view's validator, if it has one.
     pub view_validators: Vec<Option<Validate<Val>>>,
-    /// Each stream's validator, if it has one.
     pub stream_validators: Vec<Option<Validate<EntryVal>>>,
     pub sagas: Vec<SagaHandler>,
     pub compactions: Vec<Rc<dyn CompactionHandler>>,
@@ -36,7 +34,7 @@ impl Handlers {
     /// # Errors
     /// The first fault of a factory, or every projection a rewrite reaches
     /// whose handler does not follow it.
-    pub fn build(model: &ModelDef) -> Result<Handlers, BuildError> {
+    pub(crate) fn build(model: &ModelDef) -> Result<Handlers, BuildError> {
         let mut resources = Resources::default();
         let projections: Vec<Rc<dyn ProjectionHandler>> = model
             .projections

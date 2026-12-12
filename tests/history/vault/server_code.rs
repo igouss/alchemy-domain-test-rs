@@ -7,7 +7,7 @@ use alchemy_domain_test::verify::Standing;
 /// What a note sealed in server code opens to: as sealed, once its
 /// subject's key is shredded, and sealed again after that.
 #[derive(Clone, Debug, PartialEq, Message)]
-pub struct Opened {
+pub(super) struct Opened {
     pub sealed: Option<String>,
     pub shredded: Option<String>,
     pub sealed_again: Option<String>,
@@ -98,13 +98,13 @@ fn a_sealed_value_shows_its_subject_and_how_it_is_held() {
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub enum PersonEvent {
+pub(super) enum PersonEvent {
     Forgotten,
 }
 
 /// A person who can ask to be forgotten.
 #[derive(Debug, Block)]
-pub struct Person;
+pub(super) struct Person;
 
 impl Aggregate for Person {
     type State = ();
@@ -114,7 +114,7 @@ impl Aggregate for Person {
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
-pub struct Forget {
+pub(super) struct Forget {
     pub id: String,
 }
 
@@ -131,7 +131,7 @@ impl Handles<Forget> for Person {
 /// Shreds the key of each person forgotten.
 #[derive(Debug, Policy)]
 #[policy(sources(Person))]
-pub struct ShredForgotten;
+pub(super) struct ShredForgotten;
 
 impl Reacts<Person> for ShredForgotten {
     async fn react(&self, cx: Effects, trigger: Trigger<Person>) {

@@ -11,7 +11,7 @@ use alchemy_domain_test::prelude::*;
 // ------------------------------------------------------------ purses
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub enum PurseEvent {
+pub(crate) enum PurseEvent {
     Filled { amount: i64 },
     Spent { amount: i64 },
     MovedOut { to: String, amount: i64 },
@@ -19,12 +19,12 @@ pub enum PurseEvent {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Message)]
-pub struct Balance {
+pub(crate) struct Balance {
     pub balance: i64,
 }
 
 #[derive(Debug, Block)]
-pub struct Purse;
+pub(crate) struct Purse;
 
 impl Aggregate for Purse {
     type State = Balance;
@@ -47,7 +47,7 @@ impl Aggregate for Purse {
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
-pub struct Fill {
+pub(crate) struct Fill {
     pub purse: String,
     pub amount: i64,
 }
@@ -64,7 +64,7 @@ impl Handles<Fill> for Purse {
 
 /// Spends what it is told to, whatever the purse holds.
 #[derive(Clone, Debug, PartialEq, Message, Command)]
-pub struct Spend {
+pub(crate) struct Spend {
     pub purse: String,
     pub amount: i64,
 }
@@ -83,14 +83,14 @@ impl Handles<Spend> for Purse {
 
 /// Moves money from one purse to another, whatever the first holds.
 #[derive(Clone, Debug, PartialEq, Message, Command)]
-pub struct MoveMoney {
+pub(crate) struct MoveMoney {
     pub from: String,
     pub to: String,
     pub amount: i64,
 }
 
 #[derive(Debug)]
-pub struct Move;
+pub(crate) struct Move;
 
 impl Decision for Move {
     type Command = MoveMoney;
@@ -109,12 +109,12 @@ impl Decision for Move {
 // ------------------------------------------------------------ orders
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub enum OrderEvent {
+pub(crate) enum OrderEvent {
     OrderPlaced { purse: String, price: i64 },
 }
 
 #[derive(Debug, Block)]
-pub struct Order;
+pub(crate) struct Order;
 
 impl Aggregate for Order {
     type State = ();
@@ -124,7 +124,7 @@ impl Aggregate for Order {
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
-pub struct PlaceOrder {
+pub(crate) struct PlaceOrder {
     pub order: String,
     pub purse: String,
     pub price: i64,
@@ -143,7 +143,7 @@ impl Handles<PlaceOrder> for Order {
 /// Whenever an order is placed, spend its price from its purse.
 #[derive(Debug, Policy)]
 #[policy(sources(Order))]
-pub struct Billing;
+pub(crate) struct Billing;
 
 impl Reacts<Order> for Billing {
     fn reacts_to(_: &OrderEvent) -> bool {

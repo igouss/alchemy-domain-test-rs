@@ -119,12 +119,19 @@ pub(crate) enum TaskState {
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub(crate) enum TaskKey {
     /// A policy's reaction to one delivery, for one key and route.
-    Policy { policy: Name, key: String, route: Option<Name>, delivery: Rc<DeliveryId> },
-    /// A saga run.
+    Policy {
+        policy: Name,
+        key: String,
+        route: Option<Name>,
+        delivery: Rc<DeliveryId>,
+    },
     Saga(RunKey),
     /// A scheduled command firing, by its instance's stream and the id it is
     /// sent with (derived from its scheduler's, so stable across replays).
-    Scheduled { stream: StreamRef, command_id: String },
+    Scheduled {
+        stream: StreamRef,
+        command_id: String,
+    },
 }
 
 /// One turn of a task: what a scheduler orders. A task's turn ends when it
@@ -167,12 +174,12 @@ pub(crate) struct Task {
 
 impl Task {
     /// The unit it runs next.
-    pub fn unit(&self) -> Unit {
+    pub(crate) fn unit(&self) -> Unit {
         Unit { task: self.key.clone(), turn: self.turn }
     }
 
     /// Its next unit, as a scheduler chooses among it and a report shows it.
-    pub fn ready(&self) -> Ready {
+    pub(crate) fn ready(&self) -> Ready {
         Ready { unit: self.unit(), label: self.label.clone() }
     }
 }
@@ -198,7 +205,7 @@ impl<T> Call<T> {
     }
 
     /// `System.op(args)`, with the arguments as a dialect shows them.
-    pub fn shown(&self, show: &dyn Fn(&Val) -> String) -> String {
+    pub(crate) fn shown(&self, show: &dyn Fn(&Val) -> String) -> String {
         format!("{}({})", self.operation.full_name(), show(&self.args))
     }
 }

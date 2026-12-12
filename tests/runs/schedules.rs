@@ -9,7 +9,7 @@ use std::time::Duration;
 
 // A hold that expires an hour after it is placed, unless it is released first.
 #[derive(Clone, Debug, PartialEq, Message)]
-pub enum HoldEvent {
+pub(crate) enum HoldEvent {
     #[message(tag = "HoldPlaced")]
     Placed,
     #[message(tag = "HoldReleased")]
@@ -19,7 +19,7 @@ pub enum HoldEvent {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Message)]
-pub enum HoldStatus {
+pub(crate) enum HoldStatus {
     #[default]
     None,
     Held,
@@ -28,7 +28,7 @@ pub enum HoldStatus {
 }
 
 #[derive(Debug, Block)]
-pub struct Hold;
+pub(crate) struct Hold;
 impl Aggregate for Hold {
     type State = HoldStatus;
     type Event = HoldEvent;
@@ -45,7 +45,7 @@ impl Aggregate for Hold {
 macro_rules! hold_command {
     ($name:ident, $event:ident) => {
         #[derive(Clone, Debug, PartialEq, Message, Command)]
-        pub struct $name {
+        pub(crate) struct $name {
             pub id: String,
         }
         impl Handles<$name> for Hold {
@@ -76,11 +76,11 @@ fn expiry(kind: UnscheduleErrorKind, id: &str) -> UnscheduleError {
 
 /// What each `unschedule` answered, in a run's `Resources`.
 #[derive(Debug, Default)]
-pub struct Unscheduled(RefCell<Vec<Result<(), UnscheduleError>>>);
+pub(crate) struct Unscheduled(RefCell<Vec<Result<(), UnscheduleError>>>);
 
 #[derive(Debug, Policy)]
 #[policy(sources(Hold))]
-pub struct HoldDeadline(Rc<Unscheduled>);
+pub(crate) struct HoldDeadline(Rc<Unscheduled>);
 
 impl Reacts<Hold> for HoldDeadline {
     async fn react(&self, cx: Effects, trigger: Trigger<Hold>) {
@@ -210,7 +210,7 @@ fn unscheduling_twice_or_what_was_never_scheduled_fails() {
 // The stall timer keeps one id per ticket, so it fires as a stale no-op while
 // the ticket is paused, then is armed again under that id on resume.
 #[derive(Clone, Debug, PartialEq, Message)]
-pub enum TicketEvent {
+pub(crate) enum TicketEvent {
     #[message(tag = "TicketOpened")]
     Opened,
     #[message(tag = "TicketPaused")]
@@ -222,7 +222,7 @@ pub enum TicketEvent {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Message)]
-pub enum TicketStatus {
+pub(crate) enum TicketStatus {
     #[default]
     None,
     Open,
@@ -231,7 +231,7 @@ pub enum TicketStatus {
 }
 
 #[derive(Debug, Block)]
-pub struct Ticket;
+pub(crate) struct Ticket;
 impl Aggregate for Ticket {
     type State = TicketStatus;
     type Event = TicketEvent;
@@ -248,7 +248,7 @@ impl Aggregate for Ticket {
 macro_rules! ticket_command {
     ($name:ident, |$state:ident| $decide:expr) => {
         #[derive(Clone, Debug, PartialEq, Message, Command)]
-        pub struct $name {
+        pub(crate) struct $name {
             pub id: String,
         }
         impl Handles<$name> for Ticket {
@@ -279,7 +279,7 @@ ticket_command!(MarkStalled, |s| if *s == TicketStatus::Open {
 /// Arms the stall timer under `stall:<id>`.
 #[derive(Debug, Policy)]
 #[policy(sources(Ticket))]
-pub struct StallTimer;
+pub(crate) struct StallTimer;
 
 impl Reacts<Ticket> for StallTimer {
     fn reacts_to(event: &TicketEvent) -> bool {
@@ -343,7 +343,7 @@ fn a_pending_timer_is_replaced_not_doubled() {
 /// Without an id, each schedule is its own: two never replace each other.
 #[derive(Debug, Policy)]
 #[policy(sources(Ticket))]
-pub struct TwoReminders;
+pub(crate) struct TwoReminders;
 
 impl Reacts<Ticket> for TwoReminders {
     fn reacts_to(event: &TicketEvent) -> bool {

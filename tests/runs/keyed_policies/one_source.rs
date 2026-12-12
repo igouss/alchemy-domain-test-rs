@@ -5,12 +5,12 @@ use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::story::{After, WhiteBox};
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub enum BookingEvent {
+pub(super) enum BookingEvent {
     Booked { org: String, guest: Option<String> },
 }
 
 #[derive(Block)]
-pub struct Booking;
+pub(super) struct Booking;
 
 impl Aggregate for Booking {
     type State = ();
@@ -20,7 +20,7 @@ impl Aggregate for Booking {
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
-pub struct Book {
+pub(super) struct Book {
     pub id: String,
     pub org: String,
     pub guest: Option<String>,
@@ -37,13 +37,13 @@ impl Handles<Book> for Booking {
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub enum FeedEvent {
+pub(super) enum FeedEvent {
     Noted { booking: String, route: Option<String> },
 }
 
 /// A feed per org (or per guest).
 #[derive(Block)]
-pub struct Feed;
+pub(super) struct Feed;
 
 impl Aggregate for Feed {
     type State = ();
@@ -53,7 +53,7 @@ impl Aggregate for Feed {
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
-pub struct Note {
+pub(super) struct Note {
     pub feed: String,
     pub booking: String,
     pub route: Option<String>,
@@ -72,7 +72,7 @@ impl Handles<Note> for Feed {
 /// Notes each booking on its org's feed, and on its guest's when it has one.
 #[derive(Policy)]
 #[policy(sources(Booking))]
-pub struct NoteBookings;
+pub(super) struct NoteBookings;
 
 impl Reacts<Booking> for NoteBookings {
     fn keys(trigger: &Trigger<Booking>) -> Vec<To> {
@@ -125,7 +125,7 @@ fn a_policy_runs_under_the_keys_and_routes_it_names() {
 
 /// Books two bookings for one org at once (one turn, two sends).
 #[derive(Clone, Debug, PartialEq, Message, Command)]
-pub struct BookTwo {
+pub(super) struct BookTwo {
     pub org: String,
 }
 
@@ -141,7 +141,7 @@ impl Handles<BookTwo> for Feed {
 
 #[derive(Policy)]
 #[policy(sources(Feed))]
-pub struct FanOut;
+pub(super) struct FanOut;
 
 impl Reacts<Feed> for FanOut {
     fn reacts_to(event: &FeedEvent) -> bool {
@@ -157,7 +157,7 @@ impl Reacts<Feed> for FanOut {
 /// `NoteBookings` without its keys: in order per booking only.
 #[derive(Policy)]
 #[policy(name = "NoteBookings", sources(Booking))]
-pub struct NoteBookingsByInstance;
+pub(super) struct NoteBookingsByInstance;
 
 impl Reacts<Booking> for NoteBookingsByInstance {
     async fn react(&self, cx: Effects, trigger: Trigger<Booking>) {
@@ -217,7 +217,7 @@ fn triggers_for_one_key_run_in_order_whatever_instance_they_come_from() {
 /// Books b-1 twice over, for two guests, once an org's feed is noted.
 #[derive(Policy)]
 #[policy(sources(Feed))]
-pub struct BookTwiceOver;
+pub(super) struct BookTwiceOver;
 
 impl Reacts<Feed> for BookTwiceOver {
     fn reacts_to(event: &FeedEvent) -> bool {
@@ -233,7 +233,7 @@ impl Reacts<Feed> for BookTwiceOver {
 /// Notes each booking's guest on its org's feed, keyed by its instance.
 #[derive(Policy)]
 #[policy(sources(Booking))]
-pub struct NoteGuests;
+pub(super) struct NoteGuests;
 
 impl Reacts<Booking> for NoteGuests {
     async fn react(&self, cx: Effects, trigger: Trigger<Booking>) {

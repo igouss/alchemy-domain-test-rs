@@ -13,7 +13,7 @@ use alchemy_domain_test::prelude::*;
 use std::time::Duration;
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub enum TrialEvent {
+pub(crate) enum TrialEvent {
     #[message(tag = "TrialStarted")]
     Started { email: String },
     #[message(tag = "TrialConverted")]
@@ -23,7 +23,7 @@ pub enum TrialEvent {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Message)]
-pub enum TrialState {
+pub(crate) enum TrialState {
     #[default]
     None,
     Running,
@@ -32,7 +32,7 @@ pub enum TrialState {
 }
 
 #[derive(Debug, Block)]
-pub struct Trial;
+pub(crate) struct Trial;
 
 impl Aggregate for Trial {
     type State = TrialState;
@@ -56,25 +56,25 @@ impl Aggregate for Trial {
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
-pub struct StartTrial {
+pub(crate) struct StartTrial {
     pub id: String,
     pub email: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
 #[command(rejection = NotRunning)]
-pub struct ConvertTrial {
+pub(crate) struct ConvertTrial {
     pub id: String,
 }
 
 /// Expires a running or a converted trial: `Expiry` cancels it when a trial converts.
 #[derive(Clone, Debug, PartialEq, Message, Command)]
-pub struct ExpireTrial {
+pub(crate) struct ExpireTrial {
     pub id: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub struct NotRunning;
+pub(crate) struct NotRunning;
 
 impl Handles<StartTrial> for Trial {
     fn target(command: &StartTrial) -> String {
@@ -133,7 +133,7 @@ fn started(event: &TrialEvent) -> bool {
 /// Whenever a trial starts, it expires in 14 days unless it converts.
 #[derive(Debug, Policy)]
 #[policy(sources(Trial))]
-pub struct Expiry;
+pub(crate) struct Expiry;
 
 impl Reacts<Trial> for Expiry {
     async fn react(&self, cx: Effects, trigger: Trigger<Trial>) {
@@ -150,7 +150,7 @@ impl Reacts<Trial> for Expiry {
 /// The planted bug: a trial expires in 14 days, converted or not.
 #[derive(Debug, Policy)]
 #[policy(sources(Trial))]
-pub struct ExpiryIgnoringConversion;
+pub(crate) struct ExpiryIgnoringConversion;
 
 impl Reacts<Trial> for ExpiryIgnoringConversion {
     async fn react(&self, cx: Effects, trigger: Trigger<Trial>) {
@@ -166,17 +166,17 @@ async fn schedule_expiry(cx: &Effects, trial: &Ref<Trial>) {
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub struct SendEmail {
+pub(crate) struct SendEmail {
     pub to: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub struct Sent {
+pub(crate) struct Sent {
     pub id: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub struct Bounced;
+pub(crate) struct Bounced;
 
 impl Operation for SendEmail {
     const SYSTEM: &'static str = "Mailer";
@@ -204,7 +204,7 @@ fn trials_whose_expiry_ignores_conversion() -> Model {
 /// Sends a trial's welcome email, and ends with its id, or "bounced".
 #[derive(Debug, Saga)]
 #[saga(input = String, output = String)]
-pub struct Onboard;
+pub(crate) struct Onboard;
 
 impl Executes<Onboard> for Onboard {
     async fn run(&self, cx: Effects, _key: String, email: String) -> Result<String, Never> {

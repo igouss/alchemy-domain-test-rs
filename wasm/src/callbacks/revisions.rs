@@ -13,7 +13,7 @@ use wasm_bindgen::JsValue;
 
 /// A rewrite's `events(event, input, envelope)`: the event to store in its
 /// place, or `None` to remove it.
-pub fn rewrite_event(
+pub(crate) fn rewrite_event(
     def: &ModelDef,
     rewrite: usize,
     events: &Function,
@@ -37,7 +37,7 @@ pub fn rewrite_event(
 }
 
 /// A compaction's `rollup(state, {id, version})`: the roll-up's events.
-pub fn rollup(
+pub(crate) fn rollup(
     def: &ModelDef,
     compaction: usize,
     state: &JsVal,
@@ -61,7 +61,7 @@ pub fn rollup(
 
 /// A compaction's `archive({id, stream, events: [{event, envelope}]})`: what
 /// keeps the events it replaces. A throw is its defect.
-pub fn archive(
+pub(crate) fn archive(
     def: &ModelDef,
     compaction: usize,
     run: &RunHandle,

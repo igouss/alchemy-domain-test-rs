@@ -1,12 +1,10 @@
-//! The policies.
-
 use super::{Handlers, Sources};
 use crate::js::{self, get};
 use alchemy_domain_test::dynamic::{Name, Origin};
 use js_sys::Function;
 use wasm_bindgen::JsValue;
 
-pub struct PolicyDef {
+pub(crate) struct PolicyDef {
     pub name: Name,
     /// Its sources: one key space across them, when it is keyed.
     pub from: Vec<Origin>,
@@ -19,7 +17,6 @@ pub struct PolicyDef {
     pub react: Function,
 }
 
-/// The policies.
 pub(super) fn read_policies(def: &JsValue, sources: &Sources) -> Result<Vec<PolicyDef>, JsValue> {
     let mut policies = Vec::new();
     for p in js::list(&get(def, "policies"), "policies")? {

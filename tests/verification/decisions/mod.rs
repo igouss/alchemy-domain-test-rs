@@ -12,19 +12,19 @@ use alchemy_domain_test::prelude::*;
 // ------------------------------------------------------------ accounts
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub enum AccountEvent {
+pub(crate) enum AccountEvent {
     Deposited { amount: i64 },
     TransferSent { to: String, amount: i64 },
     TransferReceived { from: String, amount: i64 },
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Message)]
-pub struct Balance {
+pub(crate) struct Balance {
     pub balance: i64,
 }
 
 #[derive(Debug, Block)]
-pub struct Account;
+pub(crate) struct Account;
 
 impl Aggregate for Account {
     type State = Balance;
@@ -46,7 +46,7 @@ impl Aggregate for Account {
 
 /// A command one aggregate decides, next to the ones decisions decide.
 #[derive(Clone, Debug, PartialEq, Message, Command)]
-pub struct Deposit {
+pub(crate) struct Deposit {
     pub account: String,
     pub amount: i64,
 }
@@ -62,13 +62,13 @@ impl Handles<Deposit> for Account {
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub struct InsufficientFunds {
+pub(crate) struct InsufficientFunds {
     pub balance: i64,
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
 #[command(rejection = InsufficientFunds, reply = Balance)]
-pub struct TransferMoney {
+pub(crate) struct TransferMoney {
     pub from: String,
     pub to: String,
     pub amount: i64,
@@ -76,7 +76,7 @@ pub struct TransferMoney {
 
 /// Takes from one account what it gives the other.
 #[derive(Debug)]
-pub struct Transfer;
+pub(crate) struct Transfer;
 
 impl Decision for Transfer {
     type Command = TransferMoney;
@@ -114,7 +114,7 @@ impl Decision for Transfer {
 // ------------------------------------------------------------ unique usernames
 
 #[derive(Clone, Debug, Default, PartialEq, Message)]
-pub enum CustomerState {
+pub(crate) enum CustomerState {
     #[default]
     New,
     Registered {
@@ -124,13 +124,13 @@ pub enum CustomerState {
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub enum CustomerEvent {
+pub(crate) enum CustomerEvent {
     CustomerRegistered { name: String, username: String },
 }
 
 /// An aggregate that only folds: a decision records on it.
 #[derive(Debug, Block)]
-pub struct Customer;
+pub(crate) struct Customer;
 
 impl Aggregate for Customer {
     type State = CustomerState;
@@ -143,7 +143,7 @@ impl Aggregate for Customer {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Message)]
-pub enum ClaimState {
+pub(crate) enum ClaimState {
     #[default]
     Free,
     Claimed {
@@ -152,12 +152,12 @@ pub enum ClaimState {
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub enum ClaimEvent {
+pub(crate) enum ClaimEvent {
     UsernameClaimed { customer: String },
 }
 
 #[derive(Debug, Block)]
-pub struct UsernameClaim;
+pub(crate) struct UsernameClaim;
 
 impl Aggregate for UsernameClaim {
     type State = ClaimState;
@@ -170,14 +170,14 @@ impl Aggregate for UsernameClaim {
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub enum RegistrationRejection {
+pub(crate) enum RegistrationRejection {
     AlreadyRegistered,
     UsernameTaken,
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
 #[command(rejection = RegistrationRejection)]
-pub struct RegisterCustomer {
+pub(crate) struct RegisterCustomer {
     pub customer: String,
     pub name: String,
     pub username: String,
@@ -185,7 +185,7 @@ pub struct RegisterCustomer {
 
 /// Registers a customer and claims their username, or neither.
 #[derive(Debug)]
-pub struct Registration;
+pub(crate) struct Registration;
 
 impl Decision for Registration {
     type Command = RegisterCustomer;
@@ -218,25 +218,25 @@ impl Decision for Registration {
 
 /// Who is sending: provided by the caller.
 #[derive(Clone, Debug)]
-pub struct CurrentActor {
+pub(crate) struct CurrentActor {
     pub account: String,
 }
 
 impl RequestContext for CurrentActor {}
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub struct NotOwner;
+pub(crate) struct NotOwner;
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
 #[command(context = CurrentActor, rejection = NotOwner)]
-pub struct RefundMoney {
+pub(crate) struct RefundMoney {
     pub from: String,
     pub to: String,
     pub amount: i64,
 }
 
 #[derive(Debug)]
-pub struct Refund;
+pub(crate) struct Refund;
 
 impl Decision for Refund {
     type Command = RefundMoney;
@@ -263,21 +263,21 @@ impl Decision for Refund {
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
 #[command(rejection = InsufficientFunds, reply = PaidOut)]
-pub struct PayOut {
+pub(crate) struct PayOut {
     pub from: String,
     pub to: Vec<String>,
     pub amount: i64,
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub struct PaidOut {
+pub(crate) struct PaidOut {
     pub balance: i64,
     pub paid: Vec<i64>,
 }
 
 /// Pays as many accounts as the command names.
 #[derive(Debug)]
-pub struct Payout;
+pub(crate) struct Payout;
 
 impl Decision for Payout {
     type Command = PayOut;
@@ -314,7 +314,7 @@ impl Decision for Payout {
 // ------------------------------------------------------------ what follows the events
 
 #[derive(Clone, Debug, Default, PartialEq, Message)]
-pub struct Transfers {
+pub(crate) struct Transfers {
     pub balance: i64,
     pub transfers: u32,
 }
@@ -322,7 +322,7 @@ pub struct Transfers {
 /// Folds what decisions record, like any other event.
 #[derive(Debug, View)]
 #[view(name = "Balance", state = Transfers, sources(Account))]
-pub struct BalanceView;
+pub(crate) struct BalanceView;
 
 impl Folds<Account> for BalanceView {
     fn fold(s: Transfers, fold: &Fold<'_, Account>) -> Transfers {

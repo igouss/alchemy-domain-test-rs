@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll, Waker};
 use std::time::Duration;
 
-pub struct Later<T>(Arc<Mutex<(Option<T>, Option<Waker>)>>);
+pub(crate) struct Later<T>(Arc<Mutex<(Option<T>, Option<Waker>)>>);
 
 impl<T> Future for Later<T> {
     type Output = T;
@@ -21,7 +21,7 @@ impl<T> Future for Later<T> {
     }
 }
 
-pub fn later<T: Send + 'static>(value: T) -> Later<T> {
+pub(crate) fn later<T: Send + 'static>(value: T) -> Later<T> {
     let slot = Arc::new(Mutex::new((None, None::<Waker>)));
     let theirs = slot.clone();
     std::thread::spawn(move || {

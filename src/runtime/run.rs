@@ -30,16 +30,15 @@ pub(crate) struct Run {
 }
 
 impl Run {
-    pub fn state(&self) -> Ref<'_, Inner> {
+    pub(crate) fn state(&self) -> Ref<'_, Inner> {
         self.state.borrow()
     }
 
-    pub fn state_mut(&self) -> RefMut<'_, Inner> {
+    pub(crate) fn state_mut(&self) -> RefMut<'_, Inner> {
         self.state.borrow_mut()
     }
 
-    /// The time on the run's clock.
-    pub fn now(&self) -> Moment {
+    pub(crate) fn now(&self) -> Moment {
         self.state().now
     }
 }

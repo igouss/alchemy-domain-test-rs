@@ -34,13 +34,13 @@ impl Inner {
     }
 
     /// The instance whose stream is `stream`, if it recorded anything.
-    pub fn stream(&self, model: &ModelDef, stream: &StreamRef) -> Option<&Instance> {
+    pub(crate) fn stream(&self, model: &ModelDef, stream: &StreamRef) -> Option<&Instance> {
         self.stream_at(model, stream).map(|at| &self.streams[at])
     }
 
     /// The place in `streams` of the instance whose stream is `stream`: a
     /// view key's stream is no instance's.
-    pub fn stream_at(&self, model: &ModelDef, stream: &StreamRef) -> Option<usize> {
+    pub(crate) fn stream_at(&self, model: &ModelDef, stream: &StreamRef) -> Option<usize> {
         let Origin::Aggregate(aggregate) = stream.origin() else {
             return None;
         };
@@ -48,12 +48,12 @@ impl Inner {
     }
 
     /// An instance of the model's aggregate at `aggregate`, if it recorded anything.
-    pub fn instance(&self, aggregate: usize, id: &str) -> Option<&Instance> {
+    pub(crate) fn instance(&self, aggregate: usize, id: &str) -> Option<&Instance> {
         self.index[aggregate].get(id).map(|at| &self.streams[*at])
     }
 
     /// An instance's state: the initial state when it recorded nothing.
-    pub fn state(&self, model: &ModelDef, aggregate: usize, id: &str) -> Val {
+    pub(crate) fn state(&self, model: &ModelDef, aggregate: usize, id: &str) -> Val {
         self.instance(aggregate, id).map_or_else(
             || model.aggregates[aggregate].initial.clone(),
             |instance| instance.state.clone(),
@@ -61,7 +61,7 @@ impl Inner {
     }
 
     /// An instance's version: how many events it ever recorded.
-    pub fn version(&self, aggregate: usize, id: &str) -> u64 {
+    pub(crate) fn version(&self, aggregate: usize, id: &str) -> u64 {
         self.instance(aggregate, id).map_or(0, |instance| instance.version)
     }
 
@@ -117,7 +117,7 @@ impl Inner {
     /// # Errors
     /// The first event its aggregate does not store (one it does not
     /// declare, or one that holds a value still plain): then none is recorded.
-    pub fn commit(
+    pub(crate) fn commit(
         &mut self,
         setup: &Setup,
         aggregate: usize,
@@ -212,7 +212,7 @@ impl Inner {
     }
 
     /// Queue a task, running in `span` if it runs in one.
-    pub fn spawn(
+    pub(crate) fn spawn(
         &mut self,
         base: String,
         serial: Option<Serial>,
@@ -243,7 +243,7 @@ impl Inner {
     }
 
     /// Let a task that waits for the story run again.
-    pub fn wake(&mut self, id: u64) {
+    pub(crate) fn wake(&mut self, id: u64) {
         let ticket = self.next();
         if let Some(task) = self.tasks.get_mut(&id) {
             task.state = TaskState::Ready;
@@ -252,7 +252,7 @@ impl Inner {
     }
 
     /// Complete a signal a saga run waits for (or will).
-    pub fn signal(&mut self, signal: SignalKey, value: Val) {
+    pub(crate) fn signal(&mut self, signal: SignalKey, value: Val) {
         self.polling.access.write(Resource::Signal(signal.clone()));
         let waiting: Vec<u64> = (self.tasks.iter())
             .filter(|(_, task)| {
@@ -315,12 +315,12 @@ impl Inner {
     }
 
     /// Move the clock forward by `by`, held at its last millisecond rather than past it.
-    pub fn advance(&mut self, by: Duration) {
+    pub(crate) fn advance(&mut self, by: Duration) {
         self.now = self.now.saturating_add(by);
     }
 
     /// The earliest moment a scheduled command or a sleeping task is due, if any.
-    pub fn next_due(&self) -> Option<Moment> {
+    pub(crate) fn next_due(&self) -> Option<Moment> {
         let sleeping = self.tasks.values().filter_map(|task| match task.state {
             TaskState::Parked { wake_at, .. } => wake_at,
             _ => None,
@@ -375,19 +375,19 @@ impl Inner {
     }
 
     /// One key of the view `V`, if any event reached it.
-    pub fn view_state<V: View>(&self, key: &str) -> Option<&V::State> {
+    pub(crate) fn view_state<V: View>(&self, key: &str) -> Option<&V::State> {
         (self.views.get(&(Name::of_static(V::NAME), key.to_string())))
             .and_then(|state| state.downcast_ref::<V::State>())
     }
 
     /// Every entry appended to a key of the stream `St`, in order.
-    pub fn entries_at<St: Stream>(&self, key: &str) -> Vec<Entry<St>> {
+    pub(crate) fn entries_at<St: Stream>(&self, key: &str) -> Vec<Entry<St>> {
         (self.entries.get(&(Name::of_static(St::NAME), key.to_string())))
             .map_or_else(Vec::new, |log| entries_of::<St>(log))
     }
 
     /// The model as it stands, each read of a block it does not hold kept in `misread`.
-    pub fn world<'a>(
+    pub(crate) fn world<'a>(
         &'a self,
         model: &'a ModelDef,
         misread: &'a Cell<Option<NotInModel>>,

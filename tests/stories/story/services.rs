@@ -122,21 +122,21 @@ fn a_failed_story_shows_a_provide_with_step_as_computed_at_each_when() {
 
 /// Passed on by whoever holds it; who passes it is the request context it declares.
 #[derive(Debug, Block)]
-pub struct Baton;
+pub(super) struct Baton;
 
 #[derive(Clone, Debug, Default, PartialEq, Message)]
-pub struct Held {
+pub(super) struct Held {
     pub by: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub enum BatonEvent {
+pub(super) enum BatonEvent {
     Passed { by: String },
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
 #[command(context = Operator)]
-pub struct Pass;
+pub(super) struct Pass;
 
 impl Aggregate for Baton {
     type State = Held;

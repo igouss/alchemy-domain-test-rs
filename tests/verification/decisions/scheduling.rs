@@ -9,7 +9,7 @@ use std::time::Duration;
 /// which cannot be scheduled.
 #[derive(Policy)]
 #[policy(sources(Account))]
-pub struct Later;
+pub(super) struct Later;
 
 impl Reacts<Account> for Later {
     async fn react(&self, cx: Effects, _: Trigger<Account>) {

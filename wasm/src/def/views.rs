@@ -1,12 +1,10 @@
-//! The views.
-
 use super::{Handlers, Sources};
 use crate::js::{self, get, invalid};
 use crate::value::JsVal;
 use alchemy_domain_test::dynamic::{Name, Origin};
 use wasm_bindgen::JsValue;
 
-pub struct ViewDef {
+pub(crate) struct ViewDef {
     pub name: Name,
     /// `None` for a view without state: it only emits events.
     pub initial: Option<JsVal>,
@@ -23,7 +21,7 @@ impl ViewDef {
     /// (upstream's `consumes`): those it has an `evolve` or `emit`
     /// handler for, or declares; `None` for every event, when a handler
     /// takes them all.
-    pub fn on(&self, source: &str) -> Option<Vec<String>> {
+    pub(crate) fn on(&self, source: &str) -> Option<Vec<String>> {
         let mut tags = Vec::new();
         for handlers in [&self.evolve, &self.emit].into_iter().flatten() {
             tags.extend(handlers.tags_for(source)?);

@@ -16,7 +16,7 @@ use wasm_bindgen::JsValue;
 /// `keyOf` gave (an array of them for an array of ids). It answers an array of
 /// `{stream, event}`, each recorded on the instance with that stream, or a
 /// rejection. What it answered, in order.
-pub fn decide_across(
+pub(crate) fn decide_across(
     def: &ModelDef,
     decision: usize,
     command: &Deciding<'_>,
@@ -79,7 +79,7 @@ pub fn decide_across(
 }
 
 /// One thing a decision's `decide` answered.
-pub enum Answered {
+pub(crate) enum Answered {
     /// An event recorded on the instance at its place in what it read.
     On(usize, JsVal),
     /// Something not recorded on an instance it read, as upstream names it.
@@ -87,7 +87,7 @@ pub enum Answered {
 }
 
 /// The command a decision decides, as its callbacks see it.
-pub struct Deciding<'a> {
+pub(crate) struct Deciding<'a> {
     pub payload: &'a JsVal,
     /// `(read, id)` for each id its `keyOf` gives, in the order `reads` names them.
     pub keys: Vec<(usize, String)>,
@@ -97,7 +97,11 @@ pub struct Deciding<'a> {
 
 impl<'a> Deciding<'a> {
     /// A decision's command, with the instances its `keyOf` names.
-    pub fn of(def: &ModelDef, decision: usize, payload: &'a JsVal) -> Result<Deciding<'a>, Fault> {
+    pub(crate) fn of(
+        def: &ModelDef,
+        decision: usize,
+        payload: &'a JsVal,
+    ) -> Result<Deciding<'a>, Fault> {
         let def = &def.decisions[decision];
         let what = format!("{}.keyOf", def.name);
         let keys = def
@@ -147,7 +151,7 @@ fn by_name(def: &DecisionDef, command: &Deciding<'_>, value: impl Fn(usize) -> J
 
 /// A decision's `reply(states, events)`: each instance's state after the
 /// events, under its name, and every event in the order recorded.
-pub fn decision_reply(
+pub(crate) fn decision_reply(
     def: &ModelDef,
     decision: usize,
     command: &Deciding<'_>,

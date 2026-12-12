@@ -19,7 +19,7 @@ fn standings(report: &Report) -> Vec<(RuleId, RuleKind, Standing)> {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Message)]
-pub enum ChoreState {
+pub(crate) enum ChoreState {
     #[default]
     New,
     Started {
@@ -29,7 +29,7 @@ pub enum ChoreState {
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub enum ChoreEvent {
+pub(crate) enum ChoreEvent {
     #[message(tag = "ChoreStarted")]
     Started,
     #[message(tag = "ChoreNudged")]
@@ -40,7 +40,7 @@ pub enum ChoreEvent {
 
 /// A chore: started, nudged, then dropped.
 #[derive(Debug, Block)]
-pub struct Chore;
+pub(crate) struct Chore;
 
 impl Aggregate for Chore {
     type State = ChoreState;
@@ -56,11 +56,11 @@ impl Aggregate for Chore {
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub struct AlreadyStarted;
+pub(crate) struct AlreadyStarted;
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
 #[command(rejection = AlreadyStarted)]
-pub struct Start {
+pub(crate) struct Start {
     pub id: String,
 }
 
@@ -84,7 +84,7 @@ impl Handles<Start> for Chore {
 /// Remind whoever started the chore. It stays started, and one that is not
 /// started records nothing.
 #[derive(Clone, Debug, PartialEq, Message, Command)]
-pub struct Nudge {
+pub(crate) struct Nudge {
     pub id: String,
 }
 
@@ -103,7 +103,7 @@ impl Handles<Nudge> for Chore {
 
 /// Give the chore up. One that is not started records nothing.
 #[derive(Clone, Debug, PartialEq, Message, Command)]
-pub struct Drop {
+pub(crate) struct Drop {
     pub id: String,
 }
 
@@ -123,7 +123,7 @@ impl Handles<Drop> for Chore {
 /// Whenever a chore starts, nudge it in an hour.
 #[derive(Debug, Policy)]
 #[policy(sources(Chore))]
-pub struct Reminder;
+pub(crate) struct Reminder;
 
 impl Reacts<Chore> for Reminder {
     fn reacts_to(event: &ChoreEvent) -> bool {
@@ -138,7 +138,7 @@ impl Reacts<Chore> for Reminder {
 /// Whenever a chore is nudged, drop it a day later.
 #[derive(Debug, Policy)]
 #[policy(sources(Chore))]
-pub struct GiveUp;
+pub(crate) struct GiveUp;
 
 impl Reacts<Chore> for GiveUp {
     fn reacts_to(event: &ChoreEvent) -> bool {

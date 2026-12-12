@@ -10,12 +10,12 @@ use alchemy_domain_test::saga::SagaExpected;
 use model::*;
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub struct Refused;
+pub(crate) struct Refused;
 
 /// Its one step's compensation dies, and then it is refused.
 #[derive(Clone, Copy, Debug, Saga)]
 #[saga(input = Move, rejection = Refused)]
-pub struct Unwind;
+pub(crate) struct Unwind;
 
 impl Executes<Unwind> for Unwind {
     async fn run(&self, cx: Effects, _: String, _: Move) -> Result<(), Refused> {
@@ -49,7 +49,7 @@ fn a_saga_whose_compensation_dies_is_reported_as_a_death() {
 
 /// Who is told a debit was undone.
 #[derive(Clone, Debug, PartialEq, Message)]
-pub struct Notify {
+pub(crate) struct Notify {
     pub amount: i64,
 }
 impl Operation for Notify {
@@ -63,7 +63,7 @@ impl Operation for Notify {
 /// waits for approval before it credits.
 #[derive(Clone, Copy, Debug, Saga)]
 #[saga(input = Move)]
-pub struct Hold;
+pub(crate) struct Hold;
 
 impl Executes<Hold> for Hold {
     async fn run(&self, cx: Effects, key: String, input: Move) -> Result<(), Never> {
@@ -111,7 +111,7 @@ fn an_interrupted_run_undoes_its_steps_last_first_and_ends_interrupted() {
 /// Debits, then asks the bank, whose answer may never come.
 #[derive(Clone, Copy, Debug, Saga)]
 #[saga(input = Move)]
-pub struct Ask;
+pub(crate) struct Ask;
 
 impl Executes<Ask> for Ask {
     async fn run(&self, cx: Effects, key: String, input: Move) -> Result<(), Never> {
@@ -147,7 +147,7 @@ fn a_run_that_dies_undoes_its_steps_and_ends_died_with_its_own_defect() {
 /// Registers a compensation, which only a saga run has.
 #[derive(Debug, Policy)]
 #[policy(sources(Transfer))]
-pub struct Careless;
+pub(crate) struct Careless;
 impl Reacts<Transfer> for Careless {
     async fn react(&self, cx: Effects, _: Trigger<Transfer>) {
         cx.compensate(|_| async {}).await;
@@ -172,7 +172,7 @@ fn a_compensation_outside_a_saga_run_is_a_defect() {
 /// Debits, then is refused; the compensation registered last dies.
 #[derive(Clone, Copy, Debug, Saga)]
 #[saga(input = Move, rejection = Refused)]
-pub struct Spill;
+pub(crate) struct Spill;
 
 impl Executes<Spill> for Spill {
     async fn run(&self, cx: Effects, key: String, input: Move) -> Result<(), Refused> {
@@ -206,7 +206,7 @@ fn a_compensation_that_dies_does_not_stop_the_ones_registered_before_it() {
 /// Debits, then asks the bank; undoing the debit dies.
 #[derive(Clone, Copy, Debug, Saga)]
 #[saga(input = Move)]
-pub struct Fumble;
+pub(crate) struct Fumble;
 
 impl Executes<Fumble> for Fumble {
     async fn run(&self, cx: Effects, key: String, input: Move) -> Result<(), Never> {
@@ -240,7 +240,7 @@ fn a_run_that_dies_keeps_its_own_defect_over_its_compensations() {
 /// Debits, then interrupts its own run as it returns its output.
 #[derive(Clone, Copy, Debug, Saga)]
 #[saga(input = Move)]
-pub struct Quit;
+pub(crate) struct Quit;
 
 impl Executes<Quit> for Quit {
     async fn run(&self, cx: Effects, key: String, input: Move) -> Result<(), Never> {
@@ -274,7 +274,7 @@ fn a_run_interrupted_as_it_returns_its_output_undoes_its_steps() {
 /// Interrupts its own run, then is refused as it returns.
 #[derive(Clone, Copy, Debug, Saga)]
 #[saga(input = Move, rejection = Refused)]
-pub struct Balk;
+pub(crate) struct Balk;
 
 impl Executes<Balk> for Balk {
     async fn run(&self, cx: Effects, key: String, _: Move) -> Result<(), Refused> {
@@ -296,7 +296,7 @@ fn a_run_interrupted_as_it_is_refused_ends_rejected() {
 /// Debits, then is refused; undoing the debit is registered as it undoes.
 #[derive(Clone, Copy, Debug, Saga)]
 #[saga(input = Move, rejection = Refused)]
-pub struct Late;
+pub(crate) struct Late;
 
 impl Executes<Late> for Late {
     async fn run(&self, cx: Effects, key: String, input: Move) -> Result<(), Refused> {

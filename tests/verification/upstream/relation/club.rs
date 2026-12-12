@@ -4,7 +4,7 @@
 use alchemy_domain_test::prelude::*;
 
 #[derive(Clone, Debug, Default, PartialEq, Message)]
-pub enum MemberState {
+pub(crate) enum MemberState {
     #[default]
     Out,
     Seated {
@@ -13,14 +13,14 @@ pub enum MemberState {
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub enum MemberEvent {
+pub(crate) enum MemberEvent {
     Joined { seat: String },
     Left,
 }
 
 /// A member, and the seat they hold. A decision records on it: it decides nothing alone.
 #[derive(Block)]
-pub struct Member;
+pub(crate) struct Member;
 
 impl Aggregate for Member {
     type State = MemberState;
@@ -35,7 +35,7 @@ impl Aggregate for Member {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Message)]
-pub enum SeatState {
+pub(crate) enum SeatState {
     #[default]
     Free,
     Taken {
@@ -44,7 +44,7 @@ pub enum SeatState {
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub enum SeatEvent {
+pub(crate) enum SeatEvent {
     SeatTaken { member: String },
     SeatFreed,
 }
@@ -58,7 +58,7 @@ pub(super) fn seat_evolve(event: &SeatEvent) -> SeatState {
 
 /// A seat, and the member in it.
 #[derive(Block)]
-pub struct Seat;
+pub(super) struct Seat;
 
 impl Aggregate for Seat {
     type State = SeatState;
@@ -70,20 +70,20 @@ impl Aggregate for Seat {
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub struct NotFree;
+pub(crate) struct NotFree;
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub struct NotSeated;
+pub(super) struct NotSeated;
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
 #[command(rejection = NotFree)]
-pub struct JoinClub {
+pub(super) struct JoinClub {
     pub member: String,
     pub seat: String,
 }
 
 /// A member who is out takes a free seat: both are recorded, or neither.
-pub struct Join;
+pub(super) struct Join;
 
 impl Decision for Join {
     type Command = JoinClub;
@@ -105,13 +105,13 @@ impl Decision for Join {
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
 #[command(rejection = NotSeated)]
-pub struct LeaveClub {
+pub(super) struct LeaveClub {
     pub member: String,
     pub seat: String,
 }
 
 /// A member gives up the seat they hold.
-pub struct Leave;
+pub(super) struct Leave;
 
 impl Decision for Leave {
     type Command = LeaveClub;
@@ -137,12 +137,12 @@ impl Decision for Leave {
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
 #[command(rejection = NotSeated)]
-pub struct ClearSeat {
+pub(super) struct ClearSeat {
     pub seat: String,
 }
 
 /// Frees a seat and tells nobody: the member in it still says they hold it.
-pub struct Clear;
+pub(super) struct Clear;
 
 impl Decision for Clear {
     type Command = ClearSeat;

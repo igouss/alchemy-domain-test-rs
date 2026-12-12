@@ -31,7 +31,7 @@ fn targets(answer: &JsValue, route: Option<&Name>, what: &str) -> Result<Vec<To>
 
 /// One event a `keyOf` keys: the stream it came from, the source's state
 /// after it (a view's, none for an aggregate), and its envelope.
-pub struct Keyed<'a> {
+pub(crate) struct Keyed<'a> {
     pub source: &'a StreamRef,
     pub event: &'a JsVal,
     pub state: Option<&'a JsVal>,

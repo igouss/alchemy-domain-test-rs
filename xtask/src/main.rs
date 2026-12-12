@@ -5,6 +5,7 @@
 mod api;
 mod cases;
 mod docs;
+mod expected;
 mod gates;
 mod not_ported;
 mod process;
@@ -54,9 +55,9 @@ fn main() -> ExitCode {
         ["gates", "full"] => gates::run(Tier::Full),
         ["pre-commit"] => tree::pre_commit(),
         ["install-hook"] => install_hook(),
-        ["public-api"] => api::check(),
+        ["public-api"] => gates::alone("public-api", api::check()),
         ["public-api", "--update"] => api::update(),
-        ["refusals"] => gates::refusals_only(),
+        ["refusals"] => gates::alone("refusals", gates::refused()),
         _ => Err(USAGE.into()),
     };
     match passed {

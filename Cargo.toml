@@ -57,6 +57,9 @@ license = "Apache-2.0"
 unsafe_code = "forbid"
 missing_docs = "forbid"
 missing_debug_implementations = "warn"
+unreachable_pub = "forbid"
+private_interfaces = "forbid"
+private_bounds = "forbid"
 
 [workspace.lints.clippy]
 pedantic = { level = "warn", priority = -1 }

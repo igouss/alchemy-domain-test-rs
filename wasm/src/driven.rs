@@ -36,7 +36,7 @@ impl Wake for JsWaker {
 
 /// What a driven future ends with: the value its promise resolves with, or
 /// the error it rejects with.
-pub type Running = Pin<Box<dyn Future<Output = Result<JsValue, JsValue>>>>;
+pub(crate) type Running = Pin<Box<dyn Future<Output = Result<JsValue, JsValue>>>>;
 
 /// A future JavaScript drives (a story's run, a host's settle, a wait for
 /// a saga run's result): `js/runtime.js`'s `drive` polls it.

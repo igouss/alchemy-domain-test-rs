@@ -66,7 +66,7 @@ fn parent_span(options: &JsValue) -> Result<Option<SpanContext>, JsValue> {
 /// # Errors
 /// `INVALID` for options of the wrong shape (or `stub`: a host answers no
 /// call itself), `CALLBACK` when `build` throws, `PANIC`.
-pub fn create(defined: &Defined, options: &JsValue) -> Result<JsHost, JsValue> {
+pub(crate) fn create(defined: &Defined, options: &JsValue) -> Result<JsHost, JsValue> {
     let def = &defined.def;
     if has(options, "stub") {
         return Err(invalid(

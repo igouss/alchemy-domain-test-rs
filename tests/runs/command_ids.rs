@@ -5,14 +5,14 @@ use alchemy_domain_test::aggregate::Refused;
 use alchemy_domain_test::prelude::*;
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub enum CounterEvent {
+pub(crate) enum CounterEvent {
     /// What was added, the id the command was sent under, and the version
     /// the instance was at before it.
     Added { by: i64, command_id: String, version: i64 },
 }
 
 #[derive(Debug, Block)]
-pub struct Counter;
+pub(crate) struct Counter;
 impl Aggregate for Counter {
     type State = i64;
     type Event = CounterEvent;
@@ -25,7 +25,7 @@ impl Aggregate for Counter {
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
 #[command(reply = i64)]
-pub struct Add {
+pub(crate) struct Add {
     pub id: String,
     pub by: i64,
 }
@@ -50,7 +50,7 @@ impl Handles<Add> for Counter {
 /// `reused` instead.
 #[derive(Debug, Policy)]
 #[policy(sources(Counter))]
-pub struct Echo;
+pub(crate) struct Echo;
 impl Reacts<Counter> for Echo {
     fn reacts_to(_: &CounterEvent) -> bool {
         true

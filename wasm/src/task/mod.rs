@@ -17,7 +17,7 @@ mod revisions;
 mod sagas;
 mod turn;
 
-pub use calls::adapt;
+pub(crate) use calls::adapt;
 pub use fx::Fx;
 
 use crate::callbacks::{envelope_of, source_of};
@@ -103,7 +103,7 @@ async fn perform(def: &ModelDef, cx: &Effects, effect: Effect) -> Result<JsValue
 }
 
 /// A policy's reaction to one event of one of its sources.
-pub async fn react(
+pub(crate) async fn react(
     def: Rc<ModelDef>,
     index: usize,
     run: Rc<RunHandle>,
@@ -140,7 +140,7 @@ pub async fn react(
 }
 
 /// `{ok: true, value}` or `{ok: false, error}`, as a result.
-pub fn result_of(value: &JsValue) -> Result<Result<JsVal, JsVal>, String> {
+pub(crate) fn result_of(value: &JsValue) -> Result<Result<JsVal, JsVal>, String> {
     match get(value, "ok").as_bool() {
         Some(true) => JsVal::from_js(&get(value, "value")).map(Ok),
         Some(false) => JsVal::from_js(&get(value, "error")).map(Err),
@@ -154,7 +154,6 @@ pub fn result_of(value: &JsValue) -> Result<Result<JsVal, JsVal>, String> {
     .map_err(|error| js::describe(&error))
 }
 
-/// A saga run.
 /// What started a saga run, as upstream's `RunCause` (Saga.ts):
 /// `{correlationId, trace?}`, `trace` the span it was started in.
 fn cause_js(cause: Option<RunCause>) -> JsValue {
@@ -168,7 +167,7 @@ fn cause_js(cause: Option<RunCause>) -> JsValue {
     js::object(&fields)
 }
 
-pub async fn saga(
+pub(crate) async fn saga(
     def: Rc<ModelDef>,
     index: usize,
     run: Rc<RunHandle>,

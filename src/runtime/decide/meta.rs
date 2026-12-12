@@ -19,7 +19,7 @@ pub(crate) struct SendMeta {
 impl SendMeta {
     /// A command sent now, in the flow `correlation_id` (or one of its own,
     /// named after it), from the span `trace`.
-    pub fn new(
+    pub(crate) fn new(
         command_id: &str,
         correlation_id: Option<&str>,
         trace: Option<SpanContext>,
@@ -35,7 +35,7 @@ impl SendMeta {
     /// The same, sent under an id its caller named: `command` (as it was
     /// sent, before it was sealed) tells it apart from another sent under it.
     #[must_use]
-    pub fn named(self, command: &Val) -> SendMeta {
+    pub(crate) fn named(self, command: &Val) -> SendMeta {
         SendMeta { fingerprint: Some(command.fingerprint()), ..self }
     }
 }
@@ -52,7 +52,7 @@ pub(crate) enum Parent {
 }
 
 impl Parent {
-    pub fn context(&self) -> Option<&SpanContext> {
+    pub(crate) fn context(&self) -> Option<&SpanContext> {
         match self {
             Parent::None => None,
             Parent::Continue(context) | Parent::Link(context) => Some(context),

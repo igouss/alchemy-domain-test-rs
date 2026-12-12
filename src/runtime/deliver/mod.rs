@@ -87,12 +87,12 @@ pub(crate) enum Provenance {
 }
 
 impl Provenance {
-    pub fn is_history(self) -> bool {
+    pub(crate) fn is_history(self) -> bool {
         self != Provenance::Decided
     }
 
     /// What a view emits for an event of this provenance.
-    pub fn emitted(self) -> Provenance {
+    pub(crate) fn emitted(self) -> Provenance {
         match self {
             Provenance::Rollup { .. } => Provenance::Given,
             other => other,
@@ -116,13 +116,13 @@ pub(crate) struct DeliveryId {
 
 impl DeliveryId {
     /// A committed event's.
-    pub fn committed(stream: Rc<str>, seq: u64) -> Self {
+    pub(crate) fn committed(stream: Rc<str>, seq: u64) -> Self {
         DeliveryId { stream, seq, emitted: Vec::new() }
     }
 
     /// The `n`th event a view key emitted for this delivery.
     #[must_use]
-    pub fn emitted(&self, view: &Name, key: &str, n: u64) -> Self {
+    pub(crate) fn emitted(&self, view: &Name, key: &str, n: u64) -> Self {
         let mut emitted = self.emitted.clone();
         emitted.push((view.clone(), key.to_string(), n));
         DeliveryId { stream: self.stream.clone(), seq: self.seq, emitted }

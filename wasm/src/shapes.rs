@@ -21,22 +21,22 @@ use std::time::Duration;
 use wasm_bindgen::{JsCast, JsValue};
 
 /// `{ok: true, value}`.
-pub fn ok(value: JsValue) -> JsValue {
+pub(crate) fn ok(value: JsValue) -> JsValue {
     js::object(&[("ok", true.into()), ("value", value)])
 }
 
 /// `{ok: true}`: done, with nothing to answer.
-pub fn done() -> JsValue {
+pub(crate) fn done() -> JsValue {
     js::object(&[("ok", true.into())])
 }
 
 /// `{ok: false, error}`.
-pub fn failed(error: JsValue) -> JsValue {
+pub(crate) fn failed(error: JsValue) -> JsValue {
     js::object(&[("ok", false.into()), ("error", error)])
 }
 
 /// Upstream's `CommandIdReused`: `{_tag: "CommandIdReused", commandId}`.
-pub fn reused(reused: CommandIdReused) -> JsValue {
+pub(crate) fn reused(reused: CommandIdReused) -> JsValue {
     js::object(&[("_tag", "CommandIdReused".into()), ("commandId", reused.command_id.into())])
 }
 
@@ -44,7 +44,7 @@ pub fn reused(reused: CommandIdReused) -> JsValue {
 ///
 /// # Errors
 /// The value is not one the binding gave the runtime.
-pub fn js(value: &Val) -> Result<JsValue, JsValue> {
+pub(crate) fn js(value: &Val) -> Result<JsValue, JsValue> {
     js_of(value, "a value").map(JsVal::to_js).map_err(|fault| js::error_of(&fault))
 }
 
@@ -52,7 +52,7 @@ pub fn js(value: &Val) -> Result<JsValue, JsValue> {
 ///
 /// # Errors
 /// As [`js`].
-pub fn settled(result: Result<Val, Val>) -> Result<JsValue, JsValue> {
+pub(crate) fn settled(result: Result<Val, Val>) -> Result<JsValue, JsValue> {
     Ok(match result {
         Ok(value) => ok(js(&value)?),
         Err(error) => failed(js(&error)?),
@@ -66,7 +66,7 @@ pub fn settled(result: Result<Val, Val>) -> Result<JsValue, JsValue> {
 ///
 /// # Errors
 /// As [`js`].
-pub fn receipt(sent: Result<Receipt<Val>, Val>) -> Result<JsValue, JsValue> {
+pub(crate) fn receipt(sent: Result<Receipt<Val>, Val>) -> Result<JsValue, JsValue> {
     let receipt = match sent {
         Ok(receipt) => receipt,
         Err(rejection) => return Ok(failed(js(&rejection)?)),
@@ -95,7 +95,7 @@ pub fn receipt(sent: Result<Receipt<Val>, Val>) -> Result<JsValue, JsValue> {
 /// A cancelled schedule's outcome: `{ok: true}`, or `{ok: false, error:
 /// {_tag, aggregate, id, commandId}}` with upstream's tag (`AlreadyExecuted`,
 /// `AlreadyCancelled` or `NotScheduled`).
-pub fn unscheduled(result: Result<(), UnscheduleError>) -> JsValue {
+pub(crate) fn unscheduled(result: Result<(), UnscheduleError>) -> JsValue {
     match result {
         Ok(()) => done(),
         Err(error) => failed(js::object(&[
@@ -111,7 +111,7 @@ pub fn unscheduled(result: Result<(), UnscheduleError>) -> JsValue {
 ///
 /// # Errors
 /// As [`js::int`].
-pub fn schedule_receipt(receipt: ScheduleReceipt) -> Result<JsValue, JsValue> {
+pub(crate) fn schedule_receipt(receipt: ScheduleReceipt) -> Result<JsValue, JsValue> {
     Ok(js::object(&[
         ("commandId", receipt.command_id.into()),
         ("at", js::int(receipt.at.millis())?),
@@ -122,7 +122,7 @@ pub fn schedule_receipt(receipt: ScheduleReceipt) -> Result<JsValue, JsValue> {
 ///
 /// # Errors
 /// As [`js::int`].
-pub fn rewrite_receipt(receipt: &RewriteReceipt) -> Result<JsValue, JsValue> {
+pub(crate) fn rewrite_receipt(receipt: &RewriteReceipt) -> Result<JsValue, JsValue> {
     Ok(js::object(&[
         ("stream", receipt.stream.to_string().into()),
         ("aggregate", receipt.stream.origin().name().as_str().into()),
@@ -133,7 +133,7 @@ pub fn rewrite_receipt(receipt: &RewriteReceipt) -> Result<JsValue, JsValue> {
 }
 
 /// `{_tag: "InvariantBroken", aggregate, id, rewrite, invariant}`.
-pub fn invariant_broken(broken: &InvariantBroken) -> JsValue {
+pub(crate) fn invariant_broken(broken: &InvariantBroken) -> JsValue {
     js::object(&[
         ("_tag", "InvariantBroken".into()),
         ("aggregate", broken.aggregate.as_str().into()),
@@ -147,7 +147,7 @@ pub fn invariant_broken(broken: &InvariantBroken) -> JsValue {
 ///
 /// # Errors
 /// As [`js::int`].
-pub fn compact_receipt(receipt: &CompactReceipt) -> Result<JsValue, JsValue> {
+pub(crate) fn compact_receipt(receipt: &CompactReceipt) -> Result<JsValue, JsValue> {
     Ok(js::object(&[
         ("stream", receipt.stream.to_string().into()),
         ("version", js::int(receipt.version)?),
@@ -156,7 +156,7 @@ pub fn compact_receipt(receipt: &CompactReceipt) -> Result<JsValue, JsValue> {
 }
 
 /// `{_tag: "CompactionLossy", aggregate, id, compaction}`.
-pub fn compaction_lossy(lossy: &CompactionLossy) -> JsValue {
+pub(crate) fn compaction_lossy(lossy: &CompactionLossy) -> JsValue {
     js::object(&[
         ("_tag", "CompactionLossy".into()),
         ("aggregate", lossy.aggregate.as_str().into()),
@@ -172,7 +172,7 @@ pub fn compaction_lossy(lossy: &CompactionLossy) -> JsValue {
 ///
 /// # Errors
 /// As [`js`].
-pub fn saga_status(status: SagaStatus<Val, Val>) -> Result<JsValue, JsValue> {
+pub(crate) fn saga_status(status: SagaStatus<Val, Val>) -> Result<JsValue, JsValue> {
     Ok(match status {
         SagaStatus::NotStarted => js::object(&[("_tag", "NotStarted".into())]),
         SagaStatus::Running => js::object(&[("_tag", "Running".into())]),
@@ -191,7 +191,7 @@ pub fn saga_status(status: SagaStatus<Val, Val>) -> Result<JsValue, JsValue> {
 
 /// A defect as upstream holds it: the value it died with, as it was thrown,
 /// or its text when it died with none (a defect of the runtime's own).
-pub fn defect(defect: &Defect) -> JsValue {
+pub(crate) fn defect(defect: &Defect) -> JsValue {
     defect
         .value::<Thrown>()
         .map_or_else(|| defect.message().into(), |thrown| thrown.value().clone())
@@ -202,7 +202,7 @@ pub fn defect(defect: &Defect) -> JsValue {
 ///
 /// # Errors
 /// The answer is not one the binding gave the runtime.
-pub fn answer(answer: &Val, paged: bool) -> Result<JsValue, Fault> {
+pub(crate) fn answer(answer: &Val, paged: bool) -> Result<JsValue, Fault> {
     let given = if paged {
         answer.downcast_ref::<Page<JsVal>>().map(|page| {
             let entries: Array = page.entries.iter().map(JsVal::to_js).collect();
@@ -221,7 +221,7 @@ pub fn answer(answer: &Val, paged: bool) -> Result<JsValue, Fault> {
 ///
 /// # Errors
 /// `INVALID`: `after` is not a string, or `take` not a number.
-pub fn page(page: &JsValue, what: &str) -> Result<PageOptions, JsValue> {
+pub(crate) fn page(page: &JsValue, what: &str) -> Result<PageOptions, JsValue> {
     let mut options = PageOptions::new();
     if page.is_undefined() || page.is_null() {
         return Ok(options);
@@ -246,13 +246,13 @@ pub fn page(page: &JsValue, what: &str) -> Result<PageOptions, JsValue> {
 }
 
 /// Services given with a call, by key: `{key: value}`, or nothing.
-pub type Provided = Vec<(String, JsVal)>;
+pub(crate) type Provided = Vec<(String, JsVal)>;
 
 /// The services given with a call: `{key: value}`, or nothing.
 ///
 /// # Errors
 /// `INVALID`: not an object, or a value that is not JSON data.
-pub fn services(services: &JsValue, what: &str) -> Result<Provided, JsValue> {
+pub(crate) fn services(services: &JsValue, what: &str) -> Result<Provided, JsValue> {
     if services.is_undefined() || services.is_null() {
         return Ok(Vec::new());
     }
@@ -274,7 +274,7 @@ pub fn services(services: &JsValue, what: &str) -> Result<Provided, JsValue> {
 ///
 /// # Errors
 /// `INVALID`: a `rewriteId` that is not a string.
-pub fn rewrite_options(options: &JsValue, what: &str) -> Result<RewriteOptions, JsValue> {
+pub(crate) fn rewrite_options(options: &JsValue, what: &str) -> Result<RewriteOptions, JsValue> {
     Ok(RewriteOptions {
         rewrite_id: js::optional_string(
             &get(options, "rewriteId"),
@@ -288,7 +288,7 @@ pub fn rewrite_options(options: &JsValue, what: &str) -> Result<RewriteOptions, 
 ///
 /// # Errors
 /// `INVALID`: neither or both of `at` and `after`, or one of the wrong shape.
-pub fn due(when: &JsValue, what: &str) -> Result<Due, JsValue> {
+pub(crate) fn due(when: &JsValue, what: &str) -> Result<Due, JsValue> {
     let at = get(when, "at");
     let after = get(when, "after");
     let due = match (at.is_undefined(), after.is_undefined()) {
@@ -313,7 +313,7 @@ pub fn due(when: &JsValue, what: &str) -> Result<Due, JsValue> {
 ///
 /// # Errors
 /// `INVALID`: neither.
-pub fn time(at: &JsValue, what: &str) -> Result<Timestamp, JsValue> {
+pub(crate) fn time(at: &JsValue, what: &str) -> Result<Timestamp, JsValue> {
     if let Some(text) = at.as_string() {
         return Timestamp::parse(&text)
             .ok_or_else(|| invalid(format!("{what} is not an RFC 3339 time: {text}")));

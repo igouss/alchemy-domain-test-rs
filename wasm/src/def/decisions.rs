@@ -8,7 +8,7 @@ use wasm_bindgen::{JsCast, JsValue};
 
 /// A decision: the command it decides (its name), the aggregates it reads by
 /// name, and its callbacks.
-pub struct DecisionDef {
+pub(crate) struct DecisionDef {
     pub name: Name,
     /// `(name, aggregate)`, in the order `reads` lists them.
     pub reads: Vec<(String, Name)>,

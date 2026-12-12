@@ -84,7 +84,7 @@ fn a_relation_one_decision_breaks_fails_with_the_commands_that_break_it() {
 
 /// A seat that frees itself, with a command of its own.
 #[derive(Block)]
-pub struct Bench;
+pub(super) struct Bench;
 
 impl Aggregate for Bench {
     type State = SeatState;
@@ -96,7 +96,7 @@ impl Aggregate for Bench {
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
-pub struct Vacate {
+pub(super) struct Vacate {
     pub id: String,
 }
 
@@ -115,12 +115,12 @@ impl Handles<Vacate> for Bench {
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
 #[command(rejection = NotFree)]
-pub struct SitDown {
+pub(super) struct SitDown {
     pub member: String,
     pub bench: String,
 }
 
-pub struct Sit;
+pub(super) struct Sit;
 
 impl Decision for Sit {
     type Command = SitDown;

@@ -13,9 +13,9 @@ use std::time::Duration;
 
 /// Starts everything: each policy reacts to `Went`.
 #[derive(Debug, Block)]
-pub struct Start;
+pub(crate) struct Start;
 #[derive(Clone, Debug, PartialEq, Message)]
-pub enum StartEvent {
+pub(crate) enum StartEvent {
     Went,
 }
 impl Aggregate for Start {
@@ -25,7 +25,7 @@ impl Aggregate for Start {
     fn evolve((): (), _: &StartEvent, _: &Envelope<'_>) {}
 }
 #[derive(Clone, Debug, PartialEq, Message, Command)]
-pub struct Go;
+pub(crate) struct Go;
 impl Handles<Go> for Start {
     fn target(_: &Go) -> String {
         "s".into()
@@ -38,9 +38,9 @@ impl Handles<Go> for Start {
 
 /// A door: closing it shuts out knocks.
 #[derive(Debug, Block)]
-pub struct Door;
+pub(crate) struct Door;
 #[derive(Clone, Debug, PartialEq, Message)]
-pub enum DoorEvent {
+pub(crate) enum DoorEvent {
     Closed,
     Knocked,
 }
@@ -53,7 +53,7 @@ impl Aggregate for Door {
     }
 }
 #[derive(Clone, Debug, PartialEq, Message, Command)]
-pub struct Close;
+pub(crate) struct Close;
 impl Handles<Close> for Door {
     fn target(_: &Close) -> String {
         "d".into()
@@ -65,9 +65,9 @@ impl Handles<Close> for Door {
 }
 #[derive(Clone, Debug, PartialEq, Message, Command)]
 #[command(rejection = Shut)]
-pub struct Knock;
+pub(crate) struct Knock;
 #[derive(Clone, Debug, PartialEq, Message)]
-pub struct Shut;
+pub(crate) struct Shut;
 impl Handles<Knock> for Door {
     fn target(_: &Knock) -> String {
         "d".into()
@@ -80,9 +80,9 @@ impl Handles<Knock> for Door {
 
 /// Logs: what policies note down.
 #[derive(Debug, Block)]
-pub struct Log;
+pub(crate) struct Log;
 #[derive(Clone, Debug, PartialEq, Message)]
-pub enum LogEvent {
+pub(crate) enum LogEvent {
     Noted(String),
 }
 impl Aggregate for Log {
@@ -92,7 +92,7 @@ impl Aggregate for Log {
     fn evolve((): (), _: &LogEvent, _: &Envelope<'_>) {}
 }
 #[derive(Clone, Debug, PartialEq, Message, Command)]
-pub struct Note {
+pub(crate) struct Note {
     pub log: &'static str,
     pub text: String,
 }
@@ -111,7 +111,7 @@ macro_rules! on_went {
     ($name:ident, |$cx:ident| $body:expr) => {
         #[derive(Debug, Default, Policy)]
         #[policy(sources(Start))]
-        pub struct $name;
+        pub(crate) struct $name;
         impl Reacts<Start> for $name {
             async fn react(&self, $cx: Effects, _: Trigger<Start>) {
                 $body
@@ -148,11 +148,11 @@ on_went!(ShredP, |cx| {
 /// What a saga run waits for.
 #[derive(Debug, Signal)]
 #[signal(value = String)]
-pub struct Ping;
+pub(crate) struct Ping;
 
 /// Waits for a ping, and notes it.
 #[derive(Debug, Saga)]
-pub struct Listen;
+pub(crate) struct Listen;
 
 impl Executes<Listen> for Listen {
     async fn run(&self, cx: Effects, _: String, (): ()) -> Result<(), Never> {
@@ -172,7 +172,7 @@ on_went!(PingB, |cx| {
 /// Schedules two notes on one log, alike but for their text, due together.
 #[derive(Debug, Policy)]
 #[policy(sources(Start))]
-pub struct Remind;
+pub(crate) struct Remind;
 impl Reacts<Start> for Remind {
     async fn react(&self, cx: Effects, _: Trigger<Start>) {
         for text in ["a", "b"] {
@@ -316,7 +316,7 @@ fn a_signal_and_the_run_waiting_for_it_run_both_ways() {
 /// Every note of every log, on one key: a store of its own, no stream.
 #[derive(Debug, Projection)]
 #[projection(sources(Log))]
-pub struct AllNotes;
+pub(crate) struct AllNotes;
 impl Projects<Log> for AllNotes {
     fn keys(_: &Ref<Log>, _: &LogEvent, (): &()) -> Vec<To> {
         vec![To::key("all")]

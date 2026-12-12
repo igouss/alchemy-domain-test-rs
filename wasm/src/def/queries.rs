@@ -1,12 +1,10 @@
-//! The queries.
-
 use crate::js::{self, get, invalid};
 use alchemy_domain_test::dynamic::{Name, Wait};
 use js_sys::Function;
 use wasm_bindgen::JsValue;
 
 /// A query: whether it is paged, its page sizes per run, and its handler.
-pub struct QueryDef {
+pub(crate) struct QueryDef {
     pub name: Name,
     /// It answers a page of rows at a time (upstream's `paged`).
     pub paged: bool,
@@ -39,7 +37,6 @@ fn wait(read: &JsValue, what: &str) -> Result<Wait, JsValue> {
     }
 }
 
-/// The queries.
 pub(super) fn read_queries(def: &JsValue) -> Result<Vec<QueryDef>, JsValue> {
     let mut queries = Vec::new();
     for q in js::list(&get(def, "queries"), "queries")? {

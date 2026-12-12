@@ -7,18 +7,18 @@ use std::collections::BTreeMap;
 
 /// A line of a notebook: sealed under its writer's key, or open.
 #[derive(Clone, Debug, PartialEq, Message)]
-pub enum Line {
+pub(super) enum Line {
     Private(Sealed<String>),
     Public { text: String },
 }
 
 /// A sheet of lines, of any kind.
 #[derive(Clone, Debug, PartialEq, Message)]
-pub struct Sheet<L>(pub Vec<L>);
+pub(super) struct Sheet<L>(pub Vec<L>);
 
 /// Write in a notebook: a title, and sheets of lines.
 #[derive(Clone, Debug, PartialEq, Message, Command)]
-pub struct Write {
+pub(super) struct Write {
     pub id: String,
     pub title: Option<Sealed<String>>,
     pub sheets: Vec<Sheet<Line>>,
@@ -27,12 +27,12 @@ pub struct Write {
 
 /// Write a title made plain in `decide`, not carried by the command.
 #[derive(Clone, Debug, PartialEq, Message, Command)]
-pub struct Leak {
+pub(super) struct Leak {
     pub id: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub enum NotebookEvent {
+pub(super) enum NotebookEvent {
     Written {
         title: Option<Sealed<String>>,
         sheets: Vec<Sheet<Line>>,
@@ -42,7 +42,7 @@ pub enum NotebookEvent {
 
 /// A notebook records what is written in it, as it is.
 #[derive(Debug, Block)]
-pub struct Notebook;
+pub(super) struct Notebook;
 impl Aggregate for Notebook {
     type State = ();
     type Event = NotebookEvent;

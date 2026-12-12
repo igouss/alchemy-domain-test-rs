@@ -29,7 +29,7 @@ const UNPORTED_STEPS: [(&str, &str); 2] = [("Probe", "Story.probe"), ("Loose", "
 
 /// The model in memory a story runs on: which systems it stubs, and the
 /// adapters of the others.
-pub fn configure(defined: &Defined, options: &JsValue) -> Result<InMemory, JsValue> {
+pub(crate) fn configure(defined: &Defined, options: &JsValue) -> Result<InMemory, JsValue> {
     let def = &defined.def;
     if has(options, "host") {
         return Err(not_ported("Story.make's host (processes hosted beside the model)"));
@@ -49,7 +49,7 @@ pub fn configure(defined: &Defined, options: &JsValue) -> Result<InMemory, JsVal
 }
 
 /// The steps, as a story told in upstream's dialect.
-pub fn build(def: &ModelDef, steps: &JsValue) -> Result<DynStory, JsValue> {
+pub(crate) fn build(def: &ModelDef, steps: &JsValue) -> Result<DynStory, JsValue> {
     let steps = js::array(steps, "the steps")?;
     let mut story = DynStory::new().dialect(Upstream);
     for (index, step) in steps.iter().enumerate() {

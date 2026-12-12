@@ -4,18 +4,18 @@
 use alchemy_domain_test::prelude::*;
 
 #[derive(Clone, Debug, Default, PartialEq, Message)]
-pub struct CustomerState {
+pub(super) struct CustomerState {
     pub name: Option<Sealed<Str>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub enum CustomerEvent {
+pub(super) enum CustomerEvent {
     Registered { name: Sealed<Str> },
     Renamed { name: Sealed<Str> },
 }
 
 #[derive(Debug, Block)]
-pub struct Customer;
+pub(super) struct Customer;
 
 impl Aggregate for Customer {
     type State = CustomerState;
@@ -31,7 +31,7 @@ impl Aggregate for Customer {
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
-pub struct Register {
+pub(super) struct Register {
     pub id: Str,
     pub name: Sealed<Str>,
 }
@@ -51,7 +51,7 @@ impl Handles<Register> for Customer {
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
-pub struct Rename {
+pub(super) struct Rename {
     pub id: Str,
     pub name: Sealed<Str>,
 }
@@ -71,7 +71,7 @@ impl Handles<Rename> for Customer {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Message)]
-pub struct CardState {
+pub(super) struct CardState {
     pub name: Option<Sealed<Str>>,
     pub renames: u32,
 }
@@ -79,7 +79,7 @@ pub struct CardState {
 /// What a customer's page shows: the name, still sealed.
 #[derive(Debug, View)]
 #[view(state = CardState, sources(Customer))]
-pub struct Card;
+pub(super) struct Card;
 
 impl Folds<Customer> for Card {
     fn fold(card: CardState, fold: &Fold<'_, Customer>) -> CardState {
@@ -94,21 +94,21 @@ impl Folds<Customer> for Card {
 
 /// Whose name to read.
 #[derive(Clone, Debug, PartialEq, Message)]
-pub struct Whose {
+pub(super) struct Whose {
     pub id: Str,
 }
 
 /// A customer's name: `None` when they have none, and once their key is
 /// shredded.
 #[derive(Clone, Debug, PartialEq, Message)]
-pub struct Named {
+pub(super) struct Named {
     pub name: Option<Str>,
 }
 
 /// A customer's name, opened where it is served.
 #[derive(Debug, Query)]
 #[query(input = Whose, output = Named)]
-pub struct WhoIs;
+pub(super) struct WhoIs;
 
 impl Answers<WhoIs> for WhoIs {
     fn answer(&self, input: &Whose, ask: &Ask<'_>) -> Exit<Named, Never> {
@@ -117,7 +117,7 @@ impl Answers<WhoIs> for WhoIs {
     }
 }
 
-pub fn customers() -> Model {
+pub(super) fn customers() -> Model {
     Model::builder("People")
         .aggregate(Customer)
         .view(Card)

@@ -3,7 +3,7 @@
 use alchemy_domain_test::prelude::*;
 
 #[derive(Clone, Debug, Default, PartialEq, Message)]
-pub struct AccountState {
+pub(crate) struct AccountState {
     pub customer_id: String,
     pub owner: String,
     pub balance: i64,
@@ -11,7 +11,7 @@ pub struct AccountState {
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub enum AccountEvent {
+pub(crate) enum AccountEvent {
     Opened { customer_id: String, owner: String },
     Deposited { amount: i64, balance: i64 },
     Noted { text: String },
@@ -19,7 +19,7 @@ pub enum AccountEvent {
 }
 
 #[derive(Block)]
-pub struct Account;
+pub(crate) struct Account;
 
 impl Aggregate for Account {
     type State = AccountState;
@@ -43,7 +43,7 @@ impl Aggregate for Account {
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
-pub struct Open {
+pub(crate) struct Open {
     pub id: String,
     pub customer_id: String,
     pub owner: String,
@@ -65,7 +65,7 @@ impl Handles<Open> for Account {
 /// Replies the balance after it.
 #[derive(Clone, Debug, PartialEq, Message, Command)]
 #[command(reply = i64)]
-pub struct Deposit {
+pub(crate) struct Deposit {
     pub id: String,
     pub amount: i64,
 }
@@ -90,7 +90,7 @@ impl Handles<Deposit> for Account {
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
-pub struct Note {
+pub(crate) struct Note {
     pub id: String,
     pub text: String,
 }

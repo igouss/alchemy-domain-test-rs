@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use super::{Account, AccountEvent, Customer, CustomerEvent};
 
 #[derive(Clone, Debug, Default, PartialEq, Message)]
-pub struct AccountSummary {
+pub(crate) struct AccountSummary {
     pub customer_id: String,
     pub owner: String,
     pub balance: i64,
@@ -17,7 +17,7 @@ pub struct AccountSummary {
 /// dashboard and the projections it feeds.
 #[derive(View)]
 #[view(state = AccountSummary, event = AccountEvent, sources(Account))]
-pub struct Summary;
+pub(crate) struct Summary;
 
 impl Folds<Account> for Summary {
     fn fold(mut summary: AccountSummary, fold: &Fold<'_, Account>) -> AccountSummary {
@@ -48,7 +48,7 @@ impl Folds<Account> for Summary {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Message)]
-pub struct CustomerDashboard {
+pub(crate) struct CustomerDashboard {
     pub name: String,
     pub owners: BTreeMap<String, String>,
     pub balances: BTreeMap<String, i64>,
@@ -58,7 +58,7 @@ pub struct CustomerDashboard {
 /// accounts' summaries.
 #[derive(View)]
 #[view(state = CustomerDashboard, sources(Customer, Emitted<Summary>))]
-pub struct Dashboard;
+pub(crate) struct Dashboard;
 
 impl Folds<Customer> for Dashboard {
     fn fold(mut dashboard: CustomerDashboard, fold: &Fold<'_, Customer>) -> CustomerDashboard {
@@ -89,7 +89,7 @@ impl Folds<Emitted<Summary>> for Dashboard {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Message)]
-pub struct Totals {
+pub(crate) struct Totals {
     pub total: i64,
     pub notes: u32,
     pub owners: BTreeMap<String, String>,
@@ -98,7 +98,7 @@ pub struct Totals {
 /// Every account at once: one key, `all`, fed by many instances.
 #[derive(View)]
 #[view(state = Totals, sources(Account))]
-pub struct Ledger;
+pub(crate) struct Ledger;
 
 impl Folds<Account> for Ledger {
     fn keys(_: &Ref<Account>, _: &AccountEvent, (): &()) -> Vec<To> {
@@ -125,7 +125,7 @@ impl Folds<Account> for Ledger {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Message)]
-pub struct AccountHolders {
+pub(crate) struct AccountHolders {
     pub owners: BTreeMap<String, String>,
 }
 
@@ -133,7 +133,7 @@ pub struct AccountHolders {
 /// field picks the key.
 #[derive(View)]
 #[view(state = AccountHolders, sources(Account))]
-pub struct Holders;
+pub(crate) struct Holders;
 
 impl Folds<Account> for Holders {
     fn keys(_: &Ref<Account>, event: &AccountEvent, (): &()) -> Vec<To> {

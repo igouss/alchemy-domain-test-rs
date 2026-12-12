@@ -5,20 +5,20 @@ use crate::js::{self, get, invalid};
 use alchemy_domain_test::dynamic::{Name, OperationRef};
 use wasm_bindgen::JsValue;
 
-pub struct OperationDef {
+pub(crate) struct OperationDef {
     pub system: Name,
     pub name: Name,
 }
 
 impl OperationDef {
     /// The operation, as a call or a story names it.
-    pub fn reference(&self) -> OperationRef {
+    pub(crate) fn reference(&self) -> OperationRef {
         OperationRef::new(self.system.clone(), self.name.clone())
     }
 }
 
 impl ModelDef {
-    pub fn operation(&self, system: &str, name: &str) -> Result<usize, JsValue> {
+    pub(crate) fn operation(&self, system: &str, name: &str) -> Result<usize, JsValue> {
         self.operations
             .iter()
             .position(|op| op.system == system && op.name == name)
@@ -26,7 +26,7 @@ impl ModelDef {
     }
 
     /// The operations of a system, by index.
-    pub fn operations_of(&self, system: &str) -> Result<Vec<usize>, JsValue> {
+    pub(crate) fn operations_of(&self, system: &str) -> Result<Vec<usize>, JsValue> {
         let found: Vec<usize> =
             (0..self.operations.len()).filter(|at| self.operations[*at].system == system).collect();
         if found.is_empty() {

@@ -8,7 +8,7 @@ use wasm_bindgen::JsValue;
 
 /// A projection: its sources, the events it consumes, how inputs are keyed,
 /// the streams it writes, and its handler.
-pub struct ProjectionDef {
+pub(crate) struct ProjectionDef {
     pub name: Name,
     pub from: Vec<Origin>,
     /// The tags of the events it consumes; every event when `None`.
@@ -16,7 +16,6 @@ pub struct ProjectionDef {
     /// As a view's `keyOf`: by event tag or source name, a function or
     /// routes; the source's id without an entry.
     pub key_of: Option<Handlers>,
-    /// The streams it writes.
     pub writes: Vec<Name>,
     /// `(input)` to the entries it appends for that input, `[{stream, event}]`.
     pub project: Function,
@@ -28,11 +27,10 @@ pub struct ProjectionDef {
     pub follows_rewrites: Option<Function>,
 }
 
-pub struct StreamDef {
+pub(crate) struct StreamDef {
     pub name: Name,
 }
 
-/// The streams.
 pub(super) fn read_streams(def: &JsValue) -> Result<Vec<StreamDef>, JsValue> {
     let mut streams = Vec::new();
     for s in js::list(&get(def, "streams"), "streams")? {

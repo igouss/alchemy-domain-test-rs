@@ -3,17 +3,17 @@
 use alchemy_domain_test::prelude::*;
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub enum CustomerEvent {
+pub(crate) enum CustomerEvent {
     Registered { name: String },
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Message)]
-pub struct CustomerState {
+pub(crate) struct CustomerState {
     pub name: String,
 }
 
 #[derive(Block)]
-pub struct Customer;
+pub(crate) struct Customer;
 
 impl Aggregate for Customer {
     type State = CustomerState;
@@ -26,7 +26,7 @@ impl Aggregate for Customer {
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
-pub struct Register {
+pub(crate) struct Register {
     pub id: String,
     pub name: String,
 }

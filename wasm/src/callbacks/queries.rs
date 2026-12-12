@@ -16,7 +16,7 @@ use wasm_bindgen::closure::Closure;
 
 /// A paged query's page sizes in one run: what its `take` answers for the
 /// run, upstream's defaults for what it does not say.
-pub fn take(def: &ModelDef, query: usize, run: &RunHandle) -> Result<Take, Fault> {
+pub(crate) fn take(def: &ModelDef, query: usize, run: &RunHandle) -> Result<Take, Fault> {
     let query_def = &def.queries[query];
     let Some(take) = &query_def.take else {
         return Ok(Take::DEFAULT);
@@ -50,7 +50,7 @@ pub fn take(def: &ModelDef, query: usize, run: &RunHandle) -> Result<Take, Fault
 }
 
 /// A query's handler on one request: its answer, its rejection, or its defect.
-pub fn ask(
+pub(crate) fn ask(
     def: &ModelDef,
     query: usize,
     run: &RunHandle,
@@ -81,7 +81,7 @@ pub fn ask(
 }
 
 /// A paged query's answer, `{entries, cursor}`, as a page.
-pub fn page_of(def: &ModelDef, query: usize, answer: &JsVal) -> Result<Page<JsVal>, Defect> {
+pub(crate) fn page_of(def: &ModelDef, query: usize, answer: &JsVal) -> Result<Page<JsVal>, Defect> {
     let what = format!("{}.handle", def.queries[query].name);
     let answer = answer.to_js();
     let entries = js::list(&js::get(&answer, "entries"), &format!("{what}'s entries"))

@@ -9,7 +9,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub enum RegistryEvent {
+pub(super) enum RegistryEvent {
     Recorded {
         trial: String,
     },
@@ -24,7 +24,7 @@ pub enum RegistryEvent {
 }
 
 #[derive(Block)]
-pub struct Registry;
+pub(super) struct Registry;
 
 impl Aggregate for Registry {
     type State = Vec<String>;
@@ -41,7 +41,7 @@ impl Aggregate for Registry {
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
-pub struct Write {
+pub(super) struct Write {
     pub event: RegistryEvent,
 }
 
@@ -56,7 +56,7 @@ impl Handles<Write> for Registry {
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
-pub struct Count;
+pub(super) struct Count;
 
 impl Handles<Count> for Registry {
     fn target(_: &Count) -> String {
@@ -70,7 +70,7 @@ impl Handles<Count> for Registry {
 
 /// Records, admits and records again, in one decision.
 #[derive(Clone, Debug, PartialEq, Message, Command)]
-pub struct Batch;
+pub(super) struct Batch;
 
 impl Handles<Batch> for Registry {
     fn target(_: &Batch) -> String {
@@ -84,7 +84,7 @@ impl Handles<Batch> for Registry {
 
 #[derive(Policy)]
 #[policy(sources(Trial))]
-pub struct Recording;
+pub(super) struct Recording;
 
 impl Reacts<Trial> for Recording {
     fn reacts_to(event: &TrialEvent) -> bool {
@@ -99,7 +99,7 @@ impl Reacts<Trial> for Recording {
 
 #[derive(Policy)]
 #[policy(sources(Trial))]
-pub struct Admission;
+pub(super) struct Admission;
 
 impl Reacts<Trial> for Admission {
     fn reacts_to(event: &TrialEvent) -> bool {
@@ -115,7 +115,7 @@ impl Reacts<Trial> for Admission {
 /// Counts the registry: what it sees depends on whether `Admission` wrote first.
 #[derive(Policy)]
 #[policy(sources(Trial))]
-pub struct Counting;
+pub(super) struct Counting;
 
 impl Reacts<Trial> for Counting {
     fn reacts_to(event: &TrialEvent) -> bool {
@@ -412,7 +412,7 @@ fn groups_nest() {
     );
 }
 
-pub fn recorded(trial: &str) -> RegistryEvent {
+pub(super) fn recorded(trial: &str) -> RegistryEvent {
     RegistryEvent::Recorded { trial: trial.into() }
 }
 

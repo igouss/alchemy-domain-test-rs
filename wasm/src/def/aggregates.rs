@@ -9,7 +9,7 @@ use wasm_bindgen::{JsCast, JsValue};
 
 /// A command an aggregate decides: its name, and what it declares it
 /// decides (upstream's command `events` and `rejects`, by tag; any when `None`).
-pub struct CommandDef {
+pub(crate) struct CommandDef {
     pub name: Name,
     pub events: Option<Vec<String>>,
     pub rejects: Option<Vec<String>>,
@@ -41,7 +41,7 @@ fn command_def(listed: &JsValue, what: &str) -> Result<CommandDef, JsValue> {
     })
 }
 
-pub struct AggregateDef {
+pub(crate) struct AggregateDef {
     pub name: Name,
     /// The commands it decides, in the order it lists them.
     pub commands: Vec<CommandDef>,

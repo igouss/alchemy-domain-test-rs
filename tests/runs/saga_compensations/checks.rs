@@ -6,16 +6,16 @@ use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::saga::SagaExpected;
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub struct SanctionsDown;
+pub(super) struct SanctionsDown;
 
 /// Whether a wallet is clear of sanctions.
 #[derive(Clone, Debug, PartialEq, Message)]
-pub struct Check {
+pub(super) struct Check {
     pub wallet: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub struct Checked {
+pub(super) struct Checked {
     pub clear: bool,
 }
 
@@ -27,7 +27,7 @@ impl Operation for Check {
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub enum ScreenRefused {
+pub(super) enum ScreenRefused {
     Flagged,
     ScreeningUnavailable,
 }
@@ -35,7 +35,7 @@ pub enum ScreenRefused {
 /// Asks whether a wallet is clear, and refuses it if not.
 #[derive(Clone, Copy, Debug, Saga)]
 #[saga(input = String, rejection = ScreenRefused)]
-pub struct Screen;
+pub(super) struct Screen;
 
 impl Executes<Screen> for Screen {
     async fn run(&self, cx: Effects, _: String, wallet: String) -> Result<(), ScreenRefused> {
@@ -49,7 +49,7 @@ impl Executes<Screen> for Screen {
 
 /// Dies at its first step.
 #[derive(Clone, Copy, Debug, Saga)]
-pub struct Explode;
+pub(super) struct Explode;
 
 impl Executes<Explode> for Explode {
     async fn run(&self, cx: Effects, _: String, (): ()) -> Result<(), Never> {
@@ -61,7 +61,7 @@ impl Executes<Explode> for Explode {
 /// approval, starts the saga that dies.
 #[derive(Debug, Policy)]
 #[policy(sources(Transfer))]
-pub struct StartChecks;
+pub(super) struct StartChecks;
 impl Reacts<Transfer> for StartChecks {
     async fn react(&self, cx: Effects, trigger: Trigger<Transfer>) {
         let id = trigger.source.id();

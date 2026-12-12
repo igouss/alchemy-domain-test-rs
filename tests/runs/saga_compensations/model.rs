@@ -5,13 +5,13 @@ use alchemy_domain_test::prelude::*;
 use std::time::Duration;
 
 #[derive(Clone, Debug, Default, PartialEq, Message)]
-pub struct WalletState {
+pub(super) struct WalletState {
     pub open: bool,
     pub balance: i64,
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub enum WalletEvent {
+pub(super) enum WalletEvent {
     Opened { balance: i64 },
     Debited { transfer: String, amount: i64 },
     Credited { transfer: String, amount: i64 },
@@ -21,7 +21,7 @@ pub enum WalletEvent {
 
 /// Wallets a transfer debits and credits.
 #[derive(Debug, Block)]
-pub struct Wallet;
+pub(super) struct Wallet;
 impl Aggregate for Wallet {
     type State = WalletState;
     type Event = WalletEvent;
@@ -41,16 +41,16 @@ impl Aggregate for Wallet {
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub struct Insufficient {
+pub(super) struct Insufficient {
     pub balance: i64,
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub struct NotOpen;
+pub(super) struct NotOpen;
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
 #[command(rejection = Insufficient)]
-pub struct Debit {
+pub(super) struct Debit {
     pub id: String,
     pub transfer: String,
     pub amount: i64,
@@ -74,7 +74,7 @@ impl Handles<Debit> for Wallet {
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
 #[command(rejection = NotOpen)]
-pub struct Credit {
+pub(super) struct Credit {
     pub id: String,
     pub transfer: String,
     pub amount: i64,
@@ -97,7 +97,7 @@ impl Handles<Credit> for Wallet {
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
-pub struct Refund {
+pub(super) struct Refund {
     pub id: String,
     pub transfer: String,
     pub amount: i64,
@@ -113,14 +113,14 @@ impl Handles<Refund> for Wallet {
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub enum TransferEvent {
+pub(crate) enum TransferEvent {
     Requested { from: String, to: String, amount: i64, approval: bool },
     Cancelled,
 }
 
 /// A transfer is requested on its own aggregate, and a policy starts its saga.
 #[derive(Debug, Block)]
-pub struct Transfer;
+pub(crate) struct Transfer;
 impl Aggregate for Transfer {
     type State = ();
     type Event = TransferEvent;
@@ -129,7 +129,7 @@ impl Aggregate for Transfer {
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
-pub struct RequestTransfer {
+pub(crate) struct RequestTransfer {
     pub id: String,
     pub from: String,
     pub to: String,
@@ -152,7 +152,7 @@ impl Handles<RequestTransfer> for Transfer {
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
-pub struct CancelTransfer {
+pub(crate) struct CancelTransfer {
     pub id: String,
 }
 impl Handles<CancelTransfer> for Transfer {
@@ -166,7 +166,7 @@ impl Handles<CancelTransfer> for Transfer {
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub struct Move {
+pub(crate) struct Move {
     pub from: String,
     pub to: String,
     pub amount: i64,
@@ -175,12 +175,12 @@ pub struct Move {
 
 /// Who approved a transfer that waited for approval.
 #[derive(Clone, Debug, PartialEq, Message)]
-pub struct Moved {
+pub(super) struct Moved {
     pub approved_by: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub enum MoveRefused {
+pub(super) enum MoveRefused {
     Insufficient { balance: i64 },
     DestinationClosed,
     NotApproved,
@@ -189,13 +189,13 @@ pub enum MoveRefused {
 /// What a transfer that needs approval waits for: who approved it.
 #[derive(Debug, Signal)]
 #[signal(name = "approval", value = String)]
-pub struct Approval;
+pub(super) struct Approval;
 
 /// Waits for approval when the transfer needs it, for a day at most; then
 /// debits and credits, and a credit the destination refuses undoes the debit.
 #[derive(Clone, Copy, Debug, Saga)]
 #[saga(input = Move, output = Moved, rejection = MoveRefused)]
-pub struct MoveMoney;
+pub(super) struct MoveMoney;
 
 impl Executes<MoveMoney> for MoveMoney {
     async fn run(&self, cx: Effects, key: String, input: Move) -> Result<Moved, MoveRefused> {
@@ -225,7 +225,7 @@ impl Executes<MoveMoney> for MoveMoney {
 /// the transfer is cancelled.
 #[derive(Debug, Policy)]
 #[policy(sources(Transfer))]
-pub struct Transfers<S: Saga<Input = Move> + Copy>(S);
+pub(super) struct Transfers<S: Saga<Input = Move> + Copy>(S);
 impl<S: Saga<Input = Move> + Copy> Reacts<Transfer> for Transfers<S> {
     async fn react(&self, cx: Effects, trigger: Trigger<Transfer>) {
         let id = trigger.source.id();
@@ -238,7 +238,7 @@ impl<S: Saga<Input = Move> + Copy> Reacts<Transfer> for Transfers<S> {
     }
 }
 
-pub fn transfers<S: Saga<Input = Move> + Executes<S> + Copy>(saga: S) -> InMemory {
+pub(super) fn transfers<S: Saga<Input = Move> + Executes<S> + Copy>(saga: S) -> InMemory {
     InMemory::new(
         Model::builder("Bank")
             .aggregate(Wallet)
@@ -250,49 +250,49 @@ pub fn transfers<S: Saga<Input = Move> + Executes<S> + Copy>(saga: S) -> InMemor
     )
 }
 
-pub fn alice() -> Ref<Wallet> {
+pub(super) fn alice() -> Ref<Wallet> {
     Wallet::at("alice")
 }
 
-pub fn bob() -> Ref<Wallet> {
+pub(super) fn bob() -> Ref<Wallet> {
     Wallet::at("bob")
 }
 
-pub fn t1() -> Ref<Transfer> {
+pub(super) fn t1() -> Ref<Transfer> {
     Transfer::at("t-1")
 }
 
 #[story]
-pub fn request(amount: i64) -> RequestTransfer {
+pub(super) fn request(amount: i64) -> RequestTransfer {
     RequestTransfer { id: "t-1", from: "alice", to: "bob", amount, approval: false }
 }
 
 #[story]
-pub fn request_with_approval(amount: i64) -> RequestTransfer {
+pub(super) fn request_with_approval(amount: i64) -> RequestTransfer {
     RequestTransfer { id: "t-1", from: "alice", to: "bob", amount, approval: true }
 }
 
 #[story]
-pub fn requested(amount: i64) -> TransferEvent {
+pub(super) fn requested(amount: i64) -> TransferEvent {
     TransferEvent::Requested { from: "alice", to: "bob", amount, approval: false }
 }
 
 #[story]
-pub fn requested_with_approval(amount: i64) -> TransferEvent {
+pub(super) fn requested_with_approval(amount: i64) -> TransferEvent {
     TransferEvent::Requested { from: "alice", to: "bob", amount, approval: true }
 }
 
 #[story]
-pub fn debited(amount: i64) -> WalletEvent {
+pub(super) fn debited(amount: i64) -> WalletEvent {
     WalletEvent::Debited { transfer: "t-1", amount }
 }
 
 #[story]
-pub fn credited(amount: i64) -> WalletEvent {
+pub(super) fn credited(amount: i64) -> WalletEvent {
     WalletEvent::Credited { transfer: "t-1", amount }
 }
 
 #[story]
-pub fn refunded(amount: i64) -> WalletEvent {
+pub(super) fn refunded(amount: i64) -> WalletEvent {
     WalletEvent::Refunded { transfer: "t-1", amount }
 }

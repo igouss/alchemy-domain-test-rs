@@ -6,7 +6,7 @@ use alchemy_domain_test::projection::Input;
 use alchemy_domain_test::stream::StreamWrites;
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub enum TourEvent {
+pub(crate) enum TourEvent {
     TourBooked { org_id: String, unit: String },
     TourCancelled { org_id: String },
 }
@@ -20,7 +20,7 @@ impl TourEvent {
 }
 
 #[derive(Debug, Block)]
-pub struct Tour;
+pub(crate) struct Tour;
 impl Aggregate for Tour {
     type State = ();
     type Event = TourEvent;
@@ -29,7 +29,7 @@ impl Aggregate for Tour {
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
-pub struct BookTour {
+pub(crate) struct BookTour {
     pub id: String,
     pub org_id: String,
     pub unit: String,
@@ -45,7 +45,7 @@ impl Handles<BookTour> for Tour {
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
-pub struct CancelTour {
+pub(crate) struct CancelTour {
     pub id: String,
     pub org_id: String,
 }
@@ -61,20 +61,20 @@ impl Handles<CancelTour> for Tour {
 
 /// An org's open tours, each with its unit, in the order they were booked.
 #[derive(Clone, Debug, Default, PartialEq, Message)]
-pub struct Schedule {
+pub(crate) struct Schedule {
     pub org: String,
     pub tours: Vec<(String, String)>,
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub struct ScheduleChanged {
+pub(crate) struct ScheduleChanged {
     pub open: usize,
 }
 
 /// One key per org: the org's open tours.
 #[derive(Debug, View)]
 #[view(state = Schedule, event = ScheduleChanged, sources(Tour))]
-pub struct OrgSchedule;
+pub(crate) struct OrgSchedule;
 impl Folds<Tour> for OrgSchedule {
     fn keys(_: &Ref<Tour>, event: &TourEvent, (): &()) -> Vec<To> {
         vec![To::key(event.org_id())]
@@ -96,7 +96,7 @@ impl Folds<Tour> for OrgSchedule {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Message)]
-pub struct Busy {
+pub(crate) struct Busy {
     pub org: String,
     pub busy: bool,
 }
@@ -104,7 +104,7 @@ pub struct Busy {
 /// Keyed as `OrgSchedule` is, so it follows its keys as they are.
 #[derive(Debug, View)]
 #[view(state = Busy, sources(Emitted<OrgSchedule>))]
-pub struct OrgBusy;
+pub(crate) struct OrgBusy;
 impl Folds<Emitted<OrgSchedule>> for OrgBusy {
     fn fold(_: Busy, fold: &Fold<'_, Emitted<OrgSchedule>>) -> Busy {
         Busy { org: fold.source.id().to_string(), busy: fold.event.open >= 2 }
@@ -112,7 +112,7 @@ impl Folds<Emitted<OrgSchedule>> for OrgBusy {
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub struct FeedItem {
+pub(crate) struct FeedItem {
     pub tour: String,
     pub unit: String,
 }
@@ -120,12 +120,12 @@ pub struct FeedItem {
 /// One ordered log per org.
 #[derive(Debug, Stream)]
 #[stream(event = FeedItem)]
-pub struct OrgFeed;
+pub(crate) struct OrgFeed;
 
 /// Writes each org's feed, one org at a time.
 #[derive(Debug, Projection)]
 #[projection(sources(Tour), writes(OrgFeed))]
-pub struct OrgFeedWriter;
+pub(crate) struct OrgFeedWriter;
 impl Projects<Tour> for OrgFeedWriter {
     const ON: Variants<TourEvent> = variants![TourEvent::TourBooked];
 
@@ -142,18 +142,18 @@ impl Projects<Tour> for OrgFeedWriter {
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub enum BoardEvent {
+pub(crate) enum BoardEvent {
     Noted { tour: String },
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Message)]
-pub struct Notes {
+pub(crate) struct Notes {
     pub notes: Vec<String>,
 }
 
 /// An org's bookings, as notes. Its ids are org ids.
 #[derive(Debug, Block)]
-pub struct Board;
+pub(crate) struct Board;
 impl Aggregate for Board {
     type State = Notes;
     type Event = BoardEvent;
@@ -166,7 +166,7 @@ impl Aggregate for Board {
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
-pub struct Note {
+pub(crate) struct Note {
     pub id: String,
     pub tour: String,
 }
@@ -183,7 +183,7 @@ impl Handles<Note> for Board {
 /// Runs in each org's order: a policy keyed by the org id.
 #[derive(Debug, Policy)]
 #[policy(sources(Tour))]
-pub struct NoteBookings;
+pub(crate) struct NoteBookings;
 impl Reacts<Tour> for NoteBookings {
     fn reacts_to(event: &TourEvent) -> bool {
         matches!(event, TourEvent::TourBooked { .. })

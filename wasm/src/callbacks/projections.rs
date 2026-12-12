@@ -15,7 +15,7 @@ use js_sys::Function;
 use wasm_bindgen::JsValue;
 
 /// One input as a projection's handler gets it.
-pub struct Projecting<'a> {
+pub(crate) struct Projecting<'a> {
     pub source: &'a StreamRef,
     pub key: &'a str,
     pub route: Option<&'a str>,
@@ -28,7 +28,7 @@ pub struct Projecting<'a> {
 /// One input a rewrite changed, as a projection's `rewrite` handler gets it:
 /// the event as the projection was given it (none: moved to this route), and
 /// as it is now (none: no longer given on this route).
-pub struct Revised<'a> {
+pub(crate) struct Revised<'a> {
     pub source: &'a StreamRef,
     pub key: &'a str,
     pub route: Option<&'a str>,
@@ -40,7 +40,7 @@ pub struct Revised<'a> {
 }
 
 /// The keys a projection's `keyOf` sends an input to, as a view's does.
-pub fn projection_keys(
+pub(crate) fn projection_keys(
     def: &ModelDef,
     projection: usize,
     keyed: &Keyed<'_>,
@@ -51,7 +51,7 @@ pub fn projection_keys(
 
 /// A projection's handler on one input: what it writes to its streams, in
 /// order, or its defect.
-pub fn project(
+pub(crate) fn project(
     def: &ModelDef,
     projection: usize,
     run: &RunHandle,
@@ -84,7 +84,7 @@ pub fn project(
 /// (upstream's `Stream.append`), or `{stream, events}`, the events that take
 /// the place of those appended for it (`Stream.rewrite`). Either handler
 /// may answer either, as upstream's may call either.
-pub enum Written {
+pub(crate) enum Written {
     Append(Name, JsVal),
     Replace(Name, Vec<JsVal>),
 }
@@ -115,7 +115,7 @@ fn written(def: &ModelDef, answer: &JsValue, what: &str) -> Result<Vec<Written>,
 
 /// A projection's `rewrite` handler in one run: none when it has none, or
 /// when its `followsRewrites` says that run does not follow rewrites.
-pub fn rewrite_of(
+pub(crate) fn rewrite_of(
     def: &ModelDef,
     projection: usize,
     run: &RunHandle,
@@ -138,7 +138,7 @@ pub fn rewrite_of(
 /// place of those it appended for that input), or its defect. The handler is given the input as
 /// `project` is, with `before` and `after` (`undefined` where there is
 /// none) in place of `event`.
-pub fn project_rewrite(
+pub(crate) fn project_rewrite(
     def: &ModelDef,
     projection: usize,
     rewrite: &Function,

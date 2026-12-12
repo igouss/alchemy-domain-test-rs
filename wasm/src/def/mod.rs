@@ -11,16 +11,16 @@ mod revisions;
 mod sagas;
 mod views;
 
-pub use aggregates::AggregateDef;
-pub use decisions::DecisionDef;
-pub use externals::OperationDef;
-pub use handlers::{Callback, Handlers};
-pub use policies::PolicyDef;
-pub use projections::{ProjectionDef, StreamDef};
-pub use queries::QueryDef;
-pub use revisions::{CompactionDef, RewriteDef};
-pub use sagas::SagaDef;
-pub use views::ViewDef;
+pub(crate) use aggregates::AggregateDef;
+pub(crate) use decisions::DecisionDef;
+pub(crate) use externals::OperationDef;
+pub(crate) use handlers::{Callback, Handlers};
+pub(crate) use policies::PolicyDef;
+pub(crate) use projections::{ProjectionDef, StreamDef};
+pub(crate) use queries::QueryDef;
+pub(crate) use revisions::{CompactionDef, RewriteDef};
+pub(crate) use sagas::SagaDef;
+pub(crate) use views::ViewDef;
 
 use crate::js::{self, get, invalid, not_ported};
 use crate::spec;
@@ -39,7 +39,7 @@ use std::rc::Rc;
 use views::read_views;
 use wasm_bindgen::JsValue;
 
-pub struct ModelDef {
+pub(crate) struct ModelDef {
     pub name: String,
     pub aggregates: Vec<AggregateDef>,
     pub views: Vec<ViewDef>,
@@ -80,7 +80,7 @@ impl ModelDef {
     /// Read a model's definition. See wasm/docs/the-api/define-model.md for
     /// its shape. Each kind of block is read and checked in turn, in the order
     /// of this function.
-    pub fn read(def: &JsValue) -> Result<ModelDef, JsValue> {
+    pub(crate) fn read(def: &JsValue) -> Result<ModelDef, JsValue> {
         let name = js::string(&get(def, "name"), "the model's name")?;
         for (key, feature) in UNPORTED_BLOCKS {
             if present(&get(def, key)) {
@@ -132,7 +132,7 @@ impl ModelDef {
     }
 
     /// That the model has no block of a kind under a name.
-    pub fn missing(&self, kind: &str, name: &str) -> JsValue {
+    pub(crate) fn missing(&self, kind: &str, name: &str) -> JsValue {
         invalid(format!("the model {} has no {kind} {name}", self.name))
     }
 
@@ -147,35 +147,35 @@ impl ModelDef {
         (items.iter()).find(|item| *name_of(item) == name).ok_or_else(|| self.missing(kind, name))
     }
 
-    pub fn aggregate(&self, name: &str) -> Result<&AggregateDef, JsValue> {
+    pub(crate) fn aggregate(&self, name: &str) -> Result<&AggregateDef, JsValue> {
         self.find(&self.aggregates, |a| &a.name, "aggregate", name)
     }
 
     /// An instance of one of the model's aggregates: its stream.
-    pub fn instance(&self, aggregate: &str, id: String) -> Result<StreamRef, JsValue> {
+    pub(crate) fn instance(&self, aggregate: &str, id: String) -> Result<StreamRef, JsValue> {
         let name = self.aggregate(aggregate)?.name.clone();
         Ok(StreamRef::aggregate(name, id))
     }
 
-    pub fn view(&self, name: &str) -> Result<&ViewDef, JsValue> {
+    pub(crate) fn view(&self, name: &str) -> Result<&ViewDef, JsValue> {
         self.find(&self.views, |v| &v.name, "view", name)
     }
 
-    pub fn query(&self, name: &str) -> Result<&QueryDef, JsValue> {
+    pub(crate) fn query(&self, name: &str) -> Result<&QueryDef, JsValue> {
         self.find(&self.queries, |q| &q.name, "query", name)
     }
 
-    pub fn stream(&self, name: &str) -> Result<&StreamDef, JsValue> {
+    pub(crate) fn stream(&self, name: &str) -> Result<&StreamDef, JsValue> {
         self.find(&self.streams, |s| &s.name, "stream", name)
     }
 
-    pub fn saga(&self, name: &str) -> Result<&SagaDef, JsValue> {
+    pub(crate) fn saga(&self, name: &str) -> Result<&SagaDef, JsValue> {
         self.find(&self.sagas, |s| &s.name, "saga", name)
     }
 
     /// A service, by its key: named, as the services a callback is given
     /// are, in the order first named.
-    pub fn service(&self, key: &str) -> Name {
+    pub(crate) fn service(&self, key: &str) -> Name {
         let mut services = self.services.borrow_mut();
         if let Some(known) = services.iter().find(|known| *known == key) {
             return known.clone();
@@ -186,7 +186,7 @@ impl ModelDef {
     }
 
     /// Every service key named so far, in the order first named.
-    pub fn services(&self) -> std::cell::Ref<'_, [Name]> {
+    pub(crate) fn services(&self) -> std::cell::Ref<'_, [Name]> {
         std::cell::Ref::map(self.services.borrow(), Vec::as_slice)
     }
 }
@@ -219,13 +219,13 @@ impl Sources {
 }
 
 /// A model, defined from JavaScript: the definition and the Rust model built on it.
-pub struct Defined {
+pub(crate) struct Defined {
     pub def: Rc<ModelDef>,
     pub model: alchemy_domain_test::model::Model,
 }
 
 impl Defined {
-    pub fn new(def: &JsValue) -> Result<Defined, JsValue> {
+    pub(crate) fn new(def: &JsValue) -> Result<Defined, JsValue> {
         let def = Rc::new(ModelDef::read(def)?);
         let model = spec::model(&def).build().map_err(invalid)?;
         Ok(Defined { def, model })

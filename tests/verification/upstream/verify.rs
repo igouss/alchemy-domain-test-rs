@@ -39,7 +39,7 @@ const BIG: i64 = 100;
 const RISKY: i64 = 50;
 
 #[derive(Clone, Debug, Default, PartialEq, Message)]
-pub enum OrderState {
+pub(super) enum OrderState {
     #[default]
     New,
     Placed {
@@ -49,14 +49,14 @@ pub enum OrderState {
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub enum OrderEvent {
+pub(super) enum OrderEvent {
     Placed { total: i64 },
     Held,
     Parked,
 }
 
 #[derive(Block)]
-pub struct Order;
+pub(super) struct Order;
 
 impl Aggregate for Order {
     type State = OrderState;
@@ -74,14 +74,14 @@ impl Aggregate for Order {
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub struct AlreadyPlaced;
+pub(super) struct AlreadyPlaced;
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub struct NotPlaced;
+pub(super) struct NotPlaced;
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
 #[command(rejection = AlreadyPlaced)]
-pub struct Place {
+pub(super) struct Place {
     pub id: String,
     pub total: i64,
 }
@@ -105,7 +105,7 @@ impl Handles<Place> for Order {
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
 #[command(rejection = NotPlaced)]
-pub struct Hold {
+pub(super) struct Hold {
     pub id: String,
 }
 
@@ -125,7 +125,7 @@ impl Handles<Hold> for Order {
 /// Set an order aside, because nobody could score it.
 #[derive(Clone, Debug, PartialEq, Message, Command)]
 #[command(rejection = NotPlaced)]
-pub struct Park {
+pub(super) struct Park {
     pub id: String,
 }
 
@@ -143,20 +143,20 @@ impl Handles<Park> for Order {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Message)]
-pub struct SpendState {
+pub(super) struct SpendState {
     pub total: i64,
 }
 
 /// An order's total reached [`BIG`].
 #[derive(Clone, Debug, PartialEq, Message)]
-pub enum SpendEvent {
+pub(super) enum SpendEvent {
     BigOrder { total: i64 },
 }
 
 /// What an order came to. It says so when the total is big.
 #[derive(View)]
 #[view(state = SpendState, event = SpendEvent, sources(Order))]
-pub struct Spend;
+pub(super) struct Spend;
 
 impl Folds<Order> for Spend {
     fn fold(spend: SpendState, fold: &Fold<'_, Order>) -> SpendState {
@@ -177,18 +177,18 @@ impl Folds<Order> for Spend {
 
 /// Scores an order. It may be down.
 #[derive(Clone, Debug, PartialEq, Message)]
-pub struct Score {
+pub(super) struct Score {
     pub order_id: String,
     pub total: i64,
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub struct Scored {
+pub(super) struct Scored {
     pub risk: i64,
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub struct RiskUnavailable;
+pub(super) struct RiskUnavailable;
 
 impl Operation for Score {
     const SYSTEM: &'static str = "Risk";
@@ -201,7 +201,7 @@ impl Operation for Score {
 /// when the scorer is down.
 #[derive(Policy)]
 #[policy(sources(Emitted<Spend>))]
-pub struct Review;
+pub(super) struct Review;
 
 impl Reacts<Emitted<Spend>> for Review {
     fn reacts_to(event: &SpendEvent) -> bool {

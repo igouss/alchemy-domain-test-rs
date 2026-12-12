@@ -9,7 +9,7 @@ use alchemy_domain_test::prelude::*;
 
 /// Where an operator works from: a second request context.
 #[derive(Clone, Debug, PartialEq, Message)]
-pub struct Desk(pub String);
+pub(super) struct Desk(pub String);
 
 impl RequestContext for Desk {}
 
@@ -36,21 +36,21 @@ impl Carries<Desk> for Shift {
 
 /// A ledger an operator signs at a desk, and only ever at one desk.
 #[derive(Debug, Block)]
-pub struct Ledger;
+pub(super) struct Ledger;
 
 #[derive(Clone, Debug, Default, PartialEq, Message)]
-pub struct SignedAt {
+pub(super) struct SignedAt {
     pub desk: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub enum LedgerEvent {
+pub(super) enum LedgerEvent {
     Signed { by: String, at: String },
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
 #[command(context = (Operator, Desk))]
-pub struct Sign;
+pub(super) struct Sign;
 
 impl Aggregate for Ledger {
     type State = SignedAt;
@@ -86,7 +86,7 @@ impl Handles<Sign> for Ledger {
 /// Which desk asks: a query that declares only the desk.
 #[derive(Debug, Query)]
 #[query(output = String, context = Desk)]
-pub struct WhichDesk;
+pub(super) struct WhichDesk;
 
 impl Answers<WhichDesk> for WhichDesk {
     fn answer(&self, (): &(), ask: &Ask<'_, Desk>) -> Exit<String, Never> {

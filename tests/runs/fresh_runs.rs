@@ -11,9 +11,9 @@ use std::time::Duration;
 
 /// A desk that opens once.
 #[derive(Debug, Block)]
-pub struct Desk;
+pub(crate) struct Desk;
 #[derive(Clone, Debug, PartialEq, Message)]
-pub enum DeskEvent {
+pub(crate) enum DeskEvent {
     Opened,
 }
 impl Aggregate for Desk {
@@ -29,7 +29,7 @@ impl Aggregate for Desk {
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
-pub struct Open {
+pub(crate) struct Open {
     pub id: String,
 }
 impl Handles<Open> for Desk {
@@ -44,9 +44,9 @@ impl Handles<Open> for Desk {
 
 /// One book every desk notes its opening in.
 #[derive(Debug, Block)]
-pub struct Book;
+pub(crate) struct Book;
 #[derive(Clone, Debug, PartialEq, Message)]
-pub enum BookEvent {
+pub(crate) enum BookEvent {
     Noted { by: String },
 }
 impl Aggregate for Book {
@@ -57,7 +57,7 @@ impl Aggregate for Book {
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
-pub struct Note {
+pub(crate) struct Note {
     pub by: String,
 }
 impl Handles<Note> for Book {
@@ -76,7 +76,7 @@ macro_rules! noter {
     ($name:ident) => {
         #[derive(Debug, Default, Policy)]
         #[policy(sources(Desk))]
-        pub struct $name;
+        pub(crate) struct $name;
         impl Reacts<Desk> for $name {
             async fn react(&self, cx: Effects, _: Trigger<Desk>) {
                 let _ = cx.send(Note { by: stringify!($name).to_string() }).await;
@@ -89,12 +89,12 @@ noter!(Second);
 
 /// What the book's projection writes: each note's stream and number, once.
 #[derive(Debug, Default)]
-pub struct Rows(RefCell<Vec<String>>);
+pub(crate) struct Rows(RefCell<Vec<String>>);
 
 /// Writes each note into its store, and refuses an input it already holds.
 #[derive(Debug, Projection)]
 #[projection(sources(Book))]
-pub struct Notes {
+pub(crate) struct Notes {
     pub rows: Rc<Rows>,
 }
 impl Projects<Book> for Notes {
@@ -112,11 +112,11 @@ impl Projects<Book> for Notes {
 /// How many notes the store holds.
 #[derive(Debug, Query)]
 #[query(output = usize)]
-pub struct NoteCount;
+pub(crate) struct NoteCount;
 
 /// Counts the notes in the run's store.
 #[derive(Debug)]
-pub struct CountedNotes {
+pub(crate) struct CountedNotes {
     pub rows: Rc<Rows>,
 }
 impl Answers<NoteCount> for CountedNotes {
@@ -170,7 +170,7 @@ fn each_order_a_story_explores_writes_a_store_of_its_own() {
 /// keeps state.
 #[derive(Debug, Default, Policy)]
 #[policy(sources(Desk))]
-pub struct Counting {
+pub(crate) struct Counting {
     seen: Cell<u32>,
 }
 impl Reacts<Desk> for Counting {
@@ -251,7 +251,7 @@ fn a_resource_that_fails_its_check_fails_the_step() {
 
 /// A value a run holds while it lives: it counts itself out when dropped.
 #[derive(Debug)]
-pub struct Lease(Rc<Cell<i64>>);
+pub(crate) struct Lease(Rc<Cell<i64>>);
 impl Drop for Lease {
     fn drop(&mut self) {
         self.0.set(self.0.get() - 1);
@@ -260,16 +260,16 @@ impl Drop for Lease {
 
 /// No step sends it: a saga waiting for it waits past the end of every story.
 #[derive(Debug, Signal)]
-pub struct Unsent;
+pub(crate) struct Unsent;
 
 /// Waits for a signal no step sends.
 #[derive(Debug, Saga)]
-pub struct Waits;
+pub(crate) struct Waits;
 
 /// Runs `Waits`, holding its run's lease (only for its drop): the waiting
 /// run's future holds the run, and the run holds it.
 #[derive(Debug)]
-pub struct LeasedWait {
+pub(crate) struct LeasedWait {
     _lease: Rc<Lease>,
 }
 impl Executes<Waits> for LeasedWait {
@@ -282,7 +282,7 @@ impl Executes<Waits> for LeasedWait {
 /// Starts a waiting run for each desk that opens.
 #[derive(Debug, Policy)]
 #[policy(sources(Desk))]
-pub struct StartWaiting;
+pub(crate) struct StartWaiting;
 impl Reacts<Desk> for StartWaiting {
     async fn react(&self, cx: Effects, trigger: Trigger<Desk>) {
         cx.start(Waits, trigger.source.id(), ()).await;
@@ -331,12 +331,12 @@ fn a_run_that_ends_with_a_saga_still_waiting_lets_go_of_what_it_built() {
 /// Holds a lease of its own while it waits for a signal no one sends: only
 /// its run's future holds that one.
 #[derive(Debug, Saga)]
-pub struct HoldsWhileWaiting;
+pub(crate) struct HoldsWhileWaiting;
 
 /// Runs `HoldsWhileWaiting`, counting its runs' leases in `waiting`, and
 /// holding its model run's lease.
 #[derive(Debug)]
-pub struct Holder {
+pub(crate) struct Holder {
     waiting: Rc<Cell<i64>>,
     _lease: Rc<Lease>,
 }

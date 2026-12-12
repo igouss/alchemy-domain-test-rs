@@ -11,7 +11,7 @@ use std::time::Duration;
 
 #[derive(Policy)]
 #[policy(sources(Trial))]
-pub struct Welcome;
+pub(super) struct Welcome;
 
 impl Reacts<Trial> for Welcome {
     fn reacts_to(event: &TrialEvent) -> bool {
@@ -58,7 +58,7 @@ fn a_real_call_that_dies_kills_its_run_and_is_asserted() {
 /// Welcomes a trial and tells sales, both at once.
 #[derive(Policy)]
 #[policy(sources(Trial))]
-pub struct WelcomeAndTell;
+pub(super) struct WelcomeAndTell;
 
 impl Reacts<Trial> for WelcomeAndTell {
     fn reacts_to(event: &TrialEvent) -> bool {
@@ -108,7 +108,7 @@ fn a_policy_waits_on_several_calls_at_once() {
 /// Sends a reminder, and gives up on it after an hour.
 #[derive(Saga)]
 #[saga(input = String, output = String)]
-pub struct Remind;
+pub(super) struct Remind;
 
 impl Executes<Remind> for Remind {
     async fn run(&self, cx: Effects, _key: String, email: String) -> Result<String, Never> {
@@ -150,7 +150,7 @@ fn the_first_effect_to_end_wins_a_race() {
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
-pub struct CheckSpam {
+pub(super) struct CheckSpam {
     pub to: String,
 }
 
@@ -164,7 +164,7 @@ impl Operation for CheckSpam {
 /// Sends the welcome for real while a stubbed check runs beside it.
 #[derive(Policy)]
 #[policy(sources(Trial))]
-pub struct WelcomeAndCheck;
+pub(super) struct WelcomeAndCheck;
 
 impl Reacts<Trial> for WelcomeAndCheck {
     fn reacts_to(event: &TrialEvent) -> bool {
@@ -222,7 +222,7 @@ fn an_operation_with_no_stub_and_no_adapter_fails_the_policy() {
 /// Sends a reminder for real, but goes on without waiting for it.
 #[derive(Saga)]
 #[saga(input = String, output = String)]
-pub struct Hurry;
+pub(super) struct Hurry;
 
 impl Executes<Hurry> for Hurry {
     async fn run(&self, cx: Effects, _key: String, email: String) -> Result<String, Never> {
