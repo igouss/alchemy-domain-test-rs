@@ -6,7 +6,7 @@ use alchemy_domain_test::driver::InMemory;
 use alchemy_domain_test::dynamic::{
     AggregateSpec, BatchVal, CompactionHandler, CompactionSpec, DecisionSpec, DynStory, Fault,
     Halt, ModelSpec, Name, Origin, PolicyHandler, PolicySourceSpec, PolicySpec, RewriteSpec,
-    SagaHandler, SagaSpec, StreamRef, Val, ViewSourceSpec, ViewSpec,
+    SagaHandler, SagaSpec, StepVal, StreamRef, Val, ViewSourceSpec, ViewSpec,
 };
 use alchemy_domain_test::effects::Effects;
 use alchemy_domain_test::message::Defect;
@@ -238,7 +238,9 @@ fn a_story_never_calls_an_aggregates_rules_on_a_commit() {
         .aggregate(
             declaring()
                 .invariant("Throws", |_: &Val| Err(Fault::new("invariant threw")))
-                .transition("Throws too", |_: &Val, _: &Val| Err(Fault::new("transition threw"))),
+                .transition("Throws too", |_: &StepVal<'_, Val>| {
+                    Err(Fault::new("transition threw"))
+                }),
         )
         .build()
         .expect("the model is well defined");

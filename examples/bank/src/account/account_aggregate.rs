@@ -227,16 +227,41 @@ impl Aggregate for Account {
         ]
     }
 
-    fn transitions() -> Vec<Transition<AccountState>> {
+    fn transitions() -> Vec<Transition<Self>> {
         vec![
-            Transition::new("AClosedAccountStaysClosed", |before, after| {
-                !matches!(before, AccountState::Closed) || matches!(after, AccountState::Closed)
+            Transition::new("AClosedAccountStaysClosed", |step| {
+                !matches!(step.before(), AccountState::Closed)
+                    || matches!(step.after(), AccountState::Closed)
             }),
-            Transition::new("AFrozenAccountStaysFrozen", |before, after| match (before, after) {
-                (AccountState::Open(before), AccountState::Open(after)) => {
-                    before.frozen.is_none() || after.frozen.is_some()
+            Transition::new("AFrozenAccountStaysFrozen", |step| {
+                match (step.before(), step.after()) {
+                    (AccountState::Open(before), AccountState::Open(after)) => {
+                        before.frozen.is_none() || after.frozen.is_some()
+                    }
+                    _ => true,
                 }
-                _ => true,
+            }),
+            // Upstream: cloudflare-domain Account.aggregate.ts `MoneyLeavesOnlyByWithdrawalOrTransfer`
+            Transition::new("MoneyLeavesOnlyByWithdrawalOrTransfer", |step| {
+                match (step.before(), step.after()) {
+                    (AccountState::Open(before), AccountState::Open(after)) => {
+                        after.balance >= before.balance
+                            || step.command::<WithdrawMoney>().is_some()
+                            || step.command::<DebitTransfer>().is_some()
+                    }
+                    _ => true,
+                }
+            }),
+            // Upstream: cloudflare-domain Account.aggregate.ts `OnlyAnAgentChangesTheOwner`
+            Transition::new("OnlyAnAgentChangesTheOwner", |step| {
+                match (step.before(), step.after()) {
+                    (AccountState::Open(before), AccountState::Open(after))
+                        if before.customer_id != after.customer_id =>
+                    {
+                        matches!(CurrentActor::of(step.get()), CurrentActor::Agent(_))
+                    }
+                    _ => true,
+                }
             }),
         ]
     }

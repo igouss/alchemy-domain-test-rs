@@ -79,6 +79,7 @@ fn a_verification_records_nothing() {
             }),
             act(OpenAccount { account_id: "a-1", owner: "sam", tax_id: "tax-sam" }),
             act(OpenAccount { account_id: "a-2", owner: "sam", tax_id: "tax-sam" }),
+            act(SetAddress { customer_id: "sam", address: Sealed::plain("sam", "1 Main St") }),
             // Settled before the account opens, it is refunded.
             act(RecordSettlement { account_id: "a-1", settlement_id: "st-1", amount: 90_000 }),
             // Past the day's review threshold, it is scored.

@@ -140,6 +140,7 @@ pub enum Deaths {
 ///             }),
 ///             act(OpenAccount { account_id: "a-1", owner: "sam", tax_id: "tax-sam" }),
 ///             act(OpenAccount { account_id: "a-2", owner: "sam", tax_id: "tax-sam" }),
+///             act(SetAddress { customer_id: "sam", address: Sealed::plain("sam", "1 Main St") }),
 ///             act(RecordSettlement { account_id: "a-1", settlement_id: "st-1", amount: 90_000 }),
 ///             // A day's withdrawals of 50,000 or more are scored (FraudReview): the answers.
 ///             act(WithdrawMoney { account_id: "a-1", amount: 60_000 }),

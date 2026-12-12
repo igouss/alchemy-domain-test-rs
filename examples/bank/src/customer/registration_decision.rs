@@ -25,7 +25,7 @@ impl Decision for Registration {
         command: &RegisterCustomer,
         cx: &Cx<'_>,
     ) -> Result<(), RegistrationRejection> {
-        if let CurrentActor::Customer(caller) = CurrentActor::of(cx)
+        if let CurrentActor::Customer(caller) = CurrentActor::of(cx.get())
             && caller.as_str() != customer.id()
         {
             return Err(RegistrationRejection::NotTheCustomer);

@@ -1,7 +1,5 @@
 use crate::aggregate::Envelope;
-use crate::dynamic::{
-    AggregateSpec, DecisionSpec, Origin, SlotVal, StepVal, StreamRef, Unstorable, Val,
-};
+use crate::dynamic::{AggregateSpec, Origin, StepVal, StreamRef, TransitionSpec, Unstorable, Val};
 use crate::model::{ModelDef, World};
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -62,64 +60,47 @@ impl Inner {
         self.instance(aggregate, id).map_or(0, |instance| instance.version)
     }
 
-    /// Hold a stream's state, after a commit, against its aggregate's rules:
-    /// `before` is its state before, kept when the aggregate has transitions.
-    fn hold_rules(&mut self, spec: &AggregateSpec, at: usize, before: Option<&Val>) {
+    /// Hold a stream's state, after a commit, against its aggregate's invariants.
+    fn hold_invariants(&mut self, spec: &AggregateSpec, at: usize) {
         let after = self.streams[at].state.clone();
-        let name = self.streams[at].stream.clone();
-        let mut holds = Vec::new();
         for rule in &spec.invariants {
-            holds.push(((rule.holds)(&after), &rule.id, None));
-        }
-        if let Some(before) = before {
-            for rule in &spec.transitions {
-                holds.push(((rule.holds)(before, &after), &rule.id, Some(before)));
-            }
-        }
-        for (held, rule, before) in holds {
-            let held = match held {
-                Ok(held) => held,
+            match (rule.holds)(&after) {
                 Err(fault) => return self.fault(fault),
-            };
-            if !held {
-                let detail = match before {
-                    Some(before) => format!("{name} went from {before:?} to {after:?}"),
-                    None => format!("{name} is {after:?}"),
-                };
-                self.violations.push(Violation { rule: rule.clone(), detail });
+                Ok(true) => {}
+                Ok(false) => self.violations.push(Violation {
+                    rule: rule.id.clone(),
+                    detail: format!("{} is {after:?}", self.streams[at].stream),
+                }),
             }
-            *self.seen.entry(rule.clone()).or_default() += 1;
+            *self.seen.entry(rule.id.clone()).or_default() += 1;
         }
     }
 
-    /// Hold a step a decision took against its rules (its `transitions`),
-    /// when the run holds commits to rules (`Verify`), as upstream's search
-    /// does: only a step that recorded an event.
-    pub(crate) fn hold_step(&mut self, rules: Rules, decision: &DecisionSpec, step: &StepVal<'_>) {
-        if rules != Rules::Held || step.events.is_empty() {
+    /// Hold a step to the transitions of what took it (an aggregate's, on
+    /// one instance, or a decision's), as upstream's search does: only a step
+    /// that recorded an event. `states` shows the states either side of it.
+    pub(crate) fn hold_step<S: ?Sized>(
+        &mut self,
+        transitions: &[TransitionSpec<S>],
+        step: &StepVal<'_, S>,
+        states: impl Fn(&S) -> String,
+    ) {
+        if step.events.is_empty() {
             return;
         }
-        for rule in &decision.transitions {
+        for rule in transitions {
             match (rule.holds)(step) {
                 Err(fault) => return self.fault(fault),
                 Ok(true) => {}
-                Ok(false) => {
-                    let states = |reads: &[SlotVal]| {
-                        let each: Vec<String> = (reads.iter())
-                            .map(|read| format!("{} {:?}", read.stream(), read.state()))
-                            .collect();
-                        each.join(", ")
-                    };
-                    self.violations.push(Violation {
-                        rule: rule.id.clone(),
-                        detail: format!(
-                            "{:?} went from {} to {}",
-                            step.command,
-                            states(step.before),
-                            states(step.after)
-                        ),
-                    });
-                }
+                Ok(false) => self.violations.push(Violation {
+                    rule: rule.id.clone(),
+                    detail: format!(
+                        "{:?} went from {} to {}",
+                        step.command,
+                        states(step.before),
+                        states(step.after)
+                    ),
+                }),
             }
             *self.seen.entry(rule.id.clone()).or_default() += 1;
         }
@@ -180,8 +161,6 @@ impl Inner {
     ) {
         let spec = &setup.model.aggregates[aggregate];
         let at = self.instance_at(&setup.model, aggregate, id);
-        let held = setup.wiring.rules == Rules::Held;
-        let before = (held && !spec.transitions.is_empty()).then(|| self.streams[at].state.clone());
         let now = self.now;
         let mut deliveries = Vec::new();
         for event in events {
@@ -221,8 +200,8 @@ impl Inner {
         }
         let stream = self.streams[at].source.clone();
         self.deliver(setup, deliveries);
-        if held {
-            self.hold_rules(spec, at, before.as_ref());
+        if setup.wiring.rules == Rules::Held {
+            self.hold_invariants(spec, at);
         }
         self.polling.access.write(Resource::Stream(stream));
     }

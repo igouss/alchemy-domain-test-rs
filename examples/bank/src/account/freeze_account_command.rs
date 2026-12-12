@@ -39,7 +39,7 @@ impl Handles<FreezeAccount> for Account {
         command: &FreezeAccount,
         cx: &Cx<'_>,
     ) -> Result<Vec<AccountEvent>, FreezeRejection> {
-        let by = CurrentActor::of(cx);
+        let by = CurrentActor::of(cx.get());
         Ok(match state.open_for(&by)?.frozen {
             Some(_) => vec![],
             None => vec![AccountEvent::AccountFrozen { reason: command.reason.clone(), by }],

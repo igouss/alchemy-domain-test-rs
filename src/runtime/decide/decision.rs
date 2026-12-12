@@ -144,9 +144,15 @@ impl Deciding<'_> {
         events: &[Val],
     ) {
         if let Some(before) = before {
-            let step = StepVal { before, after, command: self.command, events };
-            let rules = self.rt.setup.wiring.rules;
-            self.rt.state_mut().hold_step(rules, decision, &step);
+            let step =
+                StepVal { before, after, command: self.command, events, services: self.services };
+            let states = |reads: &[SlotVal]| {
+                let each: Vec<String> = (reads.iter())
+                    .map(|read| format!("{} {:?}", read.stream(), read.state()))
+                    .collect();
+                each.join(", ")
+            };
+            self.rt.state_mut().hold_step(&decision.transitions, &step, states);
         }
     }
 
@@ -161,7 +167,8 @@ impl Deciding<'_> {
         let ReadAll { reads, instances, of_read } =
             read_all(&mut rt.state_mut(), model, at, &names)?;
         // What its rules compare the instances after with, when a run holds it to them.
-        let held = setup.wiring.rules == Rules::Held && !decision.transitions.is_empty();
+        let rules = setup.wiring.rules;
+        let held = rules == Rules::Held && !decision.transitions.is_empty();
         let read = held.then(|| reads.clone());
         let log = match self.decided(decision, reads)? {
             Ok(log) => log,
@@ -197,8 +204,25 @@ impl Deciding<'_> {
                     let events = std::mem::take(&mut recorded[at]);
                     let recorded = !events.is_empty();
                     if recorded {
+                        let spec = &model.aggregates[*aggregate];
+                        // What its transitions compare the state after with.
+                        let before = (rules == Rules::Held && !spec.transitions.is_empty())
+                            .then(|| inner.state(model, *aggregate, id));
                         let decided = Provenance::Decided;
-                        inner.record(setup, *aggregate, id, events, self.cause, decided);
+                        inner.record(setup, *aggregate, id, events.clone(), self.cause, decided);
+                        if let Some(before) = &before {
+                            let step = StepVal {
+                                before,
+                                after: &inner.state(model, *aggregate, id),
+                                command,
+                                events: &events,
+                                services: self.services,
+                            };
+                            let stream = &streams[at];
+                            inner.hold_step(&spec.transitions, &step, |state| {
+                                format!("{stream} {state:?}")
+                            });
+                        }
                     }
                     let commit = Commit {
                         stream: streams[at].clone(),

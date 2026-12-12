@@ -41,7 +41,7 @@ impl Handles<DepositMoney> for Account {
         command: &DepositMoney,
         cx: &Cx<'_>,
     ) -> Result<Vec<AccountEvent>, DepositRejection> {
-        let open = state.open_for(&CurrentActor::of(cx))?;
+        let open = state.open_for(&CurrentActor::of(cx.get()))?;
         let max = Cents::new(10_000);
         if command.amount > max {
             return Err(DepositRejection::TooLarge { max });

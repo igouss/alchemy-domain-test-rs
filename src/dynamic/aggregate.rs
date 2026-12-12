@@ -4,6 +4,7 @@ use super::declared::{Declares, Tags};
 use super::{Fault, Name, Val};
 use crate::aggregate::{Cx, Envelope};
 use crate::message::Exit;
+use crate::model::Services;
 use crate::vault::Unsealed;
 use crate::verify::RuleId;
 use std::any::TypeId;
@@ -14,8 +15,11 @@ use std::rc::Rc;
 pub type Evolve = Rc<dyn Fn(&mut Val, &Val, &Envelope<'_>) -> Result<(), Fault>>;
 /// Whether a state keeps a rule.
 pub type Holds = Rc<dyn Fn(&Val) -> Result<bool, Fault>>;
-/// Whether a change from one state (the first) to another keeps a rule.
-pub type HoldsAcross = Rc<dyn Fn(&Val, &Val) -> Result<bool, Fault>>;
+/// Whether a step keeps a rule: an aggregate's step (`S` is `Val`, its
+/// instance's state) or a decision's (`[SlotVal]`, each instance it read).
+///
+/// [`SlotVal`]: super::SlotVal
+pub type HoldsStep<S> = Rc<dyn Fn(&StepVal<'_, S>) -> Result<bool, Fault>>;
 /// The id of the instance a command is for.
 pub type Target = Rc<dyn Fn(&Val) -> Result<String, Fault>>;
 /// The events a command records on the state, its rejection, or its death:
@@ -42,21 +46,37 @@ impl fmt::Debug for RuleSpec {
     }
 }
 
-/// A rule every command keeps, from the state before it to the state after.
-#[derive(Clone)]
-pub struct TransitionSpec {
-    pub(crate) name: Name,
-    /// `Aggregate.Rule`, as reports name it.
-    pub(crate) id: RuleId,
-    pub(crate) holds: HoldsAcross,
+/// One step (upstream's `Transition`): the states before the command and
+/// after its events (an aggregate's instance's, `Val`, or each instance a
+/// decision read, `[SlotVal]`), the command, the events in the order
+/// recorded, and the services the command was sent with.
+///
+/// [`SlotVal`]: super::SlotVal
+#[derive(Debug)]
+pub struct StepVal<'a, S: ?Sized> {
+    pub before: &'a S,
+    pub after: &'a S,
+    pub command: &'a Val,
+    pub events: &'a [Val],
+    pub services: &'a Services,
 }
 
-impl fmt::Debug for TransitionSpec {
+/// A rule every step keeps: one of an aggregate's or a decision's `transitions`.
+pub struct TransitionSpec<S: ?Sized> {
+    /// `Owner.Rule`, as reports name it.
+    pub(crate) id: RuleId,
+    pub(crate) holds: HoldsStep<S>,
+}
+
+impl<S: ?Sized> Clone for TransitionSpec<S> {
+    fn clone(&self) -> Self {
+        TransitionSpec { id: self.id.clone(), holds: self.holds.clone() }
+    }
+}
+
+impl<S: ?Sized> fmt::Debug for TransitionSpec<S> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("TransitionSpec")
-            .field("name", &self.name)
-            .field("id", &self.id)
-            .finish_non_exhaustive()
+        f.debug_struct("TransitionSpec").field("id", &self.id).finish_non_exhaustive()
     }
 }
 
@@ -71,7 +91,7 @@ pub struct AggregateSpec {
     pub(crate) initial: Val,
     pub(crate) evolve: Evolve,
     pub(crate) invariants: Vec<RuleSpec>,
-    pub(crate) transitions: Vec<TransitionSpec>,
+    pub(crate) transitions: Vec<TransitionSpec<Val>>,
     /// The events it may record (a typed aggregate's event type declares them).
     pub(crate) events: Tags,
     pub(crate) commands: Vec<CommandSpec>,
@@ -126,18 +146,18 @@ impl AggregateSpec {
         self
     }
 
-    /// A rule every command keeps, from the state before it to the state
-    /// after. `Verify` holds every commit to it; a story never calls it.
+    /// A rule every step keeps: what no command may do, read over the step
+    /// it took (the state before it and after its events, the command, the
+    /// events and its services). `Verify` holds every step that records an
+    /// event on an instance to it, a decision's too; a story never calls it.
     #[must_use]
     pub fn transition(
         mut self,
         name: impl Into<Name>,
-        holds: impl Fn(&Val, &Val) -> Result<bool, Fault> + 'static,
+        holds: impl Fn(&StepVal<'_, Val>) -> Result<bool, Fault> + 'static,
     ) -> AggregateSpec {
-        let name = name.into();
         self.transitions.push(TransitionSpec {
-            id: RuleId::new(self.name.clone(), name.clone()),
-            name,
+            id: RuleId::new(self.name.clone(), name.into()),
             holds: Rc::new(holds),
         });
         self

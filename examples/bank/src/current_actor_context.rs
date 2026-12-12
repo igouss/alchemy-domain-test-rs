@@ -12,10 +12,10 @@ pub enum CurrentActor {
 }
 
 impl CurrentActor {
-    /// Who sends the command `cx` decides: the actor provided with it, or,
-    /// with none, the bank's own code.
+    /// Who sends a command: the actor provided with it (`cx.get()` in
+    /// `decide`, `step.get()` in a transition), or, with none, the bank's own code.
     #[must_use]
-    pub fn of(cx: &Cx<'_>) -> CurrentActor {
-        cx.get::<CurrentActor>().cloned().unwrap_or_else(|| CurrentActor::System("bank".into()))
+    pub fn of(provided: Option<&CurrentActor>) -> CurrentActor {
+        provided.cloned().unwrap_or_else(|| CurrentActor::System("bank".into()))
     }
 }

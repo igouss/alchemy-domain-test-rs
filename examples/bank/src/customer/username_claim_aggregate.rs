@@ -31,12 +31,13 @@ impl Aggregate for UsernameClaim {
         ClaimState::Claimed { customer_id: customer_id.clone() }
     }
 
-    fn transitions() -> Vec<Transition<ClaimState>> {
-        vec![Transition::new("AClaimedNameStaysWithItsHolder", |before, after| match before {
+    fn transitions() -> Vec<Transition<Self>> {
+        vec![Transition::new("AClaimedNameStaysWithItsHolder", |step| match step.before() {
             ClaimState::Free => true,
-            ClaimState::Claimed { customer_id } => {
-                matches!(after, ClaimState::Claimed { customer_id: holder } if holder == customer_id)
-            }
+            ClaimState::Claimed { customer_id } => matches!(
+                step.after(),
+                ClaimState::Claimed { customer_id: holder } if holder == customer_id
+            ),
         })]
     }
 }

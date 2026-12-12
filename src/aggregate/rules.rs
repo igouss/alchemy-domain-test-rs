@@ -1,0 +1,162 @@
+//! An aggregate's rules: what no state may be ([`Invariant`]), and what no
+//! command may do ([`Transition`]), read over the [`Step`] it took.
+
+use super::{Aggregate, Command};
+use crate::dynamic::ServiceKey;
+use crate::model::Services;
+use std::any::{Any, TypeId};
+use std::fmt;
+
+/// A rule every state of an aggregate keeps.
+#[derive(Debug)]
+pub struct Invariant<S> {
+    pub name: &'static str,
+    pub holds: fn(&S) -> bool,
+}
+
+impl<S> Invariant<S> {
+    pub fn new(name: &'static str, holds: fn(&S) -> bool) -> Self {
+        Invariant { name, holds }
+    }
+}
+
+/// A rule every step of an aggregate keeps: what no command may do
+/// (upstream's `transitions`). It reads the [`Step`]: the state before and
+/// after, the command, the events it recorded and the request context it
+/// was sent with.
+///
+/// ```
+/// # use alchemy_domain_test::prelude::*;
+/// # use bank_domain::{Account, AccountState, WithdrawMoney};
+/// let rule = Transition::<Account>::new("MoneyLeavesOnlyByWithdrawal", |step| {
+///     match (step.before(), step.after()) {
+///         (AccountState::Open(before), AccountState::Open(after)) => {
+///             after.balance >= before.balance || step.command::<WithdrawMoney>().is_some()
+///         }
+///         _ => true,
+///     }
+/// });
+/// # assert_eq!(rule.name, "MoneyLeavesOnlyByWithdrawal");
+/// ```
+pub struct Transition<A: Aggregate> {
+    pub name: &'static str,
+    pub holds: fn(&Step<'_, A>) -> bool,
+}
+
+impl<A: Aggregate> Transition<A> {
+    pub fn new(name: &'static str, holds: fn(&Step<'_, A>) -> bool) -> Self {
+        Transition { name, holds }
+    }
+}
+
+impl<A: Aggregate> fmt::Debug for Transition<A> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Transition").field("name", &self.name).finish_non_exhaustive()
+    }
+}
+
+/// One step an instance took (upstream's `Transition`): its state before
+/// the command and after the events the command recorded on it, the
+/// command, the events, and the request context the command was sent with.
+/// The command is whichever recorded the events: one of the aggregate's own,
+/// or a decision's.
+pub struct Step<'a, A: Aggregate> {
+    before: &'a A::State,
+    after: &'a A::State,
+    taken: &'a dyn StepInputs<A::Event>,
+}
+
+impl<'a, A: Aggregate> Step<'a, A> {
+    /// The step from `before` to `after`, taken with `taken`: to hold a rule
+    /// outside a model, in a unit test or a prover.
+    #[must_use]
+    pub fn new(
+        before: &'a A::State,
+        after: &'a A::State,
+        taken: &'a dyn StepInputs<A::Event>,
+    ) -> Self {
+        Step { before, after, taken }
+    }
+
+    /// The state the command met.
+    #[must_use]
+    pub fn before(&self) -> &'a A::State {
+        self.before
+    }
+
+    /// The state its events left.
+    #[must_use]
+    pub fn after(&self) -> &'a A::State {
+        self.after
+    }
+
+    /// The command, when it is a `C`: `step.command::<WithdrawMoney>()`.
+    #[must_use]
+    pub fn command<C: Command>(&self) -> Option<&'a C> {
+        self.taken.command(TypeId::of::<C>())?.downcast_ref()
+    }
+
+    /// The events the command recorded on the instance, in order.
+    #[must_use]
+    pub fn events(&self) -> &'a [A::Event] {
+        self.taken.events()
+    }
+
+    /// A service the command was sent with (its middleware's, or a story's
+    /// `provide`), as `decide` reads it with [`Cx::get`](super::Cx::get).
+    #[must_use]
+    pub fn get<T: 'static>(&self) -> Option<&'a T> {
+        self.taken.service(&ServiceKey::of::<T>())?.downcast_ref()
+    }
+}
+
+impl<A: Aggregate> fmt::Debug for Step<'_, A> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Step")
+            .field("before", self.before)
+            .field("after", self.after)
+            .finish_non_exhaustive()
+    }
+}
+
+/// What a [`Step`] was taken with besides its states, read as a rule asks
+/// for each part: a model hands its rules what the step was taken with
+/// ([`Taken`]), and a prover makes each part fresh as a rule reads it.
+pub trait StepInputs<E> {
+    /// The command, when its type is `ty`.
+    fn command(&self, ty: TypeId) -> Option<&dyn Any>;
+
+    /// The events the command recorded, in order.
+    fn events(&self) -> &[E];
+
+    /// The service the command was sent with under `key`, if any.
+    fn service(&self, key: &ServiceKey) -> Option<&dyn Any>;
+}
+
+/// What a step was taken with: the command, the events it recorded and the
+/// services it was sent with.
+pub struct Taken<'a, E> {
+    pub command: &'a dyn Any,
+    pub events: &'a [E],
+    pub services: &'a Services,
+}
+
+impl<E> StepInputs<E> for Taken<'_, E> {
+    fn command(&self, ty: TypeId) -> Option<&dyn Any> {
+        (self.command.type_id() == ty).then_some(self.command)
+    }
+
+    fn events(&self) -> &[E] {
+        self.events
+    }
+
+    fn service(&self, key: &ServiceKey) -> Option<&dyn Any> {
+        self.services.service(key)
+    }
+}
+
+impl<E: fmt::Debug> fmt::Debug for Taken<'_, E> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Taken").field("events", &self.events).finish_non_exhaustive()
+    }
+}

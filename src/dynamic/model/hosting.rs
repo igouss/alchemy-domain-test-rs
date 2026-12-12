@@ -69,12 +69,13 @@ impl Hosting {
             }
         }
         for (i, rule) in spec.transitions.iter().enumerate() {
-            if spec.transitions[..i].iter().any(|other| other.name == rule.name)
-                || spec.invariants.iter().any(|other| other.name == rule.name)
+            let named = rule.id.rule();
+            if spec.transitions[..i].iter().any(|other| other.id == rule.id)
+                || spec.invariants.iter().any(|other| other.name == *named)
             {
                 self.problems.push(DefinitionProblem::TwoRules {
                     aggregate: name.clone(),
-                    rule: rule.name.clone(),
+                    rule: named.clone(),
                 });
             }
         }

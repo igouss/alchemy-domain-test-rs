@@ -48,7 +48,7 @@ impl Handles<RequestTransfer> for Transfer {
             from: command.from.clone(),
             to: command.to.clone(),
             amount: command.amount,
-            requested_by: CurrentActor::of(cx),
+            requested_by: CurrentActor::of(cx.get()),
             needs_approval: command.amount >= APPROVAL_THRESHOLD,
         }])
     }

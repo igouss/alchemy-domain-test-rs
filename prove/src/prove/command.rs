@@ -2,7 +2,7 @@
 //! invariants allow, and what it found.
 
 use crate::explore::{self, End};
-use alchemy_domain_test::aggregate::{Aggregate, Command, Cx, Envelope, Handles};
+use alchemy_domain_test::aggregate::{Aggregate, Command, Cx, Envelope, Handles, Taken};
 use alchemy_domain_test::model::Services;
 use alchemy_domain_test::symbolic::{Int, Str, Symbolic, assume};
 use alchemy_domain_test::time::Timestamp;
@@ -33,9 +33,7 @@ enum Phase {
 }
 
 pub(super) fn services(contexts: &[Context]) -> Services {
-    contexts.iter().fold(Services::default(), |services, context| {
-        (context.fresh)(&format!("cx.{}", context.of.name), services)
-    })
+    contexts.iter().fold(Services::default(), |services, context| context.fresh(services))
 }
 
 /// The time the command is handled at, as upstream's prover stamps it: a
@@ -86,7 +84,7 @@ pub(super) fn evolve_all<A: Aggregate>(
     })
 }
 
-pub(super) fn explore_command<A, C>(plan: &Plan<'_, A>, rule: Rule<'_, A::State>) -> Explored
+pub(super) fn explore_command<A, C>(plan: &Plan<'_, A>, rule: Rule<'_, A>) -> Explored
 where
     A: Handles<C>,
     A::State: Symbolic,
@@ -109,9 +107,11 @@ where
             Ok(events) => {
                 let after = evolve_all::<A>(state.clone(), &events, now);
                 phase.set(Phase::Checking);
+                let taken = Taken { command: &command, events: &events, services: &services };
                 Out::Recorded {
                     events: events.len(),
-                    holds: checked(|| rule.holds(&state, &after)),
+                    // A step that records nothing changes nothing: as upstream's, no rule is held to it.
+                    holds: events.is_empty() || checked(|| rule.holds(&state, &after, &taken)),
                 }
             }
         }

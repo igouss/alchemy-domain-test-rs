@@ -34,7 +34,7 @@ impl Handles<ChangeOwner> for Account {
         let AccountState::Open(open) = state else {
             return Err(ChangeOwnerRejection::NotOpen);
         };
-        let by = CurrentActor::of(cx);
+        let by = CurrentActor::of(cx.get());
         if !matches!(by, CurrentActor::Agent(_)) {
             return Err(ChangeOwnerRejection::NotPermitted);
         }

@@ -56,9 +56,9 @@ Model::builder("Bank").aggregate(Account).decision(Transfer)
 - A decision reading an aggregate the model lacks is a problem of the model (`build` refuses it). A model
   without the decision fails the `when` that sends its command.
 - `transitions()` (upstream's decision `transitions`) are rules about each step it takes, about the instances
-  together, which no one aggregate's rule can say. A `DecisionStep` has each instance as the decision read it
-  (`before()`) and as it is after its events (`after()`), the command, and the events (`events()`, or
-  `events_of(A)`):
+  together, which no one aggregate's rule can say. A `DecisionStep` reads as an aggregate's `Step` does: each
+  instance as the decision read it (`before()`) and as it is after its events (`after()`), the command, the
+  events (`events()`, or `events_of(A)`), and the request context the command was sent with (`get::<T>()`):
 
   ```rust
   fn transitions() -> Vec<DecisionTransition<Self>> {
@@ -73,7 +73,8 @@ Model::builder("Bank").aggregate(Account).decision(Transfer)
   them. `Verify` holds every step that records an event to them, as upstream's search does (ModelSearch.ts),
   and reports one broken as `TransferMoney.MoneyIsConserved (transition) is broken`, with the sequence. They
   are checked, never proved: upstream's `Prove.decision` is not ported (`Unproved::Decision`). The dynamic
-  layer's `DecisionSpec::transition` takes a `StepVal`.
+  layer's `DecisionSpec::transition` takes a `StepVal<'_, [SlotVal]>`. An aggregate's transitions are held
+  to the events a decision records on its instance too, with the decision's command.
 - `Reads` is sealed: a `Slot<A>`, a `Vec<Slot<A>>` or a tuple of up to six of those (nested for more). The
   aggregates a decision reads come from that type, so what the model checks it hosts cannot differ from what the
   decision reads. A slot is named where `decide` takes the tuple apart (upstream names it in `reads: {from, to}`).

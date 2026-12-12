@@ -138,14 +138,11 @@ mod val;
 mod view;
 
 pub use aggregate::{
-    AggregateSpec, CommandSpec, Decide, Evolve, Holds, HoldsAcross, Reply, RuleSpec, Target,
+    AggregateSpec, CommandSpec, Decide, Evolve, Holds, HoldsStep, Reply, RuleSpec, StepVal, Target,
     TransitionSpec,
 };
 pub(crate) use aggregate::{UndeclaredEvent, Unstorable};
-pub use decision::{
-    DecideAcross, DecisionRuleSpec, DecisionSpec, HoldsStep, ReadsOf, ReadsVal, ReplyAcross,
-    SlotVal, StepVal,
-};
+pub use decision::{DecideAcross, DecisionSpec, ReadsOf, ReadsVal, ReplyAcross, SlotVal};
 pub(crate) use decision::{Log, Recorded};
 pub(crate) use declared::{Tags, UndeclaredDecision, UnreadRecord};
 pub use fault::Fault;

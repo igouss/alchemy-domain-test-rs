@@ -26,4 +26,14 @@ impl Aggregate for ContactDetails {
         let ContactEvent::AddressSet { address } = event;
         Contact { address: Some(address.clone()) }
     }
+
+    fn transitions() -> Vec<Transition<Self>> {
+        // Upstream: cloudflare-domain ContactDetails.aggregate.ts `AnAddressIsSealedForItsCustomer`
+        vec![Transition::new("AnAddressIsSealedForItsCustomer", |step| {
+            match (&step.after().address, step.command::<SetAddress>()) {
+                (Some(address), Some(set)) => set.customer_id == address.subject(),
+                _ => true,
+            }
+        })]
+    }
 }

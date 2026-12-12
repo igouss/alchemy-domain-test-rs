@@ -48,13 +48,9 @@ Up: [README.md](../README.md)
   a found history with them: `Probe` reads the model mid-story, `Loose` lets a later command be rejected with no
   step saying so); the port's `Verify` checks its runs itself and replays nothing through a story. `Story.make`'s
   `host` (an AI process hosted beside the model): AI blocks are not ported.
-- Of rules: a transition that reads the step's command or request context (upstream's `({ before, command,
-  after })`, and one that reads `CurrentActor`): a `Transition` is `fn(&S, &S) -> bool`, so the bank's
-  `MoneyLeavesOnlyByWithdrawalOrTransfer`, `OnlyAnAgentChangesTheOwner` and
-  `ContactDetails.AnAddressIsSealedForItsCustomer` are not ported ([prove/docs/upstreams-verify-tests-classified.md](../prove/docs/upstreams-verify-tests-classified.md)
-  says what porting it takes). And a model's rule over what a projection was given (upstream's `bank.Ledger`,
-  the bank's `LedgerIsGivenEveryDeposit`): a `World` holds instances and their events, views, what they emitted
-  and streams, not a projection's inputs.
+- Of rules: a model's rule over what a projection was given (upstream's `bank.Ledger`, the bank's
+  `LedgerIsGivenEveryDeposit`): a `World` holds instances and their events, views, what they emitted and
+  streams, not a projection's inputs.
 - Of a model's relations (`Domain.Relation`), their proof (Relations.ts, `Verify.model`). A relation is
   ported as a rule `Verify` checks, as upstream's search does (ModelSearch.ts `everywhere` checks it over every
   choice of distinct instances), and stands `Checked` at best (`Unproved::Relation`). Of the options a model is hosted with

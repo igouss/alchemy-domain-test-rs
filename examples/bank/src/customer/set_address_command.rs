@@ -29,7 +29,7 @@ impl Handles<SetAddress> for ContactDetails {
         command: &SetAddress,
         cx: &Cx<'_>,
     ) -> Result<Vec<ContactEvent>, NotYourAddress> {
-        if let CurrentActor::Customer(caller) = CurrentActor::of(cx)
+        if let CurrentActor::Customer(caller) = CurrentActor::of(cx.get())
             && caller != command.customer_id
         {
             return Err(NotYourAddress);

@@ -72,13 +72,18 @@ impl Val {
     /// The value, when it is a `T`.
     #[must_use]
     pub fn downcast_ref<T: 'static>(&self) -> Option<&T> {
-        self.0.as_any().downcast_ref()
+        self.as_any().downcast_ref()
     }
 
     /// Whether it is a `T`.
     #[must_use]
     pub fn is<T: 'static>(&self) -> bool {
-        self.0.as_any().is::<T>()
+        self.as_any().is::<T>()
+    }
+
+    /// The value, erased to `Any`.
+    pub(crate) fn as_any(&self) -> &dyn Any {
+        self.0.as_any()
     }
 
     /// Its message's tag ([`Message::tag`]).

@@ -42,7 +42,7 @@ impl Handles<CloseAccount> for Account {
         _: &CloseAccount,
         cx: &Cx<'_>,
     ) -> Result<Vec<AccountEvent>, CloseRejection> {
-        let open = state.open_for(&CurrentActor::of(cx))?;
+        let open = state.open_for(&CurrentActor::of(cx.get()))?;
         if open.balance != 0 {
             return Err(CloseRejection::BalanceNotZero { balance: open.balance });
         }

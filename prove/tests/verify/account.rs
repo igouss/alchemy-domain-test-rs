@@ -75,9 +75,25 @@ fn the_account_is_proved_in_the_search() {
         "WithinDailyLimit",
         "AClosedAccountStaysClosed",
         "AFrozenAccountStaysFrozen",
+        "MoneyLeavesOnlyByWithdrawalOrTransfer",
+        "OnlyAnAgentChangesTheOwner",
     ] {
         assert_eq!(rule_standing(&report, &RuleId::new("Account", id)), Standing::Proved, "{id}");
     }
+    assert!(
+        report.to_string().starts_with(
+            &[
+                "  ✓ Account.NeverOverdrawn (invariant): proved, looked at 22 times",
+                "  ✓ Account.WithinDailyLimit (invariant): proved, looked at 22 times",
+                "  ✓ Account.AClosedAccountStaysClosed (transition): proved, looked at 20 times",
+                "  ✓ Account.AFrozenAccountStaysFrozen (transition): proved, looked at 20 times",
+                "  ✓ Account.MoneyLeavesOnlyByWithdrawalOrTransfer (transition): proved, looked at 20 times",
+                "  ✓ Account.OnlyAnAgentChangesTheOwner (transition): proved, looked at 20 times",
+            ]
+            .join("\n")
+        ),
+        "{report}"
+    );
     // A death is shown, and does not fail the verification by itself.
     assert!(
         report.to_string().contains("! Account.DepositMoney dies: Int addition overflowed"),

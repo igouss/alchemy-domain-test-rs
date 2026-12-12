@@ -1,9 +1,9 @@
 //! A command at its aggregate's instance.
 
 use crate::aggregate::{Commit, Cx, Receipt};
-use crate::dynamic::{Fault, StreamRef};
+use crate::dynamic::{Fault, StepVal, StreamRef};
 use crate::message::Exit;
-use crate::runtime::{Provenance, Resource, StoredReceipt};
+use crate::runtime::{Provenance, Resource, Rules, StoredReceipt};
 
 use super::invariants::Change;
 use super::{Decided, Deciding, Undecided, traced};
@@ -34,8 +34,10 @@ impl Deciding<'_> {
         let cx = Cx::traced(self.now(), &self.cause.command_id, self.services, self.span)
             .at_version(before);
         let answer = (decider.decide)(&state, self.command, &cx);
-        // The instance's state is folded in place as it commits.
-        drop(state);
+        // What its transitions compare the state after with, when a run holds
+        // it to them; else the instance's state is folded in place as it commits.
+        let held = setup.wiring.rules == Rules::Held && !spec.transitions.is_empty();
+        let before = held.then_some(state);
         // Judged against what the command declares, before anything commits
         // (upstream's `judge`): the command dies with the first it does not.
         let declares = &decider.declares;
@@ -59,7 +61,18 @@ impl Deciding<'_> {
         let (after, version) = {
             let mut inner = rt.state_mut();
             inner.record(setup, aggregate, id, events.clone(), self.cause, Provenance::Decided);
-            (inner.state(self.model, aggregate, id), inner.version(aggregate, id))
+            let after = inner.state(self.model, aggregate, id);
+            if let Some(before) = &before {
+                let step = StepVal {
+                    before,
+                    after: &after,
+                    command: self.command,
+                    events: &events,
+                    services: self.services,
+                };
+                inner.hold_step(&spec.transitions, &step, |state| format!("{stream} {state:?}"));
+            }
+            (after, inner.version(aggregate, id))
         };
         traced::committed(
             self.span,

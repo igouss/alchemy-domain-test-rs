@@ -35,14 +35,14 @@ fn verify_finds_the_sequence_that_breaks_a_rule() {
     assert_eq!(
         not.message,
         [
-            "Trial.AConvertedTrialNeverExpires (transition) is broken: Trial/t-1 went from Converted to Expired",
+            "Trial.AConvertedTrialNeverExpires (transition) is broken: ExpireTrial { id: \"t-1\" } went from Trial/t-1 Converted to Trial/t-1 Expired",
             "  The sequence that breaks it, as a story:",
             "    Story::new()",
             "        .when(StartTrial { id: \"t-1\", email: \"t-1@example.com\" })",
             "        .when(ConvertTrial { id: \"t-1\" })",
             "        .clock(\"2026-01-15T00:00:00.000Z\")",
             "",
-            "  ✗ Trial.AConvertedTrialNeverExpires (transition): broken, looked at 106 times",
+            "  ✗ Trial.AConvertedTrialNeverExpires (transition): broken, looked at 68 times",
             "  26 sequences run",
         ]
         .join("\n")
@@ -107,7 +107,7 @@ fn verify_says_what_it_did_not_look_at() {
     assert_eq!(
         not.message,
         [
-            "Trial.AConvertedTrialNeverExpires (transition) was never looked at: no command given reaches its aggregate",
+            "Trial.AConvertedTrialNeverExpires (transition) was never looked at: no command given reaches its aggregate, or none recorded an event",
             "",
             "  ? Trial.AConvertedTrialNeverExpires (transition): unseen, looked at 0 times",
             "  202 sequences run",

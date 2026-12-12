@@ -37,7 +37,7 @@ impl Handles<OpenAccount> for Account {
         if !matches!(state, AccountState::Unopened) {
             return Err(OpenRejection::AlreadyOpen);
         }
-        let CurrentActor::Customer(customer_id) = CurrentActor::of(cx) else {
+        let CurrentActor::Customer(customer_id) = CurrentActor::of(cx.get()) else {
             return Err(OpenRejection::NotACustomer);
         };
         Ok(vec![AccountEvent::AccountOpened {

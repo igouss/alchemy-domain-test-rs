@@ -51,6 +51,10 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
 - **Tags**: `#[derive(Message)]` tags a struct with its name and an enum with its variant's, or with the tag
   `#[message(tag = "TrialStarted")]` gives, as serde's `rename`; `VariantTags::VARIANTS` lists each variant's
   name and tag, and `variants!` names variants by name while the runtime keys them by tag.
+- **Transitions over the step**: a `Transition` reads the `aggregate::Step` a command took (`before()`, `after()`,
+  `command::<C>()`, `events()`, `get::<T>()`) as a `DecisionStep` does (which gains `get`); `Verify` holds it to every
+  step that records an event, the prover gives it the command and contexts `decide` gets (`Prove::provided::<T>()`
+  declares one every command is sent with), and a lock keeps what it reads.
 - **Time**: `Timestamp` holds an `Int` of milliseconds, symbolic in a proof; `Timestamp::start_of_day` is
   midnight UTC of its day (the example bank's daily withdrawal limit counts from it).
 - Apache-2.0. MSRV 1.90 (the example bank domain and the prover's tests need 1.91). The `derive` feature (on by
@@ -62,9 +66,8 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
   checks about them are not ported. Keys are strings.
 - Not ported: Apis, CLIs, MCP tools, AI blocks, hosting on a platform (Durable Objects, a deployed server),
   `TwoPhase`, the live vault, projection `Options` (`version`, `batch`), query `atLeast` and middleware,
-  stream reads through an Api, who reads a view, transitions that read the command or request context, and the
-  prover of decisions, relations, rewrites and compactions (those are checked, not proved). See "What is not
-  ported".
+  stream reads through an Api, who reads a view, and the prover of decisions, relations, rewrites and
+  compactions (those are checked, not proved). See "What is not ported".
 - `Verify` sends the command values it is given rather than values a solver picks from the code, and runs
   every policy (no `allow.skipped`); a search whose budget runs out fails.
 - Beyond upstream: drivers, `App`, black-box stories on any driver, `holds` and `Probe`, and

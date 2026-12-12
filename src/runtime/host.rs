@@ -133,8 +133,9 @@ impl Cause {
 }
 
 /// Whether a run holds the state after each commit to its aggregate's
-/// rules (invariants and transitions): only a run that reads what breaks
-/// them does, or one told to refuse what breaks an invariant.
+/// invariants, and each step that records an event to its transitions:
+/// only a run that reads what breaks them does, or one told to refuse what
+/// breaks an invariant.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub(crate) enum Rules {
     /// `Verify`: every commit is held to them, and each one broken is kept.

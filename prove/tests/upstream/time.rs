@@ -48,8 +48,16 @@ impl Aggregate for Lease {
         | LeaseEvent::Cut { until }) = event;
         LeaseState { until: *until }
     }
-    fn transitions() -> Vec<Transition<LeaseState>> {
-        vec![Transition::new("TheLeaseNeverShortens", |before, after| after.until >= before.until)]
+    fn transitions() -> Vec<Transition<Self>> {
+        vec![
+            Transition::new("TheLeaseNeverShortens", |step| {
+                step.after().until >= step.before().until
+            }),
+            Transition::new("ARenewalAddsATerm", |step| {
+                step.command::<Renew>().is_none()
+                    || step.after().until == step.before().until + TERM
+            }),
+        ]
     }
 }
 
@@ -144,11 +152,16 @@ fn until(state: &str) -> Timestamp {
 }
 
 /// Mirrors "times are compared, moved and measured, and the clock in decide
-/// is the command's time". (Upstream's `ARenewalAddsATerm` reads the
-/// command, which a transition here does not.)
+/// is the command's time".
 #[test]
 fn times_are_compared_and_moved_and_the_clock_in_decide_is_the_commands_time() {
     let proof = Prove::new(Lease).run();
+    for command in ["Grant", "Renew", "Trim"] {
+        assert!(
+            (proof.verdict("ARenewalAddsATerm", command)).is_some_and(Verdict::is_proved),
+            "{proof}"
+        );
+    }
     let fits: Vec<_> =
         (proof.fits.commands.iter()).map(|row| (row.command, row.verdict.label())).collect();
     // A renewal of a lease that runs to the last year a `Timestamp` parses

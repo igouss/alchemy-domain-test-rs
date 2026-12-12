@@ -2,18 +2,20 @@
 //! whose rules must hold in one transaction: it decides each [`Command`]
 //! it lists ([`Handles`]) against its state, and its state is the fold of
 //! the events it recorded ([`Envelope`] says where and when each was).
-//! Its rules are [`Invariant`]s and [`Transition`]s; a [`Ref`] names one
-//! instance, and [`Cx`] is what `decide` sees besides the state and the
-//! command.
+//! Its rules are [`Invariant`]s and [`Transition`]s, a transition over the
+//! [`Step`] a command took; a [`Ref`] names one instance, and [`Cx`] is
+//! what `decide` sees besides the state and the command.
 
 mod command;
 pub(crate) mod list;
+mod rules;
 
 pub use command::{Command, CommandIdReused, Commit, Handles, Receipt, Refused};
 pub(crate) use command::{command_specs, receipt};
 pub use list::{CommandList, EachCommand};
+pub use rules::{Invariant, Step, StepInputs, Taken, Transition};
 
-use crate::dynamic::{AggregateSpec, Fault, Key, Name, ServiceKey, StreamRef, Val};
+use crate::dynamic::{AggregateSpec, Fault, Key, Name, ServiceKey, StepVal, StreamRef, Val};
 use crate::message::{Message, typed};
 use crate::model::{ModelDef, Services};
 use crate::runtime::Inner;
@@ -53,9 +55,11 @@ pub trait Aggregate: Sized + 'static {
         Vec::new()
     }
 
-    /// What no command may do to the state.
+    /// What no command may do: each rule reads the [`Step`] a command took.
+    /// `Verify` holds every step that records an event to them; a story
+    /// never calls them.
     #[must_use]
-    fn transitions() -> Vec<Transition<Self::State>> {
+    fn transitions() -> Vec<Transition<Self>> {
         Vec::new()
     }
 
@@ -146,32 +150,6 @@ impl From<&Envelope<'_>> for EnvelopeBuf {
             command_id: envelope.command_id.to_string(),
             correlation_id: envelope.correlation_id.to_string(),
         }
-    }
-}
-
-/// A rule every state of an aggregate keeps.
-#[derive(Debug)]
-pub struct Invariant<S> {
-    pub name: &'static str,
-    pub holds: fn(&S) -> bool,
-}
-
-impl<S> Invariant<S> {
-    pub fn new(name: &'static str, holds: fn(&S) -> bool) -> Self {
-        Invariant { name, holds }
-    }
-}
-
-/// A rule every command keeps, from the state before it to the state after.
-#[derive(Debug)]
-pub struct Transition<S> {
-    pub name: &'static str,
-    pub holds: fn(&S, &S) -> bool,
-}
-
-impl<S> Transition<S> {
-    pub fn new(name: &'static str, holds: fn(&S, &S) -> bool) -> Self {
-        Transition { name, holds }
     }
 }
 
@@ -341,8 +319,17 @@ pub(crate) fn aggregate_spec<A: Aggregate>() -> AggregateSpec {
     }
     for rule in A::transitions() {
         let holds = rule.holds;
-        spec = spec.transition(Name::of_static(rule.name), move |before: &Val, after: &Val| {
-            Ok(holds(typed::<A::State>(before, "a state")?, typed::<A::State>(after, "a state")?))
+        spec = spec.transition(Name::of_static(rule.name), move |step: &StepVal<'_, Val>| {
+            let events = (step.events.iter())
+                .map(|event| typed::<A::Event>(event, "an event").cloned())
+                .collect::<Result<Vec<_>, _>>()?;
+            let taken =
+                Taken { command: step.command.as_any(), events: &events, services: step.services };
+            Ok(holds(&Step::new(
+                typed::<A::State>(step.before, "a state")?,
+                typed::<A::State>(step.after, "a state")?,
+                &taken,
+            )))
         });
     }
     AggregateSpec { ty: Some(TypeId::of::<A>()), commands: command_specs::<A>(), ..spec }

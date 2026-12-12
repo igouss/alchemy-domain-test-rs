@@ -31,7 +31,7 @@ impl Handles<ApproveTransfer> for Transfer {
         _: &ApproveTransfer,
         cx: &Cx<'_>,
     ) -> Result<Vec<TransferEvent>, ApproveRejection> {
-        let approved_by = CurrentActor::of(cx);
+        let approved_by = CurrentActor::of(cx.get());
         if !matches!(approved_by, CurrentActor::Agent(_)) {
             return Err(ApproveRejection::NotPermitted);
         }

@@ -6,9 +6,10 @@ use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::verify::{LockMode, NotVerified, Report};
 use std::path::PathBuf;
 
-/// One version of the gauge: the same names, other rules.
+/// One version of the gauge: the same names, other rules. Its proof
+/// declares who sets it (`Operator`), which a rule may read.
 macro_rules! gauge {
-    ($version:ident, $invariant:literal, |$s:ident| $holds:expr, $transition:literal, |$b:ident, $a:ident| $keeps:expr) => {
+    ($version:ident, $invariant:literal, |$s:ident| $holds:expr, $transition:literal, |$step:ident| $keeps:expr) => {
         mod $version {
             use alchemy_domain_prove::Prove;
             use alchemy_domain_test::prelude::*;
@@ -30,14 +31,19 @@ macro_rules! gauge {
                 fn invariants() -> Vec<Invariant<GaugeState>> {
                     vec![Invariant::new($invariant, |$s| $holds)]
                 }
-                fn transitions() -> Vec<Transition<GaugeState>> {
-                    vec![Transition::new($transition, |$b, $a| $keeps)]
+                fn transitions() -> Vec<Transition<Self>> {
+                    vec![Transition::new($transition, |$step| $keeps)]
                 }
             }
 
             #[derive(Clone, Debug, PartialEq, Symbolic, Message)]
             pub struct Set {
                 pub to: Int,
+            }
+
+            #[derive(Clone, Debug, PartialEq, Symbolic, Message)]
+            pub struct Operator {
+                pub admin: bool,
             }
             impl Command for Set {
                 const NAME: &'static str = "Set";
@@ -66,7 +72,7 @@ macro_rules! gauge {
                 Verify::new(&InMemory::new(model))
                     .commands([act(Set { to: 50 })])
                     .walks(2, 3)
-                    .prove(Prove::new(Gauge))
+                    .prove(Prove::new(Gauge).context::<Operator>())
                     .lock(lock)
                     .lock_mode(mode)
             }
@@ -74,14 +80,25 @@ macro_rules! gauge {
     };
 }
 
-gauge!(locked, "NonNegative", |s| s.level >= 0, "NeverDown", |b, a| a.level >= b.level);
-gauge!(rewritten, "NonNegative", |s| s.level > -1, "NeverDown", |b, a| {
-    let fell = a.level < b.level;
+gauge!(locked, "NonNegative", |s| s.level >= 0, "NeverDown", |step| step.after().level
+    >= step.before().level);
+gauge!(rewritten, "NonNegative", |s| s.level > -1, "NeverDown", |step| {
+    let fell = step.after().level < step.before().level;
     !fell
 });
-gauge!(stronger, "NonNegative", |s| s.level >= 10, "NeverDown", |b, a| a.level >= b.level);
-gauge!(weaker, "NonNegative", |s| s.level >= -5, "NeverDown", |b, a| a.level >= b.level - 1);
-gauge!(renamed, "AtLeastZero", |s| s.level >= 0, "NeverDown", |b, a| a.level >= b.level);
+gauge!(stronger, "NonNegative", |s| s.level >= 10, "NeverDown", |step| step.after().level
+    >= step.before().level);
+gauge!(weaker, "NonNegative", |s| s.level >= -5, "NeverDown", |step| step.after().level
+    >= step.before().level - 1);
+gauge!(renamed, "AtLeastZero", |s| s.level >= 0, "NeverDown", |step| step.after().level
+    >= step.before().level);
+gauge!(guarded, "NonNegative", |s| s.level >= 0, "NeverDown", |step| step
+    .command::<Set>()
+    .is_none_or(|set| set.to >= step.before().level
+        || step.get::<Operator>().is_some_and(|operator| operator.admin)));
+gauge!(loosened, "NonNegative", |s| s.level >= 0, "NeverDown", |step| step
+    .command::<Set>()
+    .is_none_or(|set| set.to >= step.before().level || step.get::<Operator>().is_some()));
 
 fn lock_file(name: &str) -> PathBuf {
     let file = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("{name}.lock"));
@@ -100,13 +117,19 @@ fn passes(result: Result<Report, NotVerified>) -> Report {
 /// The text with each level the solver picks for a counterexample read as
 /// `_`, and those levels, in order.
 fn picked(text: &str) -> (String, Vec<i64>) {
-    let mut parts = text.split("level: ");
+    picked_as(text, "level: ")
+}
+
+/// The text with each number after `field` read as `_`, and those numbers, in order.
+fn picked_as(text: &str, field: &str) -> (String, Vec<i64>) {
+    let mut parts = text.split(field);
     let mut shown = parts.next().unwrap_or_default().to_string();
     let mut levels = Vec::new();
     for part in parts {
         let end = part.find(' ').unwrap_or(part.len());
-        levels.push(part[..end].parse().expect("a level"));
-        shown.push_str("level: _");
+        levels.push(part[..end].parse().expect("a number"));
+        shown.push_str(field);
+        shown.push('_');
         shown.push_str(&part[end..]);
     }
     (shown, levels)
@@ -329,4 +352,63 @@ fn a_rule_no_prover_reads_is_kept_by_name() {
         ]
         .join("\n")
     );
+}
+
+#[test]
+fn a_rule_over_the_command_and_its_sender_is_locked_with_what_it_reads() {
+    let file = lock_file("sender");
+    passes(guarded::verify(&file, LockMode::Check).run());
+    // A shape for each answer the rule read: whether the command is a `Set`,
+    // then whether an operator sent it, and whether they are an admin.
+    let locked = format!(
+        "{HEADER}rule Gauge.NeverDown transition
+  shape 0
+  var int after.level
+  var int before.level
+  holds true
+  shape 1
+  var int after.level
+  var int before.level
+  var int command.to
+  holds (and (bvsle before.level command.to))
+  shape 1.0
+  var int after.level
+  var int before.level
+  var int command.to
+  holds false
+  shape 1.1.0
+  var int after.level
+  var int before.level
+  var int command.to
+  holds false
+  shape 1.1.1
+  var int after.level
+  var int before.level
+  var int command.to
+  holds (and (not (bvsle before.level command.to)))
+end
+rule Gauge.NonNegative invariant
+  shape -
+  var int state.level
+  holds (and (bvsle #x0000000000000000 state.level))
+end
+"
+    );
+    assert_eq!(read(&file), locked);
+    // Any operator may lower it now, not only an admin: a weaker rule fails.
+    let not = loosened::verify(&file, LockMode::Check).run().expect_err("a weaker rule fails");
+    let (shown, levels) = picked(&not.message);
+    let (shown, to) = picked_as(&shown, "to: ");
+    assert_eq!(
+        shown,
+        [
+            "Gauge.NeverDown says less than the rule locked in sender.lock: GaugeState { level: _ } → GaugeState { level: _ } on Set { to: _ } with Operator { admin: false } passes it now, and the locked rule refuses it",
+            RELOCK,
+            "",
+            PROVED,
+        ]
+        .join("\n")
+    );
+    assert!(matches!((&levels[..], &to[..]), ([before, _], [to]) if to < before), "{not}");
+    assert_eq!(read(&file), locked);
 }

@@ -5,8 +5,35 @@ Up: [README.md](../README.md)
 A story checks one example. A rule says what is always true, and `Verify` looks for a sequence that breaks it:
 an aggregate's `invariants()` and `transitions()`, and a model's `.invariant(..)`, `.relation(name, (A, B), ..)`,
 `.eventually(..)` and `.sometimes(..)`.
-`Verify` holds the state after every commit to the aggregate's rules; a story does not (as upstream's, it checks an
-invariant only when a rewrite refolds an instance), unless it enforces invariants (see "Enforcing invariants").
+`Verify` holds the state after every commit to the aggregate's invariants, and every step that records an event to
+its transitions; a story does not (as upstream's, it checks an invariant only when a rewrite refolds an
+instance), unless it enforces invariants (see "Enforcing invariants").
+
+A transition reads the `Step` a command took (upstream's `Transition`): the state before it and after its events
+(`before()`, `after()`), the command when it is a `C` (`command::<C>()`: `None` for any other, a decision's that
+recorded on the instance included), the events it recorded on the instance (`events()`), and a service it was
+sent with (`get::<T>()`, as `decide` reads it with `Cx::get`). A rule over two states reads only `before()` and
+`after()`:
+
+```rust
+fn transitions() -> Vec<Transition<Self>> {
+    vec![
+        Transition::new("AClosedAccountStaysClosed", |step| {
+            !matches!(step.before(), AccountState::Closed) || matches!(step.after(), AccountState::Closed)
+        }),
+        Transition::new("OnlyAnAgentChangesTheOwner", |step| match (step.before(), step.after()) {
+            (AccountState::Open(before), AccountState::Open(after)) if before.customer_id != after.customer_id => {
+                matches!(CurrentActor::of(step.get()), CurrentActor::Agent(_))
+            }
+            _ => true,
+        }),
+    ]
+}
+```
+
+A step that breaks one is reported with its command, `Account.OnlyAnAgentChangesTheOwner (transition) is broken:
+ChangeOwner { .. } went from Account/a-1 Open(..) to Account/a-1 Open(..)`, and its story starts with what
+`Verify::provide` gave. The prover gives a transition the command and the request contexts it gives `decide`.
 
 ```rust
 Verify::new(&InMemory::new(bank()))
@@ -142,7 +169,7 @@ them as not followed. A counterexample shows the time it ran at, and its story s
     nothing (`nothing in the model Bank decides C`).
   - a decision of the model that reads the aggregate, and so may record on it (proving decisions is not
     ported: see "What is not ported")
-  - a service given with `.provide` that the proof does not vary with `.context::<T>()`
+  - a service given with `.provide` that the proof does not vary with `.context::<T>()` (or `.provided::<T>()`)
 - `require_proved([..])` fails the verification for each named rule that is only checked, not looked at, or
   missing. A command that no state the invariants allow lets record an event (`accepted == Some(false)`) fails
   it too.

@@ -1,7 +1,7 @@
 //! Decisions: a command decided against several aggregate instances at once.
 
 use super::declared::{Declares, Tags};
-use super::{Fault, Name, StreamRef, Val};
+use super::{Fault, Name, StepVal, StreamRef, TransitionSpec, Val};
 use crate::aggregate::Cx;
 use crate::verify::RuleId;
 use std::any::TypeId;
@@ -16,34 +16,6 @@ pub type DecideAcross = Rc<dyn Fn(&mut ReadsVal, &Val, &Cx<'_>) -> Result<Result
 /// The reply, from each read as it is after the events, and the events the
 /// decision recorded, in the order it recorded them.
 pub type ReplyAcross = Rc<dyn Fn(&[SlotVal], &[Val], &Val) -> Result<Val, Fault>>;
-/// Whether a step a decision took keeps a rule.
-pub type HoldsStep = Rc<dyn Fn(&StepVal<'_>) -> Result<bool, Fault>>;
-
-/// One step a decision took (upstream's decision `Transition`): each read
-/// as the decision read it and as it is after the events, the command, and
-/// the events in the order it recorded them.
-#[derive(Clone, Copy, Debug)]
-pub struct StepVal<'a> {
-    pub before: &'a [SlotVal],
-    pub after: &'a [SlotVal],
-    pub command: &'a Val,
-    pub events: &'a [Val],
-}
-
-/// A rule every step of a decision keeps: one of its `transitions`.
-#[derive(Clone)]
-pub struct DecisionRuleSpec {
-    /// `Decision.Rule`, as reports name it.
-    pub(crate) id: RuleId,
-    pub(crate) holds: HoldsStep,
-}
-
-impl std::fmt::Debug for DecisionRuleSpec {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("DecisionRuleSpec").field("id", &self.id).finish_non_exhaustive()
-    }
-}
-
 /// One instance a decision read: its stream, and its state and version as
 /// they were read (in a reply, as they are after the events).
 #[derive(Clone, Debug)]
@@ -150,7 +122,7 @@ pub struct DecisionSpec {
     /// The events its command records and the rejections it refuses with.
     pub(crate) declares: Declares,
     /// What every step it takes keeps.
-    pub(crate) transitions: Vec<DecisionRuleSpec>,
+    pub(crate) transitions: Vec<TransitionSpec<[SlotVal]>>,
 }
 
 impl std::fmt::Debug for DecisionSpec {
@@ -187,17 +159,18 @@ impl DecisionSpec {
 
     /// A rule every step it takes keeps, about the instances together (upstream's
     /// decision `transitions`): that a transfer takes from one account what it
-    /// gives the other. As upstream's, nothing holds a command to it as it is
-    /// decided: `Verify` holds every step that records an event to it, and
-    /// reports a step that breaks it as `Decision.Rule`. A rule that cannot
-    /// be read (its `Fault`) halts the run.
+    /// gives the other. It reads each instance as read and after the events,
+    /// the command, the events and its services. As upstream's, nothing holds
+    /// a command to it as it is decided: `Verify` holds every step that
+    /// records an event to it, and reports a step that breaks it as
+    /// `Decision.Rule`. A rule that cannot be read (its `Fault`) halts the run.
     #[must_use]
     pub fn transition(
         mut self,
         name: impl Into<Name>,
-        holds: impl Fn(&StepVal<'_>) -> Result<bool, Fault> + 'static,
+        holds: impl Fn(&StepVal<'_, [SlotVal]>) -> Result<bool, Fault> + 'static,
     ) -> DecisionSpec {
-        self.transitions.push(DecisionRuleSpec {
+        self.transitions.push(TransitionSpec {
             id: RuleId::new(self.name.clone(), name.into()),
             holds: Rc::new(holds),
         });

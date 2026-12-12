@@ -66,7 +66,7 @@ impl Verify {
                     aggregate
                         .transitions
                         .iter()
-                        .map(|rule| (&rule.name, &rule.id, RuleKind::Transition)),
+                        .map(|rule| (rule.id.rule(), &rule.id, RuleKind::Transition)),
                 );
             for (rule, id, kind) in kinds {
                 let seen = looked(Looked::Held(id.clone()));

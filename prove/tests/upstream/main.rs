@@ -42,10 +42,15 @@ pub enum CounterEvent {
     Cleared,
 }
 
+/// Who sends a command (upstream's `Operator`, which its `Desk` middleware provides).
+#[derive(Clone, Debug, PartialEq, Symbolic, Message)]
+pub struct Operator {
+    pub admin: bool,
+}
+
 /// A counter whose state is always one its invariant allows, and which
-/// still does what it says it never does: `Clear` takes the count down.
-/// (Upstream's `CountsWhatItWasAsked` reads the command and
-/// `OnlyAnAdminClears` the sender: a transition here reads the states only.)
+/// still does two things it says it never does: `Clear` takes the count
+/// down, and anyone may send it.
 #[derive(Debug)]
 pub struct Counter;
 
@@ -63,8 +68,18 @@ impl Aggregate for Counter {
     fn invariants() -> Vec<Invariant<CounterState>> {
         vec![Invariant::new("NotNegative", |counter| counter.count >= 0)]
     }
-    fn transitions() -> Vec<Transition<CounterState>> {
-        vec![Transition::new("NeverGoesDown", |before, after| after.count >= before.count)]
+    fn transitions() -> Vec<Transition<Self>> {
+        vec![
+            Transition::new("NeverGoesDown", |step| step.after().count >= step.before().count),
+            Transition::new("CountsWhatItWasAsked", |step| {
+                step.command::<Count>()
+                    .is_none_or(|count| step.after().count == step.before().count + count.by)
+            }),
+            Transition::new("OnlyAnAdminClears", |step| {
+                step.command::<Clear>().is_none()
+                    || step.get::<Operator>().is_some_and(|operator| operator.admin)
+            }),
+        ]
     }
 }
 

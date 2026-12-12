@@ -5,6 +5,7 @@ use crate::aggregate::Command;
 use crate::aggregate::{Aggregate, Cx, Ref};
 use crate::dynamic::{DecisionSpec, Name, ReadsVal, Recorded, SlotVal, StepVal, Val};
 use crate::message::typed;
+use crate::model::Services;
 use std::any::TypeId;
 use std::fmt;
 use std::marker::PhantomData;
@@ -78,14 +79,16 @@ impl<D: Decision> DecisionTransition<D> {
 }
 
 /// One step a decision took (upstream's decision `Transition`): each
-/// instance as it read it and as it is after the events, the command, and
-/// the events in the order it recorded them.
+/// instance as it read it and as it is after the events, the command, the
+/// events in the order it recorded them, and the request context the command
+/// was sent with. It reads as an aggregate's [`Step`](crate::aggregate::Step) does.
 #[derive(Debug)]
 pub struct DecisionStep<'a, D: Decision> {
     before: &'a D::Reads,
     after: &'a D::Reads,
     command: &'a D::Command,
     events: &'a [Val],
+    services: &'a Services,
 }
 
 impl<D: Decision> DecisionStep<'_, D> {
@@ -110,6 +113,13 @@ impl<D: Decision> DecisionStep<'_, D> {
     #[must_use]
     pub fn events(&self) -> &[Val] {
         self.events
+    }
+
+    /// A service the command was sent with (its middleware's, or a story's
+    /// `provide`), as `decide` reads it with [`Cx::get`].
+    #[must_use]
+    pub fn get<T: 'static>(&self) -> Option<&T> {
+        self.services.get()
     }
 
     /// The events it recorded that are `A`'s, in order.
@@ -386,7 +396,7 @@ pub(crate) fn decision_spec<D: Decision>() -> DecisionSpec {
     );
     let spec = D::transitions().into_iter().fold(spec, |spec, rule| {
         let holds = rule.holds;
-        spec.transition(rule.name, move |step: &StepVal<'_>| {
+        spec.transition(rule.name, move |step: &StepVal<'_, [SlotVal]>| {
             let command = typed::<D::Command>(step.command, "a command")?;
             let slots = |reads: &[SlotVal]| {
                 let mut reader = Reader::new(Source::Reads(reads), Log::default());
@@ -398,6 +408,7 @@ pub(crate) fn decision_spec<D: Decision>() -> DecisionSpec {
                 after: &slots(step.after)?,
                 command,
                 events: step.events,
+                services: step.services,
             }))
         })
     });

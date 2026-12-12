@@ -29,8 +29,8 @@ impl Aggregate for Count {
     fn invariants() -> Vec<Invariant<Counter>> {
         vec![Invariant::new("NonNegative", |c| c.value >= 0)]
     }
-    fn transitions() -> Vec<Transition<Counter>> {
-        vec![Transition::new("NeverDecreases", |before, after| after.value >= before.value)]
+    fn transitions() -> Vec<Transition<Self>> {
+        vec![Transition::new("NeverDecreases", |step| step.after().value >= step.before().value)]
     }
 }
 
@@ -237,9 +237,10 @@ impl Aggregate for Orders {
             Order::Placed { total } | Order::Shipped { total } => *total > 0,
         })]
     }
-    fn transitions() -> Vec<Transition<Order>> {
-        vec![Transition::new("ShippedStaysShipped", |before, after| {
-            !matches!(before, Order::Shipped { .. }) || matches!(after, Order::Shipped { .. })
+    fn transitions() -> Vec<Transition<Self>> {
+        vec![Transition::new("ShippedStaysShipped", |step| {
+            !matches!(step.before(), Order::Shipped { .. })
+                || matches!(step.after(), Order::Shipped { .. })
         })]
     }
 }

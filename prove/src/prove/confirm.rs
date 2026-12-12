@@ -2,7 +2,7 @@
 //! the same code, and the story that reproduces it.
 
 use crate::explore::{self, Finished};
-use alchemy_domain_test::aggregate::{Aggregate, Command, Handles};
+use alchemy_domain_test::aggregate::{Aggregate, Command, Handles, Taken};
 use alchemy_domain_test::model::Services;
 use alchemy_domain_test::story::ScriptStep;
 use alchemy_domain_test::symbolic::Symbolic;
@@ -82,7 +82,7 @@ fn steps<A: Aggregate>(
 /// concretely: no symbol is involved.
 pub(super) fn confirm<A, C>(
     plan: &Plan<'_, A>,
-    rule: Rule<'_, A::State>,
+    rule: Rule<'_, A>,
     finished: &Finished,
 ) -> Result<Confirmed, String>
 where
@@ -101,7 +101,7 @@ where
             let mut services = Services::default();
             let mut shown = Vec::new();
             for context in plan.contexts {
-                let (more, value) = (context.shown)(&format!("cx.{}", context.of.name), services);
+                let (more, value) = context.shown(services);
                 services = more;
                 shown.push(value);
             }
@@ -140,7 +140,11 @@ where
                     &counterexample.context,
                     Ok(&events),
                 );
-                match explore::quietly(|| rule.holds(&state, &after)) {
+                let taken = Taken { command: &command, events: &events, services: &services };
+                if events.is_empty() {
+                    return Ran::Kept;
+                }
+                match explore::quietly(|| rule.holds(&state, &after, &taken)) {
                     Ok(true) => Ran::Kept,
                     Ok(false) => Ran::Broken,
                     Err(payload) => {

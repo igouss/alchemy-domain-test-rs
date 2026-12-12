@@ -49,7 +49,7 @@ impl Handles<WithdrawMoney> for Account {
         // What a trace of the withdrawal shows: the amount asked for and the
         // balance it was decided on. Read only when a story records it.
         cx.annotate("account.amount", command.amount.get());
-        let open = state.open_for(&CurrentActor::of(cx))?;
+        let open = state.open_for(&CurrentActor::of(cx.get()))?;
         cx.annotate("account.balance", open.balance);
         if let Some(reason) = &open.frozen {
             return Err(WithdrawRejection::Frozen { reason: reason.clone() });

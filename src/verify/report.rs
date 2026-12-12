@@ -258,6 +258,7 @@ pub(super) fn failures(
                     rule.id,
                     rule.kind,
                     match rule.kind {
+                        RuleKind::Transition => "aggregate, or none recorded an event",
                         RuleKind::DecisionTransition => "decision, or none recorded an event",
                         _ => "aggregate",
                     }

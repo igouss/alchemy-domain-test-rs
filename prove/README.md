@@ -57,7 +57,7 @@ pub struct Turn {                         // tests/rules/ranges.rs
 // type Commands = ((OpenAccount, DepositMoney, ..), (DebitTransfer, ..), RecordSettlement); in `impl Aggregate for Account`
 let proof: Proof = Prove::new(Account)  // every command Account lists, each `Symbolic`
     .context::<CurrentActor>()             // cx.get::<CurrentActor>(): absent, or any value
-    .run();
+    .run();                                // .provided::<T>(): one every command is sent with, any value
 
 // or, as upstream's Verify does it:
 Verify::new(&InMemory::new(bank())).commands([..]).prove(Prove::new(Account)..).require_proved([RuleId::new("Account", "NeverOverdrawn")]).lock("verify.lock").check();
@@ -128,6 +128,10 @@ Account (7.40s)
     ✓ OpenAccount: proved (30 paths, 56.01ms)
     …
   transition AFrozenAccountStaysFrozen
+    …
+  transition MoneyLeavesOnlyByWithdrawalOrTransfer
+    …
+  transition OnlyAnAgentChangesTheOwner
 ```
 
 An amount is the bank's `Cents`, at least 0 and at most a `u32` (`#[symbolic(range = 0..=4_294_967_295)]`), so
@@ -141,8 +145,10 @@ search reaches is broken by the command the proof found (`Overdrafts` in the sam
 ```text
   ✓ Account.NeverOverdrawn (invariant): proved, looked at 22 times
   ✓ Account.WithinDailyLimit (invariant): proved, looked at 22 times
-  ✓ Account.AClosedAccountStaysClosed (transition): proved, looked at 22 times
-  ✓ Account.AFrozenAccountStaysFrozen (transition): proved, looked at 22 times
+  ✓ Account.AClosedAccountStaysClosed (transition): proved, looked at 20 times
+  ✓ Account.AFrozenAccountStaysFrozen (transition): proved, looked at 20 times
+  ✓ Account.MoneyLeavesOnlyByWithdrawalOrTransfer (transition): proved, looked at 20 times
+  ✓ Account.OnlyAnAgentChangesTheOwner (transition): proved, looked at 20 times
   ! Account.DepositMoney dies: Int addition overflowed, on DepositMoney { account_id: "", amount: 4773 } from Open(Open { customer_id: "", owner: "", balance: 9223372036854772992, frozen: None, today: Today { day: "1080-05-30T18:28:09.344Z", withdrawn: -9223372036854675807 } }), a state the rules allow
       Story::new()
           .clock("1970-06-07T19:50:16.833Z")
