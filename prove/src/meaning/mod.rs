@@ -2,16 +2,17 @@
 //! rules now allow a state a locked meaning refuses.
 //!
 //! A rule's meaning is read by running it, as a proof does, over a fresh
-//! state (a transition: a fresh step, `before` and `after`, and the command
-//! and each request context made as the rule reads them: whether the command
-//! is of a type it asks for, and then any one of it; a context absent, or any
-//! value). Each shape (the choices that built what the rule read: variants,
-//! presences, lengths, the command's type) gets the disjunction of the
-//! conditions of the paths on which the rule returns `true`, written as
-//! SMT-LIB2 with the variables it reads. Variables are named after the
-//! value's path (`state.balance`, `command.amount`, `cx.CurrentActor`), so
-//! the text stays the same while the rule and the types do. A rule that
-//! reads the events, or a command the aggregate does not list, is not read.
+//! state (a transition: a fresh step, `before` and `after`, and what it was
+//! taken with made as the rule reads it: whether the command is of a type it
+//! asks for, and then any one of it; a context absent, or any value; the
+//! events, what `decide` records for the command from `before`). Each shape
+//! (the choices that built what the rule read: variants, presences, lengths,
+//! the command's type) gets the disjunction of the conditions of the paths
+//! on which the rule returns `true`, written as SMT-LIB2 with the variables
+//! it reads. Variables are named after the value's path (`state.balance`,
+//! `command.amount`, `cx.CurrentActor`), so the text stays the same while
+//! the rule and the types do. A rule that reads a command the aggregate does
+//! not list, or does what the prover does not follow, is not read.
 //!
 //! To compare, the current rules are run the same way, and for each path on
 //! which they all hold the solver is asked for values that also make the
@@ -19,16 +20,16 @@
 //! now and the locked rule refused: it is built concretely, and the real
 //! rules are run on it, before it is reported `Weaker`.
 
+mod step;
+
 use crate::explore::{self, End, Finished, Limits, Sort};
-use crate::prove::{Context, Entry, Shown, checked};
-use alchemy_domain_test::aggregate::{Aggregate, Invariant, Step, StepInputs, Transition};
-use alchemy_domain_test::dynamic::ServiceKey;
-use alchemy_domain_test::symbolic::{Symbolic, choose};
+use crate::prove::{Context, Entry, checked};
+use alchemy_domain_test::aggregate::{Aggregate, Invariant, Step, Transition};
+use alchemy_domain_test::symbolic::Symbolic;
 use alchemy_domain_test::verify::prover::{Comparison, Meaning};
-use std::any::{Any, TypeId};
-use std::cell::{OnceCell, RefCell};
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
+use step::Fresh;
 use z3::ast::Bool;
 use z3::{SatResult, Solver};
 
@@ -55,85 +56,6 @@ pub(crate) struct Reading<'a, A: Aggregate> {
     pub(crate) limits: Limits,
 }
 
-/// What a fresh step was taken with, each part made as a rule reads it: the
-/// command, once the rule asks whether it is of a type the aggregate lists
-/// (it is, any one of it, or it is not), and each context it reads (absent,
-/// or any value).
-struct Fresh<'a, A: Aggregate> {
-    reading: &'a Reading<'a, A>,
-    command: OnceCell<Box<dyn Shown>>,
-    /// The types the rule asked for that the command is not.
-    not: RefCell<Vec<TypeId>>,
-    contexts: Vec<OnceCell<Option<Box<dyn Shown>>>>,
-}
-
-impl<'a, A: Aggregate> Fresh<'a, A> {
-    fn new(reading: &'a Reading<'a, A>) -> Self {
-        Fresh {
-            reading,
-            command: OnceCell::new(),
-            not: RefCell::new(Vec::new()),
-            contexts: reading.contexts.iter().map(|_| OnceCell::new()).collect(),
-        }
-    }
-
-    /// What the rule read of the command and the contexts, as a counterexample shows it.
-    fn shown(&self) -> String {
-        let mut text = String::new();
-        if let Some(command) = self.command.get() {
-            let _ = write!(text, " on {command:?}");
-        }
-        for (context, read) in self.reading.contexts.iter().zip(&self.contexts) {
-            match read.get() {
-                Some(Some(value)) => {
-                    let _ = write!(text, " with {value:?}");
-                }
-                Some(None) => {
-                    let _ = write!(text, " without {}", context.of.name);
-                }
-                None => {}
-            }
-        }
-        text
-    }
-}
-
-impl<A: Aggregate> StepInputs<A::Event> for Fresh<'_, A> {
-    fn command(&self, ty: TypeId) -> Option<&dyn Any> {
-        if let Some(command) = self.command.get() {
-            let command: &dyn Any = &**command;
-            return (command.type_id() == ty).then_some(command);
-        }
-        if self.not.borrow().contains(&ty) {
-            return None;
-        }
-        let Some(entry) = self.reading.commands.iter().find(|entry| entry.id == ty) else {
-            explore::unsupported(
-                format!("the rule reads a command {} does not list", A::NAME),
-                None,
-            )
-        };
-        if choose(2) == 1 {
-            let command: &dyn Any = &**self.command.get_or_init(|| (entry.fresh)("command"));
-            Some(command)
-        } else {
-            self.not.borrow_mut().push(ty);
-            None
-        }
-    }
-
-    fn events(&self) -> &[A::Event] {
-        explore::unsupported("the rule reads the events a step recorded", None)
-    }
-
-    fn service(&self, key: &ServiceKey) -> Option<&dyn Any> {
-        let at = self.reading.contexts.iter().position(|context| context.key == *key)?;
-        let context = &self.reading.contexts[at];
-        let value = self.contexts[at].get_or_init(|| context.alone());
-        value.as_deref().map(|value| value as &dyn Any)
-    }
-}
-
 /// How a rule is read over fresh values.
 enum Read<'a, A: Aggregate> {
     Invariant(&'a Invariant<A::State>),
@@ -154,7 +76,7 @@ where
             Read::Transition(rule, reading) => {
                 let before = A::State::fresh("before");
                 let after = A::State::fresh("after");
-                let taken = Fresh::new(reading);
+                let taken = Fresh::new(reading, &before);
                 checked(|| (rule.holds)(&Step::new(&before, &after, &taken)))
             }
         }
@@ -228,10 +150,11 @@ where
     Meaning::Read(text.trim_end().to_string())
 }
 
-/// A formula on one line. SMT-LIB2 reads a line break outside a string
-/// literal as a space, and z3 writes one inside a literal as `\u{a}`.
+/// A formula on one line: each line break z3 wrote, with the indent after
+/// it, as one space. SMT-LIB2 reads a line break outside a string literal as
+/// a space, and z3 writes one inside a literal as `\u{a}`.
 fn one_line(text: &str) -> String {
-    text.replace('\n', " ")
+    text.lines().map(str::trim_start).collect::<Vec<_>>().join(" ")
 }
 
 /// A locked meaning, read back.
@@ -307,13 +230,13 @@ where
         let body = || {
             let before = A::State::fresh("before");
             let after = A::State::fresh("after");
-            holds(&before, &after, &Fresh::new(reading))
+            holds(&before, &after, &Fresh::new(reading, &before))
         };
         let show = |finished: &Finished, model| {
             finished.build(model, || {
                 let before = A::State::fresh("before");
                 let after = A::State::fresh("after");
-                let taken = Fresh::new(reading);
+                let taken = Fresh::new(reading, &before);
                 (holds(&before, &after, &taken))
                     .then(|| format!("{before:?} → {after:?}{}", taken.shown()))
             })

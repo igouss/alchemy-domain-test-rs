@@ -10,7 +10,7 @@ mod confirm;
 use crate::explore::{self, Limits, Summary};
 use crate::meaning;
 use alchemy_domain_test::aggregate::{
-    Aggregate, Command, Handles, Invariant, Step, StepInputs, Transition,
+    Aggregate, Command, Cx, Handles, Invariant, Step, StepInputs, Transition,
 };
 use alchemy_domain_test::dynamic::ServiceKey;
 use alchemy_domain_test::model::Services;
@@ -24,9 +24,11 @@ use alchemy_domain_test::verify::prover::{
 use alchemy_domain_test::verify::{Action, RuleKind};
 use std::any::{Any, TypeId};
 use std::fmt;
+use std::rc::Rc;
 use std::time::Instant;
 
 use command::explore_command;
+pub(crate) use command::{clock, decide_cx, sent};
 
 /// The latest time the clock reads in a proof: 2100-01-01T00:00:00Z, as
 /// upstream's prover has it.
@@ -74,14 +76,20 @@ impl<A: Aggregate> fmt::Debug for Prove<A> {
     }
 }
 
-/// A command the aggregate lists: its name, its obligations, and a fresh
-/// one, for a rule a lock reads.
+/// A command the aggregate lists: its name, its obligations, and, for a
+/// rule a lock reads, a fresh one and what `decide` records for it.
 pub(crate) struct Entry<A: Aggregate> {
     name: &'static str,
     pub(crate) id: TypeId,
     explore: fn(&Plan<'_, A>, Rule<'_, A>) -> Explored,
     pub(crate) fresh: fn(&str) -> Box<dyn Shown>,
+    pub(crate) decide: Decide<A>,
 }
+
+/// What `decide` records for a command an entry's `fresh` made, from a
+/// state: none when it rejects it.
+pub(crate) type Decide<A> =
+    fn(&<A as Aggregate>::State, &dyn Any, &Cx<'_>) -> Option<Vec<<A as Aggregate>::Event>>;
 
 /// A value as a proof makes it and a report shows it.
 pub(crate) trait Shown: Any + fmt::Debug {}
@@ -91,6 +99,15 @@ impl<T: Any + fmt::Debug> Shown for T {}
 /// A fresh `T`, named `name`.
 fn fresh<T: Symbolic + fmt::Debug + 'static>(name: &str) -> Box<dyn Shown> {
     Box::new(T::fresh(name))
+}
+
+/// An entry's `Decide`, for a `C`.
+fn decided<A: Handles<C>, C: Command>(
+    state: &A::State,
+    command: &dyn Any,
+    cx: &Cx<'_>,
+) -> Option<Vec<A::Event>> {
+    A::decide(state, command.downcast_ref()?, cx).ok()
 }
 
 /// Collects an entry for each command `A::Commands` lists, in the order listed.
@@ -109,6 +126,7 @@ where
             id: TypeId::of::<C>(),
             explore: explore_command::<A, C>,
             fresh: fresh::<C>,
+            decide: decided::<A, C>,
         });
     }
 }
@@ -124,7 +142,7 @@ pub(crate) struct Context {
     /// The same, and the value as a report shows it.
     with_shown: fn(&str, Services) -> (Services, String),
     /// A fresh one alone.
-    alone: fn(&str) -> Box<dyn Shown>,
+    alone: fn(&str) -> Rc<dyn Shown>,
 }
 
 impl Context {
@@ -153,7 +171,7 @@ impl Context {
     }
 
     /// The context alone, fresh, or absent: for a rule a lock reads.
-    pub(crate) fn alone(&self) -> Option<Box<dyn Shown>> {
+    pub(crate) fn alone(&self) -> Option<Rc<dyn Shown>> {
         self.present().then(|| (self.alone)(&self.symbol()))
     }
 }
@@ -238,7 +256,7 @@ where
             always,
             with: with::<T>,
             with_shown: with_shown::<T>,
-            alone: fresh::<T>,
+            alone: |name| Rc::new(T::fresh(name)),
         });
         self
     }

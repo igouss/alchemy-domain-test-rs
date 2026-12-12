@@ -41,7 +41,7 @@ pub(super) fn services(contexts: &[Context]) -> Services {
 /// reads it as `cx.now()`, and `evolve` as each event's `envelope.at()`.
 /// It is made first, so that its bounds are two decisions an obligation takes
 /// once, not on every path.
-pub(super) fn clock() -> Timestamp {
+pub(crate) fn clock() -> Timestamp {
     let now = Timestamp::from_int(Int::fresh("now"));
     assume(Timestamp::from_millis(0) <= now && now <= LATEST);
     now
@@ -51,7 +51,7 @@ pub(super) fn clock() -> Timestamp {
 /// the instance at any version from 0. `decide` reads them as
 /// `cx.command_id()` and `cx.version()`. Made after the command, on every
 /// path, so that a path's model builds them again in that order.
-pub(super) fn sent() -> (Str, Int) {
+pub(crate) fn sent() -> (Str, Int) {
     let command_id = Str::fresh("commandId");
     let version = Int::fresh("version");
     assume(version >= Int::ZERO);
@@ -59,7 +59,7 @@ pub(super) fn sent() -> (Str, Int) {
 }
 
 /// What `decide` sees: the clock, how the command was sent, and the services.
-pub(super) fn decide_cx(
+pub(crate) fn decide_cx(
     now: Timestamp,
     (command_id, version): (Str, Int),
     services: &Services,

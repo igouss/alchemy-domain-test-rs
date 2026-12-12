@@ -9,6 +9,7 @@
 //! [`Sealed::in_test`].
 
 use crate::dynamic::Val;
+use crate::symbolic::{Str, Symbolic};
 use std::collections::BTreeSet;
 use std::fmt;
 
@@ -26,7 +27,7 @@ use std::fmt;
 /// [`Effects::open`]: crate::effects::Effects::open
 #[derive(Clone)]
 pub struct Sealed<T> {
-    subject: String,
+    subject: Str,
     held: Held,
     value: T,
 }
@@ -63,20 +64,20 @@ impl<T> Sealed<T> {
     /// is anything that converts into `T`, so a story writes
     /// `Sealed::plain("c-1", "1 Main St")` for a `Sealed<Str>`; where nothing
     /// says what `T` is, name it: `Sealed::<i64>::plain("c-1", 1)`.
-    pub fn plain(subject: impl Into<String>, value: impl Into<T>) -> Self {
+    pub fn plain(subject: impl Into<Str>, value: impl Into<T>) -> Self {
         Sealed { subject: subject.into(), held: Held::Plain, value: value.into() }
     }
 
     /// The value as a story's vault seals it for `subject`, for a story to
     /// expect (upstream's `sealedInTest`). The value converts as
     /// [`plain`](Self::plain)'s does.
-    pub fn in_test(subject: impl Into<String>, value: impl Into<T>) -> Self {
+    pub fn in_test(subject: impl Into<Str>, value: impl Into<T>) -> Self {
         Sealed { subject: subject.into(), held: Held::Clear, value: value.into() }
     }
 
     /// Whose key it is sealed under, such as a customer's id.
     #[must_use]
-    pub fn subject(&self) -> &str {
+    pub fn subject(&self) -> &Str {
         &self.subject
     }
 
@@ -100,6 +101,19 @@ impl<T: fmt::Debug> fmt::Debug for Sealed<T> {
             }
         };
         f.debug_struct("Sealed").field("subject", &self.subject).field(held, &self.value).finish()
+    }
+}
+
+/// A sealed value in a proof: any subject, and any value, sealed. A proof
+/// meets no plain one: the runtime seals what a command carries before
+/// `decide` sees it, and never stores an event that holds one, so a state a
+/// command leaves holding one is not one its type allows.
+impl<T: Symbolic> Symbolic for Sealed<T> {
+    fn fresh(name: &str) -> Self {
+        Sealed::in_test(Str::fresh(&format!("{name}.subject")), T::fresh(&format!("{name}.value")))
+    }
+    fn allowed(&self) -> bool {
+        self.held == Held::Clear && self.value.allowed()
     }
 }
 
@@ -135,7 +149,9 @@ impl Vault {
     pub fn open<T: Clone>(&self, sealed: &Sealed<T>) -> Option<T> {
         match sealed.held {
             Held::Plain => Some(sealed.value.clone()),
-            Held::Clear => (!self.is_shredded(&sealed.subject)).then(|| sealed.value.clone()),
+            Held::Clear => {
+                (!self.is_shredded(sealed.subject.as_str())).then(|| sealed.value.clone())
+            }
             // A fingerprint holds nothing to open.
             Held::Counted => None,
         }
@@ -165,7 +181,7 @@ impl<T: crate::message::Message> crate::message::Message for Sealed<T> {
         self.held = seal.0;
     }
     fn unsealed(&self) -> Option<&str> {
-        self.is_plain().then_some(self.subject.as_str())
+        self.is_plain().then(|| self.subject.as_str())
     }
 }
 

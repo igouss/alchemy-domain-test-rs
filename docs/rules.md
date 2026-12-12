@@ -107,7 +107,8 @@ types that are to be proved hold `Int` and `Str` in place of `i64` and `String`.
 values: concrete in stories and production, and symbolic only while a prover runs the real `decide`, `evolve` and
 rules. The prover is the `alchemy-domain-prove` crate, which needs z3. The state, the commands and the request
 contexts implement `Symbolic`, with `#[derive(Symbolic)]` (feature `derive`). The example bank derives it on its
-aggregates' states and commands and on its request context, and `prove/tests/` proves its `Account`:
+aggregates' states and commands and on its request context, and `prove/tests/` proves its `Account` and its
+`ContactDetails`, whose address is a `Sealed<Str>` (`Sealed<T>` is `Symbolic` when `T` is):
 
 ```rust
 use alchemy_domain_prove::Prove;
@@ -192,7 +193,8 @@ them as not followed. A counterexample shows the time it ran at, and its story s
   - A rewrite that says as much or more is kept.
   - A rule taken out fails.
   - A model's rule, or one no prover reads, is kept by name. So is a rule the prover cannot read (a symbolic
-    value formatted, say), and the report lists it under "Locked by name only".
+    value formatted, say, or the events of a command the aggregate does not list), and the report lists it under
+    "Locked by name only". A rule over `step.events()` is read over what `decide` records for the command.
   - `UPDATE_VERIFY_LOCK=1` locks every rule as it is and reports what was let go. Under `CI` nothing is written,
     and a rule the file lacks fails. `lock_mode(LockMode::..)` overrides the environment.
 - Without `prove`, `Verify` behaves as it does without a prover: every rule is at best `Checked`.

@@ -39,6 +39,7 @@ macro_rules! ledger {
 }
 
 mod account;
+mod contact;
 mod not_proved;
 mod proved;
 mod unreached;

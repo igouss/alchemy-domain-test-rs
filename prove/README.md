@@ -159,6 +159,17 @@ search reaches is broken by the command the proof found (`Overdrafts` in the sam
   25 sequences run
 ```
 
+The bank's `ContactDetails` keeps a customer's address sealed under their key (`Sealed<Str>`), and its rule reads
+whose key that is, never the address: `AnAddressIsSealedForItsCustomer` is proved, as upstream's is
+(`tests/verify/contact.rs`). A sealed value in a proof is any subject and any value, sealed (see
+[what a proof assumes](docs/what-a-proof-assumes.md)); without the subject check in `decide`, the proof shows the
+command that sets an address sealed for someone else (`Lax` in the same file):
+
+```text
+  ✓ ContactDetails.AnAddressIsSealedForItsCustomer (transition): proved, looked at 20 times
+  11 sequences run
+```
+
 A rule broken only from a state no sequence reaches is `Checked`, with upstream's wording, and the counterexample
 follows as story steps (`tests/verify/unreached.rs`, `Dial`):
 

@@ -6,7 +6,7 @@ use alchemy_domain_test::prelude::*;
 #[derive(Debug)]
 pub struct ContactDetails;
 
-#[derive(Clone, Debug, Default, PartialEq, Message)]
+#[derive(Clone, Debug, Default, PartialEq, Message, Symbolic)]
 pub struct Contact {
     pub address: Option<Address>,
 }
@@ -31,7 +31,7 @@ impl Aggregate for ContactDetails {
         // Upstream: cloudflare-domain ContactDetails.aggregate.ts `AnAddressIsSealedForItsCustomer`
         vec![Transition::new("AnAddressIsSealedForItsCustomer", |step| {
             match (&step.after().address, step.command::<SetAddress>()) {
-                (Some(address), Some(set)) => set.customer_id == address.subject(),
+                (Some(address), Some(set)) => set.customer_id == *address.subject(),
                 _ => true,
             }
         })]

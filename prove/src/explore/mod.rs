@@ -195,6 +195,11 @@ fn with_run<R>(f: impl FnOnce(&mut Run) -> R) -> R {
     })
 }
 
+/// Leave this path out: it is not one the proof is about.
+pub(crate) fn left_out() -> ! {
+    panic::panic_any(Abort::Pruned)
+}
+
 pub(crate) fn unsupported(what: impl Into<String>, at: Option<&'static Location<'static>>) -> ! {
     panic::panic_any(Unsupported { what: what.into(), at: at.map(Site::of) })
 }

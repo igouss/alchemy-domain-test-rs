@@ -13,6 +13,7 @@ use crate::model::{ModelDef, Services};
 use crate::rewrite::{
     CompactReceipt, CompactionLossy, InvariantBroken, RewriteOptions, RewriteReceipt,
 };
+use crate::symbolic::Str;
 use crate::time::Timestamp;
 use crate::vault::{Seal, Sealed};
 use std::cell::Cell;
@@ -234,7 +235,7 @@ impl Effects {
 
     /// Seal a value for a subject in server code (upstream's `vault.seal`),
     /// as the story's vault seals what a command carries.
-    pub fn seal<T>(&self, subject: impl Into<String>, value: T) -> Sealed<T> {
+    pub fn seal<T>(&self, subject: impl Into<Str>, value: T) -> Sealed<T> {
         // The story's vault encrypts nothing: what it seals is `in_test`'s value.
         Sealed::in_test(subject, value)
     }

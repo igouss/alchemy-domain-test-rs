@@ -2,12 +2,13 @@ Up: [prove/README.md](../README.md)
 
 ## Upstream's Verify tests, classified
 
-Each test of upstream's `packages/domain/test/` Verify, Transitions, Eventually, Guards, Walks, Time and
-Relation files is (a) mirrored as a native test that asserts the same outcome, (b) not mirrorable, with the
+Each test of upstream's `packages/domain/test/` Verify, Transitions, Eventually, Guards, Walks, Time,
+Relation and Sealed files is (a) mirrored as a native test that asserts the same outcome, (b) not mirrorable, with the
 reason, or (c) a gap, with what porting it takes. A test that is (a) with a part (c) mirrors what the port has
 and leaves the rest to the gap. The mirrors that need no solver are the library's `tests/verification/upstream/`; the ones
 that prove are this crate's `tests/upstream/`; one module per upstream file in each, and each test names, in its
-doc comment, the upstream test it mirrors. Upstream's explorer picks each command's input itself; a mirror gives
+doc comment, the upstream test it mirrors. Sealed's two run the example bank's `ContactDetails`, so they sit with
+its verification, in `tests/verify/contact.rs`. Upstream's explorer picks each command's input itself; a mirror gives
 `Verify` the commands (`commands([..])`), and a proof varies them.
 
 | file | upstream test | class | mirror, or why not |
@@ -42,9 +43,11 @@ doc comment, the upstream test it mirrors. Upstream's explorer picks each comman
 | Relation | a relation too weak to prove itself is checked, and says what the proof fails on | a, part c | `tests/verification/upstream/relation/` `a_relation_is_checked_and_asking_for_it_to_be_proved_fails`; what the proof fails on is the relation prover (c) |
 | Relation | a relation one decision breaks fails with the commands that break it | a | `tests/verification/upstream/relation/` `a_relation_one_decision_breaks_fails_with_the_commands_that_break_it` |
 | Relation | an aggregate's own command that breaks a relation is named by the proof and found by the search | a, part c | `tests/verification/upstream/relation/` `an_aggregates_own_command_that_breaks_a_relation_is_found_by_the_search`; the proof naming it is the relation prover (c) |
+| Sealed | a model with sealed fields is verified: its rules read the subject, never the value | a | `prove/tests/verify/contact.rs` `the_contact_details_are_proved_in_the_search`, on the example bank's `ContactDetails` (upstream's Roster `Member` keeps the same rule): `AnAddressIsSealedForItsCustomer` proved, as Bank.verify.test.ts has it |
+| Sealed | an aggregate that takes a name sealed for someone else is shown the command | a | `prove/tests/verify/contact.rs` `an_address_sealed_for_someone_else_is_shown_the_command`: `ContactDetails` proved, and `Lax` (its `decide` without the subject check) violated by a `SetAddress` whose address is sealed for another subject |
 
 Counts: Verify 4 a, 2 b. Transitions 2 a. Eventually 2 a. Guards 2 a (one with a part c), 6 b. Walks 3 a. Time
-3 a (one with a part c), 1 b. Relation 4 a (three with a part c), 1 b.
+3 a (one with a part c), 1 b. Relation 4 a (three with a part c), 1 b. Sealed 2 a.
 
 Other gaps the mirrors found, none a fault in what is ported: a `Timestamp` stops at year 9999, as `Timestamp::parse` does, so an aggregate that moves a stored time forward without bound (a lease only granted and renewed) is never proved here, where upstream's `DateTime` has no last year; porting takes a symbolic time wider than `parse` reads (a time past it already prints as `Timestamp::from_millis(..)`). Upstream's explorer picks command inputs itself
 (`Verify.aggregate(Counter)` needs no commands), where `Verify` is given them; `Explore.check`'s `outcomes`

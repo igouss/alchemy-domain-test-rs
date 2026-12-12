@@ -81,7 +81,7 @@ impl Handles<Leak> for Notebook {
     }
     fn decide((): &(), command: &Leak, _: &Cx<'_>) -> Result<Vec<NotebookEvent>, Never> {
         Ok(vec![NotebookEvent::Written {
-            title: Some(Sealed::plain(&command.id, "leaked")),
+            title: Some(Sealed::plain(command.id.as_str(), "leaked")),
             sheets: Vec::new(),
             tags: BTreeMap::new(),
         }])

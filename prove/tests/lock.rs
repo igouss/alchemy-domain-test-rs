@@ -99,6 +99,14 @@ gauge!(guarded, "NonNegative", |s| s.level >= 0, "NeverDown", |step| step
 gauge!(loosened, "NonNegative", |s| s.level >= 0, "NeverDown", |step| step
     .command::<Set>()
     .is_none_or(|set| set.to >= step.before().level || step.get::<Operator>().is_some()));
+gauge!(recorded, "NonNegative", |s| s.level >= 0, "EndsAtTheLevelSet", |step| step
+    .events()
+    .last()
+    .is_none_or(|level| step.after().level == *level));
+gauge!(unpinned, "NonNegative", |s| s.level >= 0, "EndsAtTheLevelSet", |step| step
+    .events()
+    .last()
+    .is_none_or(|level| step.after().level >= *level));
 
 fn lock_file(name: &str) -> PathBuf {
     let file = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("{name}.lock"));
@@ -126,7 +134,7 @@ fn picked_as(text: &str, field: &str) -> (String, Vec<i64>) {
     let mut shown = parts.next().unwrap_or_default().to_string();
     let mut levels = Vec::new();
     for part in parts {
-        let end = part.find(' ').unwrap_or(part.len());
+        let end = part.find(|c: char| !(c.is_ascii_digit() || c == '-')).unwrap_or(part.len());
         levels.push(part[..end].parse().expect("a number"));
         shown.push_str(field);
         shown.push('_');
@@ -410,5 +418,63 @@ end
         .join("\n")
     );
     assert!(matches!((&levels[..], &to[..]), ([before, _], [to]) if to < before), "{not}");
+    assert_eq!(read(&file), locked);
+}
+
+#[test]
+fn a_rule_over_the_events_is_locked_with_what_decide_records() {
+    let file = lock_file("events");
+    passes(recorded::verify(&file, LockMode::Check).run());
+    // The events are what `decide` records for a `Set` from `before`, at any
+    // time, under any id and version, sent by any operator or none: one
+    // shape for each, as `decide` may read who sent it.
+    let shape = |key: &str| {
+        format!(
+            "  shape {key}
+  var int after.level
+  var int before.level
+  var int command.to
+  var str commandId
+  var int now
+  var int version
+  holds (and (bvsle #x0000000000000000 now) (bvsle now #x000003bb2cc3d800) (bvsle #x0000000000000000 version) (not (bvslt command.to #x0000000000000014)) (not (bvslt #x0000000000000064 command.to)) (not (bvslt command.to before.level)) (= after.level command.to))
+"
+        )
+    };
+    let locked = format!(
+        "{HEADER}rule Gauge.EndsAtTheLevelSet transition
+{}{}{}end
+rule Gauge.NonNegative invariant
+  shape -
+  var int state.level
+  holds (and (bvsle #x0000000000000000 state.level))
+end
+",
+        shape("0"),
+        shape("1.0"),
+        shape("1.1")
+    );
+    assert_eq!(read(&file), locked);
+    // The level after may be past the one set now: a weaker rule fails.
+    let not = unpinned::verify(&file, LockMode::Check).run().expect_err("a weaker rule fails");
+    let (shown, levels) = picked(&not.message);
+    let (shown, to) = picked_as(&shown, "to: ");
+    let (shown, recorded) = picked_as(&shown, "recording [");
+    assert_eq!(
+        shown,
+        [
+            "Gauge.EndsAtTheLevelSet says less than the rule locked in events.lock: GaugeState { level: _ } → GaugeState { level: _ } on Set { to: _ } recording [_] without Operator passes it now, and the locked rule refuses it",
+            RELOCK,
+            "",
+            "  ✓ Gauge.NonNegative (invariant): proved, looked at 9 times",
+            "  ✓ Gauge.EndsAtTheLevelSet (transition): proved, looked at 9 times",
+            "  4 sequences run",
+        ]
+        .join("\n")
+    );
+    assert!(
+        matches!((&levels[..], &to[..], &recorded[..]), ([before, after], [to], [set]) if set == to && before <= to && to < after),
+        "{not}"
+    );
     assert_eq!(read(&file), locked);
 }

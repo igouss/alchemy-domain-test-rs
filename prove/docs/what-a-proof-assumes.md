@@ -20,4 +20,9 @@ Up: [prove/README.md](../README.md)
   declared is absent. Inside `Verify`, a `provide`d service that is not declared keeps the rule unproved.
 - **Commands.** The commands are the ones the aggregate lists in `type Commands`: every one the model sends
   to it.
+- **Sealed values are sealed.** A `Sealed<T>` in a state, a command or a context is any subject (a `Str`) and any
+  value of `T`, sealed: the runtime seals what a command carries before `decide` sees it, and never stores an
+  event that holds a plain one. A command that leaves a plain one in the state fails "the state stays one its
+  type allows", as the runtime would refuse to store its event (`Unsealed`). Upstream's prover takes a sealed
+  value's `{subject, box}` as two strings; nothing in the domain reads the box, here or there.
 

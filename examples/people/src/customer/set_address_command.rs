@@ -35,7 +35,7 @@ impl Handles<SetAddress> for ContactDetails {
             return Err(NotYourAddress);
         }
         // The subject names whose key seals the value: it must be this customer's.
-        if command.customer_id != command.address.subject() {
+        if command.customer_id != *command.address.subject() {
             return Err(NotYourAddress);
         }
         Ok(vec![ContactEvent::AddressSet { address: command.address.clone() }])

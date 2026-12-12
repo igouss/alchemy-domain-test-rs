@@ -3,12 +3,12 @@
 
 use alchemy_domain_test::symbolic::backend::{Arith, Backend, Compare, Known};
 use alchemy_domain_test::symbolic::{Int, Str};
-use std::panic::{self, Location};
+use std::panic::Location;
 use z3::ast::{BV, Bool};
 
 use super::terms::push_bv;
 use super::{
-    Abort, Fresh, WIDTH, branch, choose, fresh_bv, fresh_str, note_bounded, term, unsupported,
+    Fresh, WIDTH, branch, choose, fresh_bv, fresh_str, left_out, note_bounded, term, unsupported,
 };
 
 /// The values' backend while a proof runs on this thread: every symbolic
@@ -61,7 +61,7 @@ impl Backend for Engine {
     }
 
     fn prune(&self) -> ! {
-        panic::panic_any(Abort::Pruned)
+        left_out()
     }
 
     fn arith(&self, op: Arith, a: Int, b: Int, at: &'static Location<'static>) -> Int {

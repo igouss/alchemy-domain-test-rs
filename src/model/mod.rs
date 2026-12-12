@@ -271,8 +271,15 @@ impl Services {
 
     /// These services, with one more (replacing an earlier one of its type).
     #[must_use]
-    pub fn with<T: 'static>(mut self, value: T) -> Self {
-        self.insert(ServiceKey::of::<T>(), Rc::new(value));
+    pub fn with<T: 'static>(self, value: T) -> Self {
+        self.with_service(ServiceKey::of::<T>(), Rc::new(value))
+    }
+
+    /// These services, with one more under `key`, whatever its type
+    /// (replacing an earlier one under it).
+    #[must_use]
+    pub fn with_service(mut self, key: ServiceKey, value: Rc<dyn Any>) -> Self {
+        self.insert(key, value);
         self
     }
     /// These services, with each of `over`'s (replacing one under its key).

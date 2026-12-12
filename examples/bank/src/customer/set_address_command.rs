@@ -4,7 +4,7 @@ use alchemy_domain_test::prelude::*;
 
 /// Tell the bank where a customer lives: the address is sealed as the
 /// command arrives, as every value a command carries to be sealed is.
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Symbolic)]
 pub struct SetAddress {
     pub customer_id: Str,
     pub address: Address,
@@ -35,7 +35,7 @@ impl Handles<SetAddress> for ContactDetails {
             return Err(NotYourAddress);
         }
         // The subject names whose key seals the value: it must be this customer's.
-        if command.customer_id != command.address.subject() {
+        if command.customer_id != *command.address.subject() {
             return Err(NotYourAddress);
         }
         Ok(vec![ContactEvent::AddressSet { address: command.address.clone() }])

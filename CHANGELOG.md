@@ -60,6 +60,13 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
   `command::<C>()`, `events()`, `get::<T>()`) as a `DecisionStep` does (which gains `get`); `Verify` holds it to every
   step that records an event, the prover gives it the command and contexts `decide` gets (`Prove::provided::<T>()`
   declares one every command is sent with), and a lock keeps what it reads.
+- **Sealed values in proofs**: `Sealed<T>` is `Symbolic` for a `Symbolic` `T` (any subject, any value, sealed; a
+  state that holds a plain one is not one its type allows), and its subject is a `Str`
+  (`Sealed::subject() -> &Str`; `plain`, `in_test` and `Effects::seal` take `impl Into<Str>`). The example
+  bank's `ContactDetails.AnAddressIsSealedForItsCustomer` is proved, as upstream's is.
+- **A lock reads a transition over the events**: a rule that reads `step.events()` is locked by what it reads, the
+  events being what `decide` records for the step's command from `before` (`Services::with_service` adds a
+  service under its key, whatever its type).
 - **Time**: `Timestamp` holds an `Int` of milliseconds, symbolic in a proof; `Timestamp::start_of_day` is
   midnight UTC of its day (the example bank's daily withdrawal limit counts from it).
 - Apache-2.0. MSRV 1.90 (the example bank domain and the prover's tests need 1.91). The `derive` feature (on by
