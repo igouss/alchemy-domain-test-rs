@@ -1,7 +1,8 @@
 //! A command at its aggregate's instance.
 
 use crate::aggregate::{Commit, Cx, Receipt};
-use crate::dynamic::{Fault, StepVal, StreamRef};
+use crate::block::StreamRef;
+use crate::dynamic::{Fault, StepVal};
 use crate::message::Exit;
 use crate::runtime::{Provenance, Resource, Rules, StoredReceipt};
 

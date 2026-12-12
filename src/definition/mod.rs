@@ -5,7 +5,7 @@ mod names;
 
 pub use names::{BlockKind, Consumer, Decider, MissingSource, OnAggregate};
 
-use crate::dynamic::{Name, Origin};
+use crate::block::{Name, Origin};
 use std::fmt;
 
 /// A block an entry point (a step, a send, a decision's read) names that

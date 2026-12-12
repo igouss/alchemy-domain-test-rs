@@ -3,10 +3,8 @@
 
 mod decisions;
 mod defects;
-mod dynamic;
-mod dynamic_effects;
+mod externals;
 mod flows;
-mod observing;
 mod projections;
 mod queries;
 mod reads;

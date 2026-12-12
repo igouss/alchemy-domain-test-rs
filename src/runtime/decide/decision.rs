@@ -1,10 +1,9 @@
 //! A command at its decision, over the instances it reads.
 
 use crate::aggregate::{Commit, Cx, Receipt};
+use crate::block::StreamRef;
 use crate::definition::BlockKind;
-use crate::dynamic::{
-    DecisionSpec, Key, ReadsVal, Recorded, SlotVal, StepVal, StreamRef, UnreadRecord, Val,
-};
+use crate::dynamic::{DecisionSpec, Key, ReadsVal, Recorded, SlotVal, StepVal, UnreadRecord, Val};
 use crate::model::ModelDef;
 use crate::runtime::{Inner, Provenance, Resource, Rules, StoredDecision};
 use crate::vault::Unsealed;
@@ -20,7 +19,7 @@ fn read_all(
     inner: &mut Inner,
     model: &ModelDef,
     at: usize,
-    names: &[(crate::dynamic::Name, String)],
+    names: &[(crate::block::Name, String)],
 ) -> Result<ReadAll, Undecided> {
     let decision = &model.decisions[at];
     let mut reads = Vec::new();

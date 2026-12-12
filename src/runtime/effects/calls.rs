@@ -1,7 +1,8 @@
 //! Calls to external operations: stubbed ones a story answers, real ones an
 //! adapter runs.
 
-use crate::dynamic::{Name, OperationRef, Val};
+use crate::block::Name;
+use crate::dynamic::{OperationRef, Val};
 use crate::message::{Defect, Exit};
 use crate::runtime::{Call, Note, Ran, Shared, Waiting, Wired};
 use crate::saga::Interrupted;

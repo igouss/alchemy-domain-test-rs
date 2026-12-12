@@ -11,9 +11,10 @@ use invariants::BreaksInvariant;
 pub(crate) use meta::{Parent, SendMeta};
 
 use crate::aggregate::{CommandIdReused, Commit, Receipt};
+use crate::block::{Name, StreamRef};
 use crate::definition::NotInModel;
 use crate::dynamic::{
-    Fault, Key, Name, StreamRef, UndeclaredDecision, UndeclaredEvent, UnreadRecord, Unstorable, Val,
+    Fault, Key, UndeclaredDecision, UndeclaredEvent, UnreadRecord, Unstorable, Val,
 };
 use crate::message::Defect;
 use crate::model::Services;

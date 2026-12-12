@@ -1,7 +1,6 @@
 //! A read of what the model does not hold dies at the read: a rule's stops `Verify` with its
 //! death, a policy's fails the story; a read of the model's own blocks finds them.
 
-use alchemy_domain_test::dynamic::{StreamRef, Val};
 use alchemy_domain_test::model::{ModelBuilder, World, Written};
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::story::{After, WhiteBox};
@@ -133,19 +132,13 @@ fn a_policy_reads_the_model_s_own_blocks() {
 }
 
 /// A read of a block the model does not hold: of a type of its aggregate's, view's or stream's
-/// name, or of a view it has none of; or by name, of a block it holds typed or does not have.
+/// name, or of a view it has none of.
 #[derive(Clone, Copy, Debug)]
 enum Foreign {
     Twin,
     SummaryTwin,
     OtherCard,
     LargeMovements,
-    AccountByName,
-    SummaryByName,
-    CardByName,
-    NoAggregateByName,
-    NoViewByName,
-    NoStreamByName,
 }
 
 /// Reads what the model does not hold on each deposit, and dies if it finds anything there.
@@ -164,26 +157,11 @@ impl Reacts<Account> for ReadsForeign {
             Foreign::SummaryTwin => cx.view(SummaryTwin, id).await.is_some(),
             Foreign::OtherCard => !cx.entries(OtherCard, id).await.is_empty(),
             Foreign::LargeMovements => cx.view(LargeMovements, id).await.is_some(),
-            Foreign::AccountByName => {
-                opened(&cx.state_of(&StreamRef::aggregate("Account", id)).await)
-            }
-            Foreign::SummaryByName => cx.view_of(&"AccountSummary".into(), id).await.is_some(),
-            Foreign::CardByName => !cx.entries_of(&"AccountCard".into(), id).await.is_empty(),
-            Foreign::NoAggregateByName => {
-                opened(&cx.state_of(&StreamRef::aggregate("Vault", id)).await)
-            }
-            Foreign::NoViewByName => cx.view_of(&"Nowhere".into(), id).await.is_some(),
-            Foreign::NoStreamByName => !cx.entries_of(&"Nowhere".into(), id).await.is_empty(),
         };
         if found {
             cx.defect::<()>(format!("found what {:?} names", self.0)).await;
         }
     }
-}
-
-/// Whether an account's state, read by name, is one opened.
-fn opened(state: &Val) -> bool {
-    state.downcast_ref::<AccountState>().is_some_and(|state| *state != AccountState::Unopened)
 }
 
 /// Upstream gives a policy only the model's blocks, so its read of another does not type-check.
@@ -195,12 +173,6 @@ fn a_policy_that_reads_what_the_model_does_not_hold_dies_of_it() {
         (Foreign::SummaryTwin, "the model Readers has a view AccountSummary of another type"),
         (Foreign::OtherCard, "the model Readers has a stream AccountCard of another type"),
         (Foreign::LargeMovements, "the model Readers has no view LargeMovements"),
-        (Foreign::AccountByName, "the model Readers has an aggregate Account of another type"),
-        (Foreign::SummaryByName, "the model Readers has a view AccountSummary of another type"),
-        (Foreign::CardByName, "the model Readers has a stream AccountCard of another type"),
-        (Foreign::NoAggregateByName, "the model Readers has no aggregate Vault"),
-        (Foreign::NoViewByName, "the model Readers has no view Nowhere"),
-        (Foreign::NoStreamByName, "the model Readers has no stream Nowhere"),
     ];
     for (read, why) in reads {
         let in_memory =

@@ -1,6 +1,7 @@
 //! The steps about sagas: `start`, `signal` and `saga`.
 
-use crate::dynamic::{Key, Name, Val};
+use crate::block::Name;
+use crate::dynamic::{Key, Val};
 use crate::runtime::{RunKey, RunStatus, SignalKey, Starting, start};
 use crate::story::{SagaCheck, StepFailed};
 

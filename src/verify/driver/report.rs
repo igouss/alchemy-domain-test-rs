@@ -1,8 +1,8 @@
 //! What a driver verification did: each property it looked for, how far it
 //! holds, and the shortest sequence found that breaks it, as a story.
 
+use crate::block::Name;
 use crate::driver::Driver;
-use crate::dynamic::Name;
 use crate::story::Story;
 use std::fmt;
 

@@ -14,8 +14,9 @@ use reads::{emitted, query, streamed, view};
 use revisions::{compact, rewrite};
 use sagas::{saga, signal, start};
 
+use crate::block::StreamRef;
 use crate::driver::InMemory;
-use crate::dynamic::{Check, DynStory, StreamRef, Val};
+use crate::dynamic::{Check, DynStory, Val};
 use crate::wasm::adapters;
 use crate::wasm::def::{Defined, ModelDef};
 use crate::wasm::dialect::Upstream;

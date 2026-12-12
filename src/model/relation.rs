@@ -4,18 +4,9 @@
 //! whenever nothing is left to react, as the model's invariants are.
 
 use crate::aggregate::{Aggregate, Ref};
-use crate::dynamic::{Name, Val};
+use crate::block::Name;
+use crate::dynamic::Related;
 use std::any::TypeId;
-
-/// One instance a relation is given, of a model defined at run time: its
-/// id and its state.
-#[derive(Clone, Copy, Debug)]
-pub struct Related<'a> {
-    /// The instance's id, as its stream is keyed.
-    pub id: &'a str,
-    /// Its state, of the aggregate's state type.
-    pub state: &'a Val,
-}
 
 /// One instance a typed relation is given: which one, and its state.
 #[derive(Debug)]
@@ -45,23 +36,37 @@ impl<'a, A: Aggregate> Instance<'a, A> {
 /// The aggregates a relation is about, one instance of each, in order:
 /// `(Member, Seat)`. One aggregate can be named twice, for two instances of
 /// it: `(Account, Account)`.
-pub trait Over: 'static {
+pub trait Over: sealed::Over + 'static {
     /// What the relation is given: one [`Instance`] of each aggregate.
     type Instances<'a>;
+}
 
-    /// Each aggregate, by its name and type.
-    fn aggregates() -> Vec<(Name, Option<TypeId>)>;
+/// How a relation's aggregates reach the model it is checked on, and why no
+/// other crate implements [`Over`] (the sealed-trait pattern).
+pub(crate) mod sealed {
+    use crate::block::Name;
+    use crate::dynamic::Related;
+    use std::any::TypeId;
 
-    /// One choice of instances, typed: `None` where a state is not of its
-    /// aggregate's type.
-    fn instances<'a>(chosen: &[Related<'a>]) -> Option<Self::Instances<'a>>;
+    pub trait Over {
+        /// Each aggregate, by its name and type.
+        fn aggregates() -> Vec<(Name, Option<TypeId>)>;
+
+        /// One choice of instances, typed: `None` where a state is not of its
+        /// aggregate's type.
+        fn instances<'a>(chosen: &[Related<'a>]) -> Option<<Self as super::Over>::Instances<'a>>
+        where
+            Self: super::Over;
+    }
 }
 
 macro_rules! over {
     ($($aggregate:ident $at:tt),+) => {
         impl<$($aggregate: Aggregate),+> Over for ($($aggregate,)+) {
             type Instances<'a> = ($(Instance<'a, $aggregate>,)+);
+        }
 
+        impl<$($aggregate: Aggregate),+> sealed::Over for ($($aggregate,)+) {
             fn aggregates() -> Vec<(Name, Option<TypeId>)> {
                 vec![$((
                     Name::of_static($aggregate::NAME),
@@ -69,7 +74,7 @@ macro_rules! over {
                 )),+]
             }
 
-            fn instances<'a>(chosen: &[Related<'a>]) -> Option<Self::Instances<'a>> {
+            fn instances<'a>(chosen: &[Related<'a>]) -> Option<<Self as Over>::Instances<'a>> {
                 Some(($(Instance::<$aggregate>::of(chosen.get($at)?)?,)+))
             }
         }

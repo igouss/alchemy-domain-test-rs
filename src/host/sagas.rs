@@ -1,8 +1,9 @@
 //! Saga runs through a host (upstream's saga client): start one (once per
 //! key), read where it is, wait for its result, and signal it.
 
+use crate::block::Name;
 use crate::definition::NotInModel;
-use crate::dynamic::{Key, Name, Val};
+use crate::dynamic::{Key, Val};
 use crate::message::Defect;
 use crate::runtime::{RunKey, RunStatus, SignalKey, Starting, start};
 use crate::saga::{Saga, SagaStatus, Signal, saga_ended, saga_status};

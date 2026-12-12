@@ -3,7 +3,8 @@
 //! given an event it may change, from its aggregate or from a view built from
 //! it. Each must follow that source's rewrites.
 
-use crate::dynamic::{Origin, Tags};
+use crate::block::Origin;
+use crate::dynamic::Tags;
 use crate::model::ModelDef;
 use std::collections::HashMap;
 

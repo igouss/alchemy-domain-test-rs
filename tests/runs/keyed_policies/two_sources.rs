@@ -1,7 +1,7 @@
 //! A policy over wallets and the payments between them runs per route, and
 //! lists each of its sources once.
 
-use alchemy_domain_test::dynamic::Origin;
+use alchemy_domain_test::block::Origin;
 use alchemy_domain_test::model::{Consumer, DefinitionProblem, MissingSource};
 use alchemy_domain_test::prelude::*;
 

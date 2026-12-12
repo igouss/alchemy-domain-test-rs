@@ -8,7 +8,8 @@ mod reads;
 mod revisions;
 mod sagas;
 
-use crate::dynamic::{Name, ServiceKey, StreamRef, Val};
+use crate::block::{Name, StreamRef};
+use crate::dynamic::{ServiceKey, Val};
 use crate::model::{ModelDef, NotInModel, Services};
 use crate::runtime::{Inner, RunKey, Runtime, Scheduler};
 use crate::story::{

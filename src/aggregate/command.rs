@@ -6,8 +6,9 @@
 use super::list::{CommandList, EachCommand};
 use super::{Aggregate, Cx};
 use crate::block::Block;
+use crate::block::StreamRef;
 use crate::context::{Context, sent_without};
-use crate::dynamic::{CommandSpec, Fault, StreamRef, Val};
+use crate::dynamic::{CommandSpec, Fault, Val};
 use crate::message::{Exit, Message, typed};
 use crate::runtime::Decided;
 use std::any::TypeId;
@@ -135,7 +136,7 @@ pub struct Receipt<R> {
     /// its id answers them as they are now: a rewrite since changed them, or
     /// removed some. A decision's are those of every instance it recorded
     /// on; [`events_of`](Self::events_of) gives one aggregate's, typed.
-    pub events: Vec<Val>,
+    pub(crate) events: Vec<Val>,
 }
 
 impl<R> Receipt<R> {

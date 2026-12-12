@@ -1,8 +1,9 @@
 //! What a host's operations fail with: each a typed result.
 
 use crate::aggregate::CommandIdReused;
+use crate::block::StreamRef;
 use crate::definition::{DefinitionError, NotInModel};
-use crate::dynamic::{Fault, StreamRef};
+use crate::dynamic::Fault;
 use crate::message::Defect;
 use crate::rewrite::{CompactionLossy, InvariantBroken};
 use crate::runtime;

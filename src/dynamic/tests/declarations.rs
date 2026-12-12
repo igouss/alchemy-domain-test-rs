@@ -1,20 +1,20 @@
 //! What a model defined at run time declares (view sources, recorded and emitted events, rules):
 //! an event a block does not declare fails what recorded it, and commits nothing.
 
-use super::{counter, msg, of, recording, shouting, touched};
-use alchemy_domain_test::context::ContextKey;
-use alchemy_domain_test::driver::InMemory;
-use alchemy_domain_test::dynamic::{
+use super::{counter, msg, named_context, of, recording, shouting, touched};
+use crate::block::{Name, Origin, StreamRef};
+use crate::driver::InMemory;
+use crate::dynamic::{
     AggregateSpec, BatchVal, CompactionHandler, CompactionSpec, DecisionSpec, DynStory, Fault,
-    Halt, ModelSpec, Name, Origin, PolicyHandler, PolicySourceSpec, PolicySpec, RewriteSpec,
-    SagaHandler, SagaSpec, StepVal, StreamRef, Val, ViewSourceSpec, ViewSpec,
+    Halt, ModelSpec, PolicyHandler, PolicySourceSpec, PolicySpec, RewriteSpec, SagaHandler,
+    SagaSpec, StepVal, Val, ViewSourceSpec, ViewSpec,
 };
-use alchemy_domain_test::effects::Effects;
-use alchemy_domain_test::message::Defect;
-use alchemy_domain_test::model::{Consumer, DefinitionProblem};
-use alchemy_domain_test::rewrite::RewriteOptions;
-use alchemy_domain_test::rule;
-use alchemy_domain_test::story::story;
+use crate::effects::Effects;
+use crate::message::Defect;
+use crate::model::{Consumer, DefinitionProblem};
+use crate::rewrite::RewriteOptions;
+use crate::rule;
+use crate::story::story;
 use std::rc::Rc;
 
 #[test]
@@ -43,7 +43,7 @@ fn a_view_spec_folds_each_source_once() {
 /// saga `Adder` whose run sends `Add`.
 #[story]
 fn operated() -> InMemory {
-    let add = recording("Add", "Added").context([ContextKey::named("Operator")]);
+    let add = recording("Add", "Added").context([named_context("Operator")]);
     let counter =
         AggregateSpec::new("Counter", msg("Count", "", 0), |_: &mut Val, _: &Val, _: &_| Ok(()))
             .command(add);

@@ -81,7 +81,7 @@ let bank = Model::builder("Bank")
   delivered, with the view's state, to the views and policies over `Emitted<V>` (`Trigger::state`), and recorded
   per key for the `emitted` steps (`World::emitted`). <!-- test: tests/stories/story/steps.rs::a_view_consumes_another_views_events_with_its_state --> <!-- test: tests/bank/views.rs::a_policy_reacts_to_a_views_events_with_its_state --> <!-- test: tests/bank/views.rs::a_view_emits_events_with_its_state --> <!-- test: tests/bank/views.rs::a_rule_reads_what_a_view_emitted_per_key --> A view emits only its `Event` type: the type is its
   declaration. A model defined at run time declares its tags with `ViewSpec::events`, and an event it does not
-  declare fails the story. <!-- test: tests/platform/dynamic/declarations.rs::an_undeclared_event_fails_what_recorded_it_and_commits_nothing -->
+  declare fails the story. <!-- test: src/dynamic/tests/declarations.rs::an_undeclared_event_fails_what_recorded_it_and_commits_nothing -->
 - History (`given`) reaches views, and what they emit reaches other views, never policies. <!-- test: tests/stories/story/steps.rs::history_reaches_views_but_never_policies --> <!-- test: tests/stories/story/steps.rs::a_view_consumes_another_views_events_with_its_state -->
 
 ### Who reads a view
@@ -95,7 +95,7 @@ one value every run shares. <!-- test: tests/platform/host/reads.rs::a_validator
 A view that declares neither is an `UnguardedView`, which anyone reads: the derive says so (and refuses the default
 written out, `context = ()` or `rejection = Never`: a guard it does not have is left out), and a view implemented
 by hand says `impl UnguardedView for V {}`. <!-- test: src/view.rs - view::View (compile fail) --> <!-- test: src/read.rs - read::UnguardedView --> <!-- test: src/read.rs - read::UnguardedStream --> A guarded view with no validator does not compile, and the error says
-what to add (a model defined at run time is refused with `UnvalidatedRead`). <!-- test: src/model/builder.rs - model::builder::ModelBuilder::view (compile fail) --> <!-- test: tests/platform/dynamic/checks.rs::a_view_or_a_stream_that_guards_its_reads_needs_its_validator --> The validator implements `read::ValidatesView<V>`: it judges each read
+what to add (a model defined at run time is refused with `UnvalidatedRead`). <!-- test: src/model/builder.rs - model::builder::ModelBuilder::view (compile fail) --> <!-- test: src/dynamic/tests/checks.rs::a_view_or_a_stream_that_guards_its_reads_needs_its_validator --> The validator implements `read::ValidatesView<V>`: it judges each read
 from who reads (`read.context()`), how (`read.mode()`), the key and the key's state, or `None` before any event
 reached it: <!-- test: tests/bank/reads.rs::a_view_is_a_security_boundary_owners_and_agents_read_it_others_are_rejected --> <!-- test: tests/bank/reads.rs::only_an_agent_reads_an_accounts_activity --> <!-- test: tests/bank/reads.rs::a_read_after_support_reassigns_the_account_refuses_its_old_owner --> <!-- test: tests/bank/reads.rs::a_key_no_event_reached_is_read_as_nothing -->
 

@@ -4,15 +4,15 @@
 use super::{
     Copier, Diary, copying_with, diaries, diary, msg, plain_note, sealed_note, touched, wrote,
 };
-use alchemy_domain_test::dynamic::{
+use crate::block::{Name, Origin, StreamRef};
+use crate::dynamic::{
     BatchVal, CompactionHandler, CompactionSpec, DecisionSpec, DynStory, Fault, Halt, ModelSpec,
-    Name, Origin, PolicyHandler, PolicySourceSpec, PolicySpec, RewriteSpec, StreamRef, Val,
-    ViewSourceSpec, ViewSpec,
+    PolicyHandler, PolicySourceSpec, PolicySpec, RewriteSpec, Val, ViewSourceSpec, ViewSpec,
 };
-use alchemy_domain_test::effects::Effects;
-use alchemy_domain_test::message::Defect;
-use alchemy_domain_test::story::story;
-use alchemy_domain_test::vault::Sealed;
+use crate::effects::Effects;
+use crate::message::Defect;
+use crate::story::story;
+use crate::vault::Sealed;
 use std::rc::Rc;
 
 const NEVER_SEALED: &str = "Unsealed: Wrote holds a value for d-1 that was never sealed: seal it with the Vault, or send it in a command";

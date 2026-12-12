@@ -3,7 +3,7 @@
 //! ([`SpanExit`]).
 
 use super::Attributes;
-use crate::dynamic::Name;
+use crate::block::Name;
 use crate::time::Timestamp;
 use std::fmt;
 use std::rc::Rc;
@@ -280,7 +280,7 @@ pub enum SpanExit {
 #[cfg(test)]
 mod tests {
     use super::{Decider, SpanName};
-    use crate::dynamic::Name;
+    use crate::block::Name;
 
     #[test]
     fn every_span_name_parses_back_from_its_display() {

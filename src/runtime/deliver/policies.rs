@@ -1,6 +1,7 @@
 //! Delivery to policies: a reaction per key the trigger goes to.
 
-use crate::dynamic::{Name, TriggerVal};
+use crate::block::Name;
+use crate::dynamic::TriggerVal;
 use crate::model::Services;
 use crate::runtime::{
     Consumer, Effects, Inner, RunTelemetry, Serial, Setup, Shared, TaskKey, TaskSpan, Within,
@@ -77,6 +78,7 @@ impl Inner {
                     let within = Within {
                         span: within.and_then(|span| span.active()),
                         host: None,
+                        #[cfg(any(test, feature = "wasm"))]
                         cause: None,
                         correlation: Some(correlation),
                     };

@@ -1,7 +1,7 @@
 //! How an entry point names a block of the model.
 
-use super::Name;
 use crate::aggregate::Command;
+use crate::block::Name;
 use crate::query::Query;
 use std::any::TypeId;
 use std::fmt;

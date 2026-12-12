@@ -2,7 +2,8 @@
 //! for, and what it kept.
 
 use crate::aggregate::{Commit, Envelope};
-use crate::dynamic::{Fault, StreamRef, Val};
+use crate::block::StreamRef;
+use crate::dynamic::{Fault, Val};
 use crate::stream::{EntryLog, EntryMeta};
 use crate::telemetry::SpanContext;
 use crate::vault::Vault;

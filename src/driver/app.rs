@@ -12,7 +12,13 @@ use std::fmt;
 use std::future::{Future, ready};
 use std::time::Duration;
 
-use super::{Driver, DriverFuture, NO_ADVANCE, NO_CLOCK};
+use super::DriverFuture;
+use super::sealed::Drives;
+
+/// Why an app that does not control its clock fails a `clock` step.
+const NO_CLOCK: &str = "the driver does not control its clock: it cannot set it";
+/// Why an app that does not control its clock fails an `advance` step.
+const NO_ADVANCE: &str = "the driver does not control its clock: it cannot move it";
 
 /// An application under test: one value per run of a story, fresh and
 /// isolated (an empty store, a new schema), started from the configuration
@@ -102,29 +108,49 @@ pub trait Asks<Q: Query>: App {
 }
 
 /// The commands an app lists: a tuple of up to twelve, each of which it [`Sends`].
-pub trait Commands<A: App> {
-    /// The request contexts the command named by `command` declares, if it is one of these.
-    fn declares(command: &Key) -> Option<Vec<ContextKey>>;
+pub trait Commands<A: App>: sealed::Commands<A> {}
 
-    /// Send the command `value`, named by `command`, if it is one of these.
-    fn send<'a>(
-        app: &'a mut A,
-        command: &Key,
-        value: &Val,
-        services: &'a Services,
-    ) -> Option<DriverFuture<'a, Exit<Val, Val>>>;
-}
+impl<A: App, T: sealed::Commands<A>> Commands<A> for T {}
 
 /// The queries an app lists: a tuple of up to twelve, each of which it [`Asks`].
-pub trait Queries<A: App> {
-    /// Ask the query named by `query` its `input`, if it is one of these.
-    fn ask<'a>(
-        app: &'a mut A,
-        query: &Key,
-        input: &Val,
-        page: &'a PageOptions,
-        services: &'a Services,
-    ) -> Option<DriverFuture<'a, Exit<Val, Val>>>;
+pub trait Queries<A: App>: sealed::Queries<A> {}
+
+impl<A: App, T: sealed::Queries<A>> Queries<A> for T {}
+
+/// How a story's command or query reaches the impl of the app that lists
+/// it, and why no other crate lists one (the sealed-trait pattern).
+pub(crate) mod sealed {
+    use super::App;
+    use crate::context::ContextKey;
+    use crate::driver::DriverFuture;
+    use crate::dynamic::{Key, Val};
+    use crate::message::Exit;
+    use crate::model::Services;
+    use crate::query::PageOptions;
+
+    pub trait Commands<A: App> {
+        /// The request contexts the command named by `command` declares, if it is one of these.
+        fn declares(command: &Key) -> Option<Vec<ContextKey>>;
+
+        /// Send the command `value`, named by `command`, if it is one of these.
+        fn send<'a>(
+            app: &'a mut A,
+            command: &Key,
+            value: &Val,
+            services: &'a Services,
+        ) -> Option<DriverFuture<'a, Exit<Val, Val>>>;
+    }
+
+    pub trait Queries<A: App> {
+        /// Ask the query named by `query` its `input`, if it is one of these.
+        fn ask<'a>(
+            app: &'a mut A,
+            query: &Key,
+            input: &Val,
+            page: &'a PageOptions,
+            services: &'a Services,
+        ) -> Option<DriverFuture<'a, Exit<Val, Val>>>;
+    }
 }
 
 /// How an operation ended, as the erased driver says it.
@@ -143,7 +169,7 @@ fn died<'a>(message: String) -> DriverFuture<'a, Exit<Val, Val>> {
 
 macro_rules! listed {
     ($($t:ident),*) => {
-        impl<A: App $(+ Sends<$t>)* $(, $t: Command)*> Commands<A> for ($($t,)*) {
+        impl<A: App $(+ Sends<$t>)* $(, $t: Command)*> sealed::Commands<A> for ($($t,)*) {
             fn declares(command: &Key) -> Option<Vec<ContextKey>> {
                 $(
                     if command.is::<$t>() {
@@ -173,7 +199,7 @@ macro_rules! listed {
             }
         }
 
-        impl<A: App $(+ Asks<$t>)* $(, $t: Query)*> Queries<A> for ($($t,)*) {
+        impl<A: App $(+ Asks<$t>)* $(, $t: Query)*> sealed::Queries<A> for ($($t,)*) {
             fn ask<'a>(
                 app: &'a mut A,
                 query: &Key,
@@ -200,7 +226,7 @@ macro_rules! listed {
     };
 }
 
-impl<A: App> Commands<A> for () {
+impl<A: App> sealed::Commands<A> for () {
     fn declares(_: &Key) -> Option<Vec<ContextKey>> {
         None
     }
@@ -215,7 +241,7 @@ impl<A: App> Commands<A> for () {
     }
 }
 
-impl<A: App> Queries<A> for () {
+impl<A: App> sealed::Queries<A> for () {
     fn ask<'a>(
         _: &'a mut A,
         _: &Key,
@@ -240,7 +266,7 @@ listed!(T1, T2, T3, T4, T5, T6, T7, T8, T9, T10);
 listed!(T1, T2, T3, T4, T5, T6, T7, T8, T9, T10, T11);
 listed!(T1, T2, T3, T4, T5, T6, T7, T8, T9, T10, T11, T12);
 
-/// An [`App`] as a [`Driver`], with the configuration it starts each
+/// An [`App`] as a [`Driver`](super::Driver), with the configuration it starts each
 /// run's app from: each session a fresh app, each command and query sent to
 /// its impl. One the app does not list dies, naming it.
 pub struct AppDriver<A: App> {
@@ -276,7 +302,7 @@ impl<A: App<Config: fmt::Debug>> fmt::Debug for AppDriver<A> {
     }
 }
 
-impl<A: App> Driver for AppDriver<A> {
+impl<A: App> Drives for AppDriver<A> {
     type Session = A;
 
     fn start(&self) -> DriverFuture<'_, Result<A, Defect>> {
@@ -290,15 +316,15 @@ impl<A: App> Driver for AppDriver<A> {
         value: &'a Val,
         services: &'a Services,
     ) -> DriverFuture<'a, Exit<Val, Val>> {
-        A::Commands::send(app, command, value, services).unwrap_or_else(|| {
-            died(format!("the app does not list the command {command} in its Commands"))
-        })
+        <A::Commands as sealed::Commands<A>>::send(app, command, value, services).unwrap_or_else(
+            || died(format!("the app does not list the command {command} in its Commands")),
+        )
     }
 
     /// What the command declares, or nothing for one the app does not
     /// list: sent, it dies.
     fn declares(&self, command: &Key) -> Option<Vec<ContextKey>> {
-        Some(A::Commands::declares(command).unwrap_or_default())
+        Some(<A::Commands as sealed::Commands<A>>::declares(command).unwrap_or_default())
     }
 
     fn query<'a>(
@@ -309,9 +335,9 @@ impl<A: App> Driver for AppDriver<A> {
         page: &'a PageOptions,
         services: &'a Services,
     ) -> DriverFuture<'a, Exit<Val, Val>> {
-        A::Queries::ask(app, query, input, page, services).unwrap_or_else(|| {
-            died(format!("the app does not list the query {query} in its Queries"))
-        })
+        <A::Queries as sealed::Queries<A>>::ask(app, query, input, page, services).unwrap_or_else(
+            || died(format!("the app does not list the query {query} in its Queries")),
+        )
     }
 
     fn set_clock<'a>(

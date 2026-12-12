@@ -2,7 +2,8 @@
 //! with made as the rule reads it.
 
 use super::Reading;
-use crate::aggregate::{Aggregate, StepInputs};
+use crate::aggregate::Aggregate;
+use crate::aggregate::rules::StepInputs;
 use crate::dynamic::ServiceKey;
 use crate::model::Services;
 use crate::prove::explore;

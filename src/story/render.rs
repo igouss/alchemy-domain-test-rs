@@ -7,9 +7,10 @@
 //! prints: a printed story, pasted, writes itself back as it printed. Every
 //! other step that looks inside the model is a comment: its line in a report.
 
-use crate::dynamic::{Advance, ClockAt, ServiceKey, Val};
+use crate::dynamic::{Advance, ServiceKey, Val};
 use crate::message::Exit;
 use crate::story::{Check, Dialect, Expects, ScriptStep};
+use crate::time::ClockAt;
 
 use super::script::written_lines;
 use super::{Expecting, QueryStep, Step};
@@ -107,7 +108,11 @@ impl Written<'_> {
             }
             (Step::Clock { at: ClockAt::At(at) }, _) => ScriptStep::Clock(*at),
             (Step::Clock { at: ClockAt::Invalid(text) }, _) => ScriptStep::ClockText(text.clone()),
-            (Step::Advance { by }, _) => ScriptStep::Advance(by.clone()),
+            (Step::Advance { by: Advance::By(by) }, _) => ScriptStep::Advance(*by),
+            (Step::Advance { by: Advance::Back(by) }, _) => ScriptStep::AdvanceBack(*by),
+            (Step::Advance { by: Advance::Invalid(text) }, _) => {
+                ScriptStep::AdvanceText(text.clone())
+            }
             (Step::Holds { name, as_provided: true, .. }, _) if typed => {
                 ScriptStep::HoldsAsProvided(name.to_string())
             }

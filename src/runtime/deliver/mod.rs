@@ -8,7 +8,8 @@ mod views;
 
 use super::{Cause, Inner, Moment, Setup};
 use crate::aggregate::Envelope;
-use crate::dynamic::{DeliveryVal, Fault, Name, ProjectionSourceSpec, StreamRef, Val};
+use crate::block::{Name, StreamRef};
+use crate::dynamic::{DeliveryVal, Fault, ProjectionSourceSpec, Val};
 use crate::model::ModelDef;
 use crate::telemetry::{Attributes, DomainAttribute};
 use crate::view::To;

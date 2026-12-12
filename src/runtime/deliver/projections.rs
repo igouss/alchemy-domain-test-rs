@@ -1,8 +1,9 @@
 //! Delivery to projections: each input in order per key, and what a
 //! rewrite changed handed to their `rewrite` handlers.
 
+use crate::block::Name;
 use crate::dynamic::{
-    EntryVal, InputVal, Name, ProjectionSourceSpec, ProjectionSpec, Rewriter, RewrittenVal, Val,
+    EntryVal, InputVal, ProjectionSourceSpec, ProjectionSpec, Rewriter, RewrittenVal, Val,
 };
 use crate::message::Defect;
 use crate::runtime::{Failure, Inner, Resource, RunTelemetry, Setup, millis_between};

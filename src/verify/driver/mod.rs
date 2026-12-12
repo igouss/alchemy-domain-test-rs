@@ -7,9 +7,10 @@ mod sequence;
 
 pub use report::{Answered, Breach, DriverReport, Held, Property, PropertyReport};
 
+use crate::block::Name;
 use crate::context::RequestContext;
 use crate::driver::Driver;
-use crate::dynamic::{Key, Name, Val};
+use crate::dynamic::{Key, Val};
 use crate::query::{PageOptions, PagedQuery, Query};
 use crate::story::{AsProvided, Probe, ProbeCheck, Violation, as_provided};
 
@@ -159,7 +160,7 @@ pub(crate) struct Probed {
 impl<D: Driver, Ref> Verify<OfDriver<'_, D, Ref>> {
     /// A value of a request context the system is sent (who is calling), as a
     /// story's `provide`: what a story can provide, so the story of each
-    /// counterexample pastes. A driver that [declares](Driver::declares) its
+    /// counterexample pastes. A driver that declares its
     /// commands' request contexts sends each act with each value given of
     /// each context its command declares, as a model's verification does,
     /// and fails, sent with none, as it does. What a sequence sends with

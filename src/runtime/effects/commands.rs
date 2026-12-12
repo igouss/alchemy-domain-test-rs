@@ -1,7 +1,8 @@
 //! The commands a policy or a saga sends and schedules.
 
 use crate::aggregate::CommandIdReused;
-use crate::dynamic::{Key, StreamRef, Val};
+use crate::block::StreamRef;
+use crate::dynamic::{Key, Val};
 use crate::effects::{Due, ScheduleReceipt, UnscheduleError};
 use crate::runtime::{Decided, Scheduling, schedule, send, unschedule};
 
@@ -72,7 +73,11 @@ impl Effects {
     ///
     /// # Errors
     /// Why there was nothing to cancel.
-    pub fn unschedule_on(&self, stream: &StreamRef, id: &str) -> Result<(), UnscheduleError> {
+    pub(crate) fn unschedule_on(
+        &self,
+        stream: &StreamRef,
+        id: &str,
+    ) -> Result<(), UnscheduleError> {
         unschedule(&self.rt, stream, id, self.parent().cloned())
     }
 }

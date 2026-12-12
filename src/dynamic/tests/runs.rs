@@ -5,13 +5,14 @@ use super::{
     Copier, Msg, copying_with, counter, diaries, diary, model, msg, score, sealed_note, waiting,
     wrote,
 };
-use alchemy_domain_test::driver::InMemory;
-use alchemy_domain_test::dynamic::{
-    AnswerPage, Check, DynStory, Fault, Halt, Name, Origin, PageVal, PagedQueryHandler,
-    PolicyHandler, PolicySourceSpec, PolicySpec, QuerySpec, SagaSpec, Val,
+use crate::block::{Name, Origin};
+use crate::driver::InMemory;
+use crate::dynamic::{
+    AnswerPage, Check, DynStory, Fault, Halt, PageVal, PagedQueryHandler, PolicyHandler,
+    PolicySourceSpec, PolicySpec, QuerySpec, SagaSpec, Val,
 };
-use alchemy_domain_test::message::Exit;
-use alchemy_domain_test::query::{Ask, Page, PageOptions, PageRequest, Take};
+use crate::message::Exit;
+use crate::query::{Ask, Page, PageOptions, PageRequest, Take};
 use std::cell::Cell;
 use std::rc::Rc;
 

@@ -4,7 +4,7 @@
 use super::*;
 use crate::printed::printed_stories;
 use crate::snapshot::assert_snapshot;
-use alchemy_domain_test::dynamic::StreamRef;
+use alchemy_domain_test::block::StreamRef;
 use std::cell::Cell;
 
 /// Upstream: Story.test.ts "decide reads the context its command's middleware provides"

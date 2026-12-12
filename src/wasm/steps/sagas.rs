@@ -1,7 +1,8 @@
 //! Steps about sagas: `Start`, `Signal` and `Saga`.
 
 use super::{text, value};
-use crate::dynamic::{DynStory, Name, Val};
+use crate::block::Name;
+use crate::dynamic::{DynStory, Val};
 use crate::message::Defect;
 use crate::saga::{SagaExpected, SagaStatus};
 use crate::wasm::def::ModelDef;

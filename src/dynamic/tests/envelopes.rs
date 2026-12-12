@@ -2,9 +2,9 @@
 //! command that recorded their event and the flow it belongs to.
 
 use super::*;
-use alchemy_domain_test::driver::InMemory;
-use alchemy_domain_test::dynamic::{Check, DeliveryVal, FoldVal, TriggerVal};
-use alchemy_domain_test::view::To;
+use crate::driver::InMemory;
+use crate::dynamic::{Check, DeliveryVal, FoldVal, TriggerVal};
+use crate::view::To;
 
 /// A note of a model defined at run time: on an account, some text.
 #[derive(Clone, Debug, PartialEq)]
@@ -18,7 +18,7 @@ impl Message for Note {
     fn tag(&self) -> &str {
         self.tag
     }
-    fn seal(&mut self, _: &mut alchemy_domain_test::vault::Seal) {}
+    fn seal(&mut self, _: &mut crate::vault::Seal) {}
     fn unsealed(&self) -> Option<&str> {
         None
     }
@@ -39,7 +39,7 @@ fn account() -> Origin {
 /// Accounts that note what they are told; `Mirror` notes each note on a-1
 /// on the account its trigger's flow names, with the trigger's command;
 /// `Flows` keys each note by its flow and keeps the command it folded last.
-fn mirrored() -> alchemy_domain_test::model::Model {
+fn mirrored() -> crate::model::Model {
     let write = CommandSpec::new(
         "Write",
         |command: &Val| Ok(of_note(command)?.account.clone()),

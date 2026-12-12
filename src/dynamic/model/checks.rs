@@ -1,8 +1,9 @@
 //! The checks of the whole model, once every block is hosted: what a block
 //! names that is not the model's, names two blocks share, and cycles of views.
 
+use crate::block::{Name, Origin};
 use crate::definition::{Consumer, DefinitionProblem, MissingSource, OnAggregate};
-use crate::dynamic::{Key, Name, Origin, Wait};
+use crate::dynamic::{Key, Wait};
 use crate::model::ModelDef;
 use std::any::TypeId;
 use std::collections::BTreeSet;

@@ -14,13 +14,15 @@ use crate::aggregate::state_of;
 use crate::aggregate::{Aggregate, Ref};
 use crate::aggregate::{Command, Receipt, Refused, receipt};
 use crate::block::Block;
-use crate::dynamic::{Key, Name, StreamRef, Val};
+use crate::block::{Name, StreamRef};
+use crate::dynamic::{Key, Val};
+use crate::message::Defect;
 use crate::message::typed;
 use crate::rewrite::{
     CompactReceipt, Compaction, CompactionLossy, InvariantBroken, Rewrite, RewriteOptions,
     RewriteReceipt,
 };
-use crate::runtime::{Resource, die};
+use crate::runtime::{Resource, die, hold_turn, interrupt};
 use crate::saga::{Operation, Run, Saga, Signal, operation_ref};
 use crate::stream::{Entry, Stream};
 use crate::time::Timestamp;
@@ -246,6 +248,29 @@ impl Effects {
     /// In a saga: wait for the signal `S`, or `None` once `timeout` has passed on the clock.
     pub async fn wait_for<S: Signal>(&self, _: S, timeout: Duration) -> Option<S::Value> {
         self.signalled::<S>(Some(timeout)).await
+    }
+
+    /// Hold the task's turn while its host works: the future is pending
+    /// once, and nothing else runs until the task is polled again, which the
+    /// host arranges (it wakes the task's waker when its own work settles).
+    /// A policy or saga whose body runs in another language's event loop
+    /// holds its turn while that loop runs.
+    pub async fn hold(&self) {
+        hold_turn(self.runtime()).await;
+    }
+
+    /// End the task with a defect, as a call that dies does: the future
+    /// never completes, so it answers any type.
+    pub async fn defect<T>(&self, defect: impl Into<Defect>) -> T {
+        die(self.runtime(), defect).await
+    }
+
+    /// End the task interrupted (upstream's `Effect.interrupt`): a saga run
+    /// ends [`SagaStatus::Interrupted`](crate::saga::SagaStatus::Interrupted), and a policy's reaction fails, as
+    /// one waiting for a run that was interrupted does. The future never
+    /// completes, so it answers any type.
+    pub async fn interrupted<T>(&self) -> T {
+        interrupt(self.runtime()).await
     }
 }
 

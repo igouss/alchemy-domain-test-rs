@@ -7,14 +7,25 @@ mod hosting;
 mod reach;
 
 use super::{
-    AggregateSpec, CompactionSpec, DecisionSpec, Name, OperationSpec, PolicySpec, ProjectionSpec,
-    QuerySpec, RewriteSpec, SagaSpec, StreamSpec, ViewSpec,
+    AggregateSpec, CompactionSpec, DecisionSpec, OperationSpec, PolicySpec, ProjectionSpec,
+    QuerySpec, RewriteSpec, SagaSpec, StreamSpec, Val, ViewSpec,
 };
+use crate::block::Name;
 use crate::definition::DefinitionProblem;
-use crate::model::{ModelRule, Related, World, Written};
+use crate::model::{ModelRule, World, Written};
 use crate::verify::{RuleId, RuleKind};
 use std::any::TypeId;
 use std::rc::Rc;
+
+/// One instance a relation of a model defined at run time is given: its
+/// id and its state.
+#[derive(Clone, Copy, Debug)]
+pub struct Related<'a> {
+    /// The instance's id, as its stream is keyed.
+    pub id: &'a str,
+    /// Its state, of the aggregate's state type.
+    pub state: &'a Val,
+}
 
 /// One block of a model, as it was declared.
 enum Block {

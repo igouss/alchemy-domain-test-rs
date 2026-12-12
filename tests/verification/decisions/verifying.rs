@@ -192,8 +192,7 @@ impl Decision for Paying {
                     PurseEvent::Paid { amount: cmd.amount },
                     PurseEvent::Got { amount: cmd.amount },
                 ];
-                step.events().len() == 2
-                    && step.events_of(Purse) == paid
+                step.events_of(Purse) == paid
                     && step.get::<Payer>().is_some_and(|payer| payer.purse == cmd.from)
             }),
         )]

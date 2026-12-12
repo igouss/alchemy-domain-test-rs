@@ -164,7 +164,7 @@ impl<St: UnguardedStream> ValidatesStream<St> for St {
 /// read of it (of a view's state, `Val`, or a stream's latest entry,
 /// `EntryVal`): what [`View::validated_by`] and [`Stream::validated_by`]
 /// give a model to register.
-pub struct Validated<B, R> {
+pub(crate) struct Validated<B, R> {
     guard: ReadGuard<R>,
     block: PhantomData<fn() -> B>,
 }
@@ -185,8 +185,14 @@ impl<B, R> std::fmt::Debug for Validated<B, R> {
 /// implement one (the sealed-trait pattern: the trait is public, the module
 /// that holds it is not).
 pub(crate) mod sealed {
-    pub trait Lowers<Spec> {
-        fn lower(self) -> Spec;
+    use crate::dynamic::{StreamSpec, ViewSpec};
+
+    pub trait LowersView {
+        fn lower(self) -> ViewSpec;
+    }
+
+    pub trait LowersStream {
+        fn lower(self) -> StreamSpec;
     }
 }
 
@@ -201,14 +207,14 @@ pub(crate) mod sealed {
     label = "a view that guards its reads is registered with its validator",
     note = "a view that declares a `context` or a `rejection` judges its own reads (`impl ValidatesView<{Self}> for {Self}`), or comes with its validator: `.view({Self}.validated_by(make))`; one that declares neither says `impl UnguardedView for {Self} {{}}`"
 )]
-pub trait ViewRegistration: sealed::Lowers<ViewSpec> {}
+pub trait ViewRegistration: sealed::LowersView {}
 
-impl<T: sealed::Lowers<ViewSpec>> ViewRegistration for T {}
+impl<T: sealed::LowersView> ViewRegistration for T {}
 
 /// A view that judges its own reads, the one value every run shares: an
 /// [`UnguardedView`] has no validator to run, as upstream runs none for a
 /// view nothing guards and no layer validates.
-impl<V: View + ValidatesView<V>> sealed::Lowers<ViewSpec> for V {
+impl<V: View + ValidatesView<V>> sealed::LowersView for V {
     fn lower(self) -> ViewSpec {
         let view = Rc::new(self);
         let guard = view_guard::<V, V>(move |_| Rc::clone(&view));
@@ -216,7 +222,7 @@ impl<V: View + ValidatesView<V>> sealed::Lowers<ViewSpec> for V {
     }
 }
 
-impl<V: View> sealed::Lowers<ViewSpec> for Validated<V, Val> {
+impl<V: View> sealed::LowersView for Validated<V, Val> {
     fn lower(self) -> ViewSpec {
         view_spec::<V>().guarded(self.guard)
     }
@@ -231,12 +237,12 @@ impl<V: View> sealed::Lowers<ViewSpec> for Validated<V, Val> {
     label = "a stream that guards its reads is registered with its validator",
     note = "a stream that declares a `context` or a `rejection` judges its own reads (`impl ValidatesStream<{Self}> for {Self}`), or comes with its validator: `.stream({Self}.validated_by(make))`; one that declares neither says `impl UnguardedStream for {Self} {{}}`"
 )]
-pub trait StreamRegistration: sealed::Lowers<StreamSpec> {}
+pub trait StreamRegistration: sealed::LowersStream {}
 
-impl<T: sealed::Lowers<StreamSpec>> StreamRegistration for T {}
+impl<T: sealed::LowersStream> StreamRegistration for T {}
 
 /// A stream that judges its own reads, as a view that does is lowered.
-impl<St: Stream + ValidatesStream<St>> sealed::Lowers<StreamSpec> for St {
+impl<St: Stream + ValidatesStream<St>> sealed::LowersStream for St {
     fn lower(self) -> StreamSpec {
         let stream = Rc::new(self);
         let guard = stream_guard::<St, St>(move |_| Rc::clone(&stream));
@@ -244,7 +250,7 @@ impl<St: Stream + ValidatesStream<St>> sealed::Lowers<StreamSpec> for St {
     }
 }
 
-impl<St: Stream> sealed::Lowers<StreamSpec> for Validated<St, EntryVal> {
+impl<St: Stream> sealed::LowersStream for Validated<St, EntryVal> {
     fn lower(self) -> StreamSpec {
         stream_spec::<St>().guarded(self.guard)
     }

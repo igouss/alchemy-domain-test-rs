@@ -1,4 +1,10 @@
-//! What every block of a model is: named once, by its type.
+//! What every block of a model is: named once, by its type; and the streams of its instances.
+
+mod name;
+mod stream;
+
+pub use name::Name;
+pub use stream::{Origin, StreamRef};
 
 /// Implements [`Block`](trait@Block): the block is named after its type,
 /// unless `#[block(name = "..")]` gives it another name (a stored name, kept

@@ -7,7 +7,9 @@ mod sagas;
 
 pub(crate) use sagas::ActiveRun;
 
-use crate::dynamic::{Key, RunCause, Val};
+#[cfg(any(test, feature = "wasm"))]
+use crate::dynamic::RunCause;
+use crate::dynamic::{Key, Val};
 use crate::message::{Defect, Message};
 use crate::model::{ModelDef, NotInModel, Services};
 use crate::rewrite::{
@@ -102,6 +104,7 @@ pub(crate) struct Within {
     /// ([`Effects::in_span`]): what is started from here continues it instead.
     pub host: Option<SpanContext>,
     /// In a saga run: the span that started it, which the run's span links to.
+    #[cfg(any(test, feature = "wasm"))]
     pub cause: Option<SpanContext>,
     /// The correlation id of what it reacts to, or of the run; `None`: each
     /// command it sends starts a flow of its own.
@@ -158,7 +161,8 @@ impl Effects {
     /// ([`SagaSpec::observes_runs`](crate::dynamic::SagaSpec::observes_runs))
     /// to trace it with. `None` outside a saga run.
     #[must_use]
-    pub fn run_cause(&self) -> Option<RunCause> {
+    #[cfg(any(test, feature = "wasm"))]
+    pub(crate) fn run_cause(&self) -> Option<RunCause> {
         self.run.as_ref()?;
         Some(RunCause {
             correlation_id: self.within.correlation.as_deref()?.to_string(),

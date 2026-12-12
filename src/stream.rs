@@ -3,10 +3,11 @@
 //! Stream.ts).
 
 use crate::block::Block;
+use crate::block::Name;
 use crate::context::Context;
-use crate::dynamic::{EntryVal, Name, StreamSpec, Val};
+use crate::dynamic::{EntryVal, StreamSpec, Val};
 use crate::message::Message;
-use crate::read::{Validated, ValidatesStream, stream_guard};
+use crate::read::{StreamRegistration, Validated, ValidatesStream, stream_guard};
 use crate::resources::Resources;
 use crate::runtime::DeliveryId;
 use crate::time::Timestamp;
@@ -82,11 +83,11 @@ pub trait Stream: Block + 'static {
     fn validated_by<H: ValidatesStream<Self>>(
         self,
         make: impl Fn(&mut Resources) -> H + 'static,
-    ) -> Validated<Self, EntryVal>
+    ) -> impl StreamRegistration
     where
         Self: Sized,
     {
-        Validated::new(stream_guard(move |resources| Rc::new(make(resources))))
+        Validated::<Self, EntryVal>::new(stream_guard(move |resources| Rc::new(make(resources))))
     }
 }
 
@@ -174,7 +175,7 @@ impl StreamWrites {
     }
 
     /// [`append`](Self::append), to a stream as a model defined at run time names it.
-    pub fn append_to(&mut self, stream: &StreamSpec, event: Val) -> &mut Self {
+    pub(crate) fn append_to(&mut self, stream: &StreamSpec, event: Val) -> &mut Self {
         self.pending.push(Write::Append { stream: stream.clone(), event });
         self
     }
@@ -195,7 +196,7 @@ impl StreamWrites {
     }
 
     /// [`replace`](Self::replace), on a stream as a model defined at run time names it.
-    pub fn replace_in(&mut self, stream: &StreamSpec, events: Vec<Val>) -> &mut Self {
+    pub(crate) fn replace_in(&mut self, stream: &StreamSpec, events: Vec<Val>) -> &mut Self {
         self.pending.push(Write::Replace { stream: stream.clone(), events });
         self
     }

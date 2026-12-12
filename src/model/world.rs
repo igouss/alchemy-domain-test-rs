@@ -1,7 +1,11 @@
 use crate::aggregate::state_of;
 use crate::aggregate::{Aggregate, Ref};
-use crate::dynamic::{Key, Name, Val};
-use crate::model::{ModelDef, NotInModel, Related};
+use crate::block::Name;
+use crate::dynamic::Key;
+use crate::dynamic::Related;
+#[cfg(any(test, feature = "wasm"))]
+use crate::dynamic::Val;
+use crate::model::{ModelDef, NotInModel};
 use crate::runtime::{Inner, RunKey};
 use crate::saga::{Saga, SagaStatus, saga_status};
 use crate::stream::{Entry, Stream};
@@ -144,7 +148,8 @@ impl<'a> World<'a> {
     /// Every instance of the aggregate `aggregate` that recorded something,
     /// in the order each first did, with its state: for a model defined at
     /// run time, whose aggregates have no Rust type.
-    pub fn aggregate_states(
+    #[cfg(any(test, feature = "wasm"))]
+    pub(crate) fn aggregate_states(
         &self,
         aggregate: &str,
     ) -> impl Iterator<Item = (&'a str, &'a Val)> + 'a {
@@ -208,7 +213,8 @@ impl<'a> World<'a> {
 
     /// Every key of the view `view` that an event reached, in key order,
     /// with its state: for a model defined at run time.
-    pub fn view_states(&self, view: &str) -> impl Iterator<Item = (&'a str, &'a Val)> + 'a {
+    #[cfg(feature = "wasm")]
+    pub(crate) fn view_states(&self, view: &str) -> impl Iterator<Item = (&'a str, &'a Val)> + 'a {
         let held = self.held(self.model.view_of(&Key::named(view.to_string()))).is_some();
         let view = view.to_string();
         self.inner

@@ -9,10 +9,9 @@
 
 use crate::aggregate::{Aggregate, Envelope};
 use crate::block::Block;
+use crate::block::{Name, StreamRef};
 use crate::definition::BlockKind;
-use crate::dynamic::{
-    BatchVal, CompactionHandler, CompactionSpec, Fault, Name, RewriteSpec, StreamRef, Val,
-};
+use crate::dynamic::{BatchVal, CompactionHandler, CompactionSpec, Fault, RewriteSpec, Val};
 use crate::message::{Defect, Message, Variants, typed};
 use crate::resources::Resources;
 use std::fmt;

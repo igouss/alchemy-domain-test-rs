@@ -10,7 +10,7 @@ mod reads;
 mod revisions;
 mod sagas;
 
-use crate::dynamic::StreamRef;
+use crate::block::StreamRef;
 use crate::host::{BuildError, Caller, Host};
 use crate::telemetry::SpanContext;
 use crate::wasm::adapters;

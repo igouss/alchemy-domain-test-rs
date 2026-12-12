@@ -134,10 +134,8 @@ let counted = AppDriver::<TodoApp>::new(Storage::CountedTable);  // the store th
   (`AppDriver::new(config)`: a database's address, a pool, a fixture; `()` for an app that needs none), and
   fails the story before any step when it cannot. <!-- test: tests/stories/specs/drivers.rs::a_session_that_cannot_start_fails_before_any_step --> <!-- test: tests/stories/specs/drivers.rs::each_run_starts_a_fresh_session --> <!-- test: tests/stories/specs/drivers.rs::an_app_starts_each_run_from_the_configuration_its_driver_holds --> An app that does not control its clock leaves
   `set_clock` and `advance` out: a story's `clock` or `advance` step fails on it, saying so. <!-- test: tests/stories/specs/drivers.rs::an_app_that_does_not_control_its_clock_fails_a_clock_step --> `AppDriver<A>`
-  runs it as a `Driver`, the erased seam every story and verification runs on: it starts a session per run
-  (`start`), sends a command (`send`), asks a query (`query`, for a page when it is paged), each named by a
-  `dynamic::Key`, and may set or move the clock; each operation is a future, and ends as an `Exit` (`Die` for
-  a defect: a command the app does not list, a broken transport). <!-- test: tests/stories/specs/drivers.rs::a_command_or_a_query_the_app_does_not_list_dies_naming_it --> Any model is a driver as it is:
+  runs it as a `Driver`, the seam every story and verification runs on, which only this crate implements: a
+  command or a query the app does not list, or a broken transport, dies with a defect. <!-- test: tests/stories/specs/drivers.rs::a_command_or_a_query_the_app_does_not_list_dies_naming_it --> Any model is a driver as it is:
   `InMemory::new(model)` runs it in memory, so one story holds of both. <!-- test: tests/verification/todo/specs.rs::the_event_sourced_todo_list_holds_the_same_stories -->
 - **Stories of what a client sees.** A `Story` of what a client does and sees runs on any driver: `when(c)` with
   `replied(r)` / `rejected(r)` (typed against the last `when`; a rejection no step asserts fails the story),
@@ -177,7 +175,7 @@ Query: TodoCounts(())
 ```
 
   `DynStory` (module `dynamic`) is its erased face, naming commands and queries by name, for a system defined at
-  run time (`DynStory::black_box()` asserts what a client sees, `DynStory::new()` all a model's story does). <!-- test: tests/stories/specs/drivers.rs::a_dynamic_story_names_what_it_sends_and_asks --> <!-- test: tests/platform/dynamic/stories.rs::a_black_box_story_asserts_what_a_client_sees_and_a_whole_one_every_committed_event -->
+  run time (`DynStory::black_box()` asserts what a client sees, `DynStory::new()` all a model's story does). <!-- test: src/driver/tests.rs::a_dynamic_story_names_what_it_sends_and_asks --> <!-- test: src/dynamic/tests/stories.rs::a_black_box_story_asserts_what_a_client_sees_and_a_whole_one_every_committed_event -->
   Either writes itself back as its steps (`Display`), each value in its `Debug` form. <!-- test: tests/stories/specs/reports.rs::a_story_writes_itself_back_as_its_steps -->
 
 Verifying a driver, and holding a service to a model as its reference, is in [Verifying a driver](verifying-a-driver.md).

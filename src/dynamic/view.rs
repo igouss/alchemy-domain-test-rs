@@ -2,8 +2,9 @@
 //! aggregates and of other views, and emitting events of their own.
 
 use super::declared::Tags;
-use super::{Fault, Name, Origin, ReadGuard, StreamRef, Val};
+use super::{Fault, ReadGuard, Val};
 use crate::aggregate::Envelope;
+use crate::block::{Name, Origin, StreamRef};
 use crate::view::To;
 use std::any::TypeId;
 use std::rc::Rc;

@@ -22,7 +22,7 @@ pub(crate) use revisions::{CompactionDef, RewriteDef};
 pub(crate) use sagas::SagaDef;
 pub(crate) use views::ViewDef;
 
-use crate::dynamic::{Name, Origin, StreamRef};
+use crate::block::{Name, Origin, StreamRef};
 use crate::wasm::js::{self, get, invalid, not_ported};
 use crate::wasm::spec;
 use aggregates::read_aggregates;

@@ -2,7 +2,8 @@
 
 use super::{services, snapshot, threw};
 use crate::aggregate::Cx;
-use crate::dynamic::{Fault, Name};
+use crate::block::Name;
+use crate::dynamic::Fault;
 use crate::wasm::def::{DecisionDef, ModelDef};
 use crate::wasm::js::{self, get, invalid};
 use crate::wasm::telemetry;

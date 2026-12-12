@@ -1,10 +1,11 @@
 //! Building a model of specs: each block hosted in the order it was declared,
 //! then the whole checked.
 
+use crate::block::{Name, Origin};
 use crate::definition::{BlockKind, Consumer, DefinitionError, DefinitionProblem};
 use crate::dynamic::{
-    AggregateSpec, CompactionSpec, DecisionSpec, Key, Name, OperationSpec, Origin, PolicySpec,
-    ProjectionSpec, QuerySpec, RewriteSpec, SagaSpec, StreamSpec, ViewSpec,
+    AggregateSpec, CompactionSpec, DecisionSpec, Key, OperationSpec, PolicySpec, ProjectionSpec,
+    QuerySpec, RewriteSpec, SagaSpec, StreamSpec, ViewSpec,
 };
 use crate::model::{DecidedBy, Decider, Decides, Model, ModelDef, ModelRule};
 use std::rc::Rc;

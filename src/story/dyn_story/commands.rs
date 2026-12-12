@@ -1,7 +1,8 @@
 //! A dynamic story's steps about commands: `given` history, `when`, `then`,
 //! `rejected` and `replied`.
 
-use crate::dynamic::{StreamRef, Val};
+use crate::block::StreamRef;
+use crate::dynamic::Val;
 use crate::runtime::{Cause, Run};
 use crate::story::{
     Carried, Expected, ExpectedEvents, IntoExpected, Sending, Step, StreamId, summarize_all,

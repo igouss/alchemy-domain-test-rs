@@ -24,7 +24,7 @@ pub use crate::definition::{
 };
 pub use crate::resources::Resources;
 pub use builder::ModelBuilder;
-pub use relation::{Instance, Over, Related};
+pub use relation::{Instance, Over};
 pub use world::World;
 pub use written::Written;
 
@@ -33,10 +33,11 @@ mod relation;
 mod world;
 mod written;
 
+use crate::block::{Name, Origin};
 use crate::context::ContextKey;
 use crate::dynamic::{
-    AggregateSpec, CompactionSpec, DecisionSpec, Key, Name, OperationSpec, Origin, PolicySpec,
-    ProjectionSpec, QuerySpec, RewriteSpec, SagaSpec, ServiceKey, StreamSpec, ViewSpec,
+    AggregateSpec, CompactionSpec, DecisionSpec, Key, OperationSpec, PolicySpec, ProjectionSpec,
+    QuerySpec, RewriteSpec, SagaSpec, ServiceKey, StreamSpec, ViewSpec,
 };
 use crate::verify::{RuleId, RuleKind};
 use std::any::{Any, TypeId};
@@ -296,13 +297,8 @@ impl Services {
 
     /// The service provided under a key, whatever its type.
     #[must_use]
-    pub fn service(&self, key: &ServiceKey) -> Option<&dyn Any> {
+    pub(crate) fn service(&self, key: &ServiceKey) -> Option<&dyn Any> {
         self.0.get(key).map(|value| &**value)
-    }
-
-    /// Every service provided, with its key, in no particular order.
-    pub fn services(&self) -> impl Iterator<Item = (&ServiceKey, &dyn Any)> {
-        self.0.iter().map(|(key, value)| (key, &**value))
     }
 
     /// Those of these services under a key `keep` takes.
@@ -328,7 +324,7 @@ impl Services {
     /// (replacing an earlier one under it): how a host whose services are
     /// named at run time provides one.
     #[must_use]
-    pub fn with_named(mut self, name: Name, value: Rc<dyn Any>) -> Self {
+    pub(crate) fn with_named(mut self, name: Name, value: Rc<dyn Any>) -> Self {
         self.insert(ServiceKey::Named(name), value);
         self
     }

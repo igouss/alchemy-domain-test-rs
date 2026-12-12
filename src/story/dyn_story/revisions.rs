@@ -1,10 +1,11 @@
 //! A dynamic story's steps that revise recorded events: `rewrite` and
-//! `compact`, loud or [`quietly`](DynStory::quietly).
+//! `compact`.
 
-use crate::dynamic::{Key, Name, StreamRef, Val};
+use crate::block::{Name, StreamRef};
+use crate::dynamic::{Key, Val};
 use crate::rewrite::RewriteOptions;
 use crate::runtime::{RewriteRun, Run};
-use crate::story::{Quietly, Revising, Step, StreamId, summarize};
+use crate::story::{Revising, Step, StreamId, summarize};
 use std::rc::Rc;
 
 use super::DynStory;
@@ -98,41 +99,5 @@ impl DynStory {
             }),
             quietly,
         })
-    }
-
-    /// The next step, a rewrite or a compaction, done quietly (upstream's
-    /// `quietly`): the `then`s after it see nothing of it, neither the
-    /// events it changed nor a roll-up, as if it had always been so.
-    pub fn quietly(self) -> Quietly<DynStory> {
-        Quietly(self)
-    }
-}
-
-impl Quietly<DynStory> {
-    /// [`DynStory::rewrite`], quietly.
-    pub fn rewrite(self, stream: &StreamRef, rewrite: impl Into<Name>, input: Val) -> DynStory {
-        self.rewrite_with(stream, rewrite, input, RewriteOptions::default())
-    }
-
-    /// [`DynStory::rewrite_with`], quietly.
-    pub fn rewrite_with(
-        self,
-        stream: &StreamRef,
-        rewrite: impl Into<Name>,
-        input: Val,
-        options: RewriteOptions,
-    ) -> DynStory {
-        self.0.rewrite_on(RewriteStep {
-            stream: StreamId::named(stream),
-            key: Key::named(rewrite),
-            input,
-            options,
-            quietly: true,
-        })
-    }
-
-    /// [`DynStory::compact`], quietly.
-    pub fn compact(self, stream: &StreamRef, compaction: impl Into<Name>) -> DynStory {
-        self.0.compact_on(StreamId::named(stream), Key::named(compaction), true)
     }
 }

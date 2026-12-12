@@ -1,7 +1,7 @@
 //! The decisions, and the aggregates each reads.
 
 use super::aggregates::optional_tags;
-use crate::dynamic::Name;
+use crate::block::Name;
 use crate::wasm::js::{self, get, invalid};
 use js_sys::Function;
 use wasm_bindgen::{JsCast, JsValue};

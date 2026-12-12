@@ -4,8 +4,9 @@
 use crate::aggregate::Command;
 use crate::aggregate::{Aggregate, Cx, Ref};
 use crate::block::Block;
+use crate::block::Name;
 use crate::context::{Context, sent_without};
-use crate::dynamic::{DecisionSpec, Fault, Name, ReadsVal, Recorded, SlotVal, StepVal, Val};
+use crate::dynamic::{DecisionSpec, Fault, ReadsVal, Recorded, SlotVal, StepVal, Val};
 use crate::message::typed;
 use crate::model::{Services, Written};
 use std::any::TypeId;
@@ -119,12 +120,6 @@ impl<D: Decision> DecisionStep<'_, D> {
         self.command
     }
 
-    /// Every event it recorded, on any instance, in the order recorded.
-    #[must_use]
-    pub fn events(&self) -> &[Val] {
-        self.events
-    }
-
     /// A request context the command was sent with (its middleware's, or a
     /// story's `provide`): `None` without one, as for a command that does not
     /// declare it. `decide` reads what its command declares with [`Cx::context`].
@@ -177,7 +172,8 @@ use sealed::Slots;
 mod reading {
     use super::Slot;
     use crate::aggregate::Aggregate;
-    use crate::dynamic::{Fault, Name, SlotVal};
+    use crate::block::Name;
+    use crate::dynamic::{Fault, SlotVal};
     use crate::message::typed;
     use std::any::TypeId;
     use std::marker::PhantomData;

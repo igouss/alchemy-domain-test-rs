@@ -3,7 +3,8 @@
 //! say: the task dies when it does not.
 
 use super::fx::Revision;
-use crate::dynamic::{Name, Val};
+use crate::block::Name;
+use crate::dynamic::Val;
 use crate::effects::Effects;
 use crate::wasm::def::ModelDef;
 use crate::wasm::shapes::{self, failed, ok};

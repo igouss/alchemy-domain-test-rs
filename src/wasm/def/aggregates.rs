@@ -1,7 +1,7 @@
 //! The aggregates, and the commands each takes.
 
 use super::Callback;
-use crate::dynamic::Name;
+use crate::block::Name;
 use crate::wasm::js::{self, get, invalid};
 use crate::wasm::value::JsVal;
 use js_sys::{Function, Object};

@@ -59,7 +59,7 @@ Story::new()
   projection's stream. <!-- test: tests/history/vault/sealing.rs::a_plain_value_that_reaches_an_event_outside_a_command_is_never_stored --> <!-- test: tests/history/vault/notebooks.rs::an_event_that_holds_a_value_made_plain_outside_a_command_is_never_stored --> What recorded it dies with `Unsealed: AddressSet holds a value for c-1 that was never
   sealed: seal it with the Vault, or send it in a command`, rendered as an undeclared event is: `When: Unsealed:
   ...`, `Given: ...`, `Rewrite: ...`, `Compact: ...`, a policy's or projection's `... died: Unsealed: ...`, a
-  saga's run that dies with it, a view's `a policy or projection failed: Unsealed: ...`. <!-- test: tests/platform/dynamic/sealing.rs::a_plain_value_anywhere_but_a_command_is_never_stored --> <!-- test: tests/history/vault/notebooks.rs::a_saga_whose_command_records_a_plain_value_dies -->
+  saga's run that dies with it, a view's `a policy or projection failed: Unsealed: ...`. <!-- test: src/dynamic/tests/sealing.rs::a_plain_value_anywhere_but_a_command_is_never_stored --> <!-- test: tests/history/vault/notebooks.rs::a_saga_whose_command_records_a_plain_value_dies -->
 - **The story's vault** is upstream's `VaultTest`: it encrypts nothing, so a value always seals the same way and a
   story expects it with `Sealed::in_test(subject, value)`. <!-- test: tests/history/vault/sealing.rs::the_test_vault_seals_the_same_value_the_same_way_and_shreds --> A `Sealed` shows how it is held:
   `Sealed { subject: "c-1", clear: "1 Main St" }`, or `plain` before a command carried it in. <!-- test: tests/history/vault/server_code.rs::a_sealed_value_shows_its_subject_and_how_it_is_held -->

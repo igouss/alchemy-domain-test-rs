@@ -5,10 +5,12 @@
 //! may ask, then reads, scoped to what the caller may see.
 
 use crate::block::Block;
+use crate::block::Name;
 use crate::context::{Context, ContextKey, asked_without};
+#[cfg(feature = "wasm")]
+use crate::dynamic::ServiceKey;
 use crate::dynamic::{
-    AnswerPage, Fault, Name, PageVal, PagedQueryHandler, QueryHandler, QuerySpec, ServiceKey, Val,
-    Wait,
+    AnswerPage, Fault, PageVal, PagedQueryHandler, QueryHandler, QuerySpec, Val, Wait,
 };
 use crate::message::{Defect, Exit};
 use crate::message::{Matches, Message};
@@ -21,7 +23,9 @@ use crate::telemetry::{self, ActiveSpan, AttributeValue, SpanContext};
 use crate::time::Timestamp;
 use crate::vault::Sealed;
 use crate::view::View;
-use std::any::{Any, TypeId};
+#[cfg(feature = "wasm")]
+use std::any::Any;
+use std::any::TypeId;
 use std::fmt;
 use std::rc::Rc;
 
@@ -340,7 +344,8 @@ impl<'a, X: Context> Ask<'a, X> {
     /// The service provided under `name`, whatever its type: how a host
     /// whose services are named at run time reads one.
     #[must_use]
-    pub fn named(&self, name: &Name) -> Option<&dyn Any> {
+    #[cfg(feature = "wasm")]
+    pub(crate) fn named(&self, name: &Name) -> Option<&dyn Any> {
         self.services.service(&ServiceKey::Named(name.clone()))
     }
 

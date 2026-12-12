@@ -4,8 +4,9 @@
 
 use crate::aggregate::Ref;
 use crate::block::Block;
+use crate::block::Name;
 use crate::dynamic::{
-    Fault, Name, PolicyHandler, PolicySourceSpec, PolicySpec, Reaction, TriggerVal, Val,
+    Fault, PolicyHandler, PolicySourceSpec, PolicySpec, Reaction, TriggerVal, Val,
 };
 use crate::effects::Effects;
 use crate::message::typed;

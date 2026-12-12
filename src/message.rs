@@ -369,7 +369,7 @@ impl Defect {
     }
 
     /// A defect that is `value`, as a model defined at run time holds it.
-    pub fn with_val(message: impl Into<String>, value: Val) -> Defect {
+    pub(crate) fn with_val(message: impl Into<String>, value: Val) -> Defect {
         Defect { message: message.into(), value: Some(value) }
     }
 
@@ -383,12 +383,6 @@ impl Defect {
     #[must_use]
     pub fn value<T: 'static>(&self) -> Option<&T> {
         self.value.as_ref()?.downcast_ref()
-    }
-
-    /// The value it died with, if it died with one.
-    #[must_use]
-    pub fn val(&self) -> Option<&Val> {
-        self.value.as_ref()
     }
 }
 
@@ -465,7 +459,7 @@ impl<T, E> Exit<T, E> {
 
 impl<T: Message, E: Message> Exit<T, E> {
     /// The same ending, its output and error as the runtime holds them.
-    pub fn erased(self) -> Exit<Val, Val> {
+    pub(crate) fn erased(self) -> Exit<Val, Val> {
         self.map(Val::new).map_err(Val::new)
     }
 }

@@ -3,8 +3,9 @@
 
 use super::{crud_bank, open};
 use crate::snapshot::assert_snapshot;
+use alchemy_domain_test::block::StreamRef;
 use alchemy_domain_test::driver::{App, AppDriver, Asks, Sends};
-use alchemy_domain_test::dynamic::{Check, DynStory, OperationRef, StreamRef, Val};
+use alchemy_domain_test::dynamic::{Check, DynStory, OperationRef, Val};
 use alchemy_domain_test::message::Matches;
 use alchemy_domain_test::model::Services;
 use alchemy_domain_test::prelude::*;

@@ -1,4 +1,4 @@
-use crate::dynamic::Name;
+use crate::block::Name;
 use crate::wasm::js::{self, get};
 use js_sys::Function;
 use wasm_bindgen::JsValue;

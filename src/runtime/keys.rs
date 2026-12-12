@@ -1,6 +1,6 @@
 //! What the runtime keeps its runs, signals and schedules by.
 
-use crate::dynamic::{Name, StreamRef};
+use crate::block::{Name, StreamRef};
 use std::fmt;
 
 /// One run of a saga: the saga, and the key it runs under.

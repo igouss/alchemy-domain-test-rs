@@ -1,7 +1,6 @@
 use crate::aggregate::Envelope;
-use crate::dynamic::{
-    AggregateSpec, Name, Origin, StepVal, StreamRef, TransitionSpec, Unstorable, Val,
-};
+use crate::block::{Name, Origin, StreamRef};
+use crate::dynamic::{AggregateSpec, StepVal, TransitionSpec, Unstorable, Val};
 use crate::model::{ModelDef, NotInModel, World};
 use crate::stream::{Entry, Stream, entries_of};
 use crate::view::View;

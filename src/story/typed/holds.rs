@@ -1,7 +1,7 @@
 //! A story's `holds` steps: a named check of what the system holds, which
 //! reads it through its queries, as a driver verification's invariant does.
 
-use crate::dynamic::Name;
+use crate::block::Name;
 use crate::story::{AsProvided, Probe, Step, Story, Violation, as_provided, probe_check};
 
 impl<R, L, X: 'static> Story<R, L, X> {

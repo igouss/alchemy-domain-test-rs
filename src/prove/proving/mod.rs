@@ -7,7 +7,8 @@
 mod command;
 mod confirm;
 
-use crate::aggregate::{Aggregate, Command, Cx, Handles, Invariant, Step, StepInputs, Transition};
+use crate::aggregate::rules::StepInputs;
+use crate::aggregate::{Aggregate, Command, Cx, Handles, Invariant, Step, Transition};
 use crate::context::{
     ContextKey, EachSymbolicContext, MakeContext, RequestContext, SymbolicContext,
 };

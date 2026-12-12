@@ -1,7 +1,9 @@
 //! The model, run in memory: the driver every story runs on.
 
 use crate::context::ContextKey;
-use crate::dynamic::{Halt, Key, OperationAdapter, OperationKey, OperationRef, Val};
+use crate::dynamic::{Halt, Key, OperationKey, Val};
+#[cfg(any(test, feature = "wasm"))]
+use crate::dynamic::{OperationAdapter, OperationRef};
 use crate::host::{Caller, Host, QueryError, SendError, SendOptions};
 use crate::message::{Defect, Exit};
 use crate::model::{Model, Services};
@@ -15,7 +17,8 @@ use std::future::{Future, ready};
 use std::rc::Rc;
 use std::time::Duration;
 
-use super::{Driver, DriverFuture};
+use super::DriverFuture;
+use super::sealed::Drives;
 
 /// A [`Model`] run in memory, as upstream's `Story.make(Model, { layer,
 /// stub })` runs it: policies, sagas and views run for real, calls to the
@@ -61,7 +64,7 @@ use super::{Driver, DriverFuture};
 /// }
 /// ```
 ///
-/// As a [`Driver`] taken one command at a time (by
+/// As a [`Driver`](super::Driver) taken one command at a time (by
 /// [`Verify::driver`](crate::verify::Verify::driver)), each session is a
 /// fresh [`Host`] of the model, with the same adapters, telemetry and
 /// rules. A command is sent to what decides it, by its type (or, for a
@@ -137,14 +140,20 @@ impl InMemory {
     /// Fake an external operation of a model defined at run time: each call
     /// to it waits until the story answers it with `succeed`, `fail` or `die`.
     #[must_use]
-    pub fn stub_operation(self, operation: &OperationRef) -> InMemory {
+    #[cfg(any(test, feature = "wasm"))]
+    pub(crate) fn stub_operation(self, operation: &OperationRef) -> InMemory {
         self.wired(|wiring| wiring.stub(operation.key.clone()))
     }
 
     /// Run an external operation of a model defined at run time for real,
     /// through this adapter (see [`OperationAdapter`]).
     #[must_use]
-    pub fn adapt_operation(self, operation: &OperationRef, adapter: OperationAdapter) -> InMemory {
+    #[cfg(any(test, feature = "wasm"))]
+    pub(crate) fn adapt_operation(
+        self,
+        operation: &OperationRef,
+        adapter: OperationAdapter,
+    ) -> InMemory {
         self.wired(|wiring| wiring.adapt(operation.key.clone(), adapter))
     }
 
@@ -209,7 +218,7 @@ impl InMemory {
 /// Only the model in memory runs a story that looks inside it.
 impl Runs<WhiteBox> for InMemory {}
 
-impl Driver for InMemory {
+impl Drives for InMemory {
     type Session = Host;
 
     fn start(&self) -> DriverFuture<'_, Result<Host, Defect>> {

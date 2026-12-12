@@ -1,11 +1,12 @@
 //! What a sequence did, kept as it was done, and the story that does it
 //! again: a counterexample to paste and run.
 
-use crate::dynamic::{ClockAt, Key, Val};
+use crate::dynamic::{Key, Val};
 use crate::message::Exit;
 use crate::story::{
     Check, DynStory, Expecting, QueryExpect, QueryStep, Sending, Step, answered, checked,
 };
+use crate::time::ClockAt;
 use crate::time::Timestamp;
 use std::rc::Rc;
 

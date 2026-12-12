@@ -4,7 +4,7 @@
 use crate::aggregate::Aggregate;
 use crate::aggregate::aggregate_spec;
 use crate::decision::{Decision, decision_spec};
-use crate::dynamic::ModelSpec;
+use crate::dynamic::{ModelSpec, Related};
 use crate::policy::Policy;
 use crate::policy::policy_spec;
 use crate::projection::{Projection, projection_spec};
@@ -13,7 +13,7 @@ use crate::read::{StreamRegistration, ViewRegistration};
 use crate::rewrite::{Compaction, Compacts, Rewrite, compaction_spec, rewrite_spec};
 use crate::saga::{Executes, Saga, saga_spec};
 
-use super::{DefinitionError, DefinitionProblem, Model, Over, Related, Resources, World, Written};
+use super::{DefinitionError, DefinitionProblem, Model, Over, Resources, World, Written};
 
 /// A model being declared. `build` checks the declaration.
 #[must_use = "a model is declared for nothing until it is built: end it with .build()"]

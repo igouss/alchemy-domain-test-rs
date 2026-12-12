@@ -3,7 +3,7 @@
 use super::{
     BlockKind, Consumer, DefinitionError, DefinitionProblem, MissingSource, NotInModel, OnAggregate,
 };
-use crate::dynamic::Origin;
+use crate::block::Origin;
 use crate::model::Decider;
 use alchemy_domain_derive::story;
 

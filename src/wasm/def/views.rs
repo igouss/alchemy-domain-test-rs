@@ -1,5 +1,5 @@
 use super::{Handlers, Sources};
-use crate::dynamic::{Name, Origin};
+use crate::block::{Name, Origin};
 use crate::wasm::js::{self, get, invalid};
 use crate::wasm::value::JsVal;
 use wasm_bindgen::JsValue;

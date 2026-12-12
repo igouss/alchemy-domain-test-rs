@@ -34,7 +34,7 @@
 //! | [`projection`] | projections, which consume events into a store they own: `Projection`, `Projects` |
 //! | [`stream`] | keyed, append-only logs a projection writes and clients read: `Stream`, `Entry`, `StreamWrites` |
 //! | [`query`] | questions answered from a projection's store: `Query`, `Answers`, `AnswersPages`, `PagedQuery` |
-//! | [`read`] | who reads a view or a stream: `ValidatesView`, `ValidatesStream`, `UnguardedView`, `UnguardedStream`, `Validated`, `ReadRequest` |
+//! | [`read`] | who reads a view or a stream: `ValidatesView`, `ValidatesStream`, `UnguardedView`, `UnguardedStream`, `ReadRequest` |
 //! | [`rewrite`] | rewrites and compactions of recorded events |
 //! | [`model`] | the model and its declaration: `Model`, `ModelBuilder`, `World`, `Resources`, `Services`, definition errors |
 //! | [`message`] | the values blocks exchange (`Message`, `Matches`, `Redacted`, `Never`), some variants of an event type (`Variants`, [`variants!`], and the `VariantTags` it checks them against), and how a handler ends (`Exit`, `Defect`) |

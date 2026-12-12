@@ -1,7 +1,8 @@
 //! Rewrites and compactions through a host.
 
 use super::JsHost;
-use crate::dynamic::{Name, Val};
+use crate::block::Name;
+use crate::dynamic::Val;
 use crate::host::{CompactError, NotRewritten, RewriteError};
 use crate::rewrite::RewriteReceipt;
 use crate::wasm::js::{self, get};

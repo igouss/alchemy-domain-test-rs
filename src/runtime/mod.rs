@@ -2,7 +2,8 @@
 //! policies and sagas as tasks it runs one unit at a time, in an order the
 //! story picks.
 
-use crate::dynamic::{Name, OperationRef, StreamRef, Val};
+use crate::block::{Name, StreamRef};
+use crate::dynamic::{OperationRef, Val};
 use crate::message::{Defect, Exit};
 use std::cell::RefCell;
 use std::fmt::Debug;

@@ -1,16 +1,15 @@
 //! What a host's handler calls, rewrites and compacts through effects in a
 //! span of its own continues that span, as what it sends and schedules does.
 
-use super::dynamic::{Value, accounts_with, host_span};
 use super::*;
-use alchemy_domain_test::dynamic::{
-    BatchVal, Check, CompactionHandler, CompactionSpec, DynStory, Fault, Name, OperationRef,
-    OperationSpec, Origin, PolicyHandler, PolicySourceSpec, PolicySpec, RewriteSpec, StreamRef,
-    Val,
+use crate::block::{Name, Origin, StreamRef};
+use crate::dynamic::{
+    BatchVal, Check, CompactionHandler, CompactionSpec, DynStory, Fault, OperationRef,
+    OperationSpec, PolicyHandler, PolicySourceSpec, PolicySpec, RewriteSpec, Val,
 };
-use alchemy_domain_test::message::Defect;
-use alchemy_domain_test::rewrite::RewriteOptions;
-use alchemy_domain_test::telemetry::SpanKind;
+use crate::message::Defect;
+use crate::rewrite::RewriteOptions;
+use crate::telemetry::SpanKind;
 use std::rc::Rc;
 
 #[test]

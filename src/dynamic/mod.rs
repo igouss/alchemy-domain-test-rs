@@ -3,8 +3,8 @@
 //! lowers into it; a model defined at run time (by a binding to another
 //! language) is built in it directly.
 //!
-//! Values are [`Val`]s, blocks are named by [`Name`]s, streams are
-//! [`StreamRef`]s, and a host callback that fails returns a [`Fault`].
+//! Values are [`Val`]s, blocks are named by [`Name`](crate::block::Name)s, streams are
+//! [`StreamRef`](crate::block::StreamRef)s, and a host callback that fails returns a [`Fault`].
 //!
 //! # Names
 //!
@@ -22,15 +22,11 @@
 //!   [`BatchVal`], [`DeliveryVal`].
 //! - `Dyn*`: the by-name face of a typed builder: [`DynStory`] of a
 //!   [`Story`](crate::story::Story).
-//!   [`InMemory`](crate::driver::InMemory),
-//!   [`Effects`](crate::effects::Effects) and [`Host`](crate::host::Host)
-//!   take names in methods of their own (`stub_operation`, `send_val`,
-//!   `state_on`, ...).
 //! - `*Handler` and `Build*`: what one run holds of a block
 //!   ([`PolicyHandler`], [`ProjectionHandler`], [`SagaHandler`],
 //!   [`QueryHandler`], [`CompactionHandler`]), and the factory its spec
 //!   keeps to build one per run ([`BuildPolicy`], [`BuildProjection`], ...).
-//! - `*Ref`: a name for one thing: [`StreamRef`] an instance's stream,
+//! - `*Ref`: a name for one thing: [`StreamRef`](crate::block::StreamRef) an instance's stream,
 //!   [`OperationRef`] an external operation. A `*Key` names a block or a
 //!   service by its Rust type or its name: [`Key`], [`ServiceKey`].
 //! - A callback is named for its job, as the typed method it lowers is:
@@ -43,8 +39,9 @@
 //! shows the same):
 //!
 //! ```
+//! use alchemy_domain_test::block::StreamRef;
 //! use alchemy_domain_test::dynamic::{
-//!     AggregateSpec, Check, CommandSpec, DynStory, Fault, ModelSpec, StreamRef, Val,
+//!     AggregateSpec, Check, CommandSpec, DynStory, Fault, ModelSpec, Val,
 //! };
 //! use alchemy_domain_test::driver::InMemory;
 //! use alchemy_domain_test::message::{Exit, Message};
@@ -122,18 +119,19 @@
 mod aggregate;
 mod decision;
 mod declared;
+#[cfg(any(test, feature = "wasm"))]
 mod effects;
 mod fault;
 mod key;
 mod model;
-mod name;
 mod policy;
 mod projection;
 mod query;
 mod read;
 mod rewrite;
 mod saga;
-mod stream;
+#[cfg(test)]
+mod tests;
 mod time;
 mod val;
 mod view;
@@ -148,8 +146,7 @@ pub(crate) use decision::{Log, Recorded};
 pub(crate) use declared::{Tags, UndeclaredDecision, UnreadRecord};
 pub use fault::Fault;
 pub use key::{Key, ServiceKey};
-pub use model::ModelSpec;
-pub use name::Name;
+pub use model::{ModelSpec, Related};
 pub use policy::{
     BuildPolicy, PolicyHandler, PolicySourceSpec, PolicySpec, Reaction, ReactsTo, TriggerKeys,
     TriggerVal,
@@ -174,8 +171,7 @@ pub use saga::{
     BuildSaga, OperationAdapter, OperationRef, OperationSpec, RunCause, SagaHandler, SagaRun,
     SagaSpec,
 };
-pub use stream::{Origin, StreamRef};
-pub use time::{Advance, ClockAt};
+pub use time::Advance;
 pub use val::Val;
 pub use view::{DeliveryVal, Emit, FoldInto, FoldVal, KeysOf, ViewSourceSpec, ViewSpec};
 

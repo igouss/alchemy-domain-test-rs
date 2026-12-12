@@ -9,8 +9,8 @@ mod reads;
 mod revisions;
 mod sagas;
 
+use crate::block::Name;
 use crate::driver::Driver;
-use crate::dynamic::Name;
 use crate::model::Services;
 use crate::runtime::block_on;
 use std::fmt::{self, Debug};
@@ -29,7 +29,7 @@ pub(super) use revisions::RewriteStep;
 /// [`outcome_on`](Self::outcome_on) or [`check_on`](Self::check_on), each
 /// on a driver, in a fresh session of it.
 ///
-/// It names an aggregate instance by its stream ([`StreamRef::aggregate`](crate::dynamic::StreamRef::aggregate)),
+/// It names an aggregate instance by its stream ([`StreamRef::aggregate`](crate::block::StreamRef::aggregate)),
 /// a view, a stream, a query or a saga by its name, an operation by its
 /// [`OperationRef`](crate::dynamic::OperationRef) and a service by its name. A name finds only a block
 /// declared without a Rust type (in a [`ModelSpec`](crate::dynamic::ModelSpec)),
@@ -118,7 +118,7 @@ impl DynStory {
 
     /// Provide a service by its name to every command and query after it
     /// (who is sending, say), as their middleware would: a callback reads
-    /// it by its name with [`Cx::named`](crate::aggregate::Cx::named).
+    /// it by its name.
     /// Replaces an earlier value of that name.
     pub fn provide(self, service: impl Into<Name>, value: impl Debug + 'static) -> Self {
         let service = service.into();

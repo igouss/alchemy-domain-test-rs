@@ -39,7 +39,7 @@ fn verify_holds_every_commit_to_the_rules_and_a_story_does_not() {
     // only for a rewrite): it runs to its end.
     DynStory::new()
         .when(Val::new(Bump(1)))
-        .then(&crate::dynamic::StreamRef::aggregate("Counter", "c-1"), [Val::new(Bump(1))])
+        .then(&crate::block::StreamRef::aggregate("Counter", "c-1"), [Val::new(Bump(1))])
         .outcome_on(&in_memory)
         .unwrap_or_else(|halt| panic!("{halt:?}"));
     // Verify calls it after every commit, and its fault halts the run.
@@ -149,7 +149,7 @@ fn a_relation_over_one_aggregate_twice_is_given_two_instances() {
         .expect_err("two odd counters are alike");
     assert_snapshot!("a_relation_over_one_aggregate_twice_is_given_two_instances", not.message);
     // The printed story, rewritten as a `DynStory`, runs: a story holds no model to its relations.
-    let counter = |id| crate::dynamic::StreamRef::aggregate("Counter", id);
+    let counter = |id| crate::block::StreamRef::aggregate("Counter", id);
     DynStory::new()
         .when(Val::new(Bump(1)))
         .then(&counter("c-1"), [Val::new(Bump(1))])

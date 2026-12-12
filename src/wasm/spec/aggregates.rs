@@ -1,7 +1,8 @@
 //! An aggregate's spec, with a command spec per command it takes.
 
 use crate::aggregate::{Cx, Envelope};
-use crate::dynamic::{AggregateSpec, CommandSpec, Fault, Name, Val};
+use crate::block::Name;
+use crate::dynamic::{AggregateSpec, CommandSpec, Fault, Val};
 use crate::model::Written;
 use crate::wasm::callbacks;
 use crate::wasm::def::ModelDef;

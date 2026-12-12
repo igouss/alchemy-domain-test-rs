@@ -1,7 +1,8 @@
 //! The operations of the external systems.
 
 use super::ModelDef;
-use crate::dynamic::{Name, OperationRef};
+use crate::block::Name;
+use crate::dynamic::OperationRef;
 use crate::wasm::js::{self, get, invalid};
 use wasm_bindgen::JsValue;
 

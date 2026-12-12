@@ -1,11 +1,10 @@
 //! A model defined at run time: the invariants its aggregates declare are
 //! enforced as a typed model's are.
 
-use alchemy_domain_test::dynamic::{
-    AggregateSpec, CommandSpec, DynStory, Fault, Halt, ModelSpec, StreamRef, Val,
-};
-use alchemy_domain_test::host::{Host, SendError, SendOptions};
-use alchemy_domain_test::prelude::*;
+use crate::block::StreamRef;
+use crate::dynamic::{AggregateSpec, CommandSpec, DynStory, Fault, Halt, ModelSpec, Val};
+use crate::host::{Host, SendError, SendOptions};
+use crate::prelude::*;
 
 /// A number a `Bump` adds to a tally, and the `Bumped` it records.
 #[derive(Clone, Debug, PartialEq, Message)]

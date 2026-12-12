@@ -3,9 +3,10 @@
 
 use crate::aggregate::state_of;
 use crate::aggregate::{Aggregate, Ref};
+use crate::block::StreamRef;
 use crate::definition::NotInModel;
 use crate::dynamic::ReadMode;
-use crate::dynamic::{Key, StreamRef, Val};
+use crate::dynamic::{Key, Val};
 use crate::message::Message;
 use crate::message::{Defect, Exit, typed};
 use crate::query::{Page, PageOptions, PagedQuery, Query};

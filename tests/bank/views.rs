@@ -2,7 +2,7 @@
 //! its type lists into one key space, and folds only views of the model, with no cycle.
 
 use super::{in_memory, opened_by};
-use alchemy_domain_test::dynamic::Origin;
+use alchemy_domain_test::block::Origin;
 use alchemy_domain_test::model::{BlockKind, Consumer, DefinitionProblem, MissingSource};
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::verify::{RuleId, Standing};

@@ -3,7 +3,8 @@
 //! InMemory.ts's `schedule` and `unschedule`), as a policy, a saga or a
 //! host's embedder does.
 
-use crate::dynamic::{AggregateSpec, Key, Name, StreamRef, Val};
+use crate::block::{Name, StreamRef};
+use crate::dynamic::{AggregateSpec, Key, Val};
 use crate::effects::{Due, ScheduleReceipt, UnscheduleError, UnscheduleErrorKind, When};
 use crate::model::{DecidedBy, ModelDef, Services};
 use crate::runtime::{

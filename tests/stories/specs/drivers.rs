@@ -2,8 +2,8 @@
 //! async, its configuration, what it does not list, its clock, a session that cannot start.
 
 use super::at;
-use alchemy_domain_test::driver::{App, AppDriver, Asks, Driver, DriverFuture, Sends};
-use alchemy_domain_test::dynamic::{DynStory, Key, Val};
+use alchemy_domain_test::driver::{App, AppDriver, Asks, Sends};
+use alchemy_domain_test::dynamic::{DynStory, Val};
 use alchemy_domain_test::host::block_on;
 use alchemy_domain_test::model::Services;
 use alchemy_domain_test::prelude::*;
@@ -283,24 +283,6 @@ fn a_command_or_a_query_the_app_does_not_list_dies_naming_it() {
 }
 
 #[test]
-fn a_value_of_another_type_dies() {
-    let app = AppDriver::<TodoApp>::new(Storage::Table);
-    let services = Services::default();
-    let mut session = block_on(app.start()).expect("a session");
-    let sent =
-        block_on(app.send(&mut session, &Key::command::<AddTodo>(), &Val::new(5_i64), &services));
-    assert_eq!(sent, Exit::Die(Defect::new("AddTodo was sent a i64")));
-    let asked = block_on(app.query(
-        &mut session,
-        &Key::query::<TodoById>(),
-        &Val::new(5_i64),
-        &PageOptions::new(),
-        &services,
-    ));
-    assert_eq!(asked, Exit::Die(Defect::new("TodoById was asked with another input type")));
-}
-
-#[test]
 #[story]
 fn an_app_that_does_not_control_its_clock_fails_a_clock_step() {
     let app = AppDriver::<Bare>::default();
@@ -324,78 +306,6 @@ fn a_session_that_cannot_start_fails_before_any_step() {
         .expect_err("no session");
     assert_eq!(failed.reason(), "the driver could not start a session: the database is down");
     assert_eq!((failed.step(), failed.steps().len()), (0, 0));
-}
-
-/// A system that names what it is sent by name: it answers each command
-/// with the command itself, and holds no clock. Written against the
-/// erased trait, as a driver of a system defined at run time is.
-struct Echo;
-
-impl Driver for Echo {
-    type Session = Vec<Val>;
-
-    fn start(&self) -> DriverFuture<'_, Result<Vec<Val>, Defect>> {
-        Box::pin(ready(Ok(Vec::new())))
-    }
-
-    fn send<'a>(
-        &'a self,
-        sent: &'a mut Vec<Val>,
-        command: &'a Key,
-        value: &'a Val,
-        _: &'a Services,
-    ) -> DriverFuture<'a, Exit<Val, Val>> {
-        sent.push(value.clone());
-        Box::pin(ready(match command.name().as_str() {
-            "Ping" => Exit::Success(value.clone()),
-            other => Exit::Failure(Val::new(format!("no {other}"))),
-        }))
-    }
-
-    fn query<'a>(
-        &'a self,
-        sent: &'a mut Vec<Val>,
-        query: &'a Key,
-        _: &'a Val,
-        _: &'a PageOptions,
-        _: &'a Services,
-    ) -> DriverFuture<'a, Exit<Val, Val>> {
-        Box::pin(ready(match query.name().as_str() {
-            "Sent" => Exit::Success(Val::new(sent.len())),
-            other => Exit::Die(Defect::new(format!("no query {other}"))),
-        }))
-    }
-}
-
-#[derive(Clone, Debug, PartialEq, Message)]
-struct Ping;
-
-#[derive(Clone, Debug, PartialEq, Message)]
-struct Pong;
-
-#[test]
-fn a_dynamic_story_names_what_it_sends_and_asks() {
-    use alchemy_domain_test::dynamic::Check;
-    DynStory::black_box()
-        .when(Val::new(Ping))
-        .replied(Val::new(Ping))
-        .when(Val::new(Pong))
-        .rejected(Val::new("no Pong".to_string()))
-        .query("Sent", Val::unit(), PageOptions::new(), Check::equals(Val::new(2_usize)))
-        .check_on(&Echo);
-}
-
-#[test]
-#[story]
-fn a_hand_written_driver_controls_no_clock_unless_it_says() {
-    let failed = Story::new().clock("2026-03-01").outcome_on(&Echo).expect_err("no clock");
-    assert_eq!(failed.reason(), "Clock: the driver does not control its clock: it cannot set it");
-    let failed =
-        Story::new().advance(Duration::from_secs(1)).outcome_on(&Echo).expect_err("no clock");
-    assert_eq!(
-        failed.reason(),
-        "Advance: the driver does not control its clock: it cannot move it"
-    );
 }
 
 /// What a counter defined at run time, by specs alone, is sent: by its tag.

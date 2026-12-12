@@ -1,7 +1,8 @@
 //! What a sequence of a model's verification did, and the steps of a
 //! story that do it again.
 
-use crate::dynamic::{Name, StreamRef, Val};
+use crate::block::{Name, StreamRef};
+use crate::dynamic::Val;
 use crate::runtime::{Inner, Moment};
 use crate::story::{ScriptStep, Sending};
 use std::collections::HashMap;

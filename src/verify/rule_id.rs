@@ -1,6 +1,6 @@
 //! Rules as a report, a lock file and [`Verify::require_proved`](super::Verify::require_proved) name them.
 
-use crate::dynamic::Name;
+use crate::block::Name;
 use std::fmt;
 
 /// A rule, by what owns it (an aggregate, or the model for one of the

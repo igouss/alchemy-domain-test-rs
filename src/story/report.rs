@@ -1,6 +1,7 @@
 use super::step::clip;
+use crate::block::StreamRef;
 use crate::definition::DefinitionError;
-use crate::dynamic::{Fault, StreamRef};
+use crate::dynamic::Fault;
 use crate::model::ModelDef;
 use crate::runtime::Inner;
 use std::fmt;

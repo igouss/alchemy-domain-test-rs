@@ -1,8 +1,10 @@
 //! A dynamic story's steps that set what the model runs in: the clock,
 //! the vault and services.
 
-use crate::dynamic::{Advance, ClockAt, Name, ServiceKey};
+use crate::block::Name;
+use crate::dynamic::{Advance, ServiceKey};
 use crate::story::{Sent, Step};
+use crate::time::ClockAt;
 use std::any::Any;
 use std::rc::Rc;
 

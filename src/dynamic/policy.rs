@@ -1,7 +1,8 @@
 //! Policies: "whenever this happens, do that", run after an event commits.
 
-use super::{DeliveryVal, Fault, Name, Origin, StreamRef, Tags, Val};
+use super::{DeliveryVal, Fault, Tags, Val};
 use crate::aggregate::EnvelopeBuf;
+use crate::block::{Name, Origin, StreamRef};
 use crate::resources::Resources;
 use crate::runtime::Effects;
 use crate::view::To;

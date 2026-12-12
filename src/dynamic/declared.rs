@@ -5,7 +5,8 @@
 //! what its decider answered against them (upstream's `judge`, internal.ts,
 //! and the decision kit's checks, Kernel.ts).
 
-use super::{Name, ServiceKey, Val};
+use super::{ServiceKey, Val};
+use crate::block::Name;
 use crate::context::{ContextKey, sent_without, unprovided};
 use crate::message::Defect;
 use crate::model::Services;

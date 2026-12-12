@@ -1,7 +1,8 @@
 //! Saga runs: starting one, where it is and how it ended, its signals,
 //! its sleeps and waits on the story's clock, and its compensations.
 
-use crate::dynamic::{Name, SagaRun, Val};
+use crate::block::Name;
+use crate::dynamic::{SagaRun, Val};
 use crate::message::Defect;
 use crate::runtime::{LocalFut, Note, Resource, RunKey, RunStatus, SignalKey, Starting, start};
 use crate::saga::Interrupted;

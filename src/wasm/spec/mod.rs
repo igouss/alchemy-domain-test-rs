@@ -22,9 +22,8 @@ use revisions::{compaction, rewrite};
 use sagas::saga;
 use views::view;
 
-use crate::dynamic::{
-    DeliveryVal, Fault, ModelSpec, OperationSpec, Origin, StreamRef, StreamSpec, Val,
-};
+use crate::block::{Origin, StreamRef};
+use crate::dynamic::{DeliveryVal, Fault, ModelSpec, OperationSpec, StreamSpec, Val};
 use crate::wasm::callbacks::{self, Keyed};
 use crate::wasm::def::ModelDef;
 use crate::wasm::value::{JsVal, js_of};

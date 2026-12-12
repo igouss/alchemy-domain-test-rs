@@ -1,6 +1,7 @@
 //! A dynamic story's steps about sagas: `start`, `signal` and `saga`.
 
-use crate::dynamic::{Key, Name, Val};
+use crate::block::Name;
+use crate::dynamic::{Key, Val};
 use crate::runtime::RunStatus;
 use crate::saga::{SagaExpected, saga_status_val};
 use crate::story::Step;

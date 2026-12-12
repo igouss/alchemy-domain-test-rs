@@ -14,7 +14,8 @@
 //! through that same impl.
 
 use crate::aggregate::Command;
-use crate::dynamic::{Name, ServiceKey};
+use crate::block::Name;
+use crate::dynamic::ServiceKey;
 use crate::message::{Defect, short_type_name};
 use crate::model::Services;
 use crate::symbolic::Symbolic;
@@ -202,9 +203,9 @@ pub trait Context: 'static {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ContextKey {
     /// The key the request context is provided under among the services.
-    pub key: ServiceKey,
+    pub(crate) key: ServiceKey,
     /// Its name as a failure shows it: `CurrentActor`.
-    pub name: Name,
+    pub(crate) name: Name,
 }
 
 impl ContextKey {
@@ -212,13 +213,6 @@ impl ContextKey {
     #[must_use]
     pub fn of<T: 'static>() -> ContextKey {
         ContextKey { key: ServiceKey::of::<T>(), name: Name::of_static(short_type_name::<T>()) }
-    }
-
-    /// The request context a model defined at run time provides by its name.
-    #[must_use]
-    pub fn named(name: impl Into<Name>) -> ContextKey {
-        let name = name.into();
-        ContextKey { key: ServiceKey::Named(name.clone()), name }
     }
 }
 

@@ -1,7 +1,7 @@
 //! How a run of the model fails: a policy's or a projection's delivery that
 //! failed, and why a run stopped short of settling.
 
-use crate::dynamic::Name;
+use crate::block::Name;
 use crate::host::SettleError;
 use crate::message::Defect;
 use crate::vault::Unsealed;

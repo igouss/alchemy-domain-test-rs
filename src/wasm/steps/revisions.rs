@@ -3,7 +3,8 @@
 //! the runtime's to say, as the step runs.
 
 use super::{instance, text, value};
-use crate::dynamic::{DynStory, Name, Val};
+use crate::block::Name;
+use crate::dynamic::{DynStory, Val};
 use crate::wasm::def::ModelDef;
 use wasm_bindgen::JsValue;
 

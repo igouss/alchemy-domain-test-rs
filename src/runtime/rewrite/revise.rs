@@ -5,7 +5,7 @@
 //! handler as a new row of the key's log, one input per route it had or has;
 //! an event newly given to a key goes to `project`, an ordinary input, late.
 
-use crate::dynamic::Name;
+use crate::block::Name;
 use crate::runtime::{Delivery, DeliveryId, Inner, Logged, Revision, RouteChange, Setup};
 use std::collections::HashMap;
 use std::rc::Rc;

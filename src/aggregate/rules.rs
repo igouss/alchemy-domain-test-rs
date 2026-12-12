@@ -82,10 +82,9 @@ pub struct Step<'a, A: Aggregate> {
 }
 
 impl<'a, A: Aggregate> Step<'a, A> {
-    /// The step from `before` to `after`, taken with `taken`: to hold a rule
-    /// outside a model, in a unit test or a prover.
+    /// The step from `before` to `after`, taken with `taken`.
     #[must_use]
-    pub fn new(
+    pub(crate) fn new(
         before: &'a A::State,
         after: &'a A::State,
         taken: &'a dyn StepInputs<A::Event>,
@@ -139,7 +138,7 @@ impl<A: Aggregate> fmt::Debug for Step<'_, A> {
 /// What a [`Step`] was taken with besides its states, read as a rule asks
 /// for each part: a model hands its rules what the step was taken with
 /// ([`Taken`]), and a prover makes each part fresh as a rule reads it.
-pub trait StepInputs<E> {
+pub(crate) trait StepInputs<E> {
     /// The command, when its type is `ty`.
     fn command(&self, ty: TypeId) -> Option<&dyn Any>;
 
@@ -152,13 +151,13 @@ pub trait StepInputs<E> {
 
 /// What a step was taken with: the command, the events it recorded and the
 /// services it was sent with.
-pub struct Taken<'a, E> {
+pub(crate) struct Taken<'a, E> {
     /// The command decided, as its own type, which `Step::command` downcasts.
-    pub command: &'a dyn Any,
+    pub(crate) command: &'a dyn Any,
     /// The events the command recorded, in order.
-    pub events: &'a [E],
+    pub(crate) events: &'a [E],
     /// The services the command was sent with, its request contexts among them.
-    pub services: &'a Services,
+    pub(crate) services: &'a Services,
 }
 
 impl<E> StepInputs<E> for Taken<'_, E> {

@@ -2,7 +2,7 @@
 //! kind of block, what takes a source's events, a block on an aggregate,
 //! and a source that is missing.
 
-use crate::dynamic::Name;
+use crate::block::Name;
 use std::fmt;
 
 /// What decides a command: an aggregate, or a decision, by name. Shown as

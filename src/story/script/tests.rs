@@ -1,7 +1,6 @@
 //! The steps of a story, printed as its code.
 
 use super::{Expects, ScriptStep, story_lines};
-use crate::dynamic::Advance;
 use crate::query::PageOptions;
 use crate::time::Timestamp;
 use std::time::Duration;
@@ -28,9 +27,9 @@ fn each_step_prints_as_the_code_of_a_story() {
             expects: Expects::Rows { row: "Row".into(), rows: vec![] },
         },
         ScriptStep::ClockText("soon".into()),
-        ScriptStep::Advance(Advance::By(Duration::from_secs(90))),
-        ScriptStep::Advance(Advance::Back(Duration::from_millis(1500))),
-        ScriptStep::Advance(Advance::Invalid("a while".into())),
+        ScriptStep::Advance(Duration::from_secs(90)),
+        ScriptStep::AdvanceBack(Duration::from_millis(1500)),
+        ScriptStep::AdvanceText("a while".into()),
         ScriptStep::Holds("Positive".into()),
         ScriptStep::HoldsAsProvided("Positive".into()),
         ScriptStep::Call { operation: "Score".into(), args: "Score { total: 5 }".into() },

@@ -1,6 +1,7 @@
 //! Sagas, and the operations of external systems they and policies call.
 
-use super::{Fault, Name, Val};
+use super::{Fault, Val};
+use crate::block::Name;
 use crate::message::Exit;
 use crate::resources::Resources;
 use crate::runtime::Effects;
@@ -48,8 +49,7 @@ impl SagaSpec {
     /// wraps every implementation in `observeRun`: it records each run's
     /// span (`Domain.saga`) and its count in `domain.runs` itself, so the
     /// runtime records neither. The handler is told what started the run
-    /// instead ([`Effects::run_cause`](crate::effects::Effects::run_cause)),
-    /// to link its span to and to keep the flow; what the run sends, calls
+    /// instead, to link its span to and to keep the flow; what the run sends, calls
     /// and starts continues the span the host names with
     /// [`Effects::in_span`](crate::effects::Effects::in_span).
     #[must_use]
@@ -157,6 +157,7 @@ impl OperationSpec {
     }
 
     /// Whether `operation` is this one.
+    #[cfg(any(test, feature = "wasm"))]
     pub(crate) fn is(&self, operation: &OperationRef) -> bool {
         self.system == operation.system && self.name == operation.name
     }

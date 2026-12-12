@@ -1,13 +1,20 @@
 //! A model defined at run time records the same spans: its story is a
 //! `Story`, given a recorder the same way.
 
-use super::*;
-use alchemy_domain_test::dynamic::{
-    AggregateSpec, CommandSpec, DynStory, Fault, ModelSpec, Name, Origin, PolicyHandler,
-    PolicySourceSpec, PolicySpec, SagaHandler, SagaSpec, StreamRef, Val,
+mod effects;
+mod observing;
+
+use crate::block::{Name, Origin, StreamRef};
+use crate::dynamic::{
+    AggregateSpec, CommandSpec, DynStory, Fault, ModelSpec, PolicyHandler, PolicySourceSpec,
+    PolicySpec, SagaHandler, SagaSpec, Val,
 };
-use alchemy_domain_test::effects::Due;
-use alchemy_domain_test::telemetry::{SpanId, SpanKind, TraceId};
+use crate::effects::Due;
+use crate::prelude::*;
+use crate::telemetry::{
+    AttributeValue, DomainAttribute, RecordedSpan, Recorder, SpanContext, SpanExit, SpanStatus,
+};
+use crate::telemetry::{SpanId, SpanKind, TraceId};
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -344,4 +351,47 @@ fn a_saga_run_a_handler_starts_in_a_span_of_its_own_links_to_that_span() {
     let saga = one(&recorder, "Domain.saga Settle");
     assert_eq!(linked(&saga), vec![&host_span(&policy.context)]);
     all_ended_well(&recorder);
+}
+
+/// The one span of a name, or the test fails saying what was recorded.
+fn one(recorder: &Recorder, name: &str) -> RecordedSpan {
+    recorder.one(name).unwrap_or_else(|not_one| panic!("{not_one}"))
+}
+
+/// The span a span continues.
+fn parent(span: &RecordedSpan) -> Option<&SpanContext> {
+    span.parent.as_ref()
+}
+
+/// The spans a span links to.
+fn linked(span: &RecordedSpan) -> Vec<&SpanContext> {
+    span.links.iter().map(|link| &link.context).collect()
+}
+
+/// A string attribute.
+fn text(span: &RecordedSpan, key: DomainAttribute) -> Option<String> {
+    match span.attribute(key) {
+        Some(AttributeValue::String(text)) => Some(text.clone()),
+        _ => None,
+    }
+}
+
+/// How a span ended, or the test fails saying it is still open.
+fn exit(span: &RecordedSpan) -> &SpanExit {
+    match &span.status {
+        SpanStatus::Ended { exit, .. } => exit,
+        SpanStatus::Open => panic!("{} is still open", span.name),
+    }
+}
+
+/// Every span the recorder holds ended, and none was interrupted.
+fn all_ended_well(recorder: &Recorder) {
+    for span in recorder.spans() {
+        assert!(
+            matches!(&span.status, SpanStatus::Ended { exit, .. } if *exit != SpanExit::Interrupted),
+            "{} did not end well: {:?}",
+            span.name,
+            span.status
+        );
+    }
 }

@@ -1,15 +1,15 @@
 //! Blocks whose host implementation observes itself (upstream's `Saga.toLayer`,
 //! `ExternalSystem.toLayer`): the runtime records none of their spans or metrics.
 
-use super::dynamic::{Value, accounts_with};
 use super::*;
-use alchemy_domain_test::dynamic::{
-    Check, DynStory, Name, OperationAdapter, OperationRef, OperationSpec, Origin, PolicyHandler,
-    PolicySourceSpec, PolicySpec, RunCause, SagaHandler, SagaSpec, StreamRef, Val,
+use crate::block::{Name, Origin, StreamRef};
+use crate::dynamic::{
+    Check, DynStory, OperationAdapter, OperationRef, OperationSpec, PolicyHandler,
+    PolicySourceSpec, PolicySpec, RunCause, SagaHandler, SagaSpec, Val,
 };
-use alchemy_domain_test::message::Exit;
-use alchemy_domain_test::saga::SagaStatus;
-use alchemy_domain_test::telemetry::{Counter, SpanId, TraceId};
+use crate::message::Exit;
+use crate::saga::SagaStatus;
+use crate::telemetry::{Counter, SpanId, TraceId};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -224,34 +224,4 @@ fn a_stubbed_operation_is_recorded_by_the_runtime() {
     ];
     assert_eq!(recorder.counter(Counter::ExternalCalls, &called), 1);
     all_ended_well(&recorder);
-}
-
-#[test]
-#[story]
-fn a_typed_adapter_records_its_calls_as_before() {
-    let recorder = Recorder::new();
-    let in_memory = InMemory::new(bank().unwrap())
-        .adapter(|_: Score| async { Ok(Scored { risk: 0.1 }) })
-        .telemetry(recorder.clone());
-    let a1 = Account::at("a-1");
-    Story::new()
-        .provide(CurrentActor::System("bank"))
-        .given(
-            &a1,
-            [opened("sam"), AccountEvent::MoneyDeposited { amount: 90_000, balance_after: 90_000 }],
-        )
-        .when(WithdrawMoney { account_id: "a-1", amount: 60_000 })
-        .then(&a1, [AccountEvent::MoneyWithdrawn { amount: 60_000, balance_after: 30_000 }])
-        .call(Score { account_id: "a-1", amount: 60_000 })
-        .returned::<Score>(Scored { risk: 0.1 })
-        .check_on(&in_memory);
-
-    let policy = one(&recorder, "Domain.policy FraudReview");
-    assert_eq!(parent(&one(&recorder, "Domain.external FraudCheck.score")), Some(&policy.context));
-    let called = [
-        (DomainAttribute::System, "FraudCheck"),
-        (DomainAttribute::Operation, "score"),
-        (DomainAttribute::Outcome, "ok"),
-    ];
-    assert_eq!(recorder.counter(Counter::ExternalCalls, &called), 1);
 }

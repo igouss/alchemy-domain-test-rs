@@ -2,7 +2,9 @@
 //! each act is sent with each value given of it, and one given none fails
 //! the verification, as a model's does.
 
-use crate::driver::{App, AppDriver, Asks, Driver, DriverFuture, Sends};
+use crate::context::ContextKey;
+use crate::driver::sealed::Drives;
+use crate::driver::{App, AppDriver, Asks, DriverFuture, Sends};
 use crate::dynamic::{Key, Val};
 use crate::model::Services;
 use crate::prelude::*;
@@ -11,6 +13,7 @@ use crate::snapshot::assert_snapshot;
 use crate::story::{AsProvided, Probe, Violation};
 use alchemy_domain_derive::story;
 use std::future::ready;
+use std::time::Duration;
 
 /// Who waves, as a request's middleware provides it.
 #[derive(Clone, Debug)]
@@ -322,7 +325,7 @@ fn queries_and_commands_that_declare_none_are_sent_with_the_value_provided_last_
 /// trait: it knows no command's types, and dies when kim waves.
 struct ByHand;
 
-impl Driver for ByHand {
+impl Drives for ByHand {
     type Session = ();
 
     fn start(&self) -> DriverFuture<'_, Result<(), Defect>> {
@@ -351,6 +354,22 @@ impl Driver for ByHand {
         services: &'a Services,
     ) -> DriverFuture<'a, Exit<Val, Val>> {
         Box::pin(ready(Exit::Success(Val::new(waver(services)))))
+    }
+
+    fn declares(&self, _: &Key) -> Option<Vec<ContextKey>> {
+        None
+    }
+
+    fn set_clock<'a>(
+        &'a self,
+        (): &'a mut (),
+        _: Timestamp,
+    ) -> DriverFuture<'a, Result<(), Defect>> {
+        Box::pin(ready(Err(Defect::new("ByHand holds no clock"))))
+    }
+
+    fn advance<'a>(&'a self, (): &'a mut (), _: Duration) -> DriverFuture<'a, Result<(), Defect>> {
+        Box::pin(ready(Err(Defect::new("ByHand holds no clock"))))
     }
 }
 

@@ -18,7 +18,7 @@ fn a_command_sent_again_under_its_id_answers_its_first_receipt() {
     let again = host.send_with(Deposit { id: "a-1", amount: 100 }, SendOptions::id("d-1")).unwrap();
     assert_eq!(again.reply, 100);
     assert_eq!(again.commits, first.commits);
-    assert_eq!(again.events, first.events);
+    assert_eq!(again.events_of(Account), first.events_of(Account));
     // Applied once.
     assert_eq!(host.version(&Account::at("a-1")).unwrap(), 2);
     assert_eq!(host.state(&Account::at("a-1")).unwrap().balance, 100);
@@ -87,13 +87,13 @@ fn a_command_whose_events_a_rewrite_removed_answers_with_none() {
     let host = &bank.host;
     let noted =
         host.send_with(Note { id: "a-1", text: "a third" }, SendOptions::id("note-3")).unwrap();
-    assert_eq!(noted.events.len(), 1);
+    assert_eq!(noted.events_of(Account).len(), 1);
     let forget = ForgetOwner { customer_id: "c-1" };
     host.rewrite(&Account::at("a-1"), forget).unwrap();
     let again =
         host.send_with(Note { id: "a-1", text: "a third" }, SendOptions::id("note-3")).unwrap();
     assert_eq!(again.commits, noted.commits);
-    assert_eq!(again.events.len(), 0);
+    assert_eq!(again.events_of(Account), []);
 }
 
 #[test]

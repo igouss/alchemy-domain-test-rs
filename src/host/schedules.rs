@@ -3,7 +3,8 @@
 //! saga's [`Effects`](crate::effects::Effects) schedule through.
 
 use crate::aggregate::{Aggregate, Command, Ref};
-use crate::dynamic::{Key, StreamRef, Val};
+use crate::block::StreamRef;
+use crate::dynamic::{Key, Val};
 use crate::message::Defect;
 use crate::runtime::{Scheduling, Undecided, Unschedulable, schedule, unschedule};
 
@@ -99,7 +100,7 @@ impl Host {
     ///
     /// # Errors
     /// Why there was nothing to cancel.
-    pub fn unschedule_on(
+    pub(crate) fn unschedule_on(
         &self,
         stream: &StreamRef,
         id: &str,

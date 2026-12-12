@@ -2,17 +2,19 @@
 //! stubbed operation, a host callback that faults, and the clock.
 
 use super::{counter, failure, guarded, in_memory, msg, of, recording, score};
-use crate::snapshot::assert_snapshot;
-use alchemy_domain_test::aggregate::CommandIdReused;
-use alchemy_domain_test::driver::InMemory;
-use alchemy_domain_test::dynamic::{
-    Advance, AggregateSpec, Check, ClockAt, CommandSpec, Dialect, DynStory, Fault, Halt, ModelSpec,
-    Name, OperationRef, Origin, PolicyHandler, PolicySourceSpec, PolicySpec, StreamRef, Val,
+use crate::aggregate::CommandIdReused;
+use crate::block::{Name, Origin, StreamRef};
+use crate::driver::InMemory;
+use crate::dynamic::{
+    Advance, AggregateSpec, Check, CommandSpec, Dialect, DynStory, Fault, Halt, ModelSpec,
+    OperationRef, PolicyHandler, PolicySourceSpec, PolicySpec, Val,
 };
-use alchemy_domain_test::message::{Defect, Exit, Message};
-use alchemy_domain_test::query::PageOptions;
-use alchemy_domain_test::saga::SagaStatus;
-use alchemy_domain_test::story::story;
+use crate::message::{Defect, Exit, Message};
+use crate::query::PageOptions;
+use crate::saga::SagaStatus;
+use crate::snapshot::assert_snapshot;
+use crate::story::story;
+use crate::time::ClockAt;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -134,7 +136,7 @@ fn a_command_whose_decide_dies_fails_its_step_and_records_nothing() {
 #[test]
 fn a_call_to_an_operation_the_model_does_not_declare_dies() {
     let undeclared = OperationRef::new("Other", "op");
-    let handler: PolicyHandler = Rc::new(move |_, cx: alchemy_domain_test::effects::Effects, _| {
+    let handler: PolicyHandler = Rc::new(move |_, cx: crate::effects::Effects, _| {
         let undeclared = undeclared.clone();
         Box::pin(async move {
             drop(cx.call_op(&undeclared, msg("Ask", "", 0)).await);

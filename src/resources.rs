@@ -55,7 +55,8 @@ impl Resources {
     /// run, as a host callback's does. Releases run latest first. A run that
     /// never ends (a `Verify` sequence, a story that stops exploring, a
     /// panic) releases when it is dropped, where a fault has no run to halt.
-    pub fn on_release(&mut self, release: impl FnOnce() -> Result<(), Fault> + 'static) {
+    #[cfg(feature = "wasm")]
+    pub(crate) fn on_release(&mut self, release: impl FnOnce() -> Result<(), Fault> + 'static) {
         self.releases.get_mut().push(Box::new(release));
     }
 

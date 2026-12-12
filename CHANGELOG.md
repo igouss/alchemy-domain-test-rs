@@ -76,10 +76,9 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
   stops with the rule's death, the query dies), where upstream's types refuse it.
 - **A model outside a story**: `Host` sends commands, runs policies and sagas, schedules, reads views and
   queries, and rewrites and compacts, in memory.
-- **A policy's or a saga's reads** through `Effects` (`state`, `view`, `entries`, and the by-name `state_of`,
-  `view_of`, `entries_of`) are `async`: a read of a block the model does not hold under the type's name, or by
-  name of one it lacks or holds as a Rust type, ends the task with a defect naming it, as a send of a command the model lacks does. A `Host`'s typed reads
-  (`state`, `version`, `events`, `view`, `entries`) return `Result<_, NotInModel>`, as its by-name reads do.
+- **A policy's or a saga's reads** through `Effects` (`state`, `view`, `entries`) are `async`: a read of a block
+  the model does not hold under the type's name ends the task with a defect naming it, as a send of a command the
+  model lacks does. A `Host`'s reads return `Result<_, NotInModel>`.
 - **Every rule** is a closure written in `rule!`, which keeps its text: a model's (`invariant`, `relation`,
   `eventually`, `sometimes`: `.invariant("NoNegativeCount", rule!(|world| ..))`), an aggregate's
   (`Invariant::new("NeverOverdrawn", rule!(|account| ..))`, `Transition::new`) and a decision's
@@ -120,7 +119,7 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
   bank's `ContactDetails.AnAddressIsSealedForItsCustomer` is proved, as upstream's is.
 - **A lock reads a transition over the events**: a rule that reads `step.events()` is locked by what it reads, the
   events being what `decide` records for the step's command from `before` (`Services::with_shared` adds a
-  service already shared, `Services::with_named` one a host names at run time). Shapes of a rule that mean the
+  service already shared). Shapes of a rule that mean the
   same are written once in its lock (`shape 0 1`). A prover makes a command's contexts with
   `SymbolicContext::fresh`, provides them (`provide`) and hands `decide` their reference (`of`,
   `Cx::with_context`).
@@ -148,6 +147,8 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
   implemented by the decision TransferMoney and by another decision`), and an aggregate that lists a command twice
   is `ListedTwice` (`Twins lists Deposit twice`).
 - **Streams have their own module**: `stream::{Stream, Entry, StreamWrites}`, beside `projection`.
+- **Signatures name what a user writes**: `Name`, `StreamRef`, `Origin` are `block`'s, `ClockAt` `time`'s; `Driver`,
+  `Commands`, `Queries`, `Over` are sealed; `Host`'s and `Effects`' by-name methods are the wasm binding's.
 - **Time**: `Timestamp` holds an `Int` of milliseconds, symbolic in a proof; `Timestamp::start_of_day` is
   midnight UTC of its day (the example bank's daily withdrawal limit counts from it).
 - **Sealing in server code**: `Effects::seal(subject, value)` and `Effects::settle(value)` are associated

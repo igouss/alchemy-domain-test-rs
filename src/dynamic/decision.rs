@@ -1,8 +1,9 @@
 //! Decisions: a command decided against several aggregate instances at once.
 
 use super::declared::{Declares, Tags};
-use super::{Fault, Name, StepVal, StreamRef, TransitionSpec, Val};
+use super::{Fault, StepVal, TransitionSpec, Val};
 use crate::aggregate::Cx;
+use crate::block::{Name, StreamRef};
 use crate::context::ContextKey;
 use crate::model::Written;
 use std::any::TypeId;

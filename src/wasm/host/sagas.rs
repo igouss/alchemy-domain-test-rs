@@ -2,7 +2,8 @@
 //! result, signal it.
 
 use super::{JsHost, parent_span};
-use crate::dynamic::{Name, Val};
+use crate::block::Name;
+use crate::dynamic::Val;
 use crate::host::SagaError;
 use crate::wasm::js::{self, has, invalid};
 use crate::wasm::shapes::{self, failed, js, ok};

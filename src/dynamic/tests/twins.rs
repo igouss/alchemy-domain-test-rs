@@ -2,11 +2,11 @@
 //! name and by type, fails with the same text at the same step.
 
 use super::{counter, msg, of, recording};
+use crate::driver::InMemory;
+use crate::dynamic::{AggregateSpec, DynStory, Fault, Halt, ModelSpec, Val};
+use crate::prelude::*;
 use crate::snapshot::assert_snapshot;
-use alchemy_domain_test::driver::InMemory;
-use alchemy_domain_test::dynamic::{AggregateSpec, DynStory, Fault, Halt, ModelSpec, Val};
-use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::story::StoryFailure;
+use crate::story::StoryFailure;
 
 #[derive(Clone, Debug, PartialEq, Message)]
 enum CounterEvent {

@@ -27,7 +27,7 @@
 //! that reads what another writes.
 
 use super::{RunKey, ScheduleKey, SignalKey};
-use crate::dynamic::{Name, StreamRef};
+use crate::block::{Name, StreamRef};
 
 /// Something a unit reads or writes.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -91,7 +91,7 @@ impl Access {
 #[cfg(test)]
 mod tests {
     use super::{Access, Resource};
-    use crate::dynamic::StreamRef;
+    use crate::block::StreamRef;
 
     fn stream(name: &'static str) -> Resource {
         Resource::Stream(StreamRef::aggregate(name, "1"))

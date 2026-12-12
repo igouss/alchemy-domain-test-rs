@@ -1,7 +1,7 @@
 //! A command's plain values are sealed wherever they sit inside it as it arrives; a value made
 //! plain anywhere else is never stored, and a saga that records one dies.
 
-use alchemy_domain_test::dynamic::StreamRef;
+use alchemy_domain_test::block::StreamRef;
 use alchemy_domain_test::prelude::*;
 use std::collections::BTreeMap;
 

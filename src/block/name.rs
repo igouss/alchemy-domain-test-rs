@@ -23,13 +23,13 @@ enum Repr {
 impl Name {
     /// A name known when the program is written.
     #[must_use]
-    pub const fn of_static(name: &'static str) -> Name {
+    pub(crate) const fn of_static(name: &'static str) -> Name {
         Name(Repr::Static(name))
     }
 
     /// A name made at run time.
     #[must_use]
-    pub fn new(name: &str) -> Name {
+    pub(crate) fn new(name: &str) -> Name {
         Name(Repr::Shared(name.into()))
     }
 

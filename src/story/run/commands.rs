@@ -1,6 +1,7 @@
 //! The steps about commands: `given` history, `when`, `then`, `rejected` and `replied`.
 
-use crate::dynamic::{StreamRef, Val};
+use crate::block::StreamRef;
+use crate::dynamic::Val;
 use crate::runtime::{Inner, Run, targets};
 use crate::story::{
     Carried, ExpectedEvents, Outcome, Sending, Sent, StepFailed, StreamId, Term, shown_events,

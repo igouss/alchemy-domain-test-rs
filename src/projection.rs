@@ -8,9 +8,10 @@
 
 use crate::aggregate::{Envelope, Ref};
 use crate::block::Block;
+use crate::block::Name;
 use crate::definition::DefinitionProblem;
 use crate::dynamic::{
-    DeliveryVal, Fault, InputVal, Name, ProjectionHandler, ProjectionSourceSpec, ProjectionSpec,
+    DeliveryVal, Fault, InputVal, ProjectionHandler, ProjectionSourceSpec, ProjectionSpec,
     Rewriter, RewrittenVal, StreamSpec,
 };
 use crate::message::{Defect, Variants, typed};

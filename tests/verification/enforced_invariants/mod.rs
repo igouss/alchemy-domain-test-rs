@@ -1,7 +1,6 @@
 //! Invariants enforced as commands commit: off by default, as upstream's; on, a breaking command
 //! commits nothing and is a defect. The `Purses` model the topics share is here.
 
-mod dynamic;
 mod hosts;
 mod stories;
 mod verifying;

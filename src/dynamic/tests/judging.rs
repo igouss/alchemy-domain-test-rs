@@ -2,11 +2,10 @@
 //! upstream's `UndeclaredDecision`; one recording on an instance it did not read, `UnreadRecord`.
 
 use super::{counter, msg, recording, shouting, touched};
-use alchemy_domain_test::driver::InMemory;
-use alchemy_domain_test::dynamic::{
-    AggregateSpec, DecisionSpec, DynStory, Halt, ModelSpec, Name, ReadsVal, StreamRef, Val,
-};
-use alchemy_domain_test::host::{Host, SendOptions};
+use crate::block::{Name, StreamRef};
+use crate::driver::InMemory;
+use crate::dynamic::{AggregateSpec, DecisionSpec, DynStory, Halt, ModelSpec, ReadsVal, Val};
+use crate::host::{Host, SendOptions};
 
 /// `Counter`, declaring `Added` and `Loud`: `Add` declares `Added` and
 /// `NotPositive`; `Shout` records `Loud` and declares only `Added`;
@@ -20,7 +19,7 @@ fn declaring() -> AggregateSpec {
 }
 
 /// A model of `declaring` and `more`.
-fn model(more: impl FnOnce(ModelSpec) -> ModelSpec) -> alchemy_domain_test::model::Model {
+fn model(more: impl FnOnce(ModelSpec) -> ModelSpec) -> crate::model::Model {
     more(ModelSpec::new("Judged").aggregate(declaring()))
         .build()
         .expect("the model is well defined")

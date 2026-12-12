@@ -1,8 +1,9 @@
 //! Aggregates and the commands they decide, as the dynamic layer holds them.
 
 use super::declared::{Declares, Tags};
-use super::{Fault, Name, Val};
+use super::{Fault, Val};
 use crate::aggregate::{Cx, Envelope};
+use crate::block::Name;
 use crate::context::ContextKey;
 use crate::message::Exit;
 use crate::model::{Services, Written};

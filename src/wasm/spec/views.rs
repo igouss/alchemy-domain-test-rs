@@ -1,7 +1,8 @@
 //! A view's spec, with a source spec per source it folds.
 
 use super::{keyed, source_state};
-use crate::dynamic::{DeliveryVal, Fault, FoldVal, Origin, Val, ViewSourceSpec, ViewSpec};
+use crate::block::Origin;
+use crate::dynamic::{DeliveryVal, Fault, FoldVal, Val, ViewSourceSpec, ViewSpec};
 use crate::wasm::callbacks::{self, Folding};
 use crate::wasm::def::ModelDef;
 use crate::wasm::value::{JsVal, js_of};

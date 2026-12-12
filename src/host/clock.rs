@@ -2,7 +2,7 @@
 //! the time, what falls due next, settling, and what the run kept of its
 //! failures, its sagas' deaths and its commits.
 
-use crate::dynamic::{Name, StreamRef};
+use crate::block::{Name, StreamRef};
 use crate::message::Defect;
 use crate::runtime::{InOrder, Moment, drive};
 use crate::time::Timestamp;

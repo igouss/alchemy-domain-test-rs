@@ -5,8 +5,9 @@
 //! which policies and sagas call.
 
 use crate::block::Block;
+use crate::block::Name;
 use crate::dynamic::{
-    Fault, Name, OperationAdapter, OperationKey, OperationRef, SagaHandler, SagaSpec, Val,
+    Fault, OperationAdapter, OperationKey, OperationRef, SagaHandler, SagaSpec, Val,
 };
 use crate::effects::Effects;
 use crate::message::{Defect, Exit, Message, short_type_name, typed};

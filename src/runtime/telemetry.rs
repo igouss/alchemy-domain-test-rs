@@ -2,7 +2,8 @@
 //! open (every one ends: what is still open when the run is dropped ends as
 //! interrupted), and the span a policy's reaction or a saga run runs in.
 
-use crate::dynamic::{Name, Val};
+use crate::block::Name;
+use crate::dynamic::Val;
 use crate::message::Defect;
 use crate::telemetry::{
     ActiveSpan, Counter, DomainAttribute, Histogram, Instruments, MetricAttributes, SpanContext,

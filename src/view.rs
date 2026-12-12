@@ -4,10 +4,11 @@
 
 use crate::aggregate::{Aggregate, Envelope, Ref};
 use crate::block::Block;
+use crate::block::{Name, Origin};
 use crate::context::Context;
-use crate::dynamic::{DeliveryVal, Fault, FoldVal, Name, Origin, Val, ViewSourceSpec, ViewSpec};
+use crate::dynamic::{DeliveryVal, Fault, FoldVal, Val, ViewSourceSpec, ViewSpec};
 use crate::message::{Message, typed};
-use crate::read::{Validated, ValidatesView, view_guard};
+use crate::read::{Validated, ValidatesView, ViewRegistration, view_guard};
 use crate::resources::Resources;
 use crate::runtime::EmissionVal;
 use std::any::TypeId;
@@ -109,8 +110,8 @@ pub trait View: Block + Sized + 'static {
     fn validated_by<H: ValidatesView<Self>>(
         self,
         make: impl Fn(&mut Resources) -> H + 'static,
-    ) -> Validated<Self, Val> {
-        Validated::new(view_guard(move |resources| Rc::new(make(resources))))
+    ) -> impl ViewRegistration {
+        Validated::<Self, Val>::new(view_guard(move |resources| Rc::new(make(resources))))
     }
 }
 
@@ -118,7 +119,7 @@ pub trait View: Block + Sized + 'static {
 /// implement one (the sealed-trait pattern: the trait is public, the module
 /// that holds it is not).
 pub(crate) mod sealed {
-    use crate::dynamic::Origin;
+    use crate::block::Origin;
     use std::any::TypeId;
 
     pub trait Sealed {

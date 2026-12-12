@@ -1,6 +1,7 @@
 //! Queries: a question a client asks across keys, answered from a store.
 
-use super::{Fault, Name, Val};
+use super::{Fault, Val};
+use crate::block::Name;
 use crate::context::ContextKey;
 use crate::message::Exit;
 use crate::message::Message;

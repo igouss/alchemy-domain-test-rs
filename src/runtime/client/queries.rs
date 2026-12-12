@@ -2,8 +2,9 @@
 //! or a host's embedder does: the run's own handler answers, in a span of
 //! its own, and is counted by outcome.
 
+use crate::block::Name;
 use crate::context::{asked_without, unprovided};
-use crate::dynamic::{BuiltQuery, Fault, Name, Val};
+use crate::dynamic::{BuiltQuery, Fault, Val};
 use crate::message::{Defect, Exit};
 use crate::model::Services;
 use crate::query::{Ask, PageOptions, PageRequest};

@@ -36,6 +36,7 @@
 
 mod clock;
 mod commands;
+#[cfg(any(test, feature = "wasm"))]
 mod dyn_host;
 mod error;
 mod reads;
@@ -74,8 +75,7 @@ use std::task::Waker;
 /// typed result. A host callback's fault halts it: from then on each
 /// operation that runs the model's code (a send, a schedule, a query, a
 /// rewrite, a compaction, a settle) answers with that fault. Dropping it
-/// releases what its handlers hold; [`close`](Self::close) does so and says
-/// how that went.
+/// releases what its handlers hold.
 pub struct Host {
     rt: Runtime,
     /// What every caller is provided, under what a caller provides itself.
@@ -197,7 +197,8 @@ impl Host {
     ///
     /// # Errors
     /// The first fault of a release; every release runs regardless.
-    pub fn close(self) -> Result<(), Fault> {
+    #[cfg(feature = "wasm")]
+    pub(crate) fn close(self) -> Result<(), Fault> {
         self.rt.setup.handlers.resources.release()
     }
 

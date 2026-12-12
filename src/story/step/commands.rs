@@ -2,7 +2,8 @@
 //! a `given` commits its events.
 
 use crate::aggregate::{Command, CommandIdReused};
-use crate::dynamic::{Key, Name, StreamRef, Val};
+use crate::block::{Name, StreamRef};
+use crate::dynamic::{Key, Val};
 use crate::model::Services;
 use crate::runtime::{Run, SendMeta, Shared, Undecided, send};
 use crate::story::{Dialect, ExpectedEvents};

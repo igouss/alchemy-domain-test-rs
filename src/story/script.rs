@@ -1,7 +1,6 @@
 //! A story as data: the steps a verification prints for a counterexample, and every step a
 //! story's `Display` writes as code.
 
-use crate::dynamic::Advance;
 use crate::query::PageOptions;
 use crate::time::Timestamp;
 use std::fmt;
@@ -68,8 +67,12 @@ pub enum ScriptStep {
     },
     /// `.clock("text")` with text that is no time.
     ClockText(String),
-    /// `.advance(Duration::from_secs(90))`, or the advance a dynamic story writes otherwise.
-    Advance(Advance),
+    /// `.advance(Duration::from_secs(90))`
+    Advance(Duration),
+    /// `.advance(Advance::Back(Duration::from_millis(1500)))`: a dynamic story's step back.
+    AdvanceBack(Duration),
+    /// `.advance(Advance::Invalid("text"))`: a dynamic story's advance by text that is no duration.
+    AdvanceText(String),
     /// `.holds("name", /* the check */)`: a check only code can say.
     Holds(String),
     /// `.holds_as_provided("name", /* the check */)`: a check whose probe
@@ -148,13 +151,9 @@ impl fmt::Display for ScriptStep {
                 query(f, name, *dynamic, input, page.as_ref(), expects)
             }
             ScriptStep::ClockText(text) => write!(f, ".clock({text:?})"),
-            ScriptStep::Advance(Advance::By(by)) => write!(f, ".advance({})", duration(*by)),
-            ScriptStep::Advance(Advance::Back(by)) => {
-                write!(f, ".advance(Advance::Back({}))", duration(*by))
-            }
-            ScriptStep::Advance(Advance::Invalid(text)) => {
-                write!(f, ".advance(Advance::Invalid({text:?}))")
-            }
+            ScriptStep::Advance(by) => write!(f, ".advance({})", duration(*by)),
+            ScriptStep::AdvanceBack(by) => write!(f, ".advance(Advance::Back({}))", duration(*by)),
+            ScriptStep::AdvanceText(text) => write!(f, ".advance(Advance::Invalid({text:?}))"),
             ScriptStep::Holds(name) => write!(f, ".holds({name:?}, /* the check */)"),
             ScriptStep::HoldsAsProvided(name) => {
                 write!(f, ".holds_as_provided({name:?}, /* the check */)")

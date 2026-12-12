@@ -2,7 +2,7 @@
 //! what it replaces keeps it; a roll-up that would lose state is refused.
 
 use super::{forget_sam, in_memory, opened};
-use alchemy_domain_test::dynamic::StreamRef;
+use alchemy_domain_test::block::StreamRef;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::rewrite::Batch;
 use bank_domain::*;

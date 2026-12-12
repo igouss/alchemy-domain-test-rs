@@ -1,7 +1,7 @@
 //! What a literal in a [`#[story]`](super::story) becomes: the type its place
 //! declares, through the trait for its kind.
 
-use crate::dynamic::Name;
+use crate::block::Name;
 use crate::message::{Defect, Redacted};
 use crate::symbolic::{Int, Str};
 use crate::telemetry::AttributeValue;

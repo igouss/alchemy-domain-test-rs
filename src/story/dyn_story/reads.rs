@@ -2,7 +2,8 @@
 //! `view`, `emitted`, `streamed`, `query` and `resource`; and a client's
 //! `read` and `peek`, judged.
 
-use crate::dynamic::{EmissionVal, EntryVal, Key, Name, StreamRef, StreamSpec, Val};
+use crate::block::{Name, StreamRef};
+use crate::dynamic::{EmissionVal, EntryVal, Key, StreamSpec, Val};
 use crate::message::{Message, short_type_name};
 use crate::model::Services;
 use crate::query::{Page, PageOptions};

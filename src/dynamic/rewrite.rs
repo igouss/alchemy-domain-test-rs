@@ -1,8 +1,9 @@
 //! Rewrites and compactions: changes to the events an instance already recorded.
 
 use super::declared::Tags;
-use super::{Fault, Key, Name, Val};
+use super::{Fault, Key, Val};
 use crate::aggregate::Envelope;
+use crate::block::Name;
 use crate::message::Defect;
 use crate::resources::Resources;
 use std::any::TypeId;

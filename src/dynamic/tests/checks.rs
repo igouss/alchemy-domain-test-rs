@@ -1,18 +1,18 @@
 //! What a model defined at run time is refused for as it is built or run, and which projections
 //! a rewrite reaches; a rewrite whose handler dies changes nothing.
 
-use super::{counter, model, msg, of, scoring, touched};
-use alchemy_domain_test::context::ContextKey;
-use alchemy_domain_test::driver::InMemory;
-use alchemy_domain_test::dynamic::{
-    Check, DynStory, Fault, Halt, InputVal, ModelSpec, Name, Origin, PolicySourceSpec, PolicySpec,
+use super::{counter, model, msg, of, reader, scoring, touched};
+use crate::block::{Name, Origin, StreamRef};
+use crate::driver::InMemory;
+use crate::dynamic::{
+    Check, DynStory, Fault, Halt, InputVal, ModelSpec, PolicySourceSpec, PolicySpec,
     ProjectionHandler, ProjectionSourceSpec, ProjectionSpec, QuerySpec, ReadGuard, RewriteSpec,
-    Rewriter, StreamRef, StreamSpec, Val, ViewSourceSpec, ViewSpec, Wait,
+    Rewriter, StreamSpec, Val, ViewSourceSpec, ViewSpec, Wait,
 };
-use alchemy_domain_test::message::{Defect, Exit};
-use alchemy_domain_test::model::{Consumer, DefinitionProblem};
-use alchemy_domain_test::story::story;
-use alchemy_domain_test::stream::StreamWrites;
+use crate::message::{Defect, Exit};
+use crate::model::{Consumer, DefinitionProblem};
+use crate::story::story;
+use crate::stream::StreamWrites;
 use std::rc::Rc;
 
 /// The problems `model` is refused for.
@@ -191,8 +191,7 @@ fn a_view_or_a_stream_that_guards_its_reads_needs_its_validator() {
     let guarded = ViewSpec::new("Guarded")
         .source(ViewSourceSpec::new(counters()))
         .guarded(ReadGuard::new().rejects());
-    let counted =
-        StreamSpec::new("Counted").guarded(ReadGuard::new().context(ContextKey::named("Reader")));
+    let counted = StreamSpec::new("Counted").guarded(ReadGuard::new().context(reader()));
     let refused = problems(model().view(guarded).stream(counted));
     assert_eq!(
         refused,

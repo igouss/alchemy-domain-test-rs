@@ -1,24 +1,22 @@
 //! A host by name: a model defined at run time run outside a story, as a
 //! binding drives it, by name with `Val`s.
 
-use alchemy_domain_test::dynamic::{
-    Name, OperationAdapter, RewriteSpec, SagaHandler, SagaSpec, Val,
-};
-use alchemy_domain_test::host::{
+use crate::block::Name;
+use crate::dynamic::{OperationAdapter, RewriteSpec, SagaHandler, SagaSpec, Val};
+use crate::host::{
     Caller, Due, Host, QueryError, SagaError, ScheduleError, SendError, SendOptions, SettleError,
     UnscheduleError, UnscheduleErrorKind, block_on,
 };
-use alchemy_domain_test::message::{Defect, Exit};
-use alchemy_domain_test::model::NotInModel;
-use alchemy_domain_test::query::PageOptions;
-use alchemy_domain_test::rewrite::RewriteOptions;
-use alchemy_domain_test::saga::{Interrupted, SagaStatus};
-use alchemy_domain_test::story::story;
+use crate::message::{Defect, Exit};
+use crate::model::NotInModel;
+use crate::query::PageOptions;
+use crate::rewrite::RewriteOptions;
+use crate::saga::{Interrupted, SagaStatus};
+use crate::story::story;
 use std::rc::Rc;
 use std::time::Duration;
 
-use super::{counter, guarded, model, msg, of, score};
-use crate::host::settle;
+use super::{Msg, counter, model, msg, of, score, settle};
 
 /// The counter, its scorer answering 7, with a rewrite that removes notes.
 fn host() -> Host {
@@ -198,7 +196,7 @@ fn a_name_the_model_does_not_have_is_not_in_it() {
 
 /// A run that dies with an outage: a value, said as "503".
 fn failing() -> SagaHandler {
-    Rc::new(|cx: alchemy_domain_test::effects::Effects, _: String, _: Val| {
+    Rc::new(|cx: crate::effects::Effects, _: String, _: Val| {
         Box::pin(async move { cx.defect(Defect::with_val("503", msg("Outage", "", 503))).await })
     })
 }
@@ -220,14 +218,14 @@ fn a_died_run_keeps_the_val_it_died_with() {
         panic!("the run died");
     };
     assert_eq!(defect.message(), "503");
-    assert_eq!(defect.val().map(n), Some(503));
-    assert_eq!(host.deaths()[0].defect.val().map(n), Some(503));
+    assert_eq!(defect.value::<Msg>().map(|died| died.n), Some(503));
+    assert_eq!(host.deaths()[0].defect.value::<Msg>().map(|died| died.n), Some(503));
 }
 
 /// Waits to go; interrupted, it notes the counter (its compensation) and
 /// ends interrupted.
 fn compensating() -> SagaHandler {
-    Rc::new(|cx: alchemy_domain_test::effects::Effects, _: String, _: Val| {
+    Rc::new(|cx: crate::effects::Effects, _: String, _: Val| {
         Box::pin(async move {
             let Err(Interrupted) = cx.wait_signal(&Name::from("Go")).await else {
                 return Ok(Val::unit());
@@ -265,7 +263,7 @@ fn an_interrupted_run_compensates_where_it_waits_and_ends_interrupted() {
 /// Registers a compensation that notes the counter, then waits to go; interrupted, it ends
 /// interrupted and leaves the undoing to what it registered.
 fn registering() -> SagaHandler {
-    Rc::new(|cx: alchemy_domain_test::effects::Effects, _: String, _: Val| {
+    Rc::new(|cx: crate::effects::Effects, _: String, _: Val| {
         Box::pin(async move {
             cx.compensate(|cx| async move {
                 let _ = cx.send_val(msg("Note", "c-1", 1)).await;
@@ -301,46 +299,4 @@ fn a_run_defined_at_run_time_runs_the_compensation_it_registered_when_interrupte
         .collect();
     assert_eq!(tags, ["Noted"]);
     assert_eq!(host.deaths(), []);
-}
-/// A view and a stream defined at run time that guard their reads, judged by the reader a host
-/// is given by name: only "sam" reads them, and a reader is one they declare.
-#[test]
-fn a_view_and_a_stream_by_name_are_read_as_their_validators_judge_the_caller() {
-    let host = Host::builder(guarded().build().expect("the model is well defined"))
-        .adapt_operation(
-            &score(),
-            OperationAdapter::new(|_| async { Ok(Exit::Success(msg("Scored", "", 7))) }),
-        )
-        .build()
-        .unwrap();
-    host.send_val(msg("Add", "c-1", 3), SendOptions::default()).unwrap();
-    settle(&host);
-    let (view, stream) = (Name::from("Guarded"), Name::from("Counted"));
-    let (sam, kim) = (
-        Caller::new().provide_named("Reader", "sam"),
-        Caller::new().provide_named("Reader", "kim"),
-    );
-    assert_eq!(host.view_as_on(&view, "c-1", &sam).unwrap().as_ref().map(n), Some(10));
-    let latest = host.peek_as_on(&stream, "c-1", &sam).unwrap().expect("an entry");
-    assert_eq!((latest.event.tag(), latest.seq), ("Noted", 2));
-    let entries = host.entries_as_on(&stream, "c-1", &sam).unwrap();
-    assert_eq!(entries.iter().map(|entry| n(&entry.event)).collect::<Vec<_>>(), [3, 7]);
-    let refused = [
-        host.view_as_on(&view, "c-1", &kim).map(|_| ()),
-        host.peek_as_on(&stream, "c-1", &kim).map(|_| ()),
-        host.entries_as_on(&stream, "c-1", &kim).map(|_| ()),
-    ];
-    for read in refused {
-        let Err(QueryError::Rejected(rejection)) = read else {
-            panic!("kim is refused, got {read:?}");
-        };
-        assert_eq!(rejection.tag(), "NotYours");
-    }
-    let Err(QueryError::Defect(defect)) = host.entries_as_on(&stream, "c-1", &Caller::new()) else {
-        panic!("a read with no reader dies");
-    };
-    assert_eq!(
-        defect.to_string(),
-        "Counted needs the request context Reader, and was read without it"
-    );
 }

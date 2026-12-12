@@ -3,30 +3,34 @@
 
 mod checks;
 mod declarations;
+mod enforced_invariants;
 mod envelopes;
 mod hosts;
 mod judging;
+mod reads;
 mod runs;
 mod sealing;
 mod stories;
+mod telemetry;
 mod twins;
 
-use alchemy_domain_test::context::ContextKey;
-use alchemy_domain_test::driver::InMemory;
-use alchemy_domain_test::dynamic::{
-    AggregateSpec, CommandSpec, DynStory, EntryVal, Fault, Halt, InputVal, ModelSpec, Name,
-    OperationRef, OperationSpec, Origin, PolicyHandler, PolicySourceSpec, PolicySpec,
-    ProjectionHandler, ProjectionSourceSpec, ProjectionSpec, QueryHandler, QuerySpec, ReadGuard,
-    ReadRequest, RewriteSpec, Rewriter, SagaHandler, SagaSpec, StreamRef, StreamSpec, Val,
-    ViewSourceSpec, ViewSpec,
+use crate::block::{Name, Origin, StreamRef};
+use crate::context::ContextKey;
+use crate::driver::InMemory;
+use crate::dynamic::{
+    AggregateSpec, CommandSpec, DynStory, EntryVal, Fault, Halt, InputVal, ModelSpec, OperationRef,
+    OperationSpec, PolicyHandler, PolicySourceSpec, PolicySpec, ProjectionHandler,
+    ProjectionSourceSpec, ProjectionSpec, QueryHandler, QuerySpec, ReadGuard, ReadRequest,
+    RewriteSpec, Rewriter, SagaHandler, SagaSpec, ServiceKey, StreamSpec, Val, ViewSourceSpec,
+    ViewSpec,
 };
-use alchemy_domain_test::effects::Effects;
-use alchemy_domain_test::message::{Defect, Exit, Message};
-use alchemy_domain_test::model::Services;
-use alchemy_domain_test::query::Ask;
-use alchemy_domain_test::story::{StoryFailure, story};
-use alchemy_domain_test::stream::StreamWrites;
-use alchemy_domain_test::vault::{Seal, Sealed};
+use crate::effects::Effects;
+use crate::message::{Defect, Exit, Message};
+use crate::model::Services;
+use crate::query::Ask;
+use crate::story::{StoryFailure, story};
+use crate::stream::StreamWrites;
+use crate::vault::{Seal, Sealed};
 use std::fmt;
 use std::future::poll_fn;
 use std::rc::Rc;
@@ -107,7 +111,7 @@ fn recording(command: &'static str, event: &'static str) -> CommandSpec {
 /// After each `Added`, score it with `Scorer.score` (holding its turn
 /// while it does, as a host's policy does), then note the score.
 fn scoring() -> PolicyHandler {
-    Rc::new(|_: usize, cx: alchemy_domain_test::effects::Effects, trigger| {
+    Rc::new(|_: usize, cx: crate::effects::Effects, trigger| {
         Box::pin(async move {
             let added = of(&trigger.event).clone();
             // A host wakes the task once its own work settles: here, at once.
@@ -129,7 +133,7 @@ fn scoring() -> PolicyHandler {
 
 /// Waits for `Go`, and completes with its number.
 fn waiting() -> SagaHandler {
-    Rc::new(|cx: alchemy_domain_test::effects::Effects, _: String, _: Val| {
+    Rc::new(|cx: crate::effects::Effects, _: String, _: Val| {
         Box::pin(async move {
             let Ok(go) = cx.wait_signal(&Name::from("Go")).await else {
                 return cx.interrupted().await;
@@ -204,9 +208,20 @@ fn totalling() -> ViewSourceSpec {
     )
 }
 
+/// Run a host until it is idle.
+fn settle(host: &crate::host::Host) {
+    crate::host::block_on(host.settle()).unwrap();
+}
+
 /// Who reads what `guarded` adds, as a host or a story provides it by name.
 fn reader() -> ContextKey {
-    ContextKey::named("Reader")
+    named_context("Reader")
+}
+
+/// The request context a model defined at run time provides by its name.
+fn named_context(name: &'static str) -> ContextKey {
+    let name = Name::from(name);
+    ContextKey { key: ServiceKey::Named(name.clone()), name }
 }
 
 /// What `guarded` adds declares: a `Reader`, and that it rejects.

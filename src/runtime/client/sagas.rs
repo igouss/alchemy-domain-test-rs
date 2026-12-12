@@ -59,6 +59,7 @@ pub(crate) fn start(rt: &Shared, starting: Starting<'_>) {
             let within = Within {
                 span: span.and_then(|span| span.active()),
                 host: None,
+                #[cfg(any(test, feature = "wasm"))]
                 cause: parent,
                 correlation: Some(correlation),
             };

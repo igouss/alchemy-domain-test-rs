@@ -21,7 +21,8 @@ pub(crate) use calls::adapt;
 pub use fx::Fx;
 
 use crate::aggregate::Refused;
-use crate::dynamic::{Name, Origin, RunCause, TriggerVal, Val};
+use crate::block::{Name, Origin};
+use crate::dynamic::{RunCause, TriggerVal, Val};
 use crate::effects::Effects;
 use crate::wasm::callbacks::{envelope_of, source_of};
 use crate::wasm::def::ModelDef;

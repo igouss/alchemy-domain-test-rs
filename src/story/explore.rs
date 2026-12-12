@@ -1,4 +1,4 @@
-use crate::dynamic::StreamRef;
+use crate::block::StreamRef;
 use crate::host::BuildError;
 use crate::runtime::{self, Access, Ready, Runtime, Scheduler, Unit, new_runtime};
 use std::collections::HashMap;

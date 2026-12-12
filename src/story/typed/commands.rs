@@ -115,7 +115,8 @@ impl Sent<'_> {
 
     /// The command, as the runtime holds it.
     #[must_use]
-    pub fn value(&self) -> &Val {
+    #[cfg(feature = "wasm")]
+    pub(crate) fn value(&self) -> &Val {
         self.payload
     }
 }

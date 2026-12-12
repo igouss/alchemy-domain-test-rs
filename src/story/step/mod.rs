@@ -7,10 +7,12 @@ mod reads;
 mod revisions;
 
 use crate::aggregate::{Aggregate, Ref};
-use crate::dynamic::{Advance, ClockAt, Key, Name, ServiceKey, StreamRef, StreamSpec, Val};
+use crate::block::{Name, StreamRef};
+use crate::dynamic::{Advance, Key, ServiceKey, StreamSpec, Val};
 use crate::message::Exit;
 use crate::model::Services;
 use crate::runtime::RunStatus;
+use crate::time::ClockAt;
 use std::any::Any;
 use std::rc::Rc;
 

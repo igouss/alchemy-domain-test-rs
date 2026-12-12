@@ -1,7 +1,8 @@
 //! The spans and metrics of a command (upstream's `Domain.send`, Model.ts,
 //! and `Domain.decide`, Kernel.ts).
 
-use crate::dynamic::{Name, StreamRef, Val};
+use crate::block::{Name, StreamRef};
+use crate::dynamic::Val;
 use crate::model::ModelDef;
 use crate::runtime::{Moment, RunTelemetry, millis_between};
 use crate::telemetry::{

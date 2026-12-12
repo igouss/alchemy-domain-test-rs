@@ -1,7 +1,8 @@
 //! Upstream's `keyRoute`: the keys (and routes) a `keyOf` sends an event to.
 
 use super::source_of;
-use crate::dynamic::{Fault, Name, StreamRef};
+use crate::block::{Name, StreamRef};
+use crate::dynamic::Fault;
 use crate::view::To;
 use crate::wasm::def::Handlers;
 use crate::wasm::js::{self, callback_error};

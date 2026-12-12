@@ -2,7 +2,8 @@
 
 use super::keys::{Keyed, routed_keys};
 use super::{snapshot, source_of, threw};
-use crate::dynamic::{Fault, StreamRef};
+use crate::block::StreamRef;
+use crate::dynamic::Fault;
 use crate::view::To;
 use crate::wasm::def::ModelDef;
 use crate::wasm::js;

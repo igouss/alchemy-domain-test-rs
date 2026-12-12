@@ -2,8 +2,9 @@
 
 use super::declared::Tags;
 use super::view::{DeliveryVal, KeysOf, by_source_id};
-use super::{Fault, Name, Origin, ReadGuard, StreamRef, Val};
+use super::{Fault, ReadGuard, Val};
 use crate::aggregate::Envelope;
+use crate::block::{Name, Origin, StreamRef};
 use crate::message::Defect;
 use crate::resources::Resources;
 use crate::stream::StreamWrites;

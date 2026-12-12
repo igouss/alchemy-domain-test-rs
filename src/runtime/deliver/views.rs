@@ -1,7 +1,8 @@
 //! Delivery to views: a key folds the event, and what it emits is delivered
 //! in turn.
 
-use crate::dynamic::{FoldVal, Name, Origin, StreamRef, Val, ViewSourceSpec, ViewSpec};
+use crate::block::{Name, Origin, StreamRef};
+use crate::dynamic::{FoldVal, Val, ViewSourceSpec, ViewSpec};
 use crate::runtime::{Failure, Inner, Moment, Resource, Setup};
 use crate::telemetry::{
     Attributes, Counter, DomainAttribute, SpanExit, SpanKind, SpanName, SpanStart,

@@ -5,7 +5,8 @@
 //! one records nothing and dies.
 
 use crate::aggregate::Envelope;
-use crate::dynamic::{Fault, Name, StreamRef, Val};
+use crate::block::{Name, StreamRef};
+use crate::dynamic::{Fault, Val};
 use crate::runtime::Rules;
 use crate::verify::RuleId;
 use std::fmt;
