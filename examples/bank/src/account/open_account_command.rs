@@ -3,7 +3,8 @@ use crate::CurrentActor;
 use alchemy_domain_test::prelude::*;
 
 /// Open an account for the customer who sends it. The client picks its id.
-#[derive(Clone, Debug, PartialEq, Message, Symbolic)]
+#[derive(Clone, Debug, PartialEq, Message, Command, Symbolic)]
+#[command(context = CurrentActor, rejection = OpenRejection)]
 pub struct OpenAccount {
     pub account_id: Str,
     pub owner: Str,
@@ -17,13 +18,6 @@ pub enum OpenRejection {
     AlreadyOpen,
     /// Only a customer opens an account, for themselves.
     NotACustomer,
-}
-
-impl Command for OpenAccount {
-    const NAME: &'static str = "OpenAccount";
-    type Rejection = OpenRejection;
-    type Reply = ();
-    type Context = CurrentActor;
 }
 
 impl Handles<OpenAccount> for Account {

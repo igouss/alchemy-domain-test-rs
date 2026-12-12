@@ -56,7 +56,7 @@ pub struct Turn {                         // tests/rules/ranges.rs
 
 // type Commands = ((OpenAccount, DepositMoney, ..), (DebitTransfer, ..), RecordSettlement); in `impl Aggregate for Account`
 let proof: Proof = Prove::new(Account)  // every command Account lists, each `Symbolic`, sent with
-    .run();                                // any value of each request context it declares (`type Context`)
+    .run();                                // any value of each request context it declares (its `context`)
 
 // or, as upstream's Verify does it:
 Verify::new(&InMemory::new(bank())).commands([..]).provide(CurrentActor::Customer("sam")).prove(Prove::new(Account)..).require_proved([RuleId::new("Account", "NeverOverdrawn")]).lock("verify.lock").check();

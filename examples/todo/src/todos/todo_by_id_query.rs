@@ -7,16 +7,9 @@ use alchemy_domain_test::query::PageOptions;
 use std::future::ready;
 
 /// One todo, by its id.
-#[derive(Debug)]
+#[derive(Debug, Query)]
+#[query(input = String, output = Todo, rejection = NoSuchTodo)]
 pub struct TodoById;
-
-impl Query for TodoById {
-    const NAME: &'static str = "TodoById";
-    type Input = String;
-    type Output = Todo;
-    type Rejection = NoSuchTodo;
-    type Context = ();
-}
 
 impl Asks<TodoById> for TodoApp {
     fn ask(

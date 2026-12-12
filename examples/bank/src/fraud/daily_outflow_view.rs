@@ -21,19 +21,9 @@ pub struct DailyOutflowExceeded {
 
 /// Money out of each account per day. It emits when the day's total
 /// crosses the threshold, so split withdrawals are caught too.
-#[derive(Debug)]
+#[derive(Debug, View)]
+#[view(state = Outflow, event = DailyOutflowExceeded, sources(Account))]
 pub struct DailyOutflow;
-
-impl View for DailyOutflow {
-    const NAME: &'static str = "DailyOutflow";
-    type State = Outflow;
-    type Event = DailyOutflowExceeded;
-    type Context = ();
-    type Rejection = Never;
-    fn sources(sources: &mut ViewSources<Self>) {
-        sources.from::<Account>();
-    }
-}
 
 impl Folds<Account> for DailyOutflow {
     fn fold(outflow: Outflow, fold: &Fold<'_, Account>) -> Outflow {

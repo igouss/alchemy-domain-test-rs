@@ -33,13 +33,12 @@ impl Aggregate for Dial {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Symbolic, Message)]
+#[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
 pub struct Turn {
     pub id: Str,
     #[symbolic(range = 1..=5)]
     pub level: Int,
 }
-command!(Turn, Never);
 
 impl Handles<Turn> for Dial {
     fn target(command: &Turn) -> String {

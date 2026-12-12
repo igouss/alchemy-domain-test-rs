@@ -74,17 +74,11 @@ pub struct AlreadyPlaced;
 #[derive(Clone, Debug, PartialEq, Message)]
 pub struct NotPlaced;
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
+#[command(rejection = AlreadyPlaced)]
 pub struct Place {
     pub id: String,
     pub total: i64,
-}
-
-impl Command for Place {
-    const NAME: &'static str = "Place";
-    type Rejection = AlreadyPlaced;
-    type Reply = ();
-    type Context = ();
 }
 
 impl Handles<Place> for Order {
@@ -104,16 +98,10 @@ impl Handles<Place> for Order {
     fn reply(_: &OrderState, _: &Place) {}
 }
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
+#[command(rejection = NotPlaced)]
 pub struct Hold {
     pub id: String,
-}
-
-impl Command for Hold {
-    const NAME: &'static str = "Hold";
-    type Rejection = NotPlaced;
-    type Reply = ();
-    type Context = ();
 }
 
 impl Handles<Hold> for Order {
@@ -130,16 +118,10 @@ impl Handles<Hold> for Order {
 }
 
 /// Set an order aside, because nobody could score it.
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
+#[command(rejection = NotPlaced)]
 pub struct Park {
     pub id: String,
-}
-
-impl Command for Park {
-    const NAME: &'static str = "Park";
-    type Rejection = NotPlaced;
-    type Reply = ();
-    type Context = ();
 }
 
 impl Handles<Park> for Order {
@@ -167,18 +149,9 @@ pub enum SpendEvent {
 }
 
 /// What an order came to. It says so when the total is big.
+#[derive(View)]
+#[view(state = SpendState, event = SpendEvent, sources(Order))]
 pub struct Spend;
-
-impl View for Spend {
-    const NAME: &'static str = "Spend";
-    type State = SpendState;
-    type Event = SpendEvent;
-    type Context = ();
-    type Rejection = Never;
-    fn sources(sources: &mut ViewSources<Self>) {
-        sources.from::<Order>();
-    }
-}
 
 impl Folds<Order> for Spend {
     fn fold(spend: SpendState, fold: &Fold<'_, Order>) -> SpendState {

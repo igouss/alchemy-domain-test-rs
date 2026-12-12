@@ -16,16 +16,9 @@ pub struct AddressReply {
 }
 
 /// A customer's address, opened for the customer or an agent.
-#[derive(Debug)]
+#[derive(Debug, Query)]
+#[query(input = OfCustomer, output = AddressReply, context = CurrentActor, rejection = Forbidden)]
 pub struct CustomerAddress;
-
-impl Query for CustomerAddress {
-    const NAME: &'static str = "CustomerAddress";
-    type Input = OfCustomer;
-    type Output = AddressReply;
-    type Rejection = Forbidden;
-    type Context = CurrentActor;
-}
 
 /// Answers [`CustomerAddress`]: checks who is asking, then opens the sealed
 /// address with the vault.

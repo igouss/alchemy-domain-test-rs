@@ -3,7 +3,8 @@ use crate::CurrentActor;
 use alchemy_domain_test::prelude::*;
 
 /// Stop money leaving an account. Freezing a frozen account records nothing.
-#[derive(Clone, Debug, PartialEq, Message, Symbolic)]
+#[derive(Clone, Debug, PartialEq, Message, Command, Symbolic)]
+#[command(context = CurrentActor, rejection = FreezeRejection)]
 pub struct FreezeAccount {
     pub account_id: Str,
     pub reason: Str,
@@ -22,13 +23,6 @@ impl From<Refusal> for FreezeRejection {
             Refusal::NotOwner => FreezeRejection::NotOwner,
         }
     }
-}
-
-impl Command for FreezeAccount {
-    const NAME: &'static str = "FreezeAccount";
-    type Rejection = FreezeRejection;
-    type Reply = ();
-    type Context = CurrentActor;
 }
 
 impl Handles<FreezeAccount> for Account {

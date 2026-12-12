@@ -9,11 +9,9 @@ so views, projections, policies and each aggregate's rules see those events like
 `tests/verification/decisions/`, whose accounts move money with a decision (the example bank moves it with a saga):
 
 ```rust
-impl Command for TransferMoney {
-    const NAME: &'static str = "TransferMoney";
-    type Rejection = InsufficientFunds;
-    type Reply = Balance;
-}
+#[derive(Clone, Debug, PartialEq, Message, Command)]
+#[command(rejection = InsufficientFunds, reply = Balance)]
+pub struct TransferMoney { pub from: String, pub to: String, pub amount: i64 }
 
 impl Decision for Transfer {
     const NAME: &'static str = "TransferMoney";

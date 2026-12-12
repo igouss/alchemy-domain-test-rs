@@ -24,15 +24,9 @@ impl Aggregate for Door {
     fn evolve((): (), _: &DoorEvent, _: &Envelope<'_>) {}
 }
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 pub struct Open {
     pub id: String,
-}
-impl Command for Open {
-    const NAME: &'static str = "Open";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
 }
 impl Handles<Open> for Door {
     fn target(command: &Open) -> String {
@@ -44,15 +38,9 @@ impl Handles<Open> for Door {
     fn reply((): &(), _: &Open) {}
 }
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 pub struct Stop {
     pub id: String,
-}
-impl Command for Stop {
-    const NAME: &'static str = "Stop";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
 }
 impl Handles<Stop> for Door {
     fn target(command: &Stop) -> String {

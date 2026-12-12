@@ -22,16 +22,10 @@ impl Aggregate for Probe {
     fn evolve((): (), _: &ProbeEvent, _: &Envelope<'_>) {}
 }
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 pub struct StartProbe {
     pub id: String,
     pub signal: bool,
-}
-impl Command for StartProbe {
-    const NAME: &'static str = "StartProbe";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
 }
 impl Handles<StartProbe> for Probe {
     fn target(command: &StartProbe) -> String {
@@ -43,16 +37,10 @@ impl Handles<StartProbe> for Probe {
     fn reply((): &(), _: &StartProbe) {}
 }
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 pub struct RecordAnswer {
     pub id: String,
     pub answer: String,
-}
-impl Command for RecordAnswer {
-    const NAME: &'static str = "RecordAnswer";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
 }
 impl Handles<RecordAnswer> for Probe {
     fn target(command: &RecordAnswer) -> String {

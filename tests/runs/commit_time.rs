@@ -37,7 +37,8 @@ impl Aggregate for Wallet {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
+#[command(rejection = WithdrawRejection)]
 pub struct Withdraw {
     pub id: String,
     pub amount: i64,
@@ -45,12 +46,6 @@ pub struct Withdraw {
 #[derive(Clone, Debug, PartialEq, Message)]
 pub enum WithdrawRejection {
     DailyLimit { left: i64 },
-}
-impl Command for Withdraw {
-    const NAME: &'static str = "Withdraw";
-    type Rejection = WithdrawRejection;
-    type Reply = ();
-    type Context = ();
 }
 impl Handles<Withdraw> for Wallet {
     fn target(command: &Withdraw) -> String {

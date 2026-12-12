@@ -14,12 +14,11 @@ ledger!(Labels, Label);
 ledger!(Repairs, Repair);
 
 /// Formats the amount: not followed by the prover.
-#[derive(Clone, Debug, PartialEq, Symbolic, Message)]
+#[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
+#[command(rejection = &'static str)]
 pub struct Label {
     pub amount: Int,
 }
-
-command!(Label);
 
 impl Handles<Label> for Labels {
     fn target(_: &Label) -> String {
@@ -35,10 +34,9 @@ impl Handles<Label> for Labels {
 }
 
 /// Only acts on a negative balance, which `NonNegative` rules out: never accepted.
-#[derive(Clone, Debug, PartialEq, Symbolic, Message)]
+#[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
+#[command(rejection = &'static str)]
 pub struct Repair;
-
-command!(Repair);
 
 impl Handles<Repair> for Repairs {
     fn target(_: &Repair) -> String {
@@ -58,17 +56,11 @@ fn alone<A: Aggregate>(aggregate: A) -> InMemory {
     InMemory::new(Model::builder("Bank").aggregate(aggregate).build().unwrap())
 }
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
+#[command(rejection = &'static str)]
 pub struct Rebalance {
     pub from: String,
     pub to: String,
-}
-
-impl Command for Rebalance {
-    const NAME: &'static str = "Rebalance";
-    type Rejection = &'static str;
-    type Reply = ();
-    type Context = ();
 }
 
 /// Reads two ledgers, and records nothing: hosting it is enough.
@@ -131,15 +123,9 @@ impl RequestContext for Teller {}
 ledger!(Tills, Pay);
 
 /// Paid in at a till, by a teller: it declares who sends it.
-#[derive(Clone, Debug, PartialEq, Symbolic, Message)]
+#[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
+#[command(context = Teller, rejection = &'static str)]
 pub struct Pay;
-
-impl Command for Pay {
-    const NAME: &'static str = "Pay";
-    type Rejection = &'static str;
-    type Reply = ();
-    type Context = Teller;
-}
 
 impl Handles<Pay> for Tills {
     fn target(_: &Pay) -> String {

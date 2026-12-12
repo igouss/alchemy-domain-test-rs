@@ -1,16 +1,9 @@
 use super::{StatementEvent, StatementMailing, StatementState};
 use alchemy_domain_test::prelude::*;
 
-#[derive(Clone, Debug, PartialEq, Message, Symbolic)]
+#[derive(Clone, Debug, PartialEq, Message, Command, Symbolic)]
 pub struct CancelStatement {
     pub account_id: Str,
-}
-
-impl Command for CancelStatement {
-    const NAME: &'static str = "CancelStatement";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
 }
 
 impl Handles<CancelStatement> for StatementMailing {

@@ -12,7 +12,7 @@ use crate::runtime::{Asking, Judging, ReadOf, Runtime, ask, judge};
 use crate::story::step::clip;
 use crate::story::{
     Check, CheckEmitted, CheckEntries, CheckResources, ClientRead, ProbeCheck, QueryAnswer,
-    QueryStep, ReadStep, Session, StepFailed, StreamId, check_holds,
+    QueryStep, ReadAnswer, ReadStep, Session, StepFailed, StreamId, check_holds,
 };
 use crate::telemetry::SpanContext;
 use std::future::ready;
@@ -99,36 +99,36 @@ impl StoryRun<'_, '_> {
     /// Read a view key or a stream key's latest entry as a client does,
     /// with the services provided so far: judged by its validator first.
     pub(super) fn read(&mut self, step: &ReadStep, fail: impl Fail) -> Result<(), StepFailed> {
-        let ReadStep { read, key, expect, .. } = step;
+        let ReadStep { read, key, expect } = step;
         let of = read.of();
         let at = match read {
             ClientRead::View(view) => self.model().view_at(view).map(ReadOf::View),
             ClientRead::Latest(stream) => self.model().stream_of(stream).map(ReadOf::Stream),
         };
         let read_of = at.map_err(|why| fail(why.to_string()))?;
-        let judging = Judging { read: read_of, mode: ReadMode::Get, key, services: &self.provided };
+        let parent = self.rt.setup.telemetry.story_span().cloned();
+        let judging =
+            Judging { read: read_of, mode: ReadMode::Get, key, services: &self.provided, parent };
         let judged = judge(self.rt, judging).map_err(|fault| fail(fault.halting().to_string()))?;
         let answer = match judged {
             Exit::Success(()) => {
                 let place = (of.name.clone(), key.clone());
                 let inner = self.rt.state();
-                let found = match read {
+                Exit::Success(match read {
                     ClientRead::View(_) => inner.views.get(&place).cloned(),
                     ClientRead::Latest(_) => inner
                         .entries
                         .get(&place)
                         .and_then(|log| log.last())
                         .map(|entry| entry.event.clone()),
-                };
-                Exit::Success(found.ok_or_else(|| fail(format!("{of}({key}) does not exist")))?)
+                })
             }
             Exit::Failure(rejection) => Exit::Failure(rejection),
             Exit::Die(defect) => Exit::Die(defect),
         };
-        let input = Val::new(key.clone());
         let what = format!("the read of {of}");
-        let asked = QueryAnswer { what, query: &of.name, input: &input, answer, expect };
-        self.replies.asked(self.dialect(), self.step, asked, &fail)
+        let answered = ReadAnswer { what, of: &of.name, key, answer, expect };
+        self.replies.read(self.dialect(), self.step, answered, &fail)
     }
 
     pub(super) async fn holds(

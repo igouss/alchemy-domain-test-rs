@@ -3,7 +3,8 @@ use crate::CurrentActor;
 use alchemy_domain_test::prelude::*;
 
 /// Close an empty account.
-#[derive(Clone, Debug, PartialEq, Message, Symbolic)]
+#[derive(Clone, Debug, PartialEq, Message, Command, Symbolic)]
+#[command(context = CurrentActor, rejection = CloseRejection)]
 pub struct CloseAccount {
     pub account_id: Str,
 }
@@ -25,13 +26,6 @@ impl From<Refusal> for CloseRejection {
             Refusal::NotOwner => CloseRejection::NotOwner,
         }
     }
-}
-
-impl Command for CloseAccount {
-    const NAME: &'static str = "CloseAccount";
-    type Rejection = CloseRejection;
-    type Reply = ();
-    type Context = CurrentActor;
 }
 
 impl Handles<CloseAccount> for Account {

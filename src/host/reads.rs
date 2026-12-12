@@ -193,7 +193,8 @@ impl Host {
         caller: &Caller,
     ) -> Result<(), QueryError<Val>> {
         self.halted().map_err(QueryError::Faulted)?;
-        let judging = Judging { read, mode, key, services: &self.services_of(caller) };
+        let services = &self.services_of(caller);
+        let judging = Judging { read, mode, key, services, parent: self.parent_of(caller) };
         match judge(&self.rt, judging) {
             Ok(Exit::Success(())) => Ok(()),
             Ok(Exit::Failure(rejection)) => Err(QueryError::Rejected(rejection)),

@@ -70,7 +70,7 @@ pub enum EscrowEvent {
 #[derive(Clone, Debug, PartialEq, Message)]
 pub struct NotEnough;
 
-#[derive(Clone, Debug, PartialEq, Symbolic, Message)]
+#[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
 pub struct Pay {
     pub id: Str,
     /// Upstream's `Cents`.
@@ -78,14 +78,8 @@ pub struct Pay {
     pub amount: Int,
 }
 
-impl Command for Pay {
-    const NAME: &'static str = "Pay";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
-}
-
-#[derive(Clone, Debug, PartialEq, Symbolic, Message)]
+#[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
+#[command(rejection = NotEnough)]
 pub struct Reserve {
     pub id: Str,
     /// Upstream's `Cents`.
@@ -93,23 +87,9 @@ pub struct Reserve {
     pub amount: Int,
 }
 
-impl Command for Reserve {
-    const NAME: &'static str = "Reserve";
-    type Rejection = NotEnough;
-    type Reply = ();
-    type Context = ();
-}
-
-#[derive(Clone, Debug, PartialEq, Symbolic, Message)]
+#[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
 pub struct Capture {
     pub id: Str,
-}
-
-impl Command for Capture {
-    const NAME: &'static str = "Capture";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
 }
 
 fn evolve(hold: &Hold, event: &EscrowEvent) -> Hold {

@@ -11,8 +11,8 @@ use crate::projection::{Stream, stream_spec};
 use crate::query::{Page, PageOptions, PagedQuery, Query};
 use crate::runtime::EmissionVal;
 use crate::story::{
-    Check, Checking, ClientRead, Expectation, Expecting, QueryExpect, QueryStep, Shown, Story,
-    StreamId, WhiteBox, answered, rows_of,
+    Check, Checking, ClientRead, Expectation, Expecting, QueryExpect, QueryStep, ReadExpect, Shown,
+    Story, StreamId, WhiteBox, answered, rows_of,
 };
 use crate::view::emission;
 use crate::view::{Emission, View};
@@ -68,14 +68,21 @@ impl<R, L> Story<R, L> {
         expected: impl Matches<V::State>,
     ) -> Story<WhiteBox> {
         let read = ClientRead::View(Key::of::<V>(V::NAME));
-        self.then_do(|steps| steps.reading(read, key, Some(matching(expected))))
+        self.then_do(|steps| steps.reading(read, key, ReadExpect::Reads(matching(expected))))
+    }
+
+    /// Read a view key as a client does: its validator lets the reader
+    /// through, and no event has reached the key (upstream's read answers `null`).
+    pub fn read_none<V: View>(self, _: V, key: &str) -> Story<WhiteBox> {
+        let read = ClientRead::View(Key::of::<V>(V::NAME));
+        self.then_do(|steps| steps.reading(read, key, ReadExpect::Nothing))
     }
 
     /// Read a view key as a client does, and its validator refuses the
     /// reader: assert with what in a `rejected` step next, or the story fails.
     pub fn read_rejected<V: View>(self, _: V, key: &str) -> Story<WhiteBox, Read<V>> {
         let read = ClientRead::View(Key::of::<V>(V::NAME));
-        self.then_do(|steps| steps.reading(read, key, None))
+        self.then_do(|steps| steps.reading(read, key, ReadExpect::Rejection))
     }
 
     /// Read a stream key's latest entry as a client does (upstream's
@@ -88,14 +95,21 @@ impl<R, L> Story<R, L> {
         expected: impl Matches<St::Event>,
     ) -> Story<WhiteBox> {
         let read = ClientRead::Latest(Key::of::<St>(St::NAME));
-        self.then_do(|steps| steps.reading(read, key, Some(matching(expected))))
+        self.then_do(|steps| steps.reading(read, key, ReadExpect::Reads(matching(expected))))
+    }
+
+    /// Read a stream key's latest entry as a client does: its validator lets
+    /// the reader through, and the key has no entry.
+    pub fn peek_none<St: Stream>(self, _: St, key: &str) -> Story<WhiteBox> {
+        let read = ClientRead::Latest(Key::of::<St>(St::NAME));
+        self.then_do(|steps| steps.reading(read, key, ReadExpect::Nothing))
     }
 
     /// Read a stream key's latest entry as a client does, and its validator
     /// refuses the reader: assert with what in a `rejected` step next.
     pub fn peek_rejected<St: Stream>(self, _: St, key: &str) -> Story<WhiteBox, Peeked<St>> {
         let read = ClientRead::Latest(Key::of::<St>(St::NAME));
-        self.then_do(|steps| steps.reading(read, key, None))
+        self.then_do(|steps| steps.reading(read, key, ReadExpect::Rejection))
     }
 
     /// An aggregate instance's state matches `expected`: equals it, or

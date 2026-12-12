@@ -198,28 +198,12 @@ fn the_wrong_emitted_events_show_expected_and_actual() {
     );
 }
 
+#[derive(View)]
+#[view(sources(Emitted<Pong>))]
 struct Ping;
+#[derive(View)]
+#[view(sources(Emitted<Ping>))]
 struct Pong;
-impl View for Ping {
-    const NAME: &'static str = "Ping";
-    type State = ();
-    type Event = Never;
-    type Context = ();
-    type Rejection = Never;
-    fn sources(sources: &mut ViewSources<Self>) {
-        sources.from::<Emitted<Pong>>();
-    }
-}
-impl View for Pong {
-    const NAME: &'static str = "Pong";
-    type State = ();
-    type Event = Never;
-    type Context = ();
-    type Rejection = Never;
-    fn sources(sources: &mut ViewSources<Self>) {
-        sources.from::<Emitted<Ping>>();
-    }
-}
 impl Folds<Emitted<Pong>> for Ping {}
 impl Folds<Emitted<Ping>> for Pong {}
 
@@ -261,17 +245,9 @@ struct Activity {
 }
 
 /// A view over two sources, both listed on its type.
+#[derive(View)]
+#[view(state = Activity, sources(Account, Transfer))]
 struct MoneyFlows;
-impl View for MoneyFlows {
-    const NAME: &'static str = "MoneyFlows";
-    type State = Activity;
-    type Event = Never;
-    type Context = ();
-    type Rejection = Never;
-    fn sources(sources: &mut ViewSources<Self>) {
-        sources.from::<Account>().from::<Transfer>();
-    }
-}
 impl Folds<Account> for MoneyFlows {
     fn fold(mut state: Activity, fold: &Fold<'_, Account>) -> Activity {
         if let AccountEvent::MoneyDeposited { amount, .. } = fold.event {
@@ -315,17 +291,9 @@ fn a_view_folds_every_source_its_type_lists_into_one_key_space() {
 }
 
 /// A view that lists one source twice.
+#[derive(View)]
+#[view(sources(Account, Account))]
 struct Echoes;
-impl View for Echoes {
-    const NAME: &'static str = "Echoes";
-    type State = ();
-    type Event = Never;
-    type Context = ();
-    type Rejection = Never;
-    fn sources(sources: &mut ViewSources<Self>) {
-        sources.from::<Account>().from::<Account>();
-    }
-}
 impl Folds<Account> for Echoes {}
 
 #[test]

@@ -179,9 +179,18 @@ pub(crate) struct QueryStep {
 pub(crate) struct ReadStep {
     pub(crate) read: ClientRead,
     pub(crate) key: String,
-    /// What it expects, on the step's line (`: state`), or nothing.
-    pub(crate) shown: Option<Shown>,
-    pub(crate) expect: QueryExpect,
+    pub(crate) expect: ReadExpect,
+}
+
+/// What a client's read expects.
+pub(crate) enum ReadExpect {
+    /// The validator lets the reader through, and what it reads passes the check.
+    Reads(Check),
+    /// The validator lets the reader through, and the key holds nothing:
+    /// no event reached the view key, or the stream key has no entry.
+    Nothing,
+    /// The validator refuses the reader, which a `rejected` step asserts next.
+    Rejection,
 }
 
 /// What a client reads: a view key's state, or a stream key's latest entry.

@@ -51,9 +51,11 @@
 //! verifications use routinely: `use alchemy_domain_test::prelude::*;`.
 //! Everything else is imported from its module.
 //!
-//! The derives `#[derive(Message)]` and `#[derive(Symbolic)]` (feature
-//! `derive`, on by default) live beside their traits, [`message::Message`]
-//! and [`symbolic::Symbolic`]: one `use` brings both. The attribute
+//! The derives `#[derive(Message)]`, `#[derive(Symbolic)]`,
+//! `#[derive(Command)]`, `#[derive(Query)]`, `#[derive(View)]` and
+//! `#[derive(Stream)]` (feature `derive`, on by default) live beside their
+//! traits ([`message::Message`], [`symbolic::Symbolic`], ...): one `use`
+//! brings both. The attribute
 //! [`#[story]`](macro@story::story) (feature `derive` too) lives beside the
 //! literal traits it writes.
 

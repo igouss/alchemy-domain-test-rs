@@ -28,15 +28,9 @@ impl Aggregate for Desk {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 pub struct Open {
     pub id: String,
-}
-impl Command for Open {
-    const NAME: &'static str = "Open";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
 }
 impl Handles<Open> for Desk {
     fn target(command: &Open) -> String {
@@ -63,15 +57,9 @@ impl Aggregate for Book {
     fn evolve((): (), _: &BookEvent, _: &Envelope<'_>) {}
 }
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 pub struct Note {
     pub by: String,
-}
-impl Command for Note {
-    const NAME: &'static str = "Note";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
 }
 impl Handles<Note> for Book {
     fn target(_: &Note) -> String {
@@ -133,15 +121,9 @@ impl Projects<Book> for Notes {
 }
 
 /// How many notes the store holds.
-#[derive(Debug)]
+#[derive(Debug, Query)]
+#[query(output = usize)]
 pub struct NoteCount;
-impl Query for NoteCount {
-    const NAME: &'static str = "NoteCount";
-    type Input = ();
-    type Output = usize;
-    type Rejection = Never;
-    type Context = ();
-}
 
 /// Counts the notes in the run's store.
 #[derive(Debug)]

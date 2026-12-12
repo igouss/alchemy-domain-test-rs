@@ -3,19 +3,9 @@ use alchemy_domain_test::prelude::*;
 
 /// How many accounts made their first, second, ... large movement: a view
 /// over `LargeMovements` keyed by that view's state, not by the account.
-#[derive(Debug)]
+#[derive(Debug, View)]
+#[view(state = u32, sources(Emitted<LargeMovements>))]
 pub struct MovementTiers;
-
-impl View for MovementTiers {
-    const NAME: &'static str = "MovementTiers";
-    type State = u32;
-    type Event = Never;
-    type Context = ();
-    type Rejection = Never;
-    fn sources(sources: &mut ViewSources<Self>) {
-        sources.from::<Emitted<LargeMovements>>();
-    }
-}
 
 impl Folds<Emitted<LargeMovements>> for MovementTiers {
     fn keys(_: &Ref<Emitted<LargeMovements>>, _: &MovementEvent, state: &Movements) -> Vec<To> {

@@ -63,23 +63,12 @@ impl Aggregate for Gadgets {
     }
 }
 
-macro_rules! command {
-    ($command:ty) => {
-        impl Command for $command {
-            const NAME: &'static str = stringify!($command);
-            type Rejection = &'static str;
-            type Reply = ();
-            type Context = ();
-        }
-    };
-}
-
 /// Wraps a level the range keeps in 1..10: `Levels` is proved.
-#[derive(Clone, Debug, PartialEq, Symbolic, Message)]
+#[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
+#[command(rejection = &'static str)]
 pub struct Wrap {
     pub wrapped: Wrapped,
 }
-command!(Wrap);
 impl Handles<Wrap> for Gadgets {
     fn target(_: &Wrap) -> String {
         "g".to_string()
@@ -91,11 +80,11 @@ impl Handles<Wrap> for Gadgets {
 }
 
 /// Wraps any level: `Levels` is violated.
-#[derive(Clone, Debug, PartialEq, Symbolic, Message)]
+#[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
+#[command(rejection = &'static str)]
 pub struct WrapAny {
     pub level: Int,
 }
-command!(WrapAny);
 impl Handles<WrapAny> for Gadgets {
     fn target(_: &WrapAny) -> String {
         "g".to_string()
@@ -107,12 +96,12 @@ impl Handles<WrapAny> for Gadgets {
 }
 
 /// Turns any gadget on, with its pair swapped when it is not in order.
-#[derive(Clone, Debug, PartialEq, Symbolic, Message)]
+#[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
+#[command(rejection = &'static str)]
 pub struct TurnOn {
     pub pair: Pair<Int>,
     pub raw: Option<Int>,
 }
-command!(TurnOn);
 impl Handles<TurnOn> for Gadgets {
     fn target(_: &TurnOn) -> String {
         "g".to_string()

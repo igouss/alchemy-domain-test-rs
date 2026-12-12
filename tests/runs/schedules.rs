@@ -45,15 +45,9 @@ impl Aggregate for Hold {
 
 macro_rules! hold_command {
     ($name:ident, $event:ident) => {
-        #[derive(Clone, Debug, PartialEq, Message)]
+        #[derive(Clone, Debug, PartialEq, Message, Command)]
         pub struct $name {
             pub id: String,
-        }
-        impl Command for $name {
-            const NAME: &'static str = stringify!($name);
-            type Rejection = Never;
-            type Reply = ();
-            type Context = ();
         }
         impl Handles<$name> for Hold {
             fn target(command: &$name) -> String {
@@ -261,15 +255,9 @@ impl Aggregate for Ticket {
 
 macro_rules! ticket_command {
     ($name:ident, |$state:ident| $decide:expr) => {
-        #[derive(Clone, Debug, PartialEq, Message)]
+        #[derive(Clone, Debug, PartialEq, Message, Command)]
         pub struct $name {
             pub id: String,
-        }
-        impl Command for $name {
-            const NAME: &'static str = stringify!($name);
-            type Rejection = Never;
-            type Reply = ();
-            type Context = ();
         }
         impl Handles<$name> for Ticket {
             fn target(command: &$name) -> String {

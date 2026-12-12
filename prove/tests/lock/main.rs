@@ -37,7 +37,8 @@ macro_rules! gauge {
                 }
             }
 
-            #[derive(Clone, Debug, PartialEq, Symbolic, Message)]
+            #[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
+            #[command(context = Operator, rejection = &'static str)]
             pub struct Set {
                 pub to: Int,
             }
@@ -47,12 +48,6 @@ macro_rules! gauge {
                 pub admin: bool,
             }
             impl RequestContext for Operator {}
-            impl Command for Set {
-                const NAME: &'static str = "Set";
-                type Rejection = &'static str;
-                type Reply = ();
-                type Context = Operator;
-            }
             impl Handles<Set> for Gauge {
                 fn target(_: &Set) -> String {
                     "g-1".to_string()

@@ -3,7 +3,8 @@ use crate::CurrentActor;
 use alchemy_domain_test::prelude::*;
 
 /// A support agent approves a large transfer before its approval window closes.
-#[derive(Clone, Debug, PartialEq, Message, Symbolic)]
+#[derive(Clone, Debug, PartialEq, Message, Command, Symbolic)]
+#[command(context = CurrentActor, rejection = ApproveRejection)]
 pub struct ApproveTransfer {
     pub transfer_id: Str,
 }
@@ -14,13 +15,6 @@ pub enum ApproveRejection {
     NotPermitted,
     /// The transfer is not waiting for approval: it never needed it, or it expired.
     NotAwaitingApproval,
-}
-
-impl Command for ApproveTransfer {
-    const NAME: &'static str = "ApproveTransfer";
-    type Rejection = ApproveRejection;
-    type Reply = ();
-    type Context = CurrentActor;
 }
 
 impl Handles<ApproveTransfer> for Transfer {

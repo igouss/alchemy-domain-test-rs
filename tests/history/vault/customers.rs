@@ -31,17 +31,10 @@ impl Aggregate for Customer {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 pub struct Register {
     pub id: Str,
     pub name: Sealed<Str>,
-}
-
-impl Command for Register {
-    const NAME: &'static str = "Register";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
 }
 
 impl Handles<Register> for Customer {
@@ -58,17 +51,10 @@ impl Handles<Register> for Customer {
     fn reply(_: &CustomerState, _: &Register) {}
 }
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 pub struct Rename {
     pub id: Str,
     pub name: Sealed<Str>,
-}
-
-impl Command for Rename {
-    const NAME: &'static str = "Rename";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
 }
 
 impl Handles<Rename> for Customer {
@@ -92,19 +78,9 @@ pub struct CardState {
 }
 
 /// What a customer's page shows: the name, still sealed.
-#[derive(Debug)]
+#[derive(Debug, View)]
+#[view(state = CardState, sources(Customer))]
 pub struct Card;
-
-impl View for Card {
-    const NAME: &'static str = "Card";
-    type State = CardState;
-    type Event = Never;
-    type Context = ();
-    type Rejection = Never;
-    fn sources(sources: &mut ViewSources<Self>) {
-        sources.from::<Customer>();
-    }
-}
 
 impl Folds<Customer> for Card {
     fn fold(card: CardState, fold: &Fold<'_, Customer>) -> CardState {
@@ -131,16 +107,9 @@ pub struct Named {
 }
 
 /// A customer's name, opened where it is served.
-#[derive(Debug)]
+#[derive(Debug, Query)]
+#[query(input = Whose, output = Named)]
 pub struct WhoIs;
-
-impl Query for WhoIs {
-    const NAME: &'static str = "WhoIs";
-    type Input = Whose;
-    type Output = Named;
-    type Rejection = Never;
-    type Context = ();
-}
 
 impl Answers<WhoIs> for WhoIs {
     fn answer(&self, input: &Whose, ask: &Ask<'_>) -> Exit<Named, Never> {

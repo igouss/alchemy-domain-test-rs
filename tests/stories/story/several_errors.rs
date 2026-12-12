@@ -20,17 +20,10 @@ impl Aggregate for Door {
     fn evolve((): (), _: &DoorEvent, _: &Envelope<'_>) {}
 }
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 pub struct RequestCode {
     pub id: String,
     pub code: String,
-}
-
-impl Command for RequestCode {
-    const NAME: &'static str = "RequestCode";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
 }
 
 impl Handles<RequestCode> for Door {
@@ -43,17 +36,10 @@ impl Handles<RequestCode> for Door {
     fn reply((): &(), _: &RequestCode) {}
 }
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 pub struct RecordOutcome {
     pub id: String,
     pub outcome: String,
-}
-
-impl Command for RecordOutcome {
-    const NAME: &'static str = "RecordOutcome";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
 }
 
 impl Handles<RecordOutcome> for Door {

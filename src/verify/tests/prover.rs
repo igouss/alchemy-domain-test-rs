@@ -28,14 +28,11 @@ impl Aggregate for Count {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, alchemy_domain_derive::Message)]
+#[derive(
+    Clone, Debug, PartialEq, alchemy_domain_derive::Message, alchemy_domain_derive::Command,
+)]
+#[command(rejection = &'static str)]
 pub(super) struct Add(pub(super) i64);
-impl Command for Add {
-    const NAME: &'static str = "Add";
-    type Rejection = &'static str;
-    type Reply = ();
-    type Context = ();
-}
 impl Handles<Add> for Count {
     fn target(_: &Add) -> String {
         "c".into()
@@ -206,14 +203,11 @@ fn a_command_never_accepted_and_a_proof_of_no_aggregate_fail() {
     );
 }
 
-#[derive(Clone, Debug, PartialEq, alchemy_domain_derive::Message)]
+#[derive(
+    Clone, Debug, PartialEq, alchemy_domain_derive::Message, alchemy_domain_derive::Command,
+)]
+#[command(rejection = &'static str)]
 struct Take(i64);
-impl Command for Take {
-    const NAME: &'static str = "Take";
-    type Rejection = &'static str;
-    type Reply = ();
-    type Context = ();
-}
 
 /// `Count`'s rule, and a second command: `Add` and `Take`.
 struct Purse;

@@ -51,17 +51,11 @@ impl Aggregate for Note {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
+#[command(context = Author, reply = String)]
 struct Write {
     id: &'static str,
     text: &'static str,
-}
-
-impl Command for Write {
-    const NAME: &'static str = "Write";
-    type Rejection = Never;
-    type Reply = String;
-    type Context = Author;
 }
 
 impl Handles<Write> for Note {
@@ -78,26 +72,17 @@ impl Handles<Write> for Note {
 }
 
 /// A note, read by its author alone.
-#[derive(Debug)]
+#[derive(Debug, View)]
+#[view(state = Text, sources(Note), context = Author, rejection = NotYours)]
 struct NoteView;
 
 /// A note's text: anyone with a session reads it, unless its author is suspended.
-#[derive(Debug)]
+#[derive(Debug, View)]
+#[view(state = Text, sources(Note), context = Author, rejection = NotYours)]
 struct NoteText;
 
 macro_rules! note_view {
     ($view:ident) => {
-        impl View for $view {
-            const NAME: &'static str = stringify!($view);
-            type State = Text;
-            type Event = Never;
-            type Context = Author;
-            type Rejection = NotYours;
-            fn sources(sources: &mut ViewSources<Self>) {
-                sources.from::<Note>();
-            }
-        }
-
         impl Folds<Note> for $view {
             fn fold(_: Text, fold: &Fold<'_, Note>) -> Text {
                 Text::after(fold.event)
@@ -184,7 +169,7 @@ fn a_view_is_read_as_its_validator_judges_the_caller() {
 }
 
 /// Upstream: Api.test.ts "validate reads a service its Layer resolved, traced as
-/// Domain.validate", but the span (a validator is not traced).
+/// Domain.validate" (its span: telemetry/reads.rs).
 #[test]
 #[story]
 fn a_validator_reads_what_its_run_resolved() {

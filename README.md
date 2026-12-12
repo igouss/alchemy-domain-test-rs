@@ -45,19 +45,15 @@ impl Aggregate for Account {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Message, Symbolic)]
+// Its name is its tag; it is sent by CurrentActor (as upstream's middleware `provides`: sent without it, it
+// dies), refused with a DepositRejection, and replies a Balance. Left out: `()`, `Never` and `()`.
+#[derive(Clone, Debug, PartialEq, Message, Command, Symbolic)]
+#[command(context = CurrentActor, rejection = DepositRejection, reply = Balance)]
 pub struct DepositMoney { pub account_id: Str, pub amount: Cents }
 #[derive(Clone, Debug, PartialEq, Message)]
 pub enum DepositRejection { NotOpen, NotOwner, TooLarge { max: Cents } }
 #[derive(Clone, Debug, PartialEq, Message)]
 pub struct Balance { pub balance: Int }
-
-impl Command for DepositMoney {
-    const NAME: &'static str = "DepositMoney";
-    type Rejection = DepositRejection;
-    type Reply = Balance;
-    type Context = CurrentActor;   // who sends it, as upstream's middleware `provides`: sent without it, it dies
-}
 
 impl Handles<DepositMoney> for Account {
     fn target(command: &DepositMoney) -> String { command.account_id.to_string() }   // the instance it is for
@@ -88,7 +84,7 @@ the bank's own `Cents`, an `Int` made from a `u32` (`#[symbolic(range = 0..=4_29
 carries a negative one and a proof assumes none. A domain that is never proved can hold `i64` and `String` as well.
 
 `use alchemy_domain_test::prelude::*;` brings what a domain crate and its tests use routinely: the traits
-the blocks implement (with the `Message` and `Symbolic` derives), the values handlers are handed, and
+the blocks implement (with their derives: `Message`, `Symbolic`, `Command`, `Query`, `View`, `Stream`), the values handlers are handed, and
 `Model`, `Story` (with `#[story]`, which writes a story's literals as their places' types), `InMemory` (the
 model a story runs on) and `Verify`. Everything else has one home, a module named for its concept, and is imported
 from there: `projection::{Input, StreamWrites}`, `query::{Page, PageRequest, Take}`, `story::StoryFailure`,

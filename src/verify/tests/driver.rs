@@ -12,36 +12,20 @@ use alchemy_domain_derive::story;
 use std::future::ready;
 
 /// Adds to the total: a bump down dies, and a bump of nothing panics.
-#[derive(Clone, Debug, PartialEq, alchemy_domain_derive::Message)]
+#[derive(
+    Clone, Debug, PartialEq, alchemy_domain_derive::Message, alchemy_domain_derive::Command,
+)]
+#[command(reply = i64)]
 struct Bump(i64);
 
-impl Command for Bump {
-    const NAME: &'static str = "Bump";
-    type Rejection = Never;
-    type Reply = i64;
-    type Context = ();
-}
-
+#[derive(alchemy_domain_derive::Query)]
+#[query(output = i64)]
 struct Total;
 
-impl Query for Total {
-    const NAME: &'static str = "Total";
-    type Input = ();
-    type Output = i64;
-    type Rejection = Never;
-    type Context = ();
-}
-
 /// A query no driver here answers.
+#[derive(alchemy_domain_derive::Query)]
+#[query(output = i64)]
 struct Missing;
-
-impl Query for Missing {
-    const NAME: &'static str = "Missing";
-    type Input = ();
-    type Output = i64;
-    type Rejection = Never;
-    type Context = ();
-}
 
 /// A total that replies with itself after each bump, times the factor its
 /// driver is configured with.
@@ -335,28 +319,18 @@ fn a_reference_that_dies_is_no_reference() {
 #[derive(Debug)]
 struct Caller(&'static str);
 
-#[derive(Clone, Debug, PartialEq, alchemy_domain_derive::Message)]
+#[derive(
+    Clone, Debug, PartialEq, alchemy_domain_derive::Message, alchemy_domain_derive::Command,
+)]
+#[command(rejection = Anonymous, reply = String)]
 struct Hello;
 
 #[derive(Clone, Debug, PartialEq, alchemy_domain_derive::Message)]
 struct Anonymous;
 
-impl Command for Hello {
-    const NAME: &'static str = "Hello";
-    type Rejection = Anonymous;
-    type Reply = String;
-    type Context = ();
-}
-
+#[derive(alchemy_domain_derive::Query)]
+#[query(output = String, rejection = Anonymous)]
 struct Who;
-
-impl Query for Who {
-    const NAME: &'static str = "Who";
-    type Input = ();
-    type Output = String;
-    type Rejection = Anonymous;
-    type Context = ();
-}
 
 /// Greets its caller by name, and says who calls; refuses one with none.
 struct Greeter;

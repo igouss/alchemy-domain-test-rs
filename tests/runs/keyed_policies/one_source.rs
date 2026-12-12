@@ -19,18 +19,11 @@ impl Aggregate for Booking {
     fn evolve((): (), _: &BookingEvent, _: &Envelope<'_>) {}
 }
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 pub struct Book {
     pub id: String,
     pub org: String,
     pub guest: Option<String>,
-}
-
-impl Command for Book {
-    const NAME: &'static str = "Book";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
 }
 
 impl Handles<Book> for Booking {
@@ -59,18 +52,11 @@ impl Aggregate for Feed {
     fn evolve((): (), _: &FeedEvent, _: &Envelope<'_>) {}
 }
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 pub struct Note {
     pub feed: String,
     pub booking: String,
     pub route: Option<String>,
-}
-
-impl Command for Note {
-    const NAME: &'static str = "Note";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
 }
 
 impl Handles<Note> for Feed {
@@ -144,16 +130,9 @@ fn a_policy_runs_under_the_keys_and_routes_it_names() {
 }
 
 /// Books two bookings for one org at once (one turn, two sends).
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 pub struct BookTwo {
     pub org: String,
-}
-
-impl Command for BookTwo {
-    const NAME: &'static str = "BookTwo";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
 }
 
 impl Handles<BookTwo> for Feed {

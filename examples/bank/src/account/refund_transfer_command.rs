@@ -4,18 +4,11 @@ use alchemy_domain_test::prelude::*;
 
 /// Pay a debited transfer back. It reports a fact that already happened, so
 /// it never rejects: an account no longer open records the refund stranded.
-#[derive(Clone, Debug, PartialEq, Message, Symbolic)]
+#[derive(Clone, Debug, PartialEq, Message, Command, Symbolic)]
 pub struct RefundTransfer {
     pub account_id: Str,
     pub transfer_id: Str,
     pub amount: Cents,
-}
-
-impl Command for RefundTransfer {
-    const NAME: &'static str = "RefundTransfer";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
 }
 
 impl Handles<RefundTransfer> for Account {

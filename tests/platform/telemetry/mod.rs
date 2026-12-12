@@ -8,6 +8,7 @@ mod flows;
 mod observing;
 mod projections;
 mod queries;
+mod reads;
 mod revisions;
 mod runs;
 mod sagas;

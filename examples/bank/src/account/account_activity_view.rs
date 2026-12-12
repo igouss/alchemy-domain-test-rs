@@ -5,19 +5,14 @@ use alchemy_domain_test::read::{ReadRequest, ValidatesView};
 
 /// An account's operational events, for support tooling, passed on
 /// unchanged. Agents only.
-#[derive(Debug)]
+#[derive(Debug, View)]
+#[view(
+    event = AccountEvent,
+    sources(Account),
+    context = CurrentActor,
+    rejection = Forbidden,
+)]
 pub struct AccountActivity;
-
-impl View for AccountActivity {
-    const NAME: &'static str = "AccountActivity";
-    type State = ();
-    type Event = AccountEvent;
-    type Context = CurrentActor;
-    type Rejection = Forbidden;
-    fn sources(sources: &mut ViewSources<Self>) {
-        sources.from::<Account>();
-    }
-}
 
 impl Folds<Account> for AccountActivity {
     fn emit(fold: &Fold<'_, Account>, (): &(), (): &()) -> Vec<AccountEvent> {

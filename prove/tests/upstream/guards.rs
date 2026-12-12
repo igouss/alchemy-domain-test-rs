@@ -44,16 +44,9 @@ impl Aggregate for Gap {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Symbolic, Message)]
+#[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
 pub struct Copy {
     pub id: Str,
-}
-
-impl Command for Copy {
-    const NAME: &'static str = "Copy";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
 }
 
 impl Handles<Copy> for Gap {
@@ -66,16 +59,9 @@ impl Handles<Copy> for Gap {
     fn reply(_: &GapState, _: &Copy) {}
 }
 
-#[derive(Clone, Debug, PartialEq, Symbolic, Message)]
+#[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
 pub struct Lower {
     pub id: Str,
-}
-
-impl Command for Lower {
-    const NAME: &'static str = "Lower";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
 }
 
 impl Handles<Lower> for Gap {
@@ -179,16 +165,10 @@ impl Aggregate for Deny {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Symbolic, Message)]
+#[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
+#[command(rejection = Denied)]
 pub struct Go {
     pub id: Str,
-}
-
-impl Command for Go {
-    const NAME: &'static str = "Go";
-    type Rejection = Denied;
-    type Reply = ();
-    type Context = ();
 }
 
 impl Handles<Go> for Deny {

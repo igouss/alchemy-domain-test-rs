@@ -85,19 +85,13 @@ impl Aggregate for Counter {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Symbolic, Message)]
+#[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
+#[command(context = Operator)]
 pub struct Count {
     pub id: Str,
     /// Upstream's `Positive`.
     #[symbolic(range = 1..=i64::MAX)]
     pub by: Int,
-}
-
-impl Command for Count {
-    const NAME: &'static str = "Count";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = Operator;
 }
 
 impl Handles<Count> for Counter {
@@ -114,16 +108,10 @@ impl Handles<Count> for Counter {
     fn reply(_: &CounterState, _: &Count) {}
 }
 
-#[derive(Clone, Debug, PartialEq, Symbolic, Message)]
+#[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
+#[command(context = Operator)]
 pub struct Clear {
     pub id: Str,
-}
-
-impl Command for Clear {
-    const NAME: &'static str = "Clear";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = Operator;
 }
 
 impl Handles<Clear> for Counter {

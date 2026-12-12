@@ -22,21 +22,12 @@ fn a_command_of_an_aggregate_the_model_lacks_fails_the_step() {
     );
 }
 
-/// A query named `$name` that answers itself 0, waiting for what `$listed` lists.
+/// A query named `$name` that answers itself 0, waiting for the `$kind` `$waited`.
 macro_rules! query {
-    ($ty:ident, $name:literal $(, |$waits:ident| $listed:expr)?) => {
+    ($ty:ident, $name:literal $(, $kind:ident = $waited:ty)?) => {
+        #[derive(Query)]
+        #[query(name = $name, output = i64 $(, waits($kind = $waited))?)]
         struct $ty;
-
-        impl Query for $ty {
-            const NAME: &'static str = $name;
-            type Input = ();
-            type Output = i64;
-            type Rejection = Never;
-            $(fn waits_for($waits: &mut Waits) {
-                $listed;
-            })?
-            type Context = ();
-        }
 
         impl Answers<$ty> for $ty {
             fn answer(&self, (): &(), _: &Ask<'_>) -> Exit<i64, Never> {
@@ -46,8 +37,8 @@ macro_rules! query {
     };
 }
 
-query!(Totals, "Totals", |waits| waits.projection::<AccountCards>());
-query!(Unheld, "Unheld", |waits| waits.view::<LargeMovements>());
+query!(Totals, "Totals", projection = AccountCards);
+query!(Unheld, "Unheld", view = LargeMovements);
 query!(Deposit, "DepositMoney");
 query!(Named, "AccountSummary");
 
@@ -130,15 +121,8 @@ impl Aggregate for Impostor {
     fn evolve((): (), (): &(), _: &Envelope<'_>) {}
 }
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 struct Impersonate;
-
-impl Command for Impersonate {
-    const NAME: &'static str = "Impersonate";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
-}
 
 impl Handles<Impersonate> for Impostor {
     fn target(_: &Impersonate) -> String {
@@ -151,54 +135,27 @@ impl Handles<Impersonate> for Impostor {
 }
 
 /// A second view that calls itself `AccountSummary`.
+#[derive(View)]
+#[view(name = "AccountSummary", sources(Account))]
 struct OtherSummary;
-
-impl View for OtherSummary {
-    const NAME: &'static str = "AccountSummary";
-    type State = ();
-    type Event = Never;
-    type Context = ();
-    type Rejection = Never;
-    fn sources(sources: &mut ViewSources<Self>) {
-        sources.from::<Account>();
-    }
-}
 
 impl Folds<Account> for OtherSummary {
     fn fold((): (), _: &Fold<'_, Account>) {}
 }
 
 /// A view that calls itself as an aggregate does.
+#[derive(View)]
+#[view(name = "Account", sources(Account))]
 struct Shadow;
-
-impl View for Shadow {
-    const NAME: &'static str = "Account";
-    type State = ();
-    type Event = Never;
-    type Context = ();
-    type Rejection = Never;
-    fn sources(sources: &mut ViewSources<Self>) {
-        sources.from::<Account>();
-    }
-}
 
 impl Folds<Account> for Shadow {
     fn fold((): (), _: &Fold<'_, Account>) {}
 }
 
 /// A view whose name holds a `/`, as the streams `name/key` do.
+#[derive(View)]
+#[view(name = "Account/Summary", sources(Account))]
 struct Slashed;
-
-impl View for Slashed {
-    const NAME: &'static str = "Account/Summary";
-    type State = ();
-    type Event = Never;
-    type Context = ();
-    type Rejection = Never;
-    fn sources(sources: &mut ViewSources<Self>) {
-        sources.from::<Account>();
-    }
-}
 
 impl Folds<Account> for Slashed {
     fn fold((): (), _: &Fold<'_, Account>) {}
@@ -226,18 +183,9 @@ fn a_name_is_one_type_and_one_stream_namespace() {
 }
 
 /// A second view that calls itself `LargeMovements`.
+#[derive(View)]
+#[view(name = "LargeMovements", sources(Account))]
 struct OtherLarge;
-
-impl View for OtherLarge {
-    const NAME: &'static str = "LargeMovements";
-    type State = ();
-    type Event = Never;
-    type Context = ();
-    type Rejection = Never;
-    fn sources(sources: &mut ViewSources<Self>) {
-        sources.from::<Account>();
-    }
-}
 
 impl Folds<Account> for OtherLarge {}
 

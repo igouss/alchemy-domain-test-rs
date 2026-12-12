@@ -11,6 +11,40 @@ use std::any::TypeId;
 use std::fmt;
 use std::marker::PhantomData;
 
+/// Declares a [`View`](trait@View) as `#[view(..)]` says: its `sources`;
+/// its `state`, the events it emits (`event`), and the `context` and
+/// `rejection` that guard its reads, `()`, [`Never`](crate::message::Never),
+/// `()` and `Never` unless it says; and its `name`, the type's unless it says.
+///
+/// ```
+/// # use alchemy_domain_test::prelude::*;
+/// # use bank_domain::Account;
+/// /// How many times each account's balance moved.
+/// #[derive(Debug, View)]
+/// #[view(state = u32, sources(Account))]
+/// struct Movements;
+///
+/// impl Folds<Account> for Movements {
+///     fn fold(moved: u32, fold: &Fold<'_, Account>) -> u32 {
+///         moved + u32::from(fold.event.balance_after().is_some())
+///     }
+/// }
+///
+/// Model::builder("Bank").aggregate(Account).view(Movements);
+/// ```
+///
+/// Its sources are a list, each a type:
+///
+/// ```compile_fail
+/// # use alchemy_domain_test::prelude::*;
+/// # use bank_domain::Account;
+/// #[derive(Debug, View)]
+/// #[view(state = u32, sources = Account)]
+/// struct Movements;
+/// ```
+#[cfg(feature = "derive")]
+pub use alchemy_domain_derive::View;
+
 /// A question someone asks, answered from the events: a read model keyed by
 /// what it is about.
 ///
@@ -23,6 +57,9 @@ use std::marker::PhantomData;
 ///
 /// A view that only emits (a stateless view) has `State = ()`; a view that
 /// emits nothing has `Event = Never`.
+///
+/// [`#[derive(View)]`](macro@View) declares it from what differs from the
+/// defaults; an impl by hand says every item.
 pub trait View: Sized + 'static {
     const NAME: &'static str;
     type State: Message + Default;

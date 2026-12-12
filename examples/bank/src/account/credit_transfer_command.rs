@@ -3,7 +3,8 @@ use crate::Cents;
 use alchemy_domain_test::prelude::*;
 
 /// Pay a transfer's amount into the destination account.
-#[derive(Clone, Debug, PartialEq, Message, Symbolic)]
+#[derive(Clone, Debug, PartialEq, Message, Command, Symbolic)]
+#[command(rejection = NotOpen)]
 pub struct CreditTransfer {
     pub account_id: Str,
     pub transfer_id: Str,
@@ -13,13 +14,6 @@ pub struct CreditTransfer {
 /// The account is not open.
 #[derive(Clone, Debug, PartialEq, Message)]
 pub struct NotOpen;
-
-impl Command for CreditTransfer {
-    const NAME: &'static str = "CreditTransfer";
-    type Rejection = NotOpen;
-    type Reply = ();
-    type Context = ();
-}
 
 impl Handles<CreditTransfer> for Account {
     fn target(command: &CreditTransfer) -> String {

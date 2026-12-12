@@ -12,15 +12,11 @@ handler may answer several queries:
 ```rust
 use alchemy_domain_test::query::{Page, PageRequest, Take};
 
+// Asked by CurrentActor: asked without it, the query dies. A key left out is its default: `()`, or `Never` for the
+// rejection.
+#[derive(Debug, Query)]
+#[query(input = ForAccount, output = Page<LedgerRow>, rejection = NotYourAccount, context = CurrentActor)]
 pub struct AccountMovements;
-
-impl Query for AccountMovements {
-    const NAME: &'static str = "AccountMovements";
-    type Input = ForAccount;
-    type Output = Page<LedgerRow>;
-    type Rejection = NotYourAccount;
-    type Context = CurrentActor;   // who asks: asked without it, the query dies
-}
 
 pub struct LedgerMovements {
     pub store: Rc<LedgerStore>,

@@ -10,18 +10,12 @@ use alchemy_domain_test::prelude::*;
 use std::cell::RefCell;
 use std::rc::Rc;
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
+#[command(rejection = InsufficientFunds)]
 pub struct Vouch {
     pub voucher: String,
     pub to: String,
     pub amount: i64,
-}
-
-impl Command for Vouch {
-    const NAME: &'static str = "Vouch";
-    type Rejection = InsufficientFunds;
-    type Reply = ();
-    type Context = ();
 }
 
 /// Credits an account on what another holds: it reads both, and records only

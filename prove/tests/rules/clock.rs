@@ -30,12 +30,10 @@ impl Aggregate for Stamped {
 }
 
 /// Records one once the year has turned, and nothing before.
-#[derive(Clone, Debug, PartialEq, Symbolic, Message)]
+#[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
 pub struct Stamp {
     pub amount: Int,
 }
-
-command!(Stamp, Never);
 
 impl Handles<Stamp> for Stamped {
     fn target(_: &Stamp) -> String {
@@ -63,12 +61,10 @@ impl Aggregate for Dated {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Symbolic, Message)]
+#[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
 pub struct Note {
     pub amount: Int,
 }
-
-command!(Note, Never);
 
 impl Handles<Note> for Dated {
     fn target(_: &Note) -> String {
@@ -81,10 +77,8 @@ impl Handles<Note> for Dated {
 }
 
 /// Reads the clock out as an `i64`.
-#[derive(Clone, Debug, PartialEq, Symbolic, Message)]
+#[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
 pub struct Millis;
-
-command!(Millis, Never);
 
 impl Handles<Millis> for Dated {
     fn target(_: &Millis) -> String {
@@ -161,12 +155,11 @@ impl Aggregate for Offers {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Symbolic, Message)]
+#[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
+#[command(rejection = &'static str)]
 pub struct Accept {
     pub deadline: Timestamp,
 }
-
-command!(Accept, &'static str);
 
 impl Handles<Accept> for Offers {
     fn target(_: &Accept) -> String {
@@ -182,12 +175,10 @@ impl Handles<Accept> for Offers {
 }
 
 /// Accepts whenever it is sent: past the deadline too.
-#[derive(Clone, Debug, PartialEq, Symbolic, Message)]
+#[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
 pub struct AcceptLate {
     pub deadline: Timestamp,
 }
-
-command!(AcceptLate, Never);
 
 impl Handles<AcceptLate> for Offers {
     fn target(_: &AcceptLate) -> String {
@@ -287,10 +278,8 @@ impl Aggregate for Seasons {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Symbolic, Message)]
+#[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
 pub struct Early;
-
-command!(Early, Never);
 
 impl Handles<Early> for Seasons {
     fn target(_: &Early) -> String {
@@ -390,10 +379,8 @@ impl Aggregate for Futures {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Symbolic, Message)]
+#[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
 pub struct Late;
-
-command!(Late, Never);
 
 impl Handles<Late> for Futures {
     fn target(_: &Late) -> String {

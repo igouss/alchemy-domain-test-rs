@@ -109,6 +109,9 @@ pub enum SpanName {
     External { system: Name, operation: Name },
     /// A query answering one request.
     Query(Name),
+    /// A view's or a stream's validator judging a client's read:
+    /// `Domain.validate AccountSummary` (Model.ts).
+    Validate(Name),
     /// A rewrite run on one instance (client): `Domain.rewrite A.R`.
     Rewrite { aggregate: Name, rewrite: Name },
     /// A compaction run on one instance (client): `Domain.compact A.C`.
@@ -134,6 +137,7 @@ impl fmt::Display for SpanName {
                 write!(f, "Domain.external {system}.{operation}")
             }
             SpanName::Query(query) => write!(f, "Domain.query {query}"),
+            SpanName::Validate(read) => write!(f, "Domain.validate {read}"),
             SpanName::Rewrite { aggregate, rewrite } => {
                 write!(f, "Domain.rewrite {aggregate}.{rewrite}")
             }
@@ -175,6 +179,7 @@ impl SpanName {
                 SpanName::External { system, operation }
             }
             "query" => SpanName::Query(one()),
+            "validate" => SpanName::Validate(one()),
             "rewrite" => {
                 let (aggregate, rewrite) = two()?;
                 SpanName::Rewrite { aggregate, rewrite }

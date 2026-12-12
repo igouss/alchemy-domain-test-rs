@@ -63,16 +63,9 @@ impl Aggregate for Lease {
 
 /// A new lease, from now. (Upstream's runs the command's `days`: a time
 /// here moves by a `Duration`, which is never symbolic.)
-#[derive(Clone, Debug, PartialEq, Symbolic, Message)]
+#[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
 pub struct Grant {
     pub id: Str,
-}
-
-impl Command for Grant {
-    const NAME: &'static str = "Grant";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
 }
 
 impl Handles<Grant> for Lease {
@@ -90,16 +83,10 @@ impl Handles<Grant> for Lease {
     fn reply(_: &LeaseState, _: &Grant) {}
 }
 
-#[derive(Clone, Debug, PartialEq, Symbolic, Message)]
+#[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
+#[command(rejection = Lapsed)]
 pub struct Renew {
     pub id: Str,
-}
-
-impl Command for Renew {
-    const NAME: &'static str = "Renew";
-    type Rejection = Lapsed;
-    type Reply = ();
-    type Context = ();
 }
 
 impl Handles<Renew> for Lease {
@@ -116,16 +103,9 @@ impl Handles<Renew> for Lease {
 }
 
 /// A lease still running loses an hour: the rule is broken.
-#[derive(Clone, Debug, PartialEq, Symbolic, Message)]
+#[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
 pub struct Trim {
     pub id: Str,
-}
-
-impl Command for Trim {
-    const NAME: &'static str = "Trim";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
 }
 
 impl Handles<Trim> for Lease {

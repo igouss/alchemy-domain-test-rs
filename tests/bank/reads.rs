@@ -157,6 +157,46 @@ fn only_the_owner_or_an_agent_peeks_at_an_accounts_card() {
         .check_on(&in_memory());
 }
 
+/// Upstream: Read.ts `Validate` judges "that key's state", `null` before any: a key no event
+/// reached is read as nothing, once its validator lets the reader through. The summary of an
+/// account no one opened is no one's, so anyone reads it; a card no one wrote is anyone's too.
+#[test]
+#[story]
+fn a_key_no_event_reached_is_read_as_nothing() {
+    Story::new()
+        .given(&Account::at("a-1"), [opened("c-1")])
+        .provide(CurrentActor::Customer("c-2"))
+        .read_none(AccountSummary, "a-9")
+        .peek_none(AccountCard, "a-9")
+        .check_on(&in_memory());
+}
+
+/// A read that expects a state fails on a key that holds none, and one that expects nothing fails
+/// on a key that holds a state: each says what it expected and what it read.
+#[test]
+#[story]
+fn a_read_fails_when_it_finds_other_than_nothing_or_a_state_it_expects() {
+    let reads = || {
+        Story::new()
+            .given(&Account::at("a-1"), [opened("c-1")])
+            .provide(CurrentActor::Customer("c-1"))
+    };
+    let absent = reads()
+        .read(AccountSummary, "a-9", summary(0))
+        .outcome_on(&in_memory())
+        .expect_err("no event reached a-9");
+    assert_eq!(
+        absent.reason(),
+        "Read: AccountSummary(\"a-9\")\n  expected Summary { customer_id: Some(\"c-1\"), owner: Some(\"sam\"), balance: 0, movements: 1, frozen: false, closed: false }\n  actual   none"
+    );
+    let present =
+        reads().read_none(AccountSummary, "a-1").outcome_on(&in_memory()).expect_err("a-1 is open");
+    assert_eq!(
+        present.reason(),
+        "Read: AccountSummary(\"a-1\")\n  expected none\n  actual   Summary { customer_id: Some(\"c-1\"), owner: Some(\"sam\"), balance: 0, movements: 0, frozen: false, closed: false }"
+    );
+}
+
 /// The bank's `AccountActivity`: support tooling, for agents alone.
 #[test]
 #[story]

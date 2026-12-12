@@ -7,16 +7,9 @@ use alchemy_domain_test::query::{Page, PageOptions, Take};
 use std::future::ready;
 
 /// Every todo, by id, a page at a time.
-#[derive(Debug)]
+#[derive(Debug, Query)]
+#[query(output = Page<Todo>)]
 pub struct Todos;
-
-impl Query for Todos {
-    const NAME: &'static str = "Todos";
-    type Input = ();
-    type Output = Page<Todo>;
-    type Rejection = Never;
-    type Context = ();
-}
 
 /// Two todos a page, three at most.
 pub const TAKE: Take = Take { default: 2, max: 3 };

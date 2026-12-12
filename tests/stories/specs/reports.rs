@@ -148,15 +148,9 @@ fn a_query_answering_otherwise() {
 }
 
 /// A customer's tax id: a query whose answer is never printed.
+#[derive(Query)]
+#[query(output = Redacted<String>)]
 struct TaxId;
-
-impl Query for TaxId {
-    const NAME: &'static str = "TaxId";
-    type Input = ();
-    type Output = Redacted<String>;
-    type Rejection = Never;
-    type Context = ();
-}
 
 /// An app that answers one customer's tax id.
 struct TaxOffice;

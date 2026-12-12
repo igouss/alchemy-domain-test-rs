@@ -6,7 +6,8 @@ use alchemy_domain_test::prelude::*;
 use std::future::ready;
 
 /// Add a todo, under an id of the caller's.
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
+#[command(rejection = AddRejection, reply = Todo)]
 pub struct AddTodo {
     pub id: String,
     pub title: String,
@@ -16,13 +17,6 @@ pub struct AddTodo {
 pub enum AddRejection {
     AlreadyAdded,
     EmptyTitle,
-}
-
-impl Command for AddTodo {
-    const NAME: &'static str = "AddTodo";
-    type Rejection = AddRejection;
-    type Reply = Todo;
-    type Context = ();
 }
 
 impl Sends<AddTodo> for TodoApp {

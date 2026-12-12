@@ -16,6 +16,8 @@ that is not event-sourced, `examples/todo` (`todo-service`), with its commands a
   aggregate, so they live there and not with the command that records them. An event is tagged with its
   variant's name; where every variant would repeat the enum's name (`TrialEvent::TrialStarted`), the variants
   drop it and keep the name as their tag: `#[message(tag = "TrialStarted")] Started`.
+- A command, a query, a view and a stream are declared with their derive, which says only what differs from the
+  defaults: `#[derive(Command)] #[command(rejection = DepositRejection, reply = Balance)]`.
 - A command file holds the command, its `Handles` impl, and the rejections and reply only it returns. A rejection
   or reply several commands share gets its own file.
 - An external file holds the operations of one system (`fraud_check_external.rs`), with their outputs and errors.
@@ -28,8 +30,8 @@ that is not event-sourced, `examples/todo` (`todo-service`), with its commands a
   (`cx.start(ExecuteTransfer, key, input)`, `cx.view(AccountSummary, key)`, `cx.wait(Approval)`), `World`,
   `Host`, `Probe`, `Verify::probe(TodoCounts, ())`, `writes.append(AccountCard, event)` and `Prove::new(Account)`.
   Three things are named by type instead: what a block's declaration relates it to, read once from its type
-  (`type Commands = (..)`, `sources.from::<Account>()`, `.writes::<AccountCard>()`,
-  `waits.projection::<Ledger>()`, an app's `Commands` and `Queries`); a message whose value is its input (a
+  (`type Commands = (..)`, `#[view(sources(Account))]`, `.writes::<AccountCard>()`,
+  `#[query(waits(projection = Ledger))]`, an app's `Commands` and `Queries`); a message whose value is its input (a
   command, an operation, a rewrite) where the call is given none (`.rewrite::<ForgetOwner>()`,
   `.stub::<Score>()`, `.succeed::<Score>(..)`); and services (`step.get::<CurrentActor>()`,
   `.resource::<LedgerStore>(..)`).

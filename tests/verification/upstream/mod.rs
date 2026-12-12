@@ -58,16 +58,10 @@ impl Aggregate for Chore {
 #[derive(Clone, Debug, PartialEq, Message)]
 pub struct AlreadyStarted;
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
+#[command(rejection = AlreadyStarted)]
 pub struct Start {
     pub id: String,
-}
-
-impl Command for Start {
-    const NAME: &'static str = "Start";
-    type Rejection = AlreadyStarted;
-    type Reply = ();
-    type Context = ();
 }
 
 impl Handles<Start> for Chore {
@@ -89,16 +83,9 @@ impl Handles<Start> for Chore {
 
 /// Remind whoever started the chore. It stays started, and one that is not
 /// started records nothing.
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 pub struct Nudge {
     pub id: String,
-}
-
-impl Command for Nudge {
-    const NAME: &'static str = "Nudge";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
 }
 
 impl Handles<Nudge> for Chore {
@@ -115,16 +102,9 @@ impl Handles<Nudge> for Chore {
 }
 
 /// Give the chore up. One that is not started records nothing.
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 pub struct Drop {
     pub id: String,
-}
-
-impl Command for Drop {
-    const NAME: &'static str = "Drop";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
 }
 
 impl Handles<Drop> for Chore {

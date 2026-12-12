@@ -6,16 +6,10 @@ use alchemy_domain_test::prelude::*;
 use std::future::ready;
 
 /// Mark a todo done. Completing one that is done changes nothing.
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
+#[command(rejection = NoSuchTodo, reply = Todo)]
 pub struct CompleteTodo {
     pub id: String,
-}
-
-impl Command for CompleteTodo {
-    const NAME: &'static str = "CompleteTodo";
-    type Rejection = NoSuchTodo;
-    type Reply = Todo;
-    type Context = ();
 }
 
 impl Sends<CompleteTodo> for TodoApp {

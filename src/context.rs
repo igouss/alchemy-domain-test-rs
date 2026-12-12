@@ -24,7 +24,7 @@ pub trait RequestContext: fmt::Debug + 'static {}
 /// `provides`, in upstream's terms.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` is not a list of request contexts",
-    note = "`type Context` is `()`, one type that implements `RequestContext`, or a tuple of up to four of them"
+    note = "a context is `()`, one type that implements `RequestContext`, or a tuple of up to four of them"
 )]
 pub trait Context: 'static {
     /// How a handler reads them: `()`, `&T`, or a tuple of references.

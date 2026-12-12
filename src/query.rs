@@ -23,6 +23,38 @@ use std::any::{Any, TypeId};
 use std::fmt;
 use std::rc::Rc;
 
+/// Declares a [`Query`](trait@Query) as `#[query(..)]` says: its `input`,
+/// `output`, `rejection` and `context`, `()`, `()`,
+/// [`Never`](crate::message::Never) and `()` unless it says; what it
+/// `waits` for (`waits(projection = Ledger, view = AccountSummary)`), nothing
+/// unless it says; and its `name`, the type's unless it says.
+///
+/// ```
+/// # use alchemy_domain_test::prelude::*;
+/// # use bank_domain::{AddressReply, CurrentActor, Forbidden, Ledger, OfCustomer};
+/// #[derive(Debug, Query)]
+/// #[query(input = OfCustomer, output = AddressReply, rejection = Forbidden, context = CurrentActor)]
+/// struct CustomerAddress;
+///
+/// #[derive(Debug, Query)]
+/// #[query(name = "Booked", output = i64, waits(projection = Ledger))]
+/// struct BookedTotal;
+///
+/// assert_eq!((CustomerAddress::NAME, BookedTotal::NAME), ("CustomerAddress", "Booked"));
+/// ```
+///
+/// It waits for a projection, a view or a stream:
+///
+/// ```compile_fail
+/// # use alchemy_domain_test::prelude::*;
+/// # use bank_domain::Account;
+/// #[derive(Debug, Query)]
+/// #[query(output = i64, waits(aggregate = Account))]
+/// struct Total;
+/// ```
+#[cfg(feature = "derive")]
+pub use alchemy_domain_derive::Query;
+
 /// What a query declares: its name, the input it is asked with, what it
 /// answers, and what it refuses a caller with (upstream's `Domain.Query`
 /// declaration). A query is a unit type, `struct AccountTotal;`: a story
@@ -39,6 +71,9 @@ use std::rc::Rc;
 /// projections run as events commit, so a read is always caught up
 /// (upstream's `waitsFor` and `atLeast` have nothing to wait for:
 /// [`waits_for`](Self::waits_for) is declared and checked, and changes no answer).
+///
+/// [`#[derive(Query)]`](macro@Query) declares it from what differs from
+/// the defaults; an impl by hand says every item.
 pub trait Query: Sized + 'static {
     const NAME: &'static str;
     /// The query's fields: filters, sort orders and scopes are fields too.

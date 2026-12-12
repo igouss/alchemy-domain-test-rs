@@ -23,19 +23,15 @@ pub struct StatementLine {
 
 /// Every movement of money on an account, oldest first, as one kind of line.
 /// It keeps the account's owner, who reads it, as agents do.
-#[derive(Debug)]
+#[derive(Debug, View)]
+#[view(
+    state = OwnedBy,
+    event = StatementLine,
+    sources(Account),
+    context = CurrentActor,
+    rejection = NotOwner,
+)]
 pub struct Statement;
-
-impl View for Statement {
-    const NAME: &'static str = "Statement";
-    type State = OwnedBy;
-    type Event = StatementLine;
-    type Context = CurrentActor;
-    type Rejection = NotOwner;
-    fn sources(sources: &mut ViewSources<Self>) {
-        sources.from::<Account>();
-    }
-}
 
 impl Folds<Account> for Statement {
     fn fold(owner: OwnedBy, fold: &Fold<'_, Account>) -> OwnedBy {

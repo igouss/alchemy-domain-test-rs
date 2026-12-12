@@ -7,16 +7,9 @@ use alchemy_domain_test::query::PageOptions;
 use std::future::ready;
 
 /// How many todos are open, and how many done.
-#[derive(Debug)]
+#[derive(Debug, Query)]
+#[query(output = Counts)]
 pub struct TodoCounts;
-
-impl Query for TodoCounts {
-    const NAME: &'static str = "TodoCounts";
-    type Input = ();
-    type Output = Counts;
-    type Rejection = Never;
-    type Context = ();
-}
 
 impl Asks<TodoCounts> for TodoApp {
     /// The counts, as the store keeps them.

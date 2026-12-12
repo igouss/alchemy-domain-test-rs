@@ -24,16 +24,11 @@ impl Aggregate for Counter {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
+#[command(reply = i64)]
 pub struct Add {
     pub id: String,
     pub by: i64,
-}
-impl Command for Add {
-    const NAME: &'static str = "Add";
-    type Rejection = Never;
-    type Reply = i64;
-    type Context = ();
 }
 impl Handles<Add> for Counter {
     fn target(command: &Add) -> String {

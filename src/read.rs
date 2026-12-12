@@ -1,6 +1,6 @@
 //! Who reads a view or a stream (upstream's Read.ts). A view or a stream
 //! declares the request contexts a client's read of it is sent with and
-//! what refuses one (its `type Context` and `type Rejection`); one that
+//! what refuses one (`#[view(context = .., rejection = ..)]`); one that
 //! declares either guards its reads, and a model takes it with its
 //! validator, which judges each read through a [`Host`](crate::host::Host)
 //! from who reads, the key, and the key's state ([`ValidatesView`]) or its

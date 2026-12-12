@@ -35,12 +35,11 @@ impl Aggregate for Count {
 }
 
 /// Adds a positive step, up to a cap.
-#[derive(Clone, Debug, PartialEq, Symbolic, Message)]
+#[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
+#[command(rejection = &'static str)]
 pub struct Increment {
     pub by: Int,
 }
-
-command!(Increment, &'static str);
 
 impl Handles<Increment> for Count {
     fn target(_: &Increment) -> String {
@@ -60,10 +59,8 @@ impl Handles<Increment> for Count {
 }
 
 /// Resets to zero: breaks `NeverDecreases`.
-#[derive(Clone, Debug, PartialEq, Symbolic, Message)]
+#[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
 pub struct Reset;
-
-command!(Reset, Never);
 
 impl Handles<Reset> for Count {
     fn target(_: &Reset) -> String {
@@ -76,10 +73,9 @@ impl Handles<Reset> for Count {
 }
 
 /// Only acts on a negative counter, which `NonNegative` rules out: never accepted.
-#[derive(Clone, Debug, PartialEq, Symbolic, Message)]
+#[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
+#[command(rejection = &'static str)]
 pub struct Repair;
-
-command!(Repair, &'static str);
 
 impl Handles<Repair> for Count {
     fn target(_: &Repair) -> String {
@@ -157,13 +153,12 @@ impl Aggregate for Cart {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Symbolic, Message)]
+#[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
+#[command(rejection = &'static str)]
 pub struct AddLine {
     pub price: Int,
     pub quantity: Int,
 }
-
-command!(AddLine, &'static str);
 
 impl Handles<AddLine> for Cart {
     fn target(_: &AddLine) -> String {
@@ -245,12 +240,11 @@ impl Aggregate for Orders {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Symbolic, Message)]
+#[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
+#[command(rejection = &'static str)]
 pub struct Place {
     pub total: Int,
 }
-
-command!(Place, &'static str);
 
 impl Handles<Place> for Orders {
     fn target(_: &Place) -> String {
@@ -268,10 +262,9 @@ impl Handles<Place> for Orders {
     fn reply(_: &<Orders as Aggregate>::State, _: &Place) {}
 }
 
-#[derive(Clone, Debug, PartialEq, Symbolic, Message)]
+#[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
+#[command(rejection = &'static str)]
 pub struct Ship;
-
-command!(Ship, &'static str);
 
 impl Handles<Ship> for Orders {
     fn target(_: &Ship) -> String {

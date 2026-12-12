@@ -71,12 +71,12 @@ fn message_trait() -> TokenStream {
 }
 
 /// A struct's tag, or a variant's, unless it says another: its name, without its `r#`.
-fn named(ident: &Ident) -> LitStr {
+pub(crate) fn named(ident: &Ident) -> LitStr {
     LitStr::new(&ident.unraw().to_string(), ident.span())
 }
 
 /// The tag `#[message(tag = "..")]` gives, if it is among `attrs`.
-fn tag_of(attrs: &[Attribute]) -> Result<Option<LitStr>> {
+pub(crate) fn tag_of(attrs: &[Attribute]) -> Result<Option<LitStr>> {
     let mut tag = None;
     for attr in attrs.iter().filter(|attr| attr.path().is_ident("message")) {
         let mut given = false;

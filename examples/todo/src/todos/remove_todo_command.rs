@@ -6,16 +6,10 @@ use alchemy_domain_test::prelude::*;
 use std::future::ready;
 
 /// Remove a todo, open or done.
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
+#[command(rejection = NoSuchTodo)]
 pub struct RemoveTodo {
     pub id: String,
-}
-
-impl Command for RemoveTodo {
-    const NAME: &'static str = "RemoveTodo";
-    type Rejection = NoSuchTodo;
-    type Reply = ();
-    type Context = ();
 }
 
 impl Sends<RemoveTodo> for TodoApp {

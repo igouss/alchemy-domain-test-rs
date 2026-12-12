@@ -3,7 +3,8 @@ use crate::CurrentActor;
 use alchemy_domain_test::prelude::*;
 
 /// Reassign an account to another customer.
-#[derive(Clone, Debug, PartialEq, Message, Symbolic)]
+#[derive(Clone, Debug, PartialEq, Message, Command, Symbolic)]
+#[command(context = CurrentActor, rejection = ChangeOwnerRejection)]
 pub struct ChangeOwner {
     pub account_id: Str,
     pub customer_id: Str,
@@ -14,13 +15,6 @@ pub enum ChangeOwnerRejection {
     NotOpen,
     /// Only support agents may reassign accounts.
     NotPermitted,
-}
-
-impl Command for ChangeOwner {
-    const NAME: &'static str = "ChangeOwner";
-    type Rejection = ChangeOwnerRejection;
-    type Reply = ();
-    type Context = CurrentActor;
 }
 
 impl Handles<ChangeOwner> for Account {

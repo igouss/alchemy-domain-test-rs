@@ -7,16 +7,10 @@ views' emitted events (`Emitted<V>`), so views can be built over views (a cycle 
 implements `Folds<S>` for each source it lists, and is registered once, `.view(LargeMovements)`.
 
 ```rust
-impl View for LargeMovements {
-    const NAME: &'static str = "LargeMovements";
-    type State = Movements;
-    type Event = MovementEvent; // `Never` for a view that emits nothing
-    type Context = ();          // who reads it: see "Who reads a view"
-    type Rejection = Never;
-    fn sources(sources: &mut ViewSources<Self>) {
-        sources.from::<Account>();
-    }
-}
+// Left out: `state = ()` (it keeps none), `event = Never` (it emits none), and who reads it (see "Who reads a view").
+#[derive(Debug, View)]
+#[view(state = Movements, event = MovementEvent, sources(Account))]
+pub struct LargeMovements;
 
 impl Folds<Account> for LargeMovements {
     fn fold(mut state: Movements, fold: &Fold<'_, Account>) -> Movements { .. }
@@ -46,7 +40,7 @@ Model::builder("Bank")
 ### Who reads a view
 
 A view that says who reads it declares the request context a client's read is sent with and what refuses one
-(`type Context = CurrentActor; type Rejection = NotOwner;`), and the model takes it with its validator,
+(`#[view(.., context = CurrentActor, rejection = NotOwner)]`), and the model takes it with its validator,
 `.guarded_view(AccountSummary, |_| AccountSummary)` (upstream's `View.toLayer(validate)`); `.view` takes only a
 view that declares neither, so a guarded view without its validator does not compile (a model defined at run
 time is refused with `UnvalidatedRead`). The validator implements `read::ValidatesView<V>`: it judges each read
@@ -61,9 +55,10 @@ impl ValidatesView<AccountSummary> for AccountSummary {
 }
 ```
 
-A client's read is judged: `Host::view_as(V, key, &caller)` and a story's `read(V, key, expected)` /
-`read_rejected(V, key)`; a read sent without the context the view declares dies, naming it. A read from inside the
-model is not (`Host::view`, `Effects::view`, a rule's `World`, a story's `view` and `emitted` steps), as
-upstream judges only a read through an Api. A stream says who reads it the same way, with
+A client's read is judged, in a `Domain.validate` span: `Host::view_as(V, key, &caller)` and a story's
+`read(V, key, expected)`, `read_none(V, key)` (no event reached the key) and `read_rejected(V, key)`; a read sent
+without the context the view declares dies, naming it. A read from inside the model is not (`Host::view`,
+`Effects::view`, a rule's `World`, a story's `view` and `emitted` steps), as upstream judges only a read through an
+Api. A stream says who reads it the same way, `#[stream(.., context = CurrentActor, rejection = NotOwner)]`, with
 `.guarded_stream(St, make)` and `read::ValidatesStream<St>`, judged on the key's latest entry.
 

@@ -53,32 +53,26 @@ impl Aggregate for Trial {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 pub struct StartTrial {
     pub id: String,
     pub email: String,
 }
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
+#[command(rejection = NotRunning)]
 pub struct ConvertTrial {
     pub id: String,
 }
 
 /// Expires a running or a converted trial: `Expiry` cancels it when a trial converts.
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 pub struct ExpireTrial {
     pub id: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
 pub struct NotRunning;
-
-impl Command for StartTrial {
-    const NAME: &'static str = "StartTrial";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
-}
 
 impl Handles<StartTrial> for Trial {
     fn target(command: &StartTrial) -> String {
@@ -98,13 +92,6 @@ impl Handles<StartTrial> for Trial {
     fn reply(_: &TrialState, _: &StartTrial) {}
 }
 
-impl Command for ConvertTrial {
-    const NAME: &'static str = "ConvertTrial";
-    type Rejection = NotRunning;
-    type Reply = ();
-    type Context = ();
-}
-
 impl Handles<ConvertTrial> for Trial {
     fn target(command: &ConvertTrial) -> String {
         command.id.clone()
@@ -121,13 +108,6 @@ impl Handles<ConvertTrial> for Trial {
         }
     }
     fn reply(_: &TrialState, _: &ConvertTrial) {}
-}
-
-impl Command for ExpireTrial {
-    const NAME: &'static str = "ExpireTrial";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
 }
 
 impl Handles<ExpireTrial> for Trial {

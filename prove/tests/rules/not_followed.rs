@@ -25,12 +25,10 @@ impl Aggregate for Tallies {
 
 /// Looks the amount up in a `HashMap` keyed by known values: an amount of 5
 /// finds a negative tally.
-#[derive(Clone, Debug, PartialEq, Symbolic, Message)]
+#[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
 pub struct Bucket {
     pub amount: Int,
 }
-
-command!(Bucket, Never);
 
 impl Handles<Bucket> for Tallies {
     fn target(_: &Bucket) -> String {
@@ -45,12 +43,10 @@ impl Handles<Bucket> for Tallies {
 }
 
 /// Reads the amount out as an `i64`.
-#[derive(Clone, Debug, PartialEq, Symbolic, Message)]
+#[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
 pub struct Peek {
     pub amount: Int,
 }
-
-command!(Peek, Never);
 
 impl Handles<Peek> for Tallies {
     fn target(_: &Peek) -> String {
@@ -64,12 +60,10 @@ impl Handles<Peek> for Tallies {
 }
 
 /// Formats the amount into text and parses it back.
-#[derive(Clone, Debug, PartialEq, Symbolic, Message)]
+#[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
 pub struct Label {
     pub amount: Int,
 }
-
-command!(Label, Never);
 
 impl Handles<Label> for Tallies {
     fn target(_: &Label) -> String {
@@ -83,12 +77,10 @@ impl Handles<Label> for Tallies {
 }
 
 /// Counts down a loop over a symbolic bound: no path ends within the depth limit.
-#[derive(Clone, Debug, PartialEq, Symbolic, Message)]
+#[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
 pub struct Drain {
     pub times: Int,
 }
-
-command!(Drain, Never);
 
 impl Handles<Drain> for Tallies {
     fn target(_: &Drain) -> String {
@@ -107,12 +99,11 @@ impl Handles<Drain> for Tallies {
 }
 
 /// Reads a global counter: takes another path when run again.
-#[derive(Clone, Debug, PartialEq, Symbolic, Message)]
+#[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
+#[command(rejection = &'static str)]
 pub struct Flaky {
     pub amount: Int,
 }
-
-command!(Flaky, &'static str);
 
 static CALLS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
@@ -168,6 +159,6 @@ fn what_cannot_be_followed_is_reported() {
     };
     assert_eq!(
         reason,
-        "decision 5 was Branch at prove/tests/rules/not_followed.rs:125 the first time, and Branch at prove/tests/rules/not_followed.rs:126 when run again"
+        "decision 5 was Branch at prove/tests/rules/not_followed.rs:116 the first time, and Branch at prove/tests/rules/not_followed.rs:117 when run again"
     );
 }

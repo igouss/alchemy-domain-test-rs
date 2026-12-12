@@ -31,16 +31,9 @@ impl Aggregate for Climber {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 pub struct Climb {
     pub id: String,
-}
-
-impl Command for Climb {
-    const NAME: &'static str = "Climb";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
 }
 
 impl Handles<Climb> for Climber {
@@ -53,16 +46,9 @@ impl Handles<Climb> for Climber {
     fn reply(_: &Rung, _: &Climb) {}
 }
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 pub struct Rest {
     pub id: String,
-}
-
-impl Command for Rest {
-    const NAME: &'static str = "Rest";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
 }
 
 impl Handles<Rest> for Climber {

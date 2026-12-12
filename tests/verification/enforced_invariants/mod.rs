@@ -47,17 +47,10 @@ impl Aggregate for Purse {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 pub struct Fill {
     pub purse: String,
     pub amount: i64,
-}
-
-impl Command for Fill {
-    const NAME: &'static str = "Fill";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
 }
 
 impl Handles<Fill> for Purse {
@@ -71,17 +64,10 @@ impl Handles<Fill> for Purse {
 }
 
 /// Spends what it is told to, whatever the purse holds.
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 pub struct Spend {
     pub purse: String,
     pub amount: i64,
-}
-
-impl Command for Spend {
-    const NAME: &'static str = "Spend";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
 }
 
 impl Handles<Spend> for Purse {
@@ -97,18 +83,11 @@ impl Handles<Spend> for Purse {
 // ------------------------------------------------------------ moving money
 
 /// Moves money from one purse to another, whatever the first holds.
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 pub struct MoveMoney {
     pub from: String,
     pub to: String,
     pub amount: i64,
-}
-
-impl Command for MoveMoney {
-    const NAME: &'static str = "MoveMoney";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
 }
 
 #[derive(Debug)]
@@ -147,18 +126,11 @@ impl Aggregate for Order {
     fn evolve((): (), _: &OrderEvent, _: &Envelope<'_>) {}
 }
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 pub struct PlaceOrder {
     pub order: String,
     pub purse: String,
     pub price: i64,
-}
-
-impl Command for PlaceOrder {
-    const NAME: &'static str = "PlaceOrder";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
 }
 
 impl Handles<PlaceOrder> for Order {

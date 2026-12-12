@@ -269,7 +269,7 @@ fn a_derived_message_tagged_apart_from_its_name_is_named_by_its_tag() {
 }
 
 /// A story reads a view and peeks at a stream defined at run time as a client does, as the
-/// reader provided by name, judged by their validators.
+/// reader provided by name, judged by their validators; a key nothing reached reads as nothing.
 #[test]
 fn a_story_reads_a_guarded_view_and_stream_by_name_as_the_reader_provided() {
     let model = guarded().build().expect("the model is well defined");
@@ -282,6 +282,8 @@ fn a_story_reads_a_guarded_view_and_stream_by_name_as_the_reader_provided() {
         .provide("Reader", "sam")
         .read("Guarded", "c-1", Check::equals(msg("Total", "", 9)))
         .peek("Counted", "c-1", Check::equals(msg("Noted", "c-1", 7)))
+        .read_none("Guarded", "c-2")
+        .peek_none("Counted", "c-2")
         .provide("Reader", "kim")
         .read_rejected("Guarded", "c-1")
         .rejected(msg("NotYours", "", 0))

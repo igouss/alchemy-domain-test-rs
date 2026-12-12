@@ -25,17 +25,10 @@ impl Aggregate for Customer {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 pub struct Register {
     pub id: String,
     pub name: String,
-}
-
-impl Command for Register {
-    const NAME: &'static str = "Register";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
 }
 
 impl Handles<Register> for Customer {

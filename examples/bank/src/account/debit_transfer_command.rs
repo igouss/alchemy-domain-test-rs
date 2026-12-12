@@ -6,7 +6,8 @@ use alchemy_domain_test::prelude::*;
 /// Take a transfer's amount out of the source account, if the transfer's
 /// requester may. Sent by `ExecuteTransfer`: who requested the transfer is
 /// a fact recorded on it, so it is input rather than who sends.
-#[derive(Clone, Debug, PartialEq, Message, Symbolic)]
+#[derive(Clone, Debug, PartialEq, Message, Command, Symbolic)]
+#[command(rejection = DebitRejection)]
 pub struct DebitTransfer {
     pub account_id: Str,
     pub transfer_id: Str,
@@ -29,13 +30,6 @@ impl From<Refusal> for DebitRejection {
             Refusal::NotOwner => DebitRejection::NotOwner,
         }
     }
-}
-
-impl Command for DebitTransfer {
-    const NAME: &'static str = "DebitTransfer";
-    type Rejection = DebitRejection;
-    type Reply = ();
-    type Context = ();
 }
 
 impl Handles<DebitTransfer> for Account {

@@ -1,20 +1,14 @@
 use super::{StatementEvent, StatementMailing, StatementState};
 use alchemy_domain_test::prelude::*;
 
-#[derive(Clone, Debug, PartialEq, Message, Symbolic)]
+#[derive(Clone, Debug, PartialEq, Message, Command, Symbolic)]
+#[command(rejection = AlreadyPending)]
 pub struct RequestStatement {
     pub account_id: Str,
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
 pub struct AlreadyPending;
-
-impl Command for RequestStatement {
-    const NAME: &'static str = "RequestStatement";
-    type Rejection = AlreadyPending;
-    type Reply = ();
-    type Context = ();
-}
 
 impl Handles<RequestStatement> for StatementMailing {
     fn target(command: &RequestStatement) -> String {

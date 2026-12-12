@@ -19,17 +19,10 @@ impl Aggregate for Account {
     fn evolve((): (), _: &AccountEvent, _: &Envelope<'_>) {}
 }
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 pub struct Deposit {
     pub id: String,
     pub note: String,
-}
-
-impl Command for Deposit {
-    const NAME: &'static str = "Deposit";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
 }
 
 impl Handles<Deposit> for Account {
@@ -76,19 +69,9 @@ pub struct LastFolded {
     pub correlation_id: String,
 }
 
-#[derive(Debug)]
+#[derive(Debug, View)]
+#[view(state = LastFolded, sources(Account))]
 pub struct Folded;
-
-impl View for Folded {
-    const NAME: &'static str = "Folded";
-    type State = LastFolded;
-    type Event = Never;
-    type Context = ();
-    type Rejection = Never;
-    fn sources(sources: &mut ViewSources<Self>) {
-        sources.from::<Account>();
-    }
-}
 
 impl Folds<Account> for Folded {
     fn fold(_: LastFolded, fold: &Fold<'_, Account>) -> LastFolded {

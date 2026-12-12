@@ -29,12 +29,11 @@ impl Aggregate for Dial {
 }
 
 /// Turns the dial up by a little, never past 100.
-#[derive(Clone, Debug, PartialEq, Symbolic, Message)]
+#[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
+#[command(rejection = &'static str)]
 pub struct Turn {
     pub by: Int,
 }
-
-command!(Turn);
 
 impl Handles<Turn> for Dial {
     fn target(_: &Turn) -> String {
@@ -50,10 +49,9 @@ impl Handles<Turn> for Dial {
 }
 
 /// Doubles a level up to 600: past 1000 from 501, which no sequence of turns reaches.
-#[derive(Clone, Debug, PartialEq, Symbolic, Message)]
+#[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
+#[command(rejection = &'static str)]
 pub struct Double;
-
-command!(Double);
 
 impl Handles<Double> for Dial {
     fn target(_: &Double) -> String {

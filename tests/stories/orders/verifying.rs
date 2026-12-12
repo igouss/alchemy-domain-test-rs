@@ -150,15 +150,8 @@ impl Aggregate for Pad {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 pub struct Write(u32);
-
-impl Command for Write {
-    const NAME: &'static str = "Write";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
-}
 
 impl Handles<Write> for Pad {
     fn target(_: &Write) -> String {

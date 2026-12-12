@@ -17,16 +17,14 @@ pub struct NotYourAccount {
 }
 
 /// One account's movements, for its owner, a page at a time.
-#[derive(Debug)]
+#[derive(Debug, Query)]
+#[query(
+    input = ForAccount,
+    output = Page<LedgerRow>,
+    context = CurrentActor,
+    rejection = NotYourAccount,
+)]
 pub struct AccountMovements;
-
-impl Query for AccountMovements {
-    const NAME: &'static str = "AccountMovements";
-    type Input = ForAccount;
-    type Output = Page<LedgerRow>;
-    type Rejection = NotYourAccount;
-    type Context = CurrentActor;
-}
 
 /// Answers [`AccountMovements`]: checks who asks, then reads the ledger
 /// the `Ledger` projection writes.

@@ -11,6 +11,58 @@ use crate::message::{Exit, Message, typed};
 use crate::runtime::Decided;
 use std::any::TypeId;
 
+/// Declares a [`Command`](trait@Command) named by its tag (the struct's
+/// name, or the tag `#[message(tag = "..")]` gives), so its name and its
+/// tag are one; its context, rejection and reply as `#[command(..)]` says,
+/// each `()`, [`Never`](crate::message::Never) and `()` unless it says.
+///
+/// ```
+/// # use alchemy_domain_test::prelude::*;
+/// # use bank_domain::{CurrentActor, NotOwner};
+/// #[derive(Clone, Debug, PartialEq, Message, Command)]
+/// #[command(context = CurrentActor, rejection = NotOwner, reply = i64)]
+/// struct Withdraw {
+///     amount: i64,
+/// }
+///
+/// #[derive(Clone, Debug, PartialEq, Message, Command)]
+/// #[message(tag = "CloseAccount")]
+/// struct Close;
+///
+/// assert_eq!((Withdraw::NAME, Close::NAME), ("Withdraw", "CloseAccount"));
+/// ```
+///
+/// The attribute declares nothing else (its name is its tag):
+///
+/// ```compile_fail
+/// # use alchemy_domain_test::prelude::*;
+/// #[derive(Clone, Debug, PartialEq, Message, Command)]
+/// #[command(name = "Shut")]
+/// struct Close;
+/// ```
+///
+/// and declares each once:
+///
+/// ```compile_fail
+/// # use alchemy_domain_test::prelude::*;
+/// #[derive(Clone, Debug, PartialEq, Message, Command)]
+/// #[command(reply = i64, reply = u64)]
+/// struct Close;
+/// ```
+///
+/// A command is a struct: an enum's tag is each variant's.
+///
+/// ```compile_fail
+/// # use alchemy_domain_test::prelude::*;
+/// #[derive(Clone, Debug, PartialEq, Message, Command)]
+/// enum Close {
+///     Now,
+///     Later,
+/// }
+/// ```
+#[cfg(feature = "derive")]
+pub use alchemy_domain_derive::Command;
+
 /// A request to change something. The model sends it to the one block that
 /// decides it: the aggregate that lists it in its
 /// [`Commands`](crate::aggregate::Aggregate::Commands), or the decision whose command it is.
@@ -19,10 +71,13 @@ use std::any::TypeId;
 /// in whichever field, is sealed as it arrives (and as it is scheduled),
 /// before it is decided or stored: the runtime hands it to
 /// [`Message::seal`], which `#[derive(Message)]` writes.
+///
+/// [`#[derive(Command)]`](macro@Command) declares it from what differs
+/// from the defaults; an impl by hand says every item.
 pub trait Command: Message {
     /// The command's name, as reports, proofs and the model's problems name
-    /// it: upstream's command tag (`DepositMoney`). Upstream declares each
-    /// command's tag; a Rust type's name is not one.
+    /// it: upstream's command tag (`DepositMoney`), the tag of each of its
+    /// values.
     const NAME: &'static str;
     /// Every way the command is refused: an enum, or [`Never`](crate::message::Never).
     type Rejection: Message;

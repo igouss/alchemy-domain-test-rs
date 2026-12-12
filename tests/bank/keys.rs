@@ -28,17 +28,11 @@ impl Aggregate for Tour {
     fn evolve((): (), _: &TourEvent, _: &Envelope<'_>) {}
 }
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 pub struct BookTour {
     pub id: String,
     pub org_id: String,
     pub unit: String,
-}
-impl Command for BookTour {
-    const NAME: &'static str = "BookTour";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
 }
 impl Handles<BookTour> for Tour {
     fn target(command: &BookTour) -> String {
@@ -50,16 +44,10 @@ impl Handles<BookTour> for Tour {
     fn reply((): &(), _: &BookTour) {}
 }
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 pub struct CancelTour {
     pub id: String,
     pub org_id: String,
-}
-impl Command for CancelTour {
-    const NAME: &'static str = "CancelTour";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
 }
 impl Handles<CancelTour> for Tour {
     fn target(command: &CancelTour) -> String {
@@ -84,18 +72,9 @@ pub struct ScheduleChanged {
 }
 
 /// One key per org: the org's open tours.
-#[derive(Debug)]
+#[derive(Debug, View)]
+#[view(state = Schedule, event = ScheduleChanged, sources(Tour))]
 pub struct OrgSchedule;
-impl View for OrgSchedule {
-    const NAME: &'static str = "OrgSchedule";
-    type State = Schedule;
-    type Event = ScheduleChanged;
-    type Context = ();
-    type Rejection = Never;
-    fn sources(sources: &mut ViewSources<Self>) {
-        sources.from::<Tour>();
-    }
-}
 impl Folds<Tour> for OrgSchedule {
     fn keys(_: &Ref<Tour>, event: &TourEvent, (): &()) -> Vec<To> {
         vec![To::key(event.org_id())]
@@ -123,18 +102,9 @@ pub struct Busy {
 }
 
 /// Keyed as `OrgSchedule` is, so it follows its keys as they are.
-#[derive(Debug)]
+#[derive(Debug, View)]
+#[view(state = Busy, sources(Emitted<OrgSchedule>))]
 pub struct OrgBusy;
-impl View for OrgBusy {
-    const NAME: &'static str = "OrgBusy";
-    type State = Busy;
-    type Event = Never;
-    type Context = ();
-    type Rejection = Never;
-    fn sources(sources: &mut ViewSources<Self>) {
-        sources.from::<Emitted<OrgSchedule>>();
-    }
-}
 impl Folds<Emitted<OrgSchedule>> for OrgBusy {
     fn fold(_: Busy, fold: &Fold<'_, Emitted<OrgSchedule>>) -> Busy {
         Busy { org: fold.source.id().to_string(), busy: fold.event.open >= 2 }
@@ -148,14 +118,9 @@ pub struct FeedItem {
 }
 
 /// One ordered log per org.
-#[derive(Debug)]
+#[derive(Debug, Stream)]
+#[stream(event = FeedItem)]
 pub struct OrgFeed;
-impl Stream for OrgFeed {
-    const NAME: &'static str = "OrgFeed";
-    type Event = FeedItem;
-    type Context = ();
-    type Rejection = Never;
-}
 
 /// Writes each org's feed, one org at a time.
 #[derive(Debug)]
@@ -206,16 +171,10 @@ impl Aggregate for Board {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 pub struct Note {
     pub id: String,
     pub tour: String,
-}
-impl Command for Note {
-    const NAME: &'static str = "Note";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
 }
 impl Handles<Note> for Board {
     fn target(command: &Note) -> String {

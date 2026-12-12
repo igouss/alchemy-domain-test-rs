@@ -16,19 +16,9 @@ pub struct Movements {
 pub const LARGE: Int = Int::new(1000);
 
 /// Counts each account's large deposits and withdrawals, and emits each one.
-#[derive(Debug)]
+#[derive(Debug, View)]
+#[view(state = Movements, event = MovementEvent, sources(Account))]
 pub struct LargeMovements;
-
-impl View for LargeMovements {
-    const NAME: &'static str = "LargeMovements";
-    type State = Movements;
-    type Event = MovementEvent;
-    type Context = ();
-    type Rejection = Never;
-    fn sources(sources: &mut ViewSources<Self>) {
-        sources.from::<Account>();
-    }
-}
 
 fn large(event: &AccountEvent) -> Option<Cents> {
     match event {

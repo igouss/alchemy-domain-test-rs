@@ -11,11 +11,16 @@
 //!   an enum each variant explored with fresh fields; and `allowed`, whether
 //!   a value is one `fresh` makes: each field in its range, at its default,
 //!   and allowed by its own type.
+//! - `#[derive(Command)]`, `#[derive(Query)]`, `#[derive(View)]` and
+//!   `#[derive(Stream)]`: a block's declaration, as `#[command(..)]`,
+//!   `#[query(..)]`, `#[view(..)]` or `#[stream(..)]` says it: each type
+//!   it leaves out is its default (no context `()`, no rejection `Never`,
+//!   no reply `()`), and its name is the type's (a command's is its tag).
 //! - `#[story]`: a literal written where its place declares its type (a
 //!   struct literal's field, a constructor's argument) is written as that
 //!   type: documented as `alchemy_domain_test::story::story`.
 //!
-//! The three read their item with syn and write Rust with quote. What a
+//! They read their item with syn and write Rust with quote. What a
 //! derive cannot derive is a compile error at the token that says why;
 //! `#[story]` leaves an item it cannot read as written, for the compiler to
 //! say why. A field takes
@@ -24,6 +29,7 @@
 //! field a proof does not vary, and which a state a command leaves keeps
 //! at its default, so its type is `PartialEq`).
 
+mod declare;
 mod item;
 mod message;
 mod story;
@@ -43,6 +49,30 @@ pub fn derive_symbolic(input: TokenStream) -> TokenStream {
 #[proc_macro_derive(Message, attributes(message))]
 pub fn derive_message(input: TokenStream) -> TokenStream {
     message::message(input.into()).into()
+}
+
+/// Implements `Command`: see `alchemy_domain_test::aggregate::Command`.
+#[proc_macro_derive(Command, attributes(command, message))]
+pub fn derive_command(input: TokenStream) -> TokenStream {
+    declare::command(input.into()).into()
+}
+
+/// Implements `Query`: see `alchemy_domain_test::query::Query`.
+#[proc_macro_derive(Query, attributes(query))]
+pub fn derive_query(input: TokenStream) -> TokenStream {
+    declare::query(input.into()).into()
+}
+
+/// Implements `View`: see `alchemy_domain_test::view::View`.
+#[proc_macro_derive(View, attributes(view))]
+pub fn derive_view(input: TokenStream) -> TokenStream {
+    declare::view(input.into()).into()
+}
+
+/// Implements `Stream`: see `alchemy_domain_test::projection::Stream`.
+#[proc_macro_derive(Stream, attributes(stream))]
+pub fn derive_stream(input: TokenStream) -> TokenStream {
+    declare::stream(input.into()).into()
 }
 
 /// Writes each literal of a story where its place declares its type as

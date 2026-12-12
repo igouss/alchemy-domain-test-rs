@@ -56,19 +56,9 @@ impl Progress {
 
 /// The progress of each transfer, keyed by the transfer. Its requester and
 /// agents read it; a recipient sees the transfer in `AccountTransfers`.
-#[derive(Debug)]
+#[derive(Debug, View)]
+#[view(state = Progress, sources(Transfer, Account), context = CurrentActor, rejection = NotOwner)]
 pub struct TransferStatus;
-
-impl View for TransferStatus {
-    const NAME: &'static str = "TransferStatus";
-    type State = Progress;
-    type Event = Never;
-    type Context = CurrentActor;
-    type Rejection = NotOwner;
-    fn sources(sources: &mut ViewSources<Self>) {
-        sources.from::<Transfer>().from::<Account>();
-    }
-}
 
 impl Folds<Transfer> for TransferStatus {
     fn fold(mut progress: Progress, fold: &Fold<'_, Transfer>) -> Progress {

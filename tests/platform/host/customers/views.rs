@@ -15,18 +15,9 @@ pub struct AccountSummary {
 
 /// One account, keyed by it. It emits each event that changes it, for the
 /// dashboard and the projections it feeds.
+#[derive(View)]
+#[view(state = AccountSummary, event = AccountEvent, sources(Account))]
 pub struct Summary;
-
-impl View for Summary {
-    const NAME: &'static str = "Summary";
-    type State = AccountSummary;
-    type Event = AccountEvent;
-    type Context = ();
-    type Rejection = Never;
-    fn sources(sources: &mut ViewSources<Self>) {
-        sources.from::<Account>();
-    }
-}
 
 impl Folds<Account> for Summary {
     fn fold(mut summary: AccountSummary, fold: &Fold<'_, Account>) -> AccountSummary {
@@ -65,18 +56,9 @@ pub struct CustomerDashboard {
 
 /// A customer's accounts: fed by the customer and by every one of their
 /// accounts' summaries.
+#[derive(View)]
+#[view(state = CustomerDashboard, sources(Customer, Emitted<Summary>))]
 pub struct Dashboard;
-
-impl View for Dashboard {
-    const NAME: &'static str = "Dashboard";
-    type State = CustomerDashboard;
-    type Event = Never;
-    type Context = ();
-    type Rejection = Never;
-    fn sources(sources: &mut ViewSources<Self>) {
-        sources.from::<Customer>().from::<Emitted<Summary>>();
-    }
-}
 
 impl Folds<Customer> for Dashboard {
     fn fold(mut dashboard: CustomerDashboard, fold: &Fold<'_, Customer>) -> CustomerDashboard {
@@ -114,18 +96,9 @@ pub struct Totals {
 }
 
 /// Every account at once: one key, `all`, fed by many instances.
+#[derive(View)]
+#[view(state = Totals, sources(Account))]
 pub struct Ledger;
-
-impl View for Ledger {
-    const NAME: &'static str = "Ledger";
-    type State = Totals;
-    type Event = Never;
-    type Context = ();
-    type Rejection = Never;
-    fn sources(sources: &mut ViewSources<Self>) {
-        sources.from::<Account>();
-    }
-}
 
 impl Folds<Account> for Ledger {
     fn keys(_: &Ref<Account>, _: &AccountEvent, (): &()) -> Vec<To> {
@@ -158,18 +131,9 @@ pub struct AccountHolders {
 
 /// A customer's accounts, read from the accounts themselves: an event's own
 /// field picks the key.
+#[derive(View)]
+#[view(state = AccountHolders, sources(Account))]
 pub struct Holders;
-
-impl View for Holders {
-    const NAME: &'static str = "Holders";
-    type State = AccountHolders;
-    type Event = Never;
-    type Context = ();
-    type Rejection = Never;
-    fn sources(sources: &mut ViewSources<Self>) {
-        sources.from::<Account>();
-    }
-}
 
 impl Folds<Account> for Holders {
     fn keys(_: &Ref<Account>, event: &AccountEvent, (): &()) -> Vec<To> {

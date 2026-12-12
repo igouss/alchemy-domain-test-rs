@@ -21,16 +21,9 @@ impl Aggregate for Tallies {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 pub struct Tally {
     pub id: String,
-}
-
-impl Command for Tally {
-    const NAME: &'static str = "Tally";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
 }
 
 impl Handles<Tally> for Tallies {
@@ -43,19 +36,9 @@ impl Handles<Tally> for Tallies {
     fn reply(_: &i64, _: &Tally) {}
 }
 
-#[derive(Debug)]
+#[derive(Debug, View)]
+#[view(state = Total, sources(Tallies))]
 pub struct TallyTotals;
-
-impl View for TallyTotals {
-    const NAME: &'static str = "TallyTotals";
-    type State = Total;
-    type Event = Never;
-    type Context = ();
-    type Rejection = Never;
-    fn sources(sources: &mut ViewSources<Self>) {
-        sources.from::<Tallies>();
-    }
-}
 
 impl Folds<Tallies> for TallyTotals {
     fn fold(_: Total, fold: &Fold<'_, Tallies>) -> Total {
@@ -81,16 +64,9 @@ impl Aggregate for Order {
     fn evolve((): (), _: &OrderEvent, _: &Envelope<'_>) {}
 }
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 pub struct PlaceOrder {
     pub id: String,
-}
-
-impl Command for PlaceOrder {
-    const NAME: &'static str = "PlaceOrder";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
 }
 
 impl Handles<PlaceOrder> for Order {
@@ -103,17 +79,10 @@ impl Handles<PlaceOrder> for Order {
     fn reply((): &(), _: &PlaceOrder) {}
 }
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 pub struct RecordCount {
     pub id: String,
     pub total: i64,
-}
-
-impl Command for RecordCount {
-    const NAME: &'static str = "RecordCount";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
 }
 
 impl Handles<RecordCount> for Order {

@@ -65,10 +65,9 @@ fn a_listed_command_nothing_sends_is_proved_against() {
 }
 
 /// Takes it all: `Ledger` decides it, and does not list it.
-#[derive(Clone, Debug, PartialEq, Symbolic, Message)]
+#[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
+#[command(rejection = &'static str)]
 pub struct Skim;
-
-command!(Skim);
 
 impl Handles<Skim> for Ledger {
     fn target(_: &Skim) -> String {

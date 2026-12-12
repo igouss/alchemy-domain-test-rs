@@ -1,16 +1,9 @@
 use super::{StatementEvent, StatementMailing, StatementState};
 use alchemy_domain_test::prelude::*;
 
-#[derive(Clone, Debug, PartialEq, Message, Symbolic)]
+#[derive(Clone, Debug, PartialEq, Message, Command, Symbolic)]
 pub struct SendStatement {
     pub account_id: Str,
-}
-
-impl Command for SendStatement {
-    const NAME: &'static str = "SendStatement";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
 }
 
 impl Handles<SendStatement> for StatementMailing {

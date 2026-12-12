@@ -4,16 +4,9 @@ use alchemy_domain_test::prelude::*;
 /// The approval window closed. Scheduled by `TransferApprovalDeadline`: it
 /// reports a fact, so it never rejects, and records nothing for a transfer
 /// approved in time.
-#[derive(Clone, Debug, PartialEq, Message, Symbolic)]
+#[derive(Clone, Debug, PartialEq, Message, Command, Symbolic)]
 pub struct ExpireTransfer {
     pub transfer_id: Str,
-}
-
-impl Command for ExpireTransfer {
-    const NAME: &'static str = "ExpireTransfer";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
 }
 
 impl Handles<ExpireTransfer> for Transfer {

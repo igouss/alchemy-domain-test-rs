@@ -42,18 +42,11 @@ impl Aggregate for Account {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 pub struct Open {
     pub id: String,
     pub customer_id: String,
     pub owner: String,
-}
-
-impl Command for Open {
-    const NAME: &'static str = "Open";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
 }
 
 impl Handles<Open> for Account {
@@ -69,18 +62,12 @@ impl Handles<Open> for Account {
     fn reply(_: &AccountState, _: &Open) {}
 }
 
-#[derive(Clone, Debug, PartialEq, Message)]
+/// Replies the balance after it.
+#[derive(Clone, Debug, PartialEq, Message, Command)]
+#[command(reply = i64)]
 pub struct Deposit {
     pub id: String,
     pub amount: i64,
-}
-
-impl Command for Deposit {
-    const NAME: &'static str = "Deposit";
-    type Rejection = Never;
-    /// The balance after it.
-    type Reply = i64;
-    type Context = ();
 }
 
 impl Handles<Deposit> for Account {
@@ -102,17 +89,10 @@ impl Handles<Deposit> for Account {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 pub struct Note {
     pub id: String,
     pub text: String,
-}
-
-impl Command for Note {
-    const NAME: &'static str = "Note";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
 }
 
 impl Handles<Note> for Account {

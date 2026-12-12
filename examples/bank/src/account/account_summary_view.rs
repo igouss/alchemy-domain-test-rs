@@ -17,19 +17,15 @@ pub struct Summary {
 /// The current balance and status of one account. It emits every event it
 /// applies, each with the summary after it: what `AccountCards` and
 /// `CustomerDashboard` read. Its owner and agents read it.
-#[derive(Debug)]
+#[derive(Debug, View)]
+#[view(
+    state = Summary,
+    event = AccountEvent,
+    sources(Account),
+    context = CurrentActor,
+    rejection = NotOwner,
+)]
 pub struct AccountSummary;
-
-impl View for AccountSummary {
-    const NAME: &'static str = "AccountSummary";
-    type State = Summary;
-    type Event = AccountEvent;
-    type Context = CurrentActor;
-    type Rejection = NotOwner;
-    fn sources(sources: &mut ViewSources<Self>) {
-        sources.from::<Account>();
-    }
-}
 
 impl Folds<Account> for AccountSummary {
     fn fold(mut summary: Summary, fold: &Fold<'_, Account>) -> Summary {

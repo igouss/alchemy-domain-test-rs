@@ -499,14 +499,9 @@ fn refuses_a_model_whose_projections_and_streams_are_not_well_defined() {
 }
 
 /// Another type under the name of the model's `AccountCard` stream.
+#[derive(Stream)]
+#[stream(name = "AccountCard", event = CardEvent)]
 struct ForgedCard;
-
-impl Stream for ForgedCard {
-    const NAME: &'static str = "AccountCard";
-    type Event = CardEvent;
-    type Context = ();
-    type Rejection = Never;
-}
 
 /// Writes `ForgedCard`.
 struct Forger;

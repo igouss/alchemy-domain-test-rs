@@ -125,16 +125,9 @@ impl Aggregate for Bench {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 pub struct Vacate {
     pub id: String,
-}
-
-impl Command for Vacate {
-    const NAME: &'static str = "Vacate";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
 }
 
 impl Handles<Vacate> for Bench {
@@ -150,17 +143,11 @@ impl Handles<Vacate> for Bench {
     fn reply(_: &SeatState, _: &Vacate) {}
 }
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
+#[command(rejection = NotFree)]
 pub struct SitDown {
     pub member: String,
     pub bench: String,
-}
-
-impl Command for SitDown {
-    const NAME: &'static str = "SitDown";
-    type Rejection = NotFree;
-    type Reply = ();
-    type Context = ();
 }
 
 pub struct Sit;

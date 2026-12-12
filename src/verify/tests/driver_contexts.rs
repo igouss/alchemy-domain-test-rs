@@ -14,15 +14,11 @@ struct Waver(&'static str);
 
 impl RequestContext for Waver {}
 
-#[derive(Clone, Debug, PartialEq, alchemy_domain_derive::Message)]
+#[derive(
+    Clone, Debug, PartialEq, alchemy_domain_derive::Message, alchemy_domain_derive::Command,
+)]
+#[command(context = Waver, reply = String)]
 struct Wave;
-
-impl Command for Wave {
-    const NAME: &'static str = "Wave";
-    type Rejection = Never;
-    type Reply = String;
-    type Context = Waver;
-}
 
 /// Replies with who waves, and dies when kim does.
 struct Waves;

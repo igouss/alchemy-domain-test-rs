@@ -31,12 +31,13 @@ impl Aggregate for Door {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 struct Knock {
     door: String,
 }
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
+#[command(context = CurrentActor, rejection = NotTheSystem)]
 struct Open {
     door: String,
 }
@@ -44,20 +45,6 @@ struct Open {
 /// Only the system opens a door.
 #[derive(Clone, Debug, PartialEq, Message)]
 struct NotTheSystem;
-
-impl Command for Knock {
-    const NAME: &'static str = "Knock";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
-}
-
-impl Command for Open {
-    const NAME: &'static str = "Open";
-    type Rejection = NotTheSystem;
-    type Reply = ();
-    type Context = CurrentActor;
-}
 
 impl Handles<Knock> for Door {
     fn target(command: &Knock) -> String {

@@ -7,7 +7,8 @@ use alchemy_domain_test::prelude::*;
 pub const DAILY_LIMIT: Int = Int::new(100_000);
 
 /// Take money out of an account, within its balance and the daily limit.
-#[derive(Clone, Debug, PartialEq, Message, Symbolic)]
+#[derive(Clone, Debug, PartialEq, Message, Command, Symbolic)]
+#[command(context = CurrentActor, rejection = WithdrawRejection, reply = Balance)]
 pub struct WithdrawMoney {
     pub account_id: Str,
     pub amount: Cents,
@@ -29,13 +30,6 @@ impl From<Refusal> for WithdrawRejection {
             Refusal::NotOwner => WithdrawRejection::NotOwner,
         }
     }
-}
-
-impl Command for WithdrawMoney {
-    const NAME: &'static str = "WithdrawMoney";
-    type Rejection = WithdrawRejection;
-    type Reply = Balance;
-    type Context = CurrentActor;
 }
 
 impl Handles<WithdrawMoney> for Account {

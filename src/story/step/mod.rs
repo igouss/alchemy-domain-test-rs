@@ -23,7 +23,7 @@ pub(super) use commands::{CommitGiven, shown_events};
 pub(crate) use commands::{Outcome, Sending};
 pub use reads::Check;
 pub(super) use reads::{CheckEmitted, CheckEntries, CheckResources, Checking, Expectation};
-pub(crate) use reads::{ClientRead, Expecting, QueryExpect, QueryStep, ReadStep};
+pub(crate) use reads::{ClientRead, Expecting, QueryExpect, QueryStep, ReadExpect, ReadStep};
 pub use revisions::Quietly;
 pub(super) use revisions::{Revise, Revising};
 
@@ -303,9 +303,11 @@ impl Step {
                 "{}({}){}",
                 step.read.of(),
                 step.key,
-                step.shown
-                    .as_ref()
-                    .map_or_else(String::new, |shown| format!(": {}", shown(dialect)))
+                match &step.expect {
+                    ReadExpect::Reads(check) => checked(check),
+                    ReadExpect::Nothing => ": none".to_string(),
+                    ReadExpect::Rejection => String::new(),
+                }
             ),
             Step::Query(step) => format!(
                 "{} {}{}",

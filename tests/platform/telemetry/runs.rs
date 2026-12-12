@@ -114,14 +114,8 @@ impl Aggregate for Start {
     type Commands = Go;
     fn evolve((): (), _: &StartEvent, _: &Envelope<'_>) {}
 }
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 struct Go;
-impl Command for Go {
-    const NAME: &'static str = "Go";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
-}
 impl Handles<Go> for Start {
     fn target(_: &Go) -> String {
         "s".into()
@@ -148,14 +142,8 @@ impl Aggregate for Log {
     type Commands = Note;
     fn evolve((): (), _: &LogEvent, _: &Envelope<'_>) {}
 }
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 struct Note(String);
-impl Command for Note {
-    const NAME: &'static str = "Note";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
-}
 impl Handles<Note> for Log {
     fn target(_: &Note) -> String {
         "l".into()

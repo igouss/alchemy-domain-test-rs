@@ -63,7 +63,7 @@ Up: [README.md](../README.md)
   in-memory platform does. No suite of conformance/suites.mjs (story or verify, 34 files) names it, nor does any
   file beside them.
 - Of queries: `atLeast` (a story's reads are always caught up; `waitsFor` is declared and checked, and waits for
-  nothing), middleware (a query declares the request context its middleware would provide, `type Context`, and a
+  nothing), middleware (a query declares the request context its middleware would provide, its `context`, and a
   story provides it), and the wire round trip of the answer (types are
   the schema).
 - Of projections: upstream's `Options` (Projection.ts), which change how one runs, never what it means.
@@ -85,11 +85,11 @@ Up: [README.md](../README.md)
 - Of views: a client's live reads, `watch` (a key's state as it changes), `events` and `list` (the events it
   emitted, as a feed or a page): a client reads a key's state now (`Host::view_as`, a story's `read`), judged by
   the view's validator in the mode `get` alone, and a story checks what a key emitted (`emitted`), unjudged. A
-  read's `where` filter, and the `Domain.validate` span a judged read is traced under.
+  read's `where` filter.
 - Of streams: a client's `watch` and `events` (a key's entries as they are appended), and a page of `list` (a
   client lists every entry, `Host::entries_as`, judged in the mode `list`); and a key type a writer must share
   (keys are strings here).
-- Of telemetry: the spans of what is not ported (an Api's reads, `Domain.validate` of a judged read, and the trace a live read carries to the server,
+- Of telemetry: the spans of what is not ported (an Api's reads, and the trace a live read carries to the server,
   `Domain.rewritten`); batches of several inputs (each projection input is a batch of one, so
   `domain.correlation_id` is always set and `domain.batch` is 1); a span per replay of a saga run (a run is one
   span here, across its waits, where upstream's workflow replays it); the folds of a rewrite's rebuild of the

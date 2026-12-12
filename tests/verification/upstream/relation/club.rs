@@ -75,17 +75,11 @@ pub struct NotFree;
 #[derive(Clone, Debug, PartialEq, Message)]
 pub struct NotSeated;
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
+#[command(rejection = NotFree)]
 pub struct JoinClub {
     pub member: String,
     pub seat: String,
-}
-
-impl Command for JoinClub {
-    const NAME: &'static str = "JoinClub";
-    type Rejection = NotFree;
-    type Reply = ();
-    type Context = ();
 }
 
 /// A member who is out takes a free seat: both are recorded, or neither.
@@ -110,17 +104,11 @@ impl Decision for Join {
     fn reply(_: &Self::Reads, _: &JoinClub) {}
 }
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
+#[command(rejection = NotSeated)]
 pub struct LeaveClub {
     pub member: String,
     pub seat: String,
-}
-
-impl Command for LeaveClub {
-    const NAME: &'static str = "LeaveClub";
-    type Rejection = NotSeated;
-    type Reply = ();
-    type Context = ();
 }
 
 /// A member gives up the seat they hold.
@@ -149,16 +137,10 @@ impl Decision for Leave {
     fn reply(_: &Self::Reads, _: &LeaveClub) {}
 }
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
+#[command(rejection = NotSeated)]
 pub struct ClearSeat {
     pub seat: String,
-}
-
-impl Command for ClearSeat {
-    const NAME: &'static str = "ClearSeat";
-    type Rejection = NotSeated;
-    type Reply = ();
-    type Context = ();
 }
 
 /// Frees a seat and tells nobody: the member in it still says they hold it.

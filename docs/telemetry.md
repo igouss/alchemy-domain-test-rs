@@ -39,6 +39,7 @@ assert_eq!(decide.attribute(DomainAttribute::Outcome), Some(&"TooLarge"));
 | `Domain.saga S` | consumer | a root, linked to the span that started the run (for a story's `start`: the span the story runs in, if any) | `domain.saga`, `domain.key`, `domain.correlation_id` |
 | `Domain.external S.op` | client | the policy's or the run's span | `domain.system`, `domain.operation` |
 | `Domain.query Q` | internal | the span the story runs in, else a root | `domain.query`, `domain.outcome`, and a page's `domain.query.rows` |
+| `Domain.validate R` | internal | the span the read is made in (a story's `read` / `peek`, a `Host` caller's), else a root; only a view or a stream with a validator has one | `domain.read`, `domain.mode` (`get`, `list`) |
 | `Domain.rewrite A.R` / `Domain.compact A.C` | client | the span it runs in | `domain.aggregate`, `domain.id`, a rewrite's `domain.rewrite_id` |
 | `Domain.compaction C` | internal | its compact span, around `archive` | `domain.aggregate`, `domain.id`, `domain.events` (how many it archives) |
 

@@ -4,7 +4,8 @@ use crate::CurrentActor;
 use alchemy_domain_test::prelude::*;
 
 /// Pay money into an account.
-#[derive(Clone, Debug, PartialEq, Message, Symbolic)]
+#[derive(Clone, Debug, PartialEq, Message, Command, Symbolic)]
+#[command(context = CurrentActor, rejection = DepositRejection, reply = Balance)]
 pub struct DepositMoney {
     pub account_id: Str,
     pub amount: Cents,
@@ -24,13 +25,6 @@ impl From<Refusal> for DepositRejection {
             Refusal::NotOwner => DepositRejection::NotOwner,
         }
     }
-}
-
-impl Command for DepositMoney {
-    const NAME: &'static str = "DepositMoney";
-    type Rejection = DepositRejection;
-    type Reply = Balance;
-    type Context = CurrentActor;
 }
 
 impl Handles<DepositMoney> for Account {

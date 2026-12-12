@@ -109,7 +109,7 @@ use expected::ExpectedEvents;
 use explore::{explore, settle};
 pub(crate) use probe::{InSession, ProbeCheck, held, probe_check};
 use probe::{Session, check_holds};
-use replies::{QueryAnswer, Replies};
+use replies::{QueryAnswer, ReadAnswer, Replies};
 use report::{Fail, StepFailed, failing, step_reports};
 use report::{report, story_reports};
 use run::run_steps;
@@ -117,7 +117,7 @@ pub(crate) use script::story_lines;
 pub(crate) use session::run_session;
 pub(crate) use step::Outcome;
 pub(crate) use step::{
-    Check, ClientRead, Expecting, QueryExpect, QueryStep, ReadStep, Sending, Step,
+    Check, ClientRead, Expecting, QueryExpect, QueryStep, ReadExpect, ReadStep, Sending, Step,
 };
 use step::{
     CheckEmitted, CheckEntries, CheckResources, Checking, Ending, Expectation, Op, Provider,

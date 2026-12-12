@@ -39,16 +39,10 @@ impl Aggregate for Book {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 pub struct OpenBook {
     pub book_id: String,
     pub brought_forward: i64,
-}
-impl Command for OpenBook {
-    const NAME: &'static str = "OpenBook";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
 }
 impl Handles<OpenBook> for Book {
     fn target(command: &OpenBook) -> String {
@@ -69,16 +63,11 @@ impl Handles<OpenBook> for Book {
 #[derive(Clone, Debug, PartialEq, Message)]
 pub struct BookIsClosed;
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
+#[command(rejection = BookIsClosed)]
 pub struct Post {
     pub book_id: String,
     pub amount: i64,
-}
-impl Command for Post {
-    const NAME: &'static str = "Post";
-    type Rejection = BookIsClosed;
-    type Reply = ();
-    type Context = ();
 }
 impl Handles<Post> for Book {
     fn target(command: &Post) -> String {
@@ -93,16 +82,10 @@ impl Handles<Post> for Book {
     fn reply(_: &BookState, _: &Post) {}
 }
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 pub struct CloseBook {
     pub book_id: String,
     pub next: String,
-}
-impl Command for CloseBook {
-    const NAME: &'static str = "CloseBook";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
 }
 impl Handles<CloseBook> for Book {
     fn target(command: &CloseBook) -> String {
@@ -124,18 +107,9 @@ pub struct Lines {
     pub closed: bool,
 }
 
-#[derive(Debug)]
+#[derive(Debug, View)]
+#[view(state = Lines, sources(Book))]
 pub struct Statement;
-impl View for Statement {
-    const NAME: &'static str = "Statement";
-    type State = Lines;
-    type Event = Never;
-    type Context = ();
-    type Rejection = Never;
-    fn sources(sources: &mut ViewSources<Self>) {
-        sources.from::<Book>();
-    }
-}
 impl Folds<Book> for Statement {
     fn fold(statement: Lines, fold: &Fold<'_, Book>) -> Lines {
         match fold.event {

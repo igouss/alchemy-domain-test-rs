@@ -148,15 +148,9 @@ pub enum BatonEvent {
     Passed { by: String },
 }
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
+#[command(context = Operator)]
 pub struct Pass;
-
-impl Command for Pass {
-    const NAME: &'static str = "Pass";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = Operator;
-}
 
 impl Aggregate for Baton {
     const NAME: &'static str = "Baton";

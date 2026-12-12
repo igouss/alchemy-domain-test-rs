@@ -12,15 +12,9 @@ pub enum CardEvent {
 
 /// Every version of an account's card, in order: its latest entry is the card
 /// now. Written by the `AccountCards` projection. Its owner and agents read it.
-#[derive(Debug)]
+#[derive(Debug, Stream)]
+#[stream(event = CardEvent, context = CurrentActor, rejection = NotOwner)]
 pub struct AccountCard;
-
-impl Stream for AccountCard {
-    const NAME: &'static str = "AccountCard";
-    type Event = CardEvent;
-    type Context = CurrentActor;
-    type Rejection = NotOwner;
-}
 
 /// Judged on the latest card: only its owner (or an agent) reads it.
 impl ValidatesStream<AccountCard> for AccountCard {

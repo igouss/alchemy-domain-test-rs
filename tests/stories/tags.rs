@@ -31,17 +31,10 @@ impl Aggregate for Tab {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 struct OpenTab {
     id: String,
     by: String,
-}
-
-impl Command for OpenTab {
-    const NAME: &'static str = "OpenTab";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
 }
 
 impl Handles<OpenTab> for Tab {
@@ -54,17 +47,10 @@ impl Handles<OpenTab> for Tab {
     fn reply(_: &Vec<String>, _: &OpenTab) {}
 }
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 struct NoteTab {
     id: String,
     note: String,
-}
-
-impl Command for NoteTab {
-    const NAME: &'static str = "NoteTab";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
 }
 
 impl Handles<NoteTab> for Tab {

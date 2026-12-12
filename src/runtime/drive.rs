@@ -266,14 +266,10 @@ mod tests {
         }
     }
 
-    #[derive(Clone, Debug, PartialEq, alchemy_domain_derive::Message)]
+    #[derive(
+        Clone, Debug, PartialEq, alchemy_domain_derive::Message, alchemy_domain_derive::Command,
+    )]
     struct Kick;
-    impl Command for Kick {
-        const NAME: &'static str = "Kick";
-        type Rejection = Never;
-        type Reply = ();
-        type Context = ();
-    }
     impl Handles<Kick> for Source {
         fn target(_: &Kick) -> String {
             "s".into()
@@ -283,14 +279,10 @@ mod tests {
         }
         fn reply(_state: &(), _: &Kick) {}
     }
-    #[derive(Clone, Debug, PartialEq, alchemy_domain_derive::Message)]
+    #[derive(
+        Clone, Debug, PartialEq, alchemy_domain_derive::Message, alchemy_domain_derive::Command,
+    )]
     struct Put(&'static str);
-    impl Command for Put {
-        const NAME: &'static str = "Put";
-        type Rejection = Never;
-        type Reply = ();
-        type Context = ();
-    }
     impl Handles<Put> for Registry {
         fn target(_: &Put) -> String {
             "r".into()

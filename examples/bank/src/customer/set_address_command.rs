@@ -4,7 +4,8 @@ use alchemy_domain_test::prelude::*;
 
 /// Tell the bank where a customer lives: the address is sealed as the
 /// command arrives, as every value a command carries to be sealed is.
-#[derive(Clone, Debug, PartialEq, Message, Symbolic)]
+#[derive(Clone, Debug, PartialEq, Message, Command, Symbolic)]
+#[command(context = CurrentActor, rejection = NotYourAddress)]
 pub struct SetAddress {
     pub customer_id: Str,
     pub address: Address,
@@ -13,13 +14,6 @@ pub struct SetAddress {
 /// A customer may only set their own address, sealed under their own key.
 #[derive(Clone, Debug, PartialEq, Message)]
 pub struct NotYourAddress;
-
-impl Command for SetAddress {
-    const NAME: &'static str = "SetAddress";
-    type Rejection = NotYourAddress;
-    type Reply = ();
-    type Context = CurrentActor;
-}
 
 impl Handles<SetAddress> for ContactDetails {
     fn target(command: &SetAddress) -> String {

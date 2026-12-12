@@ -20,17 +20,10 @@ impl Aggregate for Wallet {
     fn evolve((): (), _: &WalletEvent, _: &Envelope<'_>) {}
 }
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 pub struct Deposit {
     pub wallet: String,
     pub amount: i64,
-}
-
-impl Command for Deposit {
-    const NAME: &'static str = "Deposit";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
 }
 
 impl Handles<Deposit> for Wallet {
@@ -58,19 +51,12 @@ impl Aggregate for Payment {
     fn evolve((): (), _: &PaymentEvent, _: &Envelope<'_>) {}
 }
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 pub struct Send {
     pub id: String,
     pub from: String,
     pub to: String,
     pub amount: i64,
-}
-
-impl Command for Send {
-    const NAME: &'static str = "Send";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
 }
 
 impl Handles<Send> for Payment {
@@ -102,17 +88,10 @@ impl Aggregate for Review {
     fn evolve((): (), _: &ReviewEvent, _: &Envelope<'_>) {}
 }
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 pub struct Flag {
     pub wallet: String,
     pub reason: String,
-}
-
-impl Command for Flag {
-    const NAME: &'static str = "Flag";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
 }
 
 impl Handles<Flag> for Review {

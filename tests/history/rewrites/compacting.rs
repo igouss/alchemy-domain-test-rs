@@ -109,15 +109,9 @@ fn a_compaction_that_would_lose_state_fails_the_story() {
 }
 
 /// Every account that recorded something, by id: it answers itself.
+#[derive(Query)]
+#[query(output = Vec<String>)]
 struct KnownAccounts;
-
-impl Query for KnownAccounts {
-    const NAME: &'static str = "KnownAccounts";
-    type Input = ();
-    type Output = Vec<String>;
-    type Rejection = Never;
-    type Context = ();
-}
 
 impl Answers<KnownAccounts> for KnownAccounts {
     fn answer(&self, (): &(), ask: &Ask<'_>) -> Exit<Vec<String>, Never> {

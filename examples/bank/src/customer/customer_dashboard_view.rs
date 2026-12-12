@@ -23,19 +23,14 @@ impl Dashboard {
 /// A customer's accounts and balances, built from `AccountSummary`'s events
 /// and the summary after each. An ownership change moves the account between
 /// dashboards. The customer and agents read it.
-#[derive(Debug)]
+#[derive(Debug, View)]
+#[view(
+    state = Dashboard,
+    sources(Customer, Emitted<AccountSummary>),
+    context = CurrentActor,
+    rejection = Forbidden,
+)]
 pub struct CustomerDashboard;
-
-impl View for CustomerDashboard {
-    const NAME: &'static str = "CustomerDashboard";
-    type State = Dashboard;
-    type Event = Never;
-    type Context = CurrentActor;
-    type Rejection = Forbidden;
-    fn sources(sources: &mut ViewSources<Self>) {
-        sources.from::<Customer>().from::<Emitted<AccountSummary>>();
-    }
-}
 
 impl Folds<Customer> for CustomerDashboard {
     fn fold(dashboard: Dashboard, fold: &Fold<'_, Customer>) -> Dashboard {

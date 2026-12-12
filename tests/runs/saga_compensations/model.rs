@@ -49,17 +49,12 @@ pub struct Insufficient {
 #[derive(Clone, Debug, PartialEq, Message)]
 pub struct NotOpen;
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
+#[command(rejection = Insufficient)]
 pub struct Debit {
     pub id: String,
     pub transfer: String,
     pub amount: i64,
-}
-impl Command for Debit {
-    const NAME: &'static str = "Debit";
-    type Rejection = Insufficient;
-    type Reply = ();
-    type Context = ();
 }
 impl Handles<Debit> for Wallet {
     fn target(command: &Debit) -> String {
@@ -78,17 +73,12 @@ impl Handles<Debit> for Wallet {
     fn reply(_: &WalletState, _: &Debit) {}
 }
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
+#[command(rejection = NotOpen)]
 pub struct Credit {
     pub id: String,
     pub transfer: String,
     pub amount: i64,
-}
-impl Command for Credit {
-    const NAME: &'static str = "Credit";
-    type Rejection = NotOpen;
-    type Reply = ();
-    type Context = ();
 }
 impl Handles<Credit> for Wallet {
     fn target(command: &Credit) -> String {
@@ -107,17 +97,11 @@ impl Handles<Credit> for Wallet {
     fn reply(_: &WalletState, _: &Credit) {}
 }
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 pub struct Refund {
     pub id: String,
     pub transfer: String,
     pub amount: i64,
-}
-impl Command for Refund {
-    const NAME: &'static str = "Refund";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
 }
 impl Handles<Refund> for Wallet {
     fn target(command: &Refund) -> String {
@@ -146,19 +130,13 @@ impl Aggregate for Transfer {
     fn evolve((): (), _: &TransferEvent, _: &Envelope<'_>) {}
 }
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 pub struct RequestTransfer {
     pub id: String,
     pub from: String,
     pub to: String,
     pub amount: i64,
     pub approval: bool,
-}
-impl Command for RequestTransfer {
-    const NAME: &'static str = "RequestTransfer";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
 }
 impl Handles<RequestTransfer> for Transfer {
     fn target(command: &RequestTransfer) -> String {
@@ -175,15 +153,9 @@ impl Handles<RequestTransfer> for Transfer {
     fn reply((): &(), _: &RequestTransfer) {}
 }
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 pub struct CancelTransfer {
     pub id: String,
-}
-impl Command for CancelTransfer {
-    const NAME: &'static str = "CancelTransfer";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
 }
 impl Handles<CancelTransfer> for Transfer {
     fn target(command: &CancelTransfer) -> String {

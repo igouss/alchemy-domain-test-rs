@@ -52,7 +52,8 @@ pub struct Total {
     pub total: i64,
 }
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
+#[command(rejection = TooBig, reply = Total)]
 pub struct Increment {
     pub id: String,
     pub by: i64,
@@ -61,13 +62,6 @@ pub struct Increment {
 #[derive(Clone, Debug, PartialEq, Message)]
 pub struct TooBig {
     pub max: i64,
-}
-
-impl Command for Increment {
-    const NAME: &'static str = "Increment";
-    type Rejection = TooBig;
-    type Reply = Total;
-    type Context = ();
 }
 
 impl Handles<Increment> for Counter {
@@ -89,16 +83,9 @@ impl Handles<Increment> for Counter {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 pub struct Cap {
     pub id: String,
-}
-
-impl Command for Cap {
-    const NAME: &'static str = "Cap";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
 }
 
 impl Handles<Cap> for Counter {
@@ -120,16 +107,10 @@ impl RequestContext for Operator {}
 #[derive(Clone, Debug, PartialEq, Message)]
 pub struct NotAnOperator;
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
+#[command(context = Operator, rejection = NotAnOperator, reply = Total)]
 pub struct ResetCounter {
     pub id: String,
-}
-
-impl Command for ResetCounter {
-    const NAME: &'static str = "ResetCounter";
-    type Rejection = NotAnOperator;
-    type Reply = Total;
-    type Context = Operator;
 }
 
 impl Handles<ResetCounter> for Counter {
@@ -152,16 +133,9 @@ impl Handles<ResetCounter> for Counter {
 }
 
 /// Never rejects, so it can be scheduled.
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 pub struct Remind {
     pub id: String,
-}
-
-impl Command for Remind {
-    const NAME: &'static str = "Remind";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
 }
 
 impl Handles<Remind> for Counter {
@@ -174,19 +148,9 @@ impl Handles<Remind> for Counter {
     fn reply(_: &CounterState, _: &Remind) {}
 }
 
-#[derive(Debug)]
+#[derive(Debug, View)]
+#[view(state = Total, sources(Counter))]
 pub struct Totals;
-
-impl View for Totals {
-    const NAME: &'static str = "Totals";
-    type State = Total;
-    type Event = Never;
-    type Context = ();
-    type Rejection = Never;
-    fn sources(sources: &mut ViewSources<Self>) {
-        sources.from::<Counter>();
-    }
-}
 
 impl Folds<Counter> for Totals {
     fn fold(totals: Total, fold: &Fold<'_, Counter>) -> Total {
@@ -204,19 +168,9 @@ pub struct Logged {
 }
 
 /// A view without state that maps events.
-#[derive(Debug)]
+#[derive(Debug, View)]
+#[view(event = Logged, sources(Counter))]
 pub struct History;
-
-impl View for History {
-    const NAME: &'static str = "History";
-    type State = ();
-    type Event = Logged;
-    type Context = ();
-    type Rejection = Never;
-    fn sources(sources: &mut ViewSources<Self>) {
-        sources.from::<Counter>();
-    }
-}
 
 impl Folds<Counter> for History {
     fn emit(fold: &Fold<'_, Counter>, (): &(), (): &()) -> Vec<Logged> {
@@ -235,7 +189,7 @@ pub enum MoveEvent {
     Moved { from: String, to: String, amount: i64 },
 }
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 pub struct MakeMove {
     pub id: String,
     pub from: String,
@@ -252,13 +206,6 @@ impl Aggregate for Move {
     type Event = MoveEvent;
     type Commands = MakeMove;
     fn evolve((): (), _: &MoveEvent, _: &Envelope<'_>) {}
-}
-
-impl Command for MakeMove {
-    const NAME: &'static str = "MakeMove";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
 }
 
 impl Handles<MakeMove> for Move {
@@ -285,19 +232,9 @@ pub struct Flowed {
 
 /// What flows in and out of each counter: a move reaches the counter it is
 /// from through the `out` route, and the one it is to through `in`.
-#[derive(Debug)]
+#[derive(Debug, View)]
+#[view(state = Balance, event = Flowed, sources(Move))]
 pub struct Flows;
-
-impl View for Flows {
-    const NAME: &'static str = "Flows";
-    type State = Balance;
-    type Event = Flowed;
-    type Context = ();
-    type Rejection = Never;
-    fn sources(sources: &mut ViewSources<Self>) {
-        sources.from::<Move>();
-    }
-}
 
 impl Folds<Move> for Flows {
     fn keys(_: &Ref<Move>, MoveEvent::Moved { from, to, .. }: &MoveEvent, (): &()) -> Vec<To> {
@@ -323,19 +260,9 @@ pub struct Standing {
 }
 
 /// Consumes Flows' events with Flows' state after each.
-#[derive(Debug)]
+#[derive(Debug, View)]
+#[view(state = Standing, sources(Emitted<Flows>))]
 pub struct Rich;
-
-impl View for Rich {
-    const NAME: &'static str = "Rich";
-    type State = Standing;
-    type Event = Never;
-    type Context = ();
-    type Rejection = Never;
-    fn sources(sources: &mut ViewSources<Self>) {
-        sources.from::<Emitted<Flows>>();
-    }
-}
 
 impl Folds<Emitted<Flows>> for Rich {
     fn fold(_: Standing, fold: &Fold<'_, Emitted<Flows>>) -> Standing {

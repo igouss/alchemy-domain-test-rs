@@ -34,17 +34,10 @@ impl Aggregate for Account {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 pub struct Deposit {
     pub account: String,
     pub amount: i64,
-}
-
-impl Command for Deposit {
-    const NAME: &'static str = "Deposit";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
 }
 
 impl Handles<Deposit> for Account {
@@ -62,18 +55,12 @@ pub struct InsufficientFunds {
     pub balance: i64,
 }
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
+#[command(rejection = InsufficientFunds)]
 pub struct TransferMoney {
     pub from: String,
     pub to: String,
     pub amount: i64,
-}
-
-impl Command for TransferMoney {
-    const NAME: &'static str = "TransferMoney";
-    type Rejection = InsufficientFunds;
-    type Reply = ();
-    type Context = ();
 }
 
 /// Takes from one account what it gives the other.

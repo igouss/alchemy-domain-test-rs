@@ -4,17 +4,6 @@
 //! `Checked`, with why; and what the proof does not cover (a decision, a
 //! service) is said. The `Ledger` the topics share is here.
 
-macro_rules! command {
-    ($command:ty) => {
-        impl Command for $command {
-            const NAME: &'static str = stringify!($command);
-            type Rejection = &'static str;
-            type Reply = ();
-            type Context = ();
-        }
-    };
-}
-
 /// A ledger with the one command a test is about, under its own name: a
 /// proof covers every command its aggregate lists.
 macro_rules! ledger {
@@ -88,12 +77,11 @@ impl Aggregate for Ledger {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Symbolic, Message)]
+#[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
+#[command(rejection = &'static str)]
 pub struct Deposit {
     pub amount: Int,
 }
-
-command!(Deposit);
 
 impl Handles<Deposit> for Ledger {
     fn target(_: &Deposit) -> String {
@@ -108,12 +96,11 @@ impl Handles<Deposit> for Ledger {
     fn reply(_: &LedgerState, _: &Deposit) {}
 }
 
-#[derive(Clone, Debug, PartialEq, Symbolic, Message)]
+#[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
+#[command(rejection = &'static str)]
 pub struct Withdraw {
     pub amount: Int,
 }
-
-command!(Withdraw);
 
 impl Handles<Withdraw> for Ledger {
     fn target(_: &Withdraw) -> String {

@@ -5,7 +5,8 @@ use alchemy_domain_test::prelude::*;
 /// and the username, so `Registration` decides it across both;
 /// `MainAccountProvisioning` then opens the customer's main account, under
 /// the tax id given here.
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
+#[command(context = CurrentActor, rejection = RegistrationRejection)]
 pub struct RegisterCustomer {
     pub customer_id: Str,
     pub name: Str,
@@ -21,11 +22,4 @@ pub enum RegistrationRejection {
     NotTheCustomer,
     /// Someone else holds this username.
     UsernameTaken,
-}
-
-impl Command for RegisterCustomer {
-    const NAME: &'static str = "RegisterCustomer";
-    type Rejection = RegistrationRejection;
-    type Reply = ();
-    type Context = CurrentActor;
 }

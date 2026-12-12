@@ -22,19 +22,15 @@ pub struct TransferMoved {
 /// through the `out` route and the destination through `in`, so the
 /// recipient sees its incoming transfers too. It keeps the account's owner,
 /// who reads it, as agents do.
-#[derive(Debug)]
+#[derive(Debug, View)]
+#[view(
+    state = OwnedBy,
+    event = TransferMoved,
+    sources(Transfer, Account),
+    context = CurrentActor,
+    rejection = NotOwner,
+)]
 pub struct AccountTransfers;
-
-impl View for AccountTransfers {
-    const NAME: &'static str = "AccountTransfers";
-    type State = OwnedBy;
-    type Event = TransferMoved;
-    type Context = CurrentActor;
-    type Rejection = NotOwner;
-    fn sources(sources: &mut ViewSources<Self>) {
-        sources.from::<Transfer>().from::<Account>();
-    }
-}
 
 impl Folds<Transfer> for AccountTransfers {
     fn keys(_: &Ref<Transfer>, event: &TransferEvent, (): &()) -> Vec<To> {

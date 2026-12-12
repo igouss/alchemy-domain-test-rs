@@ -1,8 +1,8 @@
 //! What a domain crate and its stories and verifications use routinely:
 //! `use alchemy_domain_test::prelude::*;`.
 //!
-//! The traits a model's blocks implement (with the derives of [`Message`]
-//! and [`Symbolic`]), the values their handlers are handed, and what a test
+//! The traits a model's blocks implement (with the derives of [`Message`],
+//! [`Symbolic`], [`Command`], [`Query`], [`View`] and [`Stream`]), the values their handlers are handed, and what a test
 //! starts from: [`Model`], [`Story`] (and [`#[story]`](macro@story)), the
 //! model in memory it runs on ([`InMemory`]), [`Verify`]. Names generic
 //! enough to clash with a domain's own (`Input`, `Entry`, `Page`, `Batch`,

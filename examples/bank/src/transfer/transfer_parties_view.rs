@@ -17,19 +17,9 @@ pub struct PartyTotals {
 /// What each account was asked to pay out and to receive: a requested
 /// transfer reaches its sender's key through the `sender` route, and its
 /// receiver's through the `receiver` route.
-#[derive(Debug)]
+#[derive(Debug, View)]
+#[view(state = PartyTotals, event = PartyEvent, sources(Transfer))]
 pub struct TransferParties;
-
-impl View for TransferParties {
-    const NAME: &'static str = "TransferParties";
-    type State = PartyTotals;
-    type Event = PartyEvent;
-    type Context = ();
-    type Rejection = Never;
-    fn sources(sources: &mut ViewSources<Self>) {
-        sources.from::<Transfer>();
-    }
-}
 
 impl Folds<Transfer> for TransferParties {
     fn keys(_: &Ref<Transfer>, event: &TransferEvent, (): &()) -> Vec<To> {

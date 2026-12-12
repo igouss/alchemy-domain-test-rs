@@ -12,19 +12,9 @@ pub struct Holder {
 
 /// Each account's holder and balance, as of every event it folded, a
 /// roll-up included.
-#[derive(Debug)]
+#[derive(Debug, View)]
+#[view(state = Holder, sources(Account))]
 pub struct AccountHolder;
-
-impl View for AccountHolder {
-    const NAME: &'static str = "AccountHolder";
-    type State = Holder;
-    type Event = Never;
-    type Context = ();
-    type Rejection = Never;
-    fn sources(sources: &mut ViewSources<Self>) {
-        sources.from::<Account>();
-    }
-}
 
 impl Folds<Account> for AccountHolder {
     fn fold(mut holder: Holder, fold: &Fold<'_, Account>) -> Holder {

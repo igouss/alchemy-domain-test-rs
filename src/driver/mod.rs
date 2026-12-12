@@ -28,25 +28,15 @@
 //! use std::collections::BTreeMap;
 //! use std::future::ready;
 //!
-//! #[derive(Clone, Debug, PartialEq, Message)]
+//! #[derive(Clone, Debug, PartialEq, Message, Command)]
+//! #[command(rejection = AlreadyAdded)]
 //! struct AddTodo { id: String, title: String }
 //! #[derive(Clone, Debug, PartialEq, Message)]
 //! struct AlreadyAdded;
-//! impl Command for AddTodo {
-//!     const NAME: &'static str = "AddTodo";
-//!     type Rejection = AlreadyAdded;
-//!     type Reply = ();
-//!     type Context = ();
-//! }
 //!
+//! #[derive(Query)]
+//! #[query(output = Vec<String>)]
 //! struct Titles;
-//! impl Query for Titles {
-//!     const NAME: &'static str = "Titles";
-//!     type Input = ();
-//!     type Output = Vec<String>;
-//!     type Rejection = Never;
-//!     type Context = ();
-//! }
 //!
 //! /// The app: todos in a map, as a table would hold them.
 //! struct Todos(BTreeMap<String, String>);

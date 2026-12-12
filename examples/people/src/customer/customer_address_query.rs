@@ -9,16 +9,9 @@ pub struct OfCustomer {
 
 /// A customer's address, opened where it is served: `None` when none was
 /// set, and once the customer's key is shredded.
-#[derive(Debug)]
+#[derive(Debug, Query)]
+#[query(input = OfCustomer, output = Option<Str>)]
 pub struct CustomerAddress;
-
-impl Query for CustomerAddress {
-    const NAME: &'static str = "CustomerAddress";
-    type Input = OfCustomer;
-    type Output = Option<Str>;
-    type Rejection = Never;
-    type Context = ();
-}
 
 /// Answers [`CustomerAddress`] from the customer's contact details.
 #[derive(Debug)]

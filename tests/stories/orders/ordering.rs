@@ -39,16 +39,9 @@ impl Aggregate for Registry {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 pub struct Write {
     pub event: RegistryEvent,
-}
-
-impl Command for Write {
-    const NAME: &'static str = "Write";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
 }
 
 impl Handles<Write> for Registry {
@@ -61,15 +54,8 @@ impl Handles<Write> for Registry {
     fn reply(_: &Vec<String>, _: &Write) {}
 }
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 pub struct Count;
-
-impl Command for Count {
-    const NAME: &'static str = "Count";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
-}
 
 impl Handles<Count> for Registry {
     fn target(_: &Count) -> String {
@@ -82,15 +68,8 @@ impl Handles<Count> for Registry {
 }
 
 /// Records, admits and records again, in one decision.
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 pub struct Batch;
-
-impl Command for Batch {
-    const NAME: &'static str = "Batch";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
-}
 
 impl Handles<Batch> for Registry {
     fn target(_: &Batch) -> String {

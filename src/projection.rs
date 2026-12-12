@@ -24,6 +24,32 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::rc::Rc;
 
+/// Declares a [`Stream`](trait@Stream) as `#[stream(..)]` says: its
+/// `event`; the `context` and `rejection` that guard its reads, `()` and
+/// [`Never`](crate::message::Never) unless it says; and its `name`, the
+/// type's unless it says.
+///
+/// ```
+/// # use alchemy_domain_test::prelude::*;
+/// # use bank_domain::{CardEvent, CurrentActor, NotOwner};
+/// #[derive(Debug, Stream)]
+/// #[stream(event = CardEvent, context = CurrentActor, rejection = NotOwner)]
+/// struct AccountCard;
+///
+/// assert_eq!(AccountCard::NAME, "AccountCard");
+/// ```
+///
+/// It declares its events:
+///
+/// ```compile_fail
+/// # use alchemy_domain_test::prelude::*;
+/// #[derive(Debug, Stream)]
+/// #[stream(name = "Cards")]
+/// struct AccountCard;
+/// ```
+#[cfg(feature = "derive")]
+pub use alchemy_domain_derive::Stream;
+
 /// Consumes events into a store it owns: a database, a search index, or a
 /// [`Stream`]. It holds its store (as a policy holds its ports), lists its
 /// sources and the streams it writes in [`sources`](Self::sources), and
@@ -140,6 +166,9 @@ pub struct Input<'a, S: Source> {
 /// A keyed, append-only log: one ordered list of entries per key. A
 /// projection writes it (the one that lists it in its `writes`), and it is
 /// read by its key: its latest entry is its current value.
+///
+/// [`#[derive(Stream)]`](macro@Stream) declares it from what differs from
+/// the defaults; an impl by hand says every item.
 pub trait Stream: 'static {
     const NAME: &'static str;
     /// The events its entries may be.

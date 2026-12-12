@@ -46,17 +46,10 @@ impl Aggregate for Account {
 }
 
 /// A command one aggregate decides, next to the ones decisions decide.
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 pub struct Deposit {
     pub account: String,
     pub amount: i64,
-}
-
-impl Command for Deposit {
-    const NAME: &'static str = "Deposit";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
 }
 
 impl Handles<Deposit> for Account {
@@ -74,18 +67,12 @@ pub struct InsufficientFunds {
     pub balance: i64,
 }
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
+#[command(rejection = InsufficientFunds, reply = Balance)]
 pub struct TransferMoney {
     pub from: String,
     pub to: String,
     pub amount: i64,
-}
-
-impl Command for TransferMoney {
-    const NAME: &'static str = "TransferMoney";
-    type Rejection = InsufficientFunds;
-    type Reply = Balance;
-    type Context = ();
 }
 
 /// Takes from one account what it gives the other.
@@ -189,18 +176,12 @@ pub enum RegistrationRejection {
     UsernameTaken,
 }
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
+#[command(rejection = RegistrationRejection)]
 pub struct RegisterCustomer {
     pub customer: String,
     pub name: String,
     pub username: String,
-}
-
-impl Command for RegisterCustomer {
-    const NAME: &'static str = "RegisterCustomer";
-    type Rejection = RegistrationRejection;
-    type Reply = ();
-    type Context = ();
 }
 
 /// Registers a customer and claims their username, or neither.
@@ -248,18 +229,12 @@ impl RequestContext for CurrentActor {}
 #[derive(Clone, Debug, PartialEq, Message)]
 pub struct NotOwner;
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
+#[command(context = CurrentActor, rejection = NotOwner)]
 pub struct RefundMoney {
     pub from: String,
     pub to: String,
     pub amount: i64,
-}
-
-impl Command for RefundMoney {
-    const NAME: &'static str = "RefundMoney";
-    type Rejection = NotOwner;
-    type Reply = ();
-    type Context = CurrentActor;
 }
 
 #[derive(Debug)]
@@ -289,7 +264,8 @@ impl Decision for Refund {
 
 // ------------------------------------------------------------ several instances under one name
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
+#[command(rejection = InsufficientFunds, reply = PaidOut)]
 pub struct PayOut {
     pub from: String,
     pub to: Vec<String>,
@@ -300,13 +276,6 @@ pub struct PayOut {
 pub struct PaidOut {
     pub balance: i64,
     pub paid: Vec<i64>,
-}
-
-impl Command for PayOut {
-    const NAME: &'static str = "PayOut";
-    type Rejection = InsufficientFunds;
-    type Reply = PaidOut;
-    type Context = ();
 }
 
 /// Pays as many accounts as the command names.
@@ -355,19 +324,9 @@ pub struct Transfers {
 }
 
 /// Folds what decisions record, like any other event.
-#[derive(Debug)]
+#[derive(Debug, View)]
+#[view(name = "Balance", state = Transfers, sources(Account))]
 pub struct BalanceView;
-
-impl View for BalanceView {
-    const NAME: &'static str = "Balance";
-    type State = Transfers;
-    type Event = Never;
-    type Context = ();
-    type Rejection = Never;
-    fn sources(sources: &mut ViewSources<Self>) {
-        sources.from::<Account>();
-    }
-}
 
 impl Folds<Account> for BalanceView {
     fn fold(s: Transfers, fold: &Fold<'_, Account>) -> Transfers {

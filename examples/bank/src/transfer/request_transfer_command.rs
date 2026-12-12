@@ -9,7 +9,8 @@ pub const APPROVAL_THRESHOLD: Int = Int::new(10_000);
 /// Ask to move money between two accounts; `ExecuteTransfer` carries it
 /// out for whoever asked, once approved if it is large. The client picks
 /// the transfer id, so a retry is idempotent.
-#[derive(Clone, Debug, PartialEq, Message, Symbolic)]
+#[derive(Clone, Debug, PartialEq, Message, Command, Symbolic)]
+#[command(context = CurrentActor, rejection = RequestRejection)]
 pub struct RequestTransfer {
     pub transfer_id: Str,
     pub from: Str,
@@ -21,13 +22,6 @@ pub struct RequestTransfer {
 pub enum RequestRejection {
     AlreadyRequested,
     SameAccount,
-}
-
-impl Command for RequestTransfer {
-    const NAME: &'static str = "RequestTransfer";
-    type Rejection = RequestRejection;
-    type Reply = ();
-    type Context = CurrentActor;
 }
 
 impl Handles<RequestTransfer> for Transfer {

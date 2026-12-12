@@ -30,17 +30,10 @@ impl Aggregate for Handle {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 pub struct Claim {
     pub handle: String,
     pub owner: String,
-}
-
-impl Command for Claim {
-    const NAME: &'static str = "Claim";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
 }
 
 impl Handles<Claim> for Handle {

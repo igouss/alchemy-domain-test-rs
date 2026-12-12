@@ -17,7 +17,7 @@ pub enum Line {
 pub struct Sheet<L>(pub Vec<L>);
 
 /// Write in a notebook: a title, and sheets of lines.
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 pub struct Write {
     pub id: String,
     pub title: Option<Sealed<String>>,
@@ -26,7 +26,7 @@ pub struct Write {
 }
 
 /// Write a title made plain in `decide`, not carried by the command.
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 pub struct Leak {
     pub id: String,
 }
@@ -51,12 +51,6 @@ impl Aggregate for Notebook {
     fn evolve((): (), _: &NotebookEvent, _: &Envelope<'_>) {}
 }
 
-impl Command for Write {
-    const NAME: &'static str = "Write";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
-}
 impl Handles<Write> for Notebook {
     fn target(command: &Write) -> String {
         command.id.clone()
@@ -71,12 +65,6 @@ impl Handles<Write> for Notebook {
     fn reply((): &(), _: &Write) {}
 }
 
-impl Command for Leak {
-    const NAME: &'static str = "Leak";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
-}
 impl Handles<Leak> for Notebook {
     fn target(command: &Leak) -> String {
         command.id.clone()

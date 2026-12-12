@@ -2,17 +2,10 @@ use super::{Transfer, TransferEvent, TransferState};
 use alchemy_domain_test::prelude::*;
 
 /// The money could not move. It reports an outcome, so it never rejects.
-#[derive(Clone, Debug, PartialEq, Message, Symbolic)]
+#[derive(Clone, Debug, PartialEq, Message, Command, Symbolic)]
 pub struct FailTransfer {
     pub transfer_id: Str,
     pub reason: Str,
-}
-
-impl Command for FailTransfer {
-    const NAME: &'static str = "FailTransfer";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
 }
 
 impl Handles<FailTransfer> for Transfer {

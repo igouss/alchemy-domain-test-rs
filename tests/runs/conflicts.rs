@@ -22,14 +22,8 @@ impl Aggregate for Start {
     type Commands = Go;
     fn evolve((): (), _: &StartEvent, _: &Envelope<'_>) {}
 }
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 pub struct Go;
-impl Command for Go {
-    const NAME: &'static str = "Go";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
-}
 impl Handles<Go> for Start {
     fn target(_: &Go) -> String {
         "s".into()
@@ -57,14 +51,8 @@ impl Aggregate for Door {
         closed || *event == DoorEvent::Closed
     }
 }
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 pub struct Close;
-impl Command for Close {
-    const NAME: &'static str = "Close";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
-}
 impl Handles<Close> for Door {
     fn target(_: &Close) -> String {
         "d".into()
@@ -74,16 +62,11 @@ impl Handles<Close> for Door {
     }
     fn reply(_: &bool, _: &Close) {}
 }
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
+#[command(rejection = Shut)]
 pub struct Knock;
 #[derive(Clone, Debug, PartialEq, Message)]
 pub struct Shut;
-impl Command for Knock {
-    const NAME: &'static str = "Knock";
-    type Rejection = Shut;
-    type Reply = ();
-    type Context = ();
-}
 impl Handles<Knock> for Door {
     fn target(_: &Knock) -> String {
         "d".into()
@@ -108,16 +91,10 @@ impl Aggregate for Log {
     type Commands = Note;
     fn evolve((): (), _: &LogEvent, _: &Envelope<'_>) {}
 }
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
 pub struct Note {
     pub log: &'static str,
     pub text: String,
-}
-impl Command for Note {
-    const NAME: &'static str = "Note";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
 }
 impl Handles<Note> for Log {
     fn target(command: &Note) -> String {

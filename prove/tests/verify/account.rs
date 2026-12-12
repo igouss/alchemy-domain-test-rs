@@ -12,12 +12,11 @@ use bank_domain::{Account, CurrentActor, DepositMoney, FreezeAccount, OpenAccoun
 ledger!(Overdrafts, Overdraw);
 
 /// Takes out any amount, whatever the balance.
-#[derive(Clone, Debug, PartialEq, Symbolic, Message)]
+#[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
+#[command(rejection = &'static str)]
 pub struct Overdraw {
     pub amount: Int,
 }
-
-command!(Overdraw);
 
 impl Handles<Overdraw> for Overdrafts {
     fn target(_: &Overdraw) -> String {

@@ -7,12 +7,6 @@ pub enum BalanceCardEvent {
 
 /// Every balance an account moved to, in order, each numbered by its
 /// movement. Written by the `BalanceCards` projection.
-#[derive(Debug)]
+#[derive(Debug, Stream)]
+#[stream(event = BalanceCardEvent)]
 pub struct BalanceCard;
-
-impl Stream for BalanceCard {
-    const NAME: &'static str = "BalanceCard";
-    type Event = BalanceCardEvent;
-    type Context = ();
-    type Rejection = Never;
-}

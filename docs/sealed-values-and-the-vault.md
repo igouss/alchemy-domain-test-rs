@@ -12,13 +12,9 @@ pub type Address = Sealed<Str>;
 
 // The runtime seals every plain value a command carries as it arrives, before it is decided or stored:
 // `#[derive(Message)]` visits every field, nested ones included (an `Option<Address>`, a `Vec<Address>`).
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
+#[command(context = CurrentActor, rejection = NotYourAddress)]
 pub struct SetAddress { pub customer_id: Str, pub address: Address }
-
-impl Command for SetAddress {
-    const NAME: &'static str = "SetAddress";
-    // ..
-}
 
 // A client sends the value plain, with the subject whose key seals it.
 SetAddress { customer_id: "c-1", address: Sealed::plain("c-1", "1 Main St") };

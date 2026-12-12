@@ -115,15 +115,9 @@ fn pages_by_cursor_and_clamps_take_to_the_declared_maximum() {
 
 /// Movements of at least an amount across every account, scoped to the
 /// caller's own.
+#[derive(Query)]
+#[query(input = Cents, output = Page<LedgerRow>, context = CurrentActor)]
 struct LargeMovementsOf;
-
-impl Query for LargeMovementsOf {
-    const NAME: &'static str = "LargeMovementsOf";
-    type Input = Cents;
-    type Output = Page<LedgerRow>;
-    type Rejection = Never;
-    type Context = CurrentActor;
-}
 
 /// Answers [`LargeMovementsOf`] from the ledger, at the page sizes it was built with.
 struct LargeLedgerRows {
@@ -156,15 +150,9 @@ impl AnswersPages<LargeMovementsOf> for LargeLedgerRows {
 
 /// Each account's owner, one per page: a paged query that holds nothing,
 /// and answers itself.
+#[derive(Query)]
+#[query(input = ForAccount, output = Page<Str>)]
 struct Owners;
-
-impl Query for Owners {
-    const NAME: &'static str = "Owners";
-    type Input = ForAccount;
-    type Output = Page<Str>;
-    type Rejection = Never;
-    type Context = ();
-}
 
 impl AnswersPages<Owners> for Owners {
     fn take(&self) -> Take {

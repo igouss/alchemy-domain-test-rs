@@ -5,18 +5,11 @@ use alchemy_domain_test::prelude::*;
 /// Money a payment processor settled on an account. It reports a fact that
 /// already happened, so it never rejects: an account no longer open records
 /// it for `SettlementRefund` to return.
-#[derive(Clone, Debug, PartialEq, Message, Symbolic)]
+#[derive(Clone, Debug, PartialEq, Message, Command, Symbolic)]
 pub struct RecordSettlement {
     pub account_id: Str,
     pub settlement_id: Str,
     pub amount: Cents,
-}
-
-impl Command for RecordSettlement {
-    const NAME: &'static str = "RecordSettlement";
-    type Rejection = Never;
-    type Reply = ();
-    type Context = ();
 }
 
 impl Handles<RecordSettlement> for Account {

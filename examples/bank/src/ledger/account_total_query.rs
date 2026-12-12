@@ -10,16 +10,9 @@ pub struct Total {
 }
 
 /// One account's total: a query with a single result.
-#[derive(Debug)]
+#[derive(Debug, Query)]
+#[query(input = ForAccount, output = Total)]
 pub struct AccountTotal;
-
-impl Query for AccountTotal {
-    const NAME: &'static str = "AccountTotal";
-    type Input = ForAccount;
-    type Output = Total;
-    type Rejection = Never;
-    type Context = ();
-}
 
 /// Answers [`AccountTotal`] from the ledger the `Ledger` projection writes.
 #[derive(Debug)]

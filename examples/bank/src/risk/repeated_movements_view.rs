@@ -9,19 +9,9 @@ pub enum RepeatEvent {
 /// A view over a view, with no state of its own: from the second large
 /// movement of an account on, it emits how many there were, read from
 /// `LargeMovements`' state.
-#[derive(Debug)]
+#[derive(Debug, View)]
+#[view(event = RepeatEvent, sources(Emitted<LargeMovements>))]
 pub struct RepeatedMovements;
-
-impl View for RepeatedMovements {
-    const NAME: &'static str = "RepeatedMovements";
-    type State = ();
-    type Event = RepeatEvent;
-    type Context = ();
-    type Rejection = Never;
-    fn sources(sources: &mut ViewSources<Self>) {
-        sources.from::<Emitted<LargeMovements>>();
-    }
-}
 
 impl Folds<Emitted<LargeMovements>> for RepeatedMovements {
     fn emit(fold: &Fold<'_, Emitted<LargeMovements>>, (): &(), (): &()) -> Vec<RepeatEvent> {

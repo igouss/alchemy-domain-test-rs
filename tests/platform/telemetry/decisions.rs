@@ -93,7 +93,8 @@ impl Aggregate for Wallet {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Message)]
+#[derive(Clone, Debug, PartialEq, Message, Command)]
+#[command(rejection = Short)]
 struct Pay {
     from: String,
     to: String,
@@ -102,12 +103,6 @@ struct Pay {
 #[derive(Clone, Debug, PartialEq, Message)]
 struct Short {
     balance: i64,
-}
-impl Command for Pay {
-    const NAME: &'static str = "Pay";
-    type Rejection = Short;
-    type Reply = ();
-    type Context = ();
 }
 
 /// Takes from one wallet what it gives the other.
