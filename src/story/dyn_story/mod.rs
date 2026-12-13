@@ -15,7 +15,7 @@ use std::rc::Rc;
 use super::render::render;
 use super::{Dialect, Reach, RustDialect, Step};
 
-pub(crate) use reads::{answered, checked, rows_of};
+pub(crate) use reads::{answered, rows_of};
 pub(super) use revisions::RewriteStep;
 
 /// The steps of a story, each naming the system's blocks by name and its

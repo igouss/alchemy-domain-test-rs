@@ -1,8 +1,7 @@
 //! What `Verify` does without the feature `prove`: no prover is given, so no rule is proved,
 //! and a lock keeps each rule as it is written only.
 
-use super::Action;
-use super::report::only_checked;
+use super::{Action, Unproved};
 use crate::dynamic::AggregateSpec;
 use crate::model::ModelDef;
 use std::collections::BTreeMap;
@@ -42,28 +41,14 @@ impl Reader {
     }
 }
 
-/// Why a rule no sequence breaks is not proved. With the feature `prove`, also why the proof
-/// of it falls short.
-#[derive(Clone, Debug)]
-#[non_exhaustive]
-pub enum Unproved {
-    /// No prover was given for its aggregate.
-    NoProof,
-    /// A decision's own rule: upstream's `Prove.decision`, which proves
-    /// them, is not ported.
-    Decision,
-    /// A relation of the model: upstream's relation proof is not ported.
-    Relation,
-}
-
-impl Unproved {
-    /// The lines a report shows, indented.
-    pub(in crate::verify) fn lines(&self, indent: &str) -> Vec<String> {
-        match self {
-            Unproved::NoProof => Vec::new(),
-            Unproved::Decision => only_checked(indent, "a decision's rules are", "decision"),
-            Unproved::Relation => only_checked(indent, "a relation is", "relation"),
-        }
+/// What a prover said of a rule it does not prove: nothing, as none was given.
+pub(in crate::verify) fn said(unproved: &Unproved, _: &str) -> Vec<String> {
+    match unproved {
+        Unproved::NoProof
+        | Unproved::Decision
+        | Unproved::Relation
+        | Unproved::Initially
+        | Unproved::StartsOutside => Vec::new(),
     }
 }
 

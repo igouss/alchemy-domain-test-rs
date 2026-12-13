@@ -69,10 +69,10 @@ impl Verify {
 /// always fails the verification, as a death a sequence reaches fails a model's.
 ///
 /// Each property broken is reported with the shortest sequence found that
-/// breaks it, as a [`Story`](crate::story::Story) to paste and run
-/// ([`Breach::story`](super::Breach::story)): each command with what the system replied, and
-/// the step that fails: the invariant's [`holds`](crate::story::Story::holds),
-/// or the command that died. For a divergence, it says what the reference
+/// breaks it, as the steps of a [`Story`](crate::story::Story) to paste and run
+/// ([`Breach::sequence`](super::Breach::sequence)): each command with what the system replied,
+/// and the step that fails: the invariant's
+/// [`holds_as_provided`](crate::story::Story::holds_as_provided), or the command that died. For a divergence, it says what the reference
 /// answered: it passes against the reference and fails against the system.
 ///
 /// ```

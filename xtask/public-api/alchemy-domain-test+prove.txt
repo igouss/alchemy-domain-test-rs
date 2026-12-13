@@ -210,12 +210,10 @@ impl core::fmt::Debug for alchemy_domain_test::verify::Deaths
 pub fn alchemy_domain_test::verify::Deaths::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for alchemy_domain_test::verify::Deaths
 impl core::marker::StructuralPartialEq for alchemy_domain_test::verify::Deaths
-pub alchemy_domain_test::verify::Unproved::Initially
 pub alchemy_domain_test::verify::Unproved::Leaves
 pub alchemy_domain_test::verify::Unproved::Leaves::command: &'static str
 pub alchemy_domain_test::verify::Unproved::Leaves::verdict: alchemy_domain_test::prove::Verdict
 pub alchemy_domain_test::verify::Unproved::NotCovered(alchemy_domain_test::prove::Gap)
-pub alchemy_domain_test::verify::Unproved::StartsOutside
 pub alchemy_domain_test::verify::Unproved::Verdict
 pub alchemy_domain_test::verify::Unproved::Verdict::command: &'static str
 pub alchemy_domain_test::verify::Unproved::Verdict::verdict: alchemy_domain_test::prove::Verdict

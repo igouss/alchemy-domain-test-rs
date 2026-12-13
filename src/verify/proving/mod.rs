@@ -9,7 +9,7 @@ mod unproved;
 pub(in crate::verify) use lock::{Reader, readings};
 pub(crate) use prover::{Comparison, Meaning, Proven, Prover};
 pub(in crate::verify) use standing::proved;
-pub use unproved::Unproved;
+pub(in crate::verify) use unproved::said;
 
 use super::{Action, Report, Verify};
 use crate::aggregate::Aggregate;

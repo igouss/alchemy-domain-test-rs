@@ -9,7 +9,7 @@ use alchemy_domain_test::prove::Prove;
 use alchemy_domain_test::prove::Verdict;
 use alchemy_domain_test::story::ScriptStep;
 use alchemy_domain_test::verify::Unproved;
-use alchemy_domain_test::verify::{Breach, RuleId, Standing};
+use alchemy_domain_test::verify::{RuleId, Standing};
 use std::convert::Infallible;
 
 /// 2026-01-01T00:00:00Z.
@@ -423,7 +423,8 @@ fn verify_sends_a_counterexample_at_its_time_and_breaks_a_rule_broken_at_later_t
         "verify_sends_a_counterexample_at_its_time_and_breaks_a_rule_broken_at_later_times_only",
         not.message()
     );
-    let story_of = rule.breach().and_then(Breach::script).unwrap_or_else(|| panic!("{not}"));
+    let story_of =
+        rule.breach().map_or_else(|| panic!("{not}"), |breach| breach.sequence().steps());
     let (at, now) = (story_of.iter().enumerate())
         .find_map(|(at, step)| match step {
             ScriptStep::Clock(now) => Some((at, *now)),

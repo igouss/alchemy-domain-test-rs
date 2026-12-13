@@ -9,7 +9,7 @@ use crate::printed::printed_stories;
 use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::story::ScriptStep;
-use alchemy_domain_test::verify::{Breach, Standing};
+use alchemy_domain_test::verify::{Breach, Sequence, Standing};
 use std::convert::Infallible;
 
 #[test]
@@ -29,8 +29,8 @@ fn verify_finds_the_sequence_that_breaks_a_rule() {
     let buggy = InMemory::new(trials_whose_expiry_ignores_conversion());
     let not = verify(&buggy).expect_err("the planted bug is found");
     assert_eq!(
-        not.report().rules()[0].breach().and_then(Breach::script).expect("the rule is broken"),
-        &[
+        not.report().rules()[0].breach().map(Breach::sequence).expect("the rule is broken"),
+        &Sequence::Model(vec![
             ScriptStep::When("StartTrial { id: \"t-1\", email: \"t-1@example.com\" }"),
             ScriptStep::Then {
                 aggregate: "Trial",
@@ -41,7 +41,7 @@ fn verify_finds_the_sequence_that_breaks_a_rule() {
             ScriptStep::Then { aggregate: "Trial", target: "t-1", events: vec!["Converted"] },
             ScriptStep::Clock("2026-01-15T00:00:00.000Z"),
             ScriptStep::Then { aggregate: "Trial", target: "t-1", events: vec!["Expired"] },
-        ]
+        ])
     );
     assert_snapshot!("verify_finds_the_sequence_that_breaks_a_rule", not.message());
     assert_eq!(not.report().rules()[0].standing(), Standing::Broken);

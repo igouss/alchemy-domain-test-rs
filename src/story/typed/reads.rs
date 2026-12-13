@@ -11,7 +11,7 @@ use crate::message::short_type_name;
 use crate::query::{Page, PageOptions, PagedQuery, Query};
 use crate::runtime::EmissionVal;
 use crate::story::{
-    Check, Checking, ClientRead, Expectation, Expecting, QueryExpect, QueryStep, ReadExpect, Shown,
+    Check, Checking, ClientRead, Expecting, Pattern, QueryExpect, QueryStep, ReadExpect, Shown,
     Story, StreamId, WhiteBox, answered, rows_of,
 };
 use crate::stream::{Stream, stream_spec};
@@ -396,7 +396,7 @@ fn emissions<V: View>(log: &[EmissionVal]) -> Vec<Emission<V>> {
 pub(crate) fn matching<T: 'static>(expected: impl Matches<T>) -> Check {
     let expected = Rc::new(expected);
     Check(Checking::Matches {
-        expected: Expectation::Pattern(expected.clone()),
+        expected: Rc::new(Pattern(expected.clone())),
         matches: Rc::new(move |actual: &Val| {
             actual.downcast_ref::<T>().is_some_and(|actual| expected.matches(actual))
         }),

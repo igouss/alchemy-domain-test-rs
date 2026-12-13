@@ -48,5 +48,5 @@ fn a_walk_finds_a_longer_sequence_and_it_is_shrunk() {
     assert_eq!((breach.commands(), breach.found()), (3, Found::Walk { walk: 1, commands: 8 }));
     // As short as the shortest: no sequence of two commands breaks it, and
     // the one of three the search finds is this one.
-    assert_eq!(breach.story().expect("a driver's breach is a story").to_string(), story);
+    assert_eq!(breach.sequence().to_string(), story);
 }

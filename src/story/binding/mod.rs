@@ -11,7 +11,7 @@ mod sagas;
 #[cfg(test)]
 mod tests;
 
-use super::{Check, Checking, Expectation, Sending, Sent, StreamId};
+use super::{Check, Checking, Sending, Sent, StreamId};
 use crate::block::{Name, StreamRef};
 use crate::dynamic::{Key, Val};
 use std::rc::Rc;
@@ -45,7 +45,13 @@ impl Check {
     /// dialect writes `shown`.
     #[must_use]
     pub(crate) fn matching(shown: Val, matches: impl Fn(&Val) -> bool + 'static) -> Check {
-        Check(Checking::Matches { expected: Expectation::Value(shown), matches: Rc::new(matches) })
+        Check(Checking::Matches { expected: Rc::new(shown), matches: Rc::new(matches) })
+    }
+
+    /// The value equals `expected`: of its type, and `==`.
+    #[must_use]
+    pub(crate) fn equals(expected: Val) -> Check {
+        Check::matching(expected.clone(), move |actual| *actual == expected)
     }
 
     /// The value passes `holds`: the report says only that it does not.

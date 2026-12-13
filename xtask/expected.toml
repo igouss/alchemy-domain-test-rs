@@ -7,7 +7,7 @@
 # tests need it; and the main crate's unit tests with its feature `wasm`: those of what only the
 # binding needs.
 [tests]
-default = 727
+default = 726
 prove = 803
 wasm = 131
 
@@ -16,12 +16,12 @@ wasm = 131
 # the prelude's left out and a derive counted with its trait (xtask/README.md). A feature's listing
 # holds what it adds to the default features' API.
 [public-api.alchemy-domain-test]
-learn = 219
-lines = 4246
+learn = 220
+lines = 4262
 
 [public-api."alchemy-domain-test+prove"]
 learn = 17
-lines = 226
+lines = 224
 
 [public-api."alchemy-domain-test+wasm"]
 learn = 9

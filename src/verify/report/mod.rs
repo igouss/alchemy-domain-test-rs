@@ -2,8 +2,10 @@
 //! and the shortest sequence found that breaks it.
 
 mod rule;
+mod unproved;
 
-pub use rule::{Answered, Breach, Rule, RuleKind, Standing};
+pub use rule::{Answered, Breach, Rule, RuleKind, Sequence, Standing};
+pub use unproved::Unproved;
 
 use super::RuleId;
 use super::proving::{Proofs, deaths};
@@ -11,14 +13,7 @@ use crate::story::story_lines;
 use std::fmt;
 
 /// What a verification did, of a model ([`Verify::new`](super::Verify::new)) or of a system
-/// behind a driver ([`Verify::driver`](super::Verify::driver)). A driver's breaches hold the
-/// story that breaks each property, whose values are shared, so it stays on the thread it ran
-/// on:
-///
-/// ```compile_fail,E0277
-/// fn sent<T: Send>() {}
-/// sent::<alchemy_domain_test::verify::Report>();
-/// ```
+/// behind a driver ([`Verify::driver`](super::Verify::driver)).
 #[derive(Clone, Debug)]
 pub struct Report {
     pub(super) rules: Vec<Rule>,
@@ -209,13 +204,8 @@ pub(super) fn broken(rule: &Rule) -> Vec<String> {
     let Some(breach) = &rule.breach else { return Vec::new() };
     let mut lines = vec![format!("{} is broken: {}", rule.title(), breach.detail())];
     lines.push("  The sequence that breaks it, as a story:".to_string());
-    lines.extend(story_lines(breach.script().unwrap_or_default(), "    "));
+    lines.extend(story_lines(breach.sequence().steps(), "    "));
     lines
-}
-
-/// `not proved: a relation is only checked (the relation prover is not ported)`, indented.
-pub(super) fn only_checked(indent: &str, what: &str, prover: &str) -> Vec<String> {
-    vec![format!("{indent}not proved: {what} only checked (the {prover} prover is not ported)")]
 }
 
 /// `1 command`, `2 commands`.

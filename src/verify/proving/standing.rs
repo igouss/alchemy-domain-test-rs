@@ -1,9 +1,10 @@
 //! Whether a proof proves a rule of an aggregate, and why not.
 
-use super::{Proofs, Unproved};
+use super::Proofs;
 use crate::dynamic::{AggregateSpec, CommandSpec};
 use crate::model::ModelDef;
 use crate::prove::{Gap, Proof, Row, RuleProof};
+use crate::verify::Unproved;
 use std::any::TypeId;
 
 /// Whether the proofs prove a rule of an aggregate of the model, and why not: no proof, a

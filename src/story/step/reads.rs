@@ -28,33 +28,42 @@ impl std::fmt::Debug for Check {
 pub(in crate::story) enum Checking {
     /// A value or a pattern, which the report shows.
     Matches {
-        expected: Expectation,
+        expected: Rc<dyn Expectation>,
         matches: Rc<dyn Fn(&Val) -> bool>,
     },
     Holds(Rc<dyn Fn(&Val) -> bool>),
 }
 
-/// What a check that matches shows it expects: one of the model's values,
-/// as the dialect writes it, or a typed story's Rust pattern, as its `Debug`.
-#[derive(Clone)]
-pub(in crate::story) enum Expectation {
-    Value(Val),
-    Pattern(Rc<dyn Debug>),
+/// What a check that matches shows it expects: a typed story's Rust pattern, as its `Debug`
+/// ([`Pattern`]), or one of the model's values, as the dialect writes it.
+pub(in crate::story) trait Expectation {
+    /// On the `expected` line of a failure, and in a written step.
+    fn show(&self, dialect: &dyn Dialect) -> String;
+
+    /// On one line of the step list.
+    fn brief(&self, dialect: &dyn Dialect) -> String;
 }
 
-impl Expectation {
+/// A typed story's Rust pattern, written as its `Debug` in every dialect.
+pub(in crate::story) struct Pattern<P>(pub(in crate::story) P);
+
+impl Expectation for Val {
     fn show(&self, dialect: &dyn Dialect) -> String {
-        match self {
-            Expectation::Value(value) => dialect.show(value),
-            Expectation::Pattern(pattern) => format!("{pattern:?}"),
-        }
+        dialect.show(self)
     }
 
     fn brief(&self, dialect: &dyn Dialect) -> String {
-        match self {
-            Expectation::Value(value) => dialect.brief(value),
-            Expectation::Pattern(pattern) => format!("{pattern:?}"),
-        }
+        dialect.brief(self)
+    }
+}
+
+impl<P: Debug> Expectation for Pattern<P> {
+    fn show(&self, _: &dyn Dialect) -> String {
+        format!("{:?}", self.0)
+    }
+
+    fn brief(&self, _: &dyn Dialect) -> String {
+        format!("{:?}", self.0)
     }
 }
 
@@ -62,16 +71,6 @@ impl Expectation {
 const PASSES_CHECK: &str = "a value that passes the check";
 
 impl Check {
-    /// The value equals `expected`: of its type, and `==`.
-    #[must_use]
-    pub(crate) fn equals(expected: Val) -> Check {
-        let shown = expected.clone();
-        Check(Checking::Matches {
-            expected: Expectation::Value(shown),
-            matches: Rc::new(move |actual: &Val| *actual == expected),
-        })
-    }
-
     /// Whether `actual` passes.
     pub(crate) fn passes(&self, actual: &Val) -> bool {
         match &self.0 {

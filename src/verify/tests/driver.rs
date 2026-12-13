@@ -7,8 +7,9 @@ use crate::model::Services;
 use crate::prelude::*;
 use crate::query::PageOptions;
 use crate::snapshot::assert_snapshot;
+use crate::story::ScriptStep;
 use crate::story::{AsProvided, Probe, Violation};
-use crate::verify::{Answered, Found};
+use crate::verify::{Answered, Found, Sequence};
 use alchemy_domain_derive::story;
 use std::cell::Cell;
 use std::convert::Infallible;
@@ -204,12 +205,15 @@ fn a_reply_the_reference_does_not_give_is_a_divergence() {
         breach.answered(),
         Some(&Answered { asked: "Bump(1)", system: "replied 1", reference: "replied 2" })
     );
-    breach.story().expect("a driver's breach is a story").check_on(&reference);
-    let failed = breach
-        .story()
-        .expect("a driver's breach is a story")
-        .outcome_on(&counter(1))
-        .expect_err("it replies 1");
+    // The story printed, pasted: it holds of the reference, and fails the system.
+    let pasted = Story::new().when(Bump(1)).replied(2);
+    assert_eq!(
+        breach.sequence(),
+        &Sequence::Driver(vec![ScriptStep::When("Bump(1)"), ScriptStep::Replied("2")])
+    );
+    assert_eq!(breach.sequence().to_string(), pasted.to_string());
+    pasted.check_on(&reference);
+    let failed = pasted.outcome_on(&counter(1)).expect_err("it replies 1");
     assert_eq!(failed.reason(), "Replied: expected 2, got 1");
     assert_snapshot!("a_reply_the_reference_does_not_give_is_a_divergence", not.message());
 }
@@ -355,22 +359,9 @@ fn what_is_provided_reaches_every_command_query_and_check_and_starts_each_story(
         .run()
         .expect_err("kim is greeted");
     let breach = (not.report().rules()[1].breach()).expect("a divergence");
-    assert_snapshot!(
-        "sam_calls",
-        breach.story().expect("a driver's breach is a story").to_string()
-    );
-    breach.story().expect("a driver's breach is a story").check_on(&reference);
-    let failed = breach
-        .story()
-        .expect("a driver's breach is a story")
-        .outcome_on(&greeter())
-        .expect_err("kim is greeted");
-    assert_eq!(failed.reason(), "Replied: expected \"sam\", got \"kim\"");
+    assert_snapshot!("sam_calls", breach.sequence().to_string());
     let pasted = Story::new().provide(Caller("kim")).when(Hello).replied("sam".to_string());
-    assert_eq!(
-        pasted.to_string(),
-        breach.story().expect("a driver's breach is a story").to_string()
-    );
+    assert_eq!(pasted.to_string(), breach.sequence().to_string());
     pasted.check_on(&reference);
     let failed = pasted.outcome_on(&greeter()).expect_err("kim is greeted");
     assert_eq!(failed.reason(), "Replied: expected \"sam\", got \"kim\"");
@@ -385,10 +376,7 @@ fn what_is_provided_reaches_every_command_query_and_check_and_starts_each_story(
     let breach = (not.report().rules()[0].breach()).expect("broken");
     assert_eq!(breach.detail(), "Who was rejected with Anonymous");
     let pasted = Story::new().holds_as_provided("SamCalls", sam_calls);
-    assert_eq!(
-        breach.story().expect("a driver's breach is a story").to_string(),
-        pasted.to_string()
-    );
+    assert_eq!(breach.sequence().to_string(), pasted.to_string());
 
     // Given kim, the invariant breaks on a fresh session, and the story it
     // prints, its check pasted in, asks as kim: it fails, and holds as sam.
@@ -401,10 +389,7 @@ fn what_is_provided_reaches_every_command_query_and_check_and_starts_each_story(
         .expect_err("kim calls");
     let breach = (not.report().rules()[0].breach()).expect("broken");
     let pasted = Story::new().provide(Caller("kim")).holds_as_provided("SamCalls", sam_calls);
-    assert_eq!(
-        breach.story().expect("a driver's breach is a story").to_string(),
-        pasted.to_string()
-    );
+    assert_eq!(breach.sequence().to_string(), pasted.to_string());
     let failed = pasted.outcome_on(&greeter()).expect_err("kim calls");
     assert_eq!(failed.reason(), "Holds: SamCalls does not hold: kim calls");
     let as_sam = Story::new().provide(Caller("sam")).holds_as_provided("SamCalls", sam_calls);

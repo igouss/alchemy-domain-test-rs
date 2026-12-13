@@ -16,7 +16,7 @@ mod verify;
 use alchemy_domain_test::model::DefinitionError;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::story::ScriptStep;
-use alchemy_domain_test::verify::{Action, Breach, Report, Rule, RuleId};
+use alchemy_domain_test::verify::{Action, Report, Rule, RuleId};
 use std::convert::Infallible;
 
 fn rule<'a>(report: &'a Report, id: &RuleId) -> &'a Rule {
@@ -25,7 +25,7 @@ fn rule<'a>(report: &'a Report, id: &RuleId) -> &'a Rule {
 
 /// The commands of a rule's story, by name.
 fn commands(rule: &Rule) -> Vec<&str> {
-    (rule.breach().and_then(Breach::script).into_iter().flatten())
+    (rule.breach().map(|breach| breach.sequence().steps()).into_iter().flatten())
         .filter_map(ScriptStep::command)
         .filter_map(|command| command.split([' ', '(']).next())
         .collect()

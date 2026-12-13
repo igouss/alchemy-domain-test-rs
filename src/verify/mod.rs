@@ -55,8 +55,9 @@ pub use driver::OfDriver;
 pub use lock::LockMode;
 #[cfg(feature = "prove")]
 pub use proving::Deaths;
-pub use proving::Unproved;
-pub use report::{Answered, Breach, NotVerified, Report, Rule, RuleKind, Standing};
+pub use report::{
+    Answered, Breach, NotVerified, Report, Rule, RuleKind, Sequence, Standing, Unproved,
+};
 pub use rule_id::RuleId;
 pub use search::Found;
 

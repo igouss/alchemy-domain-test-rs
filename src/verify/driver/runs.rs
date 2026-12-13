@@ -3,7 +3,7 @@
 
 use crate::context::ContextKey;
 use crate::driver::Driver;
-use crate::story::DynStory;
+use crate::story::ScriptStep;
 
 use super::super::contexts::{Contexts, Declared, Pick};
 use super::super::search::{Bounds, Halt, NO_COMMANDS, Tally};
@@ -65,10 +65,10 @@ pub(super) struct Act {
     pub(super) picks: Vec<Pick>,
 }
 
-/// How a finding shows its sequence: the story that breaks the property
-/// again, and for a divergence, what each side answered.
+/// How a finding shows its sequence: the steps of the story that breaks the
+/// property again, and for a divergence, what each side answered.
 pub(super) struct Shown {
-    pub(super) story: DynStory,
+    pub(super) steps: Vec<ScriptStep>,
     pub(super) answered: Option<Answered>,
 }
 

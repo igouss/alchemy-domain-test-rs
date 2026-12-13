@@ -5,7 +5,7 @@ use super::{in_memory, opened_by};
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::story::ScriptStep;
 use alchemy_domain_test::stream::StreamWrites;
-use alchemy_domain_test::verify::{Breach, RuleId};
+use alchemy_domain_test::verify::RuleId;
 use bank_domain::*;
 
 /// Upstream: Projection.test.ts "routes inputs to keys and writes a store you own"
@@ -243,7 +243,7 @@ fn a_rule_reads_the_events_an_aggregate_holds() {
         .report()
         .rule(&RuleId::new("Deposits", "AtMostTwoDeposits"))
         .unwrap_or_else(|| panic!("{not}"));
-    let deposits = (rule.breach().and_then(Breach::script).into_iter().flatten())
+    let deposits = (rule.breach().map(|breach| breach.sequence().steps()).into_iter().flatten())
         .filter_map(ScriptStep::command)
         .filter(|command| command.starts_with("DepositMoney"))
         .count();

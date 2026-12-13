@@ -2,10 +2,10 @@
 //! reference: what it breaks, each with the story that does it again.
 
 use crate::driver::Driver;
-use crate::dynamic::{Key, Val};
+use crate::dynamic::Val;
 use crate::message::Exit;
 use crate::model::Services;
-use crate::story::{InSession, Sending, Step};
+use crate::story::{InSession, ScriptStep};
 use crate::time::Timestamp;
 use std::ops::ControlFlow;
 
@@ -140,7 +140,7 @@ impl<D: Driver, R: Driver> DriverRuns<'_, D, R> {
         at: Timestamp,
         done: &mut Done<Self>,
     ) -> ControlFlow<()> {
-        let step = || vec![Step::Clock { at: at.into() }];
+        let step = || vec![ScriptStep::Clock(at)];
         done.doing = Some(Doing::Clock(Side::System, at));
         done.look(self.never_dies());
         if let Err(defect) = self.system.set_clock(&mut sessions.system, at).await {
@@ -182,7 +182,7 @@ impl<D: Driver, R: Driver> DriverRuns<'_, D, R> {
         let command = &action.sending.key;
         let value = &action.sending.command;
         let what = || format!("{value:?}");
-        let when = || when_step(command, value);
+        let when = || when_step(value);
         done.doing = Some(Doing::Sending(Side::System, pick));
         let services = &sessions.services;
         let system = (self.system).send(&mut sessions.system, command, value, services).await;
@@ -218,19 +218,14 @@ impl<D: Driver, R: Driver> DriverRuns<'_, D, R> {
                     system: said(&system, "replied"),
                     reference: said(answer, "replied"),
                 };
-                let ending = sent(command, value, answer);
+                let ending = sent(value, answer);
                 let property = self.conforms();
                 Self::found(done, property, Side::Reference, detail, ending).shown.answered =
                     Some(answered);
                 sessions.live = false;
             }
         }
-        done.trace.push(Did::Sent {
-            command: command.clone(),
-            value: value.clone(),
-            system,
-            reference,
-        });
+        done.trace.push(Did::Sent { command: value.clone(), system, reference });
         go
     }
 
@@ -338,17 +333,17 @@ impl<D: Driver, R: Driver> DriverRuns<'_, D, R> {
 
     /// What a panic while `doing` reports: on which side, said how, and
     /// the steps that do it again.
-    fn panicked(&self, doing: Option<Doing>) -> (Side, String, Vec<Step>) {
+    fn panicked(&self, doing: Option<Doing>) -> (Side, String, Vec<ScriptStep>) {
         match doing {
             None => (Side::System, "the sequence".to_string(), Vec::new()),
             Some(Doing::Starting(side)) => (side, "starting a session".to_string(), Vec::new()),
             Some(Doing::Clock(side, at)) => {
-                (side, format!("setting the clock to {at}"), vec![Step::Clock { at: at.into() }])
+                (side, format!("setting the clock to {at}"), vec![ScriptStep::Clock(at)])
             }
             Some(Doing::Sending(side, pick)) => {
                 let action = &self.actions[self.acts[pick].action];
                 let value = &action.sending.command;
-                let step = when_step(&action.sending.key, value);
+                let step = when_step(value);
                 (side, format!("{value:?}"), step)
             }
             Some(Doing::Checking(index)) => {
@@ -371,9 +366,9 @@ impl<D: Driver, R: Driver> DriverRuns<'_, D, R> {
         property: usize,
         side: Side,
         detail: String,
-        ending: Vec<Step>,
+        ending: Vec<ScriptStep>,
     ) -> &mut FindingOf<Self> {
-        let sends = ending.iter().any(|step| matches!(step, Step::When { .. }));
+        let sends = ending.iter().any(|step| step.command().is_some());
         let done_sends = (done.trace.iter()).filter(|did| matches!(did, Did::Sent { .. })).count();
         let commands = done_sends + usize::from(sends);
         let story = story_of(&done.trace, side, ending);
@@ -381,25 +376,21 @@ impl<D: Driver, R: Driver> DriverRuns<'_, D, R> {
             property,
             length: commands,
             detail,
-            shown: Shown { story, answered: None },
+            shown: Shown { steps: story, answered: None },
         });
         let last = done.findings.len() - 1;
         &mut done.findings[last]
     }
 }
 
-/// The step that sends `value` as `command`.
-fn when_step(command: &Key, value: &Val) -> Vec<Step> {
-    vec![Step::When {
-        command: Sending { key: command.clone(), command: value.clone() },
-        command_id: None,
-        carried: None,
-    }]
+/// The step that sends `value`.
+fn when_step(value: &Val) -> Vec<ScriptStep> {
+    vec![ScriptStep::When(format!("{value:?}"))]
 }
 
 /// The step that checks an invariant.
-fn holds_step(claim: &Claim) -> Vec<Step> {
-    vec![Step::Holds { name: claim.name.clone(), check: claim.check.clone(), as_provided: true }]
+fn holds_step(claim: &Claim) -> Vec<ScriptStep> {
+    vec![ScriptStep::HoldsAsProvided(claim.name.to_string())]
 }
 
 /// A probe, as a report says it.

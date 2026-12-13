@@ -66,11 +66,9 @@ fn each_act_is_sent_with_each_value_given_of_the_context_its_command_declares() 
         not.message()
     );
     let breach = (not.report().rules()[0].breach()).expect("broken");
-    let failed = breach
-        .story()
-        .expect("a driver's breach is a story")
-        .outcome_on(&AppDriver::<Waves>::default())
-        .expect_err("kim waves");
+    let pasted = Story::new().provide(Waver("kim")).when(Wave);
+    assert_eq!(pasted.to_string(), breach.sequence().to_string());
+    let failed = pasted.outcome_on(&AppDriver::<Waves>::default()).expect_err("kim waves");
     assert_eq!(failed.reason(), "When: Wave died: kim may not wave");
 }
 
@@ -146,17 +144,8 @@ fn an_act_whose_command_declares_two_contexts_is_provided_both_as_one_value() {
         not.message()
     );
     let breach = (not.report().rules()[0].breach()).expect("broken");
-    let failed = breach
-        .story()
-        .expect("a driver's breach is a story")
-        .outcome_on(&AppDriver::<BothHands>::default())
-        .expect_err("left");
-    assert_eq!(failed.reason(), "When: WaveHand died: the left hand may not wave");
     let pasted = Story::new().provide((Waver("sam"), Hand("left"))).when(WaveHand);
-    assert_eq!(
-        pasted.to_string(),
-        breach.story().expect("a driver's breach is a story").to_string()
-    );
+    assert_eq!(pasted.to_string(), breach.sequence().to_string());
     let failed = pasted.outcome_on(&AppDriver::<BothHands>::default()).expect_err("left");
     assert_eq!(failed.reason(), "When: WaveHand died: the left hand may not wave");
 }
@@ -177,10 +166,7 @@ fn the_first_value_of_each_context_is_provided_as_one_value_when_the_story_start
         .expect_err("the left hand waves");
     let breach = (not.report().rules()[0].breach()).expect("broken");
     let pasted = Story::new().provide((Waver("sam"), Hand("left"))).when(WaveHand);
-    assert_eq!(
-        pasted.to_string(),
-        breach.story().expect("a driver's breach is a story").to_string()
-    );
+    assert_eq!(pasted.to_string(), breach.sequence().to_string());
     let failed = pasted.outcome_on(&AppDriver::<BothHands>::default()).expect_err("left");
     assert_eq!(failed.reason(), "When: WaveHand died: the left hand may not wave");
 }
@@ -405,10 +391,7 @@ fn a_value_no_command_declares_is_carried_until_a_command_is_sent_with_its_own()
     let breach = (not.report().rules()[0].breach()).expect("broken");
     let pasted =
         Story::new().provide(Waver("sam")).when(Wave).replied("sam".to_string()).when(Look);
-    assert_eq!(
-        pasted.to_string(),
-        breach.story().expect("a driver's breach is a story").to_string()
-    );
+    assert_eq!(pasted.to_string(), breach.sequence().to_string());
     let failed = pasted.outcome_on(&AppDriver::<Watched>::default()).expect_err("no one");
     assert_eq!(failed.reason(), "When: Look died: no one watches");
 }

@@ -1,6 +1,6 @@
 //! One rule of a report, how far it holds, and the shortest sequence found that breaks it.
 
-use crate::story::{ScriptStep, Story};
+use crate::story::{ScriptStep, story_lines};
 use std::fmt;
 
 use super::super::{Found, RuleId, Unproved};
@@ -74,8 +74,9 @@ impl fmt::Display for RuleKind {
 /// How far a rule is known to hold.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Standing {
-    /// A prover proved it for every command, from every state the invariants
-    /// allow, and no sequence run breaks it.
+    /// A prover (`Verify::prove`, feature `prove`) proved it for every command, from every
+    /// state the invariants allow, and no sequence run breaks it. Every build has it, so a match
+    /// on a standing is the same with the feature or without.
     Proved,
     /// No sequence run breaks it.
     Checked,
@@ -163,21 +164,13 @@ impl Rule {
 }
 
 /// The shortest sequence found that breaks a rule.
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub struct Breach {
     detail: String,
     commands: usize,
     found: Found,
     answered: Option<Answered>,
-    shown: Shown,
-}
-
-/// How a breach shows its sequence: a model's as the steps of a story to paste, a driver's as a
-/// story to run.
-#[derive(Clone)]
-enum Shown {
-    Steps(Vec<ScriptStep>),
-    Story(Story),
+    sequence: Sequence,
 }
 
 impl Breach {
@@ -188,18 +181,19 @@ impl Breach {
         found: Found,
         steps: Vec<ScriptStep>,
     ) -> Breach {
-        Breach { detail, commands, found, answered: None, shown: Shown::Steps(steps) }
+        Breach { detail, commands, found, answered: None, sequence: Sequence::Model(steps) }
     }
 
-    /// A driver's: its sequence as a story to run, and for a divergence, what each side answered.
+    /// A driver's: its sequence as the steps of a story, and for a divergence, what each side
+    /// answered.
     pub(in crate::verify) fn driver(
         detail: String,
         commands: usize,
         found: Found,
         answered: Option<Answered>,
-        story: Story,
+        steps: Vec<ScriptStep>,
     ) -> Breach {
-        Breach { detail, commands, found, answered, shown: Shown::Story(story) }
+        Breach { detail, commands, found, answered, sequence: Sequence::Driver(steps) }
     }
 
     /// What was wrong when it broke: the rule's `Err`, the defect.
@@ -226,42 +220,41 @@ impl Breach {
         self.answered.as_ref()
     }
 
-    /// A model's sequence, as the steps of a story to paste into a
-    /// [`#[story]`](macro@crate::story::story): none for a driver's.
+    /// The sequence, as the steps of a story that does it again.
     #[must_use]
-    pub fn script(&self) -> Option<&[ScriptStep]> {
-        match &self.shown {
-            Shown::Steps(steps) => Some(steps),
-            Shown::Story(_) => None,
-        }
+    pub fn sequence(&self) -> &Sequence {
+        &self.sequence
     }
+}
 
-    /// A driver's sequence, as a story to paste or run: it provides what the verification
-    /// provided, sends each command and asserts what the system answered (for a divergence,
-    /// what the reference answered), and ends with the step that fails against the system: the
-    /// invariant's `holds`, the command or query that died or diverged. None for a model's.
+/// The shortest sequence found that breaks a rule, as the steps of a story to paste into a
+/// [`#[story]`](macro@crate::story::story) and run. Its `Display` is that story, as a report
+/// prints it: `Story::new()`, then each step.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Sequence {
+    /// A model's: on the model in memory, it sends each command, answers each call, and asserts
+    /// what each set off, up to where the rule breaks.
+    Model(Vec<ScriptStep>),
+    /// A driver's: it provides what the verification provided, sends each command and asserts
+    /// what the system answered (for a divergence, what the reference answered), and ends with
+    /// the step that fails against the system: the invariant's `holds_as_provided`, the command
+    /// or query that died or diverged.
+    Driver(Vec<ScriptStep>),
+}
+
+impl Sequence {
+    /// Its steps, in order.
     #[must_use]
-    pub fn story(&self) -> Option<&Story> {
-        match &self.shown {
-            Shown::Story(story) => Some(story),
-            Shown::Steps(_) => None,
+    pub fn steps(&self) -> &[ScriptStep] {
+        match self {
+            Sequence::Model(steps) | Sequence::Driver(steps) => steps,
         }
     }
 }
 
-impl fmt::Debug for Breach {
+impl fmt::Display for Sequence {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let mut debug = f.debug_struct("Breach");
-        debug
-            .field("detail", &self.detail)
-            .field("commands", &self.commands)
-            .field("found", &self.found)
-            .field("answered", &self.answered);
-        match &self.shown {
-            Shown::Steps(steps) => debug.field("script", steps),
-            Shown::Story(story) => debug.field("story", &format_args!("{story}")),
-        };
-        debug.finish()
+        f.write_str(&story_lines(self.steps(), "").collect::<Vec<_>>().join("\n"))
     }
 }
 

@@ -51,26 +51,9 @@ fn the_shortest_divergence_from_the_model_is_a_story_of_what_the_model_answers()
         )
     );
 
-    // The story holds of the model, and of the service that counts when
-    // asked; the store that miscounts fails it where it diverged.
-    breach.story().expect("a driver's breach is a story").check_on(&model);
-    breach
-        .story()
-        .expect("a driver's breach is a story")
-        .check_on(&AppDriver::<TodoApp>::new(Storage::Table));
-    let failed = breach
-        .story()
-        .expect("a driver's breach is a story")
-        .outcome_on(&AppDriver::<TodoApp>::new(Storage::CountedTable))
-        .expect_err("it miscounts");
-    assert_eq!(failed.step(), 8);
-    assert_eq!(
-        failed.reason(),
-        "Query: TodoCounts(())\n  expected Counts { open: 0, done: 1 }\n  actual   Counts { open: -1, done: 2 }"
-    );
-
-    // Every line of the story printed, pasted: it reads as the same story,
-    // holds of the model, and fails the store that miscounts the same way.
+    // Every line of the story printed, pasted: it reads as the same story, holds of the model
+    // and of the service that counts when asked, and the store that miscounts fails it where
+    // it diverged.
     let pasted = Story::new()
         .clock("2026-02-01T00:00:00.000Z")
         .when(AddTodo { id: "t-1", title: "milk" })
@@ -81,10 +64,16 @@ fn the_shortest_divergence_from_the_model_is_a_story_of_what_the_model_answers()
         .replied(Todo { id: "t-1", title: "milk", done: true, added: "2026-02-01T00:00:00.000Z" })
         .query(TodoCounts, (), Counts { open: 0, done: 1 });
     assert_eq!(pasted.to_string(), story);
+    assert_eq!(breach.sequence().to_string(), story);
     pasted.check_on(&model);
-    let again = (pasted.outcome_on(&AppDriver::<TodoApp>::new(Storage::CountedTable)))
+    pasted.check_on(&AppDriver::<TodoApp>::new(Storage::Table));
+    let failed = (pasted.outcome_on(&AppDriver::<TodoApp>::new(Storage::CountedTable)))
         .expect_err("it miscounts");
-    assert_eq!(again.to_string(), failed.to_string());
+    assert_eq!(failed.step(), 8);
+    assert_eq!(
+        failed.reason(),
+        "Query: TodoCounts(())\n  expected Counts { open: 0, done: 1 }\n  actual   Counts { open: -1, done: 2 }"
+    );
 }
 
 #[test]
@@ -125,12 +114,11 @@ fn an_act_at_a_time_already_past_moves_no_clock_and_is_sent() {
         .expect_err("the store miscounts a second completion");
     let breach = (not.report().rules()[1].breach()).expect("a divergence");
     assert_eq!(
-        breach.story().expect("a driver's breach is a story").to_string(),
+        breach.sequence().to_string(),
         completed_twice(
             "2026-02-01T00:00:00.000Z",
             ".query(TodoCounts, (), Counts { open: 0, done: 1 })"
         ),
         "{not}"
     );
-    breach.story().expect("a driver's breach is a story").check_on(&model);
 }

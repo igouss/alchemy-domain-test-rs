@@ -9,7 +9,7 @@ use crate::model::Services;
 use crate::query::Page;
 use crate::story::{
     Check, Checking, ClientRead, Dialect, QueryExpect, QueryStep, ReadExpect, ReadStep, Shown,
-    Step, StepFailed, StreamId, one_line, summarize_all,
+    Step, StreamId, one_line, summarize_all,
 };
 use std::rc::Rc;
 
@@ -184,11 +184,4 @@ pub(crate) fn rows_of<Row: Message>(checks: Vec<Check>) -> (Shown, QueryExpect) 
         .labelled(label))
     }));
     (Rc::new(move |dialect: &dyn Dialect| briefs(dialect, &shown, "no rows")), expect)
-}
-
-/// What a `query_is` step expects: an answer `check` passes.
-pub(crate) fn checked(check: impl Fn(&Val) -> Result<(), String> + 'static) -> QueryExpect {
-    QueryExpect::Answer(Rc::new(move |_, actual, _, fail: &dyn Fn(String) -> StepFailed| {
-        check(actual).map_err(fail)
-    }))
 }

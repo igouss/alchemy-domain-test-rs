@@ -76,7 +76,7 @@ fn a_death_a_sequence_reaches_fails_the_verification_whatever_deaths_says() {
     let not = verify().run().expect_err("the second command overflows");
     let stopped = |not: &NotVerified| {
         let rule = not.report().stopped().expect("the death stops the search");
-        (rule.kind(), rule.breach().and_then(Breach::script).map(<[ScriptStep]>::to_vec))
+        (rule.kind(), rule.breach().map(Breach::sequence).cloned())
     };
     for deaths in [Deaths::Shown, Deaths::Fail] {
         let failed = verify().deaths(deaths).run().expect_err("the second command overflows");

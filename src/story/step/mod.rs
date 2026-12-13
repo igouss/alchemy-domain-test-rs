@@ -23,7 +23,7 @@ pub use commands::Sent;
 pub(super) use commands::{CommitGiven, shown_events};
 pub(crate) use commands::{Outcome, Sending};
 pub(crate) use reads::Check;
-pub(super) use reads::{CheckEmitted, CheckEntries, CheckResources, Checking, Expectation};
+pub(super) use reads::{CheckEmitted, CheckEntries, CheckResources, Checking, Pattern};
 pub(crate) use reads::{ClientRead, Expecting, QueryExpect, QueryStep, ReadExpect, ReadStep};
 pub use revisions::Quietly;
 pub(super) use revisions::{Revise, Revising};

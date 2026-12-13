@@ -7,7 +7,7 @@ use crate::context::{ContextKey, RequestContext};
 use crate::dynamic::Key;
 use crate::message::short_type_name;
 use crate::model::Services;
-use crate::story::{Step, together};
+use crate::story::{ScriptStep, together};
 use std::any::Any;
 use std::fmt::Debug;
 use std::rc::Rc;
@@ -153,10 +153,8 @@ impl Contexts {
 
     /// The step that provides the values `picked` as one value, which the
     /// story carries from then on instead of what it carried before.
-    pub(super) fn step(&self, picked: &[Pick]) -> Step {
-        let names: Vec<String> =
-            picked.iter().map(|&(at, _)| self.0[at].name.to_string()).collect();
-        Step::carry(Name::from(together(&names)), self.services(picked), Some(self.shown(picked)))
+    pub(super) fn step(&self, picked: &[Pick]) -> ScriptStep {
+        ScriptStep::Provide(self.shown(picked))
     }
 
     /// The values `picked`, as a story provides them: one alone, or several as their tuple.

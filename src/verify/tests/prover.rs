@@ -1,9 +1,11 @@
 //! `Verify` with a prover, without a solver: a stub stands in for one.
 
 use super::counting::{Add, Count, Counter};
+use crate::dynamic::{AggregateSpec, CommandSpec, Key, ModelSpec};
 use crate::prelude::*;
 use crate::prove::{CommandProof, Death, Fits, Gap, Proof, Row, RuleProof, Verdict};
 use crate::snapshot::assert_snapshot;
+use crate::story::Sending;
 use crate::verify::Unproved;
 use crate::verify::proving::{Comparison, Meaning, Proven, Prover};
 use crate::verify::*;
@@ -293,5 +295,37 @@ fn a_rule_the_prover_cannot_read_is_locked_as_written_and_says_so() {
     assert_eq!(
         report.to_string(),
         "  ✓ Count.NonNegative (invariant): proved, looked at 7 times\nLocked as written only, as the prover cannot read what they mean:\n  Count.NonNegative: a symbolic Int formatted\n  8 sequences run"
+    );
+}
+
+/// A command of a model defined at run time has no type, so no proof covers it.
+#[test]
+#[story]
+fn a_command_of_a_model_defined_at_run_time_is_covered_by_no_proof() {
+    let mut count = AggregateSpec::new("Count", Val::new(0_i64), |_, _, _| Ok(())).invariant(
+        "NonNegative",
+        rule!(|state: &Val| Ok(state.downcast_ref::<i64>().is_some_and(|n| *n >= 0))),
+    );
+    count.commands.push(CommandSpec::new(
+        "Add",
+        |_| Ok("c".to_string()),
+        |_, command, _| Ok(Exit::Success(vec![command.clone()])),
+        |state, _, _| Ok(state.clone()),
+    ));
+    let model =
+        ModelSpec::new("Counting").aggregate(count).build().expect("a model of specs builds");
+    let add = Sending { key: Key::named("Add"), command: Val::new(Add(1)) };
+    let report = Verify::new(&InMemory::new(model))
+        .commands([Action { sending: add, at: None }])
+        .walks(0, 0)
+        .proved_by(stub(Verdict::Proved))
+        .run()
+        .unwrap_or_else(|not| panic!("{not}"));
+    assert_eq!(report.rules()[0].standing(), Standing::Checked);
+    let gap = Gap::Command { aggregate: "Count", command: "Add".to_string() };
+    assert!(
+        matches!(report.rules()[0].unproved(), Some(Unproved::NotCovered(found)) if *found == gap),
+        "{:?}",
+        report.rules()[0].unproved()
     );
 }

@@ -2,12 +2,12 @@
 //! shortest sequence found that breaks it, as a story.
 
 use crate::driver::Driver;
-use crate::story::Story;
+use crate::story::story_lines;
 
 use super::super::report::{Ran, Searched, many};
 use super::super::search::{Bounds, Found, Tally};
 use super::super::{Breach, Report, Rule, RuleId, RuleKind, Standing};
-use super::runs::DriverRuns;
+use super::runs::{DriverRuns, Shown};
 
 /// What a driver verification looks for: an invariant given, by its name, or what the system
 /// keeps (it never dies; with a reference, it conforms and the reference never dies).
@@ -23,8 +23,8 @@ pub(super) fn report<D: Driver, R: Driver>(
         .map(|(index, (id, kind))| {
             let seen = tally.looked.get(&index).copied().unwrap_or(0);
             let breach = tally.kept.remove(&index).map(|(finding, found)| {
-                let story = Story::of(finding.shown.story);
-                Breach::driver(finding.detail, finding.length, found, finding.shown.answered, story)
+                let Shown { steps, answered } = finding.shown;
+                Breach::driver(finding.detail, finding.length, found, answered, steps)
             });
             let standing = match (&breach, seen) {
                 (Some(_), _) => Standing::Broken,
@@ -77,7 +77,6 @@ fn breached(rule: &Rule) -> Vec<String> {
         "  The shortest sequence found that breaks it ({}: {how}), as a story{whose}:",
         many(breach.commands(), "command")
     ));
-    let story = breach.story().map(ToString::to_string).unwrap_or_default();
-    lines.extend(story.lines().map(|line| format!("    {line}")));
+    lines.extend(story_lines(breach.sequence().steps(), "    "));
     lines
 }

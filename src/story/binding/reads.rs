@@ -6,8 +6,9 @@ use crate::dynamic::{EmissionVal, Key, StreamSpec, Val};
 use crate::message::{Message, short_type_name};
 use crate::query::PageOptions;
 use crate::story::{
-    Check, DynStory, Expecting, QueryExpect, QueryStep, StreamId, answered, checked, rows_of,
+    Check, DynStory, Expecting, QueryExpect, QueryStep, StepFailed, StreamId, answered, rows_of,
 };
+use std::rc::Rc;
 
 impl DynStory {
     /// An aggregate instance's state passes `check`.
@@ -145,4 +146,11 @@ impl DynStory {
             carried: None,
         })
     }
+}
+
+/// What a `query_is` step expects: an answer `check` passes.
+fn checked(check: impl Fn(&Val) -> Result<(), String> + 'static) -> QueryExpect {
+    QueryExpect::Answer(Rc::new(move |_, actual, _, fail: &dyn Fn(String) -> StepFailed| {
+        check(actual).map_err(fail)
+    }))
 }

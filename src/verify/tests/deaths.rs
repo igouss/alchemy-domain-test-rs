@@ -27,17 +27,15 @@ fn a_death_a_sequence_reaches_fails_the_verification_with_the_shortest_story_to_
     assert_eq!(stopped.kind(), RuleKind::NeverDies, "{not}");
     let breach = stopped.breach().expect("a stop is a breach");
     assert_eq!(
-        breach.script(),
-        Some(
-            &[
-                ScriptStep::When("Add(1)"),
-                ScriptStep::Then { aggregate: "Count", target: "c", events: vec!["1"] },
-                ScriptStep::Died {
-                    command: Some("Add(9223372036854775807)"),
-                    defect: "attempt to add with overflow",
-                },
-            ][..]
-        ),
+        breach.sequence(),
+        &Sequence::Model(vec![
+            ScriptStep::When("Add(1)"),
+            ScriptStep::Then { aggregate: "Count", target: "c", events: vec!["1"] },
+            ScriptStep::Died {
+                command: Some("Add(9223372036854775807)"),
+                defect: "attempt to add with overflow",
+            },
+        ]),
         "{not}"
     );
     assert_eq!((breach.commands(), breach.found()), (2, Found::Searched), "{not}");
@@ -62,14 +60,12 @@ fn a_death_after_a_command_is_sent_ends_the_story_after_it() {
     assert_snapshot!("a_death_after_a_command_is_sent_ends_the_story_after_it", not.message());
     let stopped = not.report().stopped().expect("the death stops the search");
     assert_eq!(
-        stopped.breach().and_then(Breach::script),
-        Some(
-            &[
-                ScriptStep::When("Add(1)"),
-                ScriptStep::Then { aggregate: "Count", target: "c", events: vec!["1"] },
-                ScriptStep::Died { command: None, defect: "the rule panics\nin two lines" },
-            ][..]
-        ),
+        stopped.breach().map(Breach::sequence),
+        Some(&Sequence::Model(vec![
+            ScriptStep::When("Add(1)"),
+            ScriptStep::Then { aggregate: "Count", target: "c", events: vec!["1"] },
+            ScriptStep::Died { command: None, defect: "the rule panics\nin two lines" },
+        ])),
         "{not}"
     );
     assert_eq!(not.report().sequences(), 1);
@@ -125,7 +121,7 @@ fn a_saga_that_dies_stops_the_search_with_its_own_story() {
     let stopped = not.report().stopped().expect("the death stops the search");
     assert_eq!(stopped.kind(), RuleKind::NoSagaDies, "{not}");
     let added = ScriptStep::Then { aggregate: "Count", target: "c", events: vec!["1"] };
-    let script = stopped.breach().and_then(Breach::script);
-    assert_eq!(script, Some(&[ScriptStep::When("Add(1)"), added][..]), "{not}");
+    let sequence = stopped.breach().map(Breach::sequence);
+    assert_eq!(sequence, Some(&Sequence::Model(vec![ScriptStep::When("Add(1)"), added])), "{not}");
     assert_eq!(not.report().sequences(), 1);
 }

@@ -20,6 +20,7 @@ fn actions() -> [Action; 3] {
 const HOLDS: &str = ".holds_as_provided(\"TheCountsAddUp\", /* the check */)";
 
 #[test]
+#[story]
 fn the_shortest_sequence_that_breaks_an_invariant_is_a_story() {
     let not = Verify::driver(&AppDriver::<TodoApp>::new(Storage::CountedTable))
         .commands(actions())
@@ -34,13 +35,20 @@ fn the_shortest_sequence_that_breaks_an_invariant_is_a_story() {
     assert_eq!(property.standing(), Standing::Broken);
     let breach = property.breach().expect("broken");
     assert_eq!((breach.commands(), breach.found()), (3, Found::Searched));
-    assert_eq!(breach.story().expect("a driver's breach is a story").to_string(), story);
+    assert_eq!(breach.sequence().to_string(), story);
 
-    // The story fails against the store that miscounts, at its last step, and
-    // holds of the one that counts when asked.
-    let failed = breach
-        .story()
-        .expect("a driver's breach is a story")
+    // The story printed, its check pasted in: it fails against the store that miscounts, at
+    // its last step, and holds of the one that counts when asked.
+    let pasted = Story::new()
+        .when(AddTodo { id: "t-1", title: "milk" })
+        .replied(Todo { id: "t-1", title: "milk", done: false, added: "2026-01-01T00:00:00.000Z" })
+        .when(CompleteTodo { id: "t-1" })
+        .replied(Todo { id: "t-1", title: "milk", done: true, added: "2026-01-01T00:00:00.000Z" })
+        .when(CompleteTodo { id: "t-1" })
+        .replied(Todo { id: "t-1", title: "milk", done: true, added: "2026-01-01T00:00:00.000Z" })
+        .holds_as_provided("TheCountsAddUp", the_counts_add_up);
+    assert_eq!(pasted.to_string(), story);
+    let failed = pasted
         .outcome_on(&AppDriver::<TodoApp>::new(Storage::CountedTable))
         .expect_err("it miscounts");
     assert_eq!(failed.step(), 7);
@@ -48,10 +56,7 @@ fn the_shortest_sequence_that_breaks_an_invariant_is_a_story() {
         failed.reason(),
         "Holds: TheCountsAddUp does not hold: TodoCounts answers Counts { open: -1, done: 2 }, the todos listed are Counts { open: 0, done: 1 }"
     );
-    breach
-        .story()
-        .expect("a driver's breach is a story")
-        .check_on(&AppDriver::<TodoApp>::new(Storage::Table));
+    pasted.check_on(&AppDriver::<TodoApp>::new(Storage::Table));
 }
 
 #[test]

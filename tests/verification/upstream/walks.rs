@@ -4,7 +4,7 @@
 use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::story::ScriptStep;
-use alchemy_domain_test::verify::{Breach, Report, RuleId, Standing};
+use alchemy_domain_test::verify::{Report, RuleId, Standing};
 use std::convert::Infallible;
 
 #[derive(Clone, Debug, Default, PartialEq, Message)]
@@ -89,7 +89,7 @@ fn top() -> RuleId {
 /// The commands of the story that breaks the ladder's rule, by name.
 fn climbs(report: &Report) -> Vec<&str> {
     let rule = report.rule(&top()).expect("the ladder's rule is in the report");
-    (rule.breach().and_then(Breach::script).into_iter().flatten())
+    (rule.breach().map(|breach| breach.sequence().steps()).into_iter().flatten())
         .filter_map(ScriptStep::command)
         .filter_map(|command| command.split([' ', '(']).next())
         .collect()

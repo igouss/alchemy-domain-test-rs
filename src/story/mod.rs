@@ -109,7 +109,7 @@ pub(crate) use dialect::{Dialect, RustDialect};
 use dialect::{Ended, Term};
 pub(crate) use dyn_story::DynStory;
 use dyn_story::RewriteStep;
-pub(crate) use dyn_story::{answered, checked, rows_of};
+pub(crate) use dyn_story::{answered, rows_of};
 use expected::ExpectedEvents;
 use explore::{explore, settle};
 pub(crate) use probe::{InSession, ProbeCheck, as_provided, probe_check};
@@ -122,8 +122,8 @@ pub(crate) use script::{story_lines, together};
 pub(crate) use session::run_session;
 pub(crate) use step::Outcome;
 use step::{
-    Carried, CheckEmitted, CheckEntries, CheckResources, Checking, Computes, Ending, Expectation,
-    Op, Provider, Revising, SagaCheck, Shown, StreamId, named, one_line, shown, shown_events,
+    Carried, CheckEmitted, CheckEntries, CheckResources, Checking, Computes, Ending, Op, Pattern,
+    Provider, Revising, SagaCheck, Shown, StreamId, named, one_line, shown, shown_events,
     summarize, summarize_all, with_carried,
 };
 pub(crate) use step::{
@@ -291,12 +291,11 @@ type Typed<Reach, Last> = fn() -> (Reach, Last);
 impl Story {
     /// A story with no steps yet.
     pub fn new() -> Story {
-        Story::of(DynStory::black_box())
-    }
-
-    /// A story of these steps, each of which names its blocks by their Rust types.
-    pub(crate) fn of(steps: DynStory) -> Story {
-        Story { steps, carried: Carrying::Value(Rc::new(())), reach: PhantomData }
+        Story {
+            steps: DynStory::black_box(),
+            carried: Carrying::Value(Rc::new(())),
+            reach: PhantomData,
+        }
     }
 }
 

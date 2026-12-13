@@ -7,7 +7,7 @@ use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::prove::Prove;
 use alchemy_domain_test::story::ScriptStep;
-use alchemy_domain_test::verify::{Breach, RuleId, Standing};
+use alchemy_domain_test::verify::{RuleId, Standing};
 use bank_domain::{Account, CurrentActor, DepositMoney, FreezeAccount, OpenAccount, WithdrawMoney};
 
 ledger!(Overdrafts, Overdraw);
@@ -47,9 +47,13 @@ fn a_rule_is_broken_by_the_command_its_proof_found() {
     let id = RuleId::new("Overdrafts", "NonNegative");
     assert_eq!(rule_standing(not.report(), &id), Standing::Broken, "{not}");
     assert!(
-        (rule(not.report(), &id).breach().and_then(Breach::script).into_iter().flatten())
-            .filter_map(ScriptStep::command)
-            .any(|command| command.starts_with("Overdraw")),
+        (rule(not.report(), &id)
+            .breach()
+            .map(|breach| breach.sequence().steps())
+            .into_iter()
+            .flatten())
+        .filter_map(ScriptStep::command)
+        .any(|command| command.starts_with("Overdraw")),
         "{not}"
     );
 }

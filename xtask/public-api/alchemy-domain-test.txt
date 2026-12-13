@@ -4021,6 +4021,21 @@ impl core::fmt::Display for alchemy_domain_test::verify::RuleKind
 pub fn alchemy_domain_test::verify::RuleKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for alchemy_domain_test::verify::RuleKind
 impl core::marker::StructuralPartialEq for alchemy_domain_test::verify::RuleKind
+pub enum alchemy_domain_test::verify::Sequence
+pub alchemy_domain_test::verify::Sequence::Driver(alloc::vec::Vec<alchemy_domain_test::story::ScriptStep>)
+pub alchemy_domain_test::verify::Sequence::Model(alloc::vec::Vec<alchemy_domain_test::story::ScriptStep>)
+impl alchemy_domain_test::verify::Sequence
+pub fn alchemy_domain_test::verify::Sequence::steps(&self) -> &[alchemy_domain_test::story::ScriptStep]
+impl core::clone::Clone for alchemy_domain_test::verify::Sequence
+pub fn alchemy_domain_test::verify::Sequence::clone(&self) -> Self
+impl core::cmp::Eq for alchemy_domain_test::verify::Sequence
+impl core::cmp::PartialEq for alchemy_domain_test::verify::Sequence
+pub fn alchemy_domain_test::verify::Sequence::eq(&self, &Self) -> bool
+impl core::fmt::Debug for alchemy_domain_test::verify::Sequence
+pub fn alchemy_domain_test::verify::Sequence::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for alchemy_domain_test::verify::Sequence
+pub fn alchemy_domain_test::verify::Sequence::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for alchemy_domain_test::verify::Sequence
 pub enum alchemy_domain_test::verify::Standing
 pub alchemy_domain_test::verify::Standing::Broken
 pub alchemy_domain_test::verify::Standing::Checked
@@ -4039,8 +4054,10 @@ impl core::marker::Copy for alchemy_domain_test::verify::Standing
 impl core::marker::StructuralPartialEq for alchemy_domain_test::verify::Standing
 #[non_exhaustive] pub enum alchemy_domain_test::verify::Unproved
 pub alchemy_domain_test::verify::Unproved::Decision
+pub alchemy_domain_test::verify::Unproved::Initially
 pub alchemy_domain_test::verify::Unproved::NoProof
 pub alchemy_domain_test::verify::Unproved::Relation
+pub alchemy_domain_test::verify::Unproved::StartsOutside
 impl core::clone::Clone for alchemy_domain_test::verify::Unproved
 pub fn alchemy_domain_test::verify::Unproved::clone(&self) -> Self
 impl core::fmt::Debug for alchemy_domain_test::verify::Unproved
@@ -4073,8 +4090,7 @@ pub fn alchemy_domain_test::verify::Breach::answered(&self) -> core::option::Opt
 pub fn alchemy_domain_test::verify::Breach::commands(&self) -> usize
 pub fn alchemy_domain_test::verify::Breach::detail(&self) -> &str
 pub fn alchemy_domain_test::verify::Breach::found(&self) -> alchemy_domain_test::verify::Found
-pub fn alchemy_domain_test::verify::Breach::script(&self) -> core::option::Option<&[alchemy_domain_test::story::ScriptStep]>
-pub fn alchemy_domain_test::verify::Breach::story(&self) -> core::option::Option<&alchemy_domain_test::story::Story>
+pub fn alchemy_domain_test::verify::Breach::sequence(&self) -> &alchemy_domain_test::verify::Sequence
 impl core::clone::Clone for alchemy_domain_test::verify::Breach
 pub fn alchemy_domain_test::verify::Breach::clone(&self) -> Self
 impl core::fmt::Debug for alchemy_domain_test::verify::Breach
