@@ -6,6 +6,7 @@ use alchemy_domain_test::driver::{App, AppDriver, Asks, Sends};
 use alchemy_domain_test::host::block_on;
 use alchemy_domain_test::model::Services;
 use alchemy_domain_test::query::{Page, PageOptions};
+use alchemy_domain_test::story::Violation;
 use alchemy_domain_test::{Defect, Exit, Story, Timestamp, story};
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -228,10 +229,10 @@ fn a_todo_is_added_completed_and_listed() -> Story {
         .query_page_is(Todos, (), PageOptions::new().take(10), |page| {
             (page.entries.len() == 3 && page.cursor.is_none())
                 .then_some(())
-                .ok_or_else(|| format!("{} todos", page.entries.len()))
+                .ok_or_else(|| Violation::new(format!("{} todos", page.entries.len())))
         })
         .query_is(TodoById, "t-3", |todo| {
-            (!todo.done).then_some(()).ok_or_else(|| "done".to_string())
+            (!todo.done).then_some(()).ok_or_else(|| Violation::new("done"))
         })
 }
 

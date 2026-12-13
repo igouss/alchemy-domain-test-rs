@@ -296,7 +296,7 @@ impl<A: Aggregate> Slot<A> {
     /// Record an event on the instance. It folds it with its own `evolve`
     /// when the command commits.
     pub fn record(&mut self, event: A::Event) {
-        self.log.borrow_mut().push(Ok((self.read, Val::new(event))));
+        self.log.borrow_mut().push((self.read, Val::new(event)));
     }
 }
 

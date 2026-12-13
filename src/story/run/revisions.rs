@@ -1,7 +1,6 @@
 //! The steps that revise recorded events.
 
-use crate::runtime::Run;
-use crate::story::{StepFailed, StreamId};
+use crate::story::{Revise, StepFailed, StreamId};
 
 use super::{Fail, StoryRun};
 
@@ -9,7 +8,7 @@ impl StoryRun<'_, '_> {
     pub(super) async fn revise(
         &mut self,
         stream: &StreamId,
-        run: &dyn Fn(&Run, &str) -> Result<(), String>,
+        run: &Revise,
         quietly: bool,
         fail: impl Fail,
     ) -> Result<(), StepFailed> {
@@ -26,7 +25,7 @@ impl StoryRun<'_, '_> {
                 .map_or(0, |data| data.events[from - 1].seq)
         };
         let ran = run(self.rt, &format!("story:{}", self.step));
-        ran.map_err(fail)?;
+        ran.map_err(|unrevised| fail(unrevised.to_string()))?;
         self.settle().await?;
         // Quietly: a `then` after it sees nothing of it.
         let seen = self.rt.state().stream(self.model(), &name).map_or(0, |data| {

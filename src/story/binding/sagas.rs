@@ -41,10 +41,6 @@ impl DynStory {
         key: &str,
         expected: SagaExpected<Val, Val>,
     ) -> Self {
-        let shown = expected.clone();
-        self.saga_check(saga, key, &shown, move |run| {
-            let actual = SagaStatus::held(run);
-            if expected.matches(&actual) { Ok(()) } else { Err(format!("{actual:?}")) }
-        })
+        self.saga_check(saga, key, expected, SagaStatus::held)
     }
 }

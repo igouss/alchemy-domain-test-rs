@@ -98,9 +98,10 @@ pub(crate) use script::{story_lines, together};
 pub(crate) use session::run_session;
 pub(crate) use step::Outcome;
 use step::{
-    Carried, CheckEmitted, CheckEntries, CheckResources, Checking, Computes, Ending, Op, Pattern,
-    Provider, Revising, SagaCheck, Shown, StreamId, named, one_line, shown, shown_events,
-    summarize, summarize_all, with_carried,
+    Among, Carried, CheckEmitted, CheckEntries, CheckResources, Checking, CommitGiven, Computes,
+    Ending, NotProvided, Op, Pattern, Provider, Revise, Revising, SagaCheck, Shown, StreamId,
+    Unrevised, Unshared, Unstreamed, named, one_line, shown, shown_events, summarize,
+    summarize_all, with_carried,
 };
 pub(crate) use step::{
     Check, ClientRead, Expecting, QueryExpect, QueryStep, ReadExpect, ReadStep, Sending, Step,

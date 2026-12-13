@@ -77,7 +77,7 @@ impl ReadsVal {
                 self.reads.len()
             )));
         }
-        self.log.borrow_mut().push(Ok((read, event)));
+        self.log.borrow_mut().push((read, event));
         Ok(())
     }
 
@@ -88,8 +88,9 @@ impl ReadsVal {
     /// its place among what the decision recorded.
     /// Nothing commits. `returned` is how it reads there (upstream's
     /// `String(item._tag ?? item)`).
-    pub(crate) fn stray(&self, returned: impl Into<String>) {
-        self.log.borrow_mut().push(Err(returned.into()));
+    pub(crate) fn stray(&mut self, returned: impl Into<String>) {
+        let recorded = self.log.borrow().len();
+        self.stray.get_or_insert_with(|| (recorded, returned.into()));
     }
 }
 

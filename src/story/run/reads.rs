@@ -6,6 +6,7 @@ use crate::model::Services;
 use crate::query::PageOptions;
 use crate::read::ReadMode;
 use crate::runtime::{Asking, Judging, ReadOf, Runtime, ask, judge};
+use crate::story::report::Compared;
 use crate::story::step::{clip, with_carried};
 use crate::story::{
     Check, CheckEmitted, CheckEntries, CheckResources, ClientRead, ProbeCheck, QueryAnswer,
@@ -71,7 +72,7 @@ impl StoryRun<'_, '_> {
         let inner = self.rt.state();
         let log =
             inner.emitted.get(&(view.name.clone(), key.to_string())).map_or(&[][..], Vec::as_slice);
-        if let Err((expected, actual)) = check(self.dialect(), log) {
+        if let Err(Compared { expected, actual }) = check(self.dialect(), log) {
             return Err(fail(format!("{label}\n  expected {expected}\n  actual   {actual}"))
                 .compared(clip(&expected, 80), clip(&actual, 80))
                 .labelled(label));
@@ -137,7 +138,7 @@ impl StoryRun<'_, '_> {
     ) -> Result<(), StepFailed> {
         let parent = self.rt.setup.telemetry.story_span().cloned();
         let mut session = InRun { rt: self.rt, services: &self.provided, parent };
-        check_holds(name, check, &mut session).await.map_err(fail)
+        check_holds(name, check, &mut session).await.map_err(|not_held| fail(not_held.to_string()))
     }
 
     pub(super) fn streamed(
@@ -162,7 +163,8 @@ impl StoryRun<'_, '_> {
             let inner = self.rt.state();
             let log = inner.entries.get(&place).map_or(&[][..], Vec::as_slice);
             let shown = format!("{}/{key}", place.0);
-            check(self.dialect(), log, from, &shown).map_err(fail)?
+            check(self.dialect(), log, from, &shown)
+                .map_err(|unstreamed| fail(unstreamed.to_string()))?
         };
         self.stream_cursors.insert(place, next);
         Ok(())
@@ -173,7 +175,7 @@ impl StoryRun<'_, '_> {
         check: &CheckResources,
         fail: impl Fail,
     ) -> Result<(), StepFailed> {
-        check(&self.rt.setup.handlers.resources).map_err(fail)
+        check(&self.rt.setup.handlers.resources).map_err(|unshared| fail(unshared.to_string()))
     }
 }
 

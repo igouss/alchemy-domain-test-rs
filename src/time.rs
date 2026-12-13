@@ -6,6 +6,7 @@ pub(crate) mod timestamp;
 pub(crate) use timestamp::{format_duration, millis};
 
 use crate::Timestamp;
+use std::fmt;
 
 /// Where a story's [`clock`](crate::Story::clock) step moves the clock: a time, or text
 /// that is not one, which fails the step saying so.
@@ -35,10 +36,10 @@ impl ClockAt {
         Timestamp::parse(text).map_or_else(|| ClockAt::Invalid(text.to_string()), ClockAt::At)
     }
 
-    pub(crate) fn time(&self) -> Result<Timestamp, String> {
+    pub(crate) fn time(&self) -> Result<Timestamp, NotATime<'_>> {
         match self {
             ClockAt::At(at) => Ok(*at),
-            ClockAt::Invalid(text) => Err(format!("{text} is not a time")),
+            ClockAt::Invalid(text) => Err(NotATime(text)),
         }
     }
 
@@ -47,6 +48,15 @@ impl ClockAt {
             ClockAt::At(at) => at.to_iso(),
             ClockAt::Invalid(text) => text.clone(),
         }
+    }
+}
+
+/// The text a clock was to be moved to, which is not a time.
+pub(crate) struct NotATime<'a>(&'a str);
+
+impl fmt::Display for NotATime<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{} is not a time", self.0)
     }
 }
 

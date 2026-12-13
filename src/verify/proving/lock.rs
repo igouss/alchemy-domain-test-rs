@@ -4,6 +4,7 @@
 use super::{Comparison, Meaning, Provers};
 use crate::verify::RuleId;
 use std::collections::BTreeMap;
+use std::fmt;
 
 pub(in crate::verify) struct Reader {
     prover: usize,
@@ -16,21 +17,41 @@ impl Reader {
         &self.meaning
     }
 
-    pub(in crate::verify) fn holds_to(
+    /// Whether the rule, called `name`, says as much as the meaning `locked` in the file
+    /// called `short`: how it falls short, if it does.
+    pub(in crate::verify) fn holds_to<'a>(
         &self,
         provers: &Provers,
-        name: &str,
-        short: &str,
+        name: &'a str,
+        short: &'a str,
         locked: &str,
-    ) -> Result<(), String> {
+    ) -> Result<(), Fallen<'a>> {
         match provers.provers[self.prover].compare(self.rule, locked) {
             Comparison::Kept => Ok(()),
-            Comparison::Weaker { state } => Err(format!(
+            Comparison::Weaker { state } => Err(Fallen::Weaker { name, short, state }),
+            Comparison::Unknown(reason) => Err(Fallen::Unknown { name, short, reason }),
+        }
+    }
+}
+
+/// How a rule a prover reads falls short of the meaning locked in a file: it says less (a state
+/// passes it now that the locked rule refuses), or it is not known to say as much, and why.
+pub(in crate::verify) enum Fallen<'a> {
+    Weaker { name: &'a str, short: &'a str, state: String },
+    Unknown { name: &'a str, short: &'a str, reason: String },
+}
+
+impl fmt::Display for Fallen<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Fallen::Weaker { name, short, state } => write!(
+                f,
                 "{name} says less than the rule locked in {short}: {state} passes it now, and the locked rule refuses it"
-            )),
-            Comparison::Unknown(reason) => Err(format!(
+            ),
+            Fallen::Unknown { name, short, reason } => write!(
+                f,
                 "{name} changed, and is not known to say as much as the rule locked in {short}: {reason}"
-            )),
+            ),
         }
     }
 }

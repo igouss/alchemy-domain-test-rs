@@ -5,6 +5,7 @@ use super::{START, the_counts_add_up};
 use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::driver::AppDriver;
 use alchemy_domain_test::query::{Page, PageOptions};
+use alchemy_domain_test::story::Violation;
 use alchemy_domain_test::{InMemory, Story, story};
 use std::time::Duration;
 use todo_service::*;
@@ -56,9 +57,9 @@ fn todos_are_listed_a_page_at_a_time() -> Story {
             [Todo { id: "t-3", title: "bread", done: false, added: START }],
         )
         .query_page_is(Todos, (), PageOptions::new().take(10), |page| {
-            (page.entries.len() == 3)
-                .then_some(())
-                .ok_or_else(|| format!("{} todos on a page of at most 3", page.entries.len()))
+            (page.entries.len() == 3).then_some(()).ok_or_else(|| {
+                Violation::new(format!("{} todos on a page of at most 3", page.entries.len()))
+            })
         })
 }
 

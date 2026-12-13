@@ -6,7 +6,7 @@ use crate::Timestamp;
 use crate::act;
 use crate::aggregate::Taken;
 use crate::model::Services;
-use crate::prove::prover::explore::{self, Finished};
+use crate::prove::prover::explore::{self, Finished, NoModel};
 use crate::prove::{ContextValue, Counterexample, Death};
 use crate::story::ScriptStep;
 use crate::verify::Action;
@@ -80,20 +80,38 @@ fn steps<A: Aggregate>(
     steps
 }
 
+/// Why the real code was not run on a path's inputs: it has no values, or they could not be built
+/// from them (the panic's message).
+pub(super) enum Unconfirmed {
+    NoModel(NoModel),
+    NotBuilt(String),
+}
+
+impl fmt::Display for Unconfirmed {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Unconfirmed::NoModel(no_model) => no_model.fmt(f),
+            Unconfirmed::NotBuilt(message) => {
+                write!(f, "the inputs could not be built from the model: {message}")
+            }
+        }
+    }
+}
+
 /// Build the path's inputs from its model, and run the real code on them,
 /// concretely: no symbol is involved.
 pub(super) fn confirm<A, C>(
     plan: &Plan<'_, A>,
     rule: Rule<'_, A>,
     finished: &Finished,
-) -> Result<Confirmed, String>
+) -> Result<Confirmed, Unconfirmed>
 where
     A: Handles<C>,
     A::State: Symbolic,
     C: Command + Symbolic,
     C::Context: SymbolicContext,
 {
-    let model = finished.model()?;
+    let model = finished.model().map_err(Unconfirmed::NoModel)?;
     let (now, state, command, sent, target, (context, shown)) = explore::quietly(|| {
         finished.build(model, || {
             let now = clock();
@@ -106,9 +124,7 @@ where
             (now, state, command, sent, target, (context, shown.0))
         })
     })
-    .map_err(|payload| {
-        format!("the inputs could not be built from the model: {}", explore::message(&*payload))
-    })?;
+    .map_err(|payload| Unconfirmed::NotBuilt(explore::message(&*payload)))?;
     let mut counterexample = Counterexample {
         state: format!("{state:?}"),
         command: format!("{command:?}"),

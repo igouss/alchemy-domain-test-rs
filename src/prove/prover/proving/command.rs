@@ -138,7 +138,7 @@ where
                     true
                 }
                 Err(reason) => {
-                    explored.unknown.get_or_insert(reason);
+                    explored.unknown.get_or_insert(reason.to_string());
                     true
                 }
             }
@@ -160,7 +160,7 @@ where
                         ));
                     }
                     Err(reason) => {
-                        explored.unknown.get_or_insert(reason);
+                        explored.unknown.get_or_insert(reason.to_string());
                     }
                 }
             }

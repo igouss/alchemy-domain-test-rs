@@ -3,7 +3,7 @@
 use crate::dynamic::{Key, Val};
 use crate::rewrite::RewriteOptions;
 use crate::runtime::{RewriteRun, Run};
-use crate::story::{Revising, Step, StreamId, summarize};
+use crate::story::{Revising, Step, StreamId, Unrevised, summarize};
 use std::rc::Rc;
 
 use super::DynStory;
@@ -38,7 +38,7 @@ impl DynStory {
                 (run.state_mut())
                     .rewrite(&run.setup, &rewriting, story_span)
                     .map(drop)
-                    .map_err(|failure| failure.to_string())
+                    .map_err(Unrevised::Rewrite)
             }),
             quietly,
         })
@@ -57,7 +57,7 @@ impl DynStory {
                 (run.state_mut())
                     .compact(&run.setup, &aggregate, &key, &id, story_span)
                     .map(drop)
-                    .map_err(|failure| failure.to_string())
+                    .map_err(Unrevised::Compact)
             }),
             quietly,
         })

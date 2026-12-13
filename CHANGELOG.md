@@ -12,6 +12,7 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
 - Everything else has one home, a module named for its concept (`query`, `stream`, `saga`, `verify`, `model`, ..), and every public item has one path.
 - A derive comes with its trait: `Message`, `Symbolic`, `Block`, `Command`, `View` and `Policy` at the root, `query::Query`, `projection::Projection`, `stream::Stream`, `saga::{Saga, Signal}` in their modules.
 - What a user's helper names in its signature is nameable (`context::{Carries, Context}`, `read::Validates`, `model::Instance`); the erased layer, the symbolic backend, the prover's interface to `Verify` and the traits met only as bounds (which reach of story a driver runs) are not public.
+- No function of the crates fails with bare text: each failure is a type that says where it comes from, and a check a story runs fails with a `story::Violation` (`query_is`, `query_page_is`); what `provide_with` computes fails with any `Box<dyn Error + Send + Sync>`, which `?` and `.into()` make from any error or text.
 - What a host, a call or a story fails with is `Send + Sync` (`HostError<R>`, `Exit<O, R>` and `saga::SagaStatus<O, R>` for `Send + Sync` `O` and `R`, `story::StoryFailure`, `Defect`): it crosses `tokio::spawn`, and an error among them goes into `anyhow`. `Defect::with_value` takes any `Send + Sync` value.
 
 ### The domain kernel
@@ -43,7 +44,7 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
 - `rejected` and `replied` type-check against the last `when`; `then` takes events with `any_order` and `in_order` groups.
 - A story carries its request context in its type (`Story<Reach, Last, Carried>`): a step of what declares a context the story does not carry does not compile.
 - `#[story]` writes a literal as the type its place declares (`DepositMoney { account_id: "a-1", amount: 100 }`).
-- A story prints as code that pastes back and runs: every step is a `ScriptStep`, written by one printer.
+- A story prints as code that pastes back and runs: every step is a `ScriptStep`, written by one printer; a stub's answer is a `ScriptStep::Succeed` or a `ScriptStep::Fail`.
 - A `BlackBox` story runs unchanged on the model in memory and on an application; one that looks inside the model is `WhiteBox`, which only `InMemory` runs.
 
 ### Verification

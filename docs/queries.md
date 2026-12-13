@@ -56,7 +56,7 @@ let bank = Model::builder("Bank")
 #     .provide(CurrentActor::Customer("sam".into()))
 #     .query_page_is(AccountMovements, sams(), PageOptions::new(), |page| {
 #         let amounts: Vec<_> = page.entries.iter().map(|row| row.amount).collect();
-#         (amounts == [Cents::new(10), Cents::new(20)]).then_some(()).ok_or_else(|| format!("{page:?}"))
+#         (amounts == [Cents::new(10), Cents::new(20)]).then_some(()).ok_or_else(|| format!("{page:?}").into())
 #     })
 #     .provide(CurrentActor::Customer("kim".into()))
 #     .query_rejected(AccountMovements, sams())

@@ -17,6 +17,7 @@ mod rules;
 mod tables;
 mod traced;
 mod tree;
+mod typed_errors;
 mod upstream;
 mod wasm;
 
@@ -49,7 +50,7 @@ impl Tier {
 /// The name the pre-commit hook is registered under, beside the owner's `token-budget`.
 const HOOK: &str = "xtask-gates";
 
-const USAGE: &str = "usage: cargo xtask gates [fast|full] | pre-commit | install-hook | public-api [--update] | refusals | derive-paths | test-msrv";
+const USAGE: &str = "usage: cargo xtask gates [fast|full] | pre-commit | install-hook | public-api [--update] | refusals | derive-paths | typed-errors | test-msrv";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -63,6 +64,7 @@ fn main() -> ExitCode {
         ["public-api", "--update"] => api::update(),
         ["refusals"] => gates::alone("refusals", gates::refused()),
         ["derive-paths"] => gates::alone("derive-paths", gates::derive_paths()),
+        ["typed-errors"] => gates::alone("typed-errors", gates::typed_errors()),
         ["test-msrv"] => gates::checked(gates::on_msrv),
         _ => Err(USAGE.into()),
     };

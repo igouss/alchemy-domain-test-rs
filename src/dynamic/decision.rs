@@ -47,12 +47,8 @@ impl SlotVal {
     }
 }
 
-/// What a decision answered, in order.
-pub(crate) type Log = Rc<RefCell<Vec<Answered>>>;
-
-/// One thing a decision answered: an event recorded on the instance of the read at the index, or
-/// something that is not an event recorded on an instance it read, as it reads.
-pub(crate) type Answered = Result<(usize, Val), String>;
+/// What a decision recorded, in order: each event, with the place of the read it is recorded on.
+pub(crate) type Log = Rc<RefCell<Vec<(usize, Val)>>>;
 
 /// What a decision decides over: every instance it read, one per read, and
 /// what it records on them. It can record only on a read: an instance it
@@ -61,6 +57,9 @@ pub(crate) type Answered = Result<(usize, Val), String>;
 pub(crate) struct ReadsVal {
     pub(crate) reads: Vec<SlotVal>,
     pub(crate) log: Log,
+    /// The first thing it answered that is not an event recorded on an instance it read, as
+    /// upstream names it, with how many events it had recorded before it: then nothing commits.
+    pub(crate) stray: Option<(usize, String)>,
 }
 
 impl ReadsVal {

@@ -6,6 +6,7 @@ use crate::dynamic::{OperationRef, Val};
 use crate::runtime::Call;
 use crate::saga::{Operation, operation_ref};
 use crate::story::{Check, Dialect, Term};
+use std::fmt;
 
 /// How a `returned`, `failed` or `died` step expects a real call to have
 /// ended: `Died` is any defect (upstream's `{ _tag: "Died" }`).
@@ -54,14 +55,15 @@ impl Op {
         call.operation.key == self.operation.key
     }
 
-    /// Check the earliest call to the operation that no step has checked and
+    /// Check the earliest call to the operation `among` the calls that no step has checked and
     /// whose arguments pass; when there is none, the arguments of every call to it.
     pub(in crate::story) fn check<T>(
         &self,
         dialect: &dyn Dialect,
+        among: Among,
         calls: &mut [Call<T>],
         check: &Check,
-    ) -> Result<(), String> {
+    ) -> Result<(), Unmatched> {
         let found = calls
             .iter_mut()
             .find(|call| self.is(call) && !call.expected && check.passes(&call.args));
@@ -75,19 +77,17 @@ impl Op {
             .filter(|call| self.is(call))
             .map(|call| dialect.show(&call.args))
             .collect();
-        Err(dialect.list(&made))
+        Err(Unmatched { among, name: self.name(), calls: dialect.list(&made) })
     }
 
-    /// The call a step is about: the one its tag names, or the only one to its
-    /// operation. `kind` and `verb` word the failure: a `pending` call to
-    /// `answer`, an `unasserted` one to `assert`.
+    /// The call a step is about, `among` the calls: the one its tag names, or the only one to
+    /// its operation.
     pub(in crate::story) fn find<T>(
         &self,
         dialect: &dyn Dialect,
+        among: Among,
         calls: &[Call<T>],
-        kind: &str,
-        verb: &str,
-    ) -> Result<usize, String> {
+    ) -> Result<usize, NotFound> {
         let name = self.name();
         let at = if let Some(tag) = &self.tag {
             let Some(at) = calls.iter().position(|call| call.tag.as_ref() == Some(tag)) else {
@@ -95,40 +95,132 @@ impl Op {
                     .iter()
                     .filter_map(|call| call.tag.as_ref().map(|tag| format!("\"{tag}\"")))
                     .collect();
-                return Err(format!(
-                    "no {kind} call is named \"{tag}\"; named: {}",
-                    super::one_line(&tags, "none")
-                ));
+                let named = super::one_line(&tags, "none");
+                return Err(NotFound::NoTag { among, tag: tag.clone(), named });
             };
             let call = &calls[at];
             if !self.is(call) {
-                return Err(format!(
-                    "\"{tag}\" names a call to {}, not {name}",
-                    call.operation.full_name()
-                ));
+                let to = call.operation.full_name();
+                return Err(NotFound::OtherOperation { tag: tag.clone(), to, name });
             }
             at
         } else {
             let mut to_it = calls.iter().enumerate().filter(|(_, call)| self.is(call));
             match (to_it.next(), to_it.count()) {
-                (None, _) => return Err(format!("no {kind} call to {name}")),
+                (None, _) => return Err(NotFound::NoCall { among, name }),
                 (Some((at, _)), 0) => at,
                 (Some(_), more) => {
-                    return Err(format!(
-                        "{} {kind} calls to {name}; name each with {} and {verb} it by tag",
-                        more + 1,
-                        dialect.term(Term::CallAs)
-                    ));
+                    let name_each = dialect.term(Term::CallAs);
+                    return Err(NotFound::Several { among, calls: more + 1, name, name_each });
                 }
             }
         };
         if calls[at].expected {
             Ok(at)
         } else {
-            Err(format!(
-                "{} is {verb}ed before a call step checks its arguments",
-                calls[at].shown(&|args| dialect.show(args))
-            ))
+            Err(NotFound::NotChecked { among, call: calls[at].shown(&|args| dialect.show(args)) })
+        }
+    }
+}
+
+/// Which calls a step looks among: those to a stubbed operation that wait for an answer, or
+/// those a real one made that no step asserted yet.
+#[derive(Clone, Copy)]
+pub(in crate::story) enum Among {
+    Pending,
+    Unasserted,
+}
+
+impl Among {
+    fn kind(self) -> &'static str {
+        match self {
+            Among::Pending => "pending",
+            Among::Unasserted => "unasserted",
+        }
+    }
+
+    /// What a step does to a call among them.
+    fn verb(self) -> &'static str {
+        match self {
+            Among::Pending => "answer",
+            Among::Unasserted => "assert",
+        }
+    }
+}
+
+/// No call to the operation that no step checked has arguments that pass: the operation, and the
+/// arguments of every call to it, listed.
+pub(in crate::story) struct Unmatched {
+    among: Among,
+    name: String,
+    calls: String,
+}
+
+impl fmt::Display for Unmatched {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let Unmatched { among, name, calls } = self;
+        match among {
+            Among::Pending => {
+                write!(f, "no unmatched pending call to {name} passes the check; pending: {calls}")
+            }
+            Among::Unasserted => {
+                write!(f, "no unmatched call to {name} passes the check; made: {calls}")
+            }
+        }
+    }
+}
+
+/// Why no call is the one a step is about.
+pub(in crate::story) enum NotFound {
+    /// No call has the step's tag: the tags there are, listed.
+    NoTag {
+        among: Among,
+        tag: String,
+        named: String,
+    },
+    /// The tag names a call to another operation.
+    OtherOperation {
+        tag: String,
+        to: String,
+        name: String,
+    },
+    NoCall {
+        among: Among,
+        name: String,
+    },
+    /// Several calls to the operation, and the step names none: how a story names each.
+    Several {
+        among: Among,
+        calls: usize,
+        name: String,
+        name_each: &'static str,
+    },
+    /// The call, as it shows, which no call step checked yet.
+    NotChecked {
+        among: Among,
+        call: String,
+    },
+}
+
+impl fmt::Display for NotFound {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            NotFound::NoTag { among, tag, named } => {
+                write!(f, "no {} call is named \"{tag}\"; named: {named}", among.kind())
+            }
+            NotFound::OtherOperation { tag, to, name } => {
+                write!(f, "\"{tag}\" names a call to {to}, not {name}")
+            }
+            NotFound::NoCall { among, name } => write!(f, "no {} call to {name}", among.kind()),
+            NotFound::Several { among, calls, name, name_each } => write!(
+                f,
+                "{calls} {} calls to {name}; name each with {name_each} and {} it by tag",
+                among.kind(),
+                among.verb()
+            ),
+            NotFound::NotChecked { among, call } => {
+                write!(f, "{call} is {}ed before a call step checks its arguments", among.verb())
+            }
         }
     }
 }

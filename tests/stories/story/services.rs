@@ -81,7 +81,7 @@ fn provide_with_gives_each_instance_its_own_caller() {
 #[story]
 fn provide_with_that_fails_fails_the_when_it_was_computed_for() {
     let failed = Story::new()
-        .provide_with(|_| Err::<Operator, _>("no session".to_string()))
+        .provide_with(|_| Err::<Operator, _>("no session".into()))
         .given(&Counter::at("c-1"), [CounterEvent::Incremented { by: 1, total: 1 }])
         .when(ResetCounter { id: "c-1" })
         .outcome_on(&counters())

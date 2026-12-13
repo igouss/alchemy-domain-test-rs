@@ -22,7 +22,7 @@ mod view;
 
 pub(crate) use aggregate::{AggregateSpec, CommandSpec, StepVal, TransitionSpec};
 pub(crate) use aggregate::{UndeclaredEvent, Unstorable};
-pub(crate) use decision::{Answered, DecisionSpec, Log, ReadsVal, SlotVal};
+pub(crate) use decision::{DecisionSpec, Log, ReadsVal, SlotVal};
 pub(crate) use declared::{Tags, UndeclaredDecision, UnreadRecord};
 pub use fault::Fault;
 pub(crate) use key::Key;

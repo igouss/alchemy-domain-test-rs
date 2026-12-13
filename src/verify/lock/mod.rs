@@ -92,7 +92,7 @@ impl Held<'_> {
                         relock();
                         return None;
                     }
-                    Err(fallen) => fallen,
+                    Err(fallen) => fallen.to_string(),
                 },
                 (Some(_), None) => match unread {
                     Some(reason) => format!(

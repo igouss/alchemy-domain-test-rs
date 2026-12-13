@@ -49,7 +49,7 @@ calls, sagas) makes it a story only `InMemory` runs, and the compiler says so. S
 
 Under `#[story]` a story writes its literals bare: a literal in a field or a constructor's
 argument becomes the type that place declares (`"sam"` a `Str`, `"2026-01-02T09:00:00Z"` a `Timestamp`).
-`#[story]` only rewrites literals, so a test is `#[test] #[story]`. Every snippet in these guides is written so. <!-- test: tests/stories/literals/rules.rs::fields_nested_values_variants_and_constructors -->
+A number out of its type's range does not compile; a time is read as the step runs, and a text that is no time panics there, naming the text and the line. <!-- test: src/time/timestamp.rs::tests::a_literal_that_is_not_a_time_panics_naming_it --> `#[story]` only rewrites literals, so a test is `#[test] #[story]`. Every snippet in these guides is written so. <!-- test: tests/stories/literals/rules.rs::fields_nested_values_variants_and_constructors -->
 
 ### Every order that can matter
 

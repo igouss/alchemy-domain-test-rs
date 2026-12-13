@@ -38,6 +38,7 @@ use fx::Effect;
 use js_sys::Array;
 use revisions::revise;
 use sagas::saga_effect;
+use std::fmt;
 use std::rc::Rc;
 use std::time::Duration;
 use turn::run_task;
@@ -142,18 +143,35 @@ pub(crate) async fn react(
 }
 
 /// `{ok: true, value}` or `{ok: false, error}`, as a result.
-pub(crate) fn result_of(value: &JsValue) -> Result<Result<JsVal, JsVal>, String> {
+pub(crate) fn result_of(value: &JsValue) -> Result<Result<JsVal, JsVal>, NotAResult> {
     match get(value, "ok").as_bool() {
         Some(true) => JsVal::from_js(&get(value, "value")).map(Ok),
         Some(false) => JsVal::from_js(&get(value, "error")).map(Err),
-        None => {
-            return Err(format!(
-                "{} is not {{ok: true, value}} or {{ok: false, error}}",
-                js::describe(value)
-            ));
+        None => return Err(NotAResult::Shape(value.clone())),
+    }
+    .map_err(NotAResult::Value)
+}
+
+/// Why a JavaScript value is not a result: it is not `{ok, value}` or `{ok, error}`, or what
+/// it holds is no value the binding takes (the error that says why).
+pub(crate) enum NotAResult {
+    Shape(JsValue),
+    Value(JsValue),
+}
+
+impl fmt::Display for NotAResult {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            NotAResult::Shape(value) => {
+                write!(
+                    f,
+                    "{} is not {{ok: true, value}} or {{ok: false, error}}",
+                    js::describe(value)
+                )
+            }
+            NotAResult::Value(error) => f.write_str(&js::describe(error)),
         }
     }
-    .map_err(|error| js::describe(&error))
 }
 
 /// What started a saga run, as upstream's `RunCause` (Saga.ts):

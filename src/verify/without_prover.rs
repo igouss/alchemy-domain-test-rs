@@ -5,6 +5,7 @@ use super::{Action, Unproved};
 use crate::dynamic::AggregateSpec;
 use crate::model::ModelDef;
 use std::collections::BTreeMap;
+use std::fmt;
 
 /// The provers a verification is given: none, without the feature.
 pub(in crate::verify) struct Provers;
@@ -33,7 +34,16 @@ impl Reader {
         _: &str,
         _: &str,
         _: &str,
-    ) -> Result<(), String> {
+    ) -> Result<(), Fallen> {
+        match *self {}
+    }
+}
+
+/// How a rule a prover reads falls short of its locked meaning: none is read, without the feature.
+pub(in crate::verify) enum Fallen {}
+
+impl fmt::Display for Fallen {
+    fn fmt(&self, _: &mut fmt::Formatter<'_>) -> fmt::Result {
         match *self {}
     }
 }

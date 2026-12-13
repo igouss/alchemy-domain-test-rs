@@ -5,7 +5,7 @@ use super::{in_memory, opened_by};
 use alchemy_domain_test::host::{Host, HostError};
 use alchemy_domain_test::message::Matches;
 use alchemy_domain_test::query::{AnswersPages, Ask, Page, PageOptions, PageRequest, Query};
-use alchemy_domain_test::story::{After, WhiteBox};
+use alchemy_domain_test::story::{After, Violation, WhiteBox};
 use alchemy_domain_test::{Aggregate, Exit, InMemory, Model, Story, Str, story};
 use bank_domain::*;
 use std::convert::Infallible;
@@ -96,12 +96,12 @@ fn pages_by_cursor_and_clamps_take_to_the_declared_maximum() {
         .query_page_is(AccountMovements, sam(), PageOptions::new().take(10), |page| {
             (page.entries.len() == 3 && page.cursor.as_deref() == Some("Account/sam-1:4"))
                 .then_some(())
-                .ok_or_else(|| format!("{page:?}"))
+                .ok_or_else(|| Violation::new(format!("{page:?}")))
         })
         .query_page_is(AccountMovements, sam(), PageOptions::new().take(i64::MIN), |page| {
             (page.entries.len() == 1)
                 .then_some(())
-                .ok_or_else(|| format!("{} rows", page.entries.len()))
+                .ok_or_else(|| Violation::new(format!("{} rows", page.entries.len())))
         })
         .query_rows(
             AccountMovements,
@@ -310,7 +310,7 @@ fn the_ledger_projection_records_each_movement_its_owner_reads_them_a_page_at_a_
                 let kinds: Vec<_> = page.entries.iter().map(|row| row.kind).collect();
                 (kinds == [MovementKind::Deposit] && page.cursor.is_some())
                     .then_some(())
-                    .ok_or_else(|| format!("{page:?}"))
+                    .ok_or_else(|| Violation::new(format!("{page:?}")))
             },
         )
         .check_on(&in_memory());
@@ -348,7 +348,7 @@ fn a_paged_query_asked_for_one_answer_answers_its_first_page_at_its_default_size
     deposits(&[1, 2, 3])
         .query(AccountMovements, sam(), first.clone())
         .query_is(AccountMovements, sam(), move |page| {
-            (*page == first).then_some(()).ok_or_else(|| format!("{page:?}"))
+            (*page == first).then_some(()).ok_or_else(|| Violation::new(format!("{page:?}")))
         })
         .provide(CurrentActor::Customer("kim"))
         .query_rejected(AccountMovements, sam())

@@ -65,7 +65,7 @@ struct StoryRun<'a, 's> {
     replies: Replies,
     provided: Services,
     /// What `provide_with` computes at each `when`, by the service's type.
-    computed: Vec<(Key, Name, Provider)>,
+    computed: Vec<(Key, Provider)>,
     asserted_deaths: HashSet<RunKey>,
 }
 
@@ -82,8 +82,8 @@ impl<'a> StoryRun<'a, '_> {
             Step::Clock { at } => self.clock(index, at, fail).await,
             Step::Advance { by } => self.advance(by, fail).await,
             Step::Shred { subject } => self.shred(subject).await,
-            Step::Carry { carrier, computed: Some((key, make)), .. } => {
-                self.provide_with(carrier, key, make);
+            Step::Carry { computed: Some((key, make)), .. } => {
+                self.provide_with(key, make);
                 Ok(())
             }
             Step::Carry { contexts, beside: true, .. } => {

@@ -7,9 +7,10 @@ use crate::dynamic::{EmissionVal, EntryVal, Key, StreamSpec, Val};
 use crate::message::short_type_name;
 use crate::model::Services;
 use crate::query::Page;
+use crate::story::report::Compared;
 use crate::story::{
     Check, Checking, ClientRead, Dialect, QueryExpect, QueryStep, ReadExpect, ReadStep, Shown,
-    Step, StreamId, one_line, summarize_all,
+    Step, StreamId, Unshared, Unstreamed, one_line, summarize_all,
 };
 use std::rc::Rc;
 
@@ -48,7 +49,10 @@ impl DynStory {
                     return Ok(());
                 }
                 let actual: Vec<String> = log.iter().map(|e| dialect.show(&e.event)).collect();
-                Err((listed(dialect, &expected), dialect.list(&actual)))
+                Err(Compared {
+                    expected: listed(dialect, &expected),
+                    actual: dialect.list(&actual),
+                })
             }),
         })
     }
@@ -68,7 +72,8 @@ impl DynStory {
                     return Ok(());
                 }
                 let events: Vec<String> = log.iter().map(|e| dialect.show(&e.event)).collect();
-                Err(("emissions that pass the check".to_string(), dialect.list(&events)))
+                let expected = "emissions that pass the check".to_string();
+                Err(Compared { expected, actual: dialect.list(&events) })
             }),
         })
     }
@@ -85,28 +90,23 @@ impl DynStory {
             stream,
             key: key.to_string(),
             shown: Rc::new(move |dialect| briefs(dialect, &shown, "nothing new")),
-            check: Rc::new(move |dialect, log: &[EntryVal], from, id| {
+            check: Rc::new(move |dialect, log: &[EntryVal], from, label| {
                 let actual = &log[from.min(log.len())..];
                 let shown: Vec<String> = actual.iter().map(|e| dialect.show(&e.event)).collect();
+                let label = label.to_string();
                 if expected.is_empty() {
                     if actual.is_empty() {
                         return Ok(from);
                     }
-                    return Err(format!(
-                        "expected nothing new on {id}, got {}",
-                        dialect.list(&shown)
-                    ));
+                    return Err(Unstreamed::NotNothing { label, got: dialect.list(&shown) });
                 }
                 if actual.len() >= expected.len()
                     && expected.iter().zip(actual).all(|(check, entry)| check.passes(&entry.event))
                 {
                     return Ok(from + expected.len());
                 }
-                Err(format!(
-                    "on {id}\n  expected {}\n  actual   {}",
-                    listed(dialect, &expected),
-                    dialect.list(&shown)
-                ))
+                let expected = listed(dialect, &expected);
+                Err(Unstreamed::Differs { label, expected, actual: dialect.list(&shown) })
             }),
         })
     }
@@ -130,9 +130,9 @@ impl DynStory {
         self.step(Step::Resource {
             resource: Name::of_static(resource),
             check: Rc::new(move |resources| match resources.get::<T>() {
-                None => Err(format!("no handler of the model shares a {resource}")),
+                None => Err(Unshared::NoHandler(resource)),
                 Some(value) if holds(&value) => Ok(()),
-                Some(_) => Err(format!("{resource} does not pass the check")),
+                Some(_) => Err(Unshared::Fails(resource)),
             }),
         })
     }

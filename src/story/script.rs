@@ -80,12 +80,19 @@ pub enum ScriptStep {
         /// The call's arguments.
         args: String,
     },
-    /// `.succeed::<Operation>(value)` for `Ok`, `.fail::<Operation>(error)` for `Err`.
-    Answer {
+    /// `.succeed::<Operation>(output)`: a stubbed call answered with its output.
+    Succeed {
         /// The operation's type, as the turbofish names it: `Score`.
         operation: String,
-        /// Its output (`Ok`) or its declared error (`Err`).
-        answer: Result<String, String>,
+        /// The output it is answered with.
+        output: String,
+    },
+    /// `.fail::<Operation>(error)`: a stubbed call answered with its declared error.
+    Fail {
+        /// The operation's type, as the turbofish names it: `Score`.
+        operation: String,
+        /// The error it is answered with.
+        error: String,
     },
     /// `.then(&Aggregate::at("id"), [events])`, or `.then_nothing(&Aggregate::at("id"))` with none.
     Then {
@@ -153,12 +160,10 @@ impl fmt::Display for ScriptStep {
             ScriptStep::Call { operation, args } => {
                 write!(f, ".call::<{operation}>({args})")
             }
-            ScriptStep::Answer { operation, answer: Ok(value) } => {
-                write!(f, ".succeed::<{operation}>({value})")
+            ScriptStep::Succeed { operation, output } => {
+                write!(f, ".succeed::<{operation}>({output})")
             }
-            ScriptStep::Answer { operation, answer: Err(error) } => {
-                write!(f, ".fail::<{operation}>({error})")
-            }
+            ScriptStep::Fail { operation, error } => write!(f, ".fail::<{operation}>({error})"),
             ScriptStep::Then { aggregate, target, events } if events.is_empty() => {
                 write!(f, ".then_nothing(&{aggregate}::at({target:?}))")
             }

@@ -48,12 +48,8 @@ impl<R, L, X> Story<R, L, X> {
         expected: impl Into<SagaExpected<S::Output, S::Rejection>>,
     ) -> Story<WhiteBox, L, X> {
         let expected = expected.into();
-        let shown = expected.clone();
         self.then_do(|steps| {
-            steps.saga_check(Key::of::<S>(S::NAME), key, &shown, move |run| {
-                let actual = saga_status::<S>(run);
-                expected.matches(&actual).then_some(()).ok_or_else(|| format!("{actual:?}"))
-            })
+            steps.saga_check(Key::of::<S>(S::NAME), key, expected, saga_status::<S>)
         })
     }
 }

@@ -4,7 +4,7 @@
 use crate::Command;
 use crate::aggregate::CommandIdReused;
 use crate::block::StreamRef;
-use crate::dynamic::{Key, Val};
+use crate::dynamic::{Key, Unstorable, Val};
 use crate::model::Services;
 use crate::runtime::{Run, SendMeta, Shared, Undecided, send};
 use crate::story::{Dialect, ExpectedEvents};
@@ -79,8 +79,9 @@ impl Debug for Sending {
 }
 
 /// Commits a `given` step's events on the instance of the model's aggregate
-/// at the place given: how many events it holds after, or why it committed none.
-pub(in crate::story) type CommitGiven = dyn Fn(&Run, usize) -> Result<usize, String>;
+/// at the place given: how many events it holds after, or the event it does not store, when it
+/// committed none.
+pub(in crate::story) type CommitGiven = dyn Fn(&Run, usize) -> Result<usize, Unstorable>;
 
 pub(in crate::story) fn shown_events(dialect: &dyn Dialect, events: &ExpectedEvents) -> String {
     if events.is_nothing() { "nothing new".to_string() } else { clip(&events.brief(dialect), 80) }

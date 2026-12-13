@@ -17,8 +17,7 @@ impl DynStory {
             commit: Rc::new(move |run: &Run, aggregate| {
                 let mut inner = run.state_mut();
                 let given = Cause::untraced("given");
-                (inner.commit(&run.setup, aggregate, &id, events.clone(), &given))
-                    .map_err(|unstorable| unstorable.to_string())?;
+                inner.commit(&run.setup, aggregate, &id, events.clone(), &given)?;
                 Ok(inner.instance(aggregate, &id).map_or(0, |instance| instance.events.len()))
             }),
         })

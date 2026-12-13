@@ -308,14 +308,30 @@ impl<D: Driver> Session for InSession<'_, D> {
     }
 }
 
-pub(crate) async fn check_holds(
-    name: &str,
+/// Run a named check in a session: why it does not hold, when it does not.
+pub(crate) async fn check_holds<'n>(
+    name: &'n str,
     check: &ProbeCheck,
     session: &mut dyn Session,
-) -> Result<(), String> {
+) -> Result<(), NotHeld<'n>> {
     match check(session).await {
         Ok(Ok(())) => Ok(()),
-        Ok(Err(why)) => Err(format!("{name} does not hold: {why}")),
-        Err(defect) => Err(format!("{name} asked a query that died: {defect}")),
+        Ok(Err(why)) => Err(NotHeld::Violated { name, why }),
+        Err(defect) => Err(NotHeld::Died { name, defect }),
+    }
+}
+
+/// Why a named check does not hold: it says why, or a query it asked died.
+pub(crate) enum NotHeld<'n> {
+    Violated { name: &'n str, why: Violation },
+    Died { name: &'n str, defect: Defect },
+}
+
+impl fmt::Display for NotHeld<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            NotHeld::Violated { name, why } => write!(f, "{name} does not hold: {why}"),
+            NotHeld::Died { name, defect } => write!(f, "{name} asked a query that died: {defect}"),
+        }
     }
 }

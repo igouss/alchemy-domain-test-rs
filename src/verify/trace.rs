@@ -5,7 +5,6 @@ use crate::block::{Name, StreamRef};
 use crate::dynamic::Val;
 use crate::runtime::{Inner, Moment};
 use crate::story::{ScriptStep, Sending};
-use std::collections::HashMap;
 
 use super::RuleKind;
 
@@ -40,38 +39,34 @@ pub(super) fn length(trace: &[Did]) -> usize {
     trace.iter().filter(|did| !matches!(did, Did::Provided(_) | Did::Committed { .. })).count()
 }
 
-/// Keep in `trace` the events committed since those it holds, as a story's
-/// `then` reads them: each stream's events past the last one the trace holds,
-/// together, the streams in the order they committed them. An event a
-/// rewrite removed before it was kept is not there to keep.
+/// Keep in `trace` the events committed since it last read the run's commits, as a story's
+/// `then` reads them: each stream's together, as they stand on it, the streams in the order they
+/// committed them. One a rewrite or a compaction erased before the trace kept it is not shown: the
+/// story replays to what stayed.
 pub(super) fn record_commits(inner: &Inner, trace: &mut Vec<Did>) {
-    let mut kept: HashMap<StreamRef, u64> = HashMap::new();
-    for did in trace.iter() {
-        if let Did::Committed { stream, last, .. } = did {
-            kept.insert(stream.clone(), *last);
+    let read = (trace.iter().rev())
+        .find_map(
+            |did| if let Did::Committed { through, .. } = did { Some(*through) } else { None },
+        )
+        .unwrap_or(0);
+    let mut committed: Vec<(usize, Vec<Val>)> = Vec::new();
+    for &(at, seq) in &inner.commits[read..] {
+        let events = &inner.streams[at].events;
+        let Ok(stayed) = events.binary_search_by_key(&seq, |recorded| recorded.seq) else {
+            continue;
+        };
+        let event = events[stayed].event.clone();
+        match committed.iter_mut().find(|(stream, _)| *stream == at) {
+            Some((_, stream_events)) => stream_events.push(event),
+            None => committed.push((at, vec![event])),
         }
     }
-    let past = |at: usize| kept.get(&inner.streams[at].source).copied().unwrap_or(0);
-    let mut streams: Vec<usize> = Vec::new();
-    for &(at, seq) in &inner.commits {
-        if seq > past(at) && !streams.contains(&at) {
-            streams.push(at);
-        }
-    }
-    let committed: Vec<Did> = (streams.into_iter())
-        .filter_map(|at| {
-            let instance = &inner.streams[at];
-            let new: Vec<_> =
-                (instance.events.iter()).filter(|recorded| recorded.seq > past(at)).collect();
-            let last = new.last()?.seq;
-            Some(Did::Committed {
-                stream: instance.source.clone(),
-                events: new.into_iter().map(|recorded| recorded.event.clone()).collect(),
-                last,
-            })
-        })
-        .collect();
-    trace.extend(committed);
+    let through = inner.commits.len();
+    trace.extend(committed.into_iter().map(|(at, events)| Did::Committed {
+        stream: inner.streams[at].source.clone(),
+        events,
+        through,
+    }));
 }
 
 /// What a sequence did, kept as it was done: only a sequence that breaks a rule is printed.
@@ -93,12 +88,12 @@ pub(super) enum Did {
         sending: Option<Sending>,
         defect: String,
     },
-    /// Events committed on one stream since the step before, in order, and
-    /// the number of the last of them there.
+    /// Events committed on one stream since the step before, in order, and how many of the run's
+    /// commits the trace has read with them.
     Committed {
         stream: StreamRef,
         events: Vec<Val>,
-        last: u64,
+        through: usize,
     },
 }
 
@@ -113,9 +108,14 @@ impl Did {
             }
             Did::Answered { operation, args, answer } => vec![
                 ScriptStep::Call { operation: operation.to_string(), args: shown(args) },
-                ScriptStep::Answer {
-                    operation: operation.to_string(),
-                    answer: answer.as_ref().map(|value| shown(value)).map_err(|error| shown(error)),
+                match answer {
+                    Ok(output) => ScriptStep::Succeed {
+                        operation: operation.to_string(),
+                        output: shown(output),
+                    },
+                    Err(error) => {
+                        ScriptStep::Fail { operation: operation.to_string(), error: shown(error) }
+                    }
                 },
             ],
             Did::Clock(at) => vec![ScriptStep::Clock((*at).into())],

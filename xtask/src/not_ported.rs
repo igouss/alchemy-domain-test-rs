@@ -47,35 +47,57 @@ impl Lists {
 
     /// The one list that says `phrase`, or what is wrong when none or several do, or when the
     /// planned page says it in no step or in several.
-    pub(crate) fn of(&self, phrase: &str) -> Result<List, String> {
+    pub(crate) fn of(&self, phrase: &str) -> Result<List, Unlisted> {
         let phrase = spaced(phrase);
         let saying: Vec<&str> = (self.pages.iter())
             .filter(|(_, text)| text.contains(&phrase))
             .map(|(page, _)| *page)
             .collect();
         match saying.as_slice() {
-            [PLANNED] => self.step_of(&phrase).map(List::Planned),
+            [PLANNED] => self.step_of(phrase).map(List::Planned),
             [NOT_APPLICABLE] => Ok(List::NotApplicable),
             [_] => Ok(List::Idiom),
-            [] => Err(format!("no list of what is not ported says {phrase:?}")),
-            several => Err(format!("{phrase:?} is in {}", several.join(" and "))),
+            [] => Err(Unlisted::Unsaid(phrase)),
+            several => Err(Unlisted::OnPages(phrase, several.join(" and "))),
         }
     }
 
-    fn step_of(&self, phrase: &str) -> Result<Step, String> {
+    fn step_of(&self, phrase: String) -> Result<Step, Unlisted> {
         let steps: Vec<&Option<Step>> = (self.sections.iter())
-            .filter(|(_, text)| text.contains(phrase))
+            .filter(|(_, text)| text.contains(&phrase))
             .map(|(step, _)| step)
             .collect();
         match steps.as_slice() {
             [Some(step)] => Ok(step.clone()),
-            [] | [None] => Err(format!("{phrase:?} is in no step of {PLANNED}")),
+            [] | [None] => Err(Unlisted::InNoStep(phrase)),
             several => {
                 let names: Vec<&str> = several
                     .iter()
                     .map(|step| step.as_ref().map_or("none", |s| s.name.as_str()))
                     .collect();
-                Err(format!("{phrase:?} is in the steps {} of {PLANNED}", names.join(" and ")))
+                Err(Unlisted::InSteps(phrase, names.join(" and ")))
+            }
+        }
+    }
+}
+
+/// Why no one list says a phrase, or the planned page says it in no one step: the phrase, and the
+/// pages or the steps that say it.
+pub(crate) enum Unlisted {
+    Unsaid(String),
+    OnPages(String, String),
+    InNoStep(String),
+    InSteps(String, String),
+}
+
+impl fmt::Display for Unlisted {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Unlisted::Unsaid(phrase) => write!(f, "no list of what is not ported says {phrase:?}"),
+            Unlisted::OnPages(phrase, pages) => write!(f, "{phrase:?} is in {pages}"),
+            Unlisted::InNoStep(phrase) => write!(f, "{phrase:?} is in no step of {PLANNED}"),
+            Unlisted::InSteps(phrase, steps) => {
+                write!(f, "{phrase:?} is in the steps {steps} of {PLANNED}")
             }
         }
     }
@@ -154,26 +176,28 @@ mod tests {
         Lists { pages, sections: sections(PAGE) }
     }
 
-    fn step(phrase: &str) -> Result<String, String> {
-        match lists().of(phrase)? {
-            List::Planned(step) => Ok(format!("{} at {}", step.name, step.at)),
-            _ => Err("not planned".to_string()),
+    /// The step a phrase is planned in, or why it is in none.
+    fn step(phrase: &str) -> String {
+        match lists().of(phrase) {
+            Ok(List::Planned(step)) => format!("{} at {}", step.name, step.at),
+            Ok(_) => "not planned".to_string(),
+            Err(unlisted) => unlisted.to_string(),
         }
     }
 
     #[test]
     fn a_planned_phrase_is_in_the_step_its_section_heading_names() {
-        assert_eq!(step("`atLeast` waits for a cursor"), Ok("P3 at 0".to_string()));
-        assert_eq!(step("Predicts."), Ok("P-predict at 1".to_string()));
-        assert_eq!(step("Caught up."), Ok("P3 at 0".to_string()));
+        assert_eq!(step("`atLeast` waits for a cursor"), "P3 at 0");
+        assert_eq!(step("Predicts."), "P-predict at 1");
+        assert_eq!(step("Caught up."), "P3 at 0");
     }
 
     #[test]
     fn a_planned_phrase_in_no_step_or_in_two_is_refused() {
         let page = "docs/not-ported-planned.md";
-        assert_eq!(step("The intro"), Err(format!("\"The intro\" is in no step of {page}")));
-        assert_eq!(step("Unplanned."), Err(format!("\"Unplanned.\" is in no step of {page}")));
-        assert_eq!(step("waits"), Err(format!("\"waits\" is in the steps none and P3 of {page}")));
+        assert_eq!(step("The intro"), format!("\"The intro\" is in no step of {page}"));
+        assert_eq!(step("Unplanned."), format!("\"Unplanned.\" is in no step of {page}"));
+        assert_eq!(step("waits"), format!("\"waits\" is in the steps none and P3 of {page}"));
     }
 
     #[test]

@@ -80,7 +80,7 @@
 //! fn from_the_session() -> Story<WhiteBox, (), Computed<Actor>> {
 //!     Story::new().provide_with(|sent: &Sent<'_>| match sent.targets {
 //!         [account] if account.to_string() == "Account/a-1" => Ok(Actor::Teller),
-//!         _ => Err(format!("no session sends {}", sent.command)),
+//!         _ => Err(format!("no session sends {}", sent.command).into()),
 //!     })
 //! }
 //! ```

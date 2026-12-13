@@ -2,7 +2,6 @@
 //! services.
 
 use crate::Timestamp;
-use crate::block::Name;
 use crate::dynamic::{Advance, Key};
 use crate::host::HostError;
 use crate::model::Services;
@@ -20,7 +19,7 @@ impl StoryRun<'_, '_> {
         at: &ClockAt,
         fail: impl Fail,
     ) -> Result<(), StepFailed> {
-        let at = at.time().map_err(fail)?;
+        let at = at.time().map_err(|not_a_time| fail(not_a_time.to_string()))?;
         // Once a step has run at the current time, the clock only moves forward.
         let started = self.steps[..index].iter().any(|earlier| earlier.kind() != StepKind::Provide);
         let moved = Moment::of(at);
@@ -40,7 +39,7 @@ impl StoryRun<'_, '_> {
         by: &Advance,
         fail: impl Fail,
     ) -> Result<(), StepFailed> {
-        let by = by.forward().map_err(fail)?;
+        let by = by.forward().map_err(|not_forward| fail(not_forward.to_string()))?;
         self.rt.state_mut().advance(by);
         self.settle().await
     }
@@ -51,13 +50,13 @@ impl StoryRun<'_, '_> {
     }
 
     pub(super) fn provide(&mut self, services: &Services) {
-        self.computed.retain(|(key, _, _)| services.service(key).is_none());
+        self.computed.retain(|(key, _)| services.service(key).is_none());
         self.provided = mem::take(&mut self.provided).overlaid(services);
     }
 
-    pub(super) fn provide_with(&mut self, service: &Name, key: &Key, make: &Provider) {
-        self.computed.retain(|(other, _, _)| other != key);
-        self.computed.push((key.clone(), service.clone(), make.clone()));
+    pub(super) fn provide_with(&mut self, key: &Key, make: &Provider) {
+        self.computed.retain(|(other, _)| other != key);
+        self.computed.push((key.clone(), make.clone()));
         self.provided.remove(key);
     }
 

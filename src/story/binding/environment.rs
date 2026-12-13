@@ -5,9 +5,9 @@ use crate::block::Name;
 use crate::driver::Driver;
 use crate::dynamic::Key;
 use crate::model::Services;
-use crate::story::{Dialect, DynStory, Halt, Provider, Sent, Step};
+use crate::story::{Dialect, DynStory, Halt, NotProvided, Provider, Sent, Step};
 use std::any::Any;
-use std::fmt::Debug;
+use std::fmt::{self, Debug};
 use std::rc::Rc;
 
 impl DynStory {
@@ -44,16 +44,19 @@ impl DynStory {
     /// Provide a service under its name, computed for each command, as a
     /// middleware computes it for each request. If `make` fails, the `when`
     /// fails, naming the service.
-    pub(crate) fn provide_with<T: Any>(
+    pub(crate) fn provide_with<T: Any, E: fmt::Display + 'static>(
         self,
         service: impl Into<Name>,
-        make: impl Fn(&Sent<'_>) -> Result<T, String> + 'static,
+        make: impl Fn(&Sent<'_>) -> Result<T, E> + 'static,
     ) -> Self {
         let service = service.into();
-        let make: Provider =
-            Rc::new(move |sent| make(sent).map(|value| Rc::new(value) as Rc<dyn Any>));
+        let named = service.clone();
+        let provider: Provider = Rc::new(move |sent| {
+            let value = make(sent).map_err(|why| NotProvided::new(named.clone(), why))?;
+            Ok(Rc::new(value) as Rc<dyn Any>)
+        });
         self.step(Step::Carry {
-            computed: Some((Key::named(service.clone()), make)),
+            computed: Some((Key::named(service.clone()), provider)),
             carrier: service,
             contexts: Services::default(),
             shown: None,

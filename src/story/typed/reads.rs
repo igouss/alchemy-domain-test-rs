@@ -14,7 +14,7 @@ use crate::query::{Page, PageOptions, PagedQuery, Query};
 use crate::runtime::EmissionVal;
 use crate::story::{
     Check, Checking, ClientRead, Expecting, Pattern, QueryExpect, QueryStep, ReadExpect, Shown,
-    StreamId, WhiteBox, answered, rows_of,
+    StreamId, Violation, WhiteBox, answered, rows_of,
 };
 use crate::stream::{Stream, stream_spec};
 use crate::view::Emission;
@@ -296,7 +296,7 @@ impl<R, L, X> Story<R, L, X> {
         self,
         _: Q,
         input: impl Into<Q::Input>,
-        check: impl Fn(&Q::Output) -> Result<(), String> + 'static,
+        check: impl Fn(&Q::Output) -> Result<(), Violation> + 'static,
     ) -> Story<R, (), X>
     where
         X: CarriesFor<Q::Context, Q>,
@@ -365,7 +365,7 @@ impl<R, L, X> Story<R, L, X> {
         _: Q,
         input: impl Into<Q::Input>,
         page: PageOptions,
-        check: impl Fn(&Page<Q::Row>) -> Result<(), String> + 'static,
+        check: impl Fn(&Page<Q::Row>) -> Result<(), Violation> + 'static,
     ) -> Story<R, (), X>
     where
         X: CarriesFor<Q::Context, Q>,
@@ -404,12 +404,14 @@ pub(crate) fn matching<T: 'static>(expected: impl Matches<T>) -> Check {
     })
 }
 
-pub(crate) fn holds<T: 'static>(check: impl Fn(&T) -> Result<(), String> + 'static) -> QueryExpect {
+pub(crate) fn holds<T: 'static>(
+    check: impl Fn(&T) -> Result<(), Violation> + 'static,
+) -> QueryExpect {
     QueryExpect::Answer(Rc::new(move |_, actual, label, fail| {
         let actual = actual
             .downcast_ref::<T>()
             .ok_or_else(|| fail(format!("{label} answered another type")))?;
-        check(actual).map_err(fail)
+        check(actual).map_err(|why| fail(why.to_string()))
     }))
 }
 

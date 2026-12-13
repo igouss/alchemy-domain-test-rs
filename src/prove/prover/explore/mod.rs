@@ -207,6 +207,27 @@ pub(crate) enum End<R> {
     NotTranslated(Unsupported),
 }
 
+/// Why no values take a path: none do, the solver could not tell (and why, if it said), or it
+/// gave none.
+pub(crate) enum NoModel {
+    Unreachable,
+    Unknown(Option<String>),
+    NoneGiven,
+}
+
+impl fmt::Display for NoModel {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            NoModel::Unreachable => f.write_str("the path is unreachable"),
+            NoModel::Unknown(None) => f.write_str("the solver could not find values for the path"),
+            NoModel::Unknown(Some(reason)) => {
+                write!(f, "the solver could not find values for the path: {reason}")
+            }
+            NoModel::NoneGiven => f.write_str("no model"),
+        }
+    }
+}
+
 /// A path that ended: what a counterexample is read from.
 pub(crate) struct Finished {
     solver: Rc<Solver>,
@@ -219,12 +240,12 @@ pub(crate) struct Finished {
 
 impl Finished {
     /// Values that take this path: small ones when there are, for a readable counterexample.
-    pub(crate) fn model(&self) -> Result<Model, String> {
+    pub(crate) fn model(&self) -> Result<Model, NoModel> {
         self.model_in(&self.solver)
     }
 
     /// Values that take this path in `solver`, which holds its conditions and maybe more.
-    pub(crate) fn model_in(&self, solver: &Solver) -> Result<Model, String> {
+    pub(crate) fn model_in(&self, solver: &Solver) -> Result<Model, NoModel> {
         for bound in [100, 10_000, 1 << 31] {
             let small: Vec<Bool> = self
                 .ints
@@ -241,12 +262,9 @@ impl Finished {
             }
         }
         match solver.check() {
-            SatResult::Sat => solver.get_model().ok_or_else(|| "no model".into()),
-            SatResult::Unsat => Err("the path is unreachable".into()),
-            SatResult::Unknown => Err(format!(
-                "the solver could not find values for the path{}",
-                solver.get_reason_unknown().map_or_else(String::new, |r| format!(": {r}"))
-            )),
+            SatResult::Sat => solver.get_model().ok_or(NoModel::NoneGiven),
+            SatResult::Unsat => Err(NoModel::Unreachable),
+            SatResult::Unknown => Err(NoModel::Unknown(solver.get_reason_unknown())),
         }
     }
 

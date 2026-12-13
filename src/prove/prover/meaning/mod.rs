@@ -31,7 +31,7 @@ use crate::prove::prover::proving::{Entry, checked};
 use crate::verify::proving::{Comparison, Meaning};
 use crate::{Aggregate, Invariant};
 use std::collections::BTreeMap;
-use std::fmt::Write as _;
+use std::fmt::{self, Write as _};
 use step::Fresh;
 use z3::ast::Bool;
 use z3::{SatResult, Solver};
@@ -175,9 +175,30 @@ struct Locked {
     holds: String,
 }
 
+/// Why a locked text is not a rule's meaning.
+enum NotAMeaning {
+    Unnamed,
+    /// A var of a sort there is none of, by its word.
+    NoSort(String),
+    /// A var or a formula, before the first shape.
+    OutsideAShape(&'static str),
+    NotALine(String),
+}
+
+impl fmt::Display for NotAMeaning {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            NotAMeaning::Unnamed => f.write_str("a var without a name"),
+            NotAMeaning::NoSort(sort) => write!(f, "no sort {sort}"),
+            NotAMeaning::OutsideAShape(what) => write!(f, "{what} outside a shape"),
+            NotAMeaning::NotALine(line) => write!(f, "{line:?} is not part of a rule's meaning"),
+        }
+    }
+}
+
 /// Each shape's locked meaning, by key: a shape written once under several
 /// keys is each of theirs.
-fn parse(text: &str) -> Result<BTreeMap<String, Locked>, String> {
+fn parse(text: &str) -> Result<BTreeMap<String, Locked>, NotAMeaning> {
     let mut shapes = BTreeMap::new();
     let mut current: Option<(&str, Locked)> = None;
     let done = |(keys, shape): (&str, Locked), shapes: &mut BTreeMap<String, Locked>| {
@@ -192,15 +213,15 @@ fn parse(text: &str) -> Result<BTreeMap<String, Locked>, String> {
             }
             current = Some((keys, Locked { names: BTreeMap::new(), holds: String::new() }));
         } else if let Some(rest) = line.strip_prefix("var ") {
-            let (sort, name) = rest.split_once(' ').ok_or("a var without a name")?;
-            let sort = Sort::from_word(sort).ok_or_else(|| format!("no sort {sort}"))?;
-            let (_, shape) = current.as_mut().ok_or("a var outside a shape")?;
+            let (sort, name) = rest.split_once(' ').ok_or(NotAMeaning::Unnamed)?;
+            let sort = Sort::from_word(sort).ok_or_else(|| NotAMeaning::NoSort(sort.into()))?;
+            let (_, shape) = current.as_mut().ok_or(NotAMeaning::OutsideAShape("a var"))?;
             shape.names.insert(name.to_string(), sort);
         } else if let Some(holds) = line.strip_prefix("holds ") {
-            let (_, shape) = current.as_mut().ok_or("a formula outside a shape")?;
+            let (_, shape) = current.as_mut().ok_or(NotAMeaning::OutsideAShape("a formula"))?;
             holds.clone_into(&mut shape.holds);
         } else {
-            return Err(format!("{line:?} is not part of a rule's meaning"));
+            return Err(NotAMeaning::NotALine(line.to_string()));
         }
     }
     if let Some(shape) = current {
@@ -222,7 +243,7 @@ where
     let limits = reading.limits;
     let locked = match parse(locked) {
         Ok(locked) => locked,
-        Err(reason) => return Comparison::Unknown(reason),
+        Err(not_a_meaning) => return Comparison::Unknown(not_a_meaning.to_string()),
     };
     let invariants = A::invariants();
     let transitions = A::transitions();

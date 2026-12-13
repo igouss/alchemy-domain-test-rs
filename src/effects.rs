@@ -90,7 +90,7 @@ impl Effects {
         let decided = self.send_keyed(&Key::of::<C>(C::NAME), Val::new(command)).await;
         match receipt::<C>(decided) {
             Ok(outcome) => outcome,
-            Err(problem) => die(self.runtime(), problem).await,
+            Err(defect) => die(self.runtime(), defect).await,
         }
     }
 
@@ -113,7 +113,7 @@ impl Effects {
             .map_err(Refused::CommandIdReused)?;
         match receipt::<C>(decided) {
             Ok(outcome) => outcome.map_err(Refused::Rejected),
-            Err(problem) => die(self.runtime(), problem).await,
+            Err(defect) => die(self.runtime(), defect).await,
         }
     }
 

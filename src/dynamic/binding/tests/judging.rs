@@ -52,7 +52,7 @@ fn a_host_answers_an_undeclared_decision_as_a_defect() {
 /// `Move`, reading `Counter/c-1`, declaring `Added` and `NotPositive`:
 /// `decide` answers what `answer` does, or refuses with `TooLarge` for a
 /// command numbered over 10.
-fn moving(answer: impl Fn(&ReadsVal) + 'static) -> DecisionSpec {
+fn moving(answer: impl Fn(&mut ReadsVal) + 'static) -> DecisionSpec {
     DecisionSpec::new(
         "Move",
         |_: &Val| Ok(vec![(Name::from("Counter"), "c-1".to_string())]),
@@ -70,7 +70,9 @@ fn moving(answer: impl Fn(&ReadsVal) + 'static) -> DecisionSpec {
     .rejects(["NotPositive"])
 }
 
-fn move_answering(answer: impl Fn(&ReadsVal) + 'static) -> Box<dyn FnOnce(ModelSpec) -> ModelSpec> {
+fn move_answering(
+    answer: impl Fn(&mut ReadsVal) + 'static,
+) -> Box<dyn FnOnce(ModelSpec) -> ModelSpec> {
     Box::new(|model| model.decision(moving(answer)))
 }
 

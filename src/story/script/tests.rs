@@ -29,8 +29,8 @@ fn each_step_prints_as_the_code_of_a_story() {
         ScriptStep::Holds("Positive".into()),
         ScriptStep::HoldsAsProvided("Positive".into()),
         ScriptStep::Call { operation: "Score".into(), args: "Score { total: 5 }".into() },
-        ScriptStep::Answer { operation: "Score".into(), answer: Ok("Scored { risk: 9 }".into()) },
-        ScriptStep::Answer { operation: "Score".into(), answer: Err("Unavailable".into()) },
+        ScriptStep::Succeed { operation: "Score".into(), output: "Scored { risk: 9 }".into() },
+        ScriptStep::Fail { operation: "Score".into(), error: "Unavailable".into() },
         ScriptStep::Then {
             aggregate: "Counter".into(),
             target: "c-1".into(),

@@ -141,7 +141,7 @@ impl<D: Driver> SessionRun<'_, D> {
     ) -> Result<(), StepFailed> {
         let mut session =
             InSession { driver: self.driver, session: &mut self.session, services: &self.services };
-        check_holds(name, check, &mut session).await.map_err(fail)
+        check_holds(name, check, &mut session).await.map_err(|not_held| fail(not_held.to_string()))
     }
 
     async fn clock(
@@ -149,7 +149,7 @@ impl<D: Driver> SessionRun<'_, D> {
         at: &ClockAt,
         fail: &dyn Fn(String) -> StepFailed,
     ) -> Result<(), StepFailed> {
-        let at = at.time().map_err(fail)?;
+        let at = at.time().map_err(|not_a_time| fail(not_a_time.to_string()))?;
         (self.driver)
             .set_clock(&mut self.session, at)
             .await
@@ -161,7 +161,7 @@ impl<D: Driver> SessionRun<'_, D> {
         by: &Advance,
         fail: &dyn Fn(String) -> StepFailed,
     ) -> Result<(), StepFailed> {
-        let by = by.forward().map_err(fail)?;
+        let by = by.forward().map_err(|not_forward| fail(not_forward.to_string()))?;
         (self.driver)
             .advance(&mut self.session, by)
             .await

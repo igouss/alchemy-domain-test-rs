@@ -82,14 +82,18 @@ impl Written<'_> {
                     args: check.show(self.dialect),
                 }
             }
-            (Step::Answer { op, answer }, _) if op.tag.is_none() => ScriptStep::Answer {
-                operation: op.operation.shown.to_string(),
-                answer: match answer {
-                    Exit::Success(value) => Ok(self.value(value)),
-                    Exit::Failure(error) => Err(self.value(error)),
+            (Step::Answer { op, answer }, _) if op.tag.is_none() => {
+                let operation = op.operation.shown.to_string();
+                match answer {
+                    Exit::Success(output) => {
+                        ScriptStep::Succeed { operation, output: self.value(output) }
+                    }
+                    Exit::Failure(error) => {
+                        ScriptStep::Fail { operation, error: self.value(error) }
+                    }
                     Exit::Die(_) => return None,
-                },
-            },
+                }
+            }
             _ => return None,
         })
     }

@@ -3,6 +3,7 @@
 use crate::block::Name;
 use crate::dynamic::{Key, Val};
 use crate::runtime::{RunKey, RunStatus, SignalKey, Starting, start};
+use crate::story::report::Compared;
 use crate::story::{SagaCheck, StepFailed};
 
 use super::{Fail, StoryRun};
@@ -54,7 +55,7 @@ impl StoryRun<'_, '_> {
         let run = RunKey::new(saga.name.clone(), key);
         let inner = self.rt.state();
         let actual = inner.sagas.get(&run);
-        if let Err((expected, actual)) = check(actual) {
+        if let Err(Compared { expected, actual }) = check(actual) {
             return Err(fail(format!("{saga}\n  expected {expected}\n  actual   {actual}")));
         }
         if matches!(actual, Some(RunStatus::Died(_))) {

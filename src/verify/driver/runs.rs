@@ -138,10 +138,12 @@ impl<'s, D: Driver, R: Driver> DriverRuns<'s, D, R> {
             undone.push(NO_COMMANDS.to_string());
         } else if !self.unrunnable.is_empty() {
             undone.extend(self.unrunnable.iter().cloned());
-        } else if let Err(Halt::Budget(why) | Halt::Stopped { stop: why, .. }) =
-            tally.search(self, bounds).await
-        {
-            undone.push(why);
+        } else {
+            match tally.search(self, bounds).await {
+                Ok(()) => {}
+                Err(Halt::Budget(why)) => undone.push(why),
+                Err(Halt::Stopped { stop, .. }) => undone.push(stop.to_string()),
+            }
         }
         let report = report(&self.properties, tally, bounds);
         NotVerified::unless(failures(&report, undone), report)

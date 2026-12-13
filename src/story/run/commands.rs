@@ -2,10 +2,10 @@
 
 use crate::block::StreamRef;
 use crate::dynamic::Val;
-use crate::runtime::{Inner, Run, targets};
+use crate::runtime::{Inner, targets};
 use crate::story::{
-    Carried, ExpectedEvents, Outcome, Sending, Sent, StepFailed, StreamId, Term, shown_events,
-    summarize_all,
+    Carried, CommitGiven, ExpectedEvents, NotProvided, Outcome, Sending, Sent, StepFailed,
+    StreamId, Term, shown_events, summarize_all,
 };
 use std::collections::HashSet;
 
@@ -15,12 +15,13 @@ impl StoryRun<'_, '_> {
     pub(super) async fn given(
         &mut self,
         stream: &StreamId,
-        commit: &dyn Fn(&Run, usize) -> Result<usize, String>,
+        commit: &CommitGiven,
         fail: impl Fail,
     ) -> Result<(), StepFailed> {
         self.touch(stream.stream.clone());
         let aggregate = self.known(|model| model.aggregate_of(&stream.key), fail)?;
-        let length = commit(self.rt, aggregate).map_err(fail)?;
+        let length =
+            commit(self.rt, aggregate).map_err(|unstorable| fail(unstorable.to_string()))?;
         self.cursors.insert(stream.stream.clone(), length);
         self.settle().await
     }
@@ -40,16 +41,12 @@ impl StoryRun<'_, '_> {
         let mut services = self.provided.clone();
         let sent =
             Sent { command: &command.key.name, targets: &targets, payload: &command.command };
-        for (key, service, make) in &self.computed {
-            match make(&sent) {
-                Ok(value) => services.insert(key.clone(), value),
-                Err(error) => {
-                    return Err(fail(format!("{service} could not be provided: {error}")));
-                }
-            }
+        let unprovided = |not_provided: NotProvided| fail(not_provided.to_string());
+        for (key, make) in &self.computed {
+            services.insert(key.clone(), make(&sent).map_err(unprovided)?);
         }
         if let Some(carried) = carried {
-            services = services.overlaid(&carried.at(&sent).map_err(fail)?);
+            services = services.overlaid(&carried.at(&sent).map_err(unprovided)?);
         }
         let command_id = command_id.map_or_else(|| format!("story:{}", self.step), str::to_string);
         // Upstream's client fails a send under a reused id with

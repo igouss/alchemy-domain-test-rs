@@ -1,6 +1,7 @@
 //! Delivery to views: a key folds the event, and what it emits is delivered
 //! in turn.
 
+use crate::Defect;
 use crate::block::{Name, Origin, StreamRef};
 use crate::dynamic::{FoldVal, Val, ViewSourceSpec, ViewSpec};
 use crate::runtime::{Failure, Inner, Moment, Resource, Setup};
@@ -106,7 +107,7 @@ impl Inner {
                 }
                 setup.telemetry.end(span.as_ref(), self.now, || match died {
                     None => SpanExit::Success,
-                    Some(defect) => SpanExit::Defect(defect),
+                    Some(defect) => SpanExit::Defect(defect.to_string()),
                 });
             }
             if self.fault.is_some() {
@@ -125,7 +126,7 @@ impl Inner {
         unit: &Val,
         fold: KeyFold<'_>,
         out: &mut Vec<Delivery>,
-    ) -> Result<(), String> {
+    ) -> Result<(), Defect> {
         let KeyFold { view, source, delivery, key, routes, mode } = fold;
         let folds = self.folds.entry((view.name.clone(), key.to_string())).or_default();
         *folds += 1;
@@ -150,14 +151,14 @@ impl Inner {
             let changed = (source.fold)(slot, &folding);
             let after = slot.clone();
             if let Err(fault) = changed {
-                let defect = fault.halting().to_string();
+                let defect = fault.defect();
                 self.fault(fault);
                 return Err(defect);
             }
             let events = match (source.emit)(&folding, &before, &after) {
                 Ok(events) => events,
                 Err(fault) => {
-                    let defect = fault.halting().to_string();
+                    let defect = fault.defect();
                     self.fault(fault);
                     return Err(defect);
                 }
@@ -168,7 +169,7 @@ impl Inner {
                         view: view.name.clone(),
                         event: event.tag().to_string(),
                     };
-                    died = Err(failure.to_string());
+                    died = Err(Defect::new(failure.to_string()));
                     if mode == FoldMode::Live {
                         self.failures.push(failure);
                     }
@@ -177,7 +178,7 @@ impl Inner {
                 // Stored sealed, or not at all (upstream's Kernel stores a view's events so).
                 if let Err(unsealed) = Unsealed::check(std::slice::from_ref(&event)) {
                     let failure = Failure::UnsealedEmit(unsealed);
-                    died = Err(failure.to_string());
+                    died = Err(Defect::new(failure.to_string()));
                     if mode == FoldMode::Live {
                         self.failures.push(failure);
                     }

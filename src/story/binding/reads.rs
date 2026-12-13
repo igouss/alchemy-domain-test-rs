@@ -6,7 +6,8 @@ use crate::dynamic::{EmissionVal, Key, StreamSpec, Val};
 use crate::message::short_type_name;
 use crate::query::PageOptions;
 use crate::story::{
-    Check, DynStory, Expecting, QueryExpect, QueryStep, StepFailed, StreamId, answered, rows_of,
+    Check, DynStory, Expecting, QueryExpect, QueryStep, StepFailed, StreamId, Violation, answered,
+    rows_of,
 };
 use std::rc::Rc;
 
@@ -115,7 +116,7 @@ impl DynStory {
         query: impl Into<Name>,
         input: Val,
         page: PageOptions,
-        check: impl Fn(&Val) -> Result<(), String> + 'static,
+        check: impl Fn(&Val) -> Result<(), Violation> + 'static,
     ) -> Self {
         self.asking(QueryStep {
             query: Key::named(query),
@@ -148,8 +149,8 @@ impl DynStory {
     }
 }
 
-fn checked(check: impl Fn(&Val) -> Result<(), String> + 'static) -> QueryExpect {
+fn checked(check: impl Fn(&Val) -> Result<(), Violation> + 'static) -> QueryExpect {
     QueryExpect::Answer(Rc::new(move |_, actual, _, fail: &dyn Fn(String) -> StepFailed| {
-        check(actual).map_err(fail)
+        check(actual).map_err(|why| fail(why.to_string()))
     }))
 }

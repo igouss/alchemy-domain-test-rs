@@ -2,8 +2,8 @@
 
 use super::{check, partial, text, value};
 use crate::dynamic::{EmissionVal, Val};
-use crate::story::DynStory;
 use crate::story::step::Check;
+use crate::story::{DynStory, Violation};
 use crate::wasm::def::ModelDef;
 use crate::wasm::js::{self, get, has, invalid};
 use crate::wasm::shapes;
@@ -100,8 +100,10 @@ pub(super) fn query(def: &ModelDef, story: DynStory, step: &JsValue) -> Result<D
         story.query(name, input, page, expected)
     } else if let Some(check) = check {
         story.query_is(name, input, page, move |answer: &Val| {
-            let given = shapes::answer(answer, paged).map_err(|fault| fault.to_string())?;
-            check.call1(&JsValue::UNDEFINED, &given).map(drop).map_err(|error| js::describe(&error))
+            let given =
+                shapes::answer(answer, paged).map_err(|fault| Violation::new(fault.to_string()))?;
+            let checked = check.call1(&JsValue::UNDEFINED, &given);
+            checked.map(drop).map_err(|error| Violation::new(js::describe(&error)))
         })
     } else {
         story.query_rejected(name, input, page)

@@ -2,7 +2,7 @@
 
 use crate::Exit;
 use crate::dynamic::Val;
-use crate::story::{Check, Ended, Ending, Op, StepFailed, named};
+use crate::story::{Among, Check, Ended, Ending, Op, StepFailed, named};
 
 use super::{Fail, StoryRun};
 
@@ -13,7 +13,6 @@ impl StoryRun<'_, '_> {
 
     pub(super) fn call(&self, op: &Op, check: &Check, fail: impl Fail) -> Result<(), StepFailed> {
         let dialect = self.dialect();
-        let name = op.name();
         let mut inner = self.rt.state_mut();
         let inner = &mut *inner;
         if let Some(tag) = &op.tag {
@@ -25,17 +24,12 @@ impl StoryRun<'_, '_> {
             }
         }
         // Calls are kept in the order they were made: each is matched once, earliest first.
-        if self.stubbed(op) {
-            op.check(dialect, &mut inner.calls, check).map_err(|pending| {
-                fail(format!(
-                    "no unmatched pending call to {name} passes the check; pending: {pending}"
-                ))
-            })
+        let checked = if self.stubbed(op) {
+            op.check(dialect, Among::Pending, &mut inner.calls, check)
         } else {
-            op.check(dialect, &mut inner.observed, check).map_err(|made| {
-                fail(format!("no unmatched call to {name} passes the check; made: {made}"))
-            })
-        }
+            op.check(dialect, Among::Unasserted, &mut inner.observed, check)
+        };
+        checked.map_err(|unmatched| fail(unmatched.to_string()))
     }
 
     pub(super) async fn answer(
@@ -52,7 +46,8 @@ impl StoryRun<'_, '_> {
         }
         {
             let mut inner = self.rt.state_mut();
-            let at = op.find(self.dialect(), &inner.calls, "pending", "answer").map_err(fail)?;
+            let at = (op.find(self.dialect(), Among::Pending, &inner.calls))
+                .map_err(|not_found| fail(not_found.to_string()))?;
             let call = inner.calls.remove(at);
             *call.how.slot.borrow_mut() = Some(answer.clone());
             inner.wake(call.how.task);
@@ -74,7 +69,8 @@ impl StoryRun<'_, '_> {
             )));
         }
         let mut inner = self.rt.state_mut();
-        let at = op.find(dialect, &inner.observed, "unasserted", "assert").map_err(fail)?;
+        let at = (op.find(dialect, Among::Unasserted, &inner.observed))
+            .map_err(|not_found| fail(not_found.to_string()))?;
         let call = &inner.observed[at];
         let shown = call.shown(&|args| dialect.show(args));
         let Some(actual) = &call.how.exit else {

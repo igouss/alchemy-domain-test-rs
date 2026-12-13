@@ -10,8 +10,9 @@ use crate::context::{CarriesFor, Computed, Context, Provided};
 use crate::dynamic::Advance;
 use crate::message::short_type_names;
 use crate::model::Services;
-use crate::story::{Carried, Computes, Sent, Step, WhiteBox};
+use crate::story::{Carried, Computes, NotProvided, Sent, Step, WhiteBox};
 use crate::time::ClockAt;
+use std::error::Error;
 use std::marker::PhantomData;
 use std::rc::Rc;
 use std::time::Duration;
@@ -146,14 +147,12 @@ impl<R, L, X> Story<R, L, X> {
     /// ```
     pub fn provide_with<T: RequestContext>(
         self,
-        make: impl Fn(&Sent<'_>) -> Result<T, String> + 'static,
+        make: impl Fn(&Sent<'_>) -> Result<T, Box<dyn Error + Send + Sync>> + 'static,
     ) -> Story<WhiteBox, L, Computed<T>> {
         let carrier = carrier_name::<T>();
         let carry = Step::carry(carrier.clone(), Services::default(), None);
         let make = Rc::new(move |sent: &Sent<'_>| {
-            make(sent)
-                .map(Computed)
-                .map_err(|error| format!("{carrier} could not be provided: {error}"))
+            make(sent).map(Computed).map_err(|why| NotProvided::new(carrier.clone(), why))
         });
         Story {
             steps: self.steps.step(carry),

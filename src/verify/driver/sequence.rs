@@ -1,12 +1,13 @@
 //! One sequence of commands, run on fresh sessions of the system and its
 //! reference: what it breaks, each with the story that does it again.
 
-use crate::Exit;
 use crate::Timestamp;
 use crate::driver::Driver;
 use crate::dynamic::Val;
 use crate::model::Services;
 use crate::story::{InSession, ScriptStep};
+use crate::{Defect, Exit};
+use std::fmt;
 use std::ops::ControlFlow;
 
 use super::super::Answered;
@@ -30,6 +31,22 @@ pub(super) enum Doing {
     Probing(Side, usize),
 }
 
+/// A session of a side that did not start: what ends the search.
+pub(super) struct NoSession {
+    side: Side,
+    defect: Defect,
+}
+
+impl fmt::Display for NoSession {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let side = match self.side {
+            Side::System => "system",
+            Side::Reference => "reference",
+        };
+        write!(f, "the {side} could not start a session: {}", self.defect)
+    }
+}
+
 struct Sessions<S, T> {
     system: S,
     reference: Option<T>,
@@ -50,8 +67,7 @@ impl<D: Driver, R: Driver> Runs for DriverRuns<'_, D, R> {
     type Looked = usize;
     type Did = Did;
     type Doing = Doing;
-    /// A session that did not start, said.
-    type Stop = String;
+    type Stop = NoSession;
     const SHRINKS: bool = true;
 
     /// Run the acts picked, in order, each picked before the first runs.
@@ -60,7 +76,7 @@ impl<D: Driver, R: Driver> Runs for DriverRuns<'_, D, R> {
         length: usize,
         picks: &mut dyn Picker,
         done: &mut Done<Self>,
-    ) -> Result<(), String> {
+    ) -> Result<(), NoSession> {
         let among = self.acts.len();
         let picks: Vec<usize> = (0..length).map(|_| picks.pick(among)).collect();
         self.steps(&picks, done).await
@@ -68,7 +84,7 @@ impl<D: Driver, R: Driver> Runs for DriverRuns<'_, D, R> {
 
     /// A panic in a driver's code ends the sequence: a death of the side it
     /// panicked on.
-    fn died(&self, done: &mut Done<Self>, why: String) -> Result<(), String> {
+    fn died(&self, done: &mut Done<Self>, why: String) -> Result<(), NoSession> {
         let (side, what, ending) = self.panicked(done.doing.take());
         let (property, whose) = match side {
             Side::System => (self.never_dies(), ""),
@@ -81,19 +97,20 @@ impl<D: Driver, R: Driver> Runs for DriverRuns<'_, D, R> {
 }
 
 impl<D: Driver, R: Driver> DriverRuns<'_, D, R> {
-    async fn steps(&self, picks: &[usize], done: &mut Done<Self>) -> Result<(), String> {
+    async fn steps(&self, picks: &[usize], done: &mut Done<Self>) -> Result<(), NoSession> {
         if !self.provided.is_empty() {
             done.trace.push(Did::Provided(self.contexts.step(&self.provided)));
         }
         done.doing = Some(Doing::Starting(Side::System));
         let system = (self.system.start().await)
-            .map_err(|defect| format!("the system could not start a session: {defect}"))?;
+            .map_err(|defect| NoSession { side: Side::System, defect })?;
         let reference = match self.reference {
             Some(reference) => {
                 done.doing = Some(Doing::Starting(Side::Reference));
-                Some((reference.start().await).map_err(|defect| {
-                    format!("the reference could not start a session: {defect}")
-                })?)
+                Some(
+                    (reference.start().await)
+                        .map_err(|defect| NoSession { side: Side::Reference, defect })?,
+                )
             }
             None => None,
         };

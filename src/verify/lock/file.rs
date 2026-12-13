@@ -3,7 +3,7 @@
 
 use super::super::RuleKind;
 use std::collections::BTreeMap;
-use std::fmt::Write as _;
+use std::fmt::{self, Write as _};
 use std::path::Path;
 
 /// One rule as a lock keeps it: its kind, the text it is written as (as upstream's lock keeps
@@ -87,27 +87,70 @@ struct Reading {
 }
 
 impl Reading {
-    fn entry(self) -> Result<(String, Entry), String> {
+    fn entry(self) -> Result<(String, Entry), Wrong> {
         if self.source.is_empty() {
-            return Err(format!("{} is not written", self.name));
+            return Err(Wrong::NotWritten(self.name));
         }
         let meaning = self.meaning.map(|lines| lines.join("\n"));
         Ok((self.name, Entry { kind: self.kind, source: self.source.join("\n"), meaning }))
     }
 }
 
-pub(super) fn parse(text: &str) -> Result<Models, String> {
+/// Why a file is not a lock file: it cannot be read, a line of it is wrong, or its last rule
+/// does not end.
+#[derive(Debug)]
+pub(super) enum NotALock {
+    Unread(std::io::Error),
+    At { line: usize, wrong: Wrong },
+    Unended,
+}
+
+/// What is wrong with a line of a lock file.
+#[derive(Debug)]
+pub(super) enum Wrong {
+    RuleOutsideModel,
+    /// The rule, by its name, has no text.
+    NotWritten(String),
+    /// A rule's line that is not indented, `means` or `end`.
+    NotOfARule,
+    NoKind,
+    UnknownKind(String),
+    NotALine(String),
+}
+
+impl fmt::Display for NotALock {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            NotALock::Unread(error) => error.fmt(f),
+            NotALock::At { line, wrong } => write!(f, "line {line}: {wrong}"),
+            NotALock::Unended => f.write_str("the last rule has no `end`"),
+        }
+    }
+}
+
+impl fmt::Display for Wrong {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Wrong::RuleOutsideModel => f.write_str("a rule outside a model"),
+            Wrong::NotWritten(name) => write!(f, "{name} is not written"),
+            Wrong::NotOfARule => f.write_str("expected an indented line, `means` or `end`"),
+            Wrong::NoKind => f.write_str("expected `rule <name> <kind>`"),
+            Wrong::UnknownKind(kind) => write!(f, "no kind of rule is called {kind}"),
+            Wrong::NotALine(line) => write!(f, "{line:?} is not a line of a lock file"),
+        }
+    }
+}
+
+pub(super) fn parse(text: &str) -> Result<Models, NotALock> {
     let mut models = Models::new();
     let mut model: Option<String> = None;
     let mut rule: Option<Reading> = None;
     for (n, line) in text.lines().enumerate() {
-        let at = || format!("line {}", n + 1);
+        let at = |wrong| NotALock::At { line: n + 1, wrong };
         if let Some(mut reading) = rule.take() {
             if line == "end" {
-                let model =
-                    model.clone().ok_or_else(|| format!("{}: a rule outside a model", at()))?;
-                let (name, entry) =
-                    reading.entry().map_err(|error| format!("{}: {error}", at()))?;
+                let model = model.clone().ok_or_else(|| at(Wrong::RuleOutsideModel))?;
+                let (name, entry) = reading.entry().map_err(at)?;
                 models.entry(model).or_default().insert(name, entry);
                 continue;
             }
@@ -116,7 +159,7 @@ pub(super) fn parse(text: &str) -> Result<Models, String> {
             } else if let Some(rest) = line.strip_prefix("  ") {
                 reading.meaning.as_mut().unwrap_or(&mut reading.source).push(rest.to_string());
             } else {
-                return Err(format!("{}: expected an indented line, `means` or `end`", at()));
+                return Err(at(Wrong::NotOfARule));
             }
             rule = Some(reading);
             continue;
@@ -127,19 +170,16 @@ pub(super) fn parse(text: &str) -> Result<Models, String> {
         if let Some(name) = line.strip_prefix("model ") {
             model = Some(name.to_string());
         } else if let Some(rest) = line.strip_prefix("rule ") {
-            let (name, kind) = rest
-                .rsplit_once(' ')
-                .ok_or_else(|| format!("{}: expected `rule <name> <kind>`", at()))?;
-            let kind = kind_of(kind)
-                .ok_or_else(|| format!("{}: no kind of rule is called {kind}", at()))?;
+            let (name, kind) = rest.rsplit_once(' ').ok_or_else(|| at(Wrong::NoKind))?;
+            let kind = kind_of(kind).ok_or_else(|| at(Wrong::UnknownKind(kind.to_string())))?;
             let name = name.to_string();
             rule = Some(Reading { name, kind, source: Vec::new(), meaning: None });
         } else {
-            return Err(format!("{}: {line:?} is not a line of a lock file", at()));
+            return Err(at(Wrong::NotALine(line.to_string())));
         }
     }
     if rule.is_some() {
-        return Err("the last rule has no `end`".into());
+        return Err(NotALock::Unended);
     }
     Ok(models)
 }
@@ -167,11 +207,11 @@ pub(super) fn render(models: &Models) -> String {
     out
 }
 
-pub(super) fn read_lock(file: &Path, exists: bool) -> Result<Models, String> {
+pub(super) fn read_lock(file: &Path, exists: bool) -> Result<Models, NotALock> {
     if !exists {
         return Ok(Models::new());
     }
-    std::fs::read_to_string(file).map_err(|error| error.to_string()).and_then(|text| parse(&text))
+    std::fs::read_to_string(file).map_err(NotALock::Unread).and_then(|text| parse(&text))
 }
 
 pub(super) fn write(file: &Path, text: &str) -> std::io::Result<()> {
@@ -209,16 +249,17 @@ mod tests {
         );
         let text = render(&models);
         assert_eq!(parse(&text).unwrap(), models);
+        let refused = |text: &str| parse(text).map_err(|not_a_lock| not_a_lock.to_string());
         assert_eq!(
-            parse("model Bank\nrule A.B invariant\n  x\n"),
+            refused("model Bank\nrule A.B invariant\n  x\n"),
             Err("the last rule has no `end`".into())
         );
         assert_eq!(
-            parse("model Bank\nrule A.B invariant\nend\n"),
+            refused("model Bank\nrule A.B invariant\nend\n"),
             Err("line 3: A.B is not written".into())
         );
         assert_eq!(
-            parse("nonsense"),
+            refused("nonsense"),
             Err("line 1: \"nonsense\" is not a line of a lock file".into())
         );
     }

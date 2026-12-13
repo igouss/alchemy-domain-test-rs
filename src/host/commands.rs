@@ -63,7 +63,7 @@ impl Host {
         match receipt::<C>(decided) {
             Ok(Ok(receipt)) => Ok(receipt),
             Ok(Err(rejection)) => Err(HostError::Rejected(rejection)),
-            Err(problem) => Err(HostError::Defect(Defect::new(problem))),
+            Err(defect) => Err(HostError::Defect(defect)),
         }
     }
 

@@ -6,8 +6,9 @@ use crate::dynamic::{EmissionVal, EntryVal, Key, Val};
 use crate::model::Services;
 use crate::query::PageOptions;
 use crate::resources::Resources;
+use crate::story::report::Compared;
 use crate::story::{Dialect, StepFailed};
-use std::fmt::Debug;
+use std::fmt::{self, Debug};
 use std::rc::Rc;
 
 use super::{Shown, clip, summarize};
@@ -227,12 +228,50 @@ pub(crate) type CheckAnswer =
 /// Holds a view key's emitted events against an `emitted` step: the expected
 /// and the actual, when they do not pass.
 pub(in crate::story) type CheckEmitted =
-    dyn Fn(&dyn Dialect, &[EmissionVal]) -> Result<(), (String, String)>;
+    dyn Fn(&dyn Dialect, &[EmissionVal]) -> Result<(), Compared>;
 
 /// Holds a stream key's entries, from the step's cursor (and with the step's
 /// label), against a `streamed` step: the new cursor, or why it does not pass.
 pub(in crate::story) type CheckEntries =
-    dyn Fn(&dyn Dialect, &[EntryVal], usize, &str) -> Result<usize, String>;
+    dyn Fn(&dyn Dialect, &[EntryVal], usize, &str) -> Result<usize, Unstreamed>;
+
+/// Why a stream key's entries from a step's cursor do not pass it: the stream key (its label),
+/// and what it expected and got, as the dialect writes them.
+pub(crate) enum Unstreamed {
+    NotNothing { label: String, got: String },
+    Differs { label: String, expected: String, actual: String },
+}
+
+impl fmt::Display for Unstreamed {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Unstreamed::NotNothing { label, got } => {
+                write!(f, "expected nothing new on {label}, got {got}")
+            }
+            Unstreamed::Differs { label, expected, actual } => {
+                write!(f, "on {label}\n  expected {expected}\n  actual   {actual}")
+            }
+        }
+    }
+}
 
 /// Holds the run's resources against a step: why it does not pass.
-pub(in crate::story) type CheckResources = dyn Fn(&Resources) -> Result<(), String>;
+pub(in crate::story) type CheckResources = dyn Fn(&Resources) -> Result<(), Unshared>;
+
+/// Why the run's resources do not pass a step: the resource's type, which no handler shares, or
+/// whose value does not pass the check.
+pub(crate) enum Unshared {
+    NoHandler(&'static str),
+    Fails(&'static str),
+}
+
+impl fmt::Display for Unshared {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Unshared::NoHandler(resource) => {
+                write!(f, "no handler of the model shares a {resource}")
+            }
+            Unshared::Fails(resource) => write!(f, "{resource} does not pass the check"),
+        }
+    }
+}

@@ -7,7 +7,8 @@ use crate::rules::{self, Found};
 use crate::traced::Listed;
 use crate::tree::{Snapshot, mark_passed};
 use crate::{
-    Fallible, Tier, api, derived, docs, examples, refusals, say, target_dir, traced, upstream, wasm,
+    Fallible, Tier, api, derived, docs, examples, refusals, say, target_dir, traced, typed_errors,
+    upstream, wasm,
 };
 use std::process::Command;
 use std::time::SystemTime;
@@ -96,6 +97,7 @@ fn check(tier: Tier, gate: &mut Gate) -> Fallible<()> {
             outcome
         }),
     )?;
+    gate.record("typed-errors", typed_errors())?;
     gate.record(
         "guide-sizes",
         docs::sizes(&files).map(|(found, under, counts)| {
@@ -197,6 +199,11 @@ fn on_the_logs(files: &[String], started: SystemTime, gate: &mut Gate) -> Fallib
 pub(crate) fn derive_paths() -> Fallible<Outcome> {
     derived::check(&rules::files()?)
         .map(|(found, paths)| counted(found, paths, "paths", "TRIPWIRE"))
+}
+
+/// No `Result` in the workspace's own code fails with text.
+pub(crate) fn typed_errors() -> Fallible<Outcome> {
+    typed_errors::check(&rules::files()?).map(|found| Outcome::found(found, "TRIPWIRE"))
 }
 
 /// The refusals' fixtures, each refused as kept.

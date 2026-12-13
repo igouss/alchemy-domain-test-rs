@@ -79,7 +79,7 @@ fn the_owner_pages_through_the_movements() -> Story<BlackBox, (), CurrentActor> 
             |page| {
                 (page.entries.len() == 3)
                     .then_some(())
-                    .ok_or_else(|| format!("{} rows", page.entries.len()))
+                    .ok_or_else(|| Violation::new(format!("{} rows", page.entries.len())))
             },
         )
         .provide(CurrentActor::Customer("kim"))

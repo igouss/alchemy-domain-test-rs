@@ -8,7 +8,7 @@ use crate::context::{Context, sent_without};
 use crate::dynamic::{CommandSpec, Fault, Val};
 use crate::message::typed;
 use crate::runtime::Decided;
-use crate::{Aggregate, Cx};
+use crate::{Aggregate, Cx, Defect};
 use crate::{Exit, Message};
 use std::any::TypeId;
 
@@ -309,11 +309,11 @@ fn command_spec<A: Handles<C>, C: Command>() -> CommandSpec {
 }
 
 /// What `C` was decided as, as `C`'s: its receipt, or its rejection; or
-/// why a host's reply or rejection is not of `C`'s types.
+/// why a host's reply or rejection is not of `C`'s types, as the defect it is.
 pub(crate) fn receipt<C: Command>(
     decided: Decided,
-) -> Result<Result<Receipt<C::Reply>, C::Rejection>, String> {
-    let taken = |fault: Fault| fault.halting().to_string();
+) -> Result<Result<Receipt<C::Reply>, C::Rejection>, Defect> {
+    let taken = |fault: Fault| fault.defect();
     Ok(match decided {
         Ok(receipt) => Ok(Receipt {
             reply: typed::<C::Reply>(&receipt.reply, "a reply").map_err(taken)?.clone(),

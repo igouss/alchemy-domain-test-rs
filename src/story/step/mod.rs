@@ -15,19 +15,23 @@ use crate::model::Services;
 use crate::runtime::RunStatus;
 use crate::time::ClockAt;
 use std::any::Any;
+use std::fmt;
 use std::rc::Rc;
 
+use super::report::Compared;
 use super::{Dialect, ExpectedEvents, ProbeCheck, StepKind};
 
-pub(super) use calls::{Ending, Op, named, shown};
+pub(super) use calls::{Among, Ending, Op, named, shown};
 pub use commands::Sent;
 pub(super) use commands::{CommitGiven, shown_events};
 pub(crate) use commands::{Outcome, Sending};
 pub(crate) use reads::Check;
-pub(super) use reads::{CheckEmitted, CheckEntries, CheckResources, Checking, Pattern};
+pub(super) use reads::{
+    CheckEmitted, CheckEntries, CheckResources, Checking, Pattern, Unshared, Unstreamed,
+};
 pub(crate) use reads::{ClientRead, Expecting, QueryExpect, QueryStep, ReadExpect, ReadStep};
 pub use revisions::Quietly;
-pub(super) use revisions::{Revise, Revising};
+pub(super) use revisions::{Revise, Revising, Unrevised};
 
 pub(crate) fn summarize(dialect: &dyn Dialect, value: &Val) -> String {
     clip(&dialect.brief(value), 80)
@@ -72,7 +76,7 @@ impl StreamId {
 }
 
 /// How a `saga` step's expectation fails: what it expected, and where the run is.
-pub(super) type SagaCheck = Rc<dyn Fn(Option<&RunStatus>) -> Result<(), (String, String)>>;
+pub(super) type SagaCheck = Rc<dyn Fn(Option<&RunStatus>) -> Result<(), Compared>>;
 
 /// A step's text that depends on how the dialect writes values.
 pub(crate) type Shown = Rc<dyn Fn(&dyn Dialect) -> String>;
@@ -80,7 +84,25 @@ pub(crate) type Shown = Rc<dyn Fn(&dyn Dialect) -> String>;
 pub(super) type Provider = Computes<Rc<dyn Any>>;
 
 /// What computes a value from the command about to be sent, or says why it could not.
-pub(crate) type Computes<T> = Rc<dyn Fn(&Sent<'_>) -> Result<T, String>>;
+pub(crate) type Computes<T> = Rc<dyn Fn(&Sent<'_>) -> Result<T, NotProvided>>;
+
+/// Why a service computed for a `when` was not: the service, and what computing it failed with.
+pub(crate) struct NotProvided {
+    service: Name,
+    why: Box<dyn fmt::Display>,
+}
+
+impl NotProvided {
+    pub(crate) fn new(service: Name, why: impl fmt::Display + 'static) -> NotProvided {
+        NotProvided { service, why: Box::new(why) }
+    }
+}
+
+impl fmt::Display for NotProvided {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{} could not be provided: {}", self.service, self.why)
+    }
+}
 
 #[derive(Clone)]
 pub(crate) enum Step {
@@ -236,7 +258,7 @@ pub(crate) fn with_carried(provided: &Services, carried: Option<&Services>) -> S
 }
 
 impl Carried {
-    pub(crate) fn at(&self, sent: &Sent<'_>) -> Result<Services, String> {
+    pub(crate) fn at(&self, sent: &Sent<'_>) -> Result<Services, NotProvided> {
         match self {
             Carried::Value(contexts) => Ok(contexts.clone()),
             Carried::Computed(make) => make(sent),

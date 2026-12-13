@@ -8,8 +8,8 @@
 # binding needs. The same tests pass on the oldest toolchain the crates support (`test-msrv`,
 # `test-msrv-prove`): `default` and `prove` pin those runs too.
 [tests]
-default = 754
-prove = 833
+default = 757
+prove = 836
 wasm = 131
 
 # Each listing's snapshot in xtask/public-api/: its lines, the prelude's left out (they repeat the
@@ -20,7 +20,7 @@ wasm = 131
 [public-api.alchemy-domain-test]
 learn = 194
 root = 32
-lines = 2958
+lines = 2961
 
 [public-api."alchemy-domain-test+prove"]
 learn = 14
@@ -108,12 +108,12 @@ skipped = 2
 "docs/prover/lock-files.md" = 2058
 "docs/prover/measured-timings.md" = 996
 "docs/proving-rules.md" = 7069
-"docs/queries.md" = 4656
+"docs/queries.md" = 4663
 "docs/rewrites-and-compactions.md" = 5105
 "docs/rules.md" = 5054
 "docs/running-a-model-outside-a-story.md" = 3336
 "docs/sealed-values-and-the-vault.md" = 3976
-"docs/stories.md" = 6179
+"docs/stories.md" = 6425
 "docs/systems-that-are-not-event-sourced.md" = 11351
 "docs/telemetry.md" = 3918
 "docs/views.md" = 6285
@@ -128,5 +128,5 @@ skipped = 2
 "wasm/docs/the-api/fx.md" = 1057
 "wasm/docs/the-api/run-story.md" = 2272
 "wasm/docs/the-api/telemetry.md" = 2528
-"xtask/README.md" = 7087
+"xtask/README.md" = 7455
 "xtask/traced.md" = 4549

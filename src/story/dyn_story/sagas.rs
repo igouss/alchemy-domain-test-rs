@@ -3,8 +3,9 @@
 use crate::block::Name;
 use crate::dynamic::{Key, Val};
 use crate::runtime::RunStatus;
-use crate::saga::SagaExpected;
+use crate::saga::{SagaExpected, SagaStatus};
 use crate::story::Step;
+use crate::story::report::Compared;
 use std::fmt::Debug;
 use std::rc::Rc;
 
@@ -21,21 +22,29 @@ impl DynStory {
         self.step(Step::Signal { saga, key: key.to_string(), signal, value })
     }
 
-    /// A `saga` step: `check` says where the run is (as the report shows
-    /// it) when it is not where `expected` says.
-    pub(in crate::story) fn saga_check<O: Debug, R: Debug>(
+    /// A `saga` step: the run is where `expected` says, as `status` reads where it is.
+    pub(in crate::story) fn saga_check<
+        O: Debug + PartialEq + 'static,
+        R: Debug + PartialEq + 'static,
+    >(
         self,
         saga: Key,
         key: &str,
-        expected: &SagaExpected<O, R>,
-        check: impl Fn(Option<&RunStatus>) -> Result<(), String> + 'static,
+        expected: SagaExpected<O, R>,
+        status: impl Fn(Option<&RunStatus>) -> SagaStatus<O, R> + 'static,
     ) -> Self {
-        let wanted = format!("{expected:?}");
+        let tag = expected.tag();
         self.step(Step::Saga {
             saga,
             key: key.to_string(),
-            status: expected.tag(),
-            check: Rc::new(move |run| check(run).map_err(|actual| (wanted.clone(), actual))),
+            status: tag,
+            check: Rc::new(move |run| {
+                let actual = status(run);
+                if expected.matches(&actual) {
+                    return Ok(());
+                }
+                Err(Compared { expected: format!("{expected:?}"), actual: format!("{actual:?}") })
+            }),
         })
     }
 }

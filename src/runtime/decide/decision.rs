@@ -4,7 +4,7 @@ use crate::Cx;
 use crate::aggregate::{Commit, Receipt};
 use crate::block::StreamRef;
 use crate::definition::BlockKind;
-use crate::dynamic::{Answered, DecisionSpec, Key, ReadsVal, SlotVal, StepVal, UnreadRecord, Val};
+use crate::dynamic::{DecisionSpec, Key, ReadsVal, SlotVal, StepVal, UnreadRecord, Val};
 use crate::model::ModelDef;
 use crate::runtime::{Inner, Provenance, Resource, Rules, StoredDecision};
 use crate::vault::Unsealed;
@@ -65,20 +65,19 @@ fn read_all(
 /// recorded on.
 fn judged(
     decision: &DecisionSpec,
-    answered: Vec<Answered>,
+    recorded: Vec<(usize, Val)>,
+    stray: Option<(usize, String)>,
 ) -> Result<Vec<(usize, Val)>, Undecided> {
-    answered
-        .into_iter()
-        .map(|answer| match answer {
-            Ok((read, event)) => {
-                (decision.declares).event(&decision.command, &decision.command, &event)?;
-                Ok((read, event))
-            }
-            Err(returned) => {
-                Err(UnreadRecord { decision: decision.command.clone(), returned }.into())
-            }
-        })
-        .collect()
+    let before = stray.as_ref().map_or(recorded.len(), |(before, _)| *before);
+    for (_, event) in &recorded[..before] {
+        (decision.declares).event(&decision.command, &decision.command, event)?;
+    }
+    match stray {
+        Some((_, returned)) => {
+            Err(UnreadRecord { decision: decision.command.clone(), returned }.into())
+        }
+        None => Ok(recorded),
+    }
 }
 
 /// What a decision read: one read per name, the instances read (by
@@ -99,17 +98,17 @@ impl Deciding<'_> {
         reads: Vec<SlotVal>,
     ) -> Result<Result<Vec<(usize, Val)>, Val>, Undecided> {
         (decision.declares).sent(&decision.command, self.services).map_err(Undecided::Died)?;
-        let mut recording = ReadsVal { reads, log: Rc::default() };
+        let mut recording = ReadsVal { reads, log: Rc::default(), stray: None };
         let cx = Cx::traced(self.now(), &self.cause.command_id, self.services, self.span);
         let decided = (decision.decide)(&mut recording, self.command, &cx);
         // The instances' states are folded in place as they commit.
-        let ReadsVal { reads, log } = recording;
+        let ReadsVal { reads, log, stray } = recording;
         drop(reads);
         if let Err(rejection) = self.rt.state_mut().host(decided)? {
             (decision.declares).rejection(&decision.command, &decision.command, &rejection)?;
             return Ok(Err(rejection));
         }
-        judged(decision, log.take()).map(Ok)
+        judged(decision, log.take(), stray).map(Ok)
     }
 
     /// Whether what the decision recorded on each instance it read can
