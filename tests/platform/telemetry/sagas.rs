@@ -154,7 +154,9 @@ fn a_refused_run_counts_its_rejection() {
     let run = one(&recorder, "Domain.saga ExecuteTransfer");
     assert_eq!(
         exit(&run),
-        &SpanExit::Failure("Debit(InsufficientFunds { balance: 100, requested: 600 })")
+        &SpanExit::Failure(
+            "TransferRefused::Debit(DebitRejection::InsufficientFunds { balance: 100, requested: 600 })"
+        )
     );
     let refused = [
         (DomainAttribute::Kind, "saga"),

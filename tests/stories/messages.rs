@@ -70,6 +70,12 @@ enum Bare {
     Called(),
 }
 
+#[derive(Clone, Debug, PartialEq, Message)]
+#[message(transparent, tag = "Shown")]
+struct Transparent<T> {
+    value: T,
+}
+
 #[test]
 fn a_message_is_written_as_the_code_that_builds_it() {
     fn code(message: &impl Message) -> String {
@@ -100,6 +106,10 @@ fn a_message_is_written_as_the_code_that_builds_it() {
         r#"{"a": AccountEvent::Deposited { amount: 5 }}"#
     );
     assert_eq!(code(&Wrapped(Redacted::new(deposited.clone()))), "Wrapped(<redacted>)");
+    assert_eq!(
+        code(&Transparent { value: deposited.clone() }),
+        "AccountEvent::Deposited { amount: 5 }"
+    );
     assert_eq!(
         format!("{:#?}", std::fmt::from_fn(|f| Wrapped(deposited.clone()).fmt_code(f))),
         "Wrapped(\n    AccountEvent::Deposited {\n        amount: 5,\n    },\n)"
@@ -142,6 +152,7 @@ enum TrialEvent {
 fn a_tag_given_apart_from_the_name_is_the_tag_and_variants_name_the_variant() {
     const ENDS: Variants<TrialEvent> = variants![TrialEvent::r#Expired, TrialEvent::Started];
     assert_eq!(Deposit { amount: 5 }.tag(), "MoneyDeposited");
+    assert_eq!(Transparent { value: 5 }.tag(), "Shown");
     assert_eq!(TrialEvent::Started { email: String::new() }.tag(), "TrialStarted");
     assert_eq!(TrialEvent::Converted.tag(), "Converted");
     assert_eq!(TrialEvent::r#Expired(1).tag(), "TrialExpired");
@@ -238,6 +249,7 @@ fn a_message_names_the_subject_of_its_first_plain_value_in_any_field() {
     assert_eq!(Held::Nothing.unsealed(), None);
     assert_eq!(Held::Named { at: 1, value: plain("e") }.unsealed(), Some("e"));
     assert_eq!(Held::Named { at: 1, value: sealed("e") }.unsealed(), None);
+    assert_eq!(Transparent { value: plain("e") }.unsealed(), Some("e"));
     let deep = Held::Tuple(1, Box::new(Held::Named { at: 2, value: plain("f") }));
     assert_eq!(deep.unsealed(), Some("f"));
     // A redaction, a result, a tuple and a map's values are visited too.

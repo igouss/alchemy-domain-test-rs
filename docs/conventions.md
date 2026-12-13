@@ -12,7 +12,8 @@ How to lay out a domain crate. The example domains follow them: `examples/bank` 
   driven through its ports. The kind is in the file name only: the type is `DepositMoney`, not
   `DepositMoneyCommand`. Plain values (`balance.rs`) and helpers (`ledger_store.rs`) keep plain names.
 - Messages (events, commands, states, rejections, replies) derive `Clone, Debug, PartialEq, Message`: a story
-  compares them with `==`, prints them with `{:?}`, and names them by their tag.
+  compares them with `==`, prints them as the code that builds them, and names them by their tag. A plain value
+  that wraps one field (`Cents`) adds `#[message(transparent)]`, and prints as the value it wraps. <!-- test: tests/stories/messages.rs::a_message_is_written_as_the_code_that_builds_it -->
 - An aggregate file holds the aggregate, its state, its event enum and its rules: events are one enum per
   aggregate, so they live there and not with the command that records them. Where every variant would repeat the
   enum's name (`TrialEvent::TrialStarted`), the variants drop it and keep it as their tag:

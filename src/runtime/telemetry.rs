@@ -216,7 +216,7 @@ impl TaskSpan {
         let worst = std::mem::replace(&mut *self.worst.borrow_mut(), Ended::Ok);
         self.telemetry.end(self.active.borrow().as_ref(), now, || match &worst {
             Ended::Ok => SpanExit::Success,
-            Ended::Rejected(rejection) => SpanExit::Failure(format!("{rejection:?}")),
+            Ended::Rejected(rejection) => SpanExit::Failure(rejection.code().to_string()),
             Ended::Interrupted => SpanExit::Interrupted,
             Ended::Died(defect) => SpanExit::Defect(defect.to_string()),
         });

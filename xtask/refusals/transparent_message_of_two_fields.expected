@@ -1,0 +1,1 @@
+error: a transparent message is a struct with exactly one field, written as that field

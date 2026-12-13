@@ -2,7 +2,7 @@
 
 use super::{declaration, named_block};
 use crate::item::{derive, header};
-use crate::message::{named, tag_of};
+use crate::message::{Said, named, said};
 use proc_macro2::TokenStream;
 use quote::quote;
 use syn::Error;
@@ -14,7 +14,12 @@ pub(crate) fn command(input: TokenStream) -> TokenStream {
         |item| {
             let declared =
                 super::declared(&item.attrs, "command", &["context", "rejection", "reply"])?;
-            let name = tag_of(&item.attrs)?.unwrap_or_else(|| named(&item.ident));
+            let Said { tag, transparent } = said(&item.attrs)?;
+            if let Some(transparent) = transparent {
+                let written = "a printed story writes a command as itself: `transparent` is for a value a message holds";
+                return Err(Error::new_spanned(transparent, written));
+            }
+            let name = tag.unwrap_or_else(|| named(&item.ident));
             let (context, rejection) =
                 (declared.or_unit("context"), declared.or_infallible("rejection"));
             let (reply, replying) = match declared.ty("reply") {

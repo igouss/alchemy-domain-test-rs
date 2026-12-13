@@ -28,6 +28,8 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
 
 - Derives for `Message`, `Symbolic` and each block's trait, which refuse a wrong attribute at its token.
 - `#[story]` writes a literal as the type its place declares.
+- `#[message(transparent)]` writes a struct with one field as that field, so a newtype prints as the value it wraps, which `#[story]` reads back.
+- A type used as a `Message` (a request context, a field) that is not one is refused in words: derive it, and keep what is not data in a `Carrier`.
 
 ### Stories
 

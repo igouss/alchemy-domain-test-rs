@@ -1,0 +1,2 @@
+error[E0277]: `Tenant` is not a `Message`
+note: derive it: `#[derive(Clone, Debug, PartialEq, Message)]`; what is not data (a handle, a pool, a token) is no message, and an application's state that holds it is a `Carrier` of its request contexts

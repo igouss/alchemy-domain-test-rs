@@ -8,7 +8,8 @@
 //!   the sealed values it holds, which the runtime seals in a command and
 //!   refuses to store plain in an event; and `fmt_code`, the code a printed
 //!   story writes it as: a derived `Debug`'s, with an enum's value named by
-//!   its path and each field written as code.
+//!   its path and each field written as code, or with
+//!   `#[message(transparent)]` on a struct with one field, that field's.
 //! - `#[derive(Symbolic)]`: a fresh value of a struct is each field fresh, of
 //!   an enum each variant explored with fresh fields; and `allowed`, whether
 //!   a value is one `fresh` makes: each field in its range, at its default,

@@ -1,15 +1,14 @@
 use alchemy_domain_test::story::Literal;
-use alchemy_domain_test::vault::Seal;
 use alchemy_domain_test::{Int, Message, Symbolic};
 use std::cmp::Ordering;
-use std::fmt;
 use std::ops::{Add, AddAssign, Sub};
 
 /// An amount of money in cents, never less than nothing (upstream's `Cents`,
 /// Money.ts): made from a `u32`, so no command carries a negative one, and a
 /// proof assumes what a `u32` holds. Balances are `Int`, which the
 /// account's rules keep.
-#[derive(Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Symbolic)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Message, Symbolic)]
+#[message(transparent)]
 pub struct Cents(#[symbolic(range = 0..=4_294_967_295)] Int);
 
 impl Cents {
@@ -23,25 +22,6 @@ impl Cents {
     #[must_use]
     pub fn get(self) -> Int {
         self.0
-    }
-}
-
-/// Written as the number it is, its `Debug`, which a `#[story]` reads
-/// back as `Cents` through [`Literal`]; it holds nothing sealed.
-impl Message for Cents {
-    fn tag(&self) -> &'static str {
-        "Cents"
-    }
-    fn seal(&mut self, _: &mut Seal) {}
-    fn unsealed(&self) -> Option<&str> {
-        None
-    }
-}
-
-/// As the number it is: `500`.
-impl fmt::Debug for Cents {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        fmt::Debug::fmt(&self.0, f)
     }
 }
 

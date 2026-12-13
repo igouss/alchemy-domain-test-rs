@@ -159,7 +159,7 @@ fn a_rejected_command_is_not_kept_under_its_id() {
     let refused = host.send_with(withdraw(500), SendOptions::id("w-1"));
     assert_eq!(
         refused.unwrap_err().to_string(),
-        "rejected with InsufficientFunds { balance: 100, requested: 500 }"
+        "rejected with InsufficientFunds { balance: 100, requested: Cents(500) }"
     );
     // Decided again: it is accepted now that it fits.
     let accepted = host.send_with(withdraw(50), SendOptions::id("w-1")).unwrap();

@@ -26,6 +26,23 @@ use std::fmt::{self, Debug};
 /// assert_eq!(TrialEvent::VARIANTS, [("Started", "TrialStarted"), ("Converted", "Converted")]);
 /// ```
 ///
+/// `#[message(transparent)]` on a struct with one field writes it as that
+/// field, so a newtype a message holds prints as the value it wraps, which a
+/// `#[story]` reads back through [`Literal`](crate::story::Literal). Its tag
+/// is still its name, and a command, which a story sends as itself, is never
+/// transparent:
+///
+/// ```
+/// use alchemy_domain_test::prelude::*;
+///
+/// #[derive(Clone, Debug, PartialEq, Message)]
+/// #[message(transparent)]
+/// struct Cents(u32);
+///
+/// assert_eq!(std::fmt::from_fn(|f| Cents(500).fmt_code(f)).to_string(), "500");
+/// assert_eq!(Cents(500).tag(), "Cents");
+/// ```
+///
 /// The attribute says nothing else:
 ///
 /// ```compile_fail
@@ -57,6 +74,17 @@ use std::fmt::{self, Debug};
 /// #[message(tag = "")]
 /// struct Started;
 /// ```
+///
+/// and an enum's variant is never transparent:
+///
+/// ```compile_fail
+/// # use alchemy_domain_test::prelude::*;
+/// #[derive(Clone, Debug, PartialEq, Message)]
+/// enum Amount {
+///     #[message(transparent)]
+///     Cents(u32),
+/// }
+/// ```
 #[cfg(feature = "derive")]
 pub use alchemy_domain_derive::Message;
 
@@ -70,6 +98,11 @@ pub use alchemy_domain_derive::Message;
 /// example](derive@crate::Message#examples): it visits every field for the
 /// [sealed values](crate::vault::Sealed) it holds, so each field's type is a
 /// `Message` too.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` is not a `Message`",
+    label = "a message is data, which a story compares and prints as code",
+    note = "derive it: `#[derive(Clone, Debug, PartialEq, Message)]`; what is not data (a handle, a pool, a token) is no message, and an application's state that holds it is a `Carrier` of its request contexts"
+)]
 pub trait Message: Clone + Debug + PartialEq + 'static {
     /// What a report names the message by: an event in "events so far", a
     /// rejection no step asserts. An enum's variant (`MoneyDeposited`), a
@@ -100,7 +133,8 @@ pub trait Message: Clone + Debug + PartialEq + 'static {
     /// `#[story]` reads back. `#[derive(Message)]` writes it as a derived
     /// `Debug` does, with an enum's value named by its path
     /// (`AccountEvent::Withdrew { amount: 30 }`) and each field as its own
-    /// type writes it, so a pasted story needs no variant imported. Any other
+    /// type writes it, so a pasted story needs no variant imported, and a
+    /// struct marked `#[message(transparent)]` as its one field. Any other
     /// message is written as its `Debug`; `Option`, `Result`, `Vec`,
     /// `BTreeMap`, `Box` and tuples write what they hold this way.
     ///
