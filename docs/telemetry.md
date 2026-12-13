@@ -42,5 +42,11 @@ How the spans fit together:
 - **Every run is recorded.** A story runs once per order of its concurrent work that can matter (see
   [Stories](stories.md)), and each run records its own traces. <!-- test: tests/platform/telemetry/runs.rs::every_run_of_a_story_is_recorded_in_traces_of_its_own -->
 
-Spans a handler, a story or a block's own implementation opens, and how the runtime continues them, are in
-[Spans the runtime does not open](spans-the-runtime-does-not-open.md).
+### Spans the runtime does not open
+
+A story runs inside the test's span with `InMemory::continuing(context)`, as upstream's runs inside the test's
+current span: what its steps start continues it, and a saga run a step starts links to it; without it each starts
+a trace of its own. <!-- test: tests/platform/telemetry/queries.rs::a_story_run_in_a_span_continues_it_in_what_its_steps_start --> <!-- test: tests/platform/telemetry/sagas.rs::a_saga_run_a_story_starts_in_a_span_links_to_it -->
+A handler that opens a span of its own (upstream's `Effect.withSpan` around a client's `send`) acts through
+`Effects::in_span(context)`, and what it does there is that span's child. Its tracer minted the context; the
+runtime only passes it on. <!-- test: src/dynamic/binding/tests/telemetry/mod.rs::what_a_handler_sends_in_a_span_of_its_own_continues_that_span -->

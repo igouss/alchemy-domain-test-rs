@@ -93,7 +93,12 @@ An aggregate's invariants and transitions are proved (see [Proving an aggregate'
 decisions: upstream's `Prove.decision` proves that a decision keeps the rules of every aggregate it reads, and
 its own. A decision's command is checked by the search like any other, its own `transitions` are checked on
 every step that records (`Unproved::Decision`), and an aggregate a decision reads keeps its rules unproved
-(`Gap::Decision`). [Decisions: not ported](prover/decisions-not-ported.md) says what porting it takes.
+(`Gap::Decision`). What blocks it: a decision reads the instances its command names, by `String` ids built
+from the command's ids, and in a proof those ids are symbolic `Str`s, which are not turned into `String`s; whether
+`from == to` is exactly what the proof must explore. Design: reads keyed by `Str` ids, each pair of them chosen
+the same instance or not, each distinct one given a fresh state its aggregate's invariants allow; the events
+recorded on each folded with its own `evolve` and held to its rules; a rule type over the reads before and after
+for the decision's own transitions; and `Verify` counting a proved decision as covering what it reads. L.
 
 ### P10: Rewrites and compactions proved
 

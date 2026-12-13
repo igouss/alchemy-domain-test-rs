@@ -66,29 +66,13 @@ let bank = Model::builder("Bank")
 # }
 ```
 
-A handler of a query that answers one result implements `Answers<Q>` instead (`fn answer(&self, input, ask) ->
-Exit<Output, Rejection>`) and registers with `query(Q, make)`. A handler may be of another crate than its query
-(a model answering the queries of a service it is the reference of), and a query that holds nothing may answer
-itself (`.query(KnownAccounts, |_| KnownAccounts)`). <!-- test: tests/history/rewrites/compacting.rs::rewriting_or_compacting_an_instance_that_recorded_nothing_leaves_no_trace -->
 
-- `Ask` reads the model as it stands (`ask.world()`: aggregates, views, streams), the provided services and
-  the clock. <!-- test: tests/bank/queries.rs::a_handler_scopes_a_cross_key_result_to_what_the_caller_may_see --> <!-- test: tests/bank/asks.rs::a_query_reads_the_view_and_stream_a_command_just_wrote_and_the_story_clock --> A paged query gets the page asked for, `take` clamped between 1 and its `max` (its `default`
-  when the caller does not say), and answers `Page { entries, cursor }` (`cursor: None` on the last page). <!-- test: tests/bank/queries.rs::pages_by_cursor_and_clamps_take_to_the_declared_maximum --> <!-- test: tests/stories/specs/both.rs::the_event_sourced_bank_holds_the_same_stories -->
-- Page sizes are an option of the implementation, as upstream's `toLayer(build, { take })`: its handler's
-  `DEFAULT_TAKE` and `MAX_TAKE`, upstream's 50 and 500 unless it says. <!-- test: tests/bank/queries.rs::a_paged_query_takes_its_page_sizes_from_its_handler --> Upstream declares `paged`; here the
-  declaration does too, by its `rows` (`#[query(rows = LedgerRow)]`): it answers a `Page<LedgerRow>`, which an
-  `AnswersPages` handler registered with `paged_query(Q, make)` answers a page at a time. <!-- test: tests/bank/queries.rs::pages_by_cursor_and_clamps_take_to_the_declared_maximum --> Only that
-  handler answers it in a model: registered with `query(Q, make)`, it does not compile (`AccountMovements is a
-  paged query: register it with paged_query, and answer it with AnswersPages`). <!-- test: src/model/builder.rs - model::builder::ModelBuilder::query (compile fail) -->
-- Asked by a story without the request context it declares, a query does not compile (`AccountMovements` needs
-  `.provide(CurrentActor)` before it); <!-- test: src/story/typed/environment.rs - story::typed::environment::Story<R,L,X>::provide (compile fail) --> asked by a host, it dies, naming it. <!-- test: tests/bank/queries.rs::a_query_asked_without_its_context_dies -->
-  A handler's `ask.world()` read of a block the model does not hold dies too, with why (`the model Blind has no
-  view AccountHolder`). <!-- test: tests/bank/asks.rs::a_query_whose_handler_reads_a_view_the_model_does_not_hold_dies_of_it -->
-- `Exit::Failure` refuses the caller: a `query_rejected` step expects it, and a later `rejected` asserts it;
-  unasserted, the story fails `the query X was rejected with R, which no step asserts`. <!-- test: tests/bank/queries.rs::a_story_fails_on_a_query_rejection_no_step_asserts --> `Exit::Die` is a
-  defect: the story fails `X died: ..`. <!-- test: tests/bank/queries.rs::a_handler_that_dies_fails_the_story_with_its_defect -->
-- In a story, views and projections run as events commit, so a query always reads its own writes: upstream's
-  `waitsFor` and `atLeast` have nothing to wait for. <!-- test: tests/bank/queries.rs::the_ledger_projection_records_each_movement_its_owner_reads_them_a_page_at_a_time --> <!-- test: tests/bank/asks.rs::a_query_reads_the_view_and_stream_a_command_just_wrote_and_the_story_clock --> `waitsFor` is still declared (`Query::waits_for`, with
-  `waits.projection::<Ledger>()`, `.view::<V>()`, `.stream::<S>()`), and the model refuses a wait for what it does
-  not hold (`Total waits for Ledger, which is not in the Domain`) <!-- test: tests/stories/failures/definitions.rs::a_declaration_lists_every_problem -->; `atLeast` is not part of the trait.
+A query's handler reads the model as it stands, scoped to what the caller may see: it is the security boundary
+of a cross-key read. <!-- test: tests/bank/queries.rs::a_handler_scopes_a_cross_key_result_to_what_the_caller_may_see --> Its refusal is an outcome a story accounts for: `query_rejected` expects it and
+`rejected` asserts it, and one no step asserts fails the story. <!-- test: tests/bank/queries.rs::a_story_fails_on_a_query_rejection_no_step_asserts --> A handler that dies fails it with its
+defect. <!-- test: tests/bank/queries.rs::a_handler_that_dies_fails_the_story_with_its_defect --> As a command's, a query's request context is checked by the compiler in a story, and
+at run time by a host, whose caller's context is only known then. <!-- test: tests/bank/queries.rs::a_query_asked_without_its_context_dies -->
 
+In a story, views and projections run as events commit, so a query always reads its own writes, and upstream's
+`waitsFor` and `atLeast` have nothing to wait for: `waitsFor` is declared, and the model refuses a wait for
+what it does not hold. <!-- test: tests/bank/asks.rs::a_query_reads_the_view_and_stream_a_command_just_wrote_and_the_story_clock --> <!-- test: tests/stories/failures/definitions.rs::a_declaration_lists_every_problem -->

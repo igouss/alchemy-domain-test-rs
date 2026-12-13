@@ -2,76 +2,59 @@ Up: [Proving an aggregate's rules](../proving-rules.md)
 
 ## Design of the explorer
 
-**Explorer** (`src/prove/prover/explore/`). A thread-local `Run` holds a z3 solver and the decisions taken. At a symbolic
-comparison, the backend builds the z3 condition and asks the explorer for a side. The explorer asks z3 whether
-`path ∧ c` and `path ∧ ¬c` are satisfiable:
+**Explorer** (`src/prove/prover/explore/`). A thread-local `Run` holds a z3 solver and the decisions taken. At a
+symbolic comparison the backend builds the z3 condition and asks the explorer for a side: when both `path ∧ c`
+and `path ∧ ¬c` are satisfiable it takes one and pushes the other onto a DFS stack; when only one is, it takes
+that one; a solver `unknown` counts as reachable and makes the verdict `Unknown`. The function runs again from
+the start for each prefix on the stack, and a re-run that reaches another decision is `Misread`: the code is not
+deterministic.
 
-- If both are, it takes one side and pushes "decisions so far + the other side" onto a DFS stack.
-- If only one is, it takes that side without forking.
-- A solver `unknown` counts as reachable and makes the verdict `Unknown`.
+**Shapes are decisions, not symbols.** An enum's variant, an `Option`'s presence, a `Vec`'s length (up to
+`vec_bound`) and a `bool` are real Rust values chosen by `choose(n)`, so `match`, `if let`, iterators and
+closures in domain code run unmodified. Only the leaves are symbols: `Int` a 64-bit bit-vector, `Str` a z3 string.
 
-The function runs again from the start for each prefix on the stack. A re-run that reaches a different decision
-(another site or kind) is `Misread`: the code is not deterministic.
+**Overflow is a branch.** The side on which an operator overflows panics ("Int addition overflowed"), the other
+asserts no overflow. A concrete `Int` panics with the same message: `Int` is `i64` with overflow checks on, in
+release too.
 
-**Shapes are decisions, not symbols.** `choose(n)` is a decision with no condition. The following are real Rust
-values, so `match`, `if let`, iterators and closures in domain code run unmodified:
+**Obligations** (`src/prove/prover/proving/`): one exploration per command, and one per (rule, command). Each
+path makes a fresh clock, a fresh state (left out if an invariant refuses it), a fresh command with the id and
+version it is sent under and its declared contexts; then runs `decide`, folds `evolve`, and runs the rule. What
+those fresh values range over is `Proof::assumptions`, which the report prints. Two more things are assumed:
+the commands are those the aggregate lists in `type Commands`, every one the model sends it; and a `Sealed<T>` is
+sealed (any subject, any value), since the runtime seals what a command carries before `decide` sees it. A command
+that leaves a plain one in the state fails "the state stays one its type allows", as the runtime would refuse to
+store its event.
 
-- an enum's variant
-- an `Option`'s presence
-- a `Vec`'s length, up to `vec_bound`
-- a `bool`
+**Counterexamples are confirmed by running the real code concretely.** The model of a path is asked for small
+values first; the same `Symbolic::fresh` runs again reading those values, so each choice replays; the real code
+runs on them with no symbol involved. `Violated` or `Death` is reported only when the concrete run agrees.
 
-Only the leaves are symbols: `Int` is a 64-bit bit-vector, and `Str` is a z3 string.
+**Not followed, never guessed.** Formatting a symbolic value, `Int::get`, `Str::as_str`, `String::from`,
+`Timestamp::millis` or a symbolic value kept from another path panics with an `Unsupported` payload, and the
+verdict is `NotTranslated`, at the domain's line where the operation has it (`#[track_caller]`). Formatting has no
+line: the standard library calls `Debug` and `Display` and does not pass its caller on.
 
-**Overflow is a branch.** The side on which `+ - * / %` or unary minus overflows panics ("Int addition
-overflowed"). The other side asserts no overflow. A concrete `Int` uses `checked_*` and panics with the same
-message: `Int` is `i64` with overflow checks on, in release too.
+**Hashing is followed.** While a proof runs, every `Int` and `Str` hashes to one constant, so a `HashMap` keyed
+by them puts every key in one bucket and tells keys apart by `==`, which branches symbolically: sound, as equal
+values hash equally.
 
-**Obligations** (`src/prove/prover/proving/`). There is one exploration per command, plus one per (rule, command). On each
-path:
+**The clock is symbolic.** A `Timestamp` holds an `Int` of milliseconds, and each path makes one fresh `now`, as
+upstream's prover stamps a command (`Paths.ts` `stamp`). It is made first on the path, so its bounds are two
+decisions an obligation takes once, not on every path. A counterexample shows that time, and its story starts with
+`.clock("..")`, first, since a story's clock only moves forward.
 
-1. Build a fresh clock, `now` (see "The clock is symbolic").
-2. Build a fresh state, and leave the path out if an invariant refuses it.
-3. Build a fresh command, the id it is sent under and its instance's version (any id, any version from 0), and
-   the declared contexts.
-4. `decide` with `Cx::new(now, command_id, &services).at_version(version)`.
-5. Fold `evolve` with a proof envelope committed at `now`.
-6. Run the rule.
+### Limits
 
-`accepted` is true when some path records an event. `dies` is a path that panics in `decide` or `evolve`.
-
-**Counterexamples are confirmed by running the real code concretely.**
-
-- The model of a path is asked for small values first.
-- The same `Symbolic::fresh` runs again in model mode, so each variable reads its model value and each choice
-  replays.
-- The real code then runs on those values with no symbol involved.
-- `Violated` or `Death` is reported only when the concrete run agrees, and `Unconfirmed` when it does not.
-
-**Not followed, never guessed.** The following panic with an `Unsupported` payload, and the verdict is
-`NotTranslated`, with the domain's line where the operation knows its caller (`#[track_caller]`):
-
-- `Debug` or `Display` of a symbolic value (no line: the standard library calls them and does not pass its
-  caller on)
-- `Int::get` or `Str::as_str` on one, or `String::from` of one, or `Timestamp::millis` or `to_iso` of a symbolic
-  time (with the line)
-- a symbolic value kept from another path
-
-**Hashing is followed.** While a proof runs, every `Int` and `Str` hashes to one constant, symbolic or not, so
-a `HashMap` or `HashSet` keyed by them puts every key in one bucket and tells keys apart by `==`, which
-branches symbolically. That is sound: equal values hash equally. Outside a proof they hash by value.
-
-**The clock is symbolic.** A `Timestamp` holds an `Int` of milliseconds. Each path makes one fresh time, `now`,
-as upstream's prover stamps a command (`Paths.ts` `stamp`): `decide` reads it as `cx.now()`, and `evolve` as
-every event's `envelope.at()`. It is any time from 1970-01-01 to 2100-01-01, upstream's bounds, and it is not
-ordered after the times the state holds. It is made first on the path, so its bounds are two decisions an
-obligation takes once (two paths, left out), not on every path. A rule over code that compares times is proved
-for every time, or violated at a time. The counterexample shows that time (`now`), and its story steps start with
-`.clock("..")`: first, so a history put under it runs at that time too, since a
-story's clock only moves forward. A `Timestamp` in a state, command or context is any time `Timestamp::parse`
-reads (years 0000 to 9999), so one a counterexample prints parses back, and adding a `Duration` to it overflows
-only for a duration of some 290 million years.
-
-The crate needs `panic = "unwind"`: the explorer ends a path by unwinding out of the domain's code. Under
-`panic = "abort"` it does not compile (`compile_error!`).
-
+- A `Vec` in the state, a command or a context caps every rule of that aggregate at `Bounded`.
+- A loop over a symbolic bound ends in `Unknown`.
+- No path merging: every branch forks, so independent `if`s are exponential, up to `max_paths`. Multiplying two
+  symbolic values is slow (see [Measured timings](measured-timings.md)).
+- Of strings, only equality is followed.
+- A `Timestamp` stops at year 9999, as `Timestamp::parse` does, so an aggregate that moves a stored time forward
+  without bound (a lease only ever renewed) is never proved, where upstream's `DateTime` has no last year.
+- The explorer ends a path by unwinding, so the crate needs `panic = "unwind"` (under `abort` it does not
+  compile), and domain code that `catch_unwind`s around its own logic would swallow a path's end. `Verify`'s own
+  catch, of a death a sequence reaches, is around a concrete sequence, never around a proof.
+- Determinism is checked by the site and kind of each decision; nondeterminism in values is caught only when the
+  concrete confirmation disagrees (`Unconfirmed`).

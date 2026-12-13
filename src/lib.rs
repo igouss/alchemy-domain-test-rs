@@ -122,7 +122,7 @@
 //!   `docs/systems-that-are-not-event-sourced.md`
 //! - telemetry: `docs/telemetry.md`
 //! - how this port differs from upstream: `docs/what-is-not-ported.md`,
-//!   `docs/differences-from-upstream.md`, `docs/beyond-upstream.md`
+//!   `docs/beyond-upstream.md`
 
 #![cfg_attr(docsrs, feature(doc_cfg))]
 

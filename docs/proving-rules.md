@@ -117,15 +117,8 @@ x86-64 or arm64.
 
 ### More on the prover
 
+- [Design of the explorer](prover/design-of-the-explorer.md), and its limits
 - [How it relates to Verify](prover/how-it-relates-to-verify.md)
 - [Lock files](prover/lock-files.md)
-- [Where the commands come from](prover/where-the-commands-come-from.md)
-- [Design of the explorer](prover/design-of-the-explorer.md)
-- [Verdicts, compared with upstream](prover/verdicts-compared-with-upstream.md)
-- [Tests](prover/tests.md)
-- [What a proof assumes (`Proof::assumptions`)](prover/what-a-proof-assumes.md)
-- [Limits and soundness](prover/limits-and-soundness.md)
-- [Decisions (`src/decision.rs`): not ported](prover/decisions-not-ported.md)
-- [Short of upstream's prover](prover/short-of-upstreams-prover.md)
-- [Upstream's Verify tests, classified](prover/upstreams-verify-tests-classified.md)
 - [Measured timings](prover/measured-timings.md)
+- What the prover does not do yet: P9 to P13 of [Planned](not-ported-planned.md)

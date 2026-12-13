@@ -173,9 +173,9 @@ routinely. Everything else has one home, a module named for its concept.
 - [Policies, sagas, external systems](docs/policies-sagas-external-systems.md)
 - [Views](docs/views.md), [Decisions](docs/decisions.md), [Projections and streams](docs/projections-and-streams.md), [Queries](docs/queries.md)
 - [Rewrites and compactions](docs/rewrites-and-compactions.md), [Sealed values and the vault](docs/sealed-values-and-the-vault.md)
-- [Telemetry](docs/telemetry.md), [Spans the runtime does not open](docs/spans-the-runtime-does-not-open.md)
+- [Telemetry](docs/telemetry.md)
 - [Running a model outside a story](docs/running-a-model-outside-a-story.md)
 - [Systems that are not event-sourced](docs/systems-that-are-not-event-sourced.md): drivers, and verifying one
-- [Conventions](docs/conventions.md), [Notes](docs/notes.md)
-- Against upstream: [What is not ported](docs/what-is-not-ported.md), [Differences](docs/differences-from-upstream.md), [Beyond upstream](docs/beyond-upstream.md)
+- [Conventions](docs/conventions.md)
+- Against upstream: [What is not ported](docs/what-is-not-ported.md), [Beyond upstream](docs/beyond-upstream.md)
 - [Contributing: the one gate and its pre-commit hook](CONTRIBUTING.md)

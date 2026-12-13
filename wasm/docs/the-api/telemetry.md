@@ -1,37 +1,29 @@
-Up: [wasm/docs/the-api.md](../the-api.md)
+Up: [The API](../the-api.md)
 
 ### Telemetry
 
-A story given `tracer` or `meter` records the spans and metrics of the library's telemetry (the root
-README, "Telemetry") through them; without them it records nothing. The JavaScript tracer owns span
-identity: `start` answers the context it minted, and every later call names the span by it.
+A story or a host given `tracer` or `meter` records the library's spans and metrics (the root README's
+[Telemetry](../../../docs/telemetry.md)) through them; without them it records nothing. The JavaScript tracer owns
+span identity: `start` answers the context it minted, and every later call names the span by it.
 
 | Function | Called | Arguments |
 | --- | --- | --- |
-| `tracer.start(span)` | as the runtime starts a span | `span = { name, kind, parent, links, attributes, at }`: `name` as upstream names it (`Domain.decide Wallet.Debit`), `kind` `"internal" \| "server" \| "client" \| "producer" \| "consumer"`, `parent` a context or `undefined` (a root), `links` `[{ context, attributes }]`, `attributes` by key, `at` the story's clock in epoch ms. Answers the span's context, `{ traceId, spanId, sampled }` |
-| `tracer.attribute(context, key, value)` | as the runtime (or a handler, through the library's `annotate`) sets one | the span's context, the key, the value |
-| `tracer.event(context, name, at, attributes)` | for each event a decide commits | the event's tag, its commit time, `{ "domain.seq": n }` |
-| `tracer.end(context, at, exit)` | once per span | `exit`: `{_tag: "Success"}`, `{_tag: "Failure", error}`, `{_tag: "Defect", defect}` (each a string) or `{_tag: "Interrupted"}` (still open when the run ended) |
-| `meter.add(name, value, attributes)` | for each counter update | upstream's metric name (`domain.commands`), the amount, its attributes (`{ "domain.aggregate": "Wallet", ... }`, string values) |
-| `meter.record(name, value, attributes)` | for each histogram observation | likewise (`domain.lag`, milliseconds) |
+| `tracer.start(span)` | as a span starts | `{ name, kind, parent, links, attributes, at }`, named as upstream names it; answers `{ traceId, spanId, sampled }` |
+| `tracer.attribute(context, key, value)` | as the runtime or a handler sets one | |
+| `tracer.event(context, name, at, attributes)` | for each event a decide commits | |
+| `tracer.end(context, at, exit)` | once per span | `exit`: `Success`, `Failure`, `Defect`, or `Interrupted` when still open as the run ended |
+| `meter.add(name, value, attributes)`, `meter.record(..)` | for each counter update, each histogram observation | upstream's metric name |
 
-An attribute's value is a string, a number (integers too, never a `BigInt`), a boolean, or an array of
-strings (`domain.correlation_ids`). Every order of concurrent work a story explores is recorded, each its
-own traces. A handler is given the span it runs in, for its own annotations to land on: `decide`'s and a
-decision's `cx.span`, a query's `cx.span`, and `fx.span` in a policy or a saga. If a telemetry
-function throws (or `start` answers something that is not a context), nothing more is forwarded, the spans
-started meanwhile are not recorded (handlers are given none), and the run rejects with that error
-(`code: "CALLBACK"`, `the tracer's start threw: ...`) when the runtime next yields.
+A handler is given the span it runs in, for its own annotations to land on: `cx.span` in `decide` and a query,
+`fx.span` in a policy or saga. A telemetry function that throws stops all forwarding, and the run rejects with its
+error (`CALLBACK`).
 
-- `options.parentSpan` (a context the tracer knows): the span the story runs in (the library's
-  `Story::continuing`). What its steps start continues it: a `When`'s send, a query, a rewrite, a
-  compaction; a saga run a `Start` step starts links to it. Without it each starts a trace of its own.
-- **Blocks that observe themselves** (the library's `SagaSpec::observes_runs` and
-  `OperationAdapter::observing`). A saga given `observesRuns: true` traces and counts each run
-  itself, as upstream's `Saga.toLayer` does: the runtime records no `Domain.saga` span and no `domain.runs`
-  for it, and its `run` reads what started the run from `cause`. What the run sends inside its own span goes
-  through `fx.within`, and `fx.span` is `undefined`. An adapter given as `{ call, observesCalls: true }`
-  traces and counts each call itself, as upstream's `ExternalSystem.toLayer` does: the runtime records no
-  `Domain.external` span and no `domain.external.calls` for its calls, and `call` is given the span of the
-  task making the call, for its own span to continue. A stubbed call is still recorded by the runtime.
+`options.parentSpan` is the span the story runs in, as upstream's runs in the test's current span: what its steps
+start continues it. A handler that opens a span of its own makes its requests through `fx.within(span)`.
 
+Upstream traces two blocks inside their own implementations: a saga's run (`Saga.toLayer`'s `observeRun`) and an
+external system's operations (`ExternalSystem.toLayer`'s `observeOps`). A shim that runs those implementations
+says so, so nothing is recorded twice: a saga given `observesRuns: true` gets no `Domain.saga` span and no
+`domain.runs` from the runtime, and its `run` reads what started it from `cause`; <!-- test: src/dynamic/binding/tests/telemetry/observing.rs::a_saga_that_observes_its_runs_is_told_its_cause_and_the_runtime_records_no_run --> an adapter given as
+`{ call, observesCalls: true }` gets no `Domain.external` span and no `domain.external.calls`, and `call(args, span)`
+is given the span of the task making the call. <!-- test: src/dynamic/binding/tests/telemetry/observing.rs::an_adapter_that_observes_its_calls_runs_in_the_callers_span --> A stubbed call is still recorded by the runtime. <!-- test: src/dynamic/binding/tests/telemetry/observing.rs::a_stubbed_operation_is_recorded_by_the_runtime -->

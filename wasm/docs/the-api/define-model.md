@@ -92,20 +92,6 @@ defineModel({
 });
 ```
 
-A model the library's definition checks refuse throws `INVALID` with its `DefinitionError` (`the model M is not
-well defined:` and one line per problem), with upstream's text: among them, two blocks called by one name (an
-aggregate and a view, a stream named like either, a query named like any of them or like an aggregate's command:
-`Two entities are named 'X'`, upstream's `DuplicateName`), a query that waits for a projection, view or stream the
-model does not hold (`Q waits for R, which is not in the Domain`, upstream's `UnknownWait`), and a policy or
-projection whose `on` names an event none of its sources emits (`Policy P: none of S emits 'E'`, upstream's
-`NoEmitter`: an aggregate emits its `events` (anything without them), a view its `events`, or without them what it
-takes from its sources). The binding itself checks only a definition's shape; the rest is the library's, so two
-blocks of a kind named alike (`two views are named V`), a command two blocks decide, a source a view, policy or
-projection names that the model lacks (a name is the view's of that name, or else an aggregate's: `the policy P
-reacts to S, which is not an aggregate of the model`), a decision's read of an aggregate the model lacks (`the
-decision D reads: the model M has no aggregate A`), a stream a projection writes that the model lacks, and a
-rewrite or compaction of an aggregate the model lacks are among its problems too. Nothing
-waits: every read is caught up as soon as a command returns, so `waitsFor` is checked and changes no answer. A view's `evolve` or `emit` routes that its `keyOf` does not name are refused too,
-as `defineModel` reads them (`Totals.evolve.Incremented.theirs has no matching route in keyOf.Incremented`,
-upstream's `UnmatchedRoute`).
-
+The binding checks a definition's shape; every other check is the library's, the one a typed model gets, so a
+model it refuses throws `INVALID` with its `DefinitionError`, one line per problem, in upstream's words. Nothing
+waits: every read is caught up as soon as a command returns, so `waitsFor` is checked and changes no answer.

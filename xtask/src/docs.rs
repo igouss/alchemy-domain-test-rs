@@ -75,39 +75,49 @@ pub(crate) fn blocks(files: &[String], listed: &Listed) -> Fallible<(Found, usiz
 /// The table of `xtask/expected.toml` that pins each guide's size, in bytes.
 const SIZES: &str = "guides";
 
-/// The guides outside the directories of guides.
-const GUIDES: [&str; 6] = [
-    "README.md",
-    "CONTRIBUTING.md",
-    "wasm/README.md",
-    "xtask/README.md",
-    "xtask/traced.md",
-    "conformance/README.md",
+/// The markdown files that are not guides, each a file or a directory (ending in `/`), with why.
+/// Every other markdown file of the tree is a guide.
+pub(crate) const NOT_GUIDES: [(&str, &str); 3] = [
+    ("CHANGELOG.md", "a history, which grows by design"),
+    ("conformance/RESULTS.md", "the record of a conformance run, kept as that run left it"),
+    ("conformance/docs/results/", "the record of a conformance run, kept as that run left it"),
 ];
 
-/// The directories each markdown page of which is a guide.
-const GUIDE_DIRS: [&str; 2] = ["docs", "docs/prover"];
-
-fn is_guide(file: &str) -> bool {
-    let in_dir =
-        Path::new(file).parent().is_some_and(|dir| GUIDE_DIRS.iter().any(|d| dir == Path::new(d)));
-    GUIDES.contains(&file) || (in_dir && has_extension(file, "md"))
+/// Whether the entry `path` of `NOT_GUIDES` names `file`.
+fn names(path: &str, file: &str) -> bool {
+    if path.ends_with('/') { file.starts_with(path) } else { file == path }
 }
 
-/// Each guide is at most the bytes its pin in `[guides]` says, each has a pin, and each pin is
-/// a guide's: what fails that, then each guide under its pin, and how many guides there are.
-pub(crate) fn sizes(files: &[String]) -> Fallible<(Found, Found, usize)> {
+/// The guides found, and the markdown files `NOT_GUIDES` names.
+pub(crate) struct Guides {
+    pub(crate) guides: usize,
+    pub(crate) not_guides: usize,
+}
+
+/// Each markdown file is a guide or one `NOT_GUIDES` names, and each of its entries names one;
+/// each guide is at most the bytes its pin in `[guides]` says, each has a pin, and each pin is a
+/// guide's: what fails that, then each guide under its pin, and how many files there are of each.
+pub(crate) fn sizes(files: &[String]) -> Fallible<(Found, Found, Guides)> {
     let pins = Expected::read()?.table(SIZES)?;
-    let guides: Vec<&str> =
-        files.iter().map(String::as_str).filter(|file| is_guide(file)).collect();
+    let (not_guides, guides): (Vec<&str>, Vec<&str>) = files
+        .iter()
+        .map(String::as_str)
+        .filter(|file| has_extension(file, "md"))
+        .partition(|file| NOT_GUIDES.iter().any(|(path, _)| names(path, file)));
     let (mut found, mut under) = (Found::new(), Found::new());
+    for (path, _) in NOT_GUIDES {
+        if !not_guides.iter().any(|file| names(path, file)) {
+            found.push(format!("NOT_GUIDES in xtask/src/docs.rs names {path}, which no markdown file is: take it out"));
+        }
+    }
     let path = expected::PATH;
     for guide in &guides {
         let bytes = i64::try_from(std::fs::metadata(root()?.join(guide))?.len())?;
         match pins.get(*guide) {
             None => found.push(format!(
                 "{guide} is {bytes} bytes and has no pin: a new guide adds one to [{SIZES}] in {path}, in \
-                 the same commit"
+                 the same commit, and a file that is no guide is named in NOT_GUIDES in xtask/src/docs.rs, \
+                 with why"
             )),
             Some(&pin) if bytes > pin => found.push(format!(
                 "{guide} is {bytes} bytes, pinned {pin}: a guide that grows raises its pin in {path}, in \
@@ -122,7 +132,7 @@ pub(crate) fn sizes(files: &[String]) -> Fallible<(Found, Found, usize)> {
     for pinned in pins.keys().filter(|pinned| !guides.contains(&pinned.as_str())) {
         found.push(format!("{SIZES}.\"{pinned}\" in {path} pins no guide: take it out"));
     }
-    Ok((found, under, guides.len()))
+    Ok((found, under, Guides { guides: guides.len(), not_guides: not_guides.len() }))
 }
 
 /// The line number and the info string of each code block's opening fence.

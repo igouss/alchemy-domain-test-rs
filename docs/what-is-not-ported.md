@@ -8,12 +8,11 @@ What upstream has that the port does not is in one of three lists:
   planned. They are missing, not shortcuts taken in what is ported.
 - [Not applicable to a Rust test library](not-ported-not-applicable.md): what serves a deployed application
   rather than its tests: transports, front ends, platforms, deploys and production keys.
-- [Rust idioms](not-ported-rust-idioms.md): what the port does the way Rust does it, or where it differs on purpose.
+- [Rust idioms and deliberate differences](not-ported-rust-idioms.md): what the port does the way Rust does it, or where it
+  differs on purpose.
 
-Every case of upstream's tests in scope passes on the wasm runtime, or is traced to the Rust tests that pin it,
-to a phrase of one of the lists, or both (`conformance/traced/`); a file every case of which is not ported for one
-reason is traced whole (`conformance/upstream.toml`). `cargo xtask gates full` holds each phrase to exactly one list,
-and a planned one to exactly one step of the plan, and counts the cases each list and each step holds
+Every case of upstream's tests in scope passes on the wasm runtime, or is traced to the Rust tests that pin it, to
+a phrase of one of the lists, or both, and `cargo xtask gates full` holds each phrase to exactly one list
 ([xtask/traced.md](../xtask/traced.md)).
 
 Of upstream's definition checks (DefinitionError.ts), those with something to check here are ported: at build

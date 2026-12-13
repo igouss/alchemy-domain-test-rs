@@ -1,6 +1,6 @@
 Up: [What is not ported](what-is-not-ported.md)
 
-## Rust idioms
+## Rust idioms and deliberate differences
 
 What the port does the way Rust does it, or where it differs on purpose.
 
@@ -17,12 +17,14 @@ What the port does the way Rust does it, or where it differs on purpose.
   named by its type's `NAME`.
 - **Declarations given as thunks** (a model or a block whose props are functions, for modules that import each
   other): a Rust model is built once, from values, and Rust modules that use each other compile.
-- **The command's target names its instance**: a `Cx` carries the command id, the version and the time, and
-  no stream (the command's target names its instance).
+- **A `Cx` carries the command id, the version and the time**, and no stream (the command's target names its instance).
 - **Time**: a typed story's `advance` takes a `Duration`; a dynamic one keeps upstream's texts. A host has one
   clock.
 - **Numbers**: an `Int` overflow or a division by zero dies with its own message, and a JavaScript number past
   ±(2^53−1) is refused at the wasm boundary.
+- **A sealed value in a proof is sealed**: any subject and any value of `T`, as the runtime seals what a command
+  carries before `decide` sees it, so a command that leaves a plain one in the state is not proved. Upstream's
+  prover takes a sealed value's `{subject, box}` as two strings.
 - **A host is single-threaded**, as the runtime is: work at once is futures awaited together
   (`effects::all`), and decisions sent at once commit one at a time. <!-- test: tests/platform/host/racing.rs::transfers_sent_at_once_never_overdraw -->
 - **The search runs the code.** The port's prover reads Rust (the `prove` feature), and its search runs the

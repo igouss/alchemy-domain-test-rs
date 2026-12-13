@@ -87,7 +87,8 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
 - Apache-2.0. MSRV 1.95. Features: `derive` (on by default), `prove` (the prover, with z3) and `wasm` (the JavaScript binding).
 - `cargo xtask gates` runs every check the repository holds a change to; CONTRIBUTING.md says what each one pins.
 - The crate's documentation opens with a model, a story and a verification; the guides in `docs/` say why the pieces are as they are and how they fit, each with a worked example run as a doctest.
+- `cargo xtask gates` pins the size of every markdown file but this changelog and the conformance run's record, so a guide that grows does so by a committed choice.
 
 ### Differences from upstream
 
-See [docs/differences-from-upstream.md](docs/differences-from-upstream.md).
+See [docs/what-is-not-ported.md](docs/what-is-not-ported.md) and [docs/beyond-upstream.md](docs/beyond-upstream.md).

@@ -98,8 +98,16 @@ fn check(tier: Tier, gate: &mut Gate) -> Fallible<()> {
     )?;
     gate.record(
         "guide-sizes",
-        docs::sizes(&files).map(|(found, under, guides)| {
-            let mut outcome = counted(found, guides, "guides", "SOUND");
+        docs::sizes(&files).map(|(found, under, counts)| {
+            let mut outcome = counted(found, counts.guides, "guides", "SOUND");
+            let named: Vec<String> =
+                docs::NOT_GUIDES.iter().map(|(path, why)| format!("{path}: {why}")).collect();
+            outcome.detail = format!(
+                "not guides={} ({}), {}",
+                counts.not_guides,
+                named.join("; "),
+                outcome.detail
+            );
             outcome.problems.extend(under);
             outcome
         }),
