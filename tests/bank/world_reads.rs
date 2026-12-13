@@ -44,9 +44,9 @@ fn a_rule_reads_what_views_emitted_stream_entries_and_the_clock() {
         .run()
         .expect_err("each read finds what breaks its rule");
     let standing = |name| {
-        (not.report.rules.iter())
-            .find(|rule| rule.id == RuleId::new("Reads", name))
-            .map(|rule| rule.standing)
+        not.report()
+            .rule(&RuleId::new("Reads", name))
+            .map(alchemy_domain_test::verify::Rule::standing)
     };
     for name in ["NoLargeMovementIsEmitted", "NoBalanceCardIsWritten", "TheClockStandsStill"] {
         assert_eq!(standing(name), Some(Standing::Broken), "{name}: {not}");

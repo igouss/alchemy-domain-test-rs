@@ -2,8 +2,7 @@
 //! compact nothing, on its model (`customers`).
 
 use alchemy_domain_test::driver::InMemory;
-use alchemy_domain_test::host::NotRewritten;
-use alchemy_domain_test::host::{Caller, Due, RewriteError};
+use alchemy_domain_test::host::{Caller, Due, HostError};
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::projection::{Rewrites, Rewritten};
 use alchemy_domain_test::rewrite::{InvariantBroken, RewriteOptions, RewriteReceipt};
@@ -121,13 +120,10 @@ fn rewritten_names_a_run_that_never_ran() {
     let host = &bank.host;
     let ran = host.rewrite(&Account::at("a-1"), forget_sam()).unwrap();
     let receipt = RewriteReceipt { rewrite_id: "elsewhere", ..ran };
-    assert_eq!(
-        host.rewritten(&receipt),
-        Err(NotRewritten::NeverRan {
-            stream: Account::at("a-1").stream(),
-            rewrite_id: "elsewhere",
-        })
-    );
+    let Err(HostError::NeverRan { stream, rewrite_id }) = host.rewritten(&receipt) else {
+        panic!("no run under the id ran");
+    };
+    assert_eq!((stream, rewrite_id.as_str()), (Account::at("a-1").stream(), "elsewhere"));
 }
 
 /// Upstream: Rewrite.test.ts "a rewrite that breaks an invariant changes nothing"
@@ -138,7 +134,7 @@ fn a_rewrite_that_breaks_an_invariant_changes_nothing() {
     let host = &bank.host;
     let before = bank.stored("a-1");
     let refused = host.rewrite(&Account::at("a-1"), Overdraw).unwrap_err();
-    let RewriteError::InvariantBroken(broken) = refused else {
+    let HostError::InvariantBroken(broken) = refused else {
         panic!("expected InvariantBroken, got {refused:?}");
     };
     assert_eq!(
@@ -383,10 +379,12 @@ fn rewritten_answers_untaken_with_the_failures_when_a_projection_fails_taking_th
     let receipt = host.rewrite_with(&a1, forget_sam(), by, &Caller::new()).unwrap();
 
     let failures = host.failures();
-    assert_eq!(
-        host.rewritten(&receipt),
-        Err(NotRewritten::Untaken { stream: a1.stream(), rewrite_id: "forget-1", failures })
-    );
+    let Err(HostError::Untaken { stream, rewrite_id, failures: untaken }) =
+        host.rewritten(&receipt)
+    else {
+        panic!("the rewrite was not taken");
+    };
+    assert_eq!((stream, rewrite_id.as_str(), untaken), (a1.stream(), "forget-1", failures));
     assert_eq!(
         host.rewritten(&receipt).unwrap_err().to_string(),
         "the rewrite forget-1 of Account/a-1 was not taken: projection Fussy ← rewritten Opened (Account/a-1#1) died: the owners table is read-only."

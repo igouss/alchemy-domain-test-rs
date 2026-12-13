@@ -44,11 +44,7 @@ fn rule<'a>(
     report: &'a alchemy_domain_test::verify::Report,
     id: &RuleId,
 ) -> &'a alchemy_domain_test::verify::Rule {
-    report
-        .rules
-        .iter()
-        .find(|rule| rule.id == *id)
-        .unwrap_or_else(|| panic!("no rule {id} in {report}"))
+    report.rule(id).unwrap_or_else(|| panic!("no rule {id} in {report}"))
 }
 
 // ---------------------------------------------------------------- a ledger every rule of which is proved
@@ -133,5 +129,5 @@ fn moves() -> Result<Verify, DefinitionError> {
 }
 
 fn rule_standing(report: &alchemy_domain_test::verify::Report, id: &RuleId) -> Standing {
-    rule(report, id).standing
+    rule(report, id).standing()
 }

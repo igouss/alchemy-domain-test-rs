@@ -83,13 +83,13 @@ Verify::new(&InMemory::new(accounts))
 It runs every sequence of up to `depth` commands (default 2) with every answer given for each stubbed call, then
 seeded random walks with random orders of concurrent work, letting the clock run out after each. <!-- test: tests/verification/upstream/walks.rs::verifying_a_model_walks_it_unless_told_not_to --> <!-- test: tests/verification/upstream/verify.rs::a_broken_rule_fails_with_the_sequence_as_a_story --> <!-- test: tests/verification/upstream/walks.rs::the_same_seed_walks_the_same_way --> <!-- test: tests/verification/upstream/eventually.rs::a_rule_false_along_the_way_holds_in_the_end --> <!-- test: tests/verification/upstream/walks.rs::a_rule_one_order_of_two_reactions_breaks_is_found_by_walks_and_not_by_the_search --> It looks for
 every rule, and stops at none: a failure prints each rule broken with the shortest sequence found that breaks it
-(`Rule::story`), as the steps of a story, the start of a regression test: each step a `story::ScriptStep`, which
+(`Breach::script`, of `Rule::breach`), as the steps of a story, the start of a regression test: each step a `story::ScriptStep`, which
 prints itself as the story's code. <!-- test: tests/verification/upstream/verify.rs::a_broken_rule_fails_with_the_sequence_as_a_story --> <!-- test: tests/stories/orders/verifying.rs::verify_finds_the_sequence_that_breaks_a_rule --> <!-- test: src/story/script/tests.rs::each_step_prints_as_the_code_of_a_story --> What ends the search early (a saga that dies, the model's code that panics)
-is `Report::stopped`: the `ModelProperty` broken, and its own story. <!-- test: src/verify/tests/deaths.rs::a_death_a_sequence_reaches_fails_the_verification_with_the_shortest_story_to_it --> <!-- test: src/verify/tests/deaths.rs::a_saga_that_dies_stops_the_search_with_its_own_story --> The story pastes into a `#[test] #[story]`
+is `Report::stopped`: the rule broken (of a `RuleKind` such as `NeverDies`), and its own story. <!-- test: src/verify/tests/deaths.rs::a_death_a_sequence_reaches_fails_the_verification_with_the_shortest_story_to_it --> <!-- test: src/verify/tests/deaths.rs::a_saga_that_dies_stops_the_search_with_its_own_story --> The story pastes into a `#[test] #[story]`
 fn and runs once the driver is added (see "Stories"): a command refused is followed by its `.rejected(..)`, and
 each step by what it committed on each instance (`.then(..)`), a decision's step on each instance it recorded on, as
 upstream's story is. <!-- test: tests/verification/decisions/verifying.rs::a_step_that_breaks_a_decisions_rule_is_found_with_its_story --> <!-- test: tests/stories/orders/verifying.rs::verify_finds_the_sequence_that_breaks_a_rule --> <!-- test: tests/verification/upstream/verify.rs::a_broken_rule_fails_with_the_sequence_as_a_story --> <!-- test: tests/verification/upstream/verify.rs::a_command_refused_on_the_way_prints_with_its_rejection -->
-(A report holds each command, event, state and answer as its `Debug` text, since it is `Send + Sync` and spans every aggregate's types; the
+(A report holds each command, event, state and answer as its `Debug` text, since it spans every aggregate's types; the
 value itself is what `Verify` sends.)
 `act(c).at(t)` sends a command at a time: the search moves its clock to `t` first (a `.clock(..)` step), unless
 it is past `t` already. <!-- test: tests/verification/todo/conformance.rs::the_shortest_divergence_from_the_model_is_a_story_of_what_the_model_answers --> <!-- test: tests/verification/todo/conformance.rs::an_act_at_a_time_already_past_moves_no_clock_and_is_sent -->
@@ -116,7 +116,7 @@ the state they would leave breaks one of its aggregate's invariants, nothing of 
 defect. <!-- test: tests/verification/enforced_invariants/stories.rs::with_the_option_the_command_that_would_break_one_fails_its_step --> <!-- test: tests/verification/enforced_invariants/hosts.rs::a_send_that_would_break_one_is_a_defect_and_commits_nothing --> <!-- test: tests/verification/enforced_invariants/stories.rs::a_decision_commits_on_no_instance_when_it_would_break_one -->
 
 ```rust
-# use alchemy_domain_test::host::{Host, SendError};
+# use alchemy_domain_test::host::{Host, HostError};
 # use alchemy_domain_test::prelude::*;
 # use std::convert::Infallible;
 # #[derive(Clone, Debug, PartialEq, Message)]
@@ -162,7 +162,7 @@ let failed = Story::new()
 assert_eq!(failed.reason(), "When: Spend would leave Purse/p-1 breaking its invariant 'NeverNegative'");
 
 let host = Host::builder(purses()).enforce_invariants().build()?;
-let Err(SendError::Defect(defect)) = host.send(Spend { purse: "p-1", amount: 30 }) else {
+let Err(HostError::Defect(defect)) = host.send(Spend { purse: "p-1", amount: 30 }) else {
     panic!("the command is a defect");
 };
 # assert_eq!(defect.message(), "Spend would leave Purse/p-1 breaking its invariant 'NeverNegative'");
@@ -171,7 +171,7 @@ let Err(SendError::Defect(defect)) = host.send(Spend { purse: "p-1", amount: 30 
 ```
 
 Every command is held to them, whoever sends it: a story's `when` fails, a host's `send` answers
-`SendError::Defect`, and a policy's reaction, a saga run or a scheduled command that sent it dies with the defect
+`HostError::Defect`, and a policy's reaction, a saga run or a scheduled command that sent it dies with the defect
 (which fails a story unless a step asserts it). <!-- test: tests/verification/enforced_invariants/stories.rs::with_the_option_the_command_that_would_break_one_fails_its_step --> <!-- test: tests/verification/enforced_invariants/hosts.rs::a_send_that_would_break_one_is_a_defect_and_commits_nothing --> <!-- test: tests/verification/enforced_invariants/stories.rs::a_command_a_policy_sends_is_held_to_them --> <!-- test: tests/verification/enforced_invariants/hosts.rs::a_scheduled_command_dies_with_the_defect --> A decision is held to the invariants of every instance it records
 on, and commits on none of them when one would break. <!-- test: tests/verification/enforced_invariants/hosts.rs::a_decision_that_would_break_one_commits_on_no_instance --> An instance a command records nothing on is not checked. <!-- test: tests/verification/enforced_invariants/stories.rs::a_command_that_records_nothing_on_an_illegal_instance_commits -->
 Not held to them: the history a `given` places (a story may build an illegal state on purpose; the next command

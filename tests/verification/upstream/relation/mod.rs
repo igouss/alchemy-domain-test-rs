@@ -8,19 +8,17 @@ use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::story::ScriptStep;
 use alchemy_domain_test::verify::Unproved;
-use alchemy_domain_test::verify::{Report, Rule, RuleId, RuleKind, Standing};
+use alchemy_domain_test::verify::{Breach, Report, Rule, RuleId, RuleKind, Standing};
 use club::*;
 use std::convert::Infallible;
 
 fn rule<'a>(report: &'a Report, id: &RuleId) -> &'a Rule {
-    (report.rules.iter())
-        .find(|rule| rule.id == *id)
-        .unwrap_or_else(|| panic!("no rule {id} in {report}"))
+    report.rule(id).unwrap_or_else(|| panic!("no rule {id} in {report}"))
 }
 
 /// The commands of a rule's story, by name.
 fn commands(rule: &Rule) -> Vec<&str> {
-    (rule.story.iter().flatten())
+    (rule.breach().and_then(Breach::script).into_iter().flatten())
         .filter_map(ScriptStep::command)
         .filter_map(|command| command.split([' ', '(']).next())
         .collect()
@@ -43,8 +41,8 @@ fn relations_each_sides_decisions_keep_are_checked() {
             (rule_id("ATakenSeatHasItsMember"), RuleKind::Relation, Standing::Checked),
         ]
     );
-    for rule in &report.rules {
-        assert!(matches!(rule.unproved, Some(Unproved::Relation)), "{report}");
+    for rule in report.rules() {
+        assert!(matches!(rule.unproved(), Some(Unproved::Relation)), "{report}");
     }
     assert_snapshot!("relations_each_sides_decisions_keep_are_checked", report.to_string());
 }
@@ -56,10 +54,10 @@ fn a_relation_is_checked_and_asking_for_it_to_be_proved_fails() {
     let verify = || Verify::new(&InMemory::new(vague())).commands(joins_and_leaves());
     let report = verify().walks(20, 12).run().expect("the relation holds");
     let id = RuleId::new("Vague", "ASeatedMembersSeatIsTaken");
-    assert_eq!(rule(&report, &id).standing, Standing::Checked);
+    assert_eq!(rule(&report, &id).standing(), Standing::Checked);
     let not =
         verify().walks(0, 0).require_proved([id]).run().expect_err("a relation is not proved");
-    assert_snapshot!("a_relation_is_checked_and_asking_for_it_to_be_proved_fails", not.message);
+    assert_snapshot!("a_relation_is_checked_and_asking_for_it_to_be_proved_fails", not.message());
 }
 
 /// Mirrors "a relation one decision breaks fails with the commands that
@@ -72,12 +70,12 @@ fn a_relation_one_decision_breaks_fails_with_the_commands_that_break_it() {
         .walks(20, 12)
         .run()
         .expect_err("a seat is cleared from under its member");
-    let broken = rule(&not.report, &RuleId::new("Careless", "AMemberIsInTheirSeat"));
-    assert_eq!(broken.standing, Standing::Broken);
+    let broken = rule(not.report(), &RuleId::new("Careless", "AMemberIsInTheirSeat"));
+    assert_eq!(broken.standing(), Standing::Broken);
     assert_eq!(commands(broken), ["JoinClub", "ClearSeat"]);
     assert_snapshot!(
         "a_relation_one_decision_breaks_fails_with_the_commands_that_break_it",
-        not.message
+        not.message()
     );
 }
 
@@ -165,8 +163,8 @@ fn an_aggregates_own_command_that_breaks_a_relation_is_found_by_the_search() {
         .walks(20, 12)
         .run()
         .expect_err("a bench empties itself under its member");
-    let broken = rule(&not.report, &RuleId::new("Park", "AMemberIsOnTheirBench"));
-    assert_eq!(broken.standing, Standing::Broken);
+    let broken = rule(not.report(), &RuleId::new("Park", "AMemberIsOnTheirBench"));
+    assert_eq!(broken.standing(), Standing::Broken);
     assert_eq!(commands(broken), ["SitDown", "Vacate"]);
-    assert!(matches!(broken.unproved, Some(Unproved::Relation)), "{not}");
+    assert!(matches!(broken.unproved(), Some(Unproved::Relation)), "{not}");
 }

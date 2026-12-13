@@ -11,7 +11,7 @@ mod revisions;
 mod sagas;
 
 use crate::block::StreamRef;
-use crate::host::{BuildError, Caller, Host};
+use crate::host::{Caller, Host, HostError};
 use crate::telemetry::SpanContext;
 use crate::wasm::adapters;
 use crate::wasm::def::{Defined, ModelDef};
@@ -95,9 +95,9 @@ pub(crate) fn create(defined: &Defined, options: &JsValue) -> Result<JsHost, JsV
     Ok(JsHost {
         def: def.clone(),
         host: RefCell::new(Some(Rc::new(built.map_err(|unbuilt| match unbuilt {
-            BuildError::Faulted(fault) => js::error_of(&fault),
+            HostError::Faulted(fault) => js::error_of(&fault),
             // Its handlers, as they were built, refuse the model.
-            BuildError::Refused(error) => js::invalid(error),
+            refused => js::invalid(refused),
         })?))),
         telemetry,
     })

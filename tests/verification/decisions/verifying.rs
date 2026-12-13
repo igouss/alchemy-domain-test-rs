@@ -22,13 +22,13 @@ fn verify_runs_a_decisions_command_like_any_other() {
         ])
         .run()
         .expect("the model keeps its rules");
-    let conserved = (report.rules.iter())
-        .find(|rule| rule.id == RuleId::new("TransferMoney", "MoneyIsConserved"))
+    let conserved = report
+        .rule(&RuleId::new("TransferMoney", "MoneyIsConserved"))
         .expect("the transfer's rule is in the report");
-    assert_eq!(conserved.kind, RuleKind::DecisionTransition);
-    assert_eq!(conserved.standing, Standing::Checked);
-    assert_eq!(conserved.seen, 827);
-    assert!(matches!(conserved.unproved, Some(Unproved::Decision)));
+    assert_eq!(conserved.kind(), RuleKind::DecisionTransition);
+    assert_eq!(conserved.standing(), Standing::Checked);
+    assert_eq!(conserved.seen(), 827);
+    assert!(matches!(conserved.unproved(), Some(Unproved::Decision)));
 }
 
 /// The transfers, verified against the lock `file` in `mode`.
@@ -58,9 +58,9 @@ fn a_decisions_rule_is_locked_as_it_is_written() {
     std::fs::write(&file, locked.replace(conserved, "total(step.after()) <= total(step.before())"))
         .expect("the lock is written");
     let not = transfers_locked(&file, LockMode::Check).expect_err("the rule changed");
-    assert_snapshot!("a_decisions_rule_is_locked_as_it_is_written_changed", not.message);
-    let relocked =
-        transfers_locked(&file, LockMode::Update).unwrap_or_else(|not| panic!("{not}")).relocked;
+    assert_snapshot!("a_decisions_rule_is_locked_as_it_is_written_changed", not.message());
+    let report = transfers_locked(&file, LockMode::Update).unwrap_or_else(|not| panic!("{not}"));
+    let relocked = report.relocked();
     assert_eq!(
         relocked,
         [
@@ -154,7 +154,10 @@ fn a_step_that_breaks_a_decisions_rule_is_found_with_its_story() {
         .commands([act(PayWithFee { from: "a", to: "b", amount: 1 })])
         .run()
         .expect_err("a fee is not conserved");
-    assert_snapshot!("a_step_that_breaks_a_decisions_rule_is_found_with_its_story", failed.message);
+    assert_snapshot!(
+        "a_step_that_breaks_a_decisions_rule_is_found_with_its_story",
+        failed.message()
+    );
 }
 
 /// Who pays: provided by the caller.
@@ -217,11 +220,11 @@ fn a_decisions_rule_reads_the_command_its_events_and_its_context() {
         .commands([act(PayFor { from: "a", to: "b", amount: 3 })])
         .run()
         .expect("each step is what it says");
-    let rule = (report.rules.iter())
-        .find(|rule| rule.id == RuleId::new("PayFor", "EachStepIsWhatItSays"))
+    let rule = report
+        .rule(&RuleId::new("PayFor", "EachStepIsWhatItSays"))
         .expect("the payment's rule is in the report");
-    assert_eq!(rule.standing, Standing::Checked);
-    assert!(rule.seen > 0);
+    assert_eq!(rule.standing(), Standing::Checked);
+    assert!(rule.seen() > 0);
 }
 
 /// Money in a till: nothing takes from it, or its rule is broken.
@@ -275,7 +278,7 @@ fn an_aggregates_rule_is_held_to_what_a_decision_records_with_its_command() {
         .expect_err("a take breaks the till's rule");
     assert_snapshot!(
         "an_aggregates_rule_is_held_to_what_a_decision_records_with_its_command",
-        failed.message
+        failed.message()
     );
 }
 
@@ -338,14 +341,13 @@ fn a_transition_reads_the_events_a_step_recorded() {
         .walks(0, 0)
         .run()
         .expect("a drop records one event a step");
-    let rule = (dropped.rules.iter()).find(|rule| rule.id == one_event).expect("the jar's rule");
-    assert_eq!(rule.standing, Standing::Checked);
+    let rule = dropped.rule(&one_event).expect("the jar's rule");
+    assert_eq!(rule.standing(), Standing::Checked);
     let poured = Verify::new(&jars())
         .commands([act(Drop { jar: "j" }), act(Pour { jar: "j" })])
         .walks(0, 0)
         .run()
         .expect_err("a pour records two events in one step");
-    let rule =
-        (poured.report.rules.iter()).find(|rule| rule.id == one_event).expect("the jar's rule");
-    assert_eq!(rule.standing, Standing::Broken);
+    let rule = poured.report().rule(&one_event).expect("the jar's rule");
+    assert_eq!(rule.standing(), Standing::Broken);
 }

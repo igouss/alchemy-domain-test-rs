@@ -5,15 +5,15 @@
 //! aggregate's invariant whose text changed. Every rule is kept as it is
 //! written here too ([`rule!`](crate::rule)), and one whose text changed, but
 //! for what a formatter changes, fails. Rust cannot run old source again, so
-//! an aggregate's invariant or transition a prover reads is kept as what it
-//! *means* too: the formulas the prover gives ([`Prover::meanings`]), which it
-//! reads back to ask whether the rules now allow a state the locked one
-//! refuses. A rewrite that means the same is kept; one that means less fails.
+//! with the feature `prove`, an aggregate's invariant or transition a prover reads is kept as
+//! what it *means* too: the formulas the prover gives, which it reads back to ask whether the
+//! rules now allow a state the locked one refuses. A rewrite that means the same is kept; one
+//! that means less fails.
 
 mod file;
 
-use super::prover::Prover;
-use super::{RuleId, RuleKind};
+use super::RuleKind;
+use super::proving::{Provers, Reader, readings};
 use crate::model::ModelDef;
 use file::{Entry, kind_word, read_lock, render, write};
 use std::collections::BTreeMap;
@@ -59,42 +59,12 @@ impl LockMode {
     }
 }
 
-/// A rule a prover reads.
-struct Reader<'a> {
-    prover: &'a dyn Prover,
-    rule: &'static str,
-    meaning: String,
-}
-
-/// Each rule a prover reads, by the name a report gives it (the text the
-/// file keys it by), and each one a prover cannot read, with why: that one
-/// is kept as it is written only.
-fn readings(
-    provers: &[Box<dyn Prover>],
-) -> (BTreeMap<String, Reader<'_>>, BTreeMap<String, String>) {
-    let mut read = BTreeMap::new();
-    let mut unread = BTreeMap::new();
-    for prover in provers {
-        for (rule, meaning) in prover.meanings() {
-            let name = RuleId::new(prover.aggregate(), rule).to_string();
-            match meaning {
-                Ok(meaning) => {
-                    read.insert(name, Reader { prover: &**prover, rule, meaning });
-                }
-                Err(reason) => {
-                    unread.insert(name, reason);
-                }
-            }
-        }
-    }
-    (read, unread)
-}
-
-/// One rule held against its entry in the file.
+/// One rule held against its entry in the file, and the provers that read the rules.
 struct Held<'a> {
     name: &'a str,
     short: &'a str,
     update: bool,
+    provers: &'a Provers,
 }
 
 impl Held<'_> {
@@ -104,32 +74,28 @@ impl Held<'_> {
         entry: &Entry,
         current: &Entry,
         next: &mut BTreeMap<String, Entry>,
-        reader: Option<&Reader<'_>>,
+        reader: Option<&Reader>,
         unread: Option<&str>,
     ) -> Option<String> {
-        let Held { name, short, update } = *self;
+        let Held { name, short, update, provers } = *self;
         let mut relock = || {
             next.insert(name.to_string(), current.clone());
         };
         let fallen = if entry.kind == current.kind {
             match (&entry.meaning, reader) {
-                (Some(locked), Some(reader)) if *locked == reader.meaning => {
+                (Some(locked), Some(reader)) if locked == reader.meaning() => {
                     if !entry.written_as(current) {
                         relock();
                     }
                     return None;
                 }
-                (Some(locked), Some(reader)) => match reader.prover.compare(reader.rule, locked) {
-                    Ok(None) => {
+                (Some(locked), Some(reader)) => match reader.holds_to(provers, name, short, locked)
+                {
+                    Ok(()) => {
                         relock();
                         return None;
                     }
-                    Ok(Some(state)) => format!(
-                        "{name} says less than the rule locked in {short}: {state} passes it now, and the locked rule refuses it"
-                    ),
-                    Err(reason) => format!(
-                        "{name} changed, and is not known to say as much as the rule locked in {short}: {reason}"
-                    ),
+                    Err(fallen) => fallen,
                 },
                 (Some(_), None) => match unread {
                     Some(reason) => format!(
@@ -196,12 +162,7 @@ pub(super) struct Locked {
 
 /// Hold the rules as they are against the ones the file keeps, and say each
 /// way they fall short; write the file unless under CI.
-pub(super) fn locking(
-    file: &Path,
-    mode: LockMode,
-    model: &ModelDef,
-    provers: &[Box<dyn Prover>],
-) -> Locked {
+pub(super) fn locking(file: &Path, mode: LockMode, model: &ModelDef, provers: &Provers) -> Locked {
     let short = file
         .file_name()
         .map_or_else(|| file.display().to_string(), |name| name.to_string_lossy().into_owned());
@@ -218,7 +179,9 @@ pub(super) fn locking(
     };
     let update = mode == LockMode::Update;
     let ci = mode == LockMode::Ci;
-    let (read, unread) = readings(provers);
+    let (readers, unread) = readings(provers);
+    let read: BTreeMap<&str, &Reader> =
+        readers.iter().map(|(name, reader)| (name.as_str(), reader)).collect();
     let now = entries_now(model, &read);
     let kept = models.remove(&model.name).unwrap_or_default();
     let mut fallen: Vec<String> = Vec::new();
@@ -236,12 +199,12 @@ pub(super) fn locking(
             continue;
         };
         next.insert(name.clone(), entry.clone());
-        let held = Held { name, short: &short, update };
+        let held = Held { name, short: &short, update, provers };
         if let Some(line) = held.compare(
             entry,
             current,
             &mut next,
-            read.get(name),
+            read.get(name.as_str()).copied(),
             unread.get(name).map(String::as_str),
         ) {
             fallen.push(line);
@@ -285,11 +248,11 @@ pub(super) fn locking(
 
 /// Each rule as it is now, by the name the file keys it by: as it is written, and with what it
 /// means when a prover reads it.
-fn entries_now(model: &ModelDef, read: &BTreeMap<String, Reader<'_>>) -> BTreeMap<String, Entry> {
+fn entries_now(model: &ModelDef, read: &BTreeMap<&str, &Reader>) -> BTreeMap<String, Entry> {
     (model.written())
         .map(|(id, kind, source)| {
             let name = id.to_string();
-            let meaning = read.get(&name).map(|reader| reader.meaning.clone());
+            let meaning = read.get(name.as_str()).map(|reader| reader.meaning().to_string());
             (name, Entry { kind, source: source.to_string(), meaning })
         })
         .collect()

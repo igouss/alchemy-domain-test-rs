@@ -7,17 +7,29 @@ use crate::runtime::{Inner, Moment};
 use crate::story::{ScriptStep, Sending};
 use std::collections::HashMap;
 
-use super::{ModelProperty, Stopped};
+use super::RuleKind;
+
+/// What every model keeps, broken by a sequence: the search stops there.
+pub(super) struct Stopped {
+    pub(super) kind: RuleKind,
+    pub(super) detail: String,
+    pub(super) steps: Vec<ScriptStep>,
+    /// How many commands the sequence sent.
+    pub(super) commands: usize,
+}
 
 impl Stopped {
-    /// What every model keeps, broken by the sequence that did `trace`.
-    pub(super) fn new(
-        property: ModelProperty,
-        detail: impl Into<String>,
-        trace: &[Did],
-    ) -> Stopped {
-        Stopped { property, detail: detail.into(), story: steps(trace) }
+    /// What every model keeps, of `kind`, broken by the sequence that did `trace`.
+    pub(super) fn new(kind: RuleKind, detail: impl Into<String>, trace: &[Did]) -> Stopped {
+        Stopped { kind, detail: detail.into(), steps: steps(trace), commands: commands(trace) }
     }
+}
+
+/// How many commands a sequence that did `trace` sent.
+pub(super) fn commands(trace: &[Did]) -> usize {
+    (trace.iter())
+        .filter(|did| matches!(did, Did::Sent(..) | Did::Died { sending: Some(_), .. }))
+        .count()
 }
 
 /// The steps of a story that do what a sequence did, each step followed by

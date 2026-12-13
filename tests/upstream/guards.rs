@@ -88,9 +88,9 @@ fn gaps() -> Result<InMemory, DefinitionError> {
 fn a_command_that_takes_the_state_out_of_its_range_is_not_proved() {
     let proof = Prove::new(Gap).run();
     let fits: Vec<_> =
-        (proof.fits.commands.iter()).map(|row| (row.command, row.verdict.label())).collect();
+        (proof.fits().commands.iter()).map(|row| (row.command, row.verdict.label())).collect();
     assert_eq!(fits, [("Copy", "proved"), ("Lower", "violated")], "{proof}");
-    let Verdict::Violated(found) = &proof.fits.commands[1].verdict else { panic!("{proof}") };
+    let Verdict::Violated(found) = &proof.fits().commands[1].verdict else { panic!("{proof}") };
     // Upstream's solver leaves { a: -1, b: 0 }; z3 here picks b = 37.
     assert_eq!(found.after, "GapState { a: -1, b: 37 }");
     // No command breaks the invariant from a state in the range, and still it is not proved.
@@ -106,8 +106,8 @@ fn a_command_that_takes_the_state_out_of_its_range_is_not_proved() {
         .prove(Prove::new(Gap))
         .run()
         .expect_err("Lower then Copy makes b negative");
-    let broken = rule(&not.report, &RuleId::new("Gap", "BNotNegative"));
-    assert_eq!(broken.standing, Standing::Broken);
+    let broken = rule(not.report(), &RuleId::new("Gap", "BNotNegative"));
+    assert_eq!(broken.standing(), Standing::Broken);
     assert_eq!(commands(broken), ["Lower", "Copy"]);
 }
 
@@ -124,9 +124,9 @@ fn a_rule_only_proved_from_a_state_in_range_is_checked() {
         .run()
         .expect("Copy alone keeps b at zero");
     let checked = rule(&report, &RuleId::new("Gap", "BNotNegative"));
-    assert_eq!(checked.standing, Standing::Checked, "{report}");
+    assert_eq!(checked.standing(), Standing::Checked, "{report}");
     assert!(
-        matches!(checked.unproved, Some(Unproved::Leaves { command: "Lower", .. })),
+        matches!(checked.unproved(), Some(Unproved::Leaves { command: "Lower", .. })),
         "{report}"
     );
     assert_snapshot!("a_rule_only_proved_from_a_state_in_range_is_checked", report.to_string());
@@ -199,6 +199,9 @@ fn a_command_that_is_never_accepted_proves_nothing() {
         .walks(0, 0)
         .run()
         .expect_err("nothing reaches Deny");
-    assert_snapshot!("a_command_that_is_never_accepted_proves_nothing_searched", searched.message);
-    assert_snapshot!("a_command_that_is_never_accepted_proves_nothing_not", not.message);
+    assert_snapshot!(
+        "a_command_that_is_never_accepted_proves_nothing_searched",
+        searched.message()
+    );
+    assert_snapshot!("a_command_that_is_never_accepted_proves_nothing_not", not.message());
 }

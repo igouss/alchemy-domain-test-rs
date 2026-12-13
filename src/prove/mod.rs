@@ -1,5 +1,5 @@
-//! Proofs of an aggregate's rules: what `Verify` reports of them ([`Proof`], each rule's
-//! [`Verdict`] against each command), and, with the feature `prove`, the prover that makes them.
+//! Proofs of an aggregate's rules, with the feature `prove`: the prover that makes them, and
+//! what `Verify` reports of them ([`Proof`], each rule's [`Verdict`] against each command).
 //!
 //! The prover, `Prove`, proves an aggregate's rules by running its real `decide`, `evolve` and
 //! rule code symbolically, with z3: the library's own `Aggregate`, `Handles`, `Invariant` and
@@ -19,12 +19,10 @@
 
 mod gap;
 mod proof;
-#[cfg(feature = "prove")]
 mod prover;
 mod verdict;
 
 pub use gap::Gap;
 pub use proof::{CommandProof, Fits, Proof, Row, RuleProof};
-#[cfg(feature = "prove")]
 pub use prover::{EachSymbolicCommand, Limits, Prove, SymbolicCommands, Unsupported};
 pub use verdict::{ContextValue, Counterexample, Death, Site, Verdict};

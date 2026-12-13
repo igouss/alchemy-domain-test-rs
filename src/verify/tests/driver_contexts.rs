@@ -63,10 +63,14 @@ fn each_act_is_sent_with_each_value_given_of_the_context_its_command_declares() 
         .expect_err("kim waves");
     assert_snapshot!(
         "each_act_is_sent_with_each_value_given_of_the_context_its_command_declares",
-        not.message
+        not.message()
     );
-    let breach = (not.report.properties[0].breach.as_ref()).expect("broken");
-    let failed = breach.story.outcome_on(&AppDriver::<Waves>::default()).expect_err("kim waves");
+    let breach = (not.report().rules()[0].breach()).expect("broken");
+    let failed = breach
+        .story()
+        .expect("a driver's breach is a story")
+        .outcome_on(&AppDriver::<Waves>::default())
+        .expect_err("kim waves");
     assert_eq!(failed.reason(), "When: Wave died: kim may not wave");
 }
 
@@ -79,7 +83,7 @@ fn a_command_whose_context_is_given_no_value_fails_the_verification() {
         .expect_err("no one waves");
     assert_snapshot!(
         "a_command_whose_context_is_given_no_value_fails_the_verification",
-        not.message
+        not.message()
     );
 }
 
@@ -139,13 +143,20 @@ fn an_act_whose_command_declares_two_contexts_is_provided_both_as_one_value() {
         .expect_err("the left hand waves");
     assert_snapshot!(
         "an_act_whose_command_declares_two_contexts_is_provided_both_as_one_value",
-        not.message
+        not.message()
     );
-    let breach = (not.report.properties[0].breach.as_ref()).expect("broken");
-    let failed = breach.story.outcome_on(&AppDriver::<BothHands>::default()).expect_err("left");
+    let breach = (not.report().rules()[0].breach()).expect("broken");
+    let failed = breach
+        .story()
+        .expect("a driver's breach is a story")
+        .outcome_on(&AppDriver::<BothHands>::default())
+        .expect_err("left");
     assert_eq!(failed.reason(), "When: WaveHand died: the left hand may not wave");
     let pasted = Story::new().provide((Waver("sam"), Hand("left"))).when(WaveHand);
-    assert_eq!(pasted.to_string(), breach.story.to_string());
+    assert_eq!(
+        pasted.to_string(),
+        breach.story().expect("a driver's breach is a story").to_string()
+    );
     let failed = pasted.outcome_on(&AppDriver::<BothHands>::default()).expect_err("left");
     assert_eq!(failed.reason(), "When: WaveHand died: the left hand may not wave");
 }
@@ -164,9 +175,12 @@ fn the_first_value_of_each_context_is_provided_as_one_value_when_the_story_start
         .walks(0, 0)
         .run()
         .expect_err("the left hand waves");
-    let breach = (not.report.properties[0].breach.as_ref()).expect("broken");
+    let breach = (not.report().rules()[0].breach()).expect("broken");
     let pasted = Story::new().provide((Waver("sam"), Hand("left"))).when(WaveHand);
-    assert_eq!(pasted.to_string(), breach.story.to_string());
+    assert_eq!(
+        pasted.to_string(),
+        breach.story().expect("a driver's breach is a story").to_string()
+    );
     let failed = pasted.outcome_on(&AppDriver::<BothHands>::default()).expect_err("left");
     assert_eq!(failed.reason(), "When: WaveHand died: the left hand may not wave");
 }
@@ -200,7 +214,7 @@ fn more_contexts_than_a_story_carries_as_one_value_fail_the_verification() {
         .expect_err("five contexts");
     assert_snapshot!(
         "more_contexts_than_a_story_carries_as_one_value_fail_the_verification",
-        not.message
+        not.message()
     );
 }
 
@@ -225,7 +239,7 @@ fn a_service_no_command_declares_given_more_than_once_fails_the_verification() {
         .expect_err("which watcher");
     assert_snapshot!(
         "a_service_no_command_declares_given_more_than_once_fails_the_verification",
-        not.message
+        not.message()
     );
 }
 
@@ -312,10 +326,10 @@ fn queries_and_commands_that_declare_none_are_sent_with_the_value_provided_last_
         .walks(0, 0)
         .run()
         .expect_err("kim waves, then calls");
-    let waves = (not.report.properties[0].breach.as_ref()).expect("kim waves");
-    assert_eq!((waves.commands, waves.detail.as_str()), (1, "kim waves"));
-    let calls = (not.report.properties[1].breach.as_ref()).expect("kim calls");
-    assert_eq!((calls.commands, calls.detail.as_str()), (2, "Call died: kim calls"));
+    let waves = (not.report().rules()[0].breach()).expect("kim waves");
+    assert_eq!((waves.commands(), waves.detail()), (1, "kim waves"));
+    let calls = (not.report().rules()[1].breach()).expect("kim calls");
+    assert_eq!((calls.commands(), calls.detail()), (2, "Call died: kim calls"));
 }
 
 /// A story's `provide` replaces what it carried as it runs, on a driver too:
@@ -388,10 +402,13 @@ fn a_value_no_command_declares_is_carried_until_a_command_is_sent_with_its_own()
         .walks(0, 0)
         .run()
         .expect_err("no one watches after sam waves");
-    let breach = (not.report.properties[0].breach.as_ref()).expect("broken");
+    let breach = (not.report().rules()[0].breach()).expect("broken");
     let pasted =
         Story::new().provide(Waver("sam")).when(Wave).replied("sam".to_string()).when(Look);
-    assert_eq!(pasted.to_string(), breach.story.to_string());
+    assert_eq!(
+        pasted.to_string(),
+        breach.story().expect("a driver's breach is a story").to_string()
+    );
     let failed = pasted.outcome_on(&AppDriver::<Watched>::default()).expect_err("no one");
     assert_eq!(failed.reason(), "When: Look died: no one watches");
 }

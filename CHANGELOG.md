@@ -171,12 +171,11 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
   cases each holds) (`conformance/traced/`, one table per upstream file), or is in a file not ported whole; failure texts
   are pinned whole, those of several lines in files (`UPDATE_SNAPSHOTS=1` rewrites them). See CONTRIBUTING.md. The
   planned cases are counted by the step of the plan that ports them, the section of `docs/not-ported-planned.md`
-  their phrase is in. A file the reader of upstream's tests cannot read is traced case by case in a table that lists
-  them by hand (each title a string of the file, a row per call of the helper that makes a case); the files that
-  form cannot list either stay not ported whole, listed `unread`: their cases are not known, and the gate counts
-  them.
+  their phrase is in. A file the reader of upstream's tests cannot read is traced case by case, or stays not ported whole (`unread`).
 - **The todo service's reference model is the example's**: `todo_service::todo_model()` is the event-sourced todo
   list a `Verify::driver` run checks the service against.
+- **One report, one error**: `Verify` returns one `Report` whether it checked a model or a driver, read through
+  methods; a host's calls fail with one `HostError<R>`, the rejection `R` typed. The proof types need `prove`.
 - Apache-2.0. MSRV 1.91. Features: `derive` (on by default; the derive crate depends on syn 3), `prove` (the
   prover, with z3) and `wasm` (the JavaScript binding); the prover and the binding were crates of their own.
 

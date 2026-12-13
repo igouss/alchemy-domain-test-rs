@@ -37,31 +37,31 @@ use std::rc::Rc;
 mod contexts;
 mod driver;
 mod lock;
-pub(crate) mod prover;
 #[cfg(feature = "prove")]
+pub(crate) mod proving;
+#[cfg(not(feature = "prove"))]
+#[path = "without_prover.rs"]
 mod proving;
 mod report;
 mod rule_id;
 mod rules;
 mod run;
-mod search;
+pub(crate) mod search;
 #[cfg(test)]
 mod tests;
 mod trace;
-mod unproved;
 
-pub use driver::{
-    Answered, Breach, DriverReport, Held, NoReference, OfDriver, Property, PropertyReport,
-    Reference,
-};
+pub use driver::OfDriver;
 pub use lock::LockMode;
-pub use report::{ModelProperty, NotVerified, Report, Rule, RuleKind, Standing, Stopped};
+#[cfg(feature = "prove")]
+pub use proving::Deaths;
+pub use proving::Unproved;
+pub use report::{Answered, Breach, NotVerified, Report, Rule, RuleKind, Standing};
 pub use rule_id::RuleId;
 pub use search::Found;
-pub use unproved::Unproved;
 
 use contexts::Contexts;
-use prover::Prover;
+use proving::Provers;
 use search::{Bounds, Verifiable};
 
 /// A command callers can send: one letter of the sequences `Verify` runs.
@@ -105,22 +105,6 @@ impl PartialEq for Action {
     fn eq(&self, other: &Action) -> bool {
         self.sending.command == other.sending.command && self.at == other.at
     }
-}
-
-/// What a command that dies does to a verification: one a prover finds
-/// dying (an overflow, say) from a state the invariants allow, on inputs the
-/// real code confirms. A death a sequence the search runs reaches fails the
-/// verification whatever this says: the model's code never dies is broken.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Deaths {
-    /// Shown in the report, with its counterexample as story steps, and not
-    /// failing the verification by itself: upstream's `Verify`, which takes
-    /// a handler that dies as keeping every rule.
-    #[default]
-    Shown,
-    /// Each fails the verification, as it fails a proof
-    /// ([`Proof::proved`](crate::prove::Proof::proved)) and upstream's `Prove`.
-    Fail,
 }
 
 /// Verifies a model's rules ([`Verify::new`]), or a system behind a
@@ -175,8 +159,7 @@ pub struct OfModel {
     answers: HashMap<OperationKey, Vec<Result<Val, Val>>>,
     /// The values each request context is tried with.
     contexts: Contexts,
-    provers: Vec<Box<dyn Prover>>,
-    deaths: Deaths,
+    provers: Provers,
     require_proved: Vec<RuleId>,
     lock: Option<PathBuf>,
     lock_mode: Option<LockMode>,
@@ -234,7 +217,7 @@ impl<Of: Verifiable> Verify<Of> {
     ///
     /// # Errors
     /// What a sequence breaks, or what of the check was not done.
-    pub async fn run_async(self) -> Result<Of::Report, NotVerified<Of::Report>> {
+    pub async fn run_async(self) -> Result<Report, NotVerified> {
         Of::verify(self).await
     }
 
@@ -242,7 +225,7 @@ impl<Of: Verifiable> Verify<Of> {
     ///
     /// # Errors
     /// As [`run_async`](Self::run_async).
-    pub fn run(self) -> Result<Of::Report, NotVerified<Of::Report>> {
+    pub fn run(self) -> Result<Report, NotVerified> {
         block_on(self.run_async())
     }
 
@@ -268,8 +251,7 @@ impl Verify {
                 config: Rc::new(model.config()),
                 answers: HashMap::new(),
                 contexts: Contexts::default(),
-                provers: Vec::new(),
-                deaths: Deaths::Shown,
+                provers: Provers::none(),
                 require_proved: Vec::new(),
                 lock: None,
                 lock_mode: None,
@@ -293,13 +275,6 @@ impl Verify {
     /// it, as one value: one alone, or their tuple.
     pub fn provide<T: RequestContext>(mut self, value: T) -> Self {
         self.of.contexts.add(value);
-        self
-    }
-
-    /// What a command a prover finds dying does to the verification:
-    /// [`Deaths::Shown`] (the default, as upstream) or [`Deaths::Fail`].
-    pub fn deaths(mut self, deaths: Deaths) -> Self {
-        self.of.deaths = deaths;
         self
     }
 

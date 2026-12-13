@@ -182,7 +182,7 @@ fn verify_tries_each_value_of_a_context_and_its_story_provides_each() {
         .expect_err("guest passes it after sam");
     assert_snapshot!(
         "verify_tries_each_value_of_a_context_and_its_story_provides_each",
-        not.message
+        not.message()
     );
     // Pasted, it writes itself back as it printed, and sends the second pass as guest.
     let pasted = Story::new()
@@ -192,6 +192,6 @@ fn verify_tries_each_value_of_a_context_and_its_story_provides_each() {
         .provide(Operator("guest"))
         .when(Pass)
         .then(&Baton::at("b-1"), [Passed { by: "guest" }]);
-    assert_eq!([pasted.to_string()], printed_stories(&not.message).as_slice());
+    assert_eq!([pasted.to_string()], printed_stories(not.message()).as_slice());
     pasted.check_on(&relay);
 }

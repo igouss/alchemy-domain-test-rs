@@ -77,16 +77,16 @@ fn a_rule_broken_only_from_unreached_states_is_checked_with_the_counterexample()
         .require_proved([RuleId::new("Dial", "InRange")])
         .run()
         .expect_err("InRange is only checked");
-    let rule = rule(&not.report, &RuleId::new("Dial", "InRange"));
-    assert_eq!(rule.standing, Standing::Checked);
+    let rule = rule(not.report(), &RuleId::new("Dial", "InRange"));
+    assert_eq!(rule.standing(), Standing::Checked);
     let Some(Unproved::Verdict { command: "Double", verdict: Verdict::Violated(c) }) =
-        &rule.unproved
+        &rule.unproved()
     else {
         panic!("{not}")
     };
     assert_eq!(c.state, "DialState { level: 541 }");
     assert_snapshot!(
         "a_rule_broken_only_from_unreached_states_is_checked_with_the_counterexample",
-        not.message
+        not.message()
     );
 }

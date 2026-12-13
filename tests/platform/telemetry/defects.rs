@@ -85,7 +85,7 @@ fn an_interrupted_run_ends_its_span_interrupted_and_counts_ok() {
     block_on(host.settle()).unwrap();
     host.interrupt(Holding, "h-1").unwrap();
     block_on(host.settle()).unwrap();
-    assert_eq!(host.status(Holding, "h-1"), Ok(SagaStatus::Interrupted));
+    assert_eq!(host.status(Holding, "h-1").unwrap(), SagaStatus::Interrupted);
     let run = one(&recorder, "Domain.saga Holding");
     assert_eq!(exit(&run), &SpanExit::Interrupted);
     // Upstream's `outcomeOf` finds no failure in an interruption.

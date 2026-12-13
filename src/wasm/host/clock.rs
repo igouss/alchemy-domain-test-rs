@@ -2,7 +2,7 @@
 //! sagas' deaths and its commits.
 
 use super::JsHost;
-use crate::host::SettleError;
+use crate::host::HostError;
 use crate::wasm::js::{self, invalid};
 use crate::wasm::shapes::{self, failed};
 use js_sys::{Array, Promise};
@@ -31,11 +31,12 @@ impl JsHost {
         let at = shapes::time(at, "setClock's time")?;
         Ok(match host.set_clock(at) {
             Ok(()) => shapes::done(),
-            Err(moved_back) => failed(js::object(&[
+            Err(HostError::ClockMovedBack { now, at }) => failed(js::object(&[
                 ("_tag", "ClockMovedBack".into()),
-                ("now", js::int(moved_back.now.millis())?),
-                ("at", js::int(moved_back.at.millis())?),
+                ("now", js::int(now.millis())?),
+                ("at", js::int(at.millis())?),
             ])),
+            Err(error) => return Err(js::defect(error)),
         })
     }
 
@@ -74,9 +75,9 @@ impl JsHost {
         self.driven(Box::pin(async move {
             match host.settle().await {
                 Ok(()) => Ok(JsValue::UNDEFINED),
-                Err(SettleError::Faulted(fault)) => Err(js::error_of(&fault)),
-                Err(looping @ SettleError::DidNotSettle) => Err(js::defect(looping)),
-                Err(reentered @ SettleError::Reentered) => Err(invalid(reentered)),
+                Err(HostError::Faulted(fault)) => Err(js::error_of(&fault)),
+                Err(reentered @ HostError::Reentered) => Err(invalid(reentered)),
+                Err(error) => Err(js::defect(error)),
             }
         }))
     }

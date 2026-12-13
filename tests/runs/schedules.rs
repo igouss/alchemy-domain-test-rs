@@ -1,7 +1,8 @@
 //! Scheduled commands by id: upstream's Schedule.test.ts stories, and what
 //! a policy's `unschedule` answers.
 
-use alchemy_domain_test::effects::{Due, UnscheduleError, UnscheduleErrorKind};
+use alchemy_domain_test::block::StreamRef;
+use alchemy_domain_test::effects::{Due, UnscheduleError};
 use alchemy_domain_test::prelude::*;
 use std::cell::RefCell;
 use std::convert::Infallible;
@@ -70,9 +71,9 @@ fn expiry_of(id: &str) -> String {
     format!("expire:{id}")
 }
 
-/// An unschedule of a hold's expiry that failed so.
-fn expiry(kind: UnscheduleErrorKind, id: &str) -> UnscheduleError {
-    UnscheduleError { kind, stream: Hold::at(id).stream(), command_id: expiry_of(id) }
+/// The instance and id an unschedule of a hold's expiry names.
+fn expiry(id: &str) -> (StreamRef, String) {
+    (Hold::at(id).stream(), expiry_of(id))
 }
 
 /// What each `unschedule` answered, in a run's `Resources`.
@@ -177,7 +178,9 @@ fn a_release_after_the_command_fired_is_still_recorded() {
         .when(ReleaseHold { id: "h-1" })
         .then(&h1, [HoldEvent::Released])
         .resource::<Unscheduled>(|unscheduled| {
-            *unscheduled.0.borrow() == [Err(expiry(UnscheduleErrorKind::AlreadyExecuted, "h-1"))]
+            let (stream, command_id) = expiry("h-1");
+            *unscheduled.0.borrow()
+                == [Err(UnscheduleError::AlreadyExecuted { stream, command_id })]
         })
         .check_on(&holds());
 }
@@ -197,11 +200,15 @@ fn unscheduling_twice_or_what_was_never_scheduled_fails() {
             [HoldEvent::Released, HoldEvent::Placed, HoldEvent::Released, HoldEvent::Released],
         )
         .resource::<Unscheduled>(|unscheduled| {
+            let (stream, command_id) = expiry("h-1");
             *unscheduled.0.borrow()
                 == [
-                    Err(expiry(UnscheduleErrorKind::NotScheduled, "h-1")),
+                    Err(UnscheduleError::NotScheduled {
+                        stream: stream.clone(),
+                        command_id: command_id.clone(),
+                    }),
                     Ok(()),
-                    Err(expiry(UnscheduleErrorKind::AlreadyCancelled, "h-1")),
+                    Err(UnscheduleError::AlreadyCancelled { stream, command_id }),
                 ]
         })
         .check_on(&holds());

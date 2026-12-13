@@ -3,7 +3,7 @@
 use super::JsHost;
 use crate::block::Name;
 use crate::dynamic::Val;
-use crate::host::{CompactError, NotRewritten, RewriteError};
+use crate::host::HostError;
 use crate::rewrite::RewriteReceipt;
 use crate::wasm::js::{self, get};
 use crate::wasm::shapes::{self, failed, ok};
@@ -40,11 +40,11 @@ impl JsHost {
             let caller = self.caller(options, "rewrite")?;
             match host.rewrite_on(&stream, &rewrite, &input, rewrite_options, &caller) {
                 Ok(receipt) => shapes::rewrite_receipt(&receipt).map(ok),
-                Err(RewriteError::InvariantBroken(broken)) => {
+                Err(HostError::InvariantBroken(broken)) => {
                     Ok(failed(shapes::invariant_broken(&broken)))
                 }
-                Err(RewriteError::Defect(defect)) => Err(js::defect(defect)),
-                Err(RewriteError::Faulted(fault)) => Err(js::error_of(&fault)),
+                Err(HostError::Faulted(fault)) => Err(js::error_of(&fault)),
+                Err(error) => Err(js::defect(error)),
             }
         })
     }
@@ -68,12 +68,12 @@ impl JsHost {
         };
         Ok(match host.rewritten(&receipt) {
             Ok(()) => shapes::done(),
-            Err(NotRewritten::NeverRan { stream, rewrite_id }) => failed(js::object(&[
+            Err(HostError::NeverRan { stream, rewrite_id }) => failed(js::object(&[
                 ("_tag", "NeverRan".into()),
                 ("stream", stream.to_string().into()),
                 ("rewriteId", rewrite_id.into()),
             ])),
-            Err(NotRewritten::Untaken { stream, rewrite_id, failures }) => failed(js::object(&[
+            Err(HostError::Untaken { stream, rewrite_id, failures }) => failed(js::object(&[
                 ("_tag", "Untaken".into()),
                 ("stream", stream.to_string().into()),
                 ("rewriteId", rewrite_id.into()),
@@ -85,6 +85,7 @@ impl JsHost {
                         .into(),
                 ),
             ])),
+            Err(error) => return Err(js::defect(error)),
         })
     }
 
@@ -110,9 +111,9 @@ impl JsHost {
             let caller = self.caller(options, "compact")?;
             match host.compact_on(&stream, &compaction, &caller) {
                 Ok(receipt) => shapes::compact_receipt(&receipt).map(ok),
-                Err(CompactError::Lossy(lossy)) => Ok(failed(shapes::compaction_lossy(&lossy))),
-                Err(CompactError::Defect(defect)) => Err(js::defect(defect)),
-                Err(CompactError::Faulted(fault)) => Err(js::error_of(&fault)),
+                Err(HostError::Lossy(lossy)) => Ok(failed(shapes::compaction_lossy(&lossy))),
+                Err(HostError::Faulted(fault)) => Err(js::error_of(&fault)),
+                Err(error) => Err(js::defect(error)),
             }
         })
     }

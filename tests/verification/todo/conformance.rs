@@ -6,7 +6,7 @@ use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::driver::AppDriver;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::query::PageOptions;
-use alchemy_domain_test::verify::{Action, Answered, Found};
+use alchemy_domain_test::verify::{Action, Found};
 use todo_service::*;
 
 /// The commands, the todo added on the first of February.
@@ -37,24 +37,30 @@ fn the_shortest_divergence_from_the_model_is_a_story_of_what_the_model_answers()
     );
     assert_snapshot!(
         "the_shortest_divergence_from_the_model_is_a_story_of_what_the_model_answers",
-        not.message
+        not.message()
     );
-    let breach = (not.report.properties[1].breach.as_ref()).expect("a divergence");
-    assert_eq!((breach.commands, breach.found), (3, Found::Searched));
+    let breach = (not.report().rules()[1].breach()).expect("a divergence");
+    assert_eq!((breach.commands(), breach.found()), (3, Found::Searched));
+    let answered = breach.answered().expect("each side's answer");
     assert_eq!(
-        breach.answered,
-        Some(Answered {
-            asked: "TodoCounts(())",
-            system: "answered Counts { open: -1, done: 2 }",
-            reference: "answered Counts { open: 0, done: 1 }",
-        })
+        (answered.asked(), answered.system(), answered.reference()),
+        (
+            "TodoCounts(())",
+            "answered Counts { open: -1, done: 2 }",
+            "answered Counts { open: 0, done: 1 }",
+        )
     );
 
     // The story holds of the model, and of the service that counts when
     // asked; the store that miscounts fails it where it diverged.
-    breach.story.check_on(&model);
-    breach.story.check_on(&AppDriver::<TodoApp>::new(Storage::Table));
-    let failed = (breach.story)
+    breach.story().expect("a driver's breach is a story").check_on(&model);
+    breach
+        .story()
+        .expect("a driver's breach is a story")
+        .check_on(&AppDriver::<TodoApp>::new(Storage::Table));
+    let failed = breach
+        .story()
+        .expect("a driver's breach is a story")
         .outcome_on(&AppDriver::<TodoApp>::new(Storage::CountedTable))
         .expect_err("it miscounts");
     assert_eq!(failed.step(), 8);
@@ -117,14 +123,14 @@ fn an_act_at_a_time_already_past_moves_no_clock_and_is_sent() {
         .probe(TodoCounts, ())
         .run()
         .expect_err("the store miscounts a second completion");
-    let breach = (not.report.properties[1].breach.as_ref()).expect("a divergence");
+    let breach = (not.report().rules()[1].breach()).expect("a divergence");
     assert_eq!(
-        breach.story.to_string(),
+        breach.story().expect("a driver's breach is a story").to_string(),
         completed_twice(
             "2026-02-01T00:00:00.000Z",
             ".query(TodoCounts, (), Counts { open: 0, done: 1 })"
         ),
         "{not}"
     );
-    breach.story.check_on(&model);
+    breach.story().expect("a driver's breach is a story").check_on(&model);
 }

@@ -39,12 +39,12 @@ let deposit = DepositMoney { account_id: "a-1".into(), amount: Cents::new(500) }
 let receipt = host.send_with(deposit, SendOptions::id("d-1"))?;              // Receipt { reply, commits, events }
 let freeze = FreezeAccount { account_id: "a-1".into(), reason: "kyc".into() };
 let due = host.schedule(freeze, Due::after(an_hour).id("freeze-1"))?;        // ScheduleReceipt { command_id, at }
-host.unschedule(&account, "freeze-1")?;                                       // UnscheduleError names what it was
+host.unschedule(&account, "freeze-1")?;                                       // HostError::Unscheduled names what it was
 block_on(host.settle())?;                                                     // policies, sagas, due commands run
 let (state, version, events) = (host.state(&account)?, host.version(&account)?, host.events(&account)?);  // StoredEvent { seq, event }, with gaps
 let (summary, cards) = (host.view(AccountSummary, "a-1")?, host.entries(AccountCard, "a-1")?);
 let caller = Caller::new().provide(CurrentActor::Customer("sam".into()));
-host.view_as(AccountSummary, "a-1", &caller)?;                                // a client's read, judged: QueryError::Rejected
+host.view_as(AccountSummary, "a-1", &caller)?;                                // a client's read, judged: HostError::Rejected
 host.peek_as(AccountCard, "a-1", &caller)?;
 host.entries_as(AccountCard, "a-1", &caller)?;
 host.query(AccountTotal, sams())?;
@@ -74,7 +74,7 @@ block_on(host.result(ExecuteTransfer, "t-1"))?;                               //
 ```
 
 - **Commands.** `send` and `send_with(command, SendOptions)` take an aggregate's command or a decision's and
-  answer its `Receipt` or a `SendError`: `Rejected` (the command's rejection), `CommandIdReused`,
+  answer its `Receipt` or a `HostError`: `Rejected` (the command's rejection), `CommandIdReused`,
   `NotInModel` (nothing in the model decides it), `Defect` (it died: it was sent without a context it declares, say,
   or what it records would break an invariant the host enforces) or `Faulted`. <!-- test: tests/platform/host/commands.rs::a_rejected_command_is_not_kept_under_its_id --> <!-- test: tests/platform/host/commands.rs::another_command_under_a_used_id_is_refused_and_not_applied --> <!-- test: src/dynamic/binding/tests/hosts.rs::a_name_the_model_does_not_have_is_not_in_it --> <!-- test: tests/platform/host/commands.rs::a_command_sent_without_its_context_answers_a_defect --> <!-- test: tests/verification/enforced_invariants/hosts.rs::a_send_that_would_break_one_is_a_defect_and_commits_nothing --> <!-- test: src/dynamic/binding/tests/hosts.rs::a_host_callbacks_fault_halts_the_host_and_every_later_operation_answers_it --> `SendOptions::id` names the command; without
   one the host derives `host:1`, `host:2`, ... <!-- test: tests/platform/host/commands.rs::an_id_the_host_derived_is_refused_to_another_command --> <!-- test: tests/verification/enforced_invariants/hosts.rs::a_scheduled_command_dies_with_the_defect --> (upstream draws a random one), told apart by its command as a
@@ -98,7 +98,7 @@ block_on(host.result(ExecuteTransfer, "t-1"))?;                               //
   sleeps until `next_wake()`, sets the clock and settles.
 - **Settling.** Nothing a command causes runs until `settle().await`: the policies, saga steps and due commands
   that are ready run in the order they were queued, and the adapters' calls are awaited, until nothing is left
-  to run (upstream's `drain`; `idle` is the same here). <!-- test: tests/platform/host/settling.rs::the_policies_that_are_ready_run_in_the_order_they_were_queued --> <!-- test: src/dynamic/binding/tests/hosts.rs::a_command_by_value_is_decided_its_policy_runs_on_settle_and_everything_reads_by_name --> `SettleError`: `Faulted` (a host callback's fault halts the
+  to run (upstream's `drain`; `idle` is the same here). <!-- test: tests/platform/host/settling.rs::the_policies_that_are_ready_run_in_the_order_they_were_queued --> <!-- test: src/dynamic/binding/tests/hosts.rs::a_command_by_value_is_decided_its_policy_runs_on_settle_and_everything_reads_by_name --> Settling fails with `Faulted` (a host callback's fault halts the
   host, and every later operation that runs model code answers it), `DidNotSettle` (the model kept itself busy
   past the runtime's bound) or `Reentered` (an adapter settled the host from inside a settle). <!-- test: src/dynamic/binding/tests/hosts.rs::a_host_callbacks_fault_halts_the_host_and_every_later_operation_answers_it --> <!-- test: tests/platform/host/settling.rs::a_model_that_keeps_itself_busy_does_not_settle --> <!-- test: tests/platform/host/settling.rs::an_adapter_that_settles_the_host_from_inside_a_settle_is_refused --> `block_on` runs a
   future on the calling thread for an embedder with no executor. <!-- test: tests/platform/host/sagas.rs::starting_a_saga_twice_runs_it_once_and_its_client_reads_the_result --> `result::<S>(key)` waits for a run to end: it

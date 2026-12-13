@@ -1,103 +1,46 @@
-//! `Verify` and the deaths a prover finds, or a sequence reaches: shown, or
-//! failing the verification, each with the shortest story to it.
+//! `Verify` and the deaths a sequence reaches: each fails the verification, with the shortest
+//! story to it.
 
-use super::prover::{Add, Count, dying, stub, verify};
+use super::counting::{Add, Count};
 use crate::prelude::*;
-use crate::prove::{Counterexample, Death, Verdict};
 use crate::snapshot::assert_snapshot;
 use crate::story::ScriptStep;
 use crate::verify::*;
 use alchemy_domain_derive::story;
 use std::convert::Infallible;
 
-/// A death as a prover reports one: `Add` overflows from a large count.
-#[story]
-fn overflow() -> Death {
-    Death {
-        counterexample: Counterexample {
-            state: "Counter { value: 9223372036854775807 }",
-            command: "Add(1)",
-            context: Vec::new(),
-            now: "2026-01-01T00:00:00.000Z",
-            command_id: "\"proof\"",
-            version: "0",
-            events: String::new(),
-            after: String::new(),
-            steps: vec![
-                ScriptStep::Clock("2026-01-01T00:00:00.000Z"),
-                ScriptStep::FromState("Counter { value: 9223372036854775807 }"),
-                ScriptStep::Died {
-                    command: Some("Add(1)"),
-                    defect: "attempt to add with overflow",
-                },
-            ],
-        },
-        defect: "attempt to add with overflow",
-    }
-}
-
-#[test]
-#[story]
-fn a_command_that_dies_is_shown_and_does_not_fail_the_verification_by_default() {
-    let report = verify().proved_by(dying(overflow())).run().unwrap_or_else(|not| panic!("{not}"));
-    // As upstream's Verify: the rule stands as proved, and the death is shown with its story.
-    assert_eq!(report.rules[0].standing, Standing::Proved);
-    let shown = report.to_string();
-    assert_eq!(
-        shown,
-        "  ✓ Count.NonNegative (invariant): proved, looked at 7 times\n  ! Count.Add dies: attempt to add with overflow, on Add(1) from Counter { value: 9223372036854775807 }, a state the rules allow\n      Story::new()\n          .clock(\"2026-01-01T00:00:00.000Z\")\n          // from Counter { value: 9223372036854775807 }, a state the rules allow\n          .when(Add(1))  // dies: attempt to add with overflow\n  8 sequences run"
-    );
-}
-
-#[test]
-#[story]
-fn a_command_that_dies_fails_the_verification_when_deaths_fail_it() {
-    let not = verify()
-        .proved_by(dying(overflow()))
-        .deaths(Deaths::Fail)
-        .run()
-        .expect_err("a death fails it");
-    assert_snapshot!("a_command_that_dies_fails_the_verification_when_deaths_fail_it", not.message);
-    // A proof with no death passes either way.
-    verify()
-        .proved_by(stub(Verdict::Proved))
-        .deaths(Deaths::Fail)
-        .run()
-        .unwrap_or_else(|not| panic!("{not}"));
-}
-
 #[test]
 #[story]
 fn a_death_a_sequence_reaches_fails_the_verification_with_the_shortest_story_to_it() {
     let in_memory = InMemory::new(Model::builder("Counting").aggregate(Count).build().unwrap());
-    // Whatever deaths a prover finds do: this one is the real code's, on a sequence run.
-    for deaths in [Deaths::Shown, Deaths::Fail] {
-        let not = Verify::new(&in_memory)
-            .commands([act(Add(1)), act(Add(i64::MAX))])
-            .deaths(deaths)
-            .walks(0, 0)
-            .run()
-            .expect_err("the second command overflows");
-        assert_snapshot!(
-            "a_death_a_sequence_reaches_fails_the_verification_with_the_shortest_story_to_it",
-            not.message
-        );
-        // Every sequence of one command lives: the first of two that dies is the story.
-        let stopped = not.report.stopped.as_ref().expect("the death stops the search");
-        assert_eq!(stopped.property, ModelProperty::NeverDies, "{not}");
-        assert_eq!(
-            stopped.story,
-            [
+    let not = Verify::new(&in_memory)
+        .commands([act(Add(1)), act(Add(i64::MAX))])
+        .walks(0, 0)
+        .run()
+        .expect_err("the second command overflows");
+    assert_snapshot!(
+        "a_death_a_sequence_reaches_fails_the_verification_with_the_shortest_story_to_it",
+        not.message()
+    );
+    // Every sequence of one command lives: the first of two that dies is the story.
+    let stopped = not.report().stopped().expect("the death stops the search");
+    assert_eq!(stopped.kind(), RuleKind::NeverDies, "{not}");
+    let breach = stopped.breach().expect("a stop is a breach");
+    assert_eq!(
+        breach.script(),
+        Some(
+            &[
                 ScriptStep::When("Add(1)"),
                 ScriptStep::Then { aggregate: "Count", target: "c", events: vec!["1"] },
                 ScriptStep::Died {
                     command: Some("Add(9223372036854775807)"),
                     defect: "attempt to add with overflow",
                 },
-            ],
-            "{not}"
-        );
-    }
+            ][..]
+        ),
+        "{not}"
+    );
+    assert_eq!((breach.commands(), breach.found()), (2, Found::Searched), "{not}");
 }
 
 #[test]
@@ -116,18 +59,20 @@ fn a_death_after_a_command_is_sent_ends_the_story_after_it() {
         .walks(0, 0)
         .run()
         .expect_err("the rule panics");
-    assert_snapshot!("a_death_after_a_command_is_sent_ends_the_story_after_it", not.message);
-    let stopped = not.report.stopped.as_ref().expect("the death stops the search");
+    assert_snapshot!("a_death_after_a_command_is_sent_ends_the_story_after_it", not.message());
+    let stopped = not.report().stopped().expect("the death stops the search");
     assert_eq!(
-        stopped.story,
-        [
-            ScriptStep::When("Add(1)"),
-            ScriptStep::Then { aggregate: "Count", target: "c", events: vec!["1"] },
-            ScriptStep::Died { command: None, defect: "the rule panics\nin two lines" },
-        ],
+        stopped.breach().and_then(Breach::script),
+        Some(
+            &[
+                ScriptStep::When("Add(1)"),
+                ScriptStep::Then { aggregate: "Count", target: "c", events: vec!["1"] },
+                ScriptStep::Died { command: None, defect: "the rule panics\nin two lines" },
+            ][..]
+        ),
         "{not}"
     );
-    assert_eq!(not.report.sequences, 1);
+    assert_eq!(not.report().sequences(), 1);
 }
 
 /// A bell nothing answers: no stub, no adapter.
@@ -176,10 +121,11 @@ fn a_saga_that_dies_stops_the_search_with_its_own_story() {
         .walks(0, 0)
         .run()
         .expect_err("the run rings a bell nothing answers");
-    assert_snapshot!("a_saga_that_dies_stops_the_search_with_its_own_story", not.message);
-    let stopped = not.report.stopped.as_ref().expect("the death stops the search");
-    assert_eq!(stopped.property, ModelProperty::NoSagaDies, "{not}");
+    assert_snapshot!("a_saga_that_dies_stops_the_search_with_its_own_story", not.message());
+    let stopped = not.report().stopped().expect("the death stops the search");
+    assert_eq!(stopped.kind(), RuleKind::NoSagaDies, "{not}");
     let added = ScriptStep::Then { aggregate: "Count", target: "c", events: vec!["1"] };
-    assert_eq!(stopped.story, [ScriptStep::When("Add(1)"), added], "{not}");
-    assert_eq!(not.report.sequences, 1);
+    let script = stopped.breach().and_then(Breach::script);
+    assert_eq!(script, Some(&[ScriptStep::When("Add(1)"), added][..]), "{not}");
+    assert_eq!(not.report().sequences(), 1);
 }

@@ -4,13 +4,10 @@
 //! with the command whose sending did, and a relation is held true of every
 //! choice of its instances.
 
-use super::prover::{Add, stub};
 use crate::dynamic::{AggregateSpec, CommandSpec, Fault, ModelSpec, Related};
 use crate::prelude::*;
-use crate::prove::{Gap, Verdict};
 use crate::snapshot::assert_snapshot;
 use crate::story::DynStory;
-use crate::verify::Unproved;
 use crate::verify::*;
 use alchemy_domain_derive::story;
 
@@ -50,7 +47,7 @@ fn verify_holds_every_commit_to_the_rules_and_a_story_does_not() {
         .walks(0, 0)
         .run()
         .expect_err("the invariant faults");
-    assert_snapshot!("verify_holds_every_commit_to_the_rules_and_a_story_does_not", not.message);
+    assert_snapshot!("verify_holds_every_commit_to_the_rules_and_a_story_does_not", not.message());
 }
 
 #[test]
@@ -72,7 +69,7 @@ fn a_command_that_records_an_undeclared_event_is_not_defined() {
         .walks(0, 0)
         .run()
         .expect_err("the command records an event its aggregate does not declare");
-    assert_snapshot!("a_command_that_records_an_undeclared_event_is_not_defined", not.message);
+    assert_snapshot!("a_command_that_records_an_undeclared_event_is_not_defined", not.message());
 }
 
 #[test]
@@ -94,7 +91,7 @@ fn a_decide_that_faults_ends_the_story_with_the_command_it_was_deciding() {
         .expect_err("deciding faults");
     assert_snapshot!(
         "a_decide_that_faults_ends_the_story_with_the_command_it_was_deciding",
-        not.message
+        not.message()
     );
 }
 
@@ -142,14 +139,14 @@ fn a_relation_over_one_aggregate_twice_is_given_two_instances() {
         .walks(0, 0)
         .run()
         .expect("an odd and an even counter differ");
-    assert_eq!(report.rules[0].kind, RuleKind::Relation);
-    assert_eq!(report.rules[0].standing, Standing::Checked);
+    assert_eq!(report.rules()[0].kind(), RuleKind::Relation);
+    assert_eq!(report.rules()[0].standing(), Standing::Checked);
     let not = Verify::new(&in_memory)
         .commands(bumps(&[1, 3]))
         .walks(0, 0)
         .run()
         .expect_err("two odd counters are alike");
-    assert_snapshot!("a_relation_over_one_aggregate_twice_is_given_two_instances", not.message);
+    assert_snapshot!("a_relation_over_one_aggregate_twice_is_given_two_instances", not.message());
     // The printed story, rewritten as a `DynStory`, runs: a story holds no model to its relations.
     let counter = |id| crate::block::StreamRef::aggregate("Counter", id);
     DynStory::new()
@@ -188,35 +185,4 @@ fn a_story_verify_prints_of_a_model_defined_at_run_time_runs_as_a_dyn_story() {
         .outcome_on(&in_memory)
         .expect_err("the printed story, as a DynStory, faults as Verify's did");
     assert_eq!(halt.to_string(), "a host callback failed: decide threw");
-}
-
-#[test]
-#[story]
-fn a_command_of_a_model_defined_at_run_time_is_covered_by_no_proof() {
-    let count = AggregateSpec::new("Count", Val::new(0_i64), |_, _, _| Ok(()))
-        .invariant(
-            "NonNegative",
-            rule!(|state: &Val| Ok(state.downcast_ref::<i64>().is_some_and(|n| *n >= 0))),
-        )
-        .command(CommandSpec::new(
-            "Add",
-            |_| Ok("c".to_string()),
-            |_, command, _| Ok(Exit::Success(vec![command.clone()])),
-            |state, _, _| Ok(state.clone()),
-        ));
-    let model =
-        ModelSpec::new("Counting").aggregate(count).build().expect("a model of specs builds");
-    let report = Verify::new(&InMemory::new(model))
-        .commands([Action { sending: Sending::named(Val::new(Add(1))), at: None }])
-        .walks(0, 0)
-        .proved_by(stub(Verdict::Proved))
-        .run()
-        .unwrap_or_else(|not| panic!("{not}"));
-    assert_eq!(report.rules[0].standing, Standing::Checked);
-    let gap = Gap::Command { aggregate: "Count", command: "Add".to_string() };
-    assert!(
-        matches!(&report.rules[0].unproved, Some(Unproved::NotCovered(found)) if *found == gap),
-        "{:?}",
-        report.rules[0].unproved
-    );
 }

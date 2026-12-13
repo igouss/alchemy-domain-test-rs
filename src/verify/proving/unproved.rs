@@ -1,10 +1,12 @@
-//! Why a rule no sequence breaks is not proved, as a report says it.
+//! Why a rule no sequence breaks is not proved, with the feature `prove`, as a report says it.
 
 use crate::prove::{Gap, Verdict};
 use crate::story::story_lines;
+use crate::verify::report::only_checked;
 
 /// Why a rule no sequence breaks is not proved.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub enum Unproved {
     /// No prover was given for its aggregate.
     NoProof,
@@ -42,12 +44,8 @@ impl Unproved {
     pub(in crate::verify) fn lines(&self, indent: &str) -> Vec<String> {
         match self {
             Unproved::NoProof => Vec::new(),
-            Unproved::Decision => vec![format!(
-                "{indent}not proved: a decision's rules are only checked (the decision prover is not ported)"
-            )],
-            Unproved::Relation => vec![format!(
-                "{indent}not proved: a relation is only checked (the relation prover is not ported)"
-            )],
+            Unproved::Decision => only_checked(indent, "a decision's rules are", "decision"),
+            Unproved::Relation => only_checked(indent, "a relation is", "relation"),
             Unproved::Initially => vec![format!("{indent}not proved: the initial state breaks it")],
             Unproved::StartsOutside => vec![format!(
                 "{indent}not proved: proved only from a state its type allows, and the initial state is not one"

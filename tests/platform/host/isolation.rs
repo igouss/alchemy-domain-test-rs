@@ -31,8 +31,8 @@ fn two_models_running_the_same_saga_keep_separate_runs() {
     support.start(ExecuteTransfer, "t-1", input(10)).unwrap();
     settle(&sales);
     settle(&support);
-    assert_eq!(block_on(sales.result(ExecuteTransfer, "t-1")), Ok(()));
-    assert_eq!(block_on(support.result(ExecuteTransfer, "t-1")), Ok(()));
+    block_on(sales.result(ExecuteTransfer, "t-1")).unwrap();
+    block_on(support.result(ExecuteTransfer, "t-1")).unwrap();
     assert_eq!((balance(&sales, "alice"), balance(&sales, "bob")), (Int::from(60), Int::from(40)));
     assert_eq!(
         (balance(&support, "alice"), balance(&support, "bob")),

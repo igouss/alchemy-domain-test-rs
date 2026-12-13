@@ -28,17 +28,17 @@ fn a_model_that_keeps_its_rules_by_doing_nothing_fails_on_what_it_says_can_happe
         .run()
         .expect_err("nothing is ever done");
     assert_eq!(
-        standings(&not.report),
+        standings(not.report()),
         [
             (RuleId::new("Shut", "NothingIsLost"), RuleKind::ModelInvariant, Standing::Checked),
             (RuleId::new("Shut", "SomethingIsDone"), RuleKind::Sometimes, Standing::Unreached),
         ]
     );
     assert!(
-        not.message.contains(
+        not.message().contains(
             "Shut.SomethingIsDone (sometimes) is never reached: no sequence run gets there"
         ),
         "{}",
-        not.message
+        not.message()
     );
 }

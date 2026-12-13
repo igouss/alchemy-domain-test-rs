@@ -2,7 +2,7 @@
 //! caller the handler refuses (the bank's ledger queries).
 
 use super::settle;
-use alchemy_domain_test::host::{Caller, Host, QueryError};
+use alchemy_domain_test::host::{Caller, Host, HostError};
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::query::{Page, PageOptions};
 use bank_domain::*;
@@ -55,7 +55,7 @@ fn a_query_refuses_a_caller_its_handler_refuses() {
     let host = sams_ledger();
     let kim = Caller::new().provide(CurrentActor::Customer("kim"));
     let refused = host.query_with(AccountMovements, sams(), &PageOptions::new(), &kim);
-    let Err(QueryError::Rejected(rejection)) = refused else {
+    let Err(HostError::Rejected(rejection)) = refused else {
         panic!("expected the query's rejection, got {refused:?}");
     };
     assert_eq!(rejection, NotYourAccount { account: "a-1" });

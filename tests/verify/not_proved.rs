@@ -97,10 +97,10 @@ fn a_decision_that_reads_the_aggregate_keeps_a_rule_checked() {
         .run()
         .unwrap_or_else(|not| panic!("{not}"));
     let rule = rule(&report, &RuleId::new("Ledger", "NonNegative"));
-    assert_eq!(rule.standing, Standing::Checked, "{report}");
+    assert_eq!(rule.standing(), Standing::Checked, "{report}");
     assert!(
         matches!(
-            &rule.unproved,
+            &rule.unproved(),
             Some(Unproved::NotCovered(Gap::Decision {
                 aggregate: "Ledger",
                 decision
@@ -155,7 +155,7 @@ fn a_context_a_command_declares_needs_a_value_to_verify_with() {
             .prove(Prove::new(Tills))
     };
     let not = tills().run().expect_err("no teller is given");
-    assert_snapshot!("a_context_a_command_declares_needs_a_value_to_verify_with", not.message);
+    assert_snapshot!("a_context_a_command_declares_needs_a_value_to_verify_with", not.message());
     let report =
         tills().provide(Teller { name: "ann" }).run().unwrap_or_else(|not| panic!("{not}"));
     assert_eq!(rule_standing(&report, &RuleId::new("Tills", "NonNegative")), Standing::Proved);
@@ -171,9 +171,9 @@ fn why_a_rule_is_not_proved_names_the_command() {
         .run()
         .unwrap_or_else(|not| panic!("{not}"));
     let rule = rule(&report, &RuleId::new("Labels", "NonNegative"));
-    assert_eq!(rule.standing, Standing::Checked);
+    assert_eq!(rule.standing(), Standing::Checked);
     let Some(Unproved::Verdict { command, verdict: Verdict::NotTranslated { at, reason } }) =
-        &rule.unproved
+        &rule.unproved()
     else {
         panic!("{report}")
     };
@@ -196,5 +196,5 @@ fn a_command_never_accepted_fails_the_verification() {
         .prove(Prove::new(Repairs))
         .run()
         .expect_err("Repair is never accepted");
-    assert_snapshot!("a_command_never_accepted_fails_the_verification", not.message);
+    assert_snapshot!("a_command_never_accepted_fails_the_verification", not.message());
 }

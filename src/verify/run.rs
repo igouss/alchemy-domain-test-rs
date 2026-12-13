@@ -2,27 +2,24 @@
 //! walks, each on a runtime of its own, keeping the shortest sequence found
 //! that breaks each rule. A property every model keeps, broken, stops it.
 
-use crate::host::BuildError;
 use crate::model::ModelRule;
-use crate::runtime::{Moment, Rules, Runtime, Shared, Wiring, new_runtime, refusal, settle};
+use crate::runtime::{
+    Moment, Rules, Runtime, Shared, Unbuilt, Wiring, new_runtime, refusal, settle,
+};
 use crate::story::{Outcome, START, Sending};
 use crate::telemetry::Instruments;
 use std::cell::Cell;
 use std::rc::Rc;
 
 use super::contexts::Declared;
-use super::report::failures;
-use super::rules::required;
+use super::proving;
+use super::report::Ran;
+use super::rules::{failures, required, stopped};
 use super::search::{Done, Finding, Halt, NO_COMMANDS, Picker, Runs, Tally, Verifiable};
-use super::trace::{Did, length, record_commits};
-use super::{
-    Action, Deaths, LockMode, ModelProperty, NotVerified, OfModel, Report, RuleId, RuleKind,
-    Stopped, Verify, lock,
-};
+use super::trace::{Did, Stopped, length, record_commits};
+use super::{Action, LockMode, NotVerified, OfModel, Report, RuleId, RuleKind, Verify, lock};
 
 impl Verifiable for OfModel {
-    type Report = Report;
-
     async fn verify(mut verify: Verify<OfModel>) -> Result<Report, NotVerified> {
         let mut undone: Vec<String> = Vec::new();
         if verify.actions.is_empty() {
@@ -31,42 +28,21 @@ impl Verifiable for OfModel {
         let proofs = verify.proofs(&mut undone);
         undone.extend(verify.unrunnable());
         let mut tally = Tally::default();
-        let mut stopped = None;
+        let mut halted = None;
         if undone.is_empty() {
             let runs =
                 ModelRuns { of: &verify.of, actions: &verify.actions, wiring: verify.wiring() };
             match tally.search(&runs, &verify.bounds).await {
                 Ok(()) => {}
                 Err(Halt::Budget(why)) => undone.push(why),
-                Err(Halt::Stopped(found)) => stopped = Some(found),
+                Err(Halt::Stopped { stop, walk }) => halted = Some((stop, walk)),
             }
         }
 
         let rules = verify.rules(&tally, &proofs);
         let of = &verify.of;
         let model = &of.config.model.0;
-        for proof in &proofs {
-            if model.aggregate(proof.aggregate).is_none() {
-                undone.push(format!(
-                    "a proof is of {}, which is not an aggregate of the model {}",
-                    proof.aggregate, model.name
-                ));
-            }
-            for command in &proof.commands {
-                if command.accepted == Some(false) {
-                    undone.push(format!(
-                        "{}.{} is never accepted: no state the invariants allow lets it record an event",
-                        proof.aggregate, command.command
-                    ));
-                }
-                if let (Deaths::Fail, Some(death)) = (of.deaths, &command.dies) {
-                    undone.push(format!(
-                        "{}.{} dies from a state the rules allow: {}",
-                        proof.aggregate, command.command, death.defect
-                    ));
-                }
-            }
-        }
+        undone.extend(proving::undone(&of.provers, &proofs, model));
         undone.extend(required(&rules, &of.require_proved));
         let mut relocked = Vec::new();
         let mut unread = Vec::new();
@@ -77,9 +53,13 @@ impl Verifiable for OfModel {
             relocked = locked.relocked;
             unread = locked.unread;
         }
-        let report =
-            Report { rules, sequences: tally.sequences, stopped, proofs, relocked, unread };
-        NotVerified::unless(failures(&report, &tally.kept, undone), report)
+        let report = Report {
+            rules,
+            sequences: tally.sequences,
+            stopped: halted.map(|(stop, walk)| stopped(stop, walk, tally.sequences)),
+            ran: Ran::Model { proofs, relocked, unread },
+        };
+        NotVerified::unless(failures(&report, undone), report)
     }
 }
 
@@ -101,7 +81,7 @@ impl Verify {
     fn unrunnable(&self) -> Vec<String> {
         let model = &self.of.config.model.0;
         let refused = match refusal(model) {
-            Err(BuildError::Refused(refused)) => Some(refused.to_string()),
+            Err(Unbuilt::Refused(refused)) => Some(refused.to_string()),
             _ => None,
         };
         let undecided = self.actions.iter().filter_map(|action| {
@@ -149,7 +129,7 @@ impl Runs for ModelRuns<'_> {
         done: &mut Done<Self>,
     ) -> Result<(), Stopped> {
         let rt = new_runtime(self.of.config.model.0.clone(), self.wiring.clone(), START)
-            .map_err(|error| Stopped::new(ModelProperty::Settles, error.to_string(), &[]))?;
+            .map_err(|error| Stopped::new(RuleKind::Settles, error.to_string(), &[]))?;
         let result = self.steps(&rt, length, picks, done).await;
         for (rule, seen) in &rt.state().seen {
             done.look_times(Looked::Held(rule.clone()), *seen);
@@ -158,12 +138,12 @@ impl Runs for ModelRuns<'_> {
     }
 
     /// A panic in the model's code (an overflow, say) ends the sequence: it
-    /// breaks [`ModelProperty::NeverDies`], as upstream's `Verify` finds the
+    /// breaks [`RuleKind::NeverDies`], as upstream's `Verify` finds the
     /// real code failing on a sequence, with the command being sent when it
     /// died, if one was.
     fn died(&self, done: &mut Done<Self>, defect: String) -> Result<(), Stopped> {
         done.trace.push(Did::Died { sending: done.doing.take(), defect: defect.clone() });
-        Err(Stopped::new(ModelProperty::NeverDies, defect, &done.trace))
+        Err(Stopped::new(RuleKind::NeverDies, defect, &done.trace))
     }
 }
 
@@ -190,7 +170,7 @@ impl ModelRuns<'_> {
     ) -> Result<(), Stopped> {
         for _ in 0..1000 {
             if let Err(detail) = settle(rt, picks).await {
-                return Err(Stopped::new(ModelProperty::Settles, detail.to_string(), trace));
+                return Err(Stopped::new(RuleKind::Settles, detail.to_string(), trace));
             }
             let mut inner = rt.state_mut();
             if inner.calls.is_empty() {
@@ -201,7 +181,7 @@ impl ModelRuns<'_> {
                 (self.of.answers).get(&call.operation.key).filter(|answers| !answers.is_empty())
             else {
                 return Err(Stopped::new(
-                    ModelProperty::AnswersEveryCall,
+                    RuleKind::AnswersEveryCall,
                     format!(
                         "{} is stubbed and called, and Verify was given no answers for it: add .answers::<Op>([...])",
                         call.operation.full_name()
@@ -218,7 +198,7 @@ impl ModelRuns<'_> {
             *call.how.slot.borrow_mut() = Some(answer.clone().into());
             inner.wake(call.how.task);
         }
-        Err(Stopped::new(ModelProperty::Settles, "it keeps calling external systems", trace))
+        Err(Stopped::new(RuleKind::Settles, "it keeps calling external systems", trace))
     }
 
     /// Hold the model, settled, against its rules: each rule it breaks is
@@ -232,7 +212,7 @@ impl ModelRuns<'_> {
         let inner = rt.state();
         if let Some(death) = inner.deaths.first() {
             return Err(Stopped::new(
-                ModelProperty::NoSagaDies,
+                RuleKind::NoSagaDies,
                 format!("saga {} run {} died with {}", death.run.saga, death.run.key, death.defect),
                 &done.trace,
             ));
@@ -311,9 +291,9 @@ impl ModelRuns<'_> {
                     // the run: the model did not settle, whatever the command was.
                     done.trace.push(Did::Sent(sending.clone(), None));
                     let rule = if rt.state().fault.is_some() {
-                        ModelProperty::Settles
+                        RuleKind::Settles
                     } else {
-                        ModelProperty::DefinesEveryCommand
+                        RuleKind::DefinesEveryCommand
                     };
                     return Err(Stopped::new(rule, detail, &done.trace));
                 }
@@ -340,7 +320,7 @@ impl ModelRuns<'_> {
         }
         if rt.state().next_due().is_some() {
             return Err(Stopped::new(
-                ModelProperty::ComesToRest,
+                RuleKind::ComesToRest,
                 "it still schedules work after 1000 moves of the clock",
                 &done.trace,
             ));

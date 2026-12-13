@@ -1,7 +1,7 @@
 //! What happened on a host, as upstream's `Control` reads it: its
 //! failures, the saga runs that died, and its commits.
 
-use alchemy_domain_test::host::{Host, SagaError, block_on};
+use alchemy_domain_test::host::{Host, HostError, block_on};
 use alchemy_domain_test::prelude::*;
 use bank_domain::*;
 
@@ -63,10 +63,10 @@ fn a_saga_run_whose_call_dies_is_one_of_the_deaths() {
     assert_eq!(deaths.len(), 1);
     assert_eq!((deaths[0].saga.as_str(), deaths[0].key.as_str()), ("Probe", "p-1"));
     assert_eq!(deaths[0].defect, Defect::new("the fraud check is down"));
-    assert_eq!(
-        block_on(host.result(Probe, "p-1")),
-        Err(SagaError::Died(Defect::new("the fraud check is down")))
-    );
+    let Err(HostError::Died(defect)) = block_on(host.result(Probe, "p-1")) else {
+        panic!("the run died");
+    };
+    assert_eq!(defect, Defect::new("the fraud check is down"));
 }
 
 /// What the fraud check's transport died with.
@@ -86,7 +86,7 @@ fn a_died_run_keeps_the_typed_value_it_died_with() {
         .unwrap();
     host.start(Probe, "p-1", ()).unwrap();
     block_on(host.settle()).unwrap();
-    let Err(SagaError::Died(defect)) = block_on(host.result(Probe, "p-1")) else {
+    let Err(HostError::Died(defect)) = block_on(host.result(Probe, "p-1")) else {
         panic!("the run died");
     };
     // Compared as upstream compares `String(defect)`, read as the value it is.

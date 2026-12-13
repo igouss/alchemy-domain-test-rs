@@ -3,7 +3,7 @@
 //! context, and a command answers once its views have applied it.
 
 use super::settle;
-use alchemy_domain_test::host::{Caller, Host, QueryError, SendOptions};
+use alchemy_domain_test::host::{Caller, Host, HostError, SendOptions};
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::read::{ReadRequest, Validates};
 use alchemy_domain_test::stream::Entry;
@@ -165,8 +165,8 @@ fn a_view_is_read_as_its_validator_judges_the_caller() {
     settle(&host);
     assert_eq!(host.view_as(NoteView, "n-1", &sam).unwrap(), Some(written("hi", "sam")));
     let refused = host.view_as(NoteView, "n-1", &kim);
-    assert!(matches!(refused, Err(QueryError::Rejected(NotYours))), "{refused:?}");
-    let Err(QueryError::Defect(defect)) = host.view_as(NoteView, "n-1", &Caller::new()) else {
+    assert!(matches!(refused, Err(HostError::Rejected(NotYours))), "{refused:?}");
+    let Err(HostError::Defect(defect)) = host.view_as(NoteView, "n-1", &Caller::new()) else {
         panic!("a read without an author dies");
     };
     assert_eq!(
@@ -198,7 +198,7 @@ fn a_validator_reads_what_its_run_resolved() {
     settle(&host);
     assert_eq!(host.view_as(NoteText, "t-1", &kim).unwrap(), Some(written("hi", "sam")));
     let suspended = host.view_as(NoteText, "t-2", &sam);
-    assert!(matches!(suspended, Err(QueryError::Rejected(NotYours))), "{suspended:?}");
+    assert!(matches!(suspended, Err(HostError::Rejected(NotYours))), "{suspended:?}");
 }
 
 /// Upstream: Projection.test.ts "serves a stream through an Api, judged by validate", on the
@@ -220,10 +220,10 @@ fn a_stream_is_peeked_at_and_listed_as_its_validator_judges_the_caller() {
         CardEvent::CardChanged { customer_id: "sam", owner: "sam", balance: 40, frozen: false }
     );
     let refused = host.peek_as(AccountCard, "a-1", &kim);
-    assert!(matches!(refused, Err(QueryError::Rejected(NotOwner))), "{refused:?}");
+    assert!(matches!(refused, Err(HostError::Rejected(NotOwner))), "{refused:?}");
     host.send(DepositMoney { account_id: "a-1", amount: 2 }).unwrap();
     settle(&host);
-    let balances = |caller| -> Result<Vec<Int>, QueryError<NotOwner>> {
+    let balances = |caller| -> Result<Vec<Int>, HostError<NotOwner>> {
         let entries = host.entries_as(AccountCard, "a-1", caller)?;
         Ok(entries
             .into_iter()
@@ -234,9 +234,9 @@ fn a_stream_is_peeked_at_and_listed_as_its_validator_judges_the_caller() {
     };
     assert_eq!(balances(&sam).unwrap(), [Int::new(40), Int::new(42)]);
     assert_eq!(balances(&agent).unwrap().len(), 2);
-    assert!(matches!(balances(&kim), Err(QueryError::Rejected(NotOwner))));
+    assert!(matches!(balances(&kim), Err(HostError::Rejected(NotOwner))));
     let summary = host.view_as(AccountSummary, "a-1", &kim);
-    assert!(matches!(summary, Err(QueryError::Rejected(NotOwner))), "{summary:?}");
+    assert!(matches!(summary, Err(HostError::Rejected(NotOwner))), "{summary:?}");
     // An account no one opened is no one's: anyone reads it, as empty.
     assert_eq!(host.view_as(AccountSummary, "a-9", &kim).unwrap(), None);
 }
@@ -281,7 +281,7 @@ fn a_stream_registered_with_another_validator_is_judged_by_it() {
     );
     let sam = Caller::new().provide(CurrentActor::Customer("sam"));
     let refused = host.peek_as(AccountCard, "a-1", &sam);
-    assert!(matches!(refused, Err(QueryError::Rejected(NotOwner))), "{refused:?}");
+    assert!(matches!(refused, Err(HostError::Rejected(NotOwner))), "{refused:?}");
 }
 
 #[test]
@@ -294,7 +294,7 @@ fn a_read_from_inside_the_model_is_not_judged() {
     host.send_with(open, sam).unwrap();
     settle(&host);
     let refused = host.view_as(AccountSummary, "a-1", &Caller::new());
-    assert!(matches!(refused, Err(QueryError::Rejected(NotOwner))), "{refused:?}");
+    assert!(matches!(refused, Err(HostError::Rejected(NotOwner))), "{refused:?}");
     let summary = host.view(AccountSummary, "a-1").unwrap().expect("a summary");
     assert_eq!(summary.customer_id, Some(Str::new("sam")));
 }

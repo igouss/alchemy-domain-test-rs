@@ -5,8 +5,6 @@ mod report;
 mod runs;
 mod sequence;
 
-pub use report::{Answered, Breach, DriverReport, Held, Property, PropertyReport};
-
 use crate::block::Name;
 use crate::context::RequestContext;
 use crate::driver::Driver;
@@ -16,7 +14,7 @@ use crate::story::{AsProvided, Probe, ProbeCheck, Violation, as_provided};
 
 use super::contexts::Contexts;
 use super::search::{Bounds, Verifiable};
-use super::{NotVerified, Verify};
+use super::{NotVerified, Report, Verify};
 use runs::{Compared, DriverRuns};
 
 impl Verify {
@@ -27,7 +25,8 @@ impl Verify {
             bounds: Bounds::default(),
             of: OfDriver {
                 system: driver,
-                reference: NoReference,
+                reference: (),
+                probes: Vec::new(),
                 contexts: Contexts::default(),
                 invariants: Vec::new(),
             },
@@ -67,13 +66,11 @@ impl Verify {
 ///
 /// A death ends its sequence, as a divergence ends the comparison (the
 /// sequence goes on against the system alone, for its invariants). It
-/// always fails the verification: [`Deaths`](super::Deaths) is about the
-/// deaths a prover finds, and a sequence that reaches one fails a model's
-/// verification whatever it says, as it does here.
+/// always fails the verification, as a death a sequence reaches fails a model's.
 ///
 /// Each property broken is reported with the shortest sequence found that
 /// breaks it, as a [`Story`](crate::story::Story) to paste and run
-/// ([`Breach::story`]): each command with what the system replied, and
+/// ([`Breach::story`](super::Breach::story)): each command with what the system replied, and
 /// the step that fails: the invariant's [`holds`](crate::story::Story::holds),
 /// or the command that died. For a divergence, it says what the reference
 /// answered: it passes against the reference and fails against the system.
@@ -110,10 +107,12 @@ impl Verify {
 /// }
 /// ```
 ///
-/// `Reference` is [`NoReference`], or the [`Reference`] `conforms_to` names.
-pub struct OfDriver<'a, D, Reference = NoReference> {
+/// `Reference` is `()`, or the reference's driver `conforms_to` names.
+pub struct OfDriver<'a, D, Reference = ()> {
     system: &'a D,
     reference: Reference,
+    /// The queries asked of the system and its reference, to compare their answers.
+    probes: Vec<Probed>,
     contexts: Contexts,
     invariants: Vec<Claim>,
 }
@@ -121,24 +120,6 @@ pub struct OfDriver<'a, D, Reference = NoReference> {
 impl<D, Reference> std::fmt::Debug for OfDriver<'_, D, Reference> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("OfDriver").finish_non_exhaustive()
-    }
-}
-
-/// A driver verification with no reference: its invariants, and that the
-/// system never dies.
-#[derive(Clone, Copy, Debug, Default)]
-pub struct NoReference;
-
-/// The reference a driver verification compares the system with, and the
-/// queries it asks of both.
-pub struct Reference<'a, R> {
-    driver: &'a R,
-    probes: Vec<Probed>,
-}
-
-impl<R> std::fmt::Debug for Reference<'_, R> {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Reference").finish_non_exhaustive()
     }
 }
 
@@ -220,30 +201,22 @@ impl<'a, D: Driver> Verify<OfDriver<'a, D>> {
     /// is meant to behave as, say). Every command goes to both, and so does
     /// every clock move; they must answer it the same, as they must each
     /// query given with [`probe`](Verify::probe).
-    pub fn conforms_to<R: Driver>(
-        self,
-        reference: &'a R,
-    ) -> Verify<OfDriver<'a, D, Reference<'a, R>>> {
-        let OfDriver { system, contexts, invariants, .. } = self.of;
+    pub fn conforms_to<R: Driver>(self, reference: &'a R) -> Verify<OfDriver<'a, D, &'a R>> {
+        let OfDriver { system, probes, contexts, invariants, .. } = self.of;
         Verify {
             actions: self.actions,
             bounds: self.bounds,
-            of: OfDriver {
-                system,
-                reference: Reference { driver: reference, probes: Vec::new() },
-                contexts,
-                invariants,
-            },
+            of: OfDriver { system, reference, probes, contexts, invariants },
         }
     }
 }
 
-impl<'a, D: Driver, R: Driver> Verify<OfDriver<'a, D, Reference<'a, R>>> {
+impl<'a, D: Driver, R: Driver> Verify<OfDriver<'a, D, &'a R>> {
     /// Ask the query `Q` of both, on the fresh sessions and after every
     /// command: their answers (or rejections) must be equal. A paged query
     /// answers its first page, at its default size.
     pub fn probe<Q: Query>(mut self, _: Q, input: impl Into<Q::Input>) -> Self {
-        self.of.reference.probes.push(Probed {
+        self.of.probes.push(Probed {
             query: Key::query::<Q>(),
             input: Val::new(input.into()),
             page: None,
@@ -258,7 +231,7 @@ impl<'a, D: Driver, R: Driver> Verify<OfDriver<'a, D, Reference<'a, R>>> {
         input: impl Into<Q::Input>,
         page: PageOptions,
     ) -> Self {
-        self.of.reference.probes.push(Probed {
+        self.of.probes.push(Probed {
             query: Key::query::<Q>(),
             input: Val::new(input.into()),
             page: Some(page),
@@ -268,13 +241,17 @@ impl<'a, D: Driver, R: Driver> Verify<OfDriver<'a, D, Reference<'a, R>>> {
 }
 
 impl<D: Driver, Ref: Compared<D>> Verifiable for OfDriver<'_, D, Ref> {
-    type Report = DriverReport;
-
-    async fn verify(verify: Verify<Self>) -> Result<DriverReport, NotVerified<DriverReport>> {
+    async fn verify(verify: Verify<Self>) -> Result<Report, NotVerified> {
         let of = &verify.of;
-        let compared = of.reference.compared();
-        let runs =
-            DriverRuns::new(of.system, compared, &verify.actions, &of.contexts, &of.invariants);
+        let reference = of.reference.compared();
+        let runs = DriverRuns::new(
+            of.system,
+            reference,
+            &of.probes,
+            &verify.actions,
+            &of.contexts,
+            &of.invariants,
+        );
         runs.verify(&verify.bounds).await
     }
 }

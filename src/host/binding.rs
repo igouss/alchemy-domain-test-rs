@@ -19,8 +19,8 @@ use std::rc::Rc;
 
 use super::revisions::{Compacting, Rewriting};
 use super::{
-    Caller, CompactError, Due, Host, HostBuilder, QueryError, RewriteError, SagaError,
-    SagaExecution, ScheduleError, ScheduleReceipt, SendError, SendOptions, StoredEvent,
+    Caller, Due, Host, HostBuilder, HostError, SagaExecution, ScheduleReceipt, SendOptions,
+    StoredEvent,
 };
 
 impl HostBuilder {
@@ -56,11 +56,9 @@ impl Host {
         &self,
         command: Val,
         options: SendOptions,
-    ) -> Result<Receipt<Val>, SendError<Val>> {
+    ) -> Result<Receipt<Val>, HostError<Val>> {
         let sending = Sending::named(command);
-        self.send_keyed(&sending.key, sending.command, options)
-            .map_err(|error| error.map_rejected(|never| match never {}))?
-            .map_err(SendError::Rejected)
+        self.send_keyed(&sending.key, sending.command, options)?.map_err(HostError::Rejected)
     }
 
     /// Send a command later: see [`Host::schedule_with`].
@@ -72,7 +70,7 @@ impl Host {
         command: Val,
         due: Due,
         caller: &Caller,
-    ) -> Result<ScheduleReceipt, ScheduleError> {
+    ) -> Result<ScheduleReceipt, HostError> {
         let sending = Sending::named(command);
         self.schedule_keyed(&sending.key, sending.command, due, caller)
     }
@@ -127,7 +125,7 @@ impl Host {
         input: &Val,
         page: &PageOptions,
         caller: &Caller,
-    ) -> Result<Val, QueryError<Val>> {
+    ) -> Result<Val, HostError<Val>> {
         self.ask_keyed(&Key::named(query.clone()), input, page, caller)
     }
 
@@ -143,7 +141,7 @@ impl Host {
         input: &Val,
         options: RewriteOptions,
         caller: &Caller,
-    ) -> Result<RewriteReceipt, RewriteError> {
+    ) -> Result<RewriteReceipt, HostError> {
         let rewriting = Rewriting {
             aggregate: stream.origin().name(),
             key: &Key::named(rewrite.clone()),
@@ -164,7 +162,7 @@ impl Host {
         key: &str,
         input: Val,
         span: Option<&SpanContext>,
-    ) -> Result<SagaExecution, NotInModel> {
+    ) -> Result<SagaExecution, HostError> {
         self.start_keyed(&Key::named(saga.clone()), key, input, span)
     }
 
@@ -176,7 +174,7 @@ impl Host {
         &self,
         saga: &Name,
         key: &str,
-    ) -> Result<SagaStatus<Val, Val>, NotInModel> {
+    ) -> Result<SagaStatus<Val, Val>, HostError> {
         let run = self.run_of(&Key::named(saga.clone()), key)?;
         Ok(SagaStatus::held(self.rt.state().sagas.get(&run)))
     }
@@ -185,11 +183,8 @@ impl Host {
     ///
     /// # Errors
     /// Its rejection, its death, its interruption, or the model runs no such saga.
-    pub(crate) async fn result_on(&self, saga: &Name, key: &str) -> Result<Val, SagaError<Val>> {
-        match self.ended(&Key::named(saga.clone()), key).await? {
-            Ok(output) => Ok(output),
-            Err(rejection) => Err(SagaError::Rejected(rejection)),
-        }
+    pub(crate) async fn result_on(&self, saga: &Name, key: &str) -> Result<Val, HostError<Val>> {
+        self.ended(&Key::named(saga.clone()), key).await?.map_err(HostError::Rejected)
     }
 
     /// Complete a signal the run of a saga under a key waits for, or will.
@@ -202,7 +197,7 @@ impl Host {
         key: &str,
         signal: &Name,
         value: Val,
-    ) -> Result<(), NotInModel> {
+    ) -> Result<(), HostError> {
         self.signal_keyed(&Key::named(saga.clone()), key, signal, value)
     }
 
@@ -210,7 +205,7 @@ impl Host {
     ///
     /// # Errors
     /// As [`start_on`](Self::start_on).
-    pub(crate) fn interrupt_on(&self, saga: &Name, key: &str) -> Result<(), NotInModel> {
+    pub(crate) fn interrupt_on(&self, saga: &Name, key: &str) -> Result<(), HostError> {
         self.interrupt_keyed(&Key::named(saga.clone()), key)
     }
 
@@ -239,7 +234,7 @@ impl Host {
         stream: &StreamRef,
         compaction: &Name,
         caller: &Caller,
-    ) -> Result<CompactReceipt, CompactError> {
+    ) -> Result<CompactReceipt, HostError> {
         let compacting = Compacting {
             aggregate: stream.origin().name(),
             key: &Key::named(compaction.clone()),

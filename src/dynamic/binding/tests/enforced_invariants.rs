@@ -3,7 +3,7 @@
 
 use crate::block::StreamRef;
 use crate::dynamic::{AggregateSpec, CommandSpec, Fault, Halt, ModelSpec, Val};
-use crate::host::{Host, SendError, SendOptions};
+use crate::host::{Host, HostError, SendOptions};
 use crate::prelude::*;
 use crate::story::DynStory;
 
@@ -71,7 +71,7 @@ fn a_story_of_a_model_defined_at_run_time_enforces_its_invariants() {
 fn a_host_of_a_model_defined_at_run_time_enforces_its_invariants() {
     let host = Host::builder(tallies()).enforce_invariants().build().expect("the host builds");
     host.send_val(Val::new(Bump { n: 4 }), SendOptions::default()).expect("4 is at most ten");
-    let Err(SendError::Defect(defect)) =
+    let Err(HostError::Defect(defect)) =
         host.send_val(Val::new(Bump { n: 7 }), SendOptions::default())
     else {
         panic!("the send is refused with a defect");

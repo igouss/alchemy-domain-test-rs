@@ -4,7 +4,7 @@
 use alchemy_domain_test::model::{ModelBuilder, World, Written};
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::story::{After, WhiteBox};
-use alchemy_domain_test::verify::ModelProperty;
+use alchemy_domain_test::verify::{Breach, RuleKind};
 use bank_domain::*;
 
 /// Another aggregate that calls itself `Account`, holding the state `Account` holds.
@@ -82,11 +82,14 @@ fn a_rule_that_reads_what_the_model_does_not_hold_dies_of_it() {
             .walks(0, 0)
             .run()
             .expect_err(name);
-        let stopped = not.report.stopped.expect("the rule's death stops the search");
-        assert_eq!(stopped.property, ModelProperty::NeverDies, "{name}");
+        let stopped = not.report().stopped().expect("the rule's death stops the search");
+        assert_eq!(stopped.kind(), RuleKind::NeverDies, "{name}");
         assert_eq!(
-            stopped.detail,
-            format!("the rule Readers.{name} read what the model does not hold: {why}")
+            stopped.breach().map(Breach::detail),
+            Some(
+                format!("the rule Readers.{name} read what the model does not hold: {why}")
+                    .as_str()
+            )
         );
     }
 }

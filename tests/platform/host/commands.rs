@@ -1,7 +1,7 @@
 //! Commands sent through a host under an id (upstream's `InMemory` receipts and Rewrite.test.ts):
 //! a resend answers its first receipt, a reused id is refused, a rejection is not kept.
 
-use alchemy_domain_test::host::{Caller, Host, SendError, SendOptions};
+use alchemy_domain_test::host::{Caller, Host, HostError, SendOptions};
 use alchemy_domain_test::prelude::*;
 use bank_domain::{Balance, Cents, CurrentActor, WithdrawMoney, bank};
 
@@ -32,7 +32,7 @@ fn another_command_under_a_used_id_is_refused_and_not_applied() {
     host.send_with(Deposit { id: "a-1", amount: 100 }, SendOptions::id("d-1")).unwrap();
     let error =
         host.send_with(Deposit { id: "a-1", amount: 5 }, SendOptions::id("d-1")).unwrap_err();
-    let SendError::CommandIdReused(reused) = &error else {
+    let HostError::CommandIdReused(reused) = &error else {
         panic!("expected CommandIdReused, got {error:?}");
     };
     assert_eq!(reused.command_id, "d-1");
@@ -172,7 +172,7 @@ fn a_command_sent_without_its_context_answers_a_defect() {
     let host = Host::builder(bank().unwrap()).build().unwrap();
     sams_account(&host);
     let sent = host.send(withdraw(10));
-    let Err(SendError::Defect(defect)) = sent else {
+    let Err(HostError::Defect(defect)) = sent else {
         panic!("expected a defect, got {sent:?}");
     };
     assert_eq!(

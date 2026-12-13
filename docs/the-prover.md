@@ -77,7 +77,7 @@ pub struct Turn {                         // tests/rules/ranges.rs
 // type Commands = ((OpenAccount, DepositMoney, ..), (DebitTransfer, ..), RecordSettlement); in `impl Aggregate for Account`
 let proof: Proof = Prove::new(Account)  // every command Account lists, each `Symbolic`, sent with
     .run();                                // any value of each request context it declares (its `context`)
-# assert_eq!(proof.aggregate, "Account");
+# assert_eq!(proof.aggregate(), "Account");
 ```
 
 `Verify` runs the same proof beside its search and requires rules to be proved, as upstream's does: see

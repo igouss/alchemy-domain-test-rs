@@ -56,8 +56,8 @@ impl Handles<Turn> for Dial {
 #[story]
 fn an_initial_state_out_of_its_range_proves_nothing() {
     let proof = Prove::new(Dial).run();
-    assert!(!proof.fits.initial, "{proof}");
-    assert!(proof.fits.commands[0].verdict.is_proved(), "{proof}");
+    assert!(!proof.fits().initial, "{proof}");
+    assert!(proof.fits().commands[0].verdict.is_proved(), "{proof}");
     assert!(
         (proof.to_string().lines()).any(|line| line == "    ✗ the initial state is not one"),
         "{proof}"
@@ -70,10 +70,10 @@ fn an_initial_state_out_of_its_range_proves_nothing() {
         .prove(Prove::new(Dial))
         .run()
         .expect("no level is past five");
-    let rule = &report.rules[0];
-    assert_eq!(rule.id, RuleId::new("Dial", "AtMostFive"));
-    assert_eq!(rule.standing, Standing::Checked);
-    assert!(matches!(rule.unproved, Some(Unproved::StartsOutside)), "{report}");
+    let rule = &report.rules()[0];
+    assert_eq!(rule.id(), Some(&RuleId::new("Dial", "AtMostFive")));
+    assert_eq!(rule.standing(), Standing::Checked);
+    assert!(matches!(rule.unproved(), Some(Unproved::StartsOutside)), "{report}");
     assert_snapshot!("an_initial_state_out_of_its_range_proves_nothing", report.to_string());
 }
 
@@ -129,10 +129,10 @@ fn an_initial_state_that_breaks_a_rule_every_command_keeps_proves_it_nothing() {
         .prove(Prove::new(Gauge))
         .run()
         .expect("every reading leaves the gauge at five");
-    let rule = &report.rules[0];
-    assert_eq!(rule.id, RuleId::new("Gauge", "NeverEmpty"));
-    assert_eq!(rule.standing, Standing::Checked);
-    assert!(matches!(rule.unproved, Some(Unproved::Initially)), "{report}");
+    let rule = &report.rules()[0];
+    assert_eq!(rule.id(), Some(&RuleId::new("Gauge", "NeverEmpty")));
+    assert_eq!(rule.standing(), Standing::Checked);
+    assert!(matches!(rule.unproved(), Some(Unproved::Initially)), "{report}");
     assert_snapshot!(
         "an_initial_state_that_breaks_a_rule_every_command_keeps_proves_it_nothing",
         report.to_string()

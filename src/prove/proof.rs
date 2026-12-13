@@ -90,21 +90,51 @@ impl Fits {
 /// What a prover says of one aggregate.
 #[derive(Clone, Debug)]
 pub struct Proof {
-    /// The aggregate's name: `Account`.
-    pub aggregate: &'static str,
-    /// Every command the aggregate lists, in the order listed.
-    pub commands: Vec<CommandProof>,
-    /// Whether the state stays one its type allows.
-    pub fits: Fits,
-    /// What it says of each invariant and transition, against every command.
-    pub rules: Vec<RuleProof>,
-    /// What the proof takes for granted.
-    pub assumptions: Vec<String>,
-    /// How long the whole proof took.
-    pub elapsed: Duration,
+    pub(crate) aggregate: &'static str,
+    pub(crate) commands: Vec<CommandProof>,
+    pub(crate) fits: Fits,
+    pub(crate) rules: Vec<RuleProof>,
+    pub(crate) assumptions: Vec<String>,
+    pub(crate) elapsed: Duration,
 }
 
 impl Proof {
+    /// The aggregate's name: `Account`.
+    #[must_use]
+    pub fn aggregate(&self) -> &'static str {
+        self.aggregate
+    }
+
+    /// Every command the aggregate lists, in the order listed.
+    #[must_use]
+    pub fn commands(&self) -> &[CommandProof] {
+        &self.commands
+    }
+
+    /// Whether the state stays one its type allows.
+    #[must_use]
+    pub fn fits(&self) -> &Fits {
+        &self.fits
+    }
+
+    /// What it says of each invariant and transition, against every command.
+    #[must_use]
+    pub fn rules(&self) -> &[RuleProof] {
+        &self.rules
+    }
+
+    /// What the proof takes for granted.
+    #[must_use]
+    pub fn assumptions(&self) -> &[String] {
+        &self.assumptions
+    }
+
+    /// How long the whole proof took.
+    #[must_use]
+    pub fn elapsed(&self) -> Duration {
+        self.elapsed
+    }
+
     /// The verdict of a rule of the aggregate (by its own name:
     /// `NeverOverdrawn`) against a command, if the proof has both.
     #[must_use]

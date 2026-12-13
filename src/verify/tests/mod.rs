@@ -1,8 +1,7 @@
 //! `Verify`'s own tests: with a stub prover, and over a model defined at
 //! run time.
 
-use crate::verify::{NotVerified, Report};
-
+mod counting;
 mod deaths;
 mod driver;
 mod driver_contexts;
@@ -10,10 +9,7 @@ mod driver_contexts;
 mod dynamic;
 mod lock_mode;
 mod model_lock;
+#[cfg(feature = "prove")]
 mod prover;
-
-const _: () = {
-    const fn shared<T: Send + Sync>() {}
-    shared::<Report>();
-    shared::<NotVerified>();
-};
+#[cfg(feature = "prove")]
+mod prover_deaths;

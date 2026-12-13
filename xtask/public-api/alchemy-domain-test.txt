@@ -464,21 +464,27 @@ pub trait alchemy_domain_test::driver::Sends<C: alchemy_domain_test::aggregate::
 pub fn alchemy_domain_test::driver::Sends::send(&mut self, C, &alchemy_domain_test::model::Services) -> impl core::future::future::Future<Output = alchemy_domain_test::message::Exit<<C as alchemy_domain_test::aggregate::Command>::Reply, <C as alchemy_domain_test::aggregate::Command>::Rejection>>
 pub type alchemy_domain_test::driver::DriverFuture<'a, T> = core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = T> + 'a)>>
 pub mod alchemy_domain_test::effects
-pub enum alchemy_domain_test::effects::UnscheduleErrorKind
-pub alchemy_domain_test::effects::UnscheduleErrorKind::AlreadyCancelled
-pub alchemy_domain_test::effects::UnscheduleErrorKind::AlreadyExecuted
-pub alchemy_domain_test::effects::UnscheduleErrorKind::NotScheduled
-impl alchemy_domain_test::effects::UnscheduleErrorKind
-pub fn alchemy_domain_test::effects::UnscheduleErrorKind::tag(self) -> &'static str
-impl core::clone::Clone for alchemy_domain_test::effects::UnscheduleErrorKind
-pub fn alchemy_domain_test::effects::UnscheduleErrorKind::clone(&self) -> Self
-impl core::cmp::Eq for alchemy_domain_test::effects::UnscheduleErrorKind
-impl core::cmp::PartialEq for alchemy_domain_test::effects::UnscheduleErrorKind
-pub fn alchemy_domain_test::effects::UnscheduleErrorKind::eq(&self, &Self) -> bool
-impl core::fmt::Debug for alchemy_domain_test::effects::UnscheduleErrorKind
-pub fn alchemy_domain_test::effects::UnscheduleErrorKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Copy for alchemy_domain_test::effects::UnscheduleErrorKind
-impl core::marker::StructuralPartialEq for alchemy_domain_test::effects::UnscheduleErrorKind
+pub enum alchemy_domain_test::effects::UnscheduleError
+pub alchemy_domain_test::effects::UnscheduleError::AlreadyCancelled
+pub alchemy_domain_test::effects::UnscheduleError::AlreadyCancelled::command_id: alloc::string::String
+pub alchemy_domain_test::effects::UnscheduleError::AlreadyCancelled::stream: alchemy_domain_test::block::StreamRef
+pub alchemy_domain_test::effects::UnscheduleError::AlreadyExecuted
+pub alchemy_domain_test::effects::UnscheduleError::AlreadyExecuted::command_id: alloc::string::String
+pub alchemy_domain_test::effects::UnscheduleError::AlreadyExecuted::stream: alchemy_domain_test::block::StreamRef
+pub alchemy_domain_test::effects::UnscheduleError::NotScheduled
+pub alchemy_domain_test::effects::UnscheduleError::NotScheduled::command_id: alloc::string::String
+pub alchemy_domain_test::effects::UnscheduleError::NotScheduled::stream: alchemy_domain_test::block::StreamRef
+impl core::clone::Clone for alchemy_domain_test::effects::UnscheduleError
+pub fn alchemy_domain_test::effects::UnscheduleError::clone(&self) -> Self
+impl core::cmp::Eq for alchemy_domain_test::effects::UnscheduleError
+impl core::cmp::PartialEq for alchemy_domain_test::effects::UnscheduleError
+pub fn alchemy_domain_test::effects::UnscheduleError::eq(&self, &Self) -> bool
+impl core::error::Error for alchemy_domain_test::effects::UnscheduleError
+impl core::fmt::Debug for alchemy_domain_test::effects::UnscheduleError
+pub fn alchemy_domain_test::effects::UnscheduleError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for alchemy_domain_test::effects::UnscheduleError
+pub fn alchemy_domain_test::effects::UnscheduleError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for alchemy_domain_test::effects::UnscheduleError
 pub struct alchemy_domain_test::effects::Due
 impl alchemy_domain_test::effects::Due
 pub fn alchemy_domain_test::effects::Due::after(core::time::Duration) -> alchemy_domain_test::effects::Due
@@ -544,10 +550,53 @@ pub fn alchemy_domain_test::effects::ScheduleReceipt::eq(&self, &Self) -> bool
 impl core::fmt::Debug for alchemy_domain_test::effects::ScheduleReceipt
 pub fn alchemy_domain_test::effects::ScheduleReceipt::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for alchemy_domain_test::effects::ScheduleReceipt
-pub struct alchemy_domain_test::effects::UnscheduleError
-pub alchemy_domain_test::effects::UnscheduleError::command_id: alloc::string::String
-pub alchemy_domain_test::effects::UnscheduleError::kind: alchemy_domain_test::effects::UnscheduleErrorKind
-pub alchemy_domain_test::effects::UnscheduleError::stream: alchemy_domain_test::block::StreamRef
+pub async fn alchemy_domain_test::effects::all<F: core::future::future::Future>(impl core::iter::traits::collect::IntoIterator<Item = F>) -> alloc::vec::Vec<<F as core::future::future::Future>::Output>
+pub async fn alchemy_domain_test::effects::join<A: core::future::future::Future, B: core::future::future::Future>(A, B) -> (<A as core::future::future::Future>::Output, <B as core::future::future::Future>::Output)
+pub async fn alchemy_domain_test::effects::race<F: core::future::future::Future>(impl core::iter::traits::collect::IntoIterator<Item = F>) -> <F as core::future::future::Future>::Output
+pub mod alchemy_domain_test::host
+#[non_exhaustive] pub enum alchemy_domain_test::host::HostError<R>
+pub alchemy_domain_test::host::HostError::ClockMovedBack
+pub alchemy_domain_test::host::HostError::ClockMovedBack::at: alchemy_domain_test::time::Timestamp
+pub alchemy_domain_test::host::HostError::ClockMovedBack::now: alchemy_domain_test::time::Timestamp
+pub alchemy_domain_test::host::HostError::CommandIdReused(alchemy_domain_test::aggregate::CommandIdReused)
+pub alchemy_domain_test::host::HostError::Defect(alchemy_domain_test::message::Defect)
+pub alchemy_domain_test::host::HostError::DidNotSettle
+pub alchemy_domain_test::host::HostError::Died(alchemy_domain_test::message::Defect)
+pub alchemy_domain_test::host::HostError::Faulted(alchemy_domain_test::host::Fault)
+pub alchemy_domain_test::host::HostError::Interrupted
+pub alchemy_domain_test::host::HostError::InvariantBroken(alchemy_domain_test::rewrite::InvariantBroken)
+pub alchemy_domain_test::host::HostError::Lossy(alchemy_domain_test::rewrite::CompactionLossy)
+pub alchemy_domain_test::host::HostError::NeverRan
+pub alchemy_domain_test::host::HostError::NeverRan::rewrite_id: alloc::string::String
+pub alchemy_domain_test::host::HostError::NeverRan::stream: alchemy_domain_test::block::StreamRef
+pub alchemy_domain_test::host::HostError::NotInModel(alchemy_domain_test::model::NotInModel)
+pub alchemy_domain_test::host::HostError::Reentered
+pub alchemy_domain_test::host::HostError::Refused(alchemy_domain_test::model::DefinitionError)
+pub alchemy_domain_test::host::HostError::Rejected(R)
+pub alchemy_domain_test::host::HostError::Unscheduled(alchemy_domain_test::effects::UnscheduleError)
+pub alchemy_domain_test::host::HostError::Untaken
+pub alchemy_domain_test::host::HostError::Untaken::failures: alloc::vec::Vec<alchemy_domain_test::host::Failure>
+pub alchemy_domain_test::host::HostError::Untaken::rewrite_id: alloc::string::String
+pub alchemy_domain_test::host::HostError::Untaken::stream: alchemy_domain_test::block::StreamRef
+impl<R> alchemy_domain_test::host::HostError<R>
+pub fn alchemy_domain_test::host::HostError<R>::map_rejected<S>(self, impl core::ops::function::FnOnce(R) -> S) -> alchemy_domain_test::host::HostError<S>
+impl<R: core::clone::Clone> core::clone::Clone for alchemy_domain_test::host::HostError<R>
+pub fn alchemy_domain_test::host::HostError<R>::clone(&self) -> Self
+impl<R: core::fmt::Debug> core::error::Error for alchemy_domain_test::host::HostError<R>
+impl<R: core::fmt::Debug> core::fmt::Debug for alchemy_domain_test::host::HostError<R>
+pub fn alchemy_domain_test::host::HostError<R>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<R: core::fmt::Debug> core::fmt::Display for alchemy_domain_test::host::HostError<R>
+pub fn alchemy_domain_test::host::HostError<R>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub enum alchemy_domain_test::host::UnscheduleError
+pub alchemy_domain_test::host::UnscheduleError::AlreadyCancelled
+pub alchemy_domain_test::host::UnscheduleError::AlreadyCancelled::command_id: alloc::string::String
+pub alchemy_domain_test::host::UnscheduleError::AlreadyCancelled::stream: alchemy_domain_test::block::StreamRef
+pub alchemy_domain_test::host::UnscheduleError::AlreadyExecuted
+pub alchemy_domain_test::host::UnscheduleError::AlreadyExecuted::command_id: alloc::string::String
+pub alchemy_domain_test::host::UnscheduleError::AlreadyExecuted::stream: alchemy_domain_test::block::StreamRef
+pub alchemy_domain_test::host::UnscheduleError::NotScheduled
+pub alchemy_domain_test::host::UnscheduleError::NotScheduled::command_id: alloc::string::String
+pub alchemy_domain_test::host::UnscheduleError::NotScheduled::stream: alchemy_domain_test::block::StreamRef
 impl core::clone::Clone for alchemy_domain_test::effects::UnscheduleError
 pub fn alchemy_domain_test::effects::UnscheduleError::clone(&self) -> Self
 impl core::cmp::Eq for alchemy_domain_test::effects::UnscheduleError
@@ -559,142 +608,6 @@ pub fn alchemy_domain_test::effects::UnscheduleError::fmt(&self, &mut core::fmt:
 impl core::fmt::Display for alchemy_domain_test::effects::UnscheduleError
 pub fn alchemy_domain_test::effects::UnscheduleError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for alchemy_domain_test::effects::UnscheduleError
-pub async fn alchemy_domain_test::effects::all<F: core::future::future::Future>(impl core::iter::traits::collect::IntoIterator<Item = F>) -> alloc::vec::Vec<<F as core::future::future::Future>::Output>
-pub async fn alchemy_domain_test::effects::join<A: core::future::future::Future, B: core::future::future::Future>(A, B) -> (<A as core::future::future::Future>::Output, <B as core::future::future::Future>::Output)
-pub async fn alchemy_domain_test::effects::race<F: core::future::future::Future>(impl core::iter::traits::collect::IntoIterator<Item = F>) -> <F as core::future::future::Future>::Output
-pub mod alchemy_domain_test::host
-pub enum alchemy_domain_test::host::BuildError
-pub alchemy_domain_test::host::BuildError::Faulted(alchemy_domain_test::host::Fault)
-pub alchemy_domain_test::host::BuildError::Refused(alchemy_domain_test::model::DefinitionError)
-impl core::clone::Clone for alchemy_domain_test::host::BuildError
-pub fn alchemy_domain_test::host::BuildError::clone(&self) -> Self
-impl core::convert::From<alchemy_domain_test::host::Fault> for alchemy_domain_test::host::BuildError
-pub fn alchemy_domain_test::host::BuildError::from(alchemy_domain_test::host::Fault) -> alchemy_domain_test::host::BuildError
-impl core::error::Error for alchemy_domain_test::host::BuildError
-impl core::fmt::Debug for alchemy_domain_test::host::BuildError
-pub fn alchemy_domain_test::host::BuildError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::fmt::Display for alchemy_domain_test::host::BuildError
-pub fn alchemy_domain_test::host::BuildError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-pub enum alchemy_domain_test::host::CompactError
-pub alchemy_domain_test::host::CompactError::Defect(alchemy_domain_test::message::Defect)
-pub alchemy_domain_test::host::CompactError::Faulted(alchemy_domain_test::host::Fault)
-pub alchemy_domain_test::host::CompactError::Lossy(alchemy_domain_test::rewrite::CompactionLossy)
-impl core::clone::Clone for alchemy_domain_test::host::CompactError
-pub fn alchemy_domain_test::host::CompactError::clone(&self) -> Self
-impl core::error::Error for alchemy_domain_test::host::CompactError
-impl core::fmt::Debug for alchemy_domain_test::host::CompactError
-pub fn alchemy_domain_test::host::CompactError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::fmt::Display for alchemy_domain_test::host::CompactError
-pub fn alchemy_domain_test::host::CompactError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-pub enum alchemy_domain_test::host::NotRewritten
-pub alchemy_domain_test::host::NotRewritten::NeverRan
-pub alchemy_domain_test::host::NotRewritten::NeverRan::rewrite_id: alloc::string::String
-pub alchemy_domain_test::host::NotRewritten::NeverRan::stream: alchemy_domain_test::block::StreamRef
-pub alchemy_domain_test::host::NotRewritten::Untaken
-pub alchemy_domain_test::host::NotRewritten::Untaken::failures: alloc::vec::Vec<alchemy_domain_test::host::Failure>
-pub alchemy_domain_test::host::NotRewritten::Untaken::rewrite_id: alloc::string::String
-pub alchemy_domain_test::host::NotRewritten::Untaken::stream: alchemy_domain_test::block::StreamRef
-impl core::clone::Clone for alchemy_domain_test::host::NotRewritten
-pub fn alchemy_domain_test::host::NotRewritten::clone(&self) -> Self
-impl core::cmp::PartialEq for alchemy_domain_test::host::NotRewritten
-pub fn alchemy_domain_test::host::NotRewritten::eq(&self, &Self) -> bool
-impl core::error::Error for alchemy_domain_test::host::NotRewritten
-impl core::fmt::Debug for alchemy_domain_test::host::NotRewritten
-pub fn alchemy_domain_test::host::NotRewritten::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::fmt::Display for alchemy_domain_test::host::NotRewritten
-pub fn alchemy_domain_test::host::NotRewritten::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for alchemy_domain_test::host::NotRewritten
-pub enum alchemy_domain_test::host::QueryError<R>
-pub alchemy_domain_test::host::QueryError::Defect(alchemy_domain_test::message::Defect)
-pub alchemy_domain_test::host::QueryError::Faulted(alchemy_domain_test::host::Fault)
-pub alchemy_domain_test::host::QueryError::NotInModel(alchemy_domain_test::model::NotInModel)
-pub alchemy_domain_test::host::QueryError::Rejected(R)
-impl<R: core::clone::Clone> core::clone::Clone for alchemy_domain_test::host::QueryError<R>
-pub fn alchemy_domain_test::host::QueryError<R>::clone(&self) -> Self
-impl<R: core::fmt::Debug> core::error::Error for alchemy_domain_test::host::QueryError<R>
-impl<R: core::fmt::Debug> core::fmt::Debug for alchemy_domain_test::host::QueryError<R>
-pub fn alchemy_domain_test::host::QueryError<R>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl<R: core::fmt::Debug> core::fmt::Display for alchemy_domain_test::host::QueryError<R>
-pub fn alchemy_domain_test::host::QueryError<R>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-pub enum alchemy_domain_test::host::RewriteError
-pub alchemy_domain_test::host::RewriteError::Defect(alchemy_domain_test::message::Defect)
-pub alchemy_domain_test::host::RewriteError::Faulted(alchemy_domain_test::host::Fault)
-pub alchemy_domain_test::host::RewriteError::InvariantBroken(alchemy_domain_test::rewrite::InvariantBroken)
-impl core::clone::Clone for alchemy_domain_test::host::RewriteError
-pub fn alchemy_domain_test::host::RewriteError::clone(&self) -> Self
-impl core::error::Error for alchemy_domain_test::host::RewriteError
-impl core::fmt::Debug for alchemy_domain_test::host::RewriteError
-pub fn alchemy_domain_test::host::RewriteError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::fmt::Display for alchemy_domain_test::host::RewriteError
-pub fn alchemy_domain_test::host::RewriteError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-pub enum alchemy_domain_test::host::SagaError<R>
-pub alchemy_domain_test::host::SagaError::Defect(alchemy_domain_test::message::Defect)
-pub alchemy_domain_test::host::SagaError::Died(alchemy_domain_test::message::Defect)
-pub alchemy_domain_test::host::SagaError::Interrupted
-pub alchemy_domain_test::host::SagaError::NotInModel(alchemy_domain_test::model::NotInModel)
-pub alchemy_domain_test::host::SagaError::Rejected(R)
-impl<R: core::clone::Clone> core::clone::Clone for alchemy_domain_test::host::SagaError<R>
-pub fn alchemy_domain_test::host::SagaError<R>::clone(&self) -> Self
-impl<R: core::cmp::PartialEq> core::cmp::PartialEq for alchemy_domain_test::host::SagaError<R>
-pub fn alchemy_domain_test::host::SagaError<R>::eq(&self, &Self) -> bool
-impl<R: core::cmp::PartialEq> core::marker::StructuralPartialEq for alchemy_domain_test::host::SagaError<R>
-impl<R: core::fmt::Debug> core::error::Error for alchemy_domain_test::host::SagaError<R>
-impl<R: core::fmt::Debug> core::fmt::Debug for alchemy_domain_test::host::SagaError<R>
-pub fn alchemy_domain_test::host::SagaError<R>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl<R: core::fmt::Debug> core::fmt::Display for alchemy_domain_test::host::SagaError<R>
-pub fn alchemy_domain_test::host::SagaError<R>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-pub enum alchemy_domain_test::host::ScheduleError
-pub alchemy_domain_test::host::ScheduleError::Defect(alchemy_domain_test::message::Defect)
-pub alchemy_domain_test::host::ScheduleError::Faulted(alchemy_domain_test::host::Fault)
-pub alchemy_domain_test::host::ScheduleError::NotInModel(alchemy_domain_test::model::NotInModel)
-impl core::clone::Clone for alchemy_domain_test::host::ScheduleError
-pub fn alchemy_domain_test::host::ScheduleError::clone(&self) -> Self
-impl core::error::Error for alchemy_domain_test::host::ScheduleError
-impl core::fmt::Debug for alchemy_domain_test::host::ScheduleError
-pub fn alchemy_domain_test::host::ScheduleError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::fmt::Display for alchemy_domain_test::host::ScheduleError
-pub fn alchemy_domain_test::host::ScheduleError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-pub enum alchemy_domain_test::host::SendError<R>
-pub alchemy_domain_test::host::SendError::CommandIdReused(alchemy_domain_test::aggregate::CommandIdReused)
-pub alchemy_domain_test::host::SendError::Defect(alchemy_domain_test::message::Defect)
-pub alchemy_domain_test::host::SendError::Faulted(alchemy_domain_test::host::Fault)
-pub alchemy_domain_test::host::SendError::NotInModel(alchemy_domain_test::model::NotInModel)
-pub alchemy_domain_test::host::SendError::Rejected(R)
-impl<R> alchemy_domain_test::host::SendError<R>
-pub fn alchemy_domain_test::host::SendError<R>::map_rejected<S>(self, impl core::ops::function::FnOnce(R) -> S) -> alchemy_domain_test::host::SendError<S>
-impl<R: core::clone::Clone> core::clone::Clone for alchemy_domain_test::host::SendError<R>
-pub fn alchemy_domain_test::host::SendError<R>::clone(&self) -> Self
-impl<R: core::fmt::Debug> core::error::Error for alchemy_domain_test::host::SendError<R>
-impl<R: core::fmt::Debug> core::fmt::Debug for alchemy_domain_test::host::SendError<R>
-pub fn alchemy_domain_test::host::SendError<R>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl<R: core::fmt::Debug> core::fmt::Display for alchemy_domain_test::host::SendError<R>
-pub fn alchemy_domain_test::host::SendError<R>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-pub enum alchemy_domain_test::host::SettleError
-pub alchemy_domain_test::host::SettleError::DidNotSettle
-pub alchemy_domain_test::host::SettleError::Faulted(alchemy_domain_test::host::Fault)
-pub alchemy_domain_test::host::SettleError::Reentered
-impl core::clone::Clone for alchemy_domain_test::host::SettleError
-pub fn alchemy_domain_test::host::SettleError::clone(&self) -> Self
-impl core::error::Error for alchemy_domain_test::host::SettleError
-impl core::fmt::Debug for alchemy_domain_test::host::SettleError
-pub fn alchemy_domain_test::host::SettleError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::fmt::Display for alchemy_domain_test::host::SettleError
-pub fn alchemy_domain_test::host::SettleError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-pub enum alchemy_domain_test::host::UnscheduleErrorKind
-pub alchemy_domain_test::host::UnscheduleErrorKind::AlreadyCancelled
-pub alchemy_domain_test::host::UnscheduleErrorKind::AlreadyExecuted
-pub alchemy_domain_test::host::UnscheduleErrorKind::NotScheduled
-impl alchemy_domain_test::effects::UnscheduleErrorKind
-pub fn alchemy_domain_test::effects::UnscheduleErrorKind::tag(self) -> &'static str
-impl core::clone::Clone for alchemy_domain_test::effects::UnscheduleErrorKind
-pub fn alchemy_domain_test::effects::UnscheduleErrorKind::clone(&self) -> Self
-impl core::cmp::Eq for alchemy_domain_test::effects::UnscheduleErrorKind
-impl core::cmp::PartialEq for alchemy_domain_test::effects::UnscheduleErrorKind
-pub fn alchemy_domain_test::effects::UnscheduleErrorKind::eq(&self, &Self) -> bool
-impl core::fmt::Debug for alchemy_domain_test::effects::UnscheduleErrorKind
-pub fn alchemy_domain_test::effects::UnscheduleErrorKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Copy for alchemy_domain_test::effects::UnscheduleErrorKind
-impl core::marker::StructuralPartialEq for alchemy_domain_test::effects::UnscheduleErrorKind
 pub struct alchemy_domain_test::host::Caller
 impl alchemy_domain_test::host::Caller
 pub fn alchemy_domain_test::host::Caller::new() -> alchemy_domain_test::host::Caller
@@ -706,21 +619,6 @@ impl core::default::Default for alchemy_domain_test::host::Caller
 pub fn alchemy_domain_test::host::Caller::default() -> Self
 impl core::fmt::Debug for alchemy_domain_test::host::Caller
 pub fn alchemy_domain_test::host::Caller::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-pub struct alchemy_domain_test::host::ClockMovedBack
-pub alchemy_domain_test::host::ClockMovedBack::at: alchemy_domain_test::time::Timestamp
-pub alchemy_domain_test::host::ClockMovedBack::now: alchemy_domain_test::time::Timestamp
-impl core::clone::Clone for alchemy_domain_test::host::ClockMovedBack
-pub fn alchemy_domain_test::host::ClockMovedBack::clone(&self) -> Self
-impl core::cmp::Eq for alchemy_domain_test::host::ClockMovedBack
-impl core::cmp::PartialEq for alchemy_domain_test::host::ClockMovedBack
-pub fn alchemy_domain_test::host::ClockMovedBack::eq(&self, &Self) -> bool
-impl core::error::Error for alchemy_domain_test::host::ClockMovedBack
-impl core::fmt::Debug for alchemy_domain_test::host::ClockMovedBack
-pub fn alchemy_domain_test::host::ClockMovedBack::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::fmt::Display for alchemy_domain_test::host::ClockMovedBack
-pub fn alchemy_domain_test::host::ClockMovedBack::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Copy for alchemy_domain_test::host::ClockMovedBack
-impl core::marker::StructuralPartialEq for alchemy_domain_test::host::ClockMovedBack
 pub struct alchemy_domain_test::host::Committed
 pub alchemy_domain_test::host::Committed::seq: u64
 pub alchemy_domain_test::host::Committed::stream: alchemy_domain_test::block::StreamRef
@@ -764,8 +662,6 @@ impl alchemy_domain_test::host::Fault
 pub fn alchemy_domain_test::host::Fault::message(&self) -> &str
 impl core::clone::Clone for alchemy_domain_test::host::Fault
 pub fn alchemy_domain_test::host::Fault::clone(&self) -> Self
-impl core::convert::From<alchemy_domain_test::host::Fault> for alchemy_domain_test::host::BuildError
-pub fn alchemy_domain_test::host::BuildError::from(alchemy_domain_test::host::Fault) -> alchemy_domain_test::host::BuildError
 impl core::error::Error for alchemy_domain_test::host::Fault
 impl core::fmt::Debug for alchemy_domain_test::host::Fault
 pub fn alchemy_domain_test::host::Fault::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
@@ -779,50 +675,50 @@ pub fn alchemy_domain_test::host::Host::deaths(&self) -> alloc::vec::Vec<alchemy
 pub fn alchemy_domain_test::host::Host::failures(&self) -> alloc::vec::Vec<alchemy_domain_test::host::Failure>
 pub fn alchemy_domain_test::host::Host::next_wake(&self) -> core::option::Option<alchemy_domain_test::time::Timestamp>
 pub fn alchemy_domain_test::host::Host::now(&self) -> alchemy_domain_test::time::Timestamp
-pub fn alchemy_domain_test::host::Host::set_clock(&self, alchemy_domain_test::time::Timestamp) -> core::result::Result<(), alchemy_domain_test::host::ClockMovedBack>
-pub async fn alchemy_domain_test::host::Host::settle(&self) -> core::result::Result<(), alchemy_domain_test::host::SettleError>
+pub fn alchemy_domain_test::host::Host::set_clock(&self, alchemy_domain_test::time::Timestamp) -> core::result::Result<(), alchemy_domain_test::host::HostError>
+pub async fn alchemy_domain_test::host::Host::settle(&self) -> core::result::Result<(), alchemy_domain_test::host::HostError>
 impl alchemy_domain_test::host::Host
 pub fn alchemy_domain_test::host::Host::builder(alchemy_domain_test::model::Model) -> alchemy_domain_test::host::HostBuilder
 impl alchemy_domain_test::host::Host
-pub fn alchemy_domain_test::host::Host::compact<C: alchemy_domain_test::rewrite::Compaction>(&self, &alchemy_domain_test::aggregate::Ref<<C as alchemy_domain_test::rewrite::Compaction>::Aggregate>, C) -> core::result::Result<alchemy_domain_test::rewrite::CompactReceipt, alchemy_domain_test::host::CompactError>
-pub fn alchemy_domain_test::host::Host::compact_with<C: alchemy_domain_test::rewrite::Compaction>(&self, &alchemy_domain_test::aggregate::Ref<<C as alchemy_domain_test::rewrite::Compaction>::Aggregate>, C, &alchemy_domain_test::host::Caller) -> core::result::Result<alchemy_domain_test::rewrite::CompactReceipt, alchemy_domain_test::host::CompactError>
-pub fn alchemy_domain_test::host::Host::rewrite<R: alchemy_domain_test::rewrite::Rewrite>(&self, &alchemy_domain_test::aggregate::Ref<<R as alchemy_domain_test::rewrite::Rewrite>::Aggregate>, R) -> core::result::Result<alchemy_domain_test::rewrite::RewriteReceipt, alchemy_domain_test::host::RewriteError>
-pub fn alchemy_domain_test::host::Host::rewrite_with<R: alchemy_domain_test::rewrite::Rewrite>(&self, &alchemy_domain_test::aggregate::Ref<<R as alchemy_domain_test::rewrite::Rewrite>::Aggregate>, R, alchemy_domain_test::rewrite::RewriteOptions, &alchemy_domain_test::host::Caller) -> core::result::Result<alchemy_domain_test::rewrite::RewriteReceipt, alchemy_domain_test::host::RewriteError>
-pub fn alchemy_domain_test::host::Host::rewritten(&self, &alchemy_domain_test::rewrite::RewriteReceipt) -> core::result::Result<(), alchemy_domain_test::host::NotRewritten>
+pub fn alchemy_domain_test::host::Host::compact<C: alchemy_domain_test::rewrite::Compaction>(&self, &alchemy_domain_test::aggregate::Ref<<C as alchemy_domain_test::rewrite::Compaction>::Aggregate>, C) -> core::result::Result<alchemy_domain_test::rewrite::CompactReceipt, alchemy_domain_test::host::HostError>
+pub fn alchemy_domain_test::host::Host::compact_with<C: alchemy_domain_test::rewrite::Compaction>(&self, &alchemy_domain_test::aggregate::Ref<<C as alchemy_domain_test::rewrite::Compaction>::Aggregate>, C, &alchemy_domain_test::host::Caller) -> core::result::Result<alchemy_domain_test::rewrite::CompactReceipt, alchemy_domain_test::host::HostError>
+pub fn alchemy_domain_test::host::Host::rewrite<R: alchemy_domain_test::rewrite::Rewrite>(&self, &alchemy_domain_test::aggregate::Ref<<R as alchemy_domain_test::rewrite::Rewrite>::Aggregate>, R) -> core::result::Result<alchemy_domain_test::rewrite::RewriteReceipt, alchemy_domain_test::host::HostError>
+pub fn alchemy_domain_test::host::Host::rewrite_with<R: alchemy_domain_test::rewrite::Rewrite>(&self, &alchemy_domain_test::aggregate::Ref<<R as alchemy_domain_test::rewrite::Rewrite>::Aggregate>, R, alchemy_domain_test::rewrite::RewriteOptions, &alchemy_domain_test::host::Caller) -> core::result::Result<alchemy_domain_test::rewrite::RewriteReceipt, alchemy_domain_test::host::HostError>
+pub fn alchemy_domain_test::host::Host::rewritten(&self, &alchemy_domain_test::rewrite::RewriteReceipt) -> core::result::Result<(), alchemy_domain_test::host::HostError>
 impl alchemy_domain_test::host::Host
-pub fn alchemy_domain_test::host::Host::entries<St: alchemy_domain_test::stream::Stream>(&self, St, &str) -> core::result::Result<alloc::vec::Vec<alchemy_domain_test::stream::Entry<St>>, alchemy_domain_test::model::NotInModel>
-pub fn alchemy_domain_test::host::Host::entries_as<St: alchemy_domain_test::stream::Stream>(&self, St, &str, &alchemy_domain_test::host::Caller) -> core::result::Result<alloc::vec::Vec<alchemy_domain_test::stream::Entry<St>>, alchemy_domain_test::host::QueryError<<St as alchemy_domain_test::stream::Stream>::Rejection>>
-pub fn alchemy_domain_test::host::Host::events<A: alchemy_domain_test::aggregate::Aggregate>(&self, &alchemy_domain_test::aggregate::Ref<A>) -> core::result::Result<alloc::vec::Vec<alchemy_domain_test::host::StoredEvent<<A as alchemy_domain_test::aggregate::Aggregate>::Event>>, alchemy_domain_test::model::NotInModel>
-pub fn alchemy_domain_test::host::Host::peek_as<St: alchemy_domain_test::stream::Stream>(&self, St, &str, &alchemy_domain_test::host::Caller) -> core::result::Result<core::option::Option<alchemy_domain_test::stream::Entry<St>>, alchemy_domain_test::host::QueryError<<St as alchemy_domain_test::stream::Stream>::Rejection>>
-pub fn alchemy_domain_test::host::Host::query<Q: alchemy_domain_test::query::Query>(&self, Q, <Q as alchemy_domain_test::query::Query>::Input) -> core::result::Result<<Q as alchemy_domain_test::query::Query>::Output, alchemy_domain_test::host::QueryError<<Q as alchemy_domain_test::query::Query>::Rejection>>
-pub fn alchemy_domain_test::host::Host::query_page<Q: alchemy_domain_test::query::PagedQuery>(&self, Q, <Q as alchemy_domain_test::query::Query>::Input, &alchemy_domain_test::query::PageOptions) -> core::result::Result<alchemy_domain_test::query::Page<<Q as alchemy_domain_test::query::PagedQuery>::Row>, alchemy_domain_test::host::QueryError<<Q as alchemy_domain_test::query::Query>::Rejection>>
-pub fn alchemy_domain_test::host::Host::query_with<Q: alchemy_domain_test::query::Query>(&self, Q, <Q as alchemy_domain_test::query::Query>::Input, &alchemy_domain_test::query::PageOptions, &alchemy_domain_test::host::Caller) -> core::result::Result<<Q as alchemy_domain_test::query::Query>::Output, alchemy_domain_test::host::QueryError<<Q as alchemy_domain_test::query::Query>::Rejection>>
-pub fn alchemy_domain_test::host::Host::state<A: alchemy_domain_test::aggregate::Aggregate>(&self, &alchemy_domain_test::aggregate::Ref<A>) -> core::result::Result<<A as alchemy_domain_test::aggregate::Aggregate>::State, alchemy_domain_test::model::NotInModel>
-pub fn alchemy_domain_test::host::Host::version<A: alchemy_domain_test::aggregate::Aggregate>(&self, &alchemy_domain_test::aggregate::Ref<A>) -> core::result::Result<u64, alchemy_domain_test::model::NotInModel>
-pub fn alchemy_domain_test::host::Host::view<V: alchemy_domain_test::view::View>(&self, V, &str) -> core::result::Result<core::option::Option<<V as alchemy_domain_test::view::View>::State>, alchemy_domain_test::model::NotInModel>
-pub fn alchemy_domain_test::host::Host::view_as<V: alchemy_domain_test::view::View>(&self, V, &str, &alchemy_domain_test::host::Caller) -> core::result::Result<core::option::Option<<V as alchemy_domain_test::view::View>::State>, alchemy_domain_test::host::QueryError<<V as alchemy_domain_test::view::View>::Rejection>>
+pub fn alchemy_domain_test::host::Host::entries<St: alchemy_domain_test::stream::Stream>(&self, St, &str) -> core::result::Result<alloc::vec::Vec<alchemy_domain_test::stream::Entry<St>>, alchemy_domain_test::host::HostError>
+pub fn alchemy_domain_test::host::Host::entries_as<St: alchemy_domain_test::stream::Stream>(&self, St, &str, &alchemy_domain_test::host::Caller) -> core::result::Result<alloc::vec::Vec<alchemy_domain_test::stream::Entry<St>>, alchemy_domain_test::host::HostError<<St as alchemy_domain_test::stream::Stream>::Rejection>>
+pub fn alchemy_domain_test::host::Host::events<A: alchemy_domain_test::aggregate::Aggregate>(&self, &alchemy_domain_test::aggregate::Ref<A>) -> core::result::Result<alloc::vec::Vec<alchemy_domain_test::host::StoredEvent<<A as alchemy_domain_test::aggregate::Aggregate>::Event>>, alchemy_domain_test::host::HostError>
+pub fn alchemy_domain_test::host::Host::peek_as<St: alchemy_domain_test::stream::Stream>(&self, St, &str, &alchemy_domain_test::host::Caller) -> core::result::Result<core::option::Option<alchemy_domain_test::stream::Entry<St>>, alchemy_domain_test::host::HostError<<St as alchemy_domain_test::stream::Stream>::Rejection>>
+pub fn alchemy_domain_test::host::Host::query<Q: alchemy_domain_test::query::Query>(&self, Q, <Q as alchemy_domain_test::query::Query>::Input) -> core::result::Result<<Q as alchemy_domain_test::query::Query>::Output, alchemy_domain_test::host::HostError<<Q as alchemy_domain_test::query::Query>::Rejection>>
+pub fn alchemy_domain_test::host::Host::query_page<Q: alchemy_domain_test::query::PagedQuery>(&self, Q, <Q as alchemy_domain_test::query::Query>::Input, &alchemy_domain_test::query::PageOptions) -> core::result::Result<alchemy_domain_test::query::Page<<Q as alchemy_domain_test::query::PagedQuery>::Row>, alchemy_domain_test::host::HostError<<Q as alchemy_domain_test::query::Query>::Rejection>>
+pub fn alchemy_domain_test::host::Host::query_with<Q: alchemy_domain_test::query::Query>(&self, Q, <Q as alchemy_domain_test::query::Query>::Input, &alchemy_domain_test::query::PageOptions, &alchemy_domain_test::host::Caller) -> core::result::Result<<Q as alchemy_domain_test::query::Query>::Output, alchemy_domain_test::host::HostError<<Q as alchemy_domain_test::query::Query>::Rejection>>
+pub fn alchemy_domain_test::host::Host::state<A: alchemy_domain_test::aggregate::Aggregate>(&self, &alchemy_domain_test::aggregate::Ref<A>) -> core::result::Result<<A as alchemy_domain_test::aggregate::Aggregate>::State, alchemy_domain_test::host::HostError>
+pub fn alchemy_domain_test::host::Host::version<A: alchemy_domain_test::aggregate::Aggregate>(&self, &alchemy_domain_test::aggregate::Ref<A>) -> core::result::Result<u64, alchemy_domain_test::host::HostError>
+pub fn alchemy_domain_test::host::Host::view<V: alchemy_domain_test::view::View>(&self, V, &str) -> core::result::Result<core::option::Option<<V as alchemy_domain_test::view::View>::State>, alchemy_domain_test::host::HostError>
+pub fn alchemy_domain_test::host::Host::view_as<V: alchemy_domain_test::view::View>(&self, V, &str, &alchemy_domain_test::host::Caller) -> core::result::Result<core::option::Option<<V as alchemy_domain_test::view::View>::State>, alchemy_domain_test::host::HostError<<V as alchemy_domain_test::view::View>::Rejection>>
 impl alchemy_domain_test::host::Host
-pub fn alchemy_domain_test::host::Host::interrupt<S: alchemy_domain_test::saga::Saga>(&self, S, &str) -> core::result::Result<(), alchemy_domain_test::model::NotInModel>
-pub async fn alchemy_domain_test::host::Host::result<S: alchemy_domain_test::saga::Saga>(&self, S, &str) -> core::result::Result<<S as alchemy_domain_test::saga::Saga>::Output, alchemy_domain_test::host::SagaError<<S as alchemy_domain_test::saga::Saga>::Rejection>>
-pub fn alchemy_domain_test::host::Host::signal<S: alchemy_domain_test::saga::Saga, G: alchemy_domain_test::saga::Signal>(&self, S, &str, G, impl core::convert::Into<<G as alchemy_domain_test::saga::Signal>::Value>) -> core::result::Result<(), alchemy_domain_test::model::NotInModel>
-pub fn alchemy_domain_test::host::Host::start<S: alchemy_domain_test::saga::Saga>(&self, S, &str, <S as alchemy_domain_test::saga::Saga>::Input) -> core::result::Result<alchemy_domain_test::host::SagaExecution, alchemy_domain_test::model::NotInModel>
-pub fn alchemy_domain_test::host::Host::start_within<S: alchemy_domain_test::saga::Saga>(&self, S, &str, <S as alchemy_domain_test::saga::Saga>::Input, &alchemy_domain_test::telemetry::SpanContext) -> core::result::Result<alchemy_domain_test::host::SagaExecution, alchemy_domain_test::model::NotInModel>
-pub fn alchemy_domain_test::host::Host::status<S: alchemy_domain_test::saga::Saga>(&self, S, &str) -> core::result::Result<alchemy_domain_test::saga::SagaStatus<<S as alchemy_domain_test::saga::Saga>::Output, <S as alchemy_domain_test::saga::Saga>::Rejection>, alchemy_domain_test::model::NotInModel>
+pub fn alchemy_domain_test::host::Host::interrupt<S: alchemy_domain_test::saga::Saga>(&self, S, &str) -> core::result::Result<(), alchemy_domain_test::host::HostError>
+pub async fn alchemy_domain_test::host::Host::result<S: alchemy_domain_test::saga::Saga>(&self, S, &str) -> core::result::Result<<S as alchemy_domain_test::saga::Saga>::Output, alchemy_domain_test::host::HostError<<S as alchemy_domain_test::saga::Saga>::Rejection>>
+pub fn alchemy_domain_test::host::Host::signal<S: alchemy_domain_test::saga::Saga, G: alchemy_domain_test::saga::Signal>(&self, S, &str, G, impl core::convert::Into<<G as alchemy_domain_test::saga::Signal>::Value>) -> core::result::Result<(), alchemy_domain_test::host::HostError>
+pub fn alchemy_domain_test::host::Host::start<S: alchemy_domain_test::saga::Saga>(&self, S, &str, <S as alchemy_domain_test::saga::Saga>::Input) -> core::result::Result<alchemy_domain_test::host::SagaExecution, alchemy_domain_test::host::HostError>
+pub fn alchemy_domain_test::host::Host::start_within<S: alchemy_domain_test::saga::Saga>(&self, S, &str, <S as alchemy_domain_test::saga::Saga>::Input, &alchemy_domain_test::telemetry::SpanContext) -> core::result::Result<alchemy_domain_test::host::SagaExecution, alchemy_domain_test::host::HostError>
+pub fn alchemy_domain_test::host::Host::status<S: alchemy_domain_test::saga::Saga>(&self, S, &str) -> core::result::Result<alchemy_domain_test::saga::SagaStatus<<S as alchemy_domain_test::saga::Saga>::Output, <S as alchemy_domain_test::saga::Saga>::Rejection>, alchemy_domain_test::host::HostError>
 impl alchemy_domain_test::host::Host
-pub fn alchemy_domain_test::host::Host::schedule<C: alchemy_domain_test::aggregate::Command>(&self, C, impl core::convert::Into<alchemy_domain_test::effects::Due>) -> core::result::Result<alchemy_domain_test::effects::ScheduleReceipt, alchemy_domain_test::host::ScheduleError>
-pub fn alchemy_domain_test::host::Host::schedule_with<C: alchemy_domain_test::aggregate::Command>(&self, C, impl core::convert::Into<alchemy_domain_test::effects::Due>, &alchemy_domain_test::host::Caller) -> core::result::Result<alchemy_domain_test::effects::ScheduleReceipt, alchemy_domain_test::host::ScheduleError>
-pub fn alchemy_domain_test::host::Host::unschedule<A: alchemy_domain_test::aggregate::Aggregate>(&self, &alchemy_domain_test::aggregate::Ref<A>, &str) -> core::result::Result<(), alchemy_domain_test::effects::UnscheduleError>
-pub fn alchemy_domain_test::host::Host::unschedule_with<A: alchemy_domain_test::aggregate::Aggregate>(&self, &alchemy_domain_test::aggregate::Ref<A>, &str, &alchemy_domain_test::host::Caller) -> core::result::Result<(), alchemy_domain_test::effects::UnscheduleError>
+pub fn alchemy_domain_test::host::Host::schedule<C: alchemy_domain_test::aggregate::Command>(&self, C, impl core::convert::Into<alchemy_domain_test::effects::Due>) -> core::result::Result<alchemy_domain_test::effects::ScheduleReceipt, alchemy_domain_test::host::HostError>
+pub fn alchemy_domain_test::host::Host::schedule_with<C: alchemy_domain_test::aggregate::Command>(&self, C, impl core::convert::Into<alchemy_domain_test::effects::Due>, &alchemy_domain_test::host::Caller) -> core::result::Result<alchemy_domain_test::effects::ScheduleReceipt, alchemy_domain_test::host::HostError>
+pub fn alchemy_domain_test::host::Host::unschedule<A: alchemy_domain_test::aggregate::Aggregate>(&self, &alchemy_domain_test::aggregate::Ref<A>, &str) -> core::result::Result<(), alchemy_domain_test::host::HostError>
+pub fn alchemy_domain_test::host::Host::unschedule_with<A: alchemy_domain_test::aggregate::Aggregate>(&self, &alchemy_domain_test::aggregate::Ref<A>, &str, &alchemy_domain_test::host::Caller) -> core::result::Result<(), alchemy_domain_test::host::HostError>
 impl alchemy_domain_test::host::Host
-pub fn alchemy_domain_test::host::Host::send<C: alchemy_domain_test::aggregate::Command>(&self, C) -> core::result::Result<alchemy_domain_test::aggregate::Receipt<<C as alchemy_domain_test::aggregate::Command>::Reply>, alchemy_domain_test::host::SendError<<C as alchemy_domain_test::aggregate::Command>::Rejection>>
-pub fn alchemy_domain_test::host::Host::send_with<C: alchemy_domain_test::aggregate::Command>(&self, C, alchemy_domain_test::host::SendOptions) -> core::result::Result<alchemy_domain_test::aggregate::Receipt<<C as alchemy_domain_test::aggregate::Command>::Reply>, alchemy_domain_test::host::SendError<<C as alchemy_domain_test::aggregate::Command>::Rejection>>
+pub fn alchemy_domain_test::host::Host::send<C: alchemy_domain_test::aggregate::Command>(&self, C) -> core::result::Result<alchemy_domain_test::aggregate::Receipt<<C as alchemy_domain_test::aggregate::Command>::Reply>, alchemy_domain_test::host::HostError<<C as alchemy_domain_test::aggregate::Command>::Rejection>>
+pub fn alchemy_domain_test::host::Host::send_with<C: alchemy_domain_test::aggregate::Command>(&self, C, alchemy_domain_test::host::SendOptions) -> core::result::Result<alchemy_domain_test::aggregate::Receipt<<C as alchemy_domain_test::aggregate::Command>::Reply>, alchemy_domain_test::host::HostError<<C as alchemy_domain_test::aggregate::Command>::Rejection>>
 impl core::fmt::Debug for alchemy_domain_test::host::Host
 pub fn alchemy_domain_test::host::Host::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct alchemy_domain_test::host::HostBuilder
 impl alchemy_domain_test::host::HostBuilder
 pub fn alchemy_domain_test::host::HostBuilder::adapter<O, F, Fut>(self, F) -> alchemy_domain_test::host::HostBuilder where O: alchemy_domain_test::saga::Operation, F: core::ops::function::Fn(O) -> Fut + 'static, Fut: core::future::future::Future<Output = core::result::Result<<O as alchemy_domain_test::saga::Operation>::Output, <O as alchemy_domain_test::saga::Operation>::Error>> + 'static
 pub fn alchemy_domain_test::host::HostBuilder::adapter_exit<O, F, Fut>(self, F) -> alchemy_domain_test::host::HostBuilder where O: alchemy_domain_test::saga::Operation, F: core::ops::function::Fn(O) -> Fut + 'static, Fut: core::future::future::Future<Output = alchemy_domain_test::message::Exit<<O as alchemy_domain_test::saga::Operation>::Output, <O as alchemy_domain_test::saga::Operation>::Error>> + 'static
-pub fn alchemy_domain_test::host::HostBuilder::build(self) -> core::result::Result<alchemy_domain_test::host::Host, alchemy_domain_test::host::BuildError>
+pub fn alchemy_domain_test::host::HostBuilder::build(self) -> core::result::Result<alchemy_domain_test::host::Host, alchemy_domain_test::host::HostError>
 pub fn alchemy_domain_test::host::HostBuilder::continuing(self, alchemy_domain_test::telemetry::SpanContext) -> alchemy_domain_test::host::HostBuilder
 pub fn alchemy_domain_test::host::HostBuilder::enforce_invariants(self) -> alchemy_domain_test::host::HostBuilder
 pub fn alchemy_domain_test::host::HostBuilder::meter(self, impl alchemy_domain_test::telemetry::Meter + 'static) -> alchemy_domain_test::host::HostBuilder
@@ -869,8 +765,6 @@ impl core::fmt::Debug for alchemy_domain_test::effects::ScheduleReceipt
 pub fn alchemy_domain_test::effects::ScheduleReceipt::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for alchemy_domain_test::effects::ScheduleReceipt
 pub struct alchemy_domain_test::host::SendOptions
-pub alchemy_domain_test::host::SendOptions::caller: alchemy_domain_test::host::Caller
-pub alchemy_domain_test::host::SendOptions::command_id: core::option::Option<alloc::string::String>
 impl alchemy_domain_test::host::SendOptions
 pub fn alchemy_domain_test::host::SendOptions::by(self, alchemy_domain_test::host::Caller) -> alchemy_domain_test::host::SendOptions
 pub fn alchemy_domain_test::host::SendOptions::id(impl core::convert::Into<alloc::string::String>) -> alchemy_domain_test::host::SendOptions
@@ -890,21 +784,6 @@ pub fn alchemy_domain_test::host::StoredEvent<E>::eq(&self, &Self) -> bool
 impl<E: core::cmp::PartialEq> core::marker::StructuralPartialEq for alchemy_domain_test::host::StoredEvent<E>
 impl<E: core::fmt::Debug> core::fmt::Debug for alchemy_domain_test::host::StoredEvent<E>
 pub fn alchemy_domain_test::host::StoredEvent<E>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-pub struct alchemy_domain_test::host::UnscheduleError
-pub alchemy_domain_test::host::UnscheduleError::command_id: alloc::string::String
-pub alchemy_domain_test::host::UnscheduleError::kind: alchemy_domain_test::effects::UnscheduleErrorKind
-pub alchemy_domain_test::host::UnscheduleError::stream: alchemy_domain_test::block::StreamRef
-impl core::clone::Clone for alchemy_domain_test::effects::UnscheduleError
-pub fn alchemy_domain_test::effects::UnscheduleError::clone(&self) -> Self
-impl core::cmp::Eq for alchemy_domain_test::effects::UnscheduleError
-impl core::cmp::PartialEq for alchemy_domain_test::effects::UnscheduleError
-pub fn alchemy_domain_test::effects::UnscheduleError::eq(&self, &Self) -> bool
-impl core::error::Error for alchemy_domain_test::effects::UnscheduleError
-impl core::fmt::Debug for alchemy_domain_test::effects::UnscheduleError
-pub fn alchemy_domain_test::effects::UnscheduleError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::fmt::Display for alchemy_domain_test::effects::UnscheduleError
-pub fn alchemy_domain_test::effects::UnscheduleError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for alchemy_domain_test::effects::UnscheduleError
 pub fn alchemy_domain_test::host::block_on<F: core::future::future::Future>(F) -> <F as core::future::future::Future>::Output
 pub mod alchemy_domain_test::message
 pub use alchemy_domain_test::message::Message
@@ -2169,7 +2048,6 @@ impl<E> core::marker::Copy for alchemy_domain_test::message::Variants<E>
 pub struct alchemy_domain_test::prelude::Verify<Of>
 impl alchemy_domain_test::verify::Verify
 pub fn alchemy_domain_test::verify::Verify::answers<O: alchemy_domain_test::saga::Operation>(self, impl core::iter::traits::collect::IntoIterator<Item = core::result::Result<<O as alchemy_domain_test::saga::Operation>::Output, <O as alchemy_domain_test::saga::Operation>::Error>>) -> Self
-pub fn alchemy_domain_test::verify::Verify::deaths(self, alchemy_domain_test::verify::Deaths) -> Self
 pub fn alchemy_domain_test::verify::Verify::lock(self, impl core::convert::Into<std::path::PathBuf>) -> Self
 pub fn alchemy_domain_test::verify::Verify::lock_mode(self, alchemy_domain_test::verify::LockMode) -> Self
 pub fn alchemy_domain_test::verify::Verify::new(&alchemy_domain_test::driver::InMemory) -> alchemy_domain_test::verify::Verify
@@ -2177,18 +2055,18 @@ pub fn alchemy_domain_test::verify::Verify::provide<T: alchemy_domain_test::cont
 pub fn alchemy_domain_test::verify::Verify::require_proved(self, impl core::iter::traits::collect::IntoIterator<Item = alchemy_domain_test::verify::RuleId>) -> Self
 impl alchemy_domain_test::verify::Verify
 pub fn alchemy_domain_test::verify::Verify::driver<D: alchemy_domain_test::driver::Driver>(&D) -> alchemy_domain_test::verify::Verify<alchemy_domain_test::verify::OfDriver<'_, D>>
-impl<'a, D: alchemy_domain_test::driver::Driver, R: alchemy_domain_test::driver::Driver> alchemy_domain_test::verify::Verify<alchemy_domain_test::verify::OfDriver<'a, D, alchemy_domain_test::verify::Reference<'a, R>>>
-pub fn alchemy_domain_test::verify::Verify<alchemy_domain_test::verify::OfDriver<'a, D, alchemy_domain_test::verify::Reference<'a, R>>>::probe<Q: alchemy_domain_test::query::Query>(self, Q, impl core::convert::Into<<Q as alchemy_domain_test::query::Query>::Input>) -> Self
-pub fn alchemy_domain_test::verify::Verify<alchemy_domain_test::verify::OfDriver<'a, D, alchemy_domain_test::verify::Reference<'a, R>>>::probe_page<Q: alchemy_domain_test::query::PagedQuery>(self, Q, impl core::convert::Into<<Q as alchemy_domain_test::query::Query>::Input>, alchemy_domain_test::query::PageOptions) -> Self
+impl<'a, D: alchemy_domain_test::driver::Driver, R: alchemy_domain_test::driver::Driver> alchemy_domain_test::verify::Verify<alchemy_domain_test::verify::OfDriver<'a, D, &'a R>>
+pub fn alchemy_domain_test::verify::Verify<alchemy_domain_test::verify::OfDriver<'a, D, &'a R>>::probe<Q: alchemy_domain_test::query::Query>(self, Q, impl core::convert::Into<<Q as alchemy_domain_test::query::Query>::Input>) -> Self
+pub fn alchemy_domain_test::verify::Verify<alchemy_domain_test::verify::OfDriver<'a, D, &'a R>>::probe_page<Q: alchemy_domain_test::query::PagedQuery>(self, Q, impl core::convert::Into<<Q as alchemy_domain_test::query::Query>::Input>, alchemy_domain_test::query::PageOptions) -> Self
 impl<'a, D: alchemy_domain_test::driver::Driver> alchemy_domain_test::verify::Verify<alchemy_domain_test::verify::OfDriver<'a, D>>
-pub fn alchemy_domain_test::verify::Verify<alchemy_domain_test::verify::OfDriver<'a, D>>::conforms_to<R: alchemy_domain_test::driver::Driver>(self, &'a R) -> alchemy_domain_test::verify::Verify<alchemy_domain_test::verify::OfDriver<'a, D, alchemy_domain_test::verify::Reference<'a, R>>>
+pub fn alchemy_domain_test::verify::Verify<alchemy_domain_test::verify::OfDriver<'a, D>>::conforms_to<R: alchemy_domain_test::driver::Driver>(self, &'a R) -> alchemy_domain_test::verify::Verify<alchemy_domain_test::verify::OfDriver<'a, D, &'a R>>
 impl<D: alchemy_domain_test::driver::Driver, Ref> alchemy_domain_test::verify::Verify<alchemy_domain_test::verify::OfDriver<'_, D, Ref>>
 pub fn alchemy_domain_test::verify::Verify<alchemy_domain_test::verify::OfDriver<'_, D, Ref>>::invariant(self, &str, impl core::ops::async_function::AsyncFn(&mut alchemy_domain_test::story::Probe<'_, alchemy_domain_test::story::AsProvided>) -> core::result::Result<(), alchemy_domain_test::story::Violation> + 'static) -> Self
 pub fn alchemy_domain_test::verify::Verify<alchemy_domain_test::verify::OfDriver<'_, D, Ref>>::provide<T: alchemy_domain_test::context::RequestContext>(self, T) -> Self
 impl<Of: alchemy_domain_test::verify::search::Verifiable> alchemy_domain_test::verify::Verify<Of>
 pub fn alchemy_domain_test::verify::Verify<Of>::check(self)
-pub fn alchemy_domain_test::verify::Verify<Of>::run(self) -> core::result::Result<<Of as alchemy_domain_test::verify::search::Verifiable>::Report, alchemy_domain_test::verify::NotVerified<<Of as alchemy_domain_test::verify::search::Verifiable>::Report>>
-pub async fn alchemy_domain_test::verify::Verify<Of>::run_async(self) -> core::result::Result<<Of as alchemy_domain_test::verify::search::Verifiable>::Report, alchemy_domain_test::verify::NotVerified<<Of as alchemy_domain_test::verify::search::Verifiable>::Report>>
+pub fn alchemy_domain_test::verify::Verify<Of>::run(self) -> core::result::Result<alchemy_domain_test::verify::Report, alchemy_domain_test::verify::NotVerified>
+pub async fn alchemy_domain_test::verify::Verify<Of>::run_async(self) -> core::result::Result<alchemy_domain_test::verify::Report, alchemy_domain_test::verify::NotVerified>
 impl<Of> alchemy_domain_test::verify::Verify<Of>
 pub fn alchemy_domain_test::verify::Verify<Of>::budget(self, usize) -> Self
 pub fn alchemy_domain_test::verify::Verify<Of>::commands(self, impl core::iter::traits::collect::IntoIterator<Item = alchemy_domain_test::verify::Action>) -> Self
@@ -2585,152 +2463,6 @@ pub fn alchemy_domain_test::projection::Projects::keys(&alchemy_domain_test::agg
 pub fn alchemy_domain_test::projection::Projects::project(&self, &alchemy_domain_test::view::Fold<'_, S>, &mut alchemy_domain_test::stream::StreamWrites) -> core::result::Result<(), alchemy_domain_test::message::Defect>
 pub trait alchemy_domain_test::projection::Rewrites<S: alchemy_domain_test::view::Source>: alchemy_domain_test::projection::Projects<S>
 pub fn alchemy_domain_test::projection::Rewrites::rewrite(&self, &alchemy_domain_test::projection::Rewritten<'_, S>, &mut alchemy_domain_test::stream::StreamWrites) -> core::result::Result<(), alchemy_domain_test::message::Defect>
-pub mod alchemy_domain_test::prove
-pub enum alchemy_domain_test::prove::Gap
-pub alchemy_domain_test::prove::Gap::Command
-pub alchemy_domain_test::prove::Gap::Command::aggregate: &'static str
-pub alchemy_domain_test::prove::Gap::Command::command: alloc::string::String
-pub alchemy_domain_test::prove::Gap::Decision
-pub alchemy_domain_test::prove::Gap::Decision::aggregate: &'static str
-pub alchemy_domain_test::prove::Gap::Decision::decision: alloc::string::String
-impl core::clone::Clone for alchemy_domain_test::prove::Gap
-pub fn alchemy_domain_test::prove::Gap::clone(&self) -> Self
-impl core::cmp::Eq for alchemy_domain_test::prove::Gap
-impl core::cmp::PartialEq for alchemy_domain_test::prove::Gap
-pub fn alchemy_domain_test::prove::Gap::eq(&self, &Self) -> bool
-impl core::fmt::Debug for alchemy_domain_test::prove::Gap
-pub fn alchemy_domain_test::prove::Gap::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::fmt::Display for alchemy_domain_test::prove::Gap
-pub fn alchemy_domain_test::prove::Gap::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for alchemy_domain_test::prove::Gap
-pub enum alchemy_domain_test::prove::Verdict
-pub alchemy_domain_test::prove::Verdict::Bounded(alloc::string::String)
-pub alchemy_domain_test::prove::Verdict::Misread(alloc::string::String)
-pub alchemy_domain_test::prove::Verdict::NotTranslated
-pub alchemy_domain_test::prove::Verdict::NotTranslated::at: core::option::Option<alchemy_domain_test::prove::Site>
-pub alchemy_domain_test::prove::Verdict::NotTranslated::reason: alloc::string::String
-pub alchemy_domain_test::prove::Verdict::Proved
-pub alchemy_domain_test::prove::Verdict::Unconfirmed(alloc::string::String)
-pub alchemy_domain_test::prove::Verdict::Unknown(alloc::string::String)
-pub alchemy_domain_test::prove::Verdict::Violated(alloc::boxed::Box<alchemy_domain_test::prove::Counterexample>)
-impl alchemy_domain_test::prove::Verdict
-pub fn alchemy_domain_test::prove::Verdict::is_proved(&self) -> bool
-pub fn alchemy_domain_test::prove::Verdict::label(&self) -> &'static str
-pub fn alchemy_domain_test::prove::Verdict::reason(&self) -> alloc::string::String
-impl core::clone::Clone for alchemy_domain_test::prove::Verdict
-pub fn alchemy_domain_test::prove::Verdict::clone(&self) -> Self
-impl core::fmt::Debug for alchemy_domain_test::prove::Verdict
-pub fn alchemy_domain_test::prove::Verdict::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-pub struct alchemy_domain_test::prove::CommandProof
-pub alchemy_domain_test::prove::CommandProof::accepted: core::option::Option<bool>
-pub alchemy_domain_test::prove::CommandProof::command: &'static str
-pub alchemy_domain_test::prove::CommandProof::dies: core::option::Option<alchemy_domain_test::prove::Death>
-pub alchemy_domain_test::prove::CommandProof::elapsed: core::time::Duration
-pub alchemy_domain_test::prove::CommandProof::id: core::any::TypeId
-pub alchemy_domain_test::prove::CommandProof::incomplete: core::option::Option<alloc::string::String>
-pub alchemy_domain_test::prove::CommandProof::not_translated: core::option::Option<alloc::string::String>
-pub alchemy_domain_test::prove::CommandProof::paths: usize
-impl core::clone::Clone for alchemy_domain_test::prove::CommandProof
-pub fn alchemy_domain_test::prove::CommandProof::clone(&self) -> Self
-impl core::fmt::Debug for alchemy_domain_test::prove::CommandProof
-pub fn alchemy_domain_test::prove::CommandProof::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-pub struct alchemy_domain_test::prove::ContextValue
-pub alchemy_domain_test::prove::ContextValue::name: alloc::string::String
-pub alchemy_domain_test::prove::ContextValue::value: alloc::string::String
-impl core::clone::Clone for alchemy_domain_test::prove::ContextValue
-pub fn alchemy_domain_test::prove::ContextValue::clone(&self) -> Self
-impl core::cmp::Eq for alchemy_domain_test::prove::ContextValue
-impl core::cmp::PartialEq for alchemy_domain_test::prove::ContextValue
-pub fn alchemy_domain_test::prove::ContextValue::eq(&self, &Self) -> bool
-impl core::fmt::Debug for alchemy_domain_test::prove::ContextValue
-pub fn alchemy_domain_test::prove::ContextValue::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::fmt::Display for alchemy_domain_test::prove::ContextValue
-pub fn alchemy_domain_test::prove::ContextValue::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for alchemy_domain_test::prove::ContextValue
-pub struct alchemy_domain_test::prove::Counterexample
-pub alchemy_domain_test::prove::Counterexample::after: alloc::string::String
-pub alchemy_domain_test::prove::Counterexample::command: alloc::string::String
-pub alchemy_domain_test::prove::Counterexample::command_id: alloc::string::String
-pub alchemy_domain_test::prove::Counterexample::context: alloc::vec::Vec<alchemy_domain_test::prove::ContextValue>
-pub alchemy_domain_test::prove::Counterexample::events: alloc::string::String
-pub alchemy_domain_test::prove::Counterexample::now: alloc::string::String
-pub alchemy_domain_test::prove::Counterexample::state: alloc::string::String
-pub alchemy_domain_test::prove::Counterexample::steps: alloc::vec::Vec<alchemy_domain_test::story::ScriptStep>
-pub alchemy_domain_test::prove::Counterexample::version: alloc::string::String
-impl core::clone::Clone for alchemy_domain_test::prove::Counterexample
-pub fn alchemy_domain_test::prove::Counterexample::clone(&self) -> Self
-impl core::fmt::Debug for alchemy_domain_test::prove::Counterexample
-pub fn alchemy_domain_test::prove::Counterexample::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-pub struct alchemy_domain_test::prove::Death
-pub alchemy_domain_test::prove::Death::counterexample: alchemy_domain_test::prove::Counterexample
-pub alchemy_domain_test::prove::Death::defect: alloc::string::String
-impl core::clone::Clone for alchemy_domain_test::prove::Death
-pub fn alchemy_domain_test::prove::Death::clone(&self) -> Self
-impl core::fmt::Debug for alchemy_domain_test::prove::Death
-pub fn alchemy_domain_test::prove::Death::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-pub struct alchemy_domain_test::prove::Fits
-pub alchemy_domain_test::prove::Fits::commands: alloc::vec::Vec<alchemy_domain_test::prove::Row>
-pub alchemy_domain_test::prove::Fits::initial: bool
-impl alchemy_domain_test::prove::Fits
-pub fn alchemy_domain_test::prove::Fits::kept(&self) -> bool
-impl core::clone::Clone for alchemy_domain_test::prove::Fits
-pub fn alchemy_domain_test::prove::Fits::clone(&self) -> Self
-impl core::fmt::Debug for alchemy_domain_test::prove::Fits
-pub fn alchemy_domain_test::prove::Fits::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-pub struct alchemy_domain_test::prove::Proof
-pub alchemy_domain_test::prove::Proof::aggregate: &'static str
-pub alchemy_domain_test::prove::Proof::assumptions: alloc::vec::Vec<alloc::string::String>
-pub alchemy_domain_test::prove::Proof::commands: alloc::vec::Vec<alchemy_domain_test::prove::CommandProof>
-pub alchemy_domain_test::prove::Proof::elapsed: core::time::Duration
-pub alchemy_domain_test::prove::Proof::fits: alchemy_domain_test::prove::Fits
-pub alchemy_domain_test::prove::Proof::rules: alloc::vec::Vec<alchemy_domain_test::prove::RuleProof>
-impl alchemy_domain_test::prove::Proof
-pub fn alchemy_domain_test::prove::Proof::command(&self, &str) -> core::option::Option<&alchemy_domain_test::prove::CommandProof>
-pub fn alchemy_domain_test::prove::Proof::proved(&self) -> bool
-pub fn alchemy_domain_test::prove::Proof::rule(&self, &str) -> core::option::Option<&alchemy_domain_test::prove::RuleProof>
-pub fn alchemy_domain_test::prove::Proof::verdict(&self, &str, &str) -> core::option::Option<&alchemy_domain_test::prove::Verdict>
-impl core::clone::Clone for alchemy_domain_test::prove::Proof
-pub fn alchemy_domain_test::prove::Proof::clone(&self) -> Self
-impl core::fmt::Debug for alchemy_domain_test::prove::Proof
-pub fn alchemy_domain_test::prove::Proof::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::fmt::Display for alchemy_domain_test::prove::Proof
-pub fn alchemy_domain_test::prove::Proof::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-pub struct alchemy_domain_test::prove::Row
-pub alchemy_domain_test::prove::Row::command: &'static str
-pub alchemy_domain_test::prove::Row::elapsed: core::time::Duration
-pub alchemy_domain_test::prove::Row::id: core::any::TypeId
-pub alchemy_domain_test::prove::Row::paths: usize
-pub alchemy_domain_test::prove::Row::verdict: alchemy_domain_test::prove::Verdict
-impl core::clone::Clone for alchemy_domain_test::prove::Row
-pub fn alchemy_domain_test::prove::Row::clone(&self) -> Self
-impl core::fmt::Debug for alchemy_domain_test::prove::Row
-pub fn alchemy_domain_test::prove::Row::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-pub struct alchemy_domain_test::prove::RuleProof
-pub alchemy_domain_test::prove::RuleProof::commands: alloc::vec::Vec<alchemy_domain_test::prove::Row>
-pub alchemy_domain_test::prove::RuleProof::initial: core::option::Option<bool>
-pub alchemy_domain_test::prove::RuleProof::kind: alchemy_domain_test::verify::RuleKind
-pub alchemy_domain_test::prove::RuleProof::name: &'static str
-impl alchemy_domain_test::prove::RuleProof
-pub fn alchemy_domain_test::prove::RuleProof::proved(&self) -> bool
-impl core::clone::Clone for alchemy_domain_test::prove::RuleProof
-pub fn alchemy_domain_test::prove::RuleProof::clone(&self) -> Self
-impl core::fmt::Debug for alchemy_domain_test::prove::RuleProof
-pub fn alchemy_domain_test::prove::RuleProof::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-pub struct alchemy_domain_test::prove::Site
-pub alchemy_domain_test::prove::Site::file: alloc::string::String
-pub alchemy_domain_test::prove::Site::line: u32
-impl alchemy_domain_test::prove::Site
-pub fn alchemy_domain_test::prove::Site::of(&core::panic::location::Location<'_>) -> alchemy_domain_test::prove::Site
-impl core::clone::Clone for alchemy_domain_test::prove::Site
-pub fn alchemy_domain_test::prove::Site::clone(&self) -> Self
-impl core::cmp::Eq for alchemy_domain_test::prove::Site
-impl core::cmp::PartialEq for alchemy_domain_test::prove::Site
-pub fn alchemy_domain_test::prove::Site::eq(&self, &Self) -> bool
-impl core::fmt::Debug for alchemy_domain_test::prove::Site
-pub fn alchemy_domain_test::prove::Site::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::fmt::Display for alchemy_domain_test::prove::Site
-pub fn alchemy_domain_test::prove::Site::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for alchemy_domain_test::prove::Site
 pub mod alchemy_domain_test::query
 pub use alchemy_domain_test::query::Query
 pub enum alchemy_domain_test::query::Unpaged
@@ -2765,8 +2497,6 @@ impl<Row: core::cmp::PartialEq> core::marker::StructuralPartialEq for alchemy_do
 impl<Row: core::fmt::Debug> core::fmt::Debug for alchemy_domain_test::query::Page<Row>
 pub fn alchemy_domain_test::query::Page<Row>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct alchemy_domain_test::query::PageOptions
-pub alchemy_domain_test::query::PageOptions::after: core::option::Option<alloc::string::String>
-pub alchemy_domain_test::query::PageOptions::take: core::option::Option<i64>
 impl alchemy_domain_test::query::PageOptions
 pub fn alchemy_domain_test::query::PageOptions::after(self, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn alchemy_domain_test::query::PageOptions::new() -> Self
@@ -2834,7 +2564,7 @@ pub fn alchemy_domain_test::query::Query::waits_for(&mut alchemy_domain_test::qu
 pub trait alchemy_domain_test::query::UnpagedQuery: alchemy_domain_test::query::Query
 impl<Q> alchemy_domain_test::query::UnpagedQuery for Q where Q: alchemy_domain_test::query::paging::one::AnswersOne<<Q as alchemy_domain_test::query::Query>::Paging> + alchemy_domain_test::query::Query
 pub mod alchemy_domain_test::read
-pub enum alchemy_domain_test::read::ReadMode
+#[non_exhaustive] pub enum alchemy_domain_test::read::ReadMode
 pub alchemy_domain_test::read::ReadMode::Get
 pub alchemy_domain_test::read::ReadMode::List
 impl core::clone::Clone for alchemy_domain_test::read::ReadMode
@@ -3049,7 +2779,7 @@ pub fn alchemy_domain_test::story::Expects::eq(&self, &Self) -> bool
 impl core::fmt::Debug for alchemy_domain_test::story::Expects
 pub fn alchemy_domain_test::story::Expects::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for alchemy_domain_test::story::Expects
-pub enum alchemy_domain_test::story::ScriptStep
+#[non_exhaustive] pub enum alchemy_domain_test::story::ScriptStep
 pub alchemy_domain_test::story::ScriptStep::Advance(core::time::Duration)
 pub alchemy_domain_test::story::ScriptStep::Answer
 pub alchemy_domain_test::story::ScriptStep::Answer::answer: core::result::Result<alloc::string::String, alloc::string::String>
@@ -4234,20 +3964,6 @@ pub fn alchemy_domain_test::vault::Vault::default() -> Self
 impl core::fmt::Debug for alchemy_domain_test::vault::Vault
 pub fn alchemy_domain_test::vault::Vault::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub mod alchemy_domain_test::verify
-pub enum alchemy_domain_test::verify::Deaths
-pub alchemy_domain_test::verify::Deaths::Fail
-pub alchemy_domain_test::verify::Deaths::Shown
-impl core::clone::Clone for alchemy_domain_test::verify::Deaths
-pub fn alchemy_domain_test::verify::Deaths::clone(&self) -> Self
-impl core::cmp::Eq for alchemy_domain_test::verify::Deaths
-impl core::cmp::PartialEq for alchemy_domain_test::verify::Deaths
-pub fn alchemy_domain_test::verify::Deaths::eq(&self, &Self) -> bool
-impl core::default::Default for alchemy_domain_test::verify::Deaths
-pub fn alchemy_domain_test::verify::Deaths::default() -> Self
-impl core::fmt::Debug for alchemy_domain_test::verify::Deaths
-pub fn alchemy_domain_test::verify::Deaths::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Copy for alchemy_domain_test::verify::Deaths
-impl core::marker::StructuralPartialEq for alchemy_domain_test::verify::Deaths
 pub enum alchemy_domain_test::verify::Found
 pub alchemy_domain_test::verify::Found::Searched
 pub alchemy_domain_test::verify::Found::Walk
@@ -4262,19 +3978,6 @@ impl core::fmt::Debug for alchemy_domain_test::verify::Found
 pub fn alchemy_domain_test::verify::Found::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for alchemy_domain_test::verify::Found
 impl core::marker::StructuralPartialEq for alchemy_domain_test::verify::Found
-pub enum alchemy_domain_test::verify::Held
-pub alchemy_domain_test::verify::Held::Broken
-pub alchemy_domain_test::verify::Held::Checked
-pub alchemy_domain_test::verify::Held::Unseen
-impl core::clone::Clone for alchemy_domain_test::verify::Held
-pub fn alchemy_domain_test::verify::Held::clone(&self) -> Self
-impl core::cmp::Eq for alchemy_domain_test::verify::Held
-impl core::cmp::PartialEq for alchemy_domain_test::verify::Held
-pub fn alchemy_domain_test::verify::Held::eq(&self, &Self) -> bool
-impl core::fmt::Debug for alchemy_domain_test::verify::Held
-pub fn alchemy_domain_test::verify::Held::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Copy for alchemy_domain_test::verify::Held
-impl core::marker::StructuralPartialEq for alchemy_domain_test::verify::Held
 pub enum alchemy_domain_test::verify::LockMode
 pub alchemy_domain_test::verify::LockMode::Check
 pub alchemy_domain_test::verify::LockMode::Ci
@@ -4290,46 +3993,22 @@ impl core::fmt::Debug for alchemy_domain_test::verify::LockMode
 pub fn alchemy_domain_test::verify::LockMode::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for alchemy_domain_test::verify::LockMode
 impl core::marker::StructuralPartialEq for alchemy_domain_test::verify::LockMode
-pub enum alchemy_domain_test::verify::ModelProperty
-pub alchemy_domain_test::verify::ModelProperty::AnswersEveryCall
-pub alchemy_domain_test::verify::ModelProperty::ComesToRest
-pub alchemy_domain_test::verify::ModelProperty::DefinesEveryCommand
-pub alchemy_domain_test::verify::ModelProperty::NeverDies
-pub alchemy_domain_test::verify::ModelProperty::NoSagaDies
-pub alchemy_domain_test::verify::ModelProperty::Settles
-impl core::clone::Clone for alchemy_domain_test::verify::ModelProperty
-pub fn alchemy_domain_test::verify::ModelProperty::clone(&self) -> Self
-impl core::cmp::Eq for alchemy_domain_test::verify::ModelProperty
-impl core::cmp::PartialEq for alchemy_domain_test::verify::ModelProperty
-pub fn alchemy_domain_test::verify::ModelProperty::eq(&self, &Self) -> bool
-impl core::fmt::Debug for alchemy_domain_test::verify::ModelProperty
-pub fn alchemy_domain_test::verify::ModelProperty::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::fmt::Display for alchemy_domain_test::verify::ModelProperty
-pub fn alchemy_domain_test::verify::ModelProperty::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Copy for alchemy_domain_test::verify::ModelProperty
-impl core::marker::StructuralPartialEq for alchemy_domain_test::verify::ModelProperty
-pub enum alchemy_domain_test::verify::Property
-pub alchemy_domain_test::verify::Property::Conforms
-pub alchemy_domain_test::verify::Property::Invariant(alchemy_domain_test::block::Name)
-pub alchemy_domain_test::verify::Property::NeverDies
-pub alchemy_domain_test::verify::Property::ReferenceNeverDies
-impl core::clone::Clone for alchemy_domain_test::verify::Property
-pub fn alchemy_domain_test::verify::Property::clone(&self) -> Self
-impl core::cmp::Eq for alchemy_domain_test::verify::Property
-impl core::cmp::PartialEq for alchemy_domain_test::verify::Property
-pub fn alchemy_domain_test::verify::Property::eq(&self, &Self) -> bool
-impl core::fmt::Debug for alchemy_domain_test::verify::Property
-pub fn alchemy_domain_test::verify::Property::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::fmt::Display for alchemy_domain_test::verify::Property
-pub fn alchemy_domain_test::verify::Property::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for alchemy_domain_test::verify::Property
-pub enum alchemy_domain_test::verify::RuleKind
+#[non_exhaustive] pub enum alchemy_domain_test::verify::RuleKind
+pub alchemy_domain_test::verify::RuleKind::AnswersEveryCall
+pub alchemy_domain_test::verify::RuleKind::ComesToRest
+pub alchemy_domain_test::verify::RuleKind::Conforms
 pub alchemy_domain_test::verify::RuleKind::DecisionTransition
+pub alchemy_domain_test::verify::RuleKind::DefinesEveryCommand
 pub alchemy_domain_test::verify::RuleKind::Eventually
 pub alchemy_domain_test::verify::RuleKind::Invariant
 pub alchemy_domain_test::verify::RuleKind::ModelInvariant
+pub alchemy_domain_test::verify::RuleKind::NeverDies
+pub alchemy_domain_test::verify::RuleKind::NoSagaDies
+pub alchemy_domain_test::verify::RuleKind::ReferenceNeverDies
 pub alchemy_domain_test::verify::RuleKind::Relation
+pub alchemy_domain_test::verify::RuleKind::Settles
 pub alchemy_domain_test::verify::RuleKind::Sometimes
+pub alchemy_domain_test::verify::RuleKind::SystemNeverDies
 pub alchemy_domain_test::verify::RuleKind::Transition
 impl core::clone::Clone for alchemy_domain_test::verify::RuleKind
 pub fn alchemy_domain_test::verify::RuleKind::clone(&self) -> Self
@@ -4358,19 +4037,10 @@ impl core::fmt::Debug for alchemy_domain_test::verify::Standing
 pub fn alchemy_domain_test::verify::Standing::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for alchemy_domain_test::verify::Standing
 impl core::marker::StructuralPartialEq for alchemy_domain_test::verify::Standing
-pub enum alchemy_domain_test::verify::Unproved
+#[non_exhaustive] pub enum alchemy_domain_test::verify::Unproved
 pub alchemy_domain_test::verify::Unproved::Decision
-pub alchemy_domain_test::verify::Unproved::Initially
-pub alchemy_domain_test::verify::Unproved::Leaves
-pub alchemy_domain_test::verify::Unproved::Leaves::command: &'static str
-pub alchemy_domain_test::verify::Unproved::Leaves::verdict: alchemy_domain_test::prove::Verdict
 pub alchemy_domain_test::verify::Unproved::NoProof
-pub alchemy_domain_test::verify::Unproved::NotCovered(alchemy_domain_test::prove::Gap)
 pub alchemy_domain_test::verify::Unproved::Relation
-pub alchemy_domain_test::verify::Unproved::StartsOutside
-pub alchemy_domain_test::verify::Unproved::Verdict
-pub alchemy_domain_test::verify::Unproved::Verdict::command: &'static str
-pub alchemy_domain_test::verify::Unproved::Verdict::verdict: alchemy_domain_test::prove::Verdict
 impl core::clone::Clone for alchemy_domain_test::verify::Unproved
 pub fn alchemy_domain_test::verify::Unproved::clone(&self) -> Self
 impl core::fmt::Debug for alchemy_domain_test::verify::Unproved
@@ -4385,9 +4055,10 @@ pub fn alchemy_domain_test::verify::Action::eq(&self, &alchemy_domain_test::veri
 impl core::fmt::Debug for alchemy_domain_test::verify::Action
 pub fn alchemy_domain_test::verify::Action::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct alchemy_domain_test::verify::Answered
-pub alchemy_domain_test::verify::Answered::asked: alloc::string::String
-pub alchemy_domain_test::verify::Answered::reference: alloc::string::String
-pub alchemy_domain_test::verify::Answered::system: alloc::string::String
+impl alchemy_domain_test::verify::Answered
+pub fn alchemy_domain_test::verify::Answered::asked(&self) -> &str
+pub fn alchemy_domain_test::verify::Answered::reference(&self) -> &str
+pub fn alchemy_domain_test::verify::Answered::system(&self) -> &str
 impl core::clone::Clone for alchemy_domain_test::verify::Answered
 pub fn alchemy_domain_test::verify::Answered::clone(&self) -> Self
 impl core::cmp::Eq for alchemy_domain_test::verify::Answered
@@ -4397,72 +4068,43 @@ impl core::fmt::Debug for alchemy_domain_test::verify::Answered
 pub fn alchemy_domain_test::verify::Answered::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for alchemy_domain_test::verify::Answered
 pub struct alchemy_domain_test::verify::Breach
-pub alchemy_domain_test::verify::Breach::answered: core::option::Option<alchemy_domain_test::verify::Answered>
-pub alchemy_domain_test::verify::Breach::commands: usize
-pub alchemy_domain_test::verify::Breach::detail: alloc::string::String
-pub alchemy_domain_test::verify::Breach::found: alchemy_domain_test::verify::Found
-pub alchemy_domain_test::verify::Breach::story: alchemy_domain_test::story::Story
+impl alchemy_domain_test::verify::Breach
+pub fn alchemy_domain_test::verify::Breach::answered(&self) -> core::option::Option<&alchemy_domain_test::verify::Answered>
+pub fn alchemy_domain_test::verify::Breach::commands(&self) -> usize
+pub fn alchemy_domain_test::verify::Breach::detail(&self) -> &str
+pub fn alchemy_domain_test::verify::Breach::found(&self) -> alchemy_domain_test::verify::Found
+pub fn alchemy_domain_test::verify::Breach::script(&self) -> core::option::Option<&[alchemy_domain_test::story::ScriptStep]>
+pub fn alchemy_domain_test::verify::Breach::story(&self) -> core::option::Option<&alchemy_domain_test::story::Story>
 impl core::clone::Clone for alchemy_domain_test::verify::Breach
 pub fn alchemy_domain_test::verify::Breach::clone(&self) -> Self
 impl core::fmt::Debug for alchemy_domain_test::verify::Breach
 pub fn alchemy_domain_test::verify::Breach::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-pub struct alchemy_domain_test::verify::DriverReport
-pub alchemy_domain_test::verify::DriverReport::properties: alloc::vec::Vec<alchemy_domain_test::verify::PropertyReport>
-pub alchemy_domain_test::verify::DriverReport::searched: usize
-pub alchemy_domain_test::verify::DriverReport::seed: u64
-pub alchemy_domain_test::verify::DriverReport::sequences: usize
-pub alchemy_domain_test::verify::DriverReport::shrinks: usize
-pub alchemy_domain_test::verify::DriverReport::walk_length: usize
-pub alchemy_domain_test::verify::DriverReport::walks: usize
-impl core::clone::Clone for alchemy_domain_test::verify::DriverReport
-pub fn alchemy_domain_test::verify::DriverReport::clone(&self) -> Self
-impl core::fmt::Debug for alchemy_domain_test::verify::DriverReport
-pub fn alchemy_domain_test::verify::DriverReport::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::fmt::Display for alchemy_domain_test::verify::DriverReport
-pub fn alchemy_domain_test::verify::DriverReport::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-pub struct alchemy_domain_test::verify::NoReference
-impl core::clone::Clone for alchemy_domain_test::verify::NoReference
-pub fn alchemy_domain_test::verify::NoReference::clone(&self) -> Self
-impl core::default::Default for alchemy_domain_test::verify::NoReference
-pub fn alchemy_domain_test::verify::NoReference::default() -> Self
-impl core::fmt::Debug for alchemy_domain_test::verify::NoReference
-pub fn alchemy_domain_test::verify::NoReference::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Copy for alchemy_domain_test::verify::NoReference
-pub struct alchemy_domain_test::verify::NotVerified<R>
-pub alchemy_domain_test::verify::NotVerified::message: alloc::string::String
-pub alchemy_domain_test::verify::NotVerified::report: alloc::boxed::Box<R>
-impl<R: core::clone::Clone> core::clone::Clone for alchemy_domain_test::verify::NotVerified<R>
-pub fn alchemy_domain_test::verify::NotVerified<R>::clone(&self) -> Self
-impl<R: core::fmt::Debug> core::error::Error for alchemy_domain_test::verify::NotVerified<R>
-impl<R: core::fmt::Debug> core::fmt::Debug for alchemy_domain_test::verify::NotVerified<R>
-pub fn alchemy_domain_test::verify::NotVerified<R>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl<R> core::fmt::Display for alchemy_domain_test::verify::NotVerified<R>
-pub fn alchemy_domain_test::verify::NotVerified<R>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct alchemy_domain_test::verify::NotVerified
+impl alchemy_domain_test::verify::NotVerified
+pub fn alchemy_domain_test::verify::NotVerified::into_report(self) -> alchemy_domain_test::verify::Report
+pub fn alchemy_domain_test::verify::NotVerified::message(&self) -> &str
+pub fn alchemy_domain_test::verify::NotVerified::report(&self) -> &alchemy_domain_test::verify::Report
+impl core::clone::Clone for alchemy_domain_test::verify::NotVerified
+pub fn alchemy_domain_test::verify::NotVerified::clone(&self) -> Self
+impl core::error::Error for alchemy_domain_test::verify::NotVerified
+impl core::fmt::Debug for alchemy_domain_test::verify::NotVerified
+pub fn alchemy_domain_test::verify::NotVerified::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for alchemy_domain_test::verify::NotVerified
+pub fn alchemy_domain_test::verify::NotVerified::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct alchemy_domain_test::verify::OfDriver<'a, D, Reference>
 impl<D, Reference> core::fmt::Debug for alchemy_domain_test::verify::OfDriver<'_, D, Reference>
 pub fn alchemy_domain_test::verify::OfDriver<'_, D, Reference>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct alchemy_domain_test::verify::OfModel
 impl core::fmt::Debug for alchemy_domain_test::verify::OfModel
 pub fn alchemy_domain_test::verify::OfModel::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-pub struct alchemy_domain_test::verify::PropertyReport
-pub alchemy_domain_test::verify::PropertyReport::breach: core::option::Option<alchemy_domain_test::verify::Breach>
-pub alchemy_domain_test::verify::PropertyReport::held: alchemy_domain_test::verify::Held
-pub alchemy_domain_test::verify::PropertyReport::looked: usize
-pub alchemy_domain_test::verify::PropertyReport::property: alchemy_domain_test::verify::Property
-impl core::clone::Clone for alchemy_domain_test::verify::PropertyReport
-pub fn alchemy_domain_test::verify::PropertyReport::clone(&self) -> Self
-impl core::fmt::Debug for alchemy_domain_test::verify::PropertyReport
-pub fn alchemy_domain_test::verify::PropertyReport::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-pub struct alchemy_domain_test::verify::Reference<'a, R>
-impl<R> core::fmt::Debug for alchemy_domain_test::verify::Reference<'_, R>
-pub fn alchemy_domain_test::verify::Reference<'_, R>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct alchemy_domain_test::verify::Report
-pub alchemy_domain_test::verify::Report::proofs: alloc::vec::Vec<alchemy_domain_test::prove::Proof>
-pub alchemy_domain_test::verify::Report::relocked: alloc::vec::Vec<alloc::string::String>
-pub alchemy_domain_test::verify::Report::rules: alloc::vec::Vec<alchemy_domain_test::verify::Rule>
-pub alchemy_domain_test::verify::Report::sequences: usize
-pub alchemy_domain_test::verify::Report::stopped: core::option::Option<alchemy_domain_test::verify::Stopped>
-pub alchemy_domain_test::verify::Report::unread: alloc::vec::Vec<alloc::string::String>
+impl alchemy_domain_test::verify::Report
+pub fn alchemy_domain_test::verify::Report::relocked(&self) -> &[alloc::string::String]
+pub fn alchemy_domain_test::verify::Report::rule(&self, &alchemy_domain_test::verify::RuleId) -> core::option::Option<&alchemy_domain_test::verify::Rule>
+pub fn alchemy_domain_test::verify::Report::rules(&self) -> &[alchemy_domain_test::verify::Rule]
+pub fn alchemy_domain_test::verify::Report::sequences(&self) -> usize
+pub fn alchemy_domain_test::verify::Report::stopped(&self) -> core::option::Option<&alchemy_domain_test::verify::Rule>
+pub fn alchemy_domain_test::verify::Report::unread(&self) -> &[alloc::string::String]
 impl core::clone::Clone for alchemy_domain_test::verify::Report
 pub fn alchemy_domain_test::verify::Report::clone(&self) -> Self
 impl core::fmt::Debug for alchemy_domain_test::verify::Report
@@ -4470,12 +4112,13 @@ pub fn alchemy_domain_test::verify::Report::fmt(&self, &mut core::fmt::Formatter
 impl core::fmt::Display for alchemy_domain_test::verify::Report
 pub fn alchemy_domain_test::verify::Report::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct alchemy_domain_test::verify::Rule
-pub alchemy_domain_test::verify::Rule::id: alchemy_domain_test::verify::RuleId
-pub alchemy_domain_test::verify::Rule::kind: alchemy_domain_test::verify::RuleKind
-pub alchemy_domain_test::verify::Rule::seen: usize
-pub alchemy_domain_test::verify::Rule::standing: alchemy_domain_test::verify::Standing
-pub alchemy_domain_test::verify::Rule::story: core::option::Option<alloc::vec::Vec<alchemy_domain_test::story::ScriptStep>>
-pub alchemy_domain_test::verify::Rule::unproved: core::option::Option<alchemy_domain_test::verify::Unproved>
+impl alchemy_domain_test::verify::Rule
+pub fn alchemy_domain_test::verify::Rule::breach(&self) -> core::option::Option<&alchemy_domain_test::verify::Breach>
+pub fn alchemy_domain_test::verify::Rule::id(&self) -> core::option::Option<&alchemy_domain_test::verify::RuleId>
+pub fn alchemy_domain_test::verify::Rule::kind(&self) -> alchemy_domain_test::verify::RuleKind
+pub fn alchemy_domain_test::verify::Rule::seen(&self) -> usize
+pub fn alchemy_domain_test::verify::Rule::standing(&self) -> alchemy_domain_test::verify::Standing
+pub fn alchemy_domain_test::verify::Rule::unproved(&self) -> core::option::Option<&alchemy_domain_test::verify::Unproved>
 impl core::clone::Clone for alchemy_domain_test::verify::Rule
 pub fn alchemy_domain_test::verify::Rule::clone(&self) -> Self
 impl core::fmt::Debug for alchemy_domain_test::verify::Rule
@@ -4483,7 +4126,7 @@ pub fn alchemy_domain_test::verify::Rule::fmt(&self, &mut core::fmt::Formatter<'
 pub struct alchemy_domain_test::verify::RuleId
 impl alchemy_domain_test::verify::RuleId
 pub fn alchemy_domain_test::verify::RuleId::new(impl core::convert::Into<alchemy_domain_test::block::Name>, impl core::convert::Into<alchemy_domain_test::block::Name>) -> alchemy_domain_test::verify::RuleId
-pub fn alchemy_domain_test::verify::RuleId::owner(&self) -> &alchemy_domain_test::block::Name
+pub fn alchemy_domain_test::verify::RuleId::owner(&self) -> core::option::Option<&alchemy_domain_test::block::Name>
 pub fn alchemy_domain_test::verify::RuleId::rule(&self) -> &alchemy_domain_test::block::Name
 impl core::clone::Clone for alchemy_domain_test::verify::RuleId
 pub fn alchemy_domain_test::verify::RuleId::clone(&self) -> Self
@@ -4501,18 +4144,9 @@ pub fn alchemy_domain_test::verify::RuleId::fmt(&self, &mut core::fmt::Formatter
 impl core::hash::Hash for alchemy_domain_test::verify::RuleId
 pub fn alchemy_domain_test::verify::RuleId::hash<__H: core::hash::Hasher>(&self, &mut __H)
 impl core::marker::StructuralPartialEq for alchemy_domain_test::verify::RuleId
-pub struct alchemy_domain_test::verify::Stopped
-pub alchemy_domain_test::verify::Stopped::detail: alloc::string::String
-pub alchemy_domain_test::verify::Stopped::property: alchemy_domain_test::verify::ModelProperty
-pub alchemy_domain_test::verify::Stopped::story: alloc::vec::Vec<alchemy_domain_test::story::ScriptStep>
-impl core::clone::Clone for alchemy_domain_test::verify::Stopped
-pub fn alchemy_domain_test::verify::Stopped::clone(&self) -> Self
-impl core::fmt::Debug for alchemy_domain_test::verify::Stopped
-pub fn alchemy_domain_test::verify::Stopped::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct alchemy_domain_test::verify::Verify<Of>
 impl alchemy_domain_test::verify::Verify
 pub fn alchemy_domain_test::verify::Verify::answers<O: alchemy_domain_test::saga::Operation>(self, impl core::iter::traits::collect::IntoIterator<Item = core::result::Result<<O as alchemy_domain_test::saga::Operation>::Output, <O as alchemy_domain_test::saga::Operation>::Error>>) -> Self
-pub fn alchemy_domain_test::verify::Verify::deaths(self, alchemy_domain_test::verify::Deaths) -> Self
 pub fn alchemy_domain_test::verify::Verify::lock(self, impl core::convert::Into<std::path::PathBuf>) -> Self
 pub fn alchemy_domain_test::verify::Verify::lock_mode(self, alchemy_domain_test::verify::LockMode) -> Self
 pub fn alchemy_domain_test::verify::Verify::new(&alchemy_domain_test::driver::InMemory) -> alchemy_domain_test::verify::Verify
@@ -4520,18 +4154,18 @@ pub fn alchemy_domain_test::verify::Verify::provide<T: alchemy_domain_test::cont
 pub fn alchemy_domain_test::verify::Verify::require_proved(self, impl core::iter::traits::collect::IntoIterator<Item = alchemy_domain_test::verify::RuleId>) -> Self
 impl alchemy_domain_test::verify::Verify
 pub fn alchemy_domain_test::verify::Verify::driver<D: alchemy_domain_test::driver::Driver>(&D) -> alchemy_domain_test::verify::Verify<alchemy_domain_test::verify::OfDriver<'_, D>>
-impl<'a, D: alchemy_domain_test::driver::Driver, R: alchemy_domain_test::driver::Driver> alchemy_domain_test::verify::Verify<alchemy_domain_test::verify::OfDriver<'a, D, alchemy_domain_test::verify::Reference<'a, R>>>
-pub fn alchemy_domain_test::verify::Verify<alchemy_domain_test::verify::OfDriver<'a, D, alchemy_domain_test::verify::Reference<'a, R>>>::probe<Q: alchemy_domain_test::query::Query>(self, Q, impl core::convert::Into<<Q as alchemy_domain_test::query::Query>::Input>) -> Self
-pub fn alchemy_domain_test::verify::Verify<alchemy_domain_test::verify::OfDriver<'a, D, alchemy_domain_test::verify::Reference<'a, R>>>::probe_page<Q: alchemy_domain_test::query::PagedQuery>(self, Q, impl core::convert::Into<<Q as alchemy_domain_test::query::Query>::Input>, alchemy_domain_test::query::PageOptions) -> Self
+impl<'a, D: alchemy_domain_test::driver::Driver, R: alchemy_domain_test::driver::Driver> alchemy_domain_test::verify::Verify<alchemy_domain_test::verify::OfDriver<'a, D, &'a R>>
+pub fn alchemy_domain_test::verify::Verify<alchemy_domain_test::verify::OfDriver<'a, D, &'a R>>::probe<Q: alchemy_domain_test::query::Query>(self, Q, impl core::convert::Into<<Q as alchemy_domain_test::query::Query>::Input>) -> Self
+pub fn alchemy_domain_test::verify::Verify<alchemy_domain_test::verify::OfDriver<'a, D, &'a R>>::probe_page<Q: alchemy_domain_test::query::PagedQuery>(self, Q, impl core::convert::Into<<Q as alchemy_domain_test::query::Query>::Input>, alchemy_domain_test::query::PageOptions) -> Self
 impl<'a, D: alchemy_domain_test::driver::Driver> alchemy_domain_test::verify::Verify<alchemy_domain_test::verify::OfDriver<'a, D>>
-pub fn alchemy_domain_test::verify::Verify<alchemy_domain_test::verify::OfDriver<'a, D>>::conforms_to<R: alchemy_domain_test::driver::Driver>(self, &'a R) -> alchemy_domain_test::verify::Verify<alchemy_domain_test::verify::OfDriver<'a, D, alchemy_domain_test::verify::Reference<'a, R>>>
+pub fn alchemy_domain_test::verify::Verify<alchemy_domain_test::verify::OfDriver<'a, D>>::conforms_to<R: alchemy_domain_test::driver::Driver>(self, &'a R) -> alchemy_domain_test::verify::Verify<alchemy_domain_test::verify::OfDriver<'a, D, &'a R>>
 impl<D: alchemy_domain_test::driver::Driver, Ref> alchemy_domain_test::verify::Verify<alchemy_domain_test::verify::OfDriver<'_, D, Ref>>
 pub fn alchemy_domain_test::verify::Verify<alchemy_domain_test::verify::OfDriver<'_, D, Ref>>::invariant(self, &str, impl core::ops::async_function::AsyncFn(&mut alchemy_domain_test::story::Probe<'_, alchemy_domain_test::story::AsProvided>) -> core::result::Result<(), alchemy_domain_test::story::Violation> + 'static) -> Self
 pub fn alchemy_domain_test::verify::Verify<alchemy_domain_test::verify::OfDriver<'_, D, Ref>>::provide<T: alchemy_domain_test::context::RequestContext>(self, T) -> Self
 impl<Of: alchemy_domain_test::verify::search::Verifiable> alchemy_domain_test::verify::Verify<Of>
 pub fn alchemy_domain_test::verify::Verify<Of>::check(self)
-pub fn alchemy_domain_test::verify::Verify<Of>::run(self) -> core::result::Result<<Of as alchemy_domain_test::verify::search::Verifiable>::Report, alchemy_domain_test::verify::NotVerified<<Of as alchemy_domain_test::verify::search::Verifiable>::Report>>
-pub async fn alchemy_domain_test::verify::Verify<Of>::run_async(self) -> core::result::Result<<Of as alchemy_domain_test::verify::search::Verifiable>::Report, alchemy_domain_test::verify::NotVerified<<Of as alchemy_domain_test::verify::search::Verifiable>::Report>>
+pub fn alchemy_domain_test::verify::Verify<Of>::run(self) -> core::result::Result<alchemy_domain_test::verify::Report, alchemy_domain_test::verify::NotVerified>
+pub async fn alchemy_domain_test::verify::Verify<Of>::run_async(self) -> core::result::Result<alchemy_domain_test::verify::Report, alchemy_domain_test::verify::NotVerified>
 impl<Of> alchemy_domain_test::verify::Verify<Of>
 pub fn alchemy_domain_test::verify::Verify<Of>::budget(self, usize) -> Self
 pub fn alchemy_domain_test::verify::Verify<Of>::commands(self, impl core::iter::traits::collect::IntoIterator<Item = alchemy_domain_test::verify::Action>) -> Self

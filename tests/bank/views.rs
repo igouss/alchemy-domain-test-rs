@@ -343,9 +343,9 @@ fn a_rule_reads_what_a_view_emitted_per_key() {
         .run()
         .expect_err("a large deposit to a-1 is emitted");
     let standing = |name| {
-        (not.report.rules.iter())
-            .find(|rule| rule.id == RuleId::new("Recorded", name))
-            .map(|rule| rule.standing)
+        not.report()
+            .rule(&RuleId::new("Recorded", name))
+            .map(alchemy_domain_test::verify::Rule::standing)
     };
     assert_eq!(standing("NothingEmittedForA1"), Some(Standing::Broken), "{not}");
     assert_eq!(standing("NothingEmittedForA2"), Some(Standing::Checked), "{not}");

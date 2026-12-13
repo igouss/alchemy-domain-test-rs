@@ -1,7 +1,7 @@
 //! Interrupting a saga run (upstream's `run.interrupt`): it stops where it waits and ends
 //! `Interrupted`, no death; what waits for its result is interrupted too.
 
-use alchemy_domain_test::host::{Host, SagaError, block_on};
+use alchemy_domain_test::host::{Host, HostError, block_on};
 use alchemy_domain_test::model::ModelBuilder;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::saga::SagaExpected;
@@ -205,8 +205,8 @@ fn a_saga_waiting_for_an_interrupted_run_is_interrupted_with_it() {
     block_on(host.settle()).unwrap();
     host.interrupt(Waiting, "o-1").unwrap();
     block_on(host.settle()).unwrap();
-    assert_eq!(host.status(Waiting, "o-1"), Ok(SagaStatus::Interrupted));
-    assert_eq!(host.status(Outer, "o-1"), Ok(SagaStatus::Interrupted));
+    assert_eq!(host.status(Waiting, "o-1").unwrap(), SagaStatus::Interrupted);
+    assert_eq!(host.status(Outer, "o-1").unwrap(), SagaStatus::Interrupted);
     assert_eq!(host.deaths(), []);
 }
 
@@ -235,11 +235,12 @@ fn a_host_interrupts_a_run_and_its_result_says_so() {
     let host = Host::builder(story_model()).build().unwrap();
     host.start(Waiting, "w-1", ()).unwrap();
     block_on(host.settle()).unwrap();
-    assert_eq!(host.status(Waiting, "w-1"), Ok(SagaStatus::Running));
+    assert_eq!(host.status(Waiting, "w-1").unwrap(), SagaStatus::Running);
     host.interrupt(Waiting, "w-1").unwrap();
     block_on(host.settle()).unwrap();
-    assert_eq!(host.status(Waiting, "w-1"), Ok(SagaStatus::Interrupted));
-    assert_eq!(block_on(host.result(Waiting, "w-1")), Err(SagaError::Interrupted));
+    assert_eq!(host.status(Waiting, "w-1").unwrap(), SagaStatus::Interrupted);
+    let result = block_on(host.result(Waiting, "w-1"));
+    assert!(matches!(result, Err(HostError::Interrupted)), "{result:?}");
     assert_eq!(host.deaths(), []);
 }
 
@@ -249,11 +250,11 @@ fn interrupting_a_run_not_started_or_ended_leaves_it_as_it_is() {
     let host = Host::builder(story_model()).build().unwrap();
     host.interrupt(Waiting, "w-1").unwrap();
     block_on(host.settle()).unwrap();
-    assert_eq!(host.status(Waiting, "w-1"), Ok(SagaStatus::NotStarted));
+    assert_eq!(host.status(Waiting, "w-1").unwrap(), SagaStatus::NotStarted);
     host.start(Waiting, "w-1", ()).unwrap();
     host.signal(Waiting, "w-1", Go, "now").unwrap();
     block_on(host.settle()).unwrap();
     host.interrupt(Waiting, "w-1").unwrap();
     block_on(host.settle()).unwrap();
-    assert_eq!(host.status(Waiting, "w-1"), Ok(SagaStatus::Completed("now")));
+    assert_eq!(host.status(Waiting, "w-1").unwrap(), SagaStatus::Completed("now"));
 }

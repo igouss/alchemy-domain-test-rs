@@ -232,7 +232,7 @@ fn a_rewrite_that_means_the_same_or_more_passes() {
     let not = locked::verify(&file, LockMode::Check)
         .run()
         .expect_err("back to >= 0 from >= 10 says less");
-    let (shown, levels) = picked(&not.message).unwrap();
+    let (shown, levels) = picked(not.message()).unwrap();
     assert_snapshot!("a_rewrite_that_means_the_same_or_more_passes", shown);
     assert!(matches!(levels[..], [level] if (0..10).contains(&level)), "{levels:?}");
 }
@@ -248,12 +248,12 @@ fn a_weaker_rule_fails_with_a_state_it_lets_through() {
     let file = lock_file("weaker");
     passes(locked::verify(&file, LockMode::Check).run());
     let not = weaker::verify(&file, LockMode::Check).run().expect_err("a weaker rule fails");
-    let (shown, levels) = picked(&not.message).unwrap();
+    let (shown, levels) = picked(not.message()).unwrap();
     assert_snapshot!("a_weaker_rule_fails_with_a_state_it_lets_through", shown);
     assert!(let_through(&levels), "{levels:?}");
     assert_eq!(read(&file).unwrap(), locked_rules());
     let again = weaker::verify(&file, LockMode::Check).run().expect_err("still weaker");
-    assert_eq!(picked(&again.message).unwrap().0, shown);
+    assert_eq!(picked(again.message()).unwrap().0, shown);
 }
 
 /// Set in code, `Update` is the mode used, where the gate's and CI's environment would pick
@@ -274,14 +274,14 @@ fn a_rule_taken_out_fails() {
     let file = lock_file("renamed");
     passes(locked::verify(&file, LockMode::Check).run());
     let not = renamed::verify(&file, LockMode::Check).run().expect_err("NonNegative is gone");
-    assert_snapshot!("a_rule_taken_out_fails", not.message);
+    assert_snapshot!("a_rule_taken_out_fails", not.message());
 }
 
 #[test]
 fn under_ci_nothing_is_written_and_a_rule_not_locked_fails() {
     let file = lock_file("ci");
     let not = locked::verify(&file, LockMode::Ci).run().expect_err("nothing is locked yet");
-    assert_snapshot!("under_ci_nothing_is_written_and_a_rule_not_locked_fails", not.message);
+    assert_snapshot!("under_ci_nothing_is_written_and_a_rule_not_locked_fails", not.message());
     assert!(!file.exists());
 }
 
@@ -291,7 +291,7 @@ fn a_file_that_is_not_a_lock_file_fails() {
     std::fs::write(&file, "this is not a lock file\n").unwrap();
     let not = locked::verify(&file, LockMode::Check).run().expect_err("not a lock file");
     assert_eq!(
-        not.message,
+        not.message(),
         format!(
             "{} is not a lock file: line 1: \"this is not a lock file\" is not a line of a lock file\n\n{PROVED}",
             file.display()

@@ -154,5 +154,5 @@ fn a_rule_reads_which_keys_the_vault_has_shredded() {
         .walks(0, 0)
         .run()
         .expect_err("forgetting p-1 shreds its key");
-    assert_eq!(not.report.rules[0].standing, Standing::Broken);
+    assert_eq!(not.report().rules()[0].standing(), Standing::Broken);
 }

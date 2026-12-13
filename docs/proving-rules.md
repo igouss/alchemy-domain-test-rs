@@ -73,8 +73,7 @@ them as not followed. <!-- test: tests/upstream/time.rs::times_are_compared_and_
   - a command the aggregate lists that the proof leaves out: it has no `CommandProof` of it, or no `Row` of it in
     the rule (`Gap::Command`, "Withdraw is a command of Ledger that the proof does not cover: its prover left it
     out"). <!-- test: src/verify/tests/prover.rs::a_command_a_prover_leaves_out_keeps_the_rule_unproved_and_is_named --> Commands are matched by type (`CommandProof::id`, `Row::id`), not by name. <!-- test: src/verify/tests/prover.rs::a_command_a_prover_leaves_out_keeps_the_rule_unproved_and_is_named --> `Prove<A>` decides every
-    command `A::Commands` lists, so it leaves none out (a stub prover holds the check in the crate's tests); a
-    command of a model the wasm binding defines has no type, and no proof covers it. <!-- test: tests/verify/proved.rs::a_command_the_aggregate_does_not_list_is_decided_by_nothing --> <!-- test: src/verify/tests/prover.rs::a_command_a_prover_leaves_out_keeps_the_rule_unproved_and_is_named --> <!-- test: src/verify/tests/dynamic.rs::a_command_of_a_model_defined_at_run_time_is_covered_by_no_proof --> The model sends a command the aggregate does not list to
+    command `A::Commands` lists, so it leaves none out (a stub prover holds the check in the crate's tests). <!-- test: tests/verify/proved.rs::a_command_the_aggregate_does_not_list_is_decided_by_nothing --> <!-- test: src/verify/tests/prover.rs::a_command_a_prover_leaves_out_keeps_the_rule_unproved_and_is_named --> The model sends a command the aggregate does not list to
     nothing (`nothing in the model Bank decides C`). <!-- test: tests/verify/proved.rs::a_command_the_aggregate_does_not_list_is_decided_by_nothing -->
   - a decision of the model that reads the aggregate, and so may record on it (proving decisions is not
     ported: see "What is not ported") <!-- test: tests/verify/not_proved.rs::a_decision_that_reads_the_aggregate_keeps_a_rule_checked -->
@@ -82,10 +81,10 @@ them as not followed. <!-- test: tests/upstream/time.rs::times_are_compared_and_
   missing. <!-- test: tests/verify/proved.rs::without_a_prover_a_required_rule_is_only_checked --> <!-- test: tests/verify/proved.rs::a_required_rule_no_sequence_looks_at_fails_as_not_looked_at --> A command that no state the invariants allow lets record an event (`accepted == Some(false)`) fails
   it too. <!-- test: tests/verify/not_proved.rs::a_command_never_accepted_fails_the_verification -->
 - A command a proof finds dying (overflowing, say) from a state the invariants allow, on inputs the real code
-  confirms, is shown with its counterexample as story steps (`! Account.DepositMoney dies: ..`). <!-- test: src/verify/tests/deaths.rs::a_command_that_dies_is_shown_and_does_not_fail_the_verification_by_default --> <!-- test: tests/verify/account.rs::the_account_is_proved_in_the_search --> <!-- test: src/prove/prover/tests.rs::a_death_the_real_code_does_not_confirm_is_not_a_death --> By default
+  confirms, is shown with its counterexample as story steps (`! Account.DepositMoney dies: ..`). <!-- test: src/verify/tests/prover_deaths.rs::a_command_that_dies_is_shown_and_does_not_fail_the_verification_by_default --> <!-- test: tests/verify/account.rs::the_account_is_proved_in_the_search --> <!-- test: src/prove/prover/tests.rs::a_death_the_real_code_does_not_confirm_is_not_a_death --> By default
   (`Deaths::Shown`) that alone does not fail the verification, as upstream's `Verify` takes a handler that dies
-  as keeping every rule. <!-- test: src/verify/tests/deaths.rs::a_command_that_dies_is_shown_and_does_not_fail_the_verification_by_default --> `.deaths(Deaths::Fail)` makes each fail it, as a death fails `Proof::proved` and
-  upstream's `Prove`. <!-- test: src/verify/tests/deaths.rs::a_command_that_dies_fails_the_verification_when_deaths_fail_it --> A death a sequence the search runs reaches is another thing, and always fails the
+  as keeping every rule. <!-- test: src/verify/tests/prover_deaths.rs::a_command_that_dies_is_shown_and_does_not_fail_the_verification_by_default --> `.deaths(Deaths::Fail)` makes each fail it, as a death fails `Proof::proved` and
+  upstream's `Prove`. <!-- test: src/verify/tests/prover_deaths.rs::a_command_that_dies_fails_the_verification_when_deaths_fail_it --> A death a sequence the search runs reaches is another thing, and always fails the
   verification, whichever the setting (upstream's `Verify` finds the real code failing on a sequence, and is not
   verified): a panic of the model's code (an overflow, a `panic!`, a rule that panics) ends that sequence, and
   "the model's code never dies" is broken, with the panic's message and the shortest sequence found as the story,

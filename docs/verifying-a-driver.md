@@ -115,7 +115,7 @@ the system answers as its reference does is broken: they answer TodoCounts(()) d
   the longest length run in full, the walks and their seed, and the runs it took to shrink. <!-- test: tests/verification/todo/walks.rs::a_walk_finds_a_longer_sequence_and_it_is_shrunk --> A sequence ends at a
   death; after a divergence it goes on against the system alone. <!-- test: src/verify/tests/driver.rs::a_sequence_ends_at_a_death_and_after_a_divergence_goes_on_against_the_system_alone --> A budget (`budget`, of sequences of up to
   `depth`) that runs out, a session that does not start, or no commands given fail it as not done. <!-- test: src/verify/tests/driver.rs::with_no_commands_nothing_is_verified --> <!-- test: src/verify/tests/driver.rs::a_session_that_does_not_start_stops_the_search --> <!-- test: src/verify/tests/driver.rs::a_budget_that_runs_out_leaves_the_search_undone -->
-  `DriverReport` holds each breach's `Story`, whose values are shared, so unlike `Report` it is not `Send`.
+  A driver's `Report` holds each breach's `Story` (`Breach::story`), whose values are shared, so a `Report` is not `Send`.
 - **A model as the reference.** A reference model decides the service's commands as any
   aggregate does (`impl Handles<AddTodo> for TodoItem`), and answers the service's queries with a handler of
   its own, as any model does (`impl Answers<TodoById> for TodoItems`, registered with

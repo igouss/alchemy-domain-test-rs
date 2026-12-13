@@ -127,7 +127,7 @@ impl Handles<Flaky> for Tallies {
 fn what_cannot_be_followed_is_reported() {
     let report = Prove::new(Tallies).limits(Limits { max_depth: 40, ..Limits::default() }).run();
     // Every command the nested list holds is proved, in the order listed.
-    let commands: Vec<&str> = report.commands.iter().map(|c| c.command).collect();
+    let commands: Vec<&str> = report.commands().iter().map(|c| c.command).collect();
     assert_eq!(commands, ["Bucket", "Peek", "Label", "Drain", "Flaky"]);
     // A map keyed by symbolic values is followed: the lookup of a known key
     // with a symbolic one branches on each key's equality.

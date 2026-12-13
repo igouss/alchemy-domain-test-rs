@@ -2,7 +2,6 @@
 //! key), read where it is, wait for its result, and signal it.
 
 use crate::block::Name;
-use crate::definition::NotInModel;
 use crate::dynamic::{Key, Val};
 use crate::message::Defect;
 use crate::runtime::{RunKey, RunStatus, SignalKey, Starting, start};
@@ -11,7 +10,7 @@ use crate::telemetry::SpanContext;
 use std::future::poll_fn;
 use std::task::Poll;
 
-use super::{Host, SagaError};
+use super::{Host, HostError};
 
 /// A saga run, as starting it names it (upstream's `executionId`): the
 /// saga and the key it runs under. Starting it again names the same run.
@@ -36,7 +35,7 @@ impl Host {
         _: S,
         key: &str,
         input: S::Input,
-    ) -> Result<SagaExecution, NotInModel> {
+    ) -> Result<SagaExecution, HostError> {
         self.start_keyed(&Key::of::<S>(S::NAME), key, Val::new(input), None)
     }
 
@@ -50,7 +49,7 @@ impl Host {
         key: &str,
         input: S::Input,
         span: &SpanContext,
-    ) -> Result<SagaExecution, NotInModel> {
+    ) -> Result<SagaExecution, HostError> {
         self.start_keyed(&Key::of::<S>(S::NAME), key, Val::new(input), Some(span))
     }
 
@@ -62,7 +61,7 @@ impl Host {
         &self,
         _: S,
         key: &str,
-    ) -> Result<SagaStatus<S::Output, S::Rejection>, NotInModel> {
+    ) -> Result<SagaStatus<S::Output, S::Rejection>, HostError> {
         let run = self.run_of(&Key::of::<S>(S::NAME), key)?;
         Ok(saga_status::<S>(self.rt.state().sagas.get(&run)))
     }
@@ -78,12 +77,12 @@ impl Host {
         &self,
         _: S,
         key: &str,
-    ) -> Result<S::Output, SagaError<S::Rejection>> {
+    ) -> Result<S::Output, HostError<S::Rejection>> {
         let ended = self.ended(&Key::of::<S>(S::NAME), key).await?;
         match saga_ended::<S>(&ended) {
             Ok(Ok(output)) => Ok(output),
-            Ok(Err(rejection)) => Err(SagaError::Rejected(rejection)),
-            Err(fault) => Err(SagaError::Defect(Defect::new(fault.to_string()))),
+            Ok(Err(rejection)) => Err(HostError::Rejected(rejection)),
+            Err(fault) => Err(HostError::Defect(Defect::new(fault.to_string()))),
         }
     }
 
@@ -98,7 +97,7 @@ impl Host {
         key: &str,
         _: G,
         value: impl Into<G::Value>,
-    ) -> Result<(), NotInModel> {
+    ) -> Result<(), HostError> {
         let value = Val::new(value.into());
         self.signal_keyed(&Key::of::<S>(S::NAME), key, &Name::of_static(G::NAME), value)
     }
@@ -110,19 +109,19 @@ impl Host {
     ///
     /// # Errors
     /// The model runs no saga `S`.
-    pub fn interrupt<S: Saga>(&self, _: S, key: &str) -> Result<(), NotInModel> {
+    pub fn interrupt<S: Saga>(&self, _: S, key: &str) -> Result<(), HostError> {
         self.interrupt_keyed(&Key::of::<S>(S::NAME), key)
     }
 
-    pub(super) fn interrupt_keyed(&self, saga: &Key, key: &str) -> Result<(), NotInModel> {
+    pub(super) fn interrupt_keyed(&self, saga: &Key, key: &str) -> Result<(), HostError> {
         let run = self.run_of(saga, key)?;
         self.rt.state_mut().interrupt(&run);
         Ok(())
     }
 
-    pub(super) fn run_of(&self, saga: &Key, key: &str) -> Result<RunKey, NotInModel> {
+    pub(super) fn run_of<R>(&self, saga: &Key, key: &str) -> Result<RunKey, HostError<R>> {
         let model = self.model();
-        let at = model.saga_of(saga)?;
+        let at = model.saga_of(saga).map_err(HostError::NotInModel)?;
         Ok(RunKey::new(model.sagas[at].name.clone(), key))
     }
 
@@ -132,7 +131,7 @@ impl Host {
         key: &str,
         input: Val,
         span: Option<&SpanContext>,
-    ) -> Result<SagaExecution, NotInModel> {
+    ) -> Result<SagaExecution, HostError> {
         let run = self.run_of(saga, key)?;
         let starting = Starting {
             saga: &run.saga,
@@ -153,7 +152,7 @@ impl Host {
         key: &str,
         signal: &Name,
         value: Val,
-    ) -> Result<(), NotInModel> {
+    ) -> Result<(), HostError> {
         let run = self.run_of(saga, key)?;
         let signal = SignalKey { run, signal: signal.clone() };
         self.rt.state_mut().signal(signal, value);
@@ -165,12 +164,12 @@ impl Host {
         &self,
         saga: &Key,
         key: &str,
-    ) -> Result<Result<Val, Val>, SagaError<R>> {
-        let run = self.run_of(saga, key).map_err(SagaError::NotInModel)?;
+    ) -> Result<Result<Val, Val>, HostError<R>> {
+        let run = self.run_of(saga, key)?;
         poll_fn(|cx| match self.rt.state().sagas.get(&run) {
             Some(RunStatus::Ended(ended)) => Poll::Ready(Ok(ended.clone())),
-            Some(RunStatus::Died(defect)) => Poll::Ready(Err(SagaError::Died(defect.clone()))),
-            Some(RunStatus::Interrupted) => Poll::Ready(Err(SagaError::Interrupted)),
+            Some(RunStatus::Died(defect)) => Poll::Ready(Err(HostError::Died(defect.clone()))),
+            Some(RunStatus::Interrupted) => Poll::Ready(Err(HostError::Interrupted)),
             None | Some(RunStatus::Running) => {
                 self.waiting.borrow_mut().push(cx.waker().clone());
                 Poll::Pending

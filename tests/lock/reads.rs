@@ -43,7 +43,7 @@ fn a_rule_no_prover_reads_is_kept_as_written() {
     assert_eq!(read(&file).unwrap(), locked_rules());
     // Without one again, it cannot be compared, and says so.
     let not = unproved(&file).unwrap().run().expect_err("no prover reads it");
-    assert_snapshot!("a_rule_no_prover_reads_is_kept_as_written", not.message);
+    assert_snapshot!("a_rule_no_prover_reads_is_kept_as_written", not.message());
 }
 
 /// A rule kept as written, whose text changed, is compared with nothing: it fails, whether no
@@ -55,11 +55,11 @@ fn a_rule_kept_as_written_whose_text_changed_fails() {
     let changed = written_rules().replace("s.level >= 0", "s.level >= 1");
     std::fs::write(&file, &changed).unwrap();
     let not = unproved(&file).unwrap().run().expect_err("the text changed");
-    assert_snapshot!("a_rule_kept_as_written_whose_text_changed_fails", not.message);
+    assert_snapshot!("a_rule_kept_as_written_whose_text_changed_fails", not.message());
     assert_eq!(read(&file).unwrap(), changed);
     let report = passes(unproved(&file).unwrap().lock_mode(LockMode::Update).run());
     assert_eq!(
-        report.relocked,
+        report.relocked(),
         [
             "Gauge.NonNegative changed from the rule locked in rewritten.lock, and only its text is locked, as no prover reads it: give Verify the aggregate's prover to compare it"
         ]
@@ -67,7 +67,7 @@ fn a_rule_kept_as_written_whose_text_changed_fails() {
     assert_eq!(read(&file).unwrap(), written_rules());
     std::fs::write(&file, &changed).unwrap();
     let not = locked::verify(&file, LockMode::Check).run().expect_err("the text changed");
-    assert_snapshot!("a_rule_kept_as_written_whose_text_changed_fails_read_now", not.message);
+    assert_snapshot!("a_rule_kept_as_written_whose_text_changed_fails_read_now", not.message());
     let reflowed = written_rules().replace("| s | s.level >= 0", "|s| s\n      .level\n      >= 0");
     std::fs::write(&file, &reflowed).unwrap();
     passes(unproved(&file).unwrap().lock_mode(LockMode::Ci).run());
@@ -117,7 +117,7 @@ end
     assert_eq!(read(&file).unwrap(), locked);
     // Any operator may lower it now, not only an admin: a weaker rule fails.
     let not = loosened::verify(&file, LockMode::Check).run().expect_err("a weaker rule fails");
-    let (shown, levels) = picked(&not.message).unwrap();
+    let (shown, levels) = picked(not.message()).unwrap();
     let (shown, to) = picked_as(&shown, "to: ").unwrap();
     assert_snapshot!("a_rule_over_the_command_and_its_sender_is_locked_with_what_it_reads", shown);
     assert!(matches!((&levels[..], &to[..]), ([before, _], [to]) if to < before), "{not}");
@@ -157,7 +157,7 @@ end
     assert_eq!(read(&file).unwrap(), locked);
     // The level after may be past the one set now: a weaker rule fails.
     let not = unpinned::verify(&file, LockMode::Check).run().expect_err("a weaker rule fails");
-    let (shown, levels) = picked(&not.message).unwrap();
+    let (shown, levels) = picked(not.message()).unwrap();
     let (shown, to) = picked_as(&shown, "to: ").unwrap();
     let (shown, recorded) = picked_as(&shown, "recording [").unwrap();
     assert_snapshot!("a_rule_over_the_events_is_locked_with_what_decide_records", shown);
@@ -228,6 +228,6 @@ fn a_rule_over_the_events_of_an_aggregate_that_lists_no_commands_is_locked_as_wr
     let not = verify().run().expect_err("the text changed");
     assert_snapshot!(
         "a_rule_over_the_events_of_an_aggregate_that_lists_no_commands_is_locked_as_written_changed",
-        not.message
+        not.message()
     );
 }

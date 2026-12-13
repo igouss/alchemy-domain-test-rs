@@ -21,7 +21,7 @@ use crate::prove::{
 };
 use crate::symbolic::Symbolic;
 use crate::time::Timestamp;
-use crate::verify::prover::{Comparison, Meaning, Proven, Prover};
+use crate::verify::proving::{Comparison, Meaning, Proven, Prover};
 use crate::verify::{Action, RuleKind};
 use std::any::{Any, TypeId};
 use std::fmt;

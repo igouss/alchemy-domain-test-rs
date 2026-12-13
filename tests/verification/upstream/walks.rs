@@ -4,7 +4,7 @@
 use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::story::ScriptStep;
-use alchemy_domain_test::verify::{Report, RuleId, Standing};
+use alchemy_domain_test::verify::{Breach, Report, RuleId, Standing};
 use std::convert::Infallible;
 
 #[derive(Clone, Debug, Default, PartialEq, Message)]
@@ -88,17 +88,15 @@ fn top() -> RuleId {
 
 /// The commands of the story that breaks the ladder's rule, by name.
 fn climbs(report: &Report) -> Vec<&str> {
-    let rule = (report.rules.iter())
-        .find(|rule| rule.id == top())
-        .expect("the ladder's rule is in the report");
-    (rule.story.iter().flatten())
+    let rule = report.rule(&top()).expect("the ladder's rule is in the report");
+    (rule.breach().and_then(Breach::script).into_iter().flatten())
         .filter_map(ScriptStep::command)
         .filter_map(|command| command.split([' ', '(']).next())
         .collect()
 }
 
 fn outcome(verify: Verify) -> Report {
-    verify.run().unwrap_or_else(|not| *not.report)
+    verify.run().unwrap_or_else(alchemy_domain_test::verify::NotVerified::into_report)
 }
 
 /// Mirrors "a rule that takes five commands to break is found by a walk,
@@ -106,13 +104,13 @@ fn outcome(verify: Verify) -> Report {
 #[test]
 fn a_rule_five_commands_break_is_found_by_a_walk_and_not_by_two_commands() {
     let short = ladder().walks(0, 0).run().expect("two commands never reach the top");
-    assert_eq!(short.rules[0].standing, Standing::Checked);
-    assert_eq!(short.rules[0].seen, 10);
+    assert_eq!(short.rules()[0].standing(), Standing::Checked);
+    assert_eq!(short.rules()[0].seen(), 10);
     let walked = outcome(ladder().walks(40, 12));
     // Five climbs by one climber: the shortest walk found that breaks it.
     assert_eq!(climbs(&walked), ["Climb"; 5]);
-    assert_eq!(walked.rules[0].standing, Standing::Broken);
-    assert_eq!(walked.sequences, 46);
+    assert_eq!(walked.rules()[0].standing(), Standing::Broken);
+    assert_eq!(walked.sequences(), 46);
 }
 
 /// Mirrors "the same seed walks the same way". One walk of eight commands
@@ -123,7 +121,7 @@ fn the_same_seed_walks_the_same_way() {
     let (first, again, other) = (walk(0), walk(0), walk(1));
     assert_eq!(climbs(&again), climbs(&first));
     assert_eq!(climbs(&first), ["Rest", "Climb", "Climb", "Climb", "Climb", "Climb"]);
-    assert_eq!(other.rules[0].standing, Standing::Checked);
+    assert_eq!(other.rules()[0].standing(), Standing::Checked);
 }
 
 /// Mirrors "verifying a model walks it unless told not to". Every walk runs
@@ -132,13 +130,13 @@ fn the_same_seed_walks_the_same_way() {
 #[story]
 fn verifying_a_model_walks_it_unless_told_not_to() {
     let not = ladder().run().expect_err("a walk reaches the top");
-    assert_snapshot!("verifying_a_model_walks_it_unless_told_not_to", not.message);
+    assert_snapshot!("verifying_a_model_walks_it_unless_told_not_to", not.message());
     // The six sequences of up to two commands, then the 200 walks.
-    assert_eq!(not.report.sequences, 206);
+    assert_eq!(not.report().sequences(), 206);
     let passed = ladder().walks(0, 0).run().expect("two commands never reach the top");
-    assert_eq!(passed.rules[0].standing, Standing::Checked);
+    assert_eq!(passed.rules()[0].standing(), Standing::Checked);
     let ran = outcome(ladder().walks(10, 12));
-    assert_eq!(ran.sequences, 16);
+    assert_eq!(ran.sequences(), 16);
 }
 
 /// Starts everything: each policy reacts to `Went`.
@@ -261,7 +259,7 @@ fn doors() -> Verify {
 #[test]
 fn a_rule_one_order_of_two_reactions_breaks_is_found_by_walks_and_not_by_the_search() {
     let searched = doors().walks(0, 0).run().expect("the search runs what is ready in order");
-    assert_eq!(searched.rules[0].standing, Standing::Checked);
+    assert_eq!(searched.rules()[0].standing(), Standing::Checked);
     let walked = outcome(doors().walks(40, 2).seed(0));
-    assert_eq!(walked.rules[0].standing, Standing::Broken);
+    assert_eq!(walked.rules()[0].standing(), Standing::Broken);
 }

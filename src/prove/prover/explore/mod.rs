@@ -17,7 +17,7 @@ mod terms;
 
 use crate::prove::Site;
 use crate::symbolic::backend;
-use crate::verify::prover::panic_message;
+use crate::verify::search::panic_message;
 use std::any::Any;
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;

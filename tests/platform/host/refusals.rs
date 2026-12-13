@@ -1,7 +1,7 @@
 //! A model whose handlers are not sound is refused as the host builds them,
 //! with the `DefinitionError` a story gets.
 
-use alchemy_domain_test::host::{BuildError, Host};
+use alchemy_domain_test::host::{Host, HostError};
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::stream::StreamWrites;
 
@@ -28,7 +28,7 @@ fn refuses_to_build_when_a_projection_a_rewrite_reaches_has_no_rewrite_handler()
     let model = customers_with(&tables, None, |model| model.projection(|_| DirectoryWithout))
         .build()
         .unwrap();
-    let Err(BuildError::Refused(refused)) = Host::builder(model).build() else {
+    let Err(HostError::Refused(refused)) = Host::builder(model).build() else {
         panic!("the host is refused");
     };
     assert_eq!(

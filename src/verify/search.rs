@@ -11,8 +11,7 @@ use std::hash::Hash;
 use std::panic::{self, AssertUnwindSafe};
 use std::task::Poll;
 
-use super::prover::panic_message;
-use super::{NotVerified, Verify};
+use super::{NotVerified, Report, Verify};
 
 /// How far a search goes: every sequence of up to `depth` commands, as
 /// many as `budget` allows, then `walks` random walks of `walk_length`
@@ -34,11 +33,8 @@ impl Default for Bounds {
 
 /// What a [`Verify`] verifies: a model's rules, or a system behind a driver.
 pub trait Verifiable: Sized {
-    type Report;
     /// Verify it: the report, or how it is not verified.
-    fn verify(
-        verify: Verify<Self>,
-    ) -> impl Future<Output = Result<Self::Report, NotVerified<Self::Report>>>;
+    fn verify(verify: Verify<Self>) -> impl Future<Output = Result<Report, NotVerified>>;
 }
 
 /// What a verification given no commands leaves undone.
@@ -128,7 +124,8 @@ pub enum Found {
 pub(super) enum Halt<S> {
     /// The budget ran out: this says so.
     Budget(String),
-    Stopped(S),
+    /// A sequence stopped it, while every sequence of its length was run (`walk` none) or on a walk.
+    Stopped { stop: S, walk: Option<usize> },
 }
 
 /// What a search did so far.
@@ -178,7 +175,7 @@ impl<R: Runs> Tally<R> {
                 for finding in found {
                     self.keep(finding, Found::Searched);
                 }
-                ran.map_err(Halt::Stopped)?;
+                ran.map_err(|stop| Halt::Stopped { stop, walk: None })?;
                 if !picks.advance() {
                     break;
                 }
@@ -194,13 +191,13 @@ impl<R: Runs> Tally<R> {
                 let commands = finding.length;
                 let finding = if R::SHRINKS && self.improves(&finding) {
                     let picked = &picks.picked[..commands];
-                    self.shrink(runs, picked, finding).await?
+                    self.shrink(runs, picked, finding, walk).await?
                 } else {
                     finding
                 };
                 self.keep(finding, Found::Walk { walk, commands });
             }
-            ran.map_err(Halt::Stopped)?;
+            ran.map_err(|stop| Halt::Stopped { stop, walk: Some(walk) })?;
         }
         Ok(())
     }
@@ -238,6 +235,7 @@ impl<R: Runs> Tally<R> {
         runs: &R,
         picks: &[usize],
         found: FindingOf<R>,
+        walk: usize,
     ) -> Result<FindingOf<R>, Halt<R::Stop>> {
         let property = found.property.clone();
         let mut best = (picks.to_vec(), found);
@@ -251,7 +249,7 @@ impl<R: Runs> Tally<R> {
                 self.shrinks += 1;
                 let mut replay = Exhaustive::replaying(&candidate);
                 let (found, ran) = self.sequence(runs, candidate.len(), &mut replay).await;
-                ran.map_err(Halt::Stopped)?;
+                ran.map_err(|stop| Halt::Stopped { stop, walk: Some(walk) })?;
                 match found.into_iter().find(|finding| finding.property == property) {
                     Some(finding) => {
                         best = (candidate[..finding.length].to_vec(), finding);
@@ -383,4 +381,16 @@ async fn unwinding<T>(run: impl Future<Output = T>) -> Result<T, Box<dyn Any + S
         let _ = panic::catch_unwind(AssertUnwindSafe(move || drop(run)));
     }
     ran
+}
+
+/// What a panic says, as a death reports it: its message, when it is one.
+#[must_use]
+pub(crate) fn panic_message(payload: &(dyn Any + Send)) -> String {
+    if let Some(message) = payload.downcast_ref::<&str>() {
+        (*message).to_string()
+    } else if let Some(message) = payload.downcast_ref::<String>() {
+        message.clone()
+    } else {
+        "a panic with a payload that is not a string".to_string()
+    }
 }

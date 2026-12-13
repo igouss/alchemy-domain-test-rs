@@ -3,7 +3,7 @@
 //! its input when the event that started it is rewritten.
 
 use alchemy_domain_test::effects::join;
-use alchemy_domain_test::host::{Caller, Host, SagaError, SendOptions, block_on};
+use alchemy_domain_test::host::{Caller, Host, HostError, SendOptions, block_on};
 use alchemy_domain_test::prelude::*;
 use bank_domain::*;
 
@@ -55,7 +55,7 @@ fn starting_a_saga_twice_runs_it_once_and_its_client_reads_the_result() {
     // The result waits while the host settles.
     let (result, settled) = block_on(join(host.result(ExecuteTransfer, "t-9"), host.settle()));
     settled.unwrap();
-    assert_eq!(result, Ok(()));
+    result.unwrap();
     assert_eq!(balance(&host, "alice"), Int::from(60));
     assert_eq!(balance(&host, "bob"), Int::from(40));
 }
@@ -70,10 +70,10 @@ fn a_run_waits_for_its_signal_and_its_rejection_is_its_result() {
     block_on(host.settle()).unwrap();
     let short =
         DebitRejection::InsufficientFunds { balance: 10_000.into(), requested: Cents::new(20_000) };
-    assert_eq!(
-        block_on(host.result(ExecuteTransfer, "t-1")),
-        Err(SagaError::Rejected(TransferRefused::Debit(short)))
-    );
+    let Err(HostError::Rejected(refused)) = block_on(host.result(ExecuteTransfer, "t-1")) else {
+        panic!("the run ends with its rejection");
+    };
+    assert_eq!(refused, TransferRefused::Debit(short));
     assert_eq!(balance(&host, "alice"), Int::from(10_000));
 }
 
@@ -164,7 +164,7 @@ fn a_waiting_saga_run_is_neither_restarted_nor_told_when_the_event_that_started_
     host.signal(ExecuteTransfer, "t-1", Approval, ApprovalOutcome::Approved).unwrap();
     let (result, settled) = block_on(join(host.result(ExecuteTransfer, "t-1"), host.settle()));
     settled.unwrap();
-    assert_eq!(result, Ok(()));
+    result.unwrap();
     assert_eq!(balance(&host, "alice"), Int::from(8_000));
     assert_eq!(balance(&host, "bob"), Int::from(12_000));
     assert_eq!(host.failures(), Vec::new());

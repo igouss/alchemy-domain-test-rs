@@ -1,51 +1,15 @@
 //! `Verify` with a prover, without a solver: a stub stands in for one.
 
+use super::counting::{Add, Count, Counter};
 use crate::prelude::*;
 use crate::prove::{CommandProof, Death, Fits, Gap, Proof, Row, RuleProof, Verdict};
 use crate::snapshot::assert_snapshot;
 use crate::verify::Unproved;
-use crate::verify::prover::{Comparison, Meaning, Proven, Prover};
+use crate::verify::proving::{Comparison, Meaning, Proven, Prover};
 use crate::verify::*;
 use alchemy_domain_derive::story;
 use std::any::TypeId;
 use std::time::Duration;
-
-#[derive(Clone, Debug, Default, PartialEq, alchemy_domain_derive::Message)]
-pub(super) struct Counter {
-    value: i64,
-}
-
-#[derive(Block)]
-pub(super) struct Count;
-impl Aggregate for Count {
-    type State = Counter;
-    type Event = i64;
-    type Commands = Add;
-    fn evolve(_: Counter, value: &i64, _: &Envelope<'_>) -> Counter {
-        Counter { value: *value }
-    }
-    fn invariants() -> Vec<Invariant<Counter>> {
-        vec![Invariant::new("NonNegative", rule!(|c| c.value >= 0))]
-    }
-}
-
-#[derive(
-    Clone, Debug, PartialEq, alchemy_domain_derive::Message, alchemy_domain_derive::Command,
-)]
-#[command(rejection = &'static str)]
-pub(super) struct Add(pub(super) i64);
-impl Handles<Add> for Count {
-    fn target(_: &Add) -> String {
-        "c".into()
-    }
-    fn decide(state: &Counter, add: &Add, _: &Cx<'_>) -> Result<Vec<i64>, &'static str> {
-        if add.0 <= 0 {
-            return Err("not positive");
-        }
-        Ok(vec![state.value + add.0])
-    }
-    fn reply(_: &Counter, _: &Add) {}
-}
 
 /// Says what it is told to.
 pub(super) struct Stub {
@@ -120,18 +84,19 @@ impl Prover for Stub {
         vec![("NonNegative", self.meaning.clone())]
     }
     fn compare(&self, _: &str, _: &str) -> Comparison {
-        Ok(None)
+        Comparison::Kept
     }
 }
 
 impl Verify {
     /// Prove with `prover`, as `Verify::prove` does with the feature's.
     pub(super) fn proved_by(mut self, prover: impl Prover + 'static) -> Self {
-        self.of.provers.push(Box::new(prover));
+        self.of.provers.provers.push(Box::new(prover));
         self
     }
 }
 
+/// A verification of the counting model: adding 1 and -1, and two short walks.
 pub(super) fn verify() -> Verify {
     let model = InMemory::new(Model::builder("Counting").aggregate(Count).build().unwrap());
     Verify::new(&model).commands([act(Add(1)), act(Add(-1))]).walks(2, 3)
@@ -147,7 +112,7 @@ pub(super) fn stub(verdict: Verdict) -> Stub {
         verdict,
         accepted: Some(true),
         dies: None,
-        meaning: Ok("shape 0".into()),
+        meaning: Meaning::Read("shape 0".into()),
     }
 }
 
@@ -163,7 +128,7 @@ fn a_rule_the_prover_proves_is_proved() {
         .require_proved([RuleId::new("Count", "NonNegative")])
         .run()
         .unwrap_or_else(|not| panic!("{not}"));
-    assert_eq!(report.rules[0].standing, Standing::Proved);
+    assert_eq!(report.rules()[0].standing(), Standing::Proved);
     assert_eq!(
         report.to_string(),
         "  ✓ Count.NonNegative (invariant): proved, looked at 7 times\n  8 sequences run"
@@ -178,8 +143,8 @@ fn a_rule_the_prover_does_not_decide_is_checked_and_says_why() {
         .require_proved([RuleId::new("Count", "NonNegative")])
         .run()
         .expect_err("required, and only checked");
-    assert_eq!(not.report.rules[0].standing, Standing::Checked);
-    assert_snapshot!("a_rule_the_prover_does_not_decide_is_checked_and_says_why", not.message);
+    assert_eq!(not.report().rules()[0].standing(), Standing::Checked);
+    assert_snapshot!("a_rule_the_prover_does_not_decide_is_checked_and_says_why", not.message());
 }
 
 #[test]
@@ -189,7 +154,7 @@ fn a_command_never_accepted_and_a_proof_of_no_aggregate_fail() {
         .proved_by(Stub { aggregate: "Elsewhere", ..stub(Verdict::Proved) })
         .run()
         .expect_err("never accepted");
-    assert_snapshot!("a_command_never_accepted_and_a_proof_of_no_aggregate_fail", not.message);
+    assert_snapshot!("a_command_never_accepted_and_a_proof_of_no_aggregate_fail", not.message());
 }
 
 #[derive(
@@ -253,11 +218,11 @@ fn a_command_a_prover_leaves_out_keeps_the_rule_unproved_and_is_named() {
     let gap = Some(Gap::Command { aggregate: "Purse", command: "Take" });
     // No proof of `Take` at all, and no row of it in the rule.
     let report = purse(&[add], &[add]).run().unwrap_or_else(|not| panic!("{not}"));
-    assert_eq!(report.rules[0].standing, Standing::Checked);
+    assert_eq!(report.rules()[0].standing(), Standing::Checked);
     assert!(
-        matches!(&report.rules[0].unproved, Some(Unproved::NotCovered(found)) if Some(found) == gap.as_ref()),
+        matches!(&report.rules()[0].unproved(), Some(Unproved::NotCovered(found)) if Some(found) == gap.as_ref()),
         "{:?}",
-        report.rules[0].unproved
+        report.rules()[0].unproved()
     );
     assert_eq!(
         report.to_string(),
@@ -266,9 +231,9 @@ fn a_command_a_prover_leaves_out_keeps_the_rule_unproved_and_is_named() {
     // A proof of `Take`, and no row of it in the rule.
     let report = purse(&[add, take], &[add]).run().unwrap_or_else(|not| panic!("{not}"));
     assert!(
-        matches!(&report.rules[0].unproved, Some(Unproved::NotCovered(found)) if Some(found) == gap.as_ref()),
+        matches!(&report.rules()[0].unproved(), Some(Unproved::NotCovered(found)) if Some(found) == gap.as_ref()),
         "{:?}",
-        report.rules[0].unproved
+        report.rules()[0].unproved()
     );
     // A row of `Take` in the rule, and no proof of it.
     let not = purse(&[add], &[add, take])
@@ -277,24 +242,24 @@ fn a_command_a_prover_leaves_out_keeps_the_rule_unproved_and_is_named() {
         .expect_err("required, and a command is left out");
     assert_snapshot!(
         "a_command_a_prover_leaves_out_keeps_the_rule_unproved_and_is_named",
-        not.message
+        not.message()
     );
     // Matched by type, not by name: a command named `Take` of another type covers nothing.
     let report =
         purse(&[add, ("Take", TypeId::of::<Add>())], &[add, ("Take", TypeId::of::<Add>())])
             .run()
             .unwrap_or_else(|not| panic!("{not}"));
-    assert_eq!(report.rules[0].standing, Standing::Checked);
+    assert_eq!(report.rules()[0].standing(), Standing::Checked);
     // Every command covered: proved.
     let report = purse(&[add, take], &[take, add]).run().unwrap_or_else(|not| panic!("{not}"));
-    assert_eq!(report.rules[0].standing, Standing::Proved);
+    assert_eq!(report.rules()[0].standing(), Standing::Proved);
 }
 
 #[test]
 fn without_a_prover_nothing_is_proved() {
     let report = verify().run().unwrap_or_else(|not| panic!("{not}"));
-    assert_eq!(report.rules[0].standing, Standing::Checked);
-    assert!(report.proofs.is_empty());
+    assert_eq!(report.rules()[0].standing(), Standing::Checked);
+    assert!(report.proofs().is_empty());
 }
 
 #[test]
@@ -304,7 +269,7 @@ fn two_provers_of_one_aggregate_fail() {
         .proved_by(stub(Verdict::Proved))
         .run()
         .expect_err("proved twice");
-    assert_snapshot!("two_provers_of_one_aggregate_fail", not.message);
+    assert_snapshot!("two_provers_of_one_aggregate_fail", not.message());
 }
 
 #[test]
@@ -314,7 +279,7 @@ fn a_rule_the_prover_cannot_read_is_locked_as_written_and_says_so() {
     let _ = std::fs::remove_file(&file);
     let report = verify()
         .proved_by(Stub {
-            meaning: Err("a symbolic Int formatted".into()),
+            meaning: Meaning::Unread("a symbolic Int formatted".into()),
             ..stub(Verdict::Proved)
         })
         .lock(&file)
@@ -324,7 +289,7 @@ fn a_rule_the_prover_cannot_read_is_locked_as_written_and_says_so() {
     let written = std::fs::read_to_string(&file).expect("the lock file is written");
     let _ = std::fs::remove_file(&file);
     assert_snapshot!("a_rule_the_prover_cannot_read_is_locked_as_written_and_says_so", written);
-    assert_eq!(report.unread, vec!["Count.NonNegative: a symbolic Int formatted".to_string()]);
+    assert_eq!(report.unread(), vec!["Count.NonNegative: a symbolic Int formatted".to_string()]);
     assert_eq!(
         report.to_string(),
         "  ✓ Count.NonNegative (invariant): proved, looked at 7 times\nLocked as written only, as the prover cannot read what they mean:\n  Count.NonNegative: a symbolic Int formatted\n  8 sequences run"

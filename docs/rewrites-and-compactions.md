@@ -99,7 +99,7 @@ Story::new()
   builds its handlers first, and a projection a rewrite reaches that does not follow it (no `Rewrites<S>` for that
   source) refuses the model then, with every such pair (upstream's `MissingRewriteHandler`, as its Layer is
   built): a story fails with that `DefinitionError` before its first step, and `HostBuilder::build` answers
-  `BuildError::Refused`. <!-- test: tests/history/rewrites/rewriting.rs::a_projection_a_rewrite_reaches_without_a_rewrite_handler_refuses_the_story --> A rewrite that does nothing is still written down. <!-- test: tests/history/rewrites/changes.rs::a_delete_reaches_a_projection_of_a_variant_its_changes_do_not_name -->
+  `HostError::Refused`. <!-- test: tests/history/rewrites/rewriting.rs::a_projection_a_rewrite_reaches_without_a_rewrite_handler_refuses_the_story --> A rewrite that does nothing is still written down. <!-- test: tests/history/rewrites/changes.rs::a_delete_reaches_a_projection_of_a_variant_its_changes_do_not_name -->
 - A run is named by an id; a run with an id the instance has seen changes nothing and returns its receipt
   (`RewriteReceipt { stream, rewrite_id, changed }`). <!-- test: tests/platform/host/rewrites.rs::a_rewrite_runs_once_per_id_and_changes_nothing_the_second_time --> `RewriteOptions` (upstream's `Rewrite.Options`) is the
   one set of options of every caller: `RewriteOptions::id("forget-1")` names the run, and without one the caller

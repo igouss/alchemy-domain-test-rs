@@ -4,13 +4,13 @@
 
 use crate::block::{Name, StreamRef};
 use crate::message::Defect;
-use crate::runtime::{InOrder, Moment, drive};
+use crate::runtime::{InOrder, Moment, Unsettled, drive};
 use crate::time::Timestamp;
 use std::future::poll_fn;
 use std::task::Poll;
 use std::time::Duration;
 
-use super::{ClockMovedBack, Failure, Host, SettleError};
+use super::{Failure, Host, HostError};
 
 /// A saga run that died (upstream's `Control.deaths`).
 #[derive(Clone, Debug, PartialEq)]
@@ -44,12 +44,12 @@ impl Host {
     ///
     /// # Errors
     /// `at` is earlier than now: the clock only moves forward.
-    pub fn set_clock(&self, at: Timestamp) -> Result<(), ClockMovedBack> {
+    pub fn set_clock(&self, at: Timestamp) -> Result<(), HostError> {
         let moved = Moment::of(at);
         let mut inner = self.rt.state_mut();
         if moved < inner.now {
             let now = inner.now.into();
-            return Err(ClockMovedBack { now, at });
+            return Err(HostError::ClockMovedBack { now, at });
         }
         inner.now = moved;
         Ok(())
@@ -79,15 +79,15 @@ impl Host {
     /// A host callback's fault halted the host; the model kept running
     /// (a policy or a saga loops); or it was asked for from inside itself
     /// (an adapter's call settling the host).
-    pub async fn settle(&self) -> Result<(), SettleError> {
+    pub async fn settle(&self) -> Result<(), HostError> {
         let mut scheduler = InOrder;
         let settled = poll_fn(|cx| {
             if self.driving.replace(true) {
-                return Poll::Ready(Err(SettleError::Reentered));
+                return Poll::Ready(Err(HostError::Reentered));
             }
             let polled = drive(&self.rt, &mut scheduler, cx);
             self.driving.set(false);
-            polled
+            polled.map_err(Unsettled::host)
         })
         .await;
         self.wake();

@@ -2,7 +2,7 @@
 //! page by cursor with `take` clamped, or answer one result; an unasserted rejection fails.
 
 use super::{in_memory, opened_by};
-use alchemy_domain_test::host::{Host, QueryError};
+use alchemy_domain_test::host::{Host, HostError};
 use alchemy_domain_test::message::Matches;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::query::{Page, PageOptions, PageRequest};
@@ -110,7 +110,9 @@ fn pages_by_cursor_and_clamps_take_to_the_declared_maximum() {
             [Amount(5)],
         )
         .check_on(&in_memory());
-    let take = |take| PageOptions { after: None, take }.request(2, 3).take;
+    let take = |take: Option<i64>| {
+        take.map_or_else(PageOptions::new, |take| PageOptions::new().take(take)).request(2, 3).take
+    };
     assert_eq!([take(None), take(Some(0)), take(Some(2)), take(Some(i64::MAX))], [2, 1, 2, 3]);
     let upstream = (
         <Owners as AnswersPages<Owners>>::DEFAULT_TAKE,
@@ -236,7 +238,7 @@ fn a_handler_scopes_a_cross_key_result_to_what_the_caller_may_see() {
 fn a_query_asked_without_its_context_dies() {
     let host = Host::builder(ledger_model::<50, 500>()).build().unwrap();
     let asked = host.query_page(LargeMovementsOf, Cents::new(1), &PageOptions::new());
-    let Err(QueryError::Defect(defect)) = asked else { panic!("no caller is provided: {asked:?}") };
+    let Err(HostError::Defect(defect)) = asked else { panic!("no caller is provided: {asked:?}") };
     assert_eq!(
         defect.to_string(),
         "LargeMovementsOf needs the request context CurrentActor, and was asked without it"

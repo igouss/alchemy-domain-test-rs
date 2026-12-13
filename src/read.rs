@@ -48,6 +48,7 @@ use std::rc::Rc;
 /// reads this crate serves: a view key's state or a stream key's latest
 /// entry (`get`), or a stream key's entries (`list`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ReadMode {
     /// A view key's state, or a stream key's latest entry (upstream's `get`).
     Get,

@@ -22,8 +22,8 @@ fn a_rule_false_along_the_way_holds_in_the_end() {
         standings(&report),
         [(RuleId::new("Chores", "EveryChoreIsDropped"), RuleKind::Eventually, Standing::Checked)]
     );
-    assert_eq!(report.rules[0].seen, 1);
-    assert_eq!(report.sequences, 1);
+    assert_eq!(report.rules()[0].seen(), 1);
+    assert_eq!(report.sequences(), 1);
 }
 
 /// Mirrors "a sequence that ends without it is found, and the check fails":
@@ -39,5 +39,5 @@ fn a_sequence_that_ends_without_it_is_found() {
         .expect_err("a nudged chore stays started");
     // Upstream's story says the nudge was sent an hour later; here the clock
     // moves an hour, and the nudge scheduled for then runs.
-    assert_snapshot!("a_sequence_that_ends_without_it_is_found", not.message);
+    assert_snapshot!("a_sequence_that_ends_without_it_is_found", not.message());
 }

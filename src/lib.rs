@@ -44,8 +44,8 @@
 //! | [`driver`] | a system under test, which a story runs on: `Driver`, `InMemory`, `App`, `AppDriver` |
 //! | [`host`] | a model run outside a story, driven by its embedder: `Host` |
 //! | [`telemetry`] | the spans and metrics a story records: `Tracer`, `Meter`, `Recorder` |
-//! | [`verify`] | rule verification: `Verify`, `act`, `Report`; a driver's: `Verify::driver`, `DriverReport` |
-//! | [`prove`] | proofs of an aggregate's rules, as a report shows them: `Proof`, `Verdict`; with feature `prove`, the prover, `Prove`, which runs the domain's code symbolically with z3 |
+//! | [`verify`] | rule verification of a model, `Verify`, or of a system behind a driver, `Verify::driver`: `act`, `Report` |
+//! | `prove` | feature `prove`: the prover, `Prove`, which runs the domain's code symbolically with z3, and its proofs as a report shows them: `Proof`, `Verdict` |
 //! | [`symbolic`] | values a proof reasons about: `Int`, `Str`, `Symbolic` |
 //! | `wasm` | feature `wasm`: the JavaScript binding wasm/ builds; not for Rust callers |
 //!
@@ -79,6 +79,8 @@ pub mod model;
 pub mod policy;
 pub mod prelude;
 pub mod projection;
+#[cfg(feature = "prove")]
+#[cfg_attr(docsrs, doc(cfg(feature = "prove")))]
 pub mod prove;
 pub mod query;
 pub mod read;

@@ -9,7 +9,7 @@ use alchemy_domain_test::prove::Prove;
 use alchemy_domain_test::prove::Verdict;
 use alchemy_domain_test::story::ScriptStep;
 use alchemy_domain_test::verify::Unproved;
-use alchemy_domain_test::verify::{RuleId, Standing};
+use alchemy_domain_test::verify::{Breach, RuleId, Standing};
 use std::convert::Infallible;
 
 /// 2026-01-01T00:00:00Z.
@@ -107,7 +107,7 @@ fn a_rule_over_code_that_reads_the_clock_is_proved_for_every_time() {
     );
     assert_snapshot!(
         "a_rule_over_code_that_reads_the_clock_is_proved_for_every_time_assumptions",
-        evolve.assumptions.join("\n")
+        evolve.assumptions().join("\n")
     );
 }
 
@@ -352,22 +352,20 @@ fn verify_leaves_a_rule_broken_at_some_times_only_unproved_with_the_clock_it_bre
         .run()
         .expect_err("NonNegative is only checked");
     let rule = not
-        .report
-        .rules
-        .iter()
-        .find(|rule| rule.id == RuleId::new("Seasons", "NonNegative"))
+        .report()
+        .rule(&RuleId::new("Seasons", "NonNegative"))
         .unwrap_or_else(|| panic!("{not}"));
-    assert_eq!(rule.standing, Standing::Checked, "{not}");
+    assert_eq!(rule.standing(), Standing::Checked, "{not}");
     let Some(Unproved::Verdict { command: "Early", verdict: Verdict::Violated(found) }) =
-        &rule.unproved
+        &rule.unproved()
     else {
         panic!("{not}")
     };
     assert!(Timestamp::parse(&found.now).is_some_and(|now| now < NEW_YEAR), "{not}");
-    assert!(not.message.contains(&format!(".clock({:?})", found.now)), "{}", not.message);
+    assert!(not.message().contains(&format!(".clock({:?})", found.now)), "{}", not.message());
     assert_snapshot!(
         "verify_leaves_a_rule_broken_at_some_times_only_unproved_with_the_clock_it_breaks_at",
-        not.message
+        not.message()
     );
 }
 
@@ -417,17 +415,15 @@ fn verify_sends_a_counterexample_at_its_time_and_breaks_a_rule_broken_at_later_t
         .run()
         .expect_err("Late breaks NonNegative from 2030 on");
     let rule = not
-        .report
-        .rules
-        .iter()
-        .find(|rule| rule.id == RuleId::new("Futures", "NonNegative"))
+        .report()
+        .rule(&RuleId::new("Futures", "NonNegative"))
         .unwrap_or_else(|| panic!("{not}"));
-    assert_eq!(rule.standing, Standing::Broken, "{not}");
+    assert_eq!(rule.standing(), Standing::Broken, "{not}");
     assert_snapshot!(
         "verify_sends_a_counterexample_at_its_time_and_breaks_a_rule_broken_at_later_times_only",
-        not.message
+        not.message()
     );
-    let story_of = rule.story.as_ref().unwrap_or_else(|| panic!("{not}"));
+    let story_of = rule.breach().and_then(Breach::script).unwrap_or_else(|| panic!("{not}"));
     let (at, now) = (story_of.iter().enumerate())
         .find_map(|(at, step)| match step {
             ScriptStep::Clock(now) => Some((at, *now)),

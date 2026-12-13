@@ -9,7 +9,7 @@ use crate::printed::printed_stories;
 use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::story::ScriptStep;
-use alchemy_domain_test::verify::Standing;
+use alchemy_domain_test::verify::{Breach, Standing};
 use std::convert::Infallible;
 
 #[test]
@@ -23,13 +23,13 @@ fn verify_finds_the_sequence_that_breaks_a_rule() {
             .run()
     };
     let report = verify(&InMemory::new(trials())).expect("the rule holds");
-    assert_eq!(report.rules.len(), 1);
-    assert_eq!(report.rules[0].standing, Standing::Checked);
+    assert_eq!(report.rules().len(), 1);
+    assert_eq!(report.rules()[0].standing(), Standing::Checked);
 
     let buggy = InMemory::new(trials_whose_expiry_ignores_conversion());
     let not = verify(&buggy).expect_err("the planted bug is found");
     assert_eq!(
-        not.report.rules[0].story.as_ref().expect("the rule is broken"),
+        not.report().rules()[0].breach().and_then(Breach::script).expect("the rule is broken"),
         &[
             ScriptStep::When("StartTrial { id: \"t-1\", email: \"t-1@example.com\" }"),
             ScriptStep::Then {
@@ -43,8 +43,8 @@ fn verify_finds_the_sequence_that_breaks_a_rule() {
             ScriptStep::Then { aggregate: "Trial", target: "t-1", events: vec!["Expired"] },
         ]
     );
-    assert_snapshot!("verify_finds_the_sequence_that_breaks_a_rule", not.message);
-    assert_eq!(not.report.rules[0].standing, Standing::Broken);
+    assert_snapshot!("verify_finds_the_sequence_that_breaks_a_rule", not.message());
+    assert_eq!(not.report().rules()[0].standing(), Standing::Broken);
     // The printed story, pasted, writes itself back as it printed, line for line, and replays
     // the break: the planted bug expires the converted trial.
     let pasted = Story::new()
@@ -54,7 +54,7 @@ fn verify_finds_the_sequence_that_breaks_a_rule() {
         .then(&Trial::at("t-1"), [Converted])
         .clock("2026-01-15T00:00:00.000Z")
         .then(&Trial::at("t-1"), [Expired]);
-    assert_eq!([pasted.to_string()], printed_stories(&not.message).as_slice());
+    assert_eq!([pasted.to_string()], printed_stories(not.message()).as_slice());
     pasted.check_on(&buggy);
 }
 
@@ -70,7 +70,7 @@ fn a_context_no_command_declares_is_refused() {
         .walks(0, 0)
         .run()
         .expect_err("no trial command declares an actor");
-    assert_snapshot!("a_context_no_command_declares_is_refused", not.message);
+    assert_snapshot!("a_context_no_command_declares_is_refused", not.message());
 }
 
 #[test]
@@ -78,12 +78,12 @@ fn a_context_no_command_declares_is_refused() {
 fn verify_says_what_it_did_not_look_at() {
     let model = InMemory::new(trials());
     let not = Verify::new(&model).run().expect_err("no commands");
-    assert_snapshot!("verify_says_what_it_did_not_look_at_not", not.message);
+    assert_snapshot!("verify_says_what_it_did_not_look_at_not", not.message());
     let not = Verify::new(&model)
         .commands([act(ConvertTrial { id: "t-1" })])
         .run()
         .expect_err("nothing commits");
-    assert_snapshot!("verify_says_what_it_did_not_look_at_not_2", not.message);
+    assert_snapshot!("verify_says_what_it_did_not_look_at_not_2", not.message());
 }
 
 // A model whose policy removes, with a rewrite, part of what a command
@@ -190,7 +190,7 @@ fn the_story_of_a_sequence_shows_each_event_that_stayed_once() {
         .expect_err("a second write breaks the rule");
     // The first write's scribble was erased before the trace kept it; the
     // second's stays, its erasure refused (it would leave two writes).
-    assert_snapshot!("the_story_of_a_sequence_shows_each_event_that_stayed_once", not.message);
+    assert_snapshot!("the_story_of_a_sequence_shows_each_event_that_stayed_once", not.message());
     // Pasted, it replays the sequence, and writes itself back as it printed.
     let pasted = Story::new()
         .when(Write(1))
@@ -201,6 +201,6 @@ fn the_story_of_a_sequence_shows_each_event_that_stayed_once() {
         .call(MayErase)
         .succeed::<MayErase>(())
         .then(&Pad::at("p"), [Scribbled, Wrote(1)]);
-    assert_eq!([pasted.to_string()], printed_stories(&not.message).as_slice());
+    assert_eq!([pasted.to_string()], printed_stories(not.message()).as_slice());
     pasted.check_on(&desk);
 }

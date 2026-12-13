@@ -4,7 +4,7 @@
 use super::{JsHost, parent_span};
 use crate::block::Name;
 use crate::dynamic::Val;
-use crate::host::SagaError;
+use crate::host::HostError;
 use crate::wasm::js::{self, has, invalid};
 use crate::wasm::shapes::{self, failed, js, ok};
 use crate::wasm::value::JsVal;
@@ -76,11 +76,9 @@ impl JsHost {
         self.driven(Box::pin(async move {
             match host.result_on(&saga, &key).await {
                 Ok(output) => Ok(ok(js(&output)?)),
-                Err(SagaError::Rejected(rejection)) => Ok(failed(js(&rejection)?)),
-                Err(died @ SagaError::Died(_)) => Err(js::defect(died)),
-                Err(SagaError::NotInModel(why)) => Err(js::defect(why)),
-                Err(SagaError::Defect(defect)) => Err(js::defect(defect)),
-                Err(interrupted @ SagaError::Interrupted) => Err(js::interrupted(interrupted)),
+                Err(HostError::Rejected(rejection)) => Ok(failed(js(&rejection)?)),
+                Err(interrupted @ HostError::Interrupted) => Err(js::interrupted(interrupted)),
+                Err(error) => Err(js::defect(error)),
             }
         }))
     }

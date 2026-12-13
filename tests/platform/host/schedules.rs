@@ -1,9 +1,7 @@
 //! Scheduling on a host (upstream's Schedule.test.ts live and lagging-clock tests): a schedule's
 //! id and due time, unscheduling and its refusals, on the host's clock.
 
-use alchemy_domain_test::host::{
-    Due, ScheduleReceipt, SendOptions, UnscheduleError, UnscheduleErrorKind,
-};
+use alchemy_domain_test::host::{Due, HostError, ScheduleReceipt, SendOptions, UnscheduleError};
 use alchemy_domain_test::prelude::*;
 use std::time::Duration;
 
@@ -14,9 +12,12 @@ fn balance(bank: &Bank, id: &str) -> i64 {
     bank.host.state(&Account::at(id)).unwrap().balance
 }
 
-/// An unschedule of a deposit to `id` under `command_id` that failed so.
-fn refused(kind: UnscheduleErrorKind, id: &str, command_id: &str) -> UnscheduleError {
-    UnscheduleError { kind, stream: Account::at(id).stream(), command_id: command_id.into() }
+/// Why an unschedule cancelled nothing.
+fn refused(unscheduled: Result<(), HostError>) -> UnscheduleError {
+    let Err(HostError::Unscheduled(error)) = unscheduled else {
+        panic!("expected nothing cancelled, got {unscheduled:?}");
+    };
+    error
 }
 
 /// Let the clock run on by `by`, and what falls due fire.
@@ -79,8 +80,8 @@ fn unscheduling_again_fails_with_already_cancelled_until_it_is_scheduled_again()
     host.schedule(Deposit { id: "a-7", amount: 1 }, later()).unwrap();
     host.unschedule(&a7, "x").unwrap();
     assert_eq!(
-        host.unschedule(&a7, "x"),
-        Err(refused(UnscheduleErrorKind::AlreadyCancelled, "a-7", "x"))
+        refused(host.unschedule(&a7, "x")),
+        UnscheduleError::AlreadyCancelled { stream: a7.stream(), command_id: "x".into() }
     );
     host.schedule(Deposit { id: "a-7", amount: 1 }, later()).unwrap();
     host.unschedule(&a7, "x").unwrap();
@@ -90,8 +91,9 @@ fn unscheduling_again_fails_with_already_cancelled_until_it_is_scheduled_again()
 #[test]
 fn unscheduling_an_id_that_was_never_scheduled_fails_with_not_scheduled() {
     let bank = Bank::new(None);
-    let error = bank.host.unschedule(&Account::at("a-8"), "never").unwrap_err();
-    assert_eq!(error, refused(UnscheduleErrorKind::NotScheduled, "a-8", "never"));
+    let error = refused(bank.host.unschedule(&Account::at("a-8"), "never"));
+    let a8 = Account::at("a-8").stream();
+    assert_eq!(error, UnscheduleError::NotScheduled { stream: a8, command_id: "never".into() });
     assert_eq!(
         error.to_string(),
         "NotScheduled: the command under never on Account/a-8 was never scheduled"
@@ -111,8 +113,8 @@ fn scheduling_again_after_the_command_ran_arms_it_again() {
     wait(&bank, Duration::from_millis(20));
     assert_eq!(balance(&bank, "a-10"), 1);
     assert_eq!(
-        host.unschedule(&a10, "x"),
-        Err(refused(UnscheduleErrorKind::AlreadyExecuted, "a-10", "x"))
+        refused(host.unschedule(&a10, "x")),
+        UnscheduleError::AlreadyExecuted { stream: a10.stream(), command_id: "x".into() }
     );
     let receipt = host
         .schedule(Deposit { id: "a-10", amount: 1 }, Due::after(Duration::from_hours(1)).id("x"))

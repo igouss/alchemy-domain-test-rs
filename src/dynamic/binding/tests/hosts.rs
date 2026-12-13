@@ -3,10 +3,7 @@
 
 use crate::block::Name;
 use crate::dynamic::{OperationAdapter, RewriteSpec, SagaHandler, SagaSpec, Val};
-use crate::host::{
-    Caller, Due, Host, QueryError, SagaError, ScheduleError, SendError, SendOptions, SettleError,
-    UnscheduleError, UnscheduleErrorKind, block_on,
-};
+use crate::host::{Caller, Due, Host, HostError, SendOptions, UnscheduleError, block_on};
 use crate::message::{Defect, Exit};
 use crate::model::NotInModel;
 use crate::query::PageOptions;
@@ -108,11 +105,7 @@ fn a_command_scheduled_by_value_fires_when_due_unless_cancelled() {
     assert_eq!(n(&host.state_on(&counter()).unwrap()), 9);
     assert_eq!(
         host.unschedule_on(&counter(), "fires", &Caller::new()),
-        Err(UnscheduleError {
-            kind: UnscheduleErrorKind::AlreadyExecuted,
-            stream: counter(),
-            command_id: "fires",
-        })
+        Err(UnscheduleError::AlreadyExecuted { stream: counter(), command_id: "fires".into() })
     );
 }
 
@@ -134,17 +127,17 @@ fn a_host_callbacks_fault_halts_the_host_and_every_later_operation_answers_it() 
     let host = host();
     let halting = "a host callback failed: decide threw";
     let boom = host.send_val(msg("Boom", "c-1", 1), SendOptions::default());
-    let Err(SendError::Faulted(fault)) = boom else {
+    let Err(HostError::Faulted(fault)) = boom else {
         panic!("expected the fault, got {boom:?}");
     };
     assert_eq!(fault.message(), "decide threw");
     let settled = block_on(host.settle());
-    let Err(settled @ SettleError::Faulted(_)) = settled else {
+    let Err(settled @ HostError::Faulted(_)) = settled else {
         panic!("expected the fault, got {settled:?}");
     };
     assert_eq!(settled.to_string(), halting);
     let add = host.send_val(msg("Add", "c-1", 1), SendOptions::default());
-    let Err(add @ SendError::Faulted(_)) = add else {
+    let Err(add @ HostError::Faulted(_)) = add else {
         panic!("expected the fault, got {add:?}");
     };
     assert_eq!(add.to_string(), halting);
@@ -154,7 +147,7 @@ fn a_host_callbacks_fault_halts_the_host_and_every_later_operation_answers_it() 
         &PageOptions::default(),
         &Caller::new(),
     );
-    let Err(count @ QueryError::Faulted(_)) = count else {
+    let Err(count @ HostError::Faulted(_)) = count else {
         panic!("expected the fault, got {count:?}");
     };
     assert_eq!(count.to_string(), halting);
@@ -168,27 +161,27 @@ fn a_name_the_model_does_not_have_is_not_in_it() {
     assert_eq!(view.to_string(), "the model Counter has no view Nowhere");
     let query =
         host.query_on(&nowhere, &msg("Input", "", 0), &PageOptions::default(), &Caller::new());
-    let Err(QueryError::NotInModel(why)) = query else {
+    let Err(HostError::NotInModel(why)) = query else {
         panic!("expected the query not in the model, got {query:?}");
     };
     assert_eq!(why.to_string(), "the model Counter has no query Nowhere");
     let saga = host.status_on(&nowhere, "w-1").unwrap_err();
     assert_eq!(saga.to_string(), "the model Counter has no saga Nowhere");
     let result = block_on(host.result_on(&nowhere, "w-1"));
-    let Err(SagaError::NotInModel(why @ NotInModel::Absent { .. })) = result else {
+    let Err(HostError::NotInModel(why @ NotInModel::Absent { .. })) = result else {
         panic!("expected the saga not in the model, got {result:?}");
     };
     assert_eq!(why.to_string(), "the model Counter has no saga Nowhere");
     let undecided = "nothing in the model Counter decides Nowhere: list it in its aggregate's \
                      commands, or host the decision of it";
     let sent = host.send_val(msg("Nowhere", "c-1", 1), SendOptions::default());
-    let Err(SendError::NotInModel(why @ NotInModel::Undecided { .. })) = sent else {
+    let Err(HostError::NotInModel(why @ NotInModel::Undecided { .. })) = sent else {
         panic!("expected the command not in the model, got {sent:?}");
     };
     assert_eq!(why.to_string(), undecided);
     let due = Due::after(Duration::from_secs(60));
     let scheduled = host.schedule_val(msg("Nowhere", "c-1", 1), due, &Caller::new());
-    let Err(ScheduleError::NotInModel(why @ NotInModel::Undecided { .. })) = scheduled else {
+    let Err(HostError::NotInModel(why @ NotInModel::Undecided { .. })) = scheduled else {
         panic!("expected the command not in the model, got {scheduled:?}");
     };
     assert_eq!(why.to_string(), undecided);
@@ -249,10 +242,10 @@ fn an_interrupted_run_compensates_where_it_waits_and_ends_interrupted() {
     let saga = Name::from("Compensating");
     host.start_on(&saga, "k-1", Val::unit(), None).unwrap();
     settle(&host);
-    assert_eq!(host.status_on(&saga, "k-1"), Ok(SagaStatus::Running));
+    assert_eq!(host.status_on(&saga, "k-1").unwrap(), SagaStatus::Running);
     host.interrupt_on(&saga, "k-1").unwrap();
     settle(&host);
-    assert_eq!(host.status_on(&saga, "k-1"), Ok(SagaStatus::Interrupted));
+    assert_eq!(host.status_on(&saga, "k-1").unwrap(), SagaStatus::Interrupted);
     let tags: Vec<String> = (host.events_on(&counter()).unwrap().iter())
         .map(|stored| stored.event.tag().to_string())
         .collect();
@@ -293,7 +286,7 @@ fn a_run_defined_at_run_time_runs_the_compensation_it_registered_when_interrupte
     assert_eq!(host.events_on(&counter()).unwrap(), []);
     host.interrupt_on(&saga, "k-1").unwrap();
     settle(&host);
-    assert_eq!(host.status_on(&saga, "k-1"), Ok(SagaStatus::Interrupted));
+    assert_eq!(host.status_on(&saga, "k-1").unwrap(), SagaStatus::Interrupted);
     let tags: Vec<String> = (host.events_on(&counter()).unwrap().iter())
         .map(|stored| stored.event.tag().to_string())
         .collect();

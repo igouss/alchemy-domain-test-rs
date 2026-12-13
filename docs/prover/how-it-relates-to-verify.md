@@ -30,7 +30,7 @@ always:
   included (`tests/rules/clock.rs`, `Futures`). The search starts at 2026-01-01 and its clock only moves forward:
   a counterexample at an earlier time is sent at the search's time, and a rule broken only at such times stays
   not proved, with the counterexample's `.clock(..)` (`Seasons`).
-- A `Report` holds only plain data, and is `Send + Sync` (checked as it compiles, in `src/verify/tests/mod.rs`): a counterexample's
+- In a `Report`, a counterexample's
   state, command, events and context are their `Debug` text, since one report holds every aggregate's values,
   of every type. Its story steps are that text too, which pastes into a `#[story]` and runs (see the main crate's
   "Stories"). Writing every value as Rust would need a trait of its own on every domain type. The values themselves are not

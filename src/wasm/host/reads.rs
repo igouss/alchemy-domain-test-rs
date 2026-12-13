@@ -3,7 +3,7 @@
 
 use super::JsHost;
 use crate::dynamic::Val;
-use crate::host::QueryError;
+use crate::host::HostError;
 use crate::wasm::js;
 use crate::wasm::shapes::{self, failed, js, ok};
 use crate::wasm::value::JsVal;
@@ -104,10 +104,9 @@ impl JsHost {
                     Ok(ok(shapes::answer(&answer, query.paged)
                         .map_err(|fault| js::error_of(&fault))?))
                 }
-                Err(QueryError::Rejected(rejection)) => Ok(failed(js(&rejection)?)),
-                Err(QueryError::NotInModel(why)) => Err(js::defect(why)),
-                Err(QueryError::Defect(defect)) => Err(js::defect(defect)),
-                Err(QueryError::Faulted(fault)) => Err(js::error_of(&fault)),
+                Err(HostError::Rejected(rejection)) => Ok(failed(js(&rejection)?)),
+                Err(HostError::Faulted(fault)) => Err(js::error_of(&fault)),
+                Err(error) => Err(js::defect(error)),
             }
         })
     }

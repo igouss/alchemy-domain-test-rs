@@ -19,13 +19,13 @@ fn a_rule_proved_for_every_command_is_proved() {
         .run()
         .unwrap_or_else(|not| panic!("{not}"));
     let rule = rule(&report, &RuleId::new("Ledger", "NonNegative"));
-    assert_eq!(rule.standing, Standing::Proved, "{report}");
-    assert!(rule.unproved.is_none());
+    assert_eq!(rule.standing(), Standing::Proved, "{report}");
+    assert!(rule.unproved().is_none());
     assert_eq!(
         report.to_string(),
         "  ✓ Ledger.NonNegative (invariant): proved, looked at 21 times\n  17 sequences run"
     );
-    assert_eq!(report.proofs.len(), 1);
+    assert_eq!(report.proofs().len(), 1);
 }
 
 #[test]
@@ -36,10 +36,10 @@ fn without_a_prover_a_required_rule_is_only_checked() {
         .run()
         .expect_err("NonNegative is only checked");
     assert_eq!(
-        rule(&not.report, &RuleId::new("Ledger", "NonNegative")).standing,
+        rule(not.report(), &RuleId::new("Ledger", "NonNegative")).standing(),
         Standing::Checked
     );
-    assert_snapshot!("without_a_prover_a_required_rule_is_only_checked", not.message);
+    assert_snapshot!("without_a_prover_a_required_rule_is_only_checked", not.message());
 }
 
 #[test]
@@ -54,8 +54,8 @@ fn a_listed_command_nothing_sends_is_proved_against() {
         .run()
         .unwrap_or_else(|not| panic!("{not}"));
     let rule = rule(&report, &RuleId::new("Ledger", "NonNegative"));
-    assert_eq!(rule.standing, Standing::Proved, "{report}");
-    assert!(report.proofs[0].command("Withdraw").is_some(), "{report}");
+    assert_eq!(rule.standing(), Standing::Proved, "{report}");
+    assert!(report.proofs()[0].command("Withdraw").is_some(), "{report}");
 }
 
 /// Takes it all: `Ledger` decides it, and does not list it.
@@ -78,7 +78,7 @@ fn a_command_the_aggregate_does_not_list_is_decided_by_nothing() {
     // A proof decides every command its aggregate lists; one it does not
     // list the model does not send either, so no rule is proved without it.
     let proof = Prove::new(Ledger).run();
-    let commands: Vec<&str> = proof.commands.iter().map(|c| c.command).collect();
+    let commands: Vec<&str> = proof.commands().iter().map(|c| c.command).collect();
     assert_eq!(commands, ["Deposit", "Withdraw"]);
     assert!(proof.proved(), "{proof}");
     let not = moves()
@@ -87,7 +87,7 @@ fn a_command_the_aggregate_does_not_list_is_decided_by_nothing() {
         .prove(Prove::new(Ledger))
         .run()
         .expect_err("Skim is decided by nothing in the model");
-    assert_snapshot!("a_command_the_aggregate_does_not_list_is_decided_by_nothing", not.message);
+    assert_snapshot!("a_command_the_aggregate_does_not_list_is_decided_by_nothing", not.message());
 }
 
 /// Takes one back out of every deposit: `Verify` never sends `Withdraw` itself.
@@ -115,7 +115,7 @@ fn a_command_only_a_policy_sends_is_proved_against_as_its_aggregate_lists_it() {
         .run()
         .unwrap_or_else(|not| panic!("{not}"));
     let rule = rule(&report, &RuleId::new("Ledger", "NonNegative"));
-    assert_eq!(rule.standing, Standing::Proved, "{report}");
+    assert_eq!(rule.standing(), Standing::Proved, "{report}");
 }
 
 #[test]
@@ -132,6 +132,6 @@ fn a_required_rule_no_sequence_looks_at_fails_as_not_looked_at() {
         .require_proved([RuleId::new("Dial", "InRange")])
         .run()
         .expect_err("no command given reaches Dial");
-    assert_eq!(rule(&not.report, &RuleId::new("Dial", "InRange")).standing, Standing::Unseen);
-    assert_snapshot!("a_required_rule_no_sequence_looks_at_fails_as_not_looked_at", not.message);
+    assert_eq!(rule(not.report(), &RuleId::new("Dial", "InRange")).standing(), Standing::Unseen);
+    assert_snapshot!("a_required_rule_no_sequence_looks_at_fails_as_not_looked_at", not.message());
 }

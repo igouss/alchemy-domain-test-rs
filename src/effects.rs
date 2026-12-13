@@ -95,9 +95,7 @@ impl Effects {
     /// (the one its receipt has). Once this succeeds the command never runs.
     ///
     /// # Errors
-    /// [`UnscheduleErrorKind::AlreadyExecuted`] when the command ran first,
-    /// [`UnscheduleErrorKind::AlreadyCancelled`] when it was cancelled before, and
-    /// [`UnscheduleErrorKind::NotScheduled`] when nothing was scheduled under that id.
+    /// It ran first, it was cancelled before, or nothing was scheduled under the id.
     pub fn unschedule<A: Aggregate>(
         &self,
         instance: &Ref<A>,
@@ -328,57 +326,64 @@ pub struct ScheduleReceipt {
     pub at: Timestamp,
 }
 
-/// Why unscheduling a command cancelled nothing, and what it named: the
-/// instance's stream and the id the command was scheduled under.
+/// Why unscheduling a command cancelled nothing (upstream's `AlreadyExecuted`,
+/// `AlreadyCancelled` and `NotScheduled`, Aggregate.ts), each naming the
+/// stream of the instance the command was scheduled on, and the id it was
+/// scheduled under.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct UnscheduleError {
-    /// Why nothing was cancelled.
-    pub kind: UnscheduleErrorKind,
-    /// The stream of the instance the command was scheduled on.
-    pub stream: StreamRef,
-    /// The id the command was scheduled under.
-    pub command_id: String,
-}
-
-/// Why unscheduling cancelled nothing (upstream's `AlreadyExecuted`,
-/// `AlreadyCancelled` and `NotScheduled`, Aggregate.ts).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum UnscheduleErrorKind {
-    /// The command scheduled under the id ran first: a deadline that fired
-    /// before it was cancelled.
-    AlreadyExecuted,
-    /// The command scheduled under the id was cancelled already.
-    AlreadyCancelled,
+pub enum UnscheduleError {
+    /// The command ran first: a deadline that fired before it was cancelled.
+    AlreadyExecuted {
+        /// The instance's stream.
+        stream: StreamRef,
+        /// The id it was scheduled under.
+        command_id: String,
+    },
+    /// The command was cancelled already.
+    AlreadyCancelled {
+        /// The instance's stream.
+        stream: StreamRef,
+        /// The id it was scheduled under.
+        command_id: String,
+    },
     /// Nothing was ever scheduled under the id on the instance.
-    NotScheduled,
+    NotScheduled {
+        /// The instance's stream.
+        stream: StreamRef,
+        /// The id named.
+        command_id: String,
+    },
 }
 
-impl UnscheduleErrorKind {
-    /// Upstream's tag: `AlreadyExecuted`, `AlreadyCancelled` or `NotScheduled`.
-    #[must_use]
-    pub fn tag(self) -> &'static str {
+impl UnscheduleError {
+    /// Upstream's tag, the variant's name.
+    pub(crate) fn tag(&self) -> &'static str {
         match self {
-            UnscheduleErrorKind::AlreadyExecuted => "AlreadyExecuted",
-            UnscheduleErrorKind::AlreadyCancelled => "AlreadyCancelled",
-            UnscheduleErrorKind::NotScheduled => "NotScheduled",
+            UnscheduleError::AlreadyExecuted { .. } => "AlreadyExecuted",
+            UnscheduleError::AlreadyCancelled { .. } => "AlreadyCancelled",
+            UnscheduleError::NotScheduled { .. } => "NotScheduled",
+        }
+    }
+
+    /// The instance's stream and the command's id it names.
+    pub(crate) fn named(&self) -> (&StreamRef, &str) {
+        match self {
+            UnscheduleError::AlreadyExecuted { stream, command_id }
+            | UnscheduleError::AlreadyCancelled { stream, command_id }
+            | UnscheduleError::NotScheduled { stream, command_id } => (stream, command_id),
         }
     }
 }
 
 impl fmt::Display for UnscheduleError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let what = match self.kind {
-            UnscheduleErrorKind::AlreadyExecuted => "already ran",
-            UnscheduleErrorKind::AlreadyCancelled => "was already cancelled",
-            UnscheduleErrorKind::NotScheduled => "was never scheduled",
+        let what = match self {
+            UnscheduleError::AlreadyExecuted { .. } => "already ran",
+            UnscheduleError::AlreadyCancelled { .. } => "was already cancelled",
+            UnscheduleError::NotScheduled { .. } => "was never scheduled",
         };
-        write!(
-            f,
-            "{}: the command under {} on {} {what}",
-            self.kind.tag(),
-            self.command_id,
-            self.stream
-        )
+        let (stream, command_id) = self.named();
+        write!(f, "{}: the command under {command_id} on {stream} {what}", self.tag())
     }
 }
 

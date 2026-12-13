@@ -129,7 +129,7 @@ impl Sends<Bump> for Down {
 #[test]
 fn with_no_commands_nothing_is_verified() {
     let not = Verify::driver(&counter(1)).run().expect_err("no commands");
-    assert_snapshot!("with_no_commands_nothing_is_verified", not.message);
+    assert_snapshot!("with_no_commands_nothing_is_verified", not.message());
 }
 
 #[test]
@@ -140,7 +140,7 @@ fn a_death_is_reported_with_the_shortest_sequence_to_it() {
         .walks(0, 0)
         .run()
         .expect_err("a bump down dies");
-    assert_snapshot!("a_death_is_reported_with_the_shortest_sequence_to_it", not.message);
+    assert_snapshot!("a_death_is_reported_with_the_shortest_sequence_to_it", not.message());
 }
 
 #[test]
@@ -151,7 +151,7 @@ fn a_panic_in_a_handler_is_a_death() {
         .walks(0, 0)
         .run()
         .expect_err("a bump of nothing panics");
-    assert_snapshot!("a_panic_in_a_handler_is_a_death", not.message);
+    assert_snapshot!("a_panic_in_a_handler_is_a_death", not.message());
 }
 
 #[test]
@@ -160,7 +160,7 @@ fn a_session_that_does_not_start_stops_the_search() {
         .commands([act(Bump(1))])
         .run()
         .expect_err("no session");
-    assert_snapshot!("a_session_that_does_not_start_stops_the_search", not.message);
+    assert_snapshot!("a_session_that_does_not_start_stops_the_search", not.message());
 }
 
 #[test]
@@ -170,7 +170,7 @@ fn a_budget_that_runs_out_leaves_the_search_undone() {
         .budget(3)
         .run()
         .expect_err("the budget ran out");
-    assert_snapshot!("a_budget_that_runs_out_leaves_the_search_undone", not.message);
+    assert_snapshot!("a_budget_that_runs_out_leaves_the_search_undone", not.message());
 }
 
 #[test]
@@ -185,7 +185,7 @@ fn an_invariant_whose_query_dies_is_a_death() {
         .invariant("AsksWhatIsMissing", missing)
         .run()
         .expect_err("the query dies");
-    assert_snapshot!("missing", not.message);
+    assert_snapshot!("missing", not.message());
 }
 
 #[test]
@@ -198,16 +198,20 @@ fn a_reply_the_reference_does_not_give_is_a_divergence() {
         .conforms_to(&reference)
         .run()
         .expect_err("the reference doubles");
-    let breach = (not.report.properties[1].breach.as_ref()).expect("a divergence");
-    assert_eq!(breach.found, Found::Searched);
+    let breach = (not.report().rules()[1].breach()).expect("a divergence");
+    assert_eq!(breach.found(), Found::Searched);
     assert_eq!(
-        breach.answered,
-        Some(Answered { asked: "Bump(1)", system: "replied 1", reference: "replied 2" })
+        breach.answered(),
+        Some(&Answered { asked: "Bump(1)", system: "replied 1", reference: "replied 2" })
     );
-    breach.story.check_on(&reference);
-    let failed = breach.story.outcome_on(&counter(1)).expect_err("it replies 1");
+    breach.story().expect("a driver's breach is a story").check_on(&reference);
+    let failed = breach
+        .story()
+        .expect("a driver's breach is a story")
+        .outcome_on(&counter(1))
+        .expect_err("it replies 1");
     assert_eq!(failed.reason(), "Replied: expected 2, got 1");
-    assert_snapshot!("a_reply_the_reference_does_not_give_is_a_divergence", not.message);
+    assert_snapshot!("a_reply_the_reference_does_not_give_is_a_divergence", not.message());
 }
 
 #[test]
@@ -221,7 +225,7 @@ fn a_reference_that_dies_is_no_reference() {
         .probe(Total, ())
         .run()
         .expect_err("the reference dies");
-    assert_snapshot!("a_reference_that_dies_is_no_reference", not.message);
+    assert_snapshot!("a_reference_that_dies_is_no_reference", not.message());
 }
 
 /// Who is calling, as a request's middleware provides it.
@@ -350,13 +354,23 @@ fn what_is_provided_reaches_every_command_query_and_check_and_starts_each_story(
         .conforms_to(&reference)
         .run()
         .expect_err("kim is greeted");
-    let breach = (not.report.properties[1].breach.as_ref()).expect("a divergence");
-    assert_snapshot!("sam_calls", breach.story.to_string());
-    breach.story.check_on(&reference);
-    let failed = breach.story.outcome_on(&greeter()).expect_err("kim is greeted");
+    let breach = (not.report().rules()[1].breach()).expect("a divergence");
+    assert_snapshot!(
+        "sam_calls",
+        breach.story().expect("a driver's breach is a story").to_string()
+    );
+    breach.story().expect("a driver's breach is a story").check_on(&reference);
+    let failed = breach
+        .story()
+        .expect("a driver's breach is a story")
+        .outcome_on(&greeter())
+        .expect_err("kim is greeted");
     assert_eq!(failed.reason(), "Replied: expected \"sam\", got \"kim\"");
     let pasted = Story::new().provide(Caller("kim")).when(Hello).replied("sam".to_string());
-    assert_eq!(pasted.to_string(), breach.story.to_string());
+    assert_eq!(
+        pasted.to_string(),
+        breach.story().expect("a driver's breach is a story").to_string()
+    );
     pasted.check_on(&reference);
     let failed = pasted.outcome_on(&greeter()).expect_err("kim is greeted");
     assert_eq!(failed.reason(), "Replied: expected \"sam\", got \"kim\"");
@@ -368,10 +382,13 @@ fn what_is_provided_reaches_every_command_query_and_check_and_starts_each_story(
         .walks(0, 0)
         .run()
         .expect_err("no one calls");
-    let breach = (not.report.properties[0].breach.as_ref()).expect("broken");
-    assert_eq!(breach.detail, "Who was rejected with Anonymous");
+    let breach = (not.report().rules()[0].breach()).expect("broken");
+    assert_eq!(breach.detail(), "Who was rejected with Anonymous");
     let pasted = Story::new().holds_as_provided("SamCalls", sam_calls);
-    assert_eq!(breach.story.to_string(), pasted.to_string());
+    assert_eq!(
+        breach.story().expect("a driver's breach is a story").to_string(),
+        pasted.to_string()
+    );
 
     // Given kim, the invariant breaks on a fresh session, and the story it
     // prints, its check pasted in, asks as kim: it fails, and holds as sam.
@@ -382,9 +399,12 @@ fn what_is_provided_reaches_every_command_query_and_check_and_starts_each_story(
         .walks(0, 0)
         .run()
         .expect_err("kim calls");
-    let breach = (not.report.properties[0].breach.as_ref()).expect("broken");
+    let breach = (not.report().rules()[0].breach()).expect("broken");
     let pasted = Story::new().provide(Caller("kim")).holds_as_provided("SamCalls", sam_calls);
-    assert_eq!(breach.story.to_string(), pasted.to_string());
+    assert_eq!(
+        breach.story().expect("a driver's breach is a story").to_string(),
+        pasted.to_string()
+    );
     let failed = pasted.outcome_on(&greeter()).expect_err("kim calls");
     assert_eq!(failed.reason(), "Holds: SamCalls does not hold: kim calls");
     let as_sam = Story::new().provide(Caller("sam")).holds_as_provided("SamCalls", sam_calls);
@@ -437,10 +457,10 @@ fn a_sequence_ends_at_a_death_and_after_a_divergence_goes_on_against_the_system_
         .conforms_to(&reference)
         .run()
         .expect_err("it diverges, then dies");
-    let died = (not.report.properties[0].breach.as_ref()).expect("a second bump dies");
-    assert_eq!((died.commands, died.detail.as_str()), (2, "Bump(1) died: a second bump"));
-    let diverged = (not.report.properties[1].breach.as_ref()).expect("the reference doubles");
-    assert_eq!(diverged.commands, 1);
-    assert!(not.report.properties[2].breach.is_none(), "the reference was sent a second bump");
+    let died = (not.report().rules()[0].breach()).expect("a second bump dies");
+    assert_eq!((died.commands(), died.detail()), (2, "Bump(1) died: a second bump"));
+    let diverged = (not.report().rules()[1].breach()).expect("the reference doubles");
+    assert_eq!(diverged.commands(), 1);
+    assert!(not.report().rules()[2].breach().is_none(), "the reference was sent a second bump");
     assert_eq!((system_after.get(), reference_after.get()), (0, 0));
 }

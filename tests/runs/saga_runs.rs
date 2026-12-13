@@ -6,7 +6,7 @@ use alchemy_domain_test::model::ModelBuilder;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::saga::SagaExpected;
 use alchemy_domain_test::story::{After, WhiteBox};
-use alchemy_domain_test::verify::ModelProperty;
+use alchemy_domain_test::verify::{Breach, RuleKind};
 use std::convert::Infallible;
 
 #[derive(Clone, Debug, PartialEq, Message)]
@@ -384,10 +384,12 @@ fn a_rule_that_reads_a_run_of_another_saga_of_its_name_dies() {
         .walks(0, 0)
         .run()
         .expect_err("the rule dies");
-    let stopped = not.report.stopped.expect("the rule's death stops the search");
-    assert_eq!(stopped.property, ModelProperty::NeverDies);
+    let stopped = not.report().stopped().expect("the rule's death stops the search");
+    assert_eq!(stopped.kind(), RuleKind::NeverDies);
     assert_eq!(
-        stopped.detail,
-        "the rule Probes.NoImpostor read what the model does not hold: the model Probes has a saga ProbeRun of another type"
+        stopped.breach().map(Breach::detail),
+        Some(
+            "the rule Probes.NoImpostor read what the model does not hold: the model Probes has a saga ProbeRun of another type"
+        )
     );
 }

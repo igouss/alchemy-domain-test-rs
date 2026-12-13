@@ -180,7 +180,7 @@ fn verify_refuses_a_command_whose_request_context_it_is_given_no_value_of() {
         .expect_err("no actor is given");
     assert_snapshot!(
         "verify_refuses_a_command_whose_request_context_it_is_given_no_value_of",
-        not.message
+        not.message()
     );
 }
 
@@ -297,7 +297,7 @@ fn a_saga_run_is_given_none_of_the_services_of_the_host_that_starts_it() {
     host.start(Doorman, "front", ()).expect("the house runs Doorman");
     block_on(host.settle()).expect("the host settles");
     let died = Defect::new("Open needs the request context CurrentActor, and was sent without it");
-    assert_eq!(host.status(Doorman, "front"), Ok(SagaStatus::Died(died)));
+    assert_eq!(host.status(Doorman, "front").unwrap(), SagaStatus::Died(died));
 }
 
 /// Opens the door it runs for as the system, which it gives the `Open` it sends itself.

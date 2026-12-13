@@ -4,7 +4,7 @@
 use alchemy_domain_test::model::{BlockKind, DefinitionProblem, NotInModel, OnAggregate};
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::story::ScriptStep;
-use alchemy_domain_test::verify::{RuleKind, Standing};
+use alchemy_domain_test::verify::{Breach, RuleKind, Standing};
 use std::convert::Infallible;
 
 #[derive(Clone, Debug, Default, PartialEq, Message)]
@@ -70,8 +70,8 @@ fn an_aggregate_named_twice_is_two_instances_of_it() {
         .walks(0, 0)
         .run()
         .expect("each holds one handle");
-    assert_eq!(report.rules[0].kind, RuleKind::Relation);
-    assert_eq!(report.rules[0].standing, Standing::Checked);
+    assert_eq!(report.rules()[0].kind(), RuleKind::Relation);
+    assert_eq!(report.rules()[0].standing(), Standing::Checked);
     let not = Verify::new(&model)
         .commands([
             act(Claim { handle: "ann", owner: "a" }),
@@ -81,7 +81,7 @@ fn an_aggregate_named_twice_is_two_instances_of_it() {
         .run()
         .expect_err("a holds two handles");
     assert_eq!(
-        not.report.rules[0].story.as_ref().expect("the relation is broken"),
+        not.report().rules()[0].breach().and_then(Breach::script).expect("the relation is broken"),
         &[
             ScriptStep::When("Claim { handle: \"ann\", owner: \"a\" }"),
             ScriptStep::Then {

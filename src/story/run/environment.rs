@@ -3,7 +3,7 @@
 
 use crate::block::Name;
 use crate::dynamic::{Advance, Key};
-use crate::host::ClockMovedBack;
+use crate::host::HostError;
 use crate::model::Services;
 use crate::runtime::Moment;
 use crate::story::{Provider, StepFailed, StepKind};
@@ -26,7 +26,7 @@ impl StoryRun<'_, '_> {
         let moved = Moment::of(at);
         if started && moved < self.rt.now() {
             let now: Timestamp = self.rt.now().into();
-            let moved_back = ClockMovedBack { now, at };
+            let moved_back: HostError = HostError::ClockMovedBack { now, at };
             return Err(fail(moved_back.to_string())
                 .compared(format!("{} or later", now.to_iso()), at.to_iso()));
         }

@@ -64,15 +64,15 @@ fn the_search_finds_the_shortest_sequence_that_breaks_a_transition() {
         .run()
         .expect_err("Clear takes the count down");
     for proved in ["NotNegative", "CountsWhatItWasAsked"] {
-        let proved = rule(&not.report, &RuleId::new("Counter", proved));
-        assert_eq!(proved.standing, Standing::Proved, "{not}");
+        let proved = rule(not.report(), &RuleId::new("Counter", proved));
+        assert_eq!(proved.standing(), Standing::Proved, "{not}");
     }
     // Clear does nothing on a new counter: the count has to go up first.
-    let goes_down = rule(&not.report, &RuleId::new("Counter", "NeverGoesDown"));
-    assert_eq!(goes_down.standing, Standing::Broken);
+    let goes_down = rule(not.report(), &RuleId::new("Counter", "NeverGoesDown"));
+    assert_eq!(goes_down.standing(), Standing::Broken);
     assert_eq!(commands(goes_down), ["Count", "Clear"]);
     assert_snapshot!(
         "the_search_finds_the_shortest_sequence_that_breaks_a_transition",
-        not.message
+        not.message()
     );
 }

@@ -2,7 +2,7 @@
 
 use crate::context::ContextKey;
 use crate::dynamic::{Halt, Key, OperationKey, Val};
-use crate::host::{Caller, Host, QueryError, SendError, SendOptions};
+use crate::host::{Caller, Host, HostError, SendOptions};
 use crate::message::{Defect, Exit};
 use crate::model::{Model, Services};
 use crate::query::PageOptions;
@@ -11,6 +11,8 @@ use crate::saga::{Operation, exit_adapter, result_adapter};
 use crate::story::{Config, DynStory, Runs, WhiteBox, run_in_memory};
 use crate::telemetry::{Meter, SpanContext, Tracer};
 use crate::time::Timestamp;
+use std::convert::Infallible;
+use std::fmt::Debug;
 use std::future::{Future, ready};
 use std::rc::Rc;
 use std::time::Duration;
@@ -218,15 +220,12 @@ impl Drives for InMemory {
     ) -> DriverFuture<'a, Exit<Val, Val>> {
         Box::pin(async move {
             let kept = Kept::of(host);
-            let options = SendOptions { command_id: None, caller: caller_of(services) };
-            let exit = match host.send_keyed(command, value.clone(), options) {
+            let options = SendOptions::default().by(caller_of(services));
+            let exit = match host.send_keyed::<Infallible>(command, value.clone(), options) {
                 Ok(Ok(receipt)) => Exit::Success(receipt.reply),
                 Ok(Err(rejection)) => Exit::Failure(rejection),
-                Err(SendError::CommandIdReused(reused)) => Exit::Failure(Val::new(reused)),
-                Err(SendError::NotInModel(why)) => return Exit::Die(Defect::new(why.to_string())),
-                Err(SendError::Defect(defect)) => return Exit::Die(defect),
-                Err(SendError::Faulted(fault)) => return Exit::Die(fault.defect()),
-                Err(SendError::Rejected(never)) => match never {},
+                Err(HostError::CommandIdReused(reused)) => Exit::Failure(Val::new(reused)),
+                Err(error) => return Exit::Die(died(error)),
             };
             match settle(host, kept).await {
                 Ok(()) => exit,
@@ -250,10 +249,8 @@ impl Drives for InMemory {
         let asked = host.ask_keyed(query, input, page, &caller_of(services));
         Box::pin(ready(match asked {
             Ok(answer) => Exit::Success(answer),
-            Err(QueryError::Rejected(rejection)) => Exit::Failure(rejection),
-            Err(QueryError::NotInModel(why)) => Exit::Die(Defect::new(why.to_string())),
-            Err(QueryError::Defect(defect)) => Exit::Die(defect),
-            Err(QueryError::Faulted(fault)) => Exit::Die(fault.defect()),
+            Err(HostError::Rejected(rejection)) => Exit::Failure(rejection),
+            Err(error) => Exit::Die(died(error)),
         }))
     }
 
@@ -319,4 +316,13 @@ async fn settle(host: &Host, kept: Kept) -> Result<(), Defect> {
         )));
     }
     Ok(())
+}
+
+/// The defect a host's error is to a story: its own, the fault that halted the host, or what it says.
+fn died<R: Debug>(error: HostError<R>) -> Defect {
+    match error {
+        HostError::Defect(defect) => defect,
+        HostError::Faulted(fault) => fault.defect(),
+        other => Defect::new(other.to_string()),
+    }
 }

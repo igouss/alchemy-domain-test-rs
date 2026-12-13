@@ -1,7 +1,7 @@
 //! How a settle stops short of idle: a model that keeps itself busy, and an adapter that settles
 //! the host from inside a settle.
 
-use alchemy_domain_test::host::{Host, SettleError, block_on};
+use alchemy_domain_test::host::{Host, HostError, block_on};
 use alchemy_domain_test::prelude::*;
 use bank_domain::*;
 use std::cell::{OnceCell, RefCell};
@@ -56,7 +56,7 @@ fn a_model_that_keeps_itself_busy_does_not_settle() {
     let host = Host::builder(model).build().unwrap();
     host.send(Bounce).unwrap();
     let settled = block_on(host.settle());
-    assert!(matches!(settled, Err(SettleError::DidNotSettle)), "{settled:?}");
+    assert!(matches!(settled, Err(HostError::DidNotSettle)), "{settled:?}");
     assert_eq!(
         settled.unwrap_err().to_string(),
         "the domain did not settle (a policy or a saga is looping?)"
@@ -67,7 +67,7 @@ fn a_model_that_keeps_itself_busy_does_not_settle() {
 #[story]
 fn an_adapter_that_settles_the_host_from_inside_a_settle_is_refused() {
     let built: Rc<OnceCell<Weak<Host>>> = Rc::default();
-    let inner: Rc<RefCell<Option<Result<(), SettleError>>>> = Rc::default();
+    let inner: Rc<RefCell<Option<Result<(), HostError>>>> = Rc::default();
     let (to_settle, settled_inside) = (built.clone(), inner.clone());
     let host = Host::builder(bank().unwrap())
         .provide(CurrentActor::Customer("sam".into()))
@@ -92,7 +92,7 @@ fn an_adapter_that_settles_the_host_from_inside_a_settle_is_refused() {
     host.send(WithdrawMoney { account_id: "a-1", amount: 60_000 }).unwrap();
     block_on(host.settle()).unwrap();
     let refused = inner.borrow_mut().take().expect("the fraud check was called");
-    assert!(matches!(refused, Err(SettleError::Reentered)), "{refused:?}");
+    assert!(matches!(refused, Err(HostError::Reentered)), "{refused:?}");
     assert_eq!(
         refused.unwrap_err().to_string(),
         "the host was settled from inside its own settle (by an adapter's call?)"

@@ -4,7 +4,6 @@
 use crate::aggregate::state_of;
 use crate::aggregate::{Aggregate, Ref};
 use crate::block::StreamRef;
-use crate::definition::NotInModel;
 use crate::dynamic::{Key, Val};
 use crate::message::Message;
 use crate::message::{Defect, Exit, typed};
@@ -14,7 +13,7 @@ use crate::runtime::{Asking, Judging, ReadOf, ask, judge};
 use crate::stream::{Entry, Stream};
 use crate::view::View;
 
-use super::{Caller, Host, QueryError};
+use super::{Caller, Host, HostError};
 
 /// One event an instance holds, with its number on its stream. A rewrite
 /// that removed events, or a compaction, leaves gaps in the numbers.
@@ -32,8 +31,8 @@ impl Host {
     ///
     /// # Errors
     /// The model holds no aggregate of `A`'s name and type.
-    pub fn state<A: Aggregate>(&self, instance: &Ref<A>) -> Result<A::State, NotInModel> {
-        self.model().aggregate_of(&Key::of::<A>(A::NAME))?;
+    pub fn state<A: Aggregate>(&self, instance: &Ref<A>) -> Result<A::State, HostError> {
+        self.model().aggregate_of(&Key::of::<A>(A::NAME)).map_err(HostError::NotInModel)?;
         Ok(state_of(self.model(), &self.rt.state(), instance))
     }
 
@@ -41,8 +40,8 @@ impl Host {
     ///
     /// # Errors
     /// As [`state`](Self::state).
-    pub fn version<A: Aggregate>(&self, instance: &Ref<A>) -> Result<u64, NotInModel> {
-        self.model().aggregate_of(&Key::of::<A>(A::NAME))?;
+    pub fn version<A: Aggregate>(&self, instance: &Ref<A>) -> Result<u64, HostError> {
+        self.model().aggregate_of(&Key::of::<A>(A::NAME)).map_err(HostError::NotInModel)?;
         Ok(self.version_at(&instance.stream()))
     }
 
@@ -53,8 +52,8 @@ impl Host {
     pub fn events<A: Aggregate>(
         &self,
         instance: &Ref<A>,
-    ) -> Result<Vec<StoredEvent<A::Event>>, NotInModel> {
-        self.model().aggregate_of(&Key::of::<A>(A::NAME))?;
+    ) -> Result<Vec<StoredEvent<A::Event>>, HostError> {
+        self.model().aggregate_of(&Key::of::<A>(A::NAME)).map_err(HostError::NotInModel)?;
         Ok((self.stored_at(&instance.stream()).into_iter())
             .filter_map(|stored| {
                 Some(StoredEvent {
@@ -69,8 +68,8 @@ impl Host {
     ///
     /// # Errors
     /// The model holds no view of `V`'s name and type.
-    pub fn view<V: View>(&self, _: V, key: &str) -> Result<Option<V::State>, NotInModel> {
-        self.model().view_of(&Key::of::<V>(V::NAME))?;
+    pub fn view<V: View>(&self, _: V, key: &str) -> Result<Option<V::State>, HostError> {
+        self.model().view_of(&Key::of::<V>(V::NAME)).map_err(HostError::NotInModel)?;
         Ok(self.rt.state().view_state::<V>(key).cloned())
     }
 
@@ -79,8 +78,8 @@ impl Host {
     ///
     /// # Errors
     /// The model holds no stream of `St`'s name and type.
-    pub fn entries<St: Stream>(&self, _: St, key: &str) -> Result<Vec<Entry<St>>, NotInModel> {
-        self.model().stream_of(&Key::of::<St>(St::NAME))?;
+    pub fn entries<St: Stream>(&self, _: St, key: &str) -> Result<Vec<Entry<St>>, HostError> {
+        self.model().stream_of(&Key::of::<St>(St::NAME)).map_err(HostError::NotInModel)?;
         Ok(self.rt.state().entries_at::<St>(key))
     }
 
@@ -96,8 +95,8 @@ impl Host {
         _: V,
         key: &str,
         caller: &Caller,
-    ) -> Result<Option<V::State>, QueryError<V::Rejection>> {
-        let at = (self.model().view_at(&Key::of::<V>(V::NAME))).map_err(QueryError::NotInModel)?;
+    ) -> Result<Option<V::State>, HostError<V::Rejection>> {
+        let at = self.model().view_at(&Key::of::<V>(V::NAME)).map_err(HostError::NotInModel)?;
         self.judged(ReadOf::View(at), ReadMode::Get, key, caller).map_err(typed_error)?;
         Ok(self.rt.state().view_state::<V>(key).cloned())
     }
@@ -112,9 +111,8 @@ impl Host {
         _: St,
         key: &str,
         caller: &Caller,
-    ) -> Result<Option<Entry<St>>, QueryError<St::Rejection>> {
-        let at =
-            (self.model().stream_of(&Key::of::<St>(St::NAME))).map_err(QueryError::NotInModel)?;
+    ) -> Result<Option<Entry<St>>, HostError<St::Rejection>> {
+        let at = self.model().stream_of(&Key::of::<St>(St::NAME)).map_err(HostError::NotInModel)?;
         self.judged(ReadOf::Stream(at), ReadMode::Get, key, caller).map_err(typed_error)?;
         Ok(self.rt.state().entries_at::<St>(key).pop())
     }
@@ -130,9 +128,8 @@ impl Host {
         _: St,
         key: &str,
         caller: &Caller,
-    ) -> Result<Vec<Entry<St>>, QueryError<St::Rejection>> {
-        let at =
-            (self.model().stream_of(&Key::of::<St>(St::NAME))).map_err(QueryError::NotInModel)?;
+    ) -> Result<Vec<Entry<St>>, HostError<St::Rejection>> {
+        let at = self.model().stream_of(&Key::of::<St>(St::NAME)).map_err(HostError::NotInModel)?;
         self.judged(ReadOf::Stream(at), ReadMode::List, key, caller).map_err(typed_error)?;
         Ok(self.rt.state().entries_at::<St>(key))
     }
@@ -146,7 +143,7 @@ impl Host {
         &self,
         query: Q,
         input: Q::Input,
-    ) -> Result<Q::Output, QueryError<Q::Rejection>> {
+    ) -> Result<Q::Output, HostError<Q::Rejection>> {
         self.query_with(query, input, &PageOptions::new(), &Caller::default())
     }
 
@@ -159,7 +156,7 @@ impl Host {
         query: Q,
         input: Q::Input,
         page: &PageOptions,
-    ) -> Result<Page<Q::Row>, QueryError<Q::Rejection>> {
+    ) -> Result<Page<Q::Row>, HostError<Q::Rejection>> {
         self.query_with(query, input, page, &Caller::default())
     }
 
@@ -175,11 +172,11 @@ impl Host {
         input: Q::Input,
         page: &PageOptions,
         caller: &Caller,
-    ) -> Result<Q::Output, QueryError<Q::Rejection>> {
+    ) -> Result<Q::Output, HostError<Q::Rejection>> {
         let answer = self.ask_keyed(&Key::of::<Q>(Q::NAME), &Val::new(input), page, caller);
         typed::<Q::Output>(&answer.map_err(typed_error)?, "an answer")
             .cloned()
-            .map_err(|fault| QueryError::Defect(Defect::new(fault.to_string())))
+            .map_err(|fault| HostError::Defect(Defect::new(fault.to_string())))
     }
 
     pub(crate) fn ask_keyed(
@@ -188,9 +185,9 @@ impl Host {
         input: &Val,
         page: &PageOptions,
         caller: &Caller,
-    ) -> Result<Val, QueryError<Val>> {
-        self.halted().map_err(QueryError::Faulted)?;
-        let query = (self.model().query_of(key)).map_err(QueryError::NotInModel)?;
+    ) -> Result<Val, HostError<Val>> {
+        self.halted()?;
+        let query = self.model().query_of(key).map_err(HostError::NotInModel)?;
         let asking = Asking {
             query,
             input,
@@ -200,9 +197,9 @@ impl Host {
         };
         match ask(&self.rt, asking) {
             Ok(Exit::Success(answer)) => Ok(answer),
-            Ok(Exit::Failure(rejection)) => Err(QueryError::Rejected(rejection)),
-            Ok(Exit::Die(defect)) => Err(QueryError::Defect(defect)),
-            Err(fault) => Err(QueryError::Faulted(fault)),
+            Ok(Exit::Failure(rejection)) => Err(HostError::Rejected(rejection)),
+            Ok(Exit::Die(defect)) => Err(HostError::Defect(defect)),
+            Err(fault) => Err(HostError::Faulted(fault)),
         }
     }
 
@@ -213,16 +210,16 @@ impl Host {
         mode: ReadMode,
         key: &str,
         caller: &Caller,
-    ) -> Result<(), QueryError<Val>> {
-        self.halted().map_err(QueryError::Faulted)?;
+    ) -> Result<(), HostError<Val>> {
+        self.halted()?;
         let services = &self.services_of(caller);
         let judging =
             Judging { read, mode, key, services, parent: self.parent_of(caller.parent.as_ref()) };
         match judge(&self.rt, judging) {
             Ok(Exit::Success(())) => Ok(()),
-            Ok(Exit::Failure(rejection)) => Err(QueryError::Rejected(rejection)),
-            Ok(Exit::Die(defect)) => Err(QueryError::Defect(defect)),
-            Err(fault) => Err(QueryError::Faulted(fault)),
+            Ok(Exit::Failure(rejection)) => Err(HostError::Rejected(rejection)),
+            Ok(Exit::Die(defect)) => Err(HostError::Defect(defect)),
+            Err(fault) => Err(HostError::Faulted(fault)),
         }
     }
 
@@ -245,14 +242,11 @@ impl Host {
 
 /// A query's or a read's error, its rejection typed as `R`: a rejection of
 /// another type is a defect.
-fn typed_error<R: Message>(error: QueryError<Val>) -> QueryError<R> {
-    match error {
-        QueryError::Rejected(rejection) => typed::<R>(&rejection, "a rejection").map_or_else(
-            |fault| QueryError::Defect(Defect::new(fault.to_string())),
-            |rejection| QueryError::Rejected(rejection.clone()),
-        ),
-        QueryError::NotInModel(why) => QueryError::NotInModel(why),
-        QueryError::Defect(defect) => QueryError::Defect(defect),
-        QueryError::Faulted(fault) => QueryError::Faulted(fault),
-    }
+fn typed_error<R: Message>(error: HostError<Val>) -> HostError<R> {
+    error.or_rejected(|rejection| {
+        typed::<R>(&rejection, "a rejection").map_or_else(
+            |fault| HostError::Defect(Defect::new(fault.to_string())),
+            |rejection| HostError::Rejected(rejection.clone()),
+        )
+    })
 }

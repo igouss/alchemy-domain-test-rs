@@ -26,8 +26,8 @@ fn a_model_that_keeps_its_rules_is_verified() {
         [(RuleId::new("Chores", "EveryChoreIsDropped"), RuleKind::Eventually, Standing::Checked)]
     );
     // One short sequence, then the 200 walks.
-    assert_eq!(report.sequences, 201);
-    assert_eq!(report.rules[0].seen, 201);
+    assert_eq!(report.sequences(), 201);
+    assert_eq!(report.rules()[0].seen(), 201);
 }
 
 // ------------------------------------------------------------ a shop (test/fixtures/Shop.model.ts)
@@ -286,7 +286,7 @@ fn a_broken_rule_fails_with_the_sequence_as_a_story() {
         .expect_err("a big order is placed, and a risky one held");
     let rule = |name| RuleId::new("Shop", name);
     assert_eq!(
-        standings(&not.report),
+        standings(not.report()),
         [
             (rule("OnlyBigOrdersAreHeld"), RuleKind::ModelInvariant, Standing::Checked),
             (rule("SpendIsTheTotal"), RuleKind::ModelInvariant, Standing::Checked),
@@ -296,7 +296,7 @@ fn a_broken_rule_fails_with_the_sequence_as_a_story() {
     );
     // Each rule with the shortest sequence found that breaks it: the order
     // held is the one Risk scored high.
-    assert_snapshot!("a_broken_rule_fails_with_the_sequence_as_a_story", not.message);
+    assert_snapshot!("a_broken_rule_fails_with_the_sequence_as_a_story", not.message());
     // The story of NoOrderIsHeld, pasted: it writes itself back as it printed, Risk scores the
     // order high, and the order is held.
     let pasted = Story::new()
@@ -304,7 +304,7 @@ fn a_broken_rule_fails_with_the_sequence_as_a_story() {
         .call(Score { order_id: "A", total: 100 })
         .succeed::<Score>(Scored { risk: 90 })
         .then(&Order::at("A"), [Placed { total: 100 }, Held]);
-    assert_eq!(pasted.to_string(), printed_stories(&not.message)[1]);
+    assert_eq!(pasted.to_string(), printed_stories(not.message())[1]);
     pasted.check_on(&shop());
 }
 
@@ -337,7 +337,7 @@ fn a_command_refused_on_the_way_prints_with_its_rejection() {
         .walks(0, 0)
         .run()
         .expect_err("a chore started at once and nudged at two is dropped an hour late");
-    assert_snapshot!("a_command_refused_on_the_way_prints_with_its_rejection", not.message);
+    assert_snapshot!("a_command_refused_on_the_way_prints_with_its_rejection", not.message());
     // Pasted, it writes itself back as it printed, and the chore is dropped an hour late.
     let pasted = Story::new()
         .when(Start { id: "c-1" })
@@ -348,6 +348,6 @@ fn a_command_refused_on_the_way_prints_with_its_rejection() {
         .rejected(AlreadyStarted)
         .clock("2026-01-02T02:00:00.000Z")
         .then(&Chore::at("c-1"), [Dropped]);
-    assert_eq!([pasted.to_string()], printed_stories(&not.message).as_slice());
+    assert_eq!([pasted.to_string()], printed_stories(not.message()).as_slice());
     pasted.check_on(&chores);
 }

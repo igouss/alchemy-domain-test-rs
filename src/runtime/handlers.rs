@@ -8,10 +8,11 @@ use crate::dynamic::{
     BuiltQuery, CompactionHandler, EntryVal, Fault, PolicyHandler, ProjectionHandler, ReadGuard,
     SagaHandler, Val, Validate,
 };
-use crate::host::BuildError;
 use crate::model::ModelDef;
 use crate::resources::Resources;
 use std::rc::Rc;
+
+use super::Unbuilt;
 
 /// The handlers of one run, each at its definition's place in the model.
 pub(crate) struct Handlers {
@@ -34,7 +35,7 @@ impl Handlers {
     /// # Errors
     /// The first fault of a factory, or every projection a rewrite reaches
     /// whose handler does not follow it.
-    pub(crate) fn build(model: &ModelDef) -> Result<Handlers, BuildError> {
+    pub(crate) fn build(model: &ModelDef) -> Result<Handlers, Unbuilt> {
         let mut resources = Resources::default();
         let projections: Vec<Rc<dyn ProjectionHandler>> = model
             .projections
@@ -97,7 +98,7 @@ fn validator<S>(
 ///
 /// # Errors
 /// The refusal, or the fault of a factory or of a release.
-pub(crate) fn refusal(model: &ModelDef) -> Result<(), BuildError> {
+pub(crate) fn refusal(model: &ModelDef) -> Result<(), Unbuilt> {
     Handlers::build(model)?.resources.release()?;
     Ok(())
 }
@@ -105,10 +106,7 @@ pub(crate) fn refusal(model: &ModelDef) -> Result<(), BuildError> {
 /// Every projection a rewrite of the model reaches through a source its
 /// handler does not follow (upstream's `MissingRewriteHandler`, Model.ts), once
 /// per rewrite, as a refusal of the model.
-fn unfollowed(
-    model: &ModelDef,
-    projections: &[Rc<dyn ProjectionHandler>],
-) -> Result<(), BuildError> {
+fn unfollowed(model: &ModelDef, projections: &[Rc<dyn ProjectionHandler>]) -> Result<(), Unbuilt> {
     let mut problems = Vec::new();
     for (r, rewrite) in model.rewrites.iter().enumerate() {
         for (p, s) in model.reach(r) {
@@ -124,5 +122,5 @@ fn unfollowed(
     if problems.is_empty() {
         return Ok(());
     }
-    Err(BuildError::Refused(DefinitionError { model: model.name.clone(), problems }))
+    Err(Unbuilt::Refused(DefinitionError { model: model.name.clone(), problems }))
 }

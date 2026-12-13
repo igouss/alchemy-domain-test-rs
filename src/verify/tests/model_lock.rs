@@ -1,7 +1,7 @@
 //! A model's own rule in a lock: kept as it is written, as upstream keeps it, so a changed one
 //! fails against it.
 
-use super::prover::{Add, Count};
+use super::counting::{Add, Count};
 use crate::model::{World, Written};
 use crate::prelude::*;
 use crate::snapshot::assert_snapshot;
@@ -37,7 +37,7 @@ fn a_model_rule_is_locked_as_it_is_written() {
     let report = counting(written, &file, LockMode::Check).unwrap_or_else(|not| panic!("{not}"));
     let locked = std::fs::read_to_string(&file).expect("the lock file is written");
     let _ = std::fs::remove_file(&file);
-    assert_eq!(report.rules[1].kind, RuleKind::ModelInvariant);
+    assert_eq!(report.rules()[1].kind(), RuleKind::ModelInvariant);
     assert_snapshot!("a_model_rule_is_locked_as_it_is_written", locked);
 }
 
@@ -51,11 +51,11 @@ fn a_model_rule_whose_text_changed_fails_against_its_lock() {
     counting(first, &file, LockMode::Check).unwrap_or_else(|not| panic!("{not}"));
     let changed: Rule = rule!(|world| world.events(Count).all(|(_, value)| *value >= -1));
     let not = counting(changed.clone(), &file, LockMode::Check).expect_err("the rule changed");
-    assert_snapshot!("a_model_rule_whose_text_changed_fails_against_its_lock", not.message);
+    assert_snapshot!("a_model_rule_whose_text_changed_fails_against_its_lock", not.message());
     let relocked =
         counting(changed.clone(), &file, LockMode::Update).unwrap_or_else(|not| panic!("{not}"));
     assert_eq!(
-        relocked.relocked,
+        relocked.relocked(),
         [
             "Counting.NoNegativeCount changed from the rule locked in changed.lock: only an invariant or a transition of an aggregate is compared with the one it was"
         ]

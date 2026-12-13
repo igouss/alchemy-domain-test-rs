@@ -173,7 +173,7 @@ fn what_a_command_sets_off_failing_kills_the_model_taken_a_command_at_a_time() {
         .expect_err("the policy died");
     assert_snapshot!(
         "what_a_command_sets_off_failing_kills_the_model_taken_a_command_at_a_time",
-        not.message
+        not.message()
     );
 }
 

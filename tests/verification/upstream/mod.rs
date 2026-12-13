@@ -16,7 +16,9 @@ use std::time::Duration;
 
 /// Each rule of a report: its id, kind and standing.
 fn standings(report: &Report) -> Vec<(RuleId, RuleKind, Standing)> {
-    (report.rules.iter()).map(|rule| (rule.id.clone(), rule.kind, rule.standing)).collect()
+    (report.rules().iter())
+        .map(|rule| (rule.id().unwrap().clone(), rule.kind(), rule.standing()))
+        .collect()
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Message)]

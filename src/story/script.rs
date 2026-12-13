@@ -16,6 +16,7 @@ use std::time::Duration;
 /// and what only code can say (the state a history has to reach, a death, a
 /// check) is a comment.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ScriptStep {
     /// `.clock("2026-01-01T00:00:00.000Z")`
     Clock(Timestamp),

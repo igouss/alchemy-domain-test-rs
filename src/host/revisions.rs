@@ -8,7 +8,7 @@ use crate::message::Defect;
 use crate::rewrite::{CompactReceipt, Compaction, Rewrite, RewriteOptions, RewriteReceipt};
 use crate::runtime::{RewriteFailure, RewriteRun, Untaken};
 
-use super::{Caller, CompactError, Failure, Host, NotRewritten, RewriteError};
+use super::{Caller, Failure, Host, HostError};
 
 /// A rewrite to run on one instance: the rewrite, the instance (its
 /// aggregate and id), and its input.
@@ -40,7 +40,7 @@ impl Host {
         &self,
         instance: &Ref<R::Aggregate>,
         rewrite: R,
-    ) -> Result<RewriteReceipt, RewriteError> {
+    ) -> Result<RewriteReceipt, HostError> {
         self.rewrite_with(instance, rewrite, RewriteOptions::default(), &Caller::default())
     }
 
@@ -56,7 +56,7 @@ impl Host {
         rewrite: R,
         options: RewriteOptions,
         caller: &Caller,
-    ) -> Result<RewriteReceipt, RewriteError> {
+    ) -> Result<RewriteReceipt, HostError> {
         let rewriting = Rewriting {
             aggregate: <R::Aggregate as Block>::NAME,
             key: &Key::of::<R>(R::NAME),
@@ -75,14 +75,14 @@ impl Host {
     ///
     /// # Errors
     /// Why it does not.
-    pub fn rewritten(&self, receipt: &RewriteReceipt) -> Result<(), NotRewritten> {
+    pub fn rewritten(&self, receipt: &RewriteReceipt) -> Result<(), HostError> {
         let rewritten = self.rt.state_mut().rewritten(receipt);
         rewritten.map_err(|untaken| match untaken {
-            Untaken::NeverRan => NotRewritten::NeverRan {
+            Untaken::NeverRan => HostError::NeverRan {
                 stream: receipt.stream.clone(),
                 rewrite_id: receipt.rewrite_id.clone(),
             },
-            Untaken::Failed(failures) => NotRewritten::Untaken {
+            Untaken::Failed(failures) => HostError::Untaken {
                 stream: receipt.stream.clone(),
                 rewrite_id: receipt.rewrite_id.clone(),
                 failures: failures.into_iter().map(Failure).collect(),
@@ -100,7 +100,7 @@ impl Host {
         &self,
         instance: &Ref<C::Aggregate>,
         compaction: C,
-    ) -> Result<CompactReceipt, CompactError> {
+    ) -> Result<CompactReceipt, HostError> {
         self.compact_with(instance, compaction, &Caller::default())
     }
 
@@ -113,7 +113,7 @@ impl Host {
         instance: &Ref<C::Aggregate>,
         _: C,
         caller: &Caller,
-    ) -> Result<CompactReceipt, CompactError> {
+    ) -> Result<CompactReceipt, HostError> {
         let compacting = Compacting {
             aggregate: <C::Aggregate as Block>::NAME,
             key: &Key::of::<C>(C::NAME),
@@ -128,8 +128,8 @@ impl Host {
         rewriting: &Rewriting<'_>,
         options: RewriteOptions,
         caller: &Caller,
-    ) -> Result<RewriteReceipt, RewriteError> {
-        self.halted().map_err(RewriteError::Faulted)?;
+    ) -> Result<RewriteReceipt, HostError> {
+        self.halted()?;
         let rewrite_id = options.rewrite_id.unwrap_or_else(|| self.next_id());
         let run = RewriteRun {
             aggregate: rewriting.aggregate,
@@ -141,10 +141,10 @@ impl Host {
         let parent = self.parent_of(caller.parent.as_ref());
         let rewritten = (self.rt.state_mut()).rewrite(&self.rt.setup, &run, parent.as_ref());
         rewritten.map_err(|failure| match failure {
-            RewriteFailure::Refused(broken) => RewriteError::InvariantBroken(broken),
-            RewriteFailure::Faulted(fault) => RewriteError::Faulted(fault),
-            RewriteFailure::Died(defect) => RewriteError::Defect(defect),
-            defect => RewriteError::Defect(Defect::new(defect.to_string())),
+            RewriteFailure::Refused(broken) => HostError::InvariantBroken(broken),
+            RewriteFailure::Faulted(fault) => HostError::Faulted(fault),
+            RewriteFailure::Died(defect) => HostError::Defect(defect),
+            defect => HostError::Defect(Defect::new(defect.to_string())),
         })
     }
 
@@ -152,16 +152,16 @@ impl Host {
         &self,
         compacting: &Compacting<'_>,
         caller: &Caller,
-    ) -> Result<CompactReceipt, CompactError> {
-        self.halted().map_err(CompactError::Faulted)?;
+    ) -> Result<CompactReceipt, HostError> {
+        self.halted()?;
         let parent = self.parent_of(caller.parent.as_ref());
         let Compacting { aggregate, key, id } = *compacting;
         let compacted =
             (self.rt.state_mut()).compact(&self.rt.setup, aggregate, key, id, parent.as_ref());
         compacted.map_err(|failure| match failure {
-            RewriteFailure::Refused(lossy) => CompactError::Lossy(lossy),
-            RewriteFailure::Faulted(fault) => CompactError::Faulted(fault),
-            defect => CompactError::Defect(Defect::new(defect.to_string())),
+            RewriteFailure::Refused(lossy) => HostError::Lossy(lossy),
+            RewriteFailure::Faulted(fault) => HostError::Faulted(fault),
+            defect => HostError::Defect(Defect::new(defect.to_string())),
         })
     }
 }

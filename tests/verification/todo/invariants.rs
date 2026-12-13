@@ -5,7 +5,7 @@ use super::{completed_twice, the_counts_add_up};
 use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::driver::AppDriver;
 use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::verify::{Action, Found, Held};
+use alchemy_domain_test::verify::{Action, Found, Standing};
 use todo_service::*;
 
 #[story]
@@ -29,16 +29,18 @@ fn the_shortest_sequence_that_breaks_an_invariant_is_a_story() {
         .run()
         .expect_err("the store miscounts a second completion");
     let story = completed_twice("2026-01-01T00:00:00.000Z", HOLDS);
-    assert_snapshot!("the_shortest_sequence_that_breaks_an_invariant_is_a_story", not.message);
-    let property = &not.report.properties[0];
-    assert_eq!(property.held, Held::Broken);
-    let breach = property.breach.as_ref().expect("broken");
-    assert_eq!((breach.commands, breach.found), (3, Found::Searched));
-    assert_eq!(breach.story.to_string(), story);
+    assert_snapshot!("the_shortest_sequence_that_breaks_an_invariant_is_a_story", not.message());
+    let property = &not.report().rules()[0];
+    assert_eq!(property.standing(), Standing::Broken);
+    let breach = property.breach().expect("broken");
+    assert_eq!((breach.commands(), breach.found()), (3, Found::Searched));
+    assert_eq!(breach.story().expect("a driver's breach is a story").to_string(), story);
 
     // The story fails against the store that miscounts, at its last step, and
     // holds of the one that counts when asked.
-    let failed = (breach.story)
+    let failed = breach
+        .story()
+        .expect("a driver's breach is a story")
         .outcome_on(&AppDriver::<TodoApp>::new(Storage::CountedTable))
         .expect_err("it miscounts");
     assert_eq!(failed.step(), 7);
@@ -46,7 +48,10 @@ fn the_shortest_sequence_that_breaks_an_invariant_is_a_story() {
         failed.reason(),
         "Holds: TheCountsAddUp does not hold: TodoCounts answers Counts { open: -1, done: 2 }, the todos listed are Counts { open: 0, done: 1 }"
     );
-    breach.story.check_on(&AppDriver::<TodoApp>::new(Storage::Table));
+    breach
+        .story()
+        .expect("a driver's breach is a story")
+        .check_on(&AppDriver::<TodoApp>::new(Storage::Table));
 }
 
 #[test]

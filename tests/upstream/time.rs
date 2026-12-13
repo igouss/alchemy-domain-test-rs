@@ -147,12 +147,12 @@ fn times_are_compared_and_moved_and_the_clock_in_decide_is_the_commands_time() {
         );
     }
     let fits: Vec<_> =
-        (proof.fits.commands.iter()).map(|row| (row.command, row.verdict.label())).collect();
+        (proof.fits().commands.iter()).map(|row| (row.command, row.verdict.label())).collect();
     // A renewal of a lease that runs to the last year a `Timestamp` parses
     // runs past it: a state no proof starts from, so the proofs do not follow
     // one another. Upstream's `DateTime` has no last year.
     assert_eq!(fits, [("Grant", "proved"), ("Renew", "violated"), ("Trim", "proved")], "{proof}");
-    let Verdict::Violated(past) = &proof.fits.commands[1].verdict else { panic!("{proof}") };
+    let Verdict::Violated(past) = &proof.fits().commands[1].verdict else { panic!("{proof}") };
     assert_eq!(past.after, "LeaseState { until: Timestamp::from_millis(253402376305665) }");
     // `Grant` adds a term to the `now` it is given; `Renew` to the lease's end.
     for command in ["Grant", "Renew"] {

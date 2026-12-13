@@ -28,7 +28,7 @@ use crate::aggregate::{Aggregate, Invariant, Step, Transition};
 use crate::prove::prover::explore::{self, End, Finished, Limits, Sort};
 use crate::prove::prover::proving::{Entry, checked};
 use crate::symbolic::Symbolic;
-use crate::verify::prover::{Comparison, Meaning};
+use crate::verify::proving::{Comparison, Meaning};
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use step::Fresh;
@@ -133,7 +133,7 @@ where
     );
     let unread = unread.or(summary.misread).or(summary.incomplete).or(summary.unknown);
     if let Some(reason) = unread {
-        return Err(reason);
+        return Meaning::Unread(reason);
     }
     let mut written: Vec<(Vec<&str>, String)> = Vec::new();
     for (key, shape) in &shapes {
@@ -146,7 +146,7 @@ where
     let text = (written.iter().map(|(keys, body)| format!("shape {}\n{body}", keys.join(" "))))
         .collect::<Vec<_>>()
         .concat();
-    Ok(text.trim_end().to_string())
+    Meaning::Read(text.trim_end().to_string())
 }
 
 impl Shape {
@@ -225,7 +225,10 @@ where
     A::State: Symbolic,
 {
     let limits = reading.limits;
-    let locked = parse(locked)?;
+    let locked = match parse(locked) {
+        Ok(locked) => locked,
+        Err(reason) => return Comparison::Unknown(reason),
+    };
     let invariants = A::invariants();
     let transitions = A::transitions();
     let allowed = |state: &A::State| invariants.iter().all(|i| checked(|| (i.holds)(state)));
@@ -263,7 +266,7 @@ where
         };
         weaker(limits, &locked, body, show)
     } else {
-        Err(format!("{} has no rule {rule} now", A::NAME))
+        Comparison::Unknown(format!("{} has no rule {rule} now", A::NAME))
     }
 }
 
@@ -343,11 +346,11 @@ fn weaker(
         }
     });
     if let Some(state) = found {
-        return Ok(Some(state));
+        return Comparison::Weaker { state };
     }
     match unknown.or(summary.misread).or(summary.incomplete).or(summary.unknown) {
-        Some(reason) => Err(reason),
-        None => Ok(None),
+        Some(reason) => Comparison::Unknown(reason),
+        None => Comparison::Kept,
     }
 }
 

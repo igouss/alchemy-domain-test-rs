@@ -42,7 +42,7 @@ pub(crate) use deliver::{
 };
 pub(crate) use drive::*;
 pub use effects::*;
-pub(crate) use failure::{Failure, RuntimeFailure};
+pub(crate) use failure::{Failure, RuntimeFailure, Unbuilt, Unsettled};
 pub(crate) use handlers::{Handlers, refusal};
 pub(crate) use host::{
     Cause, Inner, Instance, Polling, Recorded, Rules, StoredDecision, StoredReceipt, Violation,

@@ -2,7 +2,7 @@
 //! with a defect, and commits nothing of it, whoever sends it.
 
 use super::{Balance, MoveMoney, PlaceOrder, Purse, PurseEvent, Spend, purses};
-use alchemy_domain_test::host::{Host, SendError, block_on};
+use alchemy_domain_test::host::{Host, HostError, block_on};
 use alchemy_domain_test::prelude::*;
 use std::convert::Infallible;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -31,7 +31,7 @@ fn without_the_option_a_send_may_break_an_invariant() {
 fn a_send_that_would_break_one_is_a_defect_and_commits_nothing() {
     let host = host(true);
     fill(&host, "p-1", 10);
-    let Err(SendError::Defect(defect)) = host.send(Spend { purse: "p-1", amount: 30 }) else {
+    let Err(HostError::Defect(defect)) = host.send(Spend { purse: "p-1", amount: 30 }) else {
         panic!("the send is refused with a defect");
     };
     assert_eq!(
@@ -54,7 +54,7 @@ fn a_decision_that_would_break_one_commits_on_no_instance() {
     let host = host(true);
     fill(&host, "b", 10);
     let sent = host.send(MoveMoney { from: "b", to: "a", amount: 30 });
-    let Err(SendError::Defect(defect)) = sent else {
+    let Err(HostError::Defect(defect)) = sent else {
         panic!("the decision is refused with a defect");
     };
     assert_eq!(

@@ -7,21 +7,21 @@
 # tests need it; and the main crate's unit tests with its feature `wasm`: those of what only the
 # binding needs.
 [tests]
-default = 735
-prove = 801
-wasm = 140
+default = 727
+prove = 803
+wasm = 131
 
 # Each listing's snapshot in xtask/public-api/: its lines, and for the main crate its things to learn,
 # one per struct, enum, union, trait, type alias, function and macro a module declares or re-exports,
 # the prelude's left out and a derive counted with its trait (xtask/README.md). A feature's listing
 # holds what it adds to the default features' API.
 [public-api.alchemy-domain-test]
-learn = 250
-lines = 4612
+learn = 219
+lines = 4246
 
 [public-api."alchemy-domain-test+prove"]
-learn = 5
-lines = 53
+learn = 17
+lines = 226
 
 [public-api."alchemy-domain-test+wasm"]
 learn = 9

@@ -12,10 +12,10 @@ fn standing(story: &InMemory) -> Standing {
         .run()
         .expect_err("a spend from an empty purse breaks its invariant");
     let rule = RuleId::new("Purse", "NeverNegative");
-    (not.report.rules.iter())
-        .find(|found| found.id == rule)
+    (not.report().rules().iter())
+        .find(|found| found.id() == Some(&rule))
         .expect("the purse's invariant is in the report")
-        .standing
+        .standing()
 }
 
 #[test]

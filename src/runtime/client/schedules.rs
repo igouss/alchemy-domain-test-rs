@@ -5,7 +5,7 @@
 
 use crate::block::{Name, StreamRef};
 use crate::dynamic::{AggregateSpec, Key, Val};
-use crate::effects::{Due, ScheduleReceipt, UnscheduleError, UnscheduleErrorKind, When};
+use crate::effects::{Due, ScheduleReceipt, UnscheduleError, When};
 use crate::model::{DecidedBy, ModelDef, Services};
 use crate::runtime::{
     Armed, Inner, Moment, Parent, Resource, ScheduleKey, Scheduled, SendMeta, Setup, Shared, Start,
@@ -231,7 +231,7 @@ pub(crate) fn unschedule(
     let cancelled = rt.state_mut().cancel(&rt.setup.model, &key);
     telemetry.end(span.as_ref(), now, || match &cancelled {
         Ok(()) => SpanExit::Success,
-        Err(error) => SpanExit::Failure(error.kind.tag().to_string()),
+        Err(error) => SpanExit::Failure(error.tag().to_string()),
     });
     cancelled
 }
@@ -240,20 +240,19 @@ impl Inner {
     /// Cancel the command scheduled in a slot, unless it ran or was cancelled.
     fn cancel(&mut self, model: &ModelDef, key: &ScheduleKey) -> Result<(), UnscheduleError> {
         self.polling.access.write(Resource::Schedule(key.clone()));
-        let refused =
-            |kind| UnscheduleError { kind, stream: key.stream.clone(), command_id: key.id.clone() };
+        let (stream, command_id) = (key.stream.clone(), key.id.clone());
         let Some(armed) = self.armed.get(key) else {
-            return Err(refused(UnscheduleErrorKind::NotScheduled));
+            return Err(UnscheduleError::NotScheduled { stream, command_id });
         };
         // It ran: its instance accepted the command it fired as.
         let executed = self
             .stream(model, &key.stream)
             .is_some_and(|instance| instance.receipts.contains_key(&armed.command_id));
         if executed {
-            return Err(refused(UnscheduleErrorKind::AlreadyExecuted));
+            return Err(UnscheduleError::AlreadyExecuted { stream, command_id });
         }
         if armed.cancelled {
-            return Err(refused(UnscheduleErrorKind::AlreadyCancelled));
+            return Err(UnscheduleError::AlreadyCancelled { stream, command_id });
         }
         if let Some(armed) = self.armed.get_mut(key) {
             armed.cancelled = true;

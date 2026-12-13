@@ -3,9 +3,8 @@ use std::task::{Context, Poll};
 
 use super::{
     Access, Death, Ended, Failure, Inner, Note, Polling, Ready, RunStatus, Runtime, RuntimeFailure,
-    TaskKey, TaskState, Unit,
+    TaskKey, TaskState, Unit, Unsettled,
 };
-use crate::host::SettleError;
 use crate::message::Defect;
 
 /// Picks which ready unit runs next, and learns what each one read and
@@ -155,10 +154,10 @@ pub(crate) fn drive(
     rt: &Runtime,
     scheduler: &mut dyn Scheduler,
     cx: &mut Context<'_>,
-) -> Poll<Result<(), SettleError>> {
+) -> Poll<Result<(), Unsettled>> {
     for _ in 0..10_000 {
         if let Some(fault) = &rt.state().fault {
-            return Poll::Ready(Err(SettleError::Faulted(fault.clone())));
+            return Poll::Ready(Err(Unsettled::Faulted(fault.clone())));
         }
         // A task in the middle of its turn finishes it before anything else
         // runs, however long its host takes to get there.
@@ -203,7 +202,7 @@ pub(crate) fn drive(
             return Poll::Pending;
         }
     }
-    Poll::Ready(Err(SettleError::DidNotSettle))
+    Poll::Ready(Err(Unsettled::DidNotSettle))
 }
 
 /// Run the model until it settles, as a story's step and `Verify` do:

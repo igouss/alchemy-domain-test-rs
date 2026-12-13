@@ -54,6 +54,15 @@ pub(super) fn kind_word(kind: RuleKind) -> &'static str {
         RuleKind::Relation => "relation",
         RuleKind::Eventually => "eventually",
         RuleKind::Sometimes => "sometimes",
+        RuleKind::Settles => "settles",
+        RuleKind::ComesToRest => "comes-to-rest",
+        RuleKind::DefinesEveryCommand => "defines-every-command",
+        RuleKind::AnswersEveryCall => "answers-every-call",
+        RuleKind::NoSagaDies => "no-saga-dies",
+        RuleKind::NeverDies => "never-dies",
+        RuleKind::SystemNeverDies => "system-never-dies",
+        RuleKind::Conforms => "conforms",
+        RuleKind::ReferenceNeverDies => "reference-never-dies",
     }
 }
 

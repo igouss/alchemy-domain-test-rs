@@ -2,7 +2,7 @@
 
 use super::JsHost;
 use crate::dynamic::Val;
-use crate::host::{ScheduleError, SendError, SendOptions};
+use crate::host::{HostError, SendOptions};
 use crate::wasm::js::{self, get};
 use crate::wasm::shapes;
 use crate::wasm::value::JsVal;
@@ -22,19 +22,17 @@ impl JsHost {
     pub fn send(&self, command: &JsValue, options: &JsValue) -> Result<JsValue, JsValue> {
         self.running(|host| {
             let command = JsVal::command(command)?;
-            let options = SendOptions {
-                command_id: js::optional_string(&get(options, "commandId"), "send's commandId")?,
-                caller: self.caller(options, "send")?,
-            };
+            let id = js::optional_string(&get(options, "commandId"), "send's commandId")?;
+            let caller = self.caller(options, "send")?;
+            let options = id.map_or_else(SendOptions::default, SendOptions::id).by(caller);
             match host.send_val(Val::new(command), options) {
                 Ok(receipt) => shapes::receipt(Ok(receipt)),
-                Err(SendError::Rejected(rejection)) => shapes::receipt(Err(rejection)),
-                Err(SendError::CommandIdReused(reused)) => {
+                Err(HostError::Rejected(rejection)) => shapes::receipt(Err(rejection)),
+                Err(HostError::CommandIdReused(reused)) => {
                     Ok(shapes::failed(shapes::reused(reused)))
                 }
-                Err(SendError::NotInModel(why)) => Err(js::defect(why)),
-                Err(SendError::Defect(defect)) => Err(js::defect(defect)),
-                Err(SendError::Faulted(fault)) => Err(js::error_of(&fault)),
+                Err(HostError::Faulted(fault)) => Err(js::error_of(&fault)),
+                Err(error) => Err(js::defect(error)),
             }
         })
     }
@@ -54,9 +52,8 @@ impl JsHost {
             let caller = self.caller(options, "schedule")?;
             match host.schedule_val(Val::new(command), due, &caller) {
                 Ok(receipt) => shapes::schedule_receipt(receipt),
-                Err(ScheduleError::NotInModel(why)) => Err(js::defect(why)),
-                Err(ScheduleError::Defect(defect)) => Err(js::defect(defect)),
-                Err(ScheduleError::Faulted(fault)) => Err(js::error_of(&fault)),
+                Err(HostError::Faulted(fault)) => Err(js::error_of(&fault)),
+                Err(error) => Err(js::defect(error)),
             }
         })
     }

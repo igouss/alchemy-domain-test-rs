@@ -98,12 +98,15 @@ pub(crate) fn receipt(sent: Result<Receipt<Val>, Val>) -> Result<JsValue, JsValu
 pub(crate) fn unscheduled(result: Result<(), UnscheduleError>) -> JsValue {
     match result {
         Ok(()) => done(),
-        Err(error) => failed(js::object(&[
-            ("_tag", error.kind.tag().into()),
-            ("aggregate", error.stream.name().into()),
-            ("id", error.stream.key().into()),
-            ("commandId", error.command_id.into()),
-        ])),
+        Err(error) => {
+            let (stream, command_id) = error.named();
+            failed(js::object(&[
+                ("_tag", error.tag().into()),
+                ("aggregate", stream.name().into()),
+                ("id", stream.key().into()),
+                ("commandId", command_id.into()),
+            ]))
+        }
     }
 }
 

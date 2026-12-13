@@ -45,21 +45,18 @@ mod sagas;
 mod schedules;
 
 pub use crate::dynamic::Fault;
-pub use crate::effects::{Due, ScheduleReceipt, UnscheduleError, UnscheduleErrorKind};
+pub use crate::effects::{Due, ScheduleReceipt, UnscheduleError};
 pub use crate::runtime::block_on;
 pub use clock::{Committed, SagaDeath};
 pub use commands::SendOptions;
-pub use error::{
-    BuildError, ClockMovedBack, CompactError, Failure, NotRewritten, QueryError, RewriteError,
-    SagaError, ScheduleError, SendError, SettleError,
-};
+pub use error::{Failure, HostError};
 pub use reads::StoredEvent;
 pub use sagas::SagaExecution;
 
 use crate::dynamic::OperationKey;
 use crate::message::Exit;
 use crate::model::{Model, ModelDef, Services};
-use crate::runtime::{Moment, Runtime, Wiring, new_runtime};
+use crate::runtime::{Moment, Runtime, Unbuilt, Wiring, new_runtime};
 use crate::saga::{Operation, exit_adapter, result_adapter};
 use crate::story::START;
 use crate::telemetry::{Meter, SpanContext, Tracer};
@@ -72,8 +69,8 @@ use std::task::Waker;
 /// A model running outside a story: see [the module](self).
 ///
 /// Every method takes `&self`, so an adapter's call or a task waiting on a
-/// saga's result can hold the host while it settles. Each failure is a
-/// typed result. A host callback's fault halts it: from then on each
+/// saga's result can hold the host while it settles. Each fails with a
+/// [`HostError`]. A host callback's fault halts it: from then on each
 /// operation that runs the model's code (a send, a schedule, a query, a
 /// rewrite, a compaction, a settle) answers with that fault. Dropping it
 /// releases what its handlers hold.
@@ -186,9 +183,9 @@ impl Host {
     }
 
     /// The fault that halted it, if one did.
-    fn halted(&self) -> Result<(), Fault> {
+    fn halted<R>(&self) -> Result<(), HostError<R>> {
         match &self.rt.state().fault {
-            Some(fault) => Err(fault.clone()),
+            Some(fault) => Err(HostError::Faulted(fault.clone())),
             None => Ok(()),
         }
     }
@@ -287,7 +284,7 @@ impl HostBuilder {
     /// Hold every command to its aggregates' invariants as it commits: one
     /// whose events would leave an instance breaking an invariant records
     /// nothing, and is a defect (`Spend would leave Purse/p-1 breaking its
-    /// invariant 'NeverNegative'`): [`SendError::Defect`] to a caller,
+    /// invariant 'NeverNegative'`): [`HostError::Defect`] to a caller,
     /// and the death of a policy's reaction, a saga run or a scheduled
     /// command that sent it. Every command is, whoever sends it: an
     /// aggregate's, and a decision's on each instance it records on.
@@ -304,9 +301,10 @@ impl HostBuilder {
     ///
     /// # Errors
     /// The fault of a factory of the model's handlers, or the model refused
-    /// by them ([`BuildError`]).
-    pub fn build(self) -> Result<Host, BuildError> {
-        let rt = new_runtime(self.model.0.clone(), Rc::new(self.wiring), Moment::of(self.start))?;
+    /// by them.
+    pub fn build(self) -> Result<Host, HostError> {
+        let rt = new_runtime(self.model.0.clone(), Rc::new(self.wiring), Moment::of(self.start))
+            .map_err(Unbuilt::host)?;
         Ok(Host {
             rt,
             services: self.services,

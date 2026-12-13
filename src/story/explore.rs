@@ -1,6 +1,5 @@
 use crate::block::StreamRef;
-use crate::host::BuildError;
-use crate::runtime::{self, Access, Ready, Runtime, Scheduler, Unit, new_runtime};
+use crate::runtime::{self, Access, Ready, Runtime, Scheduler, Unbuilt, Unit, new_runtime};
 use std::collections::HashMap;
 
 use super::{
@@ -148,8 +147,8 @@ pub(super) async fn run_once(
     let rt =
         new_runtime(config.model.0.clone(), config.wiring.clone(), START).map_err(|error| {
             match error {
-                BuildError::Faulted(fault) => Halt::Faulted(fault),
-                BuildError::Refused(error) => Halt::Refused(error),
+                Unbuilt::Faulted(fault) => Halt::Faulted(fault),
+                Unbuilt::Refused(error) => Halt::Refused(error),
             }
         })?;
     let mut touched: Vec<StreamRef> = Vec::new();

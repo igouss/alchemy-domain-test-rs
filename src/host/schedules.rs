@@ -5,10 +5,11 @@
 use crate::aggregate::{Aggregate, Command, Ref};
 use crate::block::StreamRef;
 use crate::dynamic::{Key, Val};
+use crate::effects::UnscheduleError;
 use crate::message::Defect;
 use crate::runtime::{Scheduling, Undecided, Unschedulable, schedule, unschedule};
 
-use super::{Caller, Due, Host, ScheduleError, ScheduleReceipt, UnscheduleError};
+use super::{Caller, Due, Host, HostError, ScheduleReceipt};
 
 impl Host {
     /// Send a command later: at a time, or after a while on the clock,
@@ -24,7 +25,7 @@ impl Host {
         &self,
         command: C,
         due: impl Into<Due>,
-    ) -> Result<ScheduleReceipt, ScheduleError> {
+    ) -> Result<ScheduleReceipt, HostError> {
         self.schedule_with(command, due, &Caller::default())
     }
 
@@ -38,7 +39,7 @@ impl Host {
         command: C,
         due: impl Into<Due>,
         caller: &Caller,
-    ) -> Result<ScheduleReceipt, ScheduleError> {
+    ) -> Result<ScheduleReceipt, HostError> {
         self.schedule_keyed(&Key::of::<C>(C::NAME), Val::new(command), due.into(), caller)
     }
 
@@ -47,13 +48,9 @@ impl Host {
     /// command never runs.
     ///
     /// # Errors
-    /// It ran, it was cancelled before, or nothing was scheduled under the
-    /// id: each naming the instance and the id.
-    pub fn unschedule<A: Aggregate>(
-        &self,
-        instance: &Ref<A>,
-        id: &str,
-    ) -> Result<(), UnscheduleError> {
+    /// [`HostError::Unscheduled`]: it ran, it was cancelled before, or
+    /// nothing was scheduled under the id.
+    pub fn unschedule<A: Aggregate>(&self, instance: &Ref<A>, id: &str) -> Result<(), HostError> {
         self.unschedule_with(instance, id, &Caller::default())
     }
 
@@ -66,8 +63,8 @@ impl Host {
         instance: &Ref<A>,
         id: &str,
         caller: &Caller,
-    ) -> Result<(), UnscheduleError> {
-        self.unschedule_on(&instance.stream(), id, caller)
+    ) -> Result<(), HostError> {
+        self.unschedule_on(&instance.stream(), id, caller).map_err(HostError::Unscheduled)
     }
 
     pub(super) fn schedule_keyed(
@@ -76,8 +73,8 @@ impl Host {
         command: Val,
         due: Due,
         caller: &Caller,
-    ) -> Result<ScheduleReceipt, ScheduleError> {
-        self.halted().map_err(ScheduleError::Faulted)?;
+    ) -> Result<ScheduleReceipt, HostError> {
+        self.halted()?;
         let command_id = self.next_id();
         let scheduling = Scheduling {
             key,
@@ -89,9 +86,9 @@ impl Host {
             services: &self.services_of(caller),
         };
         schedule(&self.rt, scheduling).map_err(|why| match why {
-            Unschedulable::Undecided(Undecided::Faulted(fault)) => ScheduleError::Faulted(fault),
-            Unschedulable::Undecided(Undecided::NotInModel(why)) => ScheduleError::NotInModel(why),
-            defect => ScheduleError::Defect(Defect::new(defect.to_string())),
+            Unschedulable::Undecided(Undecided::Faulted(fault)) => HostError::Faulted(fault),
+            Unschedulable::Undecided(Undecided::NotInModel(why)) => HostError::NotInModel(why),
+            defect => HostError::Defect(Defect::new(defect.to_string())),
         })
     }
 

@@ -225,10 +225,8 @@ pub struct Page<Row> {
 /// How a story asks a paged query: from which cursor, and how many rows.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct PageOptions {
-    /// The `cursor` of the page before the one asked for; `None` for the first page.
-    pub after: Option<String>,
-    /// Clamped to the query's limits; `None`: its default.
-    pub take: Option<i64>,
+    pub(crate) after: Option<String>,
+    pub(crate) take: Option<i64>,
 }
 
 impl PageOptions {
