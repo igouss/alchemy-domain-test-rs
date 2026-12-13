@@ -1,0 +1,2 @@
+error[E0277]: `(Account,)` is not a list of streams
+note: a projection's `Writes` is a tuple of streams: `(WalletCard,)`, up to twelve, or `()`

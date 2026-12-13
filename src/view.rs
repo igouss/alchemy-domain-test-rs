@@ -27,14 +27,14 @@ pub(crate) mod sealed {
     use crate::dynamic::ViewSourceSpec;
     use std::any::TypeId;
 
-    /// Each of a view's `Sources`, lowered with how the view folds it.
+    /// A view `V`'s `Sources`: each a source `V` folds.
     #[diagnostic::on_unimplemented(
-        message = "`{Self}` does not fold each of its `Sources`",
+        message = "`{V}` does not fold each of its `Sources`",
         label = "each of its `Sources` is a source it `Folds`",
         note = "a view's `Sources` is a tuple of the sources it implements `Folds` for: `(Account,)`, `(Account, Emitted<Orders>)`, up to twelve, or `()`"
     )]
-    pub trait FoldsItsSources {
-        /// Its sources, in order, each with how it folds it.
+    pub trait FoldedBy<V> {
+        /// Each, in order, lowered with how `V` folds it.
         fn sources() -> Vec<ViewSourceSpec>;
     }
 
@@ -212,13 +212,11 @@ impl<V: Folds<S>, S: Source> Takes<S> for ViewSources<V> {
     }
 }
 
-impl<V: View> sealed::FoldsItsSources for V
-where
-    V::Sources: List<ViewSources<V>>,
-{
+#[diagnostic::do_not_recommend]
+impl<V, T: List<ViewSources<V>>> sealed::FoldedBy<V> for T {
     fn sources() -> Vec<ViewSourceSpec> {
         let mut sources = ViewSources(Vec::new(), PhantomData);
-        V::Sources::list(&mut sources);
+        T::list(&mut sources);
         sources.0
     }
 }
@@ -228,7 +226,7 @@ where
 pub(crate) fn view_spec<V: View>() -> ViewSpec {
     ViewSpec {
         ty: Some(TypeId::of::<V>()),
-        sources: V::sources(),
+        sources: <V::Sources as sealed::FoldedBy<V>>::sources(),
         ..ViewSpec::new(Name::of_static(V::NAME)).initial(Val::new(V::State::default()))
     }
 }

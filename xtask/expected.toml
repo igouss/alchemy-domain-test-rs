@@ -5,24 +5,26 @@
 
 # The tests that pass with the default features, and with the prover's (`--features prove`): its
 # tests need it; and the main crate's unit tests with its feature `wasm`: those of what only the
-# binding needs.
+# binding needs. The same tests pass on the oldest toolchain the crates support (`test-msrv`,
+# `test-msrv-prove`): `default` and `prove` pin those runs too.
 [tests]
-default = 732
-prove = 809
+default = 733
+prove = 810
 wasm = 131
 
-# Each listing's snapshot in xtask/public-api/: its lines, and for the main crate its things to learn,
+# Each listing's snapshot in xtask/public-api/: its lines, the prelude's left out (they repeat the
+# root's), and for the main crate its things to learn,
 # one per struct, enum, union, trait, type alias, function and macro a module declares or re-exports,
 # a derive counted with its trait, and its root tier, those the crate's root holds (xtask/README.md).
 # A feature's listing holds what it adds to the default features' API.
 [public-api.alchemy-domain-test]
 learn = 196
 root = 32
-lines = 3823
+lines = 2972
 
 [public-api."alchemy-domain-test+prove"]
 learn = 15
-lines = 206
+lines = 203
 
 [public-api."alchemy-domain-test+wasm"]
 learn = 9

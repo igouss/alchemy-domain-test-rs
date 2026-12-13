@@ -4,7 +4,7 @@
 
 use crate::process::{cargo, logged};
 use crate::rules::Found;
-use crate::{Fallible, root, state_dir};
+use crate::{Fallible, root, state_dir, target_dir};
 use std::fmt::Write;
 use std::path::{Path, PathBuf};
 
@@ -21,7 +21,7 @@ pub(crate) fn check() -> Fallible<(Found, usize)> {
         let name = stem(fixture)?;
         let mut check =
             cargo(["check", "-j4", "--offline", "--color", "never", "--bin", name.as_str()])?;
-        check.arg("--manifest-path").arg(&manifest).env("CARGO_TARGET_DIR", target()?);
+        check.arg("--manifest-path").arg(&manifest).env("CARGO_TARGET_DIR", target_dir()?);
         let ran = logged(&format!("refusals-{name}"), check)?;
         if ran.succeeded() {
             found.push(format!("{name}: compiles, and it is a refusal"));
@@ -57,12 +57,6 @@ fn fixtures() -> Fallible<Vec<PathBuf>> {
 fn stem(fixture: &Path) -> Fallible<String> {
     let stem = fixture.file_stem().and_then(|stem| stem.to_str());
     Ok(stem.ok_or_else(|| format!("{} has no name", fixture.display()))?.to_string())
-}
-
-/// The workspace's target directory, which the fixtures' crate builds in, reusing what the
-/// workspace built.
-fn target() -> Fallible<PathBuf> {
-    Ok(state_dir()?.parent().ok_or("the gates' directory is not in a target directory")?.into())
 }
 
 /// A crate with a binary per fixture, written under the gates' directory (not in the tree), on the

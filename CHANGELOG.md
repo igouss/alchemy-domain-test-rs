@@ -30,6 +30,7 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
 
 - `#[derive(Command)]`, `Query`, `View`, `Projection`, `Stream`, `Policy`, `Saga` and `Signal` write a block's trait from its attribute, each type it leaves out at its default.
 - A derive refuses a default written out (`context = ()`, `rejection = Infallible`), a key it does not take, or one given twice, as a compile error at the token.
+- A list that names a source the block does not fold, react to, project or follow the rewrites of, or a type that is not a stream, is refused at the list the attribute writes (`sources(Account)`), one error per list: `` `Balances` does not fold each of its `Sources` ``.
 - `#[derive(Message)]` tags a struct with its name and an enum with its variant's, or with `#[message(tag = "..")]`; `variants!` names variants.
 - `#[derive(Symbolic)]` reads its item with syn and reports what it cannot derive at the token; `#[symbolic(range = ..)]` narrows an integer.
 - A derive's expansion names only what a user can write.
@@ -83,7 +84,7 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
 
 ### Packaging
 
-- Apache-2.0. MSRV 1.91. Features: `derive` (on by default), `prove` (the prover, with z3) and `wasm` (the JavaScript binding).
+- Apache-2.0. MSRV 1.95. Features: `derive` (on by default), `prove` (the prover, with z3) and `wasm` (the JavaScript binding).
 - `cargo xtask gates` runs every check the repository holds a change to; CONTRIBUTING.md says what each one pins.
 
 ### Differences from upstream

@@ -107,7 +107,7 @@ pub use alchemy_domain_derive::View;
 ///
 /// Model::builder("Bank").aggregate(Account).view(Movements).build().unwrap();
 /// ```
-pub trait View: Block + Sized + 'static + sealed::FoldsItsSources {
+pub trait View: Block + Sized + 'static {
     /// What one key holds, folded from its sources' events: `default()` before the first.
     type State: Message + Default;
     /// The events it emits, as [`Folds::emit`] decides: [`Infallible`](std::convert::Infallible)
@@ -125,7 +125,7 @@ pub trait View: Block + Sized + 'static + sealed::FoldsItsSources {
 
     /// The sources it folds, each one it implements [`Folds`] for, as a
     /// tuple of up to twelve: `(Account,)`, `(Account, Emitted<Orders>)`.
-    type Sources;
+    type Sources: sealed::FoldedBy<Self>;
 
     /// It, with the validator that judges each client's read of it, which
     /// each run of the model builds afresh with `make` over its

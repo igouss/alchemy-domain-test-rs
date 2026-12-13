@@ -4,7 +4,7 @@
 
 ```sh
 cargo xtask gates          # the fast tier: the file checks, fmt, tests, refusals, clippy and docs (each with the default features and with prove; the wasm binding's on the host and wasm32), public API, the derives' paths
-cargo xtask gates full     # and the wasm build, its smoke test and the conformance run on it
+cargo xtask gates full     # and the tests on the MSRV toolchain, the wasm build, its smoke test and the conformance run on it
 ```
 
 Each check prints one line; the last line is `GATES: PASS (tier)` or `GATES: FAIL (the checks that failed)`,
@@ -12,14 +12,14 @@ and the exit code is non-zero on a failure. Each command's output is in `target/
 runs one heavy command at a time, cargo with four jobs and vitest with two workers, and never Kani or the
 conformance `verify` suite. CI (`.github/workflows/ci.yml`) runs `cargo xtask gates full`.
 
-The full tier needs what CI installs: the `wasm32-unknown-unknown` target, `wasm-bindgen-cli` at the version
+The full tier needs what CI installs: the toolchain of the MSRV (`rust-version` in the root `Cargo.toml`), the `wasm32-unknown-unknown` target, `wasm-bindgen-cli` at the version
 the root `Cargo.toml` pins (`[workspace.dependencies]`), Node with `npm install` run in `conformance/`, and upstream's checkout where
 `ALCHEMY_REPO` points (see conformance/README.md). Every tier needs `cargo-public-api` 0.52.0 and the nightly CI pins
 (`nightly-2026-12-11`), which it uses for rustdoc's JSON: another nightly can render the API snapshots
 differently, or bring new lints.
 
 Other commands: `cargo xtask public-api --update` rewrites the public API snapshots after a deliberate change and
-says their sizes (the pins in `xtask/expected.toml` are edited by hand), `cargo xtask public-api` runs the public-api check alone, `cargo xtask refusals` runs the refusals' check alone, `cargo xtask derive-paths` the derive-paths check alone, and `cargo xtask pre-commit` is the hook's check.
+says their sizes (the pins in `xtask/expected.toml` are edited by hand), `cargo xtask public-api` runs the public-api check alone, `cargo xtask refusals` runs the refusals' check alone, `cargo xtask derive-paths` the derive-paths check alone, `cargo xtask test-msrv` the tests on the MSRV toolchain alone, and `cargo xtask pre-commit` is the hook's check.
 `RUSTDOCFLAGS="--cfg docsrs" cargo +nightly doc --no-deps --features prove,wasm` builds the docs as docs.rs
 would with every feature, each feature's module marked with the feature it needs.
 

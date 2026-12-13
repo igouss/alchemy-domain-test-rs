@@ -14,8 +14,8 @@ pub(crate) use requests::{command, query};
 
 use crate::item::{derive, header};
 use crate::message::named;
-use proc_macro2::TokenStream;
-use quote::{ToTokens, quote};
+use proc_macro2::{Span, TokenStream};
+use quote::{ToTokens, quote, quote_spanned};
 use syn::parse::Parse;
 use syn::{Attribute, Error, Generics, Ident, LitStr, Result, Token, Type, parenthesized};
 
@@ -80,7 +80,7 @@ struct Declared {
     name: Option<LitStr>,
     types: Vec<(String, Type)>,
     /// The lists of types: `sources(A, B)`, `rewrites(A)`, `writes(Card)`.
-    lists: Vec<(String, Vec<Type>)>,
+    lists: Vec<Listed>,
     /// What a query waits for: `projection`, `view` or `stream`, and which.
     waits: Vec<(Ident, Type)>,
 }
@@ -90,12 +90,15 @@ impl Declared {
         self.types.iter().find(|(given, _)| given == key).map(|(_, ty)| ty)
     }
 
-    /// The list given to `key`, as the tuple its block declares: `(A, B,)`,
-    /// or `()` when it gives none.
+    /// The list given to `key`, as the tuple its block declares, spanned
+    /// where the attribute writes it, which a refusal of the list points at:
+    /// `(A, B,)`, or `()` when it gives none.
     fn tuple(&self, key: &str) -> TokenStream {
-        let types =
-            self.lists.iter().find(|(given, _)| given == key).map_or(&[][..], |(_, types)| types);
-        quote!((#(#types,)*))
+        let Some(Listed { span, types, .. }) = self.lists.iter().find(|list| list.key == key)
+        else {
+            return quote!(());
+        };
+        quote_spanned!(*span=> (#(#types,)*))
     }
 
     fn or_unit(&self, key: &str) -> TokenStream {
@@ -111,6 +114,13 @@ impl Declared {
     fn name(&self, ident: &Ident) -> TokenStream {
         self.name.as_ref().map_or_else(|| named(ident).to_token_stream(), ToTokens::to_token_stream)
     }
+}
+
+/// A list of types an attribute gives `key`, and where it writes it: `(A, B)`.
+struct Listed {
+    key: String,
+    span: Span,
+    types: Vec<Type>,
 }
 
 /// The type given to `key`, refused where it writes out the default: a
@@ -175,13 +185,14 @@ fn declared(attrs: &[Attribute], attribute: &str, keys: &[&str]) -> Result<Decla
                 })?,
                 list if LISTS.contains(&list) => {
                     let listed;
-                    parenthesized!(listed in meta.input);
+                    let span = parenthesized!(listed in meta.input).span.join();
                     let types = listed.parse_terminated(Type::parse, Token![,])?;
                     if types.len() > LONGEST {
                         let text = format!("{key} lists at most {LONGEST} types");
                         return Err(Error::new_spanned(&types, text));
                     }
-                    declared.lists.push((key.clone(), types.into_iter().collect()));
+                    let types = types.into_iter().collect();
+                    declared.lists.push(Listed { key: key.clone(), span, types });
                 }
                 _ => declared.types.push((key.clone(), typed(&key, meta.value()?.parse()?)?)),
             }

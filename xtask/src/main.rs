@@ -28,7 +28,8 @@ use std::process::ExitCode;
 /// What a step that cannot go on returns: the gate fails closed on it.
 type Fallible<T> = Result<T, Box<dyn Error>>;
 
-/// Which checks a gate run makes: `fast` the Rust ones, `full` those and the wasm ones.
+/// Which checks a gate run makes: `fast` the Rust ones, `full` those, the tests on the MSRV
+/// toolchain and the wasm ones.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Tier {
     Fast,
@@ -47,7 +48,7 @@ impl Tier {
 /// The name the pre-commit hook is registered under, beside the owner's `token-budget`.
 const HOOK: &str = "xtask-gates";
 
-const USAGE: &str = "usage: cargo xtask gates [fast|full] | pre-commit | install-hook | public-api [--update] | refusals | derive-paths";
+const USAGE: &str = "usage: cargo xtask gates [fast|full] | pre-commit | install-hook | public-api [--update] | refusals | derive-paths | test-msrv";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -61,6 +62,7 @@ fn main() -> ExitCode {
         ["public-api", "--update"] => api::update(),
         ["refusals"] => gates::alone("refusals", gates::refused()),
         ["derive-paths"] => gates::alone("derive-paths", gates::derive_paths()),
+        ["test-msrv"] => gates::checked(gates::on_msrv),
         _ => Err(USAGE.into()),
     };
     match passed {
@@ -90,13 +92,17 @@ fn root() -> Fallible<PathBuf> {
     Ok(root.to_path_buf())
 }
 
+/// The workspace's target directory: `CARGO_TARGET_DIR`, or `target` at its root.
+fn target_dir() -> Fallible<PathBuf> {
+    match std::env::var_os("CARGO_TARGET_DIR") {
+        Some(dir) => Ok(PathBuf::from(dir)),
+        None => Ok(root()?.join("target")),
+    }
+}
+
 /// Where the gates keep their logs, stamps and temporary index: under the target directory.
 fn state_dir() -> Fallible<PathBuf> {
-    let target = match std::env::var_os("CARGO_TARGET_DIR") {
-        Some(dir) => PathBuf::from(dir),
-        None => root()?.join("target"),
-    };
-    let dir = target.join("xtask");
+    let dir = target_dir()?.join("xtask");
     std::fs::create_dir_all(&dir)?;
     Ok(dir)
 }

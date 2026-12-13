@@ -54,7 +54,8 @@ fn listings(krate: &Published, found: &mut Found) -> Fallible<Vec<(String, Strin
     placed(krate, krate.name, &default, found);
     let learn = |listing: &str| krate.teaches.then(|| things_to_learn(listing));
     let root = krate.teaches.then(|| at_root(&default));
-    let size = Size { learn: learn(&default), root, lines: default.lines().count(), added: false };
+    let lines = measured(&default);
+    let size = Size { learn: learn(&default), root, lines, added: false };
     let mut features = Vec::new();
     for feature in krate.features {
         let name = format!("{}+{feature}", krate.name);
@@ -64,7 +65,7 @@ fn listings(krate: &Published, found: &mut Found) -> Fallible<Vec<(String, Strin
             Ok(adds) => {
                 let learn = (learn(&with).zip(size.learn))
                     .map(|(with, without)| with.saturating_sub(without));
-                let lines = adds.lines().count();
+                let lines = measured(&with).saturating_sub(lines);
                 features.push((name, adds, Size { learn, root: None, lines, added: true }));
             }
             Err(line) => found.push(format!("{name}: it takes {line:?} out of the default API")),
@@ -143,7 +144,7 @@ pub(crate) fn check() -> Fallible<Outcome> {
 }
 
 /// What a listing measures: its things to learn and those at the crate's root, when they are
-/// pinned, and its lines; for a feature's, the things and lines it adds.
+/// pinned, and its lines ([`measured`]); for a feature's, the things and lines it adds.
 struct Size {
     learn: Option<usize>,
     root: Option<usize>,
@@ -222,6 +223,25 @@ fn taught(listing: &str) -> Vec<String> {
         TAUGHT.contains(kind) && modules.contains(parent) && !derive && !in_prelude(path)
     });
     taught.map(|(_, path)| path.clone()).collect()
+}
+
+/// The lines of `listing` that measure the API: all but the prelude's (its items, and their
+/// members and impls), which repeat the root's.
+fn measured(listing: &str) -> usize {
+    let items = || listing.lines().filter_map(item);
+    let modules: HashSet<String> =
+        items().filter(|(kind, _)| *kind == "mod").map(|(_, path)| path).collect();
+    let mut in_the_prelude = false;
+    let measured = listing.lines().filter(|line| {
+        if let Some((_, path)) = item(line)
+            && (modules.contains(&path)
+                || path.rsplit_once("::").is_some_and(|(parent, _)| modules.contains(parent)))
+        {
+            in_the_prelude = in_prelude(&path);
+        }
+        !in_the_prelude
+    });
+    measured.count()
 }
 
 /// Whether `path` is in the crate's prelude.
@@ -303,7 +323,7 @@ pub(crate) fn update() -> Fallible<bool> {
 
 #[cfg(test)]
 mod tests {
-    use super::{at_root, things_to_learn};
+    use super::{at_root, measured, things_to_learn};
 
     /// A root, a module, and a prelude that holds the root's items again.
     const LISTING: &str = "\
@@ -327,5 +347,10 @@ pub macro a::prelude::rule!
     fn the_root_tier_is_what_the_root_holds_a_derive_counted_with_its_trait_the_prelude_not_again()
     {
         assert_eq!((things_to_learn(LISTING), at_root(LISTING)), (4, 3));
+    }
+
+    #[test]
+    fn the_prelude_s_lines_do_not_measure_the_api() {
+        assert_eq!(measured(LISTING), 8);
     }
 }

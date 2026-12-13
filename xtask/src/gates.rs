@@ -2,11 +2,15 @@
 //! on a line of its own, and last `GATES: PASS (tier)` or `GATES: FAIL (the failed checks)`.
 
 use crate::expected::{self, Expected};
-use crate::process::{cargo, logged};
+use crate::process::{cargo, command, logged};
 use crate::rules::{self, Found};
 use crate::tree::{Snapshot, mark_passed};
-use crate::{Fallible, Tier, api, derived, docs, refusals, say, traced, upstream, wasm};
+use crate::{
+    Fallible, Tier, api, derived, docs, refusals, say, target_dir, traced, upstream, wasm,
+};
+use std::process::Command;
 use std::time::SystemTime;
+use toml_edit::Item;
 
 /// What a check decided, and what to say of it.
 pub(crate) struct Outcome {
@@ -94,7 +98,7 @@ fn check(tier: Tier, gate: &mut Gate) -> Fallible<()> {
     gate.record("doc-blocks", docs::blocks(&files).map(|found| Outcome::found(found, "SOUND")))?;
     gate.record("fmt", plain("fmt", ["fmt", "--all", "--check"]))?;
     for tests in test_runs() {
-        gate.record(&tests.check, test(&tests))?;
+        gate.record(&tests.check, cargo([]).and_then(|cargo| test(&tests, cargo)))?;
     }
     gate.record("refusals", refused())?;
     gate.record(
@@ -117,6 +121,7 @@ fn check(tier: Tier, gate: &mut Gate) -> Fallible<()> {
     gate.record("public-api", api::check())?;
     gate.record("derive-paths", derive_paths())?;
     if tier == Tier::Full {
+        on_msrv(gate)?;
         if wasm::run(gate)? {
             gate.record(
                 "traced",
@@ -158,8 +163,13 @@ pub(crate) fn refused() -> Fallible<Outcome> {
 
 /// `cargo xtask <check>`: one check alone, its lines as the gate says them.
 pub(crate) fn alone(name: &'static str, outcome: Fallible<Outcome>) -> Fallible<bool> {
+    checked(|gate| gate.record(name, outcome))
+}
+
+/// Whether the checks `run` records passed, their lines said as the gate says them.
+pub(crate) fn checked(run: impl FnOnce(&mut Gate) -> Fallible<()>) -> Fallible<bool> {
     let mut gate = Gate::default();
-    gate.record(name, outcome)?;
+    run(&mut gate)?;
     Ok(gate.failed.is_empty())
 }
 
@@ -244,12 +254,42 @@ pub(crate) fn test_runs() -> Vec<Tests> {
     runs
 }
 
-/// The tests a run picks, and the sum of their `test result` lines: it passes when they pass, and
-/// as many pass as `xtask/expected.toml` pins, so no test goes unrun unseen.
-fn test(tests: &Tests) -> Fallible<Outcome> {
+/// The workspace's tests with each set of features on the oldest toolchain the published crates
+/// support, `rust-version` in Cargo.toml (`test-msrv`, `test-msrv-prove`), in a target directory
+/// of their own: they build with the workspace's lints, which no `--cap-lints` relaxes, and as
+/// many pass as on the toolchain that runs the gate, the same pins.
+pub(crate) fn on_msrv(gate: &mut Gate) -> Fallible<()> {
+    for features in &FEATURES {
+        let tests =
+            Tests { check: features.check("test-msrv"), key: features.name, args: features.args() };
+        gate.record(&tests.check, msrv_cargo().and_then(|cargo| test(&tests, cargo)))?;
+    }
+    Ok(())
+}
+
+/// Cargo on the toolchain `rust-version` names (`rustup run 1.95 cargo`), building in
+/// `target/msrv` so it never invalidates the main build, with no `RUSTC` or `RUSTDOC` that would
+/// name another toolchain's.
+fn msrv_cargo() -> Fallible<Command> {
+    let root = rules::manifest("Cargo.toml")?;
+    let package = root.get("workspace").and_then(|workspace| workspace.get("package"));
+    let version = package.and_then(|package| package.get("rust-version")).and_then(Item::as_str);
+    let version = version.ok_or("Cargo.toml has no [workspace.package] rust-version")?;
+    let mut cargo = command("rustup")?;
+    cargo
+        .args(["run", version, "cargo"])
+        .env("CARGO_TARGET_DIR", target_dir()?.join("msrv"))
+        .env_remove("RUSTC")
+        .env_remove("RUSTDOC");
+    Ok(cargo)
+}
+
+/// The tests a run picks, run by `cargo`, and the sum of their `test result` lines: it passes
+/// when they pass, and as many pass as `xtask/expected.toml` pins, so no test goes unrun unseen.
+fn test(tests: &Tests, mut cargo: Command) -> Fallible<Outcome> {
     let name = &tests.check;
-    let args = [&["test", "-j4"][..], &tests.args, &["--no-fail-fast"]].concat();
-    let ran = logged(name, cargo(args)?)?;
+    cargo.args([&["test", "-j4"][..], &tests.args, &["--no-fail-fast"]].concat());
+    let ran = logged(name, cargo)?;
     let mut sums = [0_u64; 3];
     for line in ran.output()?.lines().filter(|line| line.starts_with("test result:")) {
         let words: Vec<&str> = line.split_whitespace().collect();

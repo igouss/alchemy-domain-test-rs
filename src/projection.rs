@@ -11,8 +11,8 @@ use crate::Defect;
 use crate::Envelope;
 use crate::Fold;
 use crate::aggregate::Ref;
+use crate::block::Name;
 use crate::block::list::{List, Takes};
-use crate::block::{Name, Origin};
 use crate::definition::DefinitionProblem;
 use crate::dynamic::{
     DeliveryVal, Fault, InputVal, ProjectionHandler, ProjectionSourceSpec, ProjectionSpec,
@@ -77,16 +77,16 @@ pub use alchemy_domain_derive::Projection;
 /// History (a story's `given`) reaches projections, as it reaches views.
 ///
 /// [`#[derive(Projection)]`](macro@Projection) declares it from its lists.
-pub trait Projection: Block + Sized + 'static + sealed::ProjectsItsLists {
+pub trait Projection: Block + Sized + 'static {
     /// The sources it consumes, each one it implements [`Projects`] for, as a
     /// tuple of up to twelve: `(Wallet,)`. What a projection consumes is a
     /// fact of its type, not of a value.
-    type Sources;
+    type Sources: sealed::ProjectedBy<Self>;
     /// The ones of its `Sources` whose rewrites it follows, each one it
     /// implements [`Rewrites`] for: `()` for none.
-    type Rewrites;
+    type Rewrites: sealed::FollowedBy<Self>;
     /// The streams it writes: `(WalletCard,)`, or `()` for none.
-    type Writes;
+    type Writes: sealed::Streams;
 }
 
 /// How a projection consumes one source's events.
@@ -247,43 +247,68 @@ fn rewrite_on<P: Rewrites<S>, S: Source>(
 /// What the runtime reads of a projection's lists, and why no other crate
 /// can implement it (the sealed-trait pattern).
 pub(crate) mod sealed {
-    use super::ProjectOn;
-    use crate::definition::DefinitionProblem;
+    use super::{ProjectOn, RewriteFn};
+    use crate::block::Origin;
     use crate::dynamic::{ProjectionSourceSpec, StreamSpec};
 
-    /// Each of a projection's `Sources`, `Rewrites` and `Writes`, lowered
-    /// with how the projection consumes and follows each source.
+    /// A projection `P`'s `Sources`: each a source `P` projects.
     #[diagnostic::on_unimplemented(
-        message = "`{Self}` does not project each of its `Sources`, follow each of its `Rewrites`, or write streams as its `Writes`",
-        label = "its `Sources` and `Rewrites` are sources it `Projects` and `Rewrites`, its `Writes` streams",
-        note = "a projection's `Sources` is a tuple of the sources it implements `Projects` for, its `Rewrites` of those it implements `Rewrites` for, and its `Writes` of the streams it writes: up to twelve each, or `()`"
+        message = "`{P}` does not project each of its `Sources`",
+        label = "each of its `Sources` is a source it `Projects`",
+        note = "a projection's `Sources` is a tuple of the sources it implements `Projects` for: `(Account,)`, `(Account, Emitted<Orders>)`, up to twelve, or `()`"
     )]
-    pub trait ProjectsItsLists: Sized {
-        /// Its sources, the rewrites it follows and the streams it writes.
-        fn lists() -> ProjectionLists<Self>;
+    pub trait ProjectedBy<P> {
+        /// Each, in order, lowered with how `P` projects it.
+        fn projected() -> Projected<P>;
     }
 
-    /// The sources a projection `P` consumes, how it consumes and follows
-    /// each, the streams it writes, and the problems of its lists.
-    pub struct ProjectionLists<P> {
+    /// A projection `P`'s `Rewrites`: each a source whose rewrites `P` follows.
+    #[diagnostic::on_unimplemented(
+        message = "`{P}` does not follow the rewrites of each of its `Rewrites`",
+        label = "each of its `Rewrites` is a source it implements `Rewrites` for",
+        note = "a projection's `Rewrites` is a tuple of the sources it implements `Rewrites` for, each one of its `Sources`: up to twelve, or `()`"
+    )]
+    pub trait FollowedBy<P> {
+        /// Each, in order, with how `P` follows its rewrites.
+        fn followed() -> Followed<P>;
+    }
+
+    /// A projection's `Writes`: the streams it writes.
+    #[diagnostic::on_unimplemented(
+        message = "`{Self}` is not a list of streams",
+        label = "a projection's `Writes` lists the streams it writes",
+        note = "a projection's `Writes` is a tuple of streams: `(WalletCard,)`, up to twelve, or `()`"
+    )]
+    pub trait Streams {
+        /// Each stream, once.
+        fn streams() -> Vec<StreamSpec>;
+    }
+
+    /// The sources a projection `P` consumes, and how it consumes each.
+    pub struct Projected<P> {
         pub(super) sources: Vec<ProjectionSourceSpec>,
         pub(super) on: Vec<ProjectOn<P>>,
-        pub(super) writes: Vec<StreamSpec>,
-        pub(super) problems: Vec<DefinitionProblem>,
     }
 
-    impl<P> std::fmt::Debug for ProjectionLists<P> {
+    /// The sources whose rewrites a projection `P` follows (upstream's
+    /// `rewrite` handler), each with how it follows them.
+    pub struct Followed<P>(pub(super) Vec<(Origin, RewriteFn<P>)>);
+
+    impl<P> std::fmt::Debug for Projected<P> {
         fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-            f.debug_struct("ProjectionLists")
-                .field("sources", &self.sources)
-                .field("writes", &self.writes)
-                .field("problems", &self.problems)
-                .finish_non_exhaustive()
+            f.debug_struct("Projected").field("sources", &self.sources).finish_non_exhaustive()
+        }
+    }
+
+    impl<P> std::fmt::Debug for Followed<P> {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            let origins = self.0.iter().map(|(origin, _)| origin);
+            f.debug_list().entries(origins).finish()
         }
     }
 }
 
-impl<P: Projects<S>, S: Source> Takes<S> for sealed::ProjectionLists<P> {
+impl<P: Projects<S>, S: Source> Takes<S> for sealed::Projected<P> {
     fn take(&mut self) {
         let mut spec =
             ProjectionSourceSpec::new(S::origin()).keys(|delivered: &DeliveryVal<'_>| {
@@ -299,11 +324,7 @@ impl<P: Projects<S>, S: Source> Takes<S> for sealed::ProjectionLists<P> {
     }
 }
 
-/// The sources whose rewrites a projection `P` follows (upstream's `rewrite`
-/// handler), each with how it follows them.
-struct Followed<P>(Vec<(Origin, RewriteFn<P>)>);
-
-impl<P: Rewrites<S>, S: Source> Takes<S> for Followed<P> {
+impl<P: Rewrites<S>, S: Source> Takes<S> for sealed::Followed<P> {
     fn take(&mut self) {
         self.0.push((S::origin(), rewrite_on::<P, S>));
     }
@@ -321,56 +342,60 @@ impl<St: Stream> Takes<St> for Written {
     }
 }
 
-/// A projection's lists, lowered: a source it follows the rewrites of that
-/// it does not consume is a problem of its own.
-impl<P: Projection> sealed::ProjectsItsLists for P
-where
-    P::Sources: List<sealed::ProjectionLists<P>>,
-    P::Rewrites: List<Followed<P>>,
-    P::Writes: List<Written>,
-{
-    fn lists() -> sealed::ProjectionLists<P> {
-        let mut lists = sealed::ProjectionLists {
-            sources: Vec::new(),
-            on: Vec::new(),
-            writes: Vec::new(),
-            problems: Vec::new(),
-        };
-        P::Sources::list(&mut lists);
-        let mut followed = Followed(Vec::new());
-        P::Rewrites::list(&mut followed);
-        for (origin, rewrite) in followed.0 {
-            match lists.sources.iter().position(|source| source.origin == origin) {
-                Some(at) => lists.on[at].rewrite = Some(rewrite),
-                None => lists.problems.push(DefinitionProblem::FollowsUnconsumed {
-                    projection: Name::of_static(P::NAME),
-                    origin,
-                }),
-            }
-        }
+#[diagnostic::do_not_recommend]
+impl<P, T: List<sealed::Projected<P>>> sealed::ProjectedBy<P> for T {
+    fn projected() -> sealed::Projected<P> {
+        let mut projected = sealed::Projected { sources: Vec::new(), on: Vec::new() };
+        T::list(&mut projected);
+        projected
+    }
+}
+
+#[diagnostic::do_not_recommend]
+impl<P, T: List<sealed::Followed<P>>> sealed::FollowedBy<P> for T {
+    fn followed() -> sealed::Followed<P> {
+        let mut followed = sealed::Followed(Vec::new());
+        T::list(&mut followed);
+        followed
+    }
+}
+
+#[diagnostic::do_not_recommend]
+impl<T: List<Written>> sealed::Streams for T {
+    fn streams() -> Vec<StreamSpec> {
         let mut written = Written(Vec::new());
-        P::Writes::list(&mut written);
-        lists.writes = written.0;
-        lists
+        T::list(&mut written);
+        written.0
     }
 }
 
 /// A projection each run builds afresh with `make`, lowered: its spec, and
-/// the problems in the list of its sources.
+/// the problems of its lists: a source it follows the rewrites of that it
+/// does not consume is one.
 pub(crate) fn projection_spec<P: Projection>(
     make: impl Fn(&mut Resources) -> P + 'static,
 ) -> (ProjectionSpec, Vec<DefinitionProblem>) {
-    let lists = P::lists();
-    let on: Rc<[ProjectOn<P>]> = lists.on.into();
+    let sealed::Projected { sources, mut on } = <P::Sources as sealed::ProjectedBy<P>>::projected();
+    let mut problems = Vec::new();
+    for (origin, rewrite) in <P::Rewrites as sealed::FollowedBy<P>>::followed().0 {
+        match sources.iter().position(|source| source.origin == origin) {
+            Some(at) => on[at].rewrite = Some(rewrite),
+            None => problems.push(DefinitionProblem::FollowsUnconsumed {
+                projection: Name::of_static(P::NAME),
+                origin,
+            }),
+        }
+    }
+    let on: Rc<[ProjectOn<P>]> = on.into();
     let projection = ProjectionSpec {
         ty: Some(TypeId::of::<P>()),
-        sources: lists.sources,
-        writes: lists.writes,
+        sources,
+        writes: <P::Writes as sealed::Streams>::streams(),
         ..ProjectionSpec::new(Name::of_static(P::NAME), move |resources| {
             let handler: Rc<dyn ProjectionHandler> =
                 Rc::new(BoundProjection { projection: make(resources), on: on.clone() });
             Ok(handler)
         })
     };
-    (projection, lists.problems)
+    (projection, problems)
 }

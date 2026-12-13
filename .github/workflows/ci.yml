@@ -25,6 +25,10 @@ jobs:
           toolchain: nightly-2026-12-11
           targets: wasm32-unknown-unknown
           components: clippy, rustfmt
+      # The oldest toolchain the published crates support, `rust-version` in Cargo.toml, which the
+      # full tier's test-msrv and test-msrv-prove run the tests on.
+      - name: Install the MSRV toolchain
+        run: rustup toolchain install "$(sed -n 's/^rust-version = "\(.*\)"$/\1/p' Cargo.toml)" --profile minimal
       - uses: actions/setup-node@v4
         with:
           node-version: 26
@@ -36,16 +40,3 @@ jobs:
         working-directory: conformance
         run: npm ci
       - run: cargo xtask gates full
-
-  msrv:
-    # The oldest toolchain the published crates support (`rust-version` in Cargo.toml): they build
-    # and their tests pass on it, with the default features and with the prover's, whose z3 is the
-    # prebuilt library z3 0.25 (rust-version 1.88) downloads.
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@master
-        with:
-          toolchain: "1.91"
-      - run: cargo test -j4 --package alchemy-domain-test --package alchemy-domain-derive
-      - run: cargo test -j4 --package alchemy-domain-test --package alchemy-domain-derive --features alchemy-domain-test/prove

@@ -1589,8 +1589,8 @@ pub const core::option::Option<T>::VARIANTS: &'static [(&'static str, &'static s
 pub fn core::option::Option<T>::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn core::option::Option<T>::tag(&self) -> &'static str
 pub fn core::option::Option<T>::unsealed(&self) -> core::option::Option<&str>
-pub trait alchemy_domain_test::prelude::Policy: alchemy_domain_test::Block + core::marker::Sized + 'static + alchemy_domain_test::policy::sealed::ReactsToItsSources
-pub type alchemy_domain_test::prelude::Policy::Sources
+pub trait alchemy_domain_test::prelude::Policy: alchemy_domain_test::Block + core::marker::Sized + 'static
+pub type alchemy_domain_test::prelude::Policy::Sources: alchemy_domain_test::policy::sealed::ReactedToBy<Self>
 pub trait alchemy_domain_test::prelude::Reacts<S: alchemy_domain_test::view::sealed::Source>: alchemy_domain_test::Policy
 pub fn alchemy_domain_test::prelude::Reacts::keys(&alchemy_domain_test::Trigger<S>) -> alloc::vec::Vec<alchemy_domain_test::view::To>
 pub fn alchemy_domain_test::prelude::Reacts::react(&self, alchemy_domain_test::Effects, alchemy_domain_test::Trigger<S>) -> impl core::future::future::Future<Output = ()>
@@ -1638,11 +1638,11 @@ pub fn alloc::vec::Vec<T>::fresh(&str) -> Self
 impl<T: alchemy_domain_test::Symbolic> alchemy_domain_test::Symbolic for core::option::Option<T>
 pub fn core::option::Option<T>::allowed(&self) -> bool
 pub fn core::option::Option<T>::fresh(&str) -> Self
-pub trait alchemy_domain_test::prelude::View: alchemy_domain_test::Block + core::marker::Sized + 'static + alchemy_domain_test::view::sealed::FoldsItsSources
+pub trait alchemy_domain_test::prelude::View: alchemy_domain_test::Block + core::marker::Sized + 'static
 pub type alchemy_domain_test::prelude::View::Context: alchemy_domain_test::context::Context
 pub type alchemy_domain_test::prelude::View::Event: alchemy_domain_test::Message
 pub type alchemy_domain_test::prelude::View::Rejection: alchemy_domain_test::Message
-pub type alchemy_domain_test::prelude::View::Sources
+pub type alchemy_domain_test::prelude::View::Sources: alchemy_domain_test::view::sealed::FoldedBy<Self>
 pub type alchemy_domain_test::prelude::View::State: alchemy_domain_test::Message + core::default::Default
 pub fn alchemy_domain_test::prelude::View::validated_by<H: alchemy_domain_test::read::Validates<Self>>(self, impl core::ops::function::Fn(&mut alchemy_domain_test::model::Resources) -> H + 'static) -> impl alchemy_domain_test::read::sealed::ViewRegistration
 pub fn alchemy_domain_test::prelude::act<C: alchemy_domain_test::Command>(C) -> alchemy_domain_test::verify::Action
@@ -1659,10 +1659,10 @@ pub alchemy_domain_test::projection::Rewritten::source: &'a alchemy_domain_test:
 pub alchemy_domain_test::projection::Rewritten::state: core::option::Option<&'a <S as alchemy_domain_test::view::sealed::Source>::State>
 impl<'a, S: core::fmt::Debug + alchemy_domain_test::view::sealed::Source> core::fmt::Debug for alchemy_domain_test::projection::Rewritten<'a, S> where <S as alchemy_domain_test::view::sealed::Source>::Event: core::fmt::Debug, <S as alchemy_domain_test::view::sealed::Source>::State: core::fmt::Debug
 pub fn alchemy_domain_test::projection::Rewritten<'a, S>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-pub trait alchemy_domain_test::projection::Projection: alchemy_domain_test::Block + core::marker::Sized + 'static + alchemy_domain_test::projection::sealed::ProjectsItsLists
-pub type alchemy_domain_test::projection::Projection::Rewrites
-pub type alchemy_domain_test::projection::Projection::Sources
-pub type alchemy_domain_test::projection::Projection::Writes
+pub trait alchemy_domain_test::projection::Projection: alchemy_domain_test::Block + core::marker::Sized + 'static
+pub type alchemy_domain_test::projection::Projection::Rewrites: alchemy_domain_test::projection::sealed::FollowedBy<Self>
+pub type alchemy_domain_test::projection::Projection::Sources: alchemy_domain_test::projection::sealed::ProjectedBy<Self>
+pub type alchemy_domain_test::projection::Projection::Writes: alchemy_domain_test::projection::sealed::Streams
 pub trait alchemy_domain_test::projection::Projects<S: alchemy_domain_test::view::sealed::Source>: alchemy_domain_test::projection::Projection
 pub const alchemy_domain_test::projection::Projects::ON: alchemy_domain_test::message::Variants<<S as alchemy_domain_test::view::sealed::Source>::Event>
 pub fn alchemy_domain_test::projection::Projects::keys(&alchemy_domain_test::aggregate::Ref<S>, &<S as alchemy_domain_test::view::sealed::Source>::Event, &<S as alchemy_domain_test::view::sealed::Source>::State) -> alloc::vec::Vec<alchemy_domain_test::view::To>
@@ -3764,8 +3764,8 @@ pub const core::option::Option<T>::VARIANTS: &'static [(&'static str, &'static s
 pub fn core::option::Option<T>::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn core::option::Option<T>::tag(&self) -> &'static str
 pub fn core::option::Option<T>::unsealed(&self) -> core::option::Option<&str>
-pub trait alchemy_domain_test::Policy: alchemy_domain_test::Block + core::marker::Sized + 'static + alchemy_domain_test::policy::sealed::ReactsToItsSources
-pub type alchemy_domain_test::Policy::Sources
+pub trait alchemy_domain_test::Policy: alchemy_domain_test::Block + core::marker::Sized + 'static
+pub type alchemy_domain_test::Policy::Sources: alchemy_domain_test::policy::sealed::ReactedToBy<Self>
 pub trait alchemy_domain_test::Reacts<S: alchemy_domain_test::view::sealed::Source>: alchemy_domain_test::Policy
 pub fn alchemy_domain_test::Reacts::keys(&alchemy_domain_test::Trigger<S>) -> alloc::vec::Vec<alchemy_domain_test::view::To>
 pub fn alchemy_domain_test::Reacts::react(&self, alchemy_domain_test::Effects, alchemy_domain_test::Trigger<S>) -> impl core::future::future::Future<Output = ()>
@@ -3813,11 +3813,11 @@ pub fn alloc::vec::Vec<T>::fresh(&str) -> Self
 impl<T: alchemy_domain_test::Symbolic> alchemy_domain_test::Symbolic for core::option::Option<T>
 pub fn core::option::Option<T>::allowed(&self) -> bool
 pub fn core::option::Option<T>::fresh(&str) -> Self
-pub trait alchemy_domain_test::View: alchemy_domain_test::Block + core::marker::Sized + 'static + alchemy_domain_test::view::sealed::FoldsItsSources
+pub trait alchemy_domain_test::View: alchemy_domain_test::Block + core::marker::Sized + 'static
 pub type alchemy_domain_test::View::Context: alchemy_domain_test::context::Context
 pub type alchemy_domain_test::View::Event: alchemy_domain_test::Message
 pub type alchemy_domain_test::View::Rejection: alchemy_domain_test::Message
-pub type alchemy_domain_test::View::Sources
+pub type alchemy_domain_test::View::Sources: alchemy_domain_test::view::sealed::FoldedBy<Self>
 pub type alchemy_domain_test::View::State: alchemy_domain_test::Message + core::default::Default
 pub fn alchemy_domain_test::View::validated_by<H: alchemy_domain_test::read::Validates<Self>>(self, impl core::ops::function::Fn(&mut alchemy_domain_test::model::Resources) -> H + 'static) -> impl alchemy_domain_test::read::sealed::ViewRegistration
 pub fn alchemy_domain_test::act<C: alchemy_domain_test::Command>(C) -> alchemy_domain_test::verify::Action
