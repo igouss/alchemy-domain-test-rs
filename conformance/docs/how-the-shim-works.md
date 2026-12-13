@@ -18,7 +18,7 @@ constructors with `make` replaced (some test files destructure them), and upstre
    clients, stream hosts, and a `WorkflowEngine` whose activities run inline and whose waits are the runtime's. The
    policies' and projections' handlers and the sagas' workflows come out of that Layer, as upstream builds them, and
    become the binding's callbacks. The binding calls `build` and `release` once per order the Rust runtime
-   explores, and reads what upstream reads from a build (a projection's `rewrite` handler, a query's `take`) from
+   explores, and reads what upstream reads from a build (a projection's `rewrite` handler and batch, a query's `take`) from
    that run's Layer, so the shim never builds a Layer outside a run.
 4. **Translates the model** to `defineModel`: each callback calls upstream's function on decoded values and encodes
    what it returns; an effectful one runs with `runInstantly` and the story's provided services.

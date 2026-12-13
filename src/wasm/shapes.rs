@@ -219,7 +219,7 @@ pub(crate) fn page(page: &JsValue, what: &str) -> Result<PageOptions, JsValue> {
             )));
         };
         if !take.is_nan() {
-            options = options.take(js::page_size(take, &format!("{what}.take"))?.into());
+            options = options.take(js::size(take, &format!("{what}.take"))?);
         }
     }
     Ok(options)

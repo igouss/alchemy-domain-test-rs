@@ -452,6 +452,18 @@ fn a_projection_whose_batch_failed_is_built_afresh() {
 
 #[test]
 #[story]
+fn a_run_that_failed_writes_none_of_its_stream_entries() {
+    let host = hosted(&Rc::default());
+    host.send(Add { id: "t-1", ns: vec![1] }).unwrap();
+    host.send(Add { id: "t-1", ns: vec![2, -1] }).unwrap();
+    assert_eq!(host.failures().len(), 1);
+    let totals: Vec<Total> =
+        host.entries(Totals, "t-1").unwrap().into_iter().map(|entry| entry.event).collect();
+    assert_eq!(totals, [Total { n: Int::new(1) }]);
+}
+
+#[test]
+#[story]
 fn a_batch_of_two_flows_names_both_and_links_each_row() {
     let recorder = Recorder::new();
     let t1 = Tally::at("t-1");

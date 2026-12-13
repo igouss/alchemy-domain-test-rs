@@ -6,10 +6,10 @@ use crate::block::{Name, StreamRef};
 use crate::dynamic::Fault;
 use crate::view::To;
 use crate::wasm::def::ModelDef;
-use crate::wasm::js;
+use crate::wasm::js::{self, invalid};
 use crate::wasm::run_handle::RunHandle;
 use crate::wasm::value::JsVal;
-use js_sys::Function;
+use js_sys::{Array, Function};
 use wasm_bindgen::JsValue;
 
 pub(crate) struct Projecting<'a> {
@@ -46,34 +46,36 @@ pub(crate) fn projection_keys(
     routed_keys(&projection.name, projection.key_of.as_ref(), keyed)
 }
 
-/// A projection's handler on one input: what it writes to its streams, in
-/// order, or its defect.
+/// A projection's handler on a run of inputs, in one call: what it writes to
+/// its streams for each input, in order, or its defect.
 pub(crate) fn project(
     def: &ModelDef,
     projection: usize,
     run: &RunHandle,
-    input: &Projecting<'_>,
-) -> Result<Result<Vec<Written>, Defect>, Fault> {
+    inputs: &[Projecting<'_>],
+) -> Result<Result<Vec<Vec<Written>>, Defect>, Fault> {
     let projection_def = &def.projections[projection];
-    let what = format!(
-        "{}.project({})",
-        projection_def.name,
-        input.event.tag().unwrap_or("an untagged event")
-    );
-    let given = js::object(&[
-        ("key", input.key.into()),
-        ("route", input.route.map_or(JsValue::UNDEFINED, JsValue::from)),
-        ("source", source_of(input.source)),
-        ("event", input.event.to_js()),
-        ("state", input.state.map_or(JsValue::NULL, JsVal::to_js)),
-        ("envelope", envelope_of(input.envelope)?),
-        ("position", js::int(input.position).map_err(js::fault)?),
-    ]);
-    let answer = match projection_def.project.call2(&JsValue::UNDEFINED, &given, run.value()) {
-        Ok(answer) => answer,
-        Err(error) => return Ok(Err(js::describe(&error).into())),
-    };
-    written(def, &answer, &what).map(Ok)
+    let mut given = Vec::with_capacity(inputs.len());
+    for input in inputs {
+        given.push(js::object(&[
+            ("key", input.key.into()),
+            ("route", input.route.map_or(JsValue::UNDEFINED, JsValue::from)),
+            ("source", source_of(input.source)),
+            ("event", input.event.to_js()),
+            ("state", input.state.map_or(JsValue::NULL, JsVal::to_js)),
+            ("envelope", envelope_of(input.envelope)?),
+            ("position", js::int(input.position).map_err(js::fault)?),
+        ]));
+    }
+    let tags = inputs.iter().map(|input| input.event.tag());
+    hand_over(
+        def,
+        &projection_def.project,
+        &format!("{}.project", projection_def.name),
+        run,
+        given,
+        tags,
+    )
 }
 
 /// One write of a projection's handler to a stream, the stream by its place
@@ -86,7 +88,41 @@ pub(crate) enum Written {
     Replace(Name, Vec<JsVal>),
 }
 
-/// What a handler answered: a list of writes, or nothing.
+/// One call of a projection's `handler` on a run of inputs: what it writes
+/// for each input, in order, or its defect.
+fn hand_over<'a>(
+    def: &ModelDef,
+    handler: &Function,
+    name: &str,
+    run: &RunHandle,
+    given: Vec<JsValue>,
+    tags: impl ExactSizeIterator<Item = Option<&'a str>>,
+) -> Result<Result<Vec<Vec<Written>>, Defect>, Fault> {
+    let given: Array = given.into_iter().collect();
+    let answer = match handler.call2(&JsValue::UNDEFINED, &given, run.value()) {
+        Ok(answer) => answer,
+        Err(error) => return Ok(Err(js::describe(&error).into())),
+    };
+    if answer.is_undefined() || answer.is_null() {
+        return Ok(Ok(tags.map(|_| Vec::new()).collect()));
+    }
+    let answers = js::list(&answer, name).map_err(js::fault)?;
+    if answers.len() != tags.len() {
+        return Err(js::fault(invalid(format!(
+            "{name} answered the writes of {} inputs for a run of {}",
+            answers.len(),
+            tags.len()
+        ))));
+    }
+    (answers.iter().zip(tags))
+        .map(|(answer, tag)| {
+            written(def, answer, &format!("{name}({})", tag.unwrap_or("an untagged event")))
+        })
+        .collect::<Result<_, _>>()
+        .map(Ok)
+}
+
+/// What a handler answered for one input: a list of writes, or nothing.
 fn written(def: &ModelDef, answer: &JsValue, what: &str) -> Result<Vec<Written>, Fault> {
     if answer.is_undefined() || answer.is_null() {
         return Ok(Vec::new());
@@ -130,37 +166,48 @@ pub(crate) fn rewrite_of(
     }
 }
 
-/// A projection's `rewrite` handler on one input a rewrite changed: what it
-/// writes to its streams, in order (most often the entries that take the
-/// place of those it appended for that input), or its defect. The handler is given the input as
-/// `project` is, with `before` and `after` (`undefined` where there is
+/// A projection's batch in one run: what its `batch` answers for the run,
+/// rounded down and at least 1 (upstream's `batchMillis`); 1 without one.
+pub(crate) fn batch_of(def: &ModelDef, projection: usize, run: &RunHandle) -> Result<usize, Fault> {
+    let projection_def = &def.projections[projection];
+    let Some(batch) = &projection_def.batch else {
+        return Ok(1);
+    };
+    let what = format!("{}.batch", projection_def.name);
+    let answer = batch
+        .call1(&JsValue::UNDEFINED, run.value())
+        .map_err(|error| threw(&format!("{what} threw"), &error))?;
+    if answer.is_undefined() {
+        return Ok(1);
+    }
+    let size = js::number(&answer, &what).map_err(js::fault)?;
+    js::size(size, &what).map_err(js::fault)
+}
+
+/// A projection's `rewrite` handler on a run of inputs a rewrite changed, each
+/// as `project`'s, with `before` and `after` (`undefined` where there is
 /// none) in place of `event`.
 pub(crate) fn project_rewrite(
     def: &ModelDef,
     projection: usize,
     rewrite: &Function,
     run: &RunHandle,
-    input: &Revised<'_>,
-) -> Result<Result<Vec<Written>, Defect>, Fault> {
+    inputs: &[Revised<'_>],
+) -> Result<Result<Vec<Vec<Written>>, Defect>, Fault> {
     let projection_def = &def.projections[projection];
-    let what = format!(
-        "{}.rewrite({})",
-        projection_def.name,
-        input.after.or(input.before).and_then(JsVal::tag).unwrap_or("an untagged event")
-    );
-    let given = js::object(&[
-        ("key", input.key.into()),
-        ("route", input.route.map_or(JsValue::UNDEFINED, JsValue::from)),
-        ("source", source_of(input.source)),
-        ("before", input.before.map_or(JsValue::UNDEFINED, JsVal::to_js)),
-        ("after", input.after.map_or(JsValue::UNDEFINED, JsVal::to_js)),
-        ("state", input.state.map_or(JsValue::NULL, JsVal::to_js)),
-        ("envelope", envelope_of(input.envelope)?),
-        ("position", js::int(input.position).map_err(js::fault)?),
-    ]);
-    let answer = match rewrite.call2(&JsValue::UNDEFINED, &given, run.value()) {
-        Ok(answer) => answer,
-        Err(error) => return Ok(Err(js::describe(&error).into())),
-    };
-    written(def, &answer, &what).map(Ok)
+    let mut given = Vec::with_capacity(inputs.len());
+    for input in inputs {
+        given.push(js::object(&[
+            ("key", input.key.into()),
+            ("route", input.route.map_or(JsValue::UNDEFINED, JsValue::from)),
+            ("source", source_of(input.source)),
+            ("before", input.before.map_or(JsValue::UNDEFINED, JsVal::to_js)),
+            ("after", input.after.map_or(JsValue::UNDEFINED, JsVal::to_js)),
+            ("state", input.state.map_or(JsValue::NULL, JsVal::to_js)),
+            ("envelope", envelope_of(input.envelope)?),
+            ("position", js::int(input.position).map_err(js::fault)?),
+        ]));
+    }
+    let tags = inputs.iter().map(|input| input.after.or(input.before).and_then(JsVal::tag));
+    hand_over(def, rewrite, &format!("{}.rewrite", projection_def.name), run, given, tags)
 }

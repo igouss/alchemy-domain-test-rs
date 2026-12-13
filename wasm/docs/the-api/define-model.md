@@ -47,9 +47,10 @@ defineModel({
     on: ["Incremented", "Moved"],                  // optional: the event _tags it consumes (default: every event)
     keyOf: { Moved: { out: (event) => event.from, in: (event) => event.to } },  // optional, as a view's
     writes: ["Card"],                              // optional: the streams it appends to
-    project: (input, run) => [{ stream: "Card", event: { _tag: "Total" } }],  // what it appends for this input
-    rewrite: (rewritten, run) => [{ stream: "Card", events: [] }],  // optional: follows a rewrite of its inputs
+    project: (inputs, run) => inputs.map(() => [{ stream: "Card", event: { _tag: "Total" } }]),  // what it appends for each input
+    rewrite: (rewritten, run) => rewritten.map(() => [{ stream: "Card", events: [] }]),  // optional: follows a rewrite of its inputs
     followsRewrites: (run) => true,                // optional, with rewrite: whether this run follows rewrites (default: every run)
+    batch: (run) => 100,                           // optional: the most inputs of one key a call is handed in this run (default 1)
   }],
   streams: [{ name: "Card" }],
   queries: [{

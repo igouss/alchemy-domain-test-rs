@@ -5,6 +5,8 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 // Pure helpers of upstream's kernel: how an effect is run at once, and the id a ref names.
 import { runInstantly, targetId } from "../../../node_modules/@alchemy.run/domain/lib/internal.js";
+// Upstream's reading of a projection's batch option (Projection.ts).
+import { batchMillis } from "../../../node_modules/@alchemy.run/domain/lib/Projection.js";
 import { implementationOf, type Built } from "../layer.ts";
 import { notPorted } from "../notPorted.ts";
 import type { Session } from "../session.ts";
@@ -101,25 +103,30 @@ export const consumers = (session: Session) => {
       },
     };
   });
-  // Projections: the runtime hands each one input; its handler runs at once (an
-  // asynchronous one is not ported) and answers what it wrote to streams (appends and rewrites).
+  // Projections: the runtime hands each one a run of a key's inputs; its handler runs at once (an
+  // asynchronous one is not ported) and answers what it wrote to streams for each input.
   const projectionDefs = model.projections.map((projection: any) => {
     const def = projection.definition;
     const name = projection.projectionName;
     type Handler = (batch: ReadonlyArray<unknown>) => Effect.Effect<void>;
     const implementation = (run: Built) => implementationOf<{ handle: Handler; rewrite: Handler | undefined }>(run, projection, "projection " + name);
-    // One input to a handler, with a sink for what it writes to streams.
-    const handOver = (handler: (batch: ReadonlyArray<unknown>) => Effect.Effect<void>, input: object, what: string, run: Built) => {
-      const sink = { entries: [] as Array<unknown>, closed: false };
-      inputSinks.set(input, sink);
+    // The run's implementation, if its Layer has one, read without failing the run.
+    const implemented = (run: Built): any => Context.getOrUndefined(run.implementations, projection);
+    // A run of inputs to a handler, in one call, each input with a sink for what it writes to streams.
+    const handOver = (handler: Handler, inputs: ReadonlyArray<object>, what: string, run: Built) => {
+      const sinks = inputs.map((input) => {
+        const sink = { entries: [] as Array<unknown>, closed: false };
+        inputSinks.set(input, sink);
+        return sink;
+      });
       try {
-        const exit = runInstantly(handler([input]).pipe(Effect.provideContext(run.context)));
+        const exit = runInstantly(handler(inputs).pipe(Effect.provideContext(run.context)));
         if (exit === undefined) notPorted("a projection " + what + " handler that waits on something asynchronous");
         if (Exit.isFailure(exit!)) throw Cause.squash(exit!.cause);
       } finally {
-        sink.closed = true;
+        for (const sink of sinks) sink.closed = true;
       }
-      return sink.entries;
+      return sinks.map((sink) => sink.entries);
     };
     return {
       name,
@@ -127,40 +134,43 @@ export const consumers = (session: Session) => {
       on: def.on.map((e: any) => e.tag),
       writes: (def.writes ?? []).map((s: any) => s.streamName),
       keyOf: wrapHandlers(def.keyOf, keyedBy),
-      project: (given: any, run: Built) => {
-        const env = given.envelope;
-        time.now = Math.max(time.now, env.at ?? time.now);
-        const input = {
-          key: refOfKey(def.key, given.key),
-          route: given.route ?? undefined,
-          source: sourceRef(given.source),
-          event: decodeEvent(given.event),
-          envelope: decodeEnvelope(env),
-          state: sourceState(given.source, given.state),
-          position: given.position,
-        };
-        return handOver(implementation(run).handle, input, "write", run);
+      project: (givens: ReadonlyArray<any>, run: Built) => {
+        const inputs = givens.map((given: any) => {
+          const env = given.envelope;
+          time.now = Math.max(time.now, env.at ?? time.now);
+          return {
+            key: refOfKey(def.key, given.key),
+            route: given.route ?? undefined,
+            source: sourceRef(given.source),
+            event: decodeEvent(given.event),
+            envelope: decodeEnvelope(env),
+            state: sourceState(given.source, given.state),
+            position: given.position,
+          };
+        });
+        return handOver(implementation(run).handle, inputs, "write", run);
       },
-      // Whether this run's implementation has a `rewrite` handler: upstream reads it from the
-      // Layer each build makes, and the binding asks once per run.
-      followsRewrites: (run: Built) => (Context.getOrUndefined(run.implementations, projection) as any)?.rewrite !== undefined,
-      // Upstream's Rewritten (Projection.ts): the input as it was given and as it is now.
-      rewrite: (given: any, run: Built) => {
-        const env = given.envelope;
-        const input = {
+      // What the binding asks once per run, as upstream reads it from the Layer each build makes:
+      // whether this run's implementation has a `rewrite` handler, and its batch (upstream's
+      // `batchMillis`, at least 1; the story platform never waits for a batch to fill).
+      followsRewrites: (run: Built) => implemented(run)?.rewrite !== undefined,
+      batch: (run: Built) => batchMillis(implemented(run)?.options ?? {})?.size,
+      // Upstream's Rewritten (Projection.ts): each input as it was given and as it is now.
+      rewrite: (givens: ReadonlyArray<any>, run: Built) => {
+        const inputs = givens.map((given: any) => ({
           key: refOfKey(def.key, given.key),
           route: given.route ?? undefined,
           source: sourceRef(given.source),
-          envelope: decodeEnvelope(env),
+          envelope: decodeEnvelope(given.envelope),
           before: given.before === undefined ? undefined : decodeEvent(given.before),
           after: given.after === undefined ? undefined : decodeEvent(given.after),
           // The source's state now, unless the event is gone (Kernel.ts projectionRewrites).
           state: given.state === null || given.state === undefined ? undefined : sourceState(given.source, given.state),
           position: given.position,
-        };
+        }));
         const rewrite = implementation(run).rewrite;
         if (rewrite === undefined) throw new Error("the story's layer does not implement the projection " + name + "'s rewrite");
-        return handOver(rewrite, input, "rewrite", run);
+        return handOver(rewrite, inputs, "rewrite", run);
       },
     };
   });

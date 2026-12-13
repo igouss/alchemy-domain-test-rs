@@ -8,8 +8,8 @@
 # binding needs. The same tests pass on the oldest toolchain the crates support (`test-msrv`,
 # `test-msrv-prove`): `default` and `prove` pin those runs too.
 [tests]
-default = 780
-prove = 858
+default = 781
+prove = 859
 wasm = 132
 
 # Each listing's snapshot in xtask/public-api/: its lines, the prelude's left out (they repeat the
@@ -77,7 +77,7 @@ lines = 13
 "story::in_order" = "an order among concurrent work on one stream; no example model has any"
 
 [smoke]
-passed = 57
+passed = 58
 failed = 0
 
 [conformance]
@@ -99,7 +99,7 @@ tests = 355
 xtask = 1
 
 [comments.private-docs]
-src = 3442
+src = 3447
 derive = 44
 wasm = 1
 examples = 4
@@ -114,7 +114,7 @@ xtask = 606
 "README.md" = 6681
 "conformance/README.md" = 3594
 "conformance/docs/how-it-is-wired.md" = 3030
-"conformance/docs/how-the-shim-works.md" = 4597
+"conformance/docs/how-the-shim-works.md" = 4607
 "conformance/docs/what-runs.md" = 2467
 "derive/README.md" = 284
 "docs/beyond-upstream.md" = 1918
@@ -124,7 +124,7 @@ xtask = 606
 "docs/not-ported-planned.md" = 10724
 "docs/not-ported-rust-idioms.md" = 3780
 "docs/policies-sagas-external-systems.md" = 7286
-"docs/projections-and-streams.md" = 8069
+"docs/projections-and-streams.md" = 8197
 "docs/prover/design-of-the-explorer.md" = 4231
 "docs/prover/how-it-relates-to-verify.md" = 1406
 "docs/prover/lock-files.md" = 2058
@@ -145,8 +145,8 @@ xtask = 606
 "wasm/docs/loose-ends.md" = 1267
 "wasm/docs/the-api.md" = 3338
 "wasm/docs/the-api/create-host.md" = 1738
-"wasm/docs/the-api/define-model-callbacks.md" = 5240
-"wasm/docs/the-api/define-model.md" = 6425
+"wasm/docs/the-api/define-model-callbacks.md" = 5584
+"wasm/docs/the-api/define-model.md" = 6597
 "wasm/docs/the-api/fx.md" = 1057
 "wasm/docs/the-api/run-story.md" = 2272
 "wasm/docs/the-api/telemetry.md" = 2528

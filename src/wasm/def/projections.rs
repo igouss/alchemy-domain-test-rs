@@ -13,14 +13,17 @@ pub(crate) struct ProjectionDef {
     /// routes; the source's id without an entry.
     pub key_of: Option<Handlers>,
     pub writes: Vec<Name>,
-    /// `(input)` to the entries it appends for that input, `[{stream, event}]`.
+    /// `(inputs)` to what it writes for each input: `[{stream, event}]`
+    /// appends, `[{stream, events}]` replaces what it appended for the input.
     pub project: Function,
-    /// `(rewritten)` to the entries that take the place of those it appended
-    /// for that input, `[{stream, events}]`; `None` when it has no `rewrite` handler.
+    /// `(rewritten)`, a run of inputs a rewrite changed, to what it writes for
+    /// each, as `project` answers; `None` when it has no `rewrite` handler.
     pub rewrite: Option<Function>,
     /// `(run)` to whether that run follows rewrites with `rewrite`; `None`:
     /// every run does.
     pub follows_rewrites: Option<Function>,
+    /// `(run)` to that run's batch, the most inputs of a key at once; `None`: 1.
+    pub batch: Option<Function>,
 }
 
 pub(crate) struct StreamDef {
@@ -65,6 +68,7 @@ pub(super) fn read_projections(
             project: js::function(&get(&p, "project"), &what("project"))?,
             rewrite,
             follows_rewrites,
+            batch: js::optional_function(&get(&p, "batch"), &what("batch"))?,
         });
     }
     Ok(projections)

@@ -20,9 +20,10 @@ fails with it.
 | `reactsTo` | for each event of `from` that passes `on` | `(event)` | truthy to react |
 | policy and projection `keyOf` | for each event they consume | as a view's | as a view's; without it, the source's id |
 | `react` | for each event it reacts to, once committed, as a task of the runtime | `(trigger, fx, run)`, `trigger = { aggregate \| view, id, key, route, event, state, envelope }` | a promise, or a value |
-| `project` | for each key and route an event goes to, as it commits, one input at a time | `(input, run)`, `input = { key, route, source, event, state, envelope, position }` | nothing, or writes to the input's key, in order: `{ stream, event }` appends, `{ stream, events }` replaces what it appended for the input |
-| projection `rewrite` | for each input a rewrite changed or removed, in order per key, after views are rebuilt | `(rewritten, run)`, as `project`'s input with `before` and `after` for `event` | writes, as `project`'s |
+| `project` | as events commit, once per batch of a key's inputs, an input for each route an event goes to | `(inputs, run)`, each `{ key, route, source, event, state, envelope, position }` | nothing, or for each input its writes to the input's key, in order: `{ stream, event }` appends, `{ stream, events }` replaces what it appended for the input |
+| projection `rewrite` | once per batch of inputs a rewrite changed or removed, in order per key, after views are rebuilt | `(rewritten, run)`, each as `project`'s input with `before` and `after` for `event` | writes, as `project`'s |
 | projection `followsRewrites` | once per run | `(run)` | whether this run follows rewrites |
+| projection `batch` | once per run | `(run)` | the most inputs of one key a call is handed, rounded down and at least 1 (default 1). A batch is handed over full, or as the story step or host commit that gave it ends: nothing waits for one to fill, as upstream's Story platform ignores `wait` |
 | aggregate `invariants` | when a rewrite has refolded an instance | `(state)` | truthy when it holds |
 | rewrite `events` | for each stored event whose `_tag` is in `changes` | `(event, input, envelope)` | the event to store, or `null` to remove it |
 | compaction `rollup` | when an instance compacts | `(state, { id, version })` | the roll-up's events, which must fold back to the state |

@@ -143,8 +143,8 @@ impl Inner {
         Ok(())
     }
 
-    /// Apply what a run's inputs wrote, in order, up to where it stopped; or
-    /// fail the run with what stopped it (and say it).
+    /// Apply what a run's inputs wrote, in order; or fail it with what stopped
+    /// it, applying none of it, as upstream leaves a failed batch unprocessed.
     fn run_ended(
         &mut self,
         projection: &ProjectionSpec,
@@ -161,13 +161,11 @@ impl Inner {
                 return Err(defect);
             }
         };
-        let applied =
-            stopped.as_ref().map_or(shown.len(), |stopped| stopped.input.unwrap_or(shown.len()));
-        for (input, writes) in shown.iter().zip(writes).take(applied) {
-            let label = || input.label(&projection.name, key);
-            self.apply_writes(projection, key, input.given, writes, &label)?;
-        }
         let Some(Stopped { input, defect }) = stopped else {
+            for (input, writes) in shown.iter().zip(writes) {
+                let label = || input.label(&projection.name, key);
+                self.apply_writes(projection, key, input.given, writes, &label)?;
+            }
             return Ok(());
         };
         let task = input.map_or_else(

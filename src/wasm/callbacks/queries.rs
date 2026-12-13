@@ -39,7 +39,7 @@ pub(crate) fn take(def: &ModelDef, query: usize, run: &RunHandle) -> Result<Page
         }
         let what = format!("{what}'s {field}");
         let n = js::number(&value, &what).map_err(js::fault)?;
-        js::page_size(n, &what).map_err(js::fault)
+        js::size(n, &what).map_err(js::fault)
     };
     Ok(PageSizes {
         default: size("default", PageSizes::UPSTREAM.default)?,

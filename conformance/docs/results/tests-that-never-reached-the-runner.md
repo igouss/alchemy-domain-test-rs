@@ -104,7 +104,7 @@ and why the others cannot run on the Rust runtime.
 - **Projection.test.ts (6): 6 use InMemory; 1 has a mirror** ("refuses a second writer for one stream",
   refused by the model's `build`: tests/stories/failures/definitions.rs `a_declaration_lists_every_problem`, its
   row TwoWriters). Cannot run: "batches a key's inputs and
-  reads your own write with caughtUp" (projection batching: batch size and `waitMillis`), the 3 waits
+  reads your own write with caughtUp" (a batch held open by `waitMillis`, and `caughtUp`), the 3 waits
   (`waitsFor` through the projection, `caughtUp` over views, `caughtUp` on the story platform), and "serves
   a stream through an Api" (transport, and reading a stream by `list`, `read` and `tail`).
 - **Vault.test.ts (17): 7 use InMemory; 1 has a host mirror** ("a scheduled command is stored sealed",
@@ -126,7 +126,7 @@ and why the others cannot run on the Rust runtime.
   command middleware and its view reads. Apis are upstream's transport and are not ported. Story's third
   is a Schema check.
 - **Telemetry.test.ts (2): 1 uses InMemory; it cannot run.** "a batch that merges flows names each flow"
-  needs a manual InMemory host whose projection batches inputs from two flows (batching is not ported); "a
+  needs a manual InMemory host whose projection batches inputs from two flows (a batch held across commands is not ported); "a
   live read carries the caller's span" checks the WebSocket Api client's request.
 - **seam.test.ts (3):** checks of the switch itself.
 
@@ -146,8 +146,8 @@ kits `aggregate.handle`, `deliver`, `revise`, `rewrite`, `recall`, `deletes`, `b
 `rollup`, `reached`, `view.observe`, `apply`, `deliver`, `history`, `refold`, `revise`, `recall`,
 `projection.run`, `history`, `decision.reads`, `decide`, `policy.run`, plus `host.history` (a backfill
 plan). Beyond the stores, the switch needs upstream's WorkflowEngine (activities retried, steps replayed),
-key stores (`platform.keys` for `HostKeyStore`, behind `VaultLive`), projection batching (batch size and
-`waitMillis`), consumers that start behind their history (backfill), `import`, and the Api and `watch`
+key stores (`platform.keys` for `HostKeyStore`, behind `VaultLive`), projection batches held open by
+`waitMillis`, consumers that start behind their history (backfill), `import`, and the Api and `watch`
 transports. None of these is ported, so the switch is blocked: at best 27 of the 28 mirrored tests could pass on
 the port's host (the Vault one reads through the model's Api), and the other 38 would fail (among them that one,
 and the one mirrored in part: the port has no `PagedWithoutSuccess` to report).

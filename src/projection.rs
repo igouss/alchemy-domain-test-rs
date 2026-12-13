@@ -238,7 +238,8 @@ pub trait Projection: Block + Sized + 'static {
 /// }
 /// ```
 ///
-/// and one that implements it is declared `batches`:
+/// and one that implements it is declared `batches`; the compiler says so as
+/// a type mismatch on `Projection::Batches`, which means the flag is missing:
 ///
 /// ```compile_fail,E0271
 /// # use alchemy_domain_test::prelude::*;
@@ -265,8 +266,9 @@ pub trait Batches: Projection<Batches = Self> {
     /// End a run of inputs: write what it gathered from them.
     ///
     /// # Errors
-    /// A defect: the story fails with `a policy or projection failed`, and
-    /// the run builds the projection afresh before it hands it anything else.
+    /// A defect: the story fails with `a policy or projection failed`, none
+    /// of the run's stream writes land, and the run builds the projection
+    /// afresh before it hands it anything else.
     fn flush(&self) -> Result<(), Defect>;
 }
 

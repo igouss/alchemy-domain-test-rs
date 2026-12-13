@@ -210,12 +210,12 @@ pub(crate) fn nearest(value: &JsValue, what: &str) -> Result<i64, JsValue> {
     whole(number(value, what)?.round(), what)
 }
 
-/// A page size as upstream reads one: rounded down and at least 1 (the
-/// query then holds it to its own largest).
+/// A size as upstream reads one: rounded down and at least 1 (a page's,
+/// which the query then holds to its own largest, or a projection's batch).
 ///
 /// # Errors
-/// `INVALID`: `NaN`.
-pub(crate) fn page_size(n: f64, what: &str) -> Result<u32, JsValue> {
+/// `INVALID`: `NaN`, or a size `T` does not hold.
+pub(crate) fn size<T: TryFrom<i64>>(n: f64, what: &str) -> Result<T, JsValue> {
     whole(n.floor().clamp(1.0, f64::from(u32::MAX)), what)
 }
 

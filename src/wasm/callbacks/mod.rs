@@ -20,7 +20,7 @@ pub(crate) use decisions::{Answered, Deciding, decide_across, decision_reply};
 pub(crate) use keys::Keyed;
 pub(crate) use policies::{policy_keys, reacting};
 pub(crate) use projections::{
-    Projecting, Revised, Written, project, project_rewrite, projection_keys, rewrite_of,
+    Projecting, Revised, Written, batch_of, project, project_rewrite, projection_keys, rewrite_of,
 };
 pub(crate) use queries::{ask, page_of, take};
 pub(crate) use revisions::{archive, rewrite_event, rollup};

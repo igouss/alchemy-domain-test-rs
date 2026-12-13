@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { defineModel, runStory } from "../pkg/alchemy_domain_test_wasm.js";
 import { check } from "./harness.mjs";
 import { counters } from "./counters.mjs";
+import { recording } from "./telemetry.mjs";
 
 export const run = async () => {
   await check("a projection routes inputs to keys, writes a store and appends to its stream", async () => {
@@ -29,8 +30,10 @@ export const run = async () => {
           from: ["Counter", "Move"],
           on: ["Incremented", "Moved"],
           keyOf: { Moved: { out: (event) => event.from, in: (event) => event.to } },
-          project: ({ key, route, event, envelope, position }) => {
-            rows.push([key, route ?? null, event._tag, envelope.stream, envelope.seq, envelope.commandId, position]);
+          project: (inputs) => {
+            for (const { key, route, event, envelope, position } of inputs) {
+              rows.push([key, route ?? null, event._tag, envelope.stream, envelope.seq, envelope.commandId, position]);
+            }
           },
         },
         {
@@ -38,7 +41,7 @@ export const run = async () => {
           from: "Counter",
           on: ["Incremented"],
           writes: ["Card"],
-          project: ({ event, position }) => [{ stream: "Card", event: { _tag: "Total", total: event.total, n: position } }],
+          project: (inputs) => inputs.map(({ event, position }) => [{ stream: "Card", event: { _tag: "Total", total: event.total, n: position } }]),
         },
       ],
     });
@@ -76,6 +79,77 @@ export const run = async () => {
     );
   });
 
+  await check("a projection is handed a batch of a key's inputs in one call, as many as its run's batch says, and a call that throws fails its run", async () => {
+    const calls = [];
+    const lines = (batch, answer) =>
+      defineModel({
+        name: "Lines",
+        aggregates: [
+          {
+            name: "Account",
+            initial: {},
+            commands: ["DepositAll"],
+            keyOf: (command) => command.id,
+            decide: { DepositAll: (_, { amounts }) => amounts.map((amount) => ({ _tag: "Deposited", amount })) },
+            evolve: { Deposited: (state) => state },
+          },
+        ],
+        streams: [{ name: "Line" }],
+        // It changes the second and the third deposit.
+        rewrites: [{ name: "Tenfold", aggregate: "Account", changes: ["Deposited"], events: (event) => ({ ...event, amount: [2, 3].includes(event.amount) ? event.amount * 10 : event.amount }) }],
+        projections: [
+          {
+            name: "Lines",
+            from: "Account",
+            writes: ["Line"],
+            ...(batch === undefined ? {} : { batch }),
+            project: (inputs) => {
+              calls.push(["project", inputs.map(({ position }) => position)]);
+              if (inputs.some(({ event }) => event.amount < 0)) throw new Error("a negative amount");
+              if (answer !== undefined) return answer(inputs);
+              return inputs.map(({ event }) => [{ stream: "Line", event: { _tag: "Line", amount: event.amount } }]);
+            },
+            rewrite: (inputs) => {
+              calls.push(["rewrite", inputs.map(({ position }) => position)]);
+              return inputs.map(({ after }) => [{ stream: "Line", events: [{ _tag: "Line", amount: after.amount }] }]);
+            },
+          },
+        ],
+      });
+    const line = (amount) => ({ _tag: "Line", amount });
+    const steps = [
+      { _tag: "When", command: { _tag: "DepositAll", id: "a-1", amounts: [1, 2, 3, 4] } },
+      { _tag: "Then", aggregate: "Account", id: "a-1", events: [1, 2, 3, 4].map((amount) => ({ _tag: "Deposited", amount })) },
+      { _tag: "Rewrite", aggregate: "Account", id: "a-1", rewrite: "Tenfold", input: { _tag: "Tenfold" } },
+      // Each input's writes are its own, in one call or in one each: a rewrite replaces those of the inputs it changed.
+      { _tag: "Streamed", stream: "Line", key: "a-1", events: [1, 20, 30, 4].map(line) },
+    ];
+    const { tracer, meter, named } = recording();
+    assert.deepEqual(await runStory(lines((run) => 3), { tracer, meter }, steps), { ok: true });
+    assert.deepEqual(calls.splice(0), [["project", [1, 2, 3]], ["project", [4]], ["rewrite", [5, 6]]]);
+    assert.deepEqual(named("Domain.projection Lines").map((span) => span.attributes["domain.batch"]), [3, 1, 2]);
+    assert.deepEqual(await runStory(lines(undefined), {}, steps), { ok: true });
+    assert.deepEqual(calls.splice(0), [["project", [1]], ["project", [2]], ["project", [3]], ["project", [4]], ["rewrite", [5]], ["rewrite", [6]]]);
+    // A batch is at least 1, as upstream takes one.
+    assert.deepEqual(await runStory(lines(() => 0), {}, steps.slice(0, 2)), { ok: true });
+    assert.deepEqual(calls.splice(0), [[1], [2], [3], [4]].map((at) => ["project", at]));
+    // A call that throws fails its whole run; a run of one input names it.
+    const negative = [{ _tag: "When", command: { _tag: "DepositAll", id: "a-1", amounts: [1, -2] } }];
+    const alone = await runStory(lines(undefined), {}, negative);
+    assert.equal(alone.failure.reason, "a policy or projection failed: projection Lines ← Deposited (Account/a-1#2) died: Error: a negative amount");
+    const failed = await runStory(lines(() => 3), {}, [{ _tag: "When", command: { _tag: "DepositAll", id: "a-1", amounts: [1, -2, 3] } }]);
+    assert.equal(failed.failure.reason, "a policy or projection failed: projection Lines [a-1] ← flush (3 inputs) died: Error: a negative amount");
+    // A batch that throws, and an answer that is not one write list per input, are the binding's refusals.
+    await assert.rejects(
+      runStory(lines(() => { throw new Error("no size"); }), {}, steps.slice(0, 1)),
+      (error) => error.code === "CALLBACK" && error.message === "Lines.batch threw: Error: no size",
+    );
+    await assert.rejects(
+      runStory(lines(() => 3, () => []), {}, steps.slice(0, 1)),
+      (error) => error.code === "INVALID" && error.message === "Lines.project answered the writes of 0 inputs for a run of 3",
+    );
+  });
+
   await check("a query pages rows at the sizes its run's take gives, answers one result, and refuses who its handler refuses", async () => {
     // Written idempotently: every story of the model writes the same table.
     const table = new Map();
@@ -83,7 +157,7 @@ export const run = async () => {
       ...counters,
       policies: [],
       build: () => ({ take: { default: 2, max: 3 } }),
-      projections: [{ name: "Rows", from: "Counter", on: ["Incremented"], project: ({ key, event, envelope }) => void table.set(envelope.stream + ":" + envelope.seq, { id: envelope.stream + ":" + envelope.seq, key, by: event.by }) }],
+      projections: [{ name: "Rows", from: "Counter", on: ["Incremented"], project: (inputs) => { for (const { key, event, envelope } of inputs) table.set(envelope.stream + ":" + envelope.seq, { id: envelope.stream + ":" + envelope.seq, key, by: event.by }); } }],
       queries: [
         {
           name: "Movements",

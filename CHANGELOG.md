@@ -63,6 +63,7 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
 ### The JavaScript binding (feature `wasm`)
 
 - It defines models at run time, to run upstream's own tests against this runtime ([conformance/README.md](conformance/README.md)).
+- A projection's `project` and `rewrite` are handed a batch of one key's inputs in one call, as many as its run's `batch` says.
 
 ### Examples
 

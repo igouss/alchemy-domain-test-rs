@@ -48,8 +48,8 @@ export const run = async () => {
           from: ["Account"],
           on: ["Deposited"],
           writes: ["Card"],
-          project: ({ event }) => [{ stream: "Card", event: { _tag: "Moved", balance: event.balance } }],
-          rewrite: ({ after }) => [{ stream: "Card", events: after === undefined ? [] : [{ _tag: "Moved", balance: after.balance }] }],
+          project: (inputs) => inputs.map(({ event }) => [{ stream: "Card", event: { _tag: "Moved", balance: event.balance } }]),
+          rewrite: (inputs) => inputs.map(({ after }) => [{ stream: "Card", events: after === undefined ? [] : [{ _tag: "Moved", balance: after.balance }] }]),
         },
       ],
       policies: [
@@ -156,14 +156,14 @@ export const run = async () => {
       ...accounts,
       projections: accounts.projections.map((projection) => ({
         ...projection,
-        project: ({ event }) => [
+        project: (inputs) => inputs.map(({ event }) => [
           { stream: "Card", event: moved(event.balance, "draft") },
           { stream: "Card", events: [moved(event.balance)] },
-        ],
-        rewrite: ({ after }) => [
+        ]),
+        rewrite: (inputs) => inputs.map(({ after }) => [
           { stream: "Card", events: [moved(after.balance)] },
           { stream: "Card", event: moved(after.balance, "restated") },
-        ],
+        ]),
       })),
     });
     const written = await runStory(bothWays, {}, [
@@ -186,9 +186,14 @@ export const run = async () => {
           from: ["Account"],
           on: ["Deposited"],
           keyOf: { Deposited: { src: (event) => event.from, dst: (event) => event.to } },
-          project: ({ key, route, position }) => void handed.push(`project ${key}/${route} @${position}`),
-          rewrite: ({ key, route, position, before, after }) =>
-            void handed.push(`rewrite ${key}/${route} @${position} ${before ? "had" : "-"}/${after ? "has" : "-"}`),
+          project: (inputs) => {
+            for (const { key, route, position } of inputs) handed.push(`project ${key}/${route} @${position}`);
+          },
+          rewrite: (inputs) => {
+            for (const { key, route, position, before, after } of inputs) {
+              handed.push(`rewrite ${key}/${route} @${position} ${before ? "had" : "-"}/${after ? "has" : "-"}`);
+            }
+          },
         },
       ],
       rewrites: [

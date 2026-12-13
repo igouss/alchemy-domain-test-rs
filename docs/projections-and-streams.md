@@ -105,8 +105,8 @@ A batch holds what one step gave a key (a command's events, a `given`'s, a rewri
 over as its step ends, a host and `Verify` as the deliveries of each commit end, and a stream read, a query, a rewrite, a compaction and a clock
 move hand over what is held first, so they see it written. Upstream's `wait`, which holds a batch open for later
 commands, is [planned](not-ported-planned.md). <!-- test: tests/runs/batches.rs::nothing_is_held_past_the_step_that_gave_it --> <!-- test: tests/runs/batches.rs::a_host_never_holds_a_batch --> <!-- test: tests/runs/batches.rs::a_policy_that_reads_a_stream_reads_what_is_held_written --> <!-- test: tests/runs/batches.rs::a_rewrite_hands_over_what_is_held_first -->
-An `Err` from `flush` fails the batch's run, as `projection Tallies [t-1] ← flush (2 inputs) died: ..`, and the
-projection is built afresh from its factory. <!-- test: tests/runs/batches.rs::a_failing_flush_fails_the_story --> <!-- test: tests/runs/batches.rs::a_projection_whose_batch_failed_is_built_afresh -->
+An `Err` from `flush` fails the batch's run, as `projection Tallies [t-1] ← flush (2 inputs) died: ..`, none of
+the run's stream writes land, and the projection is built afresh from its factory. <!-- test: tests/runs/batches.rs::a_failing_flush_fails_the_story --> <!-- test: tests/runs/batches.rs::a_run_that_failed_writes_none_of_its_stream_entries --> <!-- test: tests/runs/batches.rs::a_projection_whose_batch_failed_is_built_afresh -->
 
 ### A store per run
 
