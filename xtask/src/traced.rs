@@ -3,8 +3,9 @@
 
 use crate::docs::joined;
 use crate::gates::test_runs;
+use crate::process::logs;
 use crate::rules::{Found, has_extension, manifest};
-use crate::{Fallible, root, state_dir};
+use crate::{Fallible, root};
 use std::collections::BTreeSet;
 use std::path::Path;
 use std::time::SystemTime;
@@ -32,7 +33,7 @@ impl Listed {
         let (tests, doctests, blocks) = (BTreeSet::new(), BTreeSet::new(), BTreeSet::new());
         let mut listed = Listed { tests, doctests, blocks, packages: packages()? };
         for tests in test_runs() {
-            let path = state_dir()?.join(format!("logs/{}.log", tests.check));
+            let path = logs()?.join(format!("{}.log", tests.check));
             if std::fs::metadata(&path)?.modified()? < start {
                 return Err(format!("{} is older than this run", path.display()).into());
             }

@@ -36,6 +36,14 @@ pub(crate) fn manifest(path: &str) -> Fallible<DocumentMut> {
     Ok(text.parse::<DocumentMut>().map_err(|error| format!("{path}: {error}"))?)
 }
 
+/// The text at `keys`, a table's path then its key, of the TOML file `path`.
+pub(crate) fn text_at(path: &str, keys: &[&str]) -> Fallible<String> {
+    let doc = manifest(path)?;
+    let item = keys.iter().fold(doc.as_item(), |item, key| item.get(key).unwrap_or(&Item::None));
+    let text = item.as_str().ok_or_else(|| format!("{path} has no text at {}", keys.join(".")))?;
+    Ok(text.to_string())
+}
+
 /// Each member's manifest, and the root's: its `[lints]` is exactly `workspace = true`. And no
 /// lint in `[workspace.lints]` is at `allow`.
 pub(crate) fn lint_tables() -> Fallible<Found> {

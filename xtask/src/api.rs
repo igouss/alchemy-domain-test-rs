@@ -6,7 +6,7 @@
 mod homes;
 
 use crate::expected::{self, Expected};
-use crate::gates::Outcome;
+use crate::outcome::Outcome;
 use crate::process::{cargo, read};
 use crate::reach;
 use crate::rules::Found;

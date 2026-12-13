@@ -15,7 +15,7 @@
 //! refused: written as `//` lines, it is counted.
 
 use crate::expected::{self, Expected};
-use crate::gates::Outcome;
+use crate::outcome::Outcome;
 use crate::rules::{Found, has_extension};
 use crate::{Fallible, root};
 use std::collections::BTreeMap;

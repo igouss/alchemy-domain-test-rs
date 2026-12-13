@@ -2,87 +2,54 @@
 //! on a line of its own, and last `GATES: PASS (tier)` or `GATES: FAIL (the failed checks)`.
 
 use crate::expected::{self, Expected};
+use crate::outcome::{Gate, Outcome};
 use crate::process::{cargo, command, logged};
 use crate::rules::{self, Found};
 use crate::traced::Listed;
 use crate::tree::{Snapshot, mark_passed};
 use crate::{
-    Fallible, Tier, api, comments, derived, docs, examples, refusals, say, target_dir, traced,
-    typed_errors, upstream, wasm,
+    Fallible, Tier, api, comments, copies, derived, docs, examples, refusals, say, target_dir,
+    traced, typed_errors, upstream, wasm,
 };
 use std::process::Command;
 use std::time::SystemTime;
-use toml_edit::Item;
 
-/// What a check decided, and what to say of it.
-pub(crate) struct Outcome {
-    pub(crate) passed: bool,
-    pub(crate) detail: String,
-    /// Each problem it found, said under its line.
-    pub(crate) problems: Found,
-}
-
-impl Outcome {
-    pub(crate) fn of(passed: bool, detail: impl Into<String>) -> Outcome {
-        Outcome { passed, detail: detail.into(), problems: Found::new() }
-    }
-
-    /// Passed when it found nothing; `kind` says what kind of barrier it is.
-    pub(crate) fn found(problems: Found, kind: &str) -> Outcome {
-        let detail = match problems.len() {
-            0 => format!("ok ({kind})"),
-            n => format!("{n} found ({kind})"),
-        };
-        Outcome { passed: problems.is_empty(), detail, problems }
-    }
-}
-
-/// The checks that failed so far.
-#[derive(Default)]
-pub(crate) struct Gate {
-    failed: Vec<String>,
-}
-
-impl Gate {
-    /// Says how the check `name` ended. A check that could not run (its command could not be
-    /// started, a file it reads is missing) failed.
-    pub(crate) fn record(&mut self, name: &str, outcome: Fallible<Outcome>) -> Fallible<()> {
-        let outcome =
-            outcome.unwrap_or_else(|error| Outcome::of(false, format!("could not run: {error}")));
-        say(format!("{name}: {}", outcome.detail))?;
-        for problem in &outcome.problems {
-            say(format!("  {problem}"))?;
-        }
-        if !outcome.passed {
-            self.failed.push(name.to_string());
-        }
-        Ok(())
-    }
-}
-
-/// Runs every check of `tier`, then says the verdict: the last line, whatever went wrong, as an
-/// error that stopped the run (a file that cannot be read, git that cannot be run) fails it.
+/// Runs every check of `tier` on the tree as it is, then says the verdict: the last line. Whatever
+/// went wrong, as an error that stopped the run (a file that cannot be read), fails it; one before
+/// the run knows its tree (the files cannot be listed, git cannot be run) ends it unsaid.
 pub(crate) fn run(tier: Tier) -> Fallible<bool> {
-    let mut gate = Gate::default();
-    if let Err(error) = check(tier, &mut gate) {
+    let (files, start) = match setup() {
+        Ok(ready) => ready,
+        Err(error) => {
+            say(format!("setup: {error}"))?;
+            say("GATES: FAIL (setup)")?;
+            return Ok(false);
+        }
+    };
+    let mut gate = Gate::on(start.tree.clone());
+    if let Err(error) = check(tier, &files, &start, &mut gate) {
         gate.record("run", Err(error))?;
     }
-    if gate.failed.is_empty() {
+    if gate.failed().is_empty() {
         say(format!("GATES: PASS ({})", tier.name()))?;
         Ok(true)
     } else {
-        say(format!("GATES: FAIL ({})", gate.failed.join(" ")))?;
+        say(format!("GATES: FAIL ({})", gate.failed().join(" ")))?;
         Ok(false)
     }
 }
 
-/// Each check in order, each one's line said as it ends; on a full pass, the stamp.
-fn check(tier: Tier, gate: &mut Gate) -> Fallible<()> {
-    let started = SystemTime::now();
+fn setup() -> Fallible<(Vec<String>, Snapshot)> {
     let files = rules::files()?;
     say(format!("lines: {}", rules::line_counts(&files)?))?;
     let start = Snapshot::take()?;
     say(format!("tree: {}", start.tree))?;
+    Ok((files, start))
+}
+
+/// Each check in order on `files`, each one's line said as it ends; on a full pass, the stamp.
+fn check(tier: Tier, files: &[String], start: &Snapshot, gate: &mut Gate) -> Fallible<()> {
+    let started = SystemTime::now();
     if tier == Tier::Full {
         let upstream = wasm::upstream();
         let ready = upstream.passed;
@@ -94,13 +61,13 @@ fn check(tier: Tier, gate: &mut Gate) -> Fallible<()> {
     gate.record("lint-tables", rules::lint_tables().map(|found| Outcome::found(found, "SOUND")))?;
     gate.record(
         "lint-config",
-        rules::lint_config(&files).map(|found| Outcome::found(found, "SOUND")),
+        rules::lint_config(files).map(|found| Outcome::found(found, "SOUND")),
     )?;
-    gate.record("size", rules::sizes(&files).map(|found| Outcome::found(found, "SOUND")))?;
+    gate.record("size", rules::sizes(files).map(|found| Outcome::found(found, "SOUND")))?;
     gate.record("home-paths", home_paths())?;
     gate.record(
         "tripwire",
-        rules::tripwire(&files).map(|(found, rs, toml)| {
+        rules::tripwire(files).map(|(found, rs, toml)| {
             let mut outcome = Outcome::found(found, "TRIPWIRE");
             outcome.detail = format!("rs={rs} toml={toml}: {}", outcome.detail);
             outcome
@@ -109,7 +76,7 @@ fn check(tier: Tier, gate: &mut Gate) -> Fallible<()> {
     gate.record("typed-errors", typed_errors())?;
     gate.record(
         "guide-sizes",
-        docs::sizes(&files).map(|(found, under, counts)| {
+        docs::sizes(files).map(|(found, under, counts)| {
             let mut outcome = counted(found, counts.guides, "guides", "SOUND");
             let named: Vec<String> =
                 docs::NOT_GUIDES.iter().map(|(path, why)| format!("{path}: {why}")).collect();
@@ -123,13 +90,14 @@ fn check(tier: Tier, gate: &mut Gate) -> Fallible<()> {
             outcome
         }),
     )?;
-    gate.record("comments", comments::check(&files))?;
+    gate.record("copies", copied())?;
+    gate.record("comments", comments::check(files))?;
     gate.record("fmt", plain("fmt", ["fmt", "--all", "--check"]))?;
     for tests in test_runs() {
         gate.record(&tests.check, cargo([]).and_then(|cargo| test(&tests, cargo)))?;
     }
     gate.record("refusals", refused())?;
-    on_the_logs(&files, started, gate)?;
+    on_the_logs(files, started, gate)?;
     for features in &FEATURES {
         let name = features.check("clippy");
         gate.record(&name, clippy_forbidding(&name, features))?;
@@ -149,7 +117,7 @@ fn check(tier: Tier, gate: &mut Gate) -> Fallible<()> {
         if wasm::run(gate)? {
             gate.record(
                 "traced",
-                upstream::traced(&files, started).map(|(found, counts)| {
+                upstream::traced(files, started).map(|(found, counts)| {
                     let mut outcome = Outcome::found(found, "SOUND");
                     outcome.detail = format!("{counts}: {}", outcome.detail);
                     outcome
@@ -162,10 +130,10 @@ fn check(tier: Tier, gate: &mut Gate) -> Fallible<()> {
         say("wasm+conformance: skipped (fast tier)")?;
     }
     let end = Snapshot::take()?;
-    let unchanged = end == start;
+    let unchanged = end == *start;
     let detail = if unchanged { "ok".to_string() } else { format!("the tree is {} now", end.tree) };
     gate.record("tree-unchanged", Ok(Outcome::of(unchanged, detail)))?;
-    if tier == Tier::Full && gate.failed.is_empty() {
+    if tier == Tier::Full && gate.failed().is_empty() {
         let stamped =
             mark_passed(&start.tree).map(|()| Outcome::of(true, format!("ok ({})", start.tree)));
         gate.record("stamp", stamped)?;
@@ -223,7 +191,15 @@ pub(crate) fn home_paths() -> Fallible<Outcome> {
 
 /// The refusals' fixtures, each refused as kept.
 pub(crate) fn refused() -> Fallible<Outcome> {
-    refusals::check().map(|(found, fixtures)| counted(found, fixtures, "fixtures", "SOUND"))
+    refusals::check().map(|(found, logs, fixtures)| Outcome {
+        evidence: logs,
+        ..counted(found, fixtures, "fixtures", "SOUND")
+    })
+}
+
+/// Each copy a guide keeps by hand, as what it copies has it.
+pub(crate) fn copied() -> Fallible<Outcome> {
+    copies::check().map(|(found, copies)| counted(found, copies, "copies", "SOUND"))
 }
 
 /// `cargo xtask <check>`: one check alone, its lines as the gate says them.
@@ -231,11 +207,12 @@ pub(crate) fn alone(name: &'static str, outcome: Fallible<Outcome>) -> Fallible<
     checked(|gate| gate.record(name, outcome))
 }
 
-/// Whether the checks `run` records passed, their lines said as the gate says them.
+/// Whether the checks `run` records passed, on the tree as it is, their lines said as the gate
+/// says them.
 pub(crate) fn checked(run: impl FnOnce(&mut Gate) -> Fallible<()>) -> Fallible<bool> {
-    let mut gate = Gate::default();
+    let mut gate = Gate::on(Snapshot::take()?.tree);
     run(&mut gate)?;
-    Ok(gate.failed.is_empty())
+    Ok(gate.failed().is_empty())
 }
 
 /// A check's outcome, with how many things it checked.
@@ -248,7 +225,7 @@ fn counted(found: Found, checked: usize, what: &str, kind: &str) -> Outcome {
 /// A cargo command whose exit code is its outcome.
 fn plain<'a>(name: &str, args: impl IntoIterator<Item = &'a str>) -> Fallible<Outcome> {
     let ran = logged(name, cargo(args)?)?;
-    Ok(Outcome::of(ran.succeeded(), ran.exit()))
+    Ok(ran.outcome(ran.succeeded(), ran.exit()))
 }
 
 /// A set of the main crate's features the workspace is tested, linted and documented with, each
@@ -331,17 +308,17 @@ pub(crate) fn on_msrv(gate: &mut Gate) -> Fallible<()> {
     Ok(())
 }
 
-/// Cargo on the toolchain `rust-version` names (`rustup run 1.95 cargo`), building in
+/// Where the root manifest names the oldest toolchain the published crates support.
+pub(crate) const RUST_VERSION: [&str; 3] = ["workspace", "package", "rust-version"];
+
+/// Cargo on the toolchain `rust-version` names (`rustup run <rust-version> cargo`), building in
 /// `target/msrv` so it never invalidates the main build, with no `RUSTC` or `RUSTDOC` that would
 /// name another toolchain's.
 fn msrv_cargo() -> Fallible<Command> {
-    let root = rules::manifest("Cargo.toml")?;
-    let package = root.get("workspace").and_then(|workspace| workspace.get("package"));
-    let version = package.and_then(|package| package.get("rust-version")).and_then(Item::as_str);
-    let version = version.ok_or("Cargo.toml has no [workspace.package] rust-version")?;
+    let version = rules::text_at("Cargo.toml", &RUST_VERSION)?;
     let mut cargo = command("rustup")?;
     cargo
-        .args(["run", version, "cargo"])
+        .args(["run", version.as_str(), "cargo"])
         .env("CARGO_TARGET_DIR", target_dir()?.join("msrv"))
         .env_remove("RUSTC")
         .env_remove("RUSTDOC");
@@ -365,7 +342,7 @@ fn test(tests: &Tests, mut cargo: Command) -> Fallible<Outcome> {
     }
     let [passed, failed, ignored] = sums;
     let pinned = Expected::read()?.count(&["tests", tests.key])?;
-    let mut outcome = Outcome::of(
+    let mut outcome = ran.outcome(
         ran.succeeded(),
         format!("{} {passed} passed {failed} failed {ignored} ignored", ran.exit()),
     );
@@ -385,9 +362,10 @@ fn test(tests: &Tests, mut cargo: Command) -> Fallible<Outcome> {
 const WASM: &str = "alchemy-domain-test-wasm";
 
 /// Cargo's arguments that pick the wasm binding: the main crate with its feature `wasm`, and its
-/// cdylib with `testPanic`. wasm-bindgen 0.2.130 expands its `extern "C"` import blocks with an
-/// allow of `clippy::all`, `clippy::nursery`, `clippy::pedantic` and `clippy::restriction`, which
-/// a forbidden clippy lint refuses (E0453): the binding is linted at the workspace's `deny`.
+/// cdylib with `testPanic`. The wasm-bindgen Cargo.toml pins expands its `extern "C"` import
+/// blocks with an allow of `clippy::all`, `clippy::nursery`, `clippy::pedantic` and
+/// `clippy::restriction`, which a forbidden clippy lint refuses (E0453): the binding is linted at
+/// the workspace's `deny`.
 const BINDING: [&str; 6] = [
     "--package",
     "alchemy-domain-test",
@@ -416,7 +394,7 @@ fn clippy_forbidding(name: &str, features: &Features) -> Fallible<Outcome> {
 fn clippy(name: &str, args: &[&str]) -> Fallible<Outcome> {
     let ran = logged(name, cargo(["clippy", "-j4"].iter().chain(args).copied())?)?;
     let warnings = ran.output()?.lines().filter(|line| line.starts_with("warning")).count();
-    Ok(Outcome::of(ran.succeeded() && warnings == 0, format!("{} warnings={warnings}", ran.exit())))
+    Ok(ran.outcome(ran.succeeded() && warnings == 0, format!("{} warnings={warnings}", ran.exit())))
 }
 
 /// The docs of the packages `args` picks, any rustdoc warning an error.
@@ -424,5 +402,5 @@ fn doc(name: &str, args: &[&str]) -> Fallible<Outcome> {
     let mut doc = cargo([&["doc", "-j4", "--no-deps"][..], args].concat())?;
     doc.env("RUSTDOCFLAGS", "-D warnings");
     let ran = logged(name, doc)?;
-    Ok(Outcome::of(ran.succeeded(), ran.exit()))
+    Ok(ran.outcome(ran.succeeded(), ran.exit()))
 }

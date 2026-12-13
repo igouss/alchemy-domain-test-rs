@@ -1,6 +1,7 @@
 //! The commands the gates run: one at a time, from the workspace's root, each one's output in a
 //! log of its own, with nothing in the environment that could relax a lint.
 
+use crate::outcome::Outcome;
 use crate::{Fallible, root, state_dir};
 use std::ffi::OsStr;
 use std::fs::File;
@@ -24,13 +25,19 @@ impl Ran {
         Ok(std::fs::read_to_string(&self.log)?)
     }
 
-    /// `exit 0`, `exit 101`, or `killed`, with the log's path when it failed.
+    /// `exit 0`, `exit 101`, or `killed`.
     pub(crate) fn exit(&self) -> String {
         match self.code {
-            Some(0) => "exit 0".to_string(),
-            Some(code) => format!("exit {code} (see {})", self.log.display()),
-            None => format!("killed (see {})", self.log.display()),
+            Some(code) => format!("exit {code}"),
+            None => "killed".to_string(),
         }
+    }
+
+    /// What the check that ran it decided, its log the evidence the gate keeps if it failed.
+    pub(crate) fn outcome(&self, passed: bool, detail: impl Into<String>) -> Outcome {
+        let mut outcome = Outcome::of(passed, detail);
+        outcome.evidence.push(self.log.clone());
+        outcome
     }
 }
 
@@ -60,11 +67,16 @@ pub(crate) fn cargo<'a>(args: impl IntoIterator<Item = &'a str>) -> Fallible<Com
     Ok(cargo)
 }
 
-/// Runs `command` to its end, its output in `target/xtask/logs/<name>.log`.
-pub(crate) fn logged(name: &str, mut command: Command) -> Fallible<Ran> {
+pub(crate) fn logs() -> Fallible<PathBuf> {
     let logs = state_dir()?.join("logs");
     std::fs::create_dir_all(&logs)?;
-    let log = logs.join(format!("{name}.log"));
+    Ok(logs)
+}
+
+/// Runs `command` to its end, its output in `target/xtask/logs/<name>.log`, where the next run of
+/// the same name writes its own.
+pub(crate) fn logged(name: &str, mut command: Command) -> Fallible<Ran> {
+    let log = logs()?.join(format!("{name}.log"));
     let out = File::create(&log)?;
     let err = out.try_clone()?;
     let status = command.stdin(Stdio::null()).stdout(out).stderr(err).status()?;

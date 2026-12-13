@@ -3,10 +3,10 @@
 //! checked against a build this run did not make.
 
 use crate::expected::Expected;
-use crate::gates::{Gate, Outcome};
+use crate::outcome::{Gate, Outcome};
 use crate::process::{command, logged, read};
 use crate::{Fallible, root, say};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 /// The full tier's first check: `ALCHEMY_REPO` names upstream's checkout, which the conformance run
@@ -87,10 +87,10 @@ fn build(start: SystemTime) -> Fallible<Outcome> {
         }
     }
     let passed = ran.succeeded() && built == 2 && fresh == 2 && stale == 0;
-    Ok(Outcome::of(passed, format!("{} built={built} fresh={fresh} stale={stale}", ran.exit())))
+    Ok(ran.outcome(passed, format!("{} built={built} fresh={fresh} stale={stale}", ran.exit())))
 }
 
-/// wasm/smoke.mjs: it exits 0, and its last count (`57 passed, 0 failed`) is the expected one.
+/// wasm/smoke.mjs: it exits 0, and its last count (`N passed, M failed`) is the expected one.
 fn smoke(wanted: &str) -> Fallible<Outcome> {
     let mut node = command("node")?;
     node.arg("wasm/smoke.mjs");
@@ -100,11 +100,12 @@ fn smoke(wanted: &str) -> Fallible<Outcome> {
         output.lines().rev().find(|line| line.contains(" passed, ") && line.ends_with(" failed"));
     let counted = counted.unwrap_or("no count");
     let passed = ran.succeeded() && counted == wanted;
-    Ok(Outcome::of(passed, format!("{} {counted} (expected {wanted})", ran.exit())))
+    Ok(ran.outcome(passed, format!("{} {counted} (expected {wanted})", ran.exit())))
 }
 
 /// `npm run report:wasm` in conformance/: it exits 0, both of its results files are newer than
-/// `start`, and scripts/count-wasm.mjs counts what is expected.
+/// `start`, and scripts/count-wasm.mjs counts what is expected. Its evidence is its log and the
+/// results, report and log it wrote in conformance/results/.
 fn conformance(start: SystemTime, wanted: &str) -> Fallible<Outcome> {
     let mut npm = command("npm")?;
     npm.current_dir(root()?.join("conformance")).args([
@@ -122,7 +123,22 @@ fn conformance(start: SystemTime, wanted: &str) -> Fallible<Outcome> {
     let passed = ran.succeeded() && fresh == RESULTS.len() && counted == wanted;
     let detail =
         format!("{} fresh={fresh}/{} {counted} (expected {wanted})", ran.exit(), RESULTS.len());
-    Ok(Outcome::of(passed, detail))
+    let mut outcome = ran.outcome(passed, detail);
+    outcome.evidence.extend(written(start)?);
+    Ok(outcome)
+}
+
+/// The results, reports and logs of conformance/results/ newer than `start`.
+fn written(start: SystemTime) -> Fallible<Vec<PathBuf>> {
+    let mut written = Vec::new();
+    for entry in std::fs::read_dir(root()?.join("conformance/results"))? {
+        let path = entry?.path();
+        let kind = path.extension().and_then(|ext| ext.to_str());
+        if matches!(kind, Some("json" | "md" | "log")) && newer(&path, start)? {
+            written.push(path);
+        }
+    }
+    Ok(written)
 }
 
 /// The files of conformance/results/ a run writes.

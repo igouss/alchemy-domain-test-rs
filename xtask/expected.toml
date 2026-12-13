@@ -102,14 +102,14 @@ derive = 43
 wasm = 1
 examples = 4
 tests = 1360
-xtask = 561
+xtask = 596
 
 # Each guide's size in bytes (xtask/README.md says which files are guides): a guide holds what the
 # code cannot say, so one that grows raises its pin here, by hand, in the same commit; one that shrinks
 # passes, and the gate says to lower its pin.
 [guides]
-"CONTRIBUTING.md" = 4517
-"README.md" = 6820
+"CONTRIBUTING.md" = 4737
+"README.md" = 6816
 "conformance/README.md" = 3594
 "conformance/docs/how-it-is-wired.md" = 3030
 "conformance/docs/how-the-shim-works.md" = 4597
@@ -126,7 +126,7 @@ xtask = 561
 "docs/prover/design-of-the-explorer.md" = 4231
 "docs/prover/how-it-relates-to-verify.md" = 1406
 "docs/prover/lock-files.md" = 2058
-"docs/prover/measured-timings.md" = 996
+"docs/prover/measured-timings.md" = 970
 "docs/proving-rules.md" = 7069
 "docs/queries.md" = 4663
 "docs/rewrites-and-compactions.md" = 5105
@@ -148,5 +148,5 @@ xtask = 561
 "wasm/docs/the-api/fx.md" = 1057
 "wasm/docs/the-api/run-story.md" = 2272
 "wasm/docs/the-api/telemetry.md" = 2528
-"xtask/README.md" = 8880
+"xtask/README.md" = 9667
 "xtask/traced.md" = 4549

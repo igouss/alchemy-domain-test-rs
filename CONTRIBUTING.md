@@ -8,19 +8,21 @@ cargo xtask gates full     # and the tests on the MSRV toolchain, the wasm build
 ```
 
 Each check prints one line, and the last says `GATES: PASS (tier)` or `GATES: FAIL (the checks that failed)`; each
-command's output is in `target/xtask/logs/<check>.log`. The gate runs one heavy command at a time, cargo with four
-jobs and vitest with two workers, so it fits a laptop. CI (`.github/workflows/ci.yml`) runs the full tier.
+command's output is in `target/xtask/logs/<check>.log`, which the next run overwrites. When a check fails, read the
+logs its line names: they are kept in `target/xtask/logs/failed/<tree>-<n>/`, a new `n` for each failing run of a
+tree. The gate runs one heavy command at a time, cargo with four jobs and vitest with two workers, so it fits a
+laptop. CI (`.github/workflows/ci.yml`) runs the full tier.
 
 The full tier needs what CI installs: the MSRV toolchain (`rust-version` in the root `Cargo.toml`), the
 `wasm32-unknown-unknown` target, `wasm-bindgen-cli` at the version `[workspace.dependencies]` pins, Node with
 `npm install` run in `conformance/`, and upstream's checkout where `ALCHEMY_REPO` points (see
 [conformance/README.md](conformance/README.md)); without it the full tier fails at its first check, `upstream`,
-before it builds anything. Every tier needs `cargo-public-api` 0.52.0 and the nightly CI pins
-(`nightly-2026-12-11`) for rustdoc's JSON: another nightly can render the API snapshots differently.
+before it builds anything. Every tier needs `cargo-public-api` 0.52.0 and the nightly CI
+pins (`nightly-2026-12-11`) for rustdoc's JSON: another nightly can render the API snapshots differently.
 
 `cargo xtask public-api --update` rewrites the API snapshots after a deliberate change; the pins in
-`xtask/expected.toml` are edited by hand. `cargo xtask` with a check's name (`public-api`, `refusals`,
-`derive-paths`, `comments`, `test-msrv`) runs that check alone.
+`xtask/expected.toml` are edited by hand. `cargo xtask` with a check's name (`public-api`, `refusals`, `derive-paths`,
+`typed-errors`, `home-paths`, `copies`, `comments`, `test-msrv`) runs that check alone.
 
 ## The pre-commit hook
 

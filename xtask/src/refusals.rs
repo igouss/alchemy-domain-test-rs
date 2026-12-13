@@ -12,12 +12,14 @@ use std::path::{Path, PathBuf};
 const FIXTURES: &str = "xtask/refusals";
 
 /// Each fixture that compiles, whose error is not the one kept beside it in `<fixture>.expected`, or
-/// whose output holds a line of its `<fixture>.forbids`; and how many fixtures there are.
-pub(crate) fn check() -> Fallible<(Found, usize)> {
+/// whose output holds a line of its `<fixture>.forbids`; the logs of those fixtures; and how many
+/// fixtures there are.
+pub(crate) fn check() -> Fallible<(Found, Vec<PathBuf>, usize)> {
     let fixtures = fixtures()?;
     let manifest = fixture_crate(&fixtures)?;
-    let mut found = Found::new();
+    let (mut found, mut logs) = (Found::new(), Vec::new());
     for fixture in &fixtures {
+        let before = found.len();
         let name = stem(fixture)?;
         let mut check =
             cargo(["check", "-j4", "--offline", "--color", "never", "--bin", name.as_str()])?;
@@ -25,6 +27,7 @@ pub(crate) fn check() -> Fallible<(Found, usize)> {
         let ran = logged(&format!("refusals-{name}"), check)?;
         if ran.succeeded() {
             found.push(format!("{name}: compiles, and it is a refusal"));
+            logs.push(ran.log);
             continue;
         }
         let output = ran.output()?;
@@ -47,8 +50,11 @@ pub(crate) fn check() -> Fallible<(Found, usize)> {
         for text in forbidden.lines().filter(|text| !text.is_empty() && output.contains(text)) {
             found.push(format!("{name}: the compiler says {text:?}, which {forbids} forbids"));
         }
+        if found.len() > before {
+            logs.push(ran.log);
+        }
     }
-    Ok((found, fixtures.len()))
+    Ok((found, logs, fixtures.len()))
 }
 
 fn fixtures() -> Fallible<Vec<PathBuf>> {

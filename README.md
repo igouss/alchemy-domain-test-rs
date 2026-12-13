@@ -117,10 +117,10 @@ minimum supported Rust version is 1.95. Features:
 
 ## Against upstream
 
-Upstream's own Story tests run unchanged on this crate's runtime compiled to WebAssembly: at upstream commit
-`d34f7d08`, 250 pass (153 of them run a story on the wasm runtime; the other 97 exercise upstream only), 1 fails
-under Node for want of Bun, and 2 are skipped ([conformance/](conformance/README.md)). Every other case of
-upstream's tests in scope is traced to the Rust tests that pin it, or to one of three lists of
+Upstream's own Story tests run unchanged on this crate's runtime compiled to WebAssembly: at upstream
+commit `d34f7d08`, 250 pass (153 of them run a story on the wasm runtime; the rest exercise upstream only),
+1 fails under Node for want of Bun, and 2 are skipped ([conformance/](conformance/README.md)). Every other case
+of upstream's tests in scope is traced to the Rust tests that pin it, or to one of three lists of
 [what is not ported](docs/what-is-not-ported.md):
 
 - [Planned](docs/not-ported-planned.md)

@@ -5,12 +5,14 @@
 mod api;
 mod cases;
 mod comments;
+mod copies;
 mod derived;
 mod docs;
 mod examples;
 mod expected;
 mod gates;
 mod not_ported;
+mod outcome;
 mod process;
 mod reach;
 mod refusals;
@@ -51,7 +53,7 @@ impl Tier {
 /// The name the pre-commit hook is registered under, beside the owner's `token-budget`.
 const HOOK: &str = "xtask-gates";
 
-const USAGE: &str = "usage: cargo xtask gates [fast|full] | pre-commit | install-hook | public-api [--update] | refusals | derive-paths | typed-errors | home-paths | comments | test-msrv";
+const USAGE: &str = "usage: cargo xtask gates [fast|full] | pre-commit | install-hook | public-api [--update] | refusals | derive-paths | typed-errors | home-paths | copies | comments | test-msrv";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -67,6 +69,7 @@ fn main() -> ExitCode {
         ["derive-paths"] => gates::alone("derive-paths", gates::derive_paths()),
         ["typed-errors"] => gates::alone("typed-errors", gates::typed_errors()),
         ["home-paths"] => gates::alone("home-paths", gates::home_paths()),
+        ["copies"] => gates::alone("copies", gates::copied()),
         ["comments"] => {
             gates::alone("comments", rules::files().and_then(|files| comments::check(&files)))
         }

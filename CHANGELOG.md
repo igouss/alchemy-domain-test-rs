@@ -68,7 +68,7 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
 
 - Apache-2.0. MSRV 1.95. Features: `derive` (on by default), `prove` and `wasm`.
 - Every public item but those `[examples.unshown]` of `xtask/expected.toml` lists, with why, has an example run as a doctest; `docs/` holds the guides.
-- `cargo xtask gates` runs every check a change is held to ([CONTRIBUTING.md](CONTRIBUTING.md)).
+- `cargo xtask gates` runs every check a change is held to ([CONTRIBUTING.md](CONTRIBUTING.md)); a check that fails keeps its logs under `target/xtask/logs/failed/`, and the README's example and the numbers the guides repeat are held to what they copy.
 
 ### Differences from upstream
 
