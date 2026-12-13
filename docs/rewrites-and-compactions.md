@@ -81,8 +81,8 @@ Story::new()
   leave Account/a-1 breaking its invariant 'NeverOverdrawn'`). <!-- test: tests/history/rewrites/rewriting.rs::a_rewrite_that_breaks_an_invariant_fails_the_story --> A delete (`DELETES`) removes every event, the
   state and the commands scheduled on the instance, and keeps the version; it breaks no invariant. <!-- test: tests/platform/host/rewrites.rs::deleting_an_instance_removes_it_from_every_view_and_projection --> <!-- test: tests/platform/host/rewrites.rs::deleting_an_instance_removes_the_commands_scheduled_on_it --> <!-- test: tests/history/rewrites/deletes.rs::a_delete_breaks_no_invariant_where_a_rewrite_leaving_the_same_state_is_refused -->
 - Then every view is rebuilt from the events as they are now, including the copies of events a compaction
-  removed. <!-- test: tests/history/rewrites/compacting.rs::a_rewrite_after_a_compaction_reaches_what_the_views_kept --> Each projection is handed every input that changed (`Rewrites<S>`, listed with `.rewrites::<S>()`
-  after `.from::<S>()`), as upstream's in-memory platform takes a rewrite's revisions (InMemory.ts `reviseIntake`,
+  removed. <!-- test: tests/history/rewrites/compacting.rs::a_rewrite_after_a_compaction_reaches_what_the_views_kept --> Each projection is handed every input that changed (`Rewrites<S>`, listed in its `Rewrites`
+  as in its `Sources`), as upstream's in-memory platform takes a rewrite's revisions (InMemory.ts `reviseIntake`,
   Kernel.ts `projectionRewrites`): an input whose event, source state or routes to its key changed, or that the
   key is no longer given, is a new row of the key's input log, one `Rewritten` per route the key had or has, with
   the event `before` and `after` (`None` where the key was not given it on that route before, or is no longer),

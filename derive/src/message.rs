@@ -7,7 +7,7 @@ use quote::quote;
 use syn::ext::IdentExt as _;
 use syn::{Attribute, Error, Fields, Ident, ItemEnum, ItemStruct, LitStr, Result};
 
-/// `Message` and, for an enum, `VariantTags`; or the errors that say why not.
+/// `Message`, an enum's with its `VARIANTS`; or the errors that say why not.
 pub(crate) fn message(input: TokenStream) -> TokenStream {
     derive(input, "Message", of_struct, of_enum)
 }
@@ -53,15 +53,14 @@ fn of_enum(item: &ItemEnum) -> Result<TokenStream> {
     }
     let (tag, seal, unsealed) = (matched(&tagged), matched(&seals), matched(&unsealeds));
     let message = message_trait();
-    let variant_tags = quote!(::alchemy_domain_test::message::VariantTags);
-    let variant_tags = header(&item.ident, &item.generics, &variant_tags, &message);
     let message = header(&item.ident, &item.generics, &message, &message);
     let any = item.variants.iter().any(|variant| !variant.fields.is_empty());
     let methods = methods(&seal, &unsealed, any);
     Ok(quote! {
-        #message { fn tag(&self) -> &str { #tag } #methods }
-        #variant_tags {
+        #message {
             const VARIANTS: &'static [(&'static str, &'static str)] = &[#((#names, #tags)),*];
+            fn tag(&self) -> &str { #tag }
+            #methods
         }
     })
 }

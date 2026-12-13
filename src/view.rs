@@ -4,6 +4,7 @@
 
 use crate::aggregate::{Aggregate, Envelope, Ref};
 use crate::block::Block;
+use crate::block::list::{List, Takes};
 use crate::block::{Name, Origin};
 use crate::context::Context;
 use crate::dynamic::{DeliveryVal, Fault, FoldVal, Val, ViewSourceSpec, ViewSpec};
@@ -19,9 +20,8 @@ use std::rc::Rc;
 /// Declares a [`View`](trait@View) as `#[view(..)]` says: its `sources`;
 /// its `state`, the events it emits (`event`), and the `context` and
 /// `rejection` that guard its reads, `()`, [`Never`](crate::message::Never),
-/// `()` and `Never` unless it says (an
-/// [`UnguardedView`](crate::read::UnguardedView) when it says neither of
-/// the last two); and its `name`, the type's unless it says, as its [`Block`].
+/// `()` and `Never` unless it says; and its `name`, the type's unless it
+/// says, as its [`Block`].
 ///
 /// ```
 /// # use alchemy_domain_test::prelude::*;
@@ -68,7 +68,7 @@ pub use alchemy_domain_derive::View;
 /// A question someone asks, answered from the events: a read model keyed by
 /// what it is about.
 ///
-/// It lists its sources in [`sources`](Self::sources) and implements
+/// It lists its sources in [`Sources`](Self::Sources) and implements
 /// [`Folds`] for each: aggregates, or other views' emitted events
 /// ([`Emitted`]), as upstream's view `from` lists them. A model registers
 /// it once, with [`ModelBuilder::view`](crate::model::ModelBuilder::view): as
@@ -79,9 +79,38 @@ pub use alchemy_domain_derive::View;
 /// emits nothing has `Event = Never`.
 ///
 /// [`#[derive(View)]`](macro@View) declares it from what differs from the
-/// defaults; an impl by hand says every item, its name in an `impl Block`,
-/// and, when it guards nothing, [`UnguardedView`](crate::read::UnguardedView).
-pub trait View: Block + Sized + 'static {
+/// defaults; an impl by hand says every item, and its name in an `impl Block`.
+/// One that declares no request context and no rejection is one anyone
+/// reads, registered as it is:
+///
+/// ```
+/// # use alchemy_domain_test::prelude::*;
+/// # use bank_domain::Account;
+/// /// How many events each account recorded.
+/// #[derive(Debug)]
+/// struct Movements;
+///
+/// impl Block for Movements {
+///     const NAME: &'static str = "Movements";
+/// }
+///
+/// impl View for Movements {
+///     type State = u32;
+///     type Event = Never;
+///     type Context = ();
+///     type Rejection = Never;
+///     type Sources = (Account,);
+/// }
+///
+/// impl Folds<Account> for Movements {
+///     fn fold(moved: u32, _: &Fold<'_, Account>) -> u32 {
+///         moved + 1
+///     }
+/// }
+///
+/// Model::builder("Bank").aggregate(Account).view(Movements).build().unwrap();
+/// ```
+pub trait View: Block + Sized + 'static + sealed::FoldsItsSources {
     /// What one key holds, folded from its sources' events: `default()` before the first.
     type State: Message + Default;
     /// The events it emits, as [`Folds::emit`] decides: [`Never`](crate::message::Never)
@@ -97,10 +126,9 @@ pub trait View: Block + Sized + 'static {
     /// ([`validated_by`](Self::validated_by)).
     type Rejection: Message;
 
-    /// The sources it folds, each one it implements [`Folds`] for:
-    /// `sources.from::<Account>()`. Read once, as the model is declared:
-    /// what a view folds is a fact of its type.
-    fn sources(sources: &mut ViewSources<Self>);
+    /// The sources it folds, each one it implements [`Folds`] for, as a
+    /// tuple of up to twelve: `(Account,)`, `(Account, Emitted<Orders>)`.
+    type Sources;
 
     /// It, with the validator that judges each client's read of it, which
     /// each run of the model builds afresh with `make` over its
@@ -115,12 +143,24 @@ pub trait View: Block + Sized + 'static {
     }
 }
 
-/// What the runtime reads of a [`Source`], and why no other crate can
-/// implement one (the sealed-trait pattern: the trait is public, the module
-/// that holds it is not).
+/// What the runtime reads of a [`Source`] and of a view's `Sources`, and why
+/// no other crate can implement them (the sealed-trait pattern: the trait is
+/// public, the module that holds it is not).
 pub(crate) mod sealed {
     use crate::block::Origin;
+    use crate::dynamic::ViewSourceSpec;
     use std::any::TypeId;
+
+    /// Each of a view's `Sources`, lowered with how the view folds it.
+    #[diagnostic::on_unimplemented(
+        message = "`{Self}` does not fold each of its `Sources`",
+        label = "each of its `Sources` is a source it `Folds`",
+        note = "a view's `Sources` is a tuple of the sources it implements `Folds` for: `(Account,)`, `(Account, Emitted<Orders>)`, up to twelve, or `()`"
+    )]
+    pub trait FoldsItsSources {
+        /// Its sources, in order, each with how it folds it.
+        fn sources() -> Vec<ViewSourceSpec>;
+    }
 
     pub trait Sealed {
         /// Where the events come from: the aggregate, or the view that emits them.
@@ -158,8 +198,8 @@ impl<A: Aggregate> Source for A {
 }
 
 /// The events a view emits, as a source of other views and of policies:
-/// `impl Folds<Emitted<Orders>> for Revenue`, listed with
-/// `sources.from::<Emitted<Orders>>()`.
+/// `impl Folds<Emitted<Orders>> for Revenue`, listed in its `Sources`,
+/// `#[view(sources(Emitted<Orders>))]`.
 #[derive(Debug)]
 pub struct Emitted<V>(PhantomData<fn() -> V>);
 
@@ -329,32 +369,32 @@ fn view_source<V: Folds<S>, S: Source>() -> ViewSourceSpec {
     ViewSourceSpec { ty: Some(S::block_type()), ..spec }
 }
 
-/// The sources a view folds, as its [`View::sources`] lists them.
-#[derive(Debug)]
-pub struct ViewSources<V: View> {
-    sources: Vec<ViewSourceSpec>,
-    view: PhantomData<fn() -> V>,
+/// The sources a view `V` folds, as its [`View::Sources`] lists them.
+pub(crate) struct ViewSources<V>(Vec<ViewSourceSpec>, PhantomData<fn() -> V>);
+
+impl<V: Folds<S>, S: Source> Takes<S> for ViewSources<V> {
+    fn take(&mut self) {
+        self.0.push(view_source::<V, S>());
+    }
 }
 
-impl<V: View> ViewSources<V> {
-    /// A source it folds: an aggregate, or a view's emitted events.
-    pub fn from<S: Source>(&mut self) -> &mut Self
-    where
-        V: Folds<S>,
-    {
-        self.sources.push(view_source::<V, S>());
-        self
+impl<V: View> sealed::FoldsItsSources for V
+where
+    V::Sources: List<ViewSources<V>>,
+{
+    fn sources() -> Vec<ViewSourceSpec> {
+        let mut sources = ViewSources(Vec::new(), PhantomData);
+        V::Sources::list(&mut sources);
+        sources.0
     }
 }
 
 /// A view, lowered. A source listed twice is the model's problem, as
 /// hosting finds it in any view.
 pub(crate) fn view_spec<V: View>() -> ViewSpec {
-    let mut sources = ViewSources { sources: Vec::new(), view: PhantomData };
-    V::sources(&mut sources);
     ViewSpec {
         ty: Some(TypeId::of::<V>()),
-        sources: sources.sources,
+        sources: V::sources(),
         ..ViewSpec::new(Name::of_static(V::NAME)).initial(Val::new(V::State::default()))
     }
 }

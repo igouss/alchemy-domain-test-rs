@@ -1,2 +1,2 @@
 error[E0277]: `Balances` is not a view a model registers as it is
-note: a view that declares a `context` or a `rejection` judges its own reads (`impl ValidatesView<Balances> for Balances`), or comes with its validator: `.view(Balances.validated_by(make))`; one that declares neither says `impl UnguardedView for Balances {}`
+note: a view that declares a `context` or a `rejection` judges its own reads (`impl ValidatesView<Balances> for Balances`), or comes with its validator: `.view(Balances.validated_by(make))`

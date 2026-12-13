@@ -18,9 +18,8 @@ use std::rc::Rc;
 
 /// Declares a [`Stream`](trait@Stream) as `#[stream(..)]` says: its
 /// `event`; the `context` and `rejection` that guard its reads, `()` and
-/// [`Never`](crate::message::Never) unless it says (an
-/// [`UnguardedStream`](crate::read::UnguardedStream) when it says
-/// neither); and its `name`, the type's unless it says, as its [`Block`].
+/// [`Never`](crate::message::Never) unless it says; and its `name`, the
+/// type's unless it says, as its [`Block`].
 ///
 /// ```
 /// # use alchemy_domain_test::prelude::*;
@@ -59,9 +58,28 @@ pub use alchemy_domain_derive::Stream;
 /// read by its key: its latest entry is its current value.
 ///
 /// [`#[derive(Stream)]`](macro@Stream) declares it from what differs from
-/// the defaults; an impl by hand says every item, its name in an
-/// `impl Block`, and, when it guards nothing,
-/// [`UnguardedStream`](crate::read::UnguardedStream).
+/// the defaults; an impl by hand says every item, and its name in an
+/// `impl Block`. One that declares no request context and no rejection is
+/// one anyone reads, registered as it is:
+///
+/// ```
+/// # use alchemy_domain_test::prelude::*;
+/// # use bank_domain::CardEvent;
+/// #[derive(Debug)]
+/// struct Cards;
+///
+/// impl Block for Cards {
+///     const NAME: &'static str = "Cards";
+/// }
+///
+/// impl Stream for Cards {
+///     type Event = CardEvent;
+///     type Context = ();
+///     type Rejection = Never;
+/// }
+///
+/// Model::builder("Bank").stream(Cards);
+/// ```
 pub trait Stream: Block + 'static {
     /// The events its entries may be.
     type Event: Message;

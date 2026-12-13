@@ -5,7 +5,7 @@ use crate::expected::{self, Expected};
 use crate::process::{cargo, logged};
 use crate::rules::{self, Found};
 use crate::tree::{Snapshot, mark_passed};
-use crate::{Fallible, Tier, api, docs, refusals, say, traced, upstream, wasm};
+use crate::{Fallible, Tier, api, derived, docs, refusals, say, traced, upstream, wasm};
 use std::time::SystemTime;
 
 /// What a check decided, and what to say of it.
@@ -115,6 +115,7 @@ fn check(tier: Tier, gate: &mut Gate) -> Fallible<()> {
     }
     gate.record("doc-wasm", doc("doc-wasm", &BINDING))?;
     gate.record("public-api", api::check())?;
+    gate.record("derive-paths", derive_paths())?;
     if tier == Tier::Full {
         if wasm::run(gate)? {
             gate.record(
@@ -141,6 +142,13 @@ fn check(tier: Tier, gate: &mut Gate) -> Fallible<()> {
         gate.record("stamp", stamped)?;
     }
     Ok(())
+}
+
+/// The paths the derives write, each an item a user learns. Run after `public-api`, which holds
+/// the snapshot it reads to the API as it is.
+pub(crate) fn derive_paths() -> Fallible<Outcome> {
+    derived::check(&rules::files()?)
+        .map(|(found, paths)| counted(found, paths, "paths", "TRIPWIRE"))
 }
 
 /// The refusals' fixtures, each refused as kept.

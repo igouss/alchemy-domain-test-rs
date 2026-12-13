@@ -29,11 +29,11 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
 - **A derive refuses a default written out**: `context = ()` and `rejection = Never` on a `Command`, a `Query`,
   a `View` or a `Stream`, and a `Saga`'s `rejection = Never`, are refused ("is the default: omit it").
 - **A saga run is given nothing of what starts it**, as upstream's (`Host::start_within` takes a span alone); `holds_as_provided` takes an invariant's check as it is.
+- **A derive's expansion names only what a user writes** (`type Sources = (Account,);`, `Message::VARIANTS`, `Literal<L>`), as `cargo xtask derive-paths` checks.
 - **`#[story]`**: inside the item it is on, a literal in a struct literal's field or a constructor's argument is
   written as the type that place declares (`DepositMoney { account_id: "a-1", amount: 100 }` for a `Str` and an
-  `Int`), through `IntLiteral`, `StrLiteral` and `FloatLiteral` (also implemented by `Timestamp`, as its RFC
-  3339 text, which its `Debug` prints quoted, and by `Defect`, `Name` and `AttributeValue`); an array there is
-  written as the collection its place declares (an array or a `Vec`), through `ArrayLiteral`. It only rewrites: a test is `#[test] #[story]`. Every story in the crate's tests, doc
+  `Int`), through `Literal`; an array there is written as the collection its place declares (an array or a
+  `Vec`). It only rewrites: a test is `#[test] #[story]`. Every story in the crate's tests, doc
   examples and guide is written this way.
 - **`Verify`**: rule verification over every sequence of the commands given, up to a depth or a budget, or by
   seeded walks: invariants, transitions, relations, "every command is defined", "every call is answered", "no
@@ -102,7 +102,7 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
 - **Telemetry**: the spans and metrics upstream records, through `Tracer` and `Meter`, with an in-memory
   `Recorder` to assert on them.
 - **Tags**: `#[derive(Message)]` tags a struct with its name and an enum with its variant's, or with the tag
-  `#[message(tag = "TrialStarted")]` gives, as serde's `rename`; `VariantTags::VARIANTS` lists each variant's
+  `#[message(tag = "TrialStarted")]` gives, as serde's `rename`; `Message::VARIANTS` lists each variant's
   name and tag, and `variants!` names variants by name while the runtime keys them by tag. An empty tag
   (`#[message(tag = "")]`) is a compile error.
 - **The derives read their item with syn**: `#[derive(Symbolic)]` reports what it cannot derive as a compile

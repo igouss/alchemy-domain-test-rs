@@ -2,12 +2,8 @@
 //! of one bounded context, and the rules that hold across them. A
 //! [`Model`] is declared with a [`ModelBuilder`] (from [`Model::builder`]),
 //! which checks the declaration as it builds: each problem it finds is a
-//! [`DefinitionProblem`] of the [`DefinitionError`] it refuses with. A
-//! view, a policy and a projection list their sources in a
-//! [`ViewSources`](crate::view::ViewSources), a
-//! [`PolicySources`](crate::policy::PolicySources) and a
-//! [`ProjectionSources`](crate::projection::ProjectionSources) as they are declared.
-//! Each run of the model builds
+//! [`DefinitionProblem`] of the [`DefinitionError`] it refuses with. Each
+//! run of the model builds
 //! its handlers afresh over one [`Resources`]; [`Services`] are what a
 //! command's middleware (or a story) provides; a model's rules read the
 //! [`World`], and a relation is given an [`Instance`] of each aggregate it

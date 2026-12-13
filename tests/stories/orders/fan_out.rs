@@ -22,9 +22,7 @@ impl<const N: usize> Block for Fan<N> {
 }
 
 impl<const N: usize> Policy for Fan<N> {
-    fn sources(sources: &mut PolicySources<Self>) {
-        sources.from::<Trial>();
-    }
+    type Sources = (Trial,);
 }
 
 impl<const N: usize> Reacts<Trial> for Fan<N> {

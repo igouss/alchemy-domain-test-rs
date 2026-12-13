@@ -185,9 +185,7 @@ impl<const FIRST: bool> Block for Noting<FIRST> {
     const NAME: &'static str = if FIRST { "First" } else { "Second" };
 }
 impl<const FIRST: bool> Policy for Noting<FIRST> {
-    fn sources(sources: &mut PolicySources<Self>) {
-        sources.from::<Start>();
-    }
+    type Sources = (Start,);
 }
 impl<const FIRST: bool> Reacts<Start> for Noting<FIRST> {
     fn reacts_to(_: &StartEvent) -> bool {

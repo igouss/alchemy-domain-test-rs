@@ -1,0 +1,2 @@
+error[E0277]: `Balances` does not fold each of its `Sources`
+note: a view's `Sources` is a tuple of the sources it implements `Folds` for: `(Account,)`, `(Account, Emitted<Orders>)`, up to twelve, or `()`

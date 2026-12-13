@@ -187,7 +187,7 @@ fn iso(millis: i64) -> String {
 
 /// As a story writes it: its ISO 8601 text, quoted, which a
 /// [`#[story]`](macro@crate::story::story) reads as the time (see
-/// [`StrLiteral`](crate::story::StrLiteral)), so a value that holds one
+/// [`Literal`](crate::story::Literal)), so a value that holds one
 /// prints as the code that makes it. A time outside the years
 /// [`parse`](Timestamp::parse) reads is `Timestamp::from_millis(..)`.
 impl fmt::Debug for Timestamp {
@@ -395,7 +395,7 @@ impl From<String> for ClockAt {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::story::StrLiteral;
+    use crate::story::Literal;
 
     #[test]
     fn a_time_is_allowed_from_year_0000_to_9999() {
@@ -436,7 +436,7 @@ mod tests {
         let t = Timestamp::parse("2026-01-01T00:00:00Z").unwrap();
         assert_eq!(format!("{t:?}"), "\"2026-01-01T00:00:00.000Z\"");
         assert_eq!(format!("{t}"), "2026-01-01T00:00:00.000Z");
-        assert_eq!(<Timestamp as StrLiteral>::from_literal("2026-01-01T00:00:00.000Z"), t);
+        assert_eq!(<Timestamp as Literal<_>>::from_literal("2026-01-01T00:00:00.000Z"), t);
         let past = Timestamp::from_millis(LAST + 1);
         assert_eq!(format!("{past:?}"), format!("Timestamp::from_millis({})", LAST + 1));
     }
@@ -446,7 +446,7 @@ mod tests {
         expected = "\"tomorrow\" is not a time: write it in RFC 3339, \"2026-01-02T09:00:00Z\", or as a date, \"2026-01-02\""
     )]
     fn a_literal_that_is_not_a_time_panics_naming_it() {
-        let _ = <Timestamp as StrLiteral>::from_literal("tomorrow");
+        let _ = <Timestamp as Literal<_>>::from_literal("tomorrow");
     }
 
     #[test]

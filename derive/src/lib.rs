@@ -2,7 +2,7 @@
 //!
 //! - `#[derive(Message)]`: a message's tag, which stories and reports name it
 //!   by: its struct's name or its enum's variant's, or the tag
-//!   `#[message(tag = "..")]` on it gives (and for an enum, `VariantTags`:
+//!   `#[message(tag = "..")]` on it gives (and for an enum, `VARIANTS`:
 //!   each variant's name and tag, which `variants!` checks the variants it
 //!   names against); and its visit of every field (each a `Message` too) for
 //!   the sealed values it holds, which the runtime seals in a command and
@@ -47,7 +47,7 @@ pub fn derive_symbolic(input: TokenStream) -> TokenStream {
     symbolic::symbolic(input.into()).into()
 }
 
-/// Implements `Message`, and `VariantTags` on an enum: a struct's tag is its
+/// Implements `Message`, an enum's with its `VARIANTS`: a struct's tag is its
 /// name, an enum's its variant's, unless `#[message(tag = "..")]` on it gives
 /// another; `seal` and `unsealed` visit every field, in order.
 #[proc_macro_derive(Message, attributes(message))]

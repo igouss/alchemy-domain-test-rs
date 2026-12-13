@@ -28,7 +28,7 @@
 /// and inside one, in each element of an array, a tuple, a `vec![..]`, a
 /// parenthesised value or a reference. An unsuffixed integer, float or
 /// string literal there, with its minus, becomes that type through
-/// [`IntLiteral`], [`FloatLiteral`] or [`StrLiteral`], and an error about
+/// [`Literal`], and an error about
 /// it points at the literal. Everything else is left as written: function and
 /// method arguments (`Account::at("a-1")`), suffixed literals (`5_u8`),
 /// patterns, const contexts, and macros other than `std`'s `vec!` and
@@ -97,7 +97,7 @@ mod session;
 mod typed;
 
 pub use expected::{Expected, IntoExpected, any_order, in_order};
-pub use literal::{ArrayLiteral, FloatLiteral, IntLiteral, StrLiteral};
+pub use literal::Literal;
 pub use probe::{AsProvided, Probe, Unanswered, Violation};
 pub use report::{StepKind, StepReport, StepStatus, StoryFailure};
 pub use script::{Expects, ScriptStep};

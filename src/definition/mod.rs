@@ -263,7 +263,7 @@ impl fmt::Display for DefinitionProblem {
             }
             DefinitionProblem::FollowsUnconsumed { projection, origin } => write!(
                 f,
-                "the projection {projection} follows the rewrites of {origin}, which it does not consume: list it with from first"
+                "the projection {projection} follows the rewrites of {origin}, which it does not consume: list it in its sources too"
             ),
             DefinitionProblem::ForeignStream { projection, stream } => write!(
                 f,

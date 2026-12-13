@@ -2,18 +2,15 @@
 //! reacts to a model's events, and the processes it starts.
 
 use super::declaration;
-use super::reads::sources_fn;
 use proc_macro2::TokenStream;
 use quote::quote;
 
 /// `Policy`: the sources it reacts to, as `#[policy(..)]` says.
 pub(crate) fn policy(input: TokenStream) -> TokenStream {
     declaration(input, "Policy", "policy", &["name", "sources"], |policy| {
-        let sources =
-            (policy.declared.list("sources").iter()).map(|source| quote!(from::<#source>));
-        let sources = sources_fn(&quote!(::alchemy_domain_test::policy::PolicySources), sources);
+        let sources = policy.declared.tuple("sources");
         let header = policy.header(&quote!(::alchemy_domain_test::policy::Policy));
-        Ok(quote!(#header { #sources }))
+        Ok(quote!(#header { type Sources = #sources; }))
     })
 }
 

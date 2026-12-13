@@ -82,7 +82,7 @@ let bank = Model::builder("Bank")
 
 - `ON` names the variants of the source's events it consumes (every one, unless said otherwise); `variants!`
   takes each by its path (`AccountEvent::Opened`, `crate::events::AccountEvent::Opened`) and checks, as it
-  compiles, that each is a variant of one event enum whose `#[derive(Message)]` lists it (its `VariantTags`):
+  compiles, that each is a variant of one event enum whose `#[derive(Message)]` lists it (its `Message::VARIANTS`):
   a hand-written `tag` cannot drift from the variants named. The projection is given the events of those
   variants by their tags, a variant's name or the tag `#[message(tag = "..")]` gives it. <!-- test: tests/stories/tags.rs::a_projection_and_a_rewrite_reach_the_variants_they_name_by_their_tags --> <!-- test: tests/history/rewrites/revisions.rs::a_changed_input_is_a_new_row_of_its_key_whose_routes_share_its_position --> A rewrite reaches the projection only through them (see
   "Rewrites and compactions"). <!-- test: src/dynamic/binding/tests/checks.rs::a_rewrite_reaches_a_projection_by_the_tags_it_changes_and_the_projection_takes --> <!-- test: tests/history/rewrites/rewriting.rs::a_projection_given_none_of_the_variants_a_rewrite_changes_need_not_follow_it -->

@@ -97,7 +97,7 @@ fn source_problems_name_the_consumer_and_its_source() {
             "the view Summary folds Account, another type than the model's aggregate of that name",
             "the view RepeatedMovements folds the events of LargeMovements, which is not a view of the model",
             "the projection Cards consumes the events of Holders, another type than the model's view of that name",
-            "the projection Cards follows the rewrites of the aggregate Transfer, which it does not consume: list it with from first",
+            "the projection Cards follows the rewrites of the aggregate Transfer, which it does not consume: list it in its sources too",
             "the views Ping → Pong → Ping fold each other's events in a cycle",
         ]
     );

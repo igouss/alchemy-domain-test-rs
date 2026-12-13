@@ -90,8 +90,12 @@ impl Declared {
         self.types.iter().find(|(given, _)| given == key).map(|(_, ty)| ty)
     }
 
-    fn list(&self, key: &str) -> &[Type] {
-        self.lists.iter().find(|(given, _)| given == key).map_or(&[], |(_, types)| types)
+    /// The list given to `key`, as the tuple its block declares: `(A, B,)`,
+    /// or `()` when it gives none.
+    fn tuple(&self, key: &str) -> TokenStream {
+        let types =
+            self.lists.iter().find(|(given, _)| given == key).map_or(&[][..], |(_, types)| types);
+        quote!((#(#types,)*))
     }
 
     fn or_unit(&self, key: &str) -> TokenStream {
@@ -140,6 +144,9 @@ fn is_never(ty: &Type) -> bool {
 /// The keys whose value is a list of types, `sources(A, B)`.
 const LISTS: [&str; 3] = ["sources", "rewrites", "writes"];
 
+/// The most types a list holds: the longest tuple its block's trait takes.
+const LONGEST: usize = 12;
+
 /// What every `#[{attribute}(..)]` among `attrs` says, of the `keys` it
 /// takes: `name = ".."`, a list (`sources(A, B)`), `waits(view = V)`, or a type.
 fn declared(attrs: &[Attribute], attribute: &str, keys: &[&str]) -> Result<Declared> {
@@ -173,6 +180,10 @@ fn declared(attrs: &[Attribute], attribute: &str, keys: &[&str]) -> Result<Decla
                     let listed;
                     parenthesized!(listed in meta.input);
                     let types = listed.parse_terminated(Type::parse, Token![,])?;
+                    if types.len() > LONGEST {
+                        let text = format!("{key} lists at most {LONGEST} types");
+                        return Err(Error::new_spanned(&types, text));
+                    }
                     declared.lists.push((key.clone(), types.into_iter().collect()));
                 }
                 _ => declared.types.push((key.clone(), typed(&key, meta.value()?.parse()?)?)),

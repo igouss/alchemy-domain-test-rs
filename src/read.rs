@@ -8,8 +8,8 @@
 //! (`impl ValidatesView<V> for V`) is registered as it is,
 //! `.view(AccountSummary)`; another validator comes with it,
 //! [`View::validated_by`] or [`Stream::validated_by`]. One that declares
-//! neither is an [`UnguardedView`] or an [`UnguardedStream`]: anyone reads
-//! it, and it is registered as it is. A read
+//! neither lets every read through, as upstream runs no validator for it,
+//! and it is registered as it is. A read
 //! from inside the model (a policy's, a query's, a rule's, a story step's)
 //! is not judged, as upstream judges only a client's read through an Api.
 //!
@@ -143,84 +143,33 @@ pub trait ValidatesStream<St: Stream>: 'static {
     ) -> Result<(), St::Rejection>;
 }
 
-/// A view anyone reads: it declares no request context and no rejection,
-/// so it lets every read through, and a model registers it as it is,
-/// `.view(LargeMovements)`. [`#[derive(View)]`](macro@crate::view::View)
-/// implements it for a view whose `#[view(..)]` says neither `context` nor
-/// `rejection`; a view implemented by hand that guards nothing says so. A
-/// view that declares either cannot.
-///
-/// ```
-/// # use alchemy_domain_test::prelude::*;
-/// # use alchemy_domain_test::read::UnguardedView;
-/// # use bank_domain::Account;
-/// /// How many events each account recorded.
-/// #[derive(Debug)]
-/// struct Movements;
-///
-/// impl Block for Movements {
-///     const NAME: &'static str = "Movements";
-/// }
-///
-/// impl View for Movements {
-///     type State = u32;
-///     type Event = Never;
-///     type Context = ();
-///     type Rejection = Never;
-///
-///     fn sources(sources: &mut ViewSources<Self>) {
-///         sources.from::<Account>();
-///     }
-/// }
-///
-/// impl Folds<Account> for Movements {
-///     fn fold(moved: u32, _: &Fold<'_, Account>) -> u32 {
-///         moved + 1
-///     }
-/// }
-///
-/// impl UnguardedView for Movements {}
-///
-/// Model::builder("Bank").aggregate(Account).view(Movements).build().unwrap();
-/// ```
-pub trait UnguardedView: View<Context = (), Rejection = Never> {}
-
-impl<V: UnguardedView> ValidatesView<V> for V {
-    fn validate(&self, _: &ReadRequest<'_>, _: Option<&V::State>) -> Result<(), Never> {
+/// A view that declares no request context and no rejection judges its own
+/// reads: it lets every read through, as upstream runs no validator for a
+/// view nothing guards, and a model registers it as it is.
+impl<V: View> ValidatesView<V> for V
+where
+    V: sealed::Unguarded<(V::Context, V::Rejection)>,
+{
+    fn validate(
+        &self,
+        _: &ReadRequest<'_, V::Context>,
+        _: Option<&V::State>,
+    ) -> Result<(), V::Rejection> {
         Ok(())
     }
 }
 
-/// A stream anyone reads, as [`UnguardedView`] is a view:
-/// [`#[derive(Stream)]`](macro@crate::stream::Stream) implements it for a
-/// stream whose `#[stream(..)]` says neither `context` nor `rejection`,
-/// and a stream implemented by hand that guards nothing says so.
-///
-/// ```
-/// # use alchemy_domain_test::prelude::*;
-/// # use alchemy_domain_test::read::UnguardedStream;
-/// # use bank_domain::CardEvent;
-/// #[derive(Debug)]
-/// struct Cards;
-///
-/// impl Block for Cards {
-///     const NAME: &'static str = "Cards";
-/// }
-///
-/// impl Stream for Cards {
-///     type Event = CardEvent;
-///     type Context = ();
-///     type Rejection = Never;
-/// }
-///
-/// impl UnguardedStream for Cards {}
-///
-/// Model::builder("Bank").stream(Cards);
-/// ```
-pub trait UnguardedStream: Stream<Context = (), Rejection = Never> {}
-
-impl<St: UnguardedStream> ValidatesStream<St> for St {
-    fn validate(&self, _: &ReadRequest<'_>, _: Option<&Entry<St>>) -> Result<(), Never> {
+/// A stream that declares no request context and no rejection, as a view
+/// that declares neither, lets every read through.
+impl<St: Stream> ValidatesStream<St> for St
+where
+    St: sealed::Unguarded<(St::Context, St::Rejection)>,
+{
+    fn validate(
+        &self,
+        _: &ReadRequest<'_, St::Context>,
+        _: Option<&Entry<St>>,
+    ) -> Result<(), St::Rejection> {
         Ok(())
     }
 }
@@ -246,11 +195,18 @@ impl<B, R> std::fmt::Debug for Validated<B, R> {
     }
 }
 
-/// How a registration lowers into its spec, and why no other crate can
-/// implement one (the sealed-trait pattern: the trait is public, the module
-/// that holds it is not).
+/// How a registration lowers into its spec, which views and streams guard
+/// nothing, and why no other crate can implement either (the sealed-trait
+/// pattern: the trait is public, the module that holds it is not).
 pub(crate) mod sealed {
     use crate::dynamic::{StreamSpec, ViewSpec};
+    use crate::message::Never;
+
+    /// A block whose request contexts and rejection are `G`: one that
+    /// guards nothing, `((), Never)`.
+    pub trait Unguarded<G> {}
+
+    impl<B> Unguarded<((), Never)> for B {}
 
     pub trait LowersView {
         fn lower(self) -> ViewSpec;
@@ -263,21 +219,21 @@ pub(crate) mod sealed {
 
 /// What [`ModelBuilder::view`](crate::model::ModelBuilder::view) registers:
 /// a view that judges its own reads (`.view(AccountSummary)`), as every
-/// [`UnguardedView`] does (`.view(LargeMovements)`), or a view with its
-/// validator (`.view(V.validated_by(make))`).
+/// view that guards nothing does (`.view(LargeMovements)`), or a view with
+/// its validator (`.view(V.validated_by(make))`).
 /// A view that guards its reads (its `Context` or its `Rejection` is not
 /// `()` or `Never`) is registered only with a validator.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` is not a view a model registers as it is",
     label = "a view that guards its reads is registered with its validator",
-    note = "a view that declares a `context` or a `rejection` judges its own reads (`impl ValidatesView<{Self}> for {Self}`), or comes with its validator: `.view({Self}.validated_by(make))`; one that declares neither says `impl UnguardedView for {Self} {{}}`"
+    note = "a view that declares a `context` or a `rejection` judges its own reads (`impl ValidatesView<{Self}> for {Self}`), or comes with its validator: `.view({Self}.validated_by(make))`"
 )]
 pub trait ViewRegistration: sealed::LowersView {}
 
 impl<T: sealed::LowersView> ViewRegistration for T {}
 
-/// A view that judges its own reads, the one value every run shares: an
-/// [`UnguardedView`] has no validator to run, as upstream runs none for a
+/// A view that judges its own reads, the one value every run shares: one
+/// that guards nothing has no validator to run, as upstream runs none for a
 /// view nothing guards and no layer validates.
 impl<V: View + ValidatesView<V>> sealed::LowersView for V {
     fn lower(self) -> ViewSpec {
@@ -295,12 +251,12 @@ impl<V: View> sealed::LowersView for Validated<V, Val> {
 
 /// What [`ModelBuilder::stream`](crate::model::ModelBuilder::stream)
 /// registers: a stream that judges its own reads (`.stream(AccountCard)`),
-/// as every [`UnguardedStream`] does, or a stream with its validator, as
-/// [`ViewRegistration`] is a view's.
+/// as every stream that guards nothing does, or a stream with its validator,
+/// as [`ViewRegistration`] is a view's.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` is not a stream a model registers as it is",
     label = "a stream that guards its reads is registered with its validator",
-    note = "a stream that declares a `context` or a `rejection` judges its own reads (`impl ValidatesStream<{Self}> for {Self}`), or comes with its validator: `.stream({Self}.validated_by(make))`; one that declares neither says `impl UnguardedStream for {Self} {{}}`"
+    note = "a stream that declares a `context` or a `rejection` judges its own reads (`impl ValidatesStream<{Self}> for {Self}`), or comes with its validator: `.stream({Self}.validated_by(make))`"
 )]
 pub trait StreamRegistration: sealed::LowersStream {}
 

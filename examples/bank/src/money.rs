@@ -1,5 +1,5 @@
 use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::story::IntLiteral;
+use alchemy_domain_test::story::Literal;
 use std::cmp::Ordering;
 use std::fmt;
 use std::ops::{Add, AddAssign, Sub};
@@ -33,8 +33,7 @@ impl fmt::Debug for Cents {
 }
 
 /// In a `#[story]`, `amount: 500`: a negative literal does not compile.
-impl IntLiteral for Cents {
-    type Repr = u32;
+impl Literal<u32> for Cents {
     fn from_literal(cents: u32) -> Cents {
         Cents::new(cents)
     }

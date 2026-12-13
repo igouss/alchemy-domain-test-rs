@@ -1,7 +1,7 @@
 //! A message's tag, as `#[derive(Message)]` writes it: what reports name it
 //! by; and its visit of every field for a sealed value still plain.
 
-use alchemy_domain_test::message::{Message, Never, Redacted, VariantTags, Variants};
+use alchemy_domain_test::message::{Message, Never, Redacted, Variants};
 use alchemy_domain_test::story::story;
 use alchemy_domain_test::variants;
 use alchemy_domain_test::vault::Sealed;

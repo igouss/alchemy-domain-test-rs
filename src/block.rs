@@ -1,5 +1,6 @@
 //! What every block of a model is: named once, by its type; and the streams of its instances.
 
+pub(crate) mod list;
 mod name;
 mod stream;
 

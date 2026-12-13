@@ -25,14 +25,26 @@ impl Sealed for Unpaged {}
 impl<Row> Sealed for Paged<Row> {}
 
 /// A query that answers one result, its [`Paging`](Query::Paging) [`Unpaged`]: an
-/// [`Answers`](super::Answers) handler answers it in a model. `#[derive(Query)]` implements it for
-/// a query that declares no `rows`; a paged query cannot implement it, so it is never registered as
-/// answering one result (see [`ModelBuilder::query`](crate::model::ModelBuilder::query)).
+/// [`Answers`](super::Answers) handler answers it in a model. Every such query is one: there is
+/// nothing to implement, and a paged query never is, so it is never registered as answering one
+/// result (see [`ModelBuilder::query`](crate::model::ModelBuilder::query)).
 #[diagnostic::on_unimplemented(
     message = "`{Self}` is a paged query: register it with `paged_query`, and answer it with `AnswersPages`",
     label = "answers a page of rows at a time"
 )]
-pub trait UnpagedQuery: Query<Paging = Unpaged> {}
+pub trait UnpagedQuery: Query {}
+
+impl<Q: Query> UnpagedQuery for Q where Q: one::AnswersOne<Q::Paging> {}
+
+/// Which [`Paging`] answers one result. A bound on the query itself, not on its `Paging`, so a
+/// paged query is refused as [`UnpagedQuery`] says.
+pub(crate) mod one {
+    use super::Unpaged;
+
+    pub trait AnswersOne<P> {}
+
+    impl<Q> AnswersOne<Unpaged> for Q {}
+}
 
 /// A query that answers pages of rows, its [`Paging`](Query::Paging) [`Paged`] and its `Output`
 /// a [`Page`] of them, whatever answers it (an [`AnswersPages`](super::AnswersPages) handler in a

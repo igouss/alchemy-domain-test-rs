@@ -40,24 +40,22 @@ pub(crate) fn command(input: TokenStream) -> TokenStream {
 /// `Query`: its input, output, rejection and context `()`, `()`, `Never`
 /// and `()` unless `#[query(..)]` says (upstream's `input` and
 /// `success` are optional too), and what it waits for. A query that says
-/// its `rows` (upstream's `paged: true`) answers a `Page` of them; any
-/// other is an `UnpagedQuery`.
+/// its `rows` (upstream's `paged: true`) answers a `Page` of them.
 pub(crate) fn query(input: TokenStream) -> TokenStream {
     let keys = ["name", "input", "output", "rows", "rejection", "context", "waits"];
     declaration(input, "Query", "query", &keys, |query| {
         let declared = &query.declared;
-        let api = quote!(::alchemy_domain_test::query);
-        let (output, paging, unpaged) = match (declared.ty("rows"), declared.ty("output")) {
+        let (output, paging) = match (declared.ty("rows"), declared.ty("output")) {
             (Some(_), Some(output)) => {
                 let message = "a paged query declares its `rows`, and answers a `Page` of them";
                 return Err(Error::new_spanned(output, message));
             }
-            (Some(row), None) => {
-                (quote!(#api::Page<#row>), quote!(#api::Paged<#row>), TokenStream::new())
-            }
+            (Some(row), None) => (
+                quote!(::alchemy_domain_test::query::Page<#row>),
+                quote!(::alchemy_domain_test::query::Paged<#row>),
+            ),
             (None, _) => {
-                let header = query.header(&quote!(#api::UnpagedQuery));
-                (declared.or_unit("output"), quote!(#api::Unpaged), quote!(#header {}))
+                (declared.or_unit("output"), quote!(::alchemy_domain_test::query::Unpaged))
             }
         };
         let input = declared.or_unit("input");
@@ -71,7 +69,7 @@ pub(crate) fn query(input: TokenStream) -> TokenStream {
                 }
             }
         });
-        let header = query.header(&quote!(#api::Query));
+        let header = query.header(&quote!(::alchemy_domain_test::query::Query));
         Ok(quote! {
             #header {
                 type Input = #input;
@@ -81,7 +79,6 @@ pub(crate) fn query(input: TokenStream) -> TokenStream {
                 type Paging = #paging;
                 #waits
             }
-            #unpaged
         })
     })
 }

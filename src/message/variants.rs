@@ -5,16 +5,6 @@ use super::Message;
 use std::fmt::{self, Debug};
 use std::marker::PhantomData;
 
-/// An enum whose events are each tagged by their variant, and each
-/// variant's name and tag: what [`variants!`](crate::variants) checks the
-/// variants it names against, and what it holds them by.
-/// `#[derive(Message)]` implements it on an enum, with the tags its `tag`
-/// gives; an impl written by hand lists those same tags.
-pub trait VariantTags: Message {
-    /// Each variant's name (without its `r#`) and its tag, in declaration order.
-    const VARIANTS: &'static [(&'static str, &'static str)];
-}
-
 /// Some of an event type's variants: the events a projection consumes from a
 /// source ([`Projects::ON`](crate::projection::Projects::ON)), or the ones a
 /// rewrite changes ([`Rewrite::CHANGES`](crate::rewrite::Rewrite::CHANGES)).
@@ -29,7 +19,7 @@ pub struct Variants<E> {
 
 /// The variants named: each one's path, as [`variants!`](crate::variants)
 /// names it, and every variant of their enum, as its
-/// [`VARIANTS`](VariantTags::VARIANTS) lists them.
+/// [`VARIANTS`](Message::VARIANTS) lists them.
 #[derive(Clone, Copy)]
 struct Named {
     paths: &'static [&'static str],
@@ -53,11 +43,11 @@ impl<E> Variants<E> {
     }
 }
 
-impl<E: VariantTags> Variants<E> {
+impl<E: Message> Variants<E> {
     /// The variants at `paths` (`"AccountEvent::Opened"`), as
     /// [`variants!`](crate::variants) names them, with `_is_one`, true of
     /// an event of one of them, to tie the paths to `E`; `None` unless
-    /// every variant's name is one of `E`'s [`VARIANTS`](VariantTags::VARIANTS).
+    /// every variant's name is one of `E`'s [`VARIANTS`](Message::VARIANTS).
     #[must_use]
     pub const fn of(
         paths: &'static [&'static str],
@@ -88,7 +78,7 @@ const fn variant_name(path: &'static str) -> &'static str {
     path.split_at(start).1
 }
 
-const fn is_variant<E: VariantTags>(name: &str) -> bool {
+const fn is_variant<E: Message>(name: &str) -> bool {
     let mut at = 0;
     while at < E::VARIANTS.len() {
         if same(E::VARIANTS[at].0.as_bytes(), name.as_bytes()) {
@@ -132,12 +122,12 @@ impl<E> Debug for Variants<E> {
 
 /// Some variants of an event enum, each named by its path, as a
 /// [`Variants`] of the enum: `variants![AccountEvent::Opened, AccountEvent::Noted]`.
-/// Each must be a variant of one enum, which implements [`VariantTags`]
-/// (`#[derive(Message)]` does), or it does not compile. An enum whose
-/// `tag` is written by hand does not, so its tags cannot drift from the
-/// variants a projection or a rewrite names:
+/// Each must be a variant of one enum, which lists it in its
+/// [`VARIANTS`](Message::VARIANTS) (`#[derive(Message)]` does), or it does
+/// not compile. An enum whose `tag` is written by hand lists none, so its
+/// tags cannot drift from the variants a projection or a rewrite names:
 ///
-/// ```compile_fail,E0277
+/// ```compile_fail,E0080
 /// use alchemy_domain_test::prelude::*;
 /// use alchemy_domain_test::vault::Seal;
 ///
@@ -163,23 +153,21 @@ impl<E> Debug for Variants<E> {
 ///
 /// ```compile_fail,E0080
 /// # use alchemy_domain_test::prelude::*;
-/// # use alchemy_domain_test::message::VariantTags;
 /// # use alchemy_domain_test::vault::Seal;
 /// # #[derive(Clone, Debug, PartialEq)]
 /// # enum AccountEvent {
 /// #     Opened,
 /// # }
-/// # impl Message for AccountEvent {
-/// #     fn tag(&self) -> &str {
-/// #         "opened"
-/// #     }
-/// #     fn seal(&mut self, _: &mut Seal) {}
-/// #     fn unsealed(&self) -> Option<&str> {
-/// #         None
-/// #     }
-/// # }
-/// impl VariantTags for AccountEvent {
+/// impl Message for AccountEvent {
 ///     const VARIANTS: &'static [(&'static str, &'static str)] = &[("opened", "opened")];
+///
+///     fn tag(&self) -> &str {
+///         "opened"
+///     }
+///     fn seal(&mut self, _: &mut Seal) {}
+///     fn unsealed(&self) -> Option<&str> {
+///         None
+///     }
 /// }
 ///
 /// const ON: Variants<AccountEvent> = variants![AccountEvent::Opened];
@@ -196,7 +184,7 @@ macro_rules! variants {
                 ::core::option::Option::None => ::core::panic!(::core::concat!(
                     "variants![",
                     ::core::stringify!($($($segment)::+),+),
-                    "]: a variant whose name is not one of its enum's VariantTags::VARIANTS"
+                    "]: a variant whose name is not one of its enum's Message::VARIANTS"
                 )),
             }
         }

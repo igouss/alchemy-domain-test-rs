@@ -1,8 +1,7 @@
 //! `#[story]`: a literal written where its place declares its type is
-//! written as that type, through `alchemy_domain_test::story`'s trait for
-//! its kind.
+//! written as that type, through `alchemy_domain_test::story::Literal`.
 
-use proc_macro2::{Ident, TokenStream};
+use proc_macro2::TokenStream;
 use quote::{ToTokens, quote};
 use syn::punctuated::Punctuated;
 use syn::visit_mut::{self, VisitMut};
@@ -137,7 +136,7 @@ fn value(expr: &mut Expr) {
         Expr::Array(array) => {
             array.elems.iter_mut().for_each(value);
             let span = array.bracket_token.span.join();
-            *expr = parse_quote_spanned!(span=> ::alchemy_domain_test::story::ArrayLiteral::from_literal(#array));
+            *expr = parse_quote_spanned!(span=> ::alchemy_domain_test::story::Literal::from_literal(#array));
         }
         Expr::Reference(reference) => elements(&mut reference.expr),
         Expr::Lit(lit) => {
@@ -174,15 +173,14 @@ fn elements(expr: &mut Expr) {
 /// at the literal so an error points at it. A suffixed literal (`5_u8`)
 /// already says its type, and is left as written.
 fn converted(lit: &Lit, minus: Option<&UnOp>) -> Option<Expr> {
-    let kind = match lit {
-        Lit::Int(int) if int.suffix().is_empty() => "IntLiteral",
-        Lit::Float(float) if float.suffix().is_empty() => "FloatLiteral",
-        Lit::Str(str) if str.suffix().is_empty() && minus.is_none() => "StrLiteral",
-        _ => return None,
+    let unsuffixed = match lit {
+        Lit::Int(int) => int.suffix().is_empty(),
+        Lit::Float(float) => float.suffix().is_empty(),
+        Lit::Str(str) => str.suffix().is_empty() && minus.is_none(),
+        _ => false,
     };
     let span = lit.span();
-    let kind = Ident::new(kind, span);
-    Some(
-        parse_quote_spanned!(span=> ::alchemy_domain_test::story::#kind::from_literal(#minus #lit)),
-    )
+    unsuffixed.then(|| {
+        parse_quote_spanned!(span=> ::alchemy_domain_test::story::Literal::from_literal(#minus #lit))
+    })
 }

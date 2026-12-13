@@ -4,8 +4,8 @@
 //! whose `Die` holds a [`Defect`].
 
 /// `#[derive(Message)]`: a struct is tagged with its name, an enum with its
-/// variant's, which it lists as its [`VariantTags`]. Feature `derive` (on
-/// by default).
+/// variant's, which it lists as its [`VARIANTS`](Message::VARIANTS). Feature
+/// `derive` (on by default).
 ///
 /// `#[message(tag = "..")]` on a struct or a variant gives it another tag,
 /// as serde's `rename` does: an event keeps the name its upstream model
@@ -13,7 +13,6 @@
 ///
 /// ```
 /// use alchemy_domain_test::prelude::*;
-/// use alchemy_domain_test::message::VariantTags;
 ///
 /// #[derive(Clone, Debug, PartialEq, Message)]
 /// enum TrialEvent {
@@ -62,7 +61,7 @@ pub use alchemy_domain_derive::Message;
 
 mod variants;
 
-pub use variants::{VariantTags, Variants};
+pub use variants::Variants;
 
 use crate::dynamic::{Fault, Val};
 use crate::vault::Seal;
@@ -97,6 +96,12 @@ pub trait Message: Clone + Debug + PartialEq + 'static {
     /// (upstream's `findPlain`): the runtime stores no event that holds one.
     /// A message asks each of its fields, in order.
     fn unsealed(&self) -> Option<&str>;
+
+    /// An enum's variants, each one's name (without its `r#`) and its tag, in
+    /// declaration order: what [`variants!`](crate::variants) checks the
+    /// variants it names against. `#[derive(Message)]` lists them; any
+    /// other message lists none.
+    const VARIANTS: &'static [(&'static str, &'static str)] = &[];
 }
 
 /// Messages of the standard library's types, tagged by the type (`String`,

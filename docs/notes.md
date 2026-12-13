@@ -10,7 +10,7 @@ Up: [README.md](../README.md)
   "The engine underneath" in [wasm/README.md](../wasm/README.md)).
 - Messages (events, commands, states, rejections, replies, inputs and outputs) derive
   `Clone, Debug, PartialEq, Message`: a story compares them with `==`, prints them with `{:?}`, and names them
-  by their tag, which `#[derive(Message)]` makes an enum's variant (listed as its `VariantTags`, which
+  by their tag, which `#[derive(Message)]` makes an enum's variant (listed as its `Message::VARIANTS`, which
   `variants!` checks the variants it names against) or a struct's name, unless `#[message(tag = "..")]`
   on it gives another (as serde's `rename`: `#[message(tag = "TrialStarted")] Started`). <!-- test: tests/stories/messages.rs::a_struct_is_tagged_with_its_name --> <!-- test: tests/stories/messages.rs::a_tag_given_apart_from_the_name_is_the_tag_and_variants_name_the_variant --> The standard library's
   types are messages too, tagged by their type (`String`, `Vec`, `BTreeMap`, `()`) or variant (`Some`, `Ok`). <!-- test: tests/stories/messages.rs::library_types_are_tagged_by_their_type_or_variant -->

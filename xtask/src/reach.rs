@@ -47,7 +47,7 @@ fn declaration(line: &str) -> &str {
 }
 
 /// The kind and the path of the item a line declares (`pub struct a::B`), if it declares one.
-fn item(line: &str) -> Option<(&str, String)> {
+pub(crate) fn item(line: &str) -> Option<(&str, String)> {
     let mut rest = declaration(line).strip_prefix("pub ")?;
     let mut kind = None;
     while let Some((word, after)) = rest.split_once(' ')

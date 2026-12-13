@@ -1,10 +1,11 @@
 //! Policies: "whenever this happens, do that". A [`Policy`] lists its
-//! sources (a [`PolicySources`]) and [`Reacts`] to each one's events, given
+//! [`Sources`](Policy::Sources) and [`Reacts`] to each one's events, given
 //! a [`Trigger`] each time, acting through its [`Effects`].
 
 use crate::aggregate::Ref;
 use crate::block::Block;
 use crate::block::Name;
+use crate::block::list::{List, Takes};
 use crate::dynamic::{
     Fault, PolicyHandler, PolicySourceSpec, PolicySpec, Reaction, TriggerVal, Val,
 };
@@ -109,7 +110,7 @@ pub use alchemy_domain_derive::Policy;
 /// otherwise), and acts by sending commands, calling external systems and
 /// starting sagas. It handles every failure itself.
 ///
-/// It lists its sources in [`sources`](Self::sources) and implements
+/// It lists its sources in [`Sources`](Self::Sources) and implements
 /// [`Reacts`] for each: aggregates, or views' emitted events
 /// ([`Emitted`](crate::view::Emitted)). Its sources share one key space: triggers
 /// for one key run one at a time, whichever source they come from (upstream's
@@ -122,11 +123,11 @@ pub use alchemy_domain_derive::Policy;
 /// type is its implementation, and what it holds is a field.
 ///
 /// [`#[derive(Policy)]`](macro@Policy) declares it from its sources.
-pub trait Policy: Block + Sized + 'static {
-    /// The sources it reacts to, each one it implements [`Reacts`] for:
-    /// `sources.from::<Account>()`. Read once, as the model is declared:
-    /// what a policy reacts to is a fact of its type, not of a value.
-    fn sources(sources: &mut PolicySources<Self>);
+pub trait Policy: Block + Sized + 'static + sealed::ReactsToItsSources {
+    /// The sources it reacts to, each one it implements [`Reacts`] for, as a
+    /// tuple of up to twelve: `(Account,)`. What a policy reacts to is a fact
+    /// of its type, not of a value.
+    type Sources;
 }
 
 /// How a policy reacts to one source's events.
@@ -180,33 +181,57 @@ fn react_on<P: Reacts<S>, S: Source>(policy: &Rc<P>, cx: Effects, trigger: Trigg
     })
 }
 
-/// The sources a policy reacts to, as its [`Policy::sources`] lists them.
-#[derive(Debug)]
-pub struct PolicySources<P: Policy> {
-    sources: Vec<PolicySourceSpec>,
-    on: Vec<ReactOn<P>>,
+/// What the runtime reads of a policy's `Sources`, and why no other crate
+/// can implement it (the sealed-trait pattern).
+pub(crate) mod sealed {
+    use super::ReactOn;
+    use crate::dynamic::PolicySourceSpec;
+
+    /// Each of a policy's `Sources`, lowered with how the policy reacts to it.
+    #[diagnostic::on_unimplemented(
+        message = "`{Self}` does not react to each of its `Sources`",
+        label = "each of its `Sources` is a source it `Reacts` to",
+        note = "a policy's `Sources` is a tuple of the sources it implements `Reacts` for: `(Account,)`, `(Account, Emitted<Orders>)`, up to twelve, or `()`"
+    )]
+    pub trait ReactsToItsSources: Sized {
+        /// Its sources, in order, each with how it reacts to it.
+        fn sources() -> PolicySources<Self>;
+    }
+
+    /// The sources a policy `P` reacts to, as its `Sources` lists them, and
+    /// how it reacts to each.
+    #[derive(Debug)]
+    pub struct PolicySources<P> {
+        pub(super) sources: Vec<PolicySourceSpec>,
+        pub(super) on: Vec<ReactOn<P>>,
+    }
 }
 
-impl<P: Policy> PolicySources<P> {
-    /// A source it reacts to: an aggregate, or a view's emitted events.
-    pub fn from<S: Source>(&mut self) -> &mut Self
-    where
-        P: Reacts<S>,
-    {
+impl<P: Reacts<S>, S: Source> Takes<S> for sealed::PolicySources<P> {
+    fn take(&mut self) {
         let spec = PolicySourceSpec::new(S::origin())
             .reacts(|event: &Val| Ok(<P as Reacts<S>>::reacts_to(typed(event, "an event")?)))
             .keys(|trigger: &TriggerVal| Ok(<P as Reacts<S>>::keys(&trigger_of::<S>(trigger)?)));
         self.sources.push(PolicySourceSpec { ty: Some(S::block_type()), ..spec });
         self.on.push(react_on::<P, S>);
-        self
+    }
+}
+
+impl<P: Policy> sealed::ReactsToItsSources for P
+where
+    P::Sources: List<sealed::PolicySources<P>>,
+{
+    fn sources() -> sealed::PolicySources<P> {
+        let mut sources = sealed::PolicySources { sources: Vec::new(), on: Vec::new() };
+        P::Sources::list(&mut sources);
+        sources
     }
 }
 
 /// A policy each run builds afresh with `make`, lowered. A source listed
 /// twice is the model's problem, as hosting finds it in any policy.
 pub(crate) fn policy_spec<P: Policy>(make: impl Fn(&mut Resources) -> P + 'static) -> PolicySpec {
-    let mut sources = PolicySources { sources: Vec::new(), on: Vec::new() };
-    P::sources(&mut sources);
+    let sources = P::sources();
     let on: Rc<[ReactOn<P>]> = sources.on.into();
     PolicySpec {
         sources: sources.sources,

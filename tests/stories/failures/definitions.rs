@@ -5,7 +5,7 @@ use super::{failure, withdraw};
 use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::model::{BlockKind, Consumer, DefinitionProblem, MissingSource};
 use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::projection::Input;
+use alchemy_domain_test::projection::{Input, Rewrites, Rewritten};
 use alchemy_domain_test::stream::StreamWrites;
 use bank_domain::*;
 
@@ -56,6 +56,29 @@ impl Projects<Account> for AlsoCards {
     }
 }
 
+/// Follows the rewrites of a source its `Sources` does not list.
+#[derive(Projection)]
+#[projection(sources(Account), rewrites(Transfer))]
+struct Unconsumed;
+
+impl Projects<Account> for Unconsumed {
+    fn project(&self, _: &Input<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
+        Ok(())
+    }
+}
+
+impl Projects<Transfer> for Unconsumed {
+    fn project(&self, _: &Input<'_, Transfer>, _: &mut StreamWrites) -> Result<(), Defect> {
+        Ok(())
+    }
+}
+
+impl Rewrites<Transfer> for Unconsumed {
+    fn rewrite(&self, _: &Rewritten<'_, Transfer>, _: &mut StreamWrites) -> Result<(), Defect> {
+        Ok(())
+    }
+}
+
 #[test]
 fn a_declaration_lists_every_problem() {
     let refused = [
@@ -101,6 +124,13 @@ fn a_declaration_lists_every_problem() {
                 .projection(|_| AlsoCards)
                 .stream(AccountCard),
             "the model TwoWriters is not well defined:\n  - AccountCard has two writers, AccountCards and AlsoCards: a stream key has exactly one",
+        ),
+        (
+            Model::builder("Following")
+                .aggregate(Account)
+                .aggregate(Transfer)
+                .projection(|_| Unconsumed),
+            "the model Following is not well defined:\n  - the projection Unconsumed follows the rewrites of the aggregate Transfer, which it does not consume: list it in its sources too",
         ),
     ];
     for (model, problems) in refused {
