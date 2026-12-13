@@ -4,6 +4,7 @@
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::prove::Prove;
 use alchemy_domain_test::prove::Verdict;
+use std::convert::Infallible;
 
 #[derive(Clone, Debug, Default, PartialEq, Symbolic, Message)]
 pub(crate) struct Counter {
@@ -69,7 +70,7 @@ impl Handles<Reset> for Count {
     fn target(_: &Reset) -> String {
         "one".to_string()
     }
-    fn decide(_: &Counter, _: &Reset, _: &Cx<'_>) -> Result<Vec<CounterEvent>, Never> {
+    fn decide(_: &Counter, _: &Reset, _: &Cx<'_>) -> Result<Vec<CounterEvent>, Infallible> {
         Ok(vec![CounterEvent::Set { value: Int::ZERO }])
     }
     fn reply(_: &<Count as Aggregate>::State, _: &Reset) {}

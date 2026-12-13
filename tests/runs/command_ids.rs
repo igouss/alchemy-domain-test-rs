@@ -3,6 +3,7 @@
 
 use alchemy_domain_test::aggregate::Refused;
 use alchemy_domain_test::prelude::*;
+use std::convert::Infallible;
 
 #[derive(Clone, Debug, PartialEq, Message)]
 pub(crate) enum CounterEvent {
@@ -33,7 +34,7 @@ impl Handles<Add> for Counter {
     fn target(command: &Add) -> String {
         command.id.clone()
     }
-    fn decide(_: &i64, add: &Add, cx: &Cx<'_>) -> Result<Vec<CounterEvent>, Never> {
+    fn decide(_: &i64, add: &Add, cx: &Cx<'_>) -> Result<Vec<CounterEvent>, Infallible> {
         Ok(vec![CounterEvent::Added {
             by: add.by,
             command_id: cx.command_id().into(),

@@ -1,6 +1,7 @@
 use super::{Account, AccountEvent, AccountState};
 use crate::Cents;
 use alchemy_domain_test::prelude::*;
+use std::convert::Infallible;
 
 /// Money a payment processor settled on an account. It reports a fact that
 /// already happened, so it never rejects: an account no longer open records
@@ -23,7 +24,7 @@ impl Handles<RecordSettlement> for Account {
         state: &AccountState,
         command: &RecordSettlement,
         _: &Cx<'_>,
-    ) -> Result<Vec<AccountEvent>, Never> {
+    ) -> Result<Vec<AccountEvent>, Infallible> {
         let (settlement_id, amount) = (command.settlement_id.clone(), command.amount);
         Ok(vec![match state {
             AccountState::Open(open) => AccountEvent::SettlementReceived {

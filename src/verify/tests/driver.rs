@@ -11,6 +11,7 @@ use crate::story::{AsProvided, Probe, Violation};
 use crate::verify::{Answered, Found};
 use alchemy_domain_derive::story;
 use std::cell::Cell;
+use std::convert::Infallible;
 use std::future::ready;
 use std::rc::Rc;
 
@@ -48,7 +49,7 @@ impl App for Counter {
 }
 
 impl Sends<Bump> for Counter {
-    fn send(&mut self, bump: Bump, _: &Services) -> impl Future<Output = Exit<i64, Never>> {
+    fn send(&mut self, bump: Bump, _: &Services) -> impl Future<Output = Exit<i64, Infallible>> {
         assert!(bump.0 != 0, "a bump of nothing");
         ready(if bump.0 < 0 {
             Exit::Die(Defect::new("a bump down"))
@@ -65,7 +66,7 @@ impl Asks<Total> for Counter {
         (): (),
         _: &PageOptions,
         _: &Services,
-    ) -> impl Future<Output = Exit<i64, Never>> {
+    ) -> impl Future<Output = Exit<i64, Infallible>> {
         ready(Exit::Success(self.total))
     }
 }
@@ -89,7 +90,7 @@ impl App for Lenient {
 }
 
 impl Sends<Bump> for Lenient {
-    fn send(&mut self, bump: Bump, _: &Services) -> impl Future<Output = Exit<i64, Never>> {
+    fn send(&mut self, bump: Bump, _: &Services) -> impl Future<Output = Exit<i64, Infallible>> {
         self.0 += bump.0;
         ready(Exit::Success(self.0))
     }
@@ -101,7 +102,7 @@ impl Asks<Total> for Lenient {
         (): (),
         _: &PageOptions,
         _: &Services,
-    ) -> impl Future<Output = Exit<i64, Never>> {
+    ) -> impl Future<Output = Exit<i64, Infallible>> {
         ready(Exit::Success(self.0))
     }
 }
@@ -120,7 +121,7 @@ impl App for Down {
 }
 
 impl Sends<Bump> for Down {
-    fn send(&mut self, _: Bump, _: &Services) -> impl Future<Output = Exit<i64, Never>> {
+    fn send(&mut self, _: Bump, _: &Services) -> impl Future<Output = Exit<i64, Infallible>> {
         ready(Exit::Success(0))
     }
 }
@@ -411,7 +412,7 @@ impl App for Once {
 }
 
 impl Sends<Bump> for Once {
-    fn send(&mut self, bump: Bump, _: &Services) -> impl Future<Output = Exit<i64, Never>> {
+    fn send(&mut self, bump: Bump, _: &Services) -> impl Future<Output = Exit<i64, Infallible>> {
         self.bumps += 1;
         ready(match self.bumps {
             1 => Exit::Success(bump.0 * self.times),

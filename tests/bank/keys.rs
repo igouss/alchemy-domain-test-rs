@@ -2,8 +2,8 @@
 //! projection and policy keyed by the org id that tours belong to, with no Org aggregate.
 
 use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::projection::Input;
 use alchemy_domain_test::stream::StreamWrites;
+use std::convert::Infallible;
 
 #[derive(Clone, Debug, PartialEq, Message)]
 pub(crate) enum TourEvent {
@@ -38,7 +38,7 @@ impl Handles<BookTour> for Tour {
     fn target(command: &BookTour) -> String {
         command.id.clone()
     }
-    fn decide((): &(), cmd: &BookTour, _: &Cx<'_>) -> Result<Vec<TourEvent>, Never> {
+    fn decide((): &(), cmd: &BookTour, _: &Cx<'_>) -> Result<Vec<TourEvent>, Infallible> {
         Ok(vec![TourEvent::TourBooked { org_id: cmd.org_id.clone(), unit: cmd.unit.clone() }])
     }
     fn reply((): &(), _: &BookTour) {}
@@ -53,7 +53,7 @@ impl Handles<CancelTour> for Tour {
     fn target(command: &CancelTour) -> String {
         command.id.clone()
     }
-    fn decide((): &(), cmd: &CancelTour, _: &Cx<'_>) -> Result<Vec<TourEvent>, Never> {
+    fn decide((): &(), cmd: &CancelTour, _: &Cx<'_>) -> Result<Vec<TourEvent>, Infallible> {
         Ok(vec![TourEvent::TourCancelled { org_id: cmd.org_id.clone() }])
     }
     fn reply((): &(), _: &CancelTour) {}
@@ -132,7 +132,7 @@ impl Projects<Tour> for OrgFeedWriter {
     fn keys(_: &Ref<Tour>, event: &TourEvent, (): &()) -> Vec<To> {
         vec![To::key(event.org_id())]
     }
-    fn project(&self, input: &Input<'_, Tour>, writes: &mut StreamWrites) -> Result<(), Defect> {
+    fn project(&self, input: &Fold<'_, Tour>, writes: &mut StreamWrites) -> Result<(), Defect> {
         if let TourEvent::TourBooked { unit, .. } = input.event {
             let unit = format!("{}:{unit}", input.key);
             writes.append(OrgFeed, FeedItem { tour: input.source.id().to_string(), unit });
@@ -174,7 +174,7 @@ impl Handles<Note> for Board {
     fn target(command: &Note) -> String {
         command.id.clone()
     }
-    fn decide(_: &Notes, cmd: &Note, _: &Cx<'_>) -> Result<Vec<BoardEvent>, Never> {
+    fn decide(_: &Notes, cmd: &Note, _: &Cx<'_>) -> Result<Vec<BoardEvent>, Infallible> {
         Ok(vec![BoardEvent::Noted { tour: cmd.tour.clone() }])
     }
     fn reply(_: &Notes, _: &Note) {}

@@ -16,7 +16,7 @@ use std::any::TypeId;
 /// Declares a [`Command`](trait@Command) named by its tag (the struct's
 /// name, or the tag `#[message(tag = "..")]` gives), so its name (its
 /// [`Block`]) and its tag are one; its context, rejection and reply as `#[command(..)]` says,
-/// each `()`, [`Never`](crate::message::Never) and `()` unless it says.
+/// each `()`, [`Infallible`](std::convert::Infallible) and `()` unless it says.
 ///
 /// ```
 /// # use alchemy_domain_test::prelude::*;
@@ -53,7 +53,7 @@ use std::any::TypeId;
 /// ```
 ///
 /// A context or a rejection it does not have is left out, not written as
-/// its default (`context = ()` or `rejection = Never` is refused):
+/// its default (`context = ()` or `rejection = Infallible` is refused):
 ///
 /// ```compile_fail
 /// # use alchemy_domain_test::prelude::*;
@@ -88,7 +88,7 @@ pub use alchemy_domain_derive::Command;
 /// from the defaults; an impl by hand says every item, and its
 /// name in an `impl Block`.
 pub trait Command: Message + Block {
-    /// Every way the command is refused: an enum, or [`Never`](crate::message::Never).
+    /// Every way the command is refused: an enum, or [`Infallible`](std::convert::Infallible).
     type Rejection: Message;
     /// What the sender gets back: `()` for nothing.
     type Reply: Message;

@@ -1,7 +1,7 @@
 use super::{NotOwner, must_own};
 use crate::CurrentActor;
 use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::read::{ReadRequest, ValidatesStream};
+use alchemy_domain_test::read::{ReadRequest, Validates};
 use alchemy_domain_test::stream::Entry;
 
 /// What an account's card shows, as of one change.
@@ -27,7 +27,7 @@ pub enum CardEvent {
 pub struct AccountCard;
 
 /// Judged on the latest card: only its owner (or an agent) reads it.
-impl ValidatesStream<AccountCard> for AccountCard {
+impl Validates<Entry<AccountCard>> for AccountCard {
     fn validate(
         &self,
         read: &ReadRequest<'_, CurrentActor>,

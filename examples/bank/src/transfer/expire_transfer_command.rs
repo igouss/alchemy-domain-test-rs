@@ -1,5 +1,6 @@
 use super::{Transfer, TransferEvent, TransferState};
 use alchemy_domain_test::prelude::*;
+use std::convert::Infallible;
 
 /// The approval window closed. Scheduled by `TransferApprovalDeadline`: it
 /// reports a fact, so it never rejects, and records nothing for a transfer
@@ -18,7 +19,7 @@ impl Handles<ExpireTransfer> for Transfer {
         state: &TransferState,
         _: &ExpireTransfer,
         _: &Cx<'_>,
-    ) -> Result<Vec<TransferEvent>, Never> {
+    ) -> Result<Vec<TransferEvent>, Infallible> {
         Ok(match state {
             TransferState::AwaitingApproval(_) => {
                 vec![TransferEvent::Failed { reason: "not approved in time".into() }]

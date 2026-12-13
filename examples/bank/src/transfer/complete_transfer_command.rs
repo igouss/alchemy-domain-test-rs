@@ -1,5 +1,6 @@
 use super::{Transfer, TransferEvent, TransferState};
 use alchemy_domain_test::prelude::*;
+use std::convert::Infallible;
 
 /// The money arrived. It reports an outcome, so it never rejects.
 #[derive(Clone, Debug, PartialEq, Message, Command, Symbolic)]
@@ -16,7 +17,7 @@ impl Handles<CompleteTransfer> for Transfer {
         state: &TransferState,
         _: &CompleteTransfer,
         _: &Cx<'_>,
-    ) -> Result<Vec<TransferEvent>, Never> {
+    ) -> Result<Vec<TransferEvent>, Infallible> {
         Ok(match state {
             TransferState::Pending(_) => vec![TransferEvent::Completed],
             _ => vec![],

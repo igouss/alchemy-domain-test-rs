@@ -908,7 +908,6 @@ impl core::marker::StructuralPartialEq for alchemy_domain_test::effects::Unsched
 pub fn alchemy_domain_test::host::block_on<F: core::future::future::Future>(F) -> <F as core::future::future::Future>::Output
 pub mod alchemy_domain_test::message
 pub use alchemy_domain_test::message::Message
-pub use alchemy_domain_test::message::Never
 pub enum alchemy_domain_test::message::Exit<T, E>
 pub alchemy_domain_test::message::Exit::Die(alchemy_domain_test::message::Defect)
 pub alchemy_domain_test::message::Exit::Failure(E)
@@ -1502,7 +1501,6 @@ pub mod alchemy_domain_test::prelude
 pub use alchemy_domain_test::prelude::Block
 pub use alchemy_domain_test::prelude::Command
 pub use alchemy_domain_test::prelude::Message
-pub use alchemy_domain_test::prelude::Never
 pub use alchemy_domain_test::prelude::Policy
 pub use alchemy_domain_test::prelude::Projection
 pub use alchemy_domain_test::prelude::Query
@@ -1679,6 +1677,7 @@ pub struct alchemy_domain_test::prelude::Fold<'a, S: alchemy_domain_test::view::
 pub alchemy_domain_test::prelude::Fold::envelope: alchemy_domain_test::aggregate::Envelope<'a>
 pub alchemy_domain_test::prelude::Fold::event: &'a <S as alchemy_domain_test::view::Source>::Event
 pub alchemy_domain_test::prelude::Fold::key: &'a str
+pub alchemy_domain_test::prelude::Fold::position: u64
 pub alchemy_domain_test::prelude::Fold::route: core::option::Option<&'a str>
 pub alchemy_domain_test::prelude::Fold::source: &'a alchemy_domain_test::aggregate::Ref<S>
 pub alchemy_domain_test::prelude::Fold::state: &'a <S as alchemy_domain_test::view::Source>::State
@@ -2218,8 +2217,9 @@ pub fn alchemy_domain_test::prelude::Aggregate::transitions() -> alloc::vec::Vec
 pub trait alchemy_domain_test::prelude::Answers<Q: alchemy_domain_test::query::UnpagedQuery>: 'static
 pub fn alchemy_domain_test::prelude::Answers::answer(&self, &<Q as alchemy_domain_test::query::Query>::Input, &alchemy_domain_test::query::Ask<'_, <Q as alchemy_domain_test::query::Query>::Context>) -> alchemy_domain_test::message::Exit<<Q as alchemy_domain_test::query::Query>::Output, <Q as alchemy_domain_test::query::Query>::Rejection>
 pub trait alchemy_domain_test::prelude::AnswersPages<Q: alchemy_domain_test::query::PagedQuery>: 'static
+pub const alchemy_domain_test::prelude::AnswersPages::DEFAULT_TAKE: u32
+pub const alchemy_domain_test::prelude::AnswersPages::MAX_TAKE: u32
 pub fn alchemy_domain_test::prelude::AnswersPages::answer_page(&self, &<Q as alchemy_domain_test::query::Query>::Input, &alchemy_domain_test::query::PageRequest, &alchemy_domain_test::query::Ask<'_, <Q as alchemy_domain_test::query::Query>::Context>) -> alchemy_domain_test::message::Exit<alchemy_domain_test::query::Page<<Q as alchemy_domain_test::query::PagedQuery>::Row>, <Q as alchemy_domain_test::query::Query>::Rejection>
-pub fn alchemy_domain_test::prelude::AnswersPages::take(&self) -> alchemy_domain_test::query::Take
 pub trait alchemy_domain_test::prelude::Block
 pub const alchemy_domain_test::prelude::Block::NAME: &'static str
 pub trait alchemy_domain_test::prelude::Carries<X: alchemy_domain_test::context::Context>: alchemy_domain_test::context::Provided
@@ -2481,7 +2481,7 @@ pub type alchemy_domain_test::prelude::Projection::Writes
 pub trait alchemy_domain_test::prelude::Projects<S: alchemy_domain_test::view::Source>: alchemy_domain_test::projection::Projection
 pub const alchemy_domain_test::prelude::Projects::ON: alchemy_domain_test::message::Variants<<S as alchemy_domain_test::view::Source>::Event>
 pub fn alchemy_domain_test::prelude::Projects::keys(&alchemy_domain_test::aggregate::Ref<S>, &<S as alchemy_domain_test::view::Source>::Event, &<S as alchemy_domain_test::view::Source>::State) -> alloc::vec::Vec<alchemy_domain_test::view::To>
-pub fn alchemy_domain_test::prelude::Projects::project(&self, &alchemy_domain_test::projection::Input<'_, S>, &mut alchemy_domain_test::stream::StreamWrites) -> core::result::Result<(), alchemy_domain_test::message::Defect>
+pub fn alchemy_domain_test::prelude::Projects::project(&self, &alchemy_domain_test::view::Fold<'_, S>, &mut alchemy_domain_test::stream::StreamWrites) -> core::result::Result<(), alchemy_domain_test::message::Defect>
 pub trait alchemy_domain_test::prelude::Query: alchemy_domain_test::block::Block + core::marker::Sized + 'static
 pub type alchemy_domain_test::prelude::Query::Context: alchemy_domain_test::context::Context
 pub type alchemy_domain_test::prelude::Query::Input: alchemy_domain_test::message::Message
@@ -2509,7 +2509,7 @@ pub trait alchemy_domain_test::prelude::Stream: alchemy_domain_test::block::Bloc
 pub type alchemy_domain_test::prelude::Stream::Context: alchemy_domain_test::context::Context
 pub type alchemy_domain_test::prelude::Stream::Event: alchemy_domain_test::message::Message
 pub type alchemy_domain_test::prelude::Stream::Rejection: alchemy_domain_test::message::Message
-pub fn alchemy_domain_test::prelude::Stream::validated_by<H: alchemy_domain_test::read::ValidatesStream<Self>>(self, impl core::ops::function::Fn(&mut alchemy_domain_test::model::Resources) -> H + 'static) -> impl alchemy_domain_test::read::StreamRegistration where Self: core::marker::Sized
+pub fn alchemy_domain_test::prelude::Stream::validated_by<H: alchemy_domain_test::read::Validates<alchemy_domain_test::stream::Entry<Self>>>(self, impl core::ops::function::Fn(&mut alchemy_domain_test::model::Resources) -> H + 'static) -> impl alchemy_domain_test::read::StreamRegistration where Self: core::marker::Sized
 pub trait alchemy_domain_test::prelude::Symbolic: core::marker::Sized
 pub fn alchemy_domain_test::prelude::Symbolic::allowed(&self) -> bool
 pub fn alchemy_domain_test::prelude::Symbolic::fresh(&str) -> Self
@@ -2558,22 +2558,12 @@ pub type alchemy_domain_test::prelude::View::Event: alchemy_domain_test::message
 pub type alchemy_domain_test::prelude::View::Rejection: alchemy_domain_test::message::Message
 pub type alchemy_domain_test::prelude::View::Sources
 pub type alchemy_domain_test::prelude::View::State: alchemy_domain_test::message::Message + core::default::Default
-pub fn alchemy_domain_test::prelude::View::validated_by<H: alchemy_domain_test::read::ValidatesView<Self>>(self, impl core::ops::function::Fn(&mut alchemy_domain_test::model::Resources) -> H + 'static) -> impl alchemy_domain_test::read::ViewRegistration
+pub fn alchemy_domain_test::prelude::View::validated_by<H: alchemy_domain_test::read::Validates<Self>>(self, impl core::ops::function::Fn(&mut alchemy_domain_test::model::Resources) -> H + 'static) -> impl alchemy_domain_test::read::ViewRegistration
 pub fn alchemy_domain_test::prelude::act<C: alchemy_domain_test::aggregate::Command>(C) -> alchemy_domain_test::verify::Action
 pub fn alchemy_domain_test::prelude::any_order<E>(impl alchemy_domain_test::story::IntoExpected<E>) -> alchemy_domain_test::story::Expected<E>
 pub fn alchemy_domain_test::prelude::in_order<E>(impl alchemy_domain_test::story::IntoExpected<E>) -> alchemy_domain_test::story::Expected<E>
 pub mod alchemy_domain_test::projection
 pub use alchemy_domain_test::projection::Projection
-pub struct alchemy_domain_test::projection::Input<'a, S: alchemy_domain_test::view::Source>
-pub alchemy_domain_test::projection::Input::envelope: alchemy_domain_test::aggregate::Envelope<'a>
-pub alchemy_domain_test::projection::Input::event: &'a <S as alchemy_domain_test::view::Source>::Event
-pub alchemy_domain_test::projection::Input::key: &'a str
-pub alchemy_domain_test::projection::Input::position: u64
-pub alchemy_domain_test::projection::Input::route: core::option::Option<&'a str>
-pub alchemy_domain_test::projection::Input::source: &'a alchemy_domain_test::aggregate::Ref<S>
-pub alchemy_domain_test::projection::Input::state: &'a <S as alchemy_domain_test::view::Source>::State
-impl<'a, S: core::fmt::Debug + alchemy_domain_test::view::Source> core::fmt::Debug for alchemy_domain_test::projection::Input<'a, S> where <S as alchemy_domain_test::view::Source>::Event: core::fmt::Debug, <S as alchemy_domain_test::view::Source>::State: core::fmt::Debug
-pub fn alchemy_domain_test::projection::Input<'a, S>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct alchemy_domain_test::projection::Rewritten<'a, S: alchemy_domain_test::view::Source>
 pub alchemy_domain_test::projection::Rewritten::after: core::option::Option<&'a <S as alchemy_domain_test::view::Source>::Event>
 pub alchemy_domain_test::projection::Rewritten::before: core::option::Option<&'a <S as alchemy_domain_test::view::Source>::Event>
@@ -2592,7 +2582,7 @@ pub type alchemy_domain_test::projection::Projection::Writes
 pub trait alchemy_domain_test::projection::Projects<S: alchemy_domain_test::view::Source>: alchemy_domain_test::projection::Projection
 pub const alchemy_domain_test::projection::Projects::ON: alchemy_domain_test::message::Variants<<S as alchemy_domain_test::view::Source>::Event>
 pub fn alchemy_domain_test::projection::Projects::keys(&alchemy_domain_test::aggregate::Ref<S>, &<S as alchemy_domain_test::view::Source>::Event, &<S as alchemy_domain_test::view::Source>::State) -> alloc::vec::Vec<alchemy_domain_test::view::To>
-pub fn alchemy_domain_test::projection::Projects::project(&self, &alchemy_domain_test::projection::Input<'_, S>, &mut alchemy_domain_test::stream::StreamWrites) -> core::result::Result<(), alchemy_domain_test::message::Defect>
+pub fn alchemy_domain_test::projection::Projects::project(&self, &alchemy_domain_test::view::Fold<'_, S>, &mut alchemy_domain_test::stream::StreamWrites) -> core::result::Result<(), alchemy_domain_test::message::Defect>
 pub trait alchemy_domain_test::projection::Rewrites<S: alchemy_domain_test::view::Source>: alchemy_domain_test::projection::Projects<S>
 pub fn alchemy_domain_test::projection::Rewrites::rewrite(&self, &alchemy_domain_test::projection::Rewritten<'_, S>, &mut alchemy_domain_test::stream::StreamWrites) -> core::result::Result<(), alchemy_domain_test::message::Defect>
 pub mod alchemy_domain_test::prove
@@ -2780,6 +2770,7 @@ pub alchemy_domain_test::query::PageOptions::take: core::option::Option<i64>
 impl alchemy_domain_test::query::PageOptions
 pub fn alchemy_domain_test::query::PageOptions::after(self, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn alchemy_domain_test::query::PageOptions::new() -> Self
+pub fn alchemy_domain_test::query::PageOptions::request(&self, u32, u32) -> alchemy_domain_test::query::PageRequest
 pub fn alchemy_domain_test::query::PageOptions::take(self, i64) -> Self
 impl core::clone::Clone for alchemy_domain_test::query::PageOptions
 pub fn alchemy_domain_test::query::PageOptions::clone(&self) -> Self
@@ -2811,23 +2802,6 @@ impl<M: core::fmt::Debug> core::fmt::Debug for alchemy_domain_test::query::Rows<
 pub fn alchemy_domain_test::query::Rows<M>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<Row, M: alchemy_domain_test::message::Matches<Row>> alchemy_domain_test::message::Matches<alchemy_domain_test::query::Page<Row>> for alchemy_domain_test::query::Rows<M>
 pub fn alchemy_domain_test::query::Rows<M>::matches(&self, &alchemy_domain_test::query::Page<Row>) -> bool
-pub struct alchemy_domain_test::query::Take
-pub alchemy_domain_test::query::Take::default: u32
-pub alchemy_domain_test::query::Take::max: u32
-impl alchemy_domain_test::query::Take
-pub const alchemy_domain_test::query::Take::DEFAULT: alchemy_domain_test::query::Take
-pub fn alchemy_domain_test::query::Take::clamp(self, core::option::Option<i64>) -> u32
-impl core::clone::Clone for alchemy_domain_test::query::Take
-pub fn alchemy_domain_test::query::Take::clone(&self) -> Self
-impl core::cmp::Eq for alchemy_domain_test::query::Take
-impl core::cmp::PartialEq for alchemy_domain_test::query::Take
-pub fn alchemy_domain_test::query::Take::eq(&self, &Self) -> bool
-impl core::default::Default for alchemy_domain_test::query::Take
-pub fn alchemy_domain_test::query::Take::default() -> Self
-impl core::fmt::Debug for alchemy_domain_test::query::Take
-pub fn alchemy_domain_test::query::Take::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Copy for alchemy_domain_test::query::Take
-impl core::marker::StructuralPartialEq for alchemy_domain_test::query::Take
 pub struct alchemy_domain_test::query::Waits(_)
 impl alchemy_domain_test::query::Waits
 pub fn alchemy_domain_test::query::Waits::projection<P: alchemy_domain_test::projection::Projection>(&mut self) -> &mut Self
@@ -2840,8 +2814,9 @@ pub fn alchemy_domain_test::query::Waits::fmt(&self, &mut core::fmt::Formatter<'
 pub trait alchemy_domain_test::query::Answers<Q: alchemy_domain_test::query::UnpagedQuery>: 'static
 pub fn alchemy_domain_test::query::Answers::answer(&self, &<Q as alchemy_domain_test::query::Query>::Input, &alchemy_domain_test::query::Ask<'_, <Q as alchemy_domain_test::query::Query>::Context>) -> alchemy_domain_test::message::Exit<<Q as alchemy_domain_test::query::Query>::Output, <Q as alchemy_domain_test::query::Query>::Rejection>
 pub trait alchemy_domain_test::query::AnswersPages<Q: alchemy_domain_test::query::PagedQuery>: 'static
+pub const alchemy_domain_test::query::AnswersPages::DEFAULT_TAKE: u32
+pub const alchemy_domain_test::query::AnswersPages::MAX_TAKE: u32
 pub fn alchemy_domain_test::query::AnswersPages::answer_page(&self, &<Q as alchemy_domain_test::query::Query>::Input, &alchemy_domain_test::query::PageRequest, &alchemy_domain_test::query::Ask<'_, <Q as alchemy_domain_test::query::Query>::Context>) -> alchemy_domain_test::message::Exit<alchemy_domain_test::query::Page<<Q as alchemy_domain_test::query::PagedQuery>::Row>, <Q as alchemy_domain_test::query::Query>::Rejection>
-pub fn alchemy_domain_test::query::AnswersPages::take(&self) -> alchemy_domain_test::query::Take
 pub trait alchemy_domain_test::query::PagedQuery: alchemy_domain_test::query::Query<Paging = alchemy_domain_test::query::Paged<Self::Row>, Output = alchemy_domain_test::query::Page<Self::Row>>
 pub type alchemy_domain_test::query::PagedQuery::Row: alchemy_domain_test::message::Message
 impl<Q, Row> alchemy_domain_test::query::PagedQuery for Q where Q: alchemy_domain_test::query::Query<Paging = alchemy_domain_test::query::Paged<Row>, Output = alchemy_domain_test::query::Page<Row>>, Row: alchemy_domain_test::message::Message
@@ -2884,13 +2859,11 @@ impl<X: alchemy_domain_test::context::Context> core::fmt::Debug for alchemy_doma
 pub fn alchemy_domain_test::read::ReadRequest<'_, X>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub trait alchemy_domain_test::read::StreamRegistration: alchemy_domain_test::read::sealed::LowersStream
 impl<T: alchemy_domain_test::read::sealed::LowersStream> alchemy_domain_test::read::StreamRegistration for T
-pub trait alchemy_domain_test::read::ValidatesStream<St: alchemy_domain_test::stream::Stream>: 'static
-pub fn alchemy_domain_test::read::ValidatesStream::validate(&self, &alchemy_domain_test::read::ReadRequest<'_, <St as alchemy_domain_test::stream::Stream>::Context>, core::option::Option<&alchemy_domain_test::stream::Entry<St>>) -> core::result::Result<(), <St as alchemy_domain_test::stream::Stream>::Rejection>
-impl<St> alchemy_domain_test::read::ValidatesStream<St> for St where St: alchemy_domain_test::read::sealed::Unguarded<(<St as alchemy_domain_test::stream::Stream>::Context, <St as alchemy_domain_test::stream::Stream>::Rejection)> + alchemy_domain_test::stream::Stream
+pub trait alchemy_domain_test::read::Validates<B: alchemy_domain_test::read::sealed::Read>: 'static
+pub fn alchemy_domain_test::read::Validates::validate(&self, &alchemy_domain_test::read::ReadRequest<'_, <B as alchemy_domain_test::read::sealed::Read>::Context>, core::option::Option<&<B as alchemy_domain_test::read::sealed::Read>::Held>) -> core::result::Result<(), <B as alchemy_domain_test::read::sealed::Read>::Rejection>
+impl<St> alchemy_domain_test::read::Validates<alchemy_domain_test::stream::Entry<St>> for St where St: alchemy_domain_test::read::sealed::Unguarded<(<St as alchemy_domain_test::stream::Stream>::Context, <St as alchemy_domain_test::stream::Stream>::Rejection)> + alchemy_domain_test::stream::Stream
 pub fn St::validate(&self, &alchemy_domain_test::read::ReadRequest<'_, <St as alchemy_domain_test::stream::Stream>::Context>, core::option::Option<&alchemy_domain_test::stream::Entry<St>>) -> core::result::Result<(), <St as alchemy_domain_test::stream::Stream>::Rejection>
-pub trait alchemy_domain_test::read::ValidatesView<V: alchemy_domain_test::view::View>: 'static
-pub fn alchemy_domain_test::read::ValidatesView::validate(&self, &alchemy_domain_test::read::ReadRequest<'_, <V as alchemy_domain_test::view::View>::Context>, core::option::Option<&<V as alchemy_domain_test::view::View>::State>) -> core::result::Result<(), <V as alchemy_domain_test::view::View>::Rejection>
-impl<V> alchemy_domain_test::read::ValidatesView<V> for V where V: alchemy_domain_test::read::sealed::Unguarded<(<V as alchemy_domain_test::view::View>::Context, <V as alchemy_domain_test::view::View>::Rejection)> + alchemy_domain_test::view::View
+impl<V> alchemy_domain_test::read::Validates<V> for V where V: alchemy_domain_test::read::sealed::Unguarded<(<V as alchemy_domain_test::view::View>::Context, <V as alchemy_domain_test::view::View>::Rejection)> + alchemy_domain_test::view::View
 pub fn V::validate(&self, &alchemy_domain_test::read::ReadRequest<'_, <V as alchemy_domain_test::view::View>::Context>, core::option::Option<&<V as alchemy_domain_test::view::View>::State>) -> core::result::Result<(), <V as alchemy_domain_test::view::View>::Rejection>
 pub trait alchemy_domain_test::read::ViewRegistration: alchemy_domain_test::read::sealed::LowersView
 impl<T: alchemy_domain_test::read::sealed::LowersView> alchemy_domain_test::read::ViewRegistration for T
@@ -3472,6 +3445,8 @@ impl<St: alchemy_domain_test::stream::Stream> core::cmp::PartialEq for alchemy_d
 pub fn alchemy_domain_test::stream::Entry<St>::eq(&self, &Self) -> bool
 impl<St: alchemy_domain_test::stream::Stream> core::fmt::Debug for alchemy_domain_test::stream::Entry<St>
 pub fn alchemy_domain_test::stream::Entry<St>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<St> alchemy_domain_test::read::Validates<alchemy_domain_test::stream::Entry<St>> for St where St: alchemy_domain_test::read::sealed::Unguarded<(<St as alchemy_domain_test::stream::Stream>::Context, <St as alchemy_domain_test::stream::Stream>::Rejection)> + alchemy_domain_test::stream::Stream
+pub fn St::validate(&self, &alchemy_domain_test::read::ReadRequest<'_, <St as alchemy_domain_test::stream::Stream>::Context>, core::option::Option<&alchemy_domain_test::stream::Entry<St>>) -> core::result::Result<(), <St as alchemy_domain_test::stream::Stream>::Rejection>
 pub struct alchemy_domain_test::stream::StreamWrites
 impl alchemy_domain_test::stream::StreamWrites
 pub fn alchemy_domain_test::stream::StreamWrites::append<St: alchemy_domain_test::stream::Stream>(&mut self, St, <St as alchemy_domain_test::stream::Stream>::Event) -> &mut Self
@@ -3486,7 +3461,7 @@ pub trait alchemy_domain_test::stream::Stream: alchemy_domain_test::block::Block
 pub type alchemy_domain_test::stream::Stream::Context: alchemy_domain_test::context::Context
 pub type alchemy_domain_test::stream::Stream::Event: alchemy_domain_test::message::Message
 pub type alchemy_domain_test::stream::Stream::Rejection: alchemy_domain_test::message::Message
-pub fn alchemy_domain_test::stream::Stream::validated_by<H: alchemy_domain_test::read::ValidatesStream<Self>>(self, impl core::ops::function::Fn(&mut alchemy_domain_test::model::Resources) -> H + 'static) -> impl alchemy_domain_test::read::StreamRegistration where Self: core::marker::Sized
+pub fn alchemy_domain_test::stream::Stream::validated_by<H: alchemy_domain_test::read::Validates<alchemy_domain_test::stream::Entry<Self>>>(self, impl core::ops::function::Fn(&mut alchemy_domain_test::model::Resources) -> H + 'static) -> impl alchemy_domain_test::read::StreamRegistration where Self: core::marker::Sized
 pub mod alchemy_domain_test::symbolic
 pub use alchemy_domain_test::symbolic::Symbolic
 pub struct alchemy_domain_test::symbolic::Int(_)
@@ -4589,6 +4564,7 @@ pub struct alchemy_domain_test::view::Fold<'a, S: alchemy_domain_test::view::Sou
 pub alchemy_domain_test::view::Fold::envelope: alchemy_domain_test::aggregate::Envelope<'a>
 pub alchemy_domain_test::view::Fold::event: &'a <S as alchemy_domain_test::view::Source>::Event
 pub alchemy_domain_test::view::Fold::key: &'a str
+pub alchemy_domain_test::view::Fold::position: u64
 pub alchemy_domain_test::view::Fold::route: core::option::Option<&'a str>
 pub alchemy_domain_test::view::Fold::source: &'a alchemy_domain_test::aggregate::Ref<S>
 pub alchemy_domain_test::view::Fold::state: &'a <S as alchemy_domain_test::view::Source>::State
@@ -4631,6 +4607,6 @@ pub type alchemy_domain_test::view::View::Event: alchemy_domain_test::message::M
 pub type alchemy_domain_test::view::View::Rejection: alchemy_domain_test::message::Message
 pub type alchemy_domain_test::view::View::Sources
 pub type alchemy_domain_test::view::View::State: alchemy_domain_test::message::Message + core::default::Default
-pub fn alchemy_domain_test::view::View::validated_by<H: alchemy_domain_test::read::ValidatesView<Self>>(self, impl core::ops::function::Fn(&mut alchemy_domain_test::model::Resources) -> H + 'static) -> impl alchemy_domain_test::read::ViewRegistration
+pub fn alchemy_domain_test::view::View::validated_by<H: alchemy_domain_test::read::Validates<Self>>(self, impl core::ops::function::Fn(&mut alchemy_domain_test::model::Resources) -> H + 'static) -> impl alchemy_domain_test::read::ViewRegistration
 pub macro alchemy_domain_test::rule!
 pub macro alchemy_domain_test::variants!

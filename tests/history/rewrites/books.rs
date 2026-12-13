@@ -5,6 +5,7 @@ use alchemy_domain_test::host::{Host, block_on};
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::rewrite::Batch;
 use std::cell::RefCell;
+use std::convert::Infallible;
 
 #[derive(Clone, Debug, Default, PartialEq, Message)]
 pub(super) struct BookState {
@@ -50,7 +51,7 @@ impl Handles<OpenBook> for Book {
     fn target(command: &OpenBook) -> String {
         command.book_id.clone()
     }
-    fn decide(book: &BookState, cmd: &OpenBook, _: &Cx<'_>) -> Result<Vec<BookEvent>, Never> {
+    fn decide(book: &BookState, cmd: &OpenBook, _: &Cx<'_>) -> Result<Vec<BookEvent>, Infallible> {
         if book.opened {
             return Ok(vec![]);
         }
@@ -93,7 +94,7 @@ impl Handles<CloseBook> for Book {
     fn target(command: &CloseBook) -> String {
         command.book_id.clone()
     }
-    fn decide(book: &BookState, cmd: &CloseBook, _: &Cx<'_>) -> Result<Vec<BookEvent>, Never> {
+    fn decide(book: &BookState, cmd: &CloseBook, _: &Cx<'_>) -> Result<Vec<BookEvent>, Infallible> {
         if book.closed {
             return Ok(vec![]);
         }

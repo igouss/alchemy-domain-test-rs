@@ -3,7 +3,7 @@
 
 use super::opened;
 use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::projection::{Input, Rewrites, Rewritten};
+use alchemy_domain_test::projection::{Rewrites, Rewritten};
 use alchemy_domain_test::stream::StreamWrites;
 use bank_domain::*;
 
@@ -22,7 +22,7 @@ fn balance_of(event: &AccountEvent) -> Option<Int> {
 struct Redrafted;
 
 impl Projects<Account> for Redrafted {
-    fn project(&self, input: &Input<'_, Account>, writes: &mut StreamWrites) -> Result<(), Defect> {
+    fn project(&self, input: &Fold<'_, Account>, writes: &mut StreamWrites) -> Result<(), Defect> {
         if let Some(balance) = balance_of(input.event) {
             writes
                 .append(BalanceCard, BalanceCardEvent::BalanceChanged { balance, movements: 0 })

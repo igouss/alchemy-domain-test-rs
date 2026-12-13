@@ -8,6 +8,7 @@ use crate::snapshot::assert_snapshot;
 use crate::story::ScriptStep;
 use crate::verify::*;
 use alchemy_domain_derive::story;
+use std::convert::Infallible;
 
 /// A death as a prover reports one: `Add` overflows from a large count.
 #[story]
@@ -136,14 +137,14 @@ impl Operation for Ring {
     const SYSTEM: &'static str = "Bell";
     const NAME: &'static str = "ring";
     type Output = ();
-    type Error = Never;
+    type Error = Infallible;
 }
 
 /// Rings the bell, and is done.
 #[derive(Saga)]
 struct Ringing;
 impl Executes<Ringing> for Ringing {
-    async fn run(&self, cx: Effects, _: String, (): ()) -> Result<(), Never> {
+    async fn run(&self, cx: Effects, _: String, (): ()) -> Result<(), Infallible> {
         let _ = cx.call(Ring).await;
         Ok(())
     }

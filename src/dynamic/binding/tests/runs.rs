@@ -8,11 +8,11 @@ use super::{
 use crate::block::{Name, Origin};
 use crate::driver::InMemory;
 use crate::dynamic::{
-    AnswerPage, Fault, Halt, PageVal, PagedQueryHandler, PolicyHandler, PolicySourceSpec,
-    PolicySpec, QuerySpec, SagaSpec, Val,
+    AnswerPage, Fault, Halt, PageSizes, PageVal, PagedQueryHandler, PolicyHandler,
+    PolicySourceSpec, PolicySpec, QuerySpec, SagaSpec, Val,
 };
 use crate::message::Exit;
-use crate::query::{Ask, Page, PageOptions, PageRequest, Take};
+use crate::query::{Ask, Page, PageOptions, PageRequest};
 use crate::story::DynStory;
 use crate::story::step::Check;
 use std::cell::Cell;
@@ -71,7 +71,7 @@ fn a_paged_query_takes_the_page_sizes_each_run_builds_it_with() {
         .query(QuerySpec::paged("Numbers", move |_| {
             built.set(built.get() + 1);
             Ok(PagedQueryHandler {
-                take: Take { default: built.get(), max: 3 },
+                sizes: PageSizes { default: built.get(), max: 3 },
                 answer: numbered(),
             })
         }))

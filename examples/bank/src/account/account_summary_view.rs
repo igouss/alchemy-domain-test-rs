@@ -1,7 +1,7 @@
 use super::{Account, AccountEvent, NotOwner, must_own};
 use crate::CurrentActor;
 use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::read::{ReadRequest, ValidatesView};
+use alchemy_domain_test::read::{ReadRequest, Validates};
 
 /// An account's owner, balance and status, and how many times its balance moved.
 #[derive(Clone, Debug, Default, PartialEq, Message)]
@@ -68,7 +68,7 @@ impl Folds<Account> for AccountSummary {
 }
 
 /// Judged again on every read: an account reassigned refuses its old owner.
-impl ValidatesView<AccountSummary> for AccountSummary {
+impl Validates<AccountSummary> for AccountSummary {
     fn validate(
         &self,
         read: &ReadRequest<'_, CurrentActor>,

@@ -9,6 +9,7 @@ use crate::query::PageOptions;
 use crate::snapshot::assert_snapshot;
 use crate::story::{AsProvided, Probe, Violation};
 use alchemy_domain_derive::story;
+use std::convert::Infallible;
 use std::future::ready;
 
 /// Who waves, as a request's middleware provides it.
@@ -41,7 +42,7 @@ impl Sends<Wave> for Waves {
         &mut self,
         Wave: Wave,
         services: &Services,
-    ) -> impl Future<Output = Exit<String, Never>> {
+    ) -> impl Future<Output = Exit<String, Infallible>> {
         ready(match services.get::<Waver>() {
             Some(Waver("kim")) => Exit::Die(Defect::new("kim may not wave")),
             Some(Waver(name)) => Exit::Success((*name).to_string()),
@@ -112,7 +113,7 @@ impl Sends<WaveHand> for BothHands {
         &mut self,
         WaveHand: WaveHand,
         services: &Services,
-    ) -> impl Future<Output = Exit<String, Never>> {
+    ) -> impl Future<Output = Exit<String, Infallible>> {
         ready(match (services.get::<Waver>(), services.get::<Hand>()) {
             (Some(_), Some(Hand("left"))) => Exit::Die(Defect::new("the left hand may not wave")),
             (Some(Waver(name)), Some(Hand(hand))) => Exit::Success(format!("{name}: {hand}")),
@@ -269,7 +270,7 @@ impl Sends<Wave> for Hands {
         &mut self,
         Wave: Wave,
         services: &Services,
-    ) -> impl Future<Output = Exit<String, Never>> {
+    ) -> impl Future<Output = Exit<String, Infallible>> {
         ready(Exit::Success(waver(services)))
     }
 }
@@ -279,7 +280,7 @@ impl Sends<Call> for Hands {
         &mut self,
         Call: Call,
         services: &Services,
-    ) -> impl Future<Output = Exit<String, Never>> {
+    ) -> impl Future<Output = Exit<String, Infallible>> {
         ready(match waver(services).as_str() {
             "kim" => Exit::Die(Defect::new("kim calls")),
             name => Exit::Success(name.to_string()),
@@ -293,7 +294,7 @@ impl Asks<Waving> for Hands {
         (): (),
         _: &PageOptions,
         services: &Services,
-    ) -> impl Future<Output = Exit<String, Never>> {
+    ) -> impl Future<Output = Exit<String, Infallible>> {
         ready(Exit::Success(waver(services)))
     }
 }
@@ -356,7 +357,7 @@ impl Sends<Wave> for Watched {
         &mut self,
         Wave: Wave,
         services: &Services,
-    ) -> impl Future<Output = Exit<String, Never>> {
+    ) -> impl Future<Output = Exit<String, Infallible>> {
         ready(Exit::Success(waver(services)))
     }
 }
@@ -366,7 +367,7 @@ impl Sends<Look> for Watched {
         &mut self,
         Look: Look,
         services: &Services,
-    ) -> impl Future<Output = Exit<String, Never>> {
+    ) -> impl Future<Output = Exit<String, Infallible>> {
         ready(match services.get::<Watcher>() {
             Some(watcher) => Exit::Success(format!("{watcher:?}")),
             None => Exit::Die(Defect::new("no one watches")),

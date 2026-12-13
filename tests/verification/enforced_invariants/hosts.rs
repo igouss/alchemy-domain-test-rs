@@ -4,6 +4,7 @@
 use super::{Balance, MoveMoney, PlaceOrder, Purse, PurseEvent, Spend, purses};
 use alchemy_domain_test::host::{Host, SendError, block_on};
 use alchemy_domain_test::prelude::*;
+use std::convert::Infallible;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
@@ -131,7 +132,7 @@ impl Handles<Tick> for Tally {
     fn target(command: &Tick) -> String {
         command.tally.clone()
     }
-    fn decide(_: &Balance, _: &Tick, _: &Cx<'_>) -> Result<Vec<PurseEvent>, Never> {
+    fn decide(_: &Balance, _: &Tick, _: &Cx<'_>) -> Result<Vec<PurseEvent>, Infallible> {
         Ok(vec![PurseEvent::Filled { amount: 1 }])
     }
     fn reply(_: &Balance, _: &Tick) {}

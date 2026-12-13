@@ -4,10 +4,11 @@
 use super::{forget_sam, in_memory, opened};
 use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::projection::{Input, Rewrites, Rewritten};
+use alchemy_domain_test::projection::{Rewrites, Rewritten};
 use alchemy_domain_test::rewrite::RewriteOptions;
 use alchemy_domain_test::stream::StreamWrites;
 use bank_domain::*;
+use std::convert::Infallible;
 
 /// Upstream: Rewrite.test.ts "a rewrite and a compaction are steps"
 #[test]
@@ -258,7 +259,7 @@ struct Deposits;
 impl Projects<Account> for Deposits {
     const ON: Variants<AccountEvent> = variants![AccountEvent::MoneyDeposited];
 
-    fn project(&self, _: &Input<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
+    fn project(&self, _: &Fold<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
         Ok(())
     }
 }
@@ -272,7 +273,7 @@ impl Projects<Account> for Movements {
     const ON: Variants<AccountEvent> =
         variants![AccountEvent::MoneyDeposited, AccountEvent::AccountFrozen];
 
-    fn project(&self, _: &Input<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
+    fn project(&self, _: &Fold<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
         Ok(())
     }
 }
@@ -333,7 +334,7 @@ fn a_projection_given_none_of_the_variants_a_rewrite_changes_need_not_follow_it(
 struct Misfiled;
 
 impl Projects<Account> for Misfiled {
-    fn project(&self, _: &Input<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
+    fn project(&self, _: &Fold<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
         Ok(())
     }
 }
@@ -407,7 +408,7 @@ impl Executes<Erase> for Erase {
         cx: Effects,
         customer_id: String,
         accounts: Vec<String>,
-    ) -> Result<u64, Never> {
+    ) -> Result<u64, Infallible> {
         let mut changed = 0;
         for account in accounts {
             let receipt = cx

@@ -95,8 +95,8 @@ pub trait Sends<C: Command>: App {
 }
 
 /// The app answers the query `Q`, with the services a story provided. A
-/// paged query answers the page `page` asks for, its `take` clamped to
-/// the app's own page sizes ([`Take::clamp`](crate::query::Take::clamp)).
+/// paged query answers the page `page` asks for, at the app's own page
+/// sizes ([`PageOptions::request`]).
 pub trait Asks<Q: Query>: App {
     /// Answer the query its input.
     fn ask(

@@ -5,9 +5,9 @@ use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::effects::Due;
 use alchemy_domain_test::model::ModelBuilder;
 use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::projection::Input;
 use alchemy_domain_test::stream::StreamWrites;
 use std::cell::Cell;
+use std::convert::Infallible;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -30,7 +30,7 @@ impl Handles<Go> for Start {
     fn target(_: &Go) -> String {
         "s".into()
     }
-    fn decide((): &(), _: &Go, _: &Cx<'_>) -> Result<Vec<StartEvent>, Never> {
+    fn decide((): &(), _: &Go, _: &Cx<'_>) -> Result<Vec<StartEvent>, Infallible> {
         Ok(vec![StartEvent::Went])
     }
     fn reply((): &(), _: &Go) {}
@@ -58,7 +58,7 @@ impl Handles<Close> for Door {
     fn target(_: &Close) -> String {
         "d".into()
     }
-    fn decide(_: &bool, _: &Close, _: &Cx<'_>) -> Result<Vec<DoorEvent>, Never> {
+    fn decide(_: &bool, _: &Close, _: &Cx<'_>) -> Result<Vec<DoorEvent>, Infallible> {
         Ok(vec![DoorEvent::Closed])
     }
     fn reply(_: &bool, _: &Close) {}
@@ -100,7 +100,7 @@ impl Handles<Note> for Log {
     fn target(command: &Note) -> String {
         command.log.to_string()
     }
-    fn decide((): &(), note: &Note, _: &Cx<'_>) -> Result<Vec<LogEvent>, Never> {
+    fn decide((): &(), note: &Note, _: &Cx<'_>) -> Result<Vec<LogEvent>, Infallible> {
         Ok(vec![LogEvent::Noted(note.text.clone())])
     }
     fn reply((): &(), _: &Note) {}
@@ -155,7 +155,7 @@ pub(crate) struct Ping;
 pub(crate) struct Listen;
 
 impl Executes<Listen> for Listen {
-    async fn run(&self, cx: Effects, _: String, (): ()) -> Result<(), Never> {
+    async fn run(&self, cx: Effects, _: String, (): ()) -> Result<(), Infallible> {
         let ping = cx.wait(Ping).await;
         let _ = cx.send(Note { log: "l", text: ping }).await;
         Ok(())
@@ -321,7 +321,7 @@ impl Projects<Log> for AllNotes {
     fn keys(_: &Ref<Log>, _: &LogEvent, (): &()) -> Vec<To> {
         vec![To::key("all")]
     }
-    fn project(&self, _: &Input<'_, Log>, _: &mut StreamWrites) -> Result<(), Defect> {
+    fn project(&self, _: &Fold<'_, Log>, _: &mut StreamWrites) -> Result<(), Defect> {
         Ok(())
     }
 }

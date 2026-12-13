@@ -2,6 +2,7 @@
 //! wait, and once it is answered the next runs before a later one, before the step settles.
 
 use alchemy_domain_test::prelude::*;
+use std::convert::Infallible;
 
 #[derive(Clone, Debug, PartialEq, Message)]
 enum DoorEvent {
@@ -28,7 +29,7 @@ impl Handles<Knock> for Door {
     fn target(command: &Knock) -> String {
         command.id.clone()
     }
-    fn decide((): &(), cmd: &Knock, _: &Cx<'_>) -> Result<Vec<DoorEvent>, Never> {
+    fn decide((): &(), cmd: &Knock, _: &Cx<'_>) -> Result<Vec<DoorEvent>, Infallible> {
         Ok(vec![DoorEvent::Knocked { step: cmd.step.clone() }])
     }
     fn reply((): &(), _: &Knock) {}
@@ -59,7 +60,7 @@ impl Handles<Step> for Counter {
     fn target(command: &Step) -> String {
         command.id.clone()
     }
-    fn decide((): &(), cmd: &Step, _: &Cx<'_>) -> Result<Vec<CounterEvent>, Never> {
+    fn decide((): &(), cmd: &Step, _: &Cx<'_>) -> Result<Vec<CounterEvent>, Infallible> {
         Ok(vec![CounterEvent::Stepped { step: cmd.step.clone() }])
     }
     fn reply((): &(), _: &Step) {}
@@ -78,7 +79,7 @@ impl Operation for Gate {
     const SYSTEM: &'static str = "Gates";
     const NAME: &'static str = "pass";
     type Output = Opened;
-    type Error = Never;
+    type Error = Infallible;
 }
 
 /// Answers each knock with a step on the door's counter; the first and the third wait at a gate

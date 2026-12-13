@@ -3,6 +3,7 @@
 
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::verify::Standing;
+use std::convert::Infallible;
 
 /// What a note sealed in server code opens to: as sealed, once its
 /// subject's key is shredded, and sealed again after that.
@@ -20,7 +21,7 @@ pub(super) struct Opened {
 struct SealNote;
 
 impl Executes<SealNote> for SealNote {
-    async fn run(&self, cx: Effects, subject: String, note: String) -> Result<Opened, Never> {
+    async fn run(&self, cx: Effects, subject: String, note: String) -> Result<Opened, Infallible> {
         let sealed = Effects::seal(subject.as_str(), note.clone());
         let before = cx.open(&sealed);
         cx.shred(&subject).await;
@@ -56,7 +57,7 @@ impl Executes<SettleNotes> for SettleNotes {
         cx: Effects,
         subject: String,
         note: String,
-    ) -> Result<(Vec<Sealed<String>>, Option<String>), Never> {
+    ) -> Result<(Vec<Sealed<String>>, Option<String>), Infallible> {
         let kept = Sealed::in_test(subject.as_str(), "kept");
         let settled = Effects::settle(vec![Sealed::plain(subject.as_str(), note), kept]);
         cx.shred(&subject).await;
@@ -122,7 +123,7 @@ impl Handles<Forget> for Person {
     fn target(command: &Forget) -> String {
         command.id.clone()
     }
-    fn decide((): &(), _: &Forget, _: &Cx<'_>) -> Result<Vec<PersonEvent>, Never> {
+    fn decide((): &(), _: &Forget, _: &Cx<'_>) -> Result<Vec<PersonEvent>, Infallible> {
         Ok(vec![PersonEvent::Forgotten])
     }
     fn reply((): &(), _: &Forget) {}

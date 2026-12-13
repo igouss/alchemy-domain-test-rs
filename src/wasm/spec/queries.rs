@@ -31,7 +31,7 @@ fn handled(def: &Rc<ModelDef>, q: usize) -> QuerySpec {
     }
     QuerySpec::paged(name, move |resources: &mut Resources| {
         let run = RunHandle::of(&def, resources)?;
-        let take = callbacks::take(&def, q, &run)?;
+        let sizes = callbacks::take(&def, q, &run)?;
         let def = def.clone();
         let answer: AnswerPage = Rc::new(move |input: &Val, page: &PageRequest, ask: &Ask<'_>| {
             let input = js_of(input, "a query's input")?;
@@ -43,6 +43,6 @@ fn handled(def: &Rc<ModelDef>, q: usize) -> QuerySpec {
                 Exit::Die(defect) => Exit::Die(defect),
             })
         });
-        Ok(PagedQueryHandler { take, answer })
+        Ok(PagedQueryHandler { sizes, answer })
     })
 }

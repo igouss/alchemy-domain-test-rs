@@ -10,6 +10,7 @@ mod verifying;
 
 use alchemy_domain_test::effects::Due;
 use alchemy_domain_test::prelude::*;
+use std::convert::Infallible;
 use std::time::Duration;
 
 #[derive(Clone, Debug, PartialEq, Message)]
@@ -84,7 +85,7 @@ impl Handles<StartTrial> for Trial {
         state: &TrialState,
         command: &StartTrial,
         _: &Cx<'_>,
-    ) -> Result<Vec<TrialEvent>, Never> {
+    ) -> Result<Vec<TrialEvent>, Infallible> {
         Ok(if *state == TrialState::None {
             vec![TrialEvent::Started { email: command.email.clone() }]
         } else {
@@ -116,7 +117,11 @@ impl Handles<ExpireTrial> for Trial {
     fn target(command: &ExpireTrial) -> String {
         command.id.clone()
     }
-    fn decide(state: &TrialState, _: &ExpireTrial, _: &Cx<'_>) -> Result<Vec<TrialEvent>, Never> {
+    fn decide(
+        state: &TrialState,
+        _: &ExpireTrial,
+        _: &Cx<'_>,
+    ) -> Result<Vec<TrialEvent>, Infallible> {
         Ok(if matches!(state, TrialState::Running | TrialState::Converted) {
             vec![TrialEvent::Expired]
         } else {
@@ -207,7 +212,7 @@ fn trials_whose_expiry_ignores_conversion() -> Model {
 pub(crate) struct Onboard;
 
 impl Executes<Onboard> for Onboard {
-    async fn run(&self, cx: Effects, _key: String, email: String) -> Result<String, Never> {
+    async fn run(&self, cx: Effects, _key: String, email: String) -> Result<String, Infallible> {
         let sent = cx.call(SendEmail { to: email }).await;
         Ok(sent.map_or("bounced".to_string(), |sent| sent.id))
     }

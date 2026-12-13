@@ -11,6 +11,7 @@ use alchemy_domain_test::prove::Prove;
 use alchemy_domain_test::prove::Verdict;
 use alchemy_domain_test::verify::Unproved;
 use alchemy_domain_test::verify::{RuleId, Standing};
+use std::convert::Infallible;
 
 /// Mirrors "an aggregate is proved and searched in one call".
 #[test]
@@ -99,7 +100,7 @@ macro_rules! escrow {
             fn target(command: &Pay) -> String {
                 command.id.to_string()
             }
-            fn decide(_: &Hold, command: &Pay, _: &Cx<'_>) -> Result<Vec<EscrowEvent>, Never> {
+            fn decide(_: &Hold, command: &Pay, _: &Cx<'_>) -> Result<Vec<EscrowEvent>, Infallible> {
                 Ok(vec![EscrowEvent::Paid {
                     amount: command.amount,
                 }])
@@ -126,7 +127,7 @@ macro_rules! escrow {
             fn target(command: &Capture) -> String {
                 command.id.to_string()
             }
-            fn decide(hold: &Hold, _: &Capture, _: &Cx<'_>) -> Result<Vec<EscrowEvent>, Never> {
+            fn decide(hold: &Hold, _: &Capture, _: &Cx<'_>) -> Result<Vec<EscrowEvent>, Infallible> {
                 Ok(if hold.reserved == 0 {
                     Vec::new()
                 } else {

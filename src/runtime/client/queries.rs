@@ -7,7 +7,7 @@ use crate::context::{asked_without, unprovided};
 use crate::dynamic::{BuiltQuery, Fault, Val};
 use crate::message::{Defect, Exit};
 use crate::model::Services;
-use crate::query::{Ask, PageOptions, PageRequest};
+use crate::query::{Ask, PageOptions};
 use crate::runtime::{Moment, RunTelemetry, Setup, Shared};
 use crate::telemetry::{
     self, ActiveSpan, Counter, DomainAttribute, SpanContext, SpanExit, SpanKind, SpanName,
@@ -57,8 +57,7 @@ pub(crate) fn ask(rt: &Shared, asking: Asking<'_>) -> Result<Exit<Val, Val>, Fau
             (None, BuiltQuery::Single(handle)) => handle(input, &ask),
             // Clamped to the page sizes of the run's own implementation.
             (None, BuiltQuery::Paged(paged)) => {
-                let request =
-                    PageRequest { after: page.after.clone(), take: paged.take.clamp(page.take) };
+                let request = page.request(paged.sizes.default, paged.sizes.max);
                 (paged.answer)(input, &request, &ask).map(|exit| match exit {
                     Exit::Success(page) => {
                         telemetry::annotate(span.as_ref(), DomainAttribute::QueryRows, page.rows());

@@ -18,7 +18,7 @@ use crate::dynamic::{
 use crate::message::{Defect, Variants, typed};
 use crate::resources::Resources;
 use crate::stream::{Stream, StreamWrites, stream_spec};
-use crate::view::{Source, To, parts};
+use crate::view::{Fold, Source, To, parts};
 use std::any::TypeId;
 use std::rc::Rc;
 
@@ -29,7 +29,6 @@ use std::rc::Rc;
 ///
 /// ```
 /// # use alchemy_domain_test::prelude::*;
-/// # use alchemy_domain_test::projection::Input;
 /// # use alchemy_domain_test::stream::StreamWrites;
 /// # use bank_domain::Account;
 /// /// How many events each account recorded, kept nowhere.
@@ -38,7 +37,7 @@ use std::rc::Rc;
 /// struct Tally;
 ///
 /// impl Projects<Account> for Tally {
-///     fn project(&self, _: &Input<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
+///     fn project(&self, _: &Fold<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
 ///         Ok(())
 ///     }
 /// }
@@ -106,7 +105,7 @@ pub trait Projects<S: Source>: Projection {
     ///
     /// # Errors
     /// A defect: the story fails with `a policy or projection failed`.
-    fn project(&self, input: &Input<'_, S>, writes: &mut StreamWrites) -> Result<(), Defect>;
+    fn project(&self, input: &Fold<'_, S>, writes: &mut StreamWrites) -> Result<(), Defect>;
 }
 
 /// How a projection follows a rewrite of one source's events: upstream's
@@ -155,27 +154,6 @@ pub struct Rewritten<'a, S: Source> {
     pub position: u64,
 }
 
-/// One input a projection handles: an event, the key it was routed to, and
-/// where it came from (upstream's `Projection.Input`).
-#[derive(Debug)]
-pub struct Input<'a, S: Source> {
-    /// The key the input was routed to.
-    pub key: &'a str,
-    /// The route named in `keys` that brought it here, if any.
-    pub route: Option<&'a str>,
-    /// The aggregate instance (or the view key) the event came from.
-    pub source: &'a Ref<S>,
-    /// The event to consume, as its source recorded or emitted it.
-    pub event: &'a S::Event,
-    /// The source's state after the event: the view's, or `()` for an aggregate.
-    pub state: &'a S::State,
-    /// Where the event was recorded: the source's stream (`View/key` for a
-    /// view's event), its number there, the commit time and the command id.
-    pub envelope: Envelope<'a>,
-    /// The input's place in its key's input log, from 1.
-    pub position: u64,
-}
-
 /// How a projection of type `P` handles the inputs of one of its sources,
 /// and follows the source's rewrites if it does.
 struct ProjectOn<P> {
@@ -221,7 +199,7 @@ fn project_on<P: Projects<S>, S: Source>(
     let (event, state) =
         parts::<S>(input.event, input.state).map_err(|fault| Defect::new(fault.to_string()))?;
     let source = Ref::new(input.source.key());
-    let input = Input {
+    let input = Fold {
         key: input.key,
         route: input.route,
         source: &source,

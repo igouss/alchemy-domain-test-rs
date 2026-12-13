@@ -1,6 +1,7 @@
 //! Accounts: opened for a customer, with deposits and notes, never overdrawn.
 
 use alchemy_domain_test::prelude::*;
+use std::convert::Infallible;
 
 #[derive(Clone, Debug, Default, PartialEq, Message)]
 pub(crate) struct AccountState {
@@ -53,7 +54,11 @@ impl Handles<Open> for Account {
     fn target(command: &Open) -> String {
         command.id.clone()
     }
-    fn decide(_: &AccountState, command: &Open, _: &Cx<'_>) -> Result<Vec<AccountEvent>, Never> {
+    fn decide(
+        _: &AccountState,
+        command: &Open,
+        _: &Cx<'_>,
+    ) -> Result<Vec<AccountEvent>, Infallible> {
         Ok(vec![AccountEvent::Opened {
             customer_id: command.customer_id.clone(),
             owner: command.owner.clone(),
@@ -78,7 +83,7 @@ impl Handles<Deposit> for Account {
         account: &AccountState,
         command: &Deposit,
         _: &Cx<'_>,
-    ) -> Result<Vec<AccountEvent>, Never> {
+    ) -> Result<Vec<AccountEvent>, Infallible> {
         Ok(vec![AccountEvent::Deposited {
             amount: command.amount,
             balance: account.balance + command.amount,
@@ -99,7 +104,11 @@ impl Handles<Note> for Account {
     fn target(command: &Note) -> String {
         command.id.clone()
     }
-    fn decide(_: &AccountState, command: &Note, _: &Cx<'_>) -> Result<Vec<AccountEvent>, Never> {
+    fn decide(
+        _: &AccountState,
+        command: &Note,
+        _: &Cx<'_>,
+    ) -> Result<Vec<AccountEvent>, Infallible> {
         Ok(vec![AccountEvent::Noted { text: command.text.clone() }])
     }
     fn reply(_: &AccountState, _: &Note) {}

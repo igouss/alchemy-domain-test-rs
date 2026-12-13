@@ -39,6 +39,8 @@ pub struct FoldVal<'a> {
     /// Where it was recorded: on the instance, or the view key that emitted
     /// it (whose command is the one it folded).
     pub envelope: Envelope<'a>,
+    /// Its place among the events the key folded, from 1.
+    pub position: u64,
 }
 
 /// The keys (and routes) an event goes to.

@@ -1,6 +1,6 @@
 use super::{Account, AccountEvent, BalanceCard, BalanceCardEvent};
 use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::projection::{Input, Rewrites, Rewritten};
+use alchemy_domain_test::projection::{Rewrites, Rewritten};
 use alchemy_domain_test::stream::StreamWrites;
 
 /// Appends a new card to an account's `BalanceCard` stream whenever its
@@ -40,11 +40,7 @@ impl Projects<Account> for BalanceCards {
         AccountEvent::SettlementReceived,
     ];
 
-    fn project(
-        &self,
-        input: &Input<'_, Account>,
-        appends: &mut StreamWrites,
-    ) -> Result<(), Defect> {
+    fn project(&self, input: &Fold<'_, Account>, appends: &mut StreamWrites) -> Result<(), Defect> {
         if let Some(card) = card(input.event, input.position) {
             appends.append(BalanceCard, card);
         }

@@ -1,5 +1,6 @@
 use super::{StatementEvent, StatementMailing, StatementState};
 use alchemy_domain_test::prelude::*;
+use std::convert::Infallible;
 
 /// Send a requested statement, as `StatementDelivery` schedules it. With none pending, it
 /// records nothing.
@@ -17,7 +18,7 @@ impl Handles<SendStatement> for StatementMailing {
         state: &StatementState,
         _: &SendStatement,
         _: &Cx<'_>,
-    ) -> Result<Vec<StatementEvent>, Never> {
+    ) -> Result<Vec<StatementEvent>, Infallible> {
         Ok(match state {
             StatementState::Requested => vec![StatementEvent::Sent],
             StatementState::None | StatementState::Sent => vec![],

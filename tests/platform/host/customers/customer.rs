@@ -1,6 +1,7 @@
 //! Customers: registered under a name.
 
 use alchemy_domain_test::prelude::*;
+use std::convert::Infallible;
 
 #[derive(Clone, Debug, PartialEq, Message)]
 pub(crate) enum CustomerEvent {
@@ -39,7 +40,7 @@ impl Handles<Register> for Customer {
         _: &CustomerState,
         command: &Register,
         _: &Cx<'_>,
-    ) -> Result<Vec<CustomerEvent>, Never> {
+    ) -> Result<Vec<CustomerEvent>, Infallible> {
         Ok(vec![CustomerEvent::Registered { name: command.name.clone() }])
     }
     fn reply(_: &CustomerState, _: &Register) {}

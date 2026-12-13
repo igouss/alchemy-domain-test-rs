@@ -10,6 +10,7 @@ use alchemy_domain_test::story::ScriptStep;
 use alchemy_domain_test::verify::Unproved;
 use alchemy_domain_test::verify::{Report, Rule, RuleId, RuleKind, Standing};
 use club::*;
+use std::convert::Infallible;
 
 fn rule<'a>(report: &'a Report, id: &RuleId) -> &'a Rule {
     (report.rules.iter())
@@ -104,7 +105,7 @@ impl Handles<Vacate> for Bench {
     fn target(command: &Vacate) -> String {
         command.id.clone()
     }
-    fn decide(bench: &SeatState, _: &Vacate, _: &Cx<'_>) -> Result<Vec<SeatEvent>, Never> {
+    fn decide(bench: &SeatState, _: &Vacate, _: &Cx<'_>) -> Result<Vec<SeatEvent>, Infallible> {
         Ok(match bench {
             SeatState::Taken { .. } => vec![SeatEvent::SeatFreed],
             SeatState::Free => Vec::new(),

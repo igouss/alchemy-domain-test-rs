@@ -6,6 +6,7 @@ use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::host::{Host, block_on};
 use alchemy_domain_test::prelude::*;
 use bank_domain::CurrentActor;
+use std::convert::Infallible;
 
 /// A door anyone may knock at, and only the system may open.
 #[derive(Block)]
@@ -56,7 +57,7 @@ impl Handles<Knock> for Door {
     fn target(command: &Knock) -> String {
         command.door.clone()
     }
-    fn decide(_: &bool, _: &Knock, _: &Cx<'_>) -> Result<Vec<DoorEvent>, Never> {
+    fn decide(_: &bool, _: &Knock, _: &Cx<'_>) -> Result<Vec<DoorEvent>, Infallible> {
         Ok(vec![DoorEvent::Knocked])
     }
     fn reply(_: &bool, _: &Knock) {}
@@ -143,7 +144,7 @@ fn a_policy_that_provides_nothing_sends_without_a_request_context() {
 struct Doorman;
 
 impl Executes<Doorman> for Doorman {
-    async fn run(&self, cx: Effects, door: String, (): ()) -> Result<(), Never> {
+    async fn run(&self, cx: Effects, door: String, (): ()) -> Result<(), Infallible> {
         let _ = cx.send(Open { door }).await;
         Ok(())
     }
@@ -247,7 +248,7 @@ impl Reacts<Door> for Porter {
 struct Concierge;
 
 impl Executes<Concierge> for Concierge {
-    async fn run(&self, cx: Effects, door: String, (): ()) -> Result<(), Never> {
+    async fn run(&self, cx: Effects, door: String, (): ()) -> Result<(), Infallible> {
         let cx = cx.with(CurrentActor::System("Concierge".into()));
         cx.start(Doorman, door, ()).await;
         Ok(())
@@ -304,7 +305,7 @@ fn a_saga_run_is_given_none_of_the_services_of_the_host_that_starts_it() {
 struct Doorkeeper;
 
 impl Executes<Doorkeeper> for Doorkeeper {
-    async fn run(&self, cx: Effects, door: String, (): ()) -> Result<(), Never> {
+    async fn run(&self, cx: Effects, door: String, (): ()) -> Result<(), Infallible> {
         let cx = cx.with(CurrentActor::System("Doorkeeper".into()));
         let _ = cx.send(Open { door }).await;
         Ok(())

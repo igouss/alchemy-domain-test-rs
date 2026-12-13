@@ -6,6 +6,7 @@ use crate::printed::printed_stories;
 use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::block::StreamRef;
 use std::cell::Cell;
+use std::convert::Infallible;
 
 /// Upstream: Story.test.ts "decide reads the context its command's middleware provides"
 #[test]
@@ -158,7 +159,7 @@ impl Handles<Pass> for Baton {
     fn target(_: &Pass) -> String {
         "b-1".to_string()
     }
-    fn decide(_: &Held, _: &Pass, cx: &Cx<'_, Operator>) -> Result<Vec<BatonEvent>, Never> {
+    fn decide(_: &Held, _: &Pass, cx: &Cx<'_, Operator>) -> Result<Vec<BatonEvent>, Infallible> {
         Ok(vec![BatonEvent::Passed { by: cx.context().0.clone() }])
     }
     fn reply(_: &Held, _: &Pass) {}

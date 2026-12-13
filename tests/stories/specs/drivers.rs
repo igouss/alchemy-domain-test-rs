@@ -9,6 +9,7 @@ use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::query::{Page, PageOptions};
 use std::cell::RefCell;
 use std::collections::BTreeMap;
+use std::convert::Infallible;
 use std::future::ready;
 use std::rc::Rc;
 use std::time::Duration;
@@ -81,7 +82,7 @@ impl Asks<Todos> for AwaitingTodos {
         (): (),
         page: &PageOptions,
         services: &Services,
-    ) -> Exit<Page<Todo>, Never> {
+    ) -> Exit<Page<Todo>, Infallible> {
         ready(()).await;
         Asks::<Todos>::ask(&mut self.0, (), page, services).await
     }

@@ -34,6 +34,7 @@ impl<Row> Sealed for Paged<Row> {}
 )]
 pub trait UnpagedQuery: Query {}
 
+#[diagnostic::do_not_recommend]
 impl<Q: Query> UnpagedQuery for Q where Q: one::AnswersOne<Q::Paging> {}
 
 /// Which [`Paging`] answers one result. A bound on the query itself, not on its `Paging`, so a

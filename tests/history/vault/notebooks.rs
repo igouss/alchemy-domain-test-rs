@@ -4,6 +4,7 @@
 use alchemy_domain_test::block::StreamRef;
 use alchemy_domain_test::prelude::*;
 use std::collections::BTreeMap;
+use std::convert::Infallible;
 
 /// A line of a notebook: sealed under its writer's key, or open.
 #[derive(Clone, Debug, PartialEq, Message)]
@@ -54,7 +55,7 @@ impl Handles<Write> for Notebook {
     fn target(command: &Write) -> String {
         command.id.clone()
     }
-    fn decide((): &(), command: &Write, _: &Cx<'_>) -> Result<Vec<NotebookEvent>, Never> {
+    fn decide((): &(), command: &Write, _: &Cx<'_>) -> Result<Vec<NotebookEvent>, Infallible> {
         Ok(vec![NotebookEvent::Written {
             title: command.title.clone(),
             sheets: command.sheets.clone(),
@@ -68,7 +69,7 @@ impl Handles<Leak> for Notebook {
     fn target(command: &Leak) -> String {
         command.id.clone()
     }
-    fn decide((): &(), command: &Leak, _: &Cx<'_>) -> Result<Vec<NotebookEvent>, Never> {
+    fn decide((): &(), command: &Leak, _: &Cx<'_>) -> Result<Vec<NotebookEvent>, Infallible> {
         Ok(vec![NotebookEvent::Written {
             title: Some(Sealed::plain(command.id.as_str(), "leaked")),
             sheets: Vec::new(),
@@ -83,7 +84,7 @@ impl Handles<Leak> for Notebook {
 struct Leaker;
 
 impl Executes<Leaker> for Leaker {
-    async fn run(&self, cx: Effects, id: String, (): ()) -> Result<(), Never> {
+    async fn run(&self, cx: Effects, id: String, (): ()) -> Result<(), Infallible> {
         drop(cx.send(Leak { id }).await);
         Ok(())
     }

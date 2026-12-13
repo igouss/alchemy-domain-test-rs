@@ -4,6 +4,7 @@
 use super::model::*;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::saga::SagaExpected;
+use std::convert::Infallible;
 
 #[derive(Clone, Debug, PartialEq, Message)]
 pub(super) struct SanctionsDown;
@@ -52,7 +53,7 @@ impl Executes<Screen> for Screen {
 pub(super) struct Explode;
 
 impl Executes<Explode> for Explode {
-    async fn run(&self, cx: Effects, _: String, (): ()) -> Result<(), Never> {
+    async fn run(&self, cx: Effects, _: String, (): ()) -> Result<(), Infallible> {
         cx.defect("boom").await
     }
 }

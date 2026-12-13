@@ -1,11 +1,13 @@
 //! A message's tag, as `#[derive(Message)]` writes it: what reports name it
 //! by; and its visit of every field for a sealed value still plain.
 
-use alchemy_domain_test::message::{Message, Never, Redacted, Variants};
+use alchemy_domain_test::message::{Message, Redacted, Variants};
+
 use alchemy_domain_test::story::story;
 use alchemy_domain_test::variants;
 use alchemy_domain_test::vault::Sealed;
 use std::collections::BTreeMap;
+use std::convert::Infallible;
 
 #[derive(Clone, Debug, PartialEq, Message)]
 struct DepositMoney {
@@ -136,7 +138,7 @@ fn library_types_are_tagged_by_their_type_or_variant() {
     assert_eq!(().tag(), "()");
     assert_eq!(Some(1_i64).tag(), "Some");
     assert_eq!(None::<i64>.tag(), "None");
-    assert_eq!(Ok::<i64, Never>(1).tag(), "Ok");
+    assert_eq!(Ok::<i64, Infallible>(1).tag(), "Ok");
     assert_eq!(vec![1_i64].tag(), "Vec");
 
     assert_eq!(BTreeMap::<String, i64>::new().tag(), "BTreeMap");
@@ -156,7 +158,7 @@ enum Held {
     Nothing,
     Named { at: i64, value: Sealed<i64> },
     Tuple(i64, Box<Held>),
-    Grouped(Result<Group, Never>),
+    Grouped(Result<Group, Infallible>),
 }
 
 /// A redacted value and a map of values.

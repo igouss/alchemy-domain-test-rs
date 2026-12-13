@@ -6,6 +6,7 @@ use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::prove::Prove;
 use alchemy_domain_test::verify::Unproved;
 use alchemy_domain_test::verify::{RuleId, Standing};
+use std::convert::Infallible;
 
 /// A dial set from 1 to 5, which starts at 0: out of its range.
 #[derive(Clone, Debug, Default, PartialEq, Symbolic, Message)]
@@ -45,7 +46,7 @@ impl Handles<Turn> for Dial {
     fn target(command: &Turn) -> String {
         command.id.to_string()
     }
-    fn decide(_: &DialState, command: &Turn, _: &Cx<'_>) -> Result<Vec<Turned>, Never> {
+    fn decide(_: &DialState, command: &Turn, _: &Cx<'_>) -> Result<Vec<Turned>, Infallible> {
         Ok(vec![Turned { level: command.level }])
     }
     fn reply(_: &DialState, _: &Turn) {}
@@ -106,7 +107,7 @@ impl Handles<Fill> for Gauge {
     fn target(command: &Fill) -> String {
         command.id.to_string()
     }
-    fn decide(_: &GaugeState, _: &Fill, _: &Cx<'_>) -> Result<Vec<Turned>, Never> {
+    fn decide(_: &GaugeState, _: &Fill, _: &Cx<'_>) -> Result<Vec<Turned>, Infallible> {
         Ok(vec![Turned { level: Int::new(5) }])
     }
     fn reply(_: &GaugeState, _: &Fill) {}

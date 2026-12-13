@@ -12,6 +12,7 @@ Commands ask for a change, the aggregate decides it, and events record what happ
 
 ```rust
 use alchemy_domain_test::prelude::*;
+use std::convert::Infallible;
 # use alchemy_domain_test::model::DefinitionError;
 # use bank_domain::{Cents, CurrentActor};
 
@@ -55,7 +56,7 @@ impl Aggregate for Account {
 # pub struct OpenAccount { pub account_id: Str, pub owner: Str, pub tax_id: Redacted<Str> }
 # impl Handles<OpenAccount> for Account {
 #     fn target(command: &OpenAccount) -> String { command.account_id.to_string() }
-#     fn decide(state: &AccountState, command: &OpenAccount, cx: &Cx<'_, CurrentActor>) -> Result<Vec<AccountEvent>, Never> {
+#     fn decide(state: &AccountState, command: &OpenAccount, cx: &Cx<'_, CurrentActor>) -> Result<Vec<AccountEvent>, Infallible> {
 #         let CurrentActor::Customer(customer_id) = cx.context() else { return Ok(vec![]) };
 #         Ok(match state {
 #             AccountState::Unopened => vec![AccountEvent::AccountOpened {
@@ -94,7 +95,7 @@ impl Aggregate for Account {
 # }
 
 // Its name is its tag; it is sent by CurrentActor (as upstream's middleware `provides`: sent without it, it
-// dies), refused with a DepositRejection, and replies a Balance. Left out: `()`, `Never` and `()`.
+// dies), refused with a DepositRejection, and replies a Balance. Left out: `()`, `Infallible` and `()`.
 #[derive(Clone, Debug, PartialEq, Message, Command, Symbolic)]
 #[command(context = CurrentActor, rejection = DepositRejection, reply = Balance)]
 pub struct DepositMoney { pub account_id: Str, pub amount: Cents }
@@ -152,7 +153,7 @@ the blocks implement (with their derives: `Message`, `Symbolic`, `Block`, `Comma
 `Policy`, `Saga`, `Signal`), the values handlers are handed, and
 `Model`, `Story` (with `#[story]`, which writes a story's literals as their places' types), `InMemory` (the
 model a story runs on) and `Verify`. Everything else has one home, a module named for its concept, and is imported
-from there: `projection::Input`, `stream::StreamWrites`, `query::{Page, PageRequest, Take}`, `story::StoryFailure`,
+from there: `stream::{Entry, StreamWrites}`, `query::{Page, PageRequest}`, `story::StoryFailure`,
 `verify::{Report, RuleId, Standing}`, `model::{DefinitionError, DefinitionProblem}`, and so on. The crate's
 documentation lists the modules.
 

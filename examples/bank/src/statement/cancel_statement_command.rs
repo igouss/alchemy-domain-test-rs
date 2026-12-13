@@ -1,5 +1,6 @@
 use super::{StatementEvent, StatementMailing, StatementState};
 use alchemy_domain_test::prelude::*;
+use std::convert::Infallible;
 
 /// Withdraw a statement request before it is sent. With none pending, it records nothing.
 #[derive(Clone, Debug, PartialEq, Message, Command, Symbolic)]
@@ -16,7 +17,7 @@ impl Handles<CancelStatement> for StatementMailing {
         state: &StatementState,
         _: &CancelStatement,
         _: &Cx<'_>,
-    ) -> Result<Vec<StatementEvent>, Never> {
+    ) -> Result<Vec<StatementEvent>, Infallible> {
         Ok(match state {
             StatementState::Requested => vec![StatementEvent::Cancelled],
             StatementState::None | StatementState::Sent => vec![],

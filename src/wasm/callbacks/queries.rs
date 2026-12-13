@@ -1,9 +1,9 @@
 //! A query's callbacks: its page sizes, its handler, and a page of its answer.
 
 use super::{services, threw};
-use crate::dynamic::{Fault, Val};
+use crate::dynamic::{Fault, PageSizes, Val};
 use crate::message::{Defect, Exit};
-use crate::query::{Ask, Page, PageRequest, Take};
+use crate::query::{Ask, Page, PageRequest};
 use crate::wasm::def::ModelDef;
 use crate::wasm::js::{self, invalid};
 use crate::wasm::run_handle::RunHandle;
@@ -16,17 +16,17 @@ use wasm_bindgen::closure::Closure;
 
 /// A paged query's page sizes in one run: what its `take` answers for the
 /// run, upstream's defaults for what it does not say.
-pub(crate) fn take(def: &ModelDef, query: usize, run: &RunHandle) -> Result<Take, Fault> {
+pub(crate) fn take(def: &ModelDef, query: usize, run: &RunHandle) -> Result<PageSizes, Fault> {
     let query_def = &def.queries[query];
     let Some(take) = &query_def.take else {
-        return Ok(Take::DEFAULT);
+        return Ok(PageSizes::UPSTREAM);
     };
     let what = format!("{}.take", query_def.name);
     let answer = take
         .call1(&JsValue::UNDEFINED, run.value())
         .map_err(|error| threw(&format!("{what} threw"), &error))?;
     if answer.is_undefined() {
-        return Ok(Take::DEFAULT);
+        return Ok(PageSizes::UPSTREAM);
     }
     if !answer.is_object() {
         return Err(js::fault(invalid(format!(
@@ -43,9 +43,9 @@ pub(crate) fn take(def: &ModelDef, query: usize, run: &RunHandle) -> Result<Take
         let n = js::number(&value, &what).map_err(js::fault)?;
         js::page_size(n, &what).map_err(js::fault)
     };
-    Ok(Take {
-        default: size("default", Take::DEFAULT.default)?,
-        max: size("max", Take::DEFAULT.max)?,
+    Ok(PageSizes {
+        default: size("default", PageSizes::UPSTREAM.default)?,
+        max: size("max", PageSizes::UPSTREAM.max)?,
     })
 }
 

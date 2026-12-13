@@ -3,7 +3,7 @@ use crate::Cents;
 use crate::account::{Account, AccountEvent};
 use crate::transfer::{Transfer, TransferEvent};
 use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::projection::{Input, Rewrites, Rewritten};
+use alchemy_domain_test::projection::{Rewrites, Rewritten};
 use alchemy_domain_test::stream::StreamWrites;
 use std::rc::Rc;
 
@@ -44,7 +44,7 @@ impl Projects<Account> for Ledger {
     const ON: Variants<AccountEvent> =
         variants![AccountEvent::MoneyDeposited, AccountEvent::MoneyWithdrawn];
 
-    fn project(&self, input: &Input<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
+    fn project(&self, input: &Fold<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
         let id = format!("{}:{}", input.envelope.stream, input.envelope.seq);
         match input.event {
             AccountEvent::MoneyDeposited { amount, .. } => {
@@ -71,7 +71,7 @@ impl Projects<Transfer> for Ledger {
         }
     }
 
-    fn project(&self, input: &Input<'_, Transfer>, _: &mut StreamWrites) -> Result<(), Defect> {
+    fn project(&self, input: &Fold<'_, Transfer>, _: &mut StreamWrites) -> Result<(), Defect> {
         if let TransferEvent::Requested { amount, .. } = input.event {
             let route = input.route.unwrap_or_default();
             let id = format!("{}:{}:{route}", input.envelope.stream, input.envelope.seq);

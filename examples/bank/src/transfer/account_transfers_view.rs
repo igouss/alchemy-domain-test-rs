@@ -1,7 +1,7 @@
 use super::{Transfer, TransferEvent};
 use crate::{Account, Cents, CurrentActor, NotOwner, OwnedBy, must_own};
 use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::read::{ReadRequest, ValidatesView};
+use alchemy_domain_test::read::{ReadRequest, Validates};
 
 /// Which way a transfer moved money, seen from one account.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Message)]
@@ -62,7 +62,7 @@ impl Folds<Account> for AccountTransfers {
     }
 }
 
-impl ValidatesView<AccountTransfers> for AccountTransfers {
+impl Validates<AccountTransfers> for AccountTransfers {
     fn validate(
         &self,
         read: &ReadRequest<'_, CurrentActor>,

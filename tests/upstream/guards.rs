@@ -11,6 +11,7 @@ use alchemy_domain_test::prove::Prove;
 use alchemy_domain_test::prove::Verdict;
 use alchemy_domain_test::verify::Unproved;
 use alchemy_domain_test::verify::{RuleId, Standing};
+use std::convert::Infallible;
 
 // ------------------------------------------------------------ a state out of its range (test/fixtures/Gap.aggregate.ts)
 
@@ -56,7 +57,7 @@ impl Handles<Copy> for Gap {
     fn target(command: &Copy) -> String {
         command.id.to_string()
     }
-    fn decide(gap: &GapState, _: &Copy, _: &Cx<'_>) -> Result<Vec<GapEvent>, Never> {
+    fn decide(gap: &GapState, _: &Copy, _: &Cx<'_>) -> Result<Vec<GapEvent>, Infallible> {
         Ok(vec![GapEvent::Copied { b: gap.a }])
     }
     fn reply(_: &GapState, _: &Copy) {}
@@ -71,7 +72,7 @@ impl Handles<Lower> for Gap {
     fn target(command: &Lower) -> String {
         command.id.to_string()
     }
-    fn decide(_: &GapState, _: &Lower, _: &Cx<'_>) -> Result<Vec<GapEvent>, Never> {
+    fn decide(_: &GapState, _: &Lower, _: &Cx<'_>) -> Result<Vec<GapEvent>, Infallible> {
         Ok(vec![GapEvent::Lowered])
     }
     fn reply(_: &GapState, _: &Lower) {}

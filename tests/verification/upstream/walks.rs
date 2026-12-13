@@ -5,6 +5,7 @@ use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::story::ScriptStep;
 use alchemy_domain_test::verify::{Report, RuleId, Standing};
+use std::convert::Infallible;
 
 #[derive(Clone, Debug, Default, PartialEq, Message)]
 pub(super) struct Rung {
@@ -41,7 +42,7 @@ impl Handles<Climb> for Climber {
     fn target(command: &Climb) -> String {
         command.id.clone()
     }
-    fn decide(_: &Rung, _: &Climb, _: &Cx<'_>) -> Result<Vec<ClimberEvent>, Never> {
+    fn decide(_: &Rung, _: &Climb, _: &Cx<'_>) -> Result<Vec<ClimberEvent>, Infallible> {
         Ok(vec![ClimberEvent::Climbed])
     }
     fn reply(_: &Rung, _: &Climb) {}
@@ -56,7 +57,7 @@ impl Handles<Rest> for Climber {
     fn target(command: &Rest) -> String {
         command.id.clone()
     }
-    fn decide(_: &Rung, _: &Rest, _: &Cx<'_>) -> Result<Vec<ClimberEvent>, Never> {
+    fn decide(_: &Rung, _: &Rest, _: &Cx<'_>) -> Result<Vec<ClimberEvent>, Infallible> {
         Ok(vec![ClimberEvent::Rested])
     }
     fn reply(_: &Rung, _: &Rest) {}
@@ -163,7 +164,7 @@ impl Handles<Go> for Start {
     fn target(_: &Go) -> String {
         "s".into()
     }
-    fn decide((): &(), _: &Go, _: &Cx<'_>) -> Result<Vec<StartEvent>, Never> {
+    fn decide((): &(), _: &Go, _: &Cx<'_>) -> Result<Vec<StartEvent>, Infallible> {
         Ok(vec![StartEvent::Went])
     }
     fn reply((): &(), _: &Go) {}
@@ -195,7 +196,7 @@ impl Handles<Close> for Door {
     fn target(_: &Close) -> String {
         "d".into()
     }
-    fn decide(_: &bool, _: &Close, _: &Cx<'_>) -> Result<Vec<DoorEvent>, Never> {
+    fn decide(_: &bool, _: &Close, _: &Cx<'_>) -> Result<Vec<DoorEvent>, Infallible> {
         Ok(vec![DoorEvent::Closed])
     }
     fn reply(_: &bool, _: &Close) {}

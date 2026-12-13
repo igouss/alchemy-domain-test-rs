@@ -8,9 +8,10 @@ mod reports;
 use alchemy_domain_test::driver::{App, AppDriver, Asks, Sends};
 use alchemy_domain_test::model::Services;
 use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::query::{Page, PageOptions, Take};
+use alchemy_domain_test::query::{Page, PageOptions, PageRequest};
 use bank_domain::*;
 use std::collections::BTreeMap;
+use std::convert::Infallible;
 use std::future::ready;
 
 /// An account as a CRUD bank's table row holds it: no history, only now.
@@ -143,7 +144,7 @@ impl Asks<AccountTotal> for CrudBank {
         input: ForAccount,
         _: &PageOptions,
         _: &Services,
-    ) -> impl Future<Output = Exit<Total, Never>> {
+    ) -> impl Future<Output = Exit<Total, Infallible>> {
         let rows: Vec<&LedgerRow> =
             (self.ledger.values()).filter(|row| row.account == input.account).collect();
         ready(Exit::Success(Total {
@@ -152,9 +153,6 @@ impl Asks<AccountTotal> for CrudBank {
         }))
     }
 }
-
-/// Two movements a page, three at most.
-const MOVEMENTS: Take = Take { default: 2, max: 3 };
 
 impl Asks<AccountMovements> for CrudBank {
     fn ask(
@@ -171,25 +169,25 @@ impl Asks<AccountMovements> for CrudBank {
             {
                 Exit::Failure(NotYourAccount { account: input.account })
             } else {
-                Exit::Success(page_of(&self.ledger, &input.account, page))
+                Exit::Success(page_of(&self.ledger, &input.account, &page.request(2, 3)))
             },
         )
     }
 }
 
-/// A page of an account's ledger rows, by id: keyset paging, the cursor
-/// being the last row's id while more rows follow.
+/// A page of an account's ledger rows, by id, two a page and three at most: keyset paging,
+/// the cursor being the last row's id while more rows follow.
 fn page_of(
     ledger: &BTreeMap<String, LedgerRow>,
     account: &Str,
-    page: &PageOptions,
+    page: &PageRequest,
 ) -> Page<LedgerRow> {
     let rows: Vec<&LedgerRow> = (ledger.values())
         .filter(|row| {
             row.account == *account && page.after.as_ref().is_none_or(|after| row.id > *after)
         })
         .collect();
-    let take = usize::try_from(MOVEMENTS.clamp(page.take)).unwrap_or(usize::MAX);
+    let take = usize::try_from(page.take).unwrap_or(usize::MAX);
     let entries: Vec<LedgerRow> = rows.iter().take(take).map(|row| (*row).clone()).collect();
     let cursor = (rows.len() > take).then(|| entries.last().map(|row| row.id.clone())).flatten();
     Page { entries, cursor }

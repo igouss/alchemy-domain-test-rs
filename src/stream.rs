@@ -7,7 +7,7 @@ use crate::block::Name;
 use crate::context::Context;
 use crate::dynamic::{EntryVal, StreamSpec, Val};
 use crate::message::Message;
-use crate::read::{StreamRegistration, Validated, ValidatesStream, stream_guard};
+use crate::read::{StreamRegistration, Validated, Validates, stream_guard};
 use crate::resources::Resources;
 use crate::runtime::DeliveryId;
 use crate::time::Timestamp;
@@ -18,7 +18,7 @@ use std::rc::Rc;
 
 /// Declares a [`Stream`](trait@Stream) as `#[stream(..)]` says: its
 /// `event`; the `context` and `rejection` that guard its reads, `()` and
-/// [`Never`](crate::message::Never) unless it says; and its `name`, the
+/// [`Infallible`](std::convert::Infallible) unless it says; and its `name`, the
 /// type's unless it says, as its [`Block`].
 ///
 /// ```
@@ -41,13 +41,14 @@ use std::rc::Rc;
 /// ```
 ///
 /// A guard it does not have is left out, not written as the default
-/// (`context = ()` or `rejection = Never` is refused):
+/// (`context = ()` or `rejection = Infallible` is refused):
 ///
 /// ```compile_fail
 /// # use alchemy_domain_test::prelude::*;
+/// # use std::convert::Infallible;
 /// # use bank_domain::{CardEvent, CurrentActor};
 /// #[derive(Debug, Stream)]
-/// #[stream(event = CardEvent, context = CurrentActor, rejection = Never)]
+/// #[stream(event = CardEvent, context = CurrentActor, rejection = Infallible)]
 /// struct AccountCard;
 /// ```
 #[cfg(feature = "derive")]
@@ -64,6 +65,7 @@ pub use alchemy_domain_derive::Stream;
 ///
 /// ```
 /// # use alchemy_domain_test::prelude::*;
+/// # use std::convert::Infallible;
 /// # use bank_domain::CardEvent;
 /// #[derive(Debug)]
 /// struct Cards;
@@ -75,7 +77,7 @@ pub use alchemy_domain_derive::Stream;
 /// impl Stream for Cards {
 ///     type Event = CardEvent;
 ///     type Context = ();
-///     type Rejection = Never;
+///     type Rejection = Infallible;
 /// }
 ///
 /// Model::builder("Bank").stream(Cards);
@@ -87,7 +89,7 @@ pub trait Stream: Block + 'static {
     /// validator reads (upstream's `middleware`): `()` for none.
     type Context: Context;
     /// What its validator refuses a client's read with (upstream's
-    /// `rejects`): [`Never`](crate::message::Never) for none. A stream that
+    /// `rejects`): [`Infallible`](std::convert::Infallible) for none. A stream that
     /// declares a context or a rejection guards its reads: a model takes it
     /// judging its own reads, or with its validator
     /// ([`validated_by`](Self::validated_by)).
@@ -98,7 +100,7 @@ pub trait Stream: Block + 'static {
     /// [`Resources`], for a model to register:
     /// `.stream(St.validated_by(make))`.
     /// A stream that judges its own reads is registered as it is.
-    fn validated_by<H: ValidatesStream<Self>>(
+    fn validated_by<H: Validates<Entry<Self>>>(
         self,
         make: impl Fn(&mut Resources) -> H + 'static,
     ) -> impl StreamRegistration

@@ -102,9 +102,9 @@ impl Declared {
         self.ty(key).map_or_else(|| quote!(()), ToTokens::to_token_stream)
     }
 
-    fn or_never(&self, key: &str) -> TokenStream {
-        let never = quote!(::alchemy_domain_test::message::Never);
-        self.ty(key).map_or(never, ToTokens::to_token_stream)
+    fn or_infallible(&self, key: &str) -> TokenStream {
+        let infallible = quote!(::core::convert::Infallible);
+        self.ty(key).map_or(infallible, ToTokens::to_token_stream)
     }
 
     /// The name it gives, or the type's.
@@ -114,29 +114,26 @@ impl Declared {
 }
 
 /// The type given to `key`, refused where it writes out the default: a
-/// `context = ()` or a `rejection = Never`, so a guard spelled as the
+/// `context = ()` or a `rejection = Infallible`, so a guard spelled as the
 /// default is not read as a different one.
 fn typed(key: &str, ty: Type) -> Result<Type> {
     match key {
         "context" if matches!(&ty, Type::Tuple(unit) if unit.elems.is_empty()) => {
             Err(Error::new_spanned(ty, "`context = ()` is the default: omit it"))
         }
-        "rejection" if is_never(&ty) => {
-            Err(Error::new_spanned(ty, "`rejection = Never` is the default: omit it"))
+        "rejection" if is_infallible(&ty) => {
+            Err(Error::new_spanned(ty, "`rejection = Infallible` is the default: omit it"))
         }
         _ => Ok(ty),
     }
 }
 
-/// `Never`, `Infallible` or `!`, by any path: the rejection nothing is.
-fn is_never(ty: &Type) -> bool {
+/// `Infallible` or `!`, by any path: the rejection nothing is.
+fn is_infallible(ty: &Type) -> bool {
     match ty {
         Type::Never(_) => true,
-        Type::Path(path) if path.qself.is_none() => {
-            (path.path.segments.last()).is_some_and(|last| {
-                last.arguments.is_none() && (last.ident == "Never" || last.ident == "Infallible")
-            })
-        }
+        Type::Path(path) if path.qself.is_none() => (path.path.segments.last())
+            .is_some_and(|last| last.arguments.is_none() && last.ident == "Infallible"),
         _ => false,
     }
 }

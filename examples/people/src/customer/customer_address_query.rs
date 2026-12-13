@@ -1,5 +1,6 @@
 use super::ContactDetails;
 use alchemy_domain_test::prelude::*;
+use std::convert::Infallible;
 
 /// Which customer's address to read.
 #[derive(Clone, Debug, PartialEq, Message)]
@@ -19,7 +20,7 @@ pub struct CustomerAddress;
 pub struct AddressBook;
 
 impl Answers<CustomerAddress> for AddressBook {
-    fn answer(&self, input: &OfCustomer, ask: &Ask<'_>) -> Exit<Option<Str>, Never> {
+    fn answer(&self, input: &OfCustomer, ask: &Ask<'_>) -> Exit<Option<Str>, Infallible> {
         let contact = ask.world().state(&ContactDetails::at(&input.customer_id));
         Exit::Success(contact.address.and_then(|address| ask.open(&address)))
     }

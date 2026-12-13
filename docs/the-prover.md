@@ -103,7 +103,7 @@ The library implements `Symbolic` for:
 - `Option`, `Box` and `Redacted`
 - `Vec`, up to `vec_bound` items
 - 2- and 3-tuples
-- `Never`, which has no value, so a path that needs one is left out
+- `Infallible`, which has no value, so a path that needs one is left out
 
 What a report looks like (`tests/account_proof.rs`, on the example bank's `Account`):
 

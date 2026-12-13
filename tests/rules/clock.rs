@@ -10,6 +10,7 @@ use alchemy_domain_test::prove::Verdict;
 use alchemy_domain_test::story::ScriptStep;
 use alchemy_domain_test::verify::Unproved;
 use alchemy_domain_test::verify::{RuleId, Standing};
+use std::convert::Infallible;
 
 /// 2026-01-01T00:00:00Z.
 const NEW_YEAR: Timestamp = Timestamp::from_millis(1_767_225_600_000);
@@ -40,7 +41,7 @@ impl Handles<Stamp> for Stamped {
     fn target(_: &Stamp) -> String {
         "one".to_string()
     }
-    fn decide(_: &Tally, _: &Stamp, cx: &Cx<'_>) -> Result<Vec<Int>, Never> {
+    fn decide(_: &Tally, _: &Stamp, cx: &Cx<'_>) -> Result<Vec<Int>, Infallible> {
         Ok(vec![Int::new(i64::from(cx.now() >= NEW_YEAR))])
     }
     fn reply(_: &Tally, _: &Stamp) {}
@@ -71,7 +72,7 @@ impl Handles<Note> for Dated {
     fn target(_: &Note) -> String {
         "one".to_string()
     }
-    fn decide(_: &Tally, command: &Note, _: &Cx<'_>) -> Result<Vec<Int>, Never> {
+    fn decide(_: &Tally, command: &Note, _: &Cx<'_>) -> Result<Vec<Int>, Infallible> {
         Ok(if command.amount >= 0 { vec![command.amount] } else { Vec::new() })
     }
     fn reply(_: &Tally, _: &Note) {}
@@ -85,7 +86,7 @@ impl Handles<Millis> for Dated {
     fn target(_: &Millis) -> String {
         "one".to_string()
     }
-    fn decide(_: &Tally, _: &Millis, cx: &Cx<'_>) -> Result<Vec<Int>, Never> {
+    fn decide(_: &Tally, _: &Millis, cx: &Cx<'_>) -> Result<Vec<Int>, Infallible> {
         Ok(vec![Int::new(cx.now().millis() % 2)])
     }
     fn reply(_: &Tally, _: &Millis) {}
@@ -185,7 +186,7 @@ impl Handles<AcceptLate> for Offers {
     fn target(_: &AcceptLate) -> String {
         "one".to_string()
     }
-    fn decide(_: &Offer, command: &AcceptLate, _: &Cx<'_>) -> Result<Vec<OfferEvent>, Never> {
+    fn decide(_: &Offer, command: &AcceptLate, _: &Cx<'_>) -> Result<Vec<OfferEvent>, Infallible> {
         Ok(vec![OfferEvent::Accepted { deadline: command.deadline }])
     }
     fn reply(_: &Offer, _: &AcceptLate) {}
@@ -292,7 +293,7 @@ impl Handles<Early> for Seasons {
     fn target(_: &Early) -> String {
         "one".to_string()
     }
-    fn decide(_: &Tally, _: &Early, cx: &Cx<'_>) -> Result<Vec<Int>, Never> {
+    fn decide(_: &Tally, _: &Early, cx: &Cx<'_>) -> Result<Vec<Int>, Infallible> {
         Ok(vec![if cx.now() < NEW_YEAR { Int::new(-1) } else { Int::new(1) }])
     }
     fn reply(_: &Tally, _: &Early) {}
@@ -397,7 +398,7 @@ impl Handles<Late> for Futures {
     fn target(_: &Late) -> String {
         "one".to_string()
     }
-    fn decide(_: &Tally, _: &Late, cx: &Cx<'_>) -> Result<Vec<Int>, Never> {
+    fn decide(_: &Tally, _: &Late, cx: &Cx<'_>) -> Result<Vec<Int>, Infallible> {
         Ok(vec![if cx.now() >= LATER { Int::new(-1) } else { Int::new(1) }])
     }
     fn reply(_: &Tally, _: &Late) {}

@@ -228,6 +228,7 @@ mod tests {
     use crate::prelude::*;
     use alchemy_domain_derive::story;
     use std::cell::RefCell;
+    use std::convert::Infallible;
     use std::future::poll_fn;
     use std::rc::Rc;
     use std::task::Poll;
@@ -274,7 +275,7 @@ mod tests {
         fn target(_: &Kick) -> String {
             "s".into()
         }
-        fn decide(_state: &(), _: &Kick, _: &Cx<'_>) -> Result<Vec<SourceEvent>, Never> {
+        fn decide(_state: &(), _: &Kick, _: &Cx<'_>) -> Result<Vec<SourceEvent>, Infallible> {
             Ok(vec![SourceEvent::Kicked])
         }
         fn reply(_state: &(), _: &Kick) {}
@@ -291,7 +292,7 @@ mod tests {
             _: &Vec<&'static str>,
             put: &Put,
             _: &Cx<'_>,
-        ) -> Result<Vec<RegistryEvent>, Never> {
+        ) -> Result<Vec<RegistryEvent>, Infallible> {
             Ok(vec![RegistryEvent::Put(put.0)])
         }
         fn reply(_: &Vec<&'static str>, _: &Put) {}

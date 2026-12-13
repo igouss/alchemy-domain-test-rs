@@ -1,6 +1,6 @@
 use super::{AccountCard, AccountEvent, AccountSummary, CardEvent, Summary};
 use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::projection::{Input, Rewrites, Rewritten};
+use alchemy_domain_test::projection::{Rewrites, Rewritten};
 use alchemy_domain_test::stream::StreamWrites;
 
 /// Appends a new card whenever an account's summary changes: each input
@@ -39,7 +39,7 @@ impl Projects<Emitted<AccountSummary>> for AccountCards {
 
     fn project(
         &self,
-        input: &Input<'_, Emitted<AccountSummary>>,
+        input: &Fold<'_, Emitted<AccountSummary>>,
         appends: &mut StreamWrites,
     ) -> Result<(), Defect> {
         if let Some(card) = card(input.state) {

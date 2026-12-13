@@ -7,13 +7,14 @@ use quote::quote;
 use syn::Error;
 
 /// `View`: its sources as `#[view(..)]` says, and its state, events,
-/// context and rejection `()`, `Never`, `()` and `Never` unless it says.
+/// context and rejection `()`, `Infallible`, `()` and `Infallible` unless it says.
 pub(crate) fn view(input: TokenStream) -> TokenStream {
     let keys = ["name", "state", "event", "context", "rejection", "sources"];
     declaration(input, "View", "view", &keys, |view| {
         let declared = &view.declared;
-        let (state, event) = (declared.or_unit("state"), declared.or_never("event"));
-        let (context, rejection) = (declared.or_unit("context"), declared.or_never("rejection"));
+        let (state, event) = (declared.or_unit("state"), declared.or_infallible("event"));
+        let (context, rejection) =
+            (declared.or_unit("context"), declared.or_infallible("rejection"));
         let sources = declared.tuple("sources");
         let header = view.header(&quote!(::alchemy_domain_test::view::View));
         Ok(quote! {
@@ -49,7 +50,7 @@ pub(crate) fn projection(input: TokenStream) -> TokenStream {
 }
 
 /// `Stream`: its events as `#[stream(..)]` says, and its context and
-/// rejection `()` and `Never` unless it says.
+/// rejection `()` and `Infallible` unless it says.
 pub(crate) fn stream(input: TokenStream) -> TokenStream {
     declaration(input, "Stream", "stream", &["name", "event", "context", "rejection"], |stream| {
         let declared = &stream.declared;
@@ -57,7 +58,8 @@ pub(crate) fn stream(input: TokenStream) -> TokenStream {
         let event = declared.ty("event").ok_or_else(|| {
             Error::new(ident.span(), format!("{ident} declares its event: #[stream(event = ..)]"))
         })?;
-        let (context, rejection) = (declared.or_unit("context"), declared.or_never("rejection"));
+        let (context, rejection) =
+            (declared.or_unit("context"), declared.or_infallible("rejection"));
         let header = stream.header(&quote!(::alchemy_domain_test::stream::Stream));
         Ok(quote! {
             #header {

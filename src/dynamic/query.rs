@@ -5,7 +5,7 @@ use crate::block::Name;
 use crate::context::ContextKey;
 use crate::message::Exit;
 use crate::message::Message;
-use crate::query::{Ask, Page, PageRequest, Take};
+use crate::query::{Ask, Page, PageRequest};
 use crate::resources::Resources;
 use std::any::TypeId;
 use std::rc::Rc;
@@ -55,15 +55,28 @@ pub(crate) type BuildPagedQuery = Rc<dyn Fn(&mut Resources) -> Result<PagedQuery
 #[derive(Clone)]
 pub(crate) struct PagedQueryHandler {
     /// The page sizes a story's page options are clamped to.
-    pub take: Take,
+    pub sizes: PageSizes,
     /// Answers one input and page request: a page, or the query's rejection.
     pub answer: AnswerPage,
 }
 
 impl std::fmt::Debug for PagedQueryHandler {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("PagedQueryHandler").field("take", &self.take).finish_non_exhaustive()
+        f.debug_struct("PagedQueryHandler").field("sizes", &self.sizes).finish_non_exhaustive()
     }
+}
+
+/// A paged query's page sizes in one run: rows per page when the caller does
+/// not say, and the most a caller may ask for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct PageSizes {
+    pub default: u32,
+    pub max: u32,
+}
+
+impl PageSizes {
+    /// Upstream's: 50 rows a page, 500 at most.
+    pub(crate) const UPSTREAM: PageSizes = PageSizes { default: 50, max: 500 };
 }
 
 /// How each run builds a query: one that answers one result, or a paged one.

@@ -8,7 +8,7 @@ use crate::block::Block;
 use crate::block::Name;
 use crate::context::{Context, ContextKey, asked_without};
 use crate::dynamic::{
-    AnswerPage, Fault, PageVal, PagedQueryHandler, QueryHandler, QuerySpec, Val, Wait,
+    AnswerPage, Fault, PageSizes, PageVal, PagedQueryHandler, QueryHandler, QuerySpec, Val, Wait,
 };
 use crate::message::{Defect, Exit};
 use crate::message::{Matches, Message};
@@ -27,7 +27,7 @@ use std::rc::Rc;
 
 /// Declares a [`Query`](trait@Query) as `#[query(..)]` says: its `input`,
 /// `output`, `rejection` and `context`, `()`, `()`,
-/// [`Never`](crate::message::Never) and `()` unless it says; what it
+/// [`Infallible`](std::convert::Infallible) and `()` unless it says; what it
 /// `waits` for (`waits(projection = Ledger, view = AccountSummary)`), nothing
 /// unless it says; and its `name`, the type's unless it says, as its [`Block`].
 /// A paged query (upstream's `paged: true`) says its `rows` instead of its
@@ -73,12 +73,13 @@ use std::rc::Rc;
 /// ```
 ///
 /// A context or a rejection it does not have is left out, not written as
-/// its default (`context = ()` or `rejection = Never` is refused):
+/// its default (`context = ()` or `rejection = Infallible` is refused):
 ///
 /// ```compile_fail
 /// # use alchemy_domain_test::prelude::*;
+/// # use std::convert::Infallible;
 /// #[derive(Debug, Query)]
-/// #[query(output = i64, rejection = Never)]
+/// #[query(output = i64, rejection = Infallible)]
 /// struct Total;
 /// ```
 #[cfg(feature = "derive")]
@@ -109,7 +110,7 @@ pub trait Query: Block + Sized + 'static {
     type Input: Message;
     /// What it answers: a value, or for [`AnswersPages`] a [`Page`] of its rows.
     type Output: Message;
-    /// What it refuses a caller with; [`Never`](crate::message::Never) when it refuses no one.
+    /// What it refuses a caller with; [`Infallible`](std::convert::Infallible) when it refuses no one.
     type Rejection: Message;
     /// The request contexts it is asked with (what upstream's query
     /// middleware `provides`): `()` for none, one
@@ -182,15 +183,15 @@ pub trait Answers<Q: UnpagedQuery>: 'static {
 
 /// A model's handler of the paged query `Q` (upstream's `paged: true`),
 /// which answers a [`Page`] of its rows at a time, given the page asked for.
+/// Its page sizes are options of its implementation, as upstream's
+/// `toLayer(build, { take })` is: upstream's, unless it says.
 pub trait AnswersPages<Q: PagedQuery>: 'static {
-    /// Its page sizes, an option of its implementation as upstream's
-    /// `toLayer(build, { take })` is: read once from the value each run
-    /// builds. Upstream's defaults, [`Take::DEFAULT`], unless it says.
-    fn take(&self) -> Take {
-        Take::DEFAULT
-    }
+    /// Rows per page when the caller does not say.
+    const DEFAULT_TAKE: u32 = PageSizes::UPSTREAM.default;
+    /// The most rows a caller may ask for.
+    const MAX_TAKE: u32 = PageSizes::UPSTREAM.max;
 
-    /// Answer one page: `page.take` is already clamped to [`take`](Self::take).
+    /// Answer one page: `page.take` is already clamped to its page sizes.
     /// Refuse the caller with `Exit::Failure`, or answer the rows and the
     /// cursor of the next page with `Exit::Success`. `Exit::Die` is a
     /// defect: the story fails.
@@ -200,37 +201,6 @@ pub trait AnswersPages<Q: PagedQuery>: 'static {
         page: &PageRequest,
         ask: &Ask<'_, Q::Context>,
     ) -> Exit<Page<Q::Row>, Q::Rejection>;
-}
-
-/// Page size limits of a paged query.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Take {
-    /// Rows per page when the caller does not say.
-    pub default: u32,
-    /// The most rows a caller may ask for.
-    pub max: u32,
-}
-
-impl Take {
-    /// Upstream's defaults: 50 rows a page, 500 at most.
-    pub const DEFAULT: Take = Take { default: 50, max: 500 };
-
-    /// How many rows a caller asking for `take` gets: the default when it
-    /// does not say, else `take` between 1 and the maximum.
-    #[must_use]
-    pub fn clamp(self, take: Option<i64>) -> u32 {
-        let max = self.max.max(1);
-        match take {
-            None => self.default.clamp(1, max),
-            Some(take) => u32::try_from(take.clamp(1, i64::from(max))).unwrap_or(max),
-        }
-    }
-}
-
-impl Default for Take {
-    fn default() -> Self {
-        Take::DEFAULT
-    }
 }
 
 /// The page a paged query's handler is asked for.
@@ -280,6 +250,18 @@ impl PageOptions {
     pub fn take(mut self, take: i64) -> Self {
         self.take = Some(take);
         self
+    }
+
+    /// The page these options ask a handler with these page sizes for: its
+    /// `take` the default when it does not say, else between 1 and the most.
+    #[must_use]
+    pub fn request(&self, default_take: u32, max_take: u32) -> PageRequest {
+        let max = max_take.max(1);
+        let take = match self.take {
+            None => default_take.clamp(1, max),
+            Some(take) => u32::try_from(take.clamp(1, i64::from(max))).unwrap_or(max),
+        };
+        PageRequest { after: self.after.clone(), take }
     }
 }
 
@@ -410,7 +392,6 @@ pub(crate) fn paged_query_spec<Q: PagedQuery, H: AnswersPages<Q>>(
 ) -> QuerySpec {
     let spec = QuerySpec::paged(Q::NAME, move |resources| {
         let handler = make(resources);
-        let take = handler.take();
         let answer: AnswerPage = Rc::new(move |input: &Val, page: &PageRequest, ask: &Ask<'_>| {
             let ask = declaring::<Q>(ask)?;
             Ok(match input_of::<Q>(input) {
@@ -422,7 +403,8 @@ pub(crate) fn paged_query_spec<Q: PagedQuery, H: AnswersPages<Q>>(
                 Err(defect) => Exit::Die(defect),
             })
         });
-        Ok(PagedQueryHandler { take, answer })
+        let sizes = PageSizes { default: H::DEFAULT_TAKE, max: H::MAX_TAKE };
+        Ok(PagedQueryHandler { sizes, answer })
     });
     typed_query::<Q>(spec)
 }

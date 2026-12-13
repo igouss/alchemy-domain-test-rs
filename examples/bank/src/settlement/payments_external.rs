@@ -1,5 +1,6 @@
 use crate::Cents;
 use alchemy_domain_test::prelude::*;
+use std::convert::Infallible;
 
 /// The external payment processor: pay a settlement back.
 #[derive(Clone, Debug, PartialEq, Message)]
@@ -21,5 +22,5 @@ impl Operation for Refund {
     const SYSTEM: &'static str = "Payments";
     const NAME: &'static str = "refund";
     type Output = Refunded;
-    type Error = Never;
+    type Error = Infallible;
 }

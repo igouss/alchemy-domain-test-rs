@@ -5,7 +5,7 @@ use alchemy_domain_test::driver::InMemory;
 use alchemy_domain_test::host::NotRewritten;
 use alchemy_domain_test::host::{Caller, Due, RewriteError};
 use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::projection::{Input, Rewrites, Rewritten};
+use alchemy_domain_test::projection::{Rewrites, Rewritten};
 use alchemy_domain_test::rewrite::{InvariantBroken, RewriteOptions, RewriteReceipt};
 use alchemy_domain_test::stream::StreamWrites;
 use std::cell::RefCell;
@@ -314,7 +314,7 @@ struct Revised {
 }
 
 impl Projects<Account> for Revised {
-    fn project(&self, _: &Input<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
+    fn project(&self, _: &Fold<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
         Ok(())
     }
 }
@@ -360,7 +360,7 @@ fn a_projection_is_given_no_state_for_an_event_a_rewrite_removes() {
 struct Fussy;
 
 impl Projects<Account> for Fussy {
-    fn project(&self, _: &Input<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
+    fn project(&self, _: &Fold<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
         Ok(())
     }
 }

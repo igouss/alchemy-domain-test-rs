@@ -8,7 +8,7 @@ use quote::quote;
 use syn::Error;
 
 /// `Command`: named by its tag, its context, rejection and reply `()`,
-/// `Never` and `()` unless `#[command(..)]` says.
+/// `Infallible` and `()` unless `#[command(..)]` says.
 pub(crate) fn command(input: TokenStream) -> TokenStream {
     derive(
         input,
@@ -18,7 +18,7 @@ pub(crate) fn command(input: TokenStream) -> TokenStream {
                 super::declared(&item.attrs, "command", &["context", "rejection", "reply"])?;
             let name = tag_of(&item.attrs)?.unwrap_or_else(|| named(&item.ident));
             let (context, rejection) =
-                (declared.or_unit("context"), declared.or_never("rejection"));
+                (declared.or_unit("context"), declared.or_infallible("rejection"));
             let reply = declared.or_unit("reply");
             let message = quote!(::alchemy_domain_test::message::Message);
             let block = named_block(&item.ident, &item.generics, &name, &message);
@@ -37,7 +37,7 @@ pub(crate) fn command(input: TokenStream) -> TokenStream {
     )
 }
 
-/// `Query`: its input, output, rejection and context `()`, `()`, `Never`
+/// `Query`: its input, output, rejection and context `()`, `()`, `Infallible`
 /// and `()` unless `#[query(..)]` says (upstream's `input` and
 /// `success` are optional too), and what it waits for. A query that says
 /// its `rows` (upstream's `paged: true`) answers a `Page` of them.
@@ -59,7 +59,8 @@ pub(crate) fn query(input: TokenStream) -> TokenStream {
             }
         };
         let input = declared.or_unit("input");
-        let (rejection, context) = (declared.or_never("rejection"), declared.or_unit("context"));
+        let (rejection, context) =
+            (declared.or_infallible("rejection"), declared.or_unit("context"));
         let waits = (!declared.waits.is_empty()).then(|| {
             let kinds = declared.waits.iter().map(|(kind, _)| kind);
             let types = declared.waits.iter().map(|(_, ty)| ty);

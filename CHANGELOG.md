@@ -26,8 +26,8 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
   a `when`, query, read or peek, or a `holds` check's query, of what declares a context the story does not carry
   is a compile error (`DepositMoney` needs `.provide(CurrentActor)` before it). Two contexts are provided as one
   value, their tuple or an `impl Carrier`: see [the steps](docs/story-steps-orders-and-reports.md).
-- **A derive refuses a default written out**: `context = ()` and `rejection = Never` on a `Command`, a `Query`,
-  a `View` or a `Stream`, and a `Saga`'s `rejection = Never`, are refused ("is the default: omit it").
+- **A derive refuses a default written out**: `context = ()` and `rejection = Infallible` on a `Command`, a `Query`,
+  a `View` or a `Stream`, and a `Saga`'s `rejection = Infallible`, are refused ("is the default: omit it").
 - **A saga run is given nothing of what starts it**, as upstream's (`Host::start_within` takes a span alone); `holds_as_provided` takes an invariant's check as it is.
 - **A derive's expansion names only what a user writes** (`type Sources = (Account,);`, `Message::VARIANTS`, `Literal<L>`), as `cargo xtask derive-paths` checks.
 - **`#[story]`**: inside the item it is on, a literal in a struct literal's field or a constructor's argument is
@@ -58,8 +58,8 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
   not public. Proofs are in `prove` (`Proof`, `Verdict`, `Gap`), `Unproved` in `verify`, and `cargo xtask gates`
   fails on a public item whose path goes through a module that is not public.
 - **Who reads a view or a stream**: a `View` or a `Stream` declares the request context a client's read is sent
-  with and what refuses one (`#[view(context = .., rejection = ..)]`; `()` and `Never` for anyone), and one that
-  declares either is registered with its validator (`read::ValidatesView`, `read::ValidatesStream`; upstream's
+  with and what refuses one (`#[view(context = .., rejection = ..)]`; `()` and `Infallible` for anyone), and one that
+  declares either is registered with its validator (`read::Validates`; upstream's
   `toLayer(validate)`): `.view(V)` when it judges its own reads, `.view(V.validated_by(make))` otherwise (see
   docs/views.md); without one it does not compile, and a model the wasm binding defines without its validator
   is refused with `UnvalidatedRead`. A client's read is judged: `Host::view_as`, `peek_as`, `entries_as` (a refusal is
@@ -70,7 +70,7 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
   The example bank guards its reads as upstream's does:
   `must_own` on `AccountSummary`, `Statement`, `AccountTransfers` and `AccountCard`, the requester on
   `TransferStatus`, agents alone on `AccountActivity`, and a customer's own `CustomerDashboard` (`Statement` and
-  `AccountTransfers` keep the account's owner, `OwnedBy`, as their state; `Forbidden` moved to the crate root).
+  `AccountTransfers` keep the account's owner, `OwnedBy`, as their state).
 - **Model rules** read the model through `World`: each aggregate's instances and their states, every event they
   hold (`World::events`), views and what they emitted, streams' entries, saga runs, the vault and the clock. A
   read names its block by type: a read of a type of the same name that is not the model's block, or of a block
@@ -87,15 +87,13 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
   (`DecisionTransition::new`); a JavaScript rule the wasm binding defines keeps its own text. A
   lock keeps every rule as it is written, as upstream's lock keeps each rule's source, and an aggregate's rule a
   prover reads as what it means too (under `means`); one no prover reads whose text changed (but for what a
-  formatter changes) fails. A lock kept a decision's rules, and an aggregate's no prover reads, by name only
-  before; the report's "Locked by name only" is "Locked as written only".
+  formatter changes) fails.
 - **The story `Verify` prints** of a sequence follows each step with what it committed on each instance
   (`.then(&Purse::at("a"), [..])`), as upstream's does, whether or not the sequence answered a call. A typed
   story's `Display` writes the steps such a story has (`.when`, `.provide`, `.clock`, a `.then` of events,
   `.then_nothing`, an answer, a call) with the same printer, so a printed story, pasted, writes itself back as it
   printed. A call step is one, `call::<Op>(expected)` (and `call_as`), as a read is: the arguments match `expected`,
-  these or a pattern (`Matches`) of some (upstream's `partialArgs`), written back through its `Debug` form (a
-  closure, printed as a comment, and `call_with` are gone). Every other
+  these or a pattern (`Matches`) of some (upstream's `partialArgs`), written back through its `Debug` form. Every other
   step a story's `Display` writes as code (`when_as`, a `.rejected` apart from its command, `replied`, the query
   steps, `clock` text, `advance`, `holds`) is a `ScriptStep` too (`WhenAs`, `Rejection`, `Replied`, `Query` with
   what it `Expects`, `ClockText`, `Advance`, `Holds`): one printer writes every story.
@@ -110,7 +108,7 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
   not a range, `default` with a value, `range` and `default` on one field, or the attribute on a type or a
   variant rather than a field.
 - **Transitions over the step**: a `Transition` reads the `aggregate::Step` a command took (`before()`, `after()`,
-  `command::<C>()`, `events()`, `get::<T>()`) as a `DecisionStep` does (which gains `get`); `Verify` holds it to every
+  `command::<C>()`, `events()`, `get::<T>()`) as a `DecisionStep` does; `Verify` holds it to every
   step that records an event, the prover gives it the command and contexts `decide` gets (any value of each one
   the command declares), and a lock keeps what it reads.
 - **Sealed values in proofs**: `Sealed<T>` is `Symbolic` for a `Symbolic` `T` (any subject, any value, sealed; a
@@ -126,14 +124,14 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
 - **Declarations say only what differs**: `#[derive(Command)]`, `#[derive(Query)]`, `#[derive(View)]`,
   `#[derive(Projection)]`, `#[derive(Stream)]`, `#[derive(Policy)]`, `#[derive(Saga)]` and `#[derive(Signal)]`
   write a block's trait from its attribute, each type it leaves out at its default: a command's
-  `#[command(context = CurrentActor, rejection = DepositRejection, reply = Balance)]` (`()`, `Never`, `()`), a
+  `#[command(context = CurrentActor, rejection = DepositRejection, reply = Balance)]` (`()`, `Infallible`, `()`), a
   query's `#[query(input = .., output = .., rejection = .., context = .., waits(projection = Ledger))]` (`()`,
-  `()`, `Never`, `()`, nothing), or a paged query's `rows = ..` in place of `output` (upstream's `paged: true`:
+  `()`, `Infallible`, `()`, nothing), or a paged query's `rows = ..` in place of `output` (upstream's `paged: true`:
   it answers a `Page` of them, its `Query::Paging` is `Paged`, and `ModelBuilder::query` refuses it at compile
   time, saying to register it with `paged_query`), a view's `#[view(state = .., event = .., sources(Account), context = .., rejection
-  = ..)]` (`()`, `Never`, none, `()`, `Never`), a stream's `#[stream(event = .., context = .., rejection = ..)]`,
+  = ..)]` (`()`, `Infallible`, none, `()`, `Infallible`), a stream's `#[stream(event = .., context = .., rejection = ..)]`,
   a projection's `#[projection(sources(..), rewrites(..), writes(..))]`, a policy's `#[policy(sources(..))]`, a
-  saga's `#[saga(input = .., output = .., rejection = ..)]` (`()`, `()`, `Never`) and a signal's
+  saga's `#[saga(input = .., output = .., rejection = ..)]` (`()`, `()`, `Infallible`) and a signal's
   `#[signal(value = ..)]` (`()`). A key it does not take, one given twice, or a stream's missing `event` is a
   compile error at the token.
 - **Every block is named once, by its type**: its name is `block::Block::NAME`, which each declaration's derive
@@ -147,6 +145,9 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
   implemented by the decision TransferMoney and by another decision`), and an aggregate that lists a command twice
   is `ListedTwice` (`Twins lists Deposit twice`).
 - **Streams have their own module**: `stream::{Stream, Entry, StreamWrites}`, beside `projection`.
+- **One vocabulary for what handlers read**: views' and projections' handlers read a `Fold` (with its key's
+  `position`), views' and streams' validators are `read::Validates`, a paged query's sizes are
+  `AnswersPages::DEFAULT_TAKE` and `MAX_TAKE`, and what cannot happen is `std::convert::Infallible`.
 - **Signatures name what a user writes**: `Name`, `StreamRef`, `Origin` are `block`'s, `ClockAt` `time`'s; `Driver`,
   `Commands`, `Queries`, `Over` are sealed; `Host`'s and `Effects`' by-name methods are the wasm binding's.
 - **Time**: `Timestamp` holds an `Int` of milliseconds, symbolic in a proof; `Timestamp::start_of_day` is

@@ -44,7 +44,7 @@ A policy is registered by a factory that gets the run's `Resources`, `.policy(|_
 and a compaction are named elsewhere (by a story's steps, by `Effects`, by a host), so each is declared apart
 from what runs it, as upstream's `make` is apart from its `toLayer`: the declaration is a unit type,
 `#[derive(Saga)] #[saga(input = TransferInput, rejection = TransferRefused)] struct ExecuteTransfer;` (its input,
-output and rejection, `()`, `()` and `Never` unless it says; a run waits on a `#[derive(Signal)]`), and its implementation
+output and rejection, `()`, `()` and `Infallible` unless it says; a run waits on a `#[derive(Signal)]`), and its implementation
 is any type that `Executes<ExecuteTransfer>`, registered with its factory,
 `.saga(ExecuteTransfer, |r| Transfers { ledger: r.shared() })`, or `.saga(ExecuteTransfer, |_| ExecuteTransfer)`
 for a declaration that runs itself. Queries (`Answers<Q>`) and compactions (`Compacts<C>`) are the same.
@@ -56,13 +56,14 @@ sends that declares a request context dies, as a policy's does, unless the run g
 
 ```rust
 # use alchemy_domain_test::prelude::*;
+# use std::convert::Infallible;
 # use bank_domain::*;
 /// Freezes the account it runs for, as the bank's fraud review.
 #[derive(Debug, Saga)]
 struct Freezing;
 
 impl Executes<Freezing> for Freezing {
-    async fn run(&self, cx: Effects, account: String, (): ()) -> Result<(), Never> {
+    async fn run(&self, cx: Effects, account: String, (): ()) -> Result<(), Infallible> {
         let cx = cx.with(CurrentActor::System("FraudReview".into()));
         let _ = cx.send(FreezeAccount { account_id: account.into(), reason: "fraud".into() }).await;
         Ok(())

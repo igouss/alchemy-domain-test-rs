@@ -6,7 +6,6 @@ use super::opened_by;
 use alchemy_domain_test::block::Origin;
 use alchemy_domain_test::model::{BlockKind, Consumer, DefinitionProblem, MissingSource};
 use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::projection::Input;
 use alchemy_domain_test::stream::StreamWrites;
 use bank_domain::*;
 
@@ -14,11 +13,7 @@ use bank_domain::*;
 #[projection(sources(Account))]
 struct Broken;
 impl Projects<Account> for Broken {
-    fn project(
-        &self,
-        input: &Input<'_, Account>,
-        appends: &mut StreamWrites,
-    ) -> Result<(), Defect> {
+    fn project(&self, input: &Fold<'_, Account>, appends: &mut StreamWrites) -> Result<(), Defect> {
         match input.event {
             AccountEvent::MoneyDeposited { amount, .. } if *amount == 13 => {
                 Err("the store is down".into())
@@ -83,12 +78,12 @@ fn a_failing_projection_fails_the_story() {
 #[projection(sources(Account, Account, Transfer), writes(AccountCard))]
 struct AlsoCards;
 impl Projects<Account> for AlsoCards {
-    fn project(&self, _: &Input<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
+    fn project(&self, _: &Fold<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
         Ok(())
     }
 }
 impl Projects<Transfer> for AlsoCards {
-    fn project(&self, _: &Input<'_, Transfer>, _: &mut StreamWrites) -> Result<(), Defect> {
+    fn project(&self, _: &Fold<'_, Transfer>, _: &mut StreamWrites) -> Result<(), Defect> {
         Ok(())
     }
 }
@@ -157,7 +152,7 @@ struct ForgedCard;
 struct Forger;
 
 impl Projects<Account> for Forger {
-    fn project(&self, _: &Input<'_, Account>, appends: &mut StreamWrites) -> Result<(), Defect> {
+    fn project(&self, _: &Fold<'_, Account>, appends: &mut StreamWrites) -> Result<(), Defect> {
         appends.append(
             ForgedCard,
             CardEvent::CardChanged {

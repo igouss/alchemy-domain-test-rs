@@ -6,6 +6,7 @@ use crate::later::later;
 use alchemy_domain_test::effects::{all, join, race};
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::saga::SagaExpected;
+use std::convert::Infallible;
 use std::pin::Pin;
 use std::time::Duration;
 
@@ -111,7 +112,7 @@ fn a_policy_waits_on_several_calls_at_once() {
 pub(super) struct Remind;
 
 impl Executes<Remind> for Remind {
-    async fn run(&self, cx: Effects, _key: String, email: String) -> Result<String, Never> {
+    async fn run(&self, cx: Effects, _key: String, email: String) -> Result<String, Infallible> {
         let sent: Pin<Box<dyn Future<Output = String>>> = Box::pin(async {
             cx.call(SendEmail { to: email }).await.map_or("bounced".to_string(), |sent| sent.id)
         });
@@ -158,7 +159,7 @@ impl Operation for CheckSpam {
     const SYSTEM: &'static str = "Spam";
     const NAME: &'static str = "check";
     type Output = bool;
-    type Error = Never;
+    type Error = Infallible;
 }
 
 /// Sends the welcome for real while a stubbed check runs beside it.
@@ -225,7 +226,7 @@ fn an_operation_with_no_stub_and_no_adapter_fails_the_policy() {
 pub(super) struct Hurry;
 
 impl Executes<Hurry> for Hurry {
-    async fn run(&self, cx: Effects, _key: String, email: String) -> Result<String, Never> {
+    async fn run(&self, cx: Effects, _key: String, email: String) -> Result<String, Infallible> {
         let sent: Pin<Box<dyn Future<Output = String>>> = Box::pin(async {
             cx.call(SendEmail { to: email }).await.map_or("bounced".to_string(), |sent| sent.id)
         });

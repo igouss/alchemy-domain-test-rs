@@ -6,6 +6,7 @@ use alchemy_domain_test::story::any_order;
 use alchemy_domain_test::telemetry::Counter;
 use alchemy_domain_test::verify::act;
 use std::collections::HashSet;
+use std::convert::Infallible;
 
 /// The runs a story made: each sends its first command once, from no span.
 fn runs(recorder: &Recorder, first: &str) -> usize {
@@ -144,7 +145,7 @@ impl Handles<Go> for Start {
     fn target(_: &Go) -> String {
         "s".into()
     }
-    fn decide((): &(), _: &Go, _: &Cx<'_>) -> Result<Vec<StartEvent>, Never> {
+    fn decide((): &(), _: &Go, _: &Cx<'_>) -> Result<Vec<StartEvent>, Infallible> {
         Ok(vec![StartEvent::Went])
     }
     fn reply((): &(), _: &Go) {}
@@ -172,7 +173,7 @@ impl Handles<Note> for Log {
     fn target(_: &Note) -> String {
         "l".into()
     }
-    fn decide((): &(), note: &Note, _: &Cx<'_>) -> Result<Vec<LogEvent>, Never> {
+    fn decide((): &(), note: &Note, _: &Cx<'_>) -> Result<Vec<LogEvent>, Infallible> {
         Ok(vec![LogEvent::Noted(note.0.clone())])
     }
     fn reply((): &(), _: &Note) {}

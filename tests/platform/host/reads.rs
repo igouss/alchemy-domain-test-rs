@@ -5,13 +5,14 @@
 use super::settle;
 use alchemy_domain_test::host::{Caller, Host, QueryError, SendOptions};
 use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::read::{ReadRequest, ValidatesStream, ValidatesView};
+use alchemy_domain_test::read::{ReadRequest, Validates};
 use alchemy_domain_test::stream::Entry;
 use bank_domain::{
     Account, AccountCard, AccountCards, AccountSummary, CardEvent, CurrentActor, DepositMoney,
     NotOwner, OpenAccount, bank,
 };
 use std::collections::BTreeSet;
+use std::convert::Infallible;
 use std::rc::Rc;
 
 /// Who writes and reads a note, as a session middleware would provide it.
@@ -64,7 +65,11 @@ impl Handles<Write> for Note {
     fn target(command: &Write) -> String {
         command.id.to_string()
     }
-    fn decide(_: &Text, command: &Write, cx: &Cx<'_, Author>) -> Result<Vec<NoteEvent>, Never> {
+    fn decide(
+        _: &Text,
+        command: &Write,
+        cx: &Cx<'_, Author>,
+    ) -> Result<Vec<NoteEvent>, Infallible> {
         let by = cx.context().0.to_string();
         Ok(vec![NoteEvent::Written { text: command.text.to_string(), by }])
     }
@@ -96,7 +101,7 @@ macro_rules! note_view {
 note_view!(NoteView);
 note_view!(NoteText);
 
-impl ValidatesView<NoteView> for NoteView {
+impl Validates<NoteView> for NoteView {
     fn validate(
         &self,
         read: &ReadRequest<'_, Author>,
@@ -117,7 +122,7 @@ struct Unsuspended {
     suspended: Rc<Suspended>,
 }
 
-impl ValidatesView<NoteText> for Unsuspended {
+impl Validates<NoteText> for Unsuspended {
     fn validate(&self, _: &ReadRequest<'_, Author>, note: Option<&Text>) -> Result<(), NotYours> {
         match note.and_then(|note| note.by.as_deref()) {
             Some(by) if self.suspended.0.contains(by) => Err(NotYours),
@@ -239,7 +244,7 @@ fn a_stream_is_peeked_at_and_listed_as_its_validator_judges_the_caller() {
 /// What judges an `AccountCard` read in place of the card's own validator: agents alone.
 struct AgentsOnly;
 
-impl ValidatesStream<AccountCard> for AgentsOnly {
+impl Validates<Entry<AccountCard>> for AgentsOnly {
     fn validate(
         &self,
         read: &ReadRequest<'_, CurrentActor>,

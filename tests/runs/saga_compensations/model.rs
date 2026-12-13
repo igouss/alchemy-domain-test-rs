@@ -2,6 +2,7 @@
 //! and interrupts a saga run per transfer.
 
 use alchemy_domain_test::prelude::*;
+use std::convert::Infallible;
 use std::time::Duration;
 
 #[derive(Clone, Debug, Default, PartialEq, Message)]
@@ -106,7 +107,11 @@ impl Handles<Refund> for Wallet {
     fn target(command: &Refund) -> String {
         command.id.clone()
     }
-    fn decide(_: &WalletState, refund: &Refund, _: &Cx<'_>) -> Result<Vec<WalletEvent>, Never> {
+    fn decide(
+        _: &WalletState,
+        refund: &Refund,
+        _: &Cx<'_>,
+    ) -> Result<Vec<WalletEvent>, Infallible> {
         Ok(vec![WalletEvent::Refunded { transfer: refund.transfer.clone(), amount: refund.amount }])
     }
     fn reply(_: &WalletState, _: &Refund) {}
@@ -140,7 +145,11 @@ impl Handles<RequestTransfer> for Transfer {
     fn target(command: &RequestTransfer) -> String {
         command.id.clone()
     }
-    fn decide((): &(), cmd: &RequestTransfer, _: &Cx<'_>) -> Result<Vec<TransferEvent>, Never> {
+    fn decide(
+        (): &(),
+        cmd: &RequestTransfer,
+        _: &Cx<'_>,
+    ) -> Result<Vec<TransferEvent>, Infallible> {
         Ok(vec![TransferEvent::Requested {
             from: cmd.from.clone(),
             to: cmd.to.clone(),
@@ -159,7 +168,7 @@ impl Handles<CancelTransfer> for Transfer {
     fn target(command: &CancelTransfer) -> String {
         command.id.clone()
     }
-    fn decide((): &(), _: &CancelTransfer, _: &Cx<'_>) -> Result<Vec<TransferEvent>, Never> {
+    fn decide((): &(), _: &CancelTransfer, _: &Cx<'_>) -> Result<Vec<TransferEvent>, Infallible> {
         Ok(vec![TransferEvent::Cancelled])
     }
     fn reply((): &(), _: &CancelTransfer) {}

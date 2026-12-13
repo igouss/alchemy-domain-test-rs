@@ -4,6 +4,7 @@
 use super::*;
 use alchemy_domain_test::host::{Host, block_on};
 use alchemy_domain_test::telemetry::Counter;
+use std::convert::Infallible;
 
 #[test]
 #[story]
@@ -132,7 +133,7 @@ struct Release;
 struct Holding;
 
 impl Executes<Holding> for Holding {
-    async fn run(&self, cx: Effects, _: String, (): ()) -> Result<(), Never> {
+    async fn run(&self, cx: Effects, _: String, (): ()) -> Result<(), Infallible> {
         cx.wait(Release).await;
         Ok(())
     }
@@ -147,7 +148,7 @@ impl Operation for Dial {
     const SYSTEM: &'static str = "Remote";
     const NAME: &'static str = "dial";
     type Output = ();
-    type Error = Never;
+    type Error = Infallible;
 }
 
 /// Dials, and is done.
@@ -155,7 +156,7 @@ impl Operation for Dial {
 struct Calling;
 
 impl Executes<Calling> for Calling {
-    async fn run(&self, cx: Effects, key: String, (): ()) -> Result<(), Never> {
+    async fn run(&self, cx: Effects, key: String, (): ()) -> Result<(), Infallible> {
         let _ = cx.call(Dial { id: key }).await;
         Ok(())
     }

@@ -6,6 +6,7 @@ use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::story::{After, StepStatus, WhiteBox};
 use std::cell::RefCell;
+use std::convert::Infallible;
 use std::rc::Rc;
 
 #[derive(Clone, Debug, PartialEq, Message)]
@@ -49,7 +50,11 @@ impl Handles<Write> for Registry {
     fn target(_: &Write) -> String {
         "all".into()
     }
-    fn decide(_: &Vec<String>, command: &Write, _: &Cx<'_>) -> Result<Vec<RegistryEvent>, Never> {
+    fn decide(
+        _: &Vec<String>,
+        command: &Write,
+        _: &Cx<'_>,
+    ) -> Result<Vec<RegistryEvent>, Infallible> {
         Ok(vec![command.event.clone()])
     }
     fn reply(_: &Vec<String>, _: &Write) {}
@@ -62,7 +67,7 @@ impl Handles<Count> for Registry {
     fn target(_: &Count) -> String {
         "all".into()
     }
-    fn decide(seen: &Vec<String>, _: &Count, _: &Cx<'_>) -> Result<Vec<RegistryEvent>, Never> {
+    fn decide(seen: &Vec<String>, _: &Count, _: &Cx<'_>) -> Result<Vec<RegistryEvent>, Infallible> {
         Ok(vec![RegistryEvent::Counted { seen: seen.len() }])
     }
     fn reply(_: &Vec<String>, _: &Count) {}
@@ -76,7 +81,7 @@ impl Handles<Batch> for Registry {
     fn target(_: &Batch) -> String {
         "all".into()
     }
-    fn decide(_: &Vec<String>, _: &Batch, _: &Cx<'_>) -> Result<Vec<RegistryEvent>, Never> {
+    fn decide(_: &Vec<String>, _: &Batch, _: &Cx<'_>) -> Result<Vec<RegistryEvent>, Infallible> {
         Ok(vec![recorded("b"), admitted("b"), recorded("b")])
     }
     fn reply(_: &Vec<String>, _: &Batch) {}

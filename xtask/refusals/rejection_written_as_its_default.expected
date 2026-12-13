@@ -1,1 +1,1 @@
-error: `rejection = Never` is the default: omit it
+error: `rejection = Infallible` is the default: omit it

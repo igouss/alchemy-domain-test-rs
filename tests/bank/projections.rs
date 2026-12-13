@@ -3,7 +3,6 @@
 
 use super::{in_memory, opened_by};
 use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::projection::Input;
 use alchemy_domain_test::story::ScriptStep;
 use alchemy_domain_test::stream::StreamWrites;
 use alchemy_domain_test::verify::RuleId;
@@ -308,7 +307,7 @@ struct LargeMovementLog {
 impl Projects<Emitted<LargeMovements>> for LargeMovementLog {
     fn project(
         &self,
-        input: &Input<'_, Emitted<LargeMovements>>,
+        input: &Fold<'_, Emitted<LargeMovements>>,
         _: &mut StreamWrites,
     ) -> Result<(), Defect> {
         self.rows.0.borrow_mut().push((
@@ -368,7 +367,7 @@ impl Projects<Emitted<LargeMovements>> for AllLargeMovements {
 
     fn project(
         &self,
-        input: &Input<'_, Emitted<LargeMovements>>,
+        input: &Fold<'_, Emitted<LargeMovements>>,
         _: &mut StreamWrites,
     ) -> Result<(), Defect> {
         self.emissions.0.borrow_mut().push((

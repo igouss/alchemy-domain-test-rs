@@ -6,6 +6,7 @@ use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::verify::Unproved;
 use alchemy_domain_test::verify::{LockMode, NotVerified, Report, RuleId, RuleKind, Standing};
+use std::convert::Infallible;
 use std::path::Path;
 
 #[test]
@@ -112,7 +113,11 @@ impl Decision for Fee {
     fn reads(cmd: &PayWithFee) -> (String, String) {
         (cmd.from.clone(), cmd.to.clone())
     }
-    fn decide((from, to): &mut Self::Reads, cmd: &PayWithFee, _: &Cx<'_>) -> Result<(), Never> {
+    fn decide(
+        (from, to): &mut Self::Reads,
+        cmd: &PayWithFee,
+        _: &Cx<'_>,
+    ) -> Result<(), Infallible> {
         from.record(PurseEvent::Paid { amount: cmd.amount + 1 });
         to.record(PurseEvent::Got { amount: cmd.amount });
         Ok(())
@@ -177,7 +182,11 @@ impl Decision for Paying {
     fn reads(cmd: &PayFor) -> (String, String) {
         (cmd.from.clone(), cmd.to.clone())
     }
-    fn decide((from, to): &mut Self::Reads, cmd: &PayFor, _: &Cx<'_, Payer>) -> Result<(), Never> {
+    fn decide(
+        (from, to): &mut Self::Reads,
+        cmd: &PayFor,
+        _: &Cx<'_, Payer>,
+    ) -> Result<(), Infallible> {
         from.record(PurseEvent::Paid { amount: cmd.amount });
         to.record(PurseEvent::Got { amount: cmd.amount });
         Ok(())
@@ -249,7 +258,7 @@ impl Decision for Taking {
     fn reads(cmd: &Take) -> String {
         cmd.till.clone()
     }
-    fn decide(till: &mut Self::Reads, cmd: &Take, _: &Cx<'_>) -> Result<(), Never> {
+    fn decide(till: &mut Self::Reads, cmd: &Take, _: &Cx<'_>) -> Result<(), Infallible> {
         till.record(PurseEvent::Paid { amount: cmd.amount });
         Ok(())
     }
@@ -298,7 +307,7 @@ impl Handles<Drop> for Jar {
     fn target(command: &Drop) -> String {
         command.jar.clone()
     }
-    fn decide(_: &i64, _: &Drop, _: &Cx<'_>) -> Result<Vec<PurseEvent>, Never> {
+    fn decide(_: &i64, _: &Drop, _: &Cx<'_>) -> Result<Vec<PurseEvent>, Infallible> {
         Ok(vec![PurseEvent::Got { amount: 1 }])
     }
     fn reply(_: &i64, _: &Drop) {}
@@ -313,7 +322,7 @@ impl Handles<Pour> for Jar {
     fn target(command: &Pour) -> String {
         command.jar.clone()
     }
-    fn decide(_: &i64, _: &Pour, _: &Cx<'_>) -> Result<Vec<PurseEvent>, Never> {
+    fn decide(_: &i64, _: &Pour, _: &Cx<'_>) -> Result<Vec<PurseEvent>, Infallible> {
         Ok(vec![PurseEvent::Got { amount: 1 }, PurseEvent::Got { amount: 1 }])
     }
     fn reply(_: &i64, _: &Pour) {}

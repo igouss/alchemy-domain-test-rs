@@ -34,10 +34,10 @@
 //! | [`projection`] | projections, which consume events into a store they own: `Projection`, `Projects` |
 //! | [`stream`] | keyed, append-only logs a projection writes and clients read: `Stream`, `Entry`, `StreamWrites` |
 //! | [`query`] | questions answered from a projection's store: `Query`, `Answers`, `AnswersPages`, `PagedQuery` |
-//! | [`read`] | who reads a view or a stream: `ValidatesView`, `ValidatesStream`, `ReadRequest` |
+//! | [`read`] | who reads a view or a stream: `Validates`, `ReadRequest` |
 //! | [`rewrite`] | rewrites and compactions of recorded events |
 //! | [`model`] | the model and its declaration: `Model`, `ModelBuilder`, `World`, `Resources`, `Services`, definition errors |
-//! | [`message`] | the values blocks exchange (`Message`, `Matches`, `Redacted`, `Never`), some variants of an event type (`Variants`, [`variants!`], which checks them against the `Message::VARIANTS` of their enum), and how a handler ends (`Exit`, `Defect`) |
+//! | [`message`] | the values blocks exchange (`Message`, `Matches`, `Redacted`, `Infallible`), some variants of an event type (`Variants`, [`variants!`], which checks them against the `Message::VARIANTS` of their enum), and how a handler ends (`Exit`, `Defect`) |
 //! | [`vault`] | sealed values and the story's vault |
 //! | [`time`] | `Timestamp` |
 //! | [`story`] | given / when / then stories, on any driver: `Story`, `StoryFailure`, `Probe`; `#[story]` and the `Literal`s it writes |

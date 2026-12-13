@@ -18,6 +18,7 @@ chooses as it starts, and has no aggregate, event or projection:
 #     use alchemy_domain_test::model::Services;
 #     use alchemy_domain_test::prelude::*;
 #     use alchemy_domain_test::query::{Page, PageOptions};
+#     use std::convert::Infallible;
 #     use std::future::ready;
 #     use std::time::Duration;
 #     use todo_service::*;
@@ -71,8 +72,9 @@ impl Sends<AddTodo> for TodoApp {
 }
 
 impl Asks<Todos> for TodoApp {
-    fn ask(&mut self, (): (), page: &PageOptions, _: &Services) -> impl Future<Output = Exit<Page<Todo>, Never>> {
-        let take = usize::try_from(TAKE.clamp(page.take)).unwrap_or(usize::MAX);   // two a page, three at most
+    fn ask(&mut self, (): (), page: &PageOptions, _: &Services) -> impl Future<Output = Exit<Page<Todo>, Infallible>> {
+        let page = page.request(DEFAULT_TAKE, MAX_TAKE);   // two a page, three at most
+        let take = usize::try_from(page.take).unwrap_or(usize::MAX);
         let (entries, more) = self.store.after(page.after.as_deref(), take);
         let cursor = more.then(|| entries.last().map(|todo| todo.id.clone())).flatten();   // the last id while more follow
         ready(Exit::Success(Page { entries, cursor }))
@@ -104,7 +106,7 @@ impl Asks<Todos> for TodoApp {
 #         }
 #     }
 #     impl Asks<TodoCounts> for TodoApp {
-#         fn ask(&mut self, (): (), _: &PageOptions, _: &Services) -> impl Future<Output = Exit<Counts, Never>> {
+#         fn ask(&mut self, (): (), _: &PageOptions, _: &Services) -> impl Future<Output = Exit<Counts, Infallible>> {
 #             ready(Exit::Success(self.store.counts()))
 #         }
 #     }

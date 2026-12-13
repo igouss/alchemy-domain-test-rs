@@ -11,13 +11,14 @@ handler may answer several queries: <!-- test: tests/verification/todo/specs.rs:
 
 ```rust
 # use alchemy_domain_test::prelude::*;
+# use std::convert::Infallible;
 # use bank_domain::{Account, AccountEvent, AccountState, Cents, CurrentActor, ForAccount, Ledger, LedgerRow, LedgerStore, NotYourAccount, Transfer};
 # use alchemy_domain_test::query::PageOptions;
 # use std::rc::Rc;
 # fn main() -> Result<(), Box<dyn std::error::Error>> {
-use alchemy_domain_test::query::{Page, PageRequest, Take};
+use alchemy_domain_test::query::{Page, PageRequest};
 
-// Asked by CurrentActor. A key left out is its default: `()`, or `Never` for the rejection.
+// Asked by CurrentActor. A key left out is its default: `()`, or `Infallible` for the rejection.
 #[derive(Debug, Query)]
 #[query(input = ForAccount, rows = LedgerRow, rejection = NotYourAccount, context = CurrentActor)]
 pub struct AccountMovements;
@@ -27,9 +28,8 @@ pub struct LedgerMovements {
 }
 
 impl AnswersPages<AccountMovements> for LedgerMovements {
-    fn take(&self) -> Take {
-        Take { default: 2, max: 3 }   // omit for upstream's 50 and 500
-    }
+    const DEFAULT_TAKE: u32 = 2;   // omit for upstream's 50
+    const MAX_TAKE: u32 = 3;       // omit for upstream's 500
 
     fn answer_page(&self, input: &ForAccount, page: &PageRequest, ask: &Ask<'_, CurrentActor>) -> Exit<Page<LedgerRow>, NotYourAccount> {
         if let (CurrentActor::Customer(caller), AccountState::Open(open)) =
@@ -74,8 +74,8 @@ itself (`.query(KnownAccounts, |_| KnownAccounts)`). <!-- test: tests/history/re
 - `Ask` reads the model as it stands (`ask.world()`: aggregates, views, streams), the provided services and
   the clock. <!-- test: tests/bank/queries.rs::a_handler_scopes_a_cross_key_result_to_what_the_caller_may_see --> <!-- test: tests/bank/asks.rs::a_query_reads_the_view_and_stream_a_command_just_wrote_and_the_story_clock --> A paged query gets the page asked for, `take` clamped between 1 and its `max` (its `default`
   when the caller does not say), and answers `Page { entries, cursor }` (`cursor: None` on the last page). <!-- test: tests/bank/queries.rs::pages_by_cursor_and_clamps_take_to_the_declared_maximum --> <!-- test: tests/stories/specs/both.rs::the_event_sourced_bank_holds_the_same_stories -->
-- Page sizes are an option of the implementation, as upstream's `toLayer(build, { take })`: `take` is read
-  once from the handler each run builds, so a factory may choose them. <!-- test: tests/bank/queries.rs::a_paged_query_takes_its_page_sizes_from_the_value_each_run_builds --> Upstream declares `paged`; here the
+- Page sizes are an option of the implementation, as upstream's `toLayer(build, { take })`: its handler's
+  `DEFAULT_TAKE` and `MAX_TAKE`, upstream's 50 and 500 unless it says. <!-- test: tests/bank/queries.rs::a_paged_query_takes_its_page_sizes_from_its_handler --> Upstream declares `paged`; here the
   declaration does too, by its `rows` (`#[query(rows = LedgerRow)]`): it answers a `Page<LedgerRow>`, and is a
   `PagedQuery`, which an `AnswersPages` handler registered with `paged_query(Q, make)` answers a page at a
   time. <!-- test: tests/bank/queries.rs::pages_by_cursor_and_clamps_take_to_the_declared_maximum --> Only that

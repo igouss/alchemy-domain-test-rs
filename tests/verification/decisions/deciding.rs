@@ -7,7 +7,6 @@ use super::{
     RegistrationRejection, Transfer, Transfers, UsernameClaim, deposited, in_memory, transfer,
 };
 use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::projection::Input;
 use alchemy_domain_test::stream::StreamWrites;
 
 #[test]
@@ -126,7 +125,7 @@ pub(super) struct Ledger;
 pub(super) struct Ledgers;
 
 impl Projects<Account> for Ledgers {
-    fn project(&self, input: &Input<'_, Account>, writes: &mut StreamWrites) -> Result<(), Defect> {
+    fn project(&self, input: &Fold<'_, Account>, writes: &mut StreamWrites) -> Result<(), Defect> {
         let amount = match input.event {
             AccountEvent::Deposited { .. } => return Ok(()),
             AccountEvent::TransferSent { amount, .. } => -amount,

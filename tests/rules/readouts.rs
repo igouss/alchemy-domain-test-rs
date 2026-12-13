@@ -5,6 +5,7 @@ use super::Tally;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::prove::Prove;
 use alchemy_domain_test::prove::Verdict;
+use std::convert::Infallible;
 
 #[derive(Block)]
 pub(crate) struct Printed;
@@ -29,7 +30,7 @@ impl Handles<Iso> for Printed {
     fn target(_: &Iso) -> String {
         "one".to_string()
     }
-    fn decide(_: &Tally, _: &Iso, cx: &Cx<'_>) -> Result<Vec<Int>, Never> {
+    fn decide(_: &Tally, _: &Iso, cx: &Cx<'_>) -> Result<Vec<Int>, Infallible> {
         Ok(vec![Int::new(i64::from(cx.now().to_iso().is_empty()))])
     }
     fn reply(_: &Tally, _: &Iso) {}
@@ -43,7 +44,7 @@ impl Handles<Shown> for Printed {
     fn target(_: &Shown) -> String {
         "one".to_string()
     }
-    fn decide(_: &Tally, _: &Shown, cx: &Cx<'_>) -> Result<Vec<Int>, Never> {
+    fn decide(_: &Tally, _: &Shown, cx: &Cx<'_>) -> Result<Vec<Int>, Infallible> {
         Ok(vec![Int::new(i64::from(format!("{}", cx.now()).is_empty()))])
     }
     fn reply(_: &Tally, _: &Shown) {}

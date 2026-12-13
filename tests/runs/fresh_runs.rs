@@ -3,9 +3,9 @@
 
 use alchemy_domain_test::host::{Host, block_on};
 use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::projection::Input;
 use alchemy_domain_test::stream::StreamWrites;
 use std::cell::{Cell, RefCell};
+use std::convert::Infallible;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -36,7 +36,7 @@ impl Handles<Open> for Desk {
     fn target(command: &Open) -> String {
         command.id.clone()
     }
-    fn decide(_: &bool, _: &Open, _: &Cx<'_>) -> Result<Vec<DeskEvent>, Never> {
+    fn decide(_: &bool, _: &Open, _: &Cx<'_>) -> Result<Vec<DeskEvent>, Infallible> {
         Ok(vec![DeskEvent::Opened])
     }
     fn reply(_: &bool, _: &Open) {}
@@ -64,7 +64,7 @@ impl Handles<Note> for Book {
     fn target(_: &Note) -> String {
         "all".to_string()
     }
-    fn decide((): &(), note: &Note, _: &Cx<'_>) -> Result<Vec<BookEvent>, Never> {
+    fn decide((): &(), note: &Note, _: &Cx<'_>) -> Result<Vec<BookEvent>, Infallible> {
         Ok(vec![BookEvent::Noted { by: note.by.clone() }])
     }
     fn reply((): &(), _: &Note) {}
@@ -98,7 +98,7 @@ pub(crate) struct Notes {
     pub rows: Rc<Rows>,
 }
 impl Projects<Book> for Notes {
-    fn project(&self, input: &Input<'_, Book>, _: &mut StreamWrites) -> Result<(), Defect> {
+    fn project(&self, input: &Fold<'_, Book>, _: &mut StreamWrites) -> Result<(), Defect> {
         let row = format!("{}#{}", input.envelope.stream, input.envelope.seq);
         let mut rows = self.rows.0.borrow_mut();
         if rows.contains(&row) {
@@ -120,7 +120,7 @@ pub(crate) struct CountedNotes {
     pub rows: Rc<Rows>,
 }
 impl Answers<NoteCount> for CountedNotes {
-    fn answer(&self, (): &(), _: &Ask<'_>) -> Exit<usize, Never> {
+    fn answer(&self, (): &(), _: &Ask<'_>) -> Exit<usize, Infallible> {
         Exit::Success(self.rows.0.borrow().len())
     }
 }
@@ -273,7 +273,7 @@ pub(crate) struct LeasedWait {
     _lease: Rc<Lease>,
 }
 impl Executes<Waits> for LeasedWait {
-    async fn run(&self, cx: Effects, _: String, (): ()) -> Result<(), Never> {
+    async fn run(&self, cx: Effects, _: String, (): ()) -> Result<(), Infallible> {
         cx.wait_for(Unsent, Duration::from_hours(24)).await;
         Ok(())
     }
@@ -341,7 +341,7 @@ pub(crate) struct Holder {
     _lease: Rc<Lease>,
 }
 impl Executes<HoldsWhileWaiting> for Holder {
-    async fn run(&self, cx: Effects, _: String, (): ()) -> Result<(), Never> {
+    async fn run(&self, cx: Effects, _: String, (): ()) -> Result<(), Infallible> {
         self.waiting.set(self.waiting.get() + 1);
         let _held = Lease(self.waiting.clone());
         cx.wait(Unsent).await;

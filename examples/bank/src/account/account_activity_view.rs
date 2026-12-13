@@ -1,7 +1,7 @@
 use super::{Account, AccountEvent};
 use crate::{CurrentActor, Forbidden};
 use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::read::{ReadRequest, ValidatesView};
+use alchemy_domain_test::read::{ReadRequest, Validates};
 
 /// An account's operational events, for support tooling, passed on
 /// unchanged. Agents only.
@@ -27,7 +27,7 @@ impl Folds<Account> for AccountActivity {
     }
 }
 
-impl ValidatesView<AccountActivity> for AccountActivity {
+impl Validates<AccountActivity> for AccountActivity {
     fn validate(
         &self,
         read: &ReadRequest<'_, CurrentActor>,

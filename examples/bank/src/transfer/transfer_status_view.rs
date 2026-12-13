@@ -3,7 +3,7 @@ use crate::Cents;
 use crate::CurrentActor;
 use crate::account::{Account, AccountEvent, NotOwner};
 use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::read::{ReadRequest, ValidatesView};
+use alchemy_domain_test::read::{ReadRequest, Validates};
 
 /// Where one transfer is, assembled from the Transfer and both accounts.
 /// Each event sets its own fact, so the order they arrive in does not matter.
@@ -121,7 +121,7 @@ impl Folds<Account> for TransferStatus {
 }
 
 /// Nothing to protect until the transfer is folded; agents read any.
-impl ValidatesView<TransferStatus> for TransferStatus {
+impl Validates<TransferStatus> for TransferStatus {
     fn validate(
         &self,
         read: &ReadRequest<'_, CurrentActor>,

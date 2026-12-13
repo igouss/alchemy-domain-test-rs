@@ -118,6 +118,7 @@ defect. <!-- test: tests/verification/enforced_invariants/stories.rs::with_the_o
 ```rust
 # use alchemy_domain_test::host::{Host, SendError};
 # use alchemy_domain_test::prelude::*;
+# use std::convert::Infallible;
 # #[derive(Clone, Debug, PartialEq, Message)]
 # pub enum PurseEvent { Filled { amount: i64 }, Spent { amount: i64 } }
 # #[derive(Clone, Debug, Default, PartialEq, Message)]
@@ -142,7 +143,7 @@ defect. <!-- test: tests/verification/enforced_invariants/stories.rs::with_the_o
 # pub struct Spend { pub purse: String, pub amount: i64 }
 # impl Handles<Spend> for Purse {
 #     fn target(command: &Spend) -> String { command.purse.clone() }
-#     fn decide(_: &Balance, command: &Spend, _: &Cx<'_>) -> Result<Vec<PurseEvent>, Never> {
+#     fn decide(_: &Balance, command: &Spend, _: &Cx<'_>) -> Result<Vec<PurseEvent>, Infallible> {
 #         Ok(vec![PurseEvent::Spent { amount: command.amount }])
 #     }
 #     fn reply(_: &Balance, _: &Spend) {}

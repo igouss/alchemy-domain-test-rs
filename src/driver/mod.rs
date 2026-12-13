@@ -24,6 +24,7 @@
 //! use alchemy_domain_test::driver::{App, AppDriver, Asks, Sends};
 //! use alchemy_domain_test::model::Services;
 //! use alchemy_domain_test::prelude::*;
+//! use std::convert::Infallible;
 //! use alchemy_domain_test::query::PageOptions;
 //! use std::collections::BTreeMap;
 //! use std::future::ready;
@@ -64,7 +65,7 @@
 //! }
 //!
 //! impl Asks<Titles> for Todos {
-//!     fn ask(&mut self, (): (), _: &PageOptions, _: &Services) -> impl Future<Output = Exit<Vec<String>, Never>> {
+//!     fn ask(&mut self, (): (), _: &PageOptions, _: &Services) -> impl Future<Output = Exit<Vec<String>, Infallible>> {
 //!         ready(Exit::Success(self.0.values().cloned().collect()))
 //!     }
 //! }

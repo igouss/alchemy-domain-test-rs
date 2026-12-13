@@ -8,6 +8,7 @@ mod transfers;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::saga::SagaExpected;
 use model::*;
+use std::convert::Infallible;
 
 #[derive(Clone, Debug, PartialEq, Message)]
 pub(crate) struct Refused;
@@ -56,7 +57,7 @@ impl Operation for Notify {
     const SYSTEM: &'static str = "Mail";
     const NAME: &'static str = "notify";
     type Output = ();
-    type Error = Never;
+    type Error = Infallible;
 }
 
 /// Debits twice, each undone by a refund that tells the owner first, then
@@ -66,7 +67,7 @@ impl Operation for Notify {
 pub(crate) struct Hold;
 
 impl Executes<Hold> for Hold {
-    async fn run(&self, cx: Effects, key: String, input: Move) -> Result<(), Never> {
+    async fn run(&self, cx: Effects, key: String, input: Move) -> Result<(), Infallible> {
         for amount in [input.amount, 1] {
             let debit = Debit { id: input.from.clone(), transfer: key.clone(), amount };
             if cx.send(debit).await.is_err() {
@@ -114,7 +115,7 @@ fn an_interrupted_run_undoes_its_steps_last_first_and_ends_interrupted() {
 pub(crate) struct Ask;
 
 impl Executes<Ask> for Ask {
-    async fn run(&self, cx: Effects, key: String, input: Move) -> Result<(), Never> {
+    async fn run(&self, cx: Effects, key: String, input: Move) -> Result<(), Infallible> {
         let debit = Debit { id: input.from.clone(), transfer: key.clone(), amount: input.amount };
         if cx.send(debit).await.is_err() {
             return Ok(());
@@ -209,7 +210,7 @@ fn a_compensation_that_dies_does_not_stop_the_ones_registered_before_it() {
 pub(crate) struct Fumble;
 
 impl Executes<Fumble> for Fumble {
-    async fn run(&self, cx: Effects, key: String, input: Move) -> Result<(), Never> {
+    async fn run(&self, cx: Effects, key: String, input: Move) -> Result<(), Infallible> {
         let debit = Debit { id: input.from, transfer: key, amount: input.amount };
         if cx.send(debit).await.is_err() {
             return Ok(());
@@ -243,7 +244,7 @@ fn a_run_that_dies_keeps_its_own_defect_over_its_compensations() {
 pub(crate) struct Quit;
 
 impl Executes<Quit> for Quit {
-    async fn run(&self, cx: Effects, key: String, input: Move) -> Result<(), Never> {
+    async fn run(&self, cx: Effects, key: String, input: Move) -> Result<(), Infallible> {
         let Move { from, amount, .. } = input;
         let debit = Debit { id: from.clone(), transfer: key.clone(), amount };
         if cx.send(debit).await.is_err() {

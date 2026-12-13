@@ -3,6 +3,7 @@ use super::{
 };
 use crate::account::{Account, ForgetOwner};
 use alchemy_domain_test::prelude::*;
+use std::convert::Infallible;
 
 /// Removes everything that identifies a customer: their name on each account
 /// they own, their username's claim, and the customer. Each step returns
@@ -17,7 +18,7 @@ use alchemy_domain_test::prelude::*;
 pub struct EraseCustomer;
 
 impl Executes<EraseCustomer> for EraseCustomer {
-    async fn run(&self, cx: Effects, customer_id: String, (): ()) -> Result<(), Never> {
+    async fn run(&self, cx: Effects, customer_id: String, (): ()) -> Result<(), Infallible> {
         // Read before anything is removed: the steps after this one need them.
         let accounts: Vec<String> = (cx.view(CustomerDashboard, &customer_id).await)
             .map(|dashboard| dashboard.balances.into_keys().collect())

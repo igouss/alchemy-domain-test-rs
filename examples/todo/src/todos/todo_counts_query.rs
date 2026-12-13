@@ -4,6 +4,7 @@ use alchemy_domain_test::driver::Asks;
 use alchemy_domain_test::model::Services;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::query::PageOptions;
+use std::convert::Infallible;
 use std::future::ready;
 
 /// How many todos are open, and how many done.
@@ -18,7 +19,7 @@ impl Asks<TodoCounts> for TodoApp {
         (): (),
         _: &PageOptions,
         _: &Services,
-    ) -> impl Future<Output = Exit<Counts, Never>> {
+    ) -> impl Future<Output = Exit<Counts, Infallible>> {
         ready(Exit::Success(self.store.counts()))
     }
 }

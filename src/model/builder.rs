@@ -5,8 +5,7 @@ use crate::aggregate::Aggregate;
 use crate::aggregate::aggregate_spec;
 use crate::decision::{Decision, decision_spec};
 use crate::dynamic::{ModelSpec, Related};
-use crate::policy::Policy;
-use crate::policy::policy_spec;
+use crate::policy::{Policy, policy_spec};
 use crate::projection::{Projection, projection_spec};
 use crate::query::{Answers, AnswersPages, PagedQuery, UnpagedQuery, paged_query_spec, query_spec};
 use crate::read::{StreamRegistration, ViewRegistration};
@@ -36,7 +35,7 @@ impl ModelBuilder {
 
     /// A view over the sources it lists: aggregates' events, or other views'
     /// emitted events. Anyone reads it, or a view that guards its reads (its
-    /// `Context` or its `Rejection` is not `()` or `Never`) judges its
+    /// `Context` or its `Rejection` is not `()` or `Infallible`) judges its
     /// own reads, or comes with the validator each run builds afresh over
     /// that run's [`Resources`] ([`View::validated_by`](crate::view::View::validated_by)), which judges each
     /// client's read through a [`Host`](crate::host::Host).
@@ -148,8 +147,8 @@ impl ModelBuilder {
     }
 
     /// The paged query `Q`, answered a page at a time by the handler each
-    /// run builds afresh with `make`: a run's page sizes are
-    /// [`take`](AnswersPages::take) of the handler it built.
+    /// run builds afresh with `make`, at the page sizes its type declares
+    /// ([`DEFAULT_TAKE`](AnswersPages::DEFAULT_TAKE), [`MAX_TAKE`](AnswersPages::MAX_TAKE)).
     pub fn paged_query<Q: PagedQuery, H: AnswersPages<Q>>(
         self,
         _: Q,

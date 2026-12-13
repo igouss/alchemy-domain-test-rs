@@ -9,6 +9,7 @@ use alchemy_domain_test::model::{
     BlockKind, DefinitionProblem, ModelBuilder, NotInModel, OnAggregate,
 };
 use alchemy_domain_test::prelude::*;
+use std::convert::Infallible;
 
 /// A decision of a command its aggregate already decides.
 pub(super) struct DepositTwice;
@@ -19,7 +20,7 @@ impl Decision for DepositTwice {
     fn reads(cmd: &Deposit) -> String {
         cmd.account.clone()
     }
-    fn decide(account: &mut Self::Reads, cmd: &Deposit, _: &Cx<'_>) -> Result<(), Never> {
+    fn decide(account: &mut Self::Reads, cmd: &Deposit, _: &Cx<'_>) -> Result<(), Infallible> {
         account.record(AccountEvent::Deposited { amount: cmd.amount });
         account.record(AccountEvent::Deposited { amount: cmd.amount });
         Ok(())
@@ -118,7 +119,7 @@ impl Handles<Deposit> for Twins {
     fn target(command: &Deposit) -> String {
         command.account.clone()
     }
-    fn decide(_: &Balance, _: &Deposit, _: &Cx<'_>) -> Result<Vec<AccountEvent>, Never> {
+    fn decide(_: &Balance, _: &Deposit, _: &Cx<'_>) -> Result<Vec<AccountEvent>, Infallible> {
         Ok(Vec::new())
     }
     fn reply(_: &Balance, _: &Deposit) {}

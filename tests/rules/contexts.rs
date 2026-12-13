@@ -6,6 +6,7 @@ use super::Tally;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::prove::Prove;
 use alchemy_domain_test::prove::Verdict;
+use std::convert::Infallible;
 
 /// Who signs, at what level.
 #[derive(Clone, Debug, PartialEq, Symbolic, Message)]
@@ -56,7 +57,11 @@ impl Handles<Sign> for Margins {
     fn target(_: &Sign) -> String {
         "one".to_string()
     }
-    fn decide(_: &Tally, _: &Sign, cx: &Cx<'_, (Signer, Branch)>) -> Result<Vec<Signed>, Never> {
+    fn decide(
+        _: &Tally,
+        _: &Sign,
+        cx: &Cx<'_, (Signer, Branch)>,
+    ) -> Result<Vec<Signed>, Infallible> {
         let (signer, branch) = cx.context();
         Ok(vec![Signed { margin: signer.level - branch.asks }])
     }

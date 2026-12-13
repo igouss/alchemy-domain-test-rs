@@ -6,6 +6,7 @@ use alchemy_domain_test::block::StreamRef;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::rewrite::Batch;
 use bank_domain::*;
+use std::convert::Infallible;
 
 #[test]
 #[story]
@@ -116,7 +117,7 @@ fn a_compaction_that_would_lose_state_fails_the_story() {
 struct KnownAccounts;
 
 impl Answers<KnownAccounts> for KnownAccounts {
-    fn answer(&self, (): &(), ask: &Ask<'_>) -> Exit<Vec<String>, Never> {
+    fn answer(&self, (): &(), ask: &Ask<'_>) -> Exit<Vec<String>, Infallible> {
         Exit::Success(
             ask.world().instances(Account).map(|(account, _)| account.id().to_string()).collect(),
         )

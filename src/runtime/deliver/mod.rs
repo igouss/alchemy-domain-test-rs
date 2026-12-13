@@ -232,6 +232,7 @@ impl Inner {
     ) -> Vec<(usize, usize, String, Option<Name>, Delivery)> {
         let journal = std::mem::take(&mut self.journal);
         self.views.clear();
+        self.folds.clear();
         self.emitted.clear();
         self.folded.clear();
         let mut candidates = Vec::new();

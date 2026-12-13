@@ -1,0 +1,1 @@
+error[E0277]: `AccountMovements` is a paged query: register it with `paged_query`, and answer it with `AnswersPages`

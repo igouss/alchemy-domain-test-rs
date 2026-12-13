@@ -3,6 +3,7 @@
 
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::story::{After, WhiteBox};
+use std::convert::Infallible;
 
 #[derive(Clone, Debug, PartialEq, Message)]
 pub(super) enum BookingEvent {
@@ -30,7 +31,7 @@ impl Handles<Book> for Booking {
     fn target(command: &Book) -> String {
         command.id.clone()
     }
-    fn decide((): &(), cmd: &Book, _: &Cx<'_>) -> Result<Vec<BookingEvent>, Never> {
+    fn decide((): &(), cmd: &Book, _: &Cx<'_>) -> Result<Vec<BookingEvent>, Infallible> {
         Ok(vec![BookingEvent::Booked { org: cmd.org.clone(), guest: cmd.guest.clone() }])
     }
     fn reply((): &(), _: &Book) {}
@@ -63,7 +64,7 @@ impl Handles<Note> for Feed {
     fn target(command: &Note) -> String {
         command.feed.clone()
     }
-    fn decide((): &(), cmd: &Note, _: &Cx<'_>) -> Result<Vec<FeedEvent>, Never> {
+    fn decide((): &(), cmd: &Note, _: &Cx<'_>) -> Result<Vec<FeedEvent>, Infallible> {
         Ok(vec![FeedEvent::Noted { booking: cmd.booking.clone(), route: cmd.route.clone() }])
     }
     fn reply((): &(), _: &Note) {}
@@ -133,7 +134,7 @@ impl Handles<BookTwo> for Feed {
     fn target(command: &BookTwo) -> String {
         command.org.clone()
     }
-    fn decide((): &(), _: &BookTwo, _: &Cx<'_>) -> Result<Vec<FeedEvent>, Never> {
+    fn decide((): &(), _: &BookTwo, _: &Cx<'_>) -> Result<Vec<FeedEvent>, Infallible> {
         Ok(vec![FeedEvent::Noted { booking: "two".into(), route: None }])
     }
     fn reply((): &(), _: &BookTwo) {}

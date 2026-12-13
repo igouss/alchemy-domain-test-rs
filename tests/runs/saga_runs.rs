@@ -7,6 +7,7 @@ use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::saga::SagaExpected;
 use alchemy_domain_test::story::{After, WhiteBox};
 use alchemy_domain_test::verify::ModelProperty;
+use std::convert::Infallible;
 
 #[derive(Clone, Debug, PartialEq, Message)]
 pub(crate) enum ProbeEvent {
@@ -32,7 +33,7 @@ impl Handles<StartProbe> for Probe {
     fn target(command: &StartProbe) -> String {
         command.id.clone()
     }
-    fn decide((): &(), cmd: &StartProbe, _: &Cx<'_>) -> Result<Vec<ProbeEvent>, Never> {
+    fn decide((): &(), cmd: &StartProbe, _: &Cx<'_>) -> Result<Vec<ProbeEvent>, Infallible> {
         Ok(vec![ProbeEvent::ProbeStarted { signal: cmd.signal }])
     }
     fn reply((): &(), _: &StartProbe) {}
@@ -47,7 +48,7 @@ impl Handles<RecordAnswer> for Probe {
     fn target(command: &RecordAnswer) -> String {
         command.id.clone()
     }
-    fn decide((): &(), cmd: &RecordAnswer, _: &Cx<'_>) -> Result<Vec<ProbeEvent>, Never> {
+    fn decide((): &(), cmd: &RecordAnswer, _: &Cx<'_>) -> Result<Vec<ProbeEvent>, Infallible> {
         Ok(vec![ProbeEvent::ProbeAnswered { answer: cmd.answer.clone() }])
     }
     fn reply((): &(), _: &RecordAnswer) {}
@@ -62,7 +63,7 @@ impl Operation for Ask {
     const SYSTEM: &'static str = "Remote";
     const NAME: &'static str = "ask";
     type Output = bool;
-    type Error = Never;
+    type Error = Infallible;
 }
 
 /// What a probe run waits for.
@@ -169,7 +170,7 @@ fn without_the_policy_s_signal_the_run_waits_for_the_story_s() {
 pub(crate) struct AskBoth;
 
 impl Executes<AskBoth> for AskBoth {
-    async fn run(&self, cx: Effects, key: String, (): ()) -> Result<(), Never> {
+    async fn run(&self, cx: Effects, key: String, (): ()) -> Result<(), Infallible> {
         let asks = ["x", "y"].map(|part| cx.call(Ask { id: format!("{key}/{part}") }));
         all(asks).await;
         Ok(())

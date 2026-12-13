@@ -13,6 +13,7 @@ mod waits;
 
 use alchemy_domain_test::effects::Due;
 use alchemy_domain_test::prelude::*;
+use std::convert::Infallible;
 use std::time::Duration;
 
 #[derive(Clone, Debug, PartialEq, Message)]
@@ -92,7 +93,11 @@ impl Handles<Cap> for Counter {
     fn target(command: &Cap) -> String {
         command.id.clone()
     }
-    fn decide(counter: &CounterState, _: &Cap, _: &Cx<'_>) -> Result<Vec<CounterEvent>, Never> {
+    fn decide(
+        counter: &CounterState,
+        _: &Cap,
+        _: &Cx<'_>,
+    ) -> Result<Vec<CounterEvent>, Infallible> {
         Ok(if counter.capped { vec![] } else { vec![CounterEvent::Capped] })
     }
     fn reply(_: &CounterState, _: &Cap) {}
@@ -142,7 +147,11 @@ impl Handles<Remind> for Counter {
     fn target(command: &Remind) -> String {
         command.id.clone()
     }
-    fn decide(counter: &CounterState, _: &Remind, _: &Cx<'_>) -> Result<Vec<CounterEvent>, Never> {
+    fn decide(
+        counter: &CounterState,
+        _: &Remind,
+        _: &Cx<'_>,
+    ) -> Result<Vec<CounterEvent>, Infallible> {
         Ok(if counter.capped { vec![CounterEvent::Reminded] } else { vec![] })
     }
     fn reply(_: &CounterState, _: &Remind) {}
@@ -211,7 +220,7 @@ impl Handles<MakeMove> for Move {
     fn target(command: &MakeMove) -> String {
         command.id.clone()
     }
-    fn decide((): &(), command: &MakeMove, _: &Cx<'_>) -> Result<Vec<MoveEvent>, Never> {
+    fn decide((): &(), command: &MakeMove, _: &Cx<'_>) -> Result<Vec<MoveEvent>, Infallible> {
         let MakeMove { from, to, amount, .. } = command.clone();
         Ok(vec![MoveEvent::Moved { from, to, amount }])
     }

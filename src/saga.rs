@@ -23,7 +23,7 @@ use std::marker::PhantomData;
 use std::rc::Rc;
 
 /// Declares a [`Saga`](trait@Saga) as `#[saga(..)]` says: its `input`,
-/// `output` and `rejection`, `()`, `()` and [`Never`](crate::message::Never)
+/// `output` and `rejection`, `()`, `()` and [`Infallible`](std::convert::Infallible)
 /// unless it says; and its `name`, the type's unless it says, as its [`Block`].
 ///
 /// ```
@@ -46,12 +46,13 @@ use std::rc::Rc;
 /// ```
 ///
 /// A rejection it does not have is left out, not written as its default
-/// (`rejection = Never` is refused):
+/// (`rejection = Infallible` is refused):
 ///
 /// ```compile_fail
 /// # use alchemy_domain_test::prelude::*;
+/// # use std::convert::Infallible;
 /// #[derive(Debug, Saga)]
-/// #[saga(input = String, rejection = Never)]
+/// #[saga(input = String, rejection = Infallible)]
 /// struct Settle;
 /// ```
 #[cfg(feature = "derive")]
@@ -99,7 +100,7 @@ pub trait Saga: Block + Sized + 'static {
     type Input: Message;
     /// What a run that completes ends with.
     type Output: Message;
-    /// Every way a run is refused: an enum, or [`Never`](crate::message::Never).
+    /// Every way a run is refused: an enum, or [`Infallible`](std::convert::Infallible).
     type Rejection: Message;
 }
 
@@ -223,7 +224,7 @@ pub trait Operation: Message {
     const NAME: &'static str;
     /// What the system answers a call with when it succeeds.
     type Output: Message;
-    /// The error the system refuses with: an enum, or [`Never`](crate::message::Never).
+    /// The error the system refuses with: an enum, or [`Infallible`](std::convert::Infallible).
     type Error: Message;
 }
 

@@ -5,10 +5,11 @@ use super::sealed::Drives;
 use super::{App, AppDriver, Asks, Sends};
 use crate::dynamic::{Key, Val};
 use crate::host::block_on;
-use crate::message::{Defect, Exit, Never};
+use crate::message::{Defect, Exit};
 use crate::model::Services;
 use crate::query::PageOptions;
 use alchemy_domain_derive::{Command, Message, Query};
+use std::convert::Infallible;
 use std::future::{Future, ready};
 
 /// Takes a note.
@@ -34,7 +35,7 @@ impl App for Notebook {
 }
 
 impl Sends<Note> for Notebook {
-    fn send(&mut self, Note: Note, _: &Services) -> impl Future<Output = Exit<(), Never>> {
+    fn send(&mut self, Note: Note, _: &Services) -> impl Future<Output = Exit<(), Infallible>> {
         self.0 += 1;
         ready(Exit::Success(()))
     }
@@ -46,7 +47,7 @@ impl Asks<Notes> for Notebook {
         (): (),
         _: &PageOptions,
         _: &Services,
-    ) -> impl Future<Output = Exit<usize, Never>> {
+    ) -> impl Future<Output = Exit<usize, Infallible>> {
         ready(Exit::Success(self.0))
     }
 }

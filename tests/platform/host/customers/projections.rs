@@ -2,7 +2,7 @@
 //! the `Card` stream the model keeps.
 
 use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::projection::{Input, Rewrites, Rewritten};
+use alchemy_domain_test::projection::{Rewrites, Rewritten};
 use alchemy_domain_test::stream::StreamWrites;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -35,7 +35,7 @@ pub(crate) struct Directory {
 }
 
 impl Projects<Customer> for Directory {
-    fn project(&self, input: &Input<'_, Customer>, _: &mut StreamWrites) -> Result<(), Defect> {
+    fn project(&self, input: &Fold<'_, Customer>, _: &mut StreamWrites) -> Result<(), Defect> {
         let CustomerEvent::Registered { name } = input.event;
         (self.tables.directory.borrow_mut()).insert(input.key.to_string(), name.clone());
         Ok(())
@@ -74,7 +74,7 @@ impl Projects<Emitted<Summary>> for Owners {
 
     fn project(
         &self,
-        input: &Input<'_, Emitted<Summary>>,
+        input: &Fold<'_, Emitted<Summary>>,
         _: &mut StreamWrites,
     ) -> Result<(), Defect> {
         if let AccountEvent::Opened { owner, .. } = input.event {
@@ -132,7 +132,7 @@ impl Projects<Emitted<Summary>> for Cards {
 
     fn project(
         &self,
-        input: &Input<'_, Emitted<Summary>>,
+        input: &Fold<'_, Emitted<Summary>>,
         appends: &mut StreamWrites,
     ) -> Result<(), Defect> {
         appends.append(Card, card(input.state));

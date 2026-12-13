@@ -3,7 +3,6 @@
 
 use alchemy_domain_test::host::{BuildError, Host};
 use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::projection::Input;
 use alchemy_domain_test::stream::StreamWrites;
 
 use super::customers::{Customer, Tables, customers_with};
@@ -15,7 +14,7 @@ use std::rc::Rc;
 struct DirectoryWithout;
 
 impl Projects<Customer> for DirectoryWithout {
-    fn project(&self, _: &Input<'_, Customer>, _: &mut StreamWrites) -> Result<(), Defect> {
+    fn project(&self, _: &Fold<'_, Customer>, _: &mut StreamWrites) -> Result<(), Defect> {
         Ok(())
     }
 }

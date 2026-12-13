@@ -92,6 +92,7 @@ pub(crate) fn new_runtime(
         journal: Vec::new(),
         inputs: Vec::new(),
         views: BTreeMap::new(),
+        folds: BTreeMap::new(),
         folded: HashMap::new(),
         emitted: BTreeMap::new(),
         vault: Vault::default(),

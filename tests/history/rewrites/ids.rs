@@ -5,6 +5,7 @@ use super::opened;
 use alchemy_domain_test::prelude::*;
 use bank_domain::*;
 use std::cell::RefCell;
+use std::convert::Infallible;
 use std::rc::Rc;
 
 /// The ids of the rewrite runs a block's receipts named, in order.
@@ -18,7 +19,7 @@ struct Forgetting;
 struct Forgetter(Ids);
 
 impl Executes<Forgetting> for Forgetter {
-    async fn run(&self, cx: Effects, account: String, (): ()) -> Result<(), Never> {
+    async fn run(&self, cx: Effects, account: String, (): ()) -> Result<(), Infallible> {
         for _ in 0..2 {
             let forget = ForgetOwner { customer_id: "sam".into() };
             if let Ok(receipt) = cx.rewrite(&Account::at(account.as_str()), forget).await {

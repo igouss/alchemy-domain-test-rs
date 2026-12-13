@@ -4,7 +4,6 @@
 use super::opened;
 use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::projection::Input;
 use alchemy_domain_test::stream::StreamWrites;
 use bank_domain::*;
 
@@ -90,7 +89,7 @@ struct Freezes;
 impl Projects<Account> for Freezes {
     const ON: Variants<AccountEvent> = variants![AccountEvent::AccountFrozen];
 
-    fn project(&self, _: &Input<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
+    fn project(&self, _: &Fold<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
         Ok(())
     }
 }

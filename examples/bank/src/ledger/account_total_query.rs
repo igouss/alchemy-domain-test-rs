@@ -1,5 +1,6 @@
 use super::{ForAccount, LedgerStore};
 use alchemy_domain_test::prelude::*;
+use std::convert::Infallible;
 use std::rc::Rc;
 
 /// What an account's movements add up to.
@@ -24,7 +25,7 @@ pub struct LedgerTotals {
 }
 
 impl Answers<AccountTotal> for LedgerTotals {
-    fn answer(&self, input: &ForAccount, _: &Ask<'_>) -> Exit<Total, Never> {
+    fn answer(&self, input: &ForAccount, _: &Ask<'_>) -> Exit<Total, Infallible> {
         let rows = self.store.for_account(&input.account);
         Exit::Success(Total {
             total: rows.iter().map(|row| row.amount.get()).sum(),

@@ -2,6 +2,7 @@
 //! sent.
 
 use super::*;
+use std::convert::Infallible;
 
 #[derive(Clone, Debug, PartialEq, Message)]
 pub(super) enum TallyEvent {
@@ -29,7 +30,7 @@ impl Handles<Tally> for Tallies {
     fn target(command: &Tally) -> String {
         command.id.clone()
     }
-    fn decide(total: &i64, _: &Tally, _: &Cx<'_>) -> Result<Vec<TallyEvent>, Never> {
+    fn decide(total: &i64, _: &Tally, _: &Cx<'_>) -> Result<Vec<TallyEvent>, Infallible> {
         Ok(vec![TallyEvent::Tallied { total: total + 1 }])
     }
     fn reply(_: &i64, _: &Tally) {}
@@ -71,7 +72,7 @@ impl Handles<PlaceOrder> for Order {
     fn target(command: &PlaceOrder) -> String {
         command.id.clone()
     }
-    fn decide((): &(), _: &PlaceOrder, _: &Cx<'_>) -> Result<Vec<OrderEvent>, Never> {
+    fn decide((): &(), _: &PlaceOrder, _: &Cx<'_>) -> Result<Vec<OrderEvent>, Infallible> {
         Ok(vec![OrderEvent::OrderPlaced])
     }
     fn reply((): &(), _: &PlaceOrder) {}
@@ -87,7 +88,7 @@ impl Handles<RecordCount> for Order {
     fn target(command: &RecordCount) -> String {
         command.id.clone()
     }
-    fn decide((): &(), command: &RecordCount, _: &Cx<'_>) -> Result<Vec<OrderEvent>, Never> {
+    fn decide((): &(), command: &RecordCount, _: &Cx<'_>) -> Result<Vec<OrderEvent>, Infallible> {
         Ok(vec![OrderEvent::OrderCounted { total: command.total }])
     }
     fn reply((): &(), _: &RecordCount) {}

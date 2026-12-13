@@ -2,7 +2,7 @@
 //! for, and what it kept.
 
 use crate::aggregate::{Commit, Envelope};
-use crate::block::StreamRef;
+use crate::block::{Name, StreamRef};
 use crate::dynamic::{Fault, Val};
 use crate::stream::{EntryLog, EntryMeta};
 use crate::telemetry::SpanContext;
@@ -181,6 +181,9 @@ pub(crate) struct Inner {
     /// Every input each projection was given, in order: kept as the journal is.
     pub inputs: Vec<Logged>,
     pub views: Views,
+    /// How many events each view key folded: the last one's position, by
+    /// the view's name and the key.
+    pub folds: BTreeMap<(Name, String), u64>,
     /// The first `seq` of an aggregate's stream each view key folded, by the
     /// view (its place in the model), the key and the stream: a roll-up of
     /// events it holds is skipped. Kept only when the model lists a

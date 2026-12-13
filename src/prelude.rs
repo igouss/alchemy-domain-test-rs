@@ -6,7 +6,7 @@
 //! [`View`]), the values their handlers are handed, and what a test
 //! starts from: [`Model`], [`Story`] (and [`#[story]`](macro@story)), the
 //! model in memory it runs on ([`InMemory`]), [`Verify`]. Names generic
-//! enough to clash with a domain's own (`Input`, `Entry`, `Page`, `Batch`,
+//! enough to clash with a domain's own (`Entry`, `Page`, `Batch`,
 //! `Run`, `Row`, `Report`, `Rule`, `App`) stay in their modules, as does
 //! everything a story or a verification reads back (`StoryFailure`,
 //! `Report`) and what drives an application ([`driver`](crate::driver)).
@@ -17,7 +17,7 @@ pub use crate::context::{Carries, RequestContext};
 pub use crate::decision::{Decision, DecisionStep, DecisionTransition, Slot};
 pub use crate::driver::InMemory;
 pub use crate::effects::Effects;
-pub use crate::message::{Defect, Exit, Message, Never, Redacted, Variants};
+pub use crate::message::{Defect, Exit, Message, Redacted, Variants};
 pub use crate::model::Model;
 pub use crate::policy::{Policy, Reacts, Trigger};
 pub use crate::projection::{Projection, Projects};

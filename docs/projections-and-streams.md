@@ -14,7 +14,6 @@ policy holds its ports), declares its sources and the streams it writes with its
 # use bank_domain::{LedgerRow, LedgerStore, MovementKind, Transfer, TransferEvent};
 # use std::rc::Rc;
 # fn main() -> Result<(), Box<dyn std::error::Error>> {
-use alchemy_domain_test::projection::Input;
 use alchemy_domain_test::stream::StreamWrites;
 
 #[derive(Debug, Projection)]
@@ -31,7 +30,7 @@ impl Projects<Transfer> for Ledger {
             _ => Vec::new(),
         }
     }
-    fn project(&self, input: &Input<'_, Transfer>, _: &mut StreamWrites) -> Result<(), Defect> {
+    fn project(&self, input: &Fold<'_, Transfer>, _: &mut StreamWrites) -> Result<(), Defect> {
         if let TransferEvent::Requested { amount, .. } = input.event {
             let route = input.route.unwrap_or_default();
             let kind = if route == "out" { MovementKind::TransferOut } else { MovementKind::TransferIn };
@@ -43,7 +42,7 @@ impl Projects<Transfer> for Ledger {
 }
 # impl Projects<Account> for Ledger {
 #     const ON: Variants<AccountEvent> = variants![AccountEvent::MoneyDeposited];
-#     fn project(&self, _: &Input<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
+#     fn project(&self, _: &Fold<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
 #         Ok(())
 #     }
 # }
@@ -86,8 +85,8 @@ let bank = Model::builder("Bank")
   a hand-written `tag` cannot drift from the variants named. The projection is given the events of those
   variants by their tags, a variant's name or the tag `#[message(tag = "..")]` gives it. <!-- test: tests/stories/tags.rs::a_projection_and_a_rewrite_reach_the_variants_they_name_by_their_tags --> <!-- test: tests/history/rewrites/revisions.rs::a_changed_input_is_a_new_row_of_its_key_whose_routes_share_its_position --> A rewrite reaches the projection only through them (see
   "Rewrites and compactions"). <!-- test: src/dynamic/binding/tests/checks.rs::a_rewrite_reaches_a_projection_by_the_tags_it_changes_and_the_projection_takes --> <!-- test: tests/history/rewrites/rewriting.rs::a_projection_given_none_of_the_variants_a_rewrite_changes_need_not_follow_it -->
-- An `Input` carries the key and route it was routed to, the source, the event, the source's state (a view's,
-  or `()`), the event's `Envelope` (for a view's event: `View/key`, its emission's number, and the command
+- A handler gets each input as a `Fold`, as a view's does: the key and route it was routed to, the source, the
+  event, the source's state (a view's, or `()`), the event's `Envelope` (for a view's event: `View/key`, its emission's number, and the command
   that caused it) and its `position` in the key's input log (routes to one key share it). <!-- test: tests/history/rewrites/revisions.rs::a_changed_input_is_a_new_row_of_its_key_whose_routes_share_its_position --> <!-- test: tests/bank/projections.rs::a_projection_over_a_view_gets_its_events_and_state --> <!-- test: tests/bank/projections.rs::a_views_event_carries_its_number_among_its_keys_emissions -->
 - Inputs are handled one at a time, in order per key, as the event commits: a projection is a read, like a view
   fold, and orders nothing. <!-- test: tests/bank/projections.rs::streamed_reads_from_where_the_last_step_left_off --> <!-- test: tests/runs/conflicts.rs::a_projection_whose_inputs_meet_on_one_key_adds_no_order --> History (`given`) reaches projections. <!-- test: tests/bank/projections.rs::history_reaches_projections --> An `Err` from `project` is a defect, and the

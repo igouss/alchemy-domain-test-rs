@@ -2,9 +2,9 @@
 //! that recorded it and its flow; history is a flow of its own.
 
 use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::projection::Input;
 use alchemy_domain_test::stream::StreamWrites;
 use std::cell::RefCell;
+use std::convert::Infallible;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -33,7 +33,7 @@ impl Handles<Deposit> for Account {
     fn target(command: &Deposit) -> String {
         command.id.clone()
     }
-    fn decide((): &(), cmd: &Deposit, _: &Cx<'_>) -> Result<Vec<AccountEvent>, Never> {
+    fn decide((): &(), cmd: &Deposit, _: &Cx<'_>) -> Result<Vec<AccountEvent>, Infallible> {
         Ok(vec![AccountEvent::Deposited { note: cmd.note.clone() }])
     }
     fn reply((): &(), _: &Deposit) {}
@@ -279,7 +279,7 @@ pub(crate) struct Flows {
 }
 
 impl Projects<Account> for Flows {
-    fn project(&self, input: &Input<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
+    fn project(&self, input: &Fold<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
         let envelope = &input.envelope;
         let flow = (envelope.command_id.to_string(), envelope.correlation_id.to_string());
         self.given.0.borrow_mut().push(flow);

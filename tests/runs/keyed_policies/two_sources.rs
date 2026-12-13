@@ -4,6 +4,7 @@
 use alchemy_domain_test::block::Origin;
 use alchemy_domain_test::model::{Consumer, DefinitionProblem, MissingSource};
 use alchemy_domain_test::prelude::*;
+use std::convert::Infallible;
 
 #[derive(Clone, Debug, PartialEq, Message)]
 pub(super) enum WalletEvent {
@@ -30,7 +31,7 @@ impl Handles<Deposit> for Wallet {
     fn target(command: &Deposit) -> String {
         command.wallet.clone()
     }
-    fn decide((): &(), cmd: &Deposit, _: &Cx<'_>) -> Result<Vec<WalletEvent>, Never> {
+    fn decide((): &(), cmd: &Deposit, _: &Cx<'_>) -> Result<Vec<WalletEvent>, Infallible> {
         Ok(vec![WalletEvent::Deposited { amount: cmd.amount }])
     }
     fn reply((): &(), _: &Deposit) {}
@@ -63,7 +64,7 @@ impl Handles<Send> for Payment {
     fn target(command: &Send) -> String {
         command.id.clone()
     }
-    fn decide((): &(), cmd: &Send, _: &Cx<'_>) -> Result<Vec<PaymentEvent>, Never> {
+    fn decide((): &(), cmd: &Send, _: &Cx<'_>) -> Result<Vec<PaymentEvent>, Infallible> {
         Ok(vec![PaymentEvent::Sent {
             from: cmd.from.clone(),
             to: cmd.to.clone(),
@@ -98,7 +99,7 @@ impl Handles<Flag> for Review {
     fn target(command: &Flag) -> String {
         command.wallet.clone()
     }
-    fn decide((): &(), cmd: &Flag, _: &Cx<'_>) -> Result<Vec<ReviewEvent>, Never> {
+    fn decide((): &(), cmd: &Flag, _: &Cx<'_>) -> Result<Vec<ReviewEvent>, Infallible> {
         Ok(vec![ReviewEvent::Flagged { reason: cmd.reason.clone() }])
     }
     fn reply((): &(), _: &Flag) {}

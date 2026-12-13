@@ -131,6 +131,9 @@ impl Inner {
         out: &mut Vec<Delivery>,
     ) -> Result<(), String> {
         let KeyFold { view, source, delivery, key, routes, mode } = fold;
+        let folds = self.folds.entry((view.name.clone(), key.to_string())).or_default();
+        *folds += 1;
+        let position = *folds;
         let mut emitted = 0;
         let mut died = Ok(());
         for route in routes {
@@ -141,6 +144,7 @@ impl Inner {
                 event: &delivery.event,
                 state: &delivery.state,
                 envelope: delivery.envelope(),
+                position,
             };
             let slot = self
                 .views

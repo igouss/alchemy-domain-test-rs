@@ -9,7 +9,7 @@ use crate::block::{Name, Origin};
 use crate::context::Context;
 use crate::dynamic::{DeliveryVal, Fault, FoldVal, Val, ViewSourceSpec, ViewSpec};
 use crate::message::{Message, typed};
-use crate::read::{Validated, ValidatesView, ViewRegistration, view_guard};
+use crate::read::{Validated, Validates, ViewRegistration, view_guard};
 use crate::resources::Resources;
 use crate::runtime::EmissionVal;
 use std::any::TypeId;
@@ -19,8 +19,8 @@ use std::rc::Rc;
 
 /// Declares a [`View`](trait@View) as `#[view(..)]` says: its `sources`;
 /// its `state`, the events it emits (`event`), and the `context` and
-/// `rejection` that guard its reads, `()`, [`Never`](crate::message::Never),
-/// `()` and `Never` unless it says; and its `name`, the type's unless it
+/// `rejection` that guard its reads, `()`, [`Infallible`](std::convert::Infallible),
+/// `()` and `Infallible` unless it says; and its `name`, the type's unless it
 /// says, as its [`Block`].
 ///
 /// ```
@@ -51,7 +51,7 @@ use std::rc::Rc;
 /// ```
 ///
 /// A guard it does not have is left out, not written as the default, which
-/// would read as a guard (`context = ()` or `rejection = Never` is refused):
+/// would read as a guard (`context = ()` or `rejection = Infallible` is refused):
 ///
 /// ```compile_fail
 /// # use alchemy_domain_test::prelude::*;
@@ -76,7 +76,7 @@ pub use alchemy_domain_derive::View;
 /// validator ([`validated_by`](Self::validated_by)).
 ///
 /// A view that only emits (a stateless view) has `State = ()`; a view that
-/// emits nothing has `Event = Never`.
+/// emits nothing has `Event = Infallible`.
 ///
 /// [`#[derive(View)]`](macro@View) declares it from what differs from the
 /// defaults; an impl by hand says every item, and its name in an `impl Block`.
@@ -85,6 +85,7 @@ pub use alchemy_domain_derive::View;
 ///
 /// ```
 /// # use alchemy_domain_test::prelude::*;
+/// # use std::convert::Infallible;
 /// # use bank_domain::Account;
 /// /// How many events each account recorded.
 /// #[derive(Debug)]
@@ -96,9 +97,9 @@ pub use alchemy_domain_derive::View;
 ///
 /// impl View for Movements {
 ///     type State = u32;
-///     type Event = Never;
+///     type Event = Infallible;
 ///     type Context = ();
-///     type Rejection = Never;
+///     type Rejection = Infallible;
 ///     type Sources = (Account,);
 /// }
 ///
@@ -113,14 +114,14 @@ pub use alchemy_domain_derive::View;
 pub trait View: Block + Sized + 'static + sealed::FoldsItsSources {
     /// What one key holds, folded from its sources' events: `default()` before the first.
     type State: Message + Default;
-    /// The events it emits, as [`Folds::emit`] decides: [`Never`](crate::message::Never)
+    /// The events it emits, as [`Folds::emit`] decides: [`Infallible`](std::convert::Infallible)
     /// for none. The type is the declaration: a typed view emits nothing else.
     type Event: Message;
     /// The request contexts a client's read of it is sent with, which its
     /// validator reads (upstream's `middleware`): `()` for none.
     type Context: Context;
     /// What its validator refuses a client's read with (upstream's
-    /// `rejects`): [`Never`](crate::message::Never) for none. A view that
+    /// `rejects`): [`Infallible`](std::convert::Infallible) for none. A view that
     /// declares a context or a rejection guards its reads: a model takes it
     /// judging its own reads, or with its validator
     /// ([`validated_by`](Self::validated_by)).
@@ -135,7 +136,7 @@ pub trait View: Block + Sized + 'static + sealed::FoldsItsSources {
     /// [`Resources`] (upstream's `V.toLayer(validate)`), for a model to
     /// register: `.view(V.validated_by(make))`.
     /// A view that judges its own reads is registered as it is.
-    fn validated_by<H: ValidatesView<Self>>(
+    fn validated_by<H: Validates<Self>>(
         self,
         make: impl Fn(&mut Resources) -> H + 'static,
     ) -> impl ViewRegistration {
@@ -259,22 +260,26 @@ impl From<&str> for To {
     }
 }
 
-/// One event, as a view folds it into one key.
+/// One event of a source, as a view folds it into one key or a projection
+/// handles it (upstream's `Projection.Input`).
 #[derive(Debug)]
 pub struct Fold<'a, S: Source> {
-    /// The view key being folded.
+    /// The key it was routed to.
     pub key: &'a str,
-    /// The route it reached the key through, if named.
+    /// The route named in `keys` that brought it here, if any.
     pub route: Option<&'a str>,
-    /// The instance (or the view key) the event came from.
+    /// The aggregate instance (or the view key) the event came from.
     pub source: &'a Ref<S>,
-    /// The event folded, as its source recorded or emitted it.
+    /// The event, as its source recorded or emitted it.
     pub event: &'a S::Event,
-    /// The source's state after the event: the upstream view's, or `()`.
+    /// The source's state after the event: the view's, or `()` for an aggregate.
     pub state: &'a S::State,
-    /// Where it was recorded: on the instance, or the view key that emitted
-    /// it (whose command is the one it folded).
+    /// Where the event was recorded: the source's stream (`View/key` for a
+    /// view's event), its number there, the commit time and the command id.
     pub envelope: Envelope<'a>,
+    /// Its place in its key's log, from 1: among the events a view key folded,
+    /// or the inputs a projection key was given. Routes to one key share it.
+    pub position: u64,
 }
 
 /// How a view folds one source's events, and what it emits for them.
@@ -340,6 +345,7 @@ fn fold_of<'a, S: Source>(folding: &FoldVal<'a>, source: &'a Ref<S>) -> Result<F
         event,
         state,
         envelope: folding.envelope,
+        position: folding.position,
     })
 }
 

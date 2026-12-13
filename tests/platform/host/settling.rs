@@ -5,6 +5,7 @@ use alchemy_domain_test::host::{Host, SettleError, block_on};
 use alchemy_domain_test::prelude::*;
 use bank_domain::*;
 use std::cell::{OnceCell, RefCell};
+use std::convert::Infallible;
 use std::rc::{Rc, Weak};
 
 #[derive(Clone, Debug, PartialEq, Message)]
@@ -29,7 +30,7 @@ impl Handles<Bounce> for Ball {
     fn target(_: &Bounce) -> String {
         "b-1".to_string()
     }
-    fn decide((): &(), _: &Bounce, _: &Cx<'_>) -> Result<Vec<BallEvent>, Never> {
+    fn decide((): &(), _: &Bounce, _: &Cx<'_>) -> Result<Vec<BallEvent>, Infallible> {
         Ok(vec![BallEvent::Bounced])
     }
     fn reply((): &(), _: &Bounce) {}

@@ -2,6 +2,7 @@
 //! and a story fails or asserts a call with either.
 
 use super::*;
+use std::convert::Infallible;
 
 #[derive(Clone, Debug, PartialEq, Message)]
 pub(super) enum DoorEvent {
@@ -29,7 +30,7 @@ impl Handles<RequestCode> for Door {
     fn target(command: &RequestCode) -> String {
         command.id.clone()
     }
-    fn decide((): &(), command: &RequestCode, _: &Cx<'_>) -> Result<Vec<DoorEvent>, Never> {
+    fn decide((): &(), command: &RequestCode, _: &Cx<'_>) -> Result<Vec<DoorEvent>, Infallible> {
         Ok(vec![DoorEvent::CodeRequested { code: command.code.clone() }])
     }
     fn reply((): &(), _: &RequestCode) {}
@@ -45,7 +46,7 @@ impl Handles<RecordOutcome> for Door {
     fn target(command: &RecordOutcome) -> String {
         command.id.clone()
     }
-    fn decide((): &(), command: &RecordOutcome, _: &Cx<'_>) -> Result<Vec<DoorEvent>, Never> {
+    fn decide((): &(), command: &RecordOutcome, _: &Cx<'_>) -> Result<Vec<DoorEvent>, Infallible> {
         Ok(vec![DoorEvent::CodeOutcome { outcome: command.outcome.clone() }])
     }
     fn reply((): &(), _: &RecordOutcome) {}

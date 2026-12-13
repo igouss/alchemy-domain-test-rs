@@ -10,6 +10,7 @@ use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::query::PageOptions;
 use alchemy_domain_test::story::{After, BlackBox, StepStatus, StoryFailure};
 use bank_domain::*;
+use std::convert::Infallible;
 use std::future::ready;
 use std::time::Duration;
 use todo_service::{AddRejection, AddTodo, Todo};
@@ -121,7 +122,7 @@ impl Asks<TaxId> for TaxOffice {
         (): (),
         _: &PageOptions,
         _: &Services,
-    ) -> impl Future<Output = Exit<Redacted<String>, Never>> {
+    ) -> impl Future<Output = Exit<Redacted<String>, Infallible>> {
         ready(Exit::Success(Redacted::new("123-45-6789".to_string())))
     }
 }

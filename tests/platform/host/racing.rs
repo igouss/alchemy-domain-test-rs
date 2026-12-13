@@ -10,6 +10,7 @@ use bank_domain::{
     ClaimState, CurrentActor, Customer, CustomerState, RegisterCustomer, Registration,
     UsernameClaim,
 };
+use std::convert::Infallible;
 
 /// Sends ten transfers of 30 from the account a deposit reaches, all at once.
 #[derive(Policy)]
@@ -66,7 +67,7 @@ impl Handles<StartRace> for Race {
     fn target(_: &StartRace) -> String {
         "race".to_string()
     }
-    fn decide((): &(), _: &StartRace, _: &Cx<'_>) -> Result<Vec<RaceEvent>, Never> {
+    fn decide((): &(), _: &StartRace, _: &Cx<'_>) -> Result<Vec<RaceEvent>, Infallible> {
         Ok(vec![RaceEvent::Started])
     }
     fn reply((): &(), _: &StartRace) {}

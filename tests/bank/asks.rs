@@ -5,6 +5,7 @@
 use super::opened_by;
 use alchemy_domain_test::prelude::*;
 use bank_domain::*;
+use std::convert::Infallible;
 
 /// An account at a glance: its balance as its holder's view folded it, how many balance
 /// cards its stream holds, and when it was asked.
@@ -21,7 +22,7 @@ struct Glance {
 struct AccountGlance;
 
 impl Answers<AccountGlance> for AccountGlance {
-    fn answer(&self, input: &ForAccount, ask: &Ask<'_>) -> Exit<Glance, Never> {
+    fn answer(&self, input: &ForAccount, ask: &Ask<'_>) -> Exit<Glance, Infallible> {
         let (world, account) = (ask.world(), input.account.as_str());
         Exit::Success(Glance {
             balance: world.view(AccountHolder, account).map(|holder| holder.balance),

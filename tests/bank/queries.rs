@@ -5,9 +5,10 @@ use super::{in_memory, opened_by};
 use alchemy_domain_test::host::{Host, QueryError};
 use alchemy_domain_test::message::Matches;
 use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::query::{Page, PageOptions, PageRequest, Take};
+use alchemy_domain_test::query::{Page, PageOptions, PageRequest};
 use alchemy_domain_test::story::{After, WhiteBox};
 use bank_domain::*;
+use std::convert::Infallible;
 use std::rc::Rc;
 
 #[story]
@@ -109,9 +110,13 @@ fn pages_by_cursor_and_clamps_take_to_the_declared_maximum() {
             [Amount(5)],
         )
         .check_on(&in_memory());
-    let page = |take| Take { default: 2, max: 3 }.clamp(take);
-    assert_eq!([page(None), page(Some(0)), page(Some(2)), page(Some(i64::MAX))], [2, 1, 2, 3]);
-    assert_eq!(Take::DEFAULT.clamp(None), 50);
+    let take = |take| PageOptions { after: None, take }.request(2, 3).take;
+    assert_eq!([take(None), take(Some(0)), take(Some(2)), take(Some(i64::MAX))], [2, 1, 2, 3]);
+    let upstream = (
+        <Owners as AnswersPages<Owners>>::DEFAULT_TAKE,
+        <Owners as AnswersPages<Owners>>::MAX_TAKE,
+    );
+    assert_eq!(upstream, (50, 500));
 }
 
 /// Movements of at least an amount across every account, scoped to the
@@ -120,23 +125,23 @@ fn pages_by_cursor_and_clamps_take_to_the_declared_maximum() {
 #[query(input = Cents, rows = LedgerRow, context = CurrentActor)]
 struct LargeMovementsOf;
 
-/// Answers [`LargeMovementsOf`] from the ledger, at the page sizes it was built with.
-struct LargeLedgerRows {
+/// Answers [`LargeMovementsOf`] from the ledger, `DEFAULT` rows a page and `MAX` at most.
+struct LargeLedgerRows<const DEFAULT: u32, const MAX: u32> {
     store: Rc<LedgerStore>,
-    take: Take,
 }
 
-impl AnswersPages<LargeMovementsOf> for LargeLedgerRows {
-    fn take(&self) -> Take {
-        self.take
-    }
+impl<const DEFAULT: u32, const MAX: u32> AnswersPages<LargeMovementsOf>
+    for LargeLedgerRows<DEFAULT, MAX>
+{
+    const DEFAULT_TAKE: u32 = DEFAULT;
+    const MAX_TAKE: u32 = MAX;
 
     fn answer_page(
         &self,
         min: &Cents,
         page: &PageRequest,
         ask: &Ask<'_, CurrentActor>,
-    ) -> Exit<Page<LedgerRow>, Never> {
+    ) -> Exit<Page<LedgerRow>, Infallible> {
         let CurrentActor::Customer(caller) = ask.context().clone() else {
             return Exit::Die("no customer asks".into());
         };
@@ -156,16 +161,12 @@ impl AnswersPages<LargeMovementsOf> for LargeLedgerRows {
 struct Owners;
 
 impl AnswersPages<Owners> for Owners {
-    fn take(&self) -> Take {
-        Take { default: 1, max: 1 }
-    }
-
     fn answer_page(
         &self,
         input: &ForAccount,
         _: &PageRequest,
         ask: &Ask<'_>,
-    ) -> Exit<Page<Str>, Never> {
+    ) -> Exit<Page<Str>, Infallible> {
         let account = ask.world().state(&Account::at(&input.account));
         let owner = account.as_open().map(|open| open.owner.clone());
         Exit::Success(Page { entries: owner.into_iter().collect(), cursor: None })
@@ -186,21 +187,20 @@ fn a_paged_query_that_holds_nothing_answers_itself() {
         .check_on(&InMemory::new(model));
 }
 
-/// The ledgers, with `LargeMovementsOf` answered at these page sizes.
-fn ledgers(take: Take) -> InMemory {
-    InMemory::new(ledger_model(take))
+/// The ledgers, with `LargeMovementsOf` answered `DEFAULT` rows a page and `MAX` at most.
+fn ledgers<const DEFAULT: u32, const MAX: u32>() -> InMemory {
+    InMemory::new(ledger_model::<DEFAULT, MAX>())
 }
 
 /// The ledger's model: accounts and transfers, a projection of their
 /// movements, and a paged query of the large ones.
-fn ledger_model(take: Take) -> Model {
+fn ledger_model<const DEFAULT: u32, const MAX: u32>() -> Model {
     Model::builder("Ledgers")
         .aggregate(Account)
         .aggregate(Transfer)
         .projection(|resources| Ledger { store: resources.shared() })
-        .paged_query(LargeMovementsOf, move |resources| LargeLedgerRows {
+        .paged_query(LargeMovementsOf, |resources| LargeLedgerRows::<DEFAULT, MAX> {
             store: resources.shared(),
-            take,
         })
         .build()
         .unwrap()
@@ -226,7 +226,7 @@ fn a_handler_scopes_a_cross_key_result_to_what_the_caller_may_see() {
         )
         .provide(CurrentActor::Customer("sam"))
         .query_rows(LargeMovementsOf, Cents::new(100), PageOptions::new(), [row(2, 500)])
-        .check_on(&ledgers(Take::DEFAULT));
+        .check_on(&ledgers::<50, 500>());
 }
 
 /// Asked through a host without the request context it declares (a host's caller says nothing of
@@ -234,7 +234,7 @@ fn a_handler_scopes_a_cross_key_result_to_what_the_caller_may_see() {
 #[test]
 #[story]
 fn a_query_asked_without_its_context_dies() {
-    let host = Host::builder(ledger_model(Take::DEFAULT)).build().unwrap();
+    let host = Host::builder(ledger_model::<50, 500>()).build().unwrap();
     let asked = host.query_page(LargeMovementsOf, Cents::new(1), &PageOptions::new());
     let Err(QueryError::Defect(defect)) = asked else { panic!("no caller is provided: {asked:?}") };
     assert_eq!(
@@ -245,7 +245,7 @@ fn a_query_asked_without_its_context_dies() {
 
 #[test]
 #[story]
-fn a_paged_query_takes_its_page_sizes_from_the_value_each_run_builds() {
+fn a_paged_query_takes_its_page_sizes_from_its_handler() {
     let sam = Account::at("sam-1");
     let history = [
         opened_by("sam"),
@@ -257,12 +257,12 @@ fn a_paged_query_takes_its_page_sizes_from_the_value_each_run_builds() {
         .provide(CurrentActor::Customer("sam"))
         .query_rows(LargeMovementsOf, Cents::new(1), PageOptions::new(), [row(2, 500)])
         .query_rows(LargeMovementsOf, Cents::new(1), PageOptions::new().take(5), [row(2, 500)])
-        .check_on(&ledgers(Take { default: 1, max: 1 }));
+        .check_on(&ledgers::<1, 1>());
     Story::new()
         .given(&sam, history)
         .provide(CurrentActor::Customer("sam"))
         .query_rows(LargeMovementsOf, Cents::new(1), PageOptions::new(), [row(2, 500), row(3, 5)])
-        .check_on(&ledgers(Take { default: 2, max: 2 }));
+        .check_on(&ledgers::<2, 2>());
 }
 
 /// Upstream: cloudflare-domain Bank.story.test.ts "the Ledger projection records each movement; its owner reads them, a page at a time"
@@ -427,7 +427,7 @@ fn a_handler_that_dies_fails_the_story_with_its_defect() {
         .given(&Account::at("sam-1"), [opened_by("sam")])
         .provide(CurrentActor::Agent("support-7"))
         .query_rows(LargeMovementsOf, Cents::new(1), PageOptions::new(), [row(2, 500)])
-        .outcome_on(&ledgers(Take::DEFAULT))
+        .outcome_on(&ledgers::<50, 500>())
         .expect_err("no customer asks");
     assert_eq!(failure.step(), 3);
     assert_eq!(failure.reason(), "Query: LargeMovementsOf died: no customer asks");

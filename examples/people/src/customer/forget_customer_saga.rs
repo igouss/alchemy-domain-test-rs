@@ -1,4 +1,5 @@
 use alchemy_domain_test::prelude::*;
+use std::convert::Infallible;
 
 /// Forgets a customer: shreds their key, so nothing sealed for them opens
 /// again, in the model or in any copy of its events.
@@ -6,7 +7,7 @@ use alchemy_domain_test::prelude::*;
 pub struct ForgetCustomer;
 
 impl Executes<ForgetCustomer> for ForgetCustomer {
-    async fn run(&self, cx: Effects, customer_id: String, (): ()) -> Result<(), Never> {
+    async fn run(&self, cx: Effects, customer_id: String, (): ()) -> Result<(), Infallible> {
         cx.shred(&customer_id).await;
         Ok(())
     }

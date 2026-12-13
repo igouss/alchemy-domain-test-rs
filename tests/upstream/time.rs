@@ -6,6 +6,7 @@ use alchemy_domain_test::model::Services;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::prove::Prove;
 use alchemy_domain_test::prove::Verdict;
+use std::convert::Infallible;
 use std::time::Duration;
 
 /// How long a grant or a renewal runs.
@@ -76,7 +77,7 @@ impl Handles<Grant> for Lease {
     fn target(command: &Grant) -> String {
         command.id.to_string()
     }
-    fn decide(lease: &LeaseState, _: &Grant, cx: &Cx<'_>) -> Result<Vec<LeaseEvent>, Never> {
+    fn decide(lease: &LeaseState, _: &Grant, cx: &Cx<'_>) -> Result<Vec<LeaseEvent>, Infallible> {
         // A lease still running is left as it is: a new one starts now.
         Ok(if lease.until > cx.now() {
             Vec::new()
@@ -116,7 +117,7 @@ impl Handles<Trim> for Lease {
     fn target(command: &Trim) -> String {
         command.id.to_string()
     }
-    fn decide(lease: &LeaseState, _: &Trim, cx: &Cx<'_>) -> Result<Vec<LeaseEvent>, Never> {
+    fn decide(lease: &LeaseState, _: &Trim, cx: &Cx<'_>) -> Result<Vec<LeaseEvent>, Infallible> {
         Ok(if lease.until > cx.now() {
             vec![LeaseEvent::Cut { until: lease.until - HOUR }]
         } else {

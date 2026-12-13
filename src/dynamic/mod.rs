@@ -33,7 +33,7 @@ pub(crate) use projection::{
     RewrittenVal, StreamSpec,
 };
 pub(crate) use query::{
-    AnswerPage, BuiltQuery, PageVal, PagedQueryHandler, QueryHandler, QuerySpec, Wait,
+    AnswerPage, BuiltQuery, PageSizes, PageVal, PagedQueryHandler, QueryHandler, QuerySpec, Wait,
 };
 pub(crate) use read::{ReadGuard, Validate};
 pub(crate) use rewrite::{BatchVal, CompactionHandler, CompactionSpec, Listing, RewriteSpec};

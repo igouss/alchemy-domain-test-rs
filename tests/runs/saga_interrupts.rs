@@ -6,6 +6,7 @@ use alchemy_domain_test::model::ModelBuilder;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::saga::SagaExpected;
 use alchemy_domain_test::story::{After, WhiteBox};
+use std::convert::Infallible;
 
 #[derive(Clone, Debug, PartialEq, Message)]
 pub(crate) enum DoorEvent {
@@ -31,7 +32,7 @@ impl Handles<Open> for Door {
     fn target(command: &Open) -> String {
         command.id.clone()
     }
-    fn decide((): &(), _: &Open, _: &Cx<'_>) -> Result<Vec<DoorEvent>, Never> {
+    fn decide((): &(), _: &Open, _: &Cx<'_>) -> Result<Vec<DoorEvent>, Infallible> {
         Ok(vec![DoorEvent::Opened])
     }
     fn reply((): &(), _: &Open) {}
@@ -45,7 +46,7 @@ impl Handles<Stop> for Door {
     fn target(command: &Stop) -> String {
         command.id.clone()
     }
-    fn decide((): &(), _: &Stop, _: &Cx<'_>) -> Result<Vec<DoorEvent>, Never> {
+    fn decide((): &(), _: &Stop, _: &Cx<'_>) -> Result<Vec<DoorEvent>, Infallible> {
         Ok(vec![DoorEvent::Stopped])
     }
     fn reply((): &(), _: &Stop) {}
@@ -62,7 +63,7 @@ pub(crate) struct Go;
 pub(crate) struct Waiting;
 
 impl Executes<Waiting> for Waiting {
-    async fn run(&self, cx: Effects, _: String, (): ()) -> Result<String, Never> {
+    async fn run(&self, cx: Effects, _: String, (): ()) -> Result<String, Infallible> {
         Ok(cx.wait(Go).await)
     }
 }
@@ -76,7 +77,7 @@ impl Operation for Check {
     const SYSTEM: &'static str = "Gate";
     const NAME: &'static str = "check";
     type Output = bool;
-    type Error = Never;
+    type Error = Infallible;
 }
 
 /// Asks the gate, then waits to be told to go.
@@ -85,7 +86,7 @@ impl Operation for Check {
 pub(crate) struct Asking;
 
 impl Executes<Asking> for Asking {
-    async fn run(&self, cx: Effects, key: String, (): ()) -> Result<String, Never> {
+    async fn run(&self, cx: Effects, key: String, (): ()) -> Result<String, Infallible> {
         let _ = cx.call(Check { id: key }).await;
         Ok(cx.wait(Go).await)
     }
@@ -97,7 +98,7 @@ impl Executes<Asking> for Asking {
 pub(crate) struct Outer;
 
 impl Executes<Outer> for Outer {
-    async fn run(&self, cx: Effects, key: String, (): ()) -> Result<String, Never> {
+    async fn run(&self, cx: Effects, key: String, (): ()) -> Result<String, Infallible> {
         cx.start(Waiting, key, ()).await.result().await
     }
 }

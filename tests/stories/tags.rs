@@ -3,9 +3,9 @@
 //! `CHANGES` name variants, and reach the events tagged so.
 
 use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::projection::Input;
 use alchemy_domain_test::stream::StreamWrites;
 use std::cell::RefCell;
+use std::convert::Infallible;
 use std::rc::Rc;
 
 #[derive(Clone, Debug, PartialEq, Message)]
@@ -41,7 +41,7 @@ impl Handles<OpenTab> for Tab {
     fn target(command: &OpenTab) -> String {
         command.id.clone()
     }
-    fn decide(_: &Vec<String>, command: &OpenTab, _: &Cx<'_>) -> Result<Vec<TabEvent>, Never> {
+    fn decide(_: &Vec<String>, command: &OpenTab, _: &Cx<'_>) -> Result<Vec<TabEvent>, Infallible> {
         Ok(vec![TabEvent::Opened { by: command.by.clone() }])
     }
     fn reply(_: &Vec<String>, _: &OpenTab) {}
@@ -57,7 +57,7 @@ impl Handles<NoteTab> for Tab {
     fn target(command: &NoteTab) -> String {
         command.id.clone()
     }
-    fn decide(_: &Vec<String>, command: &NoteTab, _: &Cx<'_>) -> Result<Vec<TabEvent>, Never> {
+    fn decide(_: &Vec<String>, command: &NoteTab, _: &Cx<'_>) -> Result<Vec<TabEvent>, Infallible> {
         Ok(vec![TabEvent::Noted { note: command.note.clone() }])
     }
     fn reply(_: &Vec<String>, _: &NoteTab) {}
@@ -75,7 +75,7 @@ struct Openings(Rc<Openers>);
 impl Projects<Tab> for Openings {
     const ON: Variants<TabEvent> = variants![TabEvent::Opened];
 
-    fn project(&self, input: &Input<'_, Tab>, _: &mut StreamWrites) -> Result<(), Defect> {
+    fn project(&self, input: &Fold<'_, Tab>, _: &mut StreamWrites) -> Result<(), Defect> {
         match input.event {
             TabEvent::Opened { by } => self.0.0.borrow_mut().push(by.clone()),
             TabEvent::Noted { note } => return Err(Defect::new(format!("given a note: {note}"))),

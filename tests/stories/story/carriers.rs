@@ -6,6 +6,7 @@ use crate::printed::printed_stories;
 use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::context::{Carrier, Carries};
 use alchemy_domain_test::prelude::*;
+use std::convert::Infallible;
 
 /// Where an operator works from: a second request context.
 #[derive(Clone, Debug, PartialEq, Message)]
@@ -76,7 +77,7 @@ impl Handles<Sign> for Ledger {
         _: &SignedAt,
         _: &Sign,
         cx: &Cx<'_, (Operator, Desk)>,
-    ) -> Result<Vec<LedgerEvent>, Never> {
+    ) -> Result<Vec<LedgerEvent>, Infallible> {
         let (Operator(by), Desk(at)) = cx.context();
         Ok(vec![LedgerEvent::Signed { by: by.clone(), at: at.clone() }])
     }
@@ -89,7 +90,7 @@ impl Handles<Sign> for Ledger {
 pub(super) struct WhichDesk;
 
 impl Answers<WhichDesk> for WhichDesk {
-    fn answer(&self, (): &(), ask: &Ask<'_, Desk>) -> Exit<String, Never> {
+    fn answer(&self, (): &(), ask: &Ask<'_, Desk>) -> Exit<String, Infallible> {
         Exit::Success(ask.context().0.clone())
     }
 }

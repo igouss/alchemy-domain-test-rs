@@ -10,6 +10,7 @@ use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::story::ScriptStep;
 use alchemy_domain_test::verify::Standing;
+use std::convert::Infallible;
 
 #[test]
 #[story]
@@ -123,7 +124,7 @@ impl Handles<Write> for Pad {
     fn target(_: &Write) -> String {
         "p".into()
     }
-    fn decide(_: &u32, write: &Write, _: &Cx<'_>) -> Result<Vec<PadEvent>, Never> {
+    fn decide(_: &u32, write: &Write, _: &Cx<'_>) -> Result<Vec<PadEvent>, Infallible> {
         Ok(vec![PadEvent::Scribbled, PadEvent::Wrote(write.0)])
     }
     fn reply(_: &u32, _: &Write) {}
@@ -151,7 +152,7 @@ impl Operation for MayErase {
     const SYSTEM: &'static str = "Desk";
     const NAME: &'static str = "may_erase";
     type Output = ();
-    type Error = Never;
+    type Error = Infallible;
 }
 
 /// Erases each scribble, once the desk says it may.

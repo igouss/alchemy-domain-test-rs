@@ -11,6 +11,7 @@ use alchemy_domain_test::effects::Due;
 use alchemy_domain_test::model::{World, Written};
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::verify::{Report, RuleId, RuleKind, Standing};
+use std::convert::Infallible;
 use std::time::Duration;
 
 /// Each rule of a report: its id, kind and standing.
@@ -92,7 +93,7 @@ impl Handles<Nudge> for Chore {
     fn target(command: &Nudge) -> String {
         command.id.clone()
     }
-    fn decide(chore: &ChoreState, _: &Nudge, _: &Cx<'_>) -> Result<Vec<ChoreEvent>, Never> {
+    fn decide(chore: &ChoreState, _: &Nudge, _: &Cx<'_>) -> Result<Vec<ChoreEvent>, Infallible> {
         Ok(match chore {
             ChoreState::Started { .. } => vec![ChoreEvent::Nudged],
             _ => Vec::new(),
@@ -111,7 +112,7 @@ impl Handles<Drop> for Chore {
     fn target(command: &Drop) -> String {
         command.id.clone()
     }
-    fn decide(chore: &ChoreState, _: &Drop, _: &Cx<'_>) -> Result<Vec<ChoreEvent>, Never> {
+    fn decide(chore: &ChoreState, _: &Drop, _: &Cx<'_>) -> Result<Vec<ChoreEvent>, Infallible> {
         Ok(match chore {
             ChoreState::Started { .. } => vec![ChoreEvent::Dropped],
             _ => Vec::new(),

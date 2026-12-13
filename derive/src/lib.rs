@@ -18,7 +18,7 @@
 //!   `#[derive(Projection)]`, `#[derive(Stream)]`, `#[derive(Policy)]`,
 //!   `#[derive(Saga)]` and `#[derive(Signal)]`: a block that only declares,
 //!   as its attribute (`#[view(..)]`, ..) says: each type it leaves out is
-//!   its default (no context `()`, no rejection `Never`, no reply `()`),
+//!   its default (no context `()`, no rejection `Infallible`, no reply `()`),
 //!   and its name is the type's (a command's is its tag), as its `Block`.
 //! - `#[story]`: a literal written where its place declares its type (a
 //!   struct literal's field, a constructor's argument) is written as that

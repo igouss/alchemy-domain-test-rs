@@ -6,6 +6,7 @@ use crate::prelude::*;
 use crate::prove::{Prove, Verdict};
 use crate::symbolic::backend::Known;
 use alchemy_domain_derive::{Command, Message, Symbolic};
+use std::convert::Infallible;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 #[derive(Clone, Debug, Default, PartialEq, Symbolic, Message)]
@@ -41,7 +42,7 @@ impl Handles<Crash> for Fragile {
     fn target(_: &Crash) -> String {
         "one".to_string()
     }
-    fn decide(_: &Tally, crash: &Crash, _: &Cx<'_>) -> Result<Vec<Int>, Never> {
+    fn decide(_: &Tally, crash: &Crash, _: &Cx<'_>) -> Result<Vec<Int>, Infallible> {
         Ok(vec![Int::new(i64::MAX) + crash.by])
     }
     fn reply(_: &Tally, _: &Crash) {}
@@ -58,7 +59,7 @@ impl Handles<Flinch> for Fragile {
     fn target(_: &Flinch) -> String {
         "one".to_string()
     }
-    fn decide(_: &Tally, flinch: &Flinch, _: &Cx<'_>) -> Result<Vec<Int>, Never> {
+    fn decide(_: &Tally, flinch: &Flinch, _: &Cx<'_>) -> Result<Vec<Int>, Infallible> {
         if matches!(flinch.by.known(), Known::Symbolic(_)) {
             FLINCHED.store(true, Ordering::SeqCst);
             return Ok(vec![Int::new(i64::MAX) + Int::new(1)]);
@@ -79,7 +80,7 @@ impl Handles<Shift> for Fragile {
     fn target(_: &Shift) -> String {
         "one".to_string()
     }
-    fn decide(_: &Tally, shift: &Shift, _: &Cx<'_>) -> Result<Vec<Int>, Never> {
+    fn decide(_: &Tally, shift: &Shift, _: &Cx<'_>) -> Result<Vec<Int>, Infallible> {
         if matches!(shift.by.known(), Known::Symbolic(_)) {
             return Ok(vec![Int::new(-1)]);
         }

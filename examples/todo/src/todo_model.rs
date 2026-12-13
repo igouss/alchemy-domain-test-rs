@@ -1,11 +1,12 @@
 use crate::START;
 use crate::todos::{
-    AddRejection, AddTodo, CompleteTodo, Counts, NoSuchTodo, RemoveTodo, TAKE, Todo, TodoById,
+    AddRejection, AddTodo, CompleteTodo, Counts, NoSuchTodo, RemoveTodo, Todo, TodoById,
     TodoCounts, Todos,
 };
 use alchemy_domain_test::model::DefinitionError;
 use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::query::{Ask, Page, PageRequest, Take};
+use alchemy_domain_test::query::{Ask, Page, PageRequest};
+use std::convert::Infallible;
 
 /// One todo, by its id: there once it is added, until it is removed.
 #[derive(Block, Debug)]
@@ -158,11 +159,15 @@ impl Answers<TodoById> for TodoItems {
 }
 
 impl AnswersPages<Todos> for TodoItems {
-    fn take(&self) -> Take {
-        TAKE
-    }
+    const DEFAULT_TAKE: u32 = crate::todos::DEFAULT_TAKE;
+    const MAX_TAKE: u32 = crate::todos::MAX_TAKE;
 
-    fn answer_page(&self, (): &(), page: &PageRequest, ask: &Ask<'_>) -> Exit<Page<Todo>, Never> {
+    fn answer_page(
+        &self,
+        (): &(),
+        page: &PageRequest,
+        ask: &Ask<'_>,
+    ) -> Exit<Page<Todo>, Infallible> {
         let take = usize::try_from(page.take).unwrap_or(usize::MAX);
         let mut after = (every_todo(ask).into_iter())
             .filter(|todo| page.after.as_ref().is_none_or(|after| todo.id > *after));
@@ -174,7 +179,7 @@ impl AnswersPages<Todos> for TodoItems {
 }
 
 impl Answers<TodoCounts> for TodoItems {
-    fn answer(&self, (): &(), ask: &Ask<'_>) -> Exit<Counts, Never> {
+    fn answer(&self, (): &(), ask: &Ask<'_>) -> Exit<Counts, Infallible> {
         let todos = every_todo(ask);
         let done = todos.iter().filter(|todo| todo.done).count();
         Exit::Success(Counts {

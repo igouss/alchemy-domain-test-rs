@@ -1,7 +1,7 @@
 use super::{Account, AccountEvent, NotOwner, OwnedBy, must_own};
 use crate::{Cents, CurrentActor};
 use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::read::{ReadRequest, ValidatesView};
+use alchemy_domain_test::read::{ReadRequest, Validates};
 
 /// What moved money on a statement line.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Message)]
@@ -74,7 +74,7 @@ impl Folds<Account> for Statement {
     }
 }
 
-impl ValidatesView<Statement> for Statement {
+impl Validates<Statement> for Statement {
     fn validate(
         &self,
         read: &ReadRequest<'_, CurrentActor>,

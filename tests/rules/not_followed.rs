@@ -5,7 +5,7 @@ use super::Tally;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::prove::Verdict;
 use alchemy_domain_test::prove::{Limits, Prove};
-use std::collections::HashMap;
+use std::{collections::HashMap, convert::Infallible};
 
 #[derive(Block)]
 pub(crate) struct Tallies;
@@ -34,7 +34,7 @@ impl Handles<Bucket> for Tallies {
     fn target(_: &Bucket) -> String {
         "one".to_string()
     }
-    fn decide(_: &Tally, command: &Bucket, _: &Cx<'_>) -> Result<Vec<Int>, Never> {
+    fn decide(_: &Tally, command: &Bucket, _: &Cx<'_>) -> Result<Vec<Int>, Infallible> {
         let buckets: HashMap<Int, Int> =
             HashMap::from([(Int::new(5), Int::new(-1)), (Int::new(7), Int::new(1))]);
         Ok(vec![buckets.get(&command.amount).copied().unwrap_or(Int::ZERO)])
@@ -52,7 +52,7 @@ impl Handles<Peek> for Tallies {
     fn target(_: &Peek) -> String {
         "one".to_string()
     }
-    fn decide(_: &Tally, command: &Peek, _: &Cx<'_>) -> Result<Vec<Int>, Never> {
+    fn decide(_: &Tally, command: &Peek, _: &Cx<'_>) -> Result<Vec<Int>, Infallible> {
         let amount = command.amount.get();
         Ok(vec![Int::new(amount.unsigned_abs().min(9).cast_signed())])
     }
@@ -69,7 +69,7 @@ impl Handles<Label> for Tallies {
     fn target(_: &Label) -> String {
         "one".to_string()
     }
-    fn decide(_: &Tally, command: &Label, _: &Cx<'_>) -> Result<Vec<Int>, Never> {
+    fn decide(_: &Tally, command: &Label, _: &Cx<'_>) -> Result<Vec<Int>, Infallible> {
         let text = format!("{}", command.amount);
         Ok(text.parse().map(Int::new).into_iter().collect())
     }
@@ -86,7 +86,7 @@ impl Handles<Drain> for Tallies {
     fn target(_: &Drain) -> String {
         "one".to_string()
     }
-    fn decide(state: &Tally, command: &Drain, _: &Cx<'_>) -> Result<Vec<Int>, Never> {
+    fn decide(state: &Tally, command: &Drain, _: &Cx<'_>) -> Result<Vec<Int>, Infallible> {
         let mut left = command.times;
         let mut seen = state.seen;
         while left > 0 {

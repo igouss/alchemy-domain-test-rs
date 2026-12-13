@@ -2,6 +2,7 @@
 //! customer's page shows, and the query that opens the name.
 
 use alchemy_domain_test::prelude::*;
+use std::convert::Infallible;
 
 #[derive(Clone, Debug, Default, PartialEq, Message)]
 pub(super) struct CustomerState {
@@ -44,7 +45,7 @@ impl Handles<Register> for Customer {
         _: &CustomerState,
         command: &Register,
         _: &Cx<'_>,
-    ) -> Result<Vec<CustomerEvent>, Never> {
+    ) -> Result<Vec<CustomerEvent>, Infallible> {
         Ok(vec![CustomerEvent::Registered { name: command.name.clone() }])
     }
     fn reply(_: &CustomerState, _: &Register) {}
@@ -64,7 +65,7 @@ impl Handles<Rename> for Customer {
         _: &CustomerState,
         command: &Rename,
         _: &Cx<'_>,
-    ) -> Result<Vec<CustomerEvent>, Never> {
+    ) -> Result<Vec<CustomerEvent>, Infallible> {
         Ok(vec![CustomerEvent::Renamed { name: command.name.clone() }])
     }
     fn reply(_: &CustomerState, _: &Rename) {}
@@ -111,7 +112,7 @@ pub(super) struct Named {
 pub(super) struct WhoIs;
 
 impl Answers<WhoIs> for WhoIs {
-    fn answer(&self, input: &Whose, ask: &Ask<'_>) -> Exit<Named, Never> {
+    fn answer(&self, input: &Whose, ask: &Ask<'_>) -> Exit<Named, Infallible> {
         let customer = ask.world().state(&Customer::at(&input.id));
         Exit::Success(Named { name: customer.name.and_then(|name| ask.open(&name)) })
     }

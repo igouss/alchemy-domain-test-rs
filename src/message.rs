@@ -65,6 +65,7 @@ pub use variants::Variants;
 
 use crate::dynamic::{Fault, Val};
 use crate::vault::Seal;
+use std::convert::Infallible;
 use std::fmt::{self, Debug};
 
 /// Anything a model records, sends or answers with: an event, a command, a
@@ -128,7 +129,7 @@ tagged_by_type! {
     f32 => "f32", f64 => "f64", std::time::Duration => "Duration",
 }
 
-impl Message for Never {
+impl Message for Infallible {
     fn tag(&self) -> &str {
         match *self {}
     }
@@ -329,10 +330,6 @@ pub(crate) fn typed<'v, T: 'static>(value: &'v Val, what: &str) -> Result<&'v T,
         Fault::new(format!("{what} is a {}, not a {}", value.tag(), short_type_name::<T>()))
     })
 }
-
-/// The rejection of a command that is never refused, and the error of an
-/// operation that never fails.
-pub use std::convert::Infallible as Never;
 
 /// The last segment of a type's path, without its generics, for a report to name it by.
 pub(crate) fn short_type_name<T: ?Sized>() -> &'static str {

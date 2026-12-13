@@ -2,7 +2,7 @@ use super::{Customer, CustomerEvent};
 use crate::account::{AccountEvent, AccountSummary, Summary};
 use crate::{CurrentActor, Forbidden};
 use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::read::{ReadRequest, ValidatesView};
+use alchemy_domain_test::read::{ReadRequest, Validates};
 use std::collections::BTreeMap;
 
 /// A customer's name, and the balance of each account they own, by its id.
@@ -69,7 +69,7 @@ impl Folds<Emitted<AccountSummary>> for CustomerDashboard {
 }
 
 /// Keyed by customer, so the key alone decides who reads it.
-impl ValidatesView<CustomerDashboard> for CustomerDashboard {
+impl Validates<CustomerDashboard> for CustomerDashboard {
     fn validate(
         &self,
         read: &ReadRequest<'_, CurrentActor>,

@@ -1,7 +1,7 @@
 use super::{LedgerRow, LedgerStore};
 use crate::{Account, AccountState, CurrentActor};
 use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::query::{Page, PageRequest, Take};
+use alchemy_domain_test::query::{Page, PageRequest};
 use std::rc::Rc;
 
 /// Which account a ledger query is about.
@@ -37,9 +37,8 @@ pub struct LedgerMovements {
 }
 
 impl AnswersPages<AccountMovements> for LedgerMovements {
-    fn take(&self) -> Take {
-        Take { default: 2, max: 3 }
-    }
+    const DEFAULT_TAKE: u32 = 2;
+    const MAX_TAKE: u32 = 3;
 
     fn answer_page(
         &self,

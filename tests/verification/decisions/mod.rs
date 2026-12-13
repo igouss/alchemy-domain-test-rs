@@ -8,6 +8,7 @@ mod scheduling;
 mod verifying;
 
 use alchemy_domain_test::prelude::*;
+use std::convert::Infallible;
 
 // ------------------------------------------------------------ accounts
 
@@ -55,7 +56,7 @@ impl Handles<Deposit> for Account {
     fn target(command: &Deposit) -> String {
         command.account.clone()
     }
-    fn decide(_: &Balance, cmd: &Deposit, _: &Cx<'_>) -> Result<Vec<AccountEvent>, Never> {
+    fn decide(_: &Balance, cmd: &Deposit, _: &Cx<'_>) -> Result<Vec<AccountEvent>, Infallible> {
         Ok(vec![AccountEvent::Deposited { amount: cmd.amount }])
     }
     fn reply(_: &Balance, _: &Deposit) {}

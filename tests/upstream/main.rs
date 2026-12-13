@@ -17,6 +17,7 @@ use alchemy_domain_test::model::DefinitionError;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::story::ScriptStep;
 use alchemy_domain_test::verify::{Action, Report, Rule, RuleId};
+use std::convert::Infallible;
 
 fn rule<'a>(report: &'a Report, id: &RuleId) -> &'a Rule {
     (report.rules.iter())
@@ -113,7 +114,7 @@ impl Handles<Count> for Counter {
         _: &CounterState,
         command: &Count,
         _: &Cx<'_, Operator>,
-    ) -> Result<Vec<CounterEvent>, Never> {
+    ) -> Result<Vec<CounterEvent>, Infallible> {
         Ok(vec![CounterEvent::Counted { by: command.by }])
     }
     fn reply(_: &CounterState, _: &Count) {}
@@ -133,7 +134,7 @@ impl Handles<Clear> for Counter {
         counter: &CounterState,
         _: &Clear,
         _: &Cx<'_, Operator>,
-    ) -> Result<Vec<CounterEvent>, Never> {
+    ) -> Result<Vec<CounterEvent>, Infallible> {
         Ok(if counter.count == 0 { Vec::new() } else { vec![CounterEvent::Cleared] })
     }
     fn reply(_: &CounterState, _: &Clear) {}

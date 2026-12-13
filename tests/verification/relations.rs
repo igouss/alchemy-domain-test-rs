@@ -5,6 +5,7 @@ use alchemy_domain_test::model::{BlockKind, DefinitionProblem, NotInModel, OnAgg
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::story::ScriptStep;
 use alchemy_domain_test::verify::{RuleKind, Standing};
+use std::convert::Infallible;
 
 #[derive(Clone, Debug, Default, PartialEq, Message)]
 pub(crate) struct Owned {
@@ -39,7 +40,7 @@ impl Handles<Claim> for Handle {
     fn target(command: &Claim) -> String {
         command.handle.clone()
     }
-    fn decide(_: &Owned, command: &Claim, _: &Cx<'_>) -> Result<Vec<Claimed>, Never> {
+    fn decide(_: &Owned, command: &Claim, _: &Cx<'_>) -> Result<Vec<Claimed>, Infallible> {
         Ok(vec![Claimed { owner: command.owner.clone() }])
     }
     fn reply(_: &Owned, _: &Claim) {}

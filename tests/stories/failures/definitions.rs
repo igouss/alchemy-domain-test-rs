@@ -5,9 +5,10 @@ use super::{failure, withdraw};
 use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::model::{BlockKind, Consumer, DefinitionProblem, MissingSource};
 use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::projection::{Input, Rewrites, Rewritten};
+use alchemy_domain_test::projection::{Rewrites, Rewritten};
 use alchemy_domain_test::stream::StreamWrites;
 use bank_domain::*;
+use std::convert::Infallible;
 
 #[test]
 #[story]
@@ -33,7 +34,7 @@ macro_rules! query {
         struct $ty;
 
         impl Answers<$ty> for $ty {
-            fn answer(&self, (): &(), _: &Ask<'_>) -> Exit<i64, Never> {
+            fn answer(&self, (): &(), _: &Ask<'_>) -> Exit<i64, Infallible> {
                 Exit::Success(0)
             }
         }
@@ -51,7 +52,7 @@ query!(Named, "AccountSummary");
 struct AlsoCards;
 
 impl Projects<Account> for AlsoCards {
-    fn project(&self, _: &Input<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
+    fn project(&self, _: &Fold<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
         Ok(())
     }
 }
@@ -62,13 +63,13 @@ impl Projects<Account> for AlsoCards {
 struct Unconsumed;
 
 impl Projects<Account> for Unconsumed {
-    fn project(&self, _: &Input<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
+    fn project(&self, _: &Fold<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
         Ok(())
     }
 }
 
 impl Projects<Transfer> for Unconsumed {
-    fn project(&self, _: &Input<'_, Transfer>, _: &mut StreamWrites) -> Result<(), Defect> {
+    fn project(&self, _: &Fold<'_, Transfer>, _: &mut StreamWrites) -> Result<(), Defect> {
         Ok(())
     }
 }
@@ -157,7 +158,7 @@ impl Handles<Impersonate> for Impostor {
     fn target(_: &Impersonate) -> String {
         "a-1".to_string()
     }
-    fn decide((): &(), _: &Impersonate, _: &Cx<'_>) -> Result<Vec<()>, Never> {
+    fn decide((): &(), _: &Impersonate, _: &Cx<'_>) -> Result<Vec<()>, Infallible> {
         Ok(vec![()])
     }
     fn reply((): &(), _: &Impersonate) {}

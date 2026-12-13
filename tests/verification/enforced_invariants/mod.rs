@@ -6,6 +6,7 @@ mod stories;
 mod verifying;
 
 use alchemy_domain_test::prelude::*;
+use std::convert::Infallible;
 
 // ------------------------------------------------------------ purses
 
@@ -55,7 +56,7 @@ impl Handles<Fill> for Purse {
     fn target(command: &Fill) -> String {
         command.purse.clone()
     }
-    fn decide(_: &Balance, command: &Fill, _: &Cx<'_>) -> Result<Vec<PurseEvent>, Never> {
+    fn decide(_: &Balance, command: &Fill, _: &Cx<'_>) -> Result<Vec<PurseEvent>, Infallible> {
         Ok(vec![PurseEvent::Filled { amount: command.amount }])
     }
     fn reply(_: &Balance, _: &Fill) {}
@@ -72,7 +73,7 @@ impl Handles<Spend> for Purse {
     fn target(command: &Spend) -> String {
         command.purse.clone()
     }
-    fn decide(_: &Balance, command: &Spend, _: &Cx<'_>) -> Result<Vec<PurseEvent>, Never> {
+    fn decide(_: &Balance, command: &Spend, _: &Cx<'_>) -> Result<Vec<PurseEvent>, Infallible> {
         Ok(vec![PurseEvent::Spent { amount: command.amount }])
     }
     fn reply(_: &Balance, _: &Spend) {}
@@ -97,7 +98,11 @@ impl Decision for Move {
     fn reads(command: &MoveMoney) -> (String, String) {
         (command.from.clone(), command.to.clone())
     }
-    fn decide((from, to): &mut Self::Reads, command: &MoveMoney, _: &Cx<'_>) -> Result<(), Never> {
+    fn decide(
+        (from, to): &mut Self::Reads,
+        command: &MoveMoney,
+        _: &Cx<'_>,
+    ) -> Result<(), Infallible> {
         from.record(PurseEvent::MovedOut { to: command.to.clone(), amount: command.amount });
         to.record(PurseEvent::MovedIn { from: command.from.clone(), amount: command.amount });
         Ok(())
@@ -133,7 +138,7 @@ impl Handles<PlaceOrder> for Order {
     fn target(command: &PlaceOrder) -> String {
         command.order.clone()
     }
-    fn decide((): &(), command: &PlaceOrder, _: &Cx<'_>) -> Result<Vec<OrderEvent>, Never> {
+    fn decide((): &(), command: &PlaceOrder, _: &Cx<'_>) -> Result<Vec<OrderEvent>, Infallible> {
         Ok(vec![OrderEvent::OrderPlaced { purse: command.purse.clone(), price: command.price }])
     }
     fn reply((): &(), _: &PlaceOrder) {}

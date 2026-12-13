@@ -4,6 +4,7 @@
 use alchemy_domain_test::effects::{Due, UnscheduleError, UnscheduleErrorKind};
 use alchemy_domain_test::prelude::*;
 use std::cell::RefCell;
+use std::convert::Infallible;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -52,7 +53,7 @@ macro_rules! hold_command {
             fn target(command: &$name) -> String {
                 command.id.clone()
             }
-            fn decide(_: &HoldStatus, _: &$name, _: &Cx<'_>) -> Result<Vec<HoldEvent>, Never> {
+            fn decide(_: &HoldStatus, _: &$name, _: &Cx<'_>) -> Result<Vec<HoldEvent>, Infallible> {
                 Ok(vec![HoldEvent::$event])
             }
             fn reply(_: &HoldStatus, _: &$name) {}
@@ -259,7 +260,7 @@ macro_rules! ticket_command {
                 $state: &TicketStatus,
                 _: &$name,
                 _: &Cx<'_>,
-            ) -> Result<Vec<TicketEvent>, Never> {
+            ) -> Result<Vec<TicketEvent>, Infallible> {
                 Ok($decide)
             }
             fn reply(_: &TicketStatus, _: &$name) {}
