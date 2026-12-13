@@ -1,74 +1,128 @@
 //! Given / when / then stories and rule verification for event-sourced domain
-//! models: a Rust port of the testing framework of `@alchemy.run/domain`;
-//! and executable specifications of any system, event-sourced or not.
+//! models: a Rust port of the testing framework of `@alchemy.run/domain`
+//! (`Story` and `Verify`), with the domain kernel a story needs to run a
+//! model in memory.
 //!
-//! Declare a [`Model`] from aggregates, views, policies, projections,
-//! streams, queries, decisions, rewrites and sagas, then specify its
-//! behaviour with a [`Story`], run on the model in memory ([`InMemory`]),
-//! and state what must always hold as rules that [`Verify`] searches for a
-//! way to break.
+//! Commands ask for a change, an aggregate decides it, and events record what
+//! happened. A [`Story`] checks one example, and fails on any outcome no step
+//! accounts for; a rule says what is always true, and [`Verify`] searches
+//! sequences of commands for the shortest one that breaks it:
 //!
-//! A system that is not event-sourced (a CRUD service over SQL, a hexagonal
-//! app, an HTTP API) is specified by the same stories, told of only what
-//! its clients do and observe, run on a [`Driver`](driver::Driver) of it:
-//! an [`App`](driver::App) behind its own ports, say. A story of what a
-//! client sees runs on the model in memory and on the app alike, so one
-//! story holds of both; one that looks inside the model runs only in memory,
-//! and says so when it compiles. [`Verify::driver`] searches a driver for
-//! the shortest sequence of commands that breaks an invariant of it, or that
-//! it answers otherwise than a reference does. Drivers and their
-//! verification are an extension: upstream has none of them.
+//! ```
+//! use alchemy_domain_test::prelude::*;
+//! use std::convert::Infallible;
 //!
-//! The crate's root is the vocabulary every domain crate and its stories
-//! use: glob the [`prelude`], which holds it and none of the modules, or
-//! name items from the root and the modules. The values blocks exchange
-//! ([`Message`], [`Redacted`], [`Int`], [`Str`], [`Timestamp`],
-//! [`Symbolic`]); aggregates and their commands
-//! ([`Block`], [`Aggregate`], [`Command`], [`Handles`], [`Cx`],
-//! [`Envelope`], [`Invariant`], [`rule!`]); views ([`View`], [`Folds`],
-//! [`Fold`]); policies ([`Policy`], [`Reacts`], [`Trigger`], [`Effects`]);
-//! how a handler ends ([`Exit`], [`Defect`]); request contexts
-//! ([`RequestContext`]); the model ([`Model`], [`DefinitionError`]); some
-//! variants of an event type ([`variants!`]); and what a test starts from
-//! ([`Story`], [`#[story]`](macro@story), [`InMemory`], [`Verify`], [`act`]).
+//! #[derive(Clone, Debug, PartialEq, Message)]
+//! pub enum AccountEvent { Deposited { amount: i64 }, Withdrew { amount: i64 } }
 //!
-//! Everything else has one home, a module named for its concept, and is
-//! imported from it:
+//! #[derive(Clone, Debug, Default, PartialEq, Message)]
+//! pub struct Balance { pub balance: i64 }
 //!
-//! | Module | What it holds |
-//! |---|---|
-//! | [`prelude`] | the root's items, to glob: `use alchemy_domain_test::prelude::*;` |
-//! | [`block`] | what names a block: `Name`, and the streams of its instances |
-//! | [`aggregate`] | an instance, `Ref`; the rules over a command's `Step`, `Transition`; what a send returns: `Receipt`, `Refused` |
-//! | [`context`] | what carries request contexts, `Carrier`, `Carries`; and `Context`, what a command declares |
-//! | [`decision`] | commands decided against several instances at once: `Decision`, `Slot` |
-//! | [`view`] | a view's emitted events as a source, `Emitted`; the keys an event goes to, `To` |
-//! | [`saga`] | processes with steps and waits, and external systems: `Saga`, `Run`, `Signal`, `Operation` |
-//! | [`effects`] | schedules, `Due`; `all` / `join` / `race` |
-//! | [`projection`] | projections, which consume events into a store they own: `Projection`, `Projects` |
-//! | [`stream`] | keyed, append-only logs a projection writes and clients read: `Stream`, `Entry`, `StreamWrites` |
-//! | [`query`] | questions answered from a projection's store: `Query`, `Answers`, `AnswersPages`, `Page` |
-//! | [`read`] | who reads a view or a stream: `Validates`, `ReadRequest` |
-//! | [`rewrite`] | rewrites and compactions of recorded events |
-//! | [`model`] | the model's declaration: `ModelBuilder`, `World`, `Instance`, `Resources`, `Services`, definition problems |
-//! | [`message`] | what a step expects of a value, `Matches`; some variants of an event type, `Variants` |
-//! | [`vault`] | sealed values and the story's vault |
-//! | [`time`] | where a story moves its clock: `ClockAt` |
-//! | [`story`](mod@story) | given / when / then stories, on any driver: `StoryFailure`, `Probe`, `any_order`, `in_order`; the `Literal`s `#[story]` writes |
-//! | [`driver`] | a system under test, which a story runs on: `Driver`, `App`, `AppDriver` |
-//! | [`host`] | a model run outside a story, driven by its embedder: `Host` |
-//! | [`telemetry`] | the spans and metrics a story records: `Tracer`, `Meter`, `Recorder` |
-//! | [`verify`] | what a verification reports: `Report`, `Action` |
-//! | `prove` | feature `prove`: the prover, `Prove`, which runs the domain's code symbolically with z3, and its proofs as a report shows them: `Proof`, `Verdict` |
-//! | [`symbolic`] | how a hand-written `Symbolic` picks a shape and keeps a value in range: `choose`, `assume` |
-//! | `wasm` | feature `wasm`: the JavaScript binding wasm/ builds; not for Rust callers |
+//! #[derive(Debug, Block)]
+//! pub struct Account;
 //!
-//! The derives (feature `derive`, on by default) share their trait's name
-//! and path: `#[derive(Message)]`, `#[derive(Symbolic)]`, `#[derive(Block)]`,
-//! `#[derive(Command)]`, `#[derive(View)]` and `#[derive(Policy)]` at the
-//! root; `#[derive(Query)]`, `#[derive(Projection)]`, `#[derive(Stream)]`,
-//! `#[derive(Saga)]` and `#[derive(Signal)]` in their modules. One `use`
-//! brings both.
+//! impl Aggregate for Account {
+//!     type State = Balance;
+//!     type Event = AccountEvent;
+//!     type Commands = (Deposit, Withdraw);
+//!     fn evolve(account: Balance, event: &AccountEvent, _: &Envelope<'_>) -> Balance {
+//!         match event {
+//!             AccountEvent::Deposited { amount } => Balance { balance: account.balance + amount },
+//!             AccountEvent::Withdrew { amount } => Balance { balance: account.balance - amount },
+//!         }
+//!     }
+//!     fn invariants() -> Vec<Invariant<Balance>> {
+//!         vec![Invariant::new("NeverOverdrawn", rule!(|account| account.balance >= 0))]
+//!     }
+//! }
+//!
+//! #[derive(Clone, Debug, PartialEq, Message, Command)]
+//! #[command(reply = Balance)]
+//! pub struct Deposit { pub account: String, pub amount: i64 }
+//!
+//! #[derive(Clone, Debug, PartialEq, Message, Command)]
+//! #[command(rejection = Insufficient, reply = Balance)]
+//! pub struct Withdraw { pub account: String, pub amount: i64 }
+//!
+//! #[derive(Clone, Debug, PartialEq, Message)]
+//! pub struct Insufficient { pub balance: i64 }
+//!
+//! impl Handles<Deposit> for Account {
+//!     fn target(deposit: &Deposit) -> String { deposit.account.clone() }
+//!     fn decide(_: &Balance, deposit: &Deposit, _: &Cx<'_>) -> Result<Vec<AccountEvent>, Infallible> {
+//!         Ok(vec![AccountEvent::Deposited { amount: deposit.amount }])
+//!     }
+//!     fn reply(account: &Balance, _: &Deposit) -> Balance { account.clone() }
+//! }
+//!
+//! impl Handles<Withdraw> for Account {
+//!     fn target(withdraw: &Withdraw) -> String { withdraw.account.clone() }
+//!     fn decide(account: &Balance, withdraw: &Withdraw, _: &Cx<'_>) -> Result<Vec<AccountEvent>, Insufficient> {
+//!         if withdraw.amount > account.balance {
+//!             return Err(Insufficient { balance: account.balance });
+//!         }
+//!         Ok(vec![AccountEvent::Withdrew { amount: withdraw.amount }])
+//!     }
+//!     fn reply(account: &Balance, _: &Withdraw) -> Balance { account.clone() }
+//! }
+//!
+//! fn bank() -> Result<Model, DefinitionError> {
+//!     Model::builder("Bank").aggregate(Account).build()
+//! }
+//!
+//! #[story]   // with #[test] over it, a test; `#[story]` writes "a-1" as the String its field is
+//! fn withdraws_no_more_than_was_deposited() -> Result<(), DefinitionError> {
+//!     let account = Account::at("a-1");
+//!     Story::new()
+//!         .when(Deposit { account: "a-1", amount: 10 })
+//!         .then(&account, [AccountEvent::Deposited { amount: 10 }])
+//!         .replied(Balance { balance: 10 })
+//!         .when(Withdraw { account: "a-1", amount: 30 })
+//!         .rejected(Insufficient { balance: 10 })
+//!         .check_on(&InMemory::new(bank()?));
+//!     Ok(())
+//! }
+//!
+//! #[story]
+//! fn is_never_overdrawn() -> Result<(), DefinitionError> {
+//!     Verify::new(&InMemory::new(bank()?))
+//!         .commands([act(Deposit { account: "a-1", amount: 10 }), act(Withdraw { account: "a-1", amount: 30 })])
+//!         .check();   // panics with the shortest story that breaks a rule, if one does
+//!     Ok(())
+//! }
+//! # withdraws_no_more_than_was_deposited()?;
+//! # is_never_overdrawn()?;
+//! # Ok::<(), DefinitionError>(())
+//! ```
+//!
+//! With the feature `prove`, [`Verify`] also proves an aggregate's rules, for
+//! every state and input, by running the same code symbolically. A system that is
+//! not event-sourced (a CRUD service, an HTTP API) is specified by the same
+//! stories of what its clients see, run on a [`Driver`](driver::Driver) of it.
+//!
+//! The [`prelude`] is the crate's root, to glob: what a domain crate and its
+//! tests write routinely. Everything else has one home, a module named for its
+//! concept. A derive has its trait's name and path, so one `use` brings both.
+//!
+//! # Guides
+//!
+//! The guides say why the pieces are as they are, and how they fit. They are in
+//! the repository's `docs/` and in the package:
+//!
+//! - stories, the orders of concurrent work they run, what a failure prints:
+//!   `docs/stories.md`
+//! - rules and what `Verify` searches: `docs/rules.md`; proving them:
+//!   `docs/proving-rules.md`
+//! - policies, sagas and external systems; views; decisions; projections and
+//!   streams; queries; rewrites and compactions; sealed values: the guide of
+//!   each name in `docs/`
+//! - a model outside a story, driven by its embedder:
+//!   `docs/running-a-model-outside-a-story.md`
+//! - systems that are not event-sourced, and verifying a driver:
+//!   `docs/systems-that-are-not-event-sourced.md`
+//! - telemetry: `docs/telemetry.md`
+//! - how this port differs from upstream: `docs/what-is-not-ported.md`,
+//!   `docs/differences-from-upstream.md`, `docs/beyond-upstream.md`
 
 #![cfg_attr(docsrs, feature(doc_cfg))]
 
@@ -147,29 +201,15 @@ pub use view::fold::Fold;
 pub use view::fold::Folds;
 pub use view::fold::View;
 
-/// The README and the guides under `docs/`, compiled and run as doctests: each Rust block in them
-/// is a test of this crate. `docs/proving-rules.md` and `docs/the-prover.md`, which prove rules, are the
+/// The README and the guides under `docs/` that hold Rust, compiled and run as doctests: each Rust
+/// block in them is a test of this crate. `docs/proving-rules.md`, which proves rules, is the
 /// prover's.
 #[cfg(doctest)]
 mod guides {
     #[doc = include_str!("../README.md")]
     struct Readme;
-    #[doc = include_str!("../docs/beyond-upstream.md")]
-    struct BeyondUpstream;
-    #[doc = include_str!("../docs/conventions.md")]
-    struct Conventions;
     #[doc = include_str!("../docs/decisions.md")]
     struct Decisions;
-    #[doc = include_str!("../docs/differences-from-upstream.md")]
-    struct DifferencesFromUpstream;
-    #[doc = include_str!("../docs/not-ported-not-applicable.md")]
-    struct NotPortedNotApplicable;
-    #[doc = include_str!("../docs/not-ported-planned.md")]
-    struct NotPortedPlanned;
-    #[doc = include_str!("../docs/not-ported-rust-idioms.md")]
-    struct NotPortedRustIdioms;
-    #[doc = include_str!("../docs/notes.md")]
-    struct Notes;
     #[doc = include_str!("../docs/policies-sagas-external-systems.md")]
     struct PoliciesSagasExternalSystems;
     #[doc = include_str!("../docs/projections-and-streams.md")]
@@ -184,20 +224,12 @@ mod guides {
     struct RunningAModelOutsideAStory;
     #[doc = include_str!("../docs/sealed-values-and-the-vault.md")]
     struct SealedValuesAndTheVault;
-    #[doc = include_str!("../docs/spans-the-runtime-does-not-open.md")]
-    struct SpansTheRuntimeDoesNotOpen;
     #[doc = include_str!("../docs/stories.md")]
     struct Stories;
-    #[doc = include_str!("../docs/story-steps-orders-and-reports.md")]
-    struct StoryStepsOrdersAndReports;
     #[doc = include_str!("../docs/systems-that-are-not-event-sourced.md")]
     struct SystemsThatAreNotEventSourced;
     #[doc = include_str!("../docs/telemetry.md")]
     struct Telemetry;
-    #[doc = include_str!("../docs/verifying-a-driver.md")]
-    struct VerifyingADriver;
     #[doc = include_str!("../docs/views.md")]
     struct Views;
-    #[doc = include_str!("../docs/what-is-not-ported.md")]
-    struct WhatIsNotPorted;
 }

@@ -1,10 +1,12 @@
 //! The tests `cargo test` listed, and the `claims` check: a claim of a guide, tagged with the
 //! test that pins it.
 
+use crate::docs::joined;
 use crate::gates::test_runs;
 use crate::rules::{Found, has_extension, manifest};
 use crate::{Fallible, root, state_dir};
 use std::collections::BTreeSet;
+use std::path::Path;
 use std::time::SystemTime;
 use toml_edit::Item;
 
@@ -16,6 +18,9 @@ pub(crate) struct Listed {
     /// Each doctest it ran, as the file it is in, the item whose doc holds it, and whether it is
     /// a `compile_fail` one.
     doctests: BTreeSet<(String, String, bool)>,
+    /// Each doctest it ran, as the file its block is written in, from the root, and the block's
+    /// line there: an included markdown file's, not the item's.
+    blocks: BTreeSet<(String, usize)>,
     /// The workspace's members, the root's package last, as `(directory, crate name)`.
     packages: Vec<(String, String)>,
 }
@@ -24,8 +29,8 @@ impl Listed {
     /// The tests in the logs of the `test` checks, one per run of `cargo test`, which this run wrote:
     /// one older than `start` is another run's, and fails the check.
     pub(crate) fn read(start: SystemTime) -> Fallible<Listed> {
-        let (tests, doctests) = (BTreeSet::new(), BTreeSet::new());
-        let mut listed = Listed { tests, doctests, packages: packages()? };
+        let (tests, doctests, blocks) = (BTreeSet::new(), BTreeSet::new(), BTreeSet::new());
+        let mut listed = Listed { tests, doctests, blocks, packages: packages()? };
         for tests in test_runs() {
             let path = state_dir()?.join(format!("logs/{}.log", tests.check));
             if std::fs::metadata(&path)?.modified()? < start {
@@ -60,6 +65,9 @@ impl Listed {
             {
                 let compile_fail = kind.ends_with(") - compile fail");
                 self.doctests.insert((file.to_string(), path.to_string(), compile_fail));
+                let (line, _) =
+                    kind.split_once(')').ok_or("a doctest's line that is never closed")?;
+                self.blocks.insert((joined(Path::new(""), file), line.parse()?));
             } else if let (Some((name, file)), Some(test)) = (&binary, line.strip_prefix("test "))
                 && let Some((path, _)) = test.split_once(" ... ")
             {
@@ -68,6 +76,11 @@ impl Listed {
             }
         }
         Ok(())
+    }
+
+    /// Whether a doctest of the block at `line` of `file` (from the root) ran.
+    pub(crate) fn ran_block(&self, file: &str, line: usize) -> bool {
+        self.blocks.contains(&(file.to_string(), line))
     }
 
     /// What is wrong with `reference` (`file.rs::module::name`, the file from the root), if it
@@ -142,10 +155,9 @@ fn packages() -> Fallible<Vec<(String, String)>> {
 }
 
 /// The test a guide's claim is tagged with, `<!-- test: file.rs::path -->`, in every markdown file:
-/// each is a test `cargo test` listed. And how many tags there are.
-pub(crate) fn claims(files: &[String], start: SystemTime) -> Fallible<(Found, usize)> {
+/// each is a test the runs of `cargo test` `listed`. And how many tags there are.
+pub(crate) fn claims(files: &[String], listed: &Listed) -> Fallible<(Found, usize)> {
     const TAG: &str = "<!-- test: ";
-    let listed = Listed::read(start)?;
     let mut found = Found::new();
     let mut tags = 0;
     for file in files.iter().filter(|file| has_extension(file, "md")) {

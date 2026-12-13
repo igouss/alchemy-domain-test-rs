@@ -20,12 +20,10 @@ pub(crate) use contexts::{EachSymbolicContext, MakeContext, SymbolicContext};
 pub use explore::{Limits, Unsupported};
 pub use proving::Prove;
 
-/// docs/proving-rules.md and docs/the-prover.md, compiled and run as doctests: each Rust block in
-/// them is a test of this module.
+/// docs/proving-rules.md, compiled and run as doctests: each Rust block in it is a test of this
+/// module.
 #[cfg(doctest)]
 mod guides {
-    #[doc = include_str!("../../../docs/the-prover.md")]
-    struct TheProver;
     #[doc = include_str!("../../../docs/proving-rules.md")]
     struct ProvingRules;
 }

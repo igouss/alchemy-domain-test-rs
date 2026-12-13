@@ -1,14 +1,14 @@
 # alchemy-domain-test
 
-Given/when/then stories and rule verification for event-sourced domain models, in Rust.
-A port of the testing framework of [`@alchemy.run/domain`](https://alchemy.run/domain) (`Story` and `Verify`),
-with the small domain kernel the stories need to run a model in memory. Beyond upstream, it specifies and verifies
-systems that are not event-sourced too, through a driver (see "Systems that are not event-sourced"). <!-- test: tests/stories/specs/both.rs::the_crud_bank_holds_every_story --> <!-- test: tests/verification/todo/invariants.rs::the_shortest_sequence_that_breaks_an_invariant_is_a_story -->
+Given / when / then stories and rule verification for event-sourced domain models, in Rust: a port of the
+testing framework of [`@alchemy.run/domain`](https://alchemy.run/domain) (`Story` and `Verify`), with the small
+domain kernel the stories need to run a model in memory. Beyond upstream, the same stories specify and verify
+systems that are not event-sourced, through a driver of the application itself. <!-- test: tests/stories/specs/both.rs::the_crud_bank_holds_every_story -->
 
-## A model
+## A model and a story
 
 Commands ask for a change, the aggregate decides it, and events record what happened. The example bank
-(`examples/bank`, the `bank-domain` crate the tests run), abridged:
+(`examples/bank`), abridged:
 
 ```rust
 use alchemy_domain_test::prelude::*;
@@ -29,12 +29,12 @@ pub enum AccountState { #[default] Unopened, Open(Open), Closed }
 #[derive(Clone, Debug, PartialEq, Message, Symbolic)]
 pub struct Open { pub customer_id: Str, pub owner: Str, pub balance: Int }
 
-#[derive(Block)]   // named once, by its type: `Account`, as streams (`Account/a-1`), reports and proofs name it
+#[derive(Block)]   // named once, by its type: `Account`
 pub struct Account;
 impl Aggregate for Account {
     type State = AccountState;
     type Event = AccountEvent;
-    type Commands = (OpenAccount, DepositMoney);   // what it decides: one command, (A, B, ..) up to six (nest for more), or ()
+    type Commands = (OpenAccount, DepositMoney);   // what it decides
     fn evolve(state: AccountState, event: &AccountEvent, _: &Envelope<'_>) -> AccountState {
         match (state, event) {
             (_, AccountEvent::AccountOpened { customer_id, owner, .. }) => {
@@ -94,8 +94,7 @@ impl Aggregate for Account {
 #     }
 # }
 
-// Its name is its tag; it is sent by CurrentActor (as upstream's middleware `provides`: sent without it, it
-// dies), refused with a DepositRejection, and replies a Balance. Left out: `()`, `Infallible` and `()`.
+// Sent by a CurrentActor: a story that has not provided one does not compile.
 #[derive(Clone, Debug, PartialEq, Message, Command, Symbolic)]
 #[command(context = CurrentActor, rejection = DepositRejection, reply = Balance)]
 pub struct DepositMoney { pub account_id: Str, pub amount: Cents }
@@ -122,102 +121,61 @@ pub fn bank() -> Result<Model, DefinitionError> {
         .aggregate(Account)
         .build()
 }
-# #[story]
+
+#[story]   // with #[test] over it, a test
+fn deposits_up_to_the_limit_into_ones_own_account() -> Result<(), DefinitionError> {
+    let account = Account::at("a-1");
+    Story::new()
+        .provide(CurrentActor::Customer("sam"))
+        .when(OpenAccount { account_id: "a-1", owner: "sam", tax_id: "tax-sam" })
+        .then(&account, [AccountEvent::AccountOpened { customer_id: "sam", owner: "sam", tax_id: "tax-sam" }])
+        .replied(Balance { balance: 0 })
+        .when(DepositMoney { account_id: "a-1", amount: 100 })
+        .then(&account, [AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }])
+        .replied(Balance { balance: 100 })
+        .when(DepositMoney { account_id: "a-1", amount: 20_000 })
+        .rejected(DepositRejection::TooLarge { max: 10_000 })
+        .provide(CurrentActor::Customer("kim"))
+        .when(DepositMoney { account_id: "a-1", amount: 5 })
+        .rejected(DepositRejection::NotOwner)
+        .check_on(&InMemory::new(bank()?));
+    Ok(())
+}
 # fn main() -> Result<(), DefinitionError> {
-#     let account = Account::at("a-1");
-#     Story::new()
-#         .provide(CurrentActor::Customer("sam"))
-#         .when(OpenAccount { account_id: "a-1", owner: "sam", tax_id: "tax-sam" })
-#         .then(&account, [AccountEvent::AccountOpened { customer_id: "sam", owner: "sam", tax_id: "tax-sam" }])
-#         .replied(Balance { balance: 0 })
-#         .when(DepositMoney { account_id: "a-1", amount: 100 })
-#         .then(&account, [AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }])
-#         .replied(Balance { balance: 100 })
-#         .when(DepositMoney { account_id: "a-1", amount: 20_000 })
-#         .rejected(DepositRejection::TooLarge { max: 10_000 })
-#         .provide(CurrentActor::Customer("kim"))
-#         .when(DepositMoney { account_id: "a-1", amount: 5 })
-#         .rejected(DepositRejection::NotOwner)
-#         .check_on(&InMemory::new(bank()?));
-#     Ok(())
+#     deposits_up_to_the_limit_into_ones_own_account()
 # }
 ```
 
-Balances and ids are `Int` and `Str`, this crate's values: they hold an `i64` and a string in a story, print as
-those do, and are symbolic while a prover runs the same code (see [Proving an aggregate's rules](docs/proving-rules.md)). <!-- test: src/symbolic/int.rs::tests::computes_and_compares_like_i64 --> <!-- test: tests/bank/reads.rs::a_read_fails_when_it_finds_other_than_nothing_or_a_state_it_expects --> <!-- test: tests/account_proof.rs::the_account_is_proved_as_far_as_it_holds --> <!-- test: tests/account_proof.rs::the_same_code_runs_concretely --> An amount is
-the bank's own `Cents`, an `Int` made from a `u32` (`#[symbolic(range = 0..=4_294_967_295)]`), so no command
-carries a negative one and a proof assumes none. <!-- test: tests/account_proof.rs::the_account_is_proved_as_far_as_it_holds --> A domain that is never proved can hold `i64` and `String` as well. <!-- test: tests/verification/decisions/deciding.rs::a_decisions_command_records_on_each_instance_replies_and_rejects -->
+A story fails on any event, rejection, external call or saga death that no step accounts for, so a story that
+passes has accounted for every outcome. A rule says what is always true: `Verify` searches sequences of commands
+for the shortest one that breaks it, and prints it as a story to paste into a test (see [Rules](docs/rules.md)).
 
-Glob the prelude, `use alchemy_domain_test::prelude::*;`, or name items from the crate's root and its modules. The
-prelude holds the root's items and none of its modules: what a domain crate and its tests write routinely, each
-trait with its derive, and `#[story]`, which writes a story's literals as their places' types. Everything else has
-one home, a module named for its concept, and is imported from there, a derive with its trait:
-`query::Query`, `stream::{Entry, Stream}`, `story::StoryFailure`, `verify::{Report, RuleId, Standing}`,
-`model::DefinitionProblem`, and so on. Every item has one path. The crate's documentation lists the root and the
-modules.
+Balances and ids are `Int` and `Str`, this crate's values: they hold an `i64` and a string in a story, and are
+symbolic while the prover runs the same code to prove the rules for every state and input (see
+[Proving an aggregate's rules](docs/proving-rules.md)). A domain that is never proved can hold `i64` and `String`. <!-- test: tests/account_proof.rs::the_same_code_runs_concretely -->
 
-Every block is named once, by its type, as its `Block::NAME`: the derive of a block that only declares names it
-(`#[derive(View)]`, `#[derive(Policy)]`, ..), and `#[derive(Block)]` names one whose trait is implemented by hand (an
-aggregate, a rewrite, a compaction); `name = ".."` keeps a stored name apart from the Rust name. <!-- test: tests/stories/failures/definitions.rs::a_declaration_lists_every_problem --> <!-- test: tests/stories/failures/definitions.rs::a_command_of_another_type_of_the_model_s_aggregate_name_fails_the_step --> A command's name
-is its tag (upstream's `_tag`), and a decision's is its command's, as upstream's is: the name reports, proofs and
-problems give it. <!-- test: src/dynamic/binding/tests/stories.rs::a_derived_message_tagged_apart_from_its_name_is_named_by_its_tag --> <!-- test: tests/verification/decisions/definition.rs::a_command_has_one_decider --> <!-- test: tests/verification/decisions/verifying.rs::verify_runs_a_decisions_command_like_any_other --> <!-- test: tests/account_proof.rs::the_account_is_proved_as_far_as_it_holds -->
-
-`build` checks the declaration and returns every problem in a `DefinitionError`, each a `DefinitionProblem` (its
-`Display` is the message). <!-- test: tests/stories/failures/definitions.rs::a_declaration_lists_every_problem --> <!-- test: src/definition/tests.rs::name_and_duplicate_problems_name_the_clash --> A name is one type: two
-aggregates, views, sagas, decisions or other blocks of one name are a problem, and so is a consumer (a view, a
-policy, a projection, a rewrite, a compaction) that names a source by a type other than the model's of that
-name. <!-- test: tests/stories/failures/definitions.rs::a_declaration_lists_every_problem --> <!-- test: tests/stories/failures/definitions.rs::a_name_is_one_type_and_one_stream_namespace --> <!-- test: tests/verification/decisions/definition.rs::a_command_has_one_decider --> <!-- test: tests/stories/failures/definitions.rs::a_view_s_source_is_the_model_s_block_of_its_type --> <!-- test: tests/stories/failures/definitions.rs::a_consumer_s_source_and_a_saga_s_name_are_the_model_s_one_type --> Aggregates and views share one namespace of streams (`name/id`), and a query is called beside them, the
-streams and the aggregates' commands, so a view, a stream or a query named like another of those is a problem
-(upstream's `DuplicateName`: `Two entities are named 'X'`), and no aggregate's or view's name may hold a `/`. <!-- test: tests/stories/failures/definitions.rs::a_name_is_one_type_and_one_stream_namespace --> A
-query waits for (`Query::waits_for`) only projections, views and streams of the model (upstream's `UnknownWait`). <!-- test: src/dynamic/binding/tests/checks.rs::a_query_waits_only_for_what_the_model_holds --> A command has one decider: the aggregate that lists it in
-its `type Commands`, or the decision whose command it is; two are upstream's `ImplementedTwice` (`Deposit is implemented by Account and by the decision Deposit`), and an aggregate that lists one twice is a problem too. <!-- test: tests/verification/decisions/definition.rs::a_command_has_one_decider --> <!-- test: tests/verification/decisions/definition.rs::an_aggregate_lists_a_command_once --> A command nothing in the model decides
-fails the step that sends it (`nothing in the model Bank decides C`), or ends the task that does with a defect. <!-- test: tests/stories/failures/definitions.rs::a_command_of_an_aggregate_the_model_lacks_fails_the_step --> A step, a command, or a saga an `Effects` call starts, that
-names a type the model does not hold under its name fails the step, or ends the task with a defect, rather than
-reading another type's data. <!-- test: tests/stories/failures/definitions.rs::a_command_of_another_type_of_the_model_s_aggregate_name_fails_the_step --> A read of such a type, or of a
-block the model does not hold, is refused with what it lacks (upstream gives a handler, a rule or a client only
-the model's blocks, so its read of another does not type-check). Through `Effects` (`state`, `view`, `entries`)
-it ends the policy's or the saga's task with a defect (`policy ReadsForeign ← MoneyDeposited (Account/a-1#2) died:
-the model Readers has a view AccountSummary of another type`), as a send of a command the model lacks does; a
-policy finds the model's own blocks. <!-- test: tests/stories/failures/reads.rs::a_policy_that_reads_what_the_model_does_not_hold_dies_of_it --> <!-- test: tests/stories/failures/reads.rs::a_policy_reads_the_model_s_own_blocks --> A
-`Host`'s typed read (`state`, `version`, `events`, `view`, `entries`) answers `NotInModel`. <!-- test: tests/platform/host/reads.rs::a_read_of_a_block_the_model_does_not_hold_is_refused --> Through a `World`,
-a model rule's or a query handler's, the read finds nothing, and what read it dies of it: `Verify` stops with the rule's death (`the rule
-Readers.NoTwinState read what the model does not hold: the model Readers has an aggregate Account of another
-type`), and the query dies (`AccountGlance died: the model Blind has no view AccountHolder`). <!-- test: tests/stories/failures/reads.rs::a_rule_that_reads_what_the_model_does_not_hold_dies_of_it --> <!-- test: tests/runs/saga_runs.rs::a_rule_that_reads_a_run_of_another_saga_of_its_name_dies --> <!-- test: tests/bank/asks.rs::a_query_whose_handler_reads_a_view_the_model_does_not_hold_dies_of_it -->
+`use alchemy_domain_test::prelude::*;` brings the crate's root: what a domain crate and its tests write
+routinely. Everything else has one home, a module named for its concept.
 
 ## Features
 
-- `derive` (on by default): `#[derive(Message)]`, `#[derive(Symbolic)]`, `#[derive(Block)]` and the derives of the
-  blocks that only declare, and `#[story]`.
-- `prove`: the prover, `prove::Prove`, which `Verify::prove` takes: it runs the domain's own code
-  symbolically, with z3 (see [Proving an aggregate's rules](docs/proving-rules.md) and [The prover](docs/the-prover.md)).
-  It needs `panic = "unwind"`, the default (under `panic = "abort"` it does not compile), and a target z3 publishes
-  a prebuilt library for: Linux (glibc), macOS or Windows, on x86-64 or arm64; not wasm32. Its first build
-  downloads that library (about 67 MB), so docs.rs, which builds offline, does not document it.
-- `wasm`: the JavaScript binding that [wasm/](wasm/README.md) builds into an npm package, which runs upstream's own
+- `derive` (on by default): the derives, and `#[story]`.
+- `prove`: the prover, which runs the domain's own code symbolically with z3. It downloads a prebuilt z3 as it
+  builds, needs `panic = "unwind"`, and builds on Linux (glibc), macOS and Windows, on x86-64 or arm64.
+- `wasm`: the JavaScript binding [wasm/](wasm/README.md) builds into an npm package, which runs upstream's own
   tests against this runtime. It is not a Rust API.
 
 ## Guide
 
-- [Stories](docs/stories.md)
-- [Steps, orders and reports](docs/story-steps-orders-and-reports.md)
+- [Stories](docs/stories.md): steps, the orders a story runs, what a failure prints
+- [Rules](docs/rules.md): what `Verify` searches, and enforcing invariants
+- [Proving an aggregate's rules](docs/proving-rules.md): the prover
 - [Policies, sagas, external systems](docs/policies-sagas-external-systems.md)
-- [Views](docs/views.md)
-- [Decisions](docs/decisions.md)
-- [Projections and streams](docs/projections-and-streams.md)
-- [Queries](docs/queries.md)
-- [Rewrites and compactions](docs/rewrites-and-compactions.md)
-- [Sealed values and the vault](docs/sealed-values-and-the-vault.md)
-- [Telemetry](docs/telemetry.md)
-- [Spans the runtime does not open](docs/spans-the-runtime-does-not-open.md)
-- [Rules](docs/rules.md)
-- [Proving an aggregate's rules](docs/proving-rules.md)
-- [The prover](docs/the-prover.md)
+- [Views](docs/views.md), [Decisions](docs/decisions.md), [Projections and streams](docs/projections-and-streams.md), [Queries](docs/queries.md)
+- [Rewrites and compactions](docs/rewrites-and-compactions.md), [Sealed values and the vault](docs/sealed-values-and-the-vault.md)
+- [Telemetry](docs/telemetry.md), [Spans the runtime does not open](docs/spans-the-runtime-does-not-open.md)
 - [Running a model outside a story](docs/running-a-model-outside-a-story.md)
-- [Systems that are not event-sourced](docs/systems-that-are-not-event-sourced.md)
-- [Verifying a driver](docs/verifying-a-driver.md)
-- [Conventions](docs/conventions.md)
-- [What is not ported](docs/what-is-not-ported.md)
-- [Differences from upstream](docs/differences-from-upstream.md)
-- [Beyond upstream](docs/beyond-upstream.md)
-- [Notes](docs/notes.md)
+- [Systems that are not event-sourced](docs/systems-that-are-not-event-sourced.md): drivers, and verifying one
+- [Conventions](docs/conventions.md), [Notes](docs/notes.md)
+- Against upstream: [What is not ported](docs/what-is-not-ported.md), [Differences](docs/differences-from-upstream.md), [Beyond upstream](docs/beyond-upstream.md)
 - [Contributing: the one gate and its pre-commit hook](CONTRIBUTING.md)

@@ -4,6 +4,7 @@
 use crate::expected::{self, Expected};
 use crate::process::{cargo, command, logged};
 use crate::rules::{self, Found};
+use crate::traced::Listed;
 use crate::tree::{Snapshot, mark_passed};
 use crate::{
     Fallible, Tier, api, derived, docs, refusals, say, target_dir, traced, upstream, wasm,
@@ -95,15 +96,31 @@ fn check(tier: Tier, gate: &mut Gate) -> Fallible<()> {
             outcome
         }),
     )?;
-    gate.record("doc-blocks", docs::blocks(&files).map(|found| Outcome::found(found, "SOUND")))?;
+    gate.record(
+        "guide-sizes",
+        docs::sizes(&files).map(|(found, under, guides)| {
+            let mut outcome = counted(found, guides, "guides", "SOUND");
+            outcome.problems.extend(under);
+            outcome
+        }),
+    )?;
     gate.record("fmt", plain("fmt", ["fmt", "--all", "--check"]))?;
     for tests in test_runs() {
         gate.record(&tests.check, cargo([]).and_then(|cargo| test(&tests, cargo)))?;
     }
     gate.record("refusals", refused())?;
+    let listed = Listed::read(started).map_err(|error| error.to_string());
+    let listed = || -> Fallible<&Listed> { listed.as_ref().map_err(|error| error.as_str().into()) };
+    gate.record(
+        "doc-blocks",
+        listed()
+            .and_then(|listed| docs::blocks(&files, listed))
+            .map(|(found, rust)| counted(found, rust, "rust", "SOUND")),
+    )?;
     gate.record(
         "claims",
-        traced::claims(&files, started)
+        listed()
+            .and_then(|listed| traced::claims(&files, listed))
             .map(|(found, tags)| counted(found, tags, "tags", "RESIDUE")),
     )?;
     for features in &FEATURES {

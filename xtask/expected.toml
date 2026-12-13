@@ -1,15 +1,15 @@
-# The numbers `cargo xtask gates` holds a run to, exactly: the tests that pass with each set of
-# features, the size of each published crate's public API (the fast tier), and the wasm smoke test's
-# and the conformance run's counts (the full tier). A change to one is a change to this file, by
-# hand, in the same commit.
+# The numbers `cargo xtask gates` holds a run to: the tests that pass with each set of features, the
+# size of each published crate's public API and the most bytes each guide holds (the fast tier), and
+# the wasm smoke test's and the conformance run's counts (the full tier). A change to one is a change
+# to this file, by hand, in the same commit.
 
 # The tests that pass with the default features, and with the prover's (`--features prove`): its
 # tests need it; and the main crate's unit tests with its feature `wasm`: those of what only the
 # binding needs. The same tests pass on the oldest toolchain the crates support (`test-msrv`,
 # `test-msrv-prove`): `default` and `prove` pin those runs too.
 [tests]
-default = 733
-prove = 810
+default = 731
+prove = 808
 wasm = 131
 
 # Each listing's snapshot in xtask/public-api/: its lines, the prelude's left out (they repeat the
@@ -42,3 +42,48 @@ passed = 250
 ran_on_wasm = 153
 failed = 1
 skipped = 2
+
+# Each guide's size in bytes (xtask/README.md says which files are guides): a guide holds what the
+# code cannot say, so one that grows raises its pin here, by hand, in the same commit; one that shrinks
+# passes, and the gate says to lower its pin.
+[guides]
+"CONTRIBUTING.md" = 5849
+"README.md" = 9487
+"conformance/README.md" = 5240
+"docs/beyond-upstream.md" = 2527
+"docs/conventions.md" = 5580
+"docs/decisions.md" = 4915
+"docs/differences-from-upstream.md" = 1892
+"docs/not-ported-not-applicable.md" = 3094
+"docs/not-ported-planned.md" = 10252
+"docs/not-ported-rust-idioms.md" = 3507
+"docs/notes.md" = 2538
+"docs/policies-sagas-external-systems.md" = 7286
+"docs/projections-and-streams.md" = 8999
+"docs/prover/decisions-not-ported.md" = 1801
+"docs/prover/design-of-the-explorer.md" = 4512
+"docs/prover/how-it-relates-to-verify.md" = 3947
+"docs/prover/limits-and-soundness.md" = 1305
+"docs/prover/lock-files.md" = 4492
+"docs/prover/measured-timings.md" = 996
+"docs/prover/short-of-upstreams-prover.md" = 2046
+"docs/prover/tests.md" = 3761
+"docs/prover/upstreams-verify-tests-classified.md" = 9982
+"docs/prover/verdicts-compared-with-upstream.md" = 1078
+"docs/prover/what-a-proof-assumes.md" = 2332
+"docs/prover/where-the-commands-come-from.md" = 369
+"docs/proving-rules.md" = 7520
+"docs/queries.md" = 7307
+"docs/rewrites-and-compactions.md" = 5105
+"docs/rules.md" = 5054
+"docs/running-a-model-outside-a-story.md" = 3336
+"docs/sealed-values-and-the-vault.md" = 5796
+"docs/spans-the-runtime-does-not-open.md" = 5000
+"docs/stories.md" = 6179
+"docs/systems-that-are-not-event-sourced.md" = 11363
+"docs/telemetry.md" = 3240
+"docs/views.md" = 6285
+"docs/what-is-not-ported.md" = 2324
+"wasm/README.md" = 4131
+"xtask/README.md" = 5991
+"xtask/traced.md" = 4549

@@ -2,13 +2,10 @@ Up: [What is not ported](what-is-not-ported.md)
 
 ## Planned
 
-What upstream has, checked at its HEAD, that would make a DDD test better and is not ported yet, in the order it
-is planned: what runs first, then `Verify`, then the prover. Each is a feature to build, not a shortcut taken
-in what is ported. The prover's are also in
-[docs/prover/short-of-upstreams-prover.md](prover/short-of-upstreams-prover.md).
-
-Each section is a step of the plan, named in its heading before the colon. `cargo xtask gates full` counts the
-cases each step holds ([xtask/traced.md](../xtask/traced.md)).
+What upstream has that would make a DDD test better and is not ported yet, in the order it is planned: what
+runs first, then `Verify`, then the prover. Each is a feature to build, not a shortcut taken in what is ported.
+Each section is a step of the plan, named in its heading before the colon; `cargo xtask gates full` counts the
+upstream cases each step holds ([xtask/traced.md](../xtask/traced.md)).
 
 ### P2b: A rule over what a projection was given
 
@@ -17,33 +14,22 @@ views, what they emitted and streams, not a projection's inputs.
 
 ### P3: Reads that catch up
 
-Here a story's reads are always caught up, and a view applies each event as it commits: `atLeast` (a story's
-reads are always caught up; `waitsFor` is declared and checked, and waits for nothing), and a command's
-`strong` consistency, which only matters to a view that lags: a view folds each event as it commits, so no read
-times out (`ConsistencyTimeout`). A projection's `batch` hands the handler up to `size` inputs of one key at
-once (Projection.ts `Options`). In upstream's story (manual `InMemory`, InMemory.ts `process`) `wait` never
-applies: a probe with `size: 100` saw a `given` of three events reach the handler as one batch of 3, and each
-event a `when` commits as a batch of 1, two events of one command included (sizes `[3, 1, 1, 1]`). The runtime
-hands every input over as its event commits, so a story differs only in the `given`, which it hands over one
-input at a time. <!-- test: tests/platform/telemetry/projections.rs::a_projection_batch_links_to_the_commits_it_handles --> Porting it takes a handler over a batch, which may mix sources, where the typed API has one
-`Projects<S>` impl per source; and the telemetry of batches of several inputs (each projection input is a batch
-of one, so `domain.correlation_id` is always set and `domain.batch` is 1). And `caughtUp`.
+Here a view applies each event as it commits, so a read never lags: `atLeast` (a story's reads are always caught
+up), `waitsFor` is declared and checked, and waits for nothing, and a command's `strong` consistency only matters
+to a view that lags, where a view folds each event as it commits. A projection's `batch` hands the handler up to
+`size` inputs of one key at once (Projection.ts `Options`); here each input is handed over as its event commits. <!-- test: tests/platform/telemetry/projections.rs::a_projection_batch_links_to_the_commits_it_handles --> Porting it takes a handler over a batch, which may mix sources, where the typed API has one
+`Projects<S>` impl per source, and the telemetry of batches of several inputs. And `caughtUp`.
 
 ### P4: A consumer behind its history, and live and listed reads
 
 Upstream's in-memory platform outlives the models deployed on it, and a view or a projection added after its
-history catches up on it (CatchUp.ts): it folds the events recorded before it, many instances' in time order,
-receives what commits meanwhile after its history, says when its history is complete, and no policy acts on what
-it replays. And a consumer behind the history a rewrite or a compaction changes (Rewrite.test.ts's "a consumer
-behind" and "a key still reading its history"). Here a story's or a host's store is built afresh and never handed
-to another model, so no consumer is ever behind.
+history catches up on it (CatchUp.ts), with no policy acting on what it replays; and a consumer behind the history
+a rewrite or a compaction changes (Rewrite.test.ts). Here a story's or a host's store is built afresh and never
+handed to another model, so no consumer is ever behind.
 
 Of views, a client's live reads, `watch` (a key's state as it changes), `events` and `list` (the events it
 emitted, as a feed or a page), and `snapshot` (a key's state with the cursor it is valid at and the fact it
-reflects); of streams, `watch` and `events` (a key's entries as they are appended) and a page of `list`. A
-client reads a key's state now (`Host::view_as`, a story's `read`), judged by the view's validator in the mode
-`get` alone, and lists every entry of a stream (`Host::entries_as`, judged in the mode `list`); a story checks
-what a key emitted (`emitted`), unjudged. A read's `where` filter.
+reflects); of streams, `watch`, `events` and a page of `list`. A read's `where` filter.
 
 ### P-predict: A client's prediction
 
@@ -107,7 +93,7 @@ An aggregate's invariants and transitions are proved (see [Proving an aggregate'
 decisions: upstream's `Prove.decision` proves that a decision keeps the rules of every aggregate it reads, and
 its own. A decision's command is checked by the search like any other, its own `transitions` are checked on
 every step that records (`Unproved::Decision`), and an aggregate a decision reads keeps its rules unproved
-(`Gap::Decision`). [The prover](the-prover.md) says what porting it takes.
+(`Gap::Decision`). [Decisions: not ported](prover/decisions-not-ported.md) says what porting it takes.
 
 ### P10: Rewrites and compactions proved
 

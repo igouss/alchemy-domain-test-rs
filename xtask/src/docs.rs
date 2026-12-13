@@ -1,9 +1,10 @@
-//! The check of the markdown's code blocks: each names its language, each Rust block runs as a
-//! doctest, and each guide, and each file with a Rust block, is included where rustdoc runs them.
+//! The checks of the guides: each one's size held to its pin, each code block names its
+//! language, and each Rust block ran as a doctest.
 
+use crate::expected::{self, Expected};
 use crate::rules::{Found, has_extension};
+use crate::traced::Listed;
 use crate::{Fallible, root};
-use std::collections::BTreeSet;
 use std::path::{Component, Path, PathBuf};
 
 /// The words rustdoc reads in a code block's info string as Rust, or as how to test it.
@@ -26,15 +27,26 @@ fn not_run(word: &str) -> bool {
     matches!(word, "ignore" | "no_run") || word.starts_with("ignore-")
 }
 
-/// Every markdown file's code blocks name their language, and no Rust block is kept from running.
-/// Each file with a Rust block, and each guide under `docs/`, is the doc of an item through
-/// `#[doc = include_str!(..)]`, so that `cargo test` runs its blocks.
-pub(crate) fn blocks(files: &[String]) -> Fallible<Found> {
-    let included = included(files)?;
+/// Whether rustdoc reads a block whose info string holds `words` as Rust: they name `rust`, or
+/// they are all rustdoc's (an error code, `E0277`, among them).
+fn is_rust(words: &[&str]) -> bool {
+    let rustdoc = |word: &&str| {
+        let code = word
+            .strip_prefix('E')
+            .is_some_and(|n| n.len() == 4 && n.bytes().all(|b| b.is_ascii_digit()));
+        RUSTDOC_WORDS.contains(word) || word.starts_with("ignore-") || code
+    };
+    words.contains(&"rust") || words.iter().all(rustdoc)
+}
+
+/// Every markdown file's code blocks name their language, no Rust block is kept from running, and
+/// each Rust block is a doctest the runs of `cargo test` `listed`, by its file and line in their
+/// logs. And how many Rust blocks there are.
+pub(crate) fn blocks(files: &[String], listed: &Listed) -> Fallible<(Found, usize)> {
     let mut found = Found::new();
+    let mut rust = 0;
     for file in files.iter().filter(|file| has_extension(file, "md")) {
         let text = std::fs::read_to_string(root()?.join(file))?;
-        let mut rust = false;
         for (line, info) in openings(&text) {
             let words: Vec<&str> = info
                 .split(|c: char| c == ',' || c.is_whitespace())
@@ -42,26 +54,75 @@ pub(crate) fn blocks(files: &[String]) -> Fallible<Found> {
                 .collect();
             if words.is_empty() {
                 found.push(format!("{file}:{line}: a code block that names no language"));
-                continue;
-            }
-            let is_rust = words
-                .iter()
-                .all(|word| RUSTDOC_WORDS.contains(word) || word.starts_with("ignore-"));
-            if is_rust {
-                rust = true;
+            } else if is_rust(&words) {
+                rust += 1;
                 if let Some(word) = words.iter().find(|word| not_run(word)) {
                     found.push(format!(
                         "{file}:{line}: a Rust block marked {word}, which never runs"
                     ));
+                } else if !listed.ran_block(file, line) {
+                    found.push(format!(
+                        "{file}:{line}: a Rust block no doctest ran: make the file an item's doc, \
+                         `#[doc = include_str!(..)]` under `cfg(doctest)`"
+                    ));
                 }
             }
         }
-        let guide = Path::new(file).parent() == Some(Path::new("docs"));
-        if (rust || guide) && !included.contains(file) {
-            found.push(format!("{file}: no item's doc includes it, so no doctest runs its blocks"));
+    }
+    Ok((found, rust))
+}
+
+/// The table of `xtask/expected.toml` that pins each guide's size, in bytes.
+const SIZES: &str = "guides";
+
+/// The guides outside the directories of guides.
+const GUIDES: [&str; 6] = [
+    "README.md",
+    "CONTRIBUTING.md",
+    "wasm/README.md",
+    "xtask/README.md",
+    "xtask/traced.md",
+    "conformance/README.md",
+];
+
+/// The directories each markdown page of which is a guide.
+const GUIDE_DIRS: [&str; 2] = ["docs", "docs/prover"];
+
+fn is_guide(file: &str) -> bool {
+    let in_dir =
+        Path::new(file).parent().is_some_and(|dir| GUIDE_DIRS.iter().any(|d| dir == Path::new(d)));
+    GUIDES.contains(&file) || (in_dir && has_extension(file, "md"))
+}
+
+/// Each guide is at most the bytes its pin in `[guides]` says, each has a pin, and each pin is
+/// a guide's: what fails that, then each guide under its pin, and how many guides there are.
+pub(crate) fn sizes(files: &[String]) -> Fallible<(Found, Found, usize)> {
+    let pins = Expected::read()?.table(SIZES)?;
+    let guides: Vec<&str> =
+        files.iter().map(String::as_str).filter(|file| is_guide(file)).collect();
+    let (mut found, mut under) = (Found::new(), Found::new());
+    let path = expected::PATH;
+    for guide in &guides {
+        let bytes = i64::try_from(std::fs::metadata(root()?.join(guide))?.len())?;
+        match pins.get(*guide) {
+            None => found.push(format!(
+                "{guide} is {bytes} bytes and has no pin: a new guide adds one to [{SIZES}] in {path}, in \
+                 the same commit"
+            )),
+            Some(&pin) if bytes > pin => found.push(format!(
+                "{guide} is {bytes} bytes, pinned {pin}: a guide that grows raises its pin in {path}, in \
+                 the same commit"
+            )),
+            Some(&pin) if bytes < pin => {
+                under.push(format!("{guide} is {bytes} bytes, pinned {pin}: lower its pin"));
+            }
+            Some(_) => {}
         }
     }
-    Ok(found)
+    for pinned in pins.keys().filter(|pinned| !guides.contains(&pinned.as_str())) {
+        found.push(format!("{SIZES}.\"{pinned}\" in {path} pins no guide: take it out"));
+    }
+    Ok((found, under, guides.len()))
 }
 
 /// The line number and the info string of each code block's opening fence.
@@ -91,24 +152,6 @@ fn openings(text: &str) -> Vec<(usize, &str)> {
         }
     }
     found
-}
-
-/// The files a `.rs` file makes the doc of an item, with `doc = include_str!("..")`, as paths from
-/// the root.
-fn included(files: &[String]) -> Fallible<BTreeSet<String>> {
-    const ATTRIBUTE: &str = "doc = include_str!(\"";
-    let mut included = BTreeSet::new();
-    for file in files.iter().filter(|file| has_extension(file, "rs")) {
-        let text = std::fs::read_to_string(root()?.join(file))?;
-        let dir = Path::new(file).parent().unwrap_or(Path::new(""));
-        for (_, after) in
-            text.match_indices(ATTRIBUTE).map(|(at, _)| text.split_at(at + ATTRIBUTE.len()))
-        {
-            let Some((path, _)) = after.split_once('"') else { continue };
-            included.insert(joined(dir, path));
-        }
-    }
-    Ok(included)
 }
 
 /// `path` taken from `dir`, its `..` and `.` resolved, written with `/`.

@@ -2,9 +2,9 @@ Up: [README.md](../README.md)
 
 ## Stories
 
-A story is given/when/then over the real model, in memory. Policies, sagas and views run for real. <!-- test: tests/stories/story/steps.rs::decides_evolves_replies_and_projects --> <!-- test: tests/stories/story/steps.rs::routes_one_event_to_two_keys_each_with_its_own_handlers --> <!-- test: tests/runs/saga_compensations/transfers.rs::a_policy_starts_a_saga_that_debits_and_credits -->
-It fails on any event, rejection, external call or saga defect it does not account for, so a passing story
-has accounted for every outcome. <!-- test: tests/stories/story/reports.rs::fails_on_a_committed_event_no_step_asserts --> <!-- test: tests/stories/story/steps.rs::fails_on_an_unasserted_rejection --> <!-- test: tests/stories/story/calls.rs::fails_on_an_unanswered_external_system_call --> <!-- test: tests/stories/orders/defects.rs::a_saga_that_dies_must_be_asserted --> A story is a function; with `#[test]` above it, a test:
+A story is given / when / then over the real model, in memory: policies, sagas and views run for real. It fails
+on any event, rejection, external call or saga death that no step accounts for, so a story that passes has
+accounted for every outcome, not only the ones it names. <!-- test: tests/stories/story/reports.rs::fails_on_a_committed_event_no_step_asserts --> <!-- test: tests/stories/story/steps.rs::fails_on_an_unasserted_rejection --> <!-- test: tests/stories/story/calls.rs::fails_on_an_unanswered_external_system_call --> <!-- test: tests/stories/orders/defects.rs::a_saga_that_dies_must_be_asserted --> A story is a value; with `#[test]` over its function, a test:
 
 ```rust
 # use alchemy_domain_test::DefinitionError;
@@ -32,63 +32,58 @@ fn deposits_and_replies_with_the_balance() -> Result<(), DefinitionError> {
 # }
 ```
 
-A story carries what it was provided last, and its type says so (`Story<BlackBox, (), CurrentActor>`): a step that
-sends, asks or reads what declares a request context the story does not carry is a compile error, each such step
-takes what it declares from what the story carries, and a step group that provides says it in its return type
-(see `provide` and `with` in [the steps](story-steps-orders-and-reports.md)). <!-- test: src/story/typed/environment.rs - story::typed::environment::Story<R,L,X>::provide (compile fail) -->
+### What the types hold
 
-### Bare literals: `#[story]`
+A story carries the request context it was provided last, in its type (`Story<BlackBox, (), CurrentActor>`). A
+step that sends, asks or reads what declares a context the story does not carry is a compile error, so a story
+cannot forget who is acting. <!-- test: src/story/typed/environment.rs - story::typed::environment::Story<R,L,X>::provide (compile fail) -->
+`rejected` and `replied` take only the last `when`'s rejection and reply types. A group of steps written once
+for many stories is a function over a story (`.with(as_sam)`), and says in its return type what it provides.
 
-Under `#[story]` a story writes its literals bare, as upstream's do. <!-- test: tests/stories/literals/rules.rs::fields_nested_values_variants_and_constructors --> A literal in a struct literal's field or
-in a constructor's argument (`Some("sam")`, `CurrentActor::Customer("sam")`), or in an array, tuple or `vec![..]`
-there, becomes the type that place declares, through `Literal`: an `Int` takes
-any `i64`, a `Str`, a `String` or a `Redacted<Str>` a string, an integer type an integer, a `Timestamp` its
-RFC 3339 text or a date (`"2026-01-02T09:00:00Z"`, as its `Debug` prints it; text that is no time panics, naming it), and so do a `Defect` (its message, as in `SagaStatus::Died("the line dropped")`), a block's
-`Name` and a recorded span's `AttributeValue`. <!-- test: tests/stories/literals/rules.rs::every_kind_of_field --> <!-- test: tests/stories/literals/rules.rs::constructors_anywhere_and_function_arguments_left_alone --> <!-- test: tests/stories/literals/rules.rs::a_str_and_a_time_from_its_rfc_3339_text_or_a_date --> <!-- test: src/time/timestamp.rs::tests::a_literal_that_is_not_a_time_panics_naming_it --> <!-- test: tests/runs/saga_runs.rs::a_died_run_carries_its_defect --> <!-- test: tests/bank/views.rs::a_view_lists_each_source_once_and_is_registered_once --> <!-- test: tests/platform/telemetry/projections.rs::a_projection_batch_links_to_the_commits_it_handles --> An array there is written as the collection its place declares:
-an array, or a `Vec` (`Page { entries: [..], cursor: None }`), as `Debug` prints one; an
-array behind a `&` or in a `vec![..]` stays one. <!-- test: tests/stories/literals/rules.rs::every_kind_of_field --> <!-- test: tests/stories/literals/todo.rs::a_page_a_story_expects_pastes_back --> <!-- test: tests/stories/literals/rules.rs::an_array_behind_a_reference_or_in_a_vec_stays_an_array --> Function and method arguments (`Account::at("a-1")`), patterns, consts and suffixed literals (`5_u8`) are left as written, and a literal
-its place cannot take is an error on the literal (``a literal `&str` cannot be a `Int` ``). <!-- test: tests/stories/literals/rules.rs::constructors_anywhere_and_function_arguments_left_alone --> <!-- test: tests/stories/literals/rules.rs::patterns_are_left_as_written --> <!-- test: tests/stories/literals/rules.rs::const_contexts_are_left_as_written --> <!-- test: tests/stories/literals/rules.rs::a_suffixed_literal_keeps_the_type_its_suffix_says --> `#[story]` only
-rewrites, so a test is `#[test] #[story]`; it also goes on a helper, an impl, an inline module or a doc test's `main`. <!-- test: tests/stories/literals/placements.rs::a_helper_and_an_impl --> <!-- test: tests/stories/literals/placements.rs::inline::in_an_inline_module --> <!-- test: tests/stories/literals/placements.rs::story_before_test -->
-Every story in this guide is written so; its snippets leave out the attributed fn around their steps.
+A story of what a client sees (commands, replies, queries, the clock) runs on any driver: the model in memory,
+or an application through its own ports. A step that looks inside the model (history, events, state, views,
+calls, sagas) makes it a story only `InMemory` runs, and the compiler says so. See
+[Systems that are not event-sourced](systems-that-are-not-event-sourced.md).
+
+### Literals: `#[story]`
+
+Under `#[story]` a story writes its literals bare: a literal in a field or a constructor's
+argument becomes the type that place declares (`"sam"` a `Str`, `"2026-01-02T09:00:00Z"` a `Timestamp`).
+`#[story]` only rewrites literals, so a test is `#[test] #[story]`. Every snippet in these guides is written so. <!-- test: tests/stories/literals/rules.rs::fields_nested_values_variants_and_constructors -->
+
+### Every order that can matter
+
+When several units of concurrent work are ready at once (policies reacting, saga steps, scheduled commands
+falling due) and **conflict**, the story runs once per order, and every run must pass. Two units conflict when
+one writes what the other reads or writes; units that do not conflict commute, and one order covers them. <!-- test: tests/stories/orders/ordering.rs::a_story_runs_each_order_of_two_writers_to_one_stream --> <!-- test: tests/runs/conflicts.rs::units_that_only_read_the_same_stream_commute -->
+Reads count as well as writes: a command refused in one order and accepted in another is tried both ways. <!-- test: tests/runs/conflicts.rs::a_command_refused_in_one_order_is_accepted_in_another -->
+When the model does not order some events, `any_order` and `in_order` group them inside a `then`. A failure in
+another order says which unit ran before which. <!-- test: tests/stories/orders/ordering.rs::an_outcome_that_depends_on_the_order_fails_in_the_order_that_changes_it -->
+
+### What a failure prints
+
+The whole story, step by step, with the events so far. Values print with `{:?}`, and a `Redacted` field prints
+`<redacted>` but compares by value: <!-- test: tests/stories/story/reports.rs::a_failed_then_reports_every_step_and_the_events_so_far --> <!-- test: tests/stories/failures/reports.rs::a_report_never_prints_a_redacted_value -->
+
+```text
+Then: on Account/a-1
+  expected [MoneyWithdrawn { amount: 30, balance_after: 60 }]
+  actual   [MoneyWithdrawn { amount: 30, balance_after: 70 }]
+
+  ✓ 1 Given      Account/a-1: AccountOpened { customer_id: "sam", owner: "sam", tax_id: <redacted> }, MoneyDe…
+  ✓ 2 When       WithdrawMoney { account_id: "a-1", amount: 30 }
+  ✗ 3 Then       Account/a-1: expected MoneyWithdrawn { amount: 30, balance_after: 60 }
+                              got      MoneyWithdrawn { amount: 30, balance_after: 70 }
+  events so far
+    Account/a-1: AccountOpened → MoneyDeposited → MoneyWithdrawn
+```
 
 ### A printed story pastes and runs
 
-A story `Verify` prints (over a model or a driver), the story of a prover's counterexample, and a story's own
-`Display` (a `Story` written back as its steps) are story code: pasted into a `#[test] #[story]`
-fn with the driver added (`.check_on(&model)`, and a `let` for a stream's `Ref` if you like), they compile and
-run. <!-- test: tests/stories/specs/reports.rs::a_story_written_back_pastes_and_fails_the_same_way --> <!-- test: tests/stories/orders/verifying.rs::verify_finds_the_sequence_that_breaks_a_rule --> <!-- test: tests/verification/todo/conformance.rs::the_shortest_divergence_from_the_model_is_a_story_of_what_the_model_answers --> <!-- test: tests/rules/clock.rs::a_counterexample_whose_values_hold_a_time_pastes_into_a_story --> Each value is its `Debug` text, which `#[story]` reads as written. <!-- test: tests/stories/specs/reports.rs::a_story_writes_itself_back_as_its_steps --> <!-- test: tests/stories/specs/reports.rs::a_story_written_back_pastes_and_fails_the_same_way --> What only code can say is a comment: the state a prover's counterexample starts from (`// from ..`, which a
-history has to reach), a death (`// dies: ..`), a check a step's code holds (`/* a check */`), and, in a
-story's `Display`, a step that looks inside the model, but for those a story `Verify` prints has. <!-- test: src/story/script/tests.rs::each_step_prints_as_the_code_of_a_story --> <!-- test: src/verify/tests/prover_deaths.rs::a_command_that_dies_is_shown_and_does_not_fail_the_verification_by_default --> <!-- test: tests/stories/specs/reports.rs::a_story_writes_itself_back_as_its_steps --> <!-- test: tests/stories/specs/reports.rs::a_step_verify_prints_is_code_and_one_it_does_not_is_a_comment --> One
-printer writes both: a typed story's `.when` (and a `.rejected(..)` after it), `.provide`, `.clock`, a `.then` of
-events (`.then_nothing` of none) and an answer (`.succeed::<Op>(..)`, `.fail::<Op>(..)`) are written as `Verify` prints them, so a printed story,
-pasted, writes itself back as it printed, line for line. <!-- test: tests/stories/orders/verifying.rs::verify_finds_the_sequence_that_breaks_a_rule --> <!-- test: tests/verification/upstream/verify.rs::a_command_refused_on_the_way_prints_with_its_rejection --> A call is
-`.call::<Op>(expected)`, its arguments or a pattern of some of them (upstream's `Story.call(op, partialArgs)`): one
-`Verify` prints is written back as it is, <!-- test: tests/stories/orders/verifying.rs::the_story_of_a_sequence_shows_each_event_that_stayed_once --> and a pattern as its `Debug` form. <!-- test: tests/stories/specs/reports.rs::a_step_verify_prints_is_code_and_one_it_does_not_is_a_comment --> A call `call_as` names stays a comment, and so do a `.then`
-with `any_order` or `in_order` groups, a `.given`, and an answer to a call `call_as` names. <!-- test: tests/stories/specs/reports.rs::a_step_verify_prints_is_code_and_one_it_does_not_is_a_comment --> The text cannot carry two things. `Debug` writes an enum's
-variant without its enum, so the pasted story needs the variants in scope (`use AccountEvent::*`). <!-- test: tests/stories/specs/reports.rs::a_story_written_back_pastes_and_fails_the_same_way --> And
-`#[story]` reads a literal in a field or a constructor's argument, not one that is a whole method argument, so an
-event, reply or answer that prints as a bare literal of one of this crate's types (an `Int` event's `[-1]`) is
-written as that type (`[Int::new(-1)]`). <!-- test: tests/rules/clock.rs::a_rule_broken_at_some_times_only_is_violated_at_a_time_the_printed_story_reproduces --> <!-- test: tests/stories/literals/rules.rs::constructors_anywhere_and_function_arguments_left_alone --> A redacted value prints `<redacted>`, never its value. <!-- test: tests/stories/specs/reports.rs::a_story_never_prints_a_redacted_answer_but_compares_it --> The story `Verify` prints provides the request contexts each command
-was sent with before it, as one value (`.provide(..)`: one alone, or their tuple), where the story does not carry
-them so already, and no value no step is sent with. <!-- test: tests/stories/story/services.rs::verify_tries_each_value_of_a_context_and_its_story_provides_each --> <!-- test: src/verify/tests/driver_contexts.rs::the_first_value_of_each_context_is_provided_as_one_value_when_the_story_starts --> <!-- test: tests/stories/story/carriers.rs::verify_provides_a_command_its_two_contexts_as_one_value --> <!-- test: src/verify/tests/driver_contexts.rs::an_act_whose_command_declares_two_contexts_is_provided_both_as_one_value -->
-
-`evolve` gets each event's `Envelope`: its instance, stream, number on the stream, commit time (`at()`),
-command id and correlation id (the flow it belongs to: see "Telemetry"), as upstream's does, for state kept by commit time (a daily limit, say). <!-- test: tests/runs/commit_time.rs::evolve_keeps_state_by_the_commit_time --> <!-- test: tests/runs/commit_time.rs::evolve_sees_the_command_and_the_flow_its_event_was_committed_in --> In a proof the commit time
-and `decide`'s `cx.now()` are one time per command, any time, so code that reads the clock is proved for every
-time (see [Proving an aggregate's rules](proving-rules.md)). <!-- test: tests/rules/clock.rs::a_rule_over_code_that_reads_the_clock_is_proved_for_every_time -->
-
-`decide` gets a `Cx` besides the state and the command (upstream's `DecideContext`): the clock (`cx.now()`), the
-id the command was sent under (`cx.command_id()`, which its events' envelopes carry too), for an aggregate's
-command its instance's version before it (`cx.version()`: a decision reads each instance's from its slot),
-the request context the command declares (`cx.context()`) and the decide span (`cx.annotate`). <!-- test: tests/bank/accounts.rs::the_daily_limit_uses_the_story_clock --> <!-- test: tests/runs/command_ids.rs::decide_sees_the_id_a_command_is_sent_under_and_its_instances_version --> <!-- test: tests/runs/envelopes.rs::a_trigger_and_a_fold_carry_the_command_and_the_flow_of_their_event --> <!-- test: tests/verification/decisions/instances.rs::a_slot_is_read_at_its_version_and_replies_at_the_version_after --> <!-- test: tests/stories/story/services.rs::decide_reads_the_context_its_commands_middleware_provides --> <!-- test: tests/platform/telemetry/flows.rs::records_only_what_a_handler_annotates_on_the_engines_span --> In a proof the id
-and the version are any, and so is the request context. <!-- test: tests/lock/reads.rs::a_rule_over_the_events_is_locked_with_what_decide_records --> <!-- test: tests/lock/reads.rs::a_rule_over_the_command_and_its_sender_is_locked_with_what_it_reads -->
-
-`rejected` and `replied` type-check against the last `when`: they take only that command's `Rejection` and `Reply`.
-
-A step names a block as upstream's does, by its value: a view, a stream, a query, a saga, a signal and a
-compaction are unit types (`.view(AccountSummary, "a-1", ..)`, `.saga(ExecuteTransfer, "t-1", ..)`). An
-external operation's type is its input, so the steps about calls name it as a type (`.succeed::<Score>(..)`). A
-query's input, a saga's input and a signal's value are anything that converts into them (`.query(TodoById, "t-1",
-..)`). Every other call that names a block names it the same way (see "Conventions").
-
-A story's steps, the orders of concurrent work it runs, and what it reports are in [Steps, orders and reports](story-steps-orders-and-reports.md).
+A story `Verify` prints, a prover's counterexample and a story's own `Display` are story code: pasted into a
+`#[test] #[story]` fn with the driver added (`.check_on(&model)`), they compile and fail the same way, so a
+counterexample becomes a regression test. <!-- test: tests/stories/specs/reports.rs::a_story_written_back_pastes_and_fails_the_same_way --> <!-- test: tests/stories/orders/verifying.rs::verify_finds_the_sequence_that_breaks_a_rule -->
+Values are their `Debug` text, which leaves two things to the reader: `Debug` writes a variant without its enum,
+so the pasted story needs the variants in scope (`use AccountEvent::*`); and a value that is a whole method
+argument is not rewritten by `#[story]`, so an `Int` event printed `[-1]` is written `[Int::new(-1)]`. What only
+code can say (the state a counterexample starts from, a death) is a comment.

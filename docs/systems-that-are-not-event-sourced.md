@@ -2,12 +2,11 @@ Up: [README.md](../README.md)
 
 ## Systems that are not event-sourced
 
-Beyond upstream, a system that is not event-sourced (a CRUD
-service over SQL, a hexagonal app's ports, an HTTP API) is specified and verified through what its clients do
-and observe: its commands, their replies and rejections, and its queries. It declares them with this crate's
-`Command` and `Query` traits, and is driven through its own ports as an `App` (module `driver`). The todo
-service (`examples/todo`, the `todo-service` crate) keeps its todos in a table, the one its configuration
-chooses as it starts, and has no aggregate, event or projection:
+Beyond upstream, a system that is not event-sourced (a CRUD service over SQL, a hexagonal app's ports, an HTTP
+API) is specified and verified through what its clients do and observe: its commands, their replies and
+rejections, and its queries. It declares them with this crate's `Command` and `Query` traits, and is driven
+through its own ports as an `App` (module `driver`). The todo service (`examples/todo`) keeps its todos in a
+table, and has no aggregate, event or projection:
 
 ```rust
 # use alchemy_domain_test::driver::AppDriver;
@@ -128,52 +127,109 @@ let counted = AppDriver::<TodoApp>::new(Storage::CountedTable);  // the store th
 # }
 ```
 
-- **Apps and drivers.** An `App` lists the commands it takes and the queries it answers, as tuples, each with
-  its `Sends<C>` or `Asks<Q>` impl (a command listed without one does not compile); its methods return
-  futures: an app with I/O writes `async fn`s, and one with nothing to await (the todo service) returns
-  `std::future::ready`. `start` makes a fresh,
-  isolated one per run (an empty store, a new schema) from the app's `Config`, which its driver holds
-  (`AppDriver::new(config)`: a database's address, a pool, a fixture; `()` for an app that needs none), and
-  fails the story before any step when it cannot. <!-- test: tests/stories/specs/drivers.rs::a_session_that_cannot_start_fails_before_any_step --> <!-- test: tests/stories/specs/drivers.rs::each_run_starts_a_fresh_session --> <!-- test: tests/stories/specs/drivers.rs::an_app_starts_each_run_from_the_configuration_its_driver_holds --> An app that does not control its clock leaves
-  `set_clock` and `advance` out: a story's `clock` or `advance` step fails on it, saying so. <!-- test: tests/stories/specs/drivers.rs::an_app_that_does_not_control_its_clock_fails_a_clock_step --> `AppDriver<A>`
-  runs it as a `Driver`, the seam every story and verification runs on, which only this crate implements: a
-  command or a query the app does not list, or a broken transport, dies with a defect. <!-- test: tests/stories/specs/drivers.rs::a_command_or_a_query_the_app_does_not_list_dies_naming_it --> Any model is a driver as it is:
-  `InMemory::new(model)` runs it in memory, so one story holds of both. <!-- test: tests/verification/todo/specs.rs::the_event_sourced_todo_list_holds_the_same_stories -->
-- **Stories of what a client sees.** A `Story` of what a client does and sees runs on any driver: `when(c)` with
-  `replied(r)` / `rejected(r)` (typed against the last `when`; a rejection no step asserts fails the story),
-  `provide(service)`, `clock(at)` / `advance(d)`, the query steps (`query`, `query_is`, `query_rejected`,
-  `query_page`, `query_rows`, `query_page_is`, `query_page_rejected`), and `holds(name, check)`: an `async`
-  check that reads the system through a `Probe` (`probe.query(Q, input).await?`,
-  `probe.query_page(Q, input, page)`) that carries what the story carries, as its steps do, and fails the step with the `Violation` it returns (`?` makes one of a
-  query not answered, `.into()` one of a message). A driver verification's invariant and a
-  story's `holds_as_provided(name, check)` are given a `Probe<'_, AsProvided>`, which asks with what the run provided:
-  a query of a context it lacks dies. <!-- test: tests/stories/specs/both.rs::a_checks_probe_asks_with_what_the_run_provided --> <!-- test: tests/stories/specs/both.rs::the_crud_bank_holds_every_story --> <!-- test: tests/stories/specs/both.rs::the_event_sourced_bank_holds_the_same_stories --> <!-- test: tests/stories/specs/reports.rs::a_rejection_no_step_asserts --> <!-- test: tests/verification/todo/invariants.rs::the_shortest_sequence_that_breaks_an_invariant_is_a_story --> <!-- test: src/verify/tests/driver.rs::what_is_provided_reaches_every_command_query_and_check_and_starts_each_story --> A step that looks inside the model (`given` history, `then`
-  events, states, views, calls, sagas) makes the story one only `InMemory` runs, and `check_on` of an app's
-  driver does not compile:
+`AppDriver<A>` runs an app as a `Driver`, the seam every story and verification runs on; the model in memory,
+`InMemory::new(model)`, is one too, so one story holds of both. `start` makes a fresh, isolated app for each run
+(an empty store, a new schema) from the `Config` its driver holds, since a story runs once per order that can
+matter and a verification runs many sequences. <!-- test: tests/stories/specs/drivers.rs::each_run_starts_a_fresh_session --> <!-- test: tests/verification/todo/specs.rs::the_event_sourced_todo_list_holds_the_same_stories -->
+
+A story of what a client sees runs on any driver. A step that looks inside the model (history, events, states,
+views, calls, sagas) makes the story one only `InMemory` runs, and `check_on` an app's driver does not compile:
 
 ```text
 error[E0277]: `AppDriver<TodoApp>` cannot run a story that looks inside the model
 ```
 
-  A story is a value: write it once in a function and run it on every driver (`check_on(&driver)`,
-  `outcome_on`, or `run_on(..).await` on your executor). <!-- test: tests/stories/specs/both.rs::the_crud_bank_holds_every_story --> <!-- test: tests/stories/specs/both.rs::the_event_sourced_bank_holds_the_same_stories --> <!-- test: tests/stories/specs/drivers.rs::an_app_that_awaits_drives_the_same_system_the_same_way --> On a driver it fails step by step, with no events
-  section (`tests/verification/todo/specs.rs`: the same stories hold of the service and of an event-sourced todo list); in
-  memory, it asserts no committed event and no real external call, which no client sees: <!-- test: tests/stories/specs/reports.rs::a_wrong_reply --> <!-- test: tests/stories/specs/both.rs::in_memory_a_story_of_what_a_client_sees_asserts_no_real_external_call -->
+What no single reply shows is checked with `holds(name, check)`: an `async` check that reads the system through a
+`Probe`, which asks queries with what the story carries. <!-- test: tests/stories/specs/both.rs::the_crud_bank_holds_every_story -->
 
-```text
-Query: TodoCounts(())
-  expected Counts { open: 1, done: 1 }
-  actual   Counts { open: 0, done: 2 }
+### Verifying a driver
 
-  ✓ 1 When       AddTodo { id: "t-1", title: "milk" }
-  ✓ 2 When       AddTodo { id: "t-2", title: "eggs" }
-  ✓ 3 When       CompleteTodo { id: "t-1" }
-  ✓ 4 Replied    Todo { id: "t-1", title: "milk", done: true, added: 2026-01-01T00:00:00.000Z }
-  ✓ 5 When       CompleteTodo { id: "t-1" }
-  ✓ 6 Replied    Todo { id: "t-1", title: "milk", done: true, added: 2026-01-01T00:00:00.000Z }
-  ✗ 7 Query      TodoCounts(()): expected Counts { open: 1, done: 1 }
-                                 got      Counts { open: 0, done: 2 }
-    8 Holds      TheCountsAddUp
+`Verify::driver(&driver)` searches the commands it is given for the shortest sequence that breaks an invariant
+(the same `async` checks `holds` takes) or "the system never dies". `.conforms_to(&reference)` sends every command
+to a reference driver too, the model the system is meant to behave as, and fails on the first reply, rejection
+or answer that differs: <!-- test: tests/verification/todo/invariants.rs::the_shortest_sequence_that_breaks_an_invariant_is_a_story --> <!-- test: src/verify/tests/driver.rs::a_reply_the_reference_does_not_give_is_a_divergence -->
+
+```rust
+# use alchemy_domain_test::driver::AppDriver;
+# use alchemy_domain_test::prelude::*;
+# use alchemy_domain_test::query::PageOptions;
+# use alchemy_domain_test::story::{AsProvided, Probe, Violation};
+# use todo_service::*;
+async fn the_counts_add_up(probe: &mut Probe<'_, AsProvided>) -> Result<(), Violation> {
+    let mut listed: Vec<Todo> = Vec::new();   // the todos, a page at a time
+    let mut page = PageOptions::new().take(3);
+    loop {
+        let found = probe.query_page(Todos, (), page).await?;
+        listed.extend(found.entries);
+        match found.cursor {
+            Some(cursor) => page = PageOptions::new().after(cursor).take(3),
+            None => break,
+        }
+    }
+    let done = listed.iter().filter(|todo| todo.done).count();
+    let listed = Counts {
+        open: i64::try_from(listed.len() - done).map_err(|error| error.to_string())?,
+        done: i64::try_from(done).map_err(|error| error.to_string())?,
+    };
+    let counts = probe.query(TodoCounts, ()).await?;
+    if counts == listed {
+        Ok(())
+    } else {
+        Err(Violation::new(format!("TodoCounts answers {counts:?}, the todos listed are {listed:?}")))
+    }
+}
+# #[story]
+# fn main() -> Result<(), Box<dyn std::error::Error>> {
+# let counted = AppDriver::<TodoApp>::new(Storage::CountedTable);
+
+let commands = [
+    act(AddTodo { id: "t-1", title: "milk" }),
+    act(CompleteTodo { id: "t-1" }),
+    act(RemoveTodo { id: "t-1" }),
+];
+Verify::driver(&counted)                    // the store that miscounts a second completion
+    .commands(commands.clone())
+    .invariant("TheCountsAddUp", the_counts_add_up)
+    .depth(3)
+    .run()
+    .expect_err("TheCountsAddUp is broken");
+Verify::driver(&counted)
+    .commands(commands)
+    .depth(3)
+    .walks(0, 0)
+    .conforms_to(&InMemory::new(todo_model()?))   // what the service is meant to answer
+    .probe(TodoCounts, ())
+    .run()
+    .expect_err("it answers TodoCounts otherwise than its reference");
+# Ok(())
+# }
 ```
 
-Verifying a driver, and holding a service to a model as its reference, is in [Verifying a driver](verifying-a-driver.md).
+Each property broken is reported with the shortest sequence found that breaks it, as a story to paste. For a
+divergence the story asserts what the reference answered, so it passes against the reference and fails against
+the system: <!-- test: tests/verification/todo/conformance.rs::the_shortest_divergence_from_the_model_is_a_story_of_what_the_model_answers -->
+
+```text
+the system answers as its reference does is broken: they answer TodoCounts(()) differently
+    the system    answered Counts { open: -1, done: 2 }
+    the reference answered Counts { open: 0, done: 1 }
+  The shortest sequence found that breaks it (3 commands: every shorter sequence was run), as a story, asserting what the reference answers:
+    Story::new()
+        .when(AddTodo { id: "t-1", title: "milk" })
+        .replied(Todo { id: "t-1", title: "milk", done: false, added: 2026-01-01T00:00:00.000Z })
+        .when(CompleteTodo { id: "t-1" })
+        .replied(Todo { id: "t-1", title: "milk", done: true, added: 2026-01-01T00:00:00.000Z })
+        .when(CompleteTodo { id: "t-1" })
+        .replied(Todo { id: "t-1", title: "milk", done: true, added: 2026-01-01T00:00:00.000Z })
+        .query(TodoCounts, (), Counts { open: 0, done: 1 })
+
+  ✓ the system never dies: checked, looked at 243 times
+  ✗ the system answers as its reference does: broken, looked at 243 times
+  ✓ the reference never dies: checked, looked at 243 times
+  39 sequences run: every sequence of up to 3 commands, and no walks
+```
+
+An invariant's probe is a `Probe<'_, AsProvided>`, which asks with what the run provided last, and the
+counterexample ends with `.holds_as_provided(..)`, whose probe is the same: the check, written once as above,
+pastes into the story as it is. A sequence a random walk finds is shrunk before it is reported, so no single
+command of it can go. <!-- test: tests/stories/specs/both.rs::a_checks_probe_asks_with_what_the_run_provided --> <!-- test: tests/verification/todo/walks.rs::a_walk_finds_a_longer_sequence_and_it_is_shrunk -->

@@ -1,4 +1,4 @@
-Up: [The prover](../the-prover.md)
+Up: [Proving an aggregate's rules](../proving-rules.md)
 
 ## Short of upstream's prover
 

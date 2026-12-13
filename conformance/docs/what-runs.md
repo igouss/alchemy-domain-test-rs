@@ -46,7 +46,7 @@ Eventually, Guards, Walks, Time and Relation are mirrored as native Rust tests, 
 upstream test it mirrors: `cargo test -j4 --test verification upstream::` (the search, no solver, under a
 second) and `cargo test -j4 --features prove --test upstream` (with z3, about half a
 second). They pin the outcomes upstream's tests assert, on the Rust implementation itself
-rather than through the wasm build. [`docs/the-prover.md`](../../docs/the-prover.md) classifies every
+rather than through the wasm build. [`docs/prover/upstreams-verify-tests-classified.md`](../../docs/prover/upstreams-verify-tests-classified.md) classifies every
 test of those files: mirrored, not mirrorable (about TypeScript source, the TypeScript prover,
 `Schema` or JavaScript numbers), or a gap, with what porting it takes. Use them to check the
 port's verify semantics where this suite needs a materialized tree and nine minutes.

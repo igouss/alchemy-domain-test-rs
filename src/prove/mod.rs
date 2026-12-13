@@ -7,7 +7,7 @@
 //! [`Str`](crate::Str) instead of `i64` and `String`. In a story those hold concrete
 //! values; in a proof they hold symbols, and each comparison is a branch the explorer takes both
 //! ways when both are reachable. `Verify::prove` takes one per aggregate. See
-//! docs/proving-rules.md and docs/the-prover.md.
+//! docs/proving-rules.md.
 //!
 //! # Requirements of the feature
 //!

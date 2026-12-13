@@ -1,7 +1,8 @@
-//! `xtask/expected.toml`: the numbers the gate holds a run to, exactly. A change to one is a
-//! change to that file, written by hand, in the same commit.
+//! `xtask/expected.toml`: the numbers the gate holds a run to. A change to one is a change to that
+//! file, written by hand, in the same commit.
 
 use crate::{Fallible, root};
+use std::collections::BTreeMap;
 use toml_edit::{DocumentMut, Item};
 
 /// The file, read.
@@ -22,6 +23,20 @@ impl Expected {
             item = item.get(key).unwrap_or(&Item::None);
         }
         item.as_integer().ok_or_else(|| format!("{PATH}: no {}", keys.join(".")).into())
+    }
+
+    /// The numbers of the table `key`, by their keys: a table that is missing, or a value that is
+    /// not a number, fails the check.
+    pub(crate) fn table(&self, key: &str) -> Fallible<BTreeMap<String, i64>> {
+        let table = self.doc.get(key).and_then(Item::as_table_like);
+        let table = table.ok_or_else(|| format!("{PATH}: no [{key}]"))?;
+        let numbers = table.iter().map(|(name, value)| {
+            let number = value.as_integer();
+            number
+                .map(|n| (name.to_string(), n))
+                .ok_or_else(|| format!("{PATH}: {key}.{name} is no number"))
+        });
+        Ok(numbers.collect::<Result<_, _>>()?)
     }
 }
 
