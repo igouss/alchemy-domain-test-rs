@@ -1,6 +1,5 @@
 use crate::customer::{AddressBook, ContactDetails, CustomerAddress, ForgetCustomer};
-use alchemy_domain_test::model::DefinitionError;
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::{DefinitionError, Model};
 
 /// The bank's customers' contact details: what is sealed under each
 /// customer's key, the query that opens it, and the saga that forgets them.

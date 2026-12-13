@@ -1,10 +1,10 @@
 //! How a run of the model fails: a policy's or a projection's delivery that
 //! failed, and why a run stopped short of settling.
 
+use crate::Defect;
 use crate::block::Name;
 use crate::definition::DefinitionError;
 use crate::dynamic::Fault;
-use crate::message::Defect;
 use crate::vault::Unsealed;
 use std::fmt;
 

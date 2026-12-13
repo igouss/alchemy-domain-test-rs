@@ -1,8 +1,8 @@
 //! A story as data: the steps a verification prints for a counterexample, and every step a
 //! story's `Display` writes as code.
 
+use crate::Timestamp;
 use crate::query::PageOptions;
-use crate::time::Timestamp;
 use std::fmt;
 use std::time::Duration;
 

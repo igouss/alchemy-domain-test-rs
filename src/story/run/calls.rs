@@ -1,8 +1,8 @@
 //! The steps about calls to external operations: `call`, `answer` and
 //! `returned`.
 
+use crate::Exit;
 use crate::dynamic::Val;
-use crate::message::Exit;
 use crate::story::{Check, Ended, Ending, Op, StepFailed, named};
 
 use super::{Fail, StoryRun};

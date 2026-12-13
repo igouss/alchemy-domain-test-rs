@@ -5,12 +5,12 @@ use crate::block::Name;
 use crate::dynamic::{OperationAdapter, RewriteSpec, SagaHandler, SagaSpec, Val};
 use crate::effects::{Due, UnscheduleError};
 use crate::host::{Caller, Host, HostError, SendOptions, block_on};
-use crate::message::{Defect, Exit};
 use crate::model::NotInModel;
 use crate::query::PageOptions;
 use crate::rewrite::RewriteOptions;
 use crate::saga::{Interrupted, SagaStatus};
-use crate::story::story;
+use crate::story;
+use crate::{Defect, Exit};
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -190,7 +190,7 @@ fn a_name_the_model_does_not_have_is_not_in_it() {
 
 /// A run that dies with an outage: a value, said as "503".
 fn failing() -> SagaHandler {
-    Rc::new(|cx: crate::effects::Effects, _: String, _: Val| {
+    Rc::new(|cx: crate::Effects, _: String, _: Val| {
         Box::pin(async move { cx.defect(Defect::with_val("503", msg("Outage", "", 503))).await })
     })
 }
@@ -219,7 +219,7 @@ fn a_died_run_keeps_the_val_it_died_with() {
 /// Waits to go; interrupted, it notes the counter (its compensation) and
 /// ends interrupted.
 fn compensating() -> SagaHandler {
-    Rc::new(|cx: crate::effects::Effects, _: String, _: Val| {
+    Rc::new(|cx: crate::Effects, _: String, _: Val| {
         Box::pin(async move {
             let Err(Interrupted) = cx.wait_signal(&Name::from("Go")).await else {
                 return Ok(Val::unit());
@@ -257,7 +257,7 @@ fn an_interrupted_run_compensates_where_it_waits_and_ends_interrupted() {
 /// Registers a compensation that notes the counter, then waits to go; interrupted, it ends
 /// interrupted and leaves the undoing to what it registered.
 fn registering() -> SagaHandler {
-    Rc::new(|cx: crate::effects::Effects, _: String, _: Val| {
+    Rc::new(|cx: crate::Effects, _: String, _: Val| {
         Box::pin(async move {
             cx.compensate(|cx| async move {
                 let _ = cx.send_val(msg("Note", "c-1", 1)).await;

@@ -11,7 +11,7 @@ mod readouts;
 mod snapshot;
 mod verdicts;
 
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::{Int, Message, Symbolic};
 
 #[derive(Clone, Debug, Default, PartialEq, Symbolic, Message)]
 struct Tally {

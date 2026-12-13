@@ -1,18 +1,43 @@
-//! Declaring a model: each typed block is lowered into its spec as it is
-//! declared.
+//! A model, and its declaration: each typed block is lowered into its spec
+//! as it is declared.
 
-use crate::aggregate::Aggregate;
+use crate::Aggregate;
+use crate::Policy;
 use crate::aggregate::aggregate_spec;
 use crate::decision::{Decision, decision_spec};
 use crate::dynamic::{ModelSpec, Related};
-use crate::policy::{Policy, policy_spec};
+use crate::policy::policy_spec;
 use crate::projection::{Projection, projection_spec};
 use crate::query::{Answers, AnswersPages, PagedQuery, UnpagedQuery, paged_query_spec, query_spec};
 use crate::read::sealed::{StreamRegistration, ViewRegistration};
 use crate::rewrite::{Compaction, Compacts, Rewrite, compaction_spec, rewrite_spec};
 use crate::saga::{Executes, Saga, saga_spec};
 
-use super::{DefinitionError, DefinitionProblem, Model, Over, Resources, World, Written};
+use super::{DefinitionProblem, ModelDef, Over, Resources, World, Written};
+use crate::DefinitionError;
+use std::rc::Rc;
+
+/// A model, built and checked. Cheap to clone.
+#[derive(Clone)]
+pub struct Model(pub(crate) Rc<ModelDef>);
+
+impl std::fmt::Debug for Model {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("Model").finish_non_exhaustive()
+    }
+}
+
+impl Model {
+    /// Start declaring a model.
+    pub fn builder(name: impl Into<String>) -> ModelBuilder {
+        ModelBuilder::new(name)
+    }
+    /// The name it was declared with in [`Model::builder`].
+    #[must_use]
+    pub fn name(&self) -> &str {
+        &self.0.name
+    }
+}
 
 /// A model being declared. `build` checks the declaration.
 #[must_use = "a model is declared for nothing until it is built: end it with .build()"]
@@ -37,11 +62,11 @@ impl ModelBuilder {
     /// emitted events. Anyone reads it, or a view that guards its reads (its
     /// `Context` or its `Rejection` is not `()` or `Infallible`) judges its
     /// own reads, or comes with the validator each run builds afresh over
-    /// that run's [`Resources`] ([`View::validated_by`](crate::view::View::validated_by)), which judges each
+    /// that run's [`Resources`] ([`View::validated_by`](crate::View::validated_by)), which judges each
     /// client's read through a [`Host`](crate::host::Host).
     ///
     /// ```
-    /// # use alchemy_domain_test::prelude::*;
+    /// # use alchemy_domain_test::*;
     /// # use bank_domain::*;
     /// Model::builder("Bank").aggregate(Account).view(LargeMovements);
     /// Model::builder("Bank").aggregate(Account).view(AccountSummary); // it judges its own reads
@@ -50,7 +75,7 @@ impl ModelBuilder {
     /// A view that guards its reads and judges none of them does not compile:
     ///
     /// ```compile_fail,E0277
-    /// # use alchemy_domain_test::prelude::*;
+    /// # use alchemy_domain_test::*;
     /// # use bank_domain::{Account, CurrentActor, NotOwner};
     /// #[derive(Debug, View)]
     /// #[view(sources(Account), context = CurrentActor, rejection = NotOwner)]
@@ -87,7 +112,8 @@ impl ModelBuilder {
     /// ([`Stream::validated_by`](crate::stream::Stream::validated_by)). One that judges none of them does not compile:
     ///
     /// ```compile_fail,E0277
-    /// # use alchemy_domain_test::prelude::*;
+    /// # use alchemy_domain_test::*;
+    /// # use alchemy_domain_test::stream::Stream;
     /// # use bank_domain::{Account, CardEvent, CurrentActor, NotOwner};
     /// #[derive(Debug, Stream)]
     /// #[stream(event = CardEvent, context = CurrentActor, rejection = NotOwner)]
@@ -106,7 +132,7 @@ impl ModelBuilder {
     }
 
     /// A rewrite that may run on the model's aggregates: a story's `rewrite`
-    /// step and [`Effects::rewrite`](crate::effects::Effects::rewrite) run only rewrites the model lists.
+    /// step and [`Effects::rewrite`](crate::Effects::rewrite) run only rewrites the model lists.
     /// Named by its type, `.rewrite::<ForgetOwner>()`: a rewrite's value is
     /// its input, which a model is not given.
     pub fn rewrite<R: Rewrite>(self) -> Self {
@@ -133,7 +159,7 @@ impl ModelBuilder {
     /// A paged query is registered with [`paged_query`](Self::paged_query):
     ///
     /// ```compile_fail,E0277
-    /// # use alchemy_domain_test::prelude::*;
+    /// # use alchemy_domain_test::*;
     /// # use bank_domain::{AccountMovements, LedgerMovements};
     /// Model::builder("Bank").query(AccountMovements, |r| LedgerMovements { store: r.shared() });
     /// ```

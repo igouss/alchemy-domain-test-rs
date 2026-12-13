@@ -2,6 +2,7 @@
 //! several wait (upstream's Story.test.ts); a call no step checks fails the story.
 
 use super::*;
+use alchemy_domain_test::{Story, story};
 
 /// Upstream: Story.test.ts "suspends a policy on an external system call until it is answered"
 #[test]

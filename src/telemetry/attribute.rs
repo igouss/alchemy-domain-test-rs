@@ -1,7 +1,7 @@
 //! What a span and a metric are annotated with: keys (the runtime's own
 //! `domain.*` ones, or a handler's) and values.
 
-use crate::symbolic::{Int, Str};
+use crate::{Int, Str};
 use std::fmt;
 use std::hash::{Hash, Hasher};
 

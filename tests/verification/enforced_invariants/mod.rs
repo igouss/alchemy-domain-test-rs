@@ -5,7 +5,11 @@ mod hosts;
 mod stories;
 mod verifying;
 
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::decision::{Decision, Slot};
+use alchemy_domain_test::{
+    Aggregate, Block, Command, Cx, Effects, Envelope, Handles, Invariant, Message, Model, Policy,
+    Reacts, Trigger, rule,
+};
 use std::convert::Infallible;
 
 // ------------------------------------------------------------ purses

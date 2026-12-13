@@ -3,7 +3,7 @@ use crate::todos::{
     TodoTable, Todos,
 };
 use alchemy_domain_test::driver::App;
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::{Defect, Timestamp};
 use std::future::ready;
 use std::time::Duration;
 

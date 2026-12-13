@@ -1,6 +1,6 @@
 use super::{Account, AccountEvent, AccountState, Refusal};
 use crate::CurrentActor;
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::{Command, Cx, Handles, Message, Str, Symbolic};
 
 /// Stop money leaving an account. Freezing a frozen account records nothing.
 #[derive(Clone, Debug, PartialEq, Message, Command, Symbolic)]

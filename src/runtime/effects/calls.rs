@@ -3,18 +3,19 @@
 
 use crate::block::Name;
 use crate::dynamic::{OperationRef, Val};
-use crate::message::{Defect, Exit};
 use crate::runtime::{Call, Note, Ran, Shared, Waiting, Wired};
 use crate::saga::Interrupted;
 use crate::telemetry::{
     ActiveSpan, Counter, DomainAttribute, SpanContext, SpanExit, SpanKind, SpanName, SpanStart,
 };
+use crate::{Defect, Exit};
 use std::cell::RefCell;
 use std::future::poll_fn;
 use std::rc::Rc;
 use std::task::Poll;
 
-use super::{Effects, die, pause};
+use super::{die, pause};
+use crate::Effects;
 
 /// Withdraws a stubbed call its caller stopped waiting for (a branch that lost
 /// a [`race`](crate::effects::race)): no step can answer it any more.

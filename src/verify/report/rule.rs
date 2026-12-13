@@ -228,7 +228,7 @@ impl Breach {
 }
 
 /// The shortest sequence found that breaks a rule, as the steps of a story to paste into a
-/// [`#[story]`](macro@crate::story::story) and run. Its `Display` is that story, as a report
+/// [`#[story]`](macro@crate::story) and run. Its `Display` is that story, as a report
 /// prints it: `Story::new()`, then each step.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Sequence {

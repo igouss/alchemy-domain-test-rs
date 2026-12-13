@@ -4,7 +4,7 @@
 use super::{
     AttributeKey, AttributeValue, Attributes, MetricAttributes, SpanContext, SpanExit, SpanStart,
 };
-use crate::time::Timestamp;
+use crate::Timestamp;
 use std::fmt;
 
 /// Records spans. The runtime starts a span, annotates it, adds its events

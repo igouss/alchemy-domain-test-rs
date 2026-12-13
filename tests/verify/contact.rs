@@ -5,10 +5,14 @@
 
 use super::rule_standing;
 use crate::snapshot::assert_snapshot;
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::aggregate::Transition;
 use alchemy_domain_test::prove::Prove;
 use alchemy_domain_test::prove::Verdict;
+use alchemy_domain_test::vault::Sealed;
 use alchemy_domain_test::verify::{RuleId, Standing};
+use alchemy_domain_test::{
+    Aggregate, Block, Cx, Envelope, Handles, InMemory, Model, Verify, act, rule, story,
+};
 use bank_domain::{
     Contact, ContactDetails, ContactEvent, CurrentActor, NotYourAddress, SetAddress,
 };

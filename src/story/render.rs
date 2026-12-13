@@ -6,8 +6,8 @@
 //! prints: a printed story, pasted, writes itself back as it printed. Every
 //! other step that looks inside the model is a comment: its line in a report.
 
+use crate::Exit;
 use crate::dynamic::Val;
-use crate::message::Exit;
 use crate::story::{Check, Dialect, Expects, ScriptStep};
 use crate::time::ClockAt;
 

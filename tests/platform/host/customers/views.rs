@@ -1,7 +1,9 @@
 //! Rewrite.test.ts's views: an account's summary, a customer's dashboard fed by summaries, a ledger
 //! of every account under one key, and holders keyed by a field of the event.
 
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::aggregate::Ref;
+use alchemy_domain_test::view::{Emitted, To};
+use alchemy_domain_test::{Fold, Folds, Message, View};
 use std::collections::BTreeMap;
 
 use super::{Account, AccountEvent, Customer, CustomerEvent};

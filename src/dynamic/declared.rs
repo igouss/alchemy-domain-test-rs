@@ -6,9 +6,9 @@
 //! and the decision kit's checks, Kernel.ts).
 
 use super::Val;
+use crate::Defect;
 use crate::block::Name;
 use crate::context::{ContextKey, sent_without, unprovided};
-use crate::message::Defect;
 use crate::model::Services;
 use std::collections::BTreeSet;
 use std::fmt;

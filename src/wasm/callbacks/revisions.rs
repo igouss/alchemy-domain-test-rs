@@ -1,9 +1,9 @@
 //! A rewrite's `events`, and a compaction's `rollup` and `archive`.
 
 use super::{envelope_of, snapshot, threw};
-use crate::aggregate::Envelope;
+use crate::Defect;
+use crate::Envelope;
 use crate::dynamic::Fault;
-use crate::message::Defect;
 use crate::wasm::def::ModelDef;
 use crate::wasm::js;
 use crate::wasm::run_handle::RunHandle;

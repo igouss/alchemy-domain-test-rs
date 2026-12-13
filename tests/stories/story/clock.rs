@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::snapshot::assert_snapshot;
-use alchemy_domain_test::time::Timestamp;
+use alchemy_domain_test::{Story, Timestamp, story};
 
 /// Upstream: Story.test.ts "a scheduled command fires when the clock reaches it"
 #[test]

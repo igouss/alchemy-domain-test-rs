@@ -1,7 +1,8 @@
 //! The rewrites and the compactions.
 
-use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::rewrite::Batch;
+use alchemy_domain_test::message::Variants;
+use alchemy_domain_test::rewrite::{Batch, Compaction, Compacts, Rewrite};
+use alchemy_domain_test::{Block, Defect, Envelope, Message, variants};
 use std::rc::Rc;
 
 use super::{Account, AccountEvent, AccountState, Customer, Tables};

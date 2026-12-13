@@ -2,9 +2,9 @@
 //! given, and JavaScript promises as futures.
 
 use super::result_of;
+use crate::Exit;
 use crate::block::Name;
 use crate::dynamic::{Fault, Val};
-use crate::message::Exit;
 use crate::telemetry::SpanContext;
 use crate::wasm::js::{self, invalid};
 use crate::wasm::telemetry;

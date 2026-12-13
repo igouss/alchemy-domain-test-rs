@@ -3,9 +3,9 @@
 //! say: the task dies when it does not.
 
 use super::fx::Revision;
+use crate::Effects;
 use crate::block::Name;
 use crate::dynamic::Val;
-use crate::effects::Effects;
 use crate::wasm::def::ModelDef;
 use crate::wasm::shapes::{self, failed, ok};
 use wasm_bindgen::prelude::*;

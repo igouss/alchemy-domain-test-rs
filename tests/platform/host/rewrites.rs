@@ -1,13 +1,12 @@
 //! Rewrites through a host: Rewrite.test.ts's "in memory" tests that
 //! compact nothing, on its model (`customers`).
 
-use alchemy_domain_test::driver::InMemory;
 use alchemy_domain_test::effects::Due;
 use alchemy_domain_test::host::{Caller, HostError};
-use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::projection::{Rewrites, Rewritten};
+use alchemy_domain_test::projection::{Projection, Projects, Rewrites, Rewritten};
 use alchemy_domain_test::rewrite::{InvariantBroken, RewriteOptions, RewriteReceipt};
 use alchemy_domain_test::stream::StreamWrites;
+use alchemy_domain_test::{Aggregate, Defect, Fold, InMemory, Story, story};
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::rc::Rc;

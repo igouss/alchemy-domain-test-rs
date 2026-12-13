@@ -3,8 +3,13 @@
 
 use super::opened;
 use crate::snapshot::assert_snapshot;
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::message::Variants;
+use alchemy_domain_test::projection::{Projection, Projects};
+use alchemy_domain_test::rewrite::Rewrite;
 use alchemy_domain_test::stream::StreamWrites;
+use alchemy_domain_test::{
+    Aggregate, Block, Defect, Envelope, Fold, InMemory, Message, Model, Story, story, variants,
+};
 use bank_domain::*;
 
 /// What both rewrites below do to an event they are handed: forget the

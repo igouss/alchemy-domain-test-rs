@@ -1,8 +1,8 @@
 //! What the steps about calls hold: the call a step is about, and how it
 //! expects the call to have ended.
 
+use crate::Exit;
 use crate::dynamic::{OperationRef, Val};
-use crate::message::Exit;
 use crate::runtime::Call;
 use crate::saga::{Operation, operation_ref};
 use crate::story::{Check, Dialect, Term};

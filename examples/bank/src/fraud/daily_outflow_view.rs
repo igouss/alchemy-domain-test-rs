@@ -1,5 +1,5 @@
 use crate::account::{Account, AccountEvent};
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::{Fold, Folds, Int, Message, Str, View};
 
 /// A day's money out of an account above which its activity is reviewed.
 pub const REVIEW_THRESHOLD: Int = Int::new(50_000);

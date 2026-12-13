@@ -2,9 +2,9 @@
 //! give them: `adapters: { System: { operation: adapter } }`, each a
 //! function or `{call, observesCalls}`.
 
+use crate::Exit;
 use crate::block::Name;
 use crate::dynamic::{Fault, OperationAdapter, OperationRef, Val};
-use crate::message::Exit;
 use crate::wasm::def::ModelDef;
 use crate::wasm::js::{self, get, invalid};
 use crate::wasm::task;

@@ -3,7 +3,10 @@
 //! model does not hold, which kills the query.
 
 use super::opened_by;
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::query::{Answers, Ask, Query};
+use alchemy_domain_test::{
+    Aggregate, Exit, InMemory, Int, Message, Model, Story, Timestamp, story,
+};
 use bank_domain::*;
 use std::convert::Infallible;
 

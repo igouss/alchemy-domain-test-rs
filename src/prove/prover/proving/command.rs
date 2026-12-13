@@ -1,13 +1,15 @@
 //! One obligation of one command: explore every path from a state the
 //! invariants allow, and what it found.
 
-use crate::aggregate::{Aggregate, Command, Cx, Envelope, Handles, Taken};
+use crate::Timestamp;
+use crate::aggregate::Taken;
 use crate::context::Context as _;
 use crate::model::Services;
 use crate::prove::prover::SymbolicContext;
 use crate::prove::prover::explore::{self, End};
-use crate::symbolic::{Int, Str, Symbolic, assume};
-use crate::time::Timestamp;
+use crate::symbolic::assume;
+use crate::{Aggregate, Command, Cx, Envelope, Handles};
+use crate::{Int, Str, Symbolic};
 use std::cell::Cell;
 
 use super::confirm::{Confirmed, confirm};

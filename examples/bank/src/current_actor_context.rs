@@ -1,4 +1,4 @@
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::{Message, RequestContext, Str, Symbolic};
 
 /// Who sends a command: what a session middleware would provide (upstream's
 /// `CurrentActor`), and what every command a customer or an agent sends

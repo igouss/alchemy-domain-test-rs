@@ -4,9 +4,9 @@
 use super::{crud_bank, model_bank, open};
 use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::driver::Driver;
-use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::query::{Page, PageOptions};
 use alchemy_domain_test::story::{AsProvided, BlackBox, Probe, Violation};
+use alchemy_domain_test::{Aggregate, InMemory, Story, Verify, act, story};
 use bank_domain::*;
 use std::cell::Cell;
 use std::rc::Rc;

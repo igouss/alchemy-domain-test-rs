@@ -1,5 +1,6 @@
 use super::{Account, AccountEvent, AccountState};
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::Block;
+use alchemy_domain_test::rewrite::{Compaction, Compacts};
 
 /// Replaces an account's history with one event that carries its state.
 #[derive(Debug, Block)]

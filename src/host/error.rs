@@ -1,14 +1,14 @@
 //! What a host's operations fail with: one error, typed by the rejection of what can reject.
 
+use crate::Defect;
+use crate::Timestamp;
 use crate::aggregate::CommandIdReused;
 use crate::block::StreamRef;
 use crate::definition::{DefinitionError, NotInModel};
 use crate::dynamic::Fault;
 use crate::effects::UnscheduleError;
-use crate::message::Defect;
 use crate::rewrite::{CompactionLossy, InvariantBroken};
 use crate::runtime::{self, Unbuilt, Unsettled};
-use crate::time::Timestamp;
 use std::convert::Infallible;
 use std::fmt;
 

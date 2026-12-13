@@ -3,8 +3,8 @@
 
 use super::settle;
 use alchemy_domain_test::host::{Caller, Host, HostError};
-use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::query::{Page, PageOptions};
+use alchemy_domain_test::story;
 use bank_domain::*;
 
 /// The bank Sam calls, with Sam's account and three deposits on it, settled.

@@ -5,10 +5,11 @@ use super::{
     Account, AccountEvent, Balance, Customer, Deposit, InsufficientFunds, Registration, Transfer,
     TransferMoney, transfer,
 };
+use alchemy_domain_test::decision::{Decision, Slot};
 use alchemy_domain_test::model::{
     BlockKind, DefinitionProblem, ModelBuilder, NotInModel, OnAggregate,
 };
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::{Aggregate, Block, Cx, Envelope, Handles, InMemory, Model, Story, story};
 use std::convert::Infallible;
 
 /// A decision of a command its aggregate already decides.

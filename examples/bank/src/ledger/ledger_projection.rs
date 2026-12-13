@@ -2,9 +2,12 @@ use super::{LedgerRow, LedgerStore, MovementKind};
 use crate::Cents;
 use crate::account::{Account, AccountEvent};
 use crate::transfer::{Transfer, TransferEvent};
-use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::projection::{Rewrites, Rewritten};
+use alchemy_domain_test::aggregate::Ref;
+use alchemy_domain_test::message::Variants;
+use alchemy_domain_test::projection::{Projection, Projects, Rewrites, Rewritten};
 use alchemy_domain_test::stream::StreamWrites;
+use alchemy_domain_test::view::To;
+use alchemy_domain_test::{Defect, Fold, variants};
 use std::rc::Rc;
 
 /// Every money movement, one row each, in a store outside the model: a

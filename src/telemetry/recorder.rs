@@ -6,7 +6,7 @@ use super::{
     MetricAttributes, SpanContext, SpanExit, SpanId, SpanKind, SpanName, SpanStart, TraceId,
     Tracer,
 };
-use crate::time::Timestamp;
+use crate::Timestamp;
 use std::cell::RefCell;
 use std::fmt;
 use std::rc::Rc;
@@ -17,10 +17,10 @@ use std::rc::Rc;
 /// one and gives the story another:
 ///
 /// ```
-/// # use alchemy_domain_test::prelude::*;
+/// # use alchemy_domain_test::*;
 /// # use alchemy_domain_test::telemetry::{Counter, DomainAttribute, Recorder};
 /// # use bank_domain::*;
-/// # use alchemy_domain_test::model::DefinitionError;
+/// # use alchemy_domain_test::DefinitionError;
 /// #[story]
 /// fn main() -> Result<(), DefinitionError> {
 ///     let recorder = Recorder::new();

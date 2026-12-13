@@ -2,6 +2,7 @@
 //! sent.
 
 use super::*;
+use alchemy_domain_test::{Story, story};
 use std::convert::Infallible;
 
 #[derive(Clone, Debug, PartialEq, Message)]

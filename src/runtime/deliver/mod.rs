@@ -7,7 +7,7 @@ mod projections;
 mod views;
 
 use super::{Cause, Inner, Moment, Setup};
-use crate::aggregate::Envelope;
+use crate::Envelope;
 use crate::block::{Name, StreamRef};
 use crate::dynamic::{DeliveryVal, Fault, ProjectionSourceSpec, Val};
 use crate::model::ModelDef;

@@ -2,7 +2,10 @@
 //! the host from inside a settle.
 
 use alchemy_domain_test::host::{Host, HostError, block_on};
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::{
+    Aggregate, Block, Command, Cx, Effects, Envelope, Handles, Message, Model, Policy, Reacts,
+    Trigger, story,
+};
 use bank_domain::*;
 use std::cell::{OnceCell, RefCell};
 use std::convert::Infallible;

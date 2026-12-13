@@ -3,8 +3,8 @@
 //!
 //! The prover, `Prove`, proves an aggregate's rules by running its real `decide`, `evolve` and
 //! rule code symbolically, with z3: the library's own `Aggregate`, `Handles`, `Invariant` and
-//! `Transition`. The domain code is ordinary Rust over [`Int`](crate::symbolic::Int) and
-//! [`Str`](crate::symbolic::Str) instead of `i64` and `String`. In a story those hold concrete
+//! `Transition`. The domain code is ordinary Rust over [`Int`](crate::Int) and
+//! [`Str`](crate::Str) instead of `i64` and `String`. In a story those hold concrete
 //! values; in a proof they hold symbols, and each comparison is a branch the explorer takes both
 //! ways when both are reachable. `Verify::prove` takes one per aggregate. See
 //! docs/proving-rules.md and docs/the-prover.md.

@@ -3,7 +3,7 @@
 
 use super::declared::Tags;
 use super::{Fault, ReadGuard, Val};
-use crate::aggregate::Envelope;
+use crate::Envelope;
 use crate::block::{Name, Origin, StreamRef};
 use crate::view::To;
 use std::any::TypeId;

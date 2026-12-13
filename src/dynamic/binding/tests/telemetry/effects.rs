@@ -2,12 +2,12 @@
 //! span of its own continues that span, as what it sends and schedules does.
 
 use super::*;
+use crate::Defect;
 use crate::block::{Name, Origin, StreamRef};
 use crate::dynamic::{
     BatchVal, CompactionHandler, CompactionSpec, Fault, OperationRef, PolicyHandler,
     PolicySourceSpec, PolicySpec, RewriteSpec, Val,
 };
-use crate::message::Defect;
 use crate::rewrite::RewriteOptions;
 use crate::story::DynStory;
 use crate::story::step::Check;

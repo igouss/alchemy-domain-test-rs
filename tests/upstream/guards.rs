@@ -5,12 +5,14 @@
 
 use super::{commands, rule};
 use crate::snapshot::assert_snapshot;
-use alchemy_domain_test::model::DefinitionError;
-use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::prove::Prove;
 use alchemy_domain_test::prove::Verdict;
 use alchemy_domain_test::verify::Unproved;
 use alchemy_domain_test::verify::{RuleId, Standing};
+use alchemy_domain_test::{
+    Aggregate, Block, Command, Cx, DefinitionError, Envelope, Handles, InMemory, Int, Invariant,
+    Message, Model, Str, Symbolic, Verify, act, story,
+};
 use std::convert::Infallible;
 
 // ------------------------------------------------------------ a state out of its range (test/fixtures/Gap.aggregate.ts)

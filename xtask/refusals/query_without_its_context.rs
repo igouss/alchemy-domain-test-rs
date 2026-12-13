@@ -1,5 +1,5 @@
 //! A query asked by a story that carries nothing.
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::{story, Story};
 use alchemy_domain_test::query::PageOptions;
 use bank_domain::{AccountMovements, ForAccount, LedgerRow};
 

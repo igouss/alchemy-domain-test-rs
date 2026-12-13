@@ -2,9 +2,9 @@
 //! solver's inputs, does it too: a death, or a broken rule. Unit tests: a command tells the
 //! solver's path from the real code's by whether its input is symbolic, which only the crate sees.
 
-use crate::prelude::*;
 use crate::prove::{Prove, Verdict};
 use crate::symbolic::backend::Known;
+use crate::{Aggregate, Block, Cx, Envelope, Handles, Int, Invariant, rule};
 use alchemy_domain_derive::{Command, Message, Symbolic};
 use std::convert::Infallible;
 use std::sync::atomic::{AtomicBool, Ordering};

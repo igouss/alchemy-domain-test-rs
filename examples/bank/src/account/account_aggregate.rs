@@ -3,7 +3,10 @@ use super::{
     FreezeAccount, OpenAccount, RecordSettlement, RefundTransfer, WithdrawMoney,
 };
 use crate::{Cents, CurrentActor};
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::aggregate::Transition;
+use alchemy_domain_test::{
+    Aggregate, Block, Envelope, Int, Invariant, Message, Redacted, Str, Symbolic, Timestamp, rule,
+};
 
 /// What happened to an account: every fact `Account` records.
 #[derive(Clone, Debug, PartialEq, Message)]

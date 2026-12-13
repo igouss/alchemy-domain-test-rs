@@ -1,6 +1,6 @@
 use super::{Account, AccountEvent, AccountState};
 use crate::Cents;
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::{Command, Cx, Handles, Message, Str, Symbolic};
 
 /// Pay a transfer's amount into the destination account.
 #[derive(Clone, Debug, PartialEq, Message, Command, Symbolic)]

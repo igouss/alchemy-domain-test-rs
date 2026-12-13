@@ -2,8 +2,8 @@
 
 use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::driver::AppDriver;
-use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::query::{Page, PageOptions};
+use alchemy_domain_test::{Story, story};
 use todo_service::*;
 
 /// A page a story expects prints as the code that makes it, its entries an

@@ -7,8 +7,11 @@ policy holds its ports), declares its sources and the streams it writes with its
 `Projects<S>` per source:
 
 ```rust
-# use alchemy_domain_test::prelude::*;
-# use alchemy_domain_test::projection::Rewrites;
+# use alchemy_domain_test::*;
+# use alchemy_domain_test::aggregate::Ref;
+# use alchemy_domain_test::message::Variants;
+# use alchemy_domain_test::view::To;
+# use alchemy_domain_test::projection::{Projection, Projects, Rewrites};
 # use alchemy_domain_test::projection::Rewritten;
 # use bank_domain::{Account, AccountCard, AccountCards, AccountEvent, AccountSummary, Cents, CurrentActor};
 # use bank_domain::{LedgerRow, LedgerStore, MovementKind, Transfer, TransferEvent};

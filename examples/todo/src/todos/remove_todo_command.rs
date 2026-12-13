@@ -2,7 +2,7 @@ use super::NoSuchTodo;
 use crate::TodoApp;
 use alchemy_domain_test::driver::Sends;
 use alchemy_domain_test::model::Services;
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::{Command, Exit, Message};
 use std::future::ready;
 
 /// Remove a todo, open or done.

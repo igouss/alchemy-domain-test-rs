@@ -2,9 +2,11 @@
 //! first receipt, a scheduled one is stored sealed, and shredding leaves every copy unreadable.
 
 use super::customers::*;
+use alchemy_domain_test::aggregate::Ref;
 use alchemy_domain_test::block::StreamRef;
 use alchemy_domain_test::host::{Host, block_on};
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::vault::Sealed;
+use alchemy_domain_test::{Aggregate, InMemory, Story, Str, story};
 use std::time::Duration;
 
 fn sam() -> Ref<Customer> {

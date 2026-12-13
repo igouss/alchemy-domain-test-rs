@@ -1,8 +1,12 @@
 //! A policy over bookings runs under the keys and routes it names, and the
 //! triggers for one key run in order, whatever instance they come from.
 
-use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::story::{After, WhiteBox};
+use alchemy_domain_test::view::To;
+use alchemy_domain_test::{
+    Aggregate, Block, Command, Cx, Effects, Envelope, Handles, InMemory, Message, Model, Policy,
+    Reacts, Story, Trigger, story,
+};
 use std::convert::Infallible;
 
 #[derive(Clone, Debug, PartialEq, Message)]

@@ -1,8 +1,8 @@
 //! Sagas, and the operations of external systems they and policies call.
 
 use super::{Fault, Val};
+use crate::Exit;
 use crate::block::Name;
-use crate::message::Exit;
 use crate::resources::Resources;
 use crate::runtime::Effects;
 use crate::saga::Operation;

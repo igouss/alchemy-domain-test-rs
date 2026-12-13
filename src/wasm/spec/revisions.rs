@@ -1,8 +1,8 @@
 //! A rewrite's spec, and a compaction's with its handler in one run.
 
-use crate::aggregate::Envelope;
+use crate::Defect;
+use crate::Envelope;
 use crate::dynamic::{BatchVal, CompactionHandler, CompactionSpec, Fault, RewriteSpec, Val};
-use crate::message::Defect;
 use crate::model::Resources;
 use crate::wasm::callbacks;
 use crate::wasm::def::ModelDef;

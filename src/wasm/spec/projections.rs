@@ -1,11 +1,11 @@
 //! A projection's spec, and its handler in one run.
 
 use super::{keyed, source_state};
+use crate::Defect;
 use crate::dynamic::{
     DeliveryVal, Fault, InputVal, ProjectionHandler, ProjectionSourceSpec, ProjectionSpec,
     Rewriter, RewrittenVal, StreamSpec, Val,
 };
-use crate::message::Defect;
 use crate::model::Resources;
 use crate::stream::StreamWrites;
 use crate::wasm::callbacks::{self, Projecting, Revised, Written};

@@ -24,11 +24,12 @@
 
 mod step;
 
-use crate::aggregate::{Aggregate, Invariant, Step, Transition};
+use crate::Symbolic;
+use crate::aggregate::{Step, Transition};
 use crate::prove::prover::explore::{self, End, Finished, Limits, Sort};
 use crate::prove::prover::proving::{Entry, checked};
-use crate::symbolic::Symbolic;
 use crate::verify::proving::{Comparison, Meaning};
+use crate::{Aggregate, Invariant};
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use step::Fresh;

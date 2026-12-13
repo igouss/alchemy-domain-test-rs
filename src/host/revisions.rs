@@ -1,10 +1,10 @@
 //! Rewrites and compactions through a host (upstream's `client.rewrite`,
 //! `client.rewritten` and `client.compact`), on the runtime's own.
 
+use crate::Block;
+use crate::Defect;
 use crate::aggregate::Ref;
-use crate::block::Block;
 use crate::dynamic::{Key, Val};
-use crate::message::Defect;
 use crate::rewrite::{CompactReceipt, Compaction, Rewrite, RewriteOptions, RewriteReceipt};
 use crate::runtime::{RewriteFailure, RewriteRun, Untaken};
 

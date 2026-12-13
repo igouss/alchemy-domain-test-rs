@@ -2,10 +2,12 @@
 //! answers of a stubbed one, and how a real one ended.
 
 use super::reads::matching;
+use crate::Story;
 use crate::dynamic::Val;
-use crate::message::{Defect, Exit, Matches};
+use crate::message::Matches;
 use crate::saga::Operation;
-use crate::story::{Ending, Op, Story, WhiteBox};
+use crate::story::{Ending, Op, WhiteBox};
+use crate::{Defect, Exit};
 
 impl<R, L, X> Story<R, L, X> {
     /// A call to an external operation was made, with arguments that match
@@ -90,7 +92,7 @@ impl<R, L, X> Story<R, L, X> {
     }
 
     /// A real call to an operation that is not stubbed died, with any defect
-    /// (see [`InMemory::adapter_exit`](crate::driver::InMemory::adapter_exit)). The policy or
+    /// (see [`InMemory::adapter_exit`](crate::InMemory::adapter_exit)). The policy or
     /// saga run that made it died too, and fails the story unless it is asserted.
     pub fn died<O: Operation>(self) -> Story<WhiteBox, L, X> {
         self.ended::<O>(None, Ending::Died)

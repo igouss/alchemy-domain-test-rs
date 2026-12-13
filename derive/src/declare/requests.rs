@@ -20,9 +20,9 @@ pub(crate) fn command(input: TokenStream) -> TokenStream {
             let (context, rejection) =
                 (declared.or_unit("context"), declared.or_infallible("rejection"));
             let reply = declared.or_unit("reply");
-            let message = quote!(::alchemy_domain_test::message::Message);
+            let message = quote!(::alchemy_domain_test::Message);
             let block = named_block(&item.ident, &item.generics, &name, &message);
-            let command = quote!(::alchemy_domain_test::aggregate::Command);
+            let command = quote!(::alchemy_domain_test::Command);
             let header = header(&item.ident, &item.generics, &command, &message);
             Ok(quote! {
                 #block

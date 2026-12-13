@@ -4,8 +4,8 @@
 use crate::block::StreamRef;
 use crate::dynamic::{AggregateSpec, CommandSpec, Fault, Halt, ModelSpec, Val};
 use crate::host::{Host, HostError, SendOptions};
-use crate::prelude::*;
 use crate::story::DynStory;
+use crate::{Exit, InMemory, Message, Model, rule};
 
 /// A number a `Bump` adds to a tally, and the `Bumped` it records.
 #[derive(Clone, Debug, PartialEq, Message)]

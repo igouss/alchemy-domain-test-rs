@@ -6,8 +6,8 @@ mod expectations;
 mod reads;
 mod reports;
 
-use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::story::{Runs, StoryFailure};
+use alchemy_domain_test::{InMemory, Story, story};
 use bank_domain::*;
 
 fn in_memory() -> InMemory {

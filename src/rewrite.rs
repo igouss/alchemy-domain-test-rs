@@ -7,13 +7,14 @@
 //! runs them: a rewrite refolds the instance and rebuilds every view and
 //! projection built from it, a compaction tells them nothing but its roll-up.
 
-use crate::aggregate::{Aggregate, Envelope};
-use crate::block::Block;
+use crate::Block;
 use crate::block::{Name, StreamRef};
 use crate::definition::BlockKind;
 use crate::dynamic::{BatchVal, CompactionHandler, CompactionSpec, Fault, RewriteSpec, Val};
-use crate::message::{Defect, Message, Variants, typed};
+use crate::message::{Variants, typed};
 use crate::resources::Resources;
+use crate::{Aggregate, Envelope};
+use crate::{Defect, Message};
 use std::fmt;
 use std::marker::PhantomData;
 use std::rc::Rc;
@@ -35,8 +36,8 @@ use std::rc::Rc;
 ///
 /// List it in the model (`.rewrite::<ForgetOwner>()`: a rewrite's value is
 /// its input, so a call that is given none names it by its type), then run
-/// it with a story's `rewrite` step or [`Effects::rewrite`](crate::effects::Effects::rewrite).
-/// It is named as [`#[derive(Block)]`](macro@crate::block::Block) names it.
+/// it with a story's `rewrite` step or [`Effects::rewrite`](crate::Effects::rewrite).
+/// It is named as [`#[derive(Block)]`](macro@crate::Block) names it.
 pub trait Rewrite: Message + Block {
     /// The aggregate whose instances it rewrites.
     type Aggregate: Aggregate;
@@ -143,7 +144,7 @@ impl std::error::Error for InvariantBroken {}
 /// (and policies never do). A view key that already folded the events the
 /// roll-up replaces never folds the roll-up.
 ///
-/// It is named as [`#[derive(Block)]`](macro@crate::block::Block) names it.
+/// It is named as [`#[derive(Block)]`](macro@crate::Block) names it.
 pub trait Compaction: Block + Sized + 'static {
     /// The aggregate whose instances it compacts.
     type Aggregate: Aggregate;

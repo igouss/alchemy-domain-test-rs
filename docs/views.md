@@ -7,7 +7,8 @@ views' emitted events (`Emitted<V>`), so views can be built over views (a cycle 
 implements `Folds<S>` for each source it lists, and is registered once, `.view(LargeMovements)`. <!-- test: tests/bank/views.rs::a_view_lists_each_source_once_and_is_registered_once -->
 
 ```rust
-# use alchemy_domain_test::prelude::*;
+# use alchemy_domain_test::*;
+# use alchemy_domain_test::view::Emitted;
 # use std::convert::Infallible;
 # use bank_domain::{Account, AccountEvent, Cents, LARGE, MovementEvent, Movements, RepeatEvent};
 # fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -96,13 +97,13 @@ AccountSummary`, below) is registered as it is, `.view(AccountSummary)`; a valid
 comes with it, `.view(V.validated_by(make))`, built afresh each run, where the view that is its own validator is the
 one value every run shares. <!-- test: tests/platform/host/reads.rs::a_validator_reads_what_its_run_resolved -->
 A view that declares neither, derived or by hand, is one anyone reads, registered as it is (the derive refuses the
-default written out, `context = ()` or `rejection = Infallible`: a guard it does not have is left out). <!-- test: src/view.rs - view::View (compile fail) --> <!-- test: src/view.rs - view::View --> <!-- test: src/stream.rs - stream::Stream --> A guarded view with no validator does not compile, and the error says
+default written out, `context = ()` or `rejection = Infallible`: a guard it does not have is left out). <!-- test: src/view/fold.rs - view::fold::View (compile fail) --> <!-- test: src/view/fold.rs - view::fold::View --> <!-- test: src/stream.rs - stream::Stream --> A guarded view with no validator does not compile, and the error says
 what to add (a model defined at run time is refused with `UnvalidatedRead`). <!-- test: src/model/builder.rs - model::builder::ModelBuilder::view (compile fail) --> <!-- test: src/dynamic/binding/tests/checks.rs::a_view_or_a_stream_that_guards_its_reads_needs_its_validator --> The validator implements `read::Validates<V>`: it judges each read
 from who reads (`read.context()`), how (`read.mode()`), the key and the key's state, or `None` before any event
 reached it: <!-- test: tests/bank/reads.rs::a_view_is_a_security_boundary_owners_and_agents_read_it_others_are_rejected --> <!-- test: tests/bank/reads.rs::only_an_agent_reads_an_accounts_activity --> <!-- test: tests/bank/reads.rs::a_read_after_support_reassigns_the_account_refuses_its_old_owner --> <!-- test: tests/bank/reads.rs::a_key_no_event_reached_is_read_as_nothing -->
 
 ```rust
-# use alchemy_domain_test::prelude::*;
+# use alchemy_domain_test::*;
 # use alchemy_domain_test::read::{ReadRequest, Validates};
 # use bank_domain::{Account, AccountEvent, CurrentActor, NotOwner, Summary, must_own};
 # #[derive(Debug, View)]

@@ -17,8 +17,12 @@ use std::path::PathBuf;
 macro_rules! gauge {
     ($version:ident, $invariant:literal, |$s:ident| $holds:expr, $transition:literal, |$step:ident| $keeps:expr) => {
         mod $version {
-            use alchemy_domain_test::prelude::*;
+            use alchemy_domain_test::aggregate::Transition;
             use alchemy_domain_test::prove::Prove;
+            use alchemy_domain_test::{
+                Aggregate, Block, Command, Cx, Envelope, Handles, InMemory, Int, Invariant,
+                Message, Model, RequestContext, Symbolic, Verify, act, rule, story,
+            };
 
             #[derive(Clone, Debug, Default, PartialEq, Symbolic, Message)]
             pub(crate) struct GaugeState {

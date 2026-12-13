@@ -3,9 +3,12 @@
 //! tuple: pasted, it runs and writes itself back as printed.
 
 use super::Tally;
-use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::prove::Prove;
 use alchemy_domain_test::prove::Verdict;
+use alchemy_domain_test::{
+    Aggregate, Block, Command, Cx, Envelope, Handles, InMemory, Int, Invariant, Message, Model,
+    RequestContext, Story, Symbolic, rule, story,
+};
 use std::convert::Infallible;
 
 /// Who signs, at what level.

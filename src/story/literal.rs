@@ -1,14 +1,66 @@
-//! What a literal in a [`#[story]`](super::story) becomes: the type its place
-//! declares, through [`Literal`].
+//! [`#[story]`](macro@story), and what a literal it rewrites becomes: the type its
+//! place declares, through [`Literal`].
 
+use crate::Timestamp;
 use crate::block::Name;
-use crate::message::{Defect, Redacted};
-use crate::symbolic::{Int, Str};
 use crate::telemetry::AttributeValue;
-use crate::time::Timestamp;
+use crate::{Defect, Redacted};
+use crate::{Int, Str};
 use std::borrow::Cow;
 use std::rc::Rc;
 use std::sync::Arc;
+
+/// `#[story]`: inside the item it is on, a literal written where its place
+/// declares its type is written as that type, so a story writes
+/// `DepositMoney { account_id: "a-1", amount: 100 }` where a `Str` and an
+/// `Int` are expected. Feature `derive` (on by default).
+///
+/// A place declares its type in a struct literal's field (a struct's or an
+/// enum variant's) and in an argument of a tuple struct's or a tuple
+/// variant's constructor (`Some("sam")`, `CurrentActor::Customer("sam")`);
+/// and inside one, in each element of an array, a tuple, a `vec![..]`, a
+/// parenthesised value or a reference. An unsuffixed integer, float or
+/// string literal there, with its minus, becomes that type through
+/// [`Literal`], and an error about
+/// it points at the literal. Everything else is left as written: function and
+/// method arguments (`Account::at("a-1")`), suffixed literals (`5_u8`),
+/// patterns, const contexts, and macros other than `std`'s `vec!` and
+/// `assert!` families, whose arguments are code like any other.
+///
+/// It only rewrites: a test is `#[test] #[story]`. It goes on a fn, an impl
+/// or an inline module, and in a doc test on its `main`:
+///
+/// ```
+/// # use alchemy_domain_test::*;
+/// # use bank_domain::*;
+/// # use alchemy_domain_test::DefinitionError;
+/// #[story]
+/// fn main() -> Result<(), DefinitionError> {
+///      Story::new()
+///          .given(&Account::at("a-1"), [AccountEvent::AccountOpened { customer_id: "sam", owner: "sam", tax_id: "tax-sam" }])
+///          .provide(CurrentActor::Customer("sam"))
+///          .when(DepositMoney { account_id: "a-1", amount: 100 })
+///          .then(&Account::at("a-1"), [AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }])
+///          .replied(Balance { balance: 100 })
+///          .check_on(&InMemory::new(bank()?));
+///     Ok(())
+/// }
+/// ```
+///
+/// A literal in a pattern stays the literal it is, which an `Int` does not
+/// match: compare instead (`deposit.amount == 100`).
+///
+/// ```compile_fail,E0308
+/// # use alchemy_domain_test::*;
+/// # use bank_domain::DepositMoney;
+/// #[story]
+/// fn main() {
+///      let deposit = DepositMoney { account_id: "a-1", amount: 100 };
+///      if let DepositMoney { amount: 100, .. } = deposit {}
+/// }
+/// ```
+#[cfg(feature = "derive")]
+pub use alchemy_domain_derive::story;
 
 /// A type a literal `L` in a `#[story]` can be written as: an integer
 /// literal as [`Int`], the integer types and a recorded span's
@@ -23,7 +75,7 @@ use std::sync::Arc;
 /// takes any `i64`.
 ///
 /// ```
-/// # use alchemy_domain_test::prelude::*;
+/// # use alchemy_domain_test::*;
 /// # use alchemy_domain_test::query::Page;
 /// # use bank_domain::{AccountEvent, DepositMoney};
 /// #[story]
@@ -40,7 +92,7 @@ use std::sync::Arc;
 /// and no more:
 ///
 /// ```compile_fail
-/// # use alchemy_domain_test::prelude::*;
+/// # use alchemy_domain_test::*;
 /// # use bank_domain::AccountEvent;
 /// #[story]
 /// fn main() {
@@ -53,7 +105,7 @@ use std::sync::Arc;
 /// `Literal<u32>`, so a negative amount is not one.
 ///
 /// ```compile_fail
-/// # use alchemy_domain_test::prelude::*;
+/// # use alchemy_domain_test::*;
 /// # use bank_domain::DepositMoney;
 /// #[story]
 /// fn main() {
@@ -64,7 +116,7 @@ use std::sync::Arc;
 /// An `Int` is not a string:
 ///
 /// ```compile_fail,E0277
-/// # use alchemy_domain_test::prelude::*;
+/// # use alchemy_domain_test::*;
 /// # use bank_domain::DepositMoney;
 /// #[story]
 /// fn main() {

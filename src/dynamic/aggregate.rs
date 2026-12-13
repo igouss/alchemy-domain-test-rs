@@ -2,13 +2,13 @@
 
 use super::declared::{Declares, Tags};
 use super::{Fault, Val};
-use crate::aggregate::{Cx, Envelope};
+use crate::Exit;
 use crate::block::Name;
 use crate::context::ContextKey;
-use crate::message::Exit;
 use crate::model::{Services, Written};
 use crate::vault::Unsealed;
 use crate::verify::RuleId;
+use crate::{Cx, Envelope};
 use std::any::TypeId;
 use std::borrow::Cow;
 use std::fmt;

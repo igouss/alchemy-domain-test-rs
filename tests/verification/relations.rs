@@ -2,9 +2,12 @@
 //! named twice is two instances, and one over an aggregate the model lacks is refused.
 
 use alchemy_domain_test::model::{BlockKind, DefinitionProblem, NotInModel, OnAggregate};
-use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::story::ScriptStep;
 use alchemy_domain_test::verify::{Breach, RuleKind, Sequence, Standing};
+use alchemy_domain_test::{
+    Aggregate, Block, Command, Cx, Envelope, Handles, InMemory, Message, Model, Verify, act, rule,
+    story,
+};
 use std::convert::Infallible;
 
 #[derive(Clone, Debug, Default, PartialEq, Message)]

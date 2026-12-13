@@ -6,8 +6,9 @@ use super::{
     InsufficientFunds, NotOwner, PaidOut, PayOut, RefundMoney, RegisterCustomer,
     RegistrationRejection, Transfer, Transfers, UsernameClaim, deposited, in_memory, transfer,
 };
-use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::stream::StreamWrites;
+use alchemy_domain_test::projection::{Projection, Projects};
+use alchemy_domain_test::stream::{Stream, StreamWrites};
+use alchemy_domain_test::{Aggregate, Defect, Fold, InMemory, Message, Model, Story, story};
 
 #[test]
 #[story]

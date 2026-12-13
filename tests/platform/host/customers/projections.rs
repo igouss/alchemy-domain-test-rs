@@ -1,9 +1,11 @@
 //! The projections: into tables outside the model (`Tables`), and into
 //! the `Card` stream the model keeps.
 
-use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::projection::{Rewrites, Rewritten};
-use alchemy_domain_test::stream::StreamWrites;
+use alchemy_domain_test::message::Variants;
+use alchemy_domain_test::projection::{Projection, Projects, Rewrites, Rewritten};
+use alchemy_domain_test::stream::{Stream, StreamWrites};
+use alchemy_domain_test::view::Emitted;
+use alchemy_domain_test::{Defect, Fold, Message, variants};
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::rc::Rc;

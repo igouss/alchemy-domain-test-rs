@@ -1,0 +1,57 @@
+//! Values a report never prints.
+
+use crate::Message;
+use crate::vault::Seal;
+use std::fmt::Debug;
+
+/// A value a report never prints: its `Debug` form is `<redacted>`, in every
+/// message, step list and failure, while a story still compares it by value
+/// (an event with the wrong redacted field fails its `then`). Wrap personal
+/// or secret fields of events, commands and states in it. A redacted message
+/// keeps its tag: a variant's name is not what it holds.
+#[derive(Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Redacted<T>(T);
+
+impl<T> Redacted<T> {
+    /// `value`, wrapped so that no report prints it.
+    #[must_use]
+    pub fn new(value: T) -> Redacted<T> {
+        Redacted(value)
+    }
+
+    /// The value, for the code that may see it.
+    #[must_use]
+    pub fn value(&self) -> &T {
+        &self.0
+    }
+
+    /// The value, unwrapped, for the code that may see it.
+    #[must_use]
+    pub fn into_inner(self) -> T {
+        self.0
+    }
+}
+
+impl<T: Message> Message for Redacted<T> {
+    fn tag(&self) -> &str {
+        self.0.tag()
+    }
+    fn seal(&mut self, seal: &mut Seal) {
+        self.0.seal(seal);
+    }
+    fn unsealed(&self) -> Option<&str> {
+        self.0.unsealed()
+    }
+}
+
+impl<T> From<T> for Redacted<T> {
+    fn from(value: T) -> Redacted<T> {
+        Redacted(value)
+    }
+}
+
+impl<T> Debug for Redacted<T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("<redacted>")
+    }
+}

@@ -3,11 +3,14 @@
 
 use super::rule;
 use crate::snapshot::assert_snapshot;
-use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::prove::Prove;
 use alchemy_domain_test::prove::Verdict;
 use alchemy_domain_test::verify::Unproved;
 use alchemy_domain_test::verify::{RuleId, Standing};
+use alchemy_domain_test::{
+    Aggregate, Block, Command, Cx, Envelope, Handles, InMemory, Int, Invariant, Message, Model,
+    Symbolic, Verify, act, story,
+};
 
 #[derive(Clone, Debug, Default, PartialEq, Symbolic, Message)]
 pub(crate) struct DialState {

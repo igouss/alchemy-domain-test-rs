@@ -10,16 +10,16 @@ mod traced;
 use invariants::BreaksInvariant;
 pub(crate) use meta::{Parent, SendMeta};
 
+use crate::Defect;
+use crate::Timestamp;
 use crate::aggregate::{CommandIdReused, Commit, Receipt};
 use crate::block::{Name, StreamRef};
 use crate::definition::NotInModel;
 use crate::dynamic::{
     Fault, Key, UndeclaredDecision, UndeclaredEvent, UnreadRecord, Unstorable, Val,
 };
-use crate::message::Defect;
 use crate::model::Services;
 use crate::model::{DecidedBy, ModelDef};
-use crate::time::Timestamp;
 use crate::vault::{Seal, Unsealed};
 use std::fmt;
 use std::rc::Rc;

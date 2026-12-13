@@ -7,15 +7,16 @@
 #[cfg(feature = "wasm")]
 mod binding;
 
-use crate::block::Block;
+use crate::Block;
+use crate::Effects;
 use crate::block::Name;
 use crate::dynamic::{
     Fault, OperationAdapter, OperationKey, OperationRef, SagaHandler, SagaSpec, Val,
 };
-use crate::effects::Effects;
-use crate::message::{Defect, Exit, Message, short_type_name, typed};
+use crate::message::{short_type_name, typed};
 use crate::resources::Resources;
 use crate::runtime::{RunKey, RunStatus, SignalKey, die};
+use crate::{Defect, Exit, Message};
 use std::any::TypeId;
 use std::fmt;
 use std::future::Future;
@@ -27,7 +28,8 @@ use std::rc::Rc;
 /// unless it says; and its `name`, the type's unless it says, as its [`Block`].
 ///
 /// ```
-/// # use alchemy_domain_test::prelude::*;
+/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::saga::Saga;
 /// /// Settles a payment, answering with what it settled.
 /// #[derive(Debug, Saga)]
 /// #[saga(input = String, output = i64)]
@@ -39,7 +41,8 @@ use std::rc::Rc;
 /// It declares each once:
 ///
 /// ```compile_fail
-/// # use alchemy_domain_test::prelude::*;
+/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::saga::Saga;
 /// #[derive(Debug, Saga)]
 /// #[saga(input = String, input = u8)]
 /// struct Settle;
@@ -49,7 +52,8 @@ use std::rc::Rc;
 /// (`rejection = Infallible` is refused):
 ///
 /// ```compile_fail
-/// # use alchemy_domain_test::prelude::*;
+/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::saga::Saga;
 /// # use std::convert::Infallible;
 /// #[derive(Debug, Saga)]
 /// #[saga(input = String, rejection = Infallible)]
@@ -63,7 +67,8 @@ pub use alchemy_domain_derive::Saga;
 /// unless it says, as its [`Block`].
 ///
 /// ```
-/// # use alchemy_domain_test::prelude::*;
+/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::saga::Signal;
 /// /// Whether a reviewer approves.
 /// #[derive(Debug, Signal)]
 /// #[signal(value = bool)]
@@ -75,7 +80,8 @@ pub use alchemy_domain_derive::Saga;
 /// It declares its value and its name, nothing else:
 ///
 /// ```compile_fail
-/// # use alchemy_domain_test::prelude::*;
+/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::saga::Signal;
 /// #[derive(Debug, Signal)]
 /// #[signal(output = bool)]
 /// struct Approval;

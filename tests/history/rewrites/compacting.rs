@@ -3,8 +3,12 @@
 
 use super::{forget_sam, in_memory, opened};
 use alchemy_domain_test::block::StreamRef;
-use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::rewrite::Batch;
+use alchemy_domain_test::query::{Answers, Ask, Query};
+use alchemy_domain_test::rewrite::{Batch, Compaction, Compacts};
+use alchemy_domain_test::{
+    Aggregate, Block, Defect, Effects, Exit, InMemory, Model, Policy, Reacts, Story, Str, Trigger,
+    story,
+};
 use bank_domain::*;
 use std::convert::Infallible;
 

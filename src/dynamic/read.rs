@@ -2,8 +2,8 @@
 //! is sent with, whether it declares rejections, and the validator that judges each read.
 
 use super::{Fault, Val};
+use crate::Exit;
 use crate::context::ContextKey;
-use crate::message::Exit;
 use crate::model::Services;
 use crate::read::ReadRequest;
 use crate::resources::Resources;

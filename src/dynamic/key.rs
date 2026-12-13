@@ -1,6 +1,6 @@
 //! How an entry point names a block of the model.
 
-use crate::aggregate::Command;
+use crate::Command;
 use crate::block::Name;
 use crate::message::short_type_name;
 use crate::query::Query;

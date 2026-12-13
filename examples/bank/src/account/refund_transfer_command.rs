@@ -1,6 +1,6 @@
 use super::{Account, AccountEvent, AccountState};
 use crate::Cents;
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::{Command, Cx, Handles, Message, Str, Symbolic};
 use std::convert::Infallible;
 
 /// Pay a debited transfer back. It reports a fact that already happened, so

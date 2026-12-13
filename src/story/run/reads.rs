@@ -4,7 +4,6 @@
 
 use crate::driver::DriverFuture;
 use crate::dynamic::{Key, StreamSpec, Val};
-use crate::message::{Defect, Exit};
 use crate::model::Services;
 use crate::query::PageOptions;
 use crate::read::ReadMode;
@@ -15,6 +14,7 @@ use crate::story::{
     QueryStep, ReadAnswer, ReadStep, Session, StepFailed, StreamId, check_holds,
 };
 use crate::telemetry::SpanContext;
+use crate::{Defect, Exit};
 use std::future::ready;
 
 use super::{Fail, StoryRun};

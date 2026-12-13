@@ -2,8 +2,14 @@
 //! what the runtime knows an event by: a projection's `ON` and a rewrite's
 //! `CHANGES` name variants, and reach the events tagged so.
 
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::message::Variants;
+use alchemy_domain_test::projection::{Projection, Projects};
+use alchemy_domain_test::rewrite::Rewrite;
 use alchemy_domain_test::stream::StreamWrites;
+use alchemy_domain_test::{
+    Aggregate, Block, Command, Cx, Defect, Envelope, Fold, Handles, InMemory, Message, Model,
+    Story, story, variants,
+};
 use std::cell::RefCell;
 use std::convert::Infallible;
 use std::rc::Rc;

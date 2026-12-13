@@ -5,10 +5,14 @@ mod club;
 
 use super::standings;
 use crate::snapshot::assert_snapshot;
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::decision::{Decision, Slot};
 use alchemy_domain_test::story::ScriptStep;
 use alchemy_domain_test::verify::Unproved;
 use alchemy_domain_test::verify::{Report, Rule, RuleId, RuleKind, Standing};
+use alchemy_domain_test::{
+    Aggregate, Block, Command, Cx, Envelope, Handles, InMemory, Message, Model, Verify, act, rule,
+    story,
+};
 use club::*;
 use std::convert::Infallible;
 

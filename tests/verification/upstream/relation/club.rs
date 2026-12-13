@@ -1,7 +1,10 @@
 //! The members of a club and the seats they hold (upstream's
 //! `test/fixtures/Club.model.ts`), the model `Relation.test.ts` verifies.
 
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::decision::{Decision, Slot};
+use alchemy_domain_test::{
+    Aggregate, Block, Command, Cx, Envelope, Message, Model, act, rule, story,
+};
 
 #[derive(Clone, Debug, Default, PartialEq, Message)]
 pub(crate) enum MemberState {

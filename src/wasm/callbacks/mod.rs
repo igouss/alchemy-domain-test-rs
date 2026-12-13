@@ -26,7 +26,7 @@ pub(crate) use queries::{ask, page_of, take};
 pub(crate) use revisions::{archive, rewrite_event, rollup};
 pub(crate) use views::{Folding, view_emit, view_fold, view_keys};
 
-use crate::aggregate::Envelope;
+use crate::Envelope;
 use crate::block::{Name, Origin, StreamRef};
 use crate::dynamic::Fault;
 use crate::wasm::def::ModelDef;

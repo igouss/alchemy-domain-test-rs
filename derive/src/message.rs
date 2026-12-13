@@ -66,7 +66,7 @@ fn of_enum(item: &ItemEnum) -> Result<TokenStream> {
 }
 
 fn message_trait() -> TokenStream {
-    quote!(::alchemy_domain_test::message::Message)
+    quote!(::alchemy_domain_test::Message)
 }
 
 /// A struct's tag, or a variant's, unless it says another: its name, without its `r#`.

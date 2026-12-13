@@ -1,10 +1,10 @@
 //! Queries: a question a client asks across keys, answered from a store.
 
 use super::{Fault, Val};
+use crate::Exit;
+use crate::Message;
 use crate::block::Name;
 use crate::context::ContextKey;
-use crate::message::Exit;
-use crate::message::Message;
 use crate::query::{Ask, Page, PageRequest};
 use crate::resources::Resources;
 use std::any::TypeId;

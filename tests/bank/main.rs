@@ -18,7 +18,8 @@ mod views;
 mod world_reads;
 
 use crate::snapshot::assert_snapshot;
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::vault::Sealed;
+use alchemy_domain_test::{InMemory, Redacted, Verify, act, story};
 use bank_domain::*;
 
 fn in_memory() -> InMemory {

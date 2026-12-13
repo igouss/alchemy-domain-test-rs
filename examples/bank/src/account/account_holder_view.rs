@@ -1,5 +1,5 @@
 use super::{Account, AccountEvent, AccountState};
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::{Fold, Folds, Int, Message, Str, View};
 
 /// Who holds an account and what it holds.
 #[derive(Clone, Debug, Default, PartialEq, Message)]

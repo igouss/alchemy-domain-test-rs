@@ -11,7 +11,8 @@ use std::hash::Hash;
 use std::panic::{self, AssertUnwindSafe};
 use std::task::Poll;
 
-use super::{NotVerified, Report, Verify};
+use super::{NotVerified, Report};
+use crate::Verify;
 
 /// How far a search goes: every sequence of up to `depth` commands, as
 /// many as `budget` allows, then `walks` random walks of `walk_length`

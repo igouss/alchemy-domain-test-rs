@@ -1,7 +1,7 @@
 //! A query's spec: a single answer, or pages of rows.
 
+use crate::Exit;
 use crate::dynamic::{AnswerPage, PageVal, PagedQueryHandler, QueryHandler, QuerySpec, Val};
-use crate::message::Exit;
 use crate::model::Resources;
 use crate::query::{Ask, PageRequest};
 use crate::wasm::callbacks;

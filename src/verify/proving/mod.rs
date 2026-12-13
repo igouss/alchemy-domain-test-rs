@@ -11,12 +11,13 @@ pub(crate) use prover::{Comparison, Meaning, Proven, Prover};
 pub(in crate::verify) use standing::proved;
 pub(in crate::verify) use unproved::said;
 
-use super::{Action, Report, Verify};
-use crate::aggregate::Aggregate;
+use super::{Action, Report};
+use crate::Aggregate;
+use crate::Symbolic;
+use crate::Verify;
 use crate::model::ModelDef;
 use crate::prove::{Proof, Prove, SymbolicCommands};
 use crate::story::story_lines;
-use crate::symbolic::Symbolic;
 
 use super::report::Ran;
 

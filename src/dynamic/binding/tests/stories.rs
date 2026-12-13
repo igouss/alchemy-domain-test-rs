@@ -2,23 +2,23 @@
 //! stubbed operation, a host callback that faults, and the clock.
 
 use super::{counter, failure, in_memory, msg, of, recording, score};
+use crate::InMemory;
 use crate::aggregate::CommandIdReused;
 use crate::block::{Name, Origin, StreamRef};
-use crate::driver::InMemory;
 use crate::dynamic::{
     Advance, AggregateSpec, CommandSpec, Fault, Halt, ModelSpec, OperationRef, PolicyHandler,
     PolicySourceSpec, PolicySpec, Val,
 };
-use crate::message::{Defect, Exit, Message};
 use crate::query::PageOptions;
 use crate::saga::SagaStatus;
 use crate::snapshot::assert_snapshot;
+use crate::story;
 use crate::story::DynStory;
 use crate::story::any_order;
 use crate::story::dialect::{Dialect, RustDialect, Term};
 use crate::story::step::Check;
-use crate::story::story;
 use crate::time::ClockAt;
+use crate::{Defect, Exit, Message};
 use std::rc::Rc;
 
 #[test]
@@ -139,7 +139,7 @@ fn a_command_whose_decide_dies_fails_its_step_and_records_nothing() {
 #[test]
 fn a_call_to_an_operation_the_model_does_not_declare_dies() {
     let undeclared = OperationRef::new("Other", "op");
-    let handler: PolicyHandler = Rc::new(move |_, cx: crate::effects::Effects, _| {
+    let handler: PolicyHandler = Rc::new(move |_, cx: crate::Effects, _| {
         let undeclared = undeclared.clone();
         Box::pin(async move {
             drop(cx.call_op(&undeclared, msg("Ask", "", 0)).await);

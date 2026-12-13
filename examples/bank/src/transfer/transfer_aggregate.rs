@@ -1,7 +1,7 @@
 use super::{ApproveTransfer, CompleteTransfer, ExpireTransfer, FailTransfer, RequestTransfer};
 use crate::Cents;
 use crate::CurrentActor;
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::{Aggregate, Block, Envelope, Message, Str, Symbolic};
 
 /// What happened to a transfer.
 #[derive(Clone, Debug, PartialEq, Message)]

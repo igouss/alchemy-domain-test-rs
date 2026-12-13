@@ -2,7 +2,7 @@
 //! command that recorded their event and the flow it belongs to.
 
 use super::*;
-use crate::driver::InMemory;
+use crate::InMemory;
 use crate::dynamic::{DeliveryVal, FoldVal, TriggerVal};
 use crate::story::step::Check;
 use crate::view::To;
@@ -40,7 +40,7 @@ fn account() -> Origin {
 /// Accounts that note what they are told; `Mirror` notes each note on a-1
 /// on the account its trigger's flow names, with the trigger's command;
 /// `Flows` keys each note by its flow and keeps the command it folded last.
-fn mirrored() -> crate::model::Model {
+fn mirrored() -> crate::Model {
     let write = CommandSpec::new(
         "Write",
         |command: &Val| Ok(of_note(command)?.account.clone()),

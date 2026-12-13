@@ -2,9 +2,12 @@
 //! reach a rule that takes more commands to break.
 
 use crate::snapshot::assert_snapshot;
-use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::story::ScriptStep;
 use alchemy_domain_test::verify::{Report, RuleId, Standing};
+use alchemy_domain_test::{
+    Aggregate, Block, Command, Cx, Effects, Envelope, Handles, InMemory, Message, Model, Policy,
+    Reacts, Trigger, Verify, act, rule, story,
+};
 use std::convert::Infallible;
 
 #[derive(Clone, Debug, Default, PartialEq, Message)]

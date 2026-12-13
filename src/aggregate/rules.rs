@@ -1,9 +1,9 @@
 //! An aggregate's rules: what no state may be ([`Invariant`]), and what no
 //! command may do ([`Transition`]), read over the [`Step`] it took.
 
-use super::{Aggregate, Command};
 use crate::dynamic::Key;
 use crate::model::{Services, Written};
+use crate::{Aggregate, Command};
 use std::any::{Any, TypeId};
 use std::borrow::Cow;
 use std::fmt;
@@ -34,7 +34,8 @@ impl<S> Invariant<S> {
 /// was sent with. It is written with [`rule!`](crate::rule).
 ///
 /// ```
-/// # use alchemy_domain_test::prelude::*;
+/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::aggregate::Transition;
 /// # use bank_domain::{Account, AccountState, WithdrawMoney};
 /// let rule = Transition::<Account>::new(
 ///     "MoneyLeavesOnlyByWithdrawal",
@@ -119,7 +120,7 @@ impl<'a, A: Aggregate> Step<'a, A> {
     /// A request context the command was sent with (its middleware's, or a
     /// story's `provide`): `None` without one, as for a command that does not
     /// declare it. `decide` reads what its command declares with
-    /// [`Cx::context`](super::Cx::context).
+    /// [`Cx::context`](crate::Cx::context).
     #[must_use]
     pub fn get<T: 'static>(&self) -> Option<&'a T> {
         self.taken.service(&Key::service::<T>())?.downcast_ref()

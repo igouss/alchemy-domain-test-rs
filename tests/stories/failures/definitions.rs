@@ -4,9 +4,13 @@
 use super::{failure, withdraw};
 use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::model::{BlockKind, Consumer, DefinitionProblem, MissingSource};
-use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::projection::{Rewrites, Rewritten};
+use alchemy_domain_test::projection::{Projection, Projects, Rewrites, Rewritten};
+use alchemy_domain_test::query::{Answers, Ask, Query};
 use alchemy_domain_test::stream::StreamWrites;
+use alchemy_domain_test::{
+    Aggregate, Block, Command, Cx, Defect, Envelope, Exit, Fold, Folds, Handles, InMemory, Message,
+    Model, Story, View, story,
+};
 use bank_domain::*;
 use std::convert::Infallible;
 

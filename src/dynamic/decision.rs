@@ -2,7 +2,7 @@
 
 use super::declared::Declares;
 use super::{Fault, StepVal, TransitionSpec, Val};
-use crate::aggregate::Cx;
+use crate::Cx;
 use crate::block::{Name, StreamRef};
 use crate::context::ContextKey;
 use crate::model::Written;

@@ -1,34 +1,33 @@
 //! Request contexts: what a command or a query is sent with besides itself,
 //! such as who sends it (upstream's `Domain.RequestContext`, which a
 //! command's or a query's middleware `provides`). A command declares the
-//! contexts it is sent with as its [`Context`](crate::aggregate::Command::Context),
-//! and its `decide` reads them with [`Cx::context`](crate::aggregate::Cx::context):
+//! contexts it is sent with as its [`Context`](crate::Command::Context),
+//! and its `decide` reads them with [`Cx::context`](crate::Cx::context):
 //! a declared one is always there, and one not declared cannot be read. A
 //! command sent without one it declares dies before it is decided.
 //!
-//! A [`Story`](crate::story::Story) says in its type what it carries: what
+//! A [`Story`](crate::Story) says in its type what it carries: what
 //! its last `provide` gave it. A step that sends, asks
 //! or reads what declares a context compiles only after a `provide` of a
 //! value that [`Carries`] it, as upstream's type checker refuses a story that
 //! does not provide it, and the step takes the context from that value
 //! through that same impl.
 
-use crate::aggregate::Command;
+use crate::Command;
+use crate::Defect;
 use crate::block::Name;
 use crate::dynamic::Key;
-use crate::message::{Defect, short_type_name};
+use crate::message::short_type_name;
 use crate::model::Services;
 use std::fmt;
 use std::rc::Rc;
 
-pub(crate) use bounds::{CarriesFor, Context, Provided};
+pub(crate) mod request;
 
-/// A type a request carries as its context, such as the current actor
-/// (upstream's `Domain.RequestContext`): `impl RequestContext for CurrentActor {}`.
-/// A story, a host's caller and `Verify` provide it; a policy or a saga
-/// provides it to the commands it sends. It is a value, cloned into each
-/// request that is sent with it.
-pub trait RequestContext: Clone + fmt::Debug + 'static {}
+pub use bounds::Context;
+pub(crate) use bounds::{CarriesFor, Provided};
+
+use crate::RequestContext;
 
 impl<S: Carrier> Provided for S {
     fn contexts(self: Rc<Self>, services: Services) -> Services {
@@ -43,7 +42,7 @@ impl<S: Carrier> Provided for S {
 /// carries itself.
 ///
 /// ```
-/// # use alchemy_domain_test::prelude::*;
+/// # use alchemy_domain_test::*;
 /// # use alchemy_domain_test::context::{Carrier, Carries};
 /// # use bank_domain::CurrentActor;
 /// #[derive(Clone, Debug)]
@@ -109,7 +108,7 @@ impl<S: Carries<X>, X: Context, W> CarriesFor<X, W> for S {
     }
 }
 
-/// What a story whose [`provide_with`](crate::story::Story::provide_with)
+/// What a story whose [`provide_with`](crate::Story::provide_with)
 /// computes a `T` carries at a `when`: the one computed for its command. It
 /// carries `T` for a command alone: a query or a read does not run what
 /// `provide_with` computes, as upstream's does not.
@@ -174,6 +173,8 @@ pub(crate) fn read_without(of: &str, missing: &ContextKey) -> Defect {
     Defect::new(format!("{of} needs the request context {}, and was read without it", missing.name))
 }
 
+impl bounds::Sealed for () {}
+
 impl Context for () {
     type Ref<'a> = ();
 
@@ -191,6 +192,8 @@ impl Context for () {
 
     fn refs(&self) {}
 }
+
+impl<T: RequestContext> bounds::Sealed for T {}
 
 impl<T: RequestContext> Context for T {
     type Ref<'a> = &'a T;
@@ -214,6 +217,8 @@ impl<T: RequestContext> Context for T {
 
 macro_rules! tuple_context {
     ($(($t:ident, $each:ident)),+) => {
+        impl<$($t: RequestContext),+> bounds::Sealed for ($($t,)+) {}
+
         impl<$($t: RequestContext),+> Context for ($($t,)+) {
             type Ref<'a> = ($(&'a $t,)+);
 
@@ -261,21 +266,21 @@ tuple_context!((A, a), (B, b));
 tuple_context!((A, a), (B, b), (C, c));
 tuple_context!((A, a), (B, b), (C, c), (D, d));
 
-/// The bounds a story's steps and a command's declaration are checked by, which no user names:
-/// what a story provides, what a step needs it to carry, what a command declares, and what a
-/// proof makes of it.
+/// The bounds a story's steps and a command's declaration are checked by: what a story provides
+/// and what a step needs it to carry, which no user names; and what a command declares, which a
+/// helper over any handler's [`Cx`](crate::Cx) names.
 mod bounds {
     use super::{ContextKey, Services};
     use std::fmt;
     use std::rc::Rc;
 
-    /// What a story provides, and carries from then on (see [`Story::provide`](crate::story::Story::provide)):
+    /// What a story provides, and carries from then on (see [`Story::provide`](crate::Story::provide)):
     /// one [`RequestContext`], a tuple of up to four, which carries itself, or a
     /// [`Carrier`] of the application's that carries several. Every one is
     /// one of those: nothing else can be.
     ///
     /// ```compile_fail,E0277
-    /// # use alchemy_domain_test::prelude::*;
+    /// # use alchemy_domain_test::*;
     /// Story::new().provide(5_u32);
     /// ```
     #[diagnostic::on_unimplemented(
@@ -307,13 +312,13 @@ mod bounds {
     }
 
     /// The request contexts a command or a query declares: `()` for none, one
-    /// [`RequestContext`], or a tuple of up to four. What its middleware
+    /// [`RequestContext`](crate::RequestContext), or a tuple of up to four. What its middleware
     /// `provides`, in upstream's terms.
     #[diagnostic::on_unimplemented(
         message = "`{Self}` is not a list of request contexts",
         note = "a context is `()`, one type that implements `RequestContext`, or a tuple of up to four of them"
     )]
-    pub trait Context: 'static {
+    pub trait Context: Sealed + 'static {
         /// How a handler reads them: `()`, `&T`, or a tuple of references.
         type Ref<'a>: Copy;
 
@@ -332,4 +337,8 @@ mod bounds {
         /// Each one, as a handler reads it.
         fn refs(&self) -> Self::Ref<'_>;
     }
+
+    /// What [`Context`] is implemented for, and nothing else: `()`, a
+    /// [`RequestContext`](crate::RequestContext), and a tuple of up to four of them.
+    pub trait Sealed {}
 }

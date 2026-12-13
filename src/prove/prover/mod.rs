@@ -1,5 +1,5 @@
 //! The prover: proves an aggregate's rules by running its code symbolically, with z3. It
-//! supplies the symbolic side of [`Int`](crate::symbolic::Int) and [`Str`](crate::symbolic::Str)
+//! supplies the symbolic side of [`Int`](crate::Int) and [`Str`](crate::Str)
 //! (a backend it installs while it runs), and [`Prove`], which `Verify` takes.
 
 #[cfg(panic = "abort")]

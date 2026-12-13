@@ -1,8 +1,10 @@
 use super::{Customer, CustomerEvent};
 use crate::account::{AccountEvent, AccountSummary, Summary};
 use crate::{CurrentActor, Forbidden};
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::aggregate::Ref;
 use alchemy_domain_test::read::{ReadRequest, Validates};
+use alchemy_domain_test::view::{Emitted, To};
+use alchemy_domain_test::{Fold, Folds, Int, Message, Str, View};
 use std::collections::BTreeMap;
 
 /// A customer's name, and the balance of each account they own, by its id.

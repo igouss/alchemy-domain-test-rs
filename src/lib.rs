@@ -2,11 +2,11 @@
 //! models: a Rust port of the testing framework of `@alchemy.run/domain`;
 //! and executable specifications of any system, event-sourced or not.
 //!
-//! Declare a [`Model`](model::Model) from aggregates, views, policies,
-//! projections, streams, queries, decisions, rewrites and sagas, then specify
-//! its behaviour with a [`Story`](story::Story), run on the model in memory
-//! ([`InMemory`](driver::InMemory)), and state what must always hold as
-//! rules that [`Verify`](verify::Verify) searches for a way to break.
+//! Declare a [`Model`] from aggregates, views, policies, projections,
+//! streams, queries, decisions, rewrites and sagas, then specify its
+//! behaviour with a [`Story`], run on the model in memory ([`InMemory`]),
+//! and state what must always hold as rules that [`Verify`] searches for a
+//! way to break.
 //!
 //! A system that is not event-sourced (a CRUD service over SQL, a hexagonal
 //! app, an HTTP API) is specified by the same stories, told of only what
@@ -14,53 +14,59 @@
 //! an [`App`](driver::App) behind its own ports, say. A story of what a
 //! client sees runs on the model in memory and on the app alike, so one
 //! story holds of both; one that looks inside the model runs only in memory,
-//! and says so when it compiles. [`Verify::driver`](verify::Verify::driver)
-//! searches a driver for the shortest sequence of commands that breaks an
-//! invariant of it, or that it answers otherwise than a reference does.
-//! Drivers and their verification are an extension: upstream has none of them.
+//! and says so when it compiles. [`Verify::driver`] searches a driver for
+//! the shortest sequence of commands that breaks an invariant of it, or that
+//! it answers otherwise than a reference does. Drivers and their
+//! verification are an extension: upstream has none of them.
 //!
-//! Each public item has one home, a module named for its concept:
+//! The crate's root is the vocabulary every domain crate and its stories
+//! use: `use alchemy_domain_test::*;` brings it, or name the items. The
+//! values blocks exchange ([`Message`], [`Redacted`], [`Int`], [`Str`],
+//! [`Timestamp`], [`Symbolic`]); aggregates and their commands
+//! ([`Block`], [`Aggregate`], [`Command`], [`Handles`], [`Cx`],
+//! [`Envelope`], [`Invariant`], [`rule!`]); views ([`View`], [`Folds`],
+//! [`Fold`]); policies ([`Policy`], [`Reacts`], [`Trigger`], [`Effects`]);
+//! how a handler ends ([`Exit`], [`Defect`]); request contexts
+//! ([`RequestContext`]); the model ([`Model`], [`DefinitionError`]); some
+//! variants of an event type ([`variants!`]); and what a test starts from
+//! ([`Story`], [`#[story]`](macro@story), [`InMemory`], [`Verify`], [`act`]).
+//!
+//! Everything else has one home, a module named for its concept, and is
+//! imported from it:
 //!
 //! | Module | What it holds |
 //! |---|---|
-//! | [`block`] | what every block of a model is, named by its type: `Block` |
-//! | [`aggregate`] | aggregates and the commands they decide: `Aggregate`, `Handles`, `Command`, `Cx`, `Envelope`, rules |
-//! | [`context`] | what a command or a query is sent with, such as who sends it: `RequestContext`, `Carrier`, `Carries` |
+//! | [`block`] | what names a block: `Name`, and the streams of its instances |
+//! | [`aggregate`] | an instance, `Ref`; the rules over a command's `Step`, `Transition`; what a send returns: `Receipt`, `Refused` |
+//! | [`context`] | what carries request contexts, `Carrier`, `Carries`; and `Context`, what a command declares |
 //! | [`decision`] | commands decided against several instances at once: `Decision`, `Slot` |
-//! | [`view`] | read models keyed by what they are about: `View`, `Folds`, `Emitted` |
-//! | [`policy`] | "whenever this happens, do that": `Policy`, `Reacts`, `Trigger` |
+//! | [`view`] | a view's emitted events as a source, `Emitted`; the keys an event goes to, `To` |
 //! | [`saga`] | processes with steps and waits, and external systems: `Saga`, `Run`, `Signal`, `Operation` |
-//! | [`effects`] | what policies and sagas do: `Effects`, schedules, `all` / `join` / `race` |
+//! | [`effects`] | schedules, `Due`; `all` / `join` / `race` |
 //! | [`projection`] | projections, which consume events into a store they own: `Projection`, `Projects` |
 //! | [`stream`] | keyed, append-only logs a projection writes and clients read: `Stream`, `Entry`, `StreamWrites` |
 //! | [`query`] | questions answered from a projection's store: `Query`, `Answers`, `AnswersPages`, `Page` |
 //! | [`read`] | who reads a view or a stream: `Validates`, `ReadRequest` |
 //! | [`rewrite`] | rewrites and compactions of recorded events |
-//! | [`model`] | the model and its declaration: `Model`, `ModelBuilder`, `World`, `Resources`, `Services`, definition errors |
-//! | [`message`] | the values blocks exchange (`Message`, `Matches`, `Redacted`, `Infallible`), some variants of an event type (`Variants`, [`variants!`], which checks them against the `Message::VARIANTS` of their enum), and how a handler ends (`Exit`, `Defect`) |
+//! | [`model`] | the model's declaration: `ModelBuilder`, `World`, `Instance`, `Resources`, `Services`, definition problems |
+//! | [`message`] | what a step expects of a value, `Matches`; some variants of an event type, `Variants` |
 //! | [`vault`] | sealed values and the story's vault |
-//! | [`time`] | `Timestamp` |
-//! | [`story`] | given / when / then stories, on any driver: `Story`, `StoryFailure`, `Probe`; `#[story]` and the `Literal`s it writes |
-//! | [`driver`] | a system under test, which a story runs on: `Driver`, `InMemory`, `App`, `AppDriver` |
+//! | [`time`] | where a story moves its clock: `ClockAt` |
+//! | [`story`](mod@story) | given / when / then stories, on any driver: `StoryFailure`, `Probe`, `any_order`, `in_order`; the `Literal`s `#[story]` writes |
+//! | [`driver`] | a system under test, which a story runs on: `Driver`, `App`, `AppDriver` |
 //! | [`host`] | a model run outside a story, driven by its embedder: `Host` |
 //! | [`telemetry`] | the spans and metrics a story records: `Tracer`, `Meter`, `Recorder` |
-//! | [`verify`] | rule verification of a model, `Verify`, or of a system behind a driver, `Verify::driver`: `act`, `Report` |
+//! | [`verify`] | what a verification reports: `Report`, `Action` |
 //! | `prove` | feature `prove`: the prover, `Prove`, which runs the domain's code symbolically with z3, and its proofs as a report shows them: `Proof`, `Verdict` |
-//! | [`symbolic`] | values a proof reasons about: `Int`, `Str`, `Symbolic` |
+//! | [`symbolic`] | how a hand-written `Symbolic` picks a shape and keeps a value in range: `choose`, `assume` |
 //! | `wasm` | feature `wasm`: the JavaScript binding wasm/ builds; not for Rust callers |
 //!
-//! [`prelude`] re-exports what a domain crate and its stories and
-//! verifications use routinely: `use alchemy_domain_test::prelude::*;`.
-//! Everything else is imported from its module.
-//!
-//! The derives `#[derive(Message)]`, `#[derive(Symbolic)]`, `#[derive(Block)]`
-//! and those of the blocks that only declare (`#[derive(Command)]`,
-//! `#[derive(Query)]`, `#[derive(View)]`, `#[derive(Projection)]`,
-//! `#[derive(Stream)]`, `#[derive(Policy)]`, `#[derive(Saga)]`,
-//! `#[derive(Signal)]`; feature `derive`, on by default) live beside their
-//! traits ([`message::Message`], [`block::Block`], ...): one `use` brings both. The attribute
-//! [`#[story]`](macro@story::story) (feature `derive` too) lives beside the
-//! literal traits it writes.
+//! The derives (feature `derive`, on by default) share their trait's name
+//! and path: `#[derive(Message)]`, `#[derive(Symbolic)]`, `#[derive(Block)]`,
+//! `#[derive(Command)]`, `#[derive(View)]` and `#[derive(Policy)]` at the
+//! root; `#[derive(Query)]`, `#[derive(Projection)]`, `#[derive(Stream)]`,
+//! `#[derive(Saga)]` and `#[derive(Signal)]` in their modules. One `use`
+//! brings both.
 
 #![cfg_attr(docsrs, feature(doc_cfg))]
 
@@ -76,8 +82,6 @@ pub mod effects;
 pub mod host;
 pub mod message;
 pub mod model;
-pub mod policy;
-pub mod prelude;
 pub mod projection;
 #[cfg(feature = "prove")]
 #[cfg_attr(docsrs, doc(cfg(feature = "prove")))]
@@ -101,11 +105,44 @@ pub mod wasm;
 mod concurrent;
 mod definition;
 mod dynamic;
+mod policy;
 mod resources;
 mod runtime;
 #[cfg(test)]
 #[path = "../tests/support/snapshot.rs"]
 mod snapshot;
+
+pub use aggregate::command::Command;
+pub use aggregate::command::Handles;
+pub use aggregate::cx::Cx;
+pub use aggregate::envelope::Envelope;
+pub use aggregate::instance::Aggregate;
+pub use aggregate::rules::Invariant;
+pub use block::name::Block;
+pub use context::request::RequestContext;
+pub use definition::DefinitionError;
+pub use driver::in_memory::InMemory;
+pub use message::exit::Defect;
+pub use message::exit::Exit;
+pub use message::redacted::Redacted;
+pub use message::value::Message;
+pub use model::builder::Model;
+pub use policy::Policy;
+pub use policy::Reacts;
+pub use policy::Trigger;
+pub use runtime::Effects;
+#[cfg(feature = "derive")]
+pub use story::literal::story;
+pub use story::spec::Story;
+pub use symbolic::int::Int;
+pub use symbolic::str::Str;
+pub use symbolic::value::Symbolic;
+pub use time::timestamp::Timestamp;
+pub use verify::builder::Verify;
+pub use verify::builder::act;
+pub use view::fold::Fold;
+pub use view::fold::Folds;
+pub use view::fold::View;
 
 /// The README and the guides under `docs/`, compiled and run as doctests: each Rust block in them
 /// is a test of this crate. `docs/proving-rules.md` and `docs/the-prover.md`, which prove rules, are the

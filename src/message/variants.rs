@@ -1,7 +1,7 @@
 //! Some of an event enum's variants, named by their paths and checked
 //! against the variants its `#[derive(Message)]` lists.
 
-use super::Message;
+use crate::Message;
 use std::fmt::{self, Debug};
 use std::marker::PhantomData;
 
@@ -128,7 +128,8 @@ impl<E> Debug for Variants<E> {
 /// tags cannot drift from the variants a projection or a rewrite names:
 ///
 /// ```compile_fail,E0080
-/// use alchemy_domain_test::prelude::*;
+/// use alchemy_domain_test::*;
+/// use alchemy_domain_test::message::Variants;
 /// use alchemy_domain_test::vault::Seal;
 ///
 /// #[derive(Clone, Debug, PartialEq)]
@@ -152,7 +153,8 @@ impl<E> Debug for Variants<E> {
 /// Nor does a variant whose name its enum's `VARIANTS` does not list:
 ///
 /// ```compile_fail,E0080
-/// # use alchemy_domain_test::prelude::*;
+/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::message::Variants;
 /// # use alchemy_domain_test::vault::Seal;
 /// # #[derive(Clone, Debug, PartialEq)]
 /// # enum AccountEvent {

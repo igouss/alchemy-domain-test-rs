@@ -1,4 +1,4 @@
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::{Message, Timestamp};
 
 /// A todo, as the service keeps it and answers it.
 #[derive(Clone, Debug, PartialEq, Message)]

@@ -2,7 +2,7 @@
 //! builds equals the one built without it.
 
 use super::{Id, Named};
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::{Int, Redacted, Str, Timestamp, story};
 use std::any::type_name_of_val;
 use std::borrow::Cow;
 use std::rc::Rc;

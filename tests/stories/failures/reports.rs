@@ -1,7 +1,7 @@
 //! How a report writes what failed: never a redacted value.
 
 use super::{failure, in_memory};
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::{Aggregate, Redacted, Story, Str, story};
 use bank_domain::*;
 
 /// Upstream: Story.test.ts "a report never prints a redacted value"

@@ -1,7 +1,7 @@
 use super::{Account, AccountEvent, NotOwner, must_own};
 use crate::CurrentActor;
-use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::read::{ReadRequest, Validates};
+use alchemy_domain_test::{Fold, Folds, Int, Message, Str, View};
 
 /// An account's owner, balance and status, and how many times its balance moved.
 #[derive(Clone, Debug, Default, PartialEq, Message)]

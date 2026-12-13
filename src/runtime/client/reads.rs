@@ -3,9 +3,9 @@
 //! declares, then let through or refused by its validator, in a span of
 //! its own (Model.ts).
 
+use crate::Exit;
 use crate::context::{read_without, unprovided};
 use crate::dynamic::{Fault, Val};
-use crate::message::Exit;
 use crate::model::Services;
 use crate::read::{ReadMode, ReadRequest};
 use crate::runtime::{Setup, Shared};

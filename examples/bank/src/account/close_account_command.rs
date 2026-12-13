@@ -1,6 +1,6 @@
 use super::{Account, AccountEvent, AccountState, Refusal};
 use crate::CurrentActor;
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::{Command, Cx, Handles, Int, Message, Str, Symbolic};
 
 /// Close an empty account.
 #[derive(Clone, Debug, PartialEq, Message, Command, Symbolic)]

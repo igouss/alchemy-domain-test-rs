@@ -4,7 +4,7 @@
 //! in is held to its aggregate's invariants, and a command that would break
 //! one records nothing and dies.
 
-use crate::aggregate::Envelope;
+use crate::Envelope;
 use crate::block::{Name, StreamRef};
 use crate::dynamic::{Fault, Val};
 use crate::runtime::Rules;

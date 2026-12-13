@@ -1,5 +1,5 @@
 use super::AccountEvent;
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::{Message, Str};
 
 /// Who owns the account a view's key is about: the customer who opened it,
 /// or the one it changed hands to. A view keeps it to judge who reads it.

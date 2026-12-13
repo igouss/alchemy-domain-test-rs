@@ -68,7 +68,7 @@ fn implemented(
 }
 
 fn symbolic_trait() -> TokenStream {
-    quote!(::alchemy_domain_test::symbolic::Symbolic)
+    quote!(::alchemy_domain_test::Symbolic)
 }
 
 fn assume() -> TokenStream {

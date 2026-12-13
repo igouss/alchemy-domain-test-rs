@@ -2,12 +2,12 @@
 //! `ExternalSystem.toLayer`): the runtime records none of their spans or metrics.
 
 use super::*;
+use crate::Exit;
 use crate::block::{Name, Origin, StreamRef};
 use crate::dynamic::{
     OperationAdapter, OperationRef, PolicyHandler, PolicySourceSpec, PolicySpec, SagaHandler,
     SagaSpec, Val,
 };
-use crate::message::Exit;
 use crate::saga::SagaStatus;
 use crate::story::DynStory;
 use crate::story::step::Check;

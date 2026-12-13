@@ -1,10 +1,10 @@
 //! What a sequence did, kept as it was done, and the story that does it
 //! again: a counterexample to paste and run.
 
+use crate::Exit;
+use crate::Timestamp;
 use crate::dynamic::Val;
-use crate::message::Exit;
 use crate::story::{Expects, ScriptStep};
-use crate::time::Timestamp;
 
 use super::Probed;
 

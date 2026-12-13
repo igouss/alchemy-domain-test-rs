@@ -1,8 +1,8 @@
 //! The steps of a story, printed as its code.
 
 use super::{Expects, ScriptStep, story_lines};
+use crate::Timestamp;
 use crate::query::PageOptions;
-use crate::time::Timestamp;
 use std::time::Duration;
 
 #[test]

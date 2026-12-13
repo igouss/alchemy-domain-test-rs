@@ -4,23 +4,24 @@
 //! result and the rejections it may answer with, and its handler checks who
 //! may ask, then reads, scoped to what the caller may see.
 
-use crate::block::Block;
+use crate::Block;
+use crate::Message;
+use crate::Timestamp;
+use crate::View;
 use crate::block::Name;
 use crate::context::{Context, ContextKey, asked_without};
 use crate::dynamic::{
     AnswerPage, Fault, PageSizes, PageVal, PagedQueryHandler, QueryHandler, QuerySpec, Val, Wait,
 };
-use crate::message::{Defect, Exit};
-use crate::message::{Matches, Message};
+use crate::message::Matches;
 use crate::model::Services;
 use crate::model::World;
 use crate::projection::Projection;
 use crate::resources::Resources;
 use crate::stream::Stream;
 use crate::telemetry::{self, ActiveSpan, AttributeValue, SpanContext};
-use crate::time::Timestamp;
 use crate::vault::Sealed;
-use crate::view::View;
+use crate::{Defect, Exit};
 use std::any::TypeId;
 use std::fmt;
 use std::rc::Rc;
@@ -34,7 +35,8 @@ use std::rc::Rc;
 /// `output`: it answers a [`Page`] of them.
 ///
 /// ```
-/// # use alchemy_domain_test::prelude::*;
+/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::query::Query;
 /// # use bank_domain::{AddressReply, CurrentActor, Forbidden, Ledger, LedgerRow, OfCustomer};
 /// #[derive(Debug, Query)]
 /// #[query(input = OfCustomer, output = AddressReply, rejection = Forbidden, context = CurrentActor)]
@@ -54,7 +56,8 @@ use std::rc::Rc;
 /// A paged query answers its rows, not an `output`:
 ///
 /// ```compile_fail
-/// # use alchemy_domain_test::prelude::*;
+/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::query::Query;
 /// # use bank_domain::LedgerRow;
 /// #[derive(Debug, Query)]
 /// #[query(rows = LedgerRow, output = i64)]
@@ -64,7 +67,8 @@ use std::rc::Rc;
 /// It waits for a projection, a view or a stream:
 ///
 /// ```compile_fail
-/// # use alchemy_domain_test::prelude::*;
+/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::query::Query;
 /// # use bank_domain::Account;
 /// #[derive(Debug, Query)]
 /// #[query(output = i64, waits(aggregate = Account))]
@@ -75,7 +79,8 @@ use std::rc::Rc;
 /// its default (`context = ()` or `rejection = Infallible` is refused):
 ///
 /// ```compile_fail
-/// # use alchemy_domain_test::prelude::*;
+/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::query::Query;
 /// # use std::convert::Infallible;
 /// #[derive(Debug, Query)]
 /// #[query(output = i64, rejection = Infallible)]
@@ -113,7 +118,7 @@ pub trait Query: Block + Sized + 'static {
     type Rejection: Message;
     /// The request contexts it is asked with (what upstream's query
     /// middleware `provides`): `()` for none, one
-    /// [`RequestContext`](crate::context::RequestContext), or a tuple of
+    /// [`RequestContext`](crate::RequestContext), or a tuple of
     /// them. Its handler reads them with [`Ask::context`]; asked without one,
     /// it dies before it is answered.
     type Context: Context;
@@ -420,14 +425,14 @@ fn input_of<Q: Query>(input: &Val) -> Result<&Q::Input, Defect> {
         .ok_or_else(|| Defect::new(format!("{} was asked with another input type", Q::NAME)))
 }
 
-impl<Row: crate::message::Message> crate::message::Message for Page<Row> {
+impl<Row: crate::Message> crate::Message for Page<Row> {
     fn tag(&self) -> &'static str {
         "Page"
     }
     fn seal(&mut self, seal: &mut crate::vault::Seal) {
-        crate::message::Message::seal(&mut self.entries, seal);
+        crate::Message::seal(&mut self.entries, seal);
     }
     fn unsealed(&self) -> Option<&str> {
-        crate::message::Message::unsealed(&self.entries)
+        crate::Message::unsealed(&self.entries)
     }
 }

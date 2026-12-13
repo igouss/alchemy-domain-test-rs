@@ -7,6 +7,7 @@ use alchemy_domain_test::telemetry::{
     AttributeKey, AttributeValue, Attributes, Counter, Histogram, SpanContext, SpanEvent, SpanExit,
     SpanId, SpanKind, SpanName, SpanStart, SpanStatus, TraceId, Tracer,
 };
+use alchemy_domain_test::{Aggregate, Story, Timestamp, story};
 
 /// A withdrawal over the day's review threshold, which `FraudReview`
 /// scores (stubbed) as risky, and freezes the account.

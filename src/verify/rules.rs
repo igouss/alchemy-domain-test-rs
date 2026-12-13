@@ -9,7 +9,8 @@ use super::report::broken;
 use super::run::{Looked, ModelRuns};
 use super::search::{Found, Tally};
 use super::trace::{Stopped, steps};
-use super::{Breach, Report, Rule, RuleId, RuleKind, Standing, Unproved, Verify};
+use super::{Breach, Report, Rule, RuleId, RuleKind, Standing, Unproved};
+use crate::Verify;
 
 impl Verify {
     /// Run every prover. Each command a counterexample sends joins the

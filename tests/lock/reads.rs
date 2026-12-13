@@ -8,10 +8,9 @@ use super::{
     recorded, unpinned,
 };
 use crate::snapshot::assert_snapshot;
-use alchemy_domain_test::model::DefinitionError;
-use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::prove::Prove;
 use alchemy_domain_test::verify::LockMode;
+use alchemy_domain_test::{DefinitionError, InMemory, Model, Verify, act, story};
 use std::path::PathBuf;
 
 /// The gauge verified without a prover.
@@ -171,7 +170,8 @@ end
 /// A readout no command reaches: it lists none, as an aggregate only a
 /// decision records on does.
 mod readout {
-    use alchemy_domain_test::prelude::*;
+    use alchemy_domain_test::aggregate::Transition;
+    use alchemy_domain_test::{Aggregate, Block, Envelope, Int, Message, Symbolic, rule};
 
     #[derive(Clone, Debug, Default, PartialEq, Symbolic, Message)]
     pub(crate) struct Dial {

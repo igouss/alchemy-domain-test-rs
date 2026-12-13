@@ -3,7 +3,8 @@
 //! relation is held true of every choice of instances, no two the same,
 //! whenever nothing is left to react, as the model's invariants are.
 
-use crate::aggregate::{Aggregate, Ref};
+use crate::Aggregate;
+use crate::aggregate::Ref;
 use crate::block::Name;
 use crate::dynamic::Related;
 use std::any::TypeId;

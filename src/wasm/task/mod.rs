@@ -20,10 +20,10 @@ mod turn;
 pub(crate) use calls::adapt;
 pub use fx::Fx;
 
+use crate::Effects;
 use crate::aggregate::Refused;
 use crate::block::{Name, Origin};
 use crate::dynamic::{TriggerVal, Val};
-use crate::effects::Effects;
 use crate::telemetry::SpanContext;
 use crate::wasm::callbacks::{envelope_of, source_of};
 use crate::wasm::def::ModelDef;

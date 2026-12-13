@@ -1,17 +1,19 @@
 //! A story's steps about commands: `given` history, `when`, `then`,
 //! `rejected` and `replied`.
 
-use crate::aggregate::{Aggregate, Command, CommandIdReused, Ref};
+use crate::Story;
+use crate::aggregate::{CommandIdReused, Ref};
 use crate::context::CarriesFor;
 use crate::dynamic::Val;
-use crate::story::{IntoExpected, Sending, Sent, Story, StreamId, WhiteBox};
+use crate::story::{IntoExpected, Sending, Sent, StreamId, WhiteBox};
+use crate::{Aggregate, Command};
 use std::marker::PhantomData;
 
 /// The type of a [`Story`] whose last `when` sent a `C`: `rejected` and
 /// `replied` take only what that command declares.
 ///
 /// ```compile_fail,E0308
-/// # use alchemy_domain_test::prelude::*;
+/// # use alchemy_domain_test::*;
 /// # use bank_domain::*;
 /// #[story]
 /// fn main() {

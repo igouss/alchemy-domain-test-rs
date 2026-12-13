@@ -8,21 +8,21 @@
 /// proof covers every command its aggregate lists.
 macro_rules! ledger {
     ($aggregate:ident, $command:ty) => {
-        #[derive(Block)]
+        #[derive(::alchemy_domain_test::Block)]
         pub(crate) struct $aggregate;
-        impl Aggregate for $aggregate {
+        impl ::alchemy_domain_test::Aggregate for $aggregate {
             type State = LedgerState;
             type Event = LedgerEvent;
             type Commands = $command;
             fn evolve(
                 before: LedgerState,
                 event: &LedgerEvent,
-                envelope: &Envelope<'_>,
+                envelope: &::alchemy_domain_test::Envelope<'_>,
             ) -> LedgerState {
-                Ledger::evolve(before, event, envelope)
+                <Ledger as ::alchemy_domain_test::Aggregate>::evolve(before, event, envelope)
             }
-            fn invariants() -> Vec<Invariant<LedgerState>> {
-                Ledger::invariants()
+            fn invariants() -> Vec<::alchemy_domain_test::Invariant<LedgerState>> {
+                <Ledger as ::alchemy_domain_test::Aggregate>::invariants()
             }
         }
     };
@@ -36,9 +36,11 @@ mod proved;
 mod snapshot;
 mod unreached;
 
-use alchemy_domain_test::model::DefinitionError;
-use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::verify::{RuleId, Standing};
+use alchemy_domain_test::{
+    Aggregate, Block, Command, Cx, DefinitionError, Envelope, Handles, InMemory, Int, Invariant,
+    Message, Model, Symbolic, Verify, act, rule, story,
+};
 
 fn rule<'a>(
     report: &'a alchemy_domain_test::verify::Report,

@@ -4,13 +4,13 @@
 //! `start` answers the context it minted, and every later call names the
 //! span by it.
 
-use crate::driver::InMemory;
+use crate::InMemory;
+use crate::Timestamp;
 use crate::host::HostBuilder;
 use crate::telemetry::{
     AttributeKey, AttributeValue, Attributes, Counter, Histogram, Meter, MetricAttributes,
     SpanContext, SpanExit, SpanId, SpanKind, SpanStart, TraceId, Tracer,
 };
-use crate::time::Timestamp;
 use crate::wasm::js::{self, callback_error, get, invalid};
 use js_sys::{Array, Function, Object, Reflect};
 use std::cell::RefCell;

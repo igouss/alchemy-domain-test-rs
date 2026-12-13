@@ -51,7 +51,8 @@ fn listings(krate: &Published, found: &mut Found) -> Fallible<Vec<(String, Strin
     unnamed(krate.name, &default, found);
     homes(krate.name, &default, found);
     let learn = |listing: &str| krate.teaches.then(|| things_to_learn(listing));
-    let size = Size { learn: learn(&default), lines: default.lines().count(), added: false };
+    let root = krate.teaches.then(|| at_root(&default));
+    let size = Size { learn: learn(&default), root, lines: default.lines().count(), added: false };
     let mut features = Vec::new();
     for feature in krate.features {
         let name = format!("{}+{feature}", krate.name);
@@ -63,7 +64,7 @@ fn listings(krate: &Published, found: &mut Found) -> Fallible<Vec<(String, Strin
                 let learn = (learn(&with).zip(size.learn))
                     .map(|(with, without)| with.saturating_sub(without));
                 let lines = adds.lines().count();
-                features.push((name, adds, Size { learn, lines, added: true }));
+                features.push((name, adds, Size { learn, root: None, lines, added: true }));
             }
             Err(line) => found.push(format!("{name}: it takes {line:?} out of the default API")),
         }
@@ -85,7 +86,7 @@ fn unnamed(name: &str, listing: &str, found: &mut Found) {
     }
 }
 
-/// Each item `listing` holds at two public paths, the prelude's left out: an item has one home.
+/// Each item `listing` holds at two public paths: an item has one home.
 /// A re-export is listed as an item of its own, its fields and variants under its own path and
 /// the rest under its home's: two items of one name whose lines are the same, each path of that
 /// name read as the name alone, are one.
@@ -113,8 +114,7 @@ fn homes(name: &str, listing: &str, found: &mut Found) {
     let mut homes: HashMap<Vec<String>, &str> = HashMap::new();
     for (path, lines) in &items {
         let kind = lines.first().and_then(|line| item(line)).map(|(kind, _)| kind);
-        let in_prelude = path.split("::").nth(1) == Some("prelude");
-        if in_prelude || !kind.is_some_and(|kind| TAUGHT.contains(&kind) && kind != "use") {
+        if !kind.is_some_and(|kind| TAUGHT.contains(&kind) && kind != "use") {
             continue;
         }
         let named = short(path);
@@ -202,10 +202,11 @@ pub(crate) fn check() -> Fallible<Outcome> {
     Ok(outcome)
 }
 
-/// What a listing measures: its things to learn, when they are pinned, and its lines; for a
-/// feature's, those it adds.
+/// What a listing measures: its things to learn and those at the crate's root, when they are
+/// pinned, and its lines; for a feature's, the things and lines it adds.
 struct Size {
     learn: Option<usize>,
+    root: Option<usize>,
     lines: usize,
     added: bool,
 }
@@ -214,17 +215,21 @@ impl Size {
     /// Each number: its key in the crate's table of pins, what it is called, and its value.
     fn numbers(&self) -> impl Iterator<Item = (&'static str, &'static str, usize)> {
         let learn = self.learn.map(|learn| ("learn", "things to learn", learn));
-        learn.into_iter().chain([("lines", "the line count", self.lines)])
+        let root = self.root.map(|root| ("root", "the root tier", root));
+        learn.into_iter().chain(root).chain([("lines", "the line count", self.lines)])
     }
 }
 
-/// `teaches 364 things, 5673 lines`, `13 lines`, or a feature's `teaches 3 more things, 42 more
-/// lines`.
+/// `teaches 364 things, 31 at its root, 5673 lines`, `13 lines`, or a feature's `teaches 3 more
+/// things, 42 more lines`.
 impl fmt::Display for Size {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let more = if self.added { " more" } else { "" };
         if let Some(learn) = self.learn {
             write!(f, "teaches {learn}{more} things, ")?;
+        }
+        if let Some(root) = self.root {
+            write!(f, "{root} at its root, ")?;
         }
         write!(f, "{}{more} lines", self.lines)
     }
@@ -251,10 +256,20 @@ fn difference(listing: &str, now: &str) -> Fallible<Option<String>> {
 }
 
 /// The things a listing teaches: one per struct, enum, union, trait, type alias, function and
-/// macro a module of the crate declares or re-exports, the prelude's left out. A re-export with a
-/// trait's name in the trait's module is its derive, learned with the trait. Methods, fields,
-/// variants, associated items and impls are a type's, not things of their own.
+/// macro a module of the crate declares or re-exports. A re-export with a trait's name in the
+/// trait's module is its derive, learned with the trait. Methods, fields, variants, associated
+/// items and impls are a type's, not things of their own.
 fn things_to_learn(listing: &str) -> usize {
+    taught(listing).len()
+}
+
+/// The root tier: the things to learn the crate's root itself holds, what `use <crate>::*` brings.
+fn at_root(listing: &str) -> usize {
+    taught(listing).iter().filter(|path| path.matches("::").count() == 1).count()
+}
+
+/// The path of each thing to learn `listing` holds.
+fn taught(listing: &str) -> Vec<String> {
     let items: Vec<(&str, String)> = listing.lines().filter_map(item).collect();
     let paths_of = |kind: &str| -> HashSet<&str> {
         items.iter().filter(|(k, _)| *k == kind).map(|(_, path)| path.as_str()).collect()
@@ -262,11 +277,10 @@ fn things_to_learn(listing: &str) -> usize {
     let (modules, traits) = (paths_of("mod"), paths_of("trait"));
     let taught = items.iter().filter(|(kind, path)| {
         let Some((parent, _)) = path.rsplit_once("::") else { return false };
-        let in_prelude = parent.split("::").nth(1) == Some("prelude");
         let derive = *kind == "use" && traits.contains(path.as_str());
-        TAUGHT.contains(kind) && modules.contains(parent) && !in_prelude && !derive
+        TAUGHT.contains(kind) && modules.contains(parent) && !derive
     });
-    taught.count()
+    taught.map(|(_, path)| path.clone()).collect()
 }
 
 /// The kinds of item a module holds that are things to learn.
@@ -343,7 +357,7 @@ pub(crate) fn update() -> Fallible<bool> {
 
 #[cfg(test)]
 mod tests {
-    use super::homes;
+    use super::{at_root, homes, things_to_learn};
     use crate::rules::Found;
 
     const LISTING: &str = "\
@@ -351,7 +365,6 @@ pub mod a
 pub mod a::effects
 pub mod a::host
 pub mod a::model
-pub mod a::prelude
 pub mod a::telemetry
 pub struct a::effects::Due
 pub a::effects::Due::at: u64
@@ -359,10 +372,6 @@ impl a::effects::Due
 pub fn a::effects::Due::after(u64) -> a::effects::Due
 pub struct a::host::Due
 pub a::host::Due::at: u64
-impl a::effects::Due
-pub fn a::effects::Due::after(u64) -> a::effects::Due
-pub struct a::prelude::Due
-pub a::prelude::Due::at: u64
 impl a::effects::Due
 pub fn a::effects::Due::after(u64) -> a::effects::Due
 pub enum a::model::Decider
@@ -379,5 +388,33 @@ pub a::telemetry::Decider::Decision
             found,
             ["a: Due is public at a::effects::Due and a::host::Due: give it one home".to_string()]
         );
+    }
+
+    /// A root item a module re-exports as well: `pub use crate::Ref` in `a::aggregate`.
+    const ROOT_AND_MODULE: &str = "\
+pub mod a
+pub mod a::aggregate
+pub struct a::Ref
+pub a::Ref::key: u64
+pub struct a::aggregate::Ref
+pub a::aggregate::Ref::key: u64
+pub trait a::Message
+pub use a::Message
+pub macro a::rule!
+";
+
+    #[test]
+    fn a_root_item_a_module_holds_too_has_two_homes() {
+        let mut found = Found::new();
+        homes("a", ROOT_AND_MODULE, &mut found);
+        assert_eq!(
+            found,
+            ["a: Ref is public at a::Ref and a::aggregate::Ref: give it one home".to_string()]
+        );
+    }
+
+    #[test]
+    fn the_root_tier_is_what_the_root_holds_a_derive_counted_with_its_trait() {
+        assert_eq!((things_to_learn(ROOT_AND_MODULE), at_root(ROOT_AND_MODULE)), (4, 3));
     }
 }

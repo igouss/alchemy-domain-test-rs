@@ -10,19 +10,21 @@ mod confirm;
 use super::{
     EachSymbolicCommand, EachSymbolicContext, MakeContext, SymbolicCommands, SymbolicContext,
 };
+use crate::RequestContext;
+use crate::Symbolic;
+use crate::Timestamp;
 use crate::aggregate::rules::StepInputs;
-use crate::aggregate::{Aggregate, Command, Cx, Handles, Invariant, Step, Transition};
-use crate::context::{ContextKey, RequestContext};
+use crate::aggregate::{Step, Transition};
+use crate::context::ContextKey;
 use crate::model::Services;
 use crate::prove::prover::explore::{self, Limits, Summary};
 use crate::prove::prover::meaning;
 use crate::prove::{
     CommandProof, ContextValue, Counterexample, Death, Fits, Proof, Row, RuleProof, Verdict,
 };
-use crate::symbolic::Symbolic;
-use crate::time::Timestamp;
 use crate::verify::proving::{Comparison, Meaning, Proven, Prover};
 use crate::verify::{Action, RuleKind};
+use crate::{Aggregate, Command, Cx, Handles, Invariant};
 use std::any::{Any, TypeId};
 use std::fmt;
 use std::rc::Rc;

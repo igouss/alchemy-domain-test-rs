@@ -1,7 +1,7 @@
 use super::{Account, AccountEvent, AccountState, Balance, Refusal};
 use crate::Cents;
 use crate::CurrentActor;
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::{Command, Cx, Handles, Int, Message, Str, Symbolic};
 
 /// How much an account may withdraw in a day.
 pub const DAILY_LIMIT: Int = Int::new(100_000);

@@ -12,8 +12,8 @@ use super::proving::{Proofs, deaths};
 use crate::story::story_lines;
 use std::fmt;
 
-/// What a verification did, of a model ([`Verify::new`](super::Verify::new)) or of a system
-/// behind a driver ([`Verify::driver`](super::Verify::driver)).
+/// What a verification did, of a model ([`Verify::new`](crate::Verify::new)) or of a system
+/// behind a driver ([`Verify::driver`](crate::Verify::driver)).
 #[derive(Clone, Debug)]
 pub struct Report {
     pub(super) rules: Vec<Rule>,

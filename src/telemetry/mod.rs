@@ -3,9 +3,9 @@
 //! Saga.ts, ExternalSystem.ts and Query.ts).
 //!
 //! A story records nothing unless the model it runs on is given a [`Tracer`]
-//! or a [`Meter`] ([`InMemory::tracer`](crate::driver::InMemory::tracer),
-//! [`InMemory::meter`](crate::driver::InMemory::meter), or both at once with
-//! [`InMemory::telemetry`](crate::driver::InMemory::telemetry)); without
+//! or a [`Meter`] ([`InMemory::tracer`](crate::InMemory::tracer),
+//! [`InMemory::meter`](crate::InMemory::meter), or both at once with
+//! [`InMemory::telemetry`](crate::InMemory::telemetry)); without
 //! them it builds no span and no attribute. `Verify` never records any.
 //!
 //! - Each command sent is a [`SpanName::Send`] (client), whose child the
@@ -21,10 +21,10 @@
 //!   every command a reaction to it sends (and schedules, and every saga run
 //!   it starts and what that run sends) keeps it. Spans carry it as
 //!   `domain.correlation_id`, and an event's
-//!   [`Envelope`](crate::aggregate::Envelope) has it.
+//!   [`Envelope`](crate::Envelope) has it.
 //! - A handler annotates the span the runtime runs it in:
-//!   [`Cx::annotate`](crate::aggregate::Cx::annotate) in `decide`,
-//!   [`Effects::annotate`](crate::effects::Effects::annotate) in a policy
+//!   [`Cx::annotate`](crate::Cx::annotate) in `decide`,
+//!   [`Effects::annotate`](crate::Effects::annotate) in a policy
 //!   or saga, [`Ask::annotate`](crate::query::Ask::annotate) in a query.
 //!   Nothing from a payload is recorded unless a handler annotates it.
 //!
@@ -44,7 +44,7 @@ pub use span::{
     Decider, Link, SpanContext, SpanExit, SpanId, SpanKind, SpanName, SpanStart, TraceId,
 };
 
-use crate::time::Timestamp;
+use crate::Timestamp;
 use std::rc::Rc;
 
 /// The tracer and the meter a story was given, if any, and the span its

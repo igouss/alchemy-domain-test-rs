@@ -1,9 +1,10 @@
 //! A message's tag, as `#[derive(Message)]` writes it: what reports name it
 //! by; and its visit of every field for a sealed value still plain.
 
-use alchemy_domain_test::message::{Message, Redacted, Variants};
+use alchemy_domain_test::message::Variants;
+use alchemy_domain_test::{Message, Redacted};
 
-use alchemy_domain_test::story::story;
+use alchemy_domain_test::story;
 use alchemy_domain_test::variants;
 use alchemy_domain_test::vault::Sealed;
 use std::collections::BTreeMap;

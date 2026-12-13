@@ -1,6 +1,7 @@
 //! A moment on a run's clock.
 
-use crate::time::{Timestamp, millis};
+use crate::Timestamp;
+use crate::time::millis;
 use std::time::Duration;
 
 /// A moment on a run's clock, in milliseconds since the Unix epoch. The

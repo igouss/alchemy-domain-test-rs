@@ -14,8 +14,8 @@ use reads::{emitted, query, streamed, view};
 use revisions::{compact, rewrite};
 use sagas::{saga, signal, start};
 
+use crate::InMemory;
 use crate::block::StreamRef;
-use crate::driver::InMemory;
 use crate::dynamic::Val;
 use crate::story::DynStory;
 use crate::story::step::Check;

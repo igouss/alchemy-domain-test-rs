@@ -2,7 +2,9 @@
 //! of its own.
 
 use super::*;
+use alchemy_domain_test::decision::{Decision, Slot};
 use alchemy_domain_test::telemetry::{Counter, SpanKind};
+use alchemy_domain_test::{Aggregate, Block, Command, Cx, Envelope, Message, Model, Story, story};
 
 #[test]
 #[story]

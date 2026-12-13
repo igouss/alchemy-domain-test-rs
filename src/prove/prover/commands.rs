@@ -1,8 +1,9 @@
 //! The commands an aggregate lists, as a prover walks them: each one symbolic.
 
 use super::SymbolicContext;
-use crate::aggregate::{Aggregate, Command, CommandList, Handles};
-use crate::symbolic::Symbolic;
+use crate::Symbolic;
+use crate::aggregate::CommandList;
+use crate::{Aggregate, Command, Handles};
 
 /// A [`CommandList`] whose every command is [`Symbolic`]: the commands a
 /// prover decides symbolically, all of them, as the aggregate lists them.

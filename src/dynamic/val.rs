@@ -1,7 +1,7 @@
 //! A value of a type only the code that made it knows: an event, a command,
 //! a state, a reply.
 
-use crate::message::Message;
+use crate::Message;
 use crate::vault::Seal;
 use std::any::{Any, TypeId};
 use std::fmt;

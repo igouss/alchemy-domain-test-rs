@@ -1,7 +1,9 @@
 //! The counting model `Verify`'s own tests verify: a counter, and a command that adds to it.
 
-use crate::prelude::*;
 use crate::verify::{Standing, Unproved};
+use crate::{
+    Aggregate, Block, Cx, Envelope, Handles, InMemory, Invariant, Model, Verify, act, rule,
+};
 
 #[derive(Clone, Debug, Default, PartialEq, alchemy_domain_derive::Message)]
 pub(super) struct Counter {

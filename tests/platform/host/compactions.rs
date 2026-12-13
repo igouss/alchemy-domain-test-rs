@@ -1,8 +1,8 @@
 //! Compactions through a host: Rewrite.test.ts's "in memory" tests that
 //! compact, on its model (`customers`), and a compaction's `after`.
 
-use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::rewrite::{Batch, CompactReceipt};
+use alchemy_domain_test::rewrite::{Batch, CompactReceipt, Compaction, Compacts};
+use alchemy_domain_test::{Aggregate, Block, Defect, story};
 
 use super::customers::{
     Account, AccountState, AccountSummary, BringForward, Dashboard, DeleteAccount, Forget,

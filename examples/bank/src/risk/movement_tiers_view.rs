@@ -1,5 +1,7 @@
 use super::{LargeMovements, MovementEvent, Movements};
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::aggregate::Ref;
+use alchemy_domain_test::view::{Emitted, To};
+use alchemy_domain_test::{Fold, Folds, View};
 
 /// How many accounts made their first, second, ... large movement: a view
 /// over `LargeMovements` keyed by that view's state, not by the account.

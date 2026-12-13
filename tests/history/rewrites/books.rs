@@ -1,9 +1,14 @@
 //! Closing the books (upstream's Books.test.ts): closing a period's book opens the next and
 //! archives it by a compaction; a closed book is removed once it need not be kept.
 
+use alchemy_domain_test::aggregate::Ref;
 use alchemy_domain_test::host::{Host, block_on};
-use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::rewrite::Batch;
+use alchemy_domain_test::message::Variants;
+use alchemy_domain_test::rewrite::{Batch, Compaction, Compacts, Rewrite};
+use alchemy_domain_test::{
+    Aggregate, Block, Command, Cx, Defect, Effects, Envelope, Fold, Folds, Handles, InMemory,
+    Message, Model, Policy, Reacts, Story, Trigger, View, story, variants,
+};
 use std::cell::RefCell;
 use std::convert::Infallible;
 

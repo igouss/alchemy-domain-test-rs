@@ -1,14 +1,16 @@
 //! A counterexample confirmed: the model's values run concretely through
 //! the same code, and the story that reproduces it.
 
-use crate::aggregate::{Aggregate, Command, Handles, Taken};
+use crate::Symbolic;
+use crate::Timestamp;
+use crate::act;
+use crate::aggregate::Taken;
 use crate::model::Services;
 use crate::prove::prover::explore::{self, Finished};
 use crate::prove::{ContextValue, Counterexample, Death};
 use crate::story::ScriptStep;
-use crate::symbolic::Symbolic;
-use crate::time::Timestamp;
-use crate::verify::{Action, act};
+use crate::verify::Action;
+use crate::{Aggregate, Command, Handles};
 use std::fmt::{self, Write as _};
 
 use super::command::{clock, decide_cx, evolve_all, sent};

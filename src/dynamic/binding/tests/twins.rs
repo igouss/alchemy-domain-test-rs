@@ -2,12 +2,13 @@
 //! name and by type, fails with the same text at the same step.
 
 use super::{counter, msg, of, recording};
-use crate::driver::InMemory;
 use crate::dynamic::{AggregateSpec, Fault, Halt, ModelSpec, Val};
-use crate::prelude::*;
 use crate::snapshot::assert_snapshot;
 use crate::story::DynStory;
 use crate::story::StoryFailure;
+use crate::{
+    Aggregate, Block, Command, Cx, Envelope, Handles, InMemory, Message, Model, Story, story,
+};
 
 #[derive(Clone, Debug, PartialEq, Message)]
 enum CounterEvent {

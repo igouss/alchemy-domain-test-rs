@@ -8,10 +8,13 @@ and shredding the subject's key leaves every copy unreadable without changing a 
 (`examples/people`, the `people-domain` crate) keeps a customer's address so:
 
 ```rust
-# use alchemy_domain_test::prelude::*;
+# use alchemy_domain_test::*;
+# use alchemy_domain_test::query::Ask;
+# use alchemy_domain_test::vault::Sealed;
 # use people_domain::{ContactDetails, ContactEvent, CurrentActor, CustomerAddress, NotYourAddress, OfCustomer, SetAddress, people};
 # mod shown {
-#     use alchemy_domain_test::prelude::*;
+#     use alchemy_domain_test::*;
+#     use alchemy_domain_test::vault::Sealed;
 #     use people_domain::{CurrentActor, NotYourAddress};
 pub type Address = Sealed<Str>;
 

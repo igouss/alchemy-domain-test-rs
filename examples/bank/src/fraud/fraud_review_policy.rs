@@ -1,7 +1,8 @@
 use super::{DailyOutflow, DailyOutflowExceeded, Score};
 use crate::CurrentActor;
 use crate::account::FreezeAccount;
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::view::Emitted;
+use alchemy_domain_test::{Effects, Policy, Reacts, Str, Trigger};
 
 /// Whenever an account's daily outflow crosses the threshold, score it, and
 /// freeze the account when it looks risky.

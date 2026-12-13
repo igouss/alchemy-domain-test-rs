@@ -22,7 +22,7 @@
 //!   and its name is the type's (a command's is its tag), as its `Block`.
 //! - `#[story]`: a literal written where its place declares its type (a
 //!   struct literal's field, a constructor's argument) is written as that
-//!   type: documented as `alchemy_domain_test::story::story`.
+//!   type: documented as `alchemy_domain_test::story`.
 //!
 //! They read their item with syn and write Rust with quote. What a
 //! derive cannot derive is a compile error at the token that says why;
@@ -55,13 +55,13 @@ pub fn derive_message(input: TokenStream) -> TokenStream {
     message::message(input.into()).into()
 }
 
-/// Implements `Block`: see `alchemy_domain_test::block::Block`.
+/// Implements `Block`: see `alchemy_domain_test::Block`.
 #[proc_macro_derive(Block, attributes(block))]
 pub fn derive_block(input: TokenStream) -> TokenStream {
     declare::block(input.into()).into()
 }
 
-/// Implements `Block` and `Command`: see `alchemy_domain_test::aggregate::Command`.
+/// Implements `Block` and `Command`: see `alchemy_domain_test::Command`.
 #[proc_macro_derive(Command, attributes(command, message))]
 pub fn derive_command(input: TokenStream) -> TokenStream {
     declare::command(input.into()).into()
@@ -73,7 +73,7 @@ pub fn derive_query(input: TokenStream) -> TokenStream {
     declare::query(input.into()).into()
 }
 
-/// Implements `Block` and `View`: see `alchemy_domain_test::view::View`.
+/// Implements `Block` and `View`: see `alchemy_domain_test::View`.
 #[proc_macro_derive(View, attributes(view))]
 pub fn derive_view(input: TokenStream) -> TokenStream {
     declare::view(input.into()).into()
@@ -91,7 +91,7 @@ pub fn derive_stream(input: TokenStream) -> TokenStream {
     declare::stream(input.into()).into()
 }
 
-/// Implements `Block` and `Policy`: see `alchemy_domain_test::policy::Policy`.
+/// Implements `Block` and `Policy`: see `alchemy_domain_test::Policy`.
 #[proc_macro_derive(Policy, attributes(policy))]
 pub fn derive_policy(input: TokenStream) -> TokenStream {
     declare::policy(input.into()).into()
@@ -110,7 +110,7 @@ pub fn derive_signal(input: TokenStream) -> TokenStream {
 }
 
 /// Writes each literal of a story where its place declares its type as
-/// that type: see `alchemy_domain_test::story::story`.
+/// that type: see `alchemy_domain_test::story`.
 #[proc_macro_attribute]
 pub fn story(args: TokenStream, item: TokenStream) -> TokenStream {
     story::story(args.into(), item.into()).into()

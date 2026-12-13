@@ -2,14 +2,14 @@
 //! open (every one ends: what is still open when the run is dropped ends as
 //! interrupted), and the span a policy's reaction or a saga run runs in.
 
+use crate::Defect;
+use crate::Timestamp;
 use crate::block::Name;
 use crate::dynamic::Val;
-use crate::message::Defect;
 use crate::telemetry::{
     ActiveSpan, Counter, DomainAttribute, Histogram, Instruments, MetricAttributes, SpanContext,
     SpanExit, SpanStart,
 };
-use crate::time::Timestamp;
 use std::cell::{Cell, RefCell};
 
 use super::{Inner, Moment, RunStatus, TaskKey};

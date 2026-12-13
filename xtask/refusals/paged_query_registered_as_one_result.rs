@@ -1,5 +1,5 @@
 //! A paged query registered as one that answers one result.
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::Model;
 use bank_domain::{Account, AccountMovements, LedgerMovements};
 
 fn main() {

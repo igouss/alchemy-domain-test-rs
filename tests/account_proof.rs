@@ -2,9 +2,9 @@
 //! same decide/evolve run concretely (as a story would) and are proved.
 
 use alchemy_domain_test::model::Services;
-use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::prove::Proof;
 use alchemy_domain_test::prove::Prove;
+use alchemy_domain_test::{Aggregate, Cx, Envelope, Handles, Timestamp, story};
 use bank_domain::{
     Account, AccountEvent, AccountState, CurrentActor, DepositMoney, Open, Today, WithdrawMoney,
     WithdrawRejection,

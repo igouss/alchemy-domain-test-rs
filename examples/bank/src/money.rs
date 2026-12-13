@@ -1,5 +1,5 @@
-use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::story::Literal;
+use alchemy_domain_test::{Int, Message, Symbolic};
 use std::cmp::Ordering;
 use std::fmt;
 use std::ops::{Add, AddAssign, Sub};

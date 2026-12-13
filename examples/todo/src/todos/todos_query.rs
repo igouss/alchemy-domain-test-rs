@@ -1,9 +1,9 @@
 use super::Todo;
 use crate::TodoApp;
+use alchemy_domain_test::Exit;
 use alchemy_domain_test::driver::Asks;
 use alchemy_domain_test::model::Services;
-use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::query::{Page, PageOptions};
+use alchemy_domain_test::query::{Page, PageOptions, Query};
 use std::convert::Infallible;
 use std::future::ready;
 

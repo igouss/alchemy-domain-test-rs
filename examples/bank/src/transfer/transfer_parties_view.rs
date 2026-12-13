@@ -1,6 +1,8 @@
 use super::{Transfer, TransferEvent};
 use crate::Cents;
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::aggregate::Ref;
+use alchemy_domain_test::view::To;
+use alchemy_domain_test::{Fold, Folds, Int, Message, View};
 
 /// What `TransferParties` emits to each party of a requested transfer.
 #[derive(Clone, Debug, PartialEq, Message)]

@@ -2,7 +2,7 @@
 //! reply, a whole state, a view key.
 
 use super::{failure, opened};
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::{Aggregate, Story, story};
 use bank_domain::*;
 
 #[test]

@@ -7,7 +7,7 @@ use crate::dynamic::{Fault, Val};
 /// default, the Rust one: values as `{:?}`, steps by this crate's names. A
 /// binding that runs stories written in another language gives its own, so
 /// a report reads as that language's framework writes it: see
-/// [`Story::dialect`](crate::story::Story::dialect). What a report shows
+/// [`Story::dialect`](crate::Story::dialect). What a report shows
 /// that is not one of the model's values (a Rust pattern a check matches,
 /// a service a story provides) is written as its `Debug`.
 pub(crate) trait Dialect: 'static {

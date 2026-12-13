@@ -3,9 +3,14 @@
 
 use super::{Deposit, TransferMoney, in_memory, transfer};
 use crate::snapshot::assert_snapshot;
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::aggregate::Transition;
+use alchemy_domain_test::decision::{Decision, DecisionTransition, Slot};
 use alchemy_domain_test::verify::Unproved;
 use alchemy_domain_test::verify::{LockMode, NotVerified, Report, RuleId, RuleKind, Standing};
+use alchemy_domain_test::{
+    Aggregate, Block, Command, Cx, Envelope, Handles, InMemory, Message, Model, RequestContext,
+    Story, Verify, act, rule, story,
+};
 use std::convert::Infallible;
 use std::path::Path;
 

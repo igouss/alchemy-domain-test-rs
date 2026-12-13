@@ -6,7 +6,8 @@ use crate::dynamic::{Key, Val};
 use crate::effects::{Due, ScheduleReceipt, UnscheduleError};
 use crate::runtime::{Decided, Scheduling, schedule, send, unschedule};
 
-use super::{Effects, die};
+use super::die;
+use crate::Effects;
 
 impl Effects {
     /// Send the command the model knows by `key` to what decides it, under

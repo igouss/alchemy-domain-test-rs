@@ -1,6 +1,7 @@
 //! The spans and metrics of a command (upstream's `Domain.send`, Model.ts,
 //! and `Domain.decide`, Kernel.ts).
 
+use crate::Timestamp;
 use crate::block::{Name, StreamRef};
 use crate::dynamic::Val;
 use crate::model::ModelDef;
@@ -9,7 +10,6 @@ use crate::telemetry::{
     ActiveSpan, Attributes, Counter, Decider, DomainAttribute, Histogram, Link, SpanExit, SpanKind,
     SpanName, SpanStart,
 };
-use crate::time::Timestamp;
 
 use super::{At, Decided, Parent, SendMeta, Sent, Undecided};
 

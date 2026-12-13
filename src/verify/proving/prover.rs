@@ -25,7 +25,7 @@ pub(crate) trait Prover {
     fn compare(&self, rule: &str, locked: &str) -> Comparison;
 }
 
-/// What a prover gives [`Verify`](crate::verify::Verify): the proof, and the
+/// What a prover gives [`Verify`](crate::Verify): the proof, and the
 /// commands its counterexamples send.
 #[derive(Debug)]
 pub(crate) struct Proven {

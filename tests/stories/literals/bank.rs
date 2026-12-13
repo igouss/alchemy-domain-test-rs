@@ -2,7 +2,7 @@
 //! beside literals, and a host's answers in `assert_eq!`.
 
 use alchemy_domain_test::host::{Host, block_on};
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::{Aggregate, InMemory, Story, story};
 use bank_domain::*;
 
 #[test]

@@ -2,10 +2,10 @@
 //! the time, what falls due next, settling, and what the run kept of its
 //! failures, its sagas' deaths and its commits.
 
+use crate::Defect;
+use crate::Timestamp;
 use crate::block::{Name, StreamRef};
-use crate::message::Defect;
 use crate::runtime::{InOrder, Moment, Unsettled, drive};
-use crate::time::Timestamp;
 use std::future::poll_fn;
 use std::task::Poll;
 use std::time::Duration;

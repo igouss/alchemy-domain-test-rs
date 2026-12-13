@@ -1,6 +1,6 @@
 use super::{Account, AccountEvent, AccountState};
 use crate::CurrentActor;
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::{Command, Cx, Handles, Message, Redacted, Str, Symbolic};
 
 /// Open an account for the customer who sends it. The client picks its id.
 #[derive(Clone, Debug, PartialEq, Message, Command, Symbolic)]

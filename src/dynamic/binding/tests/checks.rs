@@ -2,19 +2,19 @@
 //! a rewrite reaches; a rewrite whose handler dies changes nothing.
 
 use super::{counter, model, msg, of, reader, scoring, touched};
+use crate::InMemory;
 use crate::block::{Name, Origin, StreamRef};
-use crate::driver::InMemory;
 use crate::dynamic::{
     Fault, Halt, InputVal, ModelSpec, PolicySourceSpec, PolicySpec, ProjectionHandler,
     ProjectionSourceSpec, ProjectionSpec, QuerySpec, ReadGuard, RewriteSpec, Rewriter, StreamSpec,
     Val, ViewSourceSpec, ViewSpec, Wait,
 };
-use crate::message::{Defect, Exit};
 use crate::model::{Consumer, DefinitionProblem};
+use crate::story;
 use crate::story::DynStory;
 use crate::story::step::Check;
-use crate::story::story;
 use crate::stream::StreamWrites;
+use crate::{Defect, Exit};
 use std::rc::Rc;
 
 /// The problems `model` is refused for.

@@ -1,5 +1,6 @@
 use super::ContactDetails;
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::query::{Answers, Ask, Query};
+use alchemy_domain_test::{Aggregate, Exit, Message, Str};
 use std::convert::Infallible;
 
 /// Which customer's address to read.

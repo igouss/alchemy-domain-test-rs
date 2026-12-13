@@ -4,8 +4,11 @@
 
 use alchemy_domain_test::prove::Prove;
 
-use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::prove::Verdict;
+use alchemy_domain_test::{
+    Aggregate, Block, Command, Cx, Envelope, Handles, Int, Invariant, Message, Symbolic, rule,
+    story,
+};
 use std::collections::BTreeMap;
 
 #[derive(Clone, Debug, Default, PartialEq, Symbolic, Message)]

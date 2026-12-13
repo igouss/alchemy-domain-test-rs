@@ -1,7 +1,7 @@
 //! A decision's callbacks: `decide` across the instances it reads, and `reply`.
 
 use super::{services, snapshot, threw};
-use crate::aggregate::Cx;
+use crate::Cx;
 use crate::block::Name;
 use crate::dynamic::Fault;
 use crate::wasm::def::{DecisionDef, ModelDef};

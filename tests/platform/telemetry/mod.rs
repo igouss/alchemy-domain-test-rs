@@ -13,10 +13,10 @@ mod runs;
 mod sagas;
 mod schedules;
 
-use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::telemetry::{
     AttributeValue, DomainAttribute, RecordedSpan, Recorder, SpanContext, SpanExit, SpanStatus,
 };
+use alchemy_domain_test::{InMemory, Redacted};
 use bank_domain::*;
 
 /// The bank, scoring stubbed, recording into a fresh recorder.

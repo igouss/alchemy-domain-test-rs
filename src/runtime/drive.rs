@@ -1,3 +1,4 @@
+use crate::Defect;
 use std::future::poll_fn;
 use std::task::{Context, Poll};
 
@@ -5,7 +6,6 @@ use super::{
     Access, Death, Ended, Failure, Inner, Note, Polling, Ready, RunStatus, Runtime, RuntimeFailure,
     TaskKey, TaskState, Unit, Unsettled,
 };
-use crate::message::Defect;
 
 /// Picks which ready unit runs next, and learns what each one read and
 /// wrote (src/runtime/access.rs: the conflict relation).
@@ -224,7 +224,11 @@ pub(crate) async fn settle(
 
 #[cfg(test)]
 mod tests {
-    use crate::prelude::*;
+    use crate::story::any_order;
+    use crate::{
+        Aggregate, Block, Cx, Effects, Envelope, Handles, InMemory, Model, Policy, Reacts, Story,
+        Trigger,
+    };
     use alchemy_domain_derive::story;
     use std::cell::RefCell;
     use std::convert::Infallible;

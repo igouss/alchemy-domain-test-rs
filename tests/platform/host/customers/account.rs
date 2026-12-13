@@ -1,6 +1,8 @@
 //! Accounts: opened for a customer, with deposits and notes, never overdrawn.
 
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::{
+    Aggregate, Block, Command, Cx, Envelope, Handles, Invariant, Message, rule,
+};
 use std::convert::Infallible;
 
 #[derive(Clone, Debug, Default, PartialEq, Message)]

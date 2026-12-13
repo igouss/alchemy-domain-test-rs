@@ -1,13 +1,13 @@
 //! An application under test, driven through its own ports: the traits its
 //! author implements, and the driver that runs them.
 
-use crate::aggregate::Command;
+use crate::Command;
+use crate::Timestamp;
 use crate::context::{Context, ContextKey};
 use crate::dynamic::{Key, Val};
-use crate::message::{Defect, Exit, Message};
 use crate::model::Services;
 use crate::query::{PageOptions, Query};
-use crate::time::Timestamp;
+use crate::{Defect, Exit, Message};
 use std::fmt;
 use std::future::{Future, ready};
 use std::time::Duration;
@@ -30,7 +30,7 @@ const NO_ADVANCE: &str = "the driver does not control its clock: it cannot move 
 /// ```compile_fail,E0277
 /// use alchemy_domain_test::driver::{App, Sends};
 /// use alchemy_domain_test::model::Services;
-/// use alchemy_domain_test::prelude::*;
+/// use alchemy_domain_test::*;
 /// use std::future::ready;
 ///
 /// #[derive(Clone, Debug, PartialEq, Message, Command)]
@@ -111,10 +111,10 @@ pub trait Asks<Q: Query>: App {
 /// it, and why no other crate lists one (the sealed-trait pattern).
 pub(crate) mod sealed {
     use super::App;
+    use crate::Exit;
     use crate::context::ContextKey;
     use crate::driver::DriverFuture;
     use crate::dynamic::{Key, Val};
-    use crate::message::Exit;
     use crate::model::Services;
     use crate::query::PageOptions;
 

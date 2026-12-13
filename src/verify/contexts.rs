@@ -2,8 +2,9 @@
 //! act whose command declares a context is tried with each value given of
 //! it, as upstream's middleware lets in whoever its request context allows.
 
+use crate::RequestContext;
 use crate::block::Name;
-use crate::context::{ContextKey, RequestContext};
+use crate::context::ContextKey;
 use crate::dynamic::Key;
 use crate::message::short_type_name;
 use crate::model::Services;

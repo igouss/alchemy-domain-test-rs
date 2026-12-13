@@ -1,7 +1,11 @@
 //! A run waiting on a call holds its instance's turn (InMemory.test.ts): the runs queued behind it
 //! wait, and once it is answered the next runs before a later one, before the step settles.
 
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::saga::Operation;
+use alchemy_domain_test::{
+    Aggregate, Block, Command, Cx, Effects, Envelope, Handles, InMemory, Message, Model, Policy,
+    Reacts, Story, Trigger, story,
+};
 use std::convert::Infallible;
 
 #[derive(Clone, Debug, PartialEq, Message)]

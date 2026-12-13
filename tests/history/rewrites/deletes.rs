@@ -1,7 +1,10 @@
 //! A delete removes an instance whatever its invariants say of the state it
 //! leaves; a rewrite that leaves the same state is refused.
 
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::rewrite::Rewrite;
+use alchemy_domain_test::{
+    Aggregate, Block, Envelope, InMemory, Invariant, Message, Model, Story, rule, story,
+};
 
 #[derive(Clone, Debug, PartialEq, Message)]
 enum TallyEvent {

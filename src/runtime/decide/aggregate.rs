@@ -1,9 +1,10 @@
 //! A command at its aggregate's instance.
 
-use crate::aggregate::{Commit, Cx, Receipt};
+use crate::Cx;
+use crate::Exit;
+use crate::aggregate::{Commit, Receipt};
 use crate::block::StreamRef;
 use crate::dynamic::{Fault, StepVal};
-use crate::message::Exit;
 use crate::runtime::{Provenance, Resource, Rules, StoredReceipt};
 
 use super::invariants::Change;

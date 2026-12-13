@@ -1,6 +1,7 @@
 //! The steps that set what the model runs in: the clock (`clock`,
 //! `advance`), the vault (`shred`) and services (`provide`).
 
+use crate::Timestamp;
 use crate::block::Name;
 use crate::dynamic::{Advance, Key};
 use crate::host::HostError;
@@ -8,7 +9,6 @@ use crate::model::Services;
 use crate::runtime::Moment;
 use crate::story::{Provider, StepFailed, StepKind};
 use crate::time::ClockAt;
-use crate::time::Timestamp;
 use std::mem;
 
 use super::{Fail, StoryRun};

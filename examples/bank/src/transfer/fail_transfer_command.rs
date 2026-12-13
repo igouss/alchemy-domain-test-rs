@@ -1,5 +1,5 @@
 use super::{Transfer, TransferEvent, TransferState};
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::{Command, Cx, Handles, Message, Str, Symbolic};
 use std::convert::Infallible;
 
 /// The money could not move. It reports an outcome, so it never rejects.

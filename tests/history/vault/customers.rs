@@ -1,7 +1,11 @@
 //! Vault.test.ts's model: customers with a sealed name, the card a
 //! customer's page shows, and the query that opens the name.
 
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::query::{Answers, Ask, Query};
+use alchemy_domain_test::vault::Sealed;
+use alchemy_domain_test::{
+    Aggregate, Block, Command, Cx, Envelope, Exit, Fold, Folds, Handles, Message, Model, Str, View,
+};
 use std::convert::Infallible;
 
 #[derive(Clone, Debug, Default, PartialEq, Message)]

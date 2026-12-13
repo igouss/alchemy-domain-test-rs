@@ -2,8 +2,8 @@
 //! invariants refuses nothing it searches, and it finds the same break.
 
 use super::{Spend, purses};
-use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::verify::{RuleId, Standing};
+use alchemy_domain_test::{InMemory, Verify, act, story};
 
 #[story]
 fn standing(story: &InMemory) -> Standing {

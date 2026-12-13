@@ -1,5 +1,5 @@
 //! A check that asks a query a story that carries nothing does not carry the context of.
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::{story, Story};
 use alchemy_domain_test::query::PageOptions;
 use bank_domain::{AccountMovements, ForAccount};
 

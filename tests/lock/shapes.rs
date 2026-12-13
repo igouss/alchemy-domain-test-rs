@@ -1,9 +1,12 @@
 //! A rule over a state that is an enum: locked as one formula per variant.
 
 use super::{HEADER, lock_file, passes, read};
-use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::prove::Prove;
 use alchemy_domain_test::verify::LockMode;
+use alchemy_domain_test::{
+    Aggregate, Block, Command, Cx, Envelope, Handles, InMemory, Int, Invariant, Message, Model,
+    Symbolic, Verify, act, rule, story,
+};
 
 #[derive(Clone, Debug, Default, PartialEq, Symbolic, Message)]
 enum Ticket {

@@ -5,15 +5,16 @@
 use crate::context::{CarriesFor, Context};
 use crate::driver::{Driver, DriverFuture};
 use crate::dynamic::{Key, Val};
-use crate::message::{Defect, Exit, Message, short_type_name};
+use crate::message::short_type_name;
 use crate::model::Services;
 use crate::query::{Page, PageOptions, PagedQuery, Query};
+use crate::{Defect, Exit, Message};
 use std::fmt;
 use std::rc::Rc;
 
 use super::Carrying;
 
-/// Asks a system's queries, typed, in the session a story's [`holds`](super::Story::holds)
+/// Asks a system's queries, typed, in the session a story's [`holds`](crate::Story::holds)
 /// step or a driver verification's invariant runs in. A check reads the
 /// system only through it, so one check holds of every driver of the system.
 ///
@@ -21,7 +22,7 @@ use super::Carrying;
 /// are: a query that declares a request context is asked with what `X`
 /// carries of it, and one that declares what `X` does not carry does not
 /// compile. A driver verification's invariant and a story's
-/// [`holds_as_provided`](super::Story::holds_as_provided) carry nothing
+/// [`holds_as_provided`](crate::Story::holds_as_provided) carry nothing
 /// typed: their probe is a `Probe<'_, AsProvided>`, which asks with the
 /// values the run provided last, and a query of what they lack dies as the
 /// system does.
@@ -41,11 +42,11 @@ pub struct Probe<'a, X = ()> {
 /// What a dynamic check's [`Probe`] carries: nothing of its own, so it
 /// asks each query with what the run provided, and one of what the run
 /// lacks dies at run time. A driver verification's invariant and a story's
-/// [`holds_as_provided`](super::Story::holds_as_provided) are given a
+/// [`holds_as_provided`](crate::Story::holds_as_provided) are given a
 /// `Probe<'_, AsProvided>`, so one check, written once, is either:
 ///
 /// ```
-/// # use alchemy_domain_test::prelude::*;
+/// # use alchemy_domain_test::*;
 /// # use alchemy_domain_test::story::{AsProvided, Probe, Violation};
 /// # use bank_domain::{AccountTotal, ForAccount};
 /// #[story]
@@ -180,8 +181,8 @@ impl<Q: Query> fmt::Debug for Unanswered<Q> {
 impl<Q: Query> std::error::Error for Unanswered<Q> {}
 
 /// Why a check of what a system holds does not hold: what a story's
-/// [`holds`](super::Story::holds) step, or a driver verification's
-/// [`invariant`](crate::verify::Verify::invariant), fails with. `?` makes one
+/// [`holds`](crate::Story::holds) step, or a driver verification's
+/// [`invariant`](crate::Verify::invariant), fails with. `?` makes one
 /// of a query the check asked that was not answered; `.into()` one of a message.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Violation(String);

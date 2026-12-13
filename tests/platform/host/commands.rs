@@ -2,7 +2,7 @@
 //! a resend answers its first receipt, a reused id is refused, a rejection is not kept.
 
 use alchemy_domain_test::host::{Caller, Host, HostError, SendOptions};
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::{Aggregate, story};
 use bank_domain::{Balance, Cents, CurrentActor, WithdrawMoney, bank};
 
 use super::customers::{Account, DeleteAccount, ForgetOwner};

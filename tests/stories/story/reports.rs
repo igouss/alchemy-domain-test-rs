@@ -4,6 +4,7 @@
 use super::*;
 use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::story::{StepStatus, StoryFailure};
+use alchemy_domain_test::{Exit, Story, story};
 
 /// Each stream of a failure's events so far, with the names of its events.
 fn events_so_far(failed: &StoryFailure) -> Vec<(String, Vec<String>)> {

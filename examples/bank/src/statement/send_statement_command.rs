@@ -1,5 +1,5 @@
 use super::{StatementEvent, StatementMailing, StatementState};
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::{Command, Cx, Handles, Message, Str, Symbolic};
 use std::convert::Infallible;
 
 /// Send a requested statement, as `StatementDelivery` schedules it. With none pending, it

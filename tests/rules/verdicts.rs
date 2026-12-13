@@ -1,9 +1,12 @@
 //! Verdicts on ordinary Rust: `accepted` and a violated transition, a rule
 //! over a `Vec` (`Bounded`), and a `match` on an enum state.
 
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::aggregate::Transition;
 use alchemy_domain_test::prove::Prove;
 use alchemy_domain_test::prove::Verdict;
+use alchemy_domain_test::{
+    Aggregate, Block, Command, Cx, Envelope, Handles, Int, Invariant, Message, Symbolic, rule,
+};
 use std::convert::Infallible;
 
 #[derive(Clone, Debug, Default, PartialEq, Symbolic, Message)]

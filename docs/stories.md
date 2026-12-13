@@ -7,8 +7,8 @@ It fails on any event, rejection, external call or saga defect it does not accou
 has accounted for every outcome. <!-- test: tests/stories/story/reports.rs::fails_on_a_committed_event_no_step_asserts --> <!-- test: tests/stories/story/steps.rs::fails_on_an_unasserted_rejection --> <!-- test: tests/stories/story/calls.rs::fails_on_an_unanswered_external_system_call --> <!-- test: tests/stories/orders/defects.rs::a_saga_that_dies_must_be_asserted --> A story is a function; with `#[test]` above it, a test:
 
 ```rust
-# use alchemy_domain_test::model::DefinitionError;
-# use alchemy_domain_test::prelude::*;
+# use alchemy_domain_test::DefinitionError;
+# use alchemy_domain_test::*;
 # use bank_domain::{Account, AccountEvent, Balance, CurrentActor, DepositMoney, DepositRejection, bank};
 #[story]
 fn deposits_and_replies_with_the_balance() -> Result<(), DefinitionError> {
@@ -44,7 +44,7 @@ in a constructor's argument (`Some("sam")`, `CurrentActor::Customer("sam")`), or
 there, becomes the type that place declares, through `Literal`: an `Int` takes
 any `i64`, a `Str`, a `String` or a `Redacted<Str>` a string, an integer type an integer, a `Timestamp` its
 RFC 3339 text or a date (`"2026-01-02T09:00:00Z"`, as its `Debug` prints it; text that is no time panics, naming it), and so do a `Defect` (its message, as in `SagaStatus::Died("the line dropped")`), a block's
-`Name` and a recorded span's `AttributeValue`. <!-- test: tests/stories/literals/rules.rs::every_kind_of_field --> <!-- test: tests/stories/literals/rules.rs::constructors_anywhere_and_function_arguments_left_alone --> <!-- test: tests/stories/literals/rules.rs::a_str_and_a_time_from_its_rfc_3339_text_or_a_date --> <!-- test: src/time.rs::tests::a_literal_that_is_not_a_time_panics_naming_it --> <!-- test: tests/runs/saga_runs.rs::a_died_run_carries_its_defect --> <!-- test: tests/bank/views.rs::a_view_lists_each_source_once_and_is_registered_once --> <!-- test: tests/platform/telemetry/projections.rs::a_projection_batch_links_to_the_commits_it_handles --> An array there is written as the collection its place declares:
+`Name` and a recorded span's `AttributeValue`. <!-- test: tests/stories/literals/rules.rs::every_kind_of_field --> <!-- test: tests/stories/literals/rules.rs::constructors_anywhere_and_function_arguments_left_alone --> <!-- test: tests/stories/literals/rules.rs::a_str_and_a_time_from_its_rfc_3339_text_or_a_date --> <!-- test: src/time/timestamp.rs::tests::a_literal_that_is_not_a_time_panics_naming_it --> <!-- test: tests/runs/saga_runs.rs::a_died_run_carries_its_defect --> <!-- test: tests/bank/views.rs::a_view_lists_each_source_once_and_is_registered_once --> <!-- test: tests/platform/telemetry/projections.rs::a_projection_batch_links_to_the_commits_it_handles --> An array there is written as the collection its place declares:
 an array, or a `Vec` (`Page { entries: [..], cursor: None }`), as `Debug` prints one; an
 array behind a `&` or in a `vec![..]` stays one. <!-- test: tests/stories/literals/rules.rs::every_kind_of_field --> <!-- test: tests/stories/literals/todo.rs::a_page_a_story_expects_pastes_back --> <!-- test: tests/stories/literals/rules.rs::an_array_behind_a_reference_or_in_a_vec_stays_an_array --> Function and method arguments (`Account::at("a-1")`), patterns, consts and suffixed literals (`5_u8`) are left as written, and a literal
 its place cannot take is an error on the literal (``a literal `&str` cannot be a `Int` ``). <!-- test: tests/stories/literals/rules.rs::constructors_anywhere_and_function_arguments_left_alone --> <!-- test: tests/stories/literals/rules.rs::patterns_are_left_as_written --> <!-- test: tests/stories/literals/rules.rs::const_contexts_are_left_as_written --> <!-- test: tests/stories/literals/rules.rs::a_suffixed_literal_keeps_the_type_its_suffix_says --> `#[story]` only

@@ -1,4 +1,5 @@
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::stream::Stream;
+use alchemy_domain_test::{Int, Message};
 
 /// One entry of an account's `BalanceCard`: the balance one movement left it with.
 #[derive(Clone, Debug, PartialEq, Message)]

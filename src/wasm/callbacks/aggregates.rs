@@ -1,13 +1,13 @@
 //! An aggregate's callbacks: `evolve`, `decide`, its invariants and `reply`.
 
 use super::{envelope_of, services, snapshot, threw};
-use crate::aggregate::{Cx, Envelope};
 use crate::dynamic::Fault;
-use crate::message::{Defect, Exit};
 use crate::wasm::def::ModelDef;
 use crate::wasm::js::{self, invalid};
 use crate::wasm::telemetry;
 use crate::wasm::value::JsVal;
+use crate::{Cx, Envelope};
+use crate::{Defect, Exit};
 use js_sys::Array;
 use wasm_bindgen::JsValue;
 

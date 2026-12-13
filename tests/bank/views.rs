@@ -2,10 +2,15 @@
 //! its type lists into one key space, and folds only views of the model, with no cycle.
 
 use super::{in_memory, opened_by};
+use alchemy_domain_test::aggregate::Ref;
 use alchemy_domain_test::block::Origin;
 use alchemy_domain_test::model::{BlockKind, Consumer, DefinitionProblem, MissingSource};
-use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::verify::{RuleId, Standing};
+use alchemy_domain_test::view::{Emitted, To};
+use alchemy_domain_test::{
+    Aggregate, Effects, Fold, Folds, InMemory, Int, Message, Model, Policy, Reacts, Story, Trigger,
+    Verify, View, act, rule, story,
+};
 use bank_domain::*;
 
 /// A transfer from one account to another, as its customer requested it.

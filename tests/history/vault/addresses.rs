@@ -1,7 +1,9 @@
 //! Addresses (upstream's cloudflare-domain Address.test.ts): recorded sealed, refused when sealed
 //! under another's key, and unreadable once their customer's key is shredded.
 
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::saga::SagaStatus;
+use alchemy_domain_test::vault::Sealed;
+use alchemy_domain_test::{Aggregate, InMemory, Story, story};
 use people_domain::*;
 
 /// Upstream: cloudflare-domain Address.test.ts "an address is recorded sealed, and stops opening once its key is shredded"

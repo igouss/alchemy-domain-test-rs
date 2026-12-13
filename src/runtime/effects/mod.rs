@@ -9,15 +9,15 @@ mod sagas;
 
 pub(crate) use sagas::ActiveRun;
 
+use crate::Str;
+use crate::Timestamp;
 use crate::dynamic::{Key, Val};
-use crate::message::{Defect, Message};
 use crate::model::{ModelDef, NotInModel, Services};
 use crate::rewrite::{
     CompactReceipt, CompactionLossy, InvariantBroken, RewriteOptions, RewriteReceipt,
 };
-use crate::symbolic::Str;
-use crate::time::Timestamp;
 use crate::vault::{Seal, Sealed};
+use crate::{Defect, Message};
 use std::cell::Cell;
 use std::future::poll_fn;
 use std::rc::Rc;

@@ -4,7 +4,12 @@
 
 use alchemy_domain_test::effects::join;
 use alchemy_domain_test::host::{Caller, Host, HostError, SendOptions, block_on};
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::message::Variants;
+use alchemy_domain_test::rewrite::Rewrite;
+use alchemy_domain_test::saga::SagaStatus;
+use alchemy_domain_test::{
+    Aggregate, Block, Envelope, Int, Message, Model, Redacted, story, variants,
+};
 use bank_domain::*;
 
 /// The bank, with Alice's account holding `balance` and Bob's empty, each

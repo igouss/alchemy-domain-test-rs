@@ -1,8 +1,9 @@
 //! A story's `holds` steps: a named check of what the system holds, which
 //! reads it through its queries, as a driver verification's invariant does.
 
+use crate::Story;
 use crate::block::Name;
-use crate::story::{AsProvided, Probe, Step, Story, Violation, as_provided, probe_check};
+use crate::story::{AsProvided, Probe, Step, Violation, as_provided, probe_check};
 
 impl<R, L, X: 'static> Story<R, L, X> {
     /// The system holds `check` now: an `async` closure (or `async fn`)
@@ -13,10 +14,10 @@ impl<R, L, X: 'static> Story<R, L, X> {
     /// of it.
     ///
     /// ```
-    /// # use alchemy_domain_test::prelude::*;
+    /// # use alchemy_domain_test::*;
     /// # use alchemy_domain_test::story::{Probe, Violation};
     /// # use bank_domain::*;
-    /// # use alchemy_domain_test::model::DefinitionError;
+    /// # use alchemy_domain_test::DefinitionError;
     /// #[story]
     /// async fn a_total_is_never_negative(
     ///     probe: &mut Probe<'_, CurrentActor>,
@@ -44,7 +45,7 @@ impl<R, L, X: 'static> Story<R, L, X> {
     /// carry does not compile, as the story's own step would not:
     ///
     /// ```compile_fail,E0277
-    /// # use alchemy_domain_test::prelude::*;
+    /// # use alchemy_domain_test::*;
     /// # use alchemy_domain_test::query::PageOptions;
     /// # use bank_domain::*;
     /// #[story]
@@ -68,7 +69,7 @@ impl<R, L, X: 'static> Story<R, L, X> {
     }
 
     /// The system holds `check` now, asked as a driver verification's
-    /// [`invariant`](crate::verify::Verify::invariant) asks it: its probe
+    /// [`invariant`](crate::Verify::invariant) asks it: its probe
     /// ([`AsProvided`]) asks each query with what the story provided last,
     /// and one of a context that lacks dies, as the system does. A
     /// verification's counterexample ends with this step, so an invariant's

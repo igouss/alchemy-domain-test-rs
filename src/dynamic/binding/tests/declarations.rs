@@ -2,20 +2,20 @@
 //! an event a block does not declare fails what recorded it, and commits nothing.
 
 use super::{counter, msg, named_context, of, recording, shouting, touched};
+use crate::Defect;
+use crate::Effects;
+use crate::InMemory;
 use crate::block::{Name, Origin, StreamRef};
-use crate::driver::InMemory;
 use crate::dynamic::{
     AggregateSpec, BatchVal, CompactionHandler, CompactionSpec, DecisionSpec, Fault, Halt,
     ModelSpec, OperationRef, PolicyHandler, PolicySourceSpec, PolicySpec, RewriteSpec, SagaHandler,
     SagaSpec, StepVal, Val, ViewSourceSpec, ViewSpec,
 };
-use crate::effects::Effects;
-use crate::message::Defect;
 use crate::model::{Consumer, DefinitionProblem};
 use crate::rewrite::RewriteOptions;
 use crate::rule;
+use crate::story;
 use crate::story::DynStory;
-use crate::story::story;
 use std::rc::Rc;
 
 #[test]

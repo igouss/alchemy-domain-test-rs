@@ -9,7 +9,7 @@
 //! [`Sealed::in_test`].
 
 use crate::dynamic::Val;
-use crate::symbolic::{Str, Symbolic};
+use crate::{Str, Symbolic};
 use std::collections::BTreeSet;
 use std::fmt;
 
@@ -20,11 +20,11 @@ use std::fmt;
 /// A client sends a value to be sealed with [`Sealed::plain`] in a command,
 /// and the runtime seals it as the command arrives, before anything is
 /// stored: every value a command holds, in whichever field (a
-/// [`Message`](crate::message::Message) visits them all). An event that holds one
+/// [`Message`](crate::Message) visits them all). An event that holds one
 /// still plain, made any other way, is never stored.
 ///
 /// [`Ask::open`]: crate::query::Ask::open
-/// [`Effects::open`]: crate::effects::Effects::open
+/// [`Effects::open`]: crate::Effects::open
 #[derive(Clone)]
 pub struct Sealed<T> {
     subject: Str,
@@ -118,7 +118,7 @@ impl<T: Symbolic> Symbolic for Sealed<T> {
 }
 
 /// What seals the values a command carries to be sealed, as the command
-/// arrives: the runtime hands one to [`Message::seal`](crate::message::Message::seal),
+/// arrives: the runtime hands one to [`Message::seal`](crate::Message::seal),
 /// and nothing else can make one.
 #[derive(Debug)]
 pub struct Seal(Held);
@@ -173,7 +173,7 @@ impl Vault {
 
 /// A sealed value is one value: sealing it seals it whole (one already
 /// sealed stays as it is), and what it holds is never visited.
-impl<T: crate::message::Message> crate::message::Message for Sealed<T> {
+impl<T: crate::Message> crate::Message for Sealed<T> {
     fn tag(&self) -> &'static str {
         "Sealed"
     }

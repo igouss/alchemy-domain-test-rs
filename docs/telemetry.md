@@ -14,8 +14,8 @@ name (`named`, and `one`, which says what it found when it is not exactly one), 
 and histogram observations. <!-- test: tests/platform/telemetry/flows.rs::a_given_step_sends_and_decides_nothing --> <!-- test: tests/platform/telemetry/flows.rs::a_decide_span_carries_upstreams_attributes_and_an_event_per_event --> <!-- test: tests/platform/telemetry/projections.rs::a_projection_batch_links_to_the_commits_it_handles --> <!-- test: tests/platform/telemetry/sagas.rs::a_run_still_waiting_when_the_story_ends_ends_interrupted --> <!-- test: tests/platform/telemetry/runs.rs::one_says_what_it_found_when_a_name_is_not_recorded_exactly_once --> Its ids count up, as hex at OpenTelemetry's widths (32 digits a trace, 16 a span). <!-- test: tests/platform/telemetry/runs.rs::ids_count_up_as_hex_at_opentelemetrys_widths -->
 
 ```rust
-# use alchemy_domain_test::model::DefinitionError;
-# use alchemy_domain_test::prelude::*;
+# use alchemy_domain_test::DefinitionError;
+# use alchemy_domain_test::*;
 # use alchemy_domain_test::telemetry::{DomainAttribute, Recorder};
 # use bank_domain::{Account, AccountEvent, CurrentActor, DepositMoney, DepositRejection, bank};
 # #[story]

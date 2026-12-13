@@ -1,9 +1,10 @@
 //! Sending commands through a host (upstream's `client.send`), to an
 //! aggregate's instance or a decision: its receipt, or why not.
 
-use crate::aggregate::{Command, Receipt, receipt};
+use crate::Command;
+use crate::Defect;
+use crate::aggregate::{Receipt, receipt};
 use crate::dynamic::{Key, Val};
-use crate::message::Defect;
 use crate::runtime::{Decided, SendMeta, Undecided, send};
 
 use super::{Caller, Host, HostError};

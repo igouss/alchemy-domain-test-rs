@@ -1,4 +1,4 @@
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::{Message, Str};
 
 /// The caller may not read what they asked for, and why.
 #[derive(Clone, Debug, PartialEq, Message)]

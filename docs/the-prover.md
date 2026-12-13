@@ -7,7 +7,7 @@ What a proof assumes, what it cannot do and how it compares with upstream's; how
 
 The `prove` feature of `alchemy-domain-test` (`alchemy_domain_test::prove::Prove`) proves an aggregate's rules by **running the real `decide`, `evolve` and rule code symbolically**, with z3. It
 runs the library's own traits: `Aggregate`, `Handles`, `Invariant`, `Transition`, `Cx` and `Envelope`. It
-does not read source. Domain code is ordinary Rust over `alchemy_domain_test::symbolic::Int` and `Str`. In a story, a test
+does not read source. Domain code is ordinary Rust over `alchemy_domain_test::Int` and `Str`. In a story, a test
 or production these hold concrete values. In a proof they hold z3 terms.
 
 ```text
@@ -56,11 +56,11 @@ macOS or Windows, on x86-64 or arm64; not wasm32.
 
 ```rust
 # use alchemy_domain_test::prove::Prove;
-# use alchemy_domain_test::prelude::*;
+# use alchemy_domain_test::*;
 # use alchemy_domain_test::prove::Proof;
 # use bank_domain::Account;
 # mod shown {
-#     use alchemy_domain_test::prelude::*;
+#     use alchemy_domain_test::*;
 #     #[derive(Clone, Debug, PartialEq, Symbolic)]
 #     pub struct Open { pub balance: Int }
 #[derive(Clone, Debug, Default, PartialEq, Symbolic)]

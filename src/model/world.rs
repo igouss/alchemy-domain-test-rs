@@ -1,5 +1,8 @@
+use crate::Aggregate;
+use crate::Timestamp;
+use crate::View;
+use crate::aggregate::Ref;
 use crate::aggregate::state_of;
-use crate::aggregate::{Aggregate, Ref};
 use crate::block::Name;
 use crate::dynamic::Key;
 use crate::dynamic::Related;
@@ -7,10 +10,9 @@ use crate::model::{ModelDef, NotInModel};
 use crate::runtime::{Inner, RunKey};
 use crate::saga::{Saga, SagaStatus, saga_status};
 use crate::stream::{Entry, Stream};
-use crate::time::Timestamp;
 use crate::vault::Vault;
+use crate::view::Emission;
 use crate::view::emission;
-use crate::view::{Emission, View};
 use std::any::TypeId;
 use std::cell::Cell;
 

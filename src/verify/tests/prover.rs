@@ -1,14 +1,16 @@
 //! `Verify` with a prover, without a solver: a stub stands in for one.
 
 use super::counting::{Add, Count, Counter};
-use crate::dynamic::{AggregateSpec, CommandSpec, Key, ModelSpec};
-use crate::prelude::*;
+use crate::dynamic::{AggregateSpec, CommandSpec, Key, ModelSpec, Val};
 use crate::prove::{CommandProof, Death, Fits, Gap, Proof, Row, RuleProof, Verdict};
 use crate::snapshot::assert_snapshot;
 use crate::story::Sending;
 use crate::verify::Unproved;
 use crate::verify::proving::{Comparison, Meaning, Proven, Prover};
 use crate::verify::*;
+use crate::{
+    Aggregate, Block, Cx, Envelope, Exit, Handles, InMemory, Invariant, Model, Verify, act, rule,
+};
 use alchemy_domain_derive::story;
 use std::any::TypeId;
 use std::time::Duration;

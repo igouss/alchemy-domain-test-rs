@@ -1,5 +1,6 @@
 use super::{Address, SetAddress};
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::aggregate::Transition;
+use alchemy_domain_test::{Aggregate, Block, Envelope, Message, Symbolic, rule};
 
 /// How to reach a customer. Everything it records is sealed under the
 /// customer's key, so shredding that key is all it takes to forget it.

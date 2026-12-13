@@ -38,13 +38,13 @@ impl<F> Written<F> {
 /// not what it says, so a lock could not keep it.
 ///
 /// ```
-/// # use alchemy_domain_test::prelude::*;
+/// # use alchemy_domain_test::*;
 /// let written = rule!(|count: &i64| *count >= 0);
 /// assert_eq!(written.source(), "|count: &i64| *count >= 0");
 /// ```
 ///
 /// ```compile_fail
-/// # use alchemy_domain_test::prelude::*;
+/// # use alchemy_domain_test::*;
 /// fn non_negative(count: &i64) -> bool {
 ///     *count >= 0
 /// }

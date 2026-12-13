@@ -13,10 +13,10 @@
 //! left to run.
 //!
 //! ```
-//! # use alchemy_domain_test::prelude::*;
+//! # use alchemy_domain_test::*;
 //! # use alchemy_domain_test::host::{Host, block_on};
 //! # use bank_domain::*;
-//! # use alchemy_domain_test::model::DefinitionError;
+//! # use alchemy_domain_test::DefinitionError;
 //! #[story]
 //! fn main() -> Result<(), DefinitionError> {
 //!     let host = Host::builder(bank()?)
@@ -52,14 +52,15 @@ pub use error::{Failure, HostError};
 pub use reads::StoredEvent;
 pub use sagas::SagaExecution;
 
+use crate::Exit;
+use crate::Model;
+use crate::Timestamp;
 use crate::dynamic::OperationKey;
-use crate::message::Exit;
-use crate::model::{Model, ModelDef, Services};
+use crate::model::{ModelDef, Services};
 use crate::runtime::{Moment, Runtime, Unbuilt, Wiring, new_runtime};
 use crate::saga::{Operation, exit_adapter, result_adapter};
 use crate::story::START;
 use crate::telemetry::{Meter, SpanContext, Tracer};
-use crate::time::Timestamp;
 use std::cell::{Cell, RefCell};
 use std::future::Future;
 use std::rc::Rc;

@@ -2,7 +2,7 @@
 //! days, unless it was converted first.
 
 use super::{ConvertTrial, NotRunning, Trial, TrialEvent, start, trial_started, trials};
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::{Aggregate, InMemory, Story, story};
 use std::time::Duration;
 
 #[test]

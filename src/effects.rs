@@ -8,15 +8,19 @@
 //! type, and goes through the runtime's own, which knows them by name and value.
 
 pub use crate::concurrent::{all, join, race};
-pub use crate::runtime::Effects;
 
+use crate::Aggregate;
+use crate::Block;
+use crate::Command;
+use crate::Defect;
+use crate::Effects;
+use crate::Timestamp;
+use crate::View;
+use crate::aggregate::Ref;
 use crate::aggregate::state_of;
-use crate::aggregate::{Aggregate, Ref};
-use crate::aggregate::{Command, Receipt, Refused, receipt};
-use crate::block::Block;
+use crate::aggregate::{Receipt, Refused, receipt};
 use crate::block::{Name, StreamRef};
 use crate::dynamic::{Key, Val};
-use crate::message::Defect;
 use crate::message::typed;
 use crate::rewrite::{
     CompactReceipt, Compaction, CompactionLossy, InvariantBroken, Rewrite, RewriteOptions,
@@ -25,8 +29,6 @@ use crate::rewrite::{
 use crate::runtime::{Resource, die, hold_turn, interrupt};
 use crate::saga::{Operation, Run, Saga, Signal, operation_ref};
 use crate::stream::{Entry, Stream};
-use crate::time::Timestamp;
-use crate::view::View;
 use std::fmt;
 use std::time::Duration;
 

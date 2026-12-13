@@ -4,16 +4,16 @@
 //! compaction's outcome, a saga run's status, a query's answer, and the
 //! options a call gives (services, a page, when a command is due).
 
+use crate::Defect;
+use crate::Timestamp;
 use crate::aggregate::{CommandIdReused, Commit, Receipt};
 use crate::dynamic::{Fault, Val};
 use crate::effects::{Due, ScheduleReceipt, UnscheduleError};
-use crate::message::Defect;
 use crate::query::{Page, PageOptions};
 use crate::rewrite::{
     CompactReceipt, CompactionLossy, InvariantBroken, RewriteOptions, RewriteReceipt,
 };
 use crate::saga::SagaStatus;
-use crate::time::Timestamp;
 use crate::wasm::js::{self, get, invalid};
 use crate::wasm::value::{JsVal, Thrown, js_of};
 use js_sys::{Array, Object};

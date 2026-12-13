@@ -2,9 +2,11 @@
 //! only: a proof reports it as not followed.
 
 use super::Tally;
-use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::prove::Prove;
 use alchemy_domain_test::prove::Verdict;
+use alchemy_domain_test::{
+    Aggregate, Block, Command, Cx, Envelope, Handles, Int, Invariant, Message, Symbolic, rule,
+};
 use std::convert::Infallible;
 
 #[derive(Block)]

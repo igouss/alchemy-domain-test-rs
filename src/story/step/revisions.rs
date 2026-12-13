@@ -3,7 +3,7 @@
 use crate::runtime::Run;
 
 /// A story whose next step, a rewrite or a compaction, is done quietly:
-/// see [`Story::quietly`](crate::story::Story::quietly).
+/// see [`Story::quietly`](crate::Story::quietly).
 #[must_use = "a story goes on only with the rewrite or compaction it does quietly"]
 #[derive(Debug)]
 pub struct Quietly<S>(pub(in crate::story) S);

@@ -1,5 +1,5 @@
 use super::{StatementEvent, StatementMailing, StatementState};
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::{Command, Cx, Handles, Message, Str, Symbolic};
 
 /// Ask for an account's statement, which `StatementDelivery` sends the next day.
 #[derive(Clone, Debug, PartialEq, Message, Command, Symbolic)]

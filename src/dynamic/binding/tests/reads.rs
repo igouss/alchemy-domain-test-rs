@@ -2,9 +2,10 @@
 //! the policy that reads it fails the story.
 
 use crate::block::StreamRef;
-use crate::driver::InMemory;
-use crate::prelude::*;
-use crate::story::story;
+use crate::{
+    Aggregate, Block, Command, Cx, Effects, Envelope, Fold, Folds, Handles, InMemory, Message,
+    Model, Policy, Reacts, Story, Trigger, View, story,
+};
 
 #[derive(Clone, Debug, PartialEq, Message)]
 enum TallyEvent {

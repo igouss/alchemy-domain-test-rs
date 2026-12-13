@@ -4,6 +4,7 @@
 use super::*;
 use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::message::Matches;
+use alchemy_domain_test::{Story, story};
 
 /// Upstream: Story.test.ts "decides, evolves, replies and projects"
 #[test]

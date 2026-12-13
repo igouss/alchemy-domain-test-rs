@@ -1,9 +1,9 @@
 //! The commands an aggregate lists, as types: `()`, one command, or tuples
 //! of lists.
 
-use super::{Aggregate, Command, Handles};
+use crate::{Aggregate, Command, Handles};
 
-/// The commands an aggregate decides, as its [`Commands`](crate::aggregate::Aggregate::Commands)
+/// The commands an aggregate decides, as its [`Commands`](crate::Aggregate::Commands)
 /// type lists them: `()` for none, one command (`DepositMoney`), or a tuple
 /// of up to six lists (`(OpenAccount, DepositMoney, WithdrawMoney)`), a list
 /// of which may be a tuple itself, for more. The aggregate implements

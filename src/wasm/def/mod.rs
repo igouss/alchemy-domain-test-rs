@@ -221,7 +221,7 @@ impl Sources {
 /// A model, defined from JavaScript: the definition and the Rust model built on it.
 pub(crate) struct Defined {
     pub def: Rc<ModelDef>,
-    pub model: crate::model::Model,
+    pub model: crate::Model,
 }
 
 impl Defined {

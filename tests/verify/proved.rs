@@ -6,9 +6,12 @@
 use super::unreached::Dial;
 use super::{Deposit, Ledger, LedgerEvent, LedgerState, Withdraw, ledger, moves, rule};
 use crate::snapshot::assert_snapshot;
-use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::prove::Prove;
 use alchemy_domain_test::verify::{RuleId, Standing};
+use alchemy_domain_test::{
+    Command, Cx, Effects, Handles, InMemory, Int, Message, Model, Policy, Reacts, Symbolic,
+    Trigger, Verify, act, story,
+};
 
 #[test]
 fn a_rule_proved_for_every_command_is_proved() {

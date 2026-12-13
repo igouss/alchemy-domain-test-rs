@@ -6,11 +6,11 @@
 mod compact;
 mod revise;
 
-use crate::aggregate::Envelope;
+use crate::Defect;
+use crate::Envelope;
 use crate::block::{Name, StreamRef};
 use crate::definition::BlockKind;
 use crate::dynamic::{AggregateSpec, Fault, Key, Listing, Unstorable, Val};
-use crate::message::Defect;
 use crate::rewrite::{InvariantBroken, RewriteReceipt, Unlisted};
 use crate::telemetry::{DomainAttribute, SpanContext, SpanExit, SpanKind, SpanName, SpanStart};
 

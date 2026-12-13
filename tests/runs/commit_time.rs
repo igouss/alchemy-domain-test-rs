@@ -1,7 +1,9 @@
 //! An aggregate's `evolve` gets the event's envelope: its commit time,
 //! sequence number, stream and command (upstream's `Envelope`, Aggregate.ts).
 
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::{
+    Aggregate, Block, Command, Cx, Envelope, Handles, InMemory, Message, Model, Story, story,
+};
 use std::time::Duration;
 
 #[derive(Clone, Debug, PartialEq, Message)]

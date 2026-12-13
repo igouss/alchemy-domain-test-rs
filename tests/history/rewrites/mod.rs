@@ -10,7 +10,7 @@ mod revisions;
 mod rewriting;
 mod stream_writes;
 
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::{InMemory, Redacted, story};
 use bank_domain::*;
 
 fn in_memory() -> InMemory {

@@ -1,5 +1,5 @@
 //! What a client of the model asks of it, from a policy's or a saga's
-//! [`Effects`](crate::effects::Effects), a story's step or a host's embedder:
+//! [`Effects`](crate::Effects), a story's step or a host's embedder:
 //! each asks through these, and only the ids, the flow and the span it asks
 //! in are its own.
 

@@ -5,8 +5,8 @@ mod report;
 mod runs;
 mod sequence;
 
+use crate::RequestContext;
 use crate::block::Name;
-use crate::context::RequestContext;
 use crate::driver::Driver;
 use crate::dynamic::{Key, Val};
 use crate::query::{PageOptions, PagedQuery, Query};
@@ -14,7 +14,8 @@ use crate::story::{AsProvided, Probe, ProbeCheck, Violation, as_provided};
 
 use super::contexts::Contexts;
 use super::search::{Bounds, Verifiable};
-use super::{NotVerified, Report, Verify};
+use super::{NotVerified, Report};
+use crate::Verify;
 use runs::{Compared, DriverRuns};
 
 impl Verify {
@@ -69,17 +70,17 @@ impl Verify {
 /// always fails the verification, as a death a sequence reaches fails a model's.
 ///
 /// Each property broken is reported with the shortest sequence found that
-/// breaks it, as the steps of a [`Story`](crate::story::Story) to paste and run
+/// breaks it, as the steps of a [`Story`](crate::Story) to paste and run
 /// ([`Breach::sequence`](super::Breach::sequence)): each command with what the system replied,
 /// and the step that fails: the invariant's
-/// [`holds_as_provided`](crate::story::Story::holds_as_provided), or the command that died. For a divergence, it says what the reference
+/// [`holds_as_provided`](crate::Story::holds_as_provided), or the command that died. For a divergence, it says what the reference
 /// answered: it passes against the reference and fails against the system.
 ///
 /// ```
-/// # use alchemy_domain_test::prelude::*;
+/// # use alchemy_domain_test::*;
 /// # use alchemy_domain_test::story::{AsProvided, Probe, Violation};
 /// # use bank_domain::*;
-/// # use alchemy_domain_test::model::DefinitionError;
+/// # use alchemy_domain_test::DefinitionError;
 /// #[story]
 /// async fn the_total_is_never_negative(
 ///     probe: &mut Probe<'_, AsProvided>,
@@ -162,13 +163,13 @@ impl<D: Driver, Ref> Verify<OfDriver<'_, D, Ref>> {
     /// command, so it must only ask. Its probe is a [`Probe<'_, AsProvided>`](AsProvided):
     /// it asks with the values provided last, and a query of a context they
     /// lack dies, as the system does. The same check is a story's
-    /// [`holds_as_provided`](crate::story::Story::holds_as_provided) step,
+    /// [`holds_as_provided`](crate::Story::holds_as_provided) step,
     /// which its counterexample ends with.
     ///
     /// ```
-    /// # use alchemy_domain_test::prelude::*;
+    /// # use alchemy_domain_test::*;
     /// # use bank_domain::*;
-    /// # use alchemy_domain_test::model::DefinitionError;
+    /// # use alchemy_domain_test::DefinitionError;
     /// #[story]
     /// fn main() -> Result<(), DefinitionError> {
     ///     Verify::driver(&InMemory::new(bank()?))
@@ -197,7 +198,7 @@ impl<D: Driver, Ref> Verify<OfDriver<'_, D, Ref>> {
 impl<'a, D: Driver> Verify<OfDriver<'a, D>> {
     /// Compare the system with a reference: another driver of the same
     /// system (the model it is meant to behave as, in memory: an
-    /// [`InMemory`](crate::driver::InMemory)
+    /// [`InMemory`](crate::InMemory)
     /// is meant to behave as, say). Every command goes to both, and so does
     /// every clock move; they must answer it the same, as they must each
     /// query given with [`probe`](Verify::probe).

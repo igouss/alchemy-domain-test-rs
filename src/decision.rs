@@ -1,14 +1,15 @@
 //! Decisions: a command decided against several aggregate instances at once
 //! (upstream's `Domain.Decision`, Decision.ts).
 
-use crate::aggregate::Command;
-use crate::aggregate::{Aggregate, Cx, Ref};
-use crate::block::Block;
+use crate::Block;
+use crate::Command;
+use crate::aggregate::Ref;
 use crate::block::Name;
 use crate::context::{Context, sent_without};
 use crate::dynamic::{DecisionSpec, Fault, ReadsVal, SlotVal, StepVal, Val};
 use crate::message::typed;
 use crate::model::{Services, Written};
+use crate::{Aggregate, Cx};
 use std::any::TypeId;
 use std::borrow::Cow;
 use std::fmt;
@@ -165,7 +166,7 @@ pub(crate) use sealed::Reads;
 /// module of its own so that no path outside the crate names them.
 mod reading {
     use super::Slot;
-    use crate::aggregate::Aggregate;
+    use crate::Aggregate;
     use crate::block::Name;
     use crate::dynamic::{Fault, SlotVal};
     use crate::message::typed;

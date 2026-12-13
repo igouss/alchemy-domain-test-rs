@@ -3,8 +3,8 @@
 //! ([`SpanExit`]).
 
 use super::Attributes;
+use crate::Timestamp;
 use crate::block::Name;
-use crate::time::Timestamp;
 use std::fmt;
 use std::rc::Rc;
 

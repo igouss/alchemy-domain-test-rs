@@ -4,6 +4,7 @@
 use super::*;
 use alchemy_domain_test::host::Host;
 use alchemy_domain_test::telemetry::{Counter, Histogram, Link, SpanKind};
+use alchemy_domain_test::{Aggregate, Story, story};
 
 /// A deposit on Sam's opened account: a view folds it, the ledger projects it.
 #[story]

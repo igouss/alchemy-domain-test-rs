@@ -2,7 +2,10 @@
 //! first receipt, and another command under it is rejected as `CommandIdReused`.
 
 use alchemy_domain_test::aggregate::Refused;
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::{
+    Aggregate, Block, Command, Cx, Effects, Envelope, Handles, InMemory, Int, Message, Model,
+    Policy, Reacts, Story, Trigger, story,
+};
 use std::convert::Infallible;
 
 #[derive(Clone, Debug, PartialEq, Message)]

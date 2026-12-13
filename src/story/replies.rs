@@ -3,8 +3,8 @@
 //! so `replied`, `rejected` and a query's answer read, and fail, the same
 //! in both.
 
+use crate::Exit;
 use crate::dynamic::Val;
-use crate::message::Exit;
 
 use super::{Dialect, Outcome, QueryExpect, ReadExpect, StepFailed, summarize};
 

@@ -1,7 +1,7 @@
 use super::{Account, AccountEvent, AccountState, Refusal};
 use crate::Cents;
 use crate::CurrentActor;
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::{Command, Cx, Handles, Int, Message, Str, Symbolic};
 
 /// Take a transfer's amount out of the source account, if the transfer's
 /// requester may. Sent by `ExecuteTransfer`: who requested the transfer is

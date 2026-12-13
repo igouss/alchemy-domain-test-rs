@@ -4,7 +4,7 @@
 use super::{in_memory, opened};
 use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::message::Matches;
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::{Aggregate, Int, Story, Str, story};
 use bank_domain::*;
 
 /// Account a-1, as its summary reads after `opened("c-1")` and one deposit.

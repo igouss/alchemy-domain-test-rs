@@ -3,10 +3,10 @@
 
 use super::keys::{Keyed, routed_keys};
 use super::{envelope_of, snapshot, source_of, threw};
-use crate::aggregate::Envelope;
+use crate::Defect;
+use crate::Envelope;
 use crate::block::{Name, StreamRef};
 use crate::dynamic::Fault;
-use crate::message::Defect;
 use crate::view::To;
 use crate::wasm::def::ModelDef;
 use crate::wasm::js;

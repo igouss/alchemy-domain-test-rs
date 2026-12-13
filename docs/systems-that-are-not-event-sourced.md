@@ -11,12 +11,12 @@ chooses as it starts, and has no aggregate, event or projection:
 
 ```rust
 # use alchemy_domain_test::driver::AppDriver;
-# use alchemy_domain_test::prelude::*;
+# use alchemy_domain_test::*;
 # use todo_service::{AddRejection, AddTodo, Todo};
 # mod shown {
 #     use alchemy_domain_test::driver::{App, Asks, Sends};
 #     use alchemy_domain_test::model::Services;
-#     use alchemy_domain_test::prelude::*;
+#     use alchemy_domain_test::*;
 #     use alchemy_domain_test::query::{Page, PageOptions};
 #     use std::convert::Infallible;
 #     use std::future::ready;

@@ -17,7 +17,8 @@ use super::report::Ran;
 use super::rules::{failures, required, stopped};
 use super::search::{Done, Finding, Halt, NO_COMMANDS, Picker, Runs, Tally, Verifiable};
 use super::trace::{Did, Stopped, length, record_commits};
-use super::{Action, LockMode, NotVerified, OfModel, Report, RuleId, RuleKind, Verify, lock};
+use super::{Action, LockMode, NotVerified, OfModel, Report, RuleId, RuleKind, lock};
+use crate::Verify;
 
 impl Verifiable for OfModel {
     async fn verify(mut verify: Verify<OfModel>) -> Result<Report, NotVerified> {

@@ -2,18 +2,18 @@
 //! [`Sources`](Policy::Sources) and [`Reacts`] to each one's events, given
 //! a [`Trigger`] each time, acting through its [`Effects`].
 
+use crate::Block;
+use crate::Effects;
+use crate::Timestamp;
 use crate::aggregate::Ref;
-use crate::block::Block;
 use crate::block::Name;
 use crate::block::list::{List, Takes};
 use crate::dynamic::{
     Fault, PolicyHandler, PolicySourceSpec, PolicySpec, Reaction, TriggerVal, Val,
 };
-use crate::effects::Effects;
 use crate::message::typed;
 use crate::resources::Resources;
 use crate::runtime::die;
-use crate::time::Timestamp;
 use crate::view::{Source, To, parts};
 use std::fmt;
 use std::future::Future;
@@ -39,7 +39,7 @@ pub struct Trigger<S: Source> {
     /// The id of the command that recorded it (or that the view key
     /// emitting it folded).
     pub command_id: String,
-    /// The flow it belongs to: see [`Envelope::correlation_id`](crate::aggregate::Envelope::correlation_id).
+    /// The flow it belongs to: see [`Envelope::correlation_id`](crate::Envelope::correlation_id).
     pub correlation_id: String,
 }
 
@@ -79,7 +79,7 @@ impl<S: Source> fmt::Debug for Trigger<S> {
 /// its [`Block`]. What it holds is its fields, as any struct's.
 ///
 /// ```
-/// # use alchemy_domain_test::prelude::*;
+/// # use alchemy_domain_test::*;
 /// # use bank_domain::Account;
 /// /// Sees every account's events, and does nothing.
 /// #[derive(Debug, Policy)]
@@ -96,7 +96,7 @@ impl<S: Source> fmt::Debug for Trigger<S> {
 /// Its sources are a list, each a type:
 ///
 /// ```compile_fail
-/// # use alchemy_domain_test::prelude::*;
+/// # use alchemy_domain_test::*;
 /// # use bank_domain::Account;
 /// #[derive(Debug, Policy)]
 /// #[policy(sources = Account)]

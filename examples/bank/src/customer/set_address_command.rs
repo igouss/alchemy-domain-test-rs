@@ -1,6 +1,6 @@
 use super::{Address, Contact, ContactDetails, ContactEvent};
 use crate::CurrentActor;
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::{Command, Cx, Handles, Message, Str, Symbolic};
 
 /// Tell the bank where a customer lives: the address is sealed as the
 /// command arrives, as every value a command carries to be sealed is.

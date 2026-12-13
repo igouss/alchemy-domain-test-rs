@@ -2,8 +2,8 @@
 //! one, and how a real one ended.
 
 use crate::dynamic::{OperationRef, Val};
-use crate::message::{Defect, Exit};
 use crate::story::{Check, DynStory, Ending, Op};
+use crate::{Defect, Exit};
 
 /// What a `call` step and its answer steps name: a call to `operation`.
 fn op(operation: &OperationRef, tag: Option<&str>) -> Op {

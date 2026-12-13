@@ -12,9 +12,8 @@ const CRATE: &str = "alchemy_domain_test";
 
 /// The support items a derive once wrote and no user did: each is designed away into what a
 /// user learns, so a derive that names one again brings it back.
-const REFUSED: [&str; 10] = [
+const REFUSED: [&str; 9] = [
     "view::ViewSources",
-    "policy::PolicySources",
     "projection::ProjectionSources",
     "message::VariantTags",
     "story::IntLiteral",

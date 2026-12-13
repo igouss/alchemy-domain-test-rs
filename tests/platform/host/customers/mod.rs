@@ -13,8 +13,8 @@ pub(super) use projections::*;
 pub(super) use revisions::*;
 pub(super) use views::*;
 
+use alchemy_domain_test::Model;
 use alchemy_domain_test::model::ModelBuilder;
-use alchemy_domain_test::prelude::*;
 use std::rc::Rc;
 
 /// The model, writing to `tables`; `BringForward` compacts an account by

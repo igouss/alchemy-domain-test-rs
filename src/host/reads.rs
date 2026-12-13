@@ -1,17 +1,19 @@
 //! What a host reads: an instance's state, version and stored events, a
 //! view key's state, a stream key's entries, and the answers of queries.
 
+use crate::Aggregate;
+use crate::Message;
+use crate::View;
+use crate::aggregate::Ref;
 use crate::aggregate::state_of;
-use crate::aggregate::{Aggregate, Ref};
 use crate::block::StreamRef;
 use crate::dynamic::{Key, Val};
-use crate::message::Message;
-use crate::message::{Defect, Exit, typed};
+use crate::message::typed;
 use crate::query::{Page, PageOptions, PagedQuery, Query};
 use crate::read::ReadMode;
 use crate::runtime::{Asking, Judging, ReadOf, ask, judge};
 use crate::stream::{Entry, Stream};
-use crate::view::View;
+use crate::{Defect, Exit};
 
 use super::{Caller, Host, HostError};
 

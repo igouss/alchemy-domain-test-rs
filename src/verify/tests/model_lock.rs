@@ -3,9 +3,9 @@
 
 use super::counting::{Add, Count};
 use crate::model::{World, Written};
-use crate::prelude::*;
 use crate::snapshot::assert_snapshot;
 use crate::verify::*;
+use crate::{InMemory, Model, Verify, act, rule};
 use alchemy_domain_derive::story;
 use std::path::Path;
 

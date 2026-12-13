@@ -1,6 +1,6 @@
 use crate::Cents;
-use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::query::{Page, PageRequest};
+use alchemy_domain_test::{Message, Str};
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 

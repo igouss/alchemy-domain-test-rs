@@ -1,6 +1,6 @@
 //! What only the JavaScript binding asks of a command's context: a service by its name.
 
-use super::Cx;
+use crate::Cx;
 use crate::block::Name;
 use crate::context::Context;
 use crate::dynamic::Key;

@@ -1,6 +1,6 @@
 //! The steps of a story, over erased values: a story written at run time
 //! (by a binding to another language) builds them directly, and a typed
-//! [`Story`](super::Story) lowers each of its steps into one.
+//! [`Story`](crate::Story) lowers each of its steps into one.
 
 mod calls;
 mod commands;
@@ -20,7 +20,7 @@ pub(super) use revisions::RewriteStep;
 
 /// The steps of a story, each naming the system's blocks by name and its
 /// values as [`Val`](crate::dynamic::Val)s: the by-name face of a
-/// [`Story`](crate::story::Story), and the story a model defined at run time
+/// [`Story`](crate::Story), and the story a model defined at run time
 /// is specified by. Nothing runs until a driver runs it, in a fresh session
 /// of it.
 ///
@@ -30,7 +30,7 @@ pub(super) use revisions::RewriteStep;
 /// declared without a Rust type (in a [`ModelSpec`](crate::dynamic::ModelSpec)):
 /// a typed block is a typed story's to name.
 ///
-/// A command is found by its tag ([`Message::tag`](crate::message::Message::tag)), as
+/// A command is found by its tag ([`Message::tag`](crate::Message::tag)), as
 /// upstream names a command by its `_tag`: `when` sends it to the
 /// aggregate or the decision that lists a command of that name.
 ///

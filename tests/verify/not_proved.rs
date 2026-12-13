@@ -4,13 +4,16 @@
 
 use super::{Deposit, Ledger, LedgerEvent, LedgerState, Withdraw, rule, rule_standing};
 use crate::snapshot::assert_snapshot;
-use alchemy_domain_test::model::DefinitionError;
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::decision::Decision;
 use alchemy_domain_test::prove::Gap;
 use alchemy_domain_test::prove::Prove;
 use alchemy_domain_test::prove::Verdict;
 use alchemy_domain_test::verify::Unproved;
 use alchemy_domain_test::verify::{RuleId, Standing};
+use alchemy_domain_test::{
+    Aggregate, Command, Cx, DefinitionError, Handles, InMemory, Int, Message, Model,
+    RequestContext, Str, Symbolic, Verify, act, story,
+};
 
 ledger!(Labels, Label);
 

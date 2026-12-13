@@ -1,8 +1,13 @@
 //! Sealing, opening and shredding in server code (upstream's `vault.seal`,
 //! `vault.open`, `vault.shred` and `settle`), and how a sealed value shows.
 
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::saga::{Executes, Saga, SagaStatus};
+use alchemy_domain_test::vault::Sealed;
 use alchemy_domain_test::verify::Standing;
+use alchemy_domain_test::{
+    Aggregate, Block, Command, Cx, Effects, Envelope, Handles, InMemory, Message, Model, Policy,
+    Reacts, Story, Trigger, Verify, act, rule, story,
+};
 use std::convert::Infallible;
 
 /// What a note sealed in server code opens to: as sealed, once its

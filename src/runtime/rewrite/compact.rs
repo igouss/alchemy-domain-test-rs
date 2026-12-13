@@ -1,10 +1,10 @@
 //! Compactions: a roll-up commits, what it replaces is archived and removed.
 
-use crate::aggregate::Envelope;
+use crate::Defect;
+use crate::Envelope;
 use crate::block::{Name, StreamRef};
 use crate::definition::BlockKind;
 use crate::dynamic::{BatchVal, CompactionHandler, Fault, Key, Val};
-use crate::message::Defect;
 use crate::rewrite::{CompactReceipt, CompactionLossy};
 use crate::runtime::{Cause, Failure, Inner, Provenance, Resource, RunTelemetry, Setup};
 use crate::telemetry::{

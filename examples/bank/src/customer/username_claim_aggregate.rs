@@ -1,4 +1,5 @@
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::aggregate::Transition;
+use alchemy_domain_test::{Aggregate, Block, Envelope, Message, Str, rule};
 
 /// Whether a username is free, or which customer holds it.
 #[derive(Clone, Debug, Default, PartialEq, Message)]

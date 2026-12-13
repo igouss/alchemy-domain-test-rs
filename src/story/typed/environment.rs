@@ -2,13 +2,15 @@
 //! and services; and what the story carries, which its steps that send, ask
 //! and read take what they declare from.
 
-use crate::aggregate::Command;
+use crate::Command;
+use crate::RequestContext;
+use crate::Story;
 use crate::block::Name;
-use crate::context::{CarriesFor, Computed, Context, Provided, RequestContext};
+use crate::context::{CarriesFor, Computed, Context, Provided};
 use crate::dynamic::Advance;
 use crate::message::short_type_names;
 use crate::model::Services;
-use crate::story::{Carried, Computes, Sent, Step, Story, WhiteBox};
+use crate::story::{Carried, Computes, Sent, Step, WhiteBox};
 use crate::time::ClockAt;
 use std::marker::PhantomData;
 use std::rc::Rc;
@@ -47,7 +49,7 @@ impl<X> Carrying<X> {
 }
 
 impl<R, L, X> Story<R, L, X> {
-    /// Move the clock to a time, a [`Timestamp`](crate::time::Timestamp) or
+    /// Move the clock to a time, a [`Timestamp`](crate::Timestamp) or
     /// its RFC 3339 text (`"2026-01-02T09:00:00Z"`, or a date): later
     /// commands are stamped with it, and scheduled commands and saga sleeps
     /// that are now due fire. It only moves forward: a time before the
@@ -79,7 +81,7 @@ impl<R, L, X> Story<R, L, X> {
     /// refuses it:
     ///
     /// ```compile_fail,E0277
-    /// # use alchemy_domain_test::prelude::*;
+    /// # use alchemy_domain_test::*;
     /// # use bank_domain::*;
     /// #[story]
     /// fn main() {
@@ -91,7 +93,7 @@ impl<R, L, X> Story<R, L, X> {
     /// A query and a read of a view or a stream that guards its reads are refused the same way:
     ///
     /// ```compile_fail,E0277
-    /// # use alchemy_domain_test::prelude::*;
+    /// # use alchemy_domain_test::*;
     /// # use alchemy_domain_test::query::PageOptions;
     /// # use bank_domain::*;
     /// #[story]
@@ -101,7 +103,7 @@ impl<R, L, X> Story<R, L, X> {
     /// ```
     ///
     /// ```compile_fail,E0277
-    /// # use alchemy_domain_test::prelude::*;
+    /// # use alchemy_domain_test::*;
     /// # use bank_domain::*;
     /// #[story]
     /// fn main() {
@@ -133,7 +135,7 @@ impl<R, L, X> Story<R, L, X> {
     /// one of what declares `T` does not compile after it.
     ///
     /// ```compile_fail,E0277
-    /// # use alchemy_domain_test::prelude::*;
+    /// # use alchemy_domain_test::*;
     /// # use bank_domain::*;
     /// #[story]
     /// fn main() {

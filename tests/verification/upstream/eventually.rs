@@ -3,8 +3,8 @@
 
 use super::{chores, lingering, standings, start};
 use crate::snapshot::assert_snapshot;
-use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::verify::{RuleId, RuleKind, Standing};
+use alchemy_domain_test::{Verify, story};
 
 /// Mirrors "a rule that is false along the way holds in the end, past the
 /// commands a caller sends": one command from a caller, and the two

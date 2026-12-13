@@ -1,9 +1,10 @@
 //! A story by name's steps that read what the model holds: `state`, `view`, `emitted`,
 //! `streamed` and `query`.
 
+use crate::Message;
 use crate::block::{Name, StreamRef};
 use crate::dynamic::{EmissionVal, Key, StreamSpec, Val};
-use crate::message::{Message, short_type_name};
+use crate::message::short_type_name;
 use crate::query::PageOptions;
 use crate::story::{
     Check, DynStory, Expecting, QueryExpect, QueryStep, StepFailed, StreamId, answered, rows_of,

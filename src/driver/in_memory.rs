@@ -1,16 +1,17 @@
 //! The model, run in memory: the driver every story runs on.
 
+use crate::Model;
+use crate::Timestamp;
 use crate::context::ContextKey;
 use crate::dynamic::{Halt, Key, OperationKey, Val};
 use crate::host::{Caller, Host, HostError, SendOptions};
-use crate::message::{Defect, Exit};
-use crate::model::{Model, Services};
+use crate::model::Services;
 use crate::query::PageOptions;
 use crate::runtime::Wiring;
 use crate::saga::{Operation, exit_adapter, result_adapter};
 use crate::story::{Config, DynStory, Runs, WhiteBox, run_in_memory};
 use crate::telemetry::{Meter, SpanContext, Tracer};
-use crate::time::Timestamp;
+use crate::{Defect, Exit};
 use std::convert::Infallible;
 use std::fmt::Debug;
 use std::future::{Future, ready};
@@ -40,9 +41,9 @@ use super::sealed::Drives;
 /// step asserts, and a stubbed call left unanswered.
 ///
 /// ```
-/// # use alchemy_domain_test::prelude::*;
+/// # use alchemy_domain_test::*;
 /// # use bank_domain::*;
-/// # use alchemy_domain_test::model::DefinitionError;
+/// # use alchemy_domain_test::DefinitionError;
 /// #[story]
 /// fn main() -> Result<(), DefinitionError> {
 ///     let bank = InMemory::new(bank()?).stub::<Score>();
@@ -68,7 +69,7 @@ use super::sealed::Drives;
 /// ```
 ///
 /// As a [`Driver`](super::Driver) taken one command at a time (by
-/// [`Verify::driver`](crate::verify::Verify::driver)), each session is a
+/// [`Verify::driver`](crate::Verify::driver)), each session is a
 /// fresh [`Host`] of the model, with the same adapters, telemetry and
 /// rules. A command is sent to what decides it, by its type (or, for a
 /// model defined at run time, its tag), by a [`Caller`] that provides the
@@ -180,7 +181,7 @@ impl InMemory {
     /// whoever sends it: an aggregate's, and a decision's on each instance it
     /// records on. History a `given` places is not held to them (a story may
     /// build an illegal state on purpose), and rewrites keep their own check
-    /// (`InvariantBroken`). [`Verify`](crate::verify::Verify) holds every
+    /// (`InvariantBroken`). [`Verify`](crate::Verify) holds every
     /// commit to every rule itself, with or without it.
     ///
     /// Without it, as upstream's stories, a story calls an invariant only

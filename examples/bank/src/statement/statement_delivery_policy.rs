@@ -1,6 +1,6 @@
 use super::{SendStatement, StatementEvent, StatementMailing};
 use alchemy_domain_test::effects::Due;
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::{Effects, Policy, Reacts, Trigger};
 use std::time::Duration;
 
 /// The id a statement's delivery is scheduled under, on its instance.

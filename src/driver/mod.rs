@@ -1,8 +1,8 @@
 //! A system under test, as a story drives it: what a
-//! [`Story`](crate::story::Story) runs on.
+//! [`Story`](crate::Story) runs on.
 //!
 //! A [`Driver`] is how a story reaches the system it specifies: the model
-//! run in memory ([`InMemory`]), or an application behind its own ports
+//! run in memory ([`InMemory`](crate::InMemory)), or an application behind its own ports
 //! (an in-memory service, a hexagonal app's ports, an HTTP API, a
 //! SQL-backed CRUD service) as an [`App`] drives it. It starts a fresh,
 //! isolated session per run, sends commands, asks queries, and moves the
@@ -13,7 +13,7 @@
 //!
 //! An application implements [`App`], and [`Sends`] for each command it
 //! takes and [`Asks`] for each query it answers, in its own types, as an
-//! aggregate implements [`Handles`](crate::aggregate::Handles) for each of
+//! aggregate implements [`Handles`](crate::Handles) for each of
 //! its commands. [`AppDriver`] runs it, and holds the configuration each
 //! run's app starts from (`AppDriver::new(config)`: a database's address,
 //! a fixture), which [`App::start`] is given; an app that needs none is
@@ -23,9 +23,9 @@
 //! ```
 //! use alchemy_domain_test::driver::{App, AppDriver, Asks, Sends};
 //! use alchemy_domain_test::model::Services;
-//! use alchemy_domain_test::prelude::*;
+//! use alchemy_domain_test::*;
 //! use std::convert::Infallible;
-//! use alchemy_domain_test::query::PageOptions;
+//! use alchemy_domain_test::query::{PageOptions, Query};
 //! use std::collections::BTreeMap;
 //! use std::future::ready;
 //!
@@ -82,12 +82,11 @@
 //! ```
 
 mod app;
-mod in_memory;
+pub(crate) mod in_memory;
 #[cfg(test)]
 mod tests;
 
 pub use app::{App, AppDriver, Asks, Sends};
-pub use in_memory::InMemory;
 
 use std::future::Future;
 use std::pin::Pin;
@@ -98,7 +97,7 @@ use std::pin::Pin;
 pub(crate) type DriverFuture<'a, T> = Pin<Box<dyn Future<Output = T> + 'a>>;
 
 /// A system under test, as a story drives it: see [the module](self).
-/// [`InMemory`] is one, and an application is one through [`App`], as
+/// [`InMemory`](crate::InMemory) is one, and an application is one through [`App`], as
 /// [`AppDriver`] runs it.
 pub trait Driver: sealed::Drives {}
 
@@ -109,13 +108,13 @@ impl<D: sealed::Drives> Driver for D {}
 /// module that holds it is not).
 pub(crate) mod sealed {
     use super::DriverFuture;
+    use crate::Timestamp;
     use crate::context::ContextKey;
     use crate::dynamic::{Halt, Key, Val};
-    use crate::message::{Defect, Exit};
     use crate::model::Services;
     use crate::query::PageOptions;
     use crate::story::{DynStory, run_session};
-    use crate::time::Timestamp;
+    use crate::{Defect, Exit};
     use std::time::Duration;
 
     /// Every operation but [`start`](Self::start) runs in a session the
@@ -191,7 +190,7 @@ pub(crate) mod sealed {
 
         /// Run a story in a fresh session: each step through the operations
         /// above, as a client of the system takes them. A step that looks
-        /// inside the model fails: only [`InMemory`](super::InMemory) runs one,
+        /// inside the model fails: only [`InMemory`](crate::InMemory) runs one,
         /// and it runs every story its own way.
         ///
         /// # Errors

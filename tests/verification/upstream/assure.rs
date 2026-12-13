@@ -2,8 +2,8 @@
 //! happen must be reached. (Its lock cases are mirrored in `tests/lock/`.)
 
 use super::{Chore, ChoreState, Drop, Nudge, standings};
-use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::verify::{RuleId, RuleKind, Standing};
+use alchemy_domain_test::{InMemory, Model, Verify, act, rule};
 
 /// Mirrors "a model that keeps its rules by doing nothing fails on what it says can happen": the
 /// shop is shut, so no command it is sent records anything. Its invariant holds, and its

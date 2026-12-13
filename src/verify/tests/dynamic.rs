@@ -4,11 +4,12 @@
 //! with the command whose sending did, and a relation is held true of every
 //! choice of its instances.
 
-use crate::dynamic::{AggregateSpec, CommandSpec, Fault, ModelSpec, Related};
-use crate::prelude::*;
+use crate::dynamic::{AggregateSpec, CommandSpec, Fault, ModelSpec, Related, Val};
 use crate::snapshot::assert_snapshot;
 use crate::story::DynStory;
+use crate::story::Sending;
 use crate::verify::*;
+use crate::{Exit, InMemory, Verify, rule};
 use alchemy_domain_derive::story;
 
 #[derive(Clone, Debug, PartialEq, alchemy_domain_derive::Message)]

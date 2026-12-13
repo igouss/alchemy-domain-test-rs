@@ -13,7 +13,7 @@ aggregates' states and commands and on its request context, and the prover's tes
 the derive). <!-- test: tests/verify/account.rs::the_account_is_proved_in_the_search --> <!-- test: tests/verify/contact.rs::the_contact_details_are_proved_in_the_search --> `Verify` proves the rules it checks with a prover:
 
 ```rust
-# use alchemy_domain_test::prelude::*;
+# use alchemy_domain_test::*;
 # use bank_domain::*;
 # #[story]
 # fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -42,7 +42,7 @@ aggregate declares: `Prove::new(A)` compiles only when each of them is `Symbolic
 
 Each proof starts from a state its type allows (`Symbolic::allowed`: each `range` field in its range, each
 `default` field at its default, each `Timestamp` in years 0000 to 9999), so it follows from the one before only
-where every command leaves such a state. <!-- test: tests/derive.rs::a_value_is_allowed_when_each_field_is_one_fresh_makes --> <!-- test: src/time.rs::tests::a_time_is_allowed_from_year_0000_to_9999 --> <!-- test: tests/upstream/guards.rs::a_command_that_takes_the_state_out_of_its_range_is_not_proved --> The prover proves that of each command too ("the state stays one its
+where every command leaves such a state. <!-- test: tests/derive.rs::a_value_is_allowed_when_each_field_is_one_fresh_makes --> <!-- test: src/time/timestamp.rs::tests::a_time_is_allowed_from_year_0000_to_9999 --> <!-- test: tests/upstream/guards.rs::a_command_that_takes_the_state_out_of_its_range_is_not_proved --> The prover proves that of each command too ("the state stays one its
 type allows", `Proof::fits`), as upstream's proves each command keeps the state's schema. <!-- test: tests/upstream/guards.rs::a_command_that_takes_the_state_out_of_its_range_is_not_proved --> While a command may
 leave one, or the initial state is not one, no rule of the aggregate is proved (`Unproved::Leaves`,
 `Unproved::StartsOutside`): "not proved: proved only from a state its type allows, which Lower leaves: ..". <!-- test: tests/rules/ranges.rs::an_initial_state_out_of_its_range_proves_nothing -->

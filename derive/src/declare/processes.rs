@@ -9,7 +9,7 @@ use quote::quote;
 pub(crate) fn policy(input: TokenStream) -> TokenStream {
     declaration(input, "Policy", "policy", &["name", "sources"], |policy| {
         let sources = policy.declared.tuple("sources");
-        let header = policy.header(&quote!(::alchemy_domain_test::policy::Policy));
+        let header = policy.header(&quote!(::alchemy_domain_test::Policy));
         Ok(quote!(#header { type Sources = #sources; }))
     })
 }

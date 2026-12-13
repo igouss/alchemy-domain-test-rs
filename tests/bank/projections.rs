@@ -2,10 +2,15 @@
 //! routed to keys, and appends to a stream once per input, which `streamed` reads.
 
 use super::{in_memory, opened_by};
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::aggregate::Ref;
+use alchemy_domain_test::projection::{Projection, Projects};
 use alchemy_domain_test::story::ScriptStep;
 use alchemy_domain_test::stream::StreamWrites;
 use alchemy_domain_test::verify::RuleId;
+use alchemy_domain_test::view::{Emitted, To};
+use alchemy_domain_test::{
+    Aggregate, Defect, Fold, InMemory, Model, Story, Str, Verify, act, rule, story,
+};
 use bank_domain::*;
 
 /// Upstream: Projection.test.ts "routes inputs to keys and writes a store you own"

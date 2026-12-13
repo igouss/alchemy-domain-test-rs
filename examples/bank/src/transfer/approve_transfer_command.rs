@@ -1,6 +1,6 @@
 use super::{Transfer, TransferEvent, TransferState};
 use crate::CurrentActor;
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::{Command, Cx, Handles, Message, Str, Symbolic};
 
 /// A support agent approves a large transfer before its approval window closes.
 #[derive(Clone, Debug, PartialEq, Message, Command, Symbolic)]

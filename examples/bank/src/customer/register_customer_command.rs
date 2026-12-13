@@ -1,5 +1,5 @@
 use crate::CurrentActor;
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::{Command, Message, Redacted, Str};
 
 /// Sign up as a customer under a unique username. It involves the customer
 /// and the username, so `Registration` decides it across both;

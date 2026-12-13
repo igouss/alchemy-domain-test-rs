@@ -17,8 +17,8 @@ use crate::transfer::{
     AccountTransfers, ExecuteTransfer, Transfer, TransferApprovalDeadline, TransferExecution,
     TransferParties, TransferState, TransferStatus,
 };
-use alchemy_domain_test::model::{DefinitionError, ModelBuilder};
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::model::ModelBuilder;
+use alchemy_domain_test::{DefinitionError, Int, Model, rule};
 
 /// The bank. Each run writes its ledger to a `LedgerStore` of its own,
 /// which its queries read and a story's `resource` step checks.

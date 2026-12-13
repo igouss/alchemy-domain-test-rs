@@ -1,8 +1,15 @@
 //! What a policy and a view are told of an event's envelope (upstream's `envelope`): the command
 //! that recorded it and its flow; history is a flow of its own.
 
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::aggregate::Ref;
+use alchemy_domain_test::projection::{Projection, Projects};
+use alchemy_domain_test::rewrite::{Compaction, Compacts};
 use alchemy_domain_test::stream::StreamWrites;
+use alchemy_domain_test::view::{Emitted, To};
+use alchemy_domain_test::{
+    Aggregate, Block, Command, Cx, Defect, Effects, Envelope, Fold, Folds, Handles, InMemory,
+    Message, Model, Policy, Reacts, Story, Trigger, View, story,
+};
 use std::cell::RefCell;
 use std::convert::Infallible;
 use std::rc::Rc;

@@ -1,6 +1,6 @@
 //! Customers: registered under a name.
 
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::{Aggregate, Block, Command, Cx, Envelope, Handles, Message};
 use std::convert::Infallible;
 
 #[derive(Clone, Debug, PartialEq, Message)]

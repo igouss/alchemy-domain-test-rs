@@ -2,9 +2,9 @@
 //! its input or replaces what was appended for it, in the order it writes.
 
 use super::opened;
-use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::projection::{Rewrites, Rewritten};
+use alchemy_domain_test::projection::{Projection, Projects, Rewrites, Rewritten};
 use alchemy_domain_test::stream::StreamWrites;
+use alchemy_domain_test::{Aggregate, Defect, Fold, InMemory, Int, Model, Story, story};
 use bank_domain::*;
 
 fn balance_of(event: &AccountEvent) -> Option<Int> {

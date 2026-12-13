@@ -2,9 +2,11 @@
 //! line where it is known, `Unknown`, `Misread`.
 
 use super::Tally;
-use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::prove::Verdict;
 use alchemy_domain_test::prove::{Limits, Prove};
+use alchemy_domain_test::{
+    Aggregate, Block, Command, Cx, Envelope, Handles, Int, Invariant, Message, Symbolic, rule,
+};
 use std::{collections::HashMap, convert::Infallible};
 
 #[derive(Block)]
@@ -159,6 +161,6 @@ fn what_cannot_be_followed_is_reported() {
     };
     assert_eq!(
         reason,
-        "decision 5 was Branch at tests/rules/not_followed.rs:116 the first time, and Branch at tests/rules/not_followed.rs:117 when run again"
+        "decision 5 was Branch at tests/rules/not_followed.rs:118 the first time, and Branch at tests/rules/not_followed.rs:119 when run again"
     );
 }

@@ -1,11 +1,15 @@
 //! Interrupting a saga run (upstream's `run.interrupt`): it stops where it waits and ends
 //! `Interrupted`, no death; what waits for its result is interrupted too.
 
+use alchemy_domain_test::aggregate::Ref;
 use alchemy_domain_test::host::{Host, HostError, block_on};
 use alchemy_domain_test::model::ModelBuilder;
-use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::saga::SagaExpected;
+use alchemy_domain_test::saga::{Executes, Operation, Saga, SagaExpected, SagaStatus, Signal};
 use alchemy_domain_test::story::{After, WhiteBox};
+use alchemy_domain_test::{
+    Aggregate, Block, Command, Cx, Effects, Envelope, Handles, InMemory, Message, Model, Policy,
+    Reacts, Story, Trigger, story,
+};
 use std::convert::Infallible;
 
 #[derive(Clone, Debug, PartialEq, Message)]

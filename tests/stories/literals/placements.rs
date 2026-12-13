@@ -2,7 +2,7 @@
 //! `should_panic`, beside a helper and an impl, and in an inline module.
 
 use super::{Id, Named};
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::story;
 
 #[story]
 impl Id {

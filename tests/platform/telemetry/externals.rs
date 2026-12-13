@@ -2,6 +2,7 @@
 
 use super::*;
 use alchemy_domain_test::telemetry::Counter;
+use alchemy_domain_test::{Aggregate, Story, story};
 
 #[test]
 #[story]

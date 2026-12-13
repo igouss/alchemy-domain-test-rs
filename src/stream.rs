@@ -2,16 +2,16 @@
 //! which a projection writes and clients read by key (upstream's
 //! Stream.ts).
 
-use crate::block::Block;
+use crate::Block;
+use crate::Message;
+use crate::Timestamp;
 use crate::block::Name;
 use crate::context::Context;
 use crate::dynamic::{EntryVal, StreamSpec, Val};
-use crate::message::Message;
 use crate::read::sealed::StreamRegistration;
 use crate::read::{Validated, Validates, stream_guard};
 use crate::resources::Resources;
 use crate::runtime::DeliveryId;
-use crate::time::Timestamp;
 use std::any::TypeId;
 use std::collections::BTreeMap;
 use std::fmt;
@@ -23,7 +23,8 @@ use std::rc::Rc;
 /// type's unless it says, as its [`Block`].
 ///
 /// ```
-/// # use alchemy_domain_test::prelude::*;
+/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::stream::Stream;
 /// # use bank_domain::{CardEvent, CurrentActor, NotOwner};
 /// #[derive(Debug, Stream)]
 /// #[stream(event = CardEvent, context = CurrentActor, rejection = NotOwner)]
@@ -35,7 +36,8 @@ use std::rc::Rc;
 /// It declares its events:
 ///
 /// ```compile_fail
-/// # use alchemy_domain_test::prelude::*;
+/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::stream::Stream;
 /// #[derive(Debug, Stream)]
 /// #[stream(name = "Cards")]
 /// struct AccountCard;
@@ -45,7 +47,8 @@ use std::rc::Rc;
 /// (`context = ()` or `rejection = Infallible` is refused):
 ///
 /// ```compile_fail
-/// # use alchemy_domain_test::prelude::*;
+/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::stream::Stream;
 /// # use std::convert::Infallible;
 /// # use bank_domain::{CardEvent, CurrentActor};
 /// #[derive(Debug, Stream)]
@@ -65,7 +68,8 @@ pub use alchemy_domain_derive::Stream;
 /// one anyone reads, registered as it is:
 ///
 /// ```
-/// # use alchemy_domain_test::prelude::*;
+/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::stream::Stream;
 /// # use std::convert::Infallible;
 /// # use bank_domain::CardEvent;
 /// #[derive(Debug)]

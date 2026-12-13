@@ -321,7 +321,7 @@ impl<'a> Sum<&'a Int> for Int {
     }
 }
 
-impl crate::message::Message for Int {
+impl crate::Message for Int {
     fn tag(&self) -> &'static str {
         "Int"
     }
@@ -333,7 +333,7 @@ impl crate::message::Message for Int {
 
 #[cfg(test)]
 mod tests {
-    use super::Int;
+    use crate::Int;
 
     #[test]
     fn computes_and_compares_like_i64() {
@@ -360,6 +360,6 @@ mod tests {
     #[test]
     #[should_panic(expected = "Int::fresh is for proofs")]
     fn fresh_needs_a_proof() {
-        let _ = <Int as crate::symbolic::Symbolic>::fresh("x");
+        let _ = <Int as crate::Symbolic>::fresh("x");
     }
 }

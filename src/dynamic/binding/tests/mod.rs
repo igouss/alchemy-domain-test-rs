@@ -14,22 +14,23 @@ mod stories;
 mod telemetry;
 mod twins;
 
+use crate::Effects;
+use crate::InMemory;
 use crate::block::{Name, Origin, StreamRef};
 use crate::context::ContextKey;
-use crate::driver::InMemory;
 use crate::dynamic::{
     AggregateSpec, CommandSpec, Fault, Halt, InputVal, Key, ModelSpec, OperationRef, PolicyHandler,
     PolicySourceSpec, PolicySpec, ProjectionHandler, ProjectionSourceSpec, ProjectionSpec,
     QueryHandler, QuerySpec, RewriteSpec, Rewriter, SagaHandler, SagaSpec, StreamSpec, Val,
     ViewSourceSpec, ViewSpec,
 };
-use crate::effects::Effects;
-use crate::message::{Defect, Exit, Message};
 use crate::query::Ask;
+use crate::story;
 use crate::story::DynStory;
-use crate::story::{StoryFailure, story};
+use crate::story::StoryFailure;
 use crate::stream::StreamWrites;
 use crate::vault::{Seal, Sealed};
+use crate::{Defect, Exit, Message};
 use std::fmt;
 use std::future::poll_fn;
 use std::rc::Rc;
@@ -110,7 +111,7 @@ fn recording(command: &'static str, event: &'static str) -> CommandSpec {
 /// After each `Added`, score it with `Scorer.score` (holding its turn
 /// while it does, as a host's policy does), then note the score.
 fn scoring() -> PolicyHandler {
-    Rc::new(|_: usize, cx: crate::effects::Effects, trigger| {
+    Rc::new(|_: usize, cx: crate::Effects, trigger| {
         Box::pin(async move {
             let added = of(&trigger.event).clone();
             // A host wakes the task once its own work settles: here, at once.
@@ -132,7 +133,7 @@ fn scoring() -> PolicyHandler {
 
 /// Waits for `Go`, and completes with its number.
 fn waiting() -> SagaHandler {
-    Rc::new(|cx: crate::effects::Effects, _: String, _: Val| {
+    Rc::new(|cx: crate::Effects, _: String, _: Val| {
         Box::pin(async move {
             let Ok(go) = cx.wait_signal(&Name::from("Go")).await else {
                 return cx.interrupted().await;

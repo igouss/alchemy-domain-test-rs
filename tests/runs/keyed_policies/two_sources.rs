@@ -3,7 +3,11 @@
 
 use alchemy_domain_test::block::Origin;
 use alchemy_domain_test::model::{Consumer, DefinitionProblem, MissingSource};
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::view::To;
+use alchemy_domain_test::{
+    Aggregate, Block, Command, Cx, Effects, Envelope, Handles, InMemory, Message, Model, Policy,
+    Reacts, Story, Trigger, story,
+};
 use std::convert::Infallible;
 
 #[derive(Clone, Debug, PartialEq, Message)]

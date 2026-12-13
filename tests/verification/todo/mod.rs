@@ -6,9 +6,9 @@ mod invariants;
 mod specs;
 mod walks;
 
-use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::query::PageOptions;
 use alchemy_domain_test::story::{AsProvided, Probe, Violation};
+use alchemy_domain_test::{Timestamp, story};
 use todo_service::*;
 
 fn at(text: &str) -> Timestamp {

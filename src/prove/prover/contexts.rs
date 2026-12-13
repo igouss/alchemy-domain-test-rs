@@ -1,7 +1,8 @@
 //! The request contexts a command declares, as a prover makes them: each one symbolic.
 
-use crate::context::{Context, RequestContext};
-use crate::symbolic::Symbolic;
+use crate::RequestContext;
+use crate::Symbolic;
+use crate::context::Context;
 
 /// A `Context` whose every request context is [`Symbolic`]: what a
 /// prover makes fresh for each command that declares it.

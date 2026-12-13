@@ -3,12 +3,12 @@
 use super::declared::Tags;
 use super::view::{DeliveryVal, KeysOf, by_source_id};
 use super::{Fault, ReadGuard, Val};
-use crate::aggregate::Envelope;
+use crate::Defect;
+use crate::Envelope;
+use crate::Timestamp;
 use crate::block::{Name, Origin, StreamRef};
-use crate::message::Defect;
 use crate::resources::Resources;
 use crate::stream::StreamWrites;
-use crate::time::Timestamp;
 use crate::view::To;
 use std::any::TypeId;
 use std::rc::Rc;

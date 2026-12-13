@@ -1,9 +1,9 @@
 //! Saga runs: starting one, where it is and how it ended, its signals,
 //! its sleeps and waits on the story's clock, and its compensations.
 
+use crate::Defect;
 use crate::block::Name;
 use crate::dynamic::{SagaRun, Val};
-use crate::message::Defect;
 use crate::runtime::{LocalFut, Note, Resource, RunKey, RunStatus, SignalKey, Starting, start};
 use crate::saga::Interrupted;
 use std::cell::{Cell, RefCell};
@@ -12,7 +12,8 @@ use std::pin::Pin;
 use std::task::Poll;
 use std::time::Duration;
 
-use super::{Effects, die, interrupt, pause};
+use super::{die, interrupt, pause};
+use crate::Effects;
 
 /// The saga run effects act in: which run, and the compensations of the
 /// steps it has done, in the order they were registered.

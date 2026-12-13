@@ -6,7 +6,11 @@ use super::{
     Transfer, TransferMoney, deposited, in_memory,
 };
 use alchemy_domain_test::aggregate::Commit;
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::decision::{Decision, Slot};
+use alchemy_domain_test::{
+    Aggregate, Command, Cx, Effects, InMemory, Message, Model, Policy, Reacts, Story, Trigger,
+    story,
+};
 use std::cell::RefCell;
 use std::rc::Rc;
 

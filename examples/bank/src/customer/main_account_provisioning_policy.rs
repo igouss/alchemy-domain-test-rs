@@ -1,7 +1,7 @@
 use super::{Customer, CustomerEvent};
 use crate::CurrentActor;
 use crate::account::{OpenAccount, OpenRejection};
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::{Effects, Policy, Reacts, Str, Trigger};
 
 /// The id of a customer's main account: `c-1-main`.
 #[must_use]

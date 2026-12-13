@@ -1,13 +1,14 @@
 //! Scheduling commands through a host (upstream's `client.schedule` and
 //! `client.unschedule`): the same runtime operations a policy's or a
-//! saga's [`Effects`](crate::effects::Effects) schedule through.
+//! saga's [`Effects`](crate::Effects) schedule through.
 
-use crate::aggregate::{Aggregate, Command, Ref};
+use crate::Defect;
+use crate::aggregate::Ref;
 use crate::block::StreamRef;
 use crate::dynamic::{Key, Val};
 use crate::effects::UnscheduleError;
-use crate::message::Defect;
 use crate::runtime::{Scheduling, Undecided, Unschedulable, schedule, unschedule};
+use crate::{Aggregate, Command};
 
 use super::{Caller, Host, HostError};
 use crate::effects::{Due, ScheduleReceipt};

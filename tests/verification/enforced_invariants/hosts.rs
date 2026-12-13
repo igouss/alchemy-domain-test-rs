@@ -3,7 +3,9 @@
 
 use super::{Balance, MoveMoney, PlaceOrder, Purse, PurseEvent, Spend, purses};
 use alchemy_domain_test::host::{Host, HostError, block_on};
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::{
+    Aggregate, Block, Command, Cx, Envelope, Handles, Invariant, Message, Model, rule, story,
+};
 use std::convert::Infallible;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;

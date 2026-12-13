@@ -1,8 +1,7 @@
 //! How each definition problem reads.
 
-use super::{
-    BlockKind, Consumer, DefinitionError, DefinitionProblem, MissingSource, NotInModel, OnAggregate,
-};
+use super::{BlockKind, Consumer, DefinitionProblem, MissingSource, NotInModel, OnAggregate};
+use crate::DefinitionError;
 use crate::block::Origin;
 use crate::model::Decider;
 use alchemy_domain_derive::story;

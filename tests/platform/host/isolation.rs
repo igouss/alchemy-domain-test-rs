@@ -5,7 +5,7 @@ use super::customers::{Customer, CustomerDashboard, CustomerState, Dashboard, Re
 use super::sagas::{accounts, balance, input};
 use super::{Bank, settle};
 use alchemy_domain_test::host::block_on;
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::{Aggregate, Int};
 use bank_domain::ExecuteTransfer;
 
 /// Upstream: Isolation.test.ts "two models with the same definitions on one platform keep separate data"

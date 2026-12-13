@@ -1,4 +1,4 @@
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::Message;
 
 /// There is no todo of this id.
 #[derive(Clone, Debug, PartialEq, Message)]

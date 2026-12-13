@@ -1,9 +1,9 @@
 //! A story's steps as they run on a driver, in one session: each step's
 //! outcome held as the run in memory holds it, by the parts it uses.
 
+use crate::Exit;
 use crate::driver::Driver;
 use crate::dynamic::Advance;
-use crate::message::Exit;
 use crate::model::Services;
 use crate::time::ClockAt;
 use std::mem;

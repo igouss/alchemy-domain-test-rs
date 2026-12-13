@@ -3,7 +3,10 @@
 //! client asks, and a client's `read` of a view and `peek` at a stream,
 //! which their validators judge.
 
-use crate::aggregate::{Aggregate, Ref};
+use crate::Aggregate;
+use crate::Story;
+use crate::View;
+use crate::aggregate::Ref;
 use crate::context::CarriesFor;
 use crate::dynamic::{Key, Val};
 use crate::message::Matches;
@@ -12,11 +15,11 @@ use crate::query::{Page, PageOptions, PagedQuery, Query};
 use crate::runtime::EmissionVal;
 use crate::story::{
     Check, Checking, ClientRead, Expecting, Pattern, QueryExpect, QueryStep, ReadExpect, Shown,
-    Story, StreamId, WhiteBox, answered, rows_of,
+    StreamId, WhiteBox, answered, rows_of,
 };
 use crate::stream::{Stream, stream_spec};
+use crate::view::Emission;
 use crate::view::emission;
-use crate::view::{Emission, View};
 use std::marker::PhantomData;
 use std::rc::Rc;
 
@@ -316,7 +319,7 @@ impl<R, L, X> Story<R, L, X> {
     /// answers one result has no pages:
     ///
     /// ```compile_fail,E0271
-    /// # use alchemy_domain_test::prelude::*;
+    /// # use alchemy_domain_test::*;
     /// # use alchemy_domain_test::query::PageOptions;
     /// # use bank_domain::{AccountTotal, ForAccount, LedgerRow};
     /// let total = ForAccount { account: Str::new("a-1") };

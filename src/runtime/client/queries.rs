@@ -5,7 +5,6 @@
 use crate::block::Name;
 use crate::context::{asked_without, unprovided};
 use crate::dynamic::{BuiltQuery, Fault, Val};
-use crate::message::{Defect, Exit};
 use crate::model::Services;
 use crate::query::{Ask, PageOptions};
 use crate::runtime::{Moment, RunTelemetry, Setup, Shared};
@@ -13,6 +12,7 @@ use crate::telemetry::{
     self, ActiveSpan, Counter, DomainAttribute, SpanContext, SpanExit, SpanKind, SpanName,
     SpanStart,
 };
+use crate::{Defect, Exit};
 use std::cell::Cell;
 
 /// A query to ask, and who asks it.

@@ -1,4 +1,5 @@
-//! Names of a model's blocks: an aggregate, a view, a route, a signal.
+//! Names of a model's blocks: what every block is, named once by its type ([`Block`]), and a
+//! name, cheap to clone ([`Name`]): an aggregate's, a view's, a route's, a signal's.
 
 use std::borrow::Borrow;
 use std::cmp::Ordering;
@@ -6,6 +7,55 @@ use std::fmt;
 use std::hash::{Hash, Hasher};
 use std::ops::Deref;
 use std::sync::Arc;
+
+/// Implements [`Block`](trait@Block): the block is named after its type,
+/// unless `#[block(name = "..")]` gives it another name (a stored name, kept
+/// apart from the Rust name). It is for a block whose trait is implemented
+/// by hand: an aggregate, a rewrite, a compaction. The derive of a block
+/// that only declares (`#[derive(View)]`, `#[derive(Policy)]`, ..) names it
+/// itself.
+///
+/// ```
+/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::rewrite::Compaction;
+/// # use bank_domain::{Account, AccountEvent, AccountState};
+/// /// Replaces an account's history with nothing.
+/// #[derive(Debug, Block)]
+/// #[block(name = "Forget")]
+/// struct ForgetEverything;
+///
+/// impl Compaction for ForgetEverything {
+///     type Aggregate = Account;
+///     fn rollup(_: &AccountState, _: &str, _: u64) -> Vec<AccountEvent> {
+///         Vec::new()
+///     }
+/// }
+///
+/// assert_eq!(ForgetEverything::NAME, "Forget");
+/// ```
+///
+/// A name is a string, never empty:
+///
+/// ```compile_fail
+/// # use alchemy_domain_test::*;
+/// #[derive(Debug, Block)]
+/// #[block(name = "")]
+/// struct Nameless;
+/// ```
+#[cfg(feature = "derive")]
+pub use alchemy_domain_derive::Block;
+
+/// A block of a model (an aggregate, a command, a view, a policy, ..): what
+/// reports, stores (`Account/a-1`) and the model's problems name it by.
+///
+/// Every block's derive implements it, naming the block after its type, and
+/// [`#[derive(Block)]`](macro@Block) does for a block whose trait is
+/// implemented by hand. A decision is not a block of its own name: it is
+/// named after the command it decides, as upstream's is.
+pub trait Block {
+    /// The block's name: its type's, unless its derive says `name = ".."`.
+    const NAME: &'static str;
+}
 
 /// A name, cheap to clone: a typed block's name is its `&'static str` (no
 /// allocation), a name made at run time is shared. Two names are equal when

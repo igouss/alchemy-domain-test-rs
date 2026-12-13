@@ -1,7 +1,7 @@
 use super::{Account, AccountEvent, AccountState, Balance, Refusal};
 use crate::Cents;
 use crate::CurrentActor;
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::{Command, Cx, Handles, Message, Str, Symbolic};
 
 /// Pay money into an account.
 #[derive(Clone, Debug, PartialEq, Message, Command, Symbolic)]

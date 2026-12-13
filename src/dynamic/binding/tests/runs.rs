@@ -5,13 +5,13 @@ use super::{
     Copier, Msg, copying_with, counter, diaries, diary, model, msg, score, sealed_note, waiting,
     wrote,
 };
+use crate::Exit;
+use crate::InMemory;
 use crate::block::{Name, Origin};
-use crate::driver::InMemory;
 use crate::dynamic::{
     AnswerPage, Fault, Halt, PageSizes, PageVal, PagedQueryHandler, PolicyHandler,
     PolicySourceSpec, PolicySpec, QuerySpec, SagaSpec, Val,
 };
-use crate::message::Exit;
 use crate::query::{Ask, Page, PageOptions, PageRequest};
 use crate::story::DynStory;
 use crate::story::step::Check;

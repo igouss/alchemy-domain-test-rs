@@ -2,7 +2,9 @@
 //! dies.
 
 use super::{Account, Deposit, Transfer, deposited, transfer};
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::{
+    Aggregate, Effects, InMemory, Model, Policy, Reacts, Story, Trigger, story,
+};
 use std::time::Duration;
 
 /// Schedules a transfer an hour after every deposit: a decision's command,

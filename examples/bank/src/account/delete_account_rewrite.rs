@@ -1,5 +1,6 @@
 use super::Account;
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::rewrite::Rewrite;
+use alchemy_domain_test::{Block, Message};
 
 /// Removes an account: every event, its state, and the commands scheduled
 /// on it. A command sent to it afterwards starts from nothing, at the

@@ -4,6 +4,7 @@
 use super::*;
 use alchemy_domain_test::story::{After, WhiteBox};
 use alchemy_domain_test::telemetry::{Counter, SpanKind};
+use alchemy_domain_test::{Aggregate, Story, story};
 use std::time::Duration;
 
 #[story]

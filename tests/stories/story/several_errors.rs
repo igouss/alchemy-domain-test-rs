@@ -2,6 +2,7 @@
 //! and a story fails or asserts a call with either.
 
 use super::*;
+use alchemy_domain_test::{Story, story};
 use std::convert::Infallible;
 
 #[derive(Clone, Debug, PartialEq, Message)]

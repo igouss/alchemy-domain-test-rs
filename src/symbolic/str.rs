@@ -136,7 +136,7 @@ impl fmt::Display for Str {
 
 const FORMATTED: &str = "a symbolic Str formatted ({:?} or {})";
 
-/// While a proof runs every `Str` hashes alike, as every [`Int`](super::Int)
+/// While a proof runs every `Str` hashes alike, as every [`Int`](crate::Int)
 /// does: whether two values are equal is decided per path. Outside a proof
 /// a `Str` hashes by its text.
 impl Hash for Str {
@@ -151,7 +151,7 @@ impl Hash for Str {
     }
 }
 
-impl crate::message::Message for Str {
+impl crate::Message for Str {
     fn tag(&self) -> &'static str {
         "Str"
     }

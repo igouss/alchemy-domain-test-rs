@@ -1,11 +1,11 @@
 //! Steps that set what the model runs in: `Clock`, `Advance` and `Provide`.
 
 use super::{text, value};
+use crate::Timestamp;
 use crate::dynamic::Advance;
 use crate::story::DynStory;
 use crate::story::Sent;
 use crate::time::ClockAt;
-use crate::time::Timestamp;
 use crate::wasm::def::ModelDef;
 use crate::wasm::js::{self, get, has};
 use crate::wasm::task;

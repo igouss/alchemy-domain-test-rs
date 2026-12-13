@@ -1,7 +1,9 @@
 use super::{AccountCard, AccountEvent, AccountSummary, CardEvent, Summary};
-use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::projection::{Rewrites, Rewritten};
+use alchemy_domain_test::message::Variants;
+use alchemy_domain_test::projection::{Projection, Projects, Rewrites, Rewritten};
 use alchemy_domain_test::stream::StreamWrites;
+use alchemy_domain_test::view::Emitted;
+use alchemy_domain_test::{Defect, Fold, variants};
 
 /// Appends a new card whenever an account's summary changes: each input
 /// arrives with the summary's state after it. A rewrite that changed what

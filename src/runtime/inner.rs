@@ -1,9 +1,9 @@
-use crate::aggregate::Envelope;
+use crate::Envelope;
+use crate::View;
 use crate::block::{Name, Origin, StreamRef};
 use crate::dynamic::{AggregateSpec, StepVal, TransitionSpec, Unstorable, Val};
 use crate::model::{ModelDef, NotInModel, World};
 use crate::stream::{Entry, Stream, entries_of};
-use crate::view::View;
 use std::cell::Cell;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -399,7 +399,7 @@ impl Inner {
     /// The task being polled.
     ///
     /// # Panics
-    /// When no task is: [`Effects`](crate::effects::Effects) kept after the handler they were handed
+    /// When no task is: [`Effects`](crate::Effects) kept after the handler they were handed
     /// to, and waited on outside the model's run (see `Effects`).
     pub(super) fn running(&self) -> u64 {
         match self.polling.task {

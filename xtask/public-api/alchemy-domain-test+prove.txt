@@ -1,6 +1,3 @@
-pub fn alchemy_domain_test::verify::Verify::deaths(self, alchemy_domain_test::verify::Deaths) -> Self
-pub fn alchemy_domain_test::verify::Verify::prove<A: alchemy_domain_test::aggregate::Aggregate>(self, alchemy_domain_test::prove::Prove<A>) -> Self where <A as alchemy_domain_test::aggregate::Aggregate>::State: alchemy_domain_test::symbolic::Symbolic, <A as alchemy_domain_test::aggregate::Aggregate>::Commands: alchemy_domain_test::prove::prover::commands::SymbolicCommands<A>
-impl alchemy_domain_test::verify::Verify
 pub mod alchemy_domain_test::prove
 pub enum alchemy_domain_test::prove::Gap
 pub alchemy_domain_test::prove::Gap::Command
@@ -123,14 +120,14 @@ impl core::fmt::Debug for alchemy_domain_test::prove::Proof
 pub fn alchemy_domain_test::prove::Proof::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::fmt::Display for alchemy_domain_test::prove::Proof
 pub fn alchemy_domain_test::prove::Proof::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-pub struct alchemy_domain_test::prove::Prove<A: alchemy_domain_test::aggregate::Aggregate>
-impl<A: alchemy_domain_test::aggregate::Aggregate> alchemy_domain_test::prove::Prove<A> where <A as alchemy_domain_test::aggregate::Aggregate>::State: alchemy_domain_test::symbolic::Symbolic, <A as alchemy_domain_test::aggregate::Aggregate>::Commands: alchemy_domain_test::prove::prover::commands::SymbolicCommands<A>
+pub struct alchemy_domain_test::prove::Prove<A: alchemy_domain_test::Aggregate>
+impl<A: alchemy_domain_test::Aggregate> alchemy_domain_test::prove::Prove<A> where <A as alchemy_domain_test::Aggregate>::State: alchemy_domain_test::Symbolic, <A as alchemy_domain_test::Aggregate>::Commands: alchemy_domain_test::prove::prover::commands::SymbolicCommands<A>
 pub fn alchemy_domain_test::prove::Prove<A>::limits(self, alchemy_domain_test::prove::Limits) -> Self
 pub fn alchemy_domain_test::prove::Prove<A>::max_paths(self, usize) -> Self
 pub fn alchemy_domain_test::prove::Prove<A>::new(A) -> Self
 pub fn alchemy_domain_test::prove::Prove<A>::run(&self) -> alchemy_domain_test::prove::Proof
 pub fn alchemy_domain_test::prove::Prove<A>::vec_bound(self, usize) -> Self
-impl<A: alchemy_domain_test::aggregate::Aggregate> core::fmt::Debug for alchemy_domain_test::prove::Prove<A>
+impl<A: alchemy_domain_test::Aggregate> core::fmt::Debug for alchemy_domain_test::prove::Prove<A>
 pub fn alchemy_domain_test::prove::Prove<A>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct alchemy_domain_test::prove::Row
 pub alchemy_domain_test::prove::Row::command: &'static str
@@ -201,6 +198,6 @@ pub alchemy_domain_test::verify::Unproved::Verdict::command: &'static str
 pub alchemy_domain_test::verify::Unproved::Verdict::verdict: alchemy_domain_test::prove::Verdict
 pub fn alchemy_domain_test::verify::Report::proofs(&self) -> &[alchemy_domain_test::prove::Proof]
 impl alchemy_domain_test::verify::Report
-pub fn alchemy_domain_test::verify::Verify::deaths(self, alchemy_domain_test::verify::Deaths) -> Self
-pub fn alchemy_domain_test::verify::Verify::prove<A: alchemy_domain_test::aggregate::Aggregate>(self, alchemy_domain_test::prove::Prove<A>) -> Self where <A as alchemy_domain_test::aggregate::Aggregate>::State: alchemy_domain_test::symbolic::Symbolic, <A as alchemy_domain_test::aggregate::Aggregate>::Commands: alchemy_domain_test::prove::prover::commands::SymbolicCommands<A>
-impl alchemy_domain_test::verify::Verify
+pub fn alchemy_domain_test::Verify::deaths(self, alchemy_domain_test::verify::Deaths) -> Self
+pub fn alchemy_domain_test::Verify::prove<A: alchemy_domain_test::Aggregate>(self, alchemy_domain_test::prove::Prove<A>) -> Self where <A as alchemy_domain_test::Aggregate>::State: alchemy_domain_test::Symbolic, <A as alchemy_domain_test::Aggregate>::Commands: alchemy_domain_test::prove::prover::commands::SymbolicCommands<A>
+impl alchemy_domain_test::Verify

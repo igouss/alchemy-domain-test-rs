@@ -1,7 +1,8 @@
 use super::{Account, AccountEvent, BalanceCard, BalanceCardEvent};
-use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::projection::{Rewrites, Rewritten};
+use alchemy_domain_test::message::Variants;
+use alchemy_domain_test::projection::{Projection, Projects, Rewrites, Rewritten};
 use alchemy_domain_test::stream::StreamWrites;
+use alchemy_domain_test::{Defect, Fold, variants};
 
 /// Appends a new card to an account's `BalanceCard` stream whenever its
 /// balance moves: one entry per movement, numbered by the input's position

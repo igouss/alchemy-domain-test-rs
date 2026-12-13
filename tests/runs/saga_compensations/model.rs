@@ -1,7 +1,12 @@
 //! The wallets a transfer moves money between, and the policy that starts
 //! and interrupts a saga run per transfer.
 
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::aggregate::Ref;
+use alchemy_domain_test::saga::{Executes, Saga, Signal};
+use alchemy_domain_test::{
+    Aggregate, Block, Command, Cx, Effects, Envelope, Handles, InMemory, Message, Model, Policy,
+    Reacts, Trigger, story,
+};
 use std::convert::Infallible;
 use std::time::Duration;
 

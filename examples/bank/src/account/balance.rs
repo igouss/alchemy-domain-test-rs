@@ -1,4 +1,4 @@
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::{Int, Message};
 
 /// The reply of the commands that move money.
 #[derive(Clone, Debug, PartialEq, Message)]

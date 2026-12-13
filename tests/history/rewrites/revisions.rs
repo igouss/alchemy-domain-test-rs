@@ -3,9 +3,14 @@
 //! view, which a rewrite folds again from the start, numbers its folds again.
 
 use super::{forget_sam, opened};
-use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::projection::{Rewrites, Rewritten};
+use alchemy_domain_test::aggregate::Ref;
+use alchemy_domain_test::message::Variants;
+use alchemy_domain_test::projection::{Projection, Projects, Rewrites, Rewritten};
 use alchemy_domain_test::stream::StreamWrites;
+use alchemy_domain_test::view::To;
+use alchemy_domain_test::{
+    Aggregate, Defect, Fold, Folds, InMemory, Model, Story, View, story, variants,
+};
 use bank_domain::*;
 use std::cell::RefCell;
 use std::collections::BTreeMap;

@@ -4,7 +4,7 @@
 
 use crate::block::{Name, StreamRef};
 use crate::dynamic::{OperationRef, Val};
-use crate::message::{Defect, Exit};
+use crate::{Defect, Exit};
 use std::cell::RefCell;
 use std::fmt::Debug;
 use std::future::Future;

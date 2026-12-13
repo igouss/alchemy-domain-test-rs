@@ -2,7 +2,7 @@
 //! overdrafts, the daily limit, freezing, and a settlement on a closed account refunded.
 
 use super::{in_memory, opened};
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::{Aggregate, Story, Str, story};
 use bank_domain::*;
 
 /// Upstream: cluster-domain Bank.story.test.ts "a customer opens an account for themselves"

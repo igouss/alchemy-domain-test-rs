@@ -1,6 +1,7 @@
 use super::ContactDetails;
 use crate::{CurrentActor, Forbidden};
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::query::{Answers, Ask, Query};
+use alchemy_domain_test::{Aggregate, Exit, Message, Str};
 
 /// Which customer's address to read.
 #[derive(Clone, Debug, PartialEq, Message)]

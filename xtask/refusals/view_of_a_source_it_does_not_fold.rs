@@ -1,5 +1,5 @@
 //! A view whose sources list one it does not fold.
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::{Model, View};
 use bank_domain::Account;
 
 #[derive(Debug, View)]

@@ -1,12 +1,12 @@
 //! A model: the aggregates, views, policies, projections, streams and sagas
 //! of one bounded context, and the rules that hold across them. A
-//! [`Model`] is declared with a [`ModelBuilder`] (from [`Model::builder`]),
-//! which checks the declaration as it builds: each problem it finds is a
-//! [`DefinitionProblem`] of the [`DefinitionError`] it refuses with. Each
-//! run of the model builds
+//! [`Model`](crate::Model) is declared with a [`ModelBuilder`] (from
+//! [`Model::builder`](crate::Model::builder)), which checks the declaration as it
+//! builds: each problem it finds is a [`DefinitionProblem`] of the
+//! [`DefinitionError`](crate::DefinitionError) it refuses with. Each run of the model builds
 //! its handlers afresh over one [`Resources`]; [`Services`] are what a
 //! command's middleware (or a story) provides; a model's rules read the
-//! [`World`], and a relation is given an instance of each aggregate it
+//! [`World`], and a relation is given an [`Instance`] of each aggregate it
 //! names.
 //!
 //! Every block is held as the erased layer's spec: a typed one is lowered
@@ -14,18 +14,18 @@
 //! typed values back from the erased values the runtime hands them.
 
 pub use crate::definition::{
-    BlockKind, Consumer, Decider, DefinitionError, DefinitionProblem, MissingSource, NotInModel,
-    OnAggregate,
+    BlockKind, Consumer, Decider, DefinitionProblem, MissingSource, NotInModel, OnAggregate,
 };
 pub use crate::resources::Resources;
 pub use builder::ModelBuilder;
+pub use relation::Instance;
 pub(crate) use relation::Over;
 pub use world::World;
 pub use written::Written;
 
 #[cfg(feature = "wasm")]
 mod binding;
-mod builder;
+pub(crate) mod builder;
 mod relation;
 mod world;
 mod written;
@@ -329,27 +329,5 @@ impl Services {
     }
     pub(crate) fn remove(&mut self, key: &Key) {
         Rc::make_mut(&mut self.0).remove(key);
-    }
-}
-
-/// A model, built and checked. Cheap to clone.
-#[derive(Clone)]
-pub struct Model(pub(crate) Rc<ModelDef>);
-
-impl std::fmt::Debug for Model {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_tuple("Model").finish_non_exhaustive()
-    }
-}
-
-impl Model {
-    /// Start declaring a model.
-    pub fn builder(name: impl Into<String>) -> ModelBuilder {
-        ModelBuilder::new(name)
-    }
-    /// The name it was declared with in [`Model::builder`].
-    #[must_use]
-    pub fn name(&self) -> &str {
-        &self.0.name
     }
 }

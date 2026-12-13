@@ -1,7 +1,8 @@
 //! A run's state: the instances and their events, what its tasks wait
 //! for, and what it kept.
 
-use crate::aggregate::{Commit, Envelope};
+use crate::Envelope;
+use crate::aggregate::Commit;
 use crate::block::{Name, StreamRef};
 use crate::dynamic::{Fault, Val};
 use crate::stream::{EntryLog, EntryMeta};

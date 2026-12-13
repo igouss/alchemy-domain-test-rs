@@ -1,16 +1,17 @@
 //! Commands: a request to change something, decided by the aggregate that
-//! lists it among its [`Commands`](super::Aggregate::Commands), or by a
+//! lists it among its [`Commands`](crate::Aggregate::Commands), or by a
 //! [`Decision`](crate::decision::Decision) the model hosts. The model keeps one
 //! decider per command type, and the runtime sends a command to it.
 
 use super::list::{CommandList, EachCommand};
-use super::{Aggregate, Cx};
-use crate::block::Block;
+use crate::Block;
 use crate::block::StreamRef;
 use crate::context::{Context, sent_without};
 use crate::dynamic::{CommandSpec, Fault, Val};
-use crate::message::{Exit, Message, typed};
+use crate::message::typed;
 use crate::runtime::Decided;
+use crate::{Aggregate, Cx};
+use crate::{Exit, Message};
 use std::any::TypeId;
 
 /// Declares a [`Command`](trait@Command) named by its tag (the struct's
@@ -19,7 +20,7 @@ use std::any::TypeId;
 /// each `()`, [`Infallible`](std::convert::Infallible) and `()` unless it says.
 ///
 /// ```
-/// # use alchemy_domain_test::prelude::*;
+/// # use alchemy_domain_test::*;
 /// # use bank_domain::{CurrentActor, NotOwner};
 /// #[derive(Clone, Debug, PartialEq, Message, Command)]
 /// #[command(context = CurrentActor, rejection = NotOwner, reply = i64)]
@@ -37,7 +38,7 @@ use std::any::TypeId;
 /// The attribute declares nothing else (its name is its tag):
 ///
 /// ```compile_fail
-/// # use alchemy_domain_test::prelude::*;
+/// # use alchemy_domain_test::*;
 /// #[derive(Clone, Debug, PartialEq, Message, Command)]
 /// #[command(name = "Shut")]
 /// struct Close;
@@ -46,7 +47,7 @@ use std::any::TypeId;
 /// and declares each once:
 ///
 /// ```compile_fail
-/// # use alchemy_domain_test::prelude::*;
+/// # use alchemy_domain_test::*;
 /// #[derive(Clone, Debug, PartialEq, Message, Command)]
 /// #[command(reply = i64, reply = u64)]
 /// struct Close;
@@ -56,7 +57,7 @@ use std::any::TypeId;
 /// its default (`context = ()` or `rejection = Infallible` is refused):
 ///
 /// ```compile_fail
-/// # use alchemy_domain_test::prelude::*;
+/// # use alchemy_domain_test::*;
 /// #[derive(Clone, Debug, PartialEq, Message, Command)]
 /// #[command(context = ())]
 /// struct Close;
@@ -65,7 +66,7 @@ use std::any::TypeId;
 /// A command is a struct: an enum's tag is each variant's.
 ///
 /// ```compile_fail
-/// # use alchemy_domain_test::prelude::*;
+/// # use alchemy_domain_test::*;
 /// #[derive(Clone, Debug, PartialEq, Message, Command)]
 /// enum Close {
 ///     Now,
@@ -77,7 +78,7 @@ pub use alchemy_domain_derive::Command;
 
 /// A request to change something. The model sends it to the one block that
 /// decides it: the aggregate that lists it in its
-/// [`Commands`](crate::aggregate::Aggregate::Commands), or the decision whose command it is.
+/// [`Commands`](crate::Aggregate::Commands), or the decision whose command it is.
 ///
 /// Every value it carries to be sealed ([`Sealed::plain`](crate::vault::Sealed::plain)),
 /// in whichever field, is sealed as it arrives (and as it is scheduled),
@@ -97,12 +98,12 @@ pub trait Command: Message + Block {
     /// tuple of them. `decide` reads them with [`Cx::context`]; it is sent
     /// without one only to die before it is decided.
     ///
-    /// [`RequestContext`]: crate::context::RequestContext
+    /// [`RequestContext`]: crate::RequestContext
     type Context: Context;
 }
 
 /// An aggregate's decision of one command. The aggregate lists the command
-/// in its [`Commands`](crate::aggregate::Aggregate::Commands) for the model to send it here.
+/// in its [`Commands`](crate::Aggregate::Commands) for the model to send it here.
 pub trait Handles<C: Command>: Aggregate {
     /// The id of the instance the command is for: upstream's `targetOf`.
     fn target(command: &C) -> String;
@@ -156,7 +157,7 @@ pub struct CommandIdReused {
     pub command_id: String,
 }
 
-impl crate::message::Message for CommandIdReused {
+impl crate::Message for CommandIdReused {
     fn tag(&self) -> &'static str {
         "CommandIdReused"
     }

@@ -1,4 +1,4 @@
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::{Message, RequestContext, Str};
 
 /// Who sends a command: what a session middleware would provide. Each
 /// bounded context declares the context its handlers read; the server's

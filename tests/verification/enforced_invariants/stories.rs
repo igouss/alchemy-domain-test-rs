@@ -2,8 +2,8 @@
 //! one, whoever sends it; one that does not runs as upstream's.
 
 use super::{MoveMoney, Order, OrderEvent, PlaceOrder, Purse, PurseEvent, Spend, purses};
-use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::story::{StoryFailure, WhiteBox};
+use alchemy_domain_test::{Aggregate, InMemory, Story, story};
 
 /// How the story fails on the purses, invariants enforced.
 fn failure(story: &Story<WhiteBox, impl Sized, impl Sized>) -> StoryFailure {

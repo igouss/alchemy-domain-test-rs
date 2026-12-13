@@ -1,6 +1,6 @@
 use super::Refund;
 use crate::account::{Account, AccountEvent};
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::{Effects, Policy, Reacts, Trigger};
 
 /// Whenever money settles on a closed account, refund it.
 #[derive(Debug, Policy)]

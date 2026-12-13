@@ -1,5 +1,7 @@
 use super::{Account, AccountEvent, AccountState, Open};
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::message::Variants;
+use alchemy_domain_test::rewrite::Rewrite;
+use alchemy_domain_test::{Block, Envelope, Message, Str, variants};
 
 /// Removes a customer's name from the accounts they opened, as an erasure
 /// request asks. What the account did stays.

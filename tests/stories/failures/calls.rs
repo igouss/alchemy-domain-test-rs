@@ -2,7 +2,7 @@
 
 use super::{failure, opened, withdraw};
 use alchemy_domain_test::message::Matches;
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::{Aggregate, Story, story};
 use bank_domain::*;
 
 /// A pattern of a score's arguments: the account it scores, whatever the amount.

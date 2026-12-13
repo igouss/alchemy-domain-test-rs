@@ -2,10 +2,13 @@
 //! initial state has to be one, or nothing is proved from it.
 
 use crate::snapshot::assert_snapshot;
-use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::prove::Prove;
 use alchemy_domain_test::verify::Unproved;
 use alchemy_domain_test::verify::{RuleId, Standing};
+use alchemy_domain_test::{
+    Aggregate, Block, Command, Cx, Envelope, Handles, InMemory, Int, Invariant, Message, Model,
+    Str, Symbolic, Verify, act, rule, story,
+};
 use std::convert::Infallible;
 
 /// A dial set from 1 to 5, which starts at 0: out of its range.

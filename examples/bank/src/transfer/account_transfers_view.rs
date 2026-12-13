@@ -1,7 +1,9 @@
 use super::{Transfer, TransferEvent};
 use crate::{Account, Cents, CurrentActor, NotOwner, OwnedBy, must_own};
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::aggregate::Ref;
 use alchemy_domain_test::read::{ReadRequest, Validates};
+use alchemy_domain_test::view::To;
+use alchemy_domain_test::{Fold, Folds, Message, Str, View};
 
 /// Which way a transfer moved money, seen from one account.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Message)]

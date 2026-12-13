@@ -1,7 +1,7 @@
 //! What only the JavaScript binding asks of the in-memory driver: an operation of a model defined
 //! at run time, stubbed or adapted.
 
-use super::InMemory;
+use crate::InMemory;
 use crate::dynamic::{OperationAdapter, OperationRef};
 
 impl InMemory {

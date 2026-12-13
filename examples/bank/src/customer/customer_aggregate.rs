@@ -1,4 +1,4 @@
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::{Aggregate, Block, Envelope, Message, Redacted, Str};
 
 /// Whether a customer has registered, and under what name and username.
 #[derive(Clone, Debug, Default, PartialEq, Message)]

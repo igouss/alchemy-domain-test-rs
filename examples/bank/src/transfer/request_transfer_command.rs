@@ -1,7 +1,7 @@
 use super::{Transfer, TransferEvent, TransferState};
 use crate::Cents;
 use crate::CurrentActor;
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::{Command, Cx, Handles, Int, Message, Str, Symbolic};
 
 /// Transfers of at least this much wait for an agent's approval.
 pub const APPROVAL_THRESHOLD: Int = Int::new(10_000);

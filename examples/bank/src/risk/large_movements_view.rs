@@ -1,6 +1,6 @@
 use crate::Cents;
 use crate::account::{Account, AccountEvent};
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::{Fold, Folds, Int, Message, View};
 
 /// A movement of money worth a second look, as `LargeMovements` emits it.
 #[derive(Clone, Debug, PartialEq, Message)]

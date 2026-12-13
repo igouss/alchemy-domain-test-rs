@@ -2,9 +2,9 @@
 //! and interrupt.
 
 use super::fx::SagaEffect;
+use crate::Effects;
 use crate::block::Name;
 use crate::dynamic::Val;
-use crate::effects::Effects;
 use crate::wasm::def::ModelDef;
 use crate::wasm::js;
 use crate::wasm::shapes::{self, settled};

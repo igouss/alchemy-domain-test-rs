@@ -1,6 +1,6 @@
 //! A host's callback that failed.
 
-use crate::message::Defect;
+use crate::Defect;
 use std::any::Any;
 use std::fmt;
 use std::rc::Rc;

@@ -3,7 +3,8 @@ use super::{
     RegistrationRejection, UsernameClaim,
 };
 use crate::CurrentActor;
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::decision::{Decision, DecisionTransition, Slot};
+use alchemy_domain_test::{Cx, rule};
 
 /// Register a customer and claim their username together. Both are
 /// recorded, or neither is: a taken username rejects the registration, and

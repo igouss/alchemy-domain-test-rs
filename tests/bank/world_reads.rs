@@ -1,8 +1,8 @@
 //! A model's rule reads what the model holds besides its instances: what a view emitted, a
 //! stream's entries, and the clock.
 
-use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::verify::{RuleId, Standing};
+use alchemy_domain_test::{InMemory, Model, Timestamp, Verify, act, rule, story};
 use bank_domain::*;
 
 /// An account opened and paid into, held to three rules, each broken only

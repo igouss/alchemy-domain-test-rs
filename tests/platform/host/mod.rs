@@ -18,7 +18,7 @@ mod settling;
 
 use alchemy_domain_test::host::{Host, block_on};
 use alchemy_domain_test::model::ModelBuilder;
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::{Aggregate, story};
 use customers::{
     Account, AccountEvent, Deposit, Note, Open, Register, Tables, customers, customers_with,
 };

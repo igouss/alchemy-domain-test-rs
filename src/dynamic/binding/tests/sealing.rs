@@ -4,15 +4,15 @@
 use super::{
     Copier, Diary, copying_with, diaries, diary, msg, plain_note, sealed_note, touched, wrote,
 };
+use crate::Defect;
+use crate::Effects;
 use crate::block::{Name, Origin, StreamRef};
 use crate::dynamic::{
     BatchVal, CompactionHandler, CompactionSpec, DecisionSpec, Fault, Halt, ModelSpec,
     PolicyHandler, PolicySourceSpec, PolicySpec, RewriteSpec, Val, ViewSourceSpec, ViewSpec,
 };
-use crate::effects::Effects;
-use crate::message::Defect;
+use crate::story;
 use crate::story::DynStory;
-use crate::story::story;
 use crate::vault::Sealed;
 use std::rc::Rc;
 

@@ -1,4 +1,4 @@
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::Message;
 
 /// How many todos are open, and how many done.
 #[derive(Clone, Debug, Default, PartialEq, Message)]

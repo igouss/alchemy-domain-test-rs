@@ -1,10 +1,10 @@
 //! Values as the runtime keeps them: JSON, compared as JSON, shown tag first.
 
 use crate::dynamic::{Fault, Val};
-use crate::message::{Defect, Message};
 use crate::vault::Seal;
 use crate::wasm::js;
 use crate::wasm::sealed;
+use crate::{Defect, Message};
 use std::cell::OnceCell;
 use std::fmt;
 use std::rc::Rc;

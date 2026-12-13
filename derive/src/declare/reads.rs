@@ -16,7 +16,7 @@ pub(crate) fn view(input: TokenStream) -> TokenStream {
         let (context, rejection) =
             (declared.or_unit("context"), declared.or_infallible("rejection"));
         let sources = declared.tuple("sources");
-        let header = view.header(&quote!(::alchemy_domain_test::view::View));
+        let header = view.header(&quote!(::alchemy_domain_test::View));
         Ok(quote! {
             #header {
                 type State = #state;

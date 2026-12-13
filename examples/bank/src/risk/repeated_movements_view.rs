@@ -1,5 +1,6 @@
 use super::{LargeMovements, Movements};
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::view::Emitted;
+use alchemy_domain_test::{Fold, Folds, Message, View};
 
 /// What `RepeatedMovements` emits.
 #[derive(Clone, Debug, PartialEq, Message)]

@@ -1,10 +1,11 @@
 //! A story's steps that revise recorded events: `rewrite` and `compact`,
 //! loud or [`quietly`](Story::quietly).
 
+use crate::Story;
 use crate::aggregate::Ref;
 use crate::dynamic::{Key, Val};
 use crate::rewrite::{Compaction, Rewrite, RewriteOptions};
-use crate::story::{DynStory, Quietly, RewriteStep, Story, StreamId, WhiteBox};
+use crate::story::{DynStory, Quietly, RewriteStep, StreamId, WhiteBox};
 
 fn rewrite_step<R: Rewrite>(
     instance: &Ref<R::Aggregate>,

@@ -1,7 +1,8 @@
 //! What the steps about commands hold: the command a `when` sends, and how
 //! a `given` commits its events.
 
-use crate::aggregate::{Command, CommandIdReused};
+use crate::Command;
+use crate::aggregate::CommandIdReused;
 use crate::block::StreamRef;
 use crate::dynamic::{Key, Val};
 use crate::model::Services;
@@ -11,7 +12,7 @@ use crate::story::{Dialect, ExpectedEvents};
 use super::clip;
 use std::fmt::Debug;
 
-/// The command a `when` is about to send, as [`Story::provide_with`](crate::story::Story::provide_with) sees it.
+/// The command a `when` is about to send, as [`Story::provide_with`](crate::Story::provide_with) sees it.
 #[derive(Debug, Clone, Copy)]
 pub struct Sent<'a> {
     /// The command's name: its type's, or a dynamic command's tag.

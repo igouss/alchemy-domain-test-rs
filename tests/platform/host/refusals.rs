@@ -2,8 +2,9 @@
 //! with the `DefinitionError` a story gets.
 
 use alchemy_domain_test::host::{Host, HostError};
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::projection::{Projection, Projects};
 use alchemy_domain_test::stream::StreamWrites;
+use alchemy_domain_test::{Defect, Fold};
 
 use super::customers::{Customer, Tables, customers_with};
 use std::rc::Rc;

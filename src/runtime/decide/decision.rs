@@ -1,6 +1,7 @@
 //! A command at its decision, over the instances it reads.
 
-use crate::aggregate::{Commit, Cx, Receipt};
+use crate::Cx;
+use crate::aggregate::{Commit, Receipt};
 use crate::block::StreamRef;
 use crate::definition::BlockKind;
 use crate::dynamic::{Answered, DecisionSpec, Key, ReadsVal, SlotVal, StepVal, UnreadRecord, Val};

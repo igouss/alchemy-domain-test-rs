@@ -2,7 +2,9 @@
 //! account, erasing removes the name from everything built from it, agents reassign accounts.
 
 use super::{in_memory, opened};
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::saga::SagaStatus;
+use alchemy_domain_test::vault::Sealed;
+use alchemy_domain_test::{Aggregate, Int, Redacted, Story, Str, story};
 use bank_domain::*;
 use std::collections::BTreeMap;
 

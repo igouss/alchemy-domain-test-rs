@@ -3,7 +3,7 @@
 
 use super::fx::{Fx, Request};
 use super::perform;
-use crate::effects::Effects;
+use crate::Effects;
 use crate::wasm::def::ModelDef;
 use crate::wasm::js;
 use crate::wasm::value::Thrown;

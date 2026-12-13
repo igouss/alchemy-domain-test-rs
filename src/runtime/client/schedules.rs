@@ -3,6 +3,7 @@
 //! InMemory.ts's `schedule` and `unschedule`), as a policy, a saga or a
 //! host's embedder does.
 
+use crate::Timestamp;
 use crate::block::{Name, StreamRef};
 use crate::dynamic::{AggregateSpec, Key, Val};
 use crate::effects::{Due, ScheduleReceipt, UnscheduleError, When};
@@ -12,7 +13,6 @@ use crate::runtime::{
     Undecided, decide, die, targets,
 };
 use crate::telemetry::{DomainAttribute, SpanContext, SpanExit, SpanKind, SpanName, SpanStart};
-use crate::time::Timestamp;
 use crate::vault::Seal;
 use std::fmt;
 

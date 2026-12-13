@@ -216,7 +216,7 @@ impl SagaSpec {
     /// runtime records neither. The handler is told what started the run
     /// instead, to link its span to and to keep the flow; what the run sends, calls
     /// and starts continues the span the host names with
-    /// [`Effects::in_span`](crate::effects::Effects::in_span).
+    /// [`Effects::in_span`](crate::Effects::in_span).
     #[must_use]
     pub(crate) fn observes_runs(mut self) -> SagaSpec {
         self.observes_runs = true;

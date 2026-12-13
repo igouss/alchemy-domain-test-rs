@@ -1,7 +1,7 @@
 //! How a query answers each time it is asked: one result, or a page of rows at a time.
 
 use super::{Page, Query};
-use crate::message::Message;
+use crate::Message;
 use std::marker::PhantomData;
 
 /// A query's [`Paging`](Query::Paging): [`Unpaged`] or [`Paged`], and nothing else, as no other

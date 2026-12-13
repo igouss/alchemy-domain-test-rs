@@ -6,8 +6,11 @@
 //! Ported from upstream's Projection.ts, run as InMemory.ts runs it in a
 //! story: a projection is a read, which orders nothing.
 
-use crate::aggregate::{Envelope, Ref};
-use crate::block::Block;
+use crate::Block;
+use crate::Defect;
+use crate::Envelope;
+use crate::Fold;
+use crate::aggregate::Ref;
 use crate::block::list::{List, Takes};
 use crate::block::{Name, Origin};
 use crate::definition::DefinitionProblem;
@@ -15,10 +18,10 @@ use crate::dynamic::{
     DeliveryVal, Fault, InputVal, ProjectionHandler, ProjectionSourceSpec, ProjectionSpec,
     Rewriter, RewrittenVal, StreamSpec,
 };
-use crate::message::{Defect, Variants, typed};
+use crate::message::{Variants, typed};
 use crate::resources::Resources;
 use crate::stream::{Stream, StreamWrites, stream_spec};
-use crate::view::{Fold, Source, To, parts};
+use crate::view::{Source, To, parts};
 use std::any::TypeId;
 use std::rc::Rc;
 
@@ -28,7 +31,8 @@ use std::rc::Rc;
 /// `writes`; and its `name`, the type's unless it says, as its [`Block`].
 ///
 /// ```
-/// # use alchemy_domain_test::prelude::*;
+/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::projection::{Projection, Projects};
 /// # use alchemy_domain_test::stream::StreamWrites;
 /// # use bank_domain::Account;
 /// /// How many events each account recorded, kept nowhere.
@@ -48,7 +52,8 @@ use std::rc::Rc;
 /// Its sources are a list, each a type:
 ///
 /// ```compile_fail
-/// # use alchemy_domain_test::prelude::*;
+/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::projection::Projection;
 /// # use bank_domain::Account;
 /// #[derive(Debug, Projection)]
 /// #[projection(sources = Account)]

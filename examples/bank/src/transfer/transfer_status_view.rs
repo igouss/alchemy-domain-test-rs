@@ -2,8 +2,10 @@ use super::{Transfer, TransferEvent};
 use crate::Cents;
 use crate::CurrentActor;
 use crate::account::{Account, AccountEvent, NotOwner};
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::aggregate::Ref;
 use alchemy_domain_test::read::{ReadRequest, Validates};
+use alchemy_domain_test::view::To;
+use alchemy_domain_test::{Fold, Folds, Message, Str, Timestamp, View};
 
 /// Where one transfer is, assembled from the Transfer and both accounts.
 /// Each event sets its own fact, so the order they arrive in does not matter.

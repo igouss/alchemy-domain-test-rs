@@ -1,12 +1,12 @@
 //! An aggregate's spec, with a command spec per command it takes.
 
-use crate::aggregate::{Cx, Envelope};
 use crate::block::Name;
 use crate::dynamic::{AggregateSpec, CommandSpec, Fault, Val};
 use crate::model::Written;
 use crate::wasm::callbacks;
 use crate::wasm::def::ModelDef;
 use crate::wasm::value::js_of;
+use crate::{Cx, Envelope};
 use std::rc::Rc;
 
 pub(super) fn aggregate(def: &Rc<ModelDef>, a: usize) -> AggregateSpec {

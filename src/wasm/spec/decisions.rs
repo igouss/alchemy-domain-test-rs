@@ -1,6 +1,6 @@
 //! A decision's spec.
 
-use crate::aggregate::Cx;
+use crate::Cx;
 use crate::dynamic::{DecisionSpec, Fault, ReadsVal, SlotVal, Val};
 use crate::wasm::callbacks::{self, Answered, Deciding};
 use crate::wasm::def::ModelDef;

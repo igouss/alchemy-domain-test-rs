@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::later::later;
+use alchemy_domain_test::{Exit, Story, story};
 use std::cell::Cell;
 use std::rc::Rc;
 use std::thread;

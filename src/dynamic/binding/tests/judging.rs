@@ -2,8 +2,8 @@
 //! upstream's `UndeclaredDecision`; one recording on an instance it did not read, `UnreadRecord`.
 
 use super::{counter, msg, recording, shouting, touched};
+use crate::InMemory;
 use crate::block::{Name, StreamRef};
-use crate::driver::InMemory;
 use crate::dynamic::{AggregateSpec, DecisionSpec, Halt, ModelSpec, ReadsVal, Val};
 use crate::host::{Host, SendOptions};
 use crate::story::DynStory;
@@ -20,7 +20,7 @@ fn declaring() -> AggregateSpec {
 }
 
 /// A model of `declaring` and `more`.
-fn model(more: impl FnOnce(ModelSpec) -> ModelSpec) -> crate::model::Model {
+fn model(more: impl FnOnce(ModelSpec) -> ModelSpec) -> crate::Model {
     more(ModelSpec::new("Judged").aggregate(declaring()))
         .build()
         .expect("the model is well defined")

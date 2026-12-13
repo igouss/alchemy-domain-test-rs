@@ -1,12 +1,12 @@
 //! One sequence of commands, run on fresh sessions of the system and its
 //! reference: what it breaks, each with the story that does it again.
 
+use crate::Exit;
+use crate::Timestamp;
 use crate::driver::Driver;
 use crate::dynamic::Val;
-use crate::message::Exit;
 use crate::model::Services;
 use crate::story::{InSession, ScriptStep};
-use crate::time::Timestamp;
 use std::ops::ControlFlow;
 
 use super::super::Answered;

@@ -13,10 +13,13 @@ mod time;
 mod transitions;
 mod verify;
 
-use alchemy_domain_test::model::DefinitionError;
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::aggregate::Transition;
 use alchemy_domain_test::story::ScriptStep;
 use alchemy_domain_test::verify::{Action, Report, Rule, RuleId};
+use alchemy_domain_test::{
+    Aggregate, Block, Command, Cx, DefinitionError, Envelope, Handles, InMemory, Int, Invariant,
+    Message, Model, RequestContext, Str, Symbolic, act, rule, story,
+};
 use std::convert::Infallible;
 
 fn rule<'a>(report: &'a Report, id: &RuleId) -> &'a Rule {

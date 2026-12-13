@@ -1,5 +1,7 @@
 use super::{Account, AccountEvent};
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::message::Variants;
+use alchemy_domain_test::rewrite::Rewrite;
+use alchemy_domain_test::{Block, Envelope, Int, Message, variants};
 
 /// Corrects the balance recorded after every movement of an account. A
 /// correction that would overdraw the account is refused.

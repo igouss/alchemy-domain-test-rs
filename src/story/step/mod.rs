@@ -6,10 +6,11 @@ mod commands;
 mod reads;
 mod revisions;
 
-use crate::aggregate::{Aggregate, Ref};
+use crate::Aggregate;
+use crate::Exit;
+use crate::aggregate::Ref;
 use crate::block::{Name, StreamRef};
 use crate::dynamic::{Advance, Key, StreamSpec, Val};
-use crate::message::Exit;
 use crate::model::Services;
 use crate::runtime::RunStatus;
 use crate::time::ClockAt;
@@ -215,7 +216,7 @@ pub(crate) enum Step {
         check: Rc<CheckResources>,
     },
     /// What a story carries from here on, instead of what it carried before:
-    /// what a typed story's type says ([`Story::provide`](crate::story::Story::provide)),
+    /// what a typed story's type says ([`Story::provide`](crate::Story::provide)),
     /// whose steps take what they declare of it as they are written, or the
     /// values a driver's verification sends with from here on. Or a service
     /// a story defined at run time provides by its name to every step after

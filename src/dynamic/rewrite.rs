@@ -2,9 +2,9 @@
 
 use super::declared::Tags;
 use super::{Fault, Key, Val};
-use crate::aggregate::Envelope;
+use crate::Defect;
+use crate::Envelope;
 use crate::block::Name;
-use crate::message::Defect;
 use crate::resources::Resources;
 use std::any::TypeId;
 use std::rc::Rc;

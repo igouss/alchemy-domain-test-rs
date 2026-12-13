@@ -1,7 +1,7 @@
 use super::{Account, AccountEvent, NotOwner, OwnedBy, must_own};
 use crate::{Cents, CurrentActor};
-use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::read::{ReadRequest, Validates};
+use alchemy_domain_test::{Fold, Folds, Int, Message, View};
 
 /// What moved money on a statement line.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Message)]

@@ -2,11 +2,11 @@
 
 use super::counting::{Add, Count};
 use super::prover::{dying, stub, verify};
-use crate::prelude::*;
 use crate::prove::{Counterexample, Death, Verdict};
 use crate::snapshot::assert_snapshot;
 use crate::story::ScriptStep;
 use crate::verify::*;
+use crate::{InMemory, Model, Verify, act};
 use alchemy_domain_derive::story;
 
 /// A death as a prover reports one: `Add` overflows from a large count.

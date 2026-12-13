@@ -2,9 +2,13 @@
 //! death, a policy's fails the story; a read of the model's own blocks finds them.
 
 use alchemy_domain_test::model::{ModelBuilder, World, Written};
-use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::story::{After, WhiteBox};
+use alchemy_domain_test::stream::Stream;
 use alchemy_domain_test::verify::{Breach, RuleKind};
+use alchemy_domain_test::{
+    Aggregate, Block, Effects, Envelope, Fold, Folds, InMemory, Model, Policy, Reacts, Story,
+    Trigger, Verify, View, act, rule, story,
+};
 use bank_domain::*;
 
 /// Another aggregate that calls itself `Account`, holding the state `Account` holds.

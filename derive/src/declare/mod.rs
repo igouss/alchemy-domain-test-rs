@@ -56,7 +56,7 @@ fn named_block(
     name: &impl ToTokens,
     bound: &TokenStream,
 ) -> TokenStream {
-    let header = header(ident, generics, &quote!(::alchemy_domain_test::block::Block), bound);
+    let header = header(ident, generics, &quote!(::alchemy_domain_test::Block), bound);
     quote!(#header { const NAME: &'static str = #name; })
 }
 

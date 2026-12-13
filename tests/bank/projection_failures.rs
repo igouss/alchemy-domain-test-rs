@@ -5,8 +5,9 @@
 use super::opened_by;
 use alchemy_domain_test::block::Origin;
 use alchemy_domain_test::model::{BlockKind, Consumer, DefinitionProblem, MissingSource};
-use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::stream::StreamWrites;
+use alchemy_domain_test::projection::{Projection, Projects};
+use alchemy_domain_test::stream::{Stream, StreamWrites};
+use alchemy_domain_test::{Aggregate, Defect, Fold, InMemory, Int, Model, Story, story};
 use bank_domain::*;
 
 #[derive(Projection)]

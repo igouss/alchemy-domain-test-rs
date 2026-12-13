@@ -14,7 +14,7 @@
 //! is not judged, as upstream judges only a client's read through an Api.
 //!
 //! ```
-//! # use alchemy_domain_test::prelude::*;
+//! # use alchemy_domain_test::*;
 //! # use alchemy_domain_test::read::{ReadRequest, Validates};
 //! # use bank_domain::*;
 //! /// Owners and agents read a summary.
@@ -31,13 +31,15 @@
 //! }
 //! ```
 
+use crate::View;
 use crate::context::{Context, read_without};
 use crate::dynamic::{EntryVal, ReadGuard, StreamSpec, Val, Validate, ViewSpec};
-use crate::message::{Defect, Exit, typed};
+use crate::message::typed;
 use crate::model::Services;
 use crate::resources::Resources;
 use crate::stream::{Entry, Stream, entries_of, stream_spec};
-use crate::view::{View, view_spec};
+use crate::view::view_spec;
+use crate::{Defect, Exit};
 use std::any::TypeId;
 use std::convert::Infallible;
 use std::fmt;
@@ -200,9 +202,9 @@ impl<B, R> std::fmt::Debug for Validated<B, R> {
 /// nothing, and why no other crate can implement either (the sealed-trait
 /// pattern: the trait is public, the module that holds it is not).
 pub(crate) mod sealed {
+    use crate::Message;
     use crate::context::Context;
     use crate::dynamic::{StreamSpec, ViewSpec};
-    use crate::message::Message;
     use std::convert::Infallible;
 
     /// What a validator judges reads of: a view, or a stream's `Entry`.

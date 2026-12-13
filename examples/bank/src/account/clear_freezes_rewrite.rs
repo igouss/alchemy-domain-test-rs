@@ -1,5 +1,7 @@
 use super::{Account, AccountEvent};
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::message::Variants;
+use alchemy_domain_test::rewrite::Rewrite;
+use alchemy_domain_test::{Block, Envelope, Message, variants};
 
 /// Removes the freezes fraud review put on an account in error: the events
 /// go, and leave gaps in the account's sequence numbers.

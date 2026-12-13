@@ -1,8 +1,13 @@
 //! A decision's receipt through a host (Rewrite.test.ts's "rewrites and decisions"): sent again
 //! after a rewrite it answers its events as they are now; a rejected one is not kept.
 
+use alchemy_domain_test::decision::{Decision, Slot};
 use alchemy_domain_test::host::{Host, SendOptions};
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::message::Variants;
+use alchemy_domain_test::rewrite::Rewrite;
+use alchemy_domain_test::{
+    Aggregate, Block, Command, Cx, Envelope, Handles, Message, Model, story, variants,
+};
 use std::convert::Infallible;
 
 #[derive(Clone, Debug, PartialEq, Message)]

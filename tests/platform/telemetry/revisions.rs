@@ -3,6 +3,7 @@
 
 use super::*;
 use alchemy_domain_test::telemetry::{SpanId, SpanKind, TraceId};
+use alchemy_domain_test::{Aggregate, Story, story};
 
 #[test]
 #[story]

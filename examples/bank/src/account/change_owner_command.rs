@@ -1,6 +1,6 @@
 use super::{Account, AccountEvent, AccountState};
 use crate::CurrentActor;
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::{Command, Cx, Handles, Message, Str, Symbolic};
 
 /// Reassign an account to another customer.
 #[derive(Clone, Debug, PartialEq, Message, Command, Symbolic)]

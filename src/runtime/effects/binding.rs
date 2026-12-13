@@ -1,6 +1,6 @@
 //! What only the JavaScript binding asks of a task's effects: what started a saga run.
 
-use super::Effects;
+use crate::Effects;
 use crate::telemetry::SpanContext;
 
 impl Effects {

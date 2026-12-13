@@ -1,5 +1,5 @@
 use super::{Approval, ApprovalOutcome, ExecuteTransfer, Transfer, TransferEvent, TransferInput};
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::{Effects, Policy, Reacts, Trigger};
 
 /// Starts an `ExecuteTransfer` run for every requested transfer, and passes
 /// on what the Transfer decides about a large one: approved, or expired.

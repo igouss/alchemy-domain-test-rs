@@ -1,8 +1,15 @@
 //! Blocks keyed by a value that is no aggregate's id (upstream's Key.test.ts): a view, stream,
 //! projection and policy keyed by the org id that tours belong to, with no Org aggregate.
 
-use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::stream::StreamWrites;
+use alchemy_domain_test::aggregate::Ref;
+use alchemy_domain_test::message::Variants;
+use alchemy_domain_test::projection::{Projection, Projects};
+use alchemy_domain_test::stream::{Stream, StreamWrites};
+use alchemy_domain_test::view::{Emitted, To};
+use alchemy_domain_test::{
+    Aggregate, Block, Command, Cx, Defect, Effects, Envelope, Fold, Folds, Handles, InMemory,
+    Message, Model, Policy, Reacts, Story, Trigger, View, story, variants,
+};
 use std::convert::Infallible;
 
 #[derive(Clone, Debug, PartialEq, Message)]

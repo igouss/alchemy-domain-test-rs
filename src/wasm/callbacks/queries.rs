@@ -2,7 +2,6 @@
 
 use super::{services, threw};
 use crate::dynamic::{Fault, PageSizes, Val};
-use crate::message::{Defect, Exit};
 use crate::query::{Ask, Page, PageRequest};
 use crate::wasm::def::ModelDef;
 use crate::wasm::js::{self, invalid};
@@ -10,6 +9,7 @@ use crate::wasm::run_handle::RunHandle;
 use crate::wasm::sealed;
 use crate::wasm::telemetry;
 use crate::wasm::value::JsVal;
+use crate::{Defect, Exit};
 use js_sys::{Array, Object, Reflect};
 use wasm_bindgen::JsValue;
 use wasm_bindgen::closure::Closure;

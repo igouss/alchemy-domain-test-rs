@@ -2,7 +2,10 @@ use super::{
     Customer, CustomerDashboard, CustomerState, DeleteCustomer, ReleaseUsername, UsernameClaim,
 };
 use crate::account::{Account, ForgetOwner};
-use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::aggregate::Ref;
+use alchemy_domain_test::rewrite::Rewrite;
+use alchemy_domain_test::saga::{Executes, Saga};
+use alchemy_domain_test::{Aggregate, Effects};
 use std::convert::Infallible;
 
 /// Removes everything that identifies a customer: their name on each account
