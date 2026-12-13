@@ -42,7 +42,7 @@ impl<E> From<E> for Expected<E> {
 /// are not, as upstream writes `then(ref, [anyOrder(...), new Recorded()])`:
 ///
 /// ```
-/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::prelude::*;
 /// # use alchemy_domain_test::story::any_order;
 /// # use bank_domain::*;
 /// # use alchemy_domain_test::DefinitionError;

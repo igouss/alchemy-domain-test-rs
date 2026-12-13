@@ -7,8 +7,8 @@
 # tests need it; and the main crate's unit tests with its feature `wasm`: those of what only the
 # binding needs.
 [tests]
-default = 731
-prove = 808
+default = 732
+prove = 809
 wasm = 131
 
 # Each listing's snapshot in xtask/public-api/: its lines, and for the main crate its things to learn,
@@ -18,11 +18,11 @@ wasm = 131
 [public-api.alchemy-domain-test]
 learn = 196
 root = 32
-lines = 2972
+lines = 3823
 
 [public-api."alchemy-domain-test+prove"]
 learn = 15
-lines = 203
+lines = 206
 
 [public-api."alchemy-domain-test+wasm"]
 learn = 9

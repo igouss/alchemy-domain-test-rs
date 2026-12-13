@@ -7,7 +7,7 @@ views' emitted events (`Emitted<V>`), so views can be built over views (a cycle 
 implements `Folds<S>` for each source it lists, and is registered once, `.view(LargeMovements)`. <!-- test: tests/bank/views.rs::a_view_lists_each_source_once_and_is_registered_once -->
 
 ```rust
-# use alchemy_domain_test::*;
+# use alchemy_domain_test::prelude::*;
 # use alchemy_domain_test::view::Emitted;
 # use std::convert::Infallible;
 # use bank_domain::{Account, AccountEvent, Cents, LARGE, MovementEvent, Movements, RepeatEvent};
@@ -103,7 +103,7 @@ from who reads (`read.context()`), how (`read.mode()`), the key and the key's st
 reached it: <!-- test: tests/bank/reads.rs::a_view_is_a_security_boundary_owners_and_agents_read_it_others_are_rejected --> <!-- test: tests/bank/reads.rs::only_an_agent_reads_an_accounts_activity --> <!-- test: tests/bank/reads.rs::a_read_after_support_reassigns_the_account_refuses_its_old_owner --> <!-- test: tests/bank/reads.rs::a_key_no_event_reached_is_read_as_nothing -->
 
 ```rust
-# use alchemy_domain_test::*;
+# use alchemy_domain_test::prelude::*;
 # use alchemy_domain_test::read::{ReadRequest, Validates};
 # use bank_domain::{Account, AccountEvent, CurrentActor, NotOwner, Summary, must_own};
 # #[derive(Debug, View)]

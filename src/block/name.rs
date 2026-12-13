@@ -16,7 +16,7 @@ use std::sync::Arc;
 /// itself.
 ///
 /// ```
-/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::prelude::*;
 /// # use alchemy_domain_test::rewrite::Compaction;
 /// # use bank_domain::{Account, AccountEvent, AccountState};
 /// /// Replaces an account's history with nothing.
@@ -37,7 +37,7 @@ use std::sync::Arc;
 /// A name is a string, never empty:
 ///
 /// ```compile_fail
-/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::prelude::*;
 /// #[derive(Debug, Block)]
 /// #[block(name = "")]
 /// struct Nameless;

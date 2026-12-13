@@ -28,7 +28,7 @@ Up: [README.md](../README.md)
   pastes into it as it is. <!-- test: src/verify/tests/driver.rs::what_is_provided_reaches_every_command_query_and_check_and_starts_each_story -->
 ```rust
 # use alchemy_domain_test::driver::AppDriver;
-# use alchemy_domain_test::*;
+# use alchemy_domain_test::prelude::*;
 # use alchemy_domain_test::query::PageOptions;
 # use alchemy_domain_test::story::{AsProvided, Probe, Violation};
 # use todo_service::*;

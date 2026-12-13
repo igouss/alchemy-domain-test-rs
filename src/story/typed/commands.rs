@@ -13,7 +13,7 @@ use std::marker::PhantomData;
 /// `replied` take only what that command declares.
 ///
 /// ```compile_fail,E0308
-/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::prelude::*;
 /// # use bank_domain::*;
 /// #[story]
 /// fn main() {

@@ -3,7 +3,7 @@ Up: [README.md](../README.md)
 ## Policies, sagas, external systems
 
 ```rust
-# use alchemy_domain_test::*;
+# use alchemy_domain_test::prelude::*;
 # use bank_domain::{Account, AccountEvent, Cents, RecordSettlement, Refund, Refunded};
 # fn opened(owner: &str) -> AccountEvent {
 #     AccountEvent::AccountOpened { customer_id: owner.into(), owner: owner.into(), tax_id: Redacted::new(format!("tax-{owner}").into()) }
@@ -55,7 +55,7 @@ starter provides and is given what its saga's Layer holds. <!-- test: tests/runs
 sends that declares a request context dies, as a policy's does, unless the run gives it itself, from what it holds: <!-- test: tests/runs/provided_services.rs::a_saga_run_gives_the_request_context_its_command_declares_itself -->
 
 ```rust
-# use alchemy_domain_test::*;
+# use alchemy_domain_test::prelude::*;
 # use alchemy_domain_test::saga::{Executes, Saga};
 # use std::convert::Infallible;
 # use bank_domain::*;
@@ -103,7 +103,7 @@ does the same from outside. <!-- test: tests/runs/saga_interrupts.rs::a_host_int
 `withCompensation`, Saga.ts): register it once the step is done. <!-- test: tests/runs/saga_compensations/mod.rs::an_interrupted_run_undoes_its_steps_last_first_and_ends_interrupted -->
 
 ```rust
-# use alchemy_domain_test::*;
+# use alchemy_domain_test::prelude::*;
 # use alchemy_domain_test::saga::{Executes, Saga, SagaStatus};
 # use bank_domain::{Account, AccountEvent, Cents, CreditTransfer, CurrentActor, DebitTransfer, RefundTransfer, TransferInput, TransferRefused};
 # fn opened(owner: &str) -> AccountEvent {

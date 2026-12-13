@@ -79,7 +79,7 @@ impl<S: Source> fmt::Debug for Trigger<S> {
 /// its [`Block`]. What it holds is its fields, as any struct's.
 ///
 /// ```
-/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::prelude::*;
 /// # use bank_domain::Account;
 /// /// Sees every account's events, and does nothing.
 /// #[derive(Debug, Policy)]
@@ -96,7 +96,7 @@ impl<S: Source> fmt::Debug for Trigger<S> {
 /// Its sources are a list, each a type:
 ///
 /// ```compile_fail
-/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::prelude::*;
 /// # use bank_domain::Account;
 /// #[derive(Debug, Policy)]
 /// #[policy(sources = Account)]

@@ -8,7 +8,7 @@ has accounted for every outcome. <!-- test: tests/stories/story/reports.rs::fail
 
 ```rust
 # use alchemy_domain_test::DefinitionError;
-# use alchemy_domain_test::*;
+# use alchemy_domain_test::prelude::*;
 # use bank_domain::{Account, AccountEvent, Balance, CurrentActor, DepositMoney, DepositRejection, bank};
 #[story]
 fn deposits_and_replies_with_the_balance() -> Result<(), DefinitionError> {

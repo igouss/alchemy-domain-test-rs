@@ -13,7 +13,7 @@
 //! left to run.
 //!
 //! ```
-//! # use alchemy_domain_test::*;
+//! # use alchemy_domain_test::prelude::*;
 //! # use alchemy_domain_test::host::{Host, block_on};
 //! # use bank_domain::*;
 //! # use alchemy_domain_test::DefinitionError;

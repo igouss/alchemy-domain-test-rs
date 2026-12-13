@@ -30,7 +30,7 @@ const NO_ADVANCE: &str = "the driver does not control its clock: it cannot move 
 /// ```compile_fail,E0277
 /// use alchemy_domain_test::driver::{App, Sends};
 /// use alchemy_domain_test::model::Services;
-/// use alchemy_domain_test::*;
+/// use alchemy_domain_test::prelude::*;
 /// use std::future::ready;
 ///
 /// #[derive(Clone, Debug, PartialEq, Message, Command)]

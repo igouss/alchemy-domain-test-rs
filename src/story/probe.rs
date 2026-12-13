@@ -46,7 +46,7 @@ pub struct Probe<'a, X = ()> {
 /// `Probe<'_, AsProvided>`, so one check, written once, is either:
 ///
 /// ```
-/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::prelude::*;
 /// # use alchemy_domain_test::story::{AsProvided, Probe, Violation};
 /// # use bank_domain::{AccountTotal, ForAccount};
 /// #[story]

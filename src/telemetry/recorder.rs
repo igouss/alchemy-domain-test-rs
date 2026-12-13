@@ -17,7 +17,7 @@ use std::rc::Rc;
 /// one and gives the story another:
 ///
 /// ```
-/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::prelude::*;
 /// # use alchemy_domain_test::telemetry::{Counter, DomainAttribute, Recorder};
 /// # use bank_domain::*;
 /// # use alchemy_domain_test::DefinitionError;

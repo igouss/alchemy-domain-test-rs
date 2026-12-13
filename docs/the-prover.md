@@ -56,11 +56,11 @@ macOS or Windows, on x86-64 or arm64; not wasm32.
 
 ```rust
 # use alchemy_domain_test::prove::Prove;
-# use alchemy_domain_test::*;
+# use alchemy_domain_test::prelude::*;
 # use alchemy_domain_test::prove::Proof;
 # use bank_domain::Account;
 # mod shown {
-#     use alchemy_domain_test::*;
+#     use alchemy_domain_test::prelude::*;
 #     #[derive(Clone, Debug, PartialEq, Symbolic)]
 #     pub struct Open { pub balance: Int }
 #[derive(Clone, Debug, Default, PartialEq, Symbolic)]

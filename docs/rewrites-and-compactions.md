@@ -8,7 +8,7 @@ should never have been stored. <!-- test: tests/platform/host/rewrites.rs::a_rew
 otherwise), given its envelope; it keeps the others: <!-- test: tests/platform/host/rewrites.rs::a_rewrite_changes_the_events_the_state_every_view_and_every_projection --> <!-- test: tests/history/rewrites/changes.rs::a_rewrite_hands_its_event_only_the_variants_it_changes_and_every_one_by_default -->
 
 ```rust
-# use alchemy_domain_test::*;
+# use alchemy_domain_test::prelude::*;
 # use alchemy_domain_test::message::Variants;
 # use alchemy_domain_test::rewrite::{Compaction, Compacts, Rewrite};
 # use bank_domain::{Account, AccountEvent, AccountHolder, AccountState, DeleteAccount, Holder, Open, Today};

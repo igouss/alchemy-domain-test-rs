@@ -319,7 +319,7 @@ impl<R, L, X> Story<R, L, X> {
     /// answers one result has no pages:
     ///
     /// ```compile_fail,E0271
-    /// # use alchemy_domain_test::*;
+    /// # use alchemy_domain_test::prelude::*;
     /// # use alchemy_domain_test::query::PageOptions;
     /// # use bank_domain::{AccountTotal, ForAccount, LedgerRow};
     /// let total = ForAccount { account: Str::new("a-1") };

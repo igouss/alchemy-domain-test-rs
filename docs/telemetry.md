@@ -15,7 +15,7 @@ and histogram observations. <!-- test: tests/platform/telemetry/flows.rs::a_give
 
 ```rust
 # use alchemy_domain_test::DefinitionError;
-# use alchemy_domain_test::*;
+# use alchemy_domain_test::prelude::*;
 # use alchemy_domain_test::telemetry::{DomainAttribute, Recorder};
 # use bank_domain::{Account, AccountEvent, CurrentActor, DepositMoney, DepositRejection, bank};
 # #[story]

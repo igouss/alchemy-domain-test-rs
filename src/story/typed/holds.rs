@@ -14,7 +14,7 @@ impl<R, L, X: 'static> Story<R, L, X> {
     /// of it.
     ///
     /// ```
-    /// # use alchemy_domain_test::*;
+    /// # use alchemy_domain_test::prelude::*;
     /// # use alchemy_domain_test::story::{Probe, Violation};
     /// # use bank_domain::*;
     /// # use alchemy_domain_test::DefinitionError;
@@ -45,7 +45,7 @@ impl<R, L, X: 'static> Story<R, L, X> {
     /// carry does not compile, as the story's own step would not:
     ///
     /// ```compile_fail,E0277
-    /// # use alchemy_domain_test::*;
+    /// # use alchemy_domain_test::prelude::*;
     /// # use alchemy_domain_test::query::PageOptions;
     /// # use bank_domain::*;
     /// #[story]

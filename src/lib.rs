@@ -20,9 +20,10 @@
 //! verification are an extension: upstream has none of them.
 //!
 //! The crate's root is the vocabulary every domain crate and its stories
-//! use: `use alchemy_domain_test::*;` brings it, or name the items. The
-//! values blocks exchange ([`Message`], [`Redacted`], [`Int`], [`Str`],
-//! [`Timestamp`], [`Symbolic`]); aggregates and their commands
+//! use: glob the [`prelude`], which holds it and none of the modules, or
+//! name items from the root and the modules. The values blocks exchange
+//! ([`Message`], [`Redacted`], [`Int`], [`Str`], [`Timestamp`],
+//! [`Symbolic`]); aggregates and their commands
 //! ([`Block`], [`Aggregate`], [`Command`], [`Handles`], [`Cx`],
 //! [`Envelope`], [`Invariant`], [`rule!`]); views ([`View`], [`Folds`],
 //! [`Fold`]); policies ([`Policy`], [`Reacts`], [`Trigger`], [`Effects`]);
@@ -36,6 +37,7 @@
 //!
 //! | Module | What it holds |
 //! |---|---|
+//! | [`prelude`] | the root's items, to glob: `use alchemy_domain_test::prelude::*;` |
 //! | [`block`] | what names a block: `Name`, and the streams of its instances |
 //! | [`aggregate`] | an instance, `Ref`; the rules over a command's `Step`, `Transition`; what a send returns: `Receipt`, `Refused` |
 //! | [`context`] | what carries request contexts, `Carrier`, `Carries`; and `Context`, what a command declares |
@@ -82,6 +84,7 @@ pub mod effects;
 pub mod host;
 pub mod message;
 pub mod model;
+pub mod prelude;
 pub mod projection;
 #[cfg(feature = "prove")]
 #[cfg_attr(docsrs, doc(cfg(feature = "prove")))]

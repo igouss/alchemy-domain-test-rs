@@ -22,7 +22,7 @@ it was sent with (`get::<T>()`: `None` when the step's command does not declare 
 `Cx::context`). <!-- test: tests/runs/provided_services.rs::a_context_a_command_does_not_declare_does_not_reach_its_step --> <!-- test: tests/verification/decisions/verifying.rs::an_aggregates_rule_is_held_to_what_a_decision_records_with_its_command --> <!-- test: tests/verification/decisions/verifying.rs::a_transition_reads_the_events_a_step_recorded --> A rule over two states reads only `before()` and `after()`:
 
 ```rust
-# use alchemy_domain_test::*;
+# use alchemy_domain_test::prelude::*;
 # use alchemy_domain_test::aggregate::Transition;
 # use bank_domain::{AccountEvent, AccountState, CurrentActor};
 # #[derive(Block)]
@@ -63,7 +63,7 @@ ChangeOwner { .. } went from Account/a-1 Open(..) to Account/a-1 Open(..)`, and 
 `Verify::provide` gave. <!-- test: tests/stories/story/services.rs::verify_tries_each_value_of_a_context_and_its_story_provides_each --> The prover gives a transition the command and the request contexts it gives `decide`. <!-- test: tests/upstream/transitions.rs::a_transition_is_proved_for_the_commands_that_keep_it_and_broken_by_the_one_that_does_not -->
 
 ```rust
-# use alchemy_domain_test::*;
+# use alchemy_domain_test::prelude::*;
 # use bank_domain::*;
 # #[story]
 # fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -118,7 +118,7 @@ defect. <!-- test: tests/verification/enforced_invariants/stories.rs::with_the_o
 
 ```rust
 # use alchemy_domain_test::host::{Host, HostError};
-# use alchemy_domain_test::*;
+# use alchemy_domain_test::prelude::*;
 # use std::convert::Infallible;
 # #[derive(Clone, Debug, PartialEq, Message)]
 # pub enum PurseEvent { Filled { amount: i64 }, Spent { amount: i64 } }

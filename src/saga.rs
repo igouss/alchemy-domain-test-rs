@@ -28,7 +28,7 @@ use std::rc::Rc;
 /// unless it says; and its `name`, the type's unless it says, as its [`Block`].
 ///
 /// ```
-/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::prelude::*;
 /// # use alchemy_domain_test::saga::Saga;
 /// /// Settles a payment, answering with what it settled.
 /// #[derive(Debug, Saga)]
@@ -41,7 +41,7 @@ use std::rc::Rc;
 /// It declares each once:
 ///
 /// ```compile_fail
-/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::prelude::*;
 /// # use alchemy_domain_test::saga::Saga;
 /// #[derive(Debug, Saga)]
 /// #[saga(input = String, input = u8)]
@@ -52,7 +52,7 @@ use std::rc::Rc;
 /// (`rejection = Infallible` is refused):
 ///
 /// ```compile_fail
-/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::prelude::*;
 /// # use alchemy_domain_test::saga::Saga;
 /// # use std::convert::Infallible;
 /// #[derive(Debug, Saga)]
@@ -67,7 +67,7 @@ pub use alchemy_domain_derive::Saga;
 /// unless it says, as its [`Block`].
 ///
 /// ```
-/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::prelude::*;
 /// # use alchemy_domain_test::saga::Signal;
 /// /// Whether a reviewer approves.
 /// #[derive(Debug, Signal)]
@@ -80,7 +80,7 @@ pub use alchemy_domain_derive::Saga;
 /// It declares its value and its name, nothing else:
 ///
 /// ```compile_fail
-/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::prelude::*;
 /// # use alchemy_domain_test::saga::Signal;
 /// #[derive(Debug, Signal)]
 /// #[signal(output = bool)]

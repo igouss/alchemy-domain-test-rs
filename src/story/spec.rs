@@ -29,7 +29,7 @@ use std::rc::Rc;
 /// `rejected`.
 ///
 /// ```
-/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::prelude::*;
 /// # use alchemy_domain_test::story::BlackBox;
 /// # use bank_domain::*;
 /// # use alchemy_domain_test::DefinitionError;
@@ -123,7 +123,7 @@ impl<R, L, X> Story<R, L, X> {
     /// [`Carries`](crate::context::Carries) it:
     ///
     /// ```
-    /// # use alchemy_domain_test::*;
+    /// # use alchemy_domain_test::prelude::*;
     /// # use alchemy_domain_test::context::Carries;
     /// # use alchemy_domain_test::story::After;
     /// # use bank_domain::*;

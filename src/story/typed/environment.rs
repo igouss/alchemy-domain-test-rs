@@ -81,7 +81,7 @@ impl<R, L, X> Story<R, L, X> {
     /// refuses it:
     ///
     /// ```compile_fail,E0277
-    /// # use alchemy_domain_test::*;
+    /// # use alchemy_domain_test::prelude::*;
     /// # use bank_domain::*;
     /// #[story]
     /// fn main() {
@@ -93,7 +93,7 @@ impl<R, L, X> Story<R, L, X> {
     /// A query and a read of a view or a stream that guards its reads are refused the same way:
     ///
     /// ```compile_fail,E0277
-    /// # use alchemy_domain_test::*;
+    /// # use alchemy_domain_test::prelude::*;
     /// # use alchemy_domain_test::query::PageOptions;
     /// # use bank_domain::*;
     /// #[story]
@@ -103,7 +103,7 @@ impl<R, L, X> Story<R, L, X> {
     /// ```
     ///
     /// ```compile_fail,E0277
-    /// # use alchemy_domain_test::*;
+    /// # use alchemy_domain_test::prelude::*;
     /// # use bank_domain::*;
     /// #[story]
     /// fn main() {
@@ -135,7 +135,7 @@ impl<R, L, X> Story<R, L, X> {
     /// one of what declares `T` does not compile after it.
     ///
     /// ```compile_fail,E0277
-    /// # use alchemy_domain_test::*;
+    /// # use alchemy_domain_test::prelude::*;
     /// # use bank_domain::*;
     /// #[story]
     /// fn main() {

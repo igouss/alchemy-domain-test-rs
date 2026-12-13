@@ -31,7 +31,7 @@ use std::sync::Arc;
 /// or an inline module, and in a doc test on its `main`:
 ///
 /// ```
-/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::prelude::*;
 /// # use bank_domain::*;
 /// # use alchemy_domain_test::DefinitionError;
 /// #[story]
@@ -51,7 +51,7 @@ use std::sync::Arc;
 /// match: compare instead (`deposit.amount == 100`).
 ///
 /// ```compile_fail,E0308
-/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::prelude::*;
 /// # use bank_domain::DepositMoney;
 /// #[story]
 /// fn main() {
@@ -75,7 +75,7 @@ pub use alchemy_domain_derive::story;
 /// takes any `i64`.
 ///
 /// ```
-/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::prelude::*;
 /// # use alchemy_domain_test::query::Page;
 /// # use bank_domain::{AccountEvent, DepositMoney};
 /// #[story]
@@ -92,7 +92,7 @@ pub use alchemy_domain_derive::story;
 /// and no more:
 ///
 /// ```compile_fail
-/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::prelude::*;
 /// # use bank_domain::AccountEvent;
 /// #[story]
 /// fn main() {
@@ -105,7 +105,7 @@ pub use alchemy_domain_derive::story;
 /// `Literal<u32>`, so a negative amount is not one.
 ///
 /// ```compile_fail
-/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::prelude::*;
 /// # use bank_domain::DepositMoney;
 /// #[story]
 /// fn main() {
@@ -116,7 +116,7 @@ pub use alchemy_domain_derive::story;
 /// An `Int` is not a string:
 ///
 /// ```compile_fail,E0277
-/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::prelude::*;
 /// # use bank_domain::DepositMoney;
 /// #[story]
 /// fn main() {

@@ -35,7 +35,7 @@ use std::rc::Rc;
 /// `output`: it answers a [`Page`] of them.
 ///
 /// ```
-/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::prelude::*;
 /// # use alchemy_domain_test::query::Query;
 /// # use bank_domain::{AddressReply, CurrentActor, Forbidden, Ledger, LedgerRow, OfCustomer};
 /// #[derive(Debug, Query)]
@@ -56,7 +56,7 @@ use std::rc::Rc;
 /// A paged query answers its rows, not an `output`:
 ///
 /// ```compile_fail
-/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::prelude::*;
 /// # use alchemy_domain_test::query::Query;
 /// # use bank_domain::LedgerRow;
 /// #[derive(Debug, Query)]
@@ -67,7 +67,7 @@ use std::rc::Rc;
 /// It waits for a projection, a view or a stream:
 ///
 /// ```compile_fail
-/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::prelude::*;
 /// # use alchemy_domain_test::query::Query;
 /// # use bank_domain::Account;
 /// #[derive(Debug, Query)]
@@ -79,7 +79,7 @@ use std::rc::Rc;
 /// its default (`context = ()` or `rejection = Infallible` is refused):
 ///
 /// ```compile_fail
-/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::prelude::*;
 /// # use alchemy_domain_test::query::Query;
 /// # use std::convert::Infallible;
 /// #[derive(Debug, Query)]

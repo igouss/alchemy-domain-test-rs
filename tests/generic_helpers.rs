@@ -13,10 +13,9 @@ use bank_domain::*;
 use std::convert::Infallible;
 
 /// Pays `amount` into `account` as the actor the story carries, asks what the account holds, and
-/// carries `next` from then on: any reach, any last step, any carrier of a `CurrentActor`. It
-/// names `Carries<()>` too, for the query, which declares no request context: a bound on `X`
-/// hides the impl every story has of it.
-fn pay_in<R, L, X: Carries<CurrentActor> + Carries<()>, T: RequestContext>(
+/// carries `next` from then on: any reach, any last step, any carrier of a `CurrentActor`, which
+/// is all it names, though its query declares no request context.
+fn pay_in<R, L, X: Carries<CurrentActor>, T: RequestContext>(
     story: Story<R, L, X>,
     account: &str,
     amount: u32,

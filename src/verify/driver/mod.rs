@@ -77,7 +77,7 @@ impl Verify {
 /// answered: it passes against the reference and fails against the system.
 ///
 /// ```
-/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::prelude::*;
 /// # use alchemy_domain_test::story::{AsProvided, Probe, Violation};
 /// # use bank_domain::*;
 /// # use alchemy_domain_test::DefinitionError;
@@ -167,7 +167,7 @@ impl<D: Driver, Ref> Verify<OfDriver<'_, D, Ref>> {
     /// which its counterexample ends with.
     ///
     /// ```
-    /// # use alchemy_domain_test::*;
+    /// # use alchemy_domain_test::prelude::*;
     /// # use bank_domain::*;
     /// # use alchemy_domain_test::DefinitionError;
     /// #[story]

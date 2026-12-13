@@ -795,6 +795,857 @@ impl<F: core::clone::Clone> core::clone::Clone for alchemy_domain_test::model::W
 pub fn alchemy_domain_test::model::Written<F>::clone(&self) -> Self
 impl<F: core::fmt::Debug> core::fmt::Debug for alchemy_domain_test::model::Written<F>
 pub fn alchemy_domain_test::model::Written<F>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub mod alchemy_domain_test::prelude
+pub use alchemy_domain_test::prelude::Block
+pub use alchemy_domain_test::prelude::Command
+pub use alchemy_domain_test::prelude::Message
+pub use alchemy_domain_test::prelude::Policy
+pub use alchemy_domain_test::prelude::Symbolic
+pub use alchemy_domain_test::prelude::View
+pub use alchemy_domain_test::prelude::story
+pub macro alchemy_domain_test::prelude::rule!
+pub macro alchemy_domain_test::prelude::variants!
+pub enum alchemy_domain_test::prelude::Exit<T, E>
+pub alchemy_domain_test::prelude::Exit::Die(alchemy_domain_test::Defect)
+pub alchemy_domain_test::prelude::Exit::Failure(E)
+pub alchemy_domain_test::prelude::Exit::Success(T)
+impl<T, E> alchemy_domain_test::Exit<T, E>
+pub fn alchemy_domain_test::Exit<T, E>::map<U>(self, impl core::ops::function::FnOnce(T) -> U) -> alchemy_domain_test::Exit<U, E>
+pub fn alchemy_domain_test::Exit<T, E>::map_err<F>(self, impl core::ops::function::FnOnce(E) -> F) -> alchemy_domain_test::Exit<T, F>
+impl<T, E> core::convert::From<core::result::Result<T, E>> for alchemy_domain_test::Exit<T, E>
+pub fn alchemy_domain_test::Exit<T, E>::from(core::result::Result<T, E>) -> Self
+impl<T: core::clone::Clone, E: core::clone::Clone> core::clone::Clone for alchemy_domain_test::Exit<T, E>
+pub fn alchemy_domain_test::Exit<T, E>::clone(&self) -> Self
+impl<T: core::cmp::PartialEq, E: core::cmp::PartialEq> core::cmp::PartialEq for alchemy_domain_test::Exit<T, E>
+pub fn alchemy_domain_test::Exit<T, E>::eq(&self, &Self) -> bool
+impl<T: core::cmp::PartialEq, E: core::cmp::PartialEq> core::marker::StructuralPartialEq for alchemy_domain_test::Exit<T, E>
+impl<T: core::fmt::Debug, E: core::fmt::Debug> core::fmt::Debug for alchemy_domain_test::Exit<T, E>
+pub fn alchemy_domain_test::Exit<T, E>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct alchemy_domain_test::prelude::Cx<'a, X: alchemy_domain_test::context::Context>
+impl<'a, X: alchemy_domain_test::context::Context> alchemy_domain_test::Cx<'a, X>
+pub fn alchemy_domain_test::Cx<'a, X>::annotate(&self, &str, impl core::convert::Into<alchemy_domain_test::telemetry::AttributeValue>)
+pub fn alchemy_domain_test::Cx<'a, X>::at_version(self, impl core::convert::Into<alchemy_domain_test::Int>) -> alchemy_domain_test::Cx<'a, X>
+pub fn alchemy_domain_test::Cx<'a, X>::command_id(&self) -> &alchemy_domain_test::Str
+pub fn alchemy_domain_test::Cx<'a, X>::context(&self) -> <X as alchemy_domain_test::context::Context>::Ref
+pub fn alchemy_domain_test::Cx<'a, X>::declaring<Y: alchemy_domain_test::context::Context>(&self) -> core::result::Result<alchemy_domain_test::Cx<'a, Y>, alchemy_domain_test::context::ContextKey>
+pub fn alchemy_domain_test::Cx<'a, X>::now(&self) -> alchemy_domain_test::Timestamp
+pub fn alchemy_domain_test::Cx<'a, X>::span(&self) -> core::option::Option<&alchemy_domain_test::telemetry::SpanContext>
+pub fn alchemy_domain_test::Cx<'a, X>::version(&self) -> core::option::Option<alchemy_domain_test::Int>
+pub fn alchemy_domain_test::Cx<'a, X>::with_context<Y: alchemy_domain_test::context::Context>(&self, <Y as alchemy_domain_test::context::Context>::Ref) -> alchemy_domain_test::Cx<'a, Y>
+impl<'a> alchemy_domain_test::Cx<'a>
+pub fn alchemy_domain_test::Cx<'a>::new(alchemy_domain_test::Timestamp, impl core::convert::Into<alchemy_domain_test::Str>, &'a alchemy_domain_test::model::Services) -> alchemy_domain_test::Cx<'a>
+impl<X: alchemy_domain_test::context::Context> core::fmt::Debug for alchemy_domain_test::Cx<'_, X>
+pub fn alchemy_domain_test::Cx<'_, X>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct alchemy_domain_test::prelude::Defect
+impl alchemy_domain_test::Defect
+pub fn alchemy_domain_test::Defect::message(&self) -> &str
+pub fn alchemy_domain_test::Defect::new(impl core::convert::Into<alloc::string::String>) -> alchemy_domain_test::Defect
+pub fn alchemy_domain_test::Defect::value<T: 'static>(&self) -> core::option::Option<&T>
+pub fn alchemy_domain_test::Defect::with_value<T: core::any::Any + core::marker::Send + core::marker::Sync>(impl core::convert::Into<alloc::string::String>, T) -> alchemy_domain_test::Defect
+impl alchemy_domain_test::story::Literal<&'static str> for alchemy_domain_test::Defect
+pub fn alchemy_domain_test::Defect::from_literal(&'static str) -> alchemy_domain_test::Defect
+impl core::clone::Clone for alchemy_domain_test::Defect
+pub fn alchemy_domain_test::Defect::clone(&self) -> Self
+impl core::cmp::Eq for alchemy_domain_test::Defect
+impl core::cmp::PartialEq for alchemy_domain_test::Defect
+pub fn alchemy_domain_test::Defect::eq(&self, &alchemy_domain_test::Defect) -> bool
+impl core::convert::From<&str> for alchemy_domain_test::Defect
+pub fn alchemy_domain_test::Defect::from(&str) -> alchemy_domain_test::Defect
+impl core::convert::From<alloc::string::String> for alchemy_domain_test::Defect
+pub fn alchemy_domain_test::Defect::from(alloc::string::String) -> alchemy_domain_test::Defect
+impl core::error::Error for alchemy_domain_test::Defect
+impl core::fmt::Debug for alchemy_domain_test::Defect
+pub fn alchemy_domain_test::Defect::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for alchemy_domain_test::Defect
+pub fn alchemy_domain_test::Defect::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct alchemy_domain_test::prelude::DefinitionError
+pub alchemy_domain_test::prelude::DefinitionError::model: alloc::string::String
+pub alchemy_domain_test::prelude::DefinitionError::problems: alloc::vec::Vec<alchemy_domain_test::model::DefinitionProblem>
+impl core::clone::Clone for alchemy_domain_test::DefinitionError
+pub fn alchemy_domain_test::DefinitionError::clone(&self) -> Self
+impl core::error::Error for alchemy_domain_test::DefinitionError
+impl core::fmt::Debug for alchemy_domain_test::DefinitionError
+pub fn alchemy_domain_test::DefinitionError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for alchemy_domain_test::DefinitionError
+pub fn alchemy_domain_test::DefinitionError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct alchemy_domain_test::prelude::Effects
+impl alchemy_domain_test::Effects
+pub fn alchemy_domain_test::Effects::annotate(&self, &str, impl core::convert::Into<alchemy_domain_test::telemetry::AttributeValue>)
+pub fn alchemy_domain_test::Effects::in_span(&self, alchemy_domain_test::telemetry::SpanContext) -> alchemy_domain_test::Effects
+pub fn alchemy_domain_test::Effects::now(&self) -> alchemy_domain_test::Timestamp
+pub fn alchemy_domain_test::Effects::open<T: core::clone::Clone>(&self, &alchemy_domain_test::vault::Sealed<T>) -> core::option::Option<T>
+pub fn alchemy_domain_test::Effects::seal<T>(impl core::convert::Into<alchemy_domain_test::Str>, T) -> alchemy_domain_test::vault::Sealed<T>
+pub fn alchemy_domain_test::Effects::settle<M: alchemy_domain_test::Message>(M) -> M
+pub async fn alchemy_domain_test::Effects::shred(&self, &str)
+pub fn alchemy_domain_test::Effects::span(&self) -> core::option::Option<&alchemy_domain_test::telemetry::SpanContext>
+impl alchemy_domain_test::Effects
+pub async fn alchemy_domain_test::Effects::call<O: alchemy_domain_test::saga::Operation>(&self, O) -> core::result::Result<<O as alchemy_domain_test::saga::Operation>::Output, <O as alchemy_domain_test::saga::Operation>::Error>
+pub async fn alchemy_domain_test::Effects::compact<C: alchemy_domain_test::rewrite::Compaction>(&self, &alchemy_domain_test::aggregate::Ref<<C as alchemy_domain_test::rewrite::Compaction>::Aggregate>, C) -> core::result::Result<alchemy_domain_test::rewrite::CompactReceipt, alchemy_domain_test::rewrite::CompactionLossy>
+pub async fn alchemy_domain_test::Effects::defect<T>(&self, impl core::convert::Into<alchemy_domain_test::Defect>) -> T
+pub async fn alchemy_domain_test::Effects::entries<St: alchemy_domain_test::stream::Stream>(&self, St, &str) -> alloc::vec::Vec<alchemy_domain_test::stream::Entry<St>>
+pub async fn alchemy_domain_test::Effects::hold(&self)
+pub async fn alchemy_domain_test::Effects::interrupted<T>(&self) -> T
+pub async fn alchemy_domain_test::Effects::rewrite<R: alchemy_domain_test::rewrite::Rewrite>(&self, &alchemy_domain_test::aggregate::Ref<<R as alchemy_domain_test::rewrite::Rewrite>::Aggregate>, R) -> core::result::Result<alchemy_domain_test::rewrite::RewriteReceipt, alchemy_domain_test::rewrite::InvariantBroken>
+pub async fn alchemy_domain_test::Effects::rewrite_with<R: alchemy_domain_test::rewrite::Rewrite>(&self, &alchemy_domain_test::aggregate::Ref<<R as alchemy_domain_test::rewrite::Rewrite>::Aggregate>, R, alchemy_domain_test::rewrite::RewriteOptions) -> core::result::Result<alchemy_domain_test::rewrite::RewriteReceipt, alchemy_domain_test::rewrite::InvariantBroken>
+pub async fn alchemy_domain_test::Effects::saga<S: alchemy_domain_test::saga::Saga>(&self, S, impl core::convert::Into<alloc::string::String>) -> alchemy_domain_test::saga::Run<S>
+pub async fn alchemy_domain_test::Effects::schedule<C: alchemy_domain_test::Command>(&self, C, impl core::convert::Into<alchemy_domain_test::effects::Due>) -> alchemy_domain_test::effects::ScheduleReceipt
+pub async fn alchemy_domain_test::Effects::send<C: alchemy_domain_test::Command>(&self, C) -> core::result::Result<alchemy_domain_test::aggregate::Receipt<<C as alchemy_domain_test::Command>::Reply>, <C as alchemy_domain_test::Command>::Rejection>
+pub async fn alchemy_domain_test::Effects::send_as<C: alchemy_domain_test::Command>(&self, impl core::convert::Into<alloc::string::String>, C) -> core::result::Result<alchemy_domain_test::aggregate::Receipt<<C as alchemy_domain_test::Command>::Reply>, alchemy_domain_test::aggregate::Refused<<C as alchemy_domain_test::Command>::Rejection>>
+pub async fn alchemy_domain_test::Effects::start<S: alchemy_domain_test::saga::Saga>(&self, S, impl core::convert::Into<alloc::string::String>, <S as alchemy_domain_test::saga::Saga>::Input) -> alchemy_domain_test::saga::Run<S>
+pub async fn alchemy_domain_test::Effects::state<A: alchemy_domain_test::Aggregate>(&self, &alchemy_domain_test::aggregate::Ref<A>) -> <A as alchemy_domain_test::Aggregate>::State
+pub fn alchemy_domain_test::Effects::unschedule<A: alchemy_domain_test::Aggregate>(&self, &alchemy_domain_test::aggregate::Ref<A>, &str) -> core::result::Result<(), alchemy_domain_test::effects::UnscheduleError>
+pub async fn alchemy_domain_test::Effects::view<V: alchemy_domain_test::View>(&self, V, &str) -> core::option::Option<<V as alchemy_domain_test::View>::State>
+pub async fn alchemy_domain_test::Effects::wait<S: alchemy_domain_test::saga::Signal>(&self, S) -> <S as alchemy_domain_test::saga::Signal>::Value
+pub async fn alchemy_domain_test::Effects::wait_for<S: alchemy_domain_test::saga::Signal>(&self, S, core::time::Duration) -> core::option::Option<<S as alchemy_domain_test::saga::Signal>::Value>
+pub fn alchemy_domain_test::Effects::with<T: 'static>(&self, T) -> alchemy_domain_test::Effects
+impl alchemy_domain_test::Effects
+pub async fn alchemy_domain_test::Effects::compensate<F, Fut>(&self, F) where F: core::ops::function::FnOnce(alchemy_domain_test::Effects) -> Fut + 'static, Fut: core::future::future::Future<Output = ()> + 'static
+pub async fn alchemy_domain_test::Effects::sleep(&self, core::time::Duration)
+impl core::clone::Clone for alchemy_domain_test::Effects
+pub fn alchemy_domain_test::Effects::clone(&self) -> Self
+impl core::fmt::Debug for alchemy_domain_test::Effects
+pub fn alchemy_domain_test::Effects::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct alchemy_domain_test::prelude::Envelope<'a>
+pub alchemy_domain_test::prelude::Envelope::command_id: &'a str
+pub alchemy_domain_test::prelude::Envelope::correlation_id: &'a str
+pub alchemy_domain_test::prelude::Envelope::id: &'a str
+pub alchemy_domain_test::prelude::Envelope::seq: u64
+pub alchemy_domain_test::prelude::Envelope::stream: &'a str
+impl<'a> alchemy_domain_test::Envelope<'a>
+pub fn alchemy_domain_test::Envelope<'a>::at(&self) -> alchemy_domain_test::Timestamp
+pub fn alchemy_domain_test::Envelope<'a>::new(&'a str, &'a str, u64, alchemy_domain_test::Timestamp, &'a str, &'a str) -> Self
+impl<'a> core::clone::Clone for alchemy_domain_test::Envelope<'a>
+pub fn alchemy_domain_test::Envelope<'a>::clone(&self) -> Self
+impl<'a> core::cmp::Eq for alchemy_domain_test::Envelope<'a>
+impl<'a> core::cmp::PartialEq for alchemy_domain_test::Envelope<'a>
+pub fn alchemy_domain_test::Envelope<'a>::eq(&self, &Self) -> bool
+impl<'a> core::fmt::Debug for alchemy_domain_test::Envelope<'a>
+pub fn alchemy_domain_test::Envelope<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<'a> core::marker::Copy for alchemy_domain_test::Envelope<'a>
+impl<'a> core::marker::StructuralPartialEq for alchemy_domain_test::Envelope<'a>
+pub struct alchemy_domain_test::prelude::Fold<'a, S: alchemy_domain_test::view::sealed::Source>
+pub alchemy_domain_test::prelude::Fold::envelope: alchemy_domain_test::Envelope<'a>
+pub alchemy_domain_test::prelude::Fold::event: &'a <S as alchemy_domain_test::view::sealed::Source>::Event
+pub alchemy_domain_test::prelude::Fold::key: &'a str
+pub alchemy_domain_test::prelude::Fold::position: u64
+pub alchemy_domain_test::prelude::Fold::route: core::option::Option<&'a str>
+pub alchemy_domain_test::prelude::Fold::source: &'a alchemy_domain_test::aggregate::Ref<S>
+pub alchemy_domain_test::prelude::Fold::state: &'a <S as alchemy_domain_test::view::sealed::Source>::State
+impl<'a, S: core::fmt::Debug + alchemy_domain_test::view::sealed::Source> core::fmt::Debug for alchemy_domain_test::Fold<'a, S> where <S as alchemy_domain_test::view::sealed::Source>::Event: core::fmt::Debug, <S as alchemy_domain_test::view::sealed::Source>::State: core::fmt::Debug
+pub fn alchemy_domain_test::Fold<'a, S>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct alchemy_domain_test::prelude::InMemory
+impl alchemy_domain_test::InMemory
+pub fn alchemy_domain_test::InMemory::adapter<O, F, Fut>(self, F) -> alchemy_domain_test::InMemory where O: alchemy_domain_test::saga::Operation, F: core::ops::function::Fn(O) -> Fut + 'static, Fut: core::future::future::Future<Output = core::result::Result<<O as alchemy_domain_test::saga::Operation>::Output, <O as alchemy_domain_test::saga::Operation>::Error>> + 'static
+pub fn alchemy_domain_test::InMemory::adapter_exit<O, F, Fut>(self, F) -> alchemy_domain_test::InMemory where O: alchemy_domain_test::saga::Operation, F: core::ops::function::Fn(O) -> Fut + 'static, Fut: core::future::future::Future<Output = alchemy_domain_test::Exit<<O as alchemy_domain_test::saga::Operation>::Output, <O as alchemy_domain_test::saga::Operation>::Error>> + 'static
+pub fn alchemy_domain_test::InMemory::continuing(self, alchemy_domain_test::telemetry::SpanContext) -> alchemy_domain_test::InMemory
+pub fn alchemy_domain_test::InMemory::enforce_invariants(self) -> alchemy_domain_test::InMemory
+pub fn alchemy_domain_test::InMemory::meter(self, impl alchemy_domain_test::telemetry::Meter + 'static) -> alchemy_domain_test::InMemory
+pub fn alchemy_domain_test::InMemory::new(alchemy_domain_test::Model) -> alchemy_domain_test::InMemory
+pub fn alchemy_domain_test::InMemory::stub<O: alchemy_domain_test::saga::Operation>(self) -> alchemy_domain_test::InMemory
+pub fn alchemy_domain_test::InMemory::telemetry<T: alchemy_domain_test::telemetry::Tracer + alchemy_domain_test::telemetry::Meter + core::clone::Clone + 'static>(self, T) -> alchemy_domain_test::InMemory
+pub fn alchemy_domain_test::InMemory::tracer(self, impl alchemy_domain_test::telemetry::Tracer + 'static) -> alchemy_domain_test::InMemory
+impl alchemy_domain_test::story::Runs<alchemy_domain_test::story::WhiteBox> for alchemy_domain_test::InMemory
+impl core::clone::Clone for alchemy_domain_test::InMemory
+pub fn alchemy_domain_test::InMemory::clone(&self) -> Self
+impl core::fmt::Debug for alchemy_domain_test::InMemory
+pub fn alchemy_domain_test::InMemory::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct alchemy_domain_test::prelude::Int(_)
+impl alchemy_domain_test::Int
+pub const alchemy_domain_test::Int::MAX: alchemy_domain_test::Int
+pub const alchemy_domain_test::Int::MIN: alchemy_domain_test::Int
+pub const alchemy_domain_test::Int::ZERO: alchemy_domain_test::Int
+pub fn alchemy_domain_test::Int::abs(self) -> alchemy_domain_test::Int
+pub fn alchemy_domain_test::Int::get(self) -> i64
+pub const fn alchemy_domain_test::Int::new(i64) -> alchemy_domain_test::Int
+impl alchemy_domain_test::Message for alchemy_domain_test::Int
+pub const alchemy_domain_test::Int::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn alchemy_domain_test::Int::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
+pub fn alchemy_domain_test::Int::tag(&self) -> &'static str
+pub fn alchemy_domain_test::Int::unsealed(&self) -> core::option::Option<&str>
+impl alchemy_domain_test::Symbolic for alchemy_domain_test::Int
+pub fn alchemy_domain_test::Int::allowed(&self) -> bool
+pub fn alchemy_domain_test::Int::fresh(&str) -> Self
+impl alchemy_domain_test::story::Literal<i64> for alchemy_domain_test::Int
+pub fn alchemy_domain_test::Int::from_literal(i64) -> alchemy_domain_test::Int
+impl core::clone::Clone for alchemy_domain_test::Int
+pub fn alchemy_domain_test::Int::clone(&self) -> Self
+impl core::cmp::Eq for alchemy_domain_test::Int
+impl core::cmp::Ord for alchemy_domain_test::Int
+pub fn alchemy_domain_test::Int::cmp(&self, &alchemy_domain_test::Int) -> core::cmp::Ordering
+impl core::cmp::PartialEq for alchemy_domain_test::Int
+pub fn alchemy_domain_test::Int::eq(&self, &alchemy_domain_test::Int) -> bool
+impl core::cmp::PartialEq<alchemy_domain_test::Int> for i64
+pub fn i64::eq(&self, &alchemy_domain_test::Int) -> bool
+impl core::cmp::PartialEq<i64> for alchemy_domain_test::Int
+pub fn alchemy_domain_test::Int::eq(&self, &i64) -> bool
+impl core::cmp::PartialOrd for alchemy_domain_test::Int
+pub fn alchemy_domain_test::Int::ge(&self, &alchemy_domain_test::Int) -> bool
+pub fn alchemy_domain_test::Int::gt(&self, &alchemy_domain_test::Int) -> bool
+pub fn alchemy_domain_test::Int::le(&self, &alchemy_domain_test::Int) -> bool
+pub fn alchemy_domain_test::Int::lt(&self, &alchemy_domain_test::Int) -> bool
+pub fn alchemy_domain_test::Int::partial_cmp(&self, &alchemy_domain_test::Int) -> core::option::Option<core::cmp::Ordering>
+impl core::cmp::PartialOrd<alchemy_domain_test::Int> for i64
+pub fn i64::ge(&self, &alchemy_domain_test::Int) -> bool
+pub fn i64::gt(&self, &alchemy_domain_test::Int) -> bool
+pub fn i64::le(&self, &alchemy_domain_test::Int) -> bool
+pub fn i64::lt(&self, &alchemy_domain_test::Int) -> bool
+pub fn i64::partial_cmp(&self, &alchemy_domain_test::Int) -> core::option::Option<core::cmp::Ordering>
+impl core::cmp::PartialOrd<i64> for alchemy_domain_test::Int
+pub fn alchemy_domain_test::Int::ge(&self, &i64) -> bool
+pub fn alchemy_domain_test::Int::gt(&self, &i64) -> bool
+pub fn alchemy_domain_test::Int::le(&self, &i64) -> bool
+pub fn alchemy_domain_test::Int::lt(&self, &i64) -> bool
+pub fn alchemy_domain_test::Int::partial_cmp(&self, &i64) -> core::option::Option<core::cmp::Ordering>
+impl core::convert::From<alchemy_domain_test::Int> for alchemy_domain_test::telemetry::AttributeValue
+pub fn alchemy_domain_test::telemetry::AttributeValue::from(alchemy_domain_test::Int) -> alchemy_domain_test::telemetry::AttributeValue
+impl core::convert::From<i16> for alchemy_domain_test::Int
+pub fn alchemy_domain_test::Int::from(i16) -> Self
+impl core::convert::From<i32> for alchemy_domain_test::Int
+pub fn alchemy_domain_test::Int::from(i32) -> Self
+impl core::convert::From<i64> for alchemy_domain_test::Int
+pub fn alchemy_domain_test::Int::from(i64) -> Self
+impl core::convert::From<i8> for alchemy_domain_test::Int
+pub fn alchemy_domain_test::Int::from(i8) -> Self
+impl core::convert::From<u16> for alchemy_domain_test::Int
+pub fn alchemy_domain_test::Int::from(u16) -> Self
+impl core::convert::From<u32> for alchemy_domain_test::Int
+pub fn alchemy_domain_test::Int::from(u32) -> Self
+impl core::convert::From<u8> for alchemy_domain_test::Int
+pub fn alchemy_domain_test::Int::from(u8) -> Self
+impl core::default::Default for alchemy_domain_test::Int
+pub fn alchemy_domain_test::Int::default() -> Self
+impl core::fmt::Debug for alchemy_domain_test::Int
+pub fn alchemy_domain_test::Int::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for alchemy_domain_test::Int
+pub fn alchemy_domain_test::Int::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for alchemy_domain_test::Int
+pub fn alchemy_domain_test::Int::hash<H: core::hash::Hasher>(&self, &mut H)
+impl core::iter::traits::accum::Sum for alchemy_domain_test::Int
+pub fn alchemy_domain_test::Int::sum<I: core::iter::traits::iterator::Iterator<Item = alchemy_domain_test::Int>>(I) -> alchemy_domain_test::Int
+impl core::marker::Copy for alchemy_domain_test::Int
+impl core::ops::arith::Add for alchemy_domain_test::Int
+pub type alchemy_domain_test::Int::Output = alchemy_domain_test::Int
+pub fn alchemy_domain_test::Int::add(self, alchemy_domain_test::Int) -> alchemy_domain_test::Int
+impl core::ops::arith::Add<alchemy_domain_test::Int> for i64
+pub type i64::Output = alchemy_domain_test::Int
+pub fn i64::add(self, alchemy_domain_test::Int) -> alchemy_domain_test::Int
+impl core::ops::arith::Add<i64> for alchemy_domain_test::Int
+pub type alchemy_domain_test::Int::Output = alchemy_domain_test::Int
+pub fn alchemy_domain_test::Int::add(self, i64) -> alchemy_domain_test::Int
+impl core::ops::arith::AddAssign for alchemy_domain_test::Int
+pub fn alchemy_domain_test::Int::add_assign(&mut self, alchemy_domain_test::Int)
+impl core::ops::arith::AddAssign<i64> for alchemy_domain_test::Int
+pub fn alchemy_domain_test::Int::add_assign(&mut self, i64)
+impl core::ops::arith::Div for alchemy_domain_test::Int
+pub type alchemy_domain_test::Int::Output = alchemy_domain_test::Int
+pub fn alchemy_domain_test::Int::div(self, alchemy_domain_test::Int) -> alchemy_domain_test::Int
+impl core::ops::arith::Div<alchemy_domain_test::Int> for i64
+pub type i64::Output = alchemy_domain_test::Int
+pub fn i64::div(self, alchemy_domain_test::Int) -> alchemy_domain_test::Int
+impl core::ops::arith::Div<i64> for alchemy_domain_test::Int
+pub type alchemy_domain_test::Int::Output = alchemy_domain_test::Int
+pub fn alchemy_domain_test::Int::div(self, i64) -> alchemy_domain_test::Int
+impl core::ops::arith::DivAssign for alchemy_domain_test::Int
+pub fn alchemy_domain_test::Int::div_assign(&mut self, alchemy_domain_test::Int)
+impl core::ops::arith::DivAssign<i64> for alchemy_domain_test::Int
+pub fn alchemy_domain_test::Int::div_assign(&mut self, i64)
+impl core::ops::arith::Mul for alchemy_domain_test::Int
+pub type alchemy_domain_test::Int::Output = alchemy_domain_test::Int
+pub fn alchemy_domain_test::Int::mul(self, alchemy_domain_test::Int) -> alchemy_domain_test::Int
+impl core::ops::arith::Mul<alchemy_domain_test::Int> for i64
+pub type i64::Output = alchemy_domain_test::Int
+pub fn i64::mul(self, alchemy_domain_test::Int) -> alchemy_domain_test::Int
+impl core::ops::arith::Mul<i64> for alchemy_domain_test::Int
+pub type alchemy_domain_test::Int::Output = alchemy_domain_test::Int
+pub fn alchemy_domain_test::Int::mul(self, i64) -> alchemy_domain_test::Int
+impl core::ops::arith::MulAssign for alchemy_domain_test::Int
+pub fn alchemy_domain_test::Int::mul_assign(&mut self, alchemy_domain_test::Int)
+impl core::ops::arith::MulAssign<i64> for alchemy_domain_test::Int
+pub fn alchemy_domain_test::Int::mul_assign(&mut self, i64)
+impl core::ops::arith::Neg for alchemy_domain_test::Int
+pub type alchemy_domain_test::Int::Output = alchemy_domain_test::Int
+pub fn alchemy_domain_test::Int::neg(self) -> alchemy_domain_test::Int
+impl core::ops::arith::Rem for alchemy_domain_test::Int
+pub type alchemy_domain_test::Int::Output = alchemy_domain_test::Int
+pub fn alchemy_domain_test::Int::rem(self, alchemy_domain_test::Int) -> alchemy_domain_test::Int
+impl core::ops::arith::Rem<alchemy_domain_test::Int> for i64
+pub type i64::Output = alchemy_domain_test::Int
+pub fn i64::rem(self, alchemy_domain_test::Int) -> alchemy_domain_test::Int
+impl core::ops::arith::Rem<i64> for alchemy_domain_test::Int
+pub type alchemy_domain_test::Int::Output = alchemy_domain_test::Int
+pub fn alchemy_domain_test::Int::rem(self, i64) -> alchemy_domain_test::Int
+impl core::ops::arith::RemAssign for alchemy_domain_test::Int
+pub fn alchemy_domain_test::Int::rem_assign(&mut self, alchemy_domain_test::Int)
+impl core::ops::arith::RemAssign<i64> for alchemy_domain_test::Int
+pub fn alchemy_domain_test::Int::rem_assign(&mut self, i64)
+impl core::ops::arith::Sub for alchemy_domain_test::Int
+pub type alchemy_domain_test::Int::Output = alchemy_domain_test::Int
+pub fn alchemy_domain_test::Int::sub(self, alchemy_domain_test::Int) -> alchemy_domain_test::Int
+impl core::ops::arith::Sub<alchemy_domain_test::Int> for i64
+pub type i64::Output = alchemy_domain_test::Int
+pub fn i64::sub(self, alchemy_domain_test::Int) -> alchemy_domain_test::Int
+impl core::ops::arith::Sub<i64> for alchemy_domain_test::Int
+pub type alchemy_domain_test::Int::Output = alchemy_domain_test::Int
+pub fn alchemy_domain_test::Int::sub(self, i64) -> alchemy_domain_test::Int
+impl core::ops::arith::SubAssign for alchemy_domain_test::Int
+pub fn alchemy_domain_test::Int::sub_assign(&mut self, alchemy_domain_test::Int)
+impl core::ops::arith::SubAssign<i64> for alchemy_domain_test::Int
+pub fn alchemy_domain_test::Int::sub_assign(&mut self, i64)
+impl<'a> core::iter::traits::accum::Sum<&'a alchemy_domain_test::Int> for alchemy_domain_test::Int
+pub fn alchemy_domain_test::Int::sum<I: core::iter::traits::iterator::Iterator<Item = &'a alchemy_domain_test::Int>>(I) -> alchemy_domain_test::Int
+pub struct alchemy_domain_test::prelude::Invariant<S>
+pub alchemy_domain_test::prelude::Invariant::holds: fn(&S) -> bool
+pub alchemy_domain_test::prelude::Invariant::name: &'static str
+impl<S> alchemy_domain_test::Invariant<S>
+pub fn alchemy_domain_test::Invariant<S>::new(&'static str, alchemy_domain_test::model::Written<fn(&S) -> bool>) -> Self
+impl<S: core::fmt::Debug> core::fmt::Debug for alchemy_domain_test::Invariant<S>
+pub fn alchemy_domain_test::Invariant<S>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct alchemy_domain_test::prelude::Model(_)
+impl alchemy_domain_test::Model
+pub fn alchemy_domain_test::Model::builder(impl core::convert::Into<alloc::string::String>) -> alchemy_domain_test::model::ModelBuilder
+pub fn alchemy_domain_test::Model::name(&self) -> &str
+impl core::clone::Clone for alchemy_domain_test::Model
+pub fn alchemy_domain_test::Model::clone(&self) -> Self
+impl core::fmt::Debug for alchemy_domain_test::Model
+pub fn alchemy_domain_test::Model::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct alchemy_domain_test::prelude::Redacted<T>(_)
+impl<T> alchemy_domain_test::Redacted<T>
+pub fn alchemy_domain_test::Redacted<T>::into_inner(self) -> T
+pub fn alchemy_domain_test::Redacted<T>::new(T) -> alchemy_domain_test::Redacted<T>
+pub fn alchemy_domain_test::Redacted<T>::value(&self) -> &T
+impl<L, T: alchemy_domain_test::story::Literal<L>> alchemy_domain_test::story::Literal<L> for alchemy_domain_test::Redacted<T>
+pub fn alchemy_domain_test::Redacted<T>::from_literal(L) -> alchemy_domain_test::Redacted<T>
+impl<T: alchemy_domain_test::Message> alchemy_domain_test::Message for alchemy_domain_test::Redacted<T>
+pub const alchemy_domain_test::Redacted<T>::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn alchemy_domain_test::Redacted<T>::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
+pub fn alchemy_domain_test::Redacted<T>::tag(&self) -> &str
+pub fn alchemy_domain_test::Redacted<T>::unsealed(&self) -> core::option::Option<&str>
+impl<T: alchemy_domain_test::Symbolic> alchemy_domain_test::Symbolic for alchemy_domain_test::Redacted<T>
+pub fn alchemy_domain_test::Redacted<T>::allowed(&self) -> bool
+pub fn alchemy_domain_test::Redacted<T>::fresh(&str) -> Self
+impl<T: core::clone::Clone> core::clone::Clone for alchemy_domain_test::Redacted<T>
+pub fn alchemy_domain_test::Redacted<T>::clone(&self) -> Self
+impl<T: core::cmp::Eq> core::cmp::Eq for alchemy_domain_test::Redacted<T>
+impl<T: core::cmp::Ord> core::cmp::Ord for alchemy_domain_test::Redacted<T>
+pub fn alchemy_domain_test::Redacted<T>::cmp(&self, &Self) -> core::cmp::Ordering
+impl<T: core::cmp::PartialEq> core::cmp::PartialEq for alchemy_domain_test::Redacted<T>
+pub fn alchemy_domain_test::Redacted<T>::eq(&self, &Self) -> bool
+impl<T: core::cmp::PartialEq> core::marker::StructuralPartialEq for alchemy_domain_test::Redacted<T>
+impl<T: core::cmp::PartialOrd> core::cmp::PartialOrd for alchemy_domain_test::Redacted<T>
+pub fn alchemy_domain_test::Redacted<T>::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+impl<T: core::default::Default> core::default::Default for alchemy_domain_test::Redacted<T>
+pub fn alchemy_domain_test::Redacted<T>::default() -> Self
+impl<T: core::hash::Hash> core::hash::Hash for alchemy_domain_test::Redacted<T>
+pub fn alchemy_domain_test::Redacted<T>::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl<T: core::marker::Copy> core::marker::Copy for alchemy_domain_test::Redacted<T>
+impl<T> core::convert::From<T> for alchemy_domain_test::Redacted<T>
+pub fn alchemy_domain_test::Redacted<T>::from(T) -> alchemy_domain_test::Redacted<T>
+impl<T> core::fmt::Debug for alchemy_domain_test::Redacted<T>
+pub fn alchemy_domain_test::Redacted<T>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct alchemy_domain_test::prelude::Story<Reach, Last, Carried>
+impl alchemy_domain_test::Story
+pub fn alchemy_domain_test::Story::new() -> alchemy_domain_test::Story
+impl<C: alchemy_domain_test::Command, R, X> alchemy_domain_test::Story<R, alchemy_domain_test::story::After<C>, X>
+pub fn alchemy_domain_test::Story<R, alchemy_domain_test::story::After<C>, X>::rejected(self, <C as alchemy_domain_test::Command>::Rejection) -> alchemy_domain_test::Story<R, (), X>
+pub fn alchemy_domain_test::Story<R, alchemy_domain_test::story::After<C>, X>::replied(self, <C as alchemy_domain_test::Command>::Reply) -> alchemy_domain_test::Story<R, (), X>
+pub fn alchemy_domain_test::Story<R, alchemy_domain_test::story::After<C>, X>::reused(self, impl core::convert::Into<alloc::string::String>) -> alchemy_domain_test::Story<alchemy_domain_test::story::WhiteBox, (), X>
+impl<Q: alchemy_domain_test::query::Query, R, X> alchemy_domain_test::Story<R, alchemy_domain_test::story::Asked<Q>, X>
+pub fn alchemy_domain_test::Story<R, alchemy_domain_test::story::Asked<Q>, X>::rejected(self, <Q as alchemy_domain_test::query::Query>::Rejection) -> alchemy_domain_test::Story<R, (), X>
+impl<R, L, X: 'static> alchemy_domain_test::Story<R, L, X>
+pub fn alchemy_domain_test::Story<R, L, X>::holds(self, &str, impl core::ops::async_function::AsyncFn(&mut alchemy_domain_test::story::Probe<'_, X>) -> core::result::Result<(), alchemy_domain_test::story::Violation> + 'static) -> alchemy_domain_test::Story<R, L, X>
+pub fn alchemy_domain_test::Story<R, L, X>::holds_as_provided(self, &str, impl core::ops::async_function::AsyncFn(&mut alchemy_domain_test::story::Probe<'_, alchemy_domain_test::story::AsProvided>) -> core::result::Result<(), alchemy_domain_test::story::Violation> + 'static) -> alchemy_domain_test::Story<R, L, X>
+impl<R, L, X> alchemy_domain_test::Story<R, L, X>
+pub fn alchemy_domain_test::Story<R, L, X>::advance(self, core::time::Duration) -> alchemy_domain_test::Story<R, L, X>
+pub fn alchemy_domain_test::Story<R, L, X>::clock(self, impl core::convert::Into<alchemy_domain_test::time::ClockAt>) -> alchemy_domain_test::Story<R, L, X>
+pub fn alchemy_domain_test::Story<R, L, X>::provide<T: alchemy_domain_test::context::bounds::Provided>(self, T) -> alchemy_domain_test::Story<R, L, T>
+pub fn alchemy_domain_test::Story<R, L, X>::provide_with<T: alchemy_domain_test::RequestContext>(self, impl core::ops::function::Fn(&alchemy_domain_test::story::Sent<'_>) -> core::result::Result<T, alloc::string::String> + 'static) -> alchemy_domain_test::Story<alchemy_domain_test::story::WhiteBox, L, alchemy_domain_test::context::Computed<T>>
+pub fn alchemy_domain_test::Story<R, L, X>::shred(self, impl core::convert::Into<alloc::string::String>) -> alchemy_domain_test::Story<alchemy_domain_test::story::WhiteBox, L, X>
+impl<R, L, X> alchemy_domain_test::Story<R, L, X>
+pub fn alchemy_domain_test::Story<R, L, X>::call<O: alchemy_domain_test::saga::Operation>(self, impl alchemy_domain_test::message::Matches<O>) -> alchemy_domain_test::Story<alchemy_domain_test::story::WhiteBox, L, X>
+pub fn alchemy_domain_test::Story<R, L, X>::call_as<O: alchemy_domain_test::saga::Operation>(self, &str, impl alchemy_domain_test::message::Matches<O>) -> alchemy_domain_test::Story<alchemy_domain_test::story::WhiteBox, L, X>
+pub fn alchemy_domain_test::Story<R, L, X>::die<O: alchemy_domain_test::saga::Operation>(self, &str) -> alchemy_domain_test::Story<alchemy_domain_test::story::WhiteBox, L, X>
+pub fn alchemy_domain_test::Story<R, L, X>::die_as<O: alchemy_domain_test::saga::Operation>(self, &str, &str) -> alchemy_domain_test::Story<alchemy_domain_test::story::WhiteBox, L, X>
+pub fn alchemy_domain_test::Story<R, L, X>::died<O: alchemy_domain_test::saga::Operation>(self) -> alchemy_domain_test::Story<alchemy_domain_test::story::WhiteBox, L, X>
+pub fn alchemy_domain_test::Story<R, L, X>::died_as<O: alchemy_domain_test::saga::Operation>(self, &str) -> alchemy_domain_test::Story<alchemy_domain_test::story::WhiteBox, L, X>
+pub fn alchemy_domain_test::Story<R, L, X>::fail<O: alchemy_domain_test::saga::Operation>(self, <O as alchemy_domain_test::saga::Operation>::Error) -> alchemy_domain_test::Story<alchemy_domain_test::story::WhiteBox, L, X>
+pub fn alchemy_domain_test::Story<R, L, X>::fail_as<O: alchemy_domain_test::saga::Operation>(self, &str, <O as alchemy_domain_test::saga::Operation>::Error) -> alchemy_domain_test::Story<alchemy_domain_test::story::WhiteBox, L, X>
+pub fn alchemy_domain_test::Story<R, L, X>::failed<O: alchemy_domain_test::saga::Operation>(self, <O as alchemy_domain_test::saga::Operation>::Error) -> alchemy_domain_test::Story<alchemy_domain_test::story::WhiteBox, L, X>
+pub fn alchemy_domain_test::Story<R, L, X>::failed_as<O: alchemy_domain_test::saga::Operation>(self, &str, <O as alchemy_domain_test::saga::Operation>::Error) -> alchemy_domain_test::Story<alchemy_domain_test::story::WhiteBox, L, X>
+pub fn alchemy_domain_test::Story<R, L, X>::returned<O: alchemy_domain_test::saga::Operation>(self, <O as alchemy_domain_test::saga::Operation>::Output) -> alchemy_domain_test::Story<alchemy_domain_test::story::WhiteBox, L, X>
+pub fn alchemy_domain_test::Story<R, L, X>::returned_as<O: alchemy_domain_test::saga::Operation>(self, &str, <O as alchemy_domain_test::saga::Operation>::Output) -> alchemy_domain_test::Story<alchemy_domain_test::story::WhiteBox, L, X>
+pub fn alchemy_domain_test::Story<R, L, X>::succeed<O: alchemy_domain_test::saga::Operation>(self, <O as alchemy_domain_test::saga::Operation>::Output) -> alchemy_domain_test::Story<alchemy_domain_test::story::WhiteBox, L, X>
+pub fn alchemy_domain_test::Story<R, L, X>::succeed_as<O: alchemy_domain_test::saga::Operation>(self, &str, <O as alchemy_domain_test::saga::Operation>::Output) -> alchemy_domain_test::Story<alchemy_domain_test::story::WhiteBox, L, X>
+impl<R, L, X> alchemy_domain_test::Story<R, L, X>
+pub fn alchemy_domain_test::Story<R, L, X>::check_on<D: alchemy_domain_test::driver::Driver + alchemy_domain_test::story::Runs<R>>(&self, &D)
+pub fn alchemy_domain_test::Story<R, L, X>::outcome_on<D: alchemy_domain_test::driver::Driver + alchemy_domain_test::story::Runs<R>>(&self, &D) -> core::result::Result<(), alchemy_domain_test::story::StoryFailure>
+pub async fn alchemy_domain_test::Story<R, L, X>::run_on<D: alchemy_domain_test::driver::Driver + alchemy_domain_test::story::Runs<R>>(&self, &D) -> core::result::Result<(), alchemy_domain_test::story::StoryFailure>
+pub fn alchemy_domain_test::Story<R, L, X>::with<R2, L2, X2>(self, impl core::ops::function::FnOnce(alchemy_domain_test::Story<R, L, X>) -> alchemy_domain_test::Story<R2, L2, X2>) -> alchemy_domain_test::Story<R2, L2, X2>
+impl<R, L, X> alchemy_domain_test::Story<R, L, X>
+pub fn alchemy_domain_test::Story<R, L, X>::compact<C: alchemy_domain_test::rewrite::Compaction>(self, &alchemy_domain_test::aggregate::Ref<<C as alchemy_domain_test::rewrite::Compaction>::Aggregate>, C) -> alchemy_domain_test::Story<alchemy_domain_test::story::WhiteBox, L, X>
+pub fn alchemy_domain_test::Story<R, L, X>::quietly(self) -> alchemy_domain_test::story::Quietly<Self>
+pub fn alchemy_domain_test::Story<R, L, X>::rewrite<W: alchemy_domain_test::rewrite::Rewrite>(self, &alchemy_domain_test::aggregate::Ref<<W as alchemy_domain_test::rewrite::Rewrite>::Aggregate>, W) -> alchemy_domain_test::Story<alchemy_domain_test::story::WhiteBox, L, X>
+pub fn alchemy_domain_test::Story<R, L, X>::rewrite_with<W: alchemy_domain_test::rewrite::Rewrite>(self, &alchemy_domain_test::aggregate::Ref<<W as alchemy_domain_test::rewrite::Rewrite>::Aggregate>, W, alchemy_domain_test::rewrite::RewriteOptions) -> alchemy_domain_test::Story<alchemy_domain_test::story::WhiteBox, L, X>
+impl<R, L, X> alchemy_domain_test::Story<R, L, X>
+pub fn alchemy_domain_test::Story<R, L, X>::emitted<V, I>(self, V, &str, I) -> alchemy_domain_test::Story<alchemy_domain_test::story::WhiteBox, L, X> where V: alchemy_domain_test::View, I: core::iter::traits::collect::IntoIterator, <I as core::iter::traits::collect::IntoIterator>::Item: alchemy_domain_test::message::Matches<<V as alchemy_domain_test::View>::Event>
+pub fn alchemy_domain_test::Story<R, L, X>::emitted_is<V: alchemy_domain_test::View>(self, V, &str, impl core::ops::function::Fn(&[alchemy_domain_test::view::Emission<V>]) -> bool + 'static) -> alchemy_domain_test::Story<alchemy_domain_test::story::WhiteBox, L, X>
+pub fn alchemy_domain_test::Story<R, L, X>::emitted_nothing<V: alchemy_domain_test::View>(self, V, &str) -> alchemy_domain_test::Story<alchemy_domain_test::story::WhiteBox, L, X>
+pub fn alchemy_domain_test::Story<R, L, X>::peek<St: alchemy_domain_test::stream::Stream>(self, St, &str, impl alchemy_domain_test::message::Matches<<St as alchemy_domain_test::stream::Stream>::Event>) -> alchemy_domain_test::Story<alchemy_domain_test::story::WhiteBox, (), X> where X: alchemy_domain_test::context::bounds::CarriesFor<<St as alchemy_domain_test::stream::Stream>::Context, St>
+pub fn alchemy_domain_test::Story<R, L, X>::peek_none<St: alchemy_domain_test::stream::Stream>(self, St, &str) -> alchemy_domain_test::Story<alchemy_domain_test::story::WhiteBox, (), X> where X: alchemy_domain_test::context::bounds::CarriesFor<<St as alchemy_domain_test::stream::Stream>::Context, St>
+pub fn alchemy_domain_test::Story<R, L, X>::peek_rejected<St: alchemy_domain_test::stream::Stream>(self, St, &str) -> alchemy_domain_test::Story<alchemy_domain_test::story::WhiteBox, alchemy_domain_test::story::Peeked<St>, X> where X: alchemy_domain_test::context::bounds::CarriesFor<<St as alchemy_domain_test::stream::Stream>::Context, St>
+pub fn alchemy_domain_test::Story<R, L, X>::query<Q: alchemy_domain_test::query::Query>(self, Q, impl core::convert::Into<<Q as alchemy_domain_test::query::Query>::Input>, impl alchemy_domain_test::message::Matches<<Q as alchemy_domain_test::query::Query>::Output>) -> alchemy_domain_test::Story<R, (), X> where X: alchemy_domain_test::context::bounds::CarriesFor<<Q as alchemy_domain_test::query::Query>::Context, Q>
+pub fn alchemy_domain_test::Story<R, L, X>::query_is<Q: alchemy_domain_test::query::Query>(self, Q, impl core::convert::Into<<Q as alchemy_domain_test::query::Query>::Input>, impl core::ops::function::Fn(&<Q as alchemy_domain_test::query::Query>::Output) -> core::result::Result<(), alloc::string::String> + 'static) -> alchemy_domain_test::Story<R, (), X> where X: alchemy_domain_test::context::bounds::CarriesFor<<Q as alchemy_domain_test::query::Query>::Context, Q>
+pub fn alchemy_domain_test::Story<R, L, X>::query_page<Q: alchemy_domain_test::query::paging::PagedQuery>(self, Q, impl core::convert::Into<<Q as alchemy_domain_test::query::Query>::Input>, alchemy_domain_test::query::PageOptions, impl alchemy_domain_test::message::Matches<alchemy_domain_test::query::Page<<Q as alchemy_domain_test::query::paging::PagedQuery>::Row>>) -> alchemy_domain_test::Story<R, (), X> where X: alchemy_domain_test::context::bounds::CarriesFor<<Q as alchemy_domain_test::query::Query>::Context, Q>
+pub fn alchemy_domain_test::Story<R, L, X>::query_page_is<Q: alchemy_domain_test::query::paging::PagedQuery>(self, Q, impl core::convert::Into<<Q as alchemy_domain_test::query::Query>::Input>, alchemy_domain_test::query::PageOptions, impl core::ops::function::Fn(&alchemy_domain_test::query::Page<<Q as alchemy_domain_test::query::paging::PagedQuery>::Row>) -> core::result::Result<(), alloc::string::String> + 'static) -> alchemy_domain_test::Story<R, (), X> where X: alchemy_domain_test::context::bounds::CarriesFor<<Q as alchemy_domain_test::query::Query>::Context, Q>
+pub fn alchemy_domain_test::Story<R, L, X>::query_page_rejected<Q: alchemy_domain_test::query::paging::PagedQuery>(self, Q, impl core::convert::Into<<Q as alchemy_domain_test::query::Query>::Input>, alchemy_domain_test::query::PageOptions) -> alchemy_domain_test::Story<R, alchemy_domain_test::story::Asked<Q>, X> where X: alchemy_domain_test::context::bounds::CarriesFor<<Q as alchemy_domain_test::query::Query>::Context, Q>
+pub fn alchemy_domain_test::Story<R, L, X>::query_rejected<Q: alchemy_domain_test::query::Query>(self, Q, impl core::convert::Into<<Q as alchemy_domain_test::query::Query>::Input>) -> alchemy_domain_test::Story<R, alchemy_domain_test::story::Asked<Q>, X> where X: alchemy_domain_test::context::bounds::CarriesFor<<Q as alchemy_domain_test::query::Query>::Context, Q>
+pub fn alchemy_domain_test::Story<R, L, X>::query_rows<Q: alchemy_domain_test::query::paging::PagedQuery>(self, Q, impl core::convert::Into<<Q as alchemy_domain_test::query::Query>::Input>, alchemy_domain_test::query::PageOptions, impl core::iter::traits::collect::IntoIterator<Item = impl alchemy_domain_test::message::Matches<<Q as alchemy_domain_test::query::paging::PagedQuery>::Row>>) -> alchemy_domain_test::Story<R, (), X> where X: alchemy_domain_test::context::bounds::CarriesFor<<Q as alchemy_domain_test::query::Query>::Context, Q>
+pub fn alchemy_domain_test::Story<R, L, X>::read<V: alchemy_domain_test::View>(self, V, &str, impl alchemy_domain_test::message::Matches<<V as alchemy_domain_test::View>::State>) -> alchemy_domain_test::Story<alchemy_domain_test::story::WhiteBox, (), X> where X: alchemy_domain_test::context::bounds::CarriesFor<<V as alchemy_domain_test::View>::Context, V>
+pub fn alchemy_domain_test::Story<R, L, X>::read_none<V: alchemy_domain_test::View>(self, V, &str) -> alchemy_domain_test::Story<alchemy_domain_test::story::WhiteBox, (), X> where X: alchemy_domain_test::context::bounds::CarriesFor<<V as alchemy_domain_test::View>::Context, V>
+pub fn alchemy_domain_test::Story<R, L, X>::read_rejected<V: alchemy_domain_test::View>(self, V, &str) -> alchemy_domain_test::Story<alchemy_domain_test::story::WhiteBox, alchemy_domain_test::story::Read<V>, X> where X: alchemy_domain_test::context::bounds::CarriesFor<<V as alchemy_domain_test::View>::Context, V>
+pub fn alchemy_domain_test::Story<R, L, X>::resource<T: 'static>(self, impl core::ops::function::Fn(&T) -> bool + 'static) -> alchemy_domain_test::Story<alchemy_domain_test::story::WhiteBox, L, X>
+pub fn alchemy_domain_test::Story<R, L, X>::state<A: alchemy_domain_test::Aggregate>(self, &alchemy_domain_test::aggregate::Ref<A>, impl alchemy_domain_test::message::Matches<<A as alchemy_domain_test::Aggregate>::State>) -> alchemy_domain_test::Story<alchemy_domain_test::story::WhiteBox, L, X>
+pub fn alchemy_domain_test::Story<R, L, X>::state_is<A: alchemy_domain_test::Aggregate>(self, &alchemy_domain_test::aggregate::Ref<A>, impl core::ops::function::Fn(&<A as alchemy_domain_test::Aggregate>::State) -> bool + 'static) -> alchemy_domain_test::Story<alchemy_domain_test::story::WhiteBox, L, X>
+pub fn alchemy_domain_test::Story<R, L, X>::streamed<St, I>(self, St, &str, I) -> alchemy_domain_test::Story<alchemy_domain_test::story::WhiteBox, L, X> where St: alchemy_domain_test::stream::Stream, I: core::iter::traits::collect::IntoIterator, <I as core::iter::traits::collect::IntoIterator>::Item: alchemy_domain_test::message::Matches<<St as alchemy_domain_test::stream::Stream>::Event>
+pub fn alchemy_domain_test::Story<R, L, X>::streamed_nothing<St: alchemy_domain_test::stream::Stream>(self, St, &str) -> alchemy_domain_test::Story<alchemy_domain_test::story::WhiteBox, L, X>
+pub fn alchemy_domain_test::Story<R, L, X>::view<V: alchemy_domain_test::View>(self, V, &str, impl alchemy_domain_test::message::Matches<<V as alchemy_domain_test::View>::State>) -> alchemy_domain_test::Story<alchemy_domain_test::story::WhiteBox, L, X>
+pub fn alchemy_domain_test::Story<R, L, X>::view_is<V: alchemy_domain_test::View>(self, V, &str, impl core::ops::function::Fn(&<V as alchemy_domain_test::View>::State) -> bool + 'static) -> alchemy_domain_test::Story<alchemy_domain_test::story::WhiteBox, L, X>
+pub fn alchemy_domain_test::Story<R, L, X>::view_none<V: alchemy_domain_test::View>(self, V, &str) -> alchemy_domain_test::Story<alchemy_domain_test::story::WhiteBox, L, X>
+impl<R, L, X> alchemy_domain_test::Story<R, L, X>
+pub fn alchemy_domain_test::Story<R, L, X>::given<A: alchemy_domain_test::Aggregate>(self, &alchemy_domain_test::aggregate::Ref<A>, impl core::iter::traits::collect::IntoIterator<Item = <A as alchemy_domain_test::Aggregate>::Event>) -> alchemy_domain_test::Story<alchemy_domain_test::story::WhiteBox, L, X>
+pub fn alchemy_domain_test::Story<R, L, X>::then<A: alchemy_domain_test::Aggregate>(self, &alchemy_domain_test::aggregate::Ref<A>, impl alchemy_domain_test::story::expected::IntoExpected<<A as alchemy_domain_test::Aggregate>::Event>) -> alchemy_domain_test::Story<alchemy_domain_test::story::WhiteBox, L, X>
+pub fn alchemy_domain_test::Story<R, L, X>::then_nothing<A: alchemy_domain_test::Aggregate>(self, &alchemy_domain_test::aggregate::Ref<A>) -> alchemy_domain_test::Story<alchemy_domain_test::story::WhiteBox, L, X>
+pub fn alchemy_domain_test::Story<R, L, X>::when<C: alchemy_domain_test::Command>(self, C) -> alchemy_domain_test::Story<R, alchemy_domain_test::story::After<C>, X> where X: alchemy_domain_test::context::bounds::CarriesFor<<C as alchemy_domain_test::Command>::Context, C>
+pub fn alchemy_domain_test::Story<R, L, X>::when_as<C: alchemy_domain_test::Command>(self, impl core::convert::Into<alloc::string::String>, C) -> alchemy_domain_test::Story<alchemy_domain_test::story::WhiteBox, alchemy_domain_test::story::After<C>, X> where X: alchemy_domain_test::context::bounds::CarriesFor<<C as alchemy_domain_test::Command>::Context, C>
+impl<R, L, X> alchemy_domain_test::Story<R, L, X>
+pub fn alchemy_domain_test::Story<R, L, X>::saga<S: alchemy_domain_test::saga::Saga>(self, S, &str, impl core::convert::Into<alchemy_domain_test::saga::SagaExpected<<S as alchemy_domain_test::saga::Saga>::Output, <S as alchemy_domain_test::saga::Saga>::Rejection>>) -> alchemy_domain_test::Story<alchemy_domain_test::story::WhiteBox, L, X>
+pub fn alchemy_domain_test::Story<R, L, X>::signal<S: alchemy_domain_test::saga::Saga, G: alchemy_domain_test::saga::Signal>(self, S, &str, G, impl core::convert::Into<<G as alchemy_domain_test::saga::Signal>::Value>) -> alchemy_domain_test::Story<alchemy_domain_test::story::WhiteBox, L, X>
+pub fn alchemy_domain_test::Story<R, L, X>::start<S: alchemy_domain_test::saga::Saga>(self, S, &str, impl core::convert::Into<<S as alchemy_domain_test::saga::Saga>::Input>) -> alchemy_domain_test::Story<alchemy_domain_test::story::WhiteBox, L, X>
+impl<St: alchemy_domain_test::stream::Stream, R, X> alchemy_domain_test::Story<R, alchemy_domain_test::story::Peeked<St>, X>
+pub fn alchemy_domain_test::Story<R, alchemy_domain_test::story::Peeked<St>, X>::rejected(self, <St as alchemy_domain_test::stream::Stream>::Rejection) -> alchemy_domain_test::Story<R, (), X>
+impl<V: alchemy_domain_test::View, R, X> alchemy_domain_test::Story<R, alchemy_domain_test::story::Read<V>, X>
+pub fn alchemy_domain_test::Story<R, alchemy_domain_test::story::Read<V>, X>::rejected(self, <V as alchemy_domain_test::View>::Rejection) -> alchemy_domain_test::Story<R, (), X>
+impl core::default::Default for alchemy_domain_test::Story
+pub fn alchemy_domain_test::Story::default() -> alchemy_domain_test::Story
+impl<R, L, X> core::clone::Clone for alchemy_domain_test::Story<R, L, X>
+pub fn alchemy_domain_test::Story<R, L, X>::clone(&self) -> Self
+impl<R, L, X> core::fmt::Debug for alchemy_domain_test::Story<R, L, X>
+pub fn alchemy_domain_test::Story<R, L, X>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<R, L, X> core::fmt::Display for alchemy_domain_test::Story<R, L, X>
+pub fn alchemy_domain_test::Story<R, L, X>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct alchemy_domain_test::prelude::Str(_)
+impl alchemy_domain_test::Str
+pub fn alchemy_domain_test::Str::as_str(&self) -> &str
+pub fn alchemy_domain_test::Str::new(&str) -> alchemy_domain_test::Str
+impl alchemy_domain_test::Message for alchemy_domain_test::Str
+pub const alchemy_domain_test::Str::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn alchemy_domain_test::Str::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
+pub fn alchemy_domain_test::Str::tag(&self) -> &'static str
+pub fn alchemy_domain_test::Str::unsealed(&self) -> core::option::Option<&str>
+impl alchemy_domain_test::Symbolic for alchemy_domain_test::Str
+pub fn alchemy_domain_test::Str::allowed(&self) -> bool
+pub fn alchemy_domain_test::Str::fresh(&str) -> Self
+impl alchemy_domain_test::story::Literal<&'static str> for alchemy_domain_test::Str
+pub fn alchemy_domain_test::Str::from_literal(&'static str) -> alchemy_domain_test::Str
+impl core::clone::Clone for alchemy_domain_test::Str
+pub fn alchemy_domain_test::Str::clone(&self) -> Self
+impl core::cmp::Eq for alchemy_domain_test::Str
+impl core::cmp::PartialEq for alchemy_domain_test::Str
+pub fn alchemy_domain_test::Str::eq(&self, &alchemy_domain_test::Str) -> bool
+impl core::cmp::PartialEq<&str> for alchemy_domain_test::Str
+pub fn alchemy_domain_test::Str::eq(&self, &&str) -> bool
+impl core::cmp::PartialEq<str> for alchemy_domain_test::Str
+pub fn alchemy_domain_test::Str::eq(&self, &str) -> bool
+impl core::convert::From<&alchemy_domain_test::Str> for alchemy_domain_test::telemetry::AttributeValue
+pub fn alchemy_domain_test::telemetry::AttributeValue::from(&alchemy_domain_test::Str) -> alchemy_domain_test::telemetry::AttributeValue
+impl core::convert::From<&alchemy_domain_test::Str> for alloc::string::String
+pub fn alloc::string::String::from(&alchemy_domain_test::Str) -> Self
+impl core::convert::From<&str> for alchemy_domain_test::Str
+pub fn alchemy_domain_test::Str::from(&str) -> Self
+impl core::convert::From<alchemy_domain_test::Str> for alchemy_domain_test::telemetry::AttributeValue
+pub fn alchemy_domain_test::telemetry::AttributeValue::from(alchemy_domain_test::Str) -> alchemy_domain_test::telemetry::AttributeValue
+impl core::convert::From<alchemy_domain_test::Str> for alloc::string::String
+pub fn alloc::string::String::from(alchemy_domain_test::Str) -> Self
+impl core::convert::From<alloc::string::String> for alchemy_domain_test::Str
+pub fn alchemy_domain_test::Str::from(alloc::string::String) -> Self
+impl core::default::Default for alchemy_domain_test::Str
+pub fn alchemy_domain_test::Str::default() -> Self
+impl core::fmt::Debug for alchemy_domain_test::Str
+pub fn alchemy_domain_test::Str::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for alchemy_domain_test::Str
+pub fn alchemy_domain_test::Str::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for alchemy_domain_test::Str
+pub fn alchemy_domain_test::Str::hash<H: core::hash::Hasher>(&self, &mut H)
+pub struct alchemy_domain_test::prelude::Timestamp(_)
+impl alchemy_domain_test::Timestamp
+pub fn alchemy_domain_test::Timestamp::from_int(alchemy_domain_test::Int) -> alchemy_domain_test::Timestamp
+pub const fn alchemy_domain_test::Timestamp::from_millis(i64) -> alchemy_domain_test::Timestamp
+pub fn alchemy_domain_test::Timestamp::millis(self) -> i64
+pub fn alchemy_domain_test::Timestamp::parse(&str) -> core::option::Option<alchemy_domain_test::Timestamp>
+pub fn alchemy_domain_test::Timestamp::start_of_day(self) -> alchemy_domain_test::Timestamp
+pub fn alchemy_domain_test::Timestamp::to_iso(self) -> alloc::string::String
+impl alchemy_domain_test::Message for alchemy_domain_test::Timestamp
+pub const alchemy_domain_test::Timestamp::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn alchemy_domain_test::Timestamp::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
+pub fn alchemy_domain_test::Timestamp::tag(&self) -> &'static str
+pub fn alchemy_domain_test::Timestamp::unsealed(&self) -> core::option::Option<&str>
+impl alchemy_domain_test::Symbolic for alchemy_domain_test::Timestamp
+pub fn alchemy_domain_test::Timestamp::allowed(&self) -> bool
+pub fn alchemy_domain_test::Timestamp::fresh(&str) -> Self
+impl alchemy_domain_test::story::Literal<&'static str> for alchemy_domain_test::Timestamp
+pub fn alchemy_domain_test::Timestamp::from_literal(&'static str) -> alchemy_domain_test::Timestamp
+impl core::clone::Clone for alchemy_domain_test::Timestamp
+pub fn alchemy_domain_test::Timestamp::clone(&self) -> Self
+impl core::cmp::Eq for alchemy_domain_test::Timestamp
+impl core::cmp::Ord for alchemy_domain_test::Timestamp
+pub fn alchemy_domain_test::Timestamp::cmp(&self, &alchemy_domain_test::Timestamp) -> core::cmp::Ordering
+impl core::cmp::PartialEq for alchemy_domain_test::Timestamp
+pub fn alchemy_domain_test::Timestamp::eq(&self, &alchemy_domain_test::Timestamp) -> bool
+impl core::cmp::PartialOrd for alchemy_domain_test::Timestamp
+pub fn alchemy_domain_test::Timestamp::ge(&self, &alchemy_domain_test::Timestamp) -> bool
+pub fn alchemy_domain_test::Timestamp::gt(&self, &alchemy_domain_test::Timestamp) -> bool
+pub fn alchemy_domain_test::Timestamp::le(&self, &alchemy_domain_test::Timestamp) -> bool
+pub fn alchemy_domain_test::Timestamp::lt(&self, &alchemy_domain_test::Timestamp) -> bool
+pub fn alchemy_domain_test::Timestamp::partial_cmp(&self, &alchemy_domain_test::Timestamp) -> core::option::Option<core::cmp::Ordering>
+impl core::convert::From<alchemy_domain_test::Timestamp> for alchemy_domain_test::effects::Due
+pub fn alchemy_domain_test::effects::Due::from(alchemy_domain_test::Timestamp) -> alchemy_domain_test::effects::Due
+impl core::convert::From<alchemy_domain_test::Timestamp> for alchemy_domain_test::time::ClockAt
+pub fn alchemy_domain_test::time::ClockAt::from(alchemy_domain_test::Timestamp) -> alchemy_domain_test::time::ClockAt
+impl core::fmt::Debug for alchemy_domain_test::Timestamp
+pub fn alchemy_domain_test::Timestamp::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for alchemy_domain_test::Timestamp
+pub fn alchemy_domain_test::Timestamp::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for alchemy_domain_test::Timestamp
+pub fn alchemy_domain_test::Timestamp::hash<H: core::hash::Hasher>(&self, &mut H)
+impl core::marker::Copy for alchemy_domain_test::Timestamp
+impl core::ops::arith::Add<core::time::Duration> for alchemy_domain_test::Timestamp
+pub type alchemy_domain_test::Timestamp::Output = alchemy_domain_test::Timestamp
+pub fn alchemy_domain_test::Timestamp::add(self, core::time::Duration) -> alchemy_domain_test::Timestamp
+impl core::ops::arith::Sub<core::time::Duration> for alchemy_domain_test::Timestamp
+pub type alchemy_domain_test::Timestamp::Output = alchemy_domain_test::Timestamp
+pub fn alchemy_domain_test::Timestamp::sub(self, core::time::Duration) -> alchemy_domain_test::Timestamp
+pub struct alchemy_domain_test::prelude::Trigger<S: alchemy_domain_test::view::sealed::Source>
+pub alchemy_domain_test::prelude::Trigger::at: alchemy_domain_test::Timestamp
+pub alchemy_domain_test::prelude::Trigger::command_id: alloc::string::String
+pub alchemy_domain_test::prelude::Trigger::correlation_id: alloc::string::String
+pub alchemy_domain_test::prelude::Trigger::event: <S as alchemy_domain_test::view::sealed::Source>::Event
+pub alchemy_domain_test::prelude::Trigger::key: alloc::string::String
+pub alchemy_domain_test::prelude::Trigger::route: core::option::Option<alchemy_domain_test::block::Name>
+pub alchemy_domain_test::prelude::Trigger::seq: u64
+pub alchemy_domain_test::prelude::Trigger::source: alchemy_domain_test::aggregate::Ref<S>
+pub alchemy_domain_test::prelude::Trigger::state: <S as alchemy_domain_test::view::sealed::Source>::State
+impl<S: alchemy_domain_test::view::sealed::Source> core::clone::Clone for alchemy_domain_test::Trigger<S>
+pub fn alchemy_domain_test::Trigger<S>::clone(&self) -> Self
+impl<S: alchemy_domain_test::view::sealed::Source> core::fmt::Debug for alchemy_domain_test::Trigger<S>
+pub fn alchemy_domain_test::Trigger<S>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct alchemy_domain_test::prelude::Verify<Of>
+impl alchemy_domain_test::Verify
+pub fn alchemy_domain_test::Verify::answers<O: alchemy_domain_test::saga::Operation>(self, impl core::iter::traits::collect::IntoIterator<Item = core::result::Result<<O as alchemy_domain_test::saga::Operation>::Output, <O as alchemy_domain_test::saga::Operation>::Error>>) -> Self
+pub fn alchemy_domain_test::Verify::lock(self, impl core::convert::Into<std::path::PathBuf>) -> Self
+pub fn alchemy_domain_test::Verify::lock_mode(self, alchemy_domain_test::verify::LockMode) -> Self
+pub fn alchemy_domain_test::Verify::new(&alchemy_domain_test::InMemory) -> alchemy_domain_test::Verify
+pub fn alchemy_domain_test::Verify::provide<T: alchemy_domain_test::RequestContext>(self, T) -> Self
+pub fn alchemy_domain_test::Verify::require_proved(self, impl core::iter::traits::collect::IntoIterator<Item = alchemy_domain_test::verify::RuleId>) -> Self
+impl alchemy_domain_test::Verify
+pub fn alchemy_domain_test::Verify::driver<D: alchemy_domain_test::driver::Driver>(&D) -> alchemy_domain_test::Verify<alchemy_domain_test::verify::OfDriver<'_, D>>
+impl<'a, D: alchemy_domain_test::driver::Driver, R: alchemy_domain_test::driver::Driver> alchemy_domain_test::Verify<alchemy_domain_test::verify::OfDriver<'a, D, &'a R>>
+pub fn alchemy_domain_test::Verify<alchemy_domain_test::verify::OfDriver<'a, D, &'a R>>::probe<Q: alchemy_domain_test::query::Query>(self, Q, impl core::convert::Into<<Q as alchemy_domain_test::query::Query>::Input>) -> Self
+pub fn alchemy_domain_test::Verify<alchemy_domain_test::verify::OfDriver<'a, D, &'a R>>::probe_page<Q: alchemy_domain_test::query::paging::PagedQuery>(self, Q, impl core::convert::Into<<Q as alchemy_domain_test::query::Query>::Input>, alchemy_domain_test::query::PageOptions) -> Self
+impl<'a, D: alchemy_domain_test::driver::Driver> alchemy_domain_test::Verify<alchemy_domain_test::verify::OfDriver<'a, D>>
+pub fn alchemy_domain_test::Verify<alchemy_domain_test::verify::OfDriver<'a, D>>::conforms_to<R: alchemy_domain_test::driver::Driver>(self, &'a R) -> alchemy_domain_test::Verify<alchemy_domain_test::verify::OfDriver<'a, D, &'a R>>
+impl<D: alchemy_domain_test::driver::Driver, Ref> alchemy_domain_test::Verify<alchemy_domain_test::verify::OfDriver<'_, D, Ref>>
+pub fn alchemy_domain_test::Verify<alchemy_domain_test::verify::OfDriver<'_, D, Ref>>::invariant(self, &str, impl core::ops::async_function::AsyncFn(&mut alchemy_domain_test::story::Probe<'_, alchemy_domain_test::story::AsProvided>) -> core::result::Result<(), alchemy_domain_test::story::Violation> + 'static) -> Self
+pub fn alchemy_domain_test::Verify<alchemy_domain_test::verify::OfDriver<'_, D, Ref>>::provide<T: alchemy_domain_test::RequestContext>(self, T) -> Self
+impl<Of: alchemy_domain_test::verify::search::Verifiable> alchemy_domain_test::Verify<Of>
+pub fn alchemy_domain_test::Verify<Of>::check(self)
+pub fn alchemy_domain_test::Verify<Of>::run(self) -> core::result::Result<alchemy_domain_test::verify::Report, alchemy_domain_test::verify::NotVerified>
+pub async fn alchemy_domain_test::Verify<Of>::run_async(self) -> core::result::Result<alchemy_domain_test::verify::Report, alchemy_domain_test::verify::NotVerified>
+impl<Of> alchemy_domain_test::Verify<Of>
+pub fn alchemy_domain_test::Verify<Of>::budget(self, usize) -> Self
+pub fn alchemy_domain_test::Verify<Of>::commands(self, impl core::iter::traits::collect::IntoIterator<Item = alchemy_domain_test::verify::Action>) -> Self
+pub fn alchemy_domain_test::Verify<Of>::depth(self, usize) -> Self
+pub fn alchemy_domain_test::Verify<Of>::seed(self, u64) -> Self
+pub fn alchemy_domain_test::Verify<Of>::walks(self, usize, usize) -> Self
+impl<Of: core::fmt::Debug> core::fmt::Debug for alchemy_domain_test::Verify<Of>
+pub fn alchemy_domain_test::Verify<Of>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub trait alchemy_domain_test::prelude::Aggregate: alchemy_domain_test::Block + core::marker::Sized + 'static
+pub type alchemy_domain_test::prelude::Aggregate::Commands: alchemy_domain_test::aggregate::list::CommandList<Self>
+pub type alchemy_domain_test::prelude::Aggregate::Event: alchemy_domain_test::Message
+pub type alchemy_domain_test::prelude::Aggregate::State: alchemy_domain_test::Message + core::default::Default
+pub fn alchemy_domain_test::prelude::Aggregate::at(impl core::convert::Into<alloc::string::String>) -> alchemy_domain_test::aggregate::Ref<Self>
+pub fn alchemy_domain_test::prelude::Aggregate::evolve(Self::State, &Self::Event, &alchemy_domain_test::Envelope<'_>) -> Self::State
+pub fn alchemy_domain_test::prelude::Aggregate::invariants() -> alloc::vec::Vec<alchemy_domain_test::Invariant<Self::State>>
+pub fn alchemy_domain_test::prelude::Aggregate::transitions() -> alloc::vec::Vec<alchemy_domain_test::aggregate::Transition<Self>>
+pub trait alchemy_domain_test::prelude::Block
+pub const alchemy_domain_test::prelude::Block::NAME: &'static str
+pub trait alchemy_domain_test::prelude::Command: alchemy_domain_test::Message + alchemy_domain_test::Block
+pub type alchemy_domain_test::prelude::Command::Context: alchemy_domain_test::context::Context
+pub type alchemy_domain_test::prelude::Command::Rejection: alchemy_domain_test::Message
+pub type alchemy_domain_test::prelude::Command::Reply: alchemy_domain_test::Message
+pub trait alchemy_domain_test::prelude::Folds<S: alchemy_domain_test::view::sealed::Source>: alchemy_domain_test::View
+pub fn alchemy_domain_test::prelude::Folds::emit(&alchemy_domain_test::Fold<'_, S>, &Self::State, &Self::State) -> alloc::vec::Vec<Self::Event>
+pub fn alchemy_domain_test::prelude::Folds::fold(Self::State, &alchemy_domain_test::Fold<'_, S>) -> Self::State
+pub fn alchemy_domain_test::prelude::Folds::keys(&alchemy_domain_test::aggregate::Ref<S>, &<S as alchemy_domain_test::view::sealed::Source>::Event, &<S as alchemy_domain_test::view::sealed::Source>::State) -> alloc::vec::Vec<alchemy_domain_test::view::To>
+pub trait alchemy_domain_test::prelude::Handles<C: alchemy_domain_test::Command>: alchemy_domain_test::Aggregate
+pub fn alchemy_domain_test::prelude::Handles::decide(&Self::State, &C, &alchemy_domain_test::Cx<'_, <C as alchemy_domain_test::Command>::Context>) -> core::result::Result<alloc::vec::Vec<Self::Event>, <C as alchemy_domain_test::Command>::Rejection>
+pub fn alchemy_domain_test::prelude::Handles::reply(&Self::State, &C) -> <C as alchemy_domain_test::Command>::Reply
+pub fn alchemy_domain_test::prelude::Handles::target(&C) -> alloc::string::String
+pub trait alchemy_domain_test::prelude::Message: core::clone::Clone + core::fmt::Debug + core::cmp::PartialEq + 'static
+pub const alchemy_domain_test::prelude::Message::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn alchemy_domain_test::prelude::Message::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
+pub fn alchemy_domain_test::prelude::Message::tag(&self) -> &str
+pub fn alchemy_domain_test::prelude::Message::unsealed(&self) -> core::option::Option<&str>
+impl alchemy_domain_test::Message for &'static str
+pub const &'static str::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn &'static str::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
+pub fn &'static str::tag(&self) -> &'static str
+pub fn &'static str::unsealed(&self) -> core::option::Option<&str>
+impl alchemy_domain_test::Message for ()
+pub const ()::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn ()::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
+pub fn ()::tag(&self) -> &'static str
+pub fn ()::unsealed(&self) -> core::option::Option<&str>
+impl alchemy_domain_test::Message for alchemy_domain_test::Int
+pub const alchemy_domain_test::Int::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn alchemy_domain_test::Int::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
+pub fn alchemy_domain_test::Int::tag(&self) -> &'static str
+pub fn alchemy_domain_test::Int::unsealed(&self) -> core::option::Option<&str>
+impl alchemy_domain_test::Message for alchemy_domain_test::Str
+pub const alchemy_domain_test::Str::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn alchemy_domain_test::Str::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
+pub fn alchemy_domain_test::Str::tag(&self) -> &'static str
+pub fn alchemy_domain_test::Str::unsealed(&self) -> core::option::Option<&str>
+impl alchemy_domain_test::Message for alchemy_domain_test::Timestamp
+pub const alchemy_domain_test::Timestamp::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn alchemy_domain_test::Timestamp::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
+pub fn alchemy_domain_test::Timestamp::tag(&self) -> &'static str
+pub fn alchemy_domain_test::Timestamp::unsealed(&self) -> core::option::Option<&str>
+impl alchemy_domain_test::Message for alchemy_domain_test::aggregate::CommandIdReused
+pub const alchemy_domain_test::aggregate::CommandIdReused::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn alchemy_domain_test::aggregate::CommandIdReused::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
+pub fn alchemy_domain_test::aggregate::CommandIdReused::tag(&self) -> &'static str
+pub fn alchemy_domain_test::aggregate::CommandIdReused::unsealed(&self) -> core::option::Option<&str>
+impl alchemy_domain_test::Message for alloc::string::String
+pub const alloc::string::String::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn alloc::string::String::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
+pub fn alloc::string::String::tag(&self) -> &'static str
+pub fn alloc::string::String::unsealed(&self) -> core::option::Option<&str>
+impl alchemy_domain_test::Message for bool
+pub const bool::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn bool::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
+pub fn bool::tag(&self) -> &'static str
+pub fn bool::unsealed(&self) -> core::option::Option<&str>
+impl alchemy_domain_test::Message for char
+pub const char::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn char::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
+pub fn char::tag(&self) -> &'static str
+pub fn char::unsealed(&self) -> core::option::Option<&str>
+impl alchemy_domain_test::Message for core::convert::Infallible
+pub const core::convert::Infallible::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn core::convert::Infallible::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
+pub fn core::convert::Infallible::tag(&self) -> &str
+pub fn core::convert::Infallible::unsealed(&self) -> core::option::Option<&str>
+impl alchemy_domain_test::Message for core::time::Duration
+pub const core::time::Duration::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn core::time::Duration::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
+pub fn core::time::Duration::tag(&self) -> &'static str
+pub fn core::time::Duration::unsealed(&self) -> core::option::Option<&str>
+impl alchemy_domain_test::Message for f32
+pub const f32::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn f32::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
+pub fn f32::tag(&self) -> &'static str
+pub fn f32::unsealed(&self) -> core::option::Option<&str>
+impl alchemy_domain_test::Message for f64
+pub const f64::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn f64::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
+pub fn f64::tag(&self) -> &'static str
+pub fn f64::unsealed(&self) -> core::option::Option<&str>
+impl alchemy_domain_test::Message for i128
+pub const i128::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn i128::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
+pub fn i128::tag(&self) -> &'static str
+pub fn i128::unsealed(&self) -> core::option::Option<&str>
+impl alchemy_domain_test::Message for i16
+pub const i16::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn i16::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
+pub fn i16::tag(&self) -> &'static str
+pub fn i16::unsealed(&self) -> core::option::Option<&str>
+impl alchemy_domain_test::Message for i32
+pub const i32::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn i32::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
+pub fn i32::tag(&self) -> &'static str
+pub fn i32::unsealed(&self) -> core::option::Option<&str>
+impl alchemy_domain_test::Message for i64
+pub const i64::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn i64::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
+pub fn i64::tag(&self) -> &'static str
+pub fn i64::unsealed(&self) -> core::option::Option<&str>
+impl alchemy_domain_test::Message for i8
+pub const i8::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn i8::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
+pub fn i8::tag(&self) -> &'static str
+pub fn i8::unsealed(&self) -> core::option::Option<&str>
+impl alchemy_domain_test::Message for isize
+pub const isize::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn isize::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
+pub fn isize::tag(&self) -> &'static str
+pub fn isize::unsealed(&self) -> core::option::Option<&str>
+impl alchemy_domain_test::Message for u128
+pub const u128::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn u128::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
+pub fn u128::tag(&self) -> &'static str
+pub fn u128::unsealed(&self) -> core::option::Option<&str>
+impl alchemy_domain_test::Message for u16
+pub const u16::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn u16::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
+pub fn u16::tag(&self) -> &'static str
+pub fn u16::unsealed(&self) -> core::option::Option<&str>
+impl alchemy_domain_test::Message for u32
+pub const u32::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn u32::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
+pub fn u32::tag(&self) -> &'static str
+pub fn u32::unsealed(&self) -> core::option::Option<&str>
+impl alchemy_domain_test::Message for u64
+pub const u64::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn u64::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
+pub fn u64::tag(&self) -> &'static str
+pub fn u64::unsealed(&self) -> core::option::Option<&str>
+impl alchemy_domain_test::Message for u8
+pub const u8::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn u8::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
+pub fn u8::tag(&self) -> &'static str
+pub fn u8::unsealed(&self) -> core::option::Option<&str>
+impl alchemy_domain_test::Message for usize
+pub const usize::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn usize::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
+pub fn usize::tag(&self) -> &'static str
+pub fn usize::unsealed(&self) -> core::option::Option<&str>
+impl<A: alchemy_domain_test::Message, B: alchemy_domain_test::Message, C: alchemy_domain_test::Message, D: alchemy_domain_test::Message, E: alchemy_domain_test::Message, F: alchemy_domain_test::Message> alchemy_domain_test::Message for (A, B, C, D, E, F)
+pub const (A, B, C, D, E, F)::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn (A, B, C, D, E, F)::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
+pub fn (A, B, C, D, E, F)::tag(&self) -> &'static str
+pub fn (A, B, C, D, E, F)::unsealed(&self) -> core::option::Option<&str>
+impl<A: alchemy_domain_test::Message, B: alchemy_domain_test::Message, C: alchemy_domain_test::Message, D: alchemy_domain_test::Message, E: alchemy_domain_test::Message> alchemy_domain_test::Message for (A, B, C, D, E)
+pub const (A, B, C, D, E)::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn (A, B, C, D, E)::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
+pub fn (A, B, C, D, E)::tag(&self) -> &'static str
+pub fn (A, B, C, D, E)::unsealed(&self) -> core::option::Option<&str>
+impl<A: alchemy_domain_test::Message, B: alchemy_domain_test::Message, C: alchemy_domain_test::Message, D: alchemy_domain_test::Message> alchemy_domain_test::Message for (A, B, C, D)
+pub const (A, B, C, D)::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn (A, B, C, D)::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
+pub fn (A, B, C, D)::tag(&self) -> &'static str
+pub fn (A, B, C, D)::unsealed(&self) -> core::option::Option<&str>
+impl<A: alchemy_domain_test::Message, B: alchemy_domain_test::Message, C: alchemy_domain_test::Message> alchemy_domain_test::Message for (A, B, C)
+pub const (A, B, C)::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn (A, B, C)::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
+pub fn (A, B, C)::tag(&self) -> &'static str
+pub fn (A, B, C)::unsealed(&self) -> core::option::Option<&str>
+impl<A: alchemy_domain_test::Message, B: alchemy_domain_test::Message> alchemy_domain_test::Message for (A, B)
+pub const (A, B)::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn (A, B)::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
+pub fn (A, B)::tag(&self) -> &'static str
+pub fn (A, B)::unsealed(&self) -> core::option::Option<&str>
+impl<A: alchemy_domain_test::Message> alchemy_domain_test::Message for (A)
+pub const (A)::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn (A)::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
+pub fn (A)::tag(&self) -> &'static str
+pub fn (A)::unsealed(&self) -> core::option::Option<&str>
+impl<K: alchemy_domain_test::Message + core::cmp::Ord, V: alchemy_domain_test::Message> alchemy_domain_test::Message for alloc::collections::btree::map::BTreeMap<K, V>
+pub const alloc::collections::btree::map::BTreeMap<K, V>::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn alloc::collections::btree::map::BTreeMap<K, V>::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
+pub fn alloc::collections::btree::map::BTreeMap<K, V>::tag(&self) -> &'static str
+pub fn alloc::collections::btree::map::BTreeMap<K, V>::unsealed(&self) -> core::option::Option<&str>
+impl<Row: alchemy_domain_test::Message> alchemy_domain_test::Message for alchemy_domain_test::query::Page<Row>
+pub const alchemy_domain_test::query::Page<Row>::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn alchemy_domain_test::query::Page<Row>::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
+pub fn alchemy_domain_test::query::Page<Row>::tag(&self) -> &'static str
+pub fn alchemy_domain_test::query::Page<Row>::unsealed(&self) -> core::option::Option<&str>
+impl<T: alchemy_domain_test::Message, E: alchemy_domain_test::Message> alchemy_domain_test::Message for core::result::Result<T, E>
+pub const core::result::Result<T, E>::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn core::result::Result<T, E>::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
+pub fn core::result::Result<T, E>::tag(&self) -> &'static str
+pub fn core::result::Result<T, E>::unsealed(&self) -> core::option::Option<&str>
+impl<T: alchemy_domain_test::Message> alchemy_domain_test::Message for alchemy_domain_test::Redacted<T>
+pub const alchemy_domain_test::Redacted<T>::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn alchemy_domain_test::Redacted<T>::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
+pub fn alchemy_domain_test::Redacted<T>::tag(&self) -> &str
+pub fn alchemy_domain_test::Redacted<T>::unsealed(&self) -> core::option::Option<&str>
+impl<T: alchemy_domain_test::Message> alchemy_domain_test::Message for alchemy_domain_test::vault::Sealed<T>
+pub const alchemy_domain_test::vault::Sealed<T>::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn alchemy_domain_test::vault::Sealed<T>::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
+pub fn alchemy_domain_test::vault::Sealed<T>::tag(&self) -> &'static str
+pub fn alchemy_domain_test::vault::Sealed<T>::unsealed(&self) -> core::option::Option<&str>
+impl<T: alchemy_domain_test::Message> alchemy_domain_test::Message for alloc::boxed::Box<T>
+pub const alloc::boxed::Box<T>::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn alloc::boxed::Box<T>::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
+pub fn alloc::boxed::Box<T>::tag(&self) -> &str
+pub fn alloc::boxed::Box<T>::unsealed(&self) -> core::option::Option<&str>
+impl<T: alchemy_domain_test::Message> alchemy_domain_test::Message for alloc::vec::Vec<T>
+pub const alloc::vec::Vec<T>::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn alloc::vec::Vec<T>::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
+pub fn alloc::vec::Vec<T>::tag(&self) -> &'static str
+pub fn alloc::vec::Vec<T>::unsealed(&self) -> core::option::Option<&str>
+impl<T: alchemy_domain_test::Message> alchemy_domain_test::Message for core::option::Option<T>
+pub const core::option::Option<T>::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn core::option::Option<T>::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
+pub fn core::option::Option<T>::tag(&self) -> &'static str
+pub fn core::option::Option<T>::unsealed(&self) -> core::option::Option<&str>
+pub trait alchemy_domain_test::prelude::Policy: alchemy_domain_test::Block + core::marker::Sized + 'static + alchemy_domain_test::policy::sealed::ReactsToItsSources
+pub type alchemy_domain_test::prelude::Policy::Sources
+pub trait alchemy_domain_test::prelude::Reacts<S: alchemy_domain_test::view::sealed::Source>: alchemy_domain_test::Policy
+pub fn alchemy_domain_test::prelude::Reacts::keys(&alchemy_domain_test::Trigger<S>) -> alloc::vec::Vec<alchemy_domain_test::view::To>
+pub fn alchemy_domain_test::prelude::Reacts::react(&self, alchemy_domain_test::Effects, alchemy_domain_test::Trigger<S>) -> impl core::future::future::Future<Output = ()>
+pub fn alchemy_domain_test::prelude::Reacts::reacts_to(&<S as alchemy_domain_test::view::sealed::Source>::Event) -> bool
+pub trait alchemy_domain_test::prelude::RequestContext: core::clone::Clone + core::fmt::Debug + 'static
+pub trait alchemy_domain_test::prelude::Symbolic: core::marker::Sized
+pub fn alchemy_domain_test::prelude::Symbolic::allowed(&self) -> bool
+pub fn alchemy_domain_test::prelude::Symbolic::fresh(&str) -> Self
+impl alchemy_domain_test::Symbolic for ()
+pub fn ()::allowed(&self) -> bool
+pub fn ()::fresh(&str) -> Self
+impl alchemy_domain_test::Symbolic for alchemy_domain_test::Int
+pub fn alchemy_domain_test::Int::allowed(&self) -> bool
+pub fn alchemy_domain_test::Int::fresh(&str) -> Self
+impl alchemy_domain_test::Symbolic for alchemy_domain_test::Str
+pub fn alchemy_domain_test::Str::allowed(&self) -> bool
+pub fn alchemy_domain_test::Str::fresh(&str) -> Self
+impl alchemy_domain_test::Symbolic for alchemy_domain_test::Timestamp
+pub fn alchemy_domain_test::Timestamp::allowed(&self) -> bool
+pub fn alchemy_domain_test::Timestamp::fresh(&str) -> Self
+impl alchemy_domain_test::Symbolic for bool
+pub fn bool::allowed(&self) -> bool
+pub fn bool::fresh(&str) -> Self
+impl alchemy_domain_test::Symbolic for core::convert::Infallible
+pub fn core::convert::Infallible::allowed(&self) -> bool
+pub fn core::convert::Infallible::fresh(&str) -> Self
+impl<A: alchemy_domain_test::Symbolic, B: alchemy_domain_test::Symbolic, C: alchemy_domain_test::Symbolic> alchemy_domain_test::Symbolic for (A, B, C)
+pub fn (A, B, C)::allowed(&self) -> bool
+pub fn (A, B, C)::fresh(&str) -> Self
+impl<A: alchemy_domain_test::Symbolic, B: alchemy_domain_test::Symbolic> alchemy_domain_test::Symbolic for (A, B)
+pub fn (A, B)::allowed(&self) -> bool
+pub fn (A, B)::fresh(&str) -> Self
+impl<T: alchemy_domain_test::Symbolic> alchemy_domain_test::Symbolic for alchemy_domain_test::Redacted<T>
+pub fn alchemy_domain_test::Redacted<T>::allowed(&self) -> bool
+pub fn alchemy_domain_test::Redacted<T>::fresh(&str) -> Self
+impl<T: alchemy_domain_test::Symbolic> alchemy_domain_test::Symbolic for alchemy_domain_test::vault::Sealed<T>
+pub fn alchemy_domain_test::vault::Sealed<T>::allowed(&self) -> bool
+pub fn alchemy_domain_test::vault::Sealed<T>::fresh(&str) -> Self
+impl<T: alchemy_domain_test::Symbolic> alchemy_domain_test::Symbolic for alloc::boxed::Box<T>
+pub fn alloc::boxed::Box<T>::allowed(&self) -> bool
+pub fn alloc::boxed::Box<T>::fresh(&str) -> Self
+impl<T: alchemy_domain_test::Symbolic> alchemy_domain_test::Symbolic for alloc::vec::Vec<T>
+pub fn alloc::vec::Vec<T>::allowed(&self) -> bool
+pub fn alloc::vec::Vec<T>::fresh(&str) -> Self
+impl<T: alchemy_domain_test::Symbolic> alchemy_domain_test::Symbolic for core::option::Option<T>
+pub fn core::option::Option<T>::allowed(&self) -> bool
+pub fn core::option::Option<T>::fresh(&str) -> Self
+pub trait alchemy_domain_test::prelude::View: alchemy_domain_test::Block + core::marker::Sized + 'static + alchemy_domain_test::view::sealed::FoldsItsSources
+pub type alchemy_domain_test::prelude::View::Context: alchemy_domain_test::context::Context
+pub type alchemy_domain_test::prelude::View::Event: alchemy_domain_test::Message
+pub type alchemy_domain_test::prelude::View::Rejection: alchemy_domain_test::Message
+pub type alchemy_domain_test::prelude::View::Sources
+pub type alchemy_domain_test::prelude::View::State: alchemy_domain_test::Message + core::default::Default
+pub fn alchemy_domain_test::prelude::View::validated_by<H: alchemy_domain_test::read::Validates<Self>>(self, impl core::ops::function::Fn(&mut alchemy_domain_test::model::Resources) -> H + 'static) -> impl alchemy_domain_test::read::sealed::ViewRegistration
+pub fn alchemy_domain_test::prelude::act<C: alchemy_domain_test::Command>(C) -> alchemy_domain_test::verify::Action
 pub mod alchemy_domain_test::projection
 pub use alchemy_domain_test::projection::Projection
 pub struct alchemy_domain_test::projection::Rewritten<'a, S: alchemy_domain_test::view::sealed::Source>

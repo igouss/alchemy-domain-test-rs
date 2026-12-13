@@ -10,7 +10,7 @@ checks who asks (a service the story provided), then reads, scoped to what the c
 handler may answer several queries: <!-- test: tests/verification/todo/specs.rs::the_event_sourced_todo_list_holds_the_same_stories -->
 
 ```rust
-# use alchemy_domain_test::*;
+# use alchemy_domain_test::prelude::*;
 # use std::convert::Infallible;
 # use bank_domain::{Account, AccountEvent, AccountState, Cents, CurrentActor, ForAccount, Ledger, LedgerRow, LedgerStore, NotYourAccount, Transfer};
 # use alchemy_domain_test::query::{AnswersPages, Ask, PageOptions, Query};

@@ -23,7 +23,7 @@ use std::rc::Rc;
 /// type's unless it says, as its [`Block`].
 ///
 /// ```
-/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::prelude::*;
 /// # use alchemy_domain_test::stream::Stream;
 /// # use bank_domain::{CardEvent, CurrentActor, NotOwner};
 /// #[derive(Debug, Stream)]
@@ -36,7 +36,7 @@ use std::rc::Rc;
 /// It declares its events:
 ///
 /// ```compile_fail
-/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::prelude::*;
 /// # use alchemy_domain_test::stream::Stream;
 /// #[derive(Debug, Stream)]
 /// #[stream(name = "Cards")]
@@ -47,7 +47,7 @@ use std::rc::Rc;
 /// (`context = ()` or `rejection = Infallible` is refused):
 ///
 /// ```compile_fail
-/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::prelude::*;
 /// # use alchemy_domain_test::stream::Stream;
 /// # use std::convert::Infallible;
 /// # use bank_domain::{CardEvent, CurrentActor};
@@ -68,7 +68,7 @@ pub use alchemy_domain_derive::Stream;
 /// one anyone reads, registered as it is:
 ///
 /// ```
-/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::prelude::*;
 /// # use alchemy_domain_test::stream::Stream;
 /// # use std::convert::Infallible;
 /// # use bank_domain::CardEvent;

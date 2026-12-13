@@ -13,7 +13,7 @@ aggregates' states and commands and on its request context, and the prover's tes
 the derive). <!-- test: tests/verify/account.rs::the_account_is_proved_in_the_search --> <!-- test: tests/verify/contact.rs::the_contact_details_are_proved_in_the_search --> `Verify` proves the rules it checks with a prover:
 
 ```rust
-# use alchemy_domain_test::*;
+# use alchemy_domain_test::prelude::*;
 # use bank_domain::*;
 # #[story]
 # fn main() -> Result<(), Box<dyn std::error::Error>> {

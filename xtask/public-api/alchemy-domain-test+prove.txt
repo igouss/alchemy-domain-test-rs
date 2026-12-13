@@ -1,3 +1,6 @@
+pub fn alchemy_domain_test::Verify::deaths(self, alchemy_domain_test::verify::Deaths) -> Self
+pub fn alchemy_domain_test::Verify::prove<A: alchemy_domain_test::Aggregate>(self, alchemy_domain_test::prove::Prove<A>) -> Self where <A as alchemy_domain_test::Aggregate>::State: alchemy_domain_test::Symbolic, <A as alchemy_domain_test::Aggregate>::Commands: alchemy_domain_test::prove::prover::commands::SymbolicCommands<A>
+impl alchemy_domain_test::Verify
 pub mod alchemy_domain_test::prove
 pub enum alchemy_domain_test::prove::Gap
 pub alchemy_domain_test::prove::Gap::Command

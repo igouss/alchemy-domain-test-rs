@@ -23,7 +23,7 @@
 //! ```
 //! use alchemy_domain_test::driver::{App, AppDriver, Asks, Sends};
 //! use alchemy_domain_test::model::Services;
-//! use alchemy_domain_test::*;
+//! use alchemy_domain_test::prelude::*;
 //! use std::convert::Infallible;
 //! use alchemy_domain_test::query::{PageOptions, Query};
 //! use std::collections::BTreeMap;

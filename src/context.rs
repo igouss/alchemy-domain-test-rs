@@ -24,6 +24,7 @@ use std::rc::Rc;
 
 pub(crate) mod request;
 
+use bounds::CarriedBy;
 pub use bounds::Context;
 pub(crate) use bounds::{CarriesFor, Provided};
 
@@ -42,7 +43,7 @@ impl<S: Carrier> Provided for S {
 /// carries itself.
 ///
 /// ```
-/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::prelude::*;
 /// # use alchemy_domain_test::context::{Carrier, Carries};
 /// # use bank_domain::CurrentActor;
 /// #[derive(Clone, Debug)]
@@ -102,9 +103,15 @@ impl<T: RequestContext> Carries<T> for T {
     }
 }
 
-impl<S: Carries<X>, X: Context, W> CarriesFor<X, W> for S {
+impl<S: Provided, X: CarriedBy<S>, W> CarriesFor<X, W> for S {
     fn carried_for(&self) -> Services {
-        self.carried().provide(Services::default())
+        X::carried_by(self).provide(Services::default())
+    }
+}
+
+impl<S: Carries<X>, X: Context> CarriedBy<S> for X {
+    fn carried_by(story: &S) -> X {
+        story.carried()
     }
 }
 
@@ -280,7 +287,7 @@ mod bounds {
     /// one of those: nothing else can be.
     ///
     /// ```compile_fail,E0277
-    /// # use alchemy_domain_test::*;
+    /// # use alchemy_domain_test::prelude::*;
     /// Story::new().provide(5_u32);
     /// ```
     #[diagnostic::on_unimplemented(
@@ -309,6 +316,13 @@ mod bounds {
     pub trait CarriesFor<X: Context, W>: 'static {
         /// Each request context `X` declares, as the story carries it for `W`, provided.
         fn carried_for(&self) -> Services;
+    }
+
+    /// The request contexts `Self` a step declares, as a story that carries `S` carries them: each
+    /// one [`Carries`] gives.
+    pub trait CarriedBy<S>: Context {
+        /// Each request context `Self` declares, as `story` carries it.
+        fn carried_by(story: &S) -> Self;
     }
 
     /// The request contexts a command or a query declares: `()` for none, one

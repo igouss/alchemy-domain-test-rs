@@ -100,7 +100,7 @@ pub struct WhiteBox;
 /// the model does not compile on an application's driver:
 ///
 /// ```compile_fail,E0277
-/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::prelude::*;
 /// # use bank_domain::*;
 /// # use alchemy_domain_test::driver::AppDriver;
 /// # use todo_service::{Storage, TodoApp};

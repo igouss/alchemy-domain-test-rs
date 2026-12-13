@@ -66,7 +66,7 @@ impl ModelBuilder {
     /// client's read through a [`Host`](crate::host::Host).
     ///
     /// ```
-    /// # use alchemy_domain_test::*;
+    /// # use alchemy_domain_test::prelude::*;
     /// # use bank_domain::*;
     /// Model::builder("Bank").aggregate(Account).view(LargeMovements);
     /// Model::builder("Bank").aggregate(Account).view(AccountSummary); // it judges its own reads
@@ -75,7 +75,7 @@ impl ModelBuilder {
     /// A view that guards its reads and judges none of them does not compile:
     ///
     /// ```compile_fail,E0277
-    /// # use alchemy_domain_test::*;
+    /// # use alchemy_domain_test::prelude::*;
     /// # use bank_domain::{Account, CurrentActor, NotOwner};
     /// #[derive(Debug, View)]
     /// #[view(sources(Account), context = CurrentActor, rejection = NotOwner)]
@@ -112,7 +112,7 @@ impl ModelBuilder {
     /// ([`Stream::validated_by`](crate::stream::Stream::validated_by)). One that judges none of them does not compile:
     ///
     /// ```compile_fail,E0277
-    /// # use alchemy_domain_test::*;
+    /// # use alchemy_domain_test::prelude::*;
     /// # use alchemy_domain_test::stream::Stream;
     /// # use bank_domain::{Account, CardEvent, CurrentActor, NotOwner};
     /// #[derive(Debug, Stream)]
@@ -159,7 +159,7 @@ impl ModelBuilder {
     /// A paged query is registered with [`paged_query`](Self::paged_query):
     ///
     /// ```compile_fail,E0277
-    /// # use alchemy_domain_test::*;
+    /// # use alchemy_domain_test::prelude::*;
     /// # use bank_domain::{AccountMovements, LedgerMovements};
     /// Model::builder("Bank").query(AccountMovements, |r| LedgerMovements { store: r.shared() });
     /// ```

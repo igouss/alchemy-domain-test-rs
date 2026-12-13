@@ -31,7 +31,7 @@ use std::rc::Rc;
 /// `writes`; and its `name`, the type's unless it says, as its [`Block`].
 ///
 /// ```
-/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::prelude::*;
 /// # use alchemy_domain_test::projection::{Projection, Projects};
 /// # use alchemy_domain_test::stream::StreamWrites;
 /// # use bank_domain::Account;
@@ -52,7 +52,7 @@ use std::rc::Rc;
 /// Its sources are a list, each a type:
 ///
 /// ```compile_fail
-/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::prelude::*;
 /// # use alchemy_domain_test::projection::Projection;
 /// # use bank_domain::Account;
 /// #[derive(Debug, Projection)]

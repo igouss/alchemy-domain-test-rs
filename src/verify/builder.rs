@@ -66,7 +66,7 @@ impl PartialEq for Action {
 /// one that breaks what it must keep.
 ///
 /// ```
-/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::prelude::*;
 /// # use alchemy_domain_test::vault::Sealed;
 /// # use bank_domain::*;
 /// # use alchemy_domain_test::DefinitionError;

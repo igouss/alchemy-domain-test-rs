@@ -20,7 +20,7 @@ use std::any::TypeId;
 /// each `()`, [`Infallible`](std::convert::Infallible) and `()` unless it says.
 ///
 /// ```
-/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::prelude::*;
 /// # use bank_domain::{CurrentActor, NotOwner};
 /// #[derive(Clone, Debug, PartialEq, Message, Command)]
 /// #[command(context = CurrentActor, rejection = NotOwner, reply = i64)]
@@ -38,7 +38,7 @@ use std::any::TypeId;
 /// The attribute declares nothing else (its name is its tag):
 ///
 /// ```compile_fail
-/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::prelude::*;
 /// #[derive(Clone, Debug, PartialEq, Message, Command)]
 /// #[command(name = "Shut")]
 /// struct Close;
@@ -47,7 +47,7 @@ use std::any::TypeId;
 /// and declares each once:
 ///
 /// ```compile_fail
-/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::prelude::*;
 /// #[derive(Clone, Debug, PartialEq, Message, Command)]
 /// #[command(reply = i64, reply = u64)]
 /// struct Close;
@@ -57,7 +57,7 @@ use std::any::TypeId;
 /// its default (`context = ()` or `rejection = Infallible` is refused):
 ///
 /// ```compile_fail
-/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::prelude::*;
 /// #[derive(Clone, Debug, PartialEq, Message, Command)]
 /// #[command(context = ())]
 /// struct Close;
@@ -66,7 +66,7 @@ use std::any::TypeId;
 /// A command is a struct: an enum's tag is each variant's.
 ///
 /// ```compile_fail
-/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::prelude::*;
 /// #[derive(Clone, Debug, PartialEq, Message, Command)]
 /// enum Close {
 ///     Now,

@@ -41,7 +41,7 @@ use super::sealed::Drives;
 /// step asserts, and a stubbed call left unanswered.
 ///
 /// ```
-/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::prelude::*;
 /// # use bank_domain::*;
 /// # use alchemy_domain_test::DefinitionError;
 /// #[story]

@@ -9,7 +9,7 @@ so views, projections, policies and each aggregate's rules see those events like
 `tests/verification/decisions/`, whose accounts move money with a decision (the example bank moves it with a saga):
 
 ```rust
-# use alchemy_domain_test::*;
+# use alchemy_domain_test::prelude::*;
 # use alchemy_domain_test::decision::{Decision, Slot};
 #
 # #[derive(Clone, Debug, PartialEq, Message)]
@@ -109,7 +109,7 @@ let bank = Model::builder("Bank").aggregate(Account).decision(Transfer).build()?
   events (`events()`, or `events_of(A)`), and the request context the command was sent with (`get::<T>()`): <!-- test: tests/verification/decisions/verifying.rs::a_step_that_breaks_a_decisions_rule_is_found_with_its_story --> <!-- test: tests/verification/decisions/verifying.rs::a_decisions_rule_reads_the_command_its_events_and_its_context -->
 
   ```rust
-  # use alchemy_domain_test::*;
+  # use alchemy_domain_test::prelude::*;
   # use alchemy_domain_test::decision::{Decision, DecisionTransition, Slot};
   #
   # #[derive(Clone, Debug, PartialEq, Message)]

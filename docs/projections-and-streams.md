@@ -7,7 +7,7 @@ policy holds its ports), declares its sources and the streams it writes with its
 `Projects<S>` per source:
 
 ```rust
-# use alchemy_domain_test::*;
+# use alchemy_domain_test::prelude::*;
 # use alchemy_domain_test::aggregate::Ref;
 # use alchemy_domain_test::message::Variants;
 # use alchemy_domain_test::view::To;

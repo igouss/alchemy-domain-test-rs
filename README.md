@@ -11,7 +11,7 @@ Commands ask for a change, the aggregate decides it, and events record what happ
 (`examples/bank`, the `bank-domain` crate the tests run), abridged:
 
 ```rust
-use alchemy_domain_test::*;
+use alchemy_domain_test::prelude::*;
 use std::convert::Infallible;
 # use alchemy_domain_test::DefinitionError;
 # use bank_domain::{Cents, CurrentActor};
@@ -148,7 +148,8 @@ those do, and are symbolic while a prover runs the same code (see [Proving an ag
 the bank's own `Cents`, an `Int` made from a `u32` (`#[symbolic(range = 0..=4_294_967_295)]`), so no command
 carries a negative one and a proof assumes none. <!-- test: tests/account_proof.rs::the_account_is_proved_as_far_as_it_holds --> A domain that is never proved can hold `i64` and `String` as well. <!-- test: tests/verification/decisions/deciding.rs::a_decisions_command_records_on_each_instance_replies_and_rejects -->
 
-`use alchemy_domain_test::*;` brings the crate's root: what a domain crate and its tests write routinely, each
+Glob the prelude, `use alchemy_domain_test::prelude::*;`, or name items from the crate's root and its modules. The
+prelude holds the root's items and none of its modules: what a domain crate and its tests write routinely, each
 trait with its derive, and `#[story]`, which writes a story's literals as their places' types. Everything else has
 one home, a module named for its concept, and is imported from there, a derive with its trait:
 `query::Query`, `stream::{Entry, Stream}`, `story::StoryFailure`, `verify::{Report, RuleId, Standing}`,

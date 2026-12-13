@@ -14,7 +14,7 @@ use std::fmt::Debug;
 /// gives it, under a variant named as Rust names one.
 ///
 /// ```
-/// use alchemy_domain_test::*;
+/// use alchemy_domain_test::prelude::*;
 ///
 /// #[derive(Clone, Debug, PartialEq, Message)]
 /// enum TrialEvent {
@@ -30,7 +30,7 @@ use std::fmt::Debug;
 /// The attribute says nothing else:
 ///
 /// ```compile_fail
-/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::prelude::*;
 /// #[derive(Clone, Debug, PartialEq, Message)]
 /// enum TrialEvent {
 ///     #[message(name = "TrialStarted")]
@@ -41,7 +41,7 @@ use std::fmt::Debug;
 /// and no two variants share a tag:
 ///
 /// ```compile_fail
-/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::prelude::*;
 /// #[derive(Clone, Debug, PartialEq, Message)]
 /// enum TrialEvent {
 ///     #[message(tag = "Converted")]
@@ -53,7 +53,7 @@ use std::fmt::Debug;
 /// and a tag is not empty:
 ///
 /// ```compile_fail
-/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::prelude::*;
 /// #[derive(Clone, Debug, PartialEq, Message)]
 /// #[message(tag = "")]
 /// struct Started;

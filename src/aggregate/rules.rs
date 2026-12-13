@@ -34,7 +34,7 @@ impl<S> Invariant<S> {
 /// was sent with. It is written with [`rule!`](crate::rule).
 ///
 /// ```
-/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::prelude::*;
 /// # use alchemy_domain_test::aggregate::Transition;
 /// # use bank_domain::{Account, AccountState, WithdrawMoney};
 /// let rule = Transition::<Account>::new(

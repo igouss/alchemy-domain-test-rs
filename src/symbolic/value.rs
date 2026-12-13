@@ -12,7 +12,7 @@ use crate::{Int, Redacted, Str};
 /// vary); `allowed` checks both:
 ///
 /// ```
-/// use alchemy_domain_test::*;
+/// use alchemy_domain_test::prelude::*;
 ///
 /// #[derive(Symbolic)]
 /// struct Turn {
@@ -32,7 +32,7 @@ use crate::{Int, Redacted, Str};
 /// A union has no fields to make fresh:
 ///
 /// ```compile_fail
-/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::prelude::*;
 /// #[derive(Symbolic)]
 /// union Bits {
 ///     whole: u64,
@@ -43,7 +43,7 @@ use crate::{Int, Redacted, Str};
 /// `range` and `default` are the attribute's only keys:
 ///
 /// ```compile_fail
-/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::prelude::*;
 /// #[derive(Symbolic)]
 /// struct Turn {
 ///     #[symbolic(min = 1)]
@@ -54,7 +54,7 @@ use crate::{Int, Redacted, Str};
 /// a range is written as one:
 ///
 /// ```compile_fail
-/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::prelude::*;
 /// #[derive(Symbolic)]
 /// struct Turn {
 ///     #[symbolic(range = 5)]
@@ -65,7 +65,7 @@ use crate::{Int, Redacted, Str};
 /// `default` takes no value:
 ///
 /// ```compile_fail
-/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::prelude::*;
 /// #[derive(Symbolic)]
 /// struct Turn {
 ///     #[symbolic(default = 0)]
@@ -76,7 +76,7 @@ use crate::{Int, Redacted, Str};
 /// a field is kept in a range or at its default, not both:
 ///
 /// ```compile_fail
-/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::prelude::*;
 /// #[derive(Symbolic)]
 /// struct Turn {
 ///     #[symbolic(range = 1..=5, default)]
@@ -87,7 +87,7 @@ use crate::{Int, Redacted, Str};
 /// and the attribute keeps a field, not a variant:
 ///
 /// ```compile_fail
-/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::prelude::*;
 /// #[derive(Symbolic)]
 /// enum Turn {
 ///     #[symbolic(default)]
@@ -99,7 +99,7 @@ use crate::{Int, Redacted, Str};
 /// nor a type:
 ///
 /// ```compile_fail
-/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::prelude::*;
 /// #[derive(Symbolic)]
 /// #[symbolic(default)]
 /// struct Turn {

@@ -20,7 +20,7 @@ use std::rc::Rc;
 /// says, as its [`Block`].
 ///
 /// ```
-/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::prelude::*;
 /// # use bank_domain::Account;
 /// /// How many times each account's balance moved.
 /// #[derive(Debug, View)]
@@ -39,7 +39,7 @@ use std::rc::Rc;
 /// Its sources are a list, each a type:
 ///
 /// ```compile_fail
-/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::prelude::*;
 /// # use bank_domain::Account;
 /// #[derive(Debug, View)]
 /// #[view(state = u32, sources = Account)]
@@ -50,7 +50,7 @@ use std::rc::Rc;
 /// would read as a guard (`context = ()` or `rejection = Infallible` is refused):
 ///
 /// ```compile_fail
-/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::prelude::*;
 /// # use bank_domain::Account;
 /// #[derive(Debug, View)]
 /// #[view(sources(Account), context = ())]
@@ -80,7 +80,7 @@ pub use alchemy_domain_derive::View;
 /// reads, registered as it is:
 ///
 /// ```
-/// # use alchemy_domain_test::*;
+/// # use alchemy_domain_test::prelude::*;
 /// # use std::convert::Infallible;
 /// # use bank_domain::Account;
 /// /// How many events each account recorded.

@@ -8,7 +8,7 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
 
 ### API
 
-- The crate's root holds the vocabulary a domain and its tests write (`Aggregate`, `Command`, `Handles`, `Cx`, `View`, `Policy`, `Model`, `Story`, `#[story]`, `InMemory`, `Verify`, ..): `use alchemy_domain_test::*;` brings it.
+- The crate's root holds the vocabulary a domain and its tests write (`Aggregate`, `Command`, `Handles`, `Cx`, `View`, `Policy`, `Model`, `Story`, `#[story]`, `InMemory`, `Verify`, ..); `use alchemy_domain_test::prelude::*;` brings it, and none of the modules.
 - Everything else has one home, a module named for its concept (`query`, `stream`, `saga`, `verify`, `model`, ..), and every public item has one path.
 - A derive comes with its trait: `Message`, `Symbolic`, `Block`, `Command`, `View` and `Policy` at the root, `query::Query`, `projection::Projection`, `stream::Stream`, `saga::{Saga, Signal}` in their modules.
 - What a user's helper names in its signature is nameable (`context::{Carries, Context}`, `read::Validates`, `model::Instance`); the erased layer, the symbolic backend and the prover's interface to `Verify` are not public.

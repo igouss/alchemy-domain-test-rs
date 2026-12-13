@@ -14,7 +14,7 @@
 //! is not judged, as upstream judges only a client's read through an Api.
 //!
 //! ```
-//! # use alchemy_domain_test::*;
+//! # use alchemy_domain_test::prelude::*;
 //! # use alchemy_domain_test::read::{ReadRequest, Validates};
 //! # use bank_domain::*;
 //! /// Owners and agents read a summary.
