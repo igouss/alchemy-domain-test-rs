@@ -89,7 +89,7 @@ impl<R, L, X> Story<R, L, X> {
     /// The next events committed on a stream, since the last `then` or
     /// `given` on it. Events listed one after another must commit in that
     /// order; wrap events whose order the model does not define in [`any_order`](crate::story::any_order),
-    /// and list them beside other events in a tuple (see [`IntoExpected`]).
+    /// and list them beside other events in a tuple.
     pub fn then<A: Aggregate>(
         self,
         instance: &Ref<A>,

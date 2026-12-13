@@ -112,7 +112,7 @@ impl<R, L, X> Story<R, L, X> {
     /// A story that needs several request contexts provides them as one
     /// value: their tuple, or a value of its own that carries each (see
     /// [`Carrier`](crate::context::Carrier)). A step that declares none is
-    /// sent with what `carrier` is of itself (see [`Provided`]).
+    /// sent with what `carrier` is of itself.
     pub fn provide<T: Provided>(self, carrier: T) -> Story<R, L, T> {
         let carrier = Rc::new(carrier);
         let shown = format!("{carrier:?}");

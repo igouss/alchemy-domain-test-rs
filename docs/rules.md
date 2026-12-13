@@ -96,7 +96,7 @@ it is past `t` already. <!-- test: tests/verification/todo/conformance.rs::the_s
 
 A relation (upstream's `Domain.Relation`) is a rule about one instance of each aggregate it names, true of every
 choice of them, no two the same: `.relation("ASeatedMemberHoldsTheirSeat", (Member, Seat), rule!(|(member, seat)| ..))`,
-each an `Instance` with its `id()` and `state` (an aggregate named twice is two instances of it). <!-- test: tests/verification/relations.rs::an_aggregate_named_twice_is_two_instances_of_it --> A model
+each an instance with its `id()` and `state` (an aggregate named twice is two instances of it). <!-- test: tests/verification/relations.rs::an_aggregate_named_twice_is_two_instances_of_it --> A model
 defined at run time names the aggregates (`ModelSpec::relation(name, ["Member", "Seat"], ..)`). `Verify` checks
 it whenever the model has settled (nothing is left to react), as a model's `.invariant(..)`; its report kind is `relation`, and it is never proved (see "What is
 not ported"). <!-- test: tests/verification/upstream/relation/mod.rs::a_relation_is_checked_and_asking_for_it_to_be_proved_fails --> A relation over an aggregate the model lacks is refused when the model is built. <!-- test: tests/verification/relations.rs::a_relation_over_an_aggregate_the_model_lacks_is_refused -->

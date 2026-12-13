@@ -95,8 +95,9 @@ fn find(s: &[char], word: &str, from: usize) -> Option<usize> {
 }
 
 /// The line with what does not name a type its user is handed blanked out: its `where` clause,
-/// a projection's trait (`<T as Trait>`), an `impl`'s generics, a declaration's generics, and a
-/// trait's supertraits.
+/// a projection's trait (`<T as Trait>`), the trait of an `impl Trait` and each bound after a
+/// `+`, an `impl`'s generics, a declaration's generics, a trait's supertraits and an associated
+/// type's bounds.
 fn masked(line: &str, root: &str) -> Vec<char> {
     let text = declaration(line);
     let mut s: Vec<char> = text.chars().collect();
@@ -111,6 +112,17 @@ fn masked(line: &str, root: &str) -> Vec<char> {
             .unwrap_or(s.len());
         s[start..end].fill(' ');
         from = end;
+    }
+    for bound in [format!(" impl {root}::"), format!("(impl {root}::"), format!("+ {root}::")] {
+        let mut from = 0;
+        while let Some(start) = find(&s, &bound, from) {
+            let path = start + bound.len() - root.len() - 2;
+            let end = (path..s.len())
+                .find(|&j| !(s[j].is_alphanumeric() || s[j] == '_' || s[j] == ':'))
+                .unwrap_or(s.len());
+            s[path..end].fill(' ');
+            from = end;
+        }
     }
     if text.starts_with("impl<") {
         let end = closing(&s, 4);
@@ -147,7 +159,8 @@ fn masked(line: &str, root: &str) -> Vec<char> {
             }
             j += 1;
         }
-        if item(line).is_some_and(|(kind, _)| kind == "trait") && s.get(end) == Some(&':') {
+        let bounded = item(line).is_some_and(|(kind, _)| matches!(kind, "trait" | "type"));
+        if bounded && s.get(end) == Some(&':') {
             s[end..].fill(' ');
         }
     }
@@ -195,17 +208,25 @@ pub fn a::host::Rejection::of<T: a::engine::Seal>(&self) -> a::host::SendError w
 impl<T: a::engine::Seal> core::clone::Clone for a::host::Rejection
 pub trait a::host::Reads: a::engine::Seal
 pub fn a::host::Reads::read(&self) -> <Self as a::engine::Seal>::Out
+pub type a::host::Reads::Keys: a::engine::Keys
+pub fn a::host::Rejection::with(&self, impl a::engine::Into<a::host::Rejection> + a::engine::Send) -> impl a::engine::Shown
+pub fn a::host::Rejection::boxed(&self) -> alloc::boxed::Box<dyn a::engine::Shown>
 ";
 
     #[test]
     fn a_path_through_a_module_that_is_not_public_is_unnameable() {
         let found = unnameable(LISTING, "a");
-        assert_eq!(found, BTreeMap::from([("a::engine::fault::Fault".to_string(), 1)]));
+        let found_once = |path: &str| (path.to_string(), 1);
+        assert_eq!(
+            found,
+            BTreeMap::from([found_once("a::engine::Shown"), found_once("a::engine::fault::Fault")])
+        );
     }
 
     #[test]
-    fn generics_bounds_projections_and_supertraits_name_nothing_a_user_is_handed() {
-        let listing = LISTING.replace("a::engine::fault::Fault", "a::host::Rejection");
+    fn generics_bounds_impl_traits_projections_and_supertraits_name_nothing_a_user_is_handed() {
+        let listing = (LISTING.replace("a::engine::fault::Fault", "a::host::Rejection"))
+            .replace("dyn a::engine::Shown", "dyn a::host::Reads");
         assert_eq!(unnameable(&listing, "a"), BTreeMap::new());
     }
 }

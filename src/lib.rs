@@ -25,15 +25,15 @@
 //! |---|---|
 //! | [`block`] | what every block of a model is, named by its type: `Block` |
 //! | [`aggregate`] | aggregates and the commands they decide: `Aggregate`, `Handles`, `Command`, `Cx`, `Envelope`, rules |
-//! | [`context`] | what a command or a query is sent with, such as who sends it: `RequestContext`, `Context` |
-//! | [`decision`] | commands decided against several instances at once: `Decision`, `Reads`, `Slot` |
+//! | [`context`] | what a command or a query is sent with, such as who sends it: `RequestContext`, `Carrier`, `Carries` |
+//! | [`decision`] | commands decided against several instances at once: `Decision`, `Slot` |
 //! | [`view`] | read models keyed by what they are about: `View`, `Folds`, `Emitted` |
 //! | [`policy`] | "whenever this happens, do that": `Policy`, `Reacts`, `Trigger` |
 //! | [`saga`] | processes with steps and waits, and external systems: `Saga`, `Run`, `Signal`, `Operation` |
 //! | [`effects`] | what policies and sagas do: `Effects`, schedules, `all` / `join` / `race` |
 //! | [`projection`] | projections, which consume events into a store they own: `Projection`, `Projects` |
 //! | [`stream`] | keyed, append-only logs a projection writes and clients read: `Stream`, `Entry`, `StreamWrites` |
-//! | [`query`] | questions answered from a projection's store: `Query`, `Answers`, `AnswersPages`, `PagedQuery` |
+//! | [`query`] | questions answered from a projection's store: `Query`, `Answers`, `AnswersPages`, `Page` |
 //! | [`read`] | who reads a view or a stream: `Validates`, `ReadRequest` |
 //! | [`rewrite`] | rewrites and compactions of recorded events |
 //! | [`model`] | the model and its declaration: `Model`, `ModelBuilder`, `World`, `Resources`, `Services`, definition errors |

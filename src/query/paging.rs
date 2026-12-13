@@ -4,25 +4,21 @@ use super::{Page, Query};
 use crate::message::Message;
 use std::marker::PhantomData;
 
-/// A query's [`Paging`](Query::Paging): [`Unpaged`] or [`Paged`], and nothing else.
-pub trait Paging: Sealed + 'static {}
+/// A query's [`Paging`](Query::Paging): [`Unpaged`] or [`Paged`], and nothing else, as no other
+/// crate names it.
+pub trait Paging: 'static {}
 
-/// The [`Paging`] of a query that answers one result.
+/// The `Paging` of a query that answers one result.
 #[derive(Debug)]
 pub enum Unpaged {}
 
-/// The [`Paging`] of a query that answers a [`Page`] of `Row`s at a time (upstream's
+/// The `Paging` of a query that answers a [`Page`] of `Row`s at a time (upstream's
 /// `paged: true`). Its `Output` is `Page<Row>`.
 #[derive(Debug)]
 pub struct Paged<Row>(PhantomData<fn() -> Row>);
 
 impl Paging for Unpaged {}
 impl<Row: Message> Paging for Paged<Row> {}
-
-/// Keeps [`Paging`] to the two kinds above.
-pub trait Sealed {}
-impl Sealed for Unpaged {}
-impl<Row> Sealed for Paged<Row> {}
 
 /// A query that answers one result, its [`Paging`](Query::Paging) [`Unpaged`]: an
 /// [`Answers`](super::Answers) handler answers it in a model. Every such query is one: there is

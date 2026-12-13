@@ -76,9 +76,8 @@ itself (`.query(KnownAccounts, |_| KnownAccounts)`). <!-- test: tests/history/re
   when the caller does not say), and answers `Page { entries, cursor }` (`cursor: None` on the last page). <!-- test: tests/bank/queries.rs::pages_by_cursor_and_clamps_take_to_the_declared_maximum --> <!-- test: tests/stories/specs/both.rs::the_event_sourced_bank_holds_the_same_stories -->
 - Page sizes are an option of the implementation, as upstream's `toLayer(build, { take })`: its handler's
   `DEFAULT_TAKE` and `MAX_TAKE`, upstream's 50 and 500 unless it says. <!-- test: tests/bank/queries.rs::a_paged_query_takes_its_page_sizes_from_its_handler --> Upstream declares `paged`; here the
-  declaration does too, by its `rows` (`#[query(rows = LedgerRow)]`): it answers a `Page<LedgerRow>`, and is a
-  `PagedQuery`, which an `AnswersPages` handler registered with `paged_query(Q, make)` answers a page at a
-  time. <!-- test: tests/bank/queries.rs::pages_by_cursor_and_clamps_take_to_the_declared_maximum --> Only that
+  declaration does too, by its `rows` (`#[query(rows = LedgerRow)]`): it answers a `Page<LedgerRow>`, which an
+  `AnswersPages` handler registered with `paged_query(Q, make)` answers a page at a time. <!-- test: tests/bank/queries.rs::pages_by_cursor_and_clamps_take_to_the_declared_maximum --> Only that
   handler answers it in a model: registered with `query(Q, make)`, it does not compile (`AccountMovements is a
   paged query: register it with paged_query, and answer it with AnswersPages`). <!-- test: src/model/builder.rs - model::builder::ModelBuilder::query (compile fail) -->
 - Asked by a story without the request context it declares, a query does not compile (`AccountMovements` needs

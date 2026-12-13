@@ -7,7 +7,7 @@
 //! command sent without one it declares dies before it is decided.
 //!
 //! A [`Story`](crate::story::Story) says in its type what it carries: what
-//! its last `provide` gave it, a [`Provided`] value. A step that sends, asks
+//! its last `provide` gave it. A step that sends, asks
 //! or reads what declares a context compiles only after a `provide` of a
 //! value that [`Carries`] it, as upstream's type checker refuses a story that
 //! does not provide it, and the step takes the context from that value
@@ -18,9 +18,10 @@ use crate::block::Name;
 use crate::dynamic::Key;
 use crate::message::{Defect, short_type_name};
 use crate::model::Services;
-use crate::symbolic::Symbolic;
 use std::fmt;
 use std::rc::Rc;
+
+pub(crate) use bounds::{CarriesFor, Context, Provided};
 
 /// A type a request carries as its context, such as the current actor
 /// (upstream's `Domain.RequestContext`): `impl RequestContext for CurrentActor {}`.
@@ -28,34 +29,6 @@ use std::rc::Rc;
 /// provides it to the commands it sends. It is a value, cloned into each
 /// request that is sent with it.
 pub trait RequestContext: Clone + fmt::Debug + 'static {}
-
-/// What a story provides, and carries from then on (see [`Story::provide`](crate::story::Story::provide)):
-/// one [`RequestContext`], a tuple of up to four, which carries itself, or a
-/// [`Carrier`] of the application's that carries several. Every one is
-/// one of those: nothing else can be.
-///
-/// ```compile_fail,E0277
-/// # use alchemy_domain_test::prelude::*;
-/// Story::new().provide(5_u32);
-/// ```
-#[diagnostic::on_unimplemented(
-    message = "`{Self}` is not a request context",
-    label = "a story provides a request context, a tuple of them, or a value that carries several",
-    note = "implement `RequestContext` for it; a value that carries several request contexts implements `Carrier`, and `Carries` for each"
-)]
-pub trait Provided: sealed::Provided + fmt::Debug + 'static {
-    /// `services`, with what it provides of itself to a step that declares
-    /// no request context: a request context itself, each of a tuple's, and
-    /// a [`Carrier`] of several under its own type, which no command declares.
-    fn contexts(self: Rc<Self>, services: Services) -> Services;
-}
-
-/// Only this crate's impls make a [`Provided`]: a value's contexts are never written by hand.
-mod sealed {
-    pub trait Provided {}
-}
-
-impl<S: Carrier> sealed::Provided for S {}
 
 impl<S: Carrier> Provided for S {
     fn contexts(self: Rc<Self>, services: Services) -> Services {
@@ -130,22 +103,6 @@ impl<T: RequestContext> Carries<T> for T {
     }
 }
 
-/// What a story's step that sends, asks or reads `W` needs: that the
-/// story carries `X`, what `W` declares. Every story that [`Carries`]
-/// `X` has it, and one whose `provide_with` computes `X` at each `when` has
-/// it for a command (see [`Computed`]). A dynamic check's probe has it for
-/// every `X`, and asks with what the run provided (see
-/// [`AsProvided`](crate::story::AsProvided)).
-#[diagnostic::on_unimplemented(
-    message = "`{W}` needs `.provide({X})` before it",
-    label = "sent, asked or read by a story that does not carry `{X}`",
-    note = "a story carries what its last `.provide(..)` gave it: provide a `{X}`, or a value that carries it, before this step"
-)]
-pub trait CarriesFor<X: Context, W>: 'static {
-    /// Each request context `X` declares, as the story carries it for `W`, provided.
-    fn carried_for(&self) -> Services;
-}
-
 impl<S: Carries<X>, X: Context, W> CarriesFor<X, W> for S {
     fn carried_for(&self) -> Services {
         self.carried().provide(Services::default())
@@ -169,33 +126,6 @@ impl<T: RequestContext, W: 'static> CarriesFor<(), W> for Computed<T> {
     fn carried_for(&self) -> Services {
         Services::default()
     }
-}
-
-/// The request contexts a command or a query declares: `()` for none, one
-/// [`RequestContext`], or a tuple of up to four. What its middleware
-/// `provides`, in upstream's terms.
-#[diagnostic::on_unimplemented(
-    message = "`{Self}` is not a list of request contexts",
-    note = "a context is `()`, one type that implements `RequestContext`, or a tuple of up to four of them"
-)]
-pub trait Context: 'static {
-    /// How a handler reads them: `()`, `&T`, or a tuple of references.
-    type Ref<'a>: Copy;
-
-    /// Each one, in the order declared.
-    fn declared() -> Vec<ContextKey>;
-
-    /// Each one, read from the services provided; or the first that is not.
-    ///
-    /// # Errors
-    /// The first request context the services lack.
-    fn read(services: &Services) -> Result<Self::Ref<'_>, ContextKey>;
-
-    /// `services`, with each one provided.
-    fn provide(&self, services: Services) -> Services;
-
-    /// Each one, as a handler reads it.
-    fn refs(&self) -> Self::Ref<'_>;
 }
 
 /// A request context a command or a query declares: the key it is provided
@@ -307,8 +237,6 @@ macro_rules! tuple_context {
             }
         }
 
-        impl<$($t: RequestContext),+> sealed::Provided for ($($t,)+) {}
-
         impl<$($t: RequestContext),+> Provided for ($($t,)+) {
             fn contexts(self: Rc<Self>, services: Services) -> Services {
                 Context::provide(&*self, services)
@@ -326,16 +254,6 @@ macro_rules! tuple_context {
                 ($(Carries::<$t>::carried(self),)+)
             }
         }
-
-        impl<$($t: RequestContext + Symbolic),+> SymbolicContext for ($($t,)+) {
-            fn each<V: EachSymbolicContext>(visitor: &mut V) {
-                $(visitor.context::<$t>();)+
-            }
-
-            fn fresh(make: &mut impl MakeContext) -> Self {
-                ($(make.make::<$t>(),)+)
-            }
-        }
     };
 }
 
@@ -343,44 +261,75 @@ tuple_context!((A, a), (B, b));
 tuple_context!((A, a), (B, b), (C, c));
 tuple_context!((A, a), (B, b), (C, c), (D, d));
 
-/// A [`Context`] whose every request context is [`Symbolic`]: what a
-/// prover makes fresh for each command that declares it.
-#[diagnostic::on_unimplemented(
-    message = "the request contexts `{Self}` are not all `Symbolic`",
-    note = "a proof sends each command with any value of each request context it declares: derive `Symbolic` for each"
-)]
-pub trait SymbolicContext: Context + Sized {
-    /// Hand each request context to `visitor`, in the order declared.
-    fn each<V: EachSymbolicContext>(visitor: &mut V);
+/// The bounds a story's steps and a command's declaration are checked by, which no user names:
+/// what a story provides, what a step needs it to carry, what a command declares, and what a
+/// proof makes of it.
+mod bounds {
+    use super::{ContextKey, Services};
+    use std::fmt;
+    use std::rc::Rc;
 
-    /// Each request context, made by `make`, in the order declared.
-    fn fresh(make: &mut impl MakeContext) -> Self;
-}
-
-/// What a [`SymbolicContext`] hands each of its request contexts to.
-pub trait EachSymbolicContext {
-    /// Take `T`, the next request context declared, in the order declared.
-    fn context<T: RequestContext + Symbolic>(&mut self);
-}
-
-/// What makes each request context of a [`SymbolicContext`] fresh.
-pub trait MakeContext {
-    /// A value of `T` to send a command with: a prover makes a fresh symbolic one.
-    fn make<T: RequestContext + Symbolic>(&mut self) -> T;
-}
-
-impl SymbolicContext for () {
-    fn each<V: EachSymbolicContext>(_: &mut V) {}
-
-    fn fresh(_: &mut impl MakeContext) {}
-}
-
-impl<T: RequestContext + Symbolic> SymbolicContext for T {
-    fn each<V: EachSymbolicContext>(visitor: &mut V) {
-        visitor.context::<T>();
+    /// What a story provides, and carries from then on (see [`Story::provide`](crate::story::Story::provide)):
+    /// one [`RequestContext`], a tuple of up to four, which carries itself, or a
+    /// [`Carrier`] of the application's that carries several. Every one is
+    /// one of those: nothing else can be.
+    ///
+    /// ```compile_fail,E0277
+    /// # use alchemy_domain_test::prelude::*;
+    /// Story::new().provide(5_u32);
+    /// ```
+    #[diagnostic::on_unimplemented(
+        message = "`{Self}` is not a request context",
+        label = "a story provides a request context, a tuple of them, or a value that carries several",
+        note = "implement `RequestContext` for it; a value that carries several request contexts implements `Carrier`, and `Carries` for each"
+    )]
+    pub trait Provided: fmt::Debug + 'static {
+        /// `services`, with what it provides of itself to a step that declares
+        /// no request context: a request context itself, each of a tuple's, and
+        /// a [`Carrier`] of several under its own type, which no command declares.
+        fn contexts(self: Rc<Self>, services: Services) -> Services;
     }
 
-    fn fresh(make: &mut impl MakeContext) -> T {
-        make.make()
+    /// What a story's step that sends, asks or reads `W` needs: that the
+    /// story carries `X`, what `W` declares. Every story that [`Carries`]
+    /// `X` has it, and one whose `provide_with` computes `X` at each `when` has
+    /// it for a command (see [`Computed`]). A dynamic check's probe has it for
+    /// every `X`, and asks with what the run provided (see
+    /// [`AsProvided`](crate::story::AsProvided)).
+    #[diagnostic::on_unimplemented(
+        message = "`{W}` needs `.provide({X})` before it",
+        label = "sent, asked or read by a story that does not carry `{X}`",
+        note = "a story carries what its last `.provide(..)` gave it: provide a `{X}`, or a value that carries it, before this step"
+    )]
+    pub trait CarriesFor<X: Context, W>: 'static {
+        /// Each request context `X` declares, as the story carries it for `W`, provided.
+        fn carried_for(&self) -> Services;
+    }
+
+    /// The request contexts a command or a query declares: `()` for none, one
+    /// [`RequestContext`], or a tuple of up to four. What its middleware
+    /// `provides`, in upstream's terms.
+    #[diagnostic::on_unimplemented(
+        message = "`{Self}` is not a list of request contexts",
+        note = "a context is `()`, one type that implements `RequestContext`, or a tuple of up to four of them"
+    )]
+    pub trait Context: 'static {
+        /// How a handler reads them: `()`, `&T`, or a tuple of references.
+        type Ref<'a>: Copy;
+
+        /// Each one, in the order declared.
+        fn declared() -> Vec<ContextKey>;
+
+        /// Each one, read from the services provided; or the first that is not.
+        ///
+        /// # Errors
+        /// The first request context the services lack.
+        fn read(services: &Services) -> Result<Self::Ref<'_>, ContextKey>;
+
+        /// `services`, with each one provided.
+        fn provide(&self, services: Services) -> Services;
+
+        /// Each one, as a handler reads it.
+        fn refs(&self) -> Self::Ref<'_>;
     }
 }

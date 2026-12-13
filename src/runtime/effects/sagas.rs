@@ -208,7 +208,7 @@ impl Effects {
     ///
     /// # Errors
     /// `Interrupted`: the saga run it waits in is interrupted first.
-    pub async fn sleep_for(&self, duration: Duration) -> Result<(), Interrupted> {
+    pub(crate) async fn sleep_for(&self, duration: Duration) -> Result<(), Interrupted> {
         let deadline = self.rt.now().saturating_add(duration);
         while self.rt.now() < deadline {
             self.interruption()?;

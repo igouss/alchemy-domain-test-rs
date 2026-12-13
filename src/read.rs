@@ -233,23 +233,34 @@ pub(crate) mod sealed {
     pub trait LowersStream {
         fn lower(self) -> StreamSpec;
     }
+
+    /// What [`ModelBuilder::view`](crate::model::ModelBuilder::view) registers:
+    /// a view that judges its own reads (`.view(AccountSummary)`), as every
+    /// view that guards nothing does (`.view(LargeMovements)`), or a view with
+    /// its validator (`.view(V.validated_by(make))`).
+    /// A view that guards its reads (its `Context` or its `Rejection` is not
+    /// `()` or `Infallible`) is registered only with a validator.
+    #[diagnostic::on_unimplemented(
+        message = "`{Self}` is not a view a model registers as it is",
+        label = "a view that guards its reads is registered with its validator",
+        note = "a view that declares a `context` or a `rejection` judges its own reads (`impl Validates<{Self}> for {Self}`), or comes with its validator: `.view({Self}.validated_by(make))`"
+    )]
+    pub trait ViewRegistration: LowersView {}
+
+    /// What [`ModelBuilder::stream`](crate::model::ModelBuilder::stream)
+    /// registers: a stream that judges its own reads (`.stream(AccountCard)`),
+    /// as every stream that guards nothing does, or a stream with its validator,
+    /// as `ViewRegistration` is a view's.
+    #[diagnostic::on_unimplemented(
+        message = "`{Self}` is not a stream a model registers as it is",
+        label = "a stream that guards its reads is registered with its validator",
+        note = "a stream that declares a `context` or a `rejection` judges its own reads (`impl Validates<Entry<{Self}>> for {Self}`), or comes with its validator: `.stream({Self}.validated_by(make))`"
+    )]
+    pub trait StreamRegistration: LowersStream {}
 }
 
-/// What [`ModelBuilder::view`](crate::model::ModelBuilder::view) registers:
-/// a view that judges its own reads (`.view(AccountSummary)`), as every
-/// view that guards nothing does (`.view(LargeMovements)`), or a view with
-/// its validator (`.view(V.validated_by(make))`).
-/// A view that guards its reads (its `Context` or its `Rejection` is not
-/// `()` or `Infallible`) is registered only with a validator.
-#[diagnostic::on_unimplemented(
-    message = "`{Self}` is not a view a model registers as it is",
-    label = "a view that guards its reads is registered with its validator",
-    note = "a view that declares a `context` or a `rejection` judges its own reads (`impl Validates<{Self}> for {Self}`), or comes with its validator: `.view({Self}.validated_by(make))`"
-)]
-pub trait ViewRegistration: sealed::LowersView {}
-
 #[diagnostic::do_not_recommend]
-impl<T: sealed::LowersView> ViewRegistration for T {}
+impl<T: sealed::LowersView> sealed::ViewRegistration for T {}
 
 /// A view that judges its own reads, the one value every run shares: one
 /// that guards nothing has no validator to run, as upstream runs none for a
@@ -268,19 +279,8 @@ impl<V: View> sealed::LowersView for Validated<V, Val> {
     }
 }
 
-/// What [`ModelBuilder::stream`](crate::model::ModelBuilder::stream)
-/// registers: a stream that judges its own reads (`.stream(AccountCard)`),
-/// as every stream that guards nothing does, or a stream with its validator,
-/// as [`ViewRegistration`] is a view's.
-#[diagnostic::on_unimplemented(
-    message = "`{Self}` is not a stream a model registers as it is",
-    label = "a stream that guards its reads is registered with its validator",
-    note = "a stream that declares a `context` or a `rejection` judges its own reads (`impl Validates<Entry<{Self}>> for {Self}`), or comes with its validator: `.stream({Self}.validated_by(make))`"
-)]
-pub trait StreamRegistration: sealed::LowersStream {}
-
 #[diagnostic::do_not_recommend]
-impl<T: sealed::LowersStream> StreamRegistration for T {}
+impl<T: sealed::LowersStream> sealed::StreamRegistration for T {}
 
 /// A stream that judges its own reads, as a view that does is lowered.
 impl<St: Stream + Validates<Entry<St>>> sealed::LowersStream for St {

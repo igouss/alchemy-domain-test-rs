@@ -45,7 +45,6 @@ mod sagas;
 mod schedules;
 
 pub use crate::dynamic::Fault;
-pub use crate::effects::{Due, ScheduleReceipt, UnscheduleError};
 pub use crate::runtime::block_on;
 pub use clock::{Committed, SagaDeath};
 pub use commands::SendOptions;

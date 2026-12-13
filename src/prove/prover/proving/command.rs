@@ -2,8 +2,9 @@
 //! invariants allow, and what it found.
 
 use crate::aggregate::{Aggregate, Command, Cx, Envelope, Handles, Taken};
-use crate::context::{Context as _, SymbolicContext};
+use crate::context::Context as _;
 use crate::model::Services;
+use crate::prove::prover::SymbolicContext;
 use crate::prove::prover::explore::{self, End};
 use crate::symbolic::{Int, Str, Symbolic, assume};
 use crate::time::Timestamp;

@@ -13,7 +13,8 @@ use std::fmt::{self, Write as _};
 
 use super::command::{clock, decide_cx, evolve_all, sent};
 use super::{Plan, Rule, ShownContexts, checked};
-use crate::context::{Context as _, SymbolicContext};
+use crate::context::Context as _;
+use crate::prove::prover::SymbolicContext;
 
 /// How a concrete run ended, before `confirm` takes it apart.
 enum Ran {

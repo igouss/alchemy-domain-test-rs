@@ -1,7 +1,8 @@
 //! Scheduling on a host (upstream's Schedule.test.ts live and lagging-clock tests): a schedule's
 //! id and due time, unscheduling and its refusals, on the host's clock.
 
-use alchemy_domain_test::host::{Due, HostError, ScheduleReceipt, SendOptions, UnscheduleError};
+use alchemy_domain_test::effects::{Due, ScheduleReceipt, UnscheduleError};
+use alchemy_domain_test::host::{HostError, SendOptions};
 use alchemy_domain_test::prelude::*;
 use std::time::Duration;
 

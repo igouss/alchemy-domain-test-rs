@@ -18,10 +18,8 @@ use std::any::Any;
 use std::rc::Rc;
 
 use super::revisions::{Compacting, Rewriting};
-use super::{
-    Caller, Due, Host, HostBuilder, HostError, SagaExecution, ScheduleReceipt, SendOptions,
-    StoredEvent,
-};
+use super::{Caller, Host, HostBuilder, HostError, SagaExecution, SendOptions, StoredEvent};
+use crate::effects::{Due, ScheduleReceipt};
 
 impl HostBuilder {
     /// Run an external operation of a model defined at run time through

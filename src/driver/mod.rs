@@ -86,7 +86,7 @@ mod in_memory;
 #[cfg(test)]
 mod tests;
 
-pub use app::{App, AppDriver, Asks, Commands, Queries, Sends};
+pub use app::{App, AppDriver, Asks, Sends};
 pub use in_memory::InMemory;
 
 use std::future::Future;
@@ -95,7 +95,7 @@ use std::pin::Pin;
 /// What a driver's operation is, until it ends: a future that may borrow
 /// the driver and the session, and do real I/O. Await it on any executor;
 /// a story's `check_on` and `outcome_on` block on it on this thread.
-pub type DriverFuture<'a, T> = Pin<Box<dyn Future<Output = T> + 'a>>;
+pub(crate) type DriverFuture<'a, T> = Pin<Box<dyn Future<Output = T> + 'a>>;
 
 /// A system under test, as a story drives it: see [the module](self).
 /// [`InMemory`] is one, and an application is one through [`App`], as

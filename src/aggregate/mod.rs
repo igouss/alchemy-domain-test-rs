@@ -14,7 +14,7 @@ pub(crate) mod rules;
 
 pub use command::{Command, CommandIdReused, Commit, Handles, Receipt, Refused};
 pub(crate) use command::{command_specs, receipt};
-pub use list::{CommandList, EachCommand};
+pub(crate) use list::CommandList;
 pub(crate) use rules::Taken;
 pub use rules::{Invariant, Step, Transition};
 
@@ -46,8 +46,8 @@ pub trait Aggregate: Block + Sized + 'static {
     type Event: Message;
     /// The commands it decides, each one it implements [`Handles`] for:
     /// `(OpenAccount, DepositMoney, WithdrawMoney)`, one command alone, or
-    /// `()` for an aggregate that only folds what decisions record on it
-    /// (see [`CommandList`]). The model sends each to it, and a prover decides each.
+    /// `()` for an aggregate that only folds what decisions record on it.
+    /// The model sends each to it, and a prover decides each.
     type Commands: CommandList<Self>;
 
     /// Apply an event to the state. Total: it never refuses, because
@@ -124,7 +124,7 @@ impl<'a> Envelope<'a> {
 /// An [`Envelope`] that owns what it says: for what outlives the event's
 /// delivery, as a policy's trigger does.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct EnvelopeBuf {
+pub(crate) struct EnvelopeBuf {
     id: String,
     stream: String,
     seq: u64,
@@ -136,7 +136,7 @@ pub struct EnvelopeBuf {
 impl EnvelopeBuf {
     /// The envelope it holds.
     #[must_use]
-    pub fn envelope(&self) -> Envelope<'_> {
+    pub(crate) fn envelope(&self) -> Envelope<'_> {
         Envelope::new(
             &self.id,
             &self.stream,

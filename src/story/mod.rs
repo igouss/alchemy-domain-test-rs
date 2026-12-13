@@ -96,7 +96,8 @@ mod script;
 mod session;
 mod typed;
 
-pub use expected::{Expected, IntoExpected, any_order, in_order};
+pub(crate) use expected::IntoExpected;
+pub use expected::{Expected, any_order, in_order};
 pub use literal::Literal;
 pub use probe::{AsProvided, Probe, Unanswered, Violation};
 pub use report::{StepKind, StepReport, StepStatus, StoryFailure};

@@ -3,7 +3,8 @@
 
 use crate::block::Name;
 use crate::dynamic::{OperationAdapter, RewriteSpec, SagaHandler, SagaSpec, Val};
-use crate::host::{Caller, Due, Host, HostError, SendOptions, UnscheduleError, block_on};
+use crate::effects::{Due, UnscheduleError};
+use crate::host::{Caller, Host, HostError, SendOptions, block_on};
 use crate::message::{Defect, Exit};
 use crate::model::NotInModel;
 use crate::query::PageOptions;

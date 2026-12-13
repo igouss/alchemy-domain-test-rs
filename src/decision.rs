@@ -23,7 +23,7 @@ use std::marker::PhantomData;
 /// on it with its own `evolve`, so views, projections and policies see those
 /// events like any other, and each aggregate's rules hold of them.
 ///
-/// What it reads is its [`Reads`]: a [`Slot`] per instance, a `Vec` of them
+/// What it reads is its `Reads`: a [`Slot`] per instance, a `Vec` of them
 /// for several of one aggregate, or a tuple of those. A decision can record
 /// only on what it read: an unread instance has no slot. The model hosts it
 /// with [`decision`](crate::model::ModelBuilder::decision), and sends its command to it.
@@ -135,39 +135,33 @@ impl<D: Decision> DecisionStep<'_, D> {
     }
 }
 
-/// What a decision reads: one instance ([`Slot<A>`]), any number of one
-/// aggregate's (`Vec<Slot<A>>`), or a tuple of up to six of those (nested
-/// for more). These are all: the aggregates a decision reads come from its
-/// `Reads` type, so what the model checks it hosts and what the decision
-/// reads cannot differ. A slot is named where `decide` takes the tuple apart:
-/// `(from, to): &mut Self::Reads`.
-pub trait Reads: Sized + 'static + sealed::Slots {
-    /// The ids that name the instances: a `String` for a slot, a
-    /// `Vec<String>` for a `Vec` of them, a tuple for a tuple.
-    type Keys: Clone;
-}
-
 mod sealed {
-    use super::{AggregateList, Reader, Reads};
+    use super::{AggregateList, Reader};
 
-    /// How a [`Reads`] is read: sealed, so that only the library's own
-    /// shapes are `Reads`.
-    pub trait Slots {
+    /// What a decision reads: one instance (`Slot<A>`), any number of one
+    /// aggregate's (`Vec<Slot<A>>`), or a tuple of up to six of those (nested
+    /// for more). These are all: the aggregates a decision reads come from its
+    /// `Reads` type, so what the model checks it hosts and what the decision
+    /// reads cannot differ. A slot is named where `decide` takes the tuple apart:
+    /// `(from, to): &mut Self::Reads`.
+    pub trait Reads: Sized + 'static {
+        /// The ids that name the instances: a `String` for a slot, a
+        /// `Vec<String>` for a `Vec` of them, a tuple for a tuple.
+        type Keys: Clone;
+
         /// Every aggregate it may read: the model checks it hosts each one,
         /// and a proof of one of them does not cover what the decision records.
         fn aggregates(list: &mut AggregateList);
 
         /// Read the instances `keys` names.
-        fn read(keys: <Self as Reads>::Keys, reader: &mut Reader<'_>) -> Self
-        where
-            Self: Reads;
+        fn read(keys: Self::Keys, reader: &mut Reader<'_>) -> Self;
     }
 }
 
-use sealed::Slots;
+pub(crate) use sealed::Reads;
 
 /// What reads a decision's instances, and lists the aggregates it reads:
-/// `pub` for the signatures of the sealed [`Slots`], in a
+/// `pub` for the signatures of `Reads`, in a
 /// module of its own so that no path outside the crate names them.
 mod reading {
     use super::Slot;
@@ -327,26 +321,22 @@ impl<A: Aggregate> fmt::Debug for Slot<A> {
 
 impl<A: Aggregate> Reads for Slot<A> {
     type Keys = String;
-}
 
-impl<A: Aggregate> Slots for Slot<A> {
     fn aggregates(list: &mut AggregateList) {
         list.add::<A>();
     }
-    fn read(id: <Self as Reads>::Keys, reader: &mut Reader<'_>) -> Self {
+    fn read(id: String, reader: &mut Reader<'_>) -> Self {
         reader.slot(id)
     }
 }
 
 impl<A: Aggregate> Reads for Vec<Slot<A>> {
     type Keys = Vec<String>;
-}
 
-impl<A: Aggregate> Slots for Vec<Slot<A>> {
     fn aggregates(list: &mut AggregateList) {
         list.add::<A>();
     }
-    fn read(ids: <Self as Reads>::Keys, reader: &mut Reader<'_>) -> Self {
+    fn read(ids: Vec<String>, reader: &mut Reader<'_>) -> Self {
         ids.into_iter().map(|id| reader.slot(id)).collect()
     }
 }
@@ -355,13 +345,11 @@ macro_rules! tuple_reads {
     ($($r:ident $k:ident),+) => {
         impl<$($r: Reads),+> Reads for ($($r,)+) {
             type Keys = ($($r::Keys,)+);
-        }
 
-        impl<$($r: Reads),+> Slots for ($($r,)+) {
             fn aggregates(list: &mut AggregateList) {
                 $($r::aggregates(list);)+
             }
-            fn read(($($k,)+): <Self as Reads>::Keys, reader: &mut Reader<'_>) -> Self {
+            fn read(($($k,)+): Self::Keys, reader: &mut Reader<'_>) -> Self {
                 ($($r::read($k, reader),)+)
             }
         }

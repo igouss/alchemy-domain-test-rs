@@ -56,9 +56,9 @@ pub trait App: Sized + 'static {
     /// What every run's app is started from: `()` for an app that needs nothing.
     type Config: 'static;
     /// The commands it takes: a tuple, `(AddTodo, CompleteTodo)`.
-    type Commands: Commands<Self>;
+    type Commands: sealed::Commands<Self>;
     /// The queries it answers: a tuple, `(TodoById, Todos)`.
-    type Queries: Queries<Self>;
+    type Queries: sealed::Queries<Self>;
 
     /// A fresh app for one run of a story, started from `config`.
     ///
@@ -107,16 +107,6 @@ pub trait Asks<Q: Query>: App {
     ) -> impl Future<Output = Exit<Q::Output, Q::Rejection>>;
 }
 
-/// The commands an app lists: a tuple of up to twelve, each of which it [`Sends`].
-pub trait Commands<A: App>: sealed::Commands<A> {}
-
-impl<A: App, T: sealed::Commands<A>> Commands<A> for T {}
-
-/// The queries an app lists: a tuple of up to twelve, each of which it [`Asks`].
-pub trait Queries<A: App>: sealed::Queries<A> {}
-
-impl<A: App, T: sealed::Queries<A>> Queries<A> for T {}
-
 /// How a story's command or query reaches the impl of the app that lists
 /// it, and why no other crate lists one (the sealed-trait pattern).
 pub(crate) mod sealed {
@@ -128,6 +118,7 @@ pub(crate) mod sealed {
     use crate::model::Services;
     use crate::query::PageOptions;
 
+    /// The commands an app lists: a tuple of up to twelve, each of which it `Sends`.
     pub trait Commands<A: App> {
         /// The request contexts the command named by `command` declares, if it is one of these.
         fn declares(command: &Key) -> Option<Vec<ContextKey>>;
@@ -141,6 +132,7 @@ pub(crate) mod sealed {
         ) -> Option<DriverFuture<'a, Exit<Val, Val>>>;
     }
 
+    /// The queries an app lists: a tuple of up to twelve, each of which it `Asks`.
     pub trait Queries<A: App> {
         /// Ask the query named by `query` its `input`, if it is one of these.
         fn ask<'a>(

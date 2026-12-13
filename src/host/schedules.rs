@@ -9,7 +9,8 @@ use crate::effects::UnscheduleError;
 use crate::message::Defect;
 use crate::runtime::{Scheduling, Undecided, Unschedulable, schedule, unschedule};
 
-use super::{Caller, Due, Host, HostError, ScheduleReceipt};
+use super::{Caller, Host, HostError};
+use crate::effects::{Due, ScheduleReceipt};
 
 impl Host {
     /// Send a command later: at a time, or after a while on the clock,

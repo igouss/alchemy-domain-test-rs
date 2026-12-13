@@ -8,13 +8,15 @@ compile_error!(
 );
 
 mod commands;
+mod contexts;
 mod explore;
 mod meaning;
 mod proving;
 #[cfg(test)]
 mod tests;
 
-pub use commands::{EachSymbolicCommand, SymbolicCommands};
+pub(crate) use commands::{EachSymbolicCommand, SymbolicCommands};
+pub(crate) use contexts::{EachSymbolicContext, MakeContext, SymbolicContext};
 pub use explore::{Limits, Unsupported};
 pub use proving::Prove;
 

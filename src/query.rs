@@ -31,8 +31,7 @@ use std::rc::Rc;
 /// `waits` for (`waits(projection = Ledger, view = AccountSummary)`), nothing
 /// unless it says; and its `name`, the type's unless it says, as its [`Block`].
 /// A paged query (upstream's `paged: true`) says its `rows` instead of its
-/// `output`: it answers a [`Page`] of them, and is a [`PagedQuery`]; any other
-/// is an [`UnpagedQuery`].
+/// `output`: it answers a [`Page`] of them.
 ///
 /// ```
 /// # use alchemy_domain_test::prelude::*;
@@ -120,7 +119,7 @@ pub trait Query: Block + Sized + 'static {
     type Context: Context;
     /// How it answers each time it is asked (upstream's `paged`): [`Unpaged`], one result, or
     /// [`Paged`], a [`Page`] of its rows, as its `Output`. It decides which handler answers it
-    /// in a model: an [`Answers`] (an [`UnpagedQuery`]) or an [`AnswersPages`] (a [`PagedQuery`]).
+    /// in a model: an [`Answers`] or an [`AnswersPages`].
     type Paging: Paging;
 
     /// The projections, views and streams it reads (upstream's `waitsFor`):
@@ -170,7 +169,8 @@ fn typed_query<Q: Query>(spec: QuerySpec) -> QuerySpec {
 mod binding;
 mod paging;
 
-pub use paging::{Paged, PagedQuery, Paging, Unpaged, UnpagedQuery};
+pub use paging::{Paged, Unpaged};
+pub(crate) use paging::{PagedQuery, Paging, UnpagedQuery};
 
 /// A model's handler of the query `Q`, which answers one result: from a
 /// store it owns, the table, index or stream a [`Projection`] writes.

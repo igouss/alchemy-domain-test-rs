@@ -155,7 +155,7 @@ pub enum SagaStatus<O, R> {
 /// where it waits before it ends interrupted. Either way the run's
 /// compensations ([`Effects::compensate`]) run before it ends.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Interrupted;
+pub(crate) struct Interrupted;
 
 impl fmt::Display for Interrupted {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {

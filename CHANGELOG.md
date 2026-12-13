@@ -148,8 +148,8 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
 - **One vocabulary for what handlers read**: views' and projections' handlers read a `Fold` (with its key's
   `position`), views' and streams' validators are `read::Validates`, a paged query's sizes are
   `AnswersPages::DEFAULT_TAKE` and `MAX_TAKE`, and what cannot happen is `std::convert::Infallible`.
-- **Signatures name what a user writes**: `Name`, `StreamRef`, `Origin` are `block`'s, `ClockAt` `time`'s; `Driver`,
-  `Commands`, `Queries`, `Over` are sealed; `Host`'s and `Effects`' by-name methods are the wasm binding's.
+- **The API is what a user names**: `Name`, `StreamRef`, `Origin` are `block`'s, `ClockAt` `time`'s; a trait only a
+  bound names (`Context`, `Source`, ..) is unimportable, as are the binding's by-name methods; one home each.
 - **Time**: `Timestamp` holds an `Int` of milliseconds, symbolic in a proof; `Timestamp::start_of_day` is
   midnight UTC of its day (the example bank's daily withdrawal limit counts from it).
 - **Sealing in server code**: `Effects::seal(subject, value)` and `Effects::settle(value)` are associated

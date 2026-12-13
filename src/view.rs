@@ -9,7 +9,8 @@ use crate::block::{Name, Origin};
 use crate::context::Context;
 use crate::dynamic::{DeliveryVal, Fault, FoldVal, Val, ViewSourceSpec, ViewSpec};
 use crate::message::{Message, typed};
-use crate::read::{Validated, Validates, ViewRegistration, view_guard};
+use crate::read::sealed::ViewRegistration;
+use crate::read::{Validated, Validates, view_guard};
 use crate::resources::Resources;
 use crate::runtime::EmissionVal;
 use std::any::TypeId;
@@ -64,6 +65,7 @@ use std::rc::Rc;
 /// ```
 #[cfg(feature = "derive")]
 pub use alchemy_domain_derive::View;
+pub(crate) use sealed::Source;
 
 /// A question someone asks, answered from the events: a read model keyed by
 /// what it is about.
@@ -144,12 +146,13 @@ pub trait View: Block + Sized + 'static + sealed::FoldsItsSources {
     }
 }
 
-/// What the runtime reads of a [`Source`] and of a view's `Sources`, and why
+/// What the runtime reads of a `Source` and of a view's `Sources`, and why
 /// no other crate can implement them (the sealed-trait pattern: the trait is
 /// public, the module that holds it is not).
 pub(crate) mod sealed {
     use crate::block::Origin;
     use crate::dynamic::ViewSourceSpec;
+    use crate::message::Message;
     use std::any::TypeId;
 
     /// Each of a view's `Sources`, lowered with how the view folds it.
@@ -163,7 +166,18 @@ pub(crate) mod sealed {
         fn sources() -> Vec<ViewSourceSpec>;
     }
 
-    pub trait Sealed {
+    /// What views fold and policies react to: an `Aggregate`'s events, or a
+    /// view's emitted events (`Emitted`). Each event comes with the state of
+    /// its source after it: a view's state, or `()` for an aggregate.
+    ///
+    /// It is sealed: every aggregate is a source, and so is `Emitted<V>`
+    /// for every view `V`; nothing else is.
+    pub trait Source: 'static {
+        /// The events it carries: the aggregate's recorded ones, or the view's emitted ones.
+        type Event: Message;
+        /// The state the source carries with each event.
+        type State: Message;
+
         /// Where the events come from: the aggregate, or the view that emits them.
         fn origin() -> Origin;
         /// The type of the block the events come from: the aggregate, or the
@@ -172,30 +186,16 @@ pub(crate) mod sealed {
     }
 }
 
-/// What views fold and policies react to: an [`Aggregate`]'s events, or a
-/// view's emitted events ([`Emitted`]). Each event comes with the state of
-/// its source after it: a view's state, or `()` for an aggregate.
-///
-/// It is sealed: every aggregate is a source, and so is [`Emitted<V>`](Emitted)
-/// for every view `V`; nothing else is.
-pub trait Source: sealed::Sealed + 'static {
-    /// The events it carries: the aggregate's recorded ones, or the view's emitted ones.
-    type Event: Message;
-    /// The state the source carries with each event.
-    type State: Message;
-}
+impl<A: Aggregate> Source for A {
+    type Event = <A as Aggregate>::Event;
+    type State = ();
 
-impl<A: Aggregate> sealed::Sealed for A {
     fn origin() -> Origin {
         Origin::Aggregate(Name::of_static(A::NAME))
     }
     fn block_type() -> TypeId {
         TypeId::of::<A>()
     }
-}
-impl<A: Aggregate> Source for A {
-    type Event = <A as Aggregate>::Event;
-    type State = ();
 }
 
 /// The events a view emits, as a source of other views and of policies:
@@ -211,17 +211,16 @@ impl<V: View> Emitted<V> {
     }
 }
 
-impl<V: View> sealed::Sealed for Emitted<V> {
+impl<V: View> Source for Emitted<V> {
+    type Event = V::Event;
+    type State = V::State;
+
     fn origin() -> Origin {
         Origin::View(Name::of_static(V::NAME))
     }
     fn block_type() -> TypeId {
         TypeId::of::<V>()
     }
-}
-impl<V: View> Source for Emitted<V> {
-    type Event = V::Event;
-    type State = V::State;
 }
 
 /// A view key an event goes to, through a named route or none.

@@ -2,7 +2,8 @@
 //! compact nothing, on its model (`customers`).
 
 use alchemy_domain_test::driver::InMemory;
-use alchemy_domain_test::host::{Caller, Due, HostError};
+use alchemy_domain_test::effects::Due;
+use alchemy_domain_test::host::{Caller, HostError};
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::projection::{Rewrites, Rewritten};
 use alchemy_domain_test::rewrite::{InvariantBroken, RewriteOptions, RewriteReceipt};

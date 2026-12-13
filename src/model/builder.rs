@@ -8,7 +8,7 @@ use crate::dynamic::{ModelSpec, Related};
 use crate::policy::{Policy, policy_spec};
 use crate::projection::{Projection, projection_spec};
 use crate::query::{Answers, AnswersPages, PagedQuery, UnpagedQuery, paged_query_spec, query_spec};
-use crate::read::{StreamRegistration, ViewRegistration};
+use crate::read::sealed::{StreamRegistration, ViewRegistration};
 use crate::rewrite::{Compaction, Compacts, Rewrite, compaction_spec, rewrite_spec};
 use crate::saga::{Executes, Saga, saga_spec};
 
@@ -176,8 +176,8 @@ impl ModelBuilder {
         self.lower(|spec| spec.invariant(name, holds))
     }
 
-    /// A relation: a rule about a few instances, one of each aggregate it is
-    /// [`Over`], that holds of every choice of them, no two the same,
+    /// A relation: a rule about a few instances, one of each aggregate it
+    /// names, that holds of every choice of them, no two the same,
     /// whenever nothing is left to react (upstream's `Domain.Relation`):
     /// `.relation("AMemberIsInTheirSeat", (Member, Seat), rule!(|(member, seat)| ..))`.
     /// An aggregate named twice, `(Account, Account)`, is two instances of

@@ -7,7 +7,8 @@ is not a story. It is upstream's `InMemory` platform with its `Control`, on the 
 through the same operations its steps use (a send, a schedule, a rewrite are one code path for both).
 
 ```rust
-# use alchemy_domain_test::host::{Caller, Due, Host, SendOptions, block_on};
+# use alchemy_domain_test::effects::Due;
+# use alchemy_domain_test::host::{Caller, Host, SendOptions, block_on};
 # use alchemy_domain_test::prelude::*;
 # use alchemy_domain_test::query::PageOptions;
 # use alchemy_domain_test::rewrite::RewriteOptions;

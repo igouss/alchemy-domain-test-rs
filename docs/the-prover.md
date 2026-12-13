@@ -22,7 +22,7 @@ cargo test -j4 --features prove -- --nocapture   # printing every proof
 | --- | --- | --- |
 | `alchemy-domain-test` | `symbolic`: `Int`, `Str`, `Symbolic`, `choose`, `assume`, and the crate-private `backend` seam; `verify`: `Verify` with `require_proved` and `lock`, and `Unproved`; `prove`: the proof reports (`Proof`, `Verdict`, `Counterexample`, `Death`, `Gap`; a counterexample's story steps are `story::ScriptStep`s) | nothing (feature `derive`: the derive crate) |
 | `alchemy-domain-derive` | `#[derive(Symbolic)]` (with `#[derive(Message)]` and `#[story]`), on syn | syn, quote, proc-macro2 |
-| feature `prove` of `alchemy-domain-test`: `prove::Prove` (src/prove/prover/) | the explorer, the z3 backend, `Prove<A>`, `Limits`, `Unsupported`, `SymbolicCommands` (what `Prove::new` asks of an aggregate's commands), rule meanings for locks, and `Verify::prove` | `z3 =0.25.0` (`gh-release`) |
+| feature `prove` of `alchemy-domain-test`: `prove::Prove` (src/prove/prover/) | the explorer, the z3 backend, `Prove<A>`, `Limits`, `Unsupported`, the bound `Prove::new` puts on an aggregate's commands, rule meanings for locks, and `Verify::prove` | `z3 =0.25.0` (`gh-release`) |
 
 **The values live in the library, the solver does not.**
 

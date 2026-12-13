@@ -20,7 +20,7 @@ use super::Carrying;
 /// It is typed by what the story carries, `X`, as the story's own steps
 /// are: a query that declares a request context is asked with what `X`
 /// carries of it, and one that declares what `X` does not carry does not
-/// compile (see [`CarriesFor`]). A driver verification's invariant and a story's
+/// compile. A driver verification's invariant and a story's
 /// [`holds_as_provided`](super::Story::holds_as_provided) carry nothing
 /// typed: their probe is a `Probe<'_, AsProvided>`, which asks with the
 /// values the run provided last, and a query of what they lack dies as the

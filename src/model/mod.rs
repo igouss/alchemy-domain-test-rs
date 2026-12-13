@@ -6,8 +6,8 @@
 //! run of the model builds
 //! its handlers afresh over one [`Resources`]; [`Services`] are what a
 //! command's middleware (or a story) provides; a model's rules read the
-//! [`World`], and a relation is given an [`Instance`] of each aggregate it
-//! is [`Over`].
+//! [`World`], and a relation is given an instance of each aggregate it
+//! names.
 //!
 //! Every block is held as the erased layer's spec: a typed one is lowered
 //! into its spec as it is declared ([`ModelBuilder`] wraps a model's), and its closures take the
@@ -19,7 +19,7 @@ pub use crate::definition::{
 };
 pub use crate::resources::Resources;
 pub use builder::ModelBuilder;
-pub use relation::{Instance, Over};
+pub(crate) use relation::Over;
 pub use world::World;
 pub use written::Written;
 

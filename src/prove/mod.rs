@@ -24,5 +24,6 @@ mod verdict;
 
 pub use gap::Gap;
 pub use proof::{CommandProof, Fits, Proof, Row, RuleProof};
-pub use prover::{EachSymbolicCommand, Limits, Prove, SymbolicCommands, Unsupported};
+pub(crate) use prover::SymbolicCommands;
+pub use prover::{Limits, Prove, Unsupported};
 pub use verdict::{ContextValue, Counterexample, Death, Site, Verdict};

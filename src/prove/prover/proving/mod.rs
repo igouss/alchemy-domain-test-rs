@@ -7,12 +7,12 @@
 mod command;
 mod confirm;
 
-use super::{EachSymbolicCommand, SymbolicCommands};
+use super::{
+    EachSymbolicCommand, EachSymbolicContext, MakeContext, SymbolicCommands, SymbolicContext,
+};
 use crate::aggregate::rules::StepInputs;
 use crate::aggregate::{Aggregate, Command, Cx, Handles, Invariant, Step, Transition};
-use crate::context::{
-    ContextKey, EachSymbolicContext, MakeContext, RequestContext, SymbolicContext,
-};
+use crate::context::{ContextKey, RequestContext};
 use crate::model::Services;
 use crate::prove::prover::explore::{self, Limits, Summary};
 use crate::prove::prover::meaning;
