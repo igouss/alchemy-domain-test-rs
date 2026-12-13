@@ -50,15 +50,33 @@ pub struct Probe<'a, X = ()> {
 ///
 /// ```
 /// # use alchemy_domain_test::prelude::*;
-/// # use alchemy_domain_test::story::{AsProvided, Probe, Violation};
-/// # use bank_domain::{AccountTotal, ForAccount};
+/// # use alchemy_domain_test::story::{AsProvided, Probe, Unanswered, Violation};
+/// # use bank_domain::*;
 /// #[story]
 /// async fn the_total_is_answered(probe: &mut Probe<'_, AsProvided>) -> Result<(), Violation> {
 ///     probe.query(AccountTotal, ForAccount { account: "a-1" }).await?;
 ///     Ok(())
 /// }
 ///
-/// let _ = Story::new().holds_as_provided("TheTotalIsAnswered", the_total_is_answered);
+/// /// Whoever asks is shown no other customer's address.
+/// #[story]
+/// async fn no_other_address_is_shown(probe: &mut Probe<'_, AsProvided>) -> Result<(), Violation> {
+///     match probe.query(CustomerAddress, OfCustomer { customer_id: "kim" }).await {
+///         Err(Unanswered::Rejected(Forbidden { .. })) => Ok(()),
+///         Ok(shown) => Err(Violation::new(format!("kim's address was shown: {shown:?}"))),
+///         Err(died) => Err(died.into()),
+///     }
+/// }
+///
+/// #[story]
+/// fn main() -> Result<(), DefinitionError> {
+///     Story::new()
+///         .provide(CurrentActor::Customer("sam"))
+///         .holds_as_provided("TheTotalIsAnswered", the_total_is_answered)
+///         .holds_as_provided("NoOtherAddressIsShown", no_other_address_is_shown)
+///         .check_on(&InMemory::new(bank()?));
+///     Ok(())
+/// }
 /// ```
 #[derive(Debug)]
 pub struct AsProvided;

@@ -87,7 +87,7 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
 - Apache-2.0. MSRV 1.95. Features: `derive` (on by default), `prove` (the prover, with z3) and `wasm` (the JavaScript binding).
 - `cargo xtask gates` runs every check the repository holds a change to; CONTRIBUTING.md says what each one pins.
 - The crate's documentation opens with a model, a story and a verification; the guides in `docs/` say why the pieces are as they are and how they fit, each with a worked example run as a doctest.
-- Every public type, trait, function and macro has an `# Examples` section run as a doctest, its own or the one of its module or of an item its doc links to; the item docs say what the signatures cannot.
+- Every public type, trait, function and macro has an `# Examples` section run as a doctest, its own or the one of its module or of an item its doc links to, which then shows it in code: an error matched, a receipt read, a span asserted on. Those no example shows are listed with why in `[examples.unshown]` of `xtask/expected.toml`, which `cargo xtask gates` counts. The item docs say what the signatures cannot.
 - `cargo xtask gates` pins the size of every markdown file but this changelog and the conformance run's record, so a guide that grows does so by a committed choice, and fails a public item without an example that ran.
 
 ### Differences from upstream

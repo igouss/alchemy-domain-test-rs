@@ -14,7 +14,7 @@ use std::time::Duration;
 /// as they are written (their `Debug` forms, which a `#[story]` reads as
 /// written, and a time its quoted text),
 /// and what only code can say (the state a history has to reach, a death, a
-/// check) is a comment. See [`Story`'s example](crate::Story#examples).
+/// check) is a comment. See [the verify module's example](crate::verify#examples).
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ScriptStep {

@@ -16,26 +16,73 @@
 //!
 //! ```
 //! # use alchemy_domain_test::prelude::*;
-//! # use alchemy_domain_test::host::{Host, SendOptions, block_on};
+//! # use alchemy_domain_test::aggregate::{CommandIdReused, Commit, Receipt};
+//! # use alchemy_domain_test::host::{Caller, Committed, Host, HostBuilder, HostError};
+//! # use alchemy_domain_test::host::{SendOptions, StoredEvent, block_on};
+//! # use bank_domain::*;
+//! # use alchemy_domain_test::DefinitionError;
+//! /// The bank, with the adapter each of its hosts needs.
+//! fn bank_host() -> Result<HostBuilder, DefinitionError> {
+//!     Ok(Host::builder(bank()?).adapter::<Score, _, _>(|_| async { Ok(Scored { risk: 0.0 }) }))
+//! }
+//!
+//! #[story]
+//! fn main() -> Result<(), DefinitionError> {
+//!     let host = bank_host()?.provide(CurrentActor::Customer("sam")).build().unwrap();
+//!     host.send(OpenAccount { account_id: "a-1", owner: "sam", tax_id: "tax-sam" }).unwrap();
+//!     let deposit = DepositMoney { account_id: "a-1", amount: 100 };
+//!     let receipt: Receipt<Balance> =
+//!         host.send_with(deposit.clone(), SendOptions::id("deposit-1")).unwrap();
+//!     let Commit { stream, version } = &receipt.commits[0];
+//!     assert_eq!((stream.to_string(), *version), ("Account/a-1".to_string(), 2));
+//!     assert_eq!(receipt.reply, Balance { balance: 100 });
+//!     // Sent again under its id, it is answered its first receipt, and not applied again.
+//!     let again = host.send_with(deposit, SendOptions::id("deposit-1")).unwrap();
+//!     assert_eq!(again.reply, Balance { balance: 100 });
+//!     // Another command under that id is not applied either.
+//!     let withdraw = WithdrawMoney { account_id: "a-1", amount: 30 };
+//!     let reused = host.send_with(withdraw.clone(), SendOptions::id("deposit-1"));
+//!     assert!(matches!(reused, Err(HostError::CommandIdReused(CommandIdReused { command_id }))
+//!         if command_id == "deposit-1"));
+//!     // A caller provides its own services over the host's: Ann does not own the account.
+//!     let ann = Caller::new().provide(CurrentActor::Customer("ann"));
+//!     let by_ann = host.send_with(withdraw, SendOptions::id("withdraw-1").by(ann));
+//!     assert!(matches!(by_ann, Err(HostError::Rejected(WithdrawRejection::NotOwner))));
+//!     // The policies the deposit triggers run as the host settles.
+//!     block_on(host.settle()).unwrap();
+//!     let events: Vec<StoredEvent<AccountEvent>> = host.events(&Account::at("a-1")).unwrap();
+//!     assert_eq!(events.iter().map(|stored| stored.seq).collect::<Vec<_>>(), [1, 2]);
+//!     assert!(host.commits().iter().all(|Committed { stream, .. }| stream.to_string() == "Account/a-1"));
+//!     Ok(())
+//! }
+//! ```
+//!
+//! What the model's handlers do as the host settles fails only them: the host goes on, and keeps
+//! each failure and each saga run for its embedder to read.
+//!
+//! ```
+//! # use alchemy_domain_test::prelude::*;
+//! # use alchemy_domain_test::host::{Failure, Host, SagaExecution, block_on};
+//! # use alchemy_domain_test::saga::SagaStatus;
 //! # use bank_domain::*;
 //! # use alchemy_domain_test::DefinitionError;
 //! #[story]
 //! fn main() -> Result<(), DefinitionError> {
 //!     let host = Host::builder(bank()?)
-//!         .provide(CurrentActor::Customer("sam"))
-//!         .adapter::<Score, _, _>(|_| async { Ok(Scored { risk: 0.0 }) })
+//!         .adapter_exit::<Refund, _, _>(|_| async { Exit::Die("the processor is down".into()) })
 //!         .build()
 //!         .unwrap();
-//!     host.send(OpenAccount { account_id: "a-1", owner: "sam", tax_id: "tax-sam" }).unwrap();
-//!     let deposit = DepositMoney { account_id: "a-1", amount: 100 };
-//!     let receipt = host.send_with(deposit.clone(), SendOptions::id("deposit-1")).unwrap();
-//!     assert_eq!((receipt.reply, receipt.commits[0].version), (Balance { balance: 100 }, 2));
-//!     // Sent again under its id, it is answered its first receipt, and not applied again.
-//!     let again = host.send_with(deposit, SendOptions::id("deposit-1")).unwrap();
-//!     assert_eq!(again.reply, Balance { balance: 100 });
-//!     // The policies the deposit triggers run as the host settles.
+//!     // Money settles on an account that is not open: `SettlementRefund` calls the processor.
+//!     host.send(RecordSettlement { account_id: "a-9", settlement_id: "s-1", amount: 40 }).unwrap();
 //!     block_on(host.settle()).unwrap();
-//!     assert_eq!(host.version(&Account::at("a-1")).unwrap(), 2);
+//!     let failures: Vec<Failure> = host.failures();
+//!     assert_eq!(failures.len(), 1);
+//!     assert!(failures[0].to_string().ends_with("died: the processor is down"), "{}", failures[0]);
+//!     // An operator erases a customer: a saga run, named by its saga and key.
+//!     let run: SagaExecution = host.start(EraseCustomer, "c-1", ()).unwrap();
+//!     assert_eq!((run.saga.to_string(), run.key), ("EraseCustomer".to_string(), "c-1".to_string()));
+//!     block_on(host.settle()).unwrap();
+//!     assert_eq!(host.status(EraseCustomer, "c-1").unwrap(), SagaStatus::Completed(()));
 //!     Ok(())
 //! }
 //! ```

@@ -35,11 +35,11 @@ impl<S> Invariant<S> {
 ///
 /// ```
 /// # use alchemy_domain_test::prelude::*;
-/// # use alchemy_domain_test::aggregate::Transition;
+/// # use alchemy_domain_test::aggregate::{Step, Transition};
 /// # use bank_domain::{Account, AccountState, WithdrawMoney};
 /// let rule = Transition::<Account>::new(
 ///     "MoneyLeavesOnlyByWithdrawal",
-///     rule!(|step| match (step.before(), step.after()) {
+///     rule!(|step: &Step<'_, Account>| match (step.before(), step.after()) {
 ///         (AccountState::Open(before), AccountState::Open(after)) => {
 ///             after.balance >= before.balance || step.command::<WithdrawMoney>().is_some()
 ///         }

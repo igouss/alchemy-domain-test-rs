@@ -182,8 +182,10 @@ fn on_the_logs(files: &[String], started: SystemTime, gate: &mut Gate) -> Fallib
         "examples",
         listed().and_then(examples::check).map(|(found, examples)| {
             let mut outcome = Outcome::found(found, "SOUND");
-            outcome.detail =
-                format!("own={} shared={}: {}", examples.own, examples.shared, outcome.detail);
+            outcome.detail = format!(
+                "own={} shared={} unshown={}: {}",
+                examples.own, examples.shared, examples.unshown, outcome.detail
+            );
             outcome
         }),
     )?;

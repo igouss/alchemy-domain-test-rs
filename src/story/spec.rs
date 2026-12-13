@@ -31,7 +31,7 @@ use std::rc::Rc;
 ///
 /// ```
 /// # use alchemy_domain_test::prelude::*;
-/// # use alchemy_domain_test::story::BlackBox;
+/// # use alchemy_domain_test::story::{After, BlackBox};
 /// # use bank_domain::*;
 /// # use alchemy_domain_test::DefinitionError;
 /// /// What any bank does with a deposit, whatever keeps its accounts.
@@ -46,8 +46,24 @@ use std::rc::Rc;
 ///         .query(AccountTotal, ForAccount { account: "a-1" }, Total { total: 150, movements: 2 })
 /// }
 ///
-/// a_deposit_is_added_to_the_balance().check_on(&InMemory::new(bank()?));
-/// # Ok::<(), DefinitionError>(())
+/// /// Sam deposits into a new account: its caller asserts what a deposit answers.
+/// #[story]
+/// fn sam_deposits(amount: Cents) -> Story<BlackBox, After<DepositMoney>, CurrentActor> {
+///     Story::new()
+///         .provide(CurrentActor::Customer("sam"))
+///         .when(OpenAccount { account_id: "a-1", owner: "sam", tax_id: "tax-sam" })
+///         .when(DepositMoney { account_id: "a-1", amount })
+/// }
+///
+/// #[story]
+/// fn main() -> Result<(), DefinitionError> {
+///     let bank = InMemory::new(bank()?);
+///     a_deposit_is_added_to_the_balance().check_on(&bank);
+///     sam_deposits(Cents::new(100)).replied(Balance { balance: 100 }).check_on(&bank);
+///     let too_large = sam_deposits(Cents::new(20_000));
+///     too_large.rejected(DepositRejection::TooLarge { max: 10_000 }).check_on(&bank);
+///     Ok(())
+/// }
 /// ```
 ///
 /// Its `Display` writes it back as its steps:

@@ -72,33 +72,49 @@ impl PartialEq for Action {
 /// ```
 /// # use alchemy_domain_test::prelude::*;
 /// # use alchemy_domain_test::vault::Sealed;
+/// # use alchemy_domain_test::verify::{Action, LockMode, Unproved};
 /// # use bank_domain::*;
-/// # use alchemy_domain_test::DefinitionError;
+/// /// What Sam can do: the letters of every sequence the search runs.
 /// #[story]
-/// fn main() -> Result<(), DefinitionError> {
-///     let bank = InMemory::new(bank()?).stub::<Score>().stub::<Refund>();
+/// fn sams_commands() -> Vec<Action> {
+///     vec![
+///         act(RegisterCustomer {
+///             customer_id: "sam",
+///             name: "sam",
+///             username: "sam",
+///             tax_id: "tax-sam",
+///         }),
+///         act(OpenAccount { account_id: "a-1", owner: "sam", tax_id: "tax-sam" }),
+///         act(OpenAccount { account_id: "a-2", owner: "sam", tax_id: "tax-sam" }),
+///         act(SetAddress { customer_id: "sam", address: Sealed::plain("sam", "1 Main St") }),
+///         act(RecordSettlement { account_id: "a-1", settlement_id: "st-1", amount: 90_000 }),
+///         // A day's withdrawals of 50,000 or more are scored (FraudReview): the answers.
+///         act(WithdrawMoney { account_id: "a-1", amount: 60_000 }),
+///         act(RequestTransfer { transfer_id: "t-1", from: "a-1", to: "a-2", amount: 30 }),
+///     ]
+/// }
 ///
-///     Verify::new(&bank)
+/// #[story]
+/// fn main() -> Result<(), Box<dyn std::error::Error>> {
+///     let bank = InMemory::new(bank()?).stub::<Score>().stub::<Refund>();
+/// #   let lock = std::env::temp_dir().join(format!("bank-{}.verify.lock", std::process::id()));
+///
+///     let report = Verify::new(&bank)
 ///         .provide(CurrentActor::Customer("sam"))
-///         .commands([
-///             act(RegisterCustomer {
-///                 customer_id: "sam",
-///                 name: "sam",
-///                 username: "sam",
-///                 tax_id: "tax-sam",
-///             }),
-///             act(OpenAccount { account_id: "a-1", owner: "sam", tax_id: "tax-sam" }),
-///             act(OpenAccount { account_id: "a-2", owner: "sam", tax_id: "tax-sam" }),
-///             act(SetAddress { customer_id: "sam", address: Sealed::plain("sam", "1 Main St") }),
-///             act(RecordSettlement { account_id: "a-1", settlement_id: "st-1", amount: 90_000 }),
-///             // A day's withdrawals of 50,000 or more are scored (FraudReview): the answers.
-///             act(WithdrawMoney { account_id: "a-1", amount: 60_000 }),
-///             act(RequestTransfer { transfer_id: "t-1", from: "a-1", to: "a-2", amount: 30 }),
-///         ])
+///         .commands(sams_commands())
 ///         .answers::<Score>([Ok(Scored { risk: 0.1 }), Ok(Scored { risk: 0.95 })])
 ///         // A settlement before the account opens is refunded.
 ///         .answers::<Refund>([Ok(Refunded { refund_id: "re-1" })])
-///         .check();
+///         // Every rule as it is now, which a later run that weakens one fails against.
+///         .lock(&lock)                     // a file kept with the tests
+///         .lock_mode(LockMode::Update)
+///         .run()?;
+/// #   std::fs::remove_file(&lock)?;
+///     // Checked in every sequence, and proved by none: no prover was given.
+///     let overdrawn = report.rules().iter().find(|rule| {
+///         rule.id().is_some_and(|id| id.to_string() == "Account.NeverOverdrawn")
+///     });
+///     assert!(matches!(overdrawn.and_then(|rule| rule.unproved()), Some(Unproved::NoProof)));
 ///     Ok(())
 /// }
 /// ```

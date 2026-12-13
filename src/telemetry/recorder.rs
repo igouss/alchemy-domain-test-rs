@@ -17,27 +17,50 @@ use std::rc::Rc;
 ///
 /// ```
 /// # use alchemy_domain_test::prelude::*;
-/// # use alchemy_domain_test::telemetry::{Counter, DomainAttribute, Recorder};
+/// # use alchemy_domain_test::prelude::*;
+/// # use alchemy_domain_test::telemetry::{AttributeValue, Counter, Decider, DomainAttribute};
+/// # use alchemy_domain_test::telemetry::{Histogram, Link, NotOne, RecordedSpan, Recorder};
+/// # use alchemy_domain_test::telemetry::{SpanContext, SpanEvent, SpanExit, SpanKind, SpanName};
+/// # use alchemy_domain_test::telemetry::SpanStatus;
 /// # use bank_domain::*;
-/// # use alchemy_domain_test::DefinitionError;
 /// #[story]
-/// fn main() -> Result<(), DefinitionError> {
+/// fn main() -> Result<(), Box<dyn std::error::Error>> {
 ///     let recorder = Recorder::new();
+///     let a1 = Account::at("a-1");
 ///     Story::new()
-///         .given(&Account::at("a-1"), [AccountEvent::AccountOpened { customer_id: "sam", owner: "sam", tax_id: "tax-sam" }])
+///         .given(&a1, [AccountEvent::AccountOpened { customer_id: "sam", owner: "sam", tax_id: "tax-sam" }])
 ///         .provide(CurrentActor::Customer("sam"))
+///         .when(DepositMoney { account_id: "a-1", amount: 100 })
+///         .then(&a1, [AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }])
 ///         .when(DepositMoney { account_id: "a-1", amount: 20_000 })
 ///         .rejected(DepositRejection::TooLarge { max: 10_000 })
 ///         .check_on(&InMemory::new(bank()?).telemetry(recorder.clone()));
 ///
-///     let decide = recorder.one("Domain.decide Account.DepositMoney").unwrap();
-///     assert_eq!(decide.attribute(DomainAttribute::Outcome), Some(&"TooLarge"));
-///     let refused = [
-///         (DomainAttribute::Aggregate, "Account"),
-///         (DomainAttribute::Command, "DepositMoney"),
-///         (DomainAttribute::Outcome, "TooLarge"),
-///     ];
-///     assert_eq!(recorder.counter(Counter::Commands, &refused), 1);
+///     // Each deposit was decided in a span of its own.
+///     let decided = "Domain.decide Account.DepositMoney";
+///     let twice: NotOne = recorder.one(decided).unwrap_err();
+///     assert_eq!(twice.found, 2);
+///     let [accepted, refused]: [RecordedSpan; 2] = recorder.named(decided).try_into().unwrap();
+///     let decide = Decider::Aggregate { aggregate: "Account".into(), command: "DepositMoney".into() };
+///     assert_eq!((&accepted.name, accepted.kind), (&SpanName::Decide(decide), SpanKind::Server));
+///     // It continues the span of the send, in its trace, and records the event it committed.
+///     let sent: &SpanContext = accepted.parent.as_ref().expect("the send's span");
+///     assert_eq!((recorder.span(sent).map(|send| send.kind), &sent.trace_id),
+///         (Some(SpanKind::Client), &accepted.context.trace_id));
+///     assert!(matches!(&accepted.events[..], [SpanEvent { name, .. }] if name == "MoneyDeposited"));
+///     // A rejection is an outcome: its span ends as any other, and says which.
+///     assert!(matches!(refused.status, SpanStatus::Ended { exit: SpanExit::Success, .. }));
+///     let outcome = refused.attribute(DomainAttribute::Outcome);
+///     assert_eq!(outcome, Some(&AttributeValue::String("TooLarge".to_string())));
+///     // A projection is not part of the trace whose events it takes: it links to it.
+///     let ledger = recorder.one("Domain.projection Ledger")?;
+///     assert!(matches!(&ledger.links[..], [Link { context, .. }] if *context == accepted.context));
+///
+///     let deposits = [(DomainAttribute::Aggregate, "Account"), (DomainAttribute::Command, "DepositMoney")];
+///     let too_large = [deposits[0], deposits[1], (DomainAttribute::Outcome, "TooLarge")];
+///     assert_eq!(recorder.counter(Counter::Commands, &too_large), 1);
+///     // A story's clock stands still while a command is decided.
+///     assert_eq!(recorder.histogram(Histogram::CommandDuration, &deposits), [0, 0]);
 ///     Ok(())
 /// }
 /// ```

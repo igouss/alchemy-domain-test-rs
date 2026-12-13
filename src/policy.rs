@@ -116,7 +116,23 @@ pub use alchemy_domain_derive::Policy;
 ///
 /// ```
 /// # use alchemy_domain_test::prelude::*;
-/// # use bank_domain::{Account, AccountEvent, Refund};
+/// # use alchemy_domain_test::saga::Operation;
+/// # use bank_domain::{Account, AccountEvent, Cents};
+/// # use std::convert::Infallible;
+/// /// The payment processor's refund of a settlement: an operation of a system outside the model.
+/// #[derive(Clone, Debug, PartialEq, Message)]
+/// struct Refund { settlement_id: Str, amount: Cents }
+///
+/// #[derive(Clone, Debug, PartialEq, Message)]
+/// struct Refunded { refund_id: Str }
+///
+/// impl Operation for Refund {
+///     const SYSTEM: &'static str = "Payments";
+///     const NAME: &'static str = "refund";
+///     type Output = Refunded;
+///     type Error = Infallible;
+/// }
+///
 /// #[derive(Debug, Policy)]
 /// #[policy(sources(Account))]
 /// struct SettlementRefund;

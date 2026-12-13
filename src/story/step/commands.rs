@@ -13,7 +13,7 @@ use super::clip;
 use std::fmt::Debug;
 
 /// The command a `when` is about to send, as [`Story::provide_with`](crate::Story::provide_with) sees it.
-/// See [`Story`'s example](crate::Story#examples).
+/// See [the context module's example](crate::context#examples).
 #[derive(Debug, Clone, Copy)]
 pub struct Sent<'a> {
     /// The command's name: its type's, or a dynamic command's tag.

@@ -30,7 +30,9 @@
 //! # use alchemy_domain_test::prelude::*;
 //! # use alchemy_domain_test::story::{AsProvided, Probe, Violation};
 //! # use bank_domain::*;
-//! use alchemy_domain_test::verify::{Found, RuleKind, Standing};
+//! use alchemy_domain_test::story::ScriptStep;
+//! use alchemy_domain_test::verify::{Breach, Found, NotVerified, Report, Rule, RuleId, RuleKind};
+//! use alchemy_domain_test::verify::{Sequence, Standing};
 //!
 //! #[story]
 //! async fn at_most_forty(probe: &mut Probe<'_, AsProvided>) -> Result<(), Violation> {
@@ -43,7 +45,7 @@
 //!
 //! #[story]
 //! fn main() -> Result<(), Box<dyn std::error::Error>> {
-//!     let failed = Verify::driver(&InMemory::new(bank()?))
+//!     let failed: NotVerified = Verify::driver(&InMemory::new(bank()?))
 //!         .provide(CurrentActor::Customer("sam"))
 //!         .commands([
 //!             act(OpenAccount { account_id: "a-1", owner: "sam", tax_id: "tax-sam" }),
@@ -54,12 +56,17 @@
 //!         .run()
 //!         .expect_err("a deposit of 50 breaks it");
 //!
-//!     let rule = failed.report().rules().iter().find(|rule| rule.standing() == Standing::Broken);
-//!     let rule = rule.expect("the rule broken");
-//!     assert_eq!(rule.kind(), RuleKind::Invariant);
-//!     assert_eq!(rule.id().map(|id| id.rule().as_str()), Some("AtMostForty"));
-//!     let breach = rule.breach().expect("its breach");
+//!     let report: &Report = failed.report();
+//!     let rule: &Rule = (report.rules().iter())
+//!         .find(|rule| rule.standing() == Standing::Broken)
+//!         .expect("the rule broken");
+//!     let id: &RuleId = rule.id().expect("an invariant's name");
+//!     assert_eq!((rule.kind(), id.to_string()), (RuleKind::Invariant, "AtMostForty".to_string()));
+//!     let breach: &Breach = rule.breach().expect("its breach");
 //!     assert_eq!((breach.found(), breach.commands()), (Found::Searched, 2));
+//!     // The steps of a story that does it again, ending with the check that fails.
+//!     let Sequence::Driver(steps) = breach.sequence() else { unreachable!("a driver's") };
+//!     assert!(matches!(steps.last(), Some(ScriptStep::HoldsAsProvided(name)) if name == "AtMostForty"));
 //!     println!("{}", breach.sequence());
 //!     Ok(())
 //! }

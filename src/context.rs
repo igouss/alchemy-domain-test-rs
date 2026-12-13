@@ -20,6 +20,8 @@
 //!
 //! ```
 //! use alchemy_domain_test::prelude::*;
+//! use alchemy_domain_test::context::Computed;
+//! use alchemy_domain_test::story::{Sent, WhiteBox};
 //!
 //! #[derive(Clone, Debug, PartialEq)]
 //! enum Actor { Customer(String), Teller }
@@ -66,7 +68,20 @@
 //!         .when(Close { account: "a-1" })
 //!         .then(&Account::at("a-1"), [AccountEvent::Closed])
 //!         .check_on(&InMemory::new(Model::builder("Bank").aggregate(Account).build()?));
+//!     // A middleware computes it from each request instead.
+//!     from_the_session()
+//!         .when(Close { account: "a-1" })
+//!         .then(&Account::at("a-1"), [AccountEvent::Closed])
+//!         .check_on(&InMemory::new(Model::builder("Bank").aggregate(Account).build()?));
 //!     Ok(())
+//! }
+//!
+//! /// Each command sent by whoever signed in to the session that sends it: a teller, on `a-1`.
+//! fn from_the_session() -> Story<WhiteBox, (), Computed<Actor>> {
+//!     Story::new().provide_with(|sent: &Sent<'_>| match sent.targets {
+//!         [account] if account.to_string() == "Account/a-1" => Ok(Actor::Teller),
+//!         _ => Err(format!("no session sends {}", sent.command)),
+//!     })
 //! }
 //! ```
 

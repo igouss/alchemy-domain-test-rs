@@ -1,28 +1,35 @@
-//! The `examples` check: each thing to learn has a runnable example. Its doc has an `# Examples`
-//! section whose first runnable Rust block ran as a doctest, or it links to a module's or an item's
-//! that has one, `[..](crate::story#examples)`: one example may teach several items, each of which
-//! says where it is.
-//! The things are those the public API snapshots list with the default features and with `prove`;
-//! the `public-api` check holds the snapshots to the API.
+//! The `examples` check: each thing to learn is shown in a runnable example. Its doc has an
+//! `# Examples` section of its own whose runnable Rust blocks all ran as doctests; or it links to a
+//! module's or an item's, `[..](crate::story#examples)`, whose blocks all ran and one of which names
+//! it in the lines a reader sees: one example may teach several items, each of which says where it
+//! is. The things are those the public API snapshots list with the default features and with
+//! `prove`; the `public-api` check holds the snapshots to the API. Those `[examples.unshown]` of
+//! `xtask/expected.toml` lists, each with why, are counted apart.
 
 use crate::api;
 use crate::docs::{is_rust, not_run, words};
+use crate::expected::Expected;
 use crate::rules::{Found, files, has_extension};
 use crate::traced::Listed;
 use crate::{Fallible, root};
+use std::collections::BTreeSet;
 use std::path::Path;
 
-/// How the things to learn have their examples: their own, or a module's they link to.
+/// How the things to learn are shown: in their own example, in one they link to, or not at all,
+/// as `[examples.unshown]` of `xtask/expected.toml` lists.
 pub(crate) struct Examples {
     pub(crate) own: usize,
     pub(crate) shared: usize,
+    pub(crate) unshown: usize,
 }
 
-/// Each thing to learn has an example of its own that ran, or links to another's that ran: what
-/// fails that, and how many have each.
+/// Each thing to learn is shown in an example of its own that ran, or in another's it links to
+/// that ran, or is listed as unshown: what fails that, and how many are each.
 pub(crate) fn check(listed: &Listed) -> Fallible<(Found, Examples)> {
     let mut found = Found::new();
-    let mut examples = Examples { own: 0, shared: 0 };
+    let mut unshown: BTreeSet<String> =
+        Expected::read()?.reasons(&["examples", "unshown"])?.into_keys().collect();
+    let mut examples = Examples { own: 0, shared: 0, unshown: unshown.len() };
     for (kind, path) in api::learned()? {
         let mut segments: Vec<&str> = path.split("::").skip(1).collect();
         let name = segments.pop().ok_or_else(|| format!("{path}: a thing to learn at no path"))?;
@@ -35,22 +42,58 @@ pub(crate) fn check(listed: &Listed) -> Fallible<(Found, Examples)> {
             continue;
         };
         let at = format!("{path} ({}:{})", doc.file, doc.item);
-        match example(&doc, listed) {
-            Example::Ran => examples.own += 1,
-            Example::NotRun(line) => {
-                found.push(format!("{at}: the Rust block of its examples at line {line} ran as no doctest"));
+        let shown = match example(&doc, name, listed) {
+            Example::Ran { .. } => {
+                examples.own += 1;
+                Shown::Yes
             }
-            Example::None => match shared(&doc, listed)? {
-                Some(Ok(())) => examples.shared += 1,
-                Some(Err(problem)) => found.push(format!("{at}: {problem}")),
-                None => found.push(format!(
-                    "{at}: its doc has no `# Examples` section with a runnable Rust block, and links \
-                     to no other's (`[..](crate::module#examples)`, `[..](crate::Item#examples)`)"
-                )),
-            },
+            Example::NotRun(line) => Shown::Broken(format!(
+                "the Rust block of its examples at line {line} ran as no doctest"
+            )),
+            Example::None => {
+                let shown = shared(&doc, name, listed)?;
+                if matches!(shown, Shown::Yes) {
+                    examples.shared += 1;
+                }
+                shown
+            }
+        };
+        let listed_unshown = unshown.remove(path.trim_start_matches("alchemy_domain_test::"));
+        match (shown, listed_unshown) {
+            (Shown::Yes, false) | (Shown::No(_), true) => {}
+            (Shown::Yes, true) => {
+                found.push(format!("{at}: an example shows it, so {UNSHOWN} lists it no more"));
+            }
+            (Shown::No(problem), false) | (Shown::Broken(problem), _) => {
+                found.push(format!("{at}: {problem}"));
+            }
         }
     }
+    found.extend(
+        unshown
+            .into_iter()
+            .map(|path| format!("{path}: {UNSHOWN} lists it, but it is no thing to learn")),
+    );
     Ok((found, examples))
+}
+
+/// Where the things to learn no example shows are listed, each by its path from the crate's root
+/// (`telemetry::Tracer`), with why.
+const UNSHOWN: &str = "`[examples.unshown]` of xtask/expected.toml";
+
+/// How an example names an item that has no method to call: a `match` on it, a type it is
+/// annotated with, a `Result` it is the error of.
+const NAME_IT: &str = "show it where a user meets it, in the lines a reader sees (not a `# ` \
+                       line): a call, a `match` on it, `let receipt: Receipt = ..`, a \
+                       `Result<_, ItsError>` a function returns";
+
+/// Whether an example shows a thing to learn: yes; no, which `[examples.unshown]` may list with
+/// why; or an example that is broken, a block that ran as no doctest or a link to nothing, which
+/// fails listed or not.
+enum Shown {
+    Yes,
+    No(String),
+    Broken(String),
 }
 
 /// A doc comment: the file it is in, from the root, the line of the item it documents, and each of
@@ -61,73 +104,115 @@ struct Doc {
     lines: Vec<(usize, String)>,
 }
 
-/// What a doc's `# Examples` section holds.
+/// What a doc's `# Examples` section holds for an item.
 enum Example {
-    /// A runnable Rust block that ran as a doctest.
-    Ran,
+    /// Runnable Rust blocks that all ran as doctests, one of which names the item when `names`.
+    Ran { names: bool },
     /// A runnable Rust block, at this line, that ran as none.
     NotRun(usize),
     /// No runnable Rust block, or no section.
     None,
 }
 
-/// The first runnable Rust block of `doc`'s `# Examples` section, and whether it ran: one rustdoc
-/// neither ignores nor only compiles, and that is not `compile_fail`.
-fn example(doc: &Doc, listed: &Listed) -> Example {
-    let (mut in_examples, mut in_block) = (false, false);
+/// Where a line of a doc is: outside a code block, in a runnable Rust block of its examples that
+/// opens at `at` and has named the item when `named`, or in another block.
+enum Block {
+    Outside,
+    Runnable { at: usize, named: bool },
+    Other,
+}
+
+/// What the runnable Rust blocks of `doc`'s `# Examples` section show of `name`. A block names it
+/// when a line rustdoc shows (not one it hides, `# `), outside a `//` comment, holds it as a word.
+fn example(doc: &Doc, name: &str, listed: &Listed) -> Example {
+    let (mut in_examples, mut block, mut example) = (false, Block::Outside, Example::None);
     for (line, text) in &doc.lines {
         if let Some(info) = text.trim_start().strip_prefix("```") {
-            if !in_block && in_examples {
-                let words = words(info.trim_start_matches('`'));
-                let runnable = is_rust(&words)
-                    && !words.contains(&"compile_fail")
-                    && !words.iter().any(|word| not_run(word));
-                if runnable {
-                    return if listed.ran_block(&doc.file, *line) {
-                        Example::Ran
-                    } else {
-                        Example::NotRun(*line)
-                    };
+            match std::mem::replace(&mut block, Block::Outside) {
+                Block::Runnable { at, named } => {
+                    if !listed.ran_block(&doc.file, at) {
+                        return Example::NotRun(at);
+                    }
+                    let names = named || matches!(example, Example::Ran { names: true });
+                    example = Example::Ran { names };
                 }
+                Block::Other => {}
+                Block::Outside if in_examples && runnable(info) => {
+                    block = Block::Runnable { at: *line, named: false };
+                }
+                Block::Outside => block = Block::Other,
             }
-            in_block = !in_block;
-        } else if !in_block && let Some(heading) = text.strip_prefix("# ") {
+        } else if let Block::Runnable { named, .. } = &mut block {
+            *named |= names(text, name);
+        } else if matches!(block, Block::Outside)
+            && let Some(heading) = text.strip_prefix("# ")
+        {
             in_examples = heading == "Examples";
         }
     }
-    Example::None
+    example
 }
 
-/// Whether `doc` links to another's example, `[..](crate::module#examples)` or
-/// `[..](crate::module::Item#examples)`, and if it does, what is wrong with the first it links to.
-fn shared(doc: &Doc, listed: &Listed) -> Fallible<Option<Result<(), String>>> {
+/// Whether a block whose info string is `info` runs as a doctest that may pass: Rust that rustdoc
+/// neither ignores nor only compiles, and not `compile_fail`.
+fn runnable(info: &str) -> bool {
+    let words = words(info.trim_start_matches('`'));
+    is_rust(&words) && !words.contains(&"compile_fail") && !words.iter().any(|word| not_run(word))
+}
+
+/// Whether `line`, a line of a Rust block, shows `name` to a reader where it is used: rustdoc
+/// hides a line that is `#` or starts with `# `, a `use` only brings a name in, and a `//`
+/// comment is no code.
+fn names(line: &str, name: &str) -> bool {
+    let line = line.trim_start();
+    if line == "#" || ["# ", "use ", "pub use "].iter().any(|start| line.starts_with(start)) {
+        return false;
+    }
+    let code = line.split_once("//").map_or(line, |(code, _)| code);
+    code.split(|c: char| !(c.is_alphanumeric() || c == '_')).any(|word| word == name)
+}
+
+/// Whether the example `doc` links to first, `[..](crate::module#examples)` or
+/// `[..](crate::module::Item#examples)`, shows `name`.
+fn shared(doc: &Doc, name: &str, listed: &Listed) -> Fallible<Shown> {
     let linked = doc.lines.iter().find_map(|(_, text)| {
         let (before, _) = text.split_once("#examples)")?;
         let (_, target) = before.rsplit_once("](")?;
         Some(target.to_string())
     });
-    let Some(target) = linked else { return Ok(None) };
+    let Some(target) = linked else {
+        return Ok(Shown::No(
+            "its doc has no `# Examples` section with a runnable Rust block, and links to no \
+             other's (`[..](crate::module#examples)`, `[..](crate::Item#examples)`)"
+                .to_string(),
+        ));
+    };
     let (disambiguator, path) = target.split_once('@').unwrap_or(("", &target));
     let mut segments = path.split("::");
     if segments.next() != Some("crate") {
-        return Ok(Some(Err(format!(
+        return Ok(Shown::Broken(format!(
             "it links to {target}#examples: a shared example is linked to from the crate's root, \
              crate::module#examples"
-        ))));
+        )));
     }
     let segments: Vec<&str> = segments.collect();
     let Some(linked) = linked_doc(disambiguator, &segments)? else {
-        return Ok(Some(Err(format!("it links to {target}#examples, which is no module or item"))));
+        return Ok(Shown::Broken(format!(
+            "it links to {target}#examples, which is no module or item"
+        )));
     };
-    Ok(Some(match example(&linked, listed) {
-        Example::Ran => Ok(()),
-        Example::NotRun(line) => Err(format!(
+    Ok(match example(&linked, name, listed) {
+        Example::Ran { names: true } => Shown::Yes,
+        Example::NotRun(line) => Shown::Broken(format!(
             "it links to {target}#examples, whose Rust block at line {line} ran as no doctest"
         )),
-        Example::None => {
-            Err(format!("it links to {target}#examples, which has no runnable Rust block"))
-        }
-    }))
+        Example::Ran { names: false } => Shown::No(format!(
+            "it links to {target}#examples, whose blocks never name {name}: {NAME_IT}"
+        )),
+        Example::None => Shown::Broken(format!(
+            "it links to {target}#examples, which has no runnable Rust block"
+        )),
+    })
 }
 
 /// The doc of the module or the item `segments` names from the crate's root: a module's `//!`

@@ -9,14 +9,14 @@
 //! # Examples
 //!
 //! A projection that writes each account's balance to a stream, which a
-//! client reads by key:
+//! client reads by key, and follows the rewrites of what it was given:
 //!
 //! ```
 //! # use alchemy_domain_test::prelude::*;
 //! # use alchemy_domain_test::DefinitionError;
-//! # use bank_domain::{Account, AccountEvent};
+//! # use bank_domain::{Account, AccountEvent, RestateBalances};
 //! use alchemy_domain_test::message::Variants;
-//! use alchemy_domain_test::projection::{Projection, Projects};
+//! use alchemy_domain_test::projection::{Projection, Projects, Rewrites, Rewritten};
 //! use alchemy_domain_test::stream::{Stream, StreamWrites};
 //!
 //! #[derive(Clone, Debug, PartialEq, Message)]
@@ -27,31 +27,49 @@
 //! struct Balances;
 //!
 //! #[derive(Debug, Projection)]
-//! #[projection(sources(Account), writes(Balances))]
+//! #[projection(sources(Account), rewrites(Account), writes(Balances))]
 //! struct BalanceFeed;
+//!
+//! fn balance(event: &AccountEvent) -> Option<BalanceChanged> {
+//!     let balance = event.balance_after()?;
+//!     Some(BalanceChanged { balance })
+//! }
 //!
 //! impl Projects<Account> for BalanceFeed {
 //!     const ON: Variants<AccountEvent> = variants![AccountEvent::MoneyDeposited, AccountEvent::MoneyWithdrawn];
 //!
 //!     fn project(&self, input: &Fold<'_, Account>, writes: &mut StreamWrites) -> Result<(), Defect> {
-//!         if let AccountEvent::MoneyDeposited { balance_after, .. }
-//!         | AccountEvent::MoneyWithdrawn { balance_after, .. } = input.event
-//!         {
-//!             writes.append(Balances, BalanceChanged { balance: *balance_after });
+//!         if let Some(entry) = balance(input.event) {
+//!             writes.append(Balances, entry);
 //!         }
+//!         Ok(())
+//!     }
+//! }
+//!
+//! impl Rewrites<Account> for BalanceFeed {
+//!     /// The entry as the movement now reads, or none for one that is gone.
+//!     fn rewrite(&self, input: &Rewritten<'_, Account>, writes: &mut StreamWrites) -> Result<(), Defect> {
+//!         writes.replace(Balances, input.after.and_then(balance));
 //!         Ok(())
 //!     }
 //! }
 //!
 //! #[story]
 //! fn main() -> Result<(), DefinitionError> {
-//!     let bank = Model::builder("Bank").aggregate(Account).projection(|_| BalanceFeed).stream(Balances);
+//!     let bank = Model::builder("Bank")
+//!         .aggregate(Account)
+//!         .rewrite::<RestateBalances>()
+//!         .projection(|_| BalanceFeed)
+//!         .stream(Balances);
+//!     let a1 = Account::at("a-1");
 //!     Story::new()
-//!         .given(&Account::at("a-1"), [
+//!         .given(&a1, [
 //!             AccountEvent::AccountOpened { customer_id: "c-1", owner: "sam", tax_id: "t-1" },
 //!             AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 },
 //!         ])
 //!         .peek(Balances, "a-1", BalanceChanged { balance: 100 })
+//!         .rewrite(&a1, RestateBalances { balance_after: 90 })
+//!         .peek(Balances, "a-1", BalanceChanged { balance: 90 })
 //!         .check_on(&InMemory::new(bank.build()?));
 //!     Ok(())
 //! }
@@ -75,6 +93,8 @@ use crate::stream::{Stream, StreamWrites, stream_spec};
 use crate::view::{Source, To, parts};
 use std::any::TypeId;
 use std::rc::Rc;
+
+pub(crate) mod sealed;
 
 /// Declares a [`Projection`](trait@Projection) as `#[projection(..)]` says:
 /// the `sources` it consumes, the ones whose rewrites it follows
@@ -174,7 +194,7 @@ pub trait Projects<S: Source>: Projection {
 /// `rewrite` handler. A projection given events that a rewrite in the model
 /// changes needs one, listed in its `Sources` and its `Rewrites`: a
 /// rewrite that changes an input it was given fails the story without it.
-/// See [the rewrite module's example](crate::rewrite#examples).
+/// See [the module's example](crate::projection#examples).
 #[diagnostic::on_unimplemented(
     message = "`{Self}` does not follow the rewrites of `{S}`",
     label = "`{Self}` does not implement `Rewrites<{S}>`",
@@ -198,7 +218,7 @@ pub trait Rewrites<S: Source>: Projects<S> {
 
 /// One input a projection was given earlier, whose history has since been
 /// rewritten (upstream's `Projection.Rewritten`).
-/// See [the rewrite module's example](crate::rewrite#examples).
+/// See [the module's example](crate::projection#examples).
 #[derive(Debug)]
 pub struct Rewritten<'a, S: Source> {
     /// The key the input was routed to.
@@ -298,70 +318,6 @@ fn rewrite_on<P: Rewrites<S>, S: Source>(
         position: input.position,
     };
     projection.rewrite(&input, writes)
-}
-
-/// What the runtime reads of a projection's lists, and why no other crate
-/// can implement it (the sealed-trait pattern).
-pub(crate) mod sealed {
-    use super::{ProjectOn, RewriteFn};
-    use crate::block::Origin;
-    use crate::dynamic::{ProjectionSourceSpec, StreamSpec};
-
-    /// A projection `P`'s `Sources`: each a source `P` projects.
-    #[diagnostic::on_unimplemented(
-        message = "`{Self}` is not a list of sources `{P}` projects",
-        label = "a projection's `Sources` is a tuple",
-        note = "a projection's `Sources` is a tuple of the sources it implements `Projects` for: `(Account,)`, `(Account, Emitted<Orders>)`, up to twelve, or `()`"
-    )]
-    pub trait ProjectedBy<P> {
-        /// Each, in order, lowered with how `P` projects it.
-        fn projected() -> Projected<P>;
-    }
-
-    /// A projection `P`'s `Rewrites`: each a source whose rewrites `P` follows.
-    #[diagnostic::on_unimplemented(
-        message = "`{Self}` is not a list of sources whose rewrites `{P}` follows",
-        label = "a projection's `Rewrites` is a tuple",
-        note = "a projection's `Rewrites` is a tuple of the sources it implements `Rewrites` for, each one of its `Sources`: up to twelve, or `()`"
-    )]
-    pub trait FollowedBy<P> {
-        /// Each, in order, with how `P` follows its rewrites.
-        fn followed() -> Followed<P>;
-    }
-
-    /// A projection's `Writes`: the streams it writes.
-    #[diagnostic::on_unimplemented(
-        message = "`{Self}` is not a list of streams",
-        label = "a projection's `Writes` lists the streams it writes",
-        note = "a projection's `Writes` is a tuple of streams: `(WalletCard,)`, up to twelve, or `()`"
-    )]
-    pub trait Streams {
-        /// Each stream, once.
-        fn streams() -> Vec<StreamSpec>;
-    }
-
-    /// The sources a projection `P` consumes, and how it consumes each.
-    pub struct Projected<P> {
-        pub(super) sources: Vec<ProjectionSourceSpec>,
-        pub(super) on: Vec<ProjectOn<P>>,
-    }
-
-    /// The sources whose rewrites a projection `P` follows (upstream's
-    /// `rewrite` handler), each with how it follows them.
-    pub struct Followed<P>(pub(super) Vec<(Origin, RewriteFn<P>)>);
-
-    impl<P> std::fmt::Debug for Projected<P> {
-        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-            f.debug_struct("Projected").field("sources", &self.sources).finish_non_exhaustive()
-        }
-    }
-
-    impl<P> std::fmt::Debug for Followed<P> {
-        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-            let origins = self.0.iter().map(|(origin, _)| origin);
-            f.debug_list().entries(origins).finish()
-        }
-    }
 }
 
 fn projected<P: Projects<S>, S: Source>() -> (ProjectionSourceSpec, ProjectOn<P>) {

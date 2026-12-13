@@ -11,8 +11,8 @@
 //! ```
 //! # use alchemy_domain_test::prelude::*;
 //! # use bank_domain::{ExpireTransfer, Transfer, TransferEvent};
-//! use alchemy_domain_test::effects::{Due, all, join, race};
-//! use alchemy_domain_test::host::block_on;
+//! use alchemy_domain_test::effects::{Due, ScheduleReceipt, UnscheduleError, all, join, race};
+//! use alchemy_domain_test::host::{Host, HostError, block_on};
 //! use std::time::Duration;
 //!
 //! #[derive(Debug, Policy)]
@@ -31,12 +31,21 @@
 //!     }
 //! }
 //!
-//! Model::builder("Bank").aggregate(Transfer).policy(|_| ApprovalDeadline).build()?;
+//! let bank = Model::builder("Bank").aggregate(Transfer).policy(|_| ApprovalDeadline).build()?;
+//!
+//! // An embedder schedules and cancels through a host: cancelled again, it says why not.
+//! let host = Host::builder(bank).build()?;
+//! let (t1, expire) = (Transfer::at("t-1"), ExpireTransfer { transfer_id: "t-1".into() });
+//! let due = Due::after(Duration::from_hours(24)).id("expire:t-1");
+//! let receipt: ScheduleReceipt = host.schedule(expire, due)?;
+//! host.unschedule(&t1, &receipt.command_id)?;
+//! let again = host.unschedule(&t1, &receipt.command_id);
+//! assert!(matches!(again, Err(HostError::Unscheduled(UnscheduleError::AlreadyCancelled { .. }))));
 //!
 //! assert_eq!(block_on(all([1, 2, 3].map(|n| async move { n * 2 }))), [2, 4, 6]);
 //! assert_eq!(block_on(join(async { 1 }, async { "one" })), (1, "one"));
 //! assert_eq!(block_on(race([1, 2].map(|n| async move { n }))), 1);
-//! # Ok::<(), DefinitionError>(())
+//! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 
 pub use crate::concurrent::{all, join, race};

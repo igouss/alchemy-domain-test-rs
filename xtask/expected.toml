@@ -8,8 +8,8 @@
 # binding needs. The same tests pass on the oldest toolchain the crates support (`test-msrv`,
 # `test-msrv-prove`): `default` and `prove` pin those runs too.
 [tests]
-default = 750
-prove = 827
+default = 752
+prove = 830
 wasm = 131
 
 # Each listing's snapshot in xtask/public-api/: its lines, the prelude's left out (they repeat the
@@ -32,6 +32,53 @@ lines = 257
 
 [public-api.alchemy-domain-derive]
 lines = 13
+
+# The things to learn no example shows, each a path from the crate's root, with why: the
+# `examples` check counts them apart, and fails one an example shows, or one that is no thing to
+# learn.
+[examples.unshown]
+# The exporter seam of telemetry: whether it stays public waits on the owner's decision.
+"telemetry::AttributeKey" = "the exporter seam: pending the owner's decision"
+"telemetry::Attributes" = "the exporter seam: pending the owner's decision"
+"telemetry::Meter" = "the exporter seam: pending the owner's decision"
+"telemetry::MetricAttributes" = "the exporter seam: pending the owner's decision"
+"telemetry::SpanId" = "the exporter seam: pending the owner's decision"
+"telemetry::SpanStart" = "the exporter seam: pending the owner's decision"
+"telemetry::TraceId" = "the exporter seam: pending the owner's decision"
+"telemetry::Tracer" = "the exporter seam: pending the owner's decision"
+# Never named by a user: candidates to leave the API.
+"context::Context" = "a cut candidate: the sealed bound of Command::Context; a user writes the context, never the trait"
+"context::ContextKey" = "a cut candidate: only the sealed Context trait and the prover make one"
+"prove::Site" = "a cut candidate: a verdict's line of code, made only inside the crate (Site::of)"
+"prove::Unsupported" = "a cut candidate: a panic payload the prover raises and catches itself"
+"query::Paged" = "a cut candidate: #[derive(Query)] writes it (rows = ..), a user never does"
+"query::Rows" = "a cut candidate: what query_rows makes of the rows it is given, never written"
+"query::Unpaged" = "a cut candidate: #[derive(Query)] writes it, a user never does"
+"query::Waits" = "a cut candidate: #[derive(Query)] writes it (waits(..)), a user never does"
+"story::Asked" = "a cut candidate: the type of a story mid-chain, never written"
+"story::Peeked" = "a cut candidate: the type of a story mid-chain, never written"
+"story::Quietly" = "a cut candidate: the type of a story mid-chain, never written"
+"story::Read" = "a cut candidate: the type of a story mid-chain, never written"
+"story::Runs" = "a cut candidate: a bound met only in its compile error"
+"verify::OfModel" = "a cut candidate: the default type parameter of Verify, never written"
+"vault::Seal" = "a cut candidate: named only by a hand-written Message impl, which #[derive(Message)] writes"
+# Read from what a call returns, never named: its fields and its text say what it is.
+"block::Name" = "read as text, from a field (SagaExecution::saga, RuleId::rule)"
+"host::Fault" = "read as text, from HostError::Faulted"
+"host::SagaDeath" = "read from Host::deaths; no example saga dies"
+"model::Decider" = "read from DefinitionProblem::ImplementedTwice; the bank decides no command twice"
+"model::Resources" = "inferred: the parameter of a handler's factory, |resources| .."
+"prove::Gap" = "read from Unproved::NotCovered, in a report"
+"saga::Run" = "inferred: what Effects::start and Effects::saga return"
+"saga::SagaExpected" = "what a saga step converts a SagaStatus into; written only as Died, and no example saga dies"
+"story::Expects" = "read from ScriptStep::Query, in a report"
+"stream::Entry" = "inferred: what Host::entries returns"
+"verify::Answered" = "inferred: what Breach::answered returns"
+"view::Emission" = "inferred: what World::emitted returns"
+# Not yet shown: no example has what they are for.
+"aggregate::Refused" = "what Effects::send_as fails with; only a test (tests/runs/command_ids.rs) calls send_as"
+"read::ReadMode" = "a validator that tells a get from a list; the example validates a view, which is only got"
+"story::in_order" = "an order among concurrent work on one stream; no example model has any"
 
 [smoke]
 passed = 57
@@ -86,5 +133,5 @@ skipped = 2
 "wasm/docs/the-api/fx.md" = 1057
 "wasm/docs/the-api/run-story.md" = 2272
 "wasm/docs/the-api/telemetry.md" = 2528
-"xtask/README.md" = 6615
+"xtask/README.md" = 6923
 "xtask/traced.md" = 4549

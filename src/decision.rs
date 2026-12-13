@@ -6,7 +6,7 @@
 //!
 //! ```
 //! # use alchemy_domain_test::prelude::*;
-//! # use alchemy_domain_test::decision::{Decision, DecisionTransition, Slot};
+//! # use alchemy_domain_test::decision::{Decision, DecisionStep, DecisionTransition, Slot};
 //! #
 //! # #[derive(Clone, Debug, PartialEq, Message)]
 //! # pub enum AccountEvent {
@@ -67,7 +67,7 @@
 //!     fn transitions() -> Vec<DecisionTransition<Self>> {   // rules over the instances together
 //!         vec![DecisionTransition::new(
 //!             "MoneyIsConserved",
-//!             rule!(|step| {
+//!             rule!(|step: &DecisionStep<'_, Self>| {
 //!                 let total = |(from, to): &Self::Reads| from.state().balance + to.state().balance;
 //!                 total(step.after()) == total(step.before())
 //!             }),

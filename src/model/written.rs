@@ -37,7 +37,8 @@ impl<F> Written<F> {
 ///
 /// ```
 /// # use alchemy_domain_test::prelude::*;
-/// let written = rule!(|count: &i64| *count >= 0);
+/// # use alchemy_domain_test::model::Written;
+/// let written: Written<fn(&i64) -> bool> = rule!(|count: &i64| *count >= 0);
 /// assert_eq!(written.source(), "|count: &i64| *count >= 0");
 /// ```
 ///

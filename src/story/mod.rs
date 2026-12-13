@@ -23,23 +23,24 @@
 //! # use alchemy_domain_test::prelude::*;
 //! # use alchemy_domain_test::DefinitionError;
 //! # use bank_domain::*;
-//! use alchemy_domain_test::story::{StepKind, StepStatus, any_order};
+//! use alchemy_domain_test::story::{Expected, StepKind, StepReport, StepStatus, StoryFailure, any_order};
 //!
 //! #[story]
 //! fn main() -> Result<(), DefinitionError> {
 //!     let a1 = Account::at("a-1");
+//!     let deposits: Expected<AccountEvent> = any_order([
+//!         AccountEvent::MoneyDeposited { amount: 50, balance_after: 150 },
+//!         AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 },
+//!     ]);
 //!     let story = Story::new()
 //!         .given(&a1, [AccountEvent::AccountOpened { customer_id: "sam", owner: "sam", tax_id: "tax-sam" }])
 //!         .provide(CurrentActor::Customer("sam"))
 //!         .when(DepositMoney { account_id: "a-1", amount: 100 })
 //!         .when(DepositMoney { account_id: "a-1", amount: 50 })
-//!         .then(&a1, [any_order([
-//!             AccountEvent::MoneyDeposited { amount: 50, balance_after: 150 },
-//!             AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 },
-//!         ])])
+//!         .then(&a1, [deposits])
 //!         .replied(Balance { balance: 100 });
-//!     let failure = story.outcome_on(&InMemory::new(bank()?)).unwrap_err();
-//!     let failed = &failure.steps()[failure.step() - 1];
+//!     let failure: StoryFailure = story.outcome_on(&InMemory::new(bank()?)).unwrap_err();
+//!     let failed: &StepReport = &failure.steps()[failure.step() - 1];
 //!     assert_eq!((failed.kind, failed.status), (StepKind::Replied, StepStatus::Failed));
 //!     Ok(())
 //! }
@@ -119,7 +120,8 @@ pub struct BlackBox;
 
 /// The reach of a story that also looks inside the model (history it
 /// places, events, states, views, calls, sagas): it runs only on the model
-/// in memory, [`InMemory`](crate::InMemory). See [`Story`'s example](crate::Story#examples).
+/// in memory, [`InMemory`](crate::InMemory). See [the context module's
+/// example](crate::context#examples), whose `provide_with` makes one.
 #[derive(Debug)]
 pub struct WhiteBox;
 

@@ -18,11 +18,24 @@ impl Expected {
 
     /// The number at `keys`, a table's path then its key: missing, it fails the check.
     pub(crate) fn count(&self, keys: &[&str]) -> Fallible<i64> {
-        let mut item = self.doc.as_item();
-        for key in keys {
-            item = item.get(key).unwrap_or(&Item::None);
-        }
-        item.as_integer().ok_or_else(|| format!("{PATH}: no {}", keys.join(".")).into())
+        self.at(keys).as_integer().ok_or_else(|| format!("{PATH}: no {}", keys.join(".")).into())
+    }
+
+    /// The texts of the table at `keys`, its path, by their keys: missing, or holding what is not
+    /// text, it fails the check.
+    pub(crate) fn reasons(&self, keys: &[&str]) -> Fallible<BTreeMap<String, String>> {
+        let table = self.at(keys).as_table_like();
+        let table = table.ok_or_else(|| format!("{PATH}: no [{}]", keys.join(".")))?;
+        let texts = table.iter().map(|(name, value)| {
+            let text = value.as_str().map(|text| (name.to_string(), text.to_string()));
+            text.ok_or_else(|| format!("{PATH}: {}.{name} is no text", keys.join(".")))
+        });
+        Ok(texts.collect::<Result<_, _>>()?)
+    }
+
+    /// The item at `keys`, a table's path then its key: `Item::None` when there is none.
+    fn at(&self, keys: &[&str]) -> &Item {
+        keys.iter().fold(self.doc.as_item(), |item, key| item.get(key).unwrap_or(&Item::None))
     }
 
     /// The numbers of the table `key`, by their keys: a table that is missing, or a value that is

@@ -18,7 +18,7 @@
 //! it would a database, each run started from a fixture:
 //!
 //! ```
-//! use alchemy_domain_test::driver::{App, AppDriver, Asks, Sends};
+//! use alchemy_domain_test::driver::{App, AppDriver, Asks, Driver, Sends};
 //! use alchemy_domain_test::model::Services;
 //! use alchemy_domain_test::prelude::*;
 //! use alchemy_domain_test::query::{PageOptions, Query};
@@ -75,17 +75,20 @@
 //!     }
 //! }
 //!
+//! /// What a client sees of a todo added twice, on any driver of a list that starts with bread.
 //! #[story]
-//! fn main() {
-//!     let fixture = BTreeMap::from([("t-0".to_string(), "bread".to_string())]);
+//! fn adding_twice(todos: &impl Driver) {
 //!     Story::new()
 //!         .when(AddTodo { id: "t-1", title: "milk" })
 //!         .replied(())
 //!         .when(AddTodo { id: "t-1", title: "eggs" })
 //!         .rejected(AlreadyAdded)
 //!         .query(Titles, (), vec!["bread".to_string(), "milk".to_string()])
-//!         .check_on(&AppDriver::<Todos>::new(fixture));
+//!         .check_on(todos);
 //! }
+//!
+//! let fixture = BTreeMap::from([("t-0".to_string(), "bread".to_string())]);
+//! adding_twice(&AppDriver::<Todos>::new(fixture));
 //! ```
 
 mod app;

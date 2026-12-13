@@ -11,27 +11,63 @@
 //!
 //! # Examples
 //!
-//! A model with a rule across its instances, which reads the [`World`], and
-//! a declaration it refuses:
+//! A model with rules across its instances, which read the [`World`] and an [`Instance`] of each
+//! aggregate a relation names, and a declaration it refuses:
 //!
 //! ```
 //! # use alchemy_domain_test::prelude::*;
-//! # use bank_domain::{Account, AccountState, LargeMovements};
-//! let bank = Model::builder("Bank")
-//!     .aggregate(Account)
-//!     .invariant(
-//!         "NoAccountOverdrawn",
-//!         rule!(|bank| bank.instances(Account).all(|(_, state)| match state {
-//!             AccountState::Open(open) => open.balance >= 0,
-//!             AccountState::Unopened | AccountState::Closed => true,
-//!         })),
-//!     )
-//!     .build();
-//! assert!(bank.is_ok());
+//! # use alchemy_domain_test::model::{BlockKind, Consumer, DefinitionProblem, Instance};
+//! # use alchemy_domain_test::model::{MissingSource, ModelBuilder, NotInModel, OnAggregate, World};
+//! # use bank_domain::*;
+//! /// The rules the bank keeps across its instances, added to its blocks.
+//! fn kept_by(blocks: ModelBuilder) -> ModelBuilder {
+//!     blocks
+//!         .invariant(
+//!             "NoAccountOverdrawn",
+//!             rule!(|bank: &World<'_>| bank.instances(Account).all(|(_, state)| match state {
+//!                 AccountState::Open(open) => open.balance >= 0,
+//!                 AccountState::Unopened | AccountState::Closed => true,
+//!             })),
+//!         )
+//!         .relation(
+//!             "AClaimedNameBelongsToItsCustomer",
+//!             (Customer, UsernameClaim),
+//!             rule!(|(customer, claim): (Instance<'_, Customer>, Instance<'_, UsernameClaim>)| {
+//!                 match claim.state {
+//!                     ClaimState::Claimed { customer_id } if customer_id == customer.id() => {
+//!                         matches!(customer.state, CustomerState::Registered { username, .. }
+//!                             if username == claim.id())
+//!                     }
+//!                     _ => true,
+//!                 }
+//!             }),
+//!         )
+//! }
 //!
-//! // A view of an aggregate the model does not hold.
-//! let refused = Model::builder("Bank").view(LargeMovements).build().unwrap_err();
-//! assert_eq!((refused.model.as_str(), refused.problems.len()), ("Bank", 1));
+//! let blocks = Model::builder("Bank").aggregate(Account).aggregate(Customer).aggregate(UsernameClaim);
+//! assert!(kept_by(blocks).build().is_ok());
+//!
+//! // Every problem of a declaration at once: an aggregate listed twice, a view of an aggregate the
+//! // model does not hold, and a decision that reads one it does not hold.
+//! let refused: DefinitionError = Model::builder("Bank")
+//!     .aggregate(Customer)
+//!     .aggregate(Customer)
+//!     .view(LargeMovements)
+//!     .decision(Registration)
+//!     .build()
+//!     .unwrap_err();
+//! assert_eq!(refused.model, "Bank");
+//! let [twice, view, decision] = &refused.problems[..] else { panic!("{refused}") };
+//! assert!(matches!(twice, DefinitionProblem::Duplicate { kind: BlockKind::Aggregate, name }
+//!     if name == "Customer"));
+//! assert!(matches!(view, DefinitionProblem::MissingSource {
+//!     consumer: Consumer::View(view),
+//!     missing: MissingSource::NoAggregate(aggregate),
+//! } if view == "LargeMovements" && aggregate == "Account"));
+//! assert!(matches!(decision, DefinitionProblem::Unhosted {
+//!     by: OnAggregate::Decision(command),
+//!     why: NotInModel::Absent { kind: BlockKind::Aggregate, name, .. },
+//! } if command == "RegisterCustomer" && name == "UsernameClaim"));
 //! ```
 
 pub use crate::definition::{
@@ -296,7 +332,7 @@ impl ModelDef {
 }
 
 /// The services provided to commands, each by its key: a typed one by its type.
-/// See [the module's example](crate::model#examples).
+/// See [the driver module's example](crate::driver#examples), whose app is given them.
 #[derive(Debug, Clone, Default)]
 pub struct Services(Rc<HashMap<Key, Rc<dyn Any>>>);
 

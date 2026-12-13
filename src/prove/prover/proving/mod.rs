@@ -52,14 +52,90 @@ const ASSUMPTIONS: [&str; 4] = [
 /// # Examples
 ///
 /// ```
-/// # use alchemy_domain_test::prove::Prove;
-/// # use bank_domain::{Account, CurrentActor};
-/// let proof = Prove::new(Account).run();
+/// # use alchemy_domain_test::prove::{CommandProof, ContextValue, Death, Fits, Limits, Proof};
+/// # use alchemy_domain_test::prove::{Prove, Row, RuleProof};
+/// # use bank_domain::Account;
+/// let proof: Proof = Prove::new(Account).limits(Limits { max_paths: 5_000, ..Limits::default() }).run();
 /// // No withdrawal overdraws an account, whatever its state and amount ...
 /// assert!(proof.verdict("NeverOverdrawn", "WithdrawMoney").unwrap().is_proved());
-/// // ... and, an amount never being negative, no deposit does.
-/// assert!(proof.verdict("NeverOverdrawn", "DepositMoney").unwrap().is_proved());
-/// // Or, in a verification: Verify::new(&InMemory::new(bank()?)).prove(Prove::new(Account)...)
+/// // ... and, an amount never being negative, no deposit does: nor does any other command.
+/// let overdrawn: &RuleProof = proof.rule("NeverOverdrawn").unwrap();
+/// for Row { command, verdict, .. } in &overdrawn.commands {
+///     assert!(verdict.is_proved(), "{command}: {}", verdict.reason());
+/// }
+/// // Each proof starts from a state the types allow, and every command leaves one.
+/// let fits: &Fits = proof.fits();
+/// assert!(fits.initial && fits.kept());
+/// // A deposit into a balance near the top of `Int` overflows: the proof shows on what inputs.
+/// let deposit: &CommandProof = proof.command("DepositMoney").unwrap();
+/// let Some(Death { counterexample, defect }) = &deposit.dies else { panic!("{proof}") };
+/// assert_eq!(defect, "Int addition overflowed");
+/// let [ContextValue { name, .. }] = &counterexample.context[..] else { panic!("{proof}") };
+/// assert_eq!(name, "CurrentActor");
+/// ```
+///
+/// A rule the code breaks, and what a verification does with it:
+///
+/// ```
+/// # use alchemy_domain_test::prelude::*;
+/// # use alchemy_domain_test::prove::{Counterexample, Prove, Verdict};
+/// # use alchemy_domain_test::verify::Deaths;
+/// #[derive(Clone, Debug, Default, PartialEq, Symbolic, Message)]
+/// struct Level { level: Int }
+///
+/// #[derive(Debug, Block)]
+/// struct Dial;
+///
+/// impl Aggregate for Dial {
+///     type State = Level;
+///     type Event = Int;
+///     type Commands = Turn;
+///     fn evolve(_: Level, level: &Int, _: &Envelope<'_>) -> Level {
+///         Level { level: *level }
+///     }
+///     fn invariants() -> Vec<Invariant<Level>> {
+///         vec![Invariant::new("InRange", rule!(|dial| dial.level >= 0 && dial.level <= 1_000))]
+///     }
+/// }
+///
+/// /// Turns the dial, by any amount: a turn down past 0 is not refused.
+/// #[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
+/// #[command(rejection = TooFar)]
+/// struct Turn { by: Int }
+///
+/// #[derive(Clone, Debug, PartialEq, Message)]
+/// struct TooFar;
+///
+/// impl Handles<Turn> for Dial {
+///     fn target(_: &Turn) -> String { "one".to_string() }
+///     fn decide(dial: &Level, turn: &Turn, _: &Cx<'_>) -> Result<Vec<Int>, TooFar> {
+///         if dial.level + turn.by > 1_000 {
+///             return Err(TooFar);
+///         }
+///         Ok(vec![dial.level + turn.by])
+///     }
+///     fn reply(_: &Level, _: &Turn) {}
+/// }
+///
+/// #[story]
+/// fn main() -> Result<(), DefinitionError> {
+///     let proof = Prove::new(Dial).run();
+///     let Some(Verdict::Violated(broken)) = proof.verdict("InRange", "Turn") else { panic!("{proof}") };
+///     let Counterexample { command, after, .. } = broken.as_ref();
+///     println!("{command} leaves {after}");
+///
+///     // A verification sends the command the prover found, which breaks the rule in its search;
+///     // and the death of a turn that overflows the sum fails it once `Deaths::Fail` says so.
+///     let not = Verify::new(&InMemory::new(Model::builder("Dials").aggregate(Dial).build()?))
+///         .commands([act(Turn { by: 5 })])
+///         .prove(Prove::new(Dial))
+///         .deaths(Deaths::Fail)
+///         .run()
+///         .expect_err("the death fails it");
+///     assert!(not.message().contains(&format!(".when({command})")), "{not}");
+///     assert!(not.message().contains("Dial.Turn dies from a state the rules allow"), "{not}");
+///     Ok(())
+/// }
 /// ```
 #[must_use = "nothing is proved until it is run"]
 pub struct Prove<A: Aggregate> {

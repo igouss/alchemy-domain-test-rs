@@ -60,7 +60,8 @@ pub trait Aggregate: Block + Sized + 'static {
 }
 
 /// One instance of an aggregate, or one key of a view's emitted events:
-/// `Account::at("a-1")`, as in [the crate's example](crate#examples).
+/// `Account::at("a-1")`, which a view's `keys` is given in [the view module's
+/// example](crate::view#examples).
 pub struct Ref<A> {
     id: String,
     aggregate: PhantomData<fn() -> A>,
