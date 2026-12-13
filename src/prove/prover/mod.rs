@@ -17,7 +17,7 @@ mod tests;
 
 pub(crate) use commands::{EachSymbolicCommand, SymbolicCommands};
 pub(crate) use contexts::{EachSymbolicContext, MakeContext, SymbolicContext};
-pub use explore::{Limits, Unsupported};
+pub use explore::Limits;
 pub use proving::Prove;
 
 /// docs/proving-rules.md, compiled and run as doctests: each Rust block in it is a test of this

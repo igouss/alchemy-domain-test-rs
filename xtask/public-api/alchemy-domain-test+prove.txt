@@ -168,16 +168,6 @@ pub fn alchemy_domain_test::prove::Site::fmt(&self, &mut core::fmt::Formatter<'_
 impl core::fmt::Display for alchemy_domain_test::prove::Site
 pub fn alchemy_domain_test::prove::Site::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for alchemy_domain_test::prove::Site
-pub struct alchemy_domain_test::prove::Unsupported
-pub alchemy_domain_test::prove::Unsupported::at: core::option::Option<alchemy_domain_test::prove::Site>
-pub alchemy_domain_test::prove::Unsupported::what: alloc::string::String
-impl core::clone::Clone for alchemy_domain_test::prove::Unsupported
-pub fn alchemy_domain_test::prove::Unsupported::clone(&self) -> Self
-impl core::error::Error for alchemy_domain_test::prove::Unsupported
-impl core::fmt::Debug for alchemy_domain_test::prove::Unsupported
-pub fn alchemy_domain_test::prove::Unsupported::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::fmt::Display for alchemy_domain_test::prove::Unsupported
-pub fn alchemy_domain_test::prove::Unsupported::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub enum alchemy_domain_test::verify::Deaths
 pub alchemy_domain_test::verify::Deaths::Fail
 pub alchemy_domain_test::verify::Deaths::Shown

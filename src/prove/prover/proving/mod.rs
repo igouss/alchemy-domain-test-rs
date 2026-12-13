@@ -6,32 +6,26 @@
 
 mod command;
 mod confirm;
+mod request_contexts;
 
-use super::{
-    EachSymbolicCommand, EachSymbolicContext, MakeContext, SymbolicCommands, SymbolicContext,
-};
-use crate::RequestContext;
+use super::{EachSymbolicCommand, SymbolicCommands, SymbolicContext};
 use crate::Symbolic;
 use crate::Timestamp;
 use crate::aggregate::rules::StepInputs;
 use crate::aggregate::{Step, Transition};
-use crate::context::ContextKey;
-use crate::model::Services;
 use crate::prove::prover::explore::{self, Limits, Summary};
 use crate::prove::prover::meaning;
-use crate::prove::{
-    CommandProof, ContextValue, Counterexample, Death, Fits, Proof, Row, RuleProof, Verdict,
-};
+use crate::prove::{CommandProof, Counterexample, Death, Fits, Proof, Row, RuleProof, Verdict};
 use crate::verify::proving::{Comparison, Meaning, Proven, Prover};
 use crate::verify::{Action, RuleKind};
 use crate::{Aggregate, Command, Cx, Handles, Invariant};
 use std::any::{Any, TypeId};
 use std::fmt;
-use std::rc::Rc;
 use std::time::Instant;
 
 use command::explore_command;
 pub(crate) use command::{clock, decide_cx, sent};
+pub(crate) use request_contexts::{Context, FreshContexts, ShownContexts, contexts};
 
 /// The latest time the clock reads in a proof: 2100-01-01T00:00:00Z, as
 /// upstream's prover has it.
@@ -72,6 +66,57 @@ const ASSUMPTIONS: [&str; 4] = [
 /// assert_eq!(defect, "Int addition overflowed");
 /// let [ContextValue { name, .. }] = &counterexample.context[..] else { panic!("{proof}") };
 /// assert_eq!(name, "CurrentActor");
+/// ```
+///
+/// The fix: a balance kept in a range, with an amount in one as `Cents` is, and
+/// a deposit past the range refused. No deposit dies, and the rule is proved:
+///
+/// ```
+/// # use alchemy_domain_test::prelude::*;
+/// # use alchemy_domain_test::prove::Prove;
+/// #[derive(Clone, Debug, Default, PartialEq, Symbolic, Message)]
+/// struct Funds {
+///     #[symbolic(range = 0..=1_000_000_000)]
+///     balance: Int,
+/// }
+///
+/// #[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
+/// #[command(rejection = OverTheTop)]
+/// struct Deposit {
+///     #[symbolic(range = 0..=4_294_967_295)]
+///     amount: Int,
+/// }
+/// # #[derive(Clone, Debug, PartialEq, Message)]
+/// # struct OverTheTop;
+/// # #[derive(Debug, Block)]
+/// # struct Wallet;
+/// # impl Aggregate for Wallet {
+/// #     type State = Funds;
+/// #     type Event = Int;
+/// #     type Commands = Deposit;
+/// #     fn evolve(funds: Funds, amount: &Int, _: &Envelope<'_>) -> Funds {
+/// #         Funds { balance: funds.balance + *amount }
+/// #     }
+/// #     fn invariants() -> Vec<Invariant<Funds>> {
+/// #         vec![Invariant::new("NeverOverdrawn", rule!(|funds| funds.balance >= 0))]
+/// #     }
+/// # }
+///
+/// impl Handles<Deposit> for Wallet {
+///     # fn target(_: &Deposit) -> String { "w-1".to_string() }
+///     fn decide(funds: &Funds, deposit: &Deposit, _: &Cx<'_>) -> Result<Vec<Int>, OverTheTop> {
+///         if funds.balance + deposit.amount > 1_000_000_000 {
+///             return Err(OverTheTop);
+///         }
+///         Ok(vec![deposit.amount])
+///     }
+///     # fn reply(_: &Funds, _: &Deposit) {}
+/// }
+///
+/// let proof = Prove::new(Wallet).run();
+/// assert!(proof.command("Deposit").unwrap().dies.is_none(), "{proof}");
+/// assert!(proof.verdict("NeverOverdrawn", "Deposit").unwrap().is_proved());
+/// assert!(proof.fits().kept());
 /// ```
 ///
 /// A rule the code breaks, and what a verification does with it:
@@ -205,74 +250,6 @@ where
             contexts: contexts::<C::Context>(),
             decide: decided::<A, C>,
         });
-    }
-}
-
-pub(crate) fn contexts<X: SymbolicContext>() -> Vec<Context> {
-    struct Each(Vec<Context>);
-    impl EachSymbolicContext for Each {
-        fn context<T: RequestContext + Symbolic>(&mut self) {
-            self.0.push(Context::of::<T>());
-        }
-    }
-    let mut each = Each(Vec::new());
-    X::each(&mut each);
-    each.0
-}
-
-/// A request context a command declares: any value of its type, made fresh.
-pub(crate) struct Context {
-    pub(crate) of: ContextKey,
-    alone: fn(&str) -> Rc<dyn Shown>,
-    put: fn(Services, Rc<dyn Any>) -> Services,
-}
-
-impl Context {
-    fn of<T: RequestContext + Symbolic>() -> Context {
-        Context {
-            of: ContextKey::of::<T>(),
-            alone: |name| Rc::new(T::fresh(name)),
-            put: |services, value| match value.downcast::<T>() {
-                Ok(value) => services.with_shared(value),
-                Err(_) => services,
-            },
-        }
-    }
-
-    /// A fresh one alone: for a rule a lock reads.
-    pub(crate) fn alone(&self) -> Rc<dyn Shown> {
-        (self.alone)(&symbol(&self.of))
-    }
-
-    /// The services with `value`, one made [`alone`](Self::alone), added.
-    pub(crate) fn with_value(&self, services: Services, value: Rc<dyn Shown>) -> Services {
-        (self.put)(services, value)
-    }
-}
-
-fn symbol(of: &ContextKey) -> String {
-    format!("cx.{}", of.name)
-}
-
-pub(crate) struct FreshContexts;
-
-impl MakeContext for FreshContexts {
-    fn make<T: RequestContext + Symbolic>(&mut self) -> T {
-        T::fresh(&symbol(&ContextKey::of::<T>()))
-    }
-}
-
-/// Keeps each request context as a counterexample shows it: for the
-/// concrete values of a path's model.
-#[derive(Default)]
-pub(crate) struct ShownContexts(pub(crate) Vec<ContextValue>);
-
-impl MakeContext for ShownContexts {
-    fn make<T: RequestContext + Symbolic>(&mut self) -> T {
-        let value: T = FreshContexts.make();
-        let name = ContextKey::of::<T>().name.to_string();
-        self.0.push(ContextValue { name, value: format!("{value:?}") });
-        value
     }
 }
 

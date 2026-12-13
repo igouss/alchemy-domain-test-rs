@@ -1,5 +1,5 @@
 //! Given / when / then specifications: a [`Story`](crate::Story) says what a system does,
-//! in upstream's vocabulary, and runs on a [`Driver`] of it.
+//! in upstream's vocabulary, and runs on a [`Driver`](crate::driver::Driver) of it.
 //!
 //! A story of what a client does and sees ([`BlackBox`]) runs on any
 //! driver: the model in memory ([`InMemory`](crate::InMemory)), and an
@@ -47,7 +47,6 @@
 //! ```
 
 use crate::Model;
-use crate::driver::Driver;
 use crate::dynamic::Halt;
 use crate::runtime::{Moment, Wiring};
 use std::rc::Rc;
@@ -114,20 +113,15 @@ pub(crate) const START: Moment = Moment::from_millis(1_767_225_600_000);
 const MAX_ORDERS: usize = 256;
 
 /// The reach of a story of what a client of the system does and sees: it
-/// runs on any [`Driver`]. See [`Story`'s example](crate::Story#examples).
+/// runs on any [`Driver`](crate::driver::Driver). See [`Story`'s
+/// example](crate::Story#examples).
 #[derive(Debug)]
 pub struct BlackBox;
 
 /// The reach of a story that also looks inside the model (history it
 /// places, events, states, views, calls, sagas): it runs only on the model
-/// in memory, [`InMemory`](crate::InMemory). See [the context module's
-/// example](crate::context#examples), whose `provide_with` makes one.
-#[derive(Debug)]
-pub struct WhiteBox;
-
-/// A driver runs a story of this reach: every driver a [`BlackBox`] one,
-/// only the model in memory a [`WhiteBox`] one. A story that looks inside
-/// the model does not compile on an application's driver:
+/// in memory, [`InMemory`](crate::InMemory), and does not compile on an
+/// application's driver:
 ///
 /// ```compile_fail,E0277
 /// # use alchemy_domain_test::prelude::*;
@@ -144,15 +138,29 @@ pub struct WhiteBox;
 /// // error[E0277]: `AppDriver<TodoApp>` cannot run a story that looks inside the model
 /// ```
 ///
-/// See [`Story`'s example](crate::Story#examples).
-#[diagnostic::on_unimplemented(
-    message = "`{Self}` cannot run a story that looks inside the model",
-    label = "a driver of the system as its clients see it",
-    note = "only `InMemory` runs a story with a step that looks inside the model (given, then, state, view, emitted, streamed, resource, a call, a saga, a rewrite, when_as); one of when, replied, rejected, the queries, provide, clock, advance and holds runs on any driver"
-)]
-pub trait Runs<Reach> {}
+/// See [the context module's example](crate::context#examples), whose
+/// `provide_with` makes one.
+#[derive(Debug)]
+pub struct WhiteBox;
 
-impl<D: Driver> Runs<BlackBox> for D {}
+/// Which reach of story a driver runs, and why no other crate says (the
+/// sealed-trait pattern: the trait is public, the module that holds it is not).
+pub(crate) mod sealed {
+    use super::BlackBox;
+    use crate::driver::Driver;
+
+    /// A driver runs a story of this reach: every driver a
+    /// [`BlackBox`] one, only the model in memory a
+    /// [`WhiteBox`](super::WhiteBox) one.
+    #[diagnostic::on_unimplemented(
+        message = "`{Self}` cannot run a story that looks inside the model",
+        label = "a driver of the system as its clients see it",
+        note = "only `InMemory` runs a story with a step that looks inside the model (given, then, state, view, emitted, streamed, resource, a call, a saga, a rewrite, when_as); one of when, replied, rejected, the queries, provide, clock, advance and holds runs on any driver"
+    )]
+    pub trait Runs<Reach> {}
+
+    impl<D: Driver> Runs<BlackBox> for D {}
+}
 
 /// What a run of a story asserts, at its end, of what it set off.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

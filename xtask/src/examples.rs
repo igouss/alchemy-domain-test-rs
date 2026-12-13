@@ -2,18 +2,22 @@
 //! `# Examples` section of its own whose runnable Rust blocks all ran as doctests; or it links to a
 //! module's or an item's, `[..](crate::story#examples)`, whose blocks all ran and one of which names
 //! it in the lines a reader sees: one example may teach several items, each of which says where it
-//! is. The things are those the public API snapshots list with the default features and with
-//! `prove`; the `public-api` check holds the snapshots to the API. Those `[examples.unshown]` of
+//! is. A name two things share (`Decider`) is named beside the item's module: a path that ends
+//! `telemetry::Decider`, or a `use` in the block that brings it from `telemetry`. The things are
+//! those the public API snapshots list with the default features and with `prove`; the
+//! `public-api` check holds the snapshots to the API. Those `[examples.unshown]` of
 //! `xtask/expected.toml` lists, each with why, are counted apart.
 
+mod doc;
+
+use crate::Fallible;
 use crate::api;
 use crate::docs::{is_rust, not_run, words};
 use crate::expected::Expected;
-use crate::rules::{Found, files, has_extension};
+use crate::rules::Found;
 use crate::traced::Listed;
-use crate::{Fallible, root};
+use doc::{Doc, brings, declared, linked_doc, module_file};
 use std::collections::BTreeSet;
-use std::path::Path;
 
 /// How the things to learn are shown: in their own example, in one they link to, or not at all,
 /// as `[examples.unshown]` of `xtask/expected.toml` lists.
@@ -30,19 +34,24 @@ pub(crate) fn check(listed: &Listed) -> Fallible<(Found, Examples)> {
     let mut unshown: BTreeSet<String> =
         Expected::read()?.reasons(&["examples", "unshown"])?.into_keys().collect();
     let mut examples = Examples { own: 0, shared: 0, unshown: unshown.len() };
-    for (kind, path) in api::learned()? {
-        let mut segments: Vec<&str> = path.split("::").skip(1).collect();
-        let name = segments.pop().ok_or_else(|| format!("{path}: a thing to learn at no path"))?;
+    let learned = api::learned()?;
+    let homonyms = homonyms(&learned);
+    for (kind, path) in &learned {
+        let (parents, name) =
+            path.rsplit_once("::").ok_or_else(|| format!("{path}: a thing to learn at no path"))?;
+        let parent = parents.rsplit_once("::").map_or(parents, |(_, parent)| parent);
+        let sought = Sought { name, module: homonyms.contains(name).then_some(parent) };
+        let segments: Vec<&str> = parents.split("::").skip(1).collect();
         let Some(module) = module_file(&segments) else {
             found.push(format!("{path}: no file holds its module"));
             continue;
         };
-        let Some(doc) = declared(&module, name, &kind, 0)? else {
+        let Some(doc) = declared(&module, name, kind, 0)? else {
             found.push(format!("{path}: no declaration of it is found from {module}"));
             continue;
         };
         let at = format!("{path} ({}:{})", doc.file, doc.item);
-        let shown = match example(&doc, name, listed) {
+        let shown = match example(&doc, &sought, listed) {
             Example::Ran { .. } => {
                 examples.own += 1;
                 Shown::Yes
@@ -51,7 +60,7 @@ pub(crate) fn check(listed: &Listed) -> Fallible<(Found, Examples)> {
                 "the Rust block of its examples at line {line} ran as no doctest"
             )),
             Example::None => {
-                let shown = shared(&doc, name, listed)?;
+                let shown = shared(&doc, &sought, listed)?;
                 if matches!(shown, Shown::Yes) {
                     examples.shared += 1;
                 }
@@ -77,6 +86,22 @@ pub(crate) fn check(listed: &Listed) -> Fallible<(Found, Examples)> {
     Ok((found, examples))
 }
 
+/// The names two or more things to learn share (`model::Decider`, `telemetry::Decider`).
+fn homonyms(learned: &[(String, String)]) -> BTreeSet<&str> {
+    let paths: BTreeSet<&str> = learned.iter().map(|(_, path)| path.as_str()).collect();
+    let mut seen = BTreeSet::new();
+    let names = paths.into_iter().filter_map(|path| path.rsplit_once("::").map(|(_, name)| name));
+    names.filter(|name| !seen.insert(*name)).collect()
+}
+
+/// What a block names to show a thing to learn: its name, in a line a reader sees; and, for a
+/// name another thing to learn has too, its module (`telemetry`), in a path that ends
+/// `module::Name` or a `use` (hidden or not) that brings the name from it.
+struct Sought<'a> {
+    name: &'a str,
+    module: Option<&'a str>,
+}
+
 /// Where the things to learn no example shows are listed, each by its path from the crate's root
 /// (`telemetry::Tracer`), with why.
 const UNSHOWN: &str = "`[examples.unshown]` of xtask/expected.toml";
@@ -96,14 +121,6 @@ enum Shown {
     Broken(String),
 }
 
-/// A doc comment: the file it is in, from the root, the line of the item it documents, and each of
-/// its lines, with its line number in the file and its text.
-struct Doc {
-    file: String,
-    item: usize,
-    lines: Vec<(usize, String)>,
-}
-
 /// What a doc's `# Examples` section holds for an item.
 enum Example {
     /// Runnable Rust blocks that all ran as doctests, one of which names the item when `names`.
@@ -114,36 +131,85 @@ enum Example {
     None,
 }
 
-/// Where a line of a doc is: outside a code block, in a runnable Rust block of its examples that
-/// opens at `at` and has named the item when `named`, or in another block.
+/// Where a line of a doc is: outside a code block, in a runnable Rust block of its examples, or in
+/// another block.
 enum Block {
     Outside,
-    Runnable { at: usize, named: bool },
+    Runnable(Open),
     Other,
 }
 
-/// What the runnable Rust blocks of `doc`'s `# Examples` section show of `name`. A block names it
-/// when a line rustdoc shows (not one it hides, `# `), outside a `//` comment, holds it as a word.
-fn example(doc: &Doc, name: &str, listed: &Listed) -> Example {
+/// A runnable block as it is read: the line it opens at; whether a line a reader sees has named
+/// the item, and whether the item's module has been seen (from the start, for a name no other
+/// thing to learn has); and the `use` statement it is in the middle of.
+struct Open {
+    at: usize,
+    named: bool,
+    placed: bool,
+    using: String,
+}
+
+impl Open {
+    fn at(at: usize, sought: &Sought<'_>) -> Open {
+        Open { at, named: false, placed: sought.module.is_none(), using: String::new() }
+    }
+
+    fn read(&mut self, line: &str, sought: &Sought<'_>) {
+        self.named |= names(line, sought.name);
+        let Some(module) = sought.module else { return };
+        let line = line.trim_start();
+        let line = line.strip_prefix("# ").unwrap_or(line);
+        let code = line.split_once("//").map_or(line, |(code, _)| code).trim();
+        self.placed |= has_path(code, module, sought.name);
+        if self.using.is_empty() && !code.starts_with("use ") && !code.starts_with("pub use ") {
+            return;
+        }
+        self.using.push_str(code);
+        self.using.push(' ');
+        if code.ends_with(';') {
+            let statement = std::mem::take(&mut self.using);
+            let from = brings(&statement, sought.name);
+            self.placed |= from.is_some_and(|from| from.last().is_some_and(|last| last == module));
+        }
+    }
+
+    /// Whether the block names the item.
+    fn names(&self) -> bool {
+        self.named && self.placed
+    }
+}
+
+/// Whether `code` holds the path `module::name`, whole words at both ends.
+fn has_path(code: &str, module: &str, name: &str) -> bool {
+    let path = format!("{module}::{name}");
+    let word = |c: char| c.is_alphanumeric() || c == '_';
+    code.match_indices(&path)
+        .any(|(at, _)| !code[..at].ends_with(word) && !code[at + path.len()..].starts_with(word))
+}
+
+/// What the runnable Rust blocks of `doc`'s `# Examples` section show of what is `sought`. A block
+/// names it when a line rustdoc shows (not one it hides, `# `), outside a `//` comment, holds its
+/// name as a word, and the block places a name another thing has too in its module.
+fn example(doc: &Doc, sought: &Sought<'_>, listed: &Listed) -> Example {
     let (mut in_examples, mut block, mut example) = (false, Block::Outside, Example::None);
     for (line, text) in &doc.lines {
         if let Some(info) = text.trim_start().strip_prefix("```") {
             match std::mem::replace(&mut block, Block::Outside) {
-                Block::Runnable { at, named } => {
-                    if !listed.ran_block(&doc.file, at) {
-                        return Example::NotRun(at);
+                Block::Runnable(open) => {
+                    if !listed.ran_block(&doc.file, open.at) {
+                        return Example::NotRun(open.at);
                     }
-                    let names = named || matches!(example, Example::Ran { names: true });
+                    let names = open.names() || matches!(example, Example::Ran { names: true });
                     example = Example::Ran { names };
                 }
                 Block::Other => {}
                 Block::Outside if in_examples && runnable(info) => {
-                    block = Block::Runnable { at: *line, named: false };
+                    block = Block::Runnable(Open::at(*line, sought));
                 }
                 Block::Outside => block = Block::Other,
             }
-        } else if let Block::Runnable { named, .. } = &mut block {
-            *named |= names(text, name);
+        } else if let Block::Runnable(open) = &mut block {
+            open.read(text, sought);
         } else if matches!(block, Block::Outside)
             && let Some(heading) = text.strip_prefix("# ")
         {
@@ -173,8 +239,8 @@ fn names(line: &str, name: &str) -> bool {
 }
 
 /// Whether the example `doc` links to first, `[..](crate::module#examples)` or
-/// `[..](crate::module::Item#examples)`, shows `name`.
-fn shared(doc: &Doc, name: &str, listed: &Listed) -> Fallible<Shown> {
+/// `[..](crate::module::Item#examples)`, shows what is `sought`.
+fn shared(doc: &Doc, sought: &Sought<'_>, listed: &Listed) -> Fallible<Shown> {
     let linked = doc.lines.iter().find_map(|(_, text)| {
         let (before, _) = text.split_once("#examples)")?;
         let (_, target) = before.rsplit_once("](")?;
@@ -201,227 +267,25 @@ fn shared(doc: &Doc, name: &str, listed: &Listed) -> Fallible<Shown> {
             "it links to {target}#examples, which is no module or item"
         )));
     };
-    Ok(match example(&linked, name, listed) {
+    Ok(match example(&linked, sought, listed) {
         Example::Ran { names: true } => Shown::Yes,
         Example::NotRun(line) => Shown::Broken(format!(
             "it links to {target}#examples, whose Rust block at line {line} ran as no doctest"
         )),
-        Example::Ran { names: false } => Shown::No(format!(
-            "it links to {target}#examples, whose blocks never name {name}: {NAME_IT}"
-        )),
+        Example::Ran { names: false } => Shown::No(match sought.module {
+            None => format!(
+                "it links to {target}#examples, whose blocks never name {}: {NAME_IT}",
+                sought.name
+            ),
+            Some(module) => format!(
+                "it links to {target}#examples, whose blocks never name {name} in {module}: \
+                 another thing to learn is {name} too, so a block that names it holds the path \
+                 `{module}::{name}` or a `use` that brings {name} from {module}",
+                name = sought.name
+            ),
+        }),
         Example::None => Shown::Broken(format!(
             "it links to {target}#examples, which has no runnable Rust block"
         )),
     })
-}
-
-/// The doc of the module or the item `segments` names from the crate's root: a module's `//!`
-/// doc, or an item's of the kind rustdoc's `disambiguator` says (`trait@`, `derive@`), or of any
-/// kind a thing to learn has when it says none.
-fn linked_doc(disambiguator: &str, segments: &[&str]) -> Fallible<Option<Doc>> {
-    let kinds: &[&str] = match disambiguator {
-        "" => &api::TAUGHT,
-        "macro" | "derive" | "attr" => &["use", "macro"],
-        "mod" | "module" => &[],
-        kind => &[kind],
-    };
-    if let Some(module) =
-        module_file(segments).filter(|_| matches!(disambiguator, "" | "mod" | "module"))
-    {
-        let lines = read(&module)?;
-        let lines = (lines.iter().enumerate())
-            .map_while(|(at, line)| Some((at + 1, doc_text(line, "//!")?.to_string())))
-            .collect();
-        return Ok(Some(Doc { file: module, item: 1, lines }));
-    }
-    let Some((name, path)) = segments.split_last() else { return Ok(None) };
-    let Some(module) = module_file(path) else { return Ok(None) };
-    for kind in kinds {
-        if let Some(doc) = declared(&module, name, kind, 0)? {
-            return Ok(Some(doc));
-        }
-    }
-    Ok(None)
-}
-
-/// The text of `line`, a line of a doc comment that starts with `marker` (`///`, `//!`).
-fn doc_text<'a>(line: &'a str, marker: &str) -> Option<&'a str> {
-    let text = line.trim_start().strip_prefix(marker)?;
-    Some(text.strip_prefix(' ').unwrap_or(text))
-}
-
-/// The file of the module `segments` names from the crate's root, `src/lib.rs` for none.
-fn module_file(segments: &[&str]) -> Option<String> {
-    segments.iter().try_fold("src/lib.rs".to_string(), |file, segment| child(&file, segment))
-}
-
-/// The file of the module `name` the module in `file` declares: `name.rs` or `name/mod.rs` in its
-/// directory, which is a `mod.rs`'s or `lib.rs`'s own and a `module.rs`'s `module/`.
-fn child(file: &str, name: &str) -> Option<String> {
-    let dir = match file.rsplit_once('/') {
-        Some((dir, "mod.rs" | "lib.rs")) => dir.to_string(),
-        _ => file.strip_suffix(".rs")?.to_string(),
-    };
-    [format!("{dir}/{name}.rs"), format!("{dir}/{name}/mod.rs")]
-        .into_iter()
-        .find(|candidate| root().is_ok_and(|root| root.join(candidate).is_file()))
-}
-
-/// The lines of `file`, from the root.
-fn read(file: &str) -> Fallible<Vec<String>> {
-    let text = std::fs::read_to_string(root()?.join(file))?;
-    Ok(text.lines().map(String::from).collect())
-}
-
-/// The doc of the item `name` of `kind` the module in `file` holds: declared there, or re-exported
-/// with a `pub use` this follows to its declaration, or to the `pub use` of another crate's item.
-/// A macro is declared where its `macro_rules!` is: `#[macro_export]` puts it at the root.
-fn declared(file: &str, name: &str, kind: &str, depth: usize) -> Fallible<Option<Doc>> {
-    if depth > 8 {
-        return Ok(None);
-    }
-    if kind == "macro" {
-        return macro_rules(name);
-    }
-    let lines = read(file)?;
-    // A re-export is listed as a `use`: its doc is where the path it names leads.
-    if kind != "use"
-        && let Some(at) = lines.iter().position(|line| declares(line, kind, name))
-    {
-        return Ok(Some(doc_above(file, &lines, at)));
-    }
-    for (at, statement) in uses(&lines) {
-        let Some(path) = brings(&statement, name) else { continue };
-        let (first, rest) = path.split_first().ok_or("a pub use of no path")?;
-        let base = match *first {
-            "crate" => Some("src/lib.rs".to_string()),
-            "self" => Some(file.to_string()),
-            "super" => parent(file),
-            module => child(file, module),
-        };
-        let local = matches!(*first, "crate" | "self" | "super") || base.is_some();
-        match base
-            .and_then(|base| rest.iter().try_fold(base, |file, segment| child(&file, segment)))
-        {
-            Some(module) => {
-                if let Some(doc) = declared(&module, name, kind, depth + 1)? {
-                    return Ok(Some(doc));
-                }
-            }
-            None if !local => return Ok(Some(doc_above(file, &lines, at))),
-            None => {}
-        }
-    }
-    Ok(None)
-}
-
-/// The file of the module above the one in `file`.
-fn parent(file: &str) -> Option<String> {
-    let path = Path::new(file);
-    let dir = path.parent()?;
-    let module_dir = if matches!(path.file_name()?.to_str()?, "mod.rs" | "lib.rs") {
-        dir.parent()?
-    } else {
-        dir
-    };
-    let module_dir = module_dir.to_str()?;
-    if module_dir == "src" {
-        return Some("src/lib.rs".to_string());
-    }
-    let mod_rs = format!("{module_dir}/mod.rs");
-    if root().is_ok_and(|root| root.join(&mod_rs).is_file()) {
-        Some(mod_rs)
-    } else {
-        Some(format!("{module_dir}.rs"))
-    }
-}
-
-/// Whether `line` declares the public item `name` of `kind` (`pub struct Name`, `pub async fn name`).
-fn declares(line: &str, kind: &str, name: &str) -> bool {
-    let Some(mut rest) = line.trim_start().strip_prefix("pub ") else { return false };
-    while let Some(after) =
-        ["const ", "async ", "unsafe "].iter().find_map(|q| rest.strip_prefix(q))
-    {
-        rest = after;
-    }
-    rest.strip_prefix(kind)
-        .and_then(|rest| rest.strip_prefix(' '))
-        .and_then(|rest| rest.strip_prefix(name))
-        .is_some_and(|after| !after.starts_with(|c: char| c.is_alphanumeric() || c == '_'))
-}
-
-/// Each `pub use` statement of `lines`, joined into one line, with the index of its first.
-fn uses(lines: &[String]) -> Vec<(usize, String)> {
-    let mut statements = Vec::new();
-    let mut open: Option<(usize, String)> = None;
-    for (at, line) in lines.iter().enumerate() {
-        let line = line.trim();
-        if open.is_none() && line.starts_with("pub use ") {
-            open = Some((at, String::new()));
-        }
-        if let Some((_, statement)) = open.as_mut() {
-            statement.push_str(line);
-            statement.push(' ');
-            if line.ends_with(';') {
-                statements.extend(open.take());
-            }
-        }
-    }
-    statements
-}
-
-/// The path a `pub use` statement brings `name` from, if it may bring it: `pub use a::b::{c, name};`,
-/// `pub use a::b::name;` and `pub use a::b::*;` from `a::b`.
-fn brings<'a>(statement: &'a str, name: &str) -> Option<Vec<&'a str>> {
-    let used = statement.trim().strip_prefix("pub use ")?.strip_suffix(';')?;
-    let (path, names) = if let Some((path, group)) = used.split_once("::{") {
-        (path, group.trim_end().strip_suffix('}')?.split(',').map(str::trim).collect())
-    } else {
-        let (path, last) = used.rsplit_once("::")?;
-        (path, vec![last.trim()])
-    };
-    names
-        .iter()
-        .any(|brought| *brought == name || *brought == "*")
-        .then(|| path.split("::").collect())
-}
-
-/// The doc of the `macro_rules!` macro `name`, wherever in `src/` it is.
-fn macro_rules(name: &str) -> Fallible<Option<Doc>> {
-    let mut found = None;
-    for file in files()?.iter().filter(|file| file.starts_with("src/") && has_extension(file, "rs"))
-    {
-        let lines = read(file)?;
-        let declaration = format!("macro_rules! {name} ");
-        if let Some(at) = lines.iter().position(|line| line.trim_start().starts_with(&declaration))
-        {
-            if found.is_some() {
-                return Ok(None);
-            }
-            found = Some(doc_above(file, &lines, at));
-        }
-    }
-    Ok(found)
-}
-
-/// The `///` doc above the item at index `at` of `lines`, read up over its attributes.
-fn doc_above(file: &str, lines: &[String], at: usize) -> Doc {
-    let mut doc = Vec::new();
-    let mut above = at;
-    while above > 0 {
-        above -= 1;
-        let line = lines[above].trim();
-        if let Some(text) = doc_text(line, "///") {
-            doc.push((above + 1, text.to_string()));
-        } else if line.ends_with(']') && !line.starts_with("#[") {
-            match lines[..above].iter().rposition(|line| line.trim_start().starts_with("#[")) {
-                Some(start) => above = start,
-                None => break,
-            }
-        } else if !line.starts_with("#[") {
-            break;
-        }
-    }
-    doc.reverse();
-    Doc { file: file.to_string(), item: at + 1, lines: doc }
 }

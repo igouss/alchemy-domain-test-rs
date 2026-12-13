@@ -97,7 +97,8 @@ impl Effects {
     /// [`send`](Self::send), under an id of the caller's (upstream's
     /// `send(command, { commandId })`): sent again under it, it is answered
     /// its first receipt, with its events as they are now, and decided no
-    /// more; another command under it is not applied.
+    /// more; another command under it is not applied. See [`Refused`'s
+    /// example](crate::aggregate::Refused#examples).
     ///
     /// # Errors
     /// Its rejection, or [`Refused::CommandIdReused`].

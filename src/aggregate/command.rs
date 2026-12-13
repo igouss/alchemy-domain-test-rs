@@ -184,8 +184,63 @@ impl std::error::Error for CommandIdReused {}
 /// Why a command sent under an id of its caller's was not accepted: its
 /// rejection, or the id was sent before with another command (upstream's
 /// `send` with a `commandId` fails with either): what
-/// [`Effects::send_as`](crate::Effects::send_as) fails with. See [the host's
-/// example](crate::host#examples) of an id sent again.
+/// [`Effects::send_as`](crate::Effects::send_as) fails with.
+///
+/// # Examples
+///
+/// A saga step that pays a bonus under an id its run's key names, so a run
+/// that reaches the step again pays nothing twice; another command already
+/// sent under the id is a bug, which the run dies of:
+///
+/// ```
+/// # use alchemy_domain_test::prelude::*;
+/// # use alchemy_domain_test::DefinitionError;
+/// # use bank_domain::{Account, AccountEvent, Balance, Cents, CurrentActor, DepositMoney, DepositRejection};
+/// use alchemy_domain_test::aggregate::{CommandIdReused, Refused};
+/// use alchemy_domain_test::saga::{Executes, Saga, SagaExpected, SagaStatus};
+///
+/// #[derive(Debug, Saga)]
+/// #[saga(input = Cents, rejection = DepositRejection)]
+/// struct WelcomeBonus;
+///
+/// impl Executes<WelcomeBonus> for WelcomeBonus {
+///     async fn run(&self, cx: Effects, account_id: String, bonus: Cents) -> Result<(), DepositRejection> {
+///         let cx = cx.with(CurrentActor::System("welcome".into()));
+///         let deposit = DepositMoney { account_id: account_id.as_str().into(), amount: bonus };
+///         match cx.send_as(format!("welcome:{account_id}"), deposit).await {
+///             Ok(_) => Ok(()),
+///             Err(Refused::Rejected(rejection)) => Err(rejection),
+///             Err(Refused::CommandIdReused(CommandIdReused { command_id })) => {
+///                 cx.defect(format!("{command_id} names another command")).await
+///             }
+///         }
+///     }
+/// }
+///
+/// #[story]
+/// fn main() -> Result<(), DefinitionError> {
+///     let bank = Model::builder("Bank").aggregate(Account).saga(WelcomeBonus, |_| WelcomeBonus).build()?;
+///     let (sams, kims) = (Account::at("a-1"), Account::at("a-2"));
+///     Story::new()
+///         .given(&sams, [AccountEvent::AccountOpened { customer_id: "sam", owner: "sam", tax_id: "tax-sam" }])
+///         .given(&kims, [AccountEvent::AccountOpened { customer_id: "kim", owner: "kim", tax_id: "tax-kim" }])
+///         .start(WelcomeBonus, "a-1", Cents::new(500))
+///         .then(&sams, [AccountEvent::MoneyDeposited { amount: 500, balance_after: 500 }])
+///         .saga(WelcomeBonus, "a-1", SagaStatus::Completed(()))
+///         // The bonus sent again under its id is answered its first receipt, and paid no more.
+///         .provide(CurrentActor::System("welcome"))
+///         .when_as("welcome:a-1", DepositMoney { account_id: "a-1", amount: 500 })
+///         .replied(Balance { balance: 500 })
+///         .then_nothing(&sams)
+///         // Another deposit took Kim's id first: the run dies of the reuse.
+///         .when_as("welcome:a-2", DepositMoney { account_id: "a-2", amount: 20 })
+///         .then(&kims, [AccountEvent::MoneyDeposited { amount: 20, balance_after: 20 }])
+///         .start(WelcomeBonus, "a-2", Cents::new(500))
+///         .saga(WelcomeBonus, "a-2", SagaExpected::Died)
+///         .check_on(&InMemory::new(bank));
+///     Ok(())
+/// }
+/// ```
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Refused<R> {
     /// The command was decided, and refused with this rejection.

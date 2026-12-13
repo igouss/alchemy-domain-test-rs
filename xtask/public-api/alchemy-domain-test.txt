@@ -541,8 +541,6 @@ pub fn alchemy_domain_test::message::Variants<E>::fmt(&self, &mut core::fmt::For
 impl<E> core::marker::Copy for alchemy_domain_test::message::Variants<E>
 pub trait alchemy_domain_test::message::Matches<T>: core::fmt::Debug + 'static
 pub fn alchemy_domain_test::message::Matches::matches(&self, &T) -> bool
-impl<Row, M: alchemy_domain_test::message::Matches<Row>> alchemy_domain_test::message::Matches<alchemy_domain_test::query::Page<Row>> for alchemy_domain_test::query::Rows<M>
-pub fn alchemy_domain_test::query::Rows<M>::matches(&self, &alchemy_domain_test::query::Page<Row>) -> bool
 impl<T: alchemy_domain_test::Message> alchemy_domain_test::message::Matches<T> for T
 pub fn T::matches(&self, &T) -> bool
 pub mod alchemy_domain_test::model
@@ -944,7 +942,6 @@ pub fn alchemy_domain_test::InMemory::new(alchemy_domain_test::Model) -> alchemy
 pub fn alchemy_domain_test::InMemory::stub<O: alchemy_domain_test::saga::Operation>(self) -> alchemy_domain_test::InMemory
 pub fn alchemy_domain_test::InMemory::telemetry<T: alchemy_domain_test::telemetry::Tracer + alchemy_domain_test::telemetry::Meter + core::clone::Clone + 'static>(self, T) -> alchemy_domain_test::InMemory
 pub fn alchemy_domain_test::InMemory::tracer(self, impl alchemy_domain_test::telemetry::Tracer + 'static) -> alchemy_domain_test::InMemory
-impl alchemy_domain_test::story::Runs<alchemy_domain_test::story::WhiteBox> for alchemy_domain_test::InMemory
 impl core::clone::Clone for alchemy_domain_test::InMemory
 pub fn alchemy_domain_test::InMemory::clone(&self) -> Self
 impl core::fmt::Debug for alchemy_domain_test::InMemory
@@ -1176,9 +1173,9 @@ pub fn alchemy_domain_test::Story<R, L, X>::returned_as<O: alchemy_domain_test::
 pub fn alchemy_domain_test::Story<R, L, X>::succeed<O: alchemy_domain_test::saga::Operation>(self, <O as alchemy_domain_test::saga::Operation>::Output) -> alchemy_domain_test::Story<alchemy_domain_test::story::WhiteBox, L, X>
 pub fn alchemy_domain_test::Story<R, L, X>::succeed_as<O: alchemy_domain_test::saga::Operation>(self, &str, <O as alchemy_domain_test::saga::Operation>::Output) -> alchemy_domain_test::Story<alchemy_domain_test::story::WhiteBox, L, X>
 impl<R, L, X> alchemy_domain_test::Story<R, L, X>
-pub fn alchemy_domain_test::Story<R, L, X>::check_on<D: alchemy_domain_test::driver::Driver + alchemy_domain_test::story::Runs<R>>(&self, &D)
-pub fn alchemy_domain_test::Story<R, L, X>::outcome_on<D: alchemy_domain_test::driver::Driver + alchemy_domain_test::story::Runs<R>>(&self, &D) -> core::result::Result<(), alchemy_domain_test::story::StoryFailure>
-pub async fn alchemy_domain_test::Story<R, L, X>::run_on<D: alchemy_domain_test::driver::Driver + alchemy_domain_test::story::Runs<R>>(&self, &D) -> core::result::Result<(), alchemy_domain_test::story::StoryFailure>
+pub fn alchemy_domain_test::Story<R, L, X>::check_on<D: alchemy_domain_test::driver::Driver + alchemy_domain_test::story::sealed::Runs<R>>(&self, &D)
+pub fn alchemy_domain_test::Story<R, L, X>::outcome_on<D: alchemy_domain_test::driver::Driver + alchemy_domain_test::story::sealed::Runs<R>>(&self, &D) -> core::result::Result<(), alchemy_domain_test::story::StoryFailure>
+pub async fn alchemy_domain_test::Story<R, L, X>::run_on<D: alchemy_domain_test::driver::Driver + alchemy_domain_test::story::sealed::Runs<R>>(&self, &D) -> core::result::Result<(), alchemy_domain_test::story::StoryFailure>
 pub fn alchemy_domain_test::Story<R, L, X>::with<R2, L2, X2>(self, impl core::ops::function::FnOnce(alchemy_domain_test::Story<R, L, X>) -> alchemy_domain_test::Story<R2, L2, X2>) -> alchemy_domain_test::Story<R2, L2, X2>
 impl<R, L, X> alchemy_domain_test::Story<R, L, X>
 pub fn alchemy_domain_test::Story<R, L, X>::compact<C: alchemy_domain_test::rewrite::Compaction>(self, &alchemy_domain_test::aggregate::Ref<<C as alchemy_domain_test::rewrite::Compaction>::Aggregate>, C) -> alchemy_domain_test::Story<alchemy_domain_test::story::WhiteBox, L, X>
@@ -1687,8 +1684,6 @@ pub fn alchemy_domain_test::query::Ask<'_, X>::fmt(&self, &mut core::fmt::Format
 pub struct alchemy_domain_test::query::Page<Row>
 pub alchemy_domain_test::query::Page::cursor: core::option::Option<alloc::string::String>
 pub alchemy_domain_test::query::Page::entries: alloc::vec::Vec<Row>
-impl<Row, M: alchemy_domain_test::message::Matches<Row>> alchemy_domain_test::message::Matches<alchemy_domain_test::query::Page<Row>> for alchemy_domain_test::query::Rows<M>
-pub fn alchemy_domain_test::query::Rows<M>::matches(&self, &alchemy_domain_test::query::Page<Row>) -> bool
 impl<Row: alchemy_domain_test::Message> alchemy_domain_test::Message for alchemy_domain_test::query::Page<Row>
 pub const alchemy_domain_test::query::Page<Row>::VARIANTS: &'static [(&'static str, &'static str)]
 pub fn alchemy_domain_test::query::Page<Row>::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
@@ -1731,11 +1726,6 @@ impl core::marker::StructuralPartialEq for alchemy_domain_test::query::PageReque
 pub struct alchemy_domain_test::query::Paged<Row>(_)
 impl<Row: core::fmt::Debug> core::fmt::Debug for alchemy_domain_test::query::Paged<Row>
 pub fn alchemy_domain_test::query::Paged<Row>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-pub struct alchemy_domain_test::query::Rows<M>(pub alloc::vec::Vec<M>)
-impl<M: core::fmt::Debug> core::fmt::Debug for alchemy_domain_test::query::Rows<M>
-pub fn alchemy_domain_test::query::Rows<M>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl<Row, M: alchemy_domain_test::message::Matches<Row>> alchemy_domain_test::message::Matches<alchemy_domain_test::query::Page<Row>> for alchemy_domain_test::query::Rows<M>
-pub fn alchemy_domain_test::query::Rows<M>::matches(&self, &alchemy_domain_test::query::Page<Row>) -> bool
 pub struct alchemy_domain_test::query::Waits(_)
 impl alchemy_domain_test::query::Waits
 pub fn alchemy_domain_test::query::Waits::projection<P: alchemy_domain_test::projection::Projection>(&mut self) -> &mut Self
@@ -2154,7 +2144,6 @@ impl core::marker::StructuralPartialEq for alchemy_domain_test::story::Violation
 impl<Q: alchemy_domain_test::query::Query> core::convert::From<alchemy_domain_test::story::Unanswered<Q>> for alchemy_domain_test::story::Violation
 pub fn alchemy_domain_test::story::Violation::from(alchemy_domain_test::story::Unanswered<Q>) -> alchemy_domain_test::story::Violation
 pub struct alchemy_domain_test::story::WhiteBox
-impl alchemy_domain_test::story::Runs<alchemy_domain_test::story::WhiteBox> for alchemy_domain_test::InMemory
 impl core::fmt::Debug for alchemy_domain_test::story::WhiteBox
 pub fn alchemy_domain_test::story::WhiteBox::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub trait alchemy_domain_test::story::Literal<L>
@@ -2221,9 +2210,6 @@ impl<T, const N: usize> alchemy_domain_test::story::Literal<[T; N]> for [T; N]
 pub fn [T; N]::from_literal([T; N]) -> [T; N]
 impl<T, const N: usize> alchemy_domain_test::story::Literal<[T; N]> for alloc::vec::Vec<T>
 pub fn alloc::vec::Vec<T>::from_literal([T; N]) -> alloc::vec::Vec<T>
-pub trait alchemy_domain_test::story::Runs<Reach>
-impl alchemy_domain_test::story::Runs<alchemy_domain_test::story::WhiteBox> for alchemy_domain_test::InMemory
-impl<D: alchemy_domain_test::driver::Driver> alchemy_domain_test::story::Runs<alchemy_domain_test::story::BlackBox> for D
 pub fn alchemy_domain_test::story::any_order<E>(impl alchemy_domain_test::story::expected::IntoExpected<E>) -> alchemy_domain_test::story::Expected<E>
 pub fn alchemy_domain_test::story::in_order<E>(impl alchemy_domain_test::story::expected::IntoExpected<E>) -> alchemy_domain_test::story::Expected<E>
 pub mod alchemy_domain_test::stream
@@ -3119,7 +3105,6 @@ pub fn alchemy_domain_test::InMemory::new(alchemy_domain_test::Model) -> alchemy
 pub fn alchemy_domain_test::InMemory::stub<O: alchemy_domain_test::saga::Operation>(self) -> alchemy_domain_test::InMemory
 pub fn alchemy_domain_test::InMemory::telemetry<T: alchemy_domain_test::telemetry::Tracer + alchemy_domain_test::telemetry::Meter + core::clone::Clone + 'static>(self, T) -> alchemy_domain_test::InMemory
 pub fn alchemy_domain_test::InMemory::tracer(self, impl alchemy_domain_test::telemetry::Tracer + 'static) -> alchemy_domain_test::InMemory
-impl alchemy_domain_test::story::Runs<alchemy_domain_test::story::WhiteBox> for alchemy_domain_test::InMemory
 impl core::clone::Clone for alchemy_domain_test::InMemory
 pub fn alchemy_domain_test::InMemory::clone(&self) -> Self
 impl core::fmt::Debug for alchemy_domain_test::InMemory
@@ -3351,9 +3336,9 @@ pub fn alchemy_domain_test::Story<R, L, X>::returned_as<O: alchemy_domain_test::
 pub fn alchemy_domain_test::Story<R, L, X>::succeed<O: alchemy_domain_test::saga::Operation>(self, <O as alchemy_domain_test::saga::Operation>::Output) -> alchemy_domain_test::Story<alchemy_domain_test::story::WhiteBox, L, X>
 pub fn alchemy_domain_test::Story<R, L, X>::succeed_as<O: alchemy_domain_test::saga::Operation>(self, &str, <O as alchemy_domain_test::saga::Operation>::Output) -> alchemy_domain_test::Story<alchemy_domain_test::story::WhiteBox, L, X>
 impl<R, L, X> alchemy_domain_test::Story<R, L, X>
-pub fn alchemy_domain_test::Story<R, L, X>::check_on<D: alchemy_domain_test::driver::Driver + alchemy_domain_test::story::Runs<R>>(&self, &D)
-pub fn alchemy_domain_test::Story<R, L, X>::outcome_on<D: alchemy_domain_test::driver::Driver + alchemy_domain_test::story::Runs<R>>(&self, &D) -> core::result::Result<(), alchemy_domain_test::story::StoryFailure>
-pub async fn alchemy_domain_test::Story<R, L, X>::run_on<D: alchemy_domain_test::driver::Driver + alchemy_domain_test::story::Runs<R>>(&self, &D) -> core::result::Result<(), alchemy_domain_test::story::StoryFailure>
+pub fn alchemy_domain_test::Story<R, L, X>::check_on<D: alchemy_domain_test::driver::Driver + alchemy_domain_test::story::sealed::Runs<R>>(&self, &D)
+pub fn alchemy_domain_test::Story<R, L, X>::outcome_on<D: alchemy_domain_test::driver::Driver + alchemy_domain_test::story::sealed::Runs<R>>(&self, &D) -> core::result::Result<(), alchemy_domain_test::story::StoryFailure>
+pub async fn alchemy_domain_test::Story<R, L, X>::run_on<D: alchemy_domain_test::driver::Driver + alchemy_domain_test::story::sealed::Runs<R>>(&self, &D) -> core::result::Result<(), alchemy_domain_test::story::StoryFailure>
 pub fn alchemy_domain_test::Story<R, L, X>::with<R2, L2, X2>(self, impl core::ops::function::FnOnce(alchemy_domain_test::Story<R, L, X>) -> alchemy_domain_test::Story<R2, L2, X2>) -> alchemy_domain_test::Story<R2, L2, X2>
 impl<R, L, X> alchemy_domain_test::Story<R, L, X>
 pub fn alchemy_domain_test::Story<R, L, X>::compact<C: alchemy_domain_test::rewrite::Compaction>(self, &alchemy_domain_test::aggregate::Ref<<C as alchemy_domain_test::rewrite::Compaction>::Aggregate>, C) -> alchemy_domain_test::Story<alchemy_domain_test::story::WhiteBox, L, X>

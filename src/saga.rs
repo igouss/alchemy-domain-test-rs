@@ -228,7 +228,8 @@ impl fmt::Display for Interrupted {
 impl std::error::Error for Interrupted {}
 
 /// Where a `saga` step expects a run to be: a status, or `Died` with any defect (upstream's
-/// `{ _tag: "Died" }`). A status converts. See [the module's example](crate::saga#examples).
+/// `{ _tag: "Died" }`). A status converts. See [a run that
+/// dies](crate::aggregate::Refused#examples).
 #[derive(Clone, PartialEq)]
 pub enum SagaExpected<O, R> {
     /// At exactly this status: a died run's defect must read the same.

@@ -17,7 +17,6 @@ use std::rc::Rc;
 ///
 /// ```
 /// # use alchemy_domain_test::prelude::*;
-/// # use alchemy_domain_test::prelude::*;
 /// # use alchemy_domain_test::telemetry::{AttributeValue, Counter, Decider, DomainAttribute};
 /// # use alchemy_domain_test::telemetry::{Histogram, Link, NotOne, RecordedSpan, Recorder};
 /// # use alchemy_domain_test::telemetry::{SpanContext, SpanEvent, SpanExit, SpanKind, SpanName};

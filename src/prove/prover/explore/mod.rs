@@ -70,18 +70,15 @@ impl Default for Limits {
 
 /// Raised (as a panic payload) when symbolic code does something the
 /// explorer cannot follow: it is reported, never guessed.
-/// See [`Prove`'s example](crate::prove::Prove#examples).
 #[derive(Clone, Debug)]
-pub struct Unsupported {
+pub(crate) struct Unsupported {
     /// What the code did that the explorer cannot follow: a `NotTranslated` verdict's reason.
-    pub what: String,
+    pub(crate) what: String,
     /// The line of the domain's code that did it, when the value knows it:
     /// an operator's `#[track_caller]` caller. Formatting reaches a value
     /// through `core::fmt`, which passes on no caller.
-    pub at: Option<Site>,
+    pub(crate) at: Option<Site>,
 }
-
-impl std::error::Error for Unsupported {}
 
 impl fmt::Display for Unsupported {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {

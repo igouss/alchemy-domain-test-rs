@@ -1,6 +1,7 @@
 //! A story: a specification's steps, run on a driver.
 
-use super::{BlackBox, Carrying, DynStory, Runs, StoryFailure};
+use super::sealed::Runs;
+use super::{BlackBox, Carrying, DynStory, StoryFailure};
 use crate::driver::Driver;
 use crate::dynamic::Halt;
 use crate::runtime::block_on;

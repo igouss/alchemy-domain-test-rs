@@ -1,7 +1,5 @@
 use super::Query;
 use crate::Message;
-use crate::message::Matches;
-use std::fmt;
 use std::marker::PhantomData;
 
 /// A query's [`Paging`](Query::Paging): [`Unpaged`] or [`Paged`], and nothing else, as no other
@@ -120,24 +118,6 @@ impl PageOptions {
             Some(take) => u32::try_from(take.clamp(1, i64::from(max))).unwrap_or(max),
         };
         PageRequest { after: self.after.clone(), take }
-    }
-}
-
-/// What a `query_rows` step expects of a page: these rows, each a value or a
-/// pattern, in order, and no more. Its `Debug` form is the list.
-/// See [the module's example](crate::query#examples).
-pub struct Rows<M>(pub Vec<M>);
-
-impl<M: fmt::Debug> fmt::Debug for Rows<M> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_list().entries(&self.0).finish()
-    }
-}
-
-impl<Row, M: Matches<Row>> Matches<Page<Row>> for Rows<M> {
-    fn matches(&self, actual: &Page<Row>) -> bool {
-        self.0.len() == actual.entries.len()
-            && self.0.iter().zip(&actual.entries).all(|(m, row)| m.matches(row))
     }
 }
 

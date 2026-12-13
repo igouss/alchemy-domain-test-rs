@@ -237,7 +237,7 @@ fn typed_query<Q: Query>(spec: QuerySpec) -> QuerySpec {
 mod binding;
 mod paging;
 
-pub use paging::{Page, PageOptions, PageRequest, Paged, Rows, Unpaged};
+pub use paging::{Page, PageOptions, PageRequest, Paged, Unpaged};
 pub(crate) use paging::{PagedQuery, Paging, UnpagedQuery};
 
 /// A model's handler of the query `Q`, which answers one result: from a

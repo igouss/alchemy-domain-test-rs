@@ -11,7 +11,7 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
 - The crate's root holds the vocabulary a domain and its tests write (`Aggregate`, `Command`, `Handles`, `Cx`, `View`, `Policy`, `Model`, `Story`, `#[story]`, `InMemory`, `Verify`, ..); `use alchemy_domain_test::prelude::*;` brings it, and none of the modules.
 - Everything else has one home, a module named for its concept (`query`, `stream`, `saga`, `verify`, `model`, ..), and every public item has one path.
 - A derive comes with its trait: `Message`, `Symbolic`, `Block`, `Command`, `View` and `Policy` at the root, `query::Query`, `projection::Projection`, `stream::Stream`, `saga::{Saga, Signal}` in their modules.
-- What a user's helper names in its signature is nameable (`context::{Carries, Context}`, `read::Validates`, `model::Instance`); the erased layer, the symbolic backend and the prover's interface to `Verify` are not public.
+- What a user's helper names in its signature is nameable (`context::{Carries, Context}`, `read::Validates`, `model::Instance`); the erased layer, the symbolic backend, the prover's interface to `Verify` and the traits met only as bounds (which reach of story a driver runs) are not public.
 - What a host, a call or a story fails with is `Send + Sync` (`HostError<R>`, `Exit<O, R>` and `saga::SagaStatus<O, R>` for `Send + Sync` `O` and `R`, `story::StoryFailure`, `Defect`): it crosses `tokio::spawn`, and an error among them goes into `anyhow`. `Defect::with_value` takes any `Send + Sync` value.
 
 ### The domain kernel
@@ -19,6 +19,7 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
 - Aggregates (`Aggregate`, `Handles<C>`, invariants and transitions over the `aggregate::Step` a command took), and decisions across instances.
 - Views, projections and streams (`stream::{Stream, Entry, StreamWrites}`), queries answered in one result or in pages (`paged_query`).
 - Policies, and sagas with compensations, signals, interrupts and schedules; external operations a story stubs or answers.
+- A policy or a saga sends a command under an id of its own (`Effects::send_as`): sent again, it is answered its first receipt; another command under the id fails with `aggregate::Refused::CommandIdReused`.
 - Rewrites and compactions of recorded events.
 - Sealed values (`Sealed<T>`) and a vault whose shredded key leaves every copy unreadable; `Effects::seal` and `Effects::settle` for server code.
 - Request contexts: a command, a query, a view or a stream declares what its middleware provides (`type Context`), and `decide` and a handler read it typed.
