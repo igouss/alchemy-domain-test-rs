@@ -1,17 +1,18 @@
-//! Given / when / then stories and rule verification for event-sourced domain
-//! models: a Rust port of the testing framework of `@alchemy.run/domain`
-//! (`Story` and `Verify`), with the domain kernel a story needs to run a
-//! model in memory.
+//! Write examples of how your domain model should behave as Rust tests, and
+//! the rules it must always keep: [`Verify`] searches for the shortest
+//! sequence of commands that breaks a rule, and prints it as a test to paste.
 //!
 //! Commands ask for a change, an aggregate decides it, and events record what
 //! happened. A [`Story`] checks one example, and fails on any outcome no step
-//! accounts for; a rule says what is always true, and [`Verify`] searches
-//! sequences of commands for the shortest one that breaks it.
+//! accounts for; a rule says what is always true.
 //!
-//! With the feature `prove`, [`Verify`] also proves an aggregate's rules, for
-//! every state and input, by running the same code symbolically. A system that is
-//! not event-sourced (a CRUD service, an HTTP API) is specified by the same
-//! stories of what its clients see, run on a [`Driver`](driver::Driver) of it.
+//! The crate ports the testing framework of `@alchemy.run/domain` (`Story`
+//! and `Verify`), with the event-sourced domain kernel a story needs to run a
+//! model in memory. With the feature `prove`, [`Verify`] also proves an
+//! aggregate's rules, for every state and input, by running the same code
+//! symbolically. A system that is not event-sourced (a CRUD service, an HTTP
+//! API) is specified by the same stories of what its clients see, run on a
+//! [`Driver`](driver::Driver) of it.
 //!
 //! The [`prelude`] is the crate's root, to glob: what a domain crate and its
 //! tests write routinely. Everything else has one home, a module named for its
@@ -19,11 +20,13 @@
 //!
 //! # Examples
 //!
-//! An account, a story of it and its verification:
+//! An account whose `Withdraw` forgets to check the balance: a story of it
+//! passes, and [`Verify`] prints the one withdrawal that overdraws.
 //!
 //! ```rust test_harness
 //! use alchemy_domain_test::prelude::*;
 //! use std::convert::Infallible;
+//! use AccountEvent::{Deposited, Withdrew};
 //!
 //! #[derive(Clone, Debug, PartialEq, Message)]
 //! pub enum AccountEvent { Deposited { amount: i64 }, Withdrew { amount: i64 } }
@@ -40,8 +43,8 @@
 //!     type Commands = (Deposit, Withdraw);
 //!     fn evolve(account: Balance, event: &AccountEvent, _: &Envelope<'_>) -> Balance {
 //!         match event {
-//!             AccountEvent::Deposited { amount } => Balance { balance: account.balance + amount },
-//!             AccountEvent::Withdrew { amount } => Balance { balance: account.balance - amount },
+//!             Deposited { amount } => Balance { balance: account.balance + amount },
+//!             Withdrew { amount } => Balance { balance: account.balance - amount },
 //!         }
 //!     }
 //!     fn invariants() -> Vec<Invariant<Balance>> {
@@ -50,33 +53,25 @@
 //! }
 //!
 //! #[derive(Clone, Debug, PartialEq, Message, Command)]
-//! #[command(reply = Balance)]
 //! pub struct Deposit { pub account: String, pub amount: i64 }
 //!
 //! #[derive(Clone, Debug, PartialEq, Message, Command)]
-//! #[command(rejection = Insufficient, reply = Balance)]
 //! pub struct Withdraw { pub account: String, pub amount: i64 }
-//!
-//! #[derive(Clone, Debug, PartialEq, Message)]
-//! pub struct Insufficient { pub balance: i64 }
 //!
 //! impl Handles<Deposit> for Account {
 //!     fn target(deposit: &Deposit) -> String { deposit.account.clone() }
 //!     fn decide(_: &Balance, deposit: &Deposit, _: &Cx<'_>) -> Result<Vec<AccountEvent>, Infallible> {
-//!         Ok(vec![AccountEvent::Deposited { amount: deposit.amount }])
+//!         Ok(vec![Deposited { amount: deposit.amount }])
 //!     }
-//!     fn reply(account: &Balance, _: &Deposit) -> Balance { account.clone() }
+//!     fn reply(_: &Balance, _: &Deposit) {}
 //! }
 //!
 //! impl Handles<Withdraw> for Account {
 //!     fn target(withdraw: &Withdraw) -> String { withdraw.account.clone() }
-//!     fn decide(account: &Balance, withdraw: &Withdraw, _: &Cx<'_>) -> Result<Vec<AccountEvent>, Insufficient> {
-//!         if withdraw.amount > account.balance {
-//!             return Err(Insufficient { balance: account.balance });
-//!         }
-//!         Ok(vec![AccountEvent::Withdrew { amount: withdraw.amount }])
+//!     fn decide(_: &Balance, withdraw: &Withdraw, _: &Cx<'_>) -> Result<Vec<AccountEvent>, Infallible> {
+//!         Ok(vec![Withdrew { amount: withdraw.amount }])   // the bug: no balance check
 //!     }
-//!     fn reply(account: &Balance, _: &Withdraw) -> Balance { account.clone() }
+//!     fn reply(_: &Balance, _: &Withdraw) {}
 //! }
 //!
 //! fn bank() -> Result<Model, DefinitionError> {
@@ -85,24 +80,28 @@
 //!
 //! #[test]
 //! #[story]   // writes "a-1" as the String its field is
-//! fn withdraws_no_more_than_was_deposited() -> Result<(), DefinitionError> {
+//! fn withdraws_what_was_deposited() -> Result<(), DefinitionError> {
 //!     let account = Account::at("a-1");
 //!     Story::new()
 //!         .when(Deposit { account: "a-1", amount: 10 })
-//!         .then(&account, [AccountEvent::Deposited { amount: 10 }])
-//!         .replied(Balance { balance: 10 })
-//!         .when(Withdraw { account: "a-1", amount: 30 })
-//!         .rejected(Insufficient { balance: 10 })
+//!         .then(&account, [Deposited { amount: 10 }])
+//!         .when(Withdraw { account: "a-1", amount: 10 })
+//!         .then(&account, [Withdrew { amount: 10 }])
 //!         .check_on(&InMemory::new(bank()?));
 //!     Ok(())
 //! }
 //!
 //! #[test]
 //! #[story]
-//! fn is_never_overdrawn() -> Result<(), DefinitionError> {
-//!     Verify::new(&InMemory::new(bank()?))
+//! fn verify_finds_the_overdraft() -> Result<(), DefinitionError> {
+//!     let failed = Verify::new(&InMemory::new(bank()?))
 //!         .commands([act(Deposit { account: "a-1", amount: 10 }), act(Withdraw { account: "a-1", amount: 30 })])
-//!         .check();   // panics with the shortest story that breaks a rule, if one does
+//!         .run()
+//!         .expect_err("a withdrawal overdraws");
+//!     let breach = failed.report().rules().iter().find_map(|rule| rule.breach()).expect("a rule broken");
+//!     assert_eq!(breach.sequence().to_string(), r#"Story::new()
+//!     .when(Withdraw { account: "a-1", amount: 30 })
+//!     .then(&Account::at("a-1"), [Withdrew { amount: 30 }])"#);
 //!     Ok(())
 //! }
 //! ```
