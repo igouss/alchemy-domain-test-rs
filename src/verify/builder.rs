@@ -136,7 +136,18 @@ pub struct OfModel {
     pub(super) require_proved: Vec<RuleId>,
     pub(super) lock: Option<PathBuf>,
     pub(super) lock_mode: Option<LockMode>,
+    pub(super) faults: Faults,
 }
+
+/// The ways delivery goes wrong that a model's sequences are run with.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Faults {
+    pub(super) reorder: bool,
+}
+
+/// None unless asked for. Upstream runs each unless told not to; here a `Verify` that passes
+/// keeps passing after an upgrade that adds a fault.
+const FAULTS: Faults = Faults { reorder: false };
 
 impl fmt::Debug for OfModel {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -228,6 +239,7 @@ impl Verify {
                 require_proved: Vec::new(),
                 lock: None,
                 lock_mode: None,
+                faults: FAULTS,
             },
         }
     }
@@ -271,6 +283,18 @@ impl Verify {
     /// How [`lock`](Self::lock) treats its file, in place of the environment's say.
     pub fn lock_mode(mut self, mode: LockMode) -> Self {
         self.of.lock_mode = Some(mode);
+        self
+    }
+
+    /// Whether every sequence of the search also runs each reaction behind the others that wait
+    /// with it (a walk picks among what is ready at random either way). A model's reactions
+    /// that are ready at once (policies' deliveries, saga steps, scheduled commands) run in no
+    /// promised order, whatever order the model lists them in: when the one run first
+    /// conflicts with one that waited beside it (one writes what the other reads or writes),
+    /// the sequence is run again with it behind them all, once for each command sent and each
+    /// move of the clock. Off unless turned on, where upstream's `faults.reorder` is on.
+    pub fn reorder(mut self, on: bool) -> Self {
+        self.of.faults.reorder = on;
         self
     }
 }

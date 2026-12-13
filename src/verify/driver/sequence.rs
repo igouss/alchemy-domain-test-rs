@@ -69,6 +69,11 @@ impl<D: Driver, R: Driver> Runs for DriverRuns<'_, D, R> {
     type Stop = NoSession;
     const SHRINKS: bool = true;
 
+    /// A driver orders its own work: a sequence picks only its acts.
+    fn reorders(&self) -> bool {
+        false
+    }
+
     /// Run the acts picked, in order, each picked before the first runs.
     async fn run(
         &self,
@@ -373,6 +378,7 @@ impl<'s, D: Driver, R: Driver> DriverRuns<'s, D, R> {
             length: commands,
             detail,
             shown: Shown { steps: story, answered: None },
+            out_of_order: false,
         });
         let last = done.findings.len() - 1;
         &mut done.findings[last]

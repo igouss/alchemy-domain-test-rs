@@ -3,6 +3,7 @@
 
 mod assure;
 mod eventually;
+mod faults;
 mod relation;
 mod verify;
 mod walks;

@@ -256,8 +256,10 @@ fn doors() -> Verify {
 
 #[test]
 fn a_rule_one_order_of_two_reactions_breaks_is_found_by_walks_and_not_by_the_search() {
-    let searched = doors().walks(0, 0).run().expect("the search runs what is ready in order");
+    let searched =
+        doors().walks(0, 0).reorder(false).run().expect("the search runs what is ready in order");
     assert_eq!(searched.rules()[0].standing(), Standing::Checked);
-    let walked = outcome(doors().walks(40, 2).seed(0));
-    assert_eq!(walked.rules()[0].standing(), Standing::Broken);
+    let walked = doors().walks(40, 2).seed(0).run().expect_err("a walk runs the close first");
+    assert_eq!(walked.report().rules()[0].standing(), Standing::Broken);
+    assert!(walked.message().contains("so pasted it does not replay this order"), "{walked}");
 }

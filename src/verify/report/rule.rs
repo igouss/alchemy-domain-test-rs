@@ -169,6 +169,9 @@ pub struct Breach {
     found: Found,
     answered: Option<Answered>,
     sequence: Sequence,
+    /// Whether the sequence ran a reaction behind one that was ready before
+    /// it, which its story, pasted, does not.
+    out_of_order: bool,
 }
 
 impl Breach {
@@ -178,7 +181,22 @@ impl Breach {
         found: Found,
         steps: Vec<ScriptStep>,
     ) -> Breach {
-        Breach { detail, commands, found, answered: None, sequence: Sequence::Model(steps) }
+        Breach {
+            detail,
+            commands,
+            found,
+            answered: None,
+            sequence: Sequence::Model(steps),
+            out_of_order: false,
+        }
+    }
+
+    pub(in crate::verify) fn out_of_order(self, out_of_order: bool) -> Breach {
+        Breach { out_of_order, ..self }
+    }
+
+    pub(in crate::verify) fn ran_out_of_order(&self) -> bool {
+        self.out_of_order
     }
 
     pub(in crate::verify) fn driver(
@@ -188,7 +206,14 @@ impl Breach {
         answered: Option<Answered>,
         steps: Vec<ScriptStep>,
     ) -> Breach {
-        Breach { detail, commands, found, answered, sequence: Sequence::Driver(steps) }
+        Breach {
+            detail,
+            commands,
+            found,
+            answered,
+            sequence: Sequence::Driver(steps),
+            out_of_order: false,
+        }
     }
 
     /// What was wrong when it broke: the rule's `Err`, the defect.

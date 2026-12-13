@@ -26,8 +26,9 @@
 //! more: a command refused in one order and accepted in another, and a unit
 //! that reads what another writes.
 
-use super::{RunKey, ScheduleKey, SignalKey};
+use super::{RunKey, ScheduleKey, SignalKey, Unit};
 use crate::block::{Name, StreamRef};
+use std::collections::HashMap;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub(crate) enum Resource {
@@ -83,6 +84,21 @@ impl Access {
             })
         };
         meets(&self.writes, other) || meets(&other.writes, self)
+    }
+}
+
+/// What each unit of a run read and wrote, as it ran.
+#[derive(Default)]
+pub(crate) struct Accesses(HashMap<Unit, Access>);
+
+impl Accesses {
+    pub(crate) fn ran(&mut self, unit: &Unit, access: Access) {
+        self.0.entry(unit.clone()).or_default().join(access);
+    }
+
+    /// Whether `a` and `b` both ran, and conflict.
+    pub(crate) fn conflict(&self, a: &Unit, b: &Unit) -> bool {
+        self.0.get(a).zip(self.0.get(b)).is_some_and(|(a, b)| a.conflicts(b))
     }
 }
 

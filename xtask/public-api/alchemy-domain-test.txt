@@ -1369,6 +1369,7 @@ pub fn alchemy_domain_test::Verify::lock(self, impl core::convert::Into<std::pat
 pub fn alchemy_domain_test::Verify::lock_mode(self, alchemy_domain_test::verify::LockMode) -> Self
 pub fn alchemy_domain_test::Verify::new(&alchemy_domain_test::InMemory) -> alchemy_domain_test::Verify
 pub fn alchemy_domain_test::Verify::provide<T: alchemy_domain_test::RequestContext>(self, T) -> Self
+pub fn alchemy_domain_test::Verify::reorder(self, bool) -> Self
 pub fn alchemy_domain_test::Verify::require_proved(self, impl core::iter::traits::collect::IntoIterator<Item = alchemy_domain_test::verify::RuleId>) -> Self
 impl alchemy_domain_test::Verify
 pub fn alchemy_domain_test::Verify::driver<D: alchemy_domain_test::driver::Driver>(&D) -> alchemy_domain_test::Verify<alchemy_domain_test::verify::OfDriver<'_, D>>
@@ -3600,6 +3601,7 @@ pub fn alchemy_domain_test::Verify::lock(self, impl core::convert::Into<std::pat
 pub fn alchemy_domain_test::Verify::lock_mode(self, alchemy_domain_test::verify::LockMode) -> Self
 pub fn alchemy_domain_test::Verify::new(&alchemy_domain_test::InMemory) -> alchemy_domain_test::Verify
 pub fn alchemy_domain_test::Verify::provide<T: alchemy_domain_test::RequestContext>(self, T) -> Self
+pub fn alchemy_domain_test::Verify::reorder(self, bool) -> Self
 pub fn alchemy_domain_test::Verify::require_proved(self, impl core::iter::traits::collect::IntoIterator<Item = alchemy_domain_test::verify::RuleId>) -> Self
 impl alchemy_domain_test::Verify
 pub fn alchemy_domain_test::Verify::driver<D: alchemy_domain_test::driver::Driver>(&D) -> alchemy_domain_test::Verify<alchemy_domain_test::verify::OfDriver<'_, D>>

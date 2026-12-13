@@ -34,7 +34,9 @@ impl Verifiable for OfModel {
             match tally.search(&runs, &verify.bounds).await {
                 Ok(()) => {}
                 Err(Halt::Budget(why)) => undone.push(why),
-                Err(Halt::Stopped { stop, walk }) => halted = Some((stop, walk)),
+                Err(Halt::Stopped { stop, walk, out_of_order }) => {
+                    halted = Some((stop, walk, out_of_order));
+                }
             }
         }
 
@@ -55,8 +57,10 @@ impl Verifiable for OfModel {
         let report = Report {
             rules,
             sequences: tally.sequences,
-            stopped: halted.map(|(stop, walk)| stopped(stop, walk, tally.sequences)),
-            ran: Ran::Model { proofs, relocked, unread },
+            stopped: halted.map(|(stop, walk, out_of_order)| {
+                stopped(stop, walk, out_of_order, tally.sequences)
+            }),
+            ran: Ran::Model { proofs, relocked, unread, faults: of.faults },
         };
         NotVerified::unless(failures(&report, undone), report)
     }
@@ -121,6 +125,10 @@ impl Runs for ModelRuns<'_> {
     /// Upstream's `Verify` reports what a walk finds as it found it.
     const SHRINKS: bool = false;
 
+    fn reorders(&self) -> bool {
+        self.of.faults.reorder
+    }
+
     async fn run(
         &self,
         length: usize,
@@ -153,6 +161,7 @@ impl Done<ModelRuns<'_>> {
             length: length(&self.trace),
             detail: detail.into(),
             shown: self.trace.clone(),
+            out_of_order: false,
         });
     }
 }
@@ -166,6 +175,7 @@ impl ModelRuns<'_> {
         picks: &mut dyn Picker,
         trace: &mut Vec<Did>,
     ) -> Result<(), Stopped> {
+        picks.next_move();
         for _ in 0..1000 {
             if let Err(detail) = settle(rt, picks).await {
                 return Err(Stopped::new(RuleKind::Settles, detail.to_string(), trace));

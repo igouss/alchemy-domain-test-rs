@@ -1,0 +1,9 @@
+Tally.AnOpenRoundScoresTwo (model invariant) is broken: it does not hold with nothing left to react
+  The sequence that breaks it, run with a reaction behind one ready before it (a story runs them in the order written, so pasted it does not replay this order), as a story:
+    Story::new()
+        .when(OpenRound { id: "r" })
+        .then(&Round::at("r"), [RoundEvent::Opened])
+        .then(&Score::at("r"), [ScoreEvent::Doubled, ScoreEvent::OneAdded])
+
+  ✗ Tally.AnOpenRoundScoresTwo (model invariant): broken, looked at 2 times
+  2 sequences run, with each reaction also run behind the others that wait

@@ -40,6 +40,7 @@ impl Verify {
             tally.kept.get(id).map(|(broken, found)| {
                 let commands = super::trace::commands(&broken.shown);
                 Breach::model(broken.detail.clone(), commands, *found, steps(&broken.shown))
+                    .out_of_order(broken.out_of_order)
             })
         };
         let rule = |id: &RuleId, kind, seen, unproved| {
@@ -101,7 +102,12 @@ impl Verify {
 
 /// What every model keeps, broken by a sequence that stopped the search: every sequence run
 /// was held to it.
-pub(super) fn stopped(stop: Stopped, walk: Option<usize>, sequences: usize) -> Rule {
+pub(super) fn stopped(
+    stop: Stopped,
+    walk: Option<usize>,
+    out_of_order: bool,
+    sequences: usize,
+) -> Rule {
     let Stopped { kind, detail, steps, commands } = stop;
     let found = walk.map_or(Found::Searched, |walk| Found::Walk { walk, commands });
     Rule {
@@ -109,7 +115,7 @@ pub(super) fn stopped(stop: Stopped, walk: Option<usize>, sequences: usize) -> R
         kind,
         standing: Standing::Broken,
         seen: sequences,
-        breach: Some(Breach::model(detail, commands, found, steps)),
+        breach: Some(Breach::model(detail, commands, found, steps).out_of_order(out_of_order)),
         unproved: None,
     }
 }

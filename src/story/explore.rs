@@ -1,8 +1,7 @@
 use crate::block::StreamRef;
 use crate::runtime::{
-    self, Access, Ready, Runtime, RuntimeFailure, Scheduler, Unbuilt, Unit, new_runtime,
+    self, Access, Accesses, Ready, Runtime, RuntimeFailure, Scheduler, Unbuilt, Unit, new_runtime,
 };
-use std::collections::HashMap;
 
 use super::{
     Config, FailedAt, Halt, MAX_ORDERS, START, Step, StepFailed, StoryFailure, report, run_steps,
@@ -26,8 +25,7 @@ impl Choice {
 pub(super) struct Explorer {
     pub(super) path: Vec<Choice>,
     pub(super) depth: usize,
-    /// What each unit read and wrote in this run.
-    pub(super) accessed: HashMap<Unit, Access>,
+    pub(super) accessed: Accesses,
 }
 
 impl Scheduler for Explorer {
@@ -55,7 +53,7 @@ impl Scheduler for Explorer {
     }
 
     fn ran(&mut self, ran: &Unit, access: Access) {
-        self.accessed.entry(ran.clone()).or_default().join(access);
+        self.accessed.ran(ran, access);
     }
 }
 
@@ -69,7 +67,7 @@ pub(super) async fn explore(config: &Config, steps: &[Step]) -> Result<(), Halt>
     let mut path: Vec<Choice> = Vec::new();
     let mut order = 1;
     loop {
-        let mut explorer = Explorer { path, depth: 0, accessed: HashMap::new() };
+        let mut explorer = Explorer { path, depth: 0, accessed: Accesses::default() };
         let result = run_once(config, steps, &mut explorer).await;
         let Explorer { path: ran, depth, accessed } = explorer;
         path = ran;
@@ -89,15 +87,12 @@ pub(super) async fn explore(config: &Config, steps: &[Step]) -> Result<(), Halt>
             return Err(Halt::Failed(failure.in_order(swaps)));
         }
         // A unit let wait behind one it conflicts with is tried first there.
-        let conflicts = |a: &Unit, b: &Unit| {
-            accessed.get(a).zip(accessed.get(b)).is_some_and(|(a, b)| a.conflicts(b))
-        };
         for choice in &mut path {
             for other in &choice.ready {
                 let other = &other.unit;
                 if !choice.done.contains(other)
                     && !choice.todo.contains(other)
-                    && conflicts(&choice.chosen, other)
+                    && accessed.conflict(&choice.chosen, other)
                 {
                     choice.todo.push(other.clone());
                 }

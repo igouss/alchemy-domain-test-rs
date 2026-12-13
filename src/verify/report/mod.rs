@@ -8,6 +8,7 @@ pub use rule::{Answered, Breach, Rule, RuleKind, Sequence, Standing};
 pub use unproved::Unproved;
 
 use super::RuleId;
+use super::builder::Faults;
 use super::proving::{Proofs, deaths};
 use crate::story::story_lines;
 use std::fmt;
@@ -26,8 +27,8 @@ pub struct Report {
 /// What only one kind of verification says.
 #[derive(Clone, Debug)]
 pub(super) enum Ran {
-    /// A model's: what each prover said, and how the lock held.
-    Model { proofs: Proofs, relocked: Vec<String>, unread: Vec<String> },
+    /// A model's: what each prover said, how the lock held, and the faults its sequences ran with.
+    Model { proofs: Proofs, relocked: Vec<String>, unread: Vec<String>, faults: Faults },
     /// A driver's: how far the search went.
     Driver(Searched),
 }
@@ -99,7 +100,7 @@ impl Report {
 impl fmt::Display for Report {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match &self.ran {
-            Ran::Model { proofs, relocked, unread } => {
+            Ran::Model { proofs, relocked, unread, faults } => {
                 for rule in &self.rules {
                     let (mark, standing) = rule.standing.shown();
                     let (title, seen) = (rule.title(), rule.seen);
@@ -128,7 +129,11 @@ impl fmt::Display for Report {
                         writeln!(f, "  {line}")?;
                     }
                 }
-                write!(f, "  {} sequences run", self.sequences)
+                write!(f, "  {} sequences run", self.sequences)?;
+                if faults.reorder && self.sequences > 0 {
+                    write!(f, ", with each reaction also run behind the others that wait")?;
+                }
+                Ok(())
             }
             Ran::Driver(searched) => {
                 for rule in &self.rules {
@@ -208,7 +213,13 @@ impl std::error::Error for NotVerified {}
 pub(super) fn broken(rule: &Rule) -> Vec<String> {
     let Some(breach) = &rule.breach else { return Vec::new() };
     let mut lines = vec![format!("{} is broken: {}", rule.title(), breach.detail())];
-    lines.push("  The sequence that breaks it, as a story:".to_string());
+    lines.push(if breach.ran_out_of_order() {
+        "  The sequence that breaks it, run with a reaction behind one ready before it (a story \
+         runs them in the order written, so pasted it does not replay this order), as a story:"
+            .to_string()
+    } else {
+        "  The sequence that breaks it, as a story:".to_string()
+    });
     lines.extend(story_lines(breach.sequence().steps(), "    "));
     lines
 }

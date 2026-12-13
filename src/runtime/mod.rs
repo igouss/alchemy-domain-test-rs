@@ -28,7 +28,7 @@ mod run;
 mod telemetry;
 mod wiring;
 
-pub(crate) use access::{Access, Resource};
+pub(crate) use access::{Access, Accesses, Resource};
 pub(crate) use client::{
     Asking, Judging, ReadOf, Scheduling, Starting, Unschedulable, ask, judge, schedule, start,
     unschedule,

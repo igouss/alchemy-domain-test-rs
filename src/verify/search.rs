@@ -3,7 +3,7 @@
 //! run by a front end that says what it broke. The shortest sequence found
 //! that breaks each property is kept.
 
-use crate::runtime::{Access, Ready, Scheduler, Unit};
+use crate::runtime::{Access, Accesses, Ready, Scheduler, Unit};
 use std::any::Any;
 use std::collections::HashMap;
 use std::future::{Future, poll_fn};
@@ -56,6 +56,10 @@ pub(super) trait Runs {
     /// of them left out is still one: what a walk finds is then shrunk.
     const SHRINKS: bool;
 
+    /// Whether every sequence also runs each reaction behind the others
+    /// that wait with it, where they conflict (upstream's `reorder`).
+    fn reorders(&self) -> bool;
+
     /// Run a sequence of `length` commands, each picked by `picks`, as is
     /// every answer and order it needs, keeping in `done` what it breaks.
     async fn run(
@@ -76,6 +80,9 @@ pub(super) struct Finding<P, S> {
     pub(super) length: usize,
     pub(super) detail: String,
     pub(super) shown: S,
+    /// Whether its sequence ran a unit behind one that was ready before it,
+    /// which a story, running what is ready in the order written, does not.
+    pub(super) out_of_order: bool,
 }
 
 pub(super) type FindingOf<R> = Finding<<R as Runs>::Property, <R as Runs>::Shown>;
@@ -119,7 +126,7 @@ pub(super) enum Halt<S> {
     /// The budget ran out: this says so.
     Budget(String),
     /// A sequence stopped it, while every sequence of its length was run (`walk` none) or on a walk.
-    Stopped { stop: S, walk: Option<usize> },
+    Stopped { stop: S, walk: Option<usize>, out_of_order: bool },
 }
 
 pub(super) struct Tally<R: Runs> {
@@ -154,7 +161,7 @@ impl<R: Runs> Tally<R> {
     /// breaks, and for shorter sequences.
     pub(super) async fn search(&mut self, runs: &R, bounds: &Bounds) -> Result<(), Halt<R::Stop>> {
         for length in 1..=bounds.depth {
-            let mut picks = Exhaustive::default();
+            let mut picks = Exhaustive { reorder: runs.reorders(), ..Exhaustive::default() };
             loop {
                 if self.sequences >= bounds.budget {
                     return Err(Halt::Budget(format!(
@@ -167,7 +174,8 @@ impl<R: Runs> Tally<R> {
                 for finding in found {
                     self.keep(finding, Found::Searched);
                 }
-                ran.map_err(|stop| Halt::Stopped { stop, walk: None })?;
+                let out_of_order = picks.out_of_order();
+                ran.map_err(|stop| Halt::Stopped { stop, walk: None, out_of_order })?;
                 if !picks.advance() {
                     break;
                 }
@@ -189,7 +197,8 @@ impl<R: Runs> Tally<R> {
                 };
                 self.keep(finding, Found::Walk { walk, commands });
             }
-            ran.map_err(|stop| Halt::Stopped { stop, walk: Some(walk) })?;
+            let out_of_order = picks.out_of_order();
+            ran.map_err(|stop| Halt::Stopped { stop, walk: Some(walk), out_of_order })?;
         }
         Ok(())
     }
@@ -206,6 +215,10 @@ impl<R: Runs> Tally<R> {
             Done { trace: Vec::new(), doing: None, findings: Vec::new(), looked: HashMap::new() };
         let ran = unwinding(runs.run(length, picks, &mut done)).await;
         let ran = ran.unwrap_or_else(|payload| runs.died(&mut done, panic_message(&*payload)));
+        let out_of_order = picks.out_of_order();
+        for finding in &mut done.findings {
+            finding.out_of_order = out_of_order;
+        }
         for (at, times) in done.looked {
             *self.looked.entry(at).or_default() += times;
         }
@@ -241,7 +254,7 @@ impl<R: Runs> Tally<R> {
                 self.shrinks += 1;
                 let mut replay = Exhaustive::replaying(&candidate);
                 let (found, ran) = self.sequence(runs, candidate.len(), &mut replay).await;
-                ran.map_err(|stop| Halt::Stopped { stop, walk: Some(walk) })?;
+                ran.map_err(|stop| Halt::Stopped { stop, walk: Some(walk), out_of_order: false })?;
                 match found.into_iter().find(|finding| finding.property == property) {
                     Some(finding) => {
                         best = (candidate[..finding.length].to_vec(), finding);
@@ -273,24 +286,58 @@ impl<R: Runs> Tally<R> {
 /// is given, and, as its scheduler, the order of what is ready.
 pub(super) trait Picker: Scheduler {
     fn pick(&mut self, among: usize) -> usize;
+
+    /// A command was sent, or the clock moved: what it sets off is a move of its own.
+    fn next_move(&mut self) {}
+
+    /// Whether the run so far ran a unit behind one that was ready before it.
+    fn out_of_order(&self) -> bool;
 }
 
 /// Every pick in turn, depth first: each run replays the picks before the
-/// last one that has more to try. What is ready runs in order.
+/// last one that has more to try. What is ready runs in order; with
+/// `reorder`, a unit that ran first and conflicts with one that waited
+/// beside it is also run behind every unit that waited beside it, once a move.
 #[derive(Default)]
 struct Exhaustive {
     path: Vec<(usize, usize)>,
     depth: usize,
+    reorder: bool,
+    run: Reordered,
+}
+
+/// How far a run reordered what was ready.
+#[derive(Default)]
+struct Reordered {
+    accessed: Accesses,
+    /// Each choice a unit ran first at, by its place in the path, and the units that waited beside it.
+    firsts: Vec<(usize, Unit, Vec<Unit>)>,
+    /// The unit run behind the others, and those it waits behind while any of them is ready.
+    behind: Option<(Unit, Vec<Unit>)>,
+    /// Whether this move ran a unit behind the others.
+    spent: bool,
+    /// Whether the run ran a unit behind one that was ready before it.
+    out_of_order: bool,
 }
 
 impl Exhaustive {
     /// The picks given, then the first of each.
     fn replaying(picks: &[usize]) -> Exhaustive {
-        Exhaustive { path: picks.iter().map(|&pick| (pick + 1, pick)).collect(), depth: 0 }
+        Exhaustive {
+            path: picks.iter().map(|&pick| (pick + 1, pick)).collect(),
+            ..Exhaustive::default()
+        }
     }
 
-    /// Move to the next run; `false` when every one was tried.
+    /// Move to the next run; `false` when every one was tried. A unit that
+    /// ran first and conflicts with one that waited beside it is run behind them next.
     fn advance(&mut self) -> bool {
+        let Reordered { accessed, firsts, .. } = std::mem::take(&mut self.run);
+        for (at, first, beside) in firsts {
+            if beside.iter().any(|other| accessed.conflict(&first, other)) {
+                self.path[at].0 = 2;
+            }
+        }
         self.path.truncate(self.depth);
         self.depth = 0;
         while let Some((among, chosen)) = self.path.pop() {
@@ -311,24 +358,71 @@ impl Picker for Exhaustive {
         self.depth += 1;
         self.path[self.depth - 1].1.min(among - 1)
     }
+
+    fn next_move(&mut self) {
+        self.run.spent = false;
+    }
+
+    fn out_of_order(&self) -> bool {
+        self.run.out_of_order
+    }
 }
 
 impl Scheduler for Exhaustive {
-    fn choose(&mut self, _: &[Ready]) -> usize {
-        0
+    fn choose(&mut self, ready: &[Ready]) -> usize {
+        if !self.reorder {
+            return 0;
+        }
+        let run = &mut self.run;
+        if let Some((unit, waited)) = &run.behind {
+            if ready.iter().any(|ready| waited.contains(&ready.unit)) {
+                let other = ready.iter().position(|ready| ready.unit != *unit).unwrap_or(0);
+                run.out_of_order |= other != 0;
+                return other;
+            }
+            run.behind = None;
+        }
+        if run.spent {
+            return 0;
+        }
+        let beside = || ready[1..].iter().map(|ready| ready.unit.clone()).collect();
+        let at = self.depth;
+        self.depth += 1;
+        if at == self.path.len() {
+            self.path.push((1, 0));
+            run.firsts.push((at, ready[0].unit.clone(), beside()));
+        }
+        if self.path[at].1 == 0 {
+            return 0;
+        }
+        run.spent = true;
+        run.out_of_order = true;
+        run.behind = Some((ready[0].unit.clone(), beside()));
+        1
     }
-    fn ran(&mut self, _: &Unit, _: Access) {}
+
+    fn ran(&mut self, unit: &Unit, access: Access) {
+        if self.reorder {
+            self.run.accessed.ran(unit, access);
+        }
+    }
 }
 
 /// Every pick and order at random, from a seed: the same seed picks the same.
 struct Random {
     state: u64,
     picked: Vec<usize>,
+    /// Whether it ran a unit behind one that was ready before it.
+    out_of_order: bool,
 }
 
 impl Random {
     fn new(seed: u64) -> Random {
-        Random { state: seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1, picked: Vec::new() }
+        Random {
+            state: seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1,
+            picked: Vec::new(),
+            out_of_order: false,
+        }
     }
 
     fn below(&mut self, among: usize) -> usize {
@@ -347,11 +441,17 @@ impl Picker for Random {
         self.picked.push(pick);
         pick
     }
+
+    fn out_of_order(&self) -> bool {
+        self.out_of_order
+    }
 }
 
 impl Scheduler for Random {
     fn choose(&mut self, ready: &[Ready]) -> usize {
-        self.below(ready.len())
+        let chosen = self.below(ready.len());
+        self.out_of_order |= chosen != 0;
+        chosen
     }
     fn ran(&mut self, _: &Unit, _: Access) {}
 }

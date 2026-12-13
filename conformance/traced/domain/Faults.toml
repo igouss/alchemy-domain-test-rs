@@ -4,8 +4,7 @@ file = "packages/domain/test/Faults.test.ts"
 
 [[case]]
 name = "two reactions to one event run in either order"
-tests = ["tests/verification/upstream/walks.rs::a_rule_one_order_of_two_reactions_breaks_is_found_by_walks_and_not_by_the_search"]
-not_ported = "Fault injection in `Verify`"
+tests = ["tests/verification/upstream/faults.rs::two_reactions_to_one_event_run_in_either_order", "tests/verification/upstream/walks.rs::a_rule_one_order_of_two_reactions_breaks_is_found_by_walks_and_not_by_the_search"]
 
 [[case]]
 name = "an event delivered twice is handled twice, and only the kernel's command ids make that safe"
