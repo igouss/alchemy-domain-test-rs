@@ -1,9 +1,8 @@
 use crate::Timestamp;
 use crate::dynamic::Advance;
 use crate::host::HostError;
-use crate::model::Services;
 use crate::runtime::Moment;
-use crate::story::{Carries, StepFailed, StepKind};
+use crate::story::{StepFailed, StepKind};
 use crate::time::ClockAt;
 
 use super::{Fail, StoryRun};
@@ -42,20 +41,5 @@ impl StoryRun<'_, '_> {
     pub(super) async fn shred(&mut self, subject: &str) -> Result<(), StepFailed> {
         self.rt.state_mut().vault.shred(subject);
         self.settle().await
-    }
-
-    pub(super) fn carry(&mut self, carries: &Carries) {
-        match carries {
-            Carries::Value { contexts, .. } => self.carry_only(contexts.clone()),
-            Carries::Computed => self.carry_only(Services::default()),
-            Carries::Service(service) => service.carry(&mut self.provided, &mut self.computed),
-        }
-    }
-
-    /// Carry only `contexts` from now on, for a step that declares none:
-    /// what a typed story's type says it carries.
-    fn carry_only(&mut self, contexts: Services) {
-        self.computed.clear();
-        self.provided = contexts;
     }
 }

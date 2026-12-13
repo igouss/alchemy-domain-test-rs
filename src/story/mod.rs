@@ -54,9 +54,6 @@ use std::rc::Rc;
 // The erased layer's face of stories, which the binding drives.
 #[cfg(feature = "wasm")]
 mod binding;
-#[cfg(not(feature = "wasm"))]
-#[path = "without_binding.rs"]
-mod binding;
 pub(crate) mod dialect;
 pub(crate) mod dyn_story;
 pub(crate) mod report;

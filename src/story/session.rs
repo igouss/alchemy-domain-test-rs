@@ -8,8 +8,8 @@ use crate::model::Services;
 use crate::time::ClockAt;
 
 use super::{
-    Carried, Carries, DynStory, InSession, Outcome, ProbeCheck, QueryAnswer, QueryStep, Replies,
-    Sending, Step, StepFailed, StoryFailure, check_holds, failing, step_reports, with_carried,
+    Carried, DynStory, InSession, Outcome, ProbeCheck, QueryAnswer, QueryStep, Replies, Sending,
+    Step, StepFailed, StoryFailure, check_holds, failing, step_reports, with_carried,
 };
 
 pub(crate) async fn run_session<D: Driver>(
@@ -74,12 +74,8 @@ impl<D: Driver> SessionRun<'_, D> {
             Step::Replied { reply } => self.replies.replied(dialect, reply, fail),
             Step::Rejected { rejection } => self.replies.rejected(dialect, rejection, fail),
             Step::Query(query) => self.query(at, query, fail).await,
-            Step::Carry { carries: Carries::Service(service), .. } if !service.computed() => {
-                service.carry(&mut self.services, &mut Vec::new());
-                Ok(())
-            }
-            Step::Carry { carries: Carries::Value { contexts, .. }, .. } => {
-                self.services = contexts.clone();
+            Step::Carry { carries, .. } if !carries.computed() => {
+                carries.carry(&mut self.services, &mut Vec::new());
                 Ok(())
             }
             Step::Clock { at } => self.clock(at, fail).await,

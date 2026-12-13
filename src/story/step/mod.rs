@@ -17,7 +17,6 @@ use std::any::Any;
 use std::fmt;
 use std::rc::Rc;
 
-use super::binding::Service;
 use super::report::Compared;
 use super::{Dialect, ExpectedEvents, ProbeCheck, StepKind};
 
@@ -220,44 +219,19 @@ pub(crate) enum Step {
     Carry {
         /// The carrier, or the service's name.
         carrier: Name,
-        carries: Carries,
+        carries: Rc<dyn Carries>,
     },
 }
 
-/// What a `provide` step gives every step after it.
-#[derive(Clone)]
-pub(crate) enum Carries {
-    /// What a typed story's type says ([`Story::provide`](crate::Story::provide)),
-    /// instead of what it carried before, whose steps take what they declare
-    /// of it as they are written; or the values a driver's verification
-    /// sends with from here on.
-    Value {
-        /// What it gives a step that declares nothing, provided.
-        contexts: Services,
-        /// The value, as the story writes it.
-        shown: String,
-    },
-    /// What a typed story's `provide_with` computes at each `when`, instead
-    /// of what it carried before: the `when` computes it.
-    Computed,
-    Service(Service),
-}
-
-impl From<Service> for Carries {
-    fn from(service: Service) -> Carries {
-        Carries::Service(service)
-    }
-}
-
-impl Carries {
+/// What a `provide` step gives every step after it: a typed story's carrier, or a service the
+/// binding provides by its name.
+pub(crate) trait Carries {
     /// Whether each `when` computes what it gives: a step only the model in memory runs.
-    fn computed(&self) -> bool {
-        match self {
-            Carries::Value { .. } => false,
-            Carries::Computed => true,
-            Carries::Service(service) => service.computed(),
-        }
-    }
+    fn computed(&self) -> bool;
+    /// From here on: what is provided, and what each `when` computes.
+    fn carry(&self, provided: &mut Services, computed: &mut Vec<(Key, Provider)>);
+    /// The value, as the story writes it; none for a step that is not code.
+    fn shown(&self) -> Option<&str>;
 }
 
 /// What a typed story's `when` takes of what the story carries: the request

@@ -2,7 +2,7 @@ use crate::block::Name;
 use crate::driver::Driver;
 use crate::dynamic::Key;
 use crate::model::Services;
-use crate::story::{Dialect, DynStory, Halt, NotProvided, Provider, Sent, Step};
+use crate::story::{Carries, Dialect, DynStory, Halt, NotProvided, Provider, Sent, Step};
 use std::any::Any;
 use std::fmt;
 use std::rc::Rc;
@@ -23,7 +23,7 @@ impl DynStory {
     pub(crate) fn provide(self, service: impl Into<Name>, value: impl Any) -> Self {
         let service = service.into();
         let contexts = Services::default().with_named(service.clone(), Rc::new(value));
-        self.step(Step::Carry { carrier: service, carries: Service::Given(contexts).into() })
+        self.step(Step::Carry { carrier: service, carries: Rc::new(Service::Given(contexts)) })
     }
 
     /// Run the story on a driver, in a fresh session of it. Await it on any
@@ -51,24 +51,23 @@ impl DynStory {
             Ok(Rc::new(value) as Rc<dyn Any>)
         });
         let computed = Service::Computed(Key::named(service.clone()), provider);
-        self.step(Step::Carry { carrier: service, carries: computed.into() })
+        self.step(Step::Carry { carrier: service, carries: Rc::new(computed) })
     }
 }
 
 /// A service a story defined at run time provides by its name, beside those provided before.
-#[derive(Clone)]
-pub(crate) enum Service {
+enum Service {
     Given(Services),
     /// `.provide_with("name", make)`, computed at each `when`: its key, and what computes it.
     Computed(Key, Provider),
 }
 
-impl Service {
-    pub(crate) fn computed(&self) -> bool {
+impl Carries for Service {
+    fn computed(&self) -> bool {
         matches!(self, Service::Computed(..))
     }
 
-    pub(crate) fn carry(&self, provided: &mut Services, computed: &mut Vec<(Key, Provider)>) {
+    fn carry(&self, provided: &mut Services, computed: &mut Vec<(Key, Provider)>) {
         match self {
             Service::Given(services) => {
                 computed.retain(|(key, _)| services.service(key).is_none());
@@ -80,5 +79,9 @@ impl Service {
                 computed.push((key.clone(), make.clone()));
             }
         }
+    }
+
+    fn shown(&self) -> Option<&str> {
+        None
     }
 }

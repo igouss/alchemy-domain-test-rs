@@ -10,7 +10,7 @@
 [tests]
 default = 764
 prove = 842
-wasm = 131
+wasm = 132
 
 # Each listing's snapshot in xtask/public-api/: its lines, the prelude's left out (they repeat the
 # root's), and for the main crate its things to learn,
@@ -99,7 +99,7 @@ tests = 350
 xtask = 1
 
 [comments.private-docs]
-src = 3381
+src = 3380
 derive = 43
 wasm = 1
 examples = 4

@@ -82,7 +82,7 @@ impl<'a> StoryRun<'a, '_> {
             Step::Advance { by } => self.advance(by, fail).await,
             Step::Shred { subject } => self.shred(subject).await,
             Step::Carry { carries, .. } => {
-                self.carry(carries);
+                carries.carry(&mut self.provided, &mut self.computed);
                 Ok(())
             }
             Step::Given { stream, commit, .. } => self.given(stream, &**commit, fail).await,

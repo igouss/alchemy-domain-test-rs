@@ -12,7 +12,7 @@ use crate::story::{Check, Dialect, Expects, ScriptStep};
 use crate::time::ClockAt;
 
 use super::script::written_lines;
-use super::{Carries, Expecting, QueryStep, Step};
+use super::{Expecting, QueryStep, Step};
 
 pub(super) fn render(steps: &[Step], dialect: &dyn Dialect) -> String {
     let written = Written { dialect };
@@ -61,9 +61,7 @@ impl Written<'_> {
             (Step::Rejected { rejection }, _) => ScriptStep::Rejection(self.value(rejection)),
             (Step::Replied { reply }, _) => ScriptStep::Replied(self.value(reply)),
             (Step::Query(query), _) => self.asked(query),
-            (Step::Carry { carries: Carries::Value { shown, .. }, .. }, _) => {
-                ScriptStep::Provide(shown.clone())
-            }
+            (Step::Carry { carries, .. }, _) => ScriptStep::Provide(carries.shown()?.to_string()),
             (Step::Clock { at: ClockAt::At(at) }, _) => ScriptStep::Clock(*at),
             (Step::Clock { at: ClockAt::Invalid(text) }, _) => ScriptStep::ClockText(text.clone()),
             (Step::Advance { by }, _) => ScriptStep::Advance(by.by()?),

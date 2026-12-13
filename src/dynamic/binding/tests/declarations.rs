@@ -15,7 +15,7 @@ use crate::model::{BlockRef, Consumer, DefinitionProblem};
 use crate::rewrite::RewriteOptions;
 use crate::rule;
 use crate::story;
-use crate::story::DynStory;
+use crate::story::{DynStory, Sent};
 use std::rc::Rc;
 
 #[test]
@@ -95,6 +95,43 @@ fn a_saga_run_is_given_nothing_a_dynamic_story_provides() {
         failed.reason(),
         "saga Adder run a-1 died with Add needs the request context Operator, and was sent without it, which no step asserts"
     );
+}
+
+/// `Counter`, whose `Add` declares the request contexts `Operator` and `Desk`.
+fn staffed() -> InMemory {
+    let add = recording("Add", "Added").context([named_context("Operator"), named_context("Desk")]);
+    let counter =
+        AggregateSpec::new("Counter", msg("Count", "", 0), |_: &mut Val, _: &Val, _: &_| Ok(()))
+            .command(add);
+    InMemory::new(ModelSpec::new("Staffed").aggregate(counter).build().unwrap())
+}
+
+/// A dynamic story provides its named services in the order of its steps: one given by name
+/// keeps what an earlier step computes under another name and replaces what one computes under
+/// its own, and one computed replaces what was given under its name.
+#[test]
+fn named_services_are_provided_in_the_order_of_the_steps() {
+    let unstaffed = |_: &Sent<'_>| Err::<&str, _>("no one is at the desk");
+    DynStory::new()
+        .provide_with("Operator", |_: &Sent<'_>| Ok::<_, &str>("sam"))
+        .provide("Desk", "front")
+        .when(msg("Add", "c-1", 1))
+        .then(&counter(), [msg("Added", "c-1", 1)])
+        .provide_with("Desk", unstaffed)
+        .provide("Desk", "back")
+        .when(msg("Add", "c-1", 2))
+        .then(&counter(), [msg("Added", "c-1", 2)])
+        .outcome_on(&staffed())
+        .expect("each when is sent with an operator and a desk");
+    let failed = DynStory::new()
+        .provide("Desk", "front")
+        .provide_with("Desk", unstaffed)
+        .provide("Operator", "sam")
+        .when(msg("Add", "c-1", 1))
+        .outcome_on(&staffed())
+        .expect_err("the desk is computed, and computing it fails");
+    let Halt::Failed(failed) = failed else { panic!("{failed}") };
+    assert_eq!(failed.reason(), "When: Desk could not be provided: no one is at the desk");
 }
 
 /// `Counter` declaring only `Added`: `Add` records it, `Shout` records `Loud`.
