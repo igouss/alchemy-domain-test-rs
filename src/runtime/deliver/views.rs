@@ -18,11 +18,11 @@ pub(crate) type Views = BTreeMap<(Name, String), Val>;
 
 /// One event a view key emitted, with the key's state after the fold that emitted it.
 #[derive(Clone, Debug)]
-pub struct EmissionVal {
+pub(crate) struct EmissionVal {
     /// The event the key emitted, as a value.
-    pub event: Val,
+    pub(crate) event: Val,
     /// The key's state after the fold that emitted it, as a value.
-    pub state: Val,
+    pub(crate) state: Val,
 }
 
 /// Every event each view key emitted, in order.

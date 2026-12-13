@@ -9,7 +9,7 @@ values: concrete in stories and production, and symbolic only while a prover run
 rules. The prover is the `prove` feature (module `prove`), which needs z3. The state, the commands and the request
 contexts implement `Symbolic`, with `#[derive(Symbolic)]` (feature `derive`). The example bank derives it on its
 aggregates' states and commands and on its request context, and the prover's tests prove its `Account` and its
-`ContactDetails`, whose address is a `Sealed<Str>` (`Sealed<T>` is `Symbolic` when `T` is; prove/README.md shows
+`ContactDetails`, whose address is a `Sealed<Str>` (`Sealed<T>` is `Symbolic` when `T` is; [The prover](the-prover.md) shows
 the derive). <!-- test: tests/verify/account.rs::the_account_is_proved_in_the_search --> <!-- test: tests/verify/contact.rs::the_contact_details_are_proved_in_the_search --> `Verify` proves the rules it checks with a prover:
 
 ```rust
@@ -58,7 +58,7 @@ them as not followed. <!-- test: tests/upstream/time.rs::times_are_compared_and_
   when every command also leaves a state its type allows and the initial state is one (above). <!-- test: tests/verify/proved.rs::a_rule_proved_for_every_command_is_proved --> <!-- test: tests/rules/ranges.rs::an_initial_state_that_breaks_a_rule_every_command_keeps_proves_it_nothing --> <!-- test: tests/upstream/guards.rs::a_rule_only_proved_from_a_state_in_range_is_checked --> <!-- test: tests/rules/ranges.rs::an_initial_state_out_of_its_range_proves_nothing --> It
   is still searched. <!-- test: tests/verify/proved.rs::a_rule_proved_for_every_command_is_proved --> Otherwise it stands as the search leaves it, `Checked` or `Broken`, and `Rule::unproved`
   says why: the command and the verdict (`Violated` with the state, `NotTranslated` with the domain's line when
-  it is known, `Bounded`, `Unknown`, `Misread`, `Unconfirmed`). <!-- test: tests/verify/unreached.rs::a_rule_broken_only_from_unreached_states_is_checked_with_the_counterexample --> <!-- test: tests/verify/account.rs::a_rule_is_broken_by_the_command_its_proof_found --> <!-- test: tests/verify/not_proved.rs::why_a_rule_is_not_proved_names_the_command --> <!-- test: src/verify/tests/prover.rs::a_rule_the_prover_does_not_decide_is_checked_and_says_why --> <!-- test: tests/rules/not_followed.rs::what_cannot_be_followed_is_reported --> <!-- test: tests/rules/verdicts.rs::a_rule_over_a_vec_is_bounded --> <!-- test: tests/rules/confirmed.rs::a_broken_rule_the_real_code_does_not_confirm_is_unconfirmed -->
+  it is known, `Bounded`, `Unknown`, `Misread`, `Unconfirmed`). <!-- test: tests/verify/unreached.rs::a_rule_broken_only_from_unreached_states_is_checked_with_the_counterexample --> <!-- test: tests/verify/account.rs::a_rule_is_broken_by_the_command_its_proof_found --> <!-- test: tests/verify/not_proved.rs::why_a_rule_is_not_proved_names_the_command --> <!-- test: src/verify/tests/prover.rs::a_rule_the_prover_does_not_decide_is_checked_and_says_why --> <!-- test: tests/rules/not_followed.rs::what_cannot_be_followed_is_reported --> <!-- test: tests/rules/verdicts.rs::a_rule_over_a_vec_is_bounded --> <!-- test: src/prove/prover/tests.rs::a_broken_rule_the_real_code_does_not_confirm_is_unconfirmed -->
 - A rule broken only from a state no sequence reaches is reported as upstream reports it: "not proved: C breaks
   it from S, a state the rules allow ... If none can, say so in an invariant". <!-- test: tests/verify/unreached.rs::a_rule_broken_only_from_unreached_states_is_checked_with_the_counterexample --> <!-- test: tests/upstream/verify.rs::a_rule_true_and_not_proved_says_which_state_the_proof_started_from --> The counterexample follows as
   story steps, the counterexample's `.clock(..)` first (their values are `Debug` forms, as above). <!-- test: tests/verify/unreached.rs::a_rule_broken_only_from_unreached_states_is_checked_with_the_counterexample --> Each command a
@@ -73,8 +73,8 @@ them as not followed. <!-- test: tests/upstream/time.rs::times_are_compared_and_
   - a command the aggregate lists that the proof leaves out: it has no `CommandProof` of it, or no `Row` of it in
     the rule (`Gap::Command`, "Withdraw is a command of Ledger that the proof does not cover: its prover left it
     out"). <!-- test: src/verify/tests/prover.rs::a_command_a_prover_leaves_out_keeps_the_rule_unproved_and_is_named --> Commands are matched by type (`CommandProof::id`, `Row::id`), not by name. <!-- test: src/verify/tests/prover.rs::a_command_a_prover_leaves_out_keeps_the_rule_unproved_and_is_named --> `Prove<A>` decides every
-    command `A::Commands` lists, so only a `Prover` of your own can leave one out; a command of a model defined
-    at run time has no type, and no proof covers it. <!-- test: tests/verify/proved.rs::a_command_the_aggregate_does_not_list_is_decided_by_nothing --> <!-- test: src/verify/tests/prover.rs::a_command_a_prover_leaves_out_keeps_the_rule_unproved_and_is_named --> <!-- test: src/verify/tests/dynamic.rs::a_command_of_a_model_defined_at_run_time_is_covered_by_no_proof --> The model sends a command the aggregate does not list to
+    command `A::Commands` lists, so it leaves none out (a stub prover holds the check in the crate's tests); a
+    command of a model the wasm binding defines has no type, and no proof covers it. <!-- test: tests/verify/proved.rs::a_command_the_aggregate_does_not_list_is_decided_by_nothing --> <!-- test: src/verify/tests/prover.rs::a_command_a_prover_leaves_out_keeps_the_rule_unproved_and_is_named --> <!-- test: src/verify/tests/dynamic.rs::a_command_of_a_model_defined_at_run_time_is_covered_by_no_proof --> The model sends a command the aggregate does not list to
     nothing (`nothing in the model Bank decides C`). <!-- test: tests/verify/proved.rs::a_command_the_aggregate_does_not_list_is_decided_by_nothing -->
   - a decision of the model that reads the aggregate, and so may record on it (proving decisions is not
     ported: see "What is not ported") <!-- test: tests/verify/not_proved.rs::a_decision_that_reads_the_aggregate_keeps_a_rule_checked -->
@@ -82,7 +82,7 @@ them as not followed. <!-- test: tests/upstream/time.rs::times_are_compared_and_
   missing. <!-- test: tests/verify/proved.rs::without_a_prover_a_required_rule_is_only_checked --> <!-- test: tests/verify/proved.rs::a_required_rule_no_sequence_looks_at_fails_as_not_looked_at --> A command that no state the invariants allow lets record an event (`accepted == Some(false)`) fails
   it too. <!-- test: tests/verify/not_proved.rs::a_command_never_accepted_fails_the_verification -->
 - A command a proof finds dying (overflowing, say) from a state the invariants allow, on inputs the real code
-  confirms, is shown with its counterexample as story steps (`! Account.DepositMoney dies: ..`). <!-- test: src/verify/tests/deaths.rs::a_command_that_dies_is_shown_and_does_not_fail_the_verification_by_default --> <!-- test: tests/verify/account.rs::the_account_is_proved_in_the_search --> <!-- test: tests/rules/confirmed.rs::a_death_the_real_code_does_not_confirm_is_not_a_death --> By default
+  confirms, is shown with its counterexample as story steps (`! Account.DepositMoney dies: ..`). <!-- test: src/verify/tests/deaths.rs::a_command_that_dies_is_shown_and_does_not_fail_the_verification_by_default --> <!-- test: tests/verify/account.rs::the_account_is_proved_in_the_search --> <!-- test: src/prove/prover/tests.rs::a_death_the_real_code_does_not_confirm_is_not_a_death --> By default
   (`Deaths::Shown`) that alone does not fail the verification, as upstream's `Verify` takes a handler that dies
   as keeping every rule. <!-- test: src/verify/tests/deaths.rs::a_command_that_dies_is_shown_and_does_not_fail_the_verification_by_default --> `.deaths(Deaths::Fail)` makes each fail it, as a death fails `Proof::proved` and
   upstream's `Prove`. <!-- test: src/verify/tests/deaths.rs::a_command_that_dies_fails_the_verification_when_deaths_fail_it --> A death a sequence the search runs reaches is another thing, and always fails the
@@ -113,5 +113,5 @@ them as not followed. <!-- test: tests/upstream/time.rs::times_are_compared_and_
 - Without `prove`, `Verify` behaves as it does without a prover: every rule is at best `Checked`. <!-- test: src/verify/tests/prover.rs::without_a_prover_nothing_is_proved -->
 
 What a proof assumes, what it cannot do, and how it compares with upstream's is in
-[`prove/README.md`](../prove/README.md).
+[The prover](the-prover.md).
 

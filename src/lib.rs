@@ -45,10 +45,8 @@
 //! | [`host`] | a model run outside a story, driven by its embedder: `Host` |
 //! | [`telemetry`] | the spans and metrics a story records: `Tracer`, `Meter`, `Recorder` |
 //! | [`verify`] | rule verification: `Verify`, `act`, `Report`; a driver's: `Verify::driver`, `DriverReport` |
-//! | [`verify::prover`] | the interface a prover implements for `Verify`: `Prover`, `Proof`, `Verdict` |
-//! | [`symbolic`] | values a proof reasons about: `Int`, `Str`, `Symbolic`; [`symbolic::backend`] for a prover |
-//! | [`dynamic`] | the erased layer the runtime works on, models defined at run time, and erased stories (`DynStory`) |
-//! | `prove` | feature `prove`: the prover, `Prove`, a `Prover` that runs the domain's code symbolically with z3 |
+//! | [`prove`] | proofs of an aggregate's rules, as a report shows them: `Proof`, `Verdict`; with feature `prove`, the prover, `Prove`, which runs the domain's code symbolically with z3 |
+//! | [`symbolic`] | values a proof reasons about: `Int`, `Str`, `Symbolic` |
 //! | `wasm` | feature `wasm`: the JavaScript binding wasm/ builds; not for Rust callers |
 //!
 //! [`prelude`] re-exports what a domain crate and its stories and
@@ -74,7 +72,6 @@ pub mod block;
 pub mod context;
 pub mod decision;
 pub mod driver;
-pub mod dynamic;
 pub mod effects;
 pub mod host;
 pub mod message;
@@ -82,8 +79,6 @@ pub mod model;
 pub mod policy;
 pub mod prelude;
 pub mod projection;
-#[cfg(feature = "prove")]
-#[cfg_attr(docsrs, doc(cfg(feature = "prove")))]
 pub mod prove;
 pub mod query;
 pub mod read;
@@ -103,6 +98,7 @@ pub mod wasm;
 
 mod concurrent;
 mod definition;
+mod dynamic;
 mod resources;
 mod runtime;
 #[cfg(test)]
@@ -110,7 +106,8 @@ mod runtime;
 mod snapshot;
 
 /// The README and the guides under `docs/`, compiled and run as doctests: each Rust block in them
-/// is a test of this crate. `docs/proving-rules.md`, which proves rules, is the `prove` module's.
+/// is a test of this crate. `docs/proving-rules.md` and `docs/the-prover.md`, which prove rules, are the
+/// prover's.
 #[cfg(doctest)]
 mod guides {
     #[doc = include_str!("../README.md")]
@@ -123,8 +120,6 @@ mod guides {
     struct Decisions;
     #[doc = include_str!("../docs/differences-from-upstream.md")]
     struct DifferencesFromUpstream;
-    #[doc = include_str!("../docs/models-defined-at-run-time.md")]
-    struct ModelsDefinedAtRunTime;
     #[doc = include_str!("../docs/not-ported-not-applicable.md")]
     struct NotPortedNotApplicable;
     #[doc = include_str!("../docs/not-ported-planned.md")]

@@ -3,8 +3,6 @@ use crate::aggregate::{Aggregate, Ref};
 use crate::block::Name;
 use crate::dynamic::Key;
 use crate::dynamic::Related;
-#[cfg(any(test, feature = "wasm"))]
-use crate::dynamic::Val;
 use crate::model::{ModelDef, NotInModel};
 use crate::runtime::{Inner, RunKey};
 use crate::saga::{Saga, SagaStatus, saga_status};
@@ -44,7 +42,7 @@ impl<'a> World<'a> {
     }
 
     /// What `found` found, or nothing, keeping why when it is the first read that found nothing.
-    fn held<T>(&self, found: Result<T, NotInModel>) -> Option<T> {
+    pub(super) fn held<T>(&self, found: Result<T, NotInModel>) -> Option<T> {
         found.map_err(|why| self.misread.set(Some(self.misread.take().unwrap_or(why)))).ok()
     }
 
@@ -145,22 +143,6 @@ impl<'a> World<'a> {
         self.inner.now.into()
     }
 
-    /// Every instance of the aggregate `aggregate` that recorded something,
-    /// in the order each first did, with its state: for a model defined at
-    /// run time, whose aggregates have no Rust type.
-    #[cfg(any(test, feature = "wasm"))]
-    pub(crate) fn aggregate_states(
-        &self,
-        aggregate: &str,
-    ) -> impl Iterator<Item = (&'a str, &'a Val)> + 'a {
-        let at = self.held(self.model.aggregate_of(&Key::named(aggregate.to_string())));
-        self.inner
-            .streams
-            .iter()
-            .filter(move |instance| Some(instance.aggregate) == at)
-            .map(|instance| (instance.id(), &instance.state))
-    }
-
     /// Whether `holds` is true of every choice of instances, one of each
     /// aggregate `over` names, in its order, no two the same: a relation.
     /// An aggregate named twice is two instances of it; two aggregates'
@@ -209,18 +191,5 @@ impl<'a> World<'a> {
             chosen.pop();
             held
         })
-    }
-
-    /// Every key of the view `view` that an event reached, in key order,
-    /// with its state: for a model defined at run time.
-    #[cfg(feature = "wasm")]
-    pub(crate) fn view_states(&self, view: &str) -> impl Iterator<Item = (&'a str, &'a Val)> + 'a {
-        let held = self.held(self.model.view_of(&Key::named(view.to_string()))).is_some();
-        let view = view.to_string();
-        self.inner
-            .views
-            .iter()
-            .filter(move |((name, _), _)| held && **name == *view)
-            .map(|((_, key), state)| (key.as_str(), state))
     }
 }

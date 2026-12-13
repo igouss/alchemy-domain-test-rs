@@ -10,7 +10,7 @@ use crate::dynamic::{Fault, Val};
 /// [`Story::dialect`](crate::story::Story::dialect). What a report shows
 /// that is not one of the model's values (a Rust pattern a check matches,
 /// a service a story provides) is written as its `Debug`.
-pub trait Dialect: 'static {
+pub(crate) trait Dialect: 'static {
     /// A value on the `expected` and `actual` lines of a failure.
     fn show(&self, value: &Val) -> String {
         format!("{value:?}")
@@ -67,7 +67,7 @@ pub trait Dialect: 'static {
 
 /// How a real call ended, for [`Dialect::ended`].
 #[derive(Debug, Clone, Copy)]
-pub enum Ended<'a> {
+pub(crate) enum Ended<'a> {
     /// It returned this output: the operation's `Output`.
     Returned(&'a Val),
     /// It failed with this error the operation declares.
@@ -78,7 +78,7 @@ pub enum Ended<'a> {
 
 /// The things a report names, for [`Dialect::term`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Term {
+pub(crate) enum Term {
     /// A group of events in any order, on an `expected` line.
     AnyOrder,
     /// A group of events in order, on an `expected` line.
@@ -99,5 +99,5 @@ pub enum Term {
 
 /// The Rust dialect, a story's own: every default of [`Dialect`].
 #[derive(Debug)]
-pub struct RustDialect;
+pub(crate) struct RustDialect;
 impl Dialect for RustDialect {}

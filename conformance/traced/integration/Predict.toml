@@ -46,7 +46,7 @@ not_ported = "`Aggregate.predict` and `View.evolve`"
 
 [[case]]
 name = "Domain Aggregate.predict the server dies on the same undeclared event"
-tests = ["src/dynamic/tests/judging.rs::a_host_answers_an_undeclared_decision_as_a_defect"]
+tests = ["src/dynamic/binding/tests/judging.rs::a_host_answers_an_undeclared_decision_as_a_defect"]
 
 [[case]]
 name = "Domain Aggregate.predict a client-side Layer provides the middleware's context"

@@ -2,7 +2,7 @@
 //! `advance`), the vault (`shred`) and services (`provide`).
 
 use crate::block::Name;
-use crate::dynamic::{Advance, ServiceKey};
+use crate::dynamic::{Advance, Key};
 use crate::host::ClockMovedBack;
 use crate::model::Services;
 use crate::runtime::Moment;
@@ -55,7 +55,7 @@ impl StoryRun<'_, '_> {
         self.provided = mem::take(&mut self.provided).overlaid(services);
     }
 
-    pub(super) fn provide_with(&mut self, service: &Name, key: &ServiceKey, make: &Provider) {
+    pub(super) fn provide_with(&mut self, service: &Name, key: &Key, make: &Provider) {
         self.computed.retain(|(other, _, _)| other != key);
         self.computed.push((key.clone(), service.clone(), make.clone()));
         self.provided.remove(key);

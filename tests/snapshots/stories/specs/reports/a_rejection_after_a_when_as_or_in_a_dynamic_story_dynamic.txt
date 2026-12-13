@@ -1,5 +1,0 @@
-DynStory::black_box()
-    .when(Val::new(WithdrawMoney { account_id: "a-1", amount: 5 }))
-    .rejected(Val::new(InsufficientFunds { balance: 0, requested: 5 }))
-    .when_as("w-2", Val::new(WithdrawMoney { account_id: "a-1", amount: 6 }))
-    .rejected(Val::new(InsufficientFunds { balance: 0, requested: 6 }))

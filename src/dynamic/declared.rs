@@ -5,7 +5,7 @@
 //! what its decider answered against them (upstream's `judge`, internal.ts,
 //! and the decision kit's checks, Kernel.ts).
 
-use super::{ServiceKey, Val};
+use super::Val;
 use crate::block::Name;
 use crate::context::{ContextKey, sent_without, unprovided};
 use crate::message::Defect;
@@ -88,10 +88,8 @@ impl Declares {
     /// declares, and every service named at run time (a model defined at run
     /// time declares none). Its rules read no other, as its `decide` can't.
     pub(crate) fn serving(&self, services: &Services) -> Services {
-        services.only(|key| {
-            matches!(key, ServiceKey::Named(_))
-                || self.context.iter().any(|context| context.key == *key)
-        })
+        services
+            .only(|key| key.ty.is_none() || self.context.iter().any(|context| context.key == *key))
     }
 
     /// Whether `command` was sent with `services` that hold every request

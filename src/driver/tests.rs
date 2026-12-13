@@ -1,19 +1,15 @@
-//! What a driver is sent through the erased operations a story's run takes:
-//! a value of another type than a command's or a query's input, and commands
-//! and queries a driver of a system defined at run time names by name.
+//! What a driver is sent through the erased operations a story's run takes: a value of another
+//! type than a command's or a query's input.
 
 use super::sealed::Drives;
-use super::{App, AppDriver, Asks, DriverFuture, Sends};
-use crate::context::ContextKey;
-use crate::dynamic::{Check, DynStory, Key, Val};
+use super::{App, AppDriver, Asks, Sends};
+use crate::dynamic::{Key, Val};
 use crate::host::block_on;
 use crate::message::{Defect, Exit, Never};
 use crate::model::Services;
 use crate::query::PageOptions;
-use crate::time::Timestamp;
 use alchemy_domain_derive::{Command, Message, Query};
 use std::future::{Future, ready};
-use std::time::Duration;
 
 /// Takes a note.
 #[derive(Clone, Debug, PartialEq, Message, Command)]
@@ -71,81 +67,4 @@ fn a_value_of_another_type_dies() {
         &services,
     ));
     assert_eq!(asked, Exit::Die(Defect::new("Notes was asked with another input type")));
-}
-
-/// A system that names what it is sent by name: it answers each command
-/// with the command itself, and holds no clock.
-struct Echo;
-
-impl Drives for Echo {
-    type Session = Vec<Val>;
-
-    fn start(&self) -> DriverFuture<'_, Result<Vec<Val>, Defect>> {
-        Box::pin(ready(Ok(Vec::new())))
-    }
-
-    fn send<'a>(
-        &'a self,
-        sent: &'a mut Vec<Val>,
-        command: &'a Key,
-        value: &'a Val,
-        _: &'a Services,
-    ) -> DriverFuture<'a, Exit<Val, Val>> {
-        sent.push(value.clone());
-        Box::pin(ready(match command.name().as_str() {
-            "Ping" => Exit::Success(value.clone()),
-            other => Exit::Failure(Val::new(format!("no {other}"))),
-        }))
-    }
-
-    fn query<'a>(
-        &'a self,
-        sent: &'a mut Vec<Val>,
-        query: &'a Key,
-        _: &'a Val,
-        _: &'a PageOptions,
-        _: &'a Services,
-    ) -> DriverFuture<'a, Exit<Val, Val>> {
-        Box::pin(ready(match query.name().as_str() {
-            "Sent" => Exit::Success(Val::new(sent.len())),
-            other => Exit::Die(Defect::new(format!("no query {other}"))),
-        }))
-    }
-
-    fn declares(&self, _: &Key) -> Option<Vec<ContextKey>> {
-        None
-    }
-
-    fn set_clock<'a>(
-        &'a self,
-        _: &'a mut Vec<Val>,
-        _: Timestamp,
-    ) -> DriverFuture<'a, Result<(), Defect>> {
-        Box::pin(ready(Err(Defect::new("Echo holds no clock"))))
-    }
-
-    fn advance<'a>(
-        &'a self,
-        _: &'a mut Vec<Val>,
-        _: Duration,
-    ) -> DriverFuture<'a, Result<(), Defect>> {
-        Box::pin(ready(Err(Defect::new("Echo holds no clock"))))
-    }
-}
-
-#[derive(Clone, Debug, PartialEq, Message)]
-struct Ping;
-
-#[derive(Clone, Debug, PartialEq, Message)]
-struct Pong;
-
-#[test]
-fn a_dynamic_story_names_what_it_sends_and_asks() {
-    DynStory::black_box()
-        .when(Val::new(Ping))
-        .replied(Val::new(Ping))
-        .when(Val::new(Pong))
-        .rejected(Val::new("no Pong".to_string()))
-        .query("Sent", Val::unit(), PageOptions::new(), Check::equals(Val::new(2_usize)))
-        .check_on(&Echo);
 }

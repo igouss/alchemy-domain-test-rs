@@ -5,8 +5,8 @@ use super::rule;
 use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::prove::Prove;
-use alchemy_domain_test::verify::prover::Unproved;
-use alchemy_domain_test::verify::prover::Verdict;
+use alchemy_domain_test::prove::Verdict;
+use alchemy_domain_test::verify::Unproved;
 use alchemy_domain_test::verify::{RuleId, Standing};
 
 #[derive(Clone, Debug, Default, PartialEq, Symbolic, Message)]

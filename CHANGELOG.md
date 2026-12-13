@@ -42,25 +42,27 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
   sent with each value `Verify::provide` gives of the request contexts it declares, and the story provides the ones
   it was sent with before it, as one value: one alone, or their tuple (a context is a `RequestContext`); a context declared
   with no value, or given and declared by no command, fails the verification. `Verify::driver` does the same over
-  a driver that knows its commands' types (`Driver::declares`: `InMemory` and `AppDriver` do), and its story provides
+  a driver (`InMemory`, or `AppDriver`), which knows its commands' types, and its story provides
   only what a story carries. A rule a prover proves stands `Proved`; a lock file keeps each
   aggregate's rule as what it means, so a rewrite that weakens one fails, and a model's own rule as it is written.
-- **A prover** (feature `prove`, module `prove`): symbolic execution of an aggregate's `decide` and
+- **A prover** (feature `prove`: `prove::Prove`, which `Verify::prove` takes): symbolic execution of an aggregate's `decide` and
   `evolve` over `Int` and `Str` with z3, proving its invariants and transitions for every input.
 - **Systems that are not event-sourced**: an application implements `driver::App` with a `Sends<C>` per
   command and an `Asks<Q>` per query, and `AppDriver` runs it. A story of what a client does and sees
   (`BlackBox`) runs unchanged on the model in memory and on the app; a step that looks inside the model makes
   it `WhiteBox`, which only `InMemory` runs, checked as it compiles. `Verify::driver` checks invariants read
   through queries (a `Probe<'_, AsProvided>`), that the system never dies, and conformance to a reference driver.
-- **Models defined at run time**: the `dynamic` layer (`ModelSpec`, `Val`, `DynStory`) that the typed API is
-  built on, and that the wasm binding (feature `wasm`) uses to run upstream's own JavaScript tests against this
-  runtime; `conformance/RESULTS.md` lists the results.
+- **A JavaScript binding** (feature `wasm`): it defines models at run time on the erased layer the typed API is
+  built on, to run upstream's own JavaScript tests against this runtime; `conformance/RESULTS.md` lists the results.
+- **One engine, crate-private**: the erased layer, the prover's interface to `Verify` and the symbolic backend are
+  not public. Proofs are in `prove` (`Proof`, `Verdict`, `Gap`), `Unproved` in `verify`, and `cargo xtask gates`
+  fails on a public item whose path goes through a module that is not public.
 - **Who reads a view or a stream**: a `View` or a `Stream` declares the request context a client's read is sent
   with and what refuses one (`#[view(context = .., rejection = ..)]`; `()` and `Never` for anyone), and one that
   declares either is registered with its validator (`read::ValidatesView`, `read::ValidatesStream`; upstream's
   `toLayer(validate)`): `.view(V)` when it judges its own reads, `.view(V.validated_by(make))` otherwise (see
-  docs/views.md); without one it does not compile, and a model defined at run time without its validator
-  (`ReadGuard`) is refused with `UnvalidatedRead`. A client's read is judged: `Host::view_as`, `peek_as`, `entries_as` (a refusal is
+  docs/views.md); without one it does not compile, and a model the wasm binding defines without its validator
+  is refused with `UnvalidatedRead`. A client's read is judged: `Host::view_as`, `peek_as`, `entries_as` (a refusal is
   `QueryError::Rejected`) and a story's `read` / `read_none` / `read_rejected` and `peek` / `peek_none` /
   `peek_rejected` steps (a key no event reached reads as nothing, as upstream's read answers `null`), each in a
   `Domain.validate` span (`domain.read`, `domain.mode`); a story's read without the context it declares does not
@@ -82,8 +84,7 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
 - **Every rule** is a closure written in `rule!`, which keeps its text: a model's (`invariant`, `relation`,
   `eventually`, `sometimes`: `.invariant("NoNegativeCount", rule!(|world| ..))`), an aggregate's
   (`Invariant::new("NeverOverdrawn", rule!(|account| ..))`, `Transition::new`) and a decision's
-  (`DecisionTransition::new`); the dynamic layer's `AggregateSpec::invariant`/`transition` and
-  `DecisionSpec::transition` take a `Written` closure too (the wasm binding gives a JavaScript rule's own text). A
+  (`DecisionTransition::new`); a JavaScript rule the wasm binding defines keeps its own text. A
   lock keeps every rule as it is written, as upstream's lock keeps each rule's source, and an aggregate's rule a
   prover reads as what it means too (under `means`); one no prover reads whose text changed (but for what a
   formatter changes) fails. A lock kept a decision's rules, and an aggregate's no prover reads, by name only
@@ -94,11 +95,10 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
   `.then_nothing`, an answer, a call) with the same printer, so a printed story, pasted, writes itself back as it
   printed. A call step is one, `call::<Op>(expected)` (and `call_as`), as a read is: the arguments match `expected`,
   these or a pattern (`Matches`) of some (upstream's `partialArgs`), written back through its `Debug` form (a
-  closure, printed as a comment, and `call_with` are gone); `DynStory::call` takes a `Check`. Every other
+  closure, printed as a comment, and `call_with` are gone). Every other
   step a story's `Display` writes as code (`when_as`, a `.rejected` apart from its command, `replied`, the query
-  steps, a named `provide`, `clock` text, `advance`, `holds`), and a dynamic story's, is a `ScriptStep` too
-  (`WhenAs`, `Rejection`, `Replied`, `Query` with what it `Expects`, `ProvideNamed`, `ClockText`, `Advance`,
-  `Holds`): one printer writes every story.
+  steps, `clock` text, `advance`, `holds`) is a `ScriptStep` too (`WhenAs`, `Rejection`, `Replied`, `Query` with
+  what it `Expects`, `ClockText`, `Advance`, `Holds`): one printer writes every story.
 - **Telemetry**: the spans and metrics upstream records, through `Tracer` and `Meter`, with an in-memory
   `Recorder` to assert on them.
 - **Tags**: `#[derive(Message)]` tags a struct with its name and an enum with its variant's, or with the tag

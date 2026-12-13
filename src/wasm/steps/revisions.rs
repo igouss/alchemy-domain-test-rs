@@ -4,7 +4,8 @@
 
 use super::{instance, text, value};
 use crate::block::Name;
-use crate::dynamic::{DynStory, Val};
+use crate::dynamic::Val;
+use crate::story::DynStory;
 use crate::wasm::def::ModelDef;
 use wasm_bindgen::JsValue;
 

@@ -4,7 +4,7 @@
 
 use crate::block::Name;
 use crate::context::{ContextKey, RequestContext};
-use crate::dynamic::ServiceKey;
+use crate::dynamic::Key;
 use crate::message::short_type_name;
 use crate::model::Services;
 use crate::story::{Step, together};
@@ -21,7 +21,7 @@ pub(super) struct Contexts(Vec<Candidates>);
 
 /// The values one request context is tried with.
 struct Candidates {
-    key: ServiceKey,
+    key: Key,
     name: &'static str,
     /// Each value, and how a story provides it.
     values: Vec<(Rc<dyn Any>, Rc<dyn Debug>)>,
@@ -36,7 +36,7 @@ pub(super) type Declared<'a> = (&'a Name, &'a [ContextKey]);
 impl Contexts {
     /// One more value to try a context of type `T` with.
     pub(super) fn add<T: RequestContext>(&mut self, value: T) {
-        let key = ServiceKey::of::<T>();
+        let key = Key::service::<T>();
         let value = Rc::new(value);
         let value: (Rc<dyn Any>, Rc<dyn Debug>) = (value.clone(), value);
         if let Some(candidates) = self.0.iter_mut().find(|candidates| candidates.key == key) {
@@ -142,13 +142,6 @@ impl Contexts {
         (0..self.0.len()).map(|at| (at, 0)).collect()
     }
 
-    /// The last value given of each context.
-    pub(super) fn lasts(&self) -> Vec<Pick> {
-        (self.0.iter().enumerate())
-            .map(|(at, candidates)| (at, candidates.values.len() - 1))
-            .collect()
-    }
-
     /// The services the values `picked` make: of a context picked twice, the later.
     pub(super) fn services(&self, picked: &[Pick]) -> Services {
         let mut services = Services::default();
@@ -163,11 +156,7 @@ impl Contexts {
     pub(super) fn step(&self, picked: &[Pick]) -> Step {
         let names: Vec<String> =
             picked.iter().map(|&(at, _)| self.0[at].name.to_string()).collect();
-        Step::Carry {
-            carrier: Name::from(together(&names)),
-            contexts: self.services(picked),
-            shown: Some(self.shown(picked)),
-        }
+        Step::carry(Name::from(together(&names)), self.services(picked), Some(self.shown(picked)))
     }
 
     /// The values `picked`, as a story provides them: one alone, or several as their tuple.

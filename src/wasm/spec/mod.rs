@@ -23,7 +23,7 @@ use sagas::saga;
 use views::view;
 
 use crate::block::{Origin, StreamRef};
-use crate::dynamic::{DeliveryVal, Fault, ModelSpec, OperationSpec, StreamSpec, Val};
+use crate::dynamic::{DeliveryVal, Fault, ModelSpec, OperationRef, StreamSpec, Val};
 use crate::wasm::callbacks::{self, Keyed};
 use crate::wasm::def::ModelDef;
 use crate::wasm::value::{JsVal, js_of};
@@ -65,7 +65,7 @@ pub(crate) fn model(def: &Rc<ModelDef>) -> ModelSpec {
         spec = spec.compaction(compaction(def, at));
     }
     for operation in &def.operations {
-        spec = spec.operation(OperationSpec::new(operation.system.clone(), operation.name.clone()));
+        spec = spec.operation(OperationRef::new(operation.system.clone(), operation.name.clone()));
     }
     spec
 }

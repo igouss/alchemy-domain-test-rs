@@ -13,7 +13,7 @@ not_ported = "`MissingInitial`"
 
 [[case]]
 name = "Domain definition problems goes on past a problem to find the next one"
-tests = ["tests/stories/failures/definitions.rs::a_declaration_lists_every_problem", "src/dynamic/tests/checks.rs::a_policy_that_reacts_to_an_event_no_source_emits_is_refused"]
+tests = ["tests/stories/failures/definitions.rs::a_declaration_lists_every_problem", "src/dynamic/binding/tests/checks.rs::a_policy_that_reacts_to_an_event_no_source_emits_is_refused"]
 not_ported = "`InvalidInitial`"
 
 [[case]]

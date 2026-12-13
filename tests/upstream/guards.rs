@@ -1,14 +1,15 @@
 //! Mirrors the tests of `test/Guards.test.ts` about what a proof and a
 //! search cover: a pass has to mean the whole check was done. Its other
 //! tests are about reading TypeScript source, and have no counterpart (see
-//! prove/docs/upstreams-verify-tests-classified.md).
+//! docs/prover/upstreams-verify-tests-classified.md).
 
 use super::{commands, rule};
 use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::model::DefinitionError;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::prove::Prove;
-use alchemy_domain_test::verify::prover::{Unproved, Verdict};
+use alchemy_domain_test::prove::Verdict;
+use alchemy_domain_test::verify::Unproved;
 use alchemy_domain_test::verify::{RuleId, Standing};
 
 // ------------------------------------------------------------ a state out of its range (test/fixtures/Gap.aggregate.ts)

@@ -36,6 +36,20 @@ at the workspace's `deny`, with
 `cargo clippy --package alchemy-domain-test --package alchemy-domain-test-wasm --features alchemy-domain-test/wasm,alchemy-domain-test-wasm/test-panic`,
 on the host and with `--target wasm32-unknown-unknown`.
 
+## The engine underneath
+
+A JavaScript model is defined on the library's erased layer, `src/dynamic`: the one the runtime, the story
+runner and `Verify` run on, which every typed block lowers into (`Aggregate` into an `AggregateSpec`, a view
+into a `ViewSpec`, ...). It is crate-private: the binding is its only caller outside the crate's own types, so a
+JavaScript model is checked by the same `build`, and its stories run and fail with the same texts, as a typed
+one. Values are `Val`s (a JavaScript value, erased), blocks are named by `Name`s, and a callback that throws
+returns a `Fault`, which halts the run where a typed model could only panic.
+
+What only the binding needs (blocks, operations, story steps and host calls by name; a `Dialect` that writes a
+report in JavaScript's terms) is in a `binding` module beside what it extends, compiled with the feature
+`wasm` alone. Its tests are unit tests of those modules: `cargo test --package alchemy-domain-test --lib
+--features wasm`, which `cargo xtask gates` runs and pins.
+
 ## Contents
 
 - [The API](docs/the-api.md)

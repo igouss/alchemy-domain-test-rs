@@ -3,8 +3,8 @@
 
 use super::Tally;
 use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::prove::Verdict;
 use alchemy_domain_test::prove::{Limits, Prove};
-use alchemy_domain_test::verify::prover::Verdict;
 use std::collections::HashMap;
 
 #[derive(Block)]

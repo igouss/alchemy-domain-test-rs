@@ -4,7 +4,7 @@
 use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::prove::Prove;
-use alchemy_domain_test::verify::prover::Unproved;
+use alchemy_domain_test::verify::Unproved;
 use alchemy_domain_test::verify::{RuleId, Standing};
 
 /// A dial set from 1 to 5, which starts at 0: out of its range.

@@ -12,8 +12,8 @@
 
 mod file;
 
-use super::prover::{Comparison, Prover};
-use super::{Meaning, RuleId, RuleKind};
+use super::prover::Prover;
+use super::{RuleId, RuleKind};
 use crate::model::ModelDef;
 use file::{Entry, kind_word, read_lock, render, write};
 use std::collections::BTreeMap;
@@ -78,10 +78,10 @@ fn readings(
         for (rule, meaning) in prover.meanings() {
             let name = RuleId::new(prover.aggregate(), rule).to_string();
             match meaning {
-                Meaning::Read(meaning) => {
+                Ok(meaning) => {
                     read.insert(name, Reader { prover: &**prover, rule, meaning });
                 }
-                Meaning::Unread(reason) => {
+                Err(reason) => {
                     unread.insert(name, reason);
                 }
             }
@@ -120,14 +120,14 @@ impl Held<'_> {
                     return None;
                 }
                 (Some(locked), Some(reader)) => match reader.prover.compare(reader.rule, locked) {
-                    Comparison::Kept => {
+                    Ok(None) => {
                         relock();
                         return None;
                     }
-                    Comparison::Weaker { state } => format!(
+                    Ok(Some(state)) => format!(
                         "{name} says less than the rule locked in {short}: {state} passes it now, and the locked rule refuses it"
                     ),
-                    Comparison::Unknown(reason) => format!(
+                    Err(reason) => format!(
                         "{name} changed, and is not known to say as much as the rule locked in {short}: {reason}"
                     ),
                 },

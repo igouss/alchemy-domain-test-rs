@@ -7,7 +7,7 @@ use super::rule_standing;
 use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::prove::Prove;
-use alchemy_domain_test::verify::prover::Verdict;
+use alchemy_domain_test::prove::Verdict;
 use alchemy_domain_test::verify::{RuleId, Standing};
 use bank_domain::{
     Contact, ContactDetails, ContactEvent, CurrentActor, NotYourAddress, SetAddress,

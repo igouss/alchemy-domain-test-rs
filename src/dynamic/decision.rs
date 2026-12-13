@@ -1,6 +1,6 @@
 //! Decisions: a command decided against several aggregate instances at once.
 
-use super::declared::{Declares, Tags};
+use super::declared::Declares;
 use super::{Fault, StepVal, TransitionSpec, Val};
 use crate::aggregate::Cx;
 use crate::block::{Name, StreamRef};
@@ -12,16 +12,17 @@ use std::rc::Rc;
 
 /// The instances a command involves, one per read, by aggregate and id; one
 /// instance may be read more than once.
-pub type ReadsOf = Rc<dyn Fn(&Val) -> Result<Vec<(Name, String)>, Fault>>;
+pub(crate) type ReadsOf = Rc<dyn Fn(&Val) -> Result<Vec<(Name, String)>, Fault>>;
 /// Decide a command against every instance read: record events on them, or refuse it.
-pub type DecideAcross = Rc<dyn Fn(&mut ReadsVal, &Val, &Cx<'_>) -> Result<Result<(), Val>, Fault>>;
+pub(crate) type DecideAcross =
+    Rc<dyn Fn(&mut ReadsVal, &Val, &Cx<'_>) -> Result<Result<(), Val>, Fault>>;
 /// The reply, from each read as it is after the events, and the events the
 /// decision recorded, in the order it recorded them.
-pub type ReplyAcross = Rc<dyn Fn(&[SlotVal], &[Val], &Val) -> Result<Val, Fault>>;
+pub(crate) type ReplyAcross = Rc<dyn Fn(&[SlotVal], &[Val], &Val) -> Result<Val, Fault>>;
 /// One instance a decision read: its stream, and its state and version as
 /// they were read (in a reply, as they are after the events).
 #[derive(Clone, Debug)]
-pub struct SlotVal {
+pub(crate) struct SlotVal {
     pub(crate) stream: StreamRef,
     pub(crate) state: Val,
     pub(crate) version: u64,
@@ -30,41 +31,35 @@ pub struct SlotVal {
 impl SlotVal {
     /// The instance's stream.
     #[must_use]
-    pub fn stream(&self) -> &StreamRef {
+    pub(crate) fn stream(&self) -> &StreamRef {
         &self.stream
     }
 
     /// Its state: the initial state for one that has never committed.
     #[must_use]
-    pub fn state(&self) -> &Val {
+    pub(crate) fn state(&self) -> &Val {
         &self.state
     }
 
     /// How many events it ever recorded.
     #[must_use]
-    pub fn version(&self) -> u64 {
+    pub(crate) fn version(&self) -> u64 {
         self.version
     }
 }
 
-/// What a decision answered, in order: the events it records, by the read
-/// they are recorded on, and what it answered that is not one.
-pub(crate) type Log = Rc<RefCell<Vec<Recorded>>>;
+/// What a decision answered, in order.
+pub(crate) type Log = Rc<RefCell<Vec<Answered>>>;
 
-/// One thing a decision answered.
-#[derive(Clone, Debug)]
-pub(crate) enum Recorded {
-    /// An event recorded on the instance of the read at the index.
-    On(usize, Val),
-    /// Something that is not an event recorded on an instance it read, as it reads.
-    Stray(String),
-}
+/// One thing a decision answered: an event recorded on the instance of the read at the index, or
+/// something that is not an event recorded on an instance it read, as it reads.
+pub(crate) type Answered = Result<(usize, Val), String>;
 
 /// What a decision decides over: every instance it read, one per read, and
 /// what it records on them. It can record only on a read: an instance it
 /// did not read has no place here.
 #[derive(Debug)]
-pub struct ReadsVal {
+pub(crate) struct ReadsVal {
     pub(crate) reads: Vec<SlotVal>,
     pub(crate) log: Log,
 }
@@ -72,36 +67,8 @@ pub struct ReadsVal {
 impl ReadsVal {
     /// Each read, in the order the decision named them.
     #[must_use]
-    pub fn reads(&self) -> &[SlotVal] {
+    pub(crate) fn reads(&self) -> &[SlotVal] {
         &self.reads
-    }
-
-    /// Record an event on the instance of the read at `read`. Two reads of
-    /// one instance are one instance: what either records commits on it, in
-    /// the order recorded.
-    ///
-    /// # Errors
-    /// A [`Fault`] when there is no read at `read`.
-    pub fn record(&self, read: usize, event: Val) -> Result<(), Fault> {
-        if read >= self.reads.len() {
-            return Err(Fault::new(format!(
-                "a decision recorded on read {read}, and it read {}",
-                self.reads.len()
-            )));
-        }
-        self.log.borrow_mut().push(Recorded::On(read, event));
-        Ok(())
-    }
-
-    /// Something `decide` answered that is not an event recorded on an
-    /// instance it read (an event it did not record on one): upstream's
-    /// `UnreadRecord`, a `DefinitionError` (`Transfer returned Sent, which
-    /// is not an event recorded with ...`) of what sent the command, met in
-    /// its place among what the decision recorded.
-    /// Nothing commits. `returned` is how it reads there (upstream's
-    /// `String(item._tag ?? item)`).
-    pub fn stray(&self, returned: impl Into<String>) {
-        self.log.borrow_mut().push(Recorded::Stray(returned.into()));
     }
 }
 
@@ -110,7 +77,7 @@ impl ReadsVal {
 /// it records commits, or none does. It is named after its command, as
 /// upstream's is, and found by it, never by its own type.
 #[derive(Clone)]
-pub struct DecisionSpec {
+pub(crate) struct DecisionSpec {
     /// The command it decides, which names it, and the Rust type it was lowered from.
     pub(crate) command: Name,
     pub(crate) command_ty: Option<TypeId>,
@@ -136,7 +103,7 @@ impl std::fmt::Debug for DecisionSpec {
 
 impl DecisionSpec {
     /// The decision of the command named `command`.
-    pub fn new(
+    pub(crate) fn new(
         command: impl Into<Name>,
         reads: impl Fn(&Val) -> Result<Vec<(Name, String)>, Fault> + 'static,
         decide: impl Fn(&mut ReadsVal, &Val, &Cx<'_>) -> Result<Result<(), Val>, Fault> + 'static,
@@ -162,7 +129,7 @@ impl DecisionSpec {
     /// records an event to it, and reports a step that breaks it as
     /// `Decision.Rule`. A rule that cannot be read (its `Fault`) halts the run.
     #[must_use]
-    pub fn transition(
+    pub(crate) fn transition(
         mut self,
         name: impl Into<Name>,
         holds: Written<impl Fn(&StepVal<'_, [SlotVal]>) -> Result<bool, Fault> + 'static>,
@@ -171,47 +138,14 @@ impl DecisionSpec {
         self
     }
 
-    /// The events its command records, by tag (upstream's command
-    /// `events`). Recording another is a `DefinitionError` (`Transfer.decide.Transfer
-    /// returned 'X', which Transfer does not declare in events`) of what
-    /// sent the command, and nothing commits. Without it, any of the events
-    /// the aggregates it reads declare.
-    #[must_use]
-    pub fn events<N: Into<Name>>(mut self, tags: impl IntoIterator<Item = N>) -> DecisionSpec {
-        self.declares.events = Tags::of(tags);
-        self
-    }
-
-    /// The rejections its command refuses with, by tag (upstream's command
-    /// `rejects`). Refusing with another is a `DefinitionError` (`... does
-    /// not declare in rejects`) of what sent the command. Without it, any.
-    #[must_use]
-    pub fn rejects<N: Into<Name>>(mut self, tags: impl IntoIterator<Item = N>) -> DecisionSpec {
-        self.declares.rejects = Tags::of(tags);
-        self
-    }
-
     /// The request contexts its command is sent with: sent without one, it
     /// dies before it is decided. Without it, none.
     #[must_use]
-    pub fn context(mut self, declared: impl IntoIterator<Item = ContextKey>) -> DecisionSpec {
+    pub(crate) fn context(
+        mut self,
+        declared: impl IntoIterator<Item = ContextKey>,
+    ) -> DecisionSpec {
         self.declares.context = declared.into_iter().collect();
         self
-    }
-
-    /// An aggregate it may read: the model must host it.
-    #[must_use]
-    pub fn reads_aggregate(mut self, aggregate: impl Into<Name>) -> DecisionSpec {
-        let aggregate = aggregate.into();
-        if !self.aggregates.iter().any(|(known, _)| *known == aggregate) {
-            self.aggregates.push((aggregate, None));
-        }
-        self
-    }
-
-    /// Its name: its command's.
-    #[must_use]
-    pub fn name(&self) -> &Name {
-        &self.command
     }
 }

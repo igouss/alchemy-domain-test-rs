@@ -25,10 +25,7 @@ Up: [README.md](../README.md)
   invariant's probe is a `Probe<'_, AsProvided>`, which carries nothing typed and asks with the values provided
   last: a query of a context they lack dies, as the system does (an inline closure names no type). The
   counterexample ends with `.holds_as_provided(..)`, whose probe is the same, so the check, written once as below,
-  pastes into it as it is. <!-- test: src/verify/tests/driver.rs::what_is_provided_reaches_every_command_query_and_check_and_starts_each_story --> A driver that does not
-  know its commands' types (`declares` is `None`, the default of a hand-written `Driver`) sends everything with
-  the last value given of each type. <!-- test: src/verify/tests/driver_contexts.rs::a_driver_that_knows_no_command_sends_everything_with_the_last_value_given_of_each_type -->
-
+  pastes into it as it is. <!-- test: src/verify/tests/driver.rs::what_is_provided_reaches_every_command_query_and_check_and_starts_each_story -->
 ```rust
 # use alchemy_domain_test::driver::AppDriver;
 # use alchemy_domain_test::prelude::*;

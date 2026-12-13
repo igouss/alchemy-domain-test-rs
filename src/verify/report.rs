@@ -2,10 +2,11 @@ use crate::story::{ScriptStep, story_lines};
 use std::fmt;
 
 use super::RuleId;
-use super::prover::{Proof, Unproved};
+use super::Unproved;
 use super::run::ModelRuns;
 use super::search::{FindingOf, Found};
 use super::trace::steps;
+use crate::prove::Proof;
 use std::collections::HashMap;
 
 /// What kind of rule it is: an aggregate's, a decision's, or one of the model's.

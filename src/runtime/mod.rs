@@ -36,7 +36,7 @@ pub(crate) use client::{
 };
 pub(crate) use clock::Moment;
 pub(crate) use decide::{Decided, Parent, SendMeta, Undecided, decide, send, targets};
-pub use deliver::EmissionVal;
+pub(crate) use deliver::EmissionVal;
 pub(crate) use deliver::{
     Delivery, DeliveryId, EmittedLog, Logged, Provenance, Revision, RouteChange, Views,
 };

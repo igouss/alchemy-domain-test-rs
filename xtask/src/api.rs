@@ -6,6 +6,7 @@
 use crate::expected::{self, Expected};
 use crate::gates::Outcome;
 use crate::process::{cargo, read};
+use crate::reach;
 use crate::rules::Found;
 use crate::{Fallible, root, say};
 use std::collections::HashSet;
@@ -47,12 +48,14 @@ fn listed(krate: &str, feature: Option<&str>) -> Fallible<String> {
 /// the API: one that takes a line out is a problem, and has no listing.
 fn listings(krate: &Published, found: &mut Found) -> Fallible<Vec<(String, String, Size)>> {
     let default = listed(krate.name, None)?;
+    unnamed(krate.name, &default, found);
     let learn = |listing: &str| krate.teaches.then(|| things_to_learn(listing));
     let size = Size { learn: learn(&default), lines: default.lines().count(), added: false };
     let mut features = Vec::new();
     for feature in krate.features {
         let name = format!("{}+{feature}", krate.name);
         let with = listed(krate.name, Some(feature))?;
+        unnamed(&name, &with, found);
         match added(&with, &default) {
             Ok(adds) => {
                 let learn = (learn(&with).zip(size.learn))
@@ -66,6 +69,18 @@ fn listings(krate: &Published, found: &mut Found) -> Fallible<Vec<(String, Strin
     let mut listings = vec![(krate.name.to_string(), default, size)];
     listings.extend(features);
     Ok(listings)
+}
+
+/// Each path `listing` names through a module that is not public: a user is handed what it
+/// names, and can neither import it nor read its docs.
+fn unnamed(name: &str, listing: &str, found: &mut Found) {
+    let krate = name.split('+').next().unwrap_or(name);
+    for (path, lines) in reach::unnameable(listing, krate) {
+        found.push(format!(
+            "{name}: {lines} line(s) name {path}, which is in no public module, nor in a listed \
+             item"
+        ));
+    }
 }
 
 /// The lines `with`, a listing with a feature on, adds to `without`, the default one, in order;

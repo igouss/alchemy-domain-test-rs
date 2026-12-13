@@ -1,10 +1,10 @@
 //! `Verify` with a prover, without a solver: a stub stands in for one.
 
 use crate::prelude::*;
+use crate::prove::{CommandProof, Death, Fits, Gap, Proof, Row, RuleProof, Verdict};
 use crate::snapshot::assert_snapshot;
-use crate::verify::prover::{
-    CommandProof, Comparison, Death, Fits, Gap, Proof, Proven, Row, RuleProof, Unproved, Verdict,
-};
+use crate::verify::Unproved;
+use crate::verify::prover::{Comparison, Meaning, Proven, Prover};
 use crate::verify::*;
 use alchemy_domain_derive::story;
 use std::any::TypeId;
@@ -120,7 +120,15 @@ impl Prover for Stub {
         vec![("NonNegative", self.meaning.clone())]
     }
     fn compare(&self, _: &str, _: &str) -> Comparison {
-        Comparison::Kept
+        Ok(None)
+    }
+}
+
+impl Verify {
+    /// Prove with `prover`, as `Verify::prove` does with the feature's.
+    pub(super) fn proved_by(mut self, prover: impl Prover + 'static) -> Self {
+        self.of.provers.push(Box::new(prover));
+        self
     }
 }
 
@@ -139,7 +147,7 @@ pub(super) fn stub(verdict: Verdict) -> Stub {
         verdict,
         accepted: Some(true),
         dies: None,
-        meaning: Meaning::Read("shape 0"),
+        meaning: Ok("shape 0".into()),
     }
 }
 
@@ -151,7 +159,7 @@ pub(super) fn dying(death: Death) -> Stub {
 #[test]
 fn a_rule_the_prover_proves_is_proved() {
     let report = verify()
-        .prove(stub(Verdict::Proved))
+        .proved_by(stub(Verdict::Proved))
         .require_proved([RuleId::new("Count", "NonNegative")])
         .run()
         .unwrap_or_else(|not| panic!("{not}"));
@@ -166,7 +174,7 @@ fn a_rule_the_prover_proves_is_proved() {
 #[story]
 fn a_rule_the_prover_does_not_decide_is_checked_and_says_why() {
     let not = verify()
-        .prove(stub(Verdict::Unknown("too many paths")))
+        .proved_by(stub(Verdict::Unknown("too many paths")))
         .require_proved([RuleId::new("Count", "NonNegative")])
         .run()
         .expect_err("required, and only checked");
@@ -177,8 +185,8 @@ fn a_rule_the_prover_does_not_decide_is_checked_and_says_why() {
 #[test]
 fn a_command_never_accepted_and_a_proof_of_no_aggregate_fail() {
     let not = verify()
-        .prove(Stub { accepted: Some(false), ..stub(Verdict::Proved) })
-        .prove(Stub { aggregate: "Elsewhere", ..stub(Verdict::Proved) })
+        .proved_by(Stub { accepted: Some(false), ..stub(Verdict::Proved) })
+        .proved_by(Stub { aggregate: "Elsewhere", ..stub(Verdict::Proved) })
         .run()
         .expect_err("never accepted");
     assert_snapshot!("a_command_never_accepted_and_a_proof_of_no_aggregate_fail", not.message);
@@ -229,7 +237,7 @@ impl Handles<Take> for Purse {
 /// A hand-written prover of `Purse` that proves what it is told to.
 fn purse(commands: &[(&'static str, TypeId)], rows: &[(&'static str, TypeId)]) -> Verify {
     let model = InMemory::new(Model::builder("Purses").aggregate(Purse).build().unwrap());
-    Verify::new(&model).commands([act(Add(1)), act(Take(1))]).walks(0, 0).prove(Stub {
+    Verify::new(&model).commands([act(Add(1)), act(Take(1))]).walks(0, 0).proved_by(Stub {
         aggregate: "Purse",
         commands: commands.to_vec(),
         rows: rows.to_vec(),
@@ -292,8 +300,8 @@ fn without_a_prover_nothing_is_proved() {
 #[test]
 fn two_provers_of_one_aggregate_fail() {
     let not = verify()
-        .prove(stub(Verdict::Proved))
-        .prove(stub(Verdict::Proved))
+        .proved_by(stub(Verdict::Proved))
+        .proved_by(stub(Verdict::Proved))
         .run()
         .expect_err("proved twice");
     assert_snapshot!("two_provers_of_one_aggregate_fail", not.message);
@@ -305,8 +313,8 @@ fn a_rule_the_prover_cannot_read_is_locked_as_written_and_says_so() {
     let file = std::env::temp_dir().join(format!("alchemy-unread-{}.lock", std::process::id()));
     let _ = std::fs::remove_file(&file);
     let report = verify()
-        .prove(Stub {
-            meaning: Meaning::Unread("a symbolic Int formatted"),
+        .proved_by(Stub {
+            meaning: Err("a symbolic Int formatted".into()),
             ..stub(Verdict::Proved)
         })
         .lock(&file)

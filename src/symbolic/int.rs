@@ -66,17 +66,18 @@ impl Int {
         if self < 0 { -self } else { self }
     }
 
-    /// A symbolic value, standing for the term `handle` names: what a
-    /// [`Backend`](super::backend::Backend) returns.
-    #[must_use]
-    pub fn from_handle(handle: Handle) -> Int {
-        Int(Repr::Symbolic(handle))
+    /// The value a [`Backend`](super::backend::Backend) made: known, or the term it stands for.
+    pub(super) fn from_known(known: Known<i64>) -> Int {
+        match known {
+            Known::Concrete(value) => Int::new(value),
+            Known::Symbolic(handle) => Int(Repr::Symbolic(handle)),
+        }
     }
 
     /// The value, or the handle of the term it stands for: what a
     /// [`Backend`](super::backend::Backend) reads an operand with.
     #[must_use]
-    pub fn known(self) -> Known<i64> {
+    pub(crate) fn known(self) -> Known<i64> {
         match self.0 {
             Repr::Concrete(value) => Known::Concrete(value),
             Repr::Symbolic(handle) => Known::Symbolic(handle),
@@ -101,7 +102,7 @@ fn arith(a: Int, b: Int, op: Arith) -> Int {
             None => panic!("{message}"),
         };
     }
-    backend::needed().arith(op, a, b, Location::caller())
+    Int(Repr::Symbolic(backend::needed().arith(op, a.known(), b.known(), Location::caller())))
 }
 
 fn compare(a: Int, b: Int, cmp: Compare, at: &'static Location<'static>) -> bool {
@@ -112,7 +113,7 @@ fn compare(a: Int, b: Int, cmp: Compare, at: &'static Location<'static>) -> bool
             Compare::Le => x <= y,
         };
     }
-    backend::needed().compare(cmp, a, b, at)
+    backend::needed().compare(cmp, a.known(), b.known(), at)
 }
 
 impl Default for Int {
@@ -300,7 +301,9 @@ impl Neg for Int {
                 Some(value) => Int::new(value),
                 None => panic!("Int negation overflowed"),
             },
-            Repr::Symbolic(_) => backend::needed().neg(self, Location::caller()),
+            Repr::Symbolic(handle) => {
+                Int(Repr::Symbolic(backend::needed().neg(handle, Location::caller())))
+            }
         }
     }
 }

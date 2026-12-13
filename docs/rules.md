@@ -177,7 +177,7 @@ Not held to them: the history a `given` places (a story may build an illegal sta
 that changes the instance must leave it legal), rewrites, which keep their own check (`InvariantBroken`), and
 compactions. <!-- test: tests/verification/enforced_invariants/stories.rs::history_a_story_is_given_is_not_held_to_the_invariants --> `Verify` holds every commit to every rule itself, with the option or without it. <!-- test: tests/verification/enforced_invariants/verifying.rs::verify_finds_the_break_whether_the_story_enforces_invariants_or_not --> A model defined at
 run time is held to the invariants its `AggregateSpec::invariant`s declare, and the option is the same
-`Story`'s and `HostBuilder`'s. <!-- test: src/dynamic/tests/enforced_invariants.rs::a_story_of_a_model_defined_at_run_time_enforces_its_invariants --> <!-- test: src/dynamic/tests/enforced_invariants.rs::a_host_of_a_model_defined_at_run_time_enforces_its_invariants --> With it, an aggregate's `evolve` runs twice for each command that records on an
+`Story`'s and `HostBuilder`'s. <!-- test: src/dynamic/binding/tests/enforced_invariants.rs::a_story_of_a_model_defined_at_run_time_enforces_its_invariants --> <!-- test: src/dynamic/binding/tests/enforced_invariants.rs::a_host_of_a_model_defined_at_run_time_enforces_its_invariants --> With it, an aggregate's `evolve` runs twice for each command that records on an
 aggregate with invariants: once to fold the state its events would leave, and again as they commit. <!-- test: tests/verification/enforced_invariants/hosts.rs::with_the_option_evolve_runs_twice_for_each_command -->
 (tests/verification/enforced_invariants)
 

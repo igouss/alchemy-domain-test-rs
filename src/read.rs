@@ -31,8 +31,6 @@
 //! }
 //! ```
 
-pub use crate::dynamic::{ReadMode, ReadRequest};
-
 use crate::context::{Context, read_without};
 use crate::dynamic::{EntryVal, ReadGuard, StreamSpec, Val, Validate, ViewSpec};
 use crate::message::{Defect, Exit, Never, typed};
@@ -41,8 +39,75 @@ use crate::resources::Resources;
 use crate::stream::{Entry, Stream, entries_of, stream_spec};
 use crate::view::{View, view_spec};
 use std::any::TypeId;
+use std::fmt;
 use std::marker::PhantomData;
 use std::rc::Rc;
+
+/// How a client reads a view or a stream (upstream's `Read.Mode`), of the
+/// reads this crate serves: a view key's state or a stream key's latest
+/// entry (`get`), or a stream key's entries (`list`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ReadMode {
+    /// A view key's state, or a stream key's latest entry (upstream's `get`).
+    Get,
+    /// A stream key's entries (upstream's `list`).
+    List,
+}
+
+impl fmt::Display for ReadMode {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            ReadMode::Get => "get",
+            ReadMode::List => "list",
+        })
+    }
+}
+
+/// A client's read, as a validator sees it (upstream's `Read.Request`): how
+/// it reads, the key, and the request contexts the view or the stream
+/// declares, as the read was sent with them.
+pub struct ReadRequest<'a, X: Context = ()> {
+    pub(crate) mode: ReadMode,
+    pub(crate) key: &'a str,
+    pub(crate) context: X::Ref<'a>,
+}
+
+impl<X: Context> fmt::Debug for ReadRequest<'_, X> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ReadRequest")
+            .field("mode", &self.mode)
+            .field("key", &self.key)
+            .finish_non_exhaustive()
+    }
+}
+
+impl<'a> ReadRequest<'a> {
+    /// A read of `key`, as `mode` reads it.
+    #[must_use]
+    pub fn new(mode: ReadMode, key: &'a str) -> ReadRequest<'a> {
+        ReadRequest { mode, key, context: () }
+    }
+}
+
+impl<'a, X: Context> ReadRequest<'a, X> {
+    /// How it reads.
+    #[must_use]
+    pub fn mode(&self) -> ReadMode {
+        self.mode
+    }
+
+    /// The key it reads.
+    #[must_use]
+    pub fn key(&self) -> &'a str {
+        self.key
+    }
+
+    /// The request contexts it was sent with: `&CurrentActor`, or a tuple of them.
+    #[must_use]
+    pub fn context(&self) -> X::Ref<'a> {
+        self.context
+    }
+}
 
 /// A model's validator of the view `V`'s reads (upstream's
 /// `V.toLayer(validate)`): it lets a client's read of a key through, or

@@ -40,7 +40,7 @@ impl StreamSpec {
 
     /// Who may read it: a client's read is judged on the key's latest entry.
     #[must_use]
-    pub fn guarded(mut self, guard: ReadGuard<EntryVal>) -> StreamSpec {
+    pub(crate) fn guarded(mut self, guard: ReadGuard<EntryVal>) -> StreamSpec {
         self.guard = guard;
         self
     }
@@ -55,7 +55,7 @@ impl StreamSpec {
 /// One input a projection handles: an event, the key it was routed to, and
 /// where it came from.
 #[derive(Debug)]
-pub struct InputVal<'a> {
+pub(crate) struct InputVal<'a> {
     /// The key it was routed to.
     pub key: &'a str,
     /// The route that brought it here, if named.
@@ -76,7 +76,7 @@ pub struct InputVal<'a> {
 /// since changed: what it was, and what it is now. A row of its key's input
 /// log the rewrite added, an input per route the key had or has.
 #[derive(Debug)]
-pub struct RewrittenVal<'a> {
+pub(crate) struct RewrittenVal<'a> {
     /// The key it was routed to.
     pub key: &'a str,
     /// The route it took, if named.
@@ -98,7 +98,7 @@ pub struct RewrittenVal<'a> {
 
 /// A projection as one run holds it: it handles each input of its source
 /// at an index, and follows the rewritten ones of each source it follows.
-pub trait ProjectionHandler {
+pub(crate) trait ProjectionHandler {
     /// Handle one input of the source at `source`: `Ok(Err(defect))` fails
     /// the story.
     ///
@@ -121,15 +121,16 @@ pub trait ProjectionHandler {
 
 /// Follows one input a rewrite changed: `Ok(Err(defect))` fails the story;
 /// `Err(fault)` is the host's fault, which halts the run.
-pub type Rewriter<'a> =
+pub(crate) type Rewriter<'a> =
     Box<dyn Fn(&RewrittenVal<'_>, &mut StreamWrites) -> Result<Result<(), Defect>, Fault> + 'a>;
 
 /// Builds a projection's handler for one run, over the run's resources.
-pub type BuildProjection = Rc<dyn Fn(&mut Resources) -> Result<Rc<dyn ProjectionHandler>, Fault>>;
+pub(crate) type BuildProjection =
+    Rc<dyn Fn(&mut Resources) -> Result<Rc<dyn ProjectionHandler>, Fault>>;
 
 /// One source a projection consumes: which events, and the keys each goes to.
 #[derive(Clone)]
-pub struct ProjectionSourceSpec {
+pub(crate) struct ProjectionSourceSpec {
     pub(crate) origin: Origin,
     /// The Rust type of the source it was lowered from.
     pub(crate) ty: Option<TypeId>,
@@ -148,7 +149,7 @@ impl ProjectionSourceSpec {
     /// A source it consumes: every event, keyed by the source's id, unless
     /// said otherwise.
     #[must_use]
-    pub fn new(origin: Origin) -> ProjectionSourceSpec {
+    pub(crate) fn new(origin: Origin) -> ProjectionSourceSpec {
         ProjectionSourceSpec { origin, ty: None, on: Tags::Any, keys: by_source_id() }
     }
 
@@ -156,14 +157,17 @@ impl ProjectionSourceSpec {
     /// it, every event: a rewrite of the source's events reaches the
     /// projection whatever they are.
     #[must_use]
-    pub fn on<N: Into<Name>>(mut self, tags: impl IntoIterator<Item = N>) -> ProjectionSourceSpec {
+    pub(crate) fn on<N: Into<Name>>(
+        mut self,
+        tags: impl IntoIterator<Item = N>,
+    ) -> ProjectionSourceSpec {
         self.on = Tags::of(tags);
         self
     }
 
     /// The keys (and routes) an input goes to.
     #[must_use]
-    pub fn keys(
+    pub(crate) fn keys(
         mut self,
         keys: impl Fn(&DeliveryVal<'_>) -> Result<Vec<To>, Fault> + 'static,
     ) -> ProjectionSourceSpec {
@@ -175,7 +179,7 @@ impl ProjectionSourceSpec {
 /// A projection: its name, the sources it consumes, the streams it writes,
 /// and how each run builds its handler.
 #[derive(Clone)]
-pub struct ProjectionSpec {
+pub(crate) struct ProjectionSpec {
     pub(crate) name: Name,
     /// The Rust type it was lowered from.
     pub(crate) ty: Option<TypeId>,
@@ -195,7 +199,7 @@ impl std::fmt::Debug for ProjectionSpec {
 
 impl ProjectionSpec {
     /// A projection named `name`, whose handler each run builds with `build`.
-    pub fn new(
+    pub(crate) fn new(
         name: impl Into<Name>,
         build: impl Fn(&mut Resources) -> Result<Rc<dyn ProjectionHandler>, Fault> + 'static,
     ) -> ProjectionSpec {
@@ -207,33 +211,11 @@ impl ProjectionSpec {
             build: Rc::new(build),
         }
     }
-
-    /// A source it consumes: its handler is told the source's index.
-    #[must_use]
-    pub fn source(mut self, source: ProjectionSourceSpec) -> ProjectionSpec {
-        self.sources.push(source);
-        self
-    }
-
-    /// A stream it writes. Each stream has exactly one writer.
-    #[must_use]
-    pub fn writes(mut self, stream: StreamSpec) -> ProjectionSpec {
-        if !self.writes.contains(&stream) {
-            self.writes.push(stream);
-        }
-        self
-    }
-
-    /// Its name.
-    #[must_use]
-    pub fn name(&self) -> &Name {
-        &self.name
-    }
 }
 
 /// One entry of a stream key, as the runtime keeps it.
 #[derive(Clone, Debug)]
-pub struct EntryVal {
+pub(crate) struct EntryVal {
     /// The event the projection appended to the key.
     pub event: Val,
     /// Its number on the key, from 1.

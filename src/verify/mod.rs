@@ -10,7 +10,7 @@
 //! [`#[story]`](macro@crate::story::story) and run (see [`ScriptStep`](crate::story::ScriptStep)).
 //!
 //! An aggregate's invariants and transitions are `Proved` when a prover
-//! given with [`Verify::prove`] proves them for every command, from every
+//! given with `Verify::prove` (feature `prove`) proves them for every command, from every
 //! state the invariants allow, and every command leaves a state its type
 //! allows; the others are `Checked` in the sequences run. Without a prover
 //! nothing is proved.
@@ -37,7 +37,9 @@ use std::rc::Rc;
 mod contexts;
 mod driver;
 mod lock;
-pub mod prover;
+pub(crate) mod prover;
+#[cfg(feature = "prove")]
+mod proving;
 mod report;
 mod rule_id;
 mod rules;
@@ -46,6 +48,7 @@ mod search;
 #[cfg(test)]
 mod tests;
 mod trace;
+mod unproved;
 
 pub use driver::{
     Answered, Breach, DriverReport, Held, NoReference, OfDriver, Property, PropertyReport,
@@ -55,9 +58,10 @@ pub use lock::LockMode;
 pub use report::{ModelProperty, NotVerified, Report, Rule, RuleKind, Standing, Stopped};
 pub use rule_id::RuleId;
 pub use search::Found;
+pub use unproved::Unproved;
 
 use contexts::Contexts;
-use prover::{Meaning, Prover};
+use prover::Prover;
 use search::{Bounds, Verifiable};
 
 /// A command callers can send: one letter of the sequences `Verify` runs.
@@ -115,7 +119,7 @@ pub enum Deaths {
     #[default]
     Shown,
     /// Each fails the verification, as it fails a proof
-    /// ([`Proof::proved`](prover::Proof::proved)) and upstream's `Prove`.
+    /// ([`Proof::proved`](crate::prove::Proof::proved)) and upstream's `Prove`.
     Fail,
 }
 
@@ -289,14 +293,6 @@ impl Verify {
     /// it, as one value: one alone, or their tuple.
     pub fn provide<T: RequestContext>(mut self, value: T) -> Self {
         self.of.contexts.add(value);
-        self
-    }
-
-    /// Prove an aggregate's rules: one that the prover proves for every
-    /// command is `Proved`, and still searched. A prover is a
-    /// `Prove<A>` of the `prove` feature. Call it once per aggregate.
-    pub fn prove(mut self, prover: impl Prover + 'static) -> Self {
-        self.of.provers.push(Box::new(prover));
         self
     }
 

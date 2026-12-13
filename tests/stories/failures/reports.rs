@@ -1,63 +1,8 @@
-//! How a report writes what failed: in a dialect, and never a redacted
-//! value.
+//! How a report writes what failed: never a redacted value.
 
-use super::{failure, in_memory, opened, withdraw};
-use crate::snapshot::assert_snapshot;
-use alchemy_domain_test::dynamic::{Dialect, RustDialect, Term, Val};
+use super::{failure, in_memory};
 use alchemy_domain_test::prelude::*;
 use bank_domain::*;
-
-/// Shows values in angle brackets, and names groups in camel case.
-struct Angled;
-
-impl Dialect for Angled {
-    fn show(&self, value: &Val) -> String {
-        format!("<{value:?}>")
-    }
-    fn brief(&self, value: &Val) -> String {
-        self::tag(value)
-    }
-    fn list(&self, shown: &[String]) -> String {
-        format!("[{}]", shown.join(","))
-    }
-    fn term(&self, term: Term) -> &'static str {
-        match term {
-            Term::AnyOrder => "anyOrder",
-            Term::AnyOrderBrief => "any",
-            Term::AnyOrderStep => "Story.anyOrder(...)",
-            other => RustDialect.term(other),
-        }
-    }
-}
-
-fn tag(value: &Val) -> String {
-    format!("{value:?}").split(' ').next().unwrap_or_default().to_string()
-}
-
-#[test]
-#[story]
-fn a_dialect_writes_the_report() {
-    let a1 = Account::at("a-1");
-    let failed = failure(
-        &Story::new()
-            .dialect(Angled)
-            .provide(CurrentActor::System("bank"))
-            .given(
-                &a1,
-                [opened(), AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }],
-            )
-            .when(withdraw(30))
-            .then(
-                &a1,
-                [any_order([AccountEvent::MoneyWithdrawn { amount: 30, balance_after: 60 }])],
-            ),
-    );
-    assert_eq!(
-        failed.reason(),
-        "Then: on Account/a-1\n  expected [anyOrder(<MoneyWithdrawn { amount: 30, balance_after: 60 }>)]\n  actual   [<MoneyWithdrawn { amount: 30, balance_after: 70 }>]"
-    );
-    assert_snapshot!("a_dialect_writes_the_report", failed.to_string());
-}
 
 /// Upstream: Story.test.ts "a report never prints a redacted value"
 #[test]

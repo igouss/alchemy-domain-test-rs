@@ -6,8 +6,8 @@ Up: [README.md](../README.md)
   on syn; without it, implement `Message` by hand (`tag`, and `seal`/`unsealed`, which hand
   each field on to the same methods, or do nothing for a value that holds nothing sealed). Proofs need the
   `prove` feature, which needs z3.
-- The runtime, the story runner and `Verify` run on one erased layer, `alchemy_domain_test::dynamic` (see
-  "Models defined at run time").
+- The runtime, the story runner and `Verify` run on one erased layer, the crate-private `dynamic` (see
+  "The engine underneath" in [wasm/README.md](../wasm/README.md)).
 - Messages (events, commands, states, rejections, replies, inputs and outputs) derive
   `Clone, Debug, PartialEq, Message`: a story compares them with `==`, prints them with `{:?}`, and names them
   by their tag, which `#[derive(Message)]` makes an enum's variant (listed as its `VariantTags`, which

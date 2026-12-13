@@ -8,7 +8,8 @@ use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::model::DefinitionError;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::prove::Prove;
-use alchemy_domain_test::verify::prover::{Unproved, Verdict};
+use alchemy_domain_test::prove::Verdict;
+use alchemy_domain_test::verify::Unproved;
 use alchemy_domain_test::verify::{RuleId, Standing};
 
 /// Mirrors "an aggregate is proved and searched in one call".

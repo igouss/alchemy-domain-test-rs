@@ -16,7 +16,7 @@ use crate::view::To;
 use std::rc::Rc;
 
 pub(crate) use projections::{Logged, Revision, RouteChange};
-pub use views::EmissionVal;
+pub(crate) use views::EmissionVal;
 pub(crate) use views::{EmittedLog, FoldMode, Views};
 
 /// An event on its way to the views, projections and policies of its

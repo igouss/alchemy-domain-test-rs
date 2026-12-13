@@ -6,9 +6,10 @@ use super::{Deposit, Ledger, LedgerEvent, LedgerState, Withdraw, rule, rule_stan
 use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::model::DefinitionError;
 use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::prove::Gap;
 use alchemy_domain_test::prove::Prove;
-use alchemy_domain_test::verify::prover::Verdict;
-use alchemy_domain_test::verify::prover::{Gap, Unproved};
+use alchemy_domain_test::prove::Verdict;
+use alchemy_domain_test::verify::Unproved;
 use alchemy_domain_test::verify::{RuleId, Standing};
 
 ledger!(Labels, Label);

@@ -160,7 +160,7 @@ Every block is named once, by its type, as its `Block::NAME`: the derive of a bl
 (`#[derive(View)]`, `#[derive(Policy)]`, ..), and `#[derive(Block)]` names one whose trait is implemented by hand (an
 aggregate, a rewrite, a compaction); `name = ".."` keeps a stored name apart from the Rust name. <!-- test: tests/stories/failures/definitions.rs::a_declaration_lists_every_problem --> <!-- test: tests/stories/failures/definitions.rs::a_command_of_another_type_of_the_model_s_aggregate_name_fails_the_step --> A command's name
 is its tag (upstream's `_tag`), and a decision's is its command's, as upstream's is: the name reports, proofs and
-problems give it. <!-- test: src/dynamic/tests/stories.rs::a_derived_message_tagged_apart_from_its_name_is_named_by_its_tag --> <!-- test: tests/verification/decisions/definition.rs::a_command_has_one_decider --> <!-- test: tests/verification/decisions/verifying.rs::verify_runs_a_decisions_command_like_any_other --> <!-- test: tests/account_proof.rs::the_account_is_proved_as_far_as_it_holds -->
+problems give it. <!-- test: src/dynamic/binding/tests/stories.rs::a_derived_message_tagged_apart_from_its_name_is_named_by_its_tag --> <!-- test: tests/verification/decisions/definition.rs::a_command_has_one_decider --> <!-- test: tests/verification/decisions/verifying.rs::verify_runs_a_decisions_command_like_any_other --> <!-- test: tests/account_proof.rs::the_account_is_proved_as_far_as_it_holds -->
 
 `build` checks the declaration and returns every problem in a `DefinitionError`, each a `DefinitionProblem` (its
 `Display` is the message). <!-- test: tests/stories/failures/definitions.rs::a_declaration_lists_every_problem --> <!-- test: src/definition/tests.rs::name_and_duplicate_problems_name_the_clash --> A name is one type: two
@@ -169,7 +169,7 @@ policy, a projection, a rewrite, a compaction) that names a source by a type oth
 name. <!-- test: tests/stories/failures/definitions.rs::a_declaration_lists_every_problem --> <!-- test: tests/stories/failures/definitions.rs::a_name_is_one_type_and_one_stream_namespace --> <!-- test: tests/verification/decisions/definition.rs::a_command_has_one_decider --> <!-- test: tests/stories/failures/definitions.rs::a_view_s_source_is_the_model_s_block_of_its_type --> <!-- test: tests/stories/failures/definitions.rs::a_consumer_s_source_and_a_saga_s_name_are_the_model_s_one_type --> Aggregates and views share one namespace of streams (`name/id`), and a query is called beside them, the
 streams and the aggregates' commands, so a view, a stream or a query named like another of those is a problem
 (upstream's `DuplicateName`: `Two entities are named 'X'`), and no aggregate's or view's name may hold a `/`. <!-- test: tests/stories/failures/definitions.rs::a_name_is_one_type_and_one_stream_namespace --> A
-query waits for (`Query::waits_for`) only projections, views and streams of the model (upstream's `UnknownWait`). <!-- test: src/dynamic/tests/checks.rs::a_query_waits_only_for_what_the_model_holds --> A command has one decider: the aggregate that lists it in
+query waits for (`Query::waits_for`) only projections, views and streams of the model (upstream's `UnknownWait`). <!-- test: src/dynamic/binding/tests/checks.rs::a_query_waits_only_for_what_the_model_holds --> A command has one decider: the aggregate that lists it in
 its `type Commands`, or the decision whose command it is; two are upstream's `ImplementedTwice` (`Deposit is implemented by Account and by the decision Deposit`), and an aggregate that lists one twice is a problem too. <!-- test: tests/verification/decisions/definition.rs::a_command_has_one_decider --> <!-- test: tests/verification/decisions/definition.rs::an_aggregate_lists_a_command_once --> A command nothing in the model decides
 fails the step that sends it (`nothing in the model Bank decides C`), or ends the task that does with a defect. <!-- test: tests/stories/failures/definitions.rs::a_command_of_an_aggregate_the_model_lacks_fails_the_step --> A step, a command, or a saga an `Effects` call starts, that
 names a type the model does not hold under its name fails the step, or ends the task with a defect, rather than
@@ -188,8 +188,8 @@ type`), and the query dies (`AccountGlance died: the model Blind has no view Acc
 
 - `derive` (on by default): `#[derive(Message)]`, `#[derive(Symbolic)]`, `#[derive(Block)]` and the derives of the
   blocks that only declare, and `#[story]`.
-- `prove`: the prover, module `prove`: `Prove`, a `Prover` for `Verify` that runs the domain's own code
-  symbolically, with z3 (see [Proving an aggregate's rules](docs/proving-rules.md) and [the prover](prove/README.md)).
+- `prove`: the prover, `prove::Prove`, which `Verify::prove` takes: it runs the domain's own code
+  symbolically, with z3 (see [Proving an aggregate's rules](docs/proving-rules.md) and [The prover](docs/the-prover.md)).
   It needs `panic = "unwind"`, the default (under `panic = "abort"` it does not compile), and a target z3 publishes
   a prebuilt library for: Linux (glibc), macOS or Windows, on x86-64 or arm64; not wasm32. Its first build
   downloads that library (about 67 MB), so docs.rs, which builds offline, does not document it.
@@ -211,7 +211,7 @@ type`), and the query dies (`AccountGlance died: the model Blind has no view Acc
 - [Spans the runtime does not open](docs/spans-the-runtime-does-not-open.md)
 - [Rules](docs/rules.md)
 - [Proving an aggregate's rules](docs/proving-rules.md)
-- [Models defined at run time](docs/models-defined-at-run-time.md)
+- [The prover](docs/the-prover.md)
 - [Running a model outside a story](docs/running-a-model-outside-a-story.md)
 - [Systems that are not event-sourced](docs/systems-that-are-not-event-sourced.md)
 - [Verifying a driver](docs/verifying-a-driver.md)

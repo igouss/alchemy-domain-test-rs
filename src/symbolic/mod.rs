@@ -5,12 +5,12 @@
 //! Domain code is ordinary Rust over `Int` and `Str` instead of `i64` and
 //! `String`. In a story, a test or production they hold concrete values and
 //! never leave this crate: no dependency, no solver. A prover (the
-//! `prove` feature's) installs a [`backend::Backend`] on its
+//! `prove` feature's) installs a backend on its
 //! thread while it runs the real `decide`, `evolve` and rule code: a value
 //! built by [`Symbolic::fresh`] then stands for a solver term, and each
 //! comparison of one is a branch the prover takes both ways.
 
-pub mod backend;
+pub(crate) mod backend;
 mod int;
 mod str;
 
@@ -192,7 +192,7 @@ fn left_out() -> ! {
 impl Symbolic for Int {
     fn fresh(name: &str) -> Self {
         match backend::current() {
-            Some(backend) => backend.fresh_int(name),
+            Some(backend) => Int::from_known(backend.fresh_int(name)),
             None => panic!("Int::fresh is for proofs: none is running"),
         }
     }
@@ -204,7 +204,7 @@ impl Symbolic for Int {
 impl Symbolic for Str {
     fn fresh(name: &str) -> Self {
         match backend::current() {
-            Some(backend) => backend.fresh_str(name),
+            Some(backend) => Str::from_known(backend.fresh_str(name)),
             None => panic!("Str::fresh is for proofs: none is running"),
         }
     }

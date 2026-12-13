@@ -4,6 +4,9 @@
 //! [`SagaStatus`]. An [`Operation`] is one operation of an external system,
 //! which policies and sagas call.
 
+#[cfg(feature = "wasm")]
+mod binding;
+
 use crate::block::Block;
 use crate::block::Name;
 use crate::dynamic::{
@@ -226,12 +229,7 @@ pub trait Operation: Message {
 
 /// An operation of type `O` as a call names it.
 pub(crate) fn operation_ref<O: Operation>() -> OperationRef {
-    OperationRef {
-        key: OperationKey::of::<O>(),
-        system: Name::of_static(O::SYSTEM),
-        name: Name::of_static(O::NAME),
-        shown: Name::of_static(short_type_name::<O>()),
-    }
+    OperationRef { key: OperationKey::of::<O>(), shown: Name::of_static(short_type_name::<O>()) }
 }
 
 /// An adapter of `O`, lowered: it is given the arguments of a call to
@@ -349,12 +347,6 @@ impl<S: Saga> Run<S> {
 /// runtime keeps of it.
 pub(crate) fn saga_status<S: Saga>(run: Option<&RunStatus>) -> SagaStatus<S::Output, S::Rejection> {
     status_of(run, saga_ended::<S>)
-}
-
-/// Where a saga run is, from what the runtime keeps of it: its output or
-/// rejection as the runtime holds them.
-pub(crate) fn saga_status_val(run: Option<&RunStatus>) -> SagaStatus<Val, Val> {
-    status_of(run, |ended| Ok(ended.clone()))
 }
 
 /// Where a saga run is, its output or rejection read back with `ended`: a

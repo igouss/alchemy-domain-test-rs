@@ -1,7 +1,8 @@
 //! Reports as upstream writes them.
 
 use crate::aggregate::CommandIdReused;
-use crate::dynamic::{Dialect, Ended, Fault, Term, Val};
+use crate::dynamic::{Fault, Val};
+use crate::story::dialect::{Dialect, Ended, Term};
 use crate::wasm::js;
 use crate::wasm::shapes;
 use crate::wasm::value::JsVal;

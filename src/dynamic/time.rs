@@ -4,52 +4,35 @@
 use crate::time::format_duration;
 use std::time::Duration;
 
-/// How far an [`advance`](super::DynStory::advance) step moves the clock:
-/// forward by a duration, or what it cannot move by (back, or something that
-/// is not a duration), which fails the step.
+/// How far an `advance` step moves the clock: forward by a duration; or not
+/// at all (back, or by something that is not a duration), which fails the
+/// step: the step as it shows, and why.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Advance {
-    /// Forward by this long.
-    By(Duration),
-    /// Back by this long: the clock only moves forward, so the step fails.
-    Back(Duration),
-    /// Text that is not a duration: the step fails saying so.
-    Invalid(String),
-}
+pub(crate) struct Advance(pub(super) Result<Duration, (String, String)>);
 
 impl Advance {
-    /// A signed number of milliseconds: back when negative.
-    #[must_use]
-    pub fn millis(millis: i64) -> Advance {
-        let by = Duration::from_millis(millis.unsigned_abs());
-        if millis < 0 { Advance::Back(by) } else { Advance::By(by) }
-    }
-
     /// How far it moves the clock forward, or why it cannot: the clock
     /// only moves forward, by a duration.
     pub(crate) fn forward(&self) -> Result<Duration, String> {
-        match self {
-            Advance::By(by) => Ok(*by),
-            Advance::Back(_) => {
-                Err(format!("the clock only moves forward, not by {}", self.describe()))
-            }
-            Advance::Invalid(text) => Err(format!("{text} is not a duration")),
-        }
+        self.0.clone().map_err(|(_, why)| why)
+    }
+
+    /// The duration it moves the clock forward by, as a typed story's does.
+    pub(crate) fn by(&self) -> Option<Duration> {
+        self.0.as_ref().ok().copied()
     }
 
     /// The step, on one line: `+1h`, `-1h`, or what was given.
-    #[must_use]
-    pub fn describe(&self) -> String {
-        match self {
-            Advance::By(by) => format!("+{}", format_duration(*by)),
-            Advance::Back(by) => format!("-{}", format_duration(*by)),
-            Advance::Invalid(text) => text.clone(),
+    pub(crate) fn describe(&self) -> String {
+        match &self.0 {
+            Ok(by) => format!("+{}", format_duration(*by)),
+            Err((shown, _)) => shown.clone(),
         }
     }
 }
 
 impl From<Duration> for Advance {
     fn from(by: Duration) -> Advance {
-        Advance::By(by)
+        Advance(Ok(by))
     }
 }

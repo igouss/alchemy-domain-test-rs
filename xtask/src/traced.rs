@@ -1,7 +1,7 @@
 //! The tests `cargo test` listed, and the `claims` check: a claim of a guide, tagged with the
 //! test that pins it.
 
-use crate::gates::FEATURES;
+use crate::gates::test_runs;
 use crate::rules::{Found, has_extension, manifest};
 use crate::{Fallible, root, state_dir};
 use std::collections::BTreeSet;
@@ -21,13 +21,13 @@ pub(crate) struct Listed {
 }
 
 impl Listed {
-    /// The tests in the logs of the `test` checks, one per set of features, which this run wrote:
+    /// The tests in the logs of the `test` checks, one per run of `cargo test`, which this run wrote:
     /// one older than `start` is another run's, and fails the check.
     pub(crate) fn read(start: SystemTime) -> Fallible<Listed> {
         let (tests, doctests) = (BTreeSet::new(), BTreeSet::new());
         let mut listed = Listed { tests, doctests, packages: packages()? };
-        for features in &FEATURES {
-            let path = state_dir()?.join(format!("logs/{}.log", features.check("test")));
+        for tests in test_runs() {
+            let path = state_dir()?.join(format!("logs/{}.log", tests.check));
             if std::fs::metadata(&path)?.modified()? < start {
                 return Err(format!("{} is older than this run", path.display()).into());
             }

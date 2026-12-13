@@ -6,6 +6,8 @@
 //! [`Step`] a command took; a [`Ref`] names one instance, and [`Cx`] is
 //! what `decide` sees besides the state and the command.
 
+#[cfg(feature = "wasm")]
+mod binding;
 mod command;
 pub(crate) mod list;
 pub(crate) mod rules;
@@ -19,8 +21,6 @@ pub use rules::{Invariant, Step, Transition};
 use crate::block::Block;
 use crate::block::{Name, StreamRef};
 use crate::context::{Context, ContextKey};
-#[cfg(feature = "wasm")]
-use crate::dynamic::ServiceKey;
 use crate::dynamic::{AggregateSpec, Fault, Key, StepVal, Val};
 use crate::message::{Message, typed};
 use crate::model::{ModelDef, Services, Written};
@@ -29,8 +29,6 @@ use crate::symbolic::{Int, Str};
 use crate::telemetry::{self, ActiveSpan, AttributeValue, SpanContext};
 use crate::time::Timestamp;
 use crate::view::Source;
-#[cfg(feature = "wasm")]
-use std::any::Any;
 use std::any::TypeId;
 use std::fmt;
 use std::marker::PhantomData;
@@ -325,14 +323,6 @@ impl<'a, X: Context> Cx<'a, X> {
     #[must_use]
     pub fn now(&self) -> Timestamp {
         self.now
-    }
-
-    /// The service provided under `name`, whatever its type: how a host
-    /// whose services are named at run time reads one.
-    #[must_use]
-    #[cfg(feature = "wasm")]
-    pub(crate) fn named(&self, name: &Name) -> Option<&'a dyn Any> {
-        self.services.service(&ServiceKey::Named(name.clone()))
     }
 }
 

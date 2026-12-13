@@ -41,17 +41,18 @@ impl Str {
         }
     }
 
-    /// A symbolic value, standing for the term `handle` names: what a
-    /// [`Backend`](super::backend::Backend) returns.
-    #[must_use]
-    pub fn from_handle(handle: Handle) -> Str {
-        Str(Repr::Symbolic(handle))
+    /// The value a [`Backend`](super::backend::Backend) made: known, or the term it stands for.
+    pub(super) fn from_known(known: Known<String>) -> Str {
+        match known {
+            Known::Concrete(value) => Str::from(value),
+            Known::Symbolic(handle) => Str(Repr::Symbolic(handle)),
+        }
     }
 
     /// The text, or the term it stands for: what a
     /// [`Backend`](super::backend::Backend) reads an operand with.
     #[must_use]
-    pub fn known(&self) -> Known<&str> {
+    fn known(&self) -> Known<&str> {
         match &self.0 {
             Repr::Concrete(value) => Known::Concrete(value),
             Repr::Symbolic(handle) => Known::Symbolic(*handle),
@@ -62,7 +63,7 @@ impl Str {
         if let (Repr::Concrete(a), Repr::Concrete(b)) = (&self.0, &other.0) {
             return a == b;
         }
-        backend::needed().str_eq(self, other, at)
+        backend::needed().str_eq(self.known(), other.known(), at)
     }
 }
 

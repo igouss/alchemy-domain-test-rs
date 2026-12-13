@@ -4,7 +4,7 @@
 use super::Tally;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::prove::Prove;
-use alchemy_domain_test::verify::prover::Verdict;
+use alchemy_domain_test::prove::Verdict;
 
 #[derive(Block)]
 pub(crate) struct Printed;

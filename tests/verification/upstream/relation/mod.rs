@@ -7,7 +7,7 @@ use super::standings;
 use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::story::ScriptStep;
-use alchemy_domain_test::verify::prover::Unproved;
+use alchemy_domain_test::verify::Unproved;
 use alchemy_domain_test::verify::{Report, Rule, RuleId, RuleKind, Standing};
 use club::*;
 

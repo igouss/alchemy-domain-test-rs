@@ -11,10 +11,10 @@ use std::rc::Rc;
 
 /// What a rewrite does with one stored event, given its input: `Some` of the
 /// same keeps it, `Some` of another replaces it, `None` removes it.
-pub type RewriteEvent =
+pub(crate) type RewriteEvent =
     Rc<dyn Fn(&Val, &Val, &Envelope<'_>) -> Result<Result<Option<Val>, Defect>, Fault>>;
 /// Whether a rewrite, given its input, removes the instance.
-pub type Deletes = Rc<dyn Fn(&Val) -> bool>;
+pub(crate) type Deletes = Rc<dyn Fn(&Val) -> bool>;
 
 /// What the model lists a rewrite or a compaction by: its name and the
 /// aggregate it is for, each with the Rust type it was lowered from.
@@ -44,7 +44,7 @@ impl Listing {
 
 /// A rewrite of one aggregate's instances: a story or a run gives it an input.
 #[derive(Clone)]
-pub struct RewriteSpec {
+pub(crate) struct RewriteSpec {
     pub(crate) listing: Listing,
     /// The events `event` is given, by tag; it keeps the others.
     pub(crate) changes: Tags,
@@ -66,7 +66,7 @@ impl std::fmt::Debug for RewriteSpec {
 impl RewriteSpec {
     /// A rewrite named `name` of the aggregate `aggregate`'s instances: it
     /// keeps every event unless `event` says otherwise, and removes no instance.
-    pub fn new(name: impl Into<Name>, aggregate: impl Into<Name>) -> RewriteSpec {
+    pub(crate) fn new(name: impl Into<Name>, aggregate: impl Into<Name>) -> RewriteSpec {
         RewriteSpec {
             listing: Listing::new(name, aggregate),
             changes: Tags::Any,
@@ -80,7 +80,7 @@ impl RewriteSpec {
     /// `InvalidRewrite`, a handler that returned nothing), which fails the
     /// rewrite and changes nothing.
     #[must_use]
-    pub fn event(
+    pub(crate) fn event(
         mut self,
         event: impl Fn(&Val, &Val, &Envelope<'_>) -> Result<Result<Option<Val>, Defect>, Fault>
         + 'static,
@@ -95,7 +95,10 @@ impl RewriteSpec {
     /// rewrites (see [`ProjectionHandler::rewriter`](super::ProjectionHandler::rewriter)).
     /// Without it, every event: it reaches whatever consumes the aggregate.
     #[must_use]
-    pub fn changes<N: Into<Name>>(mut self, tags: impl IntoIterator<Item = N>) -> RewriteSpec {
+    pub(crate) fn changes<N: Into<Name>>(
+        mut self,
+        tags: impl IntoIterator<Item = N>,
+    ) -> RewriteSpec {
         self.changes = Tags::of(tags);
         self
     }
@@ -104,21 +107,21 @@ impl RewriteSpec {
     /// state and what it scheduled. A rewrite that may delete reaches whatever
     /// consumes any event of its aggregate.
     #[must_use]
-    pub fn deletes(mut self, deletes: impl Fn(&Val) -> bool + 'static) -> RewriteSpec {
+    pub(crate) fn deletes(mut self, deletes: impl Fn(&Val) -> bool + 'static) -> RewriteSpec {
         self.deletes = Some(Rc::new(deletes));
         self
     }
 
     /// Its name.
     #[must_use]
-    pub fn name(&self) -> &Name {
+    pub(crate) fn name(&self) -> &Name {
         &self.listing.name
     }
 }
 
 /// The events a compaction is about to remove, oldest first.
 #[derive(Debug)]
-pub struct BatchVal<'a> {
+pub(crate) struct BatchVal<'a> {
     /// The instance being compacted.
     pub id: &'a str,
     /// Its stream: `Account/a-1`.
@@ -128,7 +131,7 @@ pub struct BatchVal<'a> {
 }
 
 /// A compaction as one run holds it.
-pub trait CompactionHandler {
+pub(crate) trait CompactionHandler {
     /// The events that stand in for an instance's whole history, from its
     /// state, its id and its version.
     ///
@@ -153,11 +156,12 @@ pub trait CompactionHandler {
 }
 
 /// Builds a compaction's handler for one run, over the run's resources.
-pub type BuildCompaction = Rc<dyn Fn(&mut Resources) -> Result<Rc<dyn CompactionHandler>, Fault>>;
+pub(crate) type BuildCompaction =
+    Rc<dyn Fn(&mut Resources) -> Result<Rc<dyn CompactionHandler>, Fault>>;
 
 /// A compaction of one aggregate's instances.
 #[derive(Clone)]
-pub struct CompactionSpec {
+pub(crate) struct CompactionSpec {
     pub(crate) listing: Listing,
     pub(crate) build: BuildCompaction,
 }
@@ -174,7 +178,7 @@ impl std::fmt::Debug for CompactionSpec {
 impl CompactionSpec {
     /// A compaction named `name` of the aggregate `aggregate`'s instances,
     /// whose handler each run builds with `build`.
-    pub fn new(
+    pub(crate) fn new(
         name: impl Into<Name>,
         aggregate: impl Into<Name>,
         build: impl Fn(&mut Resources) -> Result<Rc<dyn CompactionHandler>, Fault> + 'static,
@@ -184,7 +188,7 @@ impl CompactionSpec {
 
     /// Its name.
     #[must_use]
-    pub fn name(&self) -> &Name {
+    pub(crate) fn name(&self) -> &Name {
         &self.listing.name
     }
 }

@@ -2,14 +2,14 @@
 //! `view`, `emitted`, `streamed`, `query` and `resource`; and a client's
 //! `read` and `peek`, judged.
 
-use crate::block::{Name, StreamRef};
+use crate::block::Name;
 use crate::dynamic::{EmissionVal, EntryVal, Key, StreamSpec, Val};
 use crate::message::{Message, short_type_name};
 use crate::model::Services;
-use crate::query::{Page, PageOptions};
+use crate::query::Page;
 use crate::story::{
-    Check, Checking, ClientRead, Dialect, Expecting, QueryExpect, QueryStep, ReadExpect, ReadStep,
-    Shown, Step, StepFailed, StreamId, one_line, summarize_all,
+    Check, Checking, ClientRead, Dialect, QueryExpect, QueryStep, ReadExpect, ReadStep, Shown,
+    Step, StepFailed, StreamId, one_line, summarize_all,
 };
 use std::rc::Rc;
 
@@ -28,38 +28,12 @@ fn listed(dialect: &dyn Dialect, checks: &[Check]) -> String {
 }
 
 impl DynStory {
-    /// An aggregate instance's state passes `check`.
-    pub fn state(self, stream: &StreamRef, check: Check) -> Self {
-        self.state_on(StreamId::named(stream), check)
-    }
-
     pub(in crate::story) fn state_on(self, stream: StreamId, check: Check) -> Self {
         self.step(Step::State { stream, check })
     }
 
-    /// A view key's state passes `check`.
-    pub fn view(self, view: impl Into<Name>, key: &str, check: Check) -> Self {
-        self.view_on(Key::named(view), key, Some(check))
-    }
-
-    /// No event has reached this view key.
-    pub fn view_none(self, view: impl Into<Name>, key: &str) -> Self {
-        self.view_on(Key::named(view), key, None)
-    }
-
     pub(in crate::story) fn view_on(self, view: Key, key: &str, check: Option<Check>) -> Self {
         self.step(Step::View { view, key: key.to_string(), check })
-    }
-
-    /// Every event a view key has emitted, in order: each passes the check
-    /// at its place, and there are no more.
-    pub fn emitted(
-        self,
-        view: impl Into<Name>,
-        key: &str,
-        expected: impl IntoIterator<Item = Check>,
-    ) -> Self {
-        self.emitted_on(Key::named(view), key, expected.into_iter().collect())
     }
 
     pub(in crate::story) fn emitted_on(self, view: Key, key: &str, expected: Vec<Check>) -> Self {
@@ -81,17 +55,6 @@ impl DynStory {
         })
     }
 
-    /// Every event a view key has emitted, each with the key's state after
-    /// it, passes `holds`.
-    pub fn emitted_is(
-        self,
-        view: impl Into<Name>,
-        key: &str,
-        holds: impl Fn(&[EmissionVal]) -> bool + 'static,
-    ) -> Self {
-        self.emitted_is_on(Key::named(view), key, holds)
-    }
-
     pub(in crate::story) fn emitted_is_on(
         self,
         view: Key,
@@ -110,23 +73,6 @@ impl DynStory {
                 Err(("emissions that pass the check".to_string(), dialect.list(&events)))
             }),
         })
-    }
-
-    /// The next entries appended to a stream key, since the last `streamed`
-    /// step on it: each passes the check at its place. Entries after them
-    /// are still new.
-    pub fn streamed(
-        self,
-        stream: impl Into<Name>,
-        key: &str,
-        expected: impl IntoIterator<Item = Check>,
-    ) -> Self {
-        self.streamed_on(StreamSpec::new(stream), key, expected.into_iter().collect())
-    }
-
-    /// Nothing new was appended to a stream key since the last `streamed` step on it.
-    pub fn streamed_nothing(self, stream: impl Into<Name>, key: &str) -> Self {
-        self.streamed_on(StreamSpec::new(stream), key, Vec::new())
     }
 
     pub(in crate::story) fn streamed_on(
@@ -179,127 +125,15 @@ impl DynStory {
         self.step(Step::Read(Rc::new(ReadStep { read, key: key.to_string(), expect, carried })))
     }
 
-    /// Read a view key as a client does, with the services provided so far:
-    /// its validator lets the reader through, and the state passes `check`.
-    pub fn read(self, view: impl Into<Name>, key: &str, check: Check) -> Self {
-        self.reading(ClientRead::View(Key::named(view)), key, ReadExpect::Reads(check), None)
-    }
-
-    /// Read a view key as a client does: its validator lets the reader
-    /// through, and no event has reached the key (upstream's read answers `null`).
-    pub fn read_none(self, view: impl Into<Name>, key: &str) -> Self {
-        self.reading(ClientRead::View(Key::named(view)), key, ReadExpect::Nothing, None)
-    }
-
-    /// Read a view key as a client does, and its validator refuses the reader.
-    pub fn read_rejected(self, view: impl Into<Name>, key: &str) -> Self {
-        self.reading(ClientRead::View(Key::named(view)), key, ReadExpect::Rejection, None)
-    }
-
-    /// Read a stream key's latest entry as a client does: its validator lets
-    /// the reader through, and the entry's event passes `check`.
-    pub fn peek(self, stream: impl Into<Name>, key: &str, check: Check) -> Self {
-        self.reading(ClientRead::Latest(Key::named(stream)), key, ReadExpect::Reads(check), None)
-    }
-
-    /// Read a stream key's latest entry as a client does: its validator lets
-    /// the reader through, and the key has no entry.
-    pub fn peek_none(self, stream: impl Into<Name>, key: &str) -> Self {
-        self.reading(ClientRead::Latest(Key::named(stream)), key, ReadExpect::Nothing, None)
-    }
-
-    /// Read a stream key's latest entry as a client does, and its validator
-    /// refuses the reader.
-    pub fn peek_rejected(self, stream: impl Into<Name>, key: &str) -> Self {
-        self.reading(ClientRead::Latest(Key::named(stream)), key, ReadExpect::Rejection, None)
-    }
-
     pub(in crate::story) fn asking(self, step: QueryStep) -> Self {
         self.step(Step::Query(Rc::new(step)))
-    }
-
-    /// Ask a query (as the services provided so far, who is asking among
-    /// them), for a page when it is paged, and its answer passes `check`.
-    pub fn query(
-        self,
-        query: impl Into<Name>,
-        input: Val,
-        page: PageOptions,
-        check: Check,
-    ) -> Self {
-        let (shown, expect) = answered(check.clone());
-        self.asking(QueryStep {
-            query: Key::named(query),
-            input,
-            page: Some(page),
-            expecting: Expecting::Answer(check),
-            shown,
-            expect,
-            carried: None,
-        })
-    }
-
-    /// Ask a paged query for a page: its rows pass these checks, in order,
-    /// and there are no more. The query answers a [`Page`] of `Row`s (the
-    /// host's own value type): each check is given a row as a [`Val`].
-    pub fn query_rows<Row: Message>(
-        self,
-        query: impl Into<Name>,
-        input: Val,
-        page: PageOptions,
-        rows: impl IntoIterator<Item = Check>,
-    ) -> Self {
-        let checks: Vec<Check> = rows.into_iter().collect();
-        let (shown, expect) = rows_of::<Row>(checks.clone());
-        self.asking(QueryStep {
-            query: Key::named(query),
-            input,
-            page: Some(page),
-            expecting: Expecting::Rows { row: short_type_name::<Row>(), checks },
-            shown: Some(shown),
-            expect,
-            carried: None,
-        })
-    }
-
-    /// Ask a query, and its answer passes `check`: `Err` says why not.
-    pub fn query_is(
-        self,
-        query: impl Into<Name>,
-        input: Val,
-        page: PageOptions,
-        check: impl Fn(&Val) -> Result<(), String> + 'static,
-    ) -> Self {
-        self.asking(QueryStep {
-            query: Key::named(query),
-            input,
-            page: Some(page),
-            expecting: Expecting::Holds,
-            shown: None,
-            expect: checked(check),
-            carried: None,
-        })
-    }
-
-    /// Ask a query, and it refuses the caller: assert with what in a
-    /// `rejected` step next, or the story fails.
-    pub fn query_rejected(self, query: impl Into<Name>, input: Val, page: PageOptions) -> Self {
-        self.asking(QueryStep {
-            query: Key::named(query),
-            input,
-            page: Some(page),
-            expecting: Expecting::Rejection,
-            shown: None,
-            expect: QueryExpect::Rejection,
-            carried: None,
-        })
     }
 
     /// The value of type `T` the run's handlers share (the store a
     /// projection writes, taken with [`Resources::shared`](crate::model::Resources::shared))
     /// passes `holds`. Each run has its own: the step reads the one of the
     /// order it runs in.
-    pub fn resource<T: 'static>(self, holds: impl Fn(&T) -> bool + 'static) -> Self {
+    pub(crate) fn resource<T: 'static>(self, holds: impl Fn(&T) -> bool + 'static) -> Self {
         let resource = short_type_name::<T>();
         self.step(Step::Resource {
             resource: Name::of_static(resource),

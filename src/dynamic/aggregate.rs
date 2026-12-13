@@ -15,25 +15,25 @@ use std::fmt;
 use std::rc::Rc;
 
 /// Folds one event into an aggregate instance's state, in place.
-pub type Evolve = Rc<dyn Fn(&mut Val, &Val, &Envelope<'_>) -> Result<(), Fault>>;
+pub(crate) type Evolve = Rc<dyn Fn(&mut Val, &Val, &Envelope<'_>) -> Result<(), Fault>>;
 /// Whether a state keeps a rule.
-pub type Holds = Rc<dyn Fn(&Val) -> Result<bool, Fault>>;
+pub(crate) type Holds = Rc<dyn Fn(&Val) -> Result<bool, Fault>>;
 /// Whether a step keeps a rule: an aggregate's step (`S` is `Val`, its
 /// instance's state) or a decision's (`[SlotVal]`, each instance it read).
 ///
 /// [`SlotVal`]: super::SlotVal
-pub type HoldsStep<S> = Rc<dyn Fn(&StepVal<'_, S>) -> Result<bool, Fault>>;
+pub(crate) type HoldsStep<S> = Rc<dyn Fn(&StepVal<'_, S>) -> Result<bool, Fault>>;
 /// The id of the instance a command is for.
-pub type Target = Rc<dyn Fn(&Val) -> Result<String, Fault>>;
+pub(crate) type Target = Rc<dyn Fn(&Val) -> Result<String, Fault>>;
 /// The events a command records on the state, its rejection, or its death:
 /// a defect of what sent the command (upstream's `UnhandledCommand`, say).
-pub type Decide = Rc<dyn Fn(&Val, &Val, &Cx<'_>) -> Result<Exit<Vec<Val>, Val>, Fault>>;
+pub(crate) type Decide = Rc<dyn Fn(&Val, &Val, &Cx<'_>) -> Result<Exit<Vec<Val>, Val>, Fault>>;
 /// A command's reply, from the state after its events and the events it recorded.
-pub type Reply = Rc<dyn Fn(&Val, &[Val], &Val) -> Result<Val, Fault>>;
+pub(crate) type Reply = Rc<dyn Fn(&Val, &[Val], &Val) -> Result<Val, Fault>>;
 
 /// A rule every state of an aggregate keeps: an invariant.
 #[derive(Clone)]
-pub struct RuleSpec {
+pub(crate) struct RuleSpec {
     pub(crate) name: Name,
     /// `Aggregate.Rule`, as reports name it.
     pub(crate) id: RuleId,
@@ -58,7 +58,7 @@ impl fmt::Debug for RuleSpec {
 ///
 /// [`SlotVal`]: super::SlotVal
 #[derive(Debug)]
-pub struct StepVal<'a, S: ?Sized> {
+pub(crate) struct StepVal<'a, S: ?Sized> {
     /// The state before the command: the instance's, or each instance the decision read.
     pub before: &'a S,
     /// The state after the command's events, in the shape `before` has.
@@ -72,7 +72,7 @@ pub struct StepVal<'a, S: ?Sized> {
 }
 
 /// A rule every step keeps: one of an aggregate's or a decision's `transitions`.
-pub struct TransitionSpec<S: ?Sized> {
+pub(crate) struct TransitionSpec<S: ?Sized> {
     /// `Owner.Rule`, as reports name it.
     pub(crate) id: RuleId,
     /// The text it is written as, which a lock keeps.
@@ -112,7 +112,7 @@ impl<S: ?Sized> fmt::Debug for TransitionSpec<S> {
 /// how an event changes the state, its rules, and the commands it decides.
 /// Its streams are `name/id`.
 #[derive(Clone)]
-pub struct AggregateSpec {
+pub(crate) struct AggregateSpec {
     pub(crate) name: Name,
     /// The Rust type it was lowered from: a typed entry point finds it by it.
     pub(crate) ty: Option<TypeId>,
@@ -137,7 +137,7 @@ impl fmt::Debug for AggregateSpec {
 impl AggregateSpec {
     /// An aggregate named `name`, whose instances start at `initial` and
     /// fold each event with `evolve`.
-    pub fn new(
+    pub(crate) fn new(
         name: impl Into<Name>,
         initial: Val,
         evolve: impl Fn(&mut Val, &Val, &Envelope<'_>) -> Result<(), Fault> + 'static,
@@ -162,7 +162,7 @@ impl AggregateSpec {
     /// written as a closure in [`rule!`](crate::rule), or as a function of
     /// another language, with its text: a lock keeps the text.
     #[must_use]
-    pub fn invariant(
+    pub(crate) fn invariant(
         mut self,
         name: impl Into<Name>,
         holds: Written<impl Fn(&Val) -> Result<bool, Fault> + 'static>,
@@ -184,37 +184,13 @@ impl AggregateSpec {
     /// event on an instance to it, a decision's too; a story never calls it.
     /// It is written as [`invariant`](Self::invariant)'s is.
     #[must_use]
-    pub fn transition(
+    pub(crate) fn transition(
         mut self,
         name: impl Into<Name>,
         holds: Written<impl Fn(&StepVal<'_, Val>) -> Result<bool, Fault> + 'static>,
     ) -> AggregateSpec {
         self.transitions.push(TransitionSpec::new(self.name.clone(), name.into(), holds));
         self
-    }
-
-    /// The events it may record, by tag. Recording another (a command's
-    /// event, a decision's, history, a roll-up, a rewrite's replacement) is
-    /// a `DefinitionError` (`Counter does not declare event 'X'`) of what
-    /// recorded it, and records nothing. (Recording one that holds a sealed
-    /// value still plain is upstream's `Unsealed`, whatever it declares.)
-    #[must_use]
-    pub fn events<N: Into<Name>>(mut self, tags: impl IntoIterator<Item = N>) -> AggregateSpec {
-        self.events = Tags::of(tags);
-        self
-    }
-
-    /// A command it decides.
-    #[must_use]
-    pub fn command(mut self, command: CommandSpec) -> AggregateSpec {
-        self.commands.push(command);
-        self
-    }
-
-    /// Its name.
-    #[must_use]
-    pub fn name(&self) -> &Name {
-        &self.name
     }
 
     /// Whether it declares every one of `events`: the first it does not, if any.
@@ -292,7 +268,7 @@ impl fmt::Display for UndeclaredEvent {
 /// A command an aggregate decides: the instance it is for, the events it
 /// records or its rejection, and the reply.
 #[derive(Clone)]
-pub struct CommandSpec {
+pub(crate) struct CommandSpec {
     pub(crate) name: Name,
     /// The Rust type it was lowered from: a typed send finds it by it.
     pub(crate) ty: Option<TypeId>,
@@ -315,7 +291,7 @@ impl CommandSpec {
     /// rejection, or its death: the command dies, and nothing it decided
     /// commits), and `reply` its reply from the state after them and the
     /// events (in the order recorded).
-    pub fn new(
+    pub(crate) fn new(
         name: impl Into<Name>,
         target: impl Fn(&Val) -> Result<String, Fault> + 'static,
         decide: impl Fn(&Val, &Val, &Cx<'_>) -> Result<Exit<Vec<Val>, Val>, Fault> + 'static,
@@ -331,39 +307,12 @@ impl CommandSpec {
         }
     }
 
-    /// The events it records, by tag (upstream's command `events`). A
-    /// `decide` that answers another is a `DefinitionError`
-    /// (`Counter.decide.Add returned 'X', which Add does not declare in
-    /// events`) of what sent the command, and nothing it decided commits.
-    /// Without it, any of the events its aggregate declares.
-    #[must_use]
-    pub fn events<N: Into<Name>>(mut self, tags: impl IntoIterator<Item = N>) -> CommandSpec {
-        self.declares.events = Tags::of(tags);
-        self
-    }
-
-    /// The rejections it refuses with, by tag (upstream's command
-    /// `rejects`). A `decide` that refuses with another is a
-    /// `DefinitionError` (`... which Add does not declare in rejects`) of
-    /// what sent the command. Without it, any.
-    #[must_use]
-    pub fn rejects<N: Into<Name>>(mut self, tags: impl IntoIterator<Item = N>) -> CommandSpec {
-        self.declares.rejects = Tags::of(tags);
-        self
-    }
-
     /// The request contexts it is sent with (what upstream's command
     /// middleware `provides`): sent without one, it dies before it is
     /// decided. Without it, none.
     #[must_use]
-    pub fn context(mut self, declared: impl IntoIterator<Item = ContextKey>) -> CommandSpec {
+    pub(crate) fn context(mut self, declared: impl IntoIterator<Item = ContextKey>) -> CommandSpec {
         self.declares.context = declared.into_iter().collect();
         self
-    }
-
-    /// Its name.
-    #[must_use]
-    pub fn name(&self) -> &Name {
-        &self.name
     }
 }

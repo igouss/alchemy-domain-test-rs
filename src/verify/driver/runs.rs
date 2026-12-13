@@ -80,18 +80,14 @@ impl<'s, D: Driver, R: Driver> DriverRuns<'s, D, R> {
         contexts: &'s Contexts,
         invariants: &'s [Claim],
     ) -> DriverRuns<'s, D, R> {
-        let declares: Vec<Option<Vec<ContextKey>>> =
+        let declares: Vec<Vec<ContextKey>> =
             actions.iter().map(|action| system.declares(&action.sending.key)).collect();
         let commands: Vec<Declared<'_>> = (actions.iter().zip(&declares))
-            .filter_map(|(action, declared)| Some((&action.sending.key.name, declared.as_deref()?)))
+            .map(|(action, declared)| (&action.sending.key.name, declared.as_slice()))
             .collect();
         let mut unrunnable = contexts.unprovided(&commands);
-        let provided = if declares.iter().any(Option::is_some) {
-            unrunnable.extend(contexts.repeated(&commands));
-            contexts.firsts()
-        } else {
-            contexts.lasts()
-        };
+        unrunnable.extend(contexts.repeated(&commands));
+        let provided = contexts.firsts();
         if provided.len() > MOST_CARRIED {
             unrunnable.push(format!(
                 "Verify provides {} request contexts, and a story carries at most {MOST_CARRIED} as one value",
@@ -100,10 +96,7 @@ impl<'s, D: Driver, R: Driver> DriverRuns<'s, D, R> {
         }
         let acts = (declares.iter().enumerate())
             .flat_map(|(action, declared)| {
-                let ways = declared
-                    .as_ref()
-                    .map_or_else(|| vec![Vec::new()], |declared| contexts.ways(declared));
-                ways.into_iter().map(move |picks| Act { action, picks })
+                contexts.ways(declared).into_iter().map(move |picks| Act { action, picks })
             })
             .collect();
         let reference = compared.map(|compared| compared.driver);

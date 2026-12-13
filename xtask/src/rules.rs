@@ -150,7 +150,8 @@ pub(crate) fn sizes(files: &[String]) -> Fallible<Found> {
 
 /// The text a lint relaxation or a parked note is written with: in Rust, an attribute that
 /// allows or expects a lint, a `cfg_attr` that does, a hidden item, a to-do marker; in a
-/// manifest, the word that allows a lint. Rewording passes it, so it is a tripwire, not a proof.
+/// manifest, the word that allows a lint; and each `cfg` outside a seam ([`seams`]). Rewording
+/// passes it, so it is a tripwire, not a proof.
 pub(crate) fn tripwire(files: &[String]) -> Fallible<(Found, usize, usize)> {
     let levels = ["allow", "expect"];
     let mut rust: Vec<String> =
@@ -183,7 +184,52 @@ pub(crate) fn tripwire(files: &[String]) -> Fallible<(Found, usize, usize)> {
             }
         }
     }
+    let seams = seams(files)?;
+    in_rust += seams.len();
+    found.extend(seams);
     Ok((found, in_rust, in_manifests))
+}
+
+/// Each `cfg` of a feature that gates anything but a module or what re-exports one, and each `cfg`
+/// of tests that gates anything but a module: a feature, and the tests, are each a seam of whole
+/// modules, never an item, a field or a variant compiled in some builds only. `cfg(doctest)` and
+/// `cfg(panic = ..)` name neither. It reads the item after the attributes, so it is a tripwire.
+pub(crate) fn seams(files: &[String]) -> Fallible<Found> {
+    let mut found = Found::new();
+    for file in files.iter().filter(|file| has_extension(file, "rs")) {
+        let text = std::fs::read_to_string(crate::root()?.join(file))?;
+        let lines: Vec<&str> = text.lines().collect();
+        for (n, line) in lines.iter().enumerate() {
+            let Some(condition) = line.trim().strip_prefix("#[cfg(") else { continue };
+            let unquoted: String = condition.split('"').step_by(2).collect();
+            let words: Vec<&str> =
+                unquoted.split(|c: char| !(c.is_alphanumeric() || c == '_')).collect();
+            let (tests, feature) = (words.contains(&"test"), words.contains(&"feature"));
+            if !(tests || feature) {
+                continue;
+            }
+            let after = condition.split_once(")]").map_or("", |(_, after)| after.trim());
+            let item = std::iter::once(after)
+                .chain(lines[n + 1..].iter().map(|line| line.trim()))
+                .find(|line| !line.is_empty() && !line.starts_with("#["))
+                .unwrap_or_default();
+            let item = item.strip_prefix("pub").map_or(item, |rest| {
+                rest.strip_prefix('(').and_then(|r| r.split_once(')')).map_or(rest, |(_, r)| r)
+            });
+            let kind = item.split_whitespace().next().unwrap_or_default();
+            let seam = kind == "mod" || (feature && !tests && kind == "use");
+            if !seam {
+                let gates = if tests { "tests" } else { "a feature" };
+                found.push(format!(
+                    "{file}:{}: a cfg of {gates} gates only a module{}: {}",
+                    n + 1,
+                    if tests { "" } else { " or a re-export of one" },
+                    line.trim()
+                ));
+            }
+        }
+    }
+    Ok(found)
 }
 
 /// Lines of Rust, JavaScript and Gherkin in each source directory, as the hill-climb measures

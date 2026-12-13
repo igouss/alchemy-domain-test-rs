@@ -4,7 +4,6 @@
 use super::{crud_bank, model_bank, open};
 use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::driver::Driver;
-use alchemy_domain_test::dynamic::{DynStory, Halt};
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::query::{Page, PageOptions};
 use alchemy_domain_test::story::{AsProvided, BlackBox, Probe, Violation};
@@ -218,11 +217,11 @@ fn in_memory_a_story_of_what_a_client_sees_asserts_no_real_external_call() {
 
 /// An invariant's probe asks each query with the values the run provided last, on either bank:
 /// `AccountMovements` is asked as sam, so it never dies (an inline closure names no type). A
-/// dynamic story's check provided nothing asks it without an actor, and it dies, as the system does;
-/// so does a story's `holds_as_provided`, which asks as sam once the story provides sam.
+/// story's `holds_as_provided` asks as sam once the story provides sam; provided nothing, it asks
+/// without an actor, and it dies, as the system does.
 #[test]
 #[story]
-fn a_dynamic_checks_probe_asks_with_what_the_run_provided() {
+fn a_checks_probe_asks_with_what_the_run_provided() {
     fn asks_as_sam<D: Driver>(bank: &D) {
         Verify::driver(bank)
             .provide(CurrentActor::Customer("sam"))
@@ -252,19 +251,7 @@ fn a_dynamic_checks_probe_asks_with_what_the_run_provided() {
     }
     asks_as_sam(&crud_bank());
     asks_as_sam(&model_bank());
-    let halted = DynStory::new()
-        .holds("MovementsAreAsked", async |probe| {
-            let a1 = ForAccount { account: "a-1" };
-            probe.query_page(AccountMovements, a1, PageOptions::new()).await?;
-            Ok(())
-        })
-        .outcome_on(&model_bank());
-    let Err(Halt::Failed(failed)) = halted else {
-        panic!("expected the check to fail, got {halted:?}");
-    };
     let died = "Holds: MovementsAreAsked asked a query that died: AccountMovements needs the request context CurrentActor, and was asked without it";
-    assert_eq!(failed.reason(), died);
-
     holds_as_sam(&crud_bank());
     holds_as_sam(&model_bank());
     let failed = Story::new()

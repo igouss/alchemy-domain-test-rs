@@ -3,11 +3,11 @@
 //! and `peek`, judged.
 
 use crate::driver::DriverFuture;
-use crate::dynamic::ReadMode;
 use crate::dynamic::{Key, StreamSpec, Val};
 use crate::message::{Defect, Exit};
 use crate::model::Services;
 use crate::query::PageOptions;
+use crate::read::ReadMode;
 use crate::runtime::{Asking, Judging, ReadOf, Runtime, ask, judge};
 use crate::story::step::{clip, with_carried};
 use crate::story::{

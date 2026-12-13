@@ -36,3 +36,16 @@ jobs:
         working-directory: conformance
         run: npm ci
       - run: cargo xtask gates full
+
+  msrv:
+    # The oldest toolchain the published crates support (`rust-version` in Cargo.toml): they build
+    # and their tests pass on it, with the default features and with the prover's, whose z3 is the
+    # prebuilt library z3 0.25 (rust-version 1.88) downloads.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.91"
+      - run: cargo test -j4 --package alchemy-domain-test --package alchemy-domain-derive
+      - run: cargo test -j4 --package alchemy-domain-test --package alchemy-domain-derive --features alchemy-domain-test/prove

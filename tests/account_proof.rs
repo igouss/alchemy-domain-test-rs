@@ -3,8 +3,8 @@
 
 use alchemy_domain_test::model::Services;
 use alchemy_domain_test::prelude::*;
+use alchemy_domain_test::prove::Proof;
 use alchemy_domain_test::prove::Prove;
-use alchemy_domain_test::verify::prover::Proof;
 use bank_domain::{
     Account, AccountEvent, AccountState, CurrentActor, DepositMoney, Open, Today, WithdrawMoney,
     WithdrawRejection,

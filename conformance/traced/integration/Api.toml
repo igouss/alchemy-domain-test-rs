@@ -40,7 +40,7 @@ not_ported = "Apis, CLIs and MCP tools"
 
 [[case]]
 name = "Domain Api naming something its model does not hold dies with a DefinitionError"
-tests = ["src/dynamic/tests/hosts.rs::a_name_the_model_does_not_have_is_not_in_it"]
+tests = ["src/dynamic/binding/tests/hosts.rs::a_name_the_model_does_not_have_is_not_in_it"]
 not_ported = "Apis, CLIs and MCP tools"
 
 [[case]]
@@ -91,4 +91,4 @@ tests = ["tests/platform/host/reads.rs::a_validator_reads_what_its_run_resolved"
 
 [[case]]
 name = "Domain View validate on its Layer a view that guards its reads needs its Layer: a type error, then a DefinitionError"
-tests = ["src/dynamic/tests/checks.rs::a_view_or_a_stream_that_guards_its_reads_needs_its_validator"]
+tests = ["src/dynamic/binding/tests/checks.rs::a_view_or_a_stream_that_guards_its_reads_needs_its_validator"]

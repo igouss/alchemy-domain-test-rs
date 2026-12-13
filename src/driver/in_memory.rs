@@ -2,8 +2,6 @@
 
 use crate::context::ContextKey;
 use crate::dynamic::{Halt, Key, OperationKey, Val};
-#[cfg(any(test, feature = "wasm"))]
-use crate::dynamic::{OperationAdapter, OperationRef};
 use crate::host::{Caller, Host, QueryError, SendError, SendOptions};
 use crate::message::{Defect, Exit};
 use crate::model::{Model, Services};
@@ -16,6 +14,9 @@ use crate::time::Timestamp;
 use std::future::{Future, ready};
 use std::rc::Rc;
 use std::time::Duration;
+
+#[cfg(feature = "wasm")]
+mod binding;
 
 use super::DriverFuture;
 use super::sealed::Drives;
@@ -137,26 +138,6 @@ impl InMemory {
         self.wired(|wiring| wiring.adapt(OperationKey::of::<O>(), exit_adapter(adapter)))
     }
 
-    /// Fake an external operation of a model defined at run time: each call
-    /// to it waits until the story answers it with `succeed`, `fail` or `die`.
-    #[must_use]
-    #[cfg(any(test, feature = "wasm"))]
-    pub(crate) fn stub_operation(self, operation: &OperationRef) -> InMemory {
-        self.wired(|wiring| wiring.stub(operation.key.clone()))
-    }
-
-    /// Run an external operation of a model defined at run time for real,
-    /// through this adapter (see [`OperationAdapter`]).
-    #[must_use]
-    #[cfg(any(test, feature = "wasm"))]
-    pub(crate) fn adapt_operation(
-        self,
-        operation: &OperationRef,
-        adapter: OperationAdapter,
-    ) -> InMemory {
-        self.wired(|wiring| wiring.adapt(operation.key.clone(), adapter))
-    }
-
     /// Record each run's spans with this tracer: see [`telemetry`](crate::telemetry).
     /// A run records none unless it is given one.
     #[must_use]
@@ -254,8 +235,8 @@ impl Drives for InMemory {
         })
     }
 
-    fn declares(&self, command: &Key) -> Option<Vec<ContextKey>> {
-        Some(self.model.0.context_of(command).to_vec())
+    fn declares(&self, command: &Key) -> Vec<ContextKey> {
+        self.model.0.context_of(command).to_vec()
     }
 
     fn query<'a>(

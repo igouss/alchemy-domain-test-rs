@@ -3,7 +3,7 @@
 use crate::aggregate::{Commit, Cx, Receipt};
 use crate::block::StreamRef;
 use crate::definition::BlockKind;
-use crate::dynamic::{DecisionSpec, Key, ReadsVal, Recorded, SlotVal, StepVal, UnreadRecord, Val};
+use crate::dynamic::{Answered, DecisionSpec, Key, ReadsVal, SlotVal, StepVal, UnreadRecord, Val};
 use crate::model::ModelDef;
 use crate::runtime::{Inner, Provenance, Resource, Rules, StoredDecision};
 use crate::vault::Unsealed;
@@ -64,16 +64,16 @@ fn read_all(
 /// recorded on.
 fn judged(
     decision: &DecisionSpec,
-    answered: Vec<Recorded>,
+    answered: Vec<Answered>,
 ) -> Result<Vec<(usize, Val)>, Undecided> {
     answered
         .into_iter()
         .map(|answer| match answer {
-            Recorded::On(read, event) => {
+            Ok((read, event)) => {
                 (decision.declares).event(&decision.command, &decision.command, &event)?;
                 Ok((read, event))
             }
-            Recorded::Stray(returned) => {
+            Err(returned) => {
                 Err(UnreadRecord { decision: decision.command.clone(), returned }.into())
             }
         })

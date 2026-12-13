@@ -6,6 +6,7 @@ use crate::verify::{NotVerified, Report};
 mod deaths;
 mod driver;
 mod driver_contexts;
+#[cfg(feature = "wasm")]
 mod dynamic;
 mod lock_mode;
 mod model_lock;

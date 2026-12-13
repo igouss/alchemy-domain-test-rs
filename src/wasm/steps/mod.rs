@@ -16,7 +16,9 @@ use sagas::{saga, signal, start};
 
 use crate::block::StreamRef;
 use crate::driver::InMemory;
-use crate::dynamic::{Check, DynStory, Val};
+use crate::dynamic::Val;
+use crate::story::DynStory;
+use crate::story::step::Check;
 use crate::wasm::adapters;
 use crate::wasm::def::{Defined, ModelDef};
 use crate::wasm::dialect::Upstream;

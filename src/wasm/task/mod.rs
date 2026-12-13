@@ -22,8 +22,9 @@ pub use fx::Fx;
 
 use crate::aggregate::Refused;
 use crate::block::{Name, Origin};
-use crate::dynamic::{RunCause, TriggerVal, Val};
+use crate::dynamic::{TriggerVal, Val};
 use crate::effects::Effects;
+use crate::telemetry::SpanContext;
 use crate::wasm::callbacks::{envelope_of, source_of};
 use crate::wasm::def::ModelDef;
 use crate::wasm::js::{self, get};
@@ -157,12 +158,12 @@ pub(crate) fn result_of(value: &JsValue) -> Result<Result<JsVal, JsVal>, String>
 
 /// What started a saga run, as upstream's `RunCause` (Saga.ts):
 /// `{correlationId, trace?}`, `trace` the span it was started in.
-fn cause_js(cause: Option<RunCause>) -> JsValue {
-    let Some(cause) = cause else {
+fn cause_js(cause: Option<(&str, Option<&SpanContext>)>) -> JsValue {
+    let Some((correlation_id, trace)) = cause else {
         return JsValue::UNDEFINED;
     };
-    let mut fields = vec![("correlationId", JsValue::from(cause.correlation_id))];
-    if let Some(trace) = &cause.trace {
+    let mut fields = vec![("correlationId", JsValue::from(correlation_id))];
+    if let Some(trace) = trace {
         fields.push(("trace", telemetry::context_js(Some(trace))));
     }
     js::object(&fields)

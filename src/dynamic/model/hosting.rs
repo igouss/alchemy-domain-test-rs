@@ -4,8 +4,8 @@
 use crate::block::{Name, Origin};
 use crate::definition::{BlockKind, Consumer, DefinitionError, DefinitionProblem};
 use crate::dynamic::{
-    AggregateSpec, CompactionSpec, DecisionSpec, Key, OperationSpec, PolicySpec, ProjectionSpec,
-    QuerySpec, RewriteSpec, SagaSpec, StreamSpec, ViewSpec,
+    AggregateSpec, CompactionSpec, DecisionSpec, Key, OperationKey, OperationRef, PolicySpec,
+    ProjectionSpec, QuerySpec, RewriteSpec, SagaSpec, StreamSpec, ViewSpec,
 };
 use crate::model::{DecidedBy, Decider, Decides, Model, ModelDef, ModelRule};
 use std::rc::Rc;
@@ -13,12 +13,12 @@ use std::rc::Rc;
 use super::{Block, ModelSpec};
 
 impl ModelSpec {
-    /// Host every block in the order it was declared, then check the whole:
-    /// every problem in the declaration, or the model.
+    /// Host every block in the order it was declared, then each operation, then check the
+    /// whole: every problem in the declaration, or the model.
     ///
     /// # Errors
     /// Every problem found in the declaration.
-    pub fn build(self) -> Result<Model, DefinitionError> {
+    pub(crate) fn build(self) -> Result<Model, DefinitionError> {
         let mut hosting = Hosting { def: ModelDef::new(self.name), problems: Vec::new() };
         for block in self.blocks {
             match block {
@@ -32,10 +32,12 @@ impl ModelSpec {
                 Block::Compaction(spec) => hosting.host_compaction(spec),
                 Block::Query(spec) => hosting.host_query(spec),
                 Block::Saga(spec) => hosting.host_saga(spec),
-                Block::Operation(spec) => hosting.host_operation(spec),
                 Block::Rule(rule) => hosting.host_rule(rule),
                 Block::Refused(problem) => hosting.problems.push(problem),
             }
+        }
+        for operation in self.operations {
+            hosting.host_operation(operation);
         }
         hosting.finish()
     }
@@ -266,15 +268,13 @@ impl Hosting {
     }
 
     /// Host an external operation: its system and name are its own.
-    fn host_operation(&mut self, spec: OperationSpec) {
-        if self.def.operations.contains(&spec) {
-            self.problems.push(DefinitionProblem::DuplicateOperation {
-                system: spec.system,
-                name: spec.name,
-            });
+    fn host_operation(&mut self, operation: OperationRef) {
+        if self.def.operations.iter().any(|declared| declared.key == operation.key) {
+            let OperationKey { system, name, .. } = operation.key;
+            self.problems.push(DefinitionProblem::DuplicateOperation { system, name });
             return;
         }
-        self.def.operations.push(spec);
+        self.def.operations.push(operation);
     }
 
     /// Check the whole declaration: every problem in it, or the model.

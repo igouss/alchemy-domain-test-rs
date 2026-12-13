@@ -5,10 +5,12 @@
 //! choice of its instances.
 
 use super::prover::{Add, stub};
-use crate::dynamic::{AggregateSpec, CommandSpec, DynStory, Fault, ModelSpec};
+use crate::dynamic::{AggregateSpec, CommandSpec, Fault, ModelSpec, Related};
 use crate::prelude::*;
+use crate::prove::{Gap, Verdict};
 use crate::snapshot::assert_snapshot;
-use crate::verify::prover::{Gap, Unproved, Verdict};
+use crate::story::DynStory;
+use crate::verify::Unproved;
 use crate::verify::*;
 use alchemy_domain_derive::story;
 
@@ -125,10 +127,10 @@ fn a_relation_over_one_aggregate_twice_is_given_two_instances() {
     // No two counters hold the same parity: a counter and itself would.
     let model = ModelSpec::new("Parities")
         .aggregate(parities())
-        .relation(
+        .relation_over(
             "NoTwoAlike",
-            ["Counter", "Counter"],
-            rule!(|chosen| {
+            vec![("Counter".into(), None), ("Counter".into(), None)],
+            rule!(|chosen: &[Related<'_>]| {
                 chosen[0].state.downcast_ref::<i64>() != chosen[1].state.downcast_ref::<i64>()
             }),
         )
@@ -207,7 +209,7 @@ fn a_command_of_a_model_defined_at_run_time_is_covered_by_no_proof() {
     let report = Verify::new(&InMemory::new(model))
         .commands([Action { sending: Sending::named(Val::new(Add(1))), at: None }])
         .walks(0, 0)
-        .prove(stub(Verdict::Proved))
+        .proved_by(stub(Verdict::Proved))
         .run()
         .unwrap_or_else(|not| panic!("{not}"));
     assert_eq!(report.rules[0].standing, Standing::Checked);

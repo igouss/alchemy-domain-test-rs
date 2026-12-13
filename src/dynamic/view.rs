@@ -42,11 +42,11 @@ pub struct FoldVal<'a> {
 }
 
 /// The keys (and routes) an event goes to.
-pub type KeysOf = Rc<dyn Fn(&DeliveryVal<'_>) -> Result<Vec<To>, Fault>>;
+pub(crate) type KeysOf = Rc<dyn Fn(&DeliveryVal<'_>) -> Result<Vec<To>, Fault>>;
 /// Fold one event into a key's state, in place.
-pub type FoldInto = Rc<dyn Fn(&mut Val, &FoldVal<'_>) -> Result<(), Fault>>;
+pub(crate) type FoldInto = Rc<dyn Fn(&mut Val, &FoldVal<'_>) -> Result<(), Fault>>;
 /// The events a view emits for one it folded, given the key's state before and after.
-pub type Emit = Rc<dyn Fn(&FoldVal<'_>, &Val, &Val) -> Result<Vec<Val>, Fault>>;
+pub(crate) type Emit = Rc<dyn Fn(&FoldVal<'_>, &Val, &Val) -> Result<Vec<Val>, Fault>>;
 
 /// Each event to its source's id: what a consumer does unless it says otherwise.
 pub(crate) fn by_source_id() -> KeysOf {
@@ -176,7 +176,7 @@ impl ViewSpec {
 
     /// Who may read it: a client's read is judged on the key's state.
     #[must_use]
-    pub fn guarded(mut self, guard: ReadGuard<Val>) -> ViewSpec {
+    pub(crate) fn guarded(mut self, guard: ReadGuard<Val>) -> ViewSpec {
         self.guard = guard;
         self
     }

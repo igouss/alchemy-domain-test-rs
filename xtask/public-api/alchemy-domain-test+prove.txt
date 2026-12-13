@@ -1,4 +1,5 @@
-pub mod alchemy_domain_test::prove
+impl alchemy_domain_test::verify::Verify
+pub fn alchemy_domain_test::verify::Verify::prove<A: alchemy_domain_test::aggregate::Aggregate>(self, alchemy_domain_test::prove::Prove<A>) -> Self where <A as alchemy_domain_test::aggregate::Aggregate>::State: alchemy_domain_test::symbolic::Symbolic, <A as alchemy_domain_test::aggregate::Aggregate>::Commands: alchemy_domain_test::prove::SymbolicCommands<A>
 pub struct alchemy_domain_test::prove::Limits
 pub alchemy_domain_test::prove::Limits::max_depth: usize
 pub alchemy_domain_test::prove::Limits::max_paths: usize
@@ -12,21 +13,16 @@ impl core::fmt::Debug for alchemy_domain_test::prove::Limits
 pub fn alchemy_domain_test::prove::Limits::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for alchemy_domain_test::prove::Limits
 pub struct alchemy_domain_test::prove::Prove<A: alchemy_domain_test::aggregate::Aggregate>
-impl<A: alchemy_domain_test::aggregate::Aggregate> alchemy_domain_test::prove::Prove<A> where <A as alchemy_domain_test::aggregate::Aggregate>::State: alchemy_domain_test::symbolic::Symbolic, <A as alchemy_domain_test::aggregate::Aggregate>::Commands: alchemy_domain_test::verify::prover::SymbolicCommands<A>
+impl<A: alchemy_domain_test::aggregate::Aggregate> alchemy_domain_test::prove::Prove<A> where <A as alchemy_domain_test::aggregate::Aggregate>::State: alchemy_domain_test::symbolic::Symbolic, <A as alchemy_domain_test::aggregate::Aggregate>::Commands: alchemy_domain_test::prove::SymbolicCommands<A>
 pub fn alchemy_domain_test::prove::Prove<A>::limits(self, alchemy_domain_test::prove::Limits) -> Self
 pub fn alchemy_domain_test::prove::Prove<A>::max_paths(self, usize) -> Self
 pub fn alchemy_domain_test::prove::Prove<A>::new(A) -> Self
-pub fn alchemy_domain_test::prove::Prove<A>::run(&self) -> alchemy_domain_test::verify::prover::Proof
+pub fn alchemy_domain_test::prove::Prove<A>::run(&self) -> alchemy_domain_test::prove::Proof
 pub fn alchemy_domain_test::prove::Prove<A>::vec_bound(self, usize) -> Self
-impl<A: alchemy_domain_test::aggregate::Aggregate> alchemy_domain_test::verify::prover::Prover for alchemy_domain_test::prove::Prove<A> where <A as alchemy_domain_test::aggregate::Aggregate>::State: alchemy_domain_test::symbolic::Symbolic, <A as alchemy_domain_test::aggregate::Aggregate>::Commands: alchemy_domain_test::verify::prover::SymbolicCommands<A>
-pub fn alchemy_domain_test::prove::Prove<A>::aggregate(&self) -> &'static str
-pub fn alchemy_domain_test::prove::Prove<A>::compare(&self, &str, &str) -> alchemy_domain_test::verify::prover::Comparison
-pub fn alchemy_domain_test::prove::Prove<A>::meanings(&self) -> alloc::vec::Vec<(&'static str, alchemy_domain_test::verify::prover::Meaning)>
-pub fn alchemy_domain_test::prove::Prove<A>::prove(&self) -> alchemy_domain_test::verify::prover::Proven
 impl<A: alchemy_domain_test::aggregate::Aggregate> core::fmt::Debug for alchemy_domain_test::prove::Prove<A>
 pub fn alchemy_domain_test::prove::Prove<A>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct alchemy_domain_test::prove::Unsupported
-pub alchemy_domain_test::prove::Unsupported::at: core::option::Option<alchemy_domain_test::verify::prover::Site>
+pub alchemy_domain_test::prove::Unsupported::at: core::option::Option<alchemy_domain_test::prove::Site>
 pub alchemy_domain_test::prove::Unsupported::what: alloc::string::String
 impl core::clone::Clone for alchemy_domain_test::prove::Unsupported
 pub fn alchemy_domain_test::prove::Unsupported::clone(&self) -> Self
@@ -35,8 +31,23 @@ impl core::fmt::Debug for alchemy_domain_test::prove::Unsupported
 pub fn alchemy_domain_test::prove::Unsupported::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::fmt::Display for alchemy_domain_test::prove::Unsupported
 pub fn alchemy_domain_test::prove::Unsupported::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl<A: alchemy_domain_test::aggregate::Aggregate> alchemy_domain_test::verify::prover::Prover for alchemy_domain_test::prove::Prove<A> where <A as alchemy_domain_test::aggregate::Aggregate>::State: alchemy_domain_test::symbolic::Symbolic, <A as alchemy_domain_test::aggregate::Aggregate>::Commands: alchemy_domain_test::verify::prover::SymbolicCommands<A>
-pub fn alchemy_domain_test::prove::Prove<A>::aggregate(&self) -> &'static str
-pub fn alchemy_domain_test::prove::Prove<A>::compare(&self, &str, &str) -> alchemy_domain_test::verify::prover::Comparison
-pub fn alchemy_domain_test::prove::Prove<A>::meanings(&self) -> alloc::vec::Vec<(&'static str, alchemy_domain_test::verify::prover::Meaning)>
-pub fn alchemy_domain_test::prove::Prove<A>::prove(&self) -> alchemy_domain_test::verify::prover::Proven
+pub trait alchemy_domain_test::prove::EachSymbolicCommand<A: alchemy_domain_test::aggregate::Aggregate>
+pub fn alchemy_domain_test::prove::EachSymbolicCommand::command<C: alchemy_domain_test::aggregate::Command + alchemy_domain_test::symbolic::Symbolic>(&mut self) where A: alchemy_domain_test::aggregate::Handles<C>, <C as alchemy_domain_test::aggregate::Command>::Context: alchemy_domain_test::context::SymbolicContext
+pub trait alchemy_domain_test::prove::SymbolicCommands<A: alchemy_domain_test::aggregate::Aggregate>: alchemy_domain_test::aggregate::CommandList<A>
+pub fn alchemy_domain_test::prove::SymbolicCommands::each_symbolic<V: alchemy_domain_test::prove::EachSymbolicCommand<A>>(&mut V)
+impl<A: alchemy_domain_test::aggregate::Aggregate, L1: alchemy_domain_test::prove::SymbolicCommands<A>, L2: alchemy_domain_test::prove::SymbolicCommands<A>, L3: alchemy_domain_test::prove::SymbolicCommands<A>, L4: alchemy_domain_test::prove::SymbolicCommands<A>, L5: alchemy_domain_test::prove::SymbolicCommands<A>, L6: alchemy_domain_test::prove::SymbolicCommands<A>> alchemy_domain_test::prove::SymbolicCommands<A> for (L1, L2, L3, L4, L5, L6)
+pub fn (L1, L2, L3, L4, L5, L6)::each_symbolic<V: alchemy_domain_test::prove::EachSymbolicCommand<A>>(&mut V)
+impl<A: alchemy_domain_test::aggregate::Aggregate, L1: alchemy_domain_test::prove::SymbolicCommands<A>, L2: alchemy_domain_test::prove::SymbolicCommands<A>, L3: alchemy_domain_test::prove::SymbolicCommands<A>, L4: alchemy_domain_test::prove::SymbolicCommands<A>, L5: alchemy_domain_test::prove::SymbolicCommands<A>> alchemy_domain_test::prove::SymbolicCommands<A> for (L1, L2, L3, L4, L5)
+pub fn (L1, L2, L3, L4, L5)::each_symbolic<V: alchemy_domain_test::prove::EachSymbolicCommand<A>>(&mut V)
+impl<A: alchemy_domain_test::aggregate::Aggregate, L1: alchemy_domain_test::prove::SymbolicCommands<A>, L2: alchemy_domain_test::prove::SymbolicCommands<A>, L3: alchemy_domain_test::prove::SymbolicCommands<A>, L4: alchemy_domain_test::prove::SymbolicCommands<A>> alchemy_domain_test::prove::SymbolicCommands<A> for (L1, L2, L3, L4)
+pub fn (L1, L2, L3, L4)::each_symbolic<V: alchemy_domain_test::prove::EachSymbolicCommand<A>>(&mut V)
+impl<A: alchemy_domain_test::aggregate::Aggregate, L1: alchemy_domain_test::prove::SymbolicCommands<A>, L2: alchemy_domain_test::prove::SymbolicCommands<A>, L3: alchemy_domain_test::prove::SymbolicCommands<A>> alchemy_domain_test::prove::SymbolicCommands<A> for (L1, L2, L3)
+pub fn (L1, L2, L3)::each_symbolic<V: alchemy_domain_test::prove::EachSymbolicCommand<A>>(&mut V)
+impl<A: alchemy_domain_test::aggregate::Aggregate, L1: alchemy_domain_test::prove::SymbolicCommands<A>, L2: alchemy_domain_test::prove::SymbolicCommands<A>> alchemy_domain_test::prove::SymbolicCommands<A> for (L1, L2)
+pub fn (L1, L2)::each_symbolic<V: alchemy_domain_test::prove::EachSymbolicCommand<A>>(&mut V)
+impl<A: alchemy_domain_test::aggregate::Aggregate> alchemy_domain_test::prove::SymbolicCommands<A> for ()
+pub fn ()::each_symbolic<V: alchemy_domain_test::prove::EachSymbolicCommand<A>>(&mut V)
+impl<A: alchemy_domain_test::aggregate::Handles<C>, C: alchemy_domain_test::aggregate::Command + alchemy_domain_test::symbolic::Symbolic> alchemy_domain_test::prove::SymbolicCommands<A> for C where <C as alchemy_domain_test::aggregate::Command>::Context: alchemy_domain_test::context::SymbolicContext
+pub fn C::each_symbolic<V: alchemy_domain_test::prove::EachSymbolicCommand<A>>(&mut V)
+impl alchemy_domain_test::verify::Verify
+pub fn alchemy_domain_test::verify::Verify::prove<A: alchemy_domain_test::aggregate::Aggregate>(self, alchemy_domain_test::prove::Prove<A>) -> Self where <A as alchemy_domain_test::aggregate::Aggregate>::State: alchemy_domain_test::symbolic::Symbolic, <A as alchemy_domain_test::aggregate::Aggregate>::Commands: alchemy_domain_test::prove::SymbolicCommands<A>

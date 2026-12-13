@@ -2,10 +2,7 @@
 //! each act is sent with each value given of it, and one given none fails
 //! the verification, as a model's does.
 
-use crate::context::ContextKey;
-use crate::driver::sealed::Drives;
-use crate::driver::{App, AppDriver, Asks, DriverFuture, Sends};
-use crate::dynamic::{Key, Val};
+use crate::driver::{App, AppDriver, Asks, Sends};
 use crate::model::Services;
 use crate::prelude::*;
 use crate::query::PageOptions;
@@ -13,7 +10,6 @@ use crate::snapshot::assert_snapshot;
 use crate::story::{AsProvided, Probe, Violation};
 use alchemy_domain_derive::story;
 use std::future::ready;
-use std::time::Duration;
 
 /// Who waves, as a request's middleware provides it.
 #[derive(Clone, Debug)]
@@ -319,75 +315,6 @@ fn queries_and_commands_that_declare_none_are_sent_with_the_value_provided_last_
     assert_eq!((waves.commands, waves.detail.as_str()), (1, "kim waves"));
     let calls = (not.report.properties[1].breach.as_ref()).expect("kim calls");
     assert_eq!((calls.commands, calls.detail.as_str()), (2, "Call died: kim calls"));
-}
-
-/// Waves for whoever it is sent with, written by hand against the erased
-/// trait: it knows no command's types, and dies when kim waves.
-struct ByHand;
-
-impl Drives for ByHand {
-    type Session = ();
-
-    fn start(&self) -> DriverFuture<'_, Result<(), Defect>> {
-        Box::pin(ready(Ok(())))
-    }
-
-    fn send<'a>(
-        &'a self,
-        (): &'a mut (),
-        _: &'a Key,
-        _: &'a Val,
-        services: &'a Services,
-    ) -> DriverFuture<'a, Exit<Val, Val>> {
-        Box::pin(ready(match waver(services).as_str() {
-            "kim" => Exit::Die(Defect::new("kim may not wave")),
-            name => Exit::Success(Val::new(name.to_string())),
-        }))
-    }
-
-    fn query<'a>(
-        &'a self,
-        (): &'a mut (),
-        _: &'a Key,
-        _: &'a Val,
-        _: &'a PageOptions,
-        services: &'a Services,
-    ) -> DriverFuture<'a, Exit<Val, Val>> {
-        Box::pin(ready(Exit::Success(Val::new(waver(services)))))
-    }
-
-    fn declares(&self, _: &Key) -> Option<Vec<ContextKey>> {
-        None
-    }
-
-    fn set_clock<'a>(
-        &'a self,
-        (): &'a mut (),
-        _: Timestamp,
-    ) -> DriverFuture<'a, Result<(), Defect>> {
-        Box::pin(ready(Err(Defect::new("ByHand holds no clock"))))
-    }
-
-    fn advance<'a>(&'a self, (): &'a mut (), _: Duration) -> DriverFuture<'a, Result<(), Defect>> {
-        Box::pin(ready(Err(Defect::new("ByHand holds no clock"))))
-    }
-}
-
-#[test]
-#[story]
-fn a_driver_that_knows_no_command_sends_everything_with_the_last_value_given_of_each_type() {
-    let not = Verify::driver(&ByHand)
-        .provide(Waver("sam"))
-        .provide(Waver("kim"))
-        .commands([act(Wave)])
-        .invariant("SamWaves", sam_waves)
-        .walks(0, 0)
-        .run()
-        .expect_err("kim waves");
-    let waves = (not.report.properties[0].breach.as_ref()).expect("kim waves");
-    assert_eq!((waves.commands, waves.detail.as_str()), (0, "kim waves"));
-    let dies = (not.report.properties[1].breach.as_ref()).expect("kim may not wave");
-    assert_eq!((dies.commands, dies.detail.as_str()), (1, "Wave died: kim may not wave"));
 }
 
 /// A story's `provide` replaces what it carried as it runs, on a driver too:

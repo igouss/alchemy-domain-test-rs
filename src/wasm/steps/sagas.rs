@@ -2,9 +2,10 @@
 
 use super::{text, value};
 use crate::block::Name;
-use crate::dynamic::{DynStory, Val};
+use crate::dynamic::Val;
 use crate::message::Defect;
 use crate::saga::{SagaExpected, SagaStatus};
+use crate::story::DynStory;
 use crate::wasm::def::ModelDef;
 use crate::wasm::js::{self, get, has, not_ported};
 use wasm_bindgen::JsValue;

@@ -78,8 +78,8 @@ impl<D: Driver> SessionRun<'_, D> {
             Step::Replied { reply } => self.replies.replied(dialect, reply, fail),
             Step::Rejected { rejection } => self.replies.rejected(dialect, rejection, fail),
             Step::Query(query) => self.query(at, query, fail).await,
-            Step::Provide { services, .. } => {
-                self.services = mem::take(&mut self.services).overlaid(services);
+            Step::Carry { contexts, shown: Some(_), beside: true, .. } => {
+                self.services = mem::take(&mut self.services).overlaid(contexts);
                 Ok(())
             }
             Step::Carry { contexts, shown: Some(_), .. } => {

@@ -47,22 +47,22 @@ impl<'a> CallSpan<'a> {
     fn start(effects: &'a Effects, operation: &OperationRef) -> CallSpan<'a> {
         let span = effects.rt.setup.telemetry.start(|| SpanStart {
             name: SpanName::External {
-                system: operation.system.clone(),
-                operation: operation.name.clone(),
+                system: operation.key.system.clone(),
+                operation: operation.key.name.clone(),
             },
             kind: SpanKind::Client,
             parent: effects.parent().cloned(),
             links: Vec::new(),
             attributes: vec![
-                (DomainAttribute::System.into(), operation.system.as_str().into()),
-                (DomainAttribute::Operation.into(), operation.name.as_str().into()),
+                (DomainAttribute::System.into(), operation.key.system.as_str().into()),
+                (DomainAttribute::Operation.into(), operation.key.name.as_str().into()),
             ],
             at: effects.now(),
         });
         CallSpan {
             rt: &effects.rt,
-            system: operation.system.clone(),
-            operation: operation.name.clone(),
+            system: operation.key.system.clone(),
+            operation: operation.key.name.clone(),
             span,
             ended: false,
         }

@@ -2,7 +2,7 @@
 //! a `given` commits its events.
 
 use crate::aggregate::{Command, CommandIdReused};
-use crate::block::{Name, StreamRef};
+use crate::block::StreamRef;
 use crate::dynamic::{Key, Val};
 use crate::model::Services;
 use crate::runtime::{Run, SendMeta, Shared, Undecided, send};
@@ -42,12 +42,6 @@ impl Sending {
     /// A command of type `C`.
     pub(crate) fn of<C: Command>(command: C) -> Sending {
         Sending { key: Key::of::<C>(C::NAME), command: Val::new(command) }
-    }
-
-    /// A command of a model defined at run time: its tag names it, as
-    /// upstream names a command by its `_tag`.
-    pub(crate) fn named(command: Val) -> Sending {
-        Sending { key: Key::named(Name::new(command.tag())), command }
     }
 
     /// Send it to what decides it, under an id, with the services given:

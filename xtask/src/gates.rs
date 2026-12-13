@@ -93,8 +93,8 @@ fn check(tier: Tier, gate: &mut Gate) -> Fallible<()> {
     )?;
     gate.record("doc-blocks", docs::blocks(&files).map(|found| Outcome::found(found, "SOUND")))?;
     gate.record("fmt", plain("fmt", ["fmt", "--all", "--check"]))?;
-    for features in &FEATURES {
-        gate.record(&features.check("test"), test(features))?;
+    for tests in test_runs() {
+        gate.record(&tests.check, test(&tests))?;
     }
     gate.record("refusals", refused())?;
     gate.record(
@@ -202,12 +202,46 @@ impl Features {
     }
 }
 
-/// The workspace's tests with `features`, and the sum of their `test result` lines: it passes
-/// when they pass, and as many pass as `xtask/expected.toml` pins, so no test goes unrun unseen.
-fn test(features: &Features) -> Fallible<Outcome> {
-    let name = features.check("test");
-    let args = [&["test", "-j4"][..], &features.args(), &["--no-fail-fast"]].concat();
-    let ran = logged(&name, cargo(args)?)?;
+/// A run of `cargo test`: its check's name, its key in `[tests]` of `xtask/expected.toml`, and
+/// cargo's arguments that pick the packages and the features.
+pub(crate) struct Tests {
+    pub(crate) check: String,
+    key: &'static str,
+    args: Vec<&'static str>,
+}
+
+/// The workspace's tests with each set of features, then the main crate's unit tests with its
+/// feature `wasm`: what only the binding needs is compiled with that feature alone, in modules
+/// of its own, and so are their tests.
+pub(crate) fn test_runs() -> Vec<Tests> {
+    let mut runs: Vec<Tests> = FEATURES
+        .iter()
+        .map(|features| Tests {
+            check: features.check("test"),
+            key: features.name,
+            args: features.args(),
+        })
+        .collect();
+    runs.push(Tests {
+        check: "test-wasm".to_string(),
+        key: "wasm",
+        args: vec![
+            "--package",
+            "alchemy-domain-test",
+            "--lib",
+            "--features",
+            "alchemy-domain-test/wasm",
+        ],
+    });
+    runs
+}
+
+/// The tests a run picks, and the sum of their `test result` lines: it passes when they pass, and
+/// as many pass as `xtask/expected.toml` pins, so no test goes unrun unseen.
+fn test(tests: &Tests) -> Fallible<Outcome> {
+    let name = &tests.check;
+    let args = [&["test", "-j4"][..], &tests.args, &["--no-fail-fast"]].concat();
+    let ran = logged(name, cargo(args)?)?;
     let mut sums = [0_u64; 3];
     for line in ran.output()?.lines().filter(|line| line.starts_with("test result:")) {
         let words: Vec<&str> = line.split_whitespace().collect();
@@ -218,7 +252,7 @@ fn test(features: &Features) -> Fallible<Outcome> {
         }
     }
     let [passed, failed, ignored] = sums;
-    let pinned = Expected::read()?.count(&["tests", features.name])?;
+    let pinned = Expected::read()?.count(&["tests", tests.key])?;
     let mut outcome = Outcome::of(
         ran.succeeded(),
         format!("{} {passed} passed {failed} failed {ignored} ignored", ran.exit()),
@@ -228,7 +262,7 @@ fn test(features: &Features) -> Fallible<Outcome> {
         outcome.problems.push(format!(
             "{name}: {passed} passed, pinned {pinned}: a change to the tests changes tests.{} in \
              {}, in the same commit",
-            features.name,
+            tests.key,
             expected::PATH,
         ));
     }

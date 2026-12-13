@@ -3,9 +3,7 @@
 
 use super::{crud_bank, open};
 use crate::snapshot::assert_snapshot;
-use alchemy_domain_test::block::StreamRef;
 use alchemy_domain_test::driver::{App, AppDriver, Asks, Sends};
-use alchemy_domain_test::dynamic::{Check, DynStory, OperationRef, Val};
 use alchemy_domain_test::message::Matches;
 use alchemy_domain_test::model::Services;
 use alchemy_domain_test::prelude::*;
@@ -203,55 +201,19 @@ fn a_story_writes_itself_back_as_its_steps() {
         .query_page_rejected(AccountMovements, ForAccount { account: "a-2" }, PageOptions::new())
         .rejected(NotYourAccount { account: "a-2" });
     assert_snapshot!("a_story_writes_itself_back_as_its_steps_story", story.to_string());
-    let dynamic = DynStory::black_box()
-        .provide("actor", "sam")
-        .when(Val::new(DepositMoney { account_id: "a-1", amount: 1 }))
-        .query(
-            "Total",
-            Val::new(ForAccount { account: "a-1" }),
-            PageOptions::new(),
-            Check::equals(Val::new(1_i64)),
-        )
-        .query_rows::<LedgerRow>(
-            "Movements",
-            Val::new(ForAccount { account: "a-1" }),
-            PageOptions::new().take(1),
-            [Check::holds(|_| true)],
-        );
-    assert_snapshot!("a_story_writes_itself_back_as_its_steps_dynamic", dynamic.to_string());
-    // Its first four lines, pasted, are the dynamic story they print.
-    let pasted = DynStory::black_box()
-        .provide("actor", "sam")
-        .when(Val::new(DepositMoney { account_id: "a-1", amount: 1 }))
-        .query(
-            "Total",
-            Val::new(ForAccount { account: "a-1" }),
-            PageOptions::new(),
-            Check::equals(Val::new(1)),
-        );
-    assert!(dynamic.to_string().starts_with(&pasted.to_string()), "{pasted}");
 }
 
-/// A rejection apart from the command it refuses (after a `when_as`) and a dynamic story's
-/// rejections are written by the one printer, as they paste.
+/// A rejection apart from the command it refuses (after a `when_as`) is written by the one
+/// printer, as it pastes.
 #[test]
 #[story]
-fn a_rejection_after_a_when_as_or_in_a_dynamic_story_writes_itself_back() {
+fn a_rejection_after_a_when_as_writes_itself_back() {
     let typed = Story::new()
         .provide(CurrentActor::Customer("sam"))
         .when(open("a-1", "sam"))
         .when_as("w-1", WithdrawMoney { account_id: "a-1", amount: 5 })
         .rejected(WithdrawRejection::InsufficientFunds { balance: 0, requested: 5 });
-    assert_snapshot!("a_rejection_after_a_when_as_or_in_a_dynamic_story_story", typed.to_string());
-    let dynamic = DynStory::black_box()
-        .when(Val::new(WithdrawMoney { account_id: "a-1", amount: 5 }))
-        .rejected(Val::new(WithdrawRejection::InsufficientFunds { balance: 0, requested: 5 }))
-        .when_as("w-2", Val::new(WithdrawMoney { account_id: "a-1", amount: 6 }))
-        .rejected(Val::new(WithdrawRejection::InsufficientFunds { balance: 0, requested: 6 }));
-    assert_snapshot!(
-        "a_rejection_after_a_when_as_or_in_a_dynamic_story_dynamic",
-        dynamic.to_string()
-    );
+    assert_snapshot!("a_rejection_after_a_when_as_writes_itself_back", typed.to_string());
 }
 
 #[test]
@@ -325,21 +287,5 @@ fn a_step_verify_prints_is_code_and_one_it_does_not_is_a_comment() {
     assert_snapshot!(
         "a_step_verify_prints_is_code_and_one_it_does_not_is_a_comment",
         story.to_string()
-    );
-    // A dynamic story's look inside the model is a comment, and so is an answer to an operation
-    // of a system defined at run time, whatever else the story names.
-    let dynamic = DynStory::new()
-        .when(Val::new(DepositMoney { account_id: "a-1", amount: 10 }))
-        .then_nothing(&StreamRef::aggregate("Account", "a-2"));
-    assert_snapshot!(
-        "a_step_verify_prints_is_code_and_one_it_does_not_is_a_comment_dynamic",
-        dynamic.to_string()
-    );
-    let answered = DynStory::new()
-        .when(Val::new(DepositMoney { account_id: "a-1", amount: 10 }))
-        .succeed(&OperationRef::new("Payments", "refund"), Val::new(1_i64));
-    assert_snapshot!(
-        "a_step_verify_prints_is_code_and_one_it_does_not_is_a_comment_answered",
-        answered.to_string()
     );
 }

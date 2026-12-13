@@ -143,9 +143,9 @@ let counted = AppDriver::<TodoApp>::new(Storage::CountedTable);  // the store th
   `query_page`, `query_rows`, `query_page_is`, `query_page_rejected`), and `holds(name, check)`: an `async`
   check that reads the system through a `Probe` (`probe.query(Q, input).await?`,
   `probe.query_page(Q, input, page)`) that carries what the story carries, as its steps do, and fails the step with the `Violation` it returns (`?` makes one of a
-  query not answered, `.into()` one of a message). A `DynStory`'s check, a driver verification's invariant and a
+  query not answered, `.into()` one of a message). A driver verification's invariant and a
   story's `holds_as_provided(name, check)` are given a `Probe<'_, AsProvided>`, which asks with what the run provided:
-  a query of a context it lacks dies. <!-- test: tests/stories/specs/both.rs::a_dynamic_checks_probe_asks_with_what_the_run_provided --> <!-- test: tests/stories/specs/both.rs::the_crud_bank_holds_every_story --> <!-- test: tests/stories/specs/both.rs::the_event_sourced_bank_holds_the_same_stories --> <!-- test: tests/stories/specs/reports.rs::a_rejection_no_step_asserts --> <!-- test: tests/verification/todo/invariants.rs::the_shortest_sequence_that_breaks_an_invariant_is_a_story --> <!-- test: src/verify/tests/driver.rs::what_is_provided_reaches_every_command_query_and_check_and_starts_each_story --> A step that looks inside the model (`given` history, `then`
+  a query of a context it lacks dies. <!-- test: tests/stories/specs/both.rs::a_checks_probe_asks_with_what_the_run_provided --> <!-- test: tests/stories/specs/both.rs::the_crud_bank_holds_every_story --> <!-- test: tests/stories/specs/both.rs::the_event_sourced_bank_holds_the_same_stories --> <!-- test: tests/stories/specs/reports.rs::a_rejection_no_step_asserts --> <!-- test: tests/verification/todo/invariants.rs::the_shortest_sequence_that_breaks_an_invariant_is_a_story --> <!-- test: src/verify/tests/driver.rs::what_is_provided_reaches_every_command_query_and_check_and_starts_each_story --> A step that looks inside the model (`given` history, `then`
   events, states, views, calls, sagas) makes the story one only `InMemory` runs, and `check_on` of an app's
   driver does not compile:
 
@@ -173,9 +173,5 @@ Query: TodoCounts(())
                                  got      Counts { open: 0, done: 2 }
     8 Holds      TheCountsAddUp
 ```
-
-  `DynStory` (module `dynamic`) is its erased face, naming commands and queries by name, for a system defined at
-  run time (`DynStory::black_box()` asserts what a client sees, `DynStory::new()` all a model's story does). <!-- test: src/driver/tests.rs::a_dynamic_story_names_what_it_sends_and_asks --> <!-- test: src/dynamic/tests/stories.rs::a_black_box_story_asserts_what_a_client_sees_and_a_whole_one_every_committed_event -->
-  Either writes itself back as its steps (`Display`), each value in its `Debug` form. <!-- test: tests/stories/specs/reports.rs::a_story_writes_itself_back_as_its_steps -->
 
 Verifying a driver, and holding a service to a model as its reference, is in [Verifying a driver](verifying-a-driver.md).

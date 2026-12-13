@@ -6,11 +6,13 @@ use crate::runtime::Moment;
 use crate::story::START;
 use std::any::TypeId;
 
-use super::prover::{Gap, Proof, Proven, Row, RuleProof, Unproved};
+use super::Unproved;
+use super::prover::Proven;
 use super::run::{Looked, ModelRuns};
 use super::search::Tally;
 use super::trace::steps;
 use super::{Rule, RuleId, RuleKind, Standing, Verify};
+use crate::prove::{Gap, Proof, Row, RuleProof};
 
 impl Verify {
     /// Run every prover. Each command a counterexample sends joins the

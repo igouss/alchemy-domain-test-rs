@@ -1,7 +1,9 @@
 //! Steps that read what the model holds: `View`, `Emitted`, `Streamed` and `Query`.
 
 use super::{check, partial, text, value};
-use crate::dynamic::{Check, DynStory, EmissionVal, Val};
+use crate::dynamic::{EmissionVal, Val};
+use crate::story::DynStory;
+use crate::story::step::Check;
 use crate::wasm::def::ModelDef;
 use crate::wasm::js::{self, get, has, invalid};
 use crate::wasm::shapes;

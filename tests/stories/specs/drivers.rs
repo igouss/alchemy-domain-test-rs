@@ -3,7 +3,6 @@
 
 use super::at;
 use alchemy_domain_test::driver::{App, AppDriver, Asks, Sends};
-use alchemy_domain_test::dynamic::{DynStory, Val};
 use alchemy_domain_test::host::block_on;
 use alchemy_domain_test::model::Services;
 use alchemy_domain_test::prelude::*;
@@ -306,49 +305,4 @@ fn a_session_that_cannot_start_fails_before_any_step() {
         .expect_err("no session");
     assert_eq!(failed.reason(), "the driver could not start a session: the database is down");
     assert_eq!((failed.step(), failed.steps().len()), (0, 0));
-}
-
-/// What a counter defined at run time, by specs alone, is sent: by its tag.
-#[derive(Clone, Debug, PartialEq, Message)]
-struct Add {
-    n: i64,
-}
-
-#[test]
-fn a_dynamic_story_runs_on_a_model_defined_at_run_time_in_memory() {
-    use alchemy_domain_test::dynamic::{AggregateSpec, CommandSpec, Fault, ModelSpec};
-    let added = |value: &Val| {
-        value.downcast_ref::<Add>().map(|add| add.n).ok_or_else(|| Fault::new("not an Add"))
-    };
-    let counter = AggregateSpec::new(
-        "Counter",
-        Val::new(0_i64),
-        move |state: &mut Val, event: &Val, _: &_| {
-            let total =
-                state.downcast_ref::<i64>().copied().ok_or_else(|| Fault::new("a total"))?;
-            *state = Val::new(total + added(event)?);
-            Ok(())
-        },
-    )
-    .command(CommandSpec::new(
-        "Add",
-        |_: &Val| Ok("c-1".to_string()),
-        move |_: &Val, command: &Val, _: &_| {
-            Ok(if added(command)? > 0 {
-                Exit::Success(vec![command.clone()])
-            } else {
-                Exit::Failure(Val::new("not positive".to_string()))
-            })
-        },
-        |state: &Val, _: &[Val], _: &Val| Ok(state.clone()),
-    ));
-    let model =
-        ModelSpec::new("Counters").aggregate(counter).build().expect("a model of specs builds");
-    DynStory::black_box()
-        .when(Val::new(Add { n: 2 }))
-        .when(Val::new(Add { n: 3 }))
-        .replied(Val::new(5_i64))
-        .when(Val::new(Add { n: 0 }))
-        .rejected(Val::new("not positive".to_string()))
-        .check_on(&InMemory::new(model));
 }

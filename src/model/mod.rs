@@ -13,10 +13,9 @@
 //! [`World`], and a relation is given an [`Instance`] of each aggregate it
 //! is [`Over`].
 //!
-//! Every block is held as the dynamic layer's spec: a typed one is lowered
-//! into its spec as it is declared ([`ModelBuilder`] wraps a
-//! [`ModelSpec`](crate::dynamic::ModelSpec)), and its closures take the typed values back from the
-//! [`Val`](crate::dynamic::Val)s the runtime hands them.
+//! Every block is held as the erased layer's spec: a typed one is lowered
+//! into its spec as it is declared ([`ModelBuilder`] wraps a model's), and its closures take the
+//! typed values back from the erased values the runtime hands them.
 
 pub use crate::definition::{
     BlockKind, Consumer, Decider, DefinitionError, DefinitionProblem, MissingSource, NotInModel,
@@ -28,6 +27,8 @@ pub use relation::{Instance, Over};
 pub use world::World;
 pub use written::Written;
 
+#[cfg(feature = "wasm")]
+mod binding;
 mod builder;
 mod relation;
 mod world;
@@ -36,8 +37,8 @@ mod written;
 use crate::block::{Name, Origin};
 use crate::context::ContextKey;
 use crate::dynamic::{
-    AggregateSpec, CompactionSpec, DecisionSpec, Key, OperationSpec, PolicySpec, ProjectionSpec,
-    QuerySpec, RewriteSpec, SagaSpec, ServiceKey, StreamSpec, ViewSpec,
+    AggregateSpec, CompactionSpec, DecisionSpec, Key, OperationRef, PolicySpec, ProjectionSpec,
+    QuerySpec, RewriteSpec, SagaSpec, StreamSpec, ViewSpec,
 };
 use crate::verify::{RuleId, RuleKind};
 use std::any::{Any, TypeId};
@@ -79,7 +80,7 @@ pub(crate) struct ModelDef {
     pub compactions: Vec<CompactionSpec>,
     /// The external operations a model defined at run time calls: a typed
     /// one's type declares it.
-    pub operations: Vec<OperationSpec>,
+    pub operations: Vec<OperationRef>,
     pub rules: Vec<ModelRule>,
     /// Who consumes each origin's events: indexed once the model is built
     /// ([`index_consumers`](Self::index_consumers)).
@@ -286,23 +287,23 @@ impl ModelDef {
 
 /// The services provided to commands, each by its key: a typed one by its type.
 #[derive(Debug, Clone, Default)]
-pub struct Services(Rc<HashMap<ServiceKey, Rc<dyn Any>>>);
+pub struct Services(Rc<HashMap<Key, Rc<dyn Any>>>);
 
 impl Services {
     /// The service of type `T`, if one was provided.
     #[must_use]
     pub fn get<T: 'static>(&self) -> Option<&T> {
-        self.service(&ServiceKey::of::<T>()).and_then(|value| value.downcast_ref::<T>())
+        self.service(&Key::service::<T>()).and_then(|value| value.downcast_ref::<T>())
     }
 
     /// The service provided under a key, whatever its type.
     #[must_use]
-    pub(crate) fn service(&self, key: &ServiceKey) -> Option<&dyn Any> {
+    pub(crate) fn service(&self, key: &Key) -> Option<&dyn Any> {
         self.0.get(key).map(|value| &**value)
     }
 
     /// Those of these services under a key `keep` takes.
-    pub(crate) fn only(&self, keep: impl Fn(&ServiceKey) -> bool) -> Services {
+    pub(crate) fn only(&self, keep: impl Fn(&Key) -> bool) -> Services {
         let kept = self.0.iter().filter(|(key, _)| keep(key));
         Services(Rc::new(kept.map(|(key, value)| (key.clone(), value.clone())).collect()))
     }
@@ -316,16 +317,7 @@ impl Services {
     /// The same, for a value shared with whoever else holds it.
     #[must_use]
     pub fn with_shared<T: 'static>(mut self, value: Rc<T>) -> Self {
-        self.insert(ServiceKey::of::<T>(), value);
-        self
-    }
-
-    /// These services, with one more under `name`, whatever its type
-    /// (replacing an earlier one under it): how a host whose services are
-    /// named at run time provides one.
-    #[must_use]
-    pub(crate) fn with_named(mut self, name: Name, value: Rc<dyn Any>) -> Self {
-        self.insert(ServiceKey::Named(name), value);
+        self.insert(Key::service::<T>(), value);
         self
     }
     /// These services, with each of `over`'s (replacing one under its key).
@@ -336,10 +328,10 @@ impl Services {
         }
         self
     }
-    pub(crate) fn insert(&mut self, key: ServiceKey, value: Rc<dyn Any>) {
+    pub(crate) fn insert(&mut self, key: Key, value: Rc<dyn Any>) {
         Rc::make_mut(&mut self.0).insert(key, value);
     }
-    pub(crate) fn remove(&mut self, key: &ServiceKey) {
+    pub(crate) fn remove(&mut self, key: &Key) {
         Rc::make_mut(&mut self.0).remove(key);
     }
 }

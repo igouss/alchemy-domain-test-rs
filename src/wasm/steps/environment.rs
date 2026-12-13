@@ -1,7 +1,8 @@
 //! Steps that set what the model runs in: `Clock`, `Advance` and `Provide`.
 
 use super::{text, value};
-use crate::dynamic::{Advance, DynStory};
+use crate::dynamic::Advance;
+use crate::story::DynStory;
 use crate::story::Sent;
 use crate::time::ClockAt;
 use crate::time::Timestamp;
@@ -28,7 +29,7 @@ pub(super) fn advance(story: DynStory, step: &JsValue) -> DynStory {
     let by = get(step, "by");
     match js::nearest(&by, "by") {
         Ok(ms) => story.advance(Advance::millis(ms)),
-        Err(_) => story.advance(Advance::Invalid(js::describe(&by))),
+        Err(_) => story.advance(Advance::invalid(js::describe(&by))),
     }
 }
 

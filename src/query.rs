@@ -7,8 +7,6 @@
 use crate::block::Block;
 use crate::block::Name;
 use crate::context::{Context, ContextKey, asked_without};
-#[cfg(feature = "wasm")]
-use crate::dynamic::ServiceKey;
 use crate::dynamic::{
     AnswerPage, Fault, PageVal, PagedQueryHandler, QueryHandler, QuerySpec, Val, Wait,
 };
@@ -23,8 +21,6 @@ use crate::telemetry::{self, ActiveSpan, AttributeValue, SpanContext};
 use crate::time::Timestamp;
 use crate::vault::Sealed;
 use crate::view::View;
-#[cfg(feature = "wasm")]
-use std::any::Any;
 use std::any::TypeId;
 use std::fmt;
 use std::rc::Rc;
@@ -169,6 +165,8 @@ fn typed_query<Q: Query>(spec: QuerySpec) -> QuerySpec {
     }
 }
 
+#[cfg(feature = "wasm")]
+mod binding;
 mod paging;
 
 pub use paging::{Paged, PagedQuery, Paging, Unpaged, UnpagedQuery};
@@ -339,14 +337,6 @@ impl<'a, X: Context> Ask<'a, X> {
     #[must_use]
     pub fn context(&self) -> X::Ref<'a> {
         self.context
-    }
-
-    /// The service provided under `name`, whatever its type: how a host
-    /// whose services are named at run time reads one.
-    #[must_use]
-    #[cfg(feature = "wasm")]
-    pub(crate) fn named(&self, name: &Name) -> Option<&dyn Any> {
-        self.services.service(&ServiceKey::Named(name.clone()))
     }
 
     /// The story's clock.

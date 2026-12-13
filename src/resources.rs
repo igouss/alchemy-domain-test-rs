@@ -4,6 +4,9 @@
 //! explores, each sequence `Verify` runs) builds its handlers afresh over one
 //! new `Resources`, as upstream builds a story's Layer per order (Story.ts).
 
+#[cfg(feature = "wasm")]
+mod binding;
+
 use crate::dynamic::Fault;
 use std::any::{Any, TypeId};
 use std::cell::RefCell;
@@ -48,16 +51,6 @@ impl Resources {
     #[must_use]
     pub fn get<T: 'static>(&self) -> Option<Rc<T>> {
         self.values.get(&TypeId::of::<T>())?.clone().downcast().ok()
-    }
-
-    /// Release something when the run ends (a host's per-run state, say),
-    /// after its last step and before its outcome is read: a fault halts the
-    /// run, as a host callback's does. Releases run latest first. A run that
-    /// never ends (a `Verify` sequence, a story that stops exploring, a
-    /// panic) releases when it is dropped, where a fault has no run to halt.
-    #[cfg(feature = "wasm")]
-    pub(crate) fn on_release(&mut self, release: impl FnOnce() -> Result<(), Fault> + 'static) {
-        self.releases.get_mut().push(Box::new(release));
     }
 
     /// Run every release: the first fault, if any.

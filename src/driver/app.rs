@@ -323,8 +323,8 @@ impl<A: App> Drives for AppDriver<A> {
 
     /// What the command declares, or nothing for one the app does not
     /// list: sent, it dies.
-    fn declares(&self, command: &Key) -> Option<Vec<ContextKey>> {
-        Some(<A::Commands as sealed::Commands<A>>::declares(command).unwrap_or_default())
+    fn declares(&self, command: &Key) -> Vec<ContextKey> {
+        <A::Commands as sealed::Commands<A>>::declares(command).unwrap_or_default()
     }
 
     fn query<'a>(

@@ -9,7 +9,7 @@ mod revisions;
 mod sagas;
 
 use crate::block::{Name, StreamRef};
-use crate::dynamic::{ServiceKey, Val};
+use crate::dynamic::{Key, Val};
 use crate::model::{ModelDef, NotInModel, Services};
 use crate::runtime::{Inner, RunKey, Runtime, Scheduler};
 use crate::story::{
@@ -67,7 +67,7 @@ struct StoryRun<'a, 's> {
     replies: Replies,
     provided: Services,
     /// What `provide_with` computes at each `when`, by the service's type.
-    computed: Vec<(ServiceKey, Name, Provider)>,
+    computed: Vec<(Key, Name, Provider)>,
     asserted_deaths: HashSet<RunKey>,
 }
 
@@ -84,12 +84,12 @@ impl<'a> StoryRun<'a, '_> {
             Step::Clock { at } => self.clock(index, at, fail).await,
             Step::Advance { by } => self.advance(by, fail).await,
             Step::Shred { subject } => self.shred(subject).await,
-            Step::Provide { services, .. } => {
-                self.provide(services);
+            Step::Carry { carrier, computed: Some((key, make)), .. } => {
+                self.provide_with(carrier, key, make);
                 Ok(())
             }
-            Step::ProvideWith { service, key, make } => {
-                self.provide_with(service, key, make);
+            Step::Carry { contexts, beside: true, .. } => {
+                self.provide(contexts);
                 Ok(())
             }
             Step::Carry { contexts, .. } => {

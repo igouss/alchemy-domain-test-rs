@@ -2,14 +2,15 @@
 
 use crate::aggregate::Command;
 use crate::block::Name;
+use crate::message::short_type_name;
 use crate::query::Query;
 use std::any::TypeId;
 use std::fmt;
 use std::hash::{Hash, Hasher};
 
-/// A block as an entry point names it: a typed one by its Rust type (its
-/// `NAME` names it in reports), one of a model defined at run time by its
-/// name. A name finds only a block declared without a type: a typed key and
+/// A block as an entry point names it, or a service as commands are given it: a typed one by its
+/// Rust type (its `NAME`, or a service's type name, names it in reports), one of a model defined
+/// at run time by its name. A name finds only a block declared without a type: a typed key and
 /// a named one are never equal. Its `Debug` and `Display` forms are its name.
 #[derive(Clone)]
 pub struct Key {
@@ -31,6 +32,11 @@ impl Key {
     /// The block named `name` of a model defined at run time: never a typed one.
     pub fn named(name: impl Into<Name>) -> Key {
         Key { name: name.into(), ty: None }
+    }
+
+    /// The service of type `T`.
+    pub(crate) fn service<T: 'static>() -> Key {
+        Key::of::<T>(short_type_name::<T>())
     }
 
     /// The command `C`.
@@ -86,23 +92,5 @@ impl fmt::Debug for Key {
 impl fmt::Display for Key {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.name)
-    }
-}
-
-/// A service as commands are given it: a typed one by its Rust type, one a
-/// model defined at run time provides by its name.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub enum ServiceKey {
-    /// A typed service, by its Rust type.
-    Type(TypeId),
-    /// A service a model defined at run time provides, by its name.
-    Named(Name),
-}
-
-impl ServiceKey {
-    /// The key of the service of type `T`.
-    #[must_use]
-    pub fn of<T: 'static>() -> ServiceKey {
-        ServiceKey::Type(TypeId::of::<T>())
     }
 }

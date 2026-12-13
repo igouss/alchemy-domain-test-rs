@@ -4,22 +4,24 @@
 # hand, in the same commit.
 
 # The tests that pass with the default features, and with the prover's (`--features prove`): its
-# tests need it.
+# tests need it; and the main crate's unit tests with its feature `wasm`: those of what only the
+# binding needs.
 [tests]
-default = 806
-prove = 872
+default = 732
+prove = 798
+wasm = 140
 
 # Each listing's snapshot in xtask/public-api/: its lines, and for the main crate its things to learn,
 # one per struct, enum, union, trait, type alias, function and macro a module declares or re-exports,
 # the prelude's left out and a derive counted with its trait (xtask/README.md). A feature's listing
 # holds what it adds to the default features' API.
 [public-api.alchemy-domain-test]
-learn = 361
-lines = 5419
+learn = 263
+lines = 4624
 
 [public-api."alchemy-domain-test+prove"]
-learn = 3
-lines = 42
+learn = 5
+lines = 53
 
 [public-api."alchemy-domain-test+wasm"]
 learn = 9

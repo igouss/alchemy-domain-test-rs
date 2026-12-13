@@ -34,16 +34,17 @@
 //! }
 //! ```
 
+#[cfg(feature = "wasm")]
+mod binding;
 mod clock;
 mod commands;
-#[cfg(any(test, feature = "wasm"))]
-mod dyn_host;
 mod error;
 mod reads;
 mod revisions;
 mod sagas;
 mod schedules;
 
+pub use crate::dynamic::Fault;
 pub use crate::effects::{Due, ScheduleReceipt, UnscheduleError, UnscheduleErrorKind};
 pub use crate::runtime::block_on;
 pub use clock::{Committed, SagaDeath};
@@ -55,7 +56,7 @@ pub use error::{
 pub use reads::StoredEvent;
 pub use sagas::SagaExecution;
 
-use crate::dynamic::{Fault, OperationKey};
+use crate::dynamic::OperationKey;
 use crate::message::Exit;
 use crate::model::{Model, ModelDef, Services};
 use crate::runtime::{Moment, Runtime, Wiring, new_runtime};
@@ -191,17 +192,6 @@ impl Host {
             None => Ok(()),
         }
     }
-
-    /// End the run (upstream's Layer scope closing): release what the
-    /// model's handlers hold, latest first.
-    ///
-    /// # Errors
-    /// The first fault of a release; every release runs regardless.
-    #[cfg(feature = "wasm")]
-    pub(crate) fn close(self) -> Result<(), Fault> {
-        self.rt.setup.handlers.resources.release()
-    }
-
     /// Wake what waits for a saga run to end, to look again.
     fn wake(&self) {
         for waker in self.waiting.take() {

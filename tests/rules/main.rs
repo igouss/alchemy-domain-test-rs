@@ -3,7 +3,6 @@
 //! over `Int`. Each topic's aggregates are in its file.
 
 mod clock;
-mod confirmed;
 mod contexts;
 mod not_followed;
 mod ranges;

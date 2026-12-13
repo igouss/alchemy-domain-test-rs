@@ -5,7 +5,7 @@
 use alchemy_domain_test::model::Services;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::prove::Prove;
-use alchemy_domain_test::verify::prover::Verdict;
+use alchemy_domain_test::prove::Verdict;
 use std::time::Duration;
 
 /// How long a grant or a renewal runs.

@@ -23,7 +23,7 @@ include = [
 
 # docs.rs documents the default features. Not `prove`: z3-sys downloads its solver as it builds
 # (`gh-release`, which reads no DOCS_RS), and docs.rs builds offline; the prover's guide is
-# prove/README.md. Not `wasm`: it is the JavaScript binding wasm/ builds, not a Rust API.
+# docs/the-prover.md. Not `wasm`: it is the JavaScript binding wasm/ builds, not a Rust API.
 [package.metadata.docs.rs]
 features = ["derive"]
 

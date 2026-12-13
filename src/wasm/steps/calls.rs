@@ -1,7 +1,9 @@
 //! Steps about calls to external operations: `Call`, `Answer` and `Returned`.
 
 use super::{partial, predicate, text, value};
-use crate::dynamic::{Check, DynStory, Val};
+use crate::dynamic::Val;
+use crate::story::DynStory;
+use crate::story::step::Check;
 use crate::wasm::def::ModelDef;
 use crate::wasm::js::{self, get, has, invalid};
 use crate::wasm::value::Thrown;

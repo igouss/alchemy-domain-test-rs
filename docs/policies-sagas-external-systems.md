@@ -51,7 +51,7 @@ for a declaration that runs itself. Queries (`Answers<Q>`) and compactions (`Com
 
 A run is given its key, its input and what its `Executes` value holds, and nothing of what started it: no request
 context or service of a story's, a policy's, a saga's or a host's, as upstream's run is drained outside what its
-starter provides and is given what its saga's Layer holds. <!-- test: tests/runs/provided_services.rs::a_saga_run_is_given_nothing_the_story_that_starts_it_carries --> <!-- test: tests/runs/provided_services.rs::a_saga_run_is_given_nothing_the_policy_or_saga_that_starts_it_provides --> <!-- test: tests/runs/provided_services.rs::a_saga_run_is_given_none_of_the_services_of_the_host_that_starts_it --> <!-- test: src/dynamic/tests/declarations.rs::a_saga_run_is_given_nothing_a_dynamic_story_provides --> A command it
+starter provides and is given what its saga's Layer holds. <!-- test: tests/runs/provided_services.rs::a_saga_run_is_given_nothing_the_story_that_starts_it_carries --> <!-- test: tests/runs/provided_services.rs::a_saga_run_is_given_nothing_the_policy_or_saga_that_starts_it_provides --> <!-- test: tests/runs/provided_services.rs::a_saga_run_is_given_none_of_the_services_of_the_host_that_starts_it --> <!-- test: src/dynamic/binding/tests/declarations.rs::a_saga_run_is_given_nothing_a_dynamic_story_provides --> A command it
 sends that declares a request context dies, as a policy's does, unless the run gives it itself, from what it holds: <!-- test: tests/runs/provided_services.rs::a_saga_run_gives_the_request_context_its_command_declares_itself -->
 
 ```rust
@@ -92,8 +92,8 @@ signal, a sleep, a call or another run's result stops there, and one between wai
 it). <!-- test: tests/runs/saga_interrupts.rs::an_interrupted_run_stops_where_it_waits_and_the_story_need_not_assert_it --> <!-- test: tests/runs/saga_interrupts.rs::an_interrupted_run_is_not_one_that_died --> A run that has not started, or has ended, is left as it is. <!-- test: tests/runs/saga_interrupts.rs::interrupting_a_run_not_started_or_ended_leaves_it_as_it_is --> What waits for an interrupted run's result is
 interrupted with it: a saga run ends interrupted too, and a policy's reaction fails the story (`policy P ← E (S#n)
 was interrupted`), as upstream's interrupted reaction is one of its failures. <!-- test: tests/runs/saga_interrupts.rs::a_saga_waiting_for_an_interrupted_run_is_interrupted_with_it --> <!-- test: tests/runs/saga_interrupts.rs::a_policy_waiting_for_an_interrupted_run_fails_interrupted --> A typed saga is stopped at its
-`.await` and dropped, as a Rust future is cancelled; a model defined at run time is told instead (see "Models
-defined at run time"), so it can stop where it waits. <!-- test: tests/runs/saga_interrupts.rs::an_interrupted_run_stops_where_it_waits_and_the_story_need_not_assert_it --> <!-- test: src/dynamic/tests/hosts.rs::an_interrupted_run_compensates_where_it_waits_and_ends_interrupted --> Among how a run ends, a death outranks a rejection, which outranks an interruption
+`.await` and dropped, as a Rust future is cancelled; a model the wasm binding defines is told instead, so it can stop
+where it waits. <!-- test: tests/runs/saga_interrupts.rs::an_interrupted_run_stops_where_it_waits_and_the_story_need_not_assert_it --> <!-- test: src/dynamic/binding/tests/hosts.rs::an_interrupted_run_compensates_where_it_waits_and_ends_interrupted --> Among how a run ends, a death outranks a rejection, which outranks an interruption
 (upstream's `statusOf`): an interrupted run that still returns its output ends interrupted. <!-- test: tests/runs/saga_compensations/mod.rs::a_run_interrupted_as_it_returns_its_output_undoes_its_steps --> <!-- test: tests/runs/saga_compensations/mod.rs::a_saga_whose_compensation_dies_reads_as_died --> <!-- test: tests/runs/saga_compensations/mod.rs::a_run_interrupted_as_it_is_refused_ends_rejected --> `Host::interrupt(S, key)`
 does the same from outside. <!-- test: tests/runs/saga_interrupts.rs::a_host_interrupts_a_run_and_its_result_says_so -->
 
@@ -152,8 +152,8 @@ dies (and one registered while they run). <!-- test: tests/runs/saga_compensatio
 dies ends `Died` with the first such defect, which a story must assert (`saga Unwind run t-1 died with compensation failed, which no
 step asserts`). <!-- test: tests/runs/saga_compensations/mod.rs::a_run_that_dies_keeps_its_own_defect_over_its_compensations --> <!-- test: tests/runs/saga_compensations/mod.rs::a_saga_whose_compensation_dies_is_reported_as_a_death --> A run that completes runs none; one interrupted as it returns its output ends interrupted, and runs
 them. <!-- test: tests/runs/saga_compensations/mod.rs::a_run_interrupted_as_it_returns_its_output_undoes_its_steps --> Outside a saga run, `compensate` ends the task with a defect (`a compensation is registered outside a saga
-run`). <!-- test: tests/runs/saga_compensations/mod.rs::a_compensation_outside_a_saga_run_is_a_defect --> A run defined at run time registers them the same way. <!-- test: src/dynamic/tests/hosts.rs::a_run_defined_at_run_time_runs_the_compensation_it_registered_when_interrupted --> One written in JavaScript undoes what it did itself
-when its wait rejects with `INTERRUPTED`. <!-- test: src/dynamic/tests/hosts.rs::an_interrupted_run_compensates_where_it_waits_and_ends_interrupted -->
+run`). <!-- test: tests/runs/saga_compensations/mod.rs::a_compensation_outside_a_saga_run_is_a_defect --> A run defined at run time registers them the same way. <!-- test: src/dynamic/binding/tests/hosts.rs::a_run_defined_at_run_time_runs_the_compensation_it_registered_when_interrupted --> One written in JavaScript undoes what it did itself
+when its wait rejects with `INTERRUPTED`. <!-- test: src/dynamic/binding/tests/hosts.rs::an_interrupted_run_compensates_where_it_waits_and_ends_interrupted -->
 
 A policy lists its sources (aggregates, or views' emitted events) and implements `Reacts<S>` for each, as a view
 implements `Folds<S>`. It runs in order per key: its source instance, unless `keys` says otherwise (upstream's

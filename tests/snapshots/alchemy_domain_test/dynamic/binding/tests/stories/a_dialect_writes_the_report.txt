@@ -1,0 +1,9 @@
+Then: on Counter/c-1
+  expected [anyOrder(<Added(3)>)]
+  actual   [<Added(2)>]
+
+  ✓ 1 When       Add
+  ✗ 2 Then       Counter/c-1: expected any(Added)
+                              got      Added
+  events so far
+    Counter/c-1: Added

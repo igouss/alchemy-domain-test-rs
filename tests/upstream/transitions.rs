@@ -6,7 +6,7 @@ use super::{Counter, Operator, commands, count_and_clear, counters, rule};
 use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::prelude::*;
 use alchemy_domain_test::prove::Prove;
-use alchemy_domain_test::verify::prover::{ContextValue, Verdict};
+use alchemy_domain_test::prove::{ContextValue, Verdict};
 use alchemy_domain_test::verify::{RuleId, Standing};
 
 /// Mirrors "a transition is proved for the commands that keep it, and

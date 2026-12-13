@@ -77,7 +77,9 @@ use std::fmt;
 use std::marker::PhantomData;
 use std::rc::Rc;
 
-// The dynamic layer's face of stories: `crate::dynamic` exports these.
+// The erased layer's face of stories, which the binding drives.
+#[cfg(feature = "wasm")]
+mod binding;
 pub(crate) mod dialect;
 pub(crate) mod dyn_story;
 pub(crate) mod report;
@@ -365,12 +367,6 @@ impl<R, L, X> Story<R, L, X> {
         steps(self)
     }
 
-    /// Write its reports and its `Display` in another dialect: how values
-    /// are shown, and what the steps a report suggests are called.
-    pub fn dialect(self, dialect: impl Dialect) -> Story<R, L, X> {
-        self.then_do(|steps| steps.dialect(dialect))
-    }
-
     /// Run the story on a driver, in a fresh session of it. Await it on any
     /// executor when the driver or an adapter does real I/O.
     ///
@@ -413,6 +409,6 @@ impl<R, L, X> From<Story<R, L, X>> for DynStory {
 /// The story, written back as its steps: see [`Story`].
 impl<R, L, X> fmt::Display for Story<R, L, X> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        fmt::Display::fmt(&self.steps, f)
+        f.write_str(&self.steps.written())
     }
 }

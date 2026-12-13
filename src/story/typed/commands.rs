@@ -112,11 +112,4 @@ impl Sent<'_> {
     pub fn payload<C: Command>(&self) -> Option<&C> {
         self.payload.downcast_ref()
     }
-
-    /// The command, as the runtime holds it.
-    #[must_use]
-    #[cfg(feature = "wasm")]
-    pub(crate) fn value(&self) -> &Val {
-        self.payload
-    }
 }

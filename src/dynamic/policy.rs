@@ -1,6 +1,6 @@
 //! Policies: "whenever this happens, do that", run after an event commits.
 
-use super::{DeliveryVal, Fault, Tags, Val};
+use super::{Fault, Tags, Val};
 use crate::aggregate::EnvelopeBuf;
 use crate::block::{Name, Origin, StreamRef};
 use crate::resources::Resources;
@@ -13,7 +13,7 @@ use std::rc::Rc;
 
 /// What a policy is given for each event it reacts to.
 #[derive(Clone, Debug)]
-pub struct TriggerVal {
+pub(crate) struct TriggerVal {
     /// The key it got the event under: the source's id, unless the policy
     /// keys it otherwise.
     pub key: String,
@@ -30,33 +30,22 @@ pub struct TriggerVal {
     pub envelope: EnvelopeBuf,
 }
 
-impl TriggerVal {
-    /// The event as it was delivered to the policy's source, before it was keyed.
-    #[must_use]
-    pub fn delivered(&self) -> DeliveryVal<'_> {
-        DeliveryVal {
-            source: &self.source,
-            event: &self.event,
-            state: &self.state,
-            envelope: self.envelope.envelope(),
-        }
-    }
-}
+impl TriggerVal {}
 
 /// A reaction running: it acts through its [`Effects`].
-pub type Reaction = Pin<Box<dyn Future<Output = ()>>>;
+pub(crate) type Reaction = Pin<Box<dyn Future<Output = ()>>>;
 /// A policy as one run holds it: its reaction to a trigger of its source at an index.
-pub type PolicyHandler = Rc<dyn Fn(usize, Effects, TriggerVal) -> Reaction>;
+pub(crate) type PolicyHandler = Rc<dyn Fn(usize, Effects, TriggerVal) -> Reaction>;
 /// Builds a policy's handler for one run, over the run's resources.
-pub type BuildPolicy = Rc<dyn Fn(&mut Resources) -> Result<PolicyHandler, Fault>>;
+pub(crate) type BuildPolicy = Rc<dyn Fn(&mut Resources) -> Result<PolicyHandler, Fault>>;
 /// Whether a policy reacts to an event.
-pub type ReactsTo = Rc<dyn Fn(&Val) -> Result<bool, Fault>>;
+pub(crate) type ReactsTo = Rc<dyn Fn(&Val) -> Result<bool, Fault>>;
 /// The keys (and routes) a trigger goes to.
-pub type TriggerKeys = Rc<dyn Fn(&TriggerVal) -> Result<Vec<To>, Fault>>;
+pub(crate) type TriggerKeys = Rc<dyn Fn(&TriggerVal) -> Result<Vec<To>, Fault>>;
 
 /// One source a policy reacts to: which events, and the keys each goes to.
 #[derive(Clone)]
-pub struct PolicySourceSpec {
+pub(crate) struct PolicySourceSpec {
     pub(crate) origin: Origin,
     /// The Rust type of the source it was lowered from.
     pub(crate) ty: Option<TypeId>,
@@ -76,7 +65,7 @@ impl PolicySourceSpec {
     /// A source it reacts to: every event, keyed by the source's id, unless
     /// said otherwise.
     #[must_use]
-    pub fn new(origin: Origin) -> PolicySourceSpec {
+    pub(crate) fn new(origin: Origin) -> PolicySourceSpec {
         PolicySourceSpec {
             origin,
             ty: None,
@@ -86,18 +75,9 @@ impl PolicySourceSpec {
         }
     }
 
-    /// The events it reacts to, by tag (upstream's policy `on`): each must
-    /// be one its sources emit, or the model is refused. Without it, every
-    /// event `reacts` takes.
-    #[must_use]
-    pub fn on<N: Into<Name>>(mut self, tags: impl IntoIterator<Item = N>) -> PolicySourceSpec {
-        self.on = Tags::of(tags);
-        self
-    }
-
     /// Which of the events it reacts to it takes.
     #[must_use]
-    pub fn reacts(
+    pub(crate) fn reacts(
         mut self,
         reacts: impl Fn(&Val) -> Result<bool, Fault> + 'static,
     ) -> PolicySourceSpec {
@@ -108,7 +88,7 @@ impl PolicySourceSpec {
     /// The keys (and routes) a trigger goes to: triggers for one key run in
     /// order, one at a time.
     #[must_use]
-    pub fn keys(
+    pub(crate) fn keys(
         mut self,
         keys: impl Fn(&TriggerVal) -> Result<Vec<To>, Fault> + 'static,
     ) -> PolicySourceSpec {
@@ -120,7 +100,7 @@ impl PolicySourceSpec {
 /// A policy: its name, the sources it reacts to, and how each run builds
 /// its handler.
 #[derive(Clone)]
-pub struct PolicySpec {
+pub(crate) struct PolicySpec {
     pub(crate) name: Name,
     pub(crate) sources: Vec<PolicySourceSpec>,
     pub(crate) build: BuildPolicy,
@@ -137,23 +117,10 @@ impl std::fmt::Debug for PolicySpec {
 
 impl PolicySpec {
     /// A policy named `name`, whose handler each run builds with `build`.
-    pub fn new(
+    pub(crate) fn new(
         name: impl Into<Name>,
         build: impl Fn(&mut Resources) -> Result<PolicyHandler, Fault> + 'static,
     ) -> PolicySpec {
         PolicySpec { name: name.into(), sources: Vec::new(), build: Rc::new(build) }
-    }
-
-    /// A source it reacts to: its handler is told the source's index.
-    #[must_use]
-    pub fn source(mut self, source: PolicySourceSpec) -> PolicySpec {
-        self.sources.push(source);
-        self
-    }
-
-    /// Its name.
-    #[must_use]
-    pub fn name(&self) -> &Name {
-        &self.name
     }
 }

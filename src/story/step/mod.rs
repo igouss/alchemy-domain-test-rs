@@ -8,7 +8,7 @@ mod revisions;
 
 use crate::aggregate::{Aggregate, Ref};
 use crate::block::{Name, StreamRef};
-use crate::dynamic::{Advance, Key, ServiceKey, StreamSpec, Val};
+use crate::dynamic::{Advance, Key, StreamSpec, Val};
 use crate::message::Exit;
 use crate::model::Services;
 use crate::runtime::RunStatus;
@@ -22,7 +22,7 @@ pub(super) use calls::{Ending, Op, named, shown};
 pub use commands::Sent;
 pub(super) use commands::{CommitGiven, shown_events};
 pub(crate) use commands::{Outcome, Sending};
-pub use reads::Check;
+pub(crate) use reads::Check;
 pub(super) use reads::{CheckEmitted, CheckEntries, CheckResources, Checking, Expectation};
 pub(crate) use reads::{ClientRead, Expecting, QueryExpect, QueryStep, ReadExpect, ReadStep};
 pub use revisions::Quietly;
@@ -69,11 +69,6 @@ pub(crate) struct StreamId {
 impl StreamId {
     pub(super) fn of<A: Aggregate>(instance: &Ref<A>) -> StreamId {
         StreamId { stream: instance.stream(), key: Key::of::<A>(A::NAME) }
-    }
-    /// An instance of an aggregate of a model defined at run time: the
-    /// stream's name names the aggregate.
-    pub(super) fn named(stream: &StreamRef) -> StreamId {
-        StreamId { key: Key::named(stream.origin().name().clone()), stream: stream.clone() }
     }
     /// The aggregate whose instance it is.
     pub(super) fn aggregate(&self) -> &Name {
@@ -204,16 +199,6 @@ pub(crate) enum Step {
         /// The `then`s after it see nothing of it (upstream's `quietly`).
         quietly: bool,
     },
-    /// A service provided by its name to every step after it, beside those
-    /// provided before (`.provide("name", value)`).
-    Provide {
-        /// The service's name.
-        service: Name,
-        /// Each service it provides, under its key.
-        services: Services,
-        /// What it provides, as the story writes it.
-        shown: String,
-    },
     /// A check of what the system holds, named, that reads it through a probe.
     Holds {
         name: Name,
@@ -229,22 +214,26 @@ pub(crate) enum Step {
         /// Holds the run's resources against the step: why it does not pass.
         check: Rc<CheckResources>,
     },
-    ProvideWith {
-        service: Name,
-        key: ServiceKey,
-        make: Provider,
-    },
     /// What a story carries from here on, instead of what it carried before:
     /// what a typed story's type says ([`Story::provide`](crate::story::Story::provide)),
     /// whose steps take what they declare of it as they are written, or the
-    /// values a driver's verification sends with from here on.
+    /// values a driver's verification sends with from here on. Or a service
+    /// a story defined at run time provides by its name to every step after
+    /// it, beside those provided before (`.provide("name", value)`).
     Carry {
+        /// The carrier, or the service's name.
         carrier: Name,
         /// What it gives a step that declares nothing, provided.
         contexts: Services,
         /// The value, as the story writes it; none for one `provide_with`
         /// computes at each `when`.
         shown: Option<String>,
+        /// Whether it lies beside what was provided before, as a service
+        /// provided by its name does, rather than replacing it.
+        beside: bool,
+        /// A service provided by its name that is computed at each `when`:
+        /// its key, and what computes it.
+        computed: Option<(Key, Provider)>,
     },
 }
 
@@ -275,6 +264,11 @@ impl Carried {
 }
 
 impl Step {
+    /// What a story carries from here on, instead of what it carried before.
+    pub(crate) fn carry(carrier: Name, contexts: Services, shown: Option<String>) -> Step {
+        Step::Carry { carrier, contexts, shown, beside: false, computed: None }
+    }
+
     pub(crate) fn kind(&self) -> StepKind {
         match self {
             Step::Given { .. } => StepKind::Given,
@@ -301,9 +295,7 @@ impl Step {
                 Revising::Rewrite => StepKind::Rewrite,
                 Revising::Compact => StepKind::Compact,
             },
-            Step::Provide { .. } | Step::ProvideWith { .. } | Step::Carry { .. } => {
-                StepKind::Provide
-            }
+            Step::Carry { .. } => StepKind::Provide,
             Step::Resource { .. } => StepKind::Resource,
             Step::Holds { .. } => StepKind::Holds,
         }
@@ -320,7 +312,6 @@ impl Step {
                 | Step::Query(_)
                 | Step::Clock { .. }
                 | Step::Advance { .. }
-                | Step::Provide { .. }
                 | Step::Carry { shown: Some(_), .. }
                 | Step::Holds { .. }
         )
@@ -396,12 +387,10 @@ impl Step {
                 format!("{saga} {key:?}: {signal} = {}", brief(value))
             }
             Step::Saga { saga, key, status, .. } => format!("{saga} {key:?}: {status}"),
-            Step::Provide { service, .. }
-            | Step::Carry { carrier: service, shown: Some(_), .. } => service.to_string(),
+            Step::Carry { carrier, shown: Some(_), .. } => carrier.to_string(),
             Step::Resource { resource, .. } => resource.to_string(),
-            Step::ProvideWith { service, .. }
-            | Step::Carry { carrier: service, shown: None, .. } => {
-                format!("{service} = (computed at each when)")
+            Step::Carry { carrier, shown: None, .. } => {
+                format!("{carrier} = (computed at each when)")
             }
             Step::Holds { name, .. } => name.to_string(),
         }

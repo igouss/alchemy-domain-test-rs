@@ -162,11 +162,10 @@ pub(crate) mod sealed {
             services: &'a Services,
         ) -> DriverFuture<'a, Exit<Val, Val>>;
 
-        /// The request contexts the command `command` declares, when the driver
-        /// knows its commands' types: a [driver verification](crate::verify::OfDriver)
-        /// sends each act with each value given of each. `None`: it sends every
-        /// command with every value given, the last of a type winning.
-        fn declares(&self, command: &Key) -> Option<Vec<ContextKey>>;
+        /// The request contexts the command `command` declares: a
+        /// [driver verification](crate::verify::OfDriver) sends each act with each value given
+        /// of each.
+        fn declares(&self, command: &Key) -> Vec<ContextKey>;
 
         /// Set the session's clock to `at`, and let what falls due by then run.
         ///

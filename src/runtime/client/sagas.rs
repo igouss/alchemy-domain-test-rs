@@ -42,11 +42,13 @@ pub(crate) fn start(rt: &Shared, starting: Starting<'_>) {
     // The run's flow: its starter's, or one named after the run's key
     // (upstream's `cause?.correlationId ?? executionId`).
     let correlation = correlation.unwrap_or_else(|| run.key.as_str().into());
+    let within =
+        Within { span: None, host: None, cause: parent, correlation: Some(correlation.clone()) };
     // A handler that observes its runs records their spans itself.
     let span = if model.sagas[at].observes_runs {
         None
     } else {
-        run_span(telemetry, &run, &correlation, parent.clone())
+        run_span(telemetry, &run, &correlation, within.cause.clone())
     };
     let id_base = base.clone();
     let handler = handlers.sagas[at].clone();
@@ -56,13 +58,7 @@ pub(crate) fn start(rt: &Shared, starting: Starting<'_>) {
         TaskKey::Saga(run.clone()),
         span.clone(),
         Box::new(move |rt: &Shared| {
-            let within = Within {
-                span: span.and_then(|span| span.active()),
-                host: None,
-                #[cfg(any(test, feature = "wasm"))]
-                cause: parent,
-                correlation: Some(correlation),
-            };
+            let within = Within { span: span.and_then(|span| span.active()), ..within };
             let key = run.key.clone();
             let run = Rc::new(ActiveRun::new(run));
             let cx =

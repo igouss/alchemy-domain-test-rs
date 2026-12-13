@@ -78,7 +78,6 @@ impl Inner {
                     let within = Within {
                         span: within.and_then(|span| span.active()),
                         host: None,
-                        #[cfg(any(test, feature = "wasm"))]
                         cause: None,
                         correlation: Some(correlation),
                     };

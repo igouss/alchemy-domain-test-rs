@@ -3,7 +3,7 @@
 use crate::block::Name;
 use crate::dynamic::{Key, Val};
 use crate::runtime::RunStatus;
-use crate::saga::{SagaExpected, saga_status_val};
+use crate::saga::SagaExpected;
 use crate::story::Step;
 use std::fmt::Debug;
 use std::rc::Rc;
@@ -11,23 +11,6 @@ use std::rc::Rc;
 use super::DynStory;
 
 impl DynStory {
-    /// Start a saga run from outside the model (a policy starts the ones the
-    /// model's events cause).
-    pub fn start(self, saga: impl Into<Name>, key: &str, input: Val) -> Self {
-        self.step(Step::Start { saga: Key::named(saga), key: key.to_string(), input })
-    }
-
-    /// Complete a signal a saga run waits on, then let it run.
-    pub fn signal(
-        self,
-        saga: impl Into<Name>,
-        key: &str,
-        signal: impl Into<Name>,
-        value: Val,
-    ) -> Self {
-        self.signal_on(Key::named(saga), key, signal.into(), value)
-    }
-
     pub(in crate::story) fn signal_on(
         self,
         saga: Key,
@@ -36,31 +19,6 @@ impl DynStory {
         value: Val,
     ) -> Self {
         self.step(Step::Signal { saga, key: key.to_string(), signal, value })
-    }
-
-    /// Check where a saga run is: a [`SagaStatus`](crate::saga::SagaStatus), or [`SagaExpected::Died`]
-    /// for a death with any defect. A run that dies fails the story unless a
-    /// step asserts its death.
-    pub fn saga(
-        self,
-        saga: impl Into<Name>,
-        key: &str,
-        expected: impl Into<SagaExpected<Val, Val>>,
-    ) -> Self {
-        self.saga_on(Key::named(saga), key, expected.into())
-    }
-
-    pub(in crate::story) fn saga_on(
-        self,
-        saga: Key,
-        key: &str,
-        expected: SagaExpected<Val, Val>,
-    ) -> Self {
-        let shown = expected.clone();
-        self.saga_check(saga, key, &shown, move |run| {
-            let actual = saga_status_val(run);
-            if expected.matches(&actual) { Ok(()) } else { Err(format!("{actual:?}")) }
-        })
     }
 
     /// A `saga` step: `check` says where the run is (as the report shows

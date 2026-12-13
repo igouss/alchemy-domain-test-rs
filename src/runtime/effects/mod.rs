@@ -1,14 +1,14 @@
 //! What a policy or a saga acts through: [`Effects`], in a file per family
 //! of effects.
 
+#[cfg(feature = "wasm")]
+mod binding;
 mod calls;
 mod commands;
 mod sagas;
 
 pub(crate) use sagas::ActiveRun;
 
-#[cfg(any(test, feature = "wasm"))]
-use crate::dynamic::RunCause;
 use crate::dynamic::{Key, Val};
 use crate::message::{Defect, Message};
 use crate::model::{ModelDef, NotInModel, Services};
@@ -104,7 +104,6 @@ pub(crate) struct Within {
     /// ([`Effects::in_span`]): what is started from here continues it instead.
     pub host: Option<SpanContext>,
     /// In a saga run: the span that started it, which the run's span links to.
-    #[cfg(any(test, feature = "wasm"))]
     pub cause: Option<SpanContext>,
     /// The correlation id of what it reacts to, or of the run; `None`: each
     /// command it sends starts a flow of its own.
@@ -154,20 +153,6 @@ impl Effects {
         let mut effects = self.clone();
         effects.within.host = Some(span);
         effects
-    }
-
-    /// In a saga run's handler: what started the run (its flow, and the span
-    /// it was started in), for a handler that observes its runs
-    /// ([`SagaSpec::observes_runs`](crate::dynamic::SagaSpec::observes_runs))
-    /// to trace it with. `None` outside a saga run.
-    #[must_use]
-    #[cfg(any(test, feature = "wasm"))]
-    pub(crate) fn run_cause(&self) -> Option<RunCause> {
-        self.run.as_ref()?;
-        Some(RunCause {
-            correlation_id: self.within.correlation.as_deref()?.to_string(),
-            trace: self.within.cause.clone(),
-        })
     }
 
     /// The flow what it sends belongs to: the one it acts in, or the command's own.

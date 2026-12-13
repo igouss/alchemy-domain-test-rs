@@ -12,7 +12,7 @@ use std::time::Duration;
 /// of its own that is code through them. The lines paste into a
 /// `#[test] #[story]` fn, which runs them once a driver is added: values are
 /// as they are written (their `Debug` forms, which a `#[story]` reads as
-/// written, a time its quoted text; a dynamic story's each a `Val::new(..)`),
+/// written, and a time its quoted text),
 /// and what only code can say (the state a history has to reach, a death, a
 /// check) is a comment.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -23,13 +23,6 @@ pub enum ScriptStep {
     FromState(String),
     /// `.provide(value)`
     Provide(String),
-    /// `.provide("name", value)`: a service provided under a name.
-    ProvideNamed {
-        /// The name it is provided under.
-        name: String,
-        /// The service, as it is written.
-        value: String,
-    },
     /// `.when(command)`
     When(String),
     /// `.when_as("id", command)`: a command sent under an id the story names.
@@ -53,11 +46,8 @@ pub enum ScriptStep {
     /// `.query(AccountTotal, input, answer)` and the other query steps, each named for what it
     /// expects and whether it reads a page.
     Query {
-        /// The query: its type, or its name in a dynamic story (`.query("Total", ..)`).
+        /// The query's type.
         query: String,
-        /// Whether the story is dynamic: its query is named, it always reads a page, and what it
-        /// expects is a `Check` of each value.
-        dynamic: bool,
         /// The query's input, as it is written.
         input: String,
         /// The page it reads, if it reads one.
@@ -69,10 +59,6 @@ pub enum ScriptStep {
     ClockText(String),
     /// `.advance(Duration::from_secs(90))`
     Advance(Duration),
-    /// `.advance(Advance::Back(Duration::from_millis(1500)))`: a dynamic story's step back.
-    AdvanceBack(Duration),
-    /// `.advance(Advance::Invalid("text"))`: a dynamic story's advance by text that is no duration.
-    AdvanceText(String),
     /// `.holds("name", /* the check */)`: a check only code can say.
     Holds(String),
     /// `.holds_as_provided("name", /* the check */)`: a check whose probe
@@ -139,7 +125,6 @@ impl fmt::Display for ScriptStep {
             ScriptStep::Clock(at) => write!(f, ".clock({at:?})"),
             ScriptStep::FromState(state) => write!(f, "// from {state}, a state the rules allow"),
             ScriptStep::Provide(value) => write!(f, ".provide({value})"),
-            ScriptStep::ProvideNamed { name, value } => write!(f, ".provide({name:?}, {value})"),
             ScriptStep::When(command) => write!(f, ".when({command})"),
             ScriptStep::WhenAs { id, command } => write!(f, ".when_as({id:?}, {command})"),
             ScriptStep::Rejected { command, rejection } => {
@@ -147,13 +132,11 @@ impl fmt::Display for ScriptStep {
             }
             ScriptStep::Rejection(rejection) => write!(f, ".rejected({rejection})"),
             ScriptStep::Replied(reply) => write!(f, ".replied({reply})"),
-            ScriptStep::Query { query: name, dynamic, input, page, expects } => {
-                query(f, name, *dynamic, input, page.as_ref(), expects)
+            ScriptStep::Query { query: name, input, page, expects } => {
+                query(f, name, input, page.as_ref(), expects)
             }
             ScriptStep::ClockText(text) => write!(f, ".clock({text:?})"),
             ScriptStep::Advance(by) => write!(f, ".advance({})", duration(*by)),
-            ScriptStep::AdvanceBack(by) => write!(f, ".advance(Advance::Back({}))", duration(*by)),
-            ScriptStep::AdvanceText(text) => write!(f, ".advance(Advance::Invalid({text:?}))"),
             ScriptStep::Holds(name) => write!(f, ".holds({name:?}, /* the check */)"),
             ScriptStep::HoldsAsProvided(name) => {
                 write!(f, ".holds_as_provided({name:?}, /* the check */)")
@@ -205,36 +188,29 @@ pub enum Expects {
 }
 
 /// A query step, as it is written: `.method(Query, input, page, expected)`, the query named
-/// by its type, or quoted in a dynamic story.
+/// by its type.
 fn query(
     f: &mut fmt::Formatter<'_>,
     name: &str,
-    dynamic: bool,
     input: &str,
     page: Option<&PageOptions>,
     expects: &Expects,
 ) -> fmt::Result {
-    let page = page.cloned().or_else(|| dynamic.then(PageOptions::new));
-    let paged = page.is_some() && !dynamic;
-    let expected = |value: &Option<String>| match value {
-        None => "/* a check */".to_string(),
-        Some(value) if dynamic => format!("Check::equals({value})"),
-        Some(value) => value.clone(),
-    };
+    let paged = page.is_some();
+    let expected =
+        |value: &Option<String>| value.clone().unwrap_or_else(|| "/* a check */".to_string());
     let (method, last) = match expects {
         Expects::Answer(value) => {
             (if paged { "query_page" } else { "query" }.to_string(), Some(expected(value)))
         }
         Expects::Rows { row, rows } => {
             let rows: Vec<String> = rows.iter().map(expected).collect();
-            let rows = if rows.is_empty() && !dynamic {
+            let rows = if rows.is_empty() {
                 format!("[] as [{row}; 0]")
             } else {
                 format!("[{}]", rows.join(", "))
             };
-            let method =
-                if dynamic { format!("query_rows::<{row}>") } else { "query_rows".to_string() };
-            (method, Some(rows))
+            ("query_rows".to_string(), Some(rows))
         }
         Expects::Holds => {
             (if paged { "query_page_is" } else { "query_is" }.to_string(), Some(expected(&None)))
@@ -243,11 +219,7 @@ fn query(
             (if paged { "query_page_rejected" } else { "query_rejected" }.to_string(), None)
         }
     };
-    if dynamic {
-        write!(f, ".{method}({name:?}, {input}")?;
-    } else {
-        write!(f, ".{method}({name}, {input}")?;
-    }
+    write!(f, ".{method}({name}, {input}")?;
     if let Some(page) = page {
         write!(f, ", PageOptions::new()")?;
         if let Some(after) = &page.after {

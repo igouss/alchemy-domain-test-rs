@@ -1,7 +1,8 @@
 //! Steps about commands: `Given` history, `When` and `Then`.
 
 use super::instance;
-use crate::dynamic::{DynStory, Val};
+use crate::dynamic::Val;
+use crate::story::DynStory;
 use crate::story::Expected;
 use crate::wasm::def::ModelDef;
 use crate::wasm::js::{self, get, invalid};

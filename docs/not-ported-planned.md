@@ -5,7 +5,7 @@ Up: [What is not ported](what-is-not-ported.md)
 What upstream has, checked at its HEAD, that would make a DDD test better and is not ported yet, in the order it
 is planned: what runs first, then `Verify`, then the prover. Each is a feature to build, not a shortcut taken
 in what is ported. The prover's are also in
-[prove/docs/short-of-upstreams-prover.md](../prove/docs/short-of-upstreams-prover.md).
+[docs/prover/short-of-upstreams-prover.md](prover/short-of-upstreams-prover.md).
 
 Each section is a step of the plan, named in its heading before the colon. `cargo xtask gates full` counts the
 cases each step holds (xtask/README.md, the `traced` check).
@@ -107,7 +107,7 @@ An aggregate's invariants and transitions are proved (see [Proving an aggregate'
 decisions: upstream's `Prove.decision` proves that a decision keeps the rules of every aggregate it reads, and
 its own. A decision's command is checked by the search like any other, its own `transitions` are checked on
 every step that records (`Unproved::Decision`), and an aggregate a decision reads keeps its rules unproved
-(`Gap::Decision`). [`prove/README.md`](../prove/README.md) says what porting it takes.
+(`Gap::Decision`). [The prover](the-prover.md) says what porting it takes.
 
 ### P10: Rewrites and compactions proved
 

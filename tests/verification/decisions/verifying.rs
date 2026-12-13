@@ -4,7 +4,7 @@
 use super::{Deposit, TransferMoney, in_memory, transfer};
 use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::prelude::*;
-use alchemy_domain_test::verify::prover::Unproved;
+use alchemy_domain_test::verify::Unproved;
 use alchemy_domain_test::verify::{LockMode, NotVerified, Report, RuleId, RuleKind, Standing};
 use std::path::Path;
 

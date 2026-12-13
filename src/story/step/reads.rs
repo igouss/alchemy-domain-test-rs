@@ -16,7 +16,7 @@ use super::{Shown, clip, summarize};
 /// answer, an emitted event, a row, a call's arguments): a value it equals,
 /// a pattern it matches (which the report shows), or a check it passes.
 #[derive(Clone)]
-pub struct Check(pub(in crate::story) Checking);
+pub(crate) struct Check(pub(in crate::story) Checking);
 
 impl std::fmt::Debug for Check {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -64,25 +64,12 @@ const PASSES_CHECK: &str = "a value that passes the check";
 impl Check {
     /// The value equals `expected`: of its type, and `==`.
     #[must_use]
-    pub fn equals(expected: Val) -> Check {
+    pub(crate) fn equals(expected: Val) -> Check {
         let shown = expected.clone();
         Check(Checking::Matches {
             expected: Expectation::Value(shown),
             matches: Rc::new(move |actual: &Val| *actual == expected),
         })
-    }
-
-    /// The value passes `matches`, a pattern the report shows as the
-    /// dialect writes `shown`.
-    #[must_use]
-    pub fn matching(shown: Val, matches: impl Fn(&Val) -> bool + 'static) -> Check {
-        Check(Checking::Matches { expected: Expectation::Value(shown), matches: Rc::new(matches) })
-    }
-
-    /// The value passes `holds`: the report says only that it does not.
-    #[must_use]
-    pub fn holds(holds: impl Fn(&Val) -> bool + 'static) -> Check {
-        Check(Checking::Holds(Rc::new(holds)))
     }
 
     /// Whether `actual` passes.

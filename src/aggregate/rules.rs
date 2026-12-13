@@ -2,7 +2,7 @@
 //! command may do ([`Transition`]), read over the [`Step`] it took.
 
 use super::{Aggregate, Command};
-use crate::dynamic::ServiceKey;
+use crate::dynamic::Key;
 use crate::model::{Services, Written};
 use std::any::{Any, TypeId};
 use std::borrow::Cow;
@@ -122,7 +122,7 @@ impl<'a, A: Aggregate> Step<'a, A> {
     /// [`Cx::context`](super::Cx::context).
     #[must_use]
     pub fn get<T: 'static>(&self) -> Option<&'a T> {
-        self.taken.service(&ServiceKey::of::<T>())?.downcast_ref()
+        self.taken.service(&Key::service::<T>())?.downcast_ref()
     }
 }
 
@@ -146,7 +146,7 @@ pub(crate) trait StepInputs<E> {
     fn events(&self) -> &[E];
 
     /// The service the command was sent with under `key`, if any.
-    fn service(&self, key: &ServiceKey) -> Option<&dyn Any>;
+    fn service(&self, key: &Key) -> Option<&dyn Any>;
 }
 
 /// What a step was taken with: the command, the events it recorded and the
@@ -169,7 +169,7 @@ impl<E> StepInputs<E> for Taken<'_, E> {
         self.events
     }
 
-    fn service(&self, key: &ServiceKey) -> Option<&dyn Any> {
+    fn service(&self, key: &Key) -> Option<&dyn Any> {
         self.services.service(key)
     }
 }

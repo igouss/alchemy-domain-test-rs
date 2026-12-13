@@ -60,7 +60,7 @@ impl<R, L, X> Story<R, L, X> {
     /// Move the clock forward by a duration, and let what falls due by then
     /// run. A driver that does not control its clock fails the step.
     pub fn advance(self, by: Duration) -> Story<R, L, X> {
-        self.then_do(|steps| steps.advance(Advance::By(by)))
+        self.then_do(|steps| steps.advance(Advance::from(by)))
     }
 
     /// Shred a subject's key in the story's vault (upstream's `Story.shred`):
@@ -117,7 +117,7 @@ impl<R, L, X> Story<R, L, X> {
         let carrier = Rc::new(carrier);
         let shown = format!("{carrier:?}");
         let contexts = carrier.clone().contexts(Services::default());
-        let carry = Step::Carry { carrier: carrier_name::<T>(), contexts, shown: Some(shown) };
+        let carry = Step::carry(carrier_name::<T>(), contexts, Some(shown));
         Story {
             steps: self.steps.step(carry),
             carried: Carrying::Value(carrier),
@@ -147,8 +147,7 @@ impl<R, L, X> Story<R, L, X> {
         make: impl Fn(&Sent<'_>) -> Result<T, String> + 'static,
     ) -> Story<WhiteBox, L, Computed<T>> {
         let carrier = carrier_name::<T>();
-        let carry =
-            Step::Carry { carrier: carrier.clone(), contexts: Services::default(), shown: None };
+        let carry = Step::carry(carrier.clone(), Services::default(), None);
         let make = Rc::new(move |sent: &Sent<'_>| {
             make(sent)
                 .map(Computed)

@@ -3,9 +3,9 @@
 
 use super::prover::{Add, Count, dying, stub, verify};
 use crate::prelude::*;
+use crate::prove::{Counterexample, Death, Verdict};
 use crate::snapshot::assert_snapshot;
 use crate::story::ScriptStep;
-use crate::verify::prover::{Counterexample, Death, Verdict};
 use crate::verify::*;
 use alchemy_domain_derive::story;
 
@@ -38,7 +38,7 @@ fn overflow() -> Death {
 #[test]
 #[story]
 fn a_command_that_dies_is_shown_and_does_not_fail_the_verification_by_default() {
-    let report = verify().prove(dying(overflow())).run().unwrap_or_else(|not| panic!("{not}"));
+    let report = verify().proved_by(dying(overflow())).run().unwrap_or_else(|not| panic!("{not}"));
     // As upstream's Verify: the rule stands as proved, and the death is shown with its story.
     assert_eq!(report.rules[0].standing, Standing::Proved);
     let shown = report.to_string();
@@ -51,12 +51,15 @@ fn a_command_that_dies_is_shown_and_does_not_fail_the_verification_by_default() 
 #[test]
 #[story]
 fn a_command_that_dies_fails_the_verification_when_deaths_fail_it() {
-    let not =
-        verify().prove(dying(overflow())).deaths(Deaths::Fail).run().expect_err("a death fails it");
+    let not = verify()
+        .proved_by(dying(overflow()))
+        .deaths(Deaths::Fail)
+        .run()
+        .expect_err("a death fails it");
     assert_snapshot!("a_command_that_dies_fails_the_verification_when_deaths_fail_it", not.message);
     // A proof with no death passes either way.
     verify()
-        .prove(stub(Verdict::Proved))
+        .proved_by(stub(Verdict::Proved))
         .deaths(Deaths::Fail)
         .run()
         .unwrap_or_else(|not| panic!("{not}"));
