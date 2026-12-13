@@ -5,10 +5,11 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
+readme = "README.md"
 documentation = "https://docs.rs/alchemy-domain-derive"
 keywords = ["ddd", "event-sourcing", "derive", "testing"]
 categories = ["development-tools::testing", "development-tools::procedural-macro-helpers"]
-include = ["/src/**", "/Cargo.toml", "/LICENSE"]
+include = ["/src/**", "/Cargo.toml", "/README.md", "/LICENSE"]
 
 [lib]
 proc-macro = true

@@ -21,7 +21,7 @@
 //!
 //! An account, a story of it and its verification:
 //!
-//! ```
+//! ```rust test_harness
 //! use alchemy_domain_test::prelude::*;
 //! use std::convert::Infallible;
 //!
@@ -83,7 +83,8 @@
 //!     Model::builder("Bank").aggregate(Account).build()
 //! }
 //!
-//! #[story]   // with #[test] over it, a test; `#[story]` writes "a-1" as the String its field is
+//! #[test]
+//! #[story]   // writes "a-1" as the String its field is
 //! fn withdraws_no_more_than_was_deposited() -> Result<(), DefinitionError> {
 //!     let account = Account::at("a-1");
 //!     Story::new()
@@ -96,6 +97,7 @@
 //!     Ok(())
 //! }
 //!
+//! #[test]
 //! #[story]
 //! fn is_never_overdrawn() -> Result<(), DefinitionError> {
 //!     Verify::new(&InMemory::new(bank()?))
@@ -103,30 +105,12 @@
 //!         .check();   // panics with the shortest story that breaks a rule, if one does
 //!     Ok(())
 //! }
-//! # withdraws_no_more_than_was_deposited()?;
-//! # is_never_overdrawn()?;
-//! # Ok::<(), DefinitionError>(())
 //! ```
 //!
 //! # Guides
 //!
-//! The guides say why the pieces are as they are, and how they fit. They are in
-//! the repository's `docs/` and in the package:
-//!
-//! - stories, the orders of concurrent work they run, what a failure prints:
-//!   `docs/stories.md`
-//! - rules and what `Verify` searches: `docs/rules.md`; proving them:
-//!   `docs/proving-rules.md`
-//! - policies, sagas and external systems; views; decisions; projections and
-//!   streams; queries; rewrites and compactions; sealed values: the guide of
-//!   each name in `docs/`
-//! - a model outside a story, driven by its embedder:
-//!   `docs/running-a-model-outside-a-story.md`
-//! - systems that are not event-sourced, and verifying a driver:
-//!   `docs/systems-that-are-not-event-sourced.md`
-//! - telemetry: `docs/telemetry.md`
-//! - how this port differs from upstream: `docs/what-is-not-ported.md`,
-//!   `docs/beyond-upstream.md`
+//! The guides say why the pieces are as they are, and how they fit: the
+//! README lists them, in the package's `docs/`.
 
 #![cfg_attr(docsrs, feature(doc_cfg))]
 

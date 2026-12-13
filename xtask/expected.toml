@@ -109,11 +109,12 @@ xtask = 561
 # passes, and the gate says to lower its pin.
 [guides]
 "CONTRIBUTING.md" = 4517
-"README.md" = 9337
+"README.md" = 6820
 "conformance/README.md" = 3594
 "conformance/docs/how-it-is-wired.md" = 3030
 "conformance/docs/how-the-shim-works.md" = 4597
 "conformance/docs/what-runs.md" = 2467
+"derive/README.md" = 284
 "docs/beyond-upstream.md" = 1918
 "docs/conventions.md" = 3581
 "docs/decisions.md" = 4915
