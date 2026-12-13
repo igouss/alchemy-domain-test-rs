@@ -27,7 +27,6 @@ impl AggregateSpec {
         self
     }
 
-    /// A command it decides.
     #[must_use]
     pub(crate) fn command(mut self, command: CommandSpec) -> AggregateSpec {
         self.commands.push(command);

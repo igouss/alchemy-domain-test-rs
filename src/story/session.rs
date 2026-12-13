@@ -13,7 +13,6 @@ use super::{
     Step, StepFailed, StoryFailure, check_holds, failing, step_reports, with_carried,
 };
 
-/// Run a story's steps in a fresh session of the driver: how it failed, if it did.
 pub(crate) async fn run_session<D: Driver>(
     story: &DynStory,
     driver: &D,
@@ -36,14 +35,12 @@ pub(crate) async fn run_session<D: Driver>(
     })
 }
 
-/// What the steps of one run share.
 struct SessionRun<'a, D: Driver> {
     driver: &'a D,
     session: D::Session,
     story: &'a DynStory,
     /// The services provided so far, given to every command and query.
     services: Services,
-    /// What the last command or query answered, for the steps after it to assert.
     replies: Replies,
 }
 

@@ -1,6 +1,3 @@
-//! A tracer and a meter in memory, for a test to assert what a story
-//! recorded: [`Recorder`].
-
 use super::{
     AttributeKey, AttributeValue, Attributes, Counter, DomainAttribute, Histogram, Link, Meter,
     MetricAttributes, SpanContext, SpanExit, SpanId, SpanKind, SpanName, SpanStart, TraceId,
@@ -14,7 +11,9 @@ use std::rc::Rc;
 /// A [`Tracer`] and a [`Meter`] that keep everything in memory: every span
 /// in the order it started, every counter and every histogram observation.
 /// Cheap to clone, and every clone shares what it recorded, so a test keeps
-/// one and gives the story another:
+/// one and gives the story another.
+///
+/// # Examples
 ///
 /// ```
 /// # use alchemy_domain_test::prelude::*;
@@ -58,6 +57,7 @@ struct Recording {
 }
 
 /// A span as a [`Recorder`] holds it.
+/// See [`Recorder`'s example](crate::telemetry::Recorder#examples).
 #[derive(Clone, Debug, PartialEq)]
 pub struct RecordedSpan {
     /// What it stands for, as upstream names it: `Domain.decide Wallet.Debit`.
@@ -96,6 +96,7 @@ impl RecordedSpan {
 }
 
 /// An event a span recorded: a committed event, by its tag.
+/// See [`Recorder`'s example](crate::telemetry::Recorder#examples).
 #[derive(Clone, Debug, PartialEq)]
 pub struct SpanEvent {
     /// The committed event's tag.
@@ -107,6 +108,7 @@ pub struct SpanEvent {
 }
 
 /// Whether a span is still open, or how it ended.
+/// See [`Recorder`'s example](crate::telemetry::Recorder#examples).
 #[derive(Clone, Debug, PartialEq)]
 pub enum SpanStatus {
     /// The span has not ended yet.
@@ -120,8 +122,8 @@ pub enum SpanStatus {
     },
 }
 
-/// Not exactly one span of a name: the name asked for and the names of the
-/// spans found under it, or of every span when none was.
+/// Not exactly one span of a name.
+/// See [`Recorder`'s example](crate::telemetry::Recorder#examples).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NotOne {
     /// The span name asked for: `Domain.decide Wallet.Debit`.
@@ -234,7 +236,6 @@ impl Recorder {
         self.0.borrow().histograms.clone()
     }
 
-    /// Apply a change to the open span `span` names.
     fn open(&self, span: &SpanContext, change: impl FnOnce(&mut RecordedSpan)) {
         let mut recording = self.0.borrow_mut();
         if let Some(found) =
@@ -245,7 +246,6 @@ impl Recorder {
     }
 }
 
-/// Whether a metric update's attributes are exactly these, in any order.
 fn same(set: &MetricAttributes, attributes: &[(DomainAttribute, &str)]) -> bool {
     set.len() == attributes.len()
         && attributes.iter().all(|(key, value)| set.iter().any(|(k, v)| k == key && v == value))
@@ -299,7 +299,6 @@ impl Tracer for Recorder {
     }
 }
 
-/// Set an attribute: in its place when its key is set already, as a map keeps it.
 fn set(attributes: &mut Attributes, key: AttributeKey, value: AttributeValue) {
     match attributes.iter_mut().find(|(set, _)| *set == key) {
         Some((_, old)) => *old = value,

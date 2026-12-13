@@ -17,9 +17,8 @@ use std::rc::Rc;
 
 use super::{Delivery, DeliveryId, by_key, keyed};
 
-/// One input a projection was given: the projection and its source (by
-/// their places in the model), the key and route, its position in the key's
-/// input log, and the delivery itself.
+/// One input a projection was given; `projection` and `source` are places
+/// in the model.
 #[derive(Clone)]
 pub(crate) struct Logged {
     pub projection: usize,
@@ -42,8 +41,7 @@ pub(crate) struct Revision {
     pub after: Option<Delivery>,
 }
 
-/// One route of a revision: the key was given the event on it before and
-/// is now, only before, or only now.
+/// One route of a revision.
 pub(crate) enum RouteChange {
     Kept(Option<Name>),
     Removed(Option<Name>),

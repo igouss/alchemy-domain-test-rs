@@ -16,11 +16,9 @@ use std::rc::Rc;
 use super::search::Picker;
 use super::trace::Did;
 
-/// Each value given of each request context, by its type.
 #[derive(Default)]
 pub(super) struct Contexts(Vec<Candidates>);
 
-/// The values one request context is tried with.
 struct Candidates {
     key: Key,
     name: &'static str,
@@ -35,7 +33,6 @@ pub(super) type Pick = (usize, usize);
 pub(super) type Declared<'a> = (&'a Name, &'a [ContextKey]);
 
 impl Contexts {
-    /// One more value to try a context of type `T` with.
     pub(super) fn add<T: RequestContext>(&mut self, value: T) {
         let key = Key::service::<T>();
         let value = Rc::new(value);
@@ -47,7 +44,6 @@ impl Contexts {
         }
     }
 
-    /// Each request context a command given declares that no value is given of.
     pub(super) fn unprovided(&self, commands: &[Declared<'_>]) -> Vec<String> {
         let mut unprovided: Vec<String> = Vec::new();
         for (command, declared) in commands {
@@ -64,7 +60,6 @@ impl Contexts {
         unprovided
     }
 
-    /// Each context given that no command given declares.
     pub(super) fn undeclared(&self, commands: &[Declared<'_>]) -> Vec<String> {
         let declared = |candidates: &Candidates| {
             (commands.iter().flat_map(|(_, declared)| declared.iter()))
@@ -80,8 +75,7 @@ impl Contexts {
             .collect()
     }
 
-    /// Each context given more than once that no command given declares:
-    /// a driver's verification tries only a declared context with each value.
+    /// A driver's verification tries only a declared context with each value.
     pub(super) fn repeated(&self, commands: &[Declared<'_>]) -> Vec<String> {
         let declared = |candidates: &Candidates| {
             (commands.iter().flat_map(|(_, declared)| declared.iter()))
@@ -123,8 +117,6 @@ impl Contexts {
         self.services(&picked)
     }
 
-    /// Every way to send a command that declares `declared`: one value of
-    /// each, picked among those given.
     pub(super) fn ways(&self, declared: &[ContextKey]) -> Vec<Vec<Pick>> {
         let mut ways = vec![Vec::new()];
         for at in declared.iter().filter_map(|context| self.at(context)) {
@@ -138,12 +130,11 @@ impl Contexts {
         ways
     }
 
-    /// The first value given of each context.
     pub(super) fn firsts(&self) -> Vec<Pick> {
         (0..self.0.len()).map(|at| (at, 0)).collect()
     }
 
-    /// The services the values `picked` make: of a context picked twice, the later.
+    /// Of a context picked twice, the later.
     pub(super) fn services(&self, picked: &[Pick]) -> Services {
         let mut services = Services::default();
         for &(at, value) in picked {
@@ -158,7 +149,6 @@ impl Contexts {
         ScriptStep::Provide(self.shown(picked))
     }
 
-    /// The values `picked`, as a story provides them: one alone, or several as their tuple.
     fn shown(&self, picked: &[Pick]) -> String {
         let values: Vec<String> = (picked.iter())
             .map(|&(at, value)| format!("{:?}", self.0[at].values[value].1))

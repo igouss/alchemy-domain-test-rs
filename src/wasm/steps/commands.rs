@@ -1,4 +1,4 @@
-//! Steps about commands: `Given` history, `When` and `Then`.
+//! Steps about commands.
 
 use super::instance;
 use crate::dynamic::Val;

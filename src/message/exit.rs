@@ -1,5 +1,3 @@
-//! How a handler or a call ends: an [`Exit`], whose `Die` holds a [`Defect`].
-
 use crate::Message;
 use crate::dynamic::Val;
 use std::any::Any;
@@ -9,7 +7,8 @@ use std::sync::Arc;
 /// What a task, a call or a handler died with: a defect, said in words
 /// (upstream's `String(defect)`), and the value it died with, when it died
 /// with one (upstream's defect itself). It kills the policy's reaction or the
-/// saga run it reaches; a saga run's status keeps it.
+/// saga run it reaches; a saga run's status keeps it. Two are equal when they
+/// say the same. See [`Exit`'s example](crate::Exit#examples).
 #[derive(Clone)]
 pub struct Defect {
     message: String,
@@ -41,8 +40,7 @@ impl Defect {
     }
 }
 
-/// Two defects are equal when they say the same, as upstream compares
-/// `String(defect)`.
+/// As upstream compares `String(defect)`.
 impl PartialEq for Defect {
     fn eq(&self, other: &Defect) -> bool {
         self.message == other.message
@@ -71,7 +69,6 @@ impl fmt::Display for Defect {
 
 impl std::error::Error for Defect {}
 
-/// As its words are written in Rust: `"socket closed"`.
 impl fmt::Debug for Defect {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         fmt::Debug::fmt(&self.message, f)
@@ -80,8 +77,21 @@ impl fmt::Debug for Defect {
 
 /// How a call to an external operation ended: its output, its declared
 /// error, or a defect (the transport broke, say), which kills the policy or
-/// saga run that made the call. An adapter that never dies returns a
-/// `Result`, which converts.
+/// saga run that made the call.
+///
+/// # Examples
+///
+/// ```
+/// use alchemy_domain_test::{Defect, Exit};
+///
+/// let paid: Exit<u32, String> = Ok(7).into();
+/// assert_eq!(paid.map(|cents| cents * 2), Exit::Success(14));
+///
+/// let defect = Defect::with_value("socket closed", 104);
+/// assert_eq!(defect.value::<i32>(), Some(&104));
+/// let broke: Exit<u32, String> = Exit::Die(defect);
+/// assert_eq!(broke, Exit::Die(Defect::new("socket closed")));
+/// ```
 #[derive(Clone, Debug, PartialEq)]
 pub enum Exit<T, E> {
     /// It succeeded with this: an operation's output, a query's answer, a command's reply.
@@ -113,7 +123,6 @@ impl<T, E> Exit<T, E> {
 }
 
 impl<T: Message, E: Message> Exit<T, E> {
-    /// The same ending, its output and error as the runtime holds them.
     pub(crate) fn erased(self) -> Exit<Val, Val> {
         self.map(Val::new).map_err(Val::new)
     }

@@ -1,4 +1,4 @@
-//! A decision's callbacks: `decide` across the instances it reads, and `reply`.
+//! A decision's callbacks.
 
 use super::{services, snapshot, threw};
 use crate::Cx;

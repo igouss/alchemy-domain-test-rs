@@ -1,5 +1,4 @@
-//! A projection's callbacks: what it consumes, its keys, its handler and
-//! its `rewrite` handler.
+//! A projection's callbacks.
 
 use super::keys::{Keyed, routed_keys};
 use super::{envelope_of, snapshot, source_of, threw};

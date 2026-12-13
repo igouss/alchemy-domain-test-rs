@@ -7,6 +7,34 @@
 //! A story's vault is upstream's `VaultTest`: it encrypts nothing, so the
 //! same value always seals the same way, and a story expects it with
 //! [`Sealed::in_test`].
+//!
+//! # Examples
+//!
+//! A customer's address, sent plain, stored sealed, served until their key
+//! is shredded:
+//!
+//! ```
+//! # use alchemy_domain_test::prelude::*;
+//! # use people_domain::{ContactDetails, ContactEvent, CurrentActor, CustomerAddress, OfCustomer, SetAddress, people};
+//! use alchemy_domain_test::vault::{Sealed, Vault};
+//!
+//! #[story]
+//! fn main() -> Result<(), Box<dyn std::error::Error>> {
+//!     let contact = ContactDetails::at("c-1");
+//!     Story::new()
+//!         .provide(CurrentActor::Customer("c-1"))
+//!         .when(SetAddress { customer_id: "c-1", address: Sealed::plain("c-1", "1 Main St") })
+//!         .then(&contact, [ContactEvent::AddressSet { address: Sealed::in_test("c-1", "1 Main St") }])
+//!         .query(CustomerAddress, OfCustomer { customer_id: "c-1" }, Some("1 Main St"))
+//!         .shred("c-1")
+//!         .query(CustomerAddress, OfCustomer { customer_id: "c-1" }, None)
+//!         .check_on(&InMemory::new(people()?));
+//!
+//!     let sealed: Sealed<Str> = Sealed::in_test("c-1", "1 Main St");
+//!     assert_eq!(Vault::default().open(&sealed), Some(Str::new("1 Main St")));
+//!     Ok(())
+//! }
+//! ```
 
 use crate::dynamic::Val;
 use crate::{Str, Symbolic};
@@ -22,6 +50,8 @@ use std::fmt;
 /// stored: every value a command holds, in whichever field (a
 /// [`Message`](crate::Message) visits them all). An event that holds one
 /// still plain, made any other way, is never stored.
+///
+/// See [the module's example](crate::vault#examples).
 ///
 /// [`Ask::open`]: crate::query::Ask::open
 /// [`Effects::open`]: crate::Effects::open
@@ -45,7 +75,6 @@ impl<T: PartialEq> PartialEq for Sealed<T> {
 
 impl<T: Eq> Eq for Sealed<T> {}
 
-/// How a sealed value is held.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Held {
     /// Made with [`Sealed::plain`], and not yet through a command.
@@ -119,7 +148,7 @@ impl<T: Symbolic> Symbolic for Sealed<T> {
 
 /// What seals the values a command carries to be sealed, as the command
 /// arrives: the runtime hands one to [`Message::seal`](crate::Message::seal),
-/// and nothing else can make one.
+/// and nothing else can make one. See [the module's example](crate::vault#examples).
 #[derive(Debug)]
 pub struct Seal(Held);
 
@@ -137,6 +166,7 @@ impl Seal {
 
 /// The story's vault (upstream's `VaultTest`): it seals by keeping the value
 /// as it is, and remembers which subjects' keys were shredded.
+/// See [the module's example](crate::vault#examples).
 #[derive(Clone, Debug, Default)]
 pub struct Vault {
     shredded: BTreeSet<String>,
@@ -191,14 +221,11 @@ impl<T: crate::Message> crate::Message for Sealed<T> {
 /// one that reaches an event any other way is never stored.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Unsealed {
-    /// The event's tag.
     event: String,
-    /// Whose value it is.
     subject: String,
 }
 
 impl Unsealed {
-    /// The first of `events` that holds a value still plain, if any.
     pub(crate) fn check(events: &[Val]) -> Result<(), Unsealed> {
         events.iter().try_for_each(|event| match event.unsealed() {
             Some(subject) => {

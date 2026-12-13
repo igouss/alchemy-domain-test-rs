@@ -33,6 +33,7 @@ use super::Carrying;
 /// the step fails, and a verification breaks "the system never dies".
 ///
 /// A probe only asks: what it asks must not change the system.
+/// See [`AsProvided`'s example](crate::story::AsProvided#examples).
 pub struct Probe<'a, X = ()> {
     session: &'a mut dyn Session,
     died: Option<Defect>,
@@ -43,7 +44,9 @@ pub struct Probe<'a, X = ()> {
 /// asks each query with what the run provided, and one of what the run
 /// lacks dies at run time. A driver verification's invariant and a story's
 /// [`holds_as_provided`](crate::Story::holds_as_provided) are given a
-/// `Probe<'_, AsProvided>`, so one check, written once, is either:
+/// `Probe<'_, AsProvided>`, so one check, written once, is either.
+///
+/// # Examples
 ///
 /// ```
 /// # use alchemy_domain_test::prelude::*;
@@ -150,6 +153,7 @@ impl<X> Probe<'_, X> {
 
 /// How a query a [`Probe`] asked was not answered. `?` turns it into the
 /// check's [`Violation`], which says so.
+/// See [`AsProvided`'s example](crate::story::AsProvided#examples).
 pub enum Unanswered<Q: Query> {
     /// It refused the caller, with its rejection.
     Rejected(Q::Rejection),
@@ -184,6 +188,7 @@ impl<Q: Query> std::error::Error for Unanswered<Q> {}
 /// [`holds`](crate::Story::holds) step, or a driver verification's
 /// [`invariant`](crate::Verify::invariant), fails with. `?` makes one
 /// of a query the check asked that was not answered; `.into()` one of a message.
+/// See [`AsProvided`'s example](crate::story::AsProvided#examples).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Violation(String);
 
@@ -202,7 +207,6 @@ impl fmt::Display for Violation {
 
 impl std::error::Error for Violation {}
 
-/// `TodoById was rejected with NoSuchTodo { id: "t-9" }`, or `TodoById died: ...`.
 impl<Q: Query> From<Unanswered<Q>> for Violation {
     fn from(unanswered: Unanswered<Q>) -> Violation {
         Violation(unanswered.to_string())
@@ -265,7 +269,6 @@ pub(crate) trait Session {
     ) -> DriverFuture<'b, Exit<Val, Val>>;
 }
 
-/// A driver's session, and the services its queries are asked with.
 pub(crate) struct InSession<'s, D: Driver> {
     pub(crate) driver: &'s D,
     pub(crate) session: &'s mut D::Session,
@@ -287,7 +290,6 @@ impl<D: Driver> Session for InSession<'_, D> {
     }
 }
 
-/// A `holds` step's check, run in a session: why the step fails, if it does.
 pub(crate) async fn check_holds(
     name: &str,
     check: &ProbeCheck,

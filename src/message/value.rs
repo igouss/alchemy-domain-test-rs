@@ -1,6 +1,3 @@
-//! What a message is: a value a model's blocks exchange, which a story
-//! compares, prints and names by its tag.
-
 use crate::vault::Seal;
 use std::convert::Infallible;
 use std::fmt::Debug;
@@ -12,6 +9,8 @@ use std::fmt::Debug;
 /// `#[message(tag = "..")]` on a struct or a variant gives it another tag,
 /// as serde's `rename` does: an event keeps the name its upstream model
 /// gives it, under a variant named as Rust names one.
+///
+/// # Examples
 ///
 /// ```
 /// use alchemy_domain_test::prelude::*;
@@ -65,12 +64,11 @@ pub use alchemy_domain_derive::Message;
 /// rejection, a reply, a state.
 ///
 /// A story compares messages with `==`, prints them with `{:?}`, and names
-/// them by their [`tag`](Self::tag). Derive it with the other three:
-/// `#[derive(Clone, Debug, PartialEq, Message)]` (feature `derive`, on by
-/// default) tags a struct with its name and an enum with its variant's (or
-/// with the tag `#[message(tag = "..")]` gives), and
-/// visits every field for the [sealed values](crate::vault::Sealed) it holds: each
-/// field's type is a `Message` too.
+/// them by their [`tag`](Self::tag). Derive it with the other three,
+/// `#[derive(Clone, Debug, PartialEq, Message)]`, as in [the derive's
+/// example](derive@crate::Message#examples): it visits every field for the
+/// [sealed values](crate::vault::Sealed) it holds, so each field's type is a
+/// `Message` too.
 pub trait Message: Clone + Debug + PartialEq + 'static {
     /// What a report names the message by: an event in "events so far", a
     /// rejection no step asserts. An enum's variant (`MoneyDeposited`), a
@@ -98,9 +96,6 @@ pub trait Message: Clone + Debug + PartialEq + 'static {
     const VARIANTS: &'static [(&'static str, &'static str)] = &[];
 }
 
-/// Messages of the standard library's types, tagged by the type (`String`,
-/// `i64`, `()`, `Vec`), or by the variant for an enum (`Some`, `Ok`).
-/// These hold nothing sealed.
 macro_rules! tagged_by_type {
     ($($ty:ty => $tag:literal),* $(,)?) => {
         $(impl Message for $ty {
@@ -213,7 +208,6 @@ impl<K: Message + Ord, V: Message> Message for std::collections::BTreeMap<K, V> 
     }
 }
 
-/// A box is what it holds.
 impl<T: Message> Message for Box<T> {
     fn tag(&self) -> &str {
         (**self).tag()

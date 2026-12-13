@@ -48,9 +48,7 @@ pub(super) struct DriverRuns<'s, D, R> {
     pub(super) acts: Vec<Act>,
     /// What a sequence carries before its first command: a value of each context.
     pub(super) provided: Vec<Pick>,
-    /// Why no sequence can run: each request context a command given
-    /// declares that no value is given of, each given more than once that
-    /// none declares, and more contexts than a story carries as one value.
+    /// Why no sequence can run.
     unrunnable: Vec<String>,
     /// What it looks for, each a finding's `property` by its place here:
     /// the invariants, in the order given, then the system never dies, then
@@ -133,7 +131,6 @@ impl<'s, D: Driver, R: Driver> DriverRuns<'s, D, R> {
         self.invariants.len() + 2
     }
 
-    /// Search, and conclude: the report, or how the system is not verified.
     pub(super) async fn verify(&self, bounds: &Bounds) -> Result<Report, NotVerified> {
         let mut tally = Tally::default();
         let mut undone = Vec::new();

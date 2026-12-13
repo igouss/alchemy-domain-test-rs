@@ -17,8 +17,7 @@ use crate::verify::{RuleId, RuleKind};
 use std::any::TypeId;
 use std::rc::Rc;
 
-/// One instance a relation of a model defined at run time is given: its
-/// id and its state.
+/// One instance a relation of a model defined at run time is given.
 #[derive(Clone, Copy, Debug)]
 pub struct Related<'a> {
     /// The instance's id, as its stream is keyed.
@@ -62,7 +61,6 @@ impl std::fmt::Debug for ModelSpec {
 }
 
 impl ModelSpec {
-    /// A model named `name`, with nothing in it yet.
     pub(crate) fn new(name: impl Into<String>) -> ModelSpec {
         ModelSpec { name: name.into(), blocks: Vec::new(), operations: Vec::new() }
     }
@@ -72,22 +70,18 @@ impl ModelSpec {
         self
     }
 
-    /// An aggregate, with the commands it decides.
     pub(crate) fn aggregate(self, spec: AggregateSpec) -> Self {
         self.declare(Block::Aggregate(spec))
     }
 
-    /// A view, with every source it folds.
     pub(crate) fn view(self, spec: ViewSpec) -> Self {
         self.declare(Block::View(spec))
     }
 
-    /// A policy over the sources it lists.
     pub(crate) fn policy(self, spec: PolicySpec) -> Self {
         self.declare(Block::Policy(spec))
     }
 
-    /// A projection over the sources it lists, writing its streams.
     pub(crate) fn projection(self, spec: ProjectionSpec) -> Self {
         self.declare(Block::Projection(spec))
     }
@@ -97,27 +91,22 @@ impl ModelSpec {
         self.declare(Block::Stream(spec))
     }
 
-    /// A decision: the command it decides reaches it.
     pub(crate) fn decision(self, spec: DecisionSpec) -> Self {
         self.declare(Block::Decision(spec))
     }
 
-    /// A rewrite that may run on one of the model's aggregates.
     pub(crate) fn rewrite(self, spec: RewriteSpec) -> Self {
         self.declare(Block::Rewrite(spec))
     }
 
-    /// A compaction of one of the model's aggregates.
     pub(crate) fn compaction(self, spec: CompactionSpec) -> Self {
         self.declare(Block::Compaction(spec))
     }
 
-    /// A query.
     pub(crate) fn query(self, spec: QuerySpec) -> Self {
         self.declare(Block::Query(spec))
     }
 
-    /// A saga.
     pub(crate) fn saga(self, spec: SagaSpec) -> Self {
         self.declare(Block::Saga(spec))
     }

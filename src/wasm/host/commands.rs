@@ -1,4 +1,4 @@
-//! Commands through a host: send one, schedule one, cancel a schedule.
+//! Commands through a host.
 
 use super::JsHost;
 use crate::dynamic::Val;

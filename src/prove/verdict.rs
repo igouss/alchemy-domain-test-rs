@@ -5,6 +5,7 @@ use crate::story::ScriptStep;
 use std::fmt;
 
 /// A request context the command of a counterexample declares, as it was sent with it.
+/// See [`Prove`'s example](crate::prove::Prove#examples).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ContextValue {
     /// The request context's name: `CurrentActor`.
@@ -22,26 +23,25 @@ impl fmt::Display for ContextValue {
 /// Inputs and what the real code did with them, run concretely. Values are
 /// as `{:?}` shows them: a report holds every aggregate's, of every type,
 /// and is `Send + Sync`. The command itself is what the prover hands
-/// `Verify` to send.
+/// `Verify` to send. See [`Prove`'s example](crate::prove::Prove#examples).
 #[derive(Clone, Debug)]
 pub struct Counterexample {
-    /// The state before the command, as `{:?}` shows it.
+    /// The state before the command.
     pub state: String,
-    /// The command, as `{:?}` shows it.
+    /// The command.
     pub command: String,
     /// Each request context the command declares, with the value it was sent with.
     pub context: Vec<ContextValue>,
     /// The time the command is handled at: `decide`'s `cx.now()`, and each
     /// event's `envelope.at()`.
     pub now: String,
-    /// The id the command was sent under, `decide`'s `cx.command_id()`,
-    /// as `Debug` writes it.
+    /// The id the command was sent under, `decide`'s `cx.command_id()`.
     pub command_id: String,
     /// Its instance's version before it: `decide`'s `cx.version()`.
     pub version: String,
     /// Empty where the code died before recording.
     pub events: String,
-    /// The state after the events, as `{:?}` shows it.
+    /// The state after the events.
     pub after: String,
     /// The same, as the steps of a story, from that state, which paste into
     /// a `#[story]` (see [`ScriptStep`]).
@@ -49,6 +49,7 @@ pub struct Counterexample {
 }
 
 /// Inputs on which a command's handler (or `evolve`) dies: the real one, run concretely.
+/// See [`Prove`'s example](crate::prove::Prove#examples).
 #[derive(Clone, Debug)]
 pub struct Death {
     /// The inputs it dies on, and what the code did with them.
@@ -57,7 +58,7 @@ pub struct Death {
     pub defect: String,
 }
 
-/// A line of the domain's code.
+/// A line of the domain's code. See [`Prove`'s example](crate::prove::Prove#examples).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Site {
     /// The source file, as `Location::file` gives it.
@@ -81,6 +82,7 @@ impl std::fmt::Display for Site {
 }
 
 /// How a rule stands against one command: upstream's `Verdict`.
+/// See [`Prove`'s example](crate::prove::Prove#examples).
 #[derive(Clone, Debug)]
 pub enum Verdict {
     /// No state the invariants allow and no input break it.
@@ -90,11 +92,10 @@ pub enum Verdict {
     /// The solver found inputs, but the real code keeps the rule on them.
     Unconfirmed(String),
     /// The code did something with a symbolic value the prover does not
-    /// follow: at the line of the domain's code that did it, when the value
-    /// knows it (an operator does; formatting, reached through `core::fmt`,
-    /// does not).
+    /// follow.
     NotTranslated {
-        /// The line of the domain's code that did it, when the value knows it.
+        /// The line of the domain's code that did it, when the value knows it:
+        /// an operator does; formatting, reached through `core::fmt`, does not.
         at: Option<Site>,
         /// What it did, which the prover does not follow.
         reason: String,
@@ -108,13 +109,13 @@ pub enum Verdict {
 }
 
 impl Verdict {
-    /// Whether it is [`Verdict::Proved`]: no state the invariants allow and no input break it.
+    /// Whether it is [`Verdict::Proved`].
     #[must_use]
     pub fn is_proved(&self) -> bool {
         matches!(self, Verdict::Proved)
     }
 
-    /// How a report labels it: `proved`, `violated`, `not supported`, ...
+    /// How a report labels it.
     #[must_use]
     pub fn label(&self) -> &'static str {
         match self {

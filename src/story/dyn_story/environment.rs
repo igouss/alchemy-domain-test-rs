@@ -22,9 +22,6 @@ impl DynStory {
         self.step(Step::Advance { by: by.into() })
     }
 
-    /// Shred a subject's key in the story's vault (upstream's `Story.shred`):
-    /// nothing sealed for them opens afterwards, and every stored event and
-    /// state stays as it was.
     pub(crate) fn shred(self, subject: impl Into<String>) -> Self {
         self.step(Step::Shred { subject: subject.into() })
     }

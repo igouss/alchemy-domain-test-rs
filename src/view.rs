@@ -1,6 +1,66 @@
 //! Views: read models keyed by what they are about. A [`View`] folds the
 //! events of aggregates and of other views ([`Folds`]), and can emit events
 //! of its own ([`Emitted`]), which other views fold and policies react to.
+//!
+//! # Examples
+//!
+//! A view keyed by owner rather than by account ([`To`]), which emits an
+//! event each time an owner opens another account, and a view of those
+//! events ([`Emitted`]):
+//!
+//! ```
+//! # use alchemy_domain_test::prelude::*;
+//! # use alchemy_domain_test::DefinitionError;
+//! # use bank_domain::{Account, AccountEvent};
+//! use alchemy_domain_test::aggregate::Ref;
+//! use alchemy_domain_test::view::{Emitted, To};
+//!
+//! #[derive(Clone, Debug, PartialEq, Message)]
+//! enum OwnerEvent { OpenedAnother { accounts: u32 } }
+//!
+//! #[derive(Debug, View)]
+//! #[view(state = u32, event = OwnerEvent, sources(Account))]
+//! struct AccountsByOwner;
+//!
+//! impl Folds<Account> for AccountsByOwner {
+//!     fn keys(_: &Ref<Account>, event: &AccountEvent, (): &()) -> Vec<To> {
+//!         match event {
+//!             AccountEvent::AccountOpened { owner, .. } => vec![To::key(owner.as_str())],
+//!             _ => Vec::new(),
+//!         }
+//!     }
+//!     fn fold(accounts: u32, _: &Fold<'_, Account>) -> u32 {
+//!         accounts + 1
+//!     }
+//!     fn emit(_: &Fold<'_, Account>, _: &u32, after: &u32) -> Vec<OwnerEvent> {
+//!         (*after > 1).then_some(OwnerEvent::OpenedAnother { accounts: *after }).into_iter().collect()
+//!     }
+//! }
+//!
+//! /// How many times each owner opened another account.
+//! #[derive(Debug, View)]
+//! #[view(state = u32, sources(Emitted<AccountsByOwner>))]
+//! struct Openings;
+//!
+//! impl Folds<Emitted<AccountsByOwner>> for Openings {
+//!     fn fold(openings: u32, _: &Fold<'_, Emitted<AccountsByOwner>>) -> u32 {
+//!         openings + 1
+//!     }
+//! }
+//!
+//! #[story]
+//! fn main() -> Result<(), DefinitionError> {
+//!     let bank = Model::builder("Bank").aggregate(Account).view(AccountsByOwner).view(Openings);
+//!     Story::new()
+//!         .given(&Account::at("a-1"), [AccountEvent::AccountOpened { customer_id: "c-1", owner: "sam", tax_id: "t-1" }])
+//!         .given(&Account::at("a-2"), [AccountEvent::AccountOpened { customer_id: "c-1", owner: "sam", tax_id: "t-1" }])
+//!         .view(AccountsByOwner, "sam", 2)
+//!         .emitted(AccountsByOwner, "sam", [OwnerEvent::OpenedAnother { accounts: 2 }])
+//!         .view(Openings, "sam", 1)
+//!         .check_on(&InMemory::new(bank.build()?));
+//!     Ok(())
+//! }
+//! ```
 
 pub(crate) mod fold;
 
@@ -70,9 +130,8 @@ impl<A: Aggregate> Source for A {
     }
 }
 
-/// The events a view emits, as a source of other views and of policies:
-/// `impl Folds<Emitted<Orders>> for Revenue`, listed in its `Sources`,
-/// `#[view(sources(Emitted<Orders>))]`.
+/// The events a view emits, as a source of other views and of policies, as
+/// in [the module's example](crate::view#examples).
 #[derive(Debug)]
 pub struct Emitted<V>(PhantomData<fn() -> V>);
 
@@ -101,6 +160,7 @@ impl<V: View> Source for Emitted<V> {
 /// its buyer's and its seller's key, say) gives each target its route: the
 /// fold and the emission see which route they run for. Routes to the same key
 /// run one after another, in the order given; keys run in the order they first appear.
+/// See [the module's example](crate::view#examples).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct To {
     /// The key the event goes to, which its consumer keeps state or order by.
@@ -131,7 +191,10 @@ impl From<&str> for To {
     }
 }
 
-/// One event a view key emitted, with the key's state after the fold that emitted it.
+/// One event a view key emitted, with the key's state after the fold that
+/// emitted it: what a rule reads with
+/// [`World::emitted`](crate::model::World::emitted). See [the module's
+/// example](crate::view#examples).
 pub struct Emission<V: View> {
     /// The event the key emitted.
     pub event: V::Event,
@@ -155,7 +218,6 @@ impl<V: View> PartialEq for Emission<V> {
     }
 }
 
-/// A delivered event of `S` and the source's state after it, as `S`'s types.
 pub(crate) fn parts<'v, S: Source>(
     event: &'v Val,
     state: &'v Val,
@@ -163,7 +225,6 @@ pub(crate) fn parts<'v, S: Source>(
     Ok((typed(event, "an event")?, typed(state, "a source's state")?))
 }
 
-/// The fold of `S` the runtime's `folding` is, of the event from `source`.
 fn fold_of<'a, S: Source>(folding: &FoldVal<'a>, source: &'a Ref<S>) -> Result<Fold<'a, S>, Fault> {
     let (event, state) = parts::<S>(folding.event, folding.state)?;
     Ok(Fold {
@@ -177,7 +238,6 @@ fn fold_of<'a, S: Source>(folding: &FoldVal<'a>, source: &'a Ref<S>) -> Result<F
     })
 }
 
-/// How a view `V` folds its source `S`, lowered into the source's spec.
 fn view_source<V: Folds<S>, S: Source>() -> ViewSourceSpec {
     let spec = ViewSourceSpec::new(S::origin())
         .keys(|delivered: &DeliveryVal<'_>| {
@@ -215,8 +275,7 @@ macro_rules! folded_by {
 
 tuples!(folded_by);
 
-/// A view, lowered. A source listed twice is the model's problem, as
-/// hosting finds it in any view.
+/// A source listed twice is the model's problem, as hosting finds it in any view.
 pub(crate) fn view_spec<V: View>() -> ViewSpec {
     ViewSpec {
         ty: Some(TypeId::of::<V>()),

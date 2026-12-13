@@ -6,6 +6,81 @@
 //! Ported from upstream's Rewrite.ts and Compaction.ts, run as InMemory.ts
 //! runs them: a rewrite refolds the instance and rebuilds every view and
 //! projection built from it, a compaction tells them nothing but its roll-up.
+//!
+//! # Examples
+//!
+//! A rewrite that forgets an account's owner, and a compaction that brings
+//! its balance forward:
+//!
+//! ```
+//! # use alchemy_domain_test::prelude::*;
+//! # use alchemy_domain_test::message::Variants;
+//! # use alchemy_domain_test::rewrite::{Compaction, Compacts, Rewrite};
+//! # use bank_domain::{Account, AccountEvent, AccountHolder, AccountState, DeleteAccount, Holder, Open, Today};
+//! # fn opened(owner: &str) -> AccountEvent {
+//! #     AccountEvent::AccountOpened { customer_id: owner.into(), owner: owner.into(), tax_id: Redacted::new(format!("tax-{owner}").into()) }
+//! # }
+//! # #[story]
+//! # fn main() -> Result<(), Box<dyn std::error::Error>> {
+//! #[derive(Clone, Debug, PartialEq, Message, Block)]   // a rewrite and a compaction are named by `#[derive(Block)]`
+//! pub struct ForgetOwner { pub customer_id: Str }
+//!
+//! impl Rewrite for ForgetOwner {
+//!     type Aggregate = Account;
+//!     const CHANGES: Variants<AccountEvent> =              // the variants it may change
+//!         variants![AccountEvent::AccountOpened, AccountEvent::BalanceBroughtForward];
+//!     fn event(&self, event: &AccountEvent, _: &Envelope<'_>) -> Option<AccountEvent> {
+//!         Some(match event {
+//!             AccountEvent::AccountOpened { customer_id, tax_id, .. } if *customer_id == self.customer_id => {
+//!                 AccountEvent::AccountOpened { customer_id: customer_id.clone(), owner: Str::default(), tax_id: tax_id.clone() }
+//!             }
+//!             AccountEvent::BalanceBroughtForward { account: AccountState::Open(open) } if open.customer_id == self.customer_id => {
+//!                 AccountEvent::BalanceBroughtForward { account: AccountState::Open(Open { owner: Str::default(), ..open.clone() }) }
+//!             }
+//!             other => other.clone(),
+//!         })
+//!     }
+//! }
+//!
+//! #[derive(Debug, Block)]
+//! pub struct BringForward;
+//!
+//! impl Compaction for BringForward {
+//!     type Aggregate = Account;
+//!     fn rollup(account: &AccountState, _id: &str, _version: u64) -> Vec<AccountEvent> {
+//!         vec![AccountEvent::BalanceBroughtForward { account: account.clone() }]   // the whole state
+//!     }
+//! }
+//!
+//! impl Compacts<BringForward> for BringForward {}  // archives nowhere; another type's `archive` keeps what it replaces
+//!
+//! let bank = Model::builder("Bank")
+//! #   .aggregate(Account)
+//! #   .view(AccountHolder)
+//!     .rewrite::<ForgetOwner>()                    // a rewrite's value is its input: named by type
+//!     .rewrite::<DeleteAccount>()                  // const DELETES: bool = true;
+//!     .compaction(BringForward, |_| BringForward)  // or |r| Archive { bucket: r.shared() }, built per run
+//!     .build()?;
+//!
+//! let sam = Account::at("sam-1");
+//! Story::new()
+//!     .given(&sam, [opened("sam"), AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }])
+//!     .rewrite(&sam, ForgetOwner { customer_id: "sam" })
+//!     .view(AccountHolder, "sam-1", Holder { owner: Some(Str::default()), balance: 100, folded: 2 })
+//!     .compact(&sam, BringForward)
+//!     .then(&sam, [AccountEvent::BalanceBroughtForward {
+//!         account: AccountState::Open(Open {
+//!             customer_id: "sam",
+//!             owner: "",
+//!             balance: 100,
+//!             frozen: None,
+//!             today: Today { day: "2026-01-01T00:00:00Z", withdrawn: 0 },
+//!         }),
+//!     }])
+//!     .check_on(&InMemory::new(bank));
+//! # Ok(())
+//! # }
+//! ```
 
 use crate::Block;
 use crate::block::{Name, StreamRef};
@@ -38,6 +113,7 @@ use std::rc::Rc;
 /// its input, so a call that is given none names it by its type), then run
 /// it with a story's `rewrite` step or [`Effects::rewrite`](crate::Effects::rewrite).
 /// It is named as [`#[derive(Block)]`](macro@crate::Block) names it.
+/// See [the module's example](crate::rewrite#examples).
 pub trait Rewrite: Message + Block {
     /// The aggregate whose instances it rewrites.
     type Aggregate: Aggregate;
@@ -71,7 +147,7 @@ pub trait Rewrite: Message + Block {
 
 /// How a rewrite runs (upstream's `Rewrite.Options`): one options value for
 /// a host's embedder, a story's `rewrite_with` step and a policy's or a
-/// saga's `rewrite_with`.
+/// saga's `rewrite_with`. See [the module's example](crate::rewrite#examples).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct RewriteOptions {
     /// Names the run on its instance. A run with an id the instance has
@@ -91,12 +167,12 @@ impl RewriteOptions {
 
 /// What accepting a rewrite returns. The instance, and every view and
 /// projection built from it, are rewritten by then.
+/// See [the module's example](crate::rewrite#examples).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RewriteReceipt {
     /// The stream that was rewritten: `Account/a-1`.
     pub stream: StreamRef,
-    /// Names this run on its instance. A run with an id the instance has
-    /// already seen changes nothing and returns the original receipt.
+    /// Names this run on its instance.
     pub rewrite_id: String,
     /// How many stored events it replaced or removed.
     pub changed: u64,
@@ -104,6 +180,7 @@ pub struct RewriteReceipt {
 
 /// The state a rewrite would leave breaks one of the aggregate's invariants,
 /// so nothing was changed (upstream's `InvariantBroken`).
+/// See [the module's example](crate::rewrite#examples).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct InvariantBroken {
     /// The aggregate's name: `Account` of `Account/a-1`.
@@ -145,6 +222,7 @@ impl std::error::Error for InvariantBroken {}
 /// roll-up replaces never folds the roll-up.
 ///
 /// It is named as [`#[derive(Block)]`](macro@crate::Block) names it.
+/// See [the module's example](crate::rewrite#examples).
 pub trait Compaction: Block + Sized + 'static {
     /// The aggregate whose instances it compacts.
     type Aggregate: Aggregate;
@@ -163,6 +241,7 @@ pub trait Compaction: Block + Sized + 'static {
 /// A model's implementation of the compaction `C`: where the events its
 /// roll-up replaces go, and when an instance compacts by itself. Each run of
 /// the model builds its own, so the store it archives to is that run's.
+/// See [the module's example](crate::rewrite#examples).
 pub trait Compacts<C: Compaction>: 'static {
     /// Keep the events the roll-up replaces, before they are removed:
     /// anywhere, or nowhere (the default). Upstream runs it at least once
@@ -185,6 +264,7 @@ pub trait Compacts<C: Compaction>: 'static {
 }
 
 /// The events a compaction is about to remove, oldest first.
+/// See [the module's example](crate::rewrite#examples).
 #[derive(Debug)]
 pub struct Batch<'a, A: Aggregate> {
     /// The instance being compacted.
@@ -196,7 +276,7 @@ pub struct Batch<'a, A: Aggregate> {
 }
 
 /// What accepting a compaction returns: the roll-up is committed, and the
-/// events behind it are archived and removed.
+/// events behind it are archived and removed. See [the module's example](crate::rewrite#examples).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CompactReceipt {
     /// The stream that was compacted: `Account/a-1`.
@@ -209,6 +289,7 @@ pub struct CompactReceipt {
 
 /// Folding the roll-up from the initial state did not give the instance's
 /// state back, so nothing was compacted (upstream's `CompactionLossy`).
+/// See [the module's example](crate::rewrite#examples).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CompactionLossy {
     /// The aggregate's name: `Account` of `Account/a-1`.
@@ -252,7 +333,6 @@ impl fmt::Display for Unlisted {
     }
 }
 
-/// A rewrite of type `R`, lowered: `R`'s value is its input.
 pub(crate) fn rewrite_spec<R: Rewrite>() -> RewriteSpec {
     let mut spec = RewriteSpec::new(Name::of_static(R::NAME), <R::Aggregate as Block>::NAME).event(
         |input: &Val, event: &Val, envelope: &Envelope<'_>| {
@@ -270,7 +350,6 @@ pub(crate) fn rewrite_spec<R: Rewrite>() -> RewriteSpec {
     RewriteSpec { listing: spec.listing.typed::<R, R::Aggregate>(), ..spec }
 }
 
-/// The compaction `C` as one run holds it: the implementation its factory built.
 struct BoundCompaction<C, H> {
     implementation: H,
     compaction: PhantomData<fn() -> C>,
@@ -300,7 +379,6 @@ impl<C: Compaction, H: Compacts<C>> CompactionHandler for BoundCompaction<C, H> 
     }
 }
 
-/// The compaction `C`, lowered: each run builds its implementation with `make`.
 pub(crate) fn compaction_spec<C: Compaction, H: Compacts<C>>(
     make: impl Fn(&mut Resources) -> H + 'static,
 ) -> CompactionSpec {

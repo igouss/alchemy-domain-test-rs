@@ -1,5 +1,3 @@
-//! A moment: epoch milliseconds, known in a story and a symbol in a proof.
-
 use crate::symbolic::assume;
 use crate::symbolic::backend::{self, Known};
 use crate::{Int, Symbolic};
@@ -15,6 +13,18 @@ use std::time::Duration;
 /// `decide` that compares `cx.now()` with a deadline is proved for every
 /// time. It compares like its milliseconds, and in a proof a comparison
 /// branches as an `Int`'s does.
+///
+/// # Examples
+///
+/// ```
+/// use alchemy_domain_test::Timestamp;
+/// use std::time::Duration;
+///
+/// let noon = Timestamp::parse("2024-03-01T12:00:00.000Z");
+/// let later = noon.map(|noon| noon + Duration::from_secs(90 * 60));
+/// assert_eq!(later.map(Timestamp::to_iso).as_deref(), Some("2024-03-01T13:30:00.000Z"));
+/// assert!(noon < later);
+/// ```
 #[derive(Clone, Copy)]
 pub struct Timestamp(Int);
 
@@ -310,12 +320,10 @@ impl Symbolic for Timestamp {
     }
 }
 
-/// A duration in milliseconds, as the clock counts them.
 pub(crate) fn millis(by: Duration) -> i64 {
     i64::try_from(by.as_millis()).unwrap_or(i64::MAX)
 }
 
-/// A duration in a short form: `1d 2h`, `500ms`.
 pub(crate) fn format_duration(by: Duration) -> String {
     let ms = by.as_millis();
     let parts = [

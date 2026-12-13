@@ -241,7 +241,6 @@ struct Waving;
 #[command(reply = String)]
 struct Call;
 
-/// Who waves, by the value of `Waver` it is sent with.
 fn waver(services: &Services) -> String {
     services.get::<Waver>().map_or_else(|| "no one".to_string(), |Waver(name)| (*name).to_string())
 }

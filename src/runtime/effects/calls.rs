@@ -69,12 +69,10 @@ impl<'a> CallSpan<'a> {
         }
     }
 
-    /// The span, when a tracer records it.
     fn context(&self) -> Option<SpanContext> {
         self.span.as_ref().map(|span| span.context().clone())
     }
 
-    /// The call ended so.
     fn end(mut self, exit: &Exit<Val, Val>) {
         self.ended = true;
         let ok = matches!(exit, Exit::Success(_));

@@ -57,12 +57,10 @@ impl Wiring {
         Wiring { runner: Runner::Host, ..self.clone() }
     }
 
-    /// How calls to the operation of this key are answered, if they are.
     pub(crate) fn wired(&self, operation: &OperationKey) -> Option<&Wired> {
         self.operations.get(operation)
     }
 
-    /// Whether the story answers each call to the operation of this key.
     pub(crate) fn stubs(&self, operation: &OperationKey) -> bool {
         matches!(self.wired(operation), Some(Wired::Stubbed))
     }

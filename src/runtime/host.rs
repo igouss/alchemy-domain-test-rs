@@ -18,7 +18,7 @@ use super::{
     Waiting,
 };
 
-/// One aggregate instance: its events and state.
+/// One aggregate instance.
 pub(crate) struct Instance {
     /// Its aggregate's place in the model.
     pub aggregate: usize,
@@ -40,9 +40,8 @@ pub(crate) struct Instance {
 }
 
 /// A command an instance accepted, as it keeps it by the id it was sent
-/// under (upstream's `StoredReceipt`, Platform.ts): where its events end
-/// and how many there are, read back from the stream when it is sent again,
-/// and its reply.
+/// under (upstream's `StoredReceipt`, Platform.ts): its events are read
+/// back from the stream when it is sent again.
 pub(crate) struct StoredReceipt {
     /// The instance's version after it.
     pub version: u64,
@@ -98,7 +97,6 @@ pub(crate) struct Recorded {
 }
 
 impl Recorded {
-    /// Its envelope, on the instance `id` of `stream`.
     pub(crate) fn envelope<'a>(&'a self, id: &'a str, stream: &'a str) -> Envelope<'a> {
         Envelope::new(
             id,

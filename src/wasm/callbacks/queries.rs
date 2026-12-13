@@ -1,4 +1,4 @@
-//! A query's callbacks: its page sizes, its handler, and a page of its answer.
+//! A query's callbacks.
 
 use super::{services, threw};
 use crate::dynamic::{Fault, PageSizes, Val};

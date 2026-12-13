@@ -12,6 +12,63 @@
 //! value that [`Carries`] it, as upstream's type checker refuses a story that
 //! does not provide it, and the step takes the context from that value
 //! through that same impl.
+//!
+//! # Examples
+//!
+//! An account only a teller closes: the command declares who sends it, its
+//! `decide` reads it, and a story provides it.
+//!
+//! ```
+//! use alchemy_domain_test::prelude::*;
+//!
+//! #[derive(Clone, Debug, PartialEq)]
+//! enum Actor { Customer(String), Teller }
+//! impl RequestContext for Actor {}
+//!
+//! #[derive(Clone, Debug, PartialEq, Message, Command)]
+//! #[command(context = Actor, rejection = TellersOnly)]
+//! struct Close { account: String }
+//!
+//! #[derive(Clone, Debug, PartialEq, Message)]
+//! struct TellersOnly;
+//!
+//! #[derive(Clone, Debug, PartialEq, Message)]
+//! enum AccountEvent { Closed }
+//!
+//! #[derive(Debug, Block)]
+//! struct Account;
+//!
+//! impl Aggregate for Account {
+//!     type State = ();
+//!     type Event = AccountEvent;
+//!     type Commands = Close;
+//!     fn evolve((): (), _: &AccountEvent, _: &Envelope<'_>) {}
+//! }
+//!
+//! impl Handles<Close> for Account {
+//!     fn target(close: &Close) -> String { close.account.clone() }
+//!     fn decide((): &(), _: &Close, cx: &Cx<'_, Actor>) -> Result<Vec<AccountEvent>, TellersOnly> {
+//!         match cx.context() {
+//!             Actor::Teller => Ok(vec![AccountEvent::Closed]),
+//!             Actor::Customer(_) => Err(TellersOnly),
+//!         }
+//!     }
+//!     fn reply((): &(), _: &Close) {}
+//! }
+//!
+//! #[story]
+//! fn main() -> Result<(), DefinitionError> {
+//!     Story::new()
+//!         .provide(Actor::Customer("sam".into()))
+//!         .when(Close { account: "a-1" })
+//!         .rejected(TellersOnly)
+//!         .provide(Actor::Teller)
+//!         .when(Close { account: "a-1" })
+//!         .then(&Account::at("a-1"), [AccountEvent::Closed])
+//!         .check_on(&InMemory::new(Model::builder("Bank").aggregate(Account).build()?));
+//!     Ok(())
+//! }
+//! ```
 
 use crate::Command;
 use crate::Defect;
@@ -41,6 +98,8 @@ impl<S: Carrier> Provided for S {
 /// part `impl Carries<Part> for It`, which hands it over. It then carries
 /// every tuple of its parts too. Every [`RequestContext`] is one, and
 /// carries itself.
+///
+/// # Examples
 ///
 /// ```
 /// # use alchemy_domain_test::prelude::*;
@@ -82,7 +141,7 @@ impl Carrier for () {}
 /// with [`carried`](Self::carried): every story what declares `()`, a
 /// [`RequestContext`] or a tuple of them what declares it, and a
 /// [`Carrier`] of several what declares each one it carries, and each tuple
-/// of those.
+/// of those. See [`Carrier`'s example](crate::context::Carrier#examples).
 #[diagnostic::on_unimplemented(
     message = "a story that carries `{Self}` does not carry `{X}`",
     label = "needs a story that carries `{X}`",
@@ -119,6 +178,7 @@ impl<S: Carries<X>, X: Context> CarriedBy<S> for X {
 /// computes a `T` carries at a `when`: the one computed for its command. It
 /// carries `T` for a command alone: a query or a read does not run what
 /// `provide_with` computes, as upstream's does not.
+/// See [the module's example](crate::context#examples).
 #[derive(Debug)]
 pub struct Computed<T>(pub(crate) T);
 
@@ -134,11 +194,10 @@ impl<T: RequestContext, W: 'static> CarriesFor<(), W> for Computed<T> {
     }
 }
 
-/// A request context a command or a query declares: the key it is provided
-/// under, and its name as a failure shows it.
+/// A request context a command or a query declares.
+/// See [the module's example](crate::context#examples).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ContextKey {
-    /// The key the request context is provided under among the services.
     pub(crate) key: Key,
     /// Its name as a failure shows it: `CurrentActor`.
     pub(crate) name: Name,
@@ -152,7 +211,6 @@ impl ContextKey {
     }
 }
 
-/// The first of `declared` that `services` lack.
 pub(crate) fn unprovided<'k>(
     declared: &'k [ContextKey],
     services: &Services,
@@ -160,13 +218,10 @@ pub(crate) fn unprovided<'k>(
     declared.iter().find(|context| services.service(&context.key).is_none())
 }
 
-/// How a command `of` sent without the request context `missing` dies:
-/// `Reset needs the request context Operator, and was sent without it`.
 pub(crate) fn sent_without(of: &str, missing: &ContextKey) -> Defect {
     Defect::new(format!("{of} needs the request context {}, and was sent without it", missing.name))
 }
 
-/// How a query `of` asked without the request context `missing` dies.
 pub(crate) fn asked_without(of: &str, missing: &ContextKey) -> Defect {
     Defect::new(format!(
         "{of} needs the request context {}, and was asked without it",
@@ -174,8 +229,6 @@ pub(crate) fn asked_without(of: &str, missing: &ContextKey) -> Defect {
     ))
 }
 
-/// How a read of the view or the stream `of` sent without the request
-/// context `missing` dies.
 pub(crate) fn read_without(of: &str, missing: &ContextKey) -> Defect {
     Defect::new(format!("{of} needs the request context {}, and was read without it", missing.name))
 }
@@ -327,7 +380,7 @@ mod bounds {
 
     /// The request contexts a command or a query declares: `()` for none, one
     /// [`RequestContext`](crate::RequestContext), or a tuple of up to four. What its middleware
-    /// `provides`, in upstream's terms.
+    /// `provides`, in upstream's terms. See [the module's example](crate::context#examples).
     #[diagnostic::on_unimplemented(
         message = "`{Self}` is not a list of request contexts",
         note = "a context is `()`, one type that implements `RequestContext`, or a tuple of up to four of them"
@@ -339,7 +392,7 @@ mod bounds {
         /// Each one, in the order declared.
         fn declared() -> Vec<ContextKey>;
 
-        /// Each one, read from the services provided; or the first that is not.
+        /// Each one, read from the services provided.
         ///
         /// # Errors
         /// The first request context the services lack.

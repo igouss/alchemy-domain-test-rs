@@ -1,5 +1,4 @@
-//! An aggregate (a thing whose state is the fold of the events it recorded), one instance of it,
-//! and how a model lowers it.
+//! An aggregate, one instance of it, and how a model lowers it.
 
 use super::{CommandList, Step, Taken, Transition, command_specs};
 use crate::Block;
@@ -18,11 +17,12 @@ use std::marker::PhantomData;
 /// A thing whose rules must hold in one transaction. It decides commands
 /// against its state, and its state is the fold of the events it recorded.
 /// Its streams are named after it, as its [`Block`] names it (`Account/a-1`):
-/// [`#[derive(Block)]`](macro@Block).
+/// [`#[derive(Block)]`](macro@Block). [The crate's example](crate#examples)
+/// declares one.
 ///
 /// `State::default()` is the state of an instance that recorded nothing.
 pub trait Aggregate: Block + Sized + 'static {
-    /// The state commands are decided against: the fold of the events it recorded.
+    /// The state commands are decided against.
     type State: Message + Default;
     /// What it records when it accepts a command, and folds into its state.
     type Event: Message;
@@ -59,7 +59,8 @@ pub trait Aggregate: Block + Sized + 'static {
     }
 }
 
-/// One instance of an aggregate, or one key of a view's emitted events.
+/// One instance of an aggregate, or one key of a view's emitted events:
+/// `Account::at("a-1")`, as in [the crate's example](crate#examples).
 pub struct Ref<A> {
     id: String,
     aggregate: PhantomData<fn() -> A>,
@@ -98,8 +99,6 @@ impl<A> PartialEq for Ref<A> {
     }
 }
 
-/// An aggregate, lowered: its initial state, its fold, its rules and the
-/// commands it decides.
 pub(crate) fn aggregate_spec<A: Aggregate>() -> AggregateSpec {
     let mut spec = AggregateSpec::new(
         Name::of_static(A::NAME),

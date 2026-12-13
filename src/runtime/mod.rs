@@ -241,7 +241,6 @@ pub(crate) struct Scheduled {
 pub(crate) struct Armed {
     /// The id the command is sent with when it fires: derived, as a send's is.
     pub command_id: String,
-    /// When it is due.
     pub at: Moment,
     pub cancelled: bool,
 }
@@ -256,7 +255,7 @@ pub(crate) enum RunStatus {
     Died(Defect),
 }
 
-/// A saga run that died, and its defect.
+/// A saga run that died.
 pub(crate) struct Death {
     pub run: RunKey,
     pub defect: Defect,
@@ -265,6 +264,7 @@ pub(crate) struct Death {
 /// Run a future to its end on this thread, sleeping while it waits: for an
 /// embedder with no executor of its own, to await
 /// [`Host::settle`](crate::host::Host::settle) or a saga's result.
+/// See [the effects module's example](crate::effects#examples).
 pub fn block_on<F: Future>(future: F) -> F::Output {
     use std::sync::Arc;
     use std::task::{Wake, Waker};

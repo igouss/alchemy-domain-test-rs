@@ -32,8 +32,7 @@ pub(crate) struct Delivery {
     pub stream: Rc<str>,
     pub seq: u64,
     pub at: Moment,
-    /// What recorded the event (or the one a view emitted it for): the
-    /// command, its flow, and the span it was decided in.
+    /// What recorded the event (or the one a view emitted it for).
     pub cause: Rc<Cause>,
     pub event: Val,
     /// The source's state after the event: the view's, or `()` for an aggregate.
@@ -116,7 +115,6 @@ pub(crate) struct DeliveryId {
 }
 
 impl DeliveryId {
-    /// A committed event's.
     pub(crate) fn committed(stream: Rc<str>, seq: u64) -> Self {
         DeliveryId { stream, seq, emitted: Vec::new() }
     }

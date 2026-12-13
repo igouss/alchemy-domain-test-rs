@@ -1,6 +1,4 @@
-//! A host's clock and its control (upstream's `Control`, Platform.ts):
-//! the time, what falls due next, settling, and what the run kept of its
-//! failures, its sagas' deaths and its commits.
+//! A host's clock and its control (upstream's `Control`, Platform.ts).
 
 use crate::Defect;
 use crate::Timestamp;
@@ -13,6 +11,7 @@ use std::time::Duration;
 use super::{Failure, Host, HostError};
 
 /// A saga run that died (upstream's `Control.deaths`).
+/// See [the module's example](crate::host#examples).
 #[derive(Clone, Debug, PartialEq)]
 pub struct SagaDeath {
     /// The saga the run is of.
@@ -23,8 +22,8 @@ pub struct SagaDeath {
     pub defect: Defect,
 }
 
-/// One event committed, in the order of the run's commits (upstream's
-/// `Control.commits`): its instance's stream, and its number there.
+/// One event committed (upstream's `Control.commits`).
+/// See [the module's example](crate::host#examples).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Committed {
     /// The stream of the instance the event was committed on: `Account/a-1`.

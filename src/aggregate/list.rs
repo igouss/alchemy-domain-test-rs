@@ -1,6 +1,3 @@
-//! The commands an aggregate lists, as types: `()`, one command, or tuples
-//! of lists.
-
 use crate::{Aggregate, Command, Handles};
 
 /// The commands an aggregate decides, as its [`Commands`](crate::Aggregate::Commands)

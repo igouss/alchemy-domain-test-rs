@@ -29,12 +29,10 @@ pub(crate) use reads::{ClientRead, Expecting, QueryExpect, QueryStep, ReadExpect
 pub use revisions::Quietly;
 pub(super) use revisions::{Revise, Revising};
 
-/// A value on one line of a report, as the dialect writes it.
 pub(crate) fn summarize(dialect: &dyn Dialect, value: &Val) -> String {
     clip(&dialect.brief(value), 80)
 }
 
-/// Values on one line of a report, or `none` when there are none.
 pub(in crate::story) fn summarize_all<'v>(
     dialect: &dyn Dialect,
     values: impl IntoIterator<Item = &'v Val>,
@@ -44,12 +42,10 @@ pub(in crate::story) fn summarize_all<'v>(
     one_line(&briefs, none)
 }
 
-/// Items on one line of a report, or `none` when there are none.
 pub(in crate::story) fn one_line(items: &[String], none: &str) -> String {
     if items.is_empty() { none.to_string() } else { clip(&items.join(", "), 80) }
 }
 
-/// Text cut to `max` characters, the last one an ellipsis.
 pub(in crate::story) fn clip(text: &str, max: usize) -> String {
     if text.chars().count() > max {
         let mut out: String = text.chars().take(max - 1).collect();
@@ -60,7 +56,6 @@ pub(in crate::story) fn clip(text: &str, max: usize) -> String {
     }
 }
 
-/// An aggregate instance as a step names it: its stream, and its aggregate.
 #[derive(Clone)]
 pub(crate) struct StreamId {
     pub(super) stream: StreamRef,
@@ -71,7 +66,6 @@ impl StreamId {
     pub(super) fn of<A: Aggregate>(instance: &Ref<A>) -> StreamId {
         StreamId { stream: instance.stream(), key: Key::of::<A>(A::NAME) }
     }
-    /// The aggregate whose instance it is.
     pub(super) fn aggregate(&self) -> &Name {
         self.stream.origin().name()
     }
@@ -94,9 +88,6 @@ pub(crate) enum Step {
         stream: StreamId,
         /// The events, on one line.
         shown: Shown,
-        /// Commits the events on the instance of the model's aggregate at the
-        /// place given: how many events it holds after, or why it committed
-        /// none (an event the aggregate does not declare).
         commit: Rc<CommitGiven>,
     },
     When {
@@ -131,8 +122,6 @@ pub(crate) enum Step {
         key: String,
         /// The expected events, on one line; none for a check.
         shown: Option<Shown>,
-        /// Holds a view key's emitted events (a `Vec<Emission<V>>`, if any)
-        /// against the step: the expected and the actual, when they do not pass.
         check: Rc<CheckEmitted>,
     },
     Streamed {
@@ -140,8 +129,6 @@ pub(crate) enum Step {
         key: String,
         /// The expected entries, on one line.
         shown: Shown,
-        /// Holds a stream key's entries (a `Vec<Entry<St>>`, if any), from the
-        /// step's cursor, against the step: the new cursor, or why it does not pass.
         check: Rc<CheckEntries>,
     },
     Query(Rc<QueryStep>),
@@ -158,7 +145,6 @@ pub(crate) enum Step {
     },
     Returned {
         op: Op,
-        /// How the call ended.
         expected: Ending,
     },
     Clock {
@@ -194,8 +180,6 @@ pub(crate) enum Step {
         stream: StreamId,
         /// The rewrite, or the compaction's name, on one line.
         shown: Shown,
-        /// Runs it, under the step's own id unless its options name one:
-        /// why it changed nothing, when it did not.
         run: Rc<Revise>,
         /// The `then`s after it see nothing of it (upstream's `quietly`).
         quietly: bool,
@@ -212,7 +196,6 @@ pub(crate) enum Step {
     /// A value the run's handlers share (a store), held against a check.
     Resource {
         resource: Name,
-        /// Holds the run's resources against the step: why it does not pass.
         check: Rc<CheckResources>,
     },
     /// What a story carries from here on, instead of what it carried before:
@@ -248,14 +231,11 @@ pub(crate) enum Carried {
     Computed(Computes<Services>),
 }
 
-/// The services `provided` so far, with what a typed story's step takes of
-/// what it carries laid over them.
 pub(crate) fn with_carried(provided: &Services, carried: Option<&Services>) -> Services {
     carried.map_or_else(|| provided.clone(), |carried| provided.clone().overlaid(carried))
 }
 
 impl Carried {
-    /// The request contexts, for the command `sent`; or why they could not be computed.
     pub(crate) fn at(&self, sent: &Sent<'_>) -> Result<Services, String> {
         match self {
             Carried::Value(contexts) => Ok(contexts.clone()),
@@ -265,7 +245,6 @@ impl Carried {
 }
 
 impl Step {
-    /// What a story carries from here on, instead of what it carried before.
     pub(crate) fn carry(carrier: Name, contexts: Services, shown: Option<String>) -> Step {
         Step::Carry { carrier, contexts, shown, beside: false, computed: None }
     }

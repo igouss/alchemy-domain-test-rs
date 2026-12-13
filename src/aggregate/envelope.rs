@@ -1,9 +1,8 @@
-//! What a committed event carries besides itself.
-
 use crate::Timestamp;
 
 /// What a committed event carries besides itself: upstream's `Envelope`
-/// (Aggregate.ts).
+/// (Aggregate.ts). An aggregate's `evolve` is given one, as in [the crate's
+/// example](crate#examples).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Envelope<'a> {
     /// The instance that committed it.
@@ -23,9 +22,7 @@ pub struct Envelope<'a> {
 }
 
 impl<'a> Envelope<'a> {
-    /// The envelope of the event number `seq` on an instance's stream,
-    /// committed at `at` by a command in the flow `correlation_id`: to call
-    /// `evolve` with outside a model, in a unit test or a prover.
+    /// To call `evolve` with outside a model, in a unit test or a prover.
     #[must_use]
     pub fn new(
         id: &'a str,
@@ -59,7 +56,6 @@ pub(crate) struct EnvelopeBuf {
 }
 
 impl EnvelopeBuf {
-    /// The envelope it holds.
     #[must_use]
     pub(crate) fn envelope(&self) -> Envelope<'_> {
         Envelope::new(

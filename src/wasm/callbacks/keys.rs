@@ -30,8 +30,8 @@ fn targets(answer: &JsValue, route: Option<&Name>, what: &str) -> Result<Vec<To>
     Ok(vec![To { key: js::key(answer, what)?, route: route.cloned() }])
 }
 
-/// One event a `keyOf` keys: the stream it came from, the source's state
-/// after it (a view's, none for an aggregate), and its envelope.
+/// One event a `keyOf` keys; `state` is the source's state after it (a
+/// view's, none for an aggregate).
 pub(crate) struct Keyed<'a> {
     pub source: &'a StreamRef,
     pub event: &'a JsVal,

@@ -1,8 +1,34 @@
 //! Messages: what a step expects of the values a model's blocks exchange
-//! ([`Matches`]), and some variants of an event type ([`Variants`]). The
-//! values are [`Message`]s; a [`Redacted`](crate::Redacted) one is never
-//! printed, and a handler ends with an [`Exit`](crate::Exit), whose `Die`
-//! holds a [`Defect`](crate::Defect).
+//! ([`Matches`]), and some variants of an event type ([`Variants`]).
+//!
+//! # Examples
+//!
+//! A pattern a step can expect in place of a value, and the variants a
+//! projection or a rewrite names:
+//!
+//! ```
+//! use alchemy_domain_test::message::{Matches, Variants};
+//! use alchemy_domain_test::prelude::*;
+//!
+//! #[derive(Clone, Debug, PartialEq, Message)]
+//! enum AccountEvent { Opened { owner: String }, Deposited { amount: i64 }, Closed }
+//!
+//! /// Any deposit, whatever its amount.
+//! #[derive(Debug)]
+//! struct AnyDeposit;
+//!
+//! impl Matches<AccountEvent> for AnyDeposit {
+//!     fn matches(&self, event: &AccountEvent) -> bool {
+//!         matches!(event, AccountEvent::Deposited { .. })
+//!     }
+//! }
+//!
+//! assert!(AnyDeposit.matches(&AccountEvent::Deposited { amount: 5 }));
+//! assert!(AccountEvent::Closed.matches(&AccountEvent::Closed));
+//!
+//! const MONEY: Variants<AccountEvent> = variants![AccountEvent::Deposited, AccountEvent::Closed];
+//! assert_eq!(MONEY.tags().map(Iterator::collect), Some(vec!["Deposited", "Closed"]));
+//! ```
 
 pub(crate) mod exit;
 pub(crate) mod redacted;
@@ -17,7 +43,8 @@ use std::fmt::Debug;
 
 /// What a step expects of a value: the value itself (every [`Message`]
 /// matches what equals it), or a pattern that matches some of its fields.
-/// Its `Debug` form is what a report shows as expected.
+/// Its `Debug` form is what a report shows as expected. See [the module's
+/// example](crate::message#examples).
 pub trait Matches<T>: Debug + 'static {
     /// Whether `actual` is what the step expects: equal to it, or matching the pattern.
     fn matches(&self, actual: &T) -> bool;
@@ -38,14 +65,12 @@ pub(crate) fn typed<'v, T: 'static>(value: &'v Val, what: &str) -> Result<&'v T,
     })
 }
 
-/// The last segment of a type's path, without its generics, for a report to name it by.
 pub(crate) fn short_type_name<T: ?Sized>() -> &'static str {
     let full = std::any::type_name::<T>();
     let head = full.split('<').next().unwrap_or(full);
     head.rsplit("::").next().unwrap_or(head)
 }
 
-/// A type's name with each path in it cut to its last segment: `(Operator, Desk)`.
 pub(crate) fn short_type_names<T: ?Sized>() -> String {
     let full = std::any::type_name::<T>();
     let mut short = String::new();

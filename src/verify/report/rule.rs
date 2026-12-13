@@ -5,8 +5,8 @@ use std::fmt;
 
 use super::super::{Found, RuleId, Unproved};
 
-/// What kind of rule it is: an aggregate's, a decision's, one of the model's, what every model
-/// keeps, or what a system behind a driver must keep.
+/// What kind of rule it is.
+/// See [the module's example](crate::verify#examples).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum RuleKind {
@@ -71,7 +71,7 @@ impl fmt::Display for RuleKind {
     }
 }
 
-/// How far a rule is known to hold.
+/// How far a rule is known to hold. See [the module's example](crate::verify#examples).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Standing {
     /// A prover (`Verify::prove`, feature `prove`) proved it for every command, from every
@@ -91,7 +91,6 @@ pub enum Standing {
 }
 
 impl Standing {
-    /// The mark and the word a report shows it with.
     pub(in crate::verify) fn shown(self) -> (&'static str, &'static str) {
         match self {
             Standing::Proved => ("✓", "proved"),
@@ -104,7 +103,7 @@ impl Standing {
     }
 }
 
-/// One rule, and how far it is known to hold.
+/// One rule, and how far it is known to hold. See [the module's example](crate::verify#examples).
 #[derive(Clone, Debug)]
 pub struct Rule {
     pub(in crate::verify) id: Option<RuleId>,
@@ -123,13 +122,13 @@ impl Rule {
         self.id.as_ref()
     }
 
-    /// What kind of rule it is: an invariant, a transition, a relation, ...
+    /// What kind of rule it is.
     #[must_use]
     pub fn kind(&self) -> RuleKind {
         self.kind
     }
 
-    /// How far it is known to hold: proved, checked, broken, ...
+    /// How far it is known to hold.
     #[must_use]
     pub fn standing(&self) -> Standing {
         self.standing
@@ -154,7 +153,6 @@ impl Rule {
         self.unproved.as_ref()
     }
 
-    /// `Account.NeverOverdrawn (invariant)`, or `the model settles`: how a report names it.
     pub(in crate::verify) fn title(&self) -> String {
         match &self.id {
             Some(id) => format!("{id} ({})", self.kind),
@@ -164,6 +162,7 @@ impl Rule {
 }
 
 /// The shortest sequence found that breaks a rule.
+/// See [the module's example](crate::verify#examples).
 #[derive(Clone, Debug)]
 pub struct Breach {
     detail: String,
@@ -174,7 +173,6 @@ pub struct Breach {
 }
 
 impl Breach {
-    /// A model's: its sequence as the steps of a story.
     pub(in crate::verify) fn model(
         detail: String,
         commands: usize,
@@ -184,8 +182,6 @@ impl Breach {
         Breach { detail, commands, found, answered: None, sequence: Sequence::Model(steps) }
     }
 
-    /// A driver's: its sequence as the steps of a story, and for a divergence, what each side
-    /// answered.
     pub(in crate::verify) fn driver(
         detail: String,
         commands: usize,
@@ -229,7 +225,7 @@ impl Breach {
 
 /// The shortest sequence found that breaks a rule, as the steps of a story to paste into a
 /// [`#[story]`](macro@crate::story) and run. Its `Display` is that story, as a report
-/// prints it: `Story::new()`, then each step.
+/// prints it: `Story::new()`, then each step. See [the module's example](crate::verify#examples).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Sequence {
     /// A model's: on the model in memory, it sends each command, answers each call, and asserts
@@ -259,7 +255,7 @@ impl fmt::Display for Sequence {
 }
 
 /// What a driver's system and its reference answered where they diverged, each as the report
-/// shows it.
+/// shows it. See [`OfDriver`'s example](crate::verify::OfDriver#examples).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Answered {
     pub(in crate::verify) asked: String,

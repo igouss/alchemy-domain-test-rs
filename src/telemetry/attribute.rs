@@ -6,7 +6,7 @@ use std::fmt;
 use std::hash::{Hash, Hasher};
 
 /// The keys the runtime annotates spans and metrics with: upstream's
-/// `domain.*` attributes.
+/// `domain.*` attributes. See [`Recorder`'s example](crate::telemetry::Recorder#examples).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum DomainAttribute {
     /// `domain.aggregate`: the aggregate a command, a rewrite or a compaction is on.
@@ -117,6 +117,7 @@ impl fmt::Display for DomainAttribute {
 /// its span with (`cx.annotate("wallet.amount", ..)`). Keys are compared
 /// by their text, as upstream's span keeps its attributes in one map: a
 /// handler that annotates `domain.outcome` sets the runtime's.
+/// See [`Recorder`'s example](crate::telemetry::Recorder#examples).
 #[derive(Clone, Debug)]
 pub enum AttributeKey {
     /// One of the runtime's `domain.*` keys.
@@ -174,8 +175,8 @@ impl From<String> for AttributeKey {
     }
 }
 
-/// A span attribute's value, as OpenTelemetry's are: a string, an integer, a
-/// float, a boolean, or a list of strings (`domain.correlation_ids`).
+/// A span attribute's value, as OpenTelemetry's are.
+/// See [`Recorder`'s example](crate::telemetry::Recorder#examples).
 #[derive(Clone, Debug, PartialEq)]
 pub enum AttributeValue {
     /// Text: a name, an id, a tag.
@@ -293,9 +294,10 @@ impl From<&Str> for AttributeValue {
 }
 
 /// A span's attributes, or a span event's or a link's, in the order they
-/// were first set.
+/// were first set. See [`Recorder`'s example](crate::telemetry::Recorder#examples).
 pub type Attributes = Vec<(AttributeKey, AttributeValue)>;
 
 /// A metric update's attributes: upstream's `Telemetry.record` takes
 /// `domain.*` keys with string values.
+/// See [`Recorder`'s example](crate::telemetry::Recorder#examples).
 pub type MetricAttributes = Vec<(DomainAttribute, String)>;

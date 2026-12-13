@@ -9,9 +9,30 @@
 //! [`World`], and a relation is given an [`Instance`] of each aggregate it
 //! names.
 //!
-//! Every block is held as the erased layer's spec: a typed one is lowered
-//! into its spec as it is declared ([`ModelBuilder`] wraps a model's), and its closures take the
-//! typed values back from the erased values the runtime hands them.
+//! # Examples
+//!
+//! A model with a rule across its instances, which reads the [`World`], and
+//! a declaration it refuses:
+//!
+//! ```
+//! # use alchemy_domain_test::prelude::*;
+//! # use bank_domain::{Account, AccountState, LargeMovements};
+//! let bank = Model::builder("Bank")
+//!     .aggregate(Account)
+//!     .invariant(
+//!         "NoAccountOverdrawn",
+//!         rule!(|bank| bank.instances(Account).all(|(_, state)| match state {
+//!             AccountState::Open(open) => open.balance >= 0,
+//!             AccountState::Unopened | AccountState::Closed => true,
+//!         })),
+//!     )
+//!     .build();
+//! assert!(bank.is_ok());
+//!
+//! // A view of an aggregate the model does not hold.
+//! let refused = Model::builder("Bank").view(LargeMovements).build().unwrap_err();
+//! assert_eq!((refused.model.as_str(), refused.problems.len()), ("Bank", 1));
+//! ```
 
 pub use crate::definition::{
     BlockKind, Consumer, Decider, DefinitionProblem, MissingSource, NotInModel, OnAggregate,
@@ -46,8 +67,10 @@ use std::rc::Rc;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum DecidedBy {
     /// The command at `command` of the aggregate at `aggregate`.
-    Aggregate { aggregate: usize, command: usize },
-    /// The decision at its place.
+    Aggregate {
+        aggregate: usize,
+        command: usize,
+    },
     Decision(usize),
 }
 
@@ -93,8 +116,7 @@ pub(crate) struct Consumers {
     pub policies: Vec<(usize, usize)>,
 }
 
-/// A rule that holds across the model: an invariant, a relation, an
-/// `eventually` or a `sometimes`.
+/// A rule that holds across the model.
 pub(crate) struct ModelRule {
     /// As reports name it: `Bank.AnAccountHoldsMoney`.
     pub id: RuleId,
@@ -108,7 +130,6 @@ pub(crate) struct ModelRule {
 }
 
 impl ModelDef {
-    /// A model named `name` with nothing hosted yet.
     pub(crate) fn new(name: String) -> ModelDef {
         ModelDef {
             name,
@@ -222,37 +243,30 @@ impl ModelDef {
         if named(&blocks[at]).1 == key.ty { Ok(at) } else { Err(self.other_type(kind, &key.name)) }
     }
 
-    /// The place of the model's aggregate `key` finds, or why there is none.
     pub(crate) fn aggregate_of(&self, key: &Key) -> Result<usize, NotInModel> {
         self.find(BlockKind::Aggregate, &self.aggregates, |a| (&a.name, a.ty), key)
     }
 
-    /// The model's view `key` finds, or why there is none.
     pub(crate) fn view_of(&self, key: &Key) -> Result<&ViewSpec, NotInModel> {
         Ok(&self.views[self.view_at(key)?])
     }
 
-    /// The place of the model's view `key` finds, or why there is none.
     pub(crate) fn view_at(&self, key: &Key) -> Result<usize, NotInModel> {
         self.find(BlockKind::View, &self.views, |v| (&v.name, v.ty), key)
     }
 
-    /// The place of the model's saga `key` finds, or why there is none.
     pub(crate) fn saga_of(&self, key: &Key) -> Result<usize, NotInModel> {
         self.find(BlockKind::Saga, &self.sagas, |s| (&s.name, s.ty), key)
     }
 
-    /// The place of the model's query `key` finds, or why there is none.
     pub(crate) fn query_of(&self, key: &Key) -> Result<usize, NotInModel> {
         self.find(BlockKind::Query, &self.queries, |q| (&q.name, q.ty), key)
     }
 
-    /// The place of the model's stream `key` finds, or why there is none.
     pub(crate) fn stream_of(&self, key: &Key) -> Result<usize, NotInModel> {
         self.find(BlockKind::Stream, &self.streams, |s| (&s.name, s.ty), key)
     }
 
-    /// What decides a command, or why nothing does.
     pub(crate) fn command(&self, key: &Key) -> Result<DecidedBy, NotInModel> {
         self.commands.get(key).map(|decides| decides.by).ok_or_else(|| NotInModel::Undecided {
             model: self.name.clone(),
@@ -282,6 +296,7 @@ impl ModelDef {
 }
 
 /// The services provided to commands, each by its key: a typed one by its type.
+/// See [the module's example](crate::model#examples).
 #[derive(Debug, Clone, Default)]
 pub struct Services(Rc<HashMap<Key, Rc<dyn Any>>>);
 
@@ -292,13 +307,11 @@ impl Services {
         self.service(&Key::service::<T>()).and_then(|value| value.downcast_ref::<T>())
     }
 
-    /// The service provided under a key, whatever its type.
     #[must_use]
     pub(crate) fn service(&self, key: &Key) -> Option<&dyn Any> {
         self.0.get(key).map(|value| &**value)
     }
 
-    /// Those of these services under a key `keep` takes.
     pub(crate) fn only(&self, keep: impl Fn(&Key) -> bool) -> Services {
         let kept = self.0.iter().filter(|(key, _)| keep(key));
         Services(Rc::new(kept.map(|(key, value)| (key.clone(), value.clone())).collect()))
@@ -316,7 +329,6 @@ impl Services {
         self.insert(Key::service::<T>(), value);
         self
     }
-    /// These services, with each of `over`'s (replacing one under its key).
     #[must_use]
     pub(crate) fn overlaid(mut self, over: &Services) -> Self {
         for (key, value) in over.0.iter() {

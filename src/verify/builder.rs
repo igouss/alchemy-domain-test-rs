@@ -20,6 +20,7 @@ use std::rc::Rc;
 /// A command callers can send: one letter of the sequences `Verify` runs.
 /// Two are the same when they send the same command (of the same type, and
 /// equal) at the same time, or both on the search's clock.
+/// See [`Verify`'s example](crate::Verify#examples).
 #[derive(Clone)]
 pub struct Action {
     pub(super) sending: Sending,
@@ -27,7 +28,8 @@ pub struct Action {
     pub(super) at: Option<Timestamp>,
 }
 
-/// A command callers can send, for [`Verify::commands`].
+/// A command callers can send, for [`Verify::commands`], as in [`Verify`'s
+/// example](crate::Verify#examples).
 pub fn act<C: Command>(command: C) -> Action {
     Action { sending: Sending::of(command), at: None }
 }
@@ -64,6 +66,8 @@ impl PartialEq for Action {
 /// driver ([`Verify::driver`]): it runs every sequence of up to `depth`
 /// commands, by increasing length, then seeded random walks, and looks for
 /// one that breaks what it must keep.
+///
+/// # Examples
 ///
 /// ```
 /// # use alchemy_domain_test::prelude::*;
@@ -107,11 +111,10 @@ pub struct Verify<Of = OfModel> {
 }
 
 /// What a verification of a model's rules is given besides its commands.
+/// See [`Verify`'s example](crate::Verify#examples).
 pub struct OfModel {
     pub(super) config: Rc<Config>,
-    /// Every answer each stubbed operation may give: its output, or its error.
     pub(super) answers: HashMap<OperationKey, Vec<Result<Val, Val>>>,
-    /// The values each request context is tried with.
     pub(super) contexts: Contexts,
     pub(super) provers: Provers,
     pub(super) require_proved: Vec<RuleId>,
@@ -175,7 +178,7 @@ impl<Of: Verifiable> Verify<Of> {
         Of::verify(self).await
     }
 
-    /// Verify on this thread: the report, or how it is not verified.
+    /// Verify on this thread.
     ///
     /// # Errors
     /// As [`run_async`](Self::run_async).

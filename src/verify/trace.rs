@@ -19,13 +19,11 @@ pub(super) struct Stopped {
 }
 
 impl Stopped {
-    /// What every model keeps, of `kind`, broken by the sequence that did `trace`.
     pub(super) fn new(kind: RuleKind, detail: impl Into<String>, trace: &[Did]) -> Stopped {
         Stopped { kind, detail: detail.into(), steps: steps(trace), commands: commands(trace) }
     }
 }
 
-/// How many commands a sequence that did `trace` sent.
 pub(super) fn commands(trace: &[Did]) -> usize {
     (trace.iter())
         .filter(|did| matches!(did, Did::Sent(..) | Did::Died { sending: Some(_), .. }))
@@ -38,7 +36,6 @@ pub(super) fn steps(trace: &[Did]) -> Vec<ScriptStep> {
     trace.iter().flat_map(Did::as_steps).collect()
 }
 
-/// How long a sequence is: what it did, not what it was given or what committed.
 pub(super) fn length(trace: &[Did]) -> usize {
     trace.iter().filter(|did| !matches!(did, Did::Provided(_) | Did::Committed { .. })).count()
 }
@@ -106,7 +103,6 @@ pub(super) enum Did {
 }
 
 impl Did {
-    /// The steps of a story that do the same.
     fn as_steps(&self) -> Vec<ScriptStep> {
         let shown = |value: &dyn std::fmt::Debug| format!("{value:?}");
         match self {

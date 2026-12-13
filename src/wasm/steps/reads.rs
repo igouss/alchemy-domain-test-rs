@@ -1,4 +1,4 @@
-//! Steps that read what the model holds: `View`, `Emitted`, `Streamed` and `Query`.
+//! Steps that read what the model holds.
 
 use super::{check, partial, text, value};
 use crate::dynamic::{EmissionVal, Val};

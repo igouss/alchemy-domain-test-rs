@@ -1,6 +1,3 @@
-//! `Str`: a string that is concrete in stories and symbolic in proofs. A
-//! proof follows equality and `clone` only.
-
 use super::backend::{self, Handle, Known};
 use std::fmt;
 use std::hash::{Hash, Hasher};
@@ -9,7 +6,7 @@ use std::sync::Arc;
 
 /// A string id or name. A proof follows equality and `clone`; anything else
 /// done to a symbolic one (`as_str`, formatting, hashing) is reported as not
-/// supported.
+/// supported. See [the symbolic module's example](crate::symbolic#examples).
 #[derive(Clone)]
 pub struct Str(Repr);
 
@@ -41,7 +38,6 @@ impl Str {
         }
     }
 
-    /// The value a [`Backend`](super::backend::Backend) made: known, or the term it stands for.
     pub(super) fn from_known(known: Known<String>) -> Str {
         match known {
             Known::Concrete(value) => Str::from(value),
@@ -49,8 +45,6 @@ impl Str {
         }
     }
 
-    /// The text, or the term it stands for: what a
-    /// [`Backend`](super::backend::Backend) reads an operand with.
     #[must_use]
     fn known(&self) -> Known<&str> {
         match &self.0 {

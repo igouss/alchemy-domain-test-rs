@@ -1,4 +1,4 @@
-//! A story's steps about sagas: `start`, `signal` and `saga`.
+//! A story's steps about sagas.
 
 use crate::Story;
 use crate::block::Name;

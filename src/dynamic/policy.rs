@@ -43,7 +43,7 @@ pub(crate) type ReactsTo = Rc<dyn Fn(&Val) -> Result<bool, Fault>>;
 /// The keys (and routes) a trigger goes to.
 pub(crate) type TriggerKeys = Rc<dyn Fn(&TriggerVal) -> Result<Vec<To>, Fault>>;
 
-/// One source a policy reacts to: which events, and the keys each goes to.
+/// One source a policy reacts to.
 #[derive(Clone)]
 pub(crate) struct PolicySourceSpec {
     pub(crate) origin: Origin,
@@ -97,8 +97,6 @@ impl PolicySourceSpec {
     }
 }
 
-/// A policy: its name, the sources it reacts to, and how each run builds
-/// its handler.
 #[derive(Clone)]
 pub(crate) struct PolicySpec {
     pub(crate) name: Name,
@@ -116,7 +114,6 @@ impl std::fmt::Debug for PolicySpec {
 }
 
 impl PolicySpec {
-    /// A policy named `name`, whose handler each run builds with `build`.
     pub(crate) fn new(
         name: impl Into<Name>,
         build: impl Fn(&mut Resources) -> Result<PolicyHandler, Fault> + 'static,

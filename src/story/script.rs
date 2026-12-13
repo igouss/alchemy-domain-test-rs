@@ -14,7 +14,7 @@ use std::time::Duration;
 /// as they are written (their `Debug` forms, which a `#[story]` reads as
 /// written, and a time its quoted text),
 /// and what only code can say (the state a history has to reach, a death, a
-/// check) is a comment.
+/// check) is a comment. See [`Story`'s example](crate::Story#examples).
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ScriptStep {
@@ -35,9 +35,9 @@ pub enum ScriptStep {
     },
     /// `.when(command)` and `.rejected(rejection)`: the command and the rejection it was refused with.
     Rejected {
-        /// The command sent, as `Debug` shows it.
+        /// The command sent.
         command: String,
-        /// The rejection it was refused with, as `Debug` shows it.
+        /// The rejection it was refused with.
         rejection: String,
     },
     /// `.rejected(rejection)` apart from what was refused: after a `when_as` or a query.
@@ -68,23 +68,23 @@ pub enum ScriptStep {
     /// The model's code died, while `command` was sent if one was: each
     /// line of the defect is a comment.
     Died {
-        /// The command being sent when the code died, if one was, as `Debug` shows it.
+        /// The command being sent when the code died, if one was.
         command: Option<String>,
-        /// The defect it died of: each of its lines is a comment.
+        /// The defect it died of.
         defect: String,
     },
     /// `.call::<Operation>(args)`
     Call {
         /// The operation's type, as the turbofish names it: `Score`.
         operation: String,
-        /// The call's arguments, as `Debug` shows them.
+        /// The call's arguments.
         args: String,
     },
     /// `.succeed::<Operation>(value)` for `Ok`, `.fail::<Operation>(error)` for `Err`.
     Answer {
         /// The operation's type, as the turbofish names it: `Score`.
         operation: String,
-        /// Its output (`Ok`) or its declared error (`Err`), as `Debug` shows it.
+        /// Its output (`Ok`) or its declared error (`Err`).
         answer: Result<String, String>,
     },
     /// `.then(&Aggregate::at("id"), [events])`, or `.then_nothing(&Aggregate::at("id"))` with none.
@@ -93,7 +93,7 @@ pub enum ScriptStep {
         aggregate: String,
         /// The id of the instance, which `at` takes: `a-1`.
         target: String,
-        /// The events committed on it, in order, each as `Debug` shows it.
+        /// The events committed on it, in order.
         events: Vec<String>,
     },
 }
@@ -170,7 +170,7 @@ impl fmt::Display for ScriptStep {
 }
 
 /// What a query step expects: each value as it is written, or `None` for a check only code
-/// can say (a comment).
+/// can say (a comment). See [`Story`'s example](crate::Story#examples).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Expects {
     /// An answer: `.query`.
@@ -188,8 +188,6 @@ pub enum Expects {
     Rejection,
 }
 
-/// A query step, as it is written: `.method(Query, input, page, expected)`, the query named
-/// by its type.
 fn query(
     f: &mut fmt::Formatter<'_>,
     name: &str,
@@ -236,7 +234,6 @@ fn query(
     }
 }
 
-/// A duration, in whole seconds when it is some.
 fn duration(by: Duration) -> String {
     let millis = by.as_millis();
     if millis % 1000 == 0 {
@@ -246,7 +243,6 @@ fn duration(by: Duration) -> String {
     }
 }
 
-/// Values written as one: one alone, or several as their tuple, as `Debug` writes it.
 pub(crate) fn together(values: &[String]) -> String {
     match values {
         [one] => one.clone(),
@@ -254,8 +250,6 @@ pub(crate) fn together(values: &[String]) -> String {
     }
 }
 
-/// The story that takes `steps`, one line each: `Story::new()` at
-/// `indent`, and each step's lines four spaces further in.
 pub(crate) fn story_lines<'a>(
     steps: &'a [ScriptStep],
     indent: &'a str,
@@ -263,8 +257,7 @@ pub(crate) fn story_lines<'a>(
     written_lines("Story::new()", steps.iter().map(ToString::to_string), indent)
 }
 
-/// A story's lines: `head` at `indent`, and the lines of each step, as written, four spaces
-/// further in. A story's `Display` and the story `Verify` prints are both written by it.
+/// A story's `Display` and the story `Verify` prints are both written by it.
 pub(crate) fn written_lines<'a>(
     head: &str,
     steps: impl Iterator<Item = String> + 'a,

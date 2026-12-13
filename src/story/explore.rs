@@ -7,7 +7,6 @@ use super::{
     story_reports,
 };
 
-/// A choice the runtime asked for: the units that were ready, and the one that ran.
 pub(super) struct Choice {
     pub(super) ready: Vec<Ready>,
     pub(super) chosen: Unit,
@@ -17,7 +16,6 @@ pub(super) struct Choice {
 }
 
 impl Choice {
-    /// How a report shows a unit that was ready here.
     fn label(&self, unit: &Unit) -> &str {
         self.ready.iter().find(|ready| ready.unit == *unit).map_or("", |ready| ready.label.as_str())
     }

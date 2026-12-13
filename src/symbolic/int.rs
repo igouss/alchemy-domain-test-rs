@@ -1,5 +1,3 @@
-//! `Int`: an `i64` that is concrete in stories and symbolic in proofs.
-
 use super::backend::{self, Arith, Compare, Handle, Known};
 use std::cmp::Ordering;
 use std::fmt;
@@ -16,7 +14,8 @@ use std::panic::Location;
 /// overflow checks on).
 ///
 /// In a proof a comparison returns a real `bool`: the prover picks a side,
-/// and runs the code again for the other side when it is reachable too.
+/// and runs the code again for the other side when it is reachable too. See
+/// [the module's example](crate::symbolic#examples).
 #[derive(Clone, Copy)]
 pub struct Int(Repr);
 
@@ -66,7 +65,6 @@ impl Int {
         if self < 0 { -self } else { self }
     }
 
-    /// The value a [`Backend`](super::backend::Backend) made: known, or the term it stands for.
     pub(super) fn from_known(known: Known<i64>) -> Int {
         match known {
             Known::Concrete(value) => Int::new(value),
@@ -74,8 +72,6 @@ impl Int {
         }
     }
 
-    /// The value, or the handle of the term it stands for: what a
-    /// [`Backend`](super::backend::Backend) reads an operand with.
     #[must_use]
     pub(crate) fn known(self) -> Known<i64> {
         match self.0 {

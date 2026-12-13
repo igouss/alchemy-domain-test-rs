@@ -1,6 +1,4 @@
-//! Streams: keyed, append-only logs, one ordered list of entries per key,
-//! which a projection writes and clients read by key (upstream's
-//! Stream.ts).
+//! Streams (upstream's Stream.ts).
 
 use crate::Block;
 use crate::Message;
@@ -65,7 +63,9 @@ pub use alchemy_domain_derive::Stream;
 /// [`#[derive(Stream)]`](macro@Stream) declares it from what differs from
 /// the defaults; an impl by hand says every item, and its name in an
 /// `impl Block`. One that declares no request context and no rejection is
-/// one anyone reads, registered as it is:
+/// one anyone reads, registered as it is.
+///
+/// # Examples
 ///
 /// ```
 /// # use alchemy_domain_test::prelude::*;
@@ -121,7 +121,8 @@ pub trait Stream: Block + 'static {
     }
 }
 
-/// One entry of a stream key: the event appended, and where it sits.
+/// One entry of a stream key.
+/// See [the projection module's example](crate::projection#examples).
 pub struct Entry<St: Stream> {
     /// The event the projection appended to the key.
     pub event: St::Event,
@@ -158,7 +159,6 @@ pub(crate) fn stream_spec<St: Stream>() -> StreamSpec {
     StreamSpec { ty: Some(TypeId::of::<St>()), ..StreamSpec::new(St::NAME) }
 }
 
-/// Every key of every stream.
 pub(crate) type EntryLog = BTreeMap<(Name, String), Vec<EntryVal>>;
 
 /// What the runtime keeps of each stream key besides its entries: the last
@@ -184,7 +184,7 @@ pub(crate) enum Write {
 /// and `Stream.rewrite`, Stream.ts): either handler may do either, as
 /// upstream's may. The runtime applies them in order once the handler is
 /// done; a write to a stream the projection does not list in its `writes`
-/// fails the story.
+/// fails the story. See [the projection module's example](crate::projection#examples).
 #[derive(Default)]
 pub struct StreamWrites {
     pub(crate) pending: Vec<Write>,

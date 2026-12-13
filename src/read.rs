@@ -13,6 +13,8 @@
 //! from inside the model (a policy's, a query's, a rule's, a story step's)
 //! is not judged, as upstream judges only a client's read through an Api.
 //!
+//! # Examples
+//!
 //! ```
 //! # use alchemy_domain_test::prelude::*;
 //! # use alchemy_domain_test::read::{ReadRequest, Validates};
@@ -47,8 +49,8 @@ use std::marker::PhantomData;
 use std::rc::Rc;
 
 /// How a client reads a view or a stream (upstream's `Read.Mode`), of the
-/// reads this crate serves: a view key's state or a stream key's latest
-/// entry (`get`), or a stream key's entries (`list`).
+/// reads this crate serves.
+/// See [the module's example](crate::read#examples).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ReadMode {
@@ -67,9 +69,8 @@ impl fmt::Display for ReadMode {
     }
 }
 
-/// A client's read, as a validator sees it (upstream's `Read.Request`): how
-/// it reads, the key, and the request contexts the view or the stream
-/// declares, as the read was sent with them.
+/// A client's read, as a validator sees it (upstream's `Read.Request`).
+/// See [the module's example](crate::read#examples).
 pub struct ReadRequest<'a, X: Context = ()> {
     pub(crate) mode: ReadMode,
     pub(crate) key: &'a str,
@@ -120,6 +121,7 @@ impl<'a, X: Context> ReadRequest<'a, X> {
 /// V`, `impl Validates<Entry<St>> for St`) is registered as it is, the one
 /// value every run shares; another comes with it, `.view(V.validated_by(make))`,
 /// each run building it afresh over its [`Resources`].
+/// See [the module's example](crate::read#examples).
 pub trait Validates<B: sealed::Read>: 'static {
     /// Judge a read from who reads (`read.context()`), how (`read.mode()`),
     /// the key, and what it holds: a view key's state, or a stream key's
@@ -299,8 +301,6 @@ impl<St: Stream> sealed::LowersStream for Validated<St, EntryVal> {
     }
 }
 
-/// The guard the view `V` declares, with the validator each run builds
-/// with `make`, lowered.
 pub(crate) fn view_guard<V: View, H: Validates<V>>(
     make: impl Fn(&mut Resources) -> Rc<H> + 'static,
 ) -> ReadGuard<Val> {
@@ -317,8 +317,6 @@ pub(crate) fn view_guard<V: View, H: Validates<V>>(
     })
 }
 
-/// The guard the stream `St` declares, with the validator each run builds
-/// with `make`, lowered.
 pub(crate) fn stream_guard<St: Stream, H: Validates<Entry<St>>>(
     make: impl Fn(&mut Resources) -> Rc<H> + 'static,
 ) -> ReadGuard<EntryVal> {
@@ -341,16 +339,11 @@ pub(crate) fn stream_guard<St: Stream, H: Validates<Entry<St>>>(
     })
 }
 
-/// What a typed view or stream declares: the request contexts `X`, and
-/// rejections unless `R` is [`Infallible`].
 fn declared<X: Context, R: 'static, S>() -> ReadGuard<S> {
     let guard = X::declared().into_iter().fold(ReadGuard::new(), ReadGuard::context);
     if TypeId::of::<R>() == TypeId::of::<Infallible>() { guard } else { guard.rejects() }
 }
 
-/// How a typed validator judges a read of the view or the stream `name`
-/// sent with `services`: `judge` decides it over the read with its
-/// contexts `X`, or dies.
 fn judged<X: Context>(
     name: &str,
     request: &ReadRequest<'_>,

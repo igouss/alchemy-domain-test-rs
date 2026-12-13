@@ -6,7 +6,20 @@
 //! Commands ask for a change, an aggregate decides it, and events record what
 //! happened. A [`Story`] checks one example, and fails on any outcome no step
 //! accounts for; a rule says what is always true, and [`Verify`] searches
-//! sequences of commands for the shortest one that breaks it:
+//! sequences of commands for the shortest one that breaks it.
+//!
+//! With the feature `prove`, [`Verify`] also proves an aggregate's rules, for
+//! every state and input, by running the same code symbolically. A system that is
+//! not event-sourced (a CRUD service, an HTTP API) is specified by the same
+//! stories of what its clients see, run on a [`Driver`](driver::Driver) of it.
+//!
+//! The [`prelude`] is the crate's root, to glob: what a domain crate and its
+//! tests write routinely. Everything else has one home, a module named for its
+//! concept. A derive has its trait's name and path, so one `use` brings both.
+//!
+//! # Examples
+//!
+//! An account, a story of it and its verification:
 //!
 //! ```
 //! use alchemy_domain_test::prelude::*;
@@ -94,15 +107,6 @@
 //! # is_never_overdrawn()?;
 //! # Ok::<(), DefinitionError>(())
 //! ```
-//!
-//! With the feature `prove`, [`Verify`] also proves an aggregate's rules, for
-//! every state and input, by running the same code symbolically. A system that is
-//! not event-sourced (a CRUD service, an HTTP API) is specified by the same
-//! stories of what its clients see, run on a [`Driver`](driver::Driver) of it.
-//!
-//! The [`prelude`] is the crate's root, to glob: what a domain crate and its
-//! tests write routinely. Everything else has one home, a module named for its
-//! concept. A derive has its trait's name and path, so one `use` brings both.
 //!
 //! # Guides
 //!

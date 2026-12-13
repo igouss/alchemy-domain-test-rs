@@ -1,4 +1,4 @@
-//! A story by name's steps about commands: `given` history, `when` and `then`.
+//! A story by name's steps about commands.
 
 use crate::block::StreamRef;
 use crate::dynamic::Val;

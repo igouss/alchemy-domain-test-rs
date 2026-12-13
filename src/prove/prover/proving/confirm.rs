@@ -18,7 +18,6 @@ use super::{Plan, Rule, ShownContexts, checked};
 use crate::context::Context as _;
 use crate::prove::prover::SymbolicContext;
 
-/// How a concrete run ended, before `confirm` takes it apart.
 enum Ran {
     Refused,
     Rejected,

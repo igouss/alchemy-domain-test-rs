@@ -1,5 +1,4 @@
-//! Saga runs through a host (upstream's saga client): start one (once per
-//! key), read where it is, wait for its result, and signal it.
+//! Saga runs through a host (upstream's saga client).
 
 use crate::Defect;
 use crate::block::Name;
@@ -14,6 +13,7 @@ use super::{Host, HostError};
 
 /// A saga run, as starting it names it (upstream's `executionId`): the
 /// saga and the key it runs under. Starting it again names the same run.
+/// See [the module's example](crate::host#examples).
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct SagaExecution {
     /// The saga the run is of, by its name.
@@ -145,7 +145,6 @@ impl Host {
         Ok(SagaExecution { saga: run.saga, key: run.key })
     }
 
-    /// Complete the signal `signal` of a run of the saga `saga`.
     pub(super) fn signal_keyed(
         &self,
         saga: &Key,
@@ -159,7 +158,6 @@ impl Host {
         Ok(())
     }
 
-    /// Wait for a run of the saga `saga` to end: how it ended.
     pub(super) async fn ended<R>(
         &self,
         saga: &Key,

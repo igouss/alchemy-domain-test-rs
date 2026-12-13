@@ -61,7 +61,6 @@ impl Drop for Driven {
 }
 
 impl Driven {
-    /// A future to drive, and what the telemetry it records through failed with.
     #[must_use]
     pub(crate) fn new(running: Running, telemetry: Failed) -> Driven {
         let id = NEXT.with(|next| {

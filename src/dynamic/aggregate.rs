@@ -51,19 +51,13 @@ impl fmt::Debug for RuleSpec {
     }
 }
 
-/// One step (upstream's `Transition`): the states before the command and
-/// after its events (an aggregate's instance's, `Val`, or each instance a
-/// decision read, `[SlotVal]`), the command, the events in the order
-/// recorded, and the services the command was sent with.
-///
-/// [`SlotVal`]: super::SlotVal
+/// One step (upstream's `Transition`).
 #[derive(Debug)]
 pub(crate) struct StepVal<'a, S: ?Sized> {
     /// The state before the command: the instance's, or each instance the decision read.
     pub before: &'a S,
     /// The state after the command's events, in the shape `before` has.
     pub after: &'a S,
-    /// The command decided, as a value.
     pub command: &'a Val,
     /// The events the command recorded, in the order recorded.
     pub events: &'a [Val],
@@ -91,7 +85,6 @@ impl<S: ?Sized> Clone for TransitionSpec<S> {
 }
 
 impl<S: ?Sized + 'static> TransitionSpec<S> {
-    /// The rule `rule` of `owner`, as it is written.
     pub(crate) fn new(
         owner: Name,
         rule: Name,
@@ -108,9 +101,7 @@ impl<S: ?Sized> fmt::Debug for TransitionSpec<S> {
     }
 }
 
-/// An aggregate: its name, the state of an instance that recorded nothing,
-/// how an event changes the state, its rules, and the commands it decides.
-/// Its streams are `name/id`.
+/// An aggregate; its streams are `name/id`.
 #[derive(Clone)]
 pub(crate) struct AggregateSpec {
     pub(crate) name: Name,
@@ -135,8 +126,6 @@ impl fmt::Debug for AggregateSpec {
 }
 
 impl AggregateSpec {
-    /// An aggregate named `name`, whose instances start at `initial` and
-    /// fold each event with `evolve`.
     pub(crate) fn new(
         name: impl Into<Name>,
         initial: Val,
@@ -178,11 +167,9 @@ impl AggregateSpec {
         self
     }
 
-    /// A rule every step keeps: what no command may do, read over the step
-    /// it took (the state before it and after its events, the command, the
-    /// events and its services). `Verify` holds every step that records an
-    /// event on an instance to it, a decision's too; a story never calls it.
-    /// It is written as [`invariant`](Self::invariant)'s is.
+    /// A rule every step keeps: what no command may do. `Verify` holds every
+    /// step that records an event on an instance to it, a decision's too; a
+    /// story never calls it. It is written as [`invariant`](Self::invariant)'s is.
     #[must_use]
     pub(crate) fn transition(
         mut self,
@@ -193,7 +180,6 @@ impl AggregateSpec {
         self
     }
 
-    /// Whether it declares every one of `events`: the first it does not, if any.
     pub(crate) fn declares(&self, events: &[Val]) -> Result<(), UndeclaredEvent> {
         events.iter().try_for_each(|event| self.declares_one(event))
     }
@@ -205,10 +191,8 @@ impl AggregateSpec {
         Err(UndeclaredEvent { aggregate: self.name.clone(), event: event.tag().to_string() })
     }
 
-    /// Whether its streams store every one of `events`: the first that is
-    /// not one it declares, or that holds a value still plain, if any. Each
-    /// event is checked for both before the next, as upstream's Kernel
-    /// checks each event it commits.
+    /// The first event its streams do not store, each checked in full before
+    /// the next, as upstream's Kernel checks each event it commits.
     pub(crate) fn stores(&self, events: &[Val]) -> Result<(), Unstorable> {
         for event in events {
             self.declares_one(event)?;
@@ -222,9 +206,7 @@ impl AggregateSpec {
 /// Kernel dies with as it commits one: a defect of whatever recorded it.
 #[derive(Clone, Debug)]
 pub(crate) enum Unstorable {
-    /// The aggregate does not declare it.
     Undeclared(UndeclaredEvent),
-    /// It holds a value still plain.
     Unsealed(Unsealed),
 }
 
@@ -265,8 +247,7 @@ impl fmt::Display for UndeclaredEvent {
     }
 }
 
-/// A command an aggregate decides: the instance it is for, the events it
-/// records or its rejection, and the reply.
+/// A command an aggregate decides.
 #[derive(Clone)]
 pub(crate) struct CommandSpec {
     pub(crate) name: Name,
@@ -275,7 +256,6 @@ pub(crate) struct CommandSpec {
     pub(crate) target: Target,
     pub(crate) decide: Decide,
     pub(crate) reply: Reply,
-    /// The events it records and the rejections it refuses with.
     pub(crate) declares: Declares,
 }
 

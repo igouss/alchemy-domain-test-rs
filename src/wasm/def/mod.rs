@@ -78,8 +78,7 @@ fn present(value: &JsValue) -> bool {
 
 impl ModelDef {
     /// Read a model's definition. See wasm/docs/the-api/define-model.md for
-    /// its shape. Each kind of block is read and checked in turn, in the order
-    /// of this function.
+    /// its shape.
     pub(crate) fn read(def: &JsValue) -> Result<ModelDef, JsValue> {
         let name = js::string(&get(def, "name"), "the model's name")?;
         for (key, feature) in UNPORTED_BLOCKS {
@@ -136,7 +135,6 @@ impl ModelDef {
         invalid(format!("the model {} has no {kind} {name}", self.name))
     }
 
-    /// The block of a kind under a name, among `items`.
     fn find<'a, T>(
         &self,
         items: &'a [T],
@@ -185,7 +183,6 @@ impl ModelDef {
         name
     }
 
-    /// Every service key named so far, in the order first named.
     pub(crate) fn services(&self) -> std::cell::Ref<'_, [Name]> {
         std::cell::Ref::map(self.services.borrow(), Vec::as_slice)
     }
@@ -218,7 +215,7 @@ impl Sources {
     }
 }
 
-/// A model, defined from JavaScript: the definition and the Rust model built on it.
+/// A model defined from JavaScript.
 pub(crate) struct Defined {
     pub def: Rc<ModelDef>,
     pub model: crate::Model,

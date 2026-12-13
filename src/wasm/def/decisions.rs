@@ -6,8 +6,7 @@ use crate::wasm::js::{self, get, invalid};
 use js_sys::Function;
 use wasm_bindgen::{JsCast, JsValue};
 
-/// A decision: the command it decides (its name), the aggregates it reads by
-/// name, and its callbacks.
+/// A decision, named after the command it decides.
 pub(crate) struct DecisionDef {
     pub name: Name,
     /// `(name, aggregate)`, in the order `reads` lists them.
@@ -24,7 +23,6 @@ pub(crate) struct DecisionDef {
     pub rejects: Option<Vec<String>>,
 }
 
-/// The decisions, and the aggregates each reads.
 pub(super) fn read_decisions(def: &JsValue) -> Result<Vec<DecisionDef>, JsValue> {
     let mut decisions = Vec::new();
     for d in js::list(&get(def, "decisions"), "decisions")? {

@@ -10,8 +10,6 @@ use crate::runtime::{RewriteFailure, RewriteRun, Untaken};
 
 use super::{Caller, Failure, Host, HostError};
 
-/// A rewrite to run on one instance: the rewrite, the instance (its
-/// aggregate and id), and its input.
 pub(super) struct Rewriting<'a> {
     pub aggregate: &'a str,
     pub key: &'a Key,
@@ -19,8 +17,6 @@ pub(super) struct Rewriting<'a> {
     pub input: &'a Val,
 }
 
-/// A compaction to run on one instance: the compaction and the instance
-/// (its aggregate and id).
 #[derive(Clone, Copy)]
 pub(super) struct Compacting<'a> {
     pub aggregate: &'a str,
@@ -122,7 +118,6 @@ impl Host {
         self.compact_keyed(&compacting, caller)
     }
 
-    /// Run a rewrite, under its options' id or one the host derives.
     pub(super) fn rewrite_keyed(
         &self,
         rewriting: &Rewriting<'_>,

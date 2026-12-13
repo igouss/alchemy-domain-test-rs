@@ -205,13 +205,23 @@ fn things_to_learn(listing: &str) -> usize {
     taught(listing).len()
 }
 
-/// The root tier: the things to learn the crate's root itself holds, what its prelude brings.
-fn at_root(listing: &str) -> usize {
-    taught(listing).iter().filter(|path| path.matches("::").count() == 1).count()
+/// Each thing to learn of the main crate with its default features and with `prove`, as its
+/// snapshots list it: its kind and its path.
+pub(crate) fn learned() -> Fallible<Vec<(String, String)>> {
+    let mut listing = String::new();
+    for name in ["alchemy-domain-test", "alchemy-domain-test+prove"] {
+        listing.push_str(&std::fs::read_to_string(snapshot(name)?)?);
+    }
+    Ok(taught(&listing).into_iter().map(|(kind, path)| (kind.to_string(), path)).collect())
 }
 
-/// The path of each thing to learn `listing` holds.
-fn taught(listing: &str) -> Vec<String> {
+/// The root tier: the things to learn the crate's root itself holds, what its prelude brings.
+fn at_root(listing: &str) -> usize {
+    taught(listing).iter().filter(|(_, path)| path.matches("::").count() == 1).count()
+}
+
+/// The kind and the path of each thing to learn `listing` holds.
+fn taught(listing: &str) -> Vec<(&str, String)> {
     let items: Vec<(&str, String)> = listing.lines().filter_map(item).collect();
     let paths_of = |kind: &str| -> HashSet<&str> {
         items.iter().filter(|(k, _)| *k == kind).map(|(_, path)| path.as_str()).collect()
@@ -222,7 +232,7 @@ fn taught(listing: &str) -> Vec<String> {
         let derive = *kind == "use" && traits.contains(path.as_str());
         TAUGHT.contains(kind) && modules.contains(parent) && !derive && !in_prelude(path)
     });
-    taught.map(|(_, path)| path.clone()).collect()
+    taught.map(|(kind, path)| (*kind, path.clone())).collect()
 }
 
 /// The lines of `listing` that measure the API: all but the prelude's (its items, and their
@@ -250,7 +260,8 @@ fn in_prelude(path: &str) -> bool {
 }
 
 /// The kinds of item a module holds that are things to learn.
-const TAUGHT: [&str; 8] = ["struct", "enum", "union", "trait", "type", "fn", "macro", "use"];
+pub(crate) const TAUGHT: [&str; 8] =
+    ["struct", "enum", "union", "trait", "type", "fn", "macro", "use"];
 
 /// The words of a listed item's line before its path (`pub const async fn`, `pub proc macro`);
 /// the last of them is its kind.

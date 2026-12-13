@@ -13,7 +13,6 @@ impl Fault {
         self
     }
 
-    /// What the host failed with, if it said so with a `T`.
     #[must_use]
     pub(crate) fn payload<T: Any>(&self) -> Option<&T> {
         self.payload.as_deref()?.downcast_ref()

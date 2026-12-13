@@ -19,7 +19,8 @@ use std::fmt;
 use std::future::Future;
 use std::rc::Rc;
 
-/// What a policy is given for each event it reacts to.
+/// What a policy is given for each event it reacts to, as in [`Policy`'s
+/// example](trait@crate::Policy#examples).
 pub struct Trigger<S: Source> {
     /// The key the policy got it under: the source's id, unless the policy
     /// says otherwise ([`Reacts::keys`]).
@@ -76,22 +77,8 @@ impl<S: Source> fmt::Debug for Trigger<S> {
 
 /// Declares a [`Policy`](trait@Policy) as `#[policy(..)]` says: the
 /// `sources` it reacts to, and its `name`, the type's unless it says, as
-/// its [`Block`]. What it holds is its fields, as any struct's.
-///
-/// ```
-/// # use alchemy_domain_test::prelude::*;
-/// # use bank_domain::Account;
-/// /// Sees every account's events, and does nothing.
-/// #[derive(Debug, Policy)]
-/// #[policy(sources(Account))]
-/// struct Watch;
-///
-/// impl Reacts<Account> for Watch {
-///     async fn react(&self, _: Effects, _: Trigger<Account>) {}
-/// }
-///
-/// Model::builder("Bank").aggregate(Account).policy(|_| Watch);
-/// ```
+/// its [`Block`]. What it holds is its fields, as any struct's. See [the
+/// trait's example](trait@crate::Policy#examples).
 ///
 /// Its sources are a list, each a type:
 ///
@@ -122,7 +109,33 @@ pub use alchemy_domain_derive::Policy;
 /// the model reacts with a value of its own. Nothing names a policy, so its
 /// type is its implementation, and what it holds is a field.
 ///
-/// [`#[derive(Policy)]`](macro@Policy) declares it from its sources.
+/// # Examples
+///
+/// A refund of each settlement that reached a closed account, declared with
+/// [`#[derive(Policy)]`](macro@Policy):
+///
+/// ```
+/// # use alchemy_domain_test::prelude::*;
+/// # use bank_domain::{Account, AccountEvent, Refund};
+/// #[derive(Debug, Policy)]
+/// #[policy(sources(Account))]
+/// struct SettlementRefund;
+///
+/// impl Reacts<Account> for SettlementRefund {
+///     fn reacts_to(event: &AccountEvent) -> bool {
+///         matches!(event, AccountEvent::SettlementOnClosedAccount { .. })
+///     }
+///
+///     async fn react(&self, cx: Effects, trigger: Trigger<Account>) {
+///         if let AccountEvent::SettlementOnClosedAccount { settlement_id, amount } = trigger.event {
+///             let Ok(_) = cx.call(Refund { settlement_id, amount }).await;
+///         }
+///     }
+/// }
+///
+/// Model::builder("Bank").aggregate(Account).policy(|_| SettlementRefund).build()?;
+/// # Ok::<(), DefinitionError>(())
+/// ```
 pub trait Policy: Block + Sized + 'static {
     /// The sources it reacts to, each one it implements [`Reacts`] for, as a
     /// tuple of up to twelve: `(Account,)`. What a policy reacts to is a fact
@@ -130,7 +143,8 @@ pub trait Policy: Block + Sized + 'static {
     type Sources: sealed::ReactedToBy<Self>;
 }
 
-/// How a policy reacts to one source's events.
+/// How a policy reacts to one source's events, as in [`Policy`'s
+/// example](trait@crate::Policy#examples).
 #[diagnostic::on_unimplemented(
     message = "`{Self}` does not react to `{S}`",
     label = "`{Self}` does not implement `Reacts<{S}>`",
@@ -151,11 +165,10 @@ pub trait Reacts<S: Source>: Policy {
     }
 
     /// Do what the policy does for one trigger, through `cx`: send commands, call
-    /// operations, start and signal sagas. Triggers of one key run one at a time.
+    /// operations, start and signal sagas.
     fn react(&self, cx: Effects, trigger: Trigger<S>) -> impl Future<Output = ()>;
 }
 
-/// A trigger of `S`, from the one the runtime hands a policy.
 fn trigger_of<S: Source>(trigger: &TriggerVal) -> Result<Trigger<S>, Fault> {
     let (event, state) = parts::<S>(&trigger.event, &trigger.state)?;
     let envelope = trigger.envelope.envelope();
@@ -172,10 +185,8 @@ fn trigger_of<S: Source>(trigger: &TriggerVal) -> Result<Trigger<S>, Fault> {
     })
 }
 
-/// How a policy of type `P` reacts to a trigger of one of its sources.
 type ReactOn<P> = fn(&Rc<P>, Effects, TriggerVal) -> Reaction;
 
-/// How a policy reacts to a trigger of `S`.
 fn react_on<P: Reacts<S>, S: Source>(policy: &Rc<P>, cx: Effects, trigger: TriggerVal) -> Reaction {
     let policy = policy.clone();
     Box::pin(async move {
@@ -212,7 +223,6 @@ pub(crate) mod sealed {
     }
 }
 
-/// A source `S` of a policy `P`, lowered with how `P` reacts to it.
 fn policy_source<P: Reacts<S>, S: Source>() -> PolicySourceSpec {
     let spec = PolicySourceSpec::new(S::origin())
         .reacts(|event: &Val| Ok(<P as Reacts<S>>::reacts_to(typed(event, "an event")?)))
@@ -235,8 +245,7 @@ macro_rules! reacted_to_by {
 
 tuples!(reacted_to_by);
 
-/// A policy each run builds afresh with `make`, lowered. A source listed
-/// twice is the model's problem, as hosting finds it in any policy.
+/// A source listed twice is the model's problem, as hosting finds it in any policy.
 pub(crate) fn policy_spec<P: Policy>(make: impl Fn(&mut Resources) -> P + 'static) -> PolicySpec {
     let sources = <P::Sources as sealed::ReactedToBy<P>>::sources();
     let on: Rc<[ReactOn<P>]> = sources.on.into();

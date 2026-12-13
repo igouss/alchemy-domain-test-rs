@@ -10,7 +10,6 @@ use std::collections::BTreeMap;
 pub(in crate::verify) struct Provers;
 
 impl Provers {
-    /// None.
     pub(in crate::verify) fn none() -> Provers {
         Provers
     }
@@ -24,12 +23,10 @@ pub(in crate::verify) struct Proofs;
 pub(in crate::verify) enum Reader {}
 
 impl Reader {
-    /// What the rule means now.
     pub(in crate::verify) fn meaning(&self) -> &str {
         match *self {}
     }
 
-    /// Whether the rule says as much now as the one locked.
     pub(in crate::verify) fn holds_to(
         &self,
         _: &Provers,
@@ -41,7 +38,6 @@ impl Reader {
     }
 }
 
-/// What a prover said of a rule it does not prove: nothing, as none was given.
 pub(in crate::verify) fn said(unproved: &Unproved, _: &str) -> Vec<String> {
     match unproved {
         Unproved::NoProof
@@ -52,29 +48,24 @@ pub(in crate::verify) fn said(unproved: &Unproved, _: &str) -> Vec<String> {
     }
 }
 
-/// Each rule a prover reads, and each one it cannot read: none.
 pub(in crate::verify) fn readings(
     _: &Provers,
 ) -> (Vec<(String, Reader)>, BTreeMap<String, String>) {
     (Vec::new(), BTreeMap::new())
 }
 
-/// Run every prover: no proofs, no counterexamples, nothing undone.
 pub(in crate::verify) fn prove(_: &Provers) -> (Proofs, Vec<Action>, Vec<String>) {
     (Proofs, Vec::new(), Vec::new())
 }
 
-/// What of the check the proofs leave undone: nothing.
 pub(in crate::verify) fn undone(_: &Provers, _: &Proofs, _: &ModelDef) -> Vec<String> {
     Vec::new()
 }
 
-/// Each command a prover found dying: none.
 pub(in crate::verify) fn deaths(_: &Proofs) -> Vec<String> {
     Vec::new()
 }
 
-/// Whether the proofs prove a rule of an aggregate: no prover was given.
 pub(in crate::verify) fn proved(
     _: &Proofs,
     _: &ModelDef,

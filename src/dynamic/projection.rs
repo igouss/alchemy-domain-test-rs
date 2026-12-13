@@ -13,9 +13,8 @@ use crate::view::To;
 use std::any::TypeId;
 use std::rc::Rc;
 
-/// A keyed, append-only log a projection writes: its name, the Rust type
-/// it was lowered from, and who may read it. Two are the same stream when
-/// their names and types are.
+/// A keyed, append-only log a projection writes. Two are the same stream
+/// when their names and types are.
 #[derive(Clone, Debug)]
 pub struct StreamSpec {
     pub(crate) name: Name,
@@ -38,7 +37,6 @@ impl StreamSpec {
         StreamSpec { name: name.into(), ty: None, guard: ReadGuard::new() }
     }
 
-    /// Who may read it: a client's read is judged on the key's latest entry.
     #[must_use]
     pub(crate) fn guarded(mut self, guard: ReadGuard<EntryVal>) -> StreamSpec {
         self.guard = guard;
@@ -52,11 +50,9 @@ impl StreamSpec {
     }
 }
 
-/// One input a projection handles: an event, the key it was routed to, and
-/// where it came from.
+/// One input a projection handles.
 #[derive(Debug)]
 pub(crate) struct InputVal<'a> {
-    /// The key it was routed to.
     pub key: &'a str,
     /// The route that brought it here, if named.
     pub route: Option<&'a str>,
@@ -66,7 +62,6 @@ pub(crate) struct InputVal<'a> {
     pub event: &'a Val,
     /// The source's state after the event: the view's, or `()` for an aggregate.
     pub state: &'a Val,
-    /// Where the event was recorded.
     pub envelope: Envelope<'a>,
     /// Its place in its key's input log, from 1.
     pub position: u64,
@@ -77,7 +72,6 @@ pub(crate) struct InputVal<'a> {
 /// log the rewrite added, an input per route the key had or has.
 #[derive(Debug)]
 pub(crate) struct RewrittenVal<'a> {
-    /// The key it was routed to.
     pub key: &'a str,
     /// The route it took, if named.
     pub route: Option<&'a str>,
@@ -128,13 +122,12 @@ pub(crate) type Rewriter<'a> =
 pub(crate) type BuildProjection =
     Rc<dyn Fn(&mut Resources) -> Result<Rc<dyn ProjectionHandler>, Fault>>;
 
-/// One source a projection consumes: which events, and the keys each goes to.
+/// One source a projection consumes.
 #[derive(Clone)]
 pub(crate) struct ProjectionSourceSpec {
     pub(crate) origin: Origin,
     /// The Rust type of the source it was lowered from.
     pub(crate) ty: Option<TypeId>,
-    /// The events it consumes, by tag.
     pub(crate) on: Tags,
     pub(crate) keys: KeysOf,
 }
@@ -176,8 +169,6 @@ impl ProjectionSourceSpec {
     }
 }
 
-/// A projection: its name, the sources it consumes, the streams it writes,
-/// and how each run builds its handler.
 #[derive(Clone)]
 pub(crate) struct ProjectionSpec {
     pub(crate) name: Name,
@@ -198,7 +189,6 @@ impl std::fmt::Debug for ProjectionSpec {
 }
 
 impl ProjectionSpec {
-    /// A projection named `name`, whose handler each run builds with `build`.
     pub(crate) fn new(
         name: impl Into<Name>,
         build: impl Fn(&mut Resources) -> Result<Rc<dyn ProjectionHandler>, Fault> + 'static,

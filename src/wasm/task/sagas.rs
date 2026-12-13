@@ -1,5 +1,4 @@
-//! A saga run's handle, as a handler uses it: start, signal, status, result
-//! and interrupt.
+//! A saga run's handle, as a handler uses it.
 
 use super::fx::SagaEffect;
 use crate::Effects;

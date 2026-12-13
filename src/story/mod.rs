@@ -1,14 +1,11 @@
 //! Given / when / then specifications: a [`Story`](crate::Story) says what a system does,
 //! in upstream's vocabulary, and runs on a [`Driver`] of it.
 //!
-//! A story of what a client does and sees ([`BlackBox`]: `when`,
-//! `replied`, `rejected`, the queries, `provide`, `clock`, `advance`,
-//! `holds`) runs on any driver: the model in memory
-//! ([`InMemory`](crate::InMemory)), and an application behind its
-//! own ports ([`App`](crate::driver::App)), so one story holds of both. A
-//! story that also looks inside the model ([`WhiteBox`]: `given` history,
-//! `then` events, states, views, calls and sagas) runs only in memory, and
-//! says so at compile time.
+//! A story of what a client does and sees ([`BlackBox`]) runs on any
+//! driver: the model in memory ([`InMemory`](crate::InMemory)), and an
+//! application behind its own ports ([`App`](crate::driver::App)), so one
+//! story holds of both. A story that also looks inside the model
+//! ([`WhiteBox`]) runs only in memory, and says so at compile time.
 //!
 //! In memory, policies, sagas and views run for real, and the story fails
 //! on anything it does not account for, in any order its concurrent policies
@@ -16,6 +13,37 @@
 //!
 //! [`#[story]`](macro@crate::story) lets a story write its values' literals bare
 //! (`amount: 100` for an `Int`), as the types their places declare.
+//!
+//! # Examples
+//!
+//! A story run for its outcome rather than checked, and the step its
+//! failure names; two deposits whose events may commit in either order:
+//!
+//! ```
+//! # use alchemy_domain_test::prelude::*;
+//! # use alchemy_domain_test::DefinitionError;
+//! # use bank_domain::*;
+//! use alchemy_domain_test::story::{StepKind, StepStatus, any_order};
+//!
+//! #[story]
+//! fn main() -> Result<(), DefinitionError> {
+//!     let a1 = Account::at("a-1");
+//!     let story = Story::new()
+//!         .given(&a1, [AccountEvent::AccountOpened { customer_id: "sam", owner: "sam", tax_id: "tax-sam" }])
+//!         .provide(CurrentActor::Customer("sam"))
+//!         .when(DepositMoney { account_id: "a-1", amount: 100 })
+//!         .when(DepositMoney { account_id: "a-1", amount: 50 })
+//!         .then(&a1, [any_order([
+//!             AccountEvent::MoneyDeposited { amount: 50, balance_after: 150 },
+//!             AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 },
+//!         ])])
+//!         .replied(Balance { balance: 100 });
+//!     let failure = story.outcome_on(&InMemory::new(bank()?)).unwrap_err();
+//!     let failed = &failure.steps()[failure.step() - 1];
+//!     assert_eq!((failed.kind, failed.status), (StepKind::Replied, StepStatus::Failed));
+//!     Ok(())
+//! }
+//! ```
 
 use crate::Model;
 use crate::driver::Driver;
@@ -85,13 +113,13 @@ pub(crate) const START: Moment = Moment::from_millis(1_767_225_600_000);
 const MAX_ORDERS: usize = 256;
 
 /// The reach of a story of what a client of the system does and sees: it
-/// runs on any [`Driver`].
+/// runs on any [`Driver`]. See [`Story`'s example](crate::Story#examples).
 #[derive(Debug)]
 pub struct BlackBox;
 
 /// The reach of a story that also looks inside the model (history it
 /// places, events, states, views, calls, sagas): it runs only on the model
-/// in memory, [`InMemory`](crate::InMemory).
+/// in memory, [`InMemory`](crate::InMemory). See [`Story`'s example](crate::Story#examples).
 #[derive(Debug)]
 pub struct WhiteBox;
 
@@ -113,6 +141,8 @@ pub struct WhiteBox;
 /// }
 /// // error[E0277]: `AppDriver<TodoApp>` cannot run a story that looks inside the model
 /// ```
+///
+/// See [`Story`'s example](crate::Story#examples).
 #[diagnostic::on_unimplemented(
     message = "`{Self}` cannot run a story that looks inside the model",
     label = "a driver of the system as its clients see it",
@@ -131,7 +161,6 @@ pub(crate) enum Reach {
     WhiteBox,
 }
 
-/// What one run of a story on the model in memory is set up with.
 #[derive(Clone)]
 pub(crate) struct Config {
     pub model: Model,

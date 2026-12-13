@@ -1,6 +1,5 @@
-//! A dynamic story's steps that read what the model holds: `state`,
-//! `view`, `emitted`, `streamed`, `query` and `resource`; and a client's
-//! `read` and `peek`, judged.
+//! A dynamic story's steps that read what the model holds, and a client's
+//! reads, judged.
 
 use crate::Message;
 use crate::block::Name;
@@ -16,13 +15,11 @@ use std::rc::Rc;
 
 use super::DynStory;
 
-/// What checks expect, on one line of a report, or `none` when there are none.
 fn briefs(dialect: &dyn Dialect, checks: &[Check], none: &str) -> String {
     let expected: Vec<String> = checks.iter().map(|check| check.brief(dialect)).collect();
     one_line(&expected, none)
 }
 
-/// What checks expect, as a list on an `expected` line.
 fn listed(dialect: &dyn Dialect, checks: &[Check]) -> String {
     let shown: Vec<String> = checks.iter().map(|check| check.show(dialect)).collect();
     dialect.list(&shown)
@@ -114,8 +111,6 @@ impl DynStory {
         })
     }
 
-    /// A client's read of a key, judged by the validator of what it reads,
-    /// and what the step expects of it.
     pub(in crate::story) fn reading(
         self,
         read: ClientRead,
@@ -130,10 +125,6 @@ impl DynStory {
         self.step(Step::Query(Rc::new(step)))
     }
 
-    /// The value of type `T` the run's handlers share (the store a
-    /// projection writes, taken with [`Resources::shared`](crate::model::Resources::shared))
-    /// passes `holds`. Each run has its own: the step reads the one of the
-    /// order it runs in.
     pub(crate) fn resource<T: 'static>(self, holds: impl Fn(&T) -> bool + 'static) -> Self {
         let resource = short_type_name::<T>();
         self.step(Step::Resource {

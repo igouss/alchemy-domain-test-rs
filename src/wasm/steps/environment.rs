@@ -1,4 +1,4 @@
-//! Steps that set what the model runs in: `Clock`, `Advance` and `Provide`.
+//! Steps that set what the model runs in.
 
 use super::{text, value};
 use crate::Timestamp;

@@ -14,16 +14,8 @@ an operation without an adapter dies when called. The model's `build` runs once,
 
 Nothing a command causes runs until `settle()`: the policies, saga steps and due commands that are ready run in
 the order they were queued, each JavaScript handler holding its turn as in a story, and adapters are awaited, until
-nothing is left. Each method's doc comment, which the package's `.d.ts` carries, says what it answers; a method
-may take `services` and `parentSpan` for that call. They are:
-
-- Commands: `send`, `schedule`, `unschedule`.
-- Reads: `state`, `version`, `events`, `view`, `entries`, `query`.
-- Revisions: `rewrite`, `rewritten(receipt)` (whether everything built from the instance reflects it), `compact`.
-- Sagas: `start` (`{ saga, key }`), `status`, `result` (a promise that ends as the host settles, and rejects
-  `DEFECT` or `INTERRUPTED` where a task would die or be interrupted), `signal`, `interrupt`.
-- The clock: `now`, `nextWake`, `setClock`, `advance`; what falls due runs on the next `settle()`.
-- Upstream's `Control`: `failures()`, `deaths()`, `commits()`.
+nothing is left; what falls due as the clock moves runs on the next `settle()`. Each method's doc comment, which
+the package's `.d.ts` carries, says what it answers; a method may take `services` and `parentSpan` for that call.
 
 What is not the model's answer throws (a promise rejects) with a `code`: `INVALID`, `DEFECT` (upstream's die: a
 command nothing decides, a query's handler or a saga run that died, a model that does not settle), `CALLBACK` (a

@@ -18,6 +18,7 @@ type Release = Box<dyn FnOnce() -> Result<(), Fault>>;
 
 /// The values one run's handlers share, one per type: a projection and the
 /// queries that read its store take the same `Rc<LedgerStore>` from it.
+/// See [the module's example](crate::model#examples).
 #[derive(Default)]
 pub struct Resources {
     values: HashMap<TypeId, Rc<dyn Any>>,
@@ -53,7 +54,6 @@ impl Resources {
         self.values.get(&TypeId::of::<T>())?.clone().downcast().ok()
     }
 
-    /// Run every release: the first fault, if any.
     pub(crate) fn release(&self) -> Result<(), Fault> {
         let releases = std::mem::take(&mut *self.releases.borrow_mut());
         let mut first = Ok(());

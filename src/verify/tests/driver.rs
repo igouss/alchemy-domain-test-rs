@@ -72,7 +72,6 @@ impl Asks<Total> for Counter {
     }
 }
 
-/// The counter, replying with its total times `times`.
 fn counter(times: i64) -> AppDriver<Counter> {
     AppDriver::new(times)
 }
@@ -254,7 +253,6 @@ struct Who;
 /// Greets its caller by name, and says who calls; refuses one with none.
 struct Greeter;
 
-/// Who calls, by name.
 fn caller(services: &Services) -> Exit<String, Anonymous> {
     match services.get::<Caller>() {
         Some(Caller(name)) => Exit::Success((*name).to_string()),

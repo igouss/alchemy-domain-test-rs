@@ -37,7 +37,6 @@ pub(crate) use command::{clock, decide_cx, sent};
 /// upstream's prover has it.
 const LATEST: Timestamp = Timestamp::from_millis(4_102_444_800_000);
 
-/// What a proof takes for granted, as its report says.
 const ASSUMPTIONS: [&str; 4] = [
     "the clock reads any time from 1970-01-01T00:00:00Z to 2100-01-01T00:00:00Z, one per command: decide's cx.now() and every event's envelope.at(); it is not ordered after the times the state holds",
     "a time in a command or context is any time Timestamp::parse reads, from year 0000 to 9999; a time in a state too, which each command is proved to keep (the state stays one its type allows)",
@@ -48,7 +47,9 @@ const ASSUMPTIONS: [&str; 4] = [
 /// Proves an aggregate's invariants and transitions against every command
 /// it lists in `Aggregate::Commands`, with the library's own traits:
 /// `Handles::decide`, `Aggregate::evolve`, `invariants()` and
-/// `transitions()`. The state and each listed command are `Symbolic`.
+/// `transitions()`.
+///
+/// # Examples
 ///
 /// ```
 /// # use alchemy_domain_test::prove::Prove;
@@ -75,9 +76,8 @@ impl<A: Aggregate> fmt::Debug for Prove<A> {
     }
 }
 
-/// A command the aggregate lists: its name, its obligations, and, for a
-/// rule a lock reads, a fresh one, the request contexts it declares, and
-/// what `decide` records for it.
+/// A command the aggregate lists. `fresh`, `contexts` and `decide` are for
+/// a rule a lock reads.
 pub(crate) struct Entry<A: Aggregate> {
     name: &'static str,
     pub(crate) id: TypeId,
@@ -97,7 +97,6 @@ pub(crate) trait Shown: Any + fmt::Debug {}
 
 impl<T: Any + fmt::Debug> Shown for T {}
 
-/// A fresh `T`, named `name`.
 fn fresh<T: Symbolic + fmt::Debug + 'static>(name: &str) -> Box<dyn Shown> {
     Box::new(T::fresh(name))
 }
@@ -111,7 +110,6 @@ fn decided<A: Handles<C>, C: Command>(
     A::decide(state, command.downcast_ref()?, &cx.declaring().ok()?).ok()
 }
 
-/// Collects an entry for each command `A::Commands` lists, in the order listed.
 struct Entries<A: Aggregate>(Vec<Entry<A>>);
 
 impl<A: Aggregate> EachSymbolicCommand<A> for Entries<A>
@@ -134,7 +132,6 @@ where
     }
 }
 
-/// Each request context of `X`, as a proof makes it fresh.
 pub(crate) fn contexts<X: SymbolicContext>() -> Vec<Context> {
     struct Each(Vec<Context>);
     impl EachSymbolicContext for Each {
@@ -150,9 +147,7 @@ pub(crate) fn contexts<X: SymbolicContext>() -> Vec<Context> {
 /// A request context a command declares: any value of its type, made fresh.
 pub(crate) struct Context {
     pub(crate) of: ContextKey,
-    /// A fresh one alone.
     alone: fn(&str) -> Rc<dyn Shown>,
-    /// The services with one made `alone` added under its type.
     put: fn(Services, Rc<dyn Any>) -> Services,
 }
 
@@ -179,12 +174,10 @@ impl Context {
     }
 }
 
-/// The name a request context's fresh values' symbols are named after: `cx.CurrentActor`.
 fn symbol(of: &ContextKey) -> String {
     format!("cx.{}", of.name)
 }
 
-/// Makes each request context a command declares fresh.
 pub(crate) struct FreshContexts;
 
 impl MakeContext for FreshContexts {
@@ -193,8 +186,8 @@ impl MakeContext for FreshContexts {
     }
 }
 
-/// The same, keeping each as a counterexample shows it: for the concrete
-/// values of a path's model, which a report shows.
+/// Keeps each request context as a counterexample shows it: for the
+/// concrete values of a path's model.
 #[derive(Default)]
 pub(crate) struct ShownContexts(pub(crate) Vec<ContextValue>);
 
@@ -233,7 +226,6 @@ impl<A: Aggregate> Rule<'_, A>
 where
     A::State: Symbolic,
 {
-    /// Whether the rule holds of the step from `before` to `after`, taken with `taken`.
     fn holds(&self, before: &A::State, after: &A::State, taken: &dyn StepInputs<A::Event>) -> bool {
         match self {
             Rule::None => true,
@@ -256,7 +248,6 @@ where
         Prove { commands: commands.0, limits: Limits::default() }
     }
 
-    /// What a lock reads the rules with: the commands a fresh step is made of.
     fn reading(&self) -> meaning::Reading<'_, A> {
         meaning::Reading { commands: &self.commands, limits: self.limits }
     }
@@ -285,7 +276,6 @@ where
         self.proven().proof
     }
 
-    /// The proof, and the command of each counterexample confirmed.
     fn proven(&self) -> Proven {
         let started = Instant::now();
         let invariants = A::invariants();
@@ -351,7 +341,6 @@ where
         }
     }
 
-    /// Each command's row for the rule; the command of a counterexample goes to `counterexamples`.
     fn rows(
         &self,
         plan: &Plan<'_, A>,
@@ -408,7 +397,6 @@ pub(crate) fn checked(rule: impl FnOnce() -> bool) -> bool {
     }
 }
 
-/// What one exploration found.
 #[derive(Default)]
 struct Explored {
     summary: Summary,

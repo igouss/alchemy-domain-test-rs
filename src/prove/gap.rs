@@ -1,8 +1,7 @@
-//! Where a proof of an aggregate falls short of the model as `Verify` runs it.
-
 use std::fmt;
 
 /// Where a proof of an aggregate falls short of the model as `Verify` runs it.
+/// See [`Prove`'s example](crate::prove::Prove#examples).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Gap {
     /// A command the model's aggregate lists that the proof does not

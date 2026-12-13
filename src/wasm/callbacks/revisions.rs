@@ -1,4 +1,4 @@
-//! A rewrite's `events`, and a compaction's `rollup` and `archive`.
+//! A rewrite's and a compaction's callbacks.
 
 use super::{envelope_of, snapshot, threw};
 use crate::Defect;

@@ -1,33 +1,40 @@
 //! A system under test, as a story drives it: what a
 //! [`Story`](crate::Story) runs on.
 //!
-//! A [`Driver`] is how a story reaches the system it specifies: the model
-//! run in memory ([`InMemory`](crate::InMemory)), or an application behind its own ports
-//! (an in-memory service, a hexagonal app's ports, an HTTP API, a
-//! SQL-backed CRUD service) as an [`App`] drives it. It starts a fresh,
-//! isolated session per run, sends commands, asks queries, and moves the
-//! clock when the system lets it. A story of what a client does and sees
-//! (`when`, `replied`, `rejected`, the queries, `provide`, `clock`,
-//! `advance`, `holds`) runs on any driver; one that looks inside the model
-//! (its events, states, views, calls and sagas) runs only in memory.
+//! A [`Driver`] is the model run in memory ([`InMemory`](crate::InMemory)), or
+//! an application behind its own ports (an in-memory service, a hexagonal
+//! app's ports, an HTTP API) as an [`AppDriver`] runs it. Each run of a story
+//! is given a fresh, isolated session. A story of what a client does and sees
+//! runs on any driver; one that looks inside the model (its events, states,
+//! views, calls and sagas) runs only in memory.
 //!
 //! An application implements [`App`], and [`Sends`] for each command it
 //! takes and [`Asks`] for each query it answers, in its own types, as an
-//! aggregate implements [`Handles`](crate::Handles) for each of
-//! its commands. [`AppDriver`] runs it, and holds the configuration each
-//! run's app starts from (`AppDriver::new(config)`: a database's address,
-//! a fixture), which [`App::start`] is given; an app that needs none is
-//! configured with `()`. This one starts every run from a fixture, the
-//! todos it holds before any step:
+//! aggregate implements [`Handles`](crate::Handles) for each of its commands.
+//!
+//! # Examples
+//!
+//! An app that keeps its todos in a table it reaches through async calls, as
+//! it would a database, each run started from a fixture:
 //!
 //! ```
 //! use alchemy_domain_test::driver::{App, AppDriver, Asks, Sends};
 //! use alchemy_domain_test::model::Services;
 //! use alchemy_domain_test::prelude::*;
-//! use std::convert::Infallible;
 //! use alchemy_domain_test::query::{PageOptions, Query};
 //! use std::collections::BTreeMap;
-//! use std::future::ready;
+//! use std::convert::Infallible;
+//! # /// A table behind an async client.
+//! # struct Table(BTreeMap<String, String>);
+//! # impl Table {
+//! #     async fn open(rows: BTreeMap<String, String>) -> Result<Table, Defect> { Ok(Table(rows)) }
+//! #     async fn insert(&mut self, id: String, title: String) -> bool {
+//! #         let new = !self.0.contains_key(&id);
+//! #         if new { self.0.insert(id, title); }
+//! #         new
+//! #     }
+//! #     async fn titles(&self) -> Vec<String> { self.0.values().cloned().collect() }
+//! # }
 //!
 //! #[derive(Clone, Debug, PartialEq, Message, Command)]
 //! #[command(rejection = AlreadyAdded)]
@@ -39,8 +46,7 @@
 //! #[query(output = Vec<String>)]
 //! struct Titles;
 //!
-//! /// The app: todos in a map, as a table would hold them.
-//! struct Todos(BTreeMap<String, String>);
+//! struct Todos { table: Table }
 //!
 //! impl App for Todos {
 //!     /// The todos each run starts with, by id.
@@ -48,25 +54,24 @@
 //!     type Commands = (AddTodo,);
 //!     type Queries = (Titles,);
 //!
-//!     fn start(fixture: &BTreeMap<String, String>) -> impl Future<Output = Result<Todos, Defect>> {
-//!         ready(Ok(Todos(fixture.clone())))
+//!     async fn start(fixture: &BTreeMap<String, String>) -> Result<Todos, Defect> {
+//!         Ok(Todos { table: Table::open(fixture.clone()).await? })
 //!     }
 //! }
 //!
 //! impl Sends<AddTodo> for Todos {
-//!     fn send(&mut self, add: AddTodo, _: &Services) -> impl Future<Output = Exit<(), AlreadyAdded>> {
-//!         ready(if self.0.contains_key(&add.id) {
-//!             Exit::Failure(AlreadyAdded)
-//!         } else {
-//!             self.0.insert(add.id, add.title);
+//!     async fn send(&mut self, add: AddTodo, _: &Services) -> Exit<(), AlreadyAdded> {
+//!         if self.table.insert(add.id, add.title).await {
 //!             Exit::Success(())
-//!         })
+//!         } else {
+//!             Exit::Failure(AlreadyAdded)
+//!         }
 //!     }
 //! }
 //!
 //! impl Asks<Titles> for Todos {
-//!     fn ask(&mut self, (): (), _: &PageOptions, _: &Services) -> impl Future<Output = Exit<Vec<String>, Infallible>> {
-//!         ready(Exit::Success(self.0.values().cloned().collect()))
+//!     async fn ask(&mut self, (): (), _: &PageOptions, _: &Services) -> Exit<Vec<String>, Infallible> {
+//!         Exit::Success(self.table.titles().await)
 //!     }
 //! }
 //!
@@ -76,6 +81,8 @@
 //!     Story::new()
 //!         .when(AddTodo { id: "t-1", title: "milk" })
 //!         .replied(())
+//!         .when(AddTodo { id: "t-1", title: "eggs" })
+//!         .rejected(AlreadyAdded)
 //!         .query(Titles, (), vec!["bread".to_string(), "milk".to_string()])
 //!         .check_on(&AppDriver::<Todos>::new(fixture));
 //! }
@@ -96,9 +103,9 @@ use std::pin::Pin;
 /// a story's `check_on` and `outcome_on` block on it on this thread.
 pub(crate) type DriverFuture<'a, T> = Pin<Box<dyn Future<Output = T> + 'a>>;
 
-/// A system under test, as a story drives it: see [the module](self).
-/// [`InMemory`](crate::InMemory) is one, and an application is one through [`App`], as
-/// [`AppDriver`] runs it.
+/// A system under test, as a story drives it: [`InMemory`](crate::InMemory), or an
+/// application through [`App`], as [`AppDriver`] runs it. See [the module's
+/// example](crate::driver#examples).
 pub trait Driver: sealed::Drives {}
 
 impl<D: sealed::Drives> Driver for D {}
@@ -136,9 +143,8 @@ pub(crate) mod sealed {
         fn start(&self) -> DriverFuture<'_, Result<Self::Session, Defect>>;
 
         /// Send a command, `value`, named by `command`, with the services a
-        /// story provided (who is sending, say): its reply, its rejection, or
-        /// its defect. Everything the command sets off has run by the time it
-        /// ends, as far as the system lets a client wait for it.
+        /// story provided (who is sending, say). Everything the command sets off
+        /// has run by the time it ends, as far as the system lets a client wait for it.
         fn send<'a>(
             &'a self,
             session: &'a mut Self::Session,
@@ -148,8 +154,7 @@ pub(crate) mod sealed {
         ) -> DriverFuture<'a, Exit<Val, Val>>;
 
         /// Ask a query, named by `query`, its `input`, with the services a
-        /// story provided: its answer, its rejection of the caller, or its
-        /// defect. A query that answers pages answers the page `page` asks
+        /// story provided. A query that answers pages answers the page `page` asks
         /// for, its `take` clamped by the driver to its own page sizes (as a
         /// paged query's implementation clamps it); one that answers a single
         /// result reads no page options.

@@ -19,6 +19,7 @@ use std::cell::Cell;
 /// The whole model at one moment, as a model's rule or a query's handler reads it. A read of a
 /// block the model does not hold finds nothing, and what read it dies of it once it returns:
 /// `Verify` stops with the rule's death, a query dies.
+/// See [the module's example](crate::model#examples).
 #[derive(Clone, Copy)]
 pub struct World<'a> {
     pub(crate) model: &'a ModelDef,
@@ -34,7 +35,6 @@ impl std::fmt::Debug for World<'_> {
 }
 
 impl<'a> World<'a> {
-    /// The model at one moment, each read of a block it does not hold kept in `misread`.
     pub(crate) fn new(
         model: &'a ModelDef,
         inner: &'a Inner,
@@ -43,7 +43,6 @@ impl<'a> World<'a> {
         World { model, inner, misread }
     }
 
-    /// What `found` found, or nothing, keeping why when it is the first read that found nothing.
     pub(super) fn held<T>(&self, found: Result<T, NotInModel>) -> Option<T> {
         found.map_err(|why| self.misread.set(Some(self.misread.take().unwrap_or(why)))).ok()
     }

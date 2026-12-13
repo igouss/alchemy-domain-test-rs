@@ -29,7 +29,6 @@ pub(crate) trait Prover {
 /// commands its counterexamples send.
 #[derive(Debug)]
 pub(crate) struct Proven {
-    /// What the prover says of the aggregate: each command, and each rule against each.
     pub(crate) proof: Proof,
     /// The command of each counterexample the real code confirmed, at the
     /// time it broke the rule ([`Action::at`]): `Verify` sends it too, so

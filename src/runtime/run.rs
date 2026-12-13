@@ -22,7 +22,7 @@ pub(crate) struct Setup {
     pub unit: Val,
 }
 
-/// One run of a model, shared by what runs in it: its setup, and its state.
+/// One run of a model, shared by what runs in it.
 pub(crate) struct Run {
     state: RefCell<Inner>,
     pub setup: Setup,

@@ -359,17 +359,14 @@ fn one(recorder: &Recorder, name: &str) -> RecordedSpan {
     recorder.one(name).unwrap_or_else(|not_one| panic!("{not_one}"))
 }
 
-/// The span a span continues.
 fn parent(span: &RecordedSpan) -> Option<&SpanContext> {
     span.parent.as_ref()
 }
 
-/// The spans a span links to.
 fn linked(span: &RecordedSpan) -> Vec<&SpanContext> {
     span.links.iter().map(|link| &link.context).collect()
 }
 
-/// A string attribute.
 fn text(span: &RecordedSpan, key: DomainAttribute) -> Option<String> {
     match span.attribute(key) {
         Some(AttributeValue::String(text)) => Some(text.clone()),

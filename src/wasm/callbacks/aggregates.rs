@@ -1,4 +1,4 @@
-//! An aggregate's callbacks: `evolve`, `decide`, its invariants and `reply`.
+//! An aggregate's callbacks.
 
 use super::{envelope_of, services, snapshot, threw};
 use crate::dynamic::Fault;

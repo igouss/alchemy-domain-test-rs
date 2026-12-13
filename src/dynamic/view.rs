@@ -55,15 +55,13 @@ pub(crate) fn by_source_id() -> KeysOf {
     Rc::new(|delivered: &DeliveryVal<'_>| Ok(vec![To::key(delivered.source.key())]))
 }
 
-/// How a view folds one source's events: the keys each goes to, the fold,
-/// and what it emits.
+/// How a view folds one source's events.
 #[derive(Clone)]
 pub struct ViewSourceSpec {
     pub(crate) origin: Origin,
     /// The Rust type of the source it was lowered from: the model's source of
     /// that name must be of it.
     pub(crate) ty: Option<TypeId>,
-    /// The events it folds, by tag.
     pub(crate) on: Tags,
     pub(crate) keys: KeysOf,
     pub(crate) fold: FoldInto,
@@ -132,8 +130,7 @@ impl ViewSourceSpec {
     }
 }
 
-/// A view: its name, the state of a key nothing reached yet, the events it
-/// may emit, and how it folds each source.
+/// A view, as the dynamic layer holds it.
 #[derive(Debug, Clone)]
 pub struct ViewSpec {
     pub(crate) name: Name,
@@ -141,7 +138,6 @@ pub struct ViewSpec {
     pub(crate) ty: Option<TypeId>,
     /// The state of a new key; `None`: it keeps none (each key's state is `()`).
     pub(crate) initial: Option<Val>,
-    /// The events it may emit.
     pub(crate) declares: Tags,
     pub(crate) sources: Vec<ViewSourceSpec>,
     /// Who may read it, judged on a key's state.
@@ -176,7 +172,6 @@ impl ViewSpec {
         self
     }
 
-    /// Who may read it: a client's read is judged on the key's state.
     #[must_use]
     pub(crate) fn guarded(mut self, guard: ReadGuard<Val>) -> ViewSpec {
         self.guard = guard;

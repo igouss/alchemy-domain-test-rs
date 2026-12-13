@@ -1,5 +1,94 @@
-//! Decisions: a command decided against several aggregate instances at once
-//! (upstream's `Domain.Decision`, Decision.ts).
+//! Decisions (upstream's `Domain.Decision`, Decision.ts).
+//!
+//! # Examples
+//!
+//! A transfer that debits one account and credits the other, or neither:
+//!
+//! ```
+//! # use alchemy_domain_test::prelude::*;
+//! # use alchemy_domain_test::decision::{Decision, DecisionTransition, Slot};
+//! #
+//! # #[derive(Clone, Debug, PartialEq, Message)]
+//! # pub enum AccountEvent {
+//! #     Deposited { amount: i64 },
+//! #     TransferSent { to: String, amount: i64 },
+//! #     TransferReceived { from: String, amount: i64 },
+//! # }
+//! #
+//! # #[derive(Clone, Debug, Default, PartialEq, Message)]
+//! # pub struct Balance { pub balance: i64 }
+//! #
+//! # #[derive(Debug, Block)]
+//! # pub struct Account;
+//! #
+//! # impl Aggregate for Account {
+//! #     type State = Balance;
+//! #     type Event = AccountEvent;
+//! #     type Commands = ();
+//! #     fn evolve(account: Balance, event: &AccountEvent, _: &Envelope<'_>) -> Balance {
+//! #         let balance = match event {
+//! #             AccountEvent::Deposited { amount } | AccountEvent::TransferReceived { amount, .. } => {
+//! #                 account.balance + amount
+//! #             }
+//! #             AccountEvent::TransferSent { amount, .. } => account.balance - amount,
+//! #         };
+//! #         Balance { balance }
+//! #     }
+//! # }
+//! #
+//! # #[derive(Clone, Debug, PartialEq, Message)]
+//! # pub struct InsufficientFunds { pub balance: i64 }
+//! #
+//! #[derive(Clone, Debug, PartialEq, Message, Command)]
+//! #[command(rejection = InsufficientFunds, reply = Balance)]
+//! pub struct TransferMoney { pub from: String, pub to: String, pub amount: i64 }
+//!
+//! #[derive(Debug)]
+//! pub struct Transfer;
+//!
+//! impl Decision for Transfer {
+//!     type Command = TransferMoney;                  // it is named after its command
+//!     type Reads = (Slot<Account>, Slot<Account>);   // a Vec<Slot<A>> for several, a tuple of up to 6
+//!     fn reads(cmd: &TransferMoney) -> (String, String) {
+//!         (cmd.from.clone(), cmd.to.clone())         // an id per slot
+//!     }
+//!     fn decide((from, to): &mut Self::Reads, cmd: &TransferMoney, _: &Cx<'_>) -> Result<(), InsufficientFunds> {
+//!         let balance = from.state().balance;
+//!         if cmd.amount > balance {
+//!             return Err(InsufficientFunds { balance });
+//!         }
+//!         from.record(AccountEvent::TransferSent { to: cmd.to.clone(), amount: cmd.amount });
+//!         to.record(AccountEvent::TransferReceived { from: cmd.from.clone(), amount: cmd.amount });
+//!         Ok(())
+//!     }
+//!     fn reply((from, _): &Self::Reads, _: &TransferMoney) -> Balance {
+//!         from.state().clone()
+//!     }
+//!     fn transitions() -> Vec<DecisionTransition<Self>> {   // rules over the instances together
+//!         vec![DecisionTransition::new(
+//!             "MoneyIsConserved",
+//!             rule!(|step| {
+//!                 let total = |(from, to): &Self::Reads| from.state().balance + to.state().balance;
+//!                 total(step.after()) == total(step.before())
+//!             }),
+//!         )]
+//!     }
+//! }
+//!
+//! let bank = Model::builder("Bank").aggregate(Account).decision(Transfer).build()?;
+//! let (a, b) = (Account::at("a"), Account::at("b"));
+//! let transfer = |amount| TransferMoney { from: "a".into(), to: "b".into(), amount };
+//! Story::new()
+//!     .given(&a, [AccountEvent::Deposited { amount: 10 }])
+//!     .when(transfer(4))
+//!     .then(&a, [AccountEvent::TransferSent { to: "b".into(), amount: 4 }])
+//!     .then(&b, [AccountEvent::TransferReceived { from: "a".into(), amount: 4 }])
+//!     .replied(Balance { balance: 6 })
+//!     .when(transfer(7))
+//!     .rejected(InsufficientFunds { balance: 6 })
+//!     .check_on(&InMemory::new(bank));
+//! # Ok::<(), DefinitionError>(())
+//! ```
 
 use crate::Block;
 use crate::Command;
@@ -15,24 +104,24 @@ use std::borrow::Cow;
 use std::fmt;
 use std::marker::PhantomData;
 
-/// A command decided against several aggregate instances at once. It reads
-/// the instances the command names, decides against all of their states
-/// together, and records events on them. Every event commits, or none does:
-/// a transfer never debits one account without crediting the other.
+/// A command decided against several aggregate instances at once. Every
+/// event commits, or none does: a transfer never debits one account without
+/// crediting the other.
 ///
 /// A decision keeps no state of its own. Each instance folds what is recorded
 /// on it with its own `evolve`, so views, projections and policies see those
 /// events like any other, and each aggregate's rules hold of them.
 ///
-/// What it reads is its `Reads`: a [`Slot`] per instance, a `Vec` of them
-/// for several of one aggregate, or a tuple of those. A decision can record
-/// only on what it read: an unread instance has no slot. The model hosts it
-/// with [`decision`](crate::model::ModelBuilder::decision), and sends its command to it.
+/// A decision can record only on what it read: an unread instance has no
+/// slot. The model hosts it with [`decision`](crate::model::ModelBuilder::decision),
+/// and sends its command to it. See [the module's example](crate::decision#examples).
 pub trait Decision: 'static {
     /// The command it decides, which names it, as upstream's command names
     /// its decision: `Decision.make(TransferMoney, ..)` is `TransferMoney`.
     type Command: Command;
-    /// The instances it reads: `(Slot<Account>, Slot<Account>)`.
+    /// The instances it reads: a [`Slot`] per instance, a `Vec` of them for
+    /// several of one aggregate, or a tuple of those, as
+    /// `(Slot<Account>, Slot<Account>)`.
     type Reads: Reads;
 
     /// The ids of the instances a command involves, one per slot of
@@ -70,7 +159,7 @@ pub trait Decision: 'static {
 }
 
 /// A rule every step of a decision keeps, written with [`rule!`](crate::rule): see
-/// [`Decision::transitions`].
+/// [`Decision::transitions`]. See [the module's example](crate::decision#examples).
 #[derive(Debug)]
 pub struct DecisionTransition<D: Decision> {
     /// How a report names the rule when a step breaks it.
@@ -89,10 +178,9 @@ impl<D: Decision> DecisionTransition<D> {
     }
 }
 
-/// One step a decision took (upstream's decision `Transition`): each
-/// instance as it read it and as it is after the events, the command, the
-/// events in the order it recorded them, and the request context the command
-/// was sent with. It reads as an aggregate's [`Step`](crate::aggregate::Step) does.
+/// One step a decision took (upstream's decision `Transition`). It reads as
+/// an aggregate's [`Step`](crate::aggregate::Step) does.
+/// See [the module's example](crate::decision#examples).
 #[derive(Debug)]
 pub struct DecisionStep<'a, D: Decision> {
     before: &'a D::Reads,
@@ -161,113 +249,15 @@ mod sealed {
 
 pub(crate) use sealed::Reads;
 
-/// What reads a decision's instances, and lists the aggregates it reads:
-/// `pub` for the signatures of `Reads`, in a
-/// module of its own so that no path outside the crate names them.
-mod reading {
-    use super::Slot;
-    use crate::Aggregate;
-    use crate::block::Name;
-    use crate::dynamic::{Fault, SlotVal};
-    use crate::message::typed;
-    use std::any::TypeId;
-    use std::marker::PhantomData;
-
-    /// The aggregates a decision reads, as its [`Reads`](crate::decision::Reads) type lists them.
-    #[derive(Debug, Default)]
-    pub struct AggregateList(pub(super) Vec<(&'static str, TypeId)>);
-
-    impl AggregateList {
-        /// An aggregate it reads.
-        pub(super) fn add<A: Aggregate>(&mut self) -> &mut Self {
-            let listed = (A::NAME, TypeId::of::<A>());
-            if !self.0.contains(&listed) {
-                self.0.push(listed);
-            }
-            self
-        }
-    }
-
-    /// The events a decision records, in the order it records them, by the
-    /// read (its place among the reader's) they are recorded on.
-    pub(super) use crate::dynamic::Log;
-
-    /// What a reader reads from: nothing (it only names the instances), or
-    /// what the runtime read, one read per slot in the order read.
-    pub(super) enum Source<'a> {
-        Names,
-        Reads(&'a [SlotVal]),
-    }
-
-    /// Reads the instances a decision names, one slot at a time.
-    pub struct Reader<'a> {
-        source: Source<'a>,
-        /// Every slot's aggregate and id, in the order read.
-        pub(super) names: Vec<(Name, String)>,
-        log: Log,
-        /// Why a slot could not be read as its aggregate's.
-        fault: Option<Fault>,
-    }
-
-    impl std::fmt::Debug for Reader<'_> {
-        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-            f.debug_struct("Reader")
-                .field("names", &self.names)
-                .field("fault", &self.fault)
-                .finish_non_exhaustive()
-        }
-    }
-
-    impl<'a> Reader<'a> {
-        pub(super) fn new(source: Source<'a>, log: Log) -> Reader<'a> {
-            Reader { source, names: Vec::new(), log, fault: None }
-        }
-
-        pub(super) fn slot<A: Aggregate>(&mut self, id: impl Into<String>) -> Slot<A> {
-            let id = id.into();
-            let read = self.names.len();
-            self.names.push((Name::of_static(A::NAME), id.clone()));
-            let (state, version) = match self.source {
-                Source::Names => (A::State::default(), 0),
-                Source::Reads(reads) => {
-                    let found = reads.get(read).map(|read| {
-                        typed::<A::State>(read.state(), "a state")
-                            .map(|state| (state.clone(), read.version()))
-                    });
-                    match found {
-                        Some(Ok(found)) => found,
-                        Some(Err(fault)) => {
-                            self.fault.get_or_insert(fault);
-                            (A::State::default(), 0)
-                        }
-                        None => {
-                            self.fault.get_or_insert(Fault::new(format!(
-                                "a decision read {} instances, and was handed {}",
-                                read + 1,
-                                reads.len()
-                            )));
-                            (A::State::default(), 0)
-                        }
-                    }
-                }
-            };
-            Slot { id, state, version, read, log: self.log.clone(), aggregate: PhantomData }
-        }
-
-        /// What it read, or why it could not.
-        pub(super) fn done(self) -> Result<(), Fault> {
-            self.fault.map_or(Ok(()), Err)
-        }
-    }
-}
+mod reading;
 
 use reading::{AggregateList, Log, Reader, Source};
 
-/// One instance a decision read: its id, its state and version as the
-/// decision read them (in `reply`, as they are after its events), and
-/// [`record`](Self::record) to record an event on it. Two slots of one
-/// instance are one instance: each sees what the decision read, and what
-/// either records commits on it, in the order recorded.
+/// One instance a decision read. In `reply`, its state and version are as
+/// they are after the decision's events. Two slots of one instance are one
+/// instance: each sees what the decision read, and what either records
+/// commits on it, in the order recorded.
+/// See [the module's example](crate::decision#examples).
 pub struct Slot<A: Aggregate> {
     id: String,
     state: A::State,
@@ -363,8 +353,6 @@ tuple_reads!(R1 k1, R2 k2, R3 k3, R4 k4);
 tuple_reads!(R1 k1, R2 k2, R3 k3, R4 k4, R5 k5);
 tuple_reads!(R1 k1, R2 k2, R3 k3, R4 k4, R5 k5, R6 k6);
 
-/// A decision, lowered: it reads the instances its command names, decides
-/// on their slots, and replies from them as they are after its events.
 pub(crate) fn decision_spec<D: Decision>() -> DecisionSpec {
     let mut list = AggregateList::default();
     D::Reads::aggregates(&mut list);

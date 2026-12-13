@@ -14,14 +14,7 @@ use std::task::Poll;
 
 /// Wait for every future, polled together: their outputs, in the order given.
 /// In a policy's `react` or a saga, `all(parties.iter().map(|id| cx.call(..)))`
-/// makes every call at once.
-///
-/// ```
-/// # use alchemy_domain_test::effects::all;
-/// # use alchemy_domain_test::host::block_on;
-/// let doubled = block_on(all([1, 2, 3].map(|n| async move { n * 2 })));
-/// assert_eq!(doubled, [2, 4, 6]);
-/// ```
+/// makes every call at once. See [the module's example](crate::effects#examples).
 pub async fn all<F: Future>(futures: impl IntoIterator<Item = F>) -> Vec<F::Output> {
     let mut running: Vec<Option<Pin<Box<F>>>> =
         futures.into_iter().map(|f| Some(Box::pin(f))).collect();
@@ -44,7 +37,8 @@ pub async fn all<F: Future>(futures: impl IntoIterator<Item = F>) -> Vec<F::Outp
     .await
 }
 
-/// Wait for two futures of different types, polled together.
+/// Wait for two futures of different types, polled together. See [the
+/// module's example](crate::effects#examples).
 pub async fn join<A: Future, B: Future>(a: A, b: B) -> (A::Output, B::Output) {
     let (mut a, mut b) = (Box::pin(a), Box::pin(b));
     let (mut first, mut second) = (None, None);
@@ -73,6 +67,7 @@ pub async fn join<A: Future, B: Future>(a: A, b: B) -> (A::Output, B::Output) {
 /// Wait for the first future to end, polled together; the others are dropped.
 /// When several end in one poll, the first in the order given wins. A stubbed
 /// call a dropped branch was waiting on is withdrawn: no step answers it.
+/// See [the module's example](crate::effects#examples).
 ///
 /// # Panics
 /// When given no future: a race nobody runs never ends.

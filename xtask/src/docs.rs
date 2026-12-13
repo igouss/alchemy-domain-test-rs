@@ -23,13 +23,13 @@ const RUSTDOC_WORDS: [&str; 11] = [
 ];
 
 /// Of those, the words that keep a block from running: unchecked, or only compiled.
-fn not_run(word: &str) -> bool {
+pub(crate) fn not_run(word: &str) -> bool {
     matches!(word, "ignore" | "no_run") || word.starts_with("ignore-")
 }
 
 /// Whether rustdoc reads a block whose info string holds `words` as Rust: they name `rust`, or
 /// they are all rustdoc's (an error code, `E0277`, among them).
-fn is_rust(words: &[&str]) -> bool {
+pub(crate) fn is_rust(words: &[&str]) -> bool {
     let rustdoc = |word: &&str| {
         let code = word
             .strip_prefix('E')
@@ -48,10 +48,7 @@ pub(crate) fn blocks(files: &[String], listed: &Listed) -> Fallible<(Found, usiz
     for file in files.iter().filter(|file| has_extension(file, "md")) {
         let text = std::fs::read_to_string(root()?.join(file))?;
         for (line, info) in openings(&text) {
-            let words: Vec<&str> = info
-                .split(|c: char| c == ',' || c.is_whitespace())
-                .filter(|w| !w.is_empty())
-                .collect();
+            let words = words(info);
             if words.is_empty() {
                 found.push(format!("{file}:{line}: a code block that names no language"));
             } else if is_rust(&words) {
@@ -70,6 +67,11 @@ pub(crate) fn blocks(files: &[String], listed: &Listed) -> Fallible<(Found, usiz
         }
     }
     Ok((found, rust))
+}
+
+/// The words of a code block's info string.
+pub(crate) fn words(info: &str) -> Vec<&str> {
+    info.split(|c: char| c == ',' || c.is_whitespace()).filter(|word| !word.is_empty()).collect()
 }
 
 /// The table of `xtask/expected.toml` that pins each guide's size, in bytes.

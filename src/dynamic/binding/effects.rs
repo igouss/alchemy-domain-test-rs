@@ -163,7 +163,6 @@ impl Effects {
         decided.map_err(Refused::Rejected)
     }
 
-    /// Where the run of a saga under a key is.
     pub(crate) async fn saga_status(&self, saga: &Name, key: &str) -> SagaStatus<Val, Val> {
         self.held(self.model().saga_of(&Key::named(saga.clone()))).await;
         SagaStatus::held(self.run_status(&RunKey::new(saga.clone(), key)).as_ref())
@@ -183,7 +182,6 @@ impl Effects {
         self.run_ended(&RunKey::new(saga.clone(), key)).await
     }
 
-    /// Interrupt the run of a saga under a key (see [`Run::interrupt`](crate::saga::Run::interrupt)).
     pub(crate) async fn interrupt_saga(&self, saga: &Name, key: &str) {
         self.held(self.model().saga_of(&Key::named(saga.clone()))).await;
         self.interrupt_run(&RunKey::new(saga.clone(), key));

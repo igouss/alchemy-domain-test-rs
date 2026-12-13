@@ -19,7 +19,6 @@ fn declaring() -> AggregateSpec {
         .command(recording("Grumble", "Added").rejects(["TooLarge"]))
 }
 
-/// A model of `declaring` and `more`.
 fn model(more: impl FnOnce(ModelSpec) -> ModelSpec) -> crate::Model {
     more(ModelSpec::new("Judged").aggregate(declaring()))
         .build()
@@ -71,7 +70,6 @@ fn moving(answer: impl Fn(&ReadsVal) + 'static) -> DecisionSpec {
     .rejects(["NotPositive"])
 }
 
-/// `Move`, of `moving(answer)`, in the model.
 fn move_answering(answer: impl Fn(&ReadsVal) + 'static) -> Box<dyn FnOnce(ModelSpec) -> ModelSpec> {
     Box::new(|model| model.decision(moving(answer)))
 }

@@ -26,8 +26,7 @@ use std::rc::Rc;
 
 use super::{Cause, Inner, Setup, Shared};
 
-/// How a command ended at its decider: its receipt (its reply, the streams
-/// it was decided on, and the events it recorded, in order), or its rejection.
+/// How a command ended at its decider: its receipt, or its rejection.
 pub(crate) type Decided = Result<Receipt<Val>, Val>;
 
 /// How a command sent ended: decided, or not applied, its caller having
@@ -220,7 +219,7 @@ pub(crate) fn targets(rt: &Shared, key: &Key, command: &Val) -> Result<Vec<Strea
     }
 }
 
-/// What decides a command, found: an aggregate's instance, or a decision.
+/// What decides a command, found.
 enum At {
     Aggregate { aggregate: usize, command: usize, id: String },
     Decision { decision: usize, command: Name },
@@ -330,7 +329,7 @@ fn decide_at(
     decided.map(Ok)
 }
 
-/// A command being decided: where, what, and the span it is decided in.
+/// A command being decided.
 struct Deciding<'a> {
     rt: &'a Shared,
     model: &'a ModelDef,
@@ -344,7 +343,6 @@ struct Deciding<'a> {
 }
 
 impl Deciding<'_> {
-    /// The time on the run's clock.
     fn now(&self) -> Timestamp {
         self.rt.now().into()
     }

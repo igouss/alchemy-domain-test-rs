@@ -40,6 +40,8 @@ use super::sealed::Drives;
 /// driver. Both fail on a rejection no step asserts, a saga run's death no
 /// step asserts, and a stubbed call left unanswered.
 ///
+/// # Examples
+///
 /// ```
 /// # use alchemy_domain_test::prelude::*;
 /// # use bank_domain::*;
@@ -279,14 +281,11 @@ impl Drives for InMemory {
         })
     }
 
-    /// Run the story on the model, once per order of its concurrent work
-    /// that can matter: see [`InMemory`].
     fn run_story<'a>(&'a self, story: &'a DynStory) -> DriverFuture<'a, Result<(), Halt>> {
         Box::pin(run_in_memory(&self.model, &self.wiring, story))
     }
 }
 
-/// Who a step calls the host as: a caller that provides the story's services.
 fn caller_of(services: &Services) -> Caller {
     Caller { services: services.clone(), parent: None }
 }
@@ -319,7 +318,6 @@ async fn settle(host: &Host, kept: Kept) -> Result<(), Defect> {
     Ok(())
 }
 
-/// The defect a host's error is to a story: its own, the fault that halted the host, or what it says.
 fn died<R: Debug>(error: HostError<R>) -> Defect {
     match error {
         HostError::Defect(defect) => defect,

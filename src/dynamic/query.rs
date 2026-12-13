@@ -27,19 +27,16 @@ pub(crate) struct PageVal {
 }
 
 impl PageVal {
-    /// `page`, held as a value, with the count of its rows.
     #[must_use]
     pub(crate) fn new<Row: Message>(page: Page<Row>) -> PageVal {
         PageVal { rows: page.entries.len(), page: Val::new(page) }
     }
 
-    /// The page, as a value.
     #[must_use]
     pub(crate) fn page(&self) -> &Val {
         &self.page
     }
 
-    /// How many rows it holds.
     #[must_use]
     pub(crate) fn rows(&self) -> usize {
         self.rows
@@ -50,13 +47,12 @@ pub(crate) type BuildQuery = Rc<dyn Fn(&mut Resources) -> Result<QueryHandler, F
 /// Builds a paged query for one run, over the run's resources.
 pub(crate) type BuildPagedQuery = Rc<dyn Fn(&mut Resources) -> Result<PagedQueryHandler, Fault>>;
 
-/// A paged query as one run built it: its page sizes (upstream's `take`,
-/// an option of the implementation each run builds) and its handler.
+/// A paged query as one run built it.
 #[derive(Clone)]
 pub(crate) struct PagedQueryHandler {
-    /// The page sizes a story's page options are clamped to.
+    /// The page sizes (upstream's `take`, an option of the implementation each
+    /// run builds) a story's page options are clamped to.
     pub sizes: PageSizes,
-    /// Answers one input and page request: a page, or the query's rejection.
     pub answer: AnswerPage,
 }
 
@@ -79,7 +75,7 @@ impl PageSizes {
     pub(crate) const UPSTREAM: PageSizes = PageSizes { default: 50, max: 500 };
 }
 
-/// How each run builds a query: one that answers one result, or a paged one.
+/// How each run builds a query.
 #[derive(Clone)]
 pub(crate) enum QueryBuild {
     Single(BuildQuery),
@@ -97,16 +93,12 @@ pub(crate) enum BuiltQuery {
 /// projections, views or streams, by name.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Wait {
-    /// One of the model's projections, by name.
     Projection(Name),
-    /// One of the model's views, by name.
     View(Name),
-    /// One of the model's streams, by name.
     Stream(Name),
 }
 
 impl Wait {
-    /// The name of what it waits for.
     #[must_use]
     pub(crate) fn name(&self) -> &Name {
         match self {
@@ -115,8 +107,6 @@ impl Wait {
     }
 }
 
-/// A query: its name, the reads it waits for, and how each run builds its
-/// handler.
 #[derive(Clone)]
 pub(crate) struct QuerySpec {
     pub(crate) name: Name,
@@ -124,7 +114,6 @@ pub(crate) struct QuerySpec {
     pub(crate) ty: Option<TypeId>,
     /// What it waits for, each with the Rust type it was declared by.
     pub(crate) waits: Vec<(Wait, Option<TypeId>)>,
-    /// The request contexts it is asked with.
     pub(crate) context: Vec<ContextKey>,
     pub(crate) build: QueryBuild,
 }
@@ -136,7 +125,6 @@ impl std::fmt::Debug for QuerySpec {
 }
 
 impl QuerySpec {
-    /// A query named `name` that answers one result.
     pub(crate) fn single(
         name: impl Into<Name>,
         build: impl Fn(&mut Resources) -> Result<QueryHandler, Fault> + 'static,
@@ -175,7 +163,6 @@ impl QuerySpec {
         self
     }
 
-    /// Build its handler for one run.
     pub(crate) fn build(&self, resources: &mut Resources) -> Result<BuiltQuery, Fault> {
         match &self.build {
             QueryBuild::Single(build) => build(resources).map(BuiltQuery::Single),

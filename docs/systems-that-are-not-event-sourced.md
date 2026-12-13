@@ -18,7 +18,6 @@ table, and has no aggregate, event or projection:
 #     use alchemy_domain_test::prelude::*;
 #     use alchemy_domain_test::query::{Page, PageOptions};
 #     use std::convert::Infallible;
-#     use std::future::ready;
 #     use std::time::Duration;
 #     use todo_service::*;
 #     #[derive(Debug)]
@@ -38,27 +37,26 @@ impl App for TodoApp {
     type Commands = (AddTodo, CompleteTodo, RemoveTodo);  // each with its Sends impl
     type Queries = (TodoById, Todos, TodoCounts);         // each with its Asks impl
 
-    fn start(storage: &Storage) -> impl Future<Output = Result<TodoApp, Defect>> {  // each run of a story a fresh app
-        ready(Ok(TodoApp { store: storage.open(), now: START }))  // an empty store of the kind it says
+    async fn start(storage: &Storage) -> Result<TodoApp, Defect> {  // each run of a story a fresh app
+        Ok(TodoApp { store: storage.open(), now: START })  // an empty store of the kind it says
     }
 
-    fn set_clock(&mut self, at: Timestamp) -> impl Future<Output = Result<(), Defect>> {  // a clock step, Action::at
-        ready(if at < self.now {
-            Err(Defect::new(format!("the clock only moves forward, not from {} to {at}", self.now)))
-        } else {
-            self.now = at;
-            Ok(())
-        })
+    async fn set_clock(&mut self, at: Timestamp) -> Result<(), Defect> {  // a clock step, Action::at
+        if at < self.now {
+            return Err(Defect::new(format!("the clock only moves forward, not from {} to {at}", self.now)));
+        }
+        self.now = at;
+        Ok(())
     }
-    fn advance(&mut self, by: Duration) -> impl Future<Output = Result<(), Defect>> {
+    async fn advance(&mut self, by: Duration) -> Result<(), Defect> {
         self.now = self.now + by;
-        ready(Ok(()))
+        Ok(())
     }
 }
 
 impl Sends<AddTodo> for TodoApp {
-    fn send(&mut self, add: AddTodo, _: &Services) -> impl Future<Output = Exit<Todo, AddRejection>> {
-        ready(if add.title.is_empty() {
+    async fn send(&mut self, add: AddTodo, _: &Services) -> Exit<Todo, AddRejection> {
+        if add.title.is_empty() {
             Exit::Failure(AddRejection::EmptyTitle)
         } else if self.store.get(&add.id).is_some() {
             Exit::Failure(AddRejection::AlreadyAdded)
@@ -66,47 +64,47 @@ impl Sends<AddTodo> for TodoApp {
             let todo = Todo { id: add.id, title: add.title, done: false, added: self.now };
             self.store.put(todo.clone());
             Exit::Success(todo)
-        })
+        }
     }
 }
 
 impl Asks<Todos> for TodoApp {
-    fn ask(&mut self, (): (), page: &PageOptions, _: &Services) -> impl Future<Output = Exit<Page<Todo>, Infallible>> {
+    async fn ask(&mut self, (): (), page: &PageOptions, _: &Services) -> Exit<Page<Todo>, Infallible> {
         let page = page.request(DEFAULT_TAKE, MAX_TAKE);   // two a page, three at most
         let take = usize::try_from(page.take).unwrap_or(usize::MAX);
         let (entries, more) = self.store.after(page.after.as_deref(), take);
         let cursor = more.then(|| entries.last().map(|todo| todo.id.clone())).flatten();   // the last id while more follow
-        ready(Exit::Success(Page { entries, cursor }))
+        Exit::Success(Page { entries, cursor })
     }
 }
 #     impl Sends<CompleteTodo> for TodoApp {
-#         fn send(&mut self, complete: CompleteTodo, _: &Services) -> impl Future<Output = Exit<Todo, NoSuchTodo>> {
-#             ready(match self.store.get(&complete.id) {
+#         async fn send(&mut self, complete: CompleteTodo, _: &Services) -> Exit<Todo, NoSuchTodo> {
+#             match self.store.get(&complete.id) {
 #                 Some(mut todo) => {
 #                     todo.done = true;
 #                     self.store.put(todo.clone());
 #                     Exit::Success(todo)
 #                 }
 #                 None => Exit::Failure(NoSuchTodo { id: complete.id }),
-#             })
+#             }
 #         }
 #     }
 #     impl Sends<RemoveTodo> for TodoApp {
-#         fn send(&mut self, remove: RemoveTodo, _: &Services) -> impl Future<Output = Exit<(), NoSuchTodo>> {
-#             ready(match self.store.delete(&remove.id) {
+#         async fn send(&mut self, remove: RemoveTodo, _: &Services) -> Exit<(), NoSuchTodo> {
+#             match self.store.delete(&remove.id) {
 #                 Some(_) => Exit::Success(()),
 #                 None => Exit::Failure(NoSuchTodo { id: remove.id }),
-#             })
+#             }
 #         }
 #     }
 #     impl Asks<TodoById> for TodoApp {
-#         fn ask(&mut self, id: String, _: &PageOptions, _: &Services) -> impl Future<Output = Exit<Todo, NoSuchTodo>> {
-#             ready(self.store.get(&id).map_or(Exit::Failure(NoSuchTodo { id }), Exit::Success))
+#         async fn ask(&mut self, id: String, _: &PageOptions, _: &Services) -> Exit<Todo, NoSuchTodo> {
+#             self.store.get(&id).map_or(Exit::Failure(NoSuchTodo { id }), Exit::Success)
 #         }
 #     }
 #     impl Asks<TodoCounts> for TodoApp {
-#         fn ask(&mut self, (): (), _: &PageOptions, _: &Services) -> impl Future<Output = Exit<Counts, Infallible>> {
-#             ready(Exit::Success(self.store.counts()))
+#         async fn ask(&mut self, (): (), _: &PageOptions, _: &Services) -> Exit<Counts, Infallible> {
+#             Exit::Success(self.store.counts())
 #         }
 #     }
 # }
@@ -127,7 +125,9 @@ let counted = AppDriver::<TodoApp>::new(Storage::CountedTable);  // the store th
 # }
 ```
 
-`AppDriver<A>` runs an app as a `Driver`, the seam every story and verification runs on; the model in memory,
+Here its methods are `async fn`s, which await what the app talks to; `examples/todo`, linted with clippy's pedantic
+group, writes those with nothing to await as `fn .. -> impl Future { ready(..) }`, as
+`clippy::unused_async_trait_impl` asks. `AppDriver<A>` runs an app as a `Driver`, the seam every story and verification runs on; the model in memory,
 `InMemory::new(model)`, is one too, so one story holds of both. `start` makes a fresh, isolated app for each run
 (an empty store, a new schema) from the `Config` its driver holds, since a story runs once per order that can
 matter and a verification runs many sequences. <!-- test: tests/stories/specs/drivers.rs::each_run_starts_a_fresh_session --> <!-- test: tests/verification/todo/specs.rs::the_event_sourced_todo_list_holds_the_same_stories -->

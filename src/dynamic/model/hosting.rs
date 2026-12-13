@@ -44,7 +44,7 @@ impl ModelSpec {
     }
 }
 
-/// A model being hosted block by block, and the problems found so far.
+/// A model being hosted block by block.
 struct Hosting {
     def: ModelDef,
     problems: Vec<DefinitionProblem>,

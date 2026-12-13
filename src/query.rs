@@ -3,6 +3,70 @@
 //! model, a query is a message, like a command: it declares its input, its
 //! result and the rejections it may answer with, and its handler checks who
 //! may ask, then reads, scoped to what the caller may see.
+//!
+//! # Examples
+//!
+//! A query that answers one result, one that answers a page of rows at a
+//! time, at most two, and a story that asks both:
+//!
+//! ```
+//! # use alchemy_domain_test::prelude::*;
+//! # use alchemy_domain_test::DefinitionError;
+//! # use bank_domain::{Account, AccountEvent};
+//! use alchemy_domain_test::query::{Answers, AnswersPages, Ask, Page, PageOptions, PageRequest, Query};
+//! use std::convert::Infallible;
+//!
+//! #[derive(Query)]
+//! #[query(output = usize)]
+//! struct AccountCount;
+//!
+//! #[derive(Query)]
+//! #[query(rows = String)]
+//! struct AccountIds;
+//!
+//! /// Answers both from the model as it stands; a handler over a projection's
+//! /// store holds the store instead.
+//! struct Accounts;
+//!
+//! impl Answers<AccountCount> for Accounts {
+//!     fn answer(&self, (): &(), ask: &Ask<'_>) -> Exit<usize, Infallible> {
+//!         Exit::Success(ask.world().instances(Account).count())
+//!     }
+//! }
+//!
+//! impl AnswersPages<AccountIds> for Accounts {
+//!     const MAX_TAKE: u32 = 2;
+//!
+//!     fn answer_page(&self, (): &(), page: &PageRequest, ask: &Ask<'_>) -> Exit<Page<String>, Infallible> {
+//!         let ids = ask.world().instances(Account).map(|(account, _)| account.id().to_string());
+//!         let after = |id: &String| page.after.as_ref().is_none_or(|after| id > after);
+//!         let mut rest = ids.filter(after).peekable();
+//!         let entries: Vec<String> = rest.by_ref().take(page.take as usize).collect();
+//!         let cursor = rest.peek().and(entries.last().cloned());
+//!         Exit::Success(Page { entries, cursor })
+//!     }
+//! }
+//!
+//! #[story]
+//! fn main() -> Result<(), DefinitionError> {
+//!     let bank = Model::builder("Bank")
+//!         .aggregate(Account)
+//!         .query(AccountCount, |_| Accounts)
+//!         .paged_query(AccountIds, |_| Accounts)
+//!         .build()?;
+//!     let opened = AccountEvent::AccountOpened { customer_id: "c-1", owner: "sam", tax_id: "t-1" };
+//!     Story::new()
+//!         .given(&Account::at("a-1"), [opened.clone()])
+//!         .given(&Account::at("a-2"), [opened.clone()])
+//!         .given(&Account::at("a-3"), [opened])
+//!         .query(AccountCount, (), 3)
+//!         // A take over the most it answers is clamped to it.
+//!         .query_page(AccountIds, (), PageOptions::new().take(5), Page { entries: vec!["a-1", "a-2"], cursor: Some("a-2") })
+//!         .query_rows(AccountIds, (), PageOptions::new().after("a-2"), ["a-3".to_string()])
+//!         .check_on(&InMemory::new(bank));
+//!     Ok(())
+//! }
+//! ```
 
 use crate::Block;
 use crate::Message;
@@ -13,7 +77,6 @@ use crate::context::{Context, ContextKey, asked_without};
 use crate::dynamic::{
     AnswerPage, Fault, PageSizes, PageVal, PagedQueryHandler, QueryHandler, QuerySpec, Val, Wait,
 };
-use crate::message::Matches;
 use crate::model::Services;
 use crate::model::World;
 use crate::projection::Projection;
@@ -108,7 +171,7 @@ pub use alchemy_domain_derive::Query;
 ///
 /// [`#[derive(Query)]`](macro@Query) declares it from what differs from
 /// the defaults; an impl by hand says every item, and its
-/// name in an `impl Block`.
+/// name in an `impl Block`. See [the module's example](crate::query#examples).
 pub trait Query: Block + Sized + 'static {
     /// The query's fields: filters, sort orders and scopes are fields too.
     type Input: Message;
@@ -136,6 +199,7 @@ pub trait Query: Block + Sized + 'static {
 }
 
 /// What a query waits for, as its [`Query::waits_for`] lists it.
+/// See [the module's example](crate::query#examples).
 #[derive(Debug, Default)]
 pub struct Waits(Vec<(Wait, Option<TypeId>)>);
 
@@ -159,7 +223,6 @@ impl Waits {
     }
 }
 
-/// `Q`'s spec, with its type and what it waits for.
 fn typed_query<Q: Query>(spec: QuerySpec) -> QuerySpec {
     let mut waits = Waits::default();
     Q::waits_for(&mut waits);
@@ -174,11 +237,12 @@ fn typed_query<Q: Query>(spec: QuerySpec) -> QuerySpec {
 mod binding;
 mod paging;
 
-pub use paging::{Paged, Unpaged};
+pub use paging::{Page, PageOptions, PageRequest, Paged, Rows, Unpaged};
 pub(crate) use paging::{PagedQuery, Paging, UnpagedQuery};
 
 /// A model's handler of the query `Q`, which answers one result: from a
 /// store it owns, the table, index or stream a [`Projection`] writes.
+/// See [the module's example](crate::query#examples).
 pub trait Answers<Q: UnpagedQuery>: 'static {
     /// Answer one request: refuse the caller with `Exit::Failure`, or read
     /// and answer `Exit::Success`. `Exit::Die` is a defect: the story
@@ -189,15 +253,17 @@ pub trait Answers<Q: UnpagedQuery>: 'static {
 /// A model's handler of the paged query `Q` (upstream's `paged: true`),
 /// which answers a [`Page`] of its rows at a time, given the page asked for.
 /// Its page sizes are options of its implementation, as upstream's
-/// `toLayer(build, { take })` is: upstream's, unless it says.
+/// `toLayer(build, { take })` is: upstream's, unless it says. The take it is
+/// asked for is clamped between 1 and [`MAX_TAKE`](Self::MAX_TAKE), and is
+/// [`DEFAULT_TAKE`](Self::DEFAULT_TAKE) when the caller says none.
+/// See [the module's example](crate::query#examples).
 pub trait AnswersPages<Q: PagedQuery>: 'static {
     /// Rows per page when the caller does not say.
     const DEFAULT_TAKE: u32 = PageSizes::UPSTREAM.default;
     /// The most rows a caller may ask for.
     const MAX_TAKE: u32 = PageSizes::UPSTREAM.max;
 
-    /// Answer one page: `page.take` is already clamped to its page sizes.
-    /// Refuse the caller with `Exit::Failure`, or answer the rows and the
+    /// Answer one page. Refuse the caller with `Exit::Failure`, or answer the rows and the
     /// cursor of the next page with `Exit::Success`. `Exit::Die` is a
     /// defect: the story fails.
     fn answer_page(
@@ -208,74 +274,13 @@ pub trait AnswersPages<Q: PagedQuery>: 'static {
     ) -> Exit<Page<Q::Row>, Q::Rejection>;
 }
 
-/// The page a paged query's handler is asked for.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct PageRequest {
-    /// The cursor of the previous page; `None` for the first.
-    pub after: Option<String>,
-    /// How many rows to answer at most, already clamped.
-    pub take: u32,
-}
-
-/// A page of a paged query's rows.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Page<Row> {
-    /// The page's rows, in the store's order: at most the `take` asked for.
-    pub entries: Vec<Row>,
-    /// Pass as `after` for the next page; `None` on the last. The store
-    /// chooses its encoding.
-    pub cursor: Option<String>,
-}
-
-/// How a story asks a paged query: from which cursor, and how many rows.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct PageOptions {
-    pub(crate) after: Option<String>,
-    pub(crate) take: Option<i64>,
-}
-
-impl PageOptions {
-    /// The first page, at the query's default size.
-    #[must_use]
-    pub fn new() -> Self {
-        PageOptions::default()
-    }
-
-    /// The page after this cursor.
-    #[must_use]
-    pub fn after(mut self, cursor: impl Into<String>) -> Self {
-        self.after = Some(cursor.into());
-        self
-    }
-
-    /// This many rows, clamped to the query's limits.
-    #[must_use]
-    pub fn take(mut self, take: i64) -> Self {
-        self.take = Some(take);
-        self
-    }
-
-    /// The page these options ask a handler with these page sizes for: its
-    /// `take` the default when it does not say, else between 1 and the most.
-    #[must_use]
-    pub fn request(&self, default_take: u32, max_take: u32) -> PageRequest {
-        let max = max_take.max(1);
-        let take = match self.take {
-            None => default_take.clamp(1, max),
-            Some(take) => u32::try_from(take.clamp(1, i64::from(max))).unwrap_or(max),
-        };
-        PageRequest { after: self.after.clone(), take }
-    }
-}
-
-/// What a query's handler reads besides its input: the model as it stands,
-/// the request contexts `X` the query declares (who is asking), and the time.
+/// What a query's handler reads besides its input.
+/// See [the module's example](crate::query#examples).
 pub struct Ask<'a, X: Context = ()> {
     pub(crate) world: World<'a>,
     pub(crate) services: &'a Services,
     context: X::Ref<'a>,
     pub(crate) now: Timestamp,
-    /// The query's span, when the run records one.
     pub(crate) span: Option<&'a ActiveSpan>,
 }
 
@@ -351,26 +356,6 @@ impl<'a, X: Context> Ask<'a, X> {
     }
 }
 
-/// What a `query_rows` step expects of a page: these rows, each a value or a
-/// pattern, in order, and no more. Its `Debug` form is the list.
-pub struct Rows<M>(pub Vec<M>);
-
-impl<M: fmt::Debug> fmt::Debug for Rows<M> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_list().entries(&self.0).finish()
-    }
-}
-
-impl<Row, M: Matches<Row>> Matches<Page<Row>> for Rows<M> {
-    fn matches(&self, actual: &Page<Row>) -> bool {
-        self.0.len() == actual.entries.len()
-            && self.0.iter().zip(&actual.entries).all(|(m, row)| m.matches(row))
-    }
-}
-
-/// The query `Q`, answered by the handler the model builds per run with
-/// `make`, lowered: it is asked with a value of `Q::Input`, and answers
-/// `Q::Output` or `Q::Rejection`.
 pub(crate) fn query_spec<Q: UnpagedQuery, H: Answers<Q>>(
     make: impl Fn(&mut Resources) -> H + 'static,
 ) -> QuerySpec {
@@ -388,8 +373,6 @@ pub(crate) fn query_spec<Q: UnpagedQuery, H: Answers<Q>>(
     typed_query::<Q>(spec)
 }
 
-/// The paged query `Q`, answered by the handler the model builds per run
-/// with `make`, lowered: each run's page sizes are those of the handler it built.
 pub(crate) fn paged_query_spec<Q: PagedQuery, H: AnswersPages<Q>>(
     make: impl Fn(&mut Resources) -> H + 'static,
 ) -> QuerySpec {
@@ -418,21 +401,8 @@ fn declaring<'a, Q: Query>(ask: &Ask<'a>) -> Result<Ask<'a, Q::Context>, Fault> 
     ask.declaring().map_err(|missing| Fault::new(asked_without(Q::NAME, &missing).to_string()))
 }
 
-/// The input a story asked `Q` with, as `Q`'s type.
 fn input_of<Q: Query>(input: &Val) -> Result<&Q::Input, Defect> {
     input
         .downcast_ref::<Q::Input>()
         .ok_or_else(|| Defect::new(format!("{} was asked with another input type", Q::NAME)))
-}
-
-impl<Row: crate::Message> crate::Message for Page<Row> {
-    fn tag(&self) -> &'static str {
-        "Page"
-    }
-    fn seal(&mut self, seal: &mut crate::vault::Seal) {
-        crate::Message::seal(&mut self.entries, seal);
-    }
-    fn unsealed(&self) -> Option<&str> {
-        crate::Message::unsealed(&self.entries)
-    }
 }

@@ -17,7 +17,6 @@ use crate::stream::StreamWrites;
 use crate::{Defect, Exit};
 use std::rc::Rc;
 
-/// The problems `model` is refused for.
 fn problems(model: ModelSpec) -> Vec<DefinitionProblem> {
     model.build().expect_err("not well defined").problems
 }

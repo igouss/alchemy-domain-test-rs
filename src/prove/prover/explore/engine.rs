@@ -14,7 +14,6 @@ use super::{
 /// operation lands here, and is answered from the running `Run`.
 pub(super) struct Engine;
 
-/// The term of an `Int`: a constant, or the one its handle names.
 fn bv(value: Known<i64>, at: &'static Location<'static>) -> BV {
     match value {
         Known::Concrete(value) => BV::from_i64(value, WIDTH),

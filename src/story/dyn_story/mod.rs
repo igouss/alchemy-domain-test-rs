@@ -83,7 +83,6 @@ impl DynStory {
         self
     }
 
-    /// What a run of it asserts of what it set off.
     pub(crate) fn reach(&self) -> Reach {
         if self.steps.iter().any(Step::looks_inside) { Reach::WhiteBox } else { self.reach }
     }

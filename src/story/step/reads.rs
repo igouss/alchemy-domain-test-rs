@@ -71,7 +71,6 @@ impl<P: Debug> Expectation for Pattern<P> {
 const PASSES_CHECK: &str = "a value that passes the check";
 
 impl Check {
-    /// Whether `actual` passes.
     pub(crate) fn passes(&self, actual: &Val) -> bool {
         match &self.0 {
             Checking::Matches { matches, .. } | Checking::Holds(matches) => matches(actual),
@@ -119,7 +118,6 @@ impl Check {
         }
     }
 
-    /// Hold `actual` against the check: the step's failure, when it does not pass.
     pub(crate) fn verify(
         &self,
         dialect: &dyn Dialect,
@@ -146,7 +144,6 @@ impl Check {
     }
 }
 
-/// A query a step asks, and what it expects of the answer.
 pub(crate) struct QueryStep {
     pub(crate) query: Key,
     pub(crate) input: Val,
@@ -193,7 +190,6 @@ pub(crate) enum ClientRead {
 }
 
 impl ClientRead {
-    /// The view's or the stream's key.
     pub(crate) fn of(&self) -> &Key {
         match self {
             ClientRead::View(key) | ClientRead::Latest(key) => key,

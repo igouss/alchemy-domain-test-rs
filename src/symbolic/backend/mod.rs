@@ -38,11 +38,8 @@ pub(crate) enum Known<T> {
 /// An arithmetic operation of an `Int`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Arith {
-    /// `a + b`.
     Add,
-    /// `a - b`.
     Sub,
-    /// `a * b`.
     Mul,
     /// `a / b`, rounded toward zero as `i64` divides.
     Div,
@@ -111,7 +108,6 @@ pub(crate) fn current() -> Option<Rc<dyn Backend>> {
     CURRENT.with(|current| current.borrow().clone())
 }
 
-/// Whether a prover runs on this thread.
 pub(super) fn proving() -> bool {
     CURRENT.with(|current| current.borrow().is_some())
 }

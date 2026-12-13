@@ -1,5 +1,4 @@
-//! The steps about calls to external operations: `call`, `answer` and
-//! `returned`.
+//! The steps about calls to external operations.
 
 use crate::Exit;
 use crate::dynamic::Val;
@@ -98,7 +97,6 @@ impl StoryRun<'_, '_> {
     }
 }
 
-/// How a call ended, as a dialect writes it.
 fn ended(answer: &Exit<Val, Val>) -> Ended<'_> {
     match answer {
         Exit::Success(value) => Ended::Returned(value),

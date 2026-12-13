@@ -61,7 +61,8 @@ impl Listed {
                 && let Some(test) = line.strip_prefix("test ")
                 && let Some((name, _)) = test.split_once(" ... ")
                 && let Some((file, item)) = name.split_once(" - ")
-                && let Some((path, kind)) = item.split_once(" (line ")
+                && let Some((path, kind)) = (item.split_once(" (line "))
+                    .or_else(|| item.strip_prefix("(line ").map(|kind| ("", kind)))
             {
                 let compile_fail = kind.ends_with(") - compile fail");
                 self.doctests.insert((file.to_string(), path.to_string(), compile_fail));

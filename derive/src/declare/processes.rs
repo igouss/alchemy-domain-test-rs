@@ -5,7 +5,6 @@ use super::declaration;
 use proc_macro2::TokenStream;
 use quote::quote;
 
-/// `Policy`: the sources it reacts to, as `#[policy(..)]` says.
 pub(crate) fn policy(input: TokenStream) -> TokenStream {
     declaration(input, "Policy", "policy", &["name", "sources"], |policy| {
         let sources = policy.declared.tuple("sources");
@@ -14,8 +13,6 @@ pub(crate) fn policy(input: TokenStream) -> TokenStream {
     })
 }
 
-/// `Saga`: its input, output and rejection `()`, `()` and `Infallible` unless
-/// `#[saga(..)]` says.
 pub(crate) fn saga(input: TokenStream) -> TokenStream {
     declaration(input, "Saga", "saga", &["name", "input", "output", "rejection"], |saga| {
         let declared = &saga.declared;
@@ -32,7 +29,6 @@ pub(crate) fn saga(input: TokenStream) -> TokenStream {
     })
 }
 
-/// `Signal`: the value it is completed with, `()` unless `#[signal(..)]` says.
 pub(crate) fn signal(input: TokenStream) -> TokenStream {
     declaration(input, "Signal", "signal", &["name", "value"], |signal| {
         let value = signal.declared.or_unit("value");

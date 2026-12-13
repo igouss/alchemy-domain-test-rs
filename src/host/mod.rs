@@ -12,9 +12,11 @@
 //! were queued, and the adapters' real calls are awaited, until nothing is
 //! left to run.
 //!
+//! # Examples
+//!
 //! ```
 //! # use alchemy_domain_test::prelude::*;
-//! # use alchemy_domain_test::host::{Host, block_on};
+//! # use alchemy_domain_test::host::{Host, SendOptions, block_on};
 //! # use bank_domain::*;
 //! # use alchemy_domain_test::DefinitionError;
 //! #[story]
@@ -25,8 +27,12 @@
 //!         .build()
 //!         .unwrap();
 //!     host.send(OpenAccount { account_id: "a-1", owner: "sam", tax_id: "tax-sam" }).unwrap();
-//!     let receipt = host.send(DepositMoney { account_id: "a-1", amount: 100 }).unwrap();
-//!     assert_eq!(receipt.reply, Balance { balance: 100 });
+//!     let deposit = DepositMoney { account_id: "a-1", amount: 100 };
+//!     let receipt = host.send_with(deposit.clone(), SendOptions::id("deposit-1")).unwrap();
+//!     assert_eq!((receipt.reply, receipt.commits[0].version), (Balance { balance: 100 }, 2));
+//!     // Sent again under its id, it is answered its first receipt, and not applied again.
+//!     let again = host.send_with(deposit, SendOptions::id("deposit-1")).unwrap();
+//!     assert_eq!(again.reply, Balance { balance: 100 });
 //!     // The policies the deposit triggers run as the host settles.
 //!     block_on(host.settle()).unwrap();
 //!     assert_eq!(host.version(&Account::at("a-1")).unwrap(), 2);
@@ -66,14 +72,14 @@ use std::future::Future;
 use std::rc::Rc;
 use std::task::Waker;
 
-/// A model running outside a story: see [the module](self).
+/// A model running outside a story: see [the module](self) and [its example](crate::host#examples).
 ///
 /// Every method takes `&self`, so an adapter's call or a task waiting on a
 /// saga's result can hold the host while it settles. Each fails with a
 /// [`HostError`]. A host callback's fault halts it: from then on each
 /// operation that runs the model's code (a send, a schedule, a query, a
 /// rewrite, a compaction, a settle) answers with that fault. Dropping it
-/// releases what its handlers hold.
+/// releases what its handlers hold. See [the module's example](crate::host#examples).
 pub struct Host {
     rt: Runtime,
     /// What every caller is provided, under what a caller provides itself.
@@ -95,6 +101,7 @@ impl std::fmt::Debug for Host {
 }
 
 /// What a [`Host`] is built with: see [`Host::builder`].
+/// See [the module's example](crate::host#examples).
 pub struct HostBuilder {
     model: Model,
     wiring: Wiring,
@@ -110,7 +117,7 @@ impl std::fmt::Debug for HostBuilder {
 
 /// Who calls a host: the services the call provides, over the host's own,
 /// and the span it is made in, which its own span continues (by default the
-/// one the host runs in, if any).
+/// one the host runs in, if any). See [the module's example](crate::host#examples).
 #[derive(Debug, Clone, Default)]
 pub struct Caller {
     pub(crate) services: Services,
@@ -163,12 +170,10 @@ impl Host {
         format!("host:{next}")
     }
 
-    /// The services a caller's call is given: the host's, with the caller's over them.
     fn services_of(&self, caller: &Caller) -> Services {
         self.services.clone().overlaid(&caller.services)
     }
 
-    /// The span a call is made in: `span`, or the one the host runs in.
     fn parent_of(&self, span: Option<&SpanContext>) -> Option<SpanContext> {
         let telemetry = &self.rt.setup.telemetry;
         if !telemetry.traces() {
@@ -177,19 +182,16 @@ impl Host {
         span.or_else(|| telemetry.story_span()).cloned()
     }
 
-    /// The model it runs.
     fn model(&self) -> &ModelDef {
         &self.rt.setup.model
     }
 
-    /// The fault that halted it, if one did.
     fn halted<R>(&self) -> Result<(), HostError<R>> {
         match &self.rt.state().fault {
             Some(fault) => Err(HostError::Faulted(fault.clone())),
             None => Ok(()),
         }
     }
-    /// Wake what waits for a saga run to end, to look again.
     fn wake(&self) {
         for waker in self.waiting.take() {
             waker.wake();
@@ -198,7 +200,6 @@ impl Host {
 }
 
 impl HostBuilder {
-    /// This builder, set up further as `set` says.
     pub(crate) fn wired(mut self, set: impl FnOnce(&mut Wiring)) -> HostBuilder {
         set(&mut self.wiring);
         self

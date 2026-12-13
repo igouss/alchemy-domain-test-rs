@@ -17,7 +17,8 @@ use super::{DefinitionProblem, ModelDef, Over, Resources, World, Written};
 use crate::DefinitionError;
 use std::rc::Rc;
 
-/// A model, built and checked. Cheap to clone.
+/// A model, built and checked. Cheap to clone. See [the module's
+/// example](crate::model#examples).
 #[derive(Clone)]
 pub struct Model(pub(crate) Rc<ModelDef>);
 
@@ -40,15 +41,14 @@ impl Model {
 }
 
 /// A model being declared. `build` checks the declaration.
+/// See [the module's example](crate::model#examples).
 #[must_use = "a model is declared for nothing until it is built: end it with .build()"]
 #[derive(Debug)]
 pub struct ModelBuilder {
-    /// The declaration so far, each typed block lowered into its spec.
     spec: ModelSpec,
 }
 
 impl ModelBuilder {
-    /// A model named `name` with nothing declared yet.
     pub(super) fn new(name: impl Into<String>) -> ModelBuilder {
         ModelBuilder { spec: ModelSpec::new(name) }
     }
@@ -229,7 +229,7 @@ impl ModelBuilder {
         self.lower(|spec| spec.sometimes(name, holds))
     }
 
-    /// Check the declaration: every problem in it, or the model.
+    /// Check the declaration.
     ///
     /// # Errors
     /// Every problem found in the declaration.
@@ -237,12 +237,10 @@ impl ModelBuilder {
         self.spec.build()
     }
 
-    /// The spec with one more block, lowered from a typed declaration.
     fn lower(self, declare: impl FnOnce(ModelSpec) -> ModelSpec) -> Self {
         ModelBuilder { spec: declare(self.spec) }
     }
 
-    /// The spec with the problems a typed declaration found itself.
     fn refusing(self, problems: Vec<DefinitionProblem>) -> Self {
         problems
             .into_iter()

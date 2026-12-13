@@ -1,11 +1,43 @@
-//! Effects: what a policy or a saga does, through the [`Effects`] it is
-//! given: send commands, call external operations, start and signal sagas,
-//! read views and streams, run rewrites and compactions, schedule commands
-//! ([`Due`]), sleep and wait for signals. [`all`], [`join`] and [`race`]
-//! wait on several at once.
+//! What a policy or a saga does through the [`Effects`] it is given, beside
+//! sending commands and calling external systems: schedule a command for
+//! later ([`Due`]), and wait on several effects at once ([`all`], [`join`],
+//! [`race`]).
 //!
-//! Each typed method names a command, an operation, a saga or a read by its
-//! type, and goes through the runtime's own, which knows them by name and value.
+//! # Examples
+//!
+//! A deadline a policy arms when a transfer needs approval, under an id that
+//! names it; and the waits on several futures, here plain ones:
+//!
+//! ```
+//! # use alchemy_domain_test::prelude::*;
+//! # use bank_domain::{ExpireTransfer, Transfer, TransferEvent};
+//! use alchemy_domain_test::effects::{Due, all, join, race};
+//! use alchemy_domain_test::host::block_on;
+//! use std::time::Duration;
+//!
+//! #[derive(Debug, Policy)]
+//! #[policy(sources(Transfer))]
+//! struct ApprovalDeadline;
+//!
+//! impl Reacts<Transfer> for ApprovalDeadline {
+//!     fn reacts_to(event: &TransferEvent) -> bool {
+//!         matches!(event, TransferEvent::Requested { needs_approval: true, .. })
+//!     }
+//!
+//!     async fn react(&self, cx: Effects, trigger: Trigger<Transfer>) {
+//!         let id = trigger.source.id();
+//!         let due = Due::after(Duration::from_hours(24)).id(format!("expire:{id}"));
+//!         cx.schedule(ExpireTransfer { transfer_id: id.into() }, due).await;
+//!     }
+//! }
+//!
+//! Model::builder("Bank").aggregate(Transfer).policy(|_| ApprovalDeadline).build()?;
+//!
+//! assert_eq!(block_on(all([1, 2, 3].map(|n| async move { n * 2 }))), [2, 4, 6]);
+//! assert_eq!(block_on(join(async { 1 }, async { "one" })), (1, "one"));
+//! assert_eq!(block_on(race([1, 2].map(|n| async move { n }))), 1);
+//! # Ok::<(), DefinitionError>(())
+//! ```
 
 pub use crate::concurrent::{all, join, race};
 
@@ -41,7 +73,7 @@ impl Effects {
         self.serving(self.services().clone().with(service))
     }
 
-    /// Send a command: its reply, or the rejection it was refused with.
+    /// Send a command.
     ///
     /// # Errors
     /// The rejection the command was refused with.
@@ -211,8 +243,6 @@ impl Effects {
         self.launch::<S>(key.into(), input)
     }
 
-    /// Start a run of `S`, the model's saga of its name, under a key: see
-    /// [`launch_at`](Self::launch_at).
     pub(crate) fn launch<S: Saga>(&self, key: String, input: S::Input) -> Run<S> {
         self.launch_at(S::NAME, key.clone(), Val::new(input));
         Run::new(self.clone(), key)
@@ -225,7 +255,6 @@ impl Effects {
         Run::new(self.clone(), key.into())
     }
 
-    /// In a saga: wait for a signal, for `timeout` if given.
     async fn signalled<S: Signal>(&self, timeout: Option<Duration>) -> Option<S::Value> {
         let waited = self.await_signal(&Name::of_static(S::NAME), timeout).await;
         let value = self.uninterrupted(waited).await?;
@@ -275,7 +304,7 @@ impl Effects {
 }
 
 /// When a scheduled command is due, and optionally the id it is scheduled
-/// under. A `Timestamp` or a `Duration` converts.
+/// under. A `Timestamp` or a `Duration` converts. See [the module's example](crate::effects#examples).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Due {
     pub(crate) when: When,
@@ -318,8 +347,8 @@ impl From<Duration> for Due {
     }
 }
 
-/// What scheduling a command returns: the id to unschedule it by, and when
-/// it is due (upstream's `ScheduleReceipt`).
+/// What scheduling a command returns (upstream's `ScheduleReceipt`).
+/// See [the module's example](crate::effects#examples).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ScheduleReceipt {
     /// The id given in [`Due::id`], or the one derived for the command.
@@ -329,9 +358,8 @@ pub struct ScheduleReceipt {
 }
 
 /// Why unscheduling a command cancelled nothing (upstream's `AlreadyExecuted`,
-/// `AlreadyCancelled` and `NotScheduled`, Aggregate.ts), each naming the
-/// stream of the instance the command was scheduled on, and the id it was
-/// scheduled under.
+/// `AlreadyCancelled` and `NotScheduled`, Aggregate.ts). See [the module's
+/// example](crate::effects#examples) of a schedule.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum UnscheduleError {
     /// The command ran first: a deadline that fired before it was cancelled.
@@ -367,7 +395,6 @@ impl UnscheduleError {
         }
     }
 
-    /// The instance's stream and the command's id it names.
     pub(crate) fn named(&self) -> (&StreamRef, &str) {
         match self {
             UnscheduleError::AlreadyExecuted { stream, command_id }

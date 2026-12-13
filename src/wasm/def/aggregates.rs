@@ -58,7 +58,6 @@ pub(crate) struct AggregateDef {
     pub events: Option<Vec<String>>,
 }
 
-/// The aggregates, and the commands each takes.
 pub(super) fn read_aggregates(def: &JsValue) -> Result<Vec<AggregateDef>, JsValue> {
     let mut aggregates = Vec::new();
     for a in js::list(&get(def, "aggregates"), "aggregates")? {

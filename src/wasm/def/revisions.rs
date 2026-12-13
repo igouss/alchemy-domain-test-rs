@@ -30,7 +30,6 @@ pub(crate) struct CompactionDef {
     pub archive: Option<Function>,
 }
 
-/// The rewrites, each of one aggregate.
 pub(super) fn read_rewrites(def: &JsValue) -> Result<Vec<RewriteDef>, JsValue> {
     let mut rewrites = Vec::new();
     for r in js::list(&get(def, "rewrites"), "rewrites")? {
@@ -47,7 +46,6 @@ pub(super) fn read_rewrites(def: &JsValue) -> Result<Vec<RewriteDef>, JsValue> {
     Ok(rewrites)
 }
 
-/// The compactions, each of one aggregate.
 pub(super) fn read_compactions(def: &JsValue) -> Result<Vec<CompactionDef>, JsValue> {
     let mut compactions = Vec::new();
     for c in js::list(&get(def, "compactions"), "compactions")? {

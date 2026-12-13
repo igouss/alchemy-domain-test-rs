@@ -20,6 +20,50 @@
 //! catches the panic around the one sequence, on a runtime of its own, and
 //! stops; under `panic = "abort"` there is nothing to catch, and the panic
 //! aborts the process, as it does a story.
+//!
+//! # Examples
+//!
+//! A check a deposit breaks, and the report of the shortest sequence that
+//! breaks it:
+//!
+//! ```
+//! # use alchemy_domain_test::prelude::*;
+//! # use alchemy_domain_test::story::{AsProvided, Probe, Violation};
+//! # use bank_domain::*;
+//! use alchemy_domain_test::verify::{Found, RuleKind, Standing};
+//!
+//! #[story]
+//! async fn at_most_forty(probe: &mut Probe<'_, AsProvided>) -> Result<(), Violation> {
+//!     let total = probe.query(AccountTotal, ForAccount { account: "a-1" }).await?;
+//!     if total.total > 40 {
+//!         return Err(Violation::new(format!("the total is {:?}", total.total)));
+//!     }
+//!     Ok(())
+//! }
+//!
+//! #[story]
+//! fn main() -> Result<(), Box<dyn std::error::Error>> {
+//!     let failed = Verify::driver(&InMemory::new(bank()?))
+//!         .provide(CurrentActor::Customer("sam"))
+//!         .commands([
+//!             act(OpenAccount { account_id: "a-1", owner: "sam", tax_id: "tax-sam" }),
+//!             act(DepositMoney { account_id: "a-1", amount: 50 }),
+//!         ])
+//!         .invariant("AtMostForty", at_most_forty)
+//!         .depth(3)
+//!         .run()
+//!         .expect_err("a deposit of 50 breaks it");
+//!
+//!     let rule = failed.report().rules().iter().find(|rule| rule.standing() == Standing::Broken);
+//!     let rule = rule.expect("the rule broken");
+//!     assert_eq!(rule.kind(), RuleKind::Invariant);
+//!     assert_eq!(rule.id().map(|id| id.rule().as_str()), Some("AtMostForty"));
+//!     let breach = rule.breach().expect("its breach");
+//!     assert_eq!((breach.found(), breach.commands()), (Found::Searched, 2));
+//!     println!("{}", breach.sequence());
+//!     Ok(())
+//! }
+//! ```
 
 pub(crate) mod builder;
 mod contexts;

@@ -18,8 +18,7 @@ pub(super) type Candidate = (usize, usize, String, Option<Name>, Delivery);
 /// source's places, the key, and the delivery's id.
 type Given = (usize, usize, String, Rc<DeliveryId>);
 
-/// What a key was given, or would be given now, of one delivery: the routes
-/// it takes and the delivery.
+/// What a key was given, or would be given now, of one delivery.
 struct Routed {
     routes: Vec<Option<Name>>,
     delivery: Delivery,

@@ -47,8 +47,6 @@ pub use span::{
 use crate::Timestamp;
 use std::rc::Rc;
 
-/// The tracer and the meter a story was given, if any, and the span its
-/// steps continue.
 #[derive(Clone, Default)]
 pub(crate) struct Instruments {
     pub tracer: Option<Rc<dyn Tracer>>,
@@ -78,17 +76,14 @@ impl ActiveSpan {
         &self.context
     }
 
-    /// Set one of its attributes.
     pub(crate) fn set(&self, key: impl Into<AttributeKey>, value: impl Into<AttributeValue>) {
         self.tracer.attribute(&self.context, key.into(), value.into());
     }
 
-    /// Add an event to it.
     pub(crate) fn event(&self, name: &str, at: Timestamp, attributes: Attributes) {
         self.tracer.event(&self.context, name, at, attributes);
     }
 
-    /// End it.
     pub(crate) fn end(&self, at: Timestamp, exit: SpanExit) {
         self.tracer.end(&self.context, at, exit);
     }

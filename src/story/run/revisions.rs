@@ -1,4 +1,4 @@
-//! The steps that revise recorded events: `rewrite` and `compact`.
+//! The steps that revise recorded events.
 
 use crate::runtime::Run;
 use crate::story::{StepFailed, StreamId};

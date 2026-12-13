@@ -7,9 +7,6 @@ use crate::prove::{Gap, Proof, Row, RuleProof};
 use crate::verify::Unproved;
 use std::any::TypeId;
 
-/// Whether the proofs prove a rule of an aggregate of the model, and why not: no proof, a
-/// command the proof fails on, the initial state, a command that may leave a state its type
-/// allows, or the proof not covering the model.
 pub(in crate::verify) fn proved(
     proofs: &Proofs,
     model: &ModelDef,
@@ -35,10 +32,6 @@ pub(in crate::verify) fn proved(
     unproved.map_or(Ok(()), Err)
 }
 
-/// How a proof of a rule of an aggregate falls short of the model: a
-/// command the aggregate lists that the proof leaves out (it has no
-/// proof of the command, or no row of it in the rule), or a decision of
-/// the model that reads the aggregate. Commands are matched by their type.
 fn uncovered(
     model: &ModelDef,
     aggregate: &AggregateSpec,

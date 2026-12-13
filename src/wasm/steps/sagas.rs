@@ -1,4 +1,4 @@
-//! Steps about sagas: `Start`, `Signal` and `Saga`.
+//! Steps about sagas.
 
 use super::{text, value};
 use crate::Defect;

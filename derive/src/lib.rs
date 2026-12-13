@@ -24,10 +24,9 @@
 //!   struct literal's field, a constructor's argument) is written as that
 //!   type: documented as `alchemy_domain_test::story`.
 //!
-//! They read their item with syn and write Rust with quote. What a
-//! derive cannot derive is a compile error at the token that says why;
-//! `#[story]` leaves an item it cannot read as written, for the compiler to
-//! say why. A field takes
+//! What a derive cannot derive is a compile error at the token that says
+//! why; `#[story]` leaves an item it cannot read as written, for the
+//! compiler to say why. A field takes
 //! `#[symbolic(range = 0..=255)]` (an `Int` kept in a range: a narrow
 //! integer) or `#[symbolic(default)]` (always `Default::default()`, for a
 //! field a proof does not vary, and which a state a command leaves keeps
@@ -47,9 +46,7 @@ pub fn derive_symbolic(input: TokenStream) -> TokenStream {
     symbolic::symbolic(input.into()).into()
 }
 
-/// Implements `Message`, an enum's with its `VARIANTS`: a struct's tag is its
-/// name, an enum's its variant's, unless `#[message(tag = "..")]` on it gives
-/// another; `seal` and `unsealed` visit every field, in order.
+/// Implements `Message`: see the crate's documentation.
 #[proc_macro_derive(Message, attributes(message))]
 pub fn derive_message(input: TokenStream) -> TokenStream {
     message::message(input.into()).into()

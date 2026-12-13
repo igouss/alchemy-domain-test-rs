@@ -36,7 +36,6 @@ use step::Fresh;
 use z3::ast::Bool;
 use z3::{SatResult, Solver};
 
-/// One shape's formula: the variables it reads and when the rule holds.
 #[derive(Default)]
 struct Shape {
     names: BTreeMap<String, Sort>,
@@ -58,7 +57,6 @@ pub(crate) struct Reading<'a, A: Aggregate> {
     pub(crate) limits: Limits,
 }
 
-/// How a rule is read over fresh values.
 enum Read<'a, A: Aggregate> {
     Invariant(&'a Invariant<A::State>),
     Transition(&'a Transition<A>, &'a Reading<'a, A>),
@@ -68,7 +66,6 @@ impl<A: Aggregate> Read<'_, A>
 where
     A::State: Symbolic,
 {
-    /// The fresh values, and whether the rule holds of them.
     fn run(&self) -> bool {
         match self {
             Read::Invariant(rule) => {
@@ -85,7 +82,6 @@ where
     }
 }
 
-/// Each rule's meaning, by name.
 pub(crate) fn meanings<A: Aggregate>(reading: &Reading<'_, A>) -> Vec<(&'static str, Meaning)>
 where
     A::State: Symbolic,
@@ -151,7 +147,6 @@ where
 }
 
 impl Shape {
-    /// What it reads and when the rule holds, as a lock file writes it.
     fn body(&self) -> String {
         let mut text = String::new();
         for (name, sort) in &self.names {
@@ -174,7 +169,6 @@ fn one_line(text: &str) -> String {
     text.lines().map(str::trim_start).collect::<Vec<_>>().join(" ")
 }
 
-/// A locked meaning, read back.
 #[derive(Clone)]
 struct Locked {
     names: BTreeMap<String, Sort>,

@@ -9,12 +9,12 @@ use std::fmt::Debug;
 
 use super::{Dialect, Step};
 
-/// How far a story got with one step.
+/// How far a story got with one step. See [the module's example](mod@crate::story#examples).
 #[derive(Clone, Debug, PartialEq)]
 pub struct StepReport {
     /// The step's number, from 1.
     pub step: usize,
-    /// What the step does: `Given`, `When`, `Then`, ...
+    /// What the step does.
     pub kind: StepKind,
     /// Whether it passed, failed, or was never reached.
     pub status: StepStatus,
@@ -22,7 +22,8 @@ pub struct StepReport {
     pub summary: String,
 }
 
-/// What a step of a story does: `Given`, `When`, `Then`, ...
+/// What a step of a story does.
+/// See [the module's example](mod@crate::story#examples).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StepKind {
     /// History committed on a stream before the story acts (`given`).
@@ -117,7 +118,7 @@ impl fmt::Display for StepKind {
     }
 }
 
-/// Where a story's run left one step.
+/// Where a story's run left one step. See [the module's example](mod@crate::story#examples).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StepStatus {
     /// The step ran, and what it expects held.
@@ -131,6 +132,7 @@ pub enum StepStatus {
 /// A failed story expectation. Its `Display` starts with its
 /// [`reason`](Self::reason), then lists every step (✓ passed, ✗ failed,
 /// blank: not run) and the events each touched aggregate committed so far.
+/// See [the module's example](mod@crate::story#examples).
 #[derive(Clone)]
 pub struct StoryFailure(Box<Failure>);
 
@@ -224,17 +226,14 @@ impl fmt::Display for StoryFailure {
 impl std::error::Error for StoryFailure {}
 
 impl StoryFailure {
-    /// A story whose run a host callback's fault halted.
     fn faulted(fault: &Fault) -> StoryFailure {
         StoryFailure::of_run(fault.halting().to_string())
     }
 
-    /// A story whose model a run refused as it built its handlers.
     fn refused(error: &DefinitionError) -> StoryFailure {
         StoryFailure::of_run(error.to_string())
     }
 
-    /// A story that stopped for `message`, at no step.
     pub(crate) fn of_run(message: String) -> StoryFailure {
         StoryFailure::failed(
             StepFailed { message, ..StepFailed::default() },
@@ -309,7 +308,6 @@ pub(crate) struct StepFailed {
     pub(crate) detail: Option<String>,
 }
 
-/// What a failed step expected, and what it got.
 #[derive(Clone)]
 pub(crate) struct Compared {
     pub(crate) expected: String,
@@ -336,7 +334,6 @@ impl StepFailed {
 pub(crate) trait Fail: Fn(String) -> StepFailed + Copy {}
 impl<F: Fn(String) -> StepFailed + Copy> Fail for F {}
 
-/// How step `step`, a step of this kind, fails.
 pub(crate) fn failing(step: usize, kind: StepKind) -> impl Fail {
     move |message| StepFailed { step, message: format!("{kind}: {message}"), ..Default::default() }
 }
@@ -365,7 +362,6 @@ pub(crate) fn step_reports(
         .collect()
 }
 
-/// Turn a failed step into a failure that shows the whole story.
 pub(super) fn report(
     failure: StepFailed,
     steps: &[Step],
@@ -389,7 +385,6 @@ pub(super) fn report(
     StoryFailure::failed(failure, reports, Shown::StepsAndEvents(events))
 }
 
-/// How far a story got with each of its steps.
 pub(super) fn story_reports(
     failure: &StepFailed,
     steps: &[Step],
@@ -410,8 +405,6 @@ impl StoryFailure {
     }
 }
 
-/// The story, step by step, with the failed step marked, and the events
-/// so far: the tail of a failure message.
 fn render_report(
     failure: &StepFailed,
     steps: &[StepReport],
@@ -431,8 +424,6 @@ fn render_report(
     lines.join("\n")
 }
 
-/// The steps, one a line, with the failed step marked: ✓ passed, ✗
-/// failed, blank: not run.
 fn render_steps(failure: &StepFailed, steps: &[StepReport]) -> Vec<String> {
     let width = steps.len().to_string().len();
     let mut lines: Vec<String> = Vec::new();

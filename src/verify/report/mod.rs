@@ -14,6 +14,7 @@ use std::fmt;
 
 /// What a verification did, of a model ([`Verify::new`](crate::Verify::new)) or of a system
 /// behind a driver ([`Verify::driver`](crate::Verify::driver)).
+/// See [the module's example](crate::verify#examples).
 #[derive(Clone, Debug)]
 pub struct Report {
     pub(super) rules: Vec<Rule>,
@@ -31,7 +32,6 @@ pub(super) enum Ran {
     Driver(Searched),
 }
 
-/// How far a driver's search went.
 #[derive(Clone, Debug)]
 pub(super) struct Searched {
     /// The longest length every sequence of which was run.
@@ -154,6 +154,7 @@ impl fmt::Display for Report {
 }
 
 /// A rule broken, or part of the check not done: what is wrong, then the report.
+/// See [the module's example](crate::verify#examples).
 #[derive(Clone, Debug)]
 pub struct NotVerified {
     message: String,
@@ -162,7 +163,6 @@ pub struct NotVerified {
 }
 
 impl NotVerified {
-    /// The report, when nothing is wrong; or what is, one line each, followed by the report.
     pub(super) fn unless(mut message: Vec<String>, report: Report) -> Result<Report, NotVerified> {
         if message.is_empty() {
             return Ok(report);
@@ -199,7 +199,6 @@ impl fmt::Display for NotVerified {
 
 impl std::error::Error for NotVerified {}
 
-/// A rule broken, and the sequence that breaks it as a model's failure says it.
 pub(super) fn broken(rule: &Rule) -> Vec<String> {
     let Some(breach) = &rule.breach else { return Vec::new() };
     let mut lines = vec![format!("{} is broken: {}", rule.title(), breach.detail())];
@@ -208,7 +207,6 @@ pub(super) fn broken(rule: &Rule) -> Vec<String> {
     lines
 }
 
-/// `1 command`, `2 commands`.
 pub(super) fn many(count: usize, one: &str) -> String {
     if count == 1 { format!("1 {one}") } else { format!("{count} {one}s") }
 }

@@ -36,7 +36,6 @@ impl Listing {
         Listing { ty: Some(TypeId::of::<T>()), aggregate_ty: Some(TypeId::of::<A>()), ..self }
     }
 
-    /// What the model finds its aggregate by.
     pub(crate) fn aggregate_key(&self) -> Key {
         Key::of_spec(&self.aggregate, self.aggregate_ty)
     }
@@ -112,7 +111,6 @@ impl RewriteSpec {
         self
     }
 
-    /// Its name.
     #[must_use]
     pub(crate) fn name(&self) -> &Name {
         &self.listing.name
@@ -176,8 +174,6 @@ impl std::fmt::Debug for CompactionSpec {
 }
 
 impl CompactionSpec {
-    /// A compaction named `name` of the aggregate `aggregate`'s instances,
-    /// whose handler each run builds with `build`.
     pub(crate) fn new(
         name: impl Into<Name>,
         aggregate: impl Into<Name>,
@@ -186,7 +182,6 @@ impl CompactionSpec {
         CompactionSpec { listing: Listing::new(name, aggregate), build: Rc::new(build) }
     }
 
-    /// Its name.
     #[must_use]
     pub(crate) fn name(&self) -> &Name {
         &self.listing.name

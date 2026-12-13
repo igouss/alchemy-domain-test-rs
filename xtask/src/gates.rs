@@ -7,7 +7,7 @@ use crate::rules::{self, Found};
 use crate::traced::Listed;
 use crate::tree::{Snapshot, mark_passed};
 use crate::{
-    Fallible, Tier, api, derived, docs, refusals, say, target_dir, traced, upstream, wasm,
+    Fallible, Tier, api, derived, docs, examples, refusals, say, target_dir, traced, upstream, wasm,
 };
 use std::process::Command;
 use std::time::SystemTime;
@@ -117,20 +117,7 @@ fn check(tier: Tier, gate: &mut Gate) -> Fallible<()> {
         gate.record(&tests.check, cargo([]).and_then(|cargo| test(&tests, cargo)))?;
     }
     gate.record("refusals", refused())?;
-    let listed = Listed::read(started).map_err(|error| error.to_string());
-    let listed = || -> Fallible<&Listed> { listed.as_ref().map_err(|error| error.as_str().into()) };
-    gate.record(
-        "doc-blocks",
-        listed()
-            .and_then(|listed| docs::blocks(&files, listed))
-            .map(|(found, rust)| counted(found, rust, "rust", "SOUND")),
-    )?;
-    gate.record(
-        "claims",
-        listed()
-            .and_then(|listed| traced::claims(&files, listed))
-            .map(|(found, tags)| counted(found, tags, "tags", "RESIDUE")),
-    )?;
+    on_the_logs(&files, started, gate)?;
     for features in &FEATURES {
         let name = features.check("clippy");
         gate.record(&name, clippy_forbidding(&name, features))?;
@@ -171,6 +158,35 @@ fn check(tier: Tier, gate: &mut Gate) -> Fallible<()> {
             mark_passed(&start.tree).map(|()| Outcome::of(true, format!("ok ({})", start.tree)));
         gate.record("stamp", stamped)?;
     }
+    Ok(())
+}
+
+/// The checks run on the logs of this run's tests: every Rust block of the guides ran, every claim's
+/// tag names a test that ran, and every thing to learn has an example that ran.
+fn on_the_logs(files: &[String], started: SystemTime, gate: &mut Gate) -> Fallible<()> {
+    let listed = Listed::read(started).map_err(|error| error.to_string());
+    let listed = || -> Fallible<&Listed> { listed.as_ref().map_err(|error| error.as_str().into()) };
+    gate.record(
+        "doc-blocks",
+        listed()
+            .and_then(|listed| docs::blocks(files, listed))
+            .map(|(found, rust)| counted(found, rust, "rust", "SOUND")),
+    )?;
+    gate.record(
+        "claims",
+        listed()
+            .and_then(|listed| traced::claims(files, listed))
+            .map(|(found, tags)| counted(found, tags, "tags", "RESIDUE")),
+    )?;
+    gate.record(
+        "examples",
+        listed().and_then(examples::check).map(|(found, examples)| {
+            let mut outcome = Outcome::found(found, "SOUND");
+            outcome.detail =
+                format!("own={} shared={}: {}", examples.own, examples.shared, outcome.detail);
+            outcome
+        }),
+    )?;
     Ok(())
 }
 

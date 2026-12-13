@@ -11,6 +11,7 @@ use super::{Caller, Host, HostError};
 
 /// How a command is sent: under an id of its caller's, and by whom. By
 /// default under an id the host derives, by a caller that provides nothing.
+/// See [the module's example](crate::host#examples).
 #[derive(Debug, Clone, Default)]
 pub struct SendOptions {
     command_id: Option<String>,
@@ -36,8 +37,8 @@ impl SendOptions {
 
 impl Host {
     /// Send a command to what decides it, an aggregate's instance or a
-    /// decision, under an id the host derives: its receipt. What it causes
-    /// runs as the host [settles](Self::settle).
+    /// decision, under an id the host derives. What it causes runs as the
+    /// host [settles](Self::settle).
     ///
     /// # Errors
     /// Its rejection, or why it could not be decided.
@@ -66,8 +67,6 @@ impl Host {
         }
     }
 
-    /// Send the command the model knows by `key`: how it was decided, or
-    /// why it was not.
     pub(crate) fn send_keyed<R>(
         &self,
         key: &Key,

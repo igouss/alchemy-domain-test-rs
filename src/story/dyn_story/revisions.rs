@@ -1,5 +1,4 @@
-//! A dynamic story's steps that revise recorded events: `rewrite` and
-//! `compact`.
+//! A dynamic story's steps that revise recorded events.
 
 use crate::dynamic::{Key, Val};
 use crate::rewrite::RewriteOptions;
@@ -9,8 +8,6 @@ use std::rc::Rc;
 
 use super::DynStory;
 
-/// A `rewrite` step: its instance, the rewrite, its input and options, and
-/// whether the `then`s after it see it.
 pub(in crate::story) struct RewriteStep {
     pub stream: StreamId,
     pub key: Key,

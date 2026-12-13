@@ -3,7 +3,7 @@
 use crate::block::{Name, StreamRef};
 use std::fmt;
 
-/// One run of a saga: the saga, and the key it runs under.
+/// One run of a saga.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub(crate) struct RunKey {
     pub saga: Name,

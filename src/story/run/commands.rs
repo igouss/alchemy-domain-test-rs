@@ -1,4 +1,4 @@
-//! The steps about commands: `given` history, `when`, `then`, `rejected` and `replied`.
+//! The steps about commands.
 
 use crate::block::StreamRef;
 use crate::dynamic::Val;

@@ -19,7 +19,6 @@ fn lock(name: &str) -> std::path::PathBuf {
 /// A rule of the counting model's.
 type Rule = Written<fn(&World<'_>) -> bool>;
 
-/// Verify a counting model held to `rule`, against the lock `file` in `mode`.
 fn counting(rule: Rule, file: &Path, mode: LockMode) -> Result<Report, NotVerified> {
     let model = Model::builder("Counting").aggregate(Count).invariant("NoNegativeCount", rule);
     Verify::new(&InMemory::new(model.build().unwrap()))

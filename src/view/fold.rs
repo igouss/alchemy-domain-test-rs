@@ -1,5 +1,3 @@
-//! A view, the folds that make its state, and what it is handed of each event it folds.
-
 use super::To;
 use super::sealed::{self, Source};
 use crate::Block;
@@ -18,6 +16,8 @@ use std::rc::Rc;
 /// `rejection` that guard its reads, `()`, [`Infallible`](std::convert::Infallible),
 /// `()` and `Infallible` unless it says; and its `name`, the type's unless it
 /// says, as its [`Block`].
+///
+/// # Examples
 ///
 /// ```
 /// # use alchemy_domain_test::prelude::*;
@@ -77,7 +77,9 @@ pub use alchemy_domain_derive::View;
 /// [`#[derive(View)]`](macro@View) declares it from what differs from the
 /// defaults; an impl by hand says every item, and its name in an `impl Block`.
 /// One that declares no request context and no rejection is one anyone
-/// reads, registered as it is:
+/// reads, registered as it is.
+///
+/// # Examples
 ///
 /// ```
 /// # use alchemy_domain_test::prelude::*;
@@ -141,7 +143,8 @@ pub trait View: Block + Sized + 'static {
 }
 
 /// One event of a source, as a view folds it into one key or a projection
-/// handles it (upstream's `Projection.Input`).
+/// handles it (upstream's `Projection.Input`). See [the view module's
+/// example](crate::view#examples).
 #[derive(Debug)]
 pub struct Fold<'a, S: Source> {
     /// The key it was routed to.
@@ -154,15 +157,15 @@ pub struct Fold<'a, S: Source> {
     pub event: &'a S::Event,
     /// The source's state after the event: the view's, or `()` for an aggregate.
     pub state: &'a S::State,
-    /// Where the event was recorded: the source's stream (`View/key` for a
-    /// view's event), its number there, the commit time and the command id.
+    /// Where the event was recorded: its stream is `View/key` for a view's event.
     pub envelope: Envelope<'a>,
     /// Its place in its key's log, from 1: among the events a view key folded,
     /// or the inputs a projection key was given. Routes to one key share it.
     pub position: u64,
 }
 
-/// How a view folds one source's events, and what it emits for them.
+/// How a view folds one source's events, and what it emits for them. See
+/// [the view module's example](crate::view#examples).
 #[diagnostic::on_unimplemented(
     message = "`{Self}` does not fold `{S}`",
     label = "`{Self}` does not implement `Folds<{S}>`",

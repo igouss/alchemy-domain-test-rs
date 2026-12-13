@@ -76,6 +76,8 @@ impl Verify {
 /// [`holds_as_provided`](crate::Story::holds_as_provided), or the command that died. For a divergence, it says what the reference
 /// answered: it passes against the reference and fails against the system.
 ///
+/// # Examples
+///
 /// ```
 /// # use alchemy_domain_test::prelude::*;
 /// # use alchemy_domain_test::story::{AsProvided, Probe, Violation};
@@ -112,7 +114,6 @@ impl Verify {
 pub struct OfDriver<'a, D, Reference = ()> {
     system: &'a D,
     reference: Reference,
-    /// The queries asked of the system and its reference, to compare their answers.
     probes: Vec<Probed>,
     contexts: Contexts,
     invariants: Vec<Claim>,
@@ -124,7 +125,6 @@ impl<D, Reference> std::fmt::Debug for OfDriver<'_, D, Reference> {
     }
 }
 
-/// An invariant, by its name.
 pub(crate) struct Claim {
     name: Name,
     check: ProbeCheck,

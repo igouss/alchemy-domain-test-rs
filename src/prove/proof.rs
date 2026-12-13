@@ -7,7 +7,7 @@ use std::any::TypeId;
 use std::fmt;
 use std::time::Duration;
 
-/// What the prover says of one command.
+/// What the prover says of one command. See [`Prove`'s example](crate::prove::Prove#examples).
 #[derive(Clone, Debug)]
 pub struct CommandProof {
     /// The command's name, as the aggregate lists it: `DepositMoney`.
@@ -31,7 +31,7 @@ pub struct CommandProof {
     pub elapsed: Duration,
 }
 
-/// One rule against one command.
+/// One rule against one command. See [`Prove`'s example](crate::prove::Prove#examples).
 #[derive(Clone, Debug)]
 pub struct Row {
     /// The command's name: `DepositMoney`.
@@ -46,7 +46,7 @@ pub struct Row {
     pub elapsed: Duration,
 }
 
-/// One rule against every command.
+/// One rule against every command. See [`Prove`'s example](crate::prove::Prove#examples).
 #[derive(Clone, Debug)]
 pub struct RuleProof {
     /// The rule's own name: `NeverOverdrawn`.
@@ -71,6 +71,7 @@ impl RuleProof {
 /// field in its range): each proof starts from such a state, so the proofs
 /// follow one another only when the initial state is one and every command
 /// leaves one. Upstream's `schema` of each command.
+/// See [`Prove`'s example](crate::prove::Prove#examples).
 #[derive(Clone, Debug)]
 pub struct Fits {
     /// Whether the initial state is one its type allows.
@@ -87,7 +88,7 @@ impl Fits {
     }
 }
 
-/// What a prover says of one aggregate.
+/// What a prover says of one aggregate. See [`Prove`'s example](crate::prove::Prove#examples).
 #[derive(Clone, Debug)]
 pub struct Proof {
     pub(crate) aggregate: &'static str,
@@ -230,7 +231,6 @@ impl fmt::Display for Proof {
     }
 }
 
-/// Each command's verdict, and the counterexample or reason of one not proved.
 fn rows(f: &mut fmt::Formatter<'_>, rows: &[Row]) -> fmt::Result {
     for row in rows {
         let mark = if row.verdict.is_proved() { "✓" } else { "✗" };

@@ -100,7 +100,6 @@ impl Verify {
     }
 }
 
-/// A verification of the counting model: adding 1 and -1, and two short walks.
 pub(super) fn verify() -> Verify {
     let model = InMemory::new(Model::builder("Counting").aggregate(Count).build().unwrap());
     Verify::new(&model).commands([act(Add(1)), act(Add(-1))]).walks(2, 3)
@@ -120,7 +119,6 @@ pub(super) fn stub(verdict: Verdict) -> Stub {
     }
 }
 
-/// A stub that proves the rule, and finds `Add` dies with `death`.
 pub(super) fn dying(death: Death) -> Stub {
     Stub { dies: Some(death), ..stub(Verdict::Proved) }
 }

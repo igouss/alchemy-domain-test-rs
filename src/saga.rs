@@ -1,8 +1,60 @@
 //! Sagas and external systems. A [`Saga`] is a process with steps and
 //! waits, keyed by what it is about; a policy or another saga starts one and
-//! holds its [`Run`], and a run waits for [`Signal`]s. Where a run is, is its
-//! [`SagaStatus`]. An [`Operation`] is one operation of an external system,
-//! which policies and sagas call.
+//! holds its [`Run`], and a run waits for [`Signal`]s. An [`Operation`] is one
+//! operation of an external system, which policies and sagas call.
+//!
+//! # Examples
+//!
+//! A run that moves money between two accounts, and puts it back should a
+//! later step fail:
+//!
+//! ```
+//! # use alchemy_domain_test::prelude::*;
+//! # use alchemy_domain_test::DefinitionError;
+//! # use bank_domain::{Account, AccountEvent, CreditTransfer, CurrentActor, DebitTransfer};
+//! # use bank_domain::{RefundTransfer, TransferInput, TransferRefused};
+//! use alchemy_domain_test::saga::{Executes, Saga, SagaStatus};
+//!
+//! #[derive(Debug, Saga)]
+//! #[saga(input = TransferInput, rejection = TransferRefused)]
+//! struct MoveMoney;
+//!
+//! impl Executes<MoveMoney> for MoveMoney {
+//!     async fn run(&self, cx: Effects, key: String, input: TransferInput) -> Result<(), TransferRefused> {
+//!         let TransferInput { from, to, amount, requested_by, .. } = input;
+//!         let transfer_id = Str::from(key.as_str());
+//!         let debit = DebitTransfer { account_id: from.clone(), transfer_id: transfer_id.clone(), amount, requested_by };
+//!         cx.send(debit).await.map_err(TransferRefused::Debit)?;
+//!         let refund = RefundTransfer { account_id: from, transfer_id: transfer_id.clone(), amount };
+//!         cx.compensate(move |cx| async move {
+//!             let Ok(_) = cx.send(refund).await;
+//!         })
+//!         .await;
+//!         let credit = CreditTransfer { account_id: to, transfer_id, amount };
+//!         cx.send(credit).await.map_err(|_| TransferRefused::DestinationClosed)?;
+//!         Ok(())
+//!     }
+//! }
+//!
+//! #[story]
+//! fn main() -> Result<(), DefinitionError> {
+//!     let bank = Model::builder("Bank").aggregate(Account).saga(MoveMoney, |_| MoveMoney).build()?;
+//!     let (from, to) = (Account::at("a-1"), Account::at("a-2"));
+//!     let requested_by = CurrentActor::Customer("sam");
+//!     Story::new()
+//!         .given(&from, [
+//!             AccountEvent::AccountOpened { customer_id: "sam", owner: "sam", tax_id: "tax-sam" },
+//!             AccountEvent::MoneyDeposited { amount: 50, balance_after: 50 },
+//!         ])
+//!         .given(&to, [AccountEvent::AccountOpened { customer_id: "kim", owner: "kim", tax_id: "tax-kim" }])
+//!         .start(MoveMoney, "t-9", TransferInput { from: "a-1", to: "a-2", amount: 20, requested_by, needs_approval: false })
+//!         .then(&from, [AccountEvent::TransferDebited { transfer_id: "t-9", amount: 20, balance_after: 30 }])
+//!         .then(&to, [AccountEvent::TransferCredited { transfer_id: "t-9", amount: 20, balance_after: 20 }])
+//!         .saga(MoveMoney, "t-9", SagaStatus::Completed(()))
+//!         .check_on(&InMemory::new(bank));
+//!     Ok(())
+//! }
+//! ```
 
 #[cfg(feature = "wasm")]
 mod binding;
@@ -66,6 +118,8 @@ pub use alchemy_domain_derive::Saga;
 /// it is completed with, `()` unless it says; and its `name`, the type's
 /// unless it says, as its [`Block`].
 ///
+/// # Examples
+///
 /// ```
 /// # use alchemy_domain_test::prelude::*;
 /// # use alchemy_domain_test::saga::Signal;
@@ -100,7 +154,7 @@ pub use alchemy_domain_derive::Signal;
 /// with [`ModelBuilder::saga`](crate::model::ModelBuilder::saga).
 ///
 /// [`#[derive(Saga)]`](macro@Saga) declares it from what differs from the
-/// defaults.
+/// defaults. See [the module's example](crate::saga#examples).
 pub trait Saga: Block + Sized + 'static {
     /// What a run is started with, besides its key.
     type Input: Message;
@@ -119,9 +173,9 @@ pub trait Saga: Block + Sized + 'static {
 /// upstream's run is given what its Layer holds: a command it sends that
 /// declares a request context dies, as a policy's does, unless the run gives
 /// it, `cx.with(CurrentActor::System("transfers"))`.
+/// See [the module's example](crate::saga#examples).
 pub trait Executes<S: Saga>: 'static {
-    /// Do what one run of `S` under `key` does, from `input`, acting through `cx`: its
-    /// output, or the rejection it is refused with.
+    /// Do what one run of `S` under `key` does, from `input`, acting through `cx`.
     fn run(
         &self,
         cx: Effects,
@@ -132,12 +186,14 @@ pub trait Executes<S: Saga>: 'static {
 
 /// Something a saga run waits for, completed from outside with a value:
 /// [`#[derive(Signal)]`](macro@Signal) declares it.
+/// See [the derive's example](derive@crate::saga::Signal#examples).
 pub trait Signal: Block + 'static {
     /// What the signal is completed with, which the run waiting on it receives.
     type Value: Message;
 }
 
 /// Where a saga run is (upstream's `Saga.Status`).
+/// See [the module's example](crate::saga#examples).
 #[derive(Clone, Debug, PartialEq)]
 pub enum SagaStatus<O, R> {
     /// No run was ever started under the key.
@@ -171,9 +227,8 @@ impl fmt::Display for Interrupted {
 
 impl std::error::Error for Interrupted {}
 
-/// Where a `saga` step expects a run to be: a status (a died run's defect
-/// must read the same), or `Died` with any defect (upstream's
-/// `{ _tag: "Died" }`). A status converts.
+/// Where a `saga` step expects a run to be: a status, or `Died` with any defect (upstream's
+/// `{ _tag: "Died" }`). A status converts. See [the module's example](crate::saga#examples).
 #[derive(Clone, PartialEq)]
 pub enum SagaExpected<O, R> {
     /// At exactly this status: a died run's defect must read the same.
@@ -183,7 +238,6 @@ pub enum SagaExpected<O, R> {
 }
 
 impl<O: PartialEq, R: PartialEq> SagaExpected<O, R> {
-    /// Whether a run where `actual` says is where it is expected.
     pub(crate) fn matches(&self, actual: &SagaStatus<O, R>) -> bool {
         match self {
             SagaExpected::Is(status) => status == actual,
@@ -193,7 +247,6 @@ impl<O: PartialEq, R: PartialEq> SagaExpected<O, R> {
 }
 
 impl<O, R> SagaExpected<O, R> {
-    /// The status it expects, by name: `Died`.
     pub(crate) fn tag(&self) -> &'static str {
         match self {
             SagaExpected::Is(SagaStatus::NotStarted) => "NotStarted",
@@ -212,7 +265,6 @@ impl<O, R> From<SagaStatus<O, R>> for SagaExpected<O, R> {
     }
 }
 
-/// As the status it expects: `Died` for any defect.
 impl<O: fmt::Debug, R: fmt::Debug> fmt::Debug for SagaExpected<O, R> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -223,6 +275,7 @@ impl<O: fmt::Debug, R: fmt::Debug> fmt::Debug for SagaExpected<O, R> {
 }
 
 /// One operation of an external system: the value is its arguments.
+/// See [`Policy`'s example](trait@crate::Policy#examples), which calls one.
 pub trait Operation: Message {
     /// The system: `FraudCheck`.
     const SYSTEM: &'static str;
@@ -234,13 +287,10 @@ pub trait Operation: Message {
     type Error: Message;
 }
 
-/// An operation of type `O` as a call names it.
 pub(crate) fn operation_ref<O: Operation>() -> OperationRef {
     OperationRef { key: OperationKey::of::<O>(), shown: Name::of_static(short_type_name::<O>()) }
 }
 
-/// An adapter of `O`, lowered: it is given the arguments of a call to
-/// `O`, and ends with a value of `O::Output` or `O::Error`, or dies.
 pub(crate) fn exit_adapter<O, F, Fut>(adapter: F) -> OperationAdapter
 where
     O: Operation,
@@ -261,7 +311,6 @@ where
     })
 }
 
-/// An adapter of `O` that never dies, lowered: see [`exit_adapter`].
 pub(crate) fn result_adapter<O, F, Fut>(adapter: F) -> OperationAdapter
 where
     O: Operation,
@@ -274,9 +323,8 @@ where
     })
 }
 
-/// One run of a saga, as a policy or another saga holds it: where it is, its
-/// result, and the signals it waits for. From [`Effects::start`] or
-/// [`Effects::saga`].
+/// One run of a saga, as a policy or another saga holds it. From [`Effects::start`] or
+/// [`Effects::saga`]. See [the module's example](crate::saga#examples).
 pub struct Run<S: Saga> {
     cx: Effects,
     key: String,
@@ -296,7 +344,6 @@ impl<S: Saga> fmt::Debug for Run<S> {
 }
 
 impl<S: Saga> Run<S> {
-    /// The run of `S` under `key`, as `cx` reaches it.
     pub(crate) fn new(cx: Effects, key: String) -> Run<S> {
         Run { cx, key, saga: PhantomData }
     }
@@ -344,20 +391,15 @@ impl<S: Saga> Run<S> {
         }
     }
 
-    /// The run, as the runtime keeps it.
     fn run(&self) -> RunKey {
         RunKey::new(S::NAME, self.key.clone())
     }
 }
 
-/// Where a run of `S`, the model's saga of its name, is, from what the
-/// runtime keeps of it.
 pub(crate) fn saga_status<S: Saga>(run: Option<&RunStatus>) -> SagaStatus<S::Output, S::Rejection> {
     status_of(run, saga_ended::<S>)
 }
 
-/// Where a saga run is, its output or rejection read back with `ended`: a
-/// value it cannot read is the run's defect.
 fn status_of<O, R>(
     run: Option<&RunStatus>,
     ended: impl FnOnce(&Result<Val, Val>) -> Result<Result<O, R>, Fault>,
@@ -375,9 +417,8 @@ fn status_of<O, R>(
     }
 }
 
-/// How a run of `S`, the model's saga of its name, ended: its output, or
-/// its rejection. The values cross the runtime untyped: one of another type
-/// is a fault, as any value a typed handler reads back is.
+/// The values cross the runtime untyped: one of another type is a fault, as any value a typed
+/// handler reads back is.
 pub(crate) fn saga_ended<S: Saga>(
     ended: &Result<Val, Val>,
 ) -> Result<Result<S::Output, S::Rejection>, Fault> {
@@ -387,9 +428,6 @@ pub(crate) fn saga_ended<S: Saga>(
     })
 }
 
-/// The saga `S`, run by the implementation the model builds per run with
-/// `make`, lowered: a run is started with a value of `S::Input`, and ends
-/// with `S::Output` or `S::Rejection`.
 pub(crate) fn saga_spec<S: Saga, H: Executes<S>>(
     make: impl Fn(&mut Resources) -> H + 'static,
 ) -> SagaSpec {

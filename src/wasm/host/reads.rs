@@ -1,5 +1,4 @@
-//! What a host reads: an instance's state, version and events, a view key,
-//! a stream key's entries, and the answers of queries.
+//! What a host reads.
 
 use super::JsHost;
 use crate::dynamic::Val;

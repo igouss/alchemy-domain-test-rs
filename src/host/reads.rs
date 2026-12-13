@@ -1,5 +1,4 @@
-//! What a host reads: an instance's state, version and stored events, a
-//! view key's state, a stream key's entries, and the answers of queries.
+//! What a host reads: as it holds it, or judged as a client reads it.
 
 use crate::Aggregate;
 use crate::Message;
@@ -19,6 +18,7 @@ use super::{Caller, Host, HostError};
 
 /// One event an instance holds, with its number on its stream. A rewrite
 /// that removed events, or a compaction, leaves gaps in the numbers.
+/// See [the module's example](crate::host#examples).
 #[derive(Clone, Debug, PartialEq)]
 pub struct StoredEvent<E> {
     /// Its number on the instance's stream, from 1.
@@ -205,7 +205,6 @@ impl Host {
         }
     }
 
-    /// Judge a client's read of a key of the view or the stream `read`, as `caller`.
     pub(crate) fn judged(
         &self,
         read: ReadOf,
@@ -225,13 +224,11 @@ impl Host {
         }
     }
 
-    /// The version of the instance on `stream`: 0 when it recorded nothing.
     pub(super) fn version_at(&self, stream: &StreamRef) -> u64 {
         let inner = self.rt.state();
         (inner.stream(self.model(), stream)).map_or(0, |instance| instance.version)
     }
 
-    /// The events the instance on `stream` holds, each with its number.
     pub(super) fn stored_at(&self, stream: &StreamRef) -> Vec<StoredEvent<Val>> {
         let inner = self.rt.state();
         (inner.stream(self.model(), stream)).map_or_else(Vec::new, |instance| {
@@ -242,8 +239,6 @@ impl Host {
     }
 }
 
-/// A query's or a read's error, its rejection typed as `R`: a rejection of
-/// another type is a defect.
 fn typed_error<R: Message>(error: HostError<Val>) -> HostError<R> {
     error.or_rejected(|rejection| {
         typed::<R>(&rejection, "a rejection").map_or_else(

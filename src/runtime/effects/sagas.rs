@@ -1,5 +1,4 @@
-//! Saga runs: starting one, where it is and how it ended, its signals,
-//! its sleeps and waits on the story's clock, and its compensations.
+//! The effects of saga runs.
 
 use crate::Defect;
 use crate::block::Name;
@@ -130,12 +129,10 @@ impl Effects {
         inner.sagas.get(run).cloned()
     }
 
-    /// Complete a signal of a saga run.
     pub(crate) fn signal_run(&self, signal: SignalKey, value: Val) {
         self.rt.state_mut().signal(signal, value);
     }
 
-    /// Interrupt a saga run: see [`Run::interrupt`](crate::saga::Run::interrupt).
     pub(crate) fn interrupt_run(&self, run: &RunKey) {
         self.rt.state_mut().interrupt(run);
     }

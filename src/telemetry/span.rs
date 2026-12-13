@@ -1,7 +1,3 @@
-//! What a span is: its identity ([`SpanContext`]), its name, its kind, the
-//! links it carries, how it starts ([`SpanStart`]) and how it ends
-//! ([`SpanExit`]).
-
 use super::Attributes;
 use crate::Timestamp;
 use crate::block::Name;
@@ -11,11 +7,13 @@ use std::rc::Rc;
 /// A trace's id: what every span of one trace shares. The tracer mints it
 /// (as a hex string of 32 digits, OpenTelemetry's width, for a tracer that
 /// follows it); the runtime only keeps it and passes it on.
+/// See [`Recorder`'s example](crate::telemetry::Recorder#examples).
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct TraceId(Rc<str>);
 
 /// A span's id within its trace (16 hex digits for a tracer that follows
 /// OpenTelemetry). The tracer mints it.
+/// See [`Recorder`'s example](crate::telemetry::Recorder#examples).
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct SpanId(Rc<str>);
 
@@ -48,7 +46,7 @@ id!(SpanId);
 
 /// A span's identity, as upstream stores it with what the span caused
 /// (`Telemetry.TraceJson`): later work continues its trace (a child) or
-/// links to it.
+/// links to it. See [`Recorder`'s example](crate::telemetry::Recorder#examples).
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct SpanContext {
     /// The trace the span is in: every span of it shares the id.
@@ -60,6 +58,7 @@ pub struct SpanContext {
 }
 
 /// What a span stands for, as OpenTelemetry kinds them.
+/// See [`Recorder`'s example](crate::telemetry::Recorder#examples).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum SpanKind {
     /// Work inside the domain, for no caller outside it: a query, a validator, an archive.
@@ -74,8 +73,8 @@ pub enum SpanKind {
     Consumer,
 }
 
-/// What decides a command, as a span names it: an aggregate's command
-/// (`Wallet.Debit`) or a decision (`TransferMoney`).
+/// What decides a command, as a span names it.
+/// See [`Recorder`'s example](crate::telemetry::Recorder#examples).
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Decider {
     /// An aggregate's command: `Wallet.Debit`.
@@ -101,6 +100,7 @@ impl fmt::Display for Decider {
 /// The name of a span the runtime starts. Its `Display` is upstream's
 /// name: `Domain.send Wallet.Debit`, `Domain.decide Wallet.Debit`,
 /// `Domain.policy AuditDebits`, ...
+/// See [`Recorder`'s example](crate::telemetry::Recorder#examples).
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum SpanName {
     /// A command sent to what decides it (client): `Domain.send A.C`, or
@@ -235,6 +235,7 @@ impl SpanName {
 
 /// A link from a span to another one it does not continue: what a
 /// scheduled command's decide, a saga run and a projection batch carry.
+/// See [`Recorder`'s example](crate::telemetry::Recorder#examples).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Link {
     /// The span linked to.
@@ -244,7 +245,7 @@ pub struct Link {
 }
 
 /// A span as the runtime starts it: what a [`Tracer`](super::Tracer) is
-/// given to mint its context.
+/// given to mint its context. See [`Recorder`'s example](crate::telemetry::Recorder#examples).
 #[derive(Clone, Debug, PartialEq)]
 pub struct SpanStart {
     /// What the span stands for, as upstream names it.
@@ -261,7 +262,7 @@ pub struct SpanStart {
     pub at: Timestamp,
 }
 
-/// How a span ended.
+/// How a span ended. See [`Recorder`'s example](crate::telemetry::Recorder#examples).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SpanExit {
     /// The work ended. A command's rejection is an outcome, so its spans end

@@ -13,6 +13,7 @@ use std::fmt;
 /// to another language's tracer, which mints the ids.
 ///
 /// Every method is called on the run's one thread, as the run goes.
+/// See [`Recorder`'s example](crate::telemetry::Recorder#examples).
 pub trait Tracer {
     /// Start a span: the context that names it from now on. A span without
     /// a parent starts a trace of its own.
@@ -34,6 +35,7 @@ pub trait Tracer {
 }
 
 /// A counter upstream's `Telemetry` module declares.
+/// See [`Recorder`'s example](crate::telemetry::Recorder#examples).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Counter {
     /// Commands handled, by `domain.aggregate`, `domain.command` and `domain.outcome`.
@@ -70,6 +72,7 @@ impl fmt::Display for Counter {
 }
 
 /// A histogram upstream's `Telemetry` module declares.
+/// See [`Recorder`'s example](crate::telemetry::Recorder#examples).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Histogram {
     /// Milliseconds to decide and commit a command, by `domain.aggregate`
@@ -102,7 +105,7 @@ impl fmt::Display for Histogram {
 }
 
 /// Records metrics: each update with its attributes exactly as upstream's
-/// `Telemetry.record` gives them.
+/// `Telemetry.record` gives them. See [`Recorder`'s example](crate::telemetry::Recorder#examples).
 pub trait Meter {
     /// Add to a counter (by one, for every counter the runtime keeps).
     fn add(&self, counter: Counter, value: u64, attributes: MetricAttributes);

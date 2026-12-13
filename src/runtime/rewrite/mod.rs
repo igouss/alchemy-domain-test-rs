@@ -21,7 +21,6 @@ use crate::model::ModelDef;
 /// told why), or a defect.
 pub(crate) enum RewriteFailure<E> {
     Refused(E),
-    /// The model does not list it.
     Unlisted(Unlisted),
     /// A compaction's `archive` failed: the compaction's name, and its defect.
     Archive(Name, Defect),
@@ -70,9 +69,8 @@ pub(crate) enum Untaken {
     Failed(Vec<Failure>),
 }
 
-/// A rewrite run on one instance: the rewrite, the instance (its aggregate
-/// and id), the input it is given, and the id the run goes by (a second run
-/// under it changes nothing).
+/// A rewrite run on one instance; a second run under `rewrite_id` changes
+/// nothing.
 pub(crate) struct RewriteRun<'a> {
     pub aggregate: &'a str,
     pub key: &'a Key,
@@ -133,9 +131,6 @@ impl Inner {
         rewritten
     }
 
-    /// Where the model lists the rewrite or compaction `key` (a `block`,
-    /// one of `listings`) for the aggregate `aggregate`: its place among
-    /// `listings`, and its aggregate's among the model's aggregates.
     /// Run a rewrite: see [`rewrite`](Self::rewrite).
     fn rewrite_on(
         &mut self,

@@ -1,5 +1,4 @@
-//! A story's steps about commands: `given` history, `when`, `then`,
-//! `rejected` and `replied`.
+//! A story's steps about commands.
 
 use crate::Story;
 use crate::aggregate::{CommandIdReused, Ref};
@@ -22,6 +21,8 @@ use std::marker::PhantomData;
 ///         .rejected(WithdrawRejection::NotOwner); // a deposit rejects with a DepositRejection
 /// }
 /// ```
+///
+/// See [`Story`'s example](crate::Story#examples).
 #[derive(Debug)]
 pub struct After<C>(PhantomData<C>);
 

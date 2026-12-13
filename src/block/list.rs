@@ -1,9 +1,8 @@
 //! The lists of types a block declares, as tuples (a view's `Sources`, a
-//! projection's `Writes`): `()` for none, or up to twelve.
+//! projection's `Writes`).
 
-/// Invokes `$list!` for `()` and each tuple of up to twelve, given the
-/// names of its types: a list trait's impls, each of which bounds every type
-/// of its tuple on its own, so a type the list may not hold is refused by name.
+/// A list trait's impls, for `()` and each tuple of up to twelve, each of which
+/// bounds every type of its tuple on its own, so a type the list may not hold is refused by name.
 macro_rules! tuples {
     ($list:ident) => {
         $list!();

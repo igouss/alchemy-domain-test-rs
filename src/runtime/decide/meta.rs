@@ -3,8 +3,7 @@
 use crate::dynamic::Val;
 use crate::telemetry::SpanContext;
 
-/// How a command is sent: its id, the flow it belongs to (upstream's
-/// `CommandMeta`), and the span it was sent in.
+/// How a command is sent (upstream's `CommandMeta`).
 pub(crate) struct SendMeta {
     pub command_id: String,
     pub correlation_id: String,

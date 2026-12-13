@@ -53,7 +53,6 @@ impl<S> ReadGuard<S> {
         self
     }
 
-    /// The validator each run builds with `build`.
     #[must_use]
     pub(crate) fn validator(
         mut self,

@@ -7,8 +7,6 @@ use proc_macro2::TokenStream;
 use quote::quote;
 use syn::Error;
 
-/// `Command`: named by its tag, its context, rejection and reply `()`,
-/// `Infallible` and `()` unless `#[command(..)]` says.
 pub(crate) fn command(input: TokenStream) -> TokenStream {
     derive(
         input,
@@ -37,10 +35,8 @@ pub(crate) fn command(input: TokenStream) -> TokenStream {
     )
 }
 
-/// `Query`: its input, output, rejection and context `()`, `()`, `Infallible`
-/// and `()` unless `#[query(..)]` says (upstream's `input` and
-/// `success` are optional too), and what it waits for. A query that says
-/// its `rows` (upstream's `paged: true`) answers a `Page` of them.
+/// Upstream's `input` and `success` are optional too. A query that says its
+/// `rows` (upstream's `paged: true`) answers a `Page` of them.
 pub(crate) fn query(input: TokenStream) -> TokenStream {
     let keys = ["name", "input", "output", "rows", "rejection", "context", "waits"];
     declaration(input, "Query", "query", &keys, |query| {

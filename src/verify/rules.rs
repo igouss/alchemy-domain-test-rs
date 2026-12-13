@@ -32,7 +32,6 @@ impl Verify {
         proofs
     }
 
-    /// Every rule of the model, and how far the sequences run and the proofs show it to hold.
     pub(super) fn rules(&self, tally: &Tally<ModelRuns<'_>>, proofs: &Proofs) -> Vec<Rule> {
         let model = &self.of.config.model.0;
         let mut rules: Vec<Rule> = Vec::new();
@@ -115,7 +114,6 @@ pub(super) fn stopped(stop: Stopped, walk: Option<usize>, sequences: usize) -> R
     }
 }
 
-/// Each rule that is required to be proved and is not, as a part of the check left undone.
 pub(super) fn required(rules: &[Rule], ids: &[RuleId]) -> Vec<String> {
     ids.iter()
         .filter_map(|name| match rules.iter().find(|rule| rule.id.as_ref() == Some(name)) {
@@ -133,9 +131,6 @@ pub(super) fn required(rules: &[Rule], ids: &[RuleId]) -> Vec<String> {
         .collect()
 }
 
-/// How the model is not verified, one line each: each rule a sequence
-/// breaks, what every model keeps that one broke, the rules no sequence
-/// looked at, and what of the check was left undone.
 pub(super) fn failures(report: &Report, undone: Vec<String>) -> Vec<String> {
     let mut message: Vec<String> = report.rules.iter().flat_map(broken).collect();
     if let Some(stopped) = &report.stopped {

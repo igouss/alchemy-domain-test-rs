@@ -1,5 +1,4 @@
-//! A host's clock, settling, and what the run kept: its failures, its
-//! sagas' deaths and its commits.
+//! A host's clock, settling, and what the run kept.
 
 use super::JsHost;
 use crate::host::HostError;

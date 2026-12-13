@@ -19,9 +19,7 @@ pub(crate) type Views = BTreeMap<(Name, String), Val>;
 /// One event a view key emitted, with the key's state after the fold that emitted it.
 #[derive(Clone, Debug)]
 pub(crate) struct EmissionVal {
-    /// The event the key emitted, as a value.
     pub(crate) event: Val,
-    /// The key's state after the fold that emitted it, as a value.
     pub(crate) state: Val,
 }
 
@@ -36,9 +34,7 @@ pub(crate) enum FoldMode {
     Replay,
 }
 
-/// One delivery folded into one key of a view: the view, the source it
-/// comes from, the delivery, the key and the routes it takes there, and
-/// whether this is the event's first fold or a replay.
+/// One delivery folded into one key of a view.
 struct KeyFold<'a> {
     view: &'a ViewSpec,
     source: &'a ViewSourceSpec,

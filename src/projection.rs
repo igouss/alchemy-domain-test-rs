@@ -5,6 +5,57 @@
 //!
 //! Ported from upstream's Projection.ts, run as InMemory.ts runs it in a
 //! story: a projection is a read, which orders nothing.
+//!
+//! # Examples
+//!
+//! A projection that writes each account's balance to a stream, which a
+//! client reads by key:
+//!
+//! ```
+//! # use alchemy_domain_test::prelude::*;
+//! # use alchemy_domain_test::DefinitionError;
+//! # use bank_domain::{Account, AccountEvent};
+//! use alchemy_domain_test::message::Variants;
+//! use alchemy_domain_test::projection::{Projection, Projects};
+//! use alchemy_domain_test::stream::{Stream, StreamWrites};
+//!
+//! #[derive(Clone, Debug, PartialEq, Message)]
+//! struct BalanceChanged { balance: Int }
+//!
+//! #[derive(Debug, Stream)]
+//! #[stream(event = BalanceChanged)]
+//! struct Balances;
+//!
+//! #[derive(Debug, Projection)]
+//! #[projection(sources(Account), writes(Balances))]
+//! struct BalanceFeed;
+//!
+//! impl Projects<Account> for BalanceFeed {
+//!     const ON: Variants<AccountEvent> = variants![AccountEvent::MoneyDeposited, AccountEvent::MoneyWithdrawn];
+//!
+//!     fn project(&self, input: &Fold<'_, Account>, writes: &mut StreamWrites) -> Result<(), Defect> {
+//!         if let AccountEvent::MoneyDeposited { balance_after, .. }
+//!         | AccountEvent::MoneyWithdrawn { balance_after, .. } = input.event
+//!         {
+//!             writes.append(Balances, BalanceChanged { balance: *balance_after });
+//!         }
+//!         Ok(())
+//!     }
+//! }
+//!
+//! #[story]
+//! fn main() -> Result<(), DefinitionError> {
+//!     let bank = Model::builder("Bank").aggregate(Account).projection(|_| BalanceFeed).stream(Balances);
+//!     Story::new()
+//!         .given(&Account::at("a-1"), [
+//!             AccountEvent::AccountOpened { customer_id: "c-1", owner: "sam", tax_id: "t-1" },
+//!             AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 },
+//!         ])
+//!         .peek(Balances, "a-1", BalanceChanged { balance: 100 })
+//!         .check_on(&InMemory::new(bank.build()?));
+//!     Ok(())
+//! }
+//! ```
 
 use crate::Block;
 use crate::Defect;
@@ -63,9 +114,8 @@ use std::rc::Rc;
 pub use alchemy_domain_derive::Projection;
 
 /// Consumes events into a store it owns: a database, a search index, or a
-/// [`Stream`]. It holds its store (as a policy holds its ports), lists its
-/// [`Sources`](Self::Sources) and the streams it [`Writes`](Self::Writes),
-/// and implements [`Projects`] for each source.
+/// [`Stream`]. It holds its store, as a policy holds its ports, and
+/// implements [`Projects`] for each source it lists.
 ///
 /// Inputs are routed to keys and handled one at a time, in order per key.
 /// Upstream runs a projection at least once per input, so its writes should
@@ -77,6 +127,7 @@ pub use alchemy_domain_derive::Projection;
 /// History (a story's `given`) reaches projections, as it reaches views.
 ///
 /// [`#[derive(Projection)]`](macro@Projection) declares it from its lists.
+/// See [the module's example](crate::projection#examples).
 pub trait Projection: Block + Sized + 'static {
     /// The sources it consumes, each one it implements [`Projects`] for, as a
     /// tuple of up to twelve: `(Wallet,)`. What a projection consumes is a
@@ -90,6 +141,7 @@ pub trait Projection: Block + Sized + 'static {
 }
 
 /// How a projection consumes one source's events.
+/// See [the module's example](crate::projection#examples).
 #[diagnostic::on_unimplemented(
     message = "`{Self}` does not project `{S}`",
     label = "`{Self}` does not implement `Projects<{S}>`",
@@ -122,6 +174,7 @@ pub trait Projects<S: Source>: Projection {
 /// `rewrite` handler. A projection given events that a rewrite in the model
 /// changes needs one, listed in its `Sources` and its `Rewrites`: a
 /// rewrite that changes an input it was given fails the story without it.
+/// See [the rewrite module's example](crate::rewrite#examples).
 #[diagnostic::on_unimplemented(
     message = "`{Self}` does not follow the rewrites of `{S}`",
     label = "`{Self}` does not implement `Rewrites<{S}>`",
@@ -144,7 +197,8 @@ pub trait Rewrites<S: Source>: Projects<S> {
 }
 
 /// One input a projection was given earlier, whose history has since been
-/// rewritten: what it was, and what it is now (upstream's `Projection.Rewritten`).
+/// rewritten (upstream's `Projection.Rewritten`).
+/// See [the rewrite module's example](crate::rewrite#examples).
 #[derive(Debug)]
 pub struct Rewritten<'a, S: Source> {
     /// The key the input was routed to.
@@ -169,21 +223,15 @@ pub struct Rewritten<'a, S: Source> {
     pub position: u64,
 }
 
-/// How a projection of type `P` handles the inputs of one of its sources,
-/// and follows the source's rewrites if it does.
 struct ProjectOn<P> {
     project: ProjectFn<P>,
     rewrite: Option<RewriteFn<P>>,
 }
 
-/// How a projection of type `P` handles one input of a source.
 type ProjectFn<P> = fn(&P, &InputVal<'_>, &mut StreamWrites) -> Result<(), Defect>;
 
-/// How a projection of type `P` follows one rewritten input of a source.
 type RewriteFn<P> = fn(&P, &RewrittenVal<'_>, &mut StreamWrites) -> Result<(), Defect>;
 
-/// A projection as one run holds it: its instance (and the store it owns),
-/// and how it handles each source it lists.
 struct BoundProjection<P> {
     projection: P,
     on: Rc<[ProjectOn<P>]>,
@@ -205,7 +253,6 @@ impl<P: Projection> ProjectionHandler for BoundProjection<P> {
     }
 }
 
-/// Hand a projection one input of `S`.
 fn project_on<P: Projects<S>, S: Source>(
     projection: &P,
     input: &InputVal<'_>,
@@ -226,7 +273,6 @@ fn project_on<P: Projects<S>, S: Source>(
     projection.project(&input, writes)
 }
 
-/// Hand a projection's `rewrite` handler one input of `S` a rewrite changed.
 fn rewrite_on<P: Rewrites<S>, S: Source>(
     projection: &P,
     input: &RewrittenVal<'_>,
@@ -318,8 +364,6 @@ pub(crate) mod sealed {
     }
 }
 
-/// A source `S` of a projection `P`, lowered with how `P` routes it, and
-/// how `P` handles its inputs.
 fn projected<P: Projects<S>, S: Source>() -> (ProjectionSourceSpec, ProjectOn<P>) {
     let mut spec = ProjectionSourceSpec::new(S::origin()).keys(|delivered: &DeliveryVal<'_>| {
         let (event, state) = parts::<S>(delivered.event, delivered.state)?;
@@ -375,9 +419,6 @@ tuples!(projected_by);
 tuples!(followed_by);
 tuples!(streams);
 
-/// A projection each run builds afresh with `make`, lowered: its spec, and
-/// the problems of its lists: a source it follows the rewrites of that it
-/// does not consume is one.
 pub(crate) fn projection_spec<P: Projection>(
     make: impl Fn(&mut Resources) -> P + 'static,
 ) -> (ProjectionSpec, Vec<DefinitionProblem>) {

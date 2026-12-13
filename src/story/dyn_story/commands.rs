@@ -1,5 +1,4 @@
-//! A dynamic story's steps about commands: `given` history, `when`, `then`,
-//! `rejected` and `replied`.
+//! A dynamic story's steps about commands.
 
 use crate::dynamic::Val;
 use crate::runtime::{Cause, Run};

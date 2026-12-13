@@ -20,9 +20,7 @@ use super::{Claim, Probed};
 /// the driver's code reports. It is said only when it panics.
 #[derive(Clone, Copy)]
 pub(super) enum Doing {
-    /// Starting a session on a side.
     Starting(Side),
-    /// Setting a side's clock.
     Clock(Side, Timestamp),
     /// Sending a side the act at this index.
     Sending(Side, usize),
@@ -32,7 +30,6 @@ pub(super) enum Doing {
     Probing(Side, usize),
 }
 
-/// The sessions a sequence runs in.
 struct Sessions<S, T> {
     system: S,
     reference: Option<T>,
@@ -84,7 +81,6 @@ impl<D: Driver, R: Driver> Runs for DriverRuns<'_, D, R> {
 }
 
 impl<D: Driver, R: Driver> DriverRuns<'_, D, R> {
-    /// Start fresh sessions, then send the acts `picks` names, in order.
     async fn steps(&self, picks: &[usize], done: &mut Done<Self>) -> Result<(), String> {
         if !self.provided.is_empty() {
             done.trace.push(Did::Provided(self.contexts.step(&self.provided)));
@@ -133,7 +129,6 @@ impl<D: Driver, R: Driver> DriverRuns<'_, D, R> {
         Ok(())
     }
 
-    /// Move the clock of both sides to `at`.
     async fn clocked(
         &self,
         sessions: &mut Sessions<D::Session, R::Session>,
@@ -165,8 +160,6 @@ impl<D: Driver, R: Driver> DriverRuns<'_, D, R> {
         ControlFlow::Continue(())
     }
 
-    /// Send both sides the command of the act at `pick`, with what it
-    /// provides, and compare their answers.
     async fn sent(
         &self,
         sessions: &mut Sessions<D::Session, R::Session>,
@@ -229,8 +222,6 @@ impl<D: Driver, R: Driver> DriverRuns<'_, D, R> {
         go
     }
 
-    /// Check every invariant not yet broken on the system, then ask both
-    /// sides every probe query, while they are compared.
     async fn checked(
         &self,
         sessions: &mut Sessions<D::Session, R::Session>,
@@ -269,7 +260,6 @@ impl<D: Driver, R: Driver> DriverRuns<'_, D, R> {
         self.probed(sessions, done).await
     }
 
-    /// Ask both sides every probe query, while they are compared.
     async fn probed(
         &self,
         sessions: &mut Sessions<D::Session, R::Session>,
@@ -357,10 +347,6 @@ impl<D: Driver, R: Driver> DriverRuns<'_, D, R> {
         }
     }
 
-    /// Keep what this sequence broke: the story that does what it did so
-    /// far, asserting `side`'s answers, and ends with `ending`.
-    /// It counts the commands the story sends: those done, and the one
-    /// `ending` sends, if it does.
     fn found(
         done: &mut Done<Self>,
         property: usize,
@@ -383,17 +369,14 @@ impl<D: Driver, R: Driver> DriverRuns<'_, D, R> {
     }
 }
 
-/// The step that sends `value`.
 fn when_step(value: &Val) -> Vec<ScriptStep> {
     vec![ScriptStep::When(format!("{value:?}"))]
 }
 
-/// The step that checks an invariant.
 fn holds_step(claim: &Claim) -> Vec<ScriptStep> {
     vec![ScriptStep::HoldsAsProvided(claim.name.to_string())]
 }
 
-/// A probe, as a report says it.
 fn probe_said(probe: &Probed) -> String {
     format!("{}({:?})", probe.query.name(), probe.input)
 }

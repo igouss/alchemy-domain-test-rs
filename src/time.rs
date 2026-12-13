@@ -9,6 +9,16 @@ use crate::Timestamp;
 
 /// Where a story's [`clock`](crate::Story::clock) step moves the clock: a time, or text
 /// that is not one, which fails the step saying so.
+///
+/// # Examples
+///
+/// ```
+/// # use alchemy_domain_test::prelude::*;
+/// use alchemy_domain_test::time::ClockAt;
+///
+/// assert_eq!(Some(ClockAt::parse("2026-01-01")), Timestamp::parse("2026-01-01").map(ClockAt::At));
+/// assert_eq!(ClockAt::parse("soon"), ClockAt::Invalid("soon".to_string()));
+/// ```
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ClockAt {
     /// A time to move the clock to.
@@ -25,7 +35,6 @@ impl ClockAt {
         Timestamp::parse(text).map_or_else(|| ClockAt::Invalid(text.to_string()), ClockAt::At)
     }
 
-    /// The time it moves the clock to, or why it is none: `soon is not a time`.
     pub(crate) fn time(&self) -> Result<Timestamp, String> {
         match self {
             ClockAt::At(at) => Ok(*at),
@@ -33,7 +42,6 @@ impl ClockAt {
         }
     }
 
-    /// The step, on one line: the time in ISO 8601, or what was given.
     pub(crate) fn describe(&self) -> String {
         match self {
             ClockAt::At(at) => at.to_iso(),

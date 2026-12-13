@@ -1,5 +1,3 @@
-//! What a proof makes a fresh, unknown value of, and the values it makes.
-
 use super::choose;
 use super::{backend, left_out};
 use crate::{Int, Redacted, Str};
@@ -9,7 +7,9 @@ use crate::{Int, Redacted, Str};
 ///
 /// A field takes `#[symbolic(range = ..)]`, kept in that range, or
 /// `#[symbolic(default)]`, always its `Default` (a field a proof does not
-/// vary); `allowed` checks both:
+/// vary); `allowed` checks both.
+///
+/// # Examples
 ///
 /// ```
 /// use alchemy_domain_test::prelude::*;
@@ -121,7 +121,8 @@ pub use alchemy_domain_derive::Symbolic;
 /// Derive it (`#[derive(Symbolic)]`, feature `derive`), or implement it by
 /// hand. A narrow integer is an `Int` kept in its range:
 /// `#[symbolic(range = 0..=255)] risk: Int`, or [`assume`](super::assume) in a hand impl,
-/// which [`allowed`](Symbolic::allowed) then checks.
+/// which [`allowed`](Symbolic::allowed) then checks, as [the module's
+/// example](crate::symbolic#examples) does.
 pub trait Symbolic: Sized {
     /// A fresh value; `name` names its symbols (`state.balance`).
     ///
@@ -198,7 +199,6 @@ impl<T: Symbolic> Symbolic for Box<T> {
     }
 }
 
-/// A redacted value is as fresh as the value it hides.
 impl<T: Symbolic> Symbolic for Redacted<T> {
     fn fresh(name: &str) -> Self {
         Redacted::new(T::fresh(name))

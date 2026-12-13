@@ -75,10 +75,8 @@ impl Verify {
         Rc::new(wiring)
     }
 
-    /// Why no sequence can run: the model its handlers refuse (upstream's
-    /// Layer would not build), each command given that nothing in it decides,
-    /// each request context a command given declares that no value is given
-    /// of, and each value given of a context no command given declares.
+    /// Why no sequence can run. A model its handlers refuse is one upstream's
+    /// Layer would not build.
     fn unrunnable(&self) -> Vec<String> {
         let model = &self.of.config.model.0;
         let refused = match refusal(model) {
@@ -149,7 +147,6 @@ impl Runs for ModelRuns<'_> {
 }
 
 impl Done<ModelRuns<'_>> {
-    /// The sequence so far breaks `rule`.
     fn broke(&mut self, rule: &RuleId, detail: impl Into<String>) {
         self.findings.push(Finding {
             property: rule.clone(),

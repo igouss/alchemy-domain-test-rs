@@ -11,6 +11,7 @@ use std::sync::Arc;
 /// a neutral answer (no events, the state unchanged, no keys) until the next point where it can
 /// stop, then the run ends with the first fault: each `Faulted` variant of [`host`](crate::host)'s
 /// errors holds it. It reads as what failed (`decide threw`).
+/// See [the host module's example](crate::host#examples).
 #[derive(Clone)]
 pub struct Fault {
     message: String,
@@ -18,7 +19,6 @@ pub struct Fault {
 }
 
 impl Fault {
-    /// A fault, said in words.
     pub(crate) fn new(message: impl Into<String>) -> Fault {
         Fault { message: message.into(), payload: None }
     }

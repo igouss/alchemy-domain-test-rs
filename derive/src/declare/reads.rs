@@ -6,8 +6,6 @@ use proc_macro2::TokenStream;
 use quote::quote;
 use syn::Error;
 
-/// `View`: its sources as `#[view(..)]` says, and its state, events,
-/// context and rejection `()`, `Infallible`, `()` and `Infallible` unless it says.
 pub(crate) fn view(input: TokenStream) -> TokenStream {
     let keys = ["name", "state", "event", "context", "rejection", "sources"];
     declaration(input, "View", "view", &keys, |view| {
@@ -29,8 +27,6 @@ pub(crate) fn view(input: TokenStream) -> TokenStream {
     })
 }
 
-/// `Projection`: the sources it consumes, the ones whose rewrites it
-/// follows and the streams it writes, as `#[projection(..)]` says.
 pub(crate) fn projection(input: TokenStream) -> TokenStream {
     let keys = ["name", "sources", "rewrites", "writes"];
     declaration(input, "Projection", "projection", &keys, |projection| {
@@ -49,8 +45,6 @@ pub(crate) fn projection(input: TokenStream) -> TokenStream {
     })
 }
 
-/// `Stream`: its events as `#[stream(..)]` says, and its context and
-/// rejection `()` and `Infallible` unless it says.
 pub(crate) fn stream(input: TokenStream) -> TokenStream {
     declaration(input, "Stream", "stream", &["name", "event", "context", "rejection"], |stream| {
         let declared = &stream.declared;

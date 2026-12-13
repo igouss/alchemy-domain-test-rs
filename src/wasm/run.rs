@@ -39,7 +39,6 @@ pub(crate) fn start(
     Ok(Driven::new(Box::pin(running), telemetry))
 }
 
-/// Run a story: a promise of its outcome.
 pub(crate) fn run_story(defined: &Defined, options: &JsValue, steps: &JsValue) -> Promise {
     match crate::wasm::poisoned().and_then(|()| start(defined, options, steps)) {
         Ok(run) => js::drive(run),

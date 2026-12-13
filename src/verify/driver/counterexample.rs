@@ -8,7 +8,6 @@ use crate::story::{Expects, ScriptStep};
 
 use super::Probed;
 
-/// One thing a sequence did.
 pub(super) enum Did {
     /// The clock moved to this time, on the system and on its reference.
     Clock(Timestamp),
@@ -39,8 +38,6 @@ pub(super) fn provided(trace: &mut Vec<Did>, step: ScriptStep) {
     trace.push(Did::Provided(step));
 }
 
-/// The steps of the story that does what `trace` did, asserting `side`'s
-/// answers, and ends with `ending`.
 pub(super) fn story_of(trace: &[Did], side: Side, ending: Vec<ScriptStep>) -> Vec<ScriptStep> {
     let steps = trace.iter().flat_map(|did| match did {
         Did::Clock(at) => vec![ScriptStep::Clock(*at)],
@@ -56,8 +53,6 @@ pub(super) fn story_of(trace: &[Did], side: Side, ending: Vec<ScriptStep>) -> Ve
     steps.chain(ending).collect()
 }
 
-/// A command sent, and what it answered: `.when(c).replied(r)`,
-/// `.when(c).rejected(r)`, or `.when(c)` for one that dies.
 pub(super) fn sent(command: &Val, answer: &Exit<Val, Val>) -> Vec<ScriptStep> {
     let command = format!("{command:?}");
     match answer {
@@ -71,8 +66,6 @@ pub(super) fn sent(command: &Val, answer: &Exit<Val, Val>) -> Vec<ScriptStep> {
     }
 }
 
-/// A probe query, expecting `answer`: its value, or its rejection. One
-/// that died expects nothing of what it would answer.
 pub(super) fn asked(probe: &Probed, answer: &Exit<Val, Val>) -> Vec<ScriptStep> {
     match answer {
         Exit::Success(value) => vec![query(probe, Expects::Answer(Some(format!("{value:?}"))))],
@@ -89,7 +82,6 @@ pub(super) fn unasserted(probe: &Probed) -> Vec<ScriptStep> {
     vec![query(probe, Expects::Holds)]
 }
 
-/// The step that asks `probe`, expecting `expects`.
 fn query(probe: &Probed, expects: Expects) -> ScriptStep {
     ScriptStep::Query {
         query: probe.query.name().to_string(),
@@ -99,8 +91,6 @@ fn query(probe: &Probed, expects: Expects) -> ScriptStep {
     }
 }
 
-/// An answer, as a report says it: `replied` (or `answered`) with a
-/// value, `rejected` with one, or `died` with a defect.
 pub(super) fn said(answer: &Exit<Val, Val>, verb: &str) -> String {
     match answer {
         Exit::Success(value) => format!("{verb} {value:?}"),
@@ -109,8 +99,7 @@ pub(super) fn said(answer: &Exit<Val, Val>, verb: &str) -> String {
     }
 }
 
-/// Whether two answers are the same: both values, or both rejections,
-/// equal. A death is never the same as anything.
+/// A death is never the same as anything.
 pub(super) fn same(one: &Exit<Val, Val>, other: &Exit<Val, Val>) -> bool {
     match (one, other) {
         (Exit::Success(one), Exit::Success(other)) | (Exit::Failure(one), Exit::Failure(other)) => {

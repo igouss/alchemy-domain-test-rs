@@ -136,7 +136,6 @@ impl JsHost {
         done
     }
 
-    /// A promise of what a future of the host ends with.
     fn driven(&self, running: Running) -> Promise {
         js::drive(Driven::new(running, self.telemetry.clone()))
     }

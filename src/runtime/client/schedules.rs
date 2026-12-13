@@ -135,8 +135,7 @@ pub(crate) fn schedule(
     Ok(ScheduleReceipt { command_id: id, at: at.into() })
 }
 
-/// A scheduled command as it fires: the slot it was armed in, the id it is
-/// sent with, the command, and how it is sent.
+/// A scheduled command as it fires.
 struct Firing {
     slot: ScheduleKey,
     command_id: String,

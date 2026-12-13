@@ -8,8 +8,8 @@ use std::any::{Any, TypeId};
 use std::borrow::Cow;
 use std::fmt;
 
-/// A rule every state of an aggregate keeps, written with [`rule!`](crate::rule):
-/// `Invariant::new("NeverOverdrawn", rule!(|account| account.balance() >= 0))`.
+/// A rule every state of an aggregate keeps, written with [`rule!`](crate::rule),
+/// as in [the crate's example](crate#examples).
 #[derive(Debug)]
 pub struct Invariant<S> {
     /// How a report names the rule when a state breaks it: `NeverOverdrawn`.
@@ -29,9 +29,9 @@ impl<S> Invariant<S> {
 }
 
 /// A rule every step of an aggregate keeps: what no command may do
-/// (upstream's `transitions`). It reads the [`Step`]: the state before and
-/// after, the command, the events it recorded and the request context it
-/// was sent with. It is written with [`rule!`](crate::rule).
+/// (upstream's `transitions`). It is written with [`rule!`](crate::rule).
+///
+/// # Examples
 ///
 /// ```
 /// # use alchemy_domain_test::prelude::*;
@@ -71,11 +71,9 @@ impl<A: Aggregate> fmt::Debug for Transition<A> {
     }
 }
 
-/// One step an instance took (upstream's `Transition`): its state before
-/// the command and after the events the command recorded on it, the
-/// command, the events, and the request context the command was sent with.
-/// The command is whichever recorded the events: one of the aggregate's own,
-/// or a decision's.
+/// One step an instance took (upstream's `Transition`). The command is
+/// whichever recorded the events: one of the aggregate's own, or a decision's.
+/// See [`Transition`'s example](crate::aggregate::Transition#examples).
 pub struct Step<'a, A: Aggregate> {
     before: &'a A::State,
     after: &'a A::State,
@@ -83,7 +81,6 @@ pub struct Step<'a, A: Aggregate> {
 }
 
 impl<'a, A: Aggregate> Step<'a, A> {
-    /// The step from `before` to `after`, taken with `taken`.
     #[must_use]
     pub(crate) fn new(
         before: &'a A::State,
@@ -140,22 +137,16 @@ impl<A: Aggregate> fmt::Debug for Step<'_, A> {
 /// for each part: a model hands its rules what the step was taken with
 /// ([`Taken`]), and a prover makes each part fresh as a rule reads it.
 pub(crate) trait StepInputs<E> {
-    /// The command, when its type is `ty`.
     fn command(&self, ty: TypeId) -> Option<&dyn Any>;
 
-    /// The events the command recorded, in order.
     fn events(&self) -> &[E];
 
-    /// The service the command was sent with under `key`, if any.
     fn service(&self, key: &Key) -> Option<&dyn Any>;
 }
 
-/// What a step was taken with: the command, the events it recorded and the
-/// services it was sent with.
 pub(crate) struct Taken<'a, E> {
     /// The command decided, as its own type, which `Step::command` downcasts.
     pub(crate) command: &'a dyn Any,
-    /// The events the command recorded, in order.
     pub(crate) events: &'a [E],
     /// The services the command was sent with, its request contexts among them.
     pub(crate) services: &'a Services,

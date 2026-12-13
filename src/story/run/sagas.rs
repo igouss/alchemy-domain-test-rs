@@ -1,4 +1,4 @@
-//! The steps about sagas: `start`, `signal` and `saga`.
+//! The steps about sagas.
 
 use crate::block::Name;
 use crate::dynamic::{Key, Val};

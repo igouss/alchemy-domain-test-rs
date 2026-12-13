@@ -162,8 +162,6 @@ impl<R, L, X> Story<R, L, X> {
         }
     }
 
-    /// What a `when` of `C` takes of what the story carries: the request
-    /// contexts `C` declares, or how to compute them at the `when`.
     pub(in crate::story) fn carried_by<C: Command>(&self) -> Carried
     where
         X: CarriesFor<C::Context, C>,

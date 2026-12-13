@@ -1,4 +1,4 @@
-//! A story by name's steps that revise recorded events: `rewrite` and `compact`.
+//! A story by name's steps that revise recorded events.
 
 use crate::block::{Name, StreamRef};
 use crate::dynamic::{Key, Val};

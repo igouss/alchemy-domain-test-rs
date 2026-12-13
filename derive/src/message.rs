@@ -7,7 +7,6 @@ use quote::quote;
 use syn::ext::IdentExt as _;
 use syn::{Attribute, Error, Fields, Ident, ItemEnum, ItemStruct, LitStr, Result};
 
-/// `Message`, an enum's with its `VARIANTS`; or the errors that say why not.
 pub(crate) fn message(input: TokenStream) -> TokenStream {
     derive(input, "Message", of_struct, of_enum)
 }
@@ -69,12 +68,10 @@ fn message_trait() -> TokenStream {
     quote!(::alchemy_domain_test::Message)
 }
 
-/// A struct's tag, or a variant's, unless it says another: its name, without its `r#`.
 pub(crate) fn named(ident: &Ident) -> LitStr {
     LitStr::new(&ident.unraw().to_string(), ident.span())
 }
 
-/// The tag `#[message(tag = "..")]` gives, if it is among `attrs`.
 pub(crate) fn tag_of(attrs: &[Attribute]) -> Result<Option<LitStr>> {
     let mut tag = None;
     for attr in attrs.iter().filter(|attr| attr.path().is_ident("message")) {
@@ -101,8 +98,7 @@ pub(crate) fn tag_of(attrs: &[Attribute]) -> Result<Option<LitStr>> {
     Ok(tag)
 }
 
-/// No `#[message(..)]` among `attrs`: an enum is tagged by its variants, and
-/// a field by its own type.
+/// An enum is tagged by its variants, and a field by its own type.
 fn untagged<'a>(attrs: impl IntoIterator<Item = &'a Attribute>) -> Result<()> {
     absent(attrs, "message", "#[message(tag = \"..\")] tags a struct or an enum's variant")
 }
@@ -120,8 +116,6 @@ fn distinct(tags: &[LitStr]) -> Result<()> {
     Ok(())
 }
 
-/// `Message::seal` and `Message::unsealed` around their bodies, the seal
-/// named only when a field takes it.
 fn methods(seal: &TokenStream, unsealed: &TokenStream, any: bool) -> TokenStream {
     let seal_param = if any { quote!(seal) } else { quote!(_) };
     quote! {
@@ -130,8 +124,6 @@ fn methods(seal: &TokenStream, unsealed: &TokenStream, any: bool) -> TokenStream
     }
 }
 
-/// Each local handed on in order: to `Message::seal`, and to
-/// `Message::unsealed` until one answers.
 fn handed_on(locals: &[Ident]) -> (TokenStream, TokenStream) {
     let message = message_trait();
     let seal = quote!(#(#message::seal(#locals, seal);)*);

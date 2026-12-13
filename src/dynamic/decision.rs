@@ -19,8 +19,8 @@ pub(crate) type DecideAcross =
 /// The reply, from each read as it is after the events, and the events the
 /// decision recorded, in the order it recorded them.
 pub(crate) type ReplyAcross = Rc<dyn Fn(&[SlotVal], &[Val], &Val) -> Result<Val, Fault>>;
-/// One instance a decision read: its stream, and its state and version as
-/// they were read (in a reply, as they are after the events).
+/// One instance a decision read, as it was read (in a reply, as it is
+/// after the events).
 #[derive(Clone, Debug)]
 pub(crate) struct SlotVal {
     pub(crate) stream: StreamRef,
@@ -29,7 +29,6 @@ pub(crate) struct SlotVal {
 }
 
 impl SlotVal {
-    /// The instance's stream.
     #[must_use]
     pub(crate) fn stream(&self) -> &StreamRef {
         &self.stream
@@ -72,13 +71,11 @@ impl ReadsVal {
     }
 }
 
-/// A decision: the command it decides, the aggregates it may read, which
-/// instances a command involves, and how it decides and replies. Every event
-/// it records commits, or none does. It is named after its command, as
-/// upstream's is, and found by it, never by its own type.
+/// A decision. Every event it records commits, or none does. It is named
+/// after its command, as upstream's is, and found by it, never by its own
+/// type.
 #[derive(Clone)]
 pub(crate) struct DecisionSpec {
-    /// The command it decides, which names it, and the Rust type it was lowered from.
     pub(crate) command: Name,
     pub(crate) command_ty: Option<TypeId>,
     /// Every aggregate it may read, by name and the Rust type of the one it means.
@@ -86,9 +83,7 @@ pub(crate) struct DecisionSpec {
     pub(crate) reads: ReadsOf,
     pub(crate) decide: DecideAcross,
     pub(crate) reply: ReplyAcross,
-    /// The events its command records and the rejections it refuses with.
     pub(crate) declares: Declares,
-    /// What every step it takes keeps.
     pub(crate) transitions: Vec<TransitionSpec<[SlotVal]>>,
 }
 
@@ -102,7 +97,6 @@ impl std::fmt::Debug for DecisionSpec {
 }
 
 impl DecisionSpec {
-    /// The decision of the command named `command`.
     pub(crate) fn new(
         command: impl Into<Name>,
         reads: impl Fn(&Val) -> Result<Vec<(Name, String)>, Fault> + 'static,
@@ -123,8 +117,7 @@ impl DecisionSpec {
 
     /// A rule every step it takes keeps, about the instances together (upstream's
     /// decision `transitions`): that a transfer takes from one account what it
-    /// gives the other. It reads each instance as read and after the events,
-    /// the command, the events and its services. As upstream's, nothing holds
+    /// gives the other. As upstream's, nothing holds
     /// a command to it as it is decided: `Verify` holds every step that
     /// records an event to it, and reports a step that breaks it as
     /// `Decision.Rule`. A rule that cannot be read (its `Fault`) halts the run.

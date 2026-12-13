@@ -1,6 +1,3 @@
-//! Some of an event enum's variants, named by their paths and checked
-//! against the variants its `#[derive(Message)]` lists.
-
 use crate::Message;
 use std::fmt::{self, Debug};
 use std::marker::PhantomData;
@@ -9,17 +6,14 @@ use std::marker::PhantomData;
 /// source ([`Projects::ON`](crate::projection::Projects::ON)), or the ones a
 /// rewrite changes ([`Rewrite::CHANGES`](crate::rewrite::Rewrite::CHANGES)).
 /// Upstream's `on` and a rewrite's `events`, which name its event classes.
-/// Name them with [`variants!`](crate::variants):
-/// `variants![AccountEvent::Opened, AccountEvent::Noted]`.
+/// Name them with [`variants!`](crate::variants), as [the module's
+/// example](crate::message#examples) does.
 pub struct Variants<E> {
     /// `None`: every variant.
     named: Option<Named>,
     event: PhantomData<fn(&E)>,
 }
 
-/// The variants named: each one's path, as [`variants!`](crate::variants)
-/// names it, and every variant of their enum, as its
-/// [`VARIANTS`](Message::VARIANTS) lists them.
 #[derive(Clone, Copy)]
 struct Named {
     paths: &'static [&'static str],
@@ -121,7 +115,21 @@ impl<E> Debug for Variants<E> {
 }
 
 /// Some variants of an event enum, each named by its path, as a
-/// [`Variants`] of the enum: `variants![AccountEvent::Opened, AccountEvent::Noted]`.
+/// [`Variants`] of the enum.
+///
+/// # Examples
+///
+/// ```
+/// use alchemy_domain_test::message::Variants;
+/// use alchemy_domain_test::prelude::*;
+///
+/// #[derive(Clone, Debug, PartialEq, Message)]
+/// enum AccountEvent { Opened, Noted { note: String }, Closed }
+///
+/// const NOTES: Variants<AccountEvent> = variants![AccountEvent::Opened, AccountEvent::Noted];
+/// assert_eq!(NOTES.tags().map(Iterator::count), Some(2));
+/// ```
+///
 /// Each must be a variant of one enum, which lists it in its
 /// [`VARIANTS`](Message::VARIANTS) (`#[derive(Message)]` does), or it does
 /// not compile. An enum whose `tag` is written by hand lists none, so its

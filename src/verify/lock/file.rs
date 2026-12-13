@@ -44,7 +44,6 @@ const HEADER: &str = "# The rules Verify holds these models to. A rule taken out
 # Each rule is kept as it is written. One a prover reads is kept as what it means too, under\n\
 # `means`: solver formulas, one per shape of the state.\n";
 
-/// How the file writes a kind: one word.
 pub(super) fn kind_word(kind: RuleKind) -> &'static str {
     match kind {
         RuleKind::Invariant => "invariant",
@@ -80,7 +79,6 @@ fn kind_of(word: &str) -> Option<RuleKind> {
     .find(|kind| kind_word(*kind) == word)
 }
 
-/// A rule being read: its name, its kind, its text's lines, and its meaning's once `means` is read.
 struct Reading {
     name: String,
     kind: RuleKind,
@@ -169,7 +167,6 @@ pub(super) fn render(models: &Models) -> String {
     out
 }
 
-/// The models a lock file keeps: none when it does not exist yet.
 pub(super) fn read_lock(file: &Path, exists: bool) -> Result<Models, String> {
     if !exists {
         return Ok(Models::new());

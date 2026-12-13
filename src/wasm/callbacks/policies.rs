@@ -1,4 +1,4 @@
-//! A policy's callbacks: which events it reacts to, and the keys of a trigger.
+//! A policy's callbacks.
 
 use super::keys::{Keyed, routed_keys};
 use super::threw;

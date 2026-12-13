@@ -1,5 +1,4 @@
-//! A story by name's steps that read what the model holds: `state`, `view`, `emitted`,
-//! `streamed` and `query`.
+//! A story by name's steps that read what the model holds.
 
 use crate::Message;
 use crate::block::{Name, StreamRef};
@@ -149,7 +148,6 @@ impl DynStory {
     }
 }
 
-/// What a `query_is` step expects: an answer `check` passes.
 fn checked(check: impl Fn(&Val) -> Result<(), String> + 'static) -> QueryExpect {
     QueryExpect::Answer(Rc::new(move |_, actual, _, fail: &dyn Fn(String) -> StepFailed| {
         check(actual).map_err(fail)

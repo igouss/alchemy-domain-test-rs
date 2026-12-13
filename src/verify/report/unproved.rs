@@ -7,7 +7,7 @@ use crate::verify::proving;
 
 /// Why a rule no sequence breaks is not proved. The variants that hold the prover's types (a
 /// `Verdict`, a `Gap`) come with the feature `prove`; a build without it makes none of them,
-/// nor `Initially` or `StartsOutside`.
+/// nor `Initially` or `StartsOutside`. See [`Verify`'s example](crate::Verify#examples).
 #[derive(Clone, Debug)]
 #[non_exhaustive]
 pub enum Unproved {
@@ -46,7 +46,6 @@ pub enum Unproved {
 }
 
 impl Unproved {
-    /// The lines a report shows, indented.
     pub(in crate::verify) fn lines(&self, indent: &str) -> Vec<String> {
         match self {
             Unproved::Decision => only_checked(indent, "a decision's rules are", "decision"),
@@ -60,7 +59,6 @@ impl Unproved {
     }
 }
 
-/// `not proved: a relation is only checked (the relation prover is not ported)`, indented.
 fn only_checked(indent: &str, what: &str, prover: &str) -> Vec<String> {
     vec![format!("{indent}not proved: {what} only checked (the {prover} prover is not ported)")]
 }

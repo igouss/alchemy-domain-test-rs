@@ -49,7 +49,7 @@ struct Step {
     at: &'static Location<'static>,
 }
 
-/// How far an exploration may go.
+/// How far an exploration may go. See [`Prove`'s example](crate::prove::Prove#examples).
 #[derive(Clone, Copy, Debug)]
 pub struct Limits {
     /// The most paths to run before giving up with `Unknown`.
@@ -70,6 +70,7 @@ impl Default for Limits {
 
 /// Raised (as a panic payload) when symbolic code does something the
 /// explorer cannot follow: it is reported, never guessed.
+/// See [`Prove`'s example](crate::prove::Prove#examples).
 #[derive(Clone, Debug)]
 pub struct Unsupported {
     /// What the code did that the explorer cannot follow: a `NotTranslated` verdict's reason.
@@ -123,7 +124,6 @@ struct Run {
     /// The variables made, by name and sort: a name is the value's path (`state.balance`).
     names: Vec<(String, Sort)>,
     used: HashSet<String>,
-    /// The conditions this path took, in order.
     path: Vec<Bool>,
     prefix: Vec<Step>,
     taken: Vec<Step>,
@@ -134,7 +134,6 @@ struct Run {
 }
 
 impl Run {
-    /// A fresh run, with nothing made or decided yet, that replays `prefix`.
     fn new(mode: Mode, prefix: Vec<Step>, limits: Limits) -> Run {
         Run {
             id: next_id(),
@@ -175,7 +174,6 @@ fn install_hook() {
     });
 }
 
-/// Run `f` with panics on this thread silenced, and catch its panic.
 pub(crate) fn quietly<T>(f: impl FnOnce() -> T) -> Result<T, Box<dyn Any + Send>> {
     install_hook();
     let was = QUIET.with(|q| q.replace(true));
@@ -197,7 +195,6 @@ fn with_run<R>(f: impl FnOnce(&mut Run) -> R) -> R {
     })
 }
 
-/// Leave this path out: it is not one the proof is about.
 pub(crate) fn left_out() -> ! {
     panic::panic_any(Abort::Pruned)
 }
@@ -206,7 +203,6 @@ pub(crate) fn unsupported(what: impl Into<String>, at: Option<&'static Location<
     panic::panic_any(Unsupported { what: what.into(), at: at.map(Site::of) })
 }
 
-/// How one path ended.
 pub(crate) enum End<R> {
     Returned(R),
     /// It panicked: the message.
@@ -220,9 +216,7 @@ pub(crate) struct Finished {
     /// The shape: the value each choice took.
     pub choices: Vec<usize>,
     ints: Vec<BV>,
-    /// The conditions the path took.
     pub path: Vec<Bool>,
-    /// The variables the path made, by name and sort.
     pub names: Vec<(String, Sort)>,
 }
 
@@ -393,7 +387,6 @@ pub(crate) fn is_control(payload: &(dyn Any + Send)) -> bool {
     payload.is::<Abort>() || payload.is::<Unsupported>()
 }
 
-/// A panic's message: an unsupported operation's, or the library's reading of it.
 pub(crate) fn message(payload: &(dyn Any + Send)) -> String {
     payload
         .downcast_ref::<Unsupported>()

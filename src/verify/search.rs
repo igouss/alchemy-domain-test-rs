@@ -14,9 +14,6 @@ use std::task::Poll;
 use super::{NotVerified, Report};
 use crate::Verify;
 
-/// How far a search goes: every sequence of up to `depth` commands, as
-/// many as `budget` allows, then `walks` random walks of `walk_length`
-/// commands each, picked from `seed`.
 #[derive(Debug)]
 pub(super) struct Bounds {
     pub(super) depth: usize,
@@ -34,11 +31,10 @@ impl Default for Bounds {
 
 /// What a [`Verify`] verifies: a model's rules, or a system behind a driver.
 pub trait Verifiable: Sized {
-    /// Verify it: the report, or how it is not verified.
+    /// Verify it.
     fn verify(verify: Verify<Self>) -> impl Future<Output = Result<Report, NotVerified>>;
 }
 
-/// What a verification given no commands leaves undone.
 pub(super) const NO_COMMANDS: &str =
     "no commands were given: name the commands callers can send with .commands([act(...)])";
 
@@ -73,7 +69,6 @@ pub(super) trait Runs {
     fn died(&self, done: &mut Done<Self>, defect: String) -> Result<(), Self::Stop>;
 }
 
-/// A property a sequence broke: what was wrong, and the sequence.
 pub(super) struct Finding<P, S> {
     pub(super) property: P,
     /// How long the sequence is: a shorter one replaces it. In commands,
@@ -91,7 +86,6 @@ pub(super) struct Done<R: Runs + ?Sized> {
     pub(super) trace: Vec<R::Did>,
     pub(super) doing: Option<R::Doing>,
     pub(super) findings: Vec<FindingOf<R>>,
-    /// How many times it looked at each.
     looked: HashMap<R::Looked, usize>,
 }
 
@@ -105,14 +99,13 @@ impl<R: Runs + ?Sized> Done<R> {
     }
 }
 
-/// How a breach was found.
+/// How a breach was found. See [the module's example](crate::verify#examples).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Found {
     /// By running every sequence of up to its length: none shorter breaks it.
     Searched,
-    /// By a random walk (`walk`, from 0: seeded with the seed plus it),
-    /// broken after `commands` commands, then shrunk until no single
-    /// command of it can be left out.
+    /// By a random walk, then shrunk until no single command of it can be
+    /// left out.
     Walk {
         /// Which walk found it, from 0: its seed is the seed plus it.
         walk: usize,
@@ -129,9 +122,7 @@ pub(super) enum Halt<S> {
     Stopped { stop: S, walk: Option<usize> },
 }
 
-/// What a search did so far.
 pub(super) struct Tally<R: Runs> {
-    /// How many times each was looked at.
     pub(super) looked: HashMap<R::Looked, usize>,
     /// The shortest finding kept for each property, and how it was found.
     pub(super) kept: HashMap<R::Property, (FindingOf<R>, Found)>,
@@ -332,7 +323,6 @@ impl Scheduler for Exhaustive {
 /// Every pick and order at random, from a seed: the same seed picks the same.
 struct Random {
     state: u64,
-    /// Each pick so far, in order.
     picked: Vec<usize>,
 }
 
@@ -384,7 +374,6 @@ async fn unwinding<T>(run: impl Future<Output = T>) -> Result<T, Box<dyn Any + S
     ran
 }
 
-/// What a panic says, as a death reports it: its message, when it is one.
 #[must_use]
 pub(crate) fn panic_message(payload: &(dyn Any + Send)) -> String {
     if let Some(message) = payload.downcast_ref::<&str>() {

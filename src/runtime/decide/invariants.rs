@@ -19,7 +19,6 @@ use super::{Deciding, Undecided};
 /// was committed.
 #[derive(Clone, Debug)]
 pub(crate) struct BreaksInvariant {
-    /// The command, by its name.
     command: Name,
     /// The instance its events would leave so.
     stream: StreamRef,

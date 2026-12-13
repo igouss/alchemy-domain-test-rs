@@ -1,6 +1,6 @@
-//! Steps that revise recorded events: `Rewrite` and `Compact`. Whether the
-//! model lists the rewrite or the compaction for the instance's aggregate is
-//! the runtime's to say, as the step runs.
+//! Steps that revise recorded events. Whether the model lists the rewrite
+//! or the compaction for the instance's aggregate is the runtime's to say,
+//! as the step runs.
 
 use super::{instance, text, value};
 use crate::block::Name;

@@ -6,6 +6,7 @@ use std::fmt;
 /// A rule, by what owns it (an aggregate, or the model for one of the
 /// model's rules) and its own name: `Account.NeverOverdrawn`, or
 /// `Bank.AnAccountHoldsMoney`; or a driver verification's invariant, by its name alone.
+/// See [the module's example](crate::verify#examples).
 #[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct RuleId {
     owner: Option<Name>,

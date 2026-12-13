@@ -23,8 +23,7 @@ const EXPRESSION_MACROS: [&str; 7] = [
     "debug_assert_ne",
 ];
 
-/// The item, its literals rewritten. An item that does not parse is left as
-/// written, for the compiler to say why, and so is one given arguments.
+/// An item that does not parse is left as written, for the compiler to say why.
 pub(crate) fn story(args: TokenStream, item: TokenStream) -> TokenStream {
     if let Some(arg) = args.into_iter().next() {
         let mut refused =
@@ -93,13 +92,10 @@ fn constructor(func: &Expr) -> bool {
         .is_some_and(|last| last.ident.to_string().starts_with(char::is_uppercase))
 }
 
-/// Whether the macro is one of these, by the last segment of its path.
 fn named(mac: &Macro, names: &[&str]) -> bool {
     mac.path.segments.last().is_some_and(|last| names.iter().any(|name| last.ident == name))
 }
 
-/// Edit each argument of an expression macro; one whose arguments do not
-/// parse as expressions is left as written.
 fn edit_arguments(mac: &mut Macro, mut edit: impl FnMut(&mut Expr)) {
     if named(mac, &["vec"]) {
         edit_vec(mac, edit);
@@ -111,7 +107,6 @@ fn edit_arguments(mac: &mut Macro, mut edit: impl FnMut(&mut Expr)) {
     }
 }
 
-/// Edit `vec![a, b]` or `vec![a; n]` as the array it builds.
 fn edit_vec(mac: &mut Macro, edit: impl FnOnce(&mut Expr)) {
     let tokens = &mac.tokens;
     let Ok(mut array) = syn::parse2::<Expr>(quote!([#tokens])) else {
@@ -128,9 +123,8 @@ fn edit_vec(mac: &mut Macro, edit: impl FnOnce(&mut Expr)) {
     }
 }
 
-/// Rewrite a value its place types: a literal, a negated one, an array (as
-/// the collection its place declares, its elements each a value), or each
-/// element of a tuple, a `vec![..]`, a parenthesised value or a reference.
+/// Rewrite a value its place types: an array becomes the collection its
+/// place declares.
 fn value(expr: &mut Expr) {
     match expr {
         Expr::Array(array) => {
@@ -161,7 +155,7 @@ fn value(expr: &mut Expr) {
 }
 
 /// Rewrite the elements of an array that stays one (behind a reference, or
-/// in a `vec![..]`), or any other value as [`value`] does.
+/// in a `vec![..]`).
 fn elements(expr: &mut Expr) {
     match expr {
         Expr::Array(array) => array.elems.iter_mut().for_each(value),

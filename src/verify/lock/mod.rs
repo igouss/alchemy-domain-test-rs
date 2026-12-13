@@ -19,7 +19,7 @@ use file::{Entry, kind_word, read_lock, render, write};
 use std::collections::BTreeMap;
 use std::path::Path;
 
-/// What a lock does with the file.
+/// What a lock does with the file. See [`Verify`'s example](crate::Verify#examples).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LockMode {
     /// Fail on a rule taken out or made weaker; add new rules, and keep a
@@ -32,16 +32,14 @@ pub enum LockMode {
 }
 
 impl LockMode {
-    /// `Ci` under `CI`, `Update` with `UPDATE_VERIFY_LOCK=1`, else `Check`.
+    /// `Ci` under `CI`, `Update` with `UPDATE_VERIFY_LOCK=1`, else `Check`. A
+    /// variable is on unless it is unset, empty, `0` or `false` (in any case).
     #[must_use]
     pub fn from_env() -> LockMode {
         let value = |name: &str| std::env::var(name).ok();
         LockMode::from_values(value("CI").as_deref(), value("UPDATE_VERIFY_LOCK").as_deref())
     }
 
-    /// The mode the values of `CI` and `UPDATE_VERIFY_LOCK` pick: `Ci` when `ci` is on,
-    /// else `Update` when `update` is on, else `Check`. A value is on unless it is unset,
-    /// empty, `0` or `false` (in any case, spaces around it ignored).
     pub(crate) fn from_values(ci: Option<&str>, update: Option<&str>) -> LockMode {
         let on = |value: Option<&str>| {
             value.is_some_and(|value| {
@@ -59,7 +57,6 @@ impl LockMode {
     }
 }
 
-/// One rule held against its entry in the file, and the provers that read the rules.
 struct Held<'a> {
     name: &'a str,
     short: &'a str,
@@ -150,7 +147,6 @@ fn changed(name: &str, short: &str, kind: RuleKind, read: bool, unread: Option<&
     format!("{name} changed from the rule locked in {short}, and only its text is locked, as {why}")
 }
 
-/// What holding the rules against a lock file came to.
 pub(super) struct Locked {
     /// Why the check fails.
     pub reasons: Vec<String>,
@@ -246,8 +242,6 @@ pub(super) fn locking(file: &Path, mode: LockMode, model: &ModelDef, provers: &P
     }
 }
 
-/// Each rule as it is now, by the name the file keys it by: as it is written, and with what it
-/// means when a prover reads it.
 fn entries_now(model: &ModelDef, read: &BTreeMap<&str, &Reader>) -> BTreeMap<String, Entry> {
     (model.written())
         .map(|(id, kind, source)| {

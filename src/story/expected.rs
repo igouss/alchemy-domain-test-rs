@@ -6,6 +6,7 @@ use std::fmt::Debug;
 use super::{Dialect, Term};
 
 /// What `then` takes: an event, or a group of events built by [`any_order`] or [`in_order`].
+/// See [the module's example](mod@crate::story#examples).
 #[derive(Clone, Debug)]
 pub enum Expected<E> {
     /// One event, expected at its place.
@@ -17,7 +18,6 @@ pub enum Expected<E> {
 }
 
 impl<E> Expected<E> {
-    /// The same events and groups, each event as `lower` makes it.
     pub(crate) fn map<U>(self, lower: &impl Fn(E) -> U) -> Expected<U> {
         match self {
             Expected::Event(event) => Expected::Event(lower(event)),
@@ -104,12 +104,14 @@ tuples!(A 0 B 1 C 2 D 3 E 4 F 5 G 6 H 7);
 /// These events commit in any order: the same events, with the same payloads
 /// and as many of each, consumed once each. A group inside it keeps its own
 /// order, and its events may interleave with the others.
+/// See [the module's example](mod@crate::story#examples).
 pub fn any_order<E>(items: impl IntoExpected<E>) -> Expected<E> {
     Expected::AnyOrder(items.into_expected())
 }
 
 /// These events commit in this order. Inside [`any_order`], the others may
 /// commit between them; `then` is already in order at the top.
+/// See [the module's example](mod@crate::story#examples).
 pub fn in_order<E>(items: impl IntoExpected<E>) -> Expected<E> {
     Expected::InOrder(items.into_expected())
 }
@@ -204,7 +206,6 @@ pub(super) fn show_expected(dialect: &dyn Dialect, items: &[Expected<Val>]) -> S
     dialect.list(&show_items(dialect, items))
 }
 
-/// Each item as the dialect shows it; a group is its term around its items.
 fn show_items(dialect: &dyn Dialect, items: &[Expected<Val>]) -> Vec<String> {
     items
         .iter()
@@ -242,11 +243,9 @@ impl ExpectedEvents {
     pub(super) fn is_nothing(&self) -> bool {
         self.0.is_empty()
     }
-    /// How many events are expected.
     pub(super) fn count(&self) -> usize {
         leaves_of(&self.0).len()
     }
-    /// The expected events, in order, when none is in a group.
     pub(super) fn ungrouped(&self) -> Option<Vec<&Val>> {
         (self.0.iter())
             .map(|item| match item {
@@ -255,11 +254,9 @@ impl ExpectedEvents {
             })
             .collect()
     }
-    /// The expected events, for a failure message.
     pub(super) fn show(&self, dialect: &dyn Dialect) -> String {
         show_expected(dialect, &self.0)
     }
-    /// The expected events, on one line of the step list.
     pub(super) fn brief(&self, dialect: &dyn Dialect) -> String {
         brief_expected(dialect, &self.0)
     }

@@ -1,7 +1,6 @@
-//! A story's steps that read what the system holds: `state`, `view`,
-//! `emitted`, `streamed` and `resource` inside the model, the queries a
-//! client asks, and a client's `read` of a view and `peek` at a stream,
-//! which their validators judge.
+//! A story's steps that read what the system holds, inside the model and
+//! through the queries a client asks, and a client's reads of a view or a
+//! stream, which their validators judge.
 
 use crate::Aggregate;
 use crate::Story;
@@ -25,7 +24,7 @@ use std::rc::Rc;
 
 /// The type of a [`Story`] whose last step asked a query `Q` that it
 /// expects to refuse the caller: `rejected` takes only what that query
-/// refuses with.
+/// refuses with. See [`Story`'s example](crate::Story#examples).
 #[derive(Debug)]
 pub struct Asked<Q>(PhantomData<Q>);
 
@@ -38,6 +37,7 @@ impl<Q: Query, R, X> Story<R, Asked<Q>, X> {
 
 /// The type of a [`Story`] whose last step read a view `V` that it expects
 /// to refuse the reader: `rejected` takes only what `V` refuses with.
+/// See [`Story`'s example](crate::Story#examples).
 #[derive(Debug)]
 pub struct Read<V>(PhantomData<V>);
 
@@ -50,6 +50,7 @@ impl<V: View, R, X> Story<R, Read<V>, X> {
 
 /// The type of a [`Story`] whose last step peeked at a stream `St` that it
 /// expects to refuse the reader: `rejected` takes only what `St` refuses with.
+/// See [`Story`'s example](crate::Story#examples).
 #[derive(Debug)]
 pub struct Peeked<St>(PhantomData<St>);
 
@@ -389,13 +390,10 @@ impl<R, L, X> Story<R, L, X> {
     }
 }
 
-/// A view key's emitted events, from the runtime's log of it.
 fn emissions<V: View>(log: &[EmissionVal]) -> Vec<Emission<V>> {
     log.iter().filter_map(emission::<V>).collect()
 }
 
-/// What a step expects of a `T`, lowered: a value or a pattern, which the
-/// report shows.
 pub(crate) fn matching<T: 'static>(expected: impl Matches<T>) -> Check {
     let expected = Rc::new(expected);
     Check(Checking::Matches {
@@ -406,7 +404,6 @@ pub(crate) fn matching<T: 'static>(expected: impl Matches<T>) -> Check {
     })
 }
 
-/// What a `query_is` step expects of an answer, a `T`: `check` passes.
 pub(crate) fn holds<T: 'static>(check: impl Fn(&T) -> Result<(), String> + 'static) -> QueryExpect {
     QueryExpect::Answer(Rc::new(move |_, actual, label, fail| {
         let actual = actual

@@ -12,16 +12,13 @@ use alchemy_domain_derive::{Command, Message, Query};
 use std::convert::Infallible;
 use std::future::{Future, ready};
 
-/// Takes a note.
 #[derive(Clone, Debug, PartialEq, Message, Command)]
 struct Note;
 
-/// How many notes it took.
 #[derive(Query)]
 #[query(output = usize)]
 struct Notes;
 
-/// An app that takes notes and counts them.
 struct Notebook(usize);
 
 impl App for Notebook {

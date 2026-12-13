@@ -1,15 +1,13 @@
-//! Streams: an aggregate instance's events, or a view key's emitted events.
-
 use super::Name;
 use std::fmt;
 
 /// Where a source's events come from: an aggregate's instances, or a view's
-/// keys (the events it emits).
+/// keys (the events it emits). See [the module's example](crate::block#examples).
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Origin {
     /// An aggregate's instances, by the aggregate's name.
     Aggregate(Name),
-    /// A view's keys, whose events are the ones it emits, by the view's name.
+    /// A view's keys, by the view's name.
     View(Name),
 }
 
@@ -34,6 +32,7 @@ impl fmt::Display for Origin {
 
 /// One stream: an aggregate instance's events (`Account/a-1`), or one key of
 /// a view's emitted events (`LargeMovements/a-1`).
+/// See [the module's example](crate::block#examples).
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub struct StreamRef {
     origin: Origin,

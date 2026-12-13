@@ -10,6 +10,44 @@
 //! thread while it runs the real `decide`, `evolve` and rule code: a value
 //! built by [`Symbolic::fresh`](crate::Symbolic::fresh) then stands for a solver term, and each
 //! comparison of one is a branch the prover takes both ways.
+//!
+//! # Examples
+//!
+//! A risk score kept in its range by a hand-written `Symbolic`: outside a
+//! proof, `Int` and `Str` are plain values, and `allowed` checks what
+//! `fresh` assumes.
+//!
+//! ```
+//! use alchemy_domain_test::prelude::*;
+//! use alchemy_domain_test::symbolic::{assume, choose};
+//!
+//! #[derive(Clone, Debug, PartialEq)]
+//! enum Risk { Unscored, Scored(Int) }
+//!
+//! impl Symbolic for Risk {
+//!     fn fresh(name: &str) -> Risk {
+//!         match choose(2) {
+//!             0 => Risk::Unscored,
+//!             _ => {
+//!                 let score = Int::fresh(name);
+//!                 assume(score >= 0 && score <= 100);
+//!                 Risk::Scored(score)
+//!             }
+//!         }
+//!     }
+//!     fn allowed(&self) -> bool {
+//!         match self {
+//!             Risk::Unscored => true,
+//!             Risk::Scored(score) => *score >= 0 && *score <= 100,
+//!         }
+//!     }
+//! }
+//!
+//! let score = Int::new(40) + 2;
+//! assert_eq!(score.get(), 42);
+//! assert!(Risk::Scored(score).allowed() && !Risk::Scored(score * 3).allowed());
+//! assert_eq!(Str::new("a-1").as_str(), "a-1");
+//! ```
 
 pub(crate) mod backend;
 pub(crate) mod int;
@@ -19,7 +57,8 @@ pub(crate) mod value;
 use std::panic::Location;
 
 /// Pick one of `among` shapes: an enum's variant, an `Option`'s presence, a
-/// `Vec`'s length. A proof explores every one.
+/// `Vec`'s length. A proof explores every one. See [the module's
+/// example](crate::symbolic#examples).
 ///
 /// # Panics
 /// Outside a proof: there is nothing to pick from.
@@ -35,6 +74,7 @@ pub fn choose(among: usize) -> usize {
 
 /// Only values where `cond` holds are ones the proof is about: in a proof,
 /// a path where it is false is left out, not reported. Outside one it checks.
+/// See [the module's example](crate::symbolic#examples).
 ///
 /// # Panics
 /// Outside a proof, when `cond` is false.
@@ -45,7 +85,6 @@ pub fn assume(cond: bool) {
     }
 }
 
-/// A path where an assumption does not hold: left out of a proof, a panic outside one.
 #[track_caller]
 fn left_out() -> ! {
     match backend::current() {

@@ -3,9 +3,8 @@ use crate::dynamic::{Fault, Val};
 
 /// How a story's report writes the model's values it shows and names the
 /// steps it suggests, and how the language writes the one value the library
-/// makes that a story compares (a command id reused). Every method has a
-/// default, the Rust one: values as `{:?}`, steps by this crate's names. A
-/// binding that runs stories written in another language gives its own, so
+/// makes that a story compares (a command id reused). A binding that runs
+/// stories written in another language gives its own, so
 /// a report reads as that language's framework writes it: see
 /// [`Story::dialect`](crate::Story::dialect). What a report shows
 /// that is not one of the model's values (a Rust pattern a check matches,
@@ -97,7 +96,7 @@ pub(crate) enum Term {
     CallAs,
 }
 
-/// The Rust dialect, a story's own: every default of [`Dialect`].
+/// The Rust dialect, a story's own.
 #[derive(Debug)]
 pub(crate) struct RustDialect;
 impl Dialect for RustDialect {}

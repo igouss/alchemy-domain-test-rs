@@ -8,10 +8,9 @@ use std::fmt;
 use std::marker::PhantomData;
 use std::rc::Rc;
 
-/// A story: its steps, in upstream's vocabulary, run on a driver with
-/// [`check_on`](Self::check_on), [`outcome_on`](Self::outcome_on) or
-/// [`run_on`](Self::run_on), each run in a fresh session of it. Nothing
-/// runs until then, and one story runs on any number of drivers.
+/// A story: its steps, in upstream's vocabulary, run on a driver, each run
+/// in a fresh session of it. Nothing runs until then, and one story runs on
+/// any number of drivers.
 ///
 /// `Reach` is [`BlackBox`] until a step looks inside the model, and
 /// [`WhiteBox`](super::WhiteBox) from then on: only [`InMemory`](crate::InMemory)
@@ -27,6 +26,8 @@ use std::rc::Rc;
 /// declares a request context the story [`Carries`](crate::context::Carries). A `when` no step asserts passes when the command
 /// is accepted; one rejected fails the story, unless the next step is its
 /// `rejected`.
+///
+/// # Examples
 ///
 /// ```
 /// # use alchemy_domain_test::prelude::*;
@@ -106,8 +107,6 @@ impl<R, L, X> fmt::Debug for Story<R, L, X> {
 }
 
 impl<R, L, X> Story<R, L, X> {
-    /// The same story with steps added, typed for its reach and for what its
-    /// last step is.
     pub(super) fn then_do<Reach, Last>(
         self,
         add: impl FnOnce(DynStory) -> DynStory,
@@ -168,7 +167,7 @@ impl<R, L, X> Story<R, L, X> {
         driver.run_story(&self.steps).await.map_err(Halt::failure)
     }
 
-    /// Run the story on a driver on this thread: how it failed, if it did.
+    /// Run the story on a driver on this thread.
     ///
     /// # Errors
     /// As [`run_on`](Self::run_on).

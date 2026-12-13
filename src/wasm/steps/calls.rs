@@ -1,4 +1,4 @@
-//! Steps about calls to external operations: `Call`, `Answer` and `Returned`.
+//! Steps about calls to external operations.
 
 use super::{partial, predicate, text, value};
 use crate::dynamic::Val;

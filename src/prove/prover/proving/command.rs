@@ -15,7 +15,6 @@ use std::cell::Cell;
 use super::confirm::{Confirmed, confirm};
 use super::{Explored, FreshContexts, LATEST, Plan, Rule, checked};
 
-/// How a path through the obligation ended.
 enum Out {
     /// A state the invariants refuse: not one the proof is about.
     Pruned,
@@ -58,7 +57,6 @@ pub(crate) fn sent() -> (Str, Int) {
     (command_id, version)
 }
 
-/// What `decide` sees: the clock, how the command was sent, and the services.
 pub(crate) fn decide_cx(
     now: Timestamp,
     (command_id, version): (Str, Int),
@@ -67,8 +65,6 @@ pub(crate) fn decide_cx(
     Cx::new(now, command_id, services).at_version(version)
 }
 
-/// Fold the events into the state, each with the envelope a proof gives it,
-/// committed at `now`.
 pub(super) fn evolve_all<A: Aggregate>(
     state: A::State,
     events: &[A::Event],

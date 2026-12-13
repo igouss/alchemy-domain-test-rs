@@ -15,9 +15,7 @@ use std::time::Duration;
 use super::DriverFuture;
 use super::sealed::Drives;
 
-/// Why an app that does not control its clock fails a `clock` step.
 const NO_CLOCK: &str = "the driver does not control its clock: it cannot set it";
-/// Why an app that does not control its clock fails an `advance` step.
 const NO_ADVANCE: &str = "the driver does not control its clock: it cannot move it";
 
 /// An application under test: one value per run of a story, fresh and
@@ -48,10 +46,10 @@ const NO_ADVANCE: &str = "the driver does not control its clock: it cannot move 
 /// }
 /// ```
 ///
-/// Its methods return futures: an app that does I/O writes them as
-/// `async fn`s that await it, and one with nothing to await returns its
-/// answer at once, `fn .. -> impl Future<Output = ..> { ready(..) }`
-/// ([`std::future::ready`]). See [the module](super) for an example.
+/// Its methods are written as `async fn`s, as in [the module's
+/// example](crate::driver#examples); one with nothing to await may return its
+/// answer at once instead, `fn .. -> impl Future<Output = ..> { ready(..) }`
+/// ([`std::future::ready`]), as `clippy::unused_async_trait_impl` asks.
 pub trait App: Sized + 'static {
     /// What every run's app is started from: `()` for an app that needs nothing.
     type Config: 'static;
@@ -84,7 +82,8 @@ pub trait App: Sized + 'static {
     }
 }
 
-/// The app takes the command `C`: its reply, its rejection, or its defect.
+/// The app takes the command `C`.
+/// See [the module's example](crate::driver#examples).
 pub trait Sends<C: Command>: App {
     /// Take the command, with the services a story provided (who is sending).
     fn send(
@@ -96,7 +95,7 @@ pub trait Sends<C: Command>: App {
 
 /// The app answers the query `Q`, with the services a story provided. A
 /// paged query answers the page `page` asks for, at the app's own page
-/// sizes ([`PageOptions::request`]).
+/// sizes ([`PageOptions::request`]). See [the module's example](crate::driver#examples).
 pub trait Asks<Q: Query>: App {
     /// Answer the query its input.
     fn ask(
@@ -145,7 +144,6 @@ pub(crate) mod sealed {
     }
 }
 
-/// How an operation ended, as the erased driver says it.
 fn erased<T: Message, E: Message>(exit: Exit<T, E>) -> Exit<Val, Val> {
     match exit {
         Exit::Success(value) => Exit::Success(Val::new(value)),
@@ -154,7 +152,6 @@ fn erased<T: Message, E: Message>(exit: Exit<T, E>) -> Exit<Val, Val> {
     }
 }
 
-/// An operation that dies at once with a defect said so.
 fn died<'a>(message: String) -> DriverFuture<'a, Exit<Val, Val>> {
     Box::pin(ready(Exit::Die(Defect::new(message))))
 }
@@ -261,6 +258,7 @@ listed!(T1, T2, T3, T4, T5, T6, T7, T8, T9, T10, T11, T12);
 /// An [`App`] as a [`Driver`](super::Driver), with the configuration it starts each
 /// run's app from: each session a fresh app, each command and query sent to
 /// its impl. One the app does not list dies, naming it.
+/// See [the module's example](crate::driver#examples).
 pub struct AppDriver<A: App> {
     config: A::Config,
 }

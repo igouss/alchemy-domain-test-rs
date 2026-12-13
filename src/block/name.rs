@@ -1,5 +1,4 @@
-//! Names of a model's blocks: what every block is, named once by its type ([`Block`]), and a
-//! name, cheap to clone ([`Name`]): an aggregate's, a view's, a route's, a signal's.
+//! Names of a model's blocks: an aggregate's, a view's, a route's, a signal's.
 
 use std::borrow::Borrow;
 use std::cmp::Ordering;
@@ -14,6 +13,8 @@ use std::sync::Arc;
 /// by hand: an aggregate, a rewrite, a compaction. The derive of a block
 /// that only declares (`#[derive(View)]`, `#[derive(Policy)]`, ..) names it
 /// itself.
+///
+/// # Examples
 ///
 /// ```
 /// # use alchemy_domain_test::prelude::*;
@@ -50,8 +51,9 @@ pub use alchemy_domain_derive::Block;
 ///
 /// Every block's derive implements it, naming the block after its type, and
 /// [`#[derive(Block)]`](macro@Block) does for a block whose trait is
-/// implemented by hand. A decision is not a block of its own name: it is
-/// named after the command it decides, as upstream's is.
+/// implemented by hand, as [its example](derive@crate::Block#examples) shows.
+/// A decision is not a block of its own name: it is named after the command
+/// it decides, as upstream's is.
 pub trait Block {
     /// The block's name: its type's, unless its derive says `name = ".."`.
     const NAME: &'static str;
@@ -60,7 +62,7 @@ pub trait Block {
 /// A name, cheap to clone: a typed block's name is its `&'static str` (no
 /// allocation), a name made at run time is shared. Two names are equal when
 /// their text is, however each is held. A name crosses threads, as a report
-/// that names a rule does.
+/// that names a rule does. See [the module's example](crate::block#examples).
 #[derive(Clone)]
 pub struct Name(Repr);
 
@@ -71,13 +73,11 @@ enum Repr {
 }
 
 impl Name {
-    /// A name known when the program is written.
     #[must_use]
     pub(crate) const fn of_static(name: &'static str) -> Name {
         Name(Repr::Static(name))
     }
 
-    /// A name made at run time.
     #[must_use]
     pub(crate) fn new(name: &str) -> Name {
         Name(Repr::Shared(name.into()))

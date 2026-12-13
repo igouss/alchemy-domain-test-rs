@@ -1,8 +1,5 @@
 //! The shapes values take as they cross between the runtime and JavaScript,
-//! shared by what a handler asks for through its `Fx` and by the host: a
-//! command's receipt, a cancelled schedule's error, a rewrite's and a
-//! compaction's outcome, a saga run's status, a query's answer, and the
-//! options a call gives (services, a page, when a command is due).
+//! shared by what a handler asks for through its `Fx` and by the host.
 
 use crate::Defect;
 use crate::Timestamp;

@@ -37,7 +37,6 @@ impl ModelDef {
     }
 }
 
-/// The operations of the external systems.
 pub(super) fn read_operations(def: &JsValue) -> Result<Vec<OperationDef>, JsValue> {
     let mut operations: Vec<OperationDef> = Vec::new();
     for x in js::list(&get(def, "externals"), "externals")? {

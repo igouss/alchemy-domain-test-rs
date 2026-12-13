@@ -37,9 +37,8 @@ impl<'a> World<'a> {
 }
 
 impl Services {
-    /// These services, with one more under `name`, whatever its type
-    /// (replacing an earlier one under it): how a host whose services are
-    /// named at run time provides one.
+    /// How a host whose services are named at run time provides one, replacing an earlier one
+    /// under `name`.
     #[must_use]
     pub(crate) fn with_named(mut self, name: Name, value: Rc<dyn Any>) -> Self {
         self.insert(Key::named(name), value);

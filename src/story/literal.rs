@@ -28,7 +28,9 @@ use std::sync::Arc;
 /// `assert!` families, whose arguments are code like any other.
 ///
 /// It only rewrites: a test is `#[test] #[story]`. It goes on a fn, an impl
-/// or an inline module, and in a doc test on its `main`:
+/// or an inline module, and in a doc test on its `main`.
+///
+/// # Examples
 ///
 /// ```
 /// # use alchemy_domain_test::prelude::*;
@@ -62,17 +64,16 @@ use std::sync::Arc;
 #[cfg(feature = "derive")]
 pub use alchemy_domain_derive::story;
 
-/// A type a literal `L` in a `#[story]` can be written as: an integer
-/// literal as [`Int`], the integer types and a recorded span's
-/// [`AttributeValue`]; a float literal as `f32`, `f64` and an
-/// `AttributeValue`; a string literal as [`Str`], `String`, `&str` and the
-/// other owners of a `str`, a [`Timestamp`] (its RFC 3339 text, as its
-/// `Debug` prints it), a [`Defect`] (its message), a block's [`Name`] and an
-/// `AttributeValue`; and an array literal as an array or a `Vec`, which
-/// `Debug` prints as one, its elements each written as its own place's type.
+/// A type a literal `L` in a `#[story]` can be written as. A [`Timestamp`]
+/// is written as its RFC 3339 text, as its `Debug` prints it, and a
+/// [`Defect`] as its message; an array literal as an array or a `Vec`,
+/// which `Debug` prints as one, its elements each written as its own
+/// place's type.
 ///
 /// The literal is typed as `L`, so its range is checked there: an `Int`
 /// takes any `i64`.
+///
+/// # Examples
 ///
 /// ```
 /// # use alchemy_domain_test::prelude::*;

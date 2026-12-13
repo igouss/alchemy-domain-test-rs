@@ -47,7 +47,6 @@ pub(super) async fn run_steps(
     run.end()
 }
 
-/// What the steps of one run share.
 struct StoryRun<'a, 's> {
     rt: &'a Runtime,
     config: &'a Config,
@@ -63,7 +62,6 @@ struct StoryRun<'a, 's> {
     stream_cursors: HashMap<(Name, String), usize>,
     /// The step that committed each event, in the order of the runtime's commits.
     committed_at: Vec<usize>,
-    /// What the last command or query answered, for the steps after it to assert.
     replies: Replies,
     provided: Services,
     /// What `provide_with` computes at each `when`, by the service's type.
@@ -127,12 +125,10 @@ impl<'a> StoryRun<'a, '_> {
         }
     }
 
-    /// The model the story runs.
     fn model(&self) -> &'a ModelDef {
         &self.config.model.0
     }
 
-    /// What `find` finds in the model, or the step fails saying why it is not there.
     fn known<T>(
         &self,
         find: impl FnOnce(&'a ModelDef) -> Result<T, NotInModel>,
@@ -155,7 +151,6 @@ impl<'a> StoryRun<'a, '_> {
         }
     }
 
-    /// Let everything the step set off run.
     async fn settle(&mut self) -> Result<(), StepFailed> {
         settle(self.rt, self.scheduler, self.step).await
     }

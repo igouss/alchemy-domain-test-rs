@@ -82,7 +82,6 @@ impl Handlers {
             .collect()
     }
 
-    /// Whether its entry for `key` has the route `route`.
     pub(super) fn routes_to(&self, key: &str, route: &str) -> bool {
         let Handlers::Map(map) = self else {
             return false;

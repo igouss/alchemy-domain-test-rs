@@ -1,8 +1,6 @@
-//! The derives of a block's declaration. `#[derive(Block)]` names a block
-//! after its type; the derive of a block that only declares (`Command`,
-//! `Query`, `View`, `Projection`, `Stream`, `Policy`, `Saga`, `Signal`)
-//! names it too, and declares it as its attribute says, each type the
-//! attribute leaves out at its default.
+//! The derives of a block's declaration: each names its block after its
+//! type, and declares it as its attribute says, each type the attribute
+//! leaves out at its default.
 
 mod processes;
 mod reads;
@@ -19,14 +17,10 @@ use quote::{ToTokens, quote, quote_spanned};
 use syn::parse::Parse;
 use syn::{Attribute, Error, Generics, Ident, LitStr, Result, Token, Type, parenthesized};
 
-/// `Block`: named by its type, unless `#[block(name = "..")]` says.
 pub(crate) fn block(input: TokenStream) -> TokenStream {
     declaration(input, "Block", "block", &["name"], |_| Ok(TokenStream::new()))
 }
 
-/// The derive `derive` on a struct or an enum: the `Block` it is, named as
-/// `#[{attribute}(..)]` says (of the `keys` it takes), and what `declare`
-/// writes from what the attribute says.
 fn declaration(
     input: TokenStream,
     derive_name: &str,
@@ -49,7 +43,6 @@ fn declaration(
     )
 }
 
-/// `impl Block` for the type, named `name`, every type parameter bound by `bound`.
 fn named_block(
     ident: &Ident,
     generics: &Generics,
@@ -60,7 +53,6 @@ fn named_block(
     quote!(#header { const NAME: &'static str = #name; })
 }
 
-/// The type a declaration's derive is on, and what its attribute says.
 struct Declaring<'a> {
     ident: &'a Ident,
     generics: &'a Generics,
@@ -68,7 +60,6 @@ struct Declaring<'a> {
 }
 
 impl Declaring<'_> {
-    /// `impl<..> {trait_path} for Name<..>`, every type parameter `'static`.
     fn header(&self, trait_path: &TokenStream) -> TokenStream {
         header(self.ident, self.generics, trait_path, &quote!('static))
     }
@@ -79,7 +70,6 @@ impl Declaring<'_> {
 struct Declared {
     name: Option<LitStr>,
     types: Vec<(String, Type)>,
-    /// The lists of types: `sources(A, B)`, `rewrites(A)`, `writes(Card)`.
     lists: Vec<Listed>,
     /// What a query waits for: `projection`, `view` or `stream`, and which.
     waits: Vec<(Ident, Type)>,
@@ -90,9 +80,8 @@ impl Declared {
         self.types.iter().find(|(given, _)| given == key).map(|(_, ty)| ty)
     }
 
-    /// The list given to `key`, as the tuple its block declares, spanned
-    /// where the attribute writes it, which a refusal of the list points at:
-    /// `(A, B,)`, or `()` when it gives none.
+    /// Spanned where the attribute writes the list, which a refusal of the
+    /// list points at.
     fn tuple(&self, key: &str) -> TokenStream {
         let Some(Listed { span, types, .. }) = self.lists.iter().find(|list| list.key == key)
         else {
@@ -110,13 +99,11 @@ impl Declared {
         self.ty(key).map_or(infallible, ToTokens::to_token_stream)
     }
 
-    /// The name it gives, or the type's.
     fn name(&self, ident: &Ident) -> TokenStream {
         self.name.as_ref().map_or_else(|| named(ident).to_token_stream(), ToTokens::to_token_stream)
     }
 }
 
-/// A list of types an attribute gives `key`, and where it writes it: `(A, B)`.
 struct Listed {
     key: String,
     span: Span,
@@ -138,7 +125,6 @@ fn typed(key: &str, ty: Type) -> Result<Type> {
     }
 }
 
-/// `Infallible` or `!`, by any path: the rejection nothing is.
 fn is_infallible(ty: &Type) -> bool {
     match ty {
         Type::Never(_) => true,
@@ -148,14 +134,11 @@ fn is_infallible(ty: &Type) -> bool {
     }
 }
 
-/// The keys whose value is a list of types, `sources(A, B)`.
 const LISTS: [&str; 3] = ["sources", "rewrites", "writes"];
 
-/// The most types a list holds: the longest tuple its block's trait takes.
+/// The longest tuple a block's trait takes.
 const LONGEST: usize = 12;
 
-/// What every `#[{attribute}(..)]` among `attrs` says, of the `keys` it
-/// takes: `name = ".."`, a list (`sources(A, B)`), `waits(view = V)`, or a type.
 fn declared(attrs: &[Attribute], attribute: &str, keys: &[&str]) -> Result<Declared> {
     let mut declared = Declared::default();
     let mut given: Vec<String> = Vec::new();

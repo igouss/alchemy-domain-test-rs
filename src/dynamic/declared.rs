@@ -23,12 +23,10 @@ pub(crate) enum Tags {
 }
 
 impl Tags {
-    /// No tag.
     pub(crate) fn none() -> Tags {
         Tags::Only(BTreeSet::new())
     }
 
-    /// The tags either holds.
     #[must_use]
     pub(crate) fn or(&self, other: &Tags) -> Tags {
         match (self, other) {
@@ -37,12 +35,10 @@ impl Tags {
         }
     }
 
-    /// Exactly `tags`.
     pub(crate) fn of<N: Into<Name>>(tags: impl IntoIterator<Item = N>) -> Tags {
         Tags::Only(tags.into_iter().map(Into::into).collect())
     }
 
-    /// Whether it holds `tag`.
     pub(crate) fn holds(&self, tag: &str) -> bool {
         match self {
             Tags::Any => true,
@@ -50,7 +46,6 @@ impl Tags {
         }
     }
 
-    /// The tags both hold.
     #[must_use]
     pub(crate) fn and(&self, other: &Tags) -> Tags {
         match (self, other) {
@@ -67,15 +62,12 @@ impl Tags {
         }
     }
 
-    /// Whether it holds no tag.
     pub(crate) fn is_empty(&self) -> bool {
         matches!(self, Tags::Only(tags) if tags.is_empty())
     }
 }
 
-/// The events a command records and the rejections it refuses with, as it
-/// declares them (each `Any` when it does not), and the request contexts
-/// it is sent with (none when it declares none).
+/// What a command declares.
 #[derive(Clone, Default)]
 pub(crate) struct Declares {
     pub(crate) events: Tags,
@@ -101,7 +93,6 @@ impl Declares {
         }
     }
 
-    /// Whether `command` (decided by `decider`) declares `rejection`.
     pub(crate) fn rejection(
         &self,
         decider: &Name,
@@ -111,7 +102,6 @@ impl Declares {
         Self::judge(&self.rejects, decider, command, rejection, Listed::Rejects)
     }
 
-    /// Whether `command` (decided by `decider`) declares `event`.
     pub(crate) fn event(
         &self,
         decider: &Name,

@@ -13,7 +13,6 @@ use super::runs::{DriverRuns, Shown};
 /// keeps (it never dies; with a reference, it conforms and the reference never dies).
 pub(super) type Property = (Option<RuleId>, RuleKind);
 
-/// What a search did: each property, with the breach kept for it.
 pub(super) fn report<D: Driver, R: Driver>(
     properties: &[Property],
     mut tally: Tally<DriverRuns<'_, D, R>>,
@@ -48,13 +47,10 @@ pub(super) fn report<D: Driver, R: Driver>(
     }
 }
 
-/// How the system is not verified, one line each: each property a sequence
-/// breaks, with its story, then what of the check was left undone.
 pub(super) fn failures(report: &Report, undone: Vec<String>) -> Vec<String> {
     (report.rules().iter()).flat_map(breached).chain(undone).collect()
 }
 
-/// A property broken, and the story that breaks it, as a failure says it.
 fn breached(rule: &Rule) -> Vec<String> {
     let Some(breach) = rule.breach() else { return Vec::new() };
     let mut lines = vec![format!("{} is broken: {}", rule.title(), breach.detail())];

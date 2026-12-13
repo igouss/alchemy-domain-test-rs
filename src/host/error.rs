@@ -16,6 +16,7 @@ use std::fmt;
 /// policy's reaction, a scheduled command or a projection's handler that
 /// died, or a view or projection that broke its declaration. The host goes
 /// on; its embedder reads them with [`failures`](super::Host::failures).
+/// See [the module's example](crate::host#examples).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Failure(pub(crate) runtime::Failure);
 
@@ -31,6 +32,7 @@ impl std::error::Error for Failure {}
 /// command's, a query's, a read's or a saga's rejection), or what went wrong
 /// in the host. An operation that nothing refuses fails with `HostError`,
 /// whose `R` is [`Infallible`]: no `Rejected` arm is needed to match it.
+/// See [the module's example](crate::host#examples).
 #[derive(Clone, Debug)]
 #[non_exhaustive]
 pub enum HostError<R = Infallible> {
@@ -105,7 +107,6 @@ impl<R> HostError<R> {
         self.or_rejected(|rejection| HostError::Rejected(f(rejection)))
     }
 
-    /// The same error, or for its rejection the error `f` makes of it.
     pub(crate) fn or_rejected<S>(self, f: impl FnOnce(R) -> HostError<S>) -> HostError<S> {
         match self {
             HostError::Rejected(rejection) => f(rejection),
@@ -167,7 +168,6 @@ impl<R: fmt::Debug> fmt::Display for HostError<R> {
 impl<R: fmt::Debug> std::error::Error for HostError<R> {}
 
 impl Unbuilt {
-    /// The host error it is.
     pub(crate) fn host<R>(self) -> HostError<R> {
         match self {
             Unbuilt::Faulted(fault) => HostError::Faulted(fault),
@@ -177,7 +177,6 @@ impl Unbuilt {
 }
 
 impl Unsettled {
-    /// The host error it is.
     pub(crate) fn host<R>(self) -> HostError<R> {
         match self {
             Unsettled::Faulted(fault) => HostError::Faulted(fault),

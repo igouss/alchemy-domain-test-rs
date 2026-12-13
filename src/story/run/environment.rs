@@ -1,5 +1,5 @@
-//! The steps that set what the model runs in: the clock (`clock`,
-//! `advance`), the vault (`shred`) and services (`provide`).
+//! The steps that set what the model runs in: the clock, the vault and
+//! services.
 
 use crate::Timestamp;
 use crate::block::Name;

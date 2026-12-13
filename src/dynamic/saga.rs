@@ -39,7 +39,6 @@ impl std::fmt::Debug for SagaSpec {
 }
 
 impl SagaSpec {
-    /// A saga named `name`, whose handler each run builds with `build`.
     pub(crate) fn new(
         name: impl Into<Name>,
         build: impl Fn(&mut Resources) -> Result<SagaHandler, Fault> + 'static,
@@ -104,7 +103,6 @@ pub(crate) struct OperationKey {
 }
 
 impl OperationKey {
-    /// The key of the typed operation `O`.
     pub(crate) fn of<O: Operation>() -> OperationKey {
         let (system, name) = (Name::of_static(O::SYSTEM), Name::of_static(O::NAME));
         OperationKey { system, name, ty: Some(TypeId::of::<O>()) }
@@ -130,8 +128,7 @@ impl Hash for OperationKey {
     }
 }
 
-/// An external operation as a call names it: what a story stubs or adapts
-/// it by, its system and name, and how a step of a story names it.
+/// An external operation as a call names it.
 #[derive(Clone, Debug)]
 pub(crate) struct OperationRef {
     pub(crate) key: OperationKey,

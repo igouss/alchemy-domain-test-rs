@@ -15,7 +15,6 @@ trait Erased: Any + fmt::Debug {
     fn tag(&self) -> &str;
     fn as_any(&self) -> &dyn Any;
     fn as_any_mut(&mut self) -> &mut dyn Any;
-    /// A copy of its own.
     fn clone_rc(&self) -> Rc<dyn Erased>;
     /// A copy of its own with every value still plain sealed ([`Message::seal`]).
     fn sealed(&self, seal: &mut Seal) -> Rc<dyn Erased>;
@@ -81,7 +80,6 @@ impl Val {
         self.as_any().is::<T>()
     }
 
-    /// The value, erased to `Any`.
     pub(crate) fn as_any(&self) -> &dyn Any {
         self.0.as_any()
     }

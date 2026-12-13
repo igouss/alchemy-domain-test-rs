@@ -1,12 +1,11 @@
-//! How a problem names the blocks it is about: what decides a command, a
-//! kind of block, what takes a source's events, a block on an aggregate,
-//! and a source that is missing.
+//! How a problem names the blocks it is about.
 
 use crate::block::Name;
 use std::fmt;
 
-/// What decides a command: an aggregate, or a decision, by name. Shown as
-/// upstream's `ImplementedTwice` names it: `Account`, `the decision Deposit`.
+/// What decides a command, shown as upstream's `ImplementedTwice` names it:
+/// `Account`, `the decision Deposit`.
+/// See [the module's example](crate::model#examples).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Decider {
     /// An aggregate that lists the command, by its name.
@@ -25,6 +24,7 @@ impl fmt::Display for Decider {
 }
 
 /// A kind of block of a model, as a problem names it.
+/// See [the module's example](crate::model#examples).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BlockKind {
     /// An aggregate, which decides commands.
@@ -51,7 +51,6 @@ pub enum BlockKind {
 }
 
 impl BlockKind {
-    /// How "two ... are named" names several of it.
     pub(super) fn several(self) -> &'static str {
         match self {
             BlockKind::Aggregate => "aggregates",
@@ -67,7 +66,6 @@ impl BlockKind {
         }
     }
 
-    /// The article before it: `an aggregate`, `a view`.
     pub(super) fn article(self) -> &'static str {
         match self {
             BlockKind::Aggregate => "an",
@@ -76,7 +74,6 @@ impl BlockKind {
     }
 }
 
-/// One of it, as a problem names it: `aggregate`, `view`.
 impl fmt::Display for BlockKind {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
@@ -94,8 +91,7 @@ impl fmt::Display for BlockKind {
     }
 }
 
-/// What takes a source's events: a view folds them, a policy reacts to
-/// them, a projection consumes them.
+/// What takes a source's events. See [the module's example](crate::model#examples).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Consumer {
     /// A view, by its name: it folds the events.
@@ -107,7 +103,6 @@ pub enum Consumer {
 }
 
 impl Consumer {
-    /// What it does with a source.
     pub(super) fn verb(&self) -> &'static str {
         match self {
             Consumer::View(_) => "folds",
@@ -117,7 +112,6 @@ impl Consumer {
     }
 }
 
-/// `the view AccountSummary`.
 impl fmt::Display for Consumer {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -128,8 +122,8 @@ impl fmt::Display for Consumer {
     }
 }
 
-/// A block that names one of the model's aggregates: a decision reads it, a
-/// rewrite rewrites it, a compaction compacts it, a relation relates it.
+/// A block that names one of the model's aggregates.
+/// See [the module's example](crate::model#examples).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum OnAggregate {
     /// A decision, by its name: it reads the aggregate.
@@ -142,7 +136,6 @@ pub enum OnAggregate {
     Relation(Name),
 }
 
-/// `the decision Transfer reads`.
 impl fmt::Display for OnAggregate {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -155,6 +148,7 @@ impl fmt::Display for OnAggregate {
 }
 
 /// Why a source a block lists is not one of the model's.
+/// See [the module's example](crate::model#examples).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum MissingSource {
     /// No aggregate of the model has its name.

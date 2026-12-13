@@ -6,6 +6,7 @@ mod api;
 mod cases;
 mod derived;
 mod docs;
+mod examples;
 mod expected;
 mod gates;
 mod not_ported;

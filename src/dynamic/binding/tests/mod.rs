@@ -208,7 +208,6 @@ fn totalling() -> ViewSourceSpec {
     )
 }
 
-/// Run a host until it is idle.
 fn settle(host: &crate::host::Host) {
     crate::host::block_on(host.settle()).unwrap();
 }

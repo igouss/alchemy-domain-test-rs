@@ -37,7 +37,6 @@ impl RunTelemetry {
         self.instruments.continuing.as_ref()
     }
 
-    /// Whether spans are recorded.
     pub(crate) fn traces(&self) -> bool {
         self.instruments.tracer.is_some()
     }
@@ -104,7 +103,6 @@ impl RunTelemetry {
         }
     }
 
-    /// Whether the run was dropped.
     pub(crate) fn closed(&self) -> bool {
         self.closed.get()
     }

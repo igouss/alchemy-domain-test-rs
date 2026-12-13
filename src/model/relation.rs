@@ -9,7 +9,8 @@ use crate::block::Name;
 use crate::dynamic::Related;
 use std::any::TypeId;
 
-/// One instance a typed relation is given: which one, and its state.
+/// One instance a typed relation is given.
+/// See [the module's example](crate::model#examples).
 #[derive(Debug)]
 pub struct Instance<'a, A: Aggregate> {
     /// Which instance: `A::at(id)`.
@@ -25,7 +26,6 @@ impl<'a, A: Aggregate> Instance<'a, A> {
         self.at.id()
     }
 
-    /// The instance a relation is given, when its state is `A`'s.
     fn of(related: &Related<'a>) -> Option<Instance<'a, A>> {
         Some(Instance {
             at: Ref::new(related.id),

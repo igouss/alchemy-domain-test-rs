@@ -1,5 +1,3 @@
-//! What a `decide` sees besides the state and the command.
-
 use crate::Timestamp;
 use crate::context::{Context, ContextKey};
 use crate::model::Services;
@@ -11,14 +9,13 @@ use std::fmt;
 /// `DecideContext`, Aggregate.ts and Decision.ts): the clock, how the
 /// command was sent, and the request contexts `X` it declares
 /// ([`Command::Context`](crate::Command::Context)), as [`context`](Self::context) reads them.
+/// See [the context module's example](crate::context#examples).
 pub struct Cx<'a, X: Context = ()> {
     now: Timestamp,
     command_id: Str,
-    /// The instance's version before the command, for an aggregate's `decide`.
     version: Option<Int>,
     pub(super) services: &'a Services,
     context: X::Ref<'a>,
-    /// The decide span, when the run records one.
     span: Option<&'a ActiveSpan>,
 }
 
@@ -33,8 +30,7 @@ impl<X: Context> fmt::Debug for Cx<'_, X> {
 }
 
 impl<'a> Cx<'a> {
-    /// A context to call `decide` with outside a model, for the command
-    /// sent under `command_id` with `services`: in a unit test of a handler,
+    /// A context to call `decide` with outside a model: in a unit test of a handler,
     /// or a prover. Its annotations go nowhere. A command that declares
     /// request contexts reads them from `services` once it is
     /// [`declaring`](Self::declaring) them; an aggregate's `decide` sees its

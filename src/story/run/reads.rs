@@ -1,6 +1,4 @@
-//! The steps that read what the model holds: `state`, `view`, `emitted`,
-//! `query`, `holds`, `streamed` and `resource`; and a client's `read`
-//! and `peek`, judged.
+//! The steps that read what the model holds, and a client's reads, judged.
 
 use crate::driver::DriverFuture;
 use crate::dynamic::{Key, StreamSpec, Val};
@@ -81,7 +79,6 @@ impl StoryRun<'_, '_> {
         Ok(())
     }
 
-    /// Ask the run's own query its input.
     pub(super) fn query(&mut self, step: &QueryStep, fail: impl Fail) -> Result<(), StepFailed> {
         let QueryStep { query, input, expect, carried, .. } = step;
         let page = step.page.clone().unwrap_or_default();

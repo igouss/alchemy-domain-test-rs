@@ -14,7 +14,6 @@ use crate::time::ClockAt;
 use super::script::written_lines;
 use super::{Expecting, QueryStep, Step};
 
-/// The story, one step a line: `Story::new()` and its steps.
 pub(super) fn render(steps: &[Step], dialect: &dyn Dialect) -> String {
     let written = Written { dialect };
     let mut lines = Vec::new();
@@ -34,13 +33,11 @@ fn is_rejection(step: &Step, next: &Step) -> bool {
     matches!((step, next), (Step::When { command_id: None, .. }, Step::Rejected { .. }))
 }
 
-/// How a story's values are written: as the dialect shows them.
 struct Written<'a> {
     dialect: &'a dyn Dialect,
 }
 
 impl Written<'_> {
-    /// A value, as the story writes it.
     fn value(&self, value: &Val) -> String {
         self.dialect.show(value)
     }
@@ -97,7 +94,6 @@ impl Written<'_> {
         })
     }
 
-    /// A query step, each value as the story writes it.
     fn asked(&self, step: &QueryStep) -> ScriptStep {
         let expected = |check: &Check| check.shows_expected().then(|| check.show(self.dialect));
         ScriptStep::Query {

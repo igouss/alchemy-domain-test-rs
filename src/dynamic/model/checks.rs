@@ -1,5 +1,4 @@
-//! The checks of the whole model, once every block is hosted: what a block
-//! names that is not the model's, names two blocks share, and cycles of views.
+//! The checks of the whole model, once every block is hosted.
 
 use crate::block::{Name, Origin};
 use crate::definition::{Consumer, DefinitionProblem, MissingSource, OnAggregate};
@@ -8,7 +7,6 @@ use crate::model::ModelDef;
 use std::any::TypeId;
 use std::collections::BTreeSet;
 
-/// The checks of the whole model, once every block is hosted.
 impl ModelDef {
     /// Each name two of the blocks the model calls by name share (upstream's
     /// `DuplicateName`, Kernel.ts): a view named like an aggregate (their

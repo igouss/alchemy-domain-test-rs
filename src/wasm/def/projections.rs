@@ -6,8 +6,7 @@ use crate::wasm::js::{self, get, invalid};
 use js_sys::Function;
 use wasm_bindgen::JsValue;
 
-/// A projection: its sources, the events it consumes, how inputs are keyed,
-/// the streams it writes, and its handler.
+/// A projection.
 pub(crate) struct ProjectionDef {
     pub name: Name,
     pub from: Vec<Origin>,
@@ -40,7 +39,6 @@ pub(super) fn read_streams(def: &JsValue) -> Result<Vec<StreamDef>, JsValue> {
     Ok(streams)
 }
 
-/// The projections, and the streams each writes.
 pub(super) fn read_projections(
     def: &JsValue,
     sources: &Sources,

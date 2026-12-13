@@ -8,15 +8,12 @@ use crate::dynamic::Val;
 
 use super::{Dialect, Outcome, QueryExpect, ReadExpect, StepFailed, summarize};
 
-/// A query a step asked, and how it answered.
 pub(crate) struct QueryAnswer<'a> {
     /// What was asked, as a rejection no step asserts names it: `the query AccountTotal`.
     pub what: String,
-    /// The query's name.
     pub query: &'a str,
     pub input: &'a Val,
     pub answer: Exit<Val, Val>,
-    /// What the step expects of it.
     pub expect: &'a QueryExpect,
 }
 
@@ -32,7 +29,7 @@ pub(crate) struct ReadAnswer<'a> {
     pub expect: &'a ReadExpect,
 }
 
-/// A rejection no step asserted yet: its step, the rejection, and who rejected it.
+/// A rejection no step asserted yet.
 struct Unasserted {
     step: usize,
     rejection: Val,

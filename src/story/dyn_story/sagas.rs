@@ -1,4 +1,4 @@
-//! A dynamic story's steps about sagas: `start`, `signal` and `saga`.
+//! A dynamic story's steps about sagas.
 
 use crate::block::Name;
 use crate::dynamic::{Key, Val};

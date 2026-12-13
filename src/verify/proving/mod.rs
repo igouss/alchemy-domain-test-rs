@@ -25,6 +25,7 @@ use super::report::Ran;
 /// dying (an overflow, say) from a state the invariants allow, on inputs the
 /// real code confirms. A death a sequence the search runs reaches fails the
 /// verification whatever this says: the model's code never dies is broken.
+/// See [`Prove`'s example](crate::prove::Prove#examples).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Deaths {
     /// Shown in the report, with its counterexample as story steps, and not
@@ -44,13 +45,11 @@ pub(in crate::verify) struct Provers {
 }
 
 impl Provers {
-    /// None yet, and a death one finds shown.
     pub(in crate::verify) fn none() -> Provers {
         Provers { provers: Vec::new(), deaths: Deaths::Shown }
     }
 }
 
-/// What each prover said, per aggregate.
 #[derive(Clone, Debug)]
 pub(in crate::verify) struct Proofs(Vec<Proof>);
 
@@ -108,8 +107,7 @@ pub(in crate::verify) fn prove(provers: &Provers) -> (Proofs, Vec<Action>, Vec<S
     (Proofs(proofs), counterexamples, undone)
 }
 
-/// What of the check the proofs leave undone: a proof of what is not an aggregate of the model,
-/// a command no state lets record an event, and with [`Deaths::Fail`], each command that dies.
+/// What of the check the proofs leave undone.
 pub(in crate::verify) fn undone(
     provers: &Provers,
     proofs: &Proofs,
@@ -141,7 +139,6 @@ pub(in crate::verify) fn undone(
     undone
 }
 
-/// Each command a prover found dying, with its counterexample as a story, as a report shows it.
 pub(in crate::verify) fn deaths(proofs: &Proofs) -> Vec<String> {
     let mut lines = Vec::new();
     for proof in &proofs.0 {

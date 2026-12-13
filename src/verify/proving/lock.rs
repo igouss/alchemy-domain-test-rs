@@ -5,7 +5,6 @@ use super::{Comparison, Meaning, Provers};
 use crate::verify::RuleId;
 use std::collections::BTreeMap;
 
-/// A rule a prover reads: which prover, the rule's name, and what it means.
 pub(in crate::verify) struct Reader {
     prover: usize,
     rule: &'static str,
@@ -13,13 +12,10 @@ pub(in crate::verify) struct Reader {
 }
 
 impl Reader {
-    /// What the rule means now.
     pub(in crate::verify) fn meaning(&self) -> &str {
         &self.meaning
     }
 
-    /// Whether the rule, named `name` and locked in `short` with the meaning `locked`, says as
-    /// much now: why not, as the lock's failure says it.
     pub(in crate::verify) fn holds_to(
         &self,
         provers: &Provers,

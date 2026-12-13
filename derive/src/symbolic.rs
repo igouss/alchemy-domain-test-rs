@@ -11,8 +11,6 @@ use syn::{
     Token,
 };
 
-/// `Symbolic`: a struct's fields fresh, an enum's variants each explored;
-/// or the errors that say why not.
 pub(crate) fn symbolic(input: TokenStream) -> TokenStream {
     derive(input, "Symbolic", of_struct, of_enum)
 }
@@ -75,20 +73,15 @@ fn assume() -> TokenStream {
     quote!(::alchemy_domain_test::symbolic::assume)
 }
 
-/// No `#[symbolic(..)]` among `attrs`: it keeps a field, not a type or a variant.
 fn on_fields_only<'a>(attrs: impl IntoIterator<Item = &'a Attribute>) -> Result<()> {
     absent(attrs, "symbolic", "#[symbolic(..)] goes on a field")
 }
 
-/// A struct's or a variant's fields: the pattern that binds each to its
-/// local (and builds the value from them), and each field with its local
-/// and what its `#[symbolic(..)]` keeps it to.
 struct Body<'a> {
     pattern: TokenStream,
     fields: Vec<(&'a Field, Ident, Kept)>,
 }
 
-/// What a field's `#[symbolic(..)]` keeps it to.
 enum Kept {
     Any,
     InRange(Expr),
@@ -106,8 +99,7 @@ impl<'a> Body<'a> {
         Ok(Body { pattern, fields })
     }
 
-    /// Each field fresh, in order, and assumed in its range as it is made;
-    /// then the value. Each symbol is named `prefix` (with `{}` for the
+    /// Each symbol is named `prefix` (with `{}` for the
     /// value's name), then `.` and the field's name or index.
     fn fresh(&self, prefix: &str) -> TokenStream {
         let symbolic = symbolic_trait();
@@ -133,8 +125,6 @@ impl<'a> Body<'a> {
         quote!(#(#made)* #pattern)
     }
 
-    /// Whether each field, bound to its local, is what `fresh` makes: in
-    /// its range, at its default, and allowed by its own type.
     fn allowed(&self) -> TokenStream {
         let symbolic = symbolic_trait();
         let mut checks = self.fields.iter().map(|(field, local, kept)| {

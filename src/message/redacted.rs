@@ -1,5 +1,3 @@
-//! Values a report never prints.
-
 use crate::Message;
 use crate::vault::Seal;
 use std::fmt::Debug;
@@ -9,6 +7,19 @@ use std::fmt::Debug;
 /// (an event with the wrong redacted field fails its `then`). Wrap personal
 /// or secret fields of events, commands and states in it. A redacted message
 /// keeps its tag: a variant's name is not what it holds.
+///
+/// # Examples
+///
+/// ```
+/// use alchemy_domain_test::prelude::*;
+///
+/// #[derive(Clone, Debug, PartialEq, Message)]
+/// struct OpenAccount { owner: String, tax_id: Redacted<String> }
+///
+/// let open = OpenAccount { owner: "sam".into(), tax_id: Redacted::new("tax-sam".into()) };
+/// assert_eq!(format!("{open:?}"), r#"OpenAccount { owner: "sam", tax_id: <redacted> }"#);
+/// assert_ne!(open.tax_id, Redacted::new("tax-kim".into()));
+/// ```
 #[derive(Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Redacted<T>(T);
 

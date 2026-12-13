@@ -69,8 +69,8 @@ pub(crate) async fn interrupt<T>(rt: &Shared) -> T {
     }
 }
 
-/// What a policy or a saga acts through: it sends commands, calls external
-/// systems, reads the model, starts sagas and waits. Cheap to clone.
+/// What a policy or a saga acts through. Cheap to clone. See
+/// [`Policy`'s example](trait@crate::Policy#examples).
 ///
 /// # Panics
 /// They act only inside the run of the policy or saga the model handed them
@@ -82,9 +82,7 @@ pub struct Effects {
     pub(super) services: Services,
     pub(super) id_base: Rc<str>,
     pub(super) sent: Rc<Cell<u32>>,
-    /// The saga run it belongs to, if any.
     pub(super) run: Option<Rc<ActiveRun>>,
-    /// The span and the flow it acts in.
     pub(super) within: Within,
 }
 
@@ -160,7 +158,6 @@ impl Effects {
         self.within.correlation.clone().unwrap_or_else(|| command_id.into())
     }
 
-    /// How a command it sends now is sent.
     fn meta(&self, command_id: &str) -> SendMeta {
         SendMeta::new(command_id, self.within.correlation.as_deref(), self.parent().cloned())
     }
@@ -169,7 +166,6 @@ impl Effects {
         &self.rt
     }
 
-    /// The model the run runs.
     pub(crate) fn model(&self) -> &ModelDef {
         &self.rt.setup.model
     }
@@ -180,7 +176,6 @@ impl Effects {
         self.rt.now().into()
     }
 
-    /// The services the commands sent through these effects are given.
     pub(crate) fn services(&self) -> &Services {
         &self.services
     }

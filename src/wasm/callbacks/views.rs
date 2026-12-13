@@ -1,4 +1,4 @@
-//! A view's callbacks: its keys, `evolve` and `emit`.
+//! A view's callbacks.
 
 use super::keys::{Keyed, routed_keys};
 use super::{snapshot, source_of, threw};
@@ -11,7 +11,7 @@ use crate::wasm::value::JsVal;
 use js_sys::{Array, Reflect};
 use wasm_bindgen::JsValue;
 
-/// One event as a view folds it into one key: the stream it came from, and the key and route.
+/// One event as a view folds it into one key.
 pub(crate) struct Folding<'a> {
     pub source: &'a StreamRef,
     pub key: &'a str,

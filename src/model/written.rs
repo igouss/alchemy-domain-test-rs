@@ -1,12 +1,9 @@
-//! A rule as it is written: [`rule!`](crate::rule) keeps a closure's text beside it, for a lock
-//! to keep (upstream's lock keeps each rule's source).
-
 use std::borrow::Cow;
 
 /// A rule as it is written: the closure, and its text. A lock keeps the
 /// text, and a rule whose text changed fails against it.
 /// [`rule!`](crate::rule) makes one of a closure; a model defined at run
-/// time gives the text of its own function.
+/// time gives the text of its own function. See [`rule!`'s example](crate::rule#examples).
 #[derive(Clone, Debug)]
 pub struct Written<F> {
     pub(crate) source: Cow<'static, str>,
@@ -25,7 +22,6 @@ impl<F> Written<F> {
         &self.source
     }
 
-    /// The same text, over what `wrap` makes of the closure.
     pub(crate) fn map<G>(self, wrap: impl FnOnce(F) -> G) -> Written<G> {
         Written { source: self.source, holds: wrap(self.holds) }
     }
@@ -36,6 +32,8 @@ impl<F> Written<F> {
 /// (`Invariant::new("NeverOverdrawn", rule!(|account| ..))`, `Transition::new`) and a
 /// decision's (`DecisionTransition::new`). It takes only a closure: a function's name is
 /// not what it says, so a lock could not keep it.
+///
+/// # Examples
 ///
 /// ```
 /// # use alchemy_domain_test::prelude::*;

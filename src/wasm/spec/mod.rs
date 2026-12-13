@@ -29,7 +29,6 @@ use crate::wasm::def::ModelDef;
 use crate::wasm::value::{JsVal, js_of};
 use std::rc::Rc;
 
-/// The model a definition describes.
 pub(crate) fn model(def: &Rc<ModelDef>) -> ModelSpec {
     let mut spec = ModelSpec::new(def.name.clone());
     for at in 0..def.aggregates.len() {

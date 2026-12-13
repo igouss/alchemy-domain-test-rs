@@ -17,7 +17,6 @@ pub(crate) enum Ending {
 }
 
 impl Ending {
-    /// Whether a call that ended with `actual` ended so.
     pub(in crate::story) fn matches(&self, actual: &Exit<Val, Val>) -> bool {
         match (self, actual) {
             (Ending::Returned(e), Exit::Success(a)) | (Ending::Failed(e), Exit::Failure(a)) => {
@@ -39,7 +38,6 @@ impl Op {
     pub(in crate::story) fn of<O: Operation>(tag: Option<&str>) -> Op {
         Op::to(operation_ref::<O>(), tag)
     }
-    /// A call to `operation`, named `tag` if a step names it.
     pub(in crate::story) fn to(operation: OperationRef, tag: Option<&str>) -> Op {
         Op { operation, tag: tag.map(str::to_string) }
     }
@@ -140,7 +138,6 @@ pub(in crate::story) fn named<T>(calls: &[Call<T>], tag: &str) -> bool {
     calls.iter().any(|call| call.tag.as_deref() == Some(tag))
 }
 
-/// Calls, on one line of a failure.
 pub(in crate::story) fn shown<T>(dialect: &dyn Dialect, calls: &[Call<T>]) -> String {
     let shown: Vec<String> =
         calls.iter().map(|call| call.shown(&|args| dialect.show(args))).collect();

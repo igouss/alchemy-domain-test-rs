@@ -36,8 +36,6 @@ impl Sort {
     }
 }
 
-/// The term a symbolic value stands for: its place among the run's terms
-/// of its sort (`Run::bvs` or `Run::strs`).
 pub(super) fn term<T: Clone>(
     handle: Handle,
     at: &'static Location<'static>,
@@ -51,7 +49,6 @@ pub(super) fn term<T: Clone>(
     }
 }
 
-/// Keep a bit-vector, for an `Int` to stand for.
 pub(super) fn push_bv(bv: BV) -> Handle {
     with_run(|run| run.push_bv(bv))
 }
@@ -67,7 +64,6 @@ impl Run {
         self.handle(self.strs.len() - 1)
     }
 
-    /// The handle of a term at `index` among this run's of its sort.
     fn handle(&self, index: usize) -> Handle {
         let Ok(index) = u32::try_from(index) else {
             unsupported("a path with 2^32 terms of one sort", None)
@@ -77,7 +73,6 @@ impl Run {
 }
 
 impl Run {
-    /// A variable's name: the value's path, made unique within the run.
     fn name(&mut self, name: &str, sort: Sort) -> String {
         let mut unique = name.to_string();
         let mut n = 1;
@@ -90,7 +85,6 @@ impl Run {
     }
 }
 
-/// A fresh variable: a new constant, or, while a counterexample is built, the model's value of it.
 pub(super) fn fresh_bv(name: &str) -> Known<i64> {
     with_run(|run| {
         let name = run.name(name, Sort::Bv);

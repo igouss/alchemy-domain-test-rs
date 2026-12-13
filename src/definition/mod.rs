@@ -9,7 +9,7 @@ use crate::block::{Name, Origin};
 use std::fmt;
 
 /// A block an entry point (a step, a send, a decision's read) names that
-/// the model does not have.
+/// the model does not have. See [the module's example](crate::model#examples).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum NotInModel {
     /// The model has no block of that kind and name.
@@ -59,7 +59,7 @@ impl fmt::Display for NotInModel {
 
 impl std::error::Error for NotInModel {}
 
-/// One problem in a model's declaration.
+/// One problem in a model's declaration. See [the module's example](crate::model#examples).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum DefinitionProblem {
     /// The model's name is empty.
@@ -310,7 +310,8 @@ impl fmt::Display for DefinitionProblem {
     }
 }
 
-/// Every problem in a model's declaration.
+/// Every problem in a model's declaration. See [the model module's
+/// example](crate::model#examples).
 #[derive(Clone, Debug)]
 pub struct DefinitionError {
     /// The name of the model refused.

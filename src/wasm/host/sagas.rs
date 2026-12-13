@@ -1,5 +1,4 @@
-//! Saga runs through a host: start one, read where it is, wait for its
-//! result, signal it.
+//! Saga runs through a host.
 
 use super::{JsHost, parent_span};
 use crate::block::Name;

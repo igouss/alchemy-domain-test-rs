@@ -1,7 +1,5 @@
-//! Commands: a request to change something, decided by the aggregate that
-//! lists it among its [`Commands`](crate::Aggregate::Commands), or by a
-//! [`Decision`](crate::decision::Decision) the model hosts. The model keeps one
-//! decider per command type, and the runtime sends a command to it.
+//! Commands, and what deciding one answers. The model keeps one decider per command type, and
+//! the runtime sends a command to it.
 
 use super::list::{CommandList, EachCommand};
 use crate::Block;
@@ -18,6 +16,8 @@ use std::any::TypeId;
 /// name, or the tag `#[message(tag = "..")]` gives), so its name (its
 /// [`Block`]) and its tag are one; its context, rejection and reply as `#[command(..)]` says,
 /// each `()`, [`Infallible`](std::convert::Infallible) and `()` unless it says.
+///
+/// # Examples
 ///
 /// ```
 /// # use alchemy_domain_test::prelude::*;
@@ -85,8 +85,8 @@ pub use alchemy_domain_derive::Command;
 /// before it is decided or stored: the runtime hands it to
 /// [`Message::seal`], which `#[derive(Message)]` writes.
 ///
-/// [`#[derive(Command)]`](macro@Command) declares it from what differs
-/// from the defaults; an impl by hand says every item, and its
+/// [`#[derive(Command)]`](derive@crate::Command#examples) declares it from
+/// what differs from the defaults; an impl by hand says every item, and its
 /// name in an `impl Block`.
 pub trait Command: Message + Block {
     /// Every way the command is refused: an enum, or [`Infallible`](std::convert::Infallible).
@@ -103,13 +103,13 @@ pub trait Command: Message + Block {
 }
 
 /// An aggregate's decision of one command. The aggregate lists the command
-/// in its [`Commands`](crate::Aggregate::Commands) for the model to send it here.
+/// in its [`Commands`](crate::Aggregate::Commands) for the model to send it
+/// here, as in [the crate's example](crate#examples).
 pub trait Handles<C: Command>: Aggregate {
     /// The id of the instance the command is for: upstream's `targetOf`.
     fn target(command: &C) -> String;
 
-    /// The events to record, or a rejection. Pure: it reads the state, the
-    /// command, the clock and what the command's middleware provided.
+    /// Pure: it reads the state, the command, the clock and what the command's middleware provided.
     ///
     /// # Errors
     /// The rejection the command is refused with.
@@ -123,10 +123,11 @@ pub trait Handles<C: Command>: Aggregate {
     fn reply(state: &Self::State, command: &C) -> C::Reply;
 }
 
-/// What an accepted command returns: upstream's receipt.
+/// What an accepted command returns: upstream's receipt. See [the host's
+/// example](crate::host#examples).
 #[derive(Clone, Debug)]
 pub struct Receipt<R> {
-    /// What the command answered, from the state after its events: its `Reply`.
+    /// What the command answered, from the state after its events.
     pub reply: R,
     /// Each stream the command was decided on, with how many events it holds
     /// now: its instance's, or each instance its decision read (in the order
@@ -150,7 +151,8 @@ impl<R> Receipt<R> {
 
 /// A command sent under an id of its caller's that an earlier, different
 /// command was sent under (upstream's `CommandIdReused`): the id names
-/// the command first sent with it, so this one is not applied.
+/// the command first sent with it, so this one is not applied. See [the
+/// host's example](crate::host#examples) of an id sent again.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CommandIdReused {
     /// The id reused: the caller's, first sent with another command.
@@ -181,12 +183,14 @@ impl std::error::Error for CommandIdReused {}
 
 /// Why a command sent under an id of its caller's was not accepted: its
 /// rejection, or the id was sent before with another command (upstream's
-/// `send` with a `commandId` fails with either).
+/// `send` with a `commandId` fails with either): what
+/// [`Effects::send_as`](crate::Effects::send_as) fails with. See [the host's
+/// example](crate::host#examples) of an id sent again.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Refused<R> {
     /// The command was decided, and refused with this rejection.
     Rejected(R),
-    /// The id was sent before with another command, so this one was not applied.
+    /// The id was sent before with another command.
     CommandIdReused(CommandIdReused),
 }
 
@@ -201,7 +205,8 @@ impl<R: std::fmt::Debug> std::fmt::Display for Refused<R> {
 
 impl<R: std::fmt::Debug> std::error::Error for Refused<R> {}
 
-/// One stream a command was decided on, and its version after it.
+/// One stream a command was decided on, and its version after it, in a
+/// [`Receipt`]. See [the host's example](crate::host#examples).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Commit {
     /// The stream decided on: the command's instance's, or one its decision read.
@@ -226,7 +231,6 @@ pub(crate) fn command_specs<A: Aggregate>() -> Vec<CommandSpec> {
     lowering.0
 }
 
-/// `A`'s decision of `C`, lowered.
 fn command_spec<A: Handles<C>, C: Command>() -> CommandSpec {
     let spec = CommandSpec::new(
         C::NAME,

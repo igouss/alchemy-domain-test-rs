@@ -13,6 +13,7 @@ use super::clip;
 use std::fmt::Debug;
 
 /// The command a `when` is about to send, as [`Story::provide_with`](crate::Story::provide_with) sees it.
+/// See [`Story`'s example](crate::Story#examples).
 #[derive(Debug, Clone, Copy)]
 pub struct Sent<'a> {
     /// The command's name: its type's, or a dynamic command's tag.
@@ -40,7 +41,6 @@ pub(crate) struct Sending {
 }
 
 impl Sending {
-    /// A command of type `C`.
     pub(crate) fn of<C: Command>(command: C) -> Sending {
         Sending { key: Key::of::<C>(C::NAME), command: Val::new(command) }
     }
@@ -82,7 +82,6 @@ impl Debug for Sending {
 /// at the place given: how many events it holds after, or why it committed none.
 pub(in crate::story) type CommitGiven = dyn Fn(&Run, usize) -> Result<usize, String>;
 
-/// The events a `then` expects, on one line of a report.
 pub(in crate::story) fn shown_events(dialect: &dyn Dialect, events: &ExpectedEvents) -> String {
     if events.is_nothing() { "nothing new".to_string() } else { clip(&events.brief(dialect), 80) }
 }
