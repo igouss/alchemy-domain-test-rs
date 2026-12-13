@@ -1,7 +1,7 @@
 //! A model's relations (`ModelBuilder::relation`, upstream's `Domain.Relation`): an aggregate
 //! named twice is two instances, and one over an aggregate the model lacks is refused.
 
-use alchemy_domain_test::model::{BlockKind, DefinitionProblem, NotInModel, OnAggregate};
+use alchemy_domain_test::model::{BlockKind, BlockRef, DefinitionProblem, NotInModel, OnAggregate};
 use alchemy_domain_test::story::ScriptStep;
 use alchemy_domain_test::verify::{Breach, RuleKind, Sequence, Standing};
 use alchemy_domain_test::{
@@ -112,11 +112,10 @@ fn a_relation_over_an_aggregate_the_model_lacks_is_refused() {
     assert_eq!(
         refused.problems,
         [DefinitionProblem::Unhosted {
-            by: OnAggregate::Relation("Owned"),
+            by: BlockRef { kind: OnAggregate::Relation, name: "Owned" },
             why: NotInModel::Absent {
                 model: "Handles",
-                kind: BlockKind::Aggregate,
-                name: "Handle",
+                block: BlockRef { kind: BlockKind::Aggregate, name: "Handle" },
             },
         }]
     );

@@ -42,7 +42,7 @@ pub(crate) struct Sending {
 
 impl Sending {
     pub(crate) fn of<C: Command>(command: C) -> Sending {
-        Sending { key: Key::of::<C>(C::NAME), command: Val::new(command) }
+        Sending { key: Key::of::<C>(), command: Val::new(command) }
     }
 
     /// Send it to what decides it, under an id, with the services given:

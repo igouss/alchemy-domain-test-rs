@@ -50,7 +50,7 @@ impl Contexts {
             for context in declared.iter().filter(|context| self.at(context).is_none()) {
                 let why = format!(
                     "{command} needs the request context {}: give Verify a value of it with .provide(..)",
-                    context.name
+                    context.name()
                 );
                 if !unprovided.contains(&why) {
                     unprovided.push(why);

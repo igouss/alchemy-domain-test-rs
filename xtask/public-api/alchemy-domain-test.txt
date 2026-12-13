@@ -567,9 +567,9 @@ pub fn alchemy_domain_test::model::BlockKind::fmt(&self, &mut core::fmt::Formatt
 impl core::marker::Copy for alchemy_domain_test::model::BlockKind
 impl core::marker::StructuralPartialEq for alchemy_domain_test::model::BlockKind
 pub enum alchemy_domain_test::model::Consumer
-pub alchemy_domain_test::model::Consumer::Policy(alchemy_domain_test::block::Name)
-pub alchemy_domain_test::model::Consumer::Projection(alchemy_domain_test::block::Name)
-pub alchemy_domain_test::model::Consumer::View(alchemy_domain_test::block::Name)
+pub alchemy_domain_test::model::Consumer::Policy
+pub alchemy_domain_test::model::Consumer::Projection
+pub alchemy_domain_test::model::Consumer::View
 impl core::clone::Clone for alchemy_domain_test::model::Consumer
 pub fn alchemy_domain_test::model::Consumer::clone(&self) -> Self
 impl core::cmp::Eq for alchemy_domain_test::model::Consumer
@@ -577,12 +577,11 @@ impl core::cmp::PartialEq for alchemy_domain_test::model::Consumer
 pub fn alchemy_domain_test::model::Consumer::eq(&self, &Self) -> bool
 impl core::fmt::Debug for alchemy_domain_test::model::Consumer
 pub fn alchemy_domain_test::model::Consumer::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::fmt::Display for alchemy_domain_test::model::Consumer
-pub fn alchemy_domain_test::model::Consumer::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for alchemy_domain_test::model::Consumer
 impl core::marker::StructuralPartialEq for alchemy_domain_test::model::Consumer
 pub enum alchemy_domain_test::model::Decider
-pub alchemy_domain_test::model::Decider::Aggregate(alchemy_domain_test::block::Name)
-pub alchemy_domain_test::model::Decider::Decision(alchemy_domain_test::block::Name)
+pub alchemy_domain_test::model::Decider::Aggregate
+pub alchemy_domain_test::model::Decider::Decision
 impl core::clone::Clone for alchemy_domain_test::model::Decider
 pub fn alchemy_domain_test::model::Decider::clone(&self) -> Self
 impl core::cmp::Eq for alchemy_domain_test::model::Decider
@@ -590,16 +589,11 @@ impl core::cmp::PartialEq for alchemy_domain_test::model::Decider
 pub fn alchemy_domain_test::model::Decider::eq(&self, &Self) -> bool
 impl core::fmt::Debug for alchemy_domain_test::model::Decider
 pub fn alchemy_domain_test::model::Decider::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::fmt::Display for alchemy_domain_test::model::Decider
-pub fn alchemy_domain_test::model::Decider::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for alchemy_domain_test::model::Decider
 impl core::marker::StructuralPartialEq for alchemy_domain_test::model::Decider
 pub enum alchemy_domain_test::model::DefinitionProblem
-pub alchemy_domain_test::model::DefinitionProblem::BadName
-pub alchemy_domain_test::model::DefinitionProblem::BadName::kind: alchemy_domain_test::model::BlockKind
-pub alchemy_domain_test::model::DefinitionProblem::BadName::name: alchemy_domain_test::block::Name
-pub alchemy_domain_test::model::DefinitionProblem::Duplicate
-pub alchemy_domain_test::model::DefinitionProblem::Duplicate::kind: alchemy_domain_test::model::BlockKind
-pub alchemy_domain_test::model::DefinitionProblem::Duplicate::name: alchemy_domain_test::block::Name
+pub alchemy_domain_test::model::DefinitionProblem::BadName(alchemy_domain_test::model::BlockRef)
+pub alchemy_domain_test::model::DefinitionProblem::Duplicate(alchemy_domain_test::model::BlockRef)
 pub alchemy_domain_test::model::DefinitionProblem::DuplicateName
 pub alchemy_domain_test::model::DefinitionProblem::DuplicateName::name: alchemy_domain_test::block::Name
 pub alchemy_domain_test::model::DefinitionProblem::DuplicateOperation
@@ -613,8 +607,8 @@ pub alchemy_domain_test::model::DefinitionProblem::ForeignStream::projection: al
 pub alchemy_domain_test::model::DefinitionProblem::ForeignStream::stream: alchemy_domain_test::block::Name
 pub alchemy_domain_test::model::DefinitionProblem::ImplementedTwice
 pub alchemy_domain_test::model::DefinitionProblem::ImplementedTwice::command: alchemy_domain_test::block::Name
-pub alchemy_domain_test::model::DefinitionProblem::ImplementedTwice::first: alchemy_domain_test::model::Decider
-pub alchemy_domain_test::model::DefinitionProblem::ImplementedTwice::second: alchemy_domain_test::model::Decider
+pub alchemy_domain_test::model::DefinitionProblem::ImplementedTwice::first: alchemy_domain_test::model::BlockRef<alchemy_domain_test::model::Decider>
+pub alchemy_domain_test::model::DefinitionProblem::ImplementedTwice::second: alchemy_domain_test::model::BlockRef<alchemy_domain_test::model::Decider>
 pub alchemy_domain_test::model::DefinitionProblem::ListedTwice
 pub alchemy_domain_test::model::DefinitionProblem::ListedTwice::aggregate: alchemy_domain_test::block::Name
 pub alchemy_domain_test::model::DefinitionProblem::ListedTwice::command: alchemy_domain_test::block::Name
@@ -622,16 +616,16 @@ pub alchemy_domain_test::model::DefinitionProblem::MissingRewriteHandler
 pub alchemy_domain_test::model::DefinitionProblem::MissingRewriteHandler::projection: alchemy_domain_test::block::Name
 pub alchemy_domain_test::model::DefinitionProblem::MissingRewriteHandler::rewrite: alchemy_domain_test::block::Name
 pub alchemy_domain_test::model::DefinitionProblem::MissingSource
-pub alchemy_domain_test::model::DefinitionProblem::MissingSource::consumer: alchemy_domain_test::model::Consumer
+pub alchemy_domain_test::model::DefinitionProblem::MissingSource::consumer: alchemy_domain_test::model::BlockRef<alchemy_domain_test::model::Consumer>
 pub alchemy_domain_test::model::DefinitionProblem::MissingSource::missing: alchemy_domain_test::model::MissingSource
 pub alchemy_domain_test::model::DefinitionProblem::NoEmitter
-pub alchemy_domain_test::model::DefinitionProblem::NoEmitter::consumer: alchemy_domain_test::model::Consumer
+pub alchemy_domain_test::model::DefinitionProblem::NoEmitter::consumer: alchemy_domain_test::model::BlockRef<alchemy_domain_test::model::Consumer>
 pub alchemy_domain_test::model::DefinitionProblem::NoEmitter::event: alchemy_domain_test::block::Name
 pub alchemy_domain_test::model::DefinitionProblem::NoEmitter::sources: alloc::vec::Vec<alchemy_domain_test::block::Name>
 pub alchemy_domain_test::model::DefinitionProblem::NoSources
-pub alchemy_domain_test::model::DefinitionProblem::NoSources::consumer: alchemy_domain_test::model::Consumer
+pub alchemy_domain_test::model::DefinitionProblem::NoSources::consumer: alchemy_domain_test::model::BlockRef<alchemy_domain_test::model::Consumer>
 pub alchemy_domain_test::model::DefinitionProblem::SourceTwice
-pub alchemy_domain_test::model::DefinitionProblem::SourceTwice::consumer: alchemy_domain_test::model::Consumer
+pub alchemy_domain_test::model::DefinitionProblem::SourceTwice::consumer: alchemy_domain_test::model::BlockRef<alchemy_domain_test::model::Consumer>
 pub alchemy_domain_test::model::DefinitionProblem::SourceTwice::origin: alchemy_domain_test::block::Origin
 pub alchemy_domain_test::model::DefinitionProblem::TwoInvariants
 pub alchemy_domain_test::model::DefinitionProblem::TwoInvariants::aggregate: alchemy_domain_test::block::Name
@@ -644,17 +638,17 @@ pub alchemy_domain_test::model::DefinitionProblem::TwoWriters::first: alchemy_do
 pub alchemy_domain_test::model::DefinitionProblem::TwoWriters::second: alchemy_domain_test::block::Name
 pub alchemy_domain_test::model::DefinitionProblem::TwoWriters::stream: alchemy_domain_test::block::Name
 pub alchemy_domain_test::model::DefinitionProblem::Unhosted
-pub alchemy_domain_test::model::DefinitionProblem::Unhosted::by: alchemy_domain_test::model::OnAggregate
+pub alchemy_domain_test::model::DefinitionProblem::Unhosted::by: alchemy_domain_test::model::BlockRef<alchemy_domain_test::model::OnAggregate>
 pub alchemy_domain_test::model::DefinitionProblem::Unhosted::why: alchemy_domain_test::model::NotInModel
 pub alchemy_domain_test::model::DefinitionProblem::UnknownStream
 pub alchemy_domain_test::model::DefinitionProblem::UnknownStream::projection: alchemy_domain_test::block::Name
 pub alchemy_domain_test::model::DefinitionProblem::UnknownStream::stream: alchemy_domain_test::block::Name
 pub alchemy_domain_test::model::DefinitionProblem::UnknownWait
 pub alchemy_domain_test::model::DefinitionProblem::UnknownWait::query: alchemy_domain_test::block::Name
-pub alchemy_domain_test::model::DefinitionProblem::UnknownWait::read: alchemy_domain_test::block::Name
+pub alchemy_domain_test::model::DefinitionProblem::UnknownWait::read: alchemy_domain_test::model::BlockRef
 pub alchemy_domain_test::model::DefinitionProblem::Unnamed
 pub alchemy_domain_test::model::DefinitionProblem::UnvalidatedRead
-pub alchemy_domain_test::model::DefinitionProblem::UnvalidatedRead::entity: alchemy_domain_test::block::Name
+pub alchemy_domain_test::model::DefinitionProblem::UnvalidatedRead::entity: alchemy_domain_test::model::BlockRef
 pub alchemy_domain_test::model::DefinitionProblem::ViewCycle(alloc::vec::Vec<alchemy_domain_test::block::Name>)
 impl core::clone::Clone for alchemy_domain_test::model::DefinitionProblem
 pub fn alchemy_domain_test::model::DefinitionProblem::clone(&self) -> Self
@@ -683,13 +677,11 @@ pub fn alchemy_domain_test::model::MissingSource::fmt(&self, &mut core::fmt::For
 impl core::marker::StructuralPartialEq for alchemy_domain_test::model::MissingSource
 pub enum alchemy_domain_test::model::NotInModel
 pub alchemy_domain_test::model::NotInModel::Absent
-pub alchemy_domain_test::model::NotInModel::Absent::kind: alchemy_domain_test::model::BlockKind
+pub alchemy_domain_test::model::NotInModel::Absent::block: alchemy_domain_test::model::BlockRef
 pub alchemy_domain_test::model::NotInModel::Absent::model: alloc::string::String
-pub alchemy_domain_test::model::NotInModel::Absent::name: alchemy_domain_test::block::Name
 pub alchemy_domain_test::model::NotInModel::OtherType
-pub alchemy_domain_test::model::NotInModel::OtherType::kind: alchemy_domain_test::model::BlockKind
+pub alchemy_domain_test::model::NotInModel::OtherType::block: alchemy_domain_test::model::BlockRef
 pub alchemy_domain_test::model::NotInModel::OtherType::model: alloc::string::String
-pub alchemy_domain_test::model::NotInModel::OtherType::name: alchemy_domain_test::block::Name
 pub alchemy_domain_test::model::NotInModel::Undecided
 pub alchemy_domain_test::model::NotInModel::Undecided::command: alchemy_domain_test::block::Name
 pub alchemy_domain_test::model::NotInModel::Undecided::model: alloc::string::String
@@ -705,10 +697,10 @@ impl core::fmt::Display for alchemy_domain_test::model::NotInModel
 pub fn alchemy_domain_test::model::NotInModel::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for alchemy_domain_test::model::NotInModel
 pub enum alchemy_domain_test::model::OnAggregate
-pub alchemy_domain_test::model::OnAggregate::Compaction(alchemy_domain_test::block::Name)
-pub alchemy_domain_test::model::OnAggregate::Decision(alchemy_domain_test::block::Name)
-pub alchemy_domain_test::model::OnAggregate::Relation(alchemy_domain_test::block::Name)
-pub alchemy_domain_test::model::OnAggregate::Rewrite(alchemy_domain_test::block::Name)
+pub alchemy_domain_test::model::OnAggregate::Compaction
+pub alchemy_domain_test::model::OnAggregate::Decision
+pub alchemy_domain_test::model::OnAggregate::Relation
+pub alchemy_domain_test::model::OnAggregate::Rewrite
 impl core::clone::Clone for alchemy_domain_test::model::OnAggregate
 pub fn alchemy_domain_test::model::OnAggregate::clone(&self) -> Self
 impl core::cmp::Eq for alchemy_domain_test::model::OnAggregate
@@ -716,9 +708,25 @@ impl core::cmp::PartialEq for alchemy_domain_test::model::OnAggregate
 pub fn alchemy_domain_test::model::OnAggregate::eq(&self, &Self) -> bool
 impl core::fmt::Debug for alchemy_domain_test::model::OnAggregate
 pub fn alchemy_domain_test::model::OnAggregate::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::fmt::Display for alchemy_domain_test::model::OnAggregate
-pub fn alchemy_domain_test::model::OnAggregate::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for alchemy_domain_test::model::OnAggregate
 impl core::marker::StructuralPartialEq for alchemy_domain_test::model::OnAggregate
+pub struct alchemy_domain_test::model::BlockRef<K>
+pub alchemy_domain_test::model::BlockRef::kind: K
+pub alchemy_domain_test::model::BlockRef::name: alchemy_domain_test::block::Name
+impl core::fmt::Display for alchemy_domain_test::model::BlockRef<alchemy_domain_test::model::Consumer>
+pub fn alchemy_domain_test::model::BlockRef<alchemy_domain_test::model::Consumer>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for alchemy_domain_test::model::BlockRef<alchemy_domain_test::model::Decider>
+pub fn alchemy_domain_test::model::BlockRef<alchemy_domain_test::model::Decider>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for alchemy_domain_test::model::BlockRef<alchemy_domain_test::model::OnAggregate>
+pub fn alchemy_domain_test::model::BlockRef<alchemy_domain_test::model::OnAggregate>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<K: core::clone::Clone> core::clone::Clone for alchemy_domain_test::model::BlockRef<K>
+pub fn alchemy_domain_test::model::BlockRef<K>::clone(&self) -> Self
+impl<K: core::cmp::Eq> core::cmp::Eq for alchemy_domain_test::model::BlockRef<K>
+impl<K: core::cmp::PartialEq> core::cmp::PartialEq for alchemy_domain_test::model::BlockRef<K>
+pub fn alchemy_domain_test::model::BlockRef<K>::eq(&self, &Self) -> bool
+impl<K: core::cmp::PartialEq> core::marker::StructuralPartialEq for alchemy_domain_test::model::BlockRef<K>
+impl<K: core::fmt::Debug> core::fmt::Debug for alchemy_domain_test::model::BlockRef<K>
+pub fn alchemy_domain_test::model::BlockRef<K>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct alchemy_domain_test::model::Instance<'a, A: alchemy_domain_test::Aggregate>
 pub alchemy_domain_test::model::Instance::at: alchemy_domain_test::aggregate::Ref<A>
 pub alchemy_domain_test::model::Instance::state: &'a <A as alchemy_domain_test::Aggregate>::State
@@ -1946,6 +1954,18 @@ pub fn alchemy_domain_test::story::Expects::eq(&self, &Self) -> bool
 impl core::fmt::Debug for alchemy_domain_test::story::Expects
 pub fn alchemy_domain_test::story::Expects::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for alchemy_domain_test::story::Expects
+pub enum alchemy_domain_test::story::Probing
+pub alchemy_domain_test::story::Probing::AsProvided
+pub alchemy_domain_test::story::Probing::Carried
+impl core::clone::Clone for alchemy_domain_test::story::Probing
+pub fn alchemy_domain_test::story::Probing::clone(&self) -> Self
+impl core::cmp::Eq for alchemy_domain_test::story::Probing
+impl core::cmp::PartialEq for alchemy_domain_test::story::Probing
+pub fn alchemy_domain_test::story::Probing::eq(&self, &Self) -> bool
+impl core::fmt::Debug for alchemy_domain_test::story::Probing
+pub fn alchemy_domain_test::story::Probing::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for alchemy_domain_test::story::Probing
+impl core::marker::StructuralPartialEq for alchemy_domain_test::story::Probing
 #[non_exhaustive] pub enum alchemy_domain_test::story::ScriptStep
 pub alchemy_domain_test::story::ScriptStep::Advance(core::time::Duration)
 pub alchemy_domain_test::story::ScriptStep::Call
@@ -1960,8 +1980,9 @@ pub alchemy_domain_test::story::ScriptStep::Fail
 pub alchemy_domain_test::story::ScriptStep::Fail::error: alloc::string::String
 pub alchemy_domain_test::story::ScriptStep::Fail::operation: alloc::string::String
 pub alchemy_domain_test::story::ScriptStep::FromState(alloc::string::String)
-pub alchemy_domain_test::story::ScriptStep::Holds(alloc::string::String)
-pub alchemy_domain_test::story::ScriptStep::HoldsAsProvided(alloc::string::String)
+pub alchemy_domain_test::story::ScriptStep::Holds
+pub alchemy_domain_test::story::ScriptStep::Holds::name: alloc::string::String
+pub alchemy_domain_test::story::ScriptStep::Holds::probing: alchemy_domain_test::story::Probing
 pub alchemy_domain_test::story::ScriptStep::Provide(alloc::string::String)
 pub alchemy_domain_test::story::ScriptStep::Query
 pub alchemy_domain_test::story::ScriptStep::Query::expects: alchemy_domain_test::story::Expects

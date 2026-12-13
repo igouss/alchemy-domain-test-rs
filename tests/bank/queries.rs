@@ -1,7 +1,8 @@
 //! Queries (upstream's Query.test.ts): read a store a projection wrote, refuse who may not ask,
 //! page by cursor with `take` clamped, or answer one result; an unasserted rejection fails.
 
-use super::{in_memory, opened_by};
+use super::in_memory;
+use crate::opened::opened_by;
 use alchemy_domain_test::host::{Host, HostError};
 use alchemy_domain_test::message::Matches;
 use alchemy_domain_test::query::{AnswersPages, Ask, Page, PageOptions, PageRequest, Query};

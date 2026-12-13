@@ -256,7 +256,7 @@ impl<D: Driver, R: Driver> DriverRuns<'_, D, R> {
                 session: &mut sessions.system,
                 services: &sessions.services,
             };
-            let checked = (claim.check)(&mut session).await;
+            let checked = claim.check.run(&mut session).await;
             done.doing = None;
             if checked.is_ok() {
                 done.look(index);
@@ -391,7 +391,7 @@ fn when_step(value: &Val) -> Vec<ScriptStep> {
 }
 
 fn holds_step(claim: &Claim) -> Vec<ScriptStep> {
-    vec![ScriptStep::HoldsAsProvided(claim.name.to_string())]
+    vec![ScriptStep::Holds { name: claim.name.to_string(), probing: claim.check.probing() }]
 }
 
 fn probe_said(probe: &Probed) -> String {

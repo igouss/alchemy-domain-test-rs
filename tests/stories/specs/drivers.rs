@@ -1,7 +1,6 @@
 //! An application driven through its own ports ([`App`]): its commands and queries, sync or
 //! async, its configuration, what it does not list, its clock, a session that cannot start.
 
-use super::at;
 use alchemy_domain_test::driver::{App, AppDriver, Asks, Sends};
 use alchemy_domain_test::host::block_on;
 use alchemy_domain_test::model::Services;
@@ -17,10 +16,6 @@ use std::time::Duration;
 use todo_service::{
     AddRejection, AddTodo, CompleteTodo, NoSuchTodo, START, Storage, Todo, TodoApp, TodoById, Todos,
 };
-
-fn todo(id: &str, title: &str, done: bool, added: &str) -> Todo {
-    Todo { id: id.into(), title: title.into(), done, added: at(added) }
-}
 
 /// The todo service, each of its operations awaiting I/O first, as one over
 /// a database would, then doing what the service does.
@@ -186,8 +181,12 @@ fn an_app_starts_each_run_from_the_configuration_its_driver_holds() {
     let app = AppDriver::<Hosted>::new(server.clone());
     let story = Story::new()
         .when(todo_service::AddTodo { id: "t-1", title: "milk" })
-        .replied(todo("t-1", "milk", false, "2026-01-01"))
-        .query(TodoById, "t-1", todo("t-1", "milk", false, "2026-01-01"));
+        .replied(Todo { id: "t-1", title: "milk", done: false, added: "2026-01-01" })
+        .query(
+            TodoById,
+            "t-1",
+            Todo { id: "t-1", title: "milk", done: false, added: "2026-01-01" },
+        );
     story.check_on(&app);
     // Run again, on a schema of its own: the todo is not there yet.
     story.check_on(&app);
@@ -202,15 +201,19 @@ fn a_todo_is_added_completed_and_listed() -> Story {
     Story::new()
         .clock("2026-03-01T09:00:00Z")
         .when(todo_service::AddTodo { id: "t-1", title: "milk" })
-        .replied(todo("t-1", "milk", false, "2026-03-01T09:00:00Z"))
+        .replied(Todo { id: "t-1", title: "milk", done: false, added: "2026-03-01T09:00:00Z" })
         .advance(Duration::from_secs(3600))
         .when(todo_service::AddTodo { id: "t-2", title: "eggs" })
         .when(todo_service::AddTodo { id: "t-3", title: "bread" })
         .when(todo_service::AddTodo { id: "t-1", title: "again" })
         .rejected(AddRejection::AlreadyAdded)
         .when(CompleteTodo { id: "t-1" })
-        .replied(todo("t-1", "milk", true, "2026-03-01T09:00:00Z"))
-        .query(TodoById, "t-2", todo("t-2", "eggs", false, "2026-03-01T10:00:00Z"))
+        .replied(Todo { id: "t-1", title: "milk", done: true, added: "2026-03-01T09:00:00Z" })
+        .query(
+            TodoById,
+            "t-2",
+            Todo { id: "t-2", title: "eggs", done: false, added: "2026-03-01T10:00:00Z" },
+        )
         .query_rejected(TodoById, "t-9")
         .rejected(NoSuchTodo { id: "t-9" })
         // Two a page by default, at most three.
@@ -220,8 +223,8 @@ fn a_todo_is_added_completed_and_listed() -> Story {
             PageOptions::new(),
             Page {
                 entries: vec![
-                    todo("t-1", "milk", true, "2026-03-01T09:00:00Z"),
-                    todo("t-2", "eggs", false, "2026-03-01T10:00:00Z"),
+                    Todo { id: "t-1", title: "milk", done: true, added: "2026-03-01T09:00:00Z" },
+                    Todo { id: "t-2", title: "eggs", done: false, added: "2026-03-01T10:00:00Z" },
                 ],
                 cursor: Some("t-2"),
             },
@@ -254,7 +257,7 @@ fn an_app_that_awaits_drives_the_same_system_the_same_way() {
 fn each_run_starts_a_fresh_session() {
     let story = Story::new()
         .when(todo_service::AddTodo { id: "t-1", title: "milk" })
-        .replied(todo("t-1", "milk", false, "2026-01-01"));
+        .replied(Todo { id: "t-1", title: "milk", done: false, added: "2026-01-01" });
     let app = AppDriver::<TodoApp>::new(Storage::Table);
     story.check_on(&app);
     // Run again, the todo is not there yet: it is not rejected as added.
@@ -274,7 +277,7 @@ fn a_command_or_a_query_the_app_does_not_list_dies_naming_it() {
         "When: AddTodo died: the app does not list the command AddTodo in its Commands"
     );
     let failed = Story::new()
-        .query(TodoById, "t-1", todo("t-1", "milk", false, "2026-01-01"))
+        .query(TodoById, "t-1", Todo { id: "t-1", title: "milk", done: false, added: "2026-01-01" })
         .outcome_on(&app)
         .expect_err("not listed");
     assert_eq!(

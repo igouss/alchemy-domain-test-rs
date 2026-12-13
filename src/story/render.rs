@@ -67,10 +67,9 @@ impl Written<'_> {
             (Step::Clock { at: ClockAt::At(at) }, _) => ScriptStep::Clock(*at),
             (Step::Clock { at: ClockAt::Invalid(text) }, _) => ScriptStep::ClockText(text.clone()),
             (Step::Advance { by }, _) => ScriptStep::Advance(by.by()?),
-            (Step::Holds { name, as_provided: true, .. }, _) => {
-                ScriptStep::HoldsAsProvided(name.to_string())
+            (Step::Holds { name, check }, _) => {
+                ScriptStep::Holds { name: name.to_string(), probing: check.probing() }
             }
-            (Step::Holds { name, .. }, _) => ScriptStep::Holds(name.to_string()),
             (Step::Then { stream, events }, _) => ScriptStep::Then {
                 aggregate: stream.aggregate().to_string(),
                 target: stream.stream.key().to_string(),

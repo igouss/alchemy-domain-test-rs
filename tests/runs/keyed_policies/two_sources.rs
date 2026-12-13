@@ -2,7 +2,7 @@
 //! lists each of its sources once.
 
 use alchemy_domain_test::block::Origin;
-use alchemy_domain_test::model::{Consumer, DefinitionProblem, MissingSource};
+use alchemy_domain_test::model::{BlockRef, Consumer, DefinitionProblem, MissingSource};
 use alchemy_domain_test::view::To;
 use alchemy_domain_test::{
     Aggregate, Block, Command, Cx, Effects, Envelope, Handles, InMemory, Message, Model, Policy,
@@ -195,12 +195,14 @@ fn a_policy_lists_each_source_once_and_at_least_one() {
         error.problems,
         vec![
             DefinitionProblem::SourceTwice {
-                consumer: Consumer::Policy("Twice"),
+                consumer: BlockRef { kind: Consumer::Policy, name: "Twice" },
                 origin: Origin::Aggregate("Wallet"),
             },
-            DefinitionProblem::NoSources { consumer: Consumer::Policy("Deaf") },
+            DefinitionProblem::NoSources {
+                consumer: BlockRef { kind: Consumer::Policy, name: "Deaf" }
+            },
             DefinitionProblem::MissingSource {
-                consumer: Consumer::Policy("Twice"),
+                consumer: BlockRef { kind: Consumer::Policy, name: "Twice" },
                 missing: MissingSource::NoAggregate("Payment"),
             },
         ]

@@ -2,3 +2,5 @@ the clock reads any time from 1970-01-01T00:00:00Z to 2100-01-01T00:00:00Z, one 
 a time in a command or context is any time Timestamp::parse reads, from year 0000 to 9999; a time in a state too, which each command is proved to keep (the state stays one its type allows)
 decide's cx.command_id() is any id, and its cx.version() any version from 0; each event's envelope is Aggregate/proof, its number on the stream from 1, and command id "proof", committed at the clock's time
 a request context a command declares is any value of its type, for decide and the transitions alike; one it does not declare is absent
+the commands are those the aggregate lists in type Commands, every one the model sends it
+a Sealed<T> is sealed, of any subject and any value: the runtime seals what a command carries before decide sees it

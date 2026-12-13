@@ -11,11 +11,12 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { projects } from "../suites.mjs";
+import { upstreamRepo } from "../upstream-repo.mjs";
 
 const here = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const impl = process.env.IMPL ?? "wasm";
 const suite = process.env.SUITE ?? "story";
-const repo = path.resolve(process.env.ALCHEMY_REPO ?? "/home/elendal/Projects/github/alchemy");
+const repo = upstreamRepo();
 const outDir = path.join(here, "results");
 fs.mkdirSync(outDir, { recursive: true });
 const tag = repo.startsWith(path.join(here, ".upstream") + path.sep) ? `-${path.basename(repo)}` : "";

@@ -3,22 +3,42 @@
 use crate::block::Name;
 use std::fmt;
 
+/// A block a problem is about: its kind and its name. `K` is the kinds the
+/// place allows: any ([`BlockKind`]), or only those that take a source's
+/// events ([`Consumer`]), decide a command ([`Decider`]) or name an
+/// aggregate ([`OnAggregate`]).
+/// See [the module's example](crate::model#examples).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BlockRef<K = BlockKind> {
+    /// What kind of block it is.
+    pub kind: K,
+    /// Its name.
+    pub name: Name,
+}
+
+impl<K> BlockRef<K> {
+    pub(crate) fn new(kind: K, name: &Name) -> BlockRef<K> {
+        BlockRef { kind, name: name.clone() }
+    }
+}
+
 /// What decides a command, shown as upstream's `ImplementedTwice` names it:
 /// `Account`, `the decision Deposit`.
 /// See [the module's example](crate::model#examples).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Decider {
-    /// An aggregate that lists the command, by its name.
-    Aggregate(Name),
-    /// A decision, by its name, which is its command's.
-    Decision(Name),
+    /// An aggregate that lists the command.
+    Aggregate,
+    /// A decision, named after its command.
+    Decision,
 }
 
-impl fmt::Display for Decider {
+impl fmt::Display for BlockRef<Decider> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Decider::Aggregate(name) => write!(f, "{name}"),
-            Decider::Decision(name) => write!(f, "the decision {name}"),
+        let BlockRef { kind, name } = self;
+        match kind {
+            Decider::Aggregate => write!(f, "{name}"),
+            Decider::Decision => write!(f, "the decision {name}"),
         }
     }
 }
@@ -92,57 +112,59 @@ impl fmt::Display for BlockKind {
 }
 
 /// What takes a source's events. See [the module's example](crate::model#examples).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Consumer {
-    /// A view, by its name: it folds the events.
-    View(Name),
-    /// A policy, by its name: it reacts to the events.
-    Policy(Name),
-    /// A projection, by its name: it consumes the events.
-    Projection(Name),
+    /// A view: it folds the events.
+    View,
+    /// A policy: it reacts to the events.
+    Policy,
+    /// A projection: it consumes the events.
+    Projection,
 }
 
 impl Consumer {
-    pub(super) fn verb(&self) -> &'static str {
+    pub(super) fn verb(self) -> &'static str {
         match self {
-            Consumer::View(_) => "folds",
-            Consumer::Policy(_) => "reacts to",
-            Consumer::Projection(_) => "consumes",
+            Consumer::View => "folds",
+            Consumer::Policy => "reacts to",
+            Consumer::Projection => "consumes",
         }
     }
 }
 
-impl fmt::Display for Consumer {
+impl fmt::Display for BlockRef<Consumer> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Consumer::View(name) => write!(f, "the view {name}"),
-            Consumer::Policy(name) => write!(f, "the policy {name}"),
-            Consumer::Projection(name) => write!(f, "the projection {name}"),
+        let BlockRef { kind, name } = self;
+        match kind {
+            Consumer::View => write!(f, "the view {name}"),
+            Consumer::Policy => write!(f, "the policy {name}"),
+            Consumer::Projection => write!(f, "the projection {name}"),
         }
     }
 }
 
 /// A block that names one of the model's aggregates.
 /// See [the module's example](crate::model#examples).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum OnAggregate {
-    /// A decision, by its name: it reads the aggregate.
-    Decision(Name),
-    /// A rewrite, by its name: it rewrites the aggregate's instances.
-    Rewrite(Name),
-    /// A compaction, by its name: it compacts the aggregate's instances.
-    Compaction(Name),
-    /// A relation of the model, by its name: it relates the aggregate's instances.
-    Relation(Name),
+    /// A decision: it reads the aggregate.
+    Decision,
+    /// A rewrite: it rewrites the aggregate's instances.
+    Rewrite,
+    /// A compaction: it compacts the aggregate's instances.
+    Compaction,
+    /// A relation of the model: it relates the aggregate's instances.
+    Relation,
 }
 
-impl fmt::Display for OnAggregate {
+impl fmt::Display for BlockRef<OnAggregate> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            OnAggregate::Decision(name) => write!(f, "the decision {name} reads"),
-            OnAggregate::Rewrite(name) => write!(f, "the rewrite {name} rewrites"),
-            OnAggregate::Compaction(name) => write!(f, "the compaction {name} compacts"),
-            OnAggregate::Relation(name) => write!(f, "the relation {name} relates"),
+        let BlockRef { kind, name } = self;
+        match kind {
+            OnAggregate::Decision => write!(f, "the decision {name} reads"),
+            OnAggregate::Rewrite => write!(f, "the rewrite {name} rewrites"),
+            OnAggregate::Compaction => write!(f, "the compaction {name} compacts"),
+            OnAggregate::Relation => write!(f, "the relation {name} relates"),
         }
     }
 }

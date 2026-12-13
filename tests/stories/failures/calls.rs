@@ -1,6 +1,7 @@
 //! A step about a call that fits none of the calls made fails.
 
-use super::{failure, opened, withdraw};
+use super::{failure, withdraw};
+use crate::opened::opened_by;
 use alchemy_domain_test::message::Matches;
 use alchemy_domain_test::{Aggregate, Story, story};
 use bank_domain::*;
@@ -24,7 +25,10 @@ fn a_call_step_that_fits_no_call_fails() {
             .provide(CurrentActor::System("bank"))
             .given(
                 &a1,
-                [opened(), AccountEvent::MoneyDeposited { amount: 90_000, balance_after: 90_000 }],
+                [
+                    opened_by("sam"),
+                    AccountEvent::MoneyDeposited { amount: 90_000, balance_after: 90_000 },
+                ],
             )
             .when(withdraw(60_000))
             .then(&a1, [AccountEvent::MoneyWithdrawn { amount: 60_000, balance_after: 30_000 }])

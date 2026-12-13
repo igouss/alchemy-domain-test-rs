@@ -148,6 +148,35 @@ pub(crate) fn sizes(files: &[String]) -> Fallible<Found> {
     Ok(found)
 }
 
+/// Where users' home directories are, each with the separator that ends a user's name.
+const HOMES: [(&str, char); 3] = [("/home/", '/'), ("/Users/", '/'), (":\\Users\\", '\\')];
+
+/// No file names a user's home directory (`/home/<user>/`, `/Users/<user>/`, `C:\Users\<user>\`):
+/// such a path is one machine's. A generated file is no exception: it is regenerated without one.
+pub(crate) fn home_paths(files: &[String]) -> Fallible<Found> {
+    let mut found = Found::new();
+    for file in files {
+        let bytes = std::fs::read(crate::root()?.join(file))?;
+        for (n, line) in String::from_utf8_lossy(&bytes).lines().enumerate() {
+            if names_a_home(line) {
+                found.push(format!("{file}:{}: {}", n + 1, line.trim()));
+            }
+        }
+    }
+    Ok(found)
+}
+
+/// Whether `line` holds a root of `HOMES`, then a user's name, then the root's separator.
+fn names_a_home(line: &str) -> bool {
+    HOMES.iter().any(|(root, separator)| {
+        line.match_indices(root).any(|(at, _)| {
+            let after = &line[at + root.len()..];
+            let user = after.find(|c: char| !(c.is_alphanumeric() || "._-".contains(c)));
+            user.is_some_and(|end| end > 0 && after[end..].starts_with(*separator))
+        })
+    })
+}
+
 /// The text a lint relaxation or a parked note is written with: in Rust, an attribute that
 /// allows or expects a lint, a `cfg_attr` that does, a hidden item, a to-do marker; in a
 /// manifest, the word that allows a lint; and each `cfg` outside a seam ([`seams`]). Rewording

@@ -18,9 +18,9 @@ wasm = 131
 # a derive counted with its trait, and its root tier, those the crate's root holds (xtask/README.md).
 # A feature's listing holds what it adds to the default features' API.
 [public-api.alchemy-domain-test]
-learn = 194
+learn = 196
 root = 32
-lines = 2961
+lines = 2982
 
 [public-api."alchemy-domain-test+prove"]
 learn = 14
@@ -89,9 +89,9 @@ skipped = 2
 # code cannot say, so one that grows raises its pin here, by hand, in the same commit; one that shrinks
 # passes, and the gate says to lower its pin.
 [guides]
-"CONTRIBUTING.md" = 4319
+"CONTRIBUTING.md" = 4409
 "README.md" = 9337
-"conformance/README.md" = 3492
+"conformance/README.md" = 3594
 "conformance/docs/how-it-is-wired.md" = 3030
 "conformance/docs/how-the-shim-works.md" = 4597
 "conformance/docs/what-runs.md" = 2467
@@ -103,7 +103,7 @@ skipped = 2
 "docs/not-ported-rust-idioms.md" = 3780
 "docs/policies-sagas-external-systems.md" = 7286
 "docs/projections-and-streams.md" = 6332
-"docs/prover/design-of-the-explorer.md" = 4507
+"docs/prover/design-of-the-explorer.md" = 4231
 "docs/prover/how-it-relates-to-verify.md" = 1408
 "docs/prover/lock-files.md" = 2058
 "docs/prover/measured-timings.md" = 996
@@ -128,5 +128,5 @@ skipped = 2
 "wasm/docs/the-api/fx.md" = 1057
 "wasm/docs/the-api/run-story.md" = 2272
 "wasm/docs/the-api/telemetry.md" = 2528
-"xtask/README.md" = 7455
+"xtask/README.md" = 7859
 "xtask/traced.md" = 4549

@@ -17,7 +17,10 @@ fn a_failed_call_ends_its_span_as_a_failure_and_counts_failed() {
         .provide(CurrentActor::System("bank"))
         .given(
             &a1,
-            [opened("sam"), AccountEvent::MoneyDeposited { amount: 90_000, balance_after: 90_000 }],
+            [
+                opened_by("sam"),
+                AccountEvent::MoneyDeposited { amount: 90_000, balance_after: 90_000 },
+            ],
         )
         .when(WithdrawMoney { account_id: "a-1", amount: 60_000 })
         .then(&a1, [AccountEvent::MoneyWithdrawn { amount: 60_000, balance_after: 30_000 }])
@@ -106,7 +109,10 @@ fn a_policy_run_left_on_an_unanswered_call_when_the_story_ends_is_not_counted() 
     let failed = Story::new()
         .given(
             &Account::at("a-1"),
-            [opened("c-1"), AccountEvent::MoneyDeposited { amount: 90_000, balance_after: 90_000 }],
+            [
+                opened_by("c-1"),
+                AccountEvent::MoneyDeposited { amount: 90_000, balance_after: 90_000 },
+            ],
         )
         .provide(CurrentActor::Customer("c-1"))
         .when(WithdrawMoney { account_id: "a-1", amount: 60_000 })

@@ -1,10 +1,11 @@
 //! Views on the bank: a view emits events with its state, folds other views and every source
 //! its type lists into one key space, and folds only views of the model, with no cycle.
 
-use super::{in_memory, opened_by};
+use super::in_memory;
+use crate::opened::opened_by;
 use alchemy_domain_test::aggregate::Ref;
 use alchemy_domain_test::block::Origin;
-use alchemy_domain_test::model::{BlockKind, Consumer, DefinitionProblem, MissingSource};
+use alchemy_domain_test::model::{BlockKind, BlockRef, Consumer, DefinitionProblem, MissingSource};
 use alchemy_domain_test::verify::{RuleId, Standing};
 use alchemy_domain_test::view::{Emitted, To};
 use alchemy_domain_test::{
@@ -224,11 +225,11 @@ fn views_must_fold_views_of_the_model_and_no_cycle() {
         problems,
         [
             DefinitionProblem::MissingSource {
-                consumer: Consumer::View("RepeatedMovements"),
+                consumer: BlockRef { kind: Consumer::View, name: "RepeatedMovements" },
                 missing: MissingSource::NoView("LargeMovements"),
             },
             DefinitionProblem::MissingSource {
-                consumer: Consumer::Policy("MovementReview"),
+                consumer: BlockRef { kind: Consumer::Policy, name: "MovementReview" },
                 missing: MissingSource::NoView("LargeMovements"),
             },
             DefinitionProblem::ViewCycle(vec!["Ping", "Pong", "Ping"]),
@@ -310,10 +311,13 @@ fn a_view_lists_each_source_once_and_is_registered_once() {
         error.problems,
         [
             DefinitionProblem::SourceTwice {
-                consumer: Consumer::View("Echoes"),
+                consumer: BlockRef { kind: Consumer::View, name: "Echoes" },
                 origin: Origin::Aggregate("Account"),
             },
-            DefinitionProblem::Duplicate { kind: BlockKind::View, name: "AccountSummary" },
+            DefinitionProblem::Duplicate(BlockRef {
+                kind: BlockKind::View,
+                name: "AccountSummary"
+            }),
         ]
     );
     assert_eq!(

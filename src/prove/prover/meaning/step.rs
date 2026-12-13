@@ -69,7 +69,7 @@ impl<'a, A: Aggregate> Fresh<'a, A> {
                     let _ = write!(text, " with {value:?}");
                 }
                 Some(None) => {
-                    let _ = write!(text, " without {}", context.of.name);
+                    let _ = write!(text, " without {}", context.of.name());
                 }
                 None => {}
             }

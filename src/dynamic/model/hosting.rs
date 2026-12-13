@@ -3,7 +3,7 @@
 
 use crate::Model;
 use crate::block::{Name, Origin};
-use crate::definition::{BlockKind, Consumer, DefinitionError, DefinitionProblem};
+use crate::definition::{BlockKind, BlockRef, Consumer, DefinitionError, DefinitionProblem};
 use crate::dynamic::{
     AggregateSpec, CompactionSpec, DecisionSpec, Key, OperationKey, OperationRef, PolicySpec,
     ProjectionSpec, QuerySpec, RewriteSpec, SagaSpec, StreamSpec, ViewSpec,
@@ -56,10 +56,8 @@ impl Hosting {
     fn host_aggregate(&mut self, spec: AggregateSpec) {
         let name = spec.name.clone();
         if name.is_empty() || name.contains('/') {
-            self.problems.push(DefinitionProblem::BadName {
-                kind: BlockKind::Aggregate,
-                name: name.clone(),
-            });
+            self.problems
+                .push(DefinitionProblem::BadName(BlockRef::new(BlockKind::Aggregate, &name)));
         }
         if self.taken(BlockKind::Aggregate, &name, self.def.aggregate(&name).is_some()) {
             return;
@@ -89,20 +87,24 @@ impl Hosting {
         self.def.aggregates.push(spec);
         for (command, key) in commands.into_iter().enumerate() {
             let by = DecidedBy::Aggregate { aggregate, command };
-            self.decides(key, Decider::Aggregate(name.clone()), by);
+            self.decides(key, BlockRef::new(Decider::Aggregate, &name), by);
         }
     }
 
     /// Whether a block's name is `taken` by another of its kind: a problem.
     fn taken(&mut self, kind: BlockKind, name: &Name, taken: bool) -> bool {
         if taken {
-            self.problems.push(DefinitionProblem::Duplicate { kind, name: name.clone() });
+            self.problems.push(DefinitionProblem::Duplicate(BlockRef::new(kind, name)));
         }
         taken
     }
 
     /// A consumer consumes each source once.
-    fn sources<'a>(&mut self, consumer: &Consumer, origins: impl Iterator<Item = &'a Origin>) {
+    fn sources<'a>(
+        &mut self,
+        consumer: &BlockRef<Consumer>,
+        origins: impl Iterator<Item = &'a Origin>,
+    ) {
         let mut seen: Vec<&Origin> = Vec::new();
         for origin in origins {
             if seen.contains(&origin) {
@@ -117,20 +119,21 @@ impl Hosting {
 
     /// One decider per command: whether `decider` is its first. Two name
     /// an aggregate before a decision, as upstream hosts every aggregate first.
-    fn decides(&mut self, key: Key, decider: Decider, by: DecidedBy) -> bool {
+    fn decides(&mut self, key: Key, decider: BlockRef<Decider>, by: DecidedBy) -> bool {
         let Some(first) = self.def.commands.get(&key) else {
             self.def.commands.insert(key, Decides { decider, by });
             return true;
         };
         let command = key.name.clone();
-        self.problems.push(match (first.decider.clone(), decider) {
-            (Decider::Aggregate(first), Decider::Aggregate(aggregate)) if first == aggregate => {
-                DefinitionProblem::ListedTwice { aggregate, command }
+        let first = first.decider.clone();
+        self.problems.push(match (first.kind, decider.kind) {
+            (Decider::Aggregate, Decider::Aggregate) if first == decider => {
+                DefinitionProblem::ListedTwice { aggregate: decider.name, command }
             }
-            (decision @ Decider::Decision(_), aggregate @ Decider::Aggregate(_)) => {
-                DefinitionProblem::ImplementedTwice { command, first: aggregate, second: decision }
+            (Decider::Decision, Decider::Aggregate) => {
+                DefinitionProblem::ImplementedTwice { command, first: decider, second: first }
             }
-            (first, second) => DefinitionProblem::ImplementedTwice { command, first, second },
+            _ => DefinitionProblem::ImplementedTwice { command, first, second: decider },
         });
         false
     }
@@ -143,19 +146,19 @@ impl Hosting {
             return;
         }
         if name.is_empty() || name.contains('/') {
-            self.problems
-                .push(DefinitionProblem::BadName { kind: BlockKind::View, name: name.clone() });
+            self.problems.push(DefinitionProblem::BadName(BlockRef::new(BlockKind::View, name)));
         }
         let origins = spec.sources.iter().map(|source| &source.origin);
-        self.sources(&Consumer::View(name.clone()), origins);
-        self.validated(name, spec.guard.guarded() && spec.guard.validator.is_none());
+        self.sources(&BlockRef::new(Consumer::View, name), origins);
+        let unvalidated = spec.guard.guarded() && spec.guard.validator.is_none();
+        self.validated(BlockRef::new(BlockKind::View, name), unvalidated);
         self.def.views.push(spec);
     }
 
     /// A view or a stream that guards its reads has its validator.
-    fn validated(&mut self, entity: &Name, unvalidated: bool) {
+    fn validated(&mut self, entity: BlockRef, unvalidated: bool) {
         if unvalidated {
-            self.problems.push(DefinitionProblem::UnvalidatedRead { entity: entity.clone() });
+            self.problems.push(DefinitionProblem::UnvalidatedRead { entity });
         }
     }
 
@@ -166,7 +169,7 @@ impl Hosting {
         if self.taken(BlockKind::Policy, name, self.def.policies.iter().any(|p| p.name == *name)) {
             return;
         }
-        let consumer = Consumer::Policy(name.clone());
+        let consumer = BlockRef::new(Consumer::Policy, name);
         self.sources(&consumer, spec.sources.iter().map(|source| &source.origin));
         if spec.sources.is_empty() {
             self.problems.push(DefinitionProblem::NoSources { consumer });
@@ -185,7 +188,7 @@ impl Hosting {
         ) {
             return;
         }
-        let consumer = Consumer::Projection(name.clone());
+        let consumer = BlockRef::new(Consumer::Projection, name);
         self.sources(&consumer, spec.sources.iter().map(|source| &source.origin));
         if spec.sources.is_empty() {
             self.problems.push(DefinitionProblem::NoSources { consumer });
@@ -203,7 +206,8 @@ impl Hosting {
         ) {
             return;
         }
-        self.validated(&spec.name, spec.guard.guarded() && spec.guard.validator.is_none());
+        let unvalidated = spec.guard.guarded() && spec.guard.validator.is_none();
+        self.validated(BlockRef::new(BlockKind::Stream, &spec.name), unvalidated);
         self.def.streams.push(spec);
     }
 
@@ -231,7 +235,7 @@ impl Hosting {
     fn host_decision(&mut self, spec: DecisionSpec) {
         let key = Key::of_spec(&spec.command, spec.command_ty);
         let by = DecidedBy::Decision(self.def.decisions.len());
-        if self.decides(key, Decider::Decision(spec.command.clone()), by) {
+        if self.decides(key, BlockRef::new(Decider::Decision, &spec.command), by) {
             self.def.decisions.push(spec);
         }
     }
@@ -285,18 +289,18 @@ impl Hosting {
         }
         for view in &self.def.views {
             let sources = view.sources.iter().map(|source| (&source.origin, source.ty));
-            let consumer = Consumer::View(view.name.clone());
+            let consumer = BlockRef::new(Consumer::View, &view.name);
             self.problems.extend(self.def.missing_sources(&consumer, sources));
         }
         for policy in &self.def.policies {
             let sources = policy.sources.iter().map(|source| (&source.origin, source.ty));
-            let consumer = Consumer::Policy(policy.name.clone());
+            let consumer = BlockRef::new(Consumer::Policy, &policy.name);
             self.problems.extend(self.def.missing_sources(&consumer, sources));
         }
         let mut writers: Vec<(&Name, &Name)> = Vec::new();
         for projection in &self.def.projections {
             let sources = (projection.sources.iter()).map(|source| (&source.origin, source.ty));
-            let consumer = Consumer::Projection(projection.name.clone());
+            let consumer = BlockRef::new(Consumer::Projection, &projection.name);
             self.problems.extend(self.def.missing_sources(&consumer, sources));
             for written in &projection.writes {
                 let stream = &written.name;

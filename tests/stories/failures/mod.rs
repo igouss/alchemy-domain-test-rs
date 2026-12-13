@@ -14,12 +14,6 @@ fn in_memory() -> InMemory {
     InMemory::new(bank().unwrap()).stub::<Score>()
 }
 
-/// Sam's account, as Sam opened it.
-#[story]
-fn opened() -> AccountEvent {
-    AccountEvent::AccountOpened { customer_id: "sam", owner: "sam", tax_id: "tax-sam" }
-}
-
 #[story]
 fn withdraw(amount: u32) -> WithdrawMoney {
     WithdrawMoney { account_id: "a-1", amount: Cents::new(amount) }

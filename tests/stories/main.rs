@@ -5,6 +5,8 @@ mod failures;
 mod later;
 mod literals;
 mod messages;
+#[path = "../support/opened.rs"]
+mod opened;
 mod orders;
 #[path = "../support/printed.rs"]
 mod printed;

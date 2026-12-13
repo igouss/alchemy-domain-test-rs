@@ -1,7 +1,8 @@
 //! Projections and streams (upstream's Projection.test.ts): a projection writes a store it owns,
 //! routed to keys, and appends to a stream once per input, which `streamed` reads.
 
-use super::{in_memory, opened_by};
+use super::in_memory;
+use crate::opened::opened_by;
 use alchemy_domain_test::aggregate::Ref;
 use alchemy_domain_test::projection::{Projection, Projects};
 use alchemy_domain_test::story::ScriptStep;

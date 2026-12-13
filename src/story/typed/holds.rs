@@ -64,7 +64,7 @@ impl<R, L, X: 'static> Story<R, L, X> {
         check: impl AsyncFn(&mut Probe<'_, X>) -> Result<(), Violation> + 'static,
     ) -> Story<R, L, X> {
         let check = probe_check(self.carried.clone(), check);
-        let holds = Step::Holds { name: Name::new(name), check, as_provided: false };
+        let holds = Step::Holds { name: Name::new(name), check };
         self.then_do(|steps| steps.step(holds))
     }
 
@@ -79,8 +79,7 @@ impl<R, L, X: 'static> Story<R, L, X> {
         name: &str,
         check: impl AsyncFn(&mut Probe<'_, AsProvided>) -> Result<(), Violation> + 'static,
     ) -> Story<R, L, X> {
-        let holds =
-            Step::Holds { name: Name::new(name), check: as_provided(check), as_provided: true };
+        let holds = Step::Holds { name: Name::new(name), check: as_provided(check) };
         self.then_do(|steps| steps.step(holds))
     }
 }

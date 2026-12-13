@@ -1,9 +1,9 @@
 //! The instances a decision reads: two slots of one instance are one, a receipt names each in
 //! commit order, and a service made for the command sees them all.
 
-use super::{
-    Account, AccountEvent, Balance, CurrentActor, Deposit, InsufficientFunds, PaidOut, PayOut,
-    Transfer, TransferMoney, deposited, in_memory,
+use super::{CurrentActor, PaidOut, PayOut, deposited, in_memory};
+use crate::transfers::{
+    Account, AccountEvent, Balance, Deposit, InsufficientFunds, Transfer, TransferMoney,
 };
 use alchemy_domain_test::aggregate::Commit;
 use alchemy_domain_test::decision::{Decision, Slot};

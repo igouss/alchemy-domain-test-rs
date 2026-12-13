@@ -2,7 +2,7 @@
 //! stands, written by the command just before, and the story's clock; and a read of a view the
 //! model does not hold, which kills the query.
 
-use super::opened_by;
+use crate::opened::opened_by;
 use alchemy_domain_test::query::{Answers, Ask, Query};
 use alchemy_domain_test::{
     Aggregate, Exit, InMemory, Int, Message, Model, Story, Timestamp, story,

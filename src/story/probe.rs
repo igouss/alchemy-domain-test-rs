@@ -12,7 +12,7 @@ use crate::{Defect, Exit, Message};
 use std::fmt;
 use std::rc::Rc;
 
-use super::Carrying;
+use super::{Carrying, Probing};
 
 /// Asks a system's queries, typed, in the session a story's [`holds`](crate::Story::holds)
 /// step or a driver verification's invariant runs in. A check reads the
@@ -245,10 +245,26 @@ impl From<&str> for Violation {
 
 /// A check of what a system holds, run in a session: `Ok` when it holds,
 /// or why not; the defect a query it asked died with comes first, whatever
-/// the check said.
-pub(crate) type ProbeCheck = Rc<
-    dyn for<'s> Fn(&'s mut dyn Session) -> DriverFuture<'s, Result<Result<(), Violation>, Defect>>,
->;
+/// the check said. Its probing is what its probe was made to ask with.
+#[derive(Clone)]
+pub(crate) struct ProbeCheck {
+    check: Erased,
+    probing: Probing,
+}
+
+type Checked = Result<Result<(), Violation>, Defect>;
+type Erased = Rc<dyn for<'s> Fn(&'s mut dyn Session) -> DriverFuture<'s, Checked>>;
+
+impl ProbeCheck {
+    /// What its probe asks with, as the check was made.
+    pub(crate) fn probing(&self) -> Probing {
+        self.probing
+    }
+
+    pub(crate) fn run<'s>(&self, session: &'s mut dyn Session) -> DriverFuture<'s, Checked> {
+        (self.check)(session)
+    }
+}
 
 /// An `async` check, erased: its probe asks with what `carried` carries of
 /// what each query declares, laid over the session's services.
@@ -257,21 +273,23 @@ pub(crate) fn probe_check<X: 'static>(
     check: impl AsyncFn(&mut Probe<'_, X>) -> Result<(), Violation> + 'static,
 ) -> ProbeCheck {
     let check = Rc::new(check);
-    Rc::new(move |session| {
+    let erased: Erased = Rc::new(move |session| {
         let (check, carried) = (check.clone(), carried.clone());
         Box::pin(async move {
             let mut probe = Probe { session, died: None, carried };
             let holds = check(&mut probe).await;
             probe.died.map_or(Ok(holds), Err)
         })
-    })
+    });
+    ProbeCheck { check: erased, probing: Probing::Carried }
 }
 
 /// A dynamic check, erased: its probe asks with what the run provided.
 pub(crate) fn as_provided(
     check: impl AsyncFn(&mut Probe<'_, AsProvided>) -> Result<(), Violation> + 'static,
 ) -> ProbeCheck {
-    probe_check(Carrying::Value(Rc::new(AsProvided)), check)
+    let check = probe_check(Carrying::Value(Rc::new(AsProvided)), check);
+    ProbeCheck { probing: Probing::AsProvided, ..check }
 }
 
 /// What a probe asks through: the system's queries, in one of its sessions,
@@ -314,7 +332,7 @@ pub(crate) async fn check_holds<'n>(
     check: &ProbeCheck,
     session: &mut dyn Session,
 ) -> Result<(), NotHeld<'n>> {
-    match check(session).await {
+    match check.run(session).await {
         Ok(Ok(())) => Ok(()),
         Ok(Err(why)) => Err(NotHeld::Violated { name, why }),
         Err(defect) => Err(NotHeld::Died { name, defect }),

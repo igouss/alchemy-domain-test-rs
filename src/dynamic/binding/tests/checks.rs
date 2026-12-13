@@ -9,7 +9,7 @@ use crate::dynamic::{
     ProjectionSourceSpec, ProjectionSpec, QuerySpec, ReadGuard, RewriteSpec, Rewriter, StreamSpec,
     Val, ViewSourceSpec, ViewSpec, Wait,
 };
-use crate::model::{Consumer, DefinitionProblem};
+use crate::model::{BlockKind, BlockRef, Consumer, DefinitionProblem};
 use crate::story;
 use crate::story::DynStory;
 use crate::story::step::Check;
@@ -39,7 +39,7 @@ fn a_policy_that_reacts_to_an_event_no_source_emits_is_refused() {
     assert_eq!(
         refused,
         [DefinitionProblem::NoEmitter {
-            consumer: Consumer::Policy("Echo"),
+            consumer: BlockRef { kind: Consumer::Policy, name: "Echo" },
             sources: vec!["Counter"],
             event: "Removed",
         }]
@@ -63,7 +63,10 @@ fn a_query_waits_only_for_what_the_model_holds() {
     model().query(seen()).build().expect("Totals is the model's");
     assert_eq!(
         problems(model().query(seen().waits_for(Wait::Projection("Ledger")))),
-        [DefinitionProblem::UnknownWait { query: "Seen", read: "Ledger" }]
+        [DefinitionProblem::UnknownWait {
+            query: "Seen",
+            read: BlockRef { kind: BlockKind::Projection, name: "Ledger" }
+        }]
     );
 }
 
@@ -197,8 +200,12 @@ fn a_view_or_a_stream_that_guards_its_reads_needs_its_validator() {
     assert_eq!(
         refused,
         [
-            DefinitionProblem::UnvalidatedRead { entity: Name::from("Guarded") },
-            DefinitionProblem::UnvalidatedRead { entity: Name::from("Counted") },
+            DefinitionProblem::UnvalidatedRead {
+                entity: BlockRef { kind: BlockKind::View, name: "Guarded" }
+            },
+            DefinitionProblem::UnvalidatedRead {
+                entity: BlockRef { kind: BlockKind::Stream, name: "Counted" }
+            },
         ]
     );
     assert_eq!(

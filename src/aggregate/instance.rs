@@ -147,7 +147,7 @@ pub(crate) fn state_of<A: Aggregate>(
     instance: &Ref<A>,
 ) -> A::State {
     model
-        .aggregate_of(&Key::of::<A>(A::NAME))
+        .aggregate_of(&Key::of::<A>())
         .ok()
         .and_then(|aggregate| {
             inner

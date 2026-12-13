@@ -13,10 +13,11 @@ mod runs;
 mod sagas;
 mod schedules;
 
+use crate::opened::opened_by;
+use alchemy_domain_test::InMemory;
 use alchemy_domain_test::telemetry::{
     AttributeValue, DomainAttribute, RecordedSpan, Recorder, SpanContext, SpanExit, SpanStatus,
 };
-use alchemy_domain_test::{InMemory, Redacted};
 use bank_domain::*;
 
 /// The bank, scoring stubbed, recording into a fresh recorder.
@@ -24,15 +25,6 @@ fn traced() -> (InMemory, Recorder) {
     let recorder = Recorder::new();
     let model = InMemory::new(bank().unwrap()).stub::<Score>().telemetry(recorder.clone());
     (model, recorder)
-}
-
-/// The account a customer opened, in their name: each customer's id is their name.
-fn opened(owner: &str) -> AccountEvent {
-    AccountEvent::AccountOpened {
-        customer_id: owner.into(),
-        owner: owner.into(),
-        tax_id: Redacted::new(format!("tax-{owner}").into()),
-    }
 }
 
 /// The one span of a name, or the test fails saying what was recorded.

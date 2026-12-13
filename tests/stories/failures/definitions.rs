@@ -3,7 +3,7 @@
 
 use super::{failure, withdraw};
 use crate::snapshot::assert_snapshot;
-use alchemy_domain_test::model::{BlockKind, Consumer, DefinitionProblem, MissingSource};
+use alchemy_domain_test::model::{BlockKind, BlockRef, Consumer, DefinitionProblem, MissingSource};
 use alchemy_domain_test::projection::{Projection, Projects, Rewrites, Rewritten};
 use alchemy_domain_test::query::{Answers, Ask, Query};
 use alchemy_domain_test::stream::StreamWrites;
@@ -209,8 +209,11 @@ fn a_name_is_one_type_and_one_stream_namespace() {
     assert_eq!(
         error.problems,
         [
-            DefinitionProblem::Duplicate { kind: BlockKind::View, name: "AccountSummary" },
-            DefinitionProblem::BadName { kind: BlockKind::View, name: "Account/Summary" },
+            DefinitionProblem::Duplicate(BlockRef {
+                kind: BlockKind::View,
+                name: "AccountSummary"
+            }),
+            DefinitionProblem::BadName(BlockRef { kind: BlockKind::View, name: "Account/Summary" }),
             DefinitionProblem::DuplicateName { name: "Account" },
         ]
     );
@@ -237,15 +240,15 @@ fn a_view_s_source_is_the_model_s_block_of_its_type() {
         error.problems,
         [
             DefinitionProblem::MissingSource {
-                consumer: Consumer::View("AccountSummary"),
+                consumer: BlockRef { kind: Consumer::View, name: "AccountSummary" },
                 missing: MissingSource::OtherAggregate("Account"),
             },
             DefinitionProblem::MissingSource {
-                consumer: Consumer::View("LargeMovements"),
+                consumer: BlockRef { kind: Consumer::View, name: "LargeMovements" },
                 missing: MissingSource::OtherAggregate("Account"),
             },
             DefinitionProblem::MissingSource {
-                consumer: Consumer::View("RepeatedMovements"),
+                consumer: BlockRef { kind: Consumer::View, name: "RepeatedMovements" },
                 missing: MissingSource::OtherView("LargeMovements"),
             },
         ]

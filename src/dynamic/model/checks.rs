@@ -1,7 +1,7 @@
 //! The checks of the whole model, once every block is hosted.
 
 use crate::block::{Name, Origin};
-use crate::definition::{Consumer, DefinitionProblem, MissingSource, OnAggregate};
+use crate::definition::{BlockRef, Consumer, DefinitionProblem, MissingSource, OnAggregate};
 use crate::dynamic::{Key, Wait};
 use crate::model::ModelDef;
 use std::any::TypeId;
@@ -51,11 +51,11 @@ impl ModelDef {
         };
         let policies = self.policies.iter().map(|policy| {
             let sources = policy.sources.iter().map(|source| (&source.origin, &source.on));
-            (Consumer::Policy(policy.name.clone()), sources.collect::<Vec<_>>())
+            (BlockRef::new(Consumer::Policy, &policy.name), sources.collect::<Vec<_>>())
         });
         let projections = self.projections.iter().map(|projection| {
             let sources = projection.sources.iter().map(|source| (&source.origin, &source.on));
-            (Consumer::Projection(projection.name.clone()), sources.collect::<Vec<_>>())
+            (BlockRef::new(Consumer::Projection, &projection.name), sources.collect::<Vec<_>>())
         });
         let mut problems = Vec::new();
         for (consumer, sources) in policies.chain(projections) {
@@ -96,10 +96,7 @@ impl ModelDef {
             .iter()
             .flat_map(|query| {
                 query.waits.iter().filter(|(wait, ty)| !held(wait, *ty)).map(|(wait, _)| {
-                    DefinitionProblem::UnknownWait {
-                        query: query.name.clone(),
-                        read: wait.name().clone(),
-                    }
+                    DefinitionProblem::UnknownWait { query: query.name.clone(), read: wait.block() }
                 })
             })
             .collect()
@@ -112,16 +109,17 @@ impl ModelDef {
             decision.aggregates.iter().filter_map(|(aggregate, ty)| {
                 self.aggregate_of(&Key::of_spec(aggregate, *ty)).err().map(|why| {
                     DefinitionProblem::Unhosted {
-                        by: OnAggregate::Decision(decision.command.clone()),
+                        by: BlockRef::new(OnAggregate::Decision, &decision.command),
                         why,
                     }
                 })
             })
         });
         let rewrites = (self.rewrites.iter())
-            .map(|spec| (&spec.listing, OnAggregate::Rewrite(spec.listing.name.clone())));
-        let compactions = (self.compactions.iter())
-            .map(|spec| (&spec.listing, OnAggregate::Compaction(spec.listing.name.clone())));
+            .map(|spec| (&spec.listing, BlockRef::new(OnAggregate::Rewrite, &spec.listing.name)));
+        let compactions = (self.compactions.iter()).map(|spec| {
+            (&spec.listing, BlockRef::new(OnAggregate::Compaction, &spec.listing.name))
+        });
         let listed = rewrites.chain(compactions).filter_map(|(listing, by)| {
             let why = (self.aggregate_of(&listing.aggregate_key())).err()?;
             Some(DefinitionProblem::Unhosted { by, why })
@@ -130,7 +128,7 @@ impl ModelDef {
             rule.over.iter().filter_map(|(aggregate, ty)| {
                 self.aggregate_of(&Key::of_spec(aggregate, *ty)).err().map(|why| {
                     DefinitionProblem::Unhosted {
-                        by: OnAggregate::Relation(rule.id.rule().clone()),
+                        by: BlockRef::new(OnAggregate::Relation, rule.id.rule()),
                         why,
                     }
                 })
@@ -143,7 +141,7 @@ impl ModelDef {
     /// the model's, as the problem it is.
     pub(super) fn missing_sources<'a>(
         &'a self,
-        consumer: &'a Consumer,
+        consumer: &'a BlockRef<Consumer>,
         sources: impl Iterator<Item = (&'a Origin, Option<TypeId>)> + 'a,
     ) -> impl Iterator<Item = DefinitionProblem> + 'a {
         sources.filter_map(|(origin, ty)| {

@@ -1,6 +1,8 @@
 //! How each definition problem reads.
 
-use super::{BlockKind, Consumer, DefinitionProblem, MissingSource, NotInModel, OnAggregate};
+use super::{
+    BlockKind, BlockRef, Consumer, DefinitionProblem, MissingSource, NotInModel, OnAggregate,
+};
 use crate::DefinitionError;
 use crate::block::Origin;
 use crate::model::Decider;
@@ -16,26 +18,26 @@ fn name_and_duplicate_problems_name_the_clash() {
     assert_eq!(
         shown(&[
             DefinitionProblem::Unnamed,
-            DefinitionProblem::BadName { kind: BlockKind::View, name: "Account/Summary" },
-            DefinitionProblem::Duplicate { kind: BlockKind::Policy, name: "Review" },
-            DefinitionProblem::Duplicate { kind: BlockKind::ModelRule, name: "Settles" },
+            DefinitionProblem::BadName(BlockRef { kind: BlockKind::View, name: "Account/Summary" }),
+            DefinitionProblem::Duplicate(BlockRef { kind: BlockKind::Policy, name: "Review" }),
+            DefinitionProblem::Duplicate(BlockRef { kind: BlockKind::ModelRule, name: "Settles" }),
             DefinitionProblem::DuplicateOperation { system: "FraudCheck", name: "score" },
             DefinitionProblem::TwoInvariants { aggregate: "Account", rule: "NeverOverdrawn" },
             DefinitionProblem::TwoRules { aggregate: "Account", rule: "NeverOverdrawn" },
             DefinitionProblem::ImplementedTwice {
                 command: "Deposit",
-                first: Decider::Aggregate("Account"),
-                second: Decider::Decision("Deposit"),
+                first: BlockRef { kind: Decider::Aggregate, name: "Account" },
+                second: BlockRef { kind: Decider::Decision, name: "Deposit" },
             },
             DefinitionProblem::ImplementedTwice {
                 command: "Deposit",
-                first: Decider::Aggregate("Account"),
-                second: Decider::Aggregate("Ledger"),
+                first: BlockRef { kind: Decider::Aggregate, name: "Account" },
+                second: BlockRef { kind: Decider::Aggregate, name: "Ledger" },
             },
             DefinitionProblem::ImplementedTwice {
                 command: "Deposit",
-                first: Decider::Decision("Deposit"),
-                second: Decider::Decision("Deposit"),
+                first: BlockRef { kind: Decider::Decision, name: "Deposit" },
+                second: BlockRef { kind: Decider::Decision, name: "Deposit" },
             },
             DefinitionProblem::ListedTwice { aggregate: "Account", command: "Deposit" },
             DefinitionProblem::DuplicateName { name: "Account" },
@@ -63,24 +65,26 @@ fn source_problems_name_the_consumer_and_its_source() {
     assert_eq!(
         shown(&[
             DefinitionProblem::SourceTwice {
-                consumer: Consumer::Projection("AlsoCards"),
+                consumer: BlockRef { kind: Consumer::Projection, name: "AlsoCards" },
                 origin: Origin::Aggregate("Account"),
             },
-            DefinitionProblem::NoSources { consumer: Consumer::Policy("Deaf") },
+            DefinitionProblem::NoSources {
+                consumer: BlockRef { kind: Consumer::Policy, name: "Deaf" }
+            },
             DefinitionProblem::MissingSource {
-                consumer: Consumer::Policy("Twice"),
+                consumer: BlockRef { kind: Consumer::Policy, name: "Twice" },
                 missing: MissingSource::NoAggregate("Payment"),
             },
             DefinitionProblem::MissingSource {
-                consumer: Consumer::View("Summary"),
+                consumer: BlockRef { kind: Consumer::View, name: "Summary" },
                 missing: MissingSource::OtherAggregate("Account"),
             },
             DefinitionProblem::MissingSource {
-                consumer: Consumer::View("RepeatedMovements"),
+                consumer: BlockRef { kind: Consumer::View, name: "RepeatedMovements" },
                 missing: MissingSource::NoView("LargeMovements"),
             },
             DefinitionProblem::MissingSource {
-                consumer: Consumer::Projection("Cards"),
+                consumer: BlockRef { kind: Consumer::Projection, name: "Cards" },
                 missing: MissingSource::OtherView("Holders"),
             },
             DefinitionProblem::FollowsUnconsumed {
@@ -128,24 +132,28 @@ fn stream_problems_name_the_projection_and_the_stream() {
 fn what_is_not_in_the_model_names_what_the_model_lacks() {
     let absent = NotInModel::Absent {
         model: "Registrations",
-        kind: BlockKind::Aggregate,
-        name: "UsernameClaim",
+        block: BlockRef { kind: BlockKind::Aggregate, name: "UsernameClaim" },
     };
-    let other =
-        NotInModel::OtherType { model: "Bank", kind: BlockKind::Aggregate, name: "Account" };
+    let other = NotInModel::OtherType {
+        model: "Bank",
+        block: BlockRef { kind: BlockKind::Aggregate, name: "Account" },
+    };
     assert_eq!(
         shown(&[
             DefinitionProblem::Unhosted {
-                by: OnAggregate::Decision("RegisterCustomer"),
-                why: absent.clone(),
-            },
-            DefinitionProblem::Unhosted { by: OnAggregate::Rewrite("Redact"), why: other.clone() },
-            DefinitionProblem::Unhosted {
-                by: OnAggregate::Compaction("Roll"),
+                by: BlockRef { kind: OnAggregate::Decision, name: "RegisterCustomer" },
                 why: absent.clone(),
             },
             DefinitionProblem::Unhosted {
-                by: OnAggregate::Relation("AClaimHasACustomer"),
+                by: BlockRef { kind: OnAggregate::Rewrite, name: "Redact" },
+                why: other.clone()
+            },
+            DefinitionProblem::Unhosted {
+                by: BlockRef { kind: OnAggregate::Compaction, name: "Roll" },
+                why: absent.clone(),
+            },
+            DefinitionProblem::Unhosted {
+                by: BlockRef { kind: OnAggregate::Relation, name: "AClaimHasACustomer" },
                 why: absent,
             },
         ]),
@@ -156,7 +164,10 @@ fn what_is_not_in_the_model_names_what_the_model_lacks() {
             "the relation AClaimHasACustomer relates: the model Registrations has no aggregate UsernameClaim",
         ]
     );
-    let view = NotInModel::OtherType { model: "Bank", kind: BlockKind::View, name: "Summary" };
+    let view = NotInModel::OtherType {
+        model: "Bank",
+        block: BlockRef { kind: BlockKind::View, name: "Summary" },
+    };
     let undecided = NotInModel::Undecided { model: "Accounts", command: "TransferMoney" };
     assert_eq!(
         [view.to_string(), undecided.to_string()],
@@ -174,7 +185,9 @@ fn a_definition_error_lists_its_problems() {
         model: "Broken",
         problems: vec![
             DefinitionProblem::Unnamed,
-            DefinitionProblem::NoSources { consumer: Consumer::Projection("Nowhere") },
+            DefinitionProblem::NoSources {
+                consumer: BlockRef { kind: Consumer::Projection, name: "Nowhere" },
+            },
         ],
     };
     assert_eq!(

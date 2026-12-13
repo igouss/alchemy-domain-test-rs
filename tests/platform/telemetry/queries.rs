@@ -28,7 +28,7 @@ fn deposits() -> Story<WhiteBox, After<DepositMoney>, CurrentActor> {
     let account = Account::at("sam-1");
     Story::new()
         .provide(CurrentActor::System("bank"))
-        .given(&account, [opened("sam")])
+        .given(&account, [opened_by("sam")])
         .when(DepositMoney { account_id: "sam-1", amount: 500 })
         .then(&account, [AccountEvent::MoneyDeposited { amount: 500, balance_after: 500 }])
         .when(DepositMoney { account_id: "sam-1", amount: 5 })

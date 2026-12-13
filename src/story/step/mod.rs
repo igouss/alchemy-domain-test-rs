@@ -68,7 +68,7 @@ pub(crate) struct StreamId {
 
 impl StreamId {
     pub(super) fn of<A: Aggregate>(instance: &Ref<A>) -> StreamId {
-        StreamId { stream: instance.stream(), key: Key::of::<A>(A::NAME) }
+        StreamId { stream: instance.stream(), key: Key::of::<A>() }
     }
     pub(super) fn aggregate(&self) -> &Name {
         self.stream.origin().name()
@@ -210,10 +210,6 @@ pub(crate) enum Step {
     Holds {
         name: Name,
         check: ProbeCheck,
-        /// Its probe asks with what the run provided
-        /// ([`AsProvided`](crate::story::AsProvided)), as a typed story's
-        /// `holds_as_provided` and a dynamic story's `holds` do.
-        as_provided: bool,
     },
     /// A value the run's handlers share (a store), held against a check.
     Resource {

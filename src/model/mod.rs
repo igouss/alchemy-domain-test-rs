@@ -16,7 +16,7 @@
 //!
 //! ```
 //! # use alchemy_domain_test::prelude::*;
-//! # use alchemy_domain_test::model::{BlockKind, Consumer, DefinitionProblem, Instance};
+//! # use alchemy_domain_test::model::{BlockKind, BlockRef, Consumer, DefinitionProblem, Instance};
 //! # use alchemy_domain_test::model::{MissingSource, ModelBuilder, NotInModel, OnAggregate, World};
 //! # use bank_domain::*;
 //! /// The rules the bank keeps across its instances, added to its blocks.
@@ -58,20 +58,21 @@
 //!     .unwrap_err();
 //! assert_eq!(refused.model, "Bank");
 //! let [twice, view, decision] = &refused.problems[..] else { panic!("{refused}") };
-//! assert!(matches!(twice, DefinitionProblem::Duplicate { kind: BlockKind::Aggregate, name }
+//! assert!(matches!(twice, DefinitionProblem::Duplicate(BlockRef { kind: BlockKind::Aggregate, name })
 //!     if name == "Customer"));
 //! assert!(matches!(view, DefinitionProblem::MissingSource {
-//!     consumer: Consumer::View(view),
+//!     consumer: BlockRef { kind: Consumer::View, name: view },
 //!     missing: MissingSource::NoAggregate(aggregate),
 //! } if view == "LargeMovements" && aggregate == "Account"));
 //! assert!(matches!(decision, DefinitionProblem::Unhosted {
-//!     by: OnAggregate::Decision(command),
-//!     why: NotInModel::Absent { kind: BlockKind::Aggregate, name, .. },
+//!     by: BlockRef { kind: OnAggregate::Decision, name: command },
+//!     why: NotInModel::Absent { block: BlockRef { kind: BlockKind::Aggregate, name }, .. },
 //! } if command == "RegisterCustomer" && name == "UsernameClaim"));
 //! ```
 
 pub use crate::definition::{
-    BlockKind, Consumer, Decider, DefinitionProblem, MissingSource, NotInModel, OnAggregate,
+    BlockKind, BlockRef, Consumer, Decider, DefinitionProblem, MissingSource, NotInModel,
+    OnAggregate,
 };
 pub use crate::resources::Resources;
 pub use builder::ModelBuilder;
@@ -112,7 +113,7 @@ pub(crate) enum DecidedBy {
 
 /// What decides a command, as a problem names it and as the runtime finds it.
 pub(crate) struct Decides {
-    pub decider: Decider,
+    pub decider: BlockRef<Decider>,
     pub by: DecidedBy,
 }
 
@@ -323,11 +324,17 @@ impl ModelDef {
     }
 
     pub(crate) fn absent(&self, kind: BlockKind, name: &str) -> NotInModel {
-        NotInModel::Absent { model: self.name.clone(), kind, name: Name::new(name) }
+        NotInModel::Absent {
+            model: self.name.clone(),
+            block: BlockRef::new(kind, &Name::new(name)),
+        }
     }
 
     fn other_type(&self, kind: BlockKind, name: &str) -> NotInModel {
-        NotInModel::OtherType { model: self.name.clone(), kind, name: Name::new(name) }
+        NotInModel::OtherType {
+            model: self.name.clone(),
+            block: BlockRef::new(kind, &Name::new(name)),
+        }
     }
 }
 

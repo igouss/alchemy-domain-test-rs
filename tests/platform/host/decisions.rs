@@ -1,98 +1,11 @@
 //! A decision's receipt through a host (Rewrite.test.ts's "rewrites and decisions"): sent again
 //! after a rewrite it answers its events as they are now; a rejected one is not kept.
 
-use alchemy_domain_test::decision::{Decision, Slot};
+use crate::transfers::{Account, AccountEvent, Balance, Deposit, Transfer, transfer};
 use alchemy_domain_test::host::{Host, SendOptions};
 use alchemy_domain_test::message::Variants;
 use alchemy_domain_test::rewrite::Rewrite;
-use alchemy_domain_test::{
-    Aggregate, Block, Command, Cx, Envelope, Handles, Message, Model, story, variants,
-};
-use std::convert::Infallible;
-
-#[derive(Clone, Debug, PartialEq, Message)]
-pub(super) enum AccountEvent {
-    Deposited { amount: i64 },
-    TransferSent { to: String, amount: i64 },
-    TransferReceived { from: String, amount: i64 },
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Message)]
-pub(super) struct Balance {
-    pub balance: i64,
-}
-
-#[derive(Block)]
-pub(super) struct Account;
-
-impl Aggregate for Account {
-    type State = Balance;
-    type Event = AccountEvent;
-    type Commands = Deposit;
-    fn evolve(account: Balance, event: &AccountEvent, _: &Envelope<'_>) -> Balance {
-        let balance = match event {
-            AccountEvent::Deposited { amount } | AccountEvent::TransferReceived { amount, .. } => {
-                account.balance + amount
-            }
-            AccountEvent::TransferSent { amount, .. } => account.balance - amount,
-        };
-        Balance { balance }
-    }
-}
-
-#[derive(Clone, Debug, PartialEq, Message, Command)]
-pub(super) struct Deposit {
-    pub account: String,
-    pub amount: i64,
-}
-
-impl Handles<Deposit> for Account {
-    fn target(command: &Deposit) -> String {
-        command.account.clone()
-    }
-    fn decide(_: &Balance, cmd: &Deposit, _: &Cx<'_>) -> Result<Vec<AccountEvent>, Infallible> {
-        Ok(vec![AccountEvent::Deposited { amount: cmd.amount }])
-    }
-    fn reply(_: &Balance, _: &Deposit) {}
-}
-
-#[derive(Clone, Debug, PartialEq, Message)]
-pub(super) struct InsufficientFunds {
-    pub balance: i64,
-}
-
-#[derive(Clone, Debug, PartialEq, Message, Command)]
-#[command(rejection = InsufficientFunds)]
-pub(super) struct TransferMoney {
-    pub from: String,
-    pub to: String,
-    pub amount: i64,
-}
-
-/// Takes from one account what it gives the other.
-pub(super) struct Transfer;
-
-impl Decision for Transfer {
-    type Command = TransferMoney;
-    type Reads = (Slot<Account>, Slot<Account>);
-    fn reads(cmd: &TransferMoney) -> (String, String) {
-        (cmd.from.clone(), cmd.to.clone())
-    }
-    fn decide(
-        (from, to): &mut Self::Reads,
-        cmd: &TransferMoney,
-        _: &Cx<'_>,
-    ) -> Result<(), InsufficientFunds> {
-        let balance = from.state().balance;
-        if cmd.amount > balance {
-            return Err(InsufficientFunds { balance });
-        }
-        from.record(AccountEvent::TransferSent { to: cmd.to.clone(), amount: cmd.amount });
-        to.record(AccountEvent::TransferReceived { from: cmd.from.clone(), amount: cmd.amount });
-        Ok(())
-    }
-    fn reply(_: &Self::Reads, _: &TransferMoney) {}
-}
+use alchemy_domain_test::{Aggregate, Block, Envelope, Message, Model, story, variants};
 
 /// Removes who a transfer came from.
 #[derive(Clone, Debug, PartialEq, Message, Block)]
@@ -119,11 +32,6 @@ fn transfers() -> Host {
         .build()
         .unwrap();
     Host::builder(model).build().unwrap()
-}
-
-#[story]
-fn transfer(amount: i64) -> TransferMoney {
-    TransferMoney { from: "a", to: "b", amount }
 }
 
 /// Upstream: Rewrite.test.ts "a decision sent again after a rewrite answers with its events as they are now"

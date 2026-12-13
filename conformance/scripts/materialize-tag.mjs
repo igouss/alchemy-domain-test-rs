@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Materializes the upstream test directories at a git ref (default: the tag of the
 // npm release under test) into .upstream/<ref>/, read-only on the clone
-// (`git archive`). Then run with ALCHEMY_REPO pointing there:
+// (`git archive`), the clone being ALCHEMY_REPO. Then run with ALCHEMY_REPO pointing there:
 //
 //   npm run upstream:tag                       # ref v2.0.0-beta.88
 //   ALCHEMY_REPO=$PWD/.upstream/v2.0.0-beta.88 npm run report
@@ -14,9 +14,10 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { upstreamRepo } from "../upstream-repo.mjs";
 
 const here = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const repo = path.resolve(process.env.ALCHEMY_REPO_SOURCE ?? "/home/elendal/Projects/github/alchemy");
+const repo = upstreamRepo();
 const ref = process.argv[2] ?? "v2.0.0-beta.88";
 const paths = [
   // extended by the examples' tsconfig.json, which vite reads when transforming them

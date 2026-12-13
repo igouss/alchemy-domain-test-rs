@@ -42,7 +42,7 @@ impl Host {
         due: impl Into<Due>,
         caller: &Caller,
     ) -> Result<ScheduleReceipt, HostError> {
-        self.schedule_keyed(&Key::of::<C>(C::NAME), Val::new(command), due.into(), caller)
+        self.schedule_keyed(&Key::of::<C>(), Val::new(command), due.into(), caller)
     }
 
     /// Cancel a pending scheduled command on an instance by the id it was

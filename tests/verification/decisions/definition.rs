@@ -1,13 +1,13 @@
 //! What a model needs to decide a decision's command: the decision, and one
 //! decider per command.
 
-use super::{
-    Account, AccountEvent, Balance, Customer, Deposit, InsufficientFunds, Registration, Transfer,
-    TransferMoney, transfer,
+use super::{Customer, Registration};
+use crate::transfers::{
+    Account, AccountEvent, Balance, Deposit, InsufficientFunds, Transfer, TransferMoney, transfer,
 };
 use alchemy_domain_test::decision::{Decision, Slot};
 use alchemy_domain_test::model::{
-    BlockKind, DefinitionProblem, ModelBuilder, NotInModel, OnAggregate,
+    BlockKind, BlockRef, DefinitionProblem, ModelBuilder, NotInModel, OnAggregate,
 };
 use alchemy_domain_test::{Aggregate, Block, Cx, Envelope, Handles, InMemory, Model, Story, story};
 use std::convert::Infallible;
@@ -63,11 +63,10 @@ fn a_model_without_the_decision_cannot_decide_its_command() {
     assert_eq!(
         unhosted.problems,
         [DefinitionProblem::Unhosted {
-            by: OnAggregate::Decision("RegisterCustomer"),
+            by: BlockRef { kind: OnAggregate::Decision, name: "RegisterCustomer" },
             why: NotInModel::Absent {
                 model: "Registrations",
-                kind: BlockKind::Aggregate,
-                name: "UsernameClaim",
+                block: BlockRef { kind: BlockKind::Aggregate, name: "UsernameClaim" },
             },
         }]
     );

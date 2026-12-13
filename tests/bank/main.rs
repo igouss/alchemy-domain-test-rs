@@ -7,6 +7,8 @@ mod asks;
 mod customers;
 mod fraud;
 mod keys;
+#[path = "../support/opened.rs"]
+mod opened;
 mod projection_failures;
 mod projections;
 mod queries;
@@ -33,15 +35,6 @@ fn opened(customer_id: &str) -> AccountEvent {
         customer_id: customer_id.into(),
         owner: "sam".into(),
         tax_id: Redacted::new("tax-sam".into()),
-    }
-}
-
-/// The account a customer opened in their own name: their id is their name.
-fn opened_by(owner: &str) -> AccountEvent {
-    AccountEvent::AccountOpened {
-        customer_id: owner.into(),
-        owner: owner.into(),
-        tax_id: Redacted::new(format!("tax-{owner}").into()),
     }
 }
 

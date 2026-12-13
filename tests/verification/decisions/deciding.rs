@@ -2,10 +2,11 @@
 //! decides on history and on what the story provides, and reads several under one name.
 
 use super::{
-    Account, AccountEvent, Balance, BalanceView, ClaimEvent, CurrentActor, Customer, CustomerEvent,
-    InsufficientFunds, NotOwner, PaidOut, PayOut, RefundMoney, RegisterCustomer,
-    RegistrationRejection, Transfer, Transfers, UsernameClaim, deposited, in_memory, transfer,
+    BalanceView, ClaimEvent, CurrentActor, Customer, CustomerEvent, NotOwner, PaidOut, PayOut,
+    RefundMoney, RegisterCustomer, RegistrationRejection, Transfers, UsernameClaim, deposited,
+    in_memory,
 };
+use crate::transfers::{Account, AccountEvent, Balance, InsufficientFunds, Transfer, transfer};
 use alchemy_domain_test::projection::{Projection, Projects};
 use alchemy_domain_test::stream::{Stream, StreamWrites};
 use alchemy_domain_test::{Aggregate, Defect, Fold, InMemory, Message, Model, Story, story};

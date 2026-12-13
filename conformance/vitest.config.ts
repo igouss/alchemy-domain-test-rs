@@ -3,11 +3,11 @@ import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vitest/config";
 // Plain JS so that scripts/report.mjs can share it.
 import { projects } from "./suites.mjs";
+import { upstreamRepo } from "./upstream-repo.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
-/** The upstream monorepo checkout the tests are read from (read-only). */
-const repo = path.resolve(process.env.ALCHEMY_REPO ?? "/home/elendal/Projects/github/alchemy");
+const repo = upstreamRepo();
 
 /**
  * IMPL=wasm (default): "@alchemy.run/domain/Story" resolves to shim/Story.ts.

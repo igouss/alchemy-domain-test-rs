@@ -9,4 +9,6 @@ mod relations;
 #[path = "../support/snapshot.rs"]
 mod snapshot;
 mod todo;
+#[path = "../support/transfers.rs"]
+mod transfers;
 mod upstream;

@@ -1,8 +1,9 @@
 //! `Verify` sends a decision's command like any other, and holds each step a decision takes to
 //! its own rules (upstream's decision `transitions`).
 
-use super::{Deposit, TransferMoney, in_memory, transfer};
+use super::in_memory;
 use crate::snapshot::assert_snapshot;
+use crate::transfers::{Deposit, TransferMoney, transfer};
 use alchemy_domain_test::aggregate::Transition;
 use alchemy_domain_test::decision::{Decision, DecisionTransition, Slot};
 use alchemy_domain_test::verify::Unproved;

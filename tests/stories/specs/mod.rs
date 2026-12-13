@@ -8,7 +8,7 @@ mod reports;
 use alchemy_domain_test::driver::{App, AppDriver, Asks, Sends};
 use alchemy_domain_test::model::Services;
 use alchemy_domain_test::query::{Page, PageOptions, PageRequest};
-use alchemy_domain_test::{Defect, Exit, InMemory, Int, Redacted, Str, Timestamp, story};
+use alchemy_domain_test::{Defect, Exit, InMemory, Int, Redacted, Str, story};
 use bank_domain::*;
 use std::collections::BTreeMap;
 use std::convert::Infallible;
@@ -205,8 +205,4 @@ fn open(account: &str, owner: &str) -> OpenAccount {
         owner: owner.into(),
         tax_id: Redacted::new(format!("tax-{owner}").into()),
     }
-}
-
-fn at(text: &str) -> Timestamp {
-    Timestamp::parse(text).expect("a time")
 }

@@ -1,7 +1,8 @@
 //! A compaction rolls an instance's history up, and a view key that folded
 //! what it replaces keeps it; a roll-up that would lose state is refused.
 
-use super::{forget_sam, in_memory, opened};
+use super::{forget_sam, in_memory};
+use crate::opened::opened_by;
 use alchemy_domain_test::block::StreamRef;
 use alchemy_domain_test::query::{Answers, Ask, Query};
 use alchemy_domain_test::rewrite::{Batch, Compaction, Compacts};
@@ -21,7 +22,7 @@ fn a_compaction_rolls_the_history_up_and_views_keep_what_they_built() {
         .given(
             &sam,
             [
-                opened("sam"),
+                opened_by("sam"),
                 AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 },
                 AccountEvent::MoneyWithdrawn { amount: 30, balance_after: 70 },
             ],
@@ -54,7 +55,7 @@ fn a_rewrite_after_a_compaction_reaches_what_the_views_kept() {
     Story::new()
         .given(
             &sam,
-            [opened("sam"), AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }],
+            [opened_by("sam"), AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }],
         )
         .compact(&sam, BringForward)
         .rewrite(&sam, forget_sam())
@@ -104,7 +105,7 @@ fn a_compaction_that_would_lose_state_fails_the_story() {
     let failed = Story::new()
         .given(
             &sam,
-            [opened("sam"), AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }],
+            [opened_by("sam"), AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }],
         )
         .compact(&sam, Forget)
         .outcome_on(&InMemory::new(model))
@@ -140,7 +141,7 @@ fn rewriting_or_compacting_an_instance_that_recorded_nothing_leaves_no_trace() {
         .expect("a model");
     let (sam, nobody) = (Account::at("sam-1"), Account::at("nobody-1"));
     Story::new()
-        .given(&sam, [opened("sam")])
+        .given(&sam, [opened_by("sam")])
         .rewrite(&nobody, forget_sam())
         .compact(&nobody, BringForward)
         .then_nothing(&nobody)
@@ -153,7 +154,7 @@ fn rewriting_or_compacting_an_instance_that_recorded_nothing_leaves_no_trace() {
 fn a_then_after_a_quiet_rewrite_or_compaction_sees_nothing_of_it() {
     let sam = Account::at("sam-1");
     Story::new()
-        .given(&sam, [opened("sam")])
+        .given(&sam, [opened_by("sam")])
         .provide(CurrentActor::System("bank"))
         .when(DepositMoney { account_id: "sam-1", amount: 100 })
         .quietly()
@@ -161,7 +162,7 @@ fn a_then_after_a_quiet_rewrite_or_compaction_sees_nothing_of_it() {
         .then_nothing(&sam)
         .check_on(&in_memory());
     Story::new()
-        .given(&sam, [opened("sam")])
+        .given(&sam, [opened_by("sam")])
         .provide(CurrentActor::System("bank"))
         .when(DepositMoney { account_id: "sam-1", amount: 100 })
         .quietly()
@@ -203,7 +204,7 @@ fn a_policy_that_reacts_to_every_event_is_never_told_of_a_compactions_roll_up() 
         .provide(CurrentActor::System("bank"))
         .given(
             &sam,
-            [opened("sam"), AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }],
+            [opened_by("sam"), AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }],
         )
         .compact(&sam, BringForward)
         .then(
@@ -253,7 +254,7 @@ fn a_compaction_whose_archive_fails_fails_the_story_and_removes_nothing() {
     let failed = Story::new()
         .given(
             &sam,
-            [opened("sam"), AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }],
+            [opened_by("sam"), AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }],
         )
         .compact(&sam, BringForward)
         .outcome_on(&InMemory::new(model))

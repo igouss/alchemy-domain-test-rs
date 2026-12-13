@@ -54,7 +54,7 @@ impl Context {
 }
 
 fn symbol(of: &ContextKey) -> String {
-    format!("cx.{}", of.name)
+    format!("cx.{}", of.name())
 }
 
 pub(crate) struct FreshContexts;
@@ -73,7 +73,7 @@ pub(crate) struct ShownContexts(pub(crate) Vec<ContextValue>);
 impl MakeContext for ShownContexts {
     fn make<T: RequestContext + Symbolic>(&mut self) -> T {
         let value: T = FreshContexts.make();
-        let name = ContextKey::of::<T>().name.to_string();
+        let name = ContextKey::of::<T>().name().to_string();
         self.0.push(ContextValue { name, value: format!("{value:?}") });
         value
     }

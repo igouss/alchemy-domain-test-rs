@@ -87,7 +87,7 @@ impl Effects {
     /// # Errors
     /// The rejection the command was refused with.
     pub async fn send<C: Command>(&self, command: C) -> Result<Receipt<C::Reply>, C::Rejection> {
-        let decided = self.send_keyed(&Key::of::<C>(C::NAME), Val::new(command)).await;
+        let decided = self.send_keyed(&Key::of::<C>(), Val::new(command)).await;
         match receipt::<C>(decided) {
             Ok(outcome) => outcome,
             Err(defect) => die(self.runtime(), defect).await,
@@ -108,7 +108,7 @@ impl Effects {
         command: C,
     ) -> Result<Receipt<C::Reply>, Refused<C::Rejection>> {
         let decided = self
-            .send_keyed_as(&Key::of::<C>(C::NAME), Val::new(command), &command_id.into())
+            .send_keyed_as(&Key::of::<C>(), Val::new(command), &command_id.into())
             .await
             .map_err(Refused::CommandIdReused)?;
         match receipt::<C>(decided) {
@@ -132,7 +132,7 @@ impl Effects {
     /// A command scheduled this way should never be refused: nobody waits to
     /// handle the rejection when it fires (it is dropped).
     pub async fn schedule<C: Command>(&self, command: C, due: impl Into<Due>) -> ScheduleReceipt {
-        self.schedule_keyed(&Key::of::<C>(C::NAME), Val::new(command), due.into()).await
+        self.schedule_keyed(&Key::of::<C>(), Val::new(command), due.into()).await
     }
 
     /// Cancel a pending scheduled command by the id it was scheduled under
@@ -179,7 +179,7 @@ impl Effects {
     ) -> Result<RewriteReceipt, InvariantBroken> {
         self.rewrite_val(
             <R::Aggregate as Block>::NAME,
-            &Key::of::<R>(R::NAME),
+            &Key::of::<R>(),
             instance.id(),
             &Val::new(rewrite),
             options,
@@ -200,20 +200,20 @@ impl Effects {
         instance: &Ref<C::Aggregate>,
         _: C,
     ) -> Result<CompactReceipt, CompactionLossy> {
-        self.compact_val(<C::Aggregate as Block>::NAME, &Key::of::<C>(C::NAME), instance.id()).await
+        self.compact_val(<C::Aggregate as Block>::NAME, &Key::of::<C>(), instance.id()).await
     }
 
     /// An aggregate instance's state now. An aggregate the model does not
     /// hold under `A`'s name and type ends the task with a defect.
     pub async fn state<A: Aggregate>(&self, instance: &Ref<A>) -> A::State {
-        self.held(self.model().aggregate_of(&Key::of::<A>(A::NAME))).await;
+        self.held(self.model().aggregate_of(&Key::of::<A>())).await;
         state_of(self.model(), &self.reading(Resource::Stream(instance.stream())), instance)
     }
 
     /// One key of a view now, if any event reached it. A view the model
     /// does not hold under `V`'s name and type ends the task with a defect.
     pub async fn view<V: View>(&self, _: V, key: &str) -> Option<V::State> {
-        self.held(self.model().view_of(&Key::of::<V>(V::NAME))).await;
+        self.held(self.model().view_of(&Key::of::<V>())).await;
         let inner = self.reading(Resource::Stream(StreamRef::view(V::NAME, key)));
         inner.view_state::<V>(key).cloned()
     }
@@ -222,7 +222,7 @@ impl Effects {
     /// the key's current value. A stream the model does not hold under
     /// `St`'s name and type ends the task with a defect.
     pub async fn entries<St: Stream>(&self, _: St, key: &str) -> Vec<Entry<St>> {
-        self.held(self.model().stream_of(&Key::of::<St>(St::NAME))).await;
+        self.held(self.model().stream_of(&Key::of::<St>())).await;
         let stream = Name::of_static(St::NAME);
         self.reading(Resource::Entries { stream, key: key.to_string() }).entries_at::<St>(key)
     }
@@ -249,7 +249,7 @@ impl Effects {
     /// given none of these effects' services. A saga the model does not run
     /// ends the task with a defect.
     pub async fn start<S: Saga>(&self, _: S, key: impl Into<String>, input: S::Input) -> Run<S> {
-        self.held(self.model().saga_of(&Key::of::<S>(S::NAME))).await;
+        self.held(self.model().saga_of(&Key::of::<S>())).await;
         self.launch::<S>(key.into(), input)
     }
 
@@ -261,7 +261,7 @@ impl Effects {
     /// The run of a saga with this key, started or not: upstream's `get`. A
     /// saga the model does not run ends the task with a defect.
     pub async fn saga<S: Saga>(&self, _: S, key: impl Into<String>) -> Run<S> {
-        self.held(self.model().saga_of(&Key::of::<S>(S::NAME))).await;
+        self.held(self.model().saga_of(&Key::of::<S>())).await;
         Run::new(self.clone(), key.into())
     }
 

@@ -37,7 +37,7 @@ The shim, the stand-ins and the seam test type-check, once `../wasm/pkg` is buil
 | --- | --- | --- |
 | `IMPL` | `wasm` | `wasm`: Story resolves to shim/Story.ts. `upstream`: the npm package. |
 | `SUITE` | `story` | `story`, `verify` (slow, see [What runs](docs/what-runs.md)) or `all`. |
-| `ALCHEMY_REPO` | `/home/elendal/Projects/github/alchemy` | upstream checkout the tests are read from (read-only). |
+| `ALCHEMY_REPO` | none: required | upstream checkout the tests are read from (read-only), at the commit [`upstream.toml`](upstream.toml) names; `npm run upstream:tag` archives from it. |
 | `CONFORMANCE_TRACE` | set by report.mjs | file the shim appends one JSON line per story to. |
 | `CONFORMANCE_SEAM_LOG` | unset | `1`: the shim prints one line per story to stderr. |
 
@@ -48,7 +48,7 @@ so its "pages by cursor, and clamps take to the declared maximum" fails against 
 the tests as released:
 
 ```sh
-npm run upstream:tag                 # git archive v2.0.0-beta.88 -> .upstream/v2.0.0-beta.88 (gitignored)
+npm run upstream:tag                 # git archive v2.0.0-beta.88 of the clone ALCHEMY_REPO names -> .upstream/v2.0.0-beta.88 (gitignored)
 ALCHEMY_REPO=$PWD/.upstream/v2.0.0-beta.88 IMPL=upstream npm run report
 ```
 

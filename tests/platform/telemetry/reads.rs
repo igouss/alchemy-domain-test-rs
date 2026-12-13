@@ -27,7 +27,7 @@ fn a_validator_judges_each_read_in_a_span_that_continues_the_read() {
         closed: false,
     };
     Story::new()
-        .given(&Account::at("a-1"), [opened("sam")])
+        .given(&Account::at("a-1"), [opened_by("sam")])
         .provide(CurrentActor::Customer("sam"))
         .read(AccountSummary, "a-1", summary)
         .provide(CurrentActor::Customer("kim"))

@@ -1,8 +1,8 @@
 //! Decisions sent at once (Decision.test.ts): a policy that sends many at once overdraws no
 //! account, and of registrations racing for one username exactly one wins.
 
-use super::decisions::{Account, AccountEvent, Balance, Deposit, Transfer, TransferMoney};
 use super::settle;
+use crate::transfers::{Account, AccountEvent, Balance, Deposit, Transfer, TransferMoney};
 use alchemy_domain_test::effects::all;
 use alchemy_domain_test::host::Host;
 use alchemy_domain_test::{

@@ -11,7 +11,7 @@ use crate::dynamic::{
     ModelSpec, OperationRef, PolicyHandler, PolicySourceSpec, PolicySpec, RewriteSpec, SagaHandler,
     SagaSpec, StepVal, Val, ViewSourceSpec, ViewSpec,
 };
-use crate::model::{Consumer, DefinitionProblem};
+use crate::model::{BlockRef, Consumer, DefinitionProblem};
 use crate::rewrite::RewriteOptions;
 use crate::rule;
 use crate::story;
@@ -34,7 +34,7 @@ fn a_view_spec_folds_each_source_once() {
     assert_eq!(
         error.problems,
         [DefinitionProblem::SourceTwice {
-            consumer: Consumer::View("Echoes"),
+            consumer: BlockRef { kind: Consumer::View, name: "Echoes" },
             origin: Origin::Aggregate("Counter"),
         }]
     );

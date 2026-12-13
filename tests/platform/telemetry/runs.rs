@@ -26,7 +26,10 @@ fn a_story_with_one_order_runs_once() {
         .provide(CurrentActor::System("bank"))
         .given(
             &a1,
-            [opened("sam"), AccountEvent::MoneyDeposited { amount: 90_000, balance_after: 90_000 }],
+            [
+                opened_by("sam"),
+                AccountEvent::MoneyDeposited { amount: 90_000, balance_after: 90_000 },
+            ],
         )
         .when(WithdrawMoney { account_id: "a-1", amount: 60_000 })
         .then(&a1, [AccountEvent::MoneyWithdrawn { amount: 60_000, balance_after: 30_000 }])
@@ -113,7 +116,7 @@ fn a_tracer_alone_records_spans_and_a_meter_alone_records_metrics() {
         Story::new()
             .provide(CurrentActor::Customer("sam"))
             .when(OpenAccount { account_id: "a-1", owner: "sam", tax_id: "tax-sam" })
-            .then(&Account::at("a-1"), [opened("sam")])
+            .then(&Account::at("a-1"), [opened_by("sam")])
             .check_on(&story);
         (
             recorder.spans().is_empty(),
@@ -219,7 +222,7 @@ fn one_says_what_it_found_when_a_name_is_not_recorded_exactly_once() {
     Story::new()
         .given(
             &Account::at("a-1"),
-            [opened("sam"), AccountEvent::MoneyDeposited { amount: 10, balance_after: 10 }],
+            [opened_by("sam"), AccountEvent::MoneyDeposited { amount: 10, balance_after: 10 }],
         )
         .check_on(&story);
     let not_one = recorder.one("Domain.send Account.OpenAccount").expect_err("no send");
@@ -236,7 +239,7 @@ fn ids_count_up_as_hex_at_opentelemetrys_widths() {
     Story::new()
         .provide(CurrentActor::Customer("sam"))
         .when(OpenAccount { account_id: "a-1", owner: "sam", tax_id: "tax-sam" })
-        .then(&Account::at("a-1"), [opened("sam")])
+        .then(&Account::at("a-1"), [opened_by("sam")])
         .when(DepositMoney { account_id: "a-1", amount: 5 })
         .then(&Account::at("a-1"), [AccountEvent::MoneyDeposited { amount: 5, balance_after: 5 }])
         .check_on(&story);

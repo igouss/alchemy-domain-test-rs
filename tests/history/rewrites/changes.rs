@@ -1,7 +1,7 @@
 //! What a rewrite's `event` is handed: the variants it `CHANGES`, every one
 //! unless it says otherwise; it keeps the others.
 
-use super::opened;
+use crate::opened::opened_by;
 use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::message::Variants;
 use alchemy_domain_test::projection::{Projection, Projects};
@@ -58,7 +58,8 @@ fn a_rewrite_hands_its_event_only_the_variants_it_changes_and_every_one_by_defau
         .build()
         .expect("a model");
     let sam = Account::at("sam-1");
-    let history = [opened("sam"), AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }];
+    let history =
+        [opened_by("sam"), AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }];
     let emptied_of = |owner: &'static str| {
         move |account: &AccountState| {
             account.as_open().is_some_and(|open| open.owner == owner && open.balance == 0)
@@ -110,7 +111,7 @@ fn a_delete_reaches_a_projection_of_a_variant_its_changes_do_not_name() {
         .build()
         .expect("a model");
     Story::new()
-        .given(&sam, [opened("sam")])
+        .given(&sam, [opened_by("sam")])
         .rewrite(&sam, DropDeposits)
         .check_on(&InMemory::new(kept));
     let deleted = Model::builder("Accounts")
@@ -120,7 +121,7 @@ fn a_delete_reaches_a_projection_of_a_variant_its_changes_do_not_name() {
         .build()
         .expect("a model");
     let failed = Story::new()
-        .given(&sam, [opened("sam")])
+        .given(&sam, [opened_by("sam")])
         .outcome_on(&InMemory::new(deleted))
         .expect_err("the projection cannot follow the delete");
     assert_eq!(failed.step(), 0);

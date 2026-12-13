@@ -16,7 +16,10 @@ fn a_typed_adapter_records_its_calls_as_before() {
         .provide(CurrentActor::System("bank"))
         .given(
             &a1,
-            [opened("sam"), AccountEvent::MoneyDeposited { amount: 90_000, balance_after: 90_000 }],
+            [
+                opened_by("sam"),
+                AccountEvent::MoneyDeposited { amount: 90_000, balance_after: 90_000 },
+            ],
         )
         .when(WithdrawMoney { account_id: "a-1", amount: 60_000 })
         .then(&a1, [AccountEvent::MoneyWithdrawn { amount: 60_000, balance_after: 30_000 }])

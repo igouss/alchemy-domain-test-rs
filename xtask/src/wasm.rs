@@ -9,6 +9,19 @@ use crate::{Fallible, root, say};
 use std::path::Path;
 use std::time::SystemTime;
 
+/// The full tier's first check: `ALCHEMY_REPO` names upstream's checkout, which the conformance run
+/// reads its tests from, so a run without it fails before anything is built.
+pub(crate) fn upstream() -> Outcome {
+    match std::env::var_os("ALCHEMY_REPO").filter(|repo| !repo.is_empty()) {
+        Some(repo) => Outcome::of(true, format!("ALCHEMY_REPO={}", repo.to_string_lossy())),
+        None => Outcome::of(
+            false,
+            "ALCHEMY_REPO is not set: point it at a checkout of upstream, at the commit \
+             conformance/upstream.toml names (conformance/README.md)",
+        ),
+    }
+}
+
 /// The counts `xtask/expected.toml` holds the smoke test and the conformance run to, as each
 /// prints them.
 struct Wanted {

@@ -83,12 +83,21 @@ fn check(tier: Tier, gate: &mut Gate) -> Fallible<()> {
     say(format!("lines: {}", rules::line_counts(&files)?))?;
     let start = Snapshot::take()?;
     say(format!("tree: {}", start.tree))?;
+    if tier == Tier::Full {
+        let upstream = wasm::upstream();
+        let ready = upstream.passed;
+        gate.record("upstream", Ok(upstream))?;
+        if !ready {
+            return Ok(());
+        }
+    }
     gate.record("lint-tables", rules::lint_tables().map(|found| Outcome::found(found, "SOUND")))?;
     gate.record(
         "lint-config",
         rules::lint_config(&files).map(|found| Outcome::found(found, "SOUND")),
     )?;
     gate.record("size", rules::sizes(&files).map(|found| Outcome::found(found, "SOUND")))?;
+    gate.record("home-paths", home_paths())?;
     gate.record(
         "tripwire",
         rules::tripwire(&files).map(|(found, rs, toml)| {
@@ -204,6 +213,11 @@ pub(crate) fn derive_paths() -> Fallible<Outcome> {
 /// No `Result` in the workspace's own code fails with text.
 pub(crate) fn typed_errors() -> Fallible<Outcome> {
     typed_errors::check(&rules::files()?).map(|found| Outcome::found(found, "TRIPWIRE"))
+}
+
+/// No tracked file holds a user's home directory.
+pub(crate) fn home_paths() -> Fallible<Outcome> {
+    rules::home_paths(&rules::files()?).map(|found| Outcome::found(found, "SOUND"))
 }
 
 /// The refusals' fixtures, each refused as kept.

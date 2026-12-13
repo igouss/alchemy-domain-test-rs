@@ -219,8 +219,7 @@ fn reader() -> ContextKey {
 
 /// The request context a model defined at run time provides by its name.
 fn named_context(name: &'static str) -> ContextKey {
-    let name = Name::from(name);
-    ContextKey { key: Key::named(name.clone()), name }
+    ContextKey { key: Key::named(name) }
 }
 
 fn in_memory() -> InMemory {

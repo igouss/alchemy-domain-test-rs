@@ -1,7 +1,8 @@
 //! Rewrites (upstream's Rewrite.test.ts): kept, replaced or removed events refold the state and
 //! reach every view and projection that read them; one that breaks an invariant is refused.
 
-use super::{forget_sam, in_memory, opened};
+use super::{forget_sam, in_memory};
+use crate::opened::opened_by;
 use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::message::Variants;
 use alchemy_domain_test::projection::{Projection, Projects, Rewrites, Rewritten};
@@ -23,7 +24,7 @@ fn a_rewrite_and_a_compaction_are_steps() {
         .provide(CurrentActor::System("bank"))
         .given(
             &sam,
-            [opened("sam"), AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }],
+            [opened_by("sam"), AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }],
         )
         .rewrite(&sam, forget_sam())
         .state_is(&sam, |account| account.as_open().is_some_and(|open| open.owner == ""))
@@ -58,7 +59,7 @@ fn an_event_no_then_saw_before_a_rewrite_step_is_still_new_after_it() {
     let sam = Account::at("sam-1");
     Story::new()
         .provide(CurrentActor::System("bank"))
-        .given(&sam, [opened("sam")])
+        .given(&sam, [opened_by("sam")])
         .when(DepositMoney { account_id: "sam-1", amount: 100 })
         .rewrite(&sam, forget_sam())
         .then(&sam, [AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }])
@@ -74,7 +75,7 @@ fn a_projection_follows_a_rewrite_of_what_its_view_read() {
     Story::new()
         .given(
             &sam,
-            [opened("sam"), AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }],
+            [opened_by("sam"), AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }],
         )
         .rewrite(&sam, forget_sam())
         .streamed_nothing(AccountCard, "sam-1")
@@ -82,7 +83,7 @@ fn a_projection_follows_a_rewrite_of_what_its_view_read() {
     Story::new()
         .given(
             &sam,
-            [opened("sam"), AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }],
+            [opened_by("sam"), AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }],
         )
         .streamed(
             AccountCard,
@@ -109,7 +110,7 @@ fn a_projection_replaces_the_entries_it_appended_and_they_keep_their_seq() {
         .given(
             &sam,
             [
-                opened("sam"),
+                opened_by("sam"),
                 AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 },
                 AccountEvent::MoneyDeposited { amount: 50, balance_after: 150 },
             ],
@@ -167,7 +168,7 @@ fn a_removed_event_leaves_a_gap_and_the_instance_keeps_its_version() {
         .given(
             &sam,
             [
-                opened("sam"),
+                opened_by("sam"),
                 AccountEvent::AccountFrozen {
                     reason: "fraud risk 0.9",
                     by: CurrentActor::System("FraudReview"),
@@ -210,7 +211,7 @@ fn a_rewrite_that_breaks_an_invariant_fails_the_story() {
     let failed = Story::new()
         .given(
             &sam,
-            [opened("sam"), AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }],
+            [opened_by("sam"), AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }],
         )
         .rewrite(&sam, RestateBalances { balance_after: -1 })
         .outcome_on(&in_memory())
@@ -230,7 +231,7 @@ fn deleting_an_account_removes_it_from_every_view_and_projection() {
     Story::new()
         .given(
             &sam,
-            [opened("sam"), AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }],
+            [opened_by("sam"), AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }],
         )
         .rewrite(&sam, DeleteAccount)
         .state(&sam, AccountState::default())
@@ -242,7 +243,10 @@ fn deleting_an_account_removes_it_from_every_view_and_projection() {
         .provide(CurrentActor::Customer("sam"))
         .when(OpenAccount { account_id: "sam-1", owner: "sam", tax_id: "tax-sam" })
         .when(DepositMoney { account_id: "sam-1", amount: 5 })
-        .then(&sam, [opened("sam"), AccountEvent::MoneyDeposited { amount: 5, balance_after: 5 }])
+        .then(
+            &sam,
+            [opened_by("sam"), AccountEvent::MoneyDeposited { amount: 5, balance_after: 5 }],
+        )
         .resource::<LedgerStore>(|ledger| {
             ledger.rows()
                 == vec![LedgerRow {
@@ -301,7 +305,7 @@ fn accounts_with<P: Projection + Default>() -> Model {
 fn a_projection_a_rewrite_reaches_without_a_rewrite_handler_refuses_the_story() {
     let sam = Account::at("sam-1");
     let failed = Story::new()
-        .given(&sam, [opened("kim")])
+        .given(&sam, [opened_by("kim")])
         .outcome_on(&InMemory::new(accounts_with::<Movements>()))
         .expect_err("the projection cannot follow the rewrite");
     assert_eq!(failed.step(), 0);
@@ -319,7 +323,7 @@ fn a_projection_given_none_of_the_variants_a_rewrite_changes_need_not_follow_it(
         .given(
             &sam,
             [
-                opened("sam"),
+                opened_by("sam"),
                 AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 },
                 AccountEvent::AccountFrozen { reason: "kyc", by: CurrentActor::Agent("support-7") },
             ],
@@ -371,7 +375,7 @@ fn a_rewrite_handler_replaces_only_in_a_stream_it_writes() {
         .given(
             &sam,
             [
-                opened("sam"),
+                opened_by("sam"),
                 AccountEvent::AccountFrozen { reason: "kyc", by: CurrentActor::Agent("support-7") },
             ],
         )
@@ -390,7 +394,7 @@ fn a_rewrite_the_model_does_not_list_fails_the_story() {
     let model = Model::builder("Accounts").aggregate(Account).build().expect("a model");
     let sam = Account::at("sam-1");
     let failed = Story::new()
-        .given(&sam, [opened("sam")])
+        .given(&sam, [opened_by("sam")])
         .rewrite(&sam, forget_sam())
         .outcome_on(&InMemory::new(model))
         .expect_err("the rewrite is not listed");
@@ -440,8 +444,11 @@ fn a_saga_rewrites_and_every_view_has_followed_when_the_step_returns() {
         .expect("a model");
     let (a1, a2) = (Account::at("a-1"), Account::at("a-2"));
     Story::new()
-        .given(&a1, [opened("sam")])
-        .given(&a2, [opened("sam"), AccountEvent::MoneyDeposited { amount: 5, balance_after: 5 }])
+        .given(&a1, [opened_by("sam")])
+        .given(
+            &a2,
+            [opened_by("sam"), AccountEvent::MoneyDeposited { amount: 5, balance_after: 5 }],
+        )
         .start(Erase, "sam", vec!["a-1".to_string(), "a-2".to_string()])
         .saga(Erase, "sam", SagaStatus::Completed(2))
         .view_is(AccountHolder, "a-2", |holder| holder.owner == Some(Str::default()))
@@ -453,7 +460,7 @@ fn a_saga_rewrites_and_every_view_has_followed_when_the_step_returns() {
 fn a_rewrite_with_an_id_is_a_step_that_runs_once_under_it() {
     let sam = Account::at("sam-1");
     Story::new()
-        .given(&sam, [opened("sam")])
+        .given(&sam, [opened_by("sam")])
         .rewrite_with(&sam, forget_sam(), RewriteOptions::id("forget-1"))
         .rewrite_with(&sam, DeleteAccount, RewriteOptions::id("forget-1"))
         .state_is(&sam, |account| account.as_open().is_some_and(|open| open.owner == ""))

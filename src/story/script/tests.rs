@@ -1,6 +1,6 @@
 //! The steps of a story, printed as its code.
 
-use super::{Expects, ScriptStep, story_lines};
+use super::{Expects, Probing, ScriptStep, story_lines};
 use crate::Timestamp;
 use crate::query::PageOptions;
 use std::time::Duration;
@@ -26,8 +26,8 @@ fn each_step_prints_as_the_code_of_a_story() {
         },
         ScriptStep::ClockText("soon".into()),
         ScriptStep::Advance(Duration::from_secs(90)),
-        ScriptStep::Holds("Positive".into()),
-        ScriptStep::HoldsAsProvided("Positive".into()),
+        ScriptStep::Holds { name: "Positive".into(), probing: Probing::Carried },
+        ScriptStep::Holds { name: "Positive".into(), probing: Probing::AsProvided },
         ScriptStep::Call { operation: "Score".into(), args: "Score { total: 5 }".into() },
         ScriptStep::Succeed { operation: "Score".into(), output: "Scored { risk: 9 }".into() },
         ScriptStep::Fail { operation: "Score".into(), error: "Unavailable".into() },

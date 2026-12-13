@@ -20,11 +20,8 @@ release too.
 **Obligations** (`src/prove/prover/proving/`): one exploration per command, and one per (rule, command). Each
 path makes a fresh clock, a fresh state (left out if an invariant refuses it), a fresh command with the id and
 version it is sent under and its declared contexts; then runs `decide`, folds `evolve`, and runs the rule. What
-those fresh values range over is `Proof::assumptions`, which the report prints. Two more things are assumed:
-the commands are those the aggregate lists in `type Commands`, every one the model sends it; and a `Sealed<T>` is
-sealed (any subject, any value), since the runtime seals what a command carries before `decide` sees it. A command
-that leaves a plain one in the state fails "the state stays one its type allows", as the runtime would refuse to
-store its event.
+it assumes of them is `Proof::assumptions`. A command that leaves a plain `Sealed<T>` in the state fails "the state
+stays one its type allows", as the runtime would refuse to store its event.
 
 **Counterexamples are confirmed by running the real code concretely.** The model of a path is asked for small
 values first; the same `Symbolic::fresh` runs again reading those values, so each choice replays; the real code

@@ -89,7 +89,6 @@ use crate::Command;
 use crate::Defect;
 use crate::block::Name;
 use crate::dynamic::Key;
-use crate::message::short_type_name;
 use crate::model::Services;
 use std::fmt;
 use std::rc::Rc;
@@ -214,15 +213,18 @@ impl<T: RequestContext, W: 'static> CarriesFor<(), W> for Computed<T> {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ContextKey {
     pub(crate) key: Key,
-    /// Its name as a failure shows it: `CurrentActor`.
-    pub(crate) name: Name,
 }
 
 impl ContextKey {
     /// The request context of type `T`, named after the type: `CurrentActor`.
     #[must_use]
     pub fn of<T: 'static>() -> ContextKey {
-        ContextKey { key: Key::service::<T>(), name: Name::of_static(short_type_name::<T>()) }
+        ContextKey { key: Key::service::<T>() }
+    }
+
+    /// Its name as a failure shows it: `CurrentActor`.
+    pub(crate) fn name(&self) -> &Name {
+        &self.key.name
     }
 }
 
@@ -234,18 +236,24 @@ pub(crate) fn unprovided<'k>(
 }
 
 pub(crate) fn sent_without(of: &str, missing: &ContextKey) -> Defect {
-    Defect::new(format!("{of} needs the request context {}, and was sent without it", missing.name))
+    Defect::new(format!(
+        "{of} needs the request context {}, and was sent without it",
+        missing.name()
+    ))
 }
 
 pub(crate) fn asked_without(of: &str, missing: &ContextKey) -> Defect {
     Defect::new(format!(
         "{of} needs the request context {}, and was asked without it",
-        missing.name
+        missing.name()
     ))
 }
 
 pub(crate) fn read_without(of: &str, missing: &ContextKey) -> Defect {
-    Defect::new(format!("{of} needs the request context {}, and was read without it", missing.name))
+    Defect::new(format!(
+        "{of} needs the request context {}, and was read without it",
+        missing.name()
+    ))
 }
 
 impl bounds::Sealed for () {}

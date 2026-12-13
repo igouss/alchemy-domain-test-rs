@@ -3,8 +3,11 @@
 
 use crate::block::{Name, StreamRef};
 use crate::dynamic::Val;
-use crate::runtime::{Inner, Moment};
-use crate::story::{ScriptStep, Sending};
+use crate::model::ModelDef;
+use crate::runtime::{Moment, Runtime, Unbuilt, Wiring, new_runtime};
+use crate::story::{START, ScriptStep, Sending};
+use std::cell::Cell;
+use std::rc::Rc;
 
 use super::RuleKind;
 
@@ -36,37 +39,55 @@ pub(super) fn steps(trace: &[Did]) -> Vec<ScriptStep> {
 }
 
 pub(super) fn length(trace: &[Did]) -> usize {
-    trace.iter().filter(|did| !matches!(did, Did::Provided(_) | Did::Committed { .. })).count()
+    trace.iter().filter(|did| !matches!(did, Did::Provided(_) | Did::Committed(_))).count()
 }
 
-/// Keep in `trace` the events committed since it last read the run's commits, as a story's
-/// `then` reads them: each stream's together, as they stand on it, the streams in the order they
-/// committed them. One a rewrite or a compaction erased before the trace kept it is not shown: the
-/// story replays to what stayed.
-pub(super) fn record_commits(inner: &Inner, trace: &mut Vec<Did>) {
-    let read = (trace.iter().rev())
-        .find_map(
-            |did| if let Did::Committed { through, .. } = did { Some(*through) } else { None },
-        )
-        .unwrap_or(0);
-    let mut committed: Vec<(usize, Vec<Val>)> = Vec::new();
-    for &(at, seq) in &inner.commits[read..] {
-        let events = &inner.streams[at].events;
-        let Ok(stayed) = events.binary_search_by_key(&seq, |recorded| recorded.seq) else {
-            continue;
-        };
-        let event = events[stayed].event.clone();
-        match committed.iter_mut().find(|(stream, _)| *stream == at) {
-            Some((_, stream_events)) => stream_events.push(event),
-            None => committed.push((at, vec![event])),
-        }
+/// A sequence's runtime, made fresh with how far its trace has read its commit log: the one
+/// way a trace is told what was committed, each commit once.
+pub(super) struct Traced {
+    rt: Runtime,
+    read: Cell<usize>,
+}
+
+impl Traced {
+    pub(super) fn new(model: Rc<ModelDef>, wiring: Rc<Wiring>) -> Result<Traced, Unbuilt> {
+        Ok(Traced { rt: new_runtime(model, wiring, START)?, read: Cell::new(0) })
     }
-    let through = inner.commits.len();
-    trace.extend(committed.into_iter().map(|(at, events)| Did::Committed {
-        stream: inner.streams[at].source.clone(),
-        events,
-        through,
-    }));
+
+    pub(super) fn runtime(&self) -> &Runtime {
+        &self.rt
+    }
+
+    /// Keep in `trace` the events committed since it last read the log, as a story's `then`
+    /// reads them: each stream's together, as they stand on it, the streams in the order they
+    /// committed them. One a rewrite or a compaction erased before the trace kept it is not
+    /// shown: the story replays to what stayed.
+    pub(super) fn record_commits(&self, trace: &mut Vec<Did>) {
+        let inner = self.rt.state();
+        let mut committed: Vec<(usize, Vec<Val>)> = Vec::new();
+        let unread = self.read.replace(inner.commits.len());
+        for &(at, seq) in &inner.commits[unread..] {
+            let events = &inner.streams[at].events;
+            let Ok(stayed) = events.binary_search_by_key(&seq, |recorded| recorded.seq) else {
+                continue;
+            };
+            let event = events[stayed].event.clone();
+            match committed.iter_mut().find(|(stream, _)| *stream == at) {
+                Some((_, stream_events)) => stream_events.push(event),
+                None => committed.push((at, vec![event])),
+            }
+        }
+        trace.extend(committed.into_iter().map(|(at, events)| {
+            Did::Committed(Committed { stream: inner.streams[at].source.clone(), events })
+        }));
+    }
+}
+
+/// Events committed on one stream since the step before, in order: only [`Traced`] makes one.
+#[derive(Clone)]
+pub(super) struct Committed {
+    stream: StreamRef,
+    events: Vec<Val>,
 }
 
 /// What a sequence did, kept as it was done: only a sequence that breaks a rule is printed.
@@ -88,13 +109,7 @@ pub(super) enum Did {
         sending: Option<Sending>,
         defect: String,
     },
-    /// Events committed on one stream since the step before, in order, and how many of the run's
-    /// commits the trace has read with them.
-    Committed {
-        stream: StreamRef,
-        events: Vec<Val>,
-        through: usize,
-    },
+    Committed(Committed),
 }
 
 impl Did {
@@ -123,7 +138,7 @@ impl Did {
                 command: sending.as_ref().map(|command| shown(command)),
                 defect: defect.clone(),
             }],
-            Did::Committed { stream, events, .. } => vec![ScriptStep::Then {
+            Did::Committed(Committed { stream, events }) => vec![ScriptStep::Then {
                 aggregate: stream.name().to_string(),
                 target: stream.key().to_string(),
                 events: events.iter().map(|event| shown(event)).collect(),

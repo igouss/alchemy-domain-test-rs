@@ -36,7 +36,7 @@ impl Host {
         key: &str,
         input: S::Input,
     ) -> Result<SagaExecution, HostError> {
-        self.start_keyed(&Key::of::<S>(S::NAME), key, Val::new(input), None)
+        self.start_keyed(&Key::of::<S>(), key, Val::new(input), None)
     }
 
     /// [`start`](Self::start), from `span`, which the run links to.
@@ -50,7 +50,7 @@ impl Host {
         input: S::Input,
         span: &SpanContext,
     ) -> Result<SagaExecution, HostError> {
-        self.start_keyed(&Key::of::<S>(S::NAME), key, Val::new(input), Some(span))
+        self.start_keyed(&Key::of::<S>(), key, Val::new(input), Some(span))
     }
 
     /// Where the run of `S` under a key is.
@@ -62,7 +62,7 @@ impl Host {
         _: S,
         key: &str,
     ) -> Result<SagaStatus<S::Output, S::Rejection>, HostError> {
-        let run = self.run_of(&Key::of::<S>(S::NAME), key)?;
+        let run = self.run_of(&Key::of::<S>(), key)?;
         Ok(saga_status::<S>(self.rt.state().sagas.get(&run)))
     }
 
@@ -78,7 +78,7 @@ impl Host {
         _: S,
         key: &str,
     ) -> Result<S::Output, HostError<S::Rejection>> {
-        let ended = self.ended(&Key::of::<S>(S::NAME), key).await?;
+        let ended = self.ended(&Key::of::<S>(), key).await?;
         match saga_ended::<S>(&ended) {
             Ok(Ok(output)) => Ok(output),
             Ok(Err(rejection)) => Err(HostError::Rejected(rejection)),
@@ -99,7 +99,7 @@ impl Host {
         value: impl Into<G::Value>,
     ) -> Result<(), HostError> {
         let value = Val::new(value.into());
-        self.signal_keyed(&Key::of::<S>(S::NAME), key, &Name::of_static(G::NAME), value)
+        self.signal_keyed(&Key::of::<S>(), key, &Name::of_static(G::NAME), value)
     }
 
     /// Interrupt the run of `S` under a key (upstream's `run.interrupt`):
@@ -110,7 +110,7 @@ impl Host {
     /// # Errors
     /// The model runs no saga `S`.
     pub fn interrupt<S: Saga>(&self, _: S, key: &str) -> Result<(), HostError> {
-        self.interrupt_keyed(&Key::of::<S>(S::NAME), key)
+        self.interrupt_keyed(&Key::of::<S>(), key)
     }
 
     pub(super) fn interrupt_keyed(&self, saga: &Key, key: &str) -> Result<(), HostError> {

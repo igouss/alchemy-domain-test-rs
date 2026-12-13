@@ -17,7 +17,7 @@ impl<R, L, X> Story<R, L, X> {
         input: impl Into<S::Input>,
     ) -> Story<WhiteBox, L, X> {
         let start = Step::Start {
-            saga: Key::of::<S>(S::NAME),
+            saga: Key::of::<S>(),
             key: key.to_string(),
             input: Val::new(input.into()),
         };
@@ -33,9 +33,7 @@ impl<R, L, X> Story<R, L, X> {
         value: impl Into<G::Value>,
     ) -> Story<WhiteBox, L, X> {
         let value = Val::new(value.into());
-        self.then_do(|steps| {
-            steps.signal_on(Key::of::<S>(S::NAME), key, Name::of_static(G::NAME), value)
-        })
+        self.then_do(|steps| steps.signal_on(Key::of::<S>(), key, Name::of_static(G::NAME), value))
     }
 
     /// Check where a saga run is: a [`SagaStatus`](crate::saga::SagaStatus), or [`SagaExpected::Died`]
@@ -48,8 +46,6 @@ impl<R, L, X> Story<R, L, X> {
         expected: impl Into<SagaExpected<S::Output, S::Rejection>>,
     ) -> Story<WhiteBox, L, X> {
         let expected = expected.into();
-        self.then_do(|steps| {
-            steps.saga_check(Key::of::<S>(S::NAME), key, expected, saga_status::<S>)
-        })
+        self.then_do(|steps| steps.saga_check(Key::of::<S>(), key, expected, saga_status::<S>))
     }
 }

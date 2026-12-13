@@ -34,7 +34,7 @@ impl Host {
     /// # Errors
     /// The model holds no aggregate of `A`'s name and type.
     pub fn state<A: Aggregate>(&self, instance: &Ref<A>) -> Result<A::State, HostError> {
-        self.model().aggregate_of(&Key::of::<A>(A::NAME)).map_err(HostError::NotInModel)?;
+        self.model().aggregate_of(&Key::of::<A>()).map_err(HostError::NotInModel)?;
         Ok(state_of(self.model(), &self.rt.state(), instance))
     }
 
@@ -43,7 +43,7 @@ impl Host {
     /// # Errors
     /// As [`state`](Self::state).
     pub fn version<A: Aggregate>(&self, instance: &Ref<A>) -> Result<u64, HostError> {
-        self.model().aggregate_of(&Key::of::<A>(A::NAME)).map_err(HostError::NotInModel)?;
+        self.model().aggregate_of(&Key::of::<A>()).map_err(HostError::NotInModel)?;
         Ok(self.version_at(&instance.stream()))
     }
 
@@ -55,7 +55,7 @@ impl Host {
         &self,
         instance: &Ref<A>,
     ) -> Result<Vec<StoredEvent<A::Event>>, HostError> {
-        self.model().aggregate_of(&Key::of::<A>(A::NAME)).map_err(HostError::NotInModel)?;
+        self.model().aggregate_of(&Key::of::<A>()).map_err(HostError::NotInModel)?;
         Ok((self.stored_at(&instance.stream()).into_iter())
             .filter_map(|stored| {
                 Some(StoredEvent {
@@ -71,7 +71,7 @@ impl Host {
     /// # Errors
     /// The model holds no view of `V`'s name and type.
     pub fn view<V: View>(&self, _: V, key: &str) -> Result<Option<V::State>, HostError> {
-        self.model().view_of(&Key::of::<V>(V::NAME)).map_err(HostError::NotInModel)?;
+        self.model().view_of(&Key::of::<V>()).map_err(HostError::NotInModel)?;
         Ok(self.rt.state().view_state::<V>(key).cloned())
     }
 
@@ -81,7 +81,7 @@ impl Host {
     /// # Errors
     /// The model holds no stream of `St`'s name and type.
     pub fn entries<St: Stream>(&self, _: St, key: &str) -> Result<Vec<Entry<St>>, HostError> {
-        self.model().stream_of(&Key::of::<St>(St::NAME)).map_err(HostError::NotInModel)?;
+        self.model().stream_of(&Key::of::<St>()).map_err(HostError::NotInModel)?;
         Ok(self.rt.state().entries_at::<St>(key))
     }
 
@@ -98,7 +98,7 @@ impl Host {
         key: &str,
         caller: &Caller,
     ) -> Result<Option<V::State>, HostError<V::Rejection>> {
-        let at = self.model().view_at(&Key::of::<V>(V::NAME)).map_err(HostError::NotInModel)?;
+        let at = self.model().view_at(&Key::of::<V>()).map_err(HostError::NotInModel)?;
         self.judged(ReadOf::View(at), ReadMode::Get, key, caller).map_err(typed_error)?;
         Ok(self.rt.state().view_state::<V>(key).cloned())
     }
@@ -114,7 +114,7 @@ impl Host {
         key: &str,
         caller: &Caller,
     ) -> Result<Option<Entry<St>>, HostError<St::Rejection>> {
-        let at = self.model().stream_of(&Key::of::<St>(St::NAME)).map_err(HostError::NotInModel)?;
+        let at = self.model().stream_of(&Key::of::<St>()).map_err(HostError::NotInModel)?;
         self.judged(ReadOf::Stream(at), ReadMode::Get, key, caller).map_err(typed_error)?;
         Ok(self.rt.state().entries_at::<St>(key).pop())
     }
@@ -131,7 +131,7 @@ impl Host {
         key: &str,
         caller: &Caller,
     ) -> Result<Vec<Entry<St>>, HostError<St::Rejection>> {
-        let at = self.model().stream_of(&Key::of::<St>(St::NAME)).map_err(HostError::NotInModel)?;
+        let at = self.model().stream_of(&Key::of::<St>()).map_err(HostError::NotInModel)?;
         self.judged(ReadOf::Stream(at), ReadMode::List, key, caller).map_err(typed_error)?;
         Ok(self.rt.state().entries_at::<St>(key))
     }
@@ -175,7 +175,7 @@ impl Host {
         page: &PageOptions,
         caller: &Caller,
     ) -> Result<Q::Output, HostError<Q::Rejection>> {
-        let answer = self.ask_keyed(&Key::of::<Q>(Q::NAME), &Val::new(input), page, caller);
+        let answer = self.ask_keyed(&Key::of::<Q>(), &Val::new(input), page, caller);
         typed::<Q::Output>(&answer.map_err(typed_error)?, "an answer")
             .cloned()
             .map_err(|fault| HostError::Defect(Defect::new(fault.to_string())))

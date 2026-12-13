@@ -1,7 +1,8 @@
 //! A decision's command cannot be scheduled, as upstream's decision client
 //! dies.
 
-use super::{Account, Deposit, Transfer, deposited, transfer};
+use super::deposited;
+use crate::transfers::{Account, Deposit, Transfer, transfer};
 use alchemy_domain_test::{
     Aggregate, Effects, InMemory, Model, Policy, Reacts, Story, Trigger, story,
 };

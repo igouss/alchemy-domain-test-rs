@@ -1,9 +1,9 @@
 //! How an entry point names a block of the model.
 
-use crate::Command;
 use crate::block::Name;
 use crate::message::short_type_name;
 use crate::query::Query;
+use crate::{Block, Command};
 use std::any::TypeId;
 use std::fmt;
 use std::hash::{Hash, Hasher};
@@ -19,8 +19,8 @@ pub struct Key {
 }
 
 impl Key {
-    pub(crate) fn of<T: 'static>(name: &'static str) -> Key {
-        Key { name: Name::of_static(name), ty: Some(TypeId::of::<T>()) }
+    pub(crate) fn of<B: Block + 'static>() -> Key {
+        Key { name: Name::of_static(B::NAME), ty: Some(TypeId::of::<B>()) }
     }
 
     /// The key a block declared with this name and type is found by.
@@ -34,19 +34,19 @@ impl Key {
     }
 
     pub(crate) fn service<T: 'static>() -> Key {
-        Key::of::<T>(short_type_name::<T>())
+        Key { name: Name::of_static(short_type_name::<T>()), ty: Some(TypeId::of::<T>()) }
     }
 
     /// The command `C`.
     #[must_use]
     pub fn command<C: Command>() -> Key {
-        Key::of::<C>(C::NAME)
+        Key::of::<C>()
     }
 
     /// The query `Q`.
     #[must_use]
     pub fn query<Q: Query>() -> Key {
-        Key::of::<Q>(Q::NAME)
+        Key::of::<Q>()
     }
 
     /// Its name, as reports show it: a typed block's `NAME`, or the name given at run time.

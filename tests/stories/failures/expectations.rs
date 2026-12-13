@@ -1,7 +1,8 @@
 //! A step whose expectation does not hold fails, and shows what it expected: a rejection, a
 //! reply, a whole state, a view key.
 
-use super::{failure, opened};
+use super::failure;
+use crate::opened::opened_by;
 use alchemy_domain_test::{Aggregate, Story, story};
 use bank_domain::*;
 
@@ -12,7 +13,7 @@ fn the_wrong_rejection_reply_and_state_fail() {
     let failed = failure(
         &Story::new()
             .provide(CurrentActor::System("bank"))
-            .given(&a1, [opened()])
+            .given(&a1, [opened_by("sam")])
             .when(DepositMoney { account_id: "a-1", amount: 5 })
             .rejected(DepositRejection::NotOwner),
     );
@@ -21,7 +22,7 @@ fn the_wrong_rejection_reply_and_state_fail() {
     let failed = failure(
         &Story::new()
             .provide(CurrentActor::System("bank"))
-            .given(&a1, [opened()])
+            .given(&a1, [opened_by("sam")])
             .when(DepositMoney { account_id: "a-1", amount: 5 })
             .replied(Balance { balance: 6 })
             .then(&a1, [AccountEvent::MoneyDeposited { amount: 5, balance_after: 5 }]),
@@ -33,7 +34,10 @@ fn the_wrong_rejection_reply_and_state_fail() {
 
     let failed = failure(
         &Story::new()
-            .given(&a1, [opened(), AccountEvent::MoneyDeposited { amount: 5, balance_after: 5 }])
+            .given(
+                &a1,
+                [opened_by("sam"), AccountEvent::MoneyDeposited { amount: 5, balance_after: 5 }],
+            )
             .state(
                 &a1,
                 AccountState::Open(Open {
@@ -52,7 +56,10 @@ fn the_wrong_rejection_reply_and_state_fail() {
 
     let failed = failure(
         &Story::new()
-            .given(&a1, [opened(), AccountEvent::MoneyDeposited { amount: 5, balance_after: 5 }])
+            .given(
+                &a1,
+                [opened_by("sam"), AccountEvent::MoneyDeposited { amount: 5, balance_after: 5 }],
+            )
             .view_none(AccountSummary, "a-1"),
     );
     assert_eq!(

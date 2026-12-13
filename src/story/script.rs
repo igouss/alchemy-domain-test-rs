@@ -6,6 +6,25 @@ use crate::query::PageOptions;
 use std::fmt;
 use std::time::Duration;
 
+/// What a `holds` step's probe asks the system's queries with. See [the verify module's
+/// example](crate::verify#examples).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Probing {
+    /// `.holds`: what the story carries.
+    Carried,
+    /// `.holds_as_provided`: what the run provided last, as a driver verification's invariant asks.
+    AsProvided,
+}
+
+impl Probing {
+    fn method(self) -> &'static str {
+        match self {
+            Probing::Carried => "holds",
+            Probing::AsProvided => "holds_as_provided",
+        }
+    }
+}
+
 /// One step of a story, rendered by its `Display` as the story's code is
 /// written: `.when(Deposit { amount: 5 })`. A verification prints its
 /// counterexamples in these steps, and a story's `Display` writes each step
@@ -60,11 +79,14 @@ pub enum ScriptStep {
     ClockText(String),
     /// `.advance(Duration::from_secs(90))`
     Advance(Duration),
-    /// `.holds("name", /* the check */)`: a check only code can say.
-    Holds(String),
-    /// `.holds_as_provided("name", /* the check */)`: a check whose probe
-    /// asks with what the run provided, as a driver verification's invariant's does.
-    HoldsAsProvided(String),
+    /// `.holds("name", /* the check */)` or `.holds_as_provided(..)`, as its
+    /// probe asks: a check only code can say.
+    Holds {
+        /// The check's name.
+        name: String,
+        /// What its probe asks with.
+        probing: Probing,
+    },
     /// The model's code died, while `command` was sent if one was: each
     /// line of the defect is a comment.
     Died {
@@ -145,9 +167,8 @@ impl fmt::Display for ScriptStep {
             }
             ScriptStep::ClockText(text) => write!(f, ".clock({text:?})"),
             ScriptStep::Advance(by) => write!(f, ".advance({})", duration(*by)),
-            ScriptStep::Holds(name) => write!(f, ".holds({name:?}, /* the check */)"),
-            ScriptStep::HoldsAsProvided(name) => {
-                write!(f, ".holds_as_provided({name:?}, /* the check */)")
+            ScriptStep::Holds { name, probing } => {
+                write!(f, ".{}({name:?}, /* the check */)", probing.method())
             }
             ScriptStep::Died { command, defect } => {
                 let mut lines = defect.lines();

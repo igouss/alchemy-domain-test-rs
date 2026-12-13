@@ -55,7 +55,7 @@ impl Host {
     ) -> Result<RewriteReceipt, HostError> {
         let rewriting = Rewriting {
             aggregate: <R::Aggregate as Block>::NAME,
-            key: &Key::of::<R>(R::NAME),
+            key: &Key::of::<R>(),
             id: instance.id(),
             input: &Val::new(rewrite),
         };
@@ -112,7 +112,7 @@ impl Host {
     ) -> Result<CompactReceipt, HostError> {
         let compacting = Compacting {
             aggregate: <C::Aggregate as Block>::NAME,
-            key: &Key::of::<C>(C::NAME),
+            key: &Key::of::<C>(),
             id: instance.id(),
         };
         self.compact_keyed(&compacting, caller)

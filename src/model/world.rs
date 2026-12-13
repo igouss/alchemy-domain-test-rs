@@ -52,7 +52,7 @@ impl<'a> World<'a> {
         &self,
         _: A,
     ) -> impl Iterator<Item = (Ref<A>, &'a A::State)> + 'a {
-        let aggregate = self.held(self.model.aggregate_of(&Key::of::<A>(A::NAME)));
+        let aggregate = self.held(self.model.aggregate_of(&Key::of::<A>()));
         self.inner
             .streams
             .iter()
@@ -68,7 +68,7 @@ impl<'a> World<'a> {
     /// a model's rule reads). A rewrite's changes are in it, and what it
     /// removed is not; a compaction's roll-up stands for what it replaced.
     pub fn events<A: Aggregate>(&self, _: A) -> impl Iterator<Item = (Ref<A>, &'a A::Event)> + 'a {
-        let aggregate = self.held(self.model.aggregate_of(&Key::of::<A>(A::NAME)));
+        let aggregate = self.held(self.model.aggregate_of(&Key::of::<A>()));
         (self.inner.streams.iter())
             .filter(move |instance| Some(instance.aggregate) == aggregate)
             .flat_map(|instance| {
@@ -87,21 +87,21 @@ impl<'a> World<'a> {
     /// One instance's state: the initial state when it recorded nothing.
     #[must_use]
     pub fn state<A: Aggregate>(&self, instance: &Ref<A>) -> A::State {
-        self.held(self.model.aggregate_of(&Key::of::<A>(A::NAME)));
+        self.held(self.model.aggregate_of(&Key::of::<A>()));
         state_of(self.model, self.inner, instance)
     }
 
     /// One key of a view, if any event reached it.
     #[must_use]
     pub fn view<V: View>(&self, _: V, key: &str) -> Option<&'a V::State> {
-        self.held(self.model.view_of(&Key::of::<V>(V::NAME)))?;
+        self.held(self.model.view_of(&Key::of::<V>()))?;
         self.inner.view_state::<V>(key)
     }
 
     /// Every event a view key emitted, in order, each with the key's state after it.
     #[must_use]
     pub fn emitted<V: View>(&self, _: V, key: &str) -> Vec<Emission<V>> {
-        if self.held(self.model.view_of(&Key::of::<V>(V::NAME))).is_none() {
+        if self.held(self.model.view_of(&Key::of::<V>())).is_none() {
             return Vec::new();
         }
         self.inner
@@ -112,7 +112,7 @@ impl<'a> World<'a> {
 
     /// Every key of a view, in key order.
     pub fn views<V: View>(&self, _: V) -> impl Iterator<Item = (&'a str, &'a V::State)> + 'a {
-        let held = self.held(self.model.view_of(&Key::of::<V>(V::NAME))).is_some();
+        let held = self.held(self.model.view_of(&Key::of::<V>())).is_some();
         self.inner
             .views
             .iter()
@@ -123,7 +123,7 @@ impl<'a> World<'a> {
     /// Every entry appended to a stream key, in order.
     #[must_use]
     pub fn entries<St: Stream>(&self, _: St, key: &str) -> Vec<Entry<St>> {
-        if self.held(self.model.stream_of(&Key::of::<St>(St::NAME))).is_none() {
+        if self.held(self.model.stream_of(&Key::of::<St>())).is_none() {
             return Vec::new();
         }
         self.inner.entries_at::<St>(key)
@@ -132,7 +132,7 @@ impl<'a> World<'a> {
     /// Where a saga run is.
     #[must_use]
     pub fn saga<S: Saga>(&self, _: S, key: &str) -> SagaStatus<S::Output, S::Rejection> {
-        if self.held(self.model.saga_of(&Key::of::<S>(S::NAME))).is_none() {
+        if self.held(self.model.saga_of(&Key::of::<S>())).is_none() {
             return SagaStatus::NotStarted;
         }
         saga_status::<S>(self.inner.sagas.get(&RunKey::new(S::NAME, key)))

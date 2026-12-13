@@ -59,7 +59,7 @@ impl Host {
         command: C,
         options: SendOptions,
     ) -> Result<Receipt<C::Reply>, HostError<C::Rejection>> {
-        let decided = self.send_keyed(&Key::of::<C>(C::NAME), Val::new(command), options)?;
+        let decided = self.send_keyed(&Key::of::<C>(), Val::new(command), options)?;
         match receipt::<C>(decided) {
             Ok(Ok(receipt)) => Ok(receipt),
             Ok(Err(rejection)) => Err(HostError::Rejected(rejection)),

@@ -34,9 +34,12 @@ fn accounts(balance: u32) -> Story<WhiteBox, (), CurrentActor> {
         .provide(CurrentActor::System("bank"))
         .given(
             &Account::at("a-1"),
-            [opened("sam"), AccountEvent::MoneyDeposited { amount, balance_after: amount.get() }],
+            [
+                opened_by("sam"),
+                AccountEvent::MoneyDeposited { amount, balance_after: amount.get() },
+            ],
         )
-        .given(&Account::at("a-2"), [opened("kim")])
+        .given(&Account::at("a-2"), [opened_by("kim")])
 }
 
 /// Upstream: Telemetry.test.ts "a saga run starts its own trace, linked to the policy that started it"

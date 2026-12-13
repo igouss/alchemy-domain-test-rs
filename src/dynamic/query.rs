@@ -5,6 +5,7 @@ use crate::Exit;
 use crate::Message;
 use crate::block::Name;
 use crate::context::ContextKey;
+use crate::definition::{BlockKind, BlockRef};
 use crate::query::{Ask, Page, PageRequest};
 use crate::resources::Resources;
 use std::any::TypeId;
@@ -99,11 +100,14 @@ pub(crate) enum Wait {
 }
 
 impl Wait {
-    #[must_use]
-    pub(crate) fn name(&self) -> &Name {
-        match self {
-            Wait::Projection(name) | Wait::View(name) | Wait::Stream(name) => name,
-        }
+    /// What it waits for, as a definition problem names it.
+    pub(crate) fn block(&self) -> BlockRef {
+        let (kind, name) = match self {
+            Wait::Projection(name) => (BlockKind::Projection, name),
+            Wait::View(name) => (BlockKind::View, name),
+            Wait::Stream(name) => (BlockKind::Stream, name),
+        };
+        BlockRef::new(kind, name)
     }
 }
 

@@ -2,7 +2,8 @@
 //! a new row whose routes share its position; an event newly given to a key is a plain input. A
 //! view, which a rewrite folds again from the start, numbers its folds again.
 
-use super::{forget_sam, opened};
+use super::forget_sam;
+use crate::opened::opened_by;
 use alchemy_domain_test::aggregate::Ref;
 use alchemy_domain_test::message::Variants;
 use alchemy_domain_test::projection::{Projection, Projects, Rewrites, Rewritten};
@@ -82,7 +83,7 @@ fn in_memory() -> InMemory {
 fn a_changed_input_is_a_new_row_of_its_key_whose_routes_share_its_position() {
     let sam = Account::at("sam");
     Story::new()
-        .given(&sam, [opened("sam")])
+        .given(&sam, [opened_by("sam")])
         .rewrite(&sam, forget_sam())
         .resource::<Handed>(|handed| {
             handed.of("sam")
@@ -101,7 +102,7 @@ fn a_changed_input_is_a_new_row_of_its_key_whose_routes_share_its_position() {
 fn an_event_newly_given_to_a_key_is_an_ordinary_input_there() {
     let sam = Account::at("sam");
     Story::new()
-        .given(&sam, [opened("sam")])
+        .given(&sam, [opened_by("sam")])
         .rewrite(&sam, forget_sam())
         .resource::<Handed>(|handed| handed.of("") == ["project holder @1"])
         .check_on(&in_memory());
@@ -141,7 +142,10 @@ fn a_view_key_numbers_its_folds_and_a_rewrite_numbers_them_again() {
     let sam = Account::at("sam");
     let folds = |folds: &[&str]| folds.iter().map(ToString::to_string).collect::<Vec<_>>();
     Story::new()
-        .given(&sam, [opened("sam"), AccountEvent::MoneyDeposited { amount: 5, balance_after: 5 }])
+        .given(
+            &sam,
+            [opened_by("sam"), AccountEvent::MoneyDeposited { amount: 5, balance_after: 5 }],
+        )
         .view(Folded, "sam", folds(&["account @1", "holder @1", "- @2"]))
         .rewrite(&sam, forget_sam())
         .view(Folded, "sam", folds(&["account @1", "- @2"]))

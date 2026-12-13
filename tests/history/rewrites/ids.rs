@@ -1,7 +1,7 @@
 //! A rewrite run from a policy or a saga, with no id given, is named by the
 //! next id of its step, as a command the step sends would be.
 
-use super::opened;
+use crate::opened::opened_by;
 use alchemy_domain_test::saga::{Executes, Saga, SagaStatus};
 use alchemy_domain_test::{
     Aggregate, Effects, InMemory, Model, Policy, Reacts, Story, Trigger, story,
@@ -64,7 +64,7 @@ fn a_rewrite_from_a_policy_or_a_saga_is_named_by_the_next_id_of_its_step() {
         .expect("a model");
     let a1 = Account::at("a-1");
     Story::new()
-        .given(&a1, [opened("sam")])
+        .given(&a1, [opened_by("sam")])
         .start(Forgetting, "a-1", ())
         .saga(Forgetting, "a-1", SagaStatus::Completed(()))
         .provide(CurrentActor::Customer("sam"))

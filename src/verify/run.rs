@@ -3,10 +3,8 @@
 //! that breaks each rule. A property every model keeps, broken, stops it.
 
 use crate::model::ModelRule;
-use crate::runtime::{
-    Moment, Rules, Runtime, Shared, Unbuilt, Wiring, new_runtime, refusal, settle,
-};
-use crate::story::{Outcome, START, Sending};
+use crate::runtime::{Moment, Rules, Runtime, Shared, Unbuilt, Wiring, refusal, settle};
+use crate::story::{Outcome, Sending};
 use crate::telemetry::Instruments;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -16,7 +14,7 @@ use super::proving;
 use super::report::Ran;
 use super::rules::{failures, required, stopped};
 use super::search::{Done, Finding, Halt, NO_COMMANDS, Picker, Runs, Tally, Verifiable};
-use super::trace::{Did, Stopped, length, record_commits};
+use super::trace::{Did, Stopped, Traced, length};
 use super::{Action, LockMode, NotVerified, OfModel, Report, RuleId, RuleKind, lock};
 use crate::Verify;
 
@@ -127,10 +125,10 @@ impl Runs for ModelRuns<'_> {
         picks: &mut dyn Picker,
         done: &mut Done<Self>,
     ) -> Result<(), Stopped> {
-        let rt = new_runtime(self.of.config.model.0.clone(), self.wiring.clone(), START)
+        let run = Traced::new(self.of.config.model.0.clone(), self.wiring.clone())
             .map_err(|error| Stopped::new(RuleKind::Settles, error.to_string(), &[]))?;
-        let result = self.steps(&rt, length, picks, done).await;
-        for (rule, seen) in &rt.state().seen {
+        let result = self.steps(&run, length, picks, done).await;
+        for (rule, seen) in &run.runtime().state().seen {
             done.look_times(Looked::Held(rule.clone()), *seen);
         }
         result
@@ -259,17 +257,17 @@ impl ModelRuns<'_> {
 
     async fn steps(
         &self,
-        rt: &Runtime,
+        run: &Traced,
         length: usize,
         picks: &mut dyn Picker,
         done: &mut Done<Self>,
     ) -> Result<(), Stopped> {
-        let model = &self.of.config.model.0;
+        let (rt, model) = (run.runtime(), &self.of.config.model.0);
         let mut carried = Vec::new();
         for n in 0..length {
             let Action { sending, at } = &self.actions[picks.pick(self.actions.len())];
             if let Some(at) = at {
-                self.clock(rt, Moment::of(*at), picks, done).await?;
+                self.clock(run, Moment::of(*at), picks, done).await?;
             }
             let declared = model.context_of(&sending.key);
             let services = self.of.contexts.pick(declared, &mut carried, picks, &mut done.trace);
@@ -297,7 +295,7 @@ impl ModelRuns<'_> {
                 }
             }
             let settled = self.quiesce(rt, picks, &mut done.trace).await;
-            record_commits(&rt.state(), &mut done.trace);
+            run.record_commits(&mut done.trace);
             // A rule a commit broke is kept, whatever else went wrong after it.
             self.inspect(rt, done, false)?;
             settled?;
@@ -312,7 +310,7 @@ impl ModelRuns<'_> {
                 done.trace.push(Did::Clock(inner.now));
             }
             let settled = self.quiesce(rt, picks, &mut done.trace).await;
-            record_commits(&rt.state(), &mut done.trace);
+            run.record_commits(&mut done.trace);
             self.inspect(rt, done, false)?;
             settled?;
         }
@@ -330,18 +328,19 @@ impl ModelRuns<'_> {
     /// what falls due by then run. A time it is already past stays behind it.
     async fn clock(
         &self,
-        rt: &Runtime,
+        run: &Traced,
         at: Moment,
         picks: &mut dyn Picker,
         done: &mut Done<Self>,
     ) -> Result<(), Stopped> {
+        let rt = run.runtime();
         if at <= rt.now() {
             return Ok(());
         }
         rt.state_mut().now = at;
         done.trace.push(Did::Clock(at));
         let settled = self.quiesce(rt, picks, &mut done.trace).await;
-        record_commits(&rt.state(), &mut done.trace);
+        run.record_commits(&mut done.trace);
         self.inspect(rt, done, false)?;
         settled
     }

@@ -2,9 +2,9 @@
 //! list fails the story, and a model whose projections and streams are not well defined is
 //! refused.
 
-use super::opened_by;
+use crate::opened::opened_by;
 use alchemy_domain_test::block::Origin;
-use alchemy_domain_test::model::{BlockKind, Consumer, DefinitionProblem, MissingSource};
+use alchemy_domain_test::model::{BlockKind, BlockRef, Consumer, DefinitionProblem, MissingSource};
 use alchemy_domain_test::projection::{Projection, Projects};
 use alchemy_domain_test::stream::{Stream, StreamWrites};
 use alchemy_domain_test::{Aggregate, Defect, Fold, InMemory, Int, Model, Story, story};
@@ -110,13 +110,15 @@ fn refuses_a_model_whose_projections_and_streams_are_not_well_defined() {
         error.problems,
         vec![
             DefinitionProblem::SourceTwice {
-                consumer: Consumer::Projection("AlsoCards"),
+                consumer: BlockRef { kind: Consumer::Projection, name: "AlsoCards" },
                 origin: Origin::Aggregate("Account"),
             },
-            DefinitionProblem::NoSources { consumer: Consumer::Projection("Nowhere") },
-            DefinitionProblem::Duplicate { kind: BlockKind::Stream, name: "AccountCard" },
+            DefinitionProblem::NoSources {
+                consumer: BlockRef { kind: Consumer::Projection, name: "Nowhere" }
+            },
+            DefinitionProblem::Duplicate(BlockRef { kind: BlockKind::Stream, name: "AccountCard" }),
             DefinitionProblem::MissingSource {
-                consumer: Consumer::Projection("AlsoCards"),
+                consumer: BlockRef { kind: Consumer::Projection, name: "AlsoCards" },
                 missing: MissingSource::NoAggregate("Transfer"),
             },
             DefinitionProblem::TwoWriters {

@@ -179,7 +179,7 @@ fn records_only_what_a_handler_annotates_on_the_engines_span() {
     Story::new()
         .provide(CurrentActor::Customer("kim"))
         .when(OpenAccount { account_id: "a-2", owner: "kim", tax_id: "tax-kim" })
-        .then(&Account::at("a-2"), [opened("kim")])
+        .then(&Account::at("a-2"), [opened_by("kim")])
         .check_on(&story);
     let open = one(&recorder, "Domain.decide Account.OpenAccount");
     assert_eq!(open.events[0].attributes, vec![(DomainAttribute::Seq.into(), 1_i64.into())]);
@@ -212,7 +212,7 @@ fn a_rejection_is_an_outcome_not_an_error() {
         .provide(CurrentActor::System("bank"))
         .given(
             &Account::at("a-1"),
-            [opened("sam"), AccountEvent::MoneyDeposited { amount: 10, balance_after: 10 }],
+            [opened_by("sam"), AccountEvent::MoneyDeposited { amount: 10, balance_after: 10 }],
         )
         .when(WithdrawMoney { account_id: "a-1", amount: 40 })
         .rejected(WithdrawRejection::InsufficientFunds { balance: 10, requested: 40 })
@@ -237,7 +237,7 @@ fn a_given_step_sends_and_decides_nothing() {
     Story::new()
         .given(
             &Account::at("a-1"),
-            [opened("sam"), AccountEvent::MoneyDeposited { amount: 10, balance_after: 10 }],
+            [opened_by("sam"), AccountEvent::MoneyDeposited { amount: 10, balance_after: 10 }],
         )
         .check_on(&story);
 
@@ -277,7 +277,7 @@ fn counts_commands_by_outcome() {
         .provide(CurrentActor::System("bank"))
         .given(
             &Account::at("a-1"),
-            [opened("sam"), AccountEvent::MoneyDeposited { amount: 10, balance_after: 10 }],
+            [opened_by("sam"), AccountEvent::MoneyDeposited { amount: 10, balance_after: 10 }],
         )
         .when(WithdrawMoney { account_id: "a-1", amount: 40 })
         .rejected(WithdrawRejection::InsufficientFunds { balance: 10, requested: 40 })

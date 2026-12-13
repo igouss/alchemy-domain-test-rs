@@ -15,7 +15,7 @@ fn rewrite_step<R: Rewrite>(
 ) -> impl FnOnce(DynStory) -> DynStory {
     let step = RewriteStep {
         stream: StreamId::of(instance),
-        key: Key::of::<R>(R::NAME),
+        key: Key::of::<R>(),
         input: Val::new(rewrite),
         options,
         quietly,
@@ -28,7 +28,7 @@ fn compact_step<C: Compaction>(
     quietly: bool,
 ) -> impl FnOnce(DynStory) -> DynStory {
     let stream = StreamId::of(instance);
-    move |steps| steps.compact_on(stream, Key::of::<C>(C::NAME), quietly)
+    move |steps| steps.compact_on(stream, Key::of::<C>(), quietly)
 }
 
 impl<R, L, X> Story<R, L, X> {

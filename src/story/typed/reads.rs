@@ -75,7 +75,7 @@ impl<R, L, X> Story<R, L, X> {
     where
         X: CarriesFor<V::Context, V>,
     {
-        let read = ClientRead::View(Key::of::<V>(V::NAME));
+        let read = ClientRead::View(Key::of::<V>());
         let carried = Some(self.carried.read_by::<V::Context, V>());
         self.then_do(|steps| {
             steps.reading(read, key, ReadExpect::Reads(matching(expected)), carried)
@@ -88,7 +88,7 @@ impl<R, L, X> Story<R, L, X> {
     where
         X: CarriesFor<V::Context, V>,
     {
-        let read = ClientRead::View(Key::of::<V>(V::NAME));
+        let read = ClientRead::View(Key::of::<V>());
         let carried = Some(self.carried.read_by::<V::Context, V>());
         self.then_do(|steps| steps.reading(read, key, ReadExpect::Nothing, carried))
     }
@@ -99,7 +99,7 @@ impl<R, L, X> Story<R, L, X> {
     where
         X: CarriesFor<V::Context, V>,
     {
-        let read = ClientRead::View(Key::of::<V>(V::NAME));
+        let read = ClientRead::View(Key::of::<V>());
         let carried = Some(self.carried.read_by::<V::Context, V>());
         self.then_do(|steps| steps.reading(read, key, ReadExpect::Rejection, carried))
     }
@@ -116,7 +116,7 @@ impl<R, L, X> Story<R, L, X> {
     where
         X: CarriesFor<St::Context, St>,
     {
-        let read = ClientRead::Latest(Key::of::<St>(St::NAME));
+        let read = ClientRead::Latest(Key::of::<St>());
         let carried = Some(self.carried.read_by::<St::Context, St>());
         self.then_do(|steps| {
             steps.reading(read, key, ReadExpect::Reads(matching(expected)), carried)
@@ -129,7 +129,7 @@ impl<R, L, X> Story<R, L, X> {
     where
         X: CarriesFor<St::Context, St>,
     {
-        let read = ClientRead::Latest(Key::of::<St>(St::NAME));
+        let read = ClientRead::Latest(Key::of::<St>());
         let carried = Some(self.carried.read_by::<St::Context, St>());
         self.then_do(|steps| steps.reading(read, key, ReadExpect::Nothing, carried))
     }
@@ -140,7 +140,7 @@ impl<R, L, X> Story<R, L, X> {
     where
         X: CarriesFor<St::Context, St>,
     {
-        let read = ClientRead::Latest(Key::of::<St>(St::NAME));
+        let read = ClientRead::Latest(Key::of::<St>());
         let carried = Some(self.carried.read_by::<St::Context, St>());
         self.then_do(|steps| steps.reading(read, key, ReadExpect::Rejection, carried))
     }
@@ -172,7 +172,7 @@ impl<R, L, X> Story<R, L, X> {
         key: &str,
         expected: impl Matches<V::State>,
     ) -> Story<WhiteBox, L, X> {
-        self.then_do(|steps| steps.view_on(Key::of::<V>(V::NAME), key, Some(matching(expected))))
+        self.then_do(|steps| steps.view_on(Key::of::<V>(), key, Some(matching(expected))))
     }
 
     /// A view key's state passes `holds`.
@@ -182,7 +182,7 @@ impl<R, L, X> Story<R, L, X> {
         key: &str,
         holds: impl Fn(&V::State) -> bool + 'static,
     ) -> Story<WhiteBox, L, X> {
-        self.then_do(|steps| steps.view_on(Key::of::<V>(V::NAME), key, Some(holds_for(holds))))
+        self.then_do(|steps| steps.view_on(Key::of::<V>(), key, Some(holds_for(holds))))
     }
 
     /// The value of type `T` the run's handlers share (the store a
@@ -198,7 +198,7 @@ impl<R, L, X> Story<R, L, X> {
 
     /// No event has reached this view key.
     pub fn view_none<V: View>(self, _: V, key: &str) -> Story<WhiteBox, L, X> {
-        self.then_do(|steps| steps.view_on(Key::of::<V>(V::NAME), key, None))
+        self.then_do(|steps| steps.view_on(Key::of::<V>(), key, None))
     }
 
     /// Every event a view key has emitted, in order: each matches the
@@ -210,7 +210,7 @@ impl<R, L, X> Story<R, L, X> {
         I::Item: Matches<V::Event>,
     {
         let expected = expected.into_iter().map(matching).collect();
-        self.then_do(|steps| steps.emitted_on(Key::of::<V>(V::NAME), key, expected))
+        self.then_do(|steps| steps.emitted_on(Key::of::<V>(), key, expected))
     }
 
     /// The view key has emitted nothing.
@@ -226,7 +226,7 @@ impl<R, L, X> Story<R, L, X> {
         holds: impl Fn(&[Emission<V>]) -> bool + 'static,
     ) -> Story<WhiteBox, L, X> {
         self.then_do(|steps| {
-            steps.emitted_is_on(Key::of::<V>(V::NAME), key, move |log| holds(&emissions::<V>(log)))
+            steps.emitted_is_on(Key::of::<V>(), key, move |log| holds(&emissions::<V>(log)))
         })
     }
 

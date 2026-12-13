@@ -1,7 +1,7 @@
 //! A projection's handlers write to its streams as upstream's `streamHost` does: each appends for
 //! its input or replaces what was appended for it, in the order it writes.
 
-use super::opened;
+use crate::opened::opened_by;
 use alchemy_domain_test::projection::{Projection, Projects, Rewrites, Rewritten};
 use alchemy_domain_test::stream::StreamWrites;
 use alchemy_domain_test::{Aggregate, Defect, Fold, InMemory, Int, Model, Story, story};
@@ -68,7 +68,7 @@ fn a_write_handler_replaces_what_it_appended_for_its_input() {
         .given(
             &sam,
             [
-                opened("sam"),
+                opened_by("sam"),
                 AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 },
                 AccountEvent::MoneyDeposited { amount: 50, balance_after: 150 },
             ],
@@ -95,7 +95,7 @@ fn a_rewrite_handler_appends_after_every_entry() {
         .given(
             &sam,
             [
-                opened("sam"),
+                opened_by("sam"),
                 AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 },
                 AccountEvent::MoneyDeposited { amount: 50, balance_after: 150 },
             ],
@@ -122,7 +122,7 @@ fn a_rewrite_handler_appends_after_every_entry() {
         .given(
             &sam,
             [
-                opened("sam"),
+                opened_by("sam"),
                 AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 },
                 AccountEvent::MoneyDeposited { amount: 50, balance_after: 150 },
             ],

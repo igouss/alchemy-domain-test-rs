@@ -76,7 +76,7 @@ pub use expected::{Expected, any_order, in_order};
 pub use literal::Literal;
 pub use probe::{AsProvided, Probe, Unanswered, Violation};
 pub use report::{StepKind, StepReport, StepStatus, StoryFailure};
-pub use script::{Expects, ScriptStep};
+pub use script::{Expects, Probing, ScriptStep};
 pub use step::{Quietly, Sent};
 pub(crate) use typed::Carrying;
 pub use typed::{After, Asked, Peeked, Read};

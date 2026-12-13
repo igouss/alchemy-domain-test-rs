@@ -30,7 +30,7 @@
 //! # use alchemy_domain_test::prelude::*;
 //! # use alchemy_domain_test::story::{AsProvided, Probe, Violation};
 //! # use bank_domain::*;
-//! use alchemy_domain_test::story::ScriptStep;
+//! use alchemy_domain_test::story::{Probing, ScriptStep};
 //! use alchemy_domain_test::verify::{Breach, Found, NotVerified, Report, Rule, RuleId, RuleKind};
 //! use alchemy_domain_test::verify::{Sequence, Standing};
 //!
@@ -66,7 +66,8 @@
 //!     assert_eq!((breach.found(), breach.commands()), (Found::Searched, 2));
 //!     // The steps of a story that does it again, ending with the check that fails.
 //!     let Sequence::Driver(steps) = breach.sequence() else { unreachable!("a driver's") };
-//!     assert!(matches!(steps.last(), Some(ScriptStep::HoldsAsProvided(name)) if name == "AtMostForty"));
+//!     let Some(ScriptStep::Holds { name, probing }) = steps.last() else { unreachable!("a check") };
+//!     assert_eq!((name.as_str(), *probing), ("AtMostForty", Probing::AsProvided));
 //!     println!("{}", breach.sequence());
 //!     Ok(())
 //! }

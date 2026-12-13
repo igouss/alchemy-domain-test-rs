@@ -14,7 +14,8 @@ jobs and vitest with two workers, so it fits a laptop. CI (`.github/workflows/ci
 The full tier needs what CI installs: the MSRV toolchain (`rust-version` in the root `Cargo.toml`), the
 `wasm32-unknown-unknown` target, `wasm-bindgen-cli` at the version `[workspace.dependencies]` pins, Node with
 `npm install` run in `conformance/`, and upstream's checkout where `ALCHEMY_REPO` points (see
-[conformance/README.md](conformance/README.md)). Every tier needs `cargo-public-api` 0.52.0 and the nightly CI pins
+[conformance/README.md](conformance/README.md)); without it the full tier fails at its first check, `upstream`,
+before it builds anything. Every tier needs `cargo-public-api` 0.52.0 and the nightly CI pins
 (`nightly-2026-12-11`) for rustdoc's JSON: another nightly can render the API snapshots differently.
 
 `cargo xtask public-api --update` rewrites the API snapshots after a deliberate change; the pins in

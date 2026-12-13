@@ -13,7 +13,7 @@ fn a_rewrite_is_a_client_span_naming_its_run() {
     Story::new()
         .given(
             &sam,
-            [opened("sam"), AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }],
+            [opened_by("sam"), AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }],
         )
         .rewrite(&sam, ForgetOwner { customer_id: "sam" })
         .check_on(&story);
@@ -40,7 +40,7 @@ fn a_compaction_archives_in_a_span_of_its_own_and_commits_history() {
         .given(
             &sam,
             [
-                opened("sam"),
+                opened_by("sam"),
                 AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 },
                 AccountEvent::MoneyWithdrawn { amount: 30, balance_after: 70 },
             ],
@@ -105,7 +105,7 @@ fn a_rewrite_and_a_compaction_in_a_story_run_in_a_span_continue_it() {
     Story::new()
         .given(
             &sam,
-            [opened("sam"), AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }],
+            [opened_by("sam"), AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }],
         )
         .rewrite(&sam, ForgetOwner { customer_id: "sam" })
         .check_on(&story.continuing(test.clone()));
@@ -116,7 +116,7 @@ fn a_rewrite_and_a_compaction_in_a_story_run_in_a_span_continue_it() {
         .given(
             &sam,
             [
-                opened("sam"),
+                opened_by("sam"),
                 AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 },
                 AccountEvent::MoneyWithdrawn { amount: 30, balance_after: 70 },
             ],

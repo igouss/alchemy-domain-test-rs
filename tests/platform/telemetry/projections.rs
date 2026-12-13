@@ -14,7 +14,7 @@ fn deposited_story() -> Recorder {
         .provide(CurrentActor::System("bank"))
         .given(
             &Account::at("a-1"),
-            [opened("sam"), AccountEvent::MoneyDeposited { amount: 10, balance_after: 10 }],
+            [opened_by("sam"), AccountEvent::MoneyDeposited { amount: 10, balance_after: 10 }],
         )
         .when(DepositMoney { account_id: "a-1", amount: 30 })
         .then(&Account::at("a-1"), [AccountEvent::MoneyDeposited { amount: 30, balance_after: 40 }])
