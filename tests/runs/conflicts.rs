@@ -206,7 +206,7 @@ fn a_unit_that_reads_what_another_writes_runs_first_in_another_order() {
         .expect_err("the peek can run before the door closes");
     assert_eq!(
         failure.reason(),
-        "Then: on Log/l\n  expected [Noted(\"closed: true\")]\n  actual   [Noted(\"closed: false\")]\n  in another order of concurrent work: policy PeekDoor ← Went (Start/s#1) ran before policy CloseDoor ← Went (Start/s#1)"
+        "Then: on Log/l\n  expected [LogEvent::Noted(\"closed: true\")]\n  actual   [LogEvent::Noted(\"closed: false\")]\n  in another order of concurrent work: policy PeekDoor ← Went (Start/s#1) ran before policy CloseDoor ← Went (Start/s#1)"
     );
     assert_snapshot!(
         "a_unit_that_reads_what_another_writes_runs_first_in_another_order",
@@ -229,7 +229,7 @@ fn a_command_refused_in_one_order_is_accepted_in_another() {
         .expect_err("the knock can come before the door closes");
     assert_eq!(
         failure.reason(),
-        "Then: on Door/d\n  expected [Closed]\n  actual   [Knocked, Closed]\n  in another order of concurrent work: policy KnockDoor ← Went (Start/s#1) ran before policy CloseDoor ← Went (Start/s#1)"
+        "Then: on Door/d\n  expected [DoorEvent::Closed]\n  actual   [DoorEvent::Knocked, DoorEvent::Closed]\n  in another order of concurrent work: policy KnockDoor ← Went (Start/s#1) ran before policy CloseDoor ← Went (Start/s#1)"
     );
 }
 
@@ -289,7 +289,7 @@ fn a_shred_and_an_open_of_one_subject_run_both_ways() {
         .expect_err("the key can be shredded before the value opens");
     assert_eq!(
         failure.reason(),
-        "Then: on Log/l\n  expected [Noted(\"Some(1)\")]\n  actual   [Noted(\"None\")]\n  in another order of concurrent work: policy ShredP ← Went (Start/s#1) ran before policy OpenSealed ← Went (Start/s#1)"
+        "Then: on Log/l\n  expected [LogEvent::Noted(\"Some(1)\")]\n  actual   [LogEvent::Noted(\"None\")]\n  in another order of concurrent work: policy ShredP ← Went (Start/s#1) ran before policy OpenSealed ← Went (Start/s#1)"
     );
 }
 
@@ -312,7 +312,7 @@ fn a_signal_and_the_run_waiting_for_it_run_both_ways() {
     // The run, woken by PingA's ping, reads it before PingB pings.
     assert_eq!(
         failure.reason(),
-        "Then: on Log/l\n  expected [Noted(\"b\")]\n  actual   [Noted(\"a\")]\n  in another order of concurrent work: saga Listen/k ran before policy PingB ← Went (Start/s#1)"
+        "Then: on Log/l\n  expected [LogEvent::Noted(\"b\")]\n  actual   [LogEvent::Noted(\"a\")]\n  in another order of concurrent work: saga Listen/k ran before policy PingB ← Went (Start/s#1)"
     );
     assert_snapshot!("a_signal_and_the_run_waiting_for_it_run_both_ways", failure.to_string());
 }

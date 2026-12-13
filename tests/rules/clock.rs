@@ -213,7 +213,6 @@ fn a_decide_that_compares_the_clock_with_a_deadline_is_proved_for_every_time() {
 #[test]
 #[story]
 fn a_counterexample_whose_values_hold_a_time_pastes_into_a_story() {
-    use OfferEvent::Accepted;
     let proof = Prove::new(Offers).run();
     let Verdict::Violated(found) = proof.verdict("AcceptedInTime", "AcceptLate").unwrap() else {
         panic!("{proof}")
@@ -225,7 +224,7 @@ fn a_counterexample_whose_values_hold_a_time_pastes_into_a_story() {
             ".clock(\"1970-01-01T00:00:00.039Z\")",
             "// from Offer { accepted: None, deadline: None }, a state the rules allow",
             ".when(AcceptLate { deadline: \"1969-12-31T23:59:59.974Z\" })",
-            ".then(&Offers::at(\"one\"), [Accepted { deadline: \"1969-12-31T23:59:59.974Z\" }])",
+            ".then(&Offers::at(\"one\"), [OfferEvent::Accepted { deadline: \"1969-12-31T23:59:59.974Z\" }])",
         ],
         "{proof}"
     );
@@ -236,7 +235,7 @@ fn a_counterexample_whose_values_hold_a_time_pastes_into_a_story() {
         .clock("1970-01-01T00:00:00.039Z")
         // from Offer { accepted: None, deadline: None }, a state the rules allow
         .when(AcceptLate { deadline: "1969-12-31T23:59:59.974Z" })
-        .then(&Offers::at("one"), [Accepted { deadline: "1969-12-31T23:59:59.974Z" }]);
+        .then(&Offers::at("one"), [OfferEvent::Accepted { deadline: "1969-12-31T23:59:59.974Z" }]);
     // It writes itself back as those lines, but for the state they start from: a comment, which
     // a story cannot run.
     let steps = printed.iter().filter(|line| !line.starts_with("//"));

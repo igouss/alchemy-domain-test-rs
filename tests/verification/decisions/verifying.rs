@@ -166,7 +166,7 @@ fn a_step_that_breaks_a_decisions_rule_is_found_with_its_story() {
 }
 
 /// Who pays: provided by the caller.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Message)]
 pub(super) struct Payer {
     pub purse: String,
 }

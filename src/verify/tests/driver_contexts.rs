@@ -13,7 +13,7 @@ use std::convert::Infallible;
 use std::future::ready;
 
 /// Who waves, as a request's middleware provides it.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, alchemy_domain_derive::Message)]
 struct Waver(&'static str);
 
 impl RequestContext for Waver {}
@@ -86,7 +86,7 @@ fn a_command_whose_context_is_given_no_value_fails_the_verification() {
 }
 
 /// Which hand waves: a second request context.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, alchemy_domain_derive::Message)]
 struct Hand(&'static str);
 
 impl RequestContext for Hand {}
@@ -172,7 +172,7 @@ fn the_first_value_of_each_context_is_provided_as_one_value_when_the_story_start
 }
 
 /// Which room the waving is in: a request context no command declares.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, alchemy_domain_derive::Message)]
 enum Room {
     East,
 }
@@ -180,7 +180,7 @@ enum Room {
 impl RequestContext for Room {}
 
 /// Which floor that room is on: another no command declares.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, alchemy_domain_derive::Message)]
 enum Floor {
     Second,
 }
@@ -205,7 +205,7 @@ fn more_contexts_than_a_story_carries_as_one_value_fail_the_verification() {
 }
 
 /// Who watches, which no command declares.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, alchemy_domain_derive::Message)]
 enum Watcher {
     Sam,
     Kim,

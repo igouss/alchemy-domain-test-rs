@@ -54,13 +54,13 @@ pub(super) fn story_of(trace: &[Did], side: Side, ending: Vec<ScriptStep>) -> Ve
 }
 
 pub(super) fn sent(command: &Val, answer: &Exit<Val, Val>) -> Vec<ScriptStep> {
-    let command = format!("{command:?}");
+    let command = command.code().to_string();
     match answer {
         Exit::Success(reply) => {
-            vec![ScriptStep::When(command), ScriptStep::Replied(format!("{reply:?}"))]
+            vec![ScriptStep::When(command), ScriptStep::Replied(reply.code().to_string())]
         }
         Exit::Failure(rejection) => {
-            vec![ScriptStep::Rejected { command, rejection: format!("{rejection:?}") }]
+            vec![ScriptStep::Rejected { command, rejection: rejection.code().to_string() }]
         }
         Exit::Die(_) => vec![ScriptStep::When(command)],
     }
@@ -68,10 +68,13 @@ pub(super) fn sent(command: &Val, answer: &Exit<Val, Val>) -> Vec<ScriptStep> {
 
 pub(super) fn asked(probe: &Probed, answer: &Exit<Val, Val>) -> Vec<ScriptStep> {
     match answer {
-        Exit::Success(value) => vec![query(probe, Expects::Answer(Some(format!("{value:?}"))))],
-        Exit::Failure(rejection) => {
-            vec![query(probe, Expects::Rejection), ScriptStep::Rejection(format!("{rejection:?}"))]
+        Exit::Success(value) => {
+            vec![query(probe, Expects::Answer(Some(value.code().to_string())))]
         }
+        Exit::Failure(rejection) => vec![
+            query(probe, Expects::Rejection),
+            ScriptStep::Rejection(rejection.code().to_string()),
+        ],
         Exit::Die(_) => unasserted(probe),
     }
 }
@@ -85,7 +88,7 @@ pub(super) fn unasserted(probe: &Probed) -> Vec<ScriptStep> {
 fn query(probe: &Probed, expects: Expects) -> ScriptStep {
     ScriptStep::Query {
         query: probe.query.name().to_string(),
-        input: format!("{:?}", probe.input),
+        input: probe.input.code().to_string(),
         page: probe.page.clone(),
         expects,
     }
@@ -93,8 +96,8 @@ fn query(probe: &Probed, expects: Expects) -> ScriptStep {
 
 pub(super) fn said(answer: &Exit<Val, Val>, verb: &str) -> String {
     match answer {
-        Exit::Success(value) => format!("{verb} {value:?}"),
-        Exit::Failure(rejection) => format!("rejected {rejection:?}"),
+        Exit::Success(value) => format!("{verb} {}", value.code()),
+        Exit::Failure(rejection) => format!("rejected {}", rejection.code()),
         Exit::Die(defect) => format!("died: {defect}"),
     }
 }

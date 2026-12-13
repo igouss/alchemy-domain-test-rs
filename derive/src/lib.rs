@@ -4,9 +4,11 @@
 //!   by: its struct's name or its enum's variant's, or the tag
 //!   `#[message(tag = "..")]` on it gives (and for an enum, `VARIANTS`:
 //!   each variant's name and tag, which `variants!` checks the variants it
-//!   names against); and its visit of every field (each a `Message` too) for
+//!   names against); its visit of every field (each a `Message` too) for
 //!   the sealed values it holds, which the runtime seals in a command and
-//!   refuses to store plain in an event.
+//!   refuses to store plain in an event; and `fmt_code`, the code a printed
+//!   story writes it as: a derived `Debug`'s, with an enum's value named by
+//!   its path and each field written as code.
 //! - `#[derive(Symbolic)]`: a fresh value of a struct is each field fresh, of
 //!   an enum each variant explored with fresh fields; and `allowed`, whether
 //!   a value is one `fresh` makes: each field in its range, at its default,

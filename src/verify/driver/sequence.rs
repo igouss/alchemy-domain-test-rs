@@ -186,7 +186,7 @@ impl<'s, D: Driver, R: Driver> DriverRuns<'s, D, R> {
         let action = &self.actions[act.action];
         let command = &action.sending.key;
         let value = &action.sending.command;
-        let what = || format!("{value:?}");
+        let what = || value.code().to_string();
         let when = || when_step(value);
         done.doing = Some(Doing::Sending(Side::System, pick));
         let services = &sessions.services;
@@ -344,7 +344,7 @@ impl<'s, D: Driver, R: Driver> DriverRuns<'s, D, R> {
                 let action = &self.actions[self.acts[pick].action];
                 let value = &action.sending.command;
                 let step = when_step(value);
-                (side, format!("{value:?}"), step)
+                (side, value.code().to_string(), step)
             }
             Some(Doing::Checking(index)) => {
                 let claim = &self.invariants[index];
@@ -380,7 +380,7 @@ impl<'s, D: Driver, R: Driver> DriverRuns<'s, D, R> {
 }
 
 fn when_step(value: &Val) -> Vec<ScriptStep> {
-    vec![ScriptStep::When(format!("{value:?}"))]
+    vec![ScriptStep::When(value.code().to_string())]
 }
 
 fn holds_step(claim: &Claim) -> Vec<ScriptStep> {
@@ -388,5 +388,5 @@ fn holds_step(claim: &Claim) -> Vec<ScriptStep> {
 }
 
 fn probe_said(probe: &Probed) -> String {
-    format!("{}({:?})", probe.query.name(), probe.input)
+    format!("{}({})", probe.query.name(), probe.input.code())
 }

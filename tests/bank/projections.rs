@@ -275,11 +275,11 @@ fn a_stream_step_shows_what_it_expected_and_what_was_appended() {
     assert_eq!(failure.step(), 2);
     assert_eq!(
         failure.reason(),
-        "Streamed: on BalanceCard/sam-1\n  expected [BalanceChanged { balance: 6, movements: 1 }]\n  actual   [BalanceChanged { balance: 5, movements: 1 }]"
+        "Streamed: on BalanceCard/sam-1\n  expected [BalanceCardEvent::BalanceChanged { balance: 6, movements: 1 }]\n  actual   [BalanceCardEvent::BalanceChanged { balance: 5, movements: 1 }]"
     );
     assert_eq!(
         failure.steps()[1].summary,
-        "BalanceCard/sam-1: BalanceChanged { balance: 6, movements: 1 }"
+        "BalanceCard/sam-1: BalanceCardEvent::BalanceChanged { balance: 6, movements: 1 }"
     );
 
     let failure = Story::new()
@@ -292,7 +292,7 @@ fn a_stream_step_shows_what_it_expected_and_what_was_appended() {
         .unwrap_err();
     assert_eq!(
         failure.reason(),
-        "Streamed: expected nothing new on BalanceCard/sam-1, got [BalanceChanged { balance: 5, movements: 1 }]"
+        "Streamed: expected nothing new on BalanceCard/sam-1, got [BalanceCardEvent::BalanceChanged { balance: 5, movements: 1 }]"
     );
     assert_eq!(failure.steps()[1].summary, "BalanceCard/sam-1: nothing new");
 }

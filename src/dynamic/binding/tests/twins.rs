@@ -12,9 +12,7 @@ use crate::{
 };
 
 #[derive(Clone, Debug, PartialEq, Message)]
-enum CounterEvent {
-    Added(i64),
-}
+struct Added(i64);
 
 #[derive(Clone, Debug, Default, PartialEq, Message)]
 struct Count(i64);
@@ -24,11 +22,10 @@ struct Counter;
 
 impl Aggregate for Counter {
     type State = Count;
-    type Event = CounterEvent;
+    type Event = Added;
     type Commands = Add;
-    fn evolve(state: Count, event: &CounterEvent, _: &Envelope<'_>) -> Count {
-        let CounterEvent::Added(n) = event;
-        Count(state.0 + n)
+    fn evolve(state: Count, event: &Added, _: &Envelope<'_>) -> Count {
+        Count(state.0 + event.0)
     }
 }
 
@@ -46,11 +43,11 @@ impl Handles<Add> for Counter {
     fn target(command: &Add) -> String {
         command.id.clone()
     }
-    fn decide(_: &Count, command: &Add, _: &Cx<'_>) -> Result<Vec<CounterEvent>, NotPositive> {
+    fn decide(_: &Count, command: &Add, _: &Cx<'_>) -> Result<Vec<Added>, NotPositive> {
         if command.n <= 0 {
             return Err(NotPositive(command.n));
         }
-        Ok(vec![CounterEvent::Added(command.n)])
+        Ok(vec![Added(command.n)])
     }
 }
 
@@ -97,10 +94,8 @@ fn why(failure: &StoryFailure) -> (usize, String) {
 #[story]
 fn a_story_by_name_fails_as_its_typed_twin_does() {
     let c1 = Counter::at("c-1");
-    let typed_then = Story::new()
-        .given(&c1, [CounterEvent::Added(1)])
-        .when(Add { id: "c-1", n: 2 })
-        .then(&c1, [CounterEvent::Added(3)]);
+    let typed_then =
+        Story::new().given(&c1, [Added(1)]).when(Add { id: "c-1", n: 2 }).then(&c1, [Added(3)]);
     let then = DynStory::new()
         .given(&counter(), [msg("Added", "c-1", 1)])
         .when(msg("Add", "c-1", 2))

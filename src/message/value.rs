@@ -1,6 +1,6 @@
 use crate::vault::Seal;
 use std::convert::Infallible;
-use std::fmt::Debug;
+use std::fmt::{self, Debug};
 
 /// `#[derive(Message)]`: a struct is tagged with its name, an enum with its
 /// variant's, which it lists as its [`VARIANTS`](Message::VARIANTS). Feature
@@ -63,8 +63,9 @@ pub use alchemy_domain_derive::Message;
 /// Anything a model records, sends or answers with: an event, a command, a
 /// rejection, a reply, a state.
 ///
-/// A story compares messages with `==`, prints them with `{:?}`, and names
-/// them by their [`tag`](Self::tag). Derive it with the other three,
+/// A story compares messages with `==`, prints them as code
+/// ([`fmt_code`](Self::fmt_code)), and names them by their [`tag`](Self::tag).
+/// Derive it with the other three,
 /// `#[derive(Clone, Debug, PartialEq, Message)]`, as in [the derive's
 /// example](derive@crate::Message#examples): it visits every field for the
 /// [sealed values](crate::vault::Sealed) it holds, so each field's type is a
@@ -94,6 +95,24 @@ pub trait Message: Clone + Debug + PartialEq + 'static {
     /// variants it names against. `#[derive(Message)]` lists them; any
     /// other message lists none.
     const VARIANTS: &'static [(&'static str, &'static str)] = &[];
+
+    /// How a printed story writes it: as code that builds it, which a
+    /// `#[story]` reads back. `#[derive(Message)]` writes it as a derived
+    /// `Debug` does, with an enum's value named by its path
+    /// (`AccountEvent::Withdrew { amount: 30 }`) and each field as its own
+    /// type writes it, so a pasted story needs no variant imported. Any other
+    /// message is written as its `Debug`; `Option`, `Result`, `Vec`,
+    /// `BTreeMap`, `Box` and tuples write what they hold this way.
+    ///
+    /// # Errors
+    /// The formatter's.
+    fn fmt_code(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        Debug::fmt(self, f)
+    }
+}
+
+pub(crate) fn code<T: Message>(value: &T) -> impl Debug + fmt::Display + '_ {
+    fmt::from_fn(move |f| value.fmt_code(f))
 }
 
 macro_rules! tagged_by_type {
@@ -144,6 +163,12 @@ impl<T: Message> Message for Option<T> {
     fn unsealed(&self) -> Option<&str> {
         self.as_ref().and_then(Message::unsealed)
     }
+    fn fmt_code(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Some(value) => f.debug_tuple("Some").field(&code(value)).finish(),
+            None => f.write_str("None"),
+        }
+    }
 }
 
 impl<T: Message, E: Message> Message for Result<T, E> {
@@ -165,6 +190,12 @@ impl<T: Message, E: Message> Message for Result<T, E> {
             Err(error) => error.unsealed(),
         }
     }
+    fn fmt_code(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Ok(value) => f.debug_tuple("Ok").field(&code(value)).finish(),
+            Err(error) => f.debug_tuple("Err").field(&code(error)).finish(),
+        }
+    }
 }
 
 impl<T: Message> Message for Vec<T> {
@@ -178,6 +209,9 @@ impl<T: Message> Message for Vec<T> {
     }
     fn unsealed(&self) -> Option<&str> {
         self.iter().find_map(Message::unsealed)
+    }
+    fn fmt_code(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_list().entries(self.iter().map(code)).finish()
     }
 }
 
@@ -206,6 +240,9 @@ impl<K: Message + Ord, V: Message> Message for std::collections::BTreeMap<K, V> 
     fn unsealed(&self) -> Option<&str> {
         self.iter().find_map(|(key, value)| key.unsealed().or_else(|| value.unsealed()))
     }
+    fn fmt_code(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_map().entries(self.iter().map(|(key, value)| (code(key), code(value)))).finish()
+    }
 }
 
 impl<T: Message> Message for Box<T> {
@@ -217,6 +254,9 @@ impl<T: Message> Message for Box<T> {
     }
     fn unsealed(&self) -> Option<&str> {
         (**self).unsealed()
+    }
+    fn fmt_code(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        (**self).fmt_code(f)
     }
 }
 
@@ -231,6 +271,9 @@ macro_rules! tuples {
             }
             fn unsealed(&self) -> Option<&str> {
                 None$(.or_else(|| self.$at.unsealed()))+
+            }
+            fn fmt_code(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                f.debug_tuple("")$(.field(&code(&self.$at)))+.finish()
             }
         }
     };

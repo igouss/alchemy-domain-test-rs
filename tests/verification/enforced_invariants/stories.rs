@@ -36,7 +36,7 @@ fn with_the_option_the_command_that_would_break_one_fails_its_step() {
     // Nothing of it committed: the story stops at it.
     assert_eq!(
         failed.to_string(),
-        "When: Spend would leave Purse/p-1 breaking its invariant 'NeverNegative'\n\n  ✓ 1 Given      Purse/p-1: Filled { amount: 10 }\n  ✗ 2 When       Spend { purse: \"p-1\", amount: 30 }\n    3 Then       Purse/p-1: Spent { amount: 30 }\n  events so far\n    Purse/p-1: Filled"
+        "When: Spend would leave Purse/p-1 breaking its invariant 'NeverNegative'\n\n  ✓ 1 Given      Purse/p-1: PurseEvent::Filled { amount: 10 }\n  ✗ 2 When       Spend { purse: \"p-1\", amount: 30 }\n    3 Then       Purse/p-1: PurseEvent::Spent { amount: 30 }\n  events so far\n    Purse/p-1: Filled"
     );
 }
 
@@ -113,7 +113,7 @@ fn a_decision_commits_on_no_instance_when_it_would_break_one() {
     // Neither instance has anything of it.
     assert_eq!(
         failed.to_string(),
-        "When: MoveMoney would leave Purse/b breaking its invariant 'NeverNegative'\n\n  ✓ 1 Given      Purse/b: Filled { amount: 10 }\n  ✗ 2 When       MoveMoney { from: \"b\", to: \"a\", amount: 30 }\n  events so far\n    Purse/b: Filled\n    Purse/a: nothing"
+        "When: MoveMoney would leave Purse/b breaking its invariant 'NeverNegative'\n\n  ✓ 1 Given      Purse/b: PurseEvent::Filled { amount: 10 }\n  ✗ 2 When       MoveMoney { from: \"b\", to: \"a\", amount: 30 }\n  events so far\n    Purse/b: Filled\n    Purse/a: nothing"
     );
 }
 

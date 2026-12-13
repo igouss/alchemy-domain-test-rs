@@ -1,5 +1,5 @@
-//! `#[derive(Message)]`: a message's tag, and its visit of every field for
-//! the sealed values it holds.
+//! `#[derive(Message)]`: a message's tag, its visit of every field for
+//! the sealed values it holds, and the code a printed story writes it as.
 
 use crate::item::{absent, binding, bound, derive, header, matched};
 use proc_macro2::TokenStream;
@@ -18,9 +18,11 @@ fn of_struct(item: &ItemStruct) -> Result<TokenStream> {
     let (seal, unsealed) = handed_on(&locals);
     let seal = bound(&pattern, &item.fields, &seal);
     let unsealed = bound(&pattern, &item.fields, &unsealed);
+    let code = code(&item.ident.to_string(), &item.fields, &locals);
+    let code = bound(&pattern, &item.fields, &code);
     let message = message_trait();
     let message = header(&item.ident, &item.generics, &message, &message);
-    let methods = methods(&seal, &unsealed, !locals.is_empty());
+    let methods = methods(&seal, &unsealed, &code, !locals.is_empty());
     Ok(quote!(#message { fn tag(&self) -> &str { #tag } #methods }))
 }
 
@@ -37,6 +39,7 @@ fn of_enum(item: &ItemEnum) -> Result<TokenStream> {
     let mut tagged = Vec::new();
     let mut seals = Vec::new();
     let mut unsealeds = Vec::new();
+    let mut codes = Vec::new();
     for (variant, tag) in item.variants.iter().zip(&tags) {
         let ident = &variant.ident;
         let kind = match variant.fields {
@@ -47,14 +50,17 @@ fn of_enum(item: &ItemEnum) -> Result<TokenStream> {
         tagged.push(quote!(#kind => #tag,));
         let (pattern, locals) = binding(&quote!(Self::#ident), &variant.fields);
         let (seal, unsealed) = handed_on(&locals);
+        let code = code(&format!("{}::{ident}", item.ident), &variant.fields, &locals);
         seals.push(quote!(#pattern => { #seal }));
         unsealeds.push(quote!(#pattern => { #unsealed }));
+        codes.push(quote!(#pattern => { #code }));
     }
     let (tag, seal, unsealed) = (matched(&tagged), matched(&seals), matched(&unsealeds));
+    let code = matched(&codes);
     let message = message_trait();
     let message = header(&item.ident, &item.generics, &message, &message);
     let any = item.variants.iter().any(|variant| !variant.fields.is_empty());
-    let methods = methods(&seal, &unsealed, any);
+    let methods = methods(&seal, &unsealed, &code, any);
     Ok(quote! {
         #message {
             const VARIANTS: &'static [(&'static str, &'static str)] = &[#((#names, #tags)),*];
@@ -116,11 +122,40 @@ fn distinct(tags: &[LitStr]) -> Result<()> {
     Ok(())
 }
 
-fn methods(seal: &TokenStream, unsealed: &TokenStream, any: bool) -> TokenStream {
+fn methods(
+    seal: &TokenStream,
+    unsealed: &TokenStream,
+    code: &TokenStream,
+    any: bool,
+) -> TokenStream {
     let seal_param = if any { quote!(seal) } else { quote!(_) };
     quote! {
         fn seal(&mut self, #seal_param: &mut ::alchemy_domain_test::vault::Seal) { #seal }
         fn unsealed(&self) -> ::core::option::Option<&str> { #unsealed }
+        fn fmt_code(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result { #code }
+    }
+}
+
+fn code(path: &str, fields: &Fields, locals: &[Ident]) -> TokenStream {
+    let message = message_trait();
+    let fields_code =
+        locals.iter().map(|local| quote!(&::core::fmt::from_fn(|f| #message::fmt_code(#local, f))));
+    match fields {
+        Fields::Named(named) if named.named.is_empty() => {
+            let text = format!("{path} {{}}");
+            quote!(f.write_str(#text))
+        }
+        Fields::Unnamed(unnamed) if unnamed.unnamed.is_empty() => {
+            let text = format!("{path}()");
+            quote!(f.write_str(#text))
+        }
+        Fields::Named(_) => {
+            let names =
+                fields.iter().filter_map(|field| field.ident.as_ref()).map(Ident::to_string);
+            quote!(f.debug_struct(#path)#(.field(#names, #fields_code))*.finish())
+        }
+        Fields::Unnamed(_) => quote!(f.debug_tuple(#path)#(.field(#fields_code))*.finish()),
+        Fields::Unit => quote!(f.write_str(#path)),
     }
 }
 

@@ -195,7 +195,7 @@ fn the_wrong_emitted_events_show_expected_and_actual() {
         .unwrap_err();
     assert_eq!(
         failure.reason(),
-        "Emitted: LargeMovements(a-1)\n  expected [LargeMovement { amount: 4000 }]\n  actual   [LargeMovement { amount: 5000 }]"
+        "Emitted: LargeMovements(a-1)\n  expected [MovementEvent::LargeMovement { amount: 4000 }]\n  actual   [MovementEvent::LargeMovement { amount: 5000 }]"
     );
 }
 

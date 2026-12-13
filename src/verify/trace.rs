@@ -114,13 +114,14 @@ pub(super) enum Did {
 
 impl Did {
     fn as_steps(&self) -> Vec<ScriptStep> {
-        let shown = |value: &dyn std::fmt::Debug| format!("{value:?}");
+        let shown = |value: &Val| value.code().to_string();
         match self {
             Did::Provided(service) => vec![ScriptStep::Provide(service.clone())],
-            Did::Sent(command, None) => vec![ScriptStep::When(shown(command))],
-            Did::Sent(command, Some(rejection)) => {
-                vec![ScriptStep::Rejected { command: shown(command), rejection: shown(rejection) }]
-            }
+            Did::Sent(sending, None) => vec![ScriptStep::When(shown(&sending.command))],
+            Did::Sent(sending, Some(rejection)) => vec![ScriptStep::Rejected {
+                command: shown(&sending.command),
+                rejection: shown(rejection),
+            }],
             Did::Answered { operation, args, answer } => vec![
                 ScriptStep::Call { operation: operation.to_string(), args: shown(args) },
                 match answer {
@@ -135,13 +136,13 @@ impl Did {
             ],
             Did::Clock(at) => vec![ScriptStep::Clock((*at).into())],
             Did::Died { sending, defect } => vec![ScriptStep::Died {
-                command: sending.as_ref().map(|command| shown(command)),
+                command: sending.as_ref().map(|sending| shown(&sending.command)),
                 defect: defect.clone(),
             }],
             Did::Committed(Committed { stream, events }) => vec![ScriptStep::Then {
                 aggregate: stream.name().to_string(),
                 target: stream.key().to_string(),
-                events: events.iter().map(|event| shown(event)).collect(),
+                events: events.iter().map(shown).collect(),
             }],
         }
     }

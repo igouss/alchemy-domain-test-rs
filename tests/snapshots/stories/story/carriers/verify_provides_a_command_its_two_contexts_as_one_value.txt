@@ -3,10 +3,10 @@ Ledger.OneDeskSignsIt (transition) is broken: Sign went from Ledger/l-1 SignedAt
     Story::new()
         .provide((Operator("sam"), Desk("front")))
         .when(Sign)
-        .then(&Ledger::at("l-1"), [Signed { by: "sam", at: "front" }])
+        .then(&Ledger::at("l-1"), [LedgerEvent::Signed { by: "sam", at: "front" }])
         .provide((Operator("sam"), Desk("back")))
         .when(Sign)
-        .then(&Ledger::at("l-1"), [Signed { by: "sam", at: "back" }])
+        .then(&Ledger::at("l-1"), [LedgerEvent::Signed { by: "sam", at: "back" }])
 
   ✗ Ledger.OneDeskSignsIt (transition): broken, looked at 10 times
   6 sequences run

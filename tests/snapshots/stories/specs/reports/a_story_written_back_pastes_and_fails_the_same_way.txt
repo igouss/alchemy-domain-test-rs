@@ -1,5 +1,5 @@
 Story::new()
-    .provide(Customer("sam"))
+    .provide(CurrentActor::Customer("sam"))
     .clock("2026-03-01T00:00:00.000Z")
     .advance(Duration::from_secs(90))
     .when_as("deposit-1", DepositMoney { account_id: "a-1", amount: 100 })

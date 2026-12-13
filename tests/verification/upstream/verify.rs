@@ -279,7 +279,6 @@ fn shop() -> InMemory {
 #[test]
 #[story]
 fn a_broken_rule_fails_with_the_sequence_as_a_story() {
-    use OrderEvent::{Held, Placed};
     let not = Verify::new(&shop())
         .commands([act(Place { id: "A", total: 50 }), act(Place { id: "A", total: 100 })])
         .answers::<Score>([Ok(Scored { risk: 10 }), Ok(Scored { risk: 90 }), Err(RiskUnavailable)])
@@ -305,7 +304,7 @@ fn a_broken_rule_fails_with_the_sequence_as_a_story() {
         .when(Place { id: "A", total: 100 })
         .call(Score { order_id: "A", total: 100 })
         .succeed::<Score>(Scored { risk: 90 })
-        .then(&Order::at("A"), [Placed { total: 100 }, Held]);
+        .then(&Order::at("A"), [OrderEvent::Placed { total: 100 }, OrderEvent::Held]);
     assert_eq!(pasted.to_string(), printed_stories(not.message())[1]);
     pasted.check_on(&shop());
 }
@@ -317,7 +316,6 @@ fn a_broken_rule_fails_with_the_sequence_as_a_story() {
 #[test]
 #[story]
 fn a_command_refused_on_the_way_prints_with_its_rejection() {
-    use ChoreEvent::{Dropped, Nudged, Started};
     let model = Model::builder("Chores")
         .aggregate(Chore)
         .policy(|_| Reminder)
@@ -343,13 +341,13 @@ fn a_command_refused_on_the_way_prints_with_its_rejection() {
     // Pasted, it writes itself back as it printed, and the chore is dropped an hour late.
     let pasted = Story::new()
         .when(Start { id: "c-1" })
-        .then(&Chore::at("c-1"), [Started])
+        .then(&Chore::at("c-1"), [ChoreEvent::Started])
         .clock("2026-01-01T02:00:00.000Z")
-        .then(&Chore::at("c-1"), [Nudged])
+        .then(&Chore::at("c-1"), [ChoreEvent::Nudged])
         .when(Start { id: "c-1" })
         .rejected(AlreadyStarted)
         .clock("2026-01-02T02:00:00.000Z")
-        .then(&Chore::at("c-1"), [Dropped]);
+        .then(&Chore::at("c-1"), [ChoreEvent::Dropped]);
     assert_eq!([pasted.to_string()], printed_stories(not.message()).as_slice());
     pasted.check_on(&chores);
 }

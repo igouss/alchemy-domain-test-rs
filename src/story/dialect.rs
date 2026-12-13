@@ -6,18 +6,17 @@ use crate::dynamic::{Fault, Val};
 /// makes that a story compares (a command id reused). A binding that runs
 /// stories written in another language gives its own, so
 /// a report reads as that language's framework writes it: see
-/// [`Story::dialect`](crate::Story::dialect). What a report shows
-/// that is not one of the model's values (a Rust pattern a check matches,
-/// a service a story provides) is written as its `Debug`.
+/// [`Story::dialect`](crate::Story::dialect). Rust's writes a value as code; what a report
+/// shows that is not one of the model's values (a Rust pattern a check matches), as its `Debug`.
 pub(crate) trait Dialect: 'static {
     /// A value on the `expected` and `actual` lines of a failure.
     fn show(&self, value: &Val) -> String {
-        format!("{value:?}")
+        value.code().to_string()
     }
 
     /// A value on one line of the step list, or in a one-line summary.
     fn brief(&self, value: &Val) -> String {
-        format!("{value:?}")
+        value.code().to_string()
     }
 
     /// Values in a row on an `expected` or `actual` line, each already shown.

@@ -28,7 +28,7 @@ fn a_report_never_prints_a_redacted_value() {
     );
     assert_eq!(
         failed.reason(),
-        "Then: on Account/a-1\n  expected [AccountOpened { customer_id: \"sam\", owner: \"sam\", tax_id: <redacted> }]\n  actual   [AccountOpened { customer_id: \"sam\", owner: \"sam\", tax_id: <redacted> }]"
+        "Then: on Account/a-1\n  expected [AccountEvent::AccountOpened { customer_id: \"sam\", owner: \"sam\", tax_id: <redacted> }]\n  actual   [AccountEvent::AccountOpened { customer_id: \"sam\", owner: \"sam\", tax_id: <redacted> }]"
     );
     let printed = failed.to_string();
     assert!(!printed.contains("123-45") && !printed.contains("987-65"), "{printed}");

@@ -71,7 +71,7 @@ impl Inner {
                 Ok(true) => {}
                 Ok(false) => self.violations.push(Violation {
                     rule: rule.id.clone(),
-                    detail: format!("{} is {after:?}", self.streams[at].stream),
+                    detail: format!("{} is {}", self.streams[at].stream, after.code()),
                 }),
             }
             *self.seen.entry(rule.id.clone()).or_default() += 1;
@@ -97,8 +97,8 @@ impl Inner {
                 Ok(false) => self.violations.push(Violation {
                     rule: rule.id.clone(),
                     detail: format!(
-                        "{:?} went from {} to {}",
-                        step.command,
+                        "{} went from {} to {}",
+                        step.command.code(),
                         states(step.before),
                         states(step.after)
                     ),

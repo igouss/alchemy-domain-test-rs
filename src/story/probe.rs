@@ -184,7 +184,12 @@ impl<Q: Query> fmt::Display for Unanswered<Q> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Unanswered::Rejected(rejection) => {
-                write!(f, "{} was rejected with {rejection:?}", Q::NAME)
+                write!(
+                    f,
+                    "{} was rejected with {}",
+                    Q::NAME,
+                    crate::message::value::code(rejection)
+                )
             }
             Unanswered::Died(defect) => write!(f, "{} died: {defect}", Q::NAME),
         }

@@ -3,12 +3,13 @@
 //! entries and the run's resources are held against a step.
 
 use crate::dynamic::{EmissionVal, EntryVal, Key, Val};
+use crate::message::Matches;
 use crate::model::Services;
 use crate::query::PageOptions;
 use crate::resources::Resources;
 use crate::story::report::Compared;
 use crate::story::{Dialect, StepFailed};
-use std::fmt::{self, Debug};
+use std::fmt;
 use std::rc::Rc;
 
 use super::{Shown, clip, summarize};
@@ -35,7 +36,7 @@ pub(in crate::story) enum Checking {
     Holds(Rc<dyn Fn(&Val) -> bool>),
 }
 
-/// What a check that matches shows it expects: a typed story's Rust pattern, as its `Debug`
+/// What a check that matches shows it expects: what a typed story expects, as Rust writes it
 /// ([`Pattern`]), or one of the model's values, as the dialect writes it.
 pub(in crate::story) trait Expectation {
     /// On the `expected` line of a failure, and in a written step.
@@ -45,8 +46,8 @@ pub(in crate::story) trait Expectation {
     fn brief(&self, dialect: &dyn Dialect) -> String;
 }
 
-/// A typed story's Rust pattern, written as its `Debug` in every dialect.
-pub(in crate::story) struct Pattern<P>(pub(in crate::story) P);
+/// What a typed story expects, written as [`Matches::fmt_expected`] writes it in every dialect.
+pub(in crate::story) struct Pattern<T>(pub(in crate::story) Rc<dyn Matches<T>>);
 
 impl Expectation for Val {
     fn show(&self, dialect: &dyn Dialect) -> String {
@@ -58,13 +59,13 @@ impl Expectation for Val {
     }
 }
 
-impl<P: Debug> Expectation for Pattern<P> {
+impl<T: 'static> Expectation for Pattern<T> {
     fn show(&self, _: &dyn Dialect) -> String {
-        format!("{:?}", self.0)
+        fmt::from_fn(|f| self.0.fmt_expected(f)).to_string()
     }
 
-    fn brief(&self, _: &dyn Dialect) -> String {
-        format!("{:?}", self.0)
+    fn brief(&self, dialect: &dyn Dialect) -> String {
+        self.show(dialect)
     }
 }
 

@@ -63,7 +63,7 @@ fn a_rejection_no_step_asserts() {
     );
     assert_eq!(
         failed.reason(),
-        "Rejected: expected NotOwner, got InsufficientFunds { balance: 0, requested: 50 }"
+        "Rejected: expected WithdrawRejection::NotOwner, got WithdrawRejection::InsufficientFunds { balance: 0, requested: 50 }"
     );
     // A command accepted where a rejection is expected.
     let failed = failure(
@@ -269,15 +269,20 @@ impl Matches<Score> for AmountAbove {
 #[test]
 #[story]
 fn a_step_verify_prints_is_code_and_one_it_does_not_is_a_comment() {
-    use AccountEvent::*;
     let account = Account::at("a-1");
     let story = Story::new()
-        .given(&account, [AccountOpened { customer_id: "sam", owner: "sam", tax_id: "tax-sam" }])
+        .given(
+            &account,
+            [AccountEvent::AccountOpened { customer_id: "sam", owner: "sam", tax_id: "tax-sam" }],
+        )
         .provide(CurrentActor::Customer("sam"))
         .when(DepositMoney { account_id: "a-1", amount: 10 })
-        .then(&account, [MoneyDeposited { amount: 10, balance_after: 10 }])
+        .then(&account, [AccountEvent::MoneyDeposited { amount: 10, balance_after: 10 }])
         .then_nothing(&Account::at("a-2"))
-        .then(&account, [any_order([MoneyDeposited { amount: 10, balance_after: 10 }])])
+        .then(
+            &account,
+            [any_order([AccountEvent::MoneyDeposited { amount: 10, balance_after: 10 }])],
+        )
         .call(Score { account_id: "a-1", amount: 10 })
         .succeed::<Score>(Scored { risk: 0.5 })
         .fail::<Score>(ScoringUnavailable)

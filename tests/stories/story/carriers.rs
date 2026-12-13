@@ -161,7 +161,6 @@ fn a_tuple_of_contexts_gives_both_to_what_declares_both() {
 #[test]
 #[story]
 fn verify_provides_a_command_its_two_contexts_as_one_value() {
-    use LedgerEvent::Signed;
     let not = Verify::new(&ledgers())
         .commands([act(Sign)])
         .provide(Operator("sam"))
@@ -174,10 +173,10 @@ fn verify_provides_a_command_its_two_contexts_as_one_value() {
     let pasted = Story::new()
         .provide((Operator("sam"), Desk("front")))
         .when(Sign)
-        .then(&Ledger::at("l-1"), [Signed { by: "sam", at: "front" }])
+        .then(&Ledger::at("l-1"), [LedgerEvent::Signed { by: "sam", at: "front" }])
         .provide((Operator("sam"), Desk("back")))
         .when(Sign)
-        .then(&Ledger::at("l-1"), [Signed { by: "sam", at: "back" }]);
+        .then(&Ledger::at("l-1"), [LedgerEvent::Signed { by: "sam", at: "back" }]);
     assert_eq!([pasted.to_string()], printed_stories(not.message()).as_slice());
     pasted.check_on(&ledgers());
 }

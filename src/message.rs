@@ -39,20 +39,31 @@ pub use variants::Variants;
 
 use crate::Message;
 use crate::dynamic::{Fault, Val};
-use std::fmt::Debug;
+use std::fmt::{self, Debug};
 
 /// What a step expects of a value: the value itself (every [`Message`]
 /// matches what equals it), or a pattern that matches some of its fields.
-/// Its `Debug` form is what a report shows as expected. See [the module's
-/// example](crate::message#examples).
+/// See [the module's example](crate::message#examples).
 pub trait Matches<T>: Debug + 'static {
     /// Whether `actual` is what the step expects: equal to it, or matching the pattern.
     fn matches(&self, actual: &T) -> bool;
+
+    /// What a report shows as expected: a pattern's `Debug`, and a value as
+    /// code ([`Message::fmt_code`]).
+    ///
+    /// # Errors
+    /// The formatter's.
+    fn fmt_expected(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        Debug::fmt(self, f)
+    }
 }
 
 impl<T: Message> Matches<T> for T {
     fn matches(&self, actual: &T) -> bool {
         self == actual
+    }
+    fn fmt_expected(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.fmt_code(f)
     }
 }
 

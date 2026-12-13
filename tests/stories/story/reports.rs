@@ -27,7 +27,7 @@ fn a_failed_then_reports_every_step_and_the_events_so_far() {
     assert_eq!(failed.step(), 4);
     assert_eq!(
         failed.reason(),
-        "Then: on Counter/c-1\n  expected [Incremented { by: 4, total: 6 }]\n  actual   [Incremented { by: 3, total: 5 }]"
+        "Then: on Counter/c-1\n  expected [CounterEvent::Incremented { by: 4, total: 6 }]\n  actual   [CounterEvent::Incremented { by: 3, total: 5 }]"
     );
     assert_snapshot!("a_failed_then_reports_every_step_and_the_events_so_far", failed.to_string());
     assert_eq!(
@@ -127,7 +127,7 @@ fn fails_on_a_committed_event_no_step_asserts() {
     assert_eq!(failed.step(), 3);
     assert_eq!(
         failed.reason(),
-        "committed events no step asserts (assert them with then): Counter/c-1: Incremented { by: 3, total: 5 } (from step 2)"
+        "committed events no step asserts (assert them with then): Counter/c-1: CounterEvent::Incremented { by: 3, total: 5 } (from step 2)"
     );
     assert_snapshot!("fails_on_a_committed_event_no_step_asserts", failed.to_string());
 }
@@ -146,7 +146,7 @@ fn fails_on_the_events_after_the_ones_a_then_names() {
         .expect_err("Capped is not asserted");
     assert_eq!(
         failed.reason(),
-        "committed events no step asserts (assert them with then): Counter/c-1: Capped (from step 4)"
+        "committed events no step asserts (assert them with then): Counter/c-1: CounterEvent::Capped (from step 4)"
     );
 }
 
@@ -161,7 +161,7 @@ fn fails_on_events_a_policy_commits_on_a_stream_no_step_names() {
         .expect_err("Capped is not asserted");
     assert_eq!(
         failed.reason(),
-        "committed events no step asserts (assert them with then): Counter/c-1: Capped (from step 1)"
+        "committed events no step asserts (assert them with then): Counter/c-1: CounterEvent::Capped (from step 1)"
     );
     assert_eq!(
         events_so_far(&failed),

@@ -260,6 +260,25 @@ impl<O, R> SagaExpected<O, R> {
     }
 }
 
+impl<O, R> SagaExpected<O, R> {
+    pub(crate) fn written(
+        &self,
+        output: impl Fn(&O) -> String,
+        rejection: impl Fn(&R) -> String,
+    ) -> String {
+        match self {
+            SagaExpected::Is(SagaStatus::Completed(value)) => {
+                format!("Completed({})", output(value))
+            }
+            SagaExpected::Is(SagaStatus::Rejected(value)) => {
+                format!("Rejected({})", rejection(value))
+            }
+            SagaExpected::Is(SagaStatus::Died(defect)) => format!("Died({defect:?})"),
+            other => other.tag().to_string(),
+        }
+    }
+}
+
 impl<O, R> From<SagaStatus<O, R>> for SagaExpected<O, R> {
     fn from(status: SagaStatus<O, R>) -> SagaExpected<O, R> {
         SagaExpected::Is(status)

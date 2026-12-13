@@ -393,7 +393,7 @@ fn a_story_shows_the_rows_it_expected_and_the_rows_it_got() {
     assert_eq!(failure.step(), 5);
     assert_eq!(
         failure.reason(),
-        "Query: AccountMovements(ForAccount { account: \"sam-1\" })\n  expected [Amount(11)]\n  actual   [LedgerRow { id: \"Account/sam-1:2\", account: \"sam-1\", kind: Deposit, amount: 10 }]"
+        "Query: AccountMovements(ForAccount { account: \"sam-1\" })\n  expected [Amount(11)]\n  actual   [LedgerRow { id: \"Account/sam-1:2\", account: \"sam-1\", kind: MovementKind::Deposit, amount: 10 }]"
     );
     assert_eq!(
         failure.steps()[4].summary,

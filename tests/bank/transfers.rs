@@ -82,7 +82,7 @@ fn a_transfer_completes_the_process_manager_drives_both_accounts() {
 #[story]
 fn a_transfer_from_someone_elses_account_fails_without_moving_money() {
     let (a1, a2, t1) = (Account::at("a-1"), Account::at("a-2"), Transfer::at("t-1"));
-    Story::new()
+    let refused = Story::new()
         .given(
             &a1,
             [opened("c-1"), AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 }],
@@ -97,8 +97,16 @@ fn a_transfer_from_someone_elses_account_fails_without_moving_money() {
                 TransferEvent::Failed { reason: "not your account" },
             ],
         )
-        .view_is(AccountSummary, "a-1", |summary| summary.balance == 100)
-        .check_on(&in_memory());
+        .view_is(AccountSummary, "a-1", |summary| summary.balance == 100);
+    refused.clone().check_on(&in_memory());
+    let failed = refused
+        .saga(ExecuteTransfer, "t-1", SagaStatus::Completed(()))
+        .outcome_on(&in_memory())
+        .expect_err("the run was refused");
+    assert_eq!(
+        failed.reason(),
+        "Saga: ExecuteTransfer\n  expected Completed(())\n  actual   Rejected(TransferRefused::Debit(DebitRejection::NotOwner))"
+    );
 }
 
 /// Upstream: cloudflare-domain Bank.story.test.ts.

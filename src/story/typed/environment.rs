@@ -118,7 +118,7 @@ impl<R, L, X> Story<R, L, X> {
     /// sent with what `carrier` is of itself.
     pub fn provide<T: Provided>(self, carrier: T) -> Story<R, L, T> {
         let carrier = Rc::new(carrier);
-        let shown = format!("{carrier:?}");
+        let shown = carrier.shown();
         let contexts = carrier.clone().contexts(Services::default());
         let carry = Step::Carry {
             carrier: carrier_name::<T>(),

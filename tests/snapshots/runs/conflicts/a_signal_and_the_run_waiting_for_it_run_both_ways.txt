@@ -1,13 +1,13 @@
 Then: on Log/l
-  expected [Noted("b")]
-  actual   [Noted("a")]
+  expected [LogEvent::Noted("b")]
+  actual   [LogEvent::Noted("a")]
   in another order of concurrent work: saga Listen/k ran before policy PingB ← Went (Start/s#1)
 
   ✓ 1 Start      Listen "k"
   ✓ 2 When       Go
-  ✓ 3 Then       Start/s: Went
-  ✗ 4 Then       Log/l: expected Noted("b")
-                        got      Noted("a")
+  ✓ 3 Then       Start/s: StartEvent::Went
+  ✗ 4 Then       Log/l: expected LogEvent::Noted("b")
+                        got      LogEvent::Noted("a")
     5 Saga       Listen "k": Completed
   events so far
     Start/s: Went

@@ -119,7 +119,7 @@ impl Decision for Registration {
 // ------------------------------------------------------------ a decide that reads who sends
 
 /// Who is sending: provided by the caller.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Message)]
 pub(crate) struct CurrentActor {
     pub account: String,
 }

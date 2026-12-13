@@ -20,6 +20,7 @@ trait Erased: Any + fmt::Debug {
     fn sealed(&self, seal: &mut Seal) -> Rc<dyn Erased>;
     /// [`Message::unsealed`].
     fn unsealed(&self) -> Option<&str>;
+    fn fmt_code(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result;
 }
 
 impl<T: Message> Erased for T {
@@ -45,6 +46,9 @@ impl<T: Message> Erased for T {
     }
     fn unsealed(&self) -> Option<&str> {
         Message::unsealed(self)
+    }
+    fn fmt_code(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        Message::fmt_code(self, f)
     }
 }
 
@@ -82,6 +86,10 @@ impl Val {
 
     pub(crate) fn as_any(&self) -> &dyn Any {
         self.0.as_any()
+    }
+
+    pub(crate) fn code(&self) -> impl fmt::Debug + fmt::Display + '_ {
+        fmt::from_fn(|f| self.0.fmt_code(f))
     }
 
     /// Its message's tag ([`Message::tag`]).
@@ -160,6 +168,7 @@ mod tests {
         assert_ne!(five, Val::new(5_i64));
         assert_eq!(five.tag(), "Deposited");
         assert_eq!(format!("{five:?}"), "Deposited { amount: 5 }");
+        assert_eq!(five.code().to_string(), "Happened::Deposited { amount: 5 }");
         assert_eq!(format!("{five:#?}"), format!("{:#?}", Happened::Deposited { amount: 5 }));
     }
 

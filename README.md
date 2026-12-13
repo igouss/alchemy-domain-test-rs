@@ -9,7 +9,6 @@ to check the balance: the story passes, and `Verify` prints the one withdrawal t
 ```rust test_harness
 use alchemy_domain_test::prelude::*;
 use std::convert::Infallible;
-use AccountEvent::{Deposited, Withdrew};
 
 #[derive(Clone, Debug, PartialEq, Message)]
 pub enum AccountEvent { Deposited { amount: i64 }, Withdrew { amount: i64 } }
@@ -26,8 +25,8 @@ impl Aggregate for Account {
     type Commands = (Deposit, Withdraw);
     fn evolve(account: Balance, event: &AccountEvent, _: &Envelope<'_>) -> Balance {
         match event {
-            Deposited { amount } => Balance { balance: account.balance + amount },
-            Withdrew { amount } => Balance { balance: account.balance - amount },
+            AccountEvent::Deposited { amount } => Balance { balance: account.balance + amount },
+            AccountEvent::Withdrew { amount } => Balance { balance: account.balance - amount },
         }
     }
     fn invariants() -> Vec<Invariant<Balance>> {
@@ -44,14 +43,14 @@ pub struct Withdraw { pub account: String, pub amount: i64 }
 impl Handles<Deposit> for Account {
     fn target(deposit: &Deposit) -> String { deposit.account.clone() }
     fn decide(_: &Balance, deposit: &Deposit, _: &Cx<'_>) -> Result<Vec<AccountEvent>, Infallible> {
-        Ok(vec![Deposited { amount: deposit.amount }])
+        Ok(vec![AccountEvent::Deposited { amount: deposit.amount }])
     }
 }
 
 impl Handles<Withdraw> for Account {
     fn target(withdraw: &Withdraw) -> String { withdraw.account.clone() }
     fn decide(_: &Balance, withdraw: &Withdraw, _: &Cx<'_>) -> Result<Vec<AccountEvent>, Infallible> {
-        Ok(vec![Withdrew { amount: withdraw.amount }])   // the bug: no balance check
+        Ok(vec![AccountEvent::Withdrew { amount: withdraw.amount }])   // the bug: no balance check
     }
 }
 
@@ -65,9 +64,9 @@ fn withdraws_what_was_deposited() -> Result<(), DefinitionError> {
     let account = Account::at("a-1");
     Story::new()
         .when(Deposit { account: "a-1", amount: 10 })
-        .then(&account, [Deposited { amount: 10 }])
+        .then(&account, [AccountEvent::Deposited { amount: 10 }])
         .when(Withdraw { account: "a-1", amount: 10 })
-        .then(&account, [Withdrew { amount: 10 }])
+        .then(&account, [AccountEvent::Withdrew { amount: 10 }])
         .check_on(&InMemory::new(bank()?));
     Ok(())
 }
@@ -82,7 +81,7 @@ fn verify_finds_the_overdraft() -> Result<(), DefinitionError> {
     let breach = failed.report().breaches().next().expect("a rule broken");
     assert_eq!(breach.sequence().to_string(), r#"Story::new()
     .when(Withdraw { account: "a-1", amount: 30 })
-    .then(&Account::at("a-1"), [Withdrew { amount: 30 }])"#);
+    .then(&Account::at("a-1"), [AccountEvent::Withdrew { amount: 30 }])"#);
     Ok(())
 }
 ```

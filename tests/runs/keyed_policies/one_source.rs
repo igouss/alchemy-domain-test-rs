@@ -212,7 +212,7 @@ fn triggers_for_one_key_run_in_order_whatever_instance_they_come_from() {
     let failed = story.outcome_on(&bookings).expect_err("another order is explored");
     assert_eq!(
         failed.reason(),
-        "Then: on Feed/acme\n  expected [Noted { booking: \"two\", route: None }, Noted { booking: \"b-1\", route: Some(\"org\") }, Noted { booking: \"b-2\", route: Some(\"org\") }]\n  actual   [Noted { booking: \"two\", route: None }, Noted { booking: \"b-2\", route: Some(\"org\") }, Noted { booking: \"b-1\", route: Some(\"org\") }]\n  The same events, in another order. 3 different commands wrote them in step 1; if the model does not order them, wrap them in any_order(...)\n  in another order of concurrent work: policy NoteBookings ← Booked (Booking/b-2#1) ran before policy NoteBookings ← Booked (Booking/b-1#1)"
+        "Then: on Feed/acme\n  expected [FeedEvent::Noted { booking: \"two\", route: None }, FeedEvent::Noted { booking: \"b-1\", route: Some(\"org\") }, FeedEvent::Noted { booking: \"b-2\", route: Some(\"org\") }]\n  actual   [FeedEvent::Noted { booking: \"two\", route: None }, FeedEvent::Noted { booking: \"b-2\", route: Some(\"org\") }, FeedEvent::Noted { booking: \"b-1\", route: Some(\"org\") }]\n  The same events, in another order. 3 different commands wrote them in step 1; if the model does not order them, wrap them in any_order(...)\n  in another order of concurrent work: policy NoteBookings ← Booked (Booking/b-2#1) ran before policy NoteBookings ← Booked (Booking/b-1#1)"
     );
 }
 

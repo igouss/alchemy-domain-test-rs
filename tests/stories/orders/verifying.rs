@@ -21,7 +21,6 @@ use std::convert::Infallible;
 #[test]
 #[story]
 fn verify_finds_the_sequence_that_breaks_a_rule() {
-    use TrialEvent::*;
     let verify = |model: &InMemory| {
         Verify::new(model)
             .commands([act(start("t-1")), act(ConvertTrial { id: "t-1" })])
@@ -41,12 +40,20 @@ fn verify_finds_the_sequence_that_breaks_a_rule() {
             ScriptStep::Then {
                 aggregate: "Trial",
                 target: "t-1",
-                events: vec!["Started { email: \"t-1@example.com\" }"],
+                events: vec!["TrialEvent::Started { email: \"t-1@example.com\" }"],
             },
             ScriptStep::When("ConvertTrial { id: \"t-1\" }"),
-            ScriptStep::Then { aggregate: "Trial", target: "t-1", events: vec!["Converted"] },
+            ScriptStep::Then {
+                aggregate: "Trial",
+                target: "t-1",
+                events: vec!["TrialEvent::Converted"]
+            },
             ScriptStep::Clock("2026-01-15T00:00:00.000Z"),
-            ScriptStep::Then { aggregate: "Trial", target: "t-1", events: vec!["Expired"] },
+            ScriptStep::Then {
+                aggregate: "Trial",
+                target: "t-1",
+                events: vec!["TrialEvent::Expired"]
+            },
         ])
     );
     assert_snapshot!("verify_finds_the_sequence_that_breaks_a_rule", not.message());
@@ -55,11 +62,11 @@ fn verify_finds_the_sequence_that_breaks_a_rule() {
     // the break: the planted bug expires the converted trial.
     let pasted = Story::new()
         .when(StartTrial { id: "t-1", email: "t-1@example.com" })
-        .then(&Trial::at("t-1"), [Started { email: "t-1@example.com" }])
+        .then(&Trial::at("t-1"), [TrialEvent::Started { email: "t-1@example.com" }])
         .when(ConvertTrial { id: "t-1" })
-        .then(&Trial::at("t-1"), [Converted])
+        .then(&Trial::at("t-1"), [TrialEvent::Converted])
         .clock("2026-01-15T00:00:00.000Z")
-        .then(&Trial::at("t-1"), [Expired]);
+        .then(&Trial::at("t-1"), [TrialEvent::Expired]);
     assert_eq!([pasted.to_string()], printed_stories(not.message()).as_slice());
     pasted.check_on(&buggy);
 }
@@ -179,7 +186,6 @@ impl Reacts<Pad> for Tidy {
 #[test]
 #[story]
 fn the_story_of_a_sequence_shows_each_event_that_stayed_once() {
-    use PadEvent::*;
     let model = Model::builder("Desk")
         .aggregate(Pad)
         .policy(|_| Tidy)
@@ -201,11 +207,11 @@ fn the_story_of_a_sequence_shows_each_event_that_stayed_once() {
         .when(Write(1))
         .call(MayErase)
         .succeed::<MayErase>(())
-        .then(&Pad::at("p"), [Wrote(1)])
+        .then(&Pad::at("p"), [PadEvent::Wrote(1)])
         .when(Write(1))
         .call(MayErase)
         .succeed::<MayErase>(())
-        .then(&Pad::at("p"), [Scribbled, Wrote(1)]);
+        .then(&Pad::at("p"), [PadEvent::Scribbled, PadEvent::Wrote(1)]);
     assert_eq!([pasted.to_string()], printed_stories(not.message()).as_slice());
     pasted.check_on(&desk);
 }

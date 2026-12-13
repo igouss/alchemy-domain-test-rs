@@ -39,6 +39,12 @@ impl DynStory {
         key: &str,
         expected: SagaExpected<Val, Val>,
     ) -> Self {
-        self.saga_check(saga, key, expected, SagaStatus::held)
+        let written = |expected: &SagaExpected<Val, Val>| {
+            expected.written(
+                |output| output.code().to_string(),
+                |rejection| rejection.code().to_string(),
+            )
+        };
+        self.saga_check(saga, key, expected, SagaStatus::held, written)
     }
 }

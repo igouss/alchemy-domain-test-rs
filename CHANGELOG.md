@@ -34,7 +34,7 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
 - `Story`: given, when and then steps, run on a driver, that fail with the story printed and each step marked.
 - On `InMemory` a story runs every order of concurrent work that can matter.
 - A story carries its request context and its reach (`BlackBox`, `WhiteBox`) in its type.
-- A story prints as code that pastes back and runs.
+- A story prints as code that pastes back and runs, each value as the code that builds it (`AccountEvent::Withdrew { amount: 30 }`, `Message::fmt_code`), so no variant is imported; a request context is a `Message`.
 
 ### Verification
 

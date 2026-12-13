@@ -131,4 +131,9 @@ impl<Row: Message> Message for Page<Row> {
     fn unsealed(&self) -> Option<&str> {
         Message::unsealed(&self.entries)
     }
+    fn fmt_code(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let Page { entries, cursor } = self;
+        let entries = crate::message::value::code(entries);
+        f.debug_struct("Page").field("entries", &entries).field("cursor", cursor).finish()
+    }
 }

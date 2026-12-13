@@ -67,7 +67,9 @@ impl Deciding<'_> {
                     events: &events,
                     services: self.services,
                 };
-                inner.hold_step(&spec.transitions, &step, |state| format!("{stream} {state:?}"));
+                inner.hold_step(&spec.transitions, &step, |state| {
+                    format!("{stream} {}", state.code())
+                });
             }
             (after, inner.version(aggregate, id))
         };

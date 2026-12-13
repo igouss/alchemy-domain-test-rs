@@ -1,8 +1,8 @@
-committed events no step asserts (assert them with then): Counter/c-1: Incremented { by: 3, total: 5 } (from step 2)
+committed events no step asserts (assert them with then): Counter/c-1: CounterEvent::Incremented { by: 3, total: 5 } (from step 2)
 
-  ✓ 1 Given      Counter/c-1: Incremented { by: 2, total: 2 }
+  ✓ 1 Given      Counter/c-1: CounterEvent::Incremented { by: 2, total: 2 }
   ✓ 2 When       Increment { id: "c-1", by: 3 }
   ✓ 3 Replied    Total { total: 5 }
-  ✗   end        Counter/c-1: Incremented { by: 3, total: 5 } (from step 2)
+  ✗   end        Counter/c-1: CounterEvent::Incremented { by: 3, total: 5 } (from step 2)
   events so far
     Counter/c-1: Incremented → Incremented

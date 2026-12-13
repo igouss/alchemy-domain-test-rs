@@ -2,10 +2,10 @@ Careless.AMemberIsInTheirSeat (relation) is broken: it does not hold with nothin
   The sequence that breaks it, as a story:
     Story::new()
         .when(JoinClub { member: "m-1", seat: "s-1" })
-        .then(&Member::at("m-1"), [Joined { seat: "s-1" }])
-        .then(&Seat::at("s-1"), [SeatTaken { member: "m-1" }])
+        .then(&Member::at("m-1"), [MemberEvent::Joined { seat: "s-1" }])
+        .then(&Seat::at("s-1"), [SeatEvent::SeatTaken { member: "m-1" }])
         .when(ClearSeat { seat: "s-1" })
-        .then(&Seat::at("s-1"), [SeatFreed])
+        .then(&Seat::at("s-1"), [SeatEvent::SeatFreed])
 
   ✗ Careless.AMemberIsInTheirSeat (relation): broken, looked at 250 times
       not proved: a relation is only checked (the relation prover is not ported)

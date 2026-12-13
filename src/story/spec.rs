@@ -79,8 +79,9 @@ use std::rc::Rc;
 ///     .query(AccountTotal, ForAccount { account: "a-1" }, Total { total: 150, movements: 2 })
 /// ```
 ///
-/// each value as its `Debug` form (which a `#[story]` reads as written where
-/// its place declares its type), a [`Redacted`](crate::Redacted) value never
+/// each value as the code that builds it ([`Message::fmt_code`](crate::Message::fmt_code),
+/// which a `#[story]` reads as written where its place declares its type), a
+/// [`Redacted`](crate::Redacted) value never
 /// printed, a check the story's code holds as a comment, and a step that
 /// looks inside the model as a comment of its line in a report.
 #[must_use = "a story does nothing until it is run: end it with .check_on(&driver)"]

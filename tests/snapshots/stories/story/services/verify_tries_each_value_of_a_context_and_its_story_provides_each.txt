@@ -3,10 +3,10 @@ Baton.OneOperatorPassesIt (transition) is broken: Pass went from Baton/b-1 Held 
     Story::new()
         .provide(Operator("sam"))
         .when(Pass)
-        .then(&Baton::at("b-1"), [Passed { by: "sam" }])
+        .then(&Baton::at("b-1"), [BatonEvent::Passed { by: "sam" }])
         .provide(Operator("guest"))
         .when(Pass)
-        .then(&Baton::at("b-1"), [Passed { by: "guest" }])
+        .then(&Baton::at("b-1"), [BatonEvent::Passed { by: "guest" }])
 
   ✗ Baton.OneOperatorPassesIt (transition): broken, looked at 10 times
   6 sequences run

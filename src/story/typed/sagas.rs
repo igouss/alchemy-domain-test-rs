@@ -1,6 +1,7 @@
 use crate::Story;
 use crate::block::Name;
 use crate::dynamic::{Key, Val};
+use crate::message::value::code;
 use crate::saga::{Saga, SagaExpected, Signal, saga_status};
 use crate::story::{Step, WhiteBox};
 
@@ -44,6 +45,12 @@ impl<R, L, X> Story<R, L, X> {
         expected: impl Into<SagaExpected<S::Output, S::Rejection>>,
     ) -> Story<WhiteBox, L, X> {
         let expected = expected.into();
-        self.then_do(|steps| steps.saga_check(Key::of::<S>(), key, expected, saga_status::<S>))
+        let written = |expected: &SagaExpected<S::Output, S::Rejection>| {
+            expected
+                .written(|output| code(output).to_string(), |rejection| code(rejection).to_string())
+        };
+        self.then_do(|steps| {
+            steps.saga_check(Key::of::<S>(), key, expected, saga_status::<S>, written)
+        })
     }
 }

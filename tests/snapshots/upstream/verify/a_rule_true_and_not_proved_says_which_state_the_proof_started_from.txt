@@ -6,7 +6,7 @@
             .clock("1970-01-01T00:00:00.038Z")
             // from Hold { balance: 37, reserved: 54 }, a state the rules allow
             .when(Capture { id: "" })
-            .then(&Escrow::at(""), [Captured])
+            .then(&Escrow::at(""), [EscrowEvent::Captured])
   ! Escrow.Pay dies: Int addition overflowed, on Pay { id: "", amount: 7175363414506618880 } from Hold { balance: 2306130084827758593, reserved: 0 }, a state the rules allow
       Story::new()
           .clock("2031-07-24T17:26:00.962Z")

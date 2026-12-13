@@ -2,15 +2,15 @@ Ladder.NobodyReachesTheTop (model invariant) is broken: it does not hold with no
   The sequence that breaks it, as a story:
     Story::new()
         .when(Climb { id: "c-1" })
-        .then(&Climber::at("c-1"), [Climbed])
+        .then(&Climber::at("c-1"), [ClimberEvent::Climbed])
         .when(Climb { id: "c-1" })
-        .then(&Climber::at("c-1"), [Climbed])
+        .then(&Climber::at("c-1"), [ClimberEvent::Climbed])
         .when(Climb { id: "c-1" })
-        .then(&Climber::at("c-1"), [Climbed])
+        .then(&Climber::at("c-1"), [ClimberEvent::Climbed])
         .when(Climb { id: "c-1" })
-        .then(&Climber::at("c-1"), [Climbed])
+        .then(&Climber::at("c-1"), [ClimberEvent::Climbed])
         .when(Climb { id: "c-1" })
-        .then(&Climber::at("c-1"), [Climbed])
+        .then(&Climber::at("c-1"), [ClimberEvent::Climbed])
 
   ✗ Ladder.NobodyReachesTheTop (model invariant): broken, looked at 2410 times
   206 sequences run

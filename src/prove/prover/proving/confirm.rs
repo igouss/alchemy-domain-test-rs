@@ -5,12 +5,13 @@ use crate::Symbolic;
 use crate::Timestamp;
 use crate::act;
 use crate::aggregate::Taken;
+use crate::message::value::code;
 use crate::model::Services;
 use crate::prove::prover::explore::{self, Finished, NoModel};
 use crate::prove::{ContextValue, Counterexample, Death};
 use crate::story::ScriptStep;
 use crate::verify::Action;
-use crate::{Aggregate, Command, Handles};
+use crate::{Aggregate, Command, Handles, Message};
 use std::fmt::{self, Write as _};
 
 use super::command::{clock, decide_cx, evolve_all, sent};
@@ -55,7 +56,7 @@ impl Confirmed {
 fn steps<A: Aggregate>(
     now: Timestamp,
     state: &str,
-    command: &dyn fmt::Debug,
+    command: &impl Message,
     target: &str,
     context: &[ContextValue],
     then: Result<&[A::Event], &str>,
@@ -63,14 +64,14 @@ fn steps<A: Aggregate>(
     let mut steps = vec![ScriptStep::Clock(now), ScriptStep::FromState(state.to_string())];
     let values: Vec<String> = context.iter().map(|context| context.value.clone()).collect();
     steps.extend(ScriptStep::provide_all(&values));
-    let command = format!("{command:?}");
+    let command = code(command).to_string();
     match then {
         Ok(events) => steps.extend([
             ScriptStep::When(command),
             ScriptStep::Then {
                 aggregate: A::NAME.to_string(),
                 target: target.to_string(),
-                events: events.iter().map(|event| format!("{event:?}")).collect(),
+                events: events.iter().map(|event| code(event).to_string()).collect(),
             },
         ]),
         Err(defect) => {
@@ -126,8 +127,8 @@ where
     })
     .map_err(|payload| Unconfirmed::NotBuilt(explore::message(&*payload)))?;
     let mut counterexample = Counterexample {
-        state: format!("{state:?}"),
-        command: format!("{command:?}"),
+        state: code(&state).to_string(),
+        command: code(&command).to_string(),
         context: shown,
         now: now.to_iso(),
         command_id: format!("{:?}", sent.0),
@@ -146,8 +147,8 @@ where
             Err(_) => Ran::Rejected,
             Ok(events) => {
                 let after = evolve_all::<A>(state.clone(), &events, now);
-                counterexample.events = format!("{events:?}");
-                counterexample.after = format!("{after:?}");
+                counterexample.events = code(&events).to_string();
+                counterexample.after = code(&after).to_string();
                 counterexample.steps = steps::<A>(
                     now,
                     &counterexample.state,

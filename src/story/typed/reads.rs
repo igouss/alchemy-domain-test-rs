@@ -391,7 +391,7 @@ fn emissions<V: View>(log: &[EmissionVal]) -> Vec<Emission<V>> {
 }
 
 pub(crate) fn matching<T: 'static>(expected: impl Matches<T>) -> Check {
-    let expected = Rc::new(expected);
+    let expected: Rc<dyn Matches<T>> = Rc::new(expected);
     Check(Checking::Matches {
         expected: Rc::new(Pattern(expected.clone())),
         matches: Rc::new(move |actual: &Val| {

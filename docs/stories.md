@@ -62,18 +62,18 @@ another order says which unit ran before which. <!-- test: tests/stories/orders/
 
 ### What a failure prints
 
-The whole story, step by step, with the events so far. Values print with `{:?}`, and a `Redacted` field prints
-`<redacted>` but compares by value: <!-- test: tests/stories/story/reports.rs::a_failed_then_reports_every_step_and_the_events_so_far --> <!-- test: tests/stories/failures/reports.rs::a_report_never_prints_a_redacted_value -->
+The whole story, step by step, with the events so far. Values print as the code that builds them, and a
+`Redacted` field prints `<redacted>` but compares by value: <!-- test: tests/stories/story/reports.rs::a_failed_then_reports_every_step_and_the_events_so_far --> <!-- test: tests/stories/failures/reports.rs::a_report_never_prints_a_redacted_value -->
 
 ```text
 Then: on Account/a-1
-  expected [MoneyWithdrawn { amount: 30, balance_after: 60 }]
-  actual   [MoneyWithdrawn { amount: 30, balance_after: 70 }]
+  expected [AccountEvent::MoneyWithdrawn { amount: 30, balance_after: 60 }]
+  actual   [AccountEvent::MoneyWithdrawn { amount: 30, balance_after: 70 }]
 
-  ✓ 1 Given      Account/a-1: AccountOpened { customer_id: "sam", owner: "sam", tax_id: <redacted> }, MoneyDe…
+  ✓ 1 Given      Account/a-1: AccountEvent::AccountOpened { customer_id: "sam", owner: "sam", tax_id: <redact…
   ✓ 2 When       WithdrawMoney { account_id: "a-1", amount: 30 }
-  ✗ 3 Then       Account/a-1: expected MoneyWithdrawn { amount: 30, balance_after: 60 }
-                              got      MoneyWithdrawn { amount: 30, balance_after: 70 }
+  ✗ 3 Then       Account/a-1: expected AccountEvent::MoneyWithdrawn { amount: 30, balance_after: 60 }
+                              got      AccountEvent::MoneyWithdrawn { amount: 30, balance_after: 70 }
   events so far
     Account/a-1: AccountOpened → MoneyDeposited → MoneyWithdrawn
 ```
@@ -83,7 +83,7 @@ Then: on Account/a-1
 A story `Verify` prints, a prover's counterexample and a story's own `Display` are story code: pasted into a
 `#[test] #[story]` fn with the driver added (`.check_on(&model)`), they compile and fail the same way, so a
 counterexample becomes a regression test. <!-- test: tests/stories/specs/reports.rs::a_story_written_back_pastes_and_fails_the_same_way --> <!-- test: tests/stories/orders/verifying.rs::verify_finds_the_sequence_that_breaks_a_rule -->
-Values are their `Debug` text, which leaves two things to the reader: `Debug` writes a variant without its enum,
-so the pasted story needs the variants in scope (`use AccountEvent::*`); and a value that is a whole method
-argument is not rewritten by `#[story]`, so an `Int` event printed `[-1]` is written `[Int::new(-1)]`. What only
-code can say (the state a counterexample starts from, a death) is a comment.
+Values are written as the code that builds them, a variant with its enum (`AccountEvent::Withdrew { amount: 30 }`),
+so a pasted story needs no variant imported. <!-- test: tests/rules/clock.rs::a_counterexample_whose_values_hold_a_time_pastes_into_a_story -->
+A value that is a whole method argument is not rewritten by `#[story]`, so an `Int` event printed `[-1]` is
+written `[Int::new(-1)]`. What only code can say (the state a counterexample starts from, a death) is a comment.

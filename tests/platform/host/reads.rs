@@ -19,7 +19,7 @@ use std::convert::Infallible;
 use std::rc::Rc;
 
 /// Who writes and reads a note, as a session middleware would provide it.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Message)]
 struct Author(&'static str);
 
 impl RequestContext for Author {}

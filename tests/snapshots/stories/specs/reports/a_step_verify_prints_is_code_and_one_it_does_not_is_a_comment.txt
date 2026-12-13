@@ -1,10 +1,10 @@
 Story::new()
-    // Given Account/a-1: AccountOpened { customer_id: "sam", owner: "sam", tax_id: <redacted> }
-    .provide(Customer("sam"))
+    // Given Account/a-1: AccountEvent::AccountOpened { customer_id: "sam", owner: "sam", tax_id: <redact…
+    .provide(CurrentActor::Customer("sam"))
     .when(DepositMoney { account_id: "a-1", amount: 10 })
-    .then(&Account::at("a-1"), [MoneyDeposited { amount: 10, balance_after: 10 }])
+    .then(&Account::at("a-1"), [AccountEvent::MoneyDeposited { amount: 10, balance_after: 10 }])
     .then_nothing(&Account::at("a-2"))
-    // Then Account/a-1: any_order(MoneyDeposited { amount: 10, balance_after: 10 })
+    // Then Account/a-1: any_order(AccountEvent::MoneyDeposited { amount: 10, balance_after: 10 })
     .call::<Score>(Score { account_id: "a-1", amount: 10 })
     .succeed::<Score>(Scored { risk: 0.5 })
     .fail::<Score>(ScoringUnavailable)

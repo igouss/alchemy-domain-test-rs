@@ -206,7 +206,7 @@ fn an_ordered_then_fails_every_time_in_the_order_it_does_not_hold() {
         );
         assert_eq!(
             failed.reason(),
-            "Then: on Registry/all\n  expected [Recorded { trial: \"t-1\" }, Admitted { trial: \"t-1\" }]\n  actual   [Admitted { trial: \"t-1\" }, Recorded { trial: \"t-1\" }]\n  The same events, in another order. 2 different commands wrote them in step 1; if the model does not order them, wrap them in any_order(...)\n  in another order of concurrent work: policy Admission ← TrialStarted (Trial/t-1#1) ran before policy Recording ← TrialStarted (Trial/t-1#1)"
+            "Then: on Registry/all\n  expected [RegistryEvent::Recorded { trial: \"t-1\" }, RegistryEvent::Admitted { trial: \"t-1\" }]\n  actual   [RegistryEvent::Admitted { trial: \"t-1\" }, RegistryEvent::Recorded { trial: \"t-1\" }]\n  The same events, in another order. 2 different commands wrote them in step 1; if the model does not order them, wrap them in any_order(...)\n  in another order of concurrent work: policy Admission ← TrialStarted (Trial/t-1#1) ran before policy Recording ← TrialStarted (Trial/t-1#1)"
         );
     }
 }
@@ -229,7 +229,7 @@ fn an_outcome_that_depends_on_the_order_fails_in_the_order_that_changes_it() {
         .expect_err("admitted first, the count sees it");
     assert_eq!(
         failed.reason(),
-        "Then: on Registry/all\n  expected [any_order(Counted { seen: 0 }, Admitted { trial: \"t-1\" })]\n  actual   [Admitted { trial: \"t-1\" }, Counted { seen: 1 }]\n  in another order of concurrent work: policy Admission ← TrialStarted (Trial/t-1#1) ran before policy Counting ← TrialStarted (Trial/t-1#1)"
+        "Then: on Registry/all\n  expected [any_order(RegistryEvent::Counted { seen: 0 }, RegistryEvent::Admitted { trial: \"t-1\" })]\n  actual   [RegistryEvent::Admitted { trial: \"t-1\" }, RegistryEvent::Counted { seen: 1 }]\n  in another order of concurrent work: policy Admission ← TrialStarted (Trial/t-1#1) ran before policy Counting ← TrialStarted (Trial/t-1#1)"
     );
     assert_eq!(failed.order().len(), 1);
 }
@@ -252,7 +252,7 @@ fn any_order_matches_payloads_not_just_tags() {
         .expect_err("no trial is other");
     assert_eq!(
         failed.reason(),
-        "Then: on Registry/all\n  expected [any_order(Recorded { trial: \"t-1\" }, Admitted { trial: \"other\" })]\n  actual   [Recorded { trial: \"t-1\" }, Admitted { trial: \"t-1\" }]"
+        "Then: on Registry/all\n  expected [any_order(RegistryEvent::Recorded { trial: \"t-1\" }, RegistryEvent::Admitted { trial: \"other\" })]\n  actual   [RegistryEvent::Recorded { trial: \"t-1\" }, RegistryEvent::Admitted { trial: \"t-1\" }]"
     );
     // It fails in the first order already.
     assert_eq!(failed.order(), Vec::<String>::new());
@@ -286,7 +286,7 @@ fn in_order_inside_any_order_still_holds_its_own_order() {
     // One command wrote all three, so its order is defined: no hint.
     assert_eq!(
         failed.reason(),
-        "Then: on Registry/all\n  expected [any_order(in_order(Admitted { trial: \"b\" }, Recorded { trial: \"b\" }, Recorded { trial: \"b\" }))]\n  actual   [Recorded { trial: \"b\" }, Admitted { trial: \"b\" }, Recorded { trial: \"b\" }]"
+        "Then: on Registry/all\n  expected [any_order(in_order(RegistryEvent::Admitted { trial: \"b\" }, RegistryEvent::Recorded { trial: \"b\" }, RegistryEvent::Recorded { trial: \"b\" }))]\n  actual   [RegistryEvent::Recorded { trial: \"b\" }, RegistryEvent::Admitted { trial: \"b\" }, RegistryEvent::Recorded { trial: \"b\" }]"
     );
 }
 
@@ -325,7 +325,7 @@ fn events_a_group_leaves_unasserted_fail_the_story_at_the_end() {
         .expect_err("one Recorded is left");
     assert_eq!(
         failed.reason(),
-        "committed events no step asserts (assert them with then): Registry/all: Recorded { trial: \"b\" } (from step 1)"
+        "committed events no step asserts (assert them with then): Registry/all: RegistryEvent::Recorded { trial: \"b\" } (from step 1)"
     );
 }
 
@@ -413,7 +413,7 @@ fn groups_nest() {
         .expect_err("three more events");
     assert_eq!(
         failed.reason(),
-        "committed events no step asserts (assert them with then): Registry/all: Recorded { trial: \"2\" }, Admitted { trial: \"1\" }, Recorded { trial: \"3\" } (from step 3)"
+        "committed events no step asserts (assert them with then): Registry/all: RegistryEvent::Recorded { trial: \"2\" }, RegistryEvent::Admitted { trial: \"1\" },… (from step 3)"
     );
 }
 

@@ -4,11 +4,11 @@ Pad.WritesOnce (invariant) is broken: Pad/p is 2
         .when(Write(1))
         .call::<MayErase>(MayErase)
         .succeed::<MayErase>(())
-        .then(&Pad::at("p"), [Wrote(1)])
+        .then(&Pad::at("p"), [PadEvent::Wrote(1)])
         .when(Write(1))
         .call::<MayErase>(MayErase)
         .succeed::<MayErase>(())
-        .then(&Pad::at("p"), [Scribbled, Wrote(1)])
+        .then(&Pad::at("p"), [PadEvent::Scribbled, PadEvent::Wrote(1)])
 
   ✗ Pad.WritesOnce (invariant): broken, looked at 10 times
   6 sequences run

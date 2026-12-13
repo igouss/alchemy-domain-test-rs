@@ -1,4 +1,5 @@
 use alchemy_domain_test::story::Literal;
+use alchemy_domain_test::vault::Seal;
 use alchemy_domain_test::{Int, Message, Symbolic};
 use std::cmp::Ordering;
 use std::fmt;
@@ -8,7 +9,7 @@ use std::ops::{Add, AddAssign, Sub};
 /// Money.ts): made from a `u32`, so no command carries a negative one, and a
 /// proof assumes what a `u32` holds. Balances are `Int`, which the
 /// account's rules keep.
-#[derive(Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Message, Symbolic)]
+#[derive(Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Symbolic)]
 pub struct Cents(#[symbolic(range = 0..=4_294_967_295)] Int);
 
 impl Cents {
@@ -22,6 +23,18 @@ impl Cents {
     #[must_use]
     pub fn get(self) -> Int {
         self.0
+    }
+}
+
+/// Written as the number it is, its `Debug`, which a `#[story]` reads
+/// back as `Cents` through [`Literal`]; it holds nothing sealed.
+impl Message for Cents {
+    fn tag(&self) -> &'static str {
+        "Cents"
+    }
+    fn seal(&mut self, _: &mut Seal) {}
+    fn unsealed(&self) -> Option<&str> {
+        None
     }
 }
 

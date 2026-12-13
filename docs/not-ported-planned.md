@@ -134,10 +134,9 @@ out fails here (`the budget of N sequences ran out`); upstream lets it pass when
 
 ### P16: Counterexamples as runnable code
 
-Explore/internal/Script.ts: a printed story pastes into a `#[story]` and runs, but its values are their `Debug`
-text, so an enum's variants need to be in scope and a value that is a whole argument (an `Int` event) is
-written as its type (see [Stories](stories.md)). Design: print values as Rust that compiles, through a derive
-beside `Message`. M.
+Explore/internal/Script.ts: a printed story pastes into a `#[story]` and runs, but a value that is a whole
+argument (an `Int` event) is printed as its literal, which `#[story]` leaves as written there (see
+[Stories](stories.md)). Design: `Message::fmt_code` told the place it writes a value in. M.
 
 ### P17: Telemetry as upstream's
 

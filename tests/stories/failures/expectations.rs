@@ -51,7 +51,7 @@ fn the_wrong_rejection_reply_and_state_fail() {
     );
     assert_eq!(
         failed.reason(),
-        "State: Account/a-1\n  expected Open(Open { customer_id: \"sam\", owner: \"sam\", balance: 6, frozen: None, today: Today { day: \"2026-01-01T00:00:00.000Z\", withdrawn: 0 } })\n  actual   Open(Open { customer_id: \"sam\", owner: \"sam\", balance: 5, frozen: None, today: Today { day: \"2026-01-01T00:00:00.000Z\", withdrawn: 0 } })"
+        "State: Account/a-1\n  expected AccountState::Open(Open { customer_id: \"sam\", owner: \"sam\", balance: 6, frozen: None, today: Today { day: \"2026-01-01T00:00:00.000Z\", withdrawn: 0 } })\n  actual   AccountState::Open(Open { customer_id: \"sam\", owner: \"sam\", balance: 5, frozen: None, today: Today { day: \"2026-01-01T00:00:00.000Z\", withdrawn: 0 } })"
     );
 
     let failed = failure(

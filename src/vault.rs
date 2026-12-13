@@ -122,6 +122,12 @@ impl<T> Sealed<T> {
 /// sealed it: that vault encrypts nothing, so a report shows the value.
 impl<T: fmt::Debug> fmt::Debug for Sealed<T> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.fmt_holding(f, &self.value)
+    }
+}
+
+impl<T> Sealed<T> {
+    fn fmt_holding(&self, f: &mut fmt::Formatter<'_>, value: &dyn fmt::Debug) -> fmt::Result {
         let held = match self.held {
             Held::Plain => "plain",
             Held::Clear => "clear",
@@ -129,7 +135,7 @@ impl<T: fmt::Debug> fmt::Debug for Sealed<T> {
                 return f.debug_struct("Sealed").field("subject", &self.subject).finish();
             }
         };
-        f.debug_struct("Sealed").field("subject", &self.subject).field(held, &self.value).finish()
+        f.debug_struct("Sealed").field("subject", &self.subject).field(held, value).finish()
     }
 }
 
@@ -212,6 +218,9 @@ impl<T: crate::Message> crate::Message for Sealed<T> {
     }
     fn unsealed(&self) -> Option<&str> {
         self.is_plain().then(|| self.subject.as_str())
+    }
+    fn fmt_code(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.fmt_holding(f, &crate::message::value::code(&self.value))
     }
 }
 

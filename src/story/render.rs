@@ -1,7 +1,7 @@
 //! A story, written back as the steps that make it, which paste into a
-//! `#[story]` and run. Values are as the dialect shows them (their `Debug`
-//! form in Rust); a redacted one is never printed, and a check the story's
-//! code holds is a comment. Every step that is code is written by the one
+//! `#[story]` and run. Values are as the dialect shows them (as code in
+//! Rust, [`Message::fmt_code`](crate::Message::fmt_code)); a redacted one is
+//! never printed, and a check the story's code holds is a comment. Every step that is code is written by the one
 //! printer of stories, [`ScriptStep`], which also writes what `Verify`
 //! prints: a printed story, pasted, writes itself back as it printed. Every
 //! other step that looks inside the model is a comment: its line in a report.

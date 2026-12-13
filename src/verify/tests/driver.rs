@@ -232,7 +232,7 @@ fn a_reference_that_dies_is_no_reference() {
 }
 
 /// Who is calling, as a request's middleware provides it.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, alchemy_domain_derive::Message)]
 struct Caller(&'static str);
 
 impl RequestContext for Caller {}

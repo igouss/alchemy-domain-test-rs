@@ -4,7 +4,6 @@ use crate::runtime::RunStatus;
 use crate::saga::{SagaExpected, SagaStatus};
 use crate::story::Step;
 use crate::story::report::Compared;
-use std::fmt::Debug;
 use std::rc::Rc;
 
 use super::DynStory;
@@ -21,15 +20,13 @@ impl DynStory {
     }
 
     /// A `saga` step: the run is where `expected` says, as `status` reads where it is.
-    pub(in crate::story) fn saga_check<
-        O: Debug + PartialEq + 'static,
-        R: Debug + PartialEq + 'static,
-    >(
+    pub(in crate::story) fn saga_check<O: PartialEq + 'static, R: PartialEq + 'static>(
         self,
         saga: Key,
         key: &str,
         expected: SagaExpected<O, R>,
         status: impl Fn(Option<&RunStatus>) -> SagaStatus<O, R> + 'static,
+        written: fn(&SagaExpected<O, R>) -> String,
     ) -> Self {
         let tag = expected.tag();
         self.step(Step::Saga {
@@ -41,7 +38,8 @@ impl DynStory {
                 if expected.matches(&actual) {
                     return Ok(());
                 }
-                Err(Compared { expected: format!("{expected:?}"), actual: format!("{actual:?}") })
+                let actual = written(&SagaExpected::Is(actual));
+                Err(Compared { expected: written(&expected), actual })
             }),
         })
     }

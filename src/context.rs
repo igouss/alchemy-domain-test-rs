@@ -23,7 +23,7 @@
 //! use alchemy_domain_test::context::Computed;
 //! use alchemy_domain_test::story::{Sent, WhiteBox};
 //!
-//! #[derive(Clone, Debug, PartialEq)]
+//! #[derive(Clone, Debug, PartialEq, Message)]
 //! enum Actor { Customer(String), Teller }
 //! impl RequestContext for Actor {}
 //!
@@ -104,6 +104,9 @@ impl<S: Carrier> Provided for S {
     fn contexts(self: Rc<Self>, services: Services) -> Services {
         services.with_shared(self)
     }
+    fn shown(&self) -> String {
+        fmt::from_fn(|f| self.fmt_provided(f)).to_string()
+    }
 }
 
 /// A value of the application's that carries several request contexts, as
@@ -118,7 +121,7 @@ impl<S: Carrier> Provided for S {
 /// # use alchemy_domain_test::prelude::*;
 /// # use alchemy_domain_test::context::{Carrier, Carries};
 /// # use bank_domain::CurrentActor;
-/// #[derive(Clone, Debug)]
+/// #[derive(Clone, Debug, PartialEq, Message)]
 /// struct Branch(&'static str);
 /// impl RequestContext for Branch {}
 ///
@@ -141,9 +144,22 @@ impl<S: Carrier> Provided for S {
 ///     }
 /// }
 /// ```
-pub trait Carrier: fmt::Debug + 'static {}
+pub trait Carrier: fmt::Debug + 'static {
+    /// How a story's `provide` step writes it: as its `Debug`, and a
+    /// [`RequestContext`] as code ([`Message::fmt_code`](crate::Message::fmt_code)).
+    ///
+    /// # Errors
+    /// The formatter's.
+    fn fmt_provided(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Debug::fmt(self, f)
+    }
+}
 
-impl<T: RequestContext> Carrier for T {}
+impl<T: RequestContext> Carrier for T {
+    fn fmt_provided(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.fmt_code(f)
+    }
+}
 
 /// What a story carries before its first `provide`: nothing, which every
 /// step that declares no request context takes.
@@ -328,6 +344,9 @@ macro_rules! tuple_context {
             fn contexts(self: Rc<Self>, services: Services) -> Services {
                 Context::provide(&*self, services)
             }
+            fn shown(&self) -> String {
+                crate::message::value::code(self).to_string()
+            }
         }
 
         impl<$($t: RequestContext),+> Carries<($($t,)+)> for ($($t,)+) {
@@ -375,6 +394,8 @@ mod bounds {
         /// no request context: a request context itself, each of a tuple's, and
         /// a [`Carrier`] of several under its own type, which no command declares.
         fn contexts(self: Rc<Self>, services: Services) -> Services;
+
+        fn shown(&self) -> String;
     }
 
     /// What a story's step that sends, asks or reads `W` needs: that the

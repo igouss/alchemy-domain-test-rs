@@ -1,5 +1,5 @@
-//! A message's tag, as `#[derive(Message)]` writes it: what reports name it
-//! by; and its visit of every field for a sealed value still plain.
+//! A message's tag, as `#[derive(Message)]` writes it: what reports name it by;
+//! its code; and its visit of every field for a sealed value still plain.
 
 use alchemy_domain_test::message::Variants;
 use alchemy_domain_test::{Message, Redacted};
@@ -57,6 +57,53 @@ fn an_enum_is_tagged_with_its_variant() {
     assert_eq!(AccountEvent::Deposited { amount: 5 }.tag(), "Deposited");
     assert_eq!(AccountEvent::Moved(1, 2).tag(), "Moved");
     assert_eq!(AccountEvent::r#Renamed.tag(), "Renamed");
+}
+
+#[derive(Clone, Debug, PartialEq, Message)]
+struct Typed {
+    r#type: i64,
+}
+
+#[derive(Clone, Debug, PartialEq, Message)]
+enum Bare {
+    Braced {},
+    Called(),
+}
+
+#[test]
+fn a_message_is_written_as_the_code_that_builds_it() {
+    fn code(message: &impl Message) -> String {
+        std::fmt::from_fn(|f| message.fmt_code(f)).to_string()
+    }
+    assert_eq!(code(&DepositMoney { amount: 5 }), "DepositMoney { amount: 5 }");
+    assert_eq!(code(&Opened), "Opened");
+    assert_eq!(code(&AccountEvent::Moved(1, 2)), "AccountEvent::Moved(1, 2)");
+    assert_eq!(code(&AccountEvent::r#Renamed), "AccountEvent::r#Renamed");
+    assert_eq!(
+        code(&TrialEvent::Started { email: "a".into() }),
+        r#"TrialEvent::Started { email: "a" }"#
+    );
+    assert_eq!(code(&Typed { r#type: 1 }), "Typed { r#type: 1 }");
+    assert_eq!(
+        (code(&Bare::Braced {}), code(&Bare::Called())),
+        ("Bare::Braced {}".into(), "Bare::Called()".into())
+    );
+    let deposited = AccountEvent::Deposited { amount: 5 };
+    let nested = Wrapped(Some(vec![Either::<AccountEvent, i64>::Left(deposited.clone())]));
+    assert_eq!(
+        code(&nested),
+        "Wrapped(Some([Either::Left(AccountEvent::Deposited { amount: 5 })]))"
+    );
+    assert_eq!(code(&(Ok::<_, Opened>(TrialEvent::Converted),)), "(Ok(TrialEvent::Converted),)");
+    assert_eq!(
+        code(&BTreeMap::from([("a", deposited.clone())])),
+        r#"{"a": AccountEvent::Deposited { amount: 5 }}"#
+    );
+    assert_eq!(code(&Wrapped(Redacted::new(deposited.clone()))), "Wrapped(<redacted>)");
+    assert_eq!(
+        format!("{:#?}", std::fmt::from_fn(|f| Wrapped(deposited.clone()).fmt_code(f))),
+        "Wrapped(\n    AccountEvent::Deposited {\n        amount: 5,\n    },\n)"
+    );
 }
 
 #[test]

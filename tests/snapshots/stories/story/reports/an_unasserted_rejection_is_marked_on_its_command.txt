@@ -1,6 +1,6 @@
 the command was rejected with TooBig, which no step asserts
 
-  ✓ 1 Given      Counter/c-1: Incremented { by: 2, total: 2 }
+  ✓ 1 Given      Counter/c-1: CounterEvent::Incremented { by: 2, total: 2 }
   ✗ 2 When       Increment { id: "c-1", by: 99 }
                  rejected TooBig { max: 10 }
     3 Then       Counter/c-1: nothing new

@@ -74,7 +74,7 @@ impl MakeContext for ShownContexts {
     fn make<T: RequestContext + Symbolic>(&mut self) -> T {
         let value: T = FreshContexts.make();
         let name = ContextKey::of::<T>().name().to_string();
-        self.0.push(ContextValue { name, value: format!("{value:?}") });
+        self.0.push(ContextValue { name, value: crate::message::value::code(&value).to_string() });
         value
     }
 }

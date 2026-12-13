@@ -10,7 +10,7 @@ use std::fmt;
 pub struct ContextValue {
     /// The request context's name: `CurrentActor`.
     pub name: String,
-    /// The value, as `{:?}` shows it.
+    /// The value, as a printed story writes it ([`Message::fmt_code`](crate::Message::fmt_code)).
     pub value: String,
 }
 
@@ -21,7 +21,8 @@ impl fmt::Display for ContextValue {
 }
 
 /// Inputs and what the real code did with them, run concretely. Values are
-/// as `{:?}` shows them: a report holds every aggregate's, of every type,
+/// as a printed story writes them ([`Message::fmt_code`](crate::Message::fmt_code)):
+/// a report holds every aggregate's, of every type,
 /// and is `Send + Sync`. The command itself is what the prover hands
 /// `Verify` to send. See [`Prove`'s example](crate::prove::Prove#examples).
 #[derive(Clone, Debug)]

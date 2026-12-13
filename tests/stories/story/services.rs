@@ -172,7 +172,6 @@ impl Handles<Pass> for Baton {
 #[test]
 #[story]
 fn verify_tries_each_value_of_a_context_and_its_story_provides_each() {
-    use BatonEvent::Passed;
     let relay = InMemory::new(Model::builder("Relay").aggregate(Baton).build().unwrap());
     let not = Verify::new(&relay)
         .commands([act(Pass)])
@@ -189,10 +188,10 @@ fn verify_tries_each_value_of_a_context_and_its_story_provides_each() {
     let pasted = Story::new()
         .provide(Operator("sam"))
         .when(Pass)
-        .then(&Baton::at("b-1"), [Passed { by: "sam" }])
+        .then(&Baton::at("b-1"), [BatonEvent::Passed { by: "sam" }])
         .provide(Operator("guest"))
         .when(Pass)
-        .then(&Baton::at("b-1"), [Passed { by: "guest" }]);
+        .then(&Baton::at("b-1"), [BatonEvent::Passed { by: "guest" }]);
     assert_eq!([pasted.to_string()], printed_stories(not.message()).as_slice());
     pasted.check_on(&relay);
 }

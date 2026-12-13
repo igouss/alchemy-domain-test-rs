@@ -30,8 +30,8 @@ impl Probing {
 /// counterexamples in these steps, and a story's `Display` writes each step
 /// of its own that is code through them. The lines paste into a
 /// `#[test] #[story]` fn, which runs them once a driver is added: values are
-/// as they are written (their `Debug` forms, which a `#[story]` reads as
-/// written, and a time its quoted text),
+/// as they are written ([`Message::fmt_code`](crate::Message::fmt_code), which
+/// a `#[story]` reads as written, and a time its quoted text),
 /// and what only code can say (the state a history has to reach, a death, a
 /// check) is a comment. See [the verify module's example](crate::verify#examples).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -129,14 +129,14 @@ pub enum ScriptStep {
 
 impl ScriptStep {
     /// The `.provide(..)` of the request contexts a command is sent with,
-    /// each as `Debug` shows it: one alone, or several as their tuple, which a
+    /// each as it is written: one alone, or several as their tuple, which a
     /// story provides as one value; none for none.
     #[must_use]
     pub fn provide_all(contexts: &[String]) -> Option<ScriptStep> {
         (!contexts.is_empty()).then(|| ScriptStep::Provide(together(contexts)))
     }
 
-    /// The command the step sends, as `Debug` shows it, if it sends one.
+    /// The command the step sends, as it is written, if it sends one.
     #[must_use]
     pub fn command(&self) -> Option<&str> {
         match self {

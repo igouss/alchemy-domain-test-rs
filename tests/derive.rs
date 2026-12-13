@@ -134,7 +134,7 @@ fn the_derive_builds_every_shape_and_keeps_a_range() {
     let Verdict::Violated(c) = proof.verdict("Levels", "WrapAny").unwrap() else {
         panic!("{proof}")
     };
-    assert!(c.after.starts_with("Wrapped(Wrapped(0, "), "{c:?}");
+    assert!(c.after.starts_with("Gadget::Wrapped(Wrapped(0, "), "{c:?}");
     // Each of the 4 shapes of the state was built, and each branch of `decide` taken on it.
     assert_eq!(proof.command("TurnOn").unwrap().paths, 24, "{proof}");
 }

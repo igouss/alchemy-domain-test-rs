@@ -7,10 +7,10 @@ use crate::block::Name;
 use crate::context::ContextKey;
 use crate::dynamic::Key;
 use crate::message::short_type_name;
+use crate::message::value::code;
 use crate::model::Services;
 use crate::story::{ScriptStep, together};
 use std::any::Any;
-use std::fmt::Debug;
 use std::rc::Rc;
 
 use super::search::Picker;
@@ -23,7 +23,7 @@ struct Candidates {
     key: Key,
     name: &'static str,
     /// Each value, and how a story provides it.
-    values: Vec<(Rc<dyn Any>, Rc<dyn Debug>)>,
+    values: Vec<(Rc<dyn Any>, String)>,
 }
 
 /// A value given: of the context at the first place, the value at the second.
@@ -35,8 +35,8 @@ pub(super) type Declared<'a> = (&'a Name, &'a [ContextKey]);
 impl Contexts {
     pub(super) fn add<T: RequestContext>(&mut self, value: T) {
         let key = Key::service::<T>();
-        let value = Rc::new(value);
-        let value: (Rc<dyn Any>, Rc<dyn Debug>) = (value.clone(), value);
+        let shown = code(&value).to_string();
+        let value: (Rc<dyn Any>, String) = (Rc::new(value), shown);
         if let Some(candidates) = self.0.iter_mut().find(|candidates| candidates.key == key) {
             candidates.values.push(value);
         } else {
@@ -150,9 +150,8 @@ impl Contexts {
     }
 
     fn shown(&self, picked: &[Pick]) -> String {
-        let values: Vec<String> = (picked.iter())
-            .map(|&(at, value)| format!("{:?}", self.0[at].values[value].1))
-            .collect();
+        let values: Vec<String> =
+            (picked.iter()).map(|&(at, value)| self.0[at].values[value].1.clone()).collect();
         together(&values)
     }
 }

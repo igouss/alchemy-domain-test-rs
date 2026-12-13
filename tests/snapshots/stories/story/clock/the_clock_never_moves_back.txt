@@ -2,7 +2,7 @@ Clock: the clock cannot move back, from 2026-01-02T00:00:00.000Z to 2026-01-01T1
 
   ✓ 1 Clock      2026-01-02T00:00:00.000Z
   ✓ 2 When       Increment { id: "c-1", by: 1 }
-  ✓ 3 Then       Counter/c-1: Incremented { by: 1, total: 1 }
+  ✓ 3 Then       Counter/c-1: CounterEvent::Incremented { by: 1, total: 1 }
   ✗ 4 Clock      expected 2026-01-02T00:00:00.000Z or later
                  got      2026-01-01T12:00:00.000Z
   events so far

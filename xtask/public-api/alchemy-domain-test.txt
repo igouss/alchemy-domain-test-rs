@@ -31,6 +31,7 @@ pub struct alchemy_domain_test::aggregate::CommandIdReused
 pub alchemy_domain_test::aggregate::CommandIdReused::command_id: alloc::string::String
 impl alchemy_domain_test::Message for alchemy_domain_test::aggregate::CommandIdReused
 pub const alchemy_domain_test::aggregate::CommandIdReused::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn alchemy_domain_test::aggregate::CommandIdReused::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn alchemy_domain_test::aggregate::CommandIdReused::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn alchemy_domain_test::aggregate::CommandIdReused::tag(&self) -> &'static str
 pub fn alchemy_domain_test::aggregate::CommandIdReused::unsealed(&self) -> core::option::Option<&str>
@@ -185,8 +186,11 @@ impl core::fmt::Debug for alchemy_domain_test::context::ContextKey
 pub fn alchemy_domain_test::context::ContextKey::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for alchemy_domain_test::context::ContextKey
 pub trait alchemy_domain_test::context::Carrier: core::fmt::Debug + 'static
+pub fn alchemy_domain_test::context::Carrier::fmt_provided(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl alchemy_domain_test::context::Carrier for ()
+pub fn ()::fmt_provided(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<T: alchemy_domain_test::RequestContext> alchemy_domain_test::context::Carrier for T
+pub fn T::fmt_provided(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub trait alchemy_domain_test::context::Carries<X: alchemy_domain_test::context::Context>: alchemy_domain_test::context::bounds::Provided
 pub fn alchemy_domain_test::context::Carries::carried(&self) -> X
 impl<A: alchemy_domain_test::RequestContext, B: alchemy_domain_test::RequestContext, C: alchemy_domain_test::RequestContext, D: alchemy_domain_test::RequestContext> alchemy_domain_test::context::Carries<(A, B, C, D)> for (A, B, C, D)
@@ -547,8 +551,10 @@ impl<E> core::fmt::Debug for alchemy_domain_test::message::Variants<E>
 pub fn alchemy_domain_test::message::Variants<E>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<E> core::marker::Copy for alchemy_domain_test::message::Variants<E>
 pub trait alchemy_domain_test::message::Matches<T>: core::fmt::Debug + 'static
+pub fn alchemy_domain_test::message::Matches::fmt_expected(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn alchemy_domain_test::message::Matches::matches(&self, &T) -> bool
 impl<T: alchemy_domain_test::Message> alchemy_domain_test::message::Matches<T> for T
+pub fn T::fmt_expected(&self, &mut core::fmt::Formatter<'_>) -> core::result::Result<(), core::fmt::Error>
 pub fn T::matches(&self, &T) -> bool
 pub mod alchemy_domain_test::model
 pub enum alchemy_domain_test::model::BlockKind
@@ -971,6 +977,7 @@ pub fn alchemy_domain_test::Int::get(self) -> i64
 pub const fn alchemy_domain_test::Int::new(i64) -> alchemy_domain_test::Int
 impl alchemy_domain_test::Message for alchemy_domain_test::Int
 pub const alchemy_domain_test::Int::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn alchemy_domain_test::Int::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn alchemy_domain_test::Int::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn alchemy_domain_test::Int::tag(&self) -> &'static str
 pub fn alchemy_domain_test::Int::unsealed(&self) -> core::option::Option<&str>
@@ -1129,6 +1136,7 @@ impl<L, T: alchemy_domain_test::story::Literal<L>> alchemy_domain_test::story::L
 pub fn alchemy_domain_test::Redacted<T>::from_literal(L) -> alchemy_domain_test::Redacted<T>
 impl<T: alchemy_domain_test::Message> alchemy_domain_test::Message for alchemy_domain_test::Redacted<T>
 pub const alchemy_domain_test::Redacted<T>::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn alchemy_domain_test::Redacted<T>::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn alchemy_domain_test::Redacted<T>::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn alchemy_domain_test::Redacted<T>::tag(&self) -> &str
 pub fn alchemy_domain_test::Redacted<T>::unsealed(&self) -> core::option::Option<&str>
@@ -1250,6 +1258,7 @@ pub fn alchemy_domain_test::Str::as_str(&self) -> &str
 pub fn alchemy_domain_test::Str::new(&str) -> alchemy_domain_test::Str
 impl alchemy_domain_test::Message for alchemy_domain_test::Str
 pub const alchemy_domain_test::Str::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn alchemy_domain_test::Str::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn alchemy_domain_test::Str::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn alchemy_domain_test::Str::tag(&self) -> &'static str
 pub fn alchemy_domain_test::Str::unsealed(&self) -> core::option::Option<&str>
@@ -1297,6 +1306,7 @@ pub fn alchemy_domain_test::Timestamp::start_of_day(self) -> alchemy_domain_test
 pub fn alchemy_domain_test::Timestamp::to_iso(self) -> alloc::string::String
 impl alchemy_domain_test::Message for alchemy_domain_test::Timestamp
 pub const alchemy_domain_test::Timestamp::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn alchemy_domain_test::Timestamp::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn alchemy_domain_test::Timestamp::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn alchemy_domain_test::Timestamp::tag(&self) -> &'static str
 pub fn alchemy_domain_test::Timestamp::unsealed(&self) -> core::option::Option<&str>
@@ -1403,201 +1413,241 @@ pub fn alchemy_domain_test::prelude::Handles::decide(&Self::State, &C, &alchemy_
 pub fn alchemy_domain_test::prelude::Handles::target(&C) -> alloc::string::String
 pub trait alchemy_domain_test::prelude::Message: core::clone::Clone + core::fmt::Debug + core::cmp::PartialEq + 'static
 pub const alchemy_domain_test::prelude::Message::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn alchemy_domain_test::prelude::Message::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn alchemy_domain_test::prelude::Message::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn alchemy_domain_test::prelude::Message::tag(&self) -> &str
 pub fn alchemy_domain_test::prelude::Message::unsealed(&self) -> core::option::Option<&str>
 impl alchemy_domain_test::Message for &'static str
 pub const &'static str::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn &'static str::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn &'static str::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn &'static str::tag(&self) -> &'static str
 pub fn &'static str::unsealed(&self) -> core::option::Option<&str>
 impl alchemy_domain_test::Message for ()
 pub const ()::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn ()::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn ()::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn ()::tag(&self) -> &'static str
 pub fn ()::unsealed(&self) -> core::option::Option<&str>
 impl alchemy_domain_test::Message for alchemy_domain_test::Int
 pub const alchemy_domain_test::Int::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn alchemy_domain_test::Int::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn alchemy_domain_test::Int::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn alchemy_domain_test::Int::tag(&self) -> &'static str
 pub fn alchemy_domain_test::Int::unsealed(&self) -> core::option::Option<&str>
 impl alchemy_domain_test::Message for alchemy_domain_test::Str
 pub const alchemy_domain_test::Str::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn alchemy_domain_test::Str::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn alchemy_domain_test::Str::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn alchemy_domain_test::Str::tag(&self) -> &'static str
 pub fn alchemy_domain_test::Str::unsealed(&self) -> core::option::Option<&str>
 impl alchemy_domain_test::Message for alchemy_domain_test::Timestamp
 pub const alchemy_domain_test::Timestamp::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn alchemy_domain_test::Timestamp::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn alchemy_domain_test::Timestamp::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn alchemy_domain_test::Timestamp::tag(&self) -> &'static str
 pub fn alchemy_domain_test::Timestamp::unsealed(&self) -> core::option::Option<&str>
 impl alchemy_domain_test::Message for alchemy_domain_test::aggregate::CommandIdReused
 pub const alchemy_domain_test::aggregate::CommandIdReused::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn alchemy_domain_test::aggregate::CommandIdReused::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn alchemy_domain_test::aggregate::CommandIdReused::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn alchemy_domain_test::aggregate::CommandIdReused::tag(&self) -> &'static str
 pub fn alchemy_domain_test::aggregate::CommandIdReused::unsealed(&self) -> core::option::Option<&str>
 impl alchemy_domain_test::Message for alloc::string::String
 pub const alloc::string::String::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn alloc::string::String::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn alloc::string::String::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn alloc::string::String::tag(&self) -> &'static str
 pub fn alloc::string::String::unsealed(&self) -> core::option::Option<&str>
 impl alchemy_domain_test::Message for bool
 pub const bool::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn bool::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn bool::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn bool::tag(&self) -> &'static str
 pub fn bool::unsealed(&self) -> core::option::Option<&str>
 impl alchemy_domain_test::Message for char
 pub const char::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn char::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn char::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn char::tag(&self) -> &'static str
 pub fn char::unsealed(&self) -> core::option::Option<&str>
 impl alchemy_domain_test::Message for core::convert::Infallible
 pub const core::convert::Infallible::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn core::convert::Infallible::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn core::convert::Infallible::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn core::convert::Infallible::tag(&self) -> &str
 pub fn core::convert::Infallible::unsealed(&self) -> core::option::Option<&str>
 impl alchemy_domain_test::Message for core::time::Duration
 pub const core::time::Duration::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn core::time::Duration::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn core::time::Duration::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn core::time::Duration::tag(&self) -> &'static str
 pub fn core::time::Duration::unsealed(&self) -> core::option::Option<&str>
 impl alchemy_domain_test::Message for f32
 pub const f32::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn f32::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn f32::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn f32::tag(&self) -> &'static str
 pub fn f32::unsealed(&self) -> core::option::Option<&str>
 impl alchemy_domain_test::Message for f64
 pub const f64::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn f64::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn f64::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn f64::tag(&self) -> &'static str
 pub fn f64::unsealed(&self) -> core::option::Option<&str>
 impl alchemy_domain_test::Message for i128
 pub const i128::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn i128::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn i128::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn i128::tag(&self) -> &'static str
 pub fn i128::unsealed(&self) -> core::option::Option<&str>
 impl alchemy_domain_test::Message for i16
 pub const i16::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn i16::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn i16::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn i16::tag(&self) -> &'static str
 pub fn i16::unsealed(&self) -> core::option::Option<&str>
 impl alchemy_domain_test::Message for i32
 pub const i32::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn i32::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn i32::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn i32::tag(&self) -> &'static str
 pub fn i32::unsealed(&self) -> core::option::Option<&str>
 impl alchemy_domain_test::Message for i64
 pub const i64::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn i64::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn i64::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn i64::tag(&self) -> &'static str
 pub fn i64::unsealed(&self) -> core::option::Option<&str>
 impl alchemy_domain_test::Message for i8
 pub const i8::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn i8::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn i8::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn i8::tag(&self) -> &'static str
 pub fn i8::unsealed(&self) -> core::option::Option<&str>
 impl alchemy_domain_test::Message for isize
 pub const isize::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn isize::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn isize::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn isize::tag(&self) -> &'static str
 pub fn isize::unsealed(&self) -> core::option::Option<&str>
 impl alchemy_domain_test::Message for u128
 pub const u128::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn u128::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn u128::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn u128::tag(&self) -> &'static str
 pub fn u128::unsealed(&self) -> core::option::Option<&str>
 impl alchemy_domain_test::Message for u16
 pub const u16::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn u16::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn u16::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn u16::tag(&self) -> &'static str
 pub fn u16::unsealed(&self) -> core::option::Option<&str>
 impl alchemy_domain_test::Message for u32
 pub const u32::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn u32::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn u32::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn u32::tag(&self) -> &'static str
 pub fn u32::unsealed(&self) -> core::option::Option<&str>
 impl alchemy_domain_test::Message for u64
 pub const u64::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn u64::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn u64::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn u64::tag(&self) -> &'static str
 pub fn u64::unsealed(&self) -> core::option::Option<&str>
 impl alchemy_domain_test::Message for u8
 pub const u8::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn u8::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn u8::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn u8::tag(&self) -> &'static str
 pub fn u8::unsealed(&self) -> core::option::Option<&str>
 impl alchemy_domain_test::Message for usize
 pub const usize::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn usize::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn usize::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn usize::tag(&self) -> &'static str
 pub fn usize::unsealed(&self) -> core::option::Option<&str>
 impl<A: alchemy_domain_test::Message, B: alchemy_domain_test::Message, C: alchemy_domain_test::Message, D: alchemy_domain_test::Message, E: alchemy_domain_test::Message, F: alchemy_domain_test::Message> alchemy_domain_test::Message for (A, B, C, D, E, F)
 pub const (A, B, C, D, E, F)::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn (A, B, C, D, E, F)::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn (A, B, C, D, E, F)::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn (A, B, C, D, E, F)::tag(&self) -> &'static str
 pub fn (A, B, C, D, E, F)::unsealed(&self) -> core::option::Option<&str>
 impl<A: alchemy_domain_test::Message, B: alchemy_domain_test::Message, C: alchemy_domain_test::Message, D: alchemy_domain_test::Message, E: alchemy_domain_test::Message> alchemy_domain_test::Message for (A, B, C, D, E)
 pub const (A, B, C, D, E)::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn (A, B, C, D, E)::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn (A, B, C, D, E)::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn (A, B, C, D, E)::tag(&self) -> &'static str
 pub fn (A, B, C, D, E)::unsealed(&self) -> core::option::Option<&str>
 impl<A: alchemy_domain_test::Message, B: alchemy_domain_test::Message, C: alchemy_domain_test::Message, D: alchemy_domain_test::Message> alchemy_domain_test::Message for (A, B, C, D)
 pub const (A, B, C, D)::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn (A, B, C, D)::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn (A, B, C, D)::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn (A, B, C, D)::tag(&self) -> &'static str
 pub fn (A, B, C, D)::unsealed(&self) -> core::option::Option<&str>
 impl<A: alchemy_domain_test::Message, B: alchemy_domain_test::Message, C: alchemy_domain_test::Message> alchemy_domain_test::Message for (A, B, C)
 pub const (A, B, C)::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn (A, B, C)::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn (A, B, C)::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn (A, B, C)::tag(&self) -> &'static str
 pub fn (A, B, C)::unsealed(&self) -> core::option::Option<&str>
 impl<A: alchemy_domain_test::Message, B: alchemy_domain_test::Message> alchemy_domain_test::Message for (A, B)
 pub const (A, B)::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn (A, B)::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn (A, B)::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn (A, B)::tag(&self) -> &'static str
 pub fn (A, B)::unsealed(&self) -> core::option::Option<&str>
 impl<A: alchemy_domain_test::Message> alchemy_domain_test::Message for (A)
 pub const (A)::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn (A)::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn (A)::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn (A)::tag(&self) -> &'static str
 pub fn (A)::unsealed(&self) -> core::option::Option<&str>
 impl<K: alchemy_domain_test::Message + core::cmp::Ord, V: alchemy_domain_test::Message> alchemy_domain_test::Message for alloc::collections::btree::map::BTreeMap<K, V>
 pub const alloc::collections::btree::map::BTreeMap<K, V>::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn alloc::collections::btree::map::BTreeMap<K, V>::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn alloc::collections::btree::map::BTreeMap<K, V>::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn alloc::collections::btree::map::BTreeMap<K, V>::tag(&self) -> &'static str
 pub fn alloc::collections::btree::map::BTreeMap<K, V>::unsealed(&self) -> core::option::Option<&str>
 impl<Row: alchemy_domain_test::Message> alchemy_domain_test::Message for alchemy_domain_test::query::Page<Row>
 pub const alchemy_domain_test::query::Page<Row>::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn alchemy_domain_test::query::Page<Row>::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn alchemy_domain_test::query::Page<Row>::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn alchemy_domain_test::query::Page<Row>::tag(&self) -> &'static str
 pub fn alchemy_domain_test::query::Page<Row>::unsealed(&self) -> core::option::Option<&str>
 impl<T: alchemy_domain_test::Message, E: alchemy_domain_test::Message> alchemy_domain_test::Message for core::result::Result<T, E>
 pub const core::result::Result<T, E>::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn core::result::Result<T, E>::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn core::result::Result<T, E>::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn core::result::Result<T, E>::tag(&self) -> &'static str
 pub fn core::result::Result<T, E>::unsealed(&self) -> core::option::Option<&str>
 impl<T: alchemy_domain_test::Message> alchemy_domain_test::Message for alchemy_domain_test::Redacted<T>
 pub const alchemy_domain_test::Redacted<T>::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn alchemy_domain_test::Redacted<T>::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn alchemy_domain_test::Redacted<T>::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn alchemy_domain_test::Redacted<T>::tag(&self) -> &str
 pub fn alchemy_domain_test::Redacted<T>::unsealed(&self) -> core::option::Option<&str>
 impl<T: alchemy_domain_test::Message> alchemy_domain_test::Message for alchemy_domain_test::vault::Sealed<T>
 pub const alchemy_domain_test::vault::Sealed<T>::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn alchemy_domain_test::vault::Sealed<T>::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn alchemy_domain_test::vault::Sealed<T>::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn alchemy_domain_test::vault::Sealed<T>::tag(&self) -> &'static str
 pub fn alchemy_domain_test::vault::Sealed<T>::unsealed(&self) -> core::option::Option<&str>
 impl<T: alchemy_domain_test::Message> alchemy_domain_test::Message for alloc::boxed::Box<T>
 pub const alloc::boxed::Box<T>::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn alloc::boxed::Box<T>::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn alloc::boxed::Box<T>::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn alloc::boxed::Box<T>::tag(&self) -> &str
 pub fn alloc::boxed::Box<T>::unsealed(&self) -> core::option::Option<&str>
 impl<T: alchemy_domain_test::Message> alchemy_domain_test::Message for alloc::vec::Vec<T>
 pub const alloc::vec::Vec<T>::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn alloc::vec::Vec<T>::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn alloc::vec::Vec<T>::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn alloc::vec::Vec<T>::tag(&self) -> &'static str
 pub fn alloc::vec::Vec<T>::unsealed(&self) -> core::option::Option<&str>
 impl<T: alchemy_domain_test::Message> alchemy_domain_test::Message for core::option::Option<T>
 pub const core::option::Option<T>::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn core::option::Option<T>::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn core::option::Option<T>::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn core::option::Option<T>::tag(&self) -> &'static str
 pub fn core::option::Option<T>::unsealed(&self) -> core::option::Option<&str>
@@ -1609,7 +1659,7 @@ pub fn alchemy_domain_test::prelude::Reacts::react(&self, alchemy_domain_test::E
 pub fn alchemy_domain_test::prelude::Reacts::reacts_to(&<S as alchemy_domain_test::view::sealed::Source>::Event) -> bool
 pub trait alchemy_domain_test::prelude::Replies<C: alchemy_domain_test::aggregate::reply::RepliedCommand>: alchemy_domain_test::Aggregate
 pub fn alchemy_domain_test::prelude::Replies::reply(&Self::State, &C) -> <C as alchemy_domain_test::Command>::Reply
-pub trait alchemy_domain_test::prelude::RequestContext: core::clone::Clone + core::fmt::Debug + 'static
+pub trait alchemy_domain_test::prelude::RequestContext: alchemy_domain_test::Message
 pub trait alchemy_domain_test::prelude::Symbolic: core::marker::Sized
 pub fn alchemy_domain_test::prelude::Symbolic::allowed(&self) -> bool
 pub fn alchemy_domain_test::prelude::Symbolic::fresh(&str) -> Self
@@ -1703,6 +1753,7 @@ pub alchemy_domain_test::query::Page::cursor: core::option::Option<alloc::string
 pub alchemy_domain_test::query::Page::entries: alloc::vec::Vec<Row>
 impl<Row: alchemy_domain_test::Message> alchemy_domain_test::Message for alchemy_domain_test::query::Page<Row>
 pub const alchemy_domain_test::query::Page<Row>::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn alchemy_domain_test::query::Page<Row>::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn alchemy_domain_test::query::Page<Row>::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn alchemy_domain_test::query::Page<Row>::tag(&self) -> &'static str
 pub fn alchemy_domain_test::query::Page<Row>::unsealed(&self) -> core::option::Option<&str>
@@ -2744,6 +2795,7 @@ pub fn alchemy_domain_test::vault::Sealed<T>::plain(impl core::convert::Into<alc
 pub fn alchemy_domain_test::vault::Sealed<T>::subject(&self) -> &alchemy_domain_test::Str
 impl<T: alchemy_domain_test::Message> alchemy_domain_test::Message for alchemy_domain_test::vault::Sealed<T>
 pub const alchemy_domain_test::vault::Sealed<T>::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn alchemy_domain_test::vault::Sealed<T>::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn alchemy_domain_test::vault::Sealed<T>::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn alchemy_domain_test::vault::Sealed<T>::tag(&self) -> &'static str
 pub fn alchemy_domain_test::vault::Sealed<T>::unsealed(&self) -> core::option::Option<&str>
@@ -3153,6 +3205,7 @@ pub fn alchemy_domain_test::Int::get(self) -> i64
 pub const fn alchemy_domain_test::Int::new(i64) -> alchemy_domain_test::Int
 impl alchemy_domain_test::Message for alchemy_domain_test::Int
 pub const alchemy_domain_test::Int::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn alchemy_domain_test::Int::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn alchemy_domain_test::Int::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn alchemy_domain_test::Int::tag(&self) -> &'static str
 pub fn alchemy_domain_test::Int::unsealed(&self) -> core::option::Option<&str>
@@ -3311,6 +3364,7 @@ impl<L, T: alchemy_domain_test::story::Literal<L>> alchemy_domain_test::story::L
 pub fn alchemy_domain_test::Redacted<T>::from_literal(L) -> alchemy_domain_test::Redacted<T>
 impl<T: alchemy_domain_test::Message> alchemy_domain_test::Message for alchemy_domain_test::Redacted<T>
 pub const alchemy_domain_test::Redacted<T>::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn alchemy_domain_test::Redacted<T>::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn alchemy_domain_test::Redacted<T>::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn alchemy_domain_test::Redacted<T>::tag(&self) -> &str
 pub fn alchemy_domain_test::Redacted<T>::unsealed(&self) -> core::option::Option<&str>
@@ -3432,6 +3486,7 @@ pub fn alchemy_domain_test::Str::as_str(&self) -> &str
 pub fn alchemy_domain_test::Str::new(&str) -> alchemy_domain_test::Str
 impl alchemy_domain_test::Message for alchemy_domain_test::Str
 pub const alchemy_domain_test::Str::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn alchemy_domain_test::Str::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn alchemy_domain_test::Str::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn alchemy_domain_test::Str::tag(&self) -> &'static str
 pub fn alchemy_domain_test::Str::unsealed(&self) -> core::option::Option<&str>
@@ -3479,6 +3534,7 @@ pub fn alchemy_domain_test::Timestamp::start_of_day(self) -> alchemy_domain_test
 pub fn alchemy_domain_test::Timestamp::to_iso(self) -> alloc::string::String
 impl alchemy_domain_test::Message for alchemy_domain_test::Timestamp
 pub const alchemy_domain_test::Timestamp::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn alchemy_domain_test::Timestamp::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn alchemy_domain_test::Timestamp::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn alchemy_domain_test::Timestamp::tag(&self) -> &'static str
 pub fn alchemy_domain_test::Timestamp::unsealed(&self) -> core::option::Option<&str>
@@ -3585,201 +3641,241 @@ pub fn alchemy_domain_test::Handles::decide(&Self::State, &C, &alchemy_domain_te
 pub fn alchemy_domain_test::Handles::target(&C) -> alloc::string::String
 pub trait alchemy_domain_test::Message: core::clone::Clone + core::fmt::Debug + core::cmp::PartialEq + 'static
 pub const alchemy_domain_test::Message::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn alchemy_domain_test::Message::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn alchemy_domain_test::Message::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn alchemy_domain_test::Message::tag(&self) -> &str
 pub fn alchemy_domain_test::Message::unsealed(&self) -> core::option::Option<&str>
 impl alchemy_domain_test::Message for &'static str
 pub const &'static str::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn &'static str::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn &'static str::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn &'static str::tag(&self) -> &'static str
 pub fn &'static str::unsealed(&self) -> core::option::Option<&str>
 impl alchemy_domain_test::Message for ()
 pub const ()::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn ()::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn ()::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn ()::tag(&self) -> &'static str
 pub fn ()::unsealed(&self) -> core::option::Option<&str>
 impl alchemy_domain_test::Message for alchemy_domain_test::Int
 pub const alchemy_domain_test::Int::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn alchemy_domain_test::Int::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn alchemy_domain_test::Int::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn alchemy_domain_test::Int::tag(&self) -> &'static str
 pub fn alchemy_domain_test::Int::unsealed(&self) -> core::option::Option<&str>
 impl alchemy_domain_test::Message for alchemy_domain_test::Str
 pub const alchemy_domain_test::Str::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn alchemy_domain_test::Str::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn alchemy_domain_test::Str::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn alchemy_domain_test::Str::tag(&self) -> &'static str
 pub fn alchemy_domain_test::Str::unsealed(&self) -> core::option::Option<&str>
 impl alchemy_domain_test::Message for alchemy_domain_test::Timestamp
 pub const alchemy_domain_test::Timestamp::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn alchemy_domain_test::Timestamp::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn alchemy_domain_test::Timestamp::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn alchemy_domain_test::Timestamp::tag(&self) -> &'static str
 pub fn alchemy_domain_test::Timestamp::unsealed(&self) -> core::option::Option<&str>
 impl alchemy_domain_test::Message for alchemy_domain_test::aggregate::CommandIdReused
 pub const alchemy_domain_test::aggregate::CommandIdReused::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn alchemy_domain_test::aggregate::CommandIdReused::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn alchemy_domain_test::aggregate::CommandIdReused::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn alchemy_domain_test::aggregate::CommandIdReused::tag(&self) -> &'static str
 pub fn alchemy_domain_test::aggregate::CommandIdReused::unsealed(&self) -> core::option::Option<&str>
 impl alchemy_domain_test::Message for alloc::string::String
 pub const alloc::string::String::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn alloc::string::String::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn alloc::string::String::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn alloc::string::String::tag(&self) -> &'static str
 pub fn alloc::string::String::unsealed(&self) -> core::option::Option<&str>
 impl alchemy_domain_test::Message for bool
 pub const bool::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn bool::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn bool::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn bool::tag(&self) -> &'static str
 pub fn bool::unsealed(&self) -> core::option::Option<&str>
 impl alchemy_domain_test::Message for char
 pub const char::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn char::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn char::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn char::tag(&self) -> &'static str
 pub fn char::unsealed(&self) -> core::option::Option<&str>
 impl alchemy_domain_test::Message for core::convert::Infallible
 pub const core::convert::Infallible::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn core::convert::Infallible::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn core::convert::Infallible::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn core::convert::Infallible::tag(&self) -> &str
 pub fn core::convert::Infallible::unsealed(&self) -> core::option::Option<&str>
 impl alchemy_domain_test::Message for core::time::Duration
 pub const core::time::Duration::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn core::time::Duration::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn core::time::Duration::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn core::time::Duration::tag(&self) -> &'static str
 pub fn core::time::Duration::unsealed(&self) -> core::option::Option<&str>
 impl alchemy_domain_test::Message for f32
 pub const f32::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn f32::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn f32::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn f32::tag(&self) -> &'static str
 pub fn f32::unsealed(&self) -> core::option::Option<&str>
 impl alchemy_domain_test::Message for f64
 pub const f64::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn f64::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn f64::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn f64::tag(&self) -> &'static str
 pub fn f64::unsealed(&self) -> core::option::Option<&str>
 impl alchemy_domain_test::Message for i128
 pub const i128::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn i128::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn i128::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn i128::tag(&self) -> &'static str
 pub fn i128::unsealed(&self) -> core::option::Option<&str>
 impl alchemy_domain_test::Message for i16
 pub const i16::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn i16::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn i16::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn i16::tag(&self) -> &'static str
 pub fn i16::unsealed(&self) -> core::option::Option<&str>
 impl alchemy_domain_test::Message for i32
 pub const i32::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn i32::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn i32::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn i32::tag(&self) -> &'static str
 pub fn i32::unsealed(&self) -> core::option::Option<&str>
 impl alchemy_domain_test::Message for i64
 pub const i64::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn i64::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn i64::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn i64::tag(&self) -> &'static str
 pub fn i64::unsealed(&self) -> core::option::Option<&str>
 impl alchemy_domain_test::Message for i8
 pub const i8::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn i8::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn i8::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn i8::tag(&self) -> &'static str
 pub fn i8::unsealed(&self) -> core::option::Option<&str>
 impl alchemy_domain_test::Message for isize
 pub const isize::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn isize::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn isize::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn isize::tag(&self) -> &'static str
 pub fn isize::unsealed(&self) -> core::option::Option<&str>
 impl alchemy_domain_test::Message for u128
 pub const u128::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn u128::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn u128::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn u128::tag(&self) -> &'static str
 pub fn u128::unsealed(&self) -> core::option::Option<&str>
 impl alchemy_domain_test::Message for u16
 pub const u16::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn u16::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn u16::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn u16::tag(&self) -> &'static str
 pub fn u16::unsealed(&self) -> core::option::Option<&str>
 impl alchemy_domain_test::Message for u32
 pub const u32::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn u32::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn u32::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn u32::tag(&self) -> &'static str
 pub fn u32::unsealed(&self) -> core::option::Option<&str>
 impl alchemy_domain_test::Message for u64
 pub const u64::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn u64::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn u64::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn u64::tag(&self) -> &'static str
 pub fn u64::unsealed(&self) -> core::option::Option<&str>
 impl alchemy_domain_test::Message for u8
 pub const u8::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn u8::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn u8::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn u8::tag(&self) -> &'static str
 pub fn u8::unsealed(&self) -> core::option::Option<&str>
 impl alchemy_domain_test::Message for usize
 pub const usize::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn usize::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn usize::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn usize::tag(&self) -> &'static str
 pub fn usize::unsealed(&self) -> core::option::Option<&str>
 impl<A: alchemy_domain_test::Message, B: alchemy_domain_test::Message, C: alchemy_domain_test::Message, D: alchemy_domain_test::Message, E: alchemy_domain_test::Message, F: alchemy_domain_test::Message> alchemy_domain_test::Message for (A, B, C, D, E, F)
 pub const (A, B, C, D, E, F)::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn (A, B, C, D, E, F)::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn (A, B, C, D, E, F)::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn (A, B, C, D, E, F)::tag(&self) -> &'static str
 pub fn (A, B, C, D, E, F)::unsealed(&self) -> core::option::Option<&str>
 impl<A: alchemy_domain_test::Message, B: alchemy_domain_test::Message, C: alchemy_domain_test::Message, D: alchemy_domain_test::Message, E: alchemy_domain_test::Message> alchemy_domain_test::Message for (A, B, C, D, E)
 pub const (A, B, C, D, E)::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn (A, B, C, D, E)::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn (A, B, C, D, E)::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn (A, B, C, D, E)::tag(&self) -> &'static str
 pub fn (A, B, C, D, E)::unsealed(&self) -> core::option::Option<&str>
 impl<A: alchemy_domain_test::Message, B: alchemy_domain_test::Message, C: alchemy_domain_test::Message, D: alchemy_domain_test::Message> alchemy_domain_test::Message for (A, B, C, D)
 pub const (A, B, C, D)::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn (A, B, C, D)::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn (A, B, C, D)::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn (A, B, C, D)::tag(&self) -> &'static str
 pub fn (A, B, C, D)::unsealed(&self) -> core::option::Option<&str>
 impl<A: alchemy_domain_test::Message, B: alchemy_domain_test::Message, C: alchemy_domain_test::Message> alchemy_domain_test::Message for (A, B, C)
 pub const (A, B, C)::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn (A, B, C)::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn (A, B, C)::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn (A, B, C)::tag(&self) -> &'static str
 pub fn (A, B, C)::unsealed(&self) -> core::option::Option<&str>
 impl<A: alchemy_domain_test::Message, B: alchemy_domain_test::Message> alchemy_domain_test::Message for (A, B)
 pub const (A, B)::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn (A, B)::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn (A, B)::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn (A, B)::tag(&self) -> &'static str
 pub fn (A, B)::unsealed(&self) -> core::option::Option<&str>
 impl<A: alchemy_domain_test::Message> alchemy_domain_test::Message for (A)
 pub const (A)::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn (A)::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn (A)::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn (A)::tag(&self) -> &'static str
 pub fn (A)::unsealed(&self) -> core::option::Option<&str>
 impl<K: alchemy_domain_test::Message + core::cmp::Ord, V: alchemy_domain_test::Message> alchemy_domain_test::Message for alloc::collections::btree::map::BTreeMap<K, V>
 pub const alloc::collections::btree::map::BTreeMap<K, V>::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn alloc::collections::btree::map::BTreeMap<K, V>::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn alloc::collections::btree::map::BTreeMap<K, V>::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn alloc::collections::btree::map::BTreeMap<K, V>::tag(&self) -> &'static str
 pub fn alloc::collections::btree::map::BTreeMap<K, V>::unsealed(&self) -> core::option::Option<&str>
 impl<Row: alchemy_domain_test::Message> alchemy_domain_test::Message for alchemy_domain_test::query::Page<Row>
 pub const alchemy_domain_test::query::Page<Row>::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn alchemy_domain_test::query::Page<Row>::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn alchemy_domain_test::query::Page<Row>::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn alchemy_domain_test::query::Page<Row>::tag(&self) -> &'static str
 pub fn alchemy_domain_test::query::Page<Row>::unsealed(&self) -> core::option::Option<&str>
 impl<T: alchemy_domain_test::Message, E: alchemy_domain_test::Message> alchemy_domain_test::Message for core::result::Result<T, E>
 pub const core::result::Result<T, E>::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn core::result::Result<T, E>::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn core::result::Result<T, E>::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn core::result::Result<T, E>::tag(&self) -> &'static str
 pub fn core::result::Result<T, E>::unsealed(&self) -> core::option::Option<&str>
 impl<T: alchemy_domain_test::Message> alchemy_domain_test::Message for alchemy_domain_test::Redacted<T>
 pub const alchemy_domain_test::Redacted<T>::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn alchemy_domain_test::Redacted<T>::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn alchemy_domain_test::Redacted<T>::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn alchemy_domain_test::Redacted<T>::tag(&self) -> &str
 pub fn alchemy_domain_test::Redacted<T>::unsealed(&self) -> core::option::Option<&str>
 impl<T: alchemy_domain_test::Message> alchemy_domain_test::Message for alchemy_domain_test::vault::Sealed<T>
 pub const alchemy_domain_test::vault::Sealed<T>::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn alchemy_domain_test::vault::Sealed<T>::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn alchemy_domain_test::vault::Sealed<T>::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn alchemy_domain_test::vault::Sealed<T>::tag(&self) -> &'static str
 pub fn alchemy_domain_test::vault::Sealed<T>::unsealed(&self) -> core::option::Option<&str>
 impl<T: alchemy_domain_test::Message> alchemy_domain_test::Message for alloc::boxed::Box<T>
 pub const alloc::boxed::Box<T>::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn alloc::boxed::Box<T>::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn alloc::boxed::Box<T>::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn alloc::boxed::Box<T>::tag(&self) -> &str
 pub fn alloc::boxed::Box<T>::unsealed(&self) -> core::option::Option<&str>
 impl<T: alchemy_domain_test::Message> alchemy_domain_test::Message for alloc::vec::Vec<T>
 pub const alloc::vec::Vec<T>::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn alloc::vec::Vec<T>::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn alloc::vec::Vec<T>::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn alloc::vec::Vec<T>::tag(&self) -> &'static str
 pub fn alloc::vec::Vec<T>::unsealed(&self) -> core::option::Option<&str>
 impl<T: alchemy_domain_test::Message> alchemy_domain_test::Message for core::option::Option<T>
 pub const core::option::Option<T>::VARIANTS: &'static [(&'static str, &'static str)]
+pub fn core::option::Option<T>::fmt_code(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn core::option::Option<T>::seal(&mut self, &mut alchemy_domain_test::vault::Seal)
 pub fn core::option::Option<T>::tag(&self) -> &'static str
 pub fn core::option::Option<T>::unsealed(&self) -> core::option::Option<&str>
@@ -3791,7 +3887,7 @@ pub fn alchemy_domain_test::Reacts::react(&self, alchemy_domain_test::Effects, a
 pub fn alchemy_domain_test::Reacts::reacts_to(&<S as alchemy_domain_test::view::sealed::Source>::Event) -> bool
 pub trait alchemy_domain_test::Replies<C: alchemy_domain_test::aggregate::reply::RepliedCommand>: alchemy_domain_test::Aggregate
 pub fn alchemy_domain_test::Replies::reply(&Self::State, &C) -> <C as alchemy_domain_test::Command>::Reply
-pub trait alchemy_domain_test::RequestContext: core::clone::Clone + core::fmt::Debug + 'static
+pub trait alchemy_domain_test::RequestContext: alchemy_domain_test::Message
 pub trait alchemy_domain_test::Symbolic: core::marker::Sized
 pub fn alchemy_domain_test::Symbolic::allowed(&self) -> bool
 pub fn alchemy_domain_test::Symbolic::fresh(&str) -> Self

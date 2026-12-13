@@ -3,17 +3,17 @@ Counter.NeverGoesDown (transition) is broken: Clear { id: "c-1" } went from Coun
     Story::new()
         .provide(Operator { admin: false })
         .when(Count { id: "c-1", by: 1 })
-        .then(&Counter::at("c-1"), [Counted { by: 1 }])
+        .then(&Counter::at("c-1"), [CounterEvent::Counted { by: 1 }])
         .when(Clear { id: "c-1" })
-        .then(&Counter::at("c-1"), [Cleared])
+        .then(&Counter::at("c-1"), [CounterEvent::Cleared])
 Counter.OnlyAnAdminClears (transition) is broken: Clear { id: "c-1" } went from Counter/c-1 CounterState { count: 1 } to Counter/c-1 CounterState { count: 0 }
   The sequence that breaks it, as a story:
     Story::new()
         .provide(Operator { admin: false })
         .when(Count { id: "c-1", by: 1 })
-        .then(&Counter::at("c-1"), [Counted { by: 1 }])
+        .then(&Counter::at("c-1"), [CounterEvent::Counted { by: 1 }])
         .when(Clear { id: "c-1" })
-        .then(&Counter::at("c-1"), [Cleared])
+        .then(&Counter::at("c-1"), [CounterEvent::Cleared])
 
   ✓ Counter.NotNegative (invariant): proved, looked at 21 times
   ✗ Counter.NeverGoesDown (transition): broken, looked at 8 times
