@@ -178,7 +178,7 @@ fn model() -> ModelSpec {
                 "Boom",
                 |command: &Val| Ok(of(command).id.to_string()),
                 |_: &Val, _: &Val, _: &_| {
-                    Err(Fault::new("decide threw").with_payload(Rc::new("the host's error")))
+                    Err(Fault::new("decide threw").with_payload("the host's error"))
                 },
                 |state: &Val, _: &[Val], _: &Val| Ok(state.clone()),
             )),

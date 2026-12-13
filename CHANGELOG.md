@@ -12,6 +12,7 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
 - Everything else has one home, a module named for its concept (`query`, `stream`, `saga`, `verify`, `model`, ..), and every public item has one path.
 - A derive comes with its trait: `Message`, `Symbolic`, `Block`, `Command`, `View` and `Policy` at the root, `query::Query`, `projection::Projection`, `stream::Stream`, `saga::{Saga, Signal}` in their modules.
 - What a user's helper names in its signature is nameable (`context::{Carries, Context}`, `read::Validates`, `model::Instance`); the erased layer, the symbolic backend and the prover's interface to `Verify` are not public.
+- What a host, a call or a story fails with is `Send + Sync` (`HostError<R>`, `Exit<O, R>` and `saga::SagaStatus<O, R>` for `Send + Sync` `O` and `R`, `story::StoryFailure`, `Defect`): it crosses `tokio::spawn`, and an error among them goes into `anyhow`. `Defect::with_value` takes any `Send + Sync` value.
 
 ### The domain kernel
 

@@ -1,9 +1,9 @@
 //! The functions of `runtime.js`, and helpers to read and build JavaScript objects.
 
+use crate::Defect;
 use crate::dynamic::Fault;
 use crate::wasm::driven::Driven;
 use js_sys::{Array, BigInt, Function, Number, Object, Promise, Reflect};
-use std::rc::Rc;
 use wasm_bindgen::prelude::*;
 
 #[wasm_bindgen(module = "/src/wasm/runtime.js")]
@@ -69,17 +69,23 @@ pub(crate) fn not_ported(feature: impl std::fmt::Display) -> JsValue {
 /// An error of a callback as the runtime holds it: a fault that halts the
 /// run, whose payload is the error the run rejects with.
 pub(crate) fn fault(error: JsValue) -> Fault {
-    Fault::new(describe(&error)).with_payload(Rc::new(error))
+    Fault::new(describe(&error)).with_payload(error)
 }
+
+/// What JavaScript code died with, as the runtime holds it (upstream's defect): it says
+/// `String(error)`, and carries `error` itself, not a copy, so a handler reading a dead run's
+/// status gets it back as upstream's does.
+pub(crate) fn died(error: JsValue) -> Defect {
+    Defect::with_value(describe(&error), error)
+}
+
+const fn js_value_must_be_send_and_sync_for_defect_and_fault<T: Send + Sync>() {}
+const _: () = js_value_must_be_send_and_sync_for_defect_and_fault::<JsValue>();
 
 /// The error a run halted by a fault rejects with: the callback's, or, for a
 /// fault the library raised itself, an `INVALID` error with its message.
 pub(crate) fn error_of(fault: &Fault) -> JsValue {
-    fault
-        .payload()
-        .and_then(|payload| payload.downcast_ref::<JsValue>())
-        .cloned()
-        .unwrap_or_else(|| invalid(fault.message()))
+    fault.payload::<JsValue>().cloned().unwrap_or_else(|| invalid(fault.message()))
 }
 
 /// A callback of the model threw, or answered with something it may not.

@@ -76,10 +76,7 @@ fn a_host_callback_that_faults_halts_the_run() {
         panic!("expected the run to halt with a fault, got {halted:?}");
     };
     assert_eq!(fault.message(), "decide threw");
-    assert_eq!(
-        fault.payload().and_then(|payload| payload.downcast_ref::<&str>()),
-        Some(&"the host's error")
-    );
+    assert_eq!(fault.payload::<&str>(), Some(&"the host's error"));
 }
 
 #[test]

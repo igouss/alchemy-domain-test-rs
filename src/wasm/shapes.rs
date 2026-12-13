@@ -15,7 +15,7 @@ use crate::rewrite::{
 };
 use crate::saga::SagaStatus;
 use crate::wasm::js::{self, get, invalid};
-use crate::wasm::value::{JsVal, Thrown, js_of};
+use crate::wasm::value::{JsVal, js_of};
 use js_sys::{Array, Object};
 use std::time::Duration;
 use wasm_bindgen::{JsCast, JsValue};
@@ -195,9 +195,7 @@ pub(crate) fn saga_status(status: SagaStatus<Val, Val>) -> Result<JsValue, JsVal
 /// A defect as upstream holds it: the value it died with, as it was thrown,
 /// or its text when it died with none (a defect of the runtime's own).
 pub(crate) fn defect(defect: &Defect) -> JsValue {
-    defect
-        .value::<Thrown>()
-        .map_or_else(|| defect.message().into(), |thrown| thrown.value().clone())
+    defect.value::<JsValue>().map_or_else(|| defect.message().into(), Clone::clone)
 }
 
 /// A query's answer, as its handler gave it: a paged query's page as

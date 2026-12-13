@@ -2165,7 +2165,7 @@ impl alchemy_domain_test::Defect
 pub fn alchemy_domain_test::Defect::message(&self) -> &str
 pub fn alchemy_domain_test::Defect::new(impl core::convert::Into<alloc::string::String>) -> alchemy_domain_test::Defect
 pub fn alchemy_domain_test::Defect::value<T: 'static>(&self) -> core::option::Option<&T>
-pub fn alchemy_domain_test::Defect::with_value<T: alchemy_domain_test::Message>(impl core::convert::Into<alloc::string::String>, T) -> alchemy_domain_test::Defect
+pub fn alchemy_domain_test::Defect::with_value<T: core::any::Any + core::marker::Send + core::marker::Sync>(impl core::convert::Into<alloc::string::String>, T) -> alchemy_domain_test::Defect
 impl alchemy_domain_test::story::Literal<&'static str> for alchemy_domain_test::Defect
 pub fn alchemy_domain_test::Defect::from_literal(&'static str) -> alchemy_domain_test::Defect
 impl core::clone::Clone for alchemy_domain_test::Defect

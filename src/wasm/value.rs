@@ -1,10 +1,10 @@
 //! Values as the runtime keeps them: JSON, compared as JSON, shown tag first.
 
+use crate::Message;
 use crate::dynamic::{Fault, Val};
 use crate::vault::Seal;
 use crate::wasm::js;
 use crate::wasm::sealed;
-use crate::{Defect, Message};
 use std::cell::OnceCell;
 use std::fmt;
 use std::rc::Rc;
@@ -151,45 +151,4 @@ pub(crate) fn js_of<'a>(value: &'a Val, what: &str) -> Result<&'a JsVal, Fault> 
     value
         .downcast_ref::<JsVal>()
         .ok_or_else(|| Fault::new(format!("{what} is not a JavaScript value: {value:?}")))
-}
-
-/// What JavaScript code died with, as it threw it (upstream's defect): the
-/// value itself, not a copy, so a handler reading a dead run's status gets it
-/// back as upstream's does. Two are equal when they read the same, as
-/// upstream compares `String(defect)`.
-#[derive(Clone)]
-pub(crate) struct Thrown(JsValue);
-
-impl Thrown {
-    /// The defect `error` is: it says `String(error)`, and carries `error`.
-    pub(crate) fn defect(error: JsValue) -> Defect {
-        Defect::with_value(js::describe(&error), Thrown(error))
-    }
-
-    pub(crate) fn value(&self) -> &JsValue {
-        &self.0
-    }
-}
-
-impl fmt::Debug for Thrown {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&js::describe(&self.0))
-    }
-}
-
-impl PartialEq for Thrown {
-    fn eq(&self, other: &Thrown) -> bool {
-        js::describe(&self.0) == js::describe(&other.0)
-    }
-}
-
-/// A defect holds nothing the vault seals.
-impl Message for Thrown {
-    fn tag(&self) -> &'static str {
-        "Defect"
-    }
-    fn seal(&mut self, _: &mut Seal) {}
-    fn unsealed(&self) -> Option<&str> {
-        None
-    }
 }

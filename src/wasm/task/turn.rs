@@ -6,7 +6,6 @@ use super::perform;
 use crate::Effects;
 use crate::wasm::def::ModelDef;
 use crate::wasm::js;
-use crate::wasm::value::Thrown;
 use js_sys::Function;
 use std::cell::RefCell;
 use std::collections::VecDeque;
@@ -63,7 +62,7 @@ pub(super) async fn run_task(
     let fx = JsValue::from(Fx { mailbox: mailbox.clone(), span: cx.span().cloned(), host: None });
     let returned = match start(fx) {
         Ok(returned) => returned,
-        Err(error) => return cx.defect(Thrown::defect(error)).await,
+        Err(error) => return cx.defect(js::died(error)).await,
     };
     let settled = mailbox.clone();
     let on_settled = Closure::once_into_js(move |fulfilled: bool, value: JsValue| {
@@ -117,7 +116,7 @@ pub(super) async fn run_task(
         let done = mailbox.borrow_mut().done.take();
         match done {
             Some(Ok(value)) => return value,
-            Some(Err(error)) => return cx.defect(Thrown::defect(error)).await,
+            Some(Err(error)) => return cx.defect(js::died(error)).await,
             None => {}
         }
         poll_fn(|context| {

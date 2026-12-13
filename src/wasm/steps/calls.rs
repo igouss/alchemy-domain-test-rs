@@ -6,7 +6,6 @@ use crate::story::DynStory;
 use crate::story::step::Check;
 use crate::wasm::def::ModelDef;
 use crate::wasm::js::{self, get, has, invalid};
-use crate::wasm::value::Thrown;
 use wasm_bindgen::JsValue;
 
 /// A `Call` step: a call to an external operation.
@@ -40,10 +39,8 @@ pub(super) fn answer(def: &ModelDef, story: DynStory, step: &JsValue) -> Result<
         ("Success", Some(named)) => story.succeed_as(named, &operation, exit_value("value")?),
         ("Failure", None) => story.fail(&operation, exit_value("error")?),
         ("Failure", Some(named)) => story.fail_as(named, &operation, exit_value("error")?),
-        ("Die", None) => story.die(&operation, Thrown::defect(get(&exit, "defect"))),
-        ("Die", Some(named)) => {
-            story.die_as(named, &operation, Thrown::defect(get(&exit, "defect")))
-        }
+        ("Die", None) => story.die(&operation, js::died(get(&exit, "defect"))),
+        ("Die", Some(named)) => story.die_as(named, &operation, js::died(get(&exit, "defect"))),
         (other, _) => {
             return Err(invalid(format!("exit._tag is Success, Failure or Die, not {other}")));
         }

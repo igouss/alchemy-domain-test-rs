@@ -2,7 +2,9 @@
 
 use crate::Message;
 use crate::dynamic::Val;
+use std::any::Any;
 use std::fmt;
+use std::sync::Arc;
 
 /// What a task, a call or a handler died with: a defect, said in words
 /// (upstream's `String(defect)`), and the value it died with, when it died
@@ -11,7 +13,7 @@ use std::fmt;
 #[derive(Clone)]
 pub struct Defect {
     message: String,
-    value: Option<Val>,
+    value: Option<Arc<dyn Any + Send + Sync>>,
 }
 
 impl Defect {
@@ -21,14 +23,9 @@ impl Defect {
     }
 
     /// A defect that is `value`, said in words as `message` (upstream's
-    /// `String(defect)`).
-    pub fn with_value<T: Message>(message: impl Into<String>, value: T) -> Defect {
-        Defect::with_val(message, Val::new(value))
-    }
-
-    /// A defect that is `value`, as a model defined at run time holds it.
-    pub(crate) fn with_val(message: impl Into<String>, value: Val) -> Defect {
-        Defect { message: message.into(), value: Some(value) }
+    /// `String(defect)`): any `Send + Sync` value, read back by its type.
+    pub fn with_value<T: Any + Send + Sync>(message: impl Into<String>, value: T) -> Defect {
+        Defect { message: message.into(), value: Some(Arc::new(value)) }
     }
 
     /// What it says.
@@ -40,7 +37,7 @@ impl Defect {
     /// The value it died with, if it died with one of type `T`.
     #[must_use]
     pub fn value<T: 'static>(&self) -> Option<&T> {
-        self.value.as_ref()?.downcast_ref()
+        self.value.as_deref()?.downcast_ref()
     }
 }
 

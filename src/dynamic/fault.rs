@@ -3,7 +3,7 @@
 use crate::Defect;
 use std::any::Any;
 use std::fmt;
-use std::rc::Rc;
+use std::sync::Arc;
 
 /// What a host's run, or a story's, halted with: not a defect of the model, which a story reports,
 /// but a failure of what the model runs on. A callback of the JavaScript binding threw, say, or a
@@ -14,7 +14,7 @@ use std::rc::Rc;
 #[derive(Clone)]
 pub struct Fault {
     message: String,
-    pub(super) payload: Option<Rc<dyn Any>>,
+    pub(super) payload: Option<Arc<dyn Any + Send + Sync>>,
 }
 
 impl Fault {

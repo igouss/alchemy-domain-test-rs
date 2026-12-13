@@ -16,14 +16,27 @@ mod prover;
 #[cfg(feature = "prove")]
 mod prover_deaths;
 
-/// What a verification returns moves across threads and await points: a breach holds what it
-/// shows, owned.
+/// What a verification returns, and what a host or a story fails with, moves across threads and
+/// await points: a breach holds what it shows, owned, and a defect or a fault a value that is
+/// `Send + Sync`.
 const _: () = {
     const fn shared<T: Send + Sync>() {}
+    const fn generic<O: Send + Sync, R: Send + Sync>() {
+        shared::<crate::host::HostError<R>>();
+        shared::<crate::saga::SagaStatus<O, R>>();
+        shared::<crate::Exit<O, R>>();
+    }
     shared::<Report>();
     shared::<NotVerified>();
     shared::<Rule>();
     shared::<Breach>();
     shared::<Sequence>();
     shared::<Answered>();
+    generic::<(), ()>();
+    shared::<crate::host::Failure>();
+    shared::<crate::Defect>();
+    shared::<crate::dynamic::Fault>();
+    shared::<crate::dynamic::Halt>();
+    shared::<crate::host::SagaDeath>();
+    shared::<crate::story::StoryFailure>();
 };

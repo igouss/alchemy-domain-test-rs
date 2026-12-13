@@ -191,7 +191,9 @@ fn a_name_the_model_does_not_have_is_not_in_it() {
 /// A run that dies with an outage: a value, said as "503".
 fn failing() -> SagaHandler {
     Rc::new(|cx: crate::Effects, _: String, _: Val| {
-        Box::pin(async move { cx.defect(Defect::with_val("503", msg("Outage", "", 503))).await })
+        Box::pin(async move {
+            cx.defect(Defect::with_value("503", Msg { tag: "Outage", id: "", n: 503 })).await
+        })
     })
 }
 

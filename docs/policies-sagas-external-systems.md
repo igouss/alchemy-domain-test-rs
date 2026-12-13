@@ -176,7 +176,7 @@ unasserted, and `returned` says it has not ended. <!-- test: tests/stories/order
 
 An adapter (`InMemory::adapter`) returns a `Result`; `InMemory::adapter_exit` returns an `Exit`, whose `Die(defect)`
 kills the policy or saga run that made the call, as a defect in a real system would. <!-- test: tests/stories/orders/calls.rs::a_real_call_that_dies_kills_its_run_and_is_asserted --> <!-- test: tests/stories/story/real_calls.rs::asserts_that_a_real_call_died --> A `Defect` is said in words
-(upstream's `String(defect)`, which is how two compare) and may carry the value it died with
+(upstream's `String(defect)`, which is how two compare) and may carry the value it died with, any `Send + Sync` value
 (`Defect::with_value(message, value)`, read back with `defect.value::<T>()`): a died run's status (`SagaStatus::Died`, `Host::status`, `Host::deaths`) keeps it, and a task waiting
 for the run's result dies with that same defect, as upstream's `Run.result` does. <!-- test: tests/platform/host/control.rs::a_died_run_keeps_the_typed_value_it_died_with --> <!-- test: tests/runs/saga_runs.rs::a_run_that_dies_kills_the_policy_waiting_for_it -->
 

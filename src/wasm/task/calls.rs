@@ -8,7 +8,7 @@ use crate::dynamic::{Fault, Val};
 use crate::telemetry::SpanContext;
 use crate::wasm::js::{self, invalid};
 use crate::wasm::telemetry;
-use crate::wasm::value::{Thrown, js_of};
+use crate::wasm::value::js_of;
 use js_sys::Function;
 use std::cell::RefCell;
 use std::future::Future;
@@ -73,7 +73,7 @@ pub(crate) async fn adapt(
     let span = telemetry::context_js(span.as_ref());
     let returned = match adapter.call2(&JsValue::UNDEFINED, &args, &span) {
         Ok(returned) => returned,
-        Err(error) => return Ok(Exit::Die(Thrown::defect(error))),
+        Err(error) => return Ok(Exit::Die(js::died(error))),
     };
     match Settled::new(&returned).await {
         Ok(value) => match result_of(&value) {
@@ -82,6 +82,6 @@ pub(crate) async fn adapt(
                 "the adapter of {operation} answered with {problem}"
             )))),
         },
-        Err(error) => Ok(Exit::Die(Thrown::defect(error))),
+        Err(error) => Ok(Exit::Die(js::died(error))),
     }
 }
