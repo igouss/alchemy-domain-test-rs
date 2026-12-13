@@ -36,7 +36,6 @@ impl Handles<Knock> for Door {
     fn decide((): &(), cmd: &Knock, _: &Cx<'_>) -> Result<Vec<DoorEvent>, Infallible> {
         Ok(vec![DoorEvent::Knocked { step: cmd.step.clone() }])
     }
-    fn reply((): &(), _: &Knock) {}
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
@@ -67,7 +66,6 @@ impl Handles<Step> for Counter {
     fn decide((): &(), cmd: &Step, _: &Cx<'_>) -> Result<Vec<CounterEvent>, Infallible> {
         Ok(vec![CounterEvent::Stepped { step: cmd.step.clone() }])
     }
-    fn reply((): &(), _: &Step) {}
 }
 
 /// The gate a knock waits at before it is answered.

@@ -97,7 +97,6 @@ impl Handles<StartTrial> for Trial {
             vec![]
         })
     }
-    fn reply(_: &TrialState, _: &StartTrial) {}
 }
 
 impl Handles<ConvertTrial> for Trial {
@@ -115,7 +114,6 @@ impl Handles<ConvertTrial> for Trial {
             Err(NotRunning)
         }
     }
-    fn reply(_: &TrialState, _: &ConvertTrial) {}
 }
 
 impl Handles<ExpireTrial> for Trial {
@@ -133,7 +131,6 @@ impl Handles<ExpireTrial> for Trial {
             vec![]
         })
     }
-    fn reply(_: &TrialState, _: &ExpireTrial) {}
 }
 
 fn started(event: &TrialEvent) -> bool {

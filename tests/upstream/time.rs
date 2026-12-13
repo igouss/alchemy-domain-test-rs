@@ -89,7 +89,6 @@ impl Handles<Grant> for Lease {
             vec![LeaseEvent::Granted { until: cx.now() + TERM }]
         })
     }
-    fn reply(_: &LeaseState, _: &Grant) {}
 }
 
 #[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
@@ -108,7 +107,6 @@ impl Handles<Renew> for Lease {
         }
         Ok(vec![LeaseEvent::Renewed { until: lease.until + TERM }])
     }
-    fn reply(_: &LeaseState, _: &Renew) {}
 }
 
 /// A lease still running loses an hour: the rule is broken.
@@ -128,7 +126,6 @@ impl Handles<Trim> for Lease {
             Vec::new()
         })
     }
-    fn reply(_: &LeaseState, _: &Trim) {}
 }
 
 /// The time a lease runs until, as a counterexample shows its state.

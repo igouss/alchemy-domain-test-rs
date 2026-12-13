@@ -65,7 +65,6 @@ impl Handles<OpenBook> for Book {
             balance_after: book.balance + cmd.brought_forward,
         }])
     }
-    fn reply(_: &BookState, _: &OpenBook) {}
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
@@ -87,7 +86,6 @@ impl Handles<Post> for Book {
         }
         Ok(vec![BookEvent::Posted { amount: cmd.amount, balance_after: book.balance + cmd.amount }])
     }
-    fn reply(_: &BookState, _: &Post) {}
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
@@ -105,7 +103,6 @@ impl Handles<CloseBook> for Book {
         }
         Ok(vec![BookEvent::BookClosed { balance: book.balance, next: cmd.next.clone() }])
     }
-    fn reply(_: &BookState, _: &CloseBook) {}
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Message)]

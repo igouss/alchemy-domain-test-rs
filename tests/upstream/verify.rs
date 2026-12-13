@@ -107,7 +107,6 @@ macro_rules! escrow {
                     amount: command.amount,
                 }])
             }
-            fn reply(_: &Hold, _: &Pay) {}
         }
 
         impl Handles<Reserve> for $aggregate {
@@ -122,7 +121,6 @@ macro_rules! escrow {
                     amount: command.amount,
                 }])
             }
-            fn reply(_: &Hold, _: &Reserve) {}
         }
 
         impl Handles<Capture> for $aggregate {
@@ -136,7 +134,6 @@ macro_rules! escrow {
                     vec![EscrowEvent::Captured]
                 })
             }
-            fn reply(_: &Hold, _: &Capture) {}
         }
     };
 }

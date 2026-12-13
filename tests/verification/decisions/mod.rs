@@ -8,7 +8,7 @@ mod scheduling;
 mod verifying;
 
 use crate::transfers::{Account, AccountEvent, InsufficientFunds, Transfer};
-use alchemy_domain_test::decision::{Decision, Slot};
+use alchemy_domain_test::decision::{Decision, DecisionReplies, Slot};
 use alchemy_domain_test::{
     Aggregate, Block, Command, Cx, Envelope, Fold, Folds, InMemory, Message, Model, RequestContext,
     View,
@@ -114,7 +114,6 @@ impl Decision for Registration {
         claim.record(ClaimEvent::UsernameClaimed { customer: cmd.customer.clone() });
         Ok(())
     }
-    fn reply(_: &Self::Reads, _: &RegisterCustomer) {}
 }
 
 // ------------------------------------------------------------ a decide that reads who sends
@@ -159,7 +158,6 @@ impl Decision for Refund {
         to.record(AccountEvent::TransferReceived { from: cmd.from.clone(), amount: cmd.amount });
         Ok(())
     }
-    fn reply(_: &Self::Reads, _: &RefundMoney) {}
 }
 
 // ------------------------------------------------------------ several instances under one name
@@ -206,6 +204,9 @@ impl Decision for Payout {
         }
         Ok(())
     }
+}
+
+impl DecisionReplies for Payout {
     fn reply((from, to): &Self::Reads, _: &PayOut) -> PaidOut {
         PaidOut {
             balance: from.state().balance,

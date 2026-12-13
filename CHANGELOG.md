@@ -14,6 +14,7 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
 ### The domain kernel
 
 - Aggregates with invariants and transitions, and decisions across instances.
+- A command with no reply needs nothing written for it; one with a reply has it given in `Replies` (an aggregate's) or `DecisionReplies` (a decision's).
 - Views, projections, streams, and queries answered in one result or in pages.
 - Policies, and sagas with compensations, signals, interrupts and schedules.
 - External operations, which a story stubs or answers.
@@ -38,7 +39,7 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
 ### Verification
 
 - `Verify` holds a model or a driver to its rules over every short sequence of commands, then seeded walks.
-- A broken rule is reported with the shortest sequence found, as a story.
+- A broken rule is reported with the shortest sequence found, as a story; `Report::breaches` iterates them.
 - `rule!` keeps each rule's text, and a lock file fails a rule that changes or says less.
 
 ### The prover (feature `prove`)

@@ -45,7 +45,6 @@ impl Handles<Crash> for Fragile {
     fn decide(_: &Tally, crash: &Crash, _: &Cx<'_>) -> Result<Vec<Int>, Infallible> {
         Ok(vec![Int::new(i64::MAX) + crash.by])
     }
-    fn reply(_: &Tally, _: &Crash) {}
 }
 
 /// Dies only on a symbolic input: on the solver's path, never on a value the
@@ -66,7 +65,6 @@ impl Handles<Flinch> for Fragile {
         }
         Ok(vec![flinch.by])
     }
-    fn reply(_: &Tally, _: &Flinch) {}
 }
 
 /// Records a negative number only on a symbolic input: the solver's path
@@ -86,7 +84,6 @@ impl Handles<Shift> for Fragile {
         }
         Ok(vec![Int::ZERO])
     }
-    fn reply(_: &Tally, _: &Shift) {}
 }
 
 #[test]

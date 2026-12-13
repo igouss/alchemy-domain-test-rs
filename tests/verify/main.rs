@@ -93,7 +93,6 @@ impl Handles<Deposit> for Ledger {
         }
         Ok(vec![LedgerEvent::Moved { balance: s.balance + c.amount }])
     }
-    fn reply(_: &LedgerState, _: &Deposit) {}
 }
 
 #[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
@@ -112,7 +111,6 @@ impl Handles<Withdraw> for Ledger {
         }
         Ok(vec![LedgerEvent::Moved { balance: s.balance - c.amount }])
     }
-    fn reply(_: &LedgerState, _: &Withdraw) {}
 }
 
 fn ledger() -> Result<InMemory, DefinitionError> {

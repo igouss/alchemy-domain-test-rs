@@ -39,7 +39,6 @@ impl Handles<Bump> for Tally {
     fn decide(_: &Tallied, _: &Bump, _: &Cx<'_>) -> Result<Vec<TallyEvent>, &'static str> {
         Ok(vec![TallyEvent::Bumped])
     }
-    fn reply(_: &Tallied, _: &Bump) {}
 }
 
 /// A typed view of the tally, read by its name.

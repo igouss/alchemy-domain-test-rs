@@ -12,6 +12,7 @@ pub(crate) mod cx;
 pub(crate) mod envelope;
 pub(crate) mod instance;
 pub(crate) mod list;
+pub(crate) mod reply;
 pub(crate) mod rules;
 
 pub use command::{CommandIdReused, Commit, Receipt, Refused};
@@ -20,5 +21,7 @@ pub(crate) use envelope::EnvelopeBuf;
 pub use instance::Ref;
 pub(crate) use instance::{aggregate_spec, state_of};
 pub(crate) use list::CommandList;
+pub(crate) use reply::RepliedCommand;
+pub use reply::{NoReply, Replied};
 pub(crate) use rules::Taken;
 pub use rules::{Step, Transition};

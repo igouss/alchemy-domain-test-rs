@@ -86,7 +86,6 @@ impl Handles<Sign> for Ledger {
         let (Operator(by), Desk(at)) = cx.context();
         Ok(vec![LedgerEvent::Signed { by: by.clone(), at: at.clone() }])
     }
-    fn reply(_: &SignedAt, _: &Sign) {}
 }
 
 /// Which desk asks: a query that declares only the desk.

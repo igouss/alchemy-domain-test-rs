@@ -164,7 +164,6 @@ impl Handles<Pass> for Baton {
     fn decide(_: &Held, _: &Pass, cx: &Cx<'_, Operator>) -> Result<Vec<BatonEvent>, Infallible> {
         Ok(vec![BatonEvent::Passed { by: cx.context().0.clone() }])
     }
-    fn reply(_: &Held, _: &Pass) {}
 }
 
 /// `Verify` sends each command with each value it is given of the context

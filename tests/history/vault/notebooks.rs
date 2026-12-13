@@ -67,7 +67,6 @@ impl Handles<Write> for Notebook {
             tags: command.tags.clone(),
         }])
     }
-    fn reply((): &(), _: &Write) {}
 }
 
 impl Handles<Leak> for Notebook {
@@ -81,7 +80,6 @@ impl Handles<Leak> for Notebook {
             tags: BTreeMap::new(),
         }])
     }
-    fn reply((): &(), _: &Leak) {}
 }
 
 /// Sends `Leak` for its key.

@@ -39,7 +39,6 @@ impl Handles<Open> for Door {
     fn decide((): &(), _: &Open, _: &Cx<'_>) -> Result<Vec<DoorEvent>, Infallible> {
         Ok(vec![DoorEvent::Opened])
     }
-    fn reply((): &(), _: &Open) {}
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
@@ -53,7 +52,6 @@ impl Handles<Stop> for Door {
     fn decide((): &(), _: &Stop, _: &Cx<'_>) -> Result<Vec<DoorEvent>, Infallible> {
         Ok(vec![DoorEvent::Stopped])
     }
-    fn reply((): &(), _: &Stop) {}
 }
 
 /// What a run waits for.

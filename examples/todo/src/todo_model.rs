@@ -5,7 +5,8 @@ use crate::todos::{
 };
 use alchemy_domain_test::query::{Answers, AnswersPages, Ask, Page, PageRequest};
 use alchemy_domain_test::{
-    Aggregate, Block, Cx, DefinitionError, Envelope, Exit, Handles, Message, Model, Timestamp,
+    Aggregate, Block, Cx, DefinitionError, Envelope, Exit, Handles, Message, Model, Replies,
+    Timestamp,
 };
 use std::convert::Infallible;
 
@@ -88,7 +89,9 @@ impl Handles<AddTodo> for TodoItem {
         }
         Ok(vec![TodoEvent::Added { title: add.title.clone() }])
     }
+}
 
+impl Replies<AddTodo> for TodoItem {
     fn reply(state: &TodoState, add: &AddTodo) -> Todo {
         state.todo(&add.id)
     }
@@ -109,7 +112,9 @@ impl Handles<CompleteTodo> for TodoItem {
         }
         Ok(if state.done { Vec::new() } else { vec![TodoEvent::Completed] })
     }
+}
 
+impl Replies<CompleteTodo> for TodoItem {
     fn reply(state: &TodoState, complete: &CompleteTodo) -> Todo {
         state.todo(&complete.id)
     }
@@ -130,8 +135,6 @@ impl Handles<RemoveTodo> for TodoItem {
         }
         Ok(vec![TodoEvent::Removed])
     }
-
-    fn reply(_: &TodoState, _: &RemoveTodo) {}
 }
 
 /// Every todo there is, by id.

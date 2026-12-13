@@ -1,0 +1,2 @@
+error[E0277]: `Touching` gives no reply to its command
+note: its command declares a reply: `Touching` gives it in `impl DecisionReplies for Touching`

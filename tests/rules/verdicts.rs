@@ -62,7 +62,6 @@ impl Handles<Increment> for Count {
         }
         Ok(vec![CounterEvent::Set { value: state.value + command.by }])
     }
-    fn reply(_: &<Count as Aggregate>::State, _: &Increment) {}
 }
 
 /// Resets to zero: breaks `NeverDecreases`.
@@ -76,7 +75,6 @@ impl Handles<Reset> for Count {
     fn decide(_: &Counter, _: &Reset, _: &Cx<'_>) -> Result<Vec<CounterEvent>, Infallible> {
         Ok(vec![CounterEvent::Set { value: Int::ZERO }])
     }
-    fn reply(_: &<Count as Aggregate>::State, _: &Reset) {}
 }
 
 /// Only acts on a negative counter, which `NonNegative` rules out: never accepted.
@@ -95,7 +93,6 @@ impl Handles<Repair> for Count {
             Err("nothing to repair")
         }
     }
-    fn reply(_: &<Count as Aggregate>::State, _: &Repair) {}
 }
 
 #[test]
@@ -189,7 +186,6 @@ impl Handles<AddLine> for Cart {
         }
         Ok(vec![CartEvent::Added(line)])
     }
-    fn reply(_: &<Cart as Aggregate>::State, _: &AddLine) {}
 }
 
 #[test]
@@ -275,7 +271,6 @@ impl Handles<Place> for Orders {
             _ => Err("already placed"),
         }
     }
-    fn reply(_: &<Orders as Aggregate>::State, _: &Place) {}
 }
 
 #[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
@@ -293,7 +288,6 @@ impl Handles<Ship> for Orders {
             Err("not placed")
         }
     }
-    fn reply(_: &<Orders as Aggregate>::State, _: &Ship) {}
 }
 
 #[test]

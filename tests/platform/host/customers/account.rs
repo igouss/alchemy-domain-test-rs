@@ -1,7 +1,7 @@
 //! Accounts: opened for a customer, with deposits and notes, never overdrawn.
 
 use alchemy_domain_test::{
-    Aggregate, Block, Command, Cx, Envelope, Handles, Invariant, Message, rule,
+    Aggregate, Block, Command, Cx, Envelope, Handles, Invariant, Message, Replies, rule,
 };
 use std::convert::Infallible;
 
@@ -66,7 +66,6 @@ impl Handles<Open> for Account {
             owner: command.owner.clone(),
         }])
     }
-    fn reply(_: &AccountState, _: &Open) {}
 }
 
 /// Replies the balance after it.
@@ -91,6 +90,9 @@ impl Handles<Deposit> for Account {
             balance: account.balance + command.amount,
         }])
     }
+}
+
+impl Replies<Deposit> for Account {
     fn reply(account: &AccountState, _: &Deposit) -> i64 {
         account.balance
     }
@@ -113,5 +115,4 @@ impl Handles<Note> for Account {
     ) -> Result<Vec<AccountEvent>, Infallible> {
         Ok(vec![AccountEvent::Noted { text: command.text.clone() }])
     }
-    fn reply(_: &AccountState, _: &Note) {}
 }

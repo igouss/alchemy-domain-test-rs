@@ -27,5 +27,4 @@ impl Handles<RequestStatement> for StatementMailing {
             StatementState::None | StatementState::Sent => Ok(vec![StatementEvent::Requested]),
         }
     }
-    fn reply(_: &StatementState, _: &RequestStatement) {}
 }

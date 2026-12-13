@@ -124,7 +124,6 @@ impl Decision for Payment {
         to.record(WalletEvent::Received { amount: pay.amount });
         Ok(())
     }
-    fn reply(_: &Self::Reads, _: &Pay) {}
 }
 
 fn wallets() -> Model {

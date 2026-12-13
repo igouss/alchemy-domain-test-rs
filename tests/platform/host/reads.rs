@@ -7,7 +7,7 @@ use alchemy_domain_test::host::{Caller, Host, HostError, SendOptions};
 use alchemy_domain_test::read::{ReadRequest, Validates};
 use alchemy_domain_test::stream::{Entry, Stream};
 use alchemy_domain_test::{
-    Aggregate, Block, Command, Cx, Envelope, Fold, Folds, Handles, Int, Message, Model,
+    Aggregate, Block, Command, Cx, Envelope, Fold, Folds, Handles, Int, Message, Model, Replies,
     RequestContext, Str, View, story,
 };
 use bank_domain::{
@@ -76,6 +76,9 @@ impl Handles<Write> for Note {
         let by = cx.context().0.to_string();
         Ok(vec![NoteEvent::Written { text: command.text.to_string(), by }])
     }
+}
+
+impl Replies<Write> for Note {
     fn reply(note: &Text, _: &Write) -> String {
         note.by.clone().unwrap_or_default()
     }

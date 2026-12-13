@@ -39,7 +39,6 @@ impl Handles<Add> for Count {
         }
         Ok(vec![state.value + add.0])
     }
-    fn reply(_: &Counter, _: &Add) {}
 }
 
 #[test]

@@ -1,7 +1,7 @@
 use super::{Account, AccountEvent, AccountState, Balance, Refusal};
 use crate::Cents;
 use crate::CurrentActor;
-use alchemy_domain_test::{Command, Cx, Handles, Int, Message, Str, Symbolic};
+use alchemy_domain_test::{Command, Cx, Handles, Int, Message, Replies, Str, Symbolic};
 
 /// How much an account may withdraw in a day.
 pub const DAILY_LIMIT: Int = Int::new(100_000);
@@ -83,6 +83,9 @@ impl Handles<WithdrawMoney> for Account {
             balance_after: open.balance - command.amount,
         }])
     }
+}
+
+impl Replies<WithdrawMoney> for Account {
     fn reply(state: &AccountState, _: &WithdrawMoney) -> Balance {
         Balance { balance: state.balance() }
     }

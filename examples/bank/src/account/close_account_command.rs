@@ -48,5 +48,4 @@ impl Handles<CloseAccount> for Account {
         }
         Ok(vec![AccountEvent::AccountClosed])
     }
-    fn reply(_: &AccountState, _: &CloseAccount) {}
 }

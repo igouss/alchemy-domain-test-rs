@@ -116,7 +116,6 @@ impl Handles<Count> for Counter {
     ) -> Result<Vec<CounterEvent>, Infallible> {
         Ok(vec![CounterEvent::Counted { by: command.by }])
     }
-    fn reply(_: &CounterState, _: &Count) {}
 }
 
 #[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
@@ -136,7 +135,6 @@ impl Handles<Clear> for Counter {
     ) -> Result<Vec<CounterEvent>, Infallible> {
         Ok(if counter.count == 0 { Vec::new() } else { vec![CounterEvent::Cleared] })
     }
-    fn reply(_: &CounterState, _: &Clear) {}
 }
 
 fn counters() -> Result<InMemory, DefinitionError> {

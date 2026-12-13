@@ -131,7 +131,6 @@ impl Handles<Forget> for Person {
     fn decide((): &(), _: &Forget, _: &Cx<'_>) -> Result<Vec<PersonEvent>, Infallible> {
         Ok(vec![PersonEvent::Forgotten])
     }
-    fn reply((): &(), _: &Forget) {}
 }
 
 /// Shreds the key of each person forgotten.

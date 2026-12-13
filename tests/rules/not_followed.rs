@@ -41,7 +41,6 @@ impl Handles<Bucket> for Tallies {
             HashMap::from([(Int::new(5), Int::new(-1)), (Int::new(7), Int::new(1))]);
         Ok(vec![buckets.get(&command.amount).copied().unwrap_or(Int::ZERO)])
     }
-    fn reply(_: &<Tallies as Aggregate>::State, _: &Bucket) {}
 }
 
 /// Reads the amount out as an `i64`.
@@ -58,7 +57,6 @@ impl Handles<Peek> for Tallies {
         let amount = command.amount.get();
         Ok(vec![Int::new(amount.unsigned_abs().min(9).cast_signed())])
     }
-    fn reply(_: &<Tallies as Aggregate>::State, _: &Peek) {}
 }
 
 /// Formats the amount into text and parses it back.
@@ -75,7 +73,6 @@ impl Handles<Label> for Tallies {
         let text = format!("{}", command.amount);
         Ok(text.parse().map(Int::new).into_iter().collect())
     }
-    fn reply(_: &<Tallies as Aggregate>::State, _: &Label) {}
 }
 
 /// Counts down a loop over a symbolic bound: no path ends within the depth limit.
@@ -97,7 +94,6 @@ impl Handles<Drain> for Tallies {
         }
         Ok(vec![seen])
     }
-    fn reply(_: &<Tallies as Aggregate>::State, _: &Drain) {}
 }
 
 /// Reads a global counter: takes another path when run again.
@@ -122,7 +118,6 @@ impl Handles<Flaky> for Tallies {
             Err("too small")
         }
     }
-    fn reply(_: &<Tallies as Aggregate>::State, _: &Flaky) {}
 }
 
 #[test]
@@ -161,6 +156,6 @@ fn what_cannot_be_followed_is_reported() {
     };
     assert_eq!(
         reason,
-        "decision 5 was Branch at tests/rules/not_followed.rs:118 the first time, and Branch at tests/rules/not_followed.rs:119 when run again"
+        "decision 5 was Branch at tests/rules/not_followed.rs:114 the first time, and Branch at tests/rules/not_followed.rs:115 when run again"
     );
 }

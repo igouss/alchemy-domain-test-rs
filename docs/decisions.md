@@ -10,7 +10,7 @@ instances (money moved between two accounts) and a saga's steps would let anothe
 
 ```rust
 # use alchemy_domain_test::prelude::*;
-# use alchemy_domain_test::decision::{Decision, DecisionTransition, Slot};
+# use alchemy_domain_test::decision::{Decision, DecisionReplies, DecisionTransition, Slot};
 #
 # #[derive(Clone, Debug, PartialEq, Message)]
 # pub enum AccountEvent {
@@ -66,9 +66,6 @@ impl Decision for Transfer {
         to.record(AccountEvent::TransferReceived { from: cmd.from.clone(), amount: cmd.amount });
         Ok(())
     }
-    fn reply((from, _): &Self::Reads, _: &TransferMoney) -> Balance {
-        from.state().clone()
-    }
     fn transitions() -> Vec<DecisionTransition<Self>> {   // rules over the instances together
         vec![DecisionTransition::new(
             "MoneyIsConserved",
@@ -77,6 +74,12 @@ impl Decision for Transfer {
                 total(step.after()) == total(step.before())
             }),
         )]
+    }
+}
+
+impl DecisionReplies for Transfer {
+    fn reply((from, _): &Self::Reads, _: &TransferMoney) -> Balance {
+        from.state().clone()
     }
 }
 
@@ -96,7 +99,8 @@ let bank = Model::builder("Bank").aggregate(Account).decision(Transfer).build()?
 # }
 ```
 
-The aggregates a decision reads come from its `Reads` type, so the model checks it holds each of them, and a
+A decision whose command declares a reply gives it in `DecisionReplies`, from each instance as it is after the
+events; one whose command has none writes nothing. The aggregates a decision reads come from its `Reads` type, so the model checks it holds each of them, and a
 decision can record only on an instance it read.
 Its `transitions()` are rules about each step it takes over the instances together, which no one aggregate's
 rule can say. A story never holds a command to them; `Verify`

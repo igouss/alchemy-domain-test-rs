@@ -46,7 +46,6 @@ impl Handles<Claim> for Handle {
     fn decide(_: &Owned, command: &Claim, _: &Cx<'_>) -> Result<Vec<Claimed>, Infallible> {
         Ok(vec![Claimed { owner: command.owner.clone() }])
     }
-    fn reply(_: &Owned, _: &Claim) {}
 }
 
 #[test]

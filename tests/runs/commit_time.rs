@@ -63,7 +63,6 @@ impl Handles<Withdraw> for Wallet {
         }
         Ok(vec![WalletEvent::Withdrawn { amount: cmd.amount }])
     }
-    fn reply(_: &WalletState, _: &Withdraw) {}
 }
 
 fn wallets() -> InMemory {
@@ -131,7 +130,6 @@ impl Handles<Stamp> for Stamper {
     fn decide(_: &Stamps, _: &Stamp, _: &Cx<'_>) -> Result<Vec<Stamped>, WithdrawRejection> {
         Ok(vec![Stamped])
     }
-    fn reply(_: &Stamps, _: &Stamp) {}
 }
 
 #[test]

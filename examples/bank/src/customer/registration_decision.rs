@@ -45,8 +45,6 @@ impl Decision for Registration {
         Ok(())
     }
 
-    fn reply(_: &Self::Reads, _: &RegisterCustomer) {}
-
     fn transitions() -> Vec<DecisionTransition<Self>> {
         vec![
             DecisionTransition::new(

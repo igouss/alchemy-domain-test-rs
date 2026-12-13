@@ -105,7 +105,6 @@ impl Handles<Place> for Order {
             OrderState::Placed { .. } => Err(AlreadyPlaced),
         }
     }
-    fn reply(_: &OrderState, _: &Place) {}
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
@@ -124,7 +123,6 @@ impl Handles<Hold> for Order {
             OrderState::New => Err(NotPlaced),
         }
     }
-    fn reply(_: &OrderState, _: &Hold) {}
 }
 
 /// Set an order aside, because nobody could score it.
@@ -144,7 +142,6 @@ impl Handles<Park> for Order {
             OrderState::New => Err(NotPlaced),
         }
     }
-    fn reply(_: &OrderState, _: &Park) {}
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Message)]

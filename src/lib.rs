@@ -63,7 +63,6 @@
 //!     fn decide(_: &Balance, deposit: &Deposit, _: &Cx<'_>) -> Result<Vec<AccountEvent>, Infallible> {
 //!         Ok(vec![Deposited { amount: deposit.amount }])
 //!     }
-//!     fn reply(_: &Balance, _: &Deposit) {}
 //! }
 //!
 //! impl Handles<Withdraw> for Account {
@@ -71,7 +70,6 @@
 //!     fn decide(_: &Balance, withdraw: &Withdraw, _: &Cx<'_>) -> Result<Vec<AccountEvent>, Infallible> {
 //!         Ok(vec![Withdrew { amount: withdraw.amount }])   // the bug: no balance check
 //!     }
-//!     fn reply(_: &Balance, _: &Withdraw) {}
 //! }
 //!
 //! fn bank() -> Result<Model, DefinitionError> {
@@ -98,7 +96,7 @@
 //!         .commands([act(Deposit { account: "a-1", amount: 10 }), act(Withdraw { account: "a-1", amount: 30 })])
 //!         .run()
 //!         .expect_err("a withdrawal overdraws");
-//!     let breach = failed.report().rules().iter().find_map(|rule| rule.breach()).expect("a rule broken");
+//!     let breach = failed.report().breaches().next().expect("a rule broken");
 //!     assert_eq!(breach.sequence().to_string(), r#"Story::new()
 //!     .when(Withdraw { account: "a-1", amount: 30 })
 //!     .then(&Account::at("a-1"), [Withdrew { amount: 30 }])"#);
@@ -161,6 +159,7 @@ pub use aggregate::command::Handles;
 pub use aggregate::cx::Cx;
 pub use aggregate::envelope::Envelope;
 pub use aggregate::instance::Aggregate;
+pub use aggregate::reply::Replies;
 pub use aggregate::rules::Invariant;
 pub use block::name::Block;
 pub use context::request::RequestContext;

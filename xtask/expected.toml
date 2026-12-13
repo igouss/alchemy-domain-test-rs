@@ -8,8 +8,8 @@
 # binding needs. The same tests pass on the oldest toolchain the crates support (`test-msrv`,
 # `test-msrv-prove`): `default` and `prove` pin those runs too.
 [tests]
-default = 760
-prove = 838
+default = 761
+prove = 839
 wasm = 131
 
 # Each listing's snapshot in xtask/public-api/: its lines, the prelude's left out (they repeat the
@@ -18,9 +18,9 @@ wasm = 131
 # a derive counted with its trait, and its root tier, those the crate's root holds (xtask/README.md).
 # A feature's listing holds what it adds to the default features' API.
 [public-api.alchemy-domain-test]
-learn = 196
-root = 32
-lines = 2982
+learn = 200
+root = 33
+lines = 2992
 
 [public-api."alchemy-domain-test+prove"]
 learn = 14
@@ -47,6 +47,8 @@ lines = 13
 "telemetry::TraceId" = "the exporter seam: pending the owner's decision"
 "telemetry::Tracer" = "the exporter seam: pending the owner's decision"
 # Never written by a user, but public: the reach check keeps each, as it is handed to a user or the derives write it.
+"aggregate::NoReply" = "stays: #[derive(Command)] writes it into the user's impl"
+"aggregate::Replied" = "stays: #[derive(Command)] writes it into the user's impl (reply = ..)"
 "context::Context" = "stays: its Ref is handed by Cx::context and Cx::with_context; a user writes the context, never the trait"
 "context::ContextKey" = "stays: handed as the error of Cx::declaring and Context::read"
 "prove::Site" = "stays: handed as the field Verdict::NotTranslated::at, the line of code a verdict names"
@@ -102,22 +104,22 @@ derive = 43
 wasm = 1
 examples = 4
 tests = 1360
-xtask = 596
+xtask = 601
 
 # Each guide's size in bytes (xtask/README.md says which files are guides): a guide holds what the
 # code cannot say, so one that grows raises its pin here, by hand, in the same commit; one that shrinks
 # passes, and the gate says to lower its pin.
 [guides]
 "CONTRIBUTING.md" = 4737
-"README.md" = 6737
+"README.md" = 6624
 "conformance/README.md" = 3594
 "conformance/docs/how-it-is-wired.md" = 3030
 "conformance/docs/how-the-shim-works.md" = 4597
 "conformance/docs/what-runs.md" = 2467
 "derive/README.md" = 284
 "docs/beyond-upstream.md" = 1918
-"docs/conventions.md" = 3581
-"docs/decisions.md" = 4915
+"docs/conventions.md" = 3615
+"docs/decisions.md" = 5133
 "docs/not-ported-not-applicable.md" = 3094
 "docs/not-ported-planned.md" = 10822
 "docs/not-ported-rust-idioms.md" = 3780

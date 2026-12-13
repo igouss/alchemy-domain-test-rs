@@ -75,7 +75,6 @@ impl Handles<Debit> for Wallet {
         }
         Ok(vec![WalletEvent::Debited { transfer: debit.transfer.clone(), amount: debit.amount }])
     }
-    fn reply(_: &WalletState, _: &Debit) {}
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
@@ -99,7 +98,6 @@ impl Handles<Credit> for Wallet {
         }
         Ok(vec![WalletEvent::Credited { transfer: credit.transfer.clone(), amount: credit.amount }])
     }
-    fn reply(_: &WalletState, _: &Credit) {}
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
@@ -119,7 +117,6 @@ impl Handles<Refund> for Wallet {
     ) -> Result<Vec<WalletEvent>, Infallible> {
         Ok(vec![WalletEvent::Refunded { transfer: refund.transfer.clone(), amount: refund.amount }])
     }
-    fn reply(_: &WalletState, _: &Refund) {}
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
@@ -162,7 +159,6 @@ impl Handles<RequestTransfer> for Transfer {
             approval: cmd.approval,
         }])
     }
-    fn reply((): &(), _: &RequestTransfer) {}
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
@@ -176,7 +172,6 @@ impl Handles<CancelTransfer> for Transfer {
     fn decide((): &(), _: &CancelTransfer, _: &Cx<'_>) -> Result<Vec<TransferEvent>, Infallible> {
         Ok(vec![TransferEvent::Cancelled])
     }
-    fn reply((): &(), _: &CancelTransfer) {}
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]

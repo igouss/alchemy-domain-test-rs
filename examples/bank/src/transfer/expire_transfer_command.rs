@@ -27,5 +27,4 @@ impl Handles<ExpireTransfer> for Transfer {
             _ => vec![],
         })
     }
-    fn reply(_: &TransferState, _: &ExpireTransfer) {}
 }

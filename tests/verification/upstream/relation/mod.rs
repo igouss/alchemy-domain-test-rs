@@ -113,7 +113,6 @@ impl Handles<Vacate> for Bench {
             SeatState::Free => Vec::new(),
         })
     }
-    fn reply(_: &SeatState, _: &Vacate) {}
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
@@ -140,7 +139,6 @@ impl Decision for Sit {
         bench.record(SeatEvent::SeatTaken { member: member_id });
         Ok(())
     }
-    fn reply(_: &Self::Reads, _: &SitDown) {}
 }
 
 /// Mirrors "an aggregate's own command that breaks a relation is named by

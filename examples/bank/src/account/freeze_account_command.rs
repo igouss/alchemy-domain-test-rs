@@ -47,5 +47,4 @@ impl Handles<FreezeAccount> for Account {
             }
         })
     }
-    fn reply(_: &AccountState, _: &FreezeAccount) {}
 }

@@ -23,5 +23,4 @@ impl Handles<CancelStatement> for StatementMailing {
             StatementState::None | StatementState::Sent => vec![],
         })
     }
-    fn reply(_: &StatementState, _: &CancelStatement) {}
 }

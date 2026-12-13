@@ -1,7 +1,7 @@
 use super::{Account, AccountEvent, AccountState, Balance, Refusal};
 use crate::Cents;
 use crate::CurrentActor;
-use alchemy_domain_test::{Command, Cx, Handles, Message, Str, Symbolic};
+use alchemy_domain_test::{Command, Cx, Handles, Message, Replies, Str, Symbolic};
 
 /// Pay money into an account.
 #[derive(Clone, Debug, PartialEq, Message, Command, Symbolic)]
@@ -55,6 +55,9 @@ impl Handles<DepositMoney> for Account {
             balance_after: open.balance + command.amount,
         }])
     }
+}
+
+impl Replies<DepositMoney> for Account {
     fn reply(state: &AccountState, _: &DepositMoney) -> Balance {
         Balance { balance: state.balance() }
     }

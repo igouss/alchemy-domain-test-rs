@@ -133,7 +133,6 @@ impl Handles<Write> for Pad {
     fn decide(_: &u32, write: &Write, _: &Cx<'_>) -> Result<Vec<PadEvent>, Infallible> {
         Ok(vec![PadEvent::Scribbled, PadEvent::Wrote(write.0)])
     }
-    fn reply(_: &u32, _: &Write) {}
 }
 
 /// Removes the scribbles.

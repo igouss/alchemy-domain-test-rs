@@ -165,7 +165,6 @@ impl Handles<Impersonate> for Impostor {
     fn decide((): &(), _: &Impersonate, _: &Cx<'_>) -> Result<Vec<()>, Infallible> {
         Ok(vec![()])
     }
-    fn reply((): &(), _: &Impersonate) {}
 }
 
 /// A second view that calls itself `AccountSummary`.

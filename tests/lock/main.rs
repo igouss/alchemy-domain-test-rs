@@ -71,7 +71,6 @@ macro_rules! gauge {
                     }
                     Ok(vec![c.to])
                 }
-                fn reply(_: &GaugeState, _: &Set) {}
             }
 
             #[story]

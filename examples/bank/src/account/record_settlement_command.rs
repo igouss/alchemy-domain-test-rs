@@ -37,5 +37,4 @@ impl Handles<RecordSettlement> for Account {
             }
         }])
     }
-    fn reply(_: &AccountState, _: &RecordSettlement) {}
 }

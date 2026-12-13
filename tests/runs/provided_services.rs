@@ -65,7 +65,6 @@ impl Handles<Knock> for Door {
     fn decide(_: &bool, _: &Knock, _: &Cx<'_>) -> Result<Vec<DoorEvent>, Infallible> {
         Ok(vec![DoorEvent::Knocked])
     }
-    fn reply(_: &bool, _: &Knock) {}
 }
 
 impl Handles<Open> for Door {
@@ -83,7 +82,6 @@ impl Handles<Open> for Door {
             Err(NotTheSystem)
         }
     }
-    fn reply(_: &bool, _: &Open) {}
 }
 
 /// Opens the door when someone knocks: as the system, or as whoever knocked.

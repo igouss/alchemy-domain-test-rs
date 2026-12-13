@@ -60,7 +60,6 @@ macro_rules! hold_command {
             fn decide(_: &HoldStatus, _: &$name, _: &Cx<'_>) -> Result<Vec<HoldEvent>, Infallible> {
                 Ok(vec![HoldEvent::$event])
             }
-            fn reply(_: &HoldStatus, _: &$name) {}
         }
     };
 }
@@ -273,7 +272,6 @@ macro_rules! ticket_command {
             ) -> Result<Vec<TicketEvent>, Infallible> {
                 Ok($decide)
             }
-            fn reply(_: &TicketStatus, _: &$name) {}
         }
     };
 }

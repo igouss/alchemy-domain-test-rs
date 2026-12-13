@@ -27,5 +27,4 @@ impl Handles<FailTransfer> for Transfer {
             _ => vec![],
         })
     }
-    fn reply(_: &TransferState, _: &FailTransfer) {}
 }

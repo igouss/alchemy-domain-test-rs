@@ -38,7 +38,6 @@ impl Handles<Book> for Booking {
     fn decide((): &(), cmd: &Book, _: &Cx<'_>) -> Result<Vec<BookingEvent>, Infallible> {
         Ok(vec![BookingEvent::Booked { org: cmd.org.clone(), guest: cmd.guest.clone() }])
     }
-    fn reply((): &(), _: &Book) {}
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
@@ -71,7 +70,6 @@ impl Handles<Note> for Feed {
     fn decide((): &(), cmd: &Note, _: &Cx<'_>) -> Result<Vec<FeedEvent>, Infallible> {
         Ok(vec![FeedEvent::Noted { booking: cmd.booking.clone(), route: cmd.route.clone() }])
     }
-    fn reply((): &(), _: &Note) {}
 }
 
 /// Notes each booking on its org's feed, and on its guest's when it has one.
@@ -141,7 +139,6 @@ impl Handles<BookTwo> for Feed {
     fn decide((): &(), _: &BookTwo, _: &Cx<'_>) -> Result<Vec<FeedEvent>, Infallible> {
         Ok(vec![FeedEvent::Noted { booking: "two".into(), route: None }])
     }
-    fn reply((): &(), _: &BookTwo) {}
 }
 
 #[derive(Policy)]

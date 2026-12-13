@@ -41,7 +41,6 @@ impl Handles<Go> for Start {
     fn decide((): &(), _: &Go, _: &Cx<'_>) -> Result<Vec<StartEvent>, Infallible> {
         Ok(vec![StartEvent::Went])
     }
-    fn reply((): &(), _: &Go) {}
 }
 
 /// A door: closing it shuts out knocks.
@@ -69,7 +68,6 @@ impl Handles<Close> for Door {
     fn decide(_: &bool, _: &Close, _: &Cx<'_>) -> Result<Vec<DoorEvent>, Infallible> {
         Ok(vec![DoorEvent::Closed])
     }
-    fn reply(_: &bool, _: &Close) {}
 }
 #[derive(Clone, Debug, PartialEq, Message, Command)]
 #[command(rejection = Shut)]
@@ -83,7 +81,6 @@ impl Handles<Knock> for Door {
     fn decide(closed: &bool, _: &Knock, _: &Cx<'_>) -> Result<Vec<DoorEvent>, Shut> {
         if *closed { Err(Shut) } else { Ok(vec![DoorEvent::Knocked]) }
     }
-    fn reply(_: &bool, _: &Knock) {}
 }
 
 /// Logs: what policies note down.
@@ -111,7 +108,6 @@ impl Handles<Note> for Log {
     fn decide((): &(), note: &Note, _: &Cx<'_>) -> Result<Vec<LogEvent>, Infallible> {
         Ok(vec![LogEvent::Noted(note.text.clone())])
     }
-    fn reply((): &(), _: &Note) {}
 }
 
 /// A policy on `Went` that does `$body` with its `Effects`.

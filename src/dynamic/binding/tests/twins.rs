@@ -7,7 +7,8 @@ use crate::snapshot::assert_snapshot;
 use crate::story::DynStory;
 use crate::story::StoryFailure;
 use crate::{
-    Aggregate, Block, Command, Cx, Envelope, Handles, InMemory, Message, Model, Story, story,
+    Aggregate, Block, Command, Cx, Envelope, Handles, InMemory, Message, Model, Replies, Story,
+    story,
 };
 
 #[derive(Clone, Debug, PartialEq, Message)]
@@ -51,6 +52,9 @@ impl Handles<Add> for Counter {
         }
         Ok(vec![CounterEvent::Added(command.n)])
     }
+}
+
+impl Replies<Add> for Counter {
     fn reply(count: &Count, _: &Add) -> Count {
         count.clone()
     }

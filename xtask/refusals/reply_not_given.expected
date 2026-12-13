@@ -1,0 +1,2 @@
+error[E0277]: `Counter` gives no reply to `Add`
+note: `Add` declares a reply: `Counter` gives it in `impl Replies<Add> for Counter`

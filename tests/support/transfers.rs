@@ -1,6 +1,6 @@
 //! Accounts that a decision transfers money between, as upstream's DecisionApi.test.ts has them.
 
-use alchemy_domain_test::decision::{Decision, DecisionTransition, Slot};
+use alchemy_domain_test::decision::{Decision, DecisionReplies, DecisionTransition, Slot};
 use alchemy_domain_test::{
     Aggregate, Block, Command, Cx, Envelope, Handles, Invariant, Message, rule, story,
 };
@@ -53,7 +53,6 @@ impl Handles<Deposit> for Account {
     fn decide(_: &Balance, cmd: &Deposit, _: &Cx<'_>) -> Result<Vec<AccountEvent>, Infallible> {
         Ok(vec![AccountEvent::Deposited { amount: cmd.amount }])
     }
-    fn reply(_: &Balance, _: &Deposit) {}
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
@@ -92,9 +91,6 @@ impl Decision for Transfer {
         to.record(AccountEvent::TransferReceived { from: cmd.from.clone(), amount: cmd.amount });
         Ok(())
     }
-    fn reply((from, _): &Self::Reads, _: &TransferMoney) -> Balance {
-        from.state().clone()
-    }
     fn transitions() -> Vec<DecisionTransition<Self>> {
         vec![DecisionTransition::new(
             "MoneyIsConserved",
@@ -103,6 +99,12 @@ impl Decision for Transfer {
                 total(step.after()) == total(step.before())
             }),
         )]
+    }
+}
+
+impl DecisionReplies for Transfer {
+    fn reply((from, _): &Self::Reads, _: &TransferMoney) -> Balance {
+        from.state().clone()
     }
 }
 

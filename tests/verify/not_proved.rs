@@ -35,7 +35,6 @@ impl Handles<Label> for Labels {
         }
         Ok(vec![LedgerEvent::Moved { balance: s.balance }])
     }
-    fn reply(_: &LedgerState, _: &Label) {}
 }
 
 /// Only acts on a negative balance, which `NonNegative` rules out: never accepted.
@@ -54,7 +53,6 @@ impl Handles<Repair> for Repairs {
             Err("nothing to repair")
         }
     }
-    fn reply(_: &LedgerState, _: &Repair) {}
 }
 
 fn alone<A: Aggregate>(aggregate: A) -> Result<InMemory, DefinitionError> {
@@ -81,7 +79,6 @@ impl Decision for Rebalancing {
     fn decide(_: &mut Self::Reads, _: &Rebalance, _: &Cx<'_>) -> Result<(), &'static str> {
         Ok(())
     }
-    fn reply(_: &Self::Reads, _: &Rebalance) {}
 }
 
 #[test]
@@ -139,7 +136,6 @@ impl Handles<Pay> for Tills {
     ) -> Result<Vec<LedgerEvent>, &'static str> {
         Ok(vec![LedgerEvent::Moved { balance: s.balance }])
     }
-    fn reply(_: &LedgerState, _: &Pay) {}
 }
 
 /// The proof and `Verify` read the same declaration: the proof sends `Pay`
@@ -221,7 +217,6 @@ impl Handles<Deposit> for LedgerTwin {
     fn decide(s: &LedgerState, c: &Deposit, cx: &Cx<'_>) -> Result<Vec<LedgerEvent>, &'static str> {
         <Ledger as Handles<Deposit>>::decide(s, c, cx)
     }
-    fn reply(_: &LedgerState, _: &Deposit) {}
 }
 
 #[test]

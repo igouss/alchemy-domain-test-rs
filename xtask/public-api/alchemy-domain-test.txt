@@ -7,6 +7,9 @@ pub use alchemy_domain_test::Symbolic
 pub use alchemy_domain_test::View
 pub use alchemy_domain_test::story
 pub mod alchemy_domain_test::aggregate
+pub enum alchemy_domain_test::aggregate::NoReply
+impl core::fmt::Debug for alchemy_domain_test::aggregate::NoReply
+pub fn alchemy_domain_test::aggregate::NoReply::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub enum alchemy_domain_test::aggregate::Refused<R>
 pub alchemy_domain_test::aggregate::Refused::CommandIdReused(alchemy_domain_test::aggregate::CommandIdReused)
 pub alchemy_domain_test::aggregate::Refused::Rejected(R)
@@ -21,6 +24,9 @@ impl<R: core::fmt::Debug> core::fmt::Debug for alchemy_domain_test::aggregate::R
 pub fn alchemy_domain_test::aggregate::Refused<R>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<R: core::fmt::Debug> core::fmt::Display for alchemy_domain_test::aggregate::Refused<R>
 pub fn alchemy_domain_test::aggregate::Refused<R>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub enum alchemy_domain_test::aggregate::Replied
+impl core::fmt::Debug for alchemy_domain_test::aggregate::Replied
+pub fn alchemy_domain_test::aggregate::Replied::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct alchemy_domain_test::aggregate::CommandIdReused
 pub alchemy_domain_test::aggregate::CommandIdReused::command_id: alloc::string::String
 impl alchemy_domain_test::Message for alchemy_domain_test::aggregate::CommandIdReused
@@ -262,12 +268,13 @@ pub fn alchemy_domain_test::decision::Slot<A>::version(&self) -> u64
 impl<A: alchemy_domain_test::Aggregate> core::fmt::Debug for alchemy_domain_test::decision::Slot<A>
 pub fn alchemy_domain_test::decision::Slot<A>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub trait alchemy_domain_test::decision::Decision: 'static
-pub type alchemy_domain_test::decision::Decision::Command: alchemy_domain_test::Command
+pub type alchemy_domain_test::decision::Decision::Command: alchemy_domain_test::Command + alchemy_domain_test::decision::reply::given::RepliedBy<Self>
 pub type alchemy_domain_test::decision::Decision::Reads: alchemy_domain_test::decision::sealed::Reads
 pub fn alchemy_domain_test::decision::Decision::decide(&mut Self::Reads, &Self::Command, &alchemy_domain_test::Cx<'_, <Self::Command as alchemy_domain_test::Command>::Context>) -> core::result::Result<(), <Self::Command as alchemy_domain_test::Command>::Rejection>
 pub fn alchemy_domain_test::decision::Decision::reads(&Self::Command) -> <Self::Reads as alchemy_domain_test::decision::sealed::Reads>::Keys
-pub fn alchemy_domain_test::decision::Decision::reply(&Self::Reads, &Self::Command) -> <Self::Command as alchemy_domain_test::Command>::Reply
 pub fn alchemy_domain_test::decision::Decision::transitions() -> alloc::vec::Vec<alchemy_domain_test::decision::DecisionTransition<Self>> where Self: core::marker::Sized
+pub trait alchemy_domain_test::decision::DecisionReplies where Self::Command: alchemy_domain_test::aggregate::reply::RepliedCommand: alchemy_domain_test::decision::Decision
+pub fn alchemy_domain_test::decision::DecisionReplies::reply(&Self::Reads, &Self::Command) -> <Self::Command as alchemy_domain_test::Command>::Reply
 pub mod alchemy_domain_test::driver
 pub struct alchemy_domain_test::driver::AppDriver<A: alchemy_domain_test::driver::App>
 impl<A: alchemy_domain_test::driver::App> alchemy_domain_test::driver::AppDriver<A>
@@ -1386,13 +1393,13 @@ pub trait alchemy_domain_test::prelude::Command: alchemy_domain_test::Message + 
 pub type alchemy_domain_test::prelude::Command::Context: alchemy_domain_test::context::Context
 pub type alchemy_domain_test::prelude::Command::Rejection: alchemy_domain_test::Message
 pub type alchemy_domain_test::prelude::Command::Reply: alchemy_domain_test::Message
+pub type alchemy_domain_test::prelude::Command::Replying: alchemy_domain_test::aggregate::reply::Replying<Self::Reply>
 pub trait alchemy_domain_test::prelude::Folds<S: alchemy_domain_test::view::sealed::Source>: alchemy_domain_test::View
 pub fn alchemy_domain_test::prelude::Folds::emit(&alchemy_domain_test::Fold<'_, S>, &Self::State, &Self::State) -> alloc::vec::Vec<Self::Event>
 pub fn alchemy_domain_test::prelude::Folds::fold(Self::State, &alchemy_domain_test::Fold<'_, S>) -> Self::State
 pub fn alchemy_domain_test::prelude::Folds::keys(&alchemy_domain_test::aggregate::Ref<S>, &<S as alchemy_domain_test::view::sealed::Source>::Event, &<S as alchemy_domain_test::view::sealed::Source>::State) -> alloc::vec::Vec<alchemy_domain_test::view::To>
-pub trait alchemy_domain_test::prelude::Handles<C: alchemy_domain_test::Command>: alchemy_domain_test::Aggregate
+pub trait alchemy_domain_test::prelude::Handles<C: alchemy_domain_test::Command>: alchemy_domain_test::Aggregate + alchemy_domain_test::aggregate::reply::given::GivesReply<C>
 pub fn alchemy_domain_test::prelude::Handles::decide(&Self::State, &C, &alchemy_domain_test::Cx<'_, <C as alchemy_domain_test::Command>::Context>) -> core::result::Result<alloc::vec::Vec<Self::Event>, <C as alchemy_domain_test::Command>::Rejection>
-pub fn alchemy_domain_test::prelude::Handles::reply(&Self::State, &C) -> <C as alchemy_domain_test::Command>::Reply
 pub fn alchemy_domain_test::prelude::Handles::target(&C) -> alloc::string::String
 pub trait alchemy_domain_test::prelude::Message: core::clone::Clone + core::fmt::Debug + core::cmp::PartialEq + 'static
 pub const alchemy_domain_test::prelude::Message::VARIANTS: &'static [(&'static str, &'static str)]
@@ -1600,6 +1607,8 @@ pub trait alchemy_domain_test::prelude::Reacts<S: alchemy_domain_test::view::sea
 pub fn alchemy_domain_test::prelude::Reacts::keys(&alchemy_domain_test::Trigger<S>) -> alloc::vec::Vec<alchemy_domain_test::view::To>
 pub fn alchemy_domain_test::prelude::Reacts::react(&self, alchemy_domain_test::Effects, alchemy_domain_test::Trigger<S>) -> impl core::future::future::Future<Output = ()>
 pub fn alchemy_domain_test::prelude::Reacts::reacts_to(&<S as alchemy_domain_test::view::sealed::Source>::Event) -> bool
+pub trait alchemy_domain_test::prelude::Replies<C: alchemy_domain_test::aggregate::reply::RepliedCommand>: alchemy_domain_test::Aggregate
+pub fn alchemy_domain_test::prelude::Replies::reply(&Self::State, &C) -> <C as alchemy_domain_test::Command>::Reply
 pub trait alchemy_domain_test::prelude::RequestContext: core::clone::Clone + core::fmt::Debug + 'static
 pub trait alchemy_domain_test::prelude::Symbolic: core::marker::Sized
 pub fn alchemy_domain_test::prelude::Symbolic::allowed(&self) -> bool
@@ -2910,6 +2919,7 @@ impl core::fmt::Debug for alchemy_domain_test::verify::OfModel
 pub fn alchemy_domain_test::verify::OfModel::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct alchemy_domain_test::verify::Report
 impl alchemy_domain_test::verify::Report
+pub fn alchemy_domain_test::verify::Report::breaches(&self) -> impl core::iter::traits::iterator::Iterator<Item = &alchemy_domain_test::verify::Breach>
 pub fn alchemy_domain_test::verify::Report::relocked(&self) -> &[alloc::string::String]
 pub fn alchemy_domain_test::verify::Report::rule(&self, &alchemy_domain_test::verify::RuleId) -> core::option::Option<&alchemy_domain_test::verify::Rule>
 pub fn alchemy_domain_test::verify::Report::rules(&self) -> &[alchemy_domain_test::verify::Rule]
@@ -3565,13 +3575,13 @@ pub trait alchemy_domain_test::Command: alchemy_domain_test::Message + alchemy_d
 pub type alchemy_domain_test::Command::Context: alchemy_domain_test::context::Context
 pub type alchemy_domain_test::Command::Rejection: alchemy_domain_test::Message
 pub type alchemy_domain_test::Command::Reply: alchemy_domain_test::Message
+pub type alchemy_domain_test::Command::Replying: alchemy_domain_test::aggregate::reply::Replying<Self::Reply>
 pub trait alchemy_domain_test::Folds<S: alchemy_domain_test::view::sealed::Source>: alchemy_domain_test::View
 pub fn alchemy_domain_test::Folds::emit(&alchemy_domain_test::Fold<'_, S>, &Self::State, &Self::State) -> alloc::vec::Vec<Self::Event>
 pub fn alchemy_domain_test::Folds::fold(Self::State, &alchemy_domain_test::Fold<'_, S>) -> Self::State
 pub fn alchemy_domain_test::Folds::keys(&alchemy_domain_test::aggregate::Ref<S>, &<S as alchemy_domain_test::view::sealed::Source>::Event, &<S as alchemy_domain_test::view::sealed::Source>::State) -> alloc::vec::Vec<alchemy_domain_test::view::To>
-pub trait alchemy_domain_test::Handles<C: alchemy_domain_test::Command>: alchemy_domain_test::Aggregate
+pub trait alchemy_domain_test::Handles<C: alchemy_domain_test::Command>: alchemy_domain_test::Aggregate + alchemy_domain_test::aggregate::reply::given::GivesReply<C>
 pub fn alchemy_domain_test::Handles::decide(&Self::State, &C, &alchemy_domain_test::Cx<'_, <C as alchemy_domain_test::Command>::Context>) -> core::result::Result<alloc::vec::Vec<Self::Event>, <C as alchemy_domain_test::Command>::Rejection>
-pub fn alchemy_domain_test::Handles::reply(&Self::State, &C) -> <C as alchemy_domain_test::Command>::Reply
 pub fn alchemy_domain_test::Handles::target(&C) -> alloc::string::String
 pub trait alchemy_domain_test::Message: core::clone::Clone + core::fmt::Debug + core::cmp::PartialEq + 'static
 pub const alchemy_domain_test::Message::VARIANTS: &'static [(&'static str, &'static str)]
@@ -3779,6 +3789,8 @@ pub trait alchemy_domain_test::Reacts<S: alchemy_domain_test::view::sealed::Sour
 pub fn alchemy_domain_test::Reacts::keys(&alchemy_domain_test::Trigger<S>) -> alloc::vec::Vec<alchemy_domain_test::view::To>
 pub fn alchemy_domain_test::Reacts::react(&self, alchemy_domain_test::Effects, alchemy_domain_test::Trigger<S>) -> impl core::future::future::Future<Output = ()>
 pub fn alchemy_domain_test::Reacts::reacts_to(&<S as alchemy_domain_test::view::sealed::Source>::Event) -> bool
+pub trait alchemy_domain_test::Replies<C: alchemy_domain_test::aggregate::reply::RepliedCommand>: alchemy_domain_test::Aggregate
+pub fn alchemy_domain_test::Replies::reply(&Self::State, &C) -> <C as alchemy_domain_test::Command>::Reply
 pub trait alchemy_domain_test::RequestContext: core::clone::Clone + core::fmt::Debug + 'static
 pub trait alchemy_domain_test::Symbolic: core::marker::Sized
 pub fn alchemy_domain_test::Symbolic::allowed(&self) -> bool

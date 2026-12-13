@@ -34,7 +34,6 @@ impl Handles<Tally> for Tallies {
     fn decide(total: &i64, _: &Tally, _: &Cx<'_>) -> Result<Vec<TallyEvent>, Infallible> {
         Ok(vec![TallyEvent::Tallied { total: total + 1 }])
     }
-    fn reply(_: &i64, _: &Tally) {}
 }
 
 #[derive(Debug, View)]
@@ -76,7 +75,6 @@ impl Handles<PlaceOrder> for Order {
     fn decide((): &(), _: &PlaceOrder, _: &Cx<'_>) -> Result<Vec<OrderEvent>, Infallible> {
         Ok(vec![OrderEvent::OrderPlaced])
     }
-    fn reply((): &(), _: &PlaceOrder) {}
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
@@ -92,7 +90,6 @@ impl Handles<RecordCount> for Order {
     fn decide((): &(), command: &RecordCount, _: &Cx<'_>) -> Result<Vec<OrderEvent>, Infallible> {
         Ok(vec![OrderEvent::OrderCounted { total: command.total }])
     }
-    fn reply((): &(), _: &RecordCount) {}
 }
 
 /// Counts each order, and records on the order the total the view then shows.

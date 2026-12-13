@@ -36,7 +36,6 @@ impl Handles<Bounce> for Ball {
     fn decide((): &(), _: &Bounce, _: &Cx<'_>) -> Result<Vec<BallEvent>, Infallible> {
         Ok(vec![BallEvent::Bounced])
     }
-    fn reply((): &(), _: &Bounce) {}
 }
 
 /// Bounces the ball again each time it bounces.

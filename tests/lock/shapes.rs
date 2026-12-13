@@ -60,7 +60,6 @@ impl Handles<Sell> for Tickets {
             _ => Err("already sold"),
         }
     }
-    fn reply(_: &Ticket, _: &Sell) {}
 }
 
 #[test]

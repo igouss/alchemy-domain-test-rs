@@ -6,7 +6,7 @@ use crate::transfers::{
     Account, AccountEvent, Balance, Deposit, InsufficientFunds, Transfer, TransferMoney,
 };
 use alchemy_domain_test::aggregate::Commit;
-use alchemy_domain_test::decision::{Decision, Slot};
+use alchemy_domain_test::decision::{Decision, DecisionReplies, Slot};
 use alchemy_domain_test::{
     Aggregate, Command, Cx, Effects, InMemory, Message, Model, Policy, Reacts, Story, Trigger,
     story,
@@ -47,7 +47,6 @@ impl Decision for Voucher {
         });
         Ok(())
     }
-    fn reply(_: &Self::Reads, _: &Vouch) {}
 }
 
 /// The commits of each receipt a policy got back, in the order it got them.
@@ -228,6 +227,9 @@ impl Decision for Expecting {
         account.record(deposited(cmd.amount));
         Ok(())
     }
+}
+
+impl DecisionReplies for Expecting {
     fn reply(account: &Self::Reads, _: &DepositAt) -> Version {
         Version { version: account.version() }
     }

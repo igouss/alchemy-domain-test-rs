@@ -2,6 +2,7 @@
 //! the runtime sends a command to it.
 
 use super::list::{CommandList, EachCommand};
+use super::reply::{GivesReply, Replying};
 use crate::Block;
 use crate::block::StreamRef;
 use crate::context::{Context, sent_without};
@@ -15,7 +16,9 @@ use std::any::TypeId;
 /// Declares a [`Command`](trait@Command) named by its tag (the struct's
 /// name, or the tag `#[message(tag = "..")]` gives), so its name (its
 /// [`Block`]) and its tag are one; its context, rejection and reply as `#[command(..)]` says,
-/// each `()`, [`Infallible`](std::convert::Infallible) and `()` unless it says.
+/// each `()`, [`Infallible`](std::convert::Infallible) and `()` unless it says. A command with
+/// a reply has it given by the block that decides it ([`Replies`](crate::Replies), or
+/// [`DecisionReplies`](crate::decision::DecisionReplies)); one with none needs nothing.
 ///
 /// # Examples
 ///
@@ -53,8 +56,9 @@ use std::any::TypeId;
 /// struct Close;
 /// ```
 ///
-/// A context or a rejection it does not have is left out, not written as
-/// its default (`context = ()` or `rejection = Infallible` is refused):
+/// A context, a rejection or a reply it does not have is left out, not
+/// written as its default (`context = ()`, `rejection = Infallible` or
+/// `reply = ()` is refused):
 ///
 /// ```compile_fail
 /// # use alchemy_domain_test::prelude::*;
@@ -93,6 +97,10 @@ pub trait Command: Message + Block {
     type Rejection: Message;
     /// What the sender gets back: `()` for nothing.
     type Reply: Message;
+    /// Who gives the reply: [`NoReply`](crate::aggregate::NoReply) for a reply of `()`, which
+    /// nothing gives; [`Replied`](crate::aggregate::Replied) for any other, which the block that
+    /// decides the command gives.
+    type Replying: Replying<Self::Reply>;
     /// The request contexts it is sent with (what upstream's command
     /// middleware `provides`): `()` for none, one [`RequestContext`], or a
     /// tuple of them. `decide` reads them with [`Cx::context`]; it is sent
@@ -104,8 +112,9 @@ pub trait Command: Message + Block {
 
 /// An aggregate's decision of one command. The aggregate lists the command
 /// in its [`Commands`](crate::Aggregate::Commands) for the model to send it
-/// here, as in [the crate's example](crate#examples).
-pub trait Handles<C: Command>: Aggregate {
+/// here, as in [the crate's example](crate#examples). A command with a reply
+/// has it given in [`Replies`](crate::Replies) too.
+pub trait Handles<C: Command>: Aggregate + GivesReply<C> {
     /// The id of the instance the command is for: upstream's `targetOf`.
     fn target(command: &C) -> String;
 
@@ -118,9 +127,6 @@ pub trait Handles<C: Command>: Aggregate {
         command: &C,
         cx: &Cx<'_, C::Context>,
     ) -> Result<Vec<Self::Event>, C::Rejection>;
-
-    /// The reply, from the state after the events.
-    fn reply(state: &Self::State, command: &C) -> C::Reply;
 }
 
 /// What an accepted command returns: upstream's receipt. See [the host's
@@ -302,7 +308,7 @@ fn command_spec<A: Handles<C>, C: Command>() -> CommandSpec {
         },
         |state: &Val, _: &[Val], command: &Val| {
             let state = typed::<A::State>(state, "a state")?;
-            Ok(Val::new(A::reply(state, typed::<C>(command, "a command")?)))
+            Ok(Val::new(<A as GivesReply<C>>::reply(state, typed::<C>(command, "a command")?)))
         },
     );
     CommandSpec { ty: Some(TypeId::of::<C>()), ..spec.context(C::Context::declared()) }

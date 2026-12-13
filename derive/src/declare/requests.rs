@@ -17,7 +17,10 @@ pub(crate) fn command(input: TokenStream) -> TokenStream {
             let name = tag_of(&item.attrs)?.unwrap_or_else(|| named(&item.ident));
             let (context, rejection) =
                 (declared.or_unit("context"), declared.or_infallible("rejection"));
-            let reply = declared.or_unit("reply");
+            let (reply, replying) = match declared.ty("reply") {
+                Some(reply) => (quote!(#reply), quote!(::alchemy_domain_test::aggregate::Replied)),
+                None => (quote!(()), quote!(::alchemy_domain_test::aggregate::NoReply)),
+            };
             let message = quote!(::alchemy_domain_test::Message);
             let block = named_block(&item.ident, &item.generics, &name, &message);
             let command = quote!(::alchemy_domain_test::Command);
@@ -27,6 +30,7 @@ pub(crate) fn command(input: TokenStream) -> TokenStream {
                 #header {
                     type Rejection = #rejection;
                     type Reply = #reply;
+                    type Replying = #replying;
                     type Context = #context;
                 }
             })

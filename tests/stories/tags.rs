@@ -50,7 +50,6 @@ impl Handles<OpenTab> for Tab {
     fn decide(_: &Vec<String>, command: &OpenTab, _: &Cx<'_>) -> Result<Vec<TabEvent>, Infallible> {
         Ok(vec![TabEvent::Opened { by: command.by.clone() }])
     }
-    fn reply(_: &Vec<String>, _: &OpenTab) {}
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
@@ -66,7 +65,6 @@ impl Handles<NoteTab> for Tab {
     fn decide(_: &Vec<String>, command: &NoteTab, _: &Cx<'_>) -> Result<Vec<TabEvent>, Infallible> {
         Ok(vec![TabEvent::Noted { note: command.note.clone() }])
     }
-    fn reply(_: &Vec<String>, _: &NoteTab) {}
 }
 
 /// Who opened a tab, in the order the projection was given them.

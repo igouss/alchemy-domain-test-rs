@@ -73,7 +73,6 @@ impl Handles<Skim> for Ledger {
     fn decide(_: &LedgerState, _: &Skim, _: &Cx<'_>) -> Result<Vec<LedgerEvent>, &'static str> {
         Ok(vec![LedgerEvent::Moved { balance: Int::new(-1) }])
     }
-    fn reply(_: &LedgerState, _: &Skim) {}
 }
 
 #[test]

@@ -75,5 +75,4 @@ impl Handles<DebitTransfer> for Account {
             balance_after: open.balance - command.amount,
         }])
     }
-    fn reply(_: &AccountState, _: &DebitTransfer) {}
 }

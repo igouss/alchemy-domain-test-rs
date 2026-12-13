@@ -38,7 +38,6 @@ impl Handles<Deposit> for Wallet {
     fn decide((): &(), cmd: &Deposit, _: &Cx<'_>) -> Result<Vec<WalletEvent>, Infallible> {
         Ok(vec![WalletEvent::Deposited { amount: cmd.amount }])
     }
-    fn reply((): &(), _: &Deposit) {}
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
@@ -75,7 +74,6 @@ impl Handles<Send> for Payment {
             amount: cmd.amount,
         }])
     }
-    fn reply((): &(), _: &Send) {}
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
@@ -106,7 +104,6 @@ impl Handles<Flag> for Review {
     fn decide((): &(), cmd: &Flag, _: &Cx<'_>) -> Result<Vec<ReviewEvent>, Infallible> {
         Ok(vec![ReviewEvent::Flagged { reason: cmd.reason.clone() }])
     }
-    fn reply((): &(), _: &Flag) {}
 }
 
 /// Keyed by wallet: a deposit and both sides of a payment each run in their

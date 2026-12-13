@@ -84,7 +84,6 @@ impl Handles<Start> for Chore {
             _ => Err(AlreadyStarted),
         }
     }
-    fn reply(_: &ChoreState, _: &Start) {}
 }
 
 /// Remind whoever started the chore. It stays started, and one that is not
@@ -104,7 +103,6 @@ impl Handles<Nudge> for Chore {
             _ => Vec::new(),
         })
     }
-    fn reply(_: &ChoreState, _: &Nudge) {}
 }
 
 /// Give the chore up. One that is not started records nothing.
@@ -123,7 +121,6 @@ impl Handles<Drop> for Chore {
             _ => Vec::new(),
         })
     }
-    fn reply(_: &ChoreState, _: &Drop) {}
 }
 
 /// Whenever a chore starts, nudge it in an hour.

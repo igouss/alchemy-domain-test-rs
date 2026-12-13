@@ -6,7 +6,7 @@
 //!
 //! ```
 //! # use alchemy_domain_test::prelude::*;
-//! # use alchemy_domain_test::decision::{Decision, DecisionStep, DecisionTransition, Slot};
+//! # use alchemy_domain_test::decision::{Decision, DecisionReplies, DecisionStep, DecisionTransition, Slot};
 //! #
 //! # #[derive(Clone, Debug, PartialEq, Message)]
 //! # pub enum AccountEvent {
@@ -61,9 +61,6 @@
 //!         to.record(AccountEvent::TransferReceived { from: cmd.from.clone(), amount: cmd.amount });
 //!         Ok(())
 //!     }
-//!     fn reply((from, _): &Self::Reads, _: &TransferMoney) -> Balance {
-//!         from.state().clone()
-//!     }
 //!     fn transitions() -> Vec<DecisionTransition<Self>> {   // rules over the instances together
 //!         vec![DecisionTransition::new(
 //!             "MoneyIsConserved",
@@ -72,6 +69,12 @@
 //!                 total(step.after()) == total(step.before())
 //!             }),
 //!         )]
+//!     }
+//! }
+//!
+//! impl DecisionReplies for Transfer {                // its command declares a reply
+//!     fn reply((from, _): &Self::Reads, _: &TransferMoney) -> Balance {
+//!         from.state().clone()
 //!     }
 //! }
 //!
@@ -118,7 +121,7 @@ use std::marker::PhantomData;
 pub trait Decision: 'static {
     /// The command it decides, which names it, as upstream's command names
     /// its decision: `Decision.make(TransferMoney, ..)` is `TransferMoney`.
-    type Command: Command;
+    type Command: Command + RepliedBy<Self>;
     /// The instances it reads: a [`Slot`] per instance, a `Vec` of them for
     /// several of one aggregate, or a tuple of those, as
     /// `(Slot<Account>, Slot<Account>)`.
@@ -140,9 +143,6 @@ pub trait Decision: 'static {
         command: &Self::Command,
         cx: &Cx<'_, <Self::Command as Command>::Context>,
     ) -> Result<(), <Self::Command as Command>::Rejection>;
-
-    /// The reply, from each instance as it is after the events.
-    fn reply(after: &Self::Reads, command: &Self::Command) -> <Self::Command as Command>::Reply;
 
     /// What every step it takes keeps, about the instances together, which
     /// no one aggregate's rule can say: that a transfer takes from one
@@ -250,10 +250,14 @@ mod sealed {
 pub(crate) use sealed::Reads;
 
 mod reading;
+mod reply;
+
+pub use reply::DecisionReplies;
+use reply::RepliedBy;
 
 use reading::{AggregateList, Log, Reader, Source};
 
-/// One instance a decision read. In `reply`, its state and version are as
+/// One instance a decision read. In [`DecisionReplies::reply`], its state and version are as
 /// they are after the decision's events. Two slots of one instance are one
 /// instance: each sees what the decision read, and what either records
 /// commits on it, in the order recorded.
@@ -380,7 +384,7 @@ pub(crate) fn decision_spec<D: Decision>() -> DecisionSpec {
             let mut reader = Reader::new(Source::Reads(after), Log::default());
             let slots = D::Reads::read(D::reads(command), &mut reader);
             reader.done()?;
-            Ok(Val::new(D::reply(&slots, command)))
+            Ok(Val::new(<D::Command as RepliedBy<D>>::reply(&slots, command)))
         },
     );
     let spec = D::transitions().into_iter().fold(spec, |spec, rule| {

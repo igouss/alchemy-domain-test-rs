@@ -23,5 +23,4 @@ impl Handles<CompleteTransfer> for Transfer {
             _ => vec![],
         })
     }
-    fn reply(_: &TransferState, _: &CompleteTransfer) {}
 }

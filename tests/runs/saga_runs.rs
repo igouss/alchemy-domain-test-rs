@@ -39,7 +39,6 @@ impl Handles<StartProbe> for Probe {
     fn decide((): &(), cmd: &StartProbe, _: &Cx<'_>) -> Result<Vec<ProbeEvent>, Infallible> {
         Ok(vec![ProbeEvent::ProbeStarted { signal: cmd.signal }])
     }
-    fn reply((): &(), _: &StartProbe) {}
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
@@ -54,7 +53,6 @@ impl Handles<RecordAnswer> for Probe {
     fn decide((): &(), cmd: &RecordAnswer, _: &Cx<'_>) -> Result<Vec<ProbeEvent>, Infallible> {
         Ok(vec![ProbeEvent::ProbeAnswered { answer: cmd.answer.clone() }])
     }
-    fn reply((): &(), _: &RecordAnswer) {}
 }
 
 /// A remote system the saga asks.

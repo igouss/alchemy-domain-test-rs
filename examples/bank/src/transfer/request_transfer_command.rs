@@ -54,5 +54,4 @@ impl Handles<RequestTransfer> for Transfer {
             needs_approval: command.amount >= APPROVAL_THRESHOLD,
         }])
     }
-    fn reply(_: &TransferState, _: &RequestTransfer) {}
 }

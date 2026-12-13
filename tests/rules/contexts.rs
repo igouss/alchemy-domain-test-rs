@@ -68,7 +68,6 @@ impl Handles<Sign> for Margins {
         let (signer, branch) = cx.context();
         Ok(vec![Signed { margin: signer.level - branch.asks }])
     }
-    fn reply(_: &Tally, _: &Sign) {}
 }
 
 #[test]

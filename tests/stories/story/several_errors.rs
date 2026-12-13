@@ -34,7 +34,6 @@ impl Handles<RequestCode> for Door {
     fn decide((): &(), command: &RequestCode, _: &Cx<'_>) -> Result<Vec<DoorEvent>, Infallible> {
         Ok(vec![DoorEvent::CodeRequested { code: command.code.clone() }])
     }
-    fn reply((): &(), _: &RequestCode) {}
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
@@ -50,7 +49,6 @@ impl Handles<RecordOutcome> for Door {
     fn decide((): &(), command: &RecordOutcome, _: &Cx<'_>) -> Result<Vec<DoorEvent>, Infallible> {
         Ok(vec![DoorEvent::CodeOutcome { outcome: command.outcome.clone() }])
     }
-    fn reply((): &(), _: &RecordOutcome) {}
 }
 
 /// The keypad's one operation (upstream's `Keypad.setCode`).

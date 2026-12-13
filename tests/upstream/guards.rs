@@ -62,7 +62,6 @@ impl Handles<Copy> for Gap {
     fn decide(gap: &GapState, _: &Copy, _: &Cx<'_>) -> Result<Vec<GapEvent>, Infallible> {
         Ok(vec![GapEvent::Copied { b: gap.a }])
     }
-    fn reply(_: &GapState, _: &Copy) {}
 }
 
 #[derive(Clone, Debug, PartialEq, Symbolic, Message, Command)]
@@ -77,7 +76,6 @@ impl Handles<Lower> for Gap {
     fn decide(_: &GapState, _: &Lower, _: &Cx<'_>) -> Result<Vec<GapEvent>, Infallible> {
         Ok(vec![GapEvent::Lowered])
     }
-    fn reply(_: &GapState, _: &Lower) {}
 }
 
 fn gaps() -> Result<InMemory, DefinitionError> {
@@ -176,7 +174,6 @@ impl Handles<Go> for Deny {
     fn decide(_: &DenyState, _: &Go, _: &Cx<'_>) -> Result<Vec<Went>, Denied> {
         Err(Denied)
     }
-    fn reply(_: &DenyState, _: &Go) {}
 }
 
 /// Mirrors "a command that is never accepted proves nothing".

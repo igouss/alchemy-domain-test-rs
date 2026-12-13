@@ -36,5 +36,4 @@ impl Handles<RefundTransfer> for Account {
             }
         }])
     }
-    fn reply(_: &AccountState, _: &RefundTransfer) {}
 }

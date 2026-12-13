@@ -116,7 +116,6 @@ const ASSUMPTIONS: [&str; 6] = [
 ///         }
 ///         Ok(vec![deposit.amount])
 ///     }
-///     # fn reply(_: &Funds, _: &Deposit) {}
 /// }
 ///
 /// let proof = Prove::new(Wallet).run();
@@ -165,7 +164,6 @@ const ASSUMPTIONS: [&str; 6] = [
 ///         }
 ///         Ok(vec![dial.level + turn.by])
 ///     }
-///     fn reply(_: &Level, _: &Turn) {}
 /// }
 ///
 /// #[story]

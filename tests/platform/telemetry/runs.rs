@@ -155,7 +155,6 @@ impl Handles<Go> for Start {
     fn decide((): &(), _: &Go, _: &Cx<'_>) -> Result<Vec<StartEvent>, Infallible> {
         Ok(vec![StartEvent::Went])
     }
-    fn reply((): &(), _: &Go) {}
 }
 
 /// What the reactions note down.
@@ -183,7 +182,6 @@ impl Handles<Note> for Log {
     fn decide((): &(), note: &Note, _: &Cx<'_>) -> Result<Vec<LogEvent>, Infallible> {
         Ok(vec![LogEvent::Noted(note.0.clone())])
     }
-    fn reply((): &(), _: &Note) {}
 }
 
 /// Notes "first" (or "second") down whenever the start goes.

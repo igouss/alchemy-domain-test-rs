@@ -55,7 +55,6 @@
 //!             Actor::Customer(_) => Err(TellersOnly),
 //!         }
 //!     }
-//!     fn reply((): &(), _: &Close) {}
 //! }
 //!
 //! #[story]

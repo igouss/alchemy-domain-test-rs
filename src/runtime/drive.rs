@@ -281,7 +281,6 @@ mod tests {
         fn decide(_state: &(), _: &Kick, _: &Cx<'_>) -> Result<Vec<SourceEvent>, Infallible> {
             Ok(vec![SourceEvent::Kicked])
         }
-        fn reply(_state: &(), _: &Kick) {}
     }
     #[derive(
         Clone, Debug, PartialEq, alchemy_domain_derive::Message, alchemy_domain_derive::Command,
@@ -298,7 +297,6 @@ mod tests {
         ) -> Result<Vec<RegistryEvent>, Infallible> {
             Ok(vec![RegistryEvent::Put(put.0)])
         }
-        fn reply(_: &Vec<&'static str>, _: &Put) {}
     }
 
     type Log = Rc<RefCell<Vec<String>>>;

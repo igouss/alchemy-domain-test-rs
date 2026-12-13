@@ -43,5 +43,4 @@ impl Handles<Register> for Customer {
     ) -> Result<Vec<CustomerEvent>, Infallible> {
         Ok(vec![CustomerEvent::Registered { name: command.name.clone() }])
     }
-    fn reply(_: &CustomerState, _: &Register) {}
 }

@@ -52,7 +52,6 @@ impl Handles<Turn> for Dial {
     fn decide(_: &DialState, command: &Turn, _: &Cx<'_>) -> Result<Vec<Turned>, Infallible> {
         Ok(vec![Turned { level: command.level }])
     }
-    fn reply(_: &DialState, _: &Turn) {}
 }
 
 #[test]
@@ -113,7 +112,6 @@ impl Handles<Fill> for Gauge {
     fn decide(_: &GaugeState, _: &Fill, _: &Cx<'_>) -> Result<Vec<Turned>, Infallible> {
         Ok(vec![Turned { level: Int::new(5) }])
     }
-    fn reply(_: &GaugeState, _: &Fill) {}
 }
 
 #[test]

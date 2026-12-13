@@ -43,5 +43,4 @@ impl Handles<ChangeOwner> for Account {
             by: by.clone(),
         }])
     }
-    fn reply(_: &AccountState, _: &ChangeOwner) {}
 }

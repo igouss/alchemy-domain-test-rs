@@ -81,7 +81,6 @@ impl Handles<Wrap> for Gadgets {
     fn decide(_: &Gadget, c: &Wrap, _: &Cx<'_>) -> Result<Vec<Gadget>, &'static str> {
         Ok(vec![Gadget::Wrapped(c.wrapped.clone(), Marker)])
     }
-    fn reply(_: &Gadget, _: &Wrap) {}
 }
 
 /// Wraps any level: `Levels` is violated.
@@ -97,7 +96,6 @@ impl Handles<WrapAny> for Gadgets {
     fn decide(_: &Gadget, c: &WrapAny, _: &Cx<'_>) -> Result<Vec<Gadget>, &'static str> {
         Ok(vec![Gadget::Wrapped(Wrapped(Int::ZERO, c.level), Marker)])
     }
-    fn reply(_: &Gadget, _: &WrapAny) {}
 }
 
 /// Turns any gadget on, with its pair swapped when it is not in order.
@@ -126,7 +124,6 @@ impl Handles<TurnOn> for Gadgets {
         };
         Ok(vec![Gadget::On { level, label: String::new(), pair, seen: BTreeMap::new() }])
     }
-    fn reply(_: &Gadget, _: &TurnOn) {}
 }
 
 #[test]

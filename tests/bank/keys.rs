@@ -48,7 +48,6 @@ impl Handles<BookTour> for Tour {
     fn decide((): &(), cmd: &BookTour, _: &Cx<'_>) -> Result<Vec<TourEvent>, Infallible> {
         Ok(vec![TourEvent::TourBooked { org_id: cmd.org_id.clone(), unit: cmd.unit.clone() }])
     }
-    fn reply((): &(), _: &BookTour) {}
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
@@ -63,7 +62,6 @@ impl Handles<CancelTour> for Tour {
     fn decide((): &(), cmd: &CancelTour, _: &Cx<'_>) -> Result<Vec<TourEvent>, Infallible> {
         Ok(vec![TourEvent::TourCancelled { org_id: cmd.org_id.clone() }])
     }
-    fn reply((): &(), _: &CancelTour) {}
 }
 
 /// An org's open tours, each with its unit, in the order they were booked.
@@ -184,7 +182,6 @@ impl Handles<Note> for Board {
     fn decide(_: &Notes, cmd: &Note, _: &Cx<'_>) -> Result<Vec<BoardEvent>, Infallible> {
         Ok(vec![BoardEvent::Noted { tour: cmd.tour.clone() }])
     }
-    fn reply(_: &Notes, _: &Note) {}
 }
 
 /// Runs in each org's order: a policy keyed by the org id.

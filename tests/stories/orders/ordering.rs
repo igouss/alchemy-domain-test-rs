@@ -60,7 +60,6 @@ impl Handles<Write> for Registry {
     ) -> Result<Vec<RegistryEvent>, Infallible> {
         Ok(vec![command.event.clone()])
     }
-    fn reply(_: &Vec<String>, _: &Write) {}
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
@@ -73,7 +72,6 @@ impl Handles<Count> for Registry {
     fn decide(seen: &Vec<String>, _: &Count, _: &Cx<'_>) -> Result<Vec<RegistryEvent>, Infallible> {
         Ok(vec![RegistryEvent::Counted { seen: seen.len() }])
     }
-    fn reply(_: &Vec<String>, _: &Count) {}
 }
 
 /// Records, admits and records again, in one decision.
@@ -87,7 +85,6 @@ impl Handles<Batch> for Registry {
     fn decide(_: &Vec<String>, _: &Batch, _: &Cx<'_>) -> Result<Vec<RegistryEvent>, Infallible> {
         Ok(vec![recorded("b"), admitted("b"), recorded("b")])
     }
-    fn reply(_: &Vec<String>, _: &Batch) {}
 }
 
 #[derive(Policy)]

@@ -31,7 +31,6 @@ impl Handles<Overdraw> for Overdrafts {
         }
         Ok(vec![LedgerEvent::Moved { balance: s.balance - c.amount }])
     }
-    fn reply(_: &LedgerState, _: &Overdraw) {}
 }
 
 #[test]

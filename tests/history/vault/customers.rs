@@ -52,7 +52,6 @@ impl Handles<Register> for Customer {
     ) -> Result<Vec<CustomerEvent>, Infallible> {
         Ok(vec![CustomerEvent::Registered { name: command.name.clone() }])
     }
-    fn reply(_: &CustomerState, _: &Register) {}
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
@@ -72,7 +71,6 @@ impl Handles<Rename> for Customer {
     ) -> Result<Vec<CustomerEvent>, Infallible> {
         Ok(vec![CustomerEvent::Renamed { name: command.name.clone() }])
     }
-    fn reply(_: &CustomerState, _: &Rename) {}
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Message)]

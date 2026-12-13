@@ -4,7 +4,7 @@
 use alchemy_domain_test::aggregate::Refused;
 use alchemy_domain_test::{
     Aggregate, Block, Command, Cx, Effects, Envelope, Handles, InMemory, Int, Message, Model,
-    Policy, Reacts, Story, Trigger, story,
+    Policy, Reacts, Replies, Story, Trigger, story,
 };
 use std::convert::Infallible;
 
@@ -44,6 +44,9 @@ impl Handles<Add> for Counter {
             version: cx.version().map_or(-1, Int::get),
         }])
     }
+}
+
+impl Replies<Add> for Counter {
     fn reply(total: &i64, _: &Add) -> i64 {
         *total
     }

@@ -61,7 +61,6 @@ impl Handles<SetAddress> for Lax {
         }
         Ok(vec![ContactEvent::AddressSet { address: command.address.clone() }])
     }
-    fn reply(_: &Contact, _: &SetAddress) {}
 }
 
 /// The text after `field: ` in `text`, up to the closing quote.

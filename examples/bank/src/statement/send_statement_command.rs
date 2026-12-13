@@ -24,5 +24,4 @@ impl Handles<SendStatement> for StatementMailing {
             StatementState::None | StatementState::Sent => vec![],
         })
     }
-    fn reply(_: &StatementState, _: &SendStatement) {}
 }

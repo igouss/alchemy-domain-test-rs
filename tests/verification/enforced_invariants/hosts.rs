@@ -137,7 +137,6 @@ impl Handles<Tick> for Tally {
     fn decide(_: &Balance, _: &Tick, _: &Cx<'_>) -> Result<Vec<PurseEvent>, Infallible> {
         Ok(vec![PurseEvent::Filled { amount: 1 }])
     }
-    fn reply(_: &Balance, _: &Tick) {}
 }
 
 fn folds_of_one_send(host: &Host) -> usize {

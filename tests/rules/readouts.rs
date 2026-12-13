@@ -35,7 +35,6 @@ impl Handles<Iso> for Printed {
     fn decide(_: &Tally, _: &Iso, cx: &Cx<'_>) -> Result<Vec<Int>, Infallible> {
         Ok(vec![Int::new(i64::from(cx.now().to_iso().is_empty()))])
     }
-    fn reply(_: &Tally, _: &Iso) {}
 }
 
 /// Records whether the clock prints as nothing.
@@ -49,7 +48,6 @@ impl Handles<Shown> for Printed {
     fn decide(_: &Tally, _: &Shown, cx: &Cx<'_>) -> Result<Vec<Int>, Infallible> {
         Ok(vec![Int::new(i64::from(format!("{}", cx.now()).is_empty()))])
     }
-    fn reply(_: &Tally, _: &Shown) {}
 }
 
 #[test]

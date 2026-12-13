@@ -46,7 +46,6 @@ impl Handles<Open> for Desk {
     fn decide(_: &bool, _: &Open, _: &Cx<'_>) -> Result<Vec<DeskEvent>, Infallible> {
         Ok(vec![DeskEvent::Opened])
     }
-    fn reply(_: &bool, _: &Open) {}
 }
 
 /// One book every desk notes its opening in.
@@ -74,7 +73,6 @@ impl Handles<Note> for Book {
     fn decide((): &(), note: &Note, _: &Cx<'_>) -> Result<Vec<BookEvent>, Infallible> {
         Ok(vec![BookEvent::Noted { by: note.by.clone() }])
     }
-    fn reply((): &(), _: &Note) {}
 }
 
 /// Two policies note each opening: two writers to one stream, so a story

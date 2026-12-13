@@ -1,0 +1,2 @@
+error[E0277]: `Add` declares no reply: nothing gives it
+note: a command declares its reply in `#[command(reply = ..)]`

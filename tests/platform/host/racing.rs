@@ -73,7 +73,6 @@ impl Handles<StartRace> for Race {
     fn decide((): &(), _: &StartRace, _: &Cx<'_>) -> Result<Vec<RaceEvent>, Infallible> {
         Ok(vec![RaceEvent::Started])
     }
-    fn reply((): &(), _: &StartRace) {}
 }
 
 /// Registers eight customers under the username "sam", all at once.

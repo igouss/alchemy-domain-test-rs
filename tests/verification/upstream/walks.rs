@@ -48,7 +48,6 @@ impl Handles<Climb> for Climber {
     fn decide(_: &Rung, _: &Climb, _: &Cx<'_>) -> Result<Vec<ClimberEvent>, Infallible> {
         Ok(vec![ClimberEvent::Climbed])
     }
-    fn reply(_: &Rung, _: &Climb) {}
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
@@ -63,7 +62,6 @@ impl Handles<Rest> for Climber {
     fn decide(_: &Rung, _: &Rest, _: &Cx<'_>) -> Result<Vec<ClimberEvent>, Infallible> {
         Ok(vec![ClimberEvent::Rested])
     }
-    fn reply(_: &Rung, _: &Rest) {}
 }
 
 /// The rung the ladder ends at.
@@ -168,7 +166,6 @@ impl Handles<Go> for Start {
     fn decide((): &(), _: &Go, _: &Cx<'_>) -> Result<Vec<StartEvent>, Infallible> {
         Ok(vec![StartEvent::Went])
     }
-    fn reply((): &(), _: &Go) {}
 }
 
 /// A door: once it is closed, a knock is refused.
@@ -200,7 +197,6 @@ impl Handles<Close> for Door {
     fn decide(_: &bool, _: &Close, _: &Cx<'_>) -> Result<Vec<DoorEvent>, Infallible> {
         Ok(vec![DoorEvent::Closed])
     }
-    fn reply(_: &bool, _: &Close) {}
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
@@ -217,7 +213,6 @@ impl Handles<Knock> for Door {
     fn decide(closed: &bool, _: &Knock, _: &Cx<'_>) -> Result<Vec<DoorEvent>, Shut> {
         if *closed { Err(Shut) } else { Ok(vec![DoorEvent::Knocked]) }
     }
-    fn reply(_: &bool, _: &Knock) {}
 }
 
 #[derive(Debug, Default, Policy)]

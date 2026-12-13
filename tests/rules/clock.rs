@@ -47,7 +47,6 @@ impl Handles<Stamp> for Stamped {
     fn decide(_: &Tally, _: &Stamp, cx: &Cx<'_>) -> Result<Vec<Int>, Infallible> {
         Ok(vec![Int::new(i64::from(cx.now() >= NEW_YEAR))])
     }
-    fn reply(_: &Tally, _: &Stamp) {}
 }
 
 /// Keeps what it records only once the year has turned.
@@ -78,7 +77,6 @@ impl Handles<Note> for Dated {
     fn decide(_: &Tally, command: &Note, _: &Cx<'_>) -> Result<Vec<Int>, Infallible> {
         Ok(if command.amount >= 0 { vec![command.amount] } else { Vec::new() })
     }
-    fn reply(_: &Tally, _: &Note) {}
 }
 
 /// Reads the clock out as an `i64`.
@@ -92,7 +90,6 @@ impl Handles<Millis> for Dated {
     fn decide(_: &Tally, _: &Millis, cx: &Cx<'_>) -> Result<Vec<Int>, Infallible> {
         Ok(vec![Int::new(cx.now().millis() % 2)])
     }
-    fn reply(_: &Tally, _: &Millis) {}
 }
 
 #[test]
@@ -176,7 +173,6 @@ impl Handles<Accept> for Offers {
         }
         Ok(vec![OfferEvent::Accepted { deadline: command.deadline }])
     }
-    fn reply(_: &Offer, _: &Accept) {}
 }
 
 /// Accepts whenever it is sent: past the deadline too.
@@ -192,7 +188,6 @@ impl Handles<AcceptLate> for Offers {
     fn decide(_: &Offer, command: &AcceptLate, _: &Cx<'_>) -> Result<Vec<OfferEvent>, Infallible> {
         Ok(vec![OfferEvent::Accepted { deadline: command.deadline }])
     }
-    fn reply(_: &Offer, _: &AcceptLate) {}
 }
 
 #[test]
@@ -299,7 +294,6 @@ impl Handles<Early> for Seasons {
     fn decide(_: &Tally, _: &Early, cx: &Cx<'_>) -> Result<Vec<Int>, Infallible> {
         Ok(vec![if cx.now() < NEW_YEAR { Int::new(-1) } else { Int::new(1) }])
     }
-    fn reply(_: &Tally, _: &Early) {}
 }
 
 #[test]
@@ -402,7 +396,6 @@ impl Handles<Late> for Futures {
     fn decide(_: &Tally, _: &Late, cx: &Cx<'_>) -> Result<Vec<Int>, Infallible> {
         Ok(vec![if cx.now() >= LATER { Int::new(-1) } else { Int::new(1) }])
     }
-    fn reply(_: &Tally, _: &Late) {}
 }
 
 #[test]

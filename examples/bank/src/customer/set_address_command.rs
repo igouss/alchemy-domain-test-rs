@@ -37,5 +37,4 @@ impl Handles<SetAddress> for ContactDetails {
         }
         Ok(vec![ContactEvent::AddressSet { address: command.address.clone() }])
     }
-    fn reply(_: &Contact, _: &SetAddress) {}
 }

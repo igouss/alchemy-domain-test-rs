@@ -103,7 +103,6 @@ impl Decision for Join {
         seat.record(SeatEvent::SeatTaken { member: member_id });
         Ok(())
     }
-    fn reply(_: &Self::Reads, _: &JoinClub) {}
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
@@ -135,7 +134,6 @@ impl Decision for Leave {
         seat.record(SeatEvent::SeatFreed);
         Ok(())
     }
-    fn reply(_: &Self::Reads, _: &LeaveClub) {}
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
@@ -160,7 +158,6 @@ impl Decision for Clear {
         seat.record(SeatEvent::SeatFreed);
         Ok(())
     }
-    fn reply(_: &Slot<Seat>, _: &ClearSeat) {}
 }
 
 /// Whether a member who holds a seat is the one in it: upstream's

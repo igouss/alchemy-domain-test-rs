@@ -186,8 +186,8 @@ pub alchemy_domain_test::verify::Unproved::ReadByDecision::decision: alloc::stri
 pub alchemy_domain_test::verify::Unproved::Verdict
 pub alchemy_domain_test::verify::Unproved::Verdict::command: &'static str
 pub alchemy_domain_test::verify::Unproved::Verdict::verdict: alchemy_domain_test::prove::Verdict
-pub fn alchemy_domain_test::verify::Report::proofs(&self) -> &[alchemy_domain_test::prove::Proof]
 impl alchemy_domain_test::verify::Report
+pub fn alchemy_domain_test::verify::Report::proofs(&self) -> &[alchemy_domain_test::prove::Proof]
 pub fn alchemy_domain_test::Verify::deaths(self, alchemy_domain_test::verify::Deaths) -> Self
 pub fn alchemy_domain_test::Verify::prove<A: alchemy_domain_test::Aggregate>(self, alchemy_domain_test::prove::Prove<A>) -> Self where <A as alchemy_domain_test::Aggregate>::State: alchemy_domain_test::Symbolic, <A as alchemy_domain_test::Aggregate>::Commands: alchemy_domain_test::prove::prover::commands::SymbolicCommands<A>
 impl alchemy_domain_test::Verify

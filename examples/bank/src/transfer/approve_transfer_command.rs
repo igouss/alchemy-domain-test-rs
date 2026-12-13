@@ -43,5 +43,4 @@ impl Handles<ApproveTransfer> for Transfer {
             approved_by: approved_by.clone(),
         }])
     }
-    fn reply(_: &TransferState, _: &ApproveTransfer) {}
 }

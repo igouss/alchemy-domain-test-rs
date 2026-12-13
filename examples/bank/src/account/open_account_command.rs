@@ -44,5 +44,4 @@ impl Handles<OpenAccount> for Account {
             tax_id: command.tax_id.clone(),
         }])
     }
-    fn reply(_: &AccountState, _: &OpenAccount) {}
 }

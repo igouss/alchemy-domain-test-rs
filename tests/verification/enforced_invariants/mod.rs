@@ -61,7 +61,6 @@ impl Handles<Fill> for Purse {
     fn decide(_: &Balance, command: &Fill, _: &Cx<'_>) -> Result<Vec<PurseEvent>, Infallible> {
         Ok(vec![PurseEvent::Filled { amount: command.amount }])
     }
-    fn reply(_: &Balance, _: &Fill) {}
 }
 
 /// Spends what it is told to, whatever the purse holds.
@@ -78,7 +77,6 @@ impl Handles<Spend> for Purse {
     fn decide(_: &Balance, command: &Spend, _: &Cx<'_>) -> Result<Vec<PurseEvent>, Infallible> {
         Ok(vec![PurseEvent::Spent { amount: command.amount }])
     }
-    fn reply(_: &Balance, _: &Spend) {}
 }
 
 /// Moves money from one purse to another, whatever the first holds.
@@ -107,7 +105,6 @@ impl Decision for Move {
         to.record(PurseEvent::MovedIn { from: command.from.clone(), amount: command.amount });
         Ok(())
     }
-    fn reply(_: &Self::Reads, _: &MoveMoney) {}
 }
 
 #[derive(Clone, Debug, PartialEq, Message)]
@@ -139,7 +136,6 @@ impl Handles<PlaceOrder> for Order {
     fn decide((): &(), command: &PlaceOrder, _: &Cx<'_>) -> Result<Vec<OrderEvent>, Infallible> {
         Ok(vec![OrderEvent::OrderPlaced { purse: command.purse.clone(), price: command.price }])
     }
-    fn reply((): &(), _: &PlaceOrder) {}
 }
 
 /// Whenever an order is placed, spend its price from its purse.

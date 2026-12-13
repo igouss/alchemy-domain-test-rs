@@ -43,7 +43,6 @@ impl Handles<Deposit> for Account {
     fn decide((): &(), cmd: &Deposit, _: &Cx<'_>) -> Result<Vec<AccountEvent>, Infallible> {
         Ok(vec![AccountEvent::Deposited { note: cmd.note.clone() }])
     }
-    fn reply((): &(), _: &Deposit) {}
 }
 
 /// Mirrors each deposit to a-1 on `mirror`, noting the trigger's command

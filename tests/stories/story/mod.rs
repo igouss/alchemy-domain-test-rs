@@ -17,7 +17,7 @@ use alchemy_domain_test::saga::Operation;
 use alchemy_domain_test::view::{Emitted, To};
 use alchemy_domain_test::{
     Aggregate, Block, Command, Cx, Effects, Envelope, Fold, Folds, Handles, InMemory, Message,
-    Model, Policy, Reacts, RequestContext, Trigger, View,
+    Model, Policy, Reacts, Replies, RequestContext, Trigger, View,
 };
 use std::convert::Infallible;
 use std::time::Duration;
@@ -85,6 +85,9 @@ impl Handles<Increment> for Counter {
         }
         Ok(vec![CounterEvent::Incremented { by: command.by, total: counter.total + command.by }])
     }
+}
+
+impl Replies<Increment> for Counter {
     fn reply(counter: &CounterState, _: &Increment) -> Total {
         Total { total: counter.total }
     }
@@ -106,7 +109,6 @@ impl Handles<Cap> for Counter {
     ) -> Result<Vec<CounterEvent>, Infallible> {
         Ok(if counter.capped { vec![] } else { vec![CounterEvent::Capped] })
     }
-    fn reply(_: &CounterState, _: &Cap) {}
 }
 
 /// Who is operating a counter: provided as a session middleware would, read by `decide`.
@@ -138,6 +140,9 @@ impl Handles<ResetCounter> for Counter {
             _ => Err(NotAnOperator),
         }
     }
+}
+
+impl Replies<ResetCounter> for Counter {
     fn reply(counter: &CounterState, _: &ResetCounter) -> Total {
         Total { total: counter.total }
     }
@@ -160,7 +165,6 @@ impl Handles<Remind> for Counter {
     ) -> Result<Vec<CounterEvent>, Infallible> {
         Ok(if counter.capped { vec![CounterEvent::Reminded] } else { vec![] })
     }
-    fn reply(_: &CounterState, _: &Remind) {}
 }
 
 #[derive(Debug, View)]
@@ -230,7 +234,6 @@ impl Handles<MakeMove> for Move {
         let MakeMove { from, to, amount, .. } = command.clone();
         Ok(vec![MoveEvent::Moved { from, to, amount }])
     }
-    fn reply((): &(), _: &MakeMove) {}
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Message)]

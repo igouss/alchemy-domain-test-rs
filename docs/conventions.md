@@ -17,7 +17,7 @@ How to lay out a domain crate. The example domains follow them: `examples/bank` 
   aggregate, so they live there and not with the command that records them. Where every variant would repeat the
   enum's name (`TrialEvent::TrialStarted`), the variants drop it and keep it as their tag:
   `#[message(tag = "TrialStarted")] Started`. <!-- test: tests/stories/messages.rs::a_tag_given_apart_from_the_name_is_the_tag_and_variants_name_the_variant -->
-- A command file holds the command, its `Handles` impl, and the rejections and reply only it returns; one several
+- A command file holds the command, its `Handles` impl (and `Replies` impl, for a reply), and the rejections and reply only it returns; one several
   commands share gets its own file. An external file holds the operations of one system with their outputs and
   errors; a saga file the saga, its input, its rejection and the signals it waits on. A decision is named after
   its command. <!-- test: tests/verification/decisions/definition.rs::a_command_has_one_decider -->

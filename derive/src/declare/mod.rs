@@ -111,12 +111,12 @@ struct Listed {
 }
 
 /// The type given to `key`, refused where it writes out the default: a
-/// `context = ()` or a `rejection = Infallible`, so a guard spelled as the
-/// default is not read as a different one.
+/// `context = ()`, a `reply = ()` or a `rejection = Infallible`, so a guard
+/// spelled as the default is not read as a different one.
 fn typed(key: &str, ty: Type) -> Result<Type> {
     match key {
-        "context" if matches!(&ty, Type::Tuple(unit) if unit.elems.is_empty()) => {
-            Err(Error::new_spanned(ty, "`context = ()` is the default: omit it"))
+        "context" | "reply" if matches!(&ty, Type::Tuple(unit) if unit.elems.is_empty()) => {
+            Err(Error::new_spanned(ty, format!("`{key} = ()` is the default: omit it")))
         }
         "rejection" if is_infallible(&ty) => {
             Err(Error::new_spanned(ty, "`rejection = Infallible` is the default: omit it"))

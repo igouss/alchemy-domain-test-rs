@@ -5,7 +5,7 @@ use super::{Customer, Registration};
 use crate::transfers::{
     Account, AccountEvent, Balance, Deposit, InsufficientFunds, Transfer, TransferMoney, transfer,
 };
-use alchemy_domain_test::decision::{Decision, Slot};
+use alchemy_domain_test::decision::{Decision, DecisionReplies, Slot};
 use alchemy_domain_test::model::{
     BlockKind, BlockRef, DefinitionProblem, ModelBuilder, NotInModel, OnAggregate,
 };
@@ -26,7 +26,6 @@ impl Decision for DepositTwice {
         account.record(AccountEvent::Deposited { amount: cmd.amount });
         Ok(())
     }
-    fn reply(_: &Self::Reads, _: &Deposit) {}
 }
 
 /// Another decision of the command `Transfer` decides.
@@ -41,6 +40,9 @@ impl Decision for TransferAgain {
     fn decide(_: &mut Self::Reads, _: &TransferMoney, _: &Cx<'_>) -> Result<(), InsufficientFunds> {
         Ok(())
     }
+}
+
+impl DecisionReplies for TransferAgain {
     fn reply(from: &Self::Reads, _: &TransferMoney) -> Balance {
         from.state().clone()
     }
@@ -122,7 +124,6 @@ impl Handles<Deposit> for Twins {
     fn decide(_: &Balance, _: &Deposit, _: &Cx<'_>) -> Result<Vec<AccountEvent>, Infallible> {
         Ok(Vec::new())
     }
-    fn reply(_: &Balance, _: &Deposit) {}
 }
 
 #[test]

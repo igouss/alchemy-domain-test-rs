@@ -49,7 +49,6 @@ impl Handles<Turn> for Dial {
         }
         Ok(vec![s.level + c.by])
     }
-    fn reply(_: &DialState, _: &Turn) {}
 }
 
 /// Doubles a level up to 600: past 1000 from 501, which no sequence of turns reaches.
@@ -67,7 +66,6 @@ impl Handles<Double> for Dial {
         }
         Ok(vec![s.level * 2])
     }
-    fn reply(_: &DialState, _: &Double) {}
 }
 
 #[test]

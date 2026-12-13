@@ -52,6 +52,12 @@ impl Report {
         &self.rules
     }
 
+    /// Each breach found: each rule's in [`rules`](Self::rules)' order, then the one that
+    /// [`stopped`](Self::stopped) the search. See [the crate's example](crate#examples).
+    pub fn breaches(&self) -> impl Iterator<Item = &Breach> {
+        self.rules.iter().chain(&self.stopped).filter_map(Rule::breach)
+    }
+
     /// The rule of that id.
     #[must_use]
     pub fn rule(&self, id: &RuleId) -> Option<&Rule> {

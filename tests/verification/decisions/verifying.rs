@@ -128,7 +128,6 @@ impl Decision for Fee {
         to.record(PurseEvent::Got { amount: cmd.amount });
         Ok(())
     }
-    fn reply(_: &Self::Reads, _: &PayWithFee) {}
     fn transitions() -> Vec<DecisionTransition<Self>> {
         vec![DecisionTransition::new(
             "MoneyIsConserved",
@@ -200,7 +199,6 @@ impl Decision for Paying {
         to.record(PurseEvent::Got { amount: cmd.amount });
         Ok(())
     }
-    fn reply(_: &Self::Reads, _: &PayFor) {}
     fn transitions() -> Vec<DecisionTransition<Self>> {
         vec![DecisionTransition::new(
             "EachStepIsWhatItSays",
@@ -271,7 +269,6 @@ impl Decision for Taking {
         till.record(PurseEvent::Paid { amount: cmd.amount });
         Ok(())
     }
-    fn reply(_: &Self::Reads, _: &Take) {}
 }
 
 #[test]
@@ -319,7 +316,6 @@ impl Handles<Drop> for Jar {
     fn decide(_: &i64, _: &Drop, _: &Cx<'_>) -> Result<Vec<PurseEvent>, Infallible> {
         Ok(vec![PurseEvent::Got { amount: 1 }])
     }
-    fn reply(_: &i64, _: &Drop) {}
 }
 
 #[derive(Clone, Debug, PartialEq, Message, Command)]
@@ -334,7 +330,6 @@ impl Handles<Pour> for Jar {
     fn decide(_: &i64, _: &Pour, _: &Cx<'_>) -> Result<Vec<PurseEvent>, Infallible> {
         Ok(vec![PurseEvent::Got { amount: 1 }, PurseEvent::Got { amount: 1 }])
     }
-    fn reply(_: &i64, _: &Pour) {}
 }
 
 #[test]
