@@ -15,6 +15,7 @@ use super::{Host, HostError};
 /// saga and the key it runs under. Starting it again names the same run.
 /// See [the module's example](crate::host#examples).
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct SagaExecution {
     /// The saga the run is of, by its name.
     pub saga: Name,

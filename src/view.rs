@@ -195,6 +195,7 @@ impl From<&str> for To {
 /// emitted it: what a rule reads with
 /// [`World::emitted`](crate::model::World::emitted). See [the module's
 /// example](crate::view#examples).
+#[non_exhaustive]
 pub struct Emission<V: View> {
     /// The event the key emitted.
     pub event: V::Event,

@@ -12,6 +12,7 @@ use std::any::TypeId;
 /// One instance a typed relation is given.
 /// See [the module's example](crate::model#examples).
 #[derive(Debug)]
+#[non_exhaustive]
 pub struct Instance<'a, A: Aggregate> {
     /// Which instance: `A::at(id)`.
     pub at: Ref<A>,

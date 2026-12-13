@@ -27,8 +27,8 @@
 //!     let deposit = DepositMoney { account_id: "a-1", amount: 100 };
 //!     let receipt: Receipt<Balance> =
 //!         host.send_with(deposit.clone(), SendOptions::id("deposit-1")).unwrap();
-//!     let Commit { stream, version } = &receipt.commits[0];
-//!     assert_eq!((stream.to_string(), *version), ("Account/a-1".to_string(), 2));
+//!     let commit: &Commit = &receipt.commits[0];
+//!     assert_eq!((commit.stream.to_string(), commit.version), ("Account/a-1".to_string(), 2));
 //!     assert_eq!(receipt.reply, Balance { balance: 100 });
 //!     // Sent again under its id, it is answered its first receipt, and not applied again.
 //!     let again = host.send_with(deposit, SendOptions::id("deposit-1")).unwrap();
@@ -36,7 +36,7 @@
 //!     // Another command under that id is not applied either.
 //!     let withdraw = WithdrawMoney { account_id: "a-1", amount: 30 };
 //!     let reused = host.send_with(withdraw.clone(), SendOptions::id("deposit-1"));
-//!     assert!(matches!(reused, Err(HostError::CommandIdReused(CommandIdReused { command_id }))
+//!     assert!(matches!(reused, Err(HostError::CommandIdReused(CommandIdReused { command_id, .. }))
 //!         if command_id == "deposit-1"));
 //!     // A caller provides its own services over the host's: Ann does not own the account.
 //!     let ann = Caller::new().provide(CurrentActor::Customer("ann"));

@@ -4,6 +4,7 @@ use crate::Timestamp;
 /// (Aggregate.ts). An aggregate's `evolve` is given one, as in [the crate's
 /// example](crate#examples).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Envelope<'a> {
     /// The instance that committed it.
     pub id: &'a str,

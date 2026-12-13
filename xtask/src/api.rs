@@ -3,6 +3,7 @@
 //! `xtask/public-api/`, their sizes pinned in `xtask/expected.toml`: a change to the API is a
 //! change to its snapshot and to its pins, in the same commit.
 
+mod growth;
 mod homes;
 
 use crate::expected::{self, Expected};
@@ -118,9 +119,11 @@ pub(crate) fn check() -> Fallible<Outcome> {
     let expected = Expected::read()?;
     let mut found = Found::new();
     let mut sizes = Vec::new();
+    let mut every = String::new();
     for krate in &CRATES {
         for (name, now, size) in listings(krate, &mut found)? {
             found.extend(difference(&name, &now)?);
+            every.push_str(&now);
             for (key, what, count) in size.numbers() {
                 let pinned = expected.count(&["public-api", &name, key])?;
                 if i64::try_from(count)? != pinned {
@@ -135,6 +138,7 @@ pub(crate) fn check() -> Fallible<Outcome> {
             sizes.push(format!("{name} {size}"));
         }
     }
+    growth::check(&every, &mut found)?;
     let verdict =
         if found.is_empty() { "as pinned".to_string() } else { format!("{} found", found.len()) };
     let mut outcome =

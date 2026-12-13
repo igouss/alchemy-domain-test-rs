@@ -363,6 +363,7 @@ impl From<Duration> for Due {
 /// What scheduling a command returns (upstream's `ScheduleReceipt`).
 /// See [the module's example](crate::effects#examples).
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ScheduleReceipt {
     /// The id given in [`Due::id`], or the one derived for the command.
     pub command_id: String,
@@ -374,6 +375,7 @@ pub struct ScheduleReceipt {
 /// `AlreadyCancelled` and `NotScheduled`, Aggregate.ts). See [the module's
 /// example](crate::effects#examples) of a schedule.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum UnscheduleError {
     /// The command ran first: a deadline that fired before it was cancelled.
     AlreadyExecuted {

@@ -81,6 +81,7 @@ struct Recording {
 /// A span as a [`Recorder`] holds it.
 /// See [`Recorder`'s example](crate::telemetry::Recorder#examples).
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct RecordedSpan {
     /// What it stands for, as upstream names it: `Domain.decide Wallet.Debit`.
     pub name: SpanName,
@@ -120,6 +121,7 @@ impl RecordedSpan {
 /// An event a span recorded: a committed event, by its tag.
 /// See [`Recorder`'s example](crate::telemetry::Recorder#examples).
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct SpanEvent {
     /// The committed event's tag.
     pub name: String,
@@ -147,6 +149,7 @@ pub enum SpanStatus {
 /// Not exactly one span of a name.
 /// See [`Recorder`'s example](crate::telemetry::Recorder#examples).
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct NotOne {
     /// The span name asked for: `Domain.decide Wallet.Debit`.
     pub name: String,

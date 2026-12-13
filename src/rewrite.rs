@@ -252,6 +252,7 @@ pub struct RewriteReceipt {
 /// so nothing was changed (upstream's `InvariantBroken`).
 /// See [the module's example](crate::rewrite#examples).
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct InvariantBroken {
     /// The aggregate's name: `Account` of `Account/a-1`.
     pub aggregate: String,

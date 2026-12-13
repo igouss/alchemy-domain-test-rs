@@ -43,16 +43,17 @@ fn a_projection_batch_links_to_the_commits_it_handles() {
 
     assert_eq!((batch.kind, parent(&batch)), (SpanKind::Consumer, None));
     assert_ne!(batch.context.trace_id, deposit.context.trace_id);
+    let [Link { context, attributes, .. }] = batch.links.as_slice() else {
+        panic!("one link: {:?}", batch.links);
+    };
+    assert_eq!(*context, deposit.context);
     assert_eq!(
-        batch.links,
-        vec![Link {
-            context: deposit.context.clone(),
-            attributes: vec![
-                (DomainAttribute::CorrelationId.into(), "story:3"),
-                (DomainAttribute::Stream.into(), "Account/a-1"),
-                (DomainAttribute::Seq.into(), 3_i64.into()),
-            ],
-        }]
+        *attributes,
+        vec![
+            (DomainAttribute::CorrelationId.into(), "story:3".into()),
+            (DomainAttribute::Stream.into(), "Account/a-1".into()),
+            (DomainAttribute::Seq.into(), 3_i64.into()),
+        ]
     );
     assert_eq!(batch.attribute(DomainAttribute::Batch), Some(&1));
     assert_eq!(batch.attribute(DomainAttribute::Key), Some(&"a-1"));

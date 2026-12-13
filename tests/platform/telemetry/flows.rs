@@ -126,14 +126,9 @@ fn a_decide_span_carries_upstreams_attributes_and_an_event_per_event() {
     let (SpanStatus::Ended { at, .. }, [event]) = (&freeze.status, freeze.events.as_slice()) else {
         panic!("one event on an ended span: {freeze:?}");
     };
-    assert_eq!(
-        event,
-        &SpanEvent {
-            name: "AccountFrozen",
-            at: *at,
-            attributes: vec![(DomainAttribute::Seq.into(), 4_i64.into())],
-        }
-    );
+    let SpanEvent { name, at: when, attributes, .. } = event;
+    assert_eq!((name.as_str(), when), ("AccountFrozen", at));
+    assert_eq!(*attributes, vec![(DomainAttribute::Seq.into(), 4_i64.into())]);
 }
 
 /// Upstream: Telemetry.test.ts.

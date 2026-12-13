@@ -54,7 +54,8 @@ fn schedule_returns_the_command_id_and_when_it_is_due_to_cancel_it_by() {
     host.unschedule(&Account::at("a-9"), &receipt.command_id).unwrap();
     let at = Timestamp::parse("2030-01-01T00:00:00Z").unwrap();
     let fixed = host.schedule(Deposit { id: "a-9", amount: 1 }, Due::at(at).id("x")).unwrap();
-    assert_eq!(fixed, ScheduleReceipt { command_id: "x", at });
+    let ScheduleReceipt { command_id, at: due, .. } = fixed;
+    assert_eq!((command_id.as_str(), due), ("x", at));
 }
 
 /// Upstream: Schedule.test.ts "a schedule's id is its own: a command sent under the same id doesn't stop it"

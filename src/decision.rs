@@ -161,6 +161,7 @@ pub trait Decision: 'static {
 /// A rule every step of a decision keeps, written with [`rule!`](crate::rule): see
 /// [`Decision::transitions`]. See [the module's example](crate::decision#examples).
 #[derive(Debug)]
+#[non_exhaustive]
 pub struct DecisionTransition<D: Decision> {
     /// How a report names the rule when a step breaks it.
     pub name: &'static str,

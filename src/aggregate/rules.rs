@@ -11,6 +11,7 @@ use std::fmt;
 /// A rule every state of an aggregate keeps, written with [`rule!`](crate::rule),
 /// as in [the crate's example](crate#examples).
 #[derive(Debug)]
+#[non_exhaustive]
 pub struct Invariant<S> {
     /// How a report names the rule when a state breaks it: `NeverOverdrawn`.
     pub name: &'static str,
@@ -48,6 +49,7 @@ impl<S> Invariant<S> {
 /// );
 /// # assert_eq!(rule.name, "MoneyLeavesOnlyByWithdrawal");
 /// ```
+#[non_exhaustive]
 pub struct Transition<A: Aggregate> {
     /// How a report names the rule when a step breaks it: `MoneyLeavesOnlyByWithdrawal`.
     pub name: &'static str,

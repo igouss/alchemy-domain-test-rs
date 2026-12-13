@@ -71,6 +71,7 @@ pub trait Compacts<C: Compaction>: 'static {
 /// The events a compaction is about to remove, oldest first.
 /// See [the module's example](crate::rewrite#examples).
 #[derive(Debug)]
+#[non_exhaustive]
 pub struct Batch<'a, A: Aggregate> {
     /// The instance being compacted.
     pub id: &'a str,
@@ -83,6 +84,7 @@ pub struct Batch<'a, A: Aggregate> {
 /// What accepting a compaction returns: the roll-up is committed, and the
 /// events behind it are archived and removed. See [the module's example](crate::rewrite#examples).
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct CompactReceipt {
     /// The stream that was compacted: `Account/a-1`.
     pub stream: StreamRef,
@@ -96,6 +98,7 @@ pub struct CompactReceipt {
 /// state back, so nothing was compacted (upstream's `CompactionLossy`).
 /// See [the module's example](crate::rewrite#examples).
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct CompactionLossy {
     /// The aggregate's name: `Account` of `Account/a-1`.
     pub aggregate: String,

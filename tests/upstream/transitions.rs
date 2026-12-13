@@ -37,11 +37,8 @@ fn a_transition_is_proved_for_the_commands_that_keep_it_and_broken_by_the_one_th
     let Some(Verdict::Violated(sent)) = proof.verdict("OnlyAnAdminClears", "Clear") else {
         panic!("{proof}")
     };
-    let operator = ContextValue {
-        name: "Operator".to_string(),
-        value: "Operator { admin: false }".to_string(),
-    };
-    assert_eq!(sent.context, [operator], "{proof}");
+    let [ContextValue { name, value, .. }] = sent.context.as_slice() else { panic!("{proof}") };
+    assert_eq!((name.as_str(), value.as_str()), ("Operator", "Operator { admin: false }"));
     // An `Int` is an `i64` whose arithmetic is checked: counting past the
     // largest dies, where upstream's integers have no largest.
     let count = proof.command("Count").expect("the proof decides Count");

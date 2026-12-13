@@ -132,6 +132,7 @@ pub trait Handles<C: Command>: Aggregate + GivesReply<C> {
 /// What an accepted command returns: upstream's receipt. See [the host's
 /// example](crate::host#examples).
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct Receipt<R> {
     /// What the command answered, from the state after its events.
     pub reply: R,
@@ -160,6 +161,7 @@ impl<R> Receipt<R> {
 /// the command first sent with it, so this one is not applied. See [the
 /// host's example](crate::host#examples) of an id sent again.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct CommandIdReused {
     /// The id reused: the caller's, first sent with another command.
     pub command_id: String,
@@ -216,7 +218,7 @@ impl std::error::Error for CommandIdReused {}
 ///         match cx.send_as(format!("welcome:{account_id}"), deposit).await {
 ///             Ok(_) => Ok(()),
 ///             Err(Refused::Rejected(rejection)) => Err(rejection),
-///             Err(Refused::CommandIdReused(CommandIdReused { command_id })) => {
+///             Err(Refused::CommandIdReused(CommandIdReused { command_id, .. })) => {
 ///                 cx.defect(format!("{command_id} names another command")).await
 ///             }
 ///         }
@@ -269,6 +271,7 @@ impl<R: std::fmt::Debug> std::error::Error for Refused<R> {}
 /// One stream a command was decided on, and its version after it, in a
 /// [`Receipt`]. See [the host's example](crate::host#examples).
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Commit {
     /// The stream decided on: the command's instance's, or one its decision read.
     pub stream: StreamRef,

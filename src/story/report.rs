@@ -11,6 +11,7 @@ use super::{Dialect, Step};
 
 /// How far a story got with one step. See [the module's example](mod@crate::story#examples).
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct StepReport {
     /// The step's number, from 1.
     pub step: usize,
@@ -25,6 +26,7 @@ pub struct StepReport {
 /// What a step of a story does.
 /// See [the module's example](mod@crate::story#examples).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum StepKind {
     /// History committed on a stream before the story acts (`given`).
     Given,

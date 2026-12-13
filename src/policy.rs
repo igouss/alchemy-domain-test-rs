@@ -21,6 +21,7 @@ use std::rc::Rc;
 
 /// What a policy is given for each event it reacts to, as in [`Policy`'s
 /// example](trait@crate::Policy#examples).
+#[non_exhaustive]
 pub struct Trigger<S: Source> {
     /// The key the policy got it under: the source's id, unless the policy
     /// says otherwise ([`Reacts::keys`]).

@@ -146,6 +146,7 @@ pub trait View: Block + Sized + 'static {
 /// handles it (upstream's `Projection.Input`). See [the view module's
 /// example](crate::view#examples).
 #[derive(Debug)]
+#[non_exhaustive]
 pub struct Fold<'a, S: Source> {
     /// The key it was routed to.
     pub key: &'a str,

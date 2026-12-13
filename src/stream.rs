@@ -123,6 +123,7 @@ pub trait Stream: Block + 'static {
 
 /// One entry of a stream key.
 /// See [the projection module's example](crate::projection#examples).
+#[non_exhaustive]
 pub struct Entry<St: Stream> {
     /// The event the projection appended to the key.
     pub event: St::Event,

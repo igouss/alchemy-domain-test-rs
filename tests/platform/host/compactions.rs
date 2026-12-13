@@ -38,7 +38,8 @@ fn a_compaction_replaces_the_history_with_its_roll_up_and_hands_over_what_it_rem
     assert_eq!(bank.stored("a-1").len(), 4);
 
     let receipt = host.compact(&a1, BringForward).unwrap();
-    assert_eq!(receipt, CompactReceipt { stream: a1.stream(), version: 5, compacted: 4 });
+    let CompactReceipt { stream, version, compacted, .. } = receipt;
+    assert_eq!((stream, version, compacted), (a1.stream(), 5, 4));
     assert_eq!(bank.tags("a-1"), vec![(5, "BroughtForward")]);
     assert_eq!(host.state(&a1).unwrap(), before);
     assert_eq!(archived(&bank), vec![("Account/a-1".into(), vec![1, 2, 3, 4])]);

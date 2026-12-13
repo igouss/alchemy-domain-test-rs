@@ -13,6 +13,7 @@ use super::{Failure, Host, HostError};
 /// A saga run that died (upstream's `Control.deaths`).
 /// See [the module's example](crate::host#examples).
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct SagaDeath {
     /// The saga the run is of.
     pub saga: Name,
@@ -25,6 +26,7 @@ pub struct SagaDeath {
 /// One event committed (upstream's `Control.commits`).
 /// See [the module's example](crate::host#examples).
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Committed {
     /// The stream of the instance the event was committed on: `Account/a-1`.
     pub stream: StreamRef,

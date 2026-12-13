@@ -8,6 +8,7 @@ use std::hash::{Hash, Hasher};
 /// The keys the runtime annotates spans and metrics with: upstream's
 /// `domain.*` attributes. See [`Recorder`'s example](crate::telemetry::Recorder#examples).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[non_exhaustive]
 pub enum DomainAttribute {
     /// `domain.aggregate`: the aggregate a command, a rewrite or a compaction is on.
     Aggregate,
@@ -178,6 +179,7 @@ impl From<String> for AttributeKey {
 /// A span attribute's value, as OpenTelemetry's are.
 /// See [`Recorder`'s example](crate::telemetry::Recorder#examples).
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum AttributeValue {
     /// Text: a name, an id, a tag.
     String(String),

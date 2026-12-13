@@ -7,6 +7,7 @@ use std::fmt;
 /// A request context the command of a counterexample declares, as it was sent with it.
 /// See [`Prove`'s example](crate::prove::Prove#examples).
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ContextValue {
     /// The request context's name: `CurrentActor`.
     pub name: String,
@@ -26,6 +27,7 @@ impl fmt::Display for ContextValue {
 /// and is `Send + Sync`. The command itself is what the prover hands
 /// `Verify` to send. See [`Prove`'s example](crate::prove::Prove#examples).
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct Counterexample {
     /// The state before the command.
     pub state: String,
@@ -52,6 +54,7 @@ pub struct Counterexample {
 /// Inputs on which a command's handler (or `evolve`) dies: the real one, run concretely.
 /// See [`Prove`'s example](crate::prove::Prove#examples).
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct Death {
     /// The inputs it dies on, and what the code did with them.
     pub counterexample: Counterexample,
@@ -61,6 +64,7 @@ pub struct Death {
 
 /// A line of the domain's code. See [`Prove`'s example](crate::prove::Prove#examples).
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Site {
     /// The source file, as `Location::file` gives it.
     pub file: String,

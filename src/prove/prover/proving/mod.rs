@@ -68,7 +68,7 @@ const ASSUMPTIONS: [&str; 6] = [
 /// assert!(fits.initial && fits.kept());
 /// // A deposit into a balance near the top of `Int` overflows: the proof shows on what inputs.
 /// let deposit: &CommandProof = proof.command("DepositMoney").unwrap();
-/// let Some(Death { counterexample, defect }) = &deposit.dies else { panic!("{proof}") };
+/// let Some(Death { counterexample, defect, .. }) = &deposit.dies else { panic!("{proof}") };
 /// assert_eq!(defect, "Int addition overflowed");
 /// let [ContextValue { name, .. }] = &counterexample.context[..] else { panic!("{proof}") };
 /// assert_eq!(name, "CurrentActor");

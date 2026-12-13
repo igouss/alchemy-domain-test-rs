@@ -62,6 +62,7 @@ where
 /// The page a paged query's handler is asked for.
 /// See [the module's example](crate::query#examples).
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct PageRequest {
     /// The cursor of the previous page; `None` for the first.
     pub after: Option<String>,

@@ -20,6 +20,7 @@ use super::{Caller, Host, HostError};
 /// that removed events, or a compaction, leaves gaps in the numbers.
 /// See [the module's example](crate::host#examples).
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct StoredEvent<E> {
     /// Its number on the instance's stream, from 1.
     pub seq: u64,

@@ -57,6 +57,7 @@ impl std::error::Error for NotInModel {}
 
 /// One problem in a model's declaration. See [the module's example](crate::model#examples).
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum DefinitionProblem {
     /// The model's name is empty.
     Unnamed,
@@ -311,6 +312,7 @@ impl fmt::Display for DefinitionProblem {
 /// Every problem in a model's declaration. See [the model module's
 /// example](crate::model#examples).
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct DefinitionError {
     /// The name of the model refused.
     pub model: String,

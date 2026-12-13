@@ -332,6 +332,7 @@ pub trait Rewrites<S: Source>: Projects<S> {
 /// rewritten (upstream's `Projection.Rewritten`).
 /// See [the module's example](crate::projection#examples).
 #[derive(Debug)]
+#[non_exhaustive]
 pub struct Rewritten<'a, S: Source> {
     /// The key the input was routed to.
     pub key: &'a str,

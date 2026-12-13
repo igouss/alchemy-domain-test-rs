@@ -71,6 +71,7 @@ impl fmt::Display for RuleKind {
 
 /// How far a rule is known to hold. See [the module's example](crate::verify#examples).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Standing {
     /// A prover (`Verify::prove`, feature `prove`) proved it for every command, from every
     /// state the invariants allow, and no sequence run breaks it. Every build has it, so a match

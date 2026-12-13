@@ -137,14 +137,10 @@ fn a_rewrite_that_breaks_an_invariant_changes_nothing() {
     let HostError::InvariantBroken(broken) = refused else {
         panic!("expected InvariantBroken, got {refused:?}");
     };
+    let InvariantBroken { aggregate, id, rewrite, invariant, .. } = broken;
     assert_eq!(
-        broken,
-        InvariantBroken {
-            aggregate: "Account",
-            id: "a-1",
-            rewrite: "Overdraw",
-            invariant: "neverOverdrawn",
-        }
+        [aggregate, id, rewrite, invariant],
+        ["Account", "a-1", "Overdraw", "neverOverdrawn"]
     );
     assert_eq!(bank.stored("a-1"), before);
     assert_eq!(host.state(&Account::at("a-1")).unwrap().balance, 100);

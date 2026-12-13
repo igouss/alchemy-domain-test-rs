@@ -102,6 +102,7 @@ impl fmt::Display for Decider {
 /// `Domain.policy AuditDebits`, ...
 /// See [`Recorder`'s example](crate::telemetry::Recorder#examples).
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum SpanName {
     /// A command sent to what decides it (client): `Domain.send A.C`, or
     /// `Domain.send D` for a decision's (Model.ts).
@@ -237,6 +238,7 @@ impl SpanName {
 /// scheduled command's decide, a saga run and a projection batch carry.
 /// See [`Recorder`'s example](crate::telemetry::Recorder#examples).
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct Link {
     /// The span linked to.
     pub context: SpanContext,
@@ -247,6 +249,7 @@ pub struct Link {
 /// A span as the runtime starts it: what a [`Tracer`](super::Tracer) is
 /// given to mint its context. See [`Recorder`'s example](crate::telemetry::Recorder#examples).
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct SpanStart {
     /// What the span stands for, as upstream names it.
     pub name: SpanName,

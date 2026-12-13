@@ -8,6 +8,7 @@ use std::time::Duration;
 
 /// What the prover says of one command. See [`Prove`'s example](crate::prove::Prove#examples).
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct CommandProof {
     /// The command's name, as the aggregate lists it: `DepositMoney`.
     pub command: &'static str,
@@ -28,6 +29,7 @@ pub struct CommandProof {
 
 /// One rule against one command. See [`Prove`'s example](crate::prove::Prove#examples).
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct Row {
     /// The command's name: `DepositMoney`.
     pub command: &'static str,
@@ -41,6 +43,7 @@ pub struct Row {
 
 /// One rule against every command. See [`Prove`'s example](crate::prove::Prove#examples).
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct RuleProof {
     /// The rule's own name: `NeverOverdrawn`.
     pub name: &'static str,
@@ -61,6 +64,7 @@ impl RuleProof {
 
 /// The kind of rule a [`RuleProof`] proves. See [`Prove`'s example](crate::prove::Prove#examples).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ProofKind {
     /// An invariant.
     Invariant {
@@ -86,6 +90,7 @@ impl fmt::Display for ProofKind {
 /// leaves one. Upstream's `schema` of each command.
 /// See [`Prove`'s example](crate::prove::Prove#examples).
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct Fits {
     /// Whether the initial state is one its type allows.
     pub initial: bool,

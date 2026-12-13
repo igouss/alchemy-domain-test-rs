@@ -8,8 +8,8 @@
 # binding needs. The same tests pass on the oldest toolchain the crates support (`test-msrv`,
 # `test-msrv-prove`): `default` and `prove` pin those runs too.
 [tests]
-default = 781
-prove = 859
+default = 783
+prove = 861
 wasm = 132
 
 # Each listing's snapshot in xtask/public-api/: its lines, the prelude's left out (they repeat the
@@ -104,7 +104,7 @@ derive = 44
 wasm = 1
 examples = 4
 tests = 1381
-xtask = 606
+xtask = 616
 
 # Each guide's size in bytes (xtask/README.md says which files are guides): a guide holds what the
 # code cannot say, so one that grows raises its pin here, by hand, in the same commit; one that shrinks
@@ -150,5 +150,5 @@ xtask = 606
 "wasm/docs/the-api/fx.md" = 1057
 "wasm/docs/the-api/run-story.md" = 2272
 "wasm/docs/the-api/telemetry.md" = 2528
-"xtask/README.md" = 9667
+"xtask/README.md" = 10072
 "xtask/traced.md" = 4549
