@@ -35,6 +35,9 @@ How the spans fit together:
 - **What happens now continues the trace; what runs later links to its cause.** A policy's reaction is a child of
   the decide span; a scheduled command, a saga run and a projection batch start traces of their own, linked to
   what caused them. <!-- test: tests/platform/telemetry/schedules.rs::a_scheduled_command_links_to_its_cause_instead_of_continuing_its_trace --> <!-- test: tests/platform/telemetry/sagas.rs::a_saga_run_starts_its_own_trace_linked_to_the_policy_that_started_it -->
+- **A projection batch is one span.** `domain.batch` counts its inputs, a link per input carries that input's
+  flow, stream and seq, and `domain.correlation_ids` names its flows, `domain.correlation_id` only the one of a
+  batch of one flow. <!-- test: tests/runs/batches.rs::a_batch_of_two_flows_names_both_and_links_each_row -->
 - **A rejection is an outcome, not an error.** `domain.outcome` is the rejection's tag and the span ends as a
   success; a defect ends it as one, and every span still open when a run ends ends interrupted. <!-- test: tests/platform/telemetry/flows.rs::a_rejection_is_an_outcome_not_an_error -->
 - **Only what a handler annotates is recorded** of a payload (`cx.annotate`), so a proof's symbolic values never

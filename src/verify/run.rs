@@ -3,7 +3,7 @@
 //! that breaks each rule. A property every model keeps, broken, stops it.
 
 use crate::model::ModelRule;
-use crate::runtime::{Moment, Rules, Runtime, Shared, Unbuilt, Wiring, refusal, settle};
+use crate::runtime::{Holding, Moment, Rules, Runtime, Shared, Unbuilt, Wiring, refusal, settle};
 use crate::story::{Outcome, Sending};
 use crate::telemetry::Instruments;
 use std::cell::Cell;
@@ -65,10 +65,12 @@ impl Verifiable for OfModel {
 impl Verify {
     /// How every sequence's runtime is wired: as the story is, but every
     /// commit is held to its aggregate's rules, whatever the story enforces,
-    /// and a verification records no telemetry.
+    /// no batch is held past what set it off, and a verification records no
+    /// telemetry.
     fn wiring(&self) -> Rc<Wiring> {
         let mut wiring = Wiring::clone(&self.of.config.wiring);
         wiring.rules = Rules::Held;
+        wiring.holding = Holding::Cascade;
         wiring.instruments = Instruments::default();
         Rc::new(wiring)
     }
@@ -306,8 +308,9 @@ impl ModelRuns<'_> {
             };
             {
                 let mut inner = rt.state_mut();
-                inner.now = inner.now.max(due);
-                done.trace.push(Did::Clock(inner.now));
+                let at = inner.now.max(due);
+                inner.set_clock(&rt.setup, at);
+                done.trace.push(Did::Clock(at));
             }
             let settled = self.quiesce(rt, picks, &mut done.trace).await;
             run.record_commits(&mut done.trace);
@@ -337,7 +340,7 @@ impl ModelRuns<'_> {
         if at <= rt.now() {
             return Ok(());
         }
-        rt.state_mut().now = at;
+        rt.state_mut().set_clock(&rt.setup, at);
         done.trace.push(Did::Clock(at));
         let settled = self.quiesce(rt, picks, &mut done.trace).await;
         run.record_commits(&mut done.trace);

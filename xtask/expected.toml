@@ -8,8 +8,8 @@
 # binding needs. The same tests pass on the oldest toolchain the crates support (`test-msrv`,
 # `test-msrv-prove`): `default` and `prove` pin those runs too.
 [tests]
-default = 764
-prove = 842
+default = 780
+prove = 858
 wasm = 132
 
 # Each listing's snapshot in xtask/public-api/: its lines, the prelude's left out (they repeat the
@@ -18,9 +18,9 @@ wasm = 132
 # a derive counted with its trait, and its root tier, those the crate's root holds (xtask/README.md).
 # A feature's listing holds what it adds to the default features' API.
 [public-api.alchemy-domain-test]
-learn = 200
+learn = 201
 root = 33
-lines = 3044
+lines = 3050
 
 [public-api."alchemy-domain-test+prove"]
 learn = 14
@@ -91,20 +91,20 @@ skipped = 2
 # that grows a count raises its pin here, by hand, in the same commit; one that shrinks passes,
 # and the gate says to lower its pin.
 [comments.plain]
-src = 191
+src = 190
 derive = 3
 wasm = 1
 examples = 21
-tests = 350
+tests = 355
 xtask = 1
 
 [comments.private-docs]
-src = 3380
-derive = 43
+src = 3442
+derive = 44
 wasm = 1
 examples = 4
-tests = 1360
-xtask = 604
+tests = 1381
+xtask = 606
 
 # Each guide's size in bytes (xtask/README.md says which files are guides): a guide holds what the
 # code cannot say, so one that grows raises its pin here, by hand, in the same commit; one that shrinks
@@ -121,10 +121,10 @@ xtask = 604
 "docs/conventions.md" = 3835
 "docs/decisions.md" = 5133
 "docs/not-ported-not-applicable.md" = 3094
-"docs/not-ported-planned.md" = 10772
+"docs/not-ported-planned.md" = 10724
 "docs/not-ported-rust-idioms.md" = 3780
 "docs/policies-sagas-external-systems.md" = 7286
-"docs/projections-and-streams.md" = 6332
+"docs/projections-and-streams.md" = 8069
 "docs/prover/design-of-the-explorer.md" = 4231
 "docs/prover/how-it-relates-to-verify.md" = 1406
 "docs/prover/lock-files.md" = 2058
@@ -137,7 +137,7 @@ xtask = 604
 "docs/sealed-values-and-the-vault.md" = 3976
 "docs/stories.md" = 6568
 "docs/systems-that-are-not-event-sourced.md" = 11351
-"docs/telemetry.md" = 3918
+"docs/telemetry.md" = 4250
 "docs/views.md" = 6285
 "docs/what-is-not-ported.md" = 2127
 "wasm/README.md" = 2557

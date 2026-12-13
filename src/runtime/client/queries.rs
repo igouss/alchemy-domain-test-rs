@@ -26,13 +26,15 @@ pub(crate) struct Asking<'a> {
     pub parent: Option<SpanContext>,
 }
 
-/// Ask the run's own query its input: its answer (a page of a paged
-/// query), its rejection, or its defect.
+/// Ask the run's own query its input, once every batch the projections hold
+/// is handed over: its answer (a page of a paged query), its rejection, or
+/// its defect.
 ///
 /// # Errors
 /// The fault of the host's query, which halts the run.
 pub(crate) fn ask(rt: &Shared, asking: Asking<'_>) -> Result<Exit<Val, Val>, Fault> {
     let Asking { query, input, page, services, parent } = asking;
+    rt.state_mut().hand_over(&rt.setup);
     let Setup { model, handlers, telemetry, .. } = &rt.setup;
     let name = &model.queries[query].name;
     let span = telemetry.start(|| SpanStart {

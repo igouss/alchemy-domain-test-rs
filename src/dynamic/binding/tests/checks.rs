@@ -5,15 +5,14 @@ use super::{counter, model, msg, of, reader, scoring, touched};
 use crate::InMemory;
 use crate::block::{Name, Origin, StreamRef};
 use crate::dynamic::{
-    Fault, Halt, InputVal, ModelSpec, PolicySourceSpec, PolicySpec, ProjectionHandler,
-    ProjectionSourceSpec, ProjectionSpec, QuerySpec, ReadGuard, RewriteSpec, Rewriter, StreamSpec,
-    Val, ViewSourceSpec, ViewSpec, Wait,
+    Halt, Handed, Handled, InputVal, ModelSpec, PolicySourceSpec, PolicySpec, ProjectionHandler,
+    ProjectionSourceSpec, ProjectionSpec, QuerySpec, ReadGuard, RewriteSpec, RewrittenVal,
+    StreamSpec, Val, ViewSourceSpec, ViewSpec, Wait,
 };
 use crate::model::{BlockKind, BlockRef, Consumer, DefinitionProblem};
 use crate::story;
 use crate::story::DynStory;
 use crate::story::step::Check;
-use crate::stream::StreamWrites;
 use crate::{Defect, Exit};
 use std::rc::Rc;
 
@@ -73,16 +72,17 @@ fn a_query_waits_only_for_what_the_model_holds() {
 struct Unfollowing;
 
 impl ProjectionHandler for Unfollowing {
-    fn project(
-        &self,
-        _: usize,
-        _: &InputVal<'_>,
-        _: &mut StreamWrites,
-    ) -> Result<Result<(), Defect>, Fault> {
+    fn batch(&self) -> usize {
+        1
+    }
+    fn follows(&self, _: usize) -> bool {
+        false
+    }
+    fn project(&self, _: &mut [Handed<InputVal<'_>>]) -> Handled {
         Ok(Ok(()))
     }
-    fn rewriter(&self, _: usize) -> Option<Rewriter<'_>> {
-        None
+    fn rewrite(&self, _: &mut [Handed<RewrittenVal<'_>>]) -> Handled {
+        Ok(Ok(()))
     }
 }
 

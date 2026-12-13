@@ -111,6 +111,7 @@ fn source_problems_name_the_consumer_and_its_source() {
 fn stream_problems_name_the_projection_and_the_stream() {
     assert_eq!(
         shown(&[
+            DefinitionProblem::EmptyBatch { projection: "Ledger" },
             DefinitionProblem::ForeignStream { projection: "Forger", stream: "AccountCard" },
             DefinitionProblem::UnknownStream { projection: "AccountCards", stream: "AccountCard" },
             DefinitionProblem::TwoWriters {
@@ -120,6 +121,7 @@ fn stream_problems_name_the_projection_and_the_stream() {
             },
         ]),
         [
+            "the projection Ledger is registered in batches of 0: a batch holds at least one input",
             "the projection Forger writes a stream named AccountCard that is not the model's stream of that name",
             "the projection AccountCards writes AccountCard, which is not a stream of the model",
             "AccountCard has two writers, AccountCards and AlsoCards: a stream key has exactly one",

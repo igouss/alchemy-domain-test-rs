@@ -12,8 +12,8 @@ use crate::dynamic::{Key, Val};
 use crate::model::{ModelDef, NotInModel, Services};
 use crate::runtime::{Inner, RunKey, Runtime, Scheduler};
 use crate::story::{
-    Config, Dialect, Fail, FailedAt, Provider, Reach, Replies, Step, StepFailed, failing, settle,
-    shown, summarize, summarize_all,
+    Config, Dialect, Fail, FailedAt, Provider, Reach, Replies, Step, StepFailed, failing,
+    hand_over, settle, shown, summarize, summarize_all,
 };
 use std::collections::{HashMap, HashSet};
 
@@ -42,6 +42,7 @@ pub(super) async fn run_steps(
     };
     for (index, step) in steps.iter().enumerate() {
         run.step(index, step).await?;
+        run.hand_over()?;
     }
     run.end()
 }
@@ -144,6 +145,13 @@ impl<'a> StoryRun<'a, '_> {
 
     async fn settle(&mut self) -> Result<(), StepFailed> {
         settle(self.rt, self.scheduler, self.step).await
+    }
+
+    /// Hand every batch the run holds over as a step ends, as upstream's
+    /// Story drains after each step: a batch holds only what one step gave a
+    /// key (a command's events, a `given`'s, a rewrite's rows).
+    fn hand_over(&self) -> Result<(), StepFailed> {
+        hand_over(self.rt, self.step)
     }
 
     /// After the last step: what no step accounted for fails the story. A

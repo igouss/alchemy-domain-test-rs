@@ -87,7 +87,7 @@ pub(crate) use dyn_story::DynStory;
 use dyn_story::RewriteStep;
 pub(crate) use dyn_story::{answered, rows_of};
 use expected::ExpectedEvents;
-use explore::{explore, settle};
+use explore::{explore, hand_over, settle};
 pub(crate) use probe::{InSession, ProbeCheck, as_provided, probe_check};
 use probe::{Session, check_holds};
 use replies::{QueryAnswer, ReadAnswer, Replies};

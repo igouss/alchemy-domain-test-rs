@@ -219,10 +219,13 @@ impl Effects {
     }
 
     /// Every entry appended to a stream key so far, in order: its latest is
-    /// the key's current value. A stream the model does not hold under
-    /// `St`'s name and type ends the task with a defect.
+    /// the key's current value, every batch the projections hold handed over
+    /// first. A stream the model does not hold under `St`'s name and type
+    /// ends the task with a defect.
     pub async fn entries<St: Stream>(&self, _: St, key: &str) -> Vec<Entry<St>> {
         self.held(self.model().stream_of(&Key::of::<St>())).await;
+        let rt = self.runtime();
+        rt.state_mut().hand_over(&rt.setup);
         let stream = Name::of_static(St::NAME);
         self.reading(Resource::Entries { stream, key: key.to_string() }).entries_at::<St>(key)
     }

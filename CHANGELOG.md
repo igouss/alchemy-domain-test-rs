@@ -16,6 +16,7 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
 - Aggregates with invariants and transitions, and decisions across instances.
 - A command with no reply needs nothing written for it; one with a reply has it given in `Replies` (an aggregate's) or `DecisionReplies` (a decision's).
 - Views, projections, streams, and queries answered in one result or in pages.
+- A projection handed its inputs a batch of one key at a time (`Batches`, `projection_in_batches`), each run of one kind flushed once.
 - Policies, and sagas with compensations, signals, interrupts and schedules.
 - External operations, which a story stubs or answers.
 - Commands sent again under their id answer their first receipt.

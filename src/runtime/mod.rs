@@ -37,7 +37,7 @@ pub(crate) use clock::Moment;
 pub(crate) use decide::{Decided, Parent, SendMeta, Undecided, decide, send, targets};
 pub(crate) use deliver::EmissionVal;
 pub(crate) use deliver::{
-    Delivery, DeliveryId, EmittedLog, Logged, Provenance, Revision, RouteChange, Views,
+    Batch, Delivery, DeliveryId, EmittedLog, Logged, Provenance, Revision, RouteChange, Row, Views,
 };
 pub(crate) use drive::*;
 pub use effects::*;
@@ -50,7 +50,7 @@ pub(crate) use keys::{RunKey, ScheduleKey, SignalKey};
 pub(crate) use rewrite::{RanRewrite, RewriteFailure, RewriteRecord, RewriteRun, Untaken};
 pub(crate) use run::{Run, Runtime, Setup, new_runtime};
 pub(crate) use telemetry::{Consumer, Ended, RunTelemetry, TaskSpan, millis_between};
-pub(crate) use wiring::{Wired, Wiring};
+pub(crate) use wiring::{Holding, Wired, Wiring};
 
 pub(crate) type Shared = Rc<Run>;
 pub(crate) type LocalFut = Pin<Box<dyn Future<Output = ()>>>;

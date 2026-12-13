@@ -6,7 +6,7 @@
 //! an event newly given to a key goes to `project`, an ordinary input, late.
 
 use crate::block::Name;
-use crate::runtime::{Delivery, DeliveryId, Inner, Logged, Revision, RouteChange, Setup};
+use crate::runtime::{Delivery, DeliveryId, Inner, Logged, Revision, RouteChange, Row, Setup};
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -44,8 +44,8 @@ enum Follow {
 
 impl Inner {
     /// Compare what each projection was given with what a replay would give
-    /// it, and hand each key what changed, in the order the key was given it
-    /// (an event newly given to a key after the rest).
+    /// it, and take into each key's batch what changed, in the order the key
+    /// was given it (an event newly given to a key after the rest).
     pub(super) fn revise(&mut self, setup: &Setup, candidates: Vec<Candidate>) {
         let old = std::mem::take(&mut self.inputs);
         let mut given: HashMap<Given, Was> = HashMap::new();
@@ -93,10 +93,13 @@ impl Inner {
             match follow {
                 Follow::Rewrite(was, now) => {
                     let position = self.next_position(p, &key);
-                    self.follow(setup, p, s, &revised(key, position, was, now));
+                    if setup.handlers.projection(p).follows(s) {
+                        let revision = revised(position, was, now);
+                        self.take_in(setup, p, &key, Row::Revision { source: s, revision });
+                    }
                 }
                 Follow::Project(routes, delivery) => {
-                    self.hand_over(setup, p, s, &delivery, &key, routes);
+                    self.give(setup, p, s, &delivery, &key, routes);
                 }
             }
         }
@@ -132,7 +135,7 @@ fn changed(was: &Routed, now: &Routed) -> bool {
 /// The row a key's `rewrite` handler is handed: one input per route the
 /// key had or has, the ones it had first (Kernel.ts `projectionRewrites`),
 /// at `position` in the key's input log.
-fn revised(key: String, position: u64, was: Routed, now: Option<Routed>) -> Revision {
+fn revised(position: u64, was: Routed, now: Option<Routed>) -> Revision {
     let is: &[Option<Name>] = now.as_ref().map_or(&[], |now| &now.routes);
     let mut routes: Vec<RouteChange> = (was.routes.iter())
         .map(|route| {
@@ -145,5 +148,5 @@ fn revised(key: String, position: u64, was: Routed, now: Option<Routed>) -> Revi
         .collect();
     let added = is.iter().filter(|route| !was.routes.contains(route));
     routes.extend(added.map(|route| RouteChange::Added(route.clone())));
-    Revision { key, position, routes, before: was.delivery, after: now.map(|now| now.delivery) }
+    Revision { position, routes, before: was.delivery, after: now.map(|now| now.delivery) }
 }

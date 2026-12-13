@@ -29,8 +29,8 @@ pub(crate) use key::Key;
 pub(crate) use model::{ModelSpec, Related};
 pub(crate) use policy::{PolicyHandler, PolicySourceSpec, PolicySpec, Reaction, TriggerVal};
 pub(crate) use projection::{
-    EntryVal, InputVal, ProjectionHandler, ProjectionSourceSpec, ProjectionSpec, Rewriter,
-    RewrittenVal, StreamSpec,
+    EntryVal, Handed, Handled, InputVal, ProjectionHandler, ProjectionSourceSpec, ProjectionSpec,
+    RewrittenVal, Stopped, StreamSpec, each,
 };
 pub(crate) use query::{
     AnswerPage, BuiltQuery, PageSizes, PageVal, PagedQueryHandler, QueryHandler, QuerySpec, Wait,

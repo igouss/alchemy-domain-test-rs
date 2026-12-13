@@ -10,16 +10,18 @@ use crate::dynamic::{
 };
 use crate::model::ModelDef;
 use crate::resources::Resources;
+use std::cell::RefCell;
 use std::rc::Rc;
 
 use super::Unbuilt;
 
 /// The handlers of one run, each at its definition's place in the model.
 pub(crate) struct Handlers {
-    /// What the handlers share, for a story to read with its `resource` step.
-    pub resources: Resources,
+    /// What the handlers share, for a story to read with its `resource`
+    /// step, and a projection built afresh to take again.
+    pub resources: RefCell<Resources>,
     pub policies: Vec<PolicyHandler>,
-    pub projections: Vec<Rc<dyn ProjectionHandler>>,
+    projections: Vec<RefCell<Rc<dyn ProjectionHandler>>>,
     pub queries: Vec<BuiltQuery>,
     pub view_validators: Vec<Option<Validate<Val>>>,
     pub stream_validators: Vec<Option<Validate<EntryVal>>>,
@@ -68,9 +70,9 @@ impl Handlers {
             .map(|handler: &Rc<dyn CompactionHandler>| handler.after_events())
             .collect();
         Ok(Handlers {
-            resources,
+            resources: RefCell::new(resources),
             policies,
-            projections,
+            projections: projections.into_iter().map(RefCell::new).collect(),
             queries,
             view_validators,
             stream_validators,
@@ -78,6 +80,24 @@ impl Handlers {
             compactions,
             compact_after,
         })
+    }
+}
+
+impl Handlers {
+    /// The handler of the projection at `p`.
+    pub(crate) fn projection(&self, p: usize) -> Rc<dyn ProjectionHandler> {
+        self.projections[p].borrow().clone()
+    }
+
+    /// Build the projection at `p` afresh, over the run's resources: what
+    /// its handler held itself is gone.
+    ///
+    /// # Errors
+    /// The fault of its factory.
+    pub(crate) fn rebuild(&self, model: &ModelDef, p: usize) -> Result<(), Fault> {
+        let built = (model.projections[p].build)(&mut self.resources.borrow_mut())?;
+        *self.projections[p].borrow_mut() = built;
+        Ok(())
     }
 }
 
@@ -91,7 +111,7 @@ fn validator<S>(
 /// Whether the model's handlers, as one run builds them, refuse it: built,
 /// checked and let go again.
 pub(crate) fn refusal(model: &ModelDef) -> Result<(), Unbuilt> {
-    Handlers::build(model)?.resources.release()?;
+    Handlers::build(model)?.resources.borrow().release()?;
     Ok(())
 }
 
@@ -106,7 +126,7 @@ fn unfollowed(model: &ModelDef, projections: &[Rc<dyn ProjectionHandler>]) -> Re
                 projection: model.projections[p].name.clone(),
                 rewrite: rewrite.listing.name.clone(),
             };
-            if projections[p].rewriter(s).is_none() && !problems.contains(&problem) {
+            if !projections[p].follows(s) && !problems.contains(&problem) {
                 problems.push(problem);
             }
         }

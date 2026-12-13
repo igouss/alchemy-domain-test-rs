@@ -612,6 +612,8 @@ pub alchemy_domain_test::model::DefinitionProblem::DuplicateName::name: alchemy_
 pub alchemy_domain_test::model::DefinitionProblem::DuplicateOperation
 pub alchemy_domain_test::model::DefinitionProblem::DuplicateOperation::name: alchemy_domain_test::block::Name
 pub alchemy_domain_test::model::DefinitionProblem::DuplicateOperation::system: alchemy_domain_test::block::Name
+pub alchemy_domain_test::model::DefinitionProblem::EmptyBatch
+pub alchemy_domain_test::model::DefinitionProblem::EmptyBatch::projection: alchemy_domain_test::block::Name
 pub alchemy_domain_test::model::DefinitionProblem::FollowsUnconsumed
 pub alchemy_domain_test::model::DefinitionProblem::FollowsUnconsumed::origin: alchemy_domain_test::block::Origin
 pub alchemy_domain_test::model::DefinitionProblem::FollowsUnconsumed::projection: alchemy_domain_test::block::Name
@@ -758,6 +760,7 @@ pub fn alchemy_domain_test::model::ModelBuilder::invariant(self, &str, alchemy_d
 pub fn alchemy_domain_test::model::ModelBuilder::paged_query<Q: alchemy_domain_test::query::paging::PagedQuery, H: alchemy_domain_test::query::AnswersPages<Q>>(self, Q, impl core::ops::function::Fn(&mut alchemy_domain_test::model::Resources) -> H + 'static) -> Self
 pub fn alchemy_domain_test::model::ModelBuilder::policy<P: alchemy_domain_test::Policy>(self, impl core::ops::function::Fn(&mut alchemy_domain_test::model::Resources) -> P + 'static) -> Self
 pub fn alchemy_domain_test::model::ModelBuilder::projection<P: alchemy_domain_test::projection::Projection>(self, impl core::ops::function::Fn(&mut alchemy_domain_test::model::Resources) -> P + 'static) -> Self
+pub fn alchemy_domain_test::model::ModelBuilder::projection_in_batches<P: alchemy_domain_test::projection::Projection>(self, usize, impl core::ops::function::Fn(&mut alchemy_domain_test::model::Resources) -> P + 'static) -> Self
 pub fn alchemy_domain_test::model::ModelBuilder::query<Q: alchemy_domain_test::query::paging::UnpagedQuery, H: alchemy_domain_test::query::Answers<Q>>(self, Q, impl core::ops::function::Fn(&mut alchemy_domain_test::model::Resources) -> H + 'static) -> Self
 pub fn alchemy_domain_test::model::ModelBuilder::relation<O: alchemy_domain_test::model::relation::Over>(self, &str, O, alchemy_domain_test::model::Written<for<'a> fn(<O as alchemy_domain_test::model::relation::Over>::Instances) -> bool>) -> Self
 pub fn alchemy_domain_test::model::ModelBuilder::rewrite<R: alchemy_domain_test::rewrite::Rewrite>(self) -> Self
@@ -1723,7 +1726,10 @@ pub alchemy_domain_test::projection::Rewritten::source: &'a alchemy_domain_test:
 pub alchemy_domain_test::projection::Rewritten::state: core::option::Option<&'a <S as alchemy_domain_test::view::sealed::Source>::State>
 impl<'a, S: core::fmt::Debug + alchemy_domain_test::view::sealed::Source> core::fmt::Debug for alchemy_domain_test::projection::Rewritten<'a, S> where <S as alchemy_domain_test::view::sealed::Source>::Event: core::fmt::Debug, <S as alchemy_domain_test::view::sealed::Source>::State: core::fmt::Debug
 pub fn alchemy_domain_test::projection::Rewritten<'a, S>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub trait alchemy_domain_test::projection::Batches: alchemy_domain_test::projection::Projection<Batches = Self>
+pub fn alchemy_domain_test::projection::Batches::flush(&self) -> core::result::Result<(), alchemy_domain_test::Defect>
 pub trait alchemy_domain_test::projection::Projection: alchemy_domain_test::Block + core::marker::Sized + 'static
+pub type alchemy_domain_test::projection::Projection::Batches: alchemy_domain_test::projection::sealed::Batching<Self>
 pub type alchemy_domain_test::projection::Projection::Rewrites: alchemy_domain_test::projection::sealed::FollowedBy<Self>
 pub type alchemy_domain_test::projection::Projection::Sources: alchemy_domain_test::projection::sealed::ProjectedBy<Self>
 pub type alchemy_domain_test::projection::Projection::Writes: alchemy_domain_test::projection::sealed::Streams

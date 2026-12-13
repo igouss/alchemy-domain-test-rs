@@ -19,18 +19,17 @@ use crate::InMemory;
 use crate::block::{Name, Origin, StreamRef};
 use crate::context::ContextKey;
 use crate::dynamic::{
-    AggregateSpec, CommandSpec, Fault, Halt, InputVal, Key, ModelSpec, OperationRef, PolicyHandler,
-    PolicySourceSpec, PolicySpec, ProjectionHandler, ProjectionSourceSpec, ProjectionSpec,
-    QueryHandler, QuerySpec, RewriteSpec, Rewriter, SagaHandler, SagaSpec, StreamSpec, Val,
-    ViewSourceSpec, ViewSpec,
+    AggregateSpec, CommandSpec, Fault, Halt, Handed, Handled, InputVal, Key, ModelSpec,
+    OperationRef, PolicyHandler, PolicySourceSpec, PolicySpec, ProjectionHandler,
+    ProjectionSourceSpec, ProjectionSpec, QueryHandler, QuerySpec, RewriteSpec, RewrittenVal,
+    SagaHandler, SagaSpec, StreamSpec, Val, ViewSourceSpec, ViewSpec, each,
 };
 use crate::query::Ask;
 use crate::story;
 use crate::story::DynStory;
 use crate::story::StoryFailure;
-use crate::stream::StreamWrites;
 use crate::vault::{Seal, Sealed};
-use crate::{Defect, Exit, Message};
+use crate::{Exit, Message};
 use std::fmt;
 use std::future::poll_fn;
 use std::rc::Rc;
@@ -322,21 +321,23 @@ struct Copier {
 }
 
 impl ProjectionHandler for Copier {
-    fn project(
-        &self,
-        _: usize,
-        _: &InputVal<'_>,
-        appends: &mut StreamWrites,
-    ) -> Result<Result<(), Defect>, Fault> {
-        appends.append_to(&StreamSpec::new("Notes"), wrote(self.appends.clone()));
-        Ok(Ok(()))
+    fn batch(&self) -> usize {
+        1
     }
-    fn rewriter(&self, _: usize) -> Option<Rewriter<'_>> {
-        self.follows.then(|| -> Rewriter<'_> {
-            Box::new(|_, replaces| {
-                replaces.replace_in(&StreamSpec::new("Notes"), vec![wrote(self.replaces.clone())]);
-                Ok(Ok(()))
-            })
+    fn follows(&self, _: usize) -> bool {
+        self.follows
+    }
+    fn project(&self, run: &mut [Handed<InputVal<'_>>]) -> Handled {
+        each(run, |handed| {
+            handed.writes.append_to(&StreamSpec::new("Notes"), wrote(self.appends.clone()));
+            Ok(Ok(()))
+        })
+    }
+    fn rewrite(&self, run: &mut [Handed<RewrittenVal<'_>>]) -> Handled {
+        each(run, |handed| {
+            let note = vec![wrote(self.replaces.clone())];
+            handed.writes.replace_in(&StreamSpec::new("Notes"), note);
+            Ok(Ok(()))
         })
     }
 }

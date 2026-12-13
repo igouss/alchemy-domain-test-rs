@@ -1,7 +1,7 @@
 //! Projections: what a model hands outside itself. A projection consumes
-//! events into a store it owns (a table, an index, a [`Stream`]), one input
-//! at a time, in order per key, and never sends commands: replaying it must
-//! never act on the world again.
+//! events into a store it owns (a table, an index, a
+//! [`Stream`](crate::stream::Stream)), in order per key, and never sends
+//! commands: replaying it must never act on the world again.
 //!
 //! Ported from upstream's Projection.ts, run as InMemory.ts runs it in a
 //! story: a projection is a read, which orders nothing.
@@ -80,26 +80,20 @@ use crate::Defect;
 use crate::Envelope;
 use crate::Fold;
 use crate::aggregate::Ref;
-use crate::block::Name;
-use crate::block::list::tuples;
-use crate::definition::DefinitionProblem;
-use crate::dynamic::{
-    DeliveryVal, Fault, InputVal, ProjectionHandler, ProjectionSourceSpec, ProjectionSpec,
-    Rewriter, RewrittenVal, StreamSpec,
-};
-use crate::message::{Variants, typed};
-use crate::resources::Resources;
-use crate::stream::{Stream, StreamWrites, stream_spec};
-use crate::view::{Source, To, parts};
-use std::any::TypeId;
-use std::rc::Rc;
+use crate::message::Variants;
+use crate::stream::StreamWrites;
+use crate::view::{Source, To};
 
+mod bound;
 pub(crate) mod sealed;
+
+pub(crate) use bound::projection_spec;
 
 /// Declares a [`Projection`](trait@Projection) as `#[projection(..)]` says:
 /// the `sources` it consumes, the ones whose rewrites it follows
 /// (`rewrites`, each listed in its `sources` too) and the streams it
-/// `writes`; and its `name`, the type's unless it says, as its [`Block`].
+/// `writes`; whether it `batches`; and its `name`, the type's unless it says,
+/// as its [`Block`].
 ///
 /// ```
 /// # use alchemy_domain_test::prelude::*;
@@ -134,15 +128,16 @@ pub(crate) mod sealed;
 pub use alchemy_domain_derive::Projection;
 
 /// Consumes events into a store it owns: a database, a search index, or a
-/// [`Stream`]. It holds its store, as a policy holds its ports, and
-/// implements [`Projects`] for each source it lists.
+/// [`Stream`](crate::stream::Stream). It holds its store, as a policy holds
+/// its ports, and implements [`Projects`] for each source it lists.
 ///
-/// Inputs are routed to keys and handled one at a time, in order per key.
-/// Upstream runs a projection at least once per input, so its writes should
-/// be idempotent (an upsert keyed by the envelope's stream and `seq` is). A
-/// story hands each input over exactly once. Each run of the model (each order
-/// a story explores) builds its own projection with the model's factory, so a
-/// store taken from the run's [`Resources`] is that run's.
+/// Inputs are routed to keys and handled in order per key: one at a time, or
+/// a batch at a time when it [`Batches`]. Upstream runs a projection at least
+/// once per input, so its writes should be idempotent (an upsert keyed by the
+/// envelope's stream and `seq` is). A story hands each input over exactly
+/// once. Each run of the model (each order a story explores) builds its own
+/// projection with the model's factory, so a store taken from the run's
+/// [`Resources`](crate::model::Resources) is that run's.
 ///
 /// History (a story's `given`) reaches projections, as it reaches views.
 ///
@@ -158,6 +153,121 @@ pub trait Projection: Block + Sized + 'static {
     type Rewrites: sealed::FollowedBy<Self>;
     /// The streams it writes: `(WalletCard,)`, or `()` for none.
     type Writes: sealed::Streams;
+    /// `Self` when it is handed its inputs in batches and implements
+    /// [`Batches`], or `()` for one input at a time.
+    type Batches: sealed::Batching<Self>;
+}
+
+/// How a projection handed its inputs in batches ends each run of them
+/// (upstream's `batch` option, its `handle` handed an array). Declared
+/// `#[projection(.., batches)]` and registered with
+/// [`projection_in_batches`](crate::model::ModelBuilder::projection_in_batches),
+/// it is handed up to that many of a key's inputs at once: each to its
+/// `project` (or `rewrite`), in key order whatever its source, then
+/// `flush` once per run of one kind. It gathers in a field what `project`
+/// gives, and writes it all in `flush`.
+///
+/// # Examples
+///
+/// ```
+/// # use alchemy_domain_test::prelude::*;
+/// # use alchemy_domain_test::DefinitionError;
+/// # use bank_domain::{Account, AccountEvent};
+/// use alchemy_domain_test::projection::{Batches, Projection, Projects};
+/// use alchemy_domain_test::stream::StreamWrites;
+/// use std::cell::RefCell;
+/// use std::rc::Rc;
+///
+/// /// Each run written, as the balances it gathered.
+/// type Written = RefCell<Vec<Vec<Int>>>;
+///
+/// #[derive(Debug, Projection)]
+/// #[projection(sources(Account), batches)]
+/// struct Balances {
+///     run: RefCell<Vec<Int>>,
+///     written: Rc<Written>,
+/// }
+///
+/// impl Projects<Account> for Balances {
+///     fn project(&self, input: &Fold<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
+///         self.run.borrow_mut().extend(input.event.balance_after());
+///         Ok(())
+///     }
+/// }
+///
+/// impl Batches for Balances {
+///     fn flush(&self) -> Result<(), Defect> {
+///         self.written.borrow_mut().push(self.run.take());
+///         Ok(())
+///     }
+/// }
+///
+/// #[story]
+/// fn main() -> Result<(), DefinitionError> {
+///     let bank = Model::builder("Bank").aggregate(Account).projection_in_batches(10, |r| Balances {
+///         run: RefCell::default(),
+///         written: r.shared(),
+///     });
+///     Story::new()
+///         .given(&Account::at("a-1"), [
+///             AccountEvent::AccountOpened { customer_id: "c-1", owner: "sam", tax_id: "t-1" },
+///             AccountEvent::MoneyDeposited { amount: 100, balance_after: 100 },
+///             AccountEvent::MoneyDeposited { amount: 50, balance_after: 150 },
+///         ])
+///         .resource::<Written>(|written| *written.borrow() == [vec![100, 150]])
+///         .check_on(&InMemory::new(bank.build()?));
+///     Ok(())
+/// }
+/// ```
+///
+/// One declared `batches` implements it:
+///
+/// ```compile_fail,E0277
+/// # use alchemy_domain_test::prelude::*;
+/// # use alchemy_domain_test::projection::{Projection, Projects};
+/// # use alchemy_domain_test::stream::StreamWrites;
+/// # use bank_domain::Account;
+/// #[derive(Debug, Projection)]
+/// #[projection(sources(Account), batches)]
+/// struct Tally;
+///
+/// impl Projects<Account> for Tally {
+///     fn project(&self, _: &Fold<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
+///         Ok(())
+///     }
+/// }
+/// ```
+///
+/// and one that implements it is declared `batches`:
+///
+/// ```compile_fail,E0271
+/// # use alchemy_domain_test::prelude::*;
+/// # use alchemy_domain_test::projection::{Batches, Projection, Projects};
+/// # use alchemy_domain_test::stream::StreamWrites;
+/// # use bank_domain::Account;
+/// #[derive(Debug, Projection)]
+/// #[projection(sources(Account))]
+/// struct Tally;
+///
+/// impl Projects<Account> for Tally {
+///     fn project(&self, _: &Fold<'_, Account>, _: &mut StreamWrites) -> Result<(), Defect> {
+///         Ok(())
+///     }
+/// }
+///
+/// impl Batches for Tally {
+///     fn flush(&self) -> Result<(), Defect> {
+///         Ok(())
+///     }
+/// }
+/// ```
+pub trait Batches: Projection<Batches = Self> {
+    /// End a run of inputs: write what it gathered from them.
+    ///
+    /// # Errors
+    /// A defect: the story fails with `a policy or projection failed`, and
+    /// the run builds the projection afresh before it hands it anything else.
+    fn flush(&self) -> Result<(), Defect>;
 }
 
 /// How a projection consumes one source's events.
@@ -241,164 +351,4 @@ pub struct Rewritten<'a, S: Source> {
     /// The row's place in its key's input log, from 1: after every input the
     /// key was given before the rewrite (routes share it).
     pub position: u64,
-}
-
-struct ProjectOn<P> {
-    project: ProjectFn<P>,
-    rewrite: Option<RewriteFn<P>>,
-}
-
-type ProjectFn<P> = fn(&P, &InputVal<'_>, &mut StreamWrites) -> Result<(), Defect>;
-
-type RewriteFn<P> = fn(&P, &RewrittenVal<'_>, &mut StreamWrites) -> Result<(), Defect>;
-
-struct BoundProjection<P> {
-    projection: P,
-    on: Rc<[ProjectOn<P>]>,
-}
-
-impl<P: Projection> ProjectionHandler for BoundProjection<P> {
-    fn project(
-        &self,
-        source: usize,
-        input: &InputVal<'_>,
-        writes: &mut StreamWrites,
-    ) -> Result<Result<(), Defect>, Fault> {
-        Ok((self.on[source].project)(&self.projection, input, writes))
-    }
-
-    fn rewriter(&self, source: usize) -> Option<Rewriter<'_>> {
-        let rewrite = self.on[source].rewrite?;
-        Some(Box::new(move |input, writes| Ok(rewrite(&self.projection, input, writes))))
-    }
-}
-
-fn project_on<P: Projects<S>, S: Source>(
-    projection: &P,
-    input: &InputVal<'_>,
-    writes: &mut StreamWrites,
-) -> Result<(), Defect> {
-    let (event, state) =
-        parts::<S>(input.event, input.state).map_err(|fault| Defect::new(fault.to_string()))?;
-    let source = Ref::new(input.source.key());
-    let input = Fold {
-        key: input.key,
-        route: input.route,
-        source: &source,
-        event,
-        state,
-        envelope: input.envelope,
-        position: input.position,
-    };
-    projection.project(&input, writes)
-}
-
-fn rewrite_on<P: Rewrites<S>, S: Source>(
-    projection: &P,
-    input: &RewrittenVal<'_>,
-    writes: &mut StreamWrites,
-) -> Result<(), Defect> {
-    let taken = || -> Result<_, Fault> {
-        Ok((
-            input.before.map(|event| typed::<S::Event>(event, "an event")).transpose()?,
-            input.after.map(|event| typed::<S::Event>(event, "an event")).transpose()?,
-            input.state.map(|state| typed::<S::State>(state, "a source's state")).transpose()?,
-        ))
-    };
-    let (before, after, state) = taken().map_err(|fault| Defect::new(fault.to_string()))?;
-    let source = Ref::new(input.source.key());
-    let input = Rewritten {
-        key: input.key,
-        route: input.route,
-        source: &source,
-        envelope: input.envelope,
-        before,
-        after,
-        state,
-        position: input.position,
-    };
-    projection.rewrite(&input, writes)
-}
-
-fn projected<P: Projects<S>, S: Source>() -> (ProjectionSourceSpec, ProjectOn<P>) {
-    let mut spec = ProjectionSourceSpec::new(S::origin()).keys(|delivered: &DeliveryVal<'_>| {
-        let (event, state) = parts::<S>(delivered.event, delivered.state)?;
-        let source = Ref::new(delivered.source.key());
-        Ok(<P as Projects<S>>::keys(&source, event, state))
-    });
-    if let Some(tags) = <P as Projects<S>>::ON.tags() {
-        spec = spec.on(tags);
-    }
-    let spec = ProjectionSourceSpec { ty: Some(S::block_type()), ..spec };
-    (spec, ProjectOn { project: project_on::<P, S>, rewrite: None })
-}
-
-macro_rules! projected_by {
-    ($($s:ident)*) => {
-        impl<P: $(Projects<$s> +)*, $($s: Source),*> sealed::ProjectedBy<P> for ($($s,)*) {
-            fn projected() -> sealed::Projected<P> {
-                let (sources, on) = [$(projected::<P, $s>()),*].into_iter().unzip();
-                sealed::Projected { sources, on }
-            }
-        }
-    };
-}
-
-macro_rules! followed_by {
-    ($($s:ident)*) => {
-        impl<P: $(Rewrites<$s> +)*, $($s: Source),*> sealed::FollowedBy<P> for ($($s,)*) {
-            fn followed() -> sealed::Followed<P> {
-                sealed::Followed(vec![$(($s::origin(), rewrite_on::<P, $s> as RewriteFn<P>)),*])
-            }
-        }
-    };
-}
-
-/// The streams a projection writes, each once: each stream has exactly one writer.
-macro_rules! streams {
-    ($($s:ident)*) => {
-        impl<$($s: Stream),*> sealed::Streams for ($($s,)*) {
-            fn streams() -> Vec<StreamSpec> {
-                let mut written: Vec<StreamSpec> = Vec::new();
-                for stream in [$(stream_spec::<$s>()),*] {
-                    if !written.contains(&stream) {
-                        written.push(stream);
-                    }
-                }
-                written
-            }
-        }
-    };
-}
-
-tuples!(projected_by);
-tuples!(followed_by);
-tuples!(streams);
-
-pub(crate) fn projection_spec<P: Projection>(
-    make: impl Fn(&mut Resources) -> P + 'static,
-) -> (ProjectionSpec, Vec<DefinitionProblem>) {
-    let sealed::Projected { sources, mut on } = <P::Sources as sealed::ProjectedBy<P>>::projected();
-    let mut problems = Vec::new();
-    for (origin, rewrite) in <P::Rewrites as sealed::FollowedBy<P>>::followed().0 {
-        match sources.iter().position(|source| source.origin == origin) {
-            Some(at) => on[at].rewrite = Some(rewrite),
-            None => problems.push(DefinitionProblem::FollowsUnconsumed {
-                projection: Name::of_static(P::NAME),
-                origin,
-            }),
-        }
-    }
-    let on: Rc<[ProjectOn<P>]> = on.into();
-    let projection = ProjectionSpec {
-        ty: Some(TypeId::of::<P>()),
-        sources,
-        writes: <P::Writes as sealed::Streams>::streams(),
-        ..ProjectionSpec::new(Name::of_static(P::NAME), move |resources| {
-            let handler: Rc<dyn ProjectionHandler> =
-                Rc::new(BoundProjection { projection: make(resources), on: on.clone() });
-            Ok(handler)
-        })
-    };
-    (projection, problems)
 }

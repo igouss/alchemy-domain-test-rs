@@ -1,0 +1,2 @@
+error[E0271]: type mismatch resolving `<Tally as Projection>::Batches == Tally`
+note: this error originates in the derive macro `Projection` (in Nightly builds, run with -Z macro-backtrace for more info)

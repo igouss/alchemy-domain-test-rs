@@ -87,6 +87,8 @@ impl Inner {
         }
     }
 
+    /// Compact as `compact` says, once what the run holds is handed over:
+    /// the compaction's own handler may read what the projections wrote.
     fn compact_on(
         &mut self,
         setup: &Setup,
@@ -95,6 +97,7 @@ impl Inner {
         id: &str,
         span: Option<&ActiveSpan>,
     ) -> Result<CompactReceipt, RewriteFailure<CompactionLossy>> {
+        self.hand_over(setup);
         let model = &setup.model;
         let listings = model.compactions.iter().map(|spec| &spec.listing);
         let (listed, a) = listed(model, BlockKind::Compaction, listings, aggregate, key)?;

@@ -1,5 +1,7 @@
 use crate::block::StreamRef;
-use crate::runtime::{self, Access, Ready, Runtime, Scheduler, Unbuilt, Unit, new_runtime};
+use crate::runtime::{
+    self, Access, Ready, Runtime, RuntimeFailure, Scheduler, Unbuilt, Unit, new_runtime,
+};
 use std::collections::HashMap;
 
 use super::{
@@ -129,11 +131,16 @@ pub(super) async fn settle(
     scheduler: &mut dyn Scheduler,
     step: usize,
 ) -> Result<(), StepFailed> {
-    runtime::settle(rt, scheduler).await.map_err(|failure| StepFailed {
-        at: FailedAt::Step(step),
-        message: failure.to_string(),
-        ..Default::default()
-    })
+    runtime::settle(rt, scheduler).await.map_err(|failure| failed_at(step, &failure))
+}
+
+/// Hand every batch the run holds over as the step at `step` ends.
+pub(super) fn hand_over(rt: &Runtime, step: usize) -> Result<(), StepFailed> {
+    runtime::handed_over(rt).map_err(|failure| failed_at(step, &failure))
+}
+
+fn failed_at(step: usize, failure: &RuntimeFailure) -> StepFailed {
+    StepFailed { at: FailedAt::Step(step), message: failure.to_string(), ..Default::default() }
 }
 
 pub(super) async fn run_once(
@@ -152,7 +159,7 @@ pub(super) async fn run_once(
     let result = run_steps(&rt, config, steps, scheduler, &mut touched).await;
     // The run has ended: what its handlers hold is released, and a fault
     // doing it halts the run as any host callback's does.
-    if let Err(fault) = rt.setup.handlers.resources.release() {
+    if let Err(fault) = rt.setup.handlers.resources.borrow().release() {
         rt.state_mut().fault(fault);
     }
     // A fault halted the run where it stood: it, not the step it stopped, is the outcome.

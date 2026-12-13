@@ -229,7 +229,7 @@ impl Host {
     /// # Errors
     /// The first fault of a release; every release runs regardless.
     pub(crate) fn close(self) -> Result<(), Fault> {
-        self.rt.setup.handlers.resources.release()
+        self.rt.setup.handlers.resources.borrow().release()
     }
 }
 

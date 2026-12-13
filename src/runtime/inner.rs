@@ -309,8 +309,15 @@ impl Inner {
         }
     }
 
-    pub(crate) fn advance(&mut self, by: Duration) {
-        self.now = self.now.saturating_add(by);
+    /// Move the clock to `at`, once every batch the run holds is handed over
+    /// at the time it was given.
+    pub(crate) fn set_clock(&mut self, setup: &Setup, at: Moment) {
+        self.hand_over(setup);
+        self.now = at;
+    }
+
+    pub(crate) fn advance(&mut self, setup: &Setup, by: Duration) {
+        self.set_clock(setup, self.now.saturating_add(by));
     }
 
     /// The earliest moment a scheduled command or a sleeping task is due, if any.

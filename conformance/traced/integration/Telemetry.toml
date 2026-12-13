@@ -2,9 +2,10 @@
 # tests that pin it, or what is not ported (a phrase of a list docs/what-is-not-ported.md links), or both.
 file = "packages/integration-tests/test/Domain/Telemetry.test.ts"
 
+# Waits for P3b, where `wait` and the clock hold a batch across commands, merging their flows.
 [[case]]
 name = "Domain telemetry a batch that merges flows names each flow, on the span and on its links"
-not_ported = "batches of several inputs"
+not_ported = "a batch held across commands"
 
 [[case]]
 name = "Domain telemetry a live read carries the caller's span, so the server joins its trace"

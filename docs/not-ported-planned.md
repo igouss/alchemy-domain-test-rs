@@ -12,13 +12,14 @@ upstream cases each step holds ([xtask/traced.md](../xtask/traced.md)).
 Upstream's `bank.Ledger`, the bank's `LedgerIsGivenEveryDeposit`: a `World` holds instances and their events,
 views, what they emitted and streams, not a projection's inputs.
 
-### P3: Reads that catch up
+### P3b: Reads that catch up
 
 Here a view applies each event as it commits, so a read never lags: `atLeast` (a story's reads are always caught
 up), `waitsFor` is declared and checked, and waits for nothing, and a command's `strong` consistency only matters
-to a view that lags, where a view folds each event as it commits. A projection's `batch` hands the handler up to
-`size` inputs of one key at once (Projection.ts `Options`); here each input is handed over as its event commits. <!-- test: tests/platform/telemetry/projections.rs::a_projection_batch_links_to_the_commits_it_handles --> Porting it takes a handler over a batch, which may mix sources, where the typed API has one
-`Projects<S>` impl per source, and the telemetry of batches of several inputs. And `caughtUp`.
+to a view that lags, where a view folds each event as it commits. And `caughtUp`. And a batch held across
+commands: a projection's batch holds what one step or one host call gave a key (see
+[Projections and streams](projections-and-streams.md)), where upstream's `wait` (Projection.ts `Options`) holds
+it open on the clock for the inputs of later commands, and its span merges their flows. <!-- test: tests/runs/batches.rs::nothing_is_held_past_the_step_that_gave_it -->
 
 ### P4: A consumer behind its history, and live and listed reads
 

@@ -100,9 +100,28 @@ impl ModelBuilder {
 
     /// A projection over the sources it lists, which each run builds afresh
     /// with `make`, with the store it owns, over that run's [`Resources`]:
-    /// `.projection(|r| Ledger { store: r.shared() })`.
+    /// `.projection(|r| Ledger { store: r.shared() })`. It is handed one
+    /// input at a time. One that fails is built afresh with `make` before it
+    /// is handed anything else: the store it takes from the run's
+    /// [`Resources`] is the same, what it held itself is gone.
     pub fn projection<P: Projection>(self, make: impl Fn(&mut Resources) -> P + 'static) -> Self {
-        let (projection, problems) = projection_spec(make);
+        self.projection_in_batches(1, make)
+    }
+
+    /// A projection, as [`projection`](Self::projection), handed up to
+    /// `size` of a key's inputs at once (upstream's `batch: { size }`), and
+    /// one that [`Batches`](crate::projection::Batches) told each time a run
+    /// of them ends: `.projection_in_batches(10, |r| Ledger { store: r.shared() })`.
+    /// A batch is handed over once it is full, and before anything reads the
+    /// model or the story's step ends; a [`Host`](crate::host::Host) never
+    /// holds one past what set it off. A size of 0 is refused as the model
+    /// is built.
+    pub fn projection_in_batches<P: Projection>(
+        self,
+        size: usize,
+        make: impl Fn(&mut Resources) -> P + 'static,
+    ) -> Self {
+        let (projection, problems) = projection_spec(size, make);
         self.refusing(problems).lower(|spec| spec.projection(projection))
     }
 

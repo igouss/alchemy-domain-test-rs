@@ -10,7 +10,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::rc::Rc;
 
 use super::{
-    Access, Armed, Call, Death, Delivery, EmittedLog, Failure, Logged, Moment, Note, Ran,
+    Access, Armed, Batch, Call, Death, Delivery, EmittedLog, Failure, Logged, Moment, Note, Ran,
     RanRewrite, RewriteRecord, RunKey, RunStatus, ScheduleKey, Scheduled, SignalKey, Task, Views,
     Waiting,
 };
@@ -186,6 +186,8 @@ pub(crate) struct Inner {
     /// How many inputs each projection key was given: the last one's
     /// position, by the projection's place in the model, then the key.
     pub positions: Vec<HashMap<String, u64>>,
+    /// The batches of projection keys not handed over yet.
+    pub held: Vec<Batch>,
     /// Every task, by its id: the order they were queued in.
     pub tasks: BTreeMap<u64, Task>,
     pub(super) counter: u64,

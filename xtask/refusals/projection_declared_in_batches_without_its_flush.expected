@@ -1,0 +1,2 @@
+error[E0277]: `Tally` is declared `batches` and does not implement `Batches`
+note: a projection declared `batches` implements `Batches`, whose `flush` ends each run of its inputs

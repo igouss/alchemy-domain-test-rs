@@ -89,33 +89,64 @@ pub(crate) struct RewrittenVal<'a> {
     pub position: u64,
 }
 
-/// A projection as one run holds it: it handles each input of its source
-/// at an index, and follows the rewritten ones of each source it follows.
+/// A projection as one run holds it: it is handed a key's inputs a run at a
+/// time, each run of one kind (upstream's `projectionRuns`, Model.ts), each
+/// input of the source at an index, and ends each run.
 pub(crate) trait ProjectionHandler {
-    /// Handle one input of the source at `source`: `Ok(Err(defect))` fails
-    /// the story.
+    /// The most rows of a key's input log it is handed at once: its batch.
+    fn batch(&self) -> usize;
+
+    /// Whether it follows the rewrites of the source at `source` (upstream's
+    /// `rewrite` handler). A projection a rewrite of the model reaches
+    /// through a source it does not follow refuses the run as it builds its
+    /// handlers (upstream's `MissingRewriteHandler`).
+    fn follows(&self, source: usize) -> bool;
+
+    /// Handle a run of ordinary inputs, in order, then end the run.
     ///
     /// # Errors
     /// The host's fault, which halts the run.
-    fn project(
-        &self,
-        source: usize,
-        input: &InputVal<'_>,
-        writes: &mut StreamWrites,
-    ) -> Result<Result<(), Defect>, Fault>;
+    fn project(&self, run: &mut [Handed<InputVal<'_>>]) -> Handled;
 
-    /// How this run's handler follows the rewrites of the source at
-    /// `source` (upstream's `rewrite` handler), or `None` when it does not.
-    /// A projection a rewrite of the model reaches through a source it does
-    /// not follow refuses the run as it builds its handlers (upstream's
-    /// `MissingRewriteHandler`).
-    fn rewriter(&self, source: usize) -> Option<Rewriter<'_>>;
+    /// Follow a run of rewritten inputs, each of a source it follows, in
+    /// order, then end the run.
+    ///
+    /// # Errors
+    /// The host's fault, which halts the run.
+    fn rewrite(&self, run: &mut [Handed<RewrittenVal<'_>>]) -> Handled;
 }
 
-/// Follows one input a rewrite changed: `Ok(Err(defect))` fails the story;
-/// `Err(fault)` is the host's fault, which halts the run.
-pub(crate) type Rewriter<'a> =
-    Box<dyn Fn(&RewrittenVal<'_>, &mut StreamWrites) -> Result<Result<(), Defect>, Fault> + 'a>;
+/// One input of a run, of the source at `source`, with what its handler
+/// writes for it.
+pub(crate) struct Handed<I> {
+    pub source: usize,
+    pub input: I,
+    pub writes: StreamWrites,
+}
+
+/// How a run went: `Ok(Err(stopped))` fails the story; `Err(fault)` is the
+/// host's fault, which halts the run.
+pub(crate) type Handled = Result<Result<(), Stopped>, Fault>;
+
+/// Where a run stopped, with its defect: at the input at `input`, or at its
+/// end (`None`).
+pub(crate) struct Stopped {
+    pub input: Option<usize>,
+    pub defect: Defect,
+}
+
+/// Hand each input of a run to `handle`, in order, up to the first that dies.
+pub(crate) fn each<I>(
+    run: &mut [Handed<I>],
+    mut handle: impl FnMut(&mut Handed<I>) -> Result<Result<(), Defect>, Fault>,
+) -> Handled {
+    for (at, handed) in run.iter_mut().enumerate() {
+        if let Err(defect) = handle(handed)? {
+            return Ok(Err(Stopped { input: Some(at), defect }));
+        }
+    }
+    Ok(Ok(()))
+}
 
 /// Builds a projection's handler for one run, over the run's resources.
 pub(crate) type BuildProjection =

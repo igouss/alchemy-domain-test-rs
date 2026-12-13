@@ -173,7 +173,8 @@ impl StoryRun<'_, '_> {
         check: &CheckResources,
         fail: impl Fail,
     ) -> Result<(), StepFailed> {
-        check(&self.rt.setup.handlers.resources).map_err(|unshared| fail(unshared.to_string()))
+        check(&self.rt.setup.handlers.resources.borrow())
+            .map_err(|unshared| fail(unshared.to_string()))
     }
 }
 

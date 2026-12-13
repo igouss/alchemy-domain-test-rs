@@ -91,7 +91,7 @@ impl RewriteSpec {
     /// The events it may change, by tag (upstream's rewrite `events`, a
     /// handler per tag): `event` is given only those, and keeps the others.
     /// A projection whose source it reaches through them must follow
-    /// rewrites (see [`ProjectionHandler::rewriter`](super::ProjectionHandler::rewriter)).
+    /// rewrites (see [`ProjectionHandler::follows`](super::ProjectionHandler::follows)).
     /// Without it, every event: it reaches whatever consumes the aggregate.
     #[must_use]
     pub(crate) fn changes<N: Into<Name>>(

@@ -50,13 +50,13 @@ impl Host {
             let now = inner.now.into();
             return Err(HostError::ClockMovedBack { now, at });
         }
-        inner.now = moved;
+        inner.set_clock(&self.rt.setup, moved);
         Ok(())
     }
 
     /// Move the clock forward. Nothing falls due until the host settles.
     pub fn advance(&self, by: Duration) {
-        self.rt.state_mut().advance(by);
+        self.rt.state_mut().advance(&self.rt.setup, by);
     }
 
     /// When the next thing falls due: the earliest scheduled command, a

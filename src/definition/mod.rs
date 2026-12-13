@@ -130,6 +130,11 @@ pub enum DefinitionProblem {
         /// The source whose rewrites it follows, and whose events it does not consume.
         origin: Origin,
     },
+    /// A projection is registered in batches of no input.
+    EmptyBatch {
+        /// The projection registered so.
+        projection: Name,
+    },
     /// A projection writes a stream of the name of one of the model's,
     /// of another type.
     ForeignStream {
@@ -251,6 +256,10 @@ impl fmt::Display for DefinitionProblem {
             DefinitionProblem::FollowsUnconsumed { projection, origin } => write!(
                 f,
                 "the projection {projection} follows the rewrites of {origin}, which it does not consume: list it in its sources too"
+            ),
+            DefinitionProblem::EmptyBatch { projection } => write!(
+                f,
+                "the projection {projection} is registered in batches of 0: a batch holds at least one input"
             ),
             DefinitionProblem::ForeignStream { projection, stream } => write!(
                 f,

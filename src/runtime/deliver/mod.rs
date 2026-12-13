@@ -2,11 +2,12 @@
 //! projections and policies of its source (upstream's fan-out), and the
 //! replay a rewrite runs to rebuild the views.
 
+mod batches;
 mod policies;
 mod projections;
 mod views;
 
-use super::{Cause, Inner, Moment, Setup};
+use super::{Cause, Holding, Inner, Moment, Setup};
 use crate::Envelope;
 use crate::block::{Name, StreamRef};
 use crate::dynamic::{DeliveryVal, Fault, ProjectionSourceSpec, Val};
@@ -15,6 +16,7 @@ use crate::telemetry::{Attributes, DomainAttribute};
 use crate::view::To;
 use std::rc::Rc;
 
+pub(crate) use batches::{Batch, Row};
 pub(crate) use projections::{Logged, Revision, RouteChange};
 pub(crate) use views::EmissionVal;
 pub(crate) use views::{EmittedLog, FoldMode, Views};
@@ -178,7 +180,8 @@ impl Inner {
     /// declared), then its projections, then its policies; what a view emits
     /// joins the end of the queue. History reaches views and projections,
     /// never policies. Views and projections are reads: they run here, as the
-    /// event commits, and order nothing.
+    /// event commits, and order nothing; a projection's batch that is not
+    /// full waits as the run's [`Holding`] says.
     pub(super) fn deliver(&mut self, setup: &Setup, queue: Vec<Delivery>) {
         let model = &setup.model;
         if model.keeps_journal() {
@@ -195,6 +198,9 @@ impl Inner {
                 inner.react(setup, p, s, delivery);
             }
         });
+        if setup.wiring.holding == Holding::Cascade {
+            self.hand_over(setup);
+        }
     }
 
     /// Hand each delivery of `queue` to the views of its source, folding in

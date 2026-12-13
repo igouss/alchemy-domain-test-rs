@@ -2,6 +2,7 @@
 //! commands, conflicts, fresh runs, command ids, envelopes, keyed policies and
 //! the turn a waiting run holds.
 
+mod batches;
 mod command_ids;
 mod commit_time;
 mod conflicts;

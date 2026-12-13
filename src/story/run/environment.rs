@@ -24,7 +24,7 @@ impl StoryRun<'_, '_> {
             return Err(fail(moved_back.to_string())
                 .compared(format!("{} or later", now.to_iso()), at.to_iso()));
         }
-        self.rt.state_mut().now = moved;
+        self.rt.state_mut().set_clock(&self.rt.setup, moved);
         self.settle().await
     }
 
@@ -34,7 +34,7 @@ impl StoryRun<'_, '_> {
         fail: impl Fail,
     ) -> Result<(), StepFailed> {
         let by = by.forward().map_err(|not_forward| fail(not_forward.to_string()))?;
-        self.rt.state_mut().advance(by);
+        self.rt.state_mut().advance(&self.rt.setup, by);
         self.settle().await
     }
 

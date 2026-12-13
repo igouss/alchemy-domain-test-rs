@@ -87,6 +87,7 @@ pub(crate) fn new_runtime(
         entries: BTreeMap::new(),
         entry_meta: BTreeMap::new(),
         positions,
+        held: Vec::new(),
         tasks: BTreeMap::new(),
         counter: 0,
         polling: Polling::default(),

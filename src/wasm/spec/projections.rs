@@ -1,8 +1,8 @@
 use super::{keyed, source_state};
 use crate::Defect;
 use crate::dynamic::{
-    DeliveryVal, Fault, InputVal, ProjectionHandler, ProjectionSourceSpec, ProjectionSpec,
-    Rewriter, RewrittenVal, StreamSpec, Val,
+    DeliveryVal, Fault, Handed, Handled, InputVal, ProjectionHandler, ProjectionSourceSpec,
+    ProjectionSpec, RewrittenVal, StreamSpec, Val, each,
 };
 use crate::model::Resources;
 use crate::stream::StreamWrites;
@@ -71,10 +71,31 @@ fn write(written: Vec<Written>, writes: &mut StreamWrites) {
     }
 }
 
+/// Each input of a run is handed to JavaScript on its own, as `[input]`.
 impl ProjectionHandler for JsProjection {
-    fn project(
+    fn batch(&self) -> usize {
+        1
+    }
+
+    fn follows(&self, _: usize) -> bool {
+        self.rewrite.is_some()
+    }
+
+    fn project(&self, run: &mut [Handed<InputVal<'_>>]) -> Handled {
+        each(run, |handed| self.project_one(&handed.input, &mut handed.writes))
+    }
+
+    fn rewrite(&self, run: &mut [Handed<RewrittenVal<'_>>]) -> Handled {
+        let Some(rewrite) = &self.rewrite else {
+            return Ok(Ok(()));
+        };
+        each(run, |handed| self.follow(rewrite, &handed.input, &mut handed.writes))
+    }
+}
+
+impl JsProjection {
+    fn project_one(
         &self,
-        _: usize,
         input: &InputVal<'_>,
         writes: &mut StreamWrites,
     ) -> Result<Result<(), Defect>, Fault> {
@@ -91,13 +112,6 @@ impl ProjectionHandler for JsProjection {
             .map(|written| write(written, writes)))
     }
 
-    fn rewriter(&self, _: usize) -> Option<Rewriter<'_>> {
-        let rewrite = self.rewrite.as_ref()?;
-        Some(Box::new(move |input, writes| self.follow(rewrite, input, writes)))
-    }
-}
-
-impl JsProjection {
     fn follow(
         &self,
         rewrite: &Function,

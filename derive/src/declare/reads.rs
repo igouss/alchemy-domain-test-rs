@@ -3,7 +3,7 @@
 
 use super::declaration;
 use proc_macro2::TokenStream;
-use quote::quote;
+use quote::{quote, quote_spanned};
 use syn::Error;
 
 pub(crate) fn view(input: TokenStream) -> TokenStream {
@@ -28,18 +28,21 @@ pub(crate) fn view(input: TokenStream) -> TokenStream {
 }
 
 pub(crate) fn projection(input: TokenStream) -> TokenStream {
-    let keys = ["name", "sources", "rewrites", "writes"];
+    let keys = ["name", "sources", "rewrites", "writes", "batches"];
     declaration(input, "Projection", "projection", &keys, |projection| {
         let declared = &projection.declared;
         let sources = declared.tuple("sources");
         let rewrites = declared.tuple("rewrites");
         let writes = declared.tuple("writes");
+        let batches = (declared.flag("batches"))
+            .map_or_else(|| quote!(()), |flag| quote_spanned!(flag.span()=> Self));
         let header = projection.header(&quote!(::alchemy_domain_test::projection::Projection));
         Ok(quote! {
             #header {
                 type Sources = #sources;
                 type Rewrites = #rewrites;
                 type Writes = #writes;
+                type Batches = #batches;
             }
         })
     })

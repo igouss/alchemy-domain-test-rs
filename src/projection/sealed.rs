@@ -1,7 +1,9 @@
 //! What the runtime reads of a projection's lists, and why no other crate
 //! can implement it (the sealed-trait pattern).
 
-use super::{ProjectOn, RewriteFn};
+use super::Batches;
+use super::bound::{ProjectOn, RewriteFn};
+use crate::Defect;
 use crate::block::Origin;
 use crate::dynamic::{ProjectionSourceSpec, StreamSpec};
 
@@ -36,6 +38,30 @@ pub trait FollowedBy<P> {
 pub trait Streams {
     /// Each stream, once.
     fn streams() -> Vec<StreamSpec>;
+}
+
+/// A projection `P`'s `Batches`: `()`, or `P` itself when it is declared
+/// `batches` and implements [`Batches`].
+#[diagnostic::on_unimplemented(
+    message = "`{P}` is declared `batches` and does not implement `Batches`",
+    label = "declared `batches` here",
+    note = "a projection declared `batches` implements `Batches`, whose `flush` ends each run of its inputs"
+)]
+pub trait Batching<P> {
+    /// End a run of `P`'s inputs.
+    fn flush(projection: &P) -> Result<(), Defect>;
+}
+
+impl<P> Batching<P> for () {
+    fn flush(_: &P) -> Result<(), Defect> {
+        Ok(())
+    }
+}
+
+impl<P: Batches> Batching<P> for P {
+    fn flush(projection: &P) -> Result<(), Defect> {
+        projection.flush()
+    }
 }
 
 /// The sources a projection `P` consumes, and how it consumes each.

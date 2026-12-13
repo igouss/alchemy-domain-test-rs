@@ -104,14 +104,16 @@ impl Inner {
     }
 
     /// Run a rewrite on one instance: its receipt, the receipt of the run
-    /// with its id before, or why nothing changed. In a client's span
-    /// (upstream's `Domain.rewrite`, Model.ts), in `parent`.
+    /// with its id before, or why nothing changed. What the run holds is
+    /// handed over first. In a client's span (upstream's `Domain.rewrite`,
+    /// Model.ts), in `parent`.
     pub(crate) fn rewrite(
         &mut self,
         setup: &Setup,
         run: &RewriteRun<'_>,
         parent: Option<&SpanContext>,
     ) -> Result<RewriteReceipt, RewriteFailure<InvariantBroken>> {
+        self.hand_over(setup);
         let &RewriteRun { aggregate, key, id, rewrite_id, .. } = run;
         let telemetry = &setup.telemetry;
         let span = telemetry.start(|| SpanStart {
@@ -297,10 +299,12 @@ impl Inner {
     }
 
     /// Rebuild every view by replaying the journal, then hand each projection
-    /// the inputs that changed: upstream's revisions, all at once.
+    /// the inputs that changed: upstream's revisions, all at once, taken
+    /// before the rewrite returns.
     fn rebuild(&mut self, setup: &Setup) {
         let candidates = self.replay(setup);
         self.revise(setup, candidates);
+        self.hand_over(setup);
     }
 }
 

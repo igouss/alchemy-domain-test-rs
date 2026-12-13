@@ -17,6 +17,19 @@ pub(crate) struct Wiring {
     /// every one, a story or a host none unless told to enforce invariants.
     pub rules: Rules,
     pub instruments: Instruments,
+    pub holding: Holding,
+}
+
+/// How long a run holds a projection's batch that is not full, unless a
+/// read of the model takes it first.
+#[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
+pub(crate) enum Holding {
+    /// Until the story hands it over, as its step ends.
+    #[default]
+    Step,
+    /// Until the deliveries that gave it end: a host never holds one past
+    /// what set it off, nor does `Verify`.
+    Cascade,
 }
 
 #[derive(Clone)]
@@ -45,9 +58,10 @@ impl Runner {
 }
 
 impl Wiring {
-    /// A host's: it answers no call itself, and says so of one nothing answers.
+    /// A host's: it answers no call itself, says so of one nothing answers,
+    /// and holds no batch.
     pub(crate) fn hosted(&self) -> Wiring {
-        Wiring { runner: Runner::Host, ..self.clone() }
+        Wiring { runner: Runner::Host, holding: Holding::Cascade, ..self.clone() }
     }
 
     pub(crate) fn wired(&self, operation: &OperationKey) -> Option<&Wired> {

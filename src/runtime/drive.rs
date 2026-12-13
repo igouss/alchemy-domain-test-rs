@@ -216,6 +216,22 @@ pub(crate) async fn settle(
     scheduler: &mut dyn Scheduler,
 ) -> Result<(), RuntimeFailure> {
     (poll_fn(|cx| drive(rt, scheduler, cx)).await).map_err(RuntimeFailure::Halted)?;
+    failed(rt)
+}
+
+/// Hand every batch the run holds over, as a story's step ends.
+///
+/// # Errors
+/// A host callback's fault, or a failure.
+pub(crate) fn handed_over(rt: &Runtime) -> Result<(), RuntimeFailure> {
+    rt.state_mut().hand_over(&rt.setup);
+    if let Some(fault) = &rt.state().fault {
+        return Err(RuntimeFailure::Halted(Unsettled::Faulted(fault.clone())));
+    }
+    failed(rt)
+}
+
+fn failed(rt: &Runtime) -> Result<(), RuntimeFailure> {
     match rt.state().failures.first() {
         Some(failure) => Err(RuntimeFailure::Failed(failure.clone())),
         None => Ok(()),

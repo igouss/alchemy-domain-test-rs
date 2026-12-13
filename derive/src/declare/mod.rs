@@ -73,6 +73,8 @@ struct Declared {
     lists: Vec<Listed>,
     /// What a query waits for: `projection`, `view` or `stream`, and which.
     waits: Vec<(Ident, Type)>,
+    /// The keys it gives no value, as written: `batches`.
+    flags: Vec<Ident>,
 }
 
 impl Declared {
@@ -88,6 +90,10 @@ impl Declared {
             return quote!(());
         };
         quote_spanned!(*span=> (#(#types,)*))
+    }
+
+    fn flag(&self, key: &str) -> Option<&Ident> {
+        self.flags.iter().find(|flag| *flag == key)
     }
 
     fn or_unit(&self, key: &str) -> TokenStream {
@@ -136,6 +142,8 @@ fn is_infallible(ty: &Type) -> bool {
 
 const LISTS: [&str; 3] = ["sources", "rewrites", "writes"];
 
+const FLAGS: [&str; 1] = ["batches"];
+
 /// The longest tuple a block's trait takes.
 const LONGEST: usize = 12;
 
@@ -166,6 +174,12 @@ fn declared(attrs: &[Attribute], attribute: &str, keys: &[&str]) -> Result<Decla
                     declared.waits.push((kind, wait.value()?.parse()?));
                     Ok(())
                 })?,
+                flag if FLAGS.contains(&flag) => {
+                    if !(meta.input.is_empty() || meta.input.peek(Token![,])) {
+                        return Err(meta.error(format!("{key} takes no value")));
+                    }
+                    declared.flags.extend(meta.path.get_ident().cloned());
+                }
                 list if LISTS.contains(&list) => {
                     let listed;
                     let span = parenthesized!(listed in meta.input).span.join();
