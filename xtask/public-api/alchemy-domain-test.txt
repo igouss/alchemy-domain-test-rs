@@ -1177,6 +1177,7 @@ pub fn alchemy_domain_test::Story<R, alchemy_domain_test::story::Asked<Q>, X>::r
 impl<R, L, X: 'static> alchemy_domain_test::Story<R, L, X>
 pub fn alchemy_domain_test::Story<R, L, X>::holds(self, &str, impl core::ops::async_function::AsyncFn(&mut alchemy_domain_test::story::Probe<'_, X>) -> core::result::Result<(), alchemy_domain_test::story::Violation> + 'static) -> alchemy_domain_test::Story<R, L, X>
 pub fn alchemy_domain_test::Story<R, L, X>::holds_as_provided(self, &str, impl core::ops::async_function::AsyncFn(&mut alchemy_domain_test::story::Probe<'_, alchemy_domain_test::story::AsProvided>) -> core::result::Result<(), alchemy_domain_test::story::Violation> + 'static) -> alchemy_domain_test::Story<R, L, X>
+pub fn alchemy_domain_test::Story<R, L, X>::holds_rule(self, &str, &str) -> alchemy_domain_test::Story<alchemy_domain_test::story::WhiteBox, L, X>
 impl<R, L, X> alchemy_domain_test::Story<R, L, X>
 pub fn alchemy_domain_test::Story<R, L, X>::advance(self, core::time::Duration) -> alchemy_domain_test::Story<R, L, X>
 pub fn alchemy_domain_test::Story<R, L, X>::clock(self, impl core::convert::Into<alchemy_domain_test::time::ClockAt>) -> alchemy_domain_test::Story<R, L, X>
@@ -2051,6 +2052,9 @@ pub alchemy_domain_test::story::ScriptStep::FromState(alloc::string::String)
 pub alchemy_domain_test::story::ScriptStep::Holds
 pub alchemy_domain_test::story::ScriptStep::Holds::name: alloc::string::String
 pub alchemy_domain_test::story::ScriptStep::Holds::probing: alchemy_domain_test::story::Probing
+pub alchemy_domain_test::story::ScriptStep::HoldsRule
+pub alchemy_domain_test::story::ScriptStep::HoldsRule::owner: alloc::string::String
+pub alchemy_domain_test::story::ScriptStep::HoldsRule::rule: alloc::string::String
 pub alchemy_domain_test::story::ScriptStep::Provide(alloc::string::String)
 pub alchemy_domain_test::story::ScriptStep::Query
 pub alchemy_domain_test::story::ScriptStep::Query::expects: alchemy_domain_test::story::Expects
@@ -3439,6 +3443,7 @@ pub fn alchemy_domain_test::Story<R, alchemy_domain_test::story::Asked<Q>, X>::r
 impl<R, L, X: 'static> alchemy_domain_test::Story<R, L, X>
 pub fn alchemy_domain_test::Story<R, L, X>::holds(self, &str, impl core::ops::async_function::AsyncFn(&mut alchemy_domain_test::story::Probe<'_, X>) -> core::result::Result<(), alchemy_domain_test::story::Violation> + 'static) -> alchemy_domain_test::Story<R, L, X>
 pub fn alchemy_domain_test::Story<R, L, X>::holds_as_provided(self, &str, impl core::ops::async_function::AsyncFn(&mut alchemy_domain_test::story::Probe<'_, alchemy_domain_test::story::AsProvided>) -> core::result::Result<(), alchemy_domain_test::story::Violation> + 'static) -> alchemy_domain_test::Story<R, L, X>
+pub fn alchemy_domain_test::Story<R, L, X>::holds_rule(self, &str, &str) -> alchemy_domain_test::Story<alchemy_domain_test::story::WhiteBox, L, X>
 impl<R, L, X> alchemy_domain_test::Story<R, L, X>
 pub fn alchemy_domain_test::Story<R, L, X>::advance(self, core::time::Duration) -> alchemy_domain_test::Story<R, L, X>
 pub fn alchemy_domain_test::Story<R, L, X>::clock(self, impl core::convert::Into<alchemy_domain_test::time::ClockAt>) -> alchemy_domain_test::Story<R, L, X>

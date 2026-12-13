@@ -5,10 +5,11 @@ use super::{
     AlreadyStarted, Chore, ChoreEvent, ChoreState, GiveUp, Reminder, Start, chores, standings,
     start,
 };
-use crate::printed::printed_stories;
+use crate::printed::{failed_at, printed_stories};
 use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::model::World;
 use alchemy_domain_test::saga::Operation;
+use alchemy_domain_test::story::StepKind;
 use alchemy_domain_test::verify::{RuleId, RuleKind, Standing};
 use alchemy_domain_test::view::Emitted;
 use alchemy_domain_test::{
@@ -299,14 +300,20 @@ fn a_broken_rule_fails_with_the_sequence_as_a_story() {
     // held is the one Risk scored high.
     assert_snapshot!("a_broken_rule_fails_with_the_sequence_as_a_story", not.message());
     // The story of NoOrderIsHeld, pasted: it writes itself back as it printed, Risk scores the
-    // order high, and the order is held.
+    // order high, and it fails on NoOrderIsHeld alone, though the order is big too.
     let pasted = Story::new()
         .when(Place { id: "A", total: 100 })
         .call(Score { order_id: "A", total: 100 })
         .succeed::<Score>(Scored { risk: 90 })
-        .then(&Order::at("A"), [OrderEvent::Placed { total: 100 }, OrderEvent::Held]);
+        .then(&Order::at("A"), [OrderEvent::Placed { total: 100 }, OrderEvent::Held])
+        .holds_rule("Shop", "NoOrderIsHeld");
     assert_eq!(pasted.to_string(), printed_stories(not.message())[1]);
-    pasted.check_on(&shop());
+    let failure = pasted.outcome_on(&shop()).expect_err("the order is held");
+    assert_eq!(failed_at(&failure), (5, StepKind::Holds, "Shop.NoOrderIsHeld"));
+    assert_eq!(
+        failure.reason(),
+        "Holds: Shop.NoOrderIsHeld (model invariant) is broken after step 3: it does not hold with nothing left to react"
+    );
 }
 
 /// Mirrors "a broken rule fails with the sequence as a story to paste into
@@ -338,7 +345,7 @@ fn a_command_refused_on_the_way_prints_with_its_rejection() {
         .run()
         .expect_err("a chore started at once and nudged at two is dropped an hour late");
     assert_snapshot!("a_command_refused_on_the_way_prints_with_its_rejection", not.message());
-    // Pasted, it writes itself back as it printed, and the chore is dropped an hour late.
+    // Pasted, it writes itself back as it printed, and fails on the rule: dropped an hour late.
     let pasted = Story::new()
         .when(Start { id: "c-1" })
         .then(&Chore::at("c-1"), [ChoreEvent::Started])
@@ -347,7 +354,13 @@ fn a_command_refused_on_the_way_prints_with_its_rejection() {
         .when(Start { id: "c-1" })
         .rejected(AlreadyStarted)
         .clock("2026-01-02T02:00:00.000Z")
-        .then(&Chore::at("c-1"), [ChoreEvent::Dropped]);
+        .then(&Chore::at("c-1"), [ChoreEvent::Dropped])
+        .holds_rule("Chores", "NoChoreIsDroppedAnHourLate");
     assert_eq!([pasted.to_string()], printed_stories(not.message()).as_slice());
-    pasted.check_on(&chores);
+    let failure = pasted.outcome_on(&chores).expect_err("the chore is dropped an hour late");
+    assert_eq!(failed_at(&failure), (9, StepKind::Holds, "Chores.NoChoreIsDroppedAnHourLate"));
+    assert_eq!(
+        failure.reason(),
+        "Holds: Chores.NoChoreIsDroppedAnHourLate (model invariant) is broken after step 7: it does not hold with nothing left to react"
+    );
 }

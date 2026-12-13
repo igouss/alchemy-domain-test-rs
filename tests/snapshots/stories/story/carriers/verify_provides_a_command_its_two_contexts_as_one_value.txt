@@ -7,6 +7,7 @@ Ledger.OneDeskSignsIt (transition) is broken: Sign went from Ledger/l-1 SignedAt
         .provide((Operator("sam"), Desk("back")))
         .when(Sign)
         .then(&Ledger::at("l-1"), [LedgerEvent::Signed { by: "sam", at: "back" }])
+        .holds_rule("Ledger", "OneDeskSignsIt")
 
   ✗ Ledger.OneDeskSignsIt (transition): broken, looked at 10 times
   6 sequences run, with each event delivered twice, each reaction also run behind the others that wait

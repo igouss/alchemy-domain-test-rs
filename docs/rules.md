@@ -72,7 +72,7 @@ Verify::new(&InMemory::new(accounts))
 
 It looks for every rule and stops at none. A failure prints each rule broken with the shortest sequence found
 that breaks it, as a story that pastes into a `#[test] #[story]` fn: the start of a regression test (see
-[Stories](stories.md)). <!-- test: tests/verification/upstream/verify.rs::a_broken_rule_fails_with_the_sequence_as_a_story --> <!-- test: tests/stories/orders/verifying.rs::verify_finds_the_sequence_that_breaks_a_rule -->
+[Stories](stories.md)). The story ends with `.holds_rule(..)` of the rule it breaks, so pasted it fails on that rule. <!-- test: tests/verification/upstream/verify.rs::a_broken_rule_fails_with_the_sequence_as_a_story --> <!-- test: tests/stories/orders/verifying.rs::verify_finds_the_sequence_that_breaks_a_rule -->
 A panic of the model's code on a sequence the search runs (an overflow, a `panic!`) always fails the
 verification: "the model's code never dies" is broken, with the shortest story to it. <!-- test: src/verify/tests/deaths.rs::a_death_a_sequence_reaches_fails_the_verification_with_the_shortest_story_to_it -->
 

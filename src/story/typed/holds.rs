@@ -1,9 +1,11 @@
-//! A story's `holds` steps: a named check of what the system holds, which
-//! reads it through its queries, as a driver verification's invariant does.
+//! A story's `holds` steps: a named check of what the system holds, which reads it through its
+//! queries, as a driver verification's invariant does; or a rule of the model, held as `Verify`
+//! holds it.
 
 use crate::Story;
 use crate::block::Name;
-use crate::story::{AsProvided, Probe, Step, Violation, as_provided, probe_check};
+use crate::story::{AsProvided, Probe, Step, Violation, WhiteBox, as_provided, probe_check};
+use crate::verify::RuleId;
 
 impl<R, L, X: 'static> Story<R, L, X> {
     /// The system holds `check` now: an `async` closure (or `async fn`)
@@ -81,5 +83,18 @@ impl<R, L, X: 'static> Story<R, L, X> {
     ) -> Story<R, L, X> {
         let holds = Step::Holds { name: Name::new(name), check: as_provided(check) };
         self.then_do(|steps| steps.step(holds))
+    }
+
+    /// The model's rule `rule` of `owner` (as `Verify`'s report names it: the aggregate, the
+    /// decision's command, or the model) has held all along, up to this step, in every run of the
+    /// story, as [`Verify`](crate::Verify) holds it: an invariant or a transition at each commit,
+    /// one of the model's invariants or relations after each step that leaves nothing to react.
+    /// An `eventually` is held at this step, which needs nothing left to run. A `sometimes` is
+    /// reached, not held: it fails the step, as a rule the model does not have does. The story
+    /// `Verify` prints for a rule it breaks ends with this step. See [the crate's
+    /// example](crate#examples).
+    pub fn holds_rule(self, owner: &str, rule: &str) -> Story<WhiteBox, L, X> {
+        let rule = RuleId::new(Name::new(owner), Name::new(rule));
+        self.then_do(|steps| steps.step(Step::HoldsRule { rule }))
     }
 }

@@ -87,3 +87,7 @@ Values are written as the code that builds them, a variant with its enum (`Accou
 so a pasted story needs no variant imported. <!-- test: tests/rules/clock.rs::a_counterexample_whose_values_hold_a_time_pastes_into_a_story -->
 A value that is a whole method argument is not rewritten by `#[story]`, so an `Int` event printed `[-1]` is
 written `[Int::new(-1)]`. What only code can say (the state a counterexample starts from, a death) is a comment.
+
+A story `Verify` prints of a broken rule ends with `.holds_rule(owner, rule)`, which holds that rule as `Verify`
+does, up to the step, so the paste fails on it. One found in an order of reactions or a second delivery a story does
+not replay fails earlier, where the story goes another way. <!-- test: tests/stories/rules.rs::a_rule_broken_on_the_way_fails_though_the_end_keeps_it --> <!-- test: tests/verification/upstream/verify.rs::a_broken_rule_fails_with_the_sequence_as_a_story --> <!-- test: tests/verification/upstream/faults.rs::two_reactions_to_one_event_run_in_either_order -->

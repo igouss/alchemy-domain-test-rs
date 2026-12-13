@@ -10,9 +10,9 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use super::{
-    Cause, Delivery, DeliveryId, Inner, Instance, Moment, Provenance, Recorded, Resource, Rules,
-    RunKey, RunStatus, Scheduled, Serial, Setup, SignalKey, Start, Task, TaskKey, TaskSpan,
-    TaskState, Violation,
+    Cause, Delivery, DeliveryId, Inner, Instance, Moment, Provenance, Recorded, Resource, RunKey,
+    RunStatus, Scheduled, Serial, Setup, SignalKey, Start, Task, TaskKey, TaskSpan, TaskState,
+    Violation,
 };
 
 impl Inner {
@@ -201,7 +201,7 @@ impl Inner {
         }
         let stream = self.streams[at].source.clone();
         self.deliver(setup, deliveries);
-        if setup.wiring.rules == Rules::Held {
+        if setup.wiring.rules.held {
             self.hold_invariants(spec, at);
         }
         self.polling.access.write(Resource::Stream(stream));
@@ -318,6 +318,12 @@ impl Inner {
 
     pub(crate) fn advance(&mut self, setup: &Setup, by: Duration) {
         self.set_clock(setup, self.now.saturating_add(by));
+    }
+
+    /// Whether nothing is left to react: no unit can run, and no call waits for its answer.
+    pub(crate) fn quiet(&self) -> bool {
+        self.calls.is_empty()
+            && !self.tasks.values().any(|task| matches!(task.state, TaskState::Ready))
     }
 
     /// The earliest moment a scheduled command or a sleeping task is due, if any.

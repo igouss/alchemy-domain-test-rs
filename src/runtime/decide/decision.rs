@@ -4,7 +4,7 @@ use crate::block::StreamRef;
 use crate::definition::BlockKind;
 use crate::dynamic::{DecisionSpec, Key, ReadsVal, SlotVal, StepVal, UnreadRecord, Val};
 use crate::model::ModelDef;
-use crate::runtime::{Inner, Provenance, Resource, Rules, StoredDecision};
+use crate::runtime::{Inner, Provenance, Resource, StoredDecision};
 use crate::vault::Unsealed;
 use std::rc::Rc;
 
@@ -165,9 +165,8 @@ impl Deciding<'_> {
         let ReadAll { reads, instances, of_read } =
             read_all(&mut rt.state_mut(), model, at, &names)?;
         // What its rules compare the instances after with, when a run holds it to them.
-        let rules = setup.wiring.rules;
-        let held = rules == Rules::Held && !decision.transitions.is_empty();
-        let read = held.then(|| reads.clone());
+        let held = setup.wiring.rules.held;
+        let read = (held && !decision.transitions.is_empty()).then(|| reads.clone());
         let log = match self.decided(decision, reads)? {
             Ok(log) => log,
             Err(rejection) => return Ok(Err(rejection)),
@@ -204,7 +203,7 @@ impl Deciding<'_> {
                     if recorded {
                         let spec = &model.aggregates[*aggregate];
                         // What its transitions compare the state after with.
-                        let before = (rules == Rules::Held && !spec.transitions.is_empty())
+                        let before = (held && !spec.transitions.is_empty())
                             .then(|| inner.state(model, *aggregate, id));
                         let decided = Provenance::Decided;
                         inner.record(setup, *aggregate, id, events.clone(), self.cause, decided);

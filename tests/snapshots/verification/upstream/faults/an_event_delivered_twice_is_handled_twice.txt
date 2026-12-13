@@ -10,6 +10,7 @@ Tickets.OneTicketPerSeat (model invariant) is broken: it does not hold with noth
         .then(&Seat::at("s"), [SeatEvent::Booked])
         .then(&Ticket::at("1"), [TicketEvent::Issued { seat: "s" }])
         .then(&Ticket::at("2"), [TicketEvent::Issued { seat: "s" }])
+        .holds_rule("Tickets", "OneTicketPerSeat")
 
   ✗ Tickets.OneTicketPerSeat (model invariant): broken, looked at 4 times
   Called again when an event is delivered again: each has to be safe to repeat

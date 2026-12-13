@@ -121,24 +121,21 @@ impl Cause {
     }
 }
 
-/// Whether a run holds the state after each commit to its aggregate's
-/// invariants, and each step that records an event to its transitions:
-/// only a run that reads what breaks them does, or one told to refuse what
-/// breaks an invariant.
+/// What a run does with its aggregates' invariants and its transitions as it commits: by default
+/// neither, and, as upstream's, it calls an invariant only when a rewrite refolds an instance.
+/// The two are apart, and a run may do both: a story that enforces invariants and holds a
+/// transition.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
-pub(crate) enum Rules {
-    /// `Verify`: every commit is held to them, and each one broken is kept.
-    Held,
-    /// A story or a host, by default: as upstream's, it calls an invariant
-    /// only when a rewrite refolds an instance.
-    #[default]
-    Unheld,
-    /// A story or a host told to enforce invariants: a command whose events
-    /// would leave an instance breaking one of its aggregate's invariants is
-    /// not committed, and dies (`InMemory::enforce_invariants`,
-    /// `HostBuilder::enforce_invariants`). History a story is given, rewrites
-    /// and compactions are not held to them here.
-    Enforced,
+pub(crate) struct Rules {
+    /// Every commit is held to its aggregate's invariants, and each step that records an event
+    /// to its transitions, and each one broken is kept: `Verify`'s run, and a story's that
+    /// holds a rule.
+    pub held: bool,
+    /// A command whose events would leave an instance breaking one of its aggregate's
+    /// invariants is not committed, and dies (`InMemory::enforce_invariants`,
+    /// `HostBuilder::enforce_invariants`). History a story is given, rewrites and compactions
+    /// are not held to them here.
+    pub enforced: bool,
 }
 
 /// A rule of an aggregate that a commit broke.
@@ -205,7 +202,7 @@ pub(crate) struct Inner {
     pub interrupts: BTreeSet<RunKey>,
     pub deaths: Vec<Death>,
     pub failures: Vec<Failure>,
-    /// The rules each commit broke, when they are held (`Rules::Held`).
+    /// The rules each commit broke, when they are held ([`Rules::held`]).
     pub violations: Vec<Violation>,
     /// How many times each of the aggregates' rules was looked at.
     pub seen: HashMap<RuleId, usize>,

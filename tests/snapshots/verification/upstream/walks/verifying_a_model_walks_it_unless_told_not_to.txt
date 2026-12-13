@@ -11,6 +11,7 @@ Ladder.NobodyReachesTheTop (model invariant) is broken: it does not hold with no
         .then(&Climber::at("c-1"), [ClimberEvent::Climbed])
         .when(Climb { id: "c-1" })
         .then(&Climber::at("c-1"), [ClimberEvent::Climbed])
+        .holds_rule("Ladder", "NobodyReachesTheTop")
 
   ✗ Ladder.NobodyReachesTheTop (model invariant): broken, looked at 2410 times
   206 sequences run, with each event delivered twice, each reaction also run behind the others that wait

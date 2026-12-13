@@ -76,7 +76,8 @@ pub enum StepKind {
     Provide,
     /// A value the run's handlers share, such as a projection's store (`resource`).
     Resource,
-    /// A named check of what the system holds, read through its queries (`holds`).
+    /// A named check of what the system holds, read through its queries (`holds`), or a rule of
+    /// the model (`holds_rule`).
     Holds,
 }
 

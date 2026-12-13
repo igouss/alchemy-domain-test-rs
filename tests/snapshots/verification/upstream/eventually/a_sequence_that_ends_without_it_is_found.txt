@@ -5,6 +5,7 @@ Lingering.EveryChoreIsDropped (eventually) is broken: it does not hold once ever
         .then(&Chore::at("c-1"), [ChoreEvent::Started])
         .clock("2026-01-01T01:00:00.000Z")
         .then(&Chore::at("c-1"), [ChoreEvent::Nudged])
+        .holds_rule("Lingering", "EveryChoreIsDropped")
 
   ✗ Lingering.EveryChoreIsDropped (eventually): broken, looked at 1 times
   1 sequences run, with each event delivered twice, each reaction also run behind the others that wait

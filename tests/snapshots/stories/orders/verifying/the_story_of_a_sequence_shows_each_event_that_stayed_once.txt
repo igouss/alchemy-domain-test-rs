@@ -9,6 +9,7 @@ Pad.WritesOnce (invariant) is broken: Pad/p is 2
         .call::<MayErase>(MayErase)
         .succeed::<MayErase>(())
         .then(&Pad::at("p"), [PadEvent::Scribbled, PadEvent::Wrote(1)])
+        .holds_rule("Pad", "WritesOnce")
 
   ✗ Pad.WritesOnce (invariant): broken, looked at 10 times
   Called again when an event is delivered again: each has to be safe to repeat

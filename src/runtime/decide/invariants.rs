@@ -7,7 +7,6 @@
 use crate::Envelope;
 use crate::block::{Name, StreamRef};
 use crate::dynamic::{Fault, Val};
-use crate::runtime::Rules;
 use crate::verify::RuleId;
 use std::fmt;
 use std::rc::Rc;
@@ -54,7 +53,7 @@ impl Deciding<'_> {
     /// The first invariant broken, in the order of `changes`, or a host
     /// callback's fault (of an `evolve` or an invariant), which halts the run.
     pub(super) fn enforce(&self, command: &Name, changes: &[Change<'_>]) -> Result<(), Undecided> {
-        if self.rt.setup.wiring.rules != Rules::Enforced {
+        if !self.rt.setup.wiring.rules.enforced {
             return Ok(());
         }
         for change in changes {

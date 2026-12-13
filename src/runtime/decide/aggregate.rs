@@ -3,7 +3,7 @@ use crate::Exit;
 use crate::aggregate::{Commit, Receipt};
 use crate::block::StreamRef;
 use crate::dynamic::{Fault, StepVal};
-use crate::runtime::{Provenance, Resource, Rules, StoredReceipt};
+use crate::runtime::{Provenance, Resource, StoredReceipt};
 
 use super::invariants::Change;
 use super::{Decided, Deciding, Undecided, traced};
@@ -35,7 +35,7 @@ impl Deciding<'_> {
         let answer = (decider.decide)(&state, self.command, &cx);
         // What its transitions compare the state after with, when a run holds
         // it to them; else the instance's state is folded in place as it commits.
-        let held = setup.wiring.rules == Rules::Held && !spec.transitions.is_empty();
+        let held = setup.wiring.rules.held && !spec.transitions.is_empty();
         let before = held.then_some(state);
         // Judged against what the command declares, before anything commits
         // (upstream's `judge`): the command dies with the first it does not.

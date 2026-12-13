@@ -93,7 +93,7 @@ use probe::{Session, check_holds};
 use replies::{QueryAnswer, ReadAnswer, Replies};
 use report::{Fail, FailedAt, StepFailed, failing, step_reports};
 use report::{report, story_reports};
-use run::run_steps;
+use run::{Held, run_steps};
 pub(crate) use script::{story_lines, together};
 pub(crate) use session::run_session;
 pub(crate) use step::Outcome;
@@ -156,7 +156,7 @@ pub(crate) mod sealed {
     #[diagnostic::on_unimplemented(
         message = "`{Self}` cannot run a story that looks inside the model",
         label = "a driver of the system as its clients see it",
-        note = "only `InMemory` runs a story with a step that looks inside the model (given, then, state, view, emitted, streamed, resource, a call, a saga, a rewrite, when_as); one of when, replied, rejected, the queries, provide, clock, advance and holds runs on any driver"
+        note = "only `InMemory` runs a story with a step that looks inside the model (given, then, state, view, emitted, streamed, resource, a call, a saga, a rewrite, when_as, holds_rule); one of when, replied, rejected, the queries, provide, clock, advance and holds runs on any driver"
     )]
     pub trait Runs<Reach> {}
 
@@ -200,10 +200,15 @@ pub(crate) async fn run_in_memory(
     wiring: &Rc<Wiring>,
     story: &DynStory,
 ) -> Result<(), Halt> {
-    let config = Config {
+    let mut config = Config {
         dialect: story.dialect.clone(),
         reach: story.reach(),
         ..Config::of(model, wiring)
     };
+    if Held::any(&story.steps) {
+        let mut holding = Wiring::clone(wiring);
+        holding.rules.held = true;
+        config.wiring = Rc::new(holding);
+    }
     explore(&config, &story.steps).await
 }

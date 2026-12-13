@@ -2,10 +2,11 @@
 //! for every command after it, or one computed for each command.
 
 use super::*;
-use crate::printed::printed_stories;
+use crate::printed::{failed_at, printed_stories};
 use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::aggregate::Transition;
 use alchemy_domain_test::block::StreamRef;
+use alchemy_domain_test::story::StepKind;
 use alchemy_domain_test::{Story, Verify, act, rule, story};
 use std::cell::Cell;
 use std::convert::Infallible;
@@ -184,14 +185,20 @@ fn verify_tries_each_value_of_a_context_and_its_story_provides_each() {
         "verify_tries_each_value_of_a_context_and_its_story_provides_each",
         not.message()
     );
-    // Pasted, it writes itself back as it printed, and sends the second pass as guest.
+    // Pasted, it writes itself back, sends the second pass as guest, and fails on the rule.
     let pasted = Story::new()
         .provide(Operator("sam"))
         .when(Pass)
         .then(&Baton::at("b-1"), [BatonEvent::Passed { by: "sam" }])
         .provide(Operator("guest"))
         .when(Pass)
-        .then(&Baton::at("b-1"), [BatonEvent::Passed { by: "guest" }]);
+        .then(&Baton::at("b-1"), [BatonEvent::Passed { by: "guest" }])
+        .holds_rule("Baton", "OneOperatorPassesIt");
     assert_eq!([pasted.to_string()], printed_stories(not.message()).as_slice());
-    pasted.check_on(&relay);
+    let failure = pasted.outcome_on(&relay).expect_err("guest passes it after sam");
+    assert_eq!(failed_at(&failure), (7, StepKind::Holds, "Baton.OneOperatorPassesIt"));
+    assert_eq!(
+        failure.reason(),
+        "Holds: Baton.OneOperatorPassesIt (transition) is broken after step 5: Pass went from Baton/b-1 Held { by: Some(\"sam\") } to Baton/b-1 Held { by: Some(\"guest\") }"
+    );
 }

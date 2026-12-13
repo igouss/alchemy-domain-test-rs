@@ -87,6 +87,15 @@ pub enum ScriptStep {
         /// What its probe asks with.
         probing: Probing,
     },
+    /// `.holds_rule("Account", "NeverOverdrawn")`: a rule of the model, by what owns it and its
+    /// own name, held all along up to the step.
+    HoldsRule {
+        /// What owns it, as `Verify`'s report names it: the aggregate, the decision's command, or
+        /// the model.
+        owner: String,
+        /// Its own name.
+        rule: String,
+    },
     /// The model's code died, while `command` was sent if one was: each
     /// line of the defect is a comment.
     Died {
@@ -173,6 +182,7 @@ impl fmt::Display for ScriptStep {
             ScriptStep::Holds { name, probing } => {
                 write!(f, ".{}({name:?}, /* the check */)", probing.method())
             }
+            ScriptStep::HoldsRule { owner, rule } => write!(f, ".holds_rule({owner:?}, {rule:?})"),
             ScriptStep::Died { command, defect } => {
                 let mut lines = defect.lines();
                 if let Some(command) = command {

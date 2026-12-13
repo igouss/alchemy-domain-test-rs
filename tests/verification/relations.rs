@@ -97,6 +97,7 @@ fn an_aggregate_named_twice_is_two_instances_of_it() {
                 target: "bob",
                 events: vec!["Claimed { owner: \"a\" }"],
             },
+            ScriptStep::HoldsRule { owner: "Handles", rule: "NobodyHoldsTwo" },
         ])
     );
 }

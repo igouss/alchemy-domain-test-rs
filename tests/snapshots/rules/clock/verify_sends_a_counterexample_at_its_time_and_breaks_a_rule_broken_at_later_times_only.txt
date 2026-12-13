@@ -4,6 +4,7 @@ Futures.NonNegative (invariant) is broken: Futures/one is Tally { seen: -1 }
         .clock("2064-10-09T14:03:08.674Z")
         .when(Late)
         .then(&Futures::at("one"), [-1])
+        .holds_rule("Futures", "NonNegative")
 
   ✗ Futures.NonNegative (invariant): broken, looked at 2410 times
   206 sequences run, with each event delivered twice, each reaction also run behind the others that wait

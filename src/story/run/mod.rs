@@ -5,6 +5,7 @@ mod commands;
 mod environment;
 mod reads;
 mod revisions;
+mod rules;
 mod sagas;
 
 use crate::block::{Name, StreamRef};
@@ -16,6 +17,8 @@ use crate::story::{
     hand_over, settle, shown, summarize, summarize_all,
 };
 use std::collections::{HashMap, HashSet};
+
+pub(super) use rules::Held;
 
 /// Run a story's steps, then check what none of them accounted for.
 pub(super) async fn run_steps(
@@ -39,10 +42,12 @@ pub(super) async fn run_steps(
         provided: Services::default(),
         computed: Vec::new(),
         asserted_deaths: HashSet::new(),
+        held: Held::of(steps),
     };
     for (index, step) in steps.iter().enumerate() {
         run.step(index, step).await?;
         run.hand_over()?;
+        run.hold_rules();
     }
     run.end()
 }
@@ -67,6 +72,7 @@ struct StoryRun<'a, 's> {
     /// What `provide_with` computes at each `when`, by the service's type.
     computed: Vec<(Key, Provider)>,
     asserted_deaths: HashSet<RunKey>,
+    held: Held,
 }
 
 impl<'a> StoryRun<'a, '_> {
@@ -99,6 +105,7 @@ impl<'a> StoryRun<'a, '_> {
             Step::Query(step) => self.query(step, fail),
             Step::Read(step) => self.read(step, fail),
             Step::Holds { name, check, .. } => self.holds(name, check, fail).await,
+            Step::HoldsRule { rule } => self.holds_rule(rule, fail),
             Step::Streamed { stream, key, check, .. } => {
                 self.streamed(stream.clone(), key, &**check, fail)
             }

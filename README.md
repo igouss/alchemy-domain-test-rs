@@ -4,7 +4,8 @@ Write examples of how your domain model should behave as Rust tests, and the rul
 searches for the shortest sequence of commands that breaks a rule, and prints it as a test to paste.
 
 Commands ask for a change, an aggregate decides it, and events record what happened. Below, `Withdraw` forgets
-to check the balance: the story passes, and `Verify` prints the one withdrawal that overdraws.
+to check the balance: the story passes, and `Verify` prints the one withdrawal that overdraws, as a story that,
+pasted, fails on the rule.
 
 ```rust test_harness
 use alchemy_domain_test::prelude::*;
@@ -74,14 +75,22 @@ fn withdraws_what_was_deposited() -> Result<(), DefinitionError> {
 #[test]
 #[story]
 fn verify_finds_the_overdraft() -> Result<(), DefinitionError> {
-    let failed = Verify::new(&InMemory::new(bank()?))
+    let bank = InMemory::new(bank()?);
+    let failed = Verify::new(&bank)
         .commands([act(Deposit { account: "a-1", amount: 10 }), act(Withdraw { account: "a-1", amount: 30 })])
         .run()
         .expect_err("a withdrawal overdraws");
     let breach = failed.report().breaches().next().expect("a rule broken");
     assert_eq!(breach.sequence().to_string(), r#"Story::new()
     .when(Withdraw { account: "a-1", amount: 30 })
-    .then(&Account::at("a-1"), [AccountEvent::Withdrew { amount: 30 }])"#);
+    .then(&Account::at("a-1"), [AccountEvent::Withdrew { amount: 30 }])
+    .holds_rule("Account", "NeverOverdrawn")"#);
+    let pasted = Story::new()
+        .when(Withdraw { account: "a-1", amount: 30 })
+        .then(&Account::at("a-1"), [AccountEvent::Withdrew { amount: 30 }])
+        .holds_rule("Account", "NeverOverdrawn");
+    let failure = pasted.outcome_on(&bank).expect_err("pasted, it fails on the rule");
+    assert_eq!(failure.reason(), "Holds: Account.NeverOverdrawn (invariant) is broken after step 1: Account/a-1 is Balance { balance: -30 }");
     Ok(())
 }
 ```

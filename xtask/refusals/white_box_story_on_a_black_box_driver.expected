@@ -1,2 +1,2 @@
 error[E0277]: `AppDriver<Teller>` cannot run a story that looks inside the model
-note: only `InMemory` runs a story with a step that looks inside the model (given, then, state, view, emitted, streamed, resource, a call, a saga, a rewrite, when_as); one of when, replied, rejected, the queries, provide, clock, advance and holds runs on any driver
+note: only `InMemory` runs a story with a step that looks inside the model (given, then, state, view, emitted, streamed, resource, a call, a saga, a rewrite, when_as, holds_rule); one of when, replied, rejected, the queries, provide, clock, advance and holds runs on any driver

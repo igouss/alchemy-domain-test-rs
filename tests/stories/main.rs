@@ -10,6 +10,7 @@ mod opened;
 mod orders;
 #[path = "../support/printed.rs"]
 mod printed;
+mod rules;
 #[path = "../support/snapshot.rs"]
 mod snapshot;
 mod specs;

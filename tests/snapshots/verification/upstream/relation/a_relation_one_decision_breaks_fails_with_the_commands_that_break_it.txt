@@ -6,6 +6,7 @@ Careless.AMemberIsInTheirSeat (relation) is broken: it does not hold with nothin
         .then(&Seat::at("s-1"), [SeatEvent::SeatTaken { member: "m-1" }])
         .when(ClearSeat { seat: "s-1" })
         .then(&Seat::at("s-1"), [SeatEvent::SeatFreed])
+        .holds_rule("Careless", "AMemberIsInTheirSeat")
 
   ✗ Careless.AMemberIsInTheirSeat (relation): broken, looked at 250 times
       not proved: a relation is only checked (the relation prover is not ported)

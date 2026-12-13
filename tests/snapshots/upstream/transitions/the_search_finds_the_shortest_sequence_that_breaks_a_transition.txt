@@ -6,6 +6,7 @@ Counter.NeverGoesDown (transition) is broken: Clear { id: "c-1" } went from Coun
         .then(&Counter::at("c-1"), [CounterEvent::Counted { by: 1 }])
         .when(Clear { id: "c-1" })
         .then(&Counter::at("c-1"), [CounterEvent::Cleared])
+        .holds_rule("Counter", "NeverGoesDown")
 Counter.OnlyAnAdminClears (transition) is broken: Clear { id: "c-1" } went from Counter/c-1 CounterState { count: 1 } to Counter/c-1 CounterState { count: 0 }
   The sequence that breaks it, as a story:
     Story::new()
@@ -14,6 +15,7 @@ Counter.OnlyAnAdminClears (transition) is broken: Clear { id: "c-1" } went from 
         .then(&Counter::at("c-1"), [CounterEvent::Counted { by: 1 }])
         .when(Clear { id: "c-1" })
         .then(&Counter::at("c-1"), [CounterEvent::Cleared])
+        .holds_rule("Counter", "OnlyAnAdminClears")
 
   ✓ Counter.NotNegative (invariant): proved, looked at 21 times
   ✗ Counter.NeverGoesDown (transition): broken, looked at 8 times

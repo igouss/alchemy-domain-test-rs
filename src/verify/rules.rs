@@ -2,7 +2,7 @@
 //! broke, and what is required to be proved; and how the model is not verified.
 
 use crate::runtime::Moment;
-use crate::story::START;
+use crate::story::{START, ScriptStep};
 
 use super::proving::{self, Proofs};
 use super::report::broken;
@@ -39,7 +39,12 @@ impl Verify {
         let breach = |id: &RuleId| {
             tally.kept.get(id).map(|(broken, found)| {
                 let commands = super::trace::commands(&broken.shown);
-                Breach::model(broken.detail.clone(), commands, *found, steps(&broken.shown))
+                let mut steps = steps(&broken.shown);
+                steps.extend(id.owner().map(|owner| ScriptStep::HoldsRule {
+                    owner: owner.to_string(),
+                    rule: id.rule().to_string(),
+                }));
+                Breach::model(broken.detail.clone(), commands, *found, steps)
                     .out_of_order(broken.out_of_order)
             })
         };

@@ -3,6 +3,7 @@ Till.NothingIsTaken (transition) is broken: Take { till: "t", amount: 1 } went f
     Story::new()
         .when(Take { till: "t", amount: 1 })
         .then(&Till::at("t"), [PurseEvent::Paid { amount: 1 }])
+        .holds_rule("Till", "NothingIsTaken")
 
   ✗ Till.NothingIsTaken (transition): broken, looked at 2403 times
   202 sequences run, with each event delivered twice, each reaction also run behind the others that wait

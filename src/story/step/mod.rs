@@ -13,6 +13,7 @@ use crate::dynamic::{Advance, Key, StreamSpec, Val};
 use crate::model::Services;
 use crate::runtime::RunStatus;
 use crate::time::ClockAt;
+use crate::verify::RuleId;
 use std::any::Any;
 use std::fmt;
 use std::rc::Rc;
@@ -210,6 +211,10 @@ pub(crate) enum Step {
         name: Name,
         check: ProbeCheck,
     },
+    /// A rule of the model, held all along up to the step.
+    HoldsRule {
+        rule: RuleId,
+    },
     /// A value the run's handlers share (a store), held against a check.
     Resource {
         resource: Name,
@@ -286,7 +291,7 @@ impl Step {
             },
             Step::Carry { .. } => StepKind::Provide,
             Step::Resource { .. } => StepKind::Resource,
-            Step::Holds { .. } => StepKind::Holds,
+            Step::Holds { .. } | Step::HoldsRule { .. } => StepKind::Holds,
         }
     }
 
@@ -384,6 +389,7 @@ impl Step {
             Step::Carry { carrier, .. } => carrier.to_string(),
             Step::Resource { resource, .. } => resource.to_string(),
             Step::Holds { name, .. } => name.to_string(),
+            Step::HoldsRule { rule } => rule.to_string(),
         }
     }
 }

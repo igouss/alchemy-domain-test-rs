@@ -8,8 +8,8 @@
 # binding needs. The same tests pass on the oldest toolchain the crates support (`test-msrv`,
 # `test-msrv-prove`): `default` and `prove` pin those runs too.
 [tests]
-default = 786
-prove = 864
+default = 800
+prove = 878
 wasm = 132
 
 # Each listing's snapshot in xtask/public-api/: its lines, the prelude's left out (they repeat the
@@ -20,7 +20,7 @@ wasm = 132
 [public-api.alchemy-domain-test]
 learn = 203
 root = 33
-lines = 3081
+lines = 3085
 
 [public-api."alchemy-domain-test+prove"]
 learn = 14
@@ -99,11 +99,11 @@ tests = 360
 xtask = 1
 
 [comments.private-docs]
-src = 3501
+src = 3508
 derive = 44
 wasm = 1
 examples = 4
-tests = 1411
+tests = 1421
 xtask = 616
 
 # Each guide's size in bytes (xtask/README.md says which files are guides): a guide holds what the
@@ -111,13 +111,13 @@ xtask = 616
 # passes, and the gate says to lower its pin.
 [guides]
 "CONTRIBUTING.md" = 4737
-"README.md" = 6681
+"README.md" = 7232
 "conformance/README.md" = 3594
 "conformance/docs/how-it-is-wired.md" = 3030
 "conformance/docs/how-the-shim-works.md" = 4607
 "conformance/docs/what-runs.md" = 2467
 "derive/README.md" = 284
-"docs/beyond-upstream.md" = 1918
+"docs/beyond-upstream.md" = 2233
 "docs/conventions.md" = 3835
 "docs/decisions.md" = 5133
 "docs/not-ported-not-applicable.md" = 3094
@@ -132,10 +132,10 @@ xtask = 616
 "docs/proving-rules.md" = 7154
 "docs/queries.md" = 4663
 "docs/rewrites-and-compactions.md" = 5105
-"docs/rules.md" = 7123
+"docs/rules.md" = 7217
 "docs/running-a-model-outside-a-story.md" = 3336
 "docs/sealed-values-and-the-vault.md" = 3976
-"docs/stories.md" = 6568
+"docs/stories.md" = 7157
 "docs/systems-that-are-not-event-sourced.md" = 11351
 "docs/telemetry.md" = 4250
 "docs/views.md" = 6285

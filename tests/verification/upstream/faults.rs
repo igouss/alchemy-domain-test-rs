@@ -2,10 +2,10 @@
 //! the reactions that wait at the same time in no set order. Each model here keeps its rule when
 //! every event is handled once and in the order written, and breaks it otherwise.
 
-use crate::printed::printed_stories;
+use crate::printed::{failed_at, printed_stories};
 use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::saga::Operation;
-use alchemy_domain_test::story::ScriptStep;
+use alchemy_domain_test::story::{ScriptStep, StepKind};
 use alchemy_domain_test::verify::{Found, Injected, Report, Rule, RuleId, Sequence, Standing};
 use alchemy_domain_test::{
     Aggregate, Block, Command, Cx, Effects, Envelope, Handles, InMemory, Message, Model, Policy,
@@ -174,16 +174,22 @@ fn two_reactions_to_one_event_run_in_either_order() {
                 target: "r",
                 events: vec!["ScoreEvent::Doubled", "ScoreEvent::OneAdded"],
             },
+            ScriptStep::HoldsRule { owner: "Tally", rule: "AnOpenRoundScoresTwo" },
         ])
     );
     // The story printed pastes, and says the order that broke the rule: in the order written
-    // the score takes its point first, so its third step fails there.
+    // the score takes its point first, so its third step fails there, before the rule is held.
     let pasted = Story::new()
         .when(OpenRound { id: "r" })
         .then(&Round::at("r"), [RoundEvent::Opened])
-        .then(&Score::at("r"), [ScoreEvent::Doubled, ScoreEvent::OneAdded]);
+        .then(&Score::at("r"), [ScoreEvent::Doubled, ScoreEvent::OneAdded])
+        .holds_rule("Tally", "AnOpenRoundScoresTwo");
     assert_eq!([pasted.to_string()], printed_stories(any.message()).as_slice());
-    assert_eq!(pasted.outcome_on(&tally()).expect_err("the order written").step(), 3);
+    let failure = pasted.outcome_on(&tally()).expect_err("the order written");
+    assert_eq!(
+        failed_at(&failure),
+        (3, StepKind::Then, "Score/r: ScoreEvent::Doubled, ScoreEvent::OneAdded")
+    );
 }
 
 // --------------------------------------------- tickets (test/fixtures/Ticket.model.ts)
@@ -366,6 +372,7 @@ fn an_event_delivered_twice_is_handled_twice_and_only_the_kernels_command_ids_ma
             then("Seat".into(), "s".into(), "SeatEvent::Booked".into()),
             then("Ticket".into(), "1".into(), ticket.into()),
             then("Ticket".into(), "2".into(), ticket.into()),
+            ScriptStep::HoldsRule { owner: "Tickets".into(), rule: "OneTicketPerSeat".into() },
         ])
     );
     // The story printed says a story does not deliver an event twice: pasted, its comment aside,
@@ -382,12 +389,14 @@ fn an_event_delivered_twice_is_handled_twice_and_only_the_kernels_command_ids_ma
         .succeed::<Next>(Numbered { number: "2" })
         .then(&Seat::at("s"), [SeatEvent::Booked])
         .then(&Ticket::at("1"), [TicketEvent::Issued { seat: "s" }])
-        .then(&Ticket::at("2"), [TicketEvent::Issued { seat: "s" }]);
+        .then(&Ticket::at("2"), [TicketEvent::Issued { seat: "s" }])
+        .holds_rule("Tickets", "OneTicketPerSeat");
     let printed = printed_stories(twice.message());
     let uncommented: Vec<&str> =
         printed[0].lines().filter(|line| !line.trim_start().starts_with("//")).collect();
     assert_eq!(pasted.to_string(), uncommented.join("\n"));
-    assert_eq!(pasted.outcome_on(&tickets()).expect_err("delivered once").step(), 4);
+    let failure = pasted.outcome_on(&tickets()).expect_err("delivered once");
+    assert_eq!(failed_at(&failure), (4, StepKind::Call, "Numbers.next"));
 }
 
 /// Whenever a round opens, draw a number, then give the round a point: drawing makes its delivery

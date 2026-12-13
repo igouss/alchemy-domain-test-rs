@@ -7,6 +7,7 @@ Baton.OneOperatorPassesIt (transition) is broken: Pass went from Baton/b-1 Held 
         .provide(Operator("guest"))
         .when(Pass)
         .then(&Baton::at("b-1"), [BatonEvent::Passed { by: "guest" }])
+        .holds_rule("Baton", "OneOperatorPassesIt")
 
   ✗ Baton.OneOperatorPassesIt (transition): broken, looked at 10 times
   6 sequences run, with each event delivered twice, each reaction also run behind the others that wait

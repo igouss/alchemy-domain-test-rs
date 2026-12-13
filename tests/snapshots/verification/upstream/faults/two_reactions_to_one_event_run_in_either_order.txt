@@ -4,6 +4,7 @@ Tally.AnOpenRoundScoresTwo (model invariant) is broken: it does not hold with no
         .when(OpenRound { id: "r" })
         .then(&Round::at("r"), [RoundEvent::Opened])
         .then(&Score::at("r"), [ScoreEvent::Doubled, ScoreEvent::OneAdded])
+        .holds_rule("Tally", "AnOpenRoundScoresTwo")
 
   ✗ Tally.AnOpenRoundScoresTwo (model invariant): broken, looked at 2 times
   2 sequences run, with each reaction also run behind the others that wait

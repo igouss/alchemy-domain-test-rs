@@ -13,8 +13,6 @@ pub(crate) struct Wiring {
     operations: HashMap<OperationKey, Wired>,
     /// Who runs the model, as a call nothing answers says.
     pub runner: Runner,
-    /// Whether each commit is held to its aggregate's rules: `Verify` holds
-    /// every one, a story or a host none unless told to enforce invariants.
     pub rules: Rules,
     pub instruments: Instruments,
     pub holding: Holding,
@@ -103,6 +101,6 @@ impl Wiring {
     }
 
     pub(crate) fn enforce_invariants(&mut self) {
-        self.rules = Rules::Enforced;
+        self.rules.enforced = true;
     }
 }

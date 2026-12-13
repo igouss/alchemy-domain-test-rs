@@ -68,6 +68,10 @@ impl Written<'_> {
             (Step::Holds { name, check }, _) => {
                 ScriptStep::Holds { name: name.to_string(), probing: check.probing() }
             }
+            (Step::HoldsRule { rule }, _) => ScriptStep::HoldsRule {
+                owner: rule.owner()?.to_string(),
+                rule: rule.rule().to_string(),
+            },
             (Step::Then { stream, events }, _) => ScriptStep::Then {
                 aggregate: stream.aggregate().to_string(),
                 target: stream.stream.key().to_string(),

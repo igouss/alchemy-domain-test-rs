@@ -1,5 +1,7 @@
 //! The stories a failure prints, each as a story's `Display` writes it: a printed story, pasted,
-//! writes itself back as it printed.
+//! writes itself back as it printed, and fails on the rule it ends holding.
+
+use alchemy_domain_test::story::{StepKind, StoryFailure};
 
 /// Each story `message` prints under an "as a story:" line, in order: its lines, as far in as
 /// its `Story::new()` and no further out, with that indentation taken off.
@@ -15,4 +17,10 @@ pub(crate) fn printed_stories(message: &str) -> Vec<String> {
         stories.push(written.map(|line| &line[indent..]).collect::<Vec<_>>().join("\n"));
     }
     stories
+}
+
+/// Where a story failed: the failed step's number, its kind, and what it names.
+pub(crate) fn failed_at(failure: &StoryFailure) -> (usize, StepKind, &str) {
+    let failed = &failure.steps()[failure.step() - 1];
+    (failed.step, failed.kind, &failed.summary)
 }

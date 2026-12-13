@@ -44,6 +44,7 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
 
 - `Verify` holds a model or a driver to its rules over every short sequence of commands, then seeded walks.
 - A broken rule is reported with the shortest sequence found, as a story; `Report::breaches` iterates them.
+- `Story::holds_rule` holds a rule of the model as `Verify` does; the story `Verify` prints of a broken rule ends with it, so pasted it fails on that rule.
 - `rule!` keeps each rule's text, and a lock file fails a rule that changes or says less.
 - `Verify` runs each sequence with upstream's faults, each on unless turned off: `redeliver` delivers again a policy's delivery that called an external system or had a command refused, under the same command ids (`Report::repeated` lists each call made again), and `reorder` also runs each reaction behind the others that wait; `Report::faults` says which ran.
 

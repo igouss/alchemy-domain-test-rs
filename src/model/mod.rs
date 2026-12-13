@@ -91,10 +91,13 @@ use crate::dynamic::{
     AggregateSpec, CompactionSpec, DecisionSpec, Key, OperationRef, PolicySpec, ProjectionSpec,
     QuerySpec, RewriteSpec, SagaSpec, StreamSpec, ViewSpec,
 };
+use crate::runtime::Inner;
 use crate::verify::{RuleId, RuleKind};
 use std::any::{Any, TypeId};
 use std::borrow::Cow;
+use std::cell::Cell;
 use std::collections::HashMap;
+use std::fmt;
 use std::rc::Rc;
 
 /// What decides a command, by its place in the model.
@@ -161,6 +164,39 @@ pub(crate) struct ModelRule {
     /// For a relation: the aggregates it is about, by name and type, which
     /// the model has to have. Empty for the other kinds.
     pub over: Vec<(Name, Option<TypeId>)>,
+}
+
+/// A rule of the model that read what the model does not hold: a defect of the rule.
+pub(crate) struct Misread {
+    rule: RuleId,
+    why: NotInModel,
+}
+
+impl fmt::Display for Misread {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "the rule {} read what the model does not hold: {}", self.rule, self.why)
+    }
+}
+
+impl ModelRule {
+    /// Whether it holds of the model as `inner` stands.
+    pub(crate) fn holds_in(&self, model: &ModelDef, inner: &Inner) -> Result<bool, Misread> {
+        let misread = Cell::new(None);
+        let held = (self.holds)(&inner.world(model, &misread));
+        match misread.take() {
+            Some(why) => Err(Misread { rule: self.id.clone(), why }),
+            None => Ok(held),
+        }
+    }
+
+    /// What is wrong when it does not hold, as `Verify` says it.
+    pub(crate) fn unheld(&self) -> &'static str {
+        if self.kind == RuleKind::Eventually {
+            "it does not hold once everything has run"
+        } else {
+            "it does not hold with nothing left to react"
+        }
+    }
 }
 
 impl ModelDef {

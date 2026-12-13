@@ -2,11 +2,12 @@
 //! tuple of them, or a value of the application's that carries several.
 
 use super::Operator;
-use crate::printed::printed_stories;
+use crate::printed::{failed_at, printed_stories};
 use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::aggregate::Transition;
 use alchemy_domain_test::context::{Carrier, Carries};
 use alchemy_domain_test::query::{Answers, Ask, Query};
+use alchemy_domain_test::story::StepKind;
 use alchemy_domain_test::{
     Aggregate, Block, Command, Cx, Envelope, Exit, Handles, InMemory, Message, Model,
     RequestContext, Story, Verify, act, rule, story,
@@ -176,7 +177,14 @@ fn verify_provides_a_command_its_two_contexts_as_one_value() {
         .then(&Ledger::at("l-1"), [LedgerEvent::Signed { by: "sam", at: "front" }])
         .provide((Operator("sam"), Desk("back")))
         .when(Sign)
-        .then(&Ledger::at("l-1"), [LedgerEvent::Signed { by: "sam", at: "back" }]);
+        .then(&Ledger::at("l-1"), [LedgerEvent::Signed { by: "sam", at: "back" }])
+        .holds_rule("Ledger", "OneDeskSignsIt");
     assert_eq!([pasted.to_string()], printed_stories(not.message()).as_slice());
-    pasted.check_on(&ledgers());
+    let failure =
+        pasted.outcome_on(&ledgers()).expect_err("the back desk signs it after the front");
+    assert_eq!(failed_at(&failure), (7, StepKind::Holds, "Ledger.OneDeskSignsIt"));
+    assert_eq!(
+        failure.reason(),
+        "Holds: Ledger.OneDeskSignsIt (transition) is broken after step 5: Sign went from Ledger/l-1 SignedAt { desk: Some(\"front\") } to Ledger/l-1 SignedAt { desk: Some(\"back\") }"
+    );
 }

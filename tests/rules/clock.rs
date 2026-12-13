@@ -428,6 +428,13 @@ fn verify_sends_a_counterexample_at_its_time_and_breaks_a_rule_broken_at_later_t
         .unwrap_or_else(|| panic!("the story moves the clock\n{not}"));
     assert_eq!(story_of.get(at + 1), Some(&ScriptStep::When("Late")), "{not}");
     assert!(now >= LATER, "{not}");
-    // The printed story runs as it says: at that time Late records -1.
-    Story::new().clock(now).when(Late).then(&Futures::at("one"), [Int::new(-1)]).check_on(&model);
+    // The printed story runs as it says: at that time Late records -1, and it fails on the rule.
+    let failure = Story::new()
+        .clock(now)
+        .when(Late)
+        .then(&Futures::at("one"), [Int::new(-1)])
+        .holds_rule("Futures", "NonNegative")
+        .outcome_on(&model)
+        .expect_err("Late records -1");
+    assert_eq!((failure.step(), failure.steps()[3].summary.as_str()), (4, "Futures.NonNegative"));
 }

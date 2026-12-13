@@ -5,12 +5,12 @@ use super::{
     ConvertTrial, StartTrial, Trial, TrialEvent, start, trials,
     trials_whose_expiry_ignores_conversion,
 };
-use crate::printed::printed_stories;
+use crate::printed::{failed_at, printed_stories};
 use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::message::Variants;
 use alchemy_domain_test::rewrite::Rewrite;
 use alchemy_domain_test::saga::Operation;
-use alchemy_domain_test::story::ScriptStep;
+use alchemy_domain_test::story::{ScriptStep, StepKind};
 use alchemy_domain_test::verify::{Breach, Sequence, Standing};
 use alchemy_domain_test::{
     Aggregate, Block, Command, Cx, Effects, Envelope, Handles, InMemory, Invariant, Message, Model,
@@ -54,21 +54,28 @@ fn verify_finds_the_sequence_that_breaks_a_rule() {
                 target: "t-1",
                 events: vec!["TrialEvent::Expired"]
             },
+            ScriptStep::HoldsRule { owner: "Trial", rule: "AConvertedTrialNeverExpires" },
         ])
     );
     assert_snapshot!("verify_finds_the_sequence_that_breaks_a_rule", not.message());
     assert_eq!(not.report().rules()[0].standing(), Standing::Broken);
-    // The printed story, pasted, writes itself back as it printed, line for line, and replays
-    // the break: the planted bug expires the converted trial.
+    // The printed story, pasted, writes itself back as it printed, line for line, replays the
+    // break (the planted bug expires the converted trial), and fails on the rule.
     let pasted = Story::new()
         .when(StartTrial { id: "t-1", email: "t-1@example.com" })
         .then(&Trial::at("t-1"), [TrialEvent::Started { email: "t-1@example.com" }])
         .when(ConvertTrial { id: "t-1" })
         .then(&Trial::at("t-1"), [TrialEvent::Converted])
         .clock("2026-01-15T00:00:00.000Z")
-        .then(&Trial::at("t-1"), [TrialEvent::Expired]);
+        .then(&Trial::at("t-1"), [TrialEvent::Expired])
+        .holds_rule("Trial", "AConvertedTrialNeverExpires");
     assert_eq!([pasted.to_string()], printed_stories(not.message()).as_slice());
-    pasted.check_on(&buggy);
+    let failure = pasted.outcome_on(&buggy).expect_err("the converted trial expires");
+    assert_eq!(failed_at(&failure), (7, StepKind::Holds, "Trial.AConvertedTrialNeverExpires"));
+    assert_eq!(
+        failure.reason(),
+        "Holds: Trial.AConvertedTrialNeverExpires (transition) is broken after step 5: ExpireTrial { id: \"t-1\" } went from Trial/t-1 TrialState::Converted to Trial/t-1 TrialState::Expired"
+    );
 }
 
 /// A value `Verify` is given of a request context no command declares
@@ -202,7 +209,7 @@ fn the_story_of_a_sequence_shows_each_event_that_stayed_once() {
     // The first write's scribble was erased before the trace kept it; the
     // second's stays, its erasure refused (it would leave two writes).
     assert_snapshot!("the_story_of_a_sequence_shows_each_event_that_stayed_once", not.message());
-    // Pasted, it replays the sequence, and writes itself back as it printed.
+    // Pasted, it replays the sequence, writes itself back as it printed, and fails on the rule.
     let pasted = Story::new()
         .when(Write(1))
         .call(MayErase)
@@ -211,7 +218,13 @@ fn the_story_of_a_sequence_shows_each_event_that_stayed_once() {
         .when(Write(1))
         .call(MayErase)
         .succeed::<MayErase>(())
-        .then(&Pad::at("p"), [PadEvent::Scribbled, PadEvent::Wrote(1)]);
+        .then(&Pad::at("p"), [PadEvent::Scribbled, PadEvent::Wrote(1)])
+        .holds_rule("Pad", "WritesOnce");
     assert_eq!([pasted.to_string()], printed_stories(not.message()).as_slice());
-    pasted.check_on(&desk);
+    let failure = pasted.outcome_on(&desk).expect_err("the second write is the pad's second");
+    assert_eq!(failed_at(&failure), (9, StepKind::Holds, "Pad.WritesOnce"));
+    assert_eq!(
+        failure.reason(),
+        "Holds: Pad.WritesOnce (invariant) is broken after step 5: Pad/p is 2"
+    );
 }
