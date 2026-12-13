@@ -103,6 +103,7 @@ pub(crate) fn new_runtime(
         failures: Vec::new(),
         violations: Vec::new(),
         seen: HashMap::new(),
+        repeated: Vec::new(),
         fault: None,
     });
     let setup = Setup { model, wiring, handlers, telemetry, unit: Val::unit() };

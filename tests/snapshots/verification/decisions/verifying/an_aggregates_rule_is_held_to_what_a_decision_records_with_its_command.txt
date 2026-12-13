@@ -5,4 +5,4 @@ Till.NothingIsTaken (transition) is broken: Take { till: "t", amount: 1 } went f
         .then(&Till::at("t"), [PurseEvent::Paid { amount: 1 }])
 
   ✗ Till.NothingIsTaken (transition): broken, looked at 2403 times
-  202 sequences run
+  202 sequences run, with each event delivered twice, each reaction also run behind the others that wait

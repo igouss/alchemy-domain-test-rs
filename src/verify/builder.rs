@@ -72,7 +72,7 @@ impl PartialEq for Action {
 /// ```
 /// # use alchemy_domain_test::prelude::*;
 /// # use alchemy_domain_test::vault::Sealed;
-/// # use alchemy_domain_test::verify::{Action, LockMode, Unproved};
+/// # use alchemy_domain_test::verify::{Action, Injected, LockMode, RepeatedCall, Unproved};
 /// # use bank_domain::*;
 /// /// What Sam can do: the letters of every sequence the search runs.
 /// #[story]
@@ -115,6 +115,12 @@ impl PartialEq for Action {
 ///         rule.id().is_some_and(|id| id.to_string() == "Account.NeverOverdrawn")
 ///     });
 ///     assert!(matches!(overdrawn.and_then(|rule| rule.unproved()), Some(Unproved::NoProof)));
+///     // Each sequence ran with upstream's faults, on unless turned off. A policy's delivery that
+///     // called a system comes again and calls it again: each call has to be safe to repeat.
+///     assert_eq!(report.faults(), [Injected::Redeliver, Injected::Reorder]);
+///     let repeated = report.repeated().iter();
+///     let repeated = repeated.map(|RepeatedCall { system, policy, .. }| (system.as_str(), policy.as_str()));
+///     assert!(repeated.eq([("Payments", "SettlementRefund"), ("FraudCheck", "FraudReview")]));
 ///     Ok(())
 /// }
 /// ```
@@ -142,12 +148,44 @@ pub struct OfModel {
 /// The ways delivery goes wrong that a model's sequences are run with.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Faults {
+    pub(super) redeliver: bool,
     pub(super) reorder: bool,
 }
 
-/// None unless asked for. Upstream runs each unless told not to; here a `Verify` that passes
-/// keeps passing after an upgrade that adds a fault.
-const FAULTS: Faults = Faults { reorder: false };
+/// Each, unless turned off, as upstream's.
+const FAULTS: Faults = Faults { redeliver: true, reorder: true };
+
+impl Faults {
+    /// Those on, in upstream's order.
+    pub(super) fn on(self) -> Vec<Injected> {
+        [(self.redeliver, Injected::Redeliver), (self.reorder, Injected::Reorder)]
+            .into_iter()
+            .filter_map(|(on, fault)| on.then_some(fault))
+            .collect()
+    }
+}
+
+/// A fault injected into a model's sequences (upstream's `faults`), as
+/// [`Report::faults`](super::Report::faults) lists them. See [`Verify`'s example](crate::Verify#examples).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Injected {
+    /// A policy's delivery that called an external system or had a command refused came again:
+    /// [`Verify::redeliver`].
+    Redeliver,
+    /// Each reaction also ran behind the others that waited with it: [`Verify::reorder`].
+    Reorder,
+}
+
+impl Injected {
+    /// As the report's last line says it ran, in upstream's words.
+    pub(super) fn phrase(self) -> &'static str {
+        match self {
+            Injected::Redeliver => "each event delivered twice",
+            Injected::Reorder => "each reaction also run behind the others that wait",
+        }
+    }
+}
 
 impl fmt::Debug for OfModel {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -292,9 +330,19 @@ impl Verify {
     /// promised order, whatever order the model lists them in: when the one run first
     /// conflicts with one that waited beside it (one writes what the other reads or writes),
     /// the sequence is run again with it behind them all, once for each command sent and each
-    /// move of the clock. Off unless turned on, where upstream's `faults.reorder` is on.
+    /// move of the clock. On unless turned off, as upstream's `faults.reorder`.
     pub fn reorder(mut self, on: bool) -> Self {
         self.of.faults.reorder = on;
+        self
+    }
+
+    /// Whether a policy's delivery of an event comes again, as delivery at least once may: one
+    /// that called an external system or had a command refused is run again once it ends,
+    /// behind what else waits, and sends its commands under the same ids, so what it sent and
+    /// was taken is taken once. What it calls again is in [`Report::repeated`](super::Report::repeated):
+    /// each call has to be safe to repeat. On unless turned off, as upstream's `faults.redeliver`.
+    pub fn redeliver(mut self, on: bool) -> Self {
+        self.of.faults.redeliver = on;
         self
     }
 }

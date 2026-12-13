@@ -1,4 +1,4 @@
 a proof is of a type named Ledger, which is not the model Bank's aggregate of that name
 
   ✓ Ledger.NonNegative (invariant): checked, looked at 33 times
-  11 sequences run
+  11 sequences run, with each event delivered twice, each reaction also run behind the others that wait

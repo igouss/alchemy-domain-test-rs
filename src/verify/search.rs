@@ -382,22 +382,27 @@ impl Scheduler for Exhaustive {
             }
             run.behind = None;
         }
-        if run.spent {
+        // A delivery again already runs behind what else waited: it is neither moved nor passed.
+        let first = &ready[0].unit;
+        let beside: Vec<Unit> = (ready[1..].iter())
+            .map(|ready| ready.unit.clone())
+            .filter(|unit| unit.task.redelivered().is_none())
+            .collect();
+        if run.spent || first.task.redelivered().is_some() || beside.is_empty() {
             return 0;
         }
-        let beside = || ready[1..].iter().map(|ready| ready.unit.clone()).collect();
         let at = self.depth;
         self.depth += 1;
         if at == self.path.len() {
             self.path.push((1, 0));
-            run.firsts.push((at, ready[0].unit.clone(), beside()));
+            run.firsts.push((at, first.clone(), beside.clone()));
         }
         if self.path[at].1 == 0 {
             return 0;
         }
         run.spent = true;
         run.out_of_order = true;
-        run.behind = Some((ready[0].unit.clone(), beside()));
+        run.behind = Some((first.clone(), beside));
         1
     }
 

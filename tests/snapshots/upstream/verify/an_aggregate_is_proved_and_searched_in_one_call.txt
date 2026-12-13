@@ -25,4 +25,4 @@ Counter.OnlyAnAdminClears (transition) is broken: Clear { id: "c-1" } went from 
           // from CounterState { count: 7786728566154084353 }, a state the rules allow
           .provide(Operator { admin: false })
           .when(Count { id: "", by: 3479878695385726976 })  // dies: Int addition overflowed
-  212 sequences run
+  212 sequences run, with each event delivered twice, each reaction also run behind the others that wait

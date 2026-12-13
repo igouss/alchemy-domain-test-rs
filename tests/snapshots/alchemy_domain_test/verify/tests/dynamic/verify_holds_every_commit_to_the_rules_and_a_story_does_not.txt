@@ -4,4 +4,4 @@ the model settles is broken: a host callback failed: invariant threw
         .when(Bump(1))
 
   ? Counter.Throws (invariant): unseen, looked at 0 times
-  1 sequences run
+  1 sequences run, with each event delivered twice, each reaction also run behind the others that wait

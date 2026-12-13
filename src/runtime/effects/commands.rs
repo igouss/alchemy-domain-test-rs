@@ -15,7 +15,7 @@ impl Effects {
         self.step(|| key.to_string()).await;
         let meta = self.meta(&self.next_id());
         match send(&self.rt, key, command, meta, &self.services) {
-            Ok(Ok(decided)) => decided,
+            Ok(Ok(decided)) => self.decided(decided),
             Ok(Err(reused)) => die(&self.rt, reused.to_string()).await,
             Err(problem) => die(&self.rt, problem.to_string()).await,
         }
@@ -38,9 +38,20 @@ impl Effects {
         self.step(|| key.to_string()).await;
         let meta = self.meta(command_id).named(&command);
         match send(&self.rt, key, command, meta, &self.services) {
-            Ok(sent) => sent,
+            Ok(sent) => sent.map(|decided| self.decided(decided)),
             Err(problem) => die(&self.rt, problem.to_string()).await,
         }
+    }
+
+    /// A command it sent, decided: a policy's delivery that had one refused may go otherwise
+    /// when it comes again.
+    fn decided(&self, decided: Decided) -> Decided {
+        if decided.is_err()
+            && let Some(handling) = &self.handling
+        {
+            handling.refused();
+        }
+        decided
     }
 
     /// Schedule the command the model knows by `key`: see the typed

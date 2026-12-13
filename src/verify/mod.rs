@@ -91,13 +91,14 @@ pub(crate) mod search;
 mod tests;
 mod trace;
 
-pub use builder::{Action, OfModel};
+pub use builder::{Action, Injected, OfModel};
 pub use driver::OfDriver;
 pub use lock::LockMode;
 #[cfg(feature = "prove")]
 pub use proving::Deaths;
 pub use report::{
-    Answered, Breach, NotVerified, Report, Rule, RuleKind, Sequence, Standing, Unproved,
+    Answered, Breach, NotVerified, RepeatedCall, Report, Rule, RuleKind, Sequence, Standing,
+    Unproved,
 };
 pub use rule_id::RuleId;
 pub use search::Found;

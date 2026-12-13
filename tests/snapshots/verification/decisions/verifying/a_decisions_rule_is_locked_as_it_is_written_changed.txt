@@ -4,4 +4,4 @@ to change a rule on purpose, run the test once with UPDATE_VERIFY_LOCK=1: it loc
   ✓ Account.NeverOverdrawn (invariant): checked, looked at 7 times
   ✓ TransferMoney.MoneyIsConserved (transition): checked, looked at 1 times
       not proved: a decision's rules are only checked (the decision prover is not ported)
-  6 sequences run
+  6 sequences run, with each event delivered twice, each reaction also run behind the others that wait

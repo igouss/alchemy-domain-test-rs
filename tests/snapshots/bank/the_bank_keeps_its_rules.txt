@@ -18,4 +18,4 @@
       not proved: a relation is only checked (the relation prover is not ported)
   ✓ Bank.EveryTransferEnds (eventually): checked, looked at 752 times
   ✓ Bank.AnAccountHoldsMoney (sometimes): reached, looked at 55 times
-  752 sequences run
+  752 sequences run, with each event delivered twice, each reaction also run behind the others that wait

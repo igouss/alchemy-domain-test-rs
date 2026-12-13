@@ -123,6 +123,9 @@ impl Effects {
         operation: OperationRef,
         args: Val,
     ) -> Result<Result<Val, Val>, Interrupted> {
+        if let Some(handling) = &self.handling {
+            handling.called(&self.rt, &operation);
+        }
         let wired = self.rt.setup.wiring.wired(&operation.key);
         // An adapter that observes its calls records their spans itself, in
         // the caller's span; every other call has a span of its own.

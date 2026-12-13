@@ -8,11 +8,11 @@ tests = ["tests/verification/upstream/faults.rs::two_reactions_to_one_event_run_
 
 [[case]]
 name = "an event delivered twice is handled twice, and only the kernel's command ids make that safe"
-not_ported = "Fault injection in `Verify`"
+tests = ["tests/verification/upstream/faults.rs::an_event_delivered_twice_is_handled_twice_and_only_the_kernels_command_ids_make_that_safe"]
 
 [[case]]
 name = "a command a policy sent once is not run again when its event comes again"
-not_ported = "Fault injection in `Verify`"
+tests = ["tests/verification/upstream/faults.rs::a_command_a_policy_sent_once_is_not_run_again_when_its_event_comes_again"]
 
 [[case]]
 name = "a saga's step written with the library's functions is searched as the plain one is"

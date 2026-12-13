@@ -17,6 +17,7 @@ use crate::view::To;
 use std::rc::Rc;
 
 pub(crate) use batches::{Batch, Row};
+pub(crate) use policies::Handling;
 pub(crate) use projections::{Logged, Revision, RouteChange};
 pub(crate) use views::EmissionVal;
 pub(crate) use views::{EmittedLog, FoldMode, Views};

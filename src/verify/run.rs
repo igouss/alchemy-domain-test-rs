@@ -3,10 +3,13 @@
 //! that breaks each rule. A property every model keeps, broken, stops it.
 
 use crate::model::ModelRule;
-use crate::runtime::{Holding, Moment, Rules, Runtime, Shared, Unbuilt, Wiring, refusal, settle};
+use crate::runtime::{
+    Access, Holding, Moment, Ready, Rules, Runtime, Scheduler, Shared, Unbuilt, Unit, Wiring,
+    refusal, settle,
+};
 use crate::story::{Outcome, Sending};
 use crate::telemetry::Instruments;
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use super::contexts::Declared;
@@ -15,7 +18,7 @@ use super::report::Ran;
 use super::rules::{failures, required, stopped};
 use super::search::{Done, Finding, Halt, NO_COMMANDS, Picker, Runs, Tally, Verifiable};
 use super::trace::{Did, Stopped, Traced, length};
-use super::{Action, LockMode, NotVerified, OfModel, Report, RuleId, RuleKind, lock};
+use super::{Action, LockMode, NotVerified, OfModel, RepeatedCall, Report, RuleId, RuleKind, lock};
 use crate::Verify;
 
 impl Verifiable for OfModel {
@@ -28,9 +31,13 @@ impl Verifiable for OfModel {
         undone.extend(verify.unrunnable());
         let mut tally = Tally::default();
         let mut halted = None;
+        let runs = ModelRuns {
+            of: &verify.of,
+            actions: &verify.actions,
+            wiring: verify.wiring(),
+            repeated: RefCell::default(),
+        };
         if undone.is_empty() {
-            let runs =
-                ModelRuns { of: &verify.of, actions: &verify.actions, wiring: verify.wiring() };
             match tally.search(&runs, &verify.bounds).await {
                 Ok(()) => {}
                 Err(Halt::Budget(why)) => undone.push(why),
@@ -39,6 +46,7 @@ impl Verifiable for OfModel {
                 }
             }
         }
+        let repeated = runs.repeated.take();
 
         let rules = verify.rules(&tally, &proofs);
         let of = &verify.of;
@@ -60,7 +68,13 @@ impl Verifiable for OfModel {
             stopped: halted.map(|(stop, walk, out_of_order)| {
                 stopped(stop, walk, out_of_order, tally.sequences)
             }),
-            ran: Ran::Model { proofs, relocked, unread, faults: of.faults },
+            ran: Ran::Model {
+                proofs,
+                relocked,
+                unread,
+                faults: if tally.sequences == 0 { Vec::new() } else { of.faults.on() },
+                repeated,
+            },
         };
         NotVerified::unless(failures(&report, undone), report)
     }
@@ -76,6 +90,7 @@ impl Verify {
         wiring.rules = Rules::Held;
         wiring.holding = Holding::Cascade;
         wiring.instruments = Instruments::default();
+        wiring.redeliver = self.of.faults.redeliver;
         Rc::new(wiring)
     }
 
@@ -105,6 +120,40 @@ pub(super) struct ModelRuns<'v> {
     of: &'v OfModel,
     actions: &'v [Action],
     wiring: Rc<Wiring>,
+    /// Each external call a policy made handling its event again, in every sequence so far.
+    repeated: RefCell<Vec<RepeatedCall>>,
+}
+
+/// The picks of a sequence as its scheduler, marking in its trace where a policy handled its
+/// event again, and whether that wrote events.
+struct Marking<'a> {
+    picks: &'a mut dyn Picker,
+    trace: &'a mut Vec<Did>,
+}
+
+impl Scheduler for Marking<'_> {
+    fn choose(&mut self, ready: &[Ready]) -> usize {
+        self.picks.choose(ready)
+    }
+
+    fn ran(&mut self, unit: &Unit, access: Access) {
+        if let Some(policy) = unit.task.redelivered() {
+            let wrote = access.writes_events();
+            let marked = self.trace.iter_mut().find_map(|did| match did {
+                Did::Redelivered { task, changed, .. } if *task == unit.task => Some(changed),
+                _ => None,
+            });
+            match marked {
+                Some(changed) => *changed |= wrote,
+                None => self.trace.push(Did::Redelivered {
+                    policy: policy.clone(),
+                    task: unit.task.clone(),
+                    changed: wrote,
+                }),
+            }
+        }
+        self.picks.ran(unit, access);
+    }
 }
 
 /// What a sequence of a model looks at: a rule it held the model to, or a
@@ -138,8 +187,15 @@ impl Runs for ModelRuns<'_> {
         let run = Traced::new(self.of.config.model.0.clone(), self.wiring.clone())
             .map_err(|error| Stopped::new(RuleKind::Settles, error.to_string(), &[]))?;
         let result = self.steps(&run, length, picks, done).await;
-        for (rule, seen) in &run.runtime().state().seen {
+        let inner = run.runtime().state();
+        for (rule, seen) in &inner.seen {
             done.look_times(Looked::Held(rule.clone()), *seen);
+        }
+        let mut repeated = self.repeated.borrow_mut();
+        for call in &inner.repeated {
+            if !repeated.contains(call) {
+                repeated.push(call.clone());
+            }
         }
         result
     }
@@ -177,7 +233,7 @@ impl ModelRuns<'_> {
     ) -> Result<(), Stopped> {
         picks.next_move();
         for _ in 0..1000 {
-            if let Err(detail) = settle(rt, picks).await {
+            if let Err(detail) = settle(rt, &mut Marking { picks: &mut *picks, trace }).await {
                 return Err(Stopped::new(RuleKind::Settles, detail.to_string(), trace));
             }
             let mut inner = rt.state_mut();
@@ -185,6 +241,8 @@ impl ModelRuns<'_> {
                 return Ok(());
             }
             let call = inner.calls.remove(0);
+            let again = (inner.tasks.get(&call.how.task))
+                .is_some_and(|task| task.key.redelivered().is_some());
             let Some(answers) =
                 (self.of.answers).get(&call.operation.key).filter(|answers| !answers.is_empty())
             else {
@@ -202,6 +260,7 @@ impl ModelRuns<'_> {
                 operation: call.operation.shown.clone(),
                 args: call.args.clone(),
                 answer: answer.clone(),
+                again,
             });
             *call.how.slot.borrow_mut() = Some(answer.clone().into());
             inner.wake(call.how.task);

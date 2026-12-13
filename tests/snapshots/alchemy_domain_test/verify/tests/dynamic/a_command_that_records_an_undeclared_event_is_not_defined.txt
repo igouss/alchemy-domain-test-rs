@@ -3,4 +3,4 @@ every command is defined is broken: DefinitionError: Counter does not declare ev
     Story::new()
         .when(Bump(1))
 
-  1 sequences run
+  1 sequences run, with each event delivered twice, each reaction also run behind the others that wait

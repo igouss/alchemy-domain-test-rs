@@ -54,6 +54,6 @@ fn without_a_prover_no_rule_is_proved() {
     assert!(matches!(rule.unproved(), Some(Unproved::NoProof)), "{report}");
     assert_eq!(
         report.to_string(),
-        "  ✓ Count.NonNegative (invariant): checked, looked at 7 times\n  8 sequences run"
+        "  ✓ Count.NonNegative (invariant): checked, looked at 7 times\n  8 sequences run, with each event delivered twice, each reaction also run behind the others that wait"
     );
 }

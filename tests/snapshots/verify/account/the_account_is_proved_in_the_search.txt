@@ -25,4 +25,4 @@
           .clock("2030-05-02T13:20:15.361Z")
           // from AccountState::Open(Open { customer_id: "", owner: "", balance: 9223372034711490566, frozen: None, today: Today { day: "1080-05-30T18:28:09.344Z", withdrawn: -9223372036854675807 } }), a state the rules allow
           .when(RecordSettlement { account_id: "", settlement_id: "", amount: 2147483648 })  // dies: Int addition overflowed
-  25 sequences run
+  25 sequences run, with each event delivered twice, each reaction also run behind the others that wait

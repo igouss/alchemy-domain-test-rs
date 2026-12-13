@@ -3,4 +3,4 @@ to change a rule on purpose, run the test once with UPDATE_VERIFY_LOCK=1: it loc
 
   ✓ Count.NonNegative (invariant): checked, looked at 7 times
   ✓ Counting.NoNegativeCount (model invariant): checked, looked at 16 times
-  8 sequences run
+  8 sequences run, with each event delivered twice, each reaction also run behind the others that wait

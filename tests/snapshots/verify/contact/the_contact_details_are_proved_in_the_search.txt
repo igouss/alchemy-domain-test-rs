@@ -1,2 +1,2 @@
   ✓ ContactDetails.AnAddressIsSealedForItsCustomer (transition): proved, looked at 20 times
-  11 sequences run
+  11 sequences run, with each event delivered twice, each reaction also run behind the others that wait

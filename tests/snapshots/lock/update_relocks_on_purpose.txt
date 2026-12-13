@@ -3,4 +3,4 @@
   Relocked with UPDATE_VERIFY_LOCK=1
     ! Gauge.NeverDown says less than the rule locked in update.lock: GaugeState { level: _ } → GaugeState { level: _ } passes it now, and the locked rule refuses it
     ! Gauge.NonNegative says less than the rule locked in update.lock: GaugeState { level: _ } passes it now, and the locked rule refuses it
-  4 sequences run
+  4 sequences run, with each event delivered twice, each reaction also run behind the others that wait

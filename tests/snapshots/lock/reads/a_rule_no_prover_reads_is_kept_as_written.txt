@@ -4,4 +4,4 @@ to change a rule on purpose, run the test once with UPDATE_VERIFY_LOCK=1: it loc
 
   ✓ Gauge.NonNegative (invariant): checked, looked at 9 times
   ✓ Gauge.NeverDown (transition): checked, looked at 9 times
-  4 sequences run
+  4 sequences run, with each event delivered twice, each reaction also run behind the others that wait

@@ -8,8 +8,9 @@ pub use rule::{Answered, Breach, Rule, RuleKind, Sequence, Standing};
 pub use unproved::Unproved;
 
 use super::RuleId;
-use super::builder::Faults;
+use super::builder::Injected;
 use super::proving::{Proofs, deaths};
+use crate::block::Name;
 use crate::story::story_lines;
 use std::fmt;
 
@@ -24,11 +25,37 @@ pub struct Report {
     pub(super) ran: Ran,
 }
 
+/// An external call a policy made again when its event was delivered again, shown as
+/// upstream's `System.operation, by Policy`. See [`Verify`'s example](crate::Verify#examples).
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct RepeatedCall {
+    /// The external system called.
+    pub system: Name,
+    /// Its operation that was called again.
+    pub operation: Name,
+    /// The policy that called it, handling its event again.
+    pub policy: Name,
+}
+
+impl fmt::Display for RepeatedCall {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}.{}, by {}", self.system, self.operation, self.policy)
+    }
+}
+
 /// What only one kind of verification says.
 #[derive(Clone, Debug)]
 pub(super) enum Ran {
-    /// A model's: what each prover said, how the lock held, and the faults its sequences ran with.
-    Model { proofs: Proofs, relocked: Vec<String>, unread: Vec<String>, faults: Faults },
+    /// A model's: what each prover said, how the lock held, the faults its sequences ran with,
+    /// and what policies called again handling their events again.
+    Model {
+        proofs: Proofs,
+        relocked: Vec<String>,
+        unread: Vec<String>,
+        faults: Vec<Injected>,
+        repeated: Vec<RepeatedCall>,
+    },
     /// A driver's: how far the search went.
     Driver(Searched),
 }
@@ -95,12 +122,33 @@ impl Report {
             Ran::Driver(_) => &[],
         }
     }
+
+    /// The faults a model's sequences ran with, in upstream's order: none for a driver's, or
+    /// when no sequence ran.
+    #[must_use]
+    pub fn faults(&self) -> &[Injected] {
+        match &self.ran {
+            Ran::Model { faults, .. } => faults,
+            Ran::Driver(_) => &[],
+        }
+    }
+
+    /// Each external call a policy made again when its event was delivered again
+    /// ([`Injected::Redeliver`]), once (upstream's `repeated`): each has to be safe to repeat,
+    /// which the search cannot tell.
+    #[must_use]
+    pub fn repeated(&self) -> &[RepeatedCall] {
+        match &self.ran {
+            Ran::Model { repeated, .. } => repeated,
+            Ran::Driver(_) => &[],
+        }
+    }
 }
 
 impl fmt::Display for Report {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match &self.ran {
-            Ran::Model { proofs, relocked, unread, faults } => {
+            Ran::Model { proofs, relocked, unread, faults, repeated } => {
                 for rule in &self.rules {
                     let (mark, standing) = rule.standing.shown();
                     let (title, seen) = (rule.title(), rule.seen);
@@ -129,9 +177,19 @@ impl fmt::Display for Report {
                         writeln!(f, "  {line}")?;
                     }
                 }
+                if !repeated.is_empty() {
+                    writeln!(
+                        f,
+                        "  Called again when an event is delivered again: each has to be safe to repeat"
+                    )?;
+                    for call in repeated {
+                        writeln!(f, "    {call}")?;
+                    }
+                }
                 write!(f, "  {} sequences run", self.sequences)?;
-                if faults.reorder && self.sequences > 0 {
-                    write!(f, ", with each reaction also run behind the others that wait")?;
+                if !faults.is_empty() {
+                    let phrases: Vec<&str> = faults.iter().map(|fault| fault.phrase()).collect();
+                    write!(f, ", with {}", phrases.join(", "))?;
                 }
                 Ok(())
             }
@@ -213,15 +271,38 @@ impl std::error::Error for NotVerified {}
 pub(super) fn broken(rule: &Rule) -> Vec<String> {
     let Some(breach) = &rule.breach else { return Vec::new() };
     let mut lines = vec![format!("{} is broken: {}", rule.title(), breach.detail())];
-    lines.push(if breach.ran_out_of_order() {
-        "  The sequence that breaks it, run with a reaction behind one ready before it (a story \
-         runs them in the order written, so pasted it does not replay this order), as a story:"
-            .to_string()
-    } else {
-        "  The sequence that breaks it, as a story:".to_string()
-    });
+    lines.push(format!("  The sequence that breaks it, {}as a story:", unreplayed(breach)));
     lines.extend(story_lines(breach.sequence().steps(), "    "));
     lines
+}
+
+/// What a sequence that ran a reaction behind one ready before it makes a story do otherwise:
+/// what it ran with, what a story does instead, and what a pasted story does not replay.
+const OUT_OF_ORDER: [&str; 3] =
+    ["a reaction behind one ready before it", "runs them in the order written", "this order"];
+/// The same, for a sequence that delivered an event to a policy twice.
+const REDELIVERED: [&str; 3] =
+    ["an event delivered twice", "delivers each event once", "the second delivery"];
+
+/// What the sequence ran with that its story, pasted, does not replay, as the line before the
+/// story says it.
+fn unreplayed(breach: &Breach) -> String {
+    let ran: Vec<[&str; 3]> =
+        [(breach.ran_out_of_order(), OUT_OF_ORDER), (breach.redelivered(), REDELIVERED)]
+            .into_iter()
+            .filter_map(|(ran, words)| ran.then_some(words))
+            .collect();
+    if ran.is_empty() {
+        return String::new();
+    }
+    let said =
+        |part: usize, by: &str| ran.iter().map(|words| words[part]).collect::<Vec<_>>().join(by);
+    format!(
+        "run with {} (a story {}, so pasted it does not replay {}), ",
+        said(0, " and "),
+        said(1, " and "),
+        said(2, " or ")
+    )
 }
 
 pub(super) fn many(count: usize, one: &str) -> String {

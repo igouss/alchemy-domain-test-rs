@@ -1,4 +1,4 @@
 Repairs.Repair is never accepted: no state the invariants allow lets it record an event
 
   ✓ Repairs.NonNegative (invariant): proved, looked at 0 times
-  7 sequences run
+  7 sequences run, with each event delivered twice, each reaction also run behind the others that wait

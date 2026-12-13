@@ -6,4 +6,4 @@ Futures.NonNegative (invariant) is broken: Futures/one is Tally { seen: -1 }
         .then(&Futures::at("one"), [-1])
 
   ✗ Futures.NonNegative (invariant): broken, looked at 2410 times
-  206 sequences run
+  206 sequences run, with each event delivered twice, each reaction also run behind the others that wait

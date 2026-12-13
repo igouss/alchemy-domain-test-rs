@@ -199,6 +199,11 @@ impl Breach {
         self.out_of_order
     }
 
+    /// Whether a policy handled its event again in the sequence, which its story, pasted, does not.
+    pub(in crate::verify) fn redelivered(&self) -> bool {
+        (self.sequence.steps().iter()).any(|step| matches!(step, ScriptStep::Redelivered(_)))
+    }
+
     pub(in crate::verify) fn driver(
         detail: String,
         commands: usize,

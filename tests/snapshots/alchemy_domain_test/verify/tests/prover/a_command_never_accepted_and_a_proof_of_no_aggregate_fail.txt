@@ -2,4 +2,4 @@ Count.Add is never accepted: no state the invariants allow lets it record an eve
 a proof is of Elsewhere, which is not an aggregate of the model Counting
 
   ✓ Count.NonNegative (invariant): proved, looked at 7 times
-  8 sequences run
+  8 sequences run, with each event delivered twice, each reaction also run behind the others that wait

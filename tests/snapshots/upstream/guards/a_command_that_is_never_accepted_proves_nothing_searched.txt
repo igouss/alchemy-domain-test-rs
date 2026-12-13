@@ -1,4 +1,4 @@
 Deny.NotNegative (invariant) was never looked at: no command given reaches its aggregate
 
   ? Deny.NotNegative (invariant): unseen, looked at 0 times
-  2 sequences run
+  2 sequences run, with each event delivered twice, each reaction also run behind the others that wait

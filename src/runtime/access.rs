@@ -77,6 +77,11 @@ impl Access {
         }
     }
 
+    /// Whether it wrote events: committed, rewrote or compacted them.
+    pub(crate) fn writes_events(&self) -> bool {
+        self.writes.iter().any(|resource| matches!(resource, Resource::Stream(_)))
+    }
+
     pub(crate) fn conflicts(&self, other: &Access) -> bool {
         let meets = |writes: &[Resource], touched: &Access| {
             writes.iter().any(|resource| {

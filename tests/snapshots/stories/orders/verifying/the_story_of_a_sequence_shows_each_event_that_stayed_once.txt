@@ -11,4 +11,6 @@ Pad.WritesOnce (invariant) is broken: Pad/p is 2
         .then(&Pad::at("p"), [PadEvent::Scribbled, PadEvent::Wrote(1)])
 
   ✗ Pad.WritesOnce (invariant): broken, looked at 10 times
-  6 sequences run
+  Called again when an event is delivered again: each has to be safe to repeat
+    Desk.may_erase, by Tidy
+  6 sequences run, with each event delivered twice, each reaction also run behind the others that wait

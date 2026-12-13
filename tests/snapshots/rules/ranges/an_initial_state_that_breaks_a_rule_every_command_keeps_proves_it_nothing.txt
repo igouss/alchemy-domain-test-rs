@@ -1,3 +1,3 @@
   ✓ Gauge.NeverEmpty (invariant): checked, looked at 3 times
       not proved: the initial state breaks it
-  2 sequences run
+  2 sequences run, with each event delivered twice, each reaction also run behind the others that wait

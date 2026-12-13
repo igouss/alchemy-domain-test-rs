@@ -5,7 +5,7 @@ use crate::dynamic::{Fault, Val};
 use crate::stream::{EntryLog, EntryMeta};
 use crate::telemetry::SpanContext;
 use crate::vault::Vault;
-use crate::verify::RuleId;
+use crate::verify::{RepeatedCall, RuleId};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::rc::Rc;
 
@@ -209,6 +209,8 @@ pub(crate) struct Inner {
     pub violations: Vec<Violation>,
     /// How many times each of the aggregates' rules was looked at.
     pub seen: HashMap<RuleId, usize>,
+    /// Each external call a policy made handling its event again, once.
+    pub repeated: Vec<RepeatedCall>,
     /// The first fault of a host callback: the run halts at its next check point.
     pub fault: Option<Fault>,
 }

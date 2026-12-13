@@ -95,6 +95,9 @@ pub enum ScriptStep {
         /// The defect it died of.
         defect: String,
     },
+    /// A policy handling its event a second time, as delivery at least once may: a comment (a
+    /// story delivers each event once).
+    Redelivered(String),
     /// `.call::<Operation>(args)`
     Call {
         /// The operation's type, as the turbofish names it: `Score`.
@@ -178,6 +181,7 @@ impl fmt::Display for ScriptStep {
                 write!(f, "// dies: {}", lines.next().unwrap_or_default())?;
                 lines.try_for_each(|line| write!(f, "\n//   {line}"))
             }
+            ScriptStep::Redelivered(policy) => write!(f, "// {policy}, handling its event again"),
             ScriptStep::Call { operation, args } => {
                 write!(f, ".call::<{operation}>({args})")
             }

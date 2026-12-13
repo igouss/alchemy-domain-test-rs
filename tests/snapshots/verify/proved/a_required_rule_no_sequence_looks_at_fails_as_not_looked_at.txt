@@ -2,4 +2,4 @@ Dial.InRange is required to be proved, and is not looked at
 
   ✓ Ledger.NonNegative (invariant): checked, looked at 21 times
   ? Dial.InRange (invariant): unseen, looked at 0 times
-  17 sequences run
+  17 sequences run, with each event delivered twice, each reaction also run behind the others that wait

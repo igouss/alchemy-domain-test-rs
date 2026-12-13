@@ -151,6 +151,8 @@
 "telemetry::SpanEvent" = "read: from a RecordedSpan"
 "telemetry::SpanName" = "upstream's Domain.read (P4), caughtUp (P3b), rewritten (P17) and import"
 "telemetry::SpanStart" = "read by a Tracer: OpenTelemetry's span start holds more (P17)"
+"verify::Injected" = "P7's `rerun`: a saga's step run again, after P6"
+"verify::RepeatedCall" = "read only; P7's `rerun` repeats a saga's step too, after P6"
 "verify::RuleKind" = "P8's rewrites and compactions in sequences, P13's suggested invariants"
 "verify::Standing" = "P8: upstream's rewrite and compaction checks also stand allowed (Verify.ts:338)"
 "verify::Unproved" = "P9 to P12 change what is left unproved"

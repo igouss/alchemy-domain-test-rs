@@ -226,7 +226,7 @@ fn a_context_a_command_does_not_declare_does_not_reach_its_step() {
         .unwrap_or_else(|not| panic!("{not}"));
     assert_eq!(
         report.to_string(),
-        "  ✓ Door.AKnockCarriesNoActor (transition): checked, looked at 12 times\n  2 sequences run"
+        "  ✓ Door.AKnockCarriesNoActor (transition): checked, looked at 12 times\n  2 sequences run, with each event delivered twice, each reaction also run behind the others that wait"
     );
 }
 

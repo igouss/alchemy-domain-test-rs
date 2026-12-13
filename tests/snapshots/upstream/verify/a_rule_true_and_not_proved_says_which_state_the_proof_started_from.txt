@@ -22,4 +22,4 @@
           .clock("1978-01-27T14:08:02.597Z")
           // from Hold { balance: 3221231905, reserved: -9223372034707294210 }, a state the rules allow
           .when(Capture { id: "" })  // dies: Int subtraction overflowed
-  220 sequences run
+  220 sequences run, with each event delivered twice, each reaction also run behind the others that wait

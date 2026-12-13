@@ -7,4 +7,4 @@ Lingering.EveryChoreIsDropped (eventually) is broken: it does not hold once ever
         .then(&Chore::at("c-1"), [ChoreEvent::Nudged])
 
   ✗ Lingering.EveryChoreIsDropped (eventually): broken, looked at 1 times
-  1 sequences run
+  1 sequences run, with each event delivered twice, each reaction also run behind the others that wait

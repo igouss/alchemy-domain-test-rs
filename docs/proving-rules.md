@@ -89,7 +89,7 @@ Dial.InRange is required to be proved, and is only checked
             // from DialState { level: 541 }, a state the rules allow
             .when(Double)
             .then(&Dial::at("one"), [1082])
-  11 sequences run
+  11 sequences run, with each event delivered twice, each reaction also run behind the others that wait
 ```
 
 A command a proof finds dying (an overflow, say) is shown with its counterexample and, by default, does not fail

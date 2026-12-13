@@ -8,8 +8,8 @@
 # binding needs. The same tests pass on the oldest toolchain the crates support (`test-msrv`,
 # `test-msrv-prove`): `default` and `prove` pin those runs too.
 [tests]
-default = 784
-prove = 862
+default = 786
+prove = 864
 wasm = 132
 
 # Each listing's snapshot in xtask/public-api/: its lines, the prelude's left out (they repeat the
@@ -18,9 +18,9 @@ wasm = 132
 # a derive counted with its trait, and its root tier, those the crate's root holds (xtask/README.md).
 # A feature's listing holds what it adds to the default features' API.
 [public-api.alchemy-domain-test]
-learn = 201
+learn = 203
 root = 33
-lines = 3051
+lines = 3081
 
 [public-api."alchemy-domain-test+prove"]
 learn = 14
@@ -95,15 +95,15 @@ src = 190
 derive = 3
 wasm = 1
 examples = 21
-tests = 357
+tests = 360
 xtask = 1
 
 [comments.private-docs]
-src = 3468
+src = 3501
 derive = 44
 wasm = 1
 examples = 4
-tests = 1392
+tests = 1411
 xtask = 616
 
 # Each guide's size in bytes (xtask/README.md says which files are guides): a guide holds what the
@@ -121,18 +121,18 @@ xtask = 616
 "docs/conventions.md" = 3835
 "docs/decisions.md" = 5133
 "docs/not-ported-not-applicable.md" = 3094
-"docs/not-ported-planned.md" = 10707
-"docs/not-ported-rust-idioms.md" = 4097
+"docs/not-ported-planned.md" = 10518
+"docs/not-ported-rust-idioms.md" = 3780
 "docs/policies-sagas-external-systems.md" = 7286
 "docs/projections-and-streams.md" = 8197
 "docs/prover/design-of-the-explorer.md" = 4231
 "docs/prover/how-it-relates-to-verify.md" = 1406
 "docs/prover/lock-files.md" = 2058
 "docs/prover/measured-timings.md" = 970
-"docs/proving-rules.md" = 7069
+"docs/proving-rules.md" = 7154
 "docs/queries.md" = 4663
 "docs/rewrites-and-compactions.md" = 5105
-"docs/rules.md" = 5988
+"docs/rules.md" = 7123
 "docs/running-a-model-outside-a-story.md" = 3336
 "docs/sealed-values-and-the-vault.md" = 3976
 "docs/stories.md" = 6568

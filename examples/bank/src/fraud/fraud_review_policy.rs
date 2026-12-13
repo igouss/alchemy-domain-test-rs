@@ -5,7 +5,8 @@ use alchemy_domain_test::view::Emitted;
 use alchemy_domain_test::{Effects, Policy, Reacts, Str, Trigger};
 
 /// Whenever an account's daily outflow crosses the threshold, score it, and
-/// freeze the account when it looks risky.
+/// freeze the account when it looks risky. Delivered again, it scores again, which changes
+/// nothing, and the freeze it sends again is taken once.
 #[derive(Debug, Policy)]
 #[policy(sources(Emitted<DailyOutflow>))]
 pub struct FraudReview;

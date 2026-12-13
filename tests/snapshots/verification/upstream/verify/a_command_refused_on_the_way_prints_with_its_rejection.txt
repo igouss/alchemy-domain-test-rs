@@ -11,4 +11,4 @@ Chores.NoChoreIsDroppedAnHourLate (model invariant) is broken: it does not hold 
         .then(&Chore::at("c-1"), [ChoreEvent::Dropped])
 
   ✗ Chores.NoChoreIsDroppedAnHourLate (model invariant): broken, looked at 25 times
-  6 sequences run
+  6 sequences run, with each event delivered twice, each reaction also run behind the others that wait

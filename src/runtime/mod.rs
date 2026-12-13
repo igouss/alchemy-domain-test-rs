@@ -35,10 +35,10 @@ pub(crate) use client::{
 };
 pub(crate) use clock::Moment;
 pub(crate) use decide::{Decided, Parent, SendMeta, Undecided, decide, send, targets};
-pub(crate) use deliver::EmissionVal;
 pub(crate) use deliver::{
     Batch, Delivery, DeliveryId, EmittedLog, Logged, Provenance, Revision, RouteChange, Row, Views,
 };
+pub(crate) use deliver::{EmissionVal, Handling};
 pub(crate) use drive::*;
 pub use effects::*;
 pub(crate) use failure::{Failure, RuntimeFailure, Unbuilt, Unsettled};
@@ -116,6 +116,8 @@ pub(crate) enum TaskKey {
         key: String,
         route: Option<Name>,
         delivery: Rc<DeliveryId>,
+        /// It handles the event a second time.
+        again: bool,
     },
     Saga(RunKey),
     /// A scheduled command firing, by its instance's stream and the id it is
@@ -124,6 +126,16 @@ pub(crate) enum TaskKey {
         stream: StreamRef,
         command_id: String,
     },
+}
+
+impl TaskKey {
+    /// The policy, when it is a policy handling its event a second time.
+    pub(crate) fn redelivered(&self) -> Option<&Name> {
+        match self {
+            TaskKey::Policy { policy, again: true, .. } => Some(policy),
+            _ => None,
+        }
+    }
 }
 
 /// One turn of a task: what a scheduler orders. A task's turn ends when it

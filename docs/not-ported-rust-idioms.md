@@ -35,8 +35,6 @@ What the port does the way Rust does it, or where it differs on purpose.
   schema fit is proved (`Proof::fits`). Upstream's `Verify` replays a found history through the story steps
   `Probe` (it reads the model mid-story) and `Loose` (a later command may be rejected with no step saying so); the
   port's `Verify` checks its runs itself and replays nothing through a story.
-- **Faults are asked for**: upstream's `Verify` runs each fault (`reorder`) unless told not to; here
-  `Verify::reorder(true)` asks for it, so a `Verify` that passes keeps passing after an upgrade that adds a fault. <!-- test: tests/verification/upstream/faults.rs::two_reactions_to_one_event_run_in_either_order -->
 - **Reports**: a defect prints as its message (`died with boom`), where JavaScript prints `Error: boom` (the
   binding's dialect prints upstream's); a story step that records an undeclared event or an unsealed value fails
   at that step, where upstream's story dies with no report; a run that died counts `defect` in `domain.runs`,

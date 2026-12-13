@@ -99,7 +99,7 @@ fn a_rule_the_prover_proves_is_proved() {
     assert_eq!(report.rules()[0].standing(), Standing::Proved);
     assert_eq!(
         report.to_string(),
-        "  ✓ Count.NonNegative (invariant): proved, looked at 7 times\n  8 sequences run"
+        "  ✓ Count.NonNegative (invariant): proved, looked at 7 times\n  8 sequences run, with each event delivered twice, each reaction also run behind the others that wait"
     );
 }
 
@@ -168,6 +168,6 @@ fn a_rule_the_prover_cannot_read_is_locked_as_written_and_says_so() {
     assert_eq!(report.unread(), vec!["Count.NonNegative: a symbolic Int formatted".to_string()]);
     assert_eq!(
         report.to_string(),
-        "  ✓ Count.NonNegative (invariant): proved, looked at 7 times\nLocked as written only, as the prover cannot read what they mean:\n  Count.NonNegative: a symbolic Int formatted\n  8 sequences run"
+        "  ✓ Count.NonNegative (invariant): proved, looked at 7 times\nLocked as written only, as the prover cannot read what they mean:\n  Count.NonNegative: a symbolic Int formatted\n  8 sequences run, with each event delivered twice, each reaction also run behind the others that wait"
     );
 }

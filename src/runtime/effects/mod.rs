@@ -20,7 +20,7 @@ use std::future::poll_fn;
 use std::rc::Rc;
 use std::task::Poll;
 
-use super::{Inner, Note, Resource, RewriteFailure, RewriteRun, SendMeta, Shared};
+use super::{Handling, Inner, Note, Resource, RewriteFailure, RewriteRun, SendMeta, Shared};
 use crate::telemetry::{self, ActiveSpan, AttributeValue, SpanContext};
 
 /// Return `Pending` once, saying why; merged with what other branches of the
@@ -79,6 +79,8 @@ pub struct Effects {
     pub(super) id_base: Rc<str>,
     pub(super) sent: Rc<Cell<u32>>,
     pub(super) run: Option<Rc<ActiveRun>>,
+    /// A policy's delivery, followed to deliver it again.
+    pub(super) handling: Option<Rc<Handling>>,
     pub(super) within: Within,
 }
 
@@ -112,7 +114,8 @@ impl Effects {
         run: Option<Rc<ActiveRun>>,
         within: Within,
     ) -> Self {
-        Effects { rt, services, id_base: id_base.into(), sent: Rc::new(Cell::new(0)), run, within }
+        let sent = Rc::new(Cell::new(0));
+        Effects { rt, services, id_base: id_base.into(), sent, run, handling: None, within }
     }
 
     /// Annotate the span the policy's reaction or the saga run runs in

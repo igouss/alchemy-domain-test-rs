@@ -13,8 +13,10 @@ Shop.NoOrderIsHeld (model invariant) is broken: it does not hold with nothing le
         .succeed::<Score>(Scored { risk: 90 })
         .then(&Order::at("A"), [OrderEvent::Placed { total: 100 }, OrderEvent::Held])
 
-  ✓ Shop.OnlyBigOrdersAreHeld (model invariant): checked, looked at 2404 times
-  ✓ Shop.SpendIsTheTotal (model invariant): checked, looked at 2404 times
-  ✗ Shop.NoOrderIsBig (model invariant): broken, looked at 2404 times
-  ✗ Shop.NoOrderIsHeld (model invariant): broken, looked at 2404 times
-  204 sequences run
+  ✓ Shop.OnlyBigOrdersAreHeld (model invariant): checked, looked at 2410 times
+  ✓ Shop.SpendIsTheTotal (model invariant): checked, looked at 2410 times
+  ✗ Shop.NoOrderIsBig (model invariant): broken, looked at 2410 times
+  ✗ Shop.NoOrderIsHeld (model invariant): broken, looked at 2410 times
+  Called again when an event is delivered again: each has to be safe to repeat
+    Risk.score, by Review
+  210 sequences run, with each event delivered twice, each reaction also run behind the others that wait

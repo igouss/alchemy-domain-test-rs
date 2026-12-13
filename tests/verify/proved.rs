@@ -26,7 +26,7 @@ fn a_rule_proved_for_every_command_is_proved() {
     assert!(rule.unproved().is_none());
     assert_eq!(
         report.to_string(),
-        "  ✓ Ledger.NonNegative (invariant): proved, looked at 21 times\n  17 sequences run"
+        "  ✓ Ledger.NonNegative (invariant): proved, looked at 21 times\n  17 sequences run, with each event delivered twice, each reaction also run behind the others that wait"
     );
     assert_eq!(report.proofs().len(), 1);
 }

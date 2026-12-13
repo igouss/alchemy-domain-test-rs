@@ -9,4 +9,4 @@ Seasons.NonNegative is required to be proved, and is only checked
             // from Tally { seen: 37 }, a state the rules allow
             .when(Early)
             .then(&Seasons::at("one"), [-1])
-  202 sequences run
+  202 sequences run, with each event delivered twice, each reaction also run behind the others that wait

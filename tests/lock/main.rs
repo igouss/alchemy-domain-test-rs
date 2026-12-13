@@ -170,7 +170,7 @@ model Gauges
 /// The gauge's report, its rules proved.
 const PROVED: &str = "  ✓ Gauge.NonNegative (invariant): proved, looked at 9 times
   ✓ Gauge.NeverDown (transition): proved, looked at 9 times
-  4 sequences run";
+  4 sequences run, with each event delivered twice, each reaction also run behind the others that wait";
 
 /// `locked`'s rules, as its lock file keeps them.
 fn locked_rules() -> String {

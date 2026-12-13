@@ -1,0 +1,17 @@
+Tickets.OneTicketPerSeat (model invariant) is broken: it does not hold with nothing left to react
+  The sequence that breaks it, run with an event delivered twice (a story delivers each event once, so pasted it does not replay the second delivery), as a story:
+    Story::new()
+        .when(BookSeat { id: "s" })
+        .call::<Next>(Next)
+        .succeed::<Next>(Numbered { number: "1" })
+        // Issue, handling its event again
+        .call::<Next>(Next)
+        .succeed::<Next>(Numbered { number: "2" })
+        .then(&Seat::at("s"), [SeatEvent::Booked])
+        .then(&Ticket::at("1"), [TicketEvent::Issued { seat: "s" }])
+        .then(&Ticket::at("2"), [TicketEvent::Issued { seat: "s" }])
+
+  ✗ Tickets.OneTicketPerSeat (model invariant): broken, looked at 4 times
+  Called again when an event is delivered again: each has to be safe to repeat
+    Numbers.next, by Issue
+  4 sequences run, with each event delivered twice

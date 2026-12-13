@@ -106,7 +106,7 @@ fn a_decision_that_reads_the_aggregate_keeps_a_rule_checked() {
     );
     assert_eq!(
         report.to_string(),
-        "  ✓ Ledger.NonNegative (invariant): checked, looked at 33 times\n      not proved: the decision Rebalance reads Ledger and may record on it, and a decision is not proved\n  11 sequences run"
+        "  ✓ Ledger.NonNegative (invariant): checked, looked at 33 times\n      not proved: the decision Rebalance reads Ledger and may record on it, and a decision is not proved\n  11 sequences run, with each event delivered twice, each reaction also run behind the others that wait"
     );
 }
 
@@ -179,7 +179,7 @@ fn why_a_rule_is_not_proved_names_the_command() {
     let shown = report.to_string();
     assert_eq!(
         shown,
-        "  ✓ Labels.NonNegative (invariant): checked, looked at 33 times\n      not proved for Label: not supported: a symbolic Int formatted ({:?} or {})\n  7 sequences run"
+        "  ✓ Labels.NonNegative (invariant): checked, looked at 33 times\n      not proved for Label: not supported: a symbolic Int formatted ({:?} or {})\n  7 sequences run, with each event delivered twice, each reaction also run behind the others that wait"
     );
 }
 

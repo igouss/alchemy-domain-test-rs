@@ -2,4 +2,4 @@ Ledger.NonNegative is required to be proved, and is only checked
 Ledger.Nothing is required to be proved, and the model has no rule of that name
 
   ✓ Ledger.NonNegative (invariant): checked, looked at 21 times
-  17 sequences run
+  17 sequences run, with each event delivered twice, each reaction also run behind the others that wait

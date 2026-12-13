@@ -9,4 +9,4 @@ in two lines
 
   ? Count.NonNegative (invariant): unseen, looked at 0 times
   ✓ Counting.Panics (model invariant): checked, looked at 1 times
-  1 sequences run
+  1 sequences run, with each event delivered twice, each reaction also run behind the others that wait

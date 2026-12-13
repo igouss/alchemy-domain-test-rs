@@ -18,6 +18,9 @@ pub(crate) struct Wiring {
     pub rules: Rules,
     pub instruments: Instruments,
     pub holding: Holding,
+    /// Whether a policy's delivery that called an external system or had a command refused is
+    /// delivered again, as delivery at least once may: `Verify`'s `redeliver`.
+    pub redeliver: bool,
 }
 
 /// How long a run holds a projection's batch that is not full, unless a

@@ -4,7 +4,7 @@
 use crate::block::{Name, StreamRef};
 use crate::dynamic::Val;
 use crate::model::ModelDef;
-use crate::runtime::{Moment, Runtime, Unbuilt, Wiring, new_runtime};
+use crate::runtime::{Moment, Runtime, TaskKey, Unbuilt, Wiring, new_runtime};
 use crate::story::{START, ScriptStep, Sending};
 use std::cell::Cell;
 use std::rc::Rc;
@@ -35,11 +35,18 @@ pub(super) fn commands(trace: &[Did]) -> usize {
 /// The steps of a story that do what a sequence did, each step followed by
 /// the events it committed (upstream's `Story.then` of each instance).
 pub(super) fn steps(trace: &[Did]) -> Vec<ScriptStep> {
-    trace.iter().flat_map(Did::as_steps).collect()
+    shown(trace).flat_map(Did::as_steps).collect()
 }
 
 pub(super) fn length(trace: &[Did]) -> usize {
-    trace.iter().filter(|did| !matches!(did, Did::Provided(_) | Did::Committed(_))).count()
+    shown(trace).filter(|did| !matches!(did, Did::Provided(_) | Did::Committed(_))).count()
+}
+
+/// What of a sequence its story shows: what policies did handling their events again only when
+/// one of them changed the model by it (upstream's `resent`, ModelSearch.ts).
+fn shown(trace: &[Did]) -> impl Iterator<Item = &Did> {
+    let resent = trace.iter().any(|did| matches!(did, Did::Redelivered { changed: true, .. }));
+    trace.iter().filter(move |did| resent || !did.again())
 }
 
 /// A sequence's runtime, made fresh with how far its trace has read its commit log: the one
@@ -97,11 +104,19 @@ pub(super) enum Did {
     Provided(String),
     /// A command, and the rejection it was refused with, if it was.
     Sent(Sending, Option<Val>),
-    /// A call to a stubbed operation, and the answer it was given.
+    /// A call to a stubbed operation, and the answer it was given: by a policy handling its
+    /// event again, or not.
     Answered {
         operation: Name,
         args: Val,
         answer: Result<Val, Val>,
+        again: bool,
+    },
+    /// A policy's task handling its event a second time ran, and whether it wrote events.
+    Redelivered {
+        policy: Name,
+        task: TaskKey,
+        changed: bool,
     },
     Clock(Moment),
     /// The model's code panicked: while the command was being sent, if one was.
@@ -113,6 +128,11 @@ pub(super) enum Did {
 }
 
 impl Did {
+    /// Whether a policy handling its event again did it.
+    fn again(&self) -> bool {
+        matches!(self, Did::Redelivered { .. } | Did::Answered { again: true, .. })
+    }
+
     fn as_steps(&self) -> Vec<ScriptStep> {
         let shown = |value: &Val| value.code().to_string();
         match self {
@@ -122,7 +142,8 @@ impl Did {
                 command: shown(&sending.command),
                 rejection: shown(rejection),
             }],
-            Did::Answered { operation, args, answer } => vec![
+            Did::Redelivered { policy, .. } => vec![ScriptStep::Redelivered(policy.to_string())],
+            Did::Answered { operation, args, answer, .. } => vec![
                 ScriptStep::Call { operation: operation.to_string(), args: shown(args) },
                 match answer {
                     Ok(output) => ScriptStep::Succeed {

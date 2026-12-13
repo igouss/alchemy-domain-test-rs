@@ -76,15 +76,25 @@ that breaks it, as a story that pastes into a `#[test] #[story]` fn: the start o
 A panic of the model's code on a sequence the search runs (an overflow, a `panic!`) always fails the
 verification: "the model's code never dies" is broken, with the shortest story to it. <!-- test: src/verify/tests/deaths.rs::a_death_a_sequence_reaches_fails_the_verification_with_the_shortest_story_to_it -->
 
-### Reactions in either order
+### Faults
 
-Reactions ready at once (policies' deliveries, saga steps, scheduled commands) run in no promised order, whatever
-order the model lists them in. With `.reorder(true)`, the search also runs the one that ran first behind the
-others, where it conflicts with one of them, once for each command sent and each move of the clock, and the
-report ends "with each reaction also run behind the others that wait". It is off unless asked for, where
-upstream's is on. <!-- test: tests/verification/upstream/faults.rs::two_reactions_to_one_event_run_in_either_order -->
-A sequence that breaks a rule only in such an order (or in one a walk picked) is printed as a story with a
-line saying so: a story runs what is ready in the order written, so pasted it does not replay that order. <!-- test: tests/verification/upstream/walks.rs::a_rule_one_order_of_two_reactions_breaks_is_found_by_walks_and_not_by_the_search -->
+The search runs each sequence with delivery going wrong as a platform's may, each fault on unless turned off, as
+upstream's; the report's last line names those that ran ("with each event delivered twice, each reaction also run
+behind the others that wait"), and `Report::faults` lists them.
+
+- **An event delivered twice** (`.redeliver(false)` turns it off): delivery to a policy is at least once. A
+  delivery that called an external system or had a command refused runs again once it ends, behind what else
+  waits, and sends its commands under the same ids, so what it sent and was taken is taken once. <!-- test: tests/verification/upstream/faults.rs::a_command_a_policy_sent_once_is_not_run_again_when_its_event_comes_again -->
+  Each call made again is listed under "Called again when an event is delivered again" and in
+  `Report::repeated`: each has to be safe to repeat. <!-- test: tests/verification/upstream/faults.rs::an_event_delivered_twice_is_handled_twice_and_only_the_kernels_command_ids_make_that_safe -->
+- **Reactions in either order** (`.reorder(false)`): reactions ready at once (policies' deliveries, saga steps,
+  scheduled commands) run in no promised order, whatever order the model lists them in. The search also runs the
+  one that ran first behind the others, where it conflicts with one of them, once for each command sent and each
+  move of the clock. <!-- test: tests/verification/upstream/faults.rs::two_reactions_to_one_event_run_in_either_order -->
+
+A sequence that breaks a rule only with a fault (or in an order a walk picked) is printed as a story with a line
+saying so: a story runs what is ready in the order written and delivers each event once, so pasted it does not
+replay that. A comment marks where a policy handled its event again. <!-- test: tests/verification/upstream/walks.rs::a_rule_one_order_of_two_reactions_breaks_is_found_by_walks_and_not_by_the_search --> <!-- test: tests/verification/upstream/faults.rs::an_event_delivered_twice_is_handled_twice_and_only_the_kernels_command_ids_make_that_safe -->
 
 ### Enforcing invariants
 

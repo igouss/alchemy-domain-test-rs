@@ -68,10 +68,9 @@ across its waits).
 ### P7: Fault injection in `Verify`
 
 Upstream's `faults: { redeliver, reorder, rerun }`, each on by default (Explore.ts, Faults.test.ts), which
-checks that policies and sagas are idempotent. `reorder` is ported, asked for
-([Rules](rules.md#reactions-in-either-order)). `redeliver` (P7b): a policy's delivery that called an external
-system or had a command refused is queued once more, its commands under the same ids, and the calls it repeats
-are reported; M. After P6's saga steps, `rerun`: one saga step runs again, as if the run stopped before its result was kept; M.
+checks that policies and sagas are idempotent. `redeliver` and `reorder` are ported, on by default
+([Rules](rules.md#faults)). After P6's saga steps:
+`rerun`: one saga step runs again, as if the run stopped before its result was kept; M.
 
 ### P8: Rewrites and compactions inside `Verify`'s sequences
 

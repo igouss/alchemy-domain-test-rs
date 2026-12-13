@@ -6,4 +6,4 @@ Count.Add dies from a state the rules allow: attempt to add with overflow
           .clock("2026-01-01T00:00:00.000Z")
           // from Counter { value: 9223372036854775807 }, a state the rules allow
           .when(Add(1))  // dies: attempt to add with overflow
-  8 sequences run
+  8 sequences run, with each event delivered twice, each reaction also run behind the others that wait

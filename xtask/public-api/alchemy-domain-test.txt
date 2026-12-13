@@ -1369,6 +1369,7 @@ pub fn alchemy_domain_test::Verify::lock(self, impl core::convert::Into<std::pat
 pub fn alchemy_domain_test::Verify::lock_mode(self, alchemy_domain_test::verify::LockMode) -> Self
 pub fn alchemy_domain_test::Verify::new(&alchemy_domain_test::InMemory) -> alchemy_domain_test::Verify
 pub fn alchemy_domain_test::Verify::provide<T: alchemy_domain_test::RequestContext>(self, T) -> Self
+pub fn alchemy_domain_test::Verify::redeliver(self, bool) -> Self
 pub fn alchemy_domain_test::Verify::reorder(self, bool) -> Self
 pub fn alchemy_domain_test::Verify::require_proved(self, impl core::iter::traits::collect::IntoIterator<Item = alchemy_domain_test::verify::RuleId>) -> Self
 impl alchemy_domain_test::Verify
@@ -2056,6 +2057,7 @@ pub alchemy_domain_test::story::ScriptStep::Query::expects: alchemy_domain_test:
 pub alchemy_domain_test::story::ScriptStep::Query::input: alloc::string::String
 pub alchemy_domain_test::story::ScriptStep::Query::page: core::option::Option<alchemy_domain_test::query::PageOptions>
 pub alchemy_domain_test::story::ScriptStep::Query::query: alloc::string::String
+pub alchemy_domain_test::story::ScriptStep::Redelivered(alloc::string::String)
 pub alchemy_domain_test::story::ScriptStep::Rejected
 pub alchemy_domain_test::story::ScriptStep::Rejected::command: alloc::string::String
 pub alchemy_domain_test::story::ScriptStep::Rejected::rejection: alloc::string::String
@@ -2841,6 +2843,18 @@ impl core::fmt::Debug for alchemy_domain_test::verify::Found
 pub fn alchemy_domain_test::verify::Found::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for alchemy_domain_test::verify::Found
 impl core::marker::StructuralPartialEq for alchemy_domain_test::verify::Found
+#[non_exhaustive] pub enum alchemy_domain_test::verify::Injected
+pub alchemy_domain_test::verify::Injected::Redeliver
+pub alchemy_domain_test::verify::Injected::Reorder
+impl core::clone::Clone for alchemy_domain_test::verify::Injected
+pub fn alchemy_domain_test::verify::Injected::clone(&self) -> Self
+impl core::cmp::Eq for alchemy_domain_test::verify::Injected
+impl core::cmp::PartialEq for alchemy_domain_test::verify::Injected
+pub fn alchemy_domain_test::verify::Injected::eq(&self, &Self) -> bool
+impl core::fmt::Debug for alchemy_domain_test::verify::Injected
+pub fn alchemy_domain_test::verify::Injected::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for alchemy_domain_test::verify::Injected
+impl core::marker::StructuralPartialEq for alchemy_domain_test::verify::Injected
 pub enum alchemy_domain_test::verify::LockMode
 pub alchemy_domain_test::verify::LockMode::Check
 pub alchemy_domain_test::verify::LockMode::Ci
@@ -2976,10 +2990,26 @@ pub fn alchemy_domain_test::verify::OfDriver<'_, D, Reference>::fmt(&self, &mut 
 pub struct alchemy_domain_test::verify::OfModel
 impl core::fmt::Debug for alchemy_domain_test::verify::OfModel
 pub fn alchemy_domain_test::verify::OfModel::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+#[non_exhaustive] pub struct alchemy_domain_test::verify::RepeatedCall
+pub alchemy_domain_test::verify::RepeatedCall::operation: alchemy_domain_test::block::Name
+pub alchemy_domain_test::verify::RepeatedCall::policy: alchemy_domain_test::block::Name
+pub alchemy_domain_test::verify::RepeatedCall::system: alchemy_domain_test::block::Name
+impl core::clone::Clone for alchemy_domain_test::verify::RepeatedCall
+pub fn alchemy_domain_test::verify::RepeatedCall::clone(&self) -> Self
+impl core::cmp::Eq for alchemy_domain_test::verify::RepeatedCall
+impl core::cmp::PartialEq for alchemy_domain_test::verify::RepeatedCall
+pub fn alchemy_domain_test::verify::RepeatedCall::eq(&self, &Self) -> bool
+impl core::fmt::Debug for alchemy_domain_test::verify::RepeatedCall
+pub fn alchemy_domain_test::verify::RepeatedCall::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for alchemy_domain_test::verify::RepeatedCall
+pub fn alchemy_domain_test::verify::RepeatedCall::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for alchemy_domain_test::verify::RepeatedCall
 pub struct alchemy_domain_test::verify::Report
 impl alchemy_domain_test::verify::Report
 pub fn alchemy_domain_test::verify::Report::breaches(&self) -> impl core::iter::traits::iterator::Iterator<Item = &alchemy_domain_test::verify::Breach>
+pub fn alchemy_domain_test::verify::Report::faults(&self) -> &[alchemy_domain_test::verify::Injected]
 pub fn alchemy_domain_test::verify::Report::relocked(&self) -> &[alloc::string::String]
+pub fn alchemy_domain_test::verify::Report::repeated(&self) -> &[alchemy_domain_test::verify::RepeatedCall]
 pub fn alchemy_domain_test::verify::Report::rule(&self, &alchemy_domain_test::verify::RuleId) -> core::option::Option<&alchemy_domain_test::verify::Rule>
 pub fn alchemy_domain_test::verify::Report::rules(&self) -> &[alchemy_domain_test::verify::Rule]
 pub fn alchemy_domain_test::verify::Report::sequences(&self) -> usize
@@ -3601,6 +3631,7 @@ pub fn alchemy_domain_test::Verify::lock(self, impl core::convert::Into<std::pat
 pub fn alchemy_domain_test::Verify::lock_mode(self, alchemy_domain_test::verify::LockMode) -> Self
 pub fn alchemy_domain_test::Verify::new(&alchemy_domain_test::InMemory) -> alchemy_domain_test::Verify
 pub fn alchemy_domain_test::Verify::provide<T: alchemy_domain_test::RequestContext>(self, T) -> Self
+pub fn alchemy_domain_test::Verify::redeliver(self, bool) -> Self
 pub fn alchemy_domain_test::Verify::reorder(self, bool) -> Self
 pub fn alchemy_domain_test::Verify::require_proved(self, impl core::iter::traits::collect::IntoIterator<Item = alchemy_domain_test::verify::RuleId>) -> Self
 impl alchemy_domain_test::Verify

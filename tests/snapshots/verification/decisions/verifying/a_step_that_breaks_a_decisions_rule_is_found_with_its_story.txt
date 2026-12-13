@@ -7,4 +7,4 @@ PayWithFee.MoneyIsConserved (transition) is broken: PayWithFee { from: "a", to: 
 
   ✗ PayWithFee.MoneyIsConserved (transition): broken, looked at 2403 times
       not proved: a decision's rules are only checked (the decision prover is not ported)
-  202 sequences run
+  202 sequences run, with each event delivered twice, each reaction also run behind the others that wait

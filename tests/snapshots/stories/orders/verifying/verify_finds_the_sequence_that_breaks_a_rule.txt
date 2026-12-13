@@ -9,4 +9,4 @@ Trial.AConvertedTrialNeverExpires (transition) is broken: ExpireTrial { id: "t-1
         .then(&Trial::at("t-1"), [TrialEvent::Expired])
 
   ✗ Trial.AConvertedTrialNeverExpires (transition): broken, looked at 68 times
-  26 sequences run
+  26 sequences run, with each event delivered twice, each reaction also run behind the others that wait
