@@ -1,2 +1,2 @@
-error[E0277]: `(Account,)` is not a list of streams
-note: a projection's `Writes` is a tuple of streams: `(WalletCard,)`, up to twelve, or `()`
+error[E0277]: `Account` is not a stream
+note: a stream is a type that implements `Stream`, as `#[derive(Stream)]` with `#[stream(event = ..)]` declares one

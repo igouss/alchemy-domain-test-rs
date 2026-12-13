@@ -1,6 +1,7 @@
 //! The refusals a user meets as compile errors, each pinned by what the compiler says: a fixture
 //! per refusal in `xtask/refusals/`, compiled against the workspace's crates, and beside it the
-//! first error's message line and its first note, which the compiler must print as kept.
+//! first error's message line and its first note, which the compiler must print as kept, and
+//! optionally the text it must not print anywhere.
 
 use crate::process::{cargo, logged};
 use crate::rules::Found;
@@ -11,8 +12,8 @@ use std::path::{Path, PathBuf};
 /// Where the fixtures are, from the workspace's root.
 const FIXTURES: &str = "xtask/refusals";
 
-/// Each fixture that compiles, or whose error is not the one kept beside it in `<fixture>.expected`;
-/// and how many fixtures there are.
+/// Each fixture that compiles, whose error is not the one kept beside it in `<fixture>.expected`, or
+/// whose output holds a line of its `<fixture>.forbids`; and how many fixtures there are.
 pub(crate) fn check() -> Fallible<(Found, usize)> {
     let fixtures = fixtures()?;
     let manifest = fixture_crate(&fixtures)?;
@@ -27,7 +28,8 @@ pub(crate) fn check() -> Fallible<(Found, usize)> {
             found.push(format!("{name}: compiles, and it is a refusal"));
             continue;
         }
-        let said = said(&ran.output()?);
+        let output = ran.output()?;
+        let said = said(&output);
         let kept = format!("{FIXTURES}/{name}.expected");
         match std::fs::read_to_string(root()?.join(&kept)) {
             Ok(expected) if expected.trim_end() == said => {}
@@ -36,6 +38,15 @@ pub(crate) fn check() -> Fallible<(Found, usize)> {
                 expected.trim_end()
             )),
             Err(_) => found.push(format!("{name}: no {kept} (the compiler says {said:?})")),
+        }
+        let forbids = format!("{FIXTURES}/{name}.forbids");
+        let forbidden = match std::fs::read_to_string(root()?.join(&forbids)) {
+            Ok(forbidden) => forbidden,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => String::new(),
+            Err(error) => return Err(format!("{forbids}: {error}").into()),
+        };
+        for text in forbidden.lines().filter(|text| !text.is_empty() && output.contains(text)) {
+            found.push(format!("{name}: the compiler says {text:?}, which {forbids} forbids"));
         }
     }
     Ok((found, fixtures.len()))

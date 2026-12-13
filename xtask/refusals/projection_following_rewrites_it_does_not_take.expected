@@ -1,2 +1,2 @@
-error[E0277]: `Tally` does not follow the rewrites of each of its `Rewrites`
-note: a projection's `Rewrites` is a tuple of the sources it implements `Rewrites` for, each one of its `Sources`: up to twelve, or `()`
+error[E0277]: `Tally` does not follow the rewrites of `Account`
+note: a projection's `Rewrites` lists only the sources it implements `Rewrites` for

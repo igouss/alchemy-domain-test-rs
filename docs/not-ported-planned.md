@@ -8,7 +8,7 @@ in what is ported. The prover's are also in
 [docs/prover/short-of-upstreams-prover.md](prover/short-of-upstreams-prover.md).
 
 Each section is a step of the plan, named in its heading before the colon. `cargo xtask gates full` counts the
-cases each step holds (xtask/README.md, the `traced` check).
+cases each step holds ([xtask/traced.md](../xtask/traced.md)).
 
 ### P2b: A rule over what a projection was given
 

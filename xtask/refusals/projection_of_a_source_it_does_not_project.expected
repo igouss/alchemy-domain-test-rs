@@ -1,2 +1,2 @@
-error[E0277]: `Tally` does not project each of its `Sources`
-note: a projection's `Sources` is a tuple of the sources it implements `Projects` for: `(Account,)`, `(Account, Emitted<Orders>)`, up to twelve, or `()`
+error[E0277]: `Tally` does not project `alchemy_domain_test::view::Emitted<LargeMovements>`
+note: a projection's `Sources` lists only the sources it implements `Projects` for

@@ -1,0 +1,9 @@
+sealed trait
+block::list
+Takes<
+List<
+ViewSources
+PolicySources
+Projected<
+Followed<
+Written

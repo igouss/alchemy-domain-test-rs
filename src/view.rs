@@ -6,7 +6,7 @@ pub(crate) mod fold;
 
 use crate::Aggregate;
 use crate::aggregate::Ref;
-use crate::block::list::{List, Takes};
+use crate::block::list::tuples;
 use crate::block::{Name, Origin};
 use crate::dynamic::{DeliveryVal, Fault, FoldVal, Val, ViewSourceSpec, ViewSpec};
 use crate::message::typed;
@@ -29,8 +29,8 @@ pub(crate) mod sealed {
 
     /// A view `V`'s `Sources`: each a source `V` folds.
     #[diagnostic::on_unimplemented(
-        message = "`{V}` does not fold each of its `Sources`",
-        label = "each of its `Sources` is a source it `Folds`",
+        message = "`{Self}` is not a list of sources `{V}` folds",
+        label = "a view's `Sources` is a tuple",
         note = "a view's `Sources` is a tuple of the sources it implements `Folds` for: `(Account,)`, `(Account, Emitted<Orders>)`, up to twelve, or `()`"
     )]
     pub trait FoldedBy<V> {
@@ -203,23 +203,17 @@ fn view_source<V: Folds<S>, S: Source>() -> ViewSourceSpec {
     ViewSourceSpec { ty: Some(S::block_type()), ..spec }
 }
 
-/// The sources a view `V` folds, as its [`View::Sources`] lists them.
-pub(crate) struct ViewSources<V>(Vec<ViewSourceSpec>, PhantomData<fn() -> V>);
-
-impl<V: Folds<S>, S: Source> Takes<S> for ViewSources<V> {
-    fn take(&mut self) {
-        self.0.push(view_source::<V, S>());
-    }
+macro_rules! folded_by {
+    ($($s:ident)*) => {
+        impl<V: $(Folds<$s> +)*, $($s: Source),*> sealed::FoldedBy<V> for ($($s,)*) {
+            fn sources() -> Vec<ViewSourceSpec> {
+                vec![$(view_source::<V, $s>()),*]
+            }
+        }
+    };
 }
 
-#[diagnostic::do_not_recommend]
-impl<V, T: List<ViewSources<V>>> sealed::FoldedBy<V> for T {
-    fn sources() -> Vec<ViewSourceSpec> {
-        let mut sources = ViewSources(Vec::new(), PhantomData);
-        T::list(&mut sources);
-        sources.0
-    }
-}
+tuples!(folded_by);
 
 /// A view, lowered. A source listed twice is the model's problem, as
 /// hosting finds it in any view.

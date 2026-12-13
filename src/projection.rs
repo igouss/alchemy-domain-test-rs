@@ -12,7 +12,7 @@ use crate::Envelope;
 use crate::Fold;
 use crate::aggregate::Ref;
 use crate::block::Name;
-use crate::block::list::{List, Takes};
+use crate::block::list::tuples;
 use crate::definition::DefinitionProblem;
 use crate::dynamic::{
     DeliveryVal, Fault, InputVal, ProjectionHandler, ProjectionSourceSpec, ProjectionSpec,
@@ -90,6 +90,11 @@ pub trait Projection: Block + Sized + 'static {
 }
 
 /// How a projection consumes one source's events.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` does not project `{S}`",
+    label = "`{Self}` does not implement `Projects<{S}>`",
+    note = "a projection's `Sources` lists only the sources it implements `Projects` for"
+)]
 pub trait Projects<S: Source>: Projection {
     /// The variants of the source's events it consumes (upstream's `on`):
     /// every one, unless said otherwise:
@@ -117,6 +122,11 @@ pub trait Projects<S: Source>: Projection {
 /// `rewrite` handler. A projection given events that a rewrite in the model
 /// changes needs one, listed in its `Sources` and its `Rewrites`: a
 /// rewrite that changes an input it was given fails the story without it.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` does not follow the rewrites of `{S}`",
+    label = "`{Self}` does not implement `Rewrites<{S}>`",
+    note = "a projection's `Rewrites` lists only the sources it implements `Rewrites` for"
+)]
 pub trait Rewrites<S: Source>: Projects<S> {
     /// Follow one input the projection was given earlier, which a rewrite
     /// has since changed (its event, the state of the view it came from, or
@@ -253,8 +263,8 @@ pub(crate) mod sealed {
 
     /// A projection `P`'s `Sources`: each a source `P` projects.
     #[diagnostic::on_unimplemented(
-        message = "`{P}` does not project each of its `Sources`",
-        label = "each of its `Sources` is a source it `Projects`",
+        message = "`{Self}` is not a list of sources `{P}` projects",
+        label = "a projection's `Sources` is a tuple",
         note = "a projection's `Sources` is a tuple of the sources it implements `Projects` for: `(Account,)`, `(Account, Emitted<Orders>)`, up to twelve, or `()`"
     )]
     pub trait ProjectedBy<P> {
@@ -264,8 +274,8 @@ pub(crate) mod sealed {
 
     /// A projection `P`'s `Rewrites`: each a source whose rewrites `P` follows.
     #[diagnostic::on_unimplemented(
-        message = "`{P}` does not follow the rewrites of each of its `Rewrites`",
-        label = "each of its `Rewrites` is a source it implements `Rewrites` for",
+        message = "`{Self}` is not a list of sources whose rewrites `{P}` follows",
+        label = "a projection's `Rewrites` is a tuple",
         note = "a projection's `Rewrites` is a tuple of the sources it implements `Rewrites` for, each one of its `Sources`: up to twelve, or `()`"
     )]
     pub trait FollowedBy<P> {
@@ -308,66 +318,62 @@ pub(crate) mod sealed {
     }
 }
 
-impl<P: Projects<S>, S: Source> Takes<S> for sealed::Projected<P> {
-    fn take(&mut self) {
-        let mut spec =
-            ProjectionSourceSpec::new(S::origin()).keys(|delivered: &DeliveryVal<'_>| {
-                let (event, state) = parts::<S>(delivered.event, delivered.state)?;
-                let source = Ref::new(delivered.source.key());
-                Ok(<P as Projects<S>>::keys(&source, event, state))
-            });
-        if let Some(tags) = <P as Projects<S>>::ON.tags() {
-            spec = spec.on(tags);
-        }
-        self.sources.push(ProjectionSourceSpec { ty: Some(S::block_type()), ..spec });
-        self.on.push(ProjectOn { project: project_on::<P, S>, rewrite: None });
+/// A source `S` of a projection `P`, lowered with how `P` routes it, and
+/// how `P` handles its inputs.
+fn projected<P: Projects<S>, S: Source>() -> (ProjectionSourceSpec, ProjectOn<P>) {
+    let mut spec = ProjectionSourceSpec::new(S::origin()).keys(|delivered: &DeliveryVal<'_>| {
+        let (event, state) = parts::<S>(delivered.event, delivered.state)?;
+        let source = Ref::new(delivered.source.key());
+        Ok(<P as Projects<S>>::keys(&source, event, state))
+    });
+    if let Some(tags) = <P as Projects<S>>::ON.tags() {
+        spec = spec.on(tags);
     }
+    let spec = ProjectionSourceSpec { ty: Some(S::block_type()), ..spec };
+    (spec, ProjectOn { project: project_on::<P, S>, rewrite: None })
 }
 
-impl<P: Rewrites<S>, S: Source> Takes<S> for sealed::Followed<P> {
-    fn take(&mut self) {
-        self.0.push((S::origin(), rewrite_on::<P, S>));
-    }
+macro_rules! projected_by {
+    ($($s:ident)*) => {
+        impl<P: $(Projects<$s> +)*, $($s: Source),*> sealed::ProjectedBy<P> for ($($s,)*) {
+            fn projected() -> sealed::Projected<P> {
+                let (sources, on) = [$(projected::<P, $s>()),*].into_iter().unzip();
+                sealed::Projected { sources, on }
+            }
+        }
+    };
+}
+
+macro_rules! followed_by {
+    ($($s:ident)*) => {
+        impl<P: $(Rewrites<$s> +)*, $($s: Source),*> sealed::FollowedBy<P> for ($($s,)*) {
+            fn followed() -> sealed::Followed<P> {
+                sealed::Followed(vec![$(($s::origin(), rewrite_on::<P, $s> as RewriteFn<P>)),*])
+            }
+        }
+    };
 }
 
 /// The streams a projection writes, each once: each stream has exactly one writer.
-struct Written(Vec<StreamSpec>);
-
-impl<St: Stream> Takes<St> for Written {
-    fn take(&mut self) {
-        let stream = stream_spec::<St>();
-        if !self.0.contains(&stream) {
-            self.0.push(stream);
+macro_rules! streams {
+    ($($s:ident)*) => {
+        impl<$($s: Stream),*> sealed::Streams for ($($s,)*) {
+            fn streams() -> Vec<StreamSpec> {
+                let mut written: Vec<StreamSpec> = Vec::new();
+                for stream in [$(stream_spec::<$s>()),*] {
+                    if !written.contains(&stream) {
+                        written.push(stream);
+                    }
+                }
+                written
+            }
         }
-    }
+    };
 }
 
-#[diagnostic::do_not_recommend]
-impl<P, T: List<sealed::Projected<P>>> sealed::ProjectedBy<P> for T {
-    fn projected() -> sealed::Projected<P> {
-        let mut projected = sealed::Projected { sources: Vec::new(), on: Vec::new() };
-        T::list(&mut projected);
-        projected
-    }
-}
-
-#[diagnostic::do_not_recommend]
-impl<P, T: List<sealed::Followed<P>>> sealed::FollowedBy<P> for T {
-    fn followed() -> sealed::Followed<P> {
-        let mut followed = sealed::Followed(Vec::new());
-        T::list(&mut followed);
-        followed
-    }
-}
-
-#[diagnostic::do_not_recommend]
-impl<T: List<Written>> sealed::Streams for T {
-    fn streams() -> Vec<StreamSpec> {
-        let mut written = Written(Vec::new());
-        T::list(&mut written);
-        written.0
-    }
-}
+tuples!(projected_by);
+tuples!(followed_by);
+tuples!(streams);
 
 /// A projection each run builds afresh with `make`, lowered: its spec, and
 /// the problems of its lists: a source it follows the rewrites of that it

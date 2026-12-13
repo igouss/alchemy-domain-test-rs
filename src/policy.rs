@@ -7,7 +7,7 @@ use crate::Effects;
 use crate::Timestamp;
 use crate::aggregate::Ref;
 use crate::block::Name;
-use crate::block::list::{List, Takes};
+use crate::block::list::tuples;
 use crate::dynamic::{
     Fault, PolicyHandler, PolicySourceSpec, PolicySpec, Reaction, TriggerVal, Val,
 };
@@ -131,6 +131,11 @@ pub trait Policy: Block + Sized + 'static {
 }
 
 /// How a policy reacts to one source's events.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` does not react to `{S}`",
+    label = "`{Self}` does not implement `Reacts<{S}>`",
+    note = "a policy's `Sources` lists only the sources it implements `Reacts` for"
+)]
 pub trait Reacts<S: Source>: Policy {
     /// The events it reacts to: every one, unless said otherwise.
     fn reacts_to(_event: &S::Event) -> bool {
@@ -189,8 +194,8 @@ pub(crate) mod sealed {
 
     /// A policy `P`'s `Sources`: each a source `P` reacts to.
     #[diagnostic::on_unimplemented(
-        message = "`{P}` does not react to each of its `Sources`",
-        label = "each of its `Sources` is a source it `Reacts` to",
+        message = "`{Self}` is not a list of sources `{P}` reacts to",
+        label = "a policy's `Sources` is a tuple",
         note = "a policy's `Sources` is a tuple of the sources it implements `Reacts` for: `(Account,)`, `(Account, Emitted<Orders>)`, up to twelve, or `()`"
     )]
     pub trait ReactedToBy<P> {
@@ -207,24 +212,28 @@ pub(crate) mod sealed {
     }
 }
 
-impl<P: Reacts<S>, S: Source> Takes<S> for sealed::PolicySources<P> {
-    fn take(&mut self) {
-        let spec = PolicySourceSpec::new(S::origin())
-            .reacts(|event: &Val| Ok(<P as Reacts<S>>::reacts_to(typed(event, "an event")?)))
-            .keys(|trigger: &TriggerVal| Ok(<P as Reacts<S>>::keys(&trigger_of::<S>(trigger)?)));
-        self.sources.push(PolicySourceSpec { ty: Some(S::block_type()), ..spec });
-        self.on.push(react_on::<P, S>);
-    }
+/// A source `S` of a policy `P`, lowered with how `P` reacts to it.
+fn policy_source<P: Reacts<S>, S: Source>() -> PolicySourceSpec {
+    let spec = PolicySourceSpec::new(S::origin())
+        .reacts(|event: &Val| Ok(<P as Reacts<S>>::reacts_to(typed(event, "an event")?)))
+        .keys(|trigger: &TriggerVal| Ok(<P as Reacts<S>>::keys(&trigger_of::<S>(trigger)?)));
+    PolicySourceSpec { ty: Some(S::block_type()), ..spec }
 }
 
-#[diagnostic::do_not_recommend]
-impl<P, T: List<sealed::PolicySources<P>>> sealed::ReactedToBy<P> for T {
-    fn sources() -> sealed::PolicySources<P> {
-        let mut sources = sealed::PolicySources { sources: Vec::new(), on: Vec::new() };
-        T::list(&mut sources);
-        sources
-    }
+macro_rules! reacted_to_by {
+    ($($s:ident)*) => {
+        impl<P: $(Reacts<$s> +)*, $($s: Source),*> sealed::ReactedToBy<P> for ($($s,)*) {
+            fn sources() -> sealed::PolicySources<P> {
+                sealed::PolicySources {
+                    sources: vec![$(policy_source::<P, $s>()),*],
+                    on: vec![$(react_on::<P, $s>),*],
+                }
+            }
+        }
+    };
 }
+
+tuples!(reacted_to_by);
 
 /// A policy each run builds afresh with `make`, lowered. A source listed
 /// twice is the model's problem, as hosting finds it in any policy.

@@ -87,6 +87,11 @@ pub use alchemy_domain_derive::Stream;
 ///
 /// Model::builder("Bank").stream(Cards);
 /// ```
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` is not a stream",
+    label = "`{Self}` does not implement `Stream`",
+    note = "a stream is a type that implements `Stream`, as `#[derive(Stream)]` with `#[stream(event = ..)]` declares one"
+)]
 pub trait Stream: Block + 'static {
     /// The events its entries may be.
     type Event: Message;

@@ -1,2 +1,2 @@
-error[E0277]: `Watch` does not react to each of its `Sources`
-note: a policy's `Sources` is a tuple of the sources it implements `Reacts` for: `(Account,)`, `(Account, Emitted<Orders>)`, up to twelve, or `()`
+error[E0277]: `Watch` does not react to `alchemy_domain_test::view::Emitted<LargeMovements>`
+note: a policy's `Sources` lists only the sources it implements `Reacts` for

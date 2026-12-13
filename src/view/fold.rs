@@ -163,6 +163,11 @@ pub struct Fold<'a, S: Source> {
 }
 
 /// How a view folds one source's events, and what it emits for them.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` does not fold `{S}`",
+    label = "`{Self}` does not implement `Folds<{S}>`",
+    note = "a view's `Sources` lists only the sources it implements `Folds` for"
+)]
 pub trait Folds<S: Source>: View {
     /// The view keys (and routes) an event goes to, given the source's state
     /// after it (a view's, or `()` for an aggregate): the source's id, unless
