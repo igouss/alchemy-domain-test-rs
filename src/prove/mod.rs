@@ -17,13 +17,11 @@
 //! - A target z3 publishes a prebuilt library for: Linux (glibc), macOS or Windows, on x86-64 or
 //!   arm64. Its first build downloads it (about 67 MB), so it needs the network. Not wasm32.
 
-mod gap;
 mod proof;
 mod prover;
 mod verdict;
 
-pub use gap::Gap;
-pub use proof::{CommandProof, Fits, Proof, Row, RuleProof};
+pub use proof::{CommandProof, Fits, Proof, ProofKind, Row, RuleProof};
 pub(crate) use prover::SymbolicCommands;
 pub use prover::{Limits, Prove};
 pub use verdict::{ContextValue, Counterexample, Death, Site, Verdict};

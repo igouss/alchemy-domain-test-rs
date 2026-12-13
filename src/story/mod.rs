@@ -54,6 +54,9 @@ use std::rc::Rc;
 // The erased layer's face of stories, which the binding drives.
 #[cfg(feature = "wasm")]
 mod binding;
+#[cfg(not(feature = "wasm"))]
+#[path = "without_binding.rs"]
+mod binding;
 pub(crate) mod dialect;
 pub(crate) mod dyn_story;
 pub(crate) mod report;
@@ -91,16 +94,16 @@ use explore::{explore, settle};
 pub(crate) use probe::{InSession, ProbeCheck, as_provided, probe_check};
 use probe::{Session, check_holds};
 use replies::{QueryAnswer, ReadAnswer, Replies};
-use report::{Fail, StepFailed, failing, step_reports};
+use report::{Fail, FailedAt, StepFailed, failing, step_reports};
 use report::{report, story_reports};
 use run::run_steps;
 pub(crate) use script::{story_lines, together};
 pub(crate) use session::run_session;
 pub(crate) use step::Outcome;
 use step::{
-    Among, Carried, CheckEmitted, CheckEntries, CheckResources, Checking, CommitGiven, Computes,
-    Ending, NotProvided, Op, Pattern, Provider, Revise, Revising, SagaCheck, Shown, StreamId,
-    Unrevised, Unshared, Unstreamed, named, one_line, shown, shown_events, summarize,
+    Among, Carried, Carries, CheckEmitted, CheckEntries, CheckResources, Checking, CommitGiven,
+    Computes, Ending, NotProvided, Op, Pattern, Provider, Revise, Revising, SagaCheck, Shown,
+    StreamId, Unrevised, Unshared, Unstreamed, named, one_line, shown, shown_events, summarize,
     summarize_all, with_carried,
 };
 pub(crate) use step::{

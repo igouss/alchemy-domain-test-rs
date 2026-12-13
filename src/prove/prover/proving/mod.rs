@@ -13,11 +13,14 @@ use crate::Symbolic;
 use crate::Timestamp;
 use crate::aggregate::rules::StepInputs;
 use crate::aggregate::{Step, Transition};
+use crate::dynamic::Key;
 use crate::prove::prover::explore::{self, Limits, Summary};
 use crate::prove::prover::meaning;
-use crate::prove::{CommandProof, Counterexample, Death, Fits, Proof, Row, RuleProof, Verdict};
+use crate::prove::{
+    CommandProof, Counterexample, Death, Fits, Proof, ProofKind, Row, RuleProof, Verdict,
+};
+use crate::verify::Action;
 use crate::verify::proving::{Comparison, Meaning, Proven, Prover};
-use crate::verify::{Action, RuleKind};
 use crate::{Aggregate, Command, Cx, Handles, Invariant};
 use std::any::{Any, TypeId};
 use std::fmt;
@@ -49,13 +52,14 @@ const ASSUMPTIONS: [&str; 6] = [
 ///
 /// ```
 /// # use alchemy_domain_test::prove::{CommandProof, ContextValue, Death, Fits, Limits, Proof};
-/// # use alchemy_domain_test::prove::{Prove, Row, RuleProof};
+/// # use alchemy_domain_test::prove::{ProofKind, Prove, Row, RuleProof};
 /// # use bank_domain::Account;
 /// let proof: Proof = Prove::new(Account).limits(Limits { max_paths: 5_000, ..Limits::default() }).run();
 /// // No withdrawal overdraws an account, whatever its state and amount ...
 /// assert!(proof.verdict("NeverOverdrawn", "WithdrawMoney").unwrap().is_proved());
 /// // ... and, an amount never being negative, no deposit does: nor does any other command.
 /// let overdrawn: &RuleProof = proof.rule("NeverOverdrawn").unwrap();
+/// assert_eq!(overdrawn.kind, ProofKind::Invariant { initially: true });
 /// for Row { command, verdict, .. } in &overdrawn.commands {
 ///     assert!(verdict.is_proved(), "{command}: {}", verdict.reason());
 /// }
@@ -350,7 +354,6 @@ where
                 let explored = (entry.explore)(&plan, Rule::None);
                 CommandProof {
                     command: entry.name,
-                    id: entry.id,
                     paths: explored.summary.paths,
                     accepted: explored.accepted,
                     dies: explored.death,
@@ -370,22 +373,21 @@ where
         for (i, rule) in invariants.iter().enumerate() {
             rules.push(RuleProof {
                 name: rule.name,
-                kind: RuleKind::Invariant,
-                initial: Some(initial[i]),
+                kind: ProofKind::Invariant { initially: initial[i] },
                 commands: self.rows(&plan, Rule::Invariant(rule), &mut counterexamples),
             });
         }
         for rule in &transitions {
             rules.push(RuleProof {
                 name: rule.name,
-                kind: RuleKind::Transition,
-                initial: None,
+                kind: ProofKind::Transition,
                 commands: self.rows(&plan, Rule::Transition(rule), &mut counterexamples),
             });
         }
         Proven {
             proof: Proof {
                 aggregate: A::NAME,
+                ty: TypeId::of::<A>(),
                 commands,
                 fits,
                 rules,
@@ -410,7 +412,6 @@ where
                 counterexamples.extend(explored.counterexample.take());
                 Row {
                     command: entry.name,
-                    id: entry.id,
                     paths: explored.summary.paths,
                     verdict: explored.verdict(plan.limits),
                     elapsed: t.elapsed(),
@@ -425,8 +426,8 @@ where
     A::State: Symbolic,
     A::Commands: SymbolicCommands<A>,
 {
-    fn aggregate(&self) -> &'static str {
-        A::NAME
+    fn aggregate(&self) -> Key {
+        Key::of::<A>()
     }
 
     fn prove(&self) -> Proven {

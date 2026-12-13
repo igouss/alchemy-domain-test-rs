@@ -3,7 +3,7 @@ use crate::runtime::{self, Access, Ready, Runtime, Scheduler, Unbuilt, Unit, new
 use std::collections::HashMap;
 
 use super::{
-    Config, Halt, MAX_ORDERS, START, Step, StepFailed, StoryFailure, report, run_steps,
+    Config, FailedAt, Halt, MAX_ORDERS, START, Step, StepFailed, StoryFailure, report, run_steps,
     story_reports,
 };
 
@@ -106,11 +106,10 @@ pub(super) async fn explore(config: &Config, steps: &[Step]) -> Result<(), Halt>
         };
         if order >= MAX_ORDERS {
             let failed = StepFailed {
-                step: steps.len(),
+                at: FailedAt::End,
                 message: format!(
                     "the story has more than {MAX_ORDERS} orders of concurrent work that commit to the same streams; split it into smaller stories"
                 ),
-                at_end: true,
                 ..StepFailed::default()
             };
             let reports = story_reports(&failed, steps, &*config.dialect);
@@ -131,7 +130,7 @@ pub(super) async fn settle(
     step: usize,
 ) -> Result<(), StepFailed> {
     runtime::settle(rt, scheduler).await.map_err(|failure| StepFailed {
-        step,
+        at: FailedAt::Step(step),
         message: failure.to_string(),
         ..Default::default()
     })

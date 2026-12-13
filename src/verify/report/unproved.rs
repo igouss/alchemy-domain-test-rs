@@ -1,13 +1,13 @@
 //! Why a rule no sequence breaks is not proved, as a report says it.
 
 #[cfg(feature = "prove")]
-use crate::prove::{Gap, Verdict};
+use crate::prove::Verdict;
 
 use crate::verify::proving;
 
-/// Why a rule no sequence breaks is not proved. The variants that hold the prover's types (a
-/// `Verdict`, a `Gap`) come with the feature `prove`; a build without it makes none of them,
-/// nor `Initially` or `StartsOutside`. See [`Verify`'s example](crate::Verify#examples).
+/// Why a rule no sequence breaks is not proved. The variants only a proof says (`Verdict`,
+/// `Leaves`, `ReadByDecision`) come with the feature `prove`; a build without it makes none of
+/// them, nor `Initially` or `StartsOutside`. See [`Verify`'s example](crate::Verify#examples).
 #[derive(Clone, Debug)]
 #[non_exhaustive]
 pub enum Unproved {
@@ -40,9 +40,15 @@ pub enum Unproved {
         /// Its verdict on leaving one its type allows.
         verdict: Verdict,
     },
-    /// The proof holds, and does not cover the model as `Verify` runs it.
+    /// The proof holds, and a decision of the model reads the aggregate and may record on it:
+    /// no proof covers a decision.
     #[cfg(feature = "prove")]
-    NotCovered(Gap),
+    ReadByDecision {
+        /// The aggregate the decision reads: `Account`.
+        aggregate: &'static str,
+        /// The decision's command: `Transfer`.
+        decision: String,
+    },
 }
 
 impl Unproved {

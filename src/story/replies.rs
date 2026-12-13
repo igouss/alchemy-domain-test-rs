@@ -6,7 +6,7 @@
 use crate::Exit;
 use crate::dynamic::Val;
 
-use super::{Dialect, Outcome, QueryExpect, ReadExpect, StepFailed, summarize};
+use super::{Dialect, FailedAt, Outcome, QueryExpect, ReadExpect, StepFailed, summarize};
 
 pub(crate) struct QueryAnswer<'a> {
     /// What was asked, as a rejection no step asserts names it: `the query AccountTotal`.
@@ -67,7 +67,7 @@ impl Replies {
     pub(crate) fn unasserted(&self, dialect: &dyn Dialect) -> Option<StepFailed> {
         let rejected = self.unasserted.as_ref()?;
         Some(StepFailed {
-            step: rejected.step,
+            at: FailedAt::Step(rejected.step),
             message: format!(
                 "{} was rejected with {}, which no step asserts",
                 rejected.what,
@@ -217,14 +217,12 @@ impl Replies {
             (ReadExpect::Reads(check), Some(found)) => check.verify(dialect, &label, &found, fail),
             (ReadExpect::Reads(check), None) => {
                 Err(fail(format!("{label}\n  expected {}\n  actual   none", check.show(dialect)))
-                    .compared(check.expected(dialect), "none")
-                    .labelled(label))
+                    .compared_about(label, check.expected(dialect), "none"))
             }
             (ReadExpect::Nothing, None) => Ok(()),
             (ReadExpect::Nothing, Some(found)) => {
                 Err(fail(format!("{label}\n  expected none\n  actual   {}", dialect.show(&found)))
-                    .compared("none", summarize(dialect, &found))
-                    .labelled(label))
+                    .compared_about(label, "none", summarize(dialect, &found)))
             }
         }
     }

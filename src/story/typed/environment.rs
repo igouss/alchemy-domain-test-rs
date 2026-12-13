@@ -10,7 +10,7 @@ use crate::context::{CarriesFor, Computed, Context, Provided};
 use crate::dynamic::Advance;
 use crate::message::short_type_names;
 use crate::model::Services;
-use crate::story::{Carried, Computes, NotProvided, Sent, Step, WhiteBox};
+use crate::story::{Carried, Carries, Computes, NotProvided, Sent, Step, WhiteBox};
 use crate::time::ClockAt;
 use std::error::Error;
 use std::marker::PhantomData;
@@ -120,7 +120,10 @@ impl<R, L, X> Story<R, L, X> {
         let carrier = Rc::new(carrier);
         let shown = format!("{carrier:?}");
         let contexts = carrier.clone().contexts(Services::default());
-        let carry = Step::carry(carrier_name::<T>(), contexts, Some(shown));
+        let carry = Step::Carry {
+            carrier: carrier_name::<T>(),
+            carries: Carries::Value { contexts, shown },
+        };
         Story {
             steps: self.steps.step(carry),
             carried: Carrying::Value(carrier),
@@ -150,7 +153,7 @@ impl<R, L, X> Story<R, L, X> {
         make: impl Fn(&Sent<'_>) -> Result<T, Box<dyn Error + Send + Sync>> + 'static,
     ) -> Story<WhiteBox, L, Computed<T>> {
         let carrier = carrier_name::<T>();
-        let carry = Step::carry(carrier.clone(), Services::default(), None);
+        let carry = Step::Carry { carrier: carrier.clone(), carries: Carries::Computed };
         let make = Rc::new(move |sent: &Sent<'_>| {
             make(sent).map(Computed).map_err(|why| NotProvided::new(carrier.clone(), why))
         });

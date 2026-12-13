@@ -19,7 +19,9 @@ pub(in crate::verify) fn said(unproved: &Unproved, indent: &str) -> Vec<String> 
                 other.reason()
             )],
         },
-        Unproved::NotCovered(gap) => vec![format!("{indent}not proved: {gap}")],
+        Unproved::ReadByDecision { aggregate, decision } => vec![format!(
+            "{indent}not proved: the decision {decision} reads {aggregate} and may record on it, and a decision is not proved"
+        )],
         Unproved::Verdict { command, verdict } => match verdict {
             Verdict::Violated(c) => {
                 let mut lines = vec![

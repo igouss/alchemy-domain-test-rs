@@ -1,11 +1,10 @@
 //! Whether a proof proves a rule of an aggregate, and why not.
 
 use super::Proofs;
-use crate::dynamic::{AggregateSpec, CommandSpec};
+use crate::dynamic::AggregateSpec;
 use crate::model::ModelDef;
-use crate::prove::{Gap, Proof, Row, RuleProof};
+use crate::prove::{Proof, ProofKind, Row};
 use crate::verify::Unproved;
-use std::any::TypeId;
 
 pub(in crate::verify) fn proved(
     proofs: &Proofs,
@@ -13,7 +12,7 @@ pub(in crate::verify) fn proved(
     aggregate: &AggregateSpec,
     rule: &str,
 ) -> Result<(), Unproved> {
-    let proof = proofs.0.iter().find(|proof| aggregate.name == proof.aggregate);
+    let proof = proofs.0.iter().find(|proof| aggregate.ty == Some(proof.ty));
     let Some((proof, proved)) =
         proof.and_then(|proof| Some((proof, proof.rules.iter().find(|r| rule == r.name)?)))
     else {
@@ -22,45 +21,26 @@ pub(in crate::verify) fn proved(
     let failing = |rows: &[Row]| rows.iter().find(|row| !row.verdict.is_proved()).cloned();
     let unproved = failing(&proved.commands)
         .map(|row| Unproved::Verdict { command: row.command, verdict: row.verdict })
-        .or_else(|| (proved.initial == Some(false)).then_some(Unproved::Initially))
+        .or_else(|| {
+            (proved.kind == ProofKind::Invariant { initially: false })
+                .then_some(Unproved::Initially)
+        })
         .or_else(|| {
             failing(&proof.fits.commands)
                 .map(|row| Unproved::Leaves { command: row.command, verdict: row.verdict })
         })
         .or_else(|| (!proof.fits.initial).then_some(Unproved::StartsOutside))
-        .or_else(|| uncovered(model, aggregate, proof, proved).map(Unproved::NotCovered));
+        .or_else(|| read_by_decision(model, proof));
     unproved.map_or(Ok(()), Err)
 }
 
-fn uncovered(
-    model: &ModelDef,
-    aggregate: &AggregateSpec,
-    proof: &Proof,
-    rule: &RuleProof,
-) -> Option<Gap> {
-    let left_out = |command: &&CommandSpec| {
-        let covers = |id: TypeId| command.ty == Some(id);
-        !proof.commands.iter().any(|proved| covers(proved.id))
-            || !rule.commands.iter().any(|row| covers(row.id))
-    };
-    aggregate
-        .commands
-        .iter()
-        .find(left_out)
-        .map(|command| Gap::Command {
-            aggregate: proof.aggregate,
-            command: command.name.to_string(),
-        })
-        .or_else(|| {
-            model.decisions.iter().find_map(|decision| {
-                decision
-                    .aggregates
-                    .iter()
-                    .any(|(aggregate, _)| *aggregate == proof.aggregate)
-                    .then_some(Gap::Decision {
-                        aggregate: proof.aggregate,
-                        decision: decision.command.to_string(),
-                    })
-            })
-        })
+fn read_by_decision(model: &ModelDef, proof: &Proof) -> Option<Unproved> {
+    model.decisions.iter().find_map(|decision| {
+        (decision.aggregates.iter().any(|(aggregate, _)| *aggregate == proof.aggregate)).then(
+            || Unproved::ReadByDecision {
+                aggregate: proof.aggregate,
+                decision: decision.command.to_string(),
+            },
+        )
+    })
 }

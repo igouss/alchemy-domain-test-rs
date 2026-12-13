@@ -60,6 +60,7 @@ pub(in crate::verify) fn said(unproved: &Unproved, _: &str) -> Vec<String> {
 
 pub(in crate::verify) fn readings(
     _: &Provers,
+    _: &ModelDef,
 ) -> (Vec<(String, Reader)>, BTreeMap<String, String>) {
     (Vec::new(), BTreeMap::new())
 }

@@ -169,8 +169,11 @@ pub(crate) fn rows_of<Row: Message>(checks: Vec<Check>) -> (Shown, QueryExpect) 
             listed(dialect, &checks),
             dialect.list(&got)
         ))
-        .compared(briefs(dialect, &checks, "no rows"), summarize_all(dialect, &rows, "no rows"))
-        .labelled(label))
+        .compared_about(
+            label,
+            briefs(dialect, &checks, "no rows"),
+            summarize_all(dialect, &rows, "no rows"),
+        ))
     }));
     (Rc::new(move |dialect: &dyn Dialect| briefs(dialect, &shown, "no rows")), expect)
 }

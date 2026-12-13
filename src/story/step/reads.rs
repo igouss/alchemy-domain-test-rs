@@ -139,9 +139,7 @@ impl Check {
                 format!("{label} does not pass the check\n  actual   {}", dialect.show(actual))
             }
         };
-        Err(fail(message)
-            .compared(self.expected(dialect), summarize(dialect, actual))
-            .labelled(label))
+        Err(fail(message).compared_about(label, self.expected(dialect), summarize(dialect, actual)))
     }
 }
 

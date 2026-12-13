@@ -48,13 +48,14 @@ impl StoryRun<'_, '_> {
             (None, None) => Ok(()),
             (None, Some(state)) => {
                 Err(fail(format!("expected {label} to not exist, got {}", dialect.show(state)))
-                    .compared("none", self.brief(state))
-                    .labelled(label))
+                    .compared_about(label, "none", self.brief(state)))
             }
             (Some(check), Some(state)) => check.verify(dialect, &label, state, fail),
-            (Some(check), None) => Err(fail(format!("{label} does not exist"))
-                .compared(check.expected(dialect), "none")
-                .labelled(label)),
+            (Some(check), None) => Err(fail(format!("{label} does not exist")).compared_about(
+                label,
+                check.expected(dialect),
+                "none",
+            )),
         }
     }
 
@@ -72,8 +73,7 @@ impl StoryRun<'_, '_> {
             inner.emitted.get(&(view.name.clone(), key.to_string())).map_or(&[][..], Vec::as_slice);
         if let Err(Compared { expected, actual }) = check(self.dialect(), log) {
             return Err(fail(format!("{label}\n  expected {expected}\n  actual   {actual}"))
-                .compared(clip(&expected, 80), clip(&actual, 80))
-                .labelled(label));
+                .compared_about(label, clip(&expected, 80), clip(&actual, 80)));
         }
         Ok(())
     }

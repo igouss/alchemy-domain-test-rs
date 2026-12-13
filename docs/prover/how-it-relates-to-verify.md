@@ -3,9 +3,9 @@ Up: [Proving an aggregate's rules](../proving-rules.md)
 ## How it relates to Verify
 
 `Verify` runs the proofs it is given first, then searches as always. A proof alone does not make a rule
-`Proved`: the search must not break it, and the proof must cover the model as `Verify` runs it. A decision that
-reads the aggregate may record on it unproved, and a command the model's aggregate lists that a prover leaves out
-is decided by nothing the proof saw; either keeps the rule unproved, with the `Gap` that says which.
+`Proved`: the search must not break it, and the proof must cover the model as `Verify` runs it. A proof is of
+the model's aggregate of its type, proving each command it lists; one of another type of that name fails the
+verification. A decision that reads the aggregate may record on it unproved (`Unproved::ReadByDecision`).
 
 Each confirmed counterexample feeds the search: its command, at its time (`act(command).at(now)`), joins the
 commands the search sends, which moves its clock there first unless it is already past it. A violation from a

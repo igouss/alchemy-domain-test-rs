@@ -12,8 +12,8 @@ use crate::dynamic::{Key, Val};
 use crate::model::{ModelDef, NotInModel, Services};
 use crate::runtime::{Inner, RunKey, Runtime, Scheduler};
 use crate::story::{
-    Config, Dialect, Fail, Provider, Reach, Replies, Step, StepFailed, failing, settle, shown,
-    summarize, summarize_all,
+    Config, Dialect, Fail, FailedAt, Provider, Reach, Replies, Step, StepFailed, failing, settle,
+    shown, summarize, summarize_all,
 };
 use std::collections::{HashMap, HashSet};
 
@@ -81,16 +81,8 @@ impl<'a> StoryRun<'a, '_> {
             Step::Clock { at } => self.clock(index, at, fail).await,
             Step::Advance { by } => self.advance(by, fail).await,
             Step::Shred { subject } => self.shred(subject).await,
-            Step::Carry { computed: Some((key, make)), .. } => {
-                self.provide_with(key, make);
-                Ok(())
-            }
-            Step::Carry { contexts, beside: true, .. } => {
-                self.provide(contexts);
-                Ok(())
-            }
-            Step::Carry { contexts, .. } => {
-                self.carry(contexts);
+            Step::Carry { carries, .. } => {
+                self.carry(carries);
                 Ok(())
             }
             Step::Given { stream, commit, .. } => self.given(stream, &**commit, fail).await,
@@ -164,12 +156,8 @@ impl<'a> StoryRun<'a, '_> {
         let dialect = self.dialect();
         let rt = self.rt;
         let inner = rt.state();
-        let at_end = |message: String| StepFailed {
-            step: self.steps.len(),
-            at_end: true,
-            message,
-            ..Default::default()
-        };
+        let at_end =
+            |message: String| StepFailed { at: FailedAt::End, message, ..Default::default() };
         if let Some(death) =
             inner.deaths.iter().find(|death| !self.asserted_deaths.contains(&death.run))
         {

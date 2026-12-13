@@ -4,7 +4,7 @@ use crate::dynamic::Key;
 use crate::model::Services;
 use crate::story::{Dialect, DynStory, Halt, NotProvided, Provider, Sent, Step};
 use std::any::Any;
-use std::fmt::{self, Debug};
+use std::fmt;
 use std::rc::Rc;
 
 impl DynStory {
@@ -20,12 +20,10 @@ impl DynStory {
     /// (who is sending, say), as their middleware would: a callback reads
     /// it by its name.
     /// Replaces an earlier value of that name.
-    pub(crate) fn provide(self, service: impl Into<Name>, value: impl Debug + 'static) -> Self {
+    pub(crate) fn provide(self, service: impl Into<Name>, value: impl Any) -> Self {
         let service = service.into();
-        let shown = format!("{value:?}");
         let contexts = Services::default().with_named(service.clone(), Rc::new(value));
-        let shown = Some(shown);
-        self.step(Step::Carry { carrier: service, contexts, shown, beside: true, computed: None })
+        self.step(Step::Carry { carrier: service, carries: Service::Given(contexts).into() })
     }
 
     /// Run the story on a driver, in a fresh session of it. Await it on any
@@ -52,12 +50,35 @@ impl DynStory {
             let value = make(sent).map_err(|why| NotProvided::new(named.clone(), why))?;
             Ok(Rc::new(value) as Rc<dyn Any>)
         });
-        self.step(Step::Carry {
-            computed: Some((Key::named(service.clone()), provider)),
-            carrier: service,
-            contexts: Services::default(),
-            shown: None,
-            beside: true,
-        })
+        let computed = Service::Computed(Key::named(service.clone()), provider);
+        self.step(Step::Carry { carrier: service, carries: computed.into() })
+    }
+}
+
+/// A service a story defined at run time provides by its name, beside those provided before.
+#[derive(Clone)]
+pub(crate) enum Service {
+    Given(Services),
+    /// `.provide_with("name", make)`, computed at each `when`: its key, and what computes it.
+    Computed(Key, Provider),
+}
+
+impl Service {
+    pub(crate) fn computed(&self) -> bool {
+        matches!(self, Service::Computed(..))
+    }
+
+    pub(crate) fn carry(&self, provided: &mut Services, computed: &mut Vec<(Key, Provider)>) {
+        match self {
+            Service::Given(services) => {
+                computed.retain(|(key, _)| services.service(key).is_none());
+                *provided = std::mem::take(provided).overlaid(services);
+            }
+            Service::Computed(key, make) => {
+                computed.retain(|(other, _)| other != key);
+                provided.remove(key);
+                computed.push((key.clone(), make.clone()));
+            }
+        }
     }
 }

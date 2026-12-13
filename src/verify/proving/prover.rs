@@ -1,19 +1,20 @@
 //! What `Verify` takes from a prover: a proof of each rule of an aggregate against each command,
 //! and what each rule means, as a lock file keeps it. The feature's `Prove` is one.
 
+use crate::dynamic::Key;
 use crate::prove::Proof;
 use crate::verify::Action;
 
 /// Proves the rules of one aggregate, for `Verify`: the feature's `Prove`, or a test's.
 pub(crate) trait Prover {
-    /// The aggregate whose rules it proves: its `NAME`.
-    fn aggregate(&self) -> &'static str;
+    /// The aggregate whose rules it proves: its `NAME` and its type.
+    fn aggregate(&self) -> Key;
 
     /// Prove each invariant and transition against each command the
-    /// aggregate lists, from every state the invariants allow. `Verify`
-    /// checks the proof against the model: a command of the aggregate with
-    /// no [`CommandProof`](crate::prove::CommandProof), or with no [`Row`](crate::prove::Row) in a rule, leaves that rule
-    /// unproved ([`Gap::Command`](crate::prove::Gap::Command)). `Prove` takes them from `Aggregate::Commands`.
+    /// aggregate lists, from every state the invariants allow. `Verify` takes
+    /// the proof for the model's aggregate of the proof's type, and each of its
+    /// rules as proved against every command that aggregate lists: `Prove`
+    /// takes them from `Aggregate::Commands`, as the model does.
     fn prove(&self) -> Proven;
 
     /// What each invariant and transition of the aggregate means, by the

@@ -44,6 +44,7 @@ story needs to run a model in memory; `alchemy-domain-derive` holds its macros.
 ### The prover (feature `prove`)
 
 - `prove::Prove` proves an aggregate's invariants and transitions for every input, running its code symbolically with z3.
+- `Verify` takes a proof for the model's aggregate of its type, which lists the same commands; one of another type that bears its name fails the verification.
 
 ### Reads
 

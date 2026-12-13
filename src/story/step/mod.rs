@@ -17,6 +17,7 @@ use std::any::Any;
 use std::fmt;
 use std::rc::Rc;
 
+use super::binding::Service;
 use super::report::Compared;
 use super::{Dialect, ExpectedEvents, ProbeCheck, StepKind};
 
@@ -215,27 +216,48 @@ pub(crate) enum Step {
         resource: Name,
         check: Rc<CheckResources>,
     },
-    /// What a story carries from here on, instead of what it carried before:
-    /// what a typed story's type says ([`Story::provide`](crate::Story::provide)),
-    /// whose steps take what they declare of it as they are written, or the
-    /// values a driver's verification sends with from here on. Or a service
-    /// a story defined at run time provides by its name to every step after
-    /// it, beside those provided before (`.provide("name", value)`).
+    /// What a story carries, or a service it provides, from here on.
     Carry {
         /// The carrier, or the service's name.
         carrier: Name,
+        carries: Carries,
+    },
+}
+
+/// What a `provide` step gives every step after it.
+#[derive(Clone)]
+pub(crate) enum Carries {
+    /// What a typed story's type says ([`Story::provide`](crate::Story::provide)),
+    /// instead of what it carried before, whose steps take what they declare
+    /// of it as they are written; or the values a driver's verification
+    /// sends with from here on.
+    Value {
         /// What it gives a step that declares nothing, provided.
         contexts: Services,
-        /// The value, as the story writes it; none for one `provide_with`
-        /// computes at each `when`.
-        shown: Option<String>,
-        /// Whether it lies beside what was provided before, as a service
-        /// provided by its name does, rather than replacing it.
-        beside: bool,
-        /// A service provided by its name that is computed at each `when`:
-        /// its key, and what computes it.
-        computed: Option<(Key, Provider)>,
+        /// The value, as the story writes it.
+        shown: String,
     },
+    /// What a typed story's `provide_with` computes at each `when`, instead
+    /// of what it carried before: the `when` computes it.
+    Computed,
+    Service(Service),
+}
+
+impl From<Service> for Carries {
+    fn from(service: Service) -> Carries {
+        Carries::Service(service)
+    }
+}
+
+impl Carries {
+    /// Whether each `when` computes what it gives: a step only the model in memory runs.
+    fn computed(&self) -> bool {
+        match self {
+            Carries::Value { .. } => false,
+            Carries::Computed => true,
+            Carries::Service(service) => service.computed(),
+        }
+    }
 }
 
 /// What a typed story's `when` takes of what the story carries: the request
@@ -262,10 +284,6 @@ impl Carried {
 }
 
 impl Step {
-    pub(crate) fn carry(carrier: Name, contexts: Services, shown: Option<String>) -> Step {
-        Step::Carry { carrier, contexts, shown, beside: false, computed: None }
-    }
-
     pub(crate) fn kind(&self) -> StepKind {
         match self {
             Step::Given { .. } => StepKind::Given,
@@ -301,6 +319,9 @@ impl Step {
     /// Whether it looks inside the model (its history, events, states,
     /// views, calls, sagas, command ids): a step only the model in memory runs.
     pub(crate) fn looks_inside(&self) -> bool {
+        if let Step::Carry { carries, .. } = self {
+            return carries.computed();
+        }
         !matches!(
             self,
             Step::When { command_id: None, carried: None | Some(Carried::Value(_)), .. }
@@ -309,7 +330,6 @@ impl Step {
                 | Step::Query(_)
                 | Step::Clock { .. }
                 | Step::Advance { .. }
-                | Step::Carry { shown: Some(_), .. }
                 | Step::Holds { .. }
         )
     }
@@ -384,11 +404,11 @@ impl Step {
                 format!("{saga} {key:?}: {signal} = {}", brief(value))
             }
             Step::Saga { saga, key, status, .. } => format!("{saga} {key:?}: {status}"),
-            Step::Carry { carrier, shown: Some(_), .. } => carrier.to_string(),
-            Step::Resource { resource, .. } => resource.to_string(),
-            Step::Carry { carrier, shown: None, .. } => {
+            Step::Carry { carrier, carries } if carries.computed() => {
                 format!("{carrier} = (computed at each when)")
             }
+            Step::Carry { carrier, .. } => carrier.to_string(),
+            Step::Resource { resource, .. } => resource.to_string(),
             Step::Holds { name, .. } => name.to_string(),
         }
     }

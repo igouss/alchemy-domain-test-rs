@@ -95,7 +95,7 @@ pub(in crate::verify) fn prove(provers: &Provers) -> (Proofs, Vec<Action>, Vec<S
     let mut undone = Vec::new();
     for prover in &provers.provers {
         let proven = prover.prove();
-        if proofs.iter().any(|other| other.aggregate == proven.proof.aggregate) {
+        if proofs.iter().any(|other| other.ty == proven.proof.ty) {
             undone.push(format!(
                 "{} is proved by more than one prover: give Verify one for each aggregate",
                 proven.proof.aggregate
@@ -115,11 +115,16 @@ pub(in crate::verify) fn undone(
 ) -> Vec<String> {
     let mut undone = Vec::new();
     for proof in &proofs.0 {
-        if model.aggregate(proof.aggregate).is_none() {
-            undone.push(format!(
+        match model.aggregate(proof.aggregate) {
+            None => undone.push(format!(
                 "a proof is of {}, which is not an aggregate of the model {}",
                 proof.aggregate, model.name
-            ));
+            )),
+            Some(aggregate) if aggregate.ty != Some(proof.ty) => undone.push(format!(
+                "a proof is of a type named {}, which is not the model {}'s aggregate of that name",
+                proof.aggregate, model.name
+            )),
+            Some(_) => {}
         }
         for command in &proof.commands {
             if command.accepted == Some(false) {

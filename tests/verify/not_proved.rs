@@ -2,17 +2,16 @@
 //! the aggregate, the command that breaks it, and a command never accepted;
 //! and a request context a command declares, which `Verify` needs a value of.
 
-use super::{Deposit, Ledger, LedgerEvent, LedgerState, Withdraw, rule, rule_standing};
+use super::{Deposit, Ledger, LedgerEvent, LedgerState, Withdraw, ledger, rule, rule_standing};
 use crate::snapshot::assert_snapshot;
 use alchemy_domain_test::decision::Decision;
-use alchemy_domain_test::prove::Gap;
 use alchemy_domain_test::prove::Prove;
 use alchemy_domain_test::prove::Verdict;
 use alchemy_domain_test::verify::Unproved;
-use alchemy_domain_test::verify::{RuleId, Standing};
+use alchemy_domain_test::verify::{LockMode, RuleId, Standing};
 use alchemy_domain_test::{
-    Aggregate, Command, Cx, DefinitionError, Handles, InMemory, Int, Message, Model,
-    RequestContext, Str, Symbolic, Verify, act, story,
+    Aggregate, Block, Command, Cx, DefinitionError, Envelope, Handles, InMemory, Int, Invariant,
+    Message, Model, RequestContext, Str, Symbolic, Verify, act, story,
 };
 
 ledger!(Labels, Label);
@@ -104,10 +103,7 @@ fn a_decision_that_reads_the_aggregate_keeps_a_rule_checked() {
     assert!(
         matches!(
             &rule.unproved(),
-            Some(Unproved::NotCovered(Gap::Decision {
-                aggregate: "Ledger",
-                decision
-            })) if decision == "Rebalance"
+            Some(Unproved::ReadByDecision { aggregate: "Ledger", decision }) if decision == "Rebalance"
         ),
         "{report}"
     );
@@ -200,4 +196,55 @@ fn a_command_never_accepted_fails_the_verification() {
         .run()
         .expect_err("Repair is never accepted");
     assert_snapshot!("a_command_never_accepted_fails_the_verification", not.message());
+}
+
+#[derive(Block)]
+#[block(name = "Ledger")]
+pub(crate) struct LedgerTwin;
+
+impl Aggregate for LedgerTwin {
+    type State = LedgerState;
+    type Event = LedgerEvent;
+    type Commands = Deposit;
+    fn evolve(before: LedgerState, event: &LedgerEvent, envelope: &Envelope<'_>) -> LedgerState {
+        Ledger::evolve(before, event, envelope)
+    }
+    fn invariants() -> Vec<Invariant<LedgerState>> {
+        Ledger::invariants()
+    }
+}
+
+impl Handles<Deposit> for LedgerTwin {
+    fn target(deposit: &Deposit) -> String {
+        <Ledger as Handles<Deposit>>::target(deposit)
+    }
+    fn decide(s: &LedgerState, c: &Deposit, cx: &Cx<'_>) -> Result<Vec<LedgerEvent>, &'static str> {
+        <Ledger as Handles<Deposit>>::decide(s, c, cx)
+    }
+    fn reply(_: &LedgerState, _: &Deposit) {}
+}
+
+#[test]
+#[story]
+fn a_proof_of_another_type_of_the_aggregate_s_name_proves_nothing() {
+    let file = std::env::temp_dir().join(format!("alchemy-twin-{}.lock", std::process::id()));
+    let _ = std::fs::remove_file(&file);
+    let not = Verify::new(&ledger().unwrap())
+        .commands([act(Deposit { amount: 50 }), act(Withdraw { amount: 30 })])
+        .walks(5, 6)
+        .prove(Prove::new(LedgerTwin))
+        .lock(&file)
+        .lock_mode(LockMode::Check)
+        .run()
+        .expect_err("the proof is of another type");
+    let rule = rule(not.report(), &RuleId::new("Ledger", "NonNegative"));
+    assert_eq!(rule.standing(), Standing::Checked);
+    assert!(matches!(rule.unproved(), Some(Unproved::NoProof)), "{not}");
+    assert_snapshot!(
+        "a_proof_of_another_type_of_the_aggregate_s_name_proves_nothing",
+        not.message()
+    );
+    let written = std::fs::read_to_string(&file).expect("the lock file is written");
+    let _ = std::fs::remove_file(&file);
+    assert_snapshot!("a_proof_of_another_type_locks_nothing_it_reads", written);
 }

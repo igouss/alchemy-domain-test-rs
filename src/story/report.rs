@@ -161,7 +161,11 @@ impl StoryFailure {
     /// The step that failed (the last step for a failure at the end of the story).
     #[must_use]
     pub fn step(&self) -> usize {
-        self.0.failed.step
+        match self.0.failed.at {
+            FailedAt::Run => 0,
+            FailedAt::Step(step) => step,
+            FailedAt::End => self.0.steps.len(),
+        }
     }
 
     /// Why the story failed, and in which order of its concurrent work if
@@ -294,18 +298,25 @@ impl Halt {
 /// A failure inside the runner, before it is turned into a [`StoryFailure`].
 #[derive(Clone, Default)]
 pub(crate) struct StepFailed {
-    pub(crate) step: usize,
+    pub(crate) at: FailedAt,
     pub(crate) message: String,
-    /// The failure is about the whole story, not one step.
-    pub(crate) at_end: bool,
     /// What the step expected and what it got, when it compares the two.
     /// Boxed: most failures have none, and the runner passes a failure up
     /// through every step's `Result`.
-    pub(crate) compared: Option<Box<Compared>>,
-    /// What the expected / actual pair is about, e.g. `Counter/c-1`.
-    pub(crate) label: Option<String>,
+    pub(crate) compared: Option<Box<Mismatch>>,
     /// A line to print under the failed step.
     pub(crate) detail: Option<String>,
+}
+
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) enum FailedAt {
+    /// Before its first step: the story could not run.
+    #[default]
+    Run,
+    /// At this step, from 1.
+    Step(usize),
+    /// After its last step: about the whole story.
+    End,
 }
 
 #[derive(Clone)]
@@ -314,18 +325,30 @@ pub(crate) struct Compared {
     pub(crate) actual: String,
 }
 
+/// What a failed step expected and what it got, and what the pair is about: `Counter/c-1`.
+#[derive(Clone)]
+pub(crate) struct Mismatch {
+    about: Option<String>,
+    expected: String,
+    actual: String,
+}
+
 impl StepFailed {
-    pub(crate) fn compared(
-        mut self,
+    pub(crate) fn compared(self, expected: impl Into<String>, actual: impl Into<String>) -> Self {
+        self.mismatch(None, expected.into(), actual.into())
+    }
+
+    pub(crate) fn compared_about(
+        self,
+        about: impl Into<String>,
         expected: impl Into<String>,
         actual: impl Into<String>,
     ) -> Self {
-        self.compared =
-            Some(Box::new(Compared { expected: expected.into(), actual: actual.into() }));
-        self
+        self.mismatch(Some(about.into()), expected.into(), actual.into())
     }
-    pub(crate) fn labelled(mut self, label: impl Into<String>) -> Self {
-        self.label = Some(label.into());
+
+    fn mismatch(mut self, about: Option<String>, expected: String, actual: String) -> Self {
+        self.compared = Some(Box::new(Mismatch { about, expected, actual }));
         self
     }
 }
@@ -335,7 +358,11 @@ pub(crate) trait Fail: Fn(String) -> StepFailed + Copy {}
 impl<F: Fn(String) -> StepFailed + Copy> Fail for F {}
 
 pub(crate) fn failing(step: usize, kind: StepKind) -> impl Fail {
-    move |message| StepFailed { step, message: format!("{kind}: {message}"), ..Default::default() }
+    move |message| StepFailed {
+        at: FailedAt::Step(step),
+        message: format!("{kind}: {message}"),
+        ..Default::default()
+    }
 }
 
 /// How far a run got with each step, each given by its kind and its
@@ -350,12 +377,11 @@ pub(crate) fn step_reports(
         .map(|(index, (kind, summary))| StepReport {
             step: index + 1,
             kind,
-            status: if index + 1 < failure.step || (failure.at_end && index + 1 == failure.step) {
-                StepStatus::Passed
-            } else if index + 1 == failure.step {
-                StepStatus::Failed
-            } else {
-                StepStatus::NotRun
+            status: match failure.at {
+                FailedAt::Step(failed) if index + 1 < failed => StepStatus::Passed,
+                FailedAt::Step(failed) if index + 1 == failed => StepStatus::Failed,
+                FailedAt::End => StepStatus::Passed,
+                FailedAt::Run | FailedAt::Step(_) => StepStatus::NotRun,
             },
             summary,
         })
@@ -439,9 +465,9 @@ fn render_steps(failure: &StepFailed, steps: &[StepReport]) -> Vec<String> {
             lines.push(format!("{head}{}", s.summary).trim_end().to_string());
             continue;
         }
-        if let Some(Compared { expected, actual }) = failure.compared.as_deref() {
+        if let Some(Mismatch { about, expected, actual }) = failure.compared.as_deref() {
             // `Ref: expected X` / `     got      Y`, with the ref (if any) kept in front.
-            let label = failure.label.as_ref().map_or(String::new(), |label| format!("{label}: "));
+            let label = about.as_ref().map_or(String::new(), |about| format!("{about}: "));
             lines.push(format!("{head}{label}expected {expected}"));
             lines.push(format!("{indent}{}got      {actual}", " ".repeat(label.chars().count())));
         } else {
@@ -451,7 +477,7 @@ fn render_steps(failure: &StepFailed, steps: &[StepReport]) -> Vec<String> {
             lines.push(format!("{indent}{detail}"));
         }
     }
-    if failure.at_end {
+    if failure.at == FailedAt::End {
         let head = format!("  ✗ {} {:<10} ", " ".repeat(width), "end");
         let mut detail = failure.detail.as_deref().unwrap_or("").lines();
         match detail.next() {

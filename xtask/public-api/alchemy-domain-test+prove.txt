@@ -2,23 +2,21 @@ pub fn alchemy_domain_test::Verify::deaths(self, alchemy_domain_test::verify::De
 pub fn alchemy_domain_test::Verify::prove<A: alchemy_domain_test::Aggregate>(self, alchemy_domain_test::prove::Prove<A>) -> Self where <A as alchemy_domain_test::Aggregate>::State: alchemy_domain_test::Symbolic, <A as alchemy_domain_test::Aggregate>::Commands: alchemy_domain_test::prove::prover::commands::SymbolicCommands<A>
 impl alchemy_domain_test::Verify
 pub mod alchemy_domain_test::prove
-pub enum alchemy_domain_test::prove::Gap
-pub alchemy_domain_test::prove::Gap::Command
-pub alchemy_domain_test::prove::Gap::Command::aggregate: &'static str
-pub alchemy_domain_test::prove::Gap::Command::command: alloc::string::String
-pub alchemy_domain_test::prove::Gap::Decision
-pub alchemy_domain_test::prove::Gap::Decision::aggregate: &'static str
-pub alchemy_domain_test::prove::Gap::Decision::decision: alloc::string::String
-impl core::clone::Clone for alchemy_domain_test::prove::Gap
-pub fn alchemy_domain_test::prove::Gap::clone(&self) -> Self
-impl core::cmp::Eq for alchemy_domain_test::prove::Gap
-impl core::cmp::PartialEq for alchemy_domain_test::prove::Gap
-pub fn alchemy_domain_test::prove::Gap::eq(&self, &Self) -> bool
-impl core::fmt::Debug for alchemy_domain_test::prove::Gap
-pub fn alchemy_domain_test::prove::Gap::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::fmt::Display for alchemy_domain_test::prove::Gap
-pub fn alchemy_domain_test::prove::Gap::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for alchemy_domain_test::prove::Gap
+pub enum alchemy_domain_test::prove::ProofKind
+pub alchemy_domain_test::prove::ProofKind::Invariant
+pub alchemy_domain_test::prove::ProofKind::Invariant::initially: bool
+pub alchemy_domain_test::prove::ProofKind::Transition
+impl core::clone::Clone for alchemy_domain_test::prove::ProofKind
+pub fn alchemy_domain_test::prove::ProofKind::clone(&self) -> Self
+impl core::cmp::Eq for alchemy_domain_test::prove::ProofKind
+impl core::cmp::PartialEq for alchemy_domain_test::prove::ProofKind
+pub fn alchemy_domain_test::prove::ProofKind::eq(&self, &Self) -> bool
+impl core::fmt::Debug for alchemy_domain_test::prove::ProofKind
+pub fn alchemy_domain_test::prove::ProofKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for alchemy_domain_test::prove::ProofKind
+pub fn alchemy_domain_test::prove::ProofKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for alchemy_domain_test::prove::ProofKind
+impl core::marker::StructuralPartialEq for alchemy_domain_test::prove::ProofKind
 pub enum alchemy_domain_test::prove::Verdict
 pub alchemy_domain_test::prove::Verdict::Bounded(alloc::string::String)
 pub alchemy_domain_test::prove::Verdict::Misread(alloc::string::String)
@@ -42,7 +40,6 @@ pub alchemy_domain_test::prove::CommandProof::accepted: core::option::Option<boo
 pub alchemy_domain_test::prove::CommandProof::command: &'static str
 pub alchemy_domain_test::prove::CommandProof::dies: core::option::Option<alchemy_domain_test::prove::Death>
 pub alchemy_domain_test::prove::CommandProof::elapsed: core::time::Duration
-pub alchemy_domain_test::prove::CommandProof::id: core::any::TypeId
 pub alchemy_domain_test::prove::CommandProof::incomplete: core::option::Option<alloc::string::String>
 pub alchemy_domain_test::prove::CommandProof::not_translated: core::option::Option<alloc::string::String>
 pub alchemy_domain_test::prove::CommandProof::paths: usize
@@ -135,7 +132,6 @@ pub fn alchemy_domain_test::prove::Prove<A>::fmt(&self, &mut core::fmt::Formatte
 pub struct alchemy_domain_test::prove::Row
 pub alchemy_domain_test::prove::Row::command: &'static str
 pub alchemy_domain_test::prove::Row::elapsed: core::time::Duration
-pub alchemy_domain_test::prove::Row::id: core::any::TypeId
 pub alchemy_domain_test::prove::Row::paths: usize
 pub alchemy_domain_test::prove::Row::verdict: alchemy_domain_test::prove::Verdict
 impl core::clone::Clone for alchemy_domain_test::prove::Row
@@ -144,8 +140,7 @@ impl core::fmt::Debug for alchemy_domain_test::prove::Row
 pub fn alchemy_domain_test::prove::Row::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct alchemy_domain_test::prove::RuleProof
 pub alchemy_domain_test::prove::RuleProof::commands: alloc::vec::Vec<alchemy_domain_test::prove::Row>
-pub alchemy_domain_test::prove::RuleProof::initial: core::option::Option<bool>
-pub alchemy_domain_test::prove::RuleProof::kind: alchemy_domain_test::verify::RuleKind
+pub alchemy_domain_test::prove::RuleProof::kind: alchemy_domain_test::prove::ProofKind
 pub alchemy_domain_test::prove::RuleProof::name: &'static str
 impl alchemy_domain_test::prove::RuleProof
 pub fn alchemy_domain_test::prove::RuleProof::proved(&self) -> bool
@@ -185,7 +180,9 @@ impl core::marker::StructuralPartialEq for alchemy_domain_test::verify::Deaths
 pub alchemy_domain_test::verify::Unproved::Leaves
 pub alchemy_domain_test::verify::Unproved::Leaves::command: &'static str
 pub alchemy_domain_test::verify::Unproved::Leaves::verdict: alchemy_domain_test::prove::Verdict
-pub alchemy_domain_test::verify::Unproved::NotCovered(alchemy_domain_test::prove::Gap)
+pub alchemy_domain_test::verify::Unproved::ReadByDecision
+pub alchemy_domain_test::verify::Unproved::ReadByDecision::aggregate: &'static str
+pub alchemy_domain_test::verify::Unproved::ReadByDecision::decision: alloc::string::String
 pub alchemy_domain_test::verify::Unproved::Verdict
 pub alchemy_domain_test::verify::Unproved::Verdict::command: &'static str
 pub alchemy_domain_test::verify::Unproved::Verdict::verdict: alchemy_domain_test::prove::Verdict

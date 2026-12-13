@@ -11,6 +11,8 @@ mod sagas;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use environment::Service;
+
 use super::{Check, Checking, Sending, Sent, StreamId};
 use crate::block::{Name, StreamRef};
 use crate::dynamic::{Key, Val};

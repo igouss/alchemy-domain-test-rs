@@ -44,4 +44,8 @@ impl Services {
         self.insert(Key::named(name), value);
         self
     }
+
+    pub(crate) fn remove(&mut self, key: &Key) {
+        Rc::make_mut(&mut self.0).remove(key);
+    }
 }

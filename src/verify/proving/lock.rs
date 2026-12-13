@@ -2,6 +2,7 @@
 //! now say as much as one locked.
 
 use super::{Comparison, Meaning, Provers};
+use crate::model::ModelDef;
 use crate::verify::RuleId;
 use std::collections::BTreeMap;
 use std::fmt;
@@ -56,17 +57,22 @@ impl fmt::Display for Fallen<'_> {
     }
 }
 
-/// Each rule a prover reads, by the name a report gives it (the text the
+/// Each rule of `model` a prover reads, by the name a report gives it (the text the
 /// file keys it by), and each one a prover cannot read, with why: that one
 /// is kept as it is written only.
 pub(in crate::verify) fn readings(
     provers: &Provers,
+    model: &ModelDef,
 ) -> (Vec<(String, Reader)>, BTreeMap<String, String>) {
     let mut read = Vec::new();
     let mut unread = BTreeMap::new();
     for (index, prover) in provers.provers.iter().enumerate() {
+        let aggregate = prover.aggregate();
+        if model.aggregate_of(&aggregate).is_err() {
+            continue;
+        }
         for (rule, meaning) in prover.meanings() {
-            let name = RuleId::new(prover.aggregate(), rule).to_string();
+            let name = RuleId::new(aggregate.name.clone(), rule).to_string();
             match meaning {
                 Meaning::Read(meaning) => {
                     read.push((name, Reader { prover: index, rule, meaning }));

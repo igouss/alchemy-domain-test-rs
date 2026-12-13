@@ -1,5 +1,0 @@
-Purse.NonNegative is required to be proved, and is only checked
-
-  ✓ Purse.NonNegative (invariant): checked, looked at 6 times
-      not proved: Take is a command of Purse that the proof does not cover: its prover left it out
-  6 sequences run

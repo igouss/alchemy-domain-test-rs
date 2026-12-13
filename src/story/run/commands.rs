@@ -2,8 +2,8 @@ use crate::block::StreamRef;
 use crate::dynamic::Val;
 use crate::runtime::{Inner, targets};
 use crate::story::{
-    Carried, CommitGiven, ExpectedEvents, NotProvided, Outcome, Sending, Sent, StepFailed,
-    StreamId, Term, shown_events, summarize_all,
+    Carried, CommitGiven, ExpectedEvents, FailedAt, NotProvided, Outcome, Sending, Sent,
+    StepFailed, StreamId, Term, shown_events, summarize_all,
 };
 use std::collections::HashSet;
 
@@ -91,12 +91,12 @@ impl StoryRun<'_, '_> {
         let events: Vec<&Val> =
             (from..length).filter_map(|at| Some(&data?.events[at].event)).collect();
         let failed = |message: String| {
-            StepFailed { step: self.step, message, ..Default::default() }
-                .compared(
+            StepFailed { at: FailedAt::Step(self.step), message, ..Default::default() }
+                .compared_about(
+                    name.to_string(),
                     shown_events(dialect, expected),
                     summarize_all(dialect, events.iter().copied(), "nothing new"),
                 )
-                .labelled(name.to_string())
         };
         let shown: Vec<String> = events.iter().map(|event| dialect.show(event)).collect();
         let got = dialect.list(&shown);

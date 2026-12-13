@@ -6,11 +6,10 @@ use crate::driver::Driver;
 use crate::dynamic::Advance;
 use crate::model::Services;
 use crate::time::ClockAt;
-use std::mem;
 
 use super::{
-    Carried, DynStory, InSession, Outcome, ProbeCheck, QueryAnswer, QueryStep, Replies, Sending,
-    Step, StepFailed, StoryFailure, check_holds, failing, step_reports, with_carried,
+    Carried, Carries, DynStory, InSession, Outcome, ProbeCheck, QueryAnswer, QueryStep, Replies,
+    Sending, Step, StepFailed, StoryFailure, check_holds, failing, step_reports, with_carried,
 };
 
 pub(crate) async fn run_session<D: Driver>(
@@ -75,11 +74,11 @@ impl<D: Driver> SessionRun<'_, D> {
             Step::Replied { reply } => self.replies.replied(dialect, reply, fail),
             Step::Rejected { rejection } => self.replies.rejected(dialect, rejection, fail),
             Step::Query(query) => self.query(at, query, fail).await,
-            Step::Carry { contexts, shown: Some(_), beside: true, .. } => {
-                self.services = mem::take(&mut self.services).overlaid(contexts);
+            Step::Carry { carries: Carries::Service(service), .. } if !service.computed() => {
+                service.carry(&mut self.services, &mut Vec::new());
                 Ok(())
             }
-            Step::Carry { contexts, shown: Some(_), .. } => {
+            Step::Carry { carries: Carries::Value { contexts, .. }, .. } => {
                 self.services = contexts.clone();
                 Ok(())
             }

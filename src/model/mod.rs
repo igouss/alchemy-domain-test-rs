@@ -379,7 +379,4 @@ impl Services {
     pub(crate) fn insert(&mut self, key: Key, value: Rc<dyn Any>) {
         Rc::make_mut(&mut self.0).insert(key, value);
     }
-    pub(crate) fn remove(&mut self, key: &Key) {
-        Rc::make_mut(&mut self.0).remove(key);
-    }
 }

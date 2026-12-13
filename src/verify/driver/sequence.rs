@@ -47,11 +47,10 @@ impl fmt::Display for NoSession {
     }
 }
 
-struct Sessions<S, T> {
+struct Sessions<'r, S, R: Driver> {
     system: S,
-    reference: Option<T>,
-    /// Whether the reference is still compared with: until they diverge.
-    live: bool,
+    /// The reference and its session, while it is compared with: until they diverge.
+    reference: Option<(&'r R, R::Session)>,
     /// The latest time the sequence set the clock to.
     clock: Option<Timestamp>,
     /// The values the story provided last, as one value: what a typed story
@@ -96,7 +95,7 @@ impl<D: Driver, R: Driver> Runs for DriverRuns<'_, D, R> {
     }
 }
 
-impl<D: Driver, R: Driver> DriverRuns<'_, D, R> {
+impl<'s, D: Driver, R: Driver> DriverRuns<'s, D, R> {
     async fn steps(&self, picks: &[usize], done: &mut Done<Self>) -> Result<(), NoSession> {
         if !self.provided.is_empty() {
             done.trace.push(Did::Provided(self.contexts.step(&self.provided)));
@@ -107,16 +106,14 @@ impl<D: Driver, R: Driver> DriverRuns<'_, D, R> {
         let reference = match self.reference {
             Some(reference) => {
                 done.doing = Some(Doing::Starting(Side::Reference));
-                Some(
-                    (reference.start().await)
-                        .map_err(|defect| NoSession { side: Side::Reference, defect })?,
-                )
+                let session = (reference.start().await)
+                    .map_err(|defect| NoSession { side: Side::Reference, defect })?;
+                Some((reference, session))
             }
             None => None,
         };
         done.doing = None;
         let mut sessions = Sessions {
-            live: reference.is_some(),
             system,
             reference,
             clock: None,
@@ -148,7 +145,7 @@ impl<D: Driver, R: Driver> DriverRuns<'_, D, R> {
 
     async fn clocked(
         &self,
-        sessions: &mut Sessions<D::Session, R::Session>,
+        sessions: &mut Sessions<'s, D::Session, R>,
         at: Timestamp,
         done: &mut Done<Self>,
     ) -> ControlFlow<()> {
@@ -160,9 +157,7 @@ impl<D: Driver, R: Driver> DriverRuns<'_, D, R> {
             Self::found(done, self.never_dies(), Side::System, detail, step());
             return ControlFlow::Break(());
         }
-        if let (true, Some(reference), Some(session)) =
-            (sessions.live, self.reference, sessions.reference.as_mut())
-        {
+        if let Some((reference, session)) = sessions.reference.as_mut() {
             done.doing = Some(Doing::Clock(Side::Reference, at));
             done.look(self.reference_never_dies());
             if let Err(defect) = reference.set_clock(session, at).await {
@@ -179,7 +174,7 @@ impl<D: Driver, R: Driver> DriverRuns<'_, D, R> {
 
     async fn sent(
         &self,
-        sessions: &mut Sessions<D::Session, R::Session>,
+        sessions: &mut Sessions<'s, D::Session, R>,
         pick: usize,
         done: &mut Done<Self>,
     ) -> ControlFlow<()> {
@@ -197,13 +192,13 @@ impl<D: Driver, R: Driver> DriverRuns<'_, D, R> {
         let services = &sessions.services;
         let system = (self.system).send(&mut sessions.system, command, value, services).await;
         done.look(self.never_dies());
-        let reference = match (sessions.live, self.reference, sessions.reference.as_mut()) {
-            (true, Some(reference), Some(session)) => {
+        let reference = match sessions.reference.as_mut() {
+            Some((reference, session)) => {
                 done.doing = Some(Doing::Sending(Side::Reference, pick));
                 done.look(self.reference_never_dies());
                 Some(reference.send(session, command, value, services).await)
             }
-            _ => None,
+            None => None,
         };
         done.doing = None;
         let mut go = ControlFlow::Continue(());
@@ -232,7 +227,7 @@ impl<D: Driver, R: Driver> DriverRuns<'_, D, R> {
                 let property = self.conforms();
                 Self::found(done, property, Side::Reference, detail, ending).shown.answered =
                     Some(answered);
-                sessions.live = false;
+                sessions.reference = None;
             }
         }
         done.trace.push(Did::Sent { command: value.clone(), system, reference });
@@ -241,7 +236,7 @@ impl<D: Driver, R: Driver> DriverRuns<'_, D, R> {
 
     async fn checked(
         &self,
-        sessions: &mut Sessions<D::Session, R::Session>,
+        sessions: &mut Sessions<'s, D::Session, R>,
         done: &mut Done<Self>,
     ) -> ControlFlow<()> {
         for (index, claim) in self.invariants.iter().enumerate() {
@@ -279,12 +274,10 @@ impl<D: Driver, R: Driver> DriverRuns<'_, D, R> {
 
     async fn probed(
         &self,
-        sessions: &mut Sessions<D::Session, R::Session>,
+        sessions: &mut Sessions<'s, D::Session, R>,
         done: &mut Done<Self>,
     ) -> ControlFlow<()> {
-        let (true, Some(reference), Some(session)) =
-            (sessions.live, self.reference, sessions.reference.as_mut())
-        else {
+        let Some((reference, session)) = sessions.reference.as_mut() else {
             return ControlFlow::Continue(());
         };
         for (index, probe) in self.probes.iter().enumerate() {
@@ -331,7 +324,7 @@ impl<D: Driver, R: Driver> DriverRuns<'_, D, R> {
                 let property = self.conforms();
                 Self::found(done, property, Side::Reference, detail, ending).shown.answered =
                     Some(answered);
-                sessions.live = false;
+                sessions.reference = None;
                 break;
             }
         }

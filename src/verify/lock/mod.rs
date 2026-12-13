@@ -175,7 +175,7 @@ pub(super) fn locking(file: &Path, mode: LockMode, model: &ModelDef, provers: &P
     };
     let update = mode == LockMode::Update;
     let ci = mode == LockMode::Ci;
-    let (readers, unread) = readings(provers);
+    let (readers, unread) = readings(provers, model);
     let read: BTreeMap<&str, &Reader> =
         readers.iter().map(|(name, reader)| (name.as_str(), reader)).collect();
     let now = entries_now(model, &read);

@@ -9,7 +9,7 @@
 # `test-msrv-prove`): `default` and `prove` pin those runs too.
 [tests]
 default = 760
-prove = 839
+prove = 838
 wasm = 131
 
 # Each listing's snapshot in xtask/public-api/: its lines, the prelude's left out (they repeat the
@@ -24,7 +24,7 @@ lines = 2982
 
 [public-api."alchemy-domain-test+prove"]
 learn = 14
-lines = 193
+lines = 190
 
 [public-api."alchemy-domain-test+wasm"]
 learn = 9
@@ -65,7 +65,6 @@ lines = 13
 "host::SagaDeath" = "read from Host::deaths; the example saga that dies runs in a story, which asserts the death"
 "model::Decider" = "read from DefinitionProblem::ImplementedTwice; the bank decides no command twice"
 "model::Resources" = "inferred: the parameter of a handler's factory, |resources| .."
-"prove::Gap" = "read from Unproved::NotCovered, in a report"
 "saga::Run" = "inferred: what Effects::start and Effects::saga return"
 "story::Expects" = "read from ScriptStep::Query, in a report"
 "stream::Entry" = "inferred: what Host::entries returns"
@@ -90,7 +89,7 @@ skipped = 2
 # that grows a count raises its pin here, by hand, in the same commit; one that shrinks passes,
 # and the gate says to lower its pin.
 [comments.plain]
-src = 196
+src = 191
 derive = 3
 wasm = 1
 examples = 21
@@ -119,12 +118,12 @@ xtask = 561
 "docs/conventions.md" = 3581
 "docs/decisions.md" = 4915
 "docs/not-ported-not-applicable.md" = 3094
-"docs/not-ported-planned.md" = 10811
+"docs/not-ported-planned.md" = 10822
 "docs/not-ported-rust-idioms.md" = 3780
 "docs/policies-sagas-external-systems.md" = 7286
 "docs/projections-and-streams.md" = 6332
 "docs/prover/design-of-the-explorer.md" = 4231
-"docs/prover/how-it-relates-to-verify.md" = 1408
+"docs/prover/how-it-relates-to-verify.md" = 1406
 "docs/prover/lock-files.md" = 2058
 "docs/prover/measured-timings.md" = 996
 "docs/proving-rules.md" = 7069

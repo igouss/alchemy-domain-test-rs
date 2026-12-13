@@ -3,6 +3,7 @@
 
 use alchemy_domain_test::model::Services;
 use alchemy_domain_test::prove::Proof;
+use alchemy_domain_test::prove::ProofKind;
 use alchemy_domain_test::prove::Prove;
 use alchemy_domain_test::{Aggregate, Cx, Envelope, Handles, Timestamp, story};
 use bank_domain::{
@@ -69,7 +70,10 @@ fn the_account_is_proved_as_far_as_it_holds() {
             assert!(report.verdict(rule, command).unwrap().is_proved(), "{rule}: {command}");
         }
     }
-    assert_eq!(report.rule("NeverOverdrawn").unwrap().initial, Some(true));
+    assert_eq!(
+        report.rule("NeverOverdrawn").unwrap().kind,
+        ProofKind::Invariant { initially: true }
+    );
     assert!(!report.proved());
 }
 

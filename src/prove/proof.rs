@@ -2,7 +2,6 @@
 //! each command, and how a proof prints.
 
 use super::{Counterexample, Death, Verdict};
-use crate::verify::RuleKind;
 use std::any::TypeId;
 use std::fmt;
 use std::time::Duration;
@@ -12,10 +11,6 @@ use std::time::Duration;
 pub struct CommandProof {
     /// The command's name, as the aggregate lists it: `DepositMoney`.
     pub command: &'static str,
-    /// The command's type: what `Verify` matches the commands the model's
-    /// aggregate lists against. A command of a model defined at run time
-    /// has none, and no proof covers it.
-    pub id: TypeId,
     /// How many paths through its handler the prover explored.
     pub paths: usize,
     /// Whether some state the invariants allow lets the command record an
@@ -36,8 +31,6 @@ pub struct CommandProof {
 pub struct Row {
     /// The command's name: `DepositMoney`.
     pub command: &'static str,
-    /// The command's type, as [`CommandProof::id`].
-    pub id: TypeId,
     /// How many paths the prover explored for the rule against the command.
     pub paths: usize,
     /// How the rule stands against the command.
@@ -51,10 +44,8 @@ pub struct Row {
 pub struct RuleProof {
     /// The rule's own name: `NeverOverdrawn`.
     pub name: &'static str,
-    /// `Invariant` or `Transition`.
-    pub kind: RuleKind,
-    /// For an invariant: whether it holds on the initial state.
-    pub initial: Option<bool>,
+    /// An invariant, and whether the initial state keeps it; or a transition.
+    pub kind: ProofKind,
     /// Its verdict against each command, in the order the aggregate lists them.
     pub commands: Vec<Row>,
 }
@@ -63,7 +54,29 @@ impl RuleProof {
     /// Proved against every command, and holding initially.
     #[must_use]
     pub fn proved(&self) -> bool {
-        self.initial != Some(false) && self.commands.iter().all(|row| row.verdict.is_proved())
+        self.kind != ProofKind::Invariant { initially: false }
+            && self.commands.iter().all(|row| row.verdict.is_proved())
+    }
+}
+
+/// The kind of rule a [`RuleProof`] proves. See [`Prove`'s example](crate::prove::Prove#examples).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ProofKind {
+    /// An invariant.
+    Invariant {
+        /// Whether it holds on the initial state.
+        initially: bool,
+    },
+    /// A transition, which holds of a step and not of a state.
+    Transition,
+}
+
+impl fmt::Display for ProofKind {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            ProofKind::Invariant { .. } => "invariant",
+            ProofKind::Transition => "transition",
+        })
     }
 }
 
@@ -92,6 +105,8 @@ impl Fits {
 #[derive(Clone, Debug)]
 pub struct Proof {
     pub(crate) aggregate: &'static str,
+    /// The aggregate's type: `Verify` takes the proof for the model's aggregate of this type.
+    pub(crate) ty: TypeId,
     pub(crate) commands: Vec<CommandProof>,
     pub(crate) fits: Fits,
     pub(crate) rules: Vec<RuleProof>,
@@ -222,7 +237,7 @@ impl fmt::Display for Proof {
         rows(f, &self.fits.commands)?;
         for rule in &self.rules {
             writeln!(f, "  {} {}", rule.kind, rule.name)?;
-            if rule.initial == Some(false) {
+            if rule.kind == (ProofKind::Invariant { initially: false }) {
                 writeln!(f, "    ✗ the initial state breaks it")?;
             }
             rows(f, &rule.commands)?;
